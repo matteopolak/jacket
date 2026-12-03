@@ -254,14 +254,40 @@ CURLPROXY_SOCKS5_HOSTNAME :: 7;
 // HTTPS and attempt HTTP/3
 //                                        added in 8.21.0
 CURLPROXY_HTTPS3 :: 8;
+// Bitmasks for CURLOPT_HTTPAUTH and CURLOPT_PROXYAUTH options:
+//
+// CURLAUTH_NONE - No HTTP authentication CURLAUTH_BASIC - HTTP Basic authentication (default)
+// CURLAUTH_DIGEST - HTTP Digest authentication CURLAUTH_NEGOTIATE - HTTP Negotiate (SPNEGO)
+// authentication CURLAUTH_GSSNEGOTIATE - Alias for CURLAUTH_NEGOTIATE (deprecated) CURLAUTH_NTLM -
+// HTTP NTLM authentication CURLAUTH_DIGEST_IE - HTTP Digest authentication with IE flavor
+// CURLAUTH_NTLM_WB - HTTP NTLM authentication delegated to winbind helper CURLAUTH_BEARER - HTTP
+// Bearer token authentication CURLAUTH_ONLY - Use together with a single other type to force no
+//                         authentication or that single type
+// CURLAUTH_ANY - All fine types set CURLAUTH_ANYSAFE - All fine types except Basic
+CURLAUTH_NONE :: cast(u32) (0);
+CURLAUTH_BASIC :: cast(u32) (1);
+CURLAUTH_DIGEST :: cast(u32) (2);
+CURLAUTH_NEGOTIATE :: cast(u32) (4);
 // Deprecated since the advent of CURLAUTH_NEGOTIATE
-CURLAUTH_GSSNEGOTIATE :: cast(u32) (4);
+CURLAUTH_GSSNEGOTIATE :: CURLAUTH_NEGOTIATE;
 // Used for CURLOPT_SOCKS5_AUTH to stay terminologically correct
-CURLAUTH_GSSAPI :: cast(u32) (4);
+CURLAUTH_GSSAPI :: CURLAUTH_NEGOTIATE;
+CURLAUTH_NTLM :: cast(u32) (8);
+CURLAUTH_DIGEST_IE :: cast(u32) (16);
+// functionality removed since 8.8.0
+CURLAUTH_NTLM_WB :: cast(u32) (32);
+CURLAUTH_BEARER :: cast(u32) (64);
+CURLAUTH_AWS_SIGV4 :: cast(u32) (128);
+CURLAUTH_HTTPSIG :: cast(u32) (256);
+CURLAUTH_ONLY :: cast(u32) (2147483648);
+CURLAUTH_ANY :: cast(u32) (4294967023);
+CURLAUTH_ANYSAFE :: cast(u32) (4294967022);
 // constants for CURLOPT_HTTPSIG_ALGORITHM
 CURLHTTPSIG_NONE :: 0x0;
 CURLHTTPSIG_ED25519 :: 1;
 CURLHTTPSIG_HMAC_SHA256 :: 2;
+// all types supported by server
+CURLSSH_AUTH_ANY :: cast(u32) (4294967295);
 CURLSSH_AUTH_NONE :: 0x0;
 CURLSSH_AUTH_PUBLICKEY :: 1 << 0x0;
 CURLSSH_AUTH_PASSWORD :: 1 << 1;
@@ -269,7 +295,7 @@ CURLSSH_AUTH_HOST :: 1 << 2;
 CURLSSH_AUTH_KEYBOARD :: 1 << 3;
 CURLSSH_AUTH_AGENT :: 1 << 4;
 CURLSSH_AUTH_GSSAPI :: 1 << 5;
-CURLSSH_AUTH_DEFAULT :: cast(u32) (4294967295);
+CURLSSH_AUTH_DEFAULT :: CURLSSH_AUTH_ANY;
 CURLGSSAPI_DELEGATION_NONE :: 0x0;
 CURLGSSAPI_DELEGATION_POLICY_FLAG :: 1 << 0x0;
 CURLGSSAPI_DELEGATION_FLAG :: 1 << 1;
@@ -380,6 +406,9 @@ CURLPROTO_SMB :: 1 << 26;
 CURLPROTO_SMBS :: 1 << 27;
 CURLPROTO_MQTT :: 1 << 28;
 CURLPROTO_GOPHERS :: 1 << 29;
+// old-style enable
+//                                                         "everything"
+CURLPROTO_ALL :: cast(u32) (4294967295);
 // long may be 32 or 64 bits, but we should never depend on anything else but 32
 CURLOPTTYPE_LONG :: 0x0;
 CURLOPTTYPE_OBJECTPOINT :: 10000;

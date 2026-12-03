@@ -16,13 +16,15 @@ make_user_event :: (event: *S.SDL_Event, code: s32, data: *void) #foreign probe 
 user_matches :: (event: *S.SDL_Event, code: s32, data: *void) -> s32 #foreign probe "binding_sdl_user_matches";
 
 main :: () {
-    check(S.SDL_Init(.SDL_INIT_EVENTS) == 0);
+    check(S.SDL_Init(S.SDL_INIT_EVENTS) == 0);
     defer S.SDL_Quit();
     compile_version, runtime_version: S.SDL_version;
 
-    S.SDL_VERSION(*compile_version);
+    compile_version.major = S.SDL_MAJOR_VERSION;
+    compile_version.minor = S.SDL_MINOR_VERSION;
+    compile_version.patch = S.SDL_PATCHLEVEL;
     S.SDL_GetVersion(*runtime_version);
-    check(compile_version.major == 2 && compile_version.minor == 0 && compile_version.patch == 1);
+    check(compile_version.major == runtime_version.major && compile_version.minor == runtime_version.minor);
     check(runtime_version.major == 2);
     check(S.SDL_GetPlatform() != null);
     first := S.SDL_GetTicks();
@@ -42,12 +44,12 @@ main :: () {
     S.SDL_FreeSurface(surface);
     check(pixels[0] == 0xff0000ff);
     check(write_fixture("target/sdl-test.bmp") == 0);
-    bitmap := S.SDL_LoadBMP("target/sdl-test.bmp");
+    bitmap := S.SDL_LoadBMP_RW(S.SDL_RWFromFile("target/sdl-test.bmp", "rb"), 1);
 
     check(bitmap != null && bitmap.w == 2 && bitmap.h == 1);
     S.SDL_FreeSurface(bitmap);
     S.SDL_ClearError();
-    missing := S.SDL_LoadBMP("target/no-such-bitmap.bmp");
+    missing := S.SDL_LoadBMP_RW(S.SDL_RWFromFile("target/no-such-bitmap.bmp", "rb"), 1);
 
     check(missing == null);
     error := S.SDL_GetError();
@@ -70,7 +72,7 @@ main :: () {
     make_user_event(*packet.input, 17, *payload);
     check(S.SDL_PushEvent(*packet.input) == 1);
     check(S.SDL_PollEvent(*packet.output) == 1);
-    check(packet.output.type == .SDL_USEREVENT && user_matches(*packet.output, 17, *payload) == 1);
+    check(packet.output.type == cast(u32) S.SDL_USEREVENT && user_matches(*packet.output, 17, *payload) == 1);
     check(packet.before == 0x1234567887654321);
     check(packet.between == 0x89abcdef76543210);
     check(packet.after == 0xfedcba9876543210);

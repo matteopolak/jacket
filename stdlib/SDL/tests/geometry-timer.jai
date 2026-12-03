@@ -54,8 +54,8 @@ main :: () {
     assert(to_string(SDL_GetHint("SDL_JAI_TEST_HINT")) == "on", "hint reads back");
 
     // The timer subsystem needs no display. Delays and clocks agree to within scheduling noise.
-    assert(SDL_Init(.SDL_INIT_TIMER) == 0, "SDL_Init: %", to_string(SDL_GetError()));
-    assert((SDL_WasInit(.SDL_INIT_TIMER) & .SDL_INIT_TIMER) != 0, "timer subsystem is up");
+    assert(SDL_Init(SDL_INIT_TIMER) == 0, "SDL_Init: %", to_string(SDL_GetError()));
+    assert((SDL_WasInit(SDL_INIT_TIMER) & SDL_INIT_TIMER) != 0, "timer subsystem is up");
     started := SDL_GetTicks();
     counter := SDL_GetPerformanceCounter();
 
@@ -66,6 +66,6 @@ main :: () {
     assert(elapsed >= 25 && elapsed < 5000, "SDL_Delay(30) took % ms", elapsed);
     assert(ticks > 0.025 && ticks < 5, "the performance counter measured % s", ticks);
     SDL_Quit();
-    assert(SDL_WasInit(.SDL_INIT_EVERYTHING) == 0, "SDL_Quit shuts everything down");
+    assert(SDL_WasInit(SDL_INIT_EVERYTHING) == 0, "SDL_Quit shuts everything down");
     print("sdl2 ok\n");
 }

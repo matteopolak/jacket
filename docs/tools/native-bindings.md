@@ -30,6 +30,8 @@ A module that exists only on Windows, such as the Direct3D ones, gets one `decla
 
 `Vulkan` is generated from the `vulkan_headers` pin, with `VK_USE_PLATFORM_WIN32_KHR` defined for the Windows file, and `Curl` from the `curl` pin. A module's `enum_prefixes` names the prefix of an enum's values when the header's own last value, such as `CURL_LAST`, hides it.
 
+`SDL` and `X11` set `c_enums`: their enum values keep the C names and are visible in the module itself, as C programs use them. `X11` binds its `glX` functions to the `GLX` library with `prefix_libraries`. The function-like macros that the headers define, such as `DefaultScreen`, are not generated; `stdlib/X11/helpers.jai` declares the ones the module uses, and `SDL_SysWMinfo`, whose members depend on the windowing system, is declared in `stdlib/SDL/wrappers.jai`.
+
 ## Adding a module
 
 1. Pin the source in one of the two manifests.

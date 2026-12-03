@@ -611,7 +611,7 @@ binding_resolve :: (name: *u8) -> *void #c_call {
         if address > 3 && address != 0xffff_ffff_ffff_ffff return symbol;
         return Win.GetProcAddress(Win.GetModuleHandleA("opengl32.dll"), name);
     } else #if OS == .LINUX {
-        return X.glXGetProcAddress(name);
+        return cast(*void) X.glXGetProcAddress(name);
     } else {
         return binding_dlsym(cast(*void) -2, name);
     }

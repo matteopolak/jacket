@@ -40,8 +40,11 @@ MODULES = {
     'MojoShader': [(NATIVE_LIBS, 'mojoshader')],
     'freetype': [(NATIVE_LIBS, 'freetype')],
     'dxgi': [(SDK_HEADERS, 'mingw_w64')],
+    'd3d_compiler': [(SDK_HEADERS, 'mingw_w64')],
     'd3d11': [(SDK_HEADERS, 'mingw_w64')],
     'd3d12': [(SDK_HEADERS, 'mingw_w64')],
+    'SDL': [(SDK_HEADERS, 'sdl2-runtime-headers')],
+    'X11': [(SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto'), (SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
     'Vulkan': [(SDK_HEADERS, 'vulkan_headers')],
     'Curl': [(SDK_HEADERS, 'curl')],
 }
@@ -51,7 +54,7 @@ MODULES = {
 WINDOWS = {'freetype', 'Vulkan', 'Curl'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
-WINDOWS_ONLY = {'dxgi', 'd3d11', 'd3d12'}
+WINDOWS_ONLY = {'dxgi', 'd3d_compiler', 'd3d11', 'd3d12'}
 
 
 def pins_of(manifest):

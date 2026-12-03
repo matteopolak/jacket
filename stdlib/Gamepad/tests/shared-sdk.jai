@@ -6,7 +6,7 @@ SDL :: #import "SDL";
 main :: () {
     assert(SDL.SDL_InitSubSystem(SDL.SDL_INIT_EVENTS) == 0);
     event: SDL.SDL_Event;
-    event.type = SDL.SDL_USEREVENT;
+    event.type = cast(u32) SDL.SDL_USEREVENT;
     assert(SDL.SDL_PushEvent(*event) == 1);
     before := SDL.SDL_GameControllerEventState(-1);
 

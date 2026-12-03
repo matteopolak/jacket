@@ -28,7 +28,9 @@ main :: () {
 
     for *packet.after it.* = 0xfedcba9876543210;
 
-    S.SDL_VERSION(*packet.info.version);
+    packet.info.version.major = S.SDL_MAJOR_VERSION;
+    packet.info.version.minor = S.SDL_MINOR_VERSION;
+    packet.info.version.patch = S.SDL_PATCHLEVEL;
     check(S.SDL_GetWindowWMInfo(null, *packet.info) == S.SDL_FALSE);
     check(packet.before == 0x89abcdef01234567);
     for packet.after check(it == 0xfedcba9876543210);
@@ -41,7 +43,7 @@ main :: () {
 
     check(initialized == 0);
     defer S.SDL_Quit();
-    window := S.SDL_CreateWindow("binding ABI test", 0, 0, 64, 64, S.SDL_WINDOW_HIDDEN);
+    window := S.SDL_CreateWindow("binding ABI test", 0, 0, 64, 64, cast(u32) S.SDL_WINDOW_HIDDEN);
 
     check(window != null);
     defer S.SDL_DestroyWindow(window);

@@ -73,6 +73,8 @@ Fuzzing and parser fixes.
 - `lz4`, `xxHash`, the stb modules, `meshoptimizer`, `MojoShader` and `freetype` are generated from the headers the release builds.
 - `d3d11`, `d3d12` and `dxgi` are generated from the MinGW-w64 headers; a function returning a record takes a result pointer.
 - `Vulkan` and `Curl` are generated from the Khronos and curl headers the release pins.
+- `d3d_compiler`, `SDL` and `X11` are generated from their headers; SDL and X11 enum values keep their C names.
+- `Bindings_Generator` names a record that only a pointer typedef names after the typedef.
 - `Bindings_Generator` names C tags first mentioned inside a record at file scope and binds macros of re-included headers.
 - `Bindings_Generator` reads every macro's value from one parse, and binds macros written over several lines.
 - `Bindings_Generator` drops an enum's name from its values and sizes a record of only anonymous unions correctly.

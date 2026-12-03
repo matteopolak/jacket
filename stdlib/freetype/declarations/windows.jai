@@ -172,6 +172,7 @@ FT_CURVE_TAG_CUBIC :: 0x02;
 FT_CURVE_TAG_HAS_SCANMODE :: 0x04;
 FT_CURVE_TAG_TOUCH_X :: 0x08;
 FT_CURVE_TAG_TOUCH_Y :: 0x10;
+FT_CURVE_TAG_TOUCH_BOTH :: cast(s32) (24);
 // these constants are deprecated; use the corresponding `FT_CURVE_TAG_XXX` values instead
 FT_Curve_Tag_On :: FT_CURVE_TAG_ON;
 FT_Curve_Tag_Conic :: FT_CURVE_TAG_CONIC;

@@ -1,3 +1,34 @@
+#scope_file
+#if OS == .LINUX {
+    #import "X11";
+}
+#scope_export
+
+// The window system's message, which SDL hands out only by pointer.
+SDL_SysWMmsg :: struct {}
+
+// The window handles of a window, for the windowing system the program runs on.
+SDL_SysWMinfo :: struct {
+    version: SDL_version;
+    subsystem: SDL_SYSWM_TYPE;
+    info: union {
+        #if OS == .WINDOWS {
+            win: struct {
+                window: *void;
+            };
+        } else #if OS == .LINUX {
+            x11: struct {
+                display: *Display;
+                window: Window;
+            };
+        } else #if OS == .MACOS {
+            cocoa: struct {
+                window: *void;
+            };
+        }
+    };
+}
+
 // The public WM record is a platform prefix, while current SDL2
 // reserves a 64-byte native union. Never let SDL write into the public prefix.
 SDL_GetWindowWMInfo :: (window: *SDL_Window, info: *SDL_SysWMinfo) -> SDL_bool #c_call {

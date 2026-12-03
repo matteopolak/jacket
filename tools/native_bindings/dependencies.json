@@ -164,7 +164,9 @@
     "repository": "NVIDIA/libglvnd",
     "revision": "v1.7.0",
     "files": {
-      "include/GL/glx.h": "bfdd02a03fcc60e04a902107277bf42711cf325b4aeca6b9491a754923ad544f"
+      "include/GL/glx.h": "bfdd02a03fcc60e04a902107277bf42711cf325b4aeca6b9491a754923ad544f",
+      "include/GL/gl.h": "1989b51365b6d7d0c48ff6e8b181ef75e2cdf71bfb1626b1cc4362e2f54854a3",
+      "include/GL/glxext.h": "1649a24997d9bd448f52e3d59c67fc3985b04433251efb584b62ae2d4294ef36"
     }
   },
   "bionic": {
@@ -229,7 +231,8 @@
     "files": {
       "api/EGL/egl.h": "a7c24c828bf2e1a4dfe6511b4f4812b948a285eb54787074015896976d4da076",
       "api/EGL/eglext.h": "210064270c19924a15452287a005d59a8af8b4414d22957c04b80649c1466d33",
-      "api/EGL/eglplatform.h": "25b5391655effcf363a38fa00c3154f356a3eab3d35dc067847875513cf1e441"
+      "api/EGL/eglplatform.h": "25b5391655effcf363a38fa00c3154f356a3eab3d35dc067847875513cf1e441",
+      "api/KHR/khrplatform.h": "7b1e01aaa7ad8f6fc34b5c7bdf79ebf5189bb09e2c4d2e79fc5d350623d11e83"
     }
   },
   "vulkan_headers": {

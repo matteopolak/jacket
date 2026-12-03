@@ -27,12 +27,16 @@ Module :: struct {
     defines: [] string;
     // The `#library` constant every function binds to.
     library: string;
+    // Functions with a name prefix that bind to another `#library` constant, as {prefix, constant}.
+    prefix_libraries: [][2] string;
     // File-scope text written before the declarations: the `#library` constant and the imports.
     preamble: string;
     // Names to leave out, for declarations the headers keep for the library's own build.
     omit: [] string;
     // Names to leave out by prefix.
     omit_prefixes: [] string;
+    // Enum values keep the C names and are visible in the module itself, as C programs use them.
+    c_enums: bool;
     // Enums whose values share a prefix that the header's own last value (`CURL_LAST`) hides, as {enum, prefix}.
     enum_prefixes: [][2] string;
     // Typedefs written as the type they stand for.
@@ -124,6 +128,18 @@ MODULES :: Module.[
         preamble = "#import \"Windows\";\ndxgi :: #library,system \"dxgi\"; @native(external)",
     },
     .{
+        name = "d3d_compiler",
+        folder = "mingw_w64/mingw-w64-headers/include",
+        headers = .["d3dcompiler.h"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include"],
+        cplusplus = true,
+        // `BOOL` in the headers, which no module declares.
+        unwrap = .["WINBOOL"],
+        omit_prefixes = .["IID_"],
+        library = "d3dcompiler",
+        preamble = "#import \"Windows\";\nd3dcompiler :: #library,system \"d3dcompiler\"; @native(external)",
+    },
+    .{
         name = "d3d11",
         // Leaves out the header's C++ helper classes, which add constructors to the records.
         defines = .["D3D11_NO_HELPERS"],
@@ -154,6 +170,27 @@ MODULES :: Module.[
         omit_prefixes = .["IID_", "ID3D10Blob", "ID3DInclude", "ID3D10Effect", "ID3D11Linker", "ID3D11Module"],
         library = "d3d12",
         preamble = "#import \"Windows\";\n#import \"dxgi\";\n#import \"d3d_compiler\";\nd3d12 :: #library,system \"d3d12\"; @native(external)",
+    },
+    .{
+        name = "SDL",
+        c_enums = true,
+        folder = "sdl2-runtime-headers/include/SDL2",
+        headers = .["SDL.h", "SDL_syswm.h"],
+        // Their members depend on the windowing system the headers are read for; `wrappers.jai` declares them for each.
+        omit = .["SDL_SysWMinfo", "SDL_SysWMmsg"],
+        library = "SDL2",
+        preamble = "#if OS == .WINDOWS {\n    FILE :: struct {}\n} else {\n    #import \"POSIX\";\n}\nSDL2 :: #library,system \"SDL2\";",
+    },
+    .{
+        name = "X11",
+        c_enums = true,
+        folder = "x11/include/X11",
+        headers = .["Xlib.h", "Xutil.h", "@xorgproto/include/X11/X.h", "@xorgproto/include/X11/Xdefs.h", "@xorgproto/include/X11/Xatom.h", "@xorgproto/include/X11/keysymdef.h", "XKBlib.h", "Xresource.h", "@libglvnd/include/GL/glx.h", "@libglvnd/include/GL/glxext.h"],
+        system_types = .["GLubyte"],
+        system_includes = .["x11/include", "xorgproto/include", "libglvnd/include", "opengl_registry/api", "egl_registry/api"],
+        library = "libX11",
+        prefix_libraries = .[.["glX", "glx"]],
+        preamble = "#import \"POSIX\";\nwchar_t :: s32;\nlibX11 :: #library,system \"X11\";\nglx :: #library,system \"GLX\";",
     },
     .{
         name = "Vulkan",
@@ -217,8 +254,15 @@ main :: () {
     options.strip_flags = .FUNCTIONS_WITH_VALIST;
     options.generate_library_declarations = false;
 
-    for module.headers array_add(*options.source_files, pinned_path(ifx module.folder then tprint("%/%", module.folder, it) else it));
+    for module.headers array_add(*options.source_files, pinned_path(header_in_pin(module, it)));
     for module.system_types array_add(*options.system_types_to_include, it);
+
+    if module.c_enums {
+        options.c_enum_emulation = true;
+        options.strip_enum_prefixes = false;
+        options.auto_detect_enum_prefixes = false;
+    }
+
     for module.enum_prefixes array_add(*options.strip_enum_value_prefixes, it);
     for module.unwrap array_add(*options.typedef_prefixes_to_unwrap, it);
     for module.includes array_add(*options.include_paths, pinned_path(it));
@@ -240,6 +284,13 @@ main :: () {
     library.identifier = module.library;
     library.is_system_library = true;
     state := Visit_State.{ module = module, library = *library };
+
+    for module.prefix_libraries {
+        other: B.Library_Info;
+        other.identifier = it[1];
+        other.is_system_library = true;
+        array_add(*state.others, other);
+    }
 
     options.visitor_with_data = visit;
     options.visitor_data = *state;
@@ -273,9 +324,18 @@ pinned_path :: (path: string) -> string {
     return "";
 }
 
+// The header `name` as a path that starts with its pin: relative to the module's folder, or a pin's own
+// path when it starts with `@`.
+header_in_pin :: (module: *Module, name: string) -> string {
+    if begins_with(name, "@") return slice(name, 1, name.count - 1);
+
+    return ifx module.folder then tprint("%/%", module.folder, name) else name;
+}
+
 Visit_State :: struct {
     module: *Module;
     library: *B.Library_Info;
+    others: [..] B.Library_Info;
 }
 
 omitted_by_prefix :: (module: *Module, name: string) -> bool {
@@ -313,7 +373,10 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
         return .STOP;
     }
 
-    if decl.kind == .FUNCTION && !decl.library decl.library = state.library;
+    if decl.kind == .FUNCTION && !decl.library {
+        decl.library = state.library;
+        for state.module.prefix_libraries if begins_with(decl.name, it[0]) decl.library = *state.others[it_index];
+    }
 
     // A global variable lives in the library: bind it there instead of declaring new storage.
     if decl.kind == .DECLARATION && !decl.library {

@@ -71,7 +71,7 @@ main :: () {
     assert(guarded.event.code == -42 && guarded.event.data1 == *first && guarded.event.data2 == *second);
     prefix := cast(*S.SDL_UserEvent) *guarded.event;
 
-    assert(prefix.type == .SDL_USEREVENT && prefix.timestamp == guarded.event.timestamp);
+    assert(prefix.type == cast(u32) S.SDL_USEREVENT && prefix.timestamp == guarded.event.timestamp);
     assert(prefix.windowID == 19 && prefix.code == -42 && prefix.data1 == *first && prefix.data2 == *second);
     for byte: guarded.before assert(byte == 0x3a);
     for byte: guarded.after assert(byte == 0xc7);
