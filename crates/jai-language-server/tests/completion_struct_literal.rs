@@ -344,3 +344,49 @@ fn the_return_types_of_a_procedure_value_do_not_count_as_positional_values() {
 
     assert!(has(&l, "other") && !has(&l, "run"), "{l:?}");
 }
+
+#[test]
+fn a_literal_of_a_module_vector_offers_its_fields() {
+    let (text, at) =
+        cursor("#import \"Extensions/Linear\";\nmain :: () { v := Vec3.{ x = 1, |y = 2 }; }\n");
+    let mut session = jai_language_server::Session::with_environment(
+        jai_language_server::Limits::default(),
+        test_support::lsp::environment(),
+    );
+    let uri = file_uri("/struct-literal/vector.jai");
+
+    session.open(uri.clone(), 1, text).unwrap();
+    let l: Vec<String> = session
+        .completion(&uri, at)
+        .unwrap()
+        .items
+        .into_iter()
+        .map(|i| i.label)
+        .collect();
+
+    assert!(has(&l, "y") && has(&l, "z") && !has(&l, "x"), "{l:?}");
+}
+
+#[test]
+fn an_empty_literal_for_a_procedure_with_modify_offers_the_fields() {
+    let (text, at) = cursor(&format!(
+        "{FOO}take :: (p: $V, f := Foo.{{}}, k := 0) -> V #modify {{ return true; }} {{ return p; }}\n\
+         main :: () {{ x := take(1, .{{|}}, 2); }}"
+    ));
+    let mut session = jai_language_server::Session::with_environment(
+        jai_language_server::Limits::default(),
+        test_support::lsp::environment(),
+    );
+    let uri = file_uri("/struct-literal/modify.jai");
+
+    session.open(uri.clone(), 1, text).unwrap();
+    let l: Vec<String> = session
+        .completion(&uri, at)
+        .unwrap()
+        .items
+        .into_iter()
+        .map(|i| i.label)
+        .collect();
+
+    assert!(has(&l, "a1") && has(&l, "b2"), "{l:?}");
+}

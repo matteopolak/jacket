@@ -132,6 +132,7 @@ impl Compiler {
         let selected = self.ed.facts().map_or_else(Vec::new, |facts| {
             facts.selected_polymorphs.of(crate::ide::Owner::Body(id))
         });
+        let closed_before = self.ed.facts().map_or(0, |facts| facts.closed_calls);
         let _ = self.ide_recheck_body(id);
 
         // The record changed without its counts changing, which is what the lookups key on.
@@ -147,8 +148,9 @@ impl Compiler {
             return Ok(Vec::new());
         };
 
-        // One of them asked for code to run (see `NeedsCompileTime`).
-        if ours.iter().any(|&owner| ide.closed_calls.has(owner)) {
+        // The check asked for code to run (see `NeedsCompileTime`): in the body, or in a
+        // declaration or struct instance the body reached first (`Vec3 :: Vec(3, float32)`).
+        if ide.closed_calls != closed_before {
             return Err(Refused::NeedsCompileTime);
         }
 

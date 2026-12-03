@@ -71,6 +71,10 @@ Semantic colours, diagnostics order, edits near local constants, hovers over unk
 - Typing in a procedure no longer repeats the error of an unresolved constant that it calls.
 - Renaming a struct field also renames its uses through an indexing operator, such as `b[2].field = x`.
 - Tests of a standard library extension import the base module of the same name, as `jacket test` does.
+- Go to definition on a name like `Vec3 :: Vec(3, float32)` leads to that constant, not the struct.
+- Struct literal fields are offered after an edit that first uses a type whose creation runs code.
+- An empty struct literal passed to a procedure with `#modify` offers the struct's fields.
+- Hovering a module alias in code the compile skipped shows the module's summary.
 
 ## [0.44.0] - 2026-12-02
 
