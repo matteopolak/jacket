@@ -65,6 +65,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `fetch_wgpu_native.py` | Download the pinned wgpu-native release into target/native-libs/<os>-<arch>/. | CI, tools |
+| `native/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | - |
 | `prepare_sdl_python_tests.py` | Prepare hash-pinned public C header inputs and explicit SDL test scratch. | CI, tools |
 | `run_sdl3.py` | Audit a packaged SDL3 runtime, then compile/run its Jai ABI and headless tests. | CI |
 | `run_webgpu_native.py` | Run native WebGPU primitive, window or UI image tests: | CI |
@@ -417,7 +418,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `fetch.py` | Fetch the pinned pure-Python WebSocket interop peer into the download cache. | tools |
-| `interop.py` | Run the pinned Python peer against the Jai client and server and compare echo performance. | tools |
+| `interop.py` | Run the pinned Python peer against the Jai client and server and compare echo performance. | - |
 
 ## `window_render/`
 

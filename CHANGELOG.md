@@ -13,6 +13,14 @@ Editors mark every place an error points to, docs code is coloured by what each 
 - The HTML coverage report has a file tree, coloured source, a compact gutter and jumps between missed blocks.
 - `jacket test --coverage` records which tests ran each line, natively and with `--interp`.
 
+### Breaking changes
+
+| Was | Now |
+| --- | --- |
+| `xxHash` `native_XXH32`, `native_XXH64` | `XXH32`, `XXH64`, as the header names them |
+| `stb_image_resize` `flags` arguments take an enum | they take `s32`, as in the header |
+| `lz4` binds the v1.9 headers | it binds v1.10.0, the version the release ships |
+
 ### Fixes
 
 #### jacket test
@@ -59,6 +67,10 @@ Fuzzing and parser fixes.
 - `Regex.group` and `Regex.span` return no group for a huge index instead of failing a bounds check.
 - `Http.header_name_string` gives `""` for a value the enum does not declare.
 - The HTTP parser reports the same error offset, error kind and body bytes however the input is split.
+- `lz4`, `xxHash`, the stb modules, `meshoptimizer` and `MojoShader` are generated from the headers of the versions the release ships.
+- `Bindings_Generator` no longer binds command-line macros, or include guards whose names do not end in `_H`.
+- `Bindings_Generator` renames a function type's parameter named like a keyword, such as `context`.
+- `Bindings_Generator` binds a pointer to a function type named by a typedef as that procedure type.
 
 #### Language server
 

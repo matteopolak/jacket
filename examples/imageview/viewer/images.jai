@@ -119,7 +119,7 @@ thumbnail :: (image: Image.Image, edge: s32 = 112) -> Image.Image {
     if w == 0 return .{};
 
     result := Image.make_image(w, h, .RGBA8);
-    if Scale.stbir_resize_uint8_srgb(image.pixels.data, image.width, image.height, image.width * 4, result.pixels.data, w, h, w * 4, 4, 3, .{}) == 0 Image.deinit(*result);
+    if Scale.stbir_resize_uint8_srgb(image.pixels.data, image.width, image.height, image.width * 4, result.pixels.data, w, h, w * 4, 4, 3, 0) == 0 Image.deinit(*result);
 
     return result;
 }

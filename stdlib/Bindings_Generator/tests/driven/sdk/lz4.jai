@@ -1,6 +1,6 @@
 L :: #import "lz4";
 
-#assert L.LZ4_VERSION_NUMBER == 10904;
+#assert L.LZ4_VERSION_NUMBER == 11000;
 #assert size_of(L.LZ4_stream_u) == 16416;
 #assert size_of(L.LZ4_streamDecode_u) == 32;
 #assert size_of(L.LZ4_streamHC_u) == 262200;

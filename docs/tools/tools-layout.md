@@ -13,7 +13,7 @@ There is no single front-door script: [CI job selection](ci-job-selection.md) re
 | Folder | What lives there |
 |---|---|
 | `bench/` | Compile, lsp, lint and fmt benchmark harness ([benchmarks](benchmarks.md)) |
-| `bindings/` | SDL3 and WebGPU binding generators and tests |
+| `bindings/` | SDL3 and WebGPU binding generators and tests; `native/` writes the C library bindings ([C library bindings](native-bindings.md)) |
 | `browser/` | Wasm engine build, playground policy, browser release packaging |
 | `ci/` | Change detection (`ci_changes.py`), source and dependency-age checks, runner install scripts |
 | `corpus/` | Upstream smoke runs, conformance corpus generators |
