@@ -1,4 +1,37 @@
-// Reviewed public PDB aggregates; contextual map storage is independently designed.
+// PDB 7.0 records (microsoft-pdb, PDB/dbi and PDB/msf; LLVM PDB documentation: PDB info stream, TPI stream).
+
+// A 128-bit identifier in the Windows GUID layout.
+GUID :: struct {
+    Data1: u32;
+    Data2: u16;
+    Data3: u16;
+    Data4: [8] u8;
+}
+
+// A set of small non-negative integers stored as 32-bit words, as the PDB hash table stores its present and deleted bit vectors.
+Int_Set :: struct {
+    BPW :: 32;
+
+    words: [] u32;
+}
+
+String_Offset :: u32;
+Name_Index :: u32;
+
+// The PDB hash table: entry `i` of `keys` maps to entry `i` of `values`. `present` and `deleted` are the on-disk bit vectors.
+Pdb_Map :: struct($Key: Type, $Value: Type) {
+    keys: [..] Key;
+    values: [..] Value;
+    present: Int_Set;
+    deleted: Int_Set;
+}
+
+// The named-stream table of the PDB info stream: names live in `buffer` as NUL-terminated strings, and the map takes a name's offset to its stream index.
+Name_Table :: struct {
+    buffer: [] u8;
+    string_to_name_map: Pdb_Map(String_Offset, Name_Index);
+}
+
 Pdb :: struct {
     header: Pdb_Header;
     signature: GUID;
@@ -11,14 +44,28 @@ Pdb :: struct {
     msf: Msf;
 }
 
-// The fixed header of a PDB's information stream.
+// First fields of the PDB info stream.
 Pdb_Header :: struct {
     version: Pdb_Version;
     signature: u32;
     age: u32;
 }
 
-// The fixed header of a PDB type stream (TPI or IPI).
+// Version stamps of the PDB info stream.
+Pdb_Version :: enum u32 {
+    VC2 :: 19941610;
+    VC4 :: 19950623;
+    VC41 :: 19950814;
+    VC50 :: 19960307;
+    VC98 :: 19970604;
+    VC70 :: 20000404;
+    VC70Dep :: 19990604;
+    VC80 :: 20030901;
+    VC110 :: 20091201;
+    VC140 :: 20140508;
+}
+
+// Fixed 56-byte header at the start of a TPI or IPI stream.
 Tpi_Stream_Header :: struct {
     version: Tpi_Stream_Version;
     header_size: u32;
@@ -37,49 +84,10 @@ Tpi_Stream_Header :: struct {
     hash_adj_buffer_length: u32;
 }
 
-// The version numbers a PDB header can carry, named after the toolset that wrote them.
-Pdb_Version :: enum u32 {
-    VC2 :: 19941610;
-    VC4 :: 19950623;
-    VC41 :: 19950814;
-    VC50 :: 19960307;
-    VC98 :: 19970604;
-    VC70 :: 20000404;
-    VC70Dep :: 19990604;
-    VC80 :: 20030901;
-    VC110 :: 20091201;
-    VC140 :: 20140508;
-}
-
-// The version numbers a type-info (TPI or IPI) stream header can carry.
 Tpi_Stream_Version :: enum u32 {
     V40 :: 19950410;
     V41 :: 19951122;
     V50 :: 19961031;
     V70 :: 19990903;
     V80 :: 20040203;
-}
-
-#scope_file
-
-GUID :: struct {
-    Data1: u32;
-    Data2: u16;
-    Data3: u16;
-    Data4: [8] u8;
-}
-
-String_Offset :: #type,distinct s32;
-Name_Index :: #type,distinct u32;
-
-Name_Table :: struct {
-    buffer: [] u8;
-    string_to_name_map: Pdb_Map(String_Offset, Name_Index);
-}
-
-Pdb_Map :: struct(K: Type, V: Type) {
-    keys: [..] K;
-    values: [..] V;
-    present: Int_Set;
-    deleted: Int_Set;
 }

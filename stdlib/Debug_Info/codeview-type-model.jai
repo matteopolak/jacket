@@ -1,16 +1,15 @@
-// Canonical CodeView type records, including common using base storage.
+// CodeView type, ID and field-list records (cvinfo.h, LEAF_ENUM_e and the records that follow it). Strings are views into the record's own allocation.
 
-// A builtin type, such as `int` or `void`, identified by an index below `0x1000` that has no record in the type stream.
+// A type below 0x1000: the index itself says what it is.
 Codeview_Builtin :: struct {
-    using base: Codeview_Type = .{ kind = .BUILTIN };
+    using #as base: Codeview_Type = .{ kind = .BUILTIN };
+
     id: Type_Id;
 }
 
-// A class, struct or union type record.
-//
-// `field_list` points to the [Codeview_List] with the members. A record with `FWDREF` set is a declaration only.
 Codeview_Struct :: struct {
-    using base: Codeview_Type = .{ kind = .STRUCTURE };
+    using #as base: Codeview_Type = .{ kind = .STRUCTURE };
+
     num_fields: u16;
     properties: Struct_Properties;
     field_list: Type_Id;
@@ -21,9 +20,9 @@ Codeview_Struct :: struct {
     unique_name: string;
 }
 
-// An enum type record: its underlying `type`, and a `field_list` of [Codeview_Enumerate] entries.
 Codeview_Enum :: struct {
-    using base: Codeview_Type = .{ kind = .ENUM };
+    using #as base: Codeview_Type;
+
     num_fields: u16;
     properties: Struct_Properties;
     type: Type_Id;
@@ -32,25 +31,25 @@ Codeview_Enum :: struct {
     unique_name: string;
 }
 
-// An array type record: the element and index types and the total `size` in bytes.
 Codeview_Array :: struct {
-    using base: Codeview_Type = .{ kind = .ARRAY };
+    using #as base: Codeview_Type;
+
     element_type: Type_Id;
     index_type: Type_Id;
     size: u64;
     name: string;
 }
 
-// A pointer or reference type record, pointing to `type`; `flags` holds the raw attribute bits.
 Codeview_Pointer :: struct {
-    using base: Codeview_Type = .{ kind = .POINTER };
+    using #as base: Codeview_Type;
+
     type: Type_Id;
     flags: u32;
 }
 
-// A free procedure type: its return type, calling convention and argument list.
 Codeview_Procedure :: struct {
-    using base: Codeview_Type = .{ kind = .PROCEDURE };
+    using #as base: Codeview_Type;
+
     return_type: Type_Id;
     calling_convention: u8;
     attributes: u8;
@@ -58,9 +57,9 @@ Codeview_Procedure :: struct {
     arguments: Type_Id;
 }
 
-// A member function type: a procedure type plus its class, `this` pointer type and `this` adjustment.
 Codeview_Method_Function :: struct {
-    using base: Codeview_Type = .{ kind = .MFUNCTION };
+    using #as base: Codeview_Type;
+
     return_type: Type_Id;
     class_type: Type_Id;
     this_type: Type_Id;
@@ -71,34 +70,47 @@ Codeview_Method_Function :: struct {
     this_adjuster: s32;
 }
 
-// A set of overloads that share one name; `list_type` is the [Codeview_Method_List] with `count` entries.
 Codeview_Overloaded_Method :: struct {
-    using base: Codeview_Type = .{ kind = .METHOD };
     count: u16;
     list_type: Type_Id;
     name: string;
 }
 
-// The overloads of one method name.
-Codeview_Method_List :: struct {
-    using base: Codeview_Type = .{ kind = .METHODLIST };
-    elements: [..] Codeview_Method;
-}
-
-// A single member function with its procedure type and attributes.
 Codeview_Method :: struct {
-    using base: Codeview_Type = .{ kind = .ONEMETHOD };
     attributes: u16;
     procedure_type: Type_Id;
     base_offset: u32;
     name: string;
 }
 
-// A field list: the members, methods, enumerates and nested types of a record.
-//
-// A long list is split; `previous` links to the part that came before it.
+Codeview_Method_List :: struct {
+    using #as base: Codeview_Type;
+
+    elements: [..] Codeview_Method;
+}
+
+Codeview_Member :: struct {
+    access: u16;
+    type: Type_Id;
+    offset: u64;
+    name: string;
+}
+
+Codeview_Enumerate :: struct {
+    access: u16;
+    value: u64;
+    name: string;
+}
+
+Codeview_Nested_Type :: struct {
+    type: Type_Id;
+    name: string;
+}
+
+// One field-list record. A long list continues in the record `previous` names.
 Codeview_List :: struct {
-    using base: Codeview_Type = .{ kind = .FIELDLIST };
+    using #as base: Codeview_Type;
+
     previous: Type_Id;
     members: [..] Codeview_Member;
     overloaded_methods: [..] Codeview_Overloaded_Method;
@@ -107,56 +119,65 @@ Codeview_List :: struct {
     nested: [..] Codeview_Nested_Type;
 }
 
-// The argument types of a procedure type.
 Codeview_Arguments :: struct {
-    using base: Codeview_Type = .{ kind = .ARGLIST };
+    using #as base: Codeview_Type;
+
     arguments: [] Type_Id;
 }
 
-// A string in the ID stream, such as a file path or a build option.
 Codeview_String_Id :: struct {
-    using base: Codeview_Type = .{ kind = .STRING_ID };
+    using #as base: Codeview_Type;
+
     id: u32;
     name: string;
 }
 
-// The source file and line where the user-defined type `type` is declared.
 Codeview_Udt_Source_Line :: struct {
-    using base: Codeview_Type = .{ kind = .UDT_SRC_LINE };
+    using #as base: Codeview_Type;
+
     type: Type_Id;
     src: Type_Id;
     line: u32;
 }
 
-// A function in the ID stream: its `scope`, name and procedure type.
 Codeview_Function_Id :: struct {
-    using base: Codeview_Type = .{ kind = .FUNC_ID };
+    using #as base: Codeview_Type;
+
     scope: Type_Id;
     type: Type_Id;
     name: string;
     undocumented: u64;
 }
 
-// A type alias: `name` refers to `type`.
 Codeview_Alias :: struct {
-    using base: Codeview_Type = .{ kind = .ALIAS };
+    using #as base: Codeview_Type;
+
     type: Type_Id;
     name: string;
 }
 
-// A reference to the PDB that holds the types: its GUID, age and path.
+// A 128-bit identifier in the Windows GUID layout.
+Guid :: struct {
+    data1: u32;
+    data2: u16;
+    data3: u16;
+    data4: [8] u8;
+}
+
 Codeview_Typeserver2 :: struct {
-    using base: Codeview_Type = .{ kind = .TYPESERVER2 };
+    using #as base: Codeview_Type;
+
     sig70: Guid;
     age: u32;
     name: string;
 }
 
-// A `const`, `volatile` or unaligned qualifier applied to `type`.
 Codeview_Modifier :: struct {
-    using base: Codeview_Type = .{ kind = .MODIFIER };
+    using #as base: Codeview_Type;
+
     type: Type_Id;
     modifier: Modifier_Type;
+
     Modifier_Type :: enum_flags u16 {
         CONST :: 0x01;
         VOLATILE :: 0x02;
@@ -164,31 +185,13 @@ Codeview_Modifier :: struct {
     }
 }
 
-// A data member of a record: its type, byte `offset` and name.
-Codeview_Member :: struct {
-    using base: Codeview_Type = .{ kind = .MEMBER };
-    access: u16;
-    type: Type_Id;
-    offset: u64;
-    name: string;
+// Member access of a field-list record (cvinfo.h, CV_access_e).
+Codeview_Access :: enum u16 {
+    NONE :: 0;
+    PUBLIC :: 3;
 }
 
-// One enumerator of an enum: its name and value.
-Codeview_Enumerate :: struct {
-    using base: Codeview_Type = .{ kind = .ENUMERATE };
-    access: u16;
-    value: u64;
-    name: string;
-}
-
-// A type declared inside a record, under `name`.
-Codeview_Nested_Type :: struct {
-    using base: Codeview_Type = .{ kind = .NESTTYPE };
-    type: Type_Id;
-    name: string;
-}
-
-// The property bits of a [Codeview_Struct] or [Codeview_Enum] record.
+// Property bits of a class, struct, union or enum record (cvinfo.h, CV_prop_t).
 Struct_Properties :: enum_flags u16 {
     PACKED :: 0x0001;
     CTOR :: 0x0002;
@@ -210,20 +213,14 @@ Struct_Properties :: enum_flags u16 {
     MOCOM_UDT_VALUE :: 0x8000;
 }
 
-// The attribute bits of a procedure type.
+// Attribute bits of a procedure or method record (cvinfo.h, CV_funcattr_t).
 Function_Attributes :: enum_flags u8 {
     CXX_RETURN_UDT :: 0x01;
     CTOR :: 0x02;
     CTOR_V_BASE :: 0x03;
 }
 
-// The access level of a member; only the values this module reads are listed.
-Codeview_Access :: enum u16 {
-    NONE :: 0;
-    PUBLIC :: 3;
-}
-
-// The builtin type indexes below `0x1000`, with no mode bits.
+// Type indices below 0x1000 (cvinfo.h, CV_SPECIAL and the primitive types).
 Codeview_Builtin_Type :: enum {
     NOTYPE :: 0x0000;
     ABS :: 0x0002;
@@ -259,7 +256,7 @@ Codeview_Builtin_Type :: enum {
     BOOL64 :: 0x0033;
 }
 
-// The pointer kinds of a pointer record, from near and far to 64-bit.
+// Pointer kinds (cvinfo.h, CV_ptrtype_e).
 Codeview_Pointer_Type :: enum u8 {
     NEAR :: 0x00;
     FAR :: 0x01;
@@ -274,12 +271,4 @@ Codeview_Pointer_Type :: enum u8 {
     NEAR32 :: 0x0a;
     FAR32 :: 0x0b;
     _64 :: 0x0c;
-}
-
-// A 128-bit identifier in the Windows layout.
-Guid :: struct {
-    data1: u32;
-    data2: u16;
-    data3: u16;
-    data4: [8] u8;
 }
