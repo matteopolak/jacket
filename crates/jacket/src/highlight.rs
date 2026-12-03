@@ -956,6 +956,8 @@ pub fn diagnostic(text: &str) -> String {
             };
             let colon = header.find(':').unwrap_or(header.len());
 
+            html.push_str(&escape(indent));
+
             if !place.is_empty() {
                 span(&mut html, "dm", place);
             }
@@ -1034,15 +1036,9 @@ fn gutter_line(html: &mut String, line: &str, level: &str) {
         if number == 0 && body.starts_with('^') {
             // The marker line of a message without a gutter.
             let run = body.len() - body.trim_start_matches('^').len();
-            let label = body[run..].trim_start();
 
             html.push_str(&escape(&line[..line.len() - body.len()]));
-            span(html, level, &body[..run]);
-
-            if !label.is_empty() {
-                html.push(' ');
-                span(html, level, label);
-            }
+            labelled(html, level, &body[..run], &body[run..]);
 
             return;
         }
@@ -1068,7 +1064,7 @@ fn gutter_line(html: &mut String, line: &str, level: &str) {
     // Only a line without a number can be markers: `5 |     -x` is code.
     if number == 0
         && matches!(sign, '|' | '│' | '·')
-        && let Some((lead, run, label)) = marker(marks)
+        && let Some((lead, run, after)) = marker(marks)
     {
         html.push_str(&escape(&rest[..rest.len() - marks.len()]));
 
@@ -1083,12 +1079,7 @@ fn gutter_line(html: &mut String, line: &str, level: &str) {
             "dk"
         };
 
-        span(html, class, run);
-
-        if !label.is_empty() {
-            html.push(' ');
-            span(html, class, label);
-        }
+        labelled(html, class, run, after);
     } else if number > 0 {
         // A numbered line is source code (or a fix to it), maybe after a multi-line label's
         // `╭`/`│`.
@@ -1108,8 +1099,22 @@ fn gutter_line(html: &mut String, line: &str, level: &str) {
     }
 }
 
+/// Marks (`^^^`) and what follows them, `after`: the space before the label, then the label,
+/// both in the class of the marks. The space is kept as written, so the text is unchanged.
+fn labelled(html: &mut String, class: &str, run: &str, after: &str) {
+    let label = after.trim_start();
+
+    span(html, class, run);
+    html.push_str(&escape(&after[..after.len() - label.len()]));
+
+    if !label.is_empty() {
+        span(html, class, label);
+    }
+}
+
 /// Splits an annotation line's text into a multi-line label's connector (`│ `), the marks
-/// (`^^^`, `---`, `━━━`, `───`, or a multi-line label's end `╰───` / `\___`) and the label.
+/// (`^^^`, `---`, `━━━`, `───`, or a multi-line label's end `╰───` / `\___`) and what follows
+/// them (the label, after its space).
 fn marker(marks: &str) -> Option<(&str, &str, &str)> {
     let lead_len = match marks.chars().next() {
         Some(c @ ('│' | '|')) if marks[c.len_utf8()..].starts_with(' ') => {
@@ -1129,7 +1134,7 @@ fn marker(marks: &str) -> Option<(&str, &str, &str)> {
         _ => return None,
     };
 
-    Some((lead, &body[..run], body[run..].trim_start()))
+    Some((lead, &body[..run], &body[run..]))
 }
 
 #[cfg(test)]

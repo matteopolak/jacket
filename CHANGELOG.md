@@ -34,6 +34,7 @@ Errors in popovers and under examples.
 
 - An error's popover is no longer all red: only the severity is coloured, and code is highlighted.
 - Errors under docs examples and in the playground show framed, numbered source lines and where each note points.
+- Coloured errors keep the spacing jaic printed: around marks (`^^^`) and their labels, and before indented headers.
 
 #### Compiler
 

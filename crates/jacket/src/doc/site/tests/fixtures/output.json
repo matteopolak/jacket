@@ -38,5 +38,9 @@
  {
   "html": "<span class=\"de\">error[unclosed]</span>: the literal is never closed\n   <span class=\"dm\">╭─[</span>a.jai:2:5<span class=\"dm\">]</span>\n 2 <span class=\"dm\">│</span> <span class=\"dk\">╭</span> <span class=\"v\">s</span> := Foo.{\n 3 <span class=\"dm\">│</span> <span class=\"dk\">│</span>     <span class=\"v\">a</span> = <span class=\"n\">1</span>,\n   <span class=\"dm\">·</span> <span class=\"dk\">│</span>       <span class=\"de\">━</span> <span class=\"de\">here</span>\n 4 <span class=\"dm\">│</span> <span class=\"dk\">│</span> };\n   <span class=\"dm\">·</span> <span class=\"dk\">╰────</span> <span class=\"dk\">not closed</span>\n   <span class=\"dm\">╰─</span>",
   "text": "error[unclosed]: the literal is never closed\n   ╭─[a.jai:2:5]\n 2 │ ╭ s := Foo.{\n 3 │ │     a = 1,\n   · │       ━ here\n 4 │ │ };\n   · ╰──── not closed\n   ╰─"
+ },
+ {
+  "html": "<span class=\"de\">error</span>: x\n   <span class=\"dm\">|</span>     <span class=\"de\">^^^^</span><span class=\"de\">x</span>\n<span class=\"de\">^^</span>  <span class=\"de\">two </span>\n   <span class=\"dm\">|</span> <span class=\"de\">^^^</span> \n  <span class=\"dw\">warning</span>: y",
+  "text": "error: x\n   |     ^^^^x\n^^  two \n   | ^^^ \n  warning: y"
  }
 ]
