@@ -92,6 +92,20 @@ gl_load :: (procs: *GL_Procedures, GetProcAddress: GetProcAddressFunction = null
     }
 }
 
+// Points the vertex attribute `index` at `pointer`. It accepts a `u32` stride as earlier versions of this
+// module did, as well as the `GLsizei` stride of the header.
+//
+// ```jai,no_run
+// glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 12, null);
+// ```
+glVertexAttribPointer :: (index: GLuint, size: GLint, type: GLenum, normalized: GLboolean, stride: u32, pointer: *void) {
+    gl.glVertexAttribPointer(index, size, type, normalized, cast,no_check(GLsizei) stride, pointer);
+}
+
+glVertexAttribPointer :: (index: GLuint, size: GLint, type: GLenum, normalized: GLboolean, stride: GLsizei, pointer: *void) {
+    gl.glVertexAttribPointer(index, size, type, normalized, stride, pointer);
+}
+
 // Sets the source of `shader` to `source`. The length is passed, so the text needs no terminating zero.
 // Aborts if `source` is 2 GiB or longer.
 _glShaderSource :: (shader: GLuint, source: string) {
