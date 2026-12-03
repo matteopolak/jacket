@@ -221,8 +221,6 @@ Button_State :: struct {
     over_factor := 0.0;
     pressed_factor := 0.0;
     pressed := false;
-    user_data_float: float;
-    user_data_s64: s64;
 }
 
 // A button theme with the colors of a selected checkbox.
@@ -260,7 +258,6 @@ Color_Animation_Editor_Theme :: struct {
     time_view_subwindow_theme: Subwindow_Theme;
     button_theme: Button_Theme;
     label_theme: Label_Theme;
-    number_input_theme: Number_Input_Theme;
     dropdown_theme: Dropdown_Theme;
     checkbox_theme: Checkbox_Theme;
     default_interpolation := Interpolation.{ .OKLAB, .HERMITE, false };
@@ -332,9 +329,7 @@ Color_Picker_Theme :: struct {
     hue_range_in_zoomed_slider := 60.0;
     stash_button_theme: Button_Theme;
     mode_switch_button_theme: Button_Theme;
-    type_ins_label_theme: Label_Theme;
     type_ins_input_theme: Number_Input_Theme;
-    stashed_colors_shape: Rectangle_Shape;
     starting_color_pick_mode := Color_Pick_Mode.HSV_CIRCLE;
 }
 
@@ -346,27 +341,8 @@ Color_Picker_State :: struct {
     dragging_in_ring: bool;
     dragging_in_disc: bool;
     dragging_in_h: bool;
-    dragging_in_h_zoom: bool;
-    dragging_in_s: bool;
-    dragging_in_l: bool;
-    dragging_in_r: bool;
-    dragging_in_g: bool;
-    dragging_in_b: bool;
-    dragging_in_hsv_rectangle: bool;
     dragging_in_ring_t: float;
     dragging_in_disc_t: float;
-    dragging_in_h_t: float;
-    dragging_in_h_zoom_t: float;
-    dragging_in_s_t: float;
-    dragging_in_l_t: float;
-    dragging_in_r_t: float;
-    dragging_in_g_t: float;
-    dragging_in_b_t: float;
-    dragging_in_hsv_rectangle_t: float;
-    toggled_s: bool;
-    toggled_v: bool;
-    toggled_s_t: float;
-    toggled_v_t: float;
     hsv_picker_in_rectangle_mode := true;
     circle_picker_in_warped_mode := false;
     zoom_hue_center := 0.0;
@@ -413,7 +389,6 @@ Number_Input_Theme :: struct {
 // A number input's state, kept between frames.
 Number_Input_State :: struct {
     #as using widget: Active_Widget;
-    text_input_state: Text_Input_State;
     inputting_text := false;
 }
 
@@ -474,8 +449,6 @@ Slidable_Region_State :: struct {
     divider_rect: Rect;
     theme: *Slidable_Region_Theme;
     divider_t: float;
-    divider_over_factor: float;
-    divider_pressed_factor: float;
     dragging := false;
 }
 
@@ -527,15 +500,12 @@ Slider_State :: struct {
         initial_value_float64: float64;
         initial_value_int: int;
     }
-    sliding_t: float;
-    slowing_t: float;
     accumulated_delta_for_int_slider := 0.0;
     sliding := false;
     sliding_is_relative := false;
     inputting_text := false;
     value_type: *Type_Info;
     current_slide_setting: float;
-    surface_margin_this_frame_in_pixels: float;
     changed_this_frame: bool;
 }
 
@@ -604,7 +574,6 @@ Subwindow_Info :: struct {
     rect: Rect;
     title_text: string;
     fixed_aspect_ratio := -1.0;
-    snap_to_size: Vector2;
     user_data: *void;
     draw: (state: *Subwindow_State, content_rect: Rect, user_data: *void);
     open := true;
@@ -629,9 +598,7 @@ Subwindow_State :: struct {
     };
     dragging_start: Vector2;
     dragging_last: Vector2;
-    dragging_offset: Vector2;
     dragging_resize_control: Resize_Controls;
-    resizing_aspect: float;
     theme: Subwindow_Theme;
     draw_proc_adjusted_y := false;
     draw_proc_new_y1 := 0.0;
@@ -695,11 +662,7 @@ Text_Input_State :: struct {
     last_displayed_text_x := FLOAT32_INFINITY;
     last_keypress_time: float64;
     last_inert_text := "";
-    last_click_time: float64;
     current_click_time: float64 = -1;
-    num_consecutive_clicks: s32;
-    last_click_position: Vector2;
-    click_position: Vector2;
     insert_point := 0;
     cursor_tracking_mouse := false;
     did_initial_mouse_click_so_check_for_deadzone_change := false;
@@ -709,7 +672,6 @@ Text_Input_State :: struct {
     command_history: [..] string;
     command_history_index := 0;
     selection: Selection;
-    buffered_events: [..] Event;
     text: string;
     MAX_BUFFER_SIZE :: 8000;
     input_buffer: [MAX_BUFFER_SIZE] u8;

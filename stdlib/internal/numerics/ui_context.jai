@@ -16,8 +16,6 @@ Augmented_Keyframe :: struct {
     using base: Color_Keyframe;
     active: bool;
     active_t: float;
-    dragging_t: float;
-    color_picking_t: float;
     pos_x: float;
 }
 
