@@ -1,17 +1,38 @@
-// The state of one generator run.
-
-#scope_file
-#import "Basic";
-#import "Hash_Table";
-#scope_export
-
-// Everything a run reads and builds. Prepare it with [init_generator] and release it with [deinit_generator].
-Generator :: struct #type_info_none {
-    global_scope: Block;
+// Everything the generator holds while it reads headers and writes bindings.
+//
+// Declare one, pass it to [init_generator] and release it with [deinit_generator]. Its pointers refer to
+// memory owned by the generator's session.
+Generator :: struct {
+    // The parsed translation unit.
+    clang_index: CXIndex;
+    translation_unit: CXTranslationUnit;
+    tokens_to_free: [..] Token_Info;
     pointer_size: s64;
-    anon_declarations: [..] *Declaration;
 
-    // Shared instances of the built-in types.
+    // The declarations, in the order they are written.
+    global_scope: Block;
+    flattened_global_scope_members: [] *Declaration; // Namespaces folded in; see `flatten_namespaces`.
+    declarations_for_global_scope: [..] *Declaration; // Moved out of their struct while writing.
+    libraries: [..] *Library_Info;
+
+    // Lookup tables.
+    declarations_by_cursor: H.Table(CXCursor, *Declaration, cursor_hash, cursor_equal);
+    unwrapped_typedefs: H.Table(string, *Typedef);
+    extra_infos: H.Table(*Struct, Struct_Extra_Info);
+    macros_converted_to_enum_values: H.Table(string, *Enum);
+    filenames: H.Table(CXFile, string); // Lowercased, for locations.
+
+    // Macros and other declarations that need a second pass.
+    enum_macros: [..] *Enum;
+    macro_token_replacements: [..] Replacement;
+    extern_declarations: [..] *Declaration;
+    anon_declarations: [..] *Declaration;
+    structs_to_check: [..] *Struct;
+    pending_bitfields: [..] *Bitfield;
+    unique_objc_selectors: [..] string;
+    com_uuids: [..] ComUuid;
+
+    // The canonical types, shared by every declaration that uses them.
     type_def_void: *CType;
     type_def_bool: *CType;
     type_def_char: *CType;
@@ -29,84 +50,49 @@ Generator :: struct #type_info_none {
     type_def_float64: *CType;
     type_def_pointer_to_void: *CType;
     type_def_ptr_void: *CType;
-    type_def_objc_class: *CType;
-    type_def_objc_selector: *CType;
-    type_def_objc_block_pointer: *CType;
-    type_def_objc_id: *CType;
     type_def_jai_string: *CType;
     type_def_type: *CType;
     type_def_msvc_destructor_flags: *CType;
-
-    declarations_by_cursor: Table(CXCursor, *Declaration, get_hash_cxcursor, compare_cxcursors);
-
-    macro_token_replacements: [..] Replacement;
-    Replacement :: struct {
-        location: Location;
-        replacement: string;
-    }
-
-    enum_macros: [..] *Enum;
-    macros_converted_to_enum_values: Table(string, *Enum);
-    unwrapped_typedefs: Table(string, *Typedef);
-    extern_declarations: [..] *Declaration;
-    unique_objc_selectors: [..] string;
-    libraries: [..] *Library_Info;
-    com_uuids: [..] ComUuid;
-    extra_infos: Table(*Struct, Struct_Extra_Info);
-    pending_bitfields: [..] *Bitfield;
-    structs_to_check: [..] *Struct;
-    flattened_global_scope_members: [] *Declaration;
-    declarations_for_global_scope: [..] *Declaration;
+    type_def_objc_class: *CType;
+    type_def_objc_selector: *CType;
+    type_def_objc_id: *CType;
+    type_def_objc_block_pointer: *CType;
     int128_was_referenced: bool;
-    generated_printf_wrapper: bool;
+    generated_printf_wrapper: bool; // The output needs `Basic` for a wrapper it wrote.
 
-    // Line width for wrapping comments; 0 until the formatter settings have been read.
-    comment_max_width: int;
-
-    tab_depth := 0;
-    template_depth := 0;
-
-    clang_index: CXIndex;
-    translation_unit: CXTranslationUnit;
-    tokens_to_free: [..] Token_Info;
-    filenames: Table(CXFile, string);
+    // Printing state.
+    tab_depth: s64;
+    template_depth: s64;
+    comment_max_width: s64; // Read from the formatter configuration the first time a comment is written.
 
     counts: struct {
-        ignored_system_declarations: u32;
-        stripped: u32;
-        functions: u32;
-        structs: u32;
-        enums: u32;
+        functions: s64;
+        structs: s64;
+        enums: s64;
+        stripped: s64;
+        ignored_system_declarations: s64;
+    };
+
+    // A C macro that is written as a different Jai expression.
+    Replacement :: struct {
+        macro: string;
+        replacement: string;
     }
 }
 
-// A COM interface identifier found in the headers.
+// A COM interface identifier found in a header.
 ComUuid :: struct {
-    location: Location;
+    name: string;
     uuid: string;
 }
 
-// A token array returned by libclang, kept until the run ends.
-Token_Info :: struct {
-    token_pointer: *CXToken;
-    num_tokens: u32;
+#scope_file
+H :: #import "Hash_Table";
+
+cursor_hash :: (cursor: CXCursor) -> u32 {
+    return clang_hashCursor(cursor);
 }
 
-#scope_module
-
-get_hash_cxcursor :: (cursor: CXCursor) -> u32 {
-    hash: u64 = 14695981039346656037;
-    mix :: (hash: u64, value: u64) -> u64 {
-        return (hash ^ value) * 1099511628211;
-    }
-
-    hash = mix(hash, cast,no_check(u64) cursor.kind);
-    hash = mix(hash, cast,no_check(u64) cursor.xdata);
-    for cursor.data hash = mix(hash, cast,no_check(u64) it);
-
-    return cast,no_check(u32) (hash ^ (hash >> 32));
-}
-
-compare_cxcursors :: (a: CXCursor, b: CXCursor) -> bool {
-    return a.kind == b.kind && a.xdata == b.xdata && a.data[0] == b.data[0] && a.data[1] == b.data[1] && a.data[2] == b.data[2];
+cursor_equal :: (a: CXCursor, b: CXCursor) -> bool {
+    return clang_equalCursors(a, b) != 0;
 }

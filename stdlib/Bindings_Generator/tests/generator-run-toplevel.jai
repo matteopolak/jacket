@@ -24,7 +24,7 @@ find :: (generator: *B.Generator, name: string) -> *B.Declaration {
     return result;
 }
 
-run_case :: (exempt_path: bool, exempt_namespace := false) -> u32 {
+run_case :: (exempt_path: bool, exempt_namespace := false) -> s64 {
     push_context, defer_pop;
     context.logger = record_log;
     warnings = 0;

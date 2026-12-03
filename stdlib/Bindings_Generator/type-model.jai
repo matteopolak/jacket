@@ -1,72 +1,109 @@
-// The generator's model of C and C++ types.
+// A position in a header file.
+Location :: struct {
+    file: CXFile;
+    line: u32;
+    column: u32;
+}
 
-// A C type. Which `type_of_*`, `pointer_to`, `array_element_type` or `type_of_function` field is set says what
-// kind of type it is; a type with none of them is a plain number, void or bool described by `number_flags`
-// and `flags`. Types are shared: do not modify one that came from `shared_type`.
+// The documentation comment of a declaration.
+//
+// `location` is set when the comment stands on lines of its own before the declaration.
+Comment :: struct {
+    text: string;
+    location: Location;
+}
+
+// A C or C++ type.
+//
+// Exactly one of `pointer_to`, `array_element_type`, `type_of_function`, `type_of_struct`, `type_of_enum`,
+// `type_of_typedef` and `type_of_declaration` is set for a type that is not a plain number, `void` or
+// `bool`. Types with the `SHARED` flag are canonical and must not be changed.
 CType :: struct {
-    // Set for the built-in types printed as a fixed Jai name.
-    hardcoded_jai_string: string;
+    flags: Flags;
+    number_flags: Number_Flags;
+    size: s64; // In bytes; negative when libclang cannot tell.
+    alignment: s64; // In bytes; negative when libclang cannot tell.
 
     pointer_to: *CType;
-    type_of_enum: *Enum;
-    type_of_typedef: *Typedef;
-    type_of_struct: *Struct;
-    type_of_declaration: *Declaration;
 
     array_element_type: *CType;
-    // -1 when the array has no known fixed length.
-    array_element_count := -1;
-    array_element_count_expression: *Expression;
+    array_element_count: s64; // Negative for an array with no known length.
+    array_element_count_expression: *Expression; // Set when the length is not a constant.
 
+    type_of_struct: *Struct;
+    type_of_enum: *Enum;
+    type_of_typedef: *Typedef;
+    type_of_declaration: *Declaration;
     type_of_function: *Function_Type;
-
     template_instantiation_params: [..] *Expression;
 
-    // Size in bytes, or the libclang layout error code when it is not known.
-    size: s64 = xx CXTypeLayoutError.Invalid;
-    // Alignment in bytes, -1 when not known.
-    alignment: s64 = -1;
+    hardcoded_jai_string: string; // Written instead of a name.
+    comment: string;
 
-    number_flags: Number_Flags;
-    flags: Flags;
-
-    Flags :: enum_flags u8 {
-        REFERENCE;
+    Flags :: enum_flags u16 {
         CONST;
         VOLATILE;
-        INSERTED;
         SHARED;
         VOID;
         BOOL;
+        REFERENCE; // A C++ reference; the type is then a pointer.
+        INSERTED; // A pointer the generator added in place of an array.
     }
-
-    comment: string;
 }
 
-// The type of a procedure: its arguments and result.
+// The signature of a function: its result, its arguments and how it is declared.
 Function_Type :: struct {
-    arguments: [..] *Declaration;
     return_type: *CType;
+    arguments: [..] *Declaration;
     flags: Flags;
 
-    Flags :: enum_flags {
-        ADD_C_TYPE_DETAILS;
-        INLINE;
-        OBJC_METHOD;
-        OBJC_CLASS_METHOD;
+    Flags :: enum_flags u32 {
         VARIADIC;
+        INLINE;
         CPP_METHOD;
         CONSTRUCTOR;
+        DESTRUCTOR;
         COPY_CONSTRUCTOR;
         MOVE_CONSTRUCTOR;
-        DESTRUCTOR;
+        OBJC_METHOD;
+        OBJC_CLASS_METHOD;
+        ADD_C_TYPE_DETAILS;
     }
 }
 
-// An expression that names a type, for example as a template argument.
-Type_Reference :: struct {
-    #as using _expression: Expression;
-    kind = .TYPE_REFERENCE;
-
-    type: *CType;
+// The tokens of a macro's replacement text.
+Macro_Value :: struct {
+    tokens: [] CXToken;
 }
+
+// Tokens libclang produced for a macro, kept until the generator is released.
+Token_Info :: struct {
+    token_pointer: *CXToken;
+    num_tokens: u32;
+}
+
+// What the generator knows about the layout of a struct once its members are grouped and its vtable is built.
+Struct_Extra_Info :: struct {
+    struct_alignment: s64;
+    largest_natural_alignment: s64;
+    has_field: bool;
+    explicit_layout: bool; // The struct is written with `#no_padding`.
+    has_nonzero_sized_field: bool;
+
+    // The members to write, in order: bitfields are grouped and generated members are added.
+    modified_declarations: [..] *Declaration;
+    all_scope_declarations: [..] *Declaration;
+    padding_declaration: *Declaration; // Stands in for the storage of a struct that has no fields.
+    raw_struct: *Struct;
+
+    // Set for a C++ class with virtual functions.
+    vtable: [..] *Function; // One entry per slot, the inherited ones first.
+    vtable_struct: *Struct;
+    vtable_pointer_declaration: *Declaration;
+    vtable_parent: *Struct;
+    vtable_parent_info: *Struct_Extra_Info;
+    vtable_parent_declaration: *Declaration;
+}
+
+// Stands for a struct whose layout is not known: a template, a forward declaration or an Objective-C type.
+struct_extra_info_unknown: Struct_Extra_Info;
