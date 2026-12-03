@@ -64,7 +64,7 @@ gm_evaluate_macro_declaration :: (declaration: *Declaration) -> literal: *Litera
     #if #exists(binding_open_evaluation_probe) {
         unit, cursor, available, supported := binding_open_evaluation_probe(session.parse_input, declaration.name);
 
-        defer if unit clang_disposeTranslationUnit(unit);
+        defer if unit && !binding_probe_unit_is_shared(unit) clang_disposeTranslationUnit(unit);
         if !available || !supported return null, null, available, supported;
 
         if !unit || clang_Cursor_isNull(cursor) != 0 {

@@ -419,8 +419,18 @@ gme_check_macro :: (declaration: *Declaration) {
 
     form, reason := gme_macro_form(literal.macro_value, declaration.name);
     if !form {
+        // A spelling that has no Jai form, such as one split over lines, still has an exact native value.
+        if evaluated.literal_kind == .INTEGER || evaluated.literal_kind == .UNSIGNED_INTEGER {
+            declaration.expression = cast(*Expression) evaluated;
+            declaration.type = native_type;
+            declaration.macro_value_result = .KEEP;
+
+            return;
+        }
+
         gme_unsupported(declaration.name, reason);
         declaration.macro_value_result = .DISCARD;
+
         return;
     }
 

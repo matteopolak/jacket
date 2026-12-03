@@ -41,6 +41,7 @@ gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
     for declaration: generator.global_scope.members visit_declarations(gr_prepare_declaration, null, declaration);
 
     gr_macros(generator, owner, active);
+    binding_release_evaluation_probe();
     // Generic child preparation and grouping both change enumerator names.
     // Finalize every represented enum only after those stages, before visitors.
     for declaration: generator.global_scope.members visit_declarations(gr_prepare_enum_names, null, declaration);

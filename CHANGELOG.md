@@ -74,6 +74,7 @@ Fuzzing and parser fixes.
 - `d3d11`, `d3d12` and `dxgi` are generated from the MinGW-w64 headers; a function returning a record takes a result pointer.
 - `Vulkan` and `Curl` are generated from the Khronos and curl headers the release pins.
 - `Bindings_Generator` names C tags first mentioned inside a record at file scope and binds macros of re-included headers.
+- `Bindings_Generator` reads every macro's value from one parse, and binds macros written over several lines.
 - `Bindings_Generator` drops an enum's name from its values and sizes a record of only anonymous unions correctly.
 - `Bindings_Generator` no longer binds command-line macros, or include guards whose names do not end in `_H`.
 - `Bindings_Generator` renames a function type's parameter named like a keyword, such as `context`.

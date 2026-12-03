@@ -216,10 +216,23 @@ raw_tokens_string_from_cursor :: (cur: CXCursor) -> string {
 
 #scope_module
 
+// The macros' values are read from one translation unit that declares a variable of each macro's type, so the
+// headers are parsed once however many macros they define.
+Binding_Probe :: struct {
+    generator: *Generator;
+    unit: CXTranslationUnit;
+    names: [..] string;
+    cursors: [..] CXCursor;
+    failed: [..] bool;
+}
+
+binding_probe: Binding_Probe;
+
+BINDING_PROBE_PREFIX :: "__jai_bindings_probe_";
+
 Binding_Evaluation_Capture :: struct {
     saved_context: #Context;
-    name: string;
-    cursor: CXCursor;
+    probe: *Binding_Probe;
 }
 
 binding_evaluation_cursor :: (cur: CXCursor, _parent: CXCursor, data: CXClientData) -> CXChildVisitResult #c_call {
@@ -232,12 +245,191 @@ binding_evaluation_cursor :: (cur: CXCursor, _parent: CXCursor, data: CXClientDa
         spelling := clang_getCursorSpelling(cur);
 
         defer clang_disposeString(spelling);
-        if to_string(clang_getCString(spelling)) == capture.name capture.cursor = cur;
+        text := to_string(clang_getCString(spelling));
+        if !begins_with(text, BINDING_PROBE_PREFIX) return .Continue;
+
+        index := 0;
+        for digit: slice(text, BINDING_PROBE_PREFIX.count, text.count - BINDING_PROBE_PREFIX.count) index = index * 10 + (digit - #char "0");
+        if index >= 0 && index < capture.probe.cursors.count capture.probe.cursors[index] = cur;
     }
 
     return .Continue;
 }
 
+// Whether `unit` is the shared probe unit, which [binding_release_evaluation_probe] disposes.
+binding_probe_unit_is_shared :: (unit: CXTranslationUnit) -> bool {
+    return unit != null && unit == binding_probe.unit;
+}
+
+// Disposes the translation unit that the macro evaluations share. Call it once the macros are evaluated.
+binding_release_evaluation_probe :: () {
+    if binding_probe.unit clang_disposeTranslationUnit(binding_probe.unit);
+
+    array_free(binding_probe.names);
+    array_free(binding_probe.cursors);
+    array_free(binding_probe.failed);
+    binding_probe = .{};
+}
+
+// Parses the generator's headers once more with a variable declared for every object-like macro.
+binding_build_probe :: (input: *GM_Sessions.Parse_Input, generator: *Generator, also: string) -> bool {
+    binding_release_evaluation_probe();
+
+    for index: 0..cast(s64) clang_getNumDiagnostics(generator.translation_unit) - 1 {
+        diagnostic := clang_getDiagnostic(generator.translation_unit, cast(u32) index);
+
+        defer clang_disposeDiagnostic(diagnostic);
+        severity := clang_getDiagnosticSeverity(diagnostic);
+        if severity == .Error || severity == .Fatal {
+            log_error("Bindings_Generator: original parse has native errors; evaluation configuration unavailable\n");
+            return false;
+        }
+    }
+
+    primary: string;
+    found_primary := false;
+
+    for overlay: input.overlays if overlay.filename == input.filename {
+        primary = overlay.contents;
+        found_primary = true;
+    }
+
+    filename := to_c_string(input.filename);
+
+    strings: [..] *u8;
+    arguments: [..] *u8;
+    overlays: [..] CXUnsavedFile;
+
+    array_add(*strings, filename);
+
+    defer {
+        for text: strings free(text);
+        array_free(strings);
+        array_free(arguments);
+        array_free(overlays);
+    }
+
+    if !found_primary {
+        file := clang_getFile(generator.translation_unit, filename);
+        count: u64;
+        data := clang_getFileContents(generator.translation_unit, file, *count);
+
+        if !file || (!data && count > 0) || count > 0x7fffffffffffffff {
+            log_error("Bindings_Generator: actual primary parse bytes unavailable for macro evaluation\n");
+            return false;
+        }
+
+        primary = .{ cast(s64) count, data };
+    }
+
+    if primary.count < 0 || (primary.count && !primary.data) {
+        log_error("Bindings_Generator: malformed primary parse bytes\n");
+        return false;
+    }
+
+    probe := *binding_probe;
+    probe.generator = generator;
+
+    for member: generator.global_scope.members {
+        if !member || member.kind != .MACRO_DEFINITION || array_find(probe.names, member.name) continue;
+        array_add(*probe.names, member.name);
+    }
+
+    if also.count && !array_find(probe.names, also) array_add(*probe.names, also);
+
+    source: String_Builder;
+
+    defer free_buffers(*source);
+    append(*source, primary);
+    // The primary source may be included again by one of its own headers, which must not declare the variables twice.
+    append(*source, "\n#ifndef __JAI_BINDINGS_PROBE\n#define __JAI_BINDINGS_PROBE\n");
+
+    // The line of the first variable: after the primary's lines, the blank one and the two directives.
+    first_line := 4;
+    for byte: primary if byte == #char "\n" first_line += 1;
+
+    for name, index: probe.names print_to_builder(*source, "__typeof__((%1)) %2% = %1;\n", name, BINDING_PROBE_PREFIX, index);
+
+    append(*source, "#endif\n");
+    if source.failed return false;
+
+    contents := builder_to_string(*source);
+
+    defer free(contents);
+
+    for argument: input.arguments {
+        if !binding_parse_text_valid(argument, true) {
+            log_error("Bindings_Generator: malformed actual native parse argument\n");
+            return false;
+        }
+
+        native := to_c_string(argument);
+
+        array_add(*strings, native);
+        array_add(*arguments, native);
+    }
+
+    for overlay: input.overlays {
+        if overlay.filename == input.filename continue;
+
+        native: CXUnsavedFile;
+        native.Filename = to_c_string(overlay.filename);
+        array_add(*strings, native.Filename);
+        native.Contents = overlay.contents.data;
+        native.Length = cast(type_of(native.Length)) overlay.contents.count;
+        array_add(*overlays, native);
+    }
+
+    primary_overlay: CXUnsavedFile;
+    primary_overlay.Filename = filename;
+    primary_overlay.Contents = contents.data;
+    primary_overlay.Length = cast(type_of(primary_overlay.Length)) contents.count;
+    array_add(*overlays, primary_overlay);
+
+    status := clang_parseTranslationUnit2(generator.clang_index, filename, arguments.data, cast(s32) arguments.count, overlays.data, cast(u32) overlays.count, 0, *probe.unit);
+
+    if status != .Success || !probe.unit {
+        log_error("Bindings_Generator: evaluation parse failed with native status %\n", status);
+        return false;
+    }
+
+    array_resize(*probe.cursors, probe.names.count);
+    array_resize(*probe.failed, probe.names.count);
+
+    for index: 0..cast(s64) clang_getNumDiagnostics(probe.unit) - 1 {
+        diagnostic := clang_getDiagnostic(probe.unit, cast(u32) index);
+
+        defer clang_disposeDiagnostic(diagnostic);
+        severity := clang_getDiagnosticSeverity(diagnostic);
+        if severity != .Error && severity != .Fatal continue;
+
+        file: CXFile;
+        line: u32;
+
+        clang_getExpansionLocation(clang_getDiagnosticLocation(diagnostic), *file, *line, null, null);
+
+        macro := cast(s64) line - first_line;
+        if macro >= 0 && macro < probe.failed.count probe.failed[macro] = true;
+
+        options := gp_current_options();
+        if options && options.log_unsupported {
+            text := clang_formatDiagnostic(diagnostic, clang_defaultDiagnosticDisplayOptions());
+            defer clang_disposeString(text);
+            log_error("Bindings_Generator: unsupported macro evaluation: %\n", to_string(clang_getCString(text)));
+        }
+    }
+
+    capture: Binding_Evaluation_Capture;
+    capture.saved_context = context;
+    capture.probe = probe;
+    clang_visitChildren(clang_getTranslationUnitCursor(probe.unit), binding_evaluation_cursor, *capture);
+
+    return true;
+}
+
+// The value of the macro `expression` as a variable of the shared probe unit, which the caller must not dispose.
+//
+// `available` is false when the probe could not be built, and `supported` when the macro has no value of a type.
 binding_open_evaluation_probe :: (input: *GM_Sessions.Parse_Input, expression: string) -> CXTranslationUnit, CXCursor, available: bool, supported: bool {
     empty := clang_getNullCursor();
     generator := gp_current_generator();
@@ -264,158 +456,23 @@ binding_open_evaluation_probe :: (input: *GM_Sessions.Parse_Input, expression: s
         }
     }
 
-    for index: 0..cast(s64) clang_getNumDiagnostics(generator.translation_unit) - 1 {
-        diagnostic := clang_getDiagnostic(generator.translation_unit, cast(u32) index);
-
-        defer clang_disposeDiagnostic(diagnostic);
-        severity := clang_getDiagnosticSeverity(diagnostic);
-        if severity == .Error || severity == .Fatal {
-            log_error("Bindings_Generator: original parse has native errors; evaluation configuration unavailable\n");
+    // A macro the generator does not hold, which a caller may check by itself, joins a probe built for it.
+    if binding_probe.generator != generator || !binding_probe.unit || !array_find(binding_probe.names, expression) {
+        if !binding_build_probe(input, generator, expression) {
+            binding_release_evaluation_probe();
             return null, empty, false, false;
         }
     }
 
-    primary: string;
-    found_primary := false;
+    for name, index: binding_probe.names {
+        if name != expression continue;
 
-    for overlay: input.overlays if overlay.filename == input.filename {
-        primary = overlay.contents;
-        found_primary = true;
+        cursor := binding_probe.cursors[index];
+
+        return binding_probe.unit, cursor, true, !binding_probe.failed[index] && clang_Cursor_isNull(cursor) == 0;
     }
 
-    strings: [..] *u8;
-    arguments: [..] *u8;
-    overlays: [..] CXUnsavedFile;
-
-    defer {
-        for text: strings free(text);
-        array_free(strings);
-        array_free(arguments);
-        array_free(overlays);
-    }
-
-    filename := to_c_string(input.filename);
-
-    array_add(*strings, filename);
-
-    if !found_primary {
-        file := clang_getFile(generator.translation_unit, filename);
-        count: u64;
-        data := clang_getFileContents(generator.translation_unit, file, *count);
-
-        if !file || (!data && count > 0) || count > 0x7fffffffffffffff {
-            log_error("Bindings_Generator: actual primary parse bytes unavailable for macro evaluation\n");
-            return null, empty, false, false;
-        }
-
-        primary = .{ cast(s64) count, data };
-    }
-
-    if primary.count < 0 || (primary.count && !primary.data) {
-        log_error("Bindings_Generator: malformed primary parse bytes\n");
-        return null, empty, false, false;
-    }
-
-    children := native_children(clang_getTranslationUnitCursor(generator.translation_unit));
-
-    defer array_free(children);
-    name: string;
-
-    defer free(name);
-
-    for suffix: 0..children.count + 1 {
-        candidate := sprint("__jai_bindings_evaluation_%", suffix);
-        collision := candidate == expression;
-
-        for child: children {
-            spelling := clang_getCursorSpelling(child);
-            defer clang_disposeString(spelling);
-            if to_string(clang_getCString(spelling)) == candidate collision = true;
-        }
-
-        if !collision {
-            name = candidate;
-            break;
-        }
-
-        free(candidate);
-    }
-
-    if !name return null, empty, false, false;
-
-    source: String_Builder;
-
-    defer free_buffers(*source);
-    append(*source, primary);
-    // The primary source may be included again by one of its own headers, which must not declare the probe twice.
-    print_to_builder(*source, "\n#ifndef %_PROBE\n#define %_PROBE\n#undef %\n__typeof__((%)) % = %;\n#endif\n", name, name, name, expression, name, expression);
-    if source.failed return null, empty, false, false;
-
-    contents := builder_to_string(*source);
-
-    defer free(contents);
-
-    for argument: input.arguments {
-        if !binding_parse_text_valid(argument, true) {
-            log_error("Bindings_Generator: malformed actual native parse argument\n");
-            return null, empty, false, false;
-        }
-
-        native := to_c_string(argument);
-
-        array_add(*strings, native);
-        array_add(*arguments, native);
-    }
-
-    for overlay: input.overlays {
-        if overlay.filename == input.filename continue;
-
-        native: CXUnsavedFile;
-        native.Filename = to_c_string(overlay.filename);
-        array_add(*strings, native.Filename);
-        native.Contents = overlay.contents.data;
-        native.Length = cast(type_of(native.Length)) overlay.contents.count;
-        array_add(*overlays, native);
-    }
-
-    primary_overlay: CXUnsavedFile;
-    primary_overlay.Filename = filename;
-    primary_overlay.Contents = contents.data;
-    primary_overlay.Length = cast(type_of(primary_overlay.Length)) contents.count;
-    array_add(*overlays, primary_overlay);
-    unit: CXTranslationUnit;
-    status := clang_parseTranslationUnit2(generator.clang_index, filename, arguments.data, cast(s32) arguments.count, overlays.data, cast(u32) overlays.count, 0, *unit);
-
-    if status != .Success || !unit {
-        if unit clang_disposeTranslationUnit(unit);
-        log_error("Bindings_Generator: evaluation parse failed with native status %\n", status);
-        return null, empty, false, false;
-    }
-
-    for index: 0..cast(s64) clang_getNumDiagnostics(unit) - 1 {
-        diagnostic := clang_getDiagnostic(unit, cast(u32) index);
-
-        defer clang_disposeDiagnostic(diagnostic);
-        severity := clang_getDiagnosticSeverity(diagnostic);
-        if severity == .Error || severity == .Fatal {
-            options := gp_current_options();
-            if options && options.log_unsupported {
-                text := clang_formatDiagnostic(diagnostic, clang_defaultDiagnosticDisplayOptions());
-                defer clang_disposeString(text);
-                log_error("Bindings_Generator: unsupported macro evaluation: %\n", to_string(clang_getCString(text)));
-            }
-
-            return unit, empty, true, false;
-        }
-    }
-
-    capture: Binding_Evaluation_Capture;
-    capture.saved_context = context;
-    capture.name = name;
-    capture.cursor = empty;
-    clang_visitChildren(clang_getTranslationUnitCursor(unit), binding_evaluation_cursor, *capture);
-
-    return unit, capture.cursor, true, clang_Cursor_isNull(capture.cursor) == 0;
+    return null, empty, true, false;
 }
 
 binding_parse_text_valid :: (text: string, allow_empty: bool) -> bool {
