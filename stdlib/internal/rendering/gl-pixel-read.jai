@@ -84,8 +84,8 @@ pixel_read_begin :: (source: *Texture, dest_format: Texture_Format, width: s32 =
     GL.gl.glReadPixels(0, 0, cast(GL.GLsizei) width, cast(GL.GLsizei) height, description.external, description.scalar, null);
     fence := GL.gl.glFenceSync(GL.GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
 
-    if fence == 0 || GL.gl.glGetError() != GL.GL_NO_ERROR {
-        if fence != 0 GL.gl.glDeleteSync(fence);
+    if fence == null || GL.gl.glGetError() != GL.GL_NO_ERROR {
+        if fence != null GL.gl.glDeleteSync(fence);
 
         GL.gl.glDeleteFramebuffers(1, *reader.src_fbo_handle);
         GL.gl.glDeleteFramebuffers(1, *reader.dest_fbo_handle);

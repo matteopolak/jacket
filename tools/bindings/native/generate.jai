@@ -52,6 +52,8 @@ Module :: struct {
     // Parses the headers as C++, for COM interfaces.
     cplusplus: bool;
     // More headers and defines when the declarations are for Windows.
+    // Typedefs of a byte that the module declares as `bool`: the ABI is the same.
+    bool_typedefs: [] string;
     windows_headers: [] string;
     windows_defines: [] string;
 }
@@ -224,6 +226,34 @@ MODULES :: Module.[
         windows_forced_includes = .["d3d11.h", "d3d12.h"],
         library = "nvidia_aftermath",
         preamble = "#import \"Vulkan\";\n#if OS == .WINDOWS {\n    #import \"Windows\";\n    #import \"d3d11\";\n    #import \"d3d12\";\n}\n#if CPU == .ARM64 {\n    nvidia_aftermath :: #library,system \"GFSDK_Aftermath_Lib.arm64\"; @native(external)\n} else {\n    nvidia_aftermath :: #library,system \"GFSDK_Aftermath_Lib.x64\"; @native(external)\n}",
+    },
+    .{
+        name = "GL",
+        headers = .["@libglvnd/include/GL/gl.h"],
+        bound_paths = .["glext.h", "khrplatform.h"],
+        defines = .["GL_GLEXT_PROTOTYPES"],
+        system_includes = .["libglvnd/include", "opengl_registry/api", "egl_registry/api"],
+        bool_typedefs = .["GLboolean"],
+        library = "gl_lib",
+        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n    LPVOID :: *void;\n}\n#if OS == .LINUX {\n    #import \"X11\";\n}\n#if OS == .MACOS {\n    #import \"Objective_C\";\n    #import \"macOS\";\n}\n#if OS == .WINDOWS {\n    gl_lib :: #library,system \"opengl32\"; @native(external)\n} else #if OS == .MACOS {\n    gl_lib :: #library,system \"OpenGL\"; @native(external)\n} else {\n    gl_lib :: #library,system \"GL\"; @native(external)\n}",
+    },
+    // The WGL extension procedures of wglext.h, which `GL` moves into its procedure struct.
+    .{
+        name = "GL_WGL",
+        headers = .["@opengl_registry/api/GL/wglext.h"],
+        windows_forced_includes = .["windows.h", "GL/gl.h"],
+        defines = .["WGL_WGLEXT_PROTOTYPES"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include", "opengl_registry/api", "egl_registry/api"],
+        library = "gl_lib",
+    },
+    // The GLX extension procedures of glxext.h, which `GL` moves into its procedure struct.
+    .{
+        name = "GL_GLX",
+        headers = .["@libglvnd/include/GL/glx.h"],
+        bound_paths = .["glxext.h"],
+        defines = .["GLX_GLXEXT_PROTOTYPES"],
+        system_includes = .["opengl_registry/api", "libglvnd/include", "x11/include", "xorgproto/include", "egl_registry/api"],
+        library = "gl_lib",
     },
     .{
         name = "Vulkan",
@@ -409,6 +439,13 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
 
     if parent return .RECURSE;
 
+    if decl.kind == .TYPEDEF && array_find(state.module.bool_typedefs, decl.name) {
+        flagged := New(B.CType);
+        flagged.* = decl.type.*;
+        flagged.flags |= .BOOL;
+        decl.type = flagged;
+    }
+
     // A static function or variable has no symbol to bind to; it shows up when a header's implementation
     // section is read for the extern ones it holds.
     if (decl.kind == .FUNCTION || decl.kind == .DECLARATION) && decl.storage_class == .Static {
@@ -418,7 +455,11 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
 
     if decl.kind == .FUNCTION && !decl.library {
         decl.library = state.library;
-        for state.module.prefix_libraries if begins_with(decl.name, it[0]) decl.library = *state.others[it_index];
+
+        for prefix: state.module.prefix_libraries {
+            if !begins_with(decl.name, prefix[0]) continue;
+            for *other: state.others if other.identifier == prefix[1] decl.library = other;
+        }
     }
 
     // A global variable lives in the library: bind it there instead of declaring new storage.

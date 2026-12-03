@@ -20,6 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import gl_procedures
 from native.build_native_libs import fetch
 from toolkit.host import require_tool
 from toolkit.platforms import MINGW_PREFIXES
@@ -50,6 +51,10 @@ MODULES = {
     'X11': [(SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto'), (SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
     'macOS': [],
     'Vulkan': [(SDK_HEADERS, 'vulkan_headers')],
+    'GL': [(SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
+    'GL_WGL': [(SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
+    'GL_GLX': [(SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry'),
+               (SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto')],
     'nvidia_aftermath': [(SDK_HEADERS, 'nsight_aftermath'), (SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'vulkan_headers')],
     'Curl': [(SDK_HEADERS, 'curl')],
 }
@@ -63,6 +68,9 @@ HOST_SDK = {'macOS'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
 WINDOWS_ONLY = {'dxgi', 'd3d_compiler', 'd3d11', 'd3d12'}
+
+# The parts of the GL module's declarations that gl_procedures.py merges into `GL`'s own output.
+GL_PARTS = {'GL_WGL', 'GL_GLX'}
 
 
 def pins_of(manifest):
@@ -157,7 +165,7 @@ def driver(jaic, scratch, system):
     return exe
 
 
-def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath):
+def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, raw_only=False):
     sources, folders = [], []
     for manifest, pin in MODULES[module]:
         source = pins_of(manifest)[pin]
@@ -177,14 +185,39 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath):
     text = raw.read_text()
     if module in WINDOWS_ONLY:
         text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
+    if raw_only:
+        return text
     formatted = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
                                input=text, capture_output=True, text=True, check=True)
     return formatted.stdout
 
 
+def generate_gl(jaic, jaifmt, scratch, windows):
+    """The GL declarations: gl.h with the WGL and GLX extension procedures, merged by gl_procedures.py."""
+    system = 'OS'
+    raw = generate('GL', jaic, jaifmt, scratch, system, [], None, raw_only=True)
+    wgl = generate('GL_WGL', jaic, jaifmt, scratch, 'Operating_System_Tag.WINDOWS', windows, None, raw_only=True)
+    glx = generate('GL_GLX', jaic, jaifmt, scratch, system, [], None, raw_only=True)
+    folders = {pin: fetch(pins_of(SDK_HEADERS)[pin], CACHE / pin) for pin in ('libglvnd', 'opengl_registry')}
+
+    def read(pin, path):
+        return (Path(folders[pin]) / path).read_text(errors='replace')
+
+    headers = {'gl': read('libglvnd', 'include/GL/gl.h'), 'glext': read('opengl_registry', 'api/GL/glext.h'),
+               'wglext': read('opengl_registry', 'api/GL/wglext.h'), 'glxext': read('opengl_registry', 'api/GL/glxext.h')}
+
+    def body(text):
+        return text.split('#scope_export\n', 1)[1] if '#scope_export\n' in text else text
+
+    head = raw.split('#scope_export\n', 1)[0] + '#scope_export\n'
+    text = head + gl_procedures.declarations(body(raw), body(wgl), body(glx), headers)
+    return subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
+                          input=text, capture_output=True, text=True, check=True).stdout
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--module', action='append', choices=sorted(MODULES))
+    parser.add_argument('--module', action='append', choices=sorted(set(MODULES) - GL_PARTS))
     parser.add_argument('--aftermath-sdk', type=Path, help='an NVIDIA Nsight Aftermath SDK archive pinned in the manifest, or the folder it unpacks to; needed to generate nvidia_aftermath')
     parser.add_argument('--check', action='store_true', help='exit 1 when a committed file differs')
     parser.add_argument('--jaic', type=Path, help='jaic to run the generator with (default: the release build)')
@@ -193,8 +226,8 @@ def main():
     jaic = require(args.jaic or cargo_binary('jaic', 'release'), 'build it with `just build --release`')
     jaifmt = require(args.formatter or jaifmt_path(), 'build it with `just fmt`')
     stale = []
-    modules = args.module or list(MODULES)
-    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY).intersection(modules) else []
+    modules = args.module or [m for m in MODULES if m not in GL_PARTS]
+    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | {'GL'}).intersection(modules) else []
     with tempfile.TemporaryDirectory() as scratch:
         for module in modules:
             if module == 'nvidia_aftermath' and not args.aftermath_sdk:
@@ -202,6 +235,16 @@ def main():
                 continue
             if module in HOST_SDK and sys.platform != 'darwin':
                 print(f'{module}: skipped, only a Mac can read the macOS SDK')
+                continue
+            if module == 'GL':
+                text = generate_gl(jaic, jaifmt, Path(scratch), windows)
+                out = ROOT / 'stdlib' / module / 'declarations.jai'
+                if args.check:
+                    if not out.is_file() or out.read_text() != text:
+                        stale.append(str(out.relative_to(ROOT)))
+                else:
+                    out.write_text(text)
+                    print('wrote ' + str(out.relative_to(ROOT)))
                 continue
             # Each declarations file, the system it is for and its extra clang arguments. The host's
             # headers stand for every system but Windows: they agree on the sizes of C's types.

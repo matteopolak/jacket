@@ -1,0 +1,83 @@
+import unittest
+
+import gl_procedures
+
+GL_H = """#ifndef GL_VERSION_1_2
+#define GL_VERSION_1_2 1
+GLAPI void APIENTRY glDrawRangeElements (GLenum mode);
+#endif /* GL_VERSION_1_2 */
+"""
+
+GLEXT_H = """#ifndef GL_KHR_debug
+#define GL_KHR_debug 1
+GLAPI void APIENTRY glPushDebugGroup (GLenum source);
+#endif /* GL_KHR_debug */
+#ifndef GL_NV_other
+#define GL_NV_other 1
+GLAPI void APIENTRY glOtherNV (GLenum x);
+#endif /* GL_NV_other */
+"""
+
+WGLEXT_H = """#ifndef WGL_EXT_swap_control
+#define WGL_EXT_swap_control 1
+BOOL WINAPI wglSwapIntervalEXT (int interval);
+#endif /* WGL_EXT_swap_control */
+"""
+
+GLXEXT_H = """#ifndef GLX_VERSION_1_3
+#define GLX_VERSION_1_3 1
+GLXContext glXCreateNewContext (int x);
+#endif /* GLX_VERSION_1_3 */
+#ifndef GLX_EXT_swap_control
+#define GLX_EXT_swap_control 1
+void glXSwapIntervalEXT (int interval);
+#endif /* GLX_EXT_swap_control */
+"""
+
+RAW = """GL_VERSION_1_2 :: 1;
+GL_KHR_debug :: 1;
+GL_TRUE :: 1;
+PFNGLDRAWRANGEELEMENTSPROC :: #type (mode: GLenum) #c_call;
+glClear :: (mask: GLbitfield) -> void #c_call #foreign gl_lib;
+glDrawRangeElements :: (mode: GLenum) -> void #c_call #foreign gl_lib;
+glPushDebugGroup :: (source: GLenum) -> void #c_call #foreign gl_lib;
+glOtherNV :: (x: GLenum) -> void #c_call #foreign gl_lib;"""
+
+WGL = "wglSwapIntervalEXT :: (interval: s32) -> BOOL #c_call #foreign gl_lib;"
+GLX = ("glXCreateNewContext :: (x: s32) -> GLXContext #c_call #foreign gl_lib;\n"
+       "glXSwapIntervalEXT :: (interval: s32) #c_call #foreign gl_lib;")
+
+
+class Declarations(unittest.TestCase):
+    def setUp(self):
+        headers = {'gl': GL_H, 'glext': GLEXT_H, 'wglext': WGLEXT_H, 'glxext': GLXEXT_H}
+        self.text = gl_procedures.declarations(RAW, WGL, GLX, headers)
+        everything, core = self.text.split('#if !ENABLE_ALL_EXTENSIONS {', 2)[:2]
+        self.everything, self.core = everything, core
+
+    def test_section_flags_become_members_not_constants(self):
+        self.assertNotIn('GL_KHR_debug :: 1;', self.text)
+        self.assertIn('GL_KHR_debug: bool;', self.core)
+        self.assertIn('GL_VERSION_1_2: bool;', self.core)
+        self.assertIn('GL_TRUE :: 1;', self.text)
+
+    def test_a_procedure_with_a_type_is_loaded_and_one_without_is_linked(self):
+        self.assertIn('glDrawRangeElements: (mode: GLenum) -> void #c_call;', self.core)
+        self.assertIn('glClear :: (mask: GLbitfield) -> void #c_call #foreign gl_lib;', self.core)
+
+    def test_default_struct_leaves_out_other_extensions(self):
+        self.assertIn('glPushDebugGroup', self.core)
+        self.assertNotIn('glOtherNV', self.core)
+        self.assertNotIn('GL_NV_other', self.core)
+        self.assertIn('glOtherNV', self.everything)
+        self.assertIn('GL_NV_other: bool;', self.everything)
+
+    def test_platform_extensions_sit_under_their_system(self):
+        self.assertIn('#if OS == .WINDOWS {\nWGL_EXT_swap_control: bool;\nwglSwapIntervalEXT', self.core)
+        self.assertIn('glXSwapIntervalEXT', self.core)
+        self.assertNotIn('glXCreateNewContext', self.text)
+        self.assertNotIn('GLX_VERSION_1_3', self.text)
+
+
+if __name__ == '__main__':
+    unittest.main()

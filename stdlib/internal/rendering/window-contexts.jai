@@ -100,7 +100,7 @@ make_current :: (window: WT.Window_Type) -> bool {
         if owned_native(previous) {
             Basic.assert(GL.gl.glFenceSync != null && GL.gl.glWaitSync != null && GL.gl.glDeleteSync != null, "shared contexts require native GPU synchronization");
             fence = GL.gl.glFenceSync(GL.GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-            Basic.assert(fence != 0, "shared-context fence allocation failed");
+            Basic.assert(fence != null, "shared-context fence allocation failed");
         }
 
         GL.gl.glFlush();
@@ -114,7 +114,7 @@ make_current :: (window: WT.Window_Type) -> bool {
         select_wgl(dc, found.native, window, "select");
     }
 
-    if fence != 0 {
+    if fence != null {
         GL.gl.glWaitSync(fence, 0, 0xffffffffffffffff);
         GL.gl.glDeleteSync(fence);
     }

@@ -34,6 +34,9 @@ gl_supports_extension :: (ext: string) -> bool {
     return binding_supports_extension(*gl, ext, major);
 }
 
+// Looks a GL function up by name and returns its address, or null if the context has none.
+GetProcAddressFunction :: #type (proc: *u8) -> *void #c_call;
+
 // Fills `procs` with the context's function pointers. `gl_create_context` calls it for you; call it
 // yourself only when you made the context some other way. `GetProcAddress` looks a name up; the
 // default uses the platform's own loader.
