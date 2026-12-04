@@ -34,8 +34,8 @@ catch_interrupts :: () {
             action.sa_flags = FLAG_SIGINFO;
             POSIX.sigemptyset(*action.sa_mask);
 
-            POSIX.change_signal_action(SIGNAL_INT, *action, null);
-            POSIX.change_signal_action(SIGNAL_TERM, *action, null);
+            POSIX.sigaction(SIGNAL_INT, *action, null);
+            POSIX.sigaction(SIGNAL_TERM, *action, null);
         }
     }
 }

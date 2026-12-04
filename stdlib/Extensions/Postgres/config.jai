@@ -590,7 +590,7 @@ load_ssl_files :: (config: *Config, info: Conninfo, use_environment: bool, root_
     #if OS != .WINDOWS {
         status: POSIX.stat_t;
 
-        if POSIX.stat_path(temp_c_string(key_file), *status) == 0 {
+        if POSIX.stat(temp_c_string(key_file), *status) == 0 {
             owner := POSIX.geteuid();
 
             // The server's own rule: a key only its owner may read, or root's group as well.

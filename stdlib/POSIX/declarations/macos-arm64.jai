@@ -9691,7 +9691,7 @@ __sigaction :: struct {
     sa_flags: s32;
 }
 
-sigaction :: struct {
+sigaction_t :: struct {
     __sigaction_u: __sigaction_u #align 8;
     sa_mask: sigset_t;
     sa_flags: s32;
@@ -9999,7 +9999,7 @@ setpriority :: (unknown0: s32, unknown1: id_t, unknown2: s32) -> s32 #c_call #fo
 setiopolicy_np :: (unknown0: s32, unknown1: s32, unknown2: s32) -> s32 #c_call #foreign libc;
 setrlimit :: (unknown0: s32, unknown1: *rlimit) -> s32 #c_call #foreign libc;
 
-wait :: union {
+wait_t :: union {
     w_status: s32 #align 4;
     w_T: struct {
         __bitfield: u32 #align 4;
@@ -10020,7 +10020,7 @@ wait :: union {
     };
 }
 
-wait_ :: (unknown0: *s32) -> pid_t #c_call #foreign libc "wait";
+wait :: (unknown0: *s32) -> pid_t #c_call #foreign libc;
 waitpid :: (unknown0: pid_t, unknown1: *s32, unknown2: s32) -> pid_t #c_call #foreign libc;
 waitid :: (unknown0: idtype_t, unknown1: id_t, unknown2: *siginfo_t, unknown3: s32) -> s32 #c_call #foreign libc;
 wait3 :: (unknown0: *s32, unknown1: s32, unknown2: *rusage) -> pid_t #c_call #foreign libc;
@@ -10262,9 +10262,9 @@ __sFILE :: struct {
 }
 
 FILE :: __sFILE;
-__stdinp: *FILE #elsewhere libc;
-__stdoutp: *FILE #elsewhere libc;
-__stderrp: *FILE #elsewhere libc;
+stdin: *FILE #elsewhere libc "__stdinp";
+stdout: *FILE #elsewhere libc "__stdoutp";
+stderr: *FILE #elsewhere libc "__stderrp";
 clearerr :: (unknown0: *FILE) -> void #c_call #foreign libc;
 fclose :: (unknown0: *FILE) -> s32 #c_call #foreign libc;
 feof :: (unknown0: *FILE) -> s32 #c_call #foreign libc;
@@ -10797,7 +10797,7 @@ ostat :: struct {
     st_gen: u32; // file generation number
 }
 
-stat :: struct {
+stat_t :: struct {
     st_dev: dev_t #align 8; // `[XSI]` ID of device containing file
     st_mode: mode_t; // `[XSI]` Mode of file (see below)
     st_nlink: nlink_t; // `[XSI]` Number of hard links
@@ -10821,14 +10821,14 @@ stat :: struct {
 // `[XSI]`
 chmod :: (unknown0: *u8, unknown1: mode_t) -> s32 #c_call #foreign libc;
 fchmod :: (unknown0: s32, unknown1: mode_t) -> s32 #c_call #foreign libc;
-fstat :: (unknown0: s32, unknown1: *stat) -> s32 #c_call #foreign libc;
-lstat :: (unknown0: *u8, unknown1: *stat) -> s32 #c_call #foreign libc;
+fstat :: (unknown0: s32, unknown1: *stat_t) -> s32 #c_call #foreign libc;
+lstat :: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call #foreign libc;
 mkdir :: (unknown0: *u8, unknown1: mode_t) -> s32 #c_call #foreign libc;
 mkfifo :: (unknown0: *u8, unknown1: mode_t) -> s32 #c_call #foreign libc;
-stat_ :: (unknown0: *u8, unknown1: *stat) -> s32 #c_call #foreign libc "stat";
+stat :: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call #foreign libc;
 umask :: (unknown0: mode_t) -> mode_t #c_call #foreign libc;
 fchmodat :: (unknown0: s32, unknown1: *u8, unknown2: mode_t, unknown3: s32) -> s32 #c_call #foreign libc;
-fstatat :: (unknown0: s32, unknown1: *u8, unknown2: *stat, unknown3: s32) -> s32 #c_call #foreign libc;
+fstatat :: (unknown0: s32, unknown1: *u8, unknown2: *stat_t, unknown3: s32) -> s32 #c_call #foreign libc;
 mkdirat :: (unknown0: s32, unknown1: *u8, unknown2: mode_t) -> s32 #c_call #foreign libc;
 mkfifoat :: (unknown0: s32, unknown1: *u8, unknown2: mode_t) -> s32 #c_call #foreign libc;
 mknodat :: (unknown0: s32, unknown1: *u8, unknown2: mode_t, unknown3: dev_t) -> s32 #c_call #foreign libc;
@@ -10840,13 +10840,13 @@ chflags :: (unknown0: *u8, unknown1: u32) -> s32 #c_call #foreign libc;
 chmodx_np :: (unknown0: *u8, unknown1: filesec_t) -> s32 #c_call #foreign libc;
 fchflags :: (unknown0: s32, unknown1: u32) -> s32 #c_call #foreign libc;
 fchmodx_np :: (unknown0: s32, unknown1: filesec_t) -> s32 #c_call #foreign libc;
-fstatx_np :: (unknown0: s32, unknown1: *stat, unknown2: filesec_t) -> s32 #c_call #foreign libc;
+fstatx_np :: (unknown0: s32, unknown1: *stat_t, unknown2: filesec_t) -> s32 #c_call #foreign libc;
 lchflags :: (unknown0: *u8, unknown1: u32) -> s32 #c_call #foreign libc;
 lchmod :: (unknown0: *u8, unknown1: mode_t) -> s32 #c_call #foreign libc;
-lstatx_np :: (unknown0: *u8, unknown1: *stat, unknown2: filesec_t) -> s32 #c_call #foreign libc;
+lstatx_np :: (unknown0: *u8, unknown1: *stat_t, unknown2: filesec_t) -> s32 #c_call #foreign libc;
 mkdirx_np :: (unknown0: *u8, unknown1: filesec_t) -> s32 #c_call #foreign libc;
 mkfifox_np :: (unknown0: *u8, unknown1: filesec_t) -> s32 #c_call #foreign libc;
-statx_np :: (unknown0: *u8, unknown1: *stat, unknown2: filesec_t) -> s32 #c_call #foreign libc;
+statx_np :: (unknown0: *u8, unknown1: *stat_t, unknown2: filesec_t) -> s32 #c_call #foreign libc;
 umaskx_np :: (unknown0: filesec_t) -> s32 #c_call #foreign libc;
 qaddr_t :: *s64;
 caddr_t :: *u8;
@@ -10944,7 +10944,7 @@ kill :: (unknown0: pid_t, unknown1: s32) -> s32 #c_call #foreign libc;
 killpg :: (unknown0: pid_t, unknown1: s32) -> s32 #c_call #foreign libc;
 pthread_kill :: (unknown0: pthread_t, unknown1: s32) -> s32 #c_call #foreign libc;
 pthread_sigmask :: (unknown0: s32, unknown1: *sigset_t, unknown2: *sigset_t) -> s32 #c_call #foreign libc;
-sigaction_ :: (unknown0: s32, unknown1: *sigaction, unknown2: *sigaction) -> s32 #c_call #foreign libc "sigaction";
+sigaction :: (unknown0: s32, unknown1: *sigaction_t, unknown2: *sigaction_t) -> s32 #c_call #foreign libc;
 sigaddset :: (unknown0: *sigset_t, unknown1: s32) -> s32 #c_call #foreign libc;
 sigaltstack :: (unknown0: *stack_t, unknown1: *stack_t) -> s32 #c_call #foreign libc;
 sigdelset :: (unknown0: *sigset_t, unknown1: s32) -> s32 #c_call #foreign libc;
@@ -13748,8 +13748,8 @@ glob_t :: struct {
     gl_closedir: (unknown0: *void) -> void #c_call;
     gl_readdir: (unknown0: *void) -> *dirent #c_call;
     gl_opendir: (unknown0: *u8) -> *void #c_call;
-    gl_lstat: (unknown0: *u8, unknown1: *stat) -> s32 #c_call;
-    gl_stat: (unknown0: *u8, unknown1: *stat) -> s32 #c_call;
+    gl_lstat: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call;
+    gl_stat: (unknown0: *u8, unknown1: *stat_t) -> s32 #c_call;
 }
 
 glob :: (unknown0: *u8, unknown1: s32, unknown2: (unknown0: *u8, unknown1: s32) -> s32 #c_call, unknown3: *glob_t) -> s32 #c_call #foreign libc;
@@ -14029,7 +14029,7 @@ _ftsent :: struct {
     fts_info: u16;
     fts_flags: u16;
     fts_instr: u16;
-    fts_statp: *stat;
+    fts_statp: *stat_t;
     fts_name: [1] u8;
 }
 
@@ -24025,8 +24025,8 @@ FTW :: struct {
     level: s32;
 }
 
-ftw :: (unknown0: *u8, unknown1: (unknown0: *u8, unknown1: *stat, unknown2: s32) -> s32 #c_call, unknown2: s32) -> s32 #c_call #foreign libc;
-nftw :: (unknown0: *u8, unknown1: (unknown0: *u8, unknown1: *stat, unknown2: s32, unknown3: *FTW) -> s32 #c_call, unknown2: s32, unknown3: s32) -> s32 #c_call #foreign libc;
+ftw :: (unknown0: *u8, unknown1: (unknown0: *u8, unknown1: *stat_t, unknown2: s32) -> s32 #c_call, unknown2: s32) -> s32 #c_call #foreign libc;
+nftw :: (unknown0: *u8, unknown1: (unknown0: *u8, unknown1: *stat_t, unknown2: s32, unknown3: *FTW) -> s32 #c_call, unknown2: s32, unknown3: s32) -> s32 #c_call #foreign libc;
 sigacts :: struct {} // Native incomplete type; pointers only.
 user :: struct {} // Native incomplete type; pointers only.
 re_guts :: struct {} // Native incomplete type; pointers only.
@@ -24224,11 +24224,11 @@ dt_node :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(__sigaction, "sa_tramp") == 8);
 #assert(offset_of(__sigaction, "sa_mask") == 16);
 #assert(offset_of(__sigaction, "sa_flags") == 20);
-#assert(size_of(sigaction) == 16);
-#assert(align_of(sigaction) == 8);
-#assert(offset_of(sigaction, "__sigaction_u") == 0);
-#assert(offset_of(sigaction, "sa_mask") == 8);
-#assert(offset_of(sigaction, "sa_flags") == 12);
+#assert(size_of(sigaction_t) == 16);
+#assert(align_of(sigaction_t) == 8);
+#assert(offset_of(sigaction_t, "__sigaction_u") == 0);
+#assert(offset_of(sigaction_t, "sa_mask") == 8);
+#assert(offset_of(sigaction_t, "sa_flags") == 12);
 #assert(size_of(sigvec) == 16);
 #assert(align_of(sigvec) == 8);
 #assert(offset_of(sigvec, "sv_handler") == 0);
@@ -24482,11 +24482,11 @@ dt_node :: struct {} // Native incomplete type; pointers only.
 #assert(align_of(proc_rlimit_control_wakeupmon) == 4);
 #assert(offset_of(proc_rlimit_control_wakeupmon, "wm_flags") == 0);
 #assert(offset_of(proc_rlimit_control_wakeupmon, "wm_rate") == 4);
-#assert(size_of(wait) == 4);
-#assert(align_of(wait) == 4);
-#assert(offset_of(wait, "w_status") == 0);
-#assert(offset_of(wait, "w_T") == 0);
-#assert(offset_of(wait, "w_S") == 0);
+#assert(size_of(wait_t) == 4);
+#assert(align_of(wait_t) == 4);
+#assert(offset_of(wait_t, "w_status") == 0);
+#assert(offset_of(wait_t, "w_T") == 0);
+#assert(offset_of(wait_t, "w_S") == 0);
 #assert(size_of(div_t) == 8);
 #assert(align_of(div_t) == 4);
 #assert(offset_of(div_t, "quot") == 0);
@@ -24675,26 +24675,26 @@ dt_node :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(ostat, "st_blocks") == 84);
 #assert(offset_of(ostat, "st_flags") == 88);
 #assert(offset_of(ostat, "st_gen") == 92);
-#assert(size_of(stat) == 144);
-#assert(align_of(stat) == 8);
-#assert(offset_of(stat, "st_dev") == 0);
-#assert(offset_of(stat, "st_mode") == 4);
-#assert(offset_of(stat, "st_nlink") == 6);
-#assert(offset_of(stat, "st_ino") == 8);
-#assert(offset_of(stat, "st_uid") == 16);
-#assert(offset_of(stat, "st_gid") == 20);
-#assert(offset_of(stat, "st_rdev") == 24);
-#assert(offset_of(stat, "st_atimespec") == 32);
-#assert(offset_of(stat, "st_mtimespec") == 48);
-#assert(offset_of(stat, "st_ctimespec") == 64);
-#assert(offset_of(stat, "st_birthtimespec") == 80);
-#assert(offset_of(stat, "st_size") == 96);
-#assert(offset_of(stat, "st_blocks") == 104);
-#assert(offset_of(stat, "st_blksize") == 112);
-#assert(offset_of(stat, "st_flags") == 116);
-#assert(offset_of(stat, "st_gen") == 120);
-#assert(offset_of(stat, "st_lspare") == 124);
-#assert(offset_of(stat, "st_qspare") == 128);
+#assert(size_of(stat_t) == 144);
+#assert(align_of(stat_t) == 8);
+#assert(offset_of(stat_t, "st_dev") == 0);
+#assert(offset_of(stat_t, "st_mode") == 4);
+#assert(offset_of(stat_t, "st_nlink") == 6);
+#assert(offset_of(stat_t, "st_ino") == 8);
+#assert(offset_of(stat_t, "st_uid") == 16);
+#assert(offset_of(stat_t, "st_gid") == 20);
+#assert(offset_of(stat_t, "st_rdev") == 24);
+#assert(offset_of(stat_t, "st_atimespec") == 32);
+#assert(offset_of(stat_t, "st_mtimespec") == 48);
+#assert(offset_of(stat_t, "st_ctimespec") == 64);
+#assert(offset_of(stat_t, "st_birthtimespec") == 80);
+#assert(offset_of(stat_t, "st_size") == 96);
+#assert(offset_of(stat_t, "st_blocks") == 104);
+#assert(offset_of(stat_t, "st_blksize") == 112);
+#assert(offset_of(stat_t, "st_flags") == 116);
+#assert(offset_of(stat_t, "st_gen") == 120);
+#assert(offset_of(stat_t, "st_lspare") == 124);
+#assert(offset_of(stat_t, "st_qspare") == 128);
 #assert(size_of(dirent) == 1048);
 #assert(align_of(dirent) == 8);
 #assert(offset_of(dirent, "d_ino") == 0);

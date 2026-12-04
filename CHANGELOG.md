@@ -23,7 +23,7 @@ Editors mark every place an error points to, docs code is coloured by what each 
 | `GL` `GLsync` is `u64` | a pointer, as in the header |
 | `Windows` `BOOL` is an enum, `DWORD` arguments are `s32` | `BOOL` is `s32` and `DWORD` arguments are `u32`, as in the headers |
 | `ImGui` hand-written declarations and names | generated from `imgui.h`, with `Cond`, `WindowFlags` and the other enums named without the `ImGui` prefix |
-| `POSIX` macOS declarations hand-picked | generated from SDK headers; `stat_path`, `change_signal_action`, `pipe` takes `*s32` |
+| `POSIX` macOS declarations hand-picked | generated from SDK headers; `pipe` takes `*s32`, `sigaction_t` has no `sa_sigaction` |
 
 - Removed the `Generate_C_Header`, `Minimal_Metaprogram`, `Performance_Report`, `Rewrite`, `SIMD` (not `Extensions/SIMD`), `nvtt` and `pl_mpeg` modules.
 
@@ -95,6 +95,7 @@ Fuzzing and parser fixes.
 - `Bindings_Generator` binds a macro that casts an integer to a pointer type, such as `((void *)-1)`.
 - `Bindings_Generator` writes a builtin function such as `strlen` that clang gives a predefined `size_t`.
 - `Bindings_Generator` keeps all bits of a pointer typedef cast from a negative integer, such as `HWND_TOPMOST`.
+- `Windows` declares every `IDC_` cursor identifier.
 - `Bindings_Generator` binds a macro that follows `#ifndef` of its own name when it has a value, such as `S_IFMT`.
 - `Bindings_Generator` accepts warnings from headers read through `-include`.
 - `Bindings_Generator` binds a macro it reads only by value as an untyped integer when it fits, such as `SDL_WINDOWPOS_CENTERED`.

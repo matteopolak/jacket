@@ -477,7 +477,7 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
         return P.closedir(directory) == 0;
     } else {
         stat: P.stat_t;
-        return P.stat_path(cname, *stat) == 0 && P.S_ISDIR(stat.st_mode);
+        return P.stat(cname, *stat) == 0 && P.S_ISDIR(stat.st_mode);
     }
 }
 

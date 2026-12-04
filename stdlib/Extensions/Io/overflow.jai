@@ -150,8 +150,8 @@
             action.sa_flags = FLAG_SIGINFO | FLAG_ONSTACK;
             POSIX.sigemptyset(*action.sa_mask);
 
-            POSIX.change_signal_action(SIGNAL_SEGV, *action, *previous_actions[0]);
-            POSIX.change_signal_action(SIGNAL_BUS, *action, *previous_actions[1]);
+            POSIX.sigaction(SIGNAL_SEGV, *action, *previous_actions[0]);
+            POSIX.sigaction(SIGNAL_BUS, *action, *previous_actions[1]);
         }
 
         scheduler.alt_memory = alloc(ALT_STACK_BYTES);
@@ -203,7 +203,7 @@
         // Not a fiber's guard: let the fault happen again under the handler that was there before.
         which := ifx signal == SIGNAL_SEGV then 0 else 1;
 
-        POSIX.change_signal_action(signal, *previous_actions[which], null);
+        POSIX.sigaction(signal, *previous_actions[which], null);
     }
 
     // Writes `text` to standard error from a signal handler.

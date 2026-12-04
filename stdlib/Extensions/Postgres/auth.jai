@@ -92,7 +92,7 @@ passfile_password :: (config: Config, host: string, port: u16, database: string,
     #if OS != .WINDOWS {
         // A file other users can read is ignored.
         status: POSIX.stat_t;
-        if POSIX.stat_path(temp_c_string(path), *status) != 0 return "";
+        if POSIX.stat(temp_c_string(path), *status) != 0 return "";
         if (status.st_mode & 0x3F) != 0 return "";
     }
 
