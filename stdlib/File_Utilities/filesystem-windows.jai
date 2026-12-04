@@ -1,5 +1,3 @@
-File_Visit_Info :: Visit.File_Visit_Info;
-
 // Whether something exists at `path`: a file or a directory. `false` for an empty path, a path with a NUL byte, or text that is not valid UTF-8.
 //
 // ```jai,only(windows)
@@ -40,8 +38,8 @@ file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64
     if !name return APOLLO_TIME_INVALID, 0, false;
 
     defer free(name);
-    data: ABI.Attribute_Data;
-    if ABI.get_attributes(name, 0, *data) == 0 return APOLLO_TIME_INVALID, 0, false;
+    data: Attribute_Data;
+    if get_attributes(name, 0, *data) == 0 return APOLLO_TIME_INVALID, 0, false;
 
     size := ((cast(u64) data.size_high) << 32) | cast(u64) data.size_low;
     if size > 0x7fffffffffffffff return APOLLO_TIME_INVALID, 0, false;
@@ -130,7 +128,7 @@ atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_fi
 
     defer free(to);
 
-    return ABI.replace_rename(from, to, 1) != 0;
+    return replace_rename(from, to, 1) != 0;
 }
 
 // Calls `proc` with `user_data` for each entry of the directory `dir_name`, and returns `true` if every entry could be examined.
@@ -148,7 +146,7 @@ atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_fi
 // A missing or unreadable `dir_name` returns `false` without calling `proc`. An entry whose details cannot be read is reported
 // with `had_error` set and makes the result `false`, but the walk goes on.
 visit_files :: (dir_name: string, recursive: bool, user_data: $T, proc: (info: *File_Visit_Info, user_data: T), visit_files := true, visit_directories := false, visit_symlinks := true, follow_directory_symlinks := true) -> bool {
-    ancestors: [..] ABI.File_Identity;
+    ancestors: [..] File_Identity;
     defer array_free(ancestors);
     options := Visit_Options.{ visit_files, visit_directories, visit_symlinks, follow_directory_symlinks };
     return walk_directory(dir_name, recursive, user_data, proc, options, *ancestors);
@@ -198,7 +196,7 @@ copy_directory :: (source: string, dest: string) -> bool {
         ancestor = parent;
     }
 
-    ancestors: [..] ABI.File_Identity;
+    ancestors: [..] File_Identity;
 
     defer array_free(ancestors);
 
@@ -208,11 +206,11 @@ copy_directory :: (source: string, dest: string) -> bool {
 // How many leading words of `path` exist: `(fully_exists, how_much_exists)`. It checks `a`, then `a/b`, then `a/b/c` and so on, and
 // stops at the first that is missing. The count is `0` when even the first is missing and the number of words when all of them exist.
 // An empty path is `(true, 0)`.
-how_much_of_path_exists_on_the_local_filesystem :: (path: Paths.Path) -> (fully_exists: bool, how_much_exists: s32) {
+how_much_of_path_exists_on_the_local_filesystem :: (path: Path) -> (fully_exists: bool, how_much_exists: s32) {
     found: s32;
 
     for i: 1..path.words.count {
-        prefix := Paths.path_to_string(path, i);
+        prefix := path_to_string(path, i);
         exists := file_exists(prefix);
 
         free(prefix);
@@ -233,10 +231,7 @@ NANOSECONDS_PER_FILETIME_TICK :: 100;
 
 W :: #import "internal/bindings/windows-api";
 Text :: #import "internal/files/windows-text";
-Visit :: #import "internal/files/visit-info";
-ABI :: #import "internal/files/windows-abi";
 S :: #import "String";
-Paths :: #import "internal/files/paths";
 
 Visit_Options :: struct {
     files: bool;
@@ -245,13 +240,13 @@ Visit_Options :: struct {
     follow: bool;
 }
 
-same_identity :: (a: ABI.File_Identity, b: ABI.File_Identity) -> bool {
+same_identity :: (a: File_Identity, b: File_Identity) -> bool {
     if a.volume != b.volume return false;
     for i: 0..15 if a.id[i] != b.id[i] return false;
     return true;
 }
 
-directory_identity :: (path: string) -> ABI.File_Identity, bool {
+directory_identity :: (path: string) -> File_Identity, bool {
     directory, exists := is_directory(path);
     if !directory || !exists return .{}, false;
 
@@ -262,15 +257,15 @@ directory_identity :: (path: string) -> ABI.File_Identity, bool {
     handle := W.CreateFileW(name, 0, W.FILE_SHARE_READ | W.FILE_SHARE_WRITE | W.FILE_SHARE_DELETE, null, W.OPEN_EXISTING, W.FILE_FLAG_BACKUP_SEMANTICS, null);
     if handle == W.INVALID_HANDLE_VALUE return .{}, false;
 
-    identity: ABI.File_Identity;
-    success := W.GetFileInformationByHandleEx(handle, .FileIdInfo, *identity, size_of(ABI.File_Identity)) != 0;
+    identity: File_Identity;
+    success := W.GetFileInformationByHandleEx(handle, .FileIdInfo, *identity, size_of(File_Identity)) != 0;
 
     if W.CloseHandle(handle) == 0 success = false;
 
     return identity, success;
 }
 
-walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *File_Visit_Info, user_data: T), options: Visit_Options, ancestors: *[..] ABI.File_Identity) -> bool {
+walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *File_Visit_Info, user_data: T), options: Visit_Options, ancestors: *[..] File_Identity) -> bool {
     identity, valid := directory_identity(path);
     if !valid return false;
     for ancestor: ancestors.* if same_identity(identity, ancestor) return true;
@@ -401,11 +396,11 @@ make_directory :: (path: string) -> bool {
 
 Copy_State :: struct {
     destination: string;
-    ancestors: *[..] ABI.File_Identity;
+    ancestors: *[..] File_Identity;
     success := true;
 }
 
-copy_tree :: (source: string, dest: string, ancestors: *[..] ABI.File_Identity) -> bool {
+copy_tree :: (source: string, dest: string, ancestors: *[..] File_Identity) -> bool {
     identity, valid := directory_identity(source);
     if !valid return false;
     for ancestor: ancestors.* if same_identity(identity, ancestor) return false;

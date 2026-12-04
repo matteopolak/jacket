@@ -1,3 +1,4 @@
+#scope_module
 // Narrow native ABI supplements from Microsoft fileapi.h/winbase.h documentation.
 Attribute_Data :: struct {
     attributes: u32;

@@ -1,5 +1,3 @@
-File_Visit_Info :: Visit.File_Visit_Info;
-
 // Whether `path` is a directory, as `(is_directory, success)`. A link is followed. A path that cannot be examined (missing, no
 // permission, or a NUL byte in it) gives `(false, false)`, so `success` tells a file from nothing at all.
 //
@@ -434,11 +432,11 @@ copy_directory :: (source: string, dest: string) -> bool {
 // assert(!exists && count == 0);
 // ```
 // Sources: [@code-155, updateIncludeVersions.jai:18], [@code-408, linux.jai:1270], [@code-296, source/app.jai:219]
-how_much_of_path_exists_on_the_local_filesystem :: (path: Paths.Path) -> (fully_exists: bool, how_much_exists: s32) {
+how_much_of_path_exists_on_the_local_filesystem :: (path: Path) -> (fully_exists: bool, how_much_exists: s32) {
     found: s32;
 
     for i: 1..path.words.count {
-        prefix := Paths.path_to_string(path, i);
+        prefix := path_to_string(path, i);
         exists := file_exists(prefix);
 
         free(prefix);
@@ -456,8 +454,6 @@ how_much_of_path_exists_on_the_local_filesystem :: (path: Paths.Path) -> (fully_
 else P :: #import "internal/bindings/posix-api";
 F :: #import "File";
 S :: #import "String";
-Paths :: #import "internal/files/paths";
-Visit :: #import "internal/files/visit-info";
 Native_Path :: #import "internal/native-path";
 
 Directory_Identity :: struct {
@@ -578,11 +574,11 @@ canonical_destination :: (path: string) -> string, bool {
             combined := builder_to_string(*builder);
 
             defer free(combined);
-            normalized := Paths.parse_path(combined);
+            normalized := parse_path(combined);
 
             defer array_free(normalized.words);
 
-            return Paths.path_to_string(normalized), true;
+            return path_to_string(normalized), true;
         }
 
         if remaining == "." || remaining == "/" return "", false;
