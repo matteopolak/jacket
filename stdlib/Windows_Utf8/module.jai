@@ -2,10 +2,88 @@
 // other systems the module is empty.
 
 #if OS == .WINDOWS {
-    utf8_to_wide :: Impl.utf8_to_wide;
-    utf8_to_wide_new :: Impl.utf8_to_wide_new;
-    wide_to_utf8 :: Impl.wide_to_utf8;
+    // Converts UTF-8 to a null-terminated UTF-16 string allocated with `context.allocator`.
+    // `result_length_in_bytes` leaves out the terminator. An empty string gives null and success;
+    // invalid input or a failed allocation gives null and failure.
+    // Sources: [@code-67, src/credential.jai:9], [@code-38, modules/Crater/dwm.jai:18], [@code-85, source/platform_windows.jai:24]
+    utf8_to_wide :: (utf8: string) -> (result_data: *u16, success: bool, result_length_in_bytes: s32) {
+        if utf8.count == 0 return null, true, 0;
+        if utf8.count < 0 || utf8.count > 2147483647 || !utf8.data return null, false, 0;
+
+        input_count := cast(s32) utf8.count;
+        count := Native.MultiByteToWideChar(Native.CP_UTF8, 0, utf8.data, input_count, null, 0);
+
+        if count <= 0 || count > 1073741823 return null, false, 0;
+
+        bytes := cast(s64) count * 2;
+        output := cast(*u16) B.alloc(bytes + 2);
+
+        if !output return null, false, 0;
+
+        written := Native.MultiByteToWideChar(Native.CP_UTF8, 0, utf8.data, input_count, output, count);
+        if written != count {
+            B.free(output);
+            return null, false, 0;
+        }
+
+        output[count] = 0;
+
+        return output, true, cast(s32) bytes;
+    }
+
+    // Converts UTF-8 to a null-terminated UTF-16 string allocated with `context.allocator`, or
+    // returns null on failure. An empty string gives a terminator alone, never null.
+    // Sources: [@code-247, main.jai:138], [@code-62, library.jai:8], [@code-234, example/build.jai:631]
+    utf8_to_wide_new :: (utf8: string) -> *u16 {
+        wide, success, bytes := utf8_to_wide(utf8);
+        if !success return null;
+
+        units := cast(s64) bytes / 2;
+        result := cast(*u16) B.alloc((units + 1) * 2);
+
+        if !result return null;
+        if wide memcpy(result, wide, units * 2);
+
+        result[units] = 0;
+        B.free(wide);
+
+        return result;
+    }
+
+    // Converts UTF-16 to a UTF-8 string allocated with `context.allocator`, with a null byte after
+    // its last character. Fails on null, empty or invalid input.
+    //
+    // - length: the number of `u16` units, or -1 to stop at the null terminator.
+    // Sources: [@code-155, oldModules/File_Async/examples/count_lines_in_tree.jai:253], [@code-158, examples/differential_runner.jai:514], [@code-85, source/platform_windows.jai:11]
+    wide_to_utf8 :: (data: *u16, length: s32 = -1) -> (result: string, success: bool) {
+        if !data || length == 0 || length < -1 return .{}, false;
+
+        count := Native.WideCharToMultiByte(Native.CP_UTF8, 0, data, length, null, 0, null, null);
+        if count <= 0 return .{}, false;
+
+        capacity := cast(s64) count;
+        if length != -1 capacity += 1;
+
+        output := cast(*u8) B.alloc(capacity);
+        if !output return .{}, false;
+
+        written := Native.WideCharToMultiByte(Native.CP_UTF8, 0, data, length, output, count, null, null);
+        if written != count {
+            B.free(output);
+            return .{}, false;
+        }
+
+        logical_count := cast(s64) written;
+        if length == -1 logical_count -= 1;
+
+        output[logical_count] = 0;
+
+        return .{ logical_count, output }, true;
+    }
 }
 
 #scope_file
-#if OS == .WINDOWS Impl :: #import "internal/text/windows-utf8";
+#if OS == .WINDOWS {
+    Native :: #import "internal/bindings/windows-api";
+    B :: #import "Basic";
+}
