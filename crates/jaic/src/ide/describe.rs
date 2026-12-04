@@ -429,7 +429,10 @@ impl Compiler {
             }
         }
 
+        let deprecated = matches!(&e.kind, EntityKind::Decl { decl, .. } if crate::sema::deprecated::decl_is_deprecated(decl));
+
         Some(IdeName {
+            deprecated,
             docs: None,
             name: name.to_string(),
             kind,

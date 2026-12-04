@@ -1257,6 +1257,8 @@ pub struct IdeName {
     pub call: Option<IdeCall>,
     /// The type of the value the name stands for, when it is a value whose type is known.
     pub ty: Option<TypeId>,
+    /// The declaration carries the note `@deprecated`: completion marks it (`tags: [1]`).
+    pub deprecated: bool,
 }
 
 /// The parameters of a procedure (every overload of a name) as far as inserting a call needs.

@@ -57,6 +57,20 @@ Edit the generator's inputs, not its output. The next run drops comments written
 - C library bindings (`tools/bindings/native/generate.py`): the comments come from the C headers. Document a module in its `module.jai`.
 - WebGPU and Io_Uring: their generators (`tools/bindings/webgpu_gen.py`, `tools/generators/gen_io_uring.py`) hold the comments.
 
+## Deprecating an API
+
+Mark what callers should stop using with the note `@deprecated` and keep it working. The comment says what to use instead, because the warning only names the declaration.
+
+```jai
+// Allocates `count` elements of `T`.
+//
+// - initialize: set to `false` to leave the elements as the allocator returned them.
+// - initialized: deprecated, use `initialize`.
+NewArray :: (count: s64, $T: Type, $initialize := true, $initialized := true @deprecated ) -> [] T { ... }
+```
+
+A deprecated parameter goes last so positional calls never fill it, and the body honours both (`initialize && initialized`). `jacket migrate` rewrites a renamed argument from the warning. See [directives and notes](../language/directives-and-notes.md).
+
 ## Sources line
 
 A `// Sources: [@tsoding/markut, src/main.jai:40]` line at the end of an item comment cites the public talks, streams, posts and code that show the item ([sources](../sources/README.md)). `tools/sources/generate_sources.py` writes it from `docs/sources/citations/`: don't edit it by hand or put text after it; change the manifest instead.

@@ -230,6 +230,10 @@ catalog! {
             "a local used where only its runtime value would exist: in a compile-time expression or an inner procedure";
         TooManyInstances = "too-many-instances", Error,
             "a polymorphic procedure or struct instantiated more times than the compiler allows";
+        DeprecatedUse = "deprecated-use", Warning,
+            "a use of a declaration carrying the note `@deprecated`, or a call passing a parameter that carries it",
+            explain = "A declaration, struct member or parameter with the note `@deprecated` is kept so existing code still compiles, but new code should not use it. The warning points at the use, or for a parameter at the argument. Read the declaration's doc comment for what replaces it. Allow the warning with `-A deprecated-use` while migrating.",
+            example = "old_name :: () -> s64 { return 1; } @deprecated\nmain :: () { x := old_name(); }   // warning: `old_name` is deprecated";
         CastShiftPrecedence = "cast-shift-precedence", Warning,
             "a cast whose operand is a shift, which happens first in the operand's own, narrower type",
             explain = "In Jai a cast binds more loosely than a shift, so `cast(u16) low << 8` shifts `low` first and casts the result. If `low` is a `u8`, the shift happens in eight bits and everything it moves past bit 7 is already gone when the cast widens it. The usual intent is the other order. Widen the value in parentheses before shifting: `(cast(u16) low) << 8`. If the narrow shift really is what you want, say so by parenthesizing the shift: `cast(u16) (low << 8)`.",
