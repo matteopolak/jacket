@@ -60,6 +60,7 @@ MODULES = {
     'POSIX_linux': [(SDK_HEADERS, 'debian_sysroot')],
     'POSIX_android': [(SDK_HEADERS, 'android_ndk')],
     'Linux': [(SDK_HEADERS, 'debian_sysroot')],
+    'evdev': [(SDK_HEADERS, 'libevdev'), (SDK_HEADERS, 'debian_sysroot')],
     'Android': [(SDK_HEADERS, 'android_ndk')],
     'Android_AAudio': [(SDK_HEADERS, 'android_ndk')],
     'Android_EGL': [(SDK_HEADERS, 'android_ndk')],
@@ -460,6 +461,14 @@ def main():
                     outputs.append((f'declarations/linux-{cpu}.jai', 'Operating_System_Tag.LINUX',
                                     [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines]))
                     sysroots[f'declarations/linux-{cpu}.jai'] = root
+            if module == 'evdev':
+                folder = 'Gamepad'
+                source = pins_of(SDK_HEADERS)['debian_sysroot']
+                triple, multiarch, defines = LINUX_CPUS['x64']
+                root = debian_sysroot(source, 'x64', multiarch)
+                outputs = [('evdev.jai', 'Operating_System_Tag.LINUX',
+                            [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines])]
+                sysroots['evdev.jai'] = root
             if module == 'Linux':
                 # The kernel records and constants are the same on every CPU the stdlib supports; x64 stands for them.
                 source = pins_of(SDK_HEADERS)['debian_sysroot']

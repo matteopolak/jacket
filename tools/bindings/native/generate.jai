@@ -287,6 +287,15 @@ MODULES :: Module.[
         preamble = "#import \"POSIX\";\nlibc :: #library,system \"c\"; @native(external)",
     },
     .{
+        name = "evdev",
+        headers = .["libevdev/libevdev/libevdev.h", "libevdev/libevdev/libevdev-uinput.h"],
+        system_includes = .["libevdev"],
+        bit_enums_are_flags = true,
+        library = "evdev_library",
+        // The records of `linux/input.h` are the `Linux` module's.
+        preamble = "#import \"Linux\";\nevdev_library :: #library,system \"evdev\"; @native(external)",
+    },
+    .{
         name = "POSIX_android",
         host_sdk = true,
         bit_enums_are_flags = true,

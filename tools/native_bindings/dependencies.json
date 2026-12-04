@@ -123,6 +123,19 @@
       "root": "libX11-1.8.12"
     }
   },
+  "libevdev": {
+    "repository": "Official freedesktop.org release archive",
+    "revision": "libevdev-1.13.4",
+    "files": {
+      "libevdev/libevdev.h": "afb637077d8b7636e7d9d31d96614c2cd99567a74a09e99a310bb8cae54f2789",
+      "libevdev/libevdev-uinput.h": "dffa904ffdde4cc09a8275720ccc3c2899cc9b1ab3742cbd9b2f3a0e15110d5a"
+    },
+    "archive": {
+      "url": "https://www.freedesktop.org/software/libevdev/libevdev-1.13.4.tar.xz",
+      "sha256": "f00ab8d42ad8b905296fab67e13b871f1a424839331516642100f82ad88127cd",
+      "root": "libevdev-1.13.4"
+    }
+  },
   "rpmalloc": {
     "repository": "mjansson/rpmalloc",
     "revision": "e4393ff85585d91400bcbad2e7266c011075b673",
