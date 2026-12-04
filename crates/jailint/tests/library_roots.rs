@@ -378,18 +378,18 @@ fn program_marked_for_another_system_is_compiled_for_it() {
 #[test]
 fn directory_scan_skips_a_file_no_target_runs_but_a_named_file_is_linted() {
     let root = fixture("marked-nowhere");
-    let android = root.join("app/android-only.jai");
+    let nowhere = root.join("app/nowhere.jai");
 
     std::fs::write(
-        &android,
-        "// test: only(.ANDROID)\nmain :: () { unavailable_call(); }\n",
+        &nowhere,
+        "// test: only(.WINDOWS) only(.WASM)\nmain :: () { unavailable_call(); }\n",
     )
     .unwrap();
     let result = run(&options(&root, root.join("app")));
 
     assert_eq!(result.roots, 0);
     assert!(result.incomplete.is_empty(), "{:?}", result.incomplete);
-    let result = run(&options(&root, android));
+    let result = run(&options(&root, nowhere));
 
     assert_eq!(result.incomplete.len(), 1, "{:?}", result.incomplete);
 }

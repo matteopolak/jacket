@@ -14,7 +14,7 @@ pub(super) enum Marked {
     Host,
     /// The nearest system that passes them.
     Other(TargetOs, TargetCpu),
-    /// No system the compiler can target passes them (`only(.ANDROID)`): `jacket test` runs the
+    /// No system the compiler can target passes them (`only(.WINDOWS) only(.WASM)`): `jacket test` runs the
     /// file nowhere either.
     Nowhere,
 }
@@ -97,11 +97,14 @@ mod tests {
             marked("// test: only(.WASM)"),
             Marked::Other(TargetOs::Wasm, TargetCpu::Wasm)
         );
+        assert_eq!(
+            marked("// test: only(.ANDROID)"),
+            Marked::Other(TargetOs::Android, TargetCpu::Arm64)
+        );
     }
 
     #[test]
     fn a_system_the_compiler_cannot_target_is_nowhere() {
-        assert_eq!(marked("// test: only(.ANDROID)"), Marked::Nowhere);
         assert_eq!(
             marked("// test: only(.WINDOWS) only(.WASM)"),
             Marked::Nowhere

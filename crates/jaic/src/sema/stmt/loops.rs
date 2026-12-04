@@ -656,14 +656,12 @@ impl Compiler {
         lp: &ForLoop,
         c: &ast::Expr,
     ) -> Result<()> {
-        let condition_span = c.span;
         let ForLoop {
             for_,
             span,
-            loop_scope,
-            depth,
             it_name,
             index_name,
+            ..
         } = *lp;
 
         // `for iterate(x)`: a call to a for_expansion-shaped macro (body: Code second).
@@ -732,6 +730,30 @@ impl Compiler {
                 (cty, (span, iterated)),
             );
         }
+
+        self.check_for_array(f, scope, lp, c, (op, cty, stand_in_elem))
+    }
+
+    /// `for x: array`, view or string: loop over its elements by index. `stand_in_elem` is the
+    /// element of a sketch's stand-in, which iterates like a view.
+    fn check_for_array(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        lp: &ForLoop,
+        c: &ast::Expr,
+        (op, cty, stand_in_elem): (Operand, TypeId, Option<TypeId>),
+    ) -> Result<()> {
+        let condition_span = c.span;
+        let ForLoop {
+            for_,
+            span,
+            loop_scope,
+            depth,
+            it_name,
+            index_name,
+        } = *lp;
+        let iterated = c.span;
 
         let (elem, fixed, array_kind) = match self.ty.types.kind(self.ty.types.repr(cty)).clone() {
             _ if let Some(elem) = stand_in_elem => (elem, None, ArrayKind::View),
