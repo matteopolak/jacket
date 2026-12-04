@@ -7,7 +7,7 @@
     python3 tools/bench/main.py stress  [--workspace repo|gen-60k] [--seed N] [--steps N]
     python3 tools/bench/main.py lint
     python3 tools/bench/main.py fmt
-    python3 tools/bench/main.py probe [--reference PATH] [--x64] [--json] FILE.jai...
+    python3 tools/bench/main.py probe [--other PATH] [--x64] [--json] FILE.jai...
     python3 tools/bench/main.py wsb --out-dir DIR [--map NAME=FOLDER ...] -- compare ...   (Windows Sandbox config)
 
 Every subcommand writes JSON and a Markdown summary (default: target/bench/<subcommand>.{json,md}) and,

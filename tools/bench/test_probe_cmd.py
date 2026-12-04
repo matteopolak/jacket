@@ -101,8 +101,8 @@ class ComparisonTests(unittest.TestCase):
         self.assertIn('more lines', text.splitlines()[-1])
 
     def test_render_summarises_and_hides_agreeing_output(self):
-        agree = Probe('a.jai', {'jaic': self.side(), 'reference': self.side()})
-        differ = Probe('b.jai', {'jaic': self.side(stdout='x'), 'reference': self.side(stdout='y')}, ['stdout'])
+        agree = Probe('a.jai', {'jaic': self.side(), 'other': self.side()})
+        differ = Probe('b.jai', {'jaic': self.side(stdout='x'), 'other': self.side(stdout='y')}, ['stdout'])
         text = cmd_probe.render([agree, differ], show=False)
         self.assertIn('AGREE  a.jai', text)
         self.assertIn('DIFFER  b.jai', text)
@@ -110,9 +110,9 @@ class ComparisonTests(unittest.TestCase):
         self.assertTrue(text.endswith('2 probed, 1 agree, 1 differ'))
 
     def test_json_carries_both_sides(self):
-        data = Probe('a.jai', {'jaic': self.side(), 'reference': self.side(exit=2)}, ['exit']).to_json()
+        data = Probe('a.jai', {'jaic': self.side(), 'other': self.side(exit=2)}, ['exit']).to_json()
         self.assertFalse(data['agree'])
-        self.assertEqual(data['sides']['reference']['exit'], 2)
+        self.assertEqual(data['sides']['other']['exit'], 2)
         json.dumps(data)
 
 
@@ -149,24 +149,24 @@ class ProbeFileTests(unittest.TestCase):
         self.assertEqual((side.exit, side.stdout), (1, ''))
 
     def test_the_exit_code_of_the_run_is_kept(self):
-        self.assertEqual(self.probe(self.good, FAKE_EXIT='3').sides['reference'].exit, 3)
+        self.assertEqual(self.probe(self.good, FAKE_EXIT='3').sides['other'].exit, 3)
 
     def test_a_difference_is_found(self):
-        pair = [Side('jaic', True, 0, 'a', ''), Side('reference', True, 0, 'b', '')]
+        pair = [Side('jaic', True, 0, 'a', ''), Side('other', True, 0, 'b', '')]
         with mock.patch.object(cmd_probe, 'probe_side', side_effect=pair):
             probe = cmd_probe.probe_file(self.good, self.compilers, Path(self.dir.name), arguments())
         self.assertEqual(probe.differences, ['stdout'])
 
 
-class ReferencePathTests(unittest.TestCase):
+class OtherPathTests(unittest.TestCase):
     def test_the_option_wins_over_the_environment(self):
-        with mock.patch.dict(os.environ, {cmd_probe.REFERENCE_ENV: '/env/jai'}):
-            self.assertEqual(cmd_probe.reference_path(argparse.Namespace(reference=Path('/opt/jai'))), Path('/opt/jai'))
-            self.assertEqual(cmd_probe.reference_path(argparse.Namespace(reference=None)), Path('/env/jai'))
+        with mock.patch.dict(os.environ, {cmd_probe.OTHER_ENV: '/env/jai'}):
+            self.assertEqual(cmd_probe.other_path(argparse.Namespace(other=Path('/opt/jai'))), Path('/opt/jai'))
+            self.assertEqual(cmd_probe.other_path(argparse.Namespace(other=None)), Path('/env/jai'))
 
     def test_without_either_the_command_stops(self):
         with mock.patch.dict(os.environ, {}, clear=True), self.assertRaises(SystemExit):
-            cmd_probe.reference_path(argparse.Namespace(reference=None))
+            cmd_probe.other_path(argparse.Namespace(other=None))
 
 
 if __name__ == '__main__':

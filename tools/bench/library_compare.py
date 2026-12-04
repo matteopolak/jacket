@@ -47,8 +47,8 @@ def default_jacket() -> Path:
 
 def jacket_stdlib(jacket: Path) -> list[Path]:
     """The stdlib the jaic next to `jacket` uses. A build reads the stdlib of the checkout it was built
-    in, which need not be this one. Only our own jaic is asked: it is a build of this project, never the
-    reference compiler or community code."""
+    in, which need not be this one. Only our own jaic is asked: it is a build of this project, never another
+    compiler or community code."""
     jaic = jacket.with_name('jaic')
     if not jaic.is_file():
         return []

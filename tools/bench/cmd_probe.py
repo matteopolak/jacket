@@ -1,4 +1,4 @@
-"""`probe`: run Jai files under jaic and under a reference compiler, side by side, and diff what they do."""
+"""`probe`: run Jai files under jaic and under another compiler, side by side, and diff what they do."""
 from __future__ import annotations
 
 import argparse
@@ -18,7 +18,7 @@ from bench.measure import run_measured
 from bench.results import ROOT
 from bench.sandbox import Sandbox, environment, scratch_folder
 
-# The reference cannot link on every machine, so a program runs at compile time: the wrapper loads the
+# The other compiler cannot link on every machine, so a program runs at compile time: the wrapper loads the
 # file, turns output off and (in the run phase) runs `main`. Both sides get the same wrappers and the same
 # command line. The check phase leaves `main` alone, so "compiled" is the compiler's own verdict on the
 # program, apart from what `main` does.
@@ -27,9 +27,9 @@ WRAPPER = '''#import "Compiler";
 #load "{entry}";
 {run}'''
 RUN = '#run main();\n'
-REFERENCE_ENV = 'JAI_REFERENCE'
+OTHER_ENV = 'JAI_OTHER'
 ANSI = re.compile(r'\x1b\[[0-9;]*m')
-SIDES = ('jaic', 'reference')
+SIDES = ('jaic', 'other')
 FIELDS = ('compiled', 'exit', 'stdout', 'stderr', 'timed_out')
 
 
@@ -65,8 +65,8 @@ class Probe:
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('files', nargs='+', type=Path, metavar='FILE.jai')
     parser.add_argument('--jaic', type=Path, default=None, help='the jaic binary (default: the release build)')
-    parser.add_argument('--reference', type=Path, default=None, metavar='PATH',
-                        help=f'the reference compiler binary (default: ${REFERENCE_ENV})')
+    parser.add_argument('--other', type=Path, default=None, metavar='PATH',
+                        help=f'the other compiler binary (default: ${OTHER_ENV})')
     parser.add_argument('--x64', action='store_true', help='run both compilers under Rosetta (`arch -x86_64`)')
     parser.add_argument('--json', action='store_true', help='print machine-readable results instead of a report')
     parser.add_argument('--timeout', type=float, default=120, help='seconds before a compile-and-run is killed')
@@ -126,13 +126,13 @@ def probe_file(source: Path, compilers: dict[str, Compiler], scratch: Path, args
     extra = [Path(p).resolve() for p in (*args.sandbox_read, *args.import_dir)]
     sides = {name: probe_side(compiler, source, scratch / source.stem, args, extra)
              for name, compiler in compilers.items()}
-    return Probe(str(source), sides, compare_sides(sides['jaic'], sides['reference']))
+    return Probe(str(source), sides, compare_sides(sides['jaic'], sides['other']))
 
 
 # --------------------------------------------------------------------------------------- reporting
 
 def diff_text(a: str, b: str, limit: int = 40) -> str:
-    lines = list(difflib.unified_diff(a.split('\n'), b.split('\n'), 'jaic', 'reference', lineterm='', n=1))
+    lines = list(difflib.unified_diff(a.split('\n'), b.split('\n'), 'jaic', 'other', lineterm='', n=1))
     more = len(lines) - limit
     return '\n'.join(lines[:limit] + ([f'... {more} more lines'] if more > 0 else []))
 
@@ -140,17 +140,17 @@ def diff_text(a: str, b: str, limit: int = 40) -> str:
 def render(probes: list[Probe], show: bool) -> str:
     out = []
     for probe in probes:
-        jaic, reference = probe.sides['jaic'], probe.sides['reference']
+        jaic, other = probe.sides['jaic'], probe.sides['other']
         out.append(f'{"AGREE" if probe.agree else "DIFFER"}  {probe.file}')
         if probe.agree and not show:
             continue
         if not probe.agree:
             out.append(f'  differs in: {", ".join(probe.differences)}')
-        for side in (jaic, reference):
+        for side in (jaic, other):
             out.append(f'  {side.name}: compiled={side.compiled} exit={side.exit}'
                        + (' (timed out)' if side.timed_out else ''))
         for name in ('stdout', 'stderr'):
-            a, b = getattr(jaic, name), getattr(reference, name)
+            a, b = getattr(jaic, name), getattr(other, name)
             if a != b:
                 out.append(f'  {name}:\n' + '\n'.join('    ' + line for line in diff_text(a, b).split('\n')))
             elif show and a:
@@ -162,10 +162,10 @@ def render(probes: list[Probe], show: bool) -> str:
 
 # ------------------------------------------------------------------------------------------ command
 
-def reference_path(args: argparse.Namespace) -> Path:
-    given = args.reference or (Path(os.environ[REFERENCE_ENV]) if os.environ.get(REFERENCE_ENV) else None)
+def other_path(args: argparse.Namespace) -> Path:
+    given = args.other or (Path(os.environ[OTHER_ENV]) if os.environ.get(OTHER_ENV) else None)
     if not given:
-        sys.exit(f'no reference compiler: pass --reference PATH or set {REFERENCE_ENV}')
+        sys.exit(f'no other compiler: pass --other PATH or set {OTHER_ENV}')
     return Path(given).expanduser().resolve()
 
 
@@ -176,7 +176,7 @@ def run(args: argparse.Namespace) -> int:
     # The dialects are fixed, not probed: probing runs `-help` on the binary outside the sandbox.
     jaic = Path(args.jaic) if args.jaic else common.default_binary('jaic')
     compilers = {'jaic': Compiler('jaic', jaic.resolve(), PlainDialect()),
-                 'reference': Compiler('reference', reference_path(args), PlainDialect())}
+                 'other': Compiler('other', other_path(args), PlainDialect())}
     for compiler in compilers.values():
         if not compiler.path.exists():
             sys.exit(f'{compiler.path} ({compiler.name}) not found')

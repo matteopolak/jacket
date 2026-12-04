@@ -43,10 +43,10 @@ def split_env(pairs: list[str]) -> dict[str, str]:
     return found
 
 
-def shared_linker(compilers: dict[str, Compiler], linker: str, reference: str | None):
+def shared_linker(compilers: dict[str, Compiler], linker: str, other_linker: str | None):
     """The environment that makes every binary link with the file `linker`, and what to record about it.
 
-    A jaic binary takes it as `JAIC_LINKER`. Any other binary has no such setting, so `reference` names the
+    A jaic binary takes it as `JAIC_LINKER`. Any other binary has no such setting, so `other_linker` names the
     file its own bundled linker is (a link to `linker` is enough) and both must be the same file."""
     path = Path(linker).expanduser()
     if not path.is_file():
@@ -56,22 +56,22 @@ def shared_linker(compilers: dict[str, Compiler], linker: str, reference: str | 
     plain = [name for name, c in compilers.items() if c.dialect.name != 'jaic']
     bundled = None
     if plain:
-        if not reference:
-            sys.exit(f'--reference-linker is required: {", ".join(plain)} cannot be told which linker to use, so name '
+        if not other_linker:
+            sys.exit(f'--other-linker is required: {", ".join(plain)} cannot be told which linker to use, so name '
                      f'the file its own linker is, and make it the same file as --linker')
-        bundled = Path(reference).expanduser()
+        bundled = Path(other_linker).expanduser()
         if not bundled.is_file():
-            sys.exit(f'--reference-linker {reference}: not a file')
+            sys.exit(f'--other-linker {other_linker}: not a file')
         bundled = bundled.resolve()
         if not os.path.samefile(bundled, path):
-            sys.exit(f'--reference-linker {bundled} is not the same file as --linker {path}; make the reference '
+            sys.exit(f'--other-linker {bundled} is not the same file as --linker {path}; make the other '
                      f"compiler's bundled linker a link to --linker")
-    elif reference:
-        sys.exit('--reference-linker names the linker of a binary that is not jaic, and both binaries are')
+    elif other_linker:
+        sys.exit('--other-linker names the linker of a binary that is not jaic, and both binaries are')
     for name, c in compilers.items():
         if c.dialect.name == 'jaic':
             envs[name]['JAIC_LINKER'] = str(path)
-    return envs, {'path': str(path), 'reference': str(bundled) if bundled else None}
+    return envs, {'path': str(path), 'other': str(bundled) if bundled else None}
 
 
 def default_out_dir() -> Path:
@@ -104,7 +104,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--no-purge', action='store_true', help='do not drop the OS file cache before cold runs')
     parser.add_argument('--linker', metavar='PATH', default=None,
                         help='link every binary with this file: jaic gets JAIC_LINKER, so only the compiling binary differs')
-    parser.add_argument('--reference-linker', metavar='PATH', default=None,
+    parser.add_argument('--other-linker', metavar='PATH', default=None,
                         help='where a binary that is not jaic has its bundled linker; with --linker, it must be the same file')
     parser.add_argument('--sandbox-read', action='append', metavar='PATH', default=[],
                         help='another path the sandboxed compilers may read (repeatable)')
@@ -172,7 +172,7 @@ class Observed:
 def compares_compiler_output(mode: Mode, compare_output: bool) -> bool:
     """Whether a job's compiler output must match: only when it writes no executable, where output of
     compile-time code is the only behaviour to compare. A build compares the program it wrote instead,
-    since a compiler's own messages (the reference's Visual Studio warnings in Windows Sandbox) say
+    since a compiler's own messages (a compiler's Visual Studio warnings in Windows Sandbox) say
     nothing about it."""
     return compare_output and not mode.writes_executable
 
@@ -538,11 +538,11 @@ def run(args: argparse.Namespace) -> int:
         if not compiler.path.exists():
             sys.exit(f'{compiler.path} ({name}) not found')
         compilers[name] = compiler
-    if args.reference_linker and not args.linker:
-        sys.exit('--reference-linker needs --linker')
+    if args.other_linker and not args.linker:
+        sys.exit('--other-linker needs --linker')
     linker = None
     if args.linker:
-        linker_env, linker = shared_linker(compilers, args.linker, args.reference_linker)
+        linker_env, linker = shared_linker(compilers, args.linker, args.other_linker)
         envs = {name: {**linker_env[name], **envs[name]} for name in envs}
         args.sandbox_read = [*args.sandbox_read, linker['path']]
     compilers = same_command_line(compilers)
