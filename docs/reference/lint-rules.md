@@ -4704,6 +4704,7 @@ Off by default. The repository turns it on for `stdlib/**` outside tests. A unio
 - inside an `if`, `while`, `ifx` or `switch` whose condition reads another member of `v` (the tag) or passes `v` to a call (`if is_table(v)`), or after an `&&` or `||` whose left side does;
 - after an earlier `if` or `assert(...)` on the tag in an enclosing block (`if v.kind != .TEXT return "";`);
 - after the procedure assigns `v` or a place inside one of its union members, declares `v` with a value, or takes `*v` (`XNextEvent(display, *event)` fills it): a pun such as `b.f = x; return b.u;` is deliberate;
+- in memory reached through a pointer parameter of a `#c_call` or foreign procedure (`info._sifields._sigfault` in a signal handler): the caller filled it, so no member was written last in view;
 - of the union's common initial sequence: fields every struct member begins with, as in C event unions (`event.type`, `event.xany.window`). Such a member also serves as the tag. Fixed arrays (padding) are not compared, and two plain members of one type share nothing.
 
 The help names the likely tag: the field the union's members all begin with when there is one (`e.type`, or `p.pong.id` when only struct members share it), else the holder's first enum or integer field outside the union.
