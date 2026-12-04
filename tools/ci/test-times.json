@@ -203,7 +203,6 @@
 "Basic::operator-facades": 1.792,
 "Basic::output": 1.943,
 "Basic::pool-debugging": 1.993,
-"Basic::pool-debugging-instances": 3.668,
 "Basic::preamble": 2.312,
 "Basic::preamble-pool": 0.832,
 "Basic::print-bytes": 1.902,
