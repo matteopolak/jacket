@@ -3,8 +3,8 @@
 
 Usage: tools/ci/check_stdlib_docs.py [--update] [--report [--examples] [--top N] [--module NAME]]
 
-`jaic -doc_gaps DIR` lists the public procedures, structs, enums, aliases and the module itself of one
-library with whether each has docs and an example (public: not under `#scope_file` or `#scope_module`;
+`jaic -doc_gaps DIR` lists the public procedures, structs, enums, aliases, `#type` aliases, constants, variables
+and the module itself of one library with whether each has docs and an example (public: not under `#scope_file` or `#scope_module`;
 files a module `#load`s count, `internal/` modules it only imports and `bench/` programs do not; an alias of a documented
 declaration is documented). This script runs it over every module of `stdlib/` and compares the
 undocumented ones with `tools/ci/undocumented_stdlib.txt` (`Module.symbol`, or `Module` for the module's
@@ -13,7 +13,8 @@ own docs). The list only shrinks:
 - a new undocumented public declaration fails the check (write the doc comment);
 - a listed one that is now documented, or no longer exists, fails until it is removed (`--update`).
 
-`--report` prints the gaps instead, worst module first (`--examples`: count the missing examples too).
+Only the procedures, structs, enums, aliases and modules are required to have docs; `--report` lists the constants,
+variables and `#type` aliases without docs too. `--report` prints the gaps, worst module first (`--examples`: count the missing examples too).
 `--update` rewrites the list from the tree; review its diff, a new line is a declaration added without docs.
 
 It also fails on code indented by four spaces in a comment (outside `tests/`, `bench/`, `examples/`
@@ -34,6 +35,9 @@ ALLOWLIST = ROOT / "tools/ci/undocumented_stdlib.txt"
 # Folders of the standard library that are not modules anyone imports (`bench/` ones also hold
 # programs, whose declarations `gaps_of` leaves out).
 SKIP_PARTS = {"internal", "tests", "target", "bench"}
+# The kinds of declaration CI requires docs for. Constants, variables and `#type` aliases are
+# listed by `jaic -doc_gaps` and reported, but a table of format constants does not each need a comment.
+REQUIRED_KINDS = {"module", "procedure", "struct", "enum", "alias"}
 
 
 def jaic_binary() -> Path:
@@ -106,7 +110,8 @@ def collect() -> dict[Path, list[dict]]:
 
 
 def undocumented(everything: dict[Path, list[dict]]) -> set[str]:
-    return {key(m, r) for m, rows in everything.items() for r in rows if not r["documented"]}
+    return {key(m, r) for m, rows in everything.items() for r in rows
+            if not r["documented"] and r["kind"] in REQUIRED_KINDS}
 
 
 def report(everything: dict[Path, list[dict]], examples: bool, top: int | None, only: str | None) -> str:
