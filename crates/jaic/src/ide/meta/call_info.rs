@@ -25,23 +25,36 @@ impl Compiler {
             .unwrap_or_default()
     }
 
-    /// The `it` and `it_index` that loops of `file` declare without naming them, as (start of
-    /// the iterated expression, `it: T, it_index: s64`).
-    pub fn ide_implicit_loop_names(&self, file: FileId) -> Vec<(u32, String)> {
+    /// The hints on the names of loops of `file`: (offset, label, whether it goes before the
+    /// iterated expression). Together they read as `for value: T, index: s64: xs`.
+    pub fn ide_loop_hints(&self, file: FileId) -> Vec<(u32, String, bool)> {
         let Some(ide) = self.ed.facts() else {
             return Vec::new();
         };
 
-        ide.implicit_loop_sites()
+        ide.loop_hint_sites()
             .filter(|(at, _)| at.file == file)
-            .filter_map(|(at, names)| {
-                let label = names
-                    .as_ref()?
+            .filter_map(|(at, hint)| {
+                let hint = hint?;
+                let mut label = hint
+                    .parts
                     .iter()
-                    .map(|(name, ty)| format!("{name}: {}", self.ty.types.name(*ty)))
+                    .map(|(name, ty)| {
+                        let ty = self.ty.types.name(*ty);
+
+                        match name {
+                            Some(name) => format!("{name}: {ty}"),
+                            None => format!(": {ty}"),
+                        }
+                    })
                     .collect::<Vec<_>>()
                     .join(", ");
-                Some((at.start, label))
+
+                if hint.before {
+                    label.push(':');
+                }
+
+                Some((at.start, label, hint.before))
             })
             .collect()
     }

@@ -472,7 +472,7 @@ impl Compiler {
             for_,
             span,
         );
-        self.ide_note_implicit_loop_names(for_, a.span, [ty, TypeId::S64]);
+        self.ide_note_loop_hints(for_, a.span, [ty, TypeId::S64]);
         let defer_depth = f.mark_defers();
 
         f.loops.push(LoopFrame {
@@ -875,7 +875,7 @@ impl Compiler {
             for_,
             span,
         );
-        self.ide_note_implicit_loop_names(for_, iterated, [it_ty, TypeId::S64]);
+        self.ide_note_loop_hints(for_, iterated, [it_ty, TypeId::S64]);
         let remove = if fixed.is_none() {
             LoopRemove::Array(container.clone(), idx, elem, for_.reverse, array_kind)
         } else {

@@ -4,6 +4,7 @@ use super::{IdeArg, IdeCall, IdeExpansionKind, MAX_CALLS};
 use crate::ast;
 use crate::fxhash::HashMap;
 use crate::ide::Recorder;
+use crate::ide::facts::LoopHint;
 use crate::ide::{IdeRef, IdeWhat};
 use crate::intern::Sym;
 use crate::sema::calls::{CallArg, Slot};
@@ -230,41 +231,49 @@ impl Compiler {
         ide.note_for_expansion(keyword, chosen, ambiguous);
     }
 
-    /// A `for` that does not name its value or index declares `it` and `it_index` anyway:
-    /// remember their types for an inlay hint at the start of the iterated expression `at`.
-    pub(crate) fn ide_note_implicit_loop_names(
-        &mut self,
-        for_: &ast::For,
-        at: Span,
-        types: [TypeId; 2],
-    ) {
+    /// The names a `for` declares, as the hints that make the loop read as the full
+    /// `for value: T, index: s64: xs`: after a written name, its type; before the iterated
+    /// expression `at`, the names and types of what is not written.
+    pub(crate) fn ide_note_loop_hints(&mut self, for_: &ast::For, at: Span, types: [TypeId; 2]) {
         if self.ed.sketching() || !self.ide_wants_file(at.file) {
             return;
         }
 
-        let mut names = Vec::new();
-
-        if for_.it.is_none() {
-            names.push(("it", types[0]));
-        }
-
-        if for_.index.is_none() {
-            names.push(("it_index", types[1]));
-        }
-
-        if names.is_empty() {
-            return;
-        }
-
-        let key = Span {
-            end: at.start,
-            ..at
+        let [value, index] = types;
+        let hints: Vec<(u32, LoopHint)> = match (for_.it, for_.index) {
+            (None, None) => vec![(
+                at.start,
+                LoopHint {
+                    parts: vec![(Some("it"), value), (Some("it_index"), index)],
+                    before: true,
+                },
+            )],
+            (Some(it), None) => vec![(
+                it.span.end,
+                LoopHint {
+                    parts: vec![(None, value), (Some("it_index"), index)],
+                    before: false,
+                },
+            )],
+            (it, Some(ix)) => it
+                .map(|it| (it.span.end, LoopHint::typed(value)))
+                .into_iter()
+                .chain([(ix.span.end, LoopHint::typed(index))])
+                .collect(),
         };
         let Some(ide) = self.ed.facts_mut() else {
             return;
         };
 
-        ide.note_implicit_loop_names(key, names);
+        for (offset, hint) in hints {
+            let key = Span {
+                start: offset,
+                end: offset,
+                ..at
+            };
+
+            ide.note_loop_hint(key, hint);
+        }
     }
 
     /// Each `name = value` argument of a call to `chosen`: hovering `name` shows the

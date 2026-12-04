@@ -173,6 +173,7 @@ no_spans!(
     super::facts::IdeOperatorHome,
     super::facts::IdeFieldSite,
     super::facts::IdeReceiver,
+    super::facts::LoopHint,
     super::meta::IdeExpansionKind,
     super::values::AInfo,
     &'static str,

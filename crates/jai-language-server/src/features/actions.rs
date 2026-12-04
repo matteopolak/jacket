@@ -154,7 +154,7 @@ impl Session {
                         a.compiler.ide_declared_type_labels(f),
                         a.compiler.ide_calls(f),
                         a.compiler.ide_expansions(f),
-                        a.compiler.ide_implicit_loop_names(f),
+                        a.compiler.ide_loop_hints(f),
                     ),
                     shift.clone(),
                 )
@@ -215,8 +215,8 @@ impl Session {
             );
         }
 
-        // `for xs {` declares `it` and `it_index`: name them before the iterated expression.
-        for (at, label) in loop_names {
+        // The names and types of a `for` loop, placed so it reads `for v: T, i: s64: xs`.
+        for (at, label, before) in loop_names {
             let Some(at) = shift.to_new(at as usize) else {
                 continue;
             };
@@ -226,7 +226,7 @@ impl Session {
                 clip(&label, HINT_CHARS),
                 Some(InlayHintKind::Type),
                 false,
-                true,
+                before,
                 None,
             );
         }

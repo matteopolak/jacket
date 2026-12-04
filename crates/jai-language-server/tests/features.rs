@@ -225,42 +225,80 @@ fn inlay_hints_show_types_parameters_and_run_values() {
 }
 
 #[test]
-fn inlay_hints_name_the_implicit_loop_variables() {
+fn inlay_hints_read_loops_as_fully_written() {
     const LOOPS: &str = "xs: [3] string;\n\
         main :: () {\n\
         \x20   for xs { print(\"%\", it); }\n\
-        \x20   for 1..4 { x := it_index; }\n\
-        \x20   for value: xs { x := it_index; }\n\
-        \x20   for value, n: xs { }\n\
+        \x20   for 1..4 { print(\"%\", it_index); }\n\
+        \x20   for value: xs { print(\"%\", it_index); }\n\
+        \x20   for v, n: xs { }\n\
+        \x20   for *p: xs { }\n\
+        \x20   for r, k: 1..4 { }\n\
         }\n";
 
     let mut s = session();
 
     s.open(uri(), 1, LOOPS.into()).unwrap();
     let hints = s.inlay_hints(&uri(), everything(LOOPS)).unwrap();
-    let find = |label: &str| {
-        hints
-            .iter()
-            .find(|h| h.label == label)
-            .unwrap_or_else(|| panic!("no hint {label}: {hints:?}"))
-    };
+    let loops: Vec<_> = hints
+        .iter()
+        .filter(|h| h.kind == Some(InlayHintKind::Type))
+        .map(|h| (h.position, h.label.as_str(), h.padding_right))
+        .collect();
+    let want = [
+        // Neither name: both, ahead of the iterated expression.
+        (
+            at_nth(LOOPS, "xs {", 0, 0),
+            "it: string, it_index: s64:",
+            true,
+        ),
+        (
+            at_nth(LOOPS, "1..4 {", 0, 0),
+            "it: s64, it_index: s64:",
+            true,
+        ),
+        // A named value leaves only the index implicit, after the name.
+        (
+            at_nth(LOOPS, "value", 0, 5),
+            ": string, it_index: s64",
+            false,
+        ),
+        // Both named: a type after each.
+        (at_nth(LOOPS, "v,", 0, 1), ": string", false),
+        (at_nth(LOOPS, "n:", 0, 1), ": s64", false),
+        // By pointer: the type the loop declares.
+        (at_nth(LOOPS, "p:", 0, 1), ": *string, it_index: s64", false),
+        (at_nth(LOOPS, "r,", 0, 1), ": s64", false),
+        (at_nth(LOOPS, "k:", 0, 1), ": s64", false),
+    ];
 
-    assert_eq!(
-        find("it: string, it_index: s64").position,
-        at_nth(LOOPS, "xs {", 0, 0)
-    );
-    assert_eq!(
-        find("it: s64, it_index: s64").position,
-        at_nth(LOOPS, "1..4", 0, 0)
-    );
-    // A named value leaves only the index implicit; naming both leaves nothing.
-    assert_eq!(
-        find("it_index: s64").position,
-        at_nth(LOOPS, "value: xs", 0, 7)
-    );
-    assert_eq!(
-        hints.iter().filter(|h| h.label.starts_with("it")).count(),
-        3
+    for w in want {
+        assert!(loops.contains(&w), "missing {w:?} in {loops:?}");
+    }
+
+    assert_eq!(loops.len(), want.len(), "{loops:?}");
+}
+
+#[test]
+fn inlay_hints_skip_loop_types_that_instances_disagree_on() {
+    const LOOPS: &str = "each :: (xs: [] $T) {\n\
+        \x20   for v: xs { }\n\
+        }\n\
+        main :: () {\n\
+        \x20   a: [2] s64;\n\
+        \x20   b: [2] string;\n\
+        \x20   each(a);\n\
+        \x20   each(b);\n\
+        }\n";
+
+    let mut s = session();
+
+    s.open(uri(), 1, LOOPS.into()).unwrap();
+    let hints = s.inlay_hints(&uri(), everything(LOOPS)).unwrap();
+
+    assert!(
+        !hints.iter().any(|h| h.label.starts_with(": ")),
+        "{hints:?}"
     );
 }
 

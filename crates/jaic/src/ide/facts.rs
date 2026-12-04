@@ -144,7 +144,7 @@ pub struct IdeFacts {
     pub(crate) for_expansions: Contributions<Span, Option<Vec<ProcId>>>,
     /// The implicit `it` and `it_index` of loops that name neither, by the start of the iterated
     /// expression, with their types. `None`: instances of the loop disagree.
-    pub(crate) implicit_loop_names: Contributions<Span, Option<LoopNames>>,
+    pub(crate) loop_hints: Contributions<Span, Option<LoopHint>>,
     /// The compile-time output channel, to tell what each `#run` printed.
     pub output: Option<Rc<std::cell::RefCell<crate::interp::SandboxHost>>>,
     /// Entity the named expression being checked resolved to (set by identifier
@@ -280,8 +280,24 @@ pub struct IdeFacts {
     pub(crate) inferred_expected: HashMap<Span, Vec<TypeId>>,
 }
 
-/// The `it` and `it_index` a loop declares without naming them, with their types.
-pub(super) type LoopNames = Vec<(&'static str, TypeId)>;
+/// An inlay hint on a `for` loop's names: the parts it says, in order, each a name (when the
+/// loop does not write it) and a type. `before` puts the hint ahead of the iterated
+/// expression, ending in `:`; otherwise it follows a written name.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LoopHint {
+    pub parts: Vec<(Option<&'static str>, TypeId)>,
+    pub before: bool,
+}
+
+impl LoopHint {
+    /// The type of a written name.
+    pub(crate) fn typed(ty: TypeId) -> Self {
+        LoopHint {
+            parts: vec![(None, ty)],
+            before: false,
+        }
+    }
+}
 
 /// Where a declared field lives: `field` of `declaring`, at `offset` in `owner` (a struct
 /// that includes `declaring` as an anonymous `struct { ... }` member, or `declaring` itself).
@@ -541,23 +557,23 @@ impl IdeFacts {
             });
     }
 
-    /// The names the loop whose iterated expression starts at `span` declares without naming
-    /// them: `Some(None)` when its checks disagreed, `None` when nothing was recorded.
-    pub fn implicit_loop_name(&self, span: Span) -> Option<Option<LoopNames>> {
-        agreed(self.implicit_loop_names.contributions(&span).cloned())
+    /// The loop hint at `span`: `Some(None)` when its checks disagreed, `None` when nothing
+    /// was recorded.
+    pub fn loop_hint(&self, span: Span) -> Option<Option<LoopHint>> {
+        agreed(self.loop_hints.contributions(&span).cloned())
     }
 
-    /// Every loop with implicit names recorded.
-    pub fn implicit_loop_sites(&self) -> impl Iterator<Item = (Span, Option<LoopNames>)> + '_ {
-        self.implicit_loop_names
+    /// Every loop hint recorded, by the zero-width span where it goes.
+    pub fn loop_hint_sites(&self) -> impl Iterator<Item = (Span, Option<LoopHint>)> + '_ {
+        self.loop_hints
             .keys()
-            .filter_map(|&s| self.implicit_loop_name(s).map(|n| (s, n)))
+            .filter_map(|&s| self.loop_hint(s).map(|n| (s, n)))
     }
 
-    /// Records that the running owner saw the loop at `span` declare `names`.
-    pub(crate) fn note_implicit_loop_names(&mut self, span: Span, names: LoopNames) {
-        self.implicit_loop_names
-            .record(self.owner, span, Some(names.clone()), |old, new| {
+    /// Records that the running owner saw the loop hint `hint` belong at `span`.
+    pub(crate) fn note_loop_hint(&mut self, span: Span, hint: LoopHint) {
+        self.loop_hints
+            .record(self.owner, span, Some(hint), |old, new| {
                 if *old != new {
                     *old = None;
                 }
@@ -890,7 +906,7 @@ impl IdeFacts {
         }
 
         self.for_expansions.retract(owner);
-        self.implicit_loop_names.retract(owner);
+        self.loop_hints.retract(owner);
         self.instances.retract(owner);
         self.receiver_sets.retract(owner);
 
@@ -959,7 +975,7 @@ impl IdeFacts {
         by_span(&mut self.callees, r);
         self.polymorph_summaries.respan(r);
         by_span(&mut self.for_expansions, r);
-        by_span(&mut self.implicit_loop_names, r);
+        by_span(&mut self.loop_hints, r);
         self.last_entity = None;
         by_span(&mut self.failed_runs, r);
         by_span(&mut self.type_names, r);
