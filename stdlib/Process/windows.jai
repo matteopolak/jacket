@@ -1,13 +1,3 @@
-Process :: Types.Process;
-Process_Platform :: Types.Process_Platform;
-Pipe_Platform :: Types.Pipe_Platform;
-Process_Result :: Types.Process_Result;
-Process_Result_Type :: Types.Process_Result_Type;
-Process_Argument_Quoting :: Types.Process_Argument_Quoting;
-
-#load "arguments.jai";
-#load "run.jai";
-
 // Sets up `pipe` as one end of a new named pipe and returns the other end for the child, as `(success, client_handle)`.
 // `is_input` says which way the data flows: `true` for a pipe the parent writes. The child's handle is inheritable; the
 // caller passes it to the child and closes it. Windows only; `create_process` uses it, and callers rarely need it.
@@ -20,7 +10,7 @@ Process_Argument_Quoting :: Types.Process_Argument_Quoting;
 // ```
 // Sources: [@code-144, src/build_system_windows.jai:43], [@code-6, src/build_system_windows.jai:43], [@code-43, src/build_system_windows.jai:43]
 init_named_pipe_pair :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, client_handle: W.HANDLE = W.INVALID_HANDLE_VALUE {
-    return Engine.initialize_pipe(pipe, is_input);
+    return native_initialize_pipe(pipe, is_input);
 }
 
 // Starts the program `args[0]` with the arguments `args[1..]` and returns `true` once it is running; the result comes later from
@@ -48,7 +38,7 @@ init_named_pipe_pair :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, 
 // ```
 // Sources: [@code-82, build.jai:216], [@code-67, src/main.jai:428], [@code-39, src/display/uci.jai:69]
 create_process :: (process: *Process, args: ..string, working_directory := "", capture_and_return_output := false, arg_quoting := Process_Argument_Quoting.QUOTE_IF_NEEDED, kill_process_if_parent_exits := true) -> success: bool {
-    return Engine.launch(process, args, working_directory, capture_and_return_output, kill_process_if_parent_exits, arg_quoting != .NEVER_QUOTE);
+    return native_launch(process, args, working_directory, capture_and_return_output, kill_process_if_parent_exits, arg_quoting != .NEVER_QUOTE);
 }
 
 // Releases a `Process`: closes its pipes and handles and leaves it as a fresh record. Unlike on Unix it does not wait for the
@@ -64,7 +54,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
 // ```
 // Sources: [@code-74, src/tween_preview/reload.jai:44], [@code-344, src/platform/platform_linux.jai:514], [@code-282, codex_view/src/draw_metrics.jai:562]
 deinit :: (process: *Process) {
-    Engine.destroy(process);
+    native_destroy(process);
 }
 
 // Closes one pipe of a process, for instance `process.input` so that a child reading its standard input sees the end of the file.
@@ -78,7 +68,7 @@ deinit :: (process: *Process) {
 // assert(process.input.eof);
 // ```
 deinit :: (pipe: *Process.Pipe) {
-    Engine.destroy_pipe(pipe);
+    native_destroy_pipe(pipe);
 }
 
 // Writes `data` to the child's standard input and returns `(success, bytes_written)`. It waits until the pipe has taken everything.
@@ -93,7 +83,7 @@ deinit :: (pipe: *Process.Pipe) {
 // ```
 // Sources: [@code-82, build.jai:203], [@code-39, src/display/uci.jai:288], [@code-77, examples/video_builder.jai:52]
 write_to_process :: (process: *Process, data: [] u8) -> success: bool, bytes_written: int {
-    return Engine.write_input(process, data);
+    return native_write_input(process, data);
 }
 
 // Waits up to `timeout_ms` for the child's output or error and reads what arrived into the two buffers: `(success, output_bytes, error_bytes)`.
@@ -114,7 +104,7 @@ write_to_process :: (process: *Process, data: [] u8) -> success: bool, bytes_wri
 // ```
 // Sources: [@code-82, build.jai:189], [@code-158, examples/service_foundations_test.jai:478], [@code-39, src/display/uci.jai:216]
 read_from_process :: (process: *Process, output_buffer: [] u8, error_buffer: [] u8, timeout_ms := -1) -> success: bool, output_bytes: int, error_bytes: int {
-    return Engine.read_pair(process, output_buffer, error_buffer, timeout_ms);
+    return native_read_pair(process, output_buffer, error_buffer, timeout_ms);
 }
 
 // Terminates the child with exit code `1` and returns whether that was done: `false` for a process that was never started, and `true`
@@ -130,7 +120,7 @@ read_from_process :: (process: *Process, output_buffer: [] u8, error_buffer: [] 
 // ```
 // Sources: [@code-82, build.jai:226], [@code-122, server/src/lsp.jai:210], [@code-209, build.jai:161]
 kill_process :: (process: *Process) -> bool {
-    return Engine.terminate(process);
+    return native_terminate(process);
 }
 
 // The state of the child as `(success, result)`, waiting up to `timeout_ms` for it to finish. `0` only checks and `-1` (the
@@ -148,7 +138,7 @@ kill_process :: (process: *Process) -> bool {
 get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Process_Result {
     if !process.info.hProcess return true, .{};
 
-    ok, done, code := Engine.wait(process, timeout_ms);
+    ok, done, code := native_wait(process, timeout_ms);
     if !ok return false, .{};
     if !done return true, .{ type = .STILL_RUNNING };
 
@@ -171,14 +161,10 @@ get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Pr
 // ```
 // Sources: [@code-331, cluster.jai:299], [@code-274, src/app.jai:1766], [@code-6, src/build_system_unix.jai:42]
 read_pipe :: (pipe: *Process.Pipe, buffer: [] u8) -> success: bool, bytes_read: int {
-    return Engine.read_pipe(pipe, buffer);
+    return native_read_pipe(pipe, buffer);
 }
 
 #scope_module
-#import "Basic";
-Types :: #import "internal/process/windows-types";
-Engine :: #import "internal/platform-io/windows-process";
-W :: #import "internal/bindings/windows-api";
 
 close_pipe :: (pipe: *Process.Pipe) {
     deinit(pipe);
@@ -195,5 +181,4 @@ clock_milliseconds :: () -> s64, bool #no_context {
 }
 
 #scope_file
-kernel32 :: #system_library "kernel32"; @native(external)
 GetTickCount64 :: () -> u64 #foreign kernel32;

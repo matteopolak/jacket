@@ -1,8 +1,8 @@
-// Win32 engine uses the canonical Process records as authoritative handle state.
-Stream :: Types.Process.Pipe;
-Child :: Types.Process;
+// The Win32 side of processes: creation, pipes with overlapped reads, and waiting. It works on the
+// handles in the `Process` records directly.
+#scope_module
 
-launch :: (child: *Child, arguments: [] string, working_directory := "", capture := false, kill_on_parent_exit := true, quote_arguments := true) -> bool {
+native_launch :: (child: *Process, arguments: [] string, working_directory := "", capture := false, kill_on_parent_exit := true, quote_arguments := true) -> bool {
     if child.info.hProcess || valid_handle(child.job_handle) || valid_handle(child.input.handle) || valid_handle(child.output.handle) || valid_handle(child.error.handle) return false;
     if arguments.count == 0 || arguments[0].count == 0 return false;
 
@@ -39,10 +39,10 @@ launch :: (child: *Child, arguments: [] string, working_directory := "", capture
 
     defer free(directory);
 
-    result: Child;
+    result: Process;
     committed := false;
 
-    defer if !committed destroy(*result);
+    defer if !committed native_destroy(*result);
     clients: [3] W.HANDLE;
 
     defer for handle: clients if valid_handle(handle) checked_close(handle);
@@ -127,7 +127,7 @@ launch :: (child: *Child, arguments: [] string, working_directory := "", capture
     return true;
 }
 
-wait :: (child: *Child, timeout_ms: s64 = -1) -> success: bool, done: bool, exit_code: u32 {
+native_wait :: (child: *Process, timeout_ms: s64 = -1) -> success: bool, done: bool, exit_code: u32 {
     if !child.info.hProcess return false, false, 0;
 
     handles := W.HANDLE.[child.info.hProcess];
@@ -142,35 +142,35 @@ wait :: (child: *Child, timeout_ms: s64 = -1) -> success: bool, done: bool, exit
     return true, true, code;
 }
 
-terminate :: (child: *Child) -> bool {
+native_terminate :: (child: *Process) -> bool {
     if !child.info.hProcess return false;
 
-    ok, done := wait(child, 0);
+    ok, done := native_wait(child, 0);
     if !ok return false;
     if done return true;
 
     return W.TerminateProcess(child.info.hProcess, 1) != 0;
 }
 
-close_input :: (child: *Child) {
+native_close_input :: (child: *Process) {
     close_stream(*child.input);
 }
 
-initialize_pipe :: (pipe: *Stream, is_input: bool) -> success: bool, client_handle: W.HANDLE = W.INVALID_HANDLE_VALUE {
+native_initialize_pipe :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, client_handle: W.HANDLE = W.INVALID_HANDLE_VALUE {
     return pipe_pair(pipe, is_input);
 }
 
-destroy_pipe :: (pipe: *Stream) {
+native_destroy_pipe :: (pipe: *Process.Pipe) {
     close_stream(pipe);
 }
 
-read_pipe :: (pipe: *Stream, buffer: [] u8) -> success: bool, bytes_read: int {
+native_read_pipe :: (pipe: *Process.Pipe, buffer: [] u8) -> success: bool, bytes_read: int {
     ok, count := begin_read(pipe, buffer);
     finished, extra := finish_read(pipe);
     return ok && finished, count + extra;
 }
 
-destroy :: (child: *Child) {
+native_destroy :: (child: *Process) {
     close_stream(*child.input);
     close_stream(*child.output);
     close_stream(*child.error);
@@ -186,7 +186,7 @@ destroy :: (child: *Child) {
     child.info = .{};
 }
 
-write_input :: (child: *Child, data: [] u8) -> bool, s64 {
+native_write_input :: (child: *Process, data: [] u8) -> bool, s64 {
     stream := *child.input;
     if !valid_handle(stream.handle) return false, 0;
     // Nothing to send succeeds whatever state the pipe is in, as it does where pipes are file descriptors.
@@ -220,7 +220,7 @@ write_input :: (child: *Child, data: [] u8) -> bool, s64 {
     return true, total;
 }
 
-read_pair :: (child: *Child, output: [] u8, error: [] u8, timeout_ms: s64 = -1) -> bool, s64, s64 {
+native_read_pair :: (child: *Process, output: [] u8, error: [] u8, timeout_ms: s64 = -1) -> bool, s64, s64 {
     out_ok, out_count := begin_read(*child.output, output);
     err_ok, err_count := begin_read(*child.error, error);
     handles: [2] W.HANDLE;
@@ -250,10 +250,6 @@ read_pair :: (child: *Child, output: [] u8, error: [] u8, timeout_ms: s64 = -1) 
 }
 
 #scope_module
-#import "Basic";
-#load "../process/arguments.jai";
-W :: #import "internal/bindings/windows-api";
-Types :: #import "internal/process/windows-types";
 Text :: #import "internal/files/windows-text";
 
 Startup_Extended :: struct {
@@ -284,13 +280,13 @@ Operation_State :: struct {
     pending: bool;
 }
 
-operation_state :: (stream: *Stream) -> *Operation_State {
+operation_state :: (stream: *Process.Pipe) -> *Operation_State {
     assert(stream.overlapped != null, "pipe has no overlapped state");
     // Native state is the first member, so the public pointer has a stable address.
     return cast(*Operation_State) stream.overlapped;
 }
 
-has_pending :: (stream: *Stream) -> bool {
+has_pending :: (stream: *Process.Pipe) -> bool {
     return stream.overlapped != null && operation_state(stream).pending;
 }
 
@@ -329,7 +325,7 @@ terminate_and_wait :: (process: W.HANDLE) {
     assert(W.WaitForSingleObject(process, 0xffffffff) == 0, "failed to collect partially initialized process");
 }
 
-pipe_pair :: (stream: *Stream, is_input: bool) -> bool, W.HANDLE {
+pipe_pair :: (stream: *Process.Pipe, is_input: bool) -> bool, W.HANDLE {
     if valid_handle(stream.handle) || stream.overlapped return false, W.INVALID_HANDLE_VALUE;
 
     owner := context.allocator;
@@ -394,7 +390,7 @@ pipe_pair :: (stream: *Stream, is_input: bool) -> bool, W.HANDLE {
     return true, client;
 }
 
-reset_operation :: (stream: *Stream) {
+reset_operation :: (stream: *Process.Pipe) {
     assert(!operation_state(stream).pending, "pipe operation is still pending");
     event := stream.overlapped.hEvent;
 
@@ -403,7 +399,7 @@ reset_operation :: (stream: *Stream) {
     assert(ResetEvent(event) != 0, "pipe event reset failed");
 }
 
-close_stream :: (stream: *Stream) {
+close_stream :: (stream: *Process.Pipe) {
     assert(!has_pending(stream), "cannot destroy a pipe with outstanding I/O");
     if valid_handle(stream.handle) checked_close(stream.handle);
 
@@ -418,7 +414,7 @@ close_stream :: (stream: *Stream) {
     stream.eof = true;
 }
 
-begin_read :: (stream: *Stream, buffer: [] u8) -> bool, s64 {
+begin_read :: (stream: *Process.Pipe, buffer: [] u8) -> bool, s64 {
     if stream.eof || buffer.count == 0 return true, 0;
     if !valid_handle(stream.handle) return false, 0;
 
@@ -444,7 +440,7 @@ begin_read :: (stream: *Stream, buffer: [] u8) -> bool, s64 {
     return true, 0;
 }
 
-finish_read :: (stream: *Stream) -> bool, s64 {
+finish_read :: (stream: *Process.Pipe) -> bool, s64 {
     if !has_pending(stream) return true, 0;
 
     received: u32;
