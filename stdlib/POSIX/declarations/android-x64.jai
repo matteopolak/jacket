@@ -7915,10 +7915,13 @@ stat64 :: struct {
 chmod :: (__path: *u8, __mode: mode_t) -> s32 #c_call #foreign libc;
 fchmod :: (__fd: s32, __mode: mode_t) -> s32 #c_call #foreign libc;
 mkdir :: (__path: *u8, __mode: mode_t) -> s32 #c_call #foreign libc;
+fstat :: (__fd: s32, __buf: *stat_t) -> s32 #c_call #foreign libc;
 fstat64 :: (__fd: s32, __buf: *stat64) -> s32 #c_call #foreign libc;
 fstatat :: (__dir_fd: s32, __path: *u8, __buf: *stat_t, __flags: s32) -> s32 #c_call #foreign libc;
 fstatat64 :: (__dir_fd: s32, __path: *u8, __buf: *stat64, __flags: s32) -> s32 #c_call #foreign libc;
+lstat :: (__path: *u8, __buf: *stat_t) -> s32 #c_call #foreign libc;
 lstat64 :: (__path: *u8, __buf: *stat64) -> s32 #c_call #foreign libc;
+stat :: (__path: *u8, __buf: *stat_t) -> s32 #c_call #foreign libc;
 stat64_ :: (__path: *u8, __buf: *stat64) -> s32 #c_call #foreign libc "stat64";
 mknod :: (__path: *u8, __mode: mode_t, __dev: dev_t) -> s32 #c_call #foreign libc;
 umask :: (__mask: mode_t) -> mode_t #c_call #foreign libc;

@@ -602,7 +602,7 @@ canonical_destination :: (path: string) -> string, bool {
 stat_timestamp :: (stat: P.stat_t) -> Apollo_Time #no_aoc {
     #if OS == .MACOS {
         modified := stat.st_mtimespec;
-    } else #if OS == .LINUX {
+    } else #if OS == .LINUX || OS == .ANDROID {
         modified := stat.st_mtim;
     } else {
         modified := stat.st_mtime;
