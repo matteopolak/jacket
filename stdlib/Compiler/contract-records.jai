@@ -438,22 +438,22 @@ Build_Options :: struct {
         X64 :: 1;
     }
 
+    // What a build produces: nothing, an executable, a dynamic library, a static library or an object
+    // file.
+    // Sources: [@code-341, first.jai:21], [@code-140, build.jai:449], [@code-229, input_poll_tests.jai:12]
+    Output_Type :: enum u32 {
+        NO_OUTPUT :: 0;
+        EXECUTABLE :: 1;
+        DYNAMIC_LIBRARY :: 2;
+        STATIC_LIBRARY :: 3;
+        OBJECT_FILE :: 4;
+    }
+
     Text_Output_Flags :: enum_flags u32 {
         ERRORS :: 0x1;
         WARNINGS :: 0x2;
         LOGS :: 0x4;
     }
-}
-
-// What a build produces: nothing, an executable, a dynamic library, a static library or an object
-// file.
-// Sources: [@code-341, first.jai:21], [@code-140, build.jai:449], [@code-229, input_poll_tests.jai:12]
-Output_Type :: enum u32 {
-    NO_OUTPUT :: 0;
-    EXECUTABLE :: 1;
-    DYNAMIC_LIBRARY :: 2;
-    STATIC_LIBRARY :: 3;
-    OBJECT_FILE :: 4;
 }
 
 // Settings of the LLVM backend, found at `Build_Options.llvm_options`.
