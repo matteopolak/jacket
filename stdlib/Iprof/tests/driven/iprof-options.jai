@@ -31,7 +31,7 @@ capture :: (text: string, data: *void, info: Log_Info) {
     assert(I.init(p, .["-min_size", " \t-2 \n", "-modules"]));
     assert(p.init == I.init && p.before_intercept == I.before_intercept && p.add_source == I.add_source && p.message == I.message);
     assert(p.finish == I.finish && p.shutdown == I.shutdown && p.log_help == I.log_help);
-    flags: Intercept_Flags = .SKIP_ALL;
+    flags: Intercept_Flags = .SKIP_EXPRESSIONS_WITHOUT_NOTES | .SKIP_DECLARATIONS | .SKIP_PROCEDURE_HEADERS | .SKIP_PROCEDURE_BODIES | .SKIP_STRUCTS | .SKIP_OTHERS;
 
     I.before_intercept(p, *flags);
     assert(!(flags & (.SKIP_EXPRESSIONS_WITHOUT_NOTES | .SKIP_PROCEDURE_HEADERS | .SKIP_PROCEDURE_BODIES)));

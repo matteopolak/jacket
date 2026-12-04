@@ -25,7 +25,7 @@ build :: () {
     options.output_executable_name = "game";
     set_build_options(options, w);
 
-    compiler_begin_intercept(w, .SKIP_ALL);
+    compiler_begin_intercept(w, .SKIP_EXPRESSIONS_WITHOUT_NOTES | .SKIP_DECLARATIONS | .SKIP_PROCEDURE_HEADERS | .SKIP_PROCEDURE_BODIES | .SKIP_STRUCTS | .SKIP_OTHERS);
     add_build_file("src/main.jai", w);
 
     failed := false;
