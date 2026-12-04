@@ -32,6 +32,7 @@ check_c_porting :: (message: *Message, settings: C_Porting_Check_Settings) {
     for tc: (cast(*Message_Typechecked) message).procedure_bodies check_c_porting(tc, settings);
 }
 
+// Checks one typechecked procedure body with `settings`.
 check_c_porting :: (tc: Typechecked(Code_Procedure_Body), settings: C_Porting_Check_Settings) {
     for node: tc.subexpressions {
         if should_skip(node, settings) continue;

@@ -9,6 +9,7 @@
         check_destroy_heap :: _check_destroy_heap;
     }
 } else {
+    // The hooks of the `REPLACEMENT_INTERFACE` that was passed to Basic.
     Memory_Debugger :: REPLACEMENT_INTERFACE;
 }
 

@@ -17,45 +17,54 @@ U128_ERROR :: U128.{ 0xffffffffffffffff, 0xffffffffffffffff };
 // What a failed [S128] operation returns, such as a division by zero: every bit set, which is -1.
 S128_ERROR :: S128.{ 0xffffffffffffffff, -1 };
 
+// Returns whether `a` and `b` are the same 128-bit value.
 operator == :: inline (a: S128, b: S128) -> bool {
     return a.low == b.low && a.high == b.high;
 }
 
+// Returns whether `a` is zero.
 operator ! :: inline (a: S128) -> bool {
     return a.low == 0 && a.high == 0;
 }
 
+// Returns whether `a` is less than `b`, comparing as signed values.
 operator < :: (a: S128, b: S128) -> bool {
     if a.high != b.high return a.high < b.high;
     return a.low < b.low;
 }
 
+// Returns whether `a` is less than or equal to `b`, comparing as signed values.
 operator <= :: (a: S128, b: S128) -> bool {
     if a.high != b.high return a.high < b.high;
     return a.low <= b.low;
 }
 
+// Returns whether `a` is greater than `b`, comparing as signed values.
 operator > :: (a: S128, b: S128) -> bool {
     if a.high != b.high return a.high > b.high;
     return a.low > b.low;
 }
 
+// Returns whether `a` is greater than or equal to `b`, comparing as signed values.
 operator >= :: (a: S128, b: S128) -> bool {
     if a.high != b.high return a.high > b.high;
     return a.low >= b.low;
 }
 
+// Adds `a` and `b`. The sum wraps around on overflow.
 operator + :: (a: S128, b: S128) -> S128 #no_aoc {
     low := a.low + b.low;
     carry: s64 = ifx low < a.low then 1 else 0;
     return .{ low, a.high + b.high + carry };
 }
 
+// Subtracts `b` from `a`. The difference wraps around on overflow.
 operator - :: (a: S128, b: S128) -> S128 #no_aoc {
     borrow: s64 = ifx a.low < b.low then 1 else 0;
     return .{ a.low - b.low, a.high - b.high - borrow };
 }
 
+// Subtracts `b` from `a`. The difference wraps around on underflow.
 operator - :: (a: U128, b: U128) -> U128 #no_aoc {
     borrow: u64 = ifx a.low < b.low then cast(u64) 1 else 0;
     return .{ a.low - b.low, a.high - b.high - borrow };

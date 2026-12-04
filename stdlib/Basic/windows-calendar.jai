@@ -1,4 +1,7 @@
 #if OS == .WINDOWS {
+    // Converts `at` to calendar fields in `time_zone`, which is `.UTC` or `.LOCAL`.
+    //
+    // Logs an error and returns an empty `Calendar_Time` when `at` is outside the range Windows can represent.
     to_calendar :: (at: Apollo_Time, time_zone := Time_Zone.UTC) -> Calendar_Time {
         if time_zone != .UTC && time_zone != .LOCAL return calendar_failure("invalid calendar time zone", time_zone);
 
@@ -19,6 +22,7 @@
                   cast(s8) native.wSecond, cast(s16) native.wMilliseconds, time_zone };
     }
 
+    // The `Apollo_Time` for a `Calendar_Time`; the reverse of `to_calendar`.
     calendar_to_apollo :: (ct: Calendar_Time) -> Apollo_Time {
         FIRST_SYSTEMTIME_YEAR :: 1601;
         LAST_SYSTEMTIME_YEAR :: 30827;

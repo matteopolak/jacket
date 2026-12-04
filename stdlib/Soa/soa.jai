@@ -27,6 +27,7 @@ Soa :: struct(T: Type, N: s64) #modify {
     #insert #run make_fields(T);
 }
 
+// Returns a copy of element `i`. Fails an assert when `i` is out of range.
 operator [] :: (soa: $S/Soa, i: int) -> S.T {
     assert(i >= 0 && i < S.N);
     result: S.T;
@@ -34,6 +35,7 @@ operator [] :: (soa: $S/Soa, i: int) -> S.T {
     return result;
 }
 
+// Stores `value` as element `index`. Fails an assert when `index` is out of range.
 operator []= :: (array: *$S/Soa, index: int, value: S.T) {
     assert(index >= 0 && index < S.N);
     #insert #run make_access(S.T, true);

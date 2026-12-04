@@ -21,6 +21,7 @@ assert_helper :: (message := "", args: ..Any, loc := #caller_location) -> bool #
         if !arg assert_helper(message, ..args, loc = loc);
     } @AssertsArgument
 } else {
+    // Does nothing: asserts are compiled out, and the arguments are not evaluated.
     assert :: (#discard arg: bool, #discard message := "", #discard args: ..Any, #discard loc := #caller_location) #expand {} @AssertsArgument
 }
 

@@ -1,5 +1,6 @@
 #import "Basic";
 
+// With `DC_DEBUG`, steps the visit printout back out one level.
 #if DC_DEBUG record_leave :: () {
     lock_statistics();
     defer unlock_statistics();

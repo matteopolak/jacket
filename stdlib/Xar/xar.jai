@@ -93,6 +93,7 @@ xar_unordered_remove :: (using array: *Xar, index: int) {
     count -= 1;
 }
 
+// Returns a pointer to element `index`.
 operator *[] :: inline (using array: Xar, index: int) -> *array.Element_Type {
     return element_pointer(array, index);
 }

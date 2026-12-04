@@ -12,6 +12,9 @@ pack_stack_trace :: () -> [] Stack_Trace_Node {
     return pack_stack_trace(*head);
 }
 
+// Copies the stack trace that starts at `node` into a slice that stays valid after the call returns.
+//
+// Free the slice's `data` when you are done with it.
 pack_stack_trace :: (node: *Stack_Trace_Node) -> [] Stack_Trace_Node {
     validate_trace(node);
     count: s64;

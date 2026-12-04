@@ -112,38 +112,47 @@ max :: inline (v1: Vector2, v2: Vector2) -> Vector2 {
     return .{ max(v1.x, v2.x), max(v1.y, v2.y) };
 } @UseResult
 
+// Returns whether every component of `a` equals the matching component of `b`.
 operator == :: (a: Vector2, b: Vector2) -> bool {
     return a.x == b.x && a.y == b.y;
 }
 
+// Adds `a` and `b` component by component.
 operator + :: (a: Vector2, b: Vector2) -> Vector2 {
     return .{ a.x + b.x, a.y + b.y };
 }
 
+// Subtracts `b` from `a` component by component.
 operator - :: (a: Vector2, b: Vector2) -> Vector2 {
     return .{ a.x - b.x, a.y - b.y };
 }
 
+// Multiplies every component of `a` by `k`. The factor can come first.
 operator * :: (a: Vector2, k: float) -> Vector2 #symmetric {
     return .{ a.x * k, a.y * k };
 }
 
+// Divides every component of `a` by `k`.
 operator / :: (a: Vector2, k: float) -> Vector2 {
     return .{ a.x / k, a.y / k };
 }
 
+// Multiplies `a` and `b` component by component.
 operator * :: (a: Vector2, b: Vector2) -> Vector2 {
     return .{ a.x * b.x, a.y * b.y };
 }
 
+// Divides `a` by `b` component by component.
 operator / :: (a: Vector2, b: Vector2) -> Vector2 {
     return .{ a.x / b.x, a.y / b.y };
 }
 
+// Divides `k` by every component of `a`.
 operator / :: (k: float, a: Vector2) -> Vector2 {
     return .{ k / a.x, k / a.y };
 }
 
+// Negates every component of `a`.
 operator - :: (a: Vector2) -> Vector2 {
     return .{ -a.x, -a.y };
 }
@@ -367,42 +376,52 @@ max :: inline (v1: Vector3, v2: Vector3) -> Vector3 {
     return .{ max(v1.x, v2.x), max(v1.y, v2.y), max(v1.z, v2.z) };
 } @UseResult
 
+// Returns whether every component of `a` equals the matching component of `b`.
 operator == :: (a: Vector3, b: Vector3) -> bool {
     return a.x == b.x && a.y == b.y && a.z == b.z;
 }
 
+// Adds `a` and `b` component by component.
 operator + :: (a: Vector3, b: Vector3) -> Vector3 {
     return .{ a.x + b.x, a.y + b.y, a.z + b.z };
 }
 
+// Subtracts `b` from `a` component by component.
 operator - :: (a: Vector3, b: Vector3) -> Vector3 {
     return .{ a.x - b.x, a.y - b.y, a.z - b.z };
 }
 
+// Multiplies every component of `a` by `b`.
 operator * :: (a: Vector3, b: float) -> Vector3 {
     return .{ a.x * b, a.y * b, a.z * b };
 }
 
+// Divides every component of `a` by `b`.
 operator / :: (a: Vector3, b: float) -> Vector3 {
     return .{ a.x / b, a.y / b, a.z / b };
 }
 
+// Multiplies `a` and `b` component by component.
 operator * :: (a: Vector3, b: Vector3) -> Vector3 {
     return .{ a.x * b.x, a.y * b.y, a.z * b.z };
 }
 
+// Divides `a` by `b` component by component.
 operator / :: (a: Vector3, b: Vector3) -> Vector3 {
     return .{ a.x / b.x, a.y / b.y, a.z / b.z };
 }
 
+// Divides `k` by every component of `a`.
 operator / :: (k: float, a: Vector3) -> Vector3 {
     return .{ k / a.x, k / a.y, k / a.z };
 }
 
+// Negates every component of `a`.
 operator - :: (a: Vector3) -> Vector3 {
     return .{ -a.x, -a.y, -a.z };
 }
 
+// Multiplies every component of `a` by `b`.
 operator * :: (b: float, a: Vector3) -> Vector3 {
     return a * b;
 }
@@ -412,6 +431,7 @@ operator * :: (a: Vector3, k: float64) -> Vector3 {
     return a * cast(float) k;
 }
 
+// The same as the `float64` overload above, with the factor first.
 operator * :: (k: float64, a: Vector3) -> Vector3 {
     return a * cast(float) k;
 }
@@ -639,42 +659,52 @@ max :: inline (v1: Vector4, v2: Vector4) -> Vector4 {
     return .{ max(v1.x, v2.x), max(v1.y, v2.y), max(v1.z, v2.z), max(v1.w, v2.w) };
 } @UseResult
 
+// Returns whether every component of `a` equals the matching component of `b`.
 operator == :: (a: Vector4, b: Vector4) -> bool {
     return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
 }
 
+// Adds `a` and `b` component by component.
 operator + :: (a: Vector4, b: Vector4) -> Vector4 {
     return .{ a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w };
 }
 
+// Subtracts `b` from `a` component by component.
 operator - :: (a: Vector4, b: Vector4) -> Vector4 {
     return .{ a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w };
 }
 
+// Multiplies every component of `a` by `b`.
 operator * :: (a: Vector4, b: float) -> Vector4 {
     return .{ a.x * b, a.y * b, a.z * b, a.w * b };
 }
 
+// Divides every component of `a` by `b`.
 operator / :: (a: Vector4, b: float) -> Vector4 {
     return .{ a.x / b, a.y / b, a.z / b, a.w / b };
 }
 
+// Multiplies `a` and `b` component by component.
 operator * :: (a: Vector4, b: Vector4) -> Vector4 {
     return .{ a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w };
 }
 
+// Divides `a` by `b` component by component.
 operator / :: (a: Vector4, b: Vector4) -> Vector4 {
     return .{ a.x / b.x, a.y / b.y, a.z / b.z, a.w / b.w };
 }
 
+// Divides `k` by every component of `a`.
 operator / :: (k: float, a: Vector4) -> Vector4 {
     return .{ k / a.x, k / a.y, k / a.z, k / a.w };
 }
 
+// Negates every component of `a`.
 operator - :: (a: Vector4) -> Vector4 {
     return .{ -a.x, -a.y, -a.z, -a.w };
 }
 
+// Multiplies every component of `a` by `b`.
 operator * :: (b: float, a: Vector4) -> Vector4 {
     return a * b;
 }

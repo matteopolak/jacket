@@ -1,3 +1,8 @@
+// Dialogue scripts for games: sections of timed speech, stage directions and events. Load text
+// with `load_subtitles_from_memory` or `load_subtitles_from_file`, write it with `serialize`, and
+// turn sections into a reading page (`format_sections_as_html`) or a recording sheet
+// (`format_sections_as_csv`).
+
 // The number of the CSV line being read.
 csv_line_number: int;
 // The index of the CSV line being read within its section.

@@ -10,6 +10,8 @@ find_windows_kit_root :: (version: string) -> string {
     return registry_text("SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots", version);
 }
 
+// Like the first overload without `version`: finds the newest installed SDK, preferring Windows 10, and
+// returns its directory and the major version (10 or 8), or `""` and 0 when none is installed.
 find_windows_kit_root :: () -> (root: string, windows_version: s32) {
     ten := find_windows_kit_root("KitsRoot10");
     selected := select_sdk_directory(ten, 4, "");

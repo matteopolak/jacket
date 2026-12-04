@@ -178,6 +178,9 @@ bucket_array_find_pointer :: (using array: *Bucket_Array, locator: Bucket_Locato
     return bucket.data.data + locator.slot_index;
 } @BorrowsElement(0,1,0)
 
+// Returns a pointer to element `index`, counting across all buckets.
+//
+// Fails an assert when `index` is negative or has no element.
 operator *[] :: (using array: Bucket_Array, index: int) -> *array.type {
     assert(index >= 0);
     bucket_index := index / array.items_per_bucket;

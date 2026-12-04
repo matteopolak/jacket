@@ -65,21 +65,25 @@ multiply :: (m: Matrix2, v: Vector2) -> Vector2 {
     return .{ dot(m.v[0], v), dot(m.v[1], v) };
 }
 
+// Returns whether every element of `a` equals the matching element of `b`.
 operator == :: (a: Matrix2, b: Matrix2) -> bool {
     for 0..3 if a.floats[it] != b.floats[it] return false;
     return true;
 }
 
+// Returns whether every element of `a` equals the matching element of `b`.
 operator == :: (a: Matrix3, b: Matrix3) -> bool {
     for 0..8 if a.floats[it] != b.floats[it] return false;
     return true;
 }
 
+// Returns whether every element of `a` equals the matching element of `b`.
 operator == :: (a: Matrix4, b: Matrix4) -> bool {
     for 0..15 if a.floats[it] != b.floats[it] return false;
     return true;
 }
 
+// The same as [multiply]: applies `a` to the column vector `b`.
 operator * :: (a: Matrix2, b: Vector2) -> Vector2 {
     return multiply(a, b);
 }
@@ -1174,58 +1178,71 @@ polar_decomp :: (M: Matrix3) -> (Q: Matrix3, S: Matrix3, det: float) {
     return Q, S, det;
 }
 
+// The same as [multiply]: applies `m` to the column vector `v`.
 operator * :: (m: Matrix4, v: Vector4) -> Vector4 {
     return multiply(m, v);
 }
 
+// The same as [multiply]: applies `m` to the column vector `v`.
 operator * :: (m: Matrix4x3, v: Vector4) -> Vector3 {
     return multiply(m, v);
 }
 
+// The same as [multiply]: applies `m` to the column vector `v`.
 operator * :: (m: Matrix3, v: Vector3) -> Vector3 {
     return multiply(m, v);
 }
 
+// The same as [multiply]: the matrix product, where `b` applies first.
 operator * :: (a: Matrix4, b: Matrix4) -> Matrix4 #no_alias {
     return multiply(a, b);
 }
 
+// The same as [multiply]: the matrix product, where `b` applies first.
 operator * :: (a: Matrix4x3, b: Matrix4x3) -> Matrix4x3 {
     return multiply(a, b);
 }
 
+// The same as [multiply]: the matrix product, where `b` applies first.
 operator * :: (a: Matrix4, b: Matrix4x3) -> Matrix4 {
     return multiply(a, b);
 }
 
+// The same as [multiply]: the matrix product, where `b` applies first.
 operator * :: (a: Matrix4x3, b: Matrix4) -> Matrix4 {
     return multiply(a, b);
 }
 
+// The same as [multiply]: the matrix product, where `b` applies first.
 operator * :: (a: Matrix4, b: Matrix3) -> Matrix4 {
     return multiply(a, b);
 }
 
+// The same as [multiply]: the matrix product, where `b` applies first.
 operator * :: (a: Matrix3, b: Matrix3) -> Matrix3 {
     return multiply(a, b);
 }
 
+// The same as [multiply]: the matrix product, where `b` applies first.
 operator * :: (a: Matrix2, b: Matrix2) -> Matrix2 {
     return multiply(a, b);
 }
 
+// Multiplies every element of `a` by `t`. The factor can come first.
 operator * :: (a: $T/interface AnyMatrix, t: float) -> T #symmetric {
     result := a;
     for *value: result.floats value.* *= t;
     return result;
 }
 
+// Adds `a` and `b` element by element.
 operator + :: (a: $T/interface AnyMatrix, b: T) -> T {
     result := a;
     for *value, index: result.floats value.* += b.floats[index];
     return result;
 }
 
+// Subtracts `b` from `a` element by element.
 operator - :: (a: $T/interface AnyMatrix, b: T) -> T {
     result := a;
     for *value, index: result.floats value.* -= b.floats[index];

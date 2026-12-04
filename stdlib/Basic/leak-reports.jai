@@ -58,8 +58,11 @@ allocations_before_this_call_will_not_be_considered_leaks :: () {
         mark_debug_allocation(memory, true);
     }
 } else {
+    // Does nothing: the memory debugger is off, so there are no leak reports.
     this_allocation_is_not_a_leak :: (memory: *void) #expand #no_debug {}
+    // Does nothing: the memory debugger is off, so there are no leak reports.
     this_allocation_leaks_todo :: (memory: *void) #expand #no_debug {}
+    // Does nothing: the memory debugger is off, so there are no leak reports.
     this_allocation_does_not_propagate_leak_ownership :: (memory: *void) #expand #no_debug {}
 }
 

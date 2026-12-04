@@ -126,6 +126,7 @@ report_parse_error :: (lexer: *J.Lexer, format: string, arguments: ..Any) {
     diagnostic(lexer.current_line_number, lexer.current_character_index, format, ..arguments);
 }
 
+// Like the first overload, at the position of `token`, or at the lexer's current position when `token` is null.
 report_parse_error :: (lexer: *J.Lexer, token: *J.Token, format: string, arguments: ..Any) {
     lexer.reported_error = true;
     if token diagnostic(token.l0, token.c0, format, ..arguments);

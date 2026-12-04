@@ -1,21 +1,26 @@
 #import "Basic";
 
+// Returns whether every component of `a` equals the matching component of `b`.
 operator == :: (a: Quaternion, b: Quaternion) -> bool {
     return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
 }
 
+// Adds `a` and `b` component by component.
 operator + :: (a: Quaternion, b: Quaternion) -> Quaternion {
     return .{ a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w };
 }
 
+// Subtracts `b` from `a` component by component.
 operator - :: (a: Quaternion, b: Quaternion) -> Quaternion {
     return .{ a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w };
 }
 
+// Negates every component of `a`.
 operator - :: (a: Quaternion) -> Quaternion {
     return .{ -a.x, -a.y, -a.z, -a.w };
 }
 
+// Multiplies every component of `a` by `k`. The factor can come first.
 operator * :: (a: Quaternion, k: float) -> Quaternion #symmetric {
     return .{ a.x * k, a.y * k, a.z * k, a.w * k };
 }

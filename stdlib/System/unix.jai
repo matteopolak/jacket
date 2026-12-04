@@ -19,10 +19,12 @@ Processor_Query_Type :: enum u8 {
 // ```
 // Sources: [@code-425, modules/Profiler/runtime.jai:51], [@code-73, core/devbuild/test_workspace.jai:1045], [@code-426, Profiler/runtime.jai:51]
 #if CPU == .X64 {
+    // Reads the x64 time-stamp counter.
     read_cpu_counter :: inline () -> u64 {
         return M64.rdtsc();
     }
 } else {
+    // Reads the nanosecond field of the raw monotonic clock. Fails an assert when the clock cannot be read.
     read_cpu_counter :: inline () -> u64 {
         sampled: P.timespec;
         result := P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC_RAW, *sampled);

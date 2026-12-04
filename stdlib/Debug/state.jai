@@ -3,12 +3,14 @@ CRASH_HANDLER_USE_SEPARATE_THREAD :: false;
 Crash_Handler :: #type (trace: [] string);
 crash_handler: Crash_Handler;
 
+// What to do after a failed assert: `Ignore` it from now on, `Debug` to stop in the debugger, or `Abort`.
 Assert_Response :: enum {
     Ignore :: 0;
     Debug :: 1;
     Abort :: 2;
 }
 
+// The exit codes the runtime reports: `Abort` is what [abort] uses by default, and `Assert` follows an aborted assert.
 Exit_Code :: enum s32 {
     Success :: 0;
     Failure :: 1;
@@ -17,6 +19,7 @@ Exit_Code :: enum s32 {
     Exception :: 4;
 }
 
+// What the crash handler writes when the program crashes: nothing, a small dump or a full one.
 Minidump_State :: enum {
     None;
     Mini;
@@ -27,6 +30,7 @@ Minidump_State :: enum {
 
 interactive_reporting: bool;
 
+// Remembers that the assert at `loc` was ignored, so it does not ask again.
 remember_ignored_assert :: (loc: Source_Code_Location) {
     push_context {
         context.allocator = context.default_allocator;

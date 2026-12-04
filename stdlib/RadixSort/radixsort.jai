@@ -59,6 +59,7 @@ rank :: (using radix: *RadixSort, i: int) -> u32 {
     return ranks[i];
 }
 
+// The same as [rank]: the index in the sorted input of the `i`-th smallest element.
 operator [] :: (using radix: RadixSort, i: int) -> u32 {
     return rank(*radix, i);
 }
