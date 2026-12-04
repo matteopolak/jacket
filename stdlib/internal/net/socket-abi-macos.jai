@@ -19,31 +19,7 @@ addrinfo :: struct {
     ai_next: *addrinfo;
 }
 
-AI :: enum_flags u32 {
-    PASSIVE :: 0x00000001;
-    CANONNAME :: 0x00000002;
-    NUMERICHOST :: 0x00000004;
-    NUMERICSERV :: 0x00001000;
-    MASK :: PASSIVE | CANONNAME | NUMERICHOST | NUMERICSERV | ADDRCONFIG;
-    ALL :: 0x00000100;
-    V4MAPPED_CFG :: 0x00000200;
-    ADDRCONFIG :: 0x00000400;
-    V4MAPPED :: 0x00000800;
-    DEFAULT :: V4MAPPED_CFG | ADDRCONFIG;
-    UNUSABLE :: 0x10000000;
-
-    AI_PASSIVE :: PASSIVE;
-    AI_CANONNAME :: CANONNAME;
-    AI_NUMERICHOST :: NUMERICHOST;
-    AI_NUMERICSERV :: NUMERICSERV;
-    AI_MASK :: MASK;
-    AI_ALL :: ALL;
-    AI_V4MAPPED_CFG :: V4MAPPED_CFG;
-    AI_ADDRCONFIG :: ADDRCONFIG;
-    AI_V4MAPPED :: V4MAPPED;
-    AI_DEFAULT :: DEFAULT;
-    AI_UNUSABLE :: UNUSABLE;
-}
+AI :: P.AI;
 
 cmsghdr :: struct {
     cmsg_len: socklen_t;
@@ -83,43 +59,7 @@ ifdevmtu :: P.ifdevmtu;
 
 ifdrv :: P.ifdrv;
 
-IFF :: enum {
-    UP :: 0x1;
-    BROADCAST :: 0x2;
-    DEBUG :: 0x4;
-    LOOPBACK :: 0x8;
-    POINTOPOINT :: 0x10;
-    NOTRAILERS :: 0x20;
-    RUNNING :: 0x40;
-    NOARP :: 0x80;
-    PROMISC :: 0x100;
-    ALLMULTI :: 0x200;
-    OACTIVE :: 0x400;
-    SIMPLEX :: 0x800;
-    LINK0 :: 0x1000;
-    LINK1 :: 0x2000;
-    LINK2 :: 0x4000;
-    ALTPHYS :: LINK2;
-    MULTICAST :: 0x8000;
-
-    IFF_UP :: UP;
-    IFF_BROADCAST :: BROADCAST;
-    IFF_DEBUG :: DEBUG;
-    IFF_LOOPBACK :: LOOPBACK;
-    IFF_POINTOPOINT :: POINTOPOINT;
-    IFF_NOTRAILERS :: NOTRAILERS;
-    IFF_RUNNING :: RUNNING;
-    IFF_NOARP :: NOARP;
-    IFF_PROMISC :: PROMISC;
-    IFF_ALLMULTI :: ALLMULTI;
-    IFF_OACTIVE :: OACTIVE;
-    IFF_SIMPLEX :: SIMPLEX;
-    IFF_LINK0 :: LINK0;
-    IFF_LINK1 :: LINK1;
-    IFF_LINK2 :: LINK2;
-    IFF_ALTPHYS :: ALTPHYS;
-    IFF_MULTICAST :: MULTICAST;
-}
+IFF :: P.IFF;
 
 ifkpi :: P.ifkpi;
 
@@ -174,225 +114,7 @@ ip_mreqn :: P.ip_mreqn;
 
 ip_opts :: P.ip_opts;
 
-IPPROTO :: enum u32 {
-    IP :: 0;
-    HOPOPTS :: 0;
-    ICMP :: 1;
-    IGMP :: 2;
-    GGP :: 3;
-    IPV4 :: 4;
-    IPIP :: IPV4;
-    TCP :: 6;
-    ST :: 7;
-    EGP :: 8;
-    PIGP :: 9;
-    RCCMON :: 10;
-    NVPII :: 11;
-    PUP :: 12;
-    ARGUS :: 13;
-    EMCON :: 14;
-    XNET :: 15;
-    CHAOS :: 16;
-    UDP :: 17;
-    MUX :: 18;
-    MEAS :: 19;
-    HMP :: 20;
-    PRM :: 21;
-    IDP :: 22;
-    TRUNK1 :: 23;
-    TRUNK2 :: 24;
-    LEAF1 :: 25;
-    LEAF2 :: 26;
-    RDP :: 27;
-    IRTP :: 28;
-    TP :: 29;
-    BLT :: 30;
-    NSP :: 31;
-    INP :: 32;
-    SEP :: 33;
-    _3PC :: 34;
-    IDPR :: 35;
-    XTP :: 36;
-    DDP :: 37;
-    CMTP :: 38;
-    TPXX :: 39;
-    IL :: 40;
-    IPV6 :: 41;
-    SDRP :: 42;
-    ROUTING :: 43;
-    FRAGMENT :: 44;
-    IDRP :: 45;
-    RSVP :: 46;
-    GRE :: 47;
-    MHRP :: 48;
-    BHA :: 49;
-    ESP :: 50;
-    AH :: 51;
-    INLSP :: 52;
-    SWIPE :: 53;
-    NHRP :: 54;
-    ICMPV6 :: 58;
-    NONE :: 59;
-    DSTOPTS :: 60;
-    AHIP :: 61;
-    CFTP :: 62;
-    HELLO :: 63;
-    SATEXPAK :: 64;
-    KRYPTOLAN :: 65;
-    RVD :: 66;
-    IPPC :: 67;
-    ADFS :: 68;
-    SATMON :: 69;
-    VISA :: 70;
-    IPCV :: 71;
-    CPNX :: 72;
-    CPHB :: 73;
-    WSN :: 74;
-    PVP :: 75;
-    BRSATMON :: 76;
-    ND :: 77;
-    WBMON :: 78;
-    WBEXPAK :: 79;
-    EON :: 80;
-    VMTP :: 81;
-    SVMTP :: 82;
-    VINES :: 83;
-    TTP :: 84;
-    IGP :: 85;
-    DGP :: 86;
-    TCF :: 87;
-    IGRP :: 88;
-    OSPFIGP :: 89;
-    SRPC :: 90;
-    LARP :: 91;
-    MTP :: 92;
-    AX25 :: 93;
-    IPEIP :: 94;
-    MICP :: 95;
-    SCCSP :: 96;
-    ETHERIP :: 97;
-    ENCAP :: 98;
-    APES :: 99;
-    GMTP :: 100;
-    PIM :: 103;
-    IPCOMP :: 108;
-    PGM :: 113;
-    SCTP :: 132;
-    DIVERT :: 254;
-    RAW :: 255;
-    MAX :: 256;
-    DONE :: 257;
-    MAXID :: AH + 1;
-
-    IPPROTO_IP :: IP;
-    IPPROTO_HOPOPTS :: HOPOPTS;
-    IPPROTO_ICMP :: ICMP;
-    IPPROTO_IGMP :: IGMP;
-    IPPROTO_GGP :: GGP;
-    IPPROTO_IPV4 :: IPV4;
-    IPPROTO_IPIP :: IPIP;
-    IPPROTO_TCP :: TCP;
-    IPPROTO_ST :: ST;
-    IPPROTO_EGP :: EGP;
-    IPPROTO_PIGP :: PIGP;
-    IPPROTO_RCCMON :: RCCMON;
-    IPPROTO_NVPII :: NVPII;
-    IPPROTO_PUP :: PUP;
-    IPPROTO_ARGUS :: ARGUS;
-    IPPROTO_EMCON :: EMCON;
-    IPPROTO_XNET :: XNET;
-    IPPROTO_CHAOS :: CHAOS;
-    IPPROTO_UDP :: UDP;
-    IPPROTO_MUX :: MUX;
-    IPPROTO_MEAS :: MEAS;
-    IPPROTO_HMP :: HMP;
-    IPPROTO_PRM :: PRM;
-    IPPROTO_IDP :: IDP;
-    IPPROTO_TRUNK1 :: TRUNK1;
-    IPPROTO_TRUNK2 :: TRUNK2;
-    IPPROTO_LEAF1 :: LEAF1;
-    IPPROTO_LEAF2 :: LEAF2;
-    IPPROTO_RDP :: RDP;
-    IPPROTO_IRTP :: IRTP;
-    IPPROTO_TP :: TP;
-    IPPROTO_BLT :: BLT;
-    IPPROTO_NSP :: NSP;
-    IPPROTO_INP :: INP;
-    IPPROTO_SEP :: SEP;
-    IPPROTO_3PC :: _3PC;
-    IPPROTO_IDPR :: IDPR;
-    IPPROTO_XTP :: XTP;
-    IPPROTO_DDP :: DDP;
-    IPPROTO_CMTP :: CMTP;
-    IPPROTO_TPXX :: TPXX;
-    IPPROTO_IL :: IL;
-    IPPROTO_IPV6 :: IPV6;
-    IPPROTO_SDRP :: SDRP;
-    IPPROTO_ROUTING :: ROUTING;
-    IPPROTO_FRAGMENT :: FRAGMENT;
-    IPPROTO_IDRP :: IDRP;
-    IPPROTO_RSVP :: RSVP;
-    IPPROTO_GRE :: GRE;
-    IPPROTO_MHRP :: MHRP;
-    IPPROTO_BHA :: BHA;
-    IPPROTO_ESP :: ESP;
-    IPPROTO_AH :: AH;
-    IPPROTO_INLSP :: INLSP;
-    IPPROTO_SWIPE :: SWIPE;
-    IPPROTO_NHRP :: NHRP;
-    IPPROTO_ICMPV6 :: ICMPV6;
-    IPPROTO_NONE :: NONE;
-    IPPROTO_DSTOPTS :: DSTOPTS;
-    IPPROTO_AHIP :: AHIP;
-    IPPROTO_CFTP :: CFTP;
-    IPPROTO_HELLO :: HELLO;
-    IPPROTO_SATEXPAK :: SATEXPAK;
-    IPPROTO_KRYPTOLAN :: KRYPTOLAN;
-    IPPROTO_RVD :: RVD;
-    IPPROTO_IPPC :: IPPC;
-    IPPROTO_ADFS :: ADFS;
-    IPPROTO_SATMON :: SATMON;
-    IPPROTO_VISA :: VISA;
-    IPPROTO_IPCV :: IPCV;
-    IPPROTO_CPNX :: CPNX;
-    IPPROTO_CPHB :: CPHB;
-    IPPROTO_WSN :: WSN;
-    IPPROTO_PVP :: PVP;
-    IPPROTO_BRSATMON :: BRSATMON;
-    IPPROTO_ND :: ND;
-    IPPROTO_WBMON :: WBMON;
-    IPPROTO_WBEXPAK :: WBEXPAK;
-    IPPROTO_EON :: EON;
-    IPPROTO_VMTP :: VMTP;
-    IPPROTO_SVMTP :: SVMTP;
-    IPPROTO_VINES :: VINES;
-    IPPROTO_TTP :: TTP;
-    IPPROTO_IGP :: IGP;
-    IPPROTO_DGP :: DGP;
-    IPPROTO_TCF :: TCF;
-    IPPROTO_IGRP :: IGRP;
-    IPPROTO_OSPFIGP :: OSPFIGP;
-    IPPROTO_SRPC :: SRPC;
-    IPPROTO_LARP :: LARP;
-    IPPROTO_MTP :: MTP;
-    IPPROTO_AX25 :: AX25;
-    IPPROTO_IPEIP :: IPEIP;
-    IPPROTO_MICP :: MICP;
-    IPPROTO_SCCSP :: SCCSP;
-    IPPROTO_ETHERIP :: ETHERIP;
-    IPPROTO_ENCAP :: ENCAP;
-    IPPROTO_APES :: APES;
-    IPPROTO_GMTP :: GMTP;
-    IPPROTO_PIM :: PIM;
-    IPPROTO_IPCOMP :: IPCOMP;
-    IPPROTO_PGM :: PGM;
-    IPPROTO_SCTP :: SCTP;
-    IPPROTO_DIVERT :: DIVERT;
-    IPPROTO_RAW :: RAW;
-    IPPROTO_MAX :: MAX;
-    IPPROTO_DONE :: DONE;
-    IPPROTO_MAXID :: MAXID;
-}
+IPPROTO :: P.IPPROTO;
 
 ipv6_mreq :: P.ipv6_mreq;
 
@@ -400,41 +122,7 @@ kev_dl_proto_data :: P.kev_dl_proto_data;
 
 linger :: P.linger;
 
-MSG :: enum_flags s32 {
-    OOB :: 0x1;
-    PEEK :: 0x2;
-    DONTROUTE :: 0x4;
-    EOR :: 0x8;
-    TRUNC :: 0x10;
-    CTRUNC :: 0x20;
-    WAITALL :: 0x40;
-    DONTWAIT :: 0x80;
-    EOF :: 0x100;
-    WAITSTREAM :: 0x200;
-    FLUSH :: 0x400;
-    HOLD :: 0x800;
-    SEND :: 0x1000;
-    HAVEMORE :: 0x2000;
-    RCVMORE :: 0x4000;
-    NEEDSA :: 0x10000;
-
-    MSG_OOB :: OOB;
-    MSG_PEEK :: PEEK;
-    MSG_DONTROUTE :: DONTROUTE;
-    MSG_EOR :: EOR;
-    MSG_TRUNC :: TRUNC;
-    MSG_CTRUNC :: CTRUNC;
-    MSG_WAITALL :: WAITALL;
-    MSG_DONTWAIT :: DONTWAIT;
-    MSG_EOF :: EOF;
-    MSG_WAITSTREAM :: WAITSTREAM;
-    MSG_FLUSH :: FLUSH;
-    MSG_HOLD :: HOLD;
-    MSG_SEND :: SEND;
-    MSG_HAVEMORE :: HAVEMORE;
-    MSG_RCVMORE :: RCVMORE;
-    MSG_NEEDSA :: NEEDSA;
-}
+MSG :: P.MSG;
 
 msghdr :: struct {
     msg_name: *void;
@@ -458,47 +146,17 @@ rslvmulti_req :: P.rslvmulti_req;
 
 sa_endpoints :: P.sa_endpoints;
 
-SCM :: enum u32 {
-    RIGHTS :: 0x01;
-    TIMESTAMP :: 0x02;
-    CREDS :: 0x03;
-    TIMESTAMP_MONOTONIC :: 0x04;
-
-    SCM_RIGHTS :: RIGHTS;
-    SCM_TIMESTAMP :: TIMESTAMP;
-    SCM_CREDS :: CREDS;
-    SCM_TIMESTAMP_MONOTONIC :: TIMESTAMP_MONOTONIC;
-}
+SCM :: P.SCM;
 
 servent :: P.servent;
 
 sf_hdtr :: P.sf_hdtr;
 
-SHUT :: enum u32 {
-    RD :: 0;
-    WR :: 1;
-    RDWR :: 2;
-
-    SHUT_RD :: RD;
-    SHUT_WR :: WR;
-    SHUT_RDWR :: RDWR;
-}
+SHUT :: P.SHUT;
 
 so_np_extensions :: P.so_np_extensions;
 
-SOCK :: enum u32 {
-    STREAM :: 1;
-    DGRAM :: 2;
-    RAW :: 3;
-    RDM :: 4;
-    SEQPACKET :: 5;
-
-    SOCK_STREAM :: STREAM;
-    SOCK_DGRAM :: DGRAM;
-    SOCK_RAW :: RAW;
-    SOCK_RDM :: RDM;
-    SOCK_SEQPACKET :: SEQPACKET;
-}
+SOCK :: P.SOCK;
 
 sockaddr :: P.sockaddr;
 
@@ -541,20 +199,7 @@ tcp_connection_info :: struct {
     tcpi_txretransmitpackets: u64;
 }
 
-tcphdr :: struct {
-    th_sport: u16;
-    th_dport: u16;
-    th_seq: tcp_seq;
-    th_ack: tcp_seq;
-
-    __bitfield: u8;
-
-    th_flags: u8;
-
-    th_win: u16;
-    th_sum: u16;
-    th_urp: u16;
-}
+tcphdr :: P.tcphdr;
 
 timeval32 :: P.timeval32;
 

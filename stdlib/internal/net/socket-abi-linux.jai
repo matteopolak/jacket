@@ -17,27 +17,7 @@ addrinfo :: struct {
     ai_next: *addrinfo;
 }
 
-AI :: enum_flags u32 {
-    PASSIVE :: 0x0001;
-    CANONNAME :: 0x0002;
-    NUMERICHOST :: 0x0004;
-    V4MAPPED :: 0x0008;
-    ALL :: 0x0010;
-    ADDRCONFIG :: 0x0020;
-    IDN :: 0x0040;
-    CANONIDN :: 0x0080;
-    NUMERICSERV :: 0x0400;
-
-    AI_PASSIVE :: PASSIVE;
-    AI_CANONNAME :: CANONNAME;
-    AI_NUMERICHOST :: NUMERICHOST;
-    AI_V4MAPPED :: V4MAPPED;
-    AI_ALL :: ALL;
-    AI_ADDRCONFIG :: ADDRCONFIG;
-    AI_IDN :: IDN;
-    AI_CANONIDN :: CANONIDN;
-    AI_NUMERICSERV :: NUMERICSERV;
-}
+AI :: P.AI;
 
 cmsghdr :: struct {
     cmsg_len: size_t;
@@ -78,71 +58,7 @@ ifaddrs :: P.ifaddrs;
 
 ifconf :: P.ifconf;
 
-IFF :: enum u32 {
-    UP :: 1;
-
-    BROADCAST :: 2;
-
-    DEBUG :: 4;
-
-    LOOPBACK :: 8;
-
-    POINTOPOINT :: 16;
-
-    NOTRAILERS :: 32;
-
-    RUNNING :: 64;
-
-    NOARP :: 128;
-
-    PROMISC :: 256;
-
-    ALLMULTI :: 512;
-
-    MASTER :: 1024;
-
-    SLAVE :: 2048;
-
-    MULTICAST :: 4096;
-
-    PORTSEL :: 8192;
-
-    AUTOMEDIA :: 16384;
-
-    DYNAMIC :: 32768;
-
-    IFF_UP :: UP;
-
-    IFF_BROADCAST :: BROADCAST;
-
-    IFF_DEBUG :: DEBUG;
-
-    IFF_LOOPBACK :: LOOPBACK;
-
-    IFF_POINTOPOINT :: POINTOPOINT;
-
-    IFF_NOTRAILERS :: NOTRAILERS;
-
-    IFF_RUNNING :: RUNNING;
-
-    IFF_NOARP :: NOARP;
-
-    IFF_PROMISC :: PROMISC;
-
-    IFF_ALLMULTI :: ALLMULTI;
-
-    IFF_MASTER :: MASTER;
-
-    IFF_SLAVE :: SLAVE;
-
-    IFF_MULTICAST :: MULTICAST;
-
-    IFF_PORTSEL :: PORTSEL;
-
-    IFF_AUTOMEDIA :: AUTOMEDIA;
-
-    IFF_DYNAMIC :: DYNAMIC;
-}
+IFF :: P.IFF;
 
 ifmap :: P.ifmap;
 
@@ -188,157 +104,11 @@ ip_msfilter :: P.ip_msfilter;
 
 ip_opts :: P.ip_opts;
 
-IPPORT :: enum u32 {
-    ECHO :: 7;
-    DISCARD :: 9;
-    SYSTAT :: 11;
-    DAYTIME :: 13;
-    NETSTAT :: 15;
-    FTP :: 21;
-    TELNET :: 23;
-    SMTP :: 25;
-    TIMESERVER :: 37;
-    NAMESERVER :: 42;
-    WHOIS :: 43;
-    MTP :: 57;
+IPPORT :: P.IPPORT;
 
-    TFTP :: 69;
-    RJE :: 77;
-    FINGER :: 79;
-    TTYLINK :: 87;
-    SUPDUP :: 95;
+IPPROTO :: P.IPPROTO;
 
-    EXECSERVER :: 512;
-    LOGINSERVER :: 513;
-    CMDSERVER :: 514;
-    EFSSERVER :: 520;
-
-    BIFFUDP :: 512;
-    WHOSERVER :: 513;
-    ROUTESERVER :: 520;
-
-    RESERVED :: 1024;
-
-    USERRESERVED :: 5000;
-
-    IPPORT_ECHO :: ECHO;
-    IPPORT_DISCARD :: DISCARD;
-    IPPORT_SYSTAT :: SYSTAT;
-    IPPORT_DAYTIME :: DAYTIME;
-    IPPORT_NETSTAT :: NETSTAT;
-    IPPORT_FTP :: FTP;
-    IPPORT_TELNET :: TELNET;
-    IPPORT_SMTP :: SMTP;
-    IPPORT_TIMESERVER :: TIMESERVER;
-    IPPORT_NAMESERVER :: NAMESERVER;
-    IPPORT_WHOIS :: WHOIS;
-    IPPORT_MTP :: MTP;
-
-    IPPORT_TFTP :: TFTP;
-    IPPORT_RJE :: RJE;
-    IPPORT_FINGER :: FINGER;
-    IPPORT_TTYLINK :: TTYLINK;
-    IPPORT_SUPDUP :: SUPDUP;
-
-    IPPORT_EXECSERVER :: EXECSERVER;
-    IPPORT_LOGINSERVER :: LOGINSERVER;
-    IPPORT_CMDSERVER :: CMDSERVER;
-    IPPORT_EFSSERVER :: EFSSERVER;
-
-    IPPORT_BIFFUDP :: BIFFUDP;
-    IPPORT_WHOSERVER :: WHOSERVER;
-    IPPORT_ROUTESERVER :: ROUTESERVER;
-
-    IPPORT_RESERVED :: RESERVED;
-
-    IPPORT_USERRESERVED :: USERRESERVED;
-}
-
-IPPROTO :: enum u32 {
-    IP :: 0;
-    ICMP :: 1;
-    IGMP :: 2;
-    IPIP :: 4;
-    TCP :: 6;
-    EGP :: 8;
-    PUP :: 12;
-    UDP :: 17;
-    IDP :: 22;
-    TP :: 29;
-    DCCP :: 33;
-    IPV6 :: 41;
-    RSVP :: 46;
-    GRE :: 47;
-    ESP :: 50;
-    AH :: 51;
-    MTP :: 92;
-    BEETPH :: 94;
-    ENCAP :: 98;
-    PIM :: 103;
-    COMP :: 108;
-    SCTP :: 132;
-    UDPLITE :: 136;
-    MPLS :: 137;
-    RAW :: 255;
-    MAX :: 256;
-
-    IPPROTO_IP :: IP;
-    IPPROTO_ICMP :: ICMP;
-    IPPROTO_IGMP :: IGMP;
-    IPPROTO_IPIP :: IPIP;
-    IPPROTO_TCP :: TCP;
-    IPPROTO_EGP :: EGP;
-    IPPROTO_PUP :: PUP;
-    IPPROTO_UDP :: UDP;
-    IPPROTO_IDP :: IDP;
-    IPPROTO_TP :: TP;
-    IPPROTO_DCCP :: DCCP;
-    IPPROTO_IPV6 :: IPV6;
-    IPPROTO_RSVP :: RSVP;
-    IPPROTO_GRE :: GRE;
-    IPPROTO_ESP :: ESP;
-    IPPROTO_AH :: AH;
-    IPPROTO_MTP :: MTP;
-    IPPROTO_BEETPH :: BEETPH;
-    IPPROTO_ENCAP :: ENCAP;
-    IPPROTO_PIM :: PIM;
-    IPPROTO_COMP :: COMP;
-    IPPROTO_SCTP :: SCTP;
-    IPPROTO_UDPLITE :: UDPLITE;
-    IPPROTO_MPLS :: MPLS;
-    IPPROTO_RAW :: RAW;
-    IPPROTO_MAX :: MAX;
-}
-
-IPPROTO_1 :: enum u32 {
-    HOPOPTS :: 0;
-
-    ROUTING :: 43;
-
-    FRAGMENT :: 44;
-
-    ICMPV6 :: 58;
-
-    NONE :: 59;
-
-    DSTOPTS :: 60;
-
-    MH :: 135;
-
-    IPPROTO_HOPOPTS :: HOPOPTS;
-
-    IPPROTO_ROUTING :: ROUTING;
-
-    IPPROTO_FRAGMENT :: FRAGMENT;
-
-    IPPROTO_ICMPV6 :: ICMPV6;
-
-    IPPROTO_NONE :: NONE;
-
-    IPPROTO_DSTOPTS :: DSTOPTS;
-
-    IPPROTO_MH :: MH;
-}
+IPPROTO_1 :: P.IPPROTO_1;
 
 ipv6_mreq :: P.ipv6_mreq;
 
@@ -350,95 +120,7 @@ mmsghdr :: struct {
     msg_len: u32;
 }
 
-MSG :: enum_flags s32 {
-    OOB :: 0x1;
-
-    PEEK :: 0x2;
-
-    DONTROUTE :: 0x4;
-
-    TRYHARD :: 0x4;
-
-    CTRUNC :: 0x8;
-
-    PROXY :: 0x10;
-
-    TRUNC :: 0x20;
-
-    DONTWAIT :: 0x40;
-
-    EOR :: 0x80;
-
-    WAITALL :: 0x100;
-
-    FIN :: 0x200;
-
-    SYN :: 0x400;
-
-    CONFIRM :: 0x800;
-
-    RST :: 0x1000;
-
-    ERRQUEUE :: 0x2000;
-
-    NOSIGNAL :: 0x4000;
-
-    MORE :: 0x8000;
-
-    WAITFORONE :: 0x10000;
-
-    BATCH :: 0x40000;
-
-    ZEROCOPY :: 0x4000000;
-
-    FASTOPEN :: 0x20000000;
-
-    CMSG_CLOEXEC :: 0x40000000;
-
-    MSG_OOB :: OOB;
-
-    MSG_PEEK :: PEEK;
-
-    MSG_DONTROUTE :: DONTROUTE;
-
-    MSG_TRYHARD :: TRYHARD;
-
-    MSG_CTRUNC :: CTRUNC;
-
-    MSG_PROXY :: PROXY;
-
-    MSG_TRUNC :: TRUNC;
-
-    MSG_DONTWAIT :: DONTWAIT;
-
-    MSG_EOR :: EOR;
-
-    MSG_WAITALL :: WAITALL;
-
-    MSG_FIN :: FIN;
-
-    MSG_SYN :: SYN;
-
-    MSG_CONFIRM :: CONFIRM;
-
-    MSG_RST :: RST;
-
-    MSG_ERRQUEUE :: ERRQUEUE;
-
-    MSG_NOSIGNAL :: NOSIGNAL;
-
-    MSG_MORE :: MORE;
-
-    MSG_WAITFORONE :: WAITFORONE;
-
-    MSG_BATCH :: BATCH;
-
-    MSG_ZEROCOPY :: ZEROCOPY;
-
-    MSG_FASTOPEN :: FASTOPEN;
-
-    MSG_CMSG_CLOEXEC :: CMSG_CLOEXEC;
-}
+MSG :: P.MSG;
 
 msghdr :: struct {
     msg_name: *void;
@@ -457,65 +139,13 @@ netent :: P.netent;
 
 protoent :: P.protoent;
 
-SCM :: enum u32 {
-    RIGHTS :: 1;
-
-    CREDENTIALS :: 2;
-
-    SCM_WIFI_STATUS :: SO_WIFI_STATUS;
-
-    SCM_TIMESTAMPING_OPT_STATS :: 54;
-
-    SCM_TIMESTAMPING_PKTINFO :: 58;
-
-    SCM_TXTIME :: SO_TXTIME;
-
-    SCM_TIMESTAMP :: SO_TIMESTAMP;
-    SCM_TIMESTAMPNS :: SO_TIMESTAMPNS;
-    SCM_TIMESTAMPING :: SO_TIMESTAMPING;
-
-    SCM_RIGHTS :: RIGHTS;
-
-    SCM_CREDENTIALS :: CREDENTIALS;
-}
+SCM :: P.SCM;
 
 servent :: P.servent;
 
-SHUT :: enum u32 {
-    RD :: 0;
+SHUT :: P.SHUT;
 
-    WR :: 1;
-
-    RDWR :: 2;
-
-    SHUT_RD :: RD;
-
-    SHUT_WR :: WR;
-
-    SHUT_RDWR :: RDWR;
-}
-
-SOCK :: enum u32 {
-    STREAM :: 1;
-    DGRAM :: 2;
-    RAW :: 3;
-    RDM :: 4;
-    SEQPACKET :: 5;
-    DCCP :: 6;
-    PACKET :: 10;
-    CLOEXEC :: 524288;
-    NONBLOCK :: 2048;
-
-    SOCK_STREAM :: STREAM;
-    SOCK_DGRAM :: DGRAM;
-    SOCK_RAW :: RAW;
-    SOCK_RDM :: RDM;
-    SOCK_SEQPACKET :: SEQPACKET;
-    SOCK_DCCP :: DCCP;
-    SOCK_PACKET :: PACKET;
-    SOCK_CLOEXEC :: CLOEXEC;
-    SOCK_NONBLOCK :: NONBLOCK;
-}
+SOCK :: P.__socket_type;
 
 sockaddr :: P.sockaddr;
 
@@ -525,99 +155,15 @@ sockaddr_in6 :: P.sockaddr_in6;
 
 sockaddr_storage :: P.sockaddr_storage;
 
-TCP :: enum u32 {
-    ESTABLISHED :: 1;
-    SYN_SENT :: 2;
-    SYN_RECV :: 3;
-    FIN_WAIT1 :: 4;
-    FIN_WAIT2 :: 5;
-    TIME_WAIT :: 6;
-    CLOSE :: 7;
-    CLOSE_WAIT :: 8;
-    LAST_ACK :: 9;
-    LISTEN :: 10;
-    CLOSING :: 11;
+TCP :: P.TCP;
 
-    TCP_ESTABLISHED :: ESTABLISHED;
-    TCP_SYN_SENT :: SYN_SENT;
-    TCP_SYN_RECV :: SYN_RECV;
-    TCP_FIN_WAIT1 :: FIN_WAIT1;
-    TCP_FIN_WAIT2 :: FIN_WAIT2;
-    TCP_TIME_WAIT :: TIME_WAIT;
-    TCP_CLOSE :: CLOSE;
-    TCP_CLOSE_WAIT :: CLOSE_WAIT;
-    TCP_LAST_ACK :: LAST_ACK;
-    TCP_LISTEN :: LISTEN;
-    TCP_CLOSING :: CLOSING;
-}
+TCP_1 :: P.TCP_1;
 
-TCP_1 :: enum u32 {
-    NO_QUEUE :: 0;
-    RECV_QUEUE :: 1;
-    SEND_QUEUE :: 2;
-    QUEUES_NR :: 3;
-
-    TCP_NO_QUEUE :: NO_QUEUE;
-    TCP_RECV_QUEUE :: RECV_QUEUE;
-    TCP_SEND_QUEUE :: SEND_QUEUE;
-    TCP_QUEUES_NR :: QUEUES_NR;
-}
-
-tcp_ca_state :: enum u32 {
-    Open :: 0;
-    Disorder :: 1;
-    CWR :: 2;
-    Recovery :: 3;
-    Loss :: 4;
-
-    TCP_CA_Open :: Open;
-    TCP_CA_Disorder :: Disorder;
-    TCP_CA_CWR :: CWR;
-    TCP_CA_Recovery :: Recovery;
-    TCP_CA_Loss :: Loss;
-}
+tcp_ca_state :: P.tcp_ca_state;
 
 tcp_cookie_transactions :: P.tcp_cookie_transactions;
 
-tcp_info :: struct {
-    tcpi_state: u8;
-    tcpi_ca_state: u8;
-    tcpi_retransmits: u8;
-    tcpi_probes: u8;
-    tcpi_backoff: u8;
-    tcpi_options: u8;
-    __bitfield: u8;
-
-    tcpi_rto: u32;
-    tcpi_ato: u32;
-    tcpi_snd_mss: u32;
-    tcpi_rcv_mss: u32;
-
-    tcpi_unacked: u32;
-    tcpi_sacked: u32;
-    tcpi_lost: u32;
-    tcpi_retrans: u32;
-    tcpi_fackets: u32;
-
-    tcpi_last_data_sent: u32;
-    tcpi_last_ack_sent: u32;
-    tcpi_last_data_recv: u32;
-    tcpi_last_ack_recv: u32;
-
-    tcpi_pmtu: u32;
-    tcpi_rcv_ssthresh: u32;
-    tcpi_rtt: u32;
-    tcpi_rttvar: u32;
-    tcpi_snd_ssthresh: u32;
-    tcpi_snd_cwnd: u32;
-    tcpi_advmss: u32;
-    tcpi_reordering: u32;
-
-    tcpi_rcv_rtt: u32;
-    tcpi_rcv_space: u32;
-
-    tcpi_total_retrans: u32;
-}
+tcp_info :: P.tcp_info;
 
 tcp_md5sig :: P.tcp_md5sig;
 
@@ -627,37 +173,7 @@ tcp_repair_window :: P.tcp_repair_window;
 
 tcp_zerocopy_receive :: P.tcp_zerocopy_receive;
 
-tcphdr :: struct {
-    struct {
-        using anon_struct: struct {
-            th_sport: u16;
-            th_dport: u16;
-            th_seq: tcp_seq;
-            th_ack: tcp_seq;
-
-            __bitfield: u8;
-
-            th_flags: u8;
-
-            th_win: u16;
-            th_sum: u16;
-            th_urp: u16;
-        };
-
-        #overlay (anon_struct) using anon_struct_1: struct {
-            source: u16;
-            dest: u16;
-            seq: u32;
-            ack_seq: u32;
-
-            __bitfield_1: u16;
-
-            window: u16;
-            check: u16;
-            urg_ptr: u16;
-        };
-    }
-}
+tcphdr :: P.tcphdr;
 
 ucred :: P.ucred;
 

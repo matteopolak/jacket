@@ -64,6 +64,8 @@ Constant addresses, values returned from macros, and pointers to returned proced
 Fuzzing and parser fixes.
 
 - Doc comments end with a `Sources:` line naming public code that uses the declaration, listed in `docs/sources`.
+- `POSIX` writes related `#define` groups of the socket headers (`AI_*`, `SO_*`) as enums, and enums of bits as `enum_flags`.
+- `Socket` shares `AI`, `MSG`, `IPPROTO`, `SHUT`, `SCM`, `IFF`, `TCP`, `SOCK`, `tcphdr` and `tcp_info` with `POSIX`.
 - `Linux` no longer redeclares what `POSIX` binds (`epoll_*`, `inotify_*`, `EPOLL*`, `IN_*`, `RWF_*`), so a program importing both can call `epoll_create1`.
 - A program importing `Socket` and `POSIX` sees one `sockaddr`, `sockaddr_in` and `in_addr` on Linux, macOS and Android.
 - Constants, variables and `#type` aliases get `Sources:` lines too.
