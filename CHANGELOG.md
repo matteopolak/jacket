@@ -48,6 +48,7 @@ Constant addresses, values returned from macros, and pointers to returned proced
 
 - `jaic -os android` checks programs for arm64 and x64; it cannot build them yet.
 - A program may declare a procedure that an imported module also exports; calls use the program's own.
+- `Code_Procedure_Body.body_flags` has `ALREADY_MODIFIED`, set once `compiler_modify_procedure` replaced the body.
 - `*TABLE[i]` and `*CONSTANT.field` point at the constant's storage, not a stack copy (focai on Zulip).
 - `return x;` in a `#expand` macro without results is an error, as in a procedure, instead of dropping `x`.
 - `it` in `for * TABLE` over a constant points at the constant's storage and stays valid after the procedure returns.

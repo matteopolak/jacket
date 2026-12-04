@@ -1110,6 +1110,7 @@ Code_Procedure_Body :: struct {
 }
 
 // Properties of a procedure body.
+// Sources: [@code-426, Profiler/metaprogram.jai:134]
 Procedure_Body_Flags :: enum_flags u32 {
     // `compiler_modify_procedure` has already replaced the statements of this body.
     ALREADY_MODIFIED :: 0x1;
