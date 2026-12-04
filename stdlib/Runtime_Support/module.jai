@@ -49,38 +49,35 @@ synch_initted: s32 = 0;
 __instrumentation_first :: () {}
 // Runs before `main`, after [__instrumentation_first]; empty.
 __instrumentation_second :: () {}
-__array_bounds_check_fail :: Impl.__array_bounds_check_fail;
-__cast_bounds_check_fail :: Impl.__cast_bounds_check_fail;
-__null_pointer_check_fail :: Impl.__null_pointer_check_fail;
-__arithmetic_overflow :: Impl.__arithmetic_overflow;
-one_time_init :: Impl.one_time_init;
+
+#load "faults.jai";
+#load "shared.jai";
+#load "checks.jai";
+#if OS == .NONE #load "freestanding.jai";
+else #load "hosted.jai";
 
 // A freestanding program starts itself (`Embedded.init_runtime`): there is no `argc`/`argv`, and no
 // heap to allocate a context from.
 #if DEFINE_INITIALIZATION && OS != .NONE {
-    __jai_runtime_init :: Impl.__jai_runtime_init;
-    __jai_runtime_fini :: Impl.__jai_runtime_fini;
+    // Allocates and sets up the context the program runs on, with temporary storage and the command
+    // line in `__command_line_arguments`. Returns null when memory runs out. Free it with
+    // [__jai_runtime_fini].
+    // Sources: [@code-64, modules/Web/context.jai:8]
+    __jai_runtime_init :: (argc: s32, argv: **u8) -> *#Context #c_call {
+        return make_runtime_context(argc, argv);
+    }
+
+    // Frees a context made by [__jai_runtime_init], with its temporary storage. Null is ignored.
+    __jai_runtime_fini :: (_context: *void) #c_call {
+        free_runtime_context(_context);
+    }
 }
 
-__element_duplicate :: Impl.__element_duplicate;
-c_style_strlen :: Impl.c_style_strlen;
-to_string :: Impl.to_string;
-write_string_unsynchronized :: Impl.write_string_unsynchronized;
-write_string :: Impl.write_string;
-write_strings :: Impl.write_strings;
-#if OS == .ANDROID android_flush_write_string_buffer :: Impl.android_flush_write_string_buffer;
-write_nonnegative_number :: Impl.write_nonnegative_number;
-write_number :: Impl.write_number;
-runtime_support_assertion_failed :: Impl.runtime_support_assertion_failed;
-runtime_support_default_logger :: Impl.runtime_support_default_logger;
-debug_break :: Impl.debug_break;
-compile_time_debug_break :: Impl.compile_time_debug_break;
-#if OS == .NONE runtime_support_default_allocator_proc :: Impl.no_heap_allocator_proc;
-else runtime_support_default_allocator_proc :: Default_Allocator.allocator_proc;
+#if OS != .NONE runtime_support_default_allocator_proc :: Default_Allocator.allocator_proc;
 
 #scope_file
-__jaic_check_failed :: Impl.report_native_check;
-__jaic_interpreter_assertion :: Impl.runtime_support_assertion_failed;
+__jaic_check_failed :: report_native_check;
+__jaic_interpreter_assertion :: runtime_support_assertion_failed;
 
 // What the compiler calls for `float128`, `float16`, `s128` and `u128` operations on targets whose
 // toolchain has no routines for them.
@@ -136,12 +133,7 @@ __jaic_u128_to_float32 :: Soft.u128_to_float32;
 
 Soft :: #import "internal/soft-numbers";
 
-#if OS == .NONE Impl :: #import "internal/runtime-freestanding";
-
-else {
-    Impl :: #import "internal/runtime";
-    Default_Allocator :: #import "Default_Allocator";
-}
+#if OS != .NONE Default_Allocator :: #import "Default_Allocator";
 
 program_entry :: () -> s32 #entry_point;
 
@@ -166,13 +158,13 @@ program_entry :: () -> s32 #entry_point;
             }
 
             defer Windows_Arguments.release(*arguments);
-            ctx := Impl.__jai_runtime_init(arguments.count, arguments.values);
+            ctx := make_runtime_context(arguments.count, arguments.values);
             if !ctx {
                 write_string("runtime initialization failed\n", true);
                 return 1;
             }
 
-            defer Impl.__jai_runtime_fini(ctx);
+            defer free_runtime_context(ctx);
 
             push_context ctx.* {
                 #if ENABLE_BACKTRACE_ON_CRASH Crash.init();
@@ -183,14 +175,14 @@ program_entry :: () -> s32 #entry_point;
                 return program_entry();
             }
         } else {
-            ctx := Impl.__jai_runtime_init(argc, argv);
+            ctx := make_runtime_context(argc, argv);
             if !ctx {
                 write_string("runtime initialization failed\n", true);
                 debug_break();
                 return 1;
             }
 
-            defer Impl.__jai_runtime_fini(ctx);
+            defer free_runtime_context(ctx);
 
             push_context ctx.* {
                 #if ENABLE_BACKTRACE_ON_CRASH Crash.init();

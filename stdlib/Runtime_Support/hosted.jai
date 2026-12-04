@@ -1,74 +1,4 @@
-#load "faults.jai";
-#load "shared.jai";
-#load "checks.jai";
 #if OS == .WINDOWS #load "windows-io.jai";
-
-// Allocates and sets up the context the program runs on, with temporary storage and the command
-// line in `__command_line_arguments`. Returns null when memory runs out. Free it with
-// [__jai_runtime_fini].
-// Sources: [@code-64, modules/Web/context.jai:8]
-__jai_runtime_init :: (argc: s32, argv: **u8) -> *#Context #c_call {
-    alignment := align_of(#Context);
-    if alignment < 16 alignment = 16;
-
-    allocation := c_malloc(cast(u64) (size_of(#Context) + size_of(Runtime_Context_Header) + alignment - 1));
-    if !allocation return null;
-
-    address := (cast(u64) allocation + size_of(Runtime_Context_Header) + cast(u64) alignment - 1) & ~(cast(u64) alignment - 1);
-    ctx := cast(*#Context) address;
-    header := cast(*Runtime_Context_Header) (cast(*u8) ctx - size_of(Runtime_Context_Header));
-    header.allocation = allocation;
-    ctx.* = .{};
-    ctx.context_info = type_info(#Context);
-    storage := cast(*B.Temporary_Storage_Paged_Alloc) c_malloc(size_of(B.Temporary_Storage_Paged_Alloc));
-    if !storage {
-        c_free(allocation);
-        return null;
-    }
-
-    temporary_size := Runtime_Config.temporary_storage_size();
-
-    storage.* = .{};
-    storage.size = temporary_size;
-
-    if temporary_size > 0 {
-        storage.data = cast(*u8) c_malloc(cast(u64) temporary_size);
-        if !storage.data {
-            c_free(storage);
-            c_free(allocation);
-            return null;
-        }
-    }
-
-    storage.original_data = storage.data;
-    storage.original_size = storage.size;
-    storage.overflow_allocator = ctx.allocator;
-    header.storage = storage;
-    ctx.temporary_storage = *storage.base;
-    __command_line_arguments = .{ argc, argv };
-
-    return ctx;
-}
-
-// Frees a context made by [__jai_runtime_init], with its temporary storage. Null is ignored.
-__jai_runtime_fini :: (_context: *void) #c_call {
-    ctx := cast(*#Context) _context;
-    if !ctx return;
-
-    header := cast(*Runtime_Context_Header) (cast(*u8) ctx - size_of(Runtime_Context_Header));
-    storage := header.storage;
-
-    if storage {
-        push_context ctx.* {
-            B.reset_temporary_storage(*storage.base);
-        }
-
-        c_free(storage.original_data);
-        c_free(storage);
-    }
-
-    c_free(header.allocation);
-}
 
 // [write_string] without taking the output lock, so text from other threads may interleave with
 // it. Text a stream won't take is dropped.
@@ -167,6 +97,70 @@ Write_Lock :: #import "internal/runtime/output-lock";
 // What every failed check ends in, and so visible to the files loaded beside this one. The
 // freestanding runtime halts through a panic hook instead.
 #scope_module
+
+// The body of `__jai_runtime_init`, which module.jai declares only with `DEFINE_INITIALIZATION`.
+make_runtime_context :: (argc: s32, argv: **u8) -> *#Context #c_call {
+    alignment := align_of(#Context);
+    if alignment < 16 alignment = 16;
+
+    allocation := c_malloc(cast(u64) (size_of(#Context) + size_of(Runtime_Context_Header) + alignment - 1));
+    if !allocation return null;
+
+    address := (cast(u64) allocation + size_of(Runtime_Context_Header) + cast(u64) alignment - 1) & ~(cast(u64) alignment - 1);
+    ctx := cast(*#Context) address;
+    header := cast(*Runtime_Context_Header) (cast(*u8) ctx - size_of(Runtime_Context_Header));
+    header.allocation = allocation;
+    ctx.* = .{};
+    ctx.context_info = type_info(#Context);
+    storage := cast(*B.Temporary_Storage_Paged_Alloc) c_malloc(size_of(B.Temporary_Storage_Paged_Alloc));
+    if !storage {
+        c_free(allocation);
+        return null;
+    }
+
+    temporary_size := Runtime_Config.temporary_storage_size();
+
+    storage.* = .{};
+    storage.size = temporary_size;
+
+    if temporary_size > 0 {
+        storage.data = cast(*u8) c_malloc(cast(u64) temporary_size);
+        if !storage.data {
+            c_free(storage);
+            c_free(allocation);
+            return null;
+        }
+    }
+
+    storage.original_data = storage.data;
+    storage.original_size = storage.size;
+    storage.overflow_allocator = ctx.allocator;
+    header.storage = storage;
+    ctx.temporary_storage = *storage.base;
+    __command_line_arguments = .{ argc, argv };
+
+    return ctx;
+}
+
+// The body of `__jai_runtime_fini`.
+free_runtime_context :: (_context: *void) #c_call {
+    ctx := cast(*#Context) _context;
+    if !ctx return;
+
+    header := cast(*Runtime_Context_Header) (cast(*u8) ctx - size_of(Runtime_Context_Header));
+    storage := header.storage;
+
+    if storage {
+        push_context ctx.* {
+            B.reset_temporary_storage(*storage.base);
+        }
+
+        c_free(storage.original_data);
+        c_free(storage);
+    }
+
+    c_free(header.allocation);
+}
 
 abort_program :: () #no_context {
     c_abort();

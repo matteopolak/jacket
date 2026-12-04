@@ -1,4 +1,6 @@
-// Compiler-private diagnostic transport. The public facade exports no hook.
+// What every failed bounds, null, overflow or switch check calls; module.jai names it `__jaic_check_failed` for the compiler.
+#scope_module
+
 report_native_check :: (reason: s64, a: s64, b: s64, fatal: bool, line: s64, filename: *u8) #no_context #no_abc #no_aoc {
     write_string(to_string(filename), true);
     write_string(":", true);

@@ -1,5 +1,4 @@
-// What the runtime and the freestanding runtime both define the same way. Loaded by each, so it uses their
-// `write_string`.
+// What the hosted and the freestanding runtime share. It writes with whichever `write_string` the target has.
 
 // Fills an array of `num_elements` elements of `size` bytes by copying the first one into the rest.
 __element_duplicate :: (start: *u8, num_elements: s64, size: s64) #c_call #no_aoc {

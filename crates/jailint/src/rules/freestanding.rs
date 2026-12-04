@@ -116,14 +116,13 @@ enum Kind {
 }
 
 impl Kind {
-    /// The procedure of the standard library `name` in `internal/<dir>/` has this effect.
-    fn of(dir: &str, name: &str) -> Option<Kind> {
-        Some(match (dir, name) {
+    /// The effect of the standard library procedure `name` declared in `folder`: a module's
+    /// folder (`Runtime_Support`) or, for code modules share, a folder of `internal` (`thread`).
+    fn of(folder: &str, name: &str) -> Option<Kind> {
+        Some(match (folder, name) {
             ("basic", "alloc" | "New" | "NewArray" | "array_add" | "tprint") => Kind::Alloc,
             ("basic", "print" | "log" | "log_error")
-            | ("runtime" | "runtime-freestanding", "write_string" | "write_strings") => {
-                Kind::Output
-            }
+            | ("Runtime_Support", "write_string" | "write_strings") => Kind::Output,
             (
                 "thread",
                 "lock" | "unlock" | "lock_registry" | "unlock_registry" | "csection_lock"
@@ -230,10 +229,18 @@ impl<'a, 'c> Graph<'a, 'c> {
     /// What calling `id` does, when it is one of the library procedures the rule names.
     fn kind(&self, id: ProcId) -> Option<Kind> {
         let path = self.path(id);
-        let mut parts = path.components().map(|c| c.as_os_str().to_string_lossy());
+        let relative = path.strip_prefix(self.stdlib.as_ref()?).ok()?;
+        let mut parts = relative
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy());
+        let first = parts.next()?;
+        let folder = if first == "internal" {
+            parts.next()?
+        } else {
+            first
+        };
 
-        parts.find(|c| c == "internal")?;
-        Kind::of(&parts.next()?, self.name(id))
+        Kind::of(&folder, self.name(id))
     }
 
     fn in_file(&self, id: ProcId) -> bool {

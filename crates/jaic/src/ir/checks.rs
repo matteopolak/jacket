@@ -3,7 +3,7 @@ use crate::macros::raw_enum;
 
 raw_enum! {
     /// Why a runtime check failed: the reason operand of `Intrinsic::Trap` and
-    /// `Intrinsic::CheckFailed`. `stdlib/internal/runtime/checks.jai` words the same numbers for
+    /// `Intrinsic::CheckFailed`. `stdlib/Runtime_Support/checks.jai` words the same numbers for
     /// native code.
     pub enum CheckReason {
         /// A procedure with results fell off the end of its body (`Intrinsic::Trap`).
@@ -65,7 +65,7 @@ pub fn cast_check_target(code: u64) -> String {
 }
 
 /// What a failed runtime check says, the same in the interpreter and in native code
-/// (`stdlib/internal/runtime/checks.jai`, `__jaic_check_failed`).
+/// (`stdlib/Runtime_Support/checks.jai`, `__jaic_check_failed`).
 /// `None` is a trap without a reason.
 pub fn check_message(reason: impl Into<Option<CheckReason>>, a: u64, b: u64) -> String {
     let Some(reason) = reason.into() else {

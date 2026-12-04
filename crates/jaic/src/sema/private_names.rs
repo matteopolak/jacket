@@ -1,6 +1,6 @@
 //! The `__jaic_*` names the checker and the runtime support module agree on.
 //!
-//! Each is declared in `stdlib/internal/runtime` (or synthesised by the compiler) under exactly
+//! Each is declared in `stdlib/Runtime_Support` (or synthesised by the compiler) under exactly
 //! this spelling; the checker looks it up or defines it by this constant, so a rename is one edit
 //! here plus the Jai side.
 
