@@ -32,6 +32,11 @@ pub(crate) fn completion_wire(completion: &CompletionList) -> Value {
             let kind = completion_kind_wire(item.kind);
             let mut wire = json!({ "label": item.label, "kind": kind, "detail": item.detail });
 
+            if item.deprecated {
+                // `CompletionItemTag.Deprecated`
+                wire["tags"] = json!([1]);
+            }
+
             if let Some(doc) = &item.documentation {
                 wire["documentation"] = json!({ "kind": "markdown", "value": doc });
             }
@@ -111,5 +116,28 @@ mod tests {
             completion_kind_wire(CompletionKind::Instruction),
             completion_kind_wire(CompletionKind::Keyword)
         );
+    }
+}
+
+#[cfg(test)]
+mod deprecated_tests {
+    use super::*;
+    use crate::CompletionItem;
+
+    #[test]
+    fn a_deprecated_item_carries_the_deprecated_tag() {
+        let item = |deprecated| CompletionItem {
+            label: "old".into(),
+            deprecated,
+            ..CompletionItem::default()
+        };
+        let list = CompletionList {
+            is_incomplete: false,
+            items: vec![item(true), item(false)],
+        };
+        let wire = completion_wire(&list);
+
+        assert_eq!(wire["items"][0]["tags"], json!([1]));
+        assert!(wire["items"][1].get("tags").is_none());
     }
 }

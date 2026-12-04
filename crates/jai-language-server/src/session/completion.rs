@@ -427,6 +427,7 @@ impl Session {
             let mut items = BTreeMap::new();
             let mut incomplete = false;
             let keywords = jaic::lexicon::reserved().map(|k| IdeName {
+                deprecated: false,
                 docs: None,
                 name: k.into(),
                 kind: IdeKind::Constant,
@@ -509,6 +510,7 @@ impl Session {
                     detail: name.detail,
                     data,
                     call: name.call,
+                    deprecated: name.deprecated,
                     ..CompletionItem::default()
                 });
             }

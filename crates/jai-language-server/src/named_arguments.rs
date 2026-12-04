@@ -11,6 +11,7 @@ struct Parameter {
     name: Option<String>,
     variadic: bool,
     detail: String,
+    deprecated: bool,
 }
 
 struct Callable {
@@ -31,6 +32,7 @@ fn procedure(compiler: &jaic::sema::Compiler, id: jaic::sema::ProcId) -> Callabl
             name: p.name.map(|n| n.name.as_str().to_owned()),
             variadic: p.variadic,
             detail: signature.params.get(i).cloned().unwrap_or_default(),
+            deprecated: jaic::sema::deprecated::is_deprecated(&p.notes),
         })
         .collect();
 
@@ -145,6 +147,7 @@ fn callback(
                     name,
                     variadic: signature.variadic && i + 1 == signature.params.len(),
                     detail,
+                    deprecated: false,
                 }
             })
             .collect(),
@@ -367,6 +370,7 @@ impl Session {
                         format!("{name} = ")
                     }),
                     replace: Some(range),
+                    deprecated: p.deprecated,
                     ..CompletionItem::default()
                 });
             }

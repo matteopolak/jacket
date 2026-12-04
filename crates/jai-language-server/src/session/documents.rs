@@ -432,7 +432,11 @@ impl Session {
                 } else {
                     DiagnosticSeverity::Error
                 },
-                code: DiagnosticCode::Check,
+                code: if f.deprecated {
+                    DiagnosticCode::Deprecated
+                } else {
+                    DiagnosticCode::Check
+                },
                 message: f.display,
                 related,
             },

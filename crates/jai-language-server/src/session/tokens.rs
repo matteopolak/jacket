@@ -39,6 +39,14 @@ impl Session {
         } else {
             BTreeMap::new()
         };
+        let deprecated: HashSet<usize> = if self.environment.is_some() {
+            self.deprecated_uses(uri)
+                .into_iter()
+                .map(|(span, _)| span.start)
+                .collect()
+        } else {
+            HashSet::default()
+        };
         // `$T` / `$$T`: the name is a type parameter throughout its procedure.
         let mut poly: HashMap<&str, Vec<Span>> = HashMap::default();
         let mut poly_declarations: HashSet<Span> = HashSet::default();
@@ -261,6 +269,8 @@ impl Session {
                     declaration,
                     readonly,
                     expand,
+                    deprecated: kind != SemanticTokenKind::Operator
+                        && deprecated.contains(&span.start),
                     documentation: fenced.contains(&span.start),
                 });
             }

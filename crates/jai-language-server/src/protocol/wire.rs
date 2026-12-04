@@ -136,6 +136,11 @@ pub(super) fn diagnostic_wire(diagnostic: &Diagnostic) -> Value {
         value["tags"] = json!([1]);
     }
 
+    if diagnostic.code == DiagnosticCode::Deprecated {
+        // `DiagnosticTag.Deprecated`
+        value["tags"] = json!([2]);
+    }
+
     if let DiagnosticCode::Lint(rule) = diagnostic.code {
         value["codeDescription"] = json!({ "href": jailint::rule_url(rule) });
     }
@@ -524,7 +529,8 @@ pub(super) fn semantic_tokens_wire(tokens: &[SemanticToken]) -> Vec<u32> {
             u32::from(token.declaration)
                 | (u32::from(token.readonly) << 1)
                 | (u32::from(token.expand) << 2)
-                | (u32::from(token.documentation) << 3),
+                | (u32::from(token.documentation) << 3)
+                | (u32::from(token.deprecated) << 4),
         ]);
         previous = token.position;
     }
@@ -550,4 +556,42 @@ pub(super) fn token_edit<'a>(old: &[u32], new: &'a [u32]) -> (usize, usize, &'a 
         old.len() - prefix - suffix,
         &new[prefix..new.len() - suffix],
     )
+}
+
+#[cfg(test)]
+mod deprecated_tests {
+    use super::*;
+    use crate::position::{Position, Range};
+
+    #[test]
+    fn a_deprecated_use_is_tagged_deprecated_and_other_warnings_are_not() {
+        let at = Position {
+            line: 0,
+            character: 0,
+        };
+        let make = |code| Diagnostic {
+            range: Range {
+                start: at,
+                end: at,
+            },
+            severity: DiagnosticSeverity::Warning,
+            code,
+            message: "m".into(),
+            related: Vec::new(),
+        };
+
+        assert_eq!(
+            diagnostic_wire(&make(DiagnosticCode::Deprecated))["tags"],
+            json!([2])
+        );
+        assert_eq!(
+            diagnostic_wire(&make(DiagnosticCode::Unreachable))["tags"],
+            json!([1])
+        );
+        assert!(
+            diagnostic_wire(&make(DiagnosticCode::Check))
+                .get("tags")
+                .is_none()
+        );
+    }
 }
