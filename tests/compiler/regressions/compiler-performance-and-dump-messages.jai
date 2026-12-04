@@ -112,7 +112,7 @@ check_dump :: (seen: Seen) {
 
     assert(polys.reported);
     assert(polys.num_solves_invoked >= 3 && polys.num_solves_used >= 2 && polys.num_solves_used <= polys.num_solves_invoked);
-    twice_record: *Polymorph_Report.Record;
+    twice_record: *Record;
     for *polys.records if it.source && it.source.name == "twice" twice_record = it;
 
     assert(twice_record != null, "twice is reported as a polymorphic procedure");
