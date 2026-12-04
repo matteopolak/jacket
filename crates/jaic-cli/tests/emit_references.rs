@@ -110,7 +110,7 @@ fn names_a_field_through_using_and_an_enum_value_by_inference() {
         );
     };
 
-    has("internal/numerics/math Vector3.x field used on line 5");
+    has("Math Vector3.x field used on line 5");
     has("prelude Allocator_Mode.FREE enum value used on line 6");
     has("prelude Allocator_Mode.ALLOCATE enum value used on line 14");
 }
