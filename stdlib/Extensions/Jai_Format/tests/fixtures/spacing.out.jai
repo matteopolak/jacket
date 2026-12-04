@@ -9,6 +9,10 @@ f :: (a: int, b: *int, c := 3) -> int {
     q := cast(*u8) *x;
     r := cast,no_check(u8) x;
     s := xx,no_check x;
+    n := xx,no_check -x;
+    defer,scope(caller) x -= 1;
+    push_context,defer_pop(caller) ctx;
+    if x < 0 return,invoker -1;
     t := <<p;
     arr: [4] *int;
     list := int.[1, 2, 3];
