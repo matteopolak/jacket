@@ -57,6 +57,10 @@ Edit the generator's inputs, not its output. The next run drops comments written
 - C library bindings (`tools/bindings/native/generate.py`): the comments come from the C headers. Document a module in its `module.jai`.
 - WebGPU and Io_Uring: their generators (`tools/bindings/webgpu_gen.py`, `tools/generators/gen_io_uring.py`) hold the comments.
 
+## Sources line
+
+A `// Sources: [@code-112, src/hash.jai:88]` line at the end of an item comment cites public code that uses the item ([sources](../sources/README.md)). `tools/sources/write_sources.py` writes it: don't edit it by hand or put text after it.
+
 ## What to leave out
 
 - Restating the signature ("Takes a string and returns an int").

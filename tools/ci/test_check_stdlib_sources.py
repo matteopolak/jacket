@@ -1,0 +1,41 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from ci import check_stdlib_sources as check
+
+
+class KeyTests(unittest.TestCase):
+    def test_a_key_without_a_heading_is_reported_with_its_place(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            path = root / "stdlib" / "M" / "module.jai"
+            files = {path: "// Docs.\n// Sources: [@code-1, a.jai:2], [@code-99, b.jai:3]\nf :: () {}\n"}
+            problems = check.unknown_keys(files, {"code-1"}, root)
+            self.assertEqual(problems, [f"{Path('stdlib/M/module.jai')}:2: `code-99` has no heading in docs/sources"])
+
+    def test_text_that_is_not_a_sources_comment_is_ignored(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "m.jai"
+            files = {path: 'x :: "Sources: [@nothing, a:1]";\n// Not a citation: [@nothing, a:1]\n'}
+            self.assertEqual(check.unknown_keys(files, set(), Path(d)), [])
+
+    def test_keys_are_the_headings_of_the_catalogue(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "code.md").write_text("# Code\n\n## code-1\n\nurl\n\n## code-2\n")
+            self.assertEqual(check.known_keys(Path(d)), {"code-1", "code-2"})
+
+
+class CoverageTests(unittest.TestCase):
+    def test_declarations_without_a_sources_line_are_counted(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "m.jai").write_text("// Doc.\n// Sources: [@code-1, a:1]\nwith :: () {}\n\n// Doc.\nwithout :: () {}\n\nbare :: () {}\n")
+            rows = [{"symbol": "with", "documented": True, "docs_file": "m.jai", "docs_line": 3},
+                    {"symbol": "without", "documented": True, "docs_file": "m.jai", "docs_line": 6},
+                    {"symbol": "bare", "documented": False, "docs_file": "m.jai", "docs_line": 8}]
+            self.assertEqual([r["symbol"] for r in check.without_sources(rows, root)], ["without", "bare"])
+
+
+if __name__ == "__main__":
+    unittest.main()
