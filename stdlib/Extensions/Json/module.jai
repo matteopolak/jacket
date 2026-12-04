@@ -333,9 +333,9 @@ write_json :: (builder: *String_Builder, value: $T, pretty := false) {
 //     return 0, ""; // an empty source
 // }
 // ```
-Json_Fill :: Pieces.Byte_Fill;
+Json_Fill :: #type (data: *void, buffer: [] u8) -> s64, string;
 
-// A document that arrives in pieces; see [Json_Fill]. `Csv_Source` is the same type.
+// A document that arrives in pieces; see [Json_Fill].
 //
 // ```jai
 // Chunks :: struct {
@@ -359,7 +359,10 @@ Json_Fill :: Pieces.Byte_Fill;
 //     free_json(*values);
 // }
 // ```
-Json_Source :: Pieces.Byte_Source;
+Json_Source :: struct {
+    data: *void;
+    fill: Json_Fill;
+}
 
 // Decodes a `T` from a source in pieces. The pieces are gathered in one buffer (the decoder wants
 // the whole document, and its strings are copied out of it, so the buffer is freed before this
@@ -659,7 +662,6 @@ simd_enabled :: inline () -> bool {
 #import "Compiler";
 #import "Hash_Table";
 #import "Extensions/SIMD";
-Pieces :: #import "internal/byte-source";
 Utf8 :: #import "Extensions/Utf8";
 
 #scope_export
