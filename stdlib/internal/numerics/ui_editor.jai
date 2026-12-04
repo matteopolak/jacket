@@ -908,4 +908,4 @@ append_rgba :: (builder: *String_Builder, color: Vector4) {
     append(builder, "}\n");
 }
 
-Color_Impl :: #import "internal/numerics/color";
+Color_Impl :: #import "Color_Interpolation";
