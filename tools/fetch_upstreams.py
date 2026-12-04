@@ -552,10 +552,28 @@ MODULE_LINKS = (
     ("_modules/SDL3", "isaplane--sdl3-jai"),
 )
 
+# Repositories from the GitHub inventory of public Jai code that are neither listed above nor
+# excluded. Unreviewed and held to --since, like RECENT_REPOSITORIES.
+INVENTORY_REPOSITORIES = ()
+
 DATA = main_checkout()
+DEFAULT_UPSTREAM_ROOT = DATA / "corpus/upstream"
 # Repositories whose newest Jai change may predate --since.
-UNREVIEWED_REPOSITORIES = STAR_REPOSITORIES + RECENT_REPOSITORIES
+UNREVIEWED_REPOSITORIES = STAR_REPOSITORIES + RECENT_REPOSITORIES + INVENTORY_REPOSITORIES
 RECENCY_EXEMPT = DEPENDENCIES + LIBRARIES + STAR_REPOSITORIES
+
+
+def upstream_root() -> Path:
+    """The folder holding one directory per repository (`owner--repo/`): `corpus/upstream` of the
+    main checkout, or the folder named by `JAIC_UPSTREAM_ROOT`.
+
+    ```sh
+    JAIC_UPSTREAM_ROOT=~/jacket-sources/repos/github \\
+        python3 tools/fetch_upstreams.py --only owner/repo
+    ```
+    """
+    value = os.environ.get("JAIC_UPSTREAM_ROOT")
+    return Path(value).resolve() if value else DEFAULT_UPSTREAM_ROOT
 
 
 def git(cache: Path, *args: str) -> str:
@@ -783,7 +801,7 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None) -> dict:
     if source_date < since and repo not in RECENCY_EXEMPT:
         return record | {"selection": "stale-excluded", "file_count": 0}
     blobs = pinned_blobs(cache, repo, revision)
-    destination = DATA / "corpus/upstream" / key
+    destination = upstream_root() / key
 
     refused: list[str] = []
 
@@ -844,8 +862,20 @@ def main() -> None:
         "--only",
         nargs="+",
         metavar="OWNER/REPO",
-        help="fetch just these repositories at their pinned revisions (`_modules` stands for "
-        "the libraries linked there); the manifest is left alone",
+        help="fetch just these repositories (`_modules` stands for the libraries linked there); "
+        "their manifest records are replaced, the others are kept",
+    )
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=1,
+        help="repositories fetched at once (default 1)",
+    )
+    parser.add_argument(
+        "--keep-going",
+        action="store_true",
+        help="print a repository that fails (deleted, private, no Jai change in its last 128 "
+        "commits) and fetch the rest; exit status 1 when any failed",
     )
     args = parser.parse_args()
     since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
@@ -866,17 +896,36 @@ def main() -> None:
         for link, target in MODULE_LINKS:
             if link.split("/")[0].replace("--", "/", 1) in wanted:
                 wanted.add(target.split("/")[0].replace("--", "/", 1))
-    for repo in REPOSITORIES + DEPENDENCIES + LIBRARIES + STAR_REPOSITORIES + RECENT_REPOSITORIES:
-        if wanted is not None and repo not in wanted:
-            continue
-        record = fetch(repo, since, pins.get(repo))
-        projects.append(record)
-        print(
-            f"{repo}: {record['selection']}, {record['file_count']} text files at {record['revision']}",
-            flush=True,
-        )
-    upstream = DATA / "corpus/upstream"
-    for link, target in MODULE_LINKS:
+    selected = [
+        repo
+        for repo in REPOSITORIES + DEPENDENCIES + LIBRARIES + STAR_REPOSITORIES + RECENT_REPOSITORIES + INVENTORY_REPOSITORIES
+        if wanted is None or repo in wanted
+    ]
+
+    def fetch_one(repo: str) -> tuple[str, dict | None, Exception | None]:
+        try:
+            return repo, fetch(repo, since, pins.get(repo)), None
+        except Exception as error:
+            if not args.keep_going:
+                raise
+            return repo, None, error
+
+    failed = []
+    with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+        for repo, record, error in pool.map(fetch_one, selected):
+            if error is not None:
+                failed.append(repo)
+                print(f"{repo}: skipped: {error}", flush=True)
+                continue
+            projects.append(record)
+            print(
+                f"{repo}: {record['selection']}, {record['file_count']} text files at {record['revision']}",
+                flush=True,
+            )
+    upstream = upstream_root()
+    # Module links are relative to the default root; another root holds only its own repositories.
+    links = MODULE_LINKS if upstream == DEFAULT_UPSTREAM_ROOT else ()
+    for link, target in links:
         path = upstream / link
         if wanted is not None and not (
             (upstream / target).exists()
@@ -888,7 +937,10 @@ def main() -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         link_folder(path, upstream / target)
     if wanted is not None:
-        return
+        # Records of the repositories fetched now replace theirs; the rest of the manifest stays.
+        merged = {p["repository"]: p for p in old["projects"]}
+        merged.update({p["repository"]: p for p in projects})
+        projects = list(merged.values())
     temporary = manifest.with_suffix(".json.tmp")
     temporary.write_text(
         json.dumps(
@@ -902,6 +954,9 @@ def main() -> None:
         + "\n"
     )
     temporary.replace(manifest)
+    if failed:
+        print(f"skipped {len(failed)} repositories: {', '.join(failed)}", flush=True)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

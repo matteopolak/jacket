@@ -32,7 +32,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 
-from fetch_upstreams import BINARY_MAGIC, OFFICIAL_MODULE_NAMES, cache_dir, is_forbidden_file, pinned_blobs
+from fetch_upstreams import BINARY_MAGIC, OFFICIAL_MODULE_NAMES, cache_dir, is_forbidden_file, pinned_blobs, upstream_root
 from toolkit.repo import ROOT
 LEVEL = {"none": 0, "low": 1, "medium": 2, "high": 3}
 NATIVE_SUFFIXES = (".c", ".h", ".m", ".mm", ".cpp", ".cc", ".hpp", ".inl")
@@ -349,7 +349,7 @@ def scan_text(path: str, text: str, name: str | None = None) -> list[Finding]:
                 add("foreign-network-library", "high" if build else "medium", number, raw)
             elif ".." in lib or lib.startswith(("/", "~")) or re.match(r"[A-Za-z]:", lib):
                 add("foreign-library-path", "high" if build else "medium", number, raw)
-            elif base not in COMMON_LIBRARIES and not re.sub(r"[\d_-]+$", "", base) in COMMON_LIBRARIES:
+            elif base not in COMMON_LIBRARIES and re.sub(r"[\d_-]+$", "", base) not in COMMON_LIBRARIES:
                 add("foreign-library", "medium", number, raw)
         if LOAD_LIBRARY.search(stripped):
             add("dynamic-load", "high" if build else "medium", number, raw)
@@ -453,15 +453,13 @@ def render(name: str, findings: list[Finding], verbose: bool = False, examples: 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("repositories", nargs="*", help="directory names under the corpus (owner--repo) or owner/repo")
-    parser.add_argument("--root", type=Path, default=None, help="directory holding the repositories (default corpus/upstream of the main checkout)")
+    parser.add_argument("--root", type=Path, default=None, help="directory holding the repositories (default: JAIC_UPSTREAM_ROOT, else corpus/upstream of the main checkout)")
     parser.add_argument("--json", type=Path, help="write findings as JSON")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     root = args.root
     if root is None:
-        from repo_output import main_checkout
-
-        root = main_checkout() / "corpus/upstream"
+        root = upstream_root()
     names = [r.replace("/", "--", 1) for r in args.repositories] or sorted(
         p.name for p in root.iterdir() if p.is_dir() and not p.is_symlink() and not p.name.startswith(("_", "."))
     )

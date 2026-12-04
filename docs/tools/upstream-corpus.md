@@ -9,6 +9,8 @@ Files live in the gitignored `corpus/upstream/`. The committed `corpus/upstreams
 `tools/fetch_upstreams.py` downloads every file of each pinned repository into `corpus/upstream/<owner>--<repo>/`. It never builds or runs a project.
 
 - Existing pins are kept. `--since YYYY-MM-DD` is the recency cutoff for new repositories.
+- `JAIC_UPSTREAM_ROOT=<folder>` writes the repository directories to another folder than `corpus/upstream/` (the path must be absolute or relative to the working directory). Module links are not made under another folder. `scan_upstream.py` reads the same folder.
+- `--only owner/repo ...` fetches just those repositories and replaces their manifest records; the other records stay. `--jobs N` fetches N repositories at once (default 1). `--keep-going` prints each repository that fails (deleted, private, no Jai change in its last 128 commits), fetches the rest and exits 1 at the end.
 - Binaries are never pinned (`is_forbidden_file`, `BINARY_SUFFIXES`, `BINARY_MAGIC`), nor vendored official modules (`vendored_official_module`), `.psd` files, or files over 10 MB (`DEFAULT_MAX_FILE_BYTES`). Everything else is pinned, so data a project reads (images, fonts, puzzle inputs) is in the corpus without a per-repository list.
 - Every file must hash to its object id, so a truncated download fails instead of being pinned.
 - `MODULE_LINKS` symlinks dependencies into consumers' `modules/` and libraries into `corpus/upstream/_modules/` (cases pass `-I ../../_modules`). `SOURCE_PREFIXES` limits a repository to some directories; `MAX_FILE_BYTES` raises the size cap for one repository.
