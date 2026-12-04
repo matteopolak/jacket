@@ -99,6 +99,9 @@ pub(super) fn get_code(cx: &Call, interp: &mut Interp) -> R<Rets> {
     Ok(Rets::one(id as u64))
 }
 
+/// `Procedure_Body_Flags.ALREADY_MODIFIED`.
+const ALREADY_MODIFIED: u64 = 1;
+
 pub(super) fn modify(cx: &Call, interp: &mut Interp) -> R<Rets> {
     let body = records::record_id(cx, interp, cx.arg(1))?;
     let workspace = cx.workspace(0)?;
@@ -114,6 +117,12 @@ pub(super) fn modify(cx: &Call, interp: &mut Interp) -> R<Rets> {
 
     let stmts = c.statements(block)?;
     let (source, _) = c.finish();
+    // The record the metaprogram holds says so as soon as the call returns.
+    let (flags_at, flags_ty) = cx.field(ty, cx.arg(1), "body_flags")?;
+    let flags = cx.number(interp, ty, cx.arg(1), "body_flags")?;
+
+    cx.schema()
+        .write_number(interp, flags_ty, flags_at, flags | ALREADY_MODIFIED)?;
 
     cx.shared
         .borrow_mut()
