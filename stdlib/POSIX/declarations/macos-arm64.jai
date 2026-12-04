@@ -10486,27 +10486,6 @@ sockaddr_storage :: struct {
     __ss_pad2: [112] u8;
 }
 
-// `[XSI]` Message header for recvmsg and sendmsg calls. Used value-result for recvmsg, value only for
-// sendmsg.
-msghdr :: struct {
-    msg_name: *void #align 8; // `[XSI]` optional address
-    msg_namelen: socklen_t; // `[XSI]` size of address
-    msg_iov: *iovec; // `[XSI]` scatter/gather array
-    msg_iovlen: s32; // `[XSI]` # elements in msg_iov
-    msg_control: *void; // `[XSI]` ancillary data, see below
-    msg_controllen: socklen_t; // `[XSI]` ancillary data buffer len
-    msg_flags: s32; // `[XSI]` flags on received message
-}
-
-// Header for ancillary data objects in msg_control buffer. Used for additional information
-// with/about a datagram not expressible by flags. The format is a sequence of message elements
-// headed by cmsghdr structures.
-cmsghdr :: struct {
-    cmsg_len: socklen_t #align 4; // `[XSI]` data byte count, including hdr
-    cmsg_level: s32; // `[XSI]` originating protocol
-    cmsg_type: s32; // `[XSI]` protocol-specific type
-}
-
 // sendfile(2) header/trailer struct
 sf_hdtr :: struct {
     headers: *iovec #align 8; // pointer to an array of header struct iovec's
@@ -23564,20 +23543,6 @@ dt_node :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(sockaddr_storage, "__ss_pad1") == 2);
 #assert(offset_of(sockaddr_storage, "__ss_align") == 8);
 #assert(offset_of(sockaddr_storage, "__ss_pad2") == 16);
-#assert(size_of(msghdr) == 48);
-#assert(align_of(msghdr) == 8);
-#assert(offset_of(msghdr, "msg_name") == 0);
-#assert(offset_of(msghdr, "msg_namelen") == 8);
-#assert(offset_of(msghdr, "msg_iov") == 16);
-#assert(offset_of(msghdr, "msg_iovlen") == 24);
-#assert(offset_of(msghdr, "msg_control") == 32);
-#assert(offset_of(msghdr, "msg_controllen") == 40);
-#assert(offset_of(msghdr, "msg_flags") == 44);
-#assert(size_of(cmsghdr) == 12);
-#assert(align_of(cmsghdr) == 4);
-#assert(offset_of(cmsghdr, "cmsg_len") == 0);
-#assert(offset_of(cmsghdr, "cmsg_level") == 4);
-#assert(offset_of(cmsghdr, "cmsg_type") == 8);
 #assert(size_of(sf_hdtr) == 32);
 #assert(align_of(sf_hdtr) == 8);
 #assert(offset_of(sf_hdtr, "headers") == 0);
