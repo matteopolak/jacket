@@ -86,6 +86,10 @@ Fuzzing and parser fixes.
 - `Bindings_Generator` writes a whole-number float constant with a fraction before its exponent.
 - `Bindings_Generator` keeps the leading underscore of an enum value under `c_enum_integers`, so a macro naming it is not declared twice.
 - `Bindings_Generator` writes a constant once when an enum value and a macro share its name, under `c_enum_integers`.
+- `Bindings_Generator` binds a pointer constant written through casts of casts and wraps a literal a narrower cast cannot hold.
+- `Bindings_Generator` keeps the alignment of a record that opens with an anonymous union and names nested bit-field units apart.
+- `Bindings_Generator` renames a declaration called `Code`, a name no Jai declaration can have.
+- `Windows` declares everything the Windows API headers hold instead of a list of names.
 - `Bindings_Generator` replaces every typedef named `__..._t` by its target, as documented, so `__uint128_t` binds.
 - `Bindings_Generator` binds a flexible array member as a zero-length array instead of a pointer.
 - `Bindings_Generator` gives every over-aligned member of a packed record the record's alignment.
