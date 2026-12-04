@@ -33,6 +33,7 @@ main :: () {
 
         assert(alias_changed && from_alias.pointer_to == *aliased);
         incomplete: B.CType;
+        incomplete.array_element_count = -1;
         incomplete.array_element_type = *fixed;
         nested, nested_changed := B.maybe_convert_fixed_array_type(*incomplete);
 
