@@ -3049,6 +3049,7 @@ XkbLC_BeepOnComposeFail :: 1 << 31;
 XkbLC_AllComposeControls :: 0xc0000000;
 XkbLC_AllControls :: 0xc000001f;
 NULLQUARK :: cast(s32) 0x0;
+NULLSTRING :: cast(*u8) 0x0;
 XrmEnumAllLevels :: 0x0;
 XrmEnumOneLevel :: 1;
 GLX_VERSION_1_1 :: 1;

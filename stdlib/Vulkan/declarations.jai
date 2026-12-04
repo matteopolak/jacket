@@ -15,6 +15,7 @@ vulkan :: #library,system "vulkan"; @native(external)
 // VK_VERSION_1_0 is a preprocessor guard. Do not pass it to API calls.
 VK_VERSION_1_0 :: 1;
 VK_USE_64_BIT_PTR_DEFINES :: 1;
+VK_NULL_HANDLE :: cast(*void) 0x0;
 // Version of this file
 VK_HEADER_VERSION :: 363;
 // Complete version of this file

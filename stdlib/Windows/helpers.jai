@@ -11,13 +11,11 @@ REFIID :: *IID;
 // `OS_Error_Code` is the type of a system error code, so one cannot be mixed up with another integer.
 OS_Error_Code :: #type,isa u32;
 
-// winuser.h: MAKEINTRESOURCEW of the cursor identifiers, and the sentinel window handles.
+// winuser.h: MAKEINTRESOURCEW of the cursor identifiers.
 IDC_ARROW :: cast(*u16) 32512;
 IDC_HAND :: cast(*u16) 32649;
 
 INVALID_HANDLE_VALUE :: cast(HANDLE) -1;
-
-DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 :: cast(DPI_AWARENESS_CONTEXT) -4;
 
 // The HID device interface class, {4D1E55B2-F16F-11CF-88CB-001111000030}.
 GUID_DEVINTERFACE_HID :: GUID.{ 0x4d1e55b2, 0xf16f, 0x11cf, .[0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30] };
