@@ -323,7 +323,8 @@ gm_macro_definition :: (cur: CXCursor) -> *Declaration {
     name := to_string(clang_getCString(spelling));
     for ignored: MACROS_TO_IGNORE if name == ignored return null;
     if ends_with(name, "_H") || ends_with(name, "_H_") || ends_with(name, "_INCLUDED") return null;
-    if name == gm_include_guard(generator, file, cur) return null;
+
+    guard := name == gm_include_guard(generator, file, cur);
 
     canonical := clang_getCanonicalCursor(cur);
     found, existing := GM_Table.table_find(*generator.declarations_by_cursor, canonical);
@@ -338,6 +339,18 @@ gm_macro_definition :: (cur: CXCursor) -> *Declaration {
     if count <= 1 {
         if tokens clang_disposeTokens(generator.translation_unit, tokens, count);
         return null;
+    }
+
+    // A guard is defined with no value or with `1`; a macro that only follows `#ifndef` of its own name has a value.
+    if guard {
+        value_spelling := clang_getTokenSpelling(generator.translation_unit, tokens[1]);
+
+        defer clang_disposeString(value_spelling);
+
+        if count == 2 && to_string(clang_getCString(value_spelling)) == "1" {
+            clang_disposeTokens(generator.translation_unit, tokens, count);
+            return null;
+        }
     }
 
     GM_Sessions.append_owned(session, *generator.tokens_to_free, Token_Info.{ tokens, count });
