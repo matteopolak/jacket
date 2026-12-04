@@ -11,6 +11,42 @@ https://www.youtube.com/watch?v=LZ0GZU7mcwc
 Date: 2026-11-18
 Author: AndreHerman
 
+## chimeces-2026-09-17-learning-from-jonathan-blows-flat-pool
+
+Learning from Jonathan Blow's Flat_Pool.jai virtual memory allocator
+
+https://www.youtube.com/watch?v=IHat13NUqLo
+
+Date: 2026-09-17
+Author: Chimeces
+
+## episode-7-unions-2026-11-24-learning-jai-programming
+
+Learning Jai Programming
+
+https://www.youtube.com/watch?v=WCo58d1ou78
+
+Date: 2026-11-24
+Author: Episode 7 – Unions and Enums
+
+## janpaul123-2021-02-10-jp-plays-jai-twitch-stream-2020
+
+🖥️ JP plays with Jai - Twitch stream - 2020-04-29
+
+https://www.youtube.com/watch?v=lydpAi40x54
+
+Date: 2021-02-10
+Author: JanPaul123
+
+## jblow-2014-10-31-demo-base-language-compile-time-execution
+
+Demo: Base language, compile-time execution
+
+https://www.youtube.com/watch?v=UTqZNujQOlA
+
+Date: 2014-10-31
+Author: Jonathan Blow
+
 ## jblow-2014-11-22-working-dependency-stuff
 
 Working on dependency stuff.
@@ -18,6 +54,24 @@ Working on dependency stuff.
 https://www.youtube.com/watch?v=xYcu3Y5DBIk
 
 Date: 2014-11-22
+Author: Jonathan Blow
+
+## jblow-2015-02-12-demo-run-time-compile-time-type
+
+Demo: Run-Time (and Compile-Time) Type Information
+
+https://www.youtube.com/watch?v=JoNkttD_MUs
+
+Date: 2015-02-12
+Author: Jonathan Blow
+
+## jblow-2015-02-12-q-after-run-time-type-info
+
+Q&A after Run-Time Type Info
+
+https://www.youtube.com/watch?v=LPWXSXKnmqg
+
+Date: 2015-02-12
 Author: Jonathan Blow
 
 ## jblow-2015-04-01-polymorphic-procedures-part-1
@@ -29,6 +83,24 @@ https://www.youtube.com/watch?v=BwqeFrlSpuI
 Date: 2015-04-01
 Author: Jonathan Blow
 
+## jblow-2015-05-06-replacing-printf
+
+Replacing printf
+
+https://www.youtube.com/watch?v=yXhYU74yVfY
+
+Date: 2015-05-06
+Author: Jonathan Blow
+
+## jblow-2015-05-08-replacing-printf-part-2
+
+Replacing printf, part 2
+
+https://www.youtube.com/watch?v=1iuy05XQ4IA
+
+Date: 2015-05-08
+Author: Jonathan Blow
+
 ## jblow-2015-05-08-replacing-printf-part-3
 
 Replacing printf, part 3
@@ -36,6 +108,42 @@ Replacing printf, part 3
 https://www.youtube.com/watch?v=ue5MOTCaqSw
 
 Date: 2015-05-08
+Author: Jonathan Blow
+
+## jblow-2015-05-21-demo-implicit-context
+
+Demo: Implicit Context
+
+https://www.youtube.com/watch?v=ciGQCP6HgqI
+
+Date: 2015-05-21
+Author: Jonathan Blow
+
+## jblow-2015-05-21-q-implicit-context
+
+Q&A, Implicit Context
+
+https://www.youtube.com/watch?v=0KkW_Zo_pDc
+
+Date: 2015-05-21
+Author: Jonathan Blow
+
+## jblow-2015-08-05-demo-bounds-check-here-strings-overloading
+
+Demo: Bounds check, here strings, overloading.
+
+https://www.youtube.com/watch?v=4h-0Sc2jK88
+
+Date: 2015-08-05
+Author: Jonathan Blow
+
+## jblow-2015-09-23-adding-sound-sample-game
+
+Adding sound to a sample game.
+
+https://www.youtube.com/watch?v=SAzlo-baNB0
+
+Date: 2015-09-23
 Author: Jonathan Blow
 
 ## jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm
@@ -54,6 +162,24 @@ Demo: Code Modification
 https://www.youtube.com/watch?v=59lKAlb6cRg
 
 Date: 2016-03-04
+Author: Jonathan Blow
+
+## jblow-2016-03-04-q-code-modification
+
+Q&A: Code Modification
+
+https://www.youtube.com/watch?v=iGiHa3GtQhM
+
+Date: 2016-03-04
+Author: Jonathan Blow
+
+## jblow-2017-01-25-livestream-compiler-refactoring-cleanup
+
+Livestream: Compiler Refactoring, Cleanup
+
+https://www.youtube.com/watch?v=9QE-z0aQheU
+
+Date: 2017-01-25
 Author: Jonathan Blow
 
 ## jblow-2017-01-31-game-engine-programming-console-commands-cool
@@ -83,6 +209,42 @@ https://www.youtube.com/watch?v=SSVHWrYG974
 Date: 2017-06-05
 Author: Jonathan Blow
 
+## jblow-2017-07-21-refactor-text-file-handling
+
+Refactor: Text File Handling
+
+https://www.youtube.com/watch?v=EjgNiaB1TXM
+
+Date: 2017-07-21
+Author: Jonathan Blow
+
+## jblow-2017-10-04-compiler-debugging
+
+Compiler Debugging
+
+https://www.youtube.com/watch?v=hQ8G6Kt2HBs
+
+Date: 2017-10-04
+Author: Jonathan Blow
+
+## jblow-2018-01-06-demo-enum-flags-unions-anonymous-structs
+
+Demo: enum_flags, unions, anonymous structs
+
+https://www.youtube.com/watch?v=8tMq3QZyz8s
+
+Date: 2018-01-06
+Author: Jonathan Blow
+
+## jblow-2018-02-05-compiler-debugging-february-3
+
+Compiler Debugging (February 3)
+
+https://www.youtube.com/watch?v=0wtU-3g6GX4
+
+Date: 2018-02-05
+Author: Jonathan Blow
+
 ## jblow-2018-02-05-super-stream-sunday-launcher-box-2
 
 Super Stream Sunday: Launcher Box 2
@@ -99,6 +261,15 @@ Super Stream Sunday: More Compiler Debugging, Launcher Box 1 (retry)
 https://www.youtube.com/watch?v=z-BShQ92aiw
 
 Date: 2018-02-05
+Author: Jonathan Blow
+
+## jblow-2018-02-13-demo-arguments-after-varargs-array-bool
+
+Demo: Arguments after varargs, array-to-bool, C string ergonomics
+
+https://www.youtube.com/watch?v=mGe5d6dPHAU
+
+Date: 2018-02-13
 Author: Jonathan Blow
 
 ## jblow-2018-05-27-serious-lambda-refactor-part-2
@@ -119,6 +290,42 @@ https://www.youtube.com/watch?v=rJyJSeIROeM
 Date: 2018-05-29
 Author: Jonathan Blow
 
+## jblow-2018-06-06-q-after-compiler-demo-small-features
+
+Q&A after Compiler Demo: Small Features + Improvements
+
+https://www.youtube.com/watch?v=_tLk-JNGD60
+
+Date: 2018-06-06
+Author: Jonathan Blow
+
+## jblow-2018-07-26-game-engine-programming-sound-hud
+
+Game Engine Programming: Sound HUD
+
+https://www.youtube.com/watch?v=6ajukJj5ImI
+
+Date: 2018-07-26
+Author: Jonathan Blow
+
+## jblow-2018-07-29-game-engine-programming-undo-system-improvements
+
+Game Engine Programming: Undo System Improvements 1
+
+https://www.youtube.com/watch?v=6c7PCy9JAAA
+
+Date: 2018-07-29
+Author: Jonathan Blow
+
+## jblow-2018-09-20-game-engine-programming-animation-graph-features
+
+Game Engine Programming: Animation Graph Features
+
+https://www.youtube.com/watch?v=4nXew3l2sfg
+
+Date: 2018-09-20
+Author: Jonathan Blow
+
 ## jblow-2019-04-07-compiler-programming-rant-polymorphic-intrinsics
 
 Compiler Programming: Rant, Polymorphic Intrinsics, Implementing 16 Intrinsics (part 1)
@@ -137,11 +344,29 @@ https://www.youtube.com/watch?v=ndRrSGttlus
 Date: 2019-08-13
 Author: Jonathan Blow
 
+## jblow-2019-08-18-compiler-q-macros-iteration
+
+Compiler Q&A: Macros and Iteration
+
+https://www.youtube.com/watch?v=6qkL_DmHOuo
+
+Date: 2019-08-18
+Author: Jonathan Blow
+
 ## jblow-2019-10-31-livestream-metaprogramming-use-case-command-line
 
 Livestream: Metaprogramming Use Case: Command-Line Argument Parsing, part 2
 
 https://www.youtube.com/watch?v=pgiVrhsGkKY
+
+Date: 2019-10-31
+Author: Jonathan Blow
+
+## jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk
+
+Livestream: Metaprogramming Use Case: Command-Line Argument Parsing
+
+https://www.youtube.com/watch?v=TwqXTf7VfZk
 
 Date: 2019-10-31
 Author: Jonathan Blow
@@ -153,6 +378,15 @@ Programming Discussion: Speed, w/ special guest Sean Barrett
 https://www.youtube.com/watch?v=rq1DRuB9p7w
 
 Date: 2020-04-06
+Author: Jonathan Blow
+
+## jblow-2020-04-13-discussion-puzzle-game-movement-systems-sean
+
+Discussion: Puzzle Game Movement Systems, with Sean Barrett.
+
+https://www.youtube.com/watch?v=_tMb7OS2TOU
+
+Date: 2020-04-13
 Author: Jonathan Blow
 
 ## jblow-2020-11-30-making-big-change-without-breaking-program
@@ -173,11 +407,29 @@ https://www.youtube.com/watch?v=Wp9XD5FKZ2c
 Date: 2020-12-06
 Author: Jonathan Blow
 
+## jblow-2023-05-09-improving-invaders
+
+Improving Invaders (part 1)
+
+https://www.youtube.com/watch?v=As5XL0C4rR4
+
+Date: 2023-05-09
+Author: Jonathan Blow
+
 ## jblow-2023-05-15-treemap-viewer-part-3
 
 Treemap Viewer, part 3
 
 https://www.youtube.com/watch?v=DN6kY5iH8ys
+
+Date: 2023-05-15
+Author: Jonathan Blow
+
+## jblow-2023-05-15-treemap-viewer-part-4
+
+Treemap Viewer, part 4
+
+https://www.youtube.com/watch?v=Djr-u5rxXXU
 
 Date: 2023-05-15
 Author: Jonathan Blow
@@ -218,6 +470,15 @@ https://www.youtube.com/watch?v=u7twMK0W9Bg
 Date: 2019-01-29
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe
+
+Compiler bug fixin'
+
+https://www.youtube.com/watch?v=yO6vyTKXBoE
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2019-01-29-compiler-debugging-simplification-5
 
 Compiler Debugging and Simplification (5)
@@ -232,6 +493,24 @@ Author: UNOFFICIAL Jonathan Blow stream archive
 Compiler Debugging and Simplification #programming #gamedev (1)
 
 https://www.youtube.com/watch?v=EJXXbgNfsc0
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2019-01-29-compiler-demo
+
+Compiler Demo
+
+https://www.youtube.com/watch?v=mEXk8gnX2u0
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2019-01-29-compiler-programming-3
+
+Compiler Programming (3)
+
+https://www.youtube.com/watch?v=alHdjXnaECw
 
 Date: 2019-01-29
 Author: UNOFFICIAL Jonathan Blow stream archive
@@ -254,6 +533,42 @@ https://www.youtube.com/watch?v=sRafcBpkH0o
 Date: 2019-01-29
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2019-01-29-compiler-programming-game-code-cleanup-no
+
+Compiler Programming: Game Code Cleanup (no camera today)
+
+https://www.youtube.com/watch?v=AioxhBrA6rs
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2019-01-29-compiler-programming-making-single-file
+
+Compiler programming: Making a single-file publishable piece of code
+
+https://www.youtube.com/watch?v=_epMAV0Ku9k
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2019-01-29-compiler-programming-more-polymorphism-cleanup
+
+Compiler Programming: More polymorphism cleanup work. #programming #gamedev (2)
+
+https://www.youtube.com/watch?v=9MDGVqOeVIE
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2019-01-29-compiler-programming-reducing-dependencies
+
+Compiler programming: Reducing dependencies.
+
+https://www.youtube.com/watch?v=aOemlL7eL-I
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2019-01-29-compiler-programming-splitting-atom-table-remove
 
 Compiler programming: Splitting the Atom Table to remove contention.
@@ -268,6 +583,15 @@ Author: UNOFFICIAL Jonathan Blow stream archive
 Compiler Programming: Tired Stream, just looking at polymorphism and thinking about what to do. (2)
 
 https://www.youtube.com/watch?v=FtlRerAJkrA
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2019-01-29-compiler-progress-report-demo
+
+Compiler Progress Report + Demo
+
+https://www.youtube.com/watch?v=DAZ2naafvB4
 
 Date: 2019-01-29
 Author: UNOFFICIAL Jonathan Blow stream archive
@@ -308,6 +632,15 @@ https://www.youtube.com/watch?v=fC8HXRFmS2I
 Date: 2019-01-29
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2019-01-29-game-engine-programming-animation-stuff
+
+Game Engine Programming Animation Stuff
+
+https://www.youtube.com/watch?v=LPN1uQoyNFU
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2019-01-29-happy-fun-compiler-bug-time
 
 Happy Fun Compiler Bug Time
@@ -344,6 +677,15 @@ https://www.youtube.com/watch?v=aNgqmK0i3iM
 Date: 2019-01-29
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2019-01-29-short-pre-workday-livestream-custom-link
+
+Short pre workday livestream custom link command message
+
+https://www.youtube.com/watch?v=8C7zHWchkxo
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1
 
 Super Stream Sunday: Compiler Debugging (1)
@@ -358,6 +700,15 @@ Author: UNOFFICIAL Jonathan Blow stream archive
 Super Stream Sunday: Compiler Debugging (2)
 
 https://www.youtube.com/watch?v=dKqujbVGvFM
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2019-01-29-super-stream-sunday-launcher-box
+
+Super Stream Sunday: Launcher Box
+
+https://www.youtube.com/watch?v=FduMy4UB9yA
 
 Date: 2019-01-29
 Author: UNOFFICIAL Jonathan Blow stream archive
@@ -452,6 +803,15 @@ https://www.youtube.com/watch?v=D6ajlE5J5aE
 Date: 2019-09-04
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2019-09-04-compiler-pro-gramming-important-safety-features
+
+Compiler Pro Gramming: Important Safety Features
+
+https://www.youtube.com/watch?v=2aUs-F13kf8
+
+Date: 2019-09-04
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs
 
 Compiler Pro Gramming
@@ -466,6 +826,15 @@ Author: UNOFFICIAL Jonathan Blow stream archive
 Compiler Programming: Intrinsics for memcpy, memset, memcmp
 
 https://www.youtube.com/watch?v=vP-LLj8Q6xA
+
+Date: 2019-09-04
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2019-09-04-compiler-programming-over-hotel-wifi-well
+
+Compiler Programming over hotel wifi... we'll see how it goes.
+
+https://www.youtube.com/watch?v=IZu2p8d2Tbg
 
 Date: 2019-09-04
 Author: UNOFFICIAL Jonathan Blow stream archive
@@ -497,6 +866,24 @@ https://www.youtube.com/watch?v=ZonHa8xvGw8
 Date: 2019-09-04
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2019-09-04-prematurely-optimizing-left-pad-js
+
+Prematurely optimizing left pad js
+
+https://www.youtube.com/watch?v=H9ie6ZfurO0
+
+Date: 2019-09-04
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2019-09-04-super-jetlagged-compiler-programming-intrinsic
+
+Super Jetlagged Compiler Programming: Intrinsic for compare and swap.
+
+https://www.youtube.com/watch?v=keZ6yyVMYL4
+
+Date: 2019-09-04
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2019-09-04-working-that-compiler-stuff-3
 
 Working on that compiler stuff. (3)
@@ -511,6 +898,24 @@ Author: UNOFFICIAL Jonathan Blow stream archive
 Compiler Programming: Better Error Messages inside Macros take 2
 
 https://www.youtube.com/watch?v=IUIGvN_XeKg
+
+Date: 2019-10-01
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go
+
+Compiler Programming: Better Error Messages inside Macros
+
+https://www.youtube.com/watch?v=aMqgFrx98Go
+
+Date: 2019-10-01
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2019-10-01-csi-compiler-source-improvement
+
+CSI: Compiler Source Improvement
+
+https://www.youtube.com/watch?v=uhdcC9c-0rw
 
 Date: 2019-10-01
 Author: UNOFFICIAL Jonathan Blow stream archive
@@ -531,6 +936,15 @@ Metaprogramming stuff. (2)
 https://www.youtube.com/watch?v=c0y6oym1U_Y
 
 Date: 2020-01-07
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2020-01-08-evening-compiler-improvement
+
+Evening Compiler Improvement
+
+https://www.youtube.com/watch?v=Gb_jDNZNidQ
+
+Date: 2020-01-08
 Author: UNOFFICIAL Jonathan Blow stream archive
 
 ## jblow-stream-2020-01-08-programming-compiler-stuff
@@ -601,6 +1015,15 @@ Author: UNOFFICIAL Jonathan Blow stream archive
 Compiler: Let's Fixing Bugs found by Beta Users! (2)
 
 https://www.youtube.com/watch?v=-SWtkNCsm4A
+
+Date: 2020-07-23
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4
+
+Compiler: Let's Fixing Bugs found by Beta Users! (1)
+
+https://www.youtube.com/watch?v=KUeMXJ1HB-4
 
 Date: 2020-07-23
 Author: UNOFFICIAL Jonathan Blow stream archive
@@ -740,6 +1163,24 @@ https://www.youtube.com/watch?v=pQSgbvlC0KY
 Date: 2020-12-04
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2020-12-04-fix-game-improve-compiler-libraries
+
+Fix Game + Improve Compiler Libraries
+
+https://www.youtube.com/watch?v=yA3vSWWUdh8
+
+Date: 2020-12-04
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2020-12-04-programming-getting-compiler-ready-next
+
+Programming, getting the compiler ready for the next beta.
+
+https://www.youtube.com/watch?v=4jo6L16j7c4
+
+Date: 2020-12-04
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2021-03-21-compiler-attacc-bacc-end-2
 
 Compiler: Attacc the Bacc End (2)
@@ -754,6 +1195,33 @@ Author: UNOFFICIAL Jonathan Blow stream archive
 Compiler: Attacc the Bacc End (6)
 
 https://www.youtube.com/watch?v=KhEgYheYkHY
+
+Date: 2021-03-21
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2021-03-21-compiler-programming
+
+Compiler Programming
+
+https://www.youtube.com/watch?v=y1iH90Q6AS0
+
+Date: 2021-03-21
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2021-03-21-compiler-programming-polymorphisthmus-2
+
+Compiler Programming: Polymorphisthmus (2)
+
+https://www.youtube.com/watch?v=NVq2f-UQHrE
+
+Date: 2021-03-21
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2021-03-21-lets-documenting-about-memory-management
+
+Let's Documenting about Memory Management for Compiler and also What Else?
+
+https://www.youtube.com/watch?v=4O5DT1TEDYQ
 
 Date: 2021-03-21
 Author: UNOFFICIAL Jonathan Blow stream archive
@@ -803,6 +1271,24 @@ https://www.youtube.com/watch?v=mM1FmeUwBTQ
 Date: 2021-03-22
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one
+
+Finest Worksong, Exhuming McCarthy, Strange, The One I Love, Lightnin' Hopkins...
+
+https://www.youtube.com/watch?v=6caP-hXX0tU
+
+Date: 2021-03-22
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2021-03-22-making-gains
+
+Making Gains.
+
+https://www.youtube.com/watch?v=-jUlUKPlIEw
+
+Date: 2021-03-22
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2021-03-22-metaprogram-stuff
 
 Metaprogram Stuff
@@ -839,6 +1325,60 @@ https://www.youtube.com/watch?v=x7bFnakoE5A
 Date: 2021-03-29
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2021-05-15-bugsnax-from-mailbag
+
+Bugsnax from the Mailbag
+
+https://www.youtube.com/watch?v=Hc54pB7IXak
+
+Date: 2021-05-15
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2021-07-02-making-thing
+
+Making The Thing
+
+https://www.youtube.com/watch?v=1vzyU37VKFc
+
+Date: 2021-07-02
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2021-07-21-discussion-about-notes
+
+Discussion about Notes
+
+https://www.youtube.com/watch?v=Eq3PZi-12oE
+
+Date: 2021-07-21
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2021-07-30-harvey-dent-can-we-trust-him
+
+Harvey Dent, can we trust him? (8)
+
+https://www.youtube.com/watch?v=0dnr6IbeGZE
+
+Date: 2021-07-30
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2021-07-31-harvey-dent-can-we-trust-him
+
+Harvey Dent, can we trust him? (9)
+
+https://www.youtube.com/watch?v=EmulLcXt9hE
+
+Date: 2021-07-31
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2021-08-26-juicing-2
+
+Juicing... (2)
+
+https://www.youtube.com/watch?v=QIaVIYaxTbA
+
+Date: 2021-08-26
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2021-10-05-compiler-go-brrrrrrrr
 
 Compiler go brrrrrrrr
@@ -857,6 +1397,15 @@ https://www.youtube.com/watch?v=ud6pEI8fkII
 Date: 2021-11-01
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2021-11-01-delivering-value-people-also-tea
+
+Delivering Value to the People (also tea)
+
+https://www.youtube.com/watch?v=4ETyCHgU9qA
+
+Date: 2021-11-01
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer
 
 High Bitrate Pro Compiler Streamer
@@ -864,6 +1413,24 @@ High Bitrate Pro Compiler Streamer
 https://www.youtube.com/watch?v=Qi2leGzE2NI
 
 Date: 2021-11-15
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2021-11-21-changing-laws-universe
+
+Changing the laws of the universe.
+
+https://www.youtube.com/watch?v=6n5OiGuBm2U
+
+Date: 2021-11-21
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2021-11-22-if-jackass
+
+#if JACKASS
+
+https://www.youtube.com/watch?v=JTF41bSQmuE
+
+Date: 2021-11-22
 Author: UNOFFICIAL Jonathan Blow stream archive
 
 ## jblow-stream-2021-11-25-compiler-work-sorry-fake-news-marathon
@@ -875,6 +1442,78 @@ https://www.youtube.com/watch?v=juXdhS_erNQ
 Date: 2021-11-25
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2022-01-01-making-value-people
+
+Making Value for the People
+
+https://www.youtube.com/watch?v=BdpCscUNxo4
+
+Date: 2022-01-01
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2022-01-10-delivering-value-people
+
+Delivering Value to the People
+
+https://www.youtube.com/watch?v=SVYTvxGA1Yo
+
+Date: 2022-01-10
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2022-01-22-hoax-compiler-ez-sadge
+
+Hoax Compiler EZ Sadge
+
+https://www.youtube.com/watch?v=_1t38MSu7i0
+
+Date: 2022-01-22
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2022-02-24-compilermas
+
+Compilermas
+
+https://www.youtube.com/watch?v=HZZzZuvPGcc
+
+Date: 2022-02-24
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2022-03-12-ui-situation
+
+UI Situation
+
+https://www.youtube.com/watch?v=2TR3N6KxurQ
+
+Date: 2022-03-12
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2022-03-13-ui-situation
+
+UI Situation
+
+https://www.youtube.com/watch?v=Aw6P0qYyZE0
+
+Date: 2022-03-13
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2022-05-07-late-night-apollo-time
+
+Late Night Apollo Time
+
+https://www.youtube.com/watch?v=FjJDyIxIC5U
+
+Date: 2022-05-07
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2022-07-11-bananas-resurrection
+
+Bananas: Resurrection
+
+https://www.youtube.com/watch?v=LSN9QSaKg34
+
+Date: 2022-07-11
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2022-07-13-gnarly-hard-compiler-debugging
 
 Gnarly Hard Compiler Debugging
@@ -884,6 +1523,42 @@ https://www.youtube.com/watch?v=bXQ5HTCvLu8
 Date: 2022-07-13
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club
+
+Late Night Hotep Jesus Fan Club
+
+https://www.youtube.com/watch?v=B2JBxlOxezc
+
+Date: 2022-07-16
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2022-07-18-line-must-be-drawn-here
+
+The line must be drawn HERE!
+
+https://www.youtube.com/watch?v=30z_kF-sCP8
+
+Date: 2022-07-18
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2022-07-28-pressing-keys-computer-keyboard
+
+Pressing keys on computer keyboard.
+
+https://www.youtube.com/watch?v=LnWkZB7_Vbk
+
+Date: 2022-07-28
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2022-07-31-value-go-brrrrrrr
+
+Value go brrrrrrr
+
+https://www.youtube.com/watch?v=4MBXWFfGYpo
+
+Date: 2022-07-31
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2022-08-12-grindy-compiler-backend-cleanup
 
 Grindy Compiler Backend Cleanup
@@ -891,6 +1566,24 @@ Grindy Compiler Backend Cleanup
 https://www.youtube.com/watch?v=3GlpyYpWaTk
 
 Date: 2022-08-12
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2022-09-11-compiler-ez-claps
+
+Compiler EZ Claps
+
+https://www.youtube.com/watch?v=TWIlpYoRlPo
+
+Date: 2022-09-11
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2022-11-01-delivering-value-people
+
+Delivering Value to the People
+
+https://www.youtube.com/watch?v=3GxLxfmMOc0
+
+Date: 2022-11-01
 Author: UNOFFICIAL Jonathan Blow stream archive
 
 ## jblow-stream-2023-01-30-compiler-situation
@@ -929,11 +1622,38 @@ https://www.youtube.com/watch?v=PZHDDFcrzWk
 Date: 2023-06-13
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2023-06-28-programming-language-user-q
+
+Programming Language Beta User Q&A
+
+https://www.youtube.com/watch?v=tNTrc-DG9ug
+
+Date: 2023-06-28
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid
+
+Blowing Off Steam By Working On Stupid Stuff.
+
+https://www.youtube.com/watch?v=0JNYCWXvl3Y
+
+Date: 2023-07-06
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2023-07-12-fix-compiler-bug-then-ship
 
 Fix compiler bug, then ship beta, then start weekend project.
 
 https://www.youtube.com/watch?v=ZSkc-BG0aV4
+
+Date: 2023-07-12
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2023-07-12-treemap-viewer-part-3
+
+Treemap Viewer, part 3
+
+https://www.youtube.com/watch?v=KR8ugIMaGUc
 
 Date: 2023-07-12
 Author: UNOFFICIAL Jonathan Blow stream archive
@@ -945,6 +1665,24 @@ Compiler Situation
 https://www.youtube.com/watch?v=9RN4Q6mt8iA
 
 Date: 2023-07-20
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2023-07-21-quality-craftsmanship
+
+Quality Craftsmanship
+
+https://www.youtube.com/watch?v=Sj12afDCKFc
+
+Date: 2023-07-21
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2023-07-27-weekend-project-lexer
+
+Weekend Project: Lexer (part 1)
+
+https://www.youtube.com/watch?v=pYqbb3Urs3U
+
+Date: 2023-07-27
 Author: UNOFFICIAL Jonathan Blow stream archive
 
 ## jblow-stream-2023-08-21-compiler
@@ -974,6 +1712,15 @@ https://www.youtube.com/watch?v=K5874b09sVY
 Date: 2023-09-01
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2023-09-07-late-night-tired-sokoban-error-log
+
+Late Night Tired Sokoban Error Log Reduction
+
+https://www.youtube.com/watch?v=7EewJ3jrsbE
+
+Date: 2023-09-07
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2023-09-13-compiler-gun-ice-cream-cleaning
 
 Compiler and Gun and Ice Cream Cleaning
@@ -981,6 +1728,60 @@ Compiler and Gun and Ice Cream Cleaning
 https://www.youtube.com/watch?v=NxmOVZCAXX4
 
 Date: 2023-09-13
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2023-09-17-delivering-value-people
+
+Delivering Value to The People
+
+https://www.youtube.com/watch?v=Q9LCmfgJFZ4
+
+Date: 2023-09-17
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2023-10-22-delivering-value-people
+
+Delivering Value to the People
+
+https://www.youtube.com/watch?v=L0FnsN9k0-o
+
+Date: 2023-10-22
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2023-12-18-game-n-compiler
+
+Game 'n' Compiler
+
+https://www.youtube.com/watch?v=dC9uD8LzInk
+
+Date: 2023-12-18
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2023-12-29-small-amount-compiler-followed-by-buff
+
+Small amount of Compiler, followed by Buff Boy VR Gaming
+
+https://www.youtube.com/watch?v=P4WyOgN3XOo
+
+Date: 2023-12-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2024-11-06-compiler-q-september-2024
+
+Compiler Q&A, September 2024
+
+https://www.youtube.com/watch?v=FljsIkD3f3I
+
+Date: 2024-11-06
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2025-02-07-drilling-holes-ocean
+
+Drilling Holes in the Ocean
+
+https://www.youtube.com/watch?v=Ovan3HbYuW8
+
+Date: 2025-02-07
 Author: UNOFFICIAL Jonathan Blow stream archive
 
 ## jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal
@@ -1010,6 +1811,15 @@ https://www.youtube.com/watch?v=F3d2JnadRso
 Date: 2025-02-23
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2025-02-24-christmas-compiler-cleanup-club
+
+Christmas Compiler Cleanup Club
+
+https://www.youtube.com/watch?v=qbuINVcm8Bc
+
+Date: 2025-02-24
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature
 
 Compiler Work: Cool inline assembly feature...
@@ -1026,6 +1836,51 @@ Compiler Work: Cool inline assembly feature...
 https://www.youtube.com/watch?v=_buMXq9AKfg
 
 Date: 2025-02-25
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2025-03-19-macrodata-refinement
+
+Macrodata Refinement
+
+https://www.youtube.com/watch?v=0CU_f43ETD8
+
+Date: 2025-03-19
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand
+
+You are educated stupid and cannot understand the TimeCube.
+
+https://www.youtube.com/watch?v=6vFPXpgMpl8
+
+Date: 2025-03-26
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2025-03-28-late-night-overhead-map-club
+
+Late Night Overhead Map Club
+
+https://www.youtube.com/watch?v=1_xdU-aa8m4
+
+Date: 2025-03-28
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2025-03-30-fighting-microsoft-so-i-can-tell
+
+Fighting Microsoft so I can tell if a player pressed A.
+
+https://www.youtube.com/watch?v=ONMSW1XvuVU
+
+Date: 2025-03-30
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2025-04-06-delivering-value-playtesters
+
+Delivering Value To the Playtesters
+
+https://www.youtube.com/watch?v=CfjvpKKMarI
+
+Date: 2025-04-06
 Author: UNOFFICIAL Jonathan Blow stream archive
 
 ## jblow-stream-2025-05-03-gaming-now-compiler-later
@@ -1046,6 +1901,33 @@ https://www.youtube.com/watch?v=KY8v1dtzImA
 Date: 2025-07-14
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2025-07-28-sometimes-you-just-got-set-up
+
+Sometimes you just got to set up all the teleporters....
+
+https://www.youtube.com/watch?v=94sArpRYf3Y
+
+Date: 2025-07-28
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2025-11-27-fast-travel
+
+Fast Travel
+
+https://www.youtube.com/watch?v=3vk4-6YxGLg
+
+Date: 2025-11-27
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2026-03-21-compiler-bit-then-game-debugging
+
+Compiler for a bit, then game debugging...
+
+https://www.youtube.com/watch?v=AtR48jdAATE
+
+Date: 2026-03-21
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2026-06-19-compilerrrrr
 
 Compilerrrrr
@@ -1053,6 +1935,60 @@ Compilerrrrr
 https://www.youtube.com/watch?v=1FNpy6l7YR8
 
 Date: 2026-06-19
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-chaos-can-we-kill-him
+
+Chaos, can we kill him?
+
+https://www.youtube.com/watch?v=Qut2Wt1wBcY
+
+Date: unknown
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-cutting-down-trees
+
+Cutting down trees.
+
+https://www.youtube.com/watch?v=B8LP7c-EaJw
+
+Date: unknown
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-delivering-value-people
+
+Delivering Value to The People
+
+https://www.youtube.com/watch?v=2a0LbqdZzd4
+
+Date: unknown
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-modern-c
+
+Modern C++
+
+https://www.youtube.com/watch?v=HkVSTjWZXIU
+
+Date: unknown
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-rescuing-sidney-coleman-from-purgatory-3
+
+Rescuing Sidney Coleman from Purgatory (3)
+
+https://www.youtube.com/watch?v=2jKN7SZDR6U
+
+Date: unknown
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-value
+
+Value.
+
+https://www.youtube.com/watch?v=-RgLfd4PuuM
+
+Date: unknown
 Author: UNOFFICIAL Jonathan Blow stream archive
 
 ## karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live
@@ -1063,6 +1999,24 @@ https://www.youtube.com/watch?v=Qx2-2IZVIN4
 
 Date: 2025-08-04
 Author: Karl Zylinski
+
+## lambdaconf-2025-07-09-jonathan-blow-jai-demo-design-explanation
+
+Jonathan Blow - Jai Demo and Design Explanation (KEYNOTE) - Updated
+
+https://www.youtube.com/watch?v=IdpD5QIVOKQ
+
+Date: 2025-07-09
+Author: LambdaConf
+
+## nwcpp-northwest-c-2024-10-22-productive-programming-jai-programming-language
+
+Productive Programming with the JAI Programming Language
+
+https://www.youtube.com/watch?v=bsxFnOMKkgE
+
+Date: 2024-10-22
+Author: NWCPP - Northwest C++ Users Group
 
 ## onelivesleft-2021-12-05-advent-code-2021-day-5-jai
 
@@ -1100,6 +2054,15 @@ https://www.youtube.com/watch?v=thihT0x7THE
 Date: 2026-05-14
 Author: Raphael Luba
 
+## raphael-luba-2026-06-17-jai-compiler-bug-smashing-party
+
+Jai compiler bug smashing party! 🐞🔨
+
+https://www.youtube.com/watch?v=jXx1k-AXAEs
+
+Date: 2026-06-17
+Author: Raphael Luba
+
 ## steven-mccauley-2026-11-23-learning-jai-programming-episode-6
 
 Learning Jai Programming – Episode 6 | Structs, Pointers, Linked Lists & #as
@@ -1109,6 +2072,24 @@ https://www.youtube.com/watch?v=PSJO-tM05eU
 Date: 2026-11-23
 Author: Steven McCauley
 
+## steven-mccauley-2026-11-25-learning-jai-programming-episode-9
+
+Learning Jai Programming– Episode 9 | Loops, Reflection & Type Information
+
+https://www.youtube.com/watch?v=zyq7kNx3SbQ
+
+Date: 2026-11-25
+Author: Steven McCauley
+
+## the-audio-programmer-2023-04-17-chowdsp-coding-livestream-9-jai-real
+
+ChowDSP Coding LIvestream #9 (Jai and Real-Time Contexts)
+
+https://www.youtube.com/watch?v=5lMzqgrzOpw
+
+Date: 2023-04-17
+Author: The Audio Programmer
+
 ## understanding-types-time-2026-11-20-learning-jai-programming-episode-4
 
 Learning Jai Programming – Episode 4
@@ -1117,6 +2098,15 @@ https://www.youtube.com/watch?v=BFSemTDX9Go
 
 Date: 2026-11-20
 Author: Understanding Types & Time in Jai
+
+## unofficial-abner-coimbre-2019-01-11-4-jai-wednesday-tagging-your-code
+
+4. Jai Wednesday - Tagging Your Code
+
+https://www.youtube.com/watch?v=poAKh6c3GYI
+
+Date: 2019-01-11
+Author: UNOFFICIAL Abner Coimbre
 
 ## valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai
 
@@ -1154,6 +2144,15 @@ https://www.youtube.com/watch?v=4Jv2zjoTvWk
 Date: 2025-01-19
 Author: Valigo
 
+## valigo-2025-02-02-jai-metaprogramming-detecting-implicit
+
+Jai metaprogramming - detecting implicit dereferences
+
+https://www.youtube.com/watch?v=_7CYiaOyzUo
+
+Date: 2025-02-02
+Author: Valigo
+
 ## valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming
 
 Jai programming - hunting bugs in my gaming tooling [live 2025-02-02]
@@ -1161,6 +2160,15 @@ Jai programming - hunting bugs in my gaming tooling [live 2025-02-02]
 https://www.youtube.com/watch?v=6NlSkpkCct0
 
 Date: 2025-02-03
+Author: Valigo
+
+## valigo-2025-02-27-opengl-loader-library-jai-from-scratch
+
+OpenGL loader library for Jai from scratch part 11? [live 2025-02-26]
+
+https://www.youtube.com/watch?v=vBa6wKvzsYo
+
+Date: 2025-02-27
 Author: Valigo
 
 ## valigo-2025-10-15-test-runner-from-scratch-advanced
@@ -1190,6 +2198,24 @@ https://www.youtube.com/watch?v=9k8m5KSc_yE
 Date: 2025-10-22
 Author: Valigo
 
+## valigo-2025-10-25-native-desktop-programming-immediate-mode-ui
+
+Native desktop programming with immediate mode UI with Jai on Linux
+
+https://www.youtube.com/watch?v=_zT7FfgDCSI
+
+Date: 2025-10-25
+Author: Valigo
+
+## valigo-2025-10-26-native-desktop-programming-immediate-mode-ui
+
+Native desktop programming with immediate mode UI with Jai on Linux LIVE
+
+https://www.youtube.com/watch?v=CsJQfy5llU8
+
+Date: 2025-10-26
+Author: Valigo
+
 ## valigo-2025-10-27-native-desktop-programming-immediate-mode-ui
 
 Native desktop programming with immediate mode UI with Jai on Linux LIVE
@@ -1197,6 +2223,24 @@ Native desktop programming with immediate mode UI with Jai on Linux LIVE
 https://www.youtube.com/watch?v=goMRxCarlbg
 
 Date: 2025-10-27
+Author: Valigo
+
+## valigo-2025-11-05-systems-programming-linux-jai-test-runner
+
+Systems programming On Linux with Jai, test runner edition
+
+https://www.youtube.com/watch?v=Y_FArSsm5OU
+
+Date: 2025-11-05
+Author: Valigo
+
+## valigo-2025-11-19-integrating-more-opengl-live-jai-programming
+
+Integrating more OpenGL - live Jai programming
+
+https://www.youtube.com/watch?v=uuQE4qBPPNw
+
+Date: 2025-11-19
 Author: Valigo
 
 ## valigo-2025-11-23-opengl-work-will-continue-until-morale
