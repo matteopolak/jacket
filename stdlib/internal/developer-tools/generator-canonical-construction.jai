@@ -987,6 +987,9 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         if clang_isDeclaration(child.kind) == 0 continue;
         if child.kind == .CXXAccessSpecifier continue;
 
+        // A static data member lives outside the record, so it adds no field to the layout.
+        if kind == .STRUCT && child.kind == .VarDecl continue;
+
         child_types_only := only_structs && kind == .NAMESPACE;
         errors_before := session.model_errors;
         child_declaration := create_declaration(child, cur, child_types_only);
