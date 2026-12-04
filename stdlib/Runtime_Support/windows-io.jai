@@ -11,7 +11,7 @@ c_write :: (fd: s32, data: *u8, count: u64) -> s64 #no_context {
     if fd == 2 identifier = Win.STD_ERROR_HANDLE;
     else if fd != 1 return -1;
 
-    handle := Win.GetStdHandle(identifier);
+    handle := GetStdHandle(identifier);
     if !handle || handle == Win.INVALID_HANDLE_VALUE return -1;
 
     mode: u32;
@@ -21,7 +21,7 @@ c_write :: (fd: s32, data: *u8, count: u64) -> s64 #no_context {
     if chunk > 0x7fffffff chunk = 0x7fffffff;
 
     written: u32;
-    if Win.WriteFile(handle, data, cast(u32) chunk, *written, null) == 0 return -1;
+    if WriteFile(handle, data, cast(u32) chunk, *written, null) == 0 return -1;
 
     return cast(s64) written;
 }
@@ -34,8 +34,11 @@ windows_debug_break :: () #no_context {
 Win :: #import "internal/bindings/windows-api";
 Utf16 :: #import "internal/runtime/utf16-stream";
 
-// Not in the generated bindings.
+// Declared here, not taken from the generated bindings, so each carries the note the linter reads
+// to see standard output being written.
 kernel32 :: #system_library "kernel32"; @native(external)
+GetStdHandle :: (identifier: u32) -> Win.HANDLE #foreign kernel32; @ReturnsStandardHandle
+WriteFile :: (handle: Win.HANDLE, buffer: *void, count: u32, written: *u32, overlapped: *void) -> Win.BOOL #foreign kernel32; @WritesOutput(0)
 WriteConsoleW :: (hConsoleOutput: Win.HANDLE, lpBuffer: *u16, nNumberOfCharsToWrite: u32, lpNumberOfCharsWritten: *u32, lpReserved: *void) -> Win.BOOL #foreign kernel32; @WritesOutput(0)
 
 // The character each standard stream has half written, for stdout and stderr.
