@@ -275,5 +275,104 @@
         "sha256": "d3e60643cb2fc1e4c0dd5c207e138ce65967791bc33a2999b63c0f551183370c"
       }
     }
+  },
+  "debian_sysroot": {
+    "repository": "debian/bookworm",
+    "revision": "libc6-dev 2.36-9+deb12u14, linux-libc-dev 6.1.176-1",
+    "sysroots": {
+      "x64": {
+        "packages": [
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_amd64.deb",
+            "sha256": "0218fc2befcd784c1b0c6292c0a137ce89fad054efaa579ad083bee0f2c01aae"
+          },
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_amd64.deb",
+            "sha256": "8bb258735b9dffbb111da778ebdd024750878e435ffd9dfcadcb6762ede6b4cf"
+          }
+        ]
+      },
+      "x86": {
+        "packages": [
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_i386.deb",
+            "sha256": "c02c0adacabf53b8f34364940c7c4fe5aedaf921765e915742cc31ffc7a9d1ad"
+          },
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_i386.deb",
+            "sha256": "94b68e46c4df2da33b443c0f1f3ec74691e71ff54b053f0a6198d7b62d159c5e"
+          }
+        ]
+      },
+      "arm": {
+        "packages": [
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_armhf.deb",
+            "sha256": "ca9486dc7f2dfb25c61c0c93d561c01f8abdf9866bd4c157f0ccd518295bbbb7"
+          },
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_armhf.deb",
+            "sha256": "5641c2f8c252bacc210abb9456deb4344357ccf32ca5821cb8ffe3a9a193a1fb"
+          }
+        ]
+      },
+      "arm64": {
+        "packages": [
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_arm64.deb",
+            "sha256": "8bc395bf2ee9939f1a6ae395f974cffdcf541d98f99adfe89ce7e4bef36d159e"
+          },
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_arm64.deb",
+            "sha256": "eeca5ec13bed7206f8171fab9a48e84119dcc20cc79557f104628447a524ad10"
+          }
+        ]
+      },
+      "powerpc64": {
+        "packages": [
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_ppc64el.deb",
+            "sha256": "b3d02b91ed9548cd527c3e56d05e25ef8593a77342f5e8c4969f79e12d7146be"
+          },
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_ppc64el.deb",
+            "sha256": "922e8933bd4a86ac0ecb3ee191a176ba7a312eca7778f294d66fbefc331a7f25"
+          }
+        ]
+      },
+      "s390x": {
+        "packages": [
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_s390x.deb",
+            "sha256": "6f128e522bcd58281fcdb1c57952549ef818ebf22375ca2608126c01b3313607"
+          },
+          {
+            "url": "https://snapshot.debian.org/archive/debian/20261201T000000Z/pool/main/l/linux/linux-libc-dev_6.1.176-1_s390x.deb",
+            "sha256": "9c45d132e8c476ba50bfd5a34e17464ded3aa9b002fd873c1be1e3428a1c6bce"
+          }
+        ]
+      }
+    },
+    "usage": "The C library and kernel headers of a glibc system, one folder per CPU; the headers the Linux POSIX bindings are generated from",
+    "license": [
+      "usr/share/doc/libc6-dev/copyright",
+      "usr/share/doc/linux-libc-dev/copyright"
+    ]
+  },
+  "android_ndk": {
+    "repository": "https://developer.android.com/ndk/downloads",
+    "revision": "r27c",
+    "archive": {
+      "url": "https://dl.google.com/android/repository/android-ndk-r27c-linux.zip",
+      "sha256": "59c2f6dc96743b5daf5d1626684640b20a6bd2b1d85b13156b90333741bad5cc",
+      "root": "android-ndk-r27c"
+    },
+    "sysroot": "toolchains/llvm/prebuilt/linux-x86_64/sysroot",
+    "native_app_glue": "sources/android/native_app_glue",
+    "usage": "The Bionic and kernel headers of the NDK sysroot, with the native app glue; the headers the Android bindings are generated from. Only the sysroot's usr/include and the glue are read",
+    "license": [
+      "NOTICE",
+      "NOTICE.toolchain"
+    ]
   }
 }
