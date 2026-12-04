@@ -723,7 +723,15 @@ pub(super) fn normalize_paths(
                 Some(end) if line[..end].contains('\\') => {
                     format!("{}{}", jacket_config::to_slash(&line[..end]), &line[end..])
                 }
-                _ => line.to_string(),
+                _ => match frame_path(line) {
+                    Some((start, end)) => format!(
+                        "{}{}{}",
+                        &line[..start],
+                        jacket_config::to_slash(&line[start..end]),
+                        &line[end..]
+                    ),
+                    None => line.to_string(),
+                },
             }
         })
         .collect::<Vec<_>>()
@@ -769,6 +777,22 @@ fn location_end(line: &str) -> Option<usize> {
         .find(|&(i, c)| c == ':' && line[i + 1..].starts_with(|d: char| d.is_ascii_digit()))?
         .0;
     (end > 0 && !line[..end].contains(' ')).then_some(end)
+}
+
+/// The path of a call stack frame (`    `name` at path:line`) as the byte range in `line`; `None` when
+/// the line is not a frame.
+fn frame_path(line: &str) -> Option<(usize, usize)> {
+    if !line.starts_with("    `") {
+        return None;
+    }
+
+    let start = line.find("` at ")? + "` at ".len();
+    let end = start + line[start..].rfind(':')?;
+
+    line[end + 1..]
+        .chars()
+        .all(|c| c.is_ascii_digit())
+        .then_some((start, end))
 }
 
 /// The folders compile-fail output names as `$STDLIB` and `$ROOT`.
@@ -908,6 +932,22 @@ mod tests {
                 &[]
             ),
             "../fixtures/clash.proto:3:15: error: a\\b\nnote: C:\\x 1:2\n"
+        );
+    }
+
+    #[test]
+    fn call_stack_frames_name_their_file_with_forward_slashes() {
+        let text = "note: call stack (innermost first):\n    `at` at ..\\..\\a.jai:186\n    `b` at C:\\x\\c.jai:7\n    `c: a\\b` text\n";
+
+        assert_eq!(
+            normalize_paths(
+                text,
+                Path::new("C:\\r\\t"),
+                Path::new("C:\\s"),
+                Path::new("C:\\r"),
+                &[]
+            ),
+            "note: call stack (innermost first):\n    `at` at ../../a.jai:186\n    `b` at C:/x/c.jai:7\n    `c: a\\b` text\n"
         );
     }
 
