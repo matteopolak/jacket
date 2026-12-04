@@ -233,32 +233,60 @@ impl Compiler {
 
     /// The names a `for` declares, as the hints that make the loop read as the full
     /// `for value: T, index: s64: xs`: after a written name, its type; before the iterated
-    /// expression `at`, the names and types of what is not written.
-    pub(crate) fn ide_note_loop_hints(&mut self, for_: &ast::For, at: Span, types: [TypeId; 2]) {
+    /// expression `at`, the names and types of what is not written. `names` are the spans
+    /// of the written names; a type is `None` when the loop declares no such name.
+    pub(crate) fn ide_note_loop_hints(
+        &mut self,
+        names: [Option<Span>; 2],
+        at: Span,
+        types: [Option<TypeId>; 2],
+    ) {
         if self.ed.sketching() || !self.ide_wants_file(at.file) {
             return;
         }
 
         let [value, index] = types;
-        let hints: Vec<(u32, LoopHint)> = match (for_.it, for_.index) {
-            (None, None) => vec![(
-                at.start,
-                LoopHint {
-                    parts: vec![(Some("it"), value), (Some("it_index"), index)],
-                    before: true,
-                },
-            )],
-            (Some(it), None) => vec![(
-                it.span.end,
-                LoopHint {
-                    parts: vec![(None, value), (Some("it_index"), index)],
-                    before: false,
-                },
-            )],
-            (it, Some(ix)) => it
-                .map(|it| (it.span.end, LoopHint::typed(value)))
+        let implicit = |name, ty: Option<TypeId>| ty.map(|ty| (Some(name), ty));
+        let hints: Vec<(u32, LoopHint)> = match names {
+            [None, None] => {
+                let parts: Vec<_> = [implicit("it", value), implicit("it_index", index)]
+                    .into_iter()
+                    .flatten()
+                    .collect();
+
+                (!parts.is_empty())
+                    .then_some((
+                        at.start,
+                        LoopHint {
+                            parts,
+                            before: true,
+                        },
+                    ))
+                    .into_iter()
+                    .collect()
+            }
+            [Some(it), None] => value
+                .map(|value| {
+                    let parts = [Some((None, value)), implicit("it_index", index)]
+                        .into_iter()
+                        .flatten()
+                        .collect();
+
+                    (
+                        it.end,
+                        LoopHint {
+                            parts,
+                            before: false,
+                        },
+                    )
+                })
                 .into_iter()
-                .chain([(ix.span.end, LoopHint::typed(index))])
+                .collect(),
+            [it, Some(ix)] => it
+                .zip(value)
+                .map(|(it, value)| (it.end, LoopHint::typed(value)))
+                .into_iter()
+                .chain(index.map(|index| (ix.end, LoopHint::typed(index))))
                 .collect(),
         };
         let Some(ide) = self.ed.facts_mut() else {

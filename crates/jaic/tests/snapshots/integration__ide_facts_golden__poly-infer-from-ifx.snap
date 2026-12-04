@@ -300,7 +300,7 @@ tests/compiler/regressions/poly-infer-from-ifx.jai:745..784 Some(P(assert@stdlib
 tests/compiler/regressions/poly-infer-from-ifx.jai:894..986 Some(P(combine@tests/compiler/regressions/poly-infer-from-ifx.jai:142))
 tests/compiler/regressions/poly-infer-from-ifx.jai:993..1030 Some(P(assert@stdlib/internal/basic/scalar.jai))
 ## for_expansions (0)
-## implicit_loop_names (0)
+## loop_hints (0)
 ## ainfo (72)
 tests/compiler/regressions/poly-infer-from-ifx.jai:1000..1017 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
 tests/compiler/regressions/poly-infer-from-ifx.jai:1000..1029 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }

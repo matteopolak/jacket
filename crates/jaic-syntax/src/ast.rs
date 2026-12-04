@@ -939,6 +939,11 @@ pub struct For {
 }
 
 impl For {
+    /// Where the loop writes its iterator and index names.
+    pub fn name_spans(&self) -> [Option<Span>; 2] {
+        [self.it.map(|i| i.span), self.index.map(|i| i.span)]
+    }
+
     /// Whether either loop name is declared in the macro caller's scope.
     pub fn declares_in_caller(&self) -> bool {
         self.backticks.contains(&true)

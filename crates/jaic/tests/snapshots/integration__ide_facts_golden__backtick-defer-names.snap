@@ -108,7 +108,7 @@ tests/compiler/regressions/backtick-defer-names.jai:238..250 Some(P(open_thing@t
 tests/compiler/regressions/backtick-defer-names.jai:284..323 Some(P(assert@stdlib/internal/basic/scalar.jai))
 tests/compiler/regressions/backtick-defer-names.jai:329..342 Some(P(print@stdlib/internal/basic/scalar.jai#2))
 ## for_expansions (0)
-## implicit_loop_names (0)
+## loop_hints (0)
 ## ainfo (14)
 tests/compiler/regressions/backtick-defer-names.jai:116..124 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
 tests/compiler/regressions/backtick-defer-names.jai:127..128 AInfo { iv: Interval { lo: 5, hi: 5 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }

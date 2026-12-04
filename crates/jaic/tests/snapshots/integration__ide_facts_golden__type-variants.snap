@@ -99,7 +99,7 @@ E(value@examples/type-variants/main.jai:105)
 examples/type-variants/main.jai:245..291 Some(P(exit@stdlib/internal/basic/filesystem.jai))
 examples/type-variants/main.jai:275..289 Some(P(consume@examples/type-variants/main.jai:104))
 ## for_expansions (0)
-## implicit_loop_names (0)
+## loop_hints (0)
 ## ainfo (15)
 examples/type-variants/main.jai:140..155 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
 examples/type-variants/main.jai:150..155 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: Some(E(value@examples/type-variants/main.jai:105)) }

@@ -279,6 +279,134 @@ fn inlay_hints_read_loops_as_fully_written() {
     assert_eq!(loops.len(), want.len(), "{loops:?}");
 }
 
+fn loop_type_hints(text: &str) -> Vec<(Position, String, bool)> {
+    let mut s = session();
+
+    s.open(uri(), 1, text.into()).unwrap();
+    let hints = s.inlay_hints(&uri(), everything(text)).unwrap();
+
+    hints
+        .iter()
+        .filter(|h| h.kind == Some(InlayHintKind::Type))
+        .map(|h| (h.position, h.label.clone(), h.padding_right))
+        .collect()
+}
+
+fn assert_loop_hints(text: &str, want: &[(Position, &str, bool)]) {
+    let hints = loop_type_hints(text);
+
+    for (position, label, padded) in want {
+        assert!(
+            hints.contains(&(*position, label.to_string(), *padded)),
+            "missing {label} in {hints:?}"
+        );
+    }
+
+    assert_eq!(hints.len(), want.len(), "{hints:?}");
+}
+
+#[test]
+fn inlay_hints_read_named_iterator_loops_as_fully_written() {
+    const LOOPS: &str = "utf8 :: (text: string, body: Code, flags: For_Flags) #expand {\n\
+        \x20   `it_index : s64 = 0;\n\
+        \x20   while `it_index < text.count {\n\
+        \x20       `it : u32 = text[`it_index];\n\
+        \x20       #insert body;\n\
+        \x20       `it_index += 1;\n\
+        \x20   }\n\
+        }\n\
+        main :: () {\n\
+        \x20   for :utf8 \"hello\" { }\n\
+        \x20   for :utf8 c, i: \"hello\" { }\n\
+        }\n";
+
+    assert_loop_hints(
+        LOOPS,
+        &[
+            (
+                at_nth(LOOPS, "\"hello\" { }", 0, 0),
+                "it: u32, it_index: s64:",
+                true,
+            ),
+            (at_nth(LOOPS, "c,", 0, 1), ": u32", false),
+            (at_nth(LOOPS, "i:", 0, 1), ": s64", false),
+        ],
+    );
+}
+
+#[test]
+fn inlay_hints_read_a_structs_own_for_expansion_as_fully_written() {
+    const LOOPS: &str = "Bag :: struct { items: [2] string; }\n\
+        for_expansion :: (bag: *Bag, body: Code, flags: For_Flags) #expand {\n\
+        \x20   i : s64 = 0;\n\
+        \x20   while i < 2 {\n\
+        \x20       `it : string = bag.items[i];\n\
+        \x20       `it_index : s64 = i;\n\
+        \x20       #insert body;\n\
+        \x20       i += 1;\n\
+        \x20   }\n\
+        }\n\
+        main :: () {\n\
+        \x20   bag: Bag;\n\
+        \x20   for value, key: bag { }\n\
+        \x20   for bag { }\n\
+        }\n";
+
+    assert_loop_hints(
+        LOOPS,
+        &[
+            (at_nth(LOOPS, "value", 0, 5), ": string", false),
+            (at_nth(LOOPS, "key", 0, 3), ": s64", false),
+            (
+                at_nth(LOOPS, "bag { }\n}", 0, 0),
+                "it: string, it_index: s64:",
+                true,
+            ),
+        ],
+    );
+}
+
+#[test]
+fn inlay_hints_name_only_what_an_iterator_macro_declares() {
+    const LOOPS: &str = "only_it :: (n: s64, body: Code, flags: For_Flags) #expand {\n\
+        \x20   i : s64 = 0;\n\
+        \x20   while i < n {\n\
+        \x20       `it : u8 = 1;\n\
+        \x20       #insert body;\n\
+        \x20       i += 1;\n\
+        \x20   }\n\
+        }\n\
+        main :: () {\n\
+        \x20   for :only_it 3 { }\n\
+        \x20   for :only_it v: 3 { }\n\
+        }\n";
+
+    assert_loop_hints(
+        LOOPS,
+        &[
+            (at_nth(LOOPS, "3 { }\n    for", 0, 0), "it: u8:", true),
+            (at_nth(LOOPS, "v:", 0, 1), ": u8", false),
+        ],
+    );
+}
+
+#[test]
+fn inlay_hints_skip_iterator_loops_whose_macro_declares_no_it() {
+    const LOOPS: &str = "pairs :: (n: s64, body: Code, flags: For_Flags) #expand {\n\
+        \x20   i : s64 = 0;\n\
+        \x20   while i < n {\n\
+        \x20       `hello : s64 = i * 10;\n\
+        \x20       #insert body;\n\
+        \x20       i += 1;\n\
+        \x20   }\n\
+        }\n\
+        main :: () {\n\
+        \x20   for :pairs 3 { print(\"%\", hello); }\n\
+        }\n";
+
+    assert_loop_hints(LOOPS, &[]);
+}
+
 #[test]
 fn inlay_hints_skip_loop_types_that_instances_disagree_on() {
     const LOOPS: &str = "each :: (xs: [] $T) {\n\
