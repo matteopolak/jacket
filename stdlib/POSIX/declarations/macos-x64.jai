@@ -3400,7 +3400,7 @@ CRF_NOMEMBERD :: 0x00000001;
 CRF_MAC_ENFORCE :: 0x00000002;
 XUCRED_VERSION :: 0x0;
 NOCRED :: cast(*ucred) 0x0;
-FSCRED :: cast(*ucred) -1;
+FSCRED :: cast,trunc(*ucred) -1;
 SIDL :: 1;
 SRUN :: 2;
 SSLEEP :: 3;
@@ -4349,7 +4349,7 @@ LC_NUMERIC_MASK :: 1 << 4;
 LC_TIME_MASK :: 1 << 5;
 _LC_NUM_MASK :: 6;
 _LC_LAST_MASK :: 1 << (_LC_NUM_MASK - 1);
-LC_GLOBAL_LOCALE :: cast(*_xlocale) -1;
+LC_GLOBAL_LOCALE :: cast,trunc(*_xlocale) -1;
 LC_ALL :: 0x0;
 LC_COLLATE :: 1;
 LC_CTYPE :: 2;
@@ -6786,7 +6786,7 @@ VOUCHER_MACH_MSG_API_VERSION :: 20140205;
 // const VOUCHER_MACH_MSG_STATE_UNCHANGED
 //
 // discussion Constant indicating no state change occurred.
-VOUCHER_MACH_MSG_STATE_UNCHANGED :: cast(*voucher_mach_msg_state_s) ~0x0;
+VOUCHER_MACH_MSG_STATE_UNCHANGED :: cast,trunc(*voucher_mach_msg_state_s) ~0x0;
 KDBG_CLASS_MASK :: 0xff000000;
 KDBG_CLASS_OFFSET :: 24;
 KDBG_CLASS_MAX :: 0xff;
