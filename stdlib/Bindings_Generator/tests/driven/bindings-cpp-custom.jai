@@ -13,7 +13,9 @@ invalid_names: bool;
 errors: s64;
 
 visit :: (declaration: *B.Declaration, parent: *B.Declaration) -> B.Declaration_Visit_Result {
-    if declaration.kind == .STRUCT declaration.output_name = "Custom_Record";
+    // A function with an invalid name is skipped from the bindings with a warning and fails the bridge. The name of a
+    // record cannot be left out, so it fails the bindings.
+    if declaration.kind == .STRUCT declaration.output_name = ifx invalid_names then "invalid-record-name" else "Custom_Record";
     if parent && parent.kind == .STRUCT declaration.output_name = "number";
 
     if declaration.kind == .FUNCTION {

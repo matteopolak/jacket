@@ -13,8 +13,10 @@ capture_error :: (_text: string, _data: *void, info: Log_Info) {
     if info.common_flags & .ERROR errors += 1;
 }
 
+// A function that cannot be written is skipped with a warning, so a record without a type is what makes the
+// run fail. It logs three errors: two for the type emissions and one for the record.
 invalidate :: (decl: *B.Declaration, _parent: *B.Declaration) -> B.Declaration_Visit_Result {
-    if decl.kind == .FUNCTION decl.type = null;
+    if decl.kind == .STRUCT decl.type = null;
     return .STOP;
 }
 
@@ -102,7 +104,7 @@ main :: () {
     preserved, preserved_ok := read_entire_file(path);
 
     defer free(preserved);
-    assert(errors == 2 && preserved_ok && preserved == "existing output");
+    assert(errors == 3 && preserved_ok && preserved == "existing output");
     // Represented VARIADIC alone is accepted; never call this mutated native ABI.
     variadic_path := output_path("developer-tools-custom-variadic-generated.jai");
 
@@ -116,7 +118,7 @@ main :: () {
     variadic, variadic_ok := read_entire_file(variadic_path);
 
     defer free(variadic);
-    assert(errors == 2 && variadic_ok && contains(variadic, "..Any"));
+    assert(errors == 3 && variadic_ok && contains(variadic, "..Any"));
     assert(contains(variadic, "sample_apply ::") && contains(variadic, "callback_apply ::"));
     print("ok\n");
 }
