@@ -123,6 +123,10 @@ Type_Info_Procedure :: struct {
 Enum_Type_Flags :: enum_flags u16 {
     // The members are bit flags (`enum_flags`).
     FLAGS :: 0x1;
+    // The enum was declared `#complete`: a `switch` over it must name every member.
+    COMPLETE :: 0x2;
+    // The enum was declared `#specified`: every member has the value it was written with.
+    SPECIFIED :: 0x4;
 }
 
 // An enum type. `names[i]` has the value `values[i]`.
