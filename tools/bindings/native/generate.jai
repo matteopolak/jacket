@@ -39,6 +39,8 @@ Module :: struct {
     omit: [] string;
     // Names to leave out by prefix.
     omit_prefixes: [] string;
+    // Functions and macros from a header whose path holds one of these are left out, for headers that another module owns.
+    omit_paths: [] string;
     // The headers are in the macOS SDK, which the `sdk` pin names.
     host_sdk: bool;
     // Headers whose path holds one of these are bound although they are system headers, as the umbrella header's own.
@@ -229,8 +231,9 @@ MODULES :: Module.[
         name = "POSIX_macos",
         host_sdk = true,
         omit_bitfield_helpers = true,
+        omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h"],
         renames = .[.["stat", "stat_t"], .["sigaction", "sigaction_t"], .["wait", "wait_t"], .["__stdinp", "stdin"], .["__stdoutp", "stdout"], .["__stderrp", "stderr"]],
-        omit = .["free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit"],
+        omit = .["kevent64", "kevent64_s", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit"],
         bound_paths = .["/usr/include/"],
         headers = .["@sdk/usr/include/stdlib.h", "@sdk/usr/include/stdio.h", "@sdk/usr/include/string.h", "@sdk/usr/include/strings.h", "@sdk/usr/include/unistd.h", "@sdk/usr/include/fcntl.h", "@sdk/usr/include/sys/stat.h", "@sdk/usr/include/sys/types.h", "@sdk/usr/include/sys/mman.h", "@sdk/usr/include/dirent.h", "@sdk/usr/include/signal.h", "@sdk/usr/include/pthread.h", "@sdk/usr/include/dlfcn.h", "@sdk/usr/include/errno.h", "@sdk/usr/include/time.h", "@sdk/usr/include/sys/time.h", "@sdk/usr/include/sys/socket.h", "@sdk/usr/include/netinet/in.h", "@sdk/usr/include/netinet/tcp.h", "@sdk/usr/include/arpa/inet.h", "@sdk/usr/include/netdb.h", "@sdk/usr/include/poll.h", "@sdk/usr/include/sys/select.h", "@sdk/usr/include/sys/wait.h", "@sdk/usr/include/sys/resource.h", "@sdk/usr/include/sys/ioctl.h", "@sdk/usr/include/termios.h", "@sdk/usr/include/sys/event.h", "@sdk/usr/include/sys/sysctl.h", "@sdk/usr/include/sys/uio.h", "@sdk/usr/include/sys/un.h", "@sdk/usr/include/semaphore.h", "@sdk/usr/include/spawn.h", "@sdk/usr/include/sched.h", "@sdk/usr/include/locale.h", "@sdk/usr/include/wchar.h", "@sdk/usr/include/ctype.h", "@sdk/usr/include/setjmp.h", "@sdk/usr/include/sys/syscall.h", "@sdk/usr/include/sys/attr.h", "@sdk/usr/include/sys/utsname.h", "@sdk/usr/include/sys/param.h", "@sdk/usr/include/libgen.h", "@sdk/usr/include/glob.h", "@sdk/usr/include/fnmatch.h", "@sdk/usr/include/ifaddrs.h", "@sdk/usr/include/net/if.h", "@sdk/usr/include/sys/mount.h", "@sdk/usr/include/sys/statvfs.h", "@sdk/usr/include/utime.h", "@sdk/usr/include/wordexp.h", "@sdk/usr/include/regex.h", "@sdk/usr/include/fts.h", "@sdk/usr/include/sys/file.h", "@sdk/usr/include/sys/ttycom.h", "@sdk/usr/include/sys/fcntl.h", "@sdk/usr/include/sys/signal.h", "@sdk/usr/include/sys/clonefile.h", "@sdk/usr/include/copyfile.h", "@sdk/usr/include/sys/proc_info.h", "@sdk/usr/include/libproc.h", "@sdk/usr/include/mach/mach.h", "@sdk/usr/include/mach/mach_time.h", "@sdk/usr/include/sys/kdebug.h", "@sdk/usr/include/sys/random.h", "@sdk/usr/include/sys/sem.h", "@sdk/usr/include/sys/shm.h", "@sdk/usr/include/sys/msg.h", "@sdk/usr/include/sys/ipc.h", "@sdk/usr/include/sys/lock.h", "@sdk/usr/include/sys/sockio.h", "@sdk/usr/include/net/route.h", "@sdk/usr/include/netinet/ip.h", "@sdk/usr/include/netinet/udp.h", "@sdk/usr/include/netinet/ip_icmp.h", "@sdk/usr/include/netinet/in_systm.h", "@sdk/usr/include/netinet/ip6.h", "@sdk/usr/include/sys/cdefs.h", "@sdk/usr/include/sys/timeb.h", "@sdk/usr/include/sys/times.h", "@sdk/usr/include/pwd.h", "@sdk/usr/include/grp.h", "@sdk/usr/include/langinfo.h", "@sdk/usr/include/iconv.h", "@sdk/usr/include/inttypes.h", "@sdk/usr/include/stdint.h", "@sdk/usr/include/stddef.h", "@sdk/usr/include/limits.h", "@sdk/usr/include/float.h", "@sdk/usr/include/math.h", "@sdk/usr/include/complex.h", "@sdk/usr/include/fenv.h", "@sdk/usr/include/assert.h", "@sdk/usr/include/getopt.h", "@sdk/usr/include/monetary.h", "@sdk/usr/include/nl_types.h", "@sdk/usr/include/paths.h", "@sdk/usr/include/pthread/pthread_spis.h", "@sdk/usr/include/pthread/qos.h", "@sdk/usr/include/os/lock.h", "@sdk/usr/include/libkern/OSAtomic.h", "@sdk/usr/include/malloc/malloc.h", "@sdk/usr/include/sys/disk.h", "@sdk/usr/include/sys/vnode.h", "@sdk/usr/include/sys/acl.h", "@sdk/usr/include/sys/xattr.h", "@sdk/usr/include/sys/vm.h", "@sdk/usr/include/sys/queue.h", "@sdk/usr/include/sys/reboot.h", "@sdk/usr/include/sys/ptrace.h", "@sdk/usr/include/sys/utfconv.h", "@sdk/usr/include/sys/dtrace.h", "@sdk/usr/include/xlocale.h", "@sdk/usr/include/uuid/uuid.h", "@sdk/usr/include/utmpx.h", "@sdk/usr/include/syslog.h", "@sdk/usr/include/ulimit.h", "@sdk/usr/include/tzfile.h", "@sdk/usr/include/search.h", "@sdk/usr/include/stringlist.h", "@sdk/usr/include/err.h", "@sdk/usr/include/sysexits.h", "@sdk/usr/include/ar.h", "@sdk/usr/include/aio.h", "@sdk/usr/include/tar.h", "@sdk/usr/include/cpio.h", "@sdk/usr/include/fmtmsg.h", "@sdk/usr/include/ftw.h", "@sdk/usr/include/sys/ucred.h"],
         library = "libc",
@@ -517,9 +520,26 @@ omitted_by_prefix :: (module: *Module, name: string) -> bool {
     return false;
 }
 
+// Whether the module leaves `decl` out because the header it is from belongs to another module.
+omitted_by_path :: (module: *Module, decl: *B.Declaration) -> bool {
+    if !module.omit_paths.count || !decl.location.file return false;
+    if decl.kind != .FUNCTION && decl.kind != .MACRO_DEFINITION return false;
+
+    location := B.to_string(decl.location);
+
+    for module.omit_paths if contains(location, it) return true;
+
+    return false;
+}
+
 visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
     state := cast(*Visit_State) data;
     if !parent && (array_find(state.module.omit, decl.name) || omitted_by_prefix(state.module, decl.name)) {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return .STOP;
+    }
+
+    if !parent && omitted_by_path(state.module, decl) {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return .STOP;
     }

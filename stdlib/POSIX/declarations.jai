@@ -3677,3 +3677,5 @@ set_errno :: inline (value: OS_Error_Code) #no_context {
 #if OS == .MACOS && CPU == .X64 {
     #load "declarations/macos-x64.jai";
 }
+
+#load "helpers.jai";
