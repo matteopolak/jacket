@@ -13,21 +13,6 @@ Editors mark every place an error points to, docs code is coloured by what each 
 - The HTML coverage report has a file tree, coloured source, a compact gutter and jumps between missed blocks.
 - `jacket test --coverage` records which tests ran each line, natively and with `--interp`.
 
-### Breaking changes
-
-| Was | Now |
-| --- | --- |
-| `xxHash` `native_XXH32`, `native_XXH64` | `XXH32`, `XXH64`, as the header names them |
-| `stb_image_resize` `flags` arguments take an enum | they take `s32`, as in the header |
-| `lz4` binds the v1.9 headers | it binds v1.10.0, the version the release ships |
-| `GL` `GLsync` is `u64` | a pointer, as in the header |
-| `Windows` `BOOL` is an enum, `DWORD` arguments are `s32` | `BOOL` is `s32` and `DWORD` arguments are `u32`, as in the headers |
-| `ImGui` hand-written declarations and names | generated from `imgui.h`, with `Cond`, `WindowFlags` and the other enums named without the `ImGui` prefix |
-| `POSIX` macOS declarations hand-picked | generated from SDK headers; `sigaction_t` has no `sa_sigaction` |
-
-- Removed the `telemetry3` module.
-- Removed the `Generate_C_Header`, `Minimal_Metaprogram`, `Performance_Report`, `Rewrite`, `SIMD` (not `Extensions/SIMD`), `nvtt` and `pl_mpeg` modules.
-
 ### Fixes
 
 #### jacket test
@@ -72,6 +57,8 @@ Constant addresses, values returned from macros, and pointers to returned proced
 Fuzzing and parser fixes.
 
 - Doc comments end with a `Sources:` line naming public code that uses the declaration, listed in `docs/sources`.
+- `Linux` no longer redeclares what `POSIX` binds (`epoll_*`, `inotify_*`, `EPOLL*`, `IN_*`, `RWF_*`), so a program importing both can call `epoll_create1`.
+- A program importing `Socket` and `POSIX` sees one `sockaddr`, `sockaddr_in` and `in_addr` on Linux, macOS and Android.
 - Every stdlib module is fuzzed nightly unless `tools/fuzz/targets.json` skips it, and stored cases replay in CI.
 - Hooks fuzz Json, Csv, Http, WebSocket, Tls certificates, Archive, Regex and Gltf with round trips and reader comparisons.
 - `Regex.group` and `Regex.span` return no group for a huge index instead of failing a bounds check.
