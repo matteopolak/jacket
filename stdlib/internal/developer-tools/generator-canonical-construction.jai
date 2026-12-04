@@ -901,6 +901,10 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
             declaration.bit_offset_in_parent = clang_Cursor_getOffsetOfField(cur);
             declaration.field_alignment = declaration.type.alignment;
             if clang_Cursor_isBitField(cur) != 0 declaration.bitfield_width = clang_getFieldDeclBitWidth(cur);
+
+            // A flexible array member is a zero-length array after the record's other fields.
+            type := declaration.type;
+            if type.array_element_type && type.array_element_count < 0 && !type.array_element_count_expression type.array_element_count = 0;
         }
 
         if cur.kind == .EnumConstantDecl {
