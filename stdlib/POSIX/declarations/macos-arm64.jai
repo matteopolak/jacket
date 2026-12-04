@@ -25202,15 +25202,6 @@ TCPCI :: enum_flags u32 {
     TCPCI_FLAG_REORDERING_DETECTED :: FLAG_REORDERING_DETECTED;
 }
 
-NO :: enum u32 {
-    RECOVERY :: cast(u32) (3); // Non recoverable errors, FORMERR, REFUSED, NOTIMP
-    NO_RECOVERY :: RECOVERY;
-    DATA :: cast(u32) (4); // Valid name, no data record of requested type
-    NO_DATA :: DATA;
-    ADDRESS :: cast(u32) (DATA); // no address, look for MX record
-    NO_ADDRESS :: ADDRESS;
-}
-
 EAI :: enum u32 {
     ADDRFAMILY :: cast(u32) (1); // address family for hostname not supported
     EAI_ADDRFAMILY :: ADDRFAMILY;

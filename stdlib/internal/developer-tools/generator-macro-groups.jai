@@ -84,11 +84,18 @@ gr_macro_from_listed_header :: (declaration: *Declaration, options: *Generate_Bi
 }
 
 // The name up to and including its first `_`, or an empty string for a name that has no such prefix: a leading
-// `_` marks a name the header keeps for itself.
+// `_` marks a name the header keeps for itself, and `NO_` and `NOT_` say what is absent, so the macros under them
+// are not one family (and an enum called `NO` would take the name of a constant other modules declare).
 gr_macro_prefix :: (name: string) -> string {
     if name.count < 4 || name[0] == #char "_" return "";
 
-    for 1..name.count - 2 if name[it] == #char "_" return GR_String.slice(name, 0, it + 1);
+    for 1..name.count - 2 if name[it] == #char "_" {
+        prefix := GR_String.slice(name, 0, it + 1);
+
+        if prefix == "NO_" || prefix == "NOT_" return "";
+
+        return prefix;
+    }
 
     return "";
 }

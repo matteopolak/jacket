@@ -13,6 +13,9 @@
 #define LONE_VALUE 7
 #define TWO_A 1
 #define TWO_B 2
+#define NO_DATA 4
+#define NO_ADDRESS 5
+#define NO_RECOVERY 3
 #define _HIDDEN_A 1
 #define _HIDDEN_B 2
 #define _HIDDEN_C 4

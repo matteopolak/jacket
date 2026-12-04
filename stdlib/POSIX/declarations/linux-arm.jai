@@ -21295,17 +21295,6 @@ TCPI :: enum_flags u32 {
     TCPI_OPT_SYN_DATA :: OPT_SYN_DATA;
 }
 
-// Non recoverable errors, FORMERR, REFUSED,
-// 				   NOTIMP.
-NO :: enum u32 {
-    RECOVERY :: cast(u32) (3);
-    NO_RECOVERY :: RECOVERY;
-    DATA :: cast(u32) (4);
-    NO_DATA :: DATA;
-    ADDRESS :: cast(u32) (DATA); // No address, look for MX record.
-    NO_ADDRESS :: ADDRESS;
-}
-
 AI :: enum_flags u32 {
     PASSIVE :: cast(u32) (0x0001); // Socket address is intended for `bind'.
     AI_PASSIVE :: PASSIVE;

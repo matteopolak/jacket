@@ -1,7 +1,8 @@
 // test: only(.LINUX,.MACOS)
 // With `infer_macro_enums`, related integer macros are written as an enum beside their constants, as `enum_flags` when
-// their values are bits to combine; a lone macro, a pair of macros and a name starting with `_` form no group. With
-// `bit_enums_are_flags`, a C enum of bits is `enum_flags` and an enum counting up is not.
+// their values are bits to combine; a lone macro, a pair of macros, a name starting with `_` and a prefix that
+// negates (`NO_`, `NOT_`) form no group. With `bit_enums_are_flags`, a C enum of bits is `enum_flags` and an enum
+// counting up is not.
 #import "Basic";
 #import "String";
 B :: #import "Bindings_Generator";
@@ -29,6 +30,8 @@ main :: () {
     assert(contains(text, "MODE :: enum u32 {"), "a count is an enum");
     assert(!contains(text, "LONE :: enum"), "a lone macro forms no enum");
     assert(!contains(text, "TWO :: enum"), "two macros form no enum");
+    assert(contains(text, "\nNO_DATA :: "), "a macro under a negating prefix stays a constant");
+    assert(!contains(text, "NO :: enum"), "a negating prefix forms no group");
     assert(!contains(text, "HIDDEN :: enum"), "a name starting with an underscore forms no group");
     assert(contains(text, "Level :: enum_flags"), "a C enum of bits is flags");
     assert(contains(text, "Step :: enum "), "a C enum that counts is not flags");
