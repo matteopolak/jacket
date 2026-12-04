@@ -2,6 +2,8 @@
 //
 // Start it with `SDL_Init`, make a window with `SDL_CreateWindow`, read events with `SDL_PollEvent`, and
 // finish with `SDL_Quit`.
+//
+// `Extensions/SDL3` binds SDL 3, which also has the GPU API. This module stays on SDL 2.
 
 #assert OS == .WINDOWS || OS == .LINUX || OS == .MACOS, "SDL requires its documented native platform";
 
