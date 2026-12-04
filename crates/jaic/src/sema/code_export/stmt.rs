@@ -110,6 +110,7 @@ impl Exporter<'_> {
             | S::AddContext(..)
             | S::ModuleParameters(..)
             | S::Placeholder(..)
+            | S::ScopeBind(..)
             | S::Directive(..) => self.stmt_module(s),
             S::Decl(d) => self.local_decl(d),
             S::Expr(e) => self.expr(e),
@@ -367,12 +368,15 @@ impl Exporter<'_> {
             S::Defer {
                 body,
                 backtick,
+                scope,
             } => {
                 let block = self.stmt_block(body);
+                let scope = self.opt_expr(scope.as_deref());
                 let mut rec = self.node(RecordTag::CodeDefer, node::DEFER, span);
 
                 rec.ptr("block", block)
-                    .int("is_backticked", *backtick as i64);
+                    .int("is_backticked", *backtick as i64)
+                    .ptr(SyntaxKey::Scope, scope);
                 self.add(rec)
             }
             S::Case(case) => self.case(case),
@@ -414,12 +418,14 @@ impl Exporter<'_> {
             }
             S::PushContextDefer(defer) => {
                 let context = self.expr(&defer.context);
+                let scope = self.opt_expr(defer.scope.as_ref());
                 let mut rec = self.node(RecordTag::CodePushContext, node::PUSH_CONTEXT, span);
 
                 rec.ptr("to_push", context)
                     .ptr(SyntaxKey::OriginalContext, context)
                     .int(SyntaxKey::ContextBare, i64::from(defer.bare))
-                    .int("push_context_flags", 2 | i64::from(defer.backtick));
+                    .int("push_context_flags", 2 | i64::from(defer.backtick))
+                    .ptr(SyntaxKey::Scope, scope);
                 self.add(rec)
             }
             S::PushContext(boxed) => {
@@ -658,6 +664,21 @@ impl Exporter<'_> {
 
                 rec.str(SyntaxKey::DirectiveName, b"placeholder")
                     .ptr(SyntaxKey::DirectiveArgs, args);
+                self.add(rec)
+            }
+            S::ScopeBind(bind) => {
+                let scope = self.expr(&bind.scope);
+                let names = bind
+                    .names
+                    .iter()
+                    .map(|name| self.name_ident(name.name, name.span))
+                    .collect::<Vec<_>>();
+                let names = self.node_list(&names, span);
+                let mut rec = self.node(RecordTag::CodeNode, node::PLACEHOLDER, span);
+
+                rec.str(SyntaxKey::DirectiveName, b"scope_bind")
+                    .ptr(SyntaxKey::DirectiveArgs, scope)
+                    .ptr(SyntaxKey::Operands, names);
                 self.add(rec)
             }
             S::Directive(directive) => {

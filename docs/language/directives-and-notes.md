@@ -5,6 +5,8 @@ Source markers change how a declaration or statement is treated. They are direct
 ## Directives
 
 - A suffix is written `,name` or `,name(expr)` after a directive: `#run,stallable`, `#insert,scope(x)`. `#run,stallable` behaves like `#run` {#note.1}.
+- `return` and `defer` take suffixes the same way: `return,invoker` and `defer,scope(s)` ([macros](macros-and-custom-iteration.md#macros)).
+- `#scope_caller`, `#scope_current`, `#scope_ident(x)`, `#scope_parent(s)` and `#scope_make(s)` name scopes as `Scope` values, and `#scope_bind(s)(names)` adds names to one ([scopes](macros-and-custom-iteration.md#scopes)).
 - `#assert cond "msg";` and `#assert(cond, "msg");` both take an optional message {#note.2}. A failure is reported at the condition {#note.3}.
 - A `#assert` whose condition holds a braced body, as in `#assert #run -> bool { ... } "msg"`, needs no `;`. Any other `#assert` does {#note.13}.
 - `#program_export` keeps a procedure as a root even if nothing calls it {#note.4}. It sets the native symbol name to the string you give it, or to the procedure name {#note.5}.

@@ -1031,7 +1031,7 @@
         },
         {
           "name": "support.constant.directive.jai",
-          "match": "#(?:bytes|caller_code|caller_location|compile_time|exists|file|filepath|line|location|placeholder|procedure_name|procedure_of_call|this)(?![A-Za-z0-9_\\x{80}-\\x{10FFFF}])"
+          "match": "#(?:bytes|caller_code|caller_location|compile_time|exists|file|filepath|line|location|placeholder|procedure_name|procedure_of_call|scope_caller|scope_current|scope_ident|scope_make|scope_parent|this)(?![A-Za-z0-9_\\x{80}-\\x{10FFFF}])"
         },
         {
           "name": "keyword.other.directive.jai",

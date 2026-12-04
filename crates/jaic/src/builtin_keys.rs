@@ -258,6 +258,7 @@ raw_enum! {
         Zeroing = 63,
         ContextArguments = 64,
         ContextNames = 65,
+        Scope = 66,
     }
 }
 

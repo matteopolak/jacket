@@ -6,7 +6,7 @@ use crate::{
     ast::{
         self, AsmBlock, AsmDecl, AsmEvex, AsmInst, AsmItem, AsmMem, AsmMemTerm, AsmOperand, AsmPin,
         AsmSize, DirectiveKind, DirectiveStmt, ExprKind, Ident, Import, ImportSource, InsertStmt,
-        RunBody, StmtKind, UsingFilter, UsingFilterKind,
+        RunBody, ScopeBindStmt, StmtKind, UsingFilter, UsingFilterKind,
     },
     builtin_keys::SyntaxKey,
     intern::Sym,
@@ -162,6 +162,28 @@ impl Convert<'_, '_> {
                     .map(|name| self.ident_name(name))
                     .collect::<R<_>>()?,
             ));
+        }
+
+        if directive == "scope_bind" {
+            self.word("#scope_bind");
+            self.word("(");
+            let scope = self.extra(at, SyntaxKey::DirectiveArgs)?;
+            let scope = self.expr(scope)?;
+
+            self.word(")");
+            self.word("(");
+            let names = self
+                .extra_list(at, SyntaxKey::Operands)?
+                .into_iter()
+                .map(|name| self.ident_name(name))
+                .collect::<R<_>>()?;
+
+            self.word(")");
+
+            return Ok(StmtKind::ScopeBind(Box::new(ScopeBindStmt {
+                scope,
+                names,
+            })));
         }
 
         if GENERIC_DIRECTIVES.contains(&directive.as_str()) {

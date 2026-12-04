@@ -299,7 +299,9 @@ impl Compiler {
                 || param.variadic
                 || matches!(
                     default.kind,
-                    ast::ExprKind::CallerCode | ast::ExprKind::CallerLocation
+                    ast::ExprKind::CallerCode
+                        | ast::ExprKind::CallerLocation
+                        | ast::ExprKind::ScopeValue(ast::ScopeValue::Caller)
                 )
             {
                 continue;
@@ -458,6 +460,11 @@ impl Compiler {
                 }
                 (Some(t), _) => self.eval_type(scope, t)?,
                 (None, Some(d)) if matches!(d.kind, ast::ExprKind::CallerCode) => TypeId::CODE,
+                (None, Some(d))
+                    if matches!(d.kind, ast::ExprKind::ScopeValue(ast::ScopeValue::Caller)) =>
+                {
+                    TypeId::SCOPE
+                }
                 (None, Some(d)) if matches!(d.kind, ast::ExprKind::CallerLocation) => {
                     self.preload_type(PreludeType::SourceCodeLocation, d.span)?
                 }
@@ -596,6 +603,17 @@ impl Compiler {
 
         if !self.proc(id).is_macro {
             for param in &params {
+                if param.ty == TypeId::SCOPE {
+                    return err(
+                        Code::ScopeParameterNotMacro,
+                        param.span,
+                        format!(
+                            "a `Scope` parameter is only allowed on a macro: mark `{}` `#expand`",
+                            self.proc(id).name
+                        ),
+                    );
+                }
+
                 self.ensure_storage_type(param.ty, param.span)?;
             }
         }

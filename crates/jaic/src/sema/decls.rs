@@ -318,6 +318,7 @@ impl Compiler {
             // bare value it is only an address.
             Value::Proc(p) => self.proc_type(*p, Span::NONE).unwrap_or(TypeId::VOID_PTR),
             Value::Code(_) => TypeId::CODE,
+            Value::Scope(_) => TypeId::SCOPE,
             Value::Bytes(_) | Value::Void => TypeId::VOID,
         }
     }

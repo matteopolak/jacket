@@ -900,9 +900,17 @@ impl Parser<'_> {
         Ok(stmt(make(label), start.to(self.prev_span())))
     }
 
-    fn parse_return(&mut self, backtick: bool) -> PResult<Stmt> {
+    fn parse_return(&mut self, mut backtick: bool) -> PResult<Stmt> {
         let start = self.bump();
         let mut values = Vec::new();
+
+        // `return,invoker`: leaves the procedure that invoked the macro, as `` `return `` does.
+        if self.at_attached_flag("invoker") {
+            self.bump();
+            self.bump();
+            backtick = true;
+        }
+
         // `f(#code return)`: the code ends at the argument list's `)` or `,`.
         let ends_code = |parser: &Self| {
             parser.in_code_stmt
@@ -927,8 +935,32 @@ impl Parser<'_> {
         ))
     }
 
+    /// `,name` written directly after the previous token, as in `return,invoker`.
+    fn at_attached_flag(&self, name: &str) -> bool {
+        self.at(P::Comma)
+            && self.span().start == self.prev_span().end
+            && self.kw_at(1) == Some(name)
+            && self.token_at(1).span.start == self.span().end
+    }
+
+    /// `(scope)` after `defer,scope` or `defer_pop`.
+    fn parse_scope_flag_arg(&mut self, what: &str) -> PResult<Box<Expr>> {
+        self.expect(P::LParen, what)?;
+        let scope = self.parse_expr()?;
+
+        self.expect(P::RParen, "after the scope")?;
+        Ok(Box::new(scope))
+    }
+
     fn parse_defer(&mut self, backtick: bool) -> PResult<Stmt> {
         let start = self.bump();
+        let scope = if self.at_attached_flag("scope") {
+            self.bump();
+            self.bump();
+            Some(self.parse_scope_flag_arg("after `defer,scope`")?)
+        } else {
+            None
+        };
 
         if self.at(P::Semi) {
             return Err(crate::diagnostics::Diagnostic::new(
@@ -944,6 +976,7 @@ impl Parser<'_> {
             StmtKind::Defer {
                 body,
                 backtick,
+                scope,
             },
             start.to(self.prev_span()),
         ))
@@ -971,6 +1004,17 @@ impl Parser<'_> {
         if self.at(P::Comma) && self.kw_at(1) == Some("defer_pop") {
             self.bump();
             self.bump();
+            // `push_context,defer_pop(scope) ctx;`: told from a parenthesized context by what
+            // follows the `)`.
+            let scope = if self.at(P::LParen)
+                && self.span().start == self.prev_span().end
+                && self.matching_paren(0).is_some_and(|close| {
+                    !matches!(self.tok_at(close + 1 - self.pos), Tok::Punct(P::Semi))
+                }) {
+                Some(*self.parse_scope_flag_arg("after `defer_pop`")?)
+            } else {
+                None
+            };
             // `push_context,defer_pop;` pushes a copy of the current context, like `push_context { }`.
             let bare = self.at(P::Semi);
             let context = if bare {
@@ -986,6 +1030,7 @@ impl Parser<'_> {
                     context,
                     bare,
                     backtick,
+                    scope,
                 })),
                 start.to(self.prev_span()),
             ));

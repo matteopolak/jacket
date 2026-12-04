@@ -2,6 +2,7 @@
 mod idents;
 mod ifx;
 mod indexing;
+mod scopes;
 mod unary;
 
 use super::binary::Binary;
@@ -227,6 +228,7 @@ impl Compiler {
             }
             | E::ProcedureOfCall(..)
             | E::CallerCode
+            | E::ScopeValue(_)
             | E::UnknownDirective(..)
             | E::Asm(..) => self.check_directive_expr(f, scope, expr, expected),
         }
@@ -867,8 +869,8 @@ impl Compiler {
                     ..
                 } = &**boxed;
                 let (inserted, at) = self.eval_insert_expr(scope, value)?;
-                // `#insert,scope() code` resolves names at the insertion site, and
-                // `,scope(other_code)` where that code was written.
+                // `#insert,scope() code` resolves names at the insertion site,
+                // `,scope(other_code)` where that code was written and `,scope(s)` in a `Scope`.
                 let at = match target {
                     Some(t) => match self.eval_const(scope, t, None)? {
                         Operand::Const {
@@ -887,11 +889,21 @@ impl Compiler {
                             hidden_scope.proc_depth = proc_depth;
                             hidden
                         }
+                        Operand::Const {
+                            value: Value::Scope(named),
+                            ..
+                        } => {
+                            let hidden = self.new_hidden_scope(named);
+
+                            self.ns.scopes[hidden.0 as usize].proc_depth =
+                                self.scope(scope).proc_depth;
+                            hidden
+                        }
                         _ => {
                             return err(
                                 Code::InsertScope,
                                 t.span,
-                                "#insert,scope(...) needs a Code value",
+                                "#insert,scope(...) needs a Code or a Scope value",
                             );
                         }
                     },
@@ -1065,6 +1077,7 @@ impl Compiler {
                     origin: Origin::Computed,
                 })
             }
+            E::ScopeValue(which) => self.check_scope_value(f, scope, which, span),
             E::UnknownDirective(d) if d.kind == ast::DirectiveKind::Context => {
                 Ok(Operand::Type(self.context_type(span)?))
             }

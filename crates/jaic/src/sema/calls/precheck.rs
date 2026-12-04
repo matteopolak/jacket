@@ -236,6 +236,16 @@ impl Compiler {
         })
     }
 
+    /// Whether any of `procs` accepts `args`.
+    pub(in crate::sema) fn any_candidate_accepts(
+        &mut self,
+        procs: &[ProcId],
+        args: &[CallArg],
+        span: Span,
+    ) -> bool {
+        !self.rank_candidates(procs, args, span).0.is_empty()
+    }
+
     /// Match `args` against each of `procs`: the cheapest candidates, and why the rest failed.
     pub(super) fn rank_candidates(
         &mut self,

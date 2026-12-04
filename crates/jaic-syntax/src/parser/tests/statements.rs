@@ -340,6 +340,39 @@ fn while_condition_backtick_is_retained_without_affecting_other_labels() {
 }
 
 #[test]
+fn scope_flags_and_directives() {
+    let stmts = body_of(
+        "return,invoker 1;\ndefer,scope(c) f();\npush_context,defer_pop(c) ctx;\npush_context,defer_pop(ctx);\n#scope_bind(s)(it, it_index);\nhere :: #scope_ident(x);\ninner :: #scope_make(#scope_parent(body));",
+    );
+
+    assert!(
+        matches!(&stmts[0].kind, StmtKind::Return { backtick: true, values } if values.len() == 1)
+    );
+    assert!(matches!(
+        &stmts[1].kind,
+        StmtKind::Defer {
+            scope: Some(_),
+            backtick: false,
+            ..
+        }
+    ));
+    assert!(matches!(&stmts[2].kind, StmtKind::PushContextDefer(p) if p.scope.is_some()));
+    assert!(matches!(&stmts[3].kind, StmtKind::PushContextDefer(p) if p.scope.is_none()));
+    assert!(
+        matches!(&stmts[4].kind, StmtKind::ScopeBind(b) if b.names.iter().map(|n| n.name.as_str()).eq(["it", "it_index"]))
+    );
+    assert!(matches!(
+        decl(&stmts[5]).value.as_ref().map(|v| &v.kind),
+        Some(ExprKind::ScopeValue(ScopeValue::Ident(name))) if name.name.as_str() == "x"
+    ));
+    assert!(matches!(
+        decl(&stmts[6]).value.as_ref().map(|v| &v.kind),
+        Some(ExprKind::ScopeValue(ScopeValue::Make(parent)))
+            if matches!(parent.kind, ExprKind::ScopeValue(ScopeValue::Parent(_)))
+    ));
+}
+
+#[test]
 fn return_defer_using_push_context() {
     let stmts = body_of(
         "return a, b;\nreturn x = 1;\n`return 1;\ndefer free(p);\n`defer { a(); }\nusing x;\nusing,only(a, b) y;\nusing,except(c) z;\npush_context ctx { f(); }",

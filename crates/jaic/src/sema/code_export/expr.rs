@@ -84,6 +84,7 @@ impl Exporter<'_> {
             }
             | E::Asm(..)
             | E::CallerCode
+            | E::ScopeValue(_)
             | E::File
             | E::Filepath
             | E::Line => match self.expr_directive_record(e) {
@@ -590,6 +591,23 @@ impl Exporter<'_> {
                         .as_bytes(),
                 )
                 .ptr(SyntaxKey::DirectiveArgs, operand);
+                rec
+            }
+            // No public node describes it: a placeholder that prints and reads back as itself.
+            E::ScopeValue(which) => {
+                let (name, operand) = match which {
+                    ast::ScopeValue::Caller => ("scope_caller", 0),
+                    ast::ScopeValue::Current => ("scope_current", 0),
+                    ast::ScopeValue::Ident(name) => {
+                        ("scope_ident", self.name_ident(name.name, name.span))
+                    }
+                    ast::ScopeValue::Parent(e) => ("scope_parent", self.expr(e)),
+                    ast::ScopeValue::Make(e) => ("scope_make", self.expr(e)),
+                };
+                let mut rec = self.node(RecordTag::CodeNode, node::PLACEHOLDER, span);
+
+                rec.str(SyntaxKey::DirectiveName, name.as_bytes())
+                    .ptr(SyntaxKey::DirectiveArgs, operand);
                 rec
             }
             E::ProcedureOfCall(call) => {

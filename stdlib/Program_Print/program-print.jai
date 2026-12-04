@@ -82,6 +82,27 @@ literal_target :: (builder: *Basic.String_Builder, node: *C.Code_Node, bodies: b
     return false;
 }
 
+// `,scope(s)` after `defer` that names the scope the statement runs at the end of.
+scope_flag :: (builder: *Basic.String_Builder, node: *C.Code_Node, bodies: bool, depth: s64) -> bool {
+    if !syntax_child(node, .SCOPE) return true;
+
+    Basic.append(builder, ",scope");
+    return scope_operand(builder, node, bodies, depth);
+}
+
+// `(s)`: the scope a deferred statement or context restoration belongs to, if it names one.
+scope_operand :: (builder: *Basic.String_Builder, node: *C.Code_Node, bodies: bool, depth: s64) -> bool {
+    scope := syntax_child(node, .SCOPE);
+    if !scope return true;
+
+    Basic.append(builder, "(");
+    if !print_node(builder, scope, true, bodies, depth) return false;
+
+    Basic.append(builder, ")");
+
+    return true;
+}
+
 print_node :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: bool, bodies: bool, depth: s64) -> bool {
     if !expression_inner(builder, node, skip, bodies, depth) return false;
 
@@ -527,7 +548,10 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             n := cast(*C.Code_Defer) node;
             if n.is_backticked Basic.append(builder, "`");
 
-            Basic.append(builder, "defer ");
+            Basic.append(builder, "defer");
+            if !scope_flag(builder, node, bodies, next) return false;
+
+            Basic.append(builder, " ");
 
             return print_node(builder, n.block, true, bodies, next);
         case .IF;
@@ -747,6 +771,30 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             Basic.append(builder, name);
             Basic.append(builder, syntax_string(node, .FLAGS));
             args := syntax_child(node, .DIRECTIVE_ARGS);
+            if args && name == "scope_bind" {
+                // `#scope_bind(scope)(names)`.
+                Basic.append(builder, "(");
+                if !print_node(builder, args, true, bodies, next) return false;
+
+                Basic.append(builder, ")(");
+                names := syntax_child(node, .OPERANDS);
+                if names && !print_node(builder, names, true, bodies, next) return false;
+
+                Basic.append(builder, ")");
+
+                return true;
+            }
+
+            if args && (name == "scope_ident" || name == "scope_parent" || name == "scope_make") {
+                // `#scope_ident(x)`, `#scope_parent(x)`, `#scope_make(x)`.
+                Basic.append(builder, "(");
+                if !print_node(builder, args, true, bodies, next) return false;
+
+                Basic.append(builder, ")");
+
+                return true;
+            }
+
             if args {
                 Basic.append(builder, " ");
                 return print_node(builder, args, true, bodies, next);
@@ -801,7 +849,11 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             if n.push_context_flags & .IS_BACKTICKED Basic.append(builder, "`");
 
             Basic.append(builder, "push_context");
-            if n.push_context_flags & .DEFER_POP Basic.append(builder, ",defer_pop");
+
+            if n.push_context_flags & .DEFER_POP {
+                Basic.append(builder, ",defer_pop");
+                if !scope_operand(builder, node, bodies, next) return false;
+            }
 
             Basic.append(builder, " ");
             bare := syntax_int(node, .CONTEXT_BARE) && n.to_push == syntax_child(node, .ORIGINAL_CONTEXT);

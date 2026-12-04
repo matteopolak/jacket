@@ -224,13 +224,13 @@ fail :: (p: *Parser, message: string) -> *Node {
 
 // The node, or a return of null from the procedure that called try.
 try :: (node: *Node) -> *Node #expand {
-    if !node `return null;
+    if !node return,invoker null;
     return node;
 }
 
 // Reads a token of the given kind, or fails the procedure that called expect.
 expect :: (p: *Parser, kind: Token_Kind, message: string) #expand {
-    if peek(p).kind != kind `return fail(p, message);
+    if peek(p).kind != kind return,invoker fail(p, message);
     next(p);
 }
 
@@ -311,7 +311,7 @@ number :: (value: int) -> *Node {
 }
 
 // Lets `for child: node` walk the operands of any node.
-for_expansion :: (node: *Node, body: Code, flags: For_Flags) #expand {
+for_expansion :: (node: *Node, body: Code, flags: For_Flags, iterators: Scope, body_scope: Scope) #expand {
     pair: [2] *Node;
     children: [] *Node;
 
@@ -326,9 +326,10 @@ for_expansion :: (node: *Node, body: Code, flags: For_Flags) #expand {
     }
 
     for child, index: children {
-        `it := child;
-        `it_index := index;
-        #insert body;
+        it := child;
+        it_index := index;
+        #scope_bind(iterators)(it, it_index);
+        #insert,scope(body_scope) body;
     }
 }
 

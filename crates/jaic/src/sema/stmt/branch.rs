@@ -174,7 +174,7 @@ impl Compiler {
                 loop {
                     taken.push(i);
                     let inner = self.new_block_scope(scope, cases[i].span);
-                    let depth = f.mark_defers();
+                    let depth = f.mark_defers(Some(inner));
 
                     self.check_block_stmts(f, inner, &cases[i].body)?;
 
@@ -281,7 +281,7 @@ impl Compiler {
         for (i, case) in cases.iter().enumerate() {
             f.b.switch_to(bodies[i]);
             let inner = self.new_block_scope(scope, case.span);
-            let depth = f.mark_defers();
+            let depth = f.mark_defers(Some(inner));
 
             self.check_block_stmts(f, inner, &case.body)?;
 
@@ -408,7 +408,7 @@ impl Compiler {
             }
 
             let inner = self.new_block_scope(scope, case.span);
-            let depth = f.mark_defers();
+            let depth = f.mark_defers(Some(inner));
 
             self.check_block_stmts(f, inner, &case.body)?;
 

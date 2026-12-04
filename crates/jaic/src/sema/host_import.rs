@@ -158,6 +158,7 @@ impl Importer<'_> {
                 "a #run result that is Code cannot be used by the target program: it names \
                  declarations of the host program",
             ),
+            Value::Scope(_) => self.fail("a `Scope` exists only while a macro is expanded"),
         }
     }
 

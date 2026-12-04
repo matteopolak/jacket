@@ -438,11 +438,35 @@ catalog! {
         ArraySize = "array-size", Error,
             "array size must be a non-negative constant, found <…>";
         InsertScope = "insert-scope", Error,
-            "#insert,scope(...) needs a Code value";
+            "#insert,scope(...) needs a Code or a Scope value";
         BacktickNames = "backtick-names", Error,
             "backtick names are only valid inside macros";
         CallerCode = "caller-code", Error,
             "#caller_code is only valid as a parameter default";
+        ScopeCaller = "scope-caller", Error,
+            "#scope_caller used anywhere but as the default of a macro parameter",
+            explain = "`#scope_caller` stands for the scope a macro is called from, so it only has a value as the default of a parameter of an `#expand` procedure. Give the macro a parameter such as `caller := #scope_caller` and read names through it.",
+            example = "main :: () {\n    here := #scope_caller;\n}";
+        ScopeMemberUnknown = "scope-member-unknown", Error,
+            "`scope.name` where neither the scope nor any scope enclosing it declares `name`",
+            explain = "A member of a `Scope` value is looked up like an identifier written in that scope: in the scope itself, then in each scope around it, out to the file, the module and the builtins. None of them declares the name. The message lists the scopes searched.",
+            example = "peek :: (caller := #scope_caller) #expand {\n    x := caller.missing;\n}\nmain :: () { peek(); }";
+        ScopeParameterNotMacro = "scope-parameter-not-macro", Error,
+            "a `Scope` parameter on a procedure that is not an `#expand` macro",
+            explain = "A `Scope` names a scope of the procedure a macro expands into, so only a macro can take one. Mark the procedure `#expand`.",
+            example = "where :: (caller := #scope_caller) {}";
+        ScopeAtRuntime = "scope-at-runtime", Error,
+            "a `Scope` value stored, returned or used where a runtime value is needed",
+            explain = "A `Scope` is a compile-time value: it names a scope of the program being checked. It can be kept in a constant, passed to a macro and its members read, but it cannot be kept in a variable, a struct or an array, returned, printed or passed to a procedure that is not a macro.",
+            example = "keep :: (caller := #scope_caller) #expand {\n    saved := caller;\n}";
+        ScopeExpected = "scope-expected", Error,
+            "a `Scope` operand that is some other value",
+            explain = "`defer,scope(s)`, `push_context,defer_pop(s)`, `#scope_bind(s)`, `#scope_make(s)` and `#scope_parent(s)` take a `Scope`: a parameter defaulted to `#scope_caller`, a macro's `Scope` parameter, or a `#scope_*` directive. `#scope_parent` also takes a `Code`.",
+            example = "main :: () {\n    x := 1;\n    defer,scope(x) print(\"done\");\n}";
+        ScopeNotOpen = "scope-not-open", Error,
+            "`defer,scope(s)` or `push_context,defer_pop(s)` where `s` is not open at that point",
+            explain = "The deferred statement runs when the scope `s` ends, so `s` must still be open: a block of the same procedure that encloses the statement, or a scope enclosing the call of a macro the statement is expanded from.",
+            example = "later :: (s: Scope) #expand {\n    defer,scope(s) print(\"done\");\n}\nmain :: () {\n    inner :: #scope_make(#scope_current);\n    later(inner);\n}";
         DirectiveNotSupported = "directive-not-supported", Error,
             "directive `#<…>` is not supported in this position";
         RunHostUnsupported = "run-host-unsupported", Error,

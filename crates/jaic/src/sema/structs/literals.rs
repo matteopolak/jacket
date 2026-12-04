@@ -575,6 +575,7 @@ impl Compiler {
                 .options
                 .layout
                 .write_ptr(&mut agg.bytes[o..], c.0 as u64),
+            Value::Scope(_) => return crate::sema::lower::scope_at_runtime(span),
         }
 
         Ok(())

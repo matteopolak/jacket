@@ -66,6 +66,9 @@ pub enum TypeKind {
     Type,
     Any,
     Code,
+    /// A scope of the program being compiled (`Scope`, from `#scope_caller`). Its values exist
+    /// only while a macro is expanded, so it has no size and no runtime form.
+    Scope,
     Pointer(TypeId),
     Array {
         elem: TypeId,
@@ -234,6 +237,7 @@ builtin! {
     U128 = 22 => TypeKind::WideInt { signed: false },
     F128 = 23 => TypeKind::WideFloat(crate::wide_float::WideFloat::Binary128),
     F16 = 24 => TypeKind::WideFloat(crate::wide_float::WideFloat::Binary16),
+    SCOPE = 25 => TypeKind::Scope,
 }
 
 /// Largest size in bytes of any type: a 48-bit address space, which is what 64-bit hosts
@@ -520,6 +524,7 @@ impl Types {
         match self.kind(ty) {
             TypeKind::Void
             | TypeKind::CompileTimeOnly
+            | TypeKind::Scope
             | TypeKind::PolyParam
             | TypeKind::PolyStruct {
                 ..
@@ -566,6 +571,7 @@ impl Types {
         match self.kind(ty) {
             TypeKind::Void
             | TypeKind::CompileTimeOnly
+            | TypeKind::Scope
             | TypeKind::PolyParam
             | TypeKind::PolyStruct {
                 ..
@@ -683,6 +689,7 @@ impl Types {
             TypeKind::Type => "Type".into(),
             TypeKind::Any => "Any".into(),
             TypeKind::Code => "Code".into(),
+            TypeKind::Scope => "Scope".into(),
             TypeKind::Null => "null".into(),
             TypeKind::CompileTimeOnly => "(compile-time entity)".into(),
             TypeKind::PolyParam => "$".into(),
@@ -801,7 +808,7 @@ mod scramble_tests {
         let (first, first_count) = chain(Some(1));
         let (second, _) = chain(Some(2));
 
-        assert_eq!(plain_count, 25 + 6);
+        assert_eq!(plain_count, 26 + 6);
         assert!(first_count > plain_count);
         assert_ne!(first, plain);
         assert_ne!(first, second);

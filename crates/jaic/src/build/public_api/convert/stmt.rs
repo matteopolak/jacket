@@ -141,9 +141,12 @@ impl Convert<'_, '_> {
                 let backtick = self.num(at, ty, "is_backticked")? != 0;
 
                 self.word("defer");
+                let scope = self.extra_expr(at, SyntaxKey::Scope)?.map(Box::new);
+
                 StmtKind::Defer {
                     body: Box::new(self.branch(at, ty, "block")?),
                     backtick,
+                    scope,
                 }
             }
             "USING" => {
@@ -446,6 +449,7 @@ impl Convert<'_, '_> {
         let backtick = self.has(at, ty, "push_context_flags", "IS_BACKTICKED")?;
 
         self.word("push_context");
+        let scope = self.extra_expr(at, SyntaxKey::Scope)?;
         let original = self.extra(at, SyntaxKey::OriginalContext)?;
         let to_push = self.ptr(at, ty, "to_push")?;
         let bare = to_push == 0 || (self.flag(at, SyntaxKey::ContextBare)? && original == to_push);
@@ -460,6 +464,7 @@ impl Convert<'_, '_> {
                 context,
                 bare,
                 backtick,
+                scope,
             }))
         } else {
             StmtKind::PushContext(Box::new(PushContextStmt {

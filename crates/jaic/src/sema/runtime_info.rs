@@ -366,7 +366,8 @@ impl TypeState {
             }
             | TypeKind::Type
             | TypeKind::Any
-            | TypeKind::Code => false,
+            | TypeKind::Code
+            | TypeKind::Scope => false,
             _ => true,
         }
     }

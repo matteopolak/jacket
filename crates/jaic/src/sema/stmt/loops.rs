@@ -97,7 +97,7 @@ impl Compiler {
         }
 
         f.b.switch_to(body_block);
-        let defer_depth = f.mark_defers();
+        let defer_depth = f.mark_defers(None);
 
         f.loops.push(LoopFrame {
             label: label.map(|l| l.name),
@@ -473,7 +473,7 @@ impl Compiler {
             span,
         );
         self.ide_note_loop_hints(for_.name_spans(), a.span, [Some(ty), Some(TypeId::S64)]);
-        let defer_depth = f.mark_defers();
+        let defer_depth = f.mark_defers(Some(loop_scope));
 
         f.loops.push(LoopFrame {
             label: Some(it_name),
@@ -913,7 +913,7 @@ impl Compiler {
                 self.ty.types.name(cty)
             ))
         };
-        let defer_depth = f.mark_defers();
+        let defer_depth = f.mark_defers(Some(loop_scope));
 
         f.loops.push(LoopFrame {
             label: Some(it_name),
@@ -1214,6 +1214,29 @@ impl Compiler {
                 scope,
             },
         ]);
+        // A for_expansion declared with `iterators: Scope, body_scope: Scope` binds the loop's
+        // names into the first and inserts the body into the second: both are the loop's scope.
+        let scope_arg = CallArg {
+            name: None,
+            spread: false,
+            expr: None,
+            op: Some(Operand::Const {
+                ty: TypeId::SCOPE,
+                value: Value::Scope(loop_scope),
+                untyped: false,
+                origin: Origin::Computed,
+            }),
+            span,
+            scope,
+        };
+        let mut with_scopes = args.clone();
+
+        with_scopes.extend([scope_arg.clone(), scope_arg]);
+
+        if self.any_candidate_accepts(&procs, &with_scopes, span) {
+            args = with_scopes;
+        }
+
         f.pending_for_body = Some(ForBody {
             call_span: span,
             code,

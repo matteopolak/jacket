@@ -35,6 +35,7 @@ impl Compiler {
             ("Type", TypeId::TYPE),
             ("Any", TypeId::ANY),
             ("Code", TypeId::CODE),
+            ("Scope", TypeId::SCOPE),
             // Source-level identity; operand binding is handled independently of Code.
             ("__reg", register),
         ];

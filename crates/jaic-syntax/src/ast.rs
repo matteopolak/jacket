@@ -383,6 +383,8 @@ pub enum ExprKind {
     Location(Option<Box<Expr>>),
     CallerLocation,
     CallerCode,
+    /// A `#scope_*` directive naming a scope as a `Scope` value.
+    ScopeValue(ScopeValue),
     File,
     Line,
     Filepath,
@@ -1061,6 +1063,8 @@ pub enum StmtKind {
     Defer {
         body: Box<Stmt>,
         backtick: bool,
+        /// `defer,scope(s)`: the `Scope` whose end runs the statement.
+        scope: Option<Box<Expr>>,
     },
     /// `using expr;` (filters: `using,only(a,b) x;`)
     Using(Box<UsingStmt>),
@@ -1096,6 +1100,8 @@ pub enum StmtKind {
     Directive(Box<DirectiveStmt>),
     /// `push_context,defer_pop ctx;`: push now, pop at the end of the scope.
     PushContextDefer(Box<PushContextDeferStmt>),
+    /// `#scope_bind(s)(a, b);`: makes the named declarations visible in the `Scope` `s`.
+    ScopeBind(Box<ScopeBindStmt>),
     /// Empty statement (`;`).
     Empty,
     /// A lone `case x; ...` as the body of `#code case ...` (yield-jai builds switches
@@ -1152,6 +1158,29 @@ pub struct PushContextDeferStmt {
     pub bare: bool,
     /// A macro backtick gives the restoration lifetime to the caller's scope.
     pub backtick: bool,
+    /// `push_context,defer_pop(s) ctx;`: the `Scope` whose end restores the context.
+    pub scope: Option<Expr>,
+}
+
+#[derive(Clone, Debug)]
+pub struct ScopeBindStmt {
+    pub scope: Expr,
+    pub names: Vec<Ident>,
+}
+
+/// The `#scope_*` directives that name a scope.
+#[derive(Clone, Debug)]
+pub enum ScopeValue {
+    /// `#scope_caller`: a macro parameter's default, the scope of the macro's call.
+    Caller,
+    /// `#scope_current`: the scope the directive is written in.
+    Current,
+    /// `#scope_ident(x)`: the scope that declares `x`, searching outward.
+    Ident(Ident),
+    /// `#scope_parent(x)`: the scope enclosing a `Scope`, or the scope a `Code` was written in.
+    Parent(Box<Expr>),
+    /// `#scope_make(parent)`: a new empty scope inside `parent`.
+    Make(Box<Expr>),
 }
 
 #[derive(Clone, Debug)]

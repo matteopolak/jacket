@@ -325,6 +325,7 @@ impl Compiler {
             }
             TypeKind::Void
             | TypeKind::CompileTimeOnly
+            | TypeKind::Scope
             | TypeKind::PolyParam
             | TypeKind::PolyStruct {
                 ..

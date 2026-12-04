@@ -38,7 +38,7 @@ impl Compiler {
             && self.register_operand_type(span).ok() == Some(ty)
     }
 
-    /// Operand markers have no standalone runtime storage or procedure ABI.
+    /// Operand markers and `Scope` have no standalone runtime storage or procedure ABI.
     pub(in crate::sema) fn ensure_storage_type(&mut self, ty: TypeId, span: Span) -> Result<()> {
         if self.is_register_operand_type(ty, span) {
             return err(
@@ -49,6 +49,7 @@ impl Compiler {
         }
 
         match self.ty.types.kind(ty).clone() {
+            crate::types::TypeKind::Scope => crate::sema::lower::scope_at_runtime(span),
             crate::types::TypeKind::Array {
                 elem, ..
             } => self.ensure_storage_type(elem, span),

@@ -20,12 +20,13 @@
 //! pairs (`lock(*m); defer unlock(*m);`, `f := open(it); defer close(f);`), whose resource is
 //! taken in the same iteration, and loop steps such as `while i < n { defer i += 1; ... }`,
 //! whose variable the loop's header reads.
-use super::effects::{self, Effect};
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::{Node, walk, walk_node};
 use jaic::ast::{ExprKind as E, Stmt, StmtKind as S};
 use jaic::sema::scope::EntityKind;
+
+use super::effects::{self, Effect};
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -65,6 +66,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 let S::Defer {
                     body: deferred,
                     backtick: false,
+                    scope: None,
                 } = &s.kind
                 else {
                     continue;

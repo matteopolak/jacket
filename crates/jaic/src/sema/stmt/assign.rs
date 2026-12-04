@@ -301,8 +301,9 @@ impl Compiler {
     }
 
     /// A member/index write must not materialize a constant container as a
-    /// writable temporary. Qualifiers may themselves be modules or types;
-    /// pointer indirection instead selects separate pointee storage.
+    /// writable temporary. Qualifiers may themselves be modules, types or
+    /// scopes, whose members are declarations of their own; pointer
+    /// indirection instead selects separate pointee storage.
     pub(super) fn reject_constant_target(
         &mut self,
         f: &FnCtx,
@@ -341,7 +342,7 @@ impl Compiler {
             if let Operand::Const {
                 value, ..
             } = operand
-                && !matches!(value, Value::Type(_) | Value::Null)
+                && !matches!(value, Value::Type(_) | Value::Null | Value::Scope(_))
             {
                 let d = Diagnostic::new(
                     Code::CannotAssignConstant,

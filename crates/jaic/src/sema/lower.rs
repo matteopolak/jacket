@@ -314,8 +314,13 @@ pub struct FnCtx {
     /// Named result slots (`-> (x: int)`), by result index.
     pub named_results: Vec<Option<Val>>,
     pub defers: Vec<DeferEntry>,
-    /// Live cleanup marks by serial; serial 0 stands for the body itself and has no entry.
-    cleanup_marks: Vec<(usize, std::rc::Weak<std::cell::Cell<usize>>)>,
+    /// Live cleanup marks by serial, with the scope each is the lifetime of; serial 0 stands for
+    /// the body itself and has no entry.
+    cleanup_marks: Vec<(
+        usize,
+        Option<ScopeId>,
+        std::rc::Weak<std::cell::Cell<usize>>,
+    )>,
     next_cleanup_mark: usize,
     pub loops: Vec<LoopFrame>,
     /// Locals that cannot be assigned to, by storage address.
@@ -485,9 +490,10 @@ impl FnCtx {
         self.context = context;
     }
 
-    pub fn mark_defers(&mut self) -> CleanupMark {
+    /// Open a cleanup region; `scope` is the scope it is the lifetime of, if it opens one.
+    pub fn mark_defers(&mut self, scope: Option<ScopeId>) -> CleanupMark {
         self.cleanup_marks
-            .retain(|(_, mark)| mark.strong_count() != 0);
+            .retain(|(_, _, mark)| mark.strong_count() != 0);
         let mark = CleanupMark {
             position: Rc::new(std::cell::Cell::new(self.defers.len())),
             serial: self.next_cleanup_mark,
@@ -495,7 +501,7 @@ impl FnCtx {
 
         self.next_cleanup_mark += 1;
         self.cleanup_marks
-            .push((mark.serial, Rc::downgrade(&mark.position)));
+            .push((mark.serial, scope, Rc::downgrade(&mark.position)));
         mark
     }
 
@@ -503,8 +509,26 @@ impl FnCtx {
         self.cleanup_marks
             .iter()
             .rev()
-            .find(|(_, m)| m.strong_count() != 0)
-            .map_or(0, |(s, _)| *s)
+            .find(|(_, _, m)| m.strong_count() != 0)
+            .map_or(0, |(s, ..)| *s)
+    }
+
+    /// The serial of the outermost open cleanup region that is the lifetime of `scope`.
+    pub fn cleanup_region_of(&self, scope: ScopeId) -> Option<usize> {
+        self.cleanup_marks
+            .iter()
+            .find(|(_, s, m)| *s == Some(scope) && m.strong_count() != 0)
+            .map(|(serial, ..)| *serial)
+    }
+
+    /// Where cleanup owned by the region `serial` goes: after that region's own entries,
+    /// before those of every open region inside it.
+    pub fn cleanup_end_of(&self, serial: usize) -> usize {
+        self.cleanup_marks
+            .iter()
+            .filter(|(s, ..)| *s > serial)
+            .find_map(|(_, _, m)| m.upgrade())
+            .map_or(self.defers.len(), |m| m.get())
     }
 
     /// Caller-owned cleanup is inserted before an expansion's local cleanups.
@@ -512,7 +536,7 @@ impl FnCtx {
     /// boundary stays before the inserted entry. Raw depth snapshots lose this
     /// distinction when a macro inserts cleanup inside a nested block.
     pub fn insert_caller_defer(&mut self, at: usize, caller_serial: usize, entry: DeferEntry) {
-        for (serial, weak) in &self.cleanup_marks {
+        for (serial, _, weak) in &self.cleanup_marks {
             if *serial > caller_serial
                 && let Some(mark) = weak.upgrade()
                 && mark.get() >= at
@@ -644,6 +668,7 @@ impl Compiler {
             TypeKind::Distinct(d) => self.ir_ty(self.ty.types.distincts[d.0 as usize].base),
             TypeKind::Void
             | TypeKind::CompileTimeOnly
+            | TypeKind::Scope
             | TypeKind::PolyParam
             | TypeKind::PolyStruct {
                 ..
@@ -678,9 +703,11 @@ impl Compiler {
         Ok(self.ty.types.align_of(ty))
     }
 
-    /// Make sure every struct contained by value in `ty` is laid out.
+    /// Make sure every struct contained by value in `ty` is laid out. A `Scope` has no
+    /// runtime form, so nothing holding one by value can be laid out.
     pub fn ensure_complete(&mut self, ty: TypeId, span: Span) -> Result<()> {
         match self.ty.types.kind(ty).clone() {
+            TypeKind::Scope => scope_at_runtime(span),
             TypeKind::Struct(s) => self.layout_struct(s, span),
             TypeKind::Array {
                 elem,
@@ -982,6 +1009,7 @@ impl Compiler {
                 Ok(address)
             }
             Value::Code(c) => Ok(f.b.iconst(Ty::Ptr, c.0 as u64)),
+            Value::Scope(_) => scope_at_runtime(span),
             Value::Void => err(Code::VoidValue, span, "void value used"),
         }
     }
@@ -1279,4 +1307,14 @@ impl Output {
         self.strings.insert(bytes.clone(), g);
         g
     }
+}
+
+/// The error for a `Scope` value that would need a runtime form: stored, returned, laid out or
+/// turned into a runtime value.
+pub(in crate::sema) fn scope_at_runtime<T>(span: Span) -> Result<T> {
+    err(
+        Code::ScopeAtRuntime,
+        span,
+        "a `Scope` exists only at compile time: it cannot be stored, returned or used as a runtime value",
+    )
 }

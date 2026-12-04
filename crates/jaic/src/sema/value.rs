@@ -41,6 +41,9 @@ pub enum Value {
     /// Raw bytes of an aggregate (struct/array/Any...) plus pointer relocations.
     Bytes(Arc<Aggregate>),
     Code(CodeId),
+    /// A scope of the program being compiled, from `#scope_caller`. Only a macro expansion
+    /// holds one: it has no runtime form.
+    Scope(crate::sema::ScopeId),
     Void,
 }
 
@@ -78,7 +81,7 @@ impl Aggregate {
 
 impl PartialEq for Value {
     fn eq(&self, other: &Self) -> bool {
-        use Value::{Bool, Bytes, Code, Float, Int, Null, Proc, String, Type, Void};
+        use Value::{Bool, Bytes, Code, Float, Int, Null, Proc, Scope, String, Type, Void};
 
         match (self, other) {
             (Int(a), Int(b)) => a == b,
@@ -90,6 +93,7 @@ impl PartialEq for Value {
             (Proc(a), Proc(b)) => a == b,
             (Bytes(a), Bytes(b)) => a == b,
             (Code(a), Code(b)) => a == b,
+            (Scope(a), Scope(b)) => a == b,
             _ => false,
         }
     }
@@ -117,6 +121,7 @@ impl std::hash::Hash for Value {
                 v.relocs.hash(state);
             }
             Value::Code(v) => v.hash(state),
+            Value::Scope(v) => v.hash(state),
             Value::Null | Value::Void => {}
         }
     }
@@ -179,6 +184,7 @@ impl Value {
                 .map_or_else(|| "proc".into(), ToString::to_string),
             Value::Bytes(_) => "{...}".into(),
             Value::Code(_) => "#code".into(),
+            Value::Scope(_) => "scope".into(),
             Value::Void => "void".into(),
         }
     }

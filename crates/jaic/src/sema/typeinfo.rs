@@ -68,6 +68,8 @@ pub(in crate::sema) fn descriptor_of(kind: &TypeKind) -> (PreludeType, i128) {
         TypeKind::Code => (PreludeType::TypeInfo, tag::CODE),
         TypeKind::Distinct(_) => (PreludeType::TypeInfoVariant, tag::VARIANT),
         TypeKind::CompileTimeOnly => (PreludeType::TypeInfo, tag::OVERLOAD_SET),
+        // Never built: `type_info_global` refuses a `Scope`, which has no runtime form.
+        TypeKind::Scope => (PreludeType::TypeInfo, tag::VOID),
         TypeKind::PolyParam => (PreludeType::TypeInfo, tag::POLYMORPHIC_VARIABLE),
     }
 }
@@ -103,6 +105,10 @@ impl Compiler {
             }
 
             return Ok(g);
+        }
+
+        if ty == TypeId::SCOPE {
+            return crate::sema::lower::scope_at_runtime(span);
         }
 
         let desc = self.type_info_struct_type(ty, span)?;

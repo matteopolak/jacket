@@ -101,7 +101,9 @@ impl Compiler {
             }
 
             // Inserted code resolves names where it was written, unless `,scope()` names
-            // the insertion site or `,scope(other_code)` another code's scope.
+            // the insertion site, `,scope(other_code)` another code's scope or
+            // `,scope(s)` a `Scope`, whose end is then the end of the insertion.
+            let mut scope_target = None;
             let code_scope = match target {
                 Some(t) => match self.eval_const(scope, t, None)? {
                     Operand::Const {
@@ -116,11 +118,18 @@ impl Compiler {
                             target
                         }
                     }
+                    Operand::Const {
+                        value: Value::Scope(named),
+                        ..
+                    } => {
+                        scope_target = Some(named);
+                        named
+                    }
                     _ => {
                         return err(
                             Code::InsertScope,
                             t.span,
-                            "#insert,scope(...) needs a Code value",
+                            "#insert,scope(...) needs a Code or a Scope value",
                         );
                     }
                 },
@@ -128,10 +137,7 @@ impl Compiler {
                 None => self.code_scope_at(code, scope),
             };
             // `Top :: #code()` is evaluated in its file's constant-thunk scope: that file.
-            let code_scope = match self.scope(code_scope).parent {
-                Some(parent) if self.ns.thunk_scopes.get(&parent) == Some(&code_scope) => parent,
-                _ => code_scope,
-            };
+            let code_scope = self.written_scope(code_scope);
             let inner = self.new_hidden_scope(code_scope);
             let unbraced = string_payload || !matches!(&*body, ast::CodeBody::Block(_));
 
@@ -176,6 +182,7 @@ impl Compiler {
             }
 
             let previous_lifetime_site = f.lifetime_enter_site(Some(span));
+            let region = scope_target.map(|named| f.mark_defers(Some(named)));
             let result = match &*body {
                 ast::CodeBody::Expr(e) => self.check_expr(f, inner, e, None).map(|_| ()),
                 ast::CodeBody::Stmt(stmt) => self
@@ -195,6 +202,18 @@ impl Compiler {
                         },
                     )
                     .and_then(|()| self.ide_require_parsed_body(b.span)),
+            };
+
+            let result = match region {
+                Some(region) => result.and_then(|()| {
+                    if !f.b.is_terminated() {
+                        self.emit_defers(f, region.position(), span)?;
+                    }
+
+                    f.truncate_defers(region.position());
+                    Ok(())
+                }),
+                None => result,
             };
 
             f.lifetime_restore_site(previous_lifetime_site);
@@ -232,7 +251,7 @@ impl Compiler {
     }
 
     /// Whether `scope` is `outer` or lexically inside it.
-    fn scope_within(&self, mut scope: ScopeId, outer: ScopeId) -> bool {
+    pub(in crate::sema) fn scope_within(&self, mut scope: ScopeId, outer: ScopeId) -> bool {
         loop {
             if scope == outer {
                 return true;
