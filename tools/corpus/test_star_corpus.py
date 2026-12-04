@@ -20,7 +20,9 @@ class Lists(unittest.TestCase):
         other = set(fetch.REPOSITORIES + fetch.DEPENDENCIES + fetch.LIBRARIES)
         self.assertEqual(len(star), len(fetch.STAR_REPOSITORIES))
         self.assertEqual(len(recent), len(fetch.RECENT_REPOSITORIES))
-        for a, b in ((star, excluded), (star, other), (recent, excluded), (recent, other), (star, recent)):
+        inventory = set(fetch.INVENTORY_REPOSITORIES)
+        self.assertEqual(len(inventory), len(fetch.INVENTORY_REPOSITORIES))
+        for a, b in ((star, excluded), (star, other), (recent, excluded), (recent, other), (star, recent), (inventory, excluded), (inventory, other), (inventory, star), (inventory, recent)):
             self.assertFalse(a & b, a & b)
 
     def test_star_repositories_are_in_the_manifest(self):
