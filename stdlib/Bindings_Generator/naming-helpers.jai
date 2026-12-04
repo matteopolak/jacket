@@ -130,8 +130,16 @@ compute_enum_names :: (_enum: *Enum, already_stripped := false) {
         if _enum.output_name.count == 0 _enum.output_name = "anon_enum";
     }
 
+    // The values keep their C names when dropping the prefix and the leading `_` would give two values one name, or
+    // give a value the C name of another, as `__ISwupper` and `_ISwupper` of the C library's wide character classes.
+    originals: [..] string;
+    stripped: [..] string;
+
+    defer array_free(originals);
+    defer array_free(stripped);
+
     for value: _enum.enumerates {
-        if value.decl_flags & .OMIT_FROM_OUTPUT continue;
+        array_add(*originals, value.output_name);
 
         result := generator_name_drop(value.output_name, prefix.count);
 
@@ -140,6 +148,26 @@ compute_enum_names :: (_enum: *Enum, already_stripped := false) {
         if !options.c_enum_integers {
             while result.count > 0 && result.data[0] == #char "_" result = generator_name_drop(result, 1);
         }
+
+        array_add(*stripped, result);
+    }
+
+    keep_names := false;
+
+    for value, index: _enum.enumerates {
+        if value.decl_flags & .OMIT_FROM_OUTPUT continue;
+
+        for other, other_index: _enum.enumerates {
+            if other_index == index || other.decl_flags & .OMIT_FROM_OUTPUT continue;
+
+            if stripped[index] == stripped[other_index] || stripped[index] == originals[other_index] keep_names = true;
+        }
+    }
+
+    for value, index: _enum.enumerates {
+        if value.decl_flags & .OMIT_FROM_OUTPUT continue;
+
+        result := ifx keep_names then originals[index] else stripped[index];
 
         result = avoid_reserved_names(result);
         if result.count == 0 || (result.data[0] >= #char "0" && result.data[0] <= #char "9") result = sprint("_%", result);
