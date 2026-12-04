@@ -3,6 +3,8 @@
 // A [Keymap_Set] holds named [Keymap]s. Register procedures with [add_proc], bind keys with [add_mapping] or
 // [load_from_memory] and [load_from_file], and pass input events to [handle_event].
 
+// test: skip_on(.WASM, reason = "needs the native SDL library, which has no wasm build")
+
 #import "Basic";
 #import "Input";
 #import "Bucket_Array";

@@ -22,6 +22,8 @@
 // if code != .OK print("transfer failed: %\n", to_string(curl_easy_strerror(code)));
 // ```
 
+// test: skip_on(.WASM, reason = "binds the system libcurl, which has no wasm build")
+
 // `internal/bindings/curl-api` loads the declarations; the library's own code imports it too,
 // so a project that ships its own `Curl` module never reaches the library internals.
 using Declarations :: #import "internal/bindings/curl-api";

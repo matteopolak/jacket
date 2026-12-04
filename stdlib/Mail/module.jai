@@ -11,6 +11,8 @@
 // assert(scramble(text, "salt") == "hunter2");
 // ```
 
+// test: skip_on(.WASM, reason = "sends mail through libcurl, which has no wasm build")
+
 #scope_file
 #load "mail.jai";
 #load "mail-scramble.jai";

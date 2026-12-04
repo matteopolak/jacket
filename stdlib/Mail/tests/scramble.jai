@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "Mail loads libcurl, which has no wasm build")
 // Reviewed Mail scramble: 64-character XOR alphabet, cyclic secret, temporary result.
 using #import "Basic";
 M :: #import "Mail";
