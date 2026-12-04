@@ -5,7 +5,7 @@
 
 Generators declare themselves with module-level constants, read from the source without importing it:
 
-    OUTPUTS = ["stdlib/internal/basic/powers-of-five.jai"]   # required: the repo-relative files it writes
+    OUTPUTS = ["stdlib/Basic/powers-of-five.jai"]   # required: the repo-relative files it writes
     FORMATTED = True    # it formats its output with the repository jaifmt (takes --formatter)
     DOWNLOADS = True    # it downloads its pinned, hash-checked input (skipped by --offline)
 

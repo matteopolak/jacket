@@ -33,7 +33,7 @@ pub(super) fn refine(cx: &Cx, body: &LifetimeBody, blocks: &mut [Block]) {
                 .path
                 .to_string()
                 .replace('\\', "/")
-                .ends_with("/internal/basic/arrays.jai")
+                .ends_with("/Basic/arrays.jai")
             {
                 return None;
             }

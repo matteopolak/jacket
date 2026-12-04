@@ -54,7 +54,7 @@ fn root_prelude_preserves_diagnostics_hover_and_definition() {
         assert!(
             definitions
                 .iter()
-                .all(|d| d.uri.ends_with("/stdlib/internal/basic/scalar.jai")),
+                .all(|d| d.uri.ends_with("/stdlib/Basic/scalar.jai")),
             "{definitions:?}"
         );
         let completion_text = "main :: () { Ba }";

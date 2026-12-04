@@ -156,10 +156,12 @@
     }
 }
 
+#scope_module
 calendar_failure :: (message: string, time_zone: Time_Zone) -> Calendar_Time {
     context.logger(message, context.logger_data, Log_Info.{ common_flags = .ERROR });
     return .{};
 }
+#scope_export
 
 #scope_file
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID Clock_Native :: #import "internal/bindings/posix-api";

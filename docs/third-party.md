@@ -44,7 +44,7 @@ Algorithms and file formats that are published openly (RFCs, papers, the Unicode
 | Byte_Search | `stdlib/Extensions/Byte_Search/` | memchr crate; Crochemore and Perrin's Two-Way | Unlicense OR MIT; the algorithm is published | The job of memchr and memmem |
 | Hash_Map | `stdlib/Extensions/Hash_Map/` | Abseil SwissTable; hashbrown | Apache-2.0; MIT OR Apache-2.0 | Sixteen-slot probing |
 | Tlsf | `stdlib/Extensions/Tlsf/` | Masmano, Ripoll, Crespo and Real, 2004 | A published algorithm | The two-level segregated fit design |
-| Number text | `stdlib/Extensions/Json/number.jai`, `pow5.jai`, `pow10.jai`, `stdlib/internal/basic/` | Lemire (Eisel-Lemire, fast_float); Giulietti (Schubfach) | Published algorithms; tables built by their recipes | Float parsing and shortest printing |
+| Number text | `stdlib/Extensions/Json/number.jai`, `pow5.jai`, `pow10.jai`, `stdlib/Basic/` | Lemire (Eisel-Lemire, fast_float); Giulietti (Schubfach) | Published algorithms; tables built by their recipes | Float parsing and shortest printing |
 | Random and hashes | `stdlib/internal/random/`, `stdlib/md5/md5.jai`, `stdlib/internal/crypto/` | PCG (O'Neill); RFC 1321; FIPS 180 | Published algorithms | Standard algorithms and constants |
 | Protocol tables | `stdlib/Extensions/Http/hpack_huffman.jai`, `stdlib/Extensions/Deflate/tables.jai` | RFC 7541 appendix B; RFC 1951 | IETF standards | Code and block tables |
 

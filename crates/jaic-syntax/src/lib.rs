@@ -175,7 +175,7 @@ pub fn set_display_stdlib(root: &std::path::Path) {
     let _ = DISPLAY_STDLIB.set(roots);
 }
 
-/// `path` as `<stdlib>/internal/basic/arrays.jai` when it is inside the root given to
+/// `path` as `<stdlib>/Basic/arrays.jai` when it is inside the root given to
 /// [`set_display_stdlib`].
 pub fn display_stdlib_path(path: &std::path::Path) -> Option<String> {
     stdlib_display_in(DISPLAY_STDLIB.get()?, path)
@@ -330,16 +330,16 @@ mod tests {
         use super::display_path_in;
 
         let stdlib = [PathBuf::from("/opt/jacket/stdlib")];
-        let file = Path::new("/opt/jacket/stdlib/internal/basic/arrays.jai");
+        let file = Path::new("/opt/jacket/stdlib/Basic/arrays.jai");
         let work = Path::new("/work/app");
 
         assert_eq!(
             display_path_in(Some(work), &stdlib, file),
-            "<stdlib>/internal/basic/arrays.jai"
+            "<stdlib>/Basic/arrays.jai"
         );
         assert_eq!(
             display_path_in(None, &stdlib, file),
-            "<stdlib>/internal/basic/arrays.jai"
+            "<stdlib>/Basic/arrays.jai"
         );
         // The root itself and unrelated or sibling-named paths are not library files.
         assert_eq!(

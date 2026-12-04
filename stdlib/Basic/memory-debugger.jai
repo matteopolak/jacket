@@ -1,4 +1,7 @@
-#if REPLACEMENT_INTERFACE == Memory_Debugger_Interface {
+#if REPLACEMENT_INTERFACE == Own_Debugger_Interface {
+    // The hooks the allocation calls go through when Basic's `MEMORY_DEBUGGER` parameter is on: Basic's
+    // own, or the `REPLACEMENT_INTERFACE` passed to Basic.
+    // Sources: [@code-308, Common/memory.jai:18], [@code-112, Modules/Common/memory.jai:18]
     Memory_Debugger :: struct {
         check_alloc :: _check_alloc;
         check_free :: _check_free;
@@ -9,13 +12,14 @@
     Memory_Debugger :: REPLACEMENT_INTERFACE;
 }
 
+#scope_module
 // Records `size` bytes at `memory` from `allocator` as live. Basic's `Memory_Debugger.check_alloc`.
 _check_alloc :: inline (allocator: Allocator, memory: *void, size: s64) {
     if Debug_Context.is_active() return;
 
     if memory {
         debug_record(allocator, memory, size, false, context.stack_trace);
-        #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Memory_Debugger_Interface vis_update_if_it_has_been_long_enough();
+        #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Own_Debugger_Interface vis_update_if_it_has_been_long_enough();
     }
 }
 
@@ -25,7 +29,7 @@ _check_free :: inline (allocator: Allocator, memory: *void) {
 
     if memory {
         debug_release(allocator, memory, false);
-        #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Memory_Debugger_Interface vis_update_if_it_has_been_long_enough();
+        #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Own_Debugger_Interface vis_update_if_it_has_been_long_enough();
     }
 }
 
@@ -33,21 +37,22 @@ _check_free :: inline (allocator: Allocator, memory: *void) {
 _check_create_heap :: (a: Allocator) {
     if Debug_Context.is_active() return;
     debug_record(a, a.data, 0, true, null);
-    #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Memory_Debugger_Interface vis_update_if_it_has_been_long_enough();
+    #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Own_Debugger_Interface vis_update_if_it_has_been_long_enough();
 }
 
 // Records the heap `a` as gone. Basic's `Memory_Debugger.check_destroy_heap`.
 _check_destroy_heap :: (a: Allocator) {
     if Debug_Context.is_active() return;
     debug_release(a, a.data, true);
-    #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Memory_Debugger_Interface vis_update_if_it_has_been_long_enough();
+    #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Own_Debugger_Interface vis_update_if_it_has_been_long_enough();
 }
+#scope_export
 
 // Sends this frame's allocation counts to the memory viewer. Call it once per frame; it does nothing
 // unless `MEMORY_DEBUGGER` and `VISUALIZE_MEMORY_DEBUGGER` are both on.
 // Sources: [@code-85, source/main.jai:218], [@code-15, src/main.jai:59], [@code-5, engine/runtime/app.jai:163]
 memory_visualizer_per_frame_update :: () #expand #no_debug {
-    #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Memory_Debugger_Interface visualization_per_frame();
+    #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Own_Debugger_Interface visualization_per_frame();
 }
 
 // Asks the allocator `a` for a new, separate heap and returns an allocator for it. Free it with
@@ -92,6 +97,7 @@ release_all_allocations :: (a: Allocator) {
     Debug_Context.allocator_released_everything(a);
 }
 
+#scope_module
 // Starts the debugger if it is not running yet, so it already hears of what an allocator does on its own, such as a pool
 // taking its first block, while the call that led to it is still going. Does nothing when called from the debugger.
 start_debugger :: () {
@@ -102,6 +108,7 @@ start_debugger :: () {
     context.logger = runtime_support_default_logger;
     initialize_debugger();
 }
+#scope_export
 
 // Frees the heap `b` from [create_heap] and everything allocated from it.
 // Sources: [@code-360, examples/first.jai:6], [@code-416, gpu_heap.jai:27]

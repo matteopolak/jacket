@@ -1,3 +1,4 @@
+#scope_module
 // Operational failures must still report when optional Basic assertions are off.
 report_time_failure :: (message: string, loc := #caller_location) {
     if context.handling_assertion_failure return;

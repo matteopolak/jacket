@@ -195,6 +195,7 @@ temporary_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size
     return result;
 }
 
+#scope_module
 // The bytes to allocate for an overflow page that holds `data_size` bytes.
 get_size_including_overflow_page_header :: (data_size: s64) -> s64 {
     return align_forward(size_of(Overflow_Page), 32) + data_size;
@@ -251,6 +252,7 @@ free_pages_down_to :: (ts: *Temporary_Storage_Paged_Alloc, page: *Overflow_Page)
         ts.size = ts.original_size;
     }
 }
+#scope_export
 
 // The current position in temporary storage. Pass it to `set_temporary_storage_mark` to free everything allocated after
 // this point while keeping what came before.

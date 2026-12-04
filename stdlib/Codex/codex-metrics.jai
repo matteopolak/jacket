@@ -89,7 +89,7 @@ collect_metrics :: (tc: Typechecked(Code_Procedure_Body)) -> (metrics: Metrics) 
                 assert(target.kind == .PROCEDURE_HEADER, "Codex: unsupported resolved call target metadata");
                 file, module := get_file_and_module(target);
 
-                if module && (module.module_name == "Basic" || module.module_name == "internal/basic") {
+                if module && module.module_name == "Basic" {
                     name := (cast(*Code_Procedure_Header) target).name;
                     if name == "alloc" || name == "Dynamic_New" || name == "NewArray" || name == "alloc_string" || name == "copy_string" || name == "New" || name == "realloc" increment_metric(*metrics.allocations);
                     if name == "free" || name == "realloc" increment_metric(*metrics.frees);

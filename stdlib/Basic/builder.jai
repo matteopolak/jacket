@@ -1,4 +1,6 @@
+#scope_module
 Builder_Types :: #import "internal/basic-builder-types"(ENABLE_ASSERT = ENABLE_ASSERT);
+#scope_export
 
 // Builds a string from many pieces without copying it each time. Declare a `String_Builder`, `append` or
 // `print_to_builder` to it, then take the text with `builder_to_string` or print it with `write_builder`.
@@ -329,22 +331,8 @@ builder_string_length :: (using builder: *String_Builder) -> int {
 // assert(builder_string_length(*builder) == 0);
 // ```
 // Sources: [@code-341, rune.jai:149], [@code-335, module.jai:550], [@code-405, jai/modules/jaison/module.jai:12]
-free_buffers :: (using builder: *String_Builder) {
-    if !initialized return;
-
-    base := get_base_buffer(builder);
-    buffer := base.next;
-
-    while buffer {
-        next := buffer.next;
-        allocator_call(allocator, .FREE, 0, buffer.allocated + size_of(String_Builder.Buffer), buffer);
-        buffer = next;
-    }
-
-    base.* = .{};
-    current_buffer = null;
-    initialized = false;
-    failed = false;
+free_buffers :: (builder: *String_Builder) {
+    release_buffers(builder);
 }
 
 // Empties `builder` and frees its extra buffers so it can be used again.
@@ -436,17 +424,19 @@ write_builder :: (using builder: *String_Builder, do_reset := true, to_standard_
     return total;
 }
 
-#scope_file
-grow_builder :: (using builder: *String_Builder, minimum_capacity: s64) -> bool {
+#scope_module
+// Adds a buffer of at least `minimum_capacity` bytes after the current one and makes it current. Takes any builder
+// layout, so Basic can also fill the assert-enabled builder that print callbacks receive.
+grow_builder :: (using builder: *$B, minimum_capacity: s64) -> bool {
     if failed return false;
 
     capacity := max(minimum_capacity, subsequent_buffer_size);
-    if capacity > 0x7fffffffffffffff - size_of(String_Builder.Buffer) {
+    if capacity > 0x7fffffffffffffff - size_of(B.Buffer) {
         failed = true;
         return false;
     }
 
-    buffer := cast(*String_Builder.Buffer) allocator_call(allocator, .ALLOCATE, capacity + size_of(String_Builder.Buffer), 0, null);
+    buffer := cast(*B.Buffer) allocator_call(allocator, .ALLOCATE, capacity + size_of(B.Buffer), 0, null);
     if !buffer {
         failed = true;
         return false;
@@ -458,4 +448,23 @@ grow_builder :: (using builder: *String_Builder, minimum_capacity: s64) -> bool 
     current_buffer = buffer;
 
     return true;
+}
+
+// Frees the buffers `builder` added and leaves it unprepared. Takes any builder layout, as `grow_builder` does.
+release_buffers :: (using builder: *$B) {
+    if !initialized return;
+
+    base := cast(*B.Buffer) initial_bytes.data;
+    buffer := base.next;
+
+    while buffer {
+        next := buffer.next;
+        allocator_call(allocator, .FREE, 0, buffer.allocated + size_of(B.Buffer), buffer);
+        buffer = next;
+    }
+
+    base.* = .{};
+    current_buffer = null;
+    initialized = false;
+    failed = false;
 }

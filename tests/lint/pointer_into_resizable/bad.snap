@@ -28,9 +28,9 @@ warning[pointer_into_resizable]: `slot` points into `storage.items`, which `arra
 30 |     return slot.*;
    |            ^^^^ pointer used here after its storage was invalidated
    |
-  ::: [repo]/stdlib/internal/basic/arrays.jai:19:5
+  ::: [repo]/stdlib/Basic/arrays.jai:20:5
    |
-19 |     array_reserve(cast(*Resizable_Array) array, desired_items, size_of(T));
+20 |     array_reserve(cast(*Resizable_Array) array, desired_items, size_of(T));
    |     ---------------------------------------------------------------------- invalidation inferred through this call
    |
    = help: take the pointer again after the array has grown, or keep the index instead

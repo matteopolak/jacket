@@ -1,4 +1,6 @@
+#scope_module
 Shared_Print :: #import "internal/basic-context";
+#scope_export
 
 Formatter :: Shared_Print.Formatter;
 FormatFloat :: Shared_Print.FormatFloat;

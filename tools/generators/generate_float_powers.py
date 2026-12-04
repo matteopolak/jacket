@@ -13,7 +13,7 @@ LOWEST = -342
 HIGHEST = 308
 
 OUTPUTS = [
-    "stdlib/internal/basic/powers-of-five.jai",
+    "stdlib/Basic/powers-of-five.jai",
 ]
 FORMATTED = True
 OUTPUT = ROOT / OUTPUTS[0]

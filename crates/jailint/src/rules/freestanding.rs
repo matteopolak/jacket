@@ -120,8 +120,8 @@ impl Kind {
     /// folder (`Runtime_Support`) or, for code modules share, a folder of `internal` (`thread`).
     fn of(folder: &str, name: &str) -> Option<Kind> {
         Some(match (folder, name) {
-            ("basic", "alloc" | "New" | "NewArray" | "array_add" | "tprint") => Kind::Alloc,
-            ("basic", "print" | "log" | "log_error")
+            ("Basic", "alloc" | "New" | "NewArray" | "array_add" | "tprint") => Kind::Alloc,
+            ("Basic", "print" | "log" | "log_error")
             | ("Runtime_Support", "write_string" | "write_strings") => Kind::Output,
             (
                 "thread",
@@ -129,7 +129,7 @@ impl Kind {
                 | "csection_unlock",
             ) => Kind::Lock,
             ("thread", "wait" | "wait_for" | "cvariable_wait")
-            | ("basic", "sleep_milliseconds") => Kind::Block,
+            | ("Basic", "sleep_milliseconds") => Kind::Block,
             _ => return None,
         })
     }

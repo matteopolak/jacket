@@ -339,7 +339,7 @@ profile_eligible :: (state: *Profile_Plugin_State, body: *Code_Procedure_Body, e
     module := source.enclosing_import;
     if module.module_type == .PRELOAD || module.module_type == .RUNTIME_SUPPORT return false;
     if module.module_name == "Iprof" || module.module_name == "Pool" || module.module_name == "Runtime_Support" return false;
-    if (module.module_name == "Basic" || module.module_name == "internal/basic") && (header.name == "temporary_allocator_proc" || header.name == "IsScalar") return false;
+    if module.module_name == "Basic" && (header.name == "temporary_allocator_proc" || header.name == "IsScalar") return false;
     if module.module_type != .MAIN_PROGRAM && !state.modules return false;
     if profile_is_entry(state, body) return true;
 

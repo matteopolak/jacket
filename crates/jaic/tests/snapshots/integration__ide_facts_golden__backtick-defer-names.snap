@@ -3,22 +3,22 @@ source: crates/jaic/tests/ide_facts_golden.rs
 ---
 ## errors (0)
 ## refs (20)
-tests/compiler/regressions/backtick-defer-names.jai:102..105 Procs([P(New@stdlib/internal/basic/allocation.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/backtick-defer-names.jai:102..105 Procs([P(New@stdlib/Basic/allocation.jai)]) (compile-time entity) decl=false
 tests/compiler/regressions/backtick-defer-names.jai:106..109 Type(T(s64)) Type decl=false
 tests/compiler/regressions/backtick-defer-names.jai:117..122 Entity(E(thing@tests/compiler/regressions/backtick-defer-names.jai:93)) *s64 decl=false
-tests/compiler/regressions/backtick-defer-names.jai:152..161 Procs([P(array_add@stdlib/internal/basic/arrays.jai#1), P(array_add@stdlib/internal/basic/arrays.jai#2), P(array_add@stdlib/internal/basic/arrays.jai#3)]) (compile-time entity) decl=false
+tests/compiler/regressions/backtick-defer-names.jai:152..161 Procs([P(array_add@stdlib/Basic/arrays.jai#1), P(array_add@stdlib/Basic/arrays.jai#2), P(array_add@stdlib/Basic/arrays.jai#3)]) (compile-time entity) decl=false
 tests/compiler/regressions/backtick-defer-names.jai:163..167 Entity(E(seen@tests/compiler/regressions/backtick-defer-names.jai:44)) [..] s64 decl=false
 tests/compiler/regressions/backtick-defer-names.jai:170..175 Entity(E(thing@tests/compiler/regressions/backtick-defer-names.jai:93)) *s64 decl=false
-tests/compiler/regressions/backtick-defer-names.jai:188..192 Procs([P(free@stdlib/internal/basic/allocation.jai#1), P(free@stdlib/internal/basic/allocation.jai#2)]) (compile-time entity) decl=false
+tests/compiler/regressions/backtick-defer-names.jai:188..192 Procs([P(free@stdlib/Basic/allocation.jai#1), P(free@stdlib/Basic/allocation.jai#2)]) (compile-time entity) decl=false
 tests/compiler/regressions/backtick-defer-names.jai:194..199 Entity(E(thing@tests/compiler/regressions/backtick-defer-names.jai:93)) *s64 decl=false
 tests/compiler/regressions/backtick-defer-names.jai:211..215 Entity(E(main@tests/compiler/regressions/backtick-defer-names.jai:211)) (compile-time entity) decl=true
 tests/compiler/regressions/backtick-defer-names.jai:238..248 Procs([P(open_thing@tests/compiler/regressions/backtick-defer-names.jai:75)]) (compile-time entity) decl=false
 tests/compiler/regressions/backtick-defer-names.jai:260..265 Entity(E(thing@tests/compiler/regressions/backtick-defer-names.jai:93)) *s64 decl=false
-tests/compiler/regressions/backtick-defer-names.jai:284..290 Procs([P(assert@stdlib/internal/basic/scalar.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/backtick-defer-names.jai:284..290 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
 tests/compiler/regressions/backtick-defer-names.jai:291..295 Entity(E(seen@tests/compiler/regressions/backtick-defer-names.jai:44)) [..] s64 decl=false
 tests/compiler/regressions/backtick-defer-names.jai:296..301 Member(`count`) s64 decl=false
 tests/compiler/regressions/backtick-defer-names.jai:310..314 Entity(E(seen@tests/compiler/regressions/backtick-defer-names.jai:44)) [..] s64 decl=false
-tests/compiler/regressions/backtick-defer-names.jai:329..334 Procs([P(print@stdlib/internal/basic/scalar.jai#1), P(print@stdlib/internal/basic/scalar.jai#2), P(print_to_builder@stdlib/internal/basic/format.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/backtick-defer-names.jai:329..334 Procs([P(print@stdlib/Basic/scalar.jai#1), P(print@stdlib/Basic/scalar.jai#2), P(print_to_builder@stdlib/Basic/format.jai)]) (compile-time entity) decl=false
 tests/compiler/regressions/backtick-defer-names.jai:44..48 Entity(E(seen@tests/compiler/regressions/backtick-defer-names.jai:44)) (compile-time entity) decl=true
 tests/compiler/regressions/backtick-defer-names.jai:55..58 Type(T(s64)) Type decl=false
 tests/compiler/regressions/backtick-defer-names.jai:61..71 Entity(E(open_thing@tests/compiler/regressions/backtick-defer-names.jai:61)) (compile-time entity) decl=true
@@ -28,12 +28,12 @@ tests/compiler/regressions/backtick-defer-names.jai:142..207 S(tests/compiler/re
 tests/compiler/regressions/backtick-defer-names.jai:222..345 S(tests/compiler/regressions/backtick-defer-names.jai:222..345)
 tests/compiler/regressions/backtick-defer-names.jai:228..278 S(tests/compiler/regressions/backtick-defer-names.jai:228..278)
 ## calls (6)
-IdeCall { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 102, end: 110 }, candidates: [P(New@stdlib/internal/basic/allocation.jai)], chosen: P(New@stdlib/internal/basic/allocation.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 106, end: 109 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(Type)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 152, end: 178 }, candidates: [P(array_add@stdlib/internal/basic/arrays.jai#1), P(array_add@stdlib/internal/basic/arrays.jai#2), P(array_add@stdlib/internal/basic/arrays.jai#3)], chosen: P(array_add@stdlib/internal/basic/arrays.jai#2), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 162, end: 167 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*[..] s64)) }, IdeArg { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 169, end: 177 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 188, end: 200 }, candidates: [P(free@stdlib/internal/basic/allocation.jai#1), P(free@stdlib/internal/basic/allocation.jai#2)], chosen: P(free@stdlib/internal/basic/allocation.jai#1), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 193, end: 199 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*s64)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 102, end: 110 }, candidates: [P(New@stdlib/Basic/allocation.jai)], chosen: P(New@stdlib/Basic/allocation.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 106, end: 109 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(Type)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 152, end: 178 }, candidates: [P(array_add@stdlib/Basic/arrays.jai#1), P(array_add@stdlib/Basic/arrays.jai#2), P(array_add@stdlib/Basic/arrays.jai#3)], chosen: P(array_add@stdlib/Basic/arrays.jai#2), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 162, end: 167 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*[..] s64)) }, IdeArg { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 169, end: 177 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 188, end: 200 }, candidates: [P(free@stdlib/Basic/allocation.jai#1), P(free@stdlib/Basic/allocation.jai#2)], chosen: P(free@stdlib/Basic/allocation.jai#1), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 193, end: 199 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*s64)) }] }
 IdeCall { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 238, end: 250 }, candidates: [P(open_thing@tests/compiler/regressions/backtick-defer-names.jai:75)], chosen: P(open_thing@tests/compiler/regressions/backtick-defer-names.jai:75), ambiguous: false, args: [] }
-IdeCall { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 284, end: 323 }, candidates: [P(assert@stdlib/internal/basic/scalar.jai)], chosen: P(assert@stdlib/internal/basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 291, end: 322 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 329, end: 342 }, candidates: [P(print@stdlib/internal/basic/scalar.jai#1), P(print@stdlib/internal/basic/scalar.jai#2), P(print_to_builder@stdlib/internal/basic/format.jai)], chosen: P(print@stdlib/internal/basic/scalar.jai#2), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 335, end: 341 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(string)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 284, end: 323 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 291, end: 322 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 329, end: 342 }, candidates: [P(print@stdlib/Basic/scalar.jai#1), P(print@stdlib/Basic/scalar.jai#2), P(print_to_builder@stdlib/Basic/format.jai)], chosen: P(print@stdlib/Basic/scalar.jai#2), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 335, end: 341 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(string)) }] }
 ## expansions (2)
 IdeExpansion { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 238, end: 250 }, kind: Macro, texts: ["thing := New(int);\nthing.* = 5;\n\n`defer {\n    array_add(*seen, thing.*);\n    free(thing);\n}"], detail: "open_thing", output: "", literal: None }
 IdeExpansion { span: Span { file: tests/compiler/regressions/backtick-defer-names.jai, start: 284, end: 323 }, kind: Macro, texts: ["if !(seen.count == 1 && seen[0] == 9) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
@@ -101,12 +101,12 @@ tests/compiler/regressions/backtick-defer-names.jai:296..301 [..] s64
 ## receiver_sets (1)
 tests/compiler/regressions/backtick-defer-names.jai:296..301 [Value(T([..] s64))]
 ## callees (6)
-tests/compiler/regressions/backtick-defer-names.jai:102..110 Some(P(New@stdlib/internal/basic/allocation.jai))
-tests/compiler/regressions/backtick-defer-names.jai:152..178 Some(P(array_add@stdlib/internal/basic/arrays.jai#2))
-tests/compiler/regressions/backtick-defer-names.jai:188..200 Some(P(free@stdlib/internal/basic/allocation.jai#1))
+tests/compiler/regressions/backtick-defer-names.jai:102..110 Some(P(New@stdlib/Basic/allocation.jai))
+tests/compiler/regressions/backtick-defer-names.jai:152..178 Some(P(array_add@stdlib/Basic/arrays.jai#2))
+tests/compiler/regressions/backtick-defer-names.jai:188..200 Some(P(free@stdlib/Basic/allocation.jai#1))
 tests/compiler/regressions/backtick-defer-names.jai:238..250 Some(P(open_thing@tests/compiler/regressions/backtick-defer-names.jai:75))
-tests/compiler/regressions/backtick-defer-names.jai:284..323 Some(P(assert@stdlib/internal/basic/scalar.jai))
-tests/compiler/regressions/backtick-defer-names.jai:329..342 Some(P(print@stdlib/internal/basic/scalar.jai#2))
+tests/compiler/regressions/backtick-defer-names.jai:284..323 Some(P(assert@stdlib/Basic/scalar.jai))
+tests/compiler/regressions/backtick-defer-names.jai:329..342 Some(P(print@stdlib/Basic/scalar.jai#2))
 ## for_expansions (0)
 ## loop_hints (0)
 ## ainfo (14)

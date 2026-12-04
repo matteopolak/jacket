@@ -936,8 +936,7 @@ mod tests {
     #[test]
     fn the_compilers_short_library_path_is_stdlib_too() {
         // `jaic` names library files `<stdlib>/...`, the library `jacket test` gives it.
-        let text =
-            "<stdlib>/internal/basic/scalar.jai:129:10: note: x\n/s/Basic/module.jai:9: note\n";
+        let text = "<stdlib>/Basic/scalar.jai:129:10: note: x\n/s/Basic/module.jai:9: note\n";
 
         assert_eq!(
             normalize_paths(
@@ -947,7 +946,7 @@ mod tests {
                 Path::new("/r"),
                 &[]
             ),
-            "$STDLIB/internal/basic/scalar.jai:129:10: note: x\n$STDLIB/Basic/module.jai:9: note\n"
+            "$STDLIB/Basic/scalar.jai:129:10: note: x\n$STDLIB/Basic/module.jai:9: note\n"
         );
     }
 

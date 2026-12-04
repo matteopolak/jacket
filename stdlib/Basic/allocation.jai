@@ -159,6 +159,7 @@ Initialize :: (memory: *$T) {
     memory.* = T.{};
 }
 
+#scope_module
 // Sets `count` consecutive elements to their defaults. Numbers, booleans and pointers default to all
 // zero bytes, so those are cleared in one `memset` instead of one `Initialize` call per element.
 initialize_elements :: (memory: *$T, count: s64) {
@@ -175,6 +176,7 @@ is_zero_default :: ($T: Type) -> bool {
     tag := (cast(*Type_Info) T).type;
     return tag == .INTEGER || tag == .FLOAT || tag == .BOOL || tag == .POINTER;
 }
+#scope_export
 
 // Allocates a `T` with `context.allocator` and returns a pointer to it. The value starts as the default for `T`.
 // Free it with `free`.

@@ -16,7 +16,7 @@ visualization_events_tail: *Visualization_Event;
 visualization_connected: u32;
 
 visualization_note_locked :: (a: *Allocation, freed: bool, bytes: s64) {
-    #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Memory_Debugger_Interface {
+    #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Own_Debugger_Interface {
         if atomic_load(*visualization_connected) == 0 return;
 
         allocator := context.default_allocator;

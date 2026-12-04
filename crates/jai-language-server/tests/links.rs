@@ -150,18 +150,36 @@ fn module_names_and_reexported_symbols_go_to_their_declarations() {
         (basic.clone(), Position::default())
     );
 
-    // A name the module binds to another (`print :: Impl.print;`) is declared where it is bound.
-    for marker in ["B.print(", "B.print;"] {
-        let print = s
-            .definition(
-                &file_uri("/lsp-links-test/main.jai"),
-                at_offset(MAIN, marker, 3),
-            )
-            .unwrap();
+    let scalar = DocumentUri::from_path(&stdlib().join("Basic/scalar.jai"))
+        .unwrap()
+        .as_str()
+        .to_owned();
 
-        assert_eq!(print.len(), 1, "{marker}: {print:?}");
-        assert_eq!(print[0].uri, basic, "{marker}: {print:?}");
-    }
+    // A call goes to the overload it calls, in the file of the module that declares it.
+    let call = s
+        .definition(
+            &file_uri("/lsp-links-test/main.jai"),
+            at_offset(MAIN, "B.print(", 3),
+        )
+        .unwrap();
+
+    assert_eq!(call.len(), 1, "{call:?}");
+    assert_eq!(call[0].uri, scalar, "{call:?}");
+
+    // A name that is not called goes to every overload, each in Basic's own files.
+    let name = s
+        .definition(
+            &file_uri("/lsp-links-test/main.jai"),
+            at_offset(MAIN, "B.print;", 3),
+        )
+        .unwrap();
+    let folder = basic.trim_end_matches("module.jai");
+
+    assert!(name.len() > 1, "{name:?}");
+    assert!(
+        name.iter().all(|l| l.uri.as_str().starts_with(folder)),
+        "{name:?}"
+    );
 
     // `deep` reaches main through Mine's exported `using Inner :: #import`.
     assert_eq!(

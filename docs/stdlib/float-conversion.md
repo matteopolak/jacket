@@ -9,7 +9,7 @@ Each direction has fast paths for common inputs and one big-integer path that ha
 
 ## Parsing
 
-`parse_float_number` (`stdlib/internal/basic/numeric-conversion.jai`) reads whitespace, sign, `inf`/`nan` and the hex prefix. It then hands decimal text to `decimal_float_bits` (`decimal-to-binary.jai`). That keeps up to 19 significant digits in a `u64` `w` and a decimal exponent `q`, so the value is `w * 10^q`. It tries these steps in order:
+`parse_float_number` (`stdlib/Basic/numeric-conversion.jai`) reads whitespace, sign, `inf`/`nan` and the hex prefix. It then hands decimal text to `decimal_float_bits` (`decimal-to-binary.jai`). That keeps up to 19 significant digits in a `u64` `w` and a decimal exponent `q`, so the value is `w * 10^q`. It tries these steps in order:
 
 1. **Exact float arithmetic.** If `w` and `10^|q|` are both exact in the target type (`w <= 2^53`, `|q| <= 22` for `float64`), one IEEE multiply or divide rounds once. `"123.5"` takes this path.
 2. **Eisel-Lemire.** Multiply the normalised `w` by a 128-bit approximation of `5^q` (`FIVE_POWER_WORDS`) and take the top bits. The table rounds down, so the step declines when the shortfall could reach the kept bits or hide a rounding boundary.

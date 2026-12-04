@@ -1,5 +1,5 @@
 #import "Basic";
-#load "../../internal/basic/time-errors.jai";
+#load "../time-errors.jai";
 
 reported: s64;
 
