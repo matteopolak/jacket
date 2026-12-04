@@ -250,7 +250,7 @@ dropdown :: (r: Rect, choices: [] string, current_value_pointer: *s32, theme: *D
     if theme == null theme = *default_overall_theme.dropdown_theme;
 
     hash := get_hash(loc, identifier);
-    state, created := find_or_create_state(Dropdown_State, combine_hashes(hash, 1));
+    state := find_or_create_state(Dropdown_State, combine_hashes(hash, 1));
     state.hash = hash;
     state.base_rect = r;
     state.choices = choices;
@@ -259,7 +259,6 @@ dropdown :: (r: Rect, choices: [] string, current_value_pointer: *s32, theme: *D
     state.z = z;
     state.current_value_pointer = current_value_pointer;
     state.deactivate_proc = dropdown_deactivate;
-    #if LEFT_HANDED if created state.original_value = current_value_pointer.*;
     text := "";
     if current_value_pointer.* >= 0 && current_value_pointer.* < choices.count text = choices[current_value_pointer.*];
 
