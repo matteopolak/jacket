@@ -85,6 +85,7 @@ Fuzzing and parser fixes.
 - `Bindings_Generator` writes a whole-number float constant with a fraction before its exponent.
 - `Bindings_Generator` keeps the leading underscore of an enum value under `c_enum_integers`, so a macro naming it is not declared twice.
 - `Bindings_Generator` writes a constant once when an enum value and a macro share its name, under `c_enum_integers`.
+- `Bindings_Generator` replaces every typedef named `__..._t` by its target, as documented, so `__uint128_t` binds.
 - `Bindings_Generator` accepts warnings from headers read through `-include`.
 - `Bindings_Generator` binds a macro it reads only by value as an untyped integer when it fits, such as `SDL_WINDOWPOS_CENTERED`.
 - `Bindings_Generator` has `c_enum_integers`: C enums become their integer type with untyped constants, so flags work as in C.

@@ -156,13 +156,7 @@ gm_prepare_typedef :: (alias: *Typedef, cur: CXCursor) {
         // so a renamed tag keeps its original spelling available as an alias.
     }
 
-    matches := false;
-    for name: TYPEDEFS_TO_UNWRAP if alias.name == name matches = true;
-    for prefix: TYPEDEF_PREFIXES_TO_UNWRAP if prefix && begins_with(alias.name, prefix) matches = true;
-
-    options := gm_active_options();
-    if options for prefix: options.typedef_prefixes_to_unwrap if prefix && begins_with(alias.name, prefix) matches = true;
-    if !matches return;
+    if !should_unwrap_typedef(alias.name) return;
 
     // Pointer/array/function descriptors have no independent represented name.
     named := nominal != null || underlying.hardcoded_jai_string.count > 0;
