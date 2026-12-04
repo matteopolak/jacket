@@ -59,7 +59,7 @@ Edit the generator's inputs, not its output. The next run drops comments written
 
 ## Sources line
 
-A `// Sources: [@code-112, src/hash.jai:88]` line at the end of an item comment cites public code that uses the item ([sources](../sources/README.md)). `tools/sources/write_sources.py` writes it: don't edit it by hand or put text after it.
+A `// Sources: [@tsoding/markut, src/main.jai:40]` line at the end of an item comment cites public code that uses the item ([sources](../sources/README.md)). `tools/sources/write_sources.py` writes it: don't edit it by hand or put text after it.
 
 ## What to leave out
 

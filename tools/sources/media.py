@@ -5,16 +5,17 @@
 Reads the extracted claims (tools/sources/claims.py) and `inventory/inventory-media.jsonl` for video authors.
 Writes, in `--out` (default `docs/sources`):
 
-  media-keys.json  source id to key, append-only like `keys.json`: an id keeps its number for good, a new id
-                   gets the next number of its kind, nothing is renumbered or removed.
-  videos.md        one `## <category>-N` entry per video: title, URL, date, author.
-  posts.md         one `## <kind>-N` entry per post, thread, comment, gist or text: title, URL, date, author.
+  media-keys.json  source id to key (tools/sources/keys.py), append-only like `keys.json`: an id keeps its key
+                   for good, nothing is renamed or removed.
+  videos.md        one `## <channel>-<date>-<title>` entry per video: title, URL, date, author.
+  posts.md         one `## <site>-<date>-<title>-<id>` entry per post, thread, comment, gist or text: title, URL,
+                   date, author.
 
 Source ids are `youtube:<video id>` for videos and the extractor's own id for the rest (`hn:10352876`,
 `comment:gclktwv`, `x:1180143117489410050`, `gist:<id>/README.md`, `hmn:hmn-01`).
 
 Only sources that have claims are listed. Running it again with the same inputs changes nothing, except that
-dates and titles fill in as they become known.
+dates and titles fill in as they become known (a key never changes when they do).
 """
 from __future__ import annotations
 
@@ -25,18 +26,13 @@ import sys
 from pathlib import Path
 
 from sources import claims as claim_files
+from sources import keys as source_keys
 from toolkit.repo import ROOT
 
-# claim `cite.source` of a written source to the key prefix of its posts
-POST_KINDS = {
-    "reddit-r-jai": "reddit",
-    "hacker-news": "hn",
-    "x-jblow": "x",
-    "handmade-network": "handmade",
-    "gists": "gist",
-}
+POST_KINDS = source_keys.POST_SITES
 VIDEO_ID = re.compile(r"[?&]v=([\w-]{11})")
 TIME_PARAM = re.compile(r"[?&]t=\d+s?$")
+REDDIT_THREAD = re.compile(r"/comments/\w+/([^/]+)/")
 
 
 def source_id(claim: dict) -> str:
@@ -45,7 +41,8 @@ def source_id(claim: dict) -> str:
 
 
 def key_prefix(claim: dict) -> str:
-    """`jblow-streams` for a video in that category, `reddit` for an r/Jai post."""
+    """`jblow-streams` for a video in that category, `reddit` for an r/Jai post: what kind of source it is, and
+    the folder or site it came from."""
     if claim["category"] != claim_files.WRITTEN:
         return claim["category"]
     return POST_KINDS.get(claim["cite"]["source"], claim["cite"]["source"])
@@ -58,32 +55,36 @@ CODE_LOCATION = re.compile(r"\S+:\d+")
 def locator_problem(key: str, locator: str) -> str | None:
     """Why `locator` is not valid for `key`, or None. Code takes `path:line`, a video `h:mm:ss`, a post nothing
     or a line number."""
-    prefix = key.rpartition("-")[0]
-    if prefix == "code":
+    kind = source_keys.kind_of(key)
+    if kind == "code":
         return None if CODE_LOCATION.fullmatch(locator) else "a code source needs `path:line`"
-    if prefix in POST_KINDS.values():
+    if kind == "post":
         return None if locator == "" or locator.isdigit() else "a post takes no location or a line number"
     return None if TIMESTAMP.fullmatch(locator) else "a video needs `h:mm:ss`"
 
 
-def key_order(key: str) -> tuple[str, int]:
-    prefix, _, number = key.rpartition("-")
-    return prefix, int(number)
+def wanted_key(sid: str, entry: dict) -> str:
+    """The key `entry` (see `entries`) would like: the form of `keys.py` for its kind."""
+    if not entry["post"]:
+        return source_keys.video_key(source_keys.channel_slug(entry["author"], entry["prefix"]), entry["date"], entry["title"])
+    ident = sid.split(":", 1)[-1]
+    site, title = entry["prefix"], entry["title"]
+    if site == "reddit":
+        found = REDDIT_THREAD.search(entry["url"])
+        title = found.group(1).replace("_", " ") if found else ""
+    elif site == "x":
+        title = ""
+    elif site == "handmade":
+        title = title.split(" | ")[0]
+    elif site == "gist":
+        gist, _, name = ident.partition("/")
+        return source_keys.post_key(site, entry["date"], name, gist[:10])
+    return source_keys.post_key(site, entry["date"], title, ident)
 
 
-def assign_keys(existing: dict[str, str], new: dict[str, str]) -> dict[str, str]:
-    """`existing` plus a key for each id of `new` (id to prefix) not in it, in sorted order within each prefix;
-    the numbers already given never change."""
-    keys = dict(existing)
-    top: dict[str, int] = {}
-    for key in keys.values():
-        prefix, number = key_order(key)
-        top[prefix] = max(top.get(prefix, 0), number)
-    for sid in sorted(set(new) - set(keys)):
-        prefix = new[sid]
-        top[prefix] = top.get(prefix, 0) + 1
-        keys[sid] = f"{prefix}-{top[prefix]}"
-    return keys
+def assign_keys(existing: dict[str, str], found: dict[str, dict]) -> dict[str, str]:
+    """`existing` plus a key for each source of `found` (see `entries`) not in it; the keys already given never change."""
+    return source_keys.assign(existing, {sid: wanted_key(sid, entry) for sid, entry in found.items()})
 
 
 def page_url(claim: dict) -> str:
@@ -92,13 +93,15 @@ def page_url(claim: dict) -> str:
 
 
 def entries(claims: list[dict], authors: dict[str, str]) -> dict[str, dict]:
-    """One entry per source id: `{prefix, title, url, date, author}`. The newest known date, the shortest URL
+    """One entry per source id: `{prefix, post, title, url, date, author}` (`prefix` is the folder of a video's claims or
+    the site of a post). The newest known date, the shortest URL
     and the first non-empty author and title win, so an entry does not depend on claim order."""
     found: dict[str, dict] = {}
     for claim in claims:
         cite = claim["cite"]
         sid = source_id(claim)
-        entry = found.setdefault(sid, {"prefix": key_prefix(claim), "title": "", "url": "", "date": "", "author": ""})
+        entry = found.setdefault(sid, {"prefix": key_prefix(claim), "post": claim["category"] == claim_files.WRITTEN,
+                                       "title": "", "url": "", "date": "", "author": ""})
         entry["title"] = entry["title"] or cite.get("title") or ""
         entry["url"] = min(filter(None, [entry["url"], page_url(claim)]), key=len)
         entry["date"] = max(entry["date"], cite.get("date") or "")
@@ -123,9 +126,9 @@ def one_line(text: str) -> str:
     return " ".join(text.split())
 
 
-def render(title: str, intro: str, found: dict[str, dict], keys: dict[str, str], kinds: set[str]) -> str:
+def render(title: str, intro: str, found: dict[str, dict], keys: dict[str, str], kinds) -> str:
     out = [f"# {title}", "", intro, ""]
-    chosen = sorted(((keys[s], e) for s, e in found.items() if e["prefix"] in kinds), key=lambda ke: key_order(ke[0]))
+    chosen = sorted(((keys[s], e) for s, e in found.items() if s in keys and kinds(e)), key=lambda ke: ke[0])
     for key, entry in chosen:
         out += [f"## {key}", "", one_line(entry["title"]) or "Untitled", "", entry["url"], ""]
         out.append(f"Date: {entry['date'] or 'unknown'}")
@@ -136,27 +139,33 @@ def render(title: str, intro: str, found: dict[str, dict], keys: dict[str, str],
 
 
 def write_pages(found: dict[str, dict], keys: dict[str, str], out: Path) -> None:
-    posts = set(POST_KINDS.values())
-    videos = {e["prefix"] for e in found.values()} - posts
     (out / "videos.md").write_text(render(
         "Video sources",
         "Public videos, cited as `[@key, h:mm:ss]`: the time is inside the video at the URL below.",
-        found, keys, videos))
+        found, keys, lambda e: not e["post"]))
     (out / "posts.md").write_text(render(
         "Post sources",
         "Public posts, threads, gists and written text, cited as `[@key]` or `[@key, line]`: the line number counts "
         "from the first line of the text at the URL below.",
-        found, keys, posts))
+        found, keys, lambda e: e["post"]))
 
 
-def catalogue(claims: list[dict], sources: Path, out: Path) -> dict[str, str]:
-    """Write `media-keys.json`, `videos.md` and `posts.md` for the sources of `claims`; return the key of each
-    source id. Existing keys are read from `out` and kept."""
+def plan_catalogue(claims: list[dict], sources: Path, existing: dict[str, str], only: set[str] | None = None) -> tuple[dict[str, dict], dict[str, str]]:
+    """The entries to list (see `entries`) and the key of every source: `existing` plus the new ones. With `only`
+    (source ids), a source that has no key yet is added only if it is in `only`; the ones listed already stay."""
     found = entries(claims, video_authors(sources))
+    if only is not None:
+        found = {sid: e for sid, e in found.items() if sid in existing or sid in only}
+    keys = assign_keys(existing, found)
+    return found, dict(sorted(keys.items(), key=lambda kv: kv[1]))
+
+
+def catalogue(claims: list[dict], sources: Path, out: Path, only: set[str] | None = None) -> dict[str, str]:
+    """Write `media-keys.json`, `videos.md` and `posts.md` for the sources of `claims`; return the key of each
+    source id. Existing keys are read from `out` and kept; `only` limits the sources added (see `plan_catalogue`)."""
     keys_path = out / "media-keys.json"
     existing = json.loads(keys_path.read_text()) if keys_path.exists() else {}
-    keys = assign_keys(existing, {sid: e["prefix"] for sid, e in found.items()})
-    ordered = dict(sorted(keys.items(), key=lambda kv: key_order(kv[1])))
+    found, ordered = plan_catalogue(claims, sources, existing, only)
     keys_path.write_text(json.dumps(ordered, indent=1, ensure_ascii=False) + "\n")
     write_pages(found, ordered, out)
     return ordered
