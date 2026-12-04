@@ -111,6 +111,7 @@ Fuzzing and parser fixes.
 - The `Rpmalloc` SDK declarations are generated from the pinned `rpmalloc.h`.
 - `Extensions/Io` runs on Android, and `Sound_Player` says in its own message that it has no Android backend.
 - `Bindings_Generator` binds a macro that casts an integer to a procedure typedef, such as `SIG_IGN`.
+- `Bindings_Generator` writes the complement of an unsigned literal as its value: `VK_SUBPASS_EXTERNAL`, `VK_REMAINING_MIP_LEVELS` and the like are 4294967295, not -1.
 - `Bindings_Generator` binds array parameters with a nullability qualifier and macros that use `?:`.
 - `Bindings_Generator` writes C enums whose values differ only by a leading underscore, such as `__ISwupper` and `_ISwupper`.
 - `Bindings_Generator` binds a macro that follows `#ifndef` of its own name when it has a value, such as `S_IFMT`.

@@ -590,6 +590,14 @@ gme_check_macro :: (declaration: *Declaration) {
         }
     }
 
+    // The complement of an integer depends on the width of its C type, which an untyped constant does not have, so
+    // the exact native value is kept: `~0U` is 0xffffffff, not -1.
+    if (evaluated.literal_kind == .INTEGER || evaluated.literal_kind == .UNSIGNED_INTEGER) && gme_complement_of_literal(literal.macro_value) {
+        gme_keep_value(declaration, evaluated, native_type);
+
+        return;
+    }
+
     text, converted, conversion_reason := gme_macro_text(literal.macro_value, null, declaration.name, false);
 
     defer free(text);
@@ -631,6 +639,26 @@ gme_pointer_cast_macro :: (value: Macro_Value, name: string, pointer_typed: bool
 
     defer free(text);
     return converted && (begins_with(text, "cast(*") || begins_with(text, "cast,trunc(*") || (pointer_typed && (begins_with(text, "cast(") || begins_with(text, "cast,trunc("))));
+}
+
+// Whether the macro is the complement of one integer literal, such as `(~0U)`, whose width comes from its suffix.
+gme_complement_of_literal :: (value: Macro_Value) -> bool {
+    tokens, ok := gme_token_copy(value);
+
+    defer gme_free_tokens(*tokens);
+
+    if !ok return false;
+
+    complement := false;
+    literals := 0;
+
+    for token: tokens {
+        if token.text == "~" complement = true;
+        else if token.kind == .Literal literals += 1;
+        else if token.text != "(" && token.text != ")" return false;
+    }
+
+    return complement && literals == 1;
 }
 
 // Keeps a macro as its evaluated value, with the native type the value was read as.
