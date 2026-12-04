@@ -32,6 +32,7 @@ The compiler reads these notes on procedures:
 
 - `@PrintLike` checks a format string against its arguments.
 - `@Interpolates` enables [inline holes](interpolates.md).
+- `@deprecated` marks a declaration, struct member or parameter that new code should not use. A use of the declaration or the member, or a call that passes the parameter (by name or by position), warns with `deprecated-use`. The note takes no arguments and runs to the next whitespace, so put a space after it on a parameter (`old := true @deprecated )`), a note after a declaration goes after its `;`, and keep a deprecated parameter last, so positional calls never reach it. `-A deprecated-use` allows it.
 - `@Cold` marks a procedure that runs only when something has gone wrong, such as a failed assertion. Native builds compile it, and code only it reaches, without optimization to save build time. Behaviour is the same.
 
 ## `#must` and `#discard`

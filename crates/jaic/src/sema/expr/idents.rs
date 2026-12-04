@@ -331,6 +331,8 @@ impl Compiler {
                     self.note_use_before_declaration(lookup, id, name, span)?;
                 }
 
+                self.warn_deprecated_names(&ids, name, span);
+
                 let op = self.entities_operand(f, at, &ids, span);
 
                 // A name whose declaration failed (a `#run` that asserted) still names it, so it

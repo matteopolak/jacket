@@ -787,6 +787,7 @@ impl Compiler {
 
                     for (n, v) in info.members.iter().chain(borrowed.iter()) {
                         out.push(IdeName {
+                            deprecated: false,
                             docs: None,
                             name: n.to_string(),
                             kind: IdeKind::EnumMember,
@@ -834,6 +835,7 @@ impl Compiler {
                         for f in fields.iter() {
                             if let Some(n) = f.name {
                                 out.push(IdeName {
+                                    deprecated: crate::sema::deprecated::is_deprecated(&f.notes),
                                     docs: None,
                                     name: n.to_string(),
                                     kind: IdeKind::Field,
@@ -898,6 +900,7 @@ impl Compiler {
 
 pub(super) fn field(name: &str, detail: &str) -> IdeName {
     IdeName {
+        deprecated: false,
         docs: None,
         name: name.into(),
         kind: IdeKind::Field,

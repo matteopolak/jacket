@@ -201,3 +201,77 @@ fn a_scope_file_name_used_from_a_loading_file_suggests_scope_module() {
     );
     assert!(text.contains("help: `#scope_file` names are only visible in `helper.jai`: declare `clamp_index` under `#scope_module`"), "{text}");
 }
+
+const DEPRECATED: &str = "\
+old_name :: () -> s64 { return 1; } @deprecated
+Old_Type :: struct @deprecated { a: s64; }
+OLD_VALUE :: 5; @deprecated
+Holder :: struct { kept: s64; gone: s64; @deprecated }
+with_option :: (a: s64, fresh := 1, stale := 2 @deprecated ) -> s64 { return a + fresh + stale; }
+main :: () {
+    h: Holder;
+    x := old_name() + OLD_VALUE + h.kept + h.gone;
+    y: Old_Type;
+    z := with_option(1) + with_option(1, 2) + with_option(1, stale = 3) + with_option(1, 2, 3);
+    print(\"%\\n\", x + y.a + z);
+}
+#import \"Basic\";
+";
+
+/// A use of a declaration with the note `@deprecated` warns, and a parameter warns when a call passes it.
+#[test]
+fn using_a_deprecated_declaration_warns() {
+    let output = check("deprecated", &[("old.jai", DEPRECATED)], &[]);
+    let text = stderr(&output);
+
+    assert_eq!(output.status.code(), Some(0), "{text}");
+
+    for name in ["old_name", "OLD_VALUE", "Old_Type", "gone", "stale"] {
+        assert!(
+            text.contains(&format!("warning[deprecated-use]: `{name}` is deprecated")),
+            "{name}: {text}"
+        );
+    }
+
+    // `stale` is passed twice (by name and third); the calls that leave it out do not warn.
+    assert_eq!(text.matches("`stale` is deprecated").count(), 2, "{text}");
+    assert_eq!(text.matches("`fresh` is deprecated").count(), 0, "{text}");
+}
+
+const OLD_NEW_ARRAY: &str = "\
+#import \"Basic\";
+main :: () {
+    old := NewArray(4, u8, initialized = false);
+    new := NewArray(4, u8, initialize = false);
+    aligned := NewArray(4, u8, true, 16);
+    print(\"%\\n\", old.count + new.count + aligned.count);
+}
+";
+
+/// `NewArray` still takes `initialized`, with a warning; the new name and positional calls are quiet.
+#[test]
+fn new_array_warns_for_its_old_argument_name_only() {
+    let output = check("old-new-array", &[("array.jai", OLD_NEW_ARRAY)], &[]);
+    let text = stderr(&output);
+
+    assert_eq!(output.status.code(), Some(0), "{text}");
+    assert_eq!(text.matches("warning[deprecated-use]").count(), 1, "{text}");
+    assert!(text.contains("array.jai:3:"), "{text}");
+    assert!(text.contains("`initialized` is deprecated"), "{text}");
+}
+
+const UNKNOWN_ARGUMENT: &str = "\
+build :: (count: s64, initialize := true) -> s64 { return count; }
+main :: () { print(\"%\\n\", build(1, initialized = false)); }
+#import \"Basic\";
+";
+
+/// A named argument one letter off a parameter's name suggests the parameter.
+#[test]
+fn an_unknown_named_argument_suggests_a_close_parameter() {
+    let output = check("unknown-argument", &[("arg.jai", UNKNOWN_ARGUMENT)], &[]);
+    let text = stderr(&output);
+
+    assert!(text.contains("no parameter named `initialized`"), "{text}");
+    assert!(text.contains("did you mean `initialize`?"), "{text}");
+}

@@ -118,6 +118,23 @@ impl Compiler {
         }
     }
 
+    /// The notes of the struct member `name` of `ty`, looking through pointers and `using`.
+    pub(crate) fn ide_member_notes(&self, ty: TypeId, name: Sym) -> Option<Vec<crate::ast::Note>> {
+        let mut ty = ty;
+
+        while let Some(p) = self.ty.types.pointee(ty) {
+            ty = p;
+        }
+
+        let ty = self.ty.types.repr_struct(ty);
+        let TypeKind::Struct(s) = self.ty.types.kind(ty) else {
+            return None;
+        };
+        let (s, field) = self.ide_find_field_decl(*s, name, &mut Vec::new())?;
+
+        Some(self.ty.types.struct_info(s).fields[field].notes.clone())
+    }
+
     fn ide_find_field_decl(
         &self,
         s: StructId,
