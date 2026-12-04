@@ -2,6 +2,7 @@
 // (126 bits), as g >> 63 and g & (2^63 - 1). Generated with exact integer arithmetic; see
 // shortest_decimal in number.jai.
 
+// The 128-bit significands of the powers of ten from 10^-324 up, two words each.
 POWER_OF_TEN_126 :: u64.[
     0x4f0cedc95a718dd4, 0x5b01e8b09aa0d1b5, // k = -324
     0x7e7b160ef71c1621, 0x119ca780f767b5ee, // k = -323

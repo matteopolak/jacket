@@ -11,6 +11,7 @@
 // the described statement, and expands into a call that sends the rewritten statement. See
 // docs/postgres/typed-queries.md.
 
+// The SQL null value, for any nullable parameter.
 NULL :: Nullable(Null_Marker).{ null = true };
 
 // The row of a described statement: one field per column, named by the column. `shape` is the

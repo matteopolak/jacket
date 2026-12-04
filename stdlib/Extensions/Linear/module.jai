@@ -176,7 +176,9 @@ Vec :: struct(N: int, T: Type, PADDED := false) #modify {
 
 // `float32` vectors: positions, directions, colors, texture coordinates.
 Vec2 :: Vec(2, float32);
+// A `Vec` of 3 `float32` elements.
 Vec3 :: Vec(3, float32);
+// A `Vec` of 4 `float32` elements.
 Vec4 :: Vec(4, float32);
 
 // A `Vec3` stored in 16 bytes with 16-byte alignment, the fourth lane unused. It matches a GPU
@@ -192,23 +194,31 @@ Vec3A :: Vec(3, float32, true);
 
 // `float64` vectors, for large worlds and precise accumulation.
 DVec2 :: Vec(2, float64);
+// A `Vec` of 3 `float64` elements.
 DVec3 :: Vec(3, float64);
+// A `Vec` of 4 `float64` elements.
 DVec4 :: Vec(4, float64);
 
 // `s32` vectors: grid cells, pixel coordinates.
 IVec2 :: Vec(2, s32);
+// A `Vec` of 3 `s32` elements.
 IVec3 :: Vec(3, s32);
+// A `Vec` of 4 `s32` elements.
 IVec4 :: Vec(4, s32);
 
 // `u32` vectors: sizes, indices.
 UVec2 :: Vec(2, u32);
+// A `Vec` of 3 `u32` elements.
 UVec3 :: Vec(3, u32);
+// A `Vec` of 4 `u32` elements.
 UVec4 :: Vec(4, u32);
 
 // Masks, one `bool` per element, from the comparisons such as [less]; reduce them with [all] and
 // [any] or pick elements with [select].
 BVec2 :: Vec(2, bool);
+// A mask of 3 `bool` elements.
 BVec3 :: Vec(3, bool);
+// A mask of 4 `bool` elements.
 BVec4 :: Vec(4, bool);
 
 // An `N`-by-`N` matrix of floats, stored as `N` column vectors (column-major) and multiplied with
@@ -237,11 +247,17 @@ Mat :: struct(N: int, T: Type, PADDED := false) #modify {
     ZERO :: Mat(N, T, PADDED).{ cols = #run zero_columns(N, T, PADDED) };
 }
 
+// A 2 by 2 `Mat` of `float32` elements.
 Mat2 :: Mat(2, float32);
+// A 3 by 3 `Mat` of `float32` elements.
 Mat3 :: Mat(3, float32);
+// A 4 by 4 `Mat` of `float32` elements.
 Mat4 :: Mat(4, float32);
+// A 2 by 2 `Mat` of `float64` elements.
 DMat2 :: Mat(2, float64);
+// A 3 by 3 `Mat` of `float64` elements.
 DMat3 :: Mat(3, float64);
+// A 4 by 4 `Mat` of `float64` elements.
 DMat4 :: Mat(4, float64);
 
 // A `Mat3` whose columns are [Vec3A]: 48 bytes and 16-aligned, matching a GPU `mat3x3` in a uniform
@@ -277,7 +293,9 @@ Quat_Of :: struct(T: Type) #modify {
     IDENTITY :: Quat_Of(T).{};
 }
 
+// A `Quat_Of` `float32` elements.
 Quat :: Quat_Of(float32);
+// A `Quat_Of` `float64` elements.
 DQuat :: Quat_Of(float64);
 
 // A `D`-dimensional affine transform (2 or 3): a linear part `basis` (rotation, scale, shear) and a
@@ -301,9 +319,13 @@ Affine :: struct(D: int, T: Type, PADDED := false) #modify {
     IDENTITY :: Affine(D, T, PADDED).{};
 }
 
+// An `Affine` transform in 2D with `float32` elements.
 Affine2 :: Affine(2, float32);
+// An `Affine` transform in 3D with `float32` elements.
 Affine3 :: Affine(3, float32);
+// An `Affine` transform in 2D with `float64` elements.
 DAffine2 :: Affine(2, float64);
+// An `Affine` transform in 3D with `float64` elements.
 DAffine3 :: Affine(3, float64);
 
 // An `Affine3` with a [Mat3A] basis and a [Vec3A] origin: 64 bytes and 16-aligned, so a transform

@@ -16,6 +16,7 @@
 // test: only(.LINUX,.MACOS)
 
 #if OS == .MACOS || OS == .LINUX {
+    // The name the module reports for its allocator.
     CAPS_VERSION_STRING :: "Extensions/Mimalloc";
 
     // Allocates from the calling thread's own heap and may be used from every thread. Memory can be freed from any thread.

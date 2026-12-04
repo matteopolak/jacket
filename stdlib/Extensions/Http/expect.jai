@@ -525,6 +525,7 @@ expect_problem :: (response: Client_Response, status: int, detail := "", loc := 
 
 // Running tests
 
+// A test procedure. It takes no arguments.
 Test_Proc :: #type ();
 
 // One test for `run_tests`: a name to print and a procedure to run. The procedure makes its checks with the `expect_` calls;

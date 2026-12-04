@@ -456,6 +456,7 @@ Client_Settings :: struct {
     http2 := true;
 }
 
+// The settings that every client starts from.
 client_settings: Client_Settings;
 
 // A header sent with every request of `client` that does not set it: `set_header(*api,

@@ -8,6 +8,8 @@
 // placed; this code does not set up interrupt vectors, so a program that enables interrupts
 // provides its own table with `@Section(".vector_table")`.
 
+// The start-up assembly for AVR. It zeroes `r1`, turns interrupts off and puts the stack at the end
+// of RAM before the program starts.
 avr_code :: #string ASM
 .section .text.boot, "ax"
 .global _start
@@ -45,10 +47,15 @@ ASM; @Module_Asm
 
 // The ATmega328P's USART0 registers, in data space.
 UCSR0A :: 0xC0;
+// The address of USART0 control and status register B.
 UCSR0B :: 0xC1;
+// The address of USART0 control and status register C.
 UCSR0C :: 0xC2;
+// The address of the low byte of the USART0 baud rate register.
 UBRR0L :: 0xC4;
+// The address of the high byte of the USART0 baud rate register.
 UBRR0H :: 0xC5;
+// The address of the USART0 data register.
 UDR0 :: 0xC6;
 
 // Turns the transmitter on at `ubrr` (the baud-rate divisor: `F_CPU / (16 * baud) - 1`, 103 for

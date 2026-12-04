@@ -247,6 +247,7 @@ run_property :: (t: *Test, $body: $B, count: s64 = DEFAULT_TRIALS, generators: [
     }
 }
 
+// How many random cases a property is tried with when the caller gives no count.
 DEFAULT_TRIALS :: 100;
 
 #scope_module

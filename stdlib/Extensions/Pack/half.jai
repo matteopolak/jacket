@@ -43,8 +43,11 @@ Half_Vec :: struct(N: int) #modify {
     #overlay(x) e: [N] Half;
 }
 
+// A vector of 2 half-precision floats.
 Half2 :: Half_Vec(2);
+// A vector of 3 half-precision floats.
 Half3 :: Half_Vec(3);
+// A vector of 4 half-precision floats.
 Half4 :: Half_Vec(4);
 
 // ---- Conversion ----

@@ -36,6 +36,7 @@ Migration_Failure :: struct {
     message: string; // the server's message
 }
 
+// The name of the table that records which migrations ran.
 MIGRATIONS_TABLE :: "jacket_migrations";
 
 // The migrations in `folder`, sorted by version, for embedding: `#run load_migrations(...)`.

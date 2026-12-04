@@ -114,6 +114,7 @@ binary_image :: (segments: [] Segment) -> [] u8 {
     return image;
 }
 
+// The upper-case hexadecimal digits.
 hex_digits :: "0123456789ABCDEF";
 
 // Appends `value` as `digits` upper-case hex digits, leading zeros kept.
@@ -174,7 +175,9 @@ intel_hex :: (segments: [] Segment, entry: u64) -> string {
     return builder_to_string(*builder);
 }
 
+// How many data bytes a UF2 block holds.
 UF2_PAYLOAD :: 256;
+// The size in bytes of a UF2 block.
 UF2_BLOCK :: 512;
 
 // Writes `value` as 4 little-endian bytes at `offset` in `bytes`.

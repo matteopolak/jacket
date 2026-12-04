@@ -30,6 +30,7 @@
 // The target triple, and the command `jacket test --target` and `jacket run --target` use to
 // run a program on this board. `{exe}` is the program and `{args}` the test arguments.
 triple :: "avr-none-elf";
+// The command that runs a built program in the emulator. `{exe}` is the executable.
 runner :: "qemu-system-avr -M uno -bios {exe} -nographic -serial stdio -monitor none";
 
 Embedded :: #import "Extensions/Embedded";

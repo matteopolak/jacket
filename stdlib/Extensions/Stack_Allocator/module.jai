@@ -18,6 +18,7 @@
 // rewind(*stack, scope); // scratch is gone
 // ```
 
+// The name the module reports for its allocator.
 CAPS_VERSION_STRING :: "Extensions/Stack_Allocator";
 
 // The state of a stack allocator. Keep it at a fixed address while an `Allocator` refers to it. A zeroed one is not ready:

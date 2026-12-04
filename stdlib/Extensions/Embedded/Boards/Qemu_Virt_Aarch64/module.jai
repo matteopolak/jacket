@@ -46,6 +46,8 @@
 // The target triple, and the command `jacket test --target` and `jacket run --target` use to
 // run a program on this board. `{exe}` is the program and `{args}` the test arguments.
 triple :: "aarch64-none-elf";
+// The command that runs a built program in the emulator. `{exe}` is the executable and `{args}` the
+// program arguments.
 runner :: "qemu-system-aarch64 -M virt -cpu cortex-a53 -nographic -nic none -semihosting-config enable=on,target=native -kernel {exe} -append {args}";
 
 Embedded :: #import "Extensions/Embedded";
