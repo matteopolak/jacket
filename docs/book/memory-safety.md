@@ -163,7 +163,7 @@ warning[pointer_into_resizable]: strict mode: `first` may outlive the storage or
 11 |     print("%\n", first.*);
    |                  ^^^^^ pointer used here after its storage was invalidated
    |
-  ::: <stdlib>/internal/basic/arrays.jai:30:15
+  ::: <stdlib>/Basic/arrays.jai:30:15
    |
 30 |     memory := allocator_call(array.allocator, .RESIZE, desired_items * element_size, array.allocated * element_size, array.data);
    |               ------------------------------------------------------------------------------------------------------------------ invalidation inferred through this call
@@ -174,7 +174,7 @@ warning[pointer_into_resizable]: strict mode: `first` may outlive the storage or
 84 |     maybe_grow(cast(*Resizable_Array) array, size_of(T));
    |     ---------------------------------------------------- invalidation inferred through this call
    |
-  ::: <stdlib>/internal/basic/allocator-call.jai:8:15
+  ::: <stdlib>/Basic/allocator-call.jai:8:15
    |
  8 |     result := allocator.proc(mode, size, old_size, old_memory, allocator.data);
    |               ---------------------------------------------------------------- invalidation inferred through this call

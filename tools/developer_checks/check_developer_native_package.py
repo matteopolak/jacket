@@ -28,15 +28,15 @@ def main():
             shutil.rmtree(directory)
     private = original / "stdlib/internal/developer-tools"
     clang_dir = private / "clang-bindings"
-    check_dir = private / "check-native"
+    check_dir = original / "stdlib/Check/check-native"
     clang_dir.mkdir(parents=True)
-    check_dir.mkdir()
+    check_dir.mkdir(parents=True)
     source = ROOT / "stdlib/internal/developer-tools"
     shutil.copy2(source / "clang-bindings/developer-tools-clang", clang_dir)
     manifest = json.loads((source / "clang-bindings/runtime-sdk.json").read_text())
     for name in manifest:
         shutil.copy2(source / "clang-bindings" / name, clang_dir / name)
-    shutil.copy2(source / "check-native/libdeveloper_tools_check.dylib", check_dir)
+    shutil.copy2(ROOT / "stdlib/Check/check-native/libdeveloper_tools_check.dylib", check_dir)
     header = original / "original.h"
     header.write_text("typedef struct Original { int value; } Original;\nint original(int value);\n")
     for optimization in [0, 2]:
@@ -45,9 +45,10 @@ def main():
              "-o", original / f"probe-o{optimization}"])
     original.rename(relocated)
     private = relocated / "stdlib/internal/developer-tools"
+    check_library = relocated / "stdlib/Check/check-native/libdeveloper_tools_check.dylib"
     for optimization in [0, 2]:
         run([relocated / f"probe-o{optimization}", relocated,
-             private / "clang-bindings/libclang.dylib", private / "check-native/libdeveloper_tools_check.dylib",
+             private / "clang-bindings/libclang.dylib", check_library,
              relocated / "original.h"])
     # A new process must fail when the bundled dependency is unavailable; it
     # must not recover through the configured/Homebrew SDK's copy.
@@ -58,7 +59,7 @@ def main():
     try:
         result = subprocess.run([str(relocated / "probe-o0"), str(relocated),
                                  str(private / "clang-bindings/libclang.dylib"),
-                                 str(private / "check-native/libdeveloper_tools_check.dylib"),
+                                 str(check_library),
                                  str(relocated / "original.h")], capture_output=True, text=True, timeout=90,
                                 env={key: value for key, value in os.environ.items() if not key.startswith("DYLD_")})
         if result.returncode != 2 or llvm not in result.stderr:

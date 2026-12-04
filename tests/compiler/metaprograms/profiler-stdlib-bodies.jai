@@ -21,7 +21,7 @@
             module := body.enclosing_load.enclosing_import;
 
             if body.header.name == "main" user_body = true;
-            if (module.module_name == "Basic" || module.module_name == "internal/basic") && body.header.name == "alloc" basic_body = true;
+            if module.module_name == "Basic" && body.header.name == "alloc" basic_body = true;
         }
 
         if event.kind == .COMPLETE {

@@ -56,7 +56,7 @@ Add a helper to `toolkit/` when a third script needs it, with a test in `toolkit
 Every generator of a checked-in file takes `--check` (exit 1 if the file differs). Edit a generator, rerun it without `--check`, commit both. `PYTHONPATH=tools python3 tools/generators/check_generated.py` runs them all (`--offline` skips the ones that download input). The C library bindings generator (`tools/bindings/native/generate.py`) is not one of them: it needs a release `jaic`, libclang and MinGW-w64, so it is run by hand ([C library bindings](native-bindings.md)). It discovers generators by module-level literals:
 
 ```python
-OUTPUTS = ["stdlib/internal/basic/powers-of-five.jai"]   # required: repo-relative files it writes
+OUTPUTS = ["stdlib/Basic/powers-of-five.jai"]   # required: repo-relative files it writes
 FORMATTED = True   # formats through the repository jaifmt
 DOWNLOADS = True   # downloads pinned input, so --offline skips it
 ```

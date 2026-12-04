@@ -29,7 +29,7 @@ An allocator that ignores `.FREE` and gives everything back at once (`Pool`, `Fl
 - The call costs the number of ranges that allocator owns. The debugger keeps a list per owner, keyed by the allocator's data pointer, and `destroy_heap` uses the same lists.
 - The allocator must have instance data.
 - It reaches the debugger through hooks registered in `internal/basic-context`. It works whichever import parameters the allocator's own module used, and does nothing when no debugger is tracking.
-- Every debugger that starts registers its own `Debug_Hooks` there, and each notification goes to all of them. Debuggers made by different `internal/basic` parameters keep separate records and all hear about a reset.
+- Every debugger that starts registers its own `Debug_Hooks` there, and each notification goes to all of them.
 
 ### Blocks
 
@@ -45,7 +45,7 @@ Blocks have their own record kind and index, separate from ranges, because a blo
 
 The leak report counts both ranges and blocks and tells them apart by record. A pointer into a block marks the block and any range there as reachable.
 
-A report sorts its allocations once by ordinal and once by address, in separate lists for ranges and blocks (`internal/basic/leak-reports.jai`). Each pointer found while scanning is binary-searched in both lists, so a report costs about N log N rather than N squared.
+A report sorts its allocations once by ordinal and once by address, in separate lists for ranges and blocks (`stdlib/Basic/leak-reports.jai`). Each pointer found while scanning is binary-searched in both lists, so a report costs about N log N rather than N squared.
 
 - A lookup that needs one owner takes the range over the block that contains it.
 - Marking reachability marks every range and block that holds the pointer.
@@ -59,13 +59,12 @@ Basic's context and allocator interface, `Hash_Table` for address indexes, stack
 
 ## Changing it
 
-Bookkeeping is in `stdlib/internal/basic/memory-debugger.jai`. Notifications come from `allocator-call.jai` beside it. Keep heap identity separate from allocation size.
+Bookkeeping is in `stdlib/Basic/memory-debugger.jai`. Notifications come from `allocator-call.jai` beside it. Keep heap identity separate from allocation size.
 
 Tests in `stdlib/Basic/tests/`:
 
 - `zero-size-pool-debugging.jai`: empty strings, resizing an empty range and report totals with a flat-pool allocator.
 - `flat-pool-debugging.jai` and `pool-debugging.jai`: reset, release and block tracking.
-- `pool-debugging-instances.jai`: two debuggers side by side.
 
 ```sh
 JAIC_STDLIB="$PWD/stdlib" jacket test --path stdlib/Basic --exact zero-size-pool-debugging --interp

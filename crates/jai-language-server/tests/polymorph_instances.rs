@@ -234,7 +234,7 @@ fn stdlib_instances_include_closed_callers() {
     let mut s = test_support::lsp::session();
 
     s.set_workspace_folders(vec![dir.to_path_buf()]);
-    let path = test_support::lsp::stdlib().join("internal/basic/arrays.jai");
+    let path = test_support::lsp::stdlib().join("Basic/arrays.jai");
     // Find the declaration in our own stdlib, independent of its implementation file name.
     let source = std::fs::read_to_string(&path).unwrap();
     let uri = uri_of(&path);

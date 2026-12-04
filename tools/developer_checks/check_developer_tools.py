@@ -368,10 +368,10 @@ def inline_lint():
                     *sorted((ROOT / "tests/compiler/metaprograms").glob("*.jai")),
                     ROOT / "stdlib/Iprof/tests/driven/iprof-client-input.jai.inc"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *format_paths])
-    # This private source requires the Windows facade's DEBUG_BINDINGS constant;
-    # lint it below with the actual public platform active, not in a host main module.
-    checker_contextual = {ROOT / "stdlib/internal/developer-tools/check-bindings.jai",
-                          ROOT / "stdlib/internal/developer-tools/porting-check.jai"}
+    # These files need the CHECK_BINDINGS and DEBUG_BINDINGS of the module that loads them;
+    # they are linted below through Check, not as programs of their own.
+    checker_contextual = {ROOT / "stdlib/Check/check-bindings.jai",
+                          ROOT / "stdlib/Check/porting-check.jai"}
     # Round-trip consumers import a module that their own check generates into a private
     # scratch directory; that check lints them. Only programs whose inputs exist on this host belong here.
     def not_lintable_on_host(path):
@@ -398,7 +398,7 @@ def inline_lint():
 
 
 def inline_windows_checks():
-    check_paths = [ROOT / "stdlib/Check/module.jai", ROOT / "stdlib/internal/developer-tools/check-engine/module.jai",
+    check_paths = [ROOT / "stdlib/Check/module.jai", ROOT / "stdlib/Check/engine.jai",
                    ROOT / "stdlib/Check/tests/driven/check-porting.jai"]
     run([cargo_binary("jailint"), "-D", "warnings", "-os", "windows", "-cpu", "x64", *check_paths])
     run([JAIC, "stdlib/Check/tests/driven/check-porting.jai", "-check", "-os", "windows", "-cpu", "x64"])

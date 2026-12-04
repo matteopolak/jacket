@@ -15,23 +15,23 @@ def run(command, *, code=0, expected=None):
 
 def prepare():
     prefix = llvm_prefix()
-    # Stage the actual private engine with its reviewed parameter constants;
+    # Stage Check's engine with its reviewed parameter constants;
     # production public visibility is checked separately under Windows.
-    facade = (ROOT / "stdlib/internal/developer-tools/check-engine/module.jai").read_text()
+    facade = (ROOT / "stdlib/Check/engine.jai").read_text()
     first, body = facade.split("#module_parameters(", 1)
     parameters, body = body.split(");", 1)
     if "CHECK_BINDINGS := true" not in parameters or "DEBUG_BINDINGS := false" not in parameters:
         raise RuntimeError("Unexpected canonical checker engine parameters")
     body = "CHECK_BINDINGS :: true;\nDEBUG_BINDINGS :: false;\n" + body
     for name in ["porting-check.jai", "check-bindings.jai"]:
-        original = ROOT / "stdlib/internal/developer-tools" / name
+        original = ROOT / "stdlib/Check" / name
         if original.exists():
             copied = output_dir(f"developer-tools-check-staged-{name}")
             copied.write_bytes(original.read_bytes())
-            body = body.replace(f'"../{name}"', json.dumps(str(copied)))
+            body = body.replace(f'"{name}"', json.dumps(str(copied)))
     native_directory = output_dir("check-native")
     native_directory.mkdir(exist_ok=True)
-    for library in (ROOT / "stdlib/internal/developer-tools/check-native").glob("*developer_tools_check.*"):
+    for library in (ROOT / "stdlib/Check/check-native").glob("*developer_tools_check.*"):
         link = native_directory / library.name
         if link.is_symlink():
             link.unlink()
@@ -112,16 +112,16 @@ def main():
     paths = [source, workspace_source, stats_source, skip_source, staged,
              output_dir("developer-tools-check-debug-staged.jai"), names]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths,
-         ROOT / "stdlib/internal/developer-tools/check-bindings.jai"], expected="")
+         ROOT / "stdlib/Check/check-bindings.jai"], expected="")
     run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths], expected="")
     run([cargo_binary("jailint"), "-D", "warnings", "-os", "windows", "-cpu", "x64",
-         ROOT / "stdlib/Check/module.jai", ROOT / "stdlib/internal/developer-tools/check-engine/module.jai"], expected="")
+         ROOT / "stdlib/Check/module.jai", ROOT / "stdlib/Check/engine.jai"], expected="")
     if platform.system() == "Darwin":
-        library = ROOT / "stdlib/internal/developer-tools/check-native/libdeveloper_tools_check.dylib"
+        library = ROOT / "stdlib/Check/check-native/libdeveloper_tools_check.dylib"
         dependencies = run(["otool", "-L", library]).stdout
         prefix = llvm_prefix()
         sdk_links = [line.strip().split(" (", 1)[0] for line in dependencies.splitlines() if "libLLVM" in line]
-        if len(sdk_links) != 1 or not sdk_links[0].startswith("@loader_path/../clang-bindings/"):
+        if len(sdk_links) != 1 or not sdk_links[0].startswith("@loader_path/../../internal/developer-tools/clang-bindings/"):
             raise RuntimeError("Production Check helper must select its distribution LLVM runtime")
         runtime = ROOT / "stdlib/internal/developer-tools/clang-bindings"
         manifest = json.loads((runtime / "runtime-sdk.json").read_text())
@@ -131,7 +131,7 @@ def main():
         if manifest[name]["sdk_sha256"] != sdk_hash:
             raise RuntimeError("Bundled Check LLVM runtime must originate from configured SDK")
         evidence = {"host": platform.platform(), "configured_llvm_prefix": str(prefix),
-                    "native_helper_sha256": sha256_file((ROOT / "stdlib/internal/developer-tools/check-native/signatures.cpp")),
+                    "native_helper_sha256": sha256_file((ROOT / "stdlib/Check/check-native/signatures.cpp")),
                     "llvm_library": sdk_links[0], "configured_sdk_runtime_sha256": sdk_hash, "parsing_pool_effects": stats_measurements,
                     "continuable_diagnostics": 10, "module_availability": "Windows only; NEW code staged on Mac",
                     "windows_native_execution": False, "actual_compiler_header_integration": True}

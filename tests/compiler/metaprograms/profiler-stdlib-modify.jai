@@ -23,7 +23,7 @@ Print :: #import "Program_Print";
 
             if body.header.name == "main" user_body = true;
 
-            if (module.module_name == "Basic" || module.module_name == "internal/basic") && body.header.name == "alloc" {
+            if module.module_name == "Basic" && body.header.name == "alloc" {
                 basic_body = true;
                 print("modifying %.%\n", module.module_name, body.header.name);
 

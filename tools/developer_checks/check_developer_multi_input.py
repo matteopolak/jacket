@@ -43,8 +43,7 @@ def main():
             run([jaic, consumer, f"-O{optimization}", "-exe", executable, "-I", output_dir()])
             run([executable], "ok\n")
     paths = [source, consumer, *generated, ROOT / "stdlib/Bindings_Generator/module.jai",
-             ROOT / "stdlib/internal/developer-tools/bindings-driver.jai",
-             ROOT / "stdlib/internal/developer-tools/binding-native-model.jai"]
+             ROOT / "stdlib/internal/developer-tools/bindings-driver.jai"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
     run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths])
     run([cargo_binary("jailint"), "-D", "warnings", "-os", "windows", "-cpu", "x64",

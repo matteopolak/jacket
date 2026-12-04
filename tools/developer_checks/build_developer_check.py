@@ -10,7 +10,7 @@ from developer_checks.build_developer_bindings import llvm_prefix
 
 def main():
     prefix = llvm_prefix()
-    directory = ROOT / "stdlib/internal/developer-tools/check-native"
+    directory = ROOT / "stdlib/Check/check-native"
     library_dir = Path(subprocess.check_output([prefix / "bin/llvm-config", "--libdir"], text=True).strip())
     library_names = subprocess.check_output([prefix / "bin/llvm-config", "--libnames", "demangle"], text=True).split()
     libraries = [str(library_dir / name) for name in library_names]

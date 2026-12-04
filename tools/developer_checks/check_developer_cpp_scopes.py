@@ -43,8 +43,7 @@ def main():
             run([jaic, consumer, f"-O{optimization}", "-exe", executable, "-I", output_dir()])
             run([executable], "ok\n")
     paths = [source, consumer, generated, ROOT / "stdlib/Bindings_Generator/module.jai",
-             ROOT / "stdlib/internal/developer-tools/binding-native-model.jai",
-             ROOT / "stdlib/internal/developer-tools/binding-cpp-model.jai"]
+             ROOT / "stdlib/internal/developer-tools/binding-canonical-cpp-bridge.jai"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
     run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths])
     print("Real nested/reopened C++ scopes, same-name record identity, explicit flattened adapter names, POD/scalar calls and diagnosed collision/scope/cycle preservation passed interpreter/native Mac O0/O2, configured C++ O0/O2, formatting and strict lint")
