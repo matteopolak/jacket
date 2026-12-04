@@ -13,6 +13,7 @@
     // handler is installed and a thread gets no alternate stack from here.
     init :: () {}
 
+    // Does nothing on Android.
     attach_thread :: () #c_call {}
 } else {
     #assert OS == .MACOS || OS == .LINUX, "native crash diagnostics support Windows x64/arm64, Linux and macOS";
