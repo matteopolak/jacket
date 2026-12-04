@@ -6,8 +6,10 @@
 
 // Loads the Objective_C classes Metal needs. Call it once before the first Metal call.
 //
-//     init_metal();
-//     device := MTLCreateSystemDefaultDevice();
+// ```jai,only(macos) no_run
+// init_metal();
+// device := MTLCreateSystemDefaultDevice();
+// ```
 init_metal :: () {
     init_objective_c();
     assert(objc_getClass("MTLTextureDescriptor") != null, "Metal.framework did not load");

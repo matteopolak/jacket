@@ -108,6 +108,18 @@ ge_comment_break :: (output: *String_Builder) {
     if !ends_with(text, "\n\n") append(output, "\n");
 }
 
+// Whether the next line with text at or after `from` is indented four spaces or a tab.
+ge_indented_follows :: (bodies: [] string, from: int) -> bool {
+    if from >= bodies.count return false;
+
+    for from..bodies.count - 1 {
+        if !trim(bodies[it]).count continue;
+        return begins_with(bodies[it], "    ") || begins_with(bodies[it], "\t");
+    }
+
+    return false;
+}
+
 ge_comment_text :: (raw: string, width: int) -> string {
     normalized: String_Builder;
 
@@ -138,6 +150,7 @@ ge_comment_text :: (raw: string, width: int) -> string {
     defer free_buffers(*output);
     defer free_buffers(*paragraph);
     code := false;
+    fenced := false;
     listing := false;
 
     for body: bodies {
@@ -150,6 +163,14 @@ ge_comment_text :: (raw: string, width: int) -> string {
             while end < text.count && text[end] != #char " " && text[end] != #char "\t" && text[end] != #char "[" end += 1;
             tag = slice(text, 1, end - 1);
             rest = trim_left(slice(text, end, text.count - end));
+        }
+
+        indented := !tagged && !code && text.count > 0 && (begins_with(body, "    ") || begins_with(body, "\t"));
+
+        // A block indented four spaces after an empty line is code to Markdown; it gets a fence so the doc says so.
+        if fenced && !indented && !(!text.count && ge_indented_follows(bodies, it_index + 1)) {
+            append(*output, "```\n");
+            fenced = false;
         }
 
         if code {
@@ -181,7 +202,12 @@ ge_comment_text :: (raw: string, width: int) -> string {
             continue;
         }
 
-        if !tagged && (begins_with(body, "    ") || begins_with(body, "\t")) {
+        if indented {
+            if !fenced && (it_index == 0 || !trim(bodies[it_index - 1]).count) {
+                append(*output, "```\n");
+                fenced = true;
+            }
+
             append(*output, body);
             append(*output, "\n");
             continue;
@@ -212,6 +238,8 @@ ge_comment_text :: (raw: string, width: int) -> string {
 
         append(*paragraph, text);
     }
+
+    if fenced append(*output, "```\n");
 
     ge_comment_paragraph(*output, *paragraph, width);
     result := builder_to_string(*output);

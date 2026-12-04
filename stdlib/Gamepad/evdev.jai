@@ -1003,7 +1003,9 @@ libevdev_set_clock_id :: (dev: *libevdev, clockid: s32) -> s32 #c_call #foreign 
 //
 // Helper function to check if an event is of a specific type. This is virtually the same as:
 //
+// ```
 //      ev->type == type
+// ```
 //
 // with the exception that some sanity checks are performed to ensure type is valid.
 //
@@ -1020,7 +1022,9 @@ libevdev_event_is_type :: (ev: *input_event, type: u32) -> s32 #c_call #foreign 
 // Helper function to check if an event is of a specific type and code. This is virtually the same
 // as:
 //
+// ```
 //      ev->type == type && ev->code == code
+// ```
 //
 // with the exception that some sanity checks are performed to ensure type and code are valid.
 //

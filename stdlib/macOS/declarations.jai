@@ -2802,9 +2802,11 @@ FSEventStreamContext :: struct #no_padding {
 //      follows the Get rule, and they will be released by the
 //      framework after your callback returns.
 //
+// ```
 //      A path might be "/" if ether of these flags is set for the event:
 //      kFSEventStreamEventFlagUserDropped,
 //      kFSEventStreamEventFlagKernelDropped.
+// ```
 //
 // eventFlags:
 //      An array of flag words corresponding to the paths in the

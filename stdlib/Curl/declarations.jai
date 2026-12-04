@@ -57,7 +57,9 @@ LIBCURL_VERSION_PATCH :: 0x0;
 // This is the numeric version of the libcurl version number, meant for easier parsing and
 // comparisons by programs. The LIBCURL_VERSION_NUM define always follows this syntax:
 //
+// ```
 //         0xXXYYZZ
+// ```
 //
 // Where XX, YY and ZZ are the main version, release and patch numbers in hexadecimal (using 8 bits
 // each). All three numbers are always represented using two digits. Version 1.2 would appear as
@@ -2802,6 +2804,7 @@ curl_multi_cleanup :: (m: *CURLM) -> CURLMcode #c_call #foreign libcurl;
 //          error code from the transfer or the fact that a transfer is
 //          completed. More details on these should be written down as well.
 //
+// ```
 //          Repeated calls to this function return a new struct each time,
 //          until a special "end of msgs" struct is returned as a signal that
 //          there is no more to get at this point.
@@ -2816,6 +2819,7 @@ curl_multi_cleanup :: (m: *CURLM) -> CURLMcode #c_call #foreign libcurl;
 //          (or similar). The point being that we must never expose complex
 //          structs to applications, as then we undoubtably get backwards
 //          compatibility problems in the future.
+// ```
 //
 // Returns: A pointer to a filled-in struct, or NULL if it failed or ran out
 //          of structs. It also writes the number of messages left in the

@@ -26,6 +26,7 @@ stbir_uint32 :: u32;
 //
 // Easy-to-use API:
 //
+// ```
 //     * "input pixels" points to an array of image data with 'num_channels' channels (e.g. RGB=3, RGBA=4)
 //     * input_w is input image width (x-axis), input_h is input image height (y-axis)
 //     * stride is the offset between successive rows of image data in memory, in bytes. you can
@@ -39,6 +40,7 @@ stbir_uint32 :: u32;
 //     * These functions use a "default" resampling filter defined at compile time. To change the filter,
 //       you can change the compile-time defaults by #defining STBIR_DEFAULT_FILTER_UPSAMPLE
 //       and STBIR_DEFAULT_FILTER_DOWNSAMPLE, or you can use the medium-complexity API.
+// ```
 stbir_resize_uint8 :: (input_pixels: *u8, input_w: s32, input_h: s32, input_stride_in_bytes: s32, output_pixels: *u8, output_w: s32, output_h: s32, output_stride_in_bytes: s32, num_channels: s32) -> s32 #c_call #foreign libstb_image_resize;
 stbir_resize_float :: (input_pixels: *float32, input_w: s32, input_h: s32, input_stride_in_bytes: s32, output_pixels: *float32, output_w: s32, output_h: s32, output_stride_in_bytes: s32, num_channels: s32) -> s32 #c_call #foreign libstb_image_resize;
 stbir_resize_uint8_srgb :: (input_pixels: *u8, input_w: s32, input_h: s32, input_stride_in_bytes: s32, output_pixels: *u8, output_w: s32, output_h: s32, output_stride_in_bytes: s32, num_channels: s32, alpha_channel: s32, flags: s32) -> s32 #c_call #foreign libstb_image_resize;
@@ -64,6 +66,7 @@ stbir_resize_uint8_srgb_edgemode :: (input_pixels: *u8, input_w: s32, input_h: s
 //
 // This extends the easy-to-use API as follows:
 //
+// ```
 //     * Alpha-channel can be processed separately
 //       * If alpha_channel is not STBIR_ALPHA_CHANNEL_NONE
 //         * Alpha channel will not be gamma corrected (unless flags&STBIR_FLAG_GAMMA_CORRECT)
@@ -72,6 +75,7 @@ stbir_resize_uint8_srgb_edgemode :: (input_pixels: *u8, input_w: s32, input_h: s
 //     * uint16 image type
 //     * sRGB colorspace available for all types
 //     * context parameter for passing to STBIR_MALLOC
+// ```
 stbir_filter :: enum u32 {
     DEFAULT :: cast(u32) (0); // use same filter type that easy-to-use API chooses
     STBIR_FILTER_DEFAULT :: DEFAULT;
@@ -107,12 +111,14 @@ stbir_resize_float_generic :: (input_pixels: *float32, input_w: s32, input_h: s3
 //
 // This extends the medium API as follows:
 //
+// ```
 //       * uint32 image type
 //     * not typesafe
 //     * separate filter types for each axis
 //     * separate edge modes for each axis
 //     * can specify scale explicitly for subpixel correctness
 //     * can specify image source tile using texture coordinates
+// ```
 stbir_datatype :: enum u32 {
     TYPE_UINT8 :: cast(u32) (0);
     STBIR_TYPE_UINT8 :: TYPE_UINT8;

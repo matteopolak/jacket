@@ -71,7 +71,9 @@ convert_float_literal :: (c_value: string) -> value: string, success: bool {
 // Returns the shortest spelling of `value` that reads back as a Jai float: a fraction is always present, so
 // an exponent never follows a bare integer.
 //
-//     jai_float_text(5e-324)   // "5.0e-324"
+// ```
+// jai_float_text(5e-324)   // "5.0e-324"
+// ```
 jai_float_text :: (value: float64) -> string {
     text := tprint("%", FormatFloat.{ value = value, mode = .SHORTEST });
     if contains(text, ".") return text;
@@ -86,7 +88,9 @@ jai_float_text :: (value: float64) -> string {
 // Returns the C string literal `c_literal`, quotes included, with the escapes Jai spells differently:
 // octal `\177` and the escapes `\a \b \f \v \? \'` become `\x7f`, `\x07`, `\x08`, `\x0c`, `\x0b`, `?` and `'`.
 //
-//     jai_string_escapes("\"\\177DOF\"")   // "\x7fDOF"
+// ```
+// jai_string_escapes("\"\\177DOF\"")   // "\x7fDOF"
+// ```
 jai_string_escapes :: (c_literal: string) -> string {
     builder: String_Builder;
 

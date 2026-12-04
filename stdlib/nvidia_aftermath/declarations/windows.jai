@@ -236,7 +236,9 @@ GFSDK_Aftermath_ContextHandle :: *GFSDK_Aftermath_ContextHandle__;
 // //////////////////////////////////////////////////////////////////////
 // GFSDK_Aftermath_ContextData ---------------------------------
 //
+// ```
 //      DEPRECATED - this functionality will go away in a future release. Do not use!
+// ```
 //
 // Used with, 'GFSDK_Aftermath_GetData'. Filled with information, about each requested context.
 //
@@ -253,7 +255,9 @@ GFSDK_Aftermath_ContextData :: struct {
 // //////////////////////////////////////////////////////////////////////
 // GFSDK_Aftermath_ResourceDescriptor ---------------------------------
 //
+// ```
 //      DEPRECATED - this functionality will go away in a future release. Do not use!
+// ```
 //
 // Minimal description of a graphics resource.
 //
@@ -294,7 +298,9 @@ GFSDK_Aftermath_ResourceDescriptor :: struct {
 // //////////////////////////////////////////////////////////////////////
 // GFSDK_Aftermath_PageFaultInformation ---------------------------------
 //
+// ```
 //      DEPRECATED - this functionality will go away in a future release. Do not use!
+// ```
 //
 // Used with GFSDK_Aftermath_GetPageFaultInformation
 //
@@ -332,13 +338,16 @@ GFSDK_Aftermath_ReleaseContextHandle :: (contextHandle: GFSDK_Aftermath_ContextH
 // markerData;
 //      Pointer to data used for event marker.
 //
+// ```
 //      NOTE: If 'markerDataSize' is also provided, an internal copy will be made of this
 //      data. In that case there is no need to keep it around after this call - stack
 //      allocation of the data is safe.
+// ```
 //
 // markerDataSize;
 //      Size of event marker data in bytes.
 //
+// ```
 //      NOTE: Passing a 0 for this parameter is valid, and will instruct Aftermath to
 //      only copy off the pointer supplied by 'markerData', rather than internally
 //      making a copy. In this case, additional work is required to include the
@@ -358,21 +367,26 @@ GFSDK_Aftermath_ReleaseContextHandle :: (contextHandle: GFSDK_Aftermath_ContextH
 //      NOTE: Aftermath will internally truncate marker data to a maximum size of
 //      1024 bytes. Use 'markerDataSize = 0' and manually manage memory for markers if
 //      the application requires larger ones.
+// ```
 //
 // DESCRIPTION;
 //      Drops an event into the command stream with a payload that can be linked back
 //      to the data given here, 'markerData'. It's safe to call from multiple threads
 //      simultaneously, normal D3D API threading restrictions apply.
 //
+// ```
 //      NOTE: Using event markers should be considered carefully as they can cause
 //      considerable CPU overhead when used in high frequency code paths.
+// ```
 //
 // //////////////////////////////////////////////////////////////////////
 GFSDK_Aftermath_SetEventMarker :: (contextHandle: GFSDK_Aftermath_ContextHandle, pMarkerData: *void, markerDataSize: u32) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
 // ////////////////////////////////////////////////////////////////////// GFSDK_Aftermath_GetData
 // ------------------------------
 //
+// ```
 //      DEPRECATED - this functionality will go away in a future release. Do not use!
+// ```
 //
 // numContexts;
 //      Number of contexts to fetch information for.
@@ -384,8 +398,10 @@ GFSDK_Aftermath_SetEventMarker :: (contextHandle: GFSDK_Aftermath_ContextHandle,
 //      OUTPUT: context data for each context requested. Contains event last reached
 //      on the GPU, and status of context if applicable (DX12-Only).
 //
+// ```
 //      NOTE: must allocate enough space for 'numContexts' worth of structures.
 //      Stack allocation is fine.
+// ```
 //
 // DESCRIPTION;
 //      Once a TDR/crash/hang has occurred (or whenever you like), call this API to
@@ -398,7 +414,9 @@ GFSDK_Aftermath_GetData :: (numContexts: u32, pContextHandles: *GFSDK_Aftermath_
 // //////////////////////////////////////////////////////////////////////
 // GFSDK_Aftermath_GetContextError ------------------------------
 //
+// ```
 //      DEPRECATED - this functionality will go away in a future release. Do not use!
+// ```
 //
 // pContextData;
 //      Context data for which to determine error status.
@@ -423,7 +441,9 @@ GFSDK_Aftermath_GetDeviceStatus :: (pOutStatus: *GFSDK_Aftermath_Device_Status) 
 // //////////////////////////////////////////////////////////////////////
 // GFSDK_Aftermath_GetPageFaultInformation ---------------------------------
 //
+// ```
 //      DEPRECATED - this functionality will go away in a future release. Do not use!
+// ```
 //
 // pOutPageFaultInformation;
 //      OUTPUT: Information about a page fault which may have occurred.
@@ -433,7 +453,9 @@ GFSDK_Aftermath_GetDeviceStatus :: (pOutStatus: *GFSDK_Aftermath_Device_Status) 
 //      occurred, causing a device removed scenario. See
 //      'GFSDK_Aftermath_PageFaultInformation'.
 //
+// ```
 //      Requires WDDMv2 (Windows 10) or later
+// ```
 //
 // //////////////////////////////////////////////////////////////////////
 GFSDK_Aftermath_GetPageFaultInformation :: (pOutPageFaultInformation: *GFSDK_Aftermath_PageFaultInformation) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
@@ -686,12 +708,15 @@ PFN_GFSDK_Aftermath_ResolveMarkerCb :: #type (pMarkerData: *void, markerDataSize
 // gpuCrashDumpCb;
 //      Callback function to be called when new GPU crash dump data is available.
 //
+// ```
 //      NOTE: This callback is free-threaded, ensure the provided function is
 //      thread-safe.
+// ```
 //
 // shaderDebugInfoCb;
 //      Optional, can be NULL.
 //
+// ```
 //      Callback function to be called when new shader debug information data is
 //      available. Shader debug information generation needs to be enabled by
 //      setting the corresponding feature flags:
@@ -707,20 +732,24 @@ PFN_GFSDK_Aftermath_ResolveMarkerCb :: #type (pMarkerData: *void, markerDataSize
 //
 //      NOTE: This callback is free-threaded, ensure the provided function is
 //      thread-safe.
+// ```
 //
 // descriptionCb;
 //      Optional, can be NULL.
 //
+// ```
 //      Callback function that allows the application to provide additional
 //      descriptive values to be include in crash dumps. This will be called before
 //      'gpuCrashDumpCb'.
 //
 //      NOTE: This callback is free-threaded, ensure the provided function is
 //      thread-safe.
+// ```
 //
 // resolveMarkerCb;
 //      Optional, can be NULL.
 //
+// ```
 //      Callback invoked during crash dump generation for event markers to allow the application
 //      to update the marker payload. For zero-sized markers (set via 'GFSDK_Aftermath_SetEventMarker'
 //      with 'markerDataSize = 0'), the application supplies the payload by calling the provided
@@ -736,19 +765,24 @@ PFN_GFSDK_Aftermath_ResolveMarkerCb :: #type (pMarkerData: *void, markerDataSize
 //      be ignored.
 //
 //      NOTE: This callback is free-threaded, ensure the provided function is thread-safe.
+// ```
 //
 // pUserData;
 //      Optional, can be NULL.
 //
+// ```
 //      User data pointer passed to the callbacks.
+// ```
 //
 // / DESCRIPTION;
 //      Device independent initialization call to enable Aftermath GPU crash dump
 //      creation. This function must be called before any D3D or Vulkan device is
 //      created by the application.
 //
+// ```
 //      NOTE: This overrides any settings from an also active GPU crash dump monitor
 //      for this process!
+// ```
 //
 // //////////////////////////////////////////////////////////////////////
 GFSDK_Aftermath_EnableGpuCrashDumps :: (apiVersion: GFSDK_Aftermath_Version, watchedApis: u32, flags: u32, gpuCrashDumpCb: PFN_GFSDK_Aftermath_GpuCrashDumpCb, shaderDebugInfoCb: PFN_GFSDK_Aftermath_ShaderDebugInfoCb, descriptionCb: PFN_GFSDK_Aftermath_GpuCrashDumpDescriptionCb, resolveMarkerCb: PFN_GFSDK_Aftermath_ResolveMarkerCb, pUserData: *void) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
@@ -1684,19 +1718,23 @@ GFSDK_Aftermath_GpuCrashDump_GetEventMarkersInfo :: (decoder: GFSDK_Aftermath_Gp
 //      Callback used by the decoder to query shader debug information for mapping
 //      shader addresses to source or intermediate assembly line.
 //
+// ```
 //      Optional, can be NULL.
 //
 //      Used when 'GFSDK_Aftermath_GpuCrashDumpDecoderFlags_SHADER_MAPPING_INFO' is
 //      set in 'decoderFlags'.
+// ```
 //
 // shaderLookupCb;
 //      Callback used by the decoder to query shader information for mapping shader
 //      addresses to shader intermediate assembly (DXIL/SPIR-V) or source.
 //
+// ```
 //      Optional, can be NULL.
 //
 //      Used when 'GFSDK_Aftermath_GpuCrashDumpDecoderFlags_SHADER_MAPPING_INFO' is
 //      set in 'decoderFlags'.
+// ```
 //
 // shaderSourceDebugInfoLookupCb;
 //      Callback used by the decoder to query high-level shader debug information for
@@ -1704,6 +1742,7 @@ GFSDK_Aftermath_GpuCrashDump_GetEventMarkersInfo :: (decoder: GFSDK_Aftermath_Gp
 //      application are stripped of debug information. This lookup is done by the
 //      shader's DebugName, a unique identifier of the source debug information.
 //
+// ```
 //      Optional, can be NULL.
 //
 //      Used when 'GFSDK_Aftermath_GpuCrashDumpDecoderFlags_SHADER_MAPPING_INFO' is
@@ -1828,6 +1867,7 @@ GFSDK_Aftermath_GpuCrashDump_GetEventMarkersInfo :: (decoder: GFSDK_Aftermath_Gp
 //         Then pass the content of ./full/shader.spv and ./stripped/shader.spv to
 //         'GFSDK_Aftermath_GetShaderDebugNameSpirv' to generate the debug name to use with
 //         'shaderSourceDebugInfoLookupCb'.
+// ```
 //
 // pUserData;
 //      User data made available in callbacks.

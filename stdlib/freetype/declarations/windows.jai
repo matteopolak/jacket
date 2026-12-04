@@ -210,7 +210,9 @@ ft_glyph_format_plotter :: 1886154612;
 //     _not_ set, the target pixmap's buffer _must_ be zeroed before
 //     rendering and the output will be clipped to its size.
 //
+// ```
 //     Direct rendering is only possible with anti-aliased glyphs.
+// ```
 //
 // FT_RASTER_FLAG_CLIP ::
 //     This flag is only used in direct rendering mode.  If set, the output
@@ -286,11 +288,13 @@ ft_encoding_apple_roman :: 1634889070;
 //     can be retrieved using the function @FT_Get_Kerning.  Otherwise the
 //     function always returns the vector (0,0).
 //
+// ```
 //     Note that for TrueType fonts only, FreeType supports both the 'kern'
 //     table and the basic, pair-wise kerning feature from the 'GPOS' table
 //     (with `TT_CONFIG_OPTION_GPOS_KERNING` enabled), though FreeType does
 //     not support the more advanced GPOS layout features; use a library
 //     like HarfBuzz for those instead.
+// ```
 //
 // FT_FACE_FLAG_FAST_GLYPHS ::
 //     THIS FLAG IS DEPRECATED.  DO NOT USE OR TEST IT.
@@ -300,7 +304,9 @@ ft_encoding_apple_roman :: 1634889070;
 //     between them.  Supported formats are Adobe MM, TrueType GX, and
 //     OpenType Font Variations.
 //
+// ```
 //     See section @multiple_masters for API details.
+// ```
 //
 // FT_FACE_FLAG_GLYPH_NAMES ::
 //     The face contains glyph names, which can be retrieved using
@@ -330,10 +336,12 @@ ft_encoding_apple_roman :: 1634889070;
 //     successfully; in all other cases you get an
 //     `FT_Err_Invalid_Argument` error.
 //
+// ```
 //     Note that CID-keyed fonts that are in an SFNT wrapper (that is, all
 //     OpenType/CFF fonts) don't have this flag set since the glyphs are
 //     accessed in the normal way (using contiguous indices); the
 //     'CID-ness' isn't visible to the application.
+// ```
 //
 // FT_FACE_FLAG_TRICKY ::
 //     The face is 'tricky', that is, it always needs the font format's
@@ -342,15 +350,19 @@ ft_encoding_apple_roman :: 1634889070;
 //     uses TrueType bytecode instructions to move and scale all of its
 //     subglyphs.
 //
+// ```
 //     It is not possible to auto-hint such fonts using
+// ```
 //
 // FT_LOAD_FORCE_AUTOHINT; it will also ignore @FT_LOAD_NO_HINTING.
 //     You have to set both @FT_LOAD_NO_HINTING and @FT_LOAD_NO_AUTOHINT to
 //     really disable hinting; however, you probably never want this except
 //     for demonstration purposes.
 //
+// ```
 //     Currently, there are about a dozen TrueType fonts in the list of
 //     tricky fonts; they are hard-coded in file `ttobjs.c`.
+// ```
 //
 // FT_FACE_FLAG_COLOR ::
 //     [Since 2.5.1] The face has color glyph tables.  See @FT_LOAD_COLOR
@@ -459,6 +471,7 @@ ft_open_params :: FT_OPEN_PARAMS;
 //     Corresponding to~0, this value is used as the default glyph load
 //     operation.  In this case, the following happens:
 //
+// ```
 //     1. FreeType looks for a bitmap for the glyph corresponding to the
 //     face's current size.  If one is found, the function returns.  The
 //     bitmap data can be accessed from the glyph slot (see note below).
@@ -472,12 +485,14 @@ ft_open_params :: FT_OPEN_PARAMS;
 //     Note that by default the glyph loader doesn't render outlines into
 //     bitmaps.  The following flags are used to modify this default
 //     behaviour to more specific and useful cases.
+// ```
 //
 // FT_LOAD_NO_SCALE ::
 //     Don't scale the loaded outline glyph but keep it in font units.
 //     This flag is also assumed if @FT_Size owned by the face was not
 //     properly initialized.
 //
+// ```
 //     This flag implies @FT_LOAD_NO_HINTING and @FT_LOAD_NO_BITMAP, and
 //     unsets @FT_LOAD_RENDER.
 //
@@ -486,20 +501,25 @@ ft_open_params :: FT_OPEN_PARAMS;
 //     subglyphs must be scaled and positioned with hinting instructions.
 //     This can be solved by loading the font without `FT_LOAD_NO_SCALE`
 //     and setting the character size to `font->units_per_EM`.
+// ```
 //
 // FT_LOAD_NO_HINTING ::
 //     Disable hinting.  This generally generates 'blurrier' bitmap glyphs
 //     when the glyphs are rendered in any of the anti-aliased modes.  See
 //     also the note below.
 //
+// ```
 //     This flag is implied by @FT_LOAD_NO_SCALE.
+// ```
 //
 // FT_LOAD_RENDER ::
 //     Call @FT_Render_Glyph after the glyph is loaded.  By default, the
 //     glyph is rendered in @FT_RENDER_MODE_NORMAL mode.  This can be
 //     overridden by @FT_LOAD_TARGET_XXX or @FT_LOAD_MONOCHROME.
 //
+// ```
 //     This flag is unset by @FT_LOAD_NO_SCALE.
+// ```
 //
 // FT_LOAD_NO_BITMAP ::
 //     Ignore bitmap strikes when loading.  Bitmap-only fonts ignore this
@@ -513,18 +533,22 @@ ft_open_params :: FT_OPEN_PARAMS;
 //     contains a bitmap strike for the given size (or the strike selected
 //     by @FT_Select_Size) but there is no glyph in the strike.
 //
+// ```
 //     Note that this load flag was part of FreeType since version 2.0.6
 //     but previously tagged as internal.
+// ```
 //
 // FT_LOAD_VERTICAL_LAYOUT ::
 //     Load the glyph for vertical text layout.  In particular, the
 //     `advance` value in the @FT_GlyphSlotRec structure is set to the
 //     `vertAdvance` value of the `metrics` field.
 //
+// ```
 //     In case @FT_HAS_VERTICAL doesn't return true, you shouldn't use this
 //     flag currently.  Reason is that in this case vertical metrics get
 //     synthesized, and those values are not always consistent across
 //     various font formats.
+// ```
 //
 // FT_LOAD_FORCE_AUTOHINT ::
 //     Prefer the auto-hinter over the font's native hinter.  See also the
@@ -535,10 +559,12 @@ ft_open_params :: FT_OPEN_PARAMS;
 //     loading and hinting.  This is mostly used to detect broken glyphs in
 //     fonts.  By default, FreeType tries to handle broken fonts also.
 //
+// ```
 //     In particular, errors from the TrueType bytecode engine are not
 //     passed to the application if this flag is not set; this might result
 //     in partially hinted or distorted glyphs in case a glyph's bytecode
 //     is buggy.
+// ```
 //
 // FT_LOAD_NO_RECURSE ::
 //     Don't load composite glyphs recursively.  Instead, the font driver
@@ -548,10 +574,12 @@ ft_open_params :: FT_OPEN_PARAMS;
 //
 // FT_Get_SubGlyph_Info.
 //
+// ```
 //     Don't use this flag for retrieving metrics information since some
 //     font drivers only return rudimentary data.
 //
 //     This flag implies @FT_LOAD_NO_SCALE and @FT_LOAD_IGNORE_TRANSFORM.
+// ```
 //
 // FT_LOAD_IGNORE_TRANSFORM ::
 //     Ignore the transform matrix set by @FT_Set_Transform.
@@ -561,9 +589,11 @@ ft_open_params :: FT_OPEN_PARAMS;
 //     render an outline glyph to a 1-bit monochrome bitmap glyph, with
 //     8~pixels packed into each byte of the bitmap data.
 //
+// ```
 //     Note that this has no effect on the hinting algorithm used.  You
 //     should rather use @FT_LOAD_TARGET_MONO so that the
 //     monochrome-optimized hinting algorithm is used.
+// ```
 //
 // FT_LOAD_LINEAR_DESIGN ::
 //     Keep `linearHoriAdvance` and `linearVertAdvance` fields of
@@ -577,7 +607,9 @@ ft_open_params :: FT_OPEN_PARAMS;
 //     Load colored glyphs.  FreeType searches in the following order;
 //     there are slight differences depending on the font format.
 //
+// ```
 //     [Since 2.5] Load embedded color bitmap images (provided
+// ```
 //
 // FT_LOAD_NO_BITMAP is not set). The resulting color bitmaps, if
 //     available, have the @FT_PIXEL_MODE_BGRA format, with pre-multiplied
@@ -586,6 +618,7 @@ ft_open_params :: FT_OPEN_PARAMS;
 //
 // FT_PIXEL_MODE_GRAY format.
 //
+// ```
 //     [Since 2.12] If the glyph index maps to an entry in the face's
 //     'SVG~' table, load the associated SVG document from this table and
 //     set the `format` field of @FT_GlyphSlotRec to @FT_GLYPH_FORMAT_SVG
@@ -604,6 +637,7 @@ ft_open_params :: FT_OPEN_PARAMS;
 //     exception of v1 tables that exclusively use v0 features)!  You need
 //     a graphics library like Skia or Cairo to interpret the graphics
 //     commands stored in v1 tables.  For full control of color layers use
+// ```
 //
 // FT_Get_Color_Glyph_Layer and FreeType's color functions like
 //
@@ -620,7 +654,9 @@ ft_open_params :: FT_OPEN_PARAMS;
 //     font editing applications, which need to ignore, verify, or edit
 //     those tables.
 //
+// ```
 //     Currently, this flag is only implemented for TrueType fonts.
+// ```
 //
 // FT_LOAD_BITMAP_METRICS_ONLY ::
 //     [Since 2.7.1] Request loading of the metrics and bitmap image
@@ -628,7 +664,9 @@ ft_open_params :: FT_OPEN_PARAMS;
 //     or copying the bitmap image data itself.  No effect if the target
 //     glyph is not a bitmap image.
 //
+// ```
 //     This flag unsets @FT_LOAD_RENDER.
+// ```
 //
 // FT_LOAD_CROP_BITMAP ::
 //     Ignored.  Deprecated.
@@ -697,7 +735,9 @@ ft_kerning_unscaled :: 2;
 // description in the OpenType specification for the meaning of the various flags (which get
 // synthesized for non-OpenType subglyphs).
 //
+// ```
 //     https://learn.microsoft.com/typography/opentype/spec/glyf#composite-glyph-description
+// ```
 //
 // values: FT_SUBGLYPH_FLAG_ARGS_ARE_WORDS :: FT_SUBGLYPH_FLAG_ARGS_ARE_XY_VALUES ::
 // FT_SUBGLYPH_FLAG_ROUND_XY_TO_GRID :: FT_SUBGLYPH_FLAG_SCALE :: FT_SUBGLYPH_FLAG_XY_SCALE ::
@@ -901,10 +941,12 @@ FT_Realloc_Func :: #type (memory: FT_Memory, cur_size: s32, new_size: s32, block
 // size ::
 //     The stream size in bytes.
 //
+// ```
 //     In case of compressed streams where the size is unknown before
 //     actually doing the decompression, the value is set to 0x7FFFFFFF.
 //     (Note that this size value can occur for normal streams also; it is
 //     thus just a hint.)
+// ```
 //
 // pos ::
 //     The current position within the stream.
@@ -1020,10 +1062,12 @@ FT_Stream_CloseFunc :: #type (stream: FT_Stream) -> void #c_call;
 // size ::
 //     The stream size in bytes.
 //
+// ```
 //     In case of compressed streams where the size is unknown before
 //     actually doing the decompression, the value is set to 0x7FFFFFFF.
 //     (Note that this size value can occur for normal streams also; it is
 //     thus just a hint.)
+// ```
 //
 // pos ::
 //     The current position within the stream.
@@ -1303,6 +1347,7 @@ FT_Pixel_Mode :: FT_Pixel_Mode_;
 //     In all cases, the pitch is an offset to add to a bitmap pointer in
 //     order to go down one row.
 //
+// ```
 //     Note that 'padding' means the alignment of a bitmap to a byte
 //     border, and FreeType functions normally align to the smallest
 //     possible integer value.
@@ -1313,6 +1358,7 @@ FT_Pixel_Mode :: FT_Pixel_Mode_;
 //     use @FT_Bitmap_Convert.  Alternatively, you might use callback
 //     functions to directly render to the application's surface; see the
 //     file `example2.cpp` in the tutorial for a demonstration.
+// ```
 //
 // buffer ::
 //     A typeless pointer to the bitmap buffer.  This value should be
@@ -1371,6 +1417,7 @@ FT_Bitmap_ :: struct {
 //     In all cases, the pitch is an offset to add to a bitmap pointer in
 //     order to go down one row.
 //
+// ```
 //     Note that 'padding' means the alignment of a bitmap to a byte
 //     border, and FreeType functions normally align to the smallest
 //     possible integer value.
@@ -1381,6 +1428,7 @@ FT_Bitmap_ :: struct {
 //     use @FT_Bitmap_Convert.  Alternatively, you might use callback
 //     functions to directly render to the application's surface; see the
 //     file `example2.cpp` in the tutorial for a demonstration.
+// ```
 //
 // buffer ::
 //     A typeless pointer to the bitmap buffer.  This value should be
@@ -1430,6 +1478,7 @@ FT_Bitmap :: FT_Bitmap_;
 //     A pointer to an array of `n_points` chars, giving each outline
 //     point's type.
 //
+// ```
 //     If bit~0 is unset, the point is 'off' the curve, i.e., a Bezier
 //     control point, while it is 'on' if set.
 //
@@ -1442,6 +1491,7 @@ FT_Bitmap :: FT_Bitmap_;
 //     the 'SCANTYPE' instruction).
 //
 //     Bits 3 and~4 are reserved for internal purposes.
+// ```
 //
 // contours ::
 //     An array of `n_contours` shorts, giving the end point of each
@@ -1490,6 +1540,7 @@ FT_Outline_ :: struct {
 //     A pointer to an array of `n_points` chars, giving each outline
 //     point's type.
 //
+// ```
 //     If bit~0 is unset, the point is 'off' the curve, i.e., a Bezier
 //     control point, while it is 'on' if set.
 //
@@ -1502,6 +1553,7 @@ FT_Outline_ :: struct {
 //     the 'SCANTYPE' instruction).
 //
 //     Bits 3 and~4 are reserved for internal purposes.
+// ```
 //
 // contours ::
 //     An array of `n_contours` shorts, giving the end point of each
@@ -3033,6 +3085,7 @@ FT_Renderer :: *FT_RendererRec_;
 //     the face in the font file (starting with value~0).  They are set
 //     to~0 if there is only one face in the font file.
 //
+// ```
 //     [Since 2.6.1] Bits 16-30 are relevant to TrueType GX and OpenType
 //     Font Variations only, holding the named instance index for the
 //     current face index (starting with value~1; value~0 indicates font
@@ -3044,6 +3097,7 @@ FT_Renderer :: *FT_RendererRec_;
 //     value).
 //
 //     [Since 2.9] Changing the design coordinates with
+// ```
 //
 // FT_Set_Var_Design_Coordinates or @FT_Set_Var_Blend_Coordinates does
 //     not influence the named instance index value (only
@@ -3058,19 +3112,23 @@ FT_Renderer :: *FT_RendererRec_;
 //     The lower 16~bits contain a set of bit flags indicating the style of
 //     the face; see @FT_STYLE_FLAG_XXX for the details.
 //
+// ```
 //     [Since 2.6.1] Bits 16-30 hold the number of named instances
 //     available for the current face if we have a TrueType GX or OpenType
 //     Font Variation.  Bit 31 is always zero (that is, `style_flags` is
 //     always a positive value).  Note that a variation font has always at
 //     least one named instance, namely the default instance.
+// ```
 //
 // num_glyphs ::
 //     The number of glyphs in the face.  If the face is scalable and has
 //     sbits (see `num_fixed_sizes`), it is set to the number of outline
 //     glyphs.
 //
+// ```
 //     For CID-keyed fonts (not in an SFNT wrapper) this value gives the
 //     highest CID used in the font.
+// ```
 //
 // family_name ::
 //     The face's family name.  This is an ASCII string, usually in
@@ -3081,9 +3139,11 @@ FT_Renderer :: *FT_RendererRec_;
 //     should use the format-specific interface to access them.  Can be
 //     `NULL` (e.g., in fonts embedded in a PDF file).
 //
+// ```
 //     In case the font doesn't provide a specific family name entry,
 //     FreeType tries to synthesize one, deriving it from other name
 //     entries.
+// ```
 //
 // style_name ::
 //     The face's style name.  This is an ASCII string, usually in English,
@@ -3103,8 +3163,10 @@ FT_Renderer :: *FT_RendererRec_;
 //     An array of @FT_Bitmap_Size for all bitmap strikes in the face.  It
 //     is set to `NULL` if there is no bitmap strike.
 //
+// ```
 //     Note that FreeType tries to sanitize the strike data since they are
 //     sometimes sloppy or incorrect, but this can easily fail.
+// ```
 //
 // num_charmaps ::
 //     The number of charmaps in the face.
@@ -3123,11 +3185,13 @@ FT_Renderer :: *FT_RendererRec_;
 //     and `bbox.yMin` as the 'minimum descender'.  Only relevant for
 //     scalable formats.
 //
+// ```
 //     Note that the bounding box might be off by (at least) one pixel for
 //     hinted fonts.  See @FT_Size_Metrics for further discussion.
 //
 //     Note that the bounding box does not vary in OpenType Font Variations
 //     and should only be used in relation to the default instance.
+// ```
 //
 // units_per_EM ::
 //     The number of font units per EM square for this face.  This is
@@ -3150,7 +3214,9 @@ FT_Renderer :: *FT_RendererRec_;
 //     baselines, expressed in font units.  It is always positive.  Only
 //     relevant for scalable formats.
 //
+// ```
 //     If you want the global glyph height, use `ascender - descender`.
+// ```
 //
 // max_advance_width ::
 //     The maximum advance width, in font units, for all glyphs in this
@@ -3333,8 +3399,10 @@ FT_Size :: *FT_SizeRec_;
 //     function) and can be expressed either in 26.6 fractional pixels or
 //     font units.
 //
+// ```
 //     Note that even when the glyph image is transformed, the metrics are
 //     not.
+// ```
 //
 // linearHoriAdvance ::
 //     The advance width of the unhinted glyph.  Its value is expressed in
@@ -3381,10 +3449,12 @@ FT_Size :: *FT_SizeRec_;
 //     transformed, distorted, emboldened, etc.  However, it must not be
 //     freed.
 //
+// ```
 //     [Since 2.10.1] If @FT_LOAD_NO_SCALE is set, outline coordinates of
 //     OpenType Font Variations for a selected instance are internally
 //     handled as 26.6 fractional font units but returned as (rounded)
 //     integers, as expected.  To get unrounded font units, don't use
+// ```
 //
 // FT_LOAD_NO_SCALE but load the glyph with @FT_LOAD_NO_HINTING and
 //     scale it, using the font's `units_per_EM` value as the ppem.
@@ -3609,8 +3679,10 @@ FT_CharMap :: *FT_CharMapRec_;
 //     Unicode repertoire, including ASCII and Latin-1.  Most fonts include
 //     a Unicode charmap, but not all of them.
 //
+// ```
 //     For example, if you want to access Unicode value U+1F028 (and the
 //     font contains it), use value 0x1F028 as the input value for
+// ```
 //
 // FT_Get_Char_Index.
 //
@@ -3621,8 +3693,10 @@ FT_CharMap :: *FT_CharMapRec_;
 //     'http://www.kostis.net/charsets/symbol.htm', and
 //     'http://www.kostis.net/charsets/wingding.htm'.
 //
+// ```
 //     This encoding uses character codes from the PUA (Private Unicode
 //     Area) in the range U+F020-U+F0FF.
+// ```
 //
 // FT_ENCODING_SJIS ::
 //     Shift JIS encoding for Japanese.  More info at
@@ -3714,7 +3788,9 @@ FT_CharMap :: *FT_CharMapRec_;
 // FT_Get_CMap_Language_ID to query the Mac language ID that may be needed to be able to distinguish
 // Apple encoding variants. See
 //
+// ```
 //     https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/Readme.txt
+// ```
 //
 // to get an idea how to do that. Basically, if the language ID is~0, don't use it, otherwise
 // subtract 1 from the language ID. Then examine `encoding_id`. If, for example, `encoding_id` is
@@ -3785,8 +3861,10 @@ FT_Encoding_ :: enum u32 {
 //     Unicode repertoire, including ASCII and Latin-1.  Most fonts include
 //     a Unicode charmap, but not all of them.
 //
+// ```
 //     For example, if you want to access Unicode value U+1F028 (and the
 //     font contains it), use value 0x1F028 as the input value for
+// ```
 //
 // FT_Get_Char_Index.
 //
@@ -3797,8 +3875,10 @@ FT_Encoding_ :: enum u32 {
 //     'http://www.kostis.net/charsets/symbol.htm', and
 //     'http://www.kostis.net/charsets/wingding.htm'.
 //
+// ```
 //     This encoding uses character codes from the PUA (Private Unicode
 //     Area) in the range U+F020-U+F0FF.
+// ```
 //
 // FT_ENCODING_SJIS ::
 //     Shift JIS encoding for Japanese.  More info at
@@ -3890,7 +3970,9 @@ FT_Encoding_ :: enum u32 {
 // FT_Get_CMap_Language_ID to query the Mac language ID that may be needed to be able to distinguish
 // Apple encoding variants. See
 //
+// ```
 //     https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/Readme.txt
+// ```
 //
 // to get an idea how to do that. Basically, if the language ID is~0, don't use it, otherwise
 // subtract 1 from the language ID. Then examine `encoding_id`. If, for example, `encoding_id` is
@@ -3947,6 +4029,7 @@ FT_Face_Internal :: *FT_Face_InternalRec_;
 //     the face in the font file (starting with value~0).  They are set
 //     to~0 if there is only one face in the font file.
 //
+// ```
 //     [Since 2.6.1] Bits 16-30 are relevant to TrueType GX and OpenType
 //     Font Variations only, holding the named instance index for the
 //     current face index (starting with value~1; value~0 indicates font
@@ -3958,6 +4041,7 @@ FT_Face_Internal :: *FT_Face_InternalRec_;
 //     value).
 //
 //     [Since 2.9] Changing the design coordinates with
+// ```
 //
 // FT_Set_Var_Design_Coordinates or @FT_Set_Var_Blend_Coordinates does
 //     not influence the named instance index value (only
@@ -3972,19 +4056,23 @@ FT_Face_Internal :: *FT_Face_InternalRec_;
 //     The lower 16~bits contain a set of bit flags indicating the style of
 //     the face; see @FT_STYLE_FLAG_XXX for the details.
 //
+// ```
 //     [Since 2.6.1] Bits 16-30 hold the number of named instances
 //     available for the current face if we have a TrueType GX or OpenType
 //     Font Variation.  Bit 31 is always zero (that is, `style_flags` is
 //     always a positive value).  Note that a variation font has always at
 //     least one named instance, namely the default instance.
+// ```
 //
 // num_glyphs ::
 //     The number of glyphs in the face.  If the face is scalable and has
 //     sbits (see `num_fixed_sizes`), it is set to the number of outline
 //     glyphs.
 //
+// ```
 //     For CID-keyed fonts (not in an SFNT wrapper) this value gives the
 //     highest CID used in the font.
+// ```
 //
 // family_name ::
 //     The face's family name.  This is an ASCII string, usually in
@@ -3995,9 +4083,11 @@ FT_Face_Internal :: *FT_Face_InternalRec_;
 //     should use the format-specific interface to access them.  Can be
 //     `NULL` (e.g., in fonts embedded in a PDF file).
 //
+// ```
 //     In case the font doesn't provide a specific family name entry,
 //     FreeType tries to synthesize one, deriving it from other name
 //     entries.
+// ```
 //
 // style_name ::
 //     The face's style name.  This is an ASCII string, usually in English,
@@ -4017,8 +4107,10 @@ FT_Face_Internal :: *FT_Face_InternalRec_;
 //     An array of @FT_Bitmap_Size for all bitmap strikes in the face.  It
 //     is set to `NULL` if there is no bitmap strike.
 //
+// ```
 //     Note that FreeType tries to sanitize the strike data since they are
 //     sometimes sloppy or incorrect, but this can easily fail.
+// ```
 //
 // num_charmaps ::
 //     The number of charmaps in the face.
@@ -4037,11 +4129,13 @@ FT_Face_Internal :: *FT_Face_InternalRec_;
 //     and `bbox.yMin` as the 'minimum descender'.  Only relevant for
 //     scalable formats.
 //
+// ```
 //     Note that the bounding box might be off by (at least) one pixel for
 //     hinted fonts.  See @FT_Size_Metrics for further discussion.
 //
 //     Note that the bounding box does not vary in OpenType Font Variations
 //     and should only be used in relation to the default instance.
+// ```
 //
 // units_per_EM ::
 //     The number of font units per EM square for this face.  This is
@@ -4064,7 +4158,9 @@ FT_Face_Internal :: *FT_Face_InternalRec_;
 //     baselines, expressed in font units.  It is always positive.  Only
 //     relevant for scalable formats.
 //
+// ```
 //     If you want the global glyph height, use `ascender - descender`.
+// ```
 //
 // max_advance_width ::
 //     The maximum advance width, in font units, for all glyphs in this
@@ -4390,8 +4486,10 @@ FT_Slot_Internal :: *FT_Slot_InternalRec_;
 //     function) and can be expressed either in 26.6 fractional pixels or
 //     font units.
 //
+// ```
 //     Note that even when the glyph image is transformed, the metrics are
 //     not.
+// ```
 //
 // linearHoriAdvance ::
 //     The advance width of the unhinted glyph.  Its value is expressed in
@@ -4438,10 +4536,12 @@ FT_Slot_Internal :: *FT_Slot_InternalRec_;
 //     transformed, distorted, emboldened, etc.  However, it must not be
 //     freed.
 //
+// ```
 //     [Since 2.10.1] If @FT_LOAD_NO_SCALE is set, outline coordinates of
 //     OpenType Font Variations for a selected instance are internally
 //     handled as 26.6 fractional font units but returned as (rounded)
 //     integers, as expected.  To get unrounded font units, don't use
+// ```
 //
 // FT_LOAD_NO_SCALE but load the glyph with @FT_LOAD_NO_HINTING and
 //     scale it, using the font's `units_per_EM` value as the ppem.
@@ -4835,6 +4935,7 @@ FT_New_Memory_Face :: (library: FT_Library, file_base: *FT_Byte, file_size: FT_L
 //     the face in the font file (starting with value~0).  Set it to~0 if
 //     there is only one face in the font file.
 //
+// ```
 //     [Since 2.6.1] Bits 16-30 are relevant to TrueType GX and OpenType
 //     Font Variations only, specifying the named instance index for the
 //     current face index (starting with value~1; value~0 makes FreeType
@@ -4857,6 +4958,7 @@ FT_New_Memory_Face :: (library: FT_Library, file_base: *FT_Byte, file_size: FT_L
 //     `face->style_flags` give the number of named instances in face 'N'
 //     if we have a variation font (or zero otherwise).  After examination,
 //     the returned @FT_Face structure should be deallocated with a call to
+// ```
 //
 // FT_Done_Face.
 //
@@ -5060,11 +5162,13 @@ FT_Select_Size :: (face: FT_Face, strike_index: FT_Int) -> FT_Error #c_call #for
 //     The nominal size.  The `units_per_EM` field of @FT_FaceRec is used
 //     to determine both scaling values.
 //
+// ```
 //     This is the standard scaling found in most applications.  In
 //     particular, use this size request type for TrueType fonts if they
 //     provide optical scaling or something similar.  Note, however, that
 //     `units_per_EM` is a rather abstract value which bears no relation to
 //     the actual size of the glyphs in a font.
+// ```
 //
 // FT_SIZE_REQUEST_TYPE_REAL_DIM ::
 //     The real dimension.  The sum of the `ascender` and (minus of) the
@@ -5120,11 +5224,13 @@ FT_Size_Request_Type_ :: enum u32 {
 //     The nominal size.  The `units_per_EM` field of @FT_FaceRec is used
 //     to determine both scaling values.
 //
+// ```
 //     This is the standard scaling found in most applications.  In
 //     particular, use this size request type for TrueType fonts if they
 //     provide optical scaling or something similar.  Note, however, that
 //     `units_per_EM` is a rather abstract value which bears no relation to
 //     the actual size of the glyphs in a font.
+// ```
 //
 // FT_SIZE_REQUEST_TYPE_REAL_DIM ::
 //     The real dimension.  The sum of the `ascender` and (minus of) the
@@ -5578,11 +5684,13 @@ FT_Render_Mode :: FT_Render_Mode_;
 //
 // FT_Render_Mode for a list of possible values.
 //
+// ```
 //     If @FT_RENDER_MODE_NORMAL is used, a previous call of @FT_Load_Glyph
 //     with flag @FT_LOAD_COLOR makes `FT_Render_Glyph` provide a default
 //     blending of colored glyph layers associated with the current glyph
 //     slot (provided the font contains such layers) instead of rendering
 //     the glyph slot's outline.  This is an experimental feature; see
+// ```
 //
 // FT_LOAD_COLOR for more information.
 //
@@ -6072,7 +6180,9 @@ FT_Get_Glyph_Name :: (face: FT_Face, glyph_index: FT_UInt, buffer: FT_Pointer, b
 // `FT_Get_PostScript_Name` again to retrieve it. FreeType follows Adobe TechNote #5902, 'Generating
 // PostScript Names for Fonts Using OpenType Font Variations'.
 //
+// ```
 //     https://download.macromedia.com/pub/developer/opentype/tech-notes/5902.AdobePSNameGeneration.html
+// ```
 //
 // [Since 2.9] Special PostScript names for named instances are only returned if the named instance
 // is set with @FT_Set_Named_Instance (and the font has corresponding entries in its 'fvar' table or
@@ -6113,7 +6223,9 @@ FT_Get_Postscript_Name :: (face: FT_Face) -> *u8 #c_call #foreign libfreetype;
 // note: The values of `*p_arg1`, `*p_arg2`, and `*p_transform` must be interpreted depending on the
 // flags returned in `*p_flags`. See the OpenType specification for details.
 //
+// ```
 //     https://learn.microsoft.com/typography/opentype/spec/glyf#composite-glyph-description
+// ```
 FT_Get_SubGlyph_Info :: (glyph: FT_GlyphSlot, sub_index: FT_UInt, p_index: *FT_Int, p_flags: *FT_UInt, p_arg1: *FT_Int, p_arg2: *FT_Int, p_transform: *FT_Matrix) -> FT_Error #c_call #foreign libfreetype;
 // ************************************************************************
 //
@@ -6465,23 +6577,27 @@ TT_Header :: TT_Header_;
 //     The font's ascender, i.e., the distance from the baseline to the
 //     top-most of all glyph points found in the font.
 //
+// ```
 //     This value is invalid in many fonts, as it is usually set by the
 //     font designer, and often reflects only a portion of the glyphs found
 //     in the font (maybe ASCII).
 //
 //     You should use the `sTypoAscender` field of the 'OS/2' table instead
 //     if you want the correct one.
+// ```
 //
 // Descender ::
 //     The font's descender, i.e., the distance from the baseline to the
 //     bottom-most of all glyph points found in the font.  It is negative.
 //
+// ```
 //     This value is invalid in many fonts, as it is usually set by the
 //     font designer, and often reflects only a portion of the glyphs found
 //     in the font (maybe ASCII).
 //
 //     You should use the `sTypoDescender` field of the 'OS/2' table
 //     instead if you want the correct one.
+// ```
 //
 // Line_Gap ::
 //     The font's line gap, i.e., the distance to add to the ascender and
@@ -6567,23 +6683,27 @@ TT_HoriHeader_ :: struct {
 //     The font's ascender, i.e., the distance from the baseline to the
 //     top-most of all glyph points found in the font.
 //
+// ```
 //     This value is invalid in many fonts, as it is usually set by the
 //     font designer, and often reflects only a portion of the glyphs found
 //     in the font (maybe ASCII).
 //
 //     You should use the `sTypoAscender` field of the 'OS/2' table instead
 //     if you want the correct one.
+// ```
 //
 // Descender ::
 //     The font's descender, i.e., the distance from the baseline to the
 //     bottom-most of all glyph points found in the font.  It is negative.
 //
+// ```
 //     This value is invalid in many fonts, as it is usually set by the
 //     font designer, and often reflects only a portion of the glyphs found
 //     in the font (maybe ASCII).
 //
 //     You should use the `sTypoDescender` field of the 'OS/2' table
 //     instead if you want the correct one.
+// ```
 //
 // Line_Gap ::
 //     The font's line gap, i.e., the distance to add to the ascender and
@@ -6650,23 +6770,27 @@ TT_HoriHeader :: TT_HoriHeader_;
 //     The font's ascender, i.e., the distance from the baseline to the
 //     top-most of all glyph points found in the font.
 //
+// ```
 //     This value is invalid in many fonts, as it is usually set by the
 //     font designer, and often reflects only a portion of the glyphs found
 //     in the font (maybe ASCII).
 //
 //     You should use the `sTypoAscender` field of the 'OS/2' table instead
 //     if you want the correct one.
+// ```
 //
 // Descender ::
 //     The font's descender, i.e., the distance from the baseline to the
 //     bottom-most of all glyph points found in the font.  It is negative.
 //
+// ```
 //     This value is invalid in many fonts, as it is usually set by the
 //     font designer, and often reflects only a portion of the glyphs found
 //     in the font (maybe ASCII).
 //
 //     You should use the `sTypoDescender` field of the 'OS/2' table
 //     instead if you want the correct one.
+// ```
 //
 // Line_Gap ::
 //     The font's line gap, i.e., the distance to add to the ascender and
@@ -6752,23 +6876,27 @@ TT_VertHeader_ :: struct {
 //     The font's ascender, i.e., the distance from the baseline to the
 //     top-most of all glyph points found in the font.
 //
+// ```
 //     This value is invalid in many fonts, as it is usually set by the
 //     font designer, and often reflects only a portion of the glyphs found
 //     in the font (maybe ASCII).
 //
 //     You should use the `sTypoAscender` field of the 'OS/2' table instead
 //     if you want the correct one.
+// ```
 //
 // Descender ::
 //     The font's descender, i.e., the distance from the baseline to the
 //     bottom-most of all glyph points found in the font.  It is negative.
 //
+// ```
 //     This value is invalid in many fonts, as it is usually set by the
 //     font designer, and often reflects only a portion of the glyphs found
 //     in the font (maybe ASCII).
 //
 //     You should use the `sTypoDescender` field of the 'OS/2' table
 //     instead if you want the correct one.
+// ```
 //
 // Line_Gap ::
 //     The font's line gap, i.e., the distance to add to the ascender and
@@ -7241,8 +7369,10 @@ FT_Get_Sfnt_Table :: (face: FT_Face, tag: FT_Sfnt_Tag) -> *void #c_call #foreign
 //     definitions found in the @FT_TRUETYPE_TAGS_H file, or forge a new
 //     one with @FT_MAKE_TAG.
 //
+// ```
 //     [Since 2.14] Use value~1 if you want to access the table directory
 //     of the (currently selected) font.
+// ```
 //
 // offset ::
 //     The starting offset in the table (or file if tag~==~0).
@@ -7255,11 +7385,13 @@ FT_Get_Sfnt_Table :: (face: FT_Face, tag: FT_Sfnt_Tag) -> *void #c_call #foreign
 //     If the `length` parameter is `NULL`, try to load the whole table.
 //     Return an error code if it fails.
 //
+// ```
 //     Else, if `*length` is~0, exit immediately while returning the
 //     table's (or file) full size in it.
 //
 //     Else the number of bytes to read from the table or file, from the
 //     starting offset.
+// ```
 //
 // return: FreeType error code. 0~means success.
 //

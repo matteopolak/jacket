@@ -2080,13 +2080,17 @@ IPPROTO_DONE :: 257;
 //
 // For a slightly more orthodox text view on this:
 //
+// ```
 //            ftp://ftp.isi.edu/in-notes/iana/assignments/port-numbers
+// ```
 //
 // port numbers are divided into three ranges:
 //
+// ```
 //                0 -  1023 Well Known Ports
 //             1024 - 49151 Registered Ports
 //            49152 - 65535 Dynamic and/or Private Ports
+// ```
 __DARWIN_IPPORT_RESERVED :: 1024;
 IPPORT_RESERVED :: __DARWIN_IPPORT_RESERVED;
 IPPORT_USERRESERVED :: 5000;
@@ -3559,7 +3563,9 @@ KERN_THALTSTACK :: 63;
 KERN_SPECULATIVE_READS :: 64;
 KERN_OSVERSION :: 65;
 KERN_SAFEBOOT :: 66;
+// ```
 // 	67 was KERN_LCTX (login context)
+// ```
 KERN_RAGEVNODE :: 68;
 KERN_TTY :: 69;
 KERN_CHECKOPENEVT :: 70;
@@ -5664,7 +5670,9 @@ TH_STATE_UNINTERRUPTIBLE :: 4;
 TH_STATE_HALTED :: 5;
 TH_FLAGS_SWAPPED :: 0x1;
 TH_FLAGS_IDLE :: 0x2;
+// ```
 // 	workqueue state (pwq_state field)
+// ```
 WQ_EXCEEDED_CONSTRAINED_THREAD_LIMIT :: 0x1;
 WQ_EXCEEDED_TOTAL_THREAD_LIMIT :: 0x2;
 WQ_FLAGS_AVAILABLE :: 0x4;
@@ -12619,6 +12627,7 @@ vmspace :: struct {
 // 		to potentially be in the paging path ot doing a DMA
 // 		to physical memory in a user space process is:
 //
+// ```
 // 			lock
 // 			perform operation vs. local buffer
 // 			unlock
@@ -12632,6 +12641,7 @@ vmspace :: struct {
 // 		if to do so would require more physical pages than
 // 		are available (the caller will get an ENOMEM error,
 // 		see sysctl_mem_hold() for details).
+// ```
 ctlname :: struct {
     ctl_name: *u8 #align 8; // subsystem name
     ctl_type: s32; // type of name
@@ -21220,7 +21230,9 @@ erfl :: (unknown0: float64) -> float64 #c_call #foreign libc;
 erfcf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 erfc :: (unknown0: float64) -> float64 #c_call #foreign libc;
 erfcl :: (unknown0: float64) -> float64 #c_call #foreign libc;
+// ```
 // 	lgammaf, lgamma, and lgammal are not thread-safe. The thread-safe
+// ```
 // variants lgammaf_r, lgamma_r, and lgammal_r are made available if you define the _REENTRANT
 // symbol before including <math.h>
 lgammaf :: (unknown0: float32) -> float32 #c_call #foreign libc;
@@ -21709,8 +21721,10 @@ OSAtomicAdd32 :: (__theAmount: s32, __theValue: *s32) -> s32 #c_call #foreign li
 // 	value in the memory location referenced by <code>__theValue</code>,
 // 	storing the result back to that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicAdd32}
 // 	except that it also introduces a barrier.
+// ```
 //
 // result Returns the new value.
 OSAtomicAdd32Barrier :: (__theAmount: s32, __theValue: *s32) -> s32 #c_call #foreign libc;
@@ -21754,8 +21768,10 @@ OSAtomicAdd64 :: (__theAmount: s64, __theValue: *OSAtomic_int64_aligned64_t) -> 
 // 	value in the memory location referenced by <code>__theValue</code>,
 // 	storing the result back to that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicAdd64}
 // 	except that it also introduces a barrier.
+// ```
 //
 // result Returns the new value.
 OSAtomicAdd64Barrier :: (__theAmount: s64, __theValue: *OSAtomic_int64_aligned64_t) -> s64 #c_call #foreign libc;
@@ -21799,8 +21815,10 @@ OSAtomicOr32 :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
 // 	with the value in the memory location referenced by <code>__theValue</code>,
 // 	storing the result back to that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicOr32}
 // 	except that it also introduces a barrier.
+// ```
 //
 // result Returns the new value.
 OSAtomicOr32Barrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
@@ -21820,8 +21838,10 @@ OSAtomicOr32Orig :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign l
 // 	with the value in the memory location referenced by <code>__theValue</code>,
 // 	storing the result back to that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicOr32Orig}
 // 	except that it also introduces a barrier.
+// ```
 //
 // result Returns the original value referenced by <code>__theValue</code>.
 OSAtomicOr32OrigBarrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
@@ -21841,8 +21861,10 @@ OSAtomicAnd32 :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc
 // 	with the value in the memory location referenced by <code>__theValue</code>,
 // 	storing the result back to that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicAnd32}
 // 	except that it also introduces a barrier.
+// ```
 //
 // result Returns the new value.
 OSAtomicAnd32Barrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
@@ -21862,8 +21884,10 @@ OSAtomicAnd32Orig :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign 
 // 	with the value in the memory location referenced by <code>__theValue</code>,
 // 	storing the result back to that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicAnd32Orig}
 // 	except that it also introduces a barrier.
+// ```
 //
 // result Returns the original value referenced by <code>__theValue</code>.
 OSAtomicAnd32OrigBarrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
@@ -21883,8 +21907,10 @@ OSAtomicXor32 :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc
 // 	with the value in the memory location referenced by <code>__theValue</code>,
 // 	storing the result back to that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicXor32}
 // 	except that it also introduces a barrier.
+// ```
 //
 // result Returns the new value.
 OSAtomicXor32Barrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
@@ -21904,8 +21930,10 @@ OSAtomicXor32Orig :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign 
 // 	with the value in the memory location referenced by <code>__theValue</code>,
 // 	storing the result back to that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicXor32Orig}
 // 	except that it also introduces a barrier.
+// ```
 //
 // result Returns the original value referenced by <code>__theValue</code>.
 OSAtomicXor32OrigBarrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
@@ -21927,8 +21955,10 @@ OSAtomicCompareAndSwap32 :: (__oldValue: s32, __newValue: s32, __theValue: *s32)
 // 	match, this function stores the value from <code>__newValue</code> into
 // 	that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicCompareAndSwap32}
 // 	except that it also introduces a barrier.
+// ```
 //
 // result Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwap32Barrier :: (__oldValue: s32, __newValue: s32, __theValue: *s32) -> bool #c_call #foreign libc;
@@ -21950,8 +21980,10 @@ OSAtomicCompareAndSwapPtr :: (__oldValue: *void, __newValue: *void, __theValue: 
 // 	match, this function stores the pointer from <code>__newValue</code> into
 // 	that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicCompareAndSwapPtr}
 // 	except that it also introduces a barrier.
+// ```
 //
 // result Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapPtrBarrier :: (__oldValue: *void, __newValue: *void, __theValue: **void) -> bool #c_call #foreign libc;
@@ -21963,7 +21995,9 @@ OSAtomicCompareAndSwapPtrBarrier :: (__oldValue: *void, __newValue: *void, __the
 // 	match, this function stores the value from <code>__newValue</code> into
 // 	that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicCompareAndSwap32}.
+// ```
 //
 // result Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapInt :: (__oldValue: s32, __newValue: s32, __theValue: *s32) -> bool #c_call #foreign libc;
@@ -21975,10 +22009,12 @@ OSAtomicCompareAndSwapInt :: (__oldValue: s32, __newValue: s32, __theValue: *s32
 // 	match, this function stores the value from <code>__newValue</code> into
 // 	that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicCompareAndSwapInt}
 // 	except that it also introduces a barrier.
 //
 // 	This function is equivalent to {@link OSAtomicCompareAndSwap32Barrier}.
+// ```
 //
 // result Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapIntBarrier :: (__oldValue: s32, __newValue: s32, __theValue: *s32) -> bool #c_call #foreign libc;
@@ -21990,8 +22026,10 @@ OSAtomicCompareAndSwapIntBarrier :: (__oldValue: s32, __newValue: s32, __theValu
 // 	match, this function stores the value from <code>__newValue</code> into
 // 	that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicCompareAndSwap32} on 32-bit architectures,
 // 	or {@link OSAtomicCompareAndSwap64} on 64-bit architectures.
+// ```
 //
 // result Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapLong :: (__oldValue: s64, __newValue: s64, __theValue: *s64) -> bool #c_call #foreign libc;
@@ -22003,11 +22041,13 @@ OSAtomicCompareAndSwapLong :: (__oldValue: s64, __newValue: s64, __theValue: *s6
 // 	match, this function stores the value from <code>__newValue</code> into
 // 	that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicCompareAndSwapLong}
 // 	except that it also introduces a barrier.
 //
 // 	This function is equivalent to {@link OSAtomicCompareAndSwap32} on 32-bit architectures,
 // 	or {@link OSAtomicCompareAndSwap64} on 64-bit architectures.
+// ```
 //
 // result Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapLongBarrier :: (__oldValue: s64, __newValue: s64, __theValue: *s64) -> bool #c_call #foreign libc;
@@ -22029,8 +22069,10 @@ OSAtomicCompareAndSwap64 :: (__oldValue: s64, __newValue: s64, __theValue: *OSAt
 // 	match, this function stores the value from <code>__newValue</code> into
 // 	that memory location atomically.
 //
+// ```
 // 	This function is equivalent to {@link OSAtomicCompareAndSwap64}
 // 	except that it also introduces a barrier.
+// ```
 //
 // result Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwap64Barrier :: (__oldValue: s64, __newValue: s64, __theValue: *OSAtomic_int64_aligned64_t) -> bool #c_call #foreign libc;
@@ -22043,6 +22085,7 @@ OSAtomicCompareAndSwap64Barrier :: (__oldValue: s64, __newValue: s64, __theValue
 // 	This function tests a bit in the value referenced by
 // 	<code>__theAddress</code> and if it is not set, sets it.
 //
+// ```
 // 	The bit is chosen by the value of <code>__n</code> such that the
 // 	operation will be performed on bit <code>(0x80 >> (__n & 7))</code>
 // 	of byte <code>((char *)__theAddress + (n >> 3))</code>.
@@ -22050,6 +22093,7 @@ OSAtomicCompareAndSwap64Barrier :: (__oldValue: s64, __newValue: s64, __theValue
 // 	For example, if <code>__theAddress</code> points to a 64-bit value,
 // 	to compare the value of the most significant bit, you would specify
 // 	<code>56</code> for <code>__n</code>.
+// ```
 //
 // result
 // 	Returns the original value of the bit being tested.
@@ -22060,6 +22104,7 @@ OSAtomicTestAndSet :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign l
 // 	This function tests a bit in the value referenced by <code>__theAddress</code>
 // 	and if it is not set, sets it.
 //
+// ```
 // 	The bit is chosen by the value of <code>__n</code> such that the
 // 	operation will be performed on bit <code>(0x80 >> (__n & 7))</code>
 // 	of byte <code>((char *)__theAddress + (n >> 3))</code>.
@@ -22070,6 +22115,7 @@ OSAtomicTestAndSet :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign l
 //
 // 	This function is equivalent to {@link OSAtomicTestAndSet}
 // 	except that it also introduces a barrier.
+// ```
 //
 // result
 // 	Returns the original value of the bit being tested.
@@ -22080,6 +22126,7 @@ OSAtomicTestAndSetBarrier :: (__n: u32, __theAddress: *void) -> bool #c_call #fo
 // 	This function tests a bit in the value referenced by <code>__theAddress</code>
 // 	and if it is not cleared, clears it.
 //
+// ```
 // 	The bit is chosen by the value of <code>__n</code> such that the
 // 	operation will be performed on bit <code>(0x80 >> (__n & 7))</code>
 // 	of byte <code>((char *)__theAddress + (n >> 3))</code>.
@@ -22087,6 +22134,7 @@ OSAtomicTestAndSetBarrier :: (__n: u32, __theAddress: *void) -> bool #c_call #fo
 // 	For example, if <code>__theAddress</code> points to a 64-bit value,
 // 	to compare the value of the most significant bit, you would specify
 // 	<code>56</code> for <code>__n</code>.
+// ```
 //
 // result
 // 	Returns the original value of the bit being tested.
@@ -22097,6 +22145,7 @@ OSAtomicTestAndClear :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign
 // 	This function tests a bit in the value referenced by <code>__theAddress</code>
 // 	and if it is not cleared, clears it.
 //
+// ```
 // 	The bit is chosen by the value of <code>__n</code> such that the
 // 	operation will be performed on bit <code>(0x80 >> (__n & 7))</code>
 // 	of byte <code>((char *)__theAddress + (n >> 3))</code>.
@@ -22107,6 +22156,7 @@ OSAtomicTestAndClear :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign
 //
 // 	This function is equivalent to {@link OSAtomicTestAndSet}
 // 	except that it also introduces a barrier.
+// ```
 //
 // result
 // 	Returns the original value of the bit being tested.

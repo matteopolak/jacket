@@ -21,6 +21,12 @@ check_comments :: () {
 
         defer free(text);
         assert(text == "// - x: changed continuation\n//\n// ```c\n//     f();\n// ```\n");
+        B.append_prefix_comment(*builder, .{ text = "/* Intro.\n *\n *     f();\n *\n *     g();\n *\n * Done.\n */", location = .{ line = 1 } }, false);
+        indented := builder_to_string(*builder);
+
+        defer free(indented);
+        // Indented text after an empty line is code, so it is fenced; a line directly after text stays as it is.
+        assert(indented == "// Intro.\n//\n// ```\n//     f();\n//\n//     g();\n// ```\n//\n// Done.\n");
         B.append_prefix_comment(*builder, .{ text = "/*! \\brief Plain summary. */", location = .{ line = 1 } }, false);
         brief := builder_to_string(*builder);
 

@@ -8146,16 +8146,22 @@ HISTFRACTION :: 2;
 // the minimum number of bytes of separation between two subroutine call points in the object code.
 // Given MIN_SUBR_SEPARATION bytes of separation the value of HASHFRACTION is calculated as:
 //
+// ```
 // 	HASHFRACTION = MIN_SUBR_SEPARATION / (2 * sizeof(short) - 1);
+// ```
 //
 // For example, on the VAX, the shortest two call sequence is:
 //
+// ```
 // 	calls	$0,(r0)
 // 	calls	$0,(r0)
+// ```
 //
 // which is separated by only three bytes, thus HASHFRACTION is calculated as:
 //
+// ```
 // 	HASHFRACTION = 3 / (2 * 2 - 1) = 1
+// ```
 //
 // Note that the division above rounds down, thus if MIN_SUBR_FRACTION is less than three, this
 // algorithm will not work!

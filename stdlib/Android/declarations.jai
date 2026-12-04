@@ -3204,14 +3204,18 @@ ASensorList :: *ASensorRef;
 //
 // Example:
 //
+// ```
 //     ASensorManager* sensorManager = ASensorManager_getInstance();
+// ```
 ASensorManager_getInstance :: (varargs_0: ..Any) -> *ASensorManager #c_call #foreign libandroid;
 // Get a reference to the sensor manager. ASensorManager is a singleton per package as different
 // packages may have access to different sensors.
 //
 // Example:
 //
+// ```
 //     ASensorManager* sensorManager = ASensorManager_getInstanceForPackage("foo.bar.baz");
+// ```
 //
 // Available since API level 26.
 ASensorManager_getInstanceForPackage :: (packageName: *u8) -> *ASensorManager #c_call #foreign libandroid;
@@ -3327,11 +3331,13 @@ ASensorManager_destroyDirectChannel :: (manager: *ASensorManager, channelId: s32
 //
 // Example:
 //
+// ```
 //     ASensorManager *manager = ...;
 //     ASensor *sensor = ...;
 //     int channelId = ...;
 //
 //     ASensorManager_configureDirectReport(manager, sensor, channel_id, ASENSOR_DIRECT_RATE_FAST);
+// ```
 //
 // Available since API level 26.
 //
@@ -3413,11 +3419,13 @@ ASensorEventQueue_hasEvents :: (queue: *ASensorEventQueue) -> s32 #c_call #forei
 //
 // Examples:
 //
+// ```
 //     ASensorEvent event;
 //     ssize_t numEvent = ASensorEventQueue_getEvents(queue, &event, 1);
 //
 //     ASensorEvent eventBuffer[8];
 //     ssize_t numEvent = ASensorEventQueue_getEvents(queue, eventBuffer, 8);
+// ```
 ASensorEventQueue_getEvents :: (queue: *ASensorEventQueue, events: *ASensorEvent, count: u64) -> s64 #c_call #foreign libandroid;
 // Request that {@link ASENSOR_TYPE_ADDITIONAL_INFO} events to be delivered on the given {@link
 // ASensorEventQueue}.

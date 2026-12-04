@@ -4787,6 +4787,7 @@ SDL_GetCurrentAudioDriver :: () -> *u8 #c_call #foreign SDL2;
 // Returns 0 if successful, placing the actual hardware parameters in the
 //          structure pointed to by `obtained`.
 //
+// ```
 //          If `obtained` is NULL, the audio data passed to the callback
 //          function will be guaranteed to be in the requested format, and
 //          will be automatically converted to the actual hardware audio
@@ -4796,6 +4797,7 @@ SDL_GetCurrentAudioDriver :: () -> *u8 #c_call #foreign SDL2;
 //          This function returns a negative error code on failure to open the
 //          audio device or failure to set up the audio thread; call
 //          SDL_GetError() for more information.
+// ```
 //
 // since This function is available since SDL 2.0.0.
 //
@@ -5028,8 +5030,10 @@ SDL_GetDefaultAudioInfo :: (name: **u8, spec: *SDL_AudioSpec, iscapture: s32) ->
 // Returns a valid device ID > 0 on success or 0 on failure; call
 //          SDL_GetError() for more information.
 //
+// ```
 //          For compatibility with SDL 1.2, this will never return 1, since
 //          SDL reserves that ID for the legacy SDL_OpenAudio() function.
+// ```
 //
 // since This function is available since SDL 2.0.0.
 //
@@ -5188,12 +5192,14 @@ SDL_PauseAudioDevice :: (dev: SDL_AudioDeviceID, pause_on: s32) -> void #c_call 
 //          containing the audio data, and `audio_len` is filled with the
 //          length of that audio buffer in bytes.
 //
+// ```
 //          This function returns NULL if the .WAV file cannot be opened, uses
 //          an unknown data format, or is corrupt; call SDL_GetError() for
 //          more information.
 //
 //          When the application is done with the data returned in
 //          `audio_buf`, it should call SDL_FreeWAV() to dispose of it.
+// ```
 //
 // since This function is available since SDL 2.0.0.
 //
@@ -10538,7 +10544,9 @@ SDL_WarpMouseGlobal :: (x: s32, y: s32) -> s32 #c_call #foreign SDL2;
 // Returns 0 on success or a negative error code on failure; call
 //          SDL_GetError() for more information.
 //
+// ```
 //          If relative mode is not supported, this returns -1.
+// ```
 //
 // since This function is available since SDL 2.0.0.
 //
@@ -13284,11 +13292,13 @@ SDL_Event :: union {
     //       largest datatype within the union, which is 8 bytes on 64-bit
     //       architectures.
     //
+    // ```
     //       So... we'll add padding to force the size to be 56 bytes for both.
     //
     //       On architectures where pointers are 16 bytes, this needs rounding up to
     //       the next multiple of 16, 64, and on architectures where pointers are
     //       even larger the size of SDL_UserEvent will dominate as being 3 pointers.
+    // ```
     padding: [56] Uint8;
 }
 
@@ -17797,7 +17807,9 @@ SDL_QuitSubSystem :: (flags: Uint32) -> void #c_call #foreign SDL2;
 // Returns a mask of all initialized subsystems if `flags` is 0, otherwise it
 //          returns the initialization status of the specified subsystems.
 //
+// ```
 //          The return value does not include SDL_INIT_NOPARACHUTE.
+// ```
 //
 // since This function is available since SDL 2.0.0.
 //

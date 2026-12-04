@@ -452,12 +452,15 @@ PFN_GFSDK_Aftermath_ResolveMarkerCb :: #type (pMarkerData: *void, markerDataSize
 // gpuCrashDumpCb;
 //      Callback function to be called when new GPU crash dump data is available.
 //
+// ```
 //      NOTE: This callback is free-threaded, ensure the provided function is
 //      thread-safe.
+// ```
 //
 // shaderDebugInfoCb;
 //      Optional, can be NULL.
 //
+// ```
 //      Callback function to be called when new shader debug information data is
 //      available. Shader debug information generation needs to be enabled by
 //      setting the corresponding feature flags:
@@ -473,20 +476,24 @@ PFN_GFSDK_Aftermath_ResolveMarkerCb :: #type (pMarkerData: *void, markerDataSize
 //
 //      NOTE: This callback is free-threaded, ensure the provided function is
 //      thread-safe.
+// ```
 //
 // descriptionCb;
 //      Optional, can be NULL.
 //
+// ```
 //      Callback function that allows the application to provide additional
 //      descriptive values to be include in crash dumps. This will be called before
 //      'gpuCrashDumpCb'.
 //
 //      NOTE: This callback is free-threaded, ensure the provided function is
 //      thread-safe.
+// ```
 //
 // resolveMarkerCb;
 //      Optional, can be NULL.
 //
+// ```
 //      Callback invoked during crash dump generation for event markers to allow the application
 //      to update the marker payload. For zero-sized markers (set via 'GFSDK_Aftermath_SetEventMarker'
 //      with 'markerDataSize = 0'), the application supplies the payload by calling the provided
@@ -502,19 +509,24 @@ PFN_GFSDK_Aftermath_ResolveMarkerCb :: #type (pMarkerData: *void, markerDataSize
 //      be ignored.
 //
 //      NOTE: This callback is free-threaded, ensure the provided function is thread-safe.
+// ```
 //
 // pUserData;
 //      Optional, can be NULL.
 //
+// ```
 //      User data pointer passed to the callbacks.
+// ```
 //
 // / DESCRIPTION;
 //      Device independent initialization call to enable Aftermath GPU crash dump
 //      creation. This function must be called before any D3D or Vulkan device is
 //      created by the application.
 //
+// ```
 //      NOTE: This overrides any settings from an also active GPU crash dump monitor
 //      for this process!
+// ```
 //
 // //////////////////////////////////////////////////////////////////////
 GFSDK_Aftermath_EnableGpuCrashDumps :: (apiVersion: GFSDK_Aftermath_Version, watchedApis: u32, flags: u32, gpuCrashDumpCb: PFN_GFSDK_Aftermath_GpuCrashDumpCb, shaderDebugInfoCb: PFN_GFSDK_Aftermath_ShaderDebugInfoCb, descriptionCb: PFN_GFSDK_Aftermath_GpuCrashDumpDescriptionCb, resolveMarkerCb: PFN_GFSDK_Aftermath_ResolveMarkerCb, pUserData: *void) -> GFSDK_Aftermath_Result #c_call #foreign nvidia_aftermath;
@@ -1450,19 +1462,23 @@ GFSDK_Aftermath_GpuCrashDump_GetEventMarkersInfo :: (decoder: GFSDK_Aftermath_Gp
 //      Callback used by the decoder to query shader debug information for mapping
 //      shader addresses to source or intermediate assembly line.
 //
+// ```
 //      Optional, can be NULL.
 //
 //      Used when 'GFSDK_Aftermath_GpuCrashDumpDecoderFlags_SHADER_MAPPING_INFO' is
 //      set in 'decoderFlags'.
+// ```
 //
 // shaderLookupCb;
 //      Callback used by the decoder to query shader information for mapping shader
 //      addresses to shader intermediate assembly (DXIL/SPIR-V) or source.
 //
+// ```
 //      Optional, can be NULL.
 //
 //      Used when 'GFSDK_Aftermath_GpuCrashDumpDecoderFlags_SHADER_MAPPING_INFO' is
 //      set in 'decoderFlags'.
+// ```
 //
 // shaderSourceDebugInfoLookupCb;
 //      Callback used by the decoder to query high-level shader debug information for
@@ -1470,6 +1486,7 @@ GFSDK_Aftermath_GpuCrashDump_GetEventMarkersInfo :: (decoder: GFSDK_Aftermath_Gp
 //      application are stripped of debug information. This lookup is done by the
 //      shader's DebugName, a unique identifier of the source debug information.
 //
+// ```
 //      Optional, can be NULL.
 //
 //      Used when 'GFSDK_Aftermath_GpuCrashDumpDecoderFlags_SHADER_MAPPING_INFO' is
@@ -1594,6 +1611,7 @@ GFSDK_Aftermath_GpuCrashDump_GetEventMarkersInfo :: (decoder: GFSDK_Aftermath_Gp
 //         Then pass the content of ./full/shader.spv and ./stripped/shader.spv to
 //         'GFSDK_Aftermath_GetShaderDebugNameSpirv' to generate the debug name to use with
 //         'shaderSourceDebugInfoLookupCb'.
+// ```
 //
 // pUserData;
 //      User data made available in callbacks.
