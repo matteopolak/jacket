@@ -461,8 +461,15 @@ gme_check_macro :: (declaration: *Declaration) {
     if !available return;
 
     if !supported || !evaluated || !native_type {
+        // A pointer constant such as `((void *) -1)` has no evaluated value to keep, but its cast spelling converts as it is.
+        if gme_pointer_cast_macro(literal.macro_value, declaration.name) {
+            declaration.macro_value_result = .KEEP;
+            return;
+        }
+
         gme_unsupported(declaration.name, "native expression cannot be represented");
         declaration.macro_value_result = .DISCARD;
+
         return;
     }
 
@@ -527,6 +534,14 @@ gme_check_macro :: (declaration: *Declaration) {
     // Otherwise keep the public token expression and any caller-supplied type intact.
     // Validation's established public mutation is the conversion decision.
     declaration.macro_value_result = .KEEP;
+}
+
+// Whether the macro converts to a cast to a pointer type, such as a failure marker or a signal handler constant.
+gme_pointer_cast_macro :: (value: Macro_Value, name: string) -> bool {
+    text, converted, _ := gme_macro_text(value, null, name, false);
+
+    defer free(text);
+    return converted && (begins_with(text, "cast(*") || begins_with(text, "cast,trunc(*"));
 }
 
 // Keeps a macro as its evaluated value, with the native type the value was read as.
