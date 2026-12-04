@@ -16,7 +16,9 @@ free :: Impl.free;
 get_sections_for_characters :: Impl.get_sections_for_characters;
 format_sections_as_html :: Impl.format_sections_as_html;
 format_section_as_html :: Impl.format_section_as_html;
+// The number of the CSV line being read.
 csv_line_number: int;
+// The index of the CSV line being read within its section.
 csv_line_index_within_section: int;
 
 csv_quote :: Impl.csv_quote;

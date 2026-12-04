@@ -1,6 +1,10 @@
+// The Linux output's sampling rate, in frames per second.
 #if OS == .LINUX MY_SAMPLING_RATE :: 48000;
+// The output's sampling rate on macOS and Windows, in frames per second.
 #if OS == .MACOS || OS == .WINDOWS OUTPUT_SAMPLING_RATE :: 44100;
+// How many frames each fill of the macOS output buffer holds: half a second.
 #if OS == .MACOS FILL_BUFFER_SIZE_IN_SAMPLES :: OUTPUT_SAMPLING_RATE / 2;
+// How many frames each fill of the Windows output buffer holds.
 #if OS == .WINDOWS FILL_BUFFER_SIZE_IN_SAMPLES :: 24000;
 
 // Lists the audio outputs the system offers, in the order the backend reports them.

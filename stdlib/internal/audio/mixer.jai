@@ -1,4 +1,6 @@
+// The most a stream's current rate moves toward its desired rate for each mixed frame.
 DELTA_RATE_MAX :: 18.0 * (1.0 / 40000.0);
+// The most a stream's current rate falls toward its desired rate for each mixed frame.
 DELTA_RATE_MIN :: -DELTA_RATE_MAX;
 
 // Returns the bytes taken by `num_samples` frames of `stream`'s 16-bit interleaved audio.

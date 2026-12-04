@@ -7,7 +7,11 @@
 // ```
 // Sources: [@code-109, prairie.jai:6], [@code-366, module.jai:10], [@code-336, module.jai:2]
 Socket :: SOCKET;
+// The value that stands for no socket.
+// Sources: [@code-109, prairie.jai:75], [@code-336, module.jai:2], [@code-347, enet.jai:270]
 INVALID_SOCKET :: cast(Socket) 0xffffffffffffffff;
+// The value a socket call returns when it fails.
+// Sources: [@code-109, prairie.jai:80], [@code-347, enet.jai:1376], [@code-64, modules/HTTP_Server/modules/mysocket/module.jai:82]
 SOCKET_ERROR :: -1;
 // The error `get_last_socket_error()` gives when a non-blocking call has nothing to do yet.
 //
@@ -32,6 +36,7 @@ SOCKET_WOULDBLOCK_CONNECT :: SOCKET_WOULDBLOCK;
 IOW :: Control.IOW;
 
 // Official Winsock2 FIONBIO encoding; the character literal form is incomplete.
+// Sources: [@code-347, enet.jai:1252], [@code-110, modules/enet/module.jai:1254]
 FIONBIO :: #run IOW(102, 126, u32);
 
 // Starts Winsock 2.2 and returns whether it is ready.

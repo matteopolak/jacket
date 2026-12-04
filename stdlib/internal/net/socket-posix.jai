@@ -7,10 +7,15 @@
 // ```
 // Sources: [@code-109, prairie.jai:6], [@code-366, module.jai:10], [@code-336, module.jai:2]
 Socket :: s32;
+// The value that stands for no socket.
+// Sources: [@code-109, prairie.jai:75], [@code-336, module.jai:2], [@code-347, enet.jai:270]
 INVALID_SOCKET: Socket : -1;
+// The value a socket call returns when it fails.
+// Sources: [@code-109, prairie.jai:80], [@code-347, enet.jai:1376], [@code-64, modules/HTTP_Server/modules/mysocket/module.jai:82]
 SOCKET_ERROR :: -1;
 // The error `get_last_socket_error()` reports when a non-blocking call has nothing to do yet (`EWOULDBLOCK`). On Linux,
 // macOS and Android `EAGAIN` has the same value for the sockets here.
+// Sources: [@code-91, module.jai:1258], [@code-47, src/modules.jai:95], [@code-317, module.jai:800]
 SOCKET_WOULDBLOCK :: cast(P.OS_Error_Code) P.EWOULDBLOCK;
 // The error `get_last_socket_error()` reports when a non-blocking `connect` has started and is still in progress
 // (`EINPROGRESS` on Unix). Wait for the socket to become writable, then read `SO_ERROR` to learn the outcome.
@@ -174,8 +179,10 @@ close_and_reset :: (s: *Socket, loc := #caller_location) {
     }
 }
 
+// The type of one element of an `fd_set`.
 FD_BITS_ELEMENT_TYPE :: type_of(fd_set.fds_bits[0]);
 
+// How many descriptors one element of an `fd_set` holds.
 BITS_PER_FD_SET_MASK :: size_of(FD_BITS_ELEMENT_TYPE) * 8;
 
 // Whether `fd` can be an index into `set`: the set is not null and `fd` lies in `0 ..< size_of(fd_set) * 8`.

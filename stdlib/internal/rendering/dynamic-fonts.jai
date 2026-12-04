@@ -46,6 +46,7 @@ font_file_name :: (path: string, basename: string) -> string {
     return Basic.sprint("%/%", path, basename);
 }
 
+// How far apart two pixel scales may be and still count as the same.
 SCALE_TOLERANCE :: 0.001;
 
 // Returns whether two pixel scales differ by less than `SCALE_TOLERANCE`.

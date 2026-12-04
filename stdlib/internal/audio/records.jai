@@ -12,7 +12,9 @@ Audio_Channel :: enum u16 {
     EXTEND_RIGHT :: 7;
 }
 
+// The number of `Audio_Channel` values.
 ACHANNEL_MAX :: #run enum_highest_value(Audio_Channel) + 1;
+// The most channels the output can have: `ACHANNEL_MAX`.
 OUTPUT_CHANNELS_MAX :: ACHANNEL_MAX;
 
 // The most channels one sound can have.
@@ -43,6 +45,7 @@ Source_Direction :: enum u16 {
     EXTEND_RIGHT :: 10;
 }
 
+// The number of `Source_Direction` values.
 NUM_SOURCE_DIRECTIONS :: #run enum_highest_value(Source_Direction) + 1;
 
 // Gain of each output channel for one input channel: the target, the value reached so far while
@@ -58,10 +61,12 @@ Audio_Sample_Base :: struct {
     channels: [MAX_CHANNELS_PER_SOUND] float;
 }
 
+// One frame of audio read from a source: a sample for each channel.
 Audio_Source_Sample :: struct {
     using base: Audio_Sample_Base;
 }
 
+// One frame of audio being mixed for the output: a sample for each channel.
 Audio_Dest_Sample :: struct {
     using base: Audio_Sample_Base;
 }
@@ -190,12 +195,16 @@ Backend_Properties :: struct {
     output_sampling_rate: s32;
 }
 
+// An audio output the system offers: its `name`, the `hints` the backend gives for it and its
+// `device_index`.
 Output_Device :: struct {
     name: string;
     hints: [] string;
     device_index: s64;
 }
 
+// The settings of the sound player.
+// Sources: [@code-181, windowed_program.jai:96]
 Sound_Player_Config :: struct {
     // Mix on a thread of the player's own instead of from `update`.
     update_from_a_thread := true;
@@ -231,6 +240,7 @@ Vbap_Arc :: struct {
     l_inverse: Matrix2;
 }
 
+// How a cached sound is compressed: `OGG` or `ADPCM`.
 Decoder_Type :: enum {
     OGG :: 0;
     ADPCM :: 1;
@@ -282,6 +292,8 @@ Cached_Decoder :: struct {
     make_page: (decoder: *Cached_Decoder) -> *Cached_Decoder_Page;
 }
 
+// A cached decoder for Ogg Vorbis or Opus data. `vorbis_file` is the open stream, and `seek_base`
+// and `opus_pre_skip` place frames in it.
 Cached_Ogg_Decoder :: struct {
     using base: Cached_Decoder;
 
@@ -298,6 +310,7 @@ Cached_Ogg_Decoder :: struct {
     bitrate_high: s64;
 }
 
+// A cached decoder for IMA ADPCM data.
 Adpcm_Decoder :: struct {
     using base: Cached_Decoder;
 }

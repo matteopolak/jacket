@@ -24,6 +24,8 @@
 #load "types.jai";
 
 #if OS == .LINUX {
+    // The wheel delta of one notch of a mouse wheel.
+    // Sources: [@code-68, modules/Linux_Display/ldx_input.jai:375], [@code-6, modules/Linux_Display/ldx_input.jai:359], [@code-43, modules/Linux_Display/ldx_input.jai:359]
     WHEEL_DELTA :: 120;
 
     #load "../internal/input/x11-keys.jai";
@@ -35,17 +37,31 @@
     #load "../internal/input/windows-events.jai";
 }
 
+// The events collected since the last `update_window_events`.
+// Sources: [@code-216, code_search.jai:572], [@code-171, main.jai:224], [@code-22, examples/keys.jai:98]
 events_this_frame: [..] Event;
+// Whether the application has input focus.
 input_application_has_focus := false;
+// The current state of each key and button, indexed by `Key_Code`.
+// Sources: [@code-319, src/editor/editor.jai:427], [@code-411, src/player.jai:44], [@code-113, source/main.jai:196]
 input_button_states: [NUM_BUTTON_STATES] Key_Current_State;
+// How far the mouse moved horizontally since the last `update_window_events`.
+// Sources: [@code-171, main.jai:288], [@code-48, main.jai:215]
 mouse_delta_x: int;
+// How far the mouse moved vertically since the last `update_window_events`.
+// Sources: [@code-171, main.jai:289], [@code-48, main.jai:216]
 mouse_delta_y: int;
+// How far the mouse wheel turned since the last `update_window_events`.
 mouse_delta_z: int;
+// The state of each touch pointer.
 touch_pointers: [10] Touch_Pointer_Info;
+// How many touch pointers are down.
 touch_pointers_active := 0;
 
 #if OS == .MACOS {
+    // Whether the window is minimized.
     window_minimized := false;
+    // Events that the program or a library made up, to be handed out with the real ones.
     osx_externally_generated_events: [..] Event;
 
     #load "../internal/input/cocoa-events.jai";
@@ -54,7 +70,10 @@ touch_pointers_active := 0;
 #if OS == .WINDOWS {
     Gamepad_Lib :: #import "Gamepad";
 
+    // Whether the window is minimized.
     window_minimized := false;
+    // The procedure that is called when a gamepad connects or disconnects. Its arguments are the
+    // device path, whether it connected and whether it is an Xbox controller.
     the_gamepad_handler: (wide_path: *u16, connect: bool, is_xbox: bool);
 }
 

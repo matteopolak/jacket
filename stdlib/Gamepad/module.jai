@@ -84,6 +84,8 @@ Gamepad :: struct {
     right_trigger_threshold := 0.3;
 }
 
+// The state of the gamepad.
+// Sources: [@code-418, first.jai:10]
 gamepad: Gamepad;
 
 #if OS == .LINUX {

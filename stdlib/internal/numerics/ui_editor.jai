@@ -1,4 +1,7 @@
+// How many colors the color picker keeps in its stash.
 MAX_STASHED_COLORS :: 10;
+// The smallest difference that the editors treat as a change.
+// Sources: [@code-244, src/engine.jai:423], [@code-239, src/engine.jai:608]
 EPSILON :: 0.0001;
 
 // Returns the width divided by the height that a color picker is meant to have, which is 1.

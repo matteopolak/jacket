@@ -1,7 +1,12 @@
+// The shader that draws text.
 shader_text: Shader;
+// The shader that draws flat colors.
 shader_color: Shader;
+// The shader that draws flat colors with blending.
 shader_color_with_blend: Shader;
+// The shader that draws sprites in a right-handed coordinate system.
 shader_sprite_right_handed: Shader;
+// The shader that draws sprites in a left-handed coordinate system.
 shader_sprite_left_handed: Shader;
 
 // Prepares `window` for drawing, remembering it on first use, and returns the sample count it got.

@@ -1,18 +1,33 @@
+// The theme the widgets use when none is given.
+// Sources: [@code-270, drawing.jai:43]
 default_overall_theme: Overall_Theme;
+// The procedures the widgets draw with.
+// Sources: [@code-216, code_search.jai:753]
 draw_procs: Draw_Procs;
+// The widget that is being drawn as an occluder.
 occluder_being_drawn: *Active_Widget;
+// The areas that hide widgets in the frame being built.
 occlusions_current_frame: [..] Occlusion_Record;
+// The areas that hide widgets in the next frame.
 occlusions_next_frame: [..] Occlusion_Record;
+// The state of the widgets that persist between frames, by widget ID.
 state_table: Table(u64, *Active_Widget);
 
 #if OS == .WINDOWS {
+    // The mouse cursors of the Windows build, by cursor kind.
     pointers: [NUM_POINTERS] Windows.HCURSOR;
 } else {
+    // The mouse cursors of the macOS build, by cursor kind.
     pointers: [NUM_POINTERS] *NSCursor;
 }
 
+// How many default themes there are.
+// Sources: [@code-353, tools/protobuf-explorer.jai:21]
 THEME_COUNT :: 7;
+// A procedure that makes an `Overall_Theme`.
 Theme_Proc :: #type () -> Overall_Theme;
+// The procedures that make the default themes.
+// Sources: [@code-319, src/editor/editor_ui.jai:46], [@code-240, source/editor.jai:19], [@code-81, hashlife_ui.jai:339]
 default_theme_procs: [THEME_COUNT] Theme_Proc = .[theme_default, theme_grayscale, theme_bentonite, theme_nimbus, theme_blood, theme_freddie, theme_contrast];
 
 // Sets the corner radius, in pixels, used by shapes whose roundedness type is `.ABSOLUTE_FROM_GLOBAL`.

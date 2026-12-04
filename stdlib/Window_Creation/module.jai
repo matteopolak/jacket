@@ -46,6 +46,7 @@ Window_Type :: WT.Window_Type;
     // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.
     // Sources: [@code-319, src/main.jai:11], [@code-202, src/core/types.jai:235], [@code-395, main.jai:82]
     Saved_Window_Info :: struct {}
+    // Whether the window is minimized.
     window_minimized := false;
 
     #load "../internal/window/x11-queries.jai";
@@ -53,7 +54,10 @@ Window_Type :: WT.Window_Type;
 } else #if OS == .WINDOWS {
     // The Win32 window style of a normal window.
     WINDOWED_STYLE: u32 : Windows.WS_OVERLAPPEDWINDOW;
+    // The Win32 window style of a window in full screen.
     FULLSCREEN_STYLE: u32 : Windows.WS_VISIBLE | Windows.WS_POPUP;
+    // The Win32 window style of a window other than the main one.
+    // Sources: [@code-312, common.jai:104]
     SECONDARY_WINDOW_STYLE: u32 : Windows.WS_OVERLAPPED | Windows.WS_CAPTION | Windows.WS_SYSMENU | Windows.WS_THICKFRAME;
 
     // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.
@@ -67,6 +71,7 @@ Window_Type :: WT.Window_Type;
     #load "../internal/window/win32-queries.jai";
     #load "../internal/window/win32-create.jai";
 } else #if OS == .MACOS {
+    // Whether the application has been set up.
     application_initialized := false;
 
     // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.

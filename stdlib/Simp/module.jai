@@ -67,6 +67,7 @@
     #load "../internal/rendering/gl-pixel-read.jai";
 }
 
+// The windows that have been prepared for drawing.
 window_infos: [..] Window_Info;
 
 #scope_module

@@ -1,10 +1,16 @@
+// The default `inner_radius` of a stream.
 SOUND_INNER_RADIUS_DEFAULT :: 10.0;
+// The default `outer_radius` of a stream.
 SOUND_OUTER_RADIUS_DEFAULT :: 150.0;
+// The distance within which a source counts as very close to the listener when panning.
 VERY_CLOSE :: 4.0;
+// The square root of 2 divided by 2.
 ROOT_2_OVER_2: float : 0.7071067;
 
+// The direction of each output channel's speaker.
 vbap_speaker_directions: [ACHANNEL_MAX] Vector2;
 
+// The direction of each `Source_Direction`.
 vbap_source_directions: [NUM_SOURCE_DIRECTIONS] Vector2;
 
 // Writes the inverse of the 2x2 matrix `m` to `result`. Stops the program if the matrix is singular.

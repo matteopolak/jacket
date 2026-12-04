@@ -1,4 +1,6 @@
+// The buffer the player sums all streams into before it writes the output.
 the_accumulator: [48000] Audio_Dest_Sample;
+// The size in bytes of one frame of `the_accumulator`.
 accumulator_element_size :: size_of(Audio_Dest_Sample);
 
 // Returns the channel-wise sum of `v0` and `v1` over the first `nchannels` channels; the rest are 0.

@@ -10,12 +10,19 @@
 // deinit(mapping);
 // ```
 
+// The platform name that marks Windows mappings.
 SDL_PLATFORM_WINDOWS :: "Windows";
+// The platform name that marks macOS mappings.
 SDL_PLATFORM_MACOS :: "Mac OS X";
+// The platform name that marks Linux mappings.
 SDL_PLATFORM_LINUX :: "Linux";
+// The bit of a hat value that means up.
 SDL_HAT_UP_BIT :: 0x01;
+// The bit of a hat value that means right.
 SDL_HAT_RIGHT_BIT :: 0x02;
+// The bit of a hat value that means down.
 SDL_HAT_DOWN_BIT :: 0x04;
+// The bit of a hat value that means left.
 SDL_HAT_LEFT_BIT :: 0x08;
 
 // Whether a mapped input is a button, an axis or a hat (d-pad) direction.

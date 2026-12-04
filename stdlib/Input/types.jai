@@ -37,8 +37,12 @@ Key_Current_State :: enum_flags u32 {
     END :: 8;
 }
 
+// The most buttons a gamepad has.
 GAMEPAD_BUTTON_COUNT :: 32;
+// The most touch pointers that are tracked at once.
 TOUCH_POINTERS_COUNT :: 10;
+// How many entries the button state table needs: one for each `Key_Code`, up to `TOUCH`.
+// Sources: [@code-440, Source/Engine/Input.jai:3], [@code-29, thegame_input.jai:297], [@code-68, modules/Linux_Display/linux_display.jai:368]
 NUM_BUTTON_STATES :: cast(int) Key_Code.TOUCH + 1;
 
 // One input event. Check `type` first; it decides which other fields mean anything: `key_code` and

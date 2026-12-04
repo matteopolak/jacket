@@ -1,7 +1,12 @@
+// Decoders that have left their streams and wait to be freed.
 retired_decoders: [..] *Cached_Decoder;
+// How many seconds ahead of the playing position Ogg audio is decoded.
 SECONDS_TO_FETCH_OGG :: 0.4;
+// How many seconds ahead of the playing position ADPCM audio is decoded.
 SECONDS_TO_FETCH_ADPCM :: 0.4;
+// Whether Ogg pages are decoded on a worker thread.
 CACHED_OGG_DECODE_THREADED :: true;
+// How many worker threads decode Ogg pages.
 CACHED_OGG_DECODE_NUM_THREADS :: 1;
 
 // Returns how many decoders have been retired from streams but not yet freed.

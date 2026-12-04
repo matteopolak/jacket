@@ -1,3 +1,4 @@
+// How many ADPCM blocks one decoded page covers.
 ADPCM_BLOCKS_PER_PAGE :: 3;
 
 // Creates a decoder that expands `data`'s IMA ADPCM blocks into 16-bit PCM pages, or returns null.

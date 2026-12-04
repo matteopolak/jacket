@@ -118,6 +118,7 @@ SDL_WINDOWPOS_UNDEFINED_DISPLAY :: (display: s32) -> s32 {
     return cast(s32) (SDL_WINDOWPOS_UNDEFINED_MASK | display);
 }
 
+// Returns the window position that centers a window on the display with index `display`.
 SDL_WINDOWPOS_CENTERED_DISPLAY :: (display: s32) -> s32 {
     return cast(s32) (SDL_WINDOWPOS_CENTERED_MASK | display);
 }

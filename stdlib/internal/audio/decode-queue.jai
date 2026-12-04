@@ -6,13 +6,19 @@
 // stays in the owner's `issued_start_addresses` for that time. Decoders are never freed while any of
 // their pages is issued.
 
+// Whether the decode worker is running.
 decode_queue_initted := false;
 
+// The pages that wait to be decoded.
 decode_queue: [..] *Cached_Decoder_Page;
+// Signalled when a page is added to `decode_queue`.
 decode_queue_semaphore: Semaphore;
+// Guards `decode_queue`.
 decode_queue_lock: Mutex;
+// The decode worker.
 decode_queue_thread: Thread;
 
+// The pages the worker has decoded and the player has not taken yet.
 completed_queue: [..] *Cached_Decoder_Page;
 // Also guards every decoder's `issued_start_addresses`.
 completed_queue_lock: Mutex;
