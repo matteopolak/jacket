@@ -211,7 +211,7 @@ def main():
                         "--manifest",
                         work / ("lint-" + system + "-" + cpu + ".json"),
                         ROOT / JAI[0],
-                        ROOT / ("stdlib/internal/clipboard/" + backend + ".jai"),
+                        ROOT / ("stdlib/Clipboard/" + backend + ".jai"),
                     ],
                 )
             run(
