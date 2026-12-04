@@ -5,6 +5,9 @@ Usage: tools/ci/check_stdlib_sources.py [--require-sources]
 
 - Fails when a `[@key, ...]` in a `// Sources:` comment line names a key with no `## key` heading in
   `docs/sources/*.md`.
+- Fails when the `Sources:` lines of `stdlib/` differ from what `tools/sources/generate_sources.py` writes from the
+  manifests in `docs/sources/citations/`, or when a manifest has a row that is not sorted, names a declaration that
+  is not public, a key with no heading or a location that does not fit the key. Run the generator to fix the files.
 - Reports how many public hand-written names (an overloaded name is one) have no `Sources:` line at the end of any of
   their doc comments. With `--require-sources` it lists each such name as `Module.symbol` and fails. A name nobody
   cites is made private, or moved under `stdlib/internal`, or deleted. `stdlib/Extensions` and generated bindings are
@@ -20,9 +23,10 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from sources import declarations
+from sources import citations as manifests
+from sources import declarations, generate_sources
+from sources.generate_sources import SOURCES
 from sources.media import locator_problem
-from sources.write_sources import SOURCES
 from toolkit.repo import ROOT
 
 STDLIB = ROOT / "stdlib"
@@ -88,14 +92,36 @@ def uncited_problems(rows: list[dict], root: Path = ROOT) -> list[str]:
     return [f"{module}.{symbol}: no Sources line" for module, symbol in sorted(missing)]
 
 
+def manifest_problems(rows: list[dict], directory: Path = manifests.DIRECTORY, known: set[str] | None = None) -> list[str]:
+    """What is wrong with the manifests of `directory`: a row that is not in the canonical form, a declaration that is
+    not public, a key with no heading in the catalogue, a location that does not fit its key."""
+    known = known_keys() if known is None else known
+    problems, cites = [], []
+    for path in manifests.manifests(directory):
+        text = path.read_text(encoding="utf-8")
+        try:
+            problems += manifests.noncanonical(path.name, text)
+            cites += manifests.parse(text, path.name)
+        except ValueError as error:
+            problems.append(str(error))
+    return problems + generate_sources.manifest_problems(rows, cites, known)
+
+
+def stale_problems(rows: list[dict], cites: list[manifests.Cite], root: Path = ROOT) -> list[str]:
+    """`file: ...` for each library file whose `Sources:` lines differ from what the manifests generate."""
+    return [f"{file}: `Sources:` lines differ from the manifests; run tools/sources/generate_sources.py"
+            for file in generate_sources.stale_files(rows, cites, root, generate_sources.stdlib_files(root))]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--require-sources", action="store_true", help="fail when a public name has no Sources line")
     args = parser.parse_args()
     problems = unknown_keys(stdlib_files(), known_keys())
+    rows = declarations.public_declarations()
+    problems += manifest_problems(rows) + stale_problems(rows, manifests.load())
     for problem in problems:
         print(problem, file=sys.stderr)
-    rows = declarations.public_declarations()
     uncited = uncited_problems(rows)
     if args.require_sources:
         for problem in uncited:
