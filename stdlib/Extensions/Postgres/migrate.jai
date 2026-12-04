@@ -188,7 +188,7 @@ migration_status :: (c: *Connection, migrations: [] Migration) -> [] Migration_S
 
     defer free_result(*result);
 
-    status := NewArray(migrations.count, Migration_Status, initialized = true,, temp);
+    status := NewArray(migrations.count, Migration_Status, initialize = true,, temp);
     newest_applied := -1;
 
     for migrations status[it_index] = .{ it.version, it.name, .PENDING };

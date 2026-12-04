@@ -14,7 +14,7 @@ Defaulted :: struct {
 
 main :: () {
     // Dirty the heap first so a missing clear would show.
-    junk := NewArray(64, u8, initialized = false);
+    junk := NewArray(64, u8, initialize = false);
     for *junk it.* = 0xAB;
 
     free(junk.data);

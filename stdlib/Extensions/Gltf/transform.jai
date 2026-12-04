@@ -105,7 +105,7 @@ gltf_world_matrices :: (asset: *Gltf_Asset) -> [] Mat4, bool {
 
     array_resize(*worlds, nodes.count);
 
-    done := NewArray(nodes.count, bool, initialized = true,, temp);
+    done := NewArray(nodes.count, bool, initialize = true,, temp);
     chain: [..] s64;
 
     chain.allocator = temp;

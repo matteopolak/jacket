@@ -61,6 +61,8 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - `jaic -os android` checks programs for arm64 and x64; it cannot build them yet.
 - A program may declare a procedure that an imported module also exports; calls use the program's own.
 - `Code_Procedure_Body.body_flags` has `ALREADY_MODIFIED`, set once `compiler_modify_procedure` replaced the body.
+- The note `@deprecated` on a declaration, struct member or parameter makes each use warn (`deprecated-use`).
+- Array literals may drop the leading dot: `return [], [];`, `table: [256] u32 : [1, 2];`.
 - `*TABLE[i]` and `*CONSTANT.field` point at the constant's storage, not a stack copy (focai on Zulip).
 - `return x;` in a `#expand` macro without results is an error, as in a procedure, instead of dropping `x`.
 - `it` in `for * TABLE` over a constant points at the constant's storage and stays valid after the procedure returns.
@@ -76,6 +78,7 @@ Constant addresses, values returned from macros, and pointers to returned proced
 
 Fuzzing and parser fixes.
 
+- `NewArray` takes `initialize`. `initialized` still works and warns that it is deprecated; `jacket migrate` renames it.
 - Doc comments end with a `Sources:` line naming public code that uses the declaration, listed in `docs/sources`.
 - `POSIX` writes related `#define` groups of the socket headers (`AI_*`, `SO_*`) as enums, and enums of bits as `enum_flags`.
 - `Socket` shares `AI`, `MSG`, `IPPROTO`, `SHUT`, `SCM`, `IFF`, `TCP`, `SOCK`, `tcphdr` and `tcp_info` with `POSIX`.
