@@ -61,7 +61,7 @@ android_file_exists_in_package :: (name: string) -> bool {
     terminated := Native.terminated_copy(Policy.package_name(name));
 
     defer Native.release(terminated);
-    asset := AAssetManager_open(app.activity.assetManager, terminated, .UNKNOWN);
+    asset := AAssetManager_open(app.activity.assetManager, terminated, cast(s32) AASSET_MODE.UNKNOWN);
     if !asset return false;
 
     AAsset_close(asset);
@@ -147,7 +147,7 @@ binding_abort :: c_abort;
 binding_received_window: bool;
 
 binding_log_sink :: (priority: s32, tag: *u8, message: *u8) -> s32 #c_call {
-    return __android_log_write(cast(Log_Priority) priority, tag, message);
+    return __android_log_write(priority, tag, message);
 }
 
 binding_app :: () -> *Android_App {

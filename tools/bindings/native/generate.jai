@@ -283,6 +283,36 @@ MODULES :: Module.[
         preamble = "#import \"Math\";\nptrdiff_t :: s64;\n// The compiler's variadic argument list, which the C library's `va_list` names: its layout depends on the CPU.\n#if CPU == .X64 {\n    __va_list_tag :: struct {\n        gp_offset: u32;\n        fp_offset: u32;\n        overflow_arg_area: *void;\n        reg_save_area: *void;\n    }\n\n    __builtin_va_list :: [1] __va_list_tag;\n} else {\n    __builtin_va_list :: struct {\n        stack: *void;\n        gr_top: *void;\n        vr_top: *void;\n        gr_offs: s32;\n        vr_offs: s32;\n    }\n}\nlibc :: #library,system \"c\"; @native(external)\nlibdl :: #library,system \"dl\"; @native(external)",
     },
     .{
+        name = "Android",
+        host_sdk = true,
+        bit_enums_are_flags = true,
+        // The module's own port of the activity glue defines these, unless the program links the C glue.
+        // The record names a program's own `android_app` variable would otherwise hide.
+        renames = .[.["android_app", "Android_App"], .["android_poll_source", "Android_Poll_Source"]],
+        omit = .["android_app_pre_exec_cmd", "android_app_post_exec_cmd", "android_app_read_cmd"],
+        bound_paths = .["/usr/include/android/", "/usr/include/camera/", "/usr/include/media/", "/usr/include/jni.h", "native_app_glue"],
+        prefix_libraries = .[.["ACamera", "libcamera2ndk"], .["ACaptureRequest", "libcamera2ndk"], .["ACaptureSession", "libcamera2ndk"], .["ACaptureSessionOutput", "libcamera2ndk"], .["AMedia", "libmediandk"], .["AImage", "libmediandk"], .["__android_log", "liblog"], .["android_app_", "lib_glue"], .["app_dummy", "lib_glue"]],
+        headers = .["@sdk/native_app_glue/android_native_app_glue.h", "@sdk/usr/include/android/asset_manager.h", "@sdk/usr/include/android/bitmap.h", "@sdk/usr/include/android/choreographer.h", "@sdk/usr/include/android/configuration.h", "@sdk/usr/include/android/data_space.h", "@sdk/usr/include/android/hardware_buffer.h", "@sdk/usr/include/android/input.h", "@sdk/usr/include/android/keycodes.h", "@sdk/usr/include/android/log.h", "@sdk/usr/include/android/looper.h", "@sdk/usr/include/android/native_activity.h", "@sdk/usr/include/android/native_window.h", "@sdk/usr/include/android/obb.h", "@sdk/usr/include/android/rect.h", "@sdk/usr/include/android/sensor.h", "@sdk/usr/include/android/storage_manager.h", "@sdk/usr/include/android/surface_texture.h", "@sdk/usr/include/android/trace.h", "@sdk/usr/include/android/window.h", "@sdk/usr/include/android/native_window_jni.h", "@sdk/usr/include/android/asset_manager_jni.h", "@sdk/usr/include/android/hardware_buffer_jni.h", "@sdk/usr/include/android/surface_texture_jni.h", "@sdk/usr/include/camera/NdkCameraCaptureSession.h", "@sdk/usr/include/camera/NdkCameraDevice.h", "@sdk/usr/include/camera/NdkCameraError.h", "@sdk/usr/include/camera/NdkCameraManager.h", "@sdk/usr/include/camera/NdkCameraMetadata.h", "@sdk/usr/include/camera/NdkCameraMetadataTags.h", "@sdk/usr/include/camera/NdkCameraWindowType.h", "@sdk/usr/include/camera/NdkCaptureRequest.h", "@sdk/usr/include/media/NdkImage.h", "@sdk/usr/include/media/NdkImageReader.h", "@sdk/usr/include/media/NdkMediaCodec.h", "@sdk/usr/include/media/NdkMediaCrypto.h", "@sdk/usr/include/media/NdkMediaDataSource.h", "@sdk/usr/include/media/NdkMediaDrm.h", "@sdk/usr/include/media/NdkMediaError.h", "@sdk/usr/include/media/NdkMediaExtractor.h", "@sdk/usr/include/media/NdkMediaFormat.h", "@sdk/usr/include/media/NdkMediaMuxer.h"],
+        library = "libandroid",
+        preamble = "#import \"POSIX\";\n#import \"Math\";\nlib_glue :: #library,system \"android_native_app_glue\"; @native(external)\nlibandroid :: #library,system \"android\"; @native(external)\nlibcamera2ndk :: #library,system \"camera2ndk\"; @native(external)\nliblog :: #library,system \"log\"; @native(external)\nlibmediandk :: #library,system \"mediandk\"; @native(external)",
+    },
+    .{
+        name = "Android_AAudio",
+        host_sdk = true,
+        bound_paths = .["/usr/include/aaudio/"],
+        headers = .["@sdk/usr/include/aaudio/AAudio.h"],
+        library = "libaaudio",
+        preamble = "#import \"POSIX\";\nlibaaudio :: #library,system \"aaudio\"; @native(external)",
+    },
+    .{
+        name = "Android_EGL",
+        host_sdk = true,
+        bound_paths = .["/usr/include/EGL/", "/usr/include/KHR/"],
+        headers = .["@sdk/usr/include/EGL/egl.h", "@sdk/usr/include/EGL/eglext.h"],
+        library = "libegl",
+        preamble = "#import \"Android\";\nlibegl :: #library,system \"EGL\"; @native(external)",
+    },
+    .{
         name = "macOS",
         host_sdk = true,
         // Types of the kernel and security headers that the CoreFoundation functions take.

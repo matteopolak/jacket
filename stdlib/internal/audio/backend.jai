@@ -1,3 +1,5 @@
+#assert OS == .WINDOWS || OS == .MACOS || OS == .LINUX, "Sound_Player has an audio backend on Windows, macOS and Linux only";
+
 // The Linux output's sampling rate, in frames per second.
 #if OS == .LINUX MY_SAMPLING_RATE :: 48000;
 // The output's sampling rate on macOS and Windows, in frames per second.

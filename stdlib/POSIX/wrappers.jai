@@ -1,5 +1,11 @@
 // Preserve the Linux public record/constants. ARM64 uses a complete
 // private kernel record and syscall definitions, then explicitly marshals it.
+#if OS == .ANDROID {
+    // The value [mmap] returns on failure. The Android header spells it with a function-like macro, which the
+    // generator does not expand.
+    MAP_FAILED :: cast,trunc(*void) -1;
+}
+
 #if OS == .LINUX {
     // Fills `buf` with the status of the file at `path`, following symbolic links.
     //

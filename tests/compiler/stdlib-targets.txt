@@ -32,32 +32,58 @@ Android/EGL wasm: Android/EGL/module.jai: #assert failed: Android/EGL requires i
 Android/EGL windows-arm64: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
 Android/EGL windows-x64: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
 Android/Toolchain wasm: System/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
+Autorun android-arm64: Autorun/module.jai: #assert failed: Autorun requires a native Process backend
+Autorun android-x64: Autorun/module.jai: #assert failed: Autorun requires a native Process backend
 Autorun wasm: Autorun/module.jai: #assert failed: Autorun requires a native Process backend
 Bindings_Generator wasm: Process/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
+BuildCpp android-arm64: BuildCpp/module.jai: #assert failed: BuildCpp currently supports native host toolchains
+BuildCpp android-x64: BuildCpp/module.jai: #assert failed: BuildCpp currently supports native host toolchains
 BuildCpp wasm: BuildCpp/module.jai: #assert failed: BuildCpp currently supports native host toolchains
+Clipboard android-arm64: Clipboard/module.jai: #assert failed: Clipboard requires macOS, Windows or Linux/X11
+Clipboard android-x64: Clipboard/module.jai: #assert failed: Clipboard requires macOS, Windows or Linux/X11
 Clipboard wasm: Clipboard/module.jai: #assert failed: Clipboard requires macOS, Windows or Linux/X11
+File_Watcher android-arm64: File_Watcher/module.jai: #assert failed: File_Watcher backend is unavailable for this target
+File_Watcher android-x64: File_Watcher/module.jai: #assert failed: File_Watcher backend is unavailable for this target
 File_Watcher wasm: File_Watcher/module.jai: #assert failed: File_Watcher backend is unavailable for this target
+GL android-arm64: GL/module.jai: #assert failed: GL requires its documented native platform
+GL android-x64: GL/module.jai: #assert failed: GL requires its documented native platform
 GL wasm: GL/module.jai: #assert failed: GL requires its documented native platform
+Gamepad android-arm64: SDL/module.jai: #assert failed: SDL requires its documented native platform
+Gamepad android-x64: SDL/module.jai: #assert failed: SDL requires its documented native platform
 Gamepad wasm: SDL/module.jai: #assert failed: SDL requires its documented native platform
+GetRect android-arm64: GL/module.jai: #assert failed: GL requires its documented native platform
+GetRect android-x64: GL/module.jai: #assert failed: GL requires its documented native platform
 GetRect wasm: Window_Type/module.jai: #assert failed: Window_Type has no native handle for this target
+GetRect_LeftHanded android-arm64: GL/module.jai: #assert failed: GL requires its documented native platform
+GetRect_LeftHanded android-x64: GL/module.jai: #assert failed: GL requires its documented native platform
 GetRect_LeftHanded wasm: Window_Type/module.jai: #assert failed: Window_Type has no native handle for this target
 Input wasm: Window_Type/module.jai: #assert failed: Window_Type has no native handle for this target
+Keymap android-arm64: SDL/module.jai: #assert failed: SDL requires its documented native platform
+Keymap android-x64: SDL/module.jai: #assert failed: SDL requires its documented native platform
 Keymap wasm: SDL/module.jai: #assert failed: SDL requires its documented native platform
+Linux android-arm64: Linux/module.jai: #assert failed: Linux requires its documented native platform
+Linux android-x64: Linux/module.jai: #assert failed: Linux requires its documented native platform
 Linux macos-arm64: Linux/module.jai: #assert failed: Linux requires its documented native platform
 Linux macos-x64: Linux/module.jai: #assert failed: Linux requires its documented native platform
 Linux wasm: Linux/module.jai: #assert failed: Linux requires its documented native platform
 Linux windows-arm64: Linux/module.jai: #assert failed: Linux requires its documented native platform
 Linux windows-x64: Linux/module.jai: #assert failed: Linux requires its documented native platform
+Metal android-arm64: Metal/module.jai: #assert failed: Metal requires its documented native platform
+Metal android-x64: Metal/module.jai: #assert failed: Metal requires its documented native platform
 Metal linux-arm64: Metal/module.jai: #assert failed: Metal requires its documented native platform
 Metal linux-x64: Metal/module.jai: #assert failed: Metal requires its documented native platform
 Metal wasm: Metal/module.jai: #assert failed: Metal requires its documented native platform
 Metal windows-arm64: Metal/module.jai: #assert failed: Metal requires its documented native platform
 Metal windows-x64: Metal/module.jai: #assert failed: Metal requires its documented native platform
+Objective_C android-arm64: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
+Objective_C android-x64: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
 Objective_C linux-arm64: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
 Objective_C linux-x64: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
 Objective_C wasm: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
 Objective_C windows-arm64: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
 Objective_C windows-x64: Objective_C/module.jai: #assert failed: Objective_C requires its documented native platform
+Objective_C/AppKit android-arm64: Objective_C/AppKit/module.jai: #assert failed: Objective_C/AppKit requires macOS
+Objective_C/AppKit android-x64: Objective_C/AppKit/module.jai: #assert failed: Objective_C/AppKit requires macOS
 Objective_C/AppKit linux-arm64: Objective_C/AppKit/module.jai: #assert failed: Objective_C/AppKit requires macOS
 Objective_C/AppKit linux-x64: Objective_C/AppKit/module.jai: #assert failed: Objective_C/AppKit requires macOS
 Objective_C/AppKit wasm: Objective_C/AppKit/module.jai: #assert failed: Objective_C/AppKit requires macOS
@@ -71,14 +97,26 @@ Project_Generator wasm: System/module.jai: #assert failed: `OS == .WINDOWS || OS
 Project_Generator windows-arm64: internal/system/windows.jai: error during compile-time execution: foreign procedure `GetModuleFileNameW` is not available here
 Project_Generator windows-x64: internal/system/windows.jai: error during compile-time execution: foreign procedure `GetModuleFileNameW` is not available here
 Runtime_Support_Crash_Handler wasm: Runtime_Support_Crash_Handler/module.jai: #assert failed: native crash diagnostics support Windows x64/arm64, Linux and macOS
+SDL android-arm64: SDL/module.jai: #assert failed: SDL requires its documented native platform
+SDL android-x64: SDL/module.jai: #assert failed: SDL requires its documented native platform
 SDL wasm: SDL/module.jai: #assert failed: SDL requires its documented native platform
+Shared_Memory_Channel android-arm64: Shared_Memory_Channel/module.jai: #assert failed: Shared_Memory_Channel requires native shared-memory mappings
+Shared_Memory_Channel android-x64: Shared_Memory_Channel/module.jai: #assert failed: Shared_Memory_Channel requires native shared-memory mappings
 Shared_Memory_Channel wasm: Shared_Memory_Channel/module.jai: #assert failed: Shared_Memory_Channel requires native shared-memory mappings
+Simp android-arm64: GL/module.jai: #assert failed: GL requires its documented native platform
+Simp android-x64: GL/module.jai: #assert failed: GL requires its documented native platform
 Simp wasm: GL/module.jai: #assert failed: GL requires its documented native platform
-Sound_Player wasm: Thread/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
+Sound_Player android-arm64: internal/audio/backend.jai: #assert failed: Sound_Player has an audio backend on Windows, macOS and Linux only
+Sound_Player android-x64: internal/audio/backend.jai: #assert failed: Sound_Player has an audio backend on Windows, macOS and Linux only
+Sound_Player wasm: internal/audio/backend.jai: #assert failed: Sound_Player has an audio backend on Windows, macOS and Linux only
 System wasm: System/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
 Thread wasm: Thread/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
 Unmapping_Allocator wasm: Unmapping_Allocator/module.jai: #assert failed: `OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS` is false
+Vulkan android-arm64: Vulkan/module.jai: #assert failed: Vulkan requires its documented native platform
+Vulkan android-x64: Vulkan/module.jai: #assert failed: Vulkan requires its documented native platform
 Vulkan wasm: Vulkan/module.jai: #assert failed: Vulkan requires its documented native platform
+Wasi_Numeric_Runtime android-arm64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
+Wasi_Numeric_Runtime android-x64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
 Wasi_Numeric_Runtime linux-arm64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
 Wasi_Numeric_Runtime linux-x64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
 Wasi_Numeric_Runtime macos-arm64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
@@ -87,41 +125,57 @@ Wasi_Numeric_Runtime windows-arm64: Wasi_Numeric_Runtime/module.jai: #assert fai
 Wasi_Numeric_Runtime windows-x64: Wasi_Numeric_Runtime/module.jai: #assert failed: Wasi_Numeric_Runtime is only for wasm targets
 Window_Creation wasm: Window_Creation/module.jai: #assert failed: Window_Creation has no declarations for this target
 Window_Type wasm: Window_Type/module.jai: #assert failed: Window_Type has no native handle for this target
+Windows android-arm64: Windows/module.jai: #assert failed: Windows requires its documented native platform
+Windows android-x64: Windows/module.jai: #assert failed: Windows requires its documented native platform
 Windows linux-arm64: Windows/module.jai: #assert failed: Windows requires its documented native platform
 Windows linux-x64: Windows/module.jai: #assert failed: Windows requires its documented native platform
 Windows macos-arm64: Windows/module.jai: #assert failed: Windows requires its documented native platform
 Windows macos-x64: Windows/module.jai: #assert failed: Windows requires its documented native platform
 Windows wasm: Windows/module.jai: #assert failed: Windows requires its documented native platform
+X11 android-arm64: X11/module.jai: #assert failed: X11 requires its documented native platform
+X11 android-x64: X11/module.jai: #assert failed: X11 requires its documented native platform
 X11 macos-arm64: X11/module.jai: #assert failed: X11 requires its documented native platform
 X11 macos-x64: X11/module.jai: #assert failed: X11 requires its documented native platform
 X11 wasm: X11/module.jai: #assert failed: X11 requires its documented native platform
 X11 windows-arm64: X11/module.jai: #assert failed: X11 requires its documented native platform
 X11 windows-x64: X11/module.jai: #assert failed: X11 requires its documented native platform
+d3d11 android-arm64: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
+d3d11 android-x64: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
 d3d11 linux-arm64: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
 d3d11 linux-x64: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
 d3d11 macos-arm64: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
 d3d11 macos-x64: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
 d3d11 wasm: d3d11/module.jai: #assert failed: d3d11 requires its documented native platform
+d3d12 android-arm64: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
+d3d12 android-x64: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
 d3d12 linux-arm64: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
 d3d12 linux-x64: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
 d3d12 macos-arm64: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
 d3d12 macos-x64: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
 d3d12 wasm: d3d12/module.jai: #assert failed: d3d12 requires its documented native platform
+d3d_compiler android-arm64: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
+d3d_compiler android-x64: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
 d3d_compiler linux-arm64: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
 d3d_compiler linux-x64: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
 d3d_compiler macos-arm64: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
 d3d_compiler macos-x64: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
 d3d_compiler wasm: d3d_compiler/module.jai: #assert failed: d3d_compiler requires its documented native platform
+dxc_compiler android-arm64: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
+dxc_compiler android-x64: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
 dxc_compiler linux-arm64: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
 dxc_compiler linux-x64: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
 dxc_compiler macos-arm64: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
 dxc_compiler macos-x64: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
 dxc_compiler wasm: dxc_compiler/module.jai: #assert failed: dxc_compiler requires its documented native platform
+dxgi android-arm64: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
+dxgi android-x64: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
 dxgi linux-arm64: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
 dxgi linux-x64: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
 dxgi macos-arm64: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
 dxgi macos-x64: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
 dxgi wasm: dxgi/module.jai: #assert failed: dxgi requires its documented native platform
+linux_build android-arm64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
+linux_build android-x64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
 linux_build linux-arm64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
 linux_build linux-x64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
 linux_build macos-arm64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
@@ -129,28 +183,44 @@ linux_build macos-x64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is
 linux_build wasm: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
 linux_build windows-arm64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
 linux_build windows-x64: linux_build/module.jai: #assert failed: `WINDOWS_HOST` is false
+macOS android-arm64: macOS/module.jai: #assert failed: macOS requires its documented native platform
+macOS android-x64: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS linux-arm64: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS linux-x64: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS wasm: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS windows-arm64: macOS/module.jai: #assert failed: macOS requires its documented native platform
 macOS windows-x64: macOS/module.jai: #assert failed: macOS requires its documented native platform
+nvidia_aftermath android-arm64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
+nvidia_aftermath android-x64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
 nvidia_aftermath macos-arm64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
 nvidia_aftermath macos-x64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
 nvidia_aftermath wasm: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
+Extensions/Desktop android-arm64: Extensions/Desktop/events.jai: module `Input` has no exported member `update_window_events`
+Extensions/Desktop android-x64: Extensions/Desktop/events.jai: module `Input` has no exported member `update_window_events`
 Extensions/Desktop wasm: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows, and WebAssembly has none
 Extensions/Io wasm: Extensions/Io/module.jai: #assert failed: Extensions/Io needs fibers, and WebAssembly code cannot switch stacks
+Extensions/Io_Uring android-arm64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
+Extensions/Io_Uring android-x64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/Io_Uring macos-arm64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/Io_Uring macos-x64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/Io_Uring wasm: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/Io_Uring windows-arm64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/Io_Uring windows-x64: Extensions/Io_Uring/module.jai: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
+Extensions/Mimalloc android-arm64: Extensions/Mimalloc/module.jai: #assert failed: Extensions/Mimalloc supports macOS and Linux only; use Extensions/Tlsf or the default allocator elsewhere
+Extensions/Mimalloc android-x64: Extensions/Mimalloc/module.jai: #assert failed: Extensions/Mimalloc supports macOS and Linux only; use Extensions/Tlsf or the default allocator elsewhere
 Extensions/Mimalloc wasm: Extensions/Mimalloc/module.jai: #assert failed: Extensions/Mimalloc supports macOS and Linux only; use Extensions/Tlsf or the default allocator elsewhere
 Extensions/Mimalloc windows-arm64: Extensions/Mimalloc/module.jai: #assert failed: Extensions/Mimalloc supports macOS and Linux only; use Extensions/Tlsf or the default allocator elsewhere
 Extensions/Mimalloc windows-x64: Extensions/Mimalloc/module.jai: #assert failed: Extensions/Mimalloc supports macOS and Linux only; use Extensions/Tlsf or the default allocator elsewhere
 Extensions/Postgres wasm: Extensions/Postgres/module.jai: #assert failed: Extensions/Postgres runs on fibers over Io, and WebAssembly has neither
+Extensions/SDL3 android-arm64: Extensions/SDL3/module.jai: #assert failed: Extensions/SDL3 supports macOS, Linux and Windows x64/arm64
+Extensions/SDL3 android-x64: Extensions/SDL3/module.jai: #assert failed: Extensions/SDL3 supports macOS, Linux and Windows x64/arm64
 Extensions/SDL3 wasm: Extensions/SDL3/module.jai: #assert failed: SDL3 supports x64 and arm64 release targets
 Extensions/Tls wasm: Extensions/Tls/module.jai: #assert failed: Extensions/Tls runs on fibers over Io, and WebAssembly has neither
+Extensions/UI android-arm64: Clipboard/module.jai: #assert failed: Clipboard requires macOS, Windows or Linux/X11
+Extensions/UI android-x64: Clipboard/module.jai: #assert failed: Clipboard requires macOS, Windows or Linux/X11
 Extensions/UI wasm: Extensions/UI/module.jai: #assert failed: Extensions/UI needs a native window and GPU, and has no WebAssembly backend yet
+Extensions/Wasi_Runtime android-arm64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
+Extensions/Wasi_Runtime android-x64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
 Extensions/Wasi_Runtime linux-arm64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
 Extensions/Wasi_Runtime linux-x64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
 Extensions/Wasi_Runtime macos-arm64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
@@ -158,3 +228,5 @@ Extensions/Wasi_Runtime macos-x64: Extensions/Wasi_Runtime/module.jai: #assert f
 Extensions/Wasi_Runtime windows-arm64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
 Extensions/Wasi_Runtime windows-x64: Extensions/Wasi_Runtime/module.jai: #assert failed: Wasi_Runtime is only for wasm targets
 Extensions/Web wasm: Extensions/Web/module.jai: #assert failed: Extensions/Web writes pages from worker threads, and WebAssembly has none
+Extensions/WebGPU android-arm64: Extensions/WebGPU/module.jai: module `Window_Creation` has no exported member `get_dimensions`
+Extensions/WebGPU android-x64: Extensions/WebGPU/module.jai: module `Window_Creation` has no exported member `get_dimensions`

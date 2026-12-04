@@ -1,3 +1,11 @@
+// The display, context, surface and configuration of an OpenGL ES context on a window.
+EGL_Info :: struct {
+    display: EGLDisplay;
+    context_: EGLContext;
+    surface: EGLSurface;
+    config: EGLConfig;
+}
+
 // Choose a real ES2 window configuration; report the actual native sample count.
 egl_create_context :: (window: *ANativeWindow, wanted_msaa: s32 = 0) -> EGL_Info, chosen_msaa: s32 {
     info: EGL_Info;

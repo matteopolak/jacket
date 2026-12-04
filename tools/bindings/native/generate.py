@@ -57,6 +57,9 @@ MODULES = {
     'POSIX_macos': [],
     'POSIX_linux': [(SDK_HEADERS, 'debian_sysroot')],
     'POSIX_android': [(SDK_HEADERS, 'android_ndk')],
+    'Android': [(SDK_HEADERS, 'android_ndk')],
+    'Android_AAudio': [(SDK_HEADERS, 'android_ndk')],
+    'Android_EGL': [(SDK_HEADERS, 'android_ndk')],
     'Vulkan': [(SDK_HEADERS, 'vulkan_headers')],
     'Windows': [(SDK_HEADERS, 'mingw_w64')],
     'GL': [(SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
@@ -100,6 +103,10 @@ ANDROID_CPUS = {
     'arm64': ('aarch64-linux-android21', 'aarch64-linux-android'),
     'x64': ('x86_64-linux-android21', 'x86_64-linux-android'),
 }
+
+# Android modules read from the NDK sysroot, and the folder of the stdlib each one is written to. The 64-bit
+# CPUs agree on every layout these headers use, so one CPU's headers stand for both.
+ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'Android_EGL': 'Android/EGL'}
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
 HOST_SDK = {'macOS', 'POSIX_macos'}
@@ -460,6 +467,14 @@ def main():
                     outputs.append((f'declarations/android-{cpu}.jai', 'Operating_System_Tag.LINUX',
                                     [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}']))
                     sysroots[f'declarations/android-{cpu}.jai'] = root
+            if module in ANDROID_MODULES:
+                folder = ANDROID_MODULES[module]
+                source = pins_of(SDK_HEADERS)['android_ndk']
+                triple, multiarch = ANDROID_CPUS['arm64']
+                root = ndk_sysroot(source, 'arm64', multiarch)
+                outputs = [('declarations.jai', 'Operating_System_Tag.LINUX',
+                            [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}'])]
+                sysroots['declarations.jai'] = root
             if module in WINDOWS:
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS',
                                 msvc_arguments(windows) if module in MSVC_CXX else windows))

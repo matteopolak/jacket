@@ -24,4 +24,5 @@
 #assert OS == .ANDROID, "Android requires its documented native platform";
 
 #load "declarations.jai";
+#load "glue.jai";
 #load "wrappers.jai";

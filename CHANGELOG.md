@@ -106,6 +106,9 @@ Fuzzing and parser fixes.
 - `Windows` binds C enums as enums: `SetInformationJobObject(job, .ExtendedLimitInformation, ...)` works, and `JobObjectExtendedLimitInformation` still names the value.
 - `POSIX` on Linux is generated from a pinned Debian sysroot for six CPUs; `clockid_t` is an `s32` with `CLOCK_` constants.
 - `POSIX` on Android is generated from a pinned NDK sysroot for arm64 and x64.
+- `Android`, `Android/AAudio` and `Android/EGL` are generated from the NDK headers and the native app glue.
+- The stdlib target check also covers Android on x64 and arm64.
+- `Extensions/Io` runs on Android, and `Sound_Player` says in its own message that it has no Android backend.
 - `Bindings_Generator` binds a macro that casts an integer to a procedure typedef, such as `SIG_IGN`.
 - `Bindings_Generator` binds array parameters with a nullability qualifier and macros that use `?:`.
 - `Bindings_Generator` writes C enums whose values differ only by a leading underscore, such as `__ISwupper` and `_ISwupper`.
