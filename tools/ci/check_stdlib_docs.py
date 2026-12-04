@@ -57,18 +57,23 @@ def modules() -> list[Path]:
     return found
 
 
+def relative(file: str, root: Path) -> str:
+    try:
+        return str(Path(file).relative_to(root))
+    except ValueError:
+        return file
+
+
 def parse(output: str, root: Path) -> list[dict]:
-    """The records of `jaic -doc_gaps` as dicts, with files relative to `root`."""
+    """The records of `jaic -doc_gaps` as dicts, with files relative to `root`. `docs_file` and
+    `docs_line` name the declaration whose comment holds the docs."""
     rows = []
     for line in output.splitlines():
-        file, number, kind, symbol, doc, example = line.split("\t")
-        try:
-            file = str(Path(file).relative_to(root))
-        except ValueError:
-            pass
+        file, number, kind, symbol, doc, example, docs_file, docs_line = line.split("\t")
         rows.append(
-            {"file": file, "line": int(number), "kind": kind, "symbol": symbol,
-             "documented": doc == "1", "example": example == "1"}
+            {"file": relative(file, root), "line": int(number), "kind": kind, "symbol": symbol,
+             "documented": doc == "1", "example": example == "1",
+             "docs_file": relative(docs_file, root), "docs_line": int(docs_line)}
         )
     return rows
 

@@ -28,6 +28,9 @@ pub struct Entry {
     pub documented: bool,
     /// The docs hold a code block that is not marked to be skipped.
     pub example: bool,
+    /// The file and line (one-based) of the declaration whose comment holds the docs: the
+    /// entry's own, or what an alias without a comment of its own names.
+    pub docs_at: (PathBuf, usize),
 }
 
 /// Whether `docs` hold a fenced block of Jai code.
@@ -151,8 +154,12 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
             }
 
             let (site, at) = docs::docs_site(&mut files, file.clone(), name.span.start as usize);
-            let doc =
-                docs::Resolver::text(&mut files, &site).and_then(|t| docs::declaration(&t, at));
+            let site_text = docs::Resolver::text(&mut files, &site);
+            let doc = site_text.as_ref().and_then(|t| docs::declaration(t, at));
+            let docs_line = site_text.as_ref().map_or(1, |t| {
+                t.get(..at)
+                    .map_or(1, |before| before.matches('\n').count() + 1)
+            });
 
             out.push(Entry {
                 file: file.clone(),
@@ -161,6 +168,7 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
                 symbol: name.name.as_str().to_owned(),
                 documented: doc.is_some(),
                 example: doc.as_deref().is_some_and(has_example),
+                docs_at: (site, docs_line),
             });
         }
 
@@ -179,6 +187,7 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
                 symbol: String::new(),
                 documented: opening.is_some(),
                 example: opening.as_ref().is_some_and(|o| has_example(&o.text)),
+                docs_at: (file.clone(), 1),
             });
         }
     }
@@ -187,20 +196,24 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
     out
 }
 
-/// The records `jaic -doc_gaps` prints: `file<TAB>line<TAB>kind<TAB>symbol<TAB>doc<TAB>example`
-/// with `doc` and `example` as `1` or `0`.
+/// The records `jaic -doc_gaps` prints:
+/// `file<TAB>line<TAB>kind<TAB>symbol<TAB>doc<TAB>example<TAB>docs file<TAB>docs line`
+/// with `doc` and `example` as `1` or `0`, and the last two naming the declaration whose
+/// comment holds the docs.
 pub fn records(entries: &[Entry]) -> String {
     let mut out = String::new();
 
     for e in entries {
         out.push_str(&format!(
-            "{}\t{}\t{}\t{}\t{}\t{}\n",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
             e.file.to_string_lossy().replace(['\t', '\n'], " "),
             e.line,
             e.kind,
             e.symbol,
             u8::from(e.documented),
-            u8::from(e.example)
+            u8::from(e.example),
+            e.docs_at.0.to_string_lossy().replace(['\t', '\n'], " "),
+            e.docs_at.1
         ));
     }
 
@@ -261,6 +274,46 @@ mod tests {
         for hidden in ["hidden", "Hidden_Type", "private", "CONSTANT"] {
             assert!(module.iter().all(|r| r.1 != hidden), "{hidden} is listed");
         }
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_alias_without_a_comment_names_the_declaration_that_holds_the_docs() {
+        let dir = library(
+            "docs-at",
+            &[
+                (
+                    "module.jai",
+                    "// A module.\n\nImpl :: #import,file \"impl.jai\";\n\nforwarded :: Impl.forwarded;\n\n// Its own.\nowned :: Impl.owned;\n",
+                ),
+                (
+                    "impl.jai",
+                    "\n// Docs written at the target.\nforwarded :: () {}\n\nowned :: () {}\n",
+                ),
+            ],
+        );
+        let found = gaps(&dir, Path::new("/nowhere"), &[]);
+        let at = |symbol: &str| {
+            let entry = found
+                .iter()
+                .find(|e| e.symbol == symbol && e.file.ends_with("module.jai"))
+                .unwrap();
+
+            (
+                entry
+                    .docs_at
+                    .0
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned(),
+                entry.docs_at.1,
+            )
+        };
+
+        assert_eq!(at("forwarded"), ("impl.jai".to_string(), 3));
+        assert_eq!(at("owned"), ("module.jai".to_string(), 8));
 
         let _ = std::fs::remove_dir_all(dir);
     }
