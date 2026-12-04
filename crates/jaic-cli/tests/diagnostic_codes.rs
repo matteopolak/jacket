@@ -153,7 +153,7 @@ fn a_declaration_that_hides_an_import_points_at_the_import() {
         ),
         "{text}"
     );
-    assert!(text.contains("Math/module.jai:"), "{text}");
+    assert!(text.contains("Math/math_scalar.jai:"), "{text}");
     assert!(text.contains("note: also declared here"), "{text}");
 }
 

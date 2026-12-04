@@ -39,7 +39,7 @@ LAYOUTS = {
     "Type_Info_Pointer": {"pointer_to": 16},
     "Type_Info_Array": {"element_type": 16, "array_type": 24, "array_count": 32},
     "Type_Info_Procedure": {"argument_types": 16, "return_types": 32},
-    "Type_Info_Enum": {"name": 16, "names": 40, "values": 56, "enum_type_flags": 74},
+    "Type_Info_Enum": {"name": 16, "names": 40, "values": 56, "enum_type_flags": 72},
     "Type_Info_Struct": {"name": 16, "members": 64},
     "Type_Info_Struct_Member": {"name": 0, "type": 16, "offset_in_bytes": 24, "flags": 32},
     "Type_Info_Variant": {"name": 16, "variant_of": 32},
@@ -199,7 +199,7 @@ def enum_members(mem, info):
     values = mem.ptr(info + 64)
     count = min(names_count, mem.s(info + 56, 8), 4096)
     members = [(mem.name(names + i * 16), mem.s(values + i * 8, 8)) for i in range(max(count, 0))]
-    return members, bool(mem.u(info + 74, 2) & ENUM_FLAGS)
+    return members, bool(mem.u(info + 72, 2) & ENUM_FLAGS)
 
 
 def value_text(mem, info, address, depth=0):
