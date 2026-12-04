@@ -99,16 +99,39 @@ impl Resolver<'_, '_> {
             return Vec::new();
         }
 
-        let key = (root.into(), file.into(), path.into(), external);
+        let private = !external && self.file_scoped(file, &path[0]);
+        // Only a file-scope lookup depends on the file. Keying the others by module stops a cycle
+        // that repeats across a module's files after one turn: keyed by file, each of N files
+        // started it again, N times at each of 64 levels.
+        let scope = if private {
+            file
+        } else {
+            root
+        };
+        let key = (root.into(), scope.into(), path.into(), external);
 
         if !self.visiting.insert(key.clone()) {
             return Vec::new();
         }
 
-        let result = self.resolve_inner(root, file, path, external);
+        let result = self.resolve_inner(root, file, path, external, private);
 
         self.visiting.remove(&key);
         result
+    }
+
+    /// Whether `file` declares or imports `name` at file scope.
+    fn file_scoped(&mut self, file: &Path, name: &str) -> bool {
+        let current = self.sources.scan(self.index, file);
+
+        current
+            .local_decls
+            .iter()
+            .any(|d| d.name == name && d.visibility == Visibility::File)
+            || current
+                .imports
+                .iter()
+                .any(|d| d.name.as_deref() == Some(name) && d.visibility == Visibility::File)
     }
 
     fn resolve_inner(
@@ -117,18 +140,9 @@ impl Resolver<'_, '_> {
         file: &Path,
         path: &[String],
         external: bool,
+        private: bool,
     ) -> Vec<Decl> {
         let name = &path[0];
-        let current = self.sources.scan(self.index, file);
-        let private = !external
-            && (current
-                .local_decls
-                .iter()
-                .any(|d| d.name == *name && d.visibility == Visibility::File)
-                || current
-                    .imports
-                    .iter()
-                    .any(|d| d.name.as_ref() == Some(name) && d.visibility == Visibility::File));
         let files = if private {
             std::rc::Rc::new(BTreeSet::from([file.to_path_buf()]))
         } else {

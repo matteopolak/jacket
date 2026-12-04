@@ -245,6 +245,37 @@ fn facade_metadata_alias_cycles_terminate_and_chains_keep_the_public_name() {
 }
 
 #[test]
+fn alias_cycles_repeated_across_many_files_resolve_in_linear_time() {
+    // Generated per-target files each alias one name to the other, in either direction.
+    let mut files = vec![("main.jai".to_string(), "main :: () { many_ }".to_string())];
+    let mut loads = String::new();
+
+    for i in 0..16 {
+        loads.push_str(&format!("#load \"part{i}.jai\";\n"));
+        files.push((
+            format!("modules/Many/part{i}.jai"),
+            "many_first :: many_second;\nmany_second :: many_first;\n".to_string(),
+        ));
+    }
+
+    files.push(("modules/Many/module.jai".to_string(), loads));
+    let files: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(path, text)| (path.as_str(), text.as_str()))
+        .collect();
+    let dir = project("many-cycles", &files);
+    let mut s = session();
+    let list = complete_at(
+        &mut s,
+        &dir.join("main.jai"),
+        "main :: () { many_ }",
+        "many_",
+    );
+
+    assert_eq!(auto(&list, "many_first").len(), 1);
+}
+
+#[test]
 fn import_goes_after_the_existing_imports() {
     let mut s = session();
     let text = "// A program.\n#import \"Math\";\n#if OS == .WINDOWS {\n    #import \"Windows\";\n}\n\nmain :: () {\n    x := sqrt(2.0);\n    prin\n}\n";
