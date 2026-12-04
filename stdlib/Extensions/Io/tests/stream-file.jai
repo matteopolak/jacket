@@ -52,7 +52,7 @@ main :: () {
         // Check the mode before attempting IO, so a regression fails rather than hanging.
         fds: [2] s32;
 
-        assert(P.pipe(*fds) == 0);
+        assert(P.pipe(xx *fds) == 0);
         defer P.close(fds[0]);
         defer P.close(fds[1]);
         previous := P.fcntl(fds[0], P.F_GETFL);

@@ -320,7 +320,7 @@ close_inherited_process_descriptors :: () #no_context {
 }
 
 new_pipe :: (pair: *[2] s32) -> bool {
-    if P.pipe(pair) != 0 return false;
+    if P.pipe(xx pair) != 0 return false;
     return P.fcntl(pair.*[0], P.F_SETFD, P.FD_CLOEXEC) == 0 && P.fcntl(pair.*[1], P.F_SETFD, P.FD_CLOEXEC) == 0;
 }
 
@@ -415,7 +415,7 @@ supervise :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_direct
     errors: [2] s32 = .[-1, -1];
     report: Launch_Packet;
 
-    if P.pipe(*errors) != 0 {
+    if P.pipe(xx *errors) != 0 {
         report.error = cast(s32) P.errno();
         send_and_exit(handles.launch[1], *report, size_of(Launch_Packet), 125);
     }

@@ -50,6 +50,7 @@ MODULES = {
     'SDL': [(SDK_HEADERS, 'sdl2-runtime-headers')],
     'X11': [(SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto'), (SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
     'macOS': [],
+    'POSIX_macos': [],
     'Vulkan': [(SDK_HEADERS, 'vulkan_headers')],
     'Windows': [(SDK_HEADERS, 'mingw_w64')],
     'GL': [(SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
@@ -68,8 +69,14 @@ WINDOWS = {'freetype', 'Vulkan', 'Curl', 'nvidia_aftermath', 'ImGui'}
 # C++ modules whose Windows library is built with MSVC, so its symbols carry the MSVC decoration.
 MSVC_CXX = {'ImGui'}
 
+# Modules written as one file per target: the module they belong to, and for each file its clang arguments.
+TARGETS = {
+    'POSIX_macos': ('POSIX', [('declarations/macos-arm64.jai', ['--target=arm64-apple-macos']),
+                              ('declarations/macos-x64.jai', ['--target=x86_64-apple-macos'])]),
+}
+
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
-HOST_SDK = {'macOS'}
+HOST_SDK = {'macOS', 'POSIX_macos'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
 WINDOWS_ONLY = {'dxgi', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows'}
@@ -278,6 +285,10 @@ def main():
             # Each declarations file, the system it is for and its extra clang arguments. The host's
             # headers stand for every system but Windows: they agree on the sizes of C's types.
             outputs = [('declarations.jai', 'OS', [])]
+            folder = module
+            if module in TARGETS:
+                folder, targets = TARGETS[module]
+                outputs = [(name, 'OS', arguments) for name, arguments in targets]
             if module in WINDOWS_ONLY:
                 outputs = [('declarations.jai', 'Operating_System_Tag.WINDOWS', windows)]
             if module in WINDOWS:
@@ -285,7 +296,7 @@ def main():
                                 msvc_arguments(windows) if module in MSVC_CXX else windows))
             for name, system, clang_arguments in outputs:
                 text = generate(module, jaic, jaifmt, Path(scratch), system, clang_arguments, args.aftermath_sdk)
-                out = ROOT / 'stdlib' / module / name
+                out = ROOT / 'stdlib' / folder / name
                 if args.check:
                     if not out.is_file() or out.read_text() != text:
                         stale.append(str(out.relative_to(ROOT)))

@@ -245,7 +245,7 @@ test_tls :: () {
 
     #if OS != .WINDOWS {
         status: POSIX.stat_t;
-        assert(POSIX.stat(temp_c_string(config.ssl_key_log_file), *status) == 0);
+        assert(POSIX.stat_path(temp_c_string(config.ssl_key_log_file), *status) == 0);
         assert((status.st_mode & 0x3F) == 0, "the key log file can be read by others");
     }
 

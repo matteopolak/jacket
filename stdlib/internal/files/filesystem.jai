@@ -34,7 +34,7 @@ is_directory :: (path: string) -> bool, success: bool {
 
     defer free(name);
     stat: P.stat_t;
-    if P.stat(name, *stat) != 0 return false, false;
+    if P.stat_path(name, *stat) != 0 return false, false;
 
     return P.S_ISDIR(stat.st_mode), true;
 }
@@ -153,7 +153,7 @@ file_exists :: (path: string) -> bool {
     defer free(name);
     stat: P.stat_t;
 
-    return P.stat(name, *stat) == 0;
+    return P.stat_path(name, *stat) == 0;
 }
 
 // When the file was last written, how many bytes it holds, and whether it exists: `(modtime, size, file_exists)`.
@@ -187,7 +187,7 @@ file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64
 
     defer free(name);
     stat: P.stat_t;
-    if P.stat(name, *stat) != 0 return APOLLO_TIME_INVALID, 0, false;
+    if P.stat_path(name, *stat) != 0 return APOLLO_TIME_INVALID, 0, false;
 
     return stat_timestamp(stat), stat.st_size, true;
 }
@@ -253,9 +253,9 @@ copy_file :: (source: string, dest: string, silent := true) -> bool {
     source_stat: P.stat_t;
     dest_stat: P.stat_t;
 
-    if P.stat(source_name, *source_stat) != 0 return false;
+    if P.stat_path(source_name, *source_stat) != 0 return false;
     if P.S_ISDIR(source_stat.st_mode) return false;
-    if P.stat(dest_name, *dest_stat) == 0 && source_stat.st_dev == dest_stat.st_dev && source_stat.st_ino == dest_stat.st_ino return false;
+    if P.stat_path(dest_name, *dest_stat) == 0 && source_stat.st_dev == dest_stat.st_dev && source_stat.st_ino == dest_stat.st_ino return false;
 
     input, ok := F.file_open(source);
     if !ok return false;
@@ -469,7 +469,7 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
 
     defer free(name);
     parent_stat: P.stat_t;
-    if P.stat(name, *parent_stat) != 0 || !P.S_ISDIR(parent_stat.st_mode) return false;
+    if P.stat_path(name, *parent_stat) != 0 || !P.S_ISDIR(parent_stat.st_mode) return false;
 
     identity := Directory_Identity.{ cast(u64) parent_stat.st_dev, cast(u64) parent_stat.st_ino };
     // Only ancestor identities suppress descent; distinct paths to a directory remain visitable.
@@ -512,7 +512,7 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
             info.is_symlink = P.S_ISLNK(stat.st_mode);
             if info.is_symlink {
                 target: P.stat_t;
-                if P.stat(cname, *target) == 0 stat = target;
+                if P.stat_path(cname, *target) == 0 stat = target;
                 else if P.errno() != cast(P.OS_Error_Code) P.ENOENT {
                     info.had_error = true;
                     success = false;
@@ -590,8 +590,9 @@ canonical_destination :: (path: string) -> string, bool {
 }
 
 stat_timestamp :: (stat: P.stat_t) -> Apollo_Time #no_aoc {
-    seconds := seconds_to_apollo(stat.st_mtime.tv_sec);
-    nanos := nanoseconds_to_apollo(stat.st_mtime.tv_nsec);
+    modified := #ifx OS == .MACOS then stat.st_mtimespec else stat.st_mtime;
+    seconds := seconds_to_apollo(modified.tv_sec);
+    nanos := nanoseconds_to_apollo(modified.tv_nsec);
     low := seconds.low + nanos.low;
     high := seconds.high + nanos.high;
 
@@ -610,7 +611,7 @@ push_directory :: (path: string, ancestors: *[..] Directory_Identity) -> bool {
 
     defer free(name);
     stat: P.stat_t;
-    if P.stat(name, *stat) != 0 || !P.S_ISDIR(stat.st_mode) return false;
+    if P.stat_path(name, *stat) != 0 || !P.S_ISDIR(stat.st_mode) return false;
 
     device := cast(u64) stat.st_dev;
     inode := cast(u64) stat.st_ino;
@@ -659,7 +660,7 @@ copy_directory_entries :: (directory: *P.DIR, source: string, dest: string, ance
 
         defer free(cname);
         stat: P.stat_t;
-        if P.stat(cname, *stat) != 0 return false;
+        if P.stat_path(cname, *stat) != 0 return false;
 
         if P.S_ISDIR(stat.st_mode) {
             if !copy_tree(from, to, ancestors) return false;

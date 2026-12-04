@@ -44,7 +44,7 @@ main :: () {
     check(P.write(fd, bytes.data, cast(u64) bytes.count) == bytes.count);
     status, by_fd: P.stat_t;
 
-    check(P.stat(name.data, *status) == 0);
+    check(P.stat_path(name.data, *status) == 0);
     check(status.st_size == bytes.count && P.S_ISREG(cast(P.mode_t) status.st_mode));
     check(status.st_nlink >= 1);
     check(P.fstat(fd, *by_fd) == 0);
@@ -58,14 +58,14 @@ main :: () {
 
     check(P.lstat(link.data, *symbolic) == 0);
     check(P.S_ISLNK(cast(P.mode_t) symbolic.st_mode));
-    check(P.stat(link.data, *followed) == 0);
+    check(P.stat_path(link.data, *followed) == 0);
     check(P.S_ISREG(cast(P.mode_t) followed.st_mode) && followed.st_size == bytes.count);
 
     unchanged: P.stat_t;
     unchanged.st_size = 0x1234_5678;
-    check(P.stat(".work/no-such-stat-file", *unchanged) == -1);
+    check(P.stat_path(".work/no-such-stat-file", *unchanged) == -1);
     check(P.errno() == P.ENOENT && unchanged.st_size == 0x1234_5678);
     check(P.fstat(-1, *unchanged) == -1);
     check(P.errno() == P.EBADF && unchanged.st_size == 0x1234_5678);
-    check(P.stat(name.data, null) == -1 && P.errno() == P.EFAULT);
+    check(P.stat_path(name.data, null) == -1 && P.errno() == P.EFAULT);
 }

@@ -1,5 +1,5 @@
-// Not generated from the library's published headers yet: tools/bindings/native/generate.py does not
-// cover this module (docs/tools/native-bindings.md).
+// Hand-written for Linux and Android. The macOS declarations in declarations/macos-*.jai are generated from the
+// SDK headers by tools/bindings/native/generate.py (docs/tools/native-bindings.md).
 
 #scope_file
 U128 :: [2] u64;
@@ -3677,3 +3677,5 @@ set_errno :: inline (value: OS_Error_Code) #no_context {
 #if OS == .MACOS && CPU == .X64 {
     #load "declarations/macos-x64.jai";
 }
+
+#load "helpers.jai";

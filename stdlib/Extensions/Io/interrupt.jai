@@ -28,12 +28,14 @@ catch_interrupts :: () {
     #if OS != .WINDOWS {
         if compare_and_swap(*interrupt_installed, 0, 1) {
             action: POSIX.sigaction_t;
-            action.sa_sigaction = interrupt_handler;
+
+            #if OS == .MACOS action.__sigaction_u.__sa_sigaction = interrupt_handler;
+            else action.sa_sigaction = interrupt_handler;
             action.sa_flags = FLAG_SIGINFO;
             POSIX.sigemptyset(*action.sa_mask);
 
-            POSIX.sigaction(SIGNAL_INT, *action, null);
-            POSIX.sigaction(SIGNAL_TERM, *action, null);
+            POSIX.change_signal_action(SIGNAL_INT, *action, null);
+            POSIX.change_signal_action(SIGNAL_TERM, *action, null);
         }
     }
 }

@@ -23,6 +23,7 @@ Editors mark every place an error points to, docs code is coloured by what each 
 | `GL` `GLsync` is `u64` | a pointer, as in the header |
 | `Windows` `BOOL` is an enum, `DWORD` arguments are `s32` | `BOOL` is `s32` and `DWORD` arguments are `u32`, as in the headers |
 | `ImGui` hand-written declarations and names | generated from `imgui.h`, with `Cond`, `WindowFlags` and the other enums named without the `ImGui` prefix |
+| `POSIX` macOS declarations hand-picked | generated from SDK headers; `stat_path`, `change_signal_action`, `pipe` takes `*s32` |
 
 - Removed the `Generate_C_Header`, `Minimal_Metaprogram`, `Performance_Report`, `Rewrite`, `SIMD` (not `Extensions/SIMD`), `nvtt` and `pl_mpeg` modules.
 

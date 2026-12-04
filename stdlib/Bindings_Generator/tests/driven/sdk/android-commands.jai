@@ -51,7 +51,7 @@ main :: () {
     defer assert(P.pthread_cond_destroy(*app.cond) == 0);
     descriptors: [2] s32;
 
-    assert(P.pipe(*descriptors) == 0);
+    assert(P.pipe(xx *descriptors) == 0);
     defer P.close(descriptors[0]);
     app.msgread = descriptors[0];
     value: u64 = 51;
