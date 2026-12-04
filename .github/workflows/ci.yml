@@ -394,8 +394,7 @@ jobs:
       - name: Rust and native execution tests
         id: correctness
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',rust,') }}
-        # One share of the tests (nextest's slice partition; doctests run in the first). The full
-        # reference lexer requires the separately supplied sources. On Linux the step stops itself
+        # One share of the tests (nextest's slice partition; doctests run in the first). On Linux the step stops itself
         # before the job's timeout and runs under a memory limit, so a runaway test fails by name
         # instead of freezing the runner (tools/ci/run_watched.sh).
         env:
