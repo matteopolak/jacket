@@ -48,6 +48,8 @@ mod diagnostics;
 mod doc_import_dir;
 #[path = "doc_model_inserts.rs"]
 mod doc_model_inserts;
+#[path = "emit_references.rs"]
+mod emit_references;
 #[path = "examples.rs"]
 mod examples;
 #[path = "failed_run_not_replayed.rs"]

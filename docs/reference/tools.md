@@ -84,6 +84,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-sanitize <list>` | address, undefined and/or fuzzer, comma-separated |
 | `-coverage` | record line and function coverage (docs/tools/coverage.md) |
 | `-deps_file <file>` | after the compile, write the source files it read to the file, as -deps lists them |
+| `-emit_references <file>` | with -check, write one JSON line to the file for each use, in the program's own files, of a standard library declaration (its module, name, kind and where it is declared and used) |
 | `-no_workspace_output` | (-interp only) do not write what a metaprogram's workspaces ask for |
 | `-codegen_units <n>` | generate code as exactly &lt;n&gt; modules (1 is -no_split; only a build uses it) |
 | `-threads <n>` | threads in the pool that code generation and other parallel work share (default: one per core) |

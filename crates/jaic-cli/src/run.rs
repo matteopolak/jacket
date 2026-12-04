@@ -81,10 +81,9 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         Err(code) => return code,
     };
     let fs: Rc<dyn FileSystem> = Rc::new(NativeFs);
+    let library = options.stdlib_root().unwrap_or(&stdlib).to_path_buf();
 
     if cli.no_check_bindings {
-        let library = options.stdlib_root().unwrap_or(&stdlib).to_path_buf();
-
         disable_check_bindings(&mut cli, &options, &library);
     }
 
@@ -143,6 +142,17 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
             .ct
             .interp
             .set_host(Box::new(SharedHost(host.clone())));
+    }
+
+    let emit_references = cli
+        .emit_references
+        .as_ref()
+        .filter(|_| cli.mode == Mode::Check);
+
+    if emit_references.is_some() {
+        compiler.ed.record(jaic::ide::IdeFacts::outside(
+            jaic::canonicalize(&library).unwrap_or_else(|_| library.clone()),
+        ));
     }
 
     if cli.deps || cli.deps_file.is_some() {
@@ -209,6 +219,16 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
     {
         print_error(&format!("cannot write `{}`: {error}", file.display()));
         return ExitCode::from(1);
+    }
+
+    if let Some(file) = emit_references {
+        let library = jaic::canonicalize(&library).unwrap_or(library);
+        let lines = jaic::ide::references_json_lines(&compiler.ide_stdlib_references(&library));
+
+        if let Err(error) = write_whole(file, &lines) {
+            print_error(&format!("cannot write `{}`: {error}", file.display()));
+            return ExitCode::from(1);
+        }
     }
 
     match cli.mode {
@@ -581,12 +601,17 @@ fn write_deps_file(
         out.push('\n');
     }
 
+    write_whole(path, &out)
+}
+
+/// Writes `text` to `path` whole or not at all: to a temporary file beside it, then renamed.
+fn write_whole(path: &Path, text: &str) -> std::io::Result<()> {
     let mut temporary = path.as_os_str().to_owned();
 
     temporary.push(format!(".{}.tmp", std::process::id()));
     let temporary = PathBuf::from(temporary);
 
-    std::fs::write(&temporary, out)?;
+    std::fs::write(&temporary, text)?;
     std::fs::rename(&temporary, path).inspect_err(|_| {
         let _ = std::fs::remove_file(&temporary);
     })

@@ -406,6 +406,15 @@ pub struct Cli {
         hint = "file"
     )]
     pub deps_file: Option<PathBuf>,
+    /// with -check, write one JSON line to the file for each use, in the program's own files, of
+    /// a standard library declaration (its module, name, kind and where it is declared and used)
+    #[arg(
+        name = "-emit_references",
+        value = "file",
+        needs = "a file name",
+        hint = "file"
+    )]
+    pub emit_references: Option<PathBuf>,
     /// type-check unreferenced module code too
     #[arg(name = "-no_dce", section = "Program")]
     pub no_dce: bool,
