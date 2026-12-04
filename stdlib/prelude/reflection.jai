@@ -92,8 +92,13 @@ Procedure_Flags :: enum_flags u32 {
     DEPRECATED :: 0x100;
     // Written with `#no_context`.
     SYNTACTICALLY_MARKED_AS_NO_CONTEXT :: 0x200;
-    // A lambda's generated procedure.
-    LAMBDA :: 0x400;
+    // A quick lambda (`(x) => x + 1`).
+    // Sources: [@code-158, examples/parser_tokens_test.jai:13513], [@code-355, first.jai:337]
+    QUICK :: 0x400;
+    // A procedure the compiler wrote itself, with no source of its own. Every header jaic
+    // reports comes from source or from an instance of a polymorphic one, so it never sets this.
+    // Sources: [@code-391, Build.jai:73], [@code-282, main.jai:133], [@code-355, first.jai:335]
+    COMPILER_GENERATED :: 0x80000;
     CPP_METHOD :: 0x1000;
     NO_CALL :: 0x2000;
     // Written with `#expand`.

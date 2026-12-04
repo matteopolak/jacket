@@ -325,6 +325,30 @@ impl Exporter<'_> {
         declaration
     }
 
+    /// The named members of the structs the struct `ty` brings in with `using`, in order.
+    fn used_members(&mut self, ty: TypeId, span: Span) -> Vec<(Sym, Span)> {
+        let Some(c) = self.c.as_deref_mut() else {
+            return Vec::new();
+        };
+        let Some(owner) = c.ty.types.as_struct(ty) else {
+            return Vec::new();
+        };
+
+        // A struct nothing used has no fields until it is laid out. One that cannot be has none to list.
+        let _ = c.layout_struct(owner, span);
+        let types = &c.ty.types;
+
+        types
+            .struct_info(owner)
+            .fields
+            .iter()
+            .filter(|f| f.using)
+            .filter_map(|f| types.as_struct(types.repr_struct(types.pointee(f.ty).unwrap_or(f.ty))))
+            .flat_map(|used| types.struct_info(used).fields.iter())
+            .filter_map(|f| Some((f.name?, f.span)))
+            .collect()
+    }
+
     /// An enum literal; `external_type` is its type when the declaration resolved to one.
     pub(super) fn enum_lit(
         &mut self,
@@ -452,6 +476,9 @@ impl Exporter<'_> {
         }
 
         let start = self.sub.len();
+
+        self.imported_members = defined.map_or_else(Vec::new, |ty| self.used_members(ty, lit.span));
+
         let block = self.block(&lit.body, 2, lit.span);
         let arguments = if lit.params.is_empty() {
             0

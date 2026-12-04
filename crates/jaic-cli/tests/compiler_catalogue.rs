@@ -294,6 +294,7 @@ fn catalogue_programs_run_or_reject_as_recorded() {
             &[],
             Reject("expected expression, found `:`"),
         ),
+        ("metaprograms/code-node-compat-names.jai", &[], Run(0, "")),
         ("metaprograms/elsewhere-header-flags.jai", &[], Run(0, "")),
         (
             "metaprograms/generic-caller-location-export.jai",

@@ -915,6 +915,10 @@ Code_For :: struct {
     iteration_expression_right: *Code_Node;
     ident_it: *Code_Ident;
     ident_it_index: *Code_Ident;
+    // The declarations of `it` and `it_index`, flagged `IS_ITERATOR`.
+    // Sources: [@code-361, src/yield.jai:1027]
+    ident_decl: *Code_Declaration;
+    index_decl: *Code_Declaration;
     want_pointer_expression: *Code_Node;
     want_reverse_expression: *Code_Node;
     block: *Code_Block;
@@ -1011,6 +1015,12 @@ Code_Declaration :: struct {
         IS_CONSTANT :: 0x1;
         IS_MARKED_AS_AS :: 0x2;
         IS_MARKED_AS_DISCARD :: 0x4;
+        // The declaration of a `for` loop's `it` or `it_index`.
+        // Sources: [@code-361, src/yield.jai:961]
+        IS_ITERATOR :: 0x8;
+        // A member a struct got from `using`, not one written in its body.
+        // Sources: [@code-38, modules/Sill/plugin.jai:203], [@code-128, modules/ctags/module.jai:70]
+        IS_IMPORTED :: 0x10;
         IS_UNINITIALIZED :: 0x80;
         SCOPE_FILE :: 0x80000;
         IS_GLOBAL :: 0x100000;

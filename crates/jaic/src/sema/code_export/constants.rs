@@ -11,6 +11,14 @@ pub(super) mod inst_flags {
     pub(crate) const ARRAY_VIEW: i64 = 0x40;
 }
 
+/// Values of `Code_Declaration.flags` that this exporter sets for what it makes up.
+pub(super) mod decl_flags {
+    /// The declaration of a `for` loop's `it` or `it_index`.
+    pub(crate) const IS_ITERATOR: i64 = 0x8;
+    /// A member a struct got from `using`, not one written in its body.
+    pub(crate) const IS_IMPORTED: i64 = 0x10;
+}
+
 /// Values of `Message.kind`.
 pub mod message_kind {
     pub const FILE: i64 = 1;
