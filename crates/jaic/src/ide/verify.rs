@@ -665,8 +665,8 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
                 .collect(),
         ),
         (
-            "implicit_loop_names",
-            ide.implicit_loop_sites()
+            "loop_hints",
+            ide.loop_hint_sites()
                 .map(|(s, n)| format!("{} {n:?}", span(&s)))
                 .collect(),
         ),
