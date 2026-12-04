@@ -709,6 +709,18 @@ impl Parser<'_> {
                     ..inner
                 })
             }
+            P::LBracket if self.bracket_is_literal() => {
+                self.bump();
+                let elems = self.parse_elements(P::RBracket, "in array literal")?;
+
+                Ok(mk(
+                    ExprKind::ArrayLit {
+                        ty: None,
+                        elems,
+                    },
+                    span.to(self.prev_span()),
+                ))
+            }
             P::LBracket => self.parse_array_type(),
             P::DotBrace => {
                 self.bump();
@@ -900,6 +912,57 @@ impl Parser<'_> {
         })
     }
 
+    /// Whether the `[` here opens an array literal (`[1, 2]`, `[]`) rather than an array type
+    /// (`[4] int`, `[] int`, `[..] int`).
+    ///
+    /// Both are bracket groups at the start of an expression, so the tokens after the matching `]`
+    /// decide: an array type is always followed by its element type, which starts with a name,
+    /// a directive (`#run`), `*`, `[`, `(`, `$` or `..`, while nothing that can follow a literal starts that way
+    /// (`;`, `,`, `)`, `}`, an operator, `then`, `else`, ...). `[..]` is always a type, and so is a group where an array size starts (`[[N] T] U` is not a size). A literal
+    /// followed by another bracket group, as in `[1, 2][0]`, is a literal only when it holds a comma.
+    fn bracket_is_literal(&self) -> bool {
+        if self.pos == self.array_size_at || (self.at_n(1, P::DotDot) && self.at_n(2, P::RBracket))
+        {
+            return false;
+        }
+
+        let Some(end) = self.bracket_end(0) else {
+            return false;
+        };
+
+        match self.tok_at(end) {
+            Tok::Ident(name) => matches!(
+                name.as_str(),
+                "then" | "else" | "if" | "for" | "while" | "case" | "ifx" | "using"
+            ),
+            Tok::Directive(_)
+            | Tok::Punct(P::Star | P::LParen | P::Dollar | P::DollarDollar | P::DotDot) => false,
+            Tok::Punct(P::LBracket) => (1..end - 1).any(|i| self.at_depth_comma(i, end - 1)),
+            _ => true,
+        }
+    }
+
+    /// Whether token `i` is a comma directly inside the bracket group that ends at `last`.
+    fn at_depth_comma(&self, i: usize, last: usize) -> bool {
+        if !self.at_n(i, P::Comma) {
+            return false;
+        }
+
+        let mut depth = 0usize;
+
+        for j in 1..i.min(last) {
+            match self.tok_at(j) {
+                Tok::Punct(P::LBracket | P::DotBracket | P::LParen | P::LBrace | P::DotBrace) => {
+                    depth += 1;
+                }
+                Tok::Punct(P::RBracket | P::RParen | P::RBrace) => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+
+        depth == 0
+    }
+
     /// `[N] T`, `[] T`, `[..] T`. The element type does not take `.{`/`.[` literals,
     /// so `[2]int.[1, 2]` is an array literal of type `[2]int`.
     fn parse_array_type(&mut self) -> PResult<Expr> {
@@ -912,6 +975,7 @@ impl Parser<'_> {
             self.bump();
             ArraySize::Resizable
         } else {
+            self.array_size_at = self.pos;
             let n = self.parse_expr()?;
 
             self.expect(P::RBracket, "after array size")?;
