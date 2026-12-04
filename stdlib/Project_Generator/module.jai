@@ -48,5 +48,5 @@ PG_File :: #import "File";
 PG_System :: #import "System";
 PG_Sort :: #import "Sort";
 PG_SHA :: #import "internal/crypto/sha";
-#load "../internal/build/project-collection.jai";
-#load "../internal/build/project-documents.jai";
+#load "project-collection.jai";
+#load "project-documents.jai";

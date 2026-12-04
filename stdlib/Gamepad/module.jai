@@ -93,7 +93,7 @@ gamepad: Gamepad;
 }
 
 #if OS == .MACOS || OS == .LINUX || OS == .WINDOWS {
-    #load "../internal/gamepad/sdl.jai";
+    #load "sdl.jai";
 }
 
 #scope_module

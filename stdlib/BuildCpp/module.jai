@@ -31,4 +31,4 @@ build_cpp_dynamic_lib :: #bake_arguments build_cpp(type = .DYNAMIC_LIBRARY);
 // Sources: [@code-372, test/build_android.jai:182]
 build_cpp_executable :: #bake_arguments build_cpp(type = .EXECUTABLE);
 
-#load "../internal/build/cpp.jai";
+#load "cpp.jai";

@@ -23,14 +23,14 @@
 // The `Math` module, re-exported so code that imports Codex can name it as `Codex.Math`.
 Math :: Math_Module;
 
-#load "../internal/developer-tools/codex-inspection.jai";
+#load "codex-inspection.jai";
 #load "metrics-model.jai";
-#load "../internal/developer-tools/codex-records.jai";
-#load "../internal/developer-tools/codex-lifetime.jai";
-#load "../internal/developer-tools/codex-wire-values.jai";
-#load "../internal/developer-tools/codex-wire-reader.jai";
-#load "../internal/developer-tools/codex-plugin.jai";
-#load "../internal/developer-tools/codex-metrics.jai";
+#load "codex-records.jai";
+#load "codex-lifetime.jai";
+#load "codex-wire-values.jai";
+#load "codex-wire-reader.jai";
+#load "codex-plugin.jai";
+#load "codex-metrics.jai";
 
 #scope_file
 Math_Module :: #import "Math";

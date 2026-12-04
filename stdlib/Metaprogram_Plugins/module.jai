@@ -11,5 +11,5 @@ Plugin_To_Create :: struct {
     options: [..] string;
 }
 
-#load "../internal/build/plugin-arguments.jai";
-#load "../internal/build/plugin-initialization.jai";
+#load "plugin-arguments.jai";
+#load "plugin-initialization.jai";

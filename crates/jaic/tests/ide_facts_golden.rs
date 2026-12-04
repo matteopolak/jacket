@@ -101,10 +101,10 @@ fn big_stack(body: impl FnOnce() + Send + 'static) {
 #[test]
 fn library_facts_are_left_out_of_dumps() {
     assert!(in_library(
-        "stdlib/internal/allocation/default-c.jai Some(P(assert@stdlib/internal/basic/scalar.jai))"
+        "stdlib/Default_Allocator/default-c.jai Some(P(assert@stdlib/internal/basic/scalar.jai))"
     ));
     assert!(in_library(
-        "E(heap@stdlib/internal/allocation/default-heaps.jai) stdlib/internal/allocation/default-heaps.jai"
+        "E(heap@stdlib/Default_Allocator/default-heaps.jai) stdlib/Default_Allocator/default-heaps.jai"
     ));
     assert!(!in_library(
         "examples/type-variants/main.jai:105..110 Some(P(print@stdlib/internal/basic/print.jai))"

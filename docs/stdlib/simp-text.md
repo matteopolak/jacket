@@ -5,7 +5,7 @@
 1. `prepare_text` (or `begin_prepare_text`, `append_prepare_text`, `end_prepare_text`) turns a string into glyphs.
 2. `draw_prepared_text` lays those glyphs out as quads and draws them.
 
-The code is in `stdlib/internal/rendering/dynamic-fonts.jai`.
+The code is in `stdlib/Simp/dynamic-fonts.jai`.
 
 ## Effects
 

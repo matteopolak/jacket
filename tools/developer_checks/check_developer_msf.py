@@ -59,7 +59,7 @@ def main():
                 raise RuntimeError("Official stream export size differs from metadata")
     # The compiler correctly prevents applications from loading stdlib internals.
     # Stage our NEW source for isolated private-unit evidence; no facade exports.
-    shutil.copyfile(ROOT / "stdlib/internal/developer-tools/msf-wire.jai",
+    shutil.copyfile(ROOT / "stdlib/Debug_Info/msf-wire.jai",
                     output_dir("developer-tools-msf-wire.jai"))
     # Original synthetic wire fixture: directory crosses a block boundary,
     # stream zero occupies reversed nonadjacent blocks, other streams are empty.

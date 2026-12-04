@@ -3,7 +3,7 @@
 // [print_vars] writes to standard output, [log_vars] to the logger and [print_vars_to] to a string builder. A
 // [Print_Vars_Config] changes how a line is laid out.
 
-#load "../internal/developer-tools/print-vars.jai";
+#load "print-vars.jai";
 
 // How a line of output is laid out. A line is `before_name`, the name, `after_name`, `before_value`, the value,
 // `after_value`, `before_type`, the type, `after_type` and `line_separator`, without the parts `control_flags` leaves out.

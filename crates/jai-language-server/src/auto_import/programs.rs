@@ -132,7 +132,7 @@ impl Sources<'_> {
     /// The file a fragment is analysed from: `file`, then whoever `#load`s it, and whoever loads
     /// that, until a file nothing loads. Loaders are looked for among the files of the library
     /// tree holding `file` (the standard library, whose `Keymap/module.jai` loads
-    /// `internal/input/keymap-text.jai`) or of the project folder, found through the cached
+    /// `Keymap/keymap-text.jai`) or of the project folder, found through the cached
     /// scans of those files. Where several files load one, the `module.jai` goes first, then
     /// the shallowest path, then the first by name, so the same file always gets the same owner.
     pub(super) fn loader_chain(

@@ -13,7 +13,7 @@
 // assert(abs(back.x - 0.5) < 0.00001);
 // ```
 
-#load "../internal/rendering/srgb.jai";
+#load "srgb.jai";
 
 #scope_module
 #import "Math";

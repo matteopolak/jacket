@@ -11,7 +11,7 @@
 // there.
 
 // Canonical types are declared in this module instance; private helpers stay local.
-#load "../internal/machine/x64-types.jai";
-#load "../internal/machine/x64-query.jai";
-#load "../internal/machine/x64-hints.jai";
-#load "../internal/machine/x64-counters.jai";
+#load "x64-types.jai";
+#load "x64-query.jai";
+#load "x64-hints.jai";
+#load "x64-counters.jai";

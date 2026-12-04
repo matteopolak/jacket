@@ -20,11 +20,11 @@
 
 using,only(CRASH_HANDLER_USE_SEPARATE_THREAD, Crash_Handler, crash_handler, Assert_Response, Exit_Code, Minidump_State, ignored_asserts) #import "internal/debug-state";
 
-#load "../internal/developer-tools/debug-report-mode.jai";
-#if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "../internal/developer-tools/debug-native.jai";
-#if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "../internal/developer-tools/debug-lifecycle.jai";
-#if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "../internal/developer-tools/debug-assertions.jai";
-#load "../internal/developer-tools/debug-dumps.jai";
+#load "debug-report-mode.jai";
+#if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "debug-native.jai";
+#if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "debug-lifecycle.jai";
+#if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "debug-assertions.jai";
+#load "debug-dumps.jai";
 
 #if OS == .WINDOWS && CRASH_HANDLER_USE_SEPARATE_THREAD {
     // Does nothing: the crash handler runs on the crashing thread.

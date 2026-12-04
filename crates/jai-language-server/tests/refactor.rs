@@ -660,9 +660,9 @@ fn offered_refactorings_always_parse() {
     let mut offered = 0;
 
     for name in [
-        "internal/build/autorun.jai",
-        "internal/build/default-options.jai",
-        "internal/tooling/bundle.jai",
+        "Autorun/autorun.jai",
+        "Default_Metaprogram/default-options.jai",
+        "MacOS_Bundler/bundle.jai",
     ] {
         let text = std::fs::read_to_string(dir.join(name)).unwrap();
         let s = open(&text);

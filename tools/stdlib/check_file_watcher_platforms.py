@@ -13,10 +13,10 @@ from toolkit.repo import ROOT, cargo_target_dir
 
 OWN = [
     "stdlib/File_Watcher/module.jai",
-    "stdlib/internal/watching/model.jai",
-    "stdlib/internal/watching/portable.jai",
-    "stdlib/internal/watching/inotify.jai",
-    "stdlib/internal/watching/windows.jai",
+    "stdlib/File_Watcher/model.jai",
+    "stdlib/File_Watcher/portable.jai",
+    "stdlib/File_Watcher/inotify.jai",
+    "stdlib/File_Watcher/windows.jai",
     "stdlib/internal/watching/event-records/module.jai",
     "stdlib/File_Watcher/tests/event-records.jai",
     *[

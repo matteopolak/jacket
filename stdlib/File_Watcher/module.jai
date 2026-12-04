@@ -13,14 +13,14 @@
 // assert(!init(*watcher, on_change, merge_window_seconds = -1)); // refused, nothing to release
 // ```
 
-#if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "../internal/watching/model.jai";
+#if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "model.jai";
 
 #if OS == .MACOS {
-    #load "../internal/watching/mac.jai";
+    #load "mac.jai";
 } else #if OS == .LINUX || OS == .WINDOWS {
-    #load "../internal/watching/portable.jai";
-    #if OS == .LINUX #load "../internal/watching/inotify.jai";
-    #if OS == .WINDOWS #load "../internal/watching/windows.jai";
+    #load "portable.jai";
+    #if OS == .LINUX #load "inotify.jai";
+    #if OS == .WINDOWS #load "windows.jai";
 } else {
     #assert false, "File_Watcher backend is unavailable for this target";
 }

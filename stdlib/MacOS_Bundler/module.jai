@@ -7,5 +7,5 @@
 // The bundle procedures run `cp`, `mkdir`, `sips` and `iconutil`, so they work only on macOS and assert on
 // other hosts. They do not sign or notarize the bundle.
 
-#load "../internal/tooling/plist.jai";
-#load "../internal/tooling/bundle.jai";
+#load "plist.jai";
+#load "bundle.jai";

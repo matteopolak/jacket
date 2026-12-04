@@ -66,5 +66,5 @@ Keymap_Set :: struct {
     default_keymap: *Keymap;
 }
 
-#load "../internal/input/keymap-actions.jai";
-#load "../internal/input/keymap-text.jai";
+#load "keymap-actions.jai";
+#load "keymap-text.jai";

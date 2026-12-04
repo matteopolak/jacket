@@ -41,4 +41,4 @@ atomic_read :: atomic_load;
 // Sources: [@code-247, main.jai:323], [@code-327, src/query/plan.jai:124], [@code-1, modules/IO/io_uring.jai:138]
 atomic_write :: atomic_store;
 
-#load "../internal/concurrency/atomics.jai";
+#load "atomics.jai";

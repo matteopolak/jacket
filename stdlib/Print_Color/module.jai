@@ -15,4 +15,4 @@
     USE_ANSI_CODES_ON_WINDOWS := false
 );
 
-#load "../internal/output/print-color.jai";
+#load "print-color.jai";

@@ -75,7 +75,7 @@ SDL_Gamepad_Mapping :: struct {
     mappings: [..] SDL_Input_Map;
 }
 
-#load "../../internal/gamepad/mapping.jai";
+#load "../mapping.jai";
 #load "database.jai";
 
 #scope_module

@@ -32,21 +32,21 @@
     DEFAULT_MAX_SOUND_CATEGORIES :: 64;
 }
 
-#load "../internal/audio/records.jai";
-#load "../internal/audio/samples.jai";
-#load "../internal/audio/topology.jai";
+#load "records.jai";
+#load "samples.jai";
+#load "topology.jai";
 
-#load "../internal/audio/mixer.jai";
-#load "../internal/audio/panning.jai";
-#load "../internal/audio/cache.jai";
-#load "../internal/audio/adpcm.jai";
-#load "../internal/audio/decode-queue.jai";
-#load "../internal/audio/vorbis.jai";
-#load "../internal/audio/loading.jai";
-#load "../internal/audio/backend.jai";
-#load "../internal/audio/history.jai";
-#load "../internal/audio/player.jai";
-#if OS == .WINDOWS #load "../internal/audio/windows-abi.jai";
+#load "mixer.jai";
+#load "panning.jai";
+#load "cache.jai";
+#load "adpcm.jai";
+#load "decode-queue.jai";
+#load "vorbis.jai";
+#load "loading.jai";
+#load "backend.jai";
+#load "history.jai";
+#load "player.jai";
+#if OS == .WINDOWS #load "windows-abi.jai";
 
 #scope_module
 #import "Basic";

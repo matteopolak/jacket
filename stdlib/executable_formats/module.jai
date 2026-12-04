@@ -7,14 +7,14 @@
 // parsed result points into the bytes it was given (its `content`), so keep them alive while it is
 // in use; on success, the bytes read by a `_file` procedure stay allocated for the result.
 
-#load "../internal/executable/abi.jai";
-#load "../internal/executable/bitfields.jai";
-#load "../internal/executable/macho.jai";
-#load "../internal/executable/coff.jai";
-#load "../internal/executable/codeview.jai";
-#load "../internal/executable/elf.jai";
-#load "../internal/executable/universal.jai";
-#load "../internal/executable/relocations.jai";
-#load "../internal/executable/lexer.jai";
-#load "../internal/executable/tbd.jai";
-#load "../internal/executable/archive.jai";
+#load "abi.jai";
+#load "bitfields.jai";
+#load "macho.jai";
+#load "coff.jai";
+#load "codeview.jai";
+#load "elf.jai";
+#load "universal.jai";
+#load "relocations.jai";
+#load "lexer.jai";
+#load "tbd.jai";
+#load "archive.jai";

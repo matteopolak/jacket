@@ -2,5 +2,5 @@
 // as disk-usage views do. Build a `Treemap` with `add_node`, call `recompute_if_dirty` on it, then
 // lay it out with a `Treemap_Display`.
 
-#load "../internal/visualization/treemap-types.jai";
-#load "../internal/visualization/treemap.jai";
+#load "treemap-types.jai";
+#load "treemap.jai";

@@ -28,13 +28,13 @@
     // Sources: [@code-68, modules/Linux_Display/ldx_input.jai:375], [@code-6, modules/Linux_Display/ldx_input.jai:359], [@code-43, modules/Linux_Display/ldx_input.jai:359]
     WHEEL_DELTA :: 120;
 
-    #load "../internal/input/x11-keys.jai";
-    #load "../internal/input/x11-events.jai";
+    #load "x11-keys.jai";
+    #load "x11-events.jai";
 }
 
 #if OS == .WINDOWS {
-    #load "../internal/input/windows-keys.jai";
-    #load "../internal/input/windows-events.jai";
+    #load "windows-keys.jai";
+    #load "windows-events.jai";
 }
 
 // The events collected since the last `update_window_events`.
@@ -64,7 +64,7 @@ touch_pointers_active := 0;
     // Events that the program or a library made up, to be handed out with the real ones.
     osx_externally_generated_events: [..] Event;
 
-    #load "../internal/input/cocoa-events.jai";
+    #load "cocoa-events.jai";
 }
 
 #if OS == .WINDOWS {

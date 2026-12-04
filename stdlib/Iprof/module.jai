@@ -136,20 +136,20 @@ Zone :: struct {
     initted := false;
 }
 
-#load "../internal/developer-tools/iprof-report.jai";
-#load "../internal/developer-tools/iprof-history-values.jai";
-#load "../internal/developer-tools/iprof-public-state.jai";
-#load "../internal/developer-tools/iprof-stack-inspection.jai";
-#load "../internal/developer-tools/profiling/runtime-clock.jai";
-#load "../internal/developer-tools/profiling/runtime-zones.jai";
-#load "../internal/developer-tools/profiling/client-setup.jai";
+#load "iprof-report.jai";
+#load "iprof-history-values.jai";
+#load "iprof-public-state.jai";
+#load "iprof-stack-inspection.jai";
+#load "runtime-clock.jai";
+#load "runtime-zones.jai";
+#load "client-setup.jai";
 
-#load "../internal/developer-tools/profiling/runtime-traversal.jai";
-#load "../internal/developer-tools/profiling/frame-history.jai";
-#load "../internal/developer-tools/profiling/frame-report.jai";
-#load "../internal/developer-tools/profiling/automatic-zones.jai";
-#if IMPORT_MODE == .METAPROGRAM #load "../internal/developer-tools/profiling/instrumentation.jai";
-#if USE_GRAPHICS #load "../internal/developer-tools/profiling/graphics.jai";
+#load "runtime-traversal.jai";
+#load "frame-history.jai";
+#load "frame-report.jai";
+#load "automatic-zones.jai";
+#if IMPORT_MODE == .METAPROGRAM #load "instrumentation.jai";
+#if USE_GRAPHICS #load "graphics.jai";
 
 #scope_file
 Iprof_Compiler :: #import "Compiler";

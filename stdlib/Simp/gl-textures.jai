@@ -303,7 +303,7 @@ is_supported :: (tf: Texture_Format) -> bool {
 }
 
 #scope_module
-#load "texture-packing.jai";
+#load "../internal/rendering/texture-packing.jai";
 
 GL_Texture_State :: struct {
     binding, alignment, row_length: s32;

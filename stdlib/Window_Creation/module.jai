@@ -49,8 +49,8 @@ Window_Type :: WT.Window_Type;
     // Whether the window is minimized.
     window_minimized := false;
 
-    #load "../internal/window/x11-queries.jai";
-    #load "../internal/window/x11-create.jai";
+    #load "x11-queries.jai";
+    #load "x11-create.jai";
 } else #if OS == .WINDOWS {
     // The Win32 window style of a normal window.
     WINDOWED_STYLE: u32 : Windows.WS_OVERLAPPEDWINDOW;
@@ -68,8 +68,8 @@ Window_Type :: WT.Window_Type;
         ex_style: s32;
     }
 
-    #load "../internal/window/win32-queries.jai";
-    #load "../internal/window/win32-create.jai";
+    #load "win32-queries.jai";
+    #load "win32-create.jai";
 } else #if OS == .MACOS {
     // Whether the application has been set up.
     application_initialized := false;
@@ -81,7 +81,7 @@ Window_Type :: WT.Window_Type;
         window_frame: Foundation.NSRect;
     }
 
-    #load "../internal/window/cocoa-queries.jai";
+    #load "cocoa-queries.jai";
 } else #if OS == .ANDROID {
     // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.
     // Sources: [@code-319, src/main.jai:11], [@code-202, src/core/types.jai:235], [@code-395, main.jai:82]

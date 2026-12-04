@@ -51,20 +51,20 @@
 #load "loaded-font-types.jai";
 #load "types.jai";
 #load "platform-types.jai";
-#load "../internal/rendering/images.jai";
-#load "../internal/rendering/mipmaps.jai";
-#load "../internal/rendering/image-codecs.jai";
-#load "../internal/rendering/loaded-fonts.jai";
+#load "images.jai";
+#load "mipmaps.jai";
+#load "image-codecs.jai";
+#load "loaded-fonts.jai";
 #load "../internal/rendering/glyph-atlas.jai";
-#load "../internal/rendering/dynamic-fonts.jai";
-#load "../internal/rendering/font-features.jai";
+#load "dynamic-fonts.jai";
+#load "font-features.jai";
 
 #if render_api == .OPENGL {
-    #load "../internal/rendering/gl-textures.jai";
-    #load "../internal/rendering/gl-shaders.jai";
-    #load "../internal/rendering/gl-renderer.jai";
-    #load "../internal/rendering/immediate-geometry.jai";
-    #load "../internal/rendering/gl-pixel-read.jai";
+    #load "gl-textures.jai";
+    #load "gl-shaders.jai";
+    #load "gl-renderer.jai";
+    #load "immediate-geometry.jai";
+    #load "gl-pixel-read.jai";
 }
 
 // The windows that have been prepared for drawing.

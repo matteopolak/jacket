@@ -31,7 +31,7 @@ def main():
     output.append("}")
     expected = output_dir("developer-tools-dwarf-line-wire-expected.jai")
     expected.write_text("\n".join(output) + "\n")
-    shutil.copyfile(ROOT / "stdlib/internal/developer-tools/debug-formats/dwarf-line-wire.jai",
+    shutil.copyfile(ROOT / "stdlib/Debug_Info/dwarf-line-wire.jai",
                     output_dir("developer-tools-dwarf-line-wire.jai"))
     subprocess.run([str(JAIFMT), "--config", str(ROOT / "jacket.toml"), str(expected)], cwd=ROOT, check=True)
 
