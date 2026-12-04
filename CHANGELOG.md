@@ -101,6 +101,7 @@ Fuzzing and parser fixes.
 - `Bindings_Generator` writes a builtin function such as `strlen` that clang gives a predefined `size_t`.
 - `Bindings_Generator` keeps all bits of a pointer typedef cast from a negative integer, such as `HWND_TOPMOST`.
 - `Windows` declares every `IDC_` cursor identifier.
+- `Windows` declares `INFINITE` from `winbase.h` instead of `helpers.jai`.
 - `Bindings_Generator` binds a macro that follows `#ifndef` of its own name when it has a value, such as `S_IFMT`.
 - `Bindings_Generator` accepts warnings from headers read through `-include`.
 - `Bindings_Generator` binds a macro it reads only by value as an untyped integer when it fits, such as `SDL_WINDOWPOS_CENTERED`.

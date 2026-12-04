@@ -295,7 +295,7 @@ MODULES :: Module.[
     .{
         name = "Windows",
         c_enums = true,
-        omit = .["IUnknown", "IUnknownVtbl", "INFINITE"],
+        omit = .["IUnknown", "IUnknownVtbl"],
         omit_bitfield_helpers = true,
         folder = "mingw_w64/mingw-w64-headers/include",
         headers = .["windows.h", "dbghelp.h", "shlwapi.h", "dwmapi.h", "setupapi.h", "commdlg.h", "shellapi.h", "mmsystem.h", "winioctl.h", "hidsdi.h", "dbt.h", "xinput.h", "shlobj.h", "shellscalingapi.h", "psapi.h", "tlhelp32.h", "imm.h", "timeapi.h", "hidpi.h", "winsvc.h"],

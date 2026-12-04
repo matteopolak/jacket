@@ -8,9 +8,6 @@ size_t :: u64;
 REFGUID :: *GUID;
 REFIID :: *IID;
 
-// The timeout that never expires; the header's unsigned literal, so a variable made from it is a `u32` like the timeout parameters.
-INFINITE: u32 : 0xffffffff;
-
 // `OS_Error_Code` is the type of a system error code, so one cannot be mixed up with another integer.
 OS_Error_Code :: #type,isa u32;
 
