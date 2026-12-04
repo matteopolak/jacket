@@ -124,7 +124,7 @@ binding_append_token_cast :: (builder: *String_Builder, tokens: [] CXToken, star
 
     negated := operand < tokens.count && (is_token(tokens[operand], "-") || is_token(tokens[operand], "~"));
     integer_target := !stars && !function_pointer && underlying && underlying.number_flags != 0 && !(underlying.number_flags & .FLOAT);
-    truncate := negated && (integer_target || stars > 0 || function_pointer);
+    truncate := negated && (integer_target || stars > 0 || function_pointer || (underlying && underlying.pointer_to != null));
 
     append(*fragment, ifx truncate then "cast,trunc(" else "cast(");
 

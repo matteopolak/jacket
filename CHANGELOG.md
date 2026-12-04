@@ -94,6 +94,7 @@ Fuzzing and parser fixes.
 - `Bindings_Generator` applies a C cast in a macro to its operand before a following shift or sum.
 - `Bindings_Generator` binds a macro that casts an integer to a pointer type, such as `((void *)-1)`.
 - `Bindings_Generator` writes a builtin function such as `strlen` that clang gives a predefined `size_t`.
+- `Bindings_Generator` keeps all bits of a pointer typedef cast from a negative integer, such as `HWND_TOPMOST`.
 - `Bindings_Generator` binds a macro that follows `#ifndef` of its own name when it has a value, such as `S_IFMT`.
 - `Bindings_Generator` accepts warnings from headers read through `-include`.
 - `Bindings_Generator` binds a macro it reads only by value as an untyped integer when it fits, such as `SDL_WINDOWPOS_CENTERED`.

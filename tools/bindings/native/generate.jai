@@ -557,8 +557,8 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
         }
     }
 
-    // The member functions of a C++ record and the functions of a namespace are in the library too.
-    if parent && state.module.cplusplus && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
+    // The member functions of a C++ record and the functions of a namespace are in the library too, except a COM interface's, which are reached through its table.
+    if parent && state.module.cplusplus && !state.module.com_interfaces && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
 
     if parent return .RECURSE;
 
