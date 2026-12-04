@@ -377,7 +377,7 @@ def scan_text(path: str, text: str, name: str | None = None) -> list[Finding]:
     for start, body in array_literals(code):
         number = line_of(line_start, start)
         values = re.findall(r"0x[0-9a-fA-F]+|\d+", body[:64])
-        head = bytes(int(v, 0) & 255 for v in values[:4])
+        head = bytes((int(v, 16) if v[:2] in ("0x", "0X") else int(v, 10)) & 255 for v in values[:4])
         bad = head.startswith(SHEBANG_OR_EXE)
         add("byte-array", "high" if bad or whole else "medium", number, f"{body.count(',') + 1} elements" + (" with an executable header" if bad else ""))
     if len(text) > 1024 * 1024:

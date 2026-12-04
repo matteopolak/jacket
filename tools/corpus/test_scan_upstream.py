@@ -1,4 +1,3 @@
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -78,6 +77,11 @@ class Rules(unittest.TestCase):
         self.assertIn(("byte-array", "medium", "runtime"), hits(f"d :: {array};"))
         header = "u8.[0x7f, 0x45, 0x4c, 0x46, " + ", ".join(["1"] * 300) + "]"
         self.assertIn(("byte-array", "high", "runtime"), hits(f"d :: {header};"))
+
+    def test_byte_arrays_with_leading_zero_decimals_scan(self):
+        # `02` is a decimal literal; it must not stop the scan.
+        array = "u8.[02, 010, 0x7f, " + ", ".join(["1"] * 300) + "]"
+        self.assertIn(("byte-array", "medium", "runtime"), hits(f"d :: {array};"))
 
     def test_obfuscated_identifiers(self):
         self.assertIn("obfuscated-identifier", [h[0] for h in hits("_0x1f2e3d := 1;")])
