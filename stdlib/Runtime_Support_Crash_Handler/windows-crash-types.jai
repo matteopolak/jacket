@@ -11,9 +11,20 @@ symbols_initialized := false;
 CurrentProcess := cast(*void) -1;
 
 #if CPU == .ARM64 {
-    // The SDK's ARM64 context (912 bytes, 16-byte aligned), including `Fp`, `Sp` and `Pc`.
+    // The ARM64 context (912 bytes, 16-byte aligned) of `winnt.h`'s `ARM64_NT_CONTEXT`. Only the
+    // registers the handler reads are named; the vector registers and debug state are padding.
+    //
+    // Offsets: Fp 240, Lr 248, Sp 256, Pc 264.
     CONTEXT :: struct {
-        using members: Windows.CONTEXT #align 16;
+        using members: struct {
+            before_fp: [240] u8 #align 16 = ---; // ContextFlags, Cpsr, X0..X28
+            Fp: u64;
+            Lr: u64;
+            Sp: u64;
+            Pc: u64;
+        }
+
+        padding: [912 - size_of(type_of(members))] u8 = ---; // V0..V31, Fpcr, Fpsr, debug registers
     }
 } else {
     // The x64 context is 1232 bytes. Only the registers the handler reads are named; the rest of
