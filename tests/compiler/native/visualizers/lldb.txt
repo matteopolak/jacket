@@ -75,35 +75,35 @@
     runtime_size = 8
   }
   name = "Point"
-  parameters = count 0 {}
   specified_parameters = count 0 {}
+  status_flags = 0
+  nontextual_flags = 0
+  textual_flags = 0
+  alignment = 4
   members = count 2 {
     [0] = {
       name = "x"
       type = 0x… s32
       offset_in_bytes = 0
       flags = 0
-      notes = count 0 {}
       offset_into_constant_storage = -1
+      notes = count 0 {}
     }
     [1] = {
       name = "y"
       type = 0x… s32
       offset_in_bytes = 4
       flags = 0
-      notes = count 0 {}
       offset_into_constant_storage = -1
+      notes = count 0 {}
     }
   }
-  tagged_union_bindings = count 0 {}
-  status_flags = 0
-  nontextual_flags = 0
-  textual_flags = 0
-  alignment = 4
-  polymorph_source_struct = NULL
-  initializer = 0x…
-  constant_storage = count 0 {}
+  parameters = count 0 {}
   notes = count 0 {}
+  initializer = 0x…
+  polymorph_source_struct = NULL
+  constant_storage = count 0 {}
+  tagged_union_bindings = count 0 {}
 }
 (lldb) type category disable jai
 (lldb) frame variable text
