@@ -189,9 +189,9 @@ Dynamic_Font :: struct {
     character_range_low: int;
     character_range_high: int;
 
-    // What is drawn for characters the font lacks.
+    // What is drawn for characters the font lacks: by default the Unicode replacement character, U+FFFD.
     glyph_index_for_unknown_character: u32;
-    utf32_for_unknown_character: u32;
+    utf32_for_unknown_character: u32 = 0xfffd;
     // A font to take Latin characters from, always or only where this one has none.
     latin_font: *Dynamic_Font;
     use_other_font_for_latin_always: bool;
