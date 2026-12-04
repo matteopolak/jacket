@@ -481,7 +481,7 @@ gme_check_macro :: (declaration: *Declaration) {
 
     if !supported || !evaluated || !native_type {
         // A pointer constant such as `((void *) -1)` has no evaluated value to keep, but its cast spelling converts as it is.
-        if gme_pointer_cast_macro(literal.macro_value, declaration.name) {
+        if gme_pointer_cast_macro(literal.macro_value, declaration.name, gm_macro_probe_is_pointer) {
             declaration.macro_value_result = .KEEP;
             return;
         }
@@ -556,11 +556,13 @@ gme_check_macro :: (declaration: *Declaration) {
 }
 
 // Whether the macro converts to a cast to a pointer type, such as a failure marker or a signal handler constant.
-gme_pointer_cast_macro :: (value: Macro_Value, name: string) -> bool {
+// `pointer_typed` is whether the compiler read the macro as a pointer: a cast to a typedef of a pointer type, such as
+// `((__sighandler_t) 1)`, only shows it there.
+gme_pointer_cast_macro :: (value: Macro_Value, name: string, pointer_typed: bool) -> bool {
     text, converted, _ := gme_macro_text(value, null, name, false);
 
     defer free(text);
-    return converted && (begins_with(text, "cast(*") || begins_with(text, "cast,trunc(*"));
+    return converted && (begins_with(text, "cast(*") || begins_with(text, "cast,trunc(*") || (pointer_typed && (begins_with(text, "cast(") || begins_with(text, "cast,trunc("))));
 }
 
 // Keeps a macro as its evaluated value, with the native type the value was read as.

@@ -38,7 +38,12 @@ gm_macro_probe_input_valid :: (input: *GM_Sessions.Parse_Input) -> bool {
 
 // available=false preserves pending validation; supported=false with available
 // true describes an actual unrepresentable/unevaluable expression.
+// Whether the last macro evaluated has a pointer type, even when its value cannot be read, as a cast of a small
+// integer to a procedure type such as `SIG_IGN` does.
+gm_macro_probe_is_pointer: bool;
+
 gm_evaluate_macro_declaration :: (declaration: *Declaration) -> literal: *Literal, type: *CType, available: bool, supported: bool {
+    gm_macro_probe_is_pointer = false;
     generator := gm_active_generator();
     session := gm_current_session();
 
@@ -73,6 +78,8 @@ gm_evaluate_macro_declaration :: (declaration: *Declaration) -> literal: *Litera
         }
 
         native := clang_getCanonicalType(clang_getCursorType(cursor));
+
+        gm_macro_probe_is_pointer = native.kind == .Pointer;
         if !gm_probe_type_supported(native) return null, null, true, false;
 
         value := gm_native_literal(cursor, clang_getNullCursor(), false);

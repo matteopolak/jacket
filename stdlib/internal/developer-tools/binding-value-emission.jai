@@ -66,9 +66,13 @@ binding_append_token_cast :: (builder: *String_Builder, tokens: [] CXToken, star
     alias_found, alias := GM_Table.table_find(*generator.unwrapped_typedefs, identifier);
     if alias_found && alias known_type = true;
 
+    // The typedef the cast names, when it is written as a type of its own.
+    named_typedef: *Declaration;
+
     for declaration: generator.global_scope.members {
         if !declaration || (declaration.name != identifier && declaration.output_name != identifier) continue;
         if declaration.kind == .TYPEDEF || declaration.kind == .STRUCT || declaration.kind == .ENUM known_type = true;
+        if declaration.kind == .TYPEDEF && !(declaration.decl_flags & .OMIT_FROM_OUTPUT) named_typedef = declaration;
     }
 
     if !known_type return false, -1;
@@ -148,7 +152,13 @@ binding_append_token_cast :: (builder: *String_Builder, tokens: [] CXToken, star
         if !jai_model_type(*fragment, generator.type_def_ptr_void, null, 0, 0) return false, -1;
     } else {
         for 0..stars - 1 append(*fragment, "*");
-        if !jai_model_type(*fragment, type, null, 0, 0) return false, -1;
+
+        // A procedure type named by a typedef keeps its name, not the procedure type it stands for.
+        if named_typedef && !stars && writes_procedure_type(type) {
+            if !jai_named_type(*fragment, named_typedef, null, 0) return false, -1;
+        } else {
+            if !jai_model_type(*fragment, type, null, 0, 0) return false, -1;
+        }
     }
 
     append(*fragment, ") ");
