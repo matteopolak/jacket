@@ -39,12 +39,12 @@ class PortableDataContexts(unittest.TestCase):
         self.assertEqual(required, set(owned))
         library, fixtures = lint.profile_sources(owned, "windows")
         for name in (
-            "resource-wire/manifest.jai",
-            "resource-wire/tool-versions.jai",
-            "simple-package/module.jai",
-            "subtitles/module.jai",
+            "internal/resource-wire/tool-versions.jai",
+            "Windows_Resources/manifest.jai",
+            "Simple_Package/module.jai",
+            "Subtitles/module.jai",
         ):
-            self.assertIn(lint.ROOT / "stdlib/internal" / name, library)
+            self.assertIn(lint.ROOT / "stdlib" / name, library)
         self.assertIn(
             lint.ROOT / "stdlib/Windows_Resources/tests/discovery-windows.jai", fixtures
         )
@@ -73,7 +73,7 @@ class PortableDataContexts(unittest.TestCase):
             self.assertIn(source, fixtures)
 
     def test_failed_or_unreported_bodies_do_not_establish_coverage(self):
-        path = lint.ROOT / "stdlib/internal/resource-wire/manifest.jai"
+        path = lint.ROOT / "stdlib/Windows_Resources/manifest.jai"
         report = {"contexts": [{"complete": False, "visited_files": [str(path)]}]}
         self.assertFalse(lint.complete_checked_paths(report, {path}))
         report["contexts"][0]["complete"] = True

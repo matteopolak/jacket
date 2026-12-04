@@ -86,9 +86,12 @@ Csv_Error :: struct {
 }
 
 // A CSV document that arrives in pieces: `fill` puts the next piece in `buffer` and returns how
-// many bytes it wrote (0 at the end), or a non-empty string when the source failed. `Json_Source`
-// is the same type.
-Csv_Source :: Pieces.Byte_Source;
+// many bytes it wrote (0 at the end), or a non-empty string when the source failed. `data` is passed
+// back to `fill` as it was given.
+Csv_Source :: struct {
+    data: *void;
+    fill: #type (data: *void, buffer: [] u8) -> s64, string;
+}
 
 // The parser state every reader shares: the input window, the position, the header and the column
 // mapping. [Csv_Reader] wraps it; the fields are internal.
@@ -462,7 +465,6 @@ csv_write_record :: (out: *String_Builder, fields: [] string, options := Csv_Opt
 #import "Basic";
 #import "String";
 #import "Compiler";
-Pieces :: #import "internal/byte-source";
 Simd :: #import "Extensions/SIMD";
 Hash_Map :: #import "Extensions/Hash_Map";
 Memory :: #import "Memory";

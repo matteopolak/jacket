@@ -371,7 +371,7 @@ def stage_stdlib(scratch):
     shutil.copy(TESTS / "main.jai", toolchain / "apk-signing-test.jai")
     module = toolchain / "module.jai"
     text = module.read_text()
-    anchor = '#load "../../internal/android-toolchain/apk-signing-orchestration.jai";\n'
+    anchor = '#load "apk-signing-orchestration.jai";\n'
     if anchor not in text:
         raise RuntimeError(f"Android APK signing driven: {module} no longer loads the signing files after {anchor!r}")
     module.write_text(text.replace(anchor, anchor + '#load "apk-signing-test.jai";\n'))

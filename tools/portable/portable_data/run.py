@@ -16,13 +16,12 @@ from toolkit.repo import cargo_binary, jaifmt_path
 
 sources = [
     "stdlib/Ico_File", "stdlib/Simple_Package", "stdlib/Subtitles",
-    "stdlib/internal/resource-wire", "stdlib/internal/simple-package",
-    "stdlib/internal/subtitles",
+    "stdlib/internal/resource-wire",
     "stdlib/Windows_Resources", "stdlib/Ico_File/tests/resource.jai",
-    "stdlib/Icon", "stdlib/internal/icon-plugin",
+    "stdlib/Icon",
     "stdlib/Windows_Resources/tests/manifest.jai",
 ]
-windows_sources = ["stdlib/Windows_Resources", "stdlib/internal/windows-resources",
+windows_sources = ["stdlib/Windows_Resources",
                    "stdlib/Windows_Resources/tests/resource-windows.jai",
                    "stdlib/Windows_Resources/tests/manifest-windows.jai",
                    "stdlib/Windows_Resources/tests/console-windows.jai",

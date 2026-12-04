@@ -25,7 +25,7 @@ print("%\n", reduce_add(a));                       // 9
 
 ## Choosing code by CPU
 
-`cpu_features()` and `best_vector_tier()` detect the CPU. They live in `stdlib/internal/cpu` and are re-exported here.
+`cpu_features()` and `best_vector_tier()` detect the CPU.
 
 ```jai
 f := cpu_features();            // sse42, avx2, avx512, neon, sve

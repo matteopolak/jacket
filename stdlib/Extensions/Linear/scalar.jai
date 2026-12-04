@@ -16,7 +16,7 @@
 // assert(approx_equal(PI, 3.1415927, 1.0e-7) && approx_equal(cos(PI), -1, 1.0e-6));
 // assert(approx_equal(DPI, 3.141592653589793, 1.0e-15));
 // ```
-PI :: Impl.PI;
+PI :: Math.PI;
 DPI :: 3.14159265358979323846;
 
 // A full turn in radians: `2 * PI`. `DTAU` is the `float64` one.
@@ -25,7 +25,7 @@ DPI :: 3.14159265358979323846;
 // assert(approx_equal(TAU, 2 * PI, 1.0e-6) && DTAU == 2 * DPI);
 // assert(approx_equal(radians(360.0), TAU, 1.0e-6));
 // ```
-TAU :: Impl.TAU;
+TAU :: Math.TAU;
 DTAU :: 6.28318530717958647692;
 
 // A quarter turn in radians: `PI / 2`. `DHALF_PI` is the `float64` one.
@@ -56,7 +56,7 @@ DEPSILON :: 2.220446049250313080847263336181640625e-16;
 // assert(sin(0.0) == 0 && approx_equal(sin(HALF_PI), 1, 1.0e-7));
 // assert(sin(cast(float64) 0) == 0 && approx_equal(sin(DHALF_PI), 1, 1.0e-15));
 // ```
-sin :: Impl.sin;
+sin :: Math.sin;
 
 // The cosine of `x` radians.
 //
@@ -64,7 +64,7 @@ sin :: Impl.sin;
 // assert(cos(0.0) == 1 && approx_equal(cos(PI), -1, 1.0e-7));
 // assert(cos(cast(float64) 0) == 1 && approx_equal(cos(DPI), -1, 1.0e-15));
 // ```
-cos :: Impl.cos;
+cos :: Math.cos;
 
 // The tangent of `x` radians. Large near odd multiples of `HALF_PI`.
 //
@@ -72,7 +72,7 @@ cos :: Impl.cos;
 // assert(tan(0.0) == 0 && approx_equal(tan(PI / 4), 1, 1.0e-6));
 // assert(approx_equal(tan(DPI / 4), 1, 1.0e-15));
 // ```
-tan :: Impl.tan;
+tan :: Math.tan;
 
 // The angle in `[-HALF_PI, HALF_PI]` whose sine is `x`. An `x` outside `[-1, 1]` gives NaN.
 //
@@ -80,7 +80,7 @@ tan :: Impl.tan;
 // assert(approx_equal(asin(1.0), HALF_PI, 1.0e-6) && is_nan(asin(2.0)));
 // assert(approx_equal(asin(cast(float64) 1), DHALF_PI, 1.0e-12));
 // ```
-asin :: Impl.asin;
+asin :: Math.asin;
 
 // The angle in `[0, PI]` whose cosine is `x`. An `x` outside `[-1, 1]` gives NaN.
 //
@@ -88,7 +88,7 @@ asin :: Impl.asin;
 // assert(approx_equal(acos(-1.0), PI, 1.0e-6) && is_nan(acos(2.0)));
 // assert(approx_equal(acos(cast(float64) -1), DPI, 1.0e-12));
 // ```
-acos :: Impl.acos;
+acos :: Math.acos;
 
 // The angle in `(-HALF_PI, HALF_PI)` whose tangent is `x`.
 //
@@ -96,7 +96,7 @@ acos :: Impl.acos;
 // assert(approx_equal(atan(1.0), PI / 4, 1.0e-6));
 // assert(approx_equal(atan(cast(float64) 1), DPI / 4, 1.0e-12));
 // ```
-atan :: Impl.atan;
+atan :: Math.atan;
 
 // The angle of the point `(x, y)` from the positive X axis, in `[-PI, PI]`; note that `y` comes
 // first. The signs of both pick the quadrant, so `atan2(1, -1)` is three quarters of a half turn.
@@ -107,7 +107,7 @@ atan :: Impl.atan;
 // assert(atan2(0.0, 1.0) == 0);
 // assert(approx_equal(atan2(cast(float64) -1, cast(float64) 0), -DHALF_PI, 1.0e-12));
 // ```
-atan2 :: Impl.atan2;
+atan2 :: Math.atan2;
 
 // ---- Roots, powers and logarithms ----
 
@@ -117,7 +117,7 @@ atan2 :: Impl.atan2;
 // assert(sqrt(9.0) == 3 && is_nan(sqrt(-1.0)));
 // assert(sqrt(cast(float64) 2) == 1.4142135623730951);
 // ```
-sqrt :: Impl.sqrt;
+sqrt :: Math.sqrt;
 
 // `e` raised to `x`. The `float32` form computes in `float64` and rounds once.
 //
@@ -125,7 +125,7 @@ sqrt :: Impl.sqrt;
 // assert(exp(0.0) == 1 && approx_equal(exp(1.0), 2.7182817, 1.0e-6));
 // assert(approx_equal(exp(cast(float64) 1), 2.718281828459045, 1.0e-12));
 // ```
-exp :: Impl.exp;
+exp :: Math.exp;
 
 // The natural logarithm of `x`. Zero gives negative infinity and a negative `x` gives NaN.
 //
@@ -133,7 +133,7 @@ exp :: Impl.exp;
 // assert(log(1.0) == 0 && approx_equal(log(2.7182817), 1, 1.0e-6));
 // assert(approx_equal(log(cast(float64) 10), 2.302585092994046, 1.0e-12));
 // ```
-log :: Impl.log;
+log :: Math.log;
 
 // `x` raised to `power`. A whole `power` multiplies repeatedly, so `pow(x, 2)` is exactly `x * x`;
 // a negative `x` with a fractional `power` gives NaN.
@@ -143,7 +143,7 @@ log :: Impl.log;
 // assert(is_nan(pow(-8.0, 0.5)));
 // assert(approx_equal(pow(cast(float64) 2, cast(float64) 0.5), sqrt(cast(float64) 2), 1.0e-15));
 // ```
-pow :: Impl.pow;
+pow :: Math.pow;
 
 // ---- Rounding ----
 
@@ -153,7 +153,7 @@ pow :: Impl.pow;
 // assert(floor(1.8) == 1 && floor(-1.2) == -2);
 // assert(floor(cast(float64) -0.5) == -1);
 // ```
-floor :: Impl.floor;
+floor :: Math.floor;
 
 // The smallest whole number not below `x`: `ceil(-1.5)` is -1.
 //
@@ -161,7 +161,7 @@ floor :: Impl.floor;
 // assert(ceil(1.2) == 2 && ceil(-1.8) == -1);
 // assert(ceil(cast(float64) 0.5) == 1);
 // ```
-ceil :: Impl.ceil;
+ceil :: Math.ceil;
 
 // The whole number nearest `x`, halves away from zero: `round(2.5)` is 3 and `round(-2.5)` is -3.
 //
@@ -266,7 +266,7 @@ recip :: inline (x: float64) -> float64 {
 // n: s32 = -9;
 // assert(abs(n) == 9 && abs(cast(s32) -4) == 4 && abs(cast(s8) -3) == 3 && abs(cast(s16) 7) == 7);
 // ```
-abs :: Impl.abs;
+abs :: Math.abs;
 
 // An unsigned integer has no sign to drop, so `abs` of one stops the build with an explanation
 // instead of matching the `abs` above.
@@ -322,8 +322,6 @@ is_nan :: inline (x: $T) -> bool #modify {
 }
 
 #scope_module
-
-Impl :: #import "Math";
 
 number_scalar :: (T: Type, what: string) -> bool, string {
     if !type_is_numeric(T) return false, tprint("Linear: % needs a number, not %", what, T);
