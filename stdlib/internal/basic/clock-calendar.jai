@@ -148,7 +148,10 @@
         // Its error sentinel collides with the valid instant before the epoch.
         if seconds == -1 return .{};
 
-        return add_clock_words(timespec_to_apollo(.{ seconds, 0 }), milliseconds_to_apollo(ct.millisecond));
+        instant: Clock_Native.timespec;
+        instant.tv_sec = seconds;
+
+        return add_clock_words(timespec_to_apollo(instant), milliseconds_to_apollo(ct.millisecond));
     }
 }
 

@@ -31,10 +31,10 @@ off_t :: s64;
 
 #if ARCHITECTURE != .ARM && ARCHITECTURE != .X86 {
     size_t :: u64;
-}
-
-#if ARCHITECTURE != .ARM && ARCHITECTURE != .X86 {
     ssize_t :: s64;
+} else {
+    size_t :: u32;
+    ssize_t :: s32;
 }
 
 #if OS == .MACOS {
