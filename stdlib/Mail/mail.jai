@@ -113,8 +113,8 @@ mail_send :: (smtp: Mail_Server, msg: Mail_Message) -> bool {
     if !check(C.curl_easy_setopt(easy, .VERBOSE, cast(Native_Long) smtp.verbose_logging)) return false;
     if smtp.timeout_milliseconds > 0 && !check(C.curl_easy_setopt(easy, .TIMEOUT_MS, cast(Native_Long) smtp.timeout_milliseconds)) return false;
 
-    ssl := C.curl_usessl.NONE;
-    if smtp.enable_ssl ssl = .ALL;
+    ssl := C.CURLUSESSL_NONE;
+    if smtp.enable_ssl ssl = C.CURLUSESSL_ALL;
     if !check(C.curl_easy_setopt(easy, .USE_SSL, cast(Native_Long) ssl)) return false;
     if smtp.ssl_ca_bundle_path.count > 0 && !check(C.curl_easy_setopt(easy, .CAINFO, temp_c_string(smtp.ssl_ca_bundle_path))) return false;
 
