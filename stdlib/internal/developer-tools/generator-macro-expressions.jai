@@ -211,9 +211,20 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
         limit -= 1;
     }
 
+    // Token indexes where a parenthesis opened before a cast closes: a cast's operand takes in binary operators in Jai, so `(T) a << b` is written `(cast(T) a) << b`.
+    closes: [..] int;
+
+    defer array_free(closes);
+
     index := start;
     while index < limit {
         token := tokens[index];
+
+        while closes.count && index > closes[closes.count - 1] {
+            append(*builder, ")");
+            closes.count -= 1;
+        }
+
         if index > start && !token.adjacent append(*builder, " ");
 
         if token.kind == .Comment {
@@ -256,6 +267,12 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
                 if end + 1 < limit && tokens[end + 1].text == "&" return "", false, "prefix address-of after a cast";
 
                 text := builder_to_string(*fragment);
+                operand_end := gme_cast_operand_end(tokens, end + 1, limit);
+
+                if operand_end >= 0 && operand_end + 1 < limit {
+                    append(*builder, "(");
+                    array_add(*closes, operand_end);
+                }
 
                 append(*builder, text);
                 free(text);
@@ -297,6 +314,11 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
         index += 1;
     }
 
+    while closes.count {
+        append(*builder, ")");
+        closes.count -= 1;
+    }
+
     result := builder_to_string(*builder);
     if result == name && name.count > 0 {
         free(result);
@@ -314,6 +336,33 @@ gme_float32_literal :: (text: string) -> bool {
 
     last := text[text.count - 1];
     return last == #char "f" || last == #char "F";
+}
+
+// The index of the last token of the operand of a cast whose operand starts at `first`: a parenthesized group or one
+// name or literal. Returns -1 when the operand is anything else, such as a call or a prefix operator.
+gme_cast_operand_end :: (tokens: [] GME_Token, first: int, limit: int) -> int {
+    if first >= limit return -1;
+
+    if tokens[first].text == "(" {
+        depth := 0;
+
+        for index: first..limit - 1 {
+            if tokens[index].text == "(" depth += 1;
+            if tokens[index].text == ")" depth -= 1;
+            if depth == 0 return index;
+        }
+
+        return -1;
+    }
+
+    if tokens[first].kind != .Identifier && tokens[first].kind != .Literal return -1;
+
+    if first + 1 < limit {
+        next := tokens[first + 1].text;
+        if next == "(" || next == "[" || next == "." || next == "->" return -1;
+    }
+
+    return first;
 }
 
 gme_continuation :: (text: string) -> bool {
