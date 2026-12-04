@@ -1,4 +1,4 @@
-// Writes syntaxes/jai.tmLanguage.json (and the word lists of ../nvim/syntax/jai.vim). The grammar is written here, in JavaScript, so the
+// Writes syntaxes/jai.tmLanguage.json (and the word lists of ../nvim/syntax/jai.vim and ../emacs/jai-mode.el). The grammar is written here, in JavaScript, so the
 // identifier and keyword patterns are spelled once and shared by the rules that need them.
 //
 //   node scripts/build-grammar.ts           # regenerate
@@ -493,6 +493,31 @@ if (vimStart < 0 || vimStop < vimStart) {
 }
 const vimOut = vimText.slice(0, vimStart + vimBegin.length) + generated + vimText.slice(vimStop);
 
+// Emacs's major mode takes the word lists between the GENERATED markers of jai-mode.el.
+const elispPath = join(root, "..", "emacs", "jai-mode.el");
+const elispText = readFileSync(elispPath, "utf8");
+const elispList = (name: string, doc: string, list: string[]) =>
+  `(defconst ${name}\n  '(${list.map((w) => JSON.stringify(w)).join(" ")})\n  "${doc}")`;
+const elispGenerated = [
+  elispList("jai--control-words", "Control flow and statement keywords.", [...lexicon.words.conditional, ...lexicon.words.repeat, ...lexicon.words.statement]),
+  elispList("jai--declaration-words", "Keywords that start a type or procedure modifier.", lexicon.words.declaration),
+  elispList("jai--operator-words", "Operators written as words.", lexicon.words.operator),
+  elispList("jai--constant-words", "Literal constants.", [...lexicon.words.boolean, ...lexicon.words.constant]),
+  elispList("jai--variable-words", "Names the compiler gives to the implicit variables.", lexicon.words.variable),
+  elispList("jai--type-words", "Built-in types.", BUILTIN_TYPES),
+  elispList("jai--intrinsic-words", "Built-in procedures.", BUILTIN_FUNCTIONS),
+  elispList("jai--cast-flags", "Flags after `cast,` and `xx,`.", CAST_FLAGS),
+].join("\n\n");
+const elispBegin = ";; BEGIN GENERATED (editors/vscode/scripts/build-grammar.ts, from editors/lexicon.json)\n";
+const elispEnd = "\n;; END GENERATED";
+const elispStart = elispText.indexOf(elispBegin);
+const elispStop = elispText.indexOf(elispEnd);
+if (elispStart < 0 || elispStop < elispStart) {
+  console.error("emacs/jai-mode.el lost its GENERATED markers");
+  process.exit(1);
+}
+const elispOut = elispText.slice(0, elispStart + elispBegin.length) + elispGenerated + elispText.slice(elispStop);
+
 if (process.argv.includes("--check")) {
   let current = "";
   try {
@@ -510,8 +535,13 @@ if (process.argv.includes("--check")) {
     console.error("nvim/syntax/jai.vim's generated word lists are stale: run `node scripts/build-grammar.ts`");
     process.exit(1);
   }
+  if (elispText !== elispOut) {
+    console.error("emacs/jai-mode.el's generated word lists are stale: run `node scripts/build-grammar.ts`");
+    process.exit(1);
+  }
 } else {
   writeFileSync(output, text);
+  writeFileSync(elispPath, elispOut);
   writeFileSync(manifestPath, manifestOut);
   writeFileSync(vimPath, vimOut);
 }
