@@ -25,6 +25,8 @@ pub(crate) struct CheckFinding {
     /// The message with its unlocated notes and help lines, as the editor shows it.
     pub display: String,
     pub warning: bool,
+    /// A use of a declaration or parameter noted `@deprecated`: the editor strikes it through.
+    pub deprecated: bool,
     /// Notes that have a location.
     pub related: Vec<Related>,
     /// What can fix it, for the quick fixes.
@@ -344,6 +346,15 @@ impl Analysis {
             .collect()
     }
 
+    /// Where `file` uses something noted `@deprecated` (a name, a member, or a passed argument).
+    pub(crate) fn deprecated_uses(&mut self, file: FileId) -> Vec<(usize, usize)> {
+        self.check_findings_in(file)
+            .into_iter()
+            .filter(|f| f.deprecated)
+            .map(|f| (f.start, f.end))
+            .collect()
+    }
+
     /// The compile errors and warnings located in `path`, each at its own span when that is in
     /// the file, else at the first of its notes that is (a module procedure the file called).
     /// Errors come first, then warnings.
@@ -559,6 +570,7 @@ impl Analysis {
             message: base,
             display,
             warning,
+            deprecated: d.code == jaic::diagnostics::Code::DeprecatedUse,
             related,
             suggestions,
         })

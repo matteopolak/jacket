@@ -229,6 +229,22 @@ impl Session {
         .unwrap_or_default()
     }
 
+    /// Where the document uses something noted `@deprecated`, by span.
+    pub(crate) fn deprecated_uses(&self, uri: &DocumentUri) -> Vec<(Span, Span)> {
+        self.checked_decorations(uri, |a, f, shift| {
+            a.deprecated_uses(f)
+                .into_iter()
+                .filter_map(|(start, end)| {
+                    let (start, end) = shift.to_new_range(start, end)?;
+                    let span = Span::new(start, end);
+
+                    Some((span, span))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+    }
+
     /// Classes of the identifiers the check recorded in the document, by span.
     pub(crate) fn identifier_classes(&self, uri: &DocumentUri) -> Vec<(Span, IdeClass)> {
         let classes = self.recorded_identifier_classes(uri);

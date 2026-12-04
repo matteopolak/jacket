@@ -42,6 +42,8 @@ pub enum DiagnosticCode {
     Check,
     /// No program entry loads or imports the file, so it is not checked as part of one.
     NotInProgram,
+    /// A use of something noted `@deprecated`: the editor strikes it through (`DiagnosticTag::Deprecated`).
+    Deprecated,
     /// Code no path reaches: the editor fades it (`DiagnosticTag::Unnecessary`).
     Unreachable,
     /// A jailint rule, by name.
@@ -60,6 +62,7 @@ impl DiagnosticCode {
             Self::Limit => ("limit", "jaic"),
             Self::Check => ("check", "jaic"),
             Self::NotInProgram => ("not-in-program", "jaic"),
+            Self::Deprecated => ("deprecated-use", "jaic"),
             Self::Unreachable => ("unreachable", "jaic"),
             Self::Lint(rule) => (rule, "jailint"),
             Self::Config => ("config", "jacket"),
@@ -181,6 +184,9 @@ pub struct CompletionItem {
     pub filter_text: Option<String>,
     /// `insert_text` is a snippet, whatever the kind.
     pub snippet: bool,
+    /// The declaration or parameter carries `@deprecated`: the client strikes the item through
+    /// (`tags: [1]`, `CompletionItemTag.Deprecated`).
+    pub deprecated: bool,
     /// Accepting the item asks the client to show signature help (the cursor is inside the
     /// parentheses it inserted).
     pub trigger_signature_help: bool,
@@ -283,6 +289,8 @@ pub struct SemanticToken {
     pub readonly: bool,
     /// A procedure declared `#expand` (a macro).
     pub expand: bool,
+    /// A use of something noted `@deprecated`: the editor strikes it through.
+    pub deprecated: bool,
     /// Code in a Jai code block of a comment.
     pub documentation: bool,
 }

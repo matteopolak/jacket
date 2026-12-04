@@ -48,6 +48,8 @@ mod declaration_implementation;
 mod deferred_library_bodies;
 #[path = "definition_generated.rs"]
 mod definition_generated;
+#[path = "deprecated.rs"]
+mod deprecated;
 #[path = "diagnostics.rs"]
 mod diagnostics;
 #[path = "differential.rs"]
