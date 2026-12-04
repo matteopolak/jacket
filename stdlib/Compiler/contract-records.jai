@@ -412,7 +412,7 @@ Build_Options :: struct {
             NONE :: 0;
             ALL :: 1;
             MODULES_ONLY :: 2;
-        } = .ALL;
+        } = .MODULES_ONLY;
         emit_debug_info: enum u8 {
             NONE :: 0;
             DWARF :: 1;
