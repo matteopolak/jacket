@@ -9895,7 +9895,6 @@ link :: (unknown0: *u8, unknown1: *u8) -> s32 #c_call #foreign libc;
 lseek :: (unknown0: s32, unknown1: s64, unknown2: s32) -> s64 #c_call #foreign libc;
 pathconf :: (unknown0: *u8, unknown1: s32) -> s64 #c_call #foreign libc;
 pause :: () -> s32 #c_call #foreign libc;
-pipe :: (unknown0: *s32) -> s32 #c_call #foreign libc;
 read :: (unknown0: s32, unknown1: *void, __nbyte: u64) -> s64 #c_call #foreign libc;
 rmdir :: (unknown0: *u8) -> s32 #c_call #foreign libc;
 setgid :: (unknown0: gid_t) -> s32 #c_call #foreign libc;

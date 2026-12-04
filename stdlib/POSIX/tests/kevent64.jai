@@ -12,7 +12,7 @@ main :: () {
 
     ends: [2] s32;
 
-    assert(P.pipe(xx *ends) == 0, "pipe");
+    assert(P.pipe(*ends) == 0, "pipe");
 
     change: P.Kevent64;
     change.ident = cast(u64) ends[0];

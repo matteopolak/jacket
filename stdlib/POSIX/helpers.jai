@@ -1,6 +1,6 @@
 // Written by hand beside the generated declarations: `kevent64` with a filter and flags that are enums, so a
-// program writes `.filter = .READ` and `.flags = .ADD` instead of integers. The layout is the one of
-// `struct kevent64_s` in the SDK's `sys/event.h`.
+// program writes `.filter = .READ` and `.flags = .ADD` instead of integers (the layout is the one of
+// `struct kevent64_s` in the SDK's `sys/event.h`), and `pipe` with the array parameter the other systems have.
 
 #if OS == .MACOS {
     // What an event is about; the values are the `EVFILT_` constants.
@@ -52,6 +52,10 @@
     // Registers the `nchanges` events of `changelist` and waits for up to `nevents` of them into `eventlist`,
     // for at most `timeout`; returns how many were stored, or -1 and sets `errno`.
     kevent64 :: (kq: s32, changelist: *Kevent64, nchanges: s32, eventlist: *Kevent64, nevents: s32, flags: u32, timeout: *timespec) -> s32 #foreign libc;
+
+    // Creates a pipe: `fds[0]` is its read end and `fds[1]` its write end. The header writes the parameter as an
+    // array of two, which the other systems keep.
+    pipe :: (fds: *[2] s32) -> s32 #foreign libc;
 
     #scope_file
     libc :: #library,system "c"; @native(external)
