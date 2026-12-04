@@ -54,7 +54,7 @@ def apply(lines: list[str], edits: dict[int, str]) -> tuple[list[str], dict[str,
     lines = list(lines)
     for number in sorted(edits, reverse=True):
         at = number - 1
-        if at >= len(lines) or "//" in lines[at]:
+        if at >= len(lines) or lines[at].lstrip().startswith("//"):
             done["skipped"] += 1
             continue
         last = at - 1
