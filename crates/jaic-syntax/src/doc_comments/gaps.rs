@@ -1,11 +1,11 @@
 //! Which public declarations of a library have docs and an example, for `jaic -doc_gaps` and
 //! the check that no new public declaration of the standard library goes undocumented.
 //!
-//! Public means what an importer of the module can name: a procedure, struct, enum or alias at
-//! the top level of the module's files (the ones `#load`ed too) that is not under
-//! `#scope_file` or `#scope_module`. Docs are the ones the editor shows, so an alias of a
-//! documented declaration counts as documented (`docs::docs_site`). Fields, members, variables
-//! and plain constants are not listed.
+//! Public means what an importer of the module can name: a procedure, struct, enum, alias,
+//! `#type` alias, constant or variable at the top level of the module's files (the ones
+//! `#load`ed too) that is not under `#scope_file` or `#scope_module`. Docs are the ones the
+//! editor shows, so an alias of a documented declaration counts as documented
+//! (`docs::docs_site`). Fields and enum members are not listed.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -21,7 +21,8 @@ pub struct Entry {
     pub file: PathBuf,
     /// One-based.
     pub line: usize,
-    /// `module`, `procedure`, `struct`, `enum` or `alias`.
+    /// `module`, `procedure`, `struct`, `enum`, `alias`, `type` (a `#type`, array or pointer
+    /// type alias), `constant` or `variable`.
     pub kind: &'static str,
     /// Empty for a module.
     pub symbol: String,
@@ -46,10 +47,6 @@ fn has_example(docs: &str) -> bool {
 }
 
 fn kind_of(decl: &crate::ast::Decl) -> Option<&'static str> {
-    if decl.kind != DeclKind::Const {
-        return None;
-    }
-
     if ide_facts::alias_path(decl).is_some() {
         return Some("alias");
     }
@@ -58,7 +55,10 @@ fn kind_of(decl: &crate::ast::Decl) -> Option<&'static str> {
         DeclClass::Procedure => Some("procedure"),
         DeclClass::Struct => Some("struct"),
         DeclClass::Enum => Some("enum"),
-        _ => None,
+        DeclClass::TypeAlias => Some("type"),
+        DeclClass::Constant => Some("constant"),
+        DeclClass::Variable => Some("variable"),
+        DeclClass::Library => None,
     }
 }
 
@@ -75,7 +75,7 @@ fn declares_bodiless_procs(file: &crate::ast::File) -> bool {
     })
 }
 
-/// Every public procedure, struct, enum and alias of the library in `dir`, and the module
+/// Every public procedure, struct, enum, alias, type alias, constant and variable of the library in `dir`, and the module
 /// itself, with whether each has docs and an example. Sorted by file and line. Imports are found
 /// in the library, then `import_dirs`, then `stdlib`.
 pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
@@ -112,10 +112,13 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
 
     // A file that declares bodiless procedures mirrors a native API or the compiler's
     // built-ins: its types and procedures are documented elsewhere, and are not listed. So are
-    // the files it loads (a generated binding's per-platform parts).
+    // the files it loads (a generated binding's per-platform parts). A file whose first line
+    // says it is generated is a binding too: its constants and types mirror the headers.
     let mut bindings: BTreeSet<PathBuf> = parsed_files
         .iter()
-        .filter(|(_, _, parsed, _)| declares_bodiless_procs(&parsed.file))
+        .filter(|(_, text, parsed, _)| {
+            text.starts_with("// Generated") || declares_bodiless_procs(&parsed.file)
+        })
         .map(|(file, ..)| file.clone())
         .collect();
     let mut changed = true;
@@ -144,7 +147,7 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
             let TopLevelKind::Decl(decl) = item.kind else {
                 continue;
             };
-            let (Some(kind), Some(name)) = (kind_of(decl), decl.names.first()) else {
+            let (Some(kind), Some(first)) = (kind_of(decl), decl.names.first()) else {
                 continue;
             };
             let start = item.span.start as usize;
@@ -153,7 +156,8 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
                 continue;
             }
 
-            let (site, at) = docs::docs_site(&mut files, file.clone(), name.span.start as usize);
+            // `a, b := 1, 2;` is one statement with one comment: its names share the docs.
+            let (site, at) = docs::docs_site(&mut files, file.clone(), first.span.start as usize);
             let site_text = docs::Resolver::text(&mut files, &site);
             let doc = site_text.as_ref().and_then(|t| docs::declaration(t, at));
             let docs_line = site_text.as_ref().map_or(1, |t| {
@@ -161,15 +165,17 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
                     .map_or(1, |before| before.matches('\n').count() + 1)
             });
 
-            out.push(Entry {
-                file: file.clone(),
-                line: text[..start].matches('\n').count() + 1,
-                kind,
-                symbol: name.name.as_str().to_owned(),
-                documented: doc.is_some(),
-                example: doc.as_deref().is_some_and(has_example),
-                docs_at: (site, docs_line),
-            });
+            for name in &decl.names {
+                out.push(Entry {
+                    file: file.clone(),
+                    line: text[..start].matches('\n').count() + 1,
+                    kind,
+                    symbol: name.name.as_str().to_owned(),
+                    documented: doc.is_some(),
+                    example: doc.as_deref().is_some_and(has_example),
+                    docs_at: (site.clone(), docs_line),
+                });
+            }
         }
 
         if *file == module_file {
@@ -271,9 +277,44 @@ mod tests {
         assert!(module.contains(&("alias", "forwarded", true, false)));
         assert!(module.contains(&("alias", "missing", false, false)));
 
-        for hidden in ["hidden", "Hidden_Type", "private", "CONSTANT"] {
+        assert!(module.contains(&("constant", "CONSTANT", false, false)));
+
+        for hidden in ["hidden", "Hidden_Type", "private"] {
             assert!(module.iter().all(|r| r.1 != hidden), "{hidden} is listed");
         }
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn constants_variables_and_type_aliases_are_listed_with_their_docs() {
+        let dir = library(
+            "values",
+            &[(
+                "module.jai",
+                "// A module.\n\n// Largest count.\nLIMIT :: 3;\n\nBOUND :: 4;\n\n// Calls so far.\ncounter := 0;\n\nloose: int;\n\nfirst, second := 1, 2;\n\n// A handle.\nHandle :: #type *void;\n\nGrid :: [4] int;\n\nLib :: #library \"native\";\n\n#scope_file\n\nsecret :: 1;\n\nhidden_counter := 0;\n",
+            )],
+        );
+        let found = gaps(&dir, Path::new("/nowhere"), &[]);
+
+        assert_eq!(
+            rows(&found),
+            [
+                ("module", "", true, false),
+                ("constant", "LIMIT", true, false),
+                ("constant", "BOUND", false, false),
+                ("variable", "counter", true, false),
+                ("variable", "loose", false, false),
+                ("variable", "first", false, false),
+                ("variable", "second", false, false),
+                ("type", "Handle", true, false),
+                ("type", "Grid", false, false),
+            ]
+        );
+
+        let line = |symbol: &str| found.iter().find(|e| e.symbol == symbol).unwrap().docs_at.1;
+
+        assert_eq!((line("LIMIT"), line("counter"), line("Handle")), (4, 9, 16));
 
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -401,6 +442,33 @@ mod tests {
                 (
                     "native.jai",
                     "native_call :: (x: int) -> int #foreign lib;\nNative_Struct :: struct { x: int; }\n",
+                ),
+            ],
+        );
+        let found = gaps(&dir, Path::new("/nowhere"), &[]);
+
+        assert_eq!(
+            rows(&found),
+            [
+                ("module", "", true, false),
+                ("procedure", "wrapper", false, false)
+            ]
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_generated_file_is_a_binding_even_without_foreign_procedures() {
+        let dir = library(
+            "generated",
+            &[
+                (
+                    "module.jai",
+                    "// Wrapper.\n\n#load \"declarations.jai\";\nwrapper :: () {}\n",
+                ),
+                (
+                    "declarations.jai",
+                    "// Generated by Bindings_Generator.\n\nGL_ONE :: 1;\ncounter := 0;\nPoint :: struct { x: int; }\n",
                 ),
             ],
         );

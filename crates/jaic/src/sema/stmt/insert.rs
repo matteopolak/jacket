@@ -445,6 +445,20 @@ impl Compiler {
                 let id = *self.scope(holder).names.get(&original)?.last()?;
                 Some((holder, id))
             }) else {
+                if let Some(at) = at {
+                    let iterator = self.proc(frame.proc);
+                    let (name, header) = (iterator.name, iterator.lit.header.span);
+
+                    return Err(Box::new(
+                        Diagnostic::new(
+                            Code::UnknownIdentifier,
+                            at,
+                            format!("the iterator declares no `{original}` for `{alias}` to name"),
+                        )
+                        .with_note(header, format!("`{name}` is declared here")),
+                    ));
+                }
+
                 continue;
             };
             let kind = self.entity(id).kind.clone();

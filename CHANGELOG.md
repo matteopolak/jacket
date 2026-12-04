@@ -51,6 +51,7 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - Check compares types only for C++ (mangled) foreign names; a renamed binding to a plain C name passes.
 - TYPECHECKED gives a type to assignments, struct literal fields, module-qualified callees and `size_of` arguments.
 - TYPECHECKED no longer lists the untaken branch of an `#if` among a body's subexpressions.
+- A `for` loop that names an `it` or `it_index` its custom iterator does not declare is reported at the name.
 
 #### Standard library
 

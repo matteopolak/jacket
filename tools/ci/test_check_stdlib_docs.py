@@ -5,12 +5,13 @@ import check_stdlib_docs as docs
 
 ROOT = Path("/repo")
 OUTPUT = (
-    "/repo/stdlib/M/module.jai\t1\tmodule\t\t0\t0\n"
-    "/repo/stdlib/M/module.jai\t5\tprocedure\tf\t1\t0\n"
-    "/repo/stdlib/M/module.jai\t9\tstruct\tS\t0\t0\n"
-    "/repo/stdlib/Big/module.jai\t3\tprocedure\tg\t0\t0\n"
-    "/repo/stdlib/Big/module.jai\t7\talias\th\t0\t0\n"
-    "/repo/stdlib/Big/module.jai\t8\talias\ti\t1\t1\n"
+    "/repo/stdlib/M/module.jai\t1\tmodule\t\t0\t0\t/repo/stdlib/M/module.jai\t1\n"
+    "/repo/stdlib/M/module.jai\t5\tprocedure\tf\t1\t0\t/repo/stdlib/M/module.jai\t5\n"
+    "/repo/stdlib/M/module.jai\t9\tstruct\tS\t0\t0\t/repo/stdlib/M/module.jai\t9\n"
+    "/repo/stdlib/M/module.jai\t12\tconstant\tLIMIT\t0\t0\t/repo/stdlib/M/module.jai\t12\n"
+    "/repo/stdlib/Big/module.jai\t3\tprocedure\tg\t0\t0\t/repo/stdlib/Big/module.jai\t3\n"
+    "/repo/stdlib/Big/module.jai\t7\talias\th\t0\t0\t/repo/stdlib/Big/module.jai\t7\n"
+    "/repo/stdlib/Big/module.jai\t8\talias\ti\t1\t1\t/repo/stdlib/Impl/module.jai\t2\n"
 )
 
 
@@ -28,8 +29,13 @@ class Records(unittest.TestCase):
         self.assertEqual(
             first,
             {"file": "stdlib/M/module.jai", "line": 5, "kind": "procedure", "symbol": "f",
-             "documented": True, "example": False},
+             "documented": True, "example": False,
+             "docs_file": "stdlib/M/module.jai", "docs_line": 5},
         )
+
+    def test_an_alias_names_the_file_and_line_that_hold_its_docs(self):
+        alias = docs.parse(OUTPUT, ROOT)[-1]
+        self.assertEqual((alias["docs_file"], alias["docs_line"]), ("stdlib/Impl/module.jai", 2))
 
     def test_undocumented_names_the_module_and_its_symbols(self):
         self.assertEqual(
@@ -37,13 +43,18 @@ class Records(unittest.TestCase):
             {"M", "M.S", "Big.g", "Big.h"},
         )
 
+    def test_constants_variables_and_type_aliases_are_reported_but_not_required(self):
+        self.assertNotIn("M.LIMIT", docs.undocumented(rows()))
+        text = docs.report(rows(), examples=False, top=None, only="M")
+        self.assertIn("stdlib/M/module.jai:12  constant LIMIT  no docs", text)
+
 
 class Report(unittest.TestCase):
     def test_the_worst_module_comes_first(self):
         lines = docs.report(rows(), examples=False, top=None, only=None).splitlines()
-        self.assertTrue(lines[0].lstrip().startswith("2  Big"), lines)
-        self.assertTrue(lines[1].lstrip().startswith("2  M"), lines)
-        self.assertEqual(lines[-1], "4 gaps in 2 modules")
+        self.assertTrue(lines[0].lstrip().startswith("3  M"), lines)
+        self.assertTrue(lines[1].lstrip().startswith("2  Big"), lines)
+        self.assertEqual(lines[-1], "5 gaps in 2 modules")
 
     def test_examples_count_documented_items_without_one(self):
         text = docs.report(rows(), examples=True, top=1, only=None)
