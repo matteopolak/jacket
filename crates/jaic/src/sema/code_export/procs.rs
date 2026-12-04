@@ -73,7 +73,13 @@ impl Exporter<'_> {
             body.span,
         );
 
-        rec.ptr("block", block).ptr("header", header_id);
+        let modified = proc
+            .zip(self.c.as_deref())
+            .is_some_and(|(p, c)| c.meta.export.modified.contains(&p));
+
+        rec.ptr("block", block)
+            .ptr("header", header_id)
+            .int("body_flags", i64::from(modified));
         let body_id = self.add(rec);
 
         if let (Some(p), Some(c)) = (proc, self.c.as_deref_mut()) {

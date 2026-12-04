@@ -84,6 +84,7 @@ impl Compiler {
         );
 
         self.pr.procs[p.0 as usize].lit = Arc::new(lit);
+        self.meta.export.modified.insert(p);
 
         if self.proc(p).body_state == procs::BodyState::Done {
             self.meta.export.relower.push(p);

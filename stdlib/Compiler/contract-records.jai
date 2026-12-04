@@ -1106,6 +1106,13 @@ Code_Procedure_Body :: struct {
     using #as base: Code_Node;
     header: *Code_Procedure_Header;
     block: *Code_Block;
+    body_flags: Procedure_Body_Flags;
+}
+
+// Properties of a procedure body.
+Procedure_Body_Flags :: enum_flags u32 {
+    // `compiler_modify_procedure` has already replaced the statements of this body.
+    ALREADY_MODIFIED :: 0x1;
 }
 
 // A struct. `block` holds the members, `arguments_block` the parameters of a polymorphic struct,
