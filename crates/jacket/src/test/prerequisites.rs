@@ -122,7 +122,7 @@ const SETUPS: [Setup; 8] = [
         mentions: &[],
         below: Some("Debug"),
         under: Under::Checkout,
-        outputs: &["stdlib/internal/developer-tools/debug-native/libdeveloper_tools_debug.*"],
+        outputs: &["stdlib/Debug/debug-native/libdeveloper_tools_debug.*"],
     },
 ];
 

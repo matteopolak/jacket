@@ -23,7 +23,7 @@ def main():
     sdk = mingw_prefix()
     gcc = sdk / "bin/x86_64-w64-mingw32-gcc"
     llvm = build_developer_bindings.llvm_prefix()
-    source = ROOT / "stdlib/internal/developer-tools/debug-native/runtime-windows.c"
+    source = ROOT / "stdlib/Debug/debug-native/runtime-windows.c"
     dll = output_dir("developer_tools_debug.dll")
     import_library = output_dir("libdeveloper_tools_debug.dll.a")
     run([gcc, "-std=c11", "-O2", "-fno-omit-frame-pointer", "-Wall", "-Wextra", "-Werror", "-shared",

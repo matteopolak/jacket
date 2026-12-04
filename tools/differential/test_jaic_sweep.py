@@ -29,7 +29,7 @@ class NativeLibsTests(unittest.TestCase):
         # builds of the examples cannot link.
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            helper = root / "stdlib/internal/developer-tools/debug-native/developer_tools_debug.dll"
+            helper = root / "stdlib/Debug/debug-native/developer_tools_debug.dll"
             helper.parent.mkdir(parents=True)
             helper.touch()
             built = []

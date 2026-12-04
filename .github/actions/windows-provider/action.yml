@@ -19,7 +19,7 @@ runs:
         python -u tools/developer_checks/build_developer_debug.py
         cygpath -w "$PWD/stdlib/internal/runtime/crash-native" >> "$GITHUB_PATH"
         # Native programs load the Debug helper by name: Windows must find its DLL.
-        cygpath -w "$PWD/stdlib/internal/developer-tools/debug-native" >> "$GITHUB_PATH"
+        cygpath -w "$PWD/stdlib/Debug/debug-native" >> "$GITHUB_PATH"
     - name: Load the provider from a C program
       shell: bash
       env:

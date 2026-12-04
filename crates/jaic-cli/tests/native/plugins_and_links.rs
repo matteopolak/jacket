@@ -204,7 +204,7 @@ fn optimized_sub_recurrence_matches_the_interpreter() {
 /// `tools/developer_checks/build_developer_debug.py` when it is missing; the error says why it
 /// could not be built (no Python or C compiler).
 fn ensure_debug_helper() -> Result<(), String> {
-    let folder = repo_root().join("stdlib/internal/developer-tools/debug-native");
+    let folder = repo_root().join("stdlib/Debug/debug-native");
 
     if ["dylib", "so", "a"].iter().any(|ext| {
         folder
