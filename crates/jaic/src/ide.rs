@@ -27,6 +27,8 @@ mod recorder;
 mod replace;
 pub use self::replace::Refused;
 mod recording;
+mod references_out;
+pub use self::references_out::{StdlibReference, references_json_lines};
 mod sketch;
 mod span_index;
 pub use self::span_index::Found;

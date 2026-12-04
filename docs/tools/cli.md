@@ -19,6 +19,7 @@ Every option is in the [reference](../reference/tools.md#compiling). These behav
 
 - `-check` and `-interp` can't be combined. With either one, build-only options (`-exe`, `-o`, `-sanitize`, ...) are accepted and ignored, so one command line can build, check or interpret.
 - `-deps` and `-deps_file` list the source files a compile read. CI uses `-deps` to pick jobs ([CI job selection](ci-job-selection.md)). `jacket test` records the lists its own compiles read with `-deps_file` ([jacket test](jacket-test.md#dependency-store)). `-deps_file` writes the file whole or not at all, so a failed compile writes none.
+- `-emit_references <file>` (with `-check`) lists the standard library declarations the program's own files use, from what the compile resolved: one JSON line per use with `module`, `name` (`Owner.member` for a field or enum value), `kind`, `declared` (`file` relative to the library, `line`) and `used` (`file`, `line`, `column`). An overloaded call names the overload it chose. Like `-deps_file`, the file is written whole or not at all. Example: `{"module":"Basic","name":"print","kind":"procedure","declared":{"file":"Basic/module.jai","line":120},"used":{"file":"/src/main.jai","line":4,"column":5}}`.
 - `-profile`, `-profile_ops` and `-coverage` (with `-interp`) count what the interpreter runs ([coverage](coverage.md)).
 - `-dev_*` flags study the compiler itself and may change at any time.
 - A build flavor (`-od`, `-o`, `-very_debug`) overrides a build metaprogram's optimization level. Don't combine it with `-O0` to `-O3`.

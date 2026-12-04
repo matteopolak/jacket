@@ -84,6 +84,8 @@ pub struct IdeFacts {
     pub(super) under: HashSet<PathBuf>,
     /// Whether in-memory sources are recorded.
     pub(super) virtual_root: bool,
+    /// Record every file on disk except those under this folder (`IdeFacts::outside`).
+    pub(super) outside: Option<PathBuf>,
     /// Files recorded wherever they are: the open documents, as `FileSystem::canonical` keys.
     pub(super) files: Vec<PathBuf>,
     /// The tree of each open document, parsed for this compile alone: what
@@ -1176,6 +1178,15 @@ impl IdeFacts {
         }
 
         facts
+    }
+
+    /// Creates empty facts that record every source file on disk except those under `folder`
+    /// (the standard library, for the references a program makes to it).
+    pub fn outside(folder: impl Into<PathBuf>) -> Self {
+        Self {
+            outside: Some(folder.into()),
+            ..Self::default()
+        }
     }
 }
 

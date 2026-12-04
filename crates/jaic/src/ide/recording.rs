@@ -186,6 +186,10 @@ impl Compiler {
                 // `starts_with(root)` holds exactly when `root` is one of the ancestors.
                 let under = |p: &Path| p.ancestors().any(|a| ide.under.contains(a));
 
+                if let Some(folder) = &ide.outside {
+                    return !path.starts_with(folder) && !key.starts_with(folder);
+                }
+
                 under(path) || under(&key) || ide.files.contains(&key)
             }
         }
