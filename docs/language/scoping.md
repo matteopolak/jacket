@@ -57,6 +57,6 @@ A constant, procedure or type declared in a body is visible only below its decla
 
 - Visibility is `declare_stmt` in `sema/modules.rs` (`file_private`, `target_scope`). Lookup is `sema/scope.rs` (`Found::Using`, `module_lookup`). See [modules and imports](modules-and-imports.md).
 - Conditional expansion is `expand_pending` and `expand_plain_ifs`. Keep `plain_condition` free of calls so the early pass can't run code too soon.
-- `OS` and `CPU` come from `Options::os` and `cpu`. `jaic -check -os linux|windows|macos` overrides the OS.
+- `OS` and `CPU` come from `Options::os` and `cpu`. `jaic -check -os linux|windows|macos|wasm|android` overrides the OS.
 - Deferred generic headers store their instantiation span on the parameter scope. `note_use_before_declaration` in `sema/calls/lenient.rs` follows scope boundaries: struct bodies stop the enclosing statement-order check, and parameter scopes substitute their instantiation site.
 - Change these rules together with the local struct tests in `use_before_declaration.rs`, and keep lexical lookup and runtime-capture checks intact.

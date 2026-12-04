@@ -257,8 +257,9 @@ impl Workspaces {
             WorkspaceNumber::OsTarget => {
                 s.os = Some(match member(option, raw, OsTag::from_raw)? {
                     OsTag::Windows => TargetOs::Windows,
-                    OsTag::Linux => TargetOs::Linux,
                     OsTag::MacOS => TargetOs::MacOS,
+                    OsTag::Linux => TargetOs::Linux,
+                    OsTag::Android => TargetOs::Android,
                     OsTag::Wasm => TargetOs::Wasm,
                     OsTag::None => TargetOs::None,
                 });

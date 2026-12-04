@@ -10,6 +10,8 @@ pub enum TargetOs {
     Linux,
     MacOS,
     Wasm,
+    /// Android on a 64-bit CPU: Linux with Bionic (`Operating_System_Tag.ANDROID`).
+    Android,
     /// No operating system: a freestanding program with no libc and no system entry point
     /// (`Operating_System_Tag.NONE`).
     None,
@@ -33,9 +35,9 @@ pub enum TargetCpu {
 }
 
 /// The names `-os` accepts.
-pub const OS_NAMES: [&str; 5] = ["linux", "windows", "macos", "wasm", "none"];
+pub const OS_NAMES: [&str; 6] = ["linux", "windows", "macos", "wasm", "android", "none"];
 
-/// The OS named `name` (`linux`, `windows`, `macos`, `wasm` or `none`), or `None` for any other
+/// The OS named `name` (`linux`, `windows`, `macos`, `wasm`, `android` or `none`), or `None` for any other
 /// name.
 pub fn parse_os(name: &str) -> Option<TargetOs> {
     match name {
@@ -43,6 +45,7 @@ pub fn parse_os(name: &str) -> Option<TargetOs> {
         "windows" => Some(TargetOs::Windows),
         "macos" => Some(TargetOs::MacOS),
         "wasm" => Some(TargetOs::Wasm),
+        "android" => Some(TargetOs::Android),
         "none" => Some(TargetOs::None),
         _ => None,
     }
@@ -70,6 +73,7 @@ pub fn os_name(os: TargetOs) -> &'static str {
         TargetOs::Linux => "linux",
         TargetOs::MacOS => "macos",
         TargetOs::Wasm => "wasm",
+        TargetOs::Android => "android",
         TargetOs::None => "none",
     }
 }
@@ -96,6 +100,7 @@ pub fn os_member(os: TargetOs) -> &'static str {
         TargetOs::Linux => "LINUX",
         TargetOs::MacOS => "MACOS",
         TargetOs::Wasm => "WASM",
+        TargetOs::Android => "ANDROID",
         TargetOs::None => "NONE",
     }
 }
@@ -140,6 +145,8 @@ pub enum TargetAbi {
     Gnu,
     /// Linux with musl.
     Musl,
+    /// Android with Bionic.
+    Android,
     /// macOS (Mach-O, Apple's frame-record and linker conventions).
     Apple,
     /// A WebAssembly System Interface command.
@@ -209,6 +216,7 @@ impl Target {
             TargetOs::Linux => TargetAbi::Gnu,
             TargetOs::MacOS => TargetAbi::Apple,
             TargetOs::Wasm => TargetAbi::Wasi,
+            TargetOs::Android => TargetAbi::Android,
             TargetOs::None => TargetAbi::Unknown,
         };
 
@@ -370,6 +378,15 @@ impl Target {
             .any(|p| p.starts_with("darwin") || p.starts_with("macos") || *p == "apple")
         {
             (TargetOs::MacOS, TargetAbi::Apple)
+        } else if parts.contains(&"linux") && parts.iter().any(|p| p.starts_with("android")) {
+            // `aarch64-linux-android21`: Android is 64-bit here.
+            if !matches!(cpu, TargetCpu::X64 | TargetCpu::Arm64) {
+                return Err(format!(
+                    "unsupported target CPU in `{triple}`: Android is built for x86_64 and aarch64"
+                ));
+            }
+
+            (TargetOs::Android, TargetAbi::Android)
         } else if parts.contains(&"linux") {
             let abi = if gnu {
                 TargetAbi::Gnu
@@ -574,6 +591,7 @@ impl std::fmt::Display for Target {
             (TargetOs::Linux, TargetAbi::Gnu) => "unknown-linux-gnu",
             (TargetOs::Linux, TargetAbi::Musl) => "unknown-linux-musl",
             (TargetOs::Linux, _) => "unknown-linux",
+            (TargetOs::Android, _) => "unknown-linux-android21",
             (TargetOs::None, _) => "none-elf",
             (TargetOs::Wasm, _) => unreachable!("a wasm OS has a wasm CPU"),
         };
@@ -626,6 +644,7 @@ impl Selection {
                 host_os == TargetOs::Windows,
             ))),
             _ if !native => Ok(None),
+            TargetOs::Android => Err("building for Android is not supported yet: -os android only checks programs".into()),
             TargetOs::Wasm => Ok(Some(Target::wasi())),
             _ => Err("native cross-compilation is only supported for -os windows and -os wasm; pass -target <triple> for others".into()),
         }
@@ -696,6 +715,38 @@ pub fn select_os_cpu(options: &mut Options, os: Option<TargetOs>, cpu: Option<Ta
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn android_is_an_os_of_the_64_bit_cpus() {
+        assert_eq!(parse_os("android"), Some(TargetOs::Android));
+        assert_eq!(os_member(TargetOs::Android), "ANDROID");
+        assert!(OS_NAMES.contains(&"android"));
+
+        for (triple, cpu) in [
+            ("aarch64-linux-android21", TargetCpu::Arm64),
+            ("x86_64-linux-android21", TargetCpu::X64),
+        ] {
+            let target = Target::parse(triple).unwrap();
+
+            assert_eq!((target.os, target.cpu), (TargetOs::Android, cpu));
+            assert_eq!(target.data_layout().pointer_size, 8);
+            assert_eq!(target.data_layout().c.long, 8);
+        }
+
+        assert!(Target::parse("armv7-linux-androideabi").is_err());
+
+        let mut options = Options::host();
+
+        select_os_cpu(
+            &mut options,
+            Some(TargetOs::Android),
+            Some(TargetCpu::Arm64),
+        );
+        assert_eq!(
+            (options.os, options.cpu),
+            (TargetOs::Android, TargetCpu::Arm64)
+        );
+    }
 
     #[test]
     fn effective_mode_targets_match_host_and_cross_defaults() {

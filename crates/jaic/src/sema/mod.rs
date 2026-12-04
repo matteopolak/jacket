@@ -365,7 +365,7 @@ pub struct Options {
 }
 
 /// The C `long double` of a target, when wider than `float64`: x87 extended on x86-64 System V
-/// and MinGW (`windows_gnu`), binary128 on Linux and bare-metal `AArch64` and wasm32, plain `double` on Apple
+/// and MinGW (`windows_gnu`), binary128 on Linux and bare-metal `AArch64`, wasm32 and Android (both CPUs), plain `double` on Apple
 /// arm64 and with the Microsoft toolchain.
 pub fn long_double_for(
     os: TargetOs,
@@ -378,6 +378,7 @@ pub fn long_double_for(
         (TargetOs::Windows, TargetCpu::X64) if windows_gnu => Some(WideFloat::X87),
         (TargetOs::Windows, _) => None,
         (TargetOs::MacOS, TargetCpu::Arm64) => None,
+        (TargetOs::Android, TargetCpu::X64 | TargetCpu::Arm64) => Some(WideFloat::Binary128),
         (_, TargetCpu::X64) => Some(WideFloat::X87),
         (TargetOs::Linux | TargetOs::None, TargetCpu::Arm64)
         | (_, TargetCpu::Wasm | TargetCpu::S390x) => Some(WideFloat::Binary128),
@@ -410,6 +411,15 @@ mod long_double_tests {
         assert_eq!(long_double_for(MacOS, Arm64, false), None);
         assert_eq!(long_double_for(Windows, Arm64, false), None);
         assert_eq!(long_double_for(Windows, Arm64, true), None);
+        // Android's long double is binary128 on both of its 64-bit CPUs, x86-64 included.
+        assert_eq!(
+            long_double_for(TargetOs::Android, X64, false),
+            Some(WideFloat::Binary128)
+        );
+        assert_eq!(
+            long_double_for(TargetOs::Android, Arm64, false),
+            Some(WideFloat::Binary128)
+        );
         // aarch64-none-elf follows the generic AAPCS64.
         assert_eq!(
             long_double_for(TargetOs::None, Arm64, false),
