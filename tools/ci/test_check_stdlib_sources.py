@@ -14,6 +14,16 @@ class KeyTests(unittest.TestCase):
             problems = check.unknown_keys(files, {"code-1"}, root)
             self.assertEqual(problems, [f"{Path('stdlib/M/module.jai')}:2: `code-99` has no heading in docs/sources"])
 
+    def test_a_location_that_does_not_fit_its_key_is_reported(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            known = {"code-1", "jblow-streams-4", "hn-2"}
+            line = "// Sources: [@code-1, 12], [@jblow-streams-4, a.jai:2], [@hn-2, 12], [@hn-2], [@jblow-streams-4, 0:41:07]\n"
+            problems = check.unknown_keys({root / "m.jai": line + "f :: () {}\n"}, known, root)
+            self.assertEqual(len(problems), 2)
+            self.assertIn("`[@code-1, 12]`", problems[0])
+            self.assertIn("`[@jblow-streams-4, a.jai:2]`", problems[1])
+
     def test_text_that_is_not_a_sources_comment_is_ignored(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "m.jai"
