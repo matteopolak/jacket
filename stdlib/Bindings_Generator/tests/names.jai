@@ -165,11 +165,18 @@ check_enum_compute :: () {
     BG.compute_enum_names(*enumeration, already_stripped = true);
     assert(red.output_name == "PRE_A" && green.output_name == "PRE_B");
 
+    // A value that is nothing but the shared prefix becomes `_`.
     red.output_name = "Same";
-    green.output_name = "Same";
+    green.output_name = "SameX";
     options.enum_prefix_delimiter = "";
     BG.compute_enum_names(*enumeration);
-    assert(red.output_name == "_" && green.output_name == "_");
+    assert(red.output_name == "_" && green.output_name == "X");
+
+    // Values that would end up with one name keep their C names instead.
+    red.output_name = "Same";
+    green.output_name = "Same";
+    BG.compute_enum_names(*enumeration);
+    assert(red.output_name == "Same" && green.output_name == "Same");
 
     red.output_name = "NoPrefixA";
     green.output_name = "NoPrefixB";

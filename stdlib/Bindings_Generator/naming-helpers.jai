@@ -82,6 +82,12 @@ compute_enum_names :: (_enum: *Enum, already_stripped := false) {
     for value: _enum.enumerates {
         array_add(*originals, value.output_name);
 
+        // An omitted value takes no part in the prefix, so its name may be shorter than the prefix.
+        if value.decl_flags & .OMIT_FROM_OUTPUT {
+            array_add(*stripped, value.output_name);
+            continue;
+        }
+
         result := generator_name_drop(value.output_name, prefix.count);
 
         // With `c_enum_integers` a value is a constant at file scope, where its leading `_` keeps it apart from a
