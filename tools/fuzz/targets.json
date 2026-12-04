@@ -203,9 +203,6 @@
   "stb_vorbis": {
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },
-  "telemetry3": {
-    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
-  },
   "xxHash": {
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },

@@ -77,7 +77,6 @@ PARAMETERS = {
     // The sample count of new contexts.
     DEFAULT_MSAA: s32 = 4
 )();''',
-    'telemetry3': '#module_parameters(ENABLED := false)();',
 }
 CXX_RUNTIME = f'''#if OS == .MACOS {{ link_cpp :: #library,system,link_always "c++"; {EXTERNAL} }}
 else #if OS == .LINUX {{ link_stdcxx :: #library,system,link_always "stdc++"; {EXTERNAL} }}'''
