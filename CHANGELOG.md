@@ -20,6 +20,10 @@ Editors mark every place an error points to, docs code is coloured by what each 
 | `xxHash` `native_XXH32`, `native_XXH64` | `XXH32`, `XXH64`, as the header names them |
 | `stb_image_resize` `flags` arguments take an enum | they take `s32`, as in the header |
 | `lz4` binds the v1.9 headers | it binds v1.10.0, the version the release ships |
+| `GL` `GLsync` is `u64` | a pointer, as in the header |
+| `Windows` `BOOL` is an enum, `DWORD` arguments are `s32` | `BOOL` is `s32` and `DWORD` arguments are `u32`, as in the headers |
+| `ImGui` hand-written declarations and names | generated from `imgui.h`, with `Cond`, `WindowFlags` and the other enums named without the `ImGui` prefix |
+| `POSIX` macOS declarations hand-picked | generated from SDK headers; `sigaction_t` has no `sa_sigaction` |
 
 - Removed the `Generate_C_Header`, `Minimal_Metaprogram`, `Performance_Report`, `Rewrite`, `SIMD` (not `Extensions/SIMD`), `nvtt` and `pl_mpeg` modules.
 
@@ -73,7 +77,40 @@ Fuzzing and parser fixes.
 - `lz4`, `xxHash`, the stb modules, `meshoptimizer`, `MojoShader` and `freetype` are generated from the headers the release builds.
 - `d3d11`, `d3d12` and `dxgi` are generated from the MinGW-w64 headers; a function returning a record takes a result pointer.
 - `Vulkan` and `Curl` are generated from the Khronos and curl headers the release pins.
+- `d3d_compiler`, `SDL` and `X11` are generated from their headers; SDL and X11 enum values keep their C names.
+- `ImGui` is generated from `imgui.h`, with its C++ symbols bound by mangled name.
+- `nvidia_aftermath` is generated from the Aftermath SDK headers, and now loads on Linux, with the Vulkan entry points.
+- `Bindings_Generator` skips a declaration it cannot write and says which, instead of dropping the rest of the file.
+- `Bindings_Generator` writes a `const char *` string default and keeps static members out of a record's fields.
+- `Bindings_Generator` writes the octal and `\a`-style escapes of a C string macro the way Jai spells them.
+- `Bindings_Generator` writes a whole-number float constant with a fraction before its exponent.
+- `Bindings_Generator` keeps the leading underscore of an enum value under `c_enum_integers`, so a macro naming it is not declared twice.
+- `Bindings_Generator` writes a constant once when an enum value and a macro share its name, under `c_enum_integers`.
+- `Bindings_Generator` replaces every typedef named `__..._t` by its target, as documented, so `__uint128_t` binds.
+- `Bindings_Generator` binds a flexible array member as a zero-length array instead of a pointer.
+- `Bindings_Generator` gives every over-aligned member of a packed record the record's alignment.
+- `Bindings_Generator` no longer asserts the layout of a record through an unnamed record that holds it.
+- `Bindings_Generator` keeps the low bits of a negative constant cast to an unsigned type inside parentheses.
+- `Bindings_Generator` applies a C cast in a macro to its operand before a following shift or sum.
+- `Bindings_Generator` binds a macro that casts an integer to a pointer type, such as `((void *)-1)`.
+- `Bindings_Generator` writes a builtin function such as `strlen` that clang gives a predefined `size_t`.
+- `Bindings_Generator` keeps all bits of a pointer typedef cast from a negative integer, such as `HWND_TOPMOST`.
+- `Windows` declares every `IDC_` cursor identifier.
+- `Bindings_Generator` binds a macro that follows `#ifndef` of its own name when it has a value, such as `S_IFMT`.
+- `Bindings_Generator` accepts warnings from headers read through `-include`.
+- `Bindings_Generator` binds a macro it reads only by value as an untyped integer when it fits, such as `SDL_WINDOWPOS_CENTERED`.
+- `Bindings_Generator` has `c_enum_integers`: C enums become their integer type with untyped constants, so flags work as in C.
+- `Bindings_Generator` has `bind_referenced_system_types`: system records and typedefs that written declarations name are written too.
+- `Bindings_Generator` declares tags only a member names, and keeps a member after an anonymous union at its C offset.
+- `Bindings_Generator` writes a default argument that builds a record from one value per field as its aggregate.
+- `X11` keeps its connection state in one `x_connection` record; the `x_global_*`, `Xdnd*` and `drop_info` names are gone.
+- `macOS` is generated from the CoreFoundation and FSEvents headers of the host SDK; `FSEventStreamContext` has the SDK's member order.
+- `Windows` is generated from the MinGW-w64 headers; the handwritten additions are in `stdlib/Windows/helpers.jai`.
+- `GL` is generated from the OpenGL headers; `GLsync` is a pointer, as in C, and `GLsizei` stays `u32`.
+- `Bindings_Generator` matches `path_fragments_to_treat_as_non_system_paths` without regard to the case of the path.
+- `Bindings_Generator` names a record that only a pointer typedef names after the typedef.
 - `Bindings_Generator` names C tags first mentioned inside a record at file scope and binds macros of re-included headers.
+- `Bindings_Generator` reads every macro's value from one parse, and binds macros written over several lines.
 - `Bindings_Generator` drops an enum's name from its values and sizes a record of only anonymous unions correctly.
 - `Bindings_Generator` no longer binds command-line macros, or include guards whose names do not end in `_H`.
 - `Bindings_Generator` renames a function type's parameter named like a keyword, such as `context`.

@@ -114,14 +114,14 @@
 
         api: Ring_Api;
 
-        api.create = Win32.GetProcAddress(kernelbase, "CreateIoRing");
-        api.close = Win32.GetProcAddress(kernelbase, "CloseIoRing");
-        api.query = Win32.GetProcAddress(kernelbase, "QueryIoRingCapabilities");
-        api.submit = Win32.GetProcAddress(kernelbase, "SubmitIoRing");
-        api.pop = Win32.GetProcAddress(kernelbase, "PopIoRingCompletion");
-        api.set_event = Win32.GetProcAddress(kernelbase, "SetIoRingCompletionEvent");
-        api.read = Win32.GetProcAddress(kernelbase, "BuildIoRingReadFile");
-        api.write = Win32.GetProcAddress(kernelbase, "BuildIoRingWriteFile");
+        api.create = cast(*void) Win32.GetProcAddress(kernelbase, "CreateIoRing");
+        api.close = cast(*void) Win32.GetProcAddress(kernelbase, "CloseIoRing");
+        api.query = cast(*void) Win32.GetProcAddress(kernelbase, "QueryIoRingCapabilities");
+        api.submit = cast(*void) Win32.GetProcAddress(kernelbase, "SubmitIoRing");
+        api.pop = cast(*void) Win32.GetProcAddress(kernelbase, "PopIoRingCompletion");
+        api.set_event = cast(*void) Win32.GetProcAddress(kernelbase, "SetIoRingCompletionEvent");
+        api.read = cast(*void) Win32.GetProcAddress(kernelbase, "BuildIoRingReadFile");
+        api.write = cast(*void) Win32.GetProcAddress(kernelbase, "BuildIoRingWriteFile");
 
         if !api.create || !api.close || !api.query || !api.submit || !api.pop || !api.set_event || !api.read || !api.write {
             return "this Windows has no IoRing for files (it needs Windows 11 22H2 or newer)";
@@ -189,7 +189,7 @@
 
         if length == 0 || length >= PATH_BUFFER_UNITS return false;
 
-        file := Win32.CreateFileW(name.data, GENERIC_READ, FILE_SHARE_ALL, null, Win32.OPEN_EXISTING, Win32.FILE_ATTRIBUTE_NORMAL | Win32.FILE_FLAG_OVERLAPPED);
+        file := Win32.CreateFileW(name.data, GENERIC_READ, FILE_SHARE_ALL, null, Win32.OPEN_EXISTING, Win32.FILE_ATTRIBUTE_NORMAL | Win32.FILE_FLAG_OVERLAPPED, null);
         if file == Win32.INVALID_HANDLE_VALUE return false;
 
         defer Win32.CloseHandle(file);
@@ -281,7 +281,7 @@
         handles[0] = as_handle(state.ring_event);
         handles[1] = as_handle(state.stop_event);
 
-        while Win32.WaitForMultipleObjects(2, handles.data, .FALSE, INFINITE) == Win32.WAIT_OBJECT_0 {
+        while Win32.WaitForMultipleObjects(2, handles.data, 0, INFINITE) == Win32.WAIT_OBJECT_0 {
             iocp_post(state.port, KEY_RING);
         }
 

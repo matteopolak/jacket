@@ -164,7 +164,9 @@
     "repository": "NVIDIA/libglvnd",
     "revision": "v1.7.0",
     "files": {
-      "include/GL/glx.h": "bfdd02a03fcc60e04a902107277bf42711cf325b4aeca6b9491a754923ad544f"
+      "include/GL/glx.h": "bfdd02a03fcc60e04a902107277bf42711cf325b4aeca6b9491a754923ad544f",
+      "include/GL/gl.h": "1989b51365b6d7d0c48ff6e8b181ef75e2cdf71bfb1626b1cc4362e2f54854a3",
+      "include/GL/glxext.h": "1649a24997d9bd448f52e3d59c67fc3985b04433251efb584b62ae2d4294ef36"
     }
   },
   "bionic": {
@@ -229,7 +231,8 @@
     "files": {
       "api/EGL/egl.h": "a7c24c828bf2e1a4dfe6511b4f4812b948a285eb54787074015896976d4da076",
       "api/EGL/eglext.h": "210064270c19924a15452287a005d59a8af8b4414d22957c04b80649c1466d33",
-      "api/EGL/eglplatform.h": "25b5391655effcf363a38fa00c3154f356a3eab3d35dc067847875513cf1e441"
+      "api/EGL/eglplatform.h": "25b5391655effcf363a38fa00c3154f356a3eab3d35dc067847875513cf1e441",
+      "api/KHR/khrplatform.h": "7b1e01aaa7ad8f6fc34b5c7bdf79ebf5189bb09e2c4d2e79fc5d350623d11e83"
     }
   },
   "vulkan_headers": {
@@ -248,6 +251,29 @@
       "url": "https://codeload.github.com/curl/curl/tar.gz/curl-8_23_0",
       "sha256": "d0605d5883124ef5ae64c6d2b307e1417c482b362583b57491fdf37d9a99a792",
       "root": "curl-curl-8_23_0"
+    }
+  },
+  "nsight_aftermath": {
+    "repository": "NVIDIA Nsight Aftermath SDK",
+    "revision": "2026.3.0.26197 (Windows), 2026.3.1.26217 (Linux)",
+    "login_required": true,
+    "archives": {
+      "windows_x64": {
+        "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_0/windows_x64/NVIDIA_Nsight_Aftermath_SDK_2026.3.0.26197-windows_x64.zip",
+        "sha256": "e38136a60110199559b7365d3ea4ec0cb5588dc2b0f593877d864e0299659a3f"
+      },
+      "windows_arm64": {
+        "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_0/windows_arm64/nvidia_nsight_aftermath_sdk_2026.3.0.26197-windows_arm64.zip",
+        "sha256": "5fbaac04f653d397947fb4819c548c252724606a2718c540d0e68716872f9088"
+      },
+      "linux_x64": {
+        "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_1/linux_x64/nvidia_nsight_aftermath_sdk_2026.3.1.26217-linux_x64.tgz",
+        "sha256": "07b86063c680b7a2ef9b1b29d04162a9b0d50c146bd16d4d5e5abf008ca9bb99"
+      },
+      "linux_arm64": {
+        "url": "https://developer.nvidia.com/downloads/assets/tools/secure/nsight-aftermath-sdk/2026_3_1/linux_arm64/nvidia_nsight_aftermath_sdk_2026.3.1.26217-linux_arm64.tgz",
+        "sha256": "d3e60643cb2fc1e4c0dd5c207e138ce65967791bc33a2999b63c0f551183370c"
+      }
     }
   }
 }

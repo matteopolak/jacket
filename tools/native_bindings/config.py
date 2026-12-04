@@ -8,7 +8,7 @@ IMPORTS = {
     'd3d11': ['Windows', 'dxgi', 'd3d_compiler'], 'd3d12': ['Windows', 'dxgi', 'd3d_compiler'],
     'd3d_compiler': ['Windows'], 'dxc_compiler': ['Windows'],
     'dxgi': ['Windows'], 'Linux': ['POSIX'], 'Metal': ['Objective_C'],
-    'Objective_C': [], 'macOS': ['POSIX', 'Objective_C'], 'nvidia_aftermath': ['Windows', 'd3d12'],
+    'Objective_C': [], 'macOS': ['POSIX', 'Objective_C'], 'nvidia_aftermath': ['Windows', 'd3d11', 'd3d12', 'Vulkan'],
     'X11': ['POSIX'], 'Android': ['POSIX'],
     'Android/AAudio': ['POSIX'], 'Android/EGL': ['Android'],
     'Vulkan': [],
@@ -187,6 +187,6 @@ TARGETS = {
     'Objective_C': 'OS == .MACOS || OS == .IOS',
     'Objective_C/AppKit': 'OS == .MACOS',
     'Android': 'OS == .ANDROID', 'Android/AAudio': 'OS == .ANDROID',
-    'Android/EGL': 'OS == .ANDROID', 'nvidia_aftermath': 'OS == .WINDOWS',
+    'Android/EGL': 'OS == .ANDROID', 'nvidia_aftermath': 'OS == .WINDOWS || OS == .LINUX',
     'nvtt': 'OS == .WINDOWS || OS == .LINUX || OS == .MACOS',
 }

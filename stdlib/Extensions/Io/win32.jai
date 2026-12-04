@@ -243,7 +243,7 @@
             else creation = Win32.OPEN_ALWAYS;
         }
 
-        handle := Win32.CreateFileW(wide, access, FILE_SHARE_ALL, null, creation, Win32.FILE_ATTRIBUTE_NORMAL | Win32.FILE_FLAG_OVERLAPPED);
+        handle := Win32.CreateFileW(wide, access, FILE_SHARE_ALL, null, creation, Win32.FILE_ATTRIBUTE_NORMAL | Win32.FILE_FLAG_OVERLAPPED, null);
 
         if handle == Win32.INVALID_HANDLE_VALUE {
             error := win_error();

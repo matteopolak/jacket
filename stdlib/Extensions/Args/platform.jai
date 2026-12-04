@@ -35,7 +35,7 @@ is_terminal :: (stream: Stream) -> bool {
     #if OS == .WINDOWS {
         ansi := Env.has_environment_variable("WT_SESSION") || Env.has_environment_variable("ANSICON") || Env.environment_variable("ConEmuANSI") == "ON" || Env.has_environment_variable("TERM");
         mode: u32;
-        handle := Windows.GetStdHandle(cast(s32) ifx stream == .ERROR then Windows.STD_ERROR_HANDLE else Windows.STD_OUTPUT_HANDLE);
+        handle := Windows.GetStdHandle(ifx stream == .ERROR then Windows.STD_ERROR_HANDLE else Windows.STD_OUTPUT_HANDLE);
         return ansi && Windows.GetConsoleMode(handle, *mode) != 0;
     } else #if OS == .WASM {
         return false;

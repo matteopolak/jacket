@@ -55,9 +55,9 @@ module_path :: () -> string {
     module_name := u16.[111, 112, 101, 110, 103, 108, 51, 50, 46, 100, 108, 108, 0];
     library := W.GetModuleHandleW(module_name.data);
     path: [32768] u16;
-    count := W.GetModuleFileNameW(library, path.data, cast(s32) path.count);
+    count := W.GetModuleFileNameW(library, path.data, cast(u32) path.count);
     utf8 := NewArray(131072, u8);
-    bytes := W.WideCharToMultiByte(65001, 0, path.data, count, utf8.data, cast(s32) utf8.count, null, null);
+    bytes := W.WideCharToMultiByte(65001, 0, path.data, cast(s32) count, utf8.data, cast(s32) utf8.count, null, null);
 
     return string.{ bytes, utf8.data };
 }
@@ -67,5 +67,5 @@ heap_copy_of_temporary :: () -> string {
 } @TempAllocates
 
 native_lookup :: () -> *void {
-    return W.wglGetProcAddress("glCreateShader\0".data);
+    return cast(*void) W.wglGetProcAddress("glCreateShader\0".data);
 }

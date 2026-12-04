@@ -91,7 +91,7 @@ read_variable :: (name: string) -> value: string, set: bool {
         wide_name, ok := utf8_to_wide(name,, temp);
         if !ok return "", false;
 
-        wide_value := Windows._wgetenv(cast(*s16) wide_name);
+        wide_value := Windows._wgetenv(cast(*u16) wide_name);
         if !wide_value return "", false;
 
         value, converted := wide_to_utf8(cast(*u16) wide_value,, temp);

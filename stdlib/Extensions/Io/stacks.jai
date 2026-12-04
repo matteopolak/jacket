@@ -40,8 +40,8 @@ Stack :: struct {
 
         previous: u32;
         page := page_bytes();
-        ok := Win32.VirtualProtect(base, cast(u64) GUARD_NO_ACCESS, Win32.PAGE_NOACCESS, *previous) != .FALSE;
-        ok = ok && Win32.VirtualProtect(base + guard - page, cast(u64) page, Win32.PAGE_READWRITE | Win32.PAGE_GUARD, *previous) != .FALSE;
+        ok := Win32.VirtualProtect(base, cast(u64) GUARD_NO_ACCESS, Win32.PAGE_NOACCESS, *previous) != 0;
+        ok = ok && Win32.VirtualProtect(base + guard - page, cast(u64) page, Win32.PAGE_READWRITE | Win32.PAGE_GUARD, *previous) != 0;
 
         if !ok {
             Win32.VirtualFree(base, 0, Win32.MEM_RELEASE);

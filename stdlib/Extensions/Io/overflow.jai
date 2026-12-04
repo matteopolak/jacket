@@ -99,7 +99,7 @@
     write_text :: (text: string) #c_call {
         written: u32;
 
-        Win32.WriteFile(Win32.GetStdHandle(-12), text.data, cast(u32) text.count, *written, null);
+        Win32.WriteFile(Win32.GetStdHandle(Win32.STD_ERROR_HANDLE), text.data, cast(u32) text.count, *written, null);
     }
 
     // Writes `number` in decimal to standard error.
@@ -117,7 +117,7 @@
 
         written: u32;
 
-        Win32.WriteFile(Win32.GetStdHandle(-12), digits.data + position, cast(u32) (digits.count - position), *written, null);
+        Win32.WriteFile(Win32.GetStdHandle(Win32.STD_ERROR_HANDLE), digits.data + position, cast(u32) (digits.count - position), *written, null);
     }
 } else {
     POSIX :: #import "POSIX";
@@ -144,7 +144,9 @@
     guard_overflow :: (scheduler: *Scheduler) {
         if compare_and_swap(*handler_installed, 0, 1) {
             action: POSIX.sigaction_t;
-            action.sa_sigaction = overflow_handler;
+
+            #if OS == .MACOS action.__sigaction_u.__sa_sigaction = overflow_handler;
+            else action.sa_sigaction = overflow_handler;
             action.sa_flags = FLAG_SIGINFO | FLAG_ONSTACK;
             POSIX.sigemptyset(*action.sa_mask);
 

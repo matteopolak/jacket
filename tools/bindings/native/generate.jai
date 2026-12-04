@@ -21,25 +21,57 @@ Module :: struct {
     system_includes: [] string;
     // The folder, within its pin, that `headers` are in.
     folder: string;
+    // Headers read before the listed ones, so that they can name the types these declare, found in `system_includes`.
+    forced_includes: [] string;
+    // The same, when the declarations are for Windows.
+    windows_forced_includes: [] string;
     // System types to bind anyway, because a listed header names them.
     system_types: [] string;
     // Passed to clang as `-D` arguments.
     defines: [] string;
     // The `#library` constant every function binds to.
     library: string;
+    // Functions with a name prefix that bind to another `#library` constant, as {prefix, constant}.
+    prefix_libraries: [][2] string;
     // File-scope text written before the declarations: the `#library` constant and the imports.
     preamble: string;
     // Names to leave out, for declarations the headers keep for the library's own build.
     omit: [] string;
     // Names to leave out by prefix.
     omit_prefixes: [] string;
+    // Functions and macros from a header whose path holds one of these are left out, for headers that another module owns.
+    omit_paths: [] string;
+    // The headers are in the macOS SDK, which the `sdk` pin names.
+    host_sdk: bool;
+    // Headers whose path holds one of these are bound although they are system headers, as the umbrella header's own.
+    bound_paths: [] string;
+    // Enum values keep the C names and are visible in the module itself, as C programs use them.
+    c_enums: bool;
     // Enums whose values share a prefix that the header's own last value (`CURL_LAST`) hides, as {enum, prefix}.
     enum_prefixes: [][2] string;
     // Typedefs written as the type they stand for.
     unwrap: [] string;
     // Parses the headers as C++, for COM interfaces.
     cplusplus: bool;
+    // The headers declare COM interfaces: their non-virtual member functions are inline helpers with no symbol.
+    com_interfaces: bool;
+    // `typedef int X;` next to `enum X_ { ... }`: the enum is named X and stands for the typedef.
+    paired_enums: bool;
+    // C++ namespaces whose members are written at file scope, and prefixes taken off every name.
+    flatten: [] string;
+    strip_prefix: [] string;
+    // Leaves out the accessors for bitfield members; the members stay as their storage.
+    omit_bitfield_helpers: bool;
+    // Records and variables written under another name, as {C name, name}: a record that shares its name with a function.
+    renames: [][2] string;
     // More headers and defines when the declarations are for Windows.
+    // Typedefs the module declares differently without changing the size: `bool` for a byte, or an
+    // integer type whose first letter, `u` or `s`, sets the signedness while the width stays the typedef's.
+    typedef_overrides: [][2] string;
+    // A file of names, one per line, of the system declarations to write, besides what they name.
+    names_file: string;
+    // A file of `function library` lines: the library each listed function is in.
+    libraries_file: string;
     windows_headers: [] string;
     windows_defines: [] string;
 }
@@ -106,7 +138,7 @@ MODULES :: Module.[
         headers = .["freetype/include/freetype/freetype.h", "freetype/include/freetype/tttables.h"],
         includes = .["freetype/include"],
         library = "libfreetype",
-        preamble = "libfreetype :: #library,system \"freetype\";",
+        preamble = "#import \"Math\";\nptrdiff_t :: s64;\nlibfreetype :: #library,system \"freetype\";",
     },
     .{
         name = "dxgi",
@@ -116,12 +148,26 @@ MODULES :: Module.[
         // The colour record `DXGI_RGBA` names, from a Direct3D 9 header.
         system_types = .["D3DCOLORVALUE"],
         cplusplus = true,
+        com_interfaces = true,
         // `BOOL` in the headers, which no module declares.
         unwrap = .["WINBOOL"],
         // The identifiers are constants named for the interface; the objects are in a static library.
         omit_prefixes = .["IID_"],
         library = "dxgi",
         preamble = "#import \"Windows\";\ndxgi :: #library,system \"dxgi\"; @native(external)",
+    },
+    .{
+        name = "d3d_compiler",
+        folder = "mingw_w64/mingw-w64-headers/include",
+        headers = .["d3dcompiler.h"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include"],
+        cplusplus = true,
+        com_interfaces = true,
+        // `BOOL` in the headers, which no module declares.
+        unwrap = .["WINBOOL"],
+        omit_prefixes = .["IID_"],
+        library = "d3dcompiler",
+        preamble = "#import \"Windows\";\nd3dcompiler :: #library,system \"d3dcompiler\"; @native(external)",
     },
     .{
         name = "d3d11",
@@ -131,6 +177,7 @@ MODULES :: Module.[
         headers = .["d3dcommon.h", "d3d11.h", "d3d11_1.h", "d3d11_2.h", "d3d11_3.h", "d3d11_4.h", "d3d11sdklayers.h", "d3d11shader.h"],
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         cplusplus = true,
+        com_interfaces = true,
         // `BOOL` in the headers, which no module declares.
         unwrap = .["WINBOOL"],
         // The identifiers are constants named for the interface; the objects are in a static library.
@@ -146,6 +193,7 @@ MODULES :: Module.[
         headers = .["d3dcommon.h", "d3d12.h", "d3d12sdklayers.h", "d3d12shader.h"],
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         cplusplus = true,
+        com_interfaces = true,
         // `BOOL` in the headers, which no module declares.
         unwrap = .["WINBOOL"],
         // The identifiers are constants named for the interface; the objects are in a static library.
@@ -154,6 +202,118 @@ MODULES :: Module.[
         omit_prefixes = .["IID_", "ID3D10Blob", "ID3DInclude", "ID3D10Effect", "ID3D11Linker", "ID3D11Module"],
         library = "d3d12",
         preamble = "#import \"Windows\";\n#import \"dxgi\";\n#import \"d3d_compiler\";\nd3d12 :: #library,system \"d3d12\"; @native(external)",
+    },
+    .{
+        name = "SDL",
+        c_enums = true,
+        folder = "sdl2-runtime-headers/include/SDL2",
+        headers = .["SDL.h", "SDL_syswm.h"],
+        // Their members depend on the windowing system the headers are read for; `wrappers.jai` declares them for each.
+        omit = .["SDL_SysWMinfo", "SDL_SysWMmsg"],
+        library = "SDL2",
+        preamble = "#if OS == .WINDOWS {\n    FILE :: struct {}\n} else {\n    #import \"POSIX\";\n}\nSDL2 :: #library,system \"SDL2\";",
+    },
+    .{
+        name = "X11",
+        c_enums = true,
+        folder = "x11/include/X11",
+        headers = .["Xlib.h", "Xutil.h", "@xorgproto/include/X11/X.h", "@xorgproto/include/X11/Xdefs.h", "@xorgproto/include/X11/Xatom.h", "@xorgproto/include/X11/keysymdef.h", "@xorgproto/include/X11/extensions/XKB.h", "@xorgproto/include/X11/extensions/XKBstr.h", "XKBlib.h", "Xresource.h", "@libglvnd/include/GL/glx.h", "@libglvnd/include/GL/glxext.h"],
+        system_types = .["GLubyte"],
+        // What glxext.h declares with the OpenGL types that the `GL` module declares.
+        omit = .["glXAllocateMemoryNV", "glXFreeMemoryNV"],
+        omit_prefixes = .["PFNGLX"],
+        system_includes = .["x11/include", "xorgproto/include", "libglvnd/include", "opengl_registry/api", "egl_registry/api"],
+        library = "libX11",
+        prefix_libraries = .[.["glX", "glx"]],
+        preamble = "#import \"POSIX\";\nwchar_t :: s32;\nlibX11 :: #library,system \"X11\";\nglx :: #library,system \"GLX\";",
+    },
+    .{
+        name = "POSIX_macos",
+        host_sdk = true,
+        omit_bitfield_helpers = true,
+        omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h"],
+        renames = .[.["stat", "stat_t"], .["sigaction", "sigaction_t"], .["wait", "wait_t"], .["__stdinp", "stdin"], .["__stdoutp", "stdout"], .["__stderrp", "stderr"]],
+        omit = .["pipe", "msghdr", "cmsghdr", "kevent64", "kevent64_s", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit"],
+        bound_paths = .["/usr/include/"],
+        headers = .["@sdk/usr/include/stdlib.h", "@sdk/usr/include/stdio.h", "@sdk/usr/include/string.h", "@sdk/usr/include/strings.h", "@sdk/usr/include/unistd.h", "@sdk/usr/include/fcntl.h", "@sdk/usr/include/sys/stat.h", "@sdk/usr/include/sys/types.h", "@sdk/usr/include/sys/mman.h", "@sdk/usr/include/dirent.h", "@sdk/usr/include/signal.h", "@sdk/usr/include/pthread.h", "@sdk/usr/include/dlfcn.h", "@sdk/usr/include/errno.h", "@sdk/usr/include/time.h", "@sdk/usr/include/sys/time.h", "@sdk/usr/include/sys/socket.h", "@sdk/usr/include/netinet/in.h", "@sdk/usr/include/netinet/tcp.h", "@sdk/usr/include/arpa/inet.h", "@sdk/usr/include/netdb.h", "@sdk/usr/include/poll.h", "@sdk/usr/include/sys/select.h", "@sdk/usr/include/sys/wait.h", "@sdk/usr/include/sys/resource.h", "@sdk/usr/include/sys/ioctl.h", "@sdk/usr/include/termios.h", "@sdk/usr/include/sys/event.h", "@sdk/usr/include/sys/sysctl.h", "@sdk/usr/include/sys/uio.h", "@sdk/usr/include/sys/un.h", "@sdk/usr/include/semaphore.h", "@sdk/usr/include/spawn.h", "@sdk/usr/include/sched.h", "@sdk/usr/include/locale.h", "@sdk/usr/include/wchar.h", "@sdk/usr/include/ctype.h", "@sdk/usr/include/setjmp.h", "@sdk/usr/include/sys/syscall.h", "@sdk/usr/include/sys/attr.h", "@sdk/usr/include/sys/utsname.h", "@sdk/usr/include/sys/param.h", "@sdk/usr/include/libgen.h", "@sdk/usr/include/glob.h", "@sdk/usr/include/fnmatch.h", "@sdk/usr/include/ifaddrs.h", "@sdk/usr/include/net/if.h", "@sdk/usr/include/sys/mount.h", "@sdk/usr/include/sys/statvfs.h", "@sdk/usr/include/utime.h", "@sdk/usr/include/wordexp.h", "@sdk/usr/include/regex.h", "@sdk/usr/include/fts.h", "@sdk/usr/include/sys/file.h", "@sdk/usr/include/sys/ttycom.h", "@sdk/usr/include/sys/fcntl.h", "@sdk/usr/include/sys/signal.h", "@sdk/usr/include/sys/clonefile.h", "@sdk/usr/include/copyfile.h", "@sdk/usr/include/sys/proc_info.h", "@sdk/usr/include/libproc.h", "@sdk/usr/include/mach/mach.h", "@sdk/usr/include/mach/mach_time.h", "@sdk/usr/include/sys/kdebug.h", "@sdk/usr/include/sys/random.h", "@sdk/usr/include/sys/sem.h", "@sdk/usr/include/sys/shm.h", "@sdk/usr/include/sys/msg.h", "@sdk/usr/include/sys/ipc.h", "@sdk/usr/include/sys/lock.h", "@sdk/usr/include/sys/sockio.h", "@sdk/usr/include/net/route.h", "@sdk/usr/include/netinet/ip.h", "@sdk/usr/include/netinet/udp.h", "@sdk/usr/include/netinet/ip_icmp.h", "@sdk/usr/include/netinet/in_systm.h", "@sdk/usr/include/netinet/ip6.h", "@sdk/usr/include/sys/cdefs.h", "@sdk/usr/include/sys/timeb.h", "@sdk/usr/include/sys/times.h", "@sdk/usr/include/pwd.h", "@sdk/usr/include/grp.h", "@sdk/usr/include/langinfo.h", "@sdk/usr/include/iconv.h", "@sdk/usr/include/inttypes.h", "@sdk/usr/include/stdint.h", "@sdk/usr/include/stddef.h", "@sdk/usr/include/limits.h", "@sdk/usr/include/float.h", "@sdk/usr/include/math.h", "@sdk/usr/include/complex.h", "@sdk/usr/include/fenv.h", "@sdk/usr/include/assert.h", "@sdk/usr/include/getopt.h", "@sdk/usr/include/monetary.h", "@sdk/usr/include/nl_types.h", "@sdk/usr/include/paths.h", "@sdk/usr/include/pthread/pthread_spis.h", "@sdk/usr/include/pthread/qos.h", "@sdk/usr/include/os/lock.h", "@sdk/usr/include/libkern/OSAtomic.h", "@sdk/usr/include/malloc/malloc.h", "@sdk/usr/include/sys/disk.h", "@sdk/usr/include/sys/vnode.h", "@sdk/usr/include/sys/acl.h", "@sdk/usr/include/sys/xattr.h", "@sdk/usr/include/sys/vm.h", "@sdk/usr/include/sys/queue.h", "@sdk/usr/include/sys/reboot.h", "@sdk/usr/include/sys/ptrace.h", "@sdk/usr/include/sys/utfconv.h", "@sdk/usr/include/sys/dtrace.h", "@sdk/usr/include/xlocale.h", "@sdk/usr/include/uuid/uuid.h", "@sdk/usr/include/utmpx.h", "@sdk/usr/include/syslog.h", "@sdk/usr/include/ulimit.h", "@sdk/usr/include/tzfile.h", "@sdk/usr/include/search.h", "@sdk/usr/include/stringlist.h", "@sdk/usr/include/err.h", "@sdk/usr/include/sysexits.h", "@sdk/usr/include/ar.h", "@sdk/usr/include/aio.h", "@sdk/usr/include/tar.h", "@sdk/usr/include/cpio.h", "@sdk/usr/include/fmtmsg.h", "@sdk/usr/include/ftw.h", "@sdk/usr/include/sys/ucred.h"],
+        library = "libc",
+        preamble = "#import \"Math\";\n// The compiler's variadic argument list: a pointer on ARM64 and a one-element array of this record on x86-64.\n#if CPU == .ARM64 {\n    __builtin_va_list :: *u8;\n} else {\n    __va_list_tag :: struct {\n        gp_offset: u32;\n        fp_offset: u32;\n        overflow_arg_area: *void;\n        reg_save_area: *void;\n    }\n    __builtin_va_list :: [1] __va_list_tag;\n}\n// A C block, which these declarations only pass around as a pointer.\nBlock :: *void;\nlibc :: #library,system \"c\"; @native(external)",
+    },
+    .{
+        name = "macOS",
+        host_sdk = true,
+        // Types of the kernel and security headers that the CoreFoundation functions take.
+        system_types = .["_malloc_zone_t", "cpu_type_t", "acl_t", "_acl"],
+        c_enums = true,
+        bound_paths = .["CoreFoundation.framework", "MacTypes.h"],
+        headers = .["@sdk/System/Library/Frameworks/CoreFoundation.framework/Headers/CoreFoundation.h", "@sdk/System/Library/Frameworks/CoreServices.framework/Frameworks/FSEvents.framework/Headers/FSEvents.h"],
+        library = "CoreServices",
+        preamble = "#import \"POSIX\";\n#import \"Math\";\n#import \"Objective_C\";\nBlock :: *Objective_C_Block_Basic;\nCoreServices :: #library,system \"CoreServices\"; @native(external)\ncorefoundation :: #library,system \"corefoundation\"; @native(external)",
+    },
+    .{
+        name = "nvidia_aftermath",
+        folder = "nsight_aftermath/include",
+        headers = .["GFSDK_Aftermath_Defines.h", "GFSDK_Aftermath.h", "GFSDK_Aftermath_GpuCrashDump.h", "GFSDK_Aftermath_GpuCrashDumpDecoding.h", "GFSDK_Aftermath_GpuCrashDumpEditing.h"],
+        // The header declares the Direct3D and Vulkan entry points only when those headers were read first.
+        system_includes = .["mingw_w64/mingw-w64-headers/include", "vulkan_headers/include"],
+        forced_includes = .["vulkan/vulkan.h"],
+        windows_forced_includes = .["d3d11.h", "d3d12.h"],
+        library = "nvidia_aftermath",
+        preamble = "#import \"Vulkan\";\n#if OS == .WINDOWS {\n    #import \"Windows\";\n    #import \"d3d11\";\n    #import \"d3d12\";\n}\n#if CPU == .ARM64 {\n    nvidia_aftermath :: #library,system \"GFSDK_Aftermath_Lib.arm64\"; @native(external)\n} else {\n    nvidia_aftermath :: #library,system \"GFSDK_Aftermath_Lib.x64\"; @native(external)\n}",
+    },
+    .{
+        name = "GL",
+        headers = .["@libglvnd/include/GL/gl.h"],
+        bound_paths = .["glext.h", "khrplatform.h"],
+        defines = .["GL_GLEXT_PROTOTYPES"],
+        system_includes = .["libglvnd/include", "opengl_registry/api", "egl_registry/api"],
+        // GLsizei is `int` in C and stays `u32` because existing programs pass `u32` counts.
+        typedef_overrides = .[.["GLboolean", "bool"], .["GLsizei", "u32"]],
+        library = "gl_lib",
+        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n}\n#if OS == .LINUX {\n    #import \"X11\";\n}\n#if OS == .MACOS {\n    #import \"Objective_C\";\n    #import \"macOS\";\n}\n#if OS == .WINDOWS {\n    gl_lib :: #library,system \"opengl32\"; @native(external)\n} else #if OS == .MACOS {\n    gl_lib :: #library,system \"OpenGL\"; @native(external)\n} else {\n    gl_lib :: #library,system \"GL\"; @native(external)\n}",
+    },
+    // The WGL extension procedures of wglext.h, which `GL` moves into its procedure struct.
+    .{
+        name = "GL_WGL",
+        headers = .["@opengl_registry/api/GL/wglext.h"],
+        windows_forced_includes = .["windows.h", "GL/gl.h"],
+        defines = .["WGL_WGLEXT_PROTOTYPES"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include", "opengl_registry/api", "egl_registry/api"],
+        library = "gl_lib",
+    },
+    // The GLX extension procedures of glxext.h, which `GL` moves into its procedure struct.
+    .{
+        name = "GL_GLX",
+        headers = .["@libglvnd/include/GL/glx.h"],
+        bound_paths = .["glxext.h"],
+        defines = .["GLX_GLXEXT_PROTOTYPES"],
+        system_includes = .["opengl_registry/api", "libglvnd/include", "x11/include", "xorgproto/include", "egl_registry/api"],
+        library = "gl_lib",
+    },
+    .{
+        name = "Windows",
+        c_enums = true,
+        omit = .["IUnknown", "IUnknownVtbl"],
+        omit_bitfield_helpers = true,
+        folder = "mingw_w64/mingw-w64-headers/include",
+        headers = .["windows.h", "dbghelp.h", "shlwapi.h", "dwmapi.h", "setupapi.h", "commdlg.h", "shellapi.h", "mmsystem.h", "winioctl.h", "hidsdi.h", "dbt.h"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include"],
+        names_file = "tools/bindings/native/windows-names.txt",
+        libraries_file = "tools/bindings/native/windows-libraries.txt",
+        library = "kernel32",
+        preamble = "// MinGW's variadic argument list.\nva_list :: *u8;\nAdvapi32 :: #library,system \"Advapi32\"; @native(external)\nCrt :: #library,system \"ucrt\"; @native(external)\nDbgHelp :: #library,system \"DbgHelp\"; @native(external)\nDwmapi :: #library,system \"Dwmapi\"; @native(external)\nShlwapi :: #library,system \"Shlwapi\"; @native(external)\ncomdlg32 :: #library,system \"comdlg32\"; @native(external)\ngdi :: #library,system \"gdi32\"; @native(external)\ngl :: #library,system \"opengl32\"; @native(external)\nkernel32 :: #library,system \"kernel32\"; @native(external)\nntdll :: #library,system \"ntdll\"; @native(external)\nsetupapi :: #library,system \"setupapi\"; @native(external)\nshell32 :: #library,system \"shell32\"; @native(external)\nuser32 :: #library,system \"user32\"; @native(external)\nwinmm :: #library,system \"winmm\"; @native(external)",
+    },
+    .{
+        name = "ImGui",
+        cplusplus = true,
+        paired_enums = true,
+        flatten = .["ImGui"],
+        strip_prefix = .["ImGui"],
+        folder = "imgui",
+        includes = .["imgui"],
+        headers = .["imgui.h"],
+        library = "imgui",
+        preamble = "#import \"Math\";\n#if OS == .MACOS {\n    link_cpp :: #library,system,link_always \"c++\"; @native(external)\n} else #if OS == .LINUX {\n    link_stdcxx :: #library,system,link_always \"stdc++\"; @native(external)\n}\nimgui :: #library,system \"imgui\";",
     },
     .{
         name = "Vulkan",
@@ -171,7 +331,7 @@ MODULES :: Module.[
         headers = .["curl/curl.h"],
         includes = .["curl/include"],
         library = "libcurl",
-        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n    time_t :: s64;\n    socklen_t :: s32;\n    FILE :: struct {}\n    SOCKET :: u64;\n    fd_set :: struct {\n        fd_count: u32;\n        fd_array: [64] u64;\n    }\n} else {\n    #import \"POSIX\";\n    fd_set :: struct {\n        #if OS == .MACOS || OS == .IOS { fds_bits: [32] s32; } else { fds_bits: [16] s64; }\n    }\n}\nsockaddr :: struct {\n    #if OS == .MACOS || OS == .IOS {\n        sa_len: u8;\n        sa_family: u8;\n    } else {\n        sa_family: u16;\n    }\n    sa_data: [14] u8;\n}\nlibcurl :: #library,system \"curl\";",
+        preamble = "#import \"Math\";\n#if OS == .WINDOWS {\n    #import \"Windows\";\n    time_t :: s64;\n    socklen_t :: s32;\n    FILE :: struct {}\n    SOCKET :: u64;\n    fd_set :: struct {\n        fd_count: u32;\n        fd_array: [64] u64;\n    }\n} else {\n    #import \"POSIX\";\n    socklen_t :: u32;\n    fd_set :: struct {\n        #if OS == .MACOS || OS == .IOS { fds_bits: [32] s32; } else { fds_bits: [16] s64; }\n    }\n}\nsockaddr :: struct {\n    #if OS == .MACOS || OS == .IOS {\n        sa_len: u8;\n        sa_family: u8;\n    } else {\n        sa_family: u16;\n    }\n    sa_data: [14] u8;\n}\nlibcurl :: #library,system \"curl\";",
     },
 ];
 
@@ -215,13 +375,41 @@ main :: () {
     options.log_stripped_declarations = false;
     // The libraries are not loaded: every function binds to the module's own library constant.
     options.strip_flags = .FUNCTIONS_WITH_VALIST;
+    options.generate_bitfield_helpers = !module.omit_bitfield_helpers;
     options.generate_library_declarations = false;
 
-    for module.headers array_add(*options.source_files, pinned_path(ifx module.folder then tprint("%/%", module.folder, it) else it));
+    for module.headers array_add(*options.source_files, pinned_path(header_in_pin(module, it)));
     for module.system_types array_add(*options.system_types_to_include, it);
+
+    if module.names_file {
+        text, found := read_entire_file(module.names_file);
+        if !found {
+            print("cannot read %\n", module.names_file);
+            exit(1);
+        }
+
+        for split(text, "\n") if it.count array_add(*options.system_types_to_include, it);
+
+        options.bind_referenced_system_types = true;
+    }
+
+    if module.c_enums {
+        options.c_enum_emulation = true;
+        options.c_enum_integers = true;
+        options.strip_enum_prefixes = false;
+        options.auto_detect_enum_prefixes = false;
+    }
+
+    for module.bound_paths array_add(*options.path_fragments_to_treat_as_non_system_paths, it);
     for module.enum_prefixes array_add(*options.strip_enum_value_prefixes, it);
     for module.unwrap array_add(*options.typedef_prefixes_to_unwrap, it);
     for module.includes array_add(*options.include_paths, pinned_path(it));
+    for module.forced_includes array_add(*options.extra_clang_arguments, "-include", it);
+
+    if BINDINGS_OS == Operating_System_Tag.WINDOWS {
+        for module.windows_forced_includes array_add(*options.extra_clang_arguments, "-include", it);
+    }
+
     for module.system_includes array_add(*options.extra_clang_arguments, tprint("-isystem%", pinned_path(it)));
     for module.defines array_add(*options.extra_clang_arguments, tprint("-D%", it));
 
@@ -230,9 +418,14 @@ main :: () {
         for module.windows_defines array_add(*options.extra_clang_arguments, tprint("-D%", it));
     }
 
+    if module.host_sdk array_add(*options.extra_clang_arguments, "-isysroot", pinned_path("sdk/"));
+
     if module.cplusplus {
         array_add(*options.extra_clang_arguments, "-x", "c++");
     }
+
+    for module.flatten array_add(*options.flatten_namespaces, it);
+    for module.strip_prefix array_add(*options.strip_prefixes, it);
 
     array_add(*options.extra_clang_arguments, ..clang_arguments);
 
@@ -240,6 +433,37 @@ main :: () {
     library.identifier = module.library;
     library.is_system_library = true;
     state := Visit_State.{ module = module, library = *library };
+
+    if module.libraries_file {
+        text, found := read_entire_file(module.libraries_file);
+        if !found {
+            print("cannot read %\n", module.libraries_file);
+            exit(1);
+        }
+
+        for line: split(text, "\n") {
+            parts := split(line, " ");
+            if parts.count != 2 continue;
+
+            array_add(*state.function_libraries, .[parts[0], parts[1]]);
+
+            known := false;
+            for other: state.others if other.identifier == parts[1] known = true;
+            if known continue;
+
+            other: B.Library_Info;
+            other.identifier = parts[1];
+            other.is_system_library = true;
+            array_add(*state.others, other);
+        }
+    }
+
+    for module.prefix_libraries {
+        other: B.Library_Info;
+        other.identifier = it[1];
+        other.is_system_library = true;
+        array_add(*state.others, other);
+    }
 
     options.visitor_with_data = visit;
     options.visitor_data = *state;
@@ -273,9 +497,21 @@ pinned_path :: (path: string) -> string {
     return "";
 }
 
+// The header `name` as a path that starts with its pin: relative to the module's folder, or a pin's own
+// path when it starts with `@`.
+header_in_pin :: (module: *Module, name: string) -> string {
+    if begins_with(name, "@") return slice(name, 1, name.count - 1);
+
+    return ifx module.folder then tprint("%/%", module.folder, name) else name;
+}
+
 Visit_State :: struct {
     module: *Module;
     library: *B.Library_Info;
+    others: [..] B.Library_Info;
+    function_libraries: [..][2] string;
+    paired_typedefs: [..] *B.Declaration;
+    paired_enums: [..] *B.Declaration;
 }
 
 omitted_by_prefix :: (module: *Module, name: string) -> bool {
@@ -284,9 +520,26 @@ omitted_by_prefix :: (module: *Module, name: string) -> bool {
     return false;
 }
 
+// Whether the module leaves `decl` out because the header it is from belongs to another module.
+omitted_by_path :: (module: *Module, decl: *B.Declaration) -> bool {
+    if !module.omit_paths.count || !decl.location.file return false;
+    if decl.kind != .FUNCTION && decl.kind != .MACRO_DEFINITION return false;
+
+    location := B.to_string(decl.location);
+
+    for module.omit_paths if contains(location, it) return true;
+
+    return false;
+}
+
 visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
     state := cast(*Visit_State) data;
     if !parent && (array_find(state.module.omit, decl.name) || omitted_by_prefix(state.module, decl.name)) {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return .STOP;
+    }
+
+    if !parent && omitted_by_path(state.module, decl) {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return .STOP;
     }
@@ -299,12 +552,55 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
 
     // A COM interface's non-virtual member functions are inline helpers, such as the by-value form of a
     // function that returns its result through a pointer: they have no table slot and no symbol.
-    if parent && state.module.cplusplus && decl.kind == .FUNCTION && ((cast(*B.Function) decl).flags & .VIRTUAL) == 0 {
+    if parent && state.module.com_interfaces && decl.kind == .FUNCTION && ((cast(*B.Function) decl).flags & .VIRTUAL) == 0 {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return .STOP;
     }
 
+    if !parent && state.module.paired_enums {
+        if decl.kind == .TYPEDEF {
+            array_add(*state.paired_typedefs, decl);
+
+            for state.paired_enums if tprint("%_", decl.output_name) == it.output_name {
+                decl.decl_flags |= .OMIT_FROM_OUTPUT;
+                it.output_name = decl.output_name;
+            }
+        } else if decl.kind == .ENUM && decl.output_name.count > 1 && decl.output_name[decl.output_name.count - 1] == #char "_" {
+            array_add(*state.paired_enums, decl);
+
+            if ends_with(decl.output_name, "Flags_") {
+                paired := cast(*B.Enum) decl;
+                paired.flags |= .IS_ENUM_FLAGS;
+            }
+
+            for state.paired_typedefs if tprint("%_", it.output_name) == decl.output_name {
+                it.decl_flags |= .OMIT_FROM_OUTPUT;
+                decl.output_name = it.output_name;
+            }
+        }
+    }
+
+    // The member functions of a C++ record and the functions of a namespace are in the library too, except a COM interface's, which are reached through its table.
+    if parent && state.module.cplusplus && !state.module.com_interfaces && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
+
+    if !parent && (decl.kind == .STRUCT || decl.kind == .DECLARATION) for state.module.renames if it[0] == decl.name decl.output_name = it[1];
+
     if parent return .RECURSE;
+
+    if decl.kind == .TYPEDEF for state.module.typedef_overrides if it[0] == decl.name {
+        overridden := New(B.CType);
+        overridden.* = decl.type.*;
+
+        if it[1] == "bool" {
+            overridden.flags |= .BOOL;
+        } else {
+            assert(it[1].count > 1 && (it[1][0] == #char "u" || it[1][0] == #char "s"), "typedef override % is not bool or an integer type", it[1]);
+            if it[1][0] == #char "u" overridden.number_flags &= ~ .SIGNED;
+            else overridden.number_flags |= .SIGNED;
+        }
+
+        decl.type = overridden;
+    }
 
     // A static function or variable has no symbol to bind to; it shows up when a header's implementation
     // section is read for the extern ones it holds.
@@ -313,7 +609,18 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
         return .STOP;
     }
 
-    if decl.kind == .FUNCTION && !decl.library decl.library = state.library;
+    if decl.kind == .FUNCTION && !decl.library {
+        decl.library = state.library;
+
+        for prefix: state.module.prefix_libraries {
+            if !begins_with(decl.name, prefix[0]) continue;
+            for *other: state.others if other.identifier == prefix[1] decl.library = other;
+        }
+
+        for pair: state.function_libraries if pair[0] == decl.name {
+            for *other: state.others if other.identifier == pair[1] decl.library = other;
+        }
+    }
 
     // A global variable lives in the library: bind it there instead of declaring new storage.
     if decl.kind == .DECLARATION && !decl.library {

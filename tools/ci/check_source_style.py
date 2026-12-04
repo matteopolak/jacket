@@ -61,6 +61,8 @@ HOST_PATH_ALLOWED = {
     "crates/jacket/src/upgrade/managed.rs": "cache and install paths for fake homes",
     "crates/jai-language-server/src/document.rs": "Windows file URI and path conversion cases",
     "stdlib/Extensions/Postgres/tests/managed.jai": "per-OS cache folder for fake homes",
+    "stdlib/SDL/declarations.jai": "SDL's own documentation comments show example home folders",
+    "stdlib/macOS/declarations.jai": "the SDK's own documentation comments show example volume paths",
     "tools/bench/test_compare_cmd.py": "sample `ps` output",
     "tools/bench/test_workloads.py": "a Windows-style symlink target",
     "tools/ci/check_source_style.py": "documents the rule",
