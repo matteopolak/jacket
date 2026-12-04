@@ -633,10 +633,23 @@ binding_native_incomplete_record :: (record: *Struct, explicit_alignment: int) -
     return found;
 }
 
-binding_anonymous_member :: (builder: *String_Builder, record: *Struct, existing: *[..] *Declaration, index: int) -> bool {
+// The name of the anonymous member being written, so one nested in it is named after it and every name in a record is distinct.
+binding_anonymous_path: string;
+
+binding_anonymous_member :: (builder: *String_Builder, record: *Struct, existing: *[..] *Declaration, index: int, alignment: int) -> bool {
     append_indentation(builder);
-    print_to_builder(builder, "using anonymous_%: ", index);
+
+    outer := binding_anonymous_path;
+    name := ifx outer.count then tprint("%_%", outer, index) else tprint("anonymous_%", index);
+
+    print_to_builder(builder, "using %: ", name);
+    binding_anonymous_path = name;
+
+    defer binding_anonymous_path = outer;
     if !binding_struct_body(builder, record, existing, 0) return false;
+
+    // The record's own alignment, when it is more than this member's, is written on the member: it takes no more room.
+    if alignment > record.type.alignment print_to_builder(builder, " #align %", alignment);
 
     append(builder, ";\n");
 
@@ -729,10 +742,10 @@ binding_struct_body :: (builder: *String_Builder, record: *Struct, existing: *[.
             // A C11 anonymous member (`union { ... };` inside a record) has no field of its
             // own. It becomes a `using` member so that its fields stay reachable directly.
             if !field.output_name {
-                if !binding_anonymous_member(builder, cast(*Struct) field, existing, anonymous_members) return false;
+                if !binding_anonymous_member(builder, cast(*Struct) field, existing, anonymous_members, pending_alignment) return false;
 
                 anonymous_members += 1;
-                // The record's alignment belongs to its first member in layout order, which this was.
+                // The record's alignment belongs to its first member in layout order, which this was: the anonymous record carries it.
                 pending_alignment = 0;
                 continue;
             }

@@ -6180,7 +6180,7 @@ D3D11_AUTHENTICATED_QUERY_OUTPUT :: struct {
 
 D3D11_AUTHENTICATED_PROTECTION_FLAGS :: union {
     Flags: struct {
-        __bitfield: u32 #align 4;
+        __bitfield_anonymous_0: u32 #align 4;
         /*
          ProtectionEnabled: u32; /* 1 bits */
          OverlayOrFullscreenRequired: u32; /* 1 bits */
@@ -6191,30 +6191,30 @@ D3D11_AUTHENTICATED_PROTECTION_FLAGS :: union {
 }
 
 set_Flags_ProtectionEnabled :: (fields: *D3D11_AUTHENTICATED_PROTECTION_FLAGS, value: bool) {
-    if value fields.Flags.__bitfield |= 1 << 0;
-    else fields.Flags.__bitfield &= ~cast(u32) (1 << 0);
+    if value fields.Flags.__bitfield_anonymous_0 |= 1 << 0;
+    else fields.Flags.__bitfield_anonymous_0 &= ~cast(u32) (1 << 0);
 }
 
 get_Flags_ProtectionEnabled :: (fields: D3D11_AUTHENTICATED_PROTECTION_FLAGS) -> bool {
-    return (fields.Flags.__bitfield & (1 << 0)) != 0;
+    return (fields.Flags.__bitfield_anonymous_0 & (1 << 0)) != 0;
 }
 
 set_Flags_OverlayOrFullscreenRequired :: (fields: *D3D11_AUTHENTICATED_PROTECTION_FLAGS, value: bool) {
-    if value fields.Flags.__bitfield |= 1 << 1;
-    else fields.Flags.__bitfield &= ~cast(u32) (1 << 1);
+    if value fields.Flags.__bitfield_anonymous_0 |= 1 << 1;
+    else fields.Flags.__bitfield_anonymous_0 &= ~cast(u32) (1 << 1);
 }
 
 get_Flags_OverlayOrFullscreenRequired :: (fields: D3D11_AUTHENTICATED_PROTECTION_FLAGS) -> bool {
-    return (fields.Flags.__bitfield & (1 << 1)) != 0;
+    return (fields.Flags.__bitfield_anonymous_0 & (1 << 1)) != 0;
 }
 
 set_Flags_Reserved :: (fields: *D3D11_AUTHENTICATED_PROTECTION_FLAGS, value: u32) {
     MASK0: u32 : (0b11_1111_1111_1111_1111_1111_1111_1111 << 2);
-    fields.Flags.__bitfield = (fields.Flags.__bitfield & ~MASK0) | ((value << 2) & MASK0);
+    fields.Flags.__bitfield_anonymous_0 = (fields.Flags.__bitfield_anonymous_0 & ~MASK0) | ((value << 2) & MASK0);
 }
 
 get_Flags_Reserved :: (fields: D3D11_AUTHENTICATED_PROTECTION_FLAGS) -> u32 {
-    return ((fields.Flags.__bitfield & (0b11_1111_1111_1111_1111_1111_1111_1111 << 2)) >> 2);
+    return ((fields.Flags.__bitfield_anonymous_0 & (0b11_1111_1111_1111_1111_1111_1111_1111 << 2)) >> 2);
 }
 
 D3D11_AUTHENTICATED_QUERY_PROTECTION_OUTPUT :: struct {

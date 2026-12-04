@@ -9448,7 +9448,7 @@ setrlimit :: (unknown0: s32, unknown1: *rlimit) -> s32 #c_call #foreign libc;
 wait_t :: union {
     w_status: s32 #align 4;
     w_T: struct {
-        __bitfield: u32 #align 4;
+        __bitfield_anonymous_1: u32 #align 4;
         /*
          w_Termsig: u32; /* 7 bits */
          w_Coredump: u32; /* 1 bits */
@@ -9457,7 +9457,7 @@ wait_t :: union {
         */
     };
     w_S: struct {
-        __bitfield: u32 #align 4;
+        __bitfield_anonymous_3: u32 #align 4;
         /*
          w_Stopval: u32; /* 8 bits */
          w_Stopsig: u32; /* 8 bits */
@@ -21798,7 +21798,7 @@ malloc_type_descriptor_v0_t :: union {
     using anonymous_0: struct {
         hash: u32 #align 4;
         summary: malloc_type_summary_v0_t;
-    };
+    } #align 8;
     type_id: malloc_type_id_t;
 }
 

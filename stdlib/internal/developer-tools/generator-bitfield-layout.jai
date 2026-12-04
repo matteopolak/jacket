@@ -33,6 +33,7 @@ gm_storage_type :: (generator: *Generator, bytes: s64) -> *CType {
     return generator.type_def_u64;
 }
 
+// A name based on `base` that no member of `record` has.
 gm_unused_member_name :: (session: *GM_Sessions.Session, record: *Struct, base: string) -> string {
     for suffix: 0..record.declarations.count * 3 + 1 {
         candidate := ifx suffix == 0 then base else tprint("%_%", base, suffix);
@@ -44,6 +45,27 @@ gm_unused_member_name :: (session: *GM_Sessions.Session, record: *Struct, base: 
     }
 
     return GM_Sessions.copy_text(session, base);
+}
+
+// The name of the storage unit of the bit-fields of `record`. The members of an anonymous record are members of the
+// record that holds it, so the name carries the position of every anonymous record it is in: two such records in
+// one record do not both have `__bitfield`.
+gm_bitfield_storage_name :: (record: *Struct) -> string {
+    path := "";
+    nested := record;
+
+    while nested.parent && nested.parent.kind == .STRUCT && (!nested.output_name || nested.flags & .IS_ANON_INLINE_TYPE) {
+        holder := cast(*Struct) nested.parent;
+        position := 0;
+
+        for member: holder.declarations if member == cast(*Declaration) nested break;
+        else position += 1;
+
+        path = ifx path.count then tprint("%_%", position, path) else tprint("%", position);
+        nested = holder;
+    }
+
+    return ifx path.count then tprint("__bitfield_anonymous_%", path) else "__bitfield";
 }
 
 // The unit that holds bytes lo..hi: the largest power-of-two integer that is aligned, covers the bytes
@@ -227,8 +249,10 @@ gm_group_bitfields :: (session: *GM_Sessions.Session, record: *Struct, info: *St
     // Name the units after the fields they hold.
     unit := 0;
 
+    storage := gm_bitfield_storage_name(record);
+
     for *entry: entries if entry.group {
-        entry.group.name = gm_unused_member_name(session, record, ifx unit == 0 then "__bitfield" else tprint("__bitfield_%", unit));
+        entry.group.name = gm_unused_member_name(session, record, ifx unit == 0 then storage else tprint("%_%", storage, unit));
         entry.group.output_name = entry.group.name;
         unit += 1;
     }
