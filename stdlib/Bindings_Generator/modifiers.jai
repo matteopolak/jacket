@@ -1,5 +1,7 @@
 // Canonical-model modifiers.
 
+#scope_module
+
 // Sets `PRIVATE` or `PROTECTED` on `decl` from the C++ access specifier of `cur`; public access adds nothing.
 add_access_flags :: (decl: *Declaration, cur: CXCursor) {
     modifiers_add_access(decl, cur);

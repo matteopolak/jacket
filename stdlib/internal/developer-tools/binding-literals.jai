@@ -1,3 +1,5 @@
+#scope_module
+
 // Returns whether `c` is `0` to `9`, `a` to `f` or `A` to `F`.
 is_hex_digit :: (c: u32) -> bool {
     return (c >= #char "0" && c <= #char "9") || (c >= #char "a" && c <= #char "f") || (c >= #char "A" && c <= #char "F");

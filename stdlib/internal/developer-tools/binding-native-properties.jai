@@ -1,3 +1,5 @@
+#scope_module
+
 // Sets `location` to the file, line and column where the cursor `cur` is spelled.
 //
 // Clears `location` first.

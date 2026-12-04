@@ -1,3 +1,36 @@
+// Returns `name` without the first of the options' `strip_prefixes` that it starts with.
+//
+// Underscores that follow the prefix are dropped while an identifier still follows them, and a `_` is put in
+// front when the result would not start like an identifier. Returns `name` unchanged when no prefix matches;
+// the result may point into `name`, or be a new string in the `_` case. Asserts that options are active.
+// Sources: [@code-417, generate.jai:255], [@code-281, generate.jai:55]
+stripped_name :: (name: string) -> string {
+    options := gp_current_options();
+
+    assert(options != null, "Bindings_Generator: name stripping requires active options");
+    if !name return name;
+
+    for prefix: options.strip_prefixes {
+        if !begins_with(name, prefix) continue;
+
+        result := name;
+        result.data += prefix.count;
+        result.count -= prefix.count;
+        while result.count > 1 && result.data[0] == #char "_" && is_valid_identifier_start(result.data[1]) {
+            result.data += 1;
+            result.count -= 1;
+        }
+
+        if result.count && !is_valid_identifier_start(result.data[0]) return sprint("_%", result);
+
+        return result;
+    }
+
+    return name;
+}
+
+#scope_module
+
 // Marks C++ functions as omitted from the output, and passes other declarations to the visitors in
 // `user_data`.
 //
@@ -114,37 +147,6 @@ append_elsewhere :: (builder: *String_Builder, decl: *Declaration, decl_name: st
         append(builder, " ");
         emit_model_quoted(builder, foreign_name);
     }
-}
-
-// Returns `name` without the first of the options' `strip_prefixes` that it starts with.
-//
-// Underscores that follow the prefix are dropped while an identifier still follows them, and a `_` is put in
-// front when the result would not start like an identifier. Returns `name` unchanged when no prefix matches;
-// the result may point into `name`, or be a new string in the `_` case. Asserts that options are active.
-// Sources: [@code-417, generate.jai:255], [@code-281, generate.jai:55]
-stripped_name :: (name: string) -> string {
-    options := gp_current_options();
-
-    assert(options != null, "Bindings_Generator: name stripping requires active options");
-    if !name return name;
-
-    for prefix: options.strip_prefixes {
-        if !begins_with(name, prefix) continue;
-
-        result := name;
-        result.data += prefix.count;
-        result.count -= prefix.count;
-        while result.count > 1 && result.data[0] == #char "_" && is_valid_identifier_start(result.data[1]) {
-            result.data += 1;
-            result.count -= 1;
-        }
-
-        if result.count && !is_valid_identifier_start(result.data[0]) return sprint("_%", result);
-
-        return result;
-    }
-
-    return name;
 }
 
 // Returns whether the typedef called `name` is replaced by its target in the output.
@@ -279,18 +281,6 @@ omit_unnecessary_typedefs_and_macros :: (decl: *Declaration, parent: *Declaratio
 }
 
 #scope_module
-
-binding_compact_name_is :: (source: string, expected: string) -> bool {
-    index := 0;
-
-    for byte: source {
-        if byte == #char " " continue;
-        if index >= expected.count || byte != expected[index] return false;
-        index += 1;
-    }
-
-    return index == expected.count;
-}
 
 // Gives `decl` a copy of `name`, owned by the session when there is one.
 binding_store_name :: (decl: *Declaration, name: string) {

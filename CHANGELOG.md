@@ -81,6 +81,7 @@ Fuzzing and parser fixes.
 - `d3d_compiler`, `SDL` and `X11` are generated from their headers; SDL and X11 enum values keep their C names.
 - `ImGui` is generated from `imgui.h`, with its C++ symbols bound by mangled name.
 - `nvidia_aftermath` is generated from the Aftermath SDK headers, and now loads on Linux, with the Vulkan entry points.
+- `Bindings_Generator` exports the names programs use, and the libclang bindings and helpers stay inside the module.
 - `Bindings_Generator` skips a declaration it cannot write and says which, instead of dropping the rest of the file.
 - `Bindings_Generator` writes a `const char *` string default and keeps static members out of a record's fields.
 - `Bindings_Generator` writes the octal and `\a`-style escapes of a C string macro the way Jai spells them.

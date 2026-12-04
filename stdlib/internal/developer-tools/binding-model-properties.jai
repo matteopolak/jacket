@@ -1,3 +1,5 @@
+#scope_module
+
 // Returns whether `t` is `void`, looking through typedefs.
 //
 // Pointers, arrays, functions, structs, enums and references are not void, and neither is null.

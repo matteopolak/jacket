@@ -1,10 +1,3 @@
-// A position in a header file.
-Location :: struct {
-    file: CXFile;
-    line: u32;
-    column: u32;
-}
-
 // The documentation comment of a declaration.
 //
 // `location` is set when the comment stands on lines of its own before the declaration.
@@ -71,6 +64,15 @@ Function_Type :: struct {
         OBJC_CLASS_METHOD;
         ADD_C_TYPE_DETAILS;
     }
+}
+
+#scope_module
+
+// A position in a header file.
+Location :: struct {
+    file: CXFile;
+    line: u32;
+    column: u32;
 }
 
 // The tokens of a macro's replacement text.

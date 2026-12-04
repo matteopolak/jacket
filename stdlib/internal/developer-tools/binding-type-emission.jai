@@ -1,4 +1,60 @@
+// Appends the Jai source for the enum `_enum` to `builder`, and counts it.
+//
+// With the options' `c_enum_emulation`, the declaration starts with `using`. When the output name is not a
+// valid identifier, no options are active or the body cannot be written, an error is logged, `builder.failed`
+// is set and nothing is appended.
+print_enum :: (builder: *String_Builder, _enum: *Enum) {
+    fragment: String_Builder;
+
+    defer free_buffers(*fragment);
+    options := gp_current_options();
+    valid := _enum != null && options != null;
+
+    if valid valid = looks_like_valid_identifier(_enum.output_name);
+
+    if valid && options.c_enum_emulation && options.c_enum_integers {
+        valid = binding_enum_integers(*fragment, _enum);
+    } else if valid {
+        if options.c_enum_emulation append(*fragment, "using ");
+        print_to_builder(*fragment, "% :: ", _enum.output_name);
+        valid = binding_enum_body(*fragment, _enum);
+        append(*fragment, "\n");
+    }
+
+    if !valid && _enum log_error("Bindings_Generator: cannot write the enum `%`\n", _enum.output_name);
+
+    commit_type_fragment(builder, *fragment, valid);
+    if valid && builder && !builder.failed gp_current_generator().counts.enums += 1;
+}
+
+// Appends the Jai spelling of the type `ty` to `builder`, with names relative to `current_scope`.
+//
+// `existing_declarations` is used when a name has to be made unique. On failure an error is logged,
+// `builder.failed` is set and nothing is appended.
+print_type_to_builder :: (builder: *String_Builder, ty: *CType, current_scope: *Declaration, flags: Print_Decl_Flags = 0, existing_declarations: *[..] *Declaration = null) {
+    fragment: String_Builder;
+    defer free_buffers(*fragment);
+    commit_type_fragment(builder, *fragment, jai_model_type(*fragment, ty, current_scope, flags, 0, existing_declarations));
+}
+
+// Returns the Jai spelling of the type `ty`, with names relative to `current_scope`.
+//
+// Returns an empty string when the type cannot be written, after logging an error. The caller frees the
+// result.
+type_to_string :: (ty: *CType, current_scope: *Declaration, flags: Print_Decl_Flags = 0) -> string {
+    builder: String_Builder;
+
+    defer free_buffers(*builder);
+    print_type_to_builder(*builder, ty, current_scope, flags);
+    if builder.failed return "";
+
+    return builder_to_string(*builder);
+}
+
+#scope_module
+
 #load "binding-bitfields.jai";
+
 #load "binding-declaration-emission.jai";
 
 // Appends the template arguments `params` to `builder` as `(a, b)`.
@@ -53,35 +109,6 @@ writes_procedure_type :: (type: *CType) -> bool {
     return pointee != null && pointee.type_of_function != null;
 }
 
-// Appends the Jai source for the enum `_enum` to `builder`, and counts it.
-//
-// With the options' `c_enum_emulation`, the declaration starts with `using`. When the output name is not a
-// valid identifier, no options are active or the body cannot be written, an error is logged, `builder.failed`
-// is set and nothing is appended.
-print_enum :: (builder: *String_Builder, _enum: *Enum) {
-    fragment: String_Builder;
-
-    defer free_buffers(*fragment);
-    options := gp_current_options();
-    valid := _enum != null && options != null;
-
-    if valid valid = looks_like_valid_identifier(_enum.output_name);
-
-    if valid && options.c_enum_emulation && options.c_enum_integers {
-        valid = binding_enum_integers(*fragment, _enum);
-    } else if valid {
-        if options.c_enum_emulation append(*fragment, "using ");
-        print_to_builder(*fragment, "% :: ", _enum.output_name);
-        valid = binding_enum_body(*fragment, _enum);
-        append(*fragment, "\n");
-    }
-
-    if !valid && _enum log_error("Bindings_Generator: cannot write the enum `%`\n", _enum.output_name);
-
-    commit_type_fragment(builder, *fragment, valid);
-    if valid && builder && !builder.failed gp_current_generator().counts.enums += 1;
-}
-
 // Appends the Jai source for the enum `_enum` without its name, starting at `enum` or `enum_flags`, and
 // counts it.
 //
@@ -117,30 +144,6 @@ append_cpp_type_modifiers :: (builder: *String_Builder, ty: *CType, flags: Print
 
     if flags & .C_TYPE_DETAILS && ty.flags & .CONST append(builder, " const");
     if ty.flags & .REFERENCE append(builder, " &");
-}
-
-// Appends the Jai spelling of the type `ty` to `builder`, with names relative to `current_scope`.
-//
-// `existing_declarations` is used when a name has to be made unique. On failure an error is logged,
-// `builder.failed` is set and nothing is appended.
-print_type_to_builder :: (builder: *String_Builder, ty: *CType, current_scope: *Declaration, flags: Print_Decl_Flags = 0, existing_declarations: *[..] *Declaration = null) {
-    fragment: String_Builder;
-    defer free_buffers(*fragment);
-    commit_type_fragment(builder, *fragment, jai_model_type(*fragment, ty, current_scope, flags, 0, existing_declarations));
-}
-
-// Returns the Jai spelling of the type `ty`, with names relative to `current_scope`.
-//
-// Returns an empty string when the type cannot be written, after logging an error. The caller frees the
-// result.
-type_to_string :: (ty: *CType, current_scope: *Declaration, flags: Print_Decl_Flags = 0) -> string {
-    builder: String_Builder;
-
-    defer free_buffers(*builder);
-    print_type_to_builder(*builder, ty, current_scope, flags);
-    if builder.failed return "";
-
-    return builder_to_string(*builder);
 }
 
 // Appends the Jai spelling of the function type `type` to `builder`, with its calling convention directives.

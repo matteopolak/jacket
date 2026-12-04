@@ -1,3 +1,5 @@
+#scope_module
+
 // Everything the generator holds while it reads headers and writes bindings.
 //
 // Declare one, pass it to [init_generator] and release it with [deinit_generator]. Its pointers refer to

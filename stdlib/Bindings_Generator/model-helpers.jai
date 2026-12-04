@@ -1,3 +1,51 @@
+// Builds the [Enum] for `cur`. With `resolving_type_only` only the type is resolved.
+// Sources: [@code-417, generate.jai:211]
+create_enum :: (cur: CXCursor, resolving_type_only := false) -> *Enum {
+    return cast(*Enum) gm_build_expected(cur, .ENUM, resolving_type_only);
+}
+
+// Builds the literal expression for the expression cursor `cur`.
+// Sources: [@code-437, generate.jai:175], [@code-438, generate.jai:363]
+create_literal :: (cur: CXCursor, parent_cursor: CXCursor) -> *Literal {
+    return gm_native_literal(cur, parent_cursor);
+}
+
+// Builds a literal of kind `RAW_CPP_TOKENS` holding the text `raw_tokens_str`; returns null without an active
+// session.
+// Sources: [@code-437, generate.jai:175], [@code-438, generate.jai:363]
+create_literal :: (raw_tokens_str: string, location: Location = .{}) -> *Literal {
+    session := gm_current_session();
+    if !session return null;
+
+    result := GM_Sessions.new_owned(session, Literal);
+    result.literal_kind = .RAW_CPP_TOKENS;
+    result.string_value = GM_Sessions.copy_text(session, raw_tokens_str);
+    result.raw_value = GM_Sessions.copy_text(session, raw_tokens_str);
+    result.location = location;
+
+    return result;
+}
+
+// Builds a macro literal from `macro_value`, copying its tokens.
+// Sources: [@code-437, generate.jai:175], [@code-438, generate.jai:363]
+create_literal :: (macro_value: Macro_Value, location: Location) -> *Literal {
+    return gm_macro_literal(macro_value, location);
+}
+
+// Returns `type` with typedefs resolved to the first non-typedef type, or null on a typedef cycle.
+// Sources: [@code-170, modules/Dear_ImGui/generate.jai:236], [@code-21, generate.jai:237], [@code-401, modules/ImGui_VulkanWin32/generate.jai:245]
+find_underlying_type :: (type: *CType) -> *CType {
+    return gm_underlying(type);
+}
+
+// Creates an empty [Enum] named `name`.
+// Sources: [@code-417, generate.jai:211]
+create_enum :: (name: string) -> *Enum {
+    return gm_enum(name);
+}
+
+#scope_module
+
 // Explicit-input operations on the canonical model.
 #load "generator-state.jai";
 
@@ -126,12 +174,6 @@ create_struct :: (cur: CXCursor, resolving_type_only := false) -> *Struct {
     return cast(*Struct) gm_build_expected(cur, .STRUCT, resolving_type_only);
 }
 
-// Builds the [Enum] for `cur`. With `resolving_type_only` only the type is resolved.
-// Sources: [@code-417, generate.jai:211]
-create_enum :: (cur: CXCursor, resolving_type_only := false) -> *Enum {
-    return cast(*Enum) gm_build_expected(cur, .ENUM, resolving_type_only);
-}
-
 // Builds the [Typedef] for `cur`.
 //
 // Returns null when the typedef was already created or is one the generator unwraps into its target.
@@ -184,12 +226,6 @@ create_variable_declaration :: (cur: CXCursor, parent: CXCursor, is_function_arg
     return gm_build_variable(cur, parent, is_function_argument, parent_function);
 }
 
-// Builds the literal expression for the expression cursor `cur`.
-// Sources: [@code-437, generate.jai:175], [@code-438, generate.jai:363]
-create_literal :: (cur: CXCursor, parent_cursor: CXCursor) -> *Literal {
-    return gm_native_literal(cur, parent_cursor);
-}
-
 // Builds the expression for `cur`.
 //
 // The second result is true, with a null expression, when `cur` is not an expression and should be skipped.
@@ -235,28 +271,6 @@ can_omit_type :: (decl: *Declaration, flags: Print_Decl_Flags, type_to_print: *C
     return (flags & .NO_ARGUMENT_DEFAULTS) == 0 && decl != null && decl.expression != null && is_bool_type(type_to_print);
 }
 
-// Builds a literal of kind `RAW_CPP_TOKENS` holding the text `raw_tokens_str`; returns null without an active
-// session.
-// Sources: [@code-437, generate.jai:175], [@code-438, generate.jai:363]
-create_literal :: (raw_tokens_str: string, location: Location = .{}) -> *Literal {
-    session := gm_current_session();
-    if !session return null;
-
-    result := GM_Sessions.new_owned(session, Literal);
-    result.literal_kind = .RAW_CPP_TOKENS;
-    result.string_value = GM_Sessions.copy_text(session, raw_tokens_str);
-    result.raw_value = GM_Sessions.copy_text(session, raw_tokens_str);
-    result.location = location;
-
-    return result;
-}
-
-// Builds a macro literal from `macro_value`, copying its tokens.
-// Sources: [@code-437, generate.jai:175], [@code-438, generate.jai:363]
-create_literal :: (macro_value: Macro_Value, location: Location) -> *Literal {
-    return gm_macro_literal(macro_value, location);
-}
-
 // Returns the declaration that `cur` refers to, or null if it is not a known declaration.
 find_referenced_declaration :: (cur: CXCursor) -> *Declaration {
     return gm_referenced_declaration(cur);
@@ -277,12 +291,6 @@ create_reference_expression :: (cur: CXCursor, location: Location) -> *Literal {
 // The data is allocated and not freed.
 create_omit_cpp_functions_visitor :: (visitor: Declaration_Visitor, visitor_with_data: Declaration_Visitor_With_Data, visitor_data: *void) -> Declaration_Visitor_With_Data, *void {
     return gm_omit_visitor(visitor, visitor_with_data, visitor_data);
-}
-
-// Returns `type` with typedefs resolved to the first non-typedef type, or null on a typedef cycle.
-// Sources: [@code-170, modules/Dear_ImGui/generate.jai:236], [@code-21, generate.jai:237], [@code-401, modules/ImGui_VulkanWin32/generate.jai:245]
-find_underlying_type :: (type: *CType) -> *CType {
-    return gm_underlying(type);
 }
 
 // Returns whether `ty`, after resolving typedefs, is a pointer.
@@ -446,12 +454,6 @@ _create_declaration :: (name: string, type: *CType, cur: CXCursor) -> *Declarati
     return gm_declaration(name, type, location, comment);
 }
 
-// Creates an empty [Enum] named `name`.
-// Sources: [@code-417, generate.jai:211]
-create_enum :: (name: string) -> *Enum {
-    return gm_enum(name);
-}
-
 // Returns a type for an empty struct named `name`.
 create_empty_struct_type :: (name: string) -> *CType {
     return gm_empty_struct(name);
@@ -478,7 +480,7 @@ count_namespace_refs :: (children: [] CXCursor) -> int {
 #load "../internal/developer-tools/generator-template-defaults.jai";
 #load "../internal/developer-tools/generator-native-string.jai";
 
-#scope_export
+#scope_module
 // Prepares `generator` for the options in `options`; deinitialise it with [deinit_generator].
 init_generator :: (using generator: *Generator, options: Generate_Bindings_Options) {
     gm_init_generator(generator, options);

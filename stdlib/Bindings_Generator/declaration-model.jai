@@ -64,32 +64,6 @@ Struct :: struct {
     }
 }
 
-// A member that shares its storage with another one: `declaration` is overlaid by `place`.
-Declaration_Overlay :: struct {
-    declaration: *Declaration;
-    place: *Declaration;
-}
-
-// A group of adjacent bitfield members stored in one integer.
-Bitfield :: struct {
-    #as using declaration: Declaration;
-    flags: Flags;
-    members: [..] *Declaration;
-    alignment_type: *CType; // Set when the storage is less aligned than the widest member.
-
-    Flags :: enum_flags u8 {
-        GENERATE_HELPERS;
-        LAYOUT_UNIT; // Built from the layout of the struct, not from adjacency.
-    }
-}
-
-// The state of grouping the members of one struct into [Bitfield]s.
-Bitfield_Status :: struct {
-    parent: *Struct;
-    bitfield: *Bitfield; // The open group.
-    first_decl: *Declaration; // Its first member.
-}
-
 // An enum. `flags` say how it is written, and `enumerates` are its values.
 // Sources: [@code-272, code/archive/gameboy/extra_modules/sdl3/generate.jai:110], [@code-170, modules/Dear_ImGui/generate.jai:138], [@code-325, modules/DX11/generate.jai:110]
 Enum :: struct {
@@ -141,17 +115,6 @@ Function :: struct {
     }
 }
 
-// The declarations at the top of a file, outside any namespace.
-Block :: struct {
-    members: [..] *Declaration;
-}
-
-// A node of an initializer, default value or macro value.
-Expression :: struct {
-    kind: C_Kind;
-    location: Location;
-}
-
 // A constant. Which of the value fields is set follows `literal_kind`.
 // Sources: [@code-355, vulkan_bindings_gen.jai:141], [@code-407, modules/slang/generate.jai:55], [@code-401, modules/Vulkan_With_VMA/generate.jai:244]
 Literal :: struct {
@@ -169,6 +132,45 @@ Literal :: struct {
     enum_value: *Declaration;
     macro_value: Macro_Value;
     template_instantiation_params: [..] *Expression;
+}
+
+#scope_module
+
+// A member that shares its storage with another one: `declaration` is overlaid by `place`.
+Declaration_Overlay :: struct {
+    declaration: *Declaration;
+    place: *Declaration;
+}
+
+// A group of adjacent bitfield members stored in one integer.
+Bitfield :: struct {
+    #as using declaration: Declaration;
+    flags: Flags;
+    members: [..] *Declaration;
+    alignment_type: *CType; // Set when the storage is less aligned than the widest member.
+
+    Flags :: enum_flags u8 {
+        GENERATE_HELPERS;
+        LAYOUT_UNIT; // Built from the layout of the struct, not from adjacency.
+    }
+}
+
+// The state of grouping the members of one struct into [Bitfield]s.
+Bitfield_Status :: struct {
+    parent: *Struct;
+    bitfield: *Bitfield; // The open group.
+    first_decl: *Declaration; // Its first member.
+}
+
+// The declarations at the top of a file, outside any namespace.
+Block :: struct {
+    members: [..] *Declaration;
+}
+
+// A node of an initializer, default value or macro value.
+Expression :: struct {
+    kind: C_Kind;
+    location: Location;
 }
 
 // A type used as an expression, as in `sizeof(T)`.

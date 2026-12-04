@@ -1,3 +1,5 @@
+#scope_module
+
 // Canonical runner facade; integration owns its single module load.
 #load "../internal/developer-tools/generator-run.jai";
 

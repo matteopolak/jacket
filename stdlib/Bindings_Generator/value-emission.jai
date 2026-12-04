@@ -1,3 +1,5 @@
+#scope_module
+
 // Appends the integer `value` to `builder` in decimal, or with `as_hex` in hexadecimal.
 //
 // Hexadecimal is written as `0x` and lowercase digits without padding, with a leading `-` for a negative

@@ -1,3 +1,5 @@
+#scope_module
+
 // Puts `text` in front of the text of `comment`, separated by a space.
 //
 // Does nothing when `text` is empty. Asserts that `comment` is not null.

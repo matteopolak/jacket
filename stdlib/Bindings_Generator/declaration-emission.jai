@@ -1,5 +1,28 @@
 // Public emission entry points; algorithms and state stay in the shared private implementation.
 
+// Appends the Jai source for the declaration `_decl` to `builder`.
+//
+// Writes the header comment, then the declaration, which may be a function, struct, enum, typedef, namespace,
+// macro, bitfield group or variable. `current_scope` is the scope that names are written relative to.
+// `align_declarations` is the name width to pad names to, as returned by [get_name_alignment].
+// `existing_declarations` is used to avoid name clashes, and `explicit_alignment` is an `#align` value to put
+// on the declaration. When the declaration cannot be written, an error is logged, `builder.failed` is set and
+// nothing is appended.
+// Sources: [@code-213, modules/JoltC/generate.jai:158]
+print_declaration_to_builder :: (builder: *String_Builder, _decl: *Declaration, current_scope: *Declaration, flags: Print_Decl_Flags = 0, align_declarations := 0, existing_declarations: *[..] *Declaration = null, explicit_alignment := 0) {
+    fragment: String_Builder;
+
+    defer free_buffers(*fragment);
+    valid := _decl != null;
+    if valid valid = binding_declaration(*fragment, _decl, current_scope, flags, align_declarations, existing_declarations, explicit_alignment);
+
+    if !valid && _decl log_error("Bindings_Generator: cannot write the % `%` (line %, inside `%`)\n", _decl.kind, _decl.name, _decl.location.line, ifx _decl.parent then _decl.parent.name else "");
+
+    commit_type_fragment(builder, *fragment, valid);
+}
+
+#scope_module
+
 // Appends the C++ wrapper that gives the function `func` a C-callable name to `builder`.
 //
 // Sets the function's `output_name` to its parent path, joined with `_`, followed by its own name, and
@@ -25,27 +48,6 @@ append_cpp_wrapper :: (builder: *String_Builder, func: *Function, existing_decla
         avoid_name_clash(existing_declarations, cast(*Declaration) func, false);
         valid = binding_cpp_bridge(*fragment, func);
     }
-
-    commit_type_fragment(builder, *fragment, valid);
-}
-
-// Appends the Jai source for the declaration `_decl` to `builder`.
-//
-// Writes the header comment, then the declaration, which may be a function, struct, enum, typedef, namespace,
-// macro, bitfield group or variable. `current_scope` is the scope that names are written relative to.
-// `align_declarations` is the name width to pad names to, as returned by [get_name_alignment].
-// `existing_declarations` is used to avoid name clashes, and `explicit_alignment` is an `#align` value to put
-// on the declaration. When the declaration cannot be written, an error is logged, `builder.failed` is set and
-// nothing is appended.
-// Sources: [@code-213, modules/JoltC/generate.jai:158]
-print_declaration_to_builder :: (builder: *String_Builder, _decl: *Declaration, current_scope: *Declaration, flags: Print_Decl_Flags = 0, align_declarations := 0, existing_declarations: *[..] *Declaration = null, explicit_alignment := 0) {
-    fragment: String_Builder;
-
-    defer free_buffers(*fragment);
-    valid := _decl != null;
-    if valid valid = binding_declaration(*fragment, _decl, current_scope, flags, align_declarations, existing_declarations, explicit_alignment);
-
-    if !valid && _decl log_error("Bindings_Generator: cannot write the % `%` (line %, inside `%`)\n", _decl.kind, _decl.name, _decl.location.line, ifx _decl.parent then _decl.parent.name else "");
 
     commit_type_fragment(builder, *fragment, valid);
 }

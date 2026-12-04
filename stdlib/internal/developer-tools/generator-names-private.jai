@@ -46,11 +46,6 @@ generator_name_delimited_length :: (prefix: string, delimiter: string) -> int {
     return last;
 }
 
-Generator_Name_Replacement :: struct {
-    source: string;
-    replacement: string;
-}
-
 GENERATOR_NAME_ALWAYS :: Generator_Name_Replacement.[
     .{ "<=>", "_wtf" }, .{ "->*", "_wtf2" }, .{ "->", "_arrow" },
     .{ "++", "_plus_plus" }, .{ "--", "_minus_minus" },

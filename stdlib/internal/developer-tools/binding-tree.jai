@@ -20,54 +20,6 @@ visit_declarations :: (visitor: Declaration_Visitor, decl: *Declaration, parent:
     visit_declarations(call_plain_visitor, *closure, decl, parent, depth);
 }
 
-// Returns the enum called `enum_name` that is visible from `decl`, or null.
-//
-// Matches the original or the output name. Searches the scope of `decl` (`decl` itself when it is a namespace
-// or struct, otherwise its parent), then each enclosing scope, looking at the scope itself and at its direct
-// members, and finally the global scope of the active generator. A cyclic parent chain logs an error and
-// gives null.
-find_parent_enum :: (decl: *Declaration, enum_name: string) -> *Enum {
-    if !decl || !enum_name return null;
-
-    scope := decl.parent;
-    if decl.kind == .NAMESPACE || decl.kind == .STRUCT scope = decl;
-
-    seen: [..] *Declaration;
-
-    defer array_free(seen);
-
-    while scope {
-        if array_find(seen, scope) {
-            log_error("Bindings_Generator: cyclic declaration parent chain\n");
-            return null;
-        }
-
-        array_add(*seen, scope);
-        if scope.kind == .ENUM && (scope.name == enum_name || scope.output_name == enum_name) return cast(*Enum) scope;
-
-        members := declaration_scope_members(scope);
-        for candidate: members if candidate && candidate.kind == .ENUM && (candidate.name == enum_name || candidate.output_name == enum_name) return cast(*Enum) candidate;
-
-        scope = scope.parent;
-    }
-
-    // Native translation-unit parents have no Declaration: their real member
-    // list is the active Generator's Block. Do not fabricate a parent record.
-    if gm_generator_problem().count return null;
-
-    generator := context.generator;
-    if !gm_dependency_view_valid(generator.global_scope.members) {
-        log_error("Bindings_Generator: malformed global enum lookup storage\n");
-        return null;
-    }
-
-    for candidate: generator.global_scope.members {
-        if candidate && candidate.kind == .ENUM && (candidate.name == enum_name || candidate.output_name == enum_name) return cast(*Enum) candidate;
-    }
-
-    return null;
-}
-
 // Returns a new type that refers to `_enum`, with the size, alignment and number flags of its underlying
 // type.
 //
@@ -165,6 +117,75 @@ change_return_type_to_enum :: (name: string, function_type: *Function_Type, enum
     return true;
 }
 
+// Returns a new integer type of `size` bytes, signed or unsigned.
+//
+// The type is allocated with `New` and its alignment equals its size. Asserts when `size` is not 1, 2, 4 or
+// 8.
+// Sources: [@code-65, ANGLE/generate.jai:455]
+get_int_type :: (size: int, signed: bool) -> *CType {
+    assert(size == 1 || size == 2 || size == 4 || size == 8, "unsupported integer byte width %", size);
+    result := New(CType);
+    result.size = size;
+    result.alignment = size;
+    if size == 1 result.number_flags = ._8BIT;
+    if size == 2 result.number_flags = ._16BIT;
+    if size == 4 result.number_flags = ._32BIT;
+    if size == 8 result.number_flags = ._64BIT;
+    if signed result.number_flags |= .SIGNED;
+
+    return result;
+}
+
+#scope_module
+
+// Returns the enum called `enum_name` that is visible from `decl`, or null.
+//
+// Matches the original or the output name. Searches the scope of `decl` (`decl` itself when it is a namespace
+// or struct, otherwise its parent), then each enclosing scope, looking at the scope itself and at its direct
+// members, and finally the global scope of the active generator. A cyclic parent chain logs an error and
+// gives null.
+find_parent_enum :: (decl: *Declaration, enum_name: string) -> *Enum {
+    if !decl || !enum_name return null;
+
+    scope := decl.parent;
+    if decl.kind == .NAMESPACE || decl.kind == .STRUCT scope = decl;
+
+    seen: [..] *Declaration;
+
+    defer array_free(seen);
+
+    while scope {
+        if array_find(seen, scope) {
+            log_error("Bindings_Generator: cyclic declaration parent chain\n");
+            return null;
+        }
+
+        array_add(*seen, scope);
+        if scope.kind == .ENUM && (scope.name == enum_name || scope.output_name == enum_name) return cast(*Enum) scope;
+
+        members := declaration_scope_members(scope);
+        for candidate: members if candidate && candidate.kind == .ENUM && (candidate.name == enum_name || candidate.output_name == enum_name) return cast(*Enum) candidate;
+
+        scope = scope.parent;
+    }
+
+    // Native translation-unit parents have no Declaration: their real member
+    // list is the active Generator's Block. Do not fabricate a parent record.
+    if gm_generator_problem().count return null;
+
+    generator := context.generator;
+    if !gm_dependency_view_valid(generator.global_scope.members) {
+        log_error("Bindings_Generator: malformed global enum lookup storage\n");
+        return null;
+    }
+
+    for candidate: generator.global_scope.members {
+        if candidate && candidate.kind == .ENUM && (candidate.name == enum_name || candidate.output_name == enum_name) return cast(*Enum) candidate;
+    }
+
+    return null;
+}
+
 // Sets the type of the argument `argument_name` of `function_type` to a type that refers to `_enum`.
 //
 // The argument matches by original or output name. Returns false when `function_type` or `_enum` is null,
@@ -221,25 +242,6 @@ create_pointer_to :: (pointee: *CType) -> *CType {
     result.pointer_to = pointee;
     result.size = size_of(*void);
     result.alignment = align_of(*void);
-
-    return result;
-}
-
-// Returns a new integer type of `size` bytes, signed or unsigned.
-//
-// The type is allocated with `New` and its alignment equals its size. Asserts when `size` is not 1, 2, 4 or
-// 8.
-// Sources: [@code-65, ANGLE/generate.jai:455]
-get_int_type :: (size: int, signed: bool) -> *CType {
-    assert(size == 1 || size == 2 || size == 4 || size == 8, "unsupported integer byte width %", size);
-    result := New(CType);
-    result.size = size;
-    result.alignment = size;
-    if size == 1 result.number_flags = ._8BIT;
-    if size == 2 result.number_flags = ._16BIT;
-    if size == 4 result.number_flags = ._32BIT;
-    if size == 8 result.number_flags = ._64BIT;
-    if signed result.number_flags |= .SIGNED;
 
     return result;
 }

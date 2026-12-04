@@ -1,3 +1,15 @@
+// Generates the Jai bindings for `options` and returns them in a `String_Builder`, and whether that worked.
+//
+// Normalizes the options first. Options without `source_files` give output without declarations and succeed.
+// On failure `success` is false, with errors logged, and the builder holds no output. With `log_results`, the
+// size of the output is logged. The caller frees the builder with `free_buffers`.
+// Sources: [@code-140, build.jai:351], [@code-303, assimp/generate.jai:72], [@code-237, first.jai:30]
+generate_bindings :: (_options: Generate_Bindings_Options, log_results := false) -> generated_result: String_Builder, success: bool {
+    return binding_output(_options, log_results, false);
+}
+
+#scope_module
+
 // Returns the arguments of `type`, or of the type of `func` when `type` is null, for every printing mode.
 //
 // Returns an empty slice when there is no function type. Asserts that `mode` is a known mode.
@@ -34,16 +46,6 @@ normalize_options :: (original_options: Generate_Bindings_Options) -> Generate_B
     array_free(state.owned_text);
 
     return state.options, accepted;
-}
-
-// Generates the Jai bindings for `options` and returns them in a `String_Builder`, and whether that worked.
-//
-// Normalizes the options first. Options without `source_files` give output without declarations and succeed.
-// On failure `success` is false, with errors logged, and the builder holds no output. With `log_results`, the
-// size of the output is logged. The caller frees the builder with `free_buffers`.
-// Sources: [@code-140, build.jai:351], [@code-303, assimp/generate.jai:72], [@code-237, first.jai:30]
-generate_bindings :: (_options: Generate_Bindings_Options, log_results := false) -> generated_result: String_Builder, success: bool {
-    return binding_output(_options, log_results, false);
 }
 
 // Writes to `filename` the C++ source of wrappers that give the C++ functions of `options` C-callable names.
@@ -92,21 +94,6 @@ generate_bindings :: (options: Generate_Bindings_Options, filename: string, log_
     return true;
 }
 
-// Returns whether `identifier` is made of ASCII letters, digits and `_`, and does not start with a digit.
-//
-// The empty string is not an identifier. Keywords are not checked.
-looks_like_valid_identifier :: (identifier: string) -> bool {
-    if !identifier return false;
-
-    for c, index: identifier {
-        if (c >= #char "a" && c <= #char "z") || (c >= #char "A" && c <= #char "Z") || c == #char "_" continue;
-        if index > 0 && c >= #char "0" && c <= #char "9" continue;
-        return false;
-    }
-
-    return true;
-}
-
 // Returns the directories that the C compiler searches for system headers when it targets `os` and `cpu`.
 //
 // Asks the compiler, so it must be installed. Framework directories are left out. Returns an empty slice,
@@ -122,6 +109,23 @@ get_default_system_include_paths :: (os := OS, cpu := CPU) -> [] string {
     }
 
     return binding_probe_include_paths(triple);
+}
+
+#scope_module
+
+// Returns whether `identifier` is made of ASCII letters, digits and `_`, and does not start with a digit.
+//
+// The empty string is not an identifier. Keywords are not checked.
+looks_like_valid_identifier :: (identifier: string) -> bool {
+    if !identifier return false;
+
+    for c, index: identifier {
+        if (c >= #char "a" && c <= #char "z") || (c >= #char "A" && c <= #char "Z") || c == #char "_" continue;
+        if index > 0 && c >= #char "0" && c <= #char "9" continue;
+        return false;
+    }
+
+    return true;
 }
 
 // The directories the C compiler searches for `triple`'s system headers.
@@ -181,19 +185,6 @@ S :: #import "String";
 binding_builder_text :: (builder: *String_Builder) -> string {
     push_allocator(temp);
     return builder_to_string(builder, do_reset = false);
-}
-
-binding_join_names :: (names: [] string) -> string {
-    builder: String_Builder;
-
-    defer free_buffers(*builder);
-
-    for name, index: names {
-        if index > 0 append(*builder, ",");
-        append(*builder, name);
-    }
-
-    return binding_builder_text(*builder);
 }
 
 binding_target_triple :: (os: Operating_System_Tag, cpu: CPU_Tag) -> string {

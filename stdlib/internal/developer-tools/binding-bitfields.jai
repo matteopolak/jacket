@@ -1,3 +1,5 @@
+#scope_module
+
 // Adds the struct member `decl` to the bitfield group being built in `status`, and returns what to emit for
 // it.
 //

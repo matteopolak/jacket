@@ -114,6 +114,8 @@ Library_Info :: struct {
     }
 }
 
+#scope_module
+
 // The functions that [generate_bridge] writes wrappers for, collected while walking the output declarations.
 //
 // `needs_placement_new` is set when a wrapper is a constructor or returns a struct by value, and makes the

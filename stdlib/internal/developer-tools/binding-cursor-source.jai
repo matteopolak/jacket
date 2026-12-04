@@ -1,3 +1,57 @@
+// Returns `location` written as `file:line:column`, with the file name in lowercase.
+//
+// File names are cached in the active generator. Asserts that a generator is active and `location` has a
+// file. The caller frees the result.
+to_string :: (location: Location) -> string {
+    generator := gp_current_generator();
+
+    assert(generator != null && location.file != null, "Bindings_Generator: location requires live native file and generator");
+    found, filename := GM_Table.table_find(*generator.filenames, location.file);
+    if !found {
+        native := clang_getFileName(location.file);
+
+        defer clang_disposeString(native);
+        session := gm_current_session();
+
+        assert(session != null, "Bindings_Generator: filename cache needs active ownership");
+        filename = GM_Sessions.copy_text(session, to_string(clang_getCString(native)));
+        to_lower_in_place(filename);
+        GM_Table.table_add(*generator.filenames, location.file, filename);
+    }
+
+    return sprint("%:%:%", filename, location.line, location.column);
+}
+
+// Logs a message prefixed with the location of the cursor `cur`.
+log :: (cur: CXCursor, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
+    location: Location;
+    fill_location(*location, cur);
+    log(location, format_string, ..args, loc = loc, flags = flags, user_flags = user_flags);
+}
+
+// Logs an error message prefixed with the location of the cursor `cur`.
+log_error :: (cur: CXCursor, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
+    location: Location;
+    fill_location(*location, cur);
+    log(location, format_string, ..args, loc = loc, flags = flags | .ERROR, user_flags = user_flags);
+}
+
+// Logs a message prefixed with `location`. Asserts that a generator is active and `location` has a file.
+log :: (location: Location, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
+    prefix := to_string(location);
+    defer free(prefix);
+    body := tprint(format_string, ..args);
+    Binding_Diagnostic_Basic.log("%: %", prefix, body, loc = loc, flags = flags, user_flags = user_flags);
+}
+
+// Logs an error message prefixed with `location`. Asserts that a generator is active and `location` has a
+// file.
+log_error :: (location: Location, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
+    log(location, format_string, ..args, loc = loc, flags = flags | .ERROR, user_flags = user_flags);
+}
+
+#scope_module
+
 // Appends the template arguments of `ty` to `arguments`, and returns whether `ty` is a template
 // specialization and how many of `children` were used.
 //
@@ -101,58 +155,6 @@ as_str :: (ty: CXType) -> string {
     spelling := clang_getTypeSpelling(ty);
     defer clang_disposeString(spelling);
     return copy_string(to_string(clang_getCString(spelling)));
-}
-
-// Returns `location` written as `file:line:column`, with the file name in lowercase.
-//
-// File names are cached in the active generator. Asserts that a generator is active and `location` has a
-// file. The caller frees the result.
-to_string :: (location: Location) -> string {
-    generator := gp_current_generator();
-
-    assert(generator != null && location.file != null, "Bindings_Generator: location requires live native file and generator");
-    found, filename := GM_Table.table_find(*generator.filenames, location.file);
-    if !found {
-        native := clang_getFileName(location.file);
-
-        defer clang_disposeString(native);
-        session := gm_current_session();
-
-        assert(session != null, "Bindings_Generator: filename cache needs active ownership");
-        filename = GM_Sessions.copy_text(session, to_string(clang_getCString(native)));
-        to_lower_in_place(filename);
-        GM_Table.table_add(*generator.filenames, location.file, filename);
-    }
-
-    return sprint("%:%:%", filename, location.line, location.column);
-}
-
-// Logs a message prefixed with the location of the cursor `cur`.
-log :: (cur: CXCursor, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
-    location: Location;
-    fill_location(*location, cur);
-    log(location, format_string, ..args, loc = loc, flags = flags, user_flags = user_flags);
-}
-
-// Logs an error message prefixed with the location of the cursor `cur`.
-log_error :: (cur: CXCursor, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
-    location: Location;
-    fill_location(*location, cur);
-    log(location, format_string, ..args, loc = loc, flags = flags | .ERROR, user_flags = user_flags);
-}
-
-// Logs a message prefixed with `location`. Asserts that a generator is active and `location` has a file.
-log :: (location: Location, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
-    prefix := to_string(location);
-    defer free(prefix);
-    body := tprint(format_string, ..args);
-    Binding_Diagnostic_Basic.log("%: %", prefix, body, loc = loc, flags = flags, user_flags = user_flags);
-}
-
-// Logs an error message prefixed with `location`. Asserts that a generator is active and `location` has a
-// file.
-log_error :: (location: Location, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
-    log(location, format_string, ..args, loc = loc, flags = flags | .ERROR, user_flags = user_flags);
 }
 
 // Returns the spellings of the tokens of `cur`, concatenated without separators and without comments.

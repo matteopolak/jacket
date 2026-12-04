@@ -1,3 +1,5 @@
+#scope_module
+
 // Appends the C++ spelling of the literal `lit` to `builder`, and returns whether it could be written.
 //
 // With `target_type`, the value is written as `static_cast<T>(...)`. A target must be a number, `bool`, enum

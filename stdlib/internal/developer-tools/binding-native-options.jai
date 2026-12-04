@@ -1,3 +1,5 @@
+#scope_module
+
 // Sets the `ExcludeDeclarationsFromPCH` bit of `fields` to `value`.
 set_ExcludeDeclarationsFromPCH :: (fields: *CXIndexOptions, value: bool) {
     fields.__bitfield = (fields.__bitfield & ~cast(u16) 1) | cast(u16) value;

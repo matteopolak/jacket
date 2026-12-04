@@ -1,3 +1,5 @@
+#scope_module
+
 // Returns an array type of the size written in the source of `cur`, in place of the pointer type `type`.
 //
 // Reads the size from the last child of `cur`: when it is a positive integer literal, the result is a new

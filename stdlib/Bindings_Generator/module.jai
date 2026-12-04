@@ -18,6 +18,8 @@
     TARGET_OS: type_of(OS) = xx OS
 );
 
+#scope_module
+
 #load "../internal/developer-tools/generator-active-state.jai";
 
 #load "active-context.jai";

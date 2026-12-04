@@ -1,3 +1,5 @@
+#scope_module
+
 #load "../internal/developer-tools/generator-macro-expressions.jai";
 
 // Returns the spelling of `token` from the active translation unit, or an empty string when there is none.

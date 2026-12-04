@@ -1,27 +1,3 @@
-// The kinds of node in the declaration model. Declarations and expressions share one list so a node can be
-// identified from its base record before it is cast to the full one.
-C_Kind :: enum u8 {
-    NONE;
-
-    // Declarations.
-    DECLARATION;
-    STRUCT;
-    ENUM;
-    TYPEDEF;
-    FUNCTION;
-    NAMESPACE;
-    BITFIELD;
-    MACRO_DEFINITION;
-
-    // Expressions.
-    LITERAL;
-    TYPE_REFERENCE;
-    PAREN_EXPRESSION;
-    UNARY_OPERATOR;
-    BINARY_OPERATOR;
-    STRUCT_LITERAL;
-}
-
 // Properties of a declaration. They steer how the generator prints it and whether it is printed at all.
 // Sources: [@code-227, generate.jai:211], [@code-222, generate.jai:185]
 Declaration_Flags :: enum_flags u32 {
@@ -43,26 +19,6 @@ Declaration_Flags :: enum_flags u32 {
     NEEDS_PRINTF_WRAPPER;
     TYPE_INFO_NONE;
     TYPE_INFO_PROCEDURES_ARE_VOID_POINTERS;
-}
-
-// What happens to a macro once the generator has looked at it.
-Macro_Value_Result :: enum u8 {
-    NEEDS_CHECKING;
-    KEEP;
-    DISCARD;
-}
-
-// Modifiers of one print call.
-Print_Decl_Flags :: enum_flags u32 {
-    NO_ARGUMENT_DEFAULTS;
-    IN_FUNCTION_ARGS;
-    IN_FUNCTION_RETURN;
-    NO_INDENT;
-    NO_SEMICOLON;
-    NO_PATH; // Names are written without the enclosing scopes.
-    IS_GLOBAL; // Printed outside any struct.
-    KEEP_POINTER_TO_VALUE; // A pointer to a value is not unwrapped.
-    C_TYPE_DETAILS; // Write `const` and `&` as C++ declares them.
 }
 
 // Which spelling of a function's arguments [Get_Function_Arguments_For_Printing_Func] is asked for.
@@ -112,6 +68,52 @@ Number_Flags :: enum_flags u8 {
     SIGNED;
     FLOAT;
     CHAR;
+}
+
+#scope_module
+
+// The kinds of node in the declaration model. Declarations and expressions share one list so a node can be
+// identified from its base record before it is cast to the full one.
+C_Kind :: enum u8 {
+    NONE;
+
+    // Declarations.
+    DECLARATION;
+    STRUCT;
+    ENUM;
+    TYPEDEF;
+    FUNCTION;
+    NAMESPACE;
+    BITFIELD;
+    MACRO_DEFINITION;
+
+    // Expressions.
+    LITERAL;
+    TYPE_REFERENCE;
+    PAREN_EXPRESSION;
+    UNARY_OPERATOR;
+    BINARY_OPERATOR;
+    STRUCT_LITERAL;
+}
+
+// What happens to a macro once the generator has looked at it.
+Macro_Value_Result :: enum u8 {
+    NEEDS_CHECKING;
+    KEEP;
+    DISCARD;
+}
+
+// Modifiers of one print call.
+Print_Decl_Flags :: enum_flags u32 {
+    NO_ARGUMENT_DEFAULTS;
+    IN_FUNCTION_ARGS;
+    IN_FUNCTION_RETURN;
+    NO_INDENT;
+    NO_SEMICOLON;
+    NO_PATH; // Names are written without the enclosing scopes.
+    IS_GLOBAL; // Printed outside any struct.
+    KEEP_POINTER_TO_VALUE; // A pointer to a value is not unwrapped.
+    C_TYPE_DETAILS; // Write `const` and `&` as C++ declares them.
 }
 
 // The kinds of constant a [Literal] holds.

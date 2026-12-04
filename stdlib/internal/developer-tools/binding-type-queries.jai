@@ -9,12 +9,6 @@ size_from_number_flags :: (flags: Number_Flags) -> u32 {
     return 0;
 }
 
-// Returns whether `type` can be written by name: false for null and for a struct without a name.
-type_has_name :: (type: *CType) -> bool {
-    if !type return false;
-    return !type.type_of_struct || type.type_of_struct.name.count > 0;
-}
-
 // Returns the name of the typedef, enum, struct or other declaration that `type` refers to.
 //
 // The output name is returned, or with `output_name` false the original name. With `strip_pointers`, pointer
@@ -47,6 +41,14 @@ get_type_name :: (type: *CType, output_name := true, strip_pointers := false) ->
     }
 
     return "";
+}
+
+#scope_module
+
+// Returns whether `type` can be written by name: false for null and for a struct without a name.
+type_has_name :: (type: *CType) -> bool {
+    if !type return false;
+    return !type.type_of_struct || type.type_of_struct.name.count > 0;
 }
 
 // Returns the struct that `type` refers to, looking through pointers and array element types, or null.

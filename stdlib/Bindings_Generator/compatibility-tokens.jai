@@ -1,3 +1,5 @@
+#scope_module
+
 // Pairs of a C macro and the Jai constant that [string_from_macro_value] writes in its place, such as
 // `INT_MAX` and `S32_MAX`. Built at compile time by [generate_replacements_array].
 TOKENS_TO_REPLACE :: #insert #run generate_replacements_array();
