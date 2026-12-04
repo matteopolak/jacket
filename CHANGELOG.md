@@ -25,6 +25,7 @@ Editors mark every place an error points to, docs code is coloured by what each 
 | `ImGui` hand-written declarations and names | generated from `imgui.h`, with `Cond`, `WindowFlags` and the other enums named without the `ImGui` prefix |
 | `POSIX` macOS declarations hand-picked | generated from SDK headers; `sigaction_t` has no `sa_sigaction` |
 
+- Removed the `telemetry3` module.
 - Removed the `Generate_C_Header`, `Minimal_Metaprogram`, `Performance_Report`, `Rewrite`, `SIMD` (not `Extensions/SIMD`), `nvtt` and `pl_mpeg` modules.
 
 ### Fixes
@@ -101,6 +102,13 @@ Fuzzing and parser fixes.
 - `Bindings_Generator` writes a builtin function such as `strlen` that clang gives a predefined `size_t`.
 - `Bindings_Generator` keeps all bits of a pointer typedef cast from a negative integer, such as `HWND_TOPMOST`.
 - `Windows` declares every `IDC_` cursor identifier.
+- `Windows` declares `INFINITE` from `winbase.h` instead of `helpers.jai`.
+- `Windows` binds C enums as enums: `SetInformationJobObject(job, .ExtendedLimitInformation, ...)` works, and `JobObjectExtendedLimitInformation` still names the value.
+- `POSIX` on Linux is generated from a pinned Debian sysroot for six CPUs; `clockid_t` is an `s32` with `CLOCK_` constants.
+- `POSIX` on Android is generated from a pinned NDK sysroot for arm64 and x64.
+- `Bindings_Generator` binds a macro that casts an integer to a procedure typedef, such as `SIG_IGN`.
+- `Bindings_Generator` binds array parameters with a nullability qualifier and macros that use `?:`.
+- `Bindings_Generator` writes C enums whose values differ only by a leading underscore, such as `__ISwupper` and `_ISwupper`.
 - `Bindings_Generator` binds a macro that follows `#ifndef` of its own name when it has a value, such as `S_IFMT`.
 - `Bindings_Generator` accepts warnings from headers read through `-include`.
 - `Bindings_Generator` binds a macro it reads only by value as an untyped integer when it fits, such as `SDL_WINDOWPOS_CENTERED`.

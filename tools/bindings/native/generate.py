@@ -11,7 +11,10 @@ Usage: PYTHONPATH=tools python3 tools/bindings/native/generate.py [--module M]..
 
 import argparse
 import hashlib
+import io
 import json
+import os
+import shutil
 import tarfile
 import zipfile
 import re
@@ -22,6 +25,7 @@ from pathlib import Path
 
 import gl_procedures
 from native.build_native_libs import fetch
+from toolkit.download import pinned
 from toolkit.host import require_tool
 from toolkit.platforms import MINGW_PREFIXES
 from toolkit.repo import ROOT, cargo_binary, jaifmt_path, stdlib_env
@@ -51,6 +55,8 @@ MODULES = {
     'X11': [(SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto'), (SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
     'macOS': [],
     'POSIX_macos': [],
+    'POSIX_linux': [(SDK_HEADERS, 'debian_sysroot')],
+    'POSIX_android': [(SDK_HEADERS, 'android_ndk')],
     'Vulkan': [(SDK_HEADERS, 'vulkan_headers')],
     'Windows': [(SDK_HEADERS, 'mingw_w64')],
     'GL': [(SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
@@ -73,6 +79,26 @@ MSVC_CXX = {'ImGui'}
 TARGETS = {
     'POSIX_macos': ('POSIX', [('declarations/macos-arm64.jai', ['--target=arm64-apple-macos']),
                               ('declarations/macos-x64.jai', ['--target=x86_64-apple-macos'])]),
+}
+
+# `POSIX_linux` is one file per CPU, each read from that CPU's glibc and kernel headers (the `debian_sysroot` pin):
+# the clang target, the folder the C library keeps that CPU's headers in and the defines that give 32-bit
+# systems the 64-bit file offsets and times the stdlib uses. Debian ships no big-endian PowerPC: its headers
+# are read for the little-endian target, which lays its records out as the big-endian one does.
+LINUX_CPUS = {
+    'x64': ('x86_64-unknown-linux-gnu', 'x86_64-linux-gnu', []),
+    'x86': ('i686-unknown-linux-gnu', 'i386-linux-gnu', ['-D_FILE_OFFSET_BITS=64', '-D_TIME_BITS=64']),
+    'arm': ('armv7-unknown-linux-gnueabihf', 'arm-linux-gnueabihf', ['-D_FILE_OFFSET_BITS=64', '-D_TIME_BITS=64']),
+    'arm64': ('aarch64-unknown-linux-gnu', 'aarch64-linux-gnu', []),
+    'powerpc64': ('powerpc64le-unknown-linux-gnu', 'powerpc64le-linux-gnu', []),
+    's390x': ('s390x-unknown-linux-gnu', 's390x-linux-gnu', []),
+}
+
+# `POSIX_android` is one file per CPU, each read from the NDK sysroot (the `android_ndk` pin): the clang target (the
+# lowest API level the stdlib supports) and the folder of the sysroot that holds that CPU's headers.
+ANDROID_CPUS = {
+    'arm64': ('aarch64-linux-android21', 'aarch64-linux-android'),
+    'x64': ('x86_64-linux-android21', 'x86_64-linux-android'),
 }
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
@@ -114,6 +140,86 @@ def aftermath_headers(source, sdk, scratch):
     if sdk.name.lower() not in stems or not (sdk / 'include/GFSDK_Aftermath.h').is_file():
         sys.exit(f'{sdk} is not an unpacked archive pinned as nsight_aftermath in {SDK_HEADERS}')
     return sdk
+
+
+def deb_files(package):
+    """The members of a Debian package, as (name, bytes): the package is an `ar` archive."""
+    if package[:8] != b'!<arch>\n':
+        sys.exit('a pinned .deb is not an ar archive')
+    offset = 8
+    while offset < len(package):
+        name = package[offset:offset + 16].decode().strip()
+        size = int(package[offset + 48:offset + 58])
+        offset += 60
+        yield name, package[offset:offset + size]
+        offset += size + size % 2
+
+
+def debian_sysroot(source, cpu, multiarch):
+    """The folder holding `usr/include` of the glibc and kernel headers pinned as `debian_sysroot`, for `cpu`.
+
+    The packages are downloaded once, checked against their hashes and unpacked below `JACKET_BINDINGS_SDK`
+    (default: the bindings cache); only the headers and the licences are kept. Debian keeps the headers of one CPU
+    in a folder named for it (`multiarch`); they are moved up, as in a sysroot that holds a single CPU.
+    """
+    packages = source['sysroots'][cpu]['packages']
+    base = Path(os.environ.get('JACKET_BINDINGS_SDK', CACHE)) / 'debian_sysroot' / cpu
+    stamp = hashlib.sha256(''.join(package['sha256'] for package in packages).encode()).hexdigest()
+    done = base / '.sha256'
+    if done.exists() and done.read_text() == stamp:
+        return base
+    shutil.rmtree(base, ignore_errors=True)
+    for package in packages:
+        data = pinned(package['url'], package['sha256'], f'pinned/{package["sha256"]}').read_bytes()
+        for name, member in deb_files(data):
+            if not name.startswith('data.tar'):
+                continue
+            with tarfile.open(fileobj=io.BytesIO(member), mode='r:*') as tar:
+                wanted = [entry for entry in tar.getmembers()
+                          if entry.name.startswith(('./usr/include/', './usr/share/doc/')) and not entry.isdev()]
+                tar.extractall(base, wanted, filter='data')
+    shutil.copytree(base / 'usr/include' / multiarch, base / 'usr/include', dirs_exist_ok=True)
+    shutil.rmtree(base / 'usr/include' / multiarch)
+    done.write_text(stamp)
+    return base
+
+
+def ndk_sysroot(source, cpu, multiarch):
+    """The folder holding `usr/include` of the NDK sysroot pinned as `android_ndk`, for `cpu`.
+
+    The archive is downloaded once and checked against its hash; only the sysroot's headers (not the C++
+    library's), the native app glue and the licences are unpacked below `JACKET_BINDINGS_SDK`. The NDK keeps the
+    headers of one CPU in a folder named for it (`multiarch`); they are moved up, as in a sysroot of a single CPU.
+    """
+    archive = source['archive']
+    base = Path(os.environ.get('JACKET_BINDINGS_SDK', CACHE)) / 'android_ndk' / cpu
+    done = base / '.sha256'
+    if done.exists() and done.read_text() == archive['sha256']:
+        return base
+    shutil.rmtree(base, ignore_errors=True)
+    data = pinned(archive['url'], archive['sha256'], f'pinned/{archive["sha256"]}')
+    prefix = f'{archive["root"]}/{source["sysroot"]}/usr/include/'
+    glue = f'{archive["root"]}/{source["native_app_glue"]}/'
+    with zipfile.ZipFile(data) as unzip:
+        for member in unzip.infolist():
+            name = member.filename
+            if member.is_dir():
+                continue
+            if name.startswith(prefix) and not name.startswith(prefix + 'c++/'):
+                target = base / 'usr/include' / name[len(prefix):]
+            elif name.startswith(glue):
+                target = base / 'native_app_glue' / name[len(glue):]
+            elif name in [f'{archive["root"]}/{license}' for license in source['license']]:
+                target = base / name[len(archive['root']) + 1:]
+            else:
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(unzip.read(member))
+    shutil.copytree(base / 'usr/include' / multiarch, base / 'usr/include', dirs_exist_ok=True)
+    for other in (base / 'usr/include').glob('*-linux-android*'):
+        shutil.rmtree(other)
+    done.write_text(archive['sha256'])
+    return base
 
 
 def macos_sdk():
@@ -233,15 +339,19 @@ def driver(jaic, scratch, system):
     return exe
 
 
-def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, raw_only=False):
+def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, raw_only=False, sdk=None):
     sources, folders = [], []
     for manifest, pin in MODULES[module]:
         source = pins_of(manifest)[pin]
         sources.append((manifest, source))
+        if 'sysroots' in source or 'sysroot' in source:
+            continue
         folder = aftermath_headers(source, aftermath, scratch) if 'archives' in source else fetch(source, CACHE / pin)
         folders.append(f'{pin}={folder}')
     if module in HOST_SDK:
         folders.append('sdk=' + macos_sdk())
+    if sdk:
+        folders.append(f'sdk={sdk}')
     if module == 'Windows':
         (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])))
     header = scratch / (module + '.header')
@@ -328,11 +438,31 @@ def main():
                 outputs = [(name, 'OS', arguments) for name, arguments in targets]
             if module in WINDOWS_ONLY:
                 outputs = [('declarations.jai', 'Operating_System_Tag.WINDOWS', windows)]
+            sysroots = {}
+            if module == 'POSIX_linux':
+                folder = 'POSIX'
+                source = pins_of(SDK_HEADERS)['debian_sysroot']
+                outputs = []
+                for cpu, (triple, multiarch, defines) in LINUX_CPUS.items():
+                    root = debian_sysroot(source, cpu, multiarch)
+                    outputs.append((f'declarations/linux-{cpu}.jai', 'Operating_System_Tag.LINUX',
+                                    [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines]))
+                    sysroots[f'declarations/linux-{cpu}.jai'] = root
+            if module == 'POSIX_android':
+                folder = 'POSIX'
+                source = pins_of(SDK_HEADERS)['android_ndk']
+                outputs = []
+                for cpu, (triple, multiarch) in ANDROID_CPUS.items():
+                    root = ndk_sysroot(source, cpu, multiarch)
+                    # The generator looks up libraries only for the OS tags that name an SDK folder; the target names the system.
+                    outputs.append((f'declarations/android-{cpu}.jai', 'Operating_System_Tag.LINUX',
+                                    [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}']))
+                    sysroots[f'declarations/android-{cpu}.jai'] = root
             if module in WINDOWS:
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS',
                                 msvc_arguments(windows) if module in MSVC_CXX else windows))
             for name, system, clang_arguments in outputs:
-                text = generate(module, jaic, jaifmt, Path(scratch), system, clang_arguments, args.aftermath_sdk)
+                text = generate(module, jaic, jaifmt, Path(scratch), system, clang_arguments, args.aftermath_sdk, sdk=sysroots.get(name))
                 out = ROOT / 'stdlib' / folder / name
                 if args.check:
                     if not out.is_file() or out.read_text() != text:

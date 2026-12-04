@@ -187,7 +187,6 @@
     "stdlib/internal/windows-resources": {"hit":0,"total":199},
     "stdlib/macOS": {"hit":0,"total":156},
     "stdlib/rpmalloc": {"hit":284,"total":666},
-    "stdlib/telemetry3": {"hit":0,"total":15},
     "stdlib/xxHash": {"hit":0,"total":20}
   }
 }
