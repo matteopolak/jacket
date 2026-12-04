@@ -7,7 +7,7 @@
     python3 tools/dev/dev.py editor
     python3 tools/dev/dev.py site-assets [--fix]
     python3 tools/dev/dev.py tools-scripts [--fix]
-    python3 tools/dev/dev.py repo-checks [style|paths|ci-sources|guide-files|stdlib-docs ...]
+    python3 tools/dev/dev.py repo-checks [style|paths|ci-sources|guide-files|stdlib-docs|stdlib-sources ...]
     python3 tools/dev/dev.py precommit
     python3 tools/dev/dev.py hooks
     python3 tools/dev/dev.py nvim [--unit] [-j N]
@@ -46,9 +46,9 @@ JAIFMT_SOURCES = ["jaifmt", "stdlib/Extensions/Jai_Format", "stdlib/Extensions/A
 JAILINT_SOURCES = ["crates/jailint", "crates/jaic", "crates/jaic-syntax", "crates/jaic-cli", "stdlib/prelude/module.jai", "Cargo.lock"]
 # Repository checks that read only the working tree (tools/ci/check_<name>.py), in `repo-checks` order.
 REPO_CHECKS = {"style": "check_source_style", "paths": "check_repo_paths", "ci-sources": "check_ci_sources",
-               "stdlib-docs": "check_stdlib_docs", "changelog": "check_changelog", "guide-files": "check_guide_files"}
+               "stdlib-docs": "check_stdlib_docs", "stdlib-sources": "check_stdlib_sources", "changelog": "check_changelog", "guide-files": "check_guide_files"}
 # Checks that need `jaic` built (they build it when it is not): `repo-checks` runs them, the pre-commit hook does not.
-BUILT_REPO_CHECKS = {"stdlib-docs"}
+BUILT_REPO_CHECKS = {"stdlib-docs", "stdlib-sources"}
 
 
 def run(cmd: list[str], cwd: Path = ROOT, env: dict[str, str] | None = None) -> int:

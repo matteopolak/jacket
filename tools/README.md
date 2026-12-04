@@ -65,6 +65,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `fetch_wgpu_native.py` | Download the pinned wgpu-native release into target/native-libs/<os>-<arch>/. | CI, tools |
+| `native/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | - |
 | `prepare_sdl_python_tests.py` | Prepare hash-pinned public C header inputs and explicit SDL test scratch. | CI, tools |
 | `run_sdl3.py` | Audit a packaged SDL3 runtime, then compile/run its Jai ABI and headless tests. | CI |
 | `run_webgpu_native.py` | Run native WebGPU primitive, window or UI image tests: | CI |
@@ -99,6 +100,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_repo_paths.py` | Fail when a doc or a tool/config header names a repo path that does not exist. | tools |
 | `check_source_style.py` | Fail when a tracked Rust file is too long or a Rust or Python file carries a banner comment. | tools |
 | `check_stdlib_docs.py` | Fail when a public standard-library declaration has no doc comment (docs/tools/stdlib-doc-gaps.md). | tools |
+| `check_stdlib_sources.py` | Check the `Sources:` lines of the standard library's doc comments (docs/sources/README.md). | tools |
 | `check_unused_exports.py` | Fail when a `pub` item of a workspace library crate is referenced nowhere in the workspace. | CI |
 | `ci_changes.py` | Decide which path-gated CI jobs run, and write `<area>=true\|false` lines to $GITHUB_OUTPUT. | CI, tools |
 | `install_pinned.py` | Install a tool at the version .github/pins.json pins, verifying what it downloads. | CI, tools |
@@ -123,6 +125,8 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `gen_regex_corpus.py` | Writes stdlib/Extensions/Regex/tests/fixtures/differential_cases.jai: random patterns and texts, | tools |
 | `scan_upstream.py` | Static risk scan of pinned upstream Jai sources. Reads files, never runs or builds anything. | tools |
 | `select_upstream_cases.py` | Which upstream sweep cases run on a platform, and which repositories they need. | CI, tools |
+| `stdlib_references.py` | Check public Jai projects with `jaic -check -emit_references` and collect the standard library | tools |
+| `sweep_summary.py` | Render `jaic_sweep.py --results` files as a Markdown table of pass/fail per mode, then the | CI, tools |
 | `upstream_smoke.py` | Build pinned open-source Jai projects with their own entry points and run them headlessly. | CI |
 
 ## `coverage/`
@@ -216,7 +220,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `jaic_diff.py` | Differential testing: run each program through every jaic backend and require the same result. | CI, tools |
 | `jaic_reduce.py` | Shrink a program on which jaic's backends disagree, keeping the disagreement. | tools |
 | `jaic_sweep.py` | Run jaic over test programs and summarize results. | CI, tools |
-| `jaigen.py` | Random program generator for differential testing (csmith-style). | tools |
+| `jaigen.py` | Random program generator for differential testing (csmith-style). | CI, tools |
 
 ## `embedded/`
 
@@ -229,8 +233,10 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
+| `check_targets.py` | Checks tools/fuzz/targets.json: every skip and deny has a reason and names something that exists. | CI |
+| `coverage_summary.py` | Summarize how much of the code one cargo-fuzz target's corpus reaches. | CI |
 | `crash_summary.py` | Write what a fuzz run found to the job summary, so nobody downloads the artifact to see it. | CI, tools |
-| `stdlib_fuzz.py` | Fuzzes the exported procedures of stdlib modules with arguments generated from their types. | CI |
+| `stdlib_fuzz.py` | Fuzzes the exported procedures of stdlib modules with arguments generated from their types. | CI, tools |
 | `sync_targets.py` | Generate the fuzz target listings from fuzz/targets.json, or check that they are current. | - |
 | `validate_crash_summary.py` | Validate crash reports with a synthetic Rust panic, isolated from compiler fuzz inputs. | CI |
 
@@ -247,7 +253,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `generate_doc_since.py` | Record the release each documented standard-library item first appeared in, for `jacket doc`. | tools |
 | `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by decimal to binary float parsing. | tools |
 | `generate_geometry_expected.py` | Write the expected values for the Extensions/Geometry tests, computed without the module. | tools |
-| `generate_jai_lexer_contract.py` | Emit the Jai_Lexer module's declarations and its keyword and punctuation tables from the API page. | tools |
+| `generate_jai_lexer_contract.py` | Emit the Jai_Lexer module's token types and its keyword and punctuation tables from the compiler's lexer. | tools |
 | `generate_linear_expected.py` | Write the expected values for the Extensions/Linear tests, computed without the module. | tools |
 | `generate_noise_expected.py` | Write the expected values for the Extensions/Noise tests, computed without the module. | tools |
 | `generate_pack_expected.py` | Write the expected values for the Extensions/Pack tests, computed without the module. | tools |
@@ -306,8 +312,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `build_dependencies.py` | Fetch hash-pinned official native C sources and build real host libraries. | tools |
 | `build_rpmalloc.py` | Compile all real allocator domains from prepared pinned SDK/owned adapters. | tools |
-| `configure_rpmalloc.py` | Select the reviewed raw heap source profile in an OWNED/staged stdlib tree. | tools |
-| `generate.py` | Generate native ABI facades exclusively from the reviewed public specs. | tools |
+| `configure_rpmalloc.py` | Select the reviewed raw heap source profile in an OWNED/staged stdlib tree. | - |
 | `prepare_rpmalloc.py` | Build-only, hash-checked fixes to official pinned C sources. Never edit vendor. | tools |
 
 ## `pg_conformance/`
@@ -349,6 +354,13 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `fetch.py` | Fetch the pinned real-world `.proto` sets used to test `Extensions/Protobuf/Schema`. | tools |
 | `measure.py` | Measure schema generation of `Extensions/Protobuf/Schema` on the pinned real-world sets. | tools |
+
+## `sources/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `catalogue.py` | Build the citation catalogue in docs/sources from what public projects use of the standard library. | tools |
+| `write_sources.py` | Write each cited public standard-library declaration's `Sources:` line into its doc comment. | tools |
 
 ## `stdlib/`
 
