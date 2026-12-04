@@ -1,4 +1,4 @@
-#scope_module
+#scope_export
 // Starts a streamed hash in `State` from `Seed`.
 MeowBegin :: (State: *meow_state, Seed: [128] u8) {
     B.assert(State != null);

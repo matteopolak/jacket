@@ -1,4 +1,4 @@
-#scope_module
+#scope_export
 // Public finalization operates on the trailing (less than 256-byte) input region and never reads
 // outside it: the 16-byte tail window is a direct load when it lies inside the region, a load of
 // the region's last 16 bytes shifted into place when it runs past the end, and a bounded copy only

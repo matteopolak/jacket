@@ -1,4 +1,4 @@
-#scope_module
+#scope_export
 // Reviewed public data. Mutable arrays remain actual initialized entities.
 
 // A 128-bit vector register operand, the type the hash is returned in.

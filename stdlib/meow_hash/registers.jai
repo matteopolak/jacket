@@ -1,4 +1,4 @@
-#scope_module
+#scope_export
 // Lane readers and the mixing steps of the Meow hash, written on `#asm` vector registers.
 //
 // Parameters `h0` to `h7` are the eight state registers.
