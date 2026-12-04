@@ -65,6 +65,7 @@ fn main() {
         jobs: 1,
         verbose: false,
         add_sources: Vec::new(),
+        library: false,
         limits: jaic::ide::lint_compile::CheckLimits::new(0, 0.0),
         overlay: std::collections::BTreeMap::new(),
     });
