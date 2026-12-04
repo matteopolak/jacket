@@ -4,6 +4,7 @@ Rough edges hit while writing game3d. Fixed ones name the commit subject; open o
 
 ## Fixed in the stdlib
 
+- `Window_Type` is a pointer on macOS and an integer on Linux, so "no window" is `null` in one place and `0` in another. The type stays as it is, since programs use it on both systems; the Window_Creation docs now say so and show the portable spelling, `no_window: Window_Type;` compared with `WT.INVALID_WINDOW`.
 - `Extensions/WebGPU` had no texture readback helper. It has `webgpu_read_texture` now, which does the copy, the 256-byte row padding, the map and the copy out, and returns packed rows. The game, `Extensions/UI` and the headless test use it.
 - `Iprof`: the manual mode was written down only in the module's tests. The module now opens with an overview and a runnable example (setup, zones, `update(true)` per frame, report), and `zone_begin`, `zone_end`, `update`, `create_report`, `log_text_report` and `save_csv_report` have doc comments. It also says zones are global to the process and cannot be opened from worker threads.
 - `meshoptimizer`: the declarations followed an old API, so `meshopt_simplify` and the meshlet functions did not match the linked library. Fixed by `fix(meshoptimizer): match the declarations to the pinned library`; the game now calls the module's `meshopt_simplify`.

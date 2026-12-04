@@ -590,6 +590,7 @@ impl Parser<'_> {
             "foreign_library" | "foreign_system_library" => {
                 self.note_lenient(Code::ForeignLibrary, start);
             }
+            // Inside a static `#if` the statement is accepted.
             "library" | "system_library" if self.static_if_depth == 0 => {
                 self.note_lenient(Code::UnnamedLibrary, start);
             }

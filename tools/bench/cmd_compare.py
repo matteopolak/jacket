@@ -1,7 +1,8 @@
-"""`compare`: a fair head-to-head of two jaic builds (baseline vs candidate)."""
+"""`compare`: a fair head-to-head of two compiler binaries (baseline vs candidate) that take the same command line."""
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import os
 import shutil
@@ -18,10 +19,11 @@ from bench import program_facts
 from bench import provenance
 from bench import quiet
 from bench.cmd_compile import JobRunner, first_difference, normalized
-from bench.dialects import Compiler, Mode, Request, parse_compiler
+from bench.dialects import Compiler, Mode, PlainDialect, Request, parse_compiler
 from bench.measure import Run, run_measured, warm_file_cache
 from bench.sandbox import Sandbox, scratch_folder
 from bench.results import ROOT
+from bench.stages import with_total
 from bench.stats import Stat
 from bench.workloads import ALL_BUILD_MODES, Category, Generated, Source, Workload, all_workloads, single
 
@@ -41,15 +43,35 @@ def split_env(pairs: list[str]) -> dict[str, str]:
     return found
 
 
-def shared_linker(compilers: dict[str, Compiler], linker: str):
-    """The environment that makes both binaries link with the file `linker` (as `JAIC_LINKER`), and what to
-    record about it."""
+def shared_linker(compilers: dict[str, Compiler], linker: str, other_linker: str | None):
+    """The environment that makes every binary link with the file `linker`, and what to record about it.
+
+    A jaic binary takes it as `JAIC_LINKER`. Any other binary has no such setting, so `other_linker` names the
+    file its own bundled linker is (a link to `linker` is enough) and both must be the same file."""
     path = Path(linker).expanduser()
     if not path.is_file():
         sys.exit(f'--linker {linker}: not a file')
     path = path.resolve()
-    envs = {name: {'JAIC_LINKER': str(path)} for name in compilers}
-    return envs, {'path': str(path)}
+    envs: dict[str, dict[str, str]] = {name: {} for name in compilers}
+    plain = [name for name, c in compilers.items() if c.dialect.name != 'jaic']
+    bundled = None
+    if plain:
+        if not other_linker:
+            sys.exit(f'--other-linker is required: {", ".join(plain)} cannot be told which linker to use, so name '
+                     f'the file its own linker is, and make it the same file as --linker')
+        bundled = Path(other_linker).expanduser()
+        if not bundled.is_file():
+            sys.exit(f'--other-linker {other_linker}: not a file')
+        bundled = bundled.resolve()
+        if not os.path.samefile(bundled, path):
+            sys.exit(f'--other-linker {bundled} is not the same file as --linker {path}; make the other '
+                     f"compiler's bundled linker a link to --linker")
+    elif other_linker:
+        sys.exit('--other-linker names the linker of a binary that is not jaic, and both binaries are')
+    for name, c in compilers.items():
+        if c.dialect.name == 'jaic':
+            envs[name]['JAIC_LINKER'] = str(path)
+    return envs, {'path': str(path), 'other': str(bundled) if bundled else None}
 
 
 def default_out_dir() -> Path:
@@ -57,8 +79,8 @@ def default_out_dir() -> Path:
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument('--baseline', required=True, metavar='PATH', help='the baseline jaic build (A)')
-    parser.add_argument('--candidate', required=True, metavar='PATH', help='the candidate jaic build (B)')
+    parser.add_argument('--baseline', required=True, metavar='PATH', help='the first compiler binary (A)')
+    parser.add_argument('--candidate', required=True, metavar='PATH', help='the second compiler binary (B)')
     parser.add_argument('--baseline-env', action='append', default=[], metavar='KEY=VALUE',
                         help='an environment variable for the baseline only (for example JAIC_STDLIB)')
     parser.add_argument('--candidate-env', action='append', default=[], metavar='KEY=VALUE',
@@ -81,7 +103,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
                         help='start even though the machine is loaded or thermally limited (blocks stay flagged)')
     parser.add_argument('--no-purge', action='store_true', help='do not drop the OS file cache before cold runs')
     parser.add_argument('--linker', metavar='PATH', default=None,
-                        help='link both binaries with this file (JAIC_LINKER), so only the compiling binary differs')
+                        help='link every binary with this file: jaic gets JAIC_LINKER, so only the compiling binary differs')
+    parser.add_argument('--other-linker', metavar='PATH', default=None,
+                        help='where a binary that is not jaic has its bundled linker; with --linker, it must be the same file')
     parser.add_argument('--sandbox-read', action='append', metavar='PATH', default=[],
                         help='another path the sandboxed compilers may read (repeatable)')
     parser.add_argument('--no-sandbox', action='store_true', help='run without the sandbox (see sandbox.py)')
@@ -214,7 +238,8 @@ def render(results: dict) -> str:
            f"{m.get('system')} {m.get('os_version') or m.get('release')}.", '']
     for name in NAMES:
         b = results['binaries'][name]
-        out.append(f"- {name}: `{b['path']}`, version `{b.get('version') or 'unknown'}`, sha256 `{b.get('sha256', '')[:16]}`")
+        out.append(f"- {name}: `{b['path']}`, version `{b.get('version') or 'unknown'}`, sha256 `{b.get('sha256', '')[:16]}`, "
+                   f"{b['dialect']} dialect")
     s = results['settings']
     linker = results.get('linker')
     out += ['', f"Linker: `{linker['path']}` for every binary." if linker
@@ -244,7 +269,7 @@ def render(results: dict) -> str:
         out.append('')
     staged = [b for b in done if b['phase'] == 'warm' and b['summary'].get('stages')]
     if staged:
-        out += ['## Steps (warm, from `-timings`)', '', '| workload | mode | step | baseline s | candidate s | ratio |',
+        out += ['## Steps (warm, from `-timings` or the phase-timing metaprogram, both binaries)', '', '| workload | mode | step | baseline s | candidate s | ratio |',
                 '|---|---|---|---:|---:|---:|']
         for b in staged:
             for step, v in b['summary']['stages'].items():
@@ -289,6 +314,14 @@ def render_programs(programs: list[dict]) -> list[str]:
 
 # ------------------------------------------------------------------------------------------ runner
 
+def same_command_line(compilers: dict[str, Compiler]) -> dict[str, Compiler]:
+    """Both binaries must be run the same way: when only one has jaic's own flags, both get the
+    portable command line."""
+    if len({c.dialect.name for c in compilers.values()}) == 1:
+        return compilers
+    return {name: dataclasses.replace(c, dialect=PlainDialect()) for name, c in compilers.items()}
+
+
 class Comparison:
     def __init__(self, compilers: dict[str, Compiler], envs: dict[str, dict[str, str]], scratch: Path,
                  args: argparse.Namespace):
@@ -299,6 +332,9 @@ class Comparison:
         self.runner = JobRunner(list(compilers.values()), scratch, args)
         self.max_load = args.max_load or quiet.default_max_load(os.cpu_count())
         self.purge_ok, self.purge_note = (False, 'skipped (--no-purge)') if args.no_purge else quiet.purge_caches()
+        # A run through the phase-timing metaprogram reports the same steps for every compiler; any other run
+        # reports them from `-timings`, which only a jaic-dialect binary prints: both or neither.
+        self.all_jaic = all(c.dialect.name == 'jaic' for c in compilers.values())
         self.samples: list[dict] = []
         self.blocks: list[dict] = []
         self.programs: list[dict] = []
@@ -322,7 +358,16 @@ class Comparison:
         request = Request(workdir / plan.entry, workdir, job.mode, plan.metaprogram_args, where,
                           plan.redirect_output, imports)
         compiler = self.compilers[name]
+        if self.phased(job):
+            return compiler.dialect.phase_invocation(compiler.path, request)
         return compiler.dialect.invocation(compiler.path, request)
+
+    @staticmethod
+    def phased(job: Job) -> bool:
+        """Whether the job's executable is built through the phase-timing metaprogram, so both binaries link
+        with the same system linker and the timed work is the same."""
+        plan = job.workload.plans[job.mode]
+        return job.mode.writes_executable and not (plan.metaprogram_args or not plan.redirect_output)
 
     def run_once(self, job: Job, name: str, workdir: Path, tag: str) -> tuple[Run, object]:
         invocation = self.invocation(job, name, workdir, tag)
@@ -396,7 +441,8 @@ class Comparison:
                 sample = {'workload': job.workload.name, 'mode': job.mode.value, 'phase': phase, 'round': number,
                           'position': position, 'compiler': name, 'wall_s': round(run.wall, 6),
                           'cpu_s': round(run.cpu, 6), 'rss_mib': round(run.rss_mib, 2), 'exit': run.returncode,
-                          'stages': stage_seconds(self.compilers[name], run)}
+                          'stages': stage_seconds(self.compilers[name], run, self.phased(job))
+                          if self.phased(job) or self.all_jaic else {}}
                 samples.append(sample)
                 if not run.ok:
                     failure = f'{name}: {run.failure()}'
@@ -451,11 +497,16 @@ class Comparison:
     on_save = staticmethod(lambda blocks, samples, programs: None)
 
 
-def stage_seconds(compiler: Compiler, run: Run) -> dict[str, float]:
-    """Seconds per step of one run, from the compiler's `-timings` report."""
+def stage_seconds(compiler: Compiler, run: Run, phased: bool = False) -> dict[str, float]:
+    """Seconds per step of one run: from the phase-timing metaprogram's lines when the run went through it
+    (any compiler), else from the compiler's own report."""
     if not run.ok:
         return {}
-    return {bucket.value: round(seconds, 6) for bucket, seconds in compiler.dialect.detail(run).items()}
+    if phased:
+        found = with_total(compiler.dialect.phase_parser.parse(run.stdout), run.wall)
+    else:
+        found = compiler.dialect.detail(run)
+    return {bucket.value: round(seconds, 6) for bucket, seconds in found.items()}
 
 
 def skipped_block(job: Job, phase: str, status: str, reason: str, source: dict | None = None) -> dict:
@@ -487,11 +538,14 @@ def run(args: argparse.Namespace) -> int:
         if not compiler.path.exists():
             sys.exit(f'{compiler.path} ({name}) not found')
         compilers[name] = compiler
+    if args.other_linker and not args.linker:
+        sys.exit('--other-linker needs --linker')
     linker = None
     if args.linker:
-        linker_env, linker = shared_linker(compilers, args.linker)
+        linker_env, linker = shared_linker(compilers, args.linker, args.other_linker)
         envs = {name: {**linker_env[name], **envs[name]} for name in envs}
         args.sandbox_read = [*args.sandbox_read, linker['path']]
+    compilers = same_command_line(compilers)
     if not args.no_sandbox:
         why = Sandbox.available()
         if why:
@@ -512,10 +566,10 @@ def run(args: argparse.Namespace) -> int:
     out_dir = args.out_dir or default_out_dir()
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / 'command.txt').write_text(common.join_command([sys.executable, *sys.argv]) + '\n', encoding='utf-8')
-    binaries = {name: {'path': str(c.path), 'env': envs[name],
+    binaries = {name: {'path': str(c.path), 'dialect': c.dialect.name, 'env': envs[name],
                        **provenance.binary_facts(c.path, {**os.environ, **envs[name]})}
                 for name, c in compilers.items()}
-    scratch = scratch_folder('bench-compare-')
+    scratch = scratch_folder('bench-compare-', [c.path for c in compilers.values()])
     comparison = None
     try:
         comparison = Comparison(compilers, envs, scratch, args)

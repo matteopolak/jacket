@@ -468,6 +468,7 @@ impl Compiler {
                 "`__arithmetic_overflow` must be defined in Jai",
             );
         };
+        // Layout of the code word: bit 15 fatal, bit 14 signed, bits 7-8 operator, low bits size.
         let code = (u64::from(self.options.arithmetic_overflow_check == 2) << 15)
             | (u64::from(signed) << 14)
             | (operator << 7)

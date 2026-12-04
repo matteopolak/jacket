@@ -91,6 +91,7 @@ class OutputEqualityTests(unittest.TestCase):
         self.assertTrue(compare_outputs(self.seen(error='x'), self.seen(), True).startswith('baseline:'))
 
     def test_a_build_compares_the_program_and_not_the_compiler(self):
+        # A compiler can print environment warnings ("FAILURE to find Visual Studio runtime library
         # path!" in Windows Sandbox) that say nothing about the program it built.
         warned = self.seen(compile_stdout=['FAILURE to find Visual Studio runtime library path!', 'ok'])
         self.assertEqual(compare_outputs(self.seen(), warned, compares_compiler_output(Mode.BUILD, True)), '')
@@ -345,7 +346,7 @@ class SharedLinkerTests(unittest.TestCase):
         compilers = self.compilers(baseline=PlainDialect(), candidate=JaicDialect())
         with self.assertRaises(SystemExit) as raised:
             cmd_compare.shared_linker(compilers, str(self.linker), None)
-        self.assertIn('--reference-linker', str(raised.exception))
+        self.assertIn('--other-linker', str(raised.exception))
         other = self.dir / 'other'
         other.write_text('y')
         with self.assertRaises(SystemExit) as raised:
@@ -359,7 +360,7 @@ class SharedLinkerTests(unittest.TestCase):
         envs, facts = cmd_compare.shared_linker(compilers, str(self.linker), str(link))
         self.assertEqual(envs['baseline'], {})
         self.assertEqual(envs['candidate'], {'JAIC_LINKER': str(self.linker.resolve())})
-        self.assertEqual(facts['reference'], str(link.resolve()))
+        self.assertEqual(facts['other'], str(link.resolve()))
 
     def test_a_missing_linker_is_an_error(self):
         with self.assertRaises(SystemExit):
@@ -371,7 +372,7 @@ class SharedLinkerTests(unittest.TestCase):
         text = cmd_compare.render({
             'date': '2026-01-01T00:00:00', 'machine': {'cpu': 'cpu'}, 'binaries': {'baseline': binary, 'candidate': binary},
             'settings': {'rounds': 6, 'cold_rounds': 2, 'order': 'shuffle', 'seed': 1}, 'purge': 'p',
-            'start_warnings': [], 'blocks': [], 'linker': {'path': '/shared/lld', 'reference': None}})
+            'start_warnings': [], 'blocks': [], 'linker': {'path': '/shared/lld', 'other': None}})
         self.assertIn('Linker: `/shared/lld`', text)
 
 
