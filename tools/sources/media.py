@@ -150,17 +150,22 @@ def write_pages(found: dict[str, dict], keys: dict[str, str], out: Path) -> None
         found, keys, lambda e: e["post"]))
 
 
-def catalogue(claims: list[dict], sources: Path, out: Path, only: set[str] | None = None) -> dict[str, str]:
-    """Write `media-keys.json`, `videos.md` and `posts.md` for the sources of `claims`; return the key of each
-    source id. Existing keys are read from `out` and kept. With `only` (source ids), a source that has no key yet
-    is added only if it is in `only`; the ones listed already stay."""
-    keys_path = out / "media-keys.json"
-    existing = json.loads(keys_path.read_text()) if keys_path.exists() else {}
+def plan_catalogue(claims: list[dict], sources: Path, existing: dict[str, str], only: set[str] | None = None) -> tuple[dict[str, dict], dict[str, str]]:
+    """The entries to list (see `entries`) and the key of every source: `existing` plus the new ones. With `only`
+    (source ids), a source that has no key yet is added only if it is in `only`; the ones listed already stay."""
     found = entries(claims, video_authors(sources))
     if only is not None:
         found = {sid: e for sid, e in found.items() if sid in existing or sid in only}
     keys = assign_keys(existing, found)
-    ordered = dict(sorted(keys.items(), key=lambda kv: kv[1]))
+    return found, dict(sorted(keys.items(), key=lambda kv: kv[1]))
+
+
+def catalogue(claims: list[dict], sources: Path, out: Path, only: set[str] | None = None) -> dict[str, str]:
+    """Write `media-keys.json`, `videos.md` and `posts.md` for the sources of `claims`; return the key of each
+    source id. Existing keys are read from `out` and kept; `only` limits the sources added (see `plan_catalogue`)."""
+    keys_path = out / "media-keys.json"
+    existing = json.loads(keys_path.read_text()) if keys_path.exists() else {}
+    found, ordered = plan_catalogue(claims, sources, existing, only)
     keys_path.write_text(json.dumps(ordered, indent=1, ensure_ascii=False) + "\n")
     write_pages(found, ordered, out)
     return ordered

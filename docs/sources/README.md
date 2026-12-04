@@ -49,3 +49,12 @@ JACKET_SOURCES=/path/to/sources PYTHONPATH=tools python3 tools/spec/write_spec.p
 PYTHONPATH=tools python3 tools/spec/write_spec.py --only defer,using --force        # chosen sections
 PYTHONPATH=tools python3 tools/spec/stats.py --claims "$JACKET_SOURCES/claims" --sources "$JACKET_SOURCES"   # claims per section
 ```
+
+## Citing videos from claim pairs
+
+`tools/sources/apply_pairs.py` adds a `Sources:` line to each public declaration that has none, from claims that were paired with it and checked (`pairing/out/verified.jsonl` in the sources folder: one `{claim, declaration, keep, why}` per line; only `keep: true` is used). Per declaration it lists up to three sources, different sources first and the newest first, each with the time of its claim. Videos and posts it cites that are not in the catalogue yet are added to it. Running it again changes nothing, and `--dry-run` only prints what it would do.
+
+```sh
+PYTHONPATH=tools python3 tools/sources/apply_pairs.py --sources "$JACKET_SOURCES" --dry-run
+PYTHONPATH=tools python3 tools/sources/apply_pairs.py --sources "$JACKET_SOURCES"
+```
