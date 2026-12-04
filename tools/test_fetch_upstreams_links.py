@@ -31,5 +31,14 @@ class LinkFolderTests(unittest.TestCase):
             self.assertEqual((base / 'link' / 'a.jai').read_text(), 'a')
 
 
+class UpstreamRootTests(unittest.TestCase):
+    def test_the_environment_names_the_root(self):
+        with mock.patch.dict(os.environ, {'JAIC_UPSTREAM_ROOT': 'relative-root'}):
+            self.assertEqual(fetch_upstreams.upstream_root(), Path('relative-root').resolve())
+        with mock.patch.dict(os.environ):
+            os.environ.pop('JAIC_UPSTREAM_ROOT', None)
+            self.assertEqual(fetch_upstreams.upstream_root(), fetch_upstreams.DEFAULT_UPSTREAM_ROOT)
+
+
 if __name__ == '__main__':
     unittest.main()

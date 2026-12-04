@@ -551,10 +551,343 @@ MODULE_LINKS = (
     ("_modules/SDL3", "isaplane--sdl3-jai"),
 )
 
+# Repositories from the GitHub inventory of public Jai code that are neither listed above nor
+# excluded. Unreviewed and held to --since, like RECENT_REPOSITORIES.
+INVENTORY_REPOSITORIES = (
+    "ismyhc/jai-lsp",
+    "vblanco20-1/stb_image_jai",
+    "MariuzM/bench",
+    "not-jakob/blog_builder",
+    "PashaUkolov/Jai-OpenGL-Triangle",
+    "DanielDK05/raster",
+    "danieltan1517/game_of_life_hashlife",
+    "ethanthoma/jlsblk",
+    "hfr4/Jai_Aseprite_File_Loader",
+    "jackson-bourne/jai",
+    "0xab3/jai-libav",
+    "4iwen/jai-imguizmo",
+    "4iwen/jai-vscode-template",
+    "52Hells/Build",
+    "52Hells/cgltf-jai",
+    "52Hells/D3D12-Jai",
+    "52Hells/D3D12-preview-Jai",
+    "52Hells/D3D12.DXC-Preview-Jai",
+    "52Hells/D3D12MA-Jai",
+    "52Hells/dxgi-Jai",
+    "52Hells/Meshoptimizer-Jai",
+    "52Hells/Renderdoc-Jai",
+    "52Hells/Streamline-Jai",
+    "52Hells/ufbx-Jai",
+    "52Hells/Volk-Jai",
+    "52Hells/Vulkan-Jai",
+    "52Hells/VulkanMemoryAllocator-Jai",
+    "52Hells/WinPixRuntime-Jai",
+    "666rayen999/xxh3",
+    "aceinetx/jaixpr",
+    "aceinetx/raylib-gamma-correction",
+    "acrilique/benji",
+    "alexover1/physics_test_slopes",
+    "Alf-Grindel/shytan",
+    "amelco/online-game",
+    "AmitPress/jpm",
+    "anna-cherno/raylib-platformer",
+    "apilatosba/DynamicDispatch",
+    "apilatosba/jai_dispatch",
+    "apilatosba/jai_ecs",
+    "apilatosba/jai_queue",
+    "apilatosba/jai_spirv_headers_bindings",
+    "apilatosba/jai_stable_index_array",
+    "asu4net/stb_image_jai",
+    "asu4net/stb_truetype_jai",
+    "aug16th/CmdRPG",
+    "AutoLS/HellClownG2MazeSim",
+    "AutoLS/TetrisTower",
+    "AutoLS/TR_BingoOptimizer",
+    "berdal84/serialijai",
+    "BlankTiger/enum_array",
+    "BlankTiger/handle_map",
+    "BlankTiger/maybe",
+    "BlankTiger/obj",
+    "BlankTiger/static_hash_table",
+    "carterhall/ender",
+    "caseyavila/recorder",
+    "cbouwense/buckley",
+    "cjmines/server",
+    "cjmines/shared",
+    "clorl/chai-8",
+    "clorl/spreadsheet",
+    "clorl/wm",
+    "colinbellino/kill_tabs",
+    "ctzcs/JaiLib",
+    "ctzcs/JaiLibSample",
+    "cuppajoeman/jit",
+    "CyanMARgh/clay-jai",
+    "das-frama/tamagotchi",
+    "DaseinPhaos/jai-outliner",
+    "de-senk/Overlay_Realtime_Darkener",
+    "de-senk/SIMD_Math",
+    "DemonKingSwarn/aoc2026",
+    "deondreE/Framework",
+    "digigrant/totsugeki-3d",
+    "dinkelspiel/argon2-jai",
+    "drshapeless/Anyx",
+    "drshapeless/jai-lsp",
+    "drshapeless/json-parser",
+    "dstasio/kb_jai",
+    "dstasio/Rect_Repack",
+    "DSVDiniz/habit-tracker",
+    "easierbycode/jai-sandbox",
+    "Electro593/jai-json",
+    "Electro593/JAMM",
+    "engharat/abyss_descent",
+    "etodanik/glob",
+    "Eugnee/jai-import-linker-maybe-bug",
+    "f1234k/jdefense",
+    "frading/jai-2-029-NaN-handling",
+    "frading/jai-2-030-regression-x64",
+    "frading/manifold_jai",
+    "FranciscoZacarias/Imgui-Jai",
+    "FranciscoZacarias/imgui-jai-presentation",
+    "FranciscoZacarias/Jai_Lexer",
+    "gabrielmfern/Calculator",
+    "gabrielmfern/count-lines",
+    "gabrielmfern/dummy",
+    "gabrielmfern/writing",
+    "gmoshkin/log_viewer",
+    "gorevojd/my-jai-batcher",
+    "gorevojd/my-jai-blob",
+    "gorevojd/my-jai-config",
+    "gorevojd/my-jai-core",
+    "gorevojd/my-jai-curve",
+    "gorevojd/my-jai-events",
+    "gorevojd/my-jai-hash-set",
+    "gorevojd/my-jai-math",
+    "gorevojd/my-jai-name",
+    "gorevojd/my-jai-reflection",
+    "gorevojd/my-jai-serializer",
+    "GufNZ/JaiModules-Bucket_Allocator",
+    "guyo380/mi-scrip-de-jai",
+    "Hankik/hank_modules",
+    "hcnelson99/aoc25",
+    "Hkmori15/stb_image_jai",
+    "hywlzx/breakout-jai",
+    "iaobardar/jaichess",
+    "IrvingWash/pcompa",
+    "isaplane/vial",
+    "ismyhc/jcat",
+    "isomorphic-tech/jai-llhttp",
+    "isomorphic-tech/jai-pgvector",
+    "isomorphic-tech/rw-mutex",
+    "Jai-Ports/enet",
+    "Jai-Ports/libvpx",
+    "Jai-Ports/libwebm",
+    "Jai-Ports/libyuv",
+    "Jai-Ports/opus",
+    "Jai-Ports/xatlas",
+    "jai-toolbox/arena",
+    "jai-toolbox/array",
+    "jai-toolbox/assets",
+    "jai-toolbox/camera",
+    "jai-toolbox/circular_array",
+    "jai-toolbox/collision",
+    "jai-toolbox/configuration",
+    "jai-toolbox/engine",
+    "jai-toolbox/file",
+    "jai-toolbox/find_definition",
+    "jai-toolbox/find_usages",
+    "jai-toolbox/frame_profiler",
+    "jai-toolbox/geometry",
+    "jai-toolbox/graph",
+    "jai-toolbox/hash_table",
+    "jai-toolbox/jaidoc",
+    "jai-toolbox/json",
+    "jai-toolbox/light_baker",
+    "jai-toolbox/linear_algebra",
+    "jai-toolbox/math",
+    "jai-toolbox/model_loading",
+    "jai-toolbox/mwe_3d_world",
+    "jai-toolbox/mwe_collision",
+    "jai-toolbox/mwe_engine",
+    "jai-toolbox/mwe_lighting",
+    "jai-toolbox/mwe_model_loading",
+    "jai-toolbox/mwe_opengl",
+    "jai-toolbox/mwe_periodic_loop",
+    "jai-toolbox/mwe_profiler",
+    "jai-toolbox/mwe_proof",
+    "jai-toolbox/mwe_section_logger",
+    "jai-toolbox/mwe_serialize",
+    "jai-toolbox/mwe_spatial_sound",
+    "jai-toolbox/mwe_ui",
+    "jai-toolbox/networked_interpolator",
+    "jai-toolbox/physically_based_rendering",
+    "jai-toolbox/proof",
+    "jai-toolbox/random",
+    "jai-toolbox/rectangle",
+    "jai-toolbox/rename",
+    "jai-toolbox/section_logger",
+    "jai-toolbox/serialize",
+    "jai-toolbox/sort",
+    "jai-toolbox/string_invocation",
+    "jai-toolbox/tbx",
+    "jai-toolbox/tbx_foundry",
+    "jai-toolbox/tbx_fs",
+    "jai-toolbox/tbx_light_baker",
+    "jai-toolbox/tbx_music",
+    "jai-toolbox/tbx_raytracing",
+    "jai-toolbox/tbx_section_logger_visualizer",
+    "jai-toolbox/temporal_binary_switch",
+    "jai-toolbox/text",
+    "jai-toolbox/texture_packing",
+    "jai-toolbox/time",
+    "jai-toolbox/turns",
+    "jai-toolbox/ui",
+    "jai-toolbox/utf8",
+    "Jakenv/protonJai",
+    "Jakenv/SnakeJai",
+    "joaobzrr/jot_core",
+    "joeriedel/claude-skills",
+    "Josniii/aoc2025",
+    "kcajeel/guessing_game",
+    "kevinw/sdl-metal-example",
+    "KonnorTimmons1297/code_searcher",
+    "kujukuju/ArenaAllocator",
+    "kujukuju/JaiBox3D",
+    "kujukuju/MetaAssertDiscard",
+    "kujukuju/PixelScanJai",
+    "Kyn21kx/Total-Chaos-Remastered",
+    "LainLayer/debugging-jai-bullshit",
+    "loochio/ez",
+    "loochio/ez2",
+    "loochio/jeng2",
+    "loochio/jeng3",
+    "loochio/jeng4",
+    "loochio/jeng5",
+    "loochio/jeng6",
+    "loochio/jeng7",
+    "loochio/jengA12",
+    "lukejohnson04/LeukDemo",
+    "lungsin/advent-of-code",
+    "lungsin/jai-cbrt",
+    "lungsin/jai-color-space",
+    "lungsin/jai-quine",
+    "lungsin/we-have-splitwise-at-home",
+    "m13silva/YAML-jai",
+    "max3a3/sdl3_jacket_jai",
+    "michaelsmiller/jai-chem",
+    "michaelsmiller/mystery",
+    "Mike430/JaiShooter",
+    "mimhufford/flipflop",
+    "mohankumargupta/shortcuts",
+    "MykytaRachynskyi/jai-init",
+    "nahuakang/sdl3gpu",
+    "neichler-digital/1brc-ai-results",
+    "ninadsachania/chip-8-jai",
+    "ninadsachania/elementary-cellular-automaton",
+    "ninadsachania/game-of-life-jai",
+    "ninadsachania/lmc",
+    "ninadsachania/snake-game-jai",
+    "ninadsachania/snowflake-recursion",
+    "nmsobri/Ceaser-Cypher",
+    "nmsobri/jai-http-server",
+    "not-jakob/jai_3d_software_renderer",
+    "NotStrahinja/count_friday_13ths",
+    "NotStrahinja/file_hasher",
+    "NotStrahinja/jaicat",
+    "NotStrahinja/win9x-keygen",
+    "ntaulbut/npp_jai_completion",
+    "NullDonut/mewip",
+    "NullDonut/tm",
+    "paylanon/bbfov",
+    "PiggybankStudios/MyJai",
+    "QCgeneral29/jai-screen-saver",
+    "qiekn/image-viewer",
+    "qiekn/jai-software-rasterizer",
+    "qiekn/jai-software-raytracer",
+    "quan-nh/jai-by-example",
+    "rmtew/amiga-experiments",
+    "RobotPajamas/tree-sitter-jai",
+    "saalineo/Basic-Jai",
+    "Sam-Hedges/Advent-of-Code-2026",
+    "Sam-Hedges/Editor",
+    "segcore/jai-lua",
+    "segcore/jai-protobuf-timings",
+    "simalei/notcurses-jai",
+    "sir-pinecone/MC_Basic",
+    "spvky/custom_jai_modules",
+    "spvky/divine-baby",
+    "spvky/entities",
+    "spvky/input",
+    "spvky/simpe_extended",
+    "Stuart-Mouse/ImJSON",
+    "Stuart-Mouse/jai-any-hash-table",
+    "Stuart-Mouse/jai-code-format",
+    "Stuart-Mouse/jai-convert",
+    "T-a-n-d-E-m/jai_audio_decoders",
+    "TheGag96/jai-egl",
+    "thepauljones/number-bowl",
+    "toolateralus/tali",
+    "uncrumpled2/jai-system-hotkey",
+    "uncrumpled2/uncrumpled-context-switcher",
+    "urholaukkarinen/advent-of-code-2025",
+    "weanty0/aoc",
+    "WeirdBirds/Jay",
+    "WeirdBirds/Jay_Render",
+    "worstprgr/context-thing",
+    "WZ-Wahffle/controller-fix",
+    "WZ-Wahffle/gba",
+    "WZ-Wahffle/n64",
+    "xThuby/jai-fmodstudio",
+    "xyaman/breakout",
+    "xyaman/chip8-jai",
+    "yasinkaraaslan/box3d-jai",
+    "yudkowsky/jai-game",
+    "yuugura/ctb-test",
+    "yuugura/physics-engine-WHATTTTTT",
+    "GufNZ/jai_parser",
+    "SJBarras/gltf_parser",
+    "BeattieCameron/gltf_parser",
+    "BlankTiger/jai-sdl3",
+    "candtechsoftware/jai-format",
+    "d-hain/jai-walloc",
+    "dinkelspiel/jai-sqlite",
+    "Jakenv/jai-libarchive",
+    "ksnnacar/enet-jai",
+    "max3a3/cutengine",
+    "max3a3/jai-shooter",
+    "NickTsaizer/jai-sdl3",
+    "olehlo/jai-format",
+    "onelivesleft/Bunnymark",
+    "ostef/jaison",
+    "Pursche/hyperserve",
+    "Pursche/wait_group",
+    "qiekn/jaison",
+    "reshen/jai-wavefront",
+    "supplee/jai-lsp",
+    "tonadr1022/jai-xml",
+    "tonadr1022/vulkan-jai-binding",
+    "worstprgr/jai-ctags",
+    "xThuby/Aseprite_Loader",
+    "xThuby/jai-sdl3",
+)
+
 DATA = main_checkout()
+DEFAULT_UPSTREAM_ROOT = DATA / "corpus/upstream"
 # Repositories whose newest Jai change may predate --since.
-UNREVIEWED_REPOSITORIES = STAR_REPOSITORIES + RECENT_REPOSITORIES
+UNREVIEWED_REPOSITORIES = STAR_REPOSITORIES + RECENT_REPOSITORIES + INVENTORY_REPOSITORIES
 RECENCY_EXEMPT = DEPENDENCIES + LIBRARIES + STAR_REPOSITORIES
+
+
+def upstream_root() -> Path:
+    """The folder holding one directory per repository (`owner--repo/`): `corpus/upstream` of the
+    main checkout, or the folder named by `JAIC_UPSTREAM_ROOT`.
+
+    ```sh
+    JAIC_UPSTREAM_ROOT=~/jacket-sources/repos/github \\
+        python3 tools/fetch_upstreams.py --only owner/repo
+    ```
+    """
+    value = os.environ.get("JAIC_UPSTREAM_ROOT")
+    return Path(value).resolve() if value else DEFAULT_UPSTREAM_ROOT
 
 
 def git(cache: Path, *args: str) -> str:
@@ -781,7 +1114,7 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None) -> dict:
     if source_date < since and repo not in RECENCY_EXEMPT:
         return record | {"selection": "stale-excluded", "file_count": 0}
     blobs = pinned_blobs(cache, repo, revision)
-    destination = DATA / "corpus/upstream" / key
+    destination = upstream_root() / key
 
     refused: list[str] = []
 
@@ -842,8 +1175,20 @@ def main() -> None:
         "--only",
         nargs="+",
         metavar="OWNER/REPO",
-        help="fetch just these repositories at their pinned revisions (`_modules` stands for "
-        "the libraries linked there); the manifest is left alone",
+        help="fetch just these repositories (`_modules` stands for the libraries linked there); "
+        "their manifest records are replaced, the others are kept",
+    )
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=1,
+        help="repositories fetched at once (default 1)",
+    )
+    parser.add_argument(
+        "--keep-going",
+        action="store_true",
+        help="print a repository that fails (deleted, private, no Jai change in its last 128 "
+        "commits) and fetch the rest; exit status 1 when any failed",
     )
     args = parser.parse_args()
     since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
@@ -864,17 +1209,36 @@ def main() -> None:
         for link, target in MODULE_LINKS:
             if link.split("/")[0].replace("--", "/", 1) in wanted:
                 wanted.add(target.split("/")[0].replace("--", "/", 1))
-    for repo in REPOSITORIES + DEPENDENCIES + LIBRARIES + STAR_REPOSITORIES + RECENT_REPOSITORIES:
-        if wanted is not None and repo not in wanted:
-            continue
-        record = fetch(repo, since, pins.get(repo))
-        projects.append(record)
-        print(
-            f"{repo}: {record['selection']}, {record['file_count']} text files at {record['revision']}",
-            flush=True,
-        )
-    upstream = DATA / "corpus/upstream"
-    for link, target in MODULE_LINKS:
+    selected = [
+        repo
+        for repo in REPOSITORIES + DEPENDENCIES + LIBRARIES + STAR_REPOSITORIES + RECENT_REPOSITORIES + INVENTORY_REPOSITORIES
+        if wanted is None or repo in wanted
+    ]
+
+    def fetch_one(repo: str) -> tuple[str, dict | None, Exception | None]:
+        try:
+            return repo, fetch(repo, since, pins.get(repo)), None
+        except Exception as error:
+            if not args.keep_going:
+                raise
+            return repo, None, error
+
+    failed = []
+    with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+        for repo, record, error in pool.map(fetch_one, selected):
+            if error is not None:
+                failed.append(repo)
+                print(f"{repo}: skipped: {error}", flush=True)
+                continue
+            projects.append(record)
+            print(
+                f"{repo}: {record['selection']}, {record['file_count']} text files at {record['revision']}",
+                flush=True,
+            )
+    upstream = upstream_root()
+    # Module links are relative to the default root; another root holds only its own repositories.
+    links = MODULE_LINKS if upstream == DEFAULT_UPSTREAM_ROOT else ()
+    for link, target in links:
         path = upstream / link
         if wanted is not None and not (
             (upstream / target).exists()
@@ -886,7 +1250,10 @@ def main() -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         link_folder(path, upstream / target)
     if wanted is not None:
-        return
+        # Records of the repositories fetched now replace theirs; the rest of the manifest stays.
+        merged = {p["repository"]: p for p in old["projects"]}
+        merged.update({p["repository"]: p for p in projects})
+        projects = list(merged.values())
     temporary = manifest.with_suffix(".json.tmp")
     temporary.write_text(
         json.dumps(
@@ -900,6 +1267,9 @@ def main() -> None:
         + "\n"
     )
     temporary.replace(manifest)
+    if failed:
+        print(f"skipped {len(failed)} repositories: {', '.join(failed)}", flush=True)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

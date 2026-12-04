@@ -1,6 +1,6 @@
 # Upstream corpus
 
-Pinned snapshots of open-source Jai projects that `jaic` is measured against: applications, their dependencies and libraries (some with their own tests). The authoritative lists are `REPOSITORIES`, `DEPENDENCIES`, `LIBRARIES`, `STAR_REPOSITORIES` and `RECENT_REPOSITORIES` in `tools/fetch_upstreams.py`.
+Pinned snapshots of open-source Jai projects that `jaic` is measured against: applications, their dependencies and libraries (some with their own tests). The authoritative lists are `REPOSITORIES`, `DEPENDENCIES`, `LIBRARIES`, `STAR_REPOSITORIES`, `RECENT_REPOSITORIES` and `INVENTORY_REPOSITORIES` in `tools/fetch_upstreams.py`.
 
 Files live in the gitignored `corpus/upstream/`. The committed `corpus/upstreams.json` records each repository's commit, selection and file count; the fetcher recomputes the file list from the repository tree and checks each file against its object id. The corpus and cache live in the main checkout, so worktrees share them. The projects are unreviewed third-party code: run them only through the sandbox below.
 
@@ -9,6 +9,8 @@ Files live in the gitignored `corpus/upstream/`. The committed `corpus/upstreams
 `tools/fetch_upstreams.py` downloads every file of each pinned repository into `corpus/upstream/<owner>--<repo>/`. It never builds or runs a project.
 
 - Existing pins are kept. `--since YYYY-MM-DD` is the recency cutoff for new repositories.
+- `JAIC_UPSTREAM_ROOT=<folder>` writes the repository directories to another folder than `corpus/upstream/` (the path must be absolute or relative to the working directory). Module links are not made under another folder. `scan_upstream.py` reads the same folder.
+- `--only owner/repo ...` fetches just those repositories and replaces their manifest records; the other records stay. `--jobs N` fetches N repositories at once (default 1). `--keep-going` prints each repository that fails (deleted, private, no Jai change in its last 128 commits), fetches the rest and exits 1 at the end.
 - Binaries are never pinned (`is_forbidden_file`, `BINARY_SUFFIXES`, `BINARY_MAGIC`), nor vendored official modules (`vendored_official_module`), `.psd` files, or files over 10 MB (`DEFAULT_MAX_FILE_BYTES`). Everything else is pinned, so data a project reads (images, fonts, puzzle inputs) is in the corpus without a per-repository list.
 - Every file must hash to its object id, so a truncated download fails instead of being pinned.
 - `MODULE_LINKS` symlinks dependencies into consumers' `modules/` and libraries into `corpus/upstream/_modules/` (cases pass `-I ../../_modules`). `SOURCE_PREFIXES` limits a repository to some directories; `MAX_FILE_BYTES` raises the size cap for one repository.
@@ -81,6 +83,7 @@ They are unreviewed:
 ## Adding projects
 
 - **Add a project:** add it to `REPOSITORIES`, `DEPENDENCIES` or `LIBRARIES`, run `fetch_upstreams.py`, commit `corpus/upstreams.json` (never `corpus/upstream/`), add entry points to `upstream-cases.json`, and a smoke check if it can run. Prefer projects that check themselves.
+- `INVENTORY_REPOSITORIES`: repositories from the GitHub inventory of public Jai code, neither listed nor excluded. Unreviewed, held to `--since`. Repositories with a `high` scan finding are left out of the list until read, and their directories stay in the root.
 - **Add a star or recent repository:** append to `STAR_REPOSITORIES` (5 or more stars) or `RECENT_REPOSITORIES`, fetch, run `scan_upstream.py`, read any `high` finding, then add `"review": "pending"` cases.
 - **Find candidates:** `gh search repos --language=Jai --stars="1..4" --limit 1000`, `gh search code` with `extension:jai size:<bucket>` queries for repositories GitHub labels differently, and the links in `Jai-Community/awesome-jai`. Count each candidate's `.jai` files from its tree and leave out incidental ones (add them to `EXCLUDED_REPOSITORIES`).
 - **Try it:** the entry point is usually `first.jai` or `build.jai`. Try `jaic -check`, then build, then run. Classify: passes; jaic or stdlib bug (reduce to a test under `tests/compiler/regressions/` and fix); needs native libraries or another platform; broken upstream.
