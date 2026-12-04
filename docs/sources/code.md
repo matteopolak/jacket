@@ -2635,3 +2635,15 @@ Commit: e51ae9e1510cde83cae55ead7fb563027d46676f
 https://github.com/zlade/ootss-cmd
 
 Commit: 1e8bbc9c07147b578c378bcbeb7d04a56b7f64f5
+
+## code-440
+
+https://github.com/franciscozacarias/imgui-jai-presentation
+
+Commit: 0d64eeb76feeb3fce4824e52af1286d8f3be5b4c
+
+## code-441
+
+https://github.com/xthuby/jai_stb_rect_pack
+
+Commit: 3172ca24ef1b3da1cc2c6794c1dbc899040fb9dd
