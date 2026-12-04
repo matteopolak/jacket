@@ -639,7 +639,7 @@ def main():
         else:
             # Absolute: the default lookup goes through `crates/jaic/..`, which a sandbox does not mount.
             os.environ.setdefault("JAIC_STDLIB", str(ROOT / "stdlib"))
-            SANDBOX = {"reads": usb.jaic_reads(a.jaic, ROOT / "stdlib", UPSTREAM) + [Path(tempfile.gettempdir())]}
+            SANDBOX = {"reads": usb.jaic_reads(a.jaic, Path(os.environ["JAIC_STDLIB"]), UPSTREAM) + [Path(tempfile.gettempdir())]}
         for c in json.loads(UPSTREAM_CASES.read_text()):
             UPSTREAM_IDS.add(c["id"])
     # Upstream cases may name setup commands (building a C library the program loads); they run
