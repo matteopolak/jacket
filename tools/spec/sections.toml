@@ -1,0 +1,151 @@
+# The sections of the language reference and the claims each one takes.
+#
+# A claim goes to the first section below (matching order) with a `subject` pattern that matches its subject.
+# A claim that no subject pattern takes gets a second chance with the `text` patterns, against the subject and
+# the claim sentence. Patterns are case-insensitive regular expressions. `order` is the place in the outline.
+# Module API claims never come here; they feed the standard library's citations. A section with `internal = true`
+# is not written: it only keeps the claims about how a compiler is built out of the language sections.
+# Specific sections come first, because the first match wins: a claim about the `#modify` directive belongs to
+# polymorphism, not to the directives.
+
+[[section]]
+id = "backends"
+order = 21
+internal = true
+title = "Back ends, bytecode and the debugger"
+scope = "The compiler's code generators (LLVM and x64), the bytecode and its interpreter, the optimiser and the built-in debugger."
+subject = ['backend', 'back end', 'bytecode', 'x64', '\bllvm', 'lvm backend', 'optimi', 'interpreter', 'debugger', 'debug compiler', 'register alloc', 'machine code', 'instruction', 'jai ir', 'code generation', 'code elimination', 'syscall']
+
+[[section]]
+id = "compiler"
+order = 20
+internal = true
+title = "The compiler"
+scope = "How the compiler front end works and is used: parsing, preprocessing, dependency resolution, threads, tools and speed."
+subject = ['parser', 'preprocessor', 'jailsp', 'jailint', 'sokubon', 'test suite', 'thread', 'dependenc', 'binary cache', '^jai compiler', '^jaic$', '^jai$', '^compiler$', '^preload', 'lexer', 'profil', 'jai (headers|templates|syntax|game engine|application)', 'type checking', 'type system']
+
+[[section]]
+id = "for-loops"
+order = 11
+title = "for loops and for_expansion"
+scope = "The `for` statement over ranges, arrays and custom iterators, and the `for_expansion` macros that define how a type is iterated."
+subject = ['\bfor\b', 'iterator', 'iteration']
+
+[[section]]
+id = "defer"
+order = 12
+title = "defer"
+scope = "The `defer` statement and when deferred code runs."
+subject = ['\bdefer', 'resource cleanup']
+
+[[section]]
+id = "using"
+order = 13
+title = "using"
+scope = "The `using` keyword on declarations, parameters, struct members and imports."
+subject = ['\busing\b']
+
+[[section]]
+id = "errors"
+order = 19
+title = "Errors and diagnostics"
+scope = "What the compiler reports as an error, how programs report errors, and the error-return idiom."
+subject = ['\berrors?\b', 'undeclared', 'compiler_report', 'diagnostic', 'error return']
+
+[[section]]
+id = "macros"
+order = 8
+title = "Macros and code values"
+scope = "Macros, `#expand`, `#code` values, backticks and code insertion."
+subject = ['macro', '#expand', '#code', '\bcode\b', 'code_of', 'unquote', 'backtick', 'hygien', 'or_else', 'or_return', 'or else', 'or return', 'expansion']
+
+[[section]]
+id = "polymorphism"
+order = 7
+title = "Polymorphism"
+scope = "Polymorphic procedures and structs, `$` parameters, `#modify`, baking arguments and overloads."
+subject = ['polymorph', '\$', '\bbake', '#modify', '\bmodify\b', '^overloads?$', 'procedure overload', 'overload resolution', 'generic', 'return-type', '\[\.\.\]']
+
+[[section]]
+id = "intrinsics"
+order = 18
+title = "Intrinsics, atomics and assembly"
+scope = "Compiler intrinsics, atomic operations, SIMD and inline `#asm`."
+subject = ['intrinsic', 'atomic', 'compare_and_swap', 'compare_exchange', 'cmpxchg', 'simd', '#asm', '\basm\b', 'assembl', 'inline asm', 'rdrand', 'rdseed', '\bswap\b']
+
+[[section]]
+id = "procedures"
+order = 6
+title = "Procedures"
+scope = "Procedure declarations, parameters, return values, calls and procedure notes."
+subject = ['procedure', 'function', 'return', 'argument', 'parameter', '\bcalls?\b', '#c_call', 'caller_location', '^main$', 'foreign', '#must', '#type', 'lambda', 'vararg', '^inline$', 'program entry']
+
+[[section]]
+id = "directives"
+order = 14
+title = "Directives and notes"
+scope = "The `#` directives (`#run`, `#insert`, `#if`, `#import`, `#load` and others) and `@` notes."
+subject = ['#(run|insert|if|import|load|exists|bytes|scope|assert|compile_time|attempt_run|body_text|dump|filepath|string|poke_name|complete|debug|program_export|no_reset|no_padding|align|elsewhere|foreign_system_library|foreign_library|as|overlay|constructor|destructor)', '\brun\b', 'run[- ]', '^insert', 'insert directive', 'inserted code', 'directive', 'static if', 'compile-time if', '\bimports?\b', '^modules?$', '\bload\b', '\bnotes?\b', 'annotation', '^@', 'here string', 'body text', 'scope insertion']
+
+[[section]]
+id = "structs"
+order = 5
+title = "Structs, enums and unions"
+scope = "Struct, enum and union declarations, literals, member access, initialization, flags and bitfields."
+subject = ['\bstruct', '\benum', '\bunion', 'bitfield', 'bit field', '\bmember', '#place', '(array|vector|union|tagged) (literals?|initiali)', 'tagged', 'is_?set', 'constructors?', 'destructors?', 'discriminated']
+
+[[section]]
+id = "context"
+order = 15
+title = "The context and allocators"
+scope = "The implicit `context`, `push_context`, allocators and temporary storage."
+subject = ['context', 'allocat', 'temporary storage', 'temp(orary)? ', '^new$']
+
+[[section]]
+id = "control-flow"
+order = 10
+title = "Control flow"
+scope = "`if`, `ifx`, `switch`, `while`, `goto`, `break`, `continue` and `assert`."
+subject = ['\bif\b', '\bifx\b', 'switch', 'while', 'goto', 'break', 'continue', 'loop', '\bcase', 'assert', 'conditional', 'pattern matching', '\bpause\b', 'blocks?$', 'zero-length statements', 'short form', '^then$']
+
+[[section]]
+id = "operators"
+order = 4
+title = "Operators and expressions"
+scope = "Operators, operator overloading and the conditional expression `ifx`."
+subject = ['operator', 'shift', 'bitwise', 'arithmetic', 'assignment', 'question mark', 'expression', 'comparison', 'precedence', 'parenthes', 'swizzl', 'non-checked']
+
+[[section]]
+id = "types"
+order = 3
+title = "Types"
+scope = "Built-in and user-defined types, arrays, pointers, casts and conversions."
+subject = ['\btypes?\b', 'type ', 'cast', 'bool', 'array', 'slice', 'pointer', 'string', '\boptional', 'distinct', 'size_of', 'relative', 'alias', 'integer', 'float', 'vector', 'matrix', 'dereference', 'bounds', 'static typing', '^any$', 'overflow', 'literals?$']
+
+[[section]]
+id = "declarations"
+order = 2
+title = "Declarations and constants"
+scope = "Variable and constant declarations, type inference, initialization, scope and identifiers."
+subject = ['declaration', 'variable', 'constant', 'inference', 'initiali', 'scope', 'identifier', 'global', ':=', '::', 'default']
+
+[[section]]
+id = "lexical"
+order = 1
+title = "Lexical structure"
+scope = "Tokens, literals, comments, identifiers, keywords and statement terminators."
+subject = ['lexical', 'token', 'comment', 'keyword', 'tokeniz', 'semicolon']
+
+[[section]]
+id = "build-system"
+order = 17
+title = "The build system"
+scope = "Build options, targets, cross-compilation, linking, output files and compiler command-line options."
+subject = ['build', 'option', 'target', 'cross', 'link', 'output', 'wasm', '\bios\b', 'command[- ]line', 'platform', '\bos\b', 'linux', 'windows', 'cpu', '-debug', 'release', 'debug and', 'import_dir', 'libraries and dll', 'sdl distribution', 'crt ', 'working directory', 'imported files', 'program ordering']
+
+[[section]]
+id = "metaprogram"
+order = 16
+title = "Compile-time execution and the metaprogram"
+scope = "Compile-time execution, the compiler's message loop, workspaces, code nodes and the `Compiler` interface."
+subject = ['metaprogram', 'workspace', 'message', 'compile-time', 'compile time', 'compiler[_. ]', 'syntax[- ]tree', '\bast\b', 'abstract syntax', 'code node', 'type_info', 'reflection', 'introspection', 'programmatic', 'instrument', 'compiler loop', 'compile event', 'plugin', 'test runner', 'test discovery', 'entities', 'entity', 'compilation', 'generated', 'typechecked']

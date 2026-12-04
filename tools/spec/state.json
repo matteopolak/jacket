@@ -1,0 +1,231 @@
+{
+ "left_out": {
+  "implementation": 305,
+  "low": 74,
+  "stdlib": 324,
+  "unassigned": 146
+ },
+ "sections": {
+  "build-system": {
+   "citations": 15,
+   "claims": 84,
+   "dropped": {},
+   "hash": "cc0b86495b1d125d",
+   "rules": 15,
+   "used": 18
+  },
+  "context": {
+   "citations": 24,
+   "claims": 58,
+   "dropped": {
+    "duplicate": 2,
+    "unsupported": 31
+   },
+   "hash": "29ade7c1519638da",
+   "rules": 16,
+   "used": 24
+  },
+  "control-flow": {
+   "citations": 13,
+   "claims": 47,
+   "dropped": {
+    "duplicate": 1,
+    "unsupported": 31,
+    "vague": 1,
+    "weak": 1
+   },
+   "hash": "ffaa9b986b1ee91f",
+   "rules": 13,
+   "used": 13
+  },
+  "declarations": {
+   "citations": 14,
+   "claims": 95,
+   "dropped": {
+    "duplicate": 11,
+    "unsupported": 65,
+    "vague": 5
+   },
+   "hash": "b44319008c19e83f",
+   "rules": 13,
+   "used": 14
+  },
+  "defer": {
+   "citations": 7,
+   "claims": 36,
+   "dropped": {
+    "conflict": 2,
+    "duplicate": 18,
+    "unsupported": 7,
+    "vague": 2,
+    "weak": 1
+   },
+   "hash": "d8cf530e472c22fa",
+   "rules": 6,
+   "used": 6
+  },
+  "directives": {
+   "citations": 31,
+   "claims": 156,
+   "dropped": {
+    "conflict": 1,
+    "duplicate": 22,
+    "unsupported": 81,
+    "vague": 2,
+    "weak": 17
+   },
+   "hash": "a2980817647aaa26",
+   "rules": 31,
+   "used": 32
+  },
+  "errors": {
+   "citations": 12,
+   "claims": 30,
+   "dropped": {
+    "conflict": 1,
+    "duplicate": 2,
+    "unsupported": 12,
+    "vague": 1,
+    "weak": 2
+   },
+   "hash": "e6aaf782f935df07",
+   "rules": 12,
+   "used": 12
+  },
+  "for-loops": {
+   "citations": 12,
+   "claims": 58,
+   "dropped": {
+    "conflict": 1,
+    "duplicate": 3,
+    "unsupported": 36,
+    "vague": 6
+   },
+   "hash": "316b6c207c9a51e6",
+   "rules": 11,
+   "used": 12
+  },
+  "intrinsics": {
+   "citations": 7,
+   "claims": 38,
+   "dropped": {
+    "conflict": 2,
+    "duplicate": 3,
+    "unsupported": 18,
+    "vague": 1,
+    "weak": 7
+   },
+   "hash": "41140d0f032a4591",
+   "rules": 7,
+   "used": 7
+  },
+  "lexical": {
+   "citations": 1,
+   "claims": 2,
+   "dropped": {
+    "duplicate": 1
+   },
+   "hash": "36a7680a8b9ba124",
+   "rules": 1,
+   "used": 1
+  },
+  "macros": {
+   "citations": 16,
+   "claims": 144,
+   "dropped": {},
+   "hash": "468b03db308792d1",
+   "rules": 13,
+   "used": 16
+  },
+  "metaprogram": {
+   "citations": 23,
+   "claims": 138,
+   "dropped": {
+    "duplicate": 11,
+    "unsupported": 92,
+    "vague": 5,
+    "weak": 7
+   },
+   "hash": "29f3bf40d4f68f9a",
+   "rules": 20,
+   "used": 23
+  },
+  "operators": {
+   "citations": 11,
+   "claims": 61,
+   "dropped": {
+    "conflict": 1,
+    "duplicate": 8,
+    "unsupported": 33,
+    "vague": 1
+   },
+   "hash": "229f8e9a5c8555a9",
+   "rules": 11,
+   "used": 18
+  },
+  "polymorphism": {
+   "citations": 28,
+   "claims": 142,
+   "dropped": {
+    "conflict": 2,
+    "duplicate": 14,
+    "unsupported": 76,
+    "vague": 9,
+    "weak": 10
+   },
+   "hash": "fb6549499ca24b3a",
+   "rules": 28,
+   "used": 30
+  },
+  "procedures": {
+   "citations": 38,
+   "claims": 162,
+   "dropped": {
+    "conflict": 1,
+    "duplicate": 9,
+    "unsupported": 100,
+    "weak": 10
+   },
+   "hash": "0b0b30328e9f0900",
+   "rules": 38,
+   "used": 40
+  },
+  "structs": {
+   "citations": 24,
+   "claims": 143,
+   "dropped": {
+    "conflict": 5,
+    "duplicate": 18,
+    "unsupported": 88,
+    "vague": 2,
+    "weak": 2
+   },
+   "hash": "e9d4fa3964e1c418",
+   "rules": 23,
+   "used": 28
+  },
+  "types": {
+   "citations": 17,
+   "claims": 129,
+   "dropped": {
+    "duplicate": 1
+   },
+   "hash": "a81d01e90c491715",
+   "rules": 17,
+   "used": 20
+  },
+  "using": {
+   "citations": 7,
+   "claims": 32,
+   "dropped": {
+    "duplicate": 4,
+    "unsupported": 13,
+    "vague": 4,
+    "weak": 2
+   },
+   "hash": "7a6efc18620df5e3",
+   "rules": 7,
+   "used": 9
+  }
+ }
+}
