@@ -1,4 +1,4 @@
-RESERVED_NAMES :: string.["cast", "context", "false", "is_constant", "null", "remove", "true", "type_info", "xx", "interface", "Any", "bool", "float", "float32", "float64", "int", "s16", "s32", "s64", "s8", "string", "u16", "u32", "u64", "u8", "v128", "void"];
+RESERVED_NAMES :: string.["cast", "context", "false", "is_constant", "null", "remove", "true", "type_info", "xx", "interface", "Any", "bool", "float", "float32", "float64", "int", "s16", "s32", "s64", "s8", "string", "u16", "u32", "u64", "u8", "v128", "void", "Code"];
 
 RESERVED_TYPE_NAMES :: string.["Type"];
 

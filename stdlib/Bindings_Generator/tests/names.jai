@@ -34,7 +34,7 @@ check_identifiers :: () {
     assert(BG.avoid_cpp_keywords("class") == "class");
     assert(BG.avoid_cpp_keywords("This") == "This");
 
-    reserved := string.["cast", "context", "false", "is_constant", "null", "remove", "true", "type_info", "xx", "interface", "Any", "bool", "float", "float32", "float64", "int", "s16", "s32", "s64", "s8", "string", "u16", "u32", "u64", "u8", "v128", "void"];
+    reserved := string.["cast", "context", "false", "is_constant", "null", "remove", "true", "type_info", "xx", "interface", "Any", "bool", "float", "float32", "float64", "int", "s16", "s32", "s64", "s8", "string", "u16", "u32", "u64", "u8", "v128", "void", "Code"];
 
     assert(BG.RESERVED_NAMES.count == reserved.count);
     assert(BG.RESERVED_TYPE_NAMES.count == 1 && BG.RESERVED_TYPE_NAMES[0] == "Type");
