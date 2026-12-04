@@ -5,4 +5,4 @@ set_report_mode :: (interactive: bool) {
 }
 
 #scope_file
-State :: #import "internal/debug-state";
+State :: #import,file "state.jai";

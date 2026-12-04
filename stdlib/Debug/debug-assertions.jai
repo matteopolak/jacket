@@ -65,7 +65,7 @@ break_assert :: (loc: Source_Code_Location, message: string) -> bool {
 
 #scope_file
 #import "Basic";
-State :: #import "internal/debug-state";
+State :: #import,file "state.jai";
 Tables :: #import "Hash_Table";
 
 #if OS == .WINDOWS {

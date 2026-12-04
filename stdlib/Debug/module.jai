@@ -18,7 +18,7 @@
     USE_GRAPHICS := true
 );
 
-using,only(CRASH_HANDLER_USE_SEPARATE_THREAD, Crash_Handler, crash_handler, Assert_Response, Exit_Code, Minidump_State, ignored_asserts) #import "internal/debug-state";
+using,only(CRASH_HANDLER_USE_SEPARATE_THREAD, Crash_Handler, crash_handler, Assert_Response, Exit_Code, Minidump_State, ignored_asserts) #import,file "state.jai";
 
 #load "debug-report-mode.jai";
 #if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "debug-native.jai";
@@ -47,4 +47,4 @@ using,only(CRASH_HANDLER_USE_SEPARATE_THREAD, Crash_Handler, crash_handler, Asse
 }
 
 #scope_file
-State :: #import "internal/debug-state";
+State :: #import,file "state.jai";

@@ -23,7 +23,7 @@ Minidump_State :: enum {
     Full;
 }
 
-#load "../developer-tools/debug-assert-storage.jai";
+#load "assert-storage.jai";
 
 interactive_reporting: bool;
 

@@ -1,7 +1,7 @@
 #import "Basic";
 D :: #import "Debug";
 N :: #import "Debug"(USE_GRAPHICS = false);
-State :: #import "internal/debug-state";
+State :: #import,file "../state.jai";
 
 main :: () {
     Setter :: #type (interactive: bool);

@@ -3,7 +3,7 @@
 D :: #import "Debug";
 
 // Library-owned private unit: retain actual shared state without exporting it.
-State :: #import "internal/debug-state";
+State :: #import,file "../state.jai";
 
 T :: #import "Hash_Table";
 
