@@ -886,7 +886,7 @@ Code_If :: struct {
 
     Static_If_Flags :: enum_flags u32 {
         // The `#if` condition was true.
-        CONDITION_IS_TRUE :: 0x1;
+        EVALUATED_AS_TRUE :: 0x1;
     }
 }
 
@@ -1152,7 +1152,7 @@ Code_Enum :: struct {
     using #as base: Code_Node;
     block: *Code_Block;
     internal_type_inst: *Code_Type_Instantiation;
-    external_type: *Type_Info;
+    external_type: *Type_Info_Enum;
     notes: [] *Code_Note;
     marked_as_complete: bool;
     marked_as_specified: bool;
