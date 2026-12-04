@@ -89,5 +89,10 @@ _beginthreadex :: (_Security: *void, _StackSize: u32, _StartAddress: *void, _Arg
 
 _endthreadex :: (return_code: u32) #foreign Crt;
 
+// stdlib.h
+getenv :: (_VarName: *u8) -> *u8 #c_call #foreign Crt;
+
+_wgetenv :: (_VarName: *u16) -> *u16 #c_call #foreign Crt;
+
 #scope_file
 Crt :: #library,system "ucrt"; @native(external)

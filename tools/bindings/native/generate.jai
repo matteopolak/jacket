@@ -10,6 +10,7 @@
 #import "Basic";
 #import "String";
 #import "File";
+#import "Hash_Table";
 B :: #import "Bindings_Generator"(TARGET_OS = BINDINGS_OS);
 
 // How one module is generated. A path starts with the name of the pin it is in: `lz4/lib/lz4.h`.
@@ -68,9 +69,10 @@ Module :: struct {
     // Typedefs the module declares differently without changing the size: `bool` for a byte, or an
     // integer type whose first letter, `u` or `s`, sets the signedness while the width stays the typedef's.
     typedef_overrides: [][2] string;
-    // A file of names, one per line, of the system declarations to write, besides what they name.
-    names_file: string;
-    // A file of `function library` lines: the library each listed function is in.
+    // The system types that the bound declarations name are bound too, from whichever header declares them.
+    bind_referenced_types: bool;
+    // A file of `function identifier library` lines: the library each listed function is in, with the identifier it is
+    // declared as. `generate.py` writes it from the import definitions of the MinGW-w64 C runtime.
     libraries_file: string;
     windows_headers: [] string;
     windows_defines: [] string;
@@ -293,15 +295,16 @@ MODULES :: Module.[
     .{
         name = "Windows",
         c_enums = true,
-        omit = .["IUnknown", "IUnknownVtbl"],
+        omit = .["IUnknown", "IUnknownVtbl", "INFINITE"],
         omit_bitfield_helpers = true,
         folder = "mingw_w64/mingw-w64-headers/include",
-        headers = .["windows.h", "dbghelp.h", "shlwapi.h", "dwmapi.h", "setupapi.h", "commdlg.h", "shellapi.h", "mmsystem.h", "winioctl.h", "hidsdi.h", "dbt.h"],
+        headers = .["windows.h", "dbghelp.h", "shlwapi.h", "dwmapi.h", "setupapi.h", "commdlg.h", "shellapi.h", "mmsystem.h", "winioctl.h", "hidsdi.h", "dbt.h", "xinput.h", "shlobj.h", "shellscalingapi.h", "psapi.h", "tlhelp32.h", "imm.h", "timeapi.h", "hidpi.h", "winsvc.h"],
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
-        names_file = "tools/bindings/native/windows-names.txt",
-        libraries_file = "tools/bindings/native/windows-libraries.txt",
+        bind_referenced_types = true,
+        bound_paths = .["/winuser.h", "/wingdi.h", "/winbase.h", "/winnt.h", "/minwinbase.h", "/minwindef.h", "/windef.h", "/basetsd.h", "/winerror.h", "/winnls.h", "/winreg.h", "/winsvc.h", "/wincon.h", "/wincontypes.h", "/consoleapi.h", "/consoleapi2.h", "/consoleapi3.h", "/winver.h", "/processthreadsapi.h", "/fileapi.h", "/synchapi.h", "/memoryapi.h", "/libloaderapi.h", "/handleapi.h", "/errhandlingapi.h", "/sysinfoapi.h", "/timezoneapi.h", "/profileapi.h", "/ioapiset.h", "/namedpipeapi.h", "/heapapi.h", "/consoleapi.h", "/processenv.h", "/jobapi.h", "/securitybaseapi.h", "/wow64apiset.h", "/threadpoolapiset.h", "/debugapi.h", "/realtimeapiset.h", "/stringapiset.h", "/shellapi.h", "/shlobj.h", "/shtypes.h", "/shellscalingapi.h", "/dwmapi.h", "/xinput.h", "/mmsystem.h", "/mmeapi.h", "/timeapi.h", "/playsoundapi.h", "/dbghelp.h", "/shlwapi.h", "/setupapi.h", "/commdlg.h", "/winioctl.h", "/hidsdi.h", "/hidpi.h", "/hidusage.h", "/dbt.h", "/imm.h", "/psapi.h", "/tlhelp32.h"],
+        libraries_file = ".work/bindings/windows-libraries.txt",
         library = "kernel32",
-        preamble = "// MinGW's variadic argument list.\nva_list :: *u8;\nAdvapi32 :: #library,system \"Advapi32\"; @native(external)\nCrt :: #library,system \"ucrt\"; @native(external)\nDbgHelp :: #library,system \"DbgHelp\"; @native(external)\nDwmapi :: #library,system \"Dwmapi\"; @native(external)\nShlwapi :: #library,system \"Shlwapi\"; @native(external)\ncomdlg32 :: #library,system \"comdlg32\"; @native(external)\ngdi :: #library,system \"gdi32\"; @native(external)\ngl :: #library,system \"opengl32\"; @native(external)\nkernel32 :: #library,system \"kernel32\"; @native(external)\nntdll :: #library,system \"ntdll\"; @native(external)\nsetupapi :: #library,system \"setupapi\"; @native(external)\nshell32 :: #library,system \"shell32\"; @native(external)\nuser32 :: #library,system \"user32\"; @native(external)\nwinmm :: #library,system \"winmm\"; @native(external)",
+        preamble = "#import \"Math\";\n// MinGW's variadic argument list.\nva_list :: *u8;\nCrt :: #library,system \"ucrt\"; @native(external)",
     },
     .{
         name = "ImGui",
@@ -381,17 +384,7 @@ main :: () {
     for module.headers array_add(*options.source_files, pinned_path(header_in_pin(module, it)));
     for module.system_types array_add(*options.system_types_to_include, it);
 
-    if module.names_file {
-        text, found := read_entire_file(module.names_file);
-        if !found {
-            print("cannot read %\n", module.names_file);
-            exit(1);
-        }
-
-        for split(text, "\n") if it.count array_add(*options.system_types_to_include, it);
-
-        options.bind_referenced_system_types = true;
-    }
+    if module.bind_referenced_types options.bind_referenced_system_types = true;
 
     if module.c_enums {
         options.c_enum_emulation = true;
@@ -429,6 +422,7 @@ main :: () {
 
     array_add(*options.extra_clang_arguments, ..clang_arguments);
 
+    library_lines: String_Builder;
     library: B.Library_Info;
     library.identifier = module.library;
     library.is_system_library = true;
@@ -443,18 +437,19 @@ main :: () {
 
         for line: split(text, "\n") {
             parts := split(line, " ");
-            if parts.count != 2 continue;
+            if parts.count != 3 continue;
 
-            array_add(*state.function_libraries, .[parts[0], parts[1]]);
+            table_set(*state.function_libraries, copy_string(parts[0]), copy_string(parts[1]));
 
             known := false;
             for other: state.others if other.identifier == parts[1] known = true;
             if known continue;
 
             other: B.Library_Info;
-            other.identifier = parts[1];
+            other.identifier = copy_string(parts[1]);
             other.is_system_library = true;
             array_add(*state.others, other);
+            print_to_builder(*library_lines, "% :: #library,system \"%\"; @native(external)\n", parts[1], parts[2]);
         }
     }
 
@@ -473,6 +468,8 @@ main :: () {
     append(*header_builder, header);
     append(*header_builder, "\n#scope_file\n\n");
     append(*header_builder, module.preamble);
+    append(*header_builder, "\n");
+    append(*header_builder, builder_to_string(*library_lines));
     append(*header_builder, "\n\n#scope_export\n\n");
     options.header = builder_to_string(*header_builder);
 
@@ -509,7 +506,7 @@ Visit_State :: struct {
     module: *Module;
     library: *B.Library_Info;
     others: [..] B.Library_Info;
-    function_libraries: [..][2] string;
+    function_libraries: Table(string, string);
     paired_typedefs: [..] *B.Declaration;
     paired_enums: [..] *B.Declaration;
 }
@@ -617,8 +614,10 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
             for *other: state.others if other.identifier == prefix[1] decl.library = other;
         }
 
-        for pair: state.function_libraries if pair[0] == decl.name {
-            for *other: state.others if other.identifier == pair[1] decl.library = other;
+        found, identifier := table_find(*state.function_libraries, decl.name);
+
+        if found {
+            for *other: state.others if other.identifier == identifier decl.library = other;
         }
     }
 

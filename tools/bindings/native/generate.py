@@ -187,6 +187,41 @@ def com_identifiers(text, include):
     return '\n' + '\n'.join(lines) + '\n' if lines else ''
 
 
+# The DLLs whose exports win when two import definitions list the same name, most used first.
+WINDOWS_DLL_ORDER = ['kernel32', 'user32', 'gdi32', 'advapi32', 'shell32', 'ole32', 'oleaut32', 'comctl32', 'comdlg32']
+
+
+def windows_libraries(mingw):
+    """The `function identifier dll` lines for the Windows module, read from the import definitions of the MinGW-w64
+    C runtime: the library each exported function is in. A DLL named by more than one definition keeps the first."""
+    definitions = {}
+    folder = mingw / 'mingw-w64-crt/lib-common'
+    for path in sorted(folder.glob('*.def*')):
+        if path.name.startswith('api-ms-') or '_windowsapp' in path.name or '_onecore' in path.name:
+            continue
+        library, exports, names = None, False, []
+        for line in path.read_text(errors='replace').splitlines():
+            line = line.split(';')[0].strip()
+            match = re.match(r'LIBRARY\s+"?([\w.-]+?)(?:\.dll)?"?\s*$', line, re.I)
+            if match:
+                library = match.group(1).lower()
+            elif line == 'EXPORTS':
+                exports = True
+            elif exports and line and not line.startswith('#'):
+                name = re.match(r'(?:F_\w+\()?([A-Za-z_]\w*)', line)
+                if name:
+                    names.append(name.group(1))
+        if library and library != 'ucrtbase' and not library.startswith(('msvcr', 'vcruntime')):
+            definitions.setdefault(library, set()).update(names)
+    order = [name for name in WINDOWS_DLL_ORDER if name in definitions]
+    order += sorted(set(definitions) - set(order))
+    owner = {}
+    for library in order:
+        for name in sorted(definitions[library]):
+            owner.setdefault(name, library)
+    return ''.join(f'{name} {re.sub(r"\W", "_", library)} {library}\n' for name, library in sorted(owner.items()))
+
+
 def driver(jaic, scratch, system):
     """The generator built for `system`, which the interpreter would run far too slowly on a large header."""
     exe = scratch / ('generate-' + system.replace('.', '-'))
@@ -207,6 +242,8 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         folders.append(f'{pin}={folder}')
     if module in HOST_SDK:
         folders.append('sdk=' + macos_sdk())
+    if module == 'Windows':
+        (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])))
     header = scratch / (module + '.header')
     header.write_text(header_comment(sources))
     raw = scratch / (module + '.jai')

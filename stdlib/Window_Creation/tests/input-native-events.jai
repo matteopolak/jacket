@@ -316,10 +316,6 @@ main :: () {
 
     INVALID_WINDOW_HANDLE :: cast(HWND) null;
 
-    user32 :: #system_library "user32";
-    PostMessageW :: (window: HWND, message: u32, wparam: u64, lparam: s64) -> s32 #foreign user32;
-    SendMessageW :: (window: HWND, message: u32, wparam: u64, lparam: s64) -> s64 #foreign user32;
-
     post_key :: (window: HWND, down: bool) {
         // WM_KEYDOWN / WM_KEYUP for virtual key 'A', with the repeat count and transition bits.
         ok := PostMessageW(window, ifx down then cast(u32) 0x100 else 0x101, 0x41, ifx down then 1 else 0xc000_0001);
@@ -344,8 +340,6 @@ main :: () {
         ok := PostMessageW(window, 0x10, 0, 0);
         assert(ok != 0, "PostMessageW close");
     }
-
-    GetCursor :: () -> HCURSOR #foreign user32;
 
     show_hand :: (window: HWND) {
         SetCursor(LoadCursorW(null, cast(*u16) IDC_HAND));
