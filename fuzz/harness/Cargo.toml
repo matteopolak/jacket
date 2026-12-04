@@ -12,6 +12,6 @@ arbitrary = "1"
 jaic = { path = "../../crates/jaic" }
 jai-wasm = { path = "../../crates/jai-wasm" }
 jai-language-server = { path = "../../crates/jai-language-server" }
-jacket = { path = "../../crates/jacket" }
+jacket_dep = { package = "jacket", path = "../../crates/jacket" }
 jacket-config = { path = "../../crates/jacket-config" }
 toml = "=1.2.1"
