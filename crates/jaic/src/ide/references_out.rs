@@ -133,7 +133,7 @@ impl Compiler {
     fn stdlib_modules(&self, stdlib: &Path) -> HashMap<FileId, String> {
         let mut out = HashMap::default();
 
-        for module in self.ns.modules.iter() {
+        for module in &self.ns.modules {
             let Some(&entry) = module.files.first() else {
                 continue;
             };
@@ -171,7 +171,7 @@ impl Compiler {
     fn stdlib_declarations(&self, files: &HashSet<FileId>) -> HashMap<FileId, Vec<Declared>> {
         let mut out: HashMap<FileId, Vec<Declared>> = HashMap::default();
 
-        for e in self.ns.entities.iter() {
+        for e in &self.ns.entities {
             if e.span == Span::NONE || !files.contains(&e.span.file) {
                 continue;
             }
@@ -180,10 +180,10 @@ impl Compiler {
                 (
                     EntityKind::Local {
                         ..
-                    },
+                    }
+                    | EntityKind::Placeholder,
                     _,
-                )
-                | (EntityKind::Placeholder, _) => continue,
+                ) => continue,
                 (EntityKind::Import(_), _) => "module",
                 (
                     EntityKind::EnumMember {
