@@ -25,7 +25,7 @@
 // assert(!directory && !success);
 // assert(file_exists(file) && !file_exists(tprint("%/missing", root)));
 // ```
-// Sources: [@code-293, modules/cli/module.jai:63], [@code-444, jai/aliases.jai:35], [@code-344, build.jai:403]
+// Sources: [@nulldonut/tm, modules/cli/module.jai:63], [@gmoshkin/dotfiles, jai/aliases.jai:35], [@rubenbala/uppies, build.jai:403]
 is_directory :: (path: string) -> bool, success: bool {
     if !Native_Path.is_valid(path) return false, false;
 
@@ -122,7 +122,7 @@ add_modtime_and_size_if_missing :: (info: *File_Visit_Info) -> bool {
 // assert(count.files == 1);
 // assert(!visit_files(tprint("%/missing", root), false, *count, tally));
 // ```
-// Sources: [@code-70, src/main.jai:75], [@code-302, tests/tests.jai:41], [@code-260, build-asset.jai:16]
+// Sources: [@corruptmemory/jai-wayland, src/main.jai:75], [@orangelightning219/jai-format, tests/tests.jai:41], [@max3a3/sdl3_jacket_jai, build-asset.jai:16]
 visit_files :: (dir_name: string, recursive: bool, user_data: $T, proc: (info: *File_Visit_Info, user_data: T), visit_files := true, visit_directories := false, visit_symlinks := true, follow_directory_symlinks := true) -> bool {
     ancestors: [..] Directory_Identity;
     defer array_free(ancestors);
@@ -145,7 +145,7 @@ visit_files :: (dir_name: string, recursive: bool, user_data: $T, proc: (info: *
 // assert(write_entire_file(path, "x"));
 // assert(file_exists(path));
 // ```
-// Sources: [@code-70, first.jai:383], [@code-265, 2015/2015.jai:89], [@code-140, build.jai:340]
+// Sources: [@corruptmemory/jai-wayland, first.jai:383], [@mimhufford/adventofcode, 2015/2015.jai:89], [@gabrielmfern/forbear, build.jai:340]
 file_exists :: (path: string) -> bool {
     if !Native_Path.is_valid(path) return false;
 
@@ -181,7 +181,7 @@ file_exists :: (path: string) -> bool {
 // _, _, found = file_modtime_and_size(tprint("%-missing", path));
 // assert(!found);
 // ```
-// Sources: [@code-260, src/engine/asset_baker.jai:20], [@code-319, src/game/session.jai:290], [@code-205, source/host.jai:58]
+// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:20], [@qiekn/enigmash, src/game/session.jai:290], [@judah-caruso/jai-hot-reload, source/host.jai:58]
 file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64, file_exists: bool) {
     if !Native_Path.is_valid(file_path) return APOLLO_TIME_INVALID, 0, false;
 
@@ -208,7 +208,7 @@ file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64
 // time, found := file_modtime(path);
 // assert(found && compare_apollo_times(time, APOLLO_TIME_INVALID) != 0);
 // ```
-// Sources: [@code-413, assets.jai:72]
+// Sources: [@weirdbirds/jay_core, assets.jai:72]
 file_modtime :: (file_path: string) -> (modtime: Apollo_Time, file_exists: bool) {
     time, _, ok := file_modtime_and_size(file_path);
     return time, ok;
@@ -244,7 +244,7 @@ file_modtime :: (file_path: string) -> (modtime: Apollo_Time, file_exists: bool)
 // assert(!copy_file(source, source, silent = true)); // onto itself
 // assert(!copy_file(tprint("%-missing", source), dest, silent = true));
 // ```
-// Sources: [@code-344, build.jai:409], [@code-371, build.jai:80], [@code-105, build.jai:46]
+// Sources: [@rubenbala/uppies, build.jai:409], [@sogocze/jails, build.jai:80], [@deondree/framework, build.jai:46]
 copy_file :: (source: string, dest: string, silent := true) -> bool {
     if !Native_Path.is_valid(source) || !Native_Path.is_valid(dest) return false;
 
@@ -308,7 +308,7 @@ copy_file :: (source: string, dest: string, silent := true) -> bool {
 // assert(ok && text == "new");
 // free(text);
 // ```
-// Sources: [@code-72, src/discord/cookies.jai:243], [@code-253, src/resolution_state.jai:316], [@code-281, example/source/main.jai:52]
+// Sources: [@creikey/fastcord, src/discord/cookies.jai:243], [@maojiaxing/juice, src/resolution_state.jai:316], [@nick-celestin-zizic/clay-jai, example/source/main.jai:52]
 atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_filename: string, new_filename: string) -> bool {
     if !Native_Path.is_valid(old_filename) || !Native_Path.is_valid(new_filename) return false;
     return F.file_move(old_filename, new_filename);
@@ -349,7 +349,7 @@ atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_fi
 // for name: all free(name);
 // array_free(all);
 // ```
-// Sources: [@code-444, jai/aliases.jai:34], [@code-71, first.jai:227], [@code-319, first.jai:54]
+// Sources: [@gmoshkin/dotfiles, jai/aliases.jai:34], [@corruptmemory/understanding-graphics-apis, first.jai:227], [@qiekn/enigmash, first.jai:54]
 file_list :: (path: string, recursive := false, follow_directory_symlinks := true) -> [] string {
     result: [..] string;
     collector :: (info: *File_Visit_Info, result: *[..] string) {
@@ -396,7 +396,7 @@ file_list :: (path: string, recursive := false, follow_directory_symlinks := tru
 // assert(ok && text == "copper");
 // free(text);
 // ```
-// Sources: [@code-344, build.jai:415], [@code-142, build.jai:7], [@code-85, build.jai:122]
+// Sources: [@rubenbala/uppies, build.jai:415], [@gitmobly/tabula-ssg, build.jai:7], [@davidcolson/photon, build.jai:122]
 copy_directory :: (source: string, dest: string) -> bool {
     if !Native_Path.is_valid(source) || !Native_Path.is_valid(dest) return false;
 
@@ -431,7 +431,7 @@ copy_directory :: (source: string, dest: string) -> bool {
 // exists, count := how_much_of_path_exists_on_the_local_filesystem(path);
 // assert(!exists && count == 0);
 // ```
-// Sources: [@code-155, updateIncludeVersions.jai:18], [@code-408, linux.jai:1270], [@code-296, source/app.jai:219]
+// Sources: [@gufnz/jai, updateIncludeVersions.jai:18], [@valignatev/hitboxer, linux.jai:1270], [@okmatija/prizm, source/app.jai:219]
 how_much_of_path_exists_on_the_local_filesystem :: (path: Path) -> (fully_exists: bool, how_much_exists: s32) {
     found: s32;
 

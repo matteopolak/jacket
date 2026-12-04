@@ -8,7 +8,7 @@
 // defer free(digest);
 // assert(digest == "900150983cd24fb0d6963f7d28e17f72");
 // ```
-// Sources: [@code-265, 2016/05.jai:20], [@code-289, main.jai:30], [@code-400, serialize.jai:370]
+// Sources: [@mimhufford/adventofcode, 2016/05.jai:20], [@notstrahinja/file_hasher, main.jai:30], [@tracemyers/ack, serialize.jai:370]
 md5 :: (input: string) -> string #no_aoc {
     length := ((input.count + 9 + 63) / 64) * 64;
     buffer := alloc_string(length);

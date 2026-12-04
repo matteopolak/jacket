@@ -65,7 +65,7 @@ android_copy_directories_to_device_quest :: android_copy_directories_to_device;
 // several are ready and none matches. A device whose serial equals `adb_device_serial` wins; otherwise one
 // whose model is `preferred_model_name` (the last match); otherwise the only ready device. The choice is
 // stored in `adb_device_serial`. `required_reason` completes the error messages.
-// Sources: [@code-238, build.jai:433]
+// Sources: [@lalishansh/gpu-rhi, build.jai:433]
 android_check_for_adb_and_select_device :: (required_reason := "by metaprogram", preferred_model_name := "") #compile_time {
     installed := is_adb_installed();
     if !installed {
@@ -109,7 +109,7 @@ android_check_for_adb_and_select_device :: (required_reason := "by metaprogram",
 //   reads the package name from the APK's manifest, uninstalls that package (deleting its data) and installs
 //   again.
 // - log_errors: logs a failed `adb` command.
-// Sources: [@code-238, build.jai:546]
+// Sources: [@lalishansh/gpu-rhi, build.jai:546]
 adb_install :: (apk_path: string, reinstall_keeping_data := false, allow_test_apk := false, allow_version_code_downgrade := false, uninstall_and_retry_on_key_mismatch := true, log_errors := true) -> bool {
     arguments: [..] string;
 

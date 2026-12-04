@@ -11,7 +11,7 @@
 // m._14 = 5;
 // assert(row(m, 0) == xyzw(1, 0, 0, 5));
 // ```
-// Sources: [@code-402, src/editor_view.jai:1012], [@code-213, tools/meta_grid.jai:223], [@code-82, board.jai:824]
+// Sources: [@tracemyers/vai, src/editor_view.jai:1012], [@kevinw/peel, tools/meta_grid.jai:223], [@danieltan1517/orange-xiangqi, board.jai:824]
 row :: (m: Matrix4, i: int) -> Vector4 {
     return m.v[i];
 }
@@ -27,7 +27,7 @@ row :: (m: Matrix4, i: int) -> Vector4 {
 // m := make_translation_matrix4(xyz(1, 2, 3));
 // assert(column(m, 3) == xyzw(1, 2, 3, 1));
 // ```
-// Sources: [@code-216, code_search.jai:153], [@code-354, src/physics.jai:35], [@code-110, src/voxel/voxel_edit.jai:111]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:153], [@sehgel/jai_snake, src/physics.jai:35], [@dirthutgames/emberborn-voxel, src/voxel/voxel_edit.jai:111]
 column :: (m: Matrix4, i: int) -> Vector4 {
     return .{ m.coef[0][i], m.coef[1][i], m.coef[2][i], m.coef[3][i] };
 }
@@ -38,7 +38,7 @@ column :: (m: Matrix4, i: int) -> Vector4 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (m: Matrix4, v: Vector4) -> Vector4 {
     return .{ dot(m.v[0], v), dot(m.v[1], v), dot(m.v[2], v), dot(m.v[3], v) };
 }
@@ -49,7 +49,7 @@ multiply :: (m: Matrix4, v: Vector4) -> Vector4 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (m: Matrix4x3, v: Vector4) -> Vector3 {
     return .{ dot(m.v[0], v), dot(m.v[1], v), dot(m.v[2], v) };
 }
@@ -60,7 +60,7 @@ multiply :: (m: Matrix4x3, v: Vector4) -> Vector3 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (m: Matrix2, v: Vector2) -> Vector2 {
     return .{ dot(m.v[0], v), dot(m.v[1], v) };
 }
@@ -94,7 +94,7 @@ operator * :: (a: Matrix2, b: Vector2) -> Vector2 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (m: $T/interface AnyMatrix3, v: Vector3) -> Vector3 {
     return .{ m._11 * v.x + m._12 * v.y + m._13 * v.z, m._21 * v.x + m._22 * v.y + m._23 * v.z, m._31 * v.x + m._32 * v.y + m._33 * v.z };
 }
@@ -110,7 +110,7 @@ multiply :: (m: $T/interface AnyMatrix3, v: Vector3) -> Vector3 {
 // m := make_translation_matrix4(xyz(10, 0, 0));
 // assert(transform_vector(m, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-229, src/3d/Model.jai:365], [@code-33, source/intersect.jai:166], [@code-231, src/GjkBullet.jai:223]
+// Sources: [@kujukuju/kodajai, src/3d/Model.jai:365], [@bhattaraiashish/pixl, source/intersect.jai:166], [@kujukuju/kodaphysics, src/GjkBullet.jai:223]
 transform_vector :: (m: $T/interface AnyMatrix3, v: Vector3) -> Vector3 {
     return multiply(m, v);
 }
@@ -126,7 +126,7 @@ transform_vector :: (m: $T/interface AnyMatrix3, v: Vector3) -> Vector3 {
 // m := make_translation_matrix4(xyz(10, 0, 0));
 // assert(transform_point(m, xyz(1, 2, 3)) == xyz(11, 2, 3));
 // ```
-// Sources: [@code-229, src/3d/InstancedModel.jai:316], [@code-33, source/scene.jai:408], [@code-231, src/GjkBullet.jai:254]
+// Sources: [@kujukuju/kodajai, src/3d/InstancedModel.jai:316], [@bhattaraiashish/pixl, source/scene.jai:408], [@kujukuju/kodaphysics, src/GjkBullet.jai:254]
 transform_point :: (m: $T/interface AnyMatrix4x3, v: Vector3) -> Vector3 {
     r := multiply(m, v);
     return r + xyz(m._14, m._24, m._34);
@@ -138,7 +138,7 @@ transform_point :: (m: $T/interface AnyMatrix4x3, v: Vector3) -> Vector3 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (m: Matrix2, n: Matrix2) -> Matrix2 {
     r: Matrix2;
     for i: 0..1 for j : 0..1 for k : 0..1 r.coef[i][j] += m.coef[i][k] * n.coef[k][j];
@@ -151,7 +151,7 @@ multiply :: (m: Matrix2, n: Matrix2) -> Matrix2 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (m: Matrix3, n: Matrix3) -> Matrix3 {
     r: Matrix3;
     for i: 0..2 for j : 0..2 for k : 0..2 r.coef[i][j] += m.coef[i][k] * n.coef[k][j];
@@ -164,7 +164,7 @@ multiply :: (m: Matrix3, n: Matrix3) -> Matrix3 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (m: Matrix4, n: Matrix4) -> Matrix4 #no_alias {
     r: Matrix4;
     for i: 0..3 for j : 0..3 for k : 0..3 r.coef[i][j] += m.coef[i][k] * n.coef[k][j];
@@ -177,7 +177,7 @@ multiply :: (m: Matrix4, n: Matrix4) -> Matrix4 #no_alias {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (m: Matrix4, n: Matrix3) -> Matrix4 {
     return multiply(m, make_matrix4(n));
 }
@@ -188,7 +188,7 @@ multiply :: (m: Matrix4, n: Matrix3) -> Matrix4 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (m: Matrix4, n: Matrix4x3) -> Matrix4 {
     r := make_matrix4(n);
     r._14 = n._14;
@@ -204,7 +204,7 @@ multiply :: (m: Matrix4, n: Matrix4x3) -> Matrix4 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (m: Matrix4x3, n: Matrix4) -> Matrix4 {
     r := make_matrix4(m);
     r._14 = m._14;
@@ -220,7 +220,7 @@ multiply :: (m: Matrix4x3, n: Matrix4) -> Matrix4 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (m: Matrix4x3, n: Matrix4x3) -> Matrix4x3 {
     r := multiply(m, make_affine4(n));
     return r.mat4x3;
@@ -236,7 +236,7 @@ multiply :: (m: Matrix4x3, n: Matrix4x3) -> Matrix4x3 {
 // m := make_translation_matrix4(xyz(1, 2, 3));
 // assert(make_matrix3(m) == Matrix3_Identity);
 // ```
-// Sources: [@code-170, modules/Renderer/model_pass.jai:514], [@code-168, modules/Renderer/renderer.jai:282], [@code-169, modules/Renderer/renderer.jai:244]
+// Sources: [@irvingwash/metal, modules/Renderer/model_pass.jai:514], [@irvingwash/mechjet, modules/Renderer/renderer.jai:282], [@irvingwash/meshuggah, modules/Renderer/renderer.jai:244]
 make_matrix3 :: (m: $T/interface AnyMatrix3) -> Matrix3 {
     return .{ m._11, m._12, m._13, m._21, m._22, m._23, m._31, m._32, m._33 };
 }
@@ -251,7 +251,7 @@ make_matrix3 :: (m: $T/interface AnyMatrix3) -> Matrix3 {
 // m := make_matrix4(Matrix3_Identity);
 // assert(m == Matrix4_Identity);
 // ```
-// Sources: [@code-33, source/intersect.jai:189], [@code-127, source/graphics/shader.jai:98], [@code-40, source/render.jai:640]
+// Sources: [@bhattaraiashish/pixl, source/intersect.jai:189], [@evocn/eon, source/graphics/shader.jai:98], [@brokenprogrammer/quake-mdl-viewer, source/render.jai:640]
 make_matrix4 :: (m: $T/interface AnyMatrix3) -> Matrix4 {
     return .{ m._11, m._12, m._13, 0, m._21, m._22, m._23, 0, m._31, m._32, m._33, 0, 0, 0, 0, 1 };
 }
@@ -269,7 +269,7 @@ make_matrix4 :: (m: $T/interface AnyMatrix3) -> Matrix4 {
 // transpose(*m);
 // assert(m == t);
 // ```
-// Sources: [@code-48, main.jai:307], [@code-358, module.jai:1545], [@code-26, imgui_sdl_gl.jai:85]
+// Sources: [@carterhall/ender, main.jai:307], [@sjbarras/gltf_parser, module.jai:1545], [@autols/autolib, imgui_sdl_gl.jai:85]
 transpose :: (m: Matrix3) -> Matrix3 {
     r: Matrix3;
     for i: 0..2 for j : 0..2 r.coef[i][j] = m.coef[j][i];
@@ -289,7 +289,7 @@ transpose :: (m: Matrix3) -> Matrix3 {
 // transpose(*m);
 // assert(m == t);
 // ```
-// Sources: [@code-48, main.jai:307], [@code-358, module.jai:1545], [@code-26, imgui_sdl_gl.jai:85]
+// Sources: [@carterhall/ender, main.jai:307], [@sjbarras/gltf_parser, module.jai:1545], [@autols/autolib, imgui_sdl_gl.jai:85]
 transpose :: (m: Matrix4) -> Matrix4 {
     r: Matrix4;
     for i: 0..3 for j : 0..3 r.coef[i][j] = m.coef[j][i];
@@ -309,7 +309,7 @@ transpose :: (m: Matrix4) -> Matrix4 {
 // transpose(*m);
 // assert(m == t);
 // ```
-// Sources: [@code-48, main.jai:307], [@code-358, module.jai:1545], [@code-26, imgui_sdl_gl.jai:85]
+// Sources: [@carterhall/ender, main.jai:307], [@sjbarras/gltf_parser, module.jai:1545], [@autols/autolib, imgui_sdl_gl.jai:85]
 transpose :: (m: *Matrix3) {
     m.* = transpose(m.*);
 }
@@ -327,7 +327,7 @@ transpose :: (m: *Matrix3) {
 // transpose(*m);
 // assert(m == t);
 // ```
-// Sources: [@code-48, main.jai:307], [@code-358, module.jai:1545], [@code-26, imgui_sdl_gl.jai:85]
+// Sources: [@carterhall/ender, main.jai:307], [@sjbarras/gltf_parser, module.jai:1545], [@autols/autolib, imgui_sdl_gl.jai:85]
 transpose :: (m: *Matrix4) {
     m.* = transpose(m.*);
 }
@@ -341,7 +341,7 @@ transpose :: (m: *Matrix4) {
 // ```jai
 // assert(identity_of(Matrix4) == Matrix4_Identity);
 // ```
-// Sources: [@code-26, physics.jai:628], [@code-356, veci.jai:8], [@code-28, src/render.jai:30]
+// Sources: [@autols/autolib, physics.jai:628], [@shimusa/jai-tools, veci.jai:8], [@autols/lostarkhelper, src/render.jai:30]
 identity_of :: ($T: Type) -> T {
     r: T;
     identity(*r);
@@ -360,7 +360,7 @@ identity_of :: ($T: Type) -> T {
 // identity(*m);
 // assert(m == Matrix3_Identity);
 // ```
-// Sources: [@code-209, ir_pipeline/ir_util.jai:320], [@code-212, src/main.jai:119]
+// Sources: [@kevinw/jai-gpu, ir_pipeline/ir_util.jai:320], [@kevinw/jaitro, src/main.jai:119]
 identity :: (m: *$T/interface AnyMatrix) {
     m.* = .{};
     m._11 = 1;
@@ -379,7 +379,7 @@ identity :: (m: *$T/interface AnyMatrix) {
 // m := make_scale_matrix4(xyz(2, 3, 4));
 // assert(transform_point(m, xyz(1, 1, 1)) == xyz(2, 3, 4));
 // ```
-// Sources: [@code-31, module.jai:1461], [@code-358, module.jai:1552], [@code-170, source/entity.jai:42]
+// Sources: [@beattiecameron/gltf_parser, module.jai:1461], [@sjbarras/gltf_parser, module.jai:1552], [@irvingwash/metal, source/entity.jai:42]
 make_scale_matrix4 :: (v: Vector3) -> Matrix4 {
     r := Matrix4_Identity;
     r._11 = v.x;
@@ -403,7 +403,7 @@ make_scale_matrix4 :: (v: Vector3) -> Matrix4 {
 // m2 := scale(Matrix3_Identity, xyz(1, 2, 3));
 // assert(m2 * xyz(1, 1, 1) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-26, physics.jai:628], [@code-5, engine/renderer/sprite_system.jai:187], [@code-110, src/entities/camera.jai:80]
+// Sources: [@autols/autolib, physics.jai:628], [@4iwen/voxerra, engine/renderer/sprite_system.jai:187], [@dirthutgames/emberborn-voxel, src/entities/camera.jai:80]
 scale :: (m: $T/interface AnyMatrix3, s: float) -> T {
     return scale(m, xyz(s));
 }
@@ -422,7 +422,7 @@ scale :: (m: $T/interface AnyMatrix3, s: float) -> T {
 // m2 := scale(Matrix3_Identity, xyz(1, 2, 3));
 // assert(m2 * xyz(1, 1, 1) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-26, physics.jai:628], [@code-5, engine/renderer/sprite_system.jai:187], [@code-110, src/entities/camera.jai:80]
+// Sources: [@autols/autolib, physics.jai:628], [@4iwen/voxerra, engine/renderer/sprite_system.jai:187], [@dirthutgames/emberborn-voxel, src/entities/camera.jai:80]
 scale :: (m: *$T/interface AnyMatrix3, s: float) {
     m.* = scale(m.*, s);
 }
@@ -441,7 +441,7 @@ scale :: (m: *$T/interface AnyMatrix3, s: float) {
 // m2 := scale(Matrix3_Identity, xyz(1, 2, 3));
 // assert(m2 * xyz(1, 1, 1) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-26, physics.jai:628], [@code-5, engine/renderer/sprite_system.jai:187], [@code-110, src/entities/camera.jai:80]
+// Sources: [@autols/autolib, physics.jai:628], [@4iwen/voxerra, engine/renderer/sprite_system.jai:187], [@dirthutgames/emberborn-voxel, src/entities/camera.jai:80]
 scale :: (m: $T/interface AnyMatrix3, v: Vector3) -> T {
     r := m;
     r._11 *= v.x;
@@ -477,7 +477,7 @@ scale :: (m: $T/interface AnyMatrix3, v: Vector3) -> T {
 // m2 := scale(Matrix3_Identity, xyz(1, 2, 3));
 // assert(m2 * xyz(1, 1, 1) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-26, physics.jai:628], [@code-5, engine/renderer/sprite_system.jai:187], [@code-110, src/entities/camera.jai:80]
+// Sources: [@autols/autolib, physics.jai:628], [@4iwen/voxerra, engine/renderer/sprite_system.jai:187], [@dirthutgames/emberborn-voxel, src/entities/camera.jai:80]
 scale :: (m: *$T/interface AnyMatrix3, v: Vector3) {
     m.* = scale(m.*, v);
 }
@@ -493,7 +493,7 @@ scale :: (m: *$T/interface AnyMatrix3, v: Vector3) {
 // assert(m._14 == 1 && m._24 == 2 && m._34 == 3);
 // assert(m * xyzw(0, 0, 0, 1) == xyzw(1, 2, 3, 1));
 // ```
-// Sources: [@code-48, main.jai:244], [@code-31, module.jai:1461], [@code-358, module.jai:1552]
+// Sources: [@carterhall/ender, main.jai:244], [@beattiecameron/gltf_parser, module.jai:1461], [@sjbarras/gltf_parser, module.jai:1552]
 make_translation_matrix4 :: (v: Vector3) -> Matrix4 {
     r := Matrix4_Identity;
     r._14 = v.x;
@@ -515,7 +515,7 @@ make_translation_matrix4 :: (v: Vector3) -> Matrix4 {
 // moved := translate(m, xyz(5, 0, 0));
 // assert(transform_point(moved, xyz(1, 1, 1)) == xyz(7, 2, 2));
 // ```
-// Sources: [@code-154, camera.jai:56], [@code-26, physics.jai:628], [@code-354, main.jai:1182]
+// Sources: [@grouflon/yae-jai, camera.jai:56], [@autols/autolib, physics.jai:628], [@sehgel/jai_snake, main.jai:1182]
 translate :: (using m: Matrix4, t: Vector3) -> Matrix4 {
     r := m;
     r._14 += t.x;
@@ -537,7 +537,7 @@ translate :: (using m: Matrix4, t: Vector3) -> Matrix4 {
 // moved := translate(m, xyz(5, 0, 0));
 // assert(transform_point(moved, xyz(1, 1, 1)) == xyz(7, 2, 2));
 // ```
-// Sources: [@code-154, camera.jai:56], [@code-26, physics.jai:628], [@code-354, main.jai:1182]
+// Sources: [@grouflon/yae-jai, camera.jai:56], [@autols/autolib, physics.jai:628], [@sehgel/jai_snake, main.jai:1182]
 translate :: (using m: *Matrix4, t: Vector3) {
     m.* = translate(m.*, t);
 }
@@ -557,7 +557,7 @@ translate :: (using m: *Matrix4, t: Vector3) {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@code-48, main.jai:241], [@code-107, examples/render_to_texture.jai:183], [@code-219, examples/render_to_texture.jai:183]
+// Sources: [@carterhall/ender, main.jai:241], [@dgrisham/jai-simp, examples/render_to_texture.jai:183], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
 rotate :: (m: Matrix3, q: Quaternion) -> Matrix3 {
     return multiply(m, rotation_matrix(Matrix3, q));
 }
@@ -577,7 +577,7 @@ rotate :: (m: Matrix3, q: Quaternion) -> Matrix3 {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@code-48, main.jai:241], [@code-107, examples/render_to_texture.jai:183], [@code-219, examples/render_to_texture.jai:183]
+// Sources: [@carterhall/ender, main.jai:241], [@dgrisham/jai-simp, examples/render_to_texture.jai:183], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
 rotate :: (m: Matrix4, q: Quaternion) -> Matrix4 {
     return multiply(m, rotation_matrix(Matrix4, q));
 }
@@ -595,7 +595,7 @@ rotate :: (m: Matrix4, q: Quaternion) -> Matrix4 {
 // m := make_matrix_from_rows(xyz(0, 1, 0), xyz(1, 0, 0), xyz(0, 0, 1));
 // assert(m * xyzw(1, 2, 3, 1) == xyzw(2, 1, 3, 1));
 // ```
-// Sources: [@code-388, fbx.jai:637], [@code-401, src/camera.jai:45], [@code-110, src/entities/camera.jai:99]
+// Sources: [@superjustin5000/tools_jai, fbx.jai:637], [@tracemyers/big-mango, src/camera.jai:45], [@dirthutgames/emberborn-voxel, src/entities/camera.jai:99]
 make_matrix_from_rows :: (xprime: Vector3, yprime: Vector3, zprime: Vector3, $T := Matrix4) -> T {
     r := identity_of(T);
     r._11 = xprime.x;
@@ -624,7 +624,7 @@ make_matrix_from_rows :: (xprime: Vector3, yprime: Vector3, zprime: Vector3, $T 
 // m := make_matrix_from_columns(xyz(0, 1, 0), xyz(1, 0, 0), xyz(0, 0, 1));
 // assert(m * xyzw(1, 0, 0, 1) == xyzw(0, 1, 0, 1));
 // ```
-// Sources: [@code-48, mesh.jai:163], [@code-38, modules/Chamber/linear-algebra/mat.jai:264], [@code-305, math.jai:90]
+// Sources: [@carterhall/ender, mesh.jai:163], [@breush/lava-jai, modules/Chamber/linear-algebra/mat.jai:264], [@ostef/gizmo, math.jai:90]
 make_matrix_from_columns :: (xprime: Vector3, yprime: Vector3, zprime: Vector3, $T := Matrix4) -> T {
     return make_matrix_from_rows(xyz(xprime.x, yprime.x, zprime.x), xyz(xprime.y, yprime.y, zprime.y), xyz(xprime.z, yprime.z, zprime.z), T);
 }
@@ -645,7 +645,7 @@ make_matrix_from_columns :: (xprime: Vector3, yprime: Vector3, zprime: Vector3, 
 // p := transform_point(view, xyz(0, 0, 0));
 // assert(abs(p.x) < 0.0001 && abs(p.y) < 0.0001 && abs(p.z + 5) < 0.0001); // 5 units in front (-z)
 // ```
-// Sources: [@code-168, modules/Renderer/renderer.jai:876], [@code-5, engine/renderer/camera.jai:37], [@code-167, examples/textured_opengl_model/src/main.jai:135]
+// Sources: [@irvingwash/mechjet, modules/Renderer/renderer.jai:876], [@4iwen/voxerra, engine/renderer/camera.jai:37], [@irvingwash/jai_gltf, examples/textured_opengl_model/src/main.jai:135]
 make_look_at_matrix :: (viewpoint: Vector3, look_at: Vector3, reference_up_vector: Vector3, $x_is_forward := true) -> Matrix4 {
     f := unit_vector(look_at - viewpoint);
     side := unit_vector(cross(f, reference_up_vector));
@@ -678,7 +678,7 @@ make_look_at_matrix :: (viewpoint: Vector3, look_at: Vector3, reference_up_vecto
 // p := m * xyzw(2, 1, -1, 1); // right, top, near
 // assert(abs(p.x - 1) < 0.0001 && abs(p.y - 1) < 0.0001 && abs(p.z + 1) < 0.0001);
 // ```
-// Sources: [@code-423, modules/UI/renderer.jai:131], [@code-154, camera.jai:37], [@code-26, imgui_sdl_gl.jai:84]
+// Sources: [@xyaman/breakout, modules/UI/renderer.jai:131], [@grouflon/yae-jai, camera.jai:37], [@autols/autolib, imgui_sdl_gl.jai:84]
 orthographic_projection_matrix :: (left: float, right: float, bottom: float, top: float, near: float, far: float, depth_range_01 := false) -> Matrix4 {
     r := Matrix4_Identity;
     r._11 = 2 / (right - left);
@@ -716,7 +716,7 @@ orthographic_projection_matrix :: (left: float, right: float, bottom: float, top
 // p = m * xyzw(0, 0, -10, 1); // on the far plane
 // assert(abs(p.z / p.w - 1) < 0.0001);
 // ```
-// Sources: [@code-118, source/main.jai:384]
+// Sources: [@dstasio/vulkan_sandbox, source/main.jai:384]
 make_frustum_matrix :: (l: float, r: float, b: float, t: float, n: float, f: float, depth_range_01 := false) -> Matrix4 {
     m: Matrix4;
     m._11 = 2 * n / (r - l);
@@ -755,7 +755,7 @@ make_frustum_matrix :: (l: float, r: float, b: float, t: float, n: float, f: flo
 // p = m * xyzw(1, 1, -1, 1); // a point at 45 degrees lands at the edge of clip space
 // assert(abs(p.x / p.w - 1) < 0.0001 && abs(p.y / p.w - 1) < 0.0001);
 // ```
-// Sources: [@code-48, main.jai:261], [@code-5, engine/renderer/camera.jai:46], [@code-110, src/rendering/debug_lines.jai:88]
+// Sources: [@carterhall/ender, main.jai:261], [@4iwen/voxerra, engine/renderer/camera.jai:46], [@dirthutgames/emberborn-voxel, src/rendering/debug_lines.jai:88]
 make_projection_matrix :: (fov_vertical: float, aspect_ratio_horizontal_over_vertical: float, z_near: float, z_far: float, x_offset := 0.0, y_offset := 0.0, depth_range_01 := false) -> Matrix4 {
     t := z_near * tan(fov_vertical / 2);
     r := t * aspect_ratio_horizontal_over_vertical;
@@ -773,7 +773,7 @@ make_projection_matrix :: (fov_vertical: float, aspect_ratio_horizontal_over_ver
 // assert(lerp(10.0, 20.0, 2.0) == 30);
 // assert(lerp(xyz(0, 0, 0), xyz(2, 4, 6), 0.5) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-4, main.jai:32], [@code-186, module.jai:28], [@code-22, examples/keys.jai:166]
+// Sources: [@4iwen/raytracing, main.jai:32], [@jai-toolbox/math, module.jai:28], [@arjenwitteveen/jai-midi, examples/keys.jai:166]
 lerp :: (a: Matrix3, b: Matrix3, t: float) -> Matrix3 {
     r: Matrix3;
     for i: 0..8 r.floats[i] = lerp(a.floats[i], b.floats[i], t);
@@ -790,7 +790,7 @@ lerp :: (a: Matrix3, b: Matrix3, t: float) -> Matrix3 {
 // m := Matrix3.{ 2, 0, 0, 0, 3, 0, 0, 0, 4 };
 // assert(adjoint_transpose(m) == Matrix3.{ 12, 0, 0, 0, 8, 0, 0, 0, 6 });
 // ```
-// Sources: [@code-168, modules/Renderer/renderer.jai:282]
+// Sources: [@irvingwash/mechjet, modules/Renderer/renderer.jai:282]
 adjoint_transpose :: (m: Matrix3) -> Matrix3 {
     return make_matrix_from_rows(cross(m.v[1], m.v[2]), cross(m.v[2], m.v[0]), cross(m.v[0], m.v[1]), Matrix3);
 }
@@ -812,7 +812,7 @@ adjoint_transpose :: (m: Matrix3) -> Matrix3 {
 // ok4, inv4 := inverse(Matrix4.{});
 // assert(!ok4 && inv4 == Matrix4_Identity);
 // ```
-// Sources: [@code-388, fbx.jai:968], [@code-48, main.jai:245], [@code-154, camera.jai:58]
+// Sources: [@superjustin5000/tools_jai, fbx.jai:968], [@carterhall/ender, main.jai:245], [@grouflon/yae-jai, camera.jai:58]
 inverse :: (a: Matrix3, epsilon := 0.001) -> (success: bool, result: Matrix3) {
     co := adjoint_transpose(a);
     d := dot(a.v[0], co.v[0]);
@@ -841,7 +841,7 @@ inverse :: (a: Matrix3, epsilon := 0.001) -> (success: bool, result: Matrix3) {
 // ok4, inv4 := inverse(Matrix4.{});
 // assert(!ok4 && inv4 == Matrix4_Identity);
 // ```
-// Sources: [@code-388, fbx.jai:968], [@code-48, main.jai:245], [@code-154, camera.jai:58]
+// Sources: [@superjustin5000/tools_jai, fbx.jai:968], [@carterhall/ender, main.jai:245], [@grouflon/yae-jai, camera.jai:58]
 inverse :: (m: Matrix4) -> (success: bool, result: Matrix4) {
     return inverse_gaussian_elimination(m);
 }
@@ -934,7 +934,7 @@ adjugate :: adjugate_lengyel;
 // assert(determinant(make_scale_matrix4(xyz(2, 3, 4))) == 24);
 // assert(determinant(make_scale_matrix4(xyz(-1, 1, 1))) == -1);
 // ```
-// Sources: [@code-154, math/math.jai:187], [@code-390, Algebra.jai:555], [@code-223, module.jai:93]
+// Sources: [@grouflon/yae-jai, math/math.jai:187], [@tackwin/ground, Algebra.jai:555], [@kujukuju/jaimath, module.jai:93]
 determinant :: (m: Matrix4) -> float {
     d: float = 0;
 
@@ -1109,7 +1109,7 @@ reflect_rows :: (M: *Matrix3, u: Vector3) {
 // back := q * s;
 // for 0..8 assert(abs(back.floats[it] - m.floats[it]) < 0.0001);
 // ```
-// Sources: [@code-307, matrix.jai:987], [@code-305, math.jai:486]
+// Sources: [@ostef/linalg, matrix.jai:987], [@ostef/gizmo, math.jai:486]
 polar_decomp :: (M: Matrix3) -> (Q: Matrix3, S: Matrix3, det: float) {
     // Jacobi eigensystem of M^T M: singular values, then an orthogonal completion.
     OFF_DIAGONAL_EPSILON :: 0.00000001;

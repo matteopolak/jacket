@@ -15,7 +15,7 @@
 //
 // - delimiters: bytes that end a token. One that starts a token is a token by itself.
 // - spaces: bytes that are skipped in front of a token and that end one. They never appear in a token.
-// Sources: [@code-57, module.jai:370], [@code-1, modules/ICE.jai:97], [@code-76, load_obj.jai:140]
+// Sources: [@churchianity/jaini, module.jai:370], [@0xab3/webrtc-jai, modules/ICE.jai:97], [@cyanmargh/jaigl, load_obj.jai:140]
 parse_token :: (line: *string, delimiters := DEFAULT_DELIMITERS, spaces := DEFAULT_SPACES) -> value: string, success: bool {
     rest := trim_left(line.*, spaces);
     if rest.count == 0 return "", false;
@@ -64,7 +64,7 @@ match_token_nocase :: (line: *string, match: string, delimiters := DEFAULT_DELIM
 // value, ok := parse_bool(*line);
 // assert(ok && value && line == " rest");
 // ```
-// Sources: [@code-400, config.jai:199], [@code-402, src/commands.jai:556], [@code-79, ui.jai:1987]
+// Sources: [@tracemyers/ack, config.jai:199], [@tracemyers/vai, src/commands.jai:556], [@danieltan1517/chess-jai, ui.jai:1987]
 parse_bool :: (line: *string, delimiters := DEFAULT_DELIMITERS, spaces := DEFAULT_SPACES) -> value: bool, success: bool {
     token, ok := parse_token(line, delimiters, spaces);
     if !ok return false, false;
@@ -87,7 +87,7 @@ parse_bool :: (line: *string, delimiters := DEFAULT_DELIMITERS, spaces := DEFAUL
 // value, ok := parse_enum(*line, Color);
 // assert(ok && value == .GREEN && line == ";");
 // ```
-// Sources: [@code-283, main.jai:669], [@code-401, modules/Red_Mango_Core/meta.jai:124]
+// Sources: [@nick-celestin-zizic/rodoslov, main.jai:669], [@tracemyers/big-mango, modules/Red_Mango_Core/meta.jai:124]
 parse_enum :: (line: *string, $T: Type, delimiters := DEFAULT_DELIMITERS, spaces := DEFAULT_SPACES) -> value: T, success: bool {
     token, ok := parse_token(line, delimiters, spaces);
     if !ok return cast(T) 0, false;
@@ -113,7 +113,7 @@ parse_enum :: (line: *string, $T: Type, delimiters := DEFAULT_DELIMITERS, spaces
 // small, small_ok := parse_int(*big, u8);
 // assert(!small_ok && small == 0);
 // ```
-// Sources: [@code-260, src/engine/asset_baker.jai:220], [@code-414, system.jai:92], [@code-176, examples/19/19.4_string_operations.jai:22]
+// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:220], [@weirdbirds/jay_ecs, system.jai:92], [@ivo-balbaert/the_way_to_jai, examples/19/19.4_string_operations.jai:22]
 parse_int :: (line: *string, $T: Type = int, spaces := " \t", delimiters := DEFAULT_DELIMITERS) -> value: T, success: bool {
     token, ok := parse_token(line, delimiters, spaces);
     if !ok return cast(T) 0, false;
@@ -132,7 +132,7 @@ parse_int :: (line: *string, $T: Type = int, spaces := " \t", delimiters := DEFA
 // value, ok := parse_float(*line);
 // assert(ok && value == 2.5);
 // ```
-// Sources: [@code-260, src/engine/asset_baker.jai:197], [@code-141, modules/config_parser/ast.jai:50], [@code-388, animation_graph.jai:101]
+// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:197], [@giopat/kiwix-syncher, modules/config_parser/ast.jai:50], [@superjustin5000/tools_jai, animation_graph.jai:101]
 parse_float :: (line: *string, delimiters := DEFAULT_DELIMITERS, spaces := DEFAULT_SPACES) -> value: float, success: bool {
     token, ok := parse_token(line, delimiters, spaces);
     if !ok return 0, false;

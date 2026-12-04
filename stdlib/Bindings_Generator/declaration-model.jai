@@ -3,7 +3,7 @@
 //
 // `name` is the spelling in the header and `output_name` the name written to the Jai file. Visitors change
 // `output_name`, `decl_flags` and the types.
-// Sources: [@code-303, assimp/generate.jai:75], [@code-21, generate.jai:392], [@code-401, modules/ImGui_VulkanWin32/generate.jai:274]
+// Sources: [@orangelightning219/jai-modules, assimp/generate.jai:75], [@apilatosba/vulkanjaiimguibackend, generate.jai:392], [@tracemyers/big-mango, modules/ImGui_VulkanWin32/generate.jai:274]
 Declaration :: struct {
     kind: C_Kind;
     name: string;
@@ -33,7 +33,7 @@ Declaration :: struct {
 }
 
 // A struct, union or class, or an Objective-C interface, protocol or category.
-// Sources: [@code-155, oldModules/Thekla_Atlas/generate.jai:184], [@code-21, generate.jai:342], [@code-227, generate.jai:179]
+// Sources: [@gufnz/jai, oldModules/Thekla_Atlas/generate.jai:184], [@apilatosba/vulkanjaiimguibackend, generate.jai:342], [@kujukuju/jaisteamworks, generate.jai:179]
 Struct :: struct {
     #as using declaration: Declaration;
     flags: Flags;
@@ -65,7 +65,7 @@ Struct :: struct {
 }
 
 // An enum. `flags` say how it is written, and `enumerates` are its values.
-// Sources: [@code-272, code/archive/gameboy/extra_modules/sdl3/generate.jai:110], [@code-170, modules/Dear_ImGui/generate.jai:138], [@code-325, modules/DX11/generate.jai:110]
+// Sources: [@murky15/codebase, code/archive/gameboy/extra_modules/sdl3/generate.jai:110], [@irvingwash/metal, modules/Dear_ImGui/generate.jai:138], [@quattromusic/6502-simulator, modules/DX11/generate.jai:110]
 Enum :: struct {
     #as using declaration: Declaration;
     flags: Flags;
@@ -79,7 +79,7 @@ Enum :: struct {
 }
 
 // A `typedef` or `using` alias. The aliased type is `type`.
-// Sources: [@code-438, generate.jai:224], [@code-436, modules/jai-vulkan/generate.jai:151], [@code-417, generate.jai:155]
+// Sources: [@ziedbha/jai-timelinefx, generate.jai:224], [@zexyp/ruckus, modules/jai-vulkan/generate.jai:151], [@wrapperup/jai-vulkan, generate.jai:155]
 Typedef :: struct {
     #as using declaration: Declaration;
     flags: Flags;
@@ -91,7 +91,7 @@ Typedef :: struct {
 }
 
 // A C++ namespace. `flags` say how it is written, and `declarations` are its members.
-// Sources: [@code-227, generate.jai:203], [@code-222, generate.jai:168]
+// Sources: [@kujukuju/jaisteamworks, generate.jai:203], [@kujukuju/jaigamenetworkingsockets, generate.jai:168]
 Namespace :: struct {
     #as using declaration: Declaration;
     flags: Flags;
@@ -104,7 +104,7 @@ Namespace :: struct {
 }
 
 // A function, method, constructor or destructor. Its signature is `type.type_of_function`.
-// Sources: [@code-170, modules/Dear_ImGui/generate.jai:226], [@code-407, modules/vulkan/generate.jai:202], [@code-401, modules/ImGui_VulkanWin32/generate.jai:235]
+// Sources: [@irvingwash/metal, modules/Dear_ImGui/generate.jai:226], [@unnabbo/no_api, modules/vulkan/generate.jai:202], [@tracemyers/big-mango, modules/ImGui_VulkanWin32/generate.jai:235]
 Function :: struct {
     #as using declaration: Declaration;
     flags: Flags;
@@ -116,7 +116,7 @@ Function :: struct {
 }
 
 // A constant. Which of the value fields is set follows `literal_kind`.
-// Sources: [@code-355, vulkan_bindings_gen.jai:141], [@code-407, modules/slang/generate.jai:55], [@code-401, modules/Vulkan_With_VMA/generate.jai:244]
+// Sources: [@shadowcurse/tempest, vulkan_bindings_gen.jai:141], [@unnabbo/no_api, modules/slang/generate.jai:55], [@tracemyers/big-mango, modules/Vulkan_With_VMA/generate.jai:244]
 Literal :: struct {
     #as using expression: Expression;
     kind = .LITERAL;

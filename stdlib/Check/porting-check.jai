@@ -74,7 +74,7 @@ check_c_porting :: (tc: Typechecked(Code_Procedure_Body), settings: C_Porting_Ch
 // The plugin's `message` callback. For messages of the plugin's own workspace it runs [check_c_porting]
 // with the default settings and, when `CHECK_BINDINGS` is on, [verify_elsewhere_binding] on every
 // procedure header of a `.TYPECHECKED` message.
-// Sources: [@code-314, build/build.jai:189], [@code-176, examples/30/cpp_library/first.jai:36], [@code-210, build_examples.jai:31]
+// Sources: [@petengine/petengine, build/build.jai:189], [@ivo-balbaert/the_way_to_jai, examples/30/cpp_library/first.jai:36], [@kevinw/jai-imgui, build_examples.jai:31]
 do_error_checking :: (p: *Metaprogram_Plugin, message: *Message) {
     if p && message && message.workspace != p.workspace return;
 

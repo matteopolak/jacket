@@ -10,14 +10,14 @@
 // random_seed(*state, cast(u64) 5);
 // assert(random_get(*state) != 0);
 // ```
-// Sources: [@code-290, main.jai:4], [@code-189, module.jai:14], [@code-324, src/game/time_stop.jai:10]
+// Sources: [@notstrahinja/win9x-keygen, main.jai:4], [@jai-toolbox/random, module.jai:14], [@qiekn/ootss-cmd, src/game/time_stop.jai:10]
 Random_State :: struct {
     low: u64;
     high: u64;
 }
 
 // What `random_seed` accepts for a seed from the clock: any struct with a `u64` named `low` and an `s64` named `high`, such as an `Apollo_Time`.
-// Sources: [@code-251, splitbill.jai:318], [@code-27, main.jai:17], [@code-356, test_pathfinding.jai:67]
+// Sources: [@lungsin/we-have-splitwise-at-home, splitbill.jai:318], [@autols/hellclowng2mazesim, main.jai:17], [@shimusa/jai-tools, test_pathfinding.jai:67]
 Some_Big_Time_Value :: struct {
     low: u64;
     high: s64;
@@ -36,7 +36,7 @@ Some_Big_Time_Value :: struct {
 // assert(random_get(*state) == first); // same seed, same stream
 // assert(random_get(*state) != first);
 // ```
-// Sources: [@code-293, modules/id/module.jai:64], [@code-22, examples/output.jai:38], [@code-202, src/gameplay/ai.jai:41]
+// Sources: [@nulldonut/tm, modules/id/module.jai:64], [@arjenwitteveen/jai-midi, examples/output.jai:38], [@jdiaz97/bombjai, src/gameplay/ai.jai:41]
 random_get :: (state: *Random_State) -> u64 #no_aoc {
     high, low := multiply_64bits_with_overflow(state.low, 0x866458cd56f5e605);
     state.high = high + state.high * 0x866458cd56f5e605 + state.low * 0x0fc94e3bf4e9ab32;
@@ -61,7 +61,7 @@ random_get :: (state: *Random_State) -> u64 #no_aoc {
 // random_seed(*a, Time.{ 4, 9 });
 // assert(a.low == 5 && a.high == 9);
 // ```
-// Sources: [@code-293, modules/id/module.jai:58], [@code-290, main.jai:62], [@code-202, src/core/main.jai:11]
+// Sources: [@nulldonut/tm, modules/id/module.jai:58], [@notstrahinja/win9x-keygen, main.jai:62], [@jdiaz97/bombjai, src/core/main.jai:11]
 random_seed :: inline (state: *Random_State, new_seed: u64) {
     state.* = .{ 1, new_seed };
 }
@@ -83,7 +83,7 @@ random_seed :: inline (state: *Random_State, new_seed: u64) {
 // random_seed(*a, Time.{ 4, 9 });
 // assert(a.low == 5 && a.high == 9);
 // ```
-// Sources: [@code-293, modules/id/module.jai:58], [@code-290, main.jai:62], [@code-202, src/core/main.jai:11]
+// Sources: [@nulldonut/tm, modules/id/module.jai:58], [@notstrahinja/win9x-keygen, main.jai:62], [@jdiaz97/bombjai, src/core/main.jai:11]
 random_seed :: inline (state: *Random_State, new_seed: Random_State) {
     state.* = .{ new_seed.low | 1, new_seed.high };
 }
@@ -105,7 +105,7 @@ random_seed :: inline (state: *Random_State, new_seed: Random_State) {
 // random_seed(*a, Time.{ 4, 9 });
 // assert(a.low == 5 && a.high == 9);
 // ```
-// Sources: [@code-293, modules/id/module.jai:58], [@code-290, main.jai:62], [@code-202, src/core/main.jai:11]
+// Sources: [@nulldonut/tm, modules/id/module.jai:58], [@notstrahinja/win9x-keygen, main.jai:62], [@jdiaz97/bombjai, src/core/main.jai:11]
 random_seed :: inline (state: *Random_State, time: $T/interface Some_Big_Time_Value) {
     state.* = .{ time.low | 1, cast(u64) time.high };
 }
@@ -123,7 +123,7 @@ random_seed :: inline (state: *Random_State, time: $T/interface Some_Big_Time_Va
 // assert(random_get(*state) == first); // same seed, same stream
 // assert(random_get(*state) != first);
 // ```
-// Sources: [@code-293, modules/id/module.jai:64], [@code-22, examples/output.jai:38], [@code-202, src/gameplay/ai.jai:41]
+// Sources: [@nulldonut/tm, modules/id/module.jai:64], [@arjenwitteveen/jai-midi, examples/output.jai:38], [@jdiaz97/bombjai, src/gameplay/ai.jai:41]
 random_get :: inline () -> u64 {
     return random_get(*context.mcg_state);
 }
@@ -145,7 +145,7 @@ random_get :: inline () -> u64 {
 // random_seed(*a, Time.{ 4, 9 });
 // assert(a.low == 5 && a.high == 9);
 // ```
-// Sources: [@code-293, modules/id/module.jai:58], [@code-290, main.jai:62], [@code-202, src/core/main.jai:11]
+// Sources: [@nulldonut/tm, modules/id/module.jai:58], [@notstrahinja/win9x-keygen, main.jai:62], [@jdiaz97/bombjai, src/core/main.jai:11]
 random_seed :: inline (new_seed: u64) {
     random_seed(*context.mcg_state, new_seed);
 }
@@ -167,7 +167,7 @@ random_seed :: inline (new_seed: u64) {
 // random_seed(*a, Time.{ 4, 9 });
 // assert(a.low == 5 && a.high == 9);
 // ```
-// Sources: [@code-293, modules/id/module.jai:58], [@code-290, main.jai:62], [@code-202, src/core/main.jai:11]
+// Sources: [@nulldonut/tm, modules/id/module.jai:58], [@notstrahinja/win9x-keygen, main.jai:62], [@jdiaz97/bombjai, src/core/main.jai:11]
 random_seed :: inline (new_seed: Random_State) {
     random_seed(*context.mcg_state, new_seed);
 }
@@ -189,7 +189,7 @@ random_seed :: inline (new_seed: Random_State) {
 // random_seed(*a, Time.{ 4, 9 });
 // assert(a.low == 5 && a.high == 9);
 // ```
-// Sources: [@code-293, modules/id/module.jai:58], [@code-290, main.jai:62], [@code-202, src/core/main.jai:11]
+// Sources: [@nulldonut/tm, modules/id/module.jai:58], [@notstrahinja/win9x-keygen, main.jai:62], [@jdiaz97/bombjai, src/core/main.jai:11]
 random_seed :: inline (time: $T/interface Some_Big_Time_Value) {
     random_seed(*context.mcg_state, time);
 }
@@ -206,7 +206,7 @@ random_seed :: inline (time: $T/interface Some_Big_Time_Value) {
 //     assert(r >= 0 && r <= 1);
 // }
 // ```
-// Sources: [@code-202, src/gameplay/bombs.jai:93], [@code-189, module.jai:96], [@code-56, tests/rc_lowpass/rc_lowpass_test.jai:52]
+// Sources: [@jdiaz97/bombjai, src/gameplay/bombs.jai:93], [@jai-toolbox/random, module.jai:96], [@chowdhury-dsp/wdf_compiler, tests/rc_lowpass/rc_lowpass_test.jai:52]
 random_get_zero_to_one :: inline (state: *Random_State) -> float {
     return cast(float) (random_get(state) & 0xffffff) / 16777215.0;
 }
@@ -222,13 +222,13 @@ random_get_zero_to_one :: inline (state: *Random_State) -> float {
 //     assert(cast(int) (r * 10) < 10);
 // }
 // ```
-// Sources: [@code-321, src/camera.jai:118], [@code-285, main.jai:30], [@code-72, src/discord/analytics.jai:520]
+// Sources: [@qiekn/jai-software-raytracer, src/camera.jai:118], [@ninadsachania/game-of-life-jai, main.jai:30], [@creikey/fastcord, src/discord/analytics.jai:520]
 random_get_zero_to_one_open :: inline (state: *Random_State) -> float {
     return cast(float) (random_get(state) & 0xffffff) / 16777216.0;
 }
 
 // A `float64` in `[0, 1)` from all 64 random bits, rounding down to the largest value below 1 when the division would round up to 1. The values are not evenly spaced: the `float64` grid is finer near 0 than near 1, so prefer `random_get_zero_to_one_open_new` when an even grid matters.
-// Sources: [@code-250, test.jai:88], [@code-48, main.jai:155], [@code-72, src/tool_capture/driver.jai:48]
+// Sources: [@lungsin/jai-cbrt, test.jai:88], [@carterhall/ender, main.jai:155], [@creikey/fastcord, src/tool_capture/driver.jai:48]
 random_get_zero_to_one_new :: (state: *Random_State) -> float64 #no_aoc {
     TWO_TO_THE_64TH :: 18446744073709551616.0;
 
@@ -247,7 +247,7 @@ random_get_zero_to_one_new :: (state: *Random_State) -> float64 #no_aoc {
 //     assert(r >= 0 && r < 1);
 // }
 // ```
-// Sources: [@code-324, src/game/time_stop.jai:83], [@code-439, src/game/time_stop.jai:83]
+// Sources: [@qiekn/ootss-cmd, src/game/time_stop.jai:83], [@zlade/ootss-cmd, src/game/time_stop.jai:83]
 random_get_zero_to_one_open_new :: (state: *Random_State) -> float64 {
     return cast(float64) (random_get(state) >> 11) / 9007199254740992.0;
 }
@@ -264,7 +264,7 @@ random_get_zero_to_one_open_new :: (state: *Random_State) -> float64 {
 //     assert(r >= 0 && r <= 1);
 // }
 // ```
-// Sources: [@code-202, src/gameplay/bombs.jai:93], [@code-189, module.jai:96], [@code-56, tests/rc_lowpass/rc_lowpass_test.jai:52]
+// Sources: [@jdiaz97/bombjai, src/gameplay/bombs.jai:93], [@jai-toolbox/random, module.jai:96], [@chowdhury-dsp/wdf_compiler, tests/rc_lowpass/rc_lowpass_test.jai:52]
 random_get_zero_to_one :: inline () -> float {
     return random_get_zero_to_one(*context.mcg_state);
 }
@@ -280,13 +280,13 @@ random_get_zero_to_one :: inline () -> float {
 //     assert(cast(int) (r * 10) < 10);
 // }
 // ```
-// Sources: [@code-321, src/camera.jai:118], [@code-285, main.jai:30], [@code-72, src/discord/analytics.jai:520]
+// Sources: [@qiekn/jai-software-raytracer, src/camera.jai:118], [@ninadsachania/game-of-life-jai, main.jai:30], [@creikey/fastcord, src/discord/analytics.jai:520]
 random_get_zero_to_one_open :: inline () -> float {
     return random_get_zero_to_one_open(*context.mcg_state);
 }
 
 // A `float64` in `[0, 1)` from all 64 random bits, rounding down to the largest value below 1 when the division would round up to 1. The values are not evenly spaced: the `float64` grid is finer near 0 than near 1, so prefer `random_get_zero_to_one_open_new` when an even grid matters.
-// Sources: [@code-250, test.jai:88], [@code-48, main.jai:155], [@code-72, src/tool_capture/driver.jai:48]
+// Sources: [@lungsin/jai-cbrt, test.jai:88], [@carterhall/ender, main.jai:155], [@creikey/fastcord, src/tool_capture/driver.jai:48]
 random_get_zero_to_one_new :: inline () -> float64 {
     return random_get_zero_to_one_new(*context.mcg_state);
 }
@@ -301,7 +301,7 @@ random_get_zero_to_one_new :: inline () -> float64 {
 //     assert(r >= 0 && r < 1);
 // }
 // ```
-// Sources: [@code-324, src/game/time_stop.jai:83], [@code-439, src/game/time_stop.jai:83]
+// Sources: [@qiekn/ootss-cmd, src/game/time_stop.jai:83], [@zlade/ootss-cmd, src/game/time_stop.jai:83]
 random_get_zero_to_one_open_new :: inline () -> float64 {
     return random_get_zero_to_one_open_new(*context.mcg_state);
 }
@@ -326,7 +326,7 @@ random_get_zero_to_one_open_new :: inline () -> float64 {
 // w := random_get_within_range(*state, 3.0, -2.0);
 // assert(w >= -2 && w <= 3);
 // ```
-// Sources: [@code-265, 2023/25.jai:51], [@code-290, main.jai:7], [@code-319, src/core/audio.jai:25]
+// Sources: [@mimhufford/adventofcode, 2023/25.jai:51], [@notstrahinja/win9x-keygen, main.jai:7], [@qiekn/enigmash, src/core/audio.jai:25]
 random_get_within_range :: inline (state: *Random_State, min: float, max: float) -> float {
     // The bounds can be given in either order; rounding is clamped back into the range.
     value := min + (max - min) * random_get_zero_to_one(state);
@@ -354,7 +354,7 @@ random_get_within_range :: inline (state: *Random_State, min: float, max: float)
 // w := random_get_within_range(*state, 3.0, -2.0);
 // assert(w >= -2 && w <= 3);
 // ```
-// Sources: [@code-265, 2023/25.jai:51], [@code-290, main.jai:7], [@code-319, src/core/audio.jai:25]
+// Sources: [@mimhufford/adventofcode, 2023/25.jai:51], [@notstrahinja/win9x-keygen, main.jai:7], [@qiekn/enigmash, src/core/audio.jai:25]
 random_get_within_range :: inline (min: float, max: float) -> float {
     return random_get_within_range(*context.mcg_state, min, max);
 }

@@ -1,6 +1,6 @@
 // Returns true when a debugger is attached, attaching one first if none is. Only Windows can
 // attach; elsewhere it returns false when no debugger is running.
-// Sources: [@code-176, exercises/20/debugging2.jai:9], [@code-276, src/modules/Debug_Helper.jai:4], [@code-215, exercises/20/debugging2.jai:9]
+// Sources: [@ivo-balbaert/the_way_to_jai, exercises/20/debugging2.jai:9], [@nafonso/netrix, src/modules/Debug_Helper.jai:4], [@kolin63/the_way_to_jai, exercises/20/debugging2.jai:9]
 attach_to_debugger :: () -> bool {
     if is_debugger_present() return true;
     return os_attach_to_debugger();
@@ -15,7 +15,7 @@ os_attach_to_debugger :: () -> bool {
 
 // An assert handler that prints the failure and then attaches a debugger. [init] installs it
 // when `USE_GRAPHICS` is false.
-// Sources: [@code-213, src/host.jai:36]
+// Sources: [@kevinw/peel, src/host.jai:36]
 break_assert :: (loc: Source_Code_Location, message: string) -> bool {
     print_assert(loc, message);
     return attach_to_debugger();

@@ -10,7 +10,7 @@
 // assert(dot_product(xyz(1, 2, 3), xyz(4, 5, 6)) == 32);
 // assert(dot(xy(1, 0), xy(0, 1)) == 0);
 // ```
-// Sources: [@code-202, src/gfx/camera3d.jai:20], [@code-48, main.jai:351], [@code-400, math/vector.jai:22]
+// Sources: [@jdiaz97/bombjai, src/gfx/camera3d.jai:20], [@carterhall/ender, main.jai:351], [@tracemyers/ack, math/vector.jai:22]
 dot_product :: (a: Vector2, b: Vector2) -> float {
     return a.x * b.x + a.y * b.y;
 } @UseResult
@@ -24,7 +24,7 @@ dot_product :: (a: Vector2, b: Vector2) -> float {
 // ```jai
 // assert(length_squared(xyz(1, 2, 2)) == 9);
 // ```
-// Sources: [@code-186, module.jai:569], [@code-321, src/sphere.jai:11], [@code-189, module.jai:63]
+// Sources: [@jai-toolbox/math, module.jai:569], [@qiekn/jai-software-raytracer, src/sphere.jai:11], [@jai-toolbox/random, module.jai:63]
 length_squared :: inline (a: Vector2) -> float {
     return dot_product(a, a);
 }
@@ -42,7 +42,7 @@ length_squared :: inline (a: Vector2) -> float {
 // assert(length(xyz(0, 0, 0)) == 0);
 // assert(isinf(length(xy(FLOAT32_INFINITY, 1))));
 // ```
-// Sources: [@code-186, module.jai:545], [@code-321, src/main.jai:25], [@code-255, language.jai:604]
+// Sources: [@jai-toolbox/math, module.jai:545], [@qiekn/jai-software-raytracer, src/main.jai:25], [@markrebane/learn-jai-docs, language.jai:604]
 length :: (a: Vector2) -> float {
     return cast(float) length_wide(a);
 } @UseResult
@@ -54,7 +54,7 @@ length :: (a: Vector2) -> float {
 // assert(abs(-2.5) == 2.5);
 // assert(abs(xyz(-1, 2, -3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-151, app/tests/crt_test.jai:65], [@code-108, src/compositor/anim.jai:26], [@code-265, 2017/03.jai:19]
+// Sources: [@gothamor/tokimeki-memorial-english-patch, app/tests/crt_test.jai:65], [@dinkelspiel/lavender, src/compositor/anim.jai:26], [@mimhufford/adventofcode, 2017/03.jai:19]
 abs :: inline (using v: Vector2) -> Vector2 {
     return .{ abs(v.x), abs(v.y) };
 } @UseResult
@@ -65,7 +65,7 @@ abs :: inline (using v: Vector2) -> Vector2 {
 // assert(saturate(1.5) == 1 && saturate(-0.5) == 0 && saturate(0.25) == 0.25);
 // assert(saturate(xyz(2, -1, 0.5)) == xyz(1, 0, 0.5));
 // ```
-// Sources: [@code-202, src/gfx/lighting.jai:271], [@code-272, code/archive/bean_game/main.jai:270], [@code-33, source/scene.jai:297]
+// Sources: [@jdiaz97/bombjai, src/gfx/lighting.jai:271], [@murky15/codebase, code/archive/bean_game/main.jai:270], [@bhattaraiashish/pixl, source/scene.jai:297]
 saturate :: (a: Vector2) -> Vector2 {
     return .{ saturate(a.x), saturate(a.y) };
 }
@@ -77,7 +77,7 @@ saturate :: (a: Vector2) -> Vector2 {
 // assert(lerp(10.0, 20.0, 2.0) == 30);
 // assert(lerp(xyz(0, 0, 0), xyz(2, 4, 6), 0.5) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-4, main.jai:32], [@code-186, module.jai:28], [@code-22, examples/keys.jai:166]
+// Sources: [@4iwen/raytracing, main.jai:32], [@jai-toolbox/math, module.jai:28], [@arjenwitteveen/jai-midi, examples/keys.jai:166]
 lerp :: (a: Vector2, b: Vector2, t: float) -> Vector2 {
     return .{ lerp(a.x, b.x, t), lerp(a.y, b.y, t) };
 } @UseResult
@@ -92,7 +92,7 @@ lerp :: (a: Vector2, b: Vector2, t: float) -> Vector2 {
 // ```jai
 // assert(min(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-265, 2015/02.jai:10], [@code-163, example/blend.jai:48], [@code-347, enet.jai:1220]
+// Sources: [@mimhufford/adventofcode, 2015/02.jai:10], [@hfr4/jai_aseprite_file_loader, example/blend.jai:48], [@rytc/enet-jai, enet.jai:1220]
 min :: inline (v1: Vector2, v2: Vector2) -> Vector2 {
     return .{ min(v1.x, v2.x), min(v1.y, v2.y) };
 } @UseResult
@@ -107,7 +107,7 @@ min :: inline (v1: Vector2, v2: Vector2) -> Vector2 {
 // ```jai
 // assert(max(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(4, 5, 6));
 // ```
-// Sources: [@code-265, 2015/02.jai:13], [@code-173, Fuzzy_Match/fuzzy_match.jai:161], [@code-163, example/blend.jai:60]
+// Sources: [@mimhufford/adventofcode, 2015/02.jai:13], [@isomorphic-tech/fuzzy-match-jai, Fuzzy_Match/fuzzy_match.jai:161], [@hfr4/jai_aseprite_file_loader, example/blend.jai:60]
 max :: inline (v1: Vector2, v2: Vector2) -> Vector2 {
     return .{ max(v1.x, v2.x), max(v1.y, v2.y) };
 } @UseResult
@@ -166,7 +166,7 @@ operator - :: (a: Vector2) -> Vector2 {
 // ```jai
 // assert(make_vector2(2) == xy(2, 2));
 // ```
-// Sources: [@code-26, text_rendering.jai:141], [@code-176, examples/35/raylib/raymath.jai:34], [@code-110, src/voxel/voxel_volume.jai:477]
+// Sources: [@autols/autolib, text_rendering.jai:141], [@ivo-balbaert/the_way_to_jai, examples/35/raylib/raymath.jai:34], [@dirthutgames/emberborn-voxel, src/voxel/voxel_volume.jai:477]
 make_vector2 :: (x: float) -> Vector2 {
     return .{ x, x };
 }
@@ -181,7 +181,7 @@ make_vector2 :: (x: float) -> Vector2 {
 // ```jai
 // assert(xy(1, 2) == Vector2.{ 1, 2 } && xy(3) == xy(3, 3));
 // ```
-// Sources: [@code-154, imgui/imgui_canvas.jai:21], [@code-272, code/archive/bean_game/main.jai:71], [@code-98, examples/src/camera.jai:76]
+// Sources: [@grouflon/yae-jai, imgui/imgui_canvas.jai:21], [@murky15/codebase, code/archive/bean_game/main.jai:71], [@de-senk/pimp, examples/src/camera.jai:76]
 xy :: (x: float, y: float) -> Vector2 {
     return .{ x, y };
 }
@@ -195,7 +195,7 @@ xy :: (x: float, y: float) -> Vector2 {
 // ```jai
 // assert(xy(1, 2) == Vector2.{ 1, 2 } && xy(3) == xy(3, 3));
 // ```
-// Sources: [@code-154, imgui/imgui_canvas.jai:21], [@code-272, code/archive/bean_game/main.jai:71], [@code-98, examples/src/camera.jai:76]
+// Sources: [@grouflon/yae-jai, imgui/imgui_canvas.jai:21], [@murky15/codebase, code/archive/bean_game/main.jai:71], [@de-senk/pimp, examples/src/camera.jai:76]
 xy :: (x: float) -> Vector2 {
     return make_vector2(x);
 }
@@ -211,7 +211,7 @@ xy :: (x: float) -> Vector2 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (v: Vector2, f: float) -> Vector2 {
     return v * f;
 }
@@ -226,7 +226,7 @@ multiply :: (v: Vector2, f: float) -> Vector2 {
 // ```jai
 // assert(distance_squared(xy(1, 1), xy(4, 5)) == 25);
 // ```
-// Sources: [@code-265, 2021/19.jai:69], [@code-154, math/collision.jai:24], [@code-132, src/game/game_object.jai:300]
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:69], [@grouflon/yae-jai, math/collision.jai:24], [@fda0/treasure, src/game/game_object.jai:300]
 distance_squared :: inline (a: Vector2, b: Vector2) -> float {
     return length_squared(a - b);
 }
@@ -243,7 +243,7 @@ distance_squared :: inline (a: Vector2, b: Vector2) -> float {
 // n := unit_vector(xy(3, 4));
 // assert(abs(n.x - 0.6) < 0.00001 && abs(n.y - 0.8) < 0.00001);
 // ```
-// Sources: [@code-321, src/camera.jai:65], [@code-189, module.jai:174], [@code-272, code/archive/bean_game/main.jai:871]
+// Sources: [@qiekn/jai-software-raytracer, src/camera.jai:65], [@jai-toolbox/random, module.jai:174], [@murky15/codebase, code/archive/bean_game/main.jai:871]
 unit_vector :: (v: Vector2) -> Vector2 {
     return unit_vector_wide(v);
 } @UseResult
@@ -258,7 +258,7 @@ unit_vector :: (v: Vector2) -> Vector2 {
 // ```jai
 // assert(distance(xyz(1, 1, 1), xyz(1, 4, 5)) == 5);
 // ```
-// Sources: [@code-272, code/archive/bean_game/map_and_menu.jai:540], [@code-346, src/game/entities/voxel_world.jai:32], [@code-110, src/voxel/voxel_edit.jai:72]
+// Sources: [@murky15/codebase, code/archive/bean_game/map_and_menu.jai:540], [@rydawge/jaivox, src/game/entities/voxel_world.jai:32], [@dirthutgames/emberborn-voxel, src/voxel/voxel_edit.jai:72]
 distance :: (a: Vector2, b: Vector2) -> float {
     return length(a - b);
 }
@@ -274,7 +274,7 @@ distance :: (a: Vector2, b: Vector2) -> float {
 // assert(dot_product(xyz(1, 2, 3), xyz(4, 5, 6)) == 32);
 // assert(dot(xy(1, 0), xy(0, 1)) == 0);
 // ```
-// Sources: [@code-202, src/gfx/camera3d.jai:20], [@code-48, main.jai:351], [@code-400, math/vector.jai:22]
+// Sources: [@jdiaz97/bombjai, src/gfx/camera3d.jai:20], [@carterhall/ender, main.jai:351], [@tracemyers/ack, math/vector.jai:22]
 dot_product :: (a: Vector3, b: Vector3) -> float {
     return a.x * b.x + a.y * b.y + a.z * b.z;
 } @UseResult
@@ -288,7 +288,7 @@ dot_product :: (a: Vector3, b: Vector3) -> float {
 // ```jai
 // assert(length_squared(xyz(1, 2, 2)) == 9);
 // ```
-// Sources: [@code-186, module.jai:569], [@code-321, src/sphere.jai:11], [@code-189, module.jai:63]
+// Sources: [@jai-toolbox/math, module.jai:569], [@qiekn/jai-software-raytracer, src/sphere.jai:11], [@jai-toolbox/random, module.jai:63]
 length_squared :: inline (a: Vector3) -> float {
     return dot_product(a, a);
 }
@@ -306,7 +306,7 @@ length_squared :: inline (a: Vector3) -> float {
 // assert(length(xyz(0, 0, 0)) == 0);
 // assert(isinf(length(xy(FLOAT32_INFINITY, 1))));
 // ```
-// Sources: [@code-186, module.jai:545], [@code-321, src/main.jai:25], [@code-255, language.jai:604]
+// Sources: [@jai-toolbox/math, module.jai:545], [@qiekn/jai-software-raytracer, src/main.jai:25], [@markrebane/learn-jai-docs, language.jai:604]
 length :: (a: Vector3) -> float {
     return cast(float) length_wide(a);
 } @UseResult
@@ -318,7 +318,7 @@ length :: (a: Vector3) -> float {
 // assert(abs(-2.5) == 2.5);
 // assert(abs(xyz(-1, 2, -3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-151, app/tests/crt_test.jai:65], [@code-108, src/compositor/anim.jai:26], [@code-265, 2017/03.jai:19]
+// Sources: [@gothamor/tokimeki-memorial-english-patch, app/tests/crt_test.jai:65], [@dinkelspiel/lavender, src/compositor/anim.jai:26], [@mimhufford/adventofcode, 2017/03.jai:19]
 abs :: inline (using v: Vector3) -> Vector3 {
     return .{ abs(v.x), abs(v.y), abs(v.z) };
 } @UseResult
@@ -329,7 +329,7 @@ abs :: inline (using v: Vector3) -> Vector3 {
 // assert(saturate(1.5) == 1 && saturate(-0.5) == 0 && saturate(0.25) == 0.25);
 // assert(saturate(xyz(2, -1, 0.5)) == xyz(1, 0, 0.5));
 // ```
-// Sources: [@code-202, src/gfx/lighting.jai:271], [@code-272, code/archive/bean_game/main.jai:270], [@code-33, source/scene.jai:297]
+// Sources: [@jdiaz97/bombjai, src/gfx/lighting.jai:271], [@murky15/codebase, code/archive/bean_game/main.jai:270], [@bhattaraiashish/pixl, source/scene.jai:297]
 saturate :: (a: Vector3) -> Vector3 {
     return .{ saturate(a.x), saturate(a.y), saturate(a.z) };
 }
@@ -341,7 +341,7 @@ saturate :: (a: Vector3) -> Vector3 {
 // assert(lerp(10.0, 20.0, 2.0) == 30);
 // assert(lerp(xyz(0, 0, 0), xyz(2, 4, 6), 0.5) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-4, main.jai:32], [@code-186, module.jai:28], [@code-22, examples/keys.jai:166]
+// Sources: [@4iwen/raytracing, main.jai:32], [@jai-toolbox/math, module.jai:28], [@arjenwitteveen/jai-midi, examples/keys.jai:166]
 lerp :: (a: Vector3, b: Vector3, t: float) -> Vector3 {
     return .{ lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t) };
 } @UseResult
@@ -356,7 +356,7 @@ lerp :: (a: Vector3, b: Vector3, t: float) -> Vector3 {
 // ```jai
 // assert(min(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-265, 2015/02.jai:10], [@code-163, example/blend.jai:48], [@code-347, enet.jai:1220]
+// Sources: [@mimhufford/adventofcode, 2015/02.jai:10], [@hfr4/jai_aseprite_file_loader, example/blend.jai:48], [@rytc/enet-jai, enet.jai:1220]
 min :: inline (v1: Vector3, v2: Vector3) -> Vector3 {
     return .{ min(v1.x, v2.x), min(v1.y, v2.y), min(v1.z, v2.z) };
 } @UseResult
@@ -371,7 +371,7 @@ min :: inline (v1: Vector3, v2: Vector3) -> Vector3 {
 // ```jai
 // assert(max(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(4, 5, 6));
 // ```
-// Sources: [@code-265, 2015/02.jai:13], [@code-173, Fuzzy_Match/fuzzy_match.jai:161], [@code-163, example/blend.jai:60]
+// Sources: [@mimhufford/adventofcode, 2015/02.jai:13], [@isomorphic-tech/fuzzy-match-jai, Fuzzy_Match/fuzzy_match.jai:161], [@hfr4/jai_aseprite_file_loader, example/blend.jai:60]
 max :: inline (v1: Vector3, v2: Vector3) -> Vector3 {
     return .{ max(v1.x, v2.x), max(v1.y, v2.y), max(v1.z, v2.z) };
 } @UseResult
@@ -446,7 +446,7 @@ operator * :: (k: float64, a: Vector3) -> Vector3 {
 // assert(make_vector3(2) == xyz(2, 2, 2));
 // assert(make_vector3(xy(1, 2), 3) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-31, example.jai:63], [@code-358, example.jai:63], [@code-41, gltf_parser/module.jai:1357]
+// Sources: [@beattiecameron/gltf_parser, example.jai:63], [@sjbarras/gltf_parser, example.jai:63], [@bsalmon842/bs_modules, gltf_parser/module.jai:1357]
 make_vector3 :: (x: float) -> Vector3 {
     return .{ x, x, x };
 }
@@ -463,7 +463,7 @@ make_vector3 :: (x: float) -> Vector3 {
 // assert(xyz(1, 2, 3) == Vector3.{ 1, 2, 3 } && xyz(4) == xyz(4, 4, 4));
 // assert(xyz(xy(1, 2), 3) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-229, src/2d/Camera2.jai:13], [@code-19, modules/osor_vulkan/example/src/main.jai:225], [@code-98, examples/main.jai:62]
+// Sources: [@kujukuju/kodajai, src/2d/Camera2.jai:13], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225], [@de-senk/pimp, examples/main.jai:62]
 xyz :: (x: float, y: float, z: float) -> Vector3 {
     return .{ x, y, z };
 }
@@ -478,7 +478,7 @@ xyz :: (x: float, y: float, z: float) -> Vector3 {
 // assert(xyz(1, 2, 3) == Vector3.{ 1, 2, 3 } && xyz(4) == xyz(4, 4, 4));
 // assert(xyz(xy(1, 2), 3) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-229, src/2d/Camera2.jai:13], [@code-19, modules/osor_vulkan/example/src/main.jai:225], [@code-98, examples/main.jai:62]
+// Sources: [@kujukuju/kodajai, src/2d/Camera2.jai:13], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225], [@de-senk/pimp, examples/main.jai:62]
 xyz :: (x: float) -> Vector3 {
     return make_vector3(x);
 }
@@ -494,7 +494,7 @@ xyz :: (x: float) -> Vector3 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (v: Vector3, f: float) -> Vector3 {
     return v * f;
 }
@@ -509,7 +509,7 @@ multiply :: (v: Vector3, f: float) -> Vector3 {
 // ```jai
 // assert(distance_squared(xy(1, 1), xy(4, 5)) == 25);
 // ```
-// Sources: [@code-265, 2021/19.jai:69], [@code-154, math/collision.jai:24], [@code-132, src/game/game_object.jai:300]
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:69], [@grouflon/yae-jai, math/collision.jai:24], [@fda0/treasure, src/game/game_object.jai:300]
 distance_squared :: inline (a: Vector3, b: Vector3) -> float {
     return length_squared(a - b);
 }
@@ -526,7 +526,7 @@ distance_squared :: inline (a: Vector3, b: Vector3) -> float {
 // n := unit_vector(xy(3, 4));
 // assert(abs(n.x - 0.6) < 0.00001 && abs(n.y - 0.8) < 0.00001);
 // ```
-// Sources: [@code-321, src/camera.jai:65], [@code-189, module.jai:174], [@code-272, code/archive/bean_game/main.jai:871]
+// Sources: [@qiekn/jai-software-raytracer, src/camera.jai:65], [@jai-toolbox/random, module.jai:174], [@murky15/codebase, code/archive/bean_game/main.jai:871]
 unit_vector :: (v: Vector3) -> Vector3 {
     return unit_vector_wide(v);
 } @UseResult
@@ -541,7 +541,7 @@ unit_vector :: (v: Vector3) -> Vector3 {
 // ```jai
 // assert(distance(xyz(1, 1, 1), xyz(1, 4, 5)) == 5);
 // ```
-// Sources: [@code-272, code/archive/bean_game/map_and_menu.jai:540], [@code-346, src/game/entities/voxel_world.jai:32], [@code-110, src/voxel/voxel_edit.jai:72]
+// Sources: [@murky15/codebase, code/archive/bean_game/map_and_menu.jai:540], [@rydawge/jaivox, src/game/entities/voxel_world.jai:32], [@dirthutgames/emberborn-voxel, src/voxel/voxel_edit.jai:72]
 distance :: (a: Vector3, b: Vector3) -> float {
     return length(a - b);
 }
@@ -557,7 +557,7 @@ distance :: (a: Vector3, b: Vector3) -> float {
 // assert(dot_product(xyz(1, 2, 3), xyz(4, 5, 6)) == 32);
 // assert(dot(xy(1, 0), xy(0, 1)) == 0);
 // ```
-// Sources: [@code-202, src/gfx/camera3d.jai:20], [@code-48, main.jai:351], [@code-400, math/vector.jai:22]
+// Sources: [@jdiaz97/bombjai, src/gfx/camera3d.jai:20], [@carterhall/ender, main.jai:351], [@tracemyers/ack, math/vector.jai:22]
 dot_product :: (a: Vector4, b: Vector4) -> float {
     return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
 } @UseResult
@@ -571,7 +571,7 @@ dot_product :: (a: Vector4, b: Vector4) -> float {
 // ```jai
 // assert(length_squared(xyz(1, 2, 2)) == 9);
 // ```
-// Sources: [@code-186, module.jai:569], [@code-321, src/sphere.jai:11], [@code-189, module.jai:63]
+// Sources: [@jai-toolbox/math, module.jai:569], [@qiekn/jai-software-raytracer, src/sphere.jai:11], [@jai-toolbox/random, module.jai:63]
 length_squared :: inline (a: Vector4) -> float {
     return dot_product(a, a);
 }
@@ -589,7 +589,7 @@ length_squared :: inline (a: Vector4) -> float {
 // assert(length(xyz(0, 0, 0)) == 0);
 // assert(isinf(length(xy(FLOAT32_INFINITY, 1))));
 // ```
-// Sources: [@code-186, module.jai:545], [@code-321, src/main.jai:25], [@code-255, language.jai:604]
+// Sources: [@jai-toolbox/math, module.jai:545], [@qiekn/jai-software-raytracer, src/main.jai:25], [@markrebane/learn-jai-docs, language.jai:604]
 length :: (a: Vector4) -> float {
     return cast(float) length_wide(a);
 } @UseResult
@@ -601,7 +601,7 @@ length :: (a: Vector4) -> float {
 // assert(abs(-2.5) == 2.5);
 // assert(abs(xyz(-1, 2, -3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-151, app/tests/crt_test.jai:65], [@code-108, src/compositor/anim.jai:26], [@code-265, 2017/03.jai:19]
+// Sources: [@gothamor/tokimeki-memorial-english-patch, app/tests/crt_test.jai:65], [@dinkelspiel/lavender, src/compositor/anim.jai:26], [@mimhufford/adventofcode, 2017/03.jai:19]
 abs :: inline (using v: Vector4) -> Vector4 {
     return .{ abs(v.x), abs(v.y), abs(v.z), abs(v.w) };
 } @UseResult
@@ -612,7 +612,7 @@ abs :: inline (using v: Vector4) -> Vector4 {
 // assert(saturate(1.5) == 1 && saturate(-0.5) == 0 && saturate(0.25) == 0.25);
 // assert(saturate(xyz(2, -1, 0.5)) == xyz(1, 0, 0.5));
 // ```
-// Sources: [@code-202, src/gfx/lighting.jai:271], [@code-272, code/archive/bean_game/main.jai:270], [@code-33, source/scene.jai:297]
+// Sources: [@jdiaz97/bombjai, src/gfx/lighting.jai:271], [@murky15/codebase, code/archive/bean_game/main.jai:270], [@bhattaraiashish/pixl, source/scene.jai:297]
 saturate :: (a: Vector4) -> Vector4 {
     return .{ saturate(a.x), saturate(a.y), saturate(a.z), saturate(a.w) };
 }
@@ -624,7 +624,7 @@ saturate :: (a: Vector4) -> Vector4 {
 // assert(lerp(10.0, 20.0, 2.0) == 30);
 // assert(lerp(xyz(0, 0, 0), xyz(2, 4, 6), 0.5) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-4, main.jai:32], [@code-186, module.jai:28], [@code-22, examples/keys.jai:166]
+// Sources: [@4iwen/raytracing, main.jai:32], [@jai-toolbox/math, module.jai:28], [@arjenwitteveen/jai-midi, examples/keys.jai:166]
 lerp :: (a: Vector4, b: Vector4, t: float) -> Vector4 {
     return .{ lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t), lerp(a.w, b.w, t) };
 } @UseResult
@@ -639,7 +639,7 @@ lerp :: (a: Vector4, b: Vector4, t: float) -> Vector4 {
 // ```jai
 // assert(min(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-265, 2015/02.jai:10], [@code-163, example/blend.jai:48], [@code-347, enet.jai:1220]
+// Sources: [@mimhufford/adventofcode, 2015/02.jai:10], [@hfr4/jai_aseprite_file_loader, example/blend.jai:48], [@rytc/enet-jai, enet.jai:1220]
 min :: inline (v1: Vector4, v2: Vector4) -> Vector4 {
     return .{ min(v1.x, v2.x), min(v1.y, v2.y), min(v1.z, v2.z), min(v1.w, v2.w) };
 } @UseResult
@@ -654,7 +654,7 @@ min :: inline (v1: Vector4, v2: Vector4) -> Vector4 {
 // ```jai
 // assert(max(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(4, 5, 6));
 // ```
-// Sources: [@code-265, 2015/02.jai:13], [@code-173, Fuzzy_Match/fuzzy_match.jai:161], [@code-163, example/blend.jai:60]
+// Sources: [@mimhufford/adventofcode, 2015/02.jai:13], [@isomorphic-tech/fuzzy-match-jai, Fuzzy_Match/fuzzy_match.jai:161], [@hfr4/jai_aseprite_file_loader, example/blend.jai:60]
 max :: inline (v1: Vector4, v2: Vector4) -> Vector4 {
     return .{ max(v1.x, v2.x), max(v1.y, v2.y), max(v1.z, v2.z), max(v1.w, v2.w) };
 } @UseResult
@@ -719,7 +719,7 @@ operator * :: (b: float, a: Vector4) -> Vector4 {
 // assert(make_vector4(1) == xyzw(1, 1, 1, 1));
 // assert(make_vector4(xyz(1, 2, 3), 1) == xyzw(1, 2, 3, 1));
 // ```
-// Sources: [@code-170, source/developer/debug_drawing.jai:169], [@code-176, examples/33/33.2B_bouncing_square.jai:60], [@code-110, src/voxel/voxel_edit.jai:110]
+// Sources: [@irvingwash/metal, source/developer/debug_drawing.jai:169], [@ivo-balbaert/the_way_to_jai, examples/33/33.2B_bouncing_square.jai:60], [@dirthutgames/emberborn-voxel, src/voxel/voxel_edit.jai:110]
 make_vector4 :: (x: float) -> Vector4 {
     return .{ x, x, x, x };
 }
@@ -737,7 +737,7 @@ make_vector4 :: (x: float) -> Vector4 {
 // assert(xyzw(1, 2, 3, 4) == Vector4.{ 1, 2, 3, 4 });
 // assert(xyzw(xy(1, 2), 3, 4) == xyzw(1, 2, 3, 4));
 // ```
-// Sources: [@code-218, demo/demo.jai:652], [@code-217, demo/demo.jai:122], [@code-98, examples/src/draw_commands.jai:824]
+// Sources: [@kooparse/ui_builder, demo/demo.jai:652], [@kooparse/pixel_maker, demo/demo.jai:122], [@de-senk/pimp, examples/src/draw_commands.jai:824]
 xyzw :: (x: float, y: float, z: float, w: float) -> Vector4 {
     return .{ x, y, z, w };
 }
@@ -752,7 +752,7 @@ xyzw :: (x: float, y: float, z: float, w: float) -> Vector4 {
 // assert(xyzw(1, 2, 3, 4) == Vector4.{ 1, 2, 3, 4 });
 // assert(xyzw(xy(1, 2), 3, 4) == xyzw(1, 2, 3, 4));
 // ```
-// Sources: [@code-218, demo/demo.jai:652], [@code-217, demo/demo.jai:122], [@code-98, examples/src/draw_commands.jai:824]
+// Sources: [@kooparse/ui_builder, demo/demo.jai:652], [@kooparse/pixel_maker, demo/demo.jai:122], [@de-senk/pimp, examples/src/draw_commands.jai:824]
 xyzw :: (x: float) -> Vector4 {
     return make_vector4(x);
 }
@@ -768,7 +768,7 @@ xyzw :: (x: float) -> Vector4 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (v: Vector4, f: float) -> Vector4 {
     return v * f;
 }
@@ -783,7 +783,7 @@ multiply :: (v: Vector4, f: float) -> Vector4 {
 // ```jai
 // assert(distance_squared(xy(1, 1), xy(4, 5)) == 25);
 // ```
-// Sources: [@code-265, 2021/19.jai:69], [@code-154, math/collision.jai:24], [@code-132, src/game/game_object.jai:300]
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:69], [@grouflon/yae-jai, math/collision.jai:24], [@fda0/treasure, src/game/game_object.jai:300]
 distance_squared :: inline (a: Vector4, b: Vector4) -> float {
     return length_squared(a - b);
 }
@@ -800,7 +800,7 @@ distance_squared :: inline (a: Vector4, b: Vector4) -> float {
 // n := unit_vector(xy(3, 4));
 // assert(abs(n.x - 0.6) < 0.00001 && abs(n.y - 0.8) < 0.00001);
 // ```
-// Sources: [@code-321, src/camera.jai:65], [@code-189, module.jai:174], [@code-272, code/archive/bean_game/main.jai:871]
+// Sources: [@qiekn/jai-software-raytracer, src/camera.jai:65], [@jai-toolbox/random, module.jai:174], [@murky15/codebase, code/archive/bean_game/main.jai:871]
 unit_vector :: (v: Vector4) -> Vector4 {
     return unit_vector_wide(v);
 } @UseResult
@@ -815,7 +815,7 @@ unit_vector :: (v: Vector4) -> Vector4 {
 // ```jai
 // assert(distance(xyz(1, 1, 1), xyz(1, 4, 5)) == 5);
 // ```
-// Sources: [@code-272, code/archive/bean_game/map_and_menu.jai:540], [@code-346, src/game/entities/voxel_world.jai:32], [@code-110, src/voxel/voxel_edit.jai:72]
+// Sources: [@murky15/codebase, code/archive/bean_game/map_and_menu.jai:540], [@rydawge/jaivox, src/game/entities/voxel_world.jai:32], [@dirthutgames/emberborn-voxel, src/voxel/voxel_edit.jai:72]
 distance :: (a: Vector4, b: Vector4) -> float {
     return length(a - b);
 }
@@ -825,14 +825,14 @@ distance :: (a: Vector4, b: Vector4) -> float {
 // ```jai
 // assert(rgb(1, 0.5, 0) == xyz(1, 0.5, 0));
 // ```
-// Sources: [@code-148, colors.jai:221], [@code-60, main.jai:43], [@code-44, modules/Engine/render.jai:2142]
+// Sources: [@gorevojd/my-jai-math, colors.jai:221], [@clorl/graph.jai, main.jai:43], [@byteron/zeon, modules/Engine/render.jai:2142]
 rgb :: xyz;
 // The same procedure as `xyzw`, named for colors: red, green, blue and alpha as a `Vector4`.
 //
 // ```jai
 // assert(rgba(1, 0, 0, 1) == xyzw(1, 0, 0, 1));
 // ```
-// Sources: [@code-21, examples/imgui_inspector.jai:182], [@code-92, color.jai:186], [@code-41, ImGui_1_9/examples/imgui_inspector.jai:178]
+// Sources: [@apilatosba/vulkanjaiimguibackend, examples/imgui_inspector.jai:182], [@dbechrd/jai-simpler, color.jai:186], [@bsalmon842/bs_modules, ImGui_1_9/examples/imgui_inspector.jai:178]
 rgba :: xyzw;
 
 // Scales `*v` to length 1 in place and returns its old length. A length at or below `epsilon` is
@@ -855,7 +855,7 @@ rgba :: xyzw;
 // normalize(*w, fallback = xy(1, 0));
 // assert(w == xy(1, 0));
 // ```
-// Sources: [@code-4, main.jai:23], [@code-186, module.jai:308], [@code-63, examples/math.jai:18]
+// Sources: [@4iwen/raytracing, main.jai:23], [@jai-toolbox/math, module.jai:308], [@colinbellino/sokol-jai, examples/math.jai:18]
 normalize :: (v: *$T/MyVectors, epsilon := 0.0, fallback := T.{}) -> float {
     wide := length_wide(v.*);
     n := cast(float) wide;
@@ -888,7 +888,7 @@ normalize :: (v: *$T/MyVectors, epsilon := 0.0, fallback := T.{}) -> float {
 // normalize(*w, fallback = xy(1, 0));
 // assert(w == xy(1, 0));
 // ```
-// Sources: [@code-4, main.jai:23], [@code-186, module.jai:308], [@code-63, examples/math.jai:18]
+// Sources: [@4iwen/raytracing, main.jai:23], [@jai-toolbox/math, module.jai:308], [@colinbellino/sokol-jai, examples/math.jai:18]
 normalize :: (v: $T/MyVectors, epsilon := 0.0, fallback := T.{}) -> T {
     r := v;
     normalize(*r, epsilon, fallback);
@@ -905,7 +905,7 @@ normalize :: (v: $T/MyVectors, epsilon := 0.0, fallback := T.{}) -> T {
 // assert(make_vector3(2) == xyz(2, 2, 2));
 // assert(make_vector3(xy(1, 2), 3) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-31, example.jai:63], [@code-358, example.jai:63], [@code-41, gltf_parser/module.jai:1357]
+// Sources: [@beattiecameron/gltf_parser, example.jai:63], [@sjbarras/gltf_parser, example.jai:63], [@bsalmon842/bs_modules, gltf_parser/module.jai:1357]
 make_vector3 :: (c: [3] float) -> Vector3 {
     return .{ c[0], c[1], c[2] };
 }
@@ -921,7 +921,7 @@ make_vector3 :: (c: [3] float) -> Vector3 {
 // assert(make_vector3(2) == xyz(2, 2, 2));
 // assert(make_vector3(xy(1, 2), 3) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-31, example.jai:63], [@code-358, example.jai:63], [@code-41, gltf_parser/module.jai:1357]
+// Sources: [@beattiecameron/gltf_parser, example.jai:63], [@sjbarras/gltf_parser, example.jai:63], [@bsalmon842/bs_modules, gltf_parser/module.jai:1357]
 make_vector3 :: (using v: Vector2, z: float) -> Vector3 {
     return .{ x, y, z };
 }
@@ -936,7 +936,7 @@ make_vector3 :: (using v: Vector2, z: float) -> Vector3 {
 // assert(xyz(1, 2, 3) == Vector3.{ 1, 2, 3 } && xyz(4) == xyz(4, 4, 4));
 // assert(xyz(xy(1, 2), 3) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-229, src/2d/Camera2.jai:13], [@code-19, modules/osor_vulkan/example/src/main.jai:225], [@code-98, examples/main.jai:62]
+// Sources: [@kujukuju/kodajai, src/2d/Camera2.jai:13], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225], [@de-senk/pimp, examples/main.jai:62]
 xyz :: (c: [3] float) -> Vector3 {
     return make_vector3(c);
 }
@@ -952,7 +952,7 @@ xyz :: (c: [3] float) -> Vector3 {
 // assert(xyz(1, 2, 3) == Vector3.{ 1, 2, 3 } && xyz(4) == xyz(4, 4, 4));
 // assert(xyz(xy(1, 2), 3) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-229, src/2d/Camera2.jai:13], [@code-19, modules/osor_vulkan/example/src/main.jai:225], [@code-98, examples/main.jai:62]
+// Sources: [@kujukuju/kodajai, src/2d/Camera2.jai:13], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225], [@de-senk/pimp, examples/main.jai:62]
 xyz :: (using v: Vector2, z: float) -> Vector3 {
     return make_vector3(v, z);
 }
@@ -969,7 +969,7 @@ xyz :: (using v: Vector2, z: float) -> Vector3 {
 // assert(make_vector4(1) == xyzw(1, 1, 1, 1));
 // assert(make_vector4(xyz(1, 2, 3), 1) == xyzw(1, 2, 3, 1));
 // ```
-// Sources: [@code-170, source/developer/debug_drawing.jai:169], [@code-176, examples/33/33.2B_bouncing_square.jai:60], [@code-110, src/voxel/voxel_edit.jai:110]
+// Sources: [@irvingwash/metal, source/developer/debug_drawing.jai:169], [@ivo-balbaert/the_way_to_jai, examples/33/33.2B_bouncing_square.jai:60], [@dirthutgames/emberborn-voxel, src/voxel/voxel_edit.jai:110]
 make_vector4 :: (using v: Vector2, z: float, w: float) -> Vector4 {
     return .{ x, y, z, w };
 }
@@ -985,7 +985,7 @@ make_vector4 :: (using v: Vector2, z: float, w: float) -> Vector4 {
 // assert(make_vector4(1) == xyzw(1, 1, 1, 1));
 // assert(make_vector4(xyz(1, 2, 3), 1) == xyzw(1, 2, 3, 1));
 // ```
-// Sources: [@code-170, source/developer/debug_drawing.jai:169], [@code-176, examples/33/33.2B_bouncing_square.jai:60], [@code-110, src/voxel/voxel_edit.jai:110]
+// Sources: [@irvingwash/metal, source/developer/debug_drawing.jai:169], [@ivo-balbaert/the_way_to_jai, examples/33/33.2B_bouncing_square.jai:60], [@dirthutgames/emberborn-voxel, src/voxel/voxel_edit.jai:110]
 make_vector4 :: (using v: Vector3, w: float) -> Vector4 {
     return .{ x, y, z, w };
 }
@@ -1002,7 +1002,7 @@ make_vector4 :: (using v: Vector3, w: float) -> Vector4 {
 // assert(xyzw(1, 2, 3, 4) == Vector4.{ 1, 2, 3, 4 });
 // assert(xyzw(xy(1, 2), 3, 4) == xyzw(1, 2, 3, 4));
 // ```
-// Sources: [@code-218, demo/demo.jai:652], [@code-217, demo/demo.jai:122], [@code-98, examples/src/draw_commands.jai:824]
+// Sources: [@kooparse/ui_builder, demo/demo.jai:652], [@kooparse/pixel_maker, demo/demo.jai:122], [@de-senk/pimp, examples/src/draw_commands.jai:824]
 xyzw :: (using v: Vector2, z: float, w: float) -> Vector4 {
     return make_vector4(v, z, w);
 }
@@ -1018,7 +1018,7 @@ xyzw :: (using v: Vector2, z: float, w: float) -> Vector4 {
 // assert(xyzw(1, 2, 3, 4) == Vector4.{ 1, 2, 3, 4 });
 // assert(xyzw(xy(1, 2), 3, 4) == xyzw(1, 2, 3, 4));
 // ```
-// Sources: [@code-218, demo/demo.jai:652], [@code-217, demo/demo.jai:122], [@code-98, examples/src/draw_commands.jai:824]
+// Sources: [@kooparse/ui_builder, demo/demo.jai:652], [@kooparse/pixel_maker, demo/demo.jai:122], [@de-senk/pimp, examples/src/draw_commands.jai:824]
 xyzw :: (using v: Vector3, w: float) -> Vector4 {
     return make_vector4(v, w);
 }
@@ -1028,7 +1028,7 @@ xyzw :: (using v: Vector3, w: float) -> Vector4 {
 // ```jai
 // assert(cross(xyz(0, 0, 1), xyz(1, 0, 0)) == xyz(0, 1, 0));
 // ```
-// Sources: [@code-186, module.jai:180], [@code-63, examples/math.jai:19], [@code-321, src/camera.jai:66]
+// Sources: [@jai-toolbox/math, module.jai:180], [@colinbellino/sokol-jai, examples/math.jai:19], [@qiekn/jai-software-raytracer, src/camera.jai:66]
 cross :: cross_product;
 
 // The cross product of `a` and `b`, perpendicular to both. Also available as `cross`.
@@ -1042,7 +1042,7 @@ cross :: cross_product;
 // assert(cross(xyz(1, 0, 0), xyz(0, 1, 0)) == xyz(0, 0, 1));
 // assert(cross(xyz(0, 1, 0), xyz(1, 0, 0)) == xyz(0, 0, -1));
 // ```
-// Sources: [@code-186, module.jai:515], [@code-202, src/gfx/camera3d.jai:16], [@code-48, main.jai:350]
+// Sources: [@jai-toolbox/math, module.jai:515], [@jdiaz97/bombjai, src/gfx/camera3d.jai:16], [@carterhall/ender, main.jai:350]
 cross_product :: (a: Vector3, b: Vector3) -> Vector3 {
     return .{ a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
 } @UseResult
@@ -1067,7 +1067,7 @@ cross_product :: (a: Vector3, b: Vector3) -> Vector3 {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@code-48, main.jai:241], [@code-107, examples/render_to_texture.jai:183], [@code-219, examples/render_to_texture.jai:183]
+// Sources: [@carterhall/ender, main.jai:241], [@dgrisham/jai-simp, examples/render_to_texture.jai:183], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
 rotate :: (v: Vector2, theta: float) -> Vector2 {
     c := cos(theta);
     s := sin(theta);
@@ -1094,7 +1094,7 @@ rotate :: (v: Vector2, theta: float) -> Vector2 {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@code-48, main.jai:241], [@code-107, examples/render_to_texture.jai:183], [@code-219, examples/render_to_texture.jai:183]
+// Sources: [@carterhall/ender, main.jai:241], [@dgrisham/jai-simp, examples/render_to_texture.jai:183], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
 rotate :: (v: *Vector2, theta: float) {
     v.* = rotate(v.*, theta);
 }

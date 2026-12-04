@@ -46,7 +46,7 @@ load_from_memory :: (using keymap: *Keymap, memory: string, short_name: string, 
 // });
 // load_from_file(*set, "keys", "keys.txt", optional = true);
 // ```
-// Sources: [@code-92, module.jai:161]
+// Sources: [@dbechrd/jai-simpler, module.jai:161]
 load_from_file :: (set: *Keymap_Set, short_name: string, filename: string, optional := false) -> bool {
     handler: Text_File_Handler;
     TH.start_file(*handler, short_name, filename, optional);
@@ -55,7 +55,7 @@ load_from_file :: (set: *Keymap_Set, short_name: string, filename: string, optio
 }
 
 // Reads bindings from a file into one keymap, ignoring `[section]` lines.
-// Sources: [@code-92, module.jai:161]
+// Sources: [@dbechrd/jai-simpler, module.jai:161]
 load_from_file :: (using keymap: *Keymap, short_name: string, full_path: string, optional := false) -> bool {
     handler: Text_File_Handler;
     TH.start_file(*handler, short_name, full_path, optional);

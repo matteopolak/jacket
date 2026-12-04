@@ -4,7 +4,7 @@
 // assert(get_image_bytes_per_texel(.RGBA16F) == 8);
 // assert(get_image_bytes_per_texel(.BC1) == 0);
 // ```
-// Sources: [@code-394, src/main.jai:105], [@code-30, JaiSpritesheet/module.jai:95], [@code-107, examples/example.jai:93]
+// Sources: [@thegag96/raspberry-jai, src/main.jai:105], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:95], [@dgrisham/jai-simp, examples/example.jai:93]
 get_image_bytes_per_texel :: (tf: Texture_Format) -> int {
     if tf == .R8 return 1;
     if tf == .RG8 || tf == .B5G6R5 || tf == .R16 || tf == .R16F || tf == .R16I || tf == .D16 return 2;
@@ -33,7 +33,7 @@ get_image_bytes_per_block :: (tf: Texture_Format) -> int {
 // size, stride = get_image_size(.BC1, 10, 5); // 3 x 2 blocks of 8 bytes
 // assert(size == 48 && stride == 24);
 // ```
-// Sources: [@code-130, src/functions.jai:368]
+// Sources: [@farzher/clipman, src/functions.jai:368]
 get_image_size :: (tf: Texture_Format, w: int, h: int) -> int, stride: int {
     bytes := get_image_bytes_per_texel(tf);
     if bytes != 0 return w * h * bytes, w * bytes;
@@ -53,7 +53,7 @@ get_image_size :: (tf: Texture_Format, w: int, h: int) -> int, stride: int {
 // defer deinit(*bitmap);
 // assert(bitmap.data.count == 64);
 // ```
-// Sources: [@code-163, example/example.jai:129], [@code-30, JaiSpritesheet/module.jai:82], [@code-429, examples/01_loading_a_binary/main.jai:50]
+// Sources: [@hfr4/jai_aseprite_file_loader, example/example.jai:129], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:82], [@yasinkaraaslan/6502-jai, examples/01_loading_a_binary/main.jai:50]
 bitmap_alloc :: (using bitmap: *Bitmap, w: s32, h: s32, _format: Texture_Format) {
     assert(w >= 0 && h >= 0);
     deinit(bitmap);
@@ -72,7 +72,7 @@ bitmap_alloc :: (using bitmap: *Bitmap, w: s32, h: s32, _format: Texture_Format)
 }
 
 // Frees the bitmap's pixels if it owns them, and empties it.
-// Sources: [@code-394, src/main.jai:109], [@code-163, example/example.jai:130], [@code-30, JaiSpritesheet/module.jai:97]
+// Sources: [@thegag96/raspberry-jai, src/main.jai:109], [@hfr4/jai_aseprite_file_loader, example/example.jai:130], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:97]
 deinit :: (bitmap: *Bitmap) {
     if bitmap.flags & .FREE_DATA_ON_DEINIT Basic.free(bitmap.data.data);
     bitmap.* = .{};

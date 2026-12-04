@@ -47,7 +47,7 @@ insertion_sort :: Intro.insertion_sort;
 // });
 // assert(sorted[0] == 1 && sorted[2] == 3 && sorted.data == numbers.data);
 // ```
-// Sources: [@code-265, 2016/20.jai:13], [@code-263, day01/part1.jai:47], [@code-186, triangle_bounding_volume_hierarchy.jai:81]
+// Sources: [@mimhufford/adventofcode, 2016/20.jai:13], [@mightyburger/advent-of-code-2026, day01/part1.jai:47], [@jai-toolbox/math, triangle_bounding_volume_hierarchy.jai:81]
 quick_sort :: (array: [] $T, f: (T, T) -> $R) -> [] T {
     intro_sort(array, f);
     return array;
@@ -95,7 +95,7 @@ quick_sort :: (array: [] $T, f: (T, T) -> $R) -> [] T {
 // });
 // assert(sorted[0] == 1 && sorted[2] == 3 && sorted.data == numbers.data);
 // ```
-// Sources: [@code-265, 2016/20.jai:13], [@code-263, day01/part1.jai:47], [@code-186, triangle_bounding_volume_hierarchy.jai:81]
+// Sources: [@mimhufford/adventofcode, 2016/20.jai:13], [@mightyburger/advent-of-code-2026, day01/part1.jai:47], [@jai-toolbox/math, triangle_bounding_volume_hierarchy.jai:81]
 quick_sort :: (array: [] $T, f: (T) -> $R) -> [] T {
     sort_by_key(array, f);
     return array;
@@ -116,7 +116,7 @@ quick_sort :: (array: [] $T, f: (T) -> $R) -> [] T {
 // quick_sort(with_nan, compare_floats);
 // assert(with_nan[0] == -2 && with_nan[1] == 3 && with_nan[2] != with_nan[2]);
 // ```
-// Sources: [@code-39, src/display/smart-mover.jai:216], [@code-296, source/annotations.jai:50], [@code-44, modules/Engine/render.jai:1942]
+// Sources: [@breush/sloubi-chess, src/display/smart-mover.jai:216], [@okmatija/prizm, source/annotations.jai:50], [@byteron/zeon, modules/Engine/render.jai:1942]
 compare_floats :: (a: float, b: float) -> s64 {
     // NaN is placed after every number and ties only with other NaNs, so the order is total.
     a_nan := a != a;
@@ -138,7 +138,7 @@ compare_floats :: (a: float, b: float) -> s64 {
 // quick_sort(names, compare_strings);
 // assert(names[0] == "Apple" && names[1] == "fig" && names[2] == "figs" && names[3] == "pear");
 // ```
-// Sources: [@code-265, 2020/21.jai:54], [@code-71, first.jai:273], [@code-154, editor/resource_browser.jai:39]
+// Sources: [@mimhufford/adventofcode, 2020/21.jai:54], [@corruptmemory/understanding-graphics-apis, first.jai:273], [@grouflon/yae-jai, editor/resource_browser.jai:39]
 compare_strings :: (a: string, b: string) -> s64 {
     return Strings.compare(a, b);
 }

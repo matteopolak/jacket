@@ -58,7 +58,7 @@ log_help :: (p: *C.Metaprogram_Plugin) {
 // a message instead when no icon was given, and logs an error if setting it fails.
 //
 // Other messages are ignored.
-// Sources: [@code-425, build.jai:169], [@code-313, build.jai:184]
+// Sources: [@yanchith/editor, build.jai:169], [@paylanon/editor, build.jai:184]
 message :: (p: *C.Metaprogram_Plugin, message: *C.Message) {
     if message.kind != .PHASE return;
 

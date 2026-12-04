@@ -19,7 +19,7 @@
 // small, small_ok, _ := string_to_int("300", 10, u8);
 // assert(!small_ok);
 // ```
-// Sources: [@code-70, src/protocol.jai:244], [@code-108, src/compositor/config.jai:213], [@code-265, 2015/06.jai:59]
+// Sources: [@corruptmemory/jai-wayland, src/protocol.jai:244], [@dinkelspiel/lavender, src/compositor/config.jai:213], [@mimhufford/adventofcode, 2015/06.jai:59]
 string_to_int :: (t: string, base := 10, $T := int) -> result: T, success: bool, remainder: string #no_aoc {
     MAX_BASE :: 36;
     info := cast(*Type_Info_Integer) type_info(T);
@@ -78,7 +78,7 @@ string_to_int :: (t: string, base := 10, $T := int) -> result: T, success: bool,
 // value, ok, rest := to_integer("42px");
 // assert(ok && value == 42 && rest == "px");
 // ```
-// Sources: [@code-341, parse.jai:2153], [@code-176, examples/19/19.4_string_operations.jai:26], [@code-333, module.jai:209]
+// Sources: [@rluba/uniform, parse.jai:2153], [@ivo-balbaert/the_way_to_jai, examples/19/19.4_string_operations.jai:26], [@rluba/jai-csv, module.jai:209]
 to_integer :: (s: string) -> result: int, success: bool, remainder: string {
     return string_to_int(s);
 } @UseResult
@@ -88,7 +88,7 @@ to_integer :: (s: string) -> result: int, success: bool, remainder: string {
 // ```jai
 // assert(eat_spaces(" \t word") == "word");
 // ```
-// Sources: [@code-322, file/parse.jai:18], [@code-45, exhaustive_xml.jai:76], [@code-388, obj.jai:22]
+// Sources: [@qiekn/jai, file/parse.jai:18], [@c4llv07e/jai_projects, exhaustive_xml.jai:76], [@superjustin5000/tools_jai, obj.jai:22]
 eat_spaces :: (_s: string) -> string {
     i: s64;
     while i < _s.count && is_space(_s[i]) i += 1;
@@ -106,7 +106,7 @@ eat_spaces :: (_s: string) -> string {
 // value, ok, rest := string_to_float64("2.5e2 units");
 // assert(ok && value == 250 && rest == " units");
 // ```
-// Sources: [@code-108, src/compositor/config.jai:211], [@code-405, jai/modules/jaison/generic.jai:309], [@code-443, exercises/shared/generator/json.jai:119]
+// Sources: [@dinkelspiel/lavender, src/compositor/config.jai:211], [@tsoding/markut, jai/modules/jaison/generic.jai:309], [@exercism/jai, exercises/shared/generator/json.jai:119]
 string_to_float64 :: (_s: string) -> (result: float64, success: bool, remainder: string) #no_abc {
     return parse_float_number(_s);
 }
@@ -117,7 +117,7 @@ string_to_float64 :: (_s: string) -> (result: float64, success: bool, remainder:
 // value, ok, rest := string_to_float("1.25");
 // assert(ok && value == 1.25 && rest.count == 0);
 // ```
-// Sources: [@code-322, file/parse.jai:28], [@code-191, string.jai:259], [@code-180, module.jai:199]
+// Sources: [@qiekn/jai, file/parse.jai:28], [@jai-toolbox/serialize, string.jai:259], [@jai-toolbox/configuration, module.jai:199]
 string_to_float :: (arg: string) -> (result: float, success: bool, remainder: string) {
     return parse_float_number(arg, float32);
 } @UseResult
@@ -128,7 +128,7 @@ string_to_float :: (arg: string) -> (result: float, success: bool, remainder: st
 // ok, value, rest := string_to_float64_new("0.5!");
 // assert(ok && value == 0.5 && rest == "!");
 // ```
-// Sources: [@code-360, src/parser.jai:146], [@code-444, jai/pageview.jai:8285], [@code-213, src/ui/inspect.jai:511]
+// Sources: [@sjorsdonkers/toml-jai, src/parser.jai:146], [@gmoshkin/dotfiles, jai/pageview.jai:8285], [@kevinw/peel, src/ui/inspect.jai:511]
 string_to_float64_new :: (_s: string) -> (success: bool, result: float64, remainder: string) {
     value, ok, rest := string_to_float64(_s);
     return ok, value, rest;

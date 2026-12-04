@@ -3,10 +3,10 @@ Mutex_Order :: s32;
 // The number of a thread, as in `context.thread_index`.
 Thread_Index :: s64;
 // The procedure a thread runs. It returns the thread's exit code.
-// Sources: [@code-72, src/video/capture_nv12.jai:109], [@code-33, source/async.jai:19], [@code-36, threads.jai:2]
+// Sources: [@creikey/fastcord, src/video/capture_nv12.jai:109], [@bhattaraiashish/pixl, source/async.jai:19], [@blanktiger/thread_context, threads.jai:2]
 Thread_Proc :: #type (*Thread) -> s64;
 // Whether threads are POSIX threads on this system.
-// Sources: [@code-111, tools/ring_buffer_perf_test.jai:2]
+// Sources: [@dlandahl/theos-2, tools/ring_buffer_perf_test.jai:2]
 POSIX_THREADS :: OS == .LINUX || OS == .MACOS || OS == .IOS || OS == .ANDROID;
 // Whether a thread names itself from inside, as it must on macOS and iOS.
 SET_NAME_INSIDE_THREAD :: OS == .MACOS || OS == .IOS;
@@ -24,7 +24,7 @@ SET_NAME_INSIDE_THREAD :: OS == .MACOS || OS == .IOS;
 }
 
 // What `wait_for` returns: `.SUCCESS` when it took a count, `.TIMEOUT` when the time ran out and `.ERROR` when the wait failed.
-// Sources: [@code-22, platforms/linux.jai:126]
+// Sources: [@arjenwitteveen/jai-midi, platforms/linux.jai:126]
 Wait_For_Result :: enum {
     SUCCESS;
     TIMEOUT;
@@ -33,7 +33,7 @@ Wait_For_Result :: enum {
 
 // A lock that lets one thread at a time into a piece of code. Set it up with `init`, take it with `lock`, give it back with
 // `unlock`. It can be locked again by the thread that already holds it.
-// Sources: [@code-342, module.jai:705], [@code-216, code_search.jai:229], [@code-149, module.jai:121]
+// Sources: [@rluba/wait_group, module.jai:705], [@konnortimmons1297/code_searcher, code_search.jai:229], [@gorevojd/my-jai-name, module.jai:121]
 Mutex :: struct {
     csection: Per_OS_Critical_Section_Type;
     #if THREAD_DEBUG {
@@ -49,7 +49,7 @@ Mutex :: struct {
 
 // Lets a thread sleep until another thread says the shared state changed. Use it with a `Mutex`: `wait` releases the mutex
 // while sleeping, and `wake` or `wake_all` end the sleep.
-// Sources: [@code-158, service/coordinator.jai:418], [@code-69, modules/channel/channel.jai:14], [@code-36, barrier.jai:11]
+// Sources: [@gufnz/jaimodules-jai_parser, service/coordinator.jai:418], [@corruptmemory/jai-http, modules/channel/channel.jai:14], [@blanktiger/thread_context, barrier.jai:11]
 Condition_Variable :: struct {
     condition_variable: Per_OS_Condition_Variable_Type;
     #if THREAD_DEBUG {
@@ -73,20 +73,20 @@ Condition_Variable :: struct {
 #if OS == .WINDOWS {
     // A counter threads can wait on. `signal` adds one; `wait_for` takes one, waiting if there are none. Handy for handing work
     // between threads.
-    // Sources: [@code-22, platforms/linux.jai:302], [@code-224, module.jai:202], [@code-406, voronoi.jai:276]
+    // Sources: [@arjenwitteveen/jai-midi, platforms/linux.jai:302], [@kujukuju/jaiparallel, module.jai:202], [@tsoding/voronoi-browser, voronoi.jai:276]
     Semaphore :: struct {
         event: Windows_Api.HANDLE;
     }
 } else #if OS == .MACOS {
     // A counter threads can wait on; see the Windows variant.
-    // Sources: [@code-22, platforms/linux.jai:302], [@code-224, module.jai:202], [@code-406, voronoi.jai:276]
+    // Sources: [@arjenwitteveen/jai-midi, platforms/linux.jai:302], [@kujukuju/jaiparallel, module.jai:202], [@tsoding/voronoi-browser, voronoi.jai:276]
     Semaphore :: struct {
         owner: M.task_t;
         event: M.semaphore_t = 0;
     }
 } else {
     // A counter threads can wait on; see the Windows variant.
-    // Sources: [@code-22, platforms/linux.jai:302], [@code-224, module.jai:202], [@code-406, voronoi.jai:276]
+    // Sources: [@arjenwitteveen/jai-midi, platforms/linux.jai:302], [@kujukuju/jaiparallel, module.jai:202], [@tsoding/voronoi-browser, voronoi.jai:276]
     Semaphore :: struct {
         semaphore: Posix_Api.sem_t;
     }
@@ -112,7 +112,7 @@ Condition_Variable :: struct {
 // An operating-system thread. Set it up with `thread_init`, fill in `data` if the procedure needs it, run it with
 // `thread_start`, wait with `thread_is_done` and clean up with `thread_deinit`. The `Thread` must stay where it is until
 // `thread_deinit`. The procedure gets a pointer to it, with `data`, the thread's `index` and its own temporary storage.
-// Sources: [@code-265, 2017/14.jai:9], [@code-216, code_search.jai:277], [@code-22, platforms/linux.jai:122]
+// Sources: [@mimhufford/adventofcode, 2017/14.jai:9], [@konnortimmons1297/code_searcher, code_search.jai:277], [@arjenwitteveen/jai-midi, platforms/linux.jai:122]
 Thread :: struct {
     index: Thread_Index;
     proc: Thread_Proc;
@@ -129,7 +129,7 @@ Thread :: struct {
 }
 
 // What a `Thread_Group` procedure returns after one piece of work: `.CONTINUE` for more, `.STOP` to end that worker.
-// Sources: [@code-265, 2017/14.jai:9], [@code-176, examples/31/31.3_thread_groups.jai:4], [@code-278, projects/jai/performance-aware/main.jai:194]
+// Sources: [@mimhufford/adventofcode, 2017/14.jai:9], [@ivo-balbaert/the_way_to_jai, examples/31/31.3_thread_groups.jai:4], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:194]
 Thread_Continue_Status :: enum {
     STOP :: 0;
     CONTINUE :: 1;
@@ -138,7 +138,7 @@ Thread_Continue_Status :: enum {
 #if LOAD_THREAD_GROUP {
     // The procedure a thread group runs for each piece of work. It says whether the thread should
     // go on.
-    // Sources: [@code-36, threads.jai:45]
+    // Sources: [@blanktiger/thread_context, threads.jai:45]
     Thread_Group_Proc :: #type (group: *Thread_Group, thread: *Thread, work: *void) -> Thread_Continue_Status;
 
     // A pool of worker threads that run one procedure over pieces of work. Set it up with `init`, queue work with `add_work`,
@@ -171,7 +171,7 @@ Thread_Continue_Status :: enum {
     // assert(shutdown(*group));
     // assert(items[3].result == 16);
     // ```
-    // Sources: [@code-265, 2017/14.jai:9], [@code-176, examples/31/31.3_thread_groups.jai:4], [@code-278, projects/jai/performance-aware/main.jai:84]
+    // Sources: [@mimhufford/adventofcode, 2017/14.jai:9], [@ivo-balbaert/the_way_to_jai, examples/31/31.3_thread_groups.jai:4], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:84]
     Thread_Group :: struct {
         data: *void;
         proc: Thread_Group_Proc;

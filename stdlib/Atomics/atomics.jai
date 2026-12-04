@@ -16,7 +16,7 @@ IsAtomicScalar :: (T: Type) -> bool #compile_time {
 // before := atomic_add(*hits, 3);
 // assert(before == 10 && hits == 13);
 // ```
-// Sources: [@code-224, module.jai:229], [@code-85, source/async.jai:223], [@code-1, modules/IO/io_uring.jai:123]
+// Sources: [@kujukuju/jaiparallel, module.jai:229], [@davidcolson/photon, source/async.jai:223], [@0xab3/webrtc-jai, modules/IO/io_uring.jai:123]
 atomic_add :: (dest: *$T, to_add: $I) -> T #no_aoc #modify {
     info := cast(*Type_Info) T;
     increment := cast(*Type_Info) I;
@@ -47,7 +47,7 @@ atomic_add :: (dest: *$T, to_add: $I) -> T #no_aoc #modify {
 // atomic_increment(*n);
 // assert(n == 1);
 // ```
-// Sources: [@code-155, oldModules/File_Async/thread_pool.jai:558], [@code-111, kernel/kernel.jai:2352], [@code-454, thread_pool.jai:558]
+// Sources: [@gufnz/jai, oldModules/File_Async/thread_pool.jai:558], [@dlandahl/theos-2, kernel/kernel.jai:2352], [@xthuby/file_async, thread_pool.jai:558]
 atomic_increment :: (dest: *$T) #modify {
     info := cast(*Type_Info) T;
     return IsAtomicScalar(T) && (info.type == .INTEGER || info.type == .POINTER), "atomic_increment requires an integer/pointer target";
@@ -62,7 +62,7 @@ atomic_increment :: (dest: *$T) #modify {
 // assert(!atomic_decrement(*refs));
 // assert(atomic_decrement(*refs));
 // ```
-// Sources: [@code-155, oldModules/File_Async/thread_pool.jai:266], [@code-111, kernel/kernel.jai:2360], [@code-454, thread_pool.jai:266]
+// Sources: [@gufnz/jai, oldModules/File_Async/thread_pool.jai:266], [@dlandahl/theos-2, kernel/kernel.jai:2360], [@xthuby/file_async, thread_pool.jai:266]
 atomic_decrement :: (dest: *$T) -> bool #modify {
     info := cast(*Type_Info) T;
     return IsAtomicScalar(T) && (info.type == .INTEGER || info.type == .POINTER), "atomic_decrement requires an integer/pointer target";
@@ -78,7 +78,7 @@ atomic_decrement :: (dest: *$T) -> bool #modify {
 // atomic_and(*flags, 0b1010);
 // assert(flags == 0b1000);
 // ```
-// Sources: [@code-398, code/core_platform_api.jai:51], [@code-397, code/s_platform_data.jai:18]
+// Sources: [@thesleepster/labyrinthians, code/core_platform_api.jai:51], [@thesleepster/jai_engine, code/s_platform_data.jai:18]
 atomic_and :: (dest: *$T, value: T) #modify {
     return bit_target(T), "atomic_and requires an integer or enum scalar";
 } {
@@ -92,7 +92,7 @@ atomic_and :: (dest: *$T, value: T) #modify {
 // atomic_or(*flags, 0b0001);
 // assert(flags == 0b0101);
 // ```
-// Sources: [@code-245, src/framework/kit/front_cache.jai:100], [@code-398, code/core_platform_api.jai:52], [@code-397, code/s_platform_data.jai:19]
+// Sources: [@lucasmeijer/once-campfire-jai, src/framework/kit/front_cache.jai:100], [@thesleepster/labyrinthians, code/core_platform_api.jai:52], [@thesleepster/jai_engine, code/s_platform_data.jai:19]
 atomic_or :: (dest: *$T, value: T) #modify {
     return bit_target(T), "atomic_or requires an integer or enum scalar";
 } {
@@ -106,7 +106,7 @@ atomic_or :: (dest: *$T, value: T) #modify {
 // atomic_xor(*flags, 0b0011);
 // assert(flags == 0b0101);
 // ```
-// Sources: [@code-398, code/core_platform_api.jai:53], [@code-397, code/s_platform_data.jai:20]
+// Sources: [@thesleepster/labyrinthians, code/core_platform_api.jai:53], [@thesleepster/jai_engine, code/s_platform_data.jai:20]
 atomic_xor :: (dest: *$T, value: $I) #modify {
     info := cast(*Type_Info) I;
     return bit_target(T) && (info.type == .INTEGER || info.type == .ENUM), "atomic_xor requires integer/enum scalars";
@@ -123,7 +123,7 @@ atomic_xor :: (dest: *$T, value: $I) #modify {
 // assert(atomic_bit_test_and_set(*word, 3));
 // assert(word == 0b1000);
 // ```
-// Sources: [@code-155, oldModules/File_Async/thread_pool.jai:555], [@code-454, thread_pool.jai:555]
+// Sources: [@gufnz/jai, oldModules/File_Async/thread_pool.jai:555], [@xthuby/file_async, thread_pool.jai:555]
 atomic_bit_test_and_set :: (dest: *$T, $$i: s64) -> bool {
     #assert bit_target(T);
     #assert size_of(T) == 2 || size_of(T) == 4 || size_of(T) == 8, "atomic bit test requires a 2-, 4-, or 8-byte target";

@@ -5,7 +5,7 @@
 // [init_plugins], even with an empty list, from any metaprogram that imports this module.
 
 // A plugin requested on the command line: the module `name` and the `options` that follow it.
-// Sources: [@code-168, build.jai:10], [@code-422, day1/first.jai:15], [@code-95, first.jai:67]
+// Sources: [@irvingwash/mechjet, build.jai:10], [@xthuby/xthuby-aoc-2025, day1/first.jai:15], [@de-senk/msf_gif, first.jai:67]
 Plugin_To_Create :: struct {
     name: string; // The module name, with any `(parameters)` suffix.
     options: [..] string;

@@ -1,5 +1,5 @@
 // Properties of a declaration. They steer how the generator prints it and whether it is printed at all.
-// Sources: [@code-227, generate.jai:211], [@code-222, generate.jai:185]
+// Sources: [@kujukuju/jaisteamworks, generate.jai:211], [@kujukuju/jaigamenetworkingsockets, generate.jai:185]
 Declaration_Flags :: enum_flags u32 {
     OMIT_FROM_OUTPUT; // Not written, though still part of the model.
     OMIT_FROM_CHECKS; // No size or offset check is written for it.
@@ -22,7 +22,7 @@ Declaration_Flags :: enum_flags u32 {
 }
 
 // Which spelling of a function's arguments [Get_Function_Arguments_For_Printing_Func] is asked for.
-// Sources: [@code-21, generate.jai:384], [@code-41, ImGui_1_9/generate.jai:243], [@code-401, modules/ImGui_VulkanWin32/generate.jai:266]
+// Sources: [@apilatosba/vulkanjaiimguibackend, generate.jai:384], [@bsalmon842/bs_modules, ImGui_1_9/generate.jai:243], [@tracemyers/big-mango, modules/ImGui_VulkanWin32/generate.jai:266]
 Arg_Print_Mode :: enum u8 {
     FOREIGN_FUNC_DECLARATION; // The `#foreign` procedure.
     OUTER_WRAPPER; // The signature of the wrapper around it.
@@ -30,14 +30,14 @@ Arg_Print_Mode :: enum u8 {
 }
 
 // Returned by a declaration visitor.
-// Sources: [@code-303, assimp/generate.jai:75], [@code-155, oldModules/Thekla_Atlas/generate.jai:212], [@code-170, modules/Dear_ImGui/generate.jai:140]
+// Sources: [@orangelightning219/jai-modules, assimp/generate.jai:75], [@gufnz/jai, oldModules/Thekla_Atlas/generate.jai:212], [@irvingwash/metal, modules/Dear_ImGui/generate.jai:140]
 Declaration_Visit_Result :: enum u8 {
     RECURSE; // Visit the children too.
     STOP; // Skip the children.
 }
 
 // Declarations that are left out of the output.
-// Sources: [@code-303, assimp/generate.jai:66], [@code-370, generate.jai:38], [@code-369, wgpu/generate.jai:236]
+// Sources: [@orangelightning219/jai-modules, assimp/generate.jai:66], [@sogocze/jai_yyjson, generate.jai:38], [@sogocze/jai_wgpu_native, wgpu/generate.jai:236]
 Strip_Flags :: enum_flags u32 {
     FUNCTIONS_WITH_VALIST;
     SYMBOLS_WITH_UNKNOWN_FOREIGN_LIBS;
@@ -47,7 +47,7 @@ Strip_Flags :: enum_flags u32 {
 }
 
 // Which kinds of declaration keep the blank lines of the header between them.
-// Sources: [@code-161, generate.jai:365], [@code-407, modules/slang/generate.jai:37], [@code-325, modules/DX11/generate.jai:73]
+// Sources: [@happyplace/jolt-jai, generate.jai:365], [@unnabbo/no_api, modules/slang/generate.jai:37], [@quattromusic/6502-simulator, modules/DX11/generate.jai:73]
 Mimic_Spacing_Flags :: enum_flags u32 {
     STRUCT;
     ENUM;
@@ -59,7 +59,7 @@ Mimic_Spacing_Flags :: enum_flags u32 {
 }
 
 // How wide a type is and how it counts as a number.
-// Sources: [@code-409, generate_bindings.jai:625]
+// Sources: [@valignatev/jai-on-linux, generate_bindings.jai:625]
 Number_Flags :: enum_flags u8 {
     _8BIT;
     _16BIT;

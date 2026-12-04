@@ -1,7 +1,7 @@
 #if REPLACEMENT_INTERFACE == Own_Debugger_Interface {
     // The hooks the allocation calls go through when Basic's `MEMORY_DEBUGGER` parameter is on: Basic's
     // own, or the `REPLACEMENT_INTERFACE` passed to Basic.
-    // Sources: [@code-308, Common/memory.jai:18], [@code-112, Modules/Common/memory.jai:18]
+    // Sources: [@ostef/modules, Common/memory.jai:18], [@dmitrii-konarev/vk-engine, Modules/Common/memory.jai:18]
     Memory_Debugger :: struct {
         check_alloc :: _check_alloc;
         check_free :: _check_free;
@@ -51,7 +51,7 @@ _check_destroy_heap :: (a: Allocator) {
 
 // Sends this frame's allocation counts to the memory viewer. Call it once per frame; it does nothing
 // unless `MEMORY_DEBUGGER` and `VISUALIZE_MEMORY_DEBUGGER` are both on.
-// Sources: [@code-85, source/main.jai:218], [@code-15, src/main.jai:59], [@code-5, engine/runtime/app.jai:163]
+// Sources: [@davidcolson/photon, source/main.jai:218], [@alecgoncharow/tinyrenderer-jai, src/main.jai:59], [@4iwen/voxerra, engine/runtime/app.jai:163]
 memory_visualizer_per_frame_update :: () #expand #no_debug {
     #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Own_Debugger_Interface visualization_per_frame();
 }
@@ -71,7 +71,7 @@ memory_visualizer_per_frame_update :: () #expand #no_debug {
 //     bytes[63] = 1;
 // }
 // ```
-// Sources: [@code-360, examples/first.jai:6], [@code-400, allocation/heap_allocator.jai:174], [@code-110, src/allocators/allocators.jai:16]
+// Sources: [@sjorsdonkers/toml-jai, examples/first.jai:6], [@tracemyers/ack, allocation/heap_allocator.jai:174], [@dirthutgames/emberborn-voxel, src/allocators/allocators.jai:16]
 create_heap :: (a: Allocator) -> Allocator {
     data := a.proc(.CREATE_HEAP, 0, 0, null, a.data);
 
@@ -112,7 +112,7 @@ start_debugger :: () {
 #scope_export
 
 // Frees the heap `b` from [create_heap] and everything allocated from it.
-// Sources: [@code-360, examples/first.jai:6], [@code-416, gpu_heap.jai:27]
+// Sources: [@sjorsdonkers/toml-jai, examples/first.jai:6], [@weirdbirds/jay_render, gpu_heap.jai:27]
 destroy_heap :: (b: Allocator) {
     #if MEMORY_DEBUGGER Memory_Debugger.check_destroy_heap(b);
     b.proc(.DESTROY_HEAP, 0, 0, null, b.data);

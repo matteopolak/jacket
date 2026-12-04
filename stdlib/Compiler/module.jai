@@ -30,7 +30,7 @@
 
 // The largest `Operator_Type` value that is an ASCII code. Operators written with one character use
 // that character's code, and the named operators are numbered above it.
-// Sources: [@code-155, print_precedences.jai:63]
+// Sources: [@gufnz/jai, print_precedences.jai:63]
 OPERATOR_TYPE_MAX_ASCII_VALUE :: 127;
 
 #scope_file

@@ -19,7 +19,7 @@
 // old := atomic_swap(*x, 2);
 // assert(old == 1 && x == 2);
 // ```
-// Sources: [@code-149, module.jai:197], [@code-155, oldModules/File_Async/thread_pool.jai:416], [@code-402, src/thread_worker.jai:7]
+// Sources: [@gorevojd/my-jai-name, module.jai:197], [@gufnz/jai, oldModules/File_Async/thread_pool.jai:416], [@tracemyers/vai, src/thread_worker.jai:7]
 atomic_swap :: atomic_exchange;
 
 // Returns the value at `pointer`.
@@ -28,7 +28,7 @@ atomic_swap :: atomic_exchange;
 // x := 7;
 // assert(atomic_read(*x) == 7);
 // ```
-// Sources: [@code-155, oldModules/File_Async/thread_pool.jai:278], [@code-1, modules/IO/io_uring.jai:110], [@code-36, pool.jai:87]
+// Sources: [@gufnz/jai, oldModules/File_Async/thread_pool.jai:278], [@0xab3/webrtc-jai, modules/IO/io_uring.jai:110], [@blanktiger/thread_context, pool.jai:87]
 atomic_read :: atomic_load;
 
 // Stores `value` at `pointer`.
@@ -38,7 +38,7 @@ atomic_read :: atomic_load;
 // atomic_write(*x, 9);
 // assert(x == 9);
 // ```
-// Sources: [@code-247, main.jai:323], [@code-327, src/query/plan.jai:124], [@code-1, modules/IO/io_uring.jai:138]
+// Sources: [@luisthiamnye/butterytaskbar2, main.jai:323], [@rexarx/jecs, src/query/plan.jai:124], [@0xab3/webrtc-jai, modules/IO/io_uring.jai:138]
 atomic_write :: atomic_store;
 
 #load "atomics.jai";

@@ -31,7 +31,7 @@ print_helper :: (builder: *String_Builder, using config: Print_Vars_Config, name
 }
 
 // The source text of `code`, rendered at compile time.
-// Sources: [@code-131, tests.jai:87], [@code-89, src/main.jai:263], [@code-32, tests/parser.specs.jai:910]
+// Sources: [@fda0/mati-engine, tests.jai:87], [@dbechrd/jai-3d, src/main.jai:263], [@berdal84/serialijai, tests/parser.specs.jai:910]
 get_code_name :: (code: Code) -> string #compile_time {
     root := compiler_get_nodes(code);
     builder: String_Builder;
@@ -48,7 +48,7 @@ get_code_name :: (code: Code) -> string #compile_time {
 
 // Appends one line to `builder` for each expression in `args`, with the names and values lined up in columns.
 // `loc` is the caller's location, used when `builder` is null.
-// Sources: [@code-444, jai/pageview.jai:8887]
+// Sources: [@gmoshkin/dotfiles, jai/pageview.jai:8887]
 print_vars_helper :: (builder: *String_Builder, config: Print_Vars_Config, $args: [$N] Code, loc: Source_Code_Location) #expand {
     assert(builder != null, "Print_Vars requires a builder", loc = loc);
     names: [N] string;
@@ -90,7 +90,7 @@ print_vars_to :: (builder: *String_Builder, $args: ..Code, loc := #caller_locati
 // // width       = 640  (s64)
 // // (width * 2) = 1280 (s64)
 // ```
-// Sources: [@code-53, scratchpad.jai:21], [@code-322, quick_procedures.jai:20], [@code-282, codex_view/src/search.jai:161]
+// Sources: [@cbouwense/xcom-clone, scratchpad.jai:21], [@qiekn/jai, quick_procedures.jai:20], [@nick-celestin-zizic/joogle, codex_view/src/search.jai:161]
 print_vars :: ($args: ..Code, loc := #caller_location) #expand {
     builder: String_Builder;
 
@@ -103,7 +103,7 @@ print_vars :: ($args: ..Code, loc := #caller_location) #expand {
 }
 
 // Like `print_vars`, but sends the lines through `log`.
-// Sources: [@code-98, src/immediate_mode_magic.jai:469]
+// Sources: [@de-senk/pimp, src/immediate_mode_magic.jai:469]
 log_vars :: ($args: ..Code, loc := #caller_location) #expand {
     builder: String_Builder;
 

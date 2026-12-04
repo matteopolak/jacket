@@ -7,7 +7,7 @@ HELP_STRING :: "Codex: -export_file <path> (default exported.codex)\n";
 // plugin := get_plugin();
 // assert(plugin.message != null);
 // ```
-// Sources: [@code-213, build.jai:489]
+// Sources: [@kevinw/peel, build.jai:489]
 get_plugin :: () -> *Metaprogram_Plugin {
     state := New(Codex_State);
     state.owner = context.allocator;

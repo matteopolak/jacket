@@ -24,7 +24,7 @@
 // line, found = consume_next_line(*handler);
 // assert(!found);
 // ```
-// Sources: [@code-216, code_search.jai:471], [@code-85, source/project.jai:128], [@code-408, main.jai:431]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:471], [@davidcolson/photon, source/project.jai:128], [@valignatev/hitboxer, main.jai:431]
 Text_File_Handler :: struct {
     short_name: string;
     full_path: string;
@@ -55,7 +55,7 @@ Text_File_Handler :: struct {
 // line, found := consume_next_line(*handler);
 // assert(found && line == "name jai");
 // ```
-// Sources: [@code-158, examples/experiment_text_artifacts.jai:396], [@code-408, main.jai:434], [@code-98, examples/src/asset_manager.jai:87]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_text_artifacts.jai:396], [@valignatev/hitboxer, main.jai:434], [@de-senk/pimp, examples/src/asset_manager.jai:87]
 start_from_memory :: (using handler: *Text_File_Handler, _short_name: string, _full_path: string, _file_data: string, loc := #caller_location) {
     deinit(handler);
     failed = false;
@@ -73,7 +73,7 @@ start_from_memory :: (using handler: *Text_File_Handler, _short_name: string, _f
 // Anything the handler held before is released and `failed` is cleared. When the file cannot be read,
 // `failed` is set and an error is logged, unless `optional` is set: then the handler is simply empty and
 // does not fail. The version header is checked as in `start_from_memory`.
-// Sources: [@code-216, code_search.jai:472], [@code-302, module.jai:297], [@code-85, source/project.jai:140]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:472], [@orangelightning219/jai-format, module.jai:297], [@davidcolson/photon, source/project.jai:140]
 start_file :: (handler: *Text_File_Handler, short_name: string, full_path: string, optional := false, loc := #caller_location) {
     deinit(handler);
     handler.failed = false;
@@ -98,7 +98,7 @@ start_file :: (handler: *Text_File_Handler, short_name: string, full_path: strin
 
 // Frees the file the handler read, if any, and empties it. Safe to call twice. Starting the handler
 // again does it too. Lines returned earlier are no longer valid.
-// Sources: [@code-408, main.jai:432], [@code-213, src/scene_file.jai:338]
+// Sources: [@valignatev/hitboxer, main.jai:432], [@kevinw/peel, src/scene_file.jai:338]
 deinit :: (using x: *Text_File_Handler) {
     if file_data_to_free.data free(file_data_to_free);
     file_data_to_free = "";
@@ -118,7 +118,7 @@ deinit :: (using x: *Text_File_Handler) {
 // line, found = consume_next_line(*text);
 // assert(found && line == "");
 // ```
-// Sources: [@code-216, code_search.jai:485], [@code-360, src/lexer.jai:261], [@code-422, day1/main.jai:38]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:485], [@sjorsdonkers/toml-jai, src/lexer.jai:261], [@xthuby/xthuby-aoc-2025, day1/main.jai:38]
 consume_next_line :: (sp: *string) -> string, bool {
     if sp.count <= 0 return "", false;
 
@@ -155,7 +155,7 @@ consume_next_line :: (handler: *Text_File_Handler) -> (line: string, found: bool
 // word, rest := break_by_spaces("  set  volume 11 ");
 // assert(word == "set" && rest == "volume 11");
 // ```
-// Sources: [@code-158, examples/experiment_text_artifacts.jai:183], [@code-302, module.jai:311], [@code-110, src/input.jai:47]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_text_artifacts.jai:183], [@orangelightning219/jai-format, module.jai:311], [@dirthutgames/emberborn-voxel, src/input.jai:47]
 break_by_spaces :: (line: string) -> (left: string, right: string) {
     trimmed := S.trim(line);
     index: s64;
@@ -172,13 +172,13 @@ break_by_spaces :: (line: string) -> (left: string, right: string) {
 // Logs an error for the handler, as `file:line: message`, through the context logger. `format` and `args` work
 // as in `print`. The logger receives the `ERROR` flag together with any `flags` given. Nothing is
 // written to standard output.
-// Sources: [@code-85, source/project.jai:149], [@code-98, examples/src/parse_utils.jai:6], [@code-110, src/input.jai:49]
+// Sources: [@davidcolson/photon, source/project.jai:149], [@de-senk/pimp, examples/src/parse_utils.jai:6], [@dirthutgames/emberborn-voxel, src/input.jai:49]
 error :: (handler: Text_File_Handler, format: string, args: ..Any, flags := Log_Flags.NONE, loc := #caller_location) {
     report(handler, format, args, flags | .ERROR, loc);
 }
 
 // Logs a warning for the handler, as `file:line: message`, through the context logger. See `error`.
-// Sources: [@code-408, main.jai:455]
+// Sources: [@valignatev/hitboxer, main.jai:455]
 warn :: (handler: Text_File_Handler, format: string, args: ..Any, flags := Log_Flags.NONE, loc := #caller_location) {
     report(handler, format, args, flags | .WARNING, loc);
 }

@@ -11,16 +11,21 @@ def cite(repo, commit="c1", path="a.jai", line=3, via="compiler"):
 
 
 class KeyTests(unittest.TestCase):
-    def test_existing_ids_keep_their_numbers_and_new_ones_follow(self):
-        existing = {"https://github.com/o/b@2": "code-7", "https://github.com/o/a@1": "code-2"}
-        keys = catalogue.assign_keys(existing, ["https://github.com/o/z@9", "https://github.com/o/a@1", "https://github.com/o/c@3"])
-        self.assertEqual(keys["https://github.com/o/b@2"], "code-7")
-        self.assertEqual(keys["https://github.com/o/a@1"], "code-2")
-        self.assertEqual(keys["https://github.com/o/c@3"], "code-8")
-        self.assertEqual(keys["https://github.com/o/z@9"], "code-9")
+    def test_a_key_is_owner_and_repository(self):
+        keys = catalogue.assign_keys({}, ["https://github.com/Tsoding/markut@abc"])
+        self.assertEqual(keys, {"https://github.com/Tsoding/markut@abc": "tsoding/markut"})
+
+    def test_existing_ids_keep_their_keys_and_new_ones_follow(self):
+        existing = {"https://github.com/o/b@2": "o/b"}
+        keys = catalogue.assign_keys(existing, ["https://github.com/o/z@9", "https://github.com/o/b@2"])
+        self.assertEqual(keys, {"https://github.com/o/b@2": "o/b", "https://github.com/o/z@9": "o/z"})
+
+    def test_a_second_commit_of_one_repository_gets_its_own_key(self):
+        keys = catalogue.assign_keys({"https://github.com/o/a@1111111122": "o/a"}, ["https://github.com/o/a@2222222233"])
+        self.assertEqual(keys["https://github.com/o/a@2222222233"], "o/a-2222222233")
 
     def test_an_id_that_is_no_longer_cited_stays(self):
-        existing = {"https://github.com/o/gone@1": "code-1"}
+        existing = {"https://github.com/o/gone@1": "o/gone"}
         self.assertEqual(catalogue.assign_keys(existing, []), existing)
 
     def test_the_same_inputs_give_the_same_keys(self):
@@ -30,22 +35,22 @@ class KeyTests(unittest.TestCase):
 
 class RenderTests(unittest.TestCase):
     def test_each_key_has_a_heading_with_the_url_and_the_commit(self):
-        text = catalogue.render_code_md({"https://github.com/o/r@abc123": "code-1", "https://github.com/o/s@def": "code-10"})
-        self.assertIn("## code-1\n\nhttps://github.com/o/r\n\nCommit: abc123\n", text)
-        self.assertLess(text.index("## code-1\n"), text.index("## code-10\n"))
+        text = catalogue.render_code_md({"https://github.com/o/r@abc123": "o/r", "https://github.com/o/s@def": "o/s"})
+        self.assertIn("## o/r\n\nhttps://github.com/o/r\n\nCommit: abc123\n", text)
+        self.assertLess(text.index("## o/r\n"), text.index("## o/s\n"))
 
 
 class BuildTests(unittest.TestCase):
     def test_citations_name_the_key_path_line_and_source(self):
         with tempfile.TemporaryDirectory() as d:
             keys_path = Path(d) / "keys.json"
-            keys_path.write_text(json.dumps({"https://github.com/o/r@c1": "code-5"}))
+            keys_path.write_text(json.dumps({"https://github.com/o/r@c1": "o/r"}))
             selection = {("Math", "sqrt"): [cite("o/r", line=7), cite("o/t", commit="c2", via="token")]}
             keys, citations = catalogue.build(selection, keys_path)
-            self.assertEqual(keys["https://github.com/o/t@c2"], "code-6")
+            self.assertEqual(keys["https://github.com/o/t@c2"], "o/t")
             self.assertEqual(citations["Math:sqrt"], [
-                {"key": "code-5", "path": "a.jai", "line": 7, "via": "compiler"},
-                {"key": "code-6", "path": "a.jai", "line": 3, "via": "token"},
+                {"key": "o/r", "path": "a.jai", "line": 7, "via": "compiler"},
+                {"key": "o/t", "path": "a.jai", "line": 3, "via": "token"},
             ])
 
 

@@ -39,12 +39,12 @@ WT :: #import "Window_Type";
 // window := no_window;
 // if window == WT.INVALID_WINDOW window = no_window;
 // ```
-// Sources: [@code-171, main.jai:22], [@code-22, examples/keys.jai:26], [@code-319, src/core/graphics.jai:28]
+// Sources: [@irvingwash/pcompa, main.jai:22], [@arjenwitteveen/jai-midi, examples/keys.jai:26], [@qiekn/enigmash, src/core/graphics.jai:28]
 Window_Type :: WT.Window_Type;
 
 #if OS == .LINUX {
     // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.
-    // Sources: [@code-319, src/main.jai:11], [@code-202, src/core/types.jai:235], [@code-395, main.jai:82]
+    // Sources: [@qiekn/enigmash, src/main.jai:11], [@jdiaz97/bombjai, src/core/types.jai:235], [@thepauljones/number-bowl, main.jai:82]
     Saved_Window_Info :: struct {}
     // Whether the window is minimized.
     window_minimized := false;
@@ -57,11 +57,11 @@ Window_Type :: WT.Window_Type;
     // The Win32 window style of a window in full screen.
     FULLSCREEN_STYLE: u32 : Windows.WS_VISIBLE | Windows.WS_POPUP;
     // The Win32 window style of a window other than the main one.
-    // Sources: [@code-312, common.jai:104]
+    // Sources: [@paylanon/bbfov, common.jai:104]
     SECONDARY_WINDOW_STYLE: u32 : Windows.WS_OVERLAPPED | Windows.WS_CAPTION | Windows.WS_SYSMENU | Windows.WS_THICKFRAME;
 
     // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.
-    // Sources: [@code-319, src/main.jai:11], [@code-202, src/core/types.jai:235], [@code-395, main.jai:82]
+    // Sources: [@qiekn/enigmash, src/main.jai:11], [@jdiaz97/bombjai, src/core/types.jai:235], [@thepauljones/number-bowl, main.jai:82]
     Saved_Window_Info :: struct {
         rect: Windows.RECT;
         style: s32;
@@ -75,7 +75,7 @@ Window_Type :: WT.Window_Type;
     application_initialized := false;
 
     // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.
-    // Sources: [@code-319, src/main.jai:11], [@code-202, src/core/types.jai:235], [@code-395, main.jai:82]
+    // Sources: [@qiekn/enigmash, src/main.jai:11], [@jdiaz97/bombjai, src/core/types.jai:235], [@thepauljones/number-bowl, main.jai:82]
     Saved_Window_Info :: struct {
         mask: NSWindowStyleMask;
         window_frame: Foundation.NSRect;
@@ -84,7 +84,7 @@ Window_Type :: WT.Window_Type;
     #load "cocoa-queries.jai";
 } else #if OS == .ANDROID {
     // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.
-    // Sources: [@code-319, src/main.jai:11], [@code-202, src/core/types.jai:235], [@code-395, main.jai:82]
+    // Sources: [@qiekn/enigmash, src/main.jai:11], [@jdiaz97/bombjai, src/core/types.jai:235], [@thepauljones/number-bowl, main.jai:82]
     Saved_Window_Info :: struct {}
 } else {
     #assert false, "Window_Creation has no declarations for this target";

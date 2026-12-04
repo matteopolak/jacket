@@ -31,7 +31,7 @@ timestamps_to_seconds: float64;
 integer_timestamps_per_second: History_Scalar;
 
 // Starts the clock and the zone tables. Everything that needs them calls it first, so calling it yourself is optional.
-// Sources: [@code-45, graph.jai:275]
+// Sources: [@c4llv07e/jai_projects, graph.jai:275]
 init_runtime :: () {
     prior_runtime_guard := set_active(true);
 
@@ -85,7 +85,7 @@ Stack_Push :: (zone: *Zone) -> *Zone_Profiling_Data {
 //     zone_end();
 // }
 // ```
-// Sources: [@code-45, graph.jai:58]
+// Sources: [@c4llv07e/jai_projects, graph.jai:58]
 zone_begin :: inline (zone_index: s64) #expand {
     profile_zone_begin(zone_index);
 }
@@ -108,7 +108,7 @@ zone_begin :: inline (zone_index: s64) #expand {
 //     zone_end(); // closes "outer"
 // }
 // ```
-// Sources: [@code-45, graph.jai:59]
+// Sources: [@c4llv07e/jai_projects, graph.jai:59]
 zone_end :: inline () {
     profile_zone_end();
 }

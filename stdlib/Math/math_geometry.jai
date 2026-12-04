@@ -13,7 +13,7 @@
 // assert(p.d == -3);
 // assert(make_plane(1, 2, 3, 4).d == 4 && make_plane(xyz(1, 2, 3), 4).normal == xyz(1, 2, 3));
 // ```
-// Sources: [@code-44, src/main.jai:207]
+// Sources: [@byteron/zeon, src/main.jai:207]
 make_plane :: (a: float, b: float, c: float, d: float) -> Plane3 {
     return .{ a, b, c, d };
 }
@@ -30,7 +30,7 @@ make_plane :: (a: float, b: float, c: float, d: float) -> Plane3 {
 // assert(p.d == -3);
 // assert(make_plane(1, 2, 3, 4).d == 4 && make_plane(xyz(1, 2, 3), 4).normal == xyz(1, 2, 3));
 // ```
-// Sources: [@code-44, src/main.jai:207]
+// Sources: [@byteron/zeon, src/main.jai:207]
 make_plane :: (v: Vector3, d: float) -> Plane3 {
     return .{ v.x, v.y, v.z, d };
 }
@@ -47,7 +47,7 @@ make_plane :: (v: Vector3, d: float) -> Plane3 {
 // assert(p.d == -3);
 // assert(make_plane(1, 2, 3, 4).d == 4 && make_plane(xyz(1, 2, 3), 4).normal == xyz(1, 2, 3));
 // ```
-// Sources: [@code-44, src/main.jai:207]
+// Sources: [@byteron/zeon, src/main.jai:207]
 make_plane :: (v: Vector3, x: Vector3) -> Plane3 {
     return make_plane(v, -dot(v, x));
 }
@@ -78,7 +78,7 @@ plane_from_point_and_normal :: (point: Vector3, normal: Vector3) -> Plane3 {
 // assert(p.d == -3);
 // assert(make_plane(1, 2, 3, 4).d == 4 && make_plane(xyz(1, 2, 3), 4).normal == xyz(1, 2, 3));
 // ```
-// Sources: [@code-44, src/main.jai:207]
+// Sources: [@byteron/zeon, src/main.jai:207]
 make_plane :: (v: Vector4) -> Plane3 {
     return .{ v.x, v.y, v.z, v.w };
 }
@@ -93,7 +93,7 @@ make_plane :: (v: Vector4) -> Plane3 {
 // p := make_plane(xyz(0, 1, 0), xyz(0, 2, 0));
 // assert(get_normal(p) == xyz(0, 1, 0));
 // ```
-// Sources: [@code-230, nav_mesh_editor.jai:1129], [@code-231, src/World.jai:295], [@code-44, src/editor.jai:343]
+// Sources: [@kujukuju/kodapathfinding, nav_mesh_editor.jai:1129], [@kujukuju/kodaphysics, src/World.jai:295], [@byteron/zeon, src/editor.jai:343]
 get_normal :: (p: Plane3) -> Vector3 {
     return p.normal;
 }
@@ -111,7 +111,7 @@ get_normal :: (p: Plane3) -> Vector3 {
 // normalize(*w, fallback = xy(1, 0));
 // assert(w == xy(1, 0));
 // ```
-// Sources: [@code-4, main.jai:23], [@code-186, module.jai:308], [@code-63, examples/math.jai:18]
+// Sources: [@4iwen/raytracing, main.jai:23], [@jai-toolbox/math, module.jai:308], [@colinbellino/sokol-jai, examples/math.jai:18]
 normalize :: (using p: Plane3) -> Plane3 {
     n := length(normal);
     if n == 0 return p;
@@ -131,7 +131,7 @@ normalize :: (using p: Plane3) -> Plane3 {
 // p := normalized_plane_from_points(xyz(0, 0, 0), xyz(1, 0, 0), xyz(0, 1, 0));
 // assert(p.normal == xyz(0, 0, 1) && p.d == 0);
 // ```
-// Sources: [@code-44, modules/Engine/camera.jai:107]
+// Sources: [@byteron/zeon, modules/Engine/camera.jai:107]
 normalized_plane_from_points :: (p0: Vector3, p1: Vector3, p2: Vector3) -> Plane3 {
     return make_plane(unit_vector(cross(p1 - p0, p2 - p0)), p0);
 }
@@ -149,7 +149,7 @@ normalized_plane_from_points :: (p0: Vector3, p1: Vector3, p2: Vector3) -> Plane
 // assert(plane_dot(p, xyz(0, 5, 0)) == 3 && plane_dot(p, xyz(0, 0, 0)) == -2);
 // assert(plane_dot(xyz(0, 5, 0), p) == 3);
 // ```
-// Sources: [@code-170, modules/More_Math/module.jai:287], [@code-44, modules/Engine/math.jai:138], [@code-127, source/experiments/frustum.jai:31]
+// Sources: [@irvingwash/metal, modules/More_Math/module.jai:287], [@byteron/zeon, modules/Engine/math.jai:138], [@evocn/eon, source/experiments/frustum.jai:31]
 plane_dot :: (plane: Plane3, v: Vector3) -> float #symmetric {
     return dot(plane.normal, v) + plane.d;
 }
@@ -167,7 +167,7 @@ plane_dot :: (plane: Plane3, v: Vector3) -> float #symmetric {
 // text := tprint("%", Matrix2_Identity);
 // assert(text == "(1.000000, 0.000000)\n(0.000000, 1.000000)\n");
 // ```
-// Sources: [@code-262, src/main.jai:57]
+// Sources: [@michaelsmiller/jai-chem, src/main.jai:57]
 print_matrix :: (builder: *String_Builder, any: Any, user_data: *void) -> bool {
     if any.type == type_info(Matrix2) {
         m := cast(*Matrix2) any.value_pointer;
@@ -228,7 +228,7 @@ print_matrix :: (builder: *String_Builder, any: Any, user_data: *void) -> bool {
 // assert(text == "(1.000000, 2.000000, 3.500000)");
 // assert(tprint("%", Quaternion.{}) == "(0.000000, 0.000000, 0.000000, 1.000000)");
 // ```
-// Sources: [@code-283, main.jai:244]
+// Sources: [@nick-celestin-zizic/rodoslov, main.jai:244]
 math_struct_printer :: (builder: *String_Builder, any: Any, user_data: *void) -> bool {
     if print_matrix(builder, any, user_data) return true;
 

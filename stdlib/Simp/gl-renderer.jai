@@ -10,7 +10,7 @@ shader_sprite_right_handed: Shader;
 shader_sprite_left_handed: Shader;
 
 // Prepares `window` for drawing, remembering it on first use, and returns the sample count it got.
-// Sources: [@code-171, main.jai:300], [@code-48, main.jai:65], [@code-30, JaiSpritesheet/example/src/game.jai:29]
+// Sources: [@irvingwash/pcompa, main.jai:300], [@carterhall/ender, main.jai:65], [@baileysostek/jaispritesheet, JaiSpritesheet/example/src/game.jai:29]
 prepare_window :: (window: Window_Type, wanted_msaa: int) -> chosen_msaa: s32 {
     for *info: window_infos if info.window == window {
         backend_init(info);
@@ -58,7 +58,7 @@ backend_init :: (info: *Window_Info) {
 // window := create_window(800, 600, "simp");
 // set_render_target(window, .LEFT_HANDED);
 // ```
-// Sources: [@code-216, code_search.jai:541], [@code-171, main.jai:310], [@code-22, examples/keys.jai:74]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:541], [@irvingwash/pcompa, main.jai:310], [@arjenwitteveen/jai-midi, examples/keys.jai:74]
 set_render_target :: (window: Window_Type, coords := Simp_Coordinate_System.RIGHT_HANDED) {
     immediate_flush();
     prepare_window(window, 4);
@@ -86,7 +86,7 @@ set_render_target :: (window: Window_Type, coords := Simp_Coordinate_System.RIGH
 // set_render_target(*target);
 // clear_render_target(0, 0, 0, 0);
 // ```
-// Sources: [@code-216, code_search.jai:541], [@code-171, main.jai:310], [@code-22, examples/keys.jai:74]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:541], [@irvingwash/pcompa, main.jai:310], [@arjenwitteveen/jai-midi, examples/keys.jai:74]
 set_render_target :: (texture: *Texture, coords := Simp_Coordinate_System.RIGHT_HANDED) {
     immediate_flush();
     assert(texture != null && (texture.flags & .Render_Target) != 0);
@@ -130,7 +130,7 @@ backend_set_render_target :: (texture: *Texture) {
 }
 
 // Tells Simp the window may have changed size or scale. Call it once per frame before drawing.
-// Sources: [@code-216, code_search.jai:561], [@code-171, main.jai:213], [@code-22, examples/keys.jai:89]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:561], [@irvingwash/pcompa, main.jai:213], [@arjenwitteveen/jai-midi, examples/keys.jai:89]
 update_window :: (window: Window_Type) {
     for *info: window_infos if info.window == window {
         _, _, width, height, ok := Windows_API.get_dimensions(window, false);
@@ -155,7 +155,7 @@ update_window :: (window: Window_Type) {
 }
 
 // The size of the window's drawing area in window units.
-// Sources: [@code-171, main.jai:301], [@code-394, src/main.jai:35], [@code-81, hashlife_ui.jai:183]
+// Sources: [@irvingwash/pcompa, main.jai:301], [@thegag96/raspberry-jai, src/main.jai:35], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:183]
 get_render_dimensions :: (window: Window_Type) -> (width: s32, height: s32) {
     _, _, width, height, ok := Windows_API.get_dimensions(window, false);
     assert(ok, "native render dimension query failed");
@@ -189,14 +189,14 @@ get_pixel_dimensions :: (window: Window_Type) -> (width: s32, height: s32) {
 get_pixel_scale :: Windows_API.get_pixel_scale;
 
 // Stops Simp from drawing to `window`. Calls that would draw to it do nothing until `enable_window`.
-// Sources: [@code-171, main.jai:231]
+// Sources: [@irvingwash/pcompa, main.jai:231]
 disable_window :: (window: Window_Type) {
     for item: disabled_windows if item == window return;
     Basic.array_add(*disabled_windows, window);
 }
 
 // Lets Simp draw to `window` again after `disable_window`.
-// Sources: [@code-171, main.jai:235]
+// Sources: [@irvingwash/pcompa, main.jai:235]
 enable_window :: (window: Window_Type) {
     for item, index: disabled_windows if item == window {
         Basic.array_unordered_remove_by_index(*disabled_windows, index);
@@ -216,7 +216,7 @@ enable_window :: (window: Window_Type) {
 // clear_render_target(0, 0, 0, 1);
 // swap_buffers(window);
 // ```
-// Sources: [@code-216, code_search.jai:814], [@code-171, main.jai:171], [@code-22, examples/keys.jai:184]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:814], [@irvingwash/pcompa, main.jai:171], [@arjenwitteveen/jai-midi, examples/keys.jai:184]
 swap_buffers :: (window: Window_Type, vsync := true) {
     immediate_flush();
     for item: disabled_windows if item == window return;
@@ -248,7 +248,7 @@ backend_tweak_projection_matrix :: (m: *Matrix4) {
 // ```jai,no_run,skip_on(wasm)
 // clear_render_target(0.1, 0.1, 0.15, 1);
 // ```
-// Sources: [@code-216, code_search.jai:587], [@code-171, main.jai:59], [@code-22, examples/keys.jai:140]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:587], [@irvingwash/pcompa, main.jai:59], [@arjenwitteveen/jai-midi, examples/keys.jai:140]
 clear_render_target :: (r: float, g: float, b: float, a: float) {
     immediate_flush();
     require_gl_texture_context();
@@ -266,7 +266,7 @@ clear_render_target :: (r: float, g: float, b: float, a: float) {
 // // ... draw: only this box shows ...
 // clear_scissor();
 // ```
-// Sources: [@code-197, modules/jelly.jai:843], [@code-29, thegame_renderer.jai:352], [@code-349, examples/example.jai:171]
+// Sources: [@jakenicolaides/jelly, modules/jelly.jai:843], [@awayofmusic/awayofmusic, thegame_renderer.jai:352], [@samueldeboni/microui-jai, examples/example.jai:171]
 set_scissor :: (p0: Vector2, p1: Vector2) {
     set_scissor(cast(s32) p0.x, cast(s32) p0.y, cast(s32) p1.x, cast(s32) p1.y);
 }
@@ -282,7 +282,7 @@ set_scissor :: (p0: Vector2, p1: Vector2) {
 // set_scissor(10, 10, 110, 60);
 // clear_scissor();
 // ```
-// Sources: [@code-197, modules/jelly.jai:843], [@code-29, thegame_renderer.jai:352], [@code-349, examples/example.jai:171]
+// Sources: [@jakenicolaides/jelly, modules/jelly.jai:843], [@awayofmusic/awayofmusic, thegame_renderer.jai:352], [@samueldeboni/microui-jai, examples/example.jai:171]
 set_scissor :: (x0: s32, y0: s32, x1: s32, y1: s32) {
     immediate_flush();
     assert(x1 >= x0 && y1 >= y0);
@@ -320,7 +320,7 @@ set_scissor :: (x0: s32, y0: s32, x1: s32, y1: s32) {
 // set_scissor(0, 0, 100, 100);
 // clear_scissor();
 // ```
-// Sources: [@code-197, modules/jelly.jai:170], [@code-29, thegame_renderer.jai:441], [@code-349, examples/example.jai:168]
+// Sources: [@jakenicolaides/jelly, modules/jelly.jai:170], [@awayofmusic/awayofmusic, thegame_renderer.jai:441], [@samueldeboni/microui-jai, examples/example.jai:168]
 clear_scissor :: () {
     immediate_flush();
     GL.gl.glDisable(GL.GL_SCISSOR_TEST);
@@ -332,13 +332,13 @@ immediate_reset :: () {
 }
 
 // Starts a new batch. It does the same as `immediate_reset`.
-// Sources: [@code-171, main.jai:61], [@code-394, src/main.jai:186], [@code-176, examples/33/33.15_drawing_texture.jai:66]
+// Sources: [@irvingwash/pcompa, main.jai:61], [@thegag96/raspberry-jai, src/main.jai:186], [@ivo-balbaert/the_way_to_jai, examples/33/33.15_drawing_texture.jai:66]
 immediate_begin :: () {
     immediate_reset();
 }
 
 // Draws the batch now. Switching shader or texture, `swap_buffers` and a full batch do this on their own.
-// Sources: [@code-171, main.jai:169], [@code-319, src/core/graphics.jai:27], [@code-394, src/main.jai:192]
+// Sources: [@irvingwash/pcompa, main.jai:169], [@qiekn/enigmash, src/core/graphics.jai:27], [@thegag96/raspberry-jai, src/main.jai:192]
 immediate_flush :: () {
     if immediate_state.num_vertices == 0 return;
     backend_draw_immediate_vertices(immediate_state.num_vertices);
@@ -346,7 +346,7 @@ immediate_flush :: () {
 }
 
 // Selects the shader for the next corners, drawing the batch first if the shader changes.
-// Sources: [@code-425, src/renderer_simp.jai:212], [@code-113, source/main.jai:266], [@code-78, src/game.jai:308]
+// Sources: [@yanchith/editor, src/renderer_simp.jai:212], [@dmoa/fishgame, source/main.jai:266], [@daafu/sokoban, src/game.jai:308]
 immediate_set_shader :: (s: *Shader) {
     if immediate_state.current_shader == s return;
     immediate_flush();
@@ -354,7 +354,7 @@ immediate_set_shader :: (s: *Shader) {
 }
 
 // Selects the texture for the next corners, drawing the batch first if the texture changes.
-// Sources: [@code-113, source/main.jai:269], [@code-78, src/game.jai:316]
+// Sources: [@dmoa/fishgame, source/main.jai:269], [@daafu/sokoban, src/game.jai:316]
 immediate_set_texture :: (texture: *Texture) {
     if immediate_texture == texture return;
     immediate_flush();
@@ -378,7 +378,7 @@ immediate_set_texture :: (texture: *Texture) {
 // immediate_vertex(.{ 200, 100, 0 }, red);
 // immediate_vertex(.{ 150, 200, 0 }, red); // a triangle
 // ```
-// Sources: [@code-60, draw.jai:99], [@code-160, simproc/module.jai:200]
+// Sources: [@clorl/graph.jai, draw.jai:99], [@hankik/hank_modules, simproc/module.jai:200]
 immediate_vertex :: (position: Vector3, color_scale: Vector4, uv: Vector2 = .{}, normal: Vector3 = .{}) {
     if immediate_state.num_vertices == Immediate_State.MAX_VERTICES immediate_flush();
 
@@ -395,7 +395,7 @@ immediate_vertex :: (position: Vector3, color_scale: Vector4, uv: Vector2 = .{},
 // current coordinate system.
 //
 // Does not send it to the shader; see [set_projection].
-// Sources: [@code-202, src/gfx/render.jai:22], [@code-58, gameoflife.jai:157], [@code-447, main.jai:101]
+// Sources: [@jdiaz97/bombjai, src/gfx/render.jai:22], [@clibc/jaigameoflife, gameoflife.jai:157], [@karl-zylinski/learning-jai-by-making-a-game, main.jai:101]
 immediate_set_2d_projection :: (render_target_width: s32, render_target_height: s32) {
     assert(render_target_width > 0 && render_target_height > 0);
     projection = .{};
@@ -413,7 +413,7 @@ immediate_set_2d_projection :: (render_target_width: s32, render_target_height: 
 }
 
 // Sends the current projection to the current shader.
-// Sources: [@code-425, src/renderer_simp.jai:213], [@code-113, source/main.jai:267], [@code-78, src/game.jai:315]
+// Sources: [@yanchith/editor, src/renderer_simp.jai:213], [@dmoa/fishgame, source/main.jai:267], [@daafu/sokoban, src/game.jai:315]
 set_projection :: () {
     assert(immediate_state.current_shader != null);
     set_parameter(immediate_state.current_shader, "transform", projection);
@@ -428,7 +428,7 @@ set_projection :: () {
 // set_shader_for_color(enable_blend = true);
 // immediate_quad(10, 10, 110, 60, .{ 0, 0.5, 1, 0.5 });
 // ```
-// Sources: [@code-171, main.jai:99], [@code-22, examples/keys.jai:198], [@code-319, src/core/graphics.jai:5]
+// Sources: [@irvingwash/pcompa, main.jai:99], [@arjenwitteveen/jai-midi, examples/keys.jai:198], [@qiekn/enigmash, src/core/graphics.jai:5]
 set_shader_for_color :: (enable_blend := false) {
     ensure_renderer();
     immediate_set_texture(null);
@@ -437,7 +437,7 @@ set_shader_for_color :: (enable_blend := false) {
 }
 
 // Draws the following triangles with the text shader, which colours glyph coverage from the texture.
-// Sources: [@code-202, src/gfx/render.jai:307], [@code-429, examples/01_loading_a_binary/main.jai:140], [@code-29, thegame_renderer.jai:430]
+// Sources: [@jdiaz97/bombjai, src/gfx/render.jai:307], [@yasinkaraaslan/6502-jai, examples/01_loading_a_binary/main.jai:140], [@awayofmusic/awayofmusic, thegame_renderer.jai:430]
 set_shader_for_text :: () {
     ensure_renderer();
     immediate_set_shader(*shader_text);
@@ -454,7 +454,7 @@ set_shader_for_text :: () {
 // set_shader_for_images(*texture);
 // immediate_quad(.{ 10, 10 }, .{ 138, 10 }, .{ 138, 138 }, .{ 10, 138 });
 // ```
-// Sources: [@code-171, main.jai:66], [@code-319, src/core/graphics.jai:17], [@code-394, src/main.jai:185]
+// Sources: [@irvingwash/pcompa, main.jai:66], [@qiekn/enigmash, src/core/graphics.jai:17], [@thegag96/raspberry-jai, src/main.jai:185]
 set_shader_for_images :: (texture: *Texture) {
     ensure_renderer();
     immediate_set_texture(texture);
@@ -512,7 +512,7 @@ backend_draw_immediate_vertices :: (num_vertices: int) {
 // font := load_font("", "Roboto-Regular.ttf", 24);
 // width := draw_text(font, 20, 40, "Score: 120", .{ 1, 1, 0, 1 });
 // ```
-// Sources: [@code-319, src/core/fonts.jai:21], [@code-48, renderer.jai:106], [@code-429, examples/01_loading_a_binary/main.jai:141]
+// Sources: [@qiekn/enigmash, src/core/fonts.jai:21], [@carterhall/ender, renderer.jai:106], [@yasinkaraaslan/6502-jai, examples/01_loading_a_binary/main.jai:141]
 draw_text :: (font: *Dynamic_Font, x: s64, y: s64, text: string, color := Vector4.{ 1, 1, 1, 1 }, effects: Font_Effects = 0) -> width: s64 {
     width := prepare_text(font, text, effects);
     draw_prepared_text(font, x, y, color, effects);
@@ -533,7 +533,7 @@ draw_text :: (font: *Dynamic_Font, x: s64, y: s64, text: string, color := Vector
 // draw_prepared_text(font, 20, 40);
 // draw_prepared_text(font, 20, 80, .{ 1, 0.5, 0.5, 1 });
 // ```
-// Sources: [@code-171, main.jai:108], [@code-319, src/editor/editor.jai:1038], [@code-394, src/main.jai:178]
+// Sources: [@irvingwash/pcompa, main.jai:108], [@qiekn/enigmash, src/editor/editor.jai:1038], [@thegag96/raspberry-jai, src/main.jai:178]
 draw_prepared_text :: (font: *Dynamic_Font, x: s64, y: s64, color := Vector4.{ 1, 1, 1, 1 }, effects: Font_Effects = 0) {
     baseline := y;
     if immediate_state.coordinate_system == .LEFT_HANDED baseline = -baseline;
@@ -544,7 +544,7 @@ draw_prepared_text :: (font: *Dynamic_Font, x: s64, y: s64, color := Vector4.{ 1
 // Draws the quads in `font.current_quads`, each tinted by `color` and its own colour.
 //
 // Uploads any glyph atlas page that changed first, and flushes when done.
-// Sources: [@code-143, main.jai:878], [@code-164, Draw.jai:437], [@code-282, codex_view/src/draw_live_allocations.jai:1171]
+// Sources: [@gmoshkin/log_viewer, main.jai:878], [@hfr4/jai_onefile_applications, Draw.jai:437], [@nick-celestin-zizic/joogle, codex_view/src/draw_live_allocations.jai:1171]
 draw_generated_quads :: (font: *Dynamic_Font, color := Vector4.{ 1, 1, 1, 1 }) {
     set_shader_for_text();
 

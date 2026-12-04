@@ -18,7 +18,7 @@ get_pixel_scale :: (hwnd: Windows.HWND) -> float {
 // x, y, width, height, ok := get_dimensions(window, false);
 // assert(ok && width > 0);
 // ```
-// Sources: [@code-216, code_search.jai:588], [@code-22, examples/keys.jai:142], [@code-319, src/editor/editor.jai:1045]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:588], [@arjenwitteveen/jai-midi, examples/keys.jai:142], [@qiekn/enigmash, src/editor/editor.jai:1045]
 get_dimensions :: (hwnd: Windows.HWND, right_handed: bool) -> (x: s32, y: s32, width: s32, height: s32, success := true) {
     rect: Windows.RECT;
     origin: Windows.POINT;
@@ -43,7 +43,7 @@ get_dimensions :: (hwnd: Windows.HWND, right_handed: bool) -> (x: s32, y: s32, w
 // window := create_window(800, 600, "pointer");
 // x, y, ok := get_mouse_pointer_position(window, false);
 // ```
-// Sources: [@code-319, src/editor/editor.jai:840], [@code-270, shortcuts.jai:107], [@code-81, hashlife_ui.jai:329]
+// Sources: [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:329]
 get_mouse_pointer_position :: (hwnd: Windows.HWND, right_handed: bool) -> (x: int, y: int, success: bool) {
     pointer: Windows.POINT;
     if Windows.GetCursorPos(*pointer) == 0 return 0, 0, false;
@@ -65,7 +65,7 @@ get_mouse_pointer_position :: (hwnd: Windows.HWND, right_handed: bool) -> (x: in
 // ```jai,no_run
 // x, y, ok := get_mouse_pointer_position();
 // ```
-// Sources: [@code-319, src/editor/editor.jai:840], [@code-270, shortcuts.jai:107], [@code-81, hashlife_ui.jai:329]
+// Sources: [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:329]
 get_mouse_pointer_position :: inline (right_handed := false) -> x: int, y: int, success: bool {
     pointer: Windows.POINT;
     if Windows.GetCursorPos(*pointer) == 0 return 0, 0, false;

@@ -3,7 +3,7 @@
 // Returns `true` and the path of the APK on success, or `false` and an empty string on failure; the caller
 // frees the path. The mode `.GRADLE` calls [android_generate_apk_gradle], `.COMMAND_LINE_TOOLS` calls
 // [android_generate_apk_command_line_tools] and the last mode calls [android_generate_apk_handmade].
-// Sources: [@code-72, build.jai:335], [@code-238, build.jai:539]
+// Sources: [@creikey/fastcord, build.jai:335], [@lalishansh/gpu-rhi, build.jai:539]
 android_generate_apk :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
     if options.mode == .GRADLE return android_generate_apk_gradle(options, config);
     if options.mode == .COMMAND_LINE_TOOLS return android_generate_apk_command_line_tools(options, config);

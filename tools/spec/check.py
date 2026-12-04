@@ -125,6 +125,7 @@ def check_page(body: str, claims: list[dict]) -> Result:
     prose, blocks = items(body)
     code_lines = {squash(line) for c in claims for line in (c.get("code") or "").splitlines() if line.strip()}
     known_text = squash(" ".join(f"{c['subject']} {c['claim']} {c.get('code') or ''}" for c in claims))
+    section_keys = {c["source_key"] for c in claims}
     quotes = [words(c["quote"]) for c in claims if c.get("quote")]
     quote_runs = {tuple(q[i:i + QUOTE_RUN]) for q in quotes for i in range(len(q) - QUOTE_RUN + 1)}
     for item in prose:
@@ -152,7 +153,7 @@ def check_page(body: str, claims: list[dict]) -> Result:
             result.rules += 1
             for key, locator in cites:
                 result.citations += 1
-                bad = media.locator_problem(key, locator) if key.rpartition("-")[2].isdigit() else "unknown key"
+                bad = media.locator_problem(key, locator) if key in section_keys else "unknown key"
                 hits = [c for c in claims if cite_matches(key, locator, c)] if not bad else []
                 if bad or not hits:
                     problem(f"`[@{key}, {locator}]` is not a claim of this section" + (f" ({bad})" if bad else ""))

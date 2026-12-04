@@ -1,6 +1,6 @@
 // Returns a copy of the clipboard's text, allocated with `context.allocator`, or an empty string
 // when it holds none.
-// Sources: [@code-444, jai/clipboard.jai:48], [@code-154, platform/platform_windows.jai:65], [@code-38, modules/Crater/dwm.jai:101]
+// Sources: [@gmoshkin/dotfiles, jai/clipboard.jai:48], [@grouflon/yae-jai, platform/platform_windows.jai:65], [@breush/lava-jai, modules/Crater/dwm.jai:101]
 os_clipboard_get_text :: () -> string {
     open_clipboard();
     defer close_clipboard();
@@ -34,7 +34,7 @@ os_clipboard_get_text :: () -> string {
 }
 
 // Replaces the clipboard's contents with `text`.
-// Sources: [@code-444, jai/clipboard.jai:43], [@code-154, platform/platform_windows.jai:70], [@code-85, source/main.jai:1390]
+// Sources: [@gmoshkin/dotfiles, jai/clipboard.jai:43], [@grouflon/yae-jai, platform/platform_windows.jai:70], [@davidcolson/photon, source/main.jai:1390]
 os_clipboard_set_text :: (text: string) {
     assert(text.count <= 0x7fffffff);
     for byte: text assert(byte != 0, "Windows CF_UNICODETEXT cannot represent embedded NUL characters");
@@ -79,7 +79,7 @@ os_clipboard_empty :: () {
 
 // Replaces the clipboard's contents with an image of `width` by `height` pixels, `channels` bytes
 // each (3 for RGB, 4 for RGBA), rows top first; `flip` takes the rows bottom first.
-// Sources: [@code-211, src/main.jai:1140]
+// Sources: [@kevinw/jai-shooter, src/main.jai:1140]
 os_clipboard_set_bitmap :: (width: s32, height: s32, pixels: *u8, channels: s32, flip := false) {
     assert(width > 0 && height > 0 && pixels != null);
     assert(channels == 3 || channels == 4, "clipboard bitmap accepts RGB or RGBA pixels");

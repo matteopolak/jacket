@@ -5,7 +5,7 @@
 // assert(crc64("jacket") == crc64("jacket"));
 // assert(crc64("jacket") != crc64("jackel"));
 // ```
-// Sources: [@code-269, utils/stress.jai:2932]
+// Sources: [@mintoya/open-jai, utils/stress.jai:2932]
 crc64 :: (s: string) -> u64 #no_aoc {
     crc: u64 = 0xffffffffffffffff;
 

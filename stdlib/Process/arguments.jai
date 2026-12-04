@@ -8,7 +8,7 @@
 // assert(words.count == 3);
 // assert(words[0] == "maple" && words[1] == "red tree" && words[2] == "cedar");
 // ```
-// Sources: [@code-72, build.jai:676], [@code-111, run_virtualbox.jai:26], [@code-325, src/6502.jai:390]
+// Sources: [@creikey/fastcord, build.jai:676], [@dlandahl/theos-2, run_virtualbox.jai:26], [@quattromusic/6502-simulator, src/6502.jai:390]
 break_command_into_strings :: (input: string) -> [..] string {
     result: [..] string;
     result.allocator = temp;
@@ -89,7 +89,7 @@ append_quoted :: (builder: *String_Builder, s: string) {
 // assert(line == "plain \"two words\" \"say\\\"hi\"");
 // free(line);
 // ```
-// Sources: [@code-140, build.jai:479], [@code-344, build.jai:373], [@code-209, test_runner.jai:121]
+// Sources: [@gabrielmfern/forbear, build.jai:479], [@rubenbala/uppies, build.jai:373], [@kevinw/jai-gpu, test_runner.jai:121]
 get_quoted_command_string :: (args: [] string) -> string {
     builder: String_Builder;
 

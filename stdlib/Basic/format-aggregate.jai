@@ -9,7 +9,7 @@ isFormatter :: (info: *Type_Info_Struct) -> *Type_Info_Struct_Member {
 }
 
 // Appends the spaces for the current nesting depth of a struct printed with `format`.
-// Sources: [@code-111, kernel/modules/Bitfield.jai:189]
+// Sources: [@dlandahl/theos-2, kernel/modules/Bitfield.jai:189]
 append_indentation :: (builder: *String_Builder, format: *FormatStruct) {
     style := formatter_style();
     formatter_repeat(builder, 32, cast(s64) style.indentation_depth * cast(s64) format.indentation_width);

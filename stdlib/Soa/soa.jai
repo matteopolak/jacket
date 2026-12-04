@@ -20,7 +20,7 @@
 // particles.x[2] = 9; // a member is an ordinary array
 // assert(particles[2].x == 9);
 // ```
-// Sources: [@code-130, src/modules/my_lru_cache.jai:2]
+// Sources: [@farzher/clipman, src/modules/my_lru_cache.jai:2]
 Soa :: struct(T: Type, N: s64) #modify {
     return (cast(*Type_Info) T).type == .STRUCT && N >= 0, "Soa requires a struct and nonnegative extent";
 } {

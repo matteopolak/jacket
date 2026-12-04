@@ -15,7 +15,7 @@ Unmapping_Allocator :: struct {
 // allocator.proc(.FREE, 0, 16, memory, allocator.data);
 // deinit_unmapping_allocator(allocator);
 // ```
-// Sources: [@code-352, examples/main.jai:12], [@code-39, src/main.jai:106], [@code-385, examples/repl.jai:21]
+// Sources: [@segcore/jai-lua, examples/main.jai:12], [@breush/sloubi-chess, src/main.jai:106], [@stuart-mouse/lead-sheets, examples/repl.jai:21]
 get_unmapping_allocator :: () -> Allocator {
     owner := context.allocator;
     allocation := cast(*Wrapper_Allocation) owner.proc(.ALLOCATE, size_of(Wrapper_Allocation), 0, null, owner.data);

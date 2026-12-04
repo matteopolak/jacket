@@ -10,9 +10,9 @@
 
 Writes, in `--out` (default `docs/sources`):
 
-  keys.json       source id (`<repository URL>@<commit>`) to key (`code-N`). Append-only: an id keeps its
-                  number for good, a new id gets the next one, nothing is renumbered or removed.
-  code.md         one `## code-N` entry per key, with the repository URL and the commit.
+  keys.json       source id (`<repository URL>@<commit>`) to key (`owner/repo`, tools/sources/keys.py).
+                  Append-only: an id keeps its key for good, nothing is renamed or removed.
+  code.md         one `## owner/repo` entry per key, with the repository URL and the commit.
   citations.json  per declaration (`Module:name`), up to three `{key, path, line, via}`, where `path:line`
                   is a use inside that repository at that commit and `via` is `compiler` or `token`
                   (tools/sources/merge.py). `write_sources.py` copies them into the stdlib's doc comments.
@@ -26,10 +26,8 @@ import json
 import sys
 from pathlib import Path
 
-from sources import declarations, merge
+from sources import declarations, keys as source_keys, merge
 from toolkit.repo import ROOT
-
-KEY_PREFIX = "code-"
 
 
 def source_id(url: str, commit: str) -> str:
@@ -37,20 +35,16 @@ def source_id(url: str, commit: str) -> str:
 
 
 def assign_keys(existing: dict[str, str], ids) -> dict[str, str]:
-    """`existing` plus a key for each new id, in sorted order; the numbers already given never change."""
-    keys = dict(existing)
-    top = max((int(k.removeprefix(KEY_PREFIX)) for k in keys.values()), default=0)
-    for new in sorted(set(ids) - set(keys)):
-        top += 1
-        keys[new] = f"{KEY_PREFIX}{top}"
-    return keys
+    """`existing` plus a key (`owner/repo`) for each new id, in sorted order; the keys already given never change.
+    Two commits of one repository would share a key, so the later one gets a suffix from its commit."""
+    return source_keys.assign(existing, {sid: source_keys.code_key(sid.rsplit("@", 1)[0]) for sid in set(ids)})
 
 
 def render_code_md(keys: dict[str, str]) -> str:
     out = ["# Code sources", "",
-           "Public Jai code that uses the standard library, cited from doc comments as `[@code-N, path:line]`: "
+           "Public Jai code that uses the standard library, cited from doc comments as `[@owner/repo, path:line]`: "
            "`path:line` is inside the repository below at the commit below.", ""]
-    for sid, key in sorted(keys.items(), key=lambda kv: int(kv[1].removeprefix(KEY_PREFIX))):
+    for sid, key in sorted(keys.items(), key=lambda kv: kv[1]):
         url, commit = sid.rsplit("@", 1)
         out += [f"## {key}", "", url, "", f"Commit: {commit}", ""]
     return "\n".join(out).rstrip("\n") + "\n"
@@ -109,7 +103,7 @@ def main() -> int:
     )
     args.out.mkdir(parents=True, exist_ok=True)
     keys, citations = build(selection, args.out / "keys.json")
-    ordered = dict(sorted(keys.items(), key=lambda kv: int(kv[1].removeprefix(KEY_PREFIX))))
+    ordered = dict(sorted(keys.items(), key=lambda kv: kv[1]))
     write_json(args.out / "keys.json", ordered)
     write_json(args.out / "citations.json", citations)
     (args.out / "code.md").write_text(render_code_md(keys))

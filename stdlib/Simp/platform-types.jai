@@ -13,7 +13,7 @@ Window_Info :: struct {
 
 // Where the origin is: `RIGHT_HANDED` is the bottom left with y growing up, `LEFT_HANDED` the top left with y
 // growing down.
-// Sources: [@code-216, code_search.jai:541], [@code-202, src/core/main.jai:14], [@code-270, shortcuts.jai:70]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:541], [@jdiaz97/bombjai, src/core/main.jai:14], [@mohankumargupta/shortcuts, shortcuts.jai:70]
 Simp_Coordinate_System :: enum u32 {
     RIGHT_HANDED;
     LEFT_HANDED;

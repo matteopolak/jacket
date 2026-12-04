@@ -10,20 +10,20 @@ W :: #import "Windows";
 DS_OK :: 0;
 
 // DSBUFFERDESC.dwFlags
-// Sources: [@code-29, platform_thegame.jai:1045], [@code-277, src/win32_handmade.jai:426]
+// Sources: [@awayofmusic/awayofmusic, platform_thegame.jai:1045], [@nahuakang/handmade, src/win32_handmade.jai:426]
 DSBCAPS_PRIMARYBUFFER :: 0x1;
 // The buffer's volume can be changed.
-// Sources: [@code-29, platform_thegame.jai:1063]
+// Sources: [@awayofmusic/awayofmusic, platform_thegame.jai:1063]
 DSBCAPS_CTRLVOLUME :: 0x80;
 // The buffer keeps playing when the window is not in focus.
-// Sources: [@code-29, platform_thegame.jai:1063]
+// Sources: [@awayofmusic/awayofmusic, platform_thegame.jai:1063]
 DSBCAPS_GLOBALFOCUS :: 0x08000;
 // The play cursor position is accurate.
-// Sources: [@code-29, platform_thegame.jai:1063], [@code-277, src/win32_handmade.jai:464]
+// Sources: [@awayofmusic/awayofmusic, platform_thegame.jai:1063], [@nahuakang/handmade, src/win32_handmade.jai:464]
 DSBCAPS_GETCURRENTPOSITION2 :: 0x10000;
 
 // IDirectSoundBuffer8.Play flags
-// Sources: [@code-29, platform_thegame.jai:546], [@code-277, src/win32_handmade.jai:871]
+// Sources: [@awayofmusic/awayofmusic, platform_thegame.jai:546], [@nahuakang/handmade, src/win32_handmade.jai:871]
 DSBPLAY_LOOPING :: 0x01;
 
 // IDirectSoundBuffer8.GetStatus bits
@@ -40,7 +40,7 @@ DSBSTATUS_LOCSOFTWARE :: 0x010;
 DSBSTATUS_TERMINATED :: 0x020;
 
 // A primary buffer is sized by the driver.
-// Sources: [@code-277, src/win32_handmade.jai:427]
+// Sources: [@nahuakang/handmade, src/win32_handmade.jai:427]
 PRIMARY_BUFFER_SIZE_IN_BYTES :: 0;
 
 // Speaker configurations reported by IDirectSound8.GetSpeakerConfig. The low byte is the configuration
@@ -109,7 +109,7 @@ SPEAKER_TOP_BACK_RIGHT :: 0x20000;
 // Channel masks for the standard layouts.
 KSAUDIO_SPEAKER_MONO :: SPEAKER_FRONT_CENTER;
 // Stereo: front left and front right.
-// Sources: [@code-277, src/win32_handmade.jai:438]
+// Sources: [@nahuakang/handmade, src/win32_handmade.jai:438]
 KSAUDIO_SPEAKER_STEREO :: SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT;
 // Four speakers: front and back, left and right.
 KSAUDIO_SPEAKER_QUAD :: SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT;
@@ -122,7 +122,7 @@ KSAUDIO_SPEAKER_5POINT1 ::
     | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT;
 
 // 5.1 with side speakers: front left, right and center, low frequency, side left and right.
-// Sources: [@code-277, src/win32_handmade.jai:440]
+// Sources: [@nahuakang/handmade, src/win32_handmade.jai:440]
 KSAUDIO_SPEAKER_5POINT1_SURROUND ::
     SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_LOW_FREQUENCY
     | SPEAKER_SIDE_LEFT | SPEAKER_SIDE_RIGHT;
@@ -138,11 +138,11 @@ KSAUDIO_SPEAKER_7POINT1_SURROUND ::
     | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT | SPEAKER_SIDE_LEFT | SPEAKER_SIDE_RIGHT;
 
 // `WAVEFORMATEX.wFormatTag` for a format described by a WAVEFORMATEXTENSIBLE.
-// Sources: [@code-277, src/win32_handmade.jai:447]
+// Sources: [@nahuakang/handmade, src/win32_handmade.jai:447]
 WAVE_FORMAT_EXTENSIBLE :: 0xFFFE;
 
 // WAVEFORMATEX followed by the extension of mmreg.h: 40 bytes.
-// Sources: [@code-277, src/win32_handmade.jai:445]
+// Sources: [@nahuakang/handmade, src/win32_handmade.jai:445]
 WAVEFORMATEXTENSIBLE :: struct {
     Format: Wav.Waveformatex;
     wValidBitsPerSample: s16;
@@ -151,7 +151,7 @@ WAVEFORMATEXTENSIBLE :: struct {
 }
 
 // DSBUFFERDESC: 40 bytes on 64-bit targets.
-// Sources: [@code-29, platform_thegame.jai:1043], [@code-277, src/win32_handmade.jai:424]
+// Sources: [@awayofmusic/awayofmusic, platform_thegame.jai:1043], [@nahuakang/handmade, src/win32_handmade.jai:424]
 DSBUFFERDESC :: struct {
     dwSize: s32;
     dwFlags: s32;
@@ -172,7 +172,7 @@ DSBUFFERCAPS :: struct {
 
 // Fills `format` for 16-bit PCM at the output rate with `nchannels` channels as an extensible format.
 // Set `dwChannelMask` and the sub-format separately.
-// Sources: [@code-277, src/win32_handmade.jai:446]
+// Sources: [@nahuakang/handmade, src/win32_handmade.jai:446]
 init_wave_format :: (using w: *Wav.Waveformatex, nchannels: s16) {
     wFormatTag = WAVE_FORMAT_EXTENSIBLE;
     nChannels = nchannels;
@@ -184,7 +184,7 @@ init_wave_format :: (using w: *Wav.Waveformatex, nchannels: s16) {
 }
 
 // Sets `dest` to KSDATAFORMAT_SUBTYPE_PCM, {00000001-0000-0010-8000-00AA00389B71}.
-// Sources: [@code-277, src/win32_handmade.jai:444]
+// Sources: [@nahuakang/handmade, src/win32_handmade.jai:444]
 init_KSDATAFORMAT_SUBTYPE_PCM :: (dest: *W.GUID) {
     dest.* = .{ 0x00000001, 0x0000, 0x0010, .[0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71] };
 }
@@ -196,14 +196,14 @@ Enumeration_Callback_Data :: struct {
 }
 
 // A DirectSound 8 device. Its methods are in `vtable`.
-// Sources: [@code-29, platform_thegame.jai:938], [@code-277, src/dsound.jai:7]
+// Sources: [@awayofmusic/awayofmusic, platform_thegame.jai:938], [@nahuakang/handmade, src/dsound.jai:7]
 IDirectSound8 :: struct {
     #as unknown: W.IUnknown;
     #overlay (unknown.vtable) using vtable: *IDirectSound8Vtable;
 }
 
 // A DirectSound 8 buffer. Its methods are in `vtable`.
-// Sources: [@code-29, platform_thegame.jai:939], [@code-277, src/win32_handmade.jai:144]
+// Sources: [@awayofmusic/awayofmusic, platform_thegame.jai:939], [@nahuakang/handmade, src/win32_handmade.jai:144]
 IDirectSoundBuffer8 :: struct {
     #as unknown: W.IUnknown;
     #overlay (unknown.vtable) using vtable: *IDirectSoundBuffer8Vtable;

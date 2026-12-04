@@ -76,7 +76,7 @@ easeInOutQuad :: inline (t: float) -> float {
 // assert(r == 0.25 && g == 0.25 && b == 0.25);
 // assert(hsv_to_rgb(xyz(-60, 1, 1)) == hsv_to_rgb(xyz(300, 1, 1)));
 // ```
-// Sources: [@code-444, jai/fluid.jai:265]
+// Sources: [@gmoshkin/dotfiles, jai/fluid.jai:265]
 hsv_to_rgb :: (hsv: Vector3) -> Vector3 {
     r, g, b := hsv_to_rgb(hsv.x, hsv.y, hsv.z);
     return .{ r, g, b };
@@ -91,7 +91,7 @@ hsv_to_rgb :: (hsv: Vector3) -> Vector3 {
 // assert(r == 0.25 && g == 0.25 && b == 0.25);
 // assert(hsv_to_rgb(xyz(-60, 1, 1)) == hsv_to_rgb(xyz(300, 1, 1)));
 // ```
-// Sources: [@code-444, jai/fluid.jai:265]
+// Sources: [@gmoshkin/dotfiles, jai/fluid.jai:265]
 hsv_to_rgb :: (cx: float, cy: float, cz: float) -> (r: float, g: float, b: float) {
     h := fmod_cycling(cx, 360.0) / 60;
     c := cz * cy;

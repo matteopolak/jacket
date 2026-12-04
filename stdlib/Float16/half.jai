@@ -8,7 +8,7 @@
 // assert(cast,force(u16) one == 0x3c00);
 // assert(float16_to_float32(cast,force(Float16) cast(u16) 0x4000) == 2.0);
 // ```
-// Sources: [@code-213, modules/Shader_Metaprogram.jai:59], [@code-209, headless_ir/compute_semantics_runner.jai:1274]
+// Sources: [@kevinw/peel, modules/Shader_Metaprogram.jai:59], [@kevinw/jai-gpu, headless_ir/compute_semantics_runner.jai:1274]
 Float16 :: float16;
 
 // Two `Float16` components. Convert with [vector2_float32] and [vector2_float16].
@@ -142,7 +142,7 @@ matrix3_float32 :: (s: Matrix3_Float16) -> Matrix3 {
 // ```jai
 // assert(cast,force(u16) float32_to_float16(-2.0) == 0xc000);
 // ```
-// Sources: [@code-213, modules/Gizmo/module.jai:207], [@code-209, ir_pipeline/spv_binary_module.jai:757], [@code-110, src/voxel/voxel_volume.jai:45]
+// Sources: [@kevinw/peel, modules/Gizmo/module.jai:207], [@kevinw/jai-gpu, ir_pipeline/spv_binary_module.jai:757], [@dirthutgames/emberborn-voxel, src/voxel/voxel_volume.jai:45]
 float32_to_float16 :: float_to_half_fast3;
 // Converts a half to `float32`; the usual name for `half_to_float_fast4`.
 //

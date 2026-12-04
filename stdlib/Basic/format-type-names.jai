@@ -1,5 +1,5 @@
 // Appends the name of `info` to `builder`, as `type_to_string` writes it.
-// Sources: [@code-405, jai/modules/jaison/typed.jai:199], [@code-414, archetype.jai:202], [@code-337, typed.jai:199]
+// Sources: [@tsoding/markut, jai/modules/jaison/typed.jai:199], [@weirdbirds/jay_ecs, archetype.jai:202], [@rluba/jaison, typed.jai:199]
 print_type_to_builder :: (builder: *String_Builder, info: *Type_Info, print_parameters_matching_defaults := false) {
     render_type(builder, info, print_parameters_matching_defaults, formatter_style());
 }
@@ -10,7 +10,7 @@ print_type_to_builder :: (builder: *String_Builder, info: *Type_Info, print_para
 // assert(type_to_string(type_info(int)) == "s64");
 // assert(type_to_string(type_info(*string)) == "*string");
 // ```
-// Sources: [@code-176, examples/15/15.7_struct_members.jai:20], [@code-158, examples/code_field_inventory.jai:22], [@code-381, serialize.jai:99]
+// Sources: [@ivo-balbaert/the_way_to_jai, examples/15/15.7_struct_members.jai:20], [@gufnz/jaimodules-jai_parser, examples/code_field_inventory.jai:22], [@stuart-mouse/jai-lsd, serialize.jai:99]
 type_to_string :: (info: *Type_Info) -> string {
     builder: String_Builder;
 

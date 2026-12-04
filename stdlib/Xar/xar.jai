@@ -11,7 +11,7 @@
 // assert(array.count == 2 && array[1] == "b");
 // xar_reset(*array);
 // ```
-// Sources: [@code-391, src/Store.jai:53], [@code-132, src/modules/tr_box_layout.jai:1743]
+// Sources: [@tackwin/iceescape, src/Store.jai:53], [@fda0/treasure, src/modules/tr_box_layout.jai:1743]
 Xar :: struct(Element_Type: Type, first_chunk_size_shift: u8, max_chunks: int) {
     count: s64;
     chunks: [max_chunks] *Element_Type;
@@ -34,7 +34,7 @@ Xar :: struct(Element_Type: Type, first_chunk_size_shift: u8, max_chunks: int) {
 // assert(array[0] == 8);
 // xar_reset(*array);
 // ```
-// Sources: [@code-391, src/Instance.jai:322], [@code-132, src/modules/tr_box_layout.jai:670]
+// Sources: [@tackwin/iceescape, src/Instance.jai:322], [@fda0/treasure, src/modules/tr_box_layout.jai:670]
 xar_add :: (using array: *Xar, el: array.Element_Type) -> *array.Element_Type {
     chunk, offset, cap := location(array.*, count);
     if !chunks[chunk] {
@@ -62,7 +62,7 @@ xar_add :: (using array: *Xar, el: array.Element_Type) -> *array.Element_Type {
 // xar_reset(*array);
 // assert(array.count == 0);
 // ```
-// Sources: [@code-391, src/Instance.jai:193]
+// Sources: [@tackwin/iceescape, src/Instance.jai:193]
 xar_reset :: (using array: *Xar) {
     cap := (cast(s64) 1) << first_chunk_size_shift;
 

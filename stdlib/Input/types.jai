@@ -1,5 +1,5 @@
 // What kind of thing an `Event` reports.
-// Sources: [@code-216, code_search.jai:573], [@code-171, main.jai:226], [@code-22, examples/keys.jai:101]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:573], [@irvingwash/pcompa, main.jai:226], [@arjenwitteveen/jai-midi, examples/keys.jai:101]
 Event_Type :: enum u32 {
     UNINITIALIZED :: 0;
     KEYBOARD :: 1;
@@ -12,7 +12,7 @@ Event_Type :: enum u32 {
 }
 
 // What happened to the window, for events of type `.WINDOW`.
-// Sources: [@code-171, main.jai:230]
+// Sources: [@irvingwash/pcompa, main.jai:230]
 Window_Event_Type :: enum u8 {
     UNINITIALIZED :: 0;
     GAINED_FOCUS :: 1;
@@ -29,7 +29,7 @@ Window_Event_Type :: enum u8 {
 // assert((state & .START) != 0);
 // assert((state & .END) == 0);
 // ```
-// Sources: [@code-319, src/editor/editor.jai:427], [@code-70, tests/input_test.jai:37], [@code-68, modules/Linux_Display/ldx_input.jai:307]
+// Sources: [@qiekn/enigmash, src/editor/editor.jai:427], [@corruptmemory/jai-wayland, tests/input_test.jai:37], [@corruptmemory/jai-fun, modules/Linux_Display/ldx_input.jai:307]
 Key_Current_State :: enum_flags u32 {
     NONE :: 0;
     DOWN :: 1;
@@ -42,7 +42,7 @@ GAMEPAD_BUTTON_COUNT :: 32;
 // The most touch pointers that are tracked at once.
 TOUCH_POINTERS_COUNT :: 10;
 // How many entries the button state table needs: one for each `Key_Code`, up to `TOUCH`.
-// Sources: [@code-440, Source/Engine/Input.jai:3], [@code-29, thegame_input.jai:297], [@code-68, modules/Linux_Display/linux_display.jai:368]
+// Sources: [@franciscozacarias/imgui-jai-presentation, Source/Engine/Input.jai:3], [@awayofmusic/awayofmusic, thegame_input.jai:297], [@corruptmemory/jai-fun, modules/Linux_Display/linux_display.jai:368]
 NUM_BUTTON_STATES :: cast(int) Key_Code.TOUCH + 1;
 
 // One input event. Check `type` first; it decides which other fields mean anything: `key_code` and
@@ -57,7 +57,7 @@ NUM_BUTTON_STATES :: cast(int) Key_Code.TOUCH + 1;
 // event.shift_pressed = true;
 // assert(event.key_code == .ENTER && event.packed != 0);
 // ```
-// Sources: [@code-216, code_search.jai:573], [@code-171, main.jai:225], [@code-22, examples/keys.jai:101]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:573], [@irvingwash/pcompa, main.jai:225], [@arjenwitteveen/jai-midi, examples/keys.jai:101]
 Event :: struct {
     using modifier_flags: Modifier_Flags;
     Modifier_Flags :: struct {
@@ -97,7 +97,7 @@ Touch_Pointer_Info :: struct {
 }
 
 // A window's new size, from `get_window_resizes`.
-// Sources: [@code-216, code_search.jai:561], [@code-171, main.jai:213], [@code-22, examples/keys.jai:89]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:561], [@irvingwash/pcompa, main.jai:213], [@arjenwitteveen/jai-midi, examples/keys.jai:89]
 Window_Resize_Record :: struct {
     window: Window_Type;
     width: s32;
@@ -118,7 +118,7 @@ Window_Move_Record :: struct {
 // assert(cast(u32) Key_Code.ENTER == 13);
 // assert(cast(Key_Code) #char "A" != .UNKNOWN);
 // ```
-// Sources: [@code-171, main.jai:244], [@code-22, examples/keys.jai:101], [@code-319, src/editor/editor.jai:427]
+// Sources: [@irvingwash/pcompa, main.jai:244], [@arjenwitteveen/jai-midi, examples/keys.jai:101], [@qiekn/enigmash, src/editor/editor.jai:427]
 Key_Code :: enum u32 {
     UNKNOWN :: 0;
     BACKSPACE :: 8;

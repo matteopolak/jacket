@@ -11,11 +11,11 @@
 );
 
 // Whether the target is a Unix-like system.
-// Sources: [@code-441, module.jai:3], [@code-352, module.jai:4], [@code-35, module.jai:6]
+// Sources: [@xthuby/jai_stb_rect_pack, module.jai:3], [@segcore/jai-lua, module.jai:4], [@blanktiger/jai-stb_truetype, module.jai:6]
 OS_IS_UNIX :: OS == .MACOS || OS == .LINUX || OS == .PS5 || OS == .IOS || OS == .ANDROID;
 
 // The fields every context has. Modules add more with `#add_context`.
-// Sources: [@code-405, jai/modules/jaison/generic.jai:64], [@code-229, input_poll_tests.jai:6], [@code-292, main.jai:21]
+// Sources: [@tsoding/markut, jai/modules/jaison/generic.jai:64], [@kujukuju/kodajai, input_poll_tests.jai:6], [@nulldonut/mewip, main.jai:21]
 Context_Base :: struct {
     context_info: *Type_Info_Struct;
     thread_index: u32;
@@ -33,7 +33,7 @@ Context_Base :: struct {
 
 // The state of temporary storage: a block that allocations take from in order and that
 // `reset_temporary_storage` empties at once. `implementation_data` belongs to the allocator.
-// Sources: [@code-22, midi.jai:20], [@code-176, examples/21/21.1_temp_storage.jai:24]
+// Sources: [@arjenwitteveen/jai-midi, midi.jai:20], [@ivo-balbaert/the_way_to_jai, examples/21/21.1_temp_storage.jai:24]
 Temporary_Storage :: struct {
     data: *u8;
     size: s64;
@@ -62,7 +62,7 @@ else #load "hosted.jai";
     // Allocates and sets up the context the program runs on, with temporary storage and the command
     // line in `__command_line_arguments`. Returns null when memory runs out. Free it with
     // [__jai_runtime_fini].
-    // Sources: [@code-64, modules/Web/context.jai:8]
+    // Sources: [@commrade-goad/jai-wasm-dom, modules/Web/context.jai:8]
     __jai_runtime_init :: (argc: s32, argv: **u8) -> *#Context #c_call {
         return make_runtime_context(argc, argv);
     }

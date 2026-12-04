@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from sources import claims as claim_files
+from sources import keys as source_keys
 from sources import media
 
 
@@ -17,25 +18,55 @@ def claim(source_id, category="jblow-streams", source="transcript", date=None, t
 
 
 class KeyTests(unittest.TestCase):
-    def test_keys_count_per_kind_and_existing_ones_never_change(self):
-        existing = {"youtube:b": "jblow-streams-7", "hn:9": "hn-3"}
-        keys = media.assign_keys(existing, {"youtube:z": "jblow-streams", "youtube:b": "jblow-streams",
-                                            "youtube:a": "jblow-streams", "hn:1": "hn", "x:5": "x"})
-        self.assertEqual(keys["youtube:b"], "jblow-streams-7")
-        self.assertEqual(keys["youtube:a"], "jblow-streams-8")
-        self.assertEqual(keys["youtube:z"], "jblow-streams-9")
-        self.assertEqual(keys["hn:1"], "hn-4")
-        self.assertEqual(keys["x:5"], "x-1")
+    def found(self, *claims):
+        return media.entries(list(claims), {})
+
+    def test_a_video_key_is_channel_date_and_title(self):
+        found = self.found(claim("v1", date="2019-06-12", title="Color animation editor", author="Jonathan Blow"))
+        self.assertEqual(media.assign_keys({}, found), {"youtube:v1": "jblow-2019-06-12-color-animation-editor"})
+
+    def test_a_video_without_a_date_has_a_date_free_key(self):
+        found = self.found(claim("v1", title="Some talk", author="Valigo"))
+        self.assertEqual(media.assign_keys({}, found)["youtube:v1"], "valigo-some-talk")
+
+    def test_posts_name_the_site_date_title_and_id(self):
+        hn = claim("hn:10352876", "written", "hacker-news", date="2015-10-08", title="JAI Primer: A Programming Language for Games",
+                   url="https://news.ycombinator.com/item?id=10352876")
+        reddit = claim("comment:gclktwv", "written", "reddit-r-jai", date="2020-11-17", title="r/Jai threads",
+                       url="https://www.reddit.com/r/Jai/comments/jvd6p9/sharing_some_code_written_in_jai/gclktwv/")
+        x = claim("x:1180143117489410050", "written", "x-jblow", date="2019-10-04", title="Jonathan Blow posts 118014")
+        gist = claim("gist:179bc2b9de28ee75d60e698b0d6cc431/README.md", "written", "gists", title="Gist 179bc2b9de28ee75d60e698b0d6cc431")
+        keys = media.assign_keys({}, self.found(hn, reddit, x, gist))
+        self.assertEqual(keys["hn:10352876"], "hn-2015-10-08-jai-primer-programming-language-games-10352876")
+        self.assertEqual(keys["comment:gclktwv"], "reddit-2020-11-17-sharing-some-code-written-jai-gclktwv")
+        self.assertEqual(keys["x:1180143117489410050"], "x-2019-10-04-1180143117489410050")
+        self.assertEqual(keys["gist:179bc2b9de28ee75d60e698b0d6cc431/README.md"], "gist-readme-md-179bc2b9de")
+
+    def test_two_videos_with_one_form_get_different_keys(self):
+        found = self.found(claim("AbC123", date="2019-01-01", title="Stream", author="Valigo"),
+                           claim("xyZ789", date="2019-01-01", title="Stream", author="Valigo"))
+        keys = media.assign_keys({}, found)
+        self.assertEqual(len(set(keys.values())), 2)
+        self.assertEqual(keys["youtube:AbC123"], "valigo-2019-01-01-stream")
+        self.assertEqual(keys["youtube:xyZ789"], "valigo-2019-01-01-stream-xyz789")
+
+    def test_existing_keys_never_change_even_when_the_title_or_date_does(self):
+        old = {"youtube:v1": "valigo-old-name"}
+        found = self.found(claim("v1", date="2020-01-01", title="New name", author="Valigo"),
+                           claim("v2", date="2020-01-02", title="Other", author="Valigo"))
+        keys = media.assign_keys(old, found)
+        self.assertEqual(keys["youtube:v1"], "valigo-old-name")
+        self.assertEqual(keys["youtube:v2"], "valigo-2020-01-02-other")
 
     def test_a_second_run_changes_nothing(self):
-        new = {"youtube:a": "jblow-talks", "hn:1": "hn"}
-        once = media.assign_keys({}, new)
-        self.assertEqual(media.assign_keys(once, new), once)
+        found = self.found(claim("v1", title="A talk", author="X"), claim("hn:1", "written", "hacker-news", title="Hi"))
+        once = media.assign_keys({}, found)
+        self.assertEqual(media.assign_keys(once, found), once)
 
-    def test_a_source_that_appears_later_gets_the_next_number_even_if_it_sorts_first(self):
-        once = media.assign_keys({}, {"youtube:m": "jblow-talks"})
-        twice = media.assign_keys(once, {"youtube:m": "jblow-talks", "youtube:a": "jblow-talks"})
-        self.assertEqual((twice["youtube:m"], twice["youtube:a"]), ("jblow-talks-1", "jblow-talks-2"))
+    def test_a_channel_named_like_a_post_site_does_not_look_like_a_post(self):
+        found = self.found(claim("v1", date="2020-01-01", title="Hello", author="HN"))
+        key = media.assign_keys({}, found)["youtube:v1"]
+        self.assertEqual(keys_kind(key), "video")
 
     def test_post_kinds_come_from_the_claim_source(self):
         self.assertEqual(media.key_prefix(claim("hn:1", "written", "hacker-news")), "hn")
@@ -43,12 +74,16 @@ class KeyTests(unittest.TestCase):
         self.assertEqual(media.key_prefix(claim("abc")), "jblow-streams")
 
 
+def keys_kind(key):
+    return source_keys.kind_of(key)
+
+
 class LocatorTests(unittest.TestCase):
     def test_each_kind_takes_its_own_location(self):
-        ok = [("code-1", "src/a.jai:12"), ("jblow-streams-3", "1:02:03"), ("community-videos-9", "0:00:07"),
-              ("hn-1", ""), ("reddit-4", "17"), ("x-2", "")]
-        bad = [("code-1", "12"), ("code-1", ""), ("jblow-talks-1", "12:03"), ("jblow-talks-1", ""),
-               ("hn-1", "1:02:03"), ("gist-1", "a.md")]
+        ok = [("tsoding/markut", "src/a.jai:12"), ("jblow-2019-06-12-color", "1:02:03"), ("valigo-2025-01-19-taskbar", "0:00:07"),
+              ("hn-2015-10-08-primer-1", ""), ("reddit-2020-11-17-x-ab", "17"), ("x-2019-10-04-1", "")]
+        bad = [("tsoding/markut", "12"), ("tsoding/markut", ""), ("jblow-2019-06-12-color", "12:03"), ("jblow-2019-06-12-color", ""),
+               ("hn-2015-10-08-primer-1", "1:02:03"), ("gist-readme-179bc2b9de", "a.md")]
         for key, locator in ok:
             self.assertIsNone(media.locator_problem(key, locator), (key, locator))
         for key, locator in bad:
@@ -76,14 +111,14 @@ class PageTests(unittest.TestCase):
         post = claim("hn:1", "written", "hacker-news", date="2015-10-08", title="Primer", author="renox",
                      url="https://news.ycombinator.com/item?id=1")
         found = media.entries([claim("v1", date="2020-01-02", title="A  stream"), post], {})
-        keys = media.assign_keys({}, {sid: e["prefix"] for sid, e in found.items()})
+        keys = media.assign_keys({}, found)
         with tempfile.TemporaryDirectory() as d:
             media.write_pages(found, keys, Path(d))
             videos = (Path(d) / "videos.md").read_text()
             posts = (Path(d) / "posts.md").read_text()
-        self.assertIn("## jblow-streams-1\n\nA stream\n\nhttps://www.youtube.com/watch?v=v1\n\nDate: 2020-01-02", videos)
-        self.assertNotIn("hn-1", videos)
-        self.assertIn("## hn-1\n\nPrimer", posts)
+        self.assertIn("## jblow-streams-2020-01-02-stream\n\nA stream\n\nhttps://www.youtube.com/watch?v=v1\n\nDate: 2020-01-02", videos)
+        self.assertNotIn("## hn-", videos)
+        self.assertIn("## hn-2015-10-08-primer-1\n\nPrimer", posts)
         self.assertIn("Author: renox", posts)
 
 

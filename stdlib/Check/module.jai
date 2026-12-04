@@ -18,7 +18,7 @@
 // plugin := get_plugin();
 // assert(plugin == get_plugin());
 // ```
-// Sources: [@code-375, .build/.added_strings_w1.jai:28], [@code-424, .build/.added_strings_w1.jai:20], [@code-228, .build/.added_strings_w1.jai:24]
+// Sources: [@spvky/room, .build/.added_strings_w1.jai:28], [@y3konline/jai-recastnavigation, .build/.added_strings_w1.jai:20], [@kujukuju/jaiwasmgl, .build/.added_strings_w1.jai:24]
 get_plugin :: () -> *Metaprogram_Plugin {
     #if OS == .WINDOWS plugin.message = do_error_checking;
     else plugin.message = Engine.do_error_checking;

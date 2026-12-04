@@ -13,7 +13,7 @@
 #assert OS == .MACOS || OS == .LINUX || OS == .WINDOWS, "BuildCpp currently supports native host toolchains";
 
 // What [build_cpp] produces.
-// Sources: [@code-213, modules/CMake_Module/module.jai:57]
+// Sources: [@kevinw/peel, modules/CMake_Module/module.jai:57]
 Build_Type :: enum {
     STATIC_LIBRARY; // `.a`, or `.lib` on Windows.
     DYNAMIC_LIBRARY; // `.dylib` on macOS, `.dll` on Windows, `.so` elsewhere.
@@ -22,13 +22,13 @@ Build_Type :: enum {
 }
 
 // Calls [build_cpp] with `type` set to `.STATIC_LIBRARY`.
-// Sources: [@code-35, generate.jai:95], [@code-110, modules/ogt_vox/generate.jai:35], [@code-77, sandbox/Raylib_natchuz/generate.jai:55]
+// Sources: [@blanktiger/jai-stb_truetype, generate.jai:95], [@dirthutgames/emberborn-voxel, modules/ogt_vox/generate.jai:35], [@cyanmargh/raylib-jai-universal, sandbox/Raylib_natchuz/generate.jai:55]
 build_cpp_static_lib :: #bake_arguments build_cpp(type = .STATIC_LIBRARY);
 // Calls [build_cpp] with `type` set to `.DYNAMIC_LIBRARY`.
-// Sources: [@code-155, oldModules/Thekla_Atlas/generate.jai:126], [@code-85, modules/treesitter/generate.jai:57], [@code-35, generate.jai:93]
+// Sources: [@gufnz/jai, oldModules/Thekla_Atlas/generate.jai:126], [@davidcolson/photon, modules/treesitter/generate.jai:57], [@blanktiger/jai-stb_truetype, generate.jai:93]
 build_cpp_dynamic_lib :: #bake_arguments build_cpp(type = .DYNAMIC_LIBRARY);
 // Calls [build_cpp] with `type` set to `.EXECUTABLE`.
-// Sources: [@code-372, test/build_android.jai:182]
+// Sources: [@spanzeri/jai-slang-bindings, test/build_android.jai:182]
 build_cpp_executable :: #bake_arguments build_cpp(type = .EXECUTABLE);
 
 #load "cpp.jai";

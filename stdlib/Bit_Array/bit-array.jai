@@ -24,7 +24,7 @@
 // assert(set == 1);
 // deinit(*bits);
 // ```
-// Sources: [@code-265, 2021/16.jai:3], [@code-341, program.jai:503], [@code-59, main.jai:106]
+// Sources: [@mimhufford/adventofcode, 2021/16.jai:3], [@rluba/uniform, program.jai:503], [@clorl/chai-8, main.jai:106]
 Bit_Array :: struct {
     slots: [] s64;
     count: int;
@@ -42,7 +42,7 @@ Bit_Array :: struct {
 // assert(bits.count == 16 && !bits[3]);
 // deinit(*bits);
 // ```
-// Sources: [@code-265, 2021/16.jai:4], [@code-341, program.jai:523], [@code-59, main.jai:21]
+// Sources: [@mimhufford/adventofcode, 2021/16.jai:4], [@rluba/uniform, program.jai:523], [@clorl/chai-8, main.jai:21]
 init_bit_array :: (array: *Bit_Array, count: int) {
     assert(count >= 0);
     if !array.allocator.proc array.allocator = context.allocator;
@@ -63,7 +63,7 @@ init_bit_array :: (array: *Bit_Array, count: int) {
 // assert(bits.count == 200 && !bits[199]);
 // deinit(*bits);
 // ```
-// Sources: [@code-265, 2015/18.jai:3], [@code-400, mesh/convex.jai:27], [@code-94, tests/yojimbo_tests.jai:475]
+// Sources: [@mimhufford/adventofcode, 2015/18.jai:3], [@tracemyers/ack, mesh/convex.jai:27], [@dbechrd/jai-yojimbo, tests/yojimbo_tests.jai:475]
 make_bit_array :: (count: int) -> Bit_Array {
     result: Bit_Array;
     init_bit_array(*result, count);
@@ -91,7 +91,7 @@ deinit :: (using array: *Bit_Array) {
 // set_bit(*bits, 3);
 // assert(bits[3] && !bits[2]);
 // ```
-// Sources: [@code-265, 2015/18.jai:10], [@code-341, program.jai:524], [@code-400, containers/pool.jai:74]
+// Sources: [@mimhufford/adventofcode, 2015/18.jai:10], [@rluba/uniform, program.jai:524], [@tracemyers/ack, containers/pool.jai:74]
 set_bit :: (using array: *Bit_Array, i: int) {
     assert(i >= 0 && i < count);
     slots[i / 64] |= (cast(s64) 1) << (i % 64);
@@ -106,7 +106,7 @@ set_bit :: (using array: *Bit_Array, i: int) {
 // assert(!bits[1]);
 // deinit(*bits);
 // ```
-// Sources: [@code-400, containers/pool.jai:110], [@code-269, utils/stress.jai:1809]
+// Sources: [@tracemyers/ack, containers/pool.jai:110], [@mintoya/open-jai, utils/stress.jai:1809]
 clear_bit :: (using array: *Bit_Array, i: int) {
     assert(i >= 0 && i < count);
     slots[i / 64] &= ~((cast(s64) 1) << (i % 64));
@@ -122,7 +122,7 @@ clear_bit :: (using array: *Bit_Array, i: int) {
 // assert(!bits[2]);
 // deinit(*bits);
 // ```
-// Sources: [@code-269, utils/stress.jai:1814]
+// Sources: [@mintoya/open-jai, utils/stress.jai:1814]
 toggle_bit :: (using array: *Bit_Array, i: int) {
     assert(i >= 0 && i < count);
     slots[i / 64] ^= (cast(s64) 1) << (i % 64);
@@ -138,7 +138,7 @@ toggle_bit :: (using array: *Bit_Array, i: int) {
 // assert(!bits[1]);
 // deinit(*bits);
 // ```
-// Sources: [@code-59, main.jai:308], [@code-269, utils/stress.jai:13928]
+// Sources: [@clorl/chai-8, main.jai:308], [@mintoya/open-jai, utils/stress.jai:13928]
 set_bit_to :: (using array: *Bit_Array, i: int, value: bool) {
     if value set_bit(array, i);
     else clear_bit(array, i);
@@ -153,7 +153,7 @@ set_bit_to :: (using array: *Bit_Array, i: int, value: bool) {
 // for bits assert(!it);
 // deinit(*bits);
 // ```
-// Sources: [@code-265, 2015/18.jai:9], [@code-341, program.jai:980], [@code-59, main.jai:189]
+// Sources: [@mimhufford/adventofcode, 2015/18.jai:9], [@rluba/uniform, program.jai:980], [@clorl/chai-8, main.jai:189]
 clear_all_bits :: (using array: *Bit_Array) {
     memset(slots.data, 0, slots.count * 8);
 }

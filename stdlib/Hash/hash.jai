@@ -1,7 +1,7 @@
 // The 64-bit FNV prime and offset basis that `fnv1a_hash` starts from.
 FNV_64_PRIME: u64 : 0x100000001b3;
 // The starting value of a 64-bit FNV-1a hash.
-// Sources: [@code-72, src/ui/core.jai:526], [@code-327, src/component/archetype_id.jai:114], [@code-132, src/modules/tr_box_layout.jai:29]
+// Sources: [@creikey/fastcord, src/ui/core.jai:526], [@rexarx/jecs, src/component/archetype_id.jai:114], [@fda0/treasure, src/modules/tr_box_layout.jai:29]
 FNV_64_OFFSET_BIAS: u64 : 0xcbf29ce484222325;
 
 // A 32-bit hash of `size` bytes at `data`. Pass the previous result as `h` to hash several pieces as one.
@@ -13,7 +13,7 @@ FNV_64_OFFSET_BIAS: u64 : 0xcbf29ce484222325;
 // two := sdbm_hash(whole.data + 5, whole.count - 5, part);
 // assert(one == two);
 // ```
-// Sources: [@code-265, 2023/14.jai:44], [@code-260, src/engine/asset_baker.jai:345], [@code-93, module.jai:35]
+// Sources: [@mimhufford/adventofcode, 2023/14.jai:44], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:345], [@dbechrd/jai-trivial, module.jai:35]
 sdbm_hash :: (data: *void, size: int, h := HASH_INIT) -> u32 #no_aoc {
     // Each step is value * 65599 + byte. Wrapping arithmetic lets four steps fold into one sum of
     // independent products, which takes fewer instructions than four dependent steps.
@@ -47,7 +47,7 @@ sdbm_hash :: (data: *void, size: int, h := HASH_INIT) -> u32 #no_aoc {
 // values := float.[1.5, 2.5];
 // assert(sdbm_float_hash(values.data, 2) == sdbm_float_hash(values.data, 2));
 // ```
-// Sources: [@code-390, Store.jai:302], [@code-392, src/Store.jai:249]
+// Sources: [@tackwin/ground, Store.jai:302], [@tackwin/molecule, src/Store.jai:249]
 sdbm_float_hash :: inline (f: *float, count: int, h := HASH_INIT) -> u32 {
     value := h;
 
@@ -66,7 +66,7 @@ sdbm_float_hash :: inline (f: *float, count: int, h := HASH_INIT) -> u32 {
 // assert(djb2_hash("abc") == djb2_hash("abc"));
 // assert(djb2_hash("abc") != djb2_hash("abd"));
 // ```
-// Sources: [@code-45, imgui.jai:194], [@code-98, src/immediate_mode_magic.jai:9], [@code-204, tween.jai:480]
+// Sources: [@c4llv07e/jai_projects, imgui.jai:194], [@de-senk/pimp, src/immediate_mode_magic.jai:9], [@judah-caruso/base.jai, tween.jai:480]
 djb2_hash :: (s: string) -> u32 #no_aoc {
     // Four steps of value * 33 + byte at a time, folded as in sdbm_hash.
     M: u32 : 33;
@@ -95,7 +95,7 @@ djb2_hash :: (s: string) -> u32 #no_aoc {
 // assert(h != fnv1a_hash(2));
 // assert(fnv1a_hash(2, h) != h);
 // ```
-// Sources: [@code-379, module.jai:180], [@code-158, examples/experiment_snapshot_codec.jai:457], [@code-85, source/document.jai:2228]
+// Sources: [@stuart-mouse/jai-any-hash-table, module.jai:180], [@gufnz/jaimodules-jai_parser, examples/experiment_snapshot_codec.jai:457], [@davidcolson/photon, source/document.jai:2228]
 fnv1a_hash :: inline (val: u64, h := FNV_64_OFFSET_BIAS) -> u64 #no_aoc {
     return (val ^ h) * FNV_64_PRIME;
 }
@@ -118,7 +118,7 @@ fnv1a_hash :: (data: *void, size: int, h := FNV_64_OFFSET_BIAS) -> u64 #no_aoc {
 // ```jai
 // assert(knuth_hash(1) != knuth_hash(2));
 // ```
-// Sources: [@code-149, module.jai:99], [@code-379, module.jai:188], [@code-98, src/immediate_mode_magic.jai:10]
+// Sources: [@gorevojd/my-jai-name, module.jai:99], [@stuart-mouse/jai-any-hash-table, module.jai:188], [@de-senk/pimp, src/immediate_mode_magic.jai:10]
 knuth_hash :: inline (x: u64) -> u64 #no_aoc {
     KNUTH_MULTIPLIER: u64 : 11400714819323198485;
 
@@ -131,7 +131,7 @@ knuth_hash :: inline (x: u64) -> u64 #no_aoc {
 // assert(get_hash("key") == get_hash("key"));
 // assert(get_hash("key") != get_hash("other"));
 // ```
-// Sources: [@code-265, 2017/20.jai:40], [@code-342, module.jai:25], [@code-147, module.jai:49]
+// Sources: [@mimhufford/adventofcode, 2017/20.jai:40], [@rluba/wait_group, module.jai:25], [@gorevojd/my-jai-hash-set, module.jai:49]
 get_hash :: (s: string, h := HASH_INIT) -> u32 {
     return cast,trunc(u32) fnv1a_hash(s.data, s.count, cast(u64) h);
 }

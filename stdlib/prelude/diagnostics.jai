@@ -1,6 +1,6 @@
 // A point in a source file, as `#location` and `#caller_location` give it. Lines and characters
 // count from 1.
-// Sources: [@code-108, tests/run.jai:18], [@code-353, tests/test.jai:1365], [@code-131, tests.jai:88]
+// Sources: [@dinkelspiel/lavender, tests/run.jai:18], [@segcore/jai-protobuf, tests/test.jai:1365], [@fda0/mati-engine, tests.jai:88]
 Source_Code_Location :: struct {
     fully_pathed_filename: string;
     line_number: s64;
@@ -8,7 +8,7 @@ Source_Code_Location :: struct {
 }
 
 // A span of a source file, from the start line and character to the end ones.
-// Sources: [@code-384, scanner.jai:227], [@code-213, src/ui/persist_controls.jai:4], [@code-297, tools/Locate/Locate.jai:134]
+// Sources: [@stuart-mouse/jai-utils, scanner.jai:227], [@kevinw/peel, src/ui/persist_controls.jai:4], [@onelivesleft/jai-cookbook, tools/Locate/Locate.jai:134]
 Source_Code_Range :: struct {
     fully_pathed_filename: string;
     line_number_start: s64;
@@ -19,7 +19,7 @@ Source_Code_Range :: struct {
 
 // A procedure that can appear in a stack trace. Each one is a global the compiler emits, so a
 // pointer to it stays valid for the whole run.
-// Sources: [@code-339, module.jai:71], [@code-176, examples/25/25.2_stack_trace.jai:7], [@code-377, module.jai:71]
+// Sources: [@rluba/stubborn, module.jai:71], [@ivo-balbaert/the_way_to_jai, examples/25/25.2_stack_trace.jai:7], [@stratis-technologies/stubborn, module.jai:71]
 Stack_Trace_Procedure_Info :: struct {
     name: string;
     location: Source_Code_Location; // Where the procedure is declared.
@@ -30,7 +30,7 @@ Stack_Trace_Procedure_Info :: struct {
 
 // One call on the stack, newest first: `context.stack_trace` is the innermost call and `next` is
 // its caller. Null in builds without stack traces.
-// Sources: [@code-339, module.jai:34], [@code-176, examples/25/25.2_stack_trace.jai:3], [@code-271, src/modules/Runtime_Support.jai:339]
+// Sources: [@rluba/stubborn, module.jai:34], [@ivo-balbaert/the_way_to_jai, examples/25/25.2_stack_trace.jai:3], [@mulej/jai_pico, src/modules/Runtime_Support.jai:339]
 Stack_Trace_Node :: struct {
     next: *Stack_Trace_Node;
     info: *Stack_Trace_Procedure_Info;
@@ -40,7 +40,7 @@ Stack_Trace_Node :: struct {
 }
 
 // How much a logger should print. `context.log_level` holds the current one.
-// Sources: [@code-405, jai/modules/jaison/generic.jai:64], [@code-292, main.jai:21], [@code-337, generic.jai:64]
+// Sources: [@tsoding/markut, jai/modules/jaison/generic.jai:64], [@nulldonut/mewip, main.jai:21], [@rluba/jaison, generic.jai:64]
 Log_Level :: enum u8 {
     NORMAL :: 0;
     VERBOSE :: 1;
@@ -50,7 +50,7 @@ Log_Level :: enum u8 {
 // Flags on a log message, in [Log_Info.common_flags]. They are hints: the logger decides what
 // each one does. The default logger only looks at `.ERROR`, which sends the message to standard
 // error.
-// Sources: [@code-292, main.jai:13], [@code-339, module.jai:53], [@code-353, decode.jai:56]
+// Sources: [@nulldonut/mewip, main.jai:13], [@rluba/stubborn, module.jai:53], [@segcore/jai-protobuf, decode.jai:56]
 Log_Flags :: enum_flags u32 {
     NONE :: 0x0;
     ERROR :: 0x1;
@@ -64,13 +64,13 @@ Log_Flags :: enum_flags u32 {
 
 // A named group of log messages, so a logger can filter or label them. Pass a pointer to one as
 // `section` in `log`.
-// Sources: [@code-93, module.jai:238], [@code-99, physics_core.jai:124], [@code-17, module.jai:38]
+// Sources: [@dbechrd/jai-trivial, module.jai:238], [@de-senk/tiny_physics_engine, physics_core.jai:124], [@alourencodev/logssaurus, module.jai:38]
 Log_Section :: struct {
     name: string;
 }
 
 // What a [Logger] gets with each message.
-// Sources: [@code-292, main.jai:12], [@code-339, module.jai:47], [@code-353, generator.jai:218]
+// Sources: [@nulldonut/mewip, main.jai:12], [@rluba/stubborn, module.jai:47], [@segcore/jai-protobuf, generator.jai:218]
 Log_Info :: struct {
     source_identifier: u64; // `context.log_source_identifier` when the message was logged.
     location: Source_Code_Location; // Where `log` was called.
@@ -81,5 +81,5 @@ Log_Info :: struct {
 
 // The procedure in `context.logger`. `data` is `context.logger_data`. `message` is only valid
 // during the call.
-// Sources: [@code-93, module.jai:279], [@code-360, examples/first.jai:221], [@code-70, examples/hello_simp.jai:46]
+// Sources: [@dbechrd/jai-trivial, module.jai:279], [@sjorsdonkers/toml-jai, examples/first.jai:221], [@corruptmemory/jai-wayland, examples/hello_simp.jai:46]
 Logger :: #type (message: string, data: *void, info: Log_Info);

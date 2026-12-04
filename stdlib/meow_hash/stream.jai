@@ -1,6 +1,6 @@
 #scope_module
 // Starts a streamed hash in `State` from `Seed`.
-// Sources: [@code-158, service/digest.jai:48], [@code-444, jai/pageview.jai:8914], [@code-132, src/shared/base_hash.jai:19]
+// Sources: [@gufnz/jaimodules-jai_parser, service/digest.jai:48], [@gmoshkin/dotfiles, jai/pageview.jai:8914], [@fda0/treasure, src/shared/base_hash.jai:19]
 MeowBegin :: (State: *meow_state, Seed: [128] u8) {
     B.assert(State != null);
     memcpy(State.RegisterFile.data, Seed.data, 128);
@@ -9,7 +9,7 @@ MeowBegin :: (State: *meow_state, Seed: [128] u8) {
 }
 
 // Feeds `Len` bytes at `Source` into a streamed hash. Pieces of any size add up to the same hash as one call.
-// Sources: [@code-158, service/digest.jai:53], [@code-444, jai/pageview.jai:8918], [@code-132, src/shared/base_hash.jai:25]
+// Sources: [@gufnz/jaimodules-jai_parser, service/digest.jai:53], [@gmoshkin/dotfiles, jai/pageview.jai:8918], [@fda0/treasure, src/shared/base_hash.jai:25]
 MeowAbsorb :: (State: *meow_state, Len: u64, Source: *void) {
     B.assert(State != null && State.BufferLen < 256 && Len <= 0x7fffffffffffffff && (Len == 0 || Source != null));
     State.TotalLengthInBytes = add_length(State.TotalLengthInBytes, Len);
@@ -51,7 +51,7 @@ MeowAbsorb :: (State: *meow_state, Len: u64, Source: *void) {
 // MeowHash(MeowDefaultSeed, data.count, data.data, hash);
 // low := MeowU64From(hash, 0);
 // ```
-// Sources: [@code-158, service/digest.jai:41], [@code-132, src/shared/base_hash.jai:8], [@code-294, code/string.jai:31]
+// Sources: [@gufnz/jaimodules-jai_parser, service/digest.jai:41], [@fda0/treasure, src/shared/base_hash.jai:8], [@oh-facts/game_engine, code/string.jai:31]
 MeowHash :: (Seed: [128] u8, Len: u64, Source: *void, h0: reg) #expand {
     B.assert(Len <= 0x7fffffffffffffff && (Len == 0 || Source != null), "MeowHash invalid source/length");
 

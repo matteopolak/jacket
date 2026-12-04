@@ -8,7 +8,7 @@
 // `existing_declarations` is used to avoid name clashes, and `explicit_alignment` is an `#align` value to put
 // on the declaration. When the declaration cannot be written, an error is logged, `builder.failed` is set and
 // nothing is appended.
-// Sources: [@code-213, modules/JoltC/generate.jai:158]
+// Sources: [@kevinw/peel, modules/JoltC/generate.jai:158]
 print_declaration_to_builder :: (builder: *String_Builder, _decl: *Declaration, current_scope: *Declaration, flags: Print_Decl_Flags = 0, align_declarations := 0, existing_declarations: *[..] *Declaration = null, explicit_alignment := 0) {
     fragment: String_Builder;
 

@@ -11,7 +11,7 @@ Comment :: struct {
 // Exactly one of `pointer_to`, `array_element_type`, `type_of_function`, `type_of_struct`, `type_of_enum`,
 // `type_of_typedef` and `type_of_declaration` is set for a type that is not a plain number, `void` or
 // `bool`. Types with the `SHARED` flag are canonical and must not be changed.
-// Sources: [@code-155, oldModules/Thekla_Atlas/generate.jai:187], [@code-272, code/archive/gameboy/extra_modules/sdl3/generate.jai:137], [@code-355, vulkan_bindings_gen.jai:118]
+// Sources: [@gufnz/jai, oldModules/Thekla_Atlas/generate.jai:187], [@murky15/codebase, code/archive/gameboy/extra_modules/sdl3/generate.jai:137], [@shadowcurse/tempest, vulkan_bindings_gen.jai:118]
 CType :: struct {
     flags: Flags;
     number_flags: Number_Flags;
@@ -46,7 +46,7 @@ CType :: struct {
 }
 
 // The signature of a function: its result, its arguments and how it is declared.
-// Sources: [@code-21, generate.jai:384], [@code-41, ImGui_1_9/generate.jai:243], [@code-401, modules/ImGui_VulkanWin32/generate.jai:266]
+// Sources: [@apilatosba/vulkanjaiimguibackend, generate.jai:384], [@bsalmon842/bs_modules, ImGui_1_9/generate.jai:243], [@tracemyers/big-mango, modules/ImGui_VulkanWin32/generate.jai:266]
 Function_Type :: struct {
     return_type: *CType;
     arguments: [..] *Declaration;

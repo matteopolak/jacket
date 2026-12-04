@@ -6,7 +6,7 @@
 
 The last line of the doc comment of a declaration with citations (docs/sources/citations.json) is
 
-    // Sources: [@code-112, src/hash.jai:88], [@code-9, lib/x.jai:12]
+    // Sources: [@tsoding/markut, src/main.jai:40], [@focus-editor/focus, src/hash.jai:88]
 
 at most three, as chosen by `catalogue.py`. A line already there is replaced, so running it again
 changes nothing. Only `Sources:` comment lines are touched, never code, and a declaration with no doc

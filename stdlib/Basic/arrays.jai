@@ -15,14 +15,14 @@
 // assert(values.data == data); // no growth, so nothing moved
 // array_free(values);
 // ```
-// Sources: [@code-265, 2017/2017.jai:5], [@code-341, char_class.jai:215], [@code-335, module.jai:440]
+// Sources: [@mimhufford/adventofcode, 2017/2017.jai:5], [@rluba/uniform, char_class.jai:215], [@rluba/jai-postgres, module.jai:440]
 array_reserve :: inline (array: *[..] $T, desired_items: s64) {
     array_reserve(cast(*Resizable_Array) array, desired_items, size_of(T));
     assert(cast(u64) array.data % align_of(T) == 0, "allocator returned storage with insufficient alignment");
 }
 
 // The untyped form of `array_reserve`, for code that only knows the element size in bytes.
-// Sources: [@code-265, 2017/2017.jai:5], [@code-341, char_class.jai:215], [@code-335, module.jai:440]
+// Sources: [@mimhufford/adventofcode, 2017/2017.jai:5], [@rluba/uniform, char_class.jai:215], [@rluba/jai-postgres, module.jai:440]
 array_reserve :: inline (array: *Resizable_Array, desired_items: s64, element_size: s64) {
     assert(desired_items >= 0 && element_size > 0);
     if desired_items <= array.allocated return;
@@ -38,7 +38,7 @@ array_reserve :: inline (array: *Resizable_Array, desired_items: s64, element_si
 
 // Makes room for one more element in `array` when it is full, doubling its capacity (at least 8).
 // A failed allocation fails an assert.
-// Sources: [@code-405, jai/modules/jaison/typed.jai:513], [@code-337, typed.jai:513], [@code-31, modules/jaison/typed.jai:513]
+// Sources: [@tsoding/markut, jai/modules/jaison/typed.jai:513], [@rluba/jaison, typed.jai:513], [@beattiecameron/gltf_parser, modules/jaison/typed.jai:513]
 maybe_grow :: inline (array: *Resizable_Array, element_size: s64) {
     if array.count < array.allocated return;
     capacity := max(cast(s64) 8, array.allocated * 2);
@@ -65,7 +65,7 @@ maybe_grow :: inline (array: *Resizable_Array, element_size: s64) {
 // assert(values.count == 4 && values[0] == 10 && values[3] == 40);
 // array_free(values);
 // ```
-// Sources: [@code-70, src/protocol.jai:83], [@code-108, src/compositor/config.jai:74], [@code-265, 2015/07.jai:88]
+// Sources: [@corruptmemory/jai-wayland, src/protocol.jai:83], [@dinkelspiel/lavender, src/compositor/config.jai:74], [@mimhufford/adventofcode, 2015/07.jai:88]
 array_add :: (array: *[..] $T) -> *T {
     maybe_grow(cast(*Resizable_Array) array, size_of(T));
     result := array.data + array.count;
@@ -84,7 +84,7 @@ array_add :: (array: *[..] $T) -> *T {
 // assert(values.count == 1 && values[0] == 5);
 // array_free(values);
 // ```
-// Sources: [@code-70, src/protocol.jai:83], [@code-108, src/compositor/config.jai:74], [@code-265, 2015/07.jai:88]
+// Sources: [@corruptmemory/jai-wayland, src/protocol.jai:83], [@dinkelspiel/lavender, src/compositor/config.jai:74], [@mimhufford/adventofcode, 2015/07.jai:88]
 array_add :: (array: *[..] $T, item: T) #no_abc {
     maybe_grow(cast(*Resizable_Array) array, size_of(T));
     array.data[array.count] = item;
@@ -99,7 +99,7 @@ array_add :: (array: *[..] $T, item: T) #no_abc {
 // assert(values.count == 3 && values[2] == 3);
 // array_free(values);
 // ```
-// Sources: [@code-70, src/protocol.jai:83], [@code-108, src/compositor/config.jai:74], [@code-265, 2015/07.jai:88]
+// Sources: [@corruptmemory/jai-wayland, src/protocol.jai:83], [@dinkelspiel/lavender, src/compositor/config.jai:74], [@mimhufford/adventofcode, 2015/07.jai:88]
 array_add :: (array: *[..] $T, to_append: ..T) {
     if to_append.count == 0 return;
 
@@ -147,7 +147,7 @@ array_add :: (array: *[..] $T, to_append: ..T) {
 // ```
 //
 // - compare: decides whether two elements are equal. `==` when not given.
-// Sources: [@code-265, 2015/09.jai:41], [@code-140, build.jai:340], [@code-216, code_search.jai:656]
+// Sources: [@mimhufford/adventofcode, 2015/09.jai:41], [@gabrielmfern/forbear, build.jai:340], [@konnortimmons1297/code_searcher, code_search.jai:656]
 array_find :: (array: [] $T, item: T, $compare: (T, T) -> bool = null) -> bool, s64 {
     // A long array of integers, enums or pointers is searched a vector at a time.
     #if !compare && ArrayScan.is_scannable(T) {
@@ -185,7 +185,7 @@ array_find :: (array: [] $T, item: T, $compare: (T, T) -> bool = null) -> bool, 
 // assert(!added && index == 0 && values.count == 2);
 // array_free(values);
 // ```
-// Sources: [@code-265, 2015/07.jai:89], [@code-168, build.jai:65], [@code-414, system.jai:375]
+// Sources: [@mimhufford/adventofcode, 2015/07.jai:89], [@irvingwash/mechjet, build.jai:65], [@weirdbirds/jay_ecs, system.jai:375]
 array_add_if_unique :: (array: *[..] $T, item: T, $compare: (T, T) -> bool = null) -> bool, s64 {
     found, index := array_find(array.*, item, compare);
     if found return false, index;
@@ -212,7 +212,7 @@ array_add_if_unique :: (array: *[..] $T, item: T, $compare: (T, T) -> bool = nul
 // assert(values[1] == 20);
 // assert(array_view(values, 9).count == 0);
 // ```
-// Sources: [@code-341, parse.jai:336], [@code-186, triangle_bounding_volume_hierarchy.jai:74], [@code-444, jai/clipboard.jai:43]
+// Sources: [@rluba/uniform, parse.jai:336], [@jai-toolbox/math, triangle_bounding_volume_hierarchy.jai:74], [@gmoshkin/dotfiles, jai/clipboard.jai:43]
 array_view :: inline (array: [] $T, index: int) -> [] T {
     return array_view(array, index, array.count - index);
 }
@@ -223,7 +223,7 @@ array_view :: inline (array: [] $T, index: int) -> [] T {
 // values := int.[1, 2, 3, 4];
 // assert(array_view(values, 1, 2).count == 2);
 // ```
-// Sources: [@code-341, parse.jai:336], [@code-186, triangle_bounding_volume_hierarchy.jai:74], [@code-444, jai/clipboard.jai:43]
+// Sources: [@rluba/uniform, parse.jai:336], [@jai-toolbox/math, triangle_bounding_volume_hierarchy.jai:74], [@gmoshkin/dotfiles, jai/clipboard.jai:43]
 array_view :: inline (array: [] $T, index: int, count: int) -> [] T {
     assert(index >= 0);
     if index >= array.count return .{};
@@ -244,7 +244,7 @@ array_view :: inline (array: [] $T, index: int, count: int) -> [] T {
 // assert(list.count == 4 && list[2] == 3 && list[3] == 4);
 // array_free(list);
 // ```
-// Sources: [@code-265, 2017/17.jai:10], [@code-341, char_class.jai:131], [@code-184, module.jai:143]
+// Sources: [@mimhufford/adventofcode, 2017/17.jai:10], [@rluba/uniform, char_class.jai:131], [@jai-toolbox/graph, module.jai:143]
 array_insert_at :: (array: *[..] $T, item: T, index: int) {
     assert(index >= 0 && index <= array.count);
     maybe_grow(cast(*Resizable_Array) array, size_of(T));
@@ -271,7 +271,7 @@ array_insert_at :: (array: *[..] $T, item: T, index: int) {
 // assert(values.count == 3 && values[1] == 3 && values[2] == 4);
 // array_free(values);
 // ```
-// Sources: [@code-265, 2016/20.jai:24], [@code-341, char_class.jai:97], [@code-171, main.jai:195]
+// Sources: [@mimhufford/adventofcode, 2016/20.jai:24], [@rluba/uniform, char_class.jai:97], [@irvingwash/pcompa, main.jai:195]
 array_ordered_remove_by_index :: inline (array_pointer: *[] $T, index: s64) {
     assert(index >= 0 && index < array_pointer.count);
     i := index;
@@ -296,7 +296,7 @@ array_ordered_remove_by_index :: inline (array_pointer: *[] $T, index: s64) {
 // assert(values.count == 3 && values[0] == 4 && values[1] == 2);
 // array_free(values);
 // ```
-// Sources: [@code-265, 2017/24.jai:76], [@code-9, main.jai:203], [@code-414, world.jai:192]
+// Sources: [@mimhufford/adventofcode, 2017/24.jai:76], [@aceinetx/jaixpr, main.jai:203], [@weirdbirds/jay_ecs, world.jai:192]
 array_unordered_remove_by_index :: inline (array_pointer: *[] $T, index: s64) {
     assert(index >= 0 && index < array_pointer.count);
     array_pointer.count -= 1;
@@ -315,7 +315,7 @@ array_unordered_remove_by_index :: inline (array_pointer: *[] $T, index: s64) {
 // assert(!array_ordered_remove_by_value(*values, 99));
 // array_free(values);
 // ```
-// Sources: [@code-265, 2020/21.jai:38], [@code-266, 05.jai:22], [@code-154, physics.jai:138]
+// Sources: [@mimhufford/adventofcode, 2020/21.jai:38], [@mimhufford/flipflop, 05.jai:22], [@grouflon/yae-jai, physics.jai:138]
 array_ordered_remove_by_value :: inline (array_pointer: *[] $T, item: T) -> bool {
     found, index := array_find(array_pointer.*, item);
     if found array_ordered_remove_by_index(array_pointer, index);
@@ -341,7 +341,7 @@ array_ordered_remove_by_value :: inline (array_pointer: *[] $T, item: T) -> bool
 //
 // - stop_after_first: removes only the first match.
 // - compare: decides whether two elements are equal. `==` when not given.
-// Sources: [@code-265, 2018/07.jai:17], [@code-56, compiler/modules/netlist_converter.jai:378], [@code-38, modules/Sill/entity.jai:64]
+// Sources: [@mimhufford/adventofcode, 2018/07.jai:17], [@chowdhury-dsp/wdf_compiler, compiler/modules/netlist_converter.jai:378], [@breush/lava-jai, modules/Sill/entity.jai:64]
 array_unordered_remove_by_value :: inline (array: *[] $T, item: T, $stop_after_first := false, $compare: (T, T) -> bool = null) -> s64 {
     removed: s64;
 
@@ -364,7 +364,7 @@ array_unordered_remove_by_value :: inline (array: *[] $T, item: T, $stop_after_f
 // peek_pointer(values).* += 1;
 // assert(values[2] == 10);
 // ```
-// Sources: [@code-360, src/parser.jai:59], [@code-448, ply.jai:182], [@code-116, module.jai:198]
+// Sources: [@sjorsdonkers/toml-jai, src/parser.jai:59], [@lmariscal/jai_ply, ply.jai:182], [@drshapeless/json-parser, module.jai:198]
 peek_pointer :: inline (array: [] $T) -> *T {
     assert(array.count > 0);
     return array.data + array.count - 1;
@@ -378,7 +378,7 @@ peek_pointer :: inline (array: [] $T) -> *T {
 // peek_pointer(values).* = 10;
 // assert(values[2] == 10);
 // ```
-// Sources: [@code-265, 2018/05.jai:11], [@code-176, examples/18/18.3_dynamic_arrays.jai:20], [@code-360, src/lexer.jai:53]
+// Sources: [@mimhufford/adventofcode, 2018/05.jai:11], [@ivo-balbaert/the_way_to_jai, examples/18/18.3_dynamic_arrays.jai:20], [@sjorsdonkers/toml-jai, src/lexer.jai:53]
 peek :: inline (array: [] $T) -> T {
     return peek_pointer(array).*;
 }
@@ -395,7 +395,7 @@ peek :: inline (array: [] $T) -> T {
 // assert(values.count == 1);
 // array_free(values);
 // ```
-// Sources: [@code-265, 2016/24.jai:37], [@code-341, nfa.jai:324], [@code-71, tools/lesson-check/check.jai:434]
+// Sources: [@mimhufford/adventofcode, 2016/24.jai:37], [@rluba/uniform, nfa.jai:324], [@corruptmemory/understanding-graphics-apis, tools/lesson-check/check.jai:434]
 pop :: (array: *[] $T) -> T {
     result := peek(array.*);
     array.count -= 1;
@@ -414,7 +414,7 @@ pop :: (array: *[] $T) -> T {
 // assert(values.count == 0 && values.allocated == capacity);
 // array_free(values);
 // ```
-// Sources: [@code-265, 2017/12.jai:25], [@code-22, midi.jai:387], [@code-414, entity.jai:401]
+// Sources: [@mimhufford/adventofcode, 2017/12.jai:25], [@arjenwitteveen/jai-midi, midi.jai:387], [@weirdbirds/jay_ecs, entity.jai:401]
 array_reset_keeping_memory :: inline (array: *[..] $T) {
     array.count = 0;
 }
@@ -432,7 +432,7 @@ array_reset_keeping_memory :: inline (array: *[..] $T) {
 // array_free(values);
 // values = type_of(values).{};
 // ```
-// Sources: [@code-108, src/compositor/layout.jai:151], [@code-265, 2016/11.jai:175], [@code-158, examples/cache_acceptance.jai:81]
+// Sources: [@dinkelspiel/lavender, src/compositor/layout.jai:151], [@mimhufford/adventofcode, 2016/11.jai:175], [@gufnz/jaimodules-jai_parser, examples/cache_acceptance.jai:81]
 array_free :: inline (array: [] $T) {
     free(array.data);
 }
@@ -444,7 +444,7 @@ array_free :: inline (array: [] $T) {
 // array_add(*values, 1);
 // array_free(values);
 // ```
-// Sources: [@code-108, src/compositor/layout.jai:151], [@code-265, 2016/11.jai:175], [@code-158, examples/cache_acceptance.jai:81]
+// Sources: [@dinkelspiel/lavender, src/compositor/layout.jai:151], [@mimhufford/adventofcode, 2016/11.jai:175], [@gufnz/jaimodules-jai_parser, examples/cache_acceptance.jai:81]
 array_free :: (array: [..] $T) {
     if array.allocator.proc allocator_call(array.allocator, .FREE, 0, array.allocated * size_of(T), array.data);
     else free(array.data);
@@ -460,7 +460,7 @@ array_free :: (array: [..] $T) {
 // array_reset(*values);
 // assert(values.count == 0 && values.data == null);
 // ```
-// Sources: [@code-265, 2016/11.jai:118], [@code-216, code_search.jai:39], [@code-145, module.jai:98]
+// Sources: [@mimhufford/adventofcode, 2016/11.jai:118], [@konnortimmons1297/code_searcher, code_search.jai:39], [@gorevojd/my-jai-blob, module.jai:98]
 array_reset :: (array: *[] $T) {
     array_free(array.*);
     array.* = .{};
@@ -474,7 +474,7 @@ array_reset :: (array: *[] $T) {
 // array_reset(*values);
 // assert(values.count == 0);
 // ```
-// Sources: [@code-265, 2016/11.jai:118], [@code-216, code_search.jai:39], [@code-145, module.jai:98]
+// Sources: [@mimhufford/adventofcode, 2016/11.jai:118], [@konnortimmons1297/code_searcher, code_search.jai:39], [@gorevojd/my-jai-blob, module.jai:98]
 array_reset :: (array: *[..] $T) {
     array_free(array.*);
     array.* = type_of(array.*).{};
@@ -499,7 +499,7 @@ array_reset :: (array: *[..] $T) {
 //
 // - initialize: set to `false` to leave new elements as the allocator returned them instead of setting
 //   them to their defaults.
-// Sources: [@code-265, 2021/05.jai:7], [@code-341, parse.jai:689], [@code-284, main.jai:32]
+// Sources: [@mimhufford/adventofcode, 2021/05.jai:7], [@rluba/uniform, parse.jai:689], [@ninadsachania/elementary-cellular-automaton, main.jai:32]
 array_resize :: (array: *[..] $T, new_count: s64, $initialize := true) {
     assert(new_count >= 0);
     array_reserve(array, new_count);
@@ -517,7 +517,7 @@ array_resize :: (array: *[..] $T, new_count: s64, $initialize := true) {
 // assert(view.count == 3 && view[0] == 0);
 // array_resize(*view, 0);
 // ```
-// Sources: [@code-265, 2021/05.jai:7], [@code-341, parse.jai:689], [@code-284, main.jai:32]
+// Sources: [@mimhufford/adventofcode, 2021/05.jai:7], [@rluba/uniform, parse.jai:689], [@ninadsachania/elementary-cellular-automaton, main.jai:32]
 array_resize :: (array: *[] $T, new_count: s64, $initialize := true) {
     assert(new_count >= 0 && new_count <= 0x7fffffffffffffff / max(cast(s64) 1, size_of(T)));
 
@@ -537,7 +537,7 @@ array_resize :: (array: *[] $T, new_count: s64, $initialize := true) {
 
 // Sets `data.allocator` to the context allocator, or the default allocator when the context has
 // none, so later growth and frees use it.
-// Sources: [@code-342, module.jai:54], [@code-145, module.jai:29], [@code-340, module.jai:11]
+// Sources: [@rluba/wait_group, module.jai:54], [@gorevojd/my-jai-blob, module.jai:29], [@rluba/tidy, module.jai:11]
 remember_allocators :: (data: *$T) {
     data.allocator = ifx context.allocator.proc then context.allocator else context.default_allocator;
 }
@@ -554,7 +554,7 @@ remember_allocators :: (data: *$T) {
 // array_add(*grown, 4);
 // assert(grown.count == 4);
 // ```
-// Sources: [@code-346, src/game/entities/debug_entity.jai:24], [@code-356, array.jai:5], [@code-358, module.jai:858]
+// Sources: [@rydawge/jaivox, src/game/entities/debug_entity.jai:24], [@shimusa/jai-tools, array.jai:5], [@sjbarras/gltf_parser, module.jai:858]
 resizable :: (a: [] $T, set_allocators := true) -> [..] T {
     result: [..] T = ---;
     result.data = a.data;
@@ -584,7 +584,7 @@ resizable :: (a: [] $T, set_allocators := true) -> [..] T {
 // assert(list.count == 3 && list[2] == 3);
 // array_free(list);
 // ```
-// Sources: [@code-265, 2025/10.jai:79], [@code-341, program.jai:680], [@code-443, exercises/shared/generator/canonical_data.jai:87]
+// Sources: [@mimhufford/adventofcode, 2025/10.jai:79], [@rluba/uniform, program.jai:680], [@exercism/jai, exercises/shared/generator/canonical_data.jai:87]
 array_copy :: (array: [] $T) -> [] T {
     result: [] T = .{ array.count, cast(*T) alloc(array.count * size_of(T)) };
     assert(result.data != null || result.count == 0);
@@ -600,7 +600,7 @@ array_copy :: (array: [] $T) -> [] T {
 // assert(list.count == 2 && list[1] == 5);
 // array_free(list);
 // ```
-// Sources: [@code-265, 2025/10.jai:79], [@code-341, program.jai:680], [@code-443, exercises/shared/generator/canonical_data.jai:87]
+// Sources: [@mimhufford/adventofcode, 2025/10.jai:79], [@rluba/uniform, program.jai:680], [@exercism/jai, exercises/shared/generator/canonical_data.jai:87]
 array_copy :: (dest: *[..] $T, source: [] T) {
     array_resize(dest, source.count, false);
     copy_array_elements(dest.data, source);

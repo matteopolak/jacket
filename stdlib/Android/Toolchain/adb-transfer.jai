@@ -2,7 +2,7 @@
 //
 // `only_update_newer_files` passes `--sync`, and `dry_run` passes `-n`. A compression algorithm, or
 // `disable_compression`, but not both, can be chosen; combining them fails an assertion.
-// Sources: [@code-372, test/build_android.jai:212]
+// Sources: [@spanzeri/jai-slang-bindings, test/build_android.jai:212]
 adb_push :: (local_source: string, remote_destination: string, only_update_newer_files := false, dry_run := false, compression_algorithm := Adb_Compression_Algorithm.UNSPECIFIED, disable_compression := false) -> bool {
     arguments: [..] string;
 

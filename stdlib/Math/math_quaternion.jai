@@ -37,7 +37,7 @@ operator * :: (a: Quaternion, b: Quaternion) -> Quaternion {
 // assert(dot_product(xyz(1, 2, 3), xyz(4, 5, 6)) == 32);
 // assert(dot(xy(1, 0), xy(0, 1)) == 0);
 // ```
-// Sources: [@code-202, src/gfx/camera3d.jai:20], [@code-48, main.jai:351], [@code-400, math/vector.jai:22]
+// Sources: [@jdiaz97/bombjai, src/gfx/camera3d.jai:20], [@carterhall/ender, main.jai:351], [@tracemyers/ack, math/vector.jai:22]
 dot_product :: (a: Quaternion, b: Quaternion) -> float {
     return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
 } @UseResult
@@ -50,7 +50,7 @@ dot_product :: (a: Quaternion, b: Quaternion) -> float {
 // assert(length(xyz(0, 0, 0)) == 0);
 // assert(isinf(length(xy(FLOAT32_INFINITY, 1))));
 // ```
-// Sources: [@code-186, module.jai:545], [@code-321, src/main.jai:25], [@code-255, language.jai:604]
+// Sources: [@jai-toolbox/math, module.jai:545], [@qiekn/jai-software-raytracer, src/main.jai:25], [@markrebane/learn-jai-docs, language.jai:604]
 length :: (a: Quaternion) -> float {
     return length(xyzw(a.x, a.y, a.z, a.w));
 } @UseResult
@@ -69,7 +69,7 @@ length :: (a: Quaternion) -> float {
 // normalize_or_identity(*z);
 // assert(z == Quaternion.{});
 // ```
-// Sources: [@code-48, main.jai:227], [@code-170, modules/More_Math/module.jai:37], [@code-5, engine/ui/widgets.jai:117]
+// Sources: [@carterhall/ender, main.jai:227], [@irvingwash/metal, modules/More_Math/module.jai:37], [@4iwen/voxerra, engine/ui/widgets.jai:117]
 normalize_or_identity :: (using q: *Quaternion) -> float {
     wide := length_wide(q.*);
     n := cast(float) wide;
@@ -89,7 +89,7 @@ normalize_or_identity :: (using q: *Quaternion) -> float {
 // assert(lerp(10.0, 20.0, 2.0) == 30);
 // assert(lerp(xyz(0, 0, 0), xyz(2, 4, 6), 0.5) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-4, main.jai:32], [@code-186, module.jai:28], [@code-22, examples/keys.jai:166]
+// Sources: [@4iwen/raytracing, main.jai:32], [@jai-toolbox/math, module.jai:28], [@arjenwitteveen/jai-midi, examples/keys.jai:166]
 lerp :: (a: Quaternion, b: Quaternion, t: float) -> Quaternion {
     return .{ lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t), lerp(a.w, b.w, t) };
 } @UseResult
@@ -110,7 +110,7 @@ lerp :: (a: Quaternion, b: Quaternion, t: float) -> Quaternion {
 // assert(abs(length(m) - 1) < 0.0001);
 // assert(nlerp(a, b, 0) == a);
 // ```
-// Sources: [@code-400, math/orientation.jai:303], [@code-37, src/game/game.jai:53], [@code-401, modules/Red_Mango_Core/math.jai:475]
+// Sources: [@tracemyers/ack, math/orientation.jai:303], [@bqwstt/cutengine, src/game/game.jai:53], [@tracemyers/big-mango, modules/Red_Mango_Core/math.jai:475]
 nlerp :: inline (p0: Quaternion, p1: Quaternion, fraction: float) -> Quaternion {
     q := lerp(p0, p1, fraction);
     normalize_or_identity(*q);
@@ -134,7 +134,7 @@ nlerp :: inline (p0: Quaternion, p1: Quaternion, fraction: float) -> Quaternion 
 // _, _, _, angle := get_axis_and_angle(half);
 // assert(abs(angle - PI64 / 4) < 0.0001);
 // ```
-// Sources: [@code-170, source/animation.jai:150], [@code-400, math/orientation.jai:305], [@code-401, modules/Red_Mango_Core/math.jai:477]
+// Sources: [@irvingwash/metal, source/animation.jai:150], [@tracemyers/ack, math/orientation.jai:305], [@tracemyers/big-mango, modules/Red_Mango_Core/math.jai:477]
 slerp :: (start: Quaternion, end: Quaternion, t: float) -> Quaternion {
     d := dot_product(start, end);
     e := end;
@@ -172,7 +172,7 @@ slerp :: (start: Quaternion, end: Quaternion, t: float) -> Quaternion {
 // set_from_axis_and_angle(*q, 1, 0, 0, 0);
 // assert(q == Quaternion.{});
 // ```
-// Sources: [@code-48, main.jai:223], [@code-26, physics.jai:262], [@code-15, src/main.jai:53]
+// Sources: [@carterhall/ender, main.jai:223], [@autols/autolib, physics.jai:262], [@alecgoncharow/tinyrenderer-jai, src/main.jai:53]
 set_from_axis_and_angle :: (using q: *Quaternion, v: Vector3, theta: float) {
     s := sin(theta / 2);
 
@@ -199,7 +199,7 @@ set_from_axis_and_angle :: (using q: *Quaternion, v: Vector3, theta: float) {
 // set_from_axis_and_angle(*q, 1, 0, 0, 0);
 // assert(q == Quaternion.{});
 // ```
-// Sources: [@code-48, main.jai:223], [@code-26, physics.jai:262], [@code-15, src/main.jai:53]
+// Sources: [@carterhall/ender, main.jai:223], [@autols/autolib, physics.jai:262], [@alecgoncharow/tinyrenderer-jai, src/main.jai:53]
 set_from_axis_and_angle :: inline (q: *Quaternion, x: float, y: float, z: float, theta: float) {
     set_from_axis_and_angle(q, .{ x, y, z }, theta);
 }
@@ -217,7 +217,7 @@ set_from_axis_and_angle :: inline (q: *Quaternion, x: float, y: float, z: float,
 // x, y, z, theta := get_axis_and_angle(q);
 // assert(abs(y - 1) < 0.0001 && abs(x) < 0.0001 && abs(z) < 0.0001 && abs(theta - 1) < 0.0001);
 // ```
-// Sources: [@code-26, physics.jai:610], [@code-269, utils/stress.jai:2838]
+// Sources: [@autols/autolib, physics.jai:610], [@mintoya/open-jai, utils/stress.jai:2838]
 get_axis_and_angle :: (using q: Quaternion) -> x: float64, y: float64, z: float64, theta: float64 {
     s := sqrt(cast(float64) (q.x * q.x + q.y * q.y + q.z * q.z));
     if s == 0 return 1, 0, 0, 0;
@@ -236,7 +236,7 @@ get_axis_and_angle :: (using q: Quaternion) -> x: float64, y: float64, z: float6
 // p := q * conjugate(q);
 // assert(abs(p.w - 1) < 0.0001 && abs(p.z) < 0.0001);
 // ```
-// Sources: [@code-400, entity/component.jai:199], [@code-38, modules/Chamber/linear-algebra/mat.jai:97], [@code-110, src/math/math.jai:97]
+// Sources: [@tracemyers/ack, entity/component.jai:199], [@breush/lava-jai, modules/Chamber/linear-algebra/mat.jai:97], [@dirthutgames/emberborn-voxel, src/math/math.jai:97]
 conjugate :: (using q: Quaternion) -> Quaternion {
     return .{ -x, -y, -z, w };
 }
@@ -256,7 +256,7 @@ conjugate :: (using q: Quaternion) -> Quaternion {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@code-48, main.jai:241], [@code-107, examples/render_to_texture.jai:183], [@code-219, examples/render_to_texture.jai:183]
+// Sources: [@carterhall/ender, main.jai:241], [@dgrisham/jai-simp, examples/render_to_texture.jai:183], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
 rotate :: (v: Vector3, q: Quaternion) -> Vector3 {
     u := q.xyz;
     t := 2 * cross(u, v);
@@ -278,7 +278,7 @@ rotate :: (v: Vector3, q: Quaternion) -> Vector3 {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@code-48, main.jai:241], [@code-107, examples/render_to_texture.jai:183], [@code-219, examples/render_to_texture.jai:183]
+// Sources: [@carterhall/ender, main.jai:241], [@dgrisham/jai-simp, examples/render_to_texture.jai:183], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
 rotate :: (v: *Vector3, q: Quaternion) {
     v.* = rotate(v.*, q);
 }
@@ -298,7 +298,7 @@ rotate :: (v: *Vector3, q: Quaternion) {
 // v := m * xyz(1, 0, 0);
 // assert(abs(v.x) < 0.0001 && abs(v.y - 1) < 0.0001);
 // ```
-// Sources: [@code-431, examples/screenshot/camera.jai:38], [@code-33, source/scene.jai:717]
+// Sources: [@yasinkaraaslan/gaco, examples/screenshot/camera.jai:38], [@bhattaraiashish/pixl, source/scene.jai:717]
 set_rotation :: (using m: *$T/interface AnyMatrix3, q: Quaternion) {
     x := q.x;
     y := q.y;
@@ -330,7 +330,7 @@ set_rotation :: (using m: *$T/interface AnyMatrix3, q: Quaternion) {
 // assert(m._44 == 1 && m._14 == 0);
 // assert(abs((m * xyzw(1, 0, 0, 1)).y - 1) < 0.0001);
 // ```
-// Sources: [@code-388, asset_details.jai:130], [@code-48, main.jai:244], [@code-31, module.jai:1461]
+// Sources: [@superjustin5000/tools_jai, asset_details.jai:130], [@carterhall/ender, main.jai:244], [@beattiecameron/gltf_parser, module.jai:1461]
 rotation_matrix :: ($T: Type, q: Quaternion) -> T {
     m := identity_of(T);
     set_rotation(*m, q);
@@ -350,7 +350,7 @@ rotation_matrix :: ($T: Type, q: Quaternion) -> T {
 // back := get_rotation(rotation_matrix(Matrix3, q));
 // assert(abs(dot_product(q, back)) > 0.9999);
 // ```
-// Sources: [@code-170, modules/More_Math/module.jai:226], [@code-38, modules/Chamber/linear-algebra/mat.jai:51], [@code-5, engine/math/transform.jai:90]
+// Sources: [@irvingwash/metal, modules/More_Math/module.jai:226], [@breush/lava-jai, modules/Chamber/linear-algebra/mat.jai:51], [@4iwen/voxerra, engine/math/transform.jai:90]
 get_rotation :: (using m: $T/interface AnyMatrix3) -> Quaternion {
     q: Quaternion;
     tr := _11 + _22 + _33;
@@ -399,7 +399,7 @@ get_rotation :: (using m: $T/interface AnyMatrix3) -> Quaternion {
 // assert(abs(dot(y, z)) < 0.0001 && abs(dot(y, xyz(1, 0, 0))) < 0.0001);
 // assert(abs(length(y) - 1) < 0.0001 && abs(length(z) - 1) < 0.0001);
 // ```
-// Sources: [@code-183, module.jai:744]
+// Sources: [@jai-toolbox/geometry, module.jai:744]
 make_an_orthonormal_basis :: (x_axis: Vector3) -> (y_axis: Vector3, z_axis: Vector3) {
     approximate := Vector3.{ 0, 0, 1 };
     NEARLY_ALONG_Z :: 0.9;
@@ -422,7 +422,7 @@ make_an_orthonormal_basis :: (x_axis: Vector3) -> (y_axis: Vector3, z_axis: Vect
 // assert(abs(dot(y, z)) < 0.0001 && abs(dot(y, xyz(1, 0, 0))) < 0.0001);
 // assert(abs(length(y) - 1) < 0.0001 && abs(length(z) - 1) < 0.0001);
 // ```
-// Sources: [@code-183, module.jai:744]
+// Sources: [@jai-toolbox/geometry, module.jai:744]
 make_an_orthonormal_basis :: (x_axis: Vector3, approximate_axis: Vector3) -> (y_axis: Vector3, z_axis: Vector3) {
     x := unit_vector(x_axis);
     z := unit_vector(cross(x, approximate_axis));

@@ -3,7 +3,7 @@
 // - dpi_aware: declares per-monitor DPI awareness; when false the program is declared DPI unaware.
 // - require_administrator: asks Windows to run the program elevated instead of as the invoking user.
 // - use_segment_heap: opts in to the segment heap.
-// Sources: [@code-85, build.jai:111], [@code-53, build.jai:90], [@code-211, first.jai:74]
+// Sources: [@davidcolson/photon, build.jai:111], [@cbouwense/xcom-clone, build.jai:90], [@kevinw/jai-shooter, first.jai:74]
 Manifest_Options :: struct {
     dpi_aware := true;
     require_administrator := false;

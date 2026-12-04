@@ -23,7 +23,7 @@ Table_String :: #type,isa string;
 
 // The kind of a token. A one-byte punctuation token such as `+` has its character code as its type
 // (`cast(Token_Type) #char "+"`); every other kind is a named member from 256 up.
-// Sources: [@code-83, main.jai:76], [@code-248, modules/TM_JSON.jai:475], [@code-254, server/src/lang/index.jai:49]
+// Sources: [@daseinphaos/jai-outliner, main.jai:76], [@lunatoid/rematch, modules/TM_JSON.jai:475], [@mariuzm/jai-lsp-scratch, server/src/lang/index.jai:49]
 Token_Type :: enum u32 {
     IDENT :: 256;
     NUMBER;
@@ -98,7 +98,7 @@ Token_Type :: enum u32 {
 }
 
 // What kind of escape sequence [get_hex_digit] is reading, which selects its error message.
-// Sources: [@code-248, modules/TM_JSON.jai:656], [@code-84, modules/TM_JSON.jai:656]
+// Sources: [@lunatoid/rematch, modules/TM_JSON.jai:656], [@daseinphaos/rematch, modules/TM_JSON.jai:656]
 Hex_Digit_Type :: enum u8 {
     ASCII_8_BIT :: 0;
     UNICODE_16;
@@ -106,7 +106,7 @@ Hex_Digit_Type :: enum u8 {
 }
 
 // Properties of a `NUMBER` or `STRING` token's value.
-// Sources: [@code-83, main.jai:78], [@code-248, modules/TM_JSON.jai:614]
+// Sources: [@daseinphaos/jai-outliner, main.jai:78], [@lunatoid/rematch, modules/TM_JSON.jai:614]
 Literal_Flags :: enum_flags u32 {
     // A string written with `#string`.
     HERE_STRING;
@@ -130,7 +130,7 @@ Literal_Flags :: enum_flags u32 {
 
 // One token, with its place in the text: `l0`, `c0` is where it starts and `l1`, `c1` just after where it ends, counted
 // from line 1 and column 1.
-// Sources: [@code-83, main.jai:76], [@code-248, modules/TM_JSON.jai:477], [@code-158, examples/layout_test.jai:17]
+// Sources: [@daseinphaos/jai-outliner, main.jai:76], [@lunatoid/rematch, modules/TM_JSON.jai:477], [@gufnz/jaimodules-jai_parser, examples/layout_test.jai:17]
 Token :: struct {
     type: Token_Type;
     value_flags: Literal_Flags;
@@ -158,7 +158,7 @@ Token :: struct {
 
 // The state of a lexer: the text, the position in it, and a ring of tokens already read. Make one with `lexer: Lexer;`
 // and give it text with [set_input_from_string].
-// Sources: [@code-83, main.jai:66], [@code-248, modules/TM_JSON.jai:431], [@code-425, src/editor/lang_jai.jai:35]
+// Sources: [@daseinphaos/jai-outliner, main.jai:66], [@lunatoid/rematch, modules/TM_JSON.jai:431], [@yanchith/editor, src/editor/lang_jai.jai:35]
 Lexer :: struct {
     input: string;
     should_free_input: bool;

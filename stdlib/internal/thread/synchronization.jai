@@ -12,7 +12,7 @@
 //
 // - desired_name: a label for the mutex. Only kept in builds with `DEBUG` set.
 // - desired_order: a rank for the mutex. Only kept in builds with `DEBUG` set; nothing acts on it yet. -1 for none.
-// Sources: [@code-265, 2017/14.jai:17], [@code-342, module.jai:72], [@code-216, code_search.jai:461]
+// Sources: [@mimhufford/adventofcode, 2017/14.jai:17], [@rluba/wait_group, module.jai:72], [@konnortimmons1297/code_searcher, code_search.jai:461]
 init :: (using m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
     attr: Posix_Api.pthread_mutexattr_t;
 
@@ -48,7 +48,7 @@ init :: (using m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
 }
 
 // Releases the resources of a mutex. It must be unlocked.
-// Sources: [@code-22, queue.jai:19], [@code-278, projects/jai/performance-aware/main.jai:78], [@code-158, examples/service_worker_test.jai:125]
+// Sources: [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78], [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125]
 destroy :: (using m: *Mutex) {
     result := Posix_Api.pthread_mutex_destroy(*csection);
     if !sdk_ok(result, "pthread mutex destruction failed") return;
@@ -65,14 +65,14 @@ destroy :: (using m: *Mutex) {
 // lock(*mutex);
 // defer unlock(*mutex);
 // ```
-// Sources: [@code-342, module.jai:287], [@code-216, code_search.jai:38], [@code-149, module.jai:74]
+// Sources: [@rluba/wait_group, module.jai:287], [@konnortimmons1297/code_searcher, code_search.jai:38], [@gorevojd/my-jai-name, module.jai:74]
 lock :: (using m: *Mutex) {
     result := Posix_Api.pthread_mutex_lock(*csection);
     sdk_ok(result, "pthread mutex lock failed");
 } @Locks
 
 // Gives the mutex back. Call it from the thread that locked it.
-// Sources: [@code-342, module.jai:288], [@code-216, code_search.jai:40], [@code-149, module.jai:75]
+// Sources: [@rluba/wait_group, module.jai:288], [@konnortimmons1297/code_searcher, code_search.jai:40], [@gorevojd/my-jai-name, module.jai:75]
 unlock :: (using m: *Mutex) {
     result := Posix_Api.pthread_mutex_unlock(*csection);
     sdk_ok(result, "pthread mutex unlock failed");
@@ -87,7 +87,7 @@ unlock :: (using m: *Mutex) {
 // ```
 //
 // - desired_name: a label for the condition variable. Only kept in builds with `DEBUG` set.
-// Sources: [@code-265, 2017/14.jai:17], [@code-342, module.jai:72], [@code-216, code_search.jai:461]
+// Sources: [@mimhufford/adventofcode, 2017/14.jai:17], [@rluba/wait_group, module.jai:72], [@konnortimmons1297/code_searcher, code_search.jai:461]
 init :: (using cv: *Condition_Variable, desired_name := "") {
     result := Posix_Api.pthread_cond_init(*condition_variable, null);
     if !sdk_ok(result, "pthread condition initialization failed") return;
@@ -99,7 +99,7 @@ init :: (using cv: *Condition_Variable, desired_name := "") {
 }
 
 // Releases the resources of a condition variable. No thread may be waiting on it.
-// Sources: [@code-22, queue.jai:19], [@code-278, projects/jai/performance-aware/main.jai:78], [@code-158, examples/service_worker_test.jai:125]
+// Sources: [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78], [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125]
 destroy :: (using cv: *Condition_Variable) {
     result := Posix_Api.pthread_cond_destroy(*condition_variable);
     if !sdk_ok(result, "pthread condition destruction failed") return;
@@ -120,7 +120,7 @@ csection_unlock :: (csection: *Per_OS_Critical_Section_Type) #expand {
 
 // Waits on a raw operating-system condition variable, giving up after `wait_time_ms` (never, when negative). Prefer
 // `wait`.
-// Sources: [@code-158, service/worker.jai:169]
+// Sources: [@gufnz/jaimodules-jai_parser, service/worker.jai:169]
 cvariable_wait :: (condition_variable: *Per_OS_Condition_Variable_Type, csection: *Per_OS_Critical_Section_Type, wait_time_ms: s32 = -1) {
     result: s32;
     if wait_time_ms < 0 result = Posix_Api.pthread_cond_wait(condition_variable, csection);
@@ -180,19 +180,19 @@ cvariable_wake_all :: (condition_variable: *Per_OS_Condition_Variable_Type) {
 // ```
 //
 // - m: the mutex the caller holds. It is released while waiting and held again when `wait` returns.
-// Sources: [@code-245, src/framework/db/database.jai:545], [@code-69, modules/channel/channel.jai:51], [@code-36, barrier.jai:76]
+// Sources: [@lucasmeijer/once-campfire-jai, src/framework/db/database.jai:545], [@corruptmemory/jai-http, modules/channel/channel.jai:51], [@blanktiger/thread_context, barrier.jai:76]
 wait :: (c: *Condition_Variable, m: *Mutex) {
     cvariable_wait(*c.condition_variable, *m.csection);
 }
 
 // Wakes one thread waiting on `c`, if any. Change the shared state under the mutex first; see `wait` for an example.
-// Sources: [@code-245, src/app/campfire/jobs.jai:77], [@code-408, modules/Looger/module.jai:119], [@code-69, modules/channel/channel.jai:46]
+// Sources: [@lucasmeijer/once-campfire-jai, src/app/campfire/jobs.jai:77], [@valignatev/hitboxer, modules/Looger/module.jai:119], [@corruptmemory/jai-http, modules/channel/channel.jai:46]
 wake :: (c: *Condition_Variable) {
     cvariable_wake(*c.condition_variable);
 }
 
 // Wakes every thread waiting on `c`.
-// Sources: [@code-158, service/coordinator.jai:733], [@code-69, modules/channel/channel.jai:40], [@code-36, barrier.jai:73]
+// Sources: [@gufnz/jaimodules-jai_parser, service/coordinator.jai:733], [@corruptmemory/jai-http, modules/channel/channel.jai:40], [@blanktiger/thread_context, barrier.jai:73]
 wake_all :: (c: *Condition_Variable) {
     cvariable_wake_all(*c.condition_variable);
 }
@@ -208,13 +208,13 @@ wake_all :: (c: *Condition_Variable) {
 // ```
 //
 // - initial_value: how many `wait_for` calls succeed before anyone calls `signal`.
-// Sources: [@code-265, 2017/14.jai:17], [@code-342, module.jai:72], [@code-216, code_search.jai:461]
+// Sources: [@mimhufford/adventofcode, 2017/14.jai:17], [@rluba/wait_group, module.jai:72], [@konnortimmons1297/code_searcher, code_search.jai:461]
 init :: (s: *Semaphore, initial_value: s32 = 0) {
     initialize_semaphore(s, initial_value);
 }
 
 // Releases the resources of a semaphore.
-// Sources: [@code-22, queue.jai:19], [@code-278, projects/jai/performance-aware/main.jai:78], [@code-158, examples/service_worker_test.jai:125]
+// Sources: [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78], [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125]
 destroy :: (s: *Semaphore) {
     destroy_semaphore(s);
 }
@@ -228,7 +228,7 @@ destroy :: (s: *Semaphore) {
 // signal(*semaphore);
 // assert(wait_for(*semaphore, 0) == .SUCCESS);
 // ```
-// Sources: [@code-22, platforms/linux.jai:364], [@code-224, module.jai:231], [@code-406, voronoi.jai:377]
+// Sources: [@arjenwitteveen/jai-midi, platforms/linux.jai:364], [@kujukuju/jaiparallel, module.jai:231], [@tsoding/voronoi-browser, voronoi.jai:377]
 signal :: (s: *Semaphore) {
     signal_semaphore(s);
 }
@@ -252,7 +252,7 @@ signal_semaphore :: (s: *Semaphore) -> bool {
 // ```
 //
 // - milliseconds: how long to wait at most. 0 only tries; -1 waits as long as it takes.
-// Sources: [@code-22, platforms/linux.jai:126], [@code-224, module.jai:216], [@code-406, voronoi.jai:189]
+// Sources: [@arjenwitteveen/jai-midi, platforms/linux.jai:126], [@kujukuju/jaiparallel, module.jai:216], [@tsoding/voronoi-browser, voronoi.jai:189]
 wait_for :: (s: *Semaphore, milliseconds: s32 = -1) -> Wait_For_Result #no_context {
     #if OS == .MACOS {
         deadline: s64;

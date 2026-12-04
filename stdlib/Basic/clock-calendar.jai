@@ -1,6 +1,6 @@
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WASM {
     // Converts a C `timespec` to an `Apollo_Time`.
-    // Sources: [@code-444, jai/modules/Process_Info/macos.jai:230]
+    // Sources: [@gmoshkin/dotfiles, jai/modules/Process_Info/macos.jai:230]
     timespec_to_apollo :: (ts: Clock_Native.timespec) -> Apollo_Time {
         if ts.tv_nsec < 0 || ts.tv_nsec >= 1000000000 return APOLLO_TIME_INVALID;
         duration := add_clock_words(seconds_to_apollo(ts.tv_sec), nanoseconds_to_apollo(ts.tv_nsec));
@@ -46,7 +46,7 @@
     // now := current_time_consensus();
     // assert(compare_apollo_times(now, APOLLO_TIME_INVALID) != 0);
     // ```
-    // Sources: [@code-321, src/utils.jai:9], [@code-188, src/main.jai:160], [@code-176, examples/06/6B/6B.1_Apollo_time.jai:5]
+    // Sources: [@qiekn/jai-software-raytracer, src/utils.jai:9], [@jai-toolbox/mwe_periodic_loop, src/main.jai:160], [@ivo-balbaert/the_way_to_jai, examples/06/6B/6B.1_Apollo_time.jai:5]
     current_time_consensus :: () -> Apollo_Time {
         value: Clock_Native.timespec;
         status := Clock_Native.clock_gettime(cast(Clock_Native.clockid_t) Clock_Native.CLOCK_REALTIME, *value);
@@ -67,7 +67,7 @@
     // stop := current_time_monotonic();
     // assert(compare_apollo_times(stop, start) >= 0);
     // ```
-    // Sources: [@code-265, 2015/2015.jai:8], [@code-216, code_search.jai:556], [@code-290, main.jai:62]
+    // Sources: [@mimhufford/adventofcode, 2015/2015.jai:8], [@konnortimmons1297/code_searcher, code_search.jai:556], [@notstrahinja/win9x-keygen, main.jai:62]
     current_time_monotonic :: () -> Apollo_Time {
         value: Clock_Native.timespec;
         status := Clock_Native.clock_gettime(cast(Clock_Native.clockid_t) Clock_Native.CLOCK_MONOTONIC, *value);
@@ -88,7 +88,7 @@
     // ```
     //
     // - time_zone: `.UTC`, or `.LOCAL` for the computer's own time zone.
-    // Sources: [@code-335, module.jai:413], [@code-321, src/utils.jai:9], [@code-188, src/main.jai:160]
+    // Sources: [@rluba/jai-postgres, module.jai:413], [@qiekn/jai-software-raytracer, src/utils.jai:9], [@jai-toolbox/mwe_periodic_loop, src/main.jai:160]
     to_calendar :: (at: Apollo_Time, time_zone := Time_Zone.UTC) -> Calendar_Time {
         TM_YEAR_BASE :: 1900;
 
@@ -122,7 +122,7 @@
     // back := calendar_to_apollo(ct);
     // assert(to_seconds(back) == 1000000);
     // ```
-    // Sources: [@code-334, module.jai:94], [@code-119, habit-tracker.jai:83], [@code-67, src/main.jai:225]
+    // Sources: [@rluba/jai-date, module.jai:94], [@dsvdiniz/habit-tracker, habit-tracker.jai:83], [@cooldove/jl, src/main.jai:225]
     calendar_to_apollo :: (ct: Calendar_Time) -> Apollo_Time {
         TM_YEAR_BASE :: 1900;
 

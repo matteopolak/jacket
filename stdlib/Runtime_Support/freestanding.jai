@@ -10,13 +10,13 @@ write_string_unsynchronized :: (s: string, to_standard_error := false) #no_conte
 
 // Passes `s` to the console hook, or drops it when there is none. There are no threads, so
 // there is no lock to take.
-// Sources: [@code-136, repro_full.jai:74], [@code-292, main.jai:14], [@code-444, jai/clipboard.jai:53]
+// Sources: [@frading/jai-2-029-nan-handling, repro_full.jai:74], [@nulldonut/mewip, main.jai:14], [@gmoshkin/dotfiles, jai/clipboard.jai:53]
 write_string :: (s: string, to_standard_error := false) #no_context #compiler {
     write_string_unsynchronized(s, to_standard_error);
 }
 
 // Writes each string as [write_string] does.
-// Sources: [@code-339, module.jai:64], [@code-176, examples/05/5.8_write.jai:3], [@code-352, examples/main.jai:52]
+// Sources: [@rluba/stubborn, module.jai:64], [@ivo-balbaert/the_way_to_jai, examples/05/5.8_write.jai:3], [@segcore/jai-lua, examples/main.jai:52]
 write_strings :: (strings: ..string, to_standard_error := false) #no_context #compiler {
     for s: strings write_string_unsynchronized(s, to_standard_error);
 }
@@ -34,7 +34,7 @@ runtime_support_assertion_failed :: (loc: Source_Code_Location, message: string)
 } @Cold
 
 // Executes a trap instruction.
-// Sources: [@code-427, Walloc.jai:619], [@code-59, main.jai:475], [@code-205, source/util.jai:78]
+// Sources: [@yanchith/jai-walloc, Walloc.jai:619], [@clorl/chai-8, main.jai:475], [@judah-caruso/jai-hot-reload, source/util.jai:78]
 debug_break :: () #no_context {
     trap();
 }
@@ -46,7 +46,7 @@ compile_time_debug_break :: () #compiler #no_context {
 
 // The default allocator of a target with no heap. A board that has memory sets its own allocator
 // in the context.
-// Sources: [@code-448, ply.jai:36]
+// Sources: [@lmariscal/jai_ply, ply.jai:36]
 runtime_support_default_allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .ALLOCATE || mode == .RESIZE {
         Hooks.panic("allocation with no heap: the board must set context.allocator");

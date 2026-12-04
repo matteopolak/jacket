@@ -11,7 +11,7 @@
 // assert(random_get(*state) == 0x75830bbd);
 // assert(random_get(*state) == 0x0e6dfdb2);
 // ```
-// Sources: [@code-272, code/archive/bean_game/map_and_menu.jai:87]
+// Sources: [@murky15/codebase, code/archive/bean_game/map_and_menu.jai:87]
 random_get :: (state: *u64) -> u32 #no_aoc {
     old := state.*;
 
@@ -33,7 +33,7 @@ random_get :: (state: *u64) -> u32 #no_aoc {
 // for 1..6000 counts[random_get_within_bound(*state, 6)] += 1;
 // for counts assert(it > 800 && it < 1200);
 // ```
-// Sources: [@code-92, audio.jai:74]
+// Sources: [@dbechrd/jai-simpler, audio.jai:74]
 random_get_within_bound :: (state: *u64, range: u32) -> u32 #no_aoc {
     assert(range != 0);
     threshold := (0 - range) % range;
@@ -59,7 +59,7 @@ random_get_within_bound2 :: (state: *u64, range: u32) -> u32 {
 // random_seed(*b, 1234);
 // for 1..10 assert(random_get(*a) == random_get(*b));
 // ```
-// Sources: [@code-272, code/archive/bean_game/main.jai:1175]
+// Sources: [@murky15/codebase, code/archive/bean_game/main.jai:1175]
 random_seed :: (state: *u64, new_seed: u32) #no_aoc {
     state.* = cast(u64) new_seed * 6364136223846793005 + 1442695040888963407;
 }
@@ -99,7 +99,7 @@ random_get_zero_to_one :: (state: *u64) -> float {
 // }
 // assert(random_get_within_range(*state, 5.0, 5.0) == 5);
 // ```
-// Sources: [@code-272, code/archive/bean_game/main.jai:1023], [@code-92, audio.jai:60]
+// Sources: [@murky15/codebase, code/archive/bean_game/main.jai:1023], [@dbechrd/jai-simpler, audio.jai:60]
 random_get_within_range :: (state: *u64, min: float, max: float) -> float {
     value := min + (max - min) * random_get_zero_to_one(state);
 
@@ -124,7 +124,7 @@ random_get_within_range :: (state: *u64, min: float, max: float) -> float {
 // assert(random_get(*state) == 0x75830bbd);
 // assert(random_get(*state) == 0x0e6dfdb2);
 // ```
-// Sources: [@code-272, code/archive/bean_game/map_and_menu.jai:87]
+// Sources: [@murky15/codebase, code/archive/bean_game/map_and_menu.jai:87]
 random_get :: inline () -> u32 {
     return random_get(*global_state);
 }
@@ -140,7 +140,7 @@ random_get :: inline () -> u32 {
 // for 1..6000 counts[random_get_within_bound(*state, 6)] += 1;
 // for counts assert(it > 800 && it < 1200);
 // ```
-// Sources: [@code-92, audio.jai:74]
+// Sources: [@dbechrd/jai-simpler, audio.jai:74]
 random_get_within_bound :: inline (bound: u32) -> u32 {
     return random_get_within_bound(*global_state, bound);
 }
@@ -155,7 +155,7 @@ random_get_within_bound :: inline (bound: u32) -> u32 {
 // random_seed(*b, 1234);
 // for 1..10 assert(random_get(*a) == random_get(*b));
 // ```
-// Sources: [@code-272, code/archive/bean_game/main.jai:1175]
+// Sources: [@murky15/codebase, code/archive/bean_game/main.jai:1175]
 random_seed :: (new_seed: u32) {
     random_seed(*global_state, new_seed);
 }
@@ -191,7 +191,7 @@ random_get_zero_to_one :: () -> float {
 // }
 // assert(random_get_within_range(*state, 5.0, 5.0) == 5);
 // ```
-// Sources: [@code-272, code/archive/bean_game/main.jai:1023], [@code-92, audio.jai:60]
+// Sources: [@murky15/codebase, code/archive/bean_game/main.jai:1023], [@dbechrd/jai-simpler, audio.jai:60]
 random_get_within_range :: (min: float, max: float) -> float {
     return random_get_within_range(*global_state, min, max);
 }

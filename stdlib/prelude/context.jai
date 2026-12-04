@@ -2,7 +2,7 @@
 Name_Mapper :: #type ([] string);
 
 // The command-line arguments of the program, as C strings. The runtime fills it in at start-up.
-// Sources: [@code-271, src/modules/Runtime_Support.jai:260], [@code-237, modules/XForms/module.jai:23]
+// Sources: [@mulej/jai_pico, src/modules/Runtime_Support.jai:260], [@lainlayer/xchatger, modules/XForms/module.jai:23]
 __command_line_arguments: [] *u8;
 
 // Set to stop the runtime from printing stack traces when the program fails.

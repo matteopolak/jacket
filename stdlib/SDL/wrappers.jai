@@ -80,7 +80,7 @@ SDL_LoadBMP_RW :: (src: *SDL_RWops, freesrc: int) -> *SDL_Surface #c_call {
 // The function-like macros of the SDL headers, which have no symbol in the library.
 
 // Loads the BMP file at `file`: `SDL_LoadBMP_RW` on `SDL_RWFromFile(file, "rb")`, closing the stream.
-// Sources: [@code-267, jaidoku.jai:157]
+// Sources: [@mimhufford/jaidoku, jaidoku.jai:157]
 SDL_LoadBMP :: (file: *u8) -> *SDL_Surface {
     return SDL_LoadBMP_RW(SDL_RWFromFile(file, "rb"), 1);
 }

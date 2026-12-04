@@ -18,7 +18,7 @@ Overwriting_Allocator :: struct {
 // allocator.proc(.FREE, 0, 4, memory, allocator.data);
 // deinit_overwriting_allocator(allocator);
 // ```
-// Sources: [@code-300, spellcheck.jai:88]
+// Sources: [@onelivesleft/magispell, spellcheck.jai:88]
 get_overwriting_allocator :: (base_allocator: Allocator = .{}, overwrite_byte: u8 = 0xcd) -> Allocator {
     base := base_allocator;
     if !base.proc base = context.allocator;

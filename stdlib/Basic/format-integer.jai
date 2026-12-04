@@ -1,6 +1,6 @@
 // Print settings for one integer: base, minimum digits, padding and digit separators. Build one
 // with `formatInt`.
-// Sources: [@code-155, inlineBug.jai:1], [@code-139, count-lines.jai:140], [@code-22, module.jai:146]
+// Sources: [@gufnz/jai, inlineBug.jai:1], [@gabrielmfern/count-lines, count-lines.jai:140], [@arjenwitteveen/jai-midi, module.jai:146]
 FormatInt :: Shared_Print.FormatInt;
 
 // Wraps an integer for `print` so it comes out in another base, padded, or grouped.
@@ -17,7 +17,7 @@ FormatInt :: Shared_Print.FormatInt;
 // - digits_per_comma: puts `comma_string` between groups of this many digits, counted from the right.
 //   0 for no groups.
 // - comma_string: what goes between the groups, for example `","`.
-// Sources: [@code-265, 2015/2015.jai:7], [@code-335, module.jai:571], [@code-405, jai/modules/jaison/module.jai:122]
+// Sources: [@mimhufford/adventofcode, 2015/2015.jai:7], [@rluba/jai-postgres, module.jai:571], [@tsoding/markut, jai/modules/jaison/module.jai:122]
 formatInt :: (value: Any, base := 10, minimum_digits := 1, padding: u8 = #char "0", digits_per_comma: u16 = 0, comma_string := "") -> FormatInt {
     result: FormatInt;
     result.value = value;
@@ -39,7 +39,7 @@ formatInt :: (value: Any, base := 10, minimum_digits := 1, padding: u8 = #char "
 // print_integer(*builder, formatInt(255, base = 16));
 // assert(builder_to_string(*builder,, temp) == "ff");
 // ```
-// Sources: [@code-93, module.jai:171], [@code-360, src/datetime.jai:133], [@code-111, kernel/modules/Bitfield.jai:205]
+// Sources: [@dbechrd/jai-trivial, module.jai:171], [@sjorsdonkers/toml-jai, src/datetime.jai:133], [@dlandahl/theos-2, kernel/modules/Bitfield.jai:205]
 print_integer :: (builder: *String_Builder, format: FormatInt) #no_aoc {
     info := format.value.type;
     if !info || !format.value.value_pointer {
@@ -103,7 +103,7 @@ print_integer :: (builder: *String_Builder, format: FormatInt) #no_aoc {
 // print_u64_base_n(*builder, 5, formatInt(0, base = 2, minimum_digits = 4));
 // assert(builder_to_string(*builder,, temp) == "0101");
 // ```
-// Sources: [@code-453, serialize.jai:146]
+// Sources: [@stuart-mouse/jai-gon, serialize.jai:146]
 print_u64_base_n :: (builder: *String_Builder, v: u64, format: FormatInt) #no_abc {
     assert(format.base >= 2 && format.base <= 64);
     assert(format.minimum_digits >= 0);

@@ -1,11 +1,11 @@
 // The base of the `FormatInt`, `FormatFloat`, `FormatStruct` and `FormatArray` wrappers. `value` is what gets printed.
-// Sources: [@code-155, inlineBug.jai:3], [@code-335, examples/Jaipgvector.jai:63], [@code-139, count-lines.jai:140]
+// Sources: [@gufnz/jai, inlineBug.jai:3], [@rluba/jai-postgres, examples/Jaipgvector.jai:63], [@gabrielmfern/count-lines, count-lines.jai:140]
 Formatter :: struct {
     value: Any;
 }
 
 // Print settings for one float. Build one with `formatFloat` and pass it to `print` or `tprint` in place of the number.
-// Sources: [@code-265, 2015/2015.jai:14], [@code-22, module.jai:159], [@code-56, tests/analog_eq/analog_eq_test.jai:49]
+// Sources: [@mimhufford/adventofcode, 2015/2015.jai:14], [@arjenwitteveen/jai-midi, module.jai:159], [@chowdhury-dsp/wdf_compiler, tests/analog_eq/analog_eq_test.jai:49]
 FormatFloat :: struct {
     #as using formatter: Formatter;
     width := -1;
@@ -36,7 +36,7 @@ FormatFloat :: struct {
 
 // Print settings for one struct: the brackets, the separators, when to switch to the long form. Build one with
 // `formatStruct`.
-// Sources: [@code-414, archetype.jai:199], [@code-176, examples/30/30.4_build_options.jai:37], [@code-257, src/lexer.jai:72]
+// Sources: [@weirdbirds/jay_ecs, archetype.jai:199], [@ivo-balbaert/the_way_to_jai, examples/30/30.4_build_options.jai:37], [@marvhus/lang, src/lexer.jai:72]
 FormatStruct :: struct {
     #as using formatter: Formatter;
     draw_type_name := false;
@@ -58,7 +58,7 @@ FormatStruct :: struct {
 // format := FormatArray.{ value = numbers, separator = " | ", begin_string = "<", end_string = ">" };
 // assert(tprint("%", format) == "<1 | 2 | 3>");
 // ```
-// Sources: [@code-335, examples/Jaipgvector.jai:62], [@code-400, log.jai:151], [@code-308, Common/module.jai:23]
+// Sources: [@rluba/jai-postgres, examples/Jaipgvector.jai:62], [@tracemyers/ack, log.jai:151], [@ostef/modules, Common/module.jai:23]
 FormatArray :: struct {
     #as using formatter: Formatter;
     separator := ", ";
@@ -79,7 +79,7 @@ FormatArray :: struct {
 // assert(tprint("%", 3.14159) == "3.14");
 // context.print_style.default_format_float.trailing_width = old;
 // ```
-// Sources: [@code-56, tests/analog_eq/analog_eq_test.jai:49], [@code-353, tests/test.jai:17], [@code-176, examples/25/25.3_print_style.jai:8]
+// Sources: [@chowdhury-dsp/wdf_compiler, tests/analog_eq/analog_eq_test.jai:49], [@segcore/jai-protobuf, tests/test.jai:17], [@ivo-balbaert/the_way_to_jai, examples/25/25.3_print_style.jai:8]
 Print_Style :: struct {
     default_format_int: FormatInt;
     default_format_float: FormatFloat;

@@ -26,7 +26,7 @@ is_approximately_zero :: (f: float, epsilon := DEFAULT_EPSILON) -> bool {
 // assert(values_are_close(xyz(1, 2, 3), xyz(1, 2, 3.00001)));
 // assert(!values_are_close(xy(1, 2), xy(1, 3)));
 // ```
-// Sources: [@code-31, example.jai:178], [@code-358, example.jai:178], [@code-272, code/archive/bean_game/main.jai:742]
+// Sources: [@beattiecameron/gltf_parser, example.jai:178], [@sjbarras/gltf_parser, example.jai:178], [@murky15/codebase, code/archive/bean_game/main.jai:742]
 values_are_close :: (f0: float, f1: float, epsilon := DEFAULT_EPSILON) -> bool {
     return Math.abs(f0 - f1) <= epsilon;
 }
@@ -43,7 +43,7 @@ values_are_close :: (f0: float, f1: float, epsilon := DEFAULT_EPSILON) -> bool {
 // assert(values_are_close(xyz(1, 2, 3), xyz(1, 2, 3.00001)));
 // assert(!values_are_close(xy(1, 2), xy(1, 3)));
 // ```
-// Sources: [@code-31, example.jai:178], [@code-358, example.jai:178], [@code-272, code/archive/bean_game/main.jai:742]
+// Sources: [@beattiecameron/gltf_parser, example.jai:178], [@sjbarras/gltf_parser, example.jai:178], [@murky15/codebase, code/archive/bean_game/main.jai:742]
 values_are_close :: (a: Math.Vector2, b: Math.Vector2, epsilon := DEFAULT_EPSILON) -> bool {
     return values_are_close(a.x, b.x, epsilon) && values_are_close(a.y, b.y, epsilon);
 }
@@ -60,7 +60,7 @@ values_are_close :: (a: Math.Vector2, b: Math.Vector2, epsilon := DEFAULT_EPSILO
 // assert(values_are_close(xyz(1, 2, 3), xyz(1, 2, 3.00001)));
 // assert(!values_are_close(xy(1, 2), xy(1, 3)));
 // ```
-// Sources: [@code-31, example.jai:178], [@code-358, example.jai:178], [@code-272, code/archive/bean_game/main.jai:742]
+// Sources: [@beattiecameron/gltf_parser, example.jai:178], [@sjbarras/gltf_parser, example.jai:178], [@murky15/codebase, code/archive/bean_game/main.jai:742]
 values_are_close :: (a: Math.Vector3, b: Math.Vector3, epsilon := DEFAULT_EPSILON) -> bool {
     return values_are_close(a.x, b.x, epsilon) && values_are_close(a.y, b.y, epsilon) && values_are_close(a.z, b.z, epsilon);
 }
@@ -74,7 +74,7 @@ values_are_close :: (a: Math.Vector3, b: Math.Vector3, epsilon := DEFAULT_EPSILO
 // assert(max_of_type(u64) == 0xFFFF_FFFF_FFFF_FFFF);
 // assert(max_of_type(float32) == FLOAT32_MAX);
 // ```
-// Sources: [@code-280, .old/tensor.jai:97], [@code-118, source/collision.jai:321], [@code-288, modules/Gpu/virtio.jai:134]
+// Sources: [@nemoinfo/tensor, .old/tensor.jai:97], [@dstasio/vulkan_sandbox, source/collision.jai:321], [@nohenry/jai_os, modules/Gpu/virtio.jai:134]
 max_of_type :: inline ($T: Type) -> T {
     #if T == float32 return Math.FLOAT32_MAX;
     else #if T == float64 return Math.FLOAT64_MAX;
@@ -97,7 +97,7 @@ max_of_type :: inline ($T: Type) -> T {
 // assert(min_of_type(u16) == 0);
 // assert(min_of_type(float32) > 0);
 // ```
-// Sources: [@code-118, source/collision.jai:414]
+// Sources: [@dstasio/vulkan_sandbox, source/collision.jai:414]
 min_of_type :: inline ($T: Type) -> T {
     #if T == float32 return Math.FLOAT32_MIN;
     else #if T == float64 return Math.FLOAT64_MIN;

@@ -1,7 +1,7 @@
 // Installs the crash handler and, unless the program set its own, an assert handler:
 // [interactive_assert] with `USE_GRAPHICS`, else [break_assert]. On Windows it also sends log
 // output to the debugger's output window when the default logger is in use.
-// Sources: [@code-176, examples/20/20.3_crash.jai:5], [@code-39, src/main.jai:108], [@code-41, gltf_parser/modules/jason/examples/example.jai:312]
+// Sources: [@ivo-balbaert/the_way_to_jai, examples/20/20.3_crash.jai:5], [@breush/sloubi-chess, src/main.jai:108], [@bsalmon842/bs_modules, gltf_parser/modules/jason/examples/example.jai:312]
 init :: () {
     #if OS == .WINDOWS {
         if lifecycle_initialize() == 0 log_error("Debug: DbgHelp initialization failed\n");
@@ -68,7 +68,7 @@ print_assert :: (loc: Source_Code_Location, message: string) {
 }
 
 // An assert handler that prints the failure and a stack trace, then returns.
-// Sources: [@code-352, examples/main.jai:57]
+// Sources: [@segcore/jai-lua, examples/main.jai:57]
 trace_assert :: (loc: Source_Code_Location, message: string) {
     print_assert(loc, message);
     trace := backtrace();

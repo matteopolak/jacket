@@ -1,5 +1,5 @@
 // The layout of a `string`: a byte count and a pointer to the bytes.
-// Sources: [@code-314, source/common/arena.jai:195]
+// Sources: [@petengine/petengine, source/common/arena.jai:195]
 Newstring :: struct {
     count: s64;
     data: *u8;
@@ -15,7 +15,7 @@ Newstring :: struct {
 // assert(raw.count == 3);
 // assert(raw.data == cast(*u8) numbers.data);
 // ```
-// Sources: [@code-335, module.jai:223], [@code-405, jai/modules/jaison/typed.jai:533], [@code-337, typed.jai:533]
+// Sources: [@rluba/jai-postgres, module.jai:223], [@tsoding/markut, jai/modules/jaison/typed.jai:533], [@rluba/jaison, typed.jai:533]
 Array_View_64 :: struct {
     count: s64;
     data: *u8;
@@ -23,7 +23,7 @@ Array_View_64 :: struct {
 
 // The layout of any `[..] T` with the element type erased. `allocated` is the capacity in elements
 // and `allocator` is where `data` came from. Basic's `array_reserve` grows one through this view.
-// Sources: [@code-335, module.jai:439], [@code-405, jai/modules/jaison/typed.jai:479], [@code-337, typed.jai:479]
+// Sources: [@rluba/jai-postgres, module.jai:439], [@tsoding/markut, jai/modules/jaison/typed.jai:479], [@rluba/jaison, typed.jai:479]
 Resizable_Array :: struct {
     count: s64;
     data: *void;
@@ -33,7 +33,7 @@ Resizable_Array :: struct {
 }
 
 // The layout of an `Any`: the value's type and a pointer to it.
-// Sources: [@code-360, src/deserialize.jai:110], [@code-449, modules/unotest.jai:166], [@code-450, unotest.jai:185]
+// Sources: [@sjorsdonkers/toml-jai, src/deserialize.jai:110], [@n00bmind/json.jai, modules/unotest.jai:166], [@n00bmind/unotest, unotest.jai:185]
 Any_Struct :: struct {
     type: *Type_Info;
     value_pointer: *void;
@@ -47,7 +47,7 @@ Procedure_With_Data :: struct {
 
 // How a `for` loop calls a `for_expansion` macro: `for *` sets `.POINTER` and `for <` sets
 // `.REVERSE`. The macro reads them from its `flags` parameter.
-// Sources: [@code-265, 2015/13.jai:34], [@code-341, sparse.jai:34], [@code-368, tests/hang.jai:9]
+// Sources: [@mimhufford/adventofcode, 2015/13.jai:34], [@rluba/uniform, sparse.jai:34], [@sogocze/jai_parser, tests/hang.jai:9]
 For_Flags :: enum_flags u8 {
     POINTER :: 0x1;
     REVERSE :: 0x2;

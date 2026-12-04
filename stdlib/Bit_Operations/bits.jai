@@ -10,7 +10,7 @@
 // assert(byte_swap(cast(u16) 0x00ff) == 0xff00);
 // assert(byte_swap(byte_swap(cast(u64) 0x0102030405060708)) == 0x0102030405060708);
 // ```
-// Sources: [@code-335, byte_order.jai:15], [@code-365, byte_order.jai:15], [@code-22, midi_file.jai:186]
+// Sources: [@rluba/jai-postgres, byte_order.jai:15], [@smari/jai-postgres, byte_order.jai:15], [@arjenwitteveen/jai-midi, midi_file.jai:186]
 byte_swap :: (input: $T) -> T #expand {
     result: T;
     copy := input;
@@ -29,7 +29,7 @@ byte_swap :: (input: $T) -> T #expand {
 // byte_swap_in_place(*value);
 // assert(value == 0xDDCCBBAA);
 // ```
-// Sources: [@code-386, plugins/qoi.jai:30], [@code-111, modules/GUID_Partition_Table.jai:284]
+// Sources: [@stvff/miv, plugins/qoi.jai:30], [@dlandahl/theos-2, modules/GUID_Partition_Table.jai:284]
 byte_swap_in_place :: (input: *$T) #expand {
     input.* = byte_swap(input.*);
 }
@@ -45,7 +45,7 @@ byte_swap_in_place :: (input: *$T) #expand {
 // assert(bit_scan_forward(cast(u8) 0b1010_0000) == 6);
 // assert(bit_scan_forward(cast(u32) 0) == 0);
 // ```
-// Sources: [@code-265, 2022/03.jai:14], [@code-341, program.jai:547], [@code-414, signature.jai:37]
+// Sources: [@mimhufford/adventofcode, 2022/03.jai:14], [@rluba/uniform, program.jai:547], [@weirdbirds/jay_ecs, signature.jai:37]
 bit_scan_forward :: (input: $T) -> s32 #expand {
     copy := input;
     value := get_u64_from_void_pointer(*copy, size_of(T));
@@ -73,7 +73,7 @@ bit_scan_forward :: (input: $T) -> s32 #expand {
 // assert(bit_scan_reverse(cast(s16) -1) == 16);
 // assert(bit_scan_reverse(cast(u32) 0) == 0);
 // ```
-// Sources: [@code-265, 2016/19.jai:7], [@code-430, modules/File_Async/thread_pool.jai:576], [@code-8, modules/File_Async/thread_pool.jai:576]
+// Sources: [@mimhufford/adventofcode, 2016/19.jai:7], [@yasinkaraaslan/focus, modules/File_Async/thread_pool.jai:576], [@aang521/focus, modules/File_Async/thread_pool.jai:576]
 bit_scan_reverse :: (input: $T) -> s32 #expand {
     copy := input;
     value := get_u64_from_void_pointer(*copy, size_of(T));
@@ -95,7 +95,7 @@ bit_scan_reverse :: (input: $T) -> s32 #expand {
 // assert(popcount(cast(s8) -1) == 8);
 // assert(popcount(cast(u64) 0xFFFF_FFFF_FFFF_FFFF) == 64);
 // ```
-// Sources: [@code-265, 2015/24.jai:49], [@code-430, modules/File_Async/thread_pool.jai:584], [@code-8, modules/File_Async/thread_pool.jai:584]
+// Sources: [@mimhufford/adventofcode, 2015/24.jai:49], [@yasinkaraaslan/focus, modules/File_Async/thread_pool.jai:584], [@aang521/focus, modules/File_Async/thread_pool.jai:584]
 popcount :: (value: $T) -> s32 #expand {
     copy := value;
     bits := get_u64_from_void_pointer(*copy, size_of(T));

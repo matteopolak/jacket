@@ -18,7 +18,7 @@
 // assert(sorter[0] == 1 && sorter[1] == 2 && sorter[2] == 0); // 7, 19, 40
 // free_resources(*sorter);
 // ```
-// Sources: [@code-269, utils/stress.jai:3168]
+// Sources: [@mintoya/open-jai, utils/stress.jai:3168]
 RadixSort :: struct {
     ranks: [] u32;
     ranks2: [] u32;
@@ -42,7 +42,7 @@ resize :: (using radix: *RadixSort, new_size: u32) {
 }
 
 // Frees the rank tables and clears the ranks. The sorter can be used again afterwards, allocating anew.
-// Sources: [@code-269, utils/stress.jai:3169]
+// Sources: [@mintoya/open-jai, utils/stress.jai:3169]
 free_resources :: (using radix: *RadixSort) {
     if ranks.data free_rank_buffer(ranks, allocator);
     if ranks2.data free_rank_buffer(ranks2, allocator);
@@ -53,7 +53,7 @@ free_resources :: (using radix: *RadixSort) {
 }
 
 // The index in the sorted input of the `i`-th smallest element. Fails an assert when no sort has produced valid ranks or `i` is out of range.
-// Sources: [@code-269, utils/stress.jai:3174]
+// Sources: [@mintoya/open-jai, utils/stress.jai:3174]
 rank :: (using radix: *RadixSort, i: int) -> u32 {
     assert(valid_ranks && i >= 0 && i < ranks.count);
     return ranks[i];
@@ -81,7 +81,7 @@ operator [] :: (using radix: RadixSort, i: int) -> u32 {
 // assert(smallest == -1 && largest == 9);
 // free_resources(*sorter);
 // ```
-// Sources: [@code-269, utils/stress.jai:3171]
+// Sources: [@mintoya/open-jai, utils/stress.jai:3171]
 sort :: (using radix: *RadixSort, input: *u32, count: u32) {
     sort_ranks(radix, input, count);
 }
@@ -103,7 +103,7 @@ sort :: (using radix: *RadixSort, input: *u32, count: u32) {
 // assert(smallest == -1 && largest == 9);
 // free_resources(*sorter);
 // ```
-// Sources: [@code-269, utils/stress.jai:3171]
+// Sources: [@mintoya/open-jai, utils/stress.jai:3171]
 sort :: (using radix: *RadixSort, input: *u64, count: u32) {
     sort_ranks(radix, input, count);
 }
@@ -125,7 +125,7 @@ sort :: (using radix: *RadixSort, input: *u64, count: u32) {
 // assert(smallest == -1 && largest == 9);
 // free_resources(*sorter);
 // ```
-// Sources: [@code-269, utils/stress.jai:3171]
+// Sources: [@mintoya/open-jai, utils/stress.jai:3171]
 sort :: (using radix: *RadixSort, input: *float, count: u32) {
     sort_ranks(radix, input, count);
 }
@@ -147,7 +147,7 @@ sort :: (using radix: *RadixSort, input: *float, count: u32) {
 // assert(smallest == -1 && largest == 9);
 // free_resources(*sorter);
 // ```
-// Sources: [@code-269, utils/stress.jai:3171]
+// Sources: [@mintoya/open-jai, utils/stress.jai:3171]
 sort :: (using radix: *RadixSort, input: [] u32) {
     sort(radix, input.data, cast(u32) input.count);
 }
@@ -169,7 +169,7 @@ sort :: (using radix: *RadixSort, input: [] u32) {
 // assert(smallest == -1 && largest == 9);
 // free_resources(*sorter);
 // ```
-// Sources: [@code-269, utils/stress.jai:3171]
+// Sources: [@mintoya/open-jai, utils/stress.jai:3171]
 sort :: (using radix: *RadixSort, input: [] u64) {
     sort(radix, input.data, cast(u32) input.count);
 }
@@ -191,7 +191,7 @@ sort :: (using radix: *RadixSort, input: [] u64) {
 // assert(smallest == -1 && largest == 9);
 // free_resources(*sorter);
 // ```
-// Sources: [@code-269, utils/stress.jai:3171]
+// Sources: [@mintoya/open-jai, utils/stress.jai:3171]
 sort :: (using radix: *RadixSort, input: [] float) {
     sort(radix, input.data, cast(u32) input.count);
 }

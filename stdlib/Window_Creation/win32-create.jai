@@ -16,7 +16,7 @@
 // window := create_window(800, 600, "My game");
 // assert(window != WT.INVALID_WINDOW);
 // ```
-// Sources: [@code-216, code_search.jai:539], [@code-171, main.jai:299], [@code-22, examples/keys.jai:73]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:539], [@irvingwash/pcompa, main.jai:299], [@arjenwitteveen/jai-midi, examples/keys.jai:73]
 create_window :: (width: int, height: int, window_name: string, window_x := -1, window_y := -1, parent: Window_Type = null, background_color_rgb := DEFAULT_WINDOW_CREATION_COLOR, wanted_msaa := DEFAULT_MSAA) -> Windows.HWND {
     if width <= 0 || height <= 0 return null;
 
@@ -108,7 +108,7 @@ create_window :: (width: int, height: int, window_name: string, window_x := -1, 
 // ok, width, height := toggle_fullscreen(window, true, *saved);
 // toggle_fullscreen(window, false, *saved);
 // ```
-// Sources: [@code-319, src/main.jai:83], [@code-394, src/main.jai:28], [@code-202, src/core/main.jai:98]
+// Sources: [@qiekn/enigmash, src/main.jai:83], [@thegag96/raspberry-jai, src/main.jai:28], [@jdiaz97/bombjai, src/core/main.jai:98]
 toggle_fullscreen :: (hwnd: Windows.HWND, desire_fullscreen: bool, saved: *Saved_Window_Info) -> (success: bool, width: s32, height: s32) {
     if !hwnd || !saved return false, 0, 0;
 

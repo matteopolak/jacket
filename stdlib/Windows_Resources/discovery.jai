@@ -5,7 +5,7 @@
 // - `find_windows_kit_root()` prefers the Windows 10 SDK and falls back to the 8.1 one. It returns the
 //   directory of the newest SDK version and `windows_version` 10 or 8, or `""` and 0 when none is
 //   installed. The string is allocated; the caller frees it.
-// Sources: [@code-155, oldModules/BuildCpp.jai:47], [@code-85, source/language.jai:945], [@code-7, Optimize.jai:94]
+// Sources: [@gufnz/jai, oldModules/BuildCpp.jai:47], [@davidcolson/photon, source/language.jai:945], [@666rayen999/optimized_plugin, Optimize.jai:94]
 find_windows_kit_root :: (version: string) -> string {
     return registry_text("SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots", version);
 }
@@ -34,7 +34,7 @@ find_windows_kit_root :: () -> (root: string, windows_version: s32) {
 //
 // - library_path: the directory that holds `vcruntime.lib`.
 // - linker_path: the directory that holds the linker.
-// Sources: [@code-155, oldModules/BuildCpp.jai:45], [@code-85, source/language.jai:939], [@code-7, Optimize.jai:91]
+// Sources: [@gufnz/jai, oldModules/BuildCpp.jai:45], [@davidcolson/photon, source/language.jai:939], [@666rayen999/optimized_plugin, Optimize.jai:91]
 find_visual_studio_in_a_ridiculous_garbage_way :: () -> (library_path := "", linker_path := "") {
     library, linker := discover_setup_instances();
     if library.count > 0 return library, linker;

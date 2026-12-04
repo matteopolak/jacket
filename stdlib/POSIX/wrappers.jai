@@ -11,7 +11,7 @@
     //
     // Returns 0 on success and a nonzero value on failure, with the cause in `errno`. Defined on Linux;
     // other platforms declare the C library's own `stat`.
-    // Sources: [@code-444, jai/aliases.jai:95]
+    // Sources: [@gmoshkin/dotfiles, jai/aliases.jai:95]
     stat :: (path: *u8, buf: *stat_t) -> s64 {
         #if CPU == .ARM64 {
             if !buf return Kernel.read_path(path, null, false);
@@ -57,7 +57,7 @@
     // Fills `buf` with the status of the open file `fd`.
     //
     // Returns 0 on success and a nonzero value on failure, with the cause in `errno`.
-    // Sources: [@code-430, modules/File_Async/thread_pool.jai:494], [@code-8, modules/File_Async/thread_pool.jai:494], [@code-144, modules/File_Async/thread_pool.jai:494]
+    // Sources: [@yasinkaraaslan/focus, modules/File_Async/thread_pool.jai:494], [@aang521/focus, modules/File_Async/thread_pool.jai:494], [@goldhorizon/focal, modules/File_Async/thread_pool.jai:494]
     fstat :: (fd: s32, buf: *stat_t) -> s64 {
         #if CPU == .ARM64 {
             if !buf return Kernel.read_fd(fd, null);

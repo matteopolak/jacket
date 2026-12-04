@@ -7,7 +7,7 @@ Simp_Context :: struct {
 #add_context simp: Simp_Context;
 
 // Options for laying out and drawing text. `NO_KERNING` and `LEFT_JUSTIFIED` do not change the layout.
-// Sources: [@code-408, main.jai:1722], [@code-282, codex_view/src/main.jai:330], [@code-328, examples/game/main.jai:154]
+// Sources: [@valignatev/hitboxer, main.jai:1722], [@nick-celestin-zizic/joogle, codex_view/src/main.jai:330], [@rezich/entity_storage, examples/game/main.jai:154]
 Font_Effects :: enum_flags u32 {
     // Draw digits with the font's lining figures.
     LINING_FIGURES;
@@ -18,7 +18,7 @@ Font_Effects :: enum_flags u32 {
 }
 
 // A shader program and where its inputs are.
-// Sources: [@code-425, src/renderer_simp.jai:296], [@code-113, source/main.jai:28], [@code-78, src/assets.jai:103]
+// Sources: [@yanchith/editor, src/renderer_simp.jai:296], [@dmoa/fishgame, source/main.jai:28], [@daafu/sokoban, src/assets.jai:103]
 Shader :: struct {
     using platform: Shader_Platform;
     // Whether it draws with alpha blending.
@@ -34,7 +34,7 @@ Shader :: struct {
 }
 
 // The part of a [Shader] that belongs to the graphics API: `gl_handle` for OpenGL.
-// Sources: [@code-113, source/main.jai:101]
+// Sources: [@dmoa/fishgame, source/main.jai:101]
 Shader_Platform :: struct {
     #if render_api == .OPENGL {
         gl_handle: u32;
@@ -65,7 +65,7 @@ Immediate_State :: struct {
 }
 
 // A glyph drawn into a [Font_Page]: where its coverage is, and how it sits on the baseline. Distances are in device pixels.
-// Sources: [@code-143, main.jai:5608]
+// Sources: [@gmoshkin/log_viewer, main.jai:5608]
 Glyph_Data :: struct {
     utf32: u32;
     glyph_index_within_font: u32;
@@ -104,7 +104,7 @@ Font_Page :: struct {
 }
 
 // One glyph of a prepared run, placed in drawing units with its texture coordinates.
-// Sources: [@code-98, examples/src/draw_commands.jai:550]
+// Sources: [@de-senk/pimp, examples/src/draw_commands.jai:550]
 Font_Quad :: struct {
     glyph: *Glyph_Data;
     p0: Vector2;
@@ -169,7 +169,7 @@ Font_Feature :: struct {
 }
 
 // A font at one size: its metrics, its glyphs and the run of text last prepared with it. Make one with `load_font`.
-// Sources: [@code-216, code_search.jai:23], [@code-171, main.jai:26], [@code-319, src/core/fonts.jai:1]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:23], [@irvingwash/pcompa, main.jai:26], [@qiekn/enigmash, src/core/fonts.jai:1]
 Dynamic_Font :: struct {
     name: string;
     // The FreeType face, shared by every size of the same file.

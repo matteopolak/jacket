@@ -3,7 +3,7 @@
 // Layouts follow the 64-bit `<signal.h>` and `<sys/ucontext.h>` of each system.
 
 // The C `size_t`.
-// Sources: [@code-22, platforms/bindings/linux.jai:1359]
+// Sources: [@arjenwitteveen/jai-midi, platforms/bindings/linux.jai:1359]
 size_t :: u64;
 // The C `clock_t`.
 clock_t :: s64;

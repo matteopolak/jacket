@@ -5,7 +5,7 @@
 // `editors/debugger/jai_values.py`.
 
 // Which kind of type a `Type_Info` describes, and so which record follows the header.
-// Sources: [@code-101, module.jai:69], [@code-335, module.jai:82], [@code-405, jai/modules/jaison/typed.jai:41]
+// Sources: [@demonkingswarn/dix, module.jai:69], [@rluba/jai-postgres, module.jai:82], [@tsoding/markut, jai/modules/jaison/typed.jai:41]
 Type_Info_Tag :: enum u32 {
     INTEGER :: 0;
     FLOAT :: 1;
@@ -29,40 +29,40 @@ Type_Info_Tag :: enum u32 {
 
 // The header of every type record. `runtime_size` is the size in bytes of a value of the type, or -1 while a struct is
 // still being laid out.
-// Sources: [@code-101, module.jai:25], [@code-335, custom_type_handling.jai:1], [@code-405, jai/modules/jaison/typed.jai:39]
+// Sources: [@demonkingswarn/dix, module.jai:25], [@rluba/jai-postgres, custom_type_handling.jai:1], [@tsoding/markut, jai/modules/jaison/typed.jai:39]
 Type_Info :: struct {
     type: Type_Info_Tag;
     runtime_size: s64;
 }
 
 // An integer type; `signed` is false for `u8` and the other unsigned types.
-// Sources: [@code-335, module.jai:83], [@code-405, jai/modules/jaison/typed.jai:376], [@code-370, wrapper.jai:303]
+// Sources: [@rluba/jai-postgres, module.jai:83], [@tsoding/markut, jai/modules/jaison/typed.jai:376], [@sogocze/jai_yyjson, wrapper.jai:303]
 Type_Info_Integer :: struct {
     using #as info: Type_Info;
     signed: bool;
 }
 
 // Type information for a floating-point type.
-// Sources: [@code-116, module.jai:387], [@code-155, otherModules/Dynamic_Callback/utils.jai:284], [@code-39, src/config.jai:137]
+// Sources: [@drshapeless/json-parser, module.jai:387], [@gufnz/jai, otherModules/Dynamic_Callback/utils.jai:284], [@breush/sloubi-chess, src/config.jai:137]
 Type_Info_Float :: struct {
     using #as info: Type_Info;
 }
 
 // Type information for the `string` type.
-// Sources: [@code-232, module.jai:358], [@code-306, any.jai:366], [@code-338, network_messages.jai:95]
+// Sources: [@kujukuju/kodaserializer, module.jai:358], [@ostef/jai-fmt, any.jai:366], [@rluba/smash, network_messages.jai:95]
 Type_Info_String :: struct {
     using #as info: Type_Info;
 }
 
 // A pointer type. `null`'s type points to `void`.
-// Sources: [@code-405, jai/modules/jaison/typed.jai:122], [@code-220, reader.jai:1192], [@code-414, system.jai:511]
+// Sources: [@tsoding/markut, jai/modules/jaison/typed.jai:122], [@kujukuju/contiguousjsonjai, reader.jai:1192], [@weirdbirds/jay_ecs, system.jai:511]
 Type_Info_Pointer :: struct {
     using #as info: Type_Info;
     pointer_to: *Type_Info;
 }
 
 // An array type: `[N] T`, `[] T` or `[..] T`.
-// Sources: [@code-335, module.jai:424], [@code-405, jai/modules/jaison/typed.jai:75], [@code-220, reader.jai:1167]
+// Sources: [@rluba/jai-postgres, module.jai:424], [@tsoding/markut, jai/modules/jaison/typed.jai:75], [@kujukuju/contiguousjsonjai, reader.jai:1167]
 Type_Info_Array :: struct {
     using #as info: Type_Info;
     element_type: *Type_Info;
@@ -78,7 +78,7 @@ Type_Info_Array :: struct {
 }
 
 // Properties of a procedure type or of a procedure's declaration.
-// Sources: [@code-393, modules/EGL/module.jai:27]
+// Sources: [@thegag96/jai-egl, modules/EGL/module.jai:27]
 Procedure_Flags :: enum_flags u32 {
     // The body is defined outside this program (`#elsewhere`, `#foreign`).
     ELSEWHERE :: 0x1;
@@ -93,11 +93,11 @@ Procedure_Flags :: enum_flags u32 {
     // Written with `#no_context`.
     SYNTACTICALLY_MARKED_AS_NO_CONTEXT :: 0x200;
     // A quick lambda (`(x) => x + 1`).
-    // Sources: [@code-158, examples/parser_tokens_test.jai:13513], [@code-355, first.jai:337]
+    // Sources: [@gufnz/jaimodules-jai_parser, examples/parser_tokens_test.jai:13513], [@shadowcurse/tempest, first.jai:337]
     QUICK :: 0x400;
     // A procedure the compiler wrote itself, with no source of its own. Every header jaic
     // reports comes from source or from an instance of a polymorphic one, so it never sets this.
-    // Sources: [@code-391, Build.jai:73], [@code-282, main.jai:133], [@code-355, first.jai:335]
+    // Sources: [@tackwin/iceescape, Build.jai:73], [@nick-celestin-zizic/joogle, main.jai:133], [@shadowcurse/tempest, first.jai:335]
     COMPILER_GENERATED :: 0x80000;
     CPP_METHOD :: 0x1000;
     NO_CALL :: 0x2000;
@@ -115,7 +115,7 @@ Procedure_Flags :: enum_flags u32 {
 }
 
 // A procedure type.
-// Sources: [@code-414, system.jai:245], [@code-393, modules/EGL/module.jai:23], [@code-176, examples/17/17.14_reflection_procedure.jai:8]
+// Sources: [@weirdbirds/jay_ecs, system.jai:245], [@thegag96/jai-egl, modules/EGL/module.jai:23], [@ivo-balbaert/the_way_to_jai, examples/17/17.14_reflection_procedure.jai:8]
 Type_Info_Procedure :: struct {
     using #as info: Type_Info;
     argument_types: [] *Type_Info;
@@ -124,7 +124,7 @@ Type_Info_Procedure :: struct {
 }
 
 // Flags of an enum type. `FLAGS` marks an `enum_flags`.
-// Sources: [@code-405, jai/modules/jaison/typed.jai:411], [@code-337, typed.jai:411], [@code-329, module.jai:185]
+// Sources: [@tsoding/markut, jai/modules/jaison/typed.jai:411], [@rluba/jaison, typed.jai:411], [@rezich/enumerated_array, module.jai:185]
 Enum_Type_Flags :: enum_flags u16 {
     // The members are bit flags (`enum_flags`).
     FLAGS :: 0x1;
@@ -135,7 +135,7 @@ Enum_Type_Flags :: enum_flags u16 {
 }
 
 // An enum type. `names[i]` has the value `values[i]`.
-// Sources: [@code-335, module.jai:485], [@code-405, jai/modules/jaison/typed.jai:189], [@code-370, wrapper.jai:554]
+// Sources: [@rluba/jai-postgres, module.jai:485], [@tsoding/markut, jai/modules/jaison/typed.jai:189], [@sogocze/jai_yyjson, wrapper.jai:554]
 Type_Info_Enum :: struct {
     using #as info: Type_Info;
     name: string;
@@ -147,7 +147,7 @@ Type_Info_Enum :: struct {
 
 // Properties of a struct set by its declaration. These are the bits written as directives, plus `UNION` and the tag of a
 // tagged union.
-// Sources: [@code-220, reader.jai:1179], [@code-360, src/deserialize.jai:144], [@code-116, module.jai:659]
+// Sources: [@kujukuju/contiguousjsonjai, reader.jai:1179], [@sjorsdonkers/toml-jai, src/deserialize.jai:144], [@drshapeless/json-parser, module.jai:659]
 Struct_Textual_Flags :: enum_flags u32 {
     UNION :: 0x2;
     NO_PADDING :: 0x4;
@@ -173,7 +173,7 @@ Struct_Status_Flags :: enum_flags u32 {
 }
 
 // A struct or union type. `members` holds the fields and the constants declared in the body, in declaration order.
-// Sources: [@code-101, stb_c_lexer/macos.jai:130], [@code-335, module.jai:236], [@code-272, code/archive/jai_alignment_bug_report/main.jai:11]
+// Sources: [@demonkingswarn/dix, stb_c_lexer/macos.jai:130], [@rluba/jai-postgres, module.jai:236], [@murky15/codebase, code/archive/jai_alignment_bug_report/main.jai:11]
 Type_Info_Struct :: struct {
     using #as info: Type_Info;
     name: string;
@@ -202,7 +202,7 @@ Type_Info_Struct :: struct {
 }
 
 // One field, or one constant, of a struct.
-// Sources: [@code-101, stb_c_lexer/macos.jai:131], [@code-335, module.jai:229], [@code-405, jai/modules/jaison/module.jai:71]
+// Sources: [@demonkingswarn/dix, stb_c_lexer/macos.jai:131], [@rluba/jai-postgres, module.jai:229], [@tsoding/markut, jai/modules/jaison/module.jai:71]
 Type_Info_Struct_Member :: struct {
     name: string;
     type: *Type_Info;
@@ -226,7 +226,7 @@ Type_Info_Struct_Member :: struct {
 }
 
 // Selects a member of a tagged union: the member at `member_index` is the one in use when the tag equals `constant_value`.
-// Sources: [@code-360, src/deserialize.jai:163], [@code-383, tagged_union.jai:372]
+// Sources: [@sjorsdonkers/toml-jai, src/deserialize.jai:163], [@stuart-mouse/jai-reflect, tagged_union.jai:372]
 Type_Info_Tagged_Union_Binding :: struct {
     constant_value: u64;
     member_index: s64;
@@ -240,7 +240,7 @@ Type_Info_Variant_Flags :: enum_flags u32 {
 }
 
 // A type made with `#type,distinct` or `#type,isa`.
-// Sources: [@code-414, system.jai:181], [@code-307, utils.jai:134], [@code-176, examples/26/26.21_type_variants.jai:20]
+// Sources: [@weirdbirds/jay_ecs, system.jai:181], [@ostef/linalg, utils.jai:134], [@ivo-balbaert/the_way_to_jai, examples/26/26.21_type_variants.jai:20]
 Type_Info_Variant :: struct {
     using #as info: Type_Info;
     name: string;

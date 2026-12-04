@@ -1,11 +1,11 @@
 // The default heap as an `Allocator`.
-// Sources: [@code-280, .old/tensor.jai:119]
+// Sources: [@nemoinfo/tensor, .old/tensor.jai:119]
 allocator :: Allocator.{ allocator_proc, null };
 // The heap the default allocator uses.
 allocator_default_heap: *Heap;
 
 // Sets the allocator up if nothing has used it yet. Returns true if this call did the setup. It is called for you on first use.
-// Sources: [@code-112, Source/Core/loader.jai:162]
+// Sources: [@dmitrii-konarev/vk-engine, Source/Core/loader.jai:162]
 initialize_if_needed :: inline () -> did_init: bool {
     acquire();
     defer unlock();
@@ -42,7 +42,7 @@ finalize :: () {
 }
 
 // Releases the allocator's lock whoever holds it. Only for the child of a `fork`, where a thread that no longer exists may have held it.
-// Sources: [@code-144, src/build_system_unix.jai:199], [@code-6, src/build_system_unix.jai:199], [@code-43, src/build_system_unix.jai:199]
+// Sources: [@goldhorizon/focal, src/build_system_unix.jai:199], [@52gearsent-svg/focus, src/build_system_unix.jai:199], [@buzzwordchief/focus, src/build_system_unix.jai:199]
 unsafe_reset :: inline () {
     guard = 0;
 }
@@ -54,7 +54,7 @@ unsafe_reset :: inline () {
 // assert(usable_size(memory) >= 10);
 // allocator_proc(.FREE, 0, 10, memory, null);
 // ```
-// Sources: [@code-152, vm.jai:718]
+// Sources: [@grouflon/clox, vm.jai:718]
 usable_size :: inline (ptr: *void) -> s64 {
     if !ptr return 0;
 
@@ -124,7 +124,7 @@ heap_statistics :: (heap: *Heap) -> Heap_Statistics {
 // assert(grown[7] == 7);
 // allocator_proc(.FREE, 0, 64, grown, null);
 // ```
-// Sources: [@code-73, kit/app/cli_console.jai:105], [@code-143, main.jai:5380], [@code-271, src/modules/Runtime_Support.jai:297]
+// Sources: [@ctzcs/jailib, kit/app/cli_console.jai:105], [@gmoshkin/log_viewer, main.jai:5380], [@mulej/jai_pico, src/modules/Runtime_Support.jai:297]
 allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .CAPS {
         if old_memory {

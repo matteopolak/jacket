@@ -4,7 +4,7 @@ KNOWN_HEADER_SIZE :: 64;
 KNOWN_TABLE_OF_CONTENTS_SIZE :: 64;
 
 // One entry of a package. When read, `name` and `data` point into the package's bytes.
-// Sources: [@code-179, module.jai:138], [@code-319, src/core/package.jai:37]
+// Sources: [@jai-toolbox/assets, module.jai:138], [@qiekn/enigmash, src/core/package.jai:37]
 Entry_Info :: struct {
     name: string;
     data: [] u8; // Empty after [load_table_of_contents_only], which reads no entry data.
@@ -14,7 +14,7 @@ Entry_Info :: struct {
 
 // A package being written. Set it up with [init], fill it with [add], save it with [write] and
 // free it with [deinit].
-// Sources: [@code-179, module.jai:249], [@code-319, first.jai:50], [@code-207, src/pack_hotreload.jai:10]
+// Sources: [@jai-toolbox/assets, module.jai:249], [@qiekn/enigmash, first.jai:50], [@katajisto/trueno, src/pack_hotreload.jai:10]
 Create_Package :: struct {
     data: B.String_Builder;
     entries: [..] Entry_Info;
@@ -41,7 +41,7 @@ Table_Of_Contents :: struct {
 
 // A package being read. `lookup` maps each name to its entry; when two entries share a name,
 // the first one wins.
-// Sources: [@code-179, module.jai:41], [@code-319, src/core/package.jai:16], [@code-207, modules/Simple_Package_Reader/examples/example.jai:33]
+// Sources: [@jai-toolbox/assets, module.jai:41], [@qiekn/enigmash, src/core/package.jai:16], [@katajisto/trueno, modules/Simple_Package_Reader/examples/example.jai:33]
 Load_Package :: struct {
     header: Package_Header;
     data: [] u8; // The file's bytes, or only the table of contents after [load_table_of_contents_only].

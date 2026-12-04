@@ -12,7 +12,7 @@ attach_thread :: () #c_call {
 
 // The signal handler [init] installs: prints the report, then re-raises `sig` with the default
 // action.
-// Sources: [@code-444, jai/modules/My_Crash_Handler/macos.jai:19]
+// Sources: [@gmoshkin/dotfiles, jai/modules/My_Crash_Handler/macos.jai:19]
 handle_signal :: (sig: s32, info: *siginfo_t, secret: *void) #c_call {
     native_handle(sig, info, secret);
 }

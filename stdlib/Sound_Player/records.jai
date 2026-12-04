@@ -21,7 +21,7 @@ OUTPUT_CHANNELS_MAX :: ACHANNEL_MAX;
 MAX_CHANNELS_PER_SOUND :: 8;
 
 // Groups of streams that share a mix level.
-// Sources: [@code-319, src/core/audio.jai:2], [@code-202, src/core/assets.jai:136], [@code-270, shortcuts.jai:187]
+// Sources: [@qiekn/enigmash, src/core/audio.jai:2], [@jdiaz97/bombjai, src/core/assets.jai:136], [@mohankumargupta/shortcuts, shortcuts.jai:187]
 Sound_Category :: enum u32 {
     GENERAL_SFX :: 0;
     AMBIENCES :: 1;
@@ -72,7 +72,7 @@ Audio_Dest_Sample :: struct {
 }
 
 // A loaded sound: raw 16-bit samples, or compressed data that is decoded while it plays.
-// Sources: [@code-319, src/core/audio.jai:1], [@code-202, game.jai:30], [@code-270, shortcuts.jai:103]
+// Sources: [@qiekn/enigmash, src/core/audio.jai:1], [@jdiaz97/bombjai, game.jai:30], [@mohankumargupta/shortcuts, shortcuts.jai:103]
 Sound_Data :: struct {
     using resource: struct {
         name: string;
@@ -112,7 +112,7 @@ Sound_Data :: struct {
 }
 
 // A sound being played. Set the public fields before `start_playing`.
-// Sources: [@code-319, src/core/audio.jai:25], [@code-202, src/core/assets.jai:138], [@code-391, src/win32_wgpu_platform.jai:295]
+// Sources: [@qiekn/enigmash, src/core/audio.jai:25], [@jdiaz97/bombjai, src/core/assets.jai:138], [@tackwin/iceescape, src/win32_wgpu_platform.jai:295]
 Sound_Stream :: struct {
     user_data_u64: u64;
     user_data_pointer: *void;
@@ -204,7 +204,7 @@ Output_Device :: struct {
 }
 
 // The settings of the sound player.
-// Sources: [@code-181, windowed_program.jai:96]
+// Sources: [@jai-toolbox/engine, windowed_program.jai:96]
 Sound_Player_Config :: struct {
     // Mix on a thread of the player's own instead of from `update`.
     update_from_a_thread := true;

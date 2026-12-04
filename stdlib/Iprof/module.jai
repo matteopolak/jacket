@@ -82,7 +82,7 @@ Report_Mode :: enum u8 {
 }
 
 // The table `create_report` builds: a title, column headers and one `Report_Row` per zone.
-// Sources: [@code-45, graph.jai:20]
+// Sources: [@c4llv07e/jai_projects, graph.jai:20]
 Report :: struct {
     title: string;
     title_right: string;

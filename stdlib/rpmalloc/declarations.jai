@@ -369,7 +369,7 @@ RPMALLOC_CONFIGURABLE :: CONFIGURABLE;
 // Native storage
 
 // The error numbers the allocator reports.
-// Sources: [@code-70, first.jai:408], [@code-342, examples/example.jai:131], [@code-102, main.jai:665]
+// Sources: [@corruptmemory/jai-wayland, first.jai:408], [@rluba/wait_group, examples/example.jai:131], [@demonkingswarn/josh, main.jai:665]
 errno: enum s32 {
     SUCCESS :: 0;
     ENOMEM :: 12;

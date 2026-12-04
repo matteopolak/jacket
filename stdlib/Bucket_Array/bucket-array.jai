@@ -50,7 +50,7 @@
 // for name: array assert(name == "second");
 // bucket_array_reset(*array);
 // ```
-// Sources: [@code-341, nfa.jai:149], [@code-158, examples/experiment_allocation_eviction.jai:81], [@code-170, source/asset_manager.jai:7]
+// Sources: [@rluba/uniform, nfa.jai:149], [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:81], [@irvingwash/metal, source/asset_manager.jai:7]
 Bucket_Array :: struct(type: Type, items_per_bucket: int, always_iterate_by_pointer := false) {
     count: s64;
     allocator: Allocator;
@@ -76,7 +76,7 @@ Bucket :: struct(type: Type, items_per_bucket: int) {
 // (`bucket_array_find`, `bucket_array_find_pointer` and `bucket_array_remove` all check it). Once a later
 // add reuses the slot the locator is not detected as stale: it then names the new occupant, so drop
 // locators when you remove their elements.
-// Sources: [@code-158, examples/experiment_allocation_eviction.jai:138], [@code-170, source/asset_manager.jai:13], [@code-85, source/main.jai:1811]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:138], [@irvingwash/metal, source/asset_manager.jai:13], [@davidcolson/photon, source/main.jai:1811]
 Bucket_Locator :: struct {
     bucket_index: u32;
     slot_index: s32;
@@ -99,7 +99,7 @@ Bucket_Locator :: struct {
 // assert(bucket_array_find(*array, locator) == 9);
 // bucket_array_reset(*array);
 // ```
-// Sources: [@code-341, nfa.jai:172], [@code-85, source/document.jai:405], [@code-111, userspace/modules/Operating_System.jai:30]
+// Sources: [@rluba/uniform, nfa.jai:172], [@davidcolson/photon, source/document.jai:405], [@dlandahl/theos-2, userspace/modules/Operating_System.jai:30]
 find_and_occupy_empty_slot :: (using array: *Bucket_Array, $initialize := true) -> *array.type, Bucket_Locator {
     if !allocator.proc allocator = context.allocator;
 
@@ -154,7 +154,7 @@ find_and_occupy_empty_slot :: (using array: *Bucket_Array, $initialize := true) 
 // assert(bucket_array_find(*array, a) == 11);
 // bucket_array_reset(*array);
 // ```
-// Sources: [@code-158, examples/experiment_allocation_eviction.jai:101], [@code-170, source/asset_manager.jai:103], [@code-85, source/project.jai:99]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:101], [@irvingwash/metal, source/asset_manager.jai:103], [@davidcolson/photon, source/project.jai:99]
 bucket_array_add :: (using array: *Bucket_Array, item: array.type) -> Bucket_Locator, pointer: *array.type {
     pointer, locator := find_and_occupy_empty_slot(array, false);
     pointer.* = item;
@@ -170,7 +170,7 @@ bucket_array_add :: (using array: *Bucket_Array, item: array.type) -> Bucket_Loc
 // assert(bucket_array_find(*array, locator) == 5);
 // bucket_array_reset(*array);
 // ```
-// Sources: [@code-170, source/asset_manager.jai:86], [@code-85, source/main.jai:384], [@code-92, render.jai:88]
+// Sources: [@irvingwash/metal, source/asset_manager.jai:86], [@davidcolson/photon, source/main.jai:384], [@dbechrd/jai-simpler, render.jai:88]
 bucket_array_find_pointer :: (using array: *Bucket_Array, locator: Bucket_Locator) -> *array.type {
     assert(locator.bucket_index < all_buckets.count);
     bucket := all_buckets[locator.bucket_index];
@@ -202,7 +202,7 @@ operator *[] :: (using array: Bucket_Array, index: int) -> *array.type {
 // assert(bucket_array_find(*array, locator) == "hi");
 // bucket_array_reset(*array);
 // ```
-// Sources: [@code-170, source/asset_manager.jai:82], [@code-269, utils/stress.jai:3214]
+// Sources: [@irvingwash/metal, source/asset_manager.jai:82], [@mintoya/open-jai, utils/stress.jai:3214]
 bucket_array_find :: (using array: *Bucket_Array, locator: Bucket_Locator) -> array.type {
     return bucket_array_find_pointer(array, locator).*;
 }
@@ -222,7 +222,7 @@ bucket_array_find :: (using array: *Bucket_Array, locator: Bucket_Locator) -> ar
 // assert(array.count == 2);
 // bucket_array_reset(*array);
 // ```
-// Sources: [@code-158, examples/experiment_allocation_eviction.jai:104], [@code-170, modules/Audio_Player/module.jai:52], [@code-85, source/project.jai:82]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:104], [@irvingwash/metal, modules/Audio_Player/module.jai:52], [@davidcolson/photon, source/project.jai:82]
 bucket_array_remove :: (using array: *Bucket_Array, locator: Bucket_Locator) {
     bucket_array_find_pointer(array, locator);
     bucket := all_buckets[locator.bucket_index];
@@ -246,7 +246,7 @@ bucket_array_remove :: (using array: *Bucket_Array, locator: Bucket_Locator) {
 // bucket_array_reset(*array);
 // assert(array.count == 0);
 // ```
-// Sources: [@code-309, module.jai:519], [@code-158, examples/experiment_allocation_eviction.jai:109], [@code-170, source/asset_manager.jai:40]
+// Sources: [@ostef/ohmygui, module.jai:519], [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:109], [@irvingwash/metal, source/asset_manager.jai:40]
 bucket_array_reset :: (using array: *Bucket_Array) {
     for bucket: all_buckets allocator.proc(.FREE, 0, size_of(array.My_Bucket), bucket, allocator.data);
     array_reset(*all_buckets);

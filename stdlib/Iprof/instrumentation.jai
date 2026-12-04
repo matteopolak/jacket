@@ -2,7 +2,7 @@
 HELP_STRING :: "Iprof: -csv <filename>, -min_size <integer> (default 30), -modules\n";
 
 // Creates the metaprogram plugin that `+Iprof` loads.
-// Sources: [@code-207, first.jai:158], [@code-402, build.jai:39], [@code-213, build.jai:493]
+// Sources: [@katajisto/trueno, first.jai:158], [@tracemyers/vai, build.jai:39], [@kevinw/peel, build.jai:493]
 get_plugin :: () -> *Metaprogram_Plugin {
     state := New(Profile_Plugin_State);
     state.owner = context.allocator;
@@ -82,13 +82,13 @@ init :: (p: *Metaprogram_Plugin, options: [] string) -> bool {
 }
 
 // Asks the compiler to send procedure bodies to the plugin.
-// Sources: [@code-402, build.jai:43]
+// Sources: [@tracemyers/vai, build.jai:43]
 before_intercept :: (p: *Metaprogram_Plugin, flags: *Intercept_Flags) {
     flags.* &= ~(.SKIP_EXPRESSIONS_WITHOUT_NOTES | .SKIP_PROCEDURE_HEADERS | .SKIP_PROCEDURE_BODIES);
 }
 
 // Adds the profiling runtime to the program being compiled.
-// Sources: [@code-402, build.jai:50]
+// Sources: [@tracemyers/vai, build.jai:50]
 add_source :: (p: *Metaprogram_Plugin) {
     state := cast(*Profile_Plugin_State) p;
     builder: String_Builder;
@@ -114,7 +114,7 @@ add_source :: (p: *Metaprogram_Plugin) {
 }
 
 // Handles one compiler message: instruments the procedure bodies that are big enough.
-// Sources: [@code-402, build.jai:62]
+// Sources: [@tracemyers/vai, build.jai:62]
 message :: (p: *Metaprogram_Plugin, message: *Message) {
     state := cast(*Profile_Plugin_State) p;
 
@@ -230,7 +230,7 @@ add_hook :: (w: Workspace, iprof_hook_name: string, iprof_hook_args: string, use
 }
 
 // Does nothing; the work happens in `message` and `shutdown`.
-// Sources: [@code-402, build.jai:42]
+// Sources: [@tracemyers/vai, build.jai:42]
 finish :: (p: *Metaprogram_Plugin) {}
 
 // Adds the final report code to the program once the compile is over.

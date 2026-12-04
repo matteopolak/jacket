@@ -24,7 +24,7 @@
 //
 // assert(reader_release_channel(*reader));
 // ```
-// Sources: [@code-312, main.jai:41], [@code-282, codex_view/src/live_allocations.jai:329]
+// Sources: [@paylanon/bbfov, main.jai:41], [@nick-celestin-zizic/joogle, codex_view/src/live_allocations.jai:329]
 reader_create_channel :: (name: string, bytes: s64) -> (success: bool, channel: Read_Channel) {
     return reader_create_channel_os_specific(name, bytes);
 }
@@ -43,7 +43,7 @@ get_message_queue_header :: inline (header: *Header) -> *Message_Queue_Header {
 // `data_bytes` is negative; when the reader has disconnected; or when the channel is corrupt. At the end of the ring a message
 // that does not fit moves to the start, and the gap is skipped by the reader. `data_bytes` of `0` is a valid, empty message.
 // Reserving again before committing hands out the same space, so use one reservation at a time.
-// Sources: [@code-312, common.jai:24]
+// Sources: [@paylanon/bbfov, common.jai:24]
 writer_reserve_message :: (channel: *Write_Channel, data_bytes: s64) -> (success: bool, reserved: Reserved_Message) {
     header := channel.header;
     if !valid_header(header) || data_bytes < 0 || data_bytes > header.data_size_in_bytes - PER_MESSAGE_OVERHEAD_SIZE return false, .{};
@@ -98,7 +98,7 @@ writer_reserve_message :: (channel: *Write_Channel, data_bytes: s64) -> (success
 // the message is then not published.
 //
 // Write all of the payload before calling it. After a successful commit the `Reserved_Message` must not be used again.
-// Sources: [@code-312, common.jai:27]
+// Sources: [@paylanon/bbfov, common.jai:27]
 writer_commit_message :: (channel: *Write_Channel, message: Reserved_Message) -> success: bool {
     header := channel.header;
     if message.channel != channel || !valid_header(header) return false;
@@ -156,7 +156,7 @@ writer_commit_message :: (channel: *Write_Channel, message: Reserved_Message) ->
 // assert(writer_disconnect(*writer));
 // assert(reader_release_channel(*reader));
 // ```
-// Sources: [@code-312, main.jai:87], [@code-282, codex_view/src/live_allocations.jai:23]
+// Sources: [@paylanon/bbfov, main.jai:87], [@nick-celestin-zizic/joogle, codex_view/src/live_allocations.jai:23]
 reader_poll_for_message :: (channel: *Read_Channel) -> (found: bool, fatal_error: bool, message: Read_Message) {
     header := channel.header;
     if !valid_header(header) return false, true, .{};
@@ -201,7 +201,7 @@ reader_poll_for_message :: (channel: *Read_Channel) -> (found: bool, fatal_error
 // Marks the message as read and frees its space for the writer; the payload must not be used afterwards. Messages have to be
 // finished in order, so this works on the message `reader_poll_for_message` returned last. Returns `false`, and frees nothing,
 // for a message that was already finished (the record is cleared on success) or whose bookkeeping does not match the channel.
-// Sources: [@code-312, main.jai:100], [@code-282, codex_view/src/live_allocations.jai:32]
+// Sources: [@paylanon/bbfov, main.jai:100], [@nick-celestin-zizic/joogle, codex_view/src/live_allocations.jai:32]
 reader_done_with_message :: (message: *Read_Message) -> bool {
     if !message.channel || !valid_header(message.channel.header) return false;
 

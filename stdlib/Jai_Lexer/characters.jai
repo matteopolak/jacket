@@ -120,7 +120,7 @@ get_decimal_digit :: (lexer: *J.Lexer) -> s32 {
 }
 
 // Prints an error at the lexer's current position, formatted like `print`, and marks the lexer as having reported one.
-// Sources: [@code-248, modules/TM_JSON.jai:501], [@code-84, modules/TM_JSON.jai:501]
+// Sources: [@lunatoid/rematch, modules/TM_JSON.jai:501], [@daseinphaos/rematch, modules/TM_JSON.jai:501]
 report_parse_error :: (lexer: *J.Lexer, format: string, arguments: ..Any) {
     lexer.reported_error = true;
     diagnostic(lexer.current_line_number, lexer.current_character_index, format, ..arguments);

@@ -5,7 +5,7 @@
 // a struct also its metadata, parents, template parameters and virtual functions; returning `.STOP` skips
 // them but does not end the walk. `parent` and `depth` describe where `decl` sits, and `depth` counts up from
 // the given value. Asserts that `visitor` is not null, and that the walk does not go 256 levels deep.
-// Sources: [@code-438, generate.jai:203]
+// Sources: [@ziedbha/jai-timelinefx, generate.jai:203]
 visit_declarations :: (visitor: Declaration_Visitor_With_Data, data: *void, decl: *Declaration, parent: *Declaration = null, depth := 0) {
     assert(visitor != null && depth >= 0, "invalid declaration visitor");
     seen: [..] *Declaration;
@@ -14,7 +14,7 @@ visit_declarations :: (visitor: Declaration_Visitor_With_Data, data: *void, decl
 }
 
 // Does the same as the overload that takes `data`, for a visitor that needs none.
-// Sources: [@code-438, generate.jai:203]
+// Sources: [@ziedbha/jai-timelinefx, generate.jai:203]
 visit_declarations :: (visitor: Declaration_Visitor, decl: *Declaration, parent: *Declaration = null, depth := 0) {
     closure: Plain_Visitor = .{ visitor = visitor };
     visit_declarations(call_plain_visitor, *closure, decl, parent, depth);
@@ -24,7 +24,7 @@ visit_declarations :: (visitor: Declaration_Visitor, decl: *Declaration, parent:
 // type.
 //
 // The type is allocated with `New`. Asserts that `_enum` is not null.
-// Sources: [@code-373, vma_generator.jai:158]
+// Sources: [@spanzeri/jai-vulkan-bindings-generator, vma_generator.jai:158]
 create_type_of_enum :: (_enum: *Enum) -> *CType {
     assert(_enum != null, "enum type requires an enum declaration");
     result := New(CType);
@@ -40,7 +40,7 @@ create_type_of_enum :: (_enum: *Enum) -> *CType {
 }
 
 // Sets the type of `decl` to a new type that refers to `_enum`. Asserts that `decl` is not null.
-// Sources: [@code-170, modules/Dear_ImGui/generate.jai:211], [@code-401, modules/ImGui_VulkanWin32/generate.jai:220], [@code-325, modules/DX11/generate.jai:136]
+// Sources: [@irvingwash/metal, modules/Dear_ImGui/generate.jai:211], [@tracemyers/big-mango, modules/ImGui_VulkanWin32/generate.jai:220], [@quattromusic/6502-simulator, modules/DX11/generate.jai:136]
 change_type_to_enum :: (decl: *Declaration, _enum: *Enum) {
     assert(decl != null);
     decl.type = create_type_of_enum(_enum);
@@ -49,7 +49,7 @@ change_type_to_enum :: (decl: *Declaration, _enum: *Enum) {
 // Sets the type of `decl` to the enum called `enum_name` found by [find_parent_enum].
 //
 // Returns false and changes nothing when there is no such enum.
-// Sources: [@code-170, modules/Dear_ImGui/generate.jai:211], [@code-401, modules/ImGui_VulkanWin32/generate.jai:220], [@code-325, modules/DX11/generate.jai:136]
+// Sources: [@irvingwash/metal, modules/Dear_ImGui/generate.jai:211], [@tracemyers/big-mango, modules/ImGui_VulkanWin32/generate.jai:220], [@quattromusic/6502-simulator, modules/DX11/generate.jai:136]
 change_type_to_enum :: (decl: *Declaration, enum_name: string) -> bool {
     _enum := find_parent_enum(decl, enum_name);
     if !_enum return false;
@@ -60,7 +60,7 @@ change_type_to_enum :: (decl: *Declaration, enum_name: string) -> bool {
 // Sets the return type of `function_type` to `new_return_type`. `name` is only used in the assertion message.
 //
 // Asserts that neither the function type nor the new type is null.
-// Sources: [@code-372, generate.jai:246]
+// Sources: [@spanzeri/jai-slang-bindings, generate.jai:246]
 change_return_type :: (name: string, function_type: *Function_Type, new_return_type: *CType) {
     assert(function_type != null && new_return_type != null, "invalid return type change for %", name);
     function_type.return_type = new_return_type;
@@ -69,7 +69,7 @@ change_return_type :: (name: string, function_type: *Function_Type, new_return_t
 // Sets the return type of the function that `decl` declares or points to, to `new_return_type`.
 //
 // Asserts that `decl` is not null, and that it has a function type, looking through typedefs and pointers.
-// Sources: [@code-372, generate.jai:246]
+// Sources: [@spanzeri/jai-slang-bindings, generate.jai:246]
 change_return_type :: (decl: *Declaration, new_return_type: *CType) {
     assert(decl != null);
     change_return_type(decl.name, declaration_function_type(decl), new_return_type);
@@ -78,7 +78,7 @@ change_return_type :: (decl: *Declaration, new_return_type: *CType) {
 // Sets the return type of `function_type` to a type that refers to `_enum`.
 //
 // `name` is only used in the assertion message. Asserts that `function_type` is not null.
-// Sources: [@code-200, generate.jai:169]
+// Sources: [@jassiell/raylib-for-jai, generate.jai:169]
 change_return_type_to_enum :: (name: string, function_type: *Function_Type, _enum: *Enum) {
     assert(function_type != null, "no function type for %", name);
     change_return_type(name, function_type, create_type_of_enum(_enum));
@@ -87,7 +87,7 @@ change_return_type_to_enum :: (name: string, function_type: *Function_Type, _enu
 // Sets the return type of the function that `decl` declares or points to, to a type that refers to `_enum`.
 //
 // Asserts that `decl` is not null.
-// Sources: [@code-200, generate.jai:169]
+// Sources: [@jassiell/raylib-for-jai, generate.jai:169]
 change_return_type_to_enum :: (decl: *Declaration, _enum: *Enum) {
     assert(decl != null);
     change_return_type_to_enum(decl.name, declaration_function_type(decl), _enum);
@@ -97,7 +97,7 @@ change_return_type_to_enum :: (decl: *Declaration, _enum: *Enum) {
 // found by [find_parent_enum].
 //
 // Returns false and changes nothing when there is no such enum or `decl` has no function type.
-// Sources: [@code-200, generate.jai:169]
+// Sources: [@jassiell/raylib-for-jai, generate.jai:169]
 change_return_type_to_enum :: (decl: *Declaration, enum_name: string) -> bool {
     _enum := find_parent_enum(decl, enum_name);
     if !_enum || !declaration_function_type(decl) return false;
@@ -109,7 +109,7 @@ change_return_type_to_enum :: (decl: *Declaration, enum_name: string) -> bool {
 //
 // The enum is searched for from each argument of the function. Returns false and changes nothing when none is
 // found.
-// Sources: [@code-200, generate.jai:169]
+// Sources: [@jassiell/raylib-for-jai, generate.jai:169]
 change_return_type_to_enum :: (name: string, function_type: *Function_Type, enum_name: string) -> bool {
     _enum := find_function_enum(function_type, enum_name);
     if !_enum return false;
@@ -121,7 +121,7 @@ change_return_type_to_enum :: (name: string, function_type: *Function_Type, enum
 //
 // The type is allocated with `New` and its alignment equals its size. Asserts when `size` is not 1, 2, 4 or
 // 8.
-// Sources: [@code-65, ANGLE/generate.jai:455]
+// Sources: [@constantitus/jai_modules, ANGLE/generate.jai:455]
 get_int_type :: (size: int, signed: bool) -> *CType {
     assert(size == 1 || size == 2 || size == 4 || size == 8, "unsupported integer byte width %", size);
     result := New(CType);

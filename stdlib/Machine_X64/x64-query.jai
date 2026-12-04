@@ -1,5 +1,5 @@
 // The vendor and feature bits of a CPU, as filled in by [get_cpu_info].
-// Sources: [@code-176, examples/28/28.5_get_cpu_info_feature_flags.jai:8], [@code-82, build.jai:86], [@code-299, Strings/Strings.jai:91]
+// Sources: [@ivo-balbaert/the_way_to_jai, examples/28/28.5_get_cpu_info_feature_flags.jai:8], [@danieltan1517/orange-xiangqi, build.jai:86], [@onelivesleft/jai-string, Strings/Strings.jai:91]
 Cpu_X86 :: struct {
     vendor: x86_Vendor;
     feature_leaves: [Leaf.NUMBER] u32;
@@ -19,7 +19,7 @@ Machine_Options_X86 :: struct {
 // The result points into `build_options`, not a copy. Asserts that `build_options` is non-null and that the
 // storage is aligned for [Machine_Options_X86]; it fails to compile when `machine_options` is too small to
 // hold one.
-// Sources: [@code-314, source/engine/first.jai:717]
+// Sources: [@petengine/petengine, source/engine/first.jai:717]
 get_machine_options_x86 :: (build_options: *$T) -> *Machine_Options_X86 #modify {
     info := cast(*Type_Info) T;
     return info.type == .STRUCT, "machine options require a build-options struct";
@@ -39,7 +39,7 @@ get_machine_options_x86 :: (build_options: *$T) -> *Machine_Options_X86 #modify 
 // Returns whether `flag` is set in `leaves`.
 //
 // Asserts that `flag` is a valid feature index.
-// Sources: [@code-176, examples/28/28.5_get_cpu_info_feature_flags.jai:8], [@code-82, build.jai:86], [@code-299, Strings/Strings.jai:91]
+// Sources: [@ivo-balbaert/the_way_to_jai, examples/28/28.5_get_cpu_info_feature_flags.jai:8], [@danieltan1517/orange-xiangqi, build.jai:86], [@onelivesleft/jai-string, Strings/Strings.jai:91]
 check_feature :: (leaves: [Leaf.NUMBER] u32, flag: x86_Feature_Flag) -> bool {
     value := cast(u16) flag;
     assert(value < 32 * cast(u16) Leaf.NUMBER, "invalid x64 feature index");
@@ -49,7 +49,7 @@ check_feature :: (leaves: [Leaf.NUMBER] u32, flag: x86_Feature_Flag) -> bool {
 // Sets the bit for `flag` in `leaves`.
 //
 // Asserts that `flag` is a valid feature index.
-// Sources: [@code-314, build/build.jai:147]
+// Sources: [@petengine/petengine, build/build.jai:147]
 enable_feature :: (leaves: *[Leaf.NUMBER] u32, flag: x86_Feature_Flag) {
     value := cast(u16) flag;
     assert(value < 32 * cast(u16) Leaf.NUMBER, "invalid x64 feature index");
@@ -69,7 +69,7 @@ disable_feature :: (leaves: *[Leaf.NUMBER] u32, flag: x86_Feature_Flag) {
 //
 // The vendor is `.UNKNOWN` unless the CPU reports `GenuineIntel` or `AuthenticAMD`. Feature words for leaves
 // the CPU does not support stay zero. On non-x64 targets the whole result is zero.
-// Sources: [@code-176, examples/28/28.5_get_cpu_info_feature_flags.jai:5], [@code-82, build.jai:83], [@code-299, Strings/Strings.jai:90]
+// Sources: [@ivo-balbaert/the_way_to_jai, examples/28/28.5_get_cpu_info_feature_flags.jai:5], [@danieltan1517/orange-xiangqi, build.jai:83], [@onelivesleft/jai-string, Strings/Strings.jai:90]
 get_cpu_info :: () -> Cpu_X86 {
     result: Cpu_X86;
     maximum, b, c, d := query(0, 0);

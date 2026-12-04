@@ -3,7 +3,7 @@
 // `content` is the whole file; `header`, the optional header pointers, `section_headers`, `symbols` and
 // `string_table` point into it, so it must outlive them. `section_relocations[i]` lists the relocations of
 // `section_headers[i]` and is allocated with the context allocator.
-// Sources: [@code-288, modules/Kernel/module.jai:249]
+// Sources: [@nohenry/jai_os, modules/Kernel/module.jai:249]
 Coff :: struct {
     header: *Coff_Header;
     optional_header: Coff_Optional_Header;
@@ -211,7 +211,7 @@ parse_pe_file :: (path: string) -> success: bool, Coff {
 // Parses a PE image by locating its COFF header and calling [parse_coff].
 //
 // Returns `false` if `file_content` is not a PE image, fails to parse, or has no optional header.
-// Sources: [@code-288, boot/main.jai:178]
+// Sources: [@nohenry/jai_os, boot/main.jai:178]
 parse_pe :: (file_content: string, path := "(unspecified file)", verbose := false) -> success: bool, Coff {
     valid, offset := is_pe(file_content);
     if !valid return false, .{};
@@ -320,7 +320,7 @@ get_xdata :: (using coff: Coff, section_index: int, offset: u64) -> success: boo
 // Returns the raw contents of section `section_index`.
 //
 // Returns an empty slice if the index is out of range or the section's data lies outside the file.
-// Sources: [@code-444, jai/stuff.jai:696], [@code-288, boot/main.jai:188]
+// Sources: [@gmoshkin/dotfiles, jai/stuff.jai:696], [@nohenry/jai_os, boot/main.jai:188]
 get_section_data :: (coff: Coff, section_index: int) -> [] u8 {
     if section_index < 0 || section_index >= coff.section_headers.count return .{};
     section := coff.section_headers[section_index];
@@ -355,7 +355,7 @@ get_string_table_entry :: (using coff: Coff, offset: int) -> string, bool {
 // Returns the name of `header` and whether it is valid.
 //
 // A name of the form `/N` refers to string table offset `N`. Inline names are returned as a temporary string.
-// Sources: [@code-288, modules/Kernel/module.jai:363]
+// Sources: [@nohenry/jai_os, modules/Kernel/module.jai:363]
 get_section_name :: (coff: Coff, header: Coff_Section_Header) -> string, bool {
     if header.name[0] != #char "/" return B.copy_temporary_string(string_from_zero_padded_array(header.name)), true;
 

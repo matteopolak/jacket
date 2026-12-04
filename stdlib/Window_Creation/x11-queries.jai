@@ -47,7 +47,7 @@ get_pixel_scale :: (win: Window) -> float {
 // x, y, width, height, ok := get_dimensions(window, false);
 // assert(ok && width > 0);
 // ```
-// Sources: [@code-216, code_search.jai:588], [@code-22, examples/keys.jai:142], [@code-319, src/editor/editor.jai:1045]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:588], [@arjenwitteveen/jai-midi, examples/keys.jai:142], [@qiekn/enigmash, src/editor/editor.jai:1045]
 get_dimensions :: (win: Window, right_handed: bool) -> (x: s32, y: s32, width: s32, height: s32, success := true) {
     if win == None return 0, 0, 0, 0, false;
 
@@ -69,7 +69,7 @@ get_dimensions :: (win: Window, right_handed: bool) -> (x: s32, y: s32, width: s
 // Where the mouse is, in window coordinates: `x, y, success`.
 //
 // - right_handed: counts `y` up from the bottom of the window instead of down from the top.
-// Sources: [@code-319, src/editor/editor.jai:840], [@code-270, shortcuts.jai:107], [@code-81, hashlife_ui.jai:329]
+// Sources: [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:329]
 get_mouse_pointer_position :: (dpy: *Display, win: Window, right_handed: bool) -> x: int, y: int, success: bool {
     if !dpy || win == None return 0, 0, false;
 
@@ -96,7 +96,7 @@ get_mouse_pointer_position :: (dpy: *Display, win: Window, right_handed: bool) -
 // window := create_window(800, 600, "pointer");
 // x, y, ok := get_mouse_pointer_position(window, false);
 // ```
-// Sources: [@code-319, src/editor/editor.jai:840], [@code-270, shortcuts.jai:107], [@code-81, hashlife_ui.jai:329]
+// Sources: [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:329]
 get_mouse_pointer_position :: (win: Window, right_handed: bool) -> x: int, y: int, success: bool {
     if win == None return 0, 0, false;
     return get_mouse_pointer_position(Connection.get_display(), win, right_handed);
@@ -109,7 +109,7 @@ get_mouse_pointer_position :: (win: Window, right_handed: bool) -> x: int, y: in
 // ```jai,no_run
 // x, y, ok := get_mouse_pointer_position();
 // ```
-// Sources: [@code-319, src/editor/editor.jai:840], [@code-270, shortcuts.jai:107], [@code-81, hashlife_ui.jai:329]
+// Sources: [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:329]
 get_mouse_pointer_position :: inline (right_handed := false) -> x: int, y: int, success: bool {
     dpy := Connection.get_display();
     if !dpy return 0, 0, false;
@@ -128,7 +128,7 @@ get_mouse_pointer_position :: inline (right_handed := false) -> x: int, y: int, 
 // ok, width, height := toggle_fullscreen(window, true, *saved);
 // toggle_fullscreen(window, false, *saved);
 // ```
-// Sources: [@code-319, src/main.jai:83], [@code-394, src/main.jai:28], [@code-202, src/core/main.jai:98]
+// Sources: [@qiekn/enigmash, src/main.jai:83], [@thegag96/raspberry-jai, src/main.jai:28], [@jdiaz97/bombjai, src/core/main.jai:98]
 toggle_fullscreen :: (win: Window, desire_fullscreen: bool, saved: *Saved_Window_Info) -> success: bool, width: s32, height: s32 {
     if win == None return false, 0, 0;
 

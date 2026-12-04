@@ -5,7 +5,7 @@
 // set_input_from_string(*lexer, "x := 1;");
 // assert(peek_next_token(*lexer).type == .IDENT);
 // ```
-// Sources: [@code-248, modules/TM_JSON.jai:445], [@code-229, src/shaders/hotswap/ExternalShaderLoader.jai:30], [@code-254, server/src/lang/index.jai:490]
+// Sources: [@lunatoid/rematch, modules/TM_JSON.jai:445], [@kujukuju/kodajai, src/shaders/hotswap/ExternalShaderLoader.jai:30], [@mariuzm/jai-lsp-scratch, server/src/lang/index.jai:490]
 set_input_from_string :: (lexer: *J.Lexer, input: string) {
     if lexer.should_free_input Basic.free(lexer.input);
 
@@ -30,7 +30,7 @@ set_input_from_string :: (lexer: *J.Lexer, input: string) {
 // lexer: Lexer;
 // assert(!set_input_from_file(*lexer, "no/such/file.jai"));
 // ```
-// Sources: [@code-83, main.jai:67], [@code-248, modules/TM_JSON.jai:443], [@code-84, modules/TM_JSON.jai:443]
+// Sources: [@daseinphaos/jai-outliner, main.jai:67], [@lunatoid/rematch, modules/TM_JSON.jai:443], [@daseinphaos/rematch, modules/TM_JSON.jai:443]
 set_input_from_file :: (lexer: *J.Lexer, file_path: string) -> bool {
     File :: #import "File";
     text, success := File.read_entire_file(file_path);
@@ -72,7 +72,7 @@ peek_token :: (lexer: *J.Lexer, lookahead_index: s32) -> *J.Token {
 }
 
 // Returns the next token without consuming it. Same as `peek_token(lexer, 0)`.
-// Sources: [@code-83, main.jai:74], [@code-248, modules/TM_JSON.jai:469], [@code-229, src/shaders/hotswap/ExternalShaderLoader.jai:33]
+// Sources: [@daseinphaos/jai-outliner, main.jai:74], [@lunatoid/rematch, modules/TM_JSON.jai:469], [@kujukuju/kodajai, src/shaders/hotswap/ExternalShaderLoader.jai:33]
 peek_next_token :: (using lexer: *J.Lexer) -> *J.Token {
     return peek_token(lexer, 0);
 }
@@ -85,7 +85,7 @@ peek_next_token :: (using lexer: *J.Lexer) -> *J.Token {
 // eat_token(*lexer);
 // assert(peek_next_token(*lexer).ident_value.name == "b");
 // ```
-// Sources: [@code-83, main.jai:97], [@code-248, modules/TM_JSON.jai:478], [@code-229, src/shaders/hotswap/ExternalShaderLoader.jai:36]
+// Sources: [@daseinphaos/jai-outliner, main.jai:97], [@lunatoid/rematch, modules/TM_JSON.jai:478], [@kujukuju/kodajai, src/shaders/hotswap/ExternalShaderLoader.jai:36]
 eat_token :: (lexer: *J.Lexer) {
     if lexer.num_incoming_tokens == 0 compose_new_token(lexer);
     lexer.token_array_cursor = (lexer.token_array_cursor + 1) % J.MAX_CONCURRENT_TOKENS;

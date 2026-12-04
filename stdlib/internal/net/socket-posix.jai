@@ -5,17 +5,17 @@
 // s: Socket = INVALID_SOCKET;
 // assert(s == INVALID_SOCKET);
 // ```
-// Sources: [@code-109, prairie.jai:6], [@code-366, module.jai:10], [@code-336, module.jai:2]
+// Sources: [@dinkelspiel/prairie, prairie.jai:6], [@smari/jai-redis, module.jai:10], [@rluba/jai-redis, module.jai:2]
 Socket :: s32;
 // The value that stands for no socket.
-// Sources: [@code-109, prairie.jai:75], [@code-336, module.jai:2], [@code-347, enet.jai:270]
+// Sources: [@dinkelspiel/prairie, prairie.jai:75], [@rluba/jai-redis, module.jai:2], [@rytc/enet-jai, enet.jai:270]
 INVALID_SOCKET: Socket : -1;
 // The value a socket call returns when it fails.
-// Sources: [@code-109, prairie.jai:80], [@code-347, enet.jai:1376], [@code-64, modules/HTTP_Server/modules/mysocket/module.jai:82]
+// Sources: [@dinkelspiel/prairie, prairie.jai:80], [@rytc/enet-jai, enet.jai:1376], [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/modules/mysocket/module.jai:82]
 SOCKET_ERROR :: -1;
 // The error `get_last_socket_error()` reports when a non-blocking call has nothing to do yet (`EWOULDBLOCK`). On Linux,
 // macOS and Android `EAGAIN` has the same value for the sockets here.
-// Sources: [@code-91, module.jai:1258], [@code-47, src/modules.jai:95], [@code-317, module.jai:800]
+// Sources: [@dbechrd/jai-netcode, module.jai:1258], [@candtechsoftware/jainet, src/modules.jai:95], [@pursche/hyperserve, module.jai:800]
 SOCKET_WOULDBLOCK :: cast(Posix_Api.OS_Error_Code) Posix_Api.EWOULDBLOCK;
 // The error `get_last_socket_error()` reports when a non-blocking `connect` has started and is still in progress
 // (`EINPROGRESS` on Unix). Wait for the socket to become writable, then read `SO_ERROR` to learn the outcome.
@@ -30,7 +30,7 @@ SOCKET_WOULDBLOCK_CONNECT :: cast(Posix_Api.OS_Error_Code) Posix_Api.EINPROGRESS
 // ```jai,skip_on(wasm)
 // assert(socket_init());
 // ```
-// Sources: [@code-109, prairie.jai:72], [@code-366, module.jai:22], [@code-336, test.jai:2]
+// Sources: [@dinkelspiel/prairie, prairie.jai:72], [@smari/jai-redis, module.jai:22], [@rluba/jai-redis, test.jai:2]
 socket_init :: inline () -> bool {
     return true;
 }
@@ -58,7 +58,7 @@ socket_init :: inline () -> bool {
 // assert(connect(client, cast(*sockaddr) *closed, length) != 0);
 // assert(get_last_socket_error() != 0);
 // ```
-// Sources: [@code-342, examples/example.jai:94], [@code-109, prairie.jai:102], [@code-336, module.jai:373]
+// Sources: [@rluba/wait_group, examples/example.jai:94], [@dinkelspiel/prairie, prairie.jai:102], [@rluba/jai-redis, module.jai:373]
 get_last_socket_error :: inline () -> Posix_Api.OS_Error_Code {
     return Posix_Api.errno();
 }
@@ -79,7 +79,7 @@ get_last_socket_error :: inline () -> Posix_Api.OS_Error_Code {
 // assert(set_blocking(s, false));
 // assert(set_blocking(s, true));
 // ```
-// Sources: [@code-342, examples/example.jai:44], [@code-318, examples/example.jai:44], [@code-331, cluster.jai:169]
+// Sources: [@rluba/wait_group, examples/example.jai:44], [@pursche/wait_group, examples/example.jai:44], [@rluba/cluster, cluster.jai:169]
 set_blocking :: (s: Socket, blocking: bool) -> bool {
     flags := Posix_Api.fcntl(s, Posix_Api.F_GETFL);
     if flags < 0 {
@@ -115,7 +115,7 @@ set_blocking :: (s: Socket, blocking: bool) -> bool {
 // assert(set_keepalive(s, true, 30, 5, 4));
 // assert(set_keepalive(s, false));
 // ```
-// Sources: [@code-366, module.jai:89], [@code-336, module.jai:436], [@code-332, module.jai:851]
+// Sources: [@smari/jai-redis, module.jai:89], [@rluba/jai-redis, module.jai:436], [@rluba/hyperserve, module.jai:851]
 set_keepalive :: (s: Socket, keepalive: bool, idle_seconds_before_keepalive: s32 = 0, keepalive_interval_seconds: s32 = 0, num_keepalive_attempts: s32 = 0) -> bool {
     enabled: s32;
     if keepalive enabled = 1;
@@ -171,7 +171,7 @@ set_keepalive :: (s: Socket, keepalive: bool, idle_seconds_before_keepalive: s32
 //
 // close_and_reset(*s);
 // ```
-// Sources: [@code-109, prairie.jai:81], [@code-366, module.jai:79], [@code-336, module.jai:16]
+// Sources: [@dinkelspiel/prairie, prairie.jai:81], [@smari/jai-redis, module.jai:79], [@rluba/jai-redis, module.jai:16]
 close_and_reset :: (s: *Socket, loc := #caller_location) {
     if s.* != INVALID_SOCKET {
         if Posix_Api.close(s.*) != 0 report_error();
@@ -201,7 +201,7 @@ check_fd_set :: (fd: s32, set: *fd_set) -> bool {
 // assert(FD_ISSET(8, *set) == 0);
 // assert(FD_ISSET(100000, *set) == 0);
 // ```
-// Sources: [@code-347, enet.jai:1322], [@code-110, modules/enet/module.jai:1324], [@code-88, enet/enet.jai:370]
+// Sources: [@rytc/enet-jai, enet.jai:1322], [@dirthutgames/emberborn-voxel, modules/enet/module.jai:1324], [@dbechrd/dlb_001, enet/enet.jai:370]
 FD_ISSET :: (fd: s32, set: *fd_set) -> s32 {
     if !check_fd_set(fd, set) return 0;
     bits := cast(*u8) set;
@@ -221,7 +221,7 @@ FD_ISSET :: (fd: s32, set: *fd_set) -> s32 {
 //
 // assert(FD_ISSET(7, *set) == 1 && FD_ISSET(34, *set) == 1);
 // ```
-// Sources: [@code-347, enet.jai:1312], [@code-110, modules/enet/module.jai:1314], [@code-88, enet/enet.jai:368]
+// Sources: [@rytc/enet-jai, enet.jai:1312], [@dirthutgames/emberborn-voxel, modules/enet/module.jai:1314], [@dbechrd/dlb_001, enet/enet.jai:368]
 FD_SET :: (fd: s32, set: *fd_set) {
     if fd >= size_of(fd_set) * 8 return;
     assert(check_fd_set(fd, set));
@@ -240,7 +240,7 @@ FD_SET :: (fd: s32, set: *fd_set) {
 //
 // assert(FD_ISSET(7, *set) == 0);
 // ```
-// Sources: [@code-88, enet/enet.jai:369]
+// Sources: [@dbechrd/dlb_001, enet/enet.jai:369]
 FD_CLR :: (fd: s32, set: *fd_set) {
     if fd >= size_of(fd_set) * 8 return;
     assert(check_fd_set(fd, set));

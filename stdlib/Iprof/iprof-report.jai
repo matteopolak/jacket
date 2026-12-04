@@ -15,7 +15,7 @@
 //     log_text_report(create_report());
 // }
 // ```
-// Sources: [@code-45, graph.jai:370]
+// Sources: [@c4llv07e/jai_projects, graph.jai:370]
 log_text_report :: (report: *Report, min_self_time := 0., min_hier_time := 0.) {
     prior_runtime_guard := set_active(true);
 

@@ -7,7 +7,7 @@
     // now := seconds_since_init();
     // assert(now >= start);
     // ```
-    // Sources: [@code-216, code_search.jai:589], [@code-22, examples/keys.jai:81], [@code-319, src/editor/editor.jai:1046]
+    // Sources: [@konnortimmons1297/code_searcher, code_search.jai:589], [@arjenwitteveen/jai-midi, examples/keys.jai:81], [@qiekn/enigmash, src/editor/editor.jai:1046]
     seconds_since_init :: () -> float64 {
         initializing, state := compare_and_swap(*elapsed_state, cast(s32) 0, cast(s32) 1);
         if initializing {

@@ -14,7 +14,7 @@ Processor_Query_Type :: enum u8 {
 // name, ok := get_username();
 // assert(!ok || name.count > 0);
 // ```
-// Sources: [@code-371, build.jai:81], [@code-410, src/development.jai:55], [@code-130, src/main.jai:320]
+// Sources: [@sogocze/jails, build.jai:81], [@vasiltop/arabic, src/development.jai:55], [@farzher/clipman, src/main.jai:320]
 get_username :: () -> string, success: bool {
     capacity: u32 = 256;
 
@@ -38,7 +38,7 @@ get_username :: () -> string, success: bool {
 // home, ok := get_home_directory();
 // assert(!ok || home.count > 0);
 // ```
-// Sources: [@code-85, source/font.jai:85], [@code-86, font.jai:85], [@code-403, ditch.jai:297]
+// Sources: [@davidcolson/photon, source/font.jai:85], [@davidcolson/ui, font.jai:85], [@tsoding/ditch, ditch.jai:297]
 get_home_directory :: (username := "") -> string, success: bool {
     if username.count > 0 return account_profile(username);
 
@@ -102,7 +102,7 @@ get_machinename :: () -> string {
 // ```jai
 // assert(get_path_of_running_executable().count > 0);
 // ```
-// Sources: [@code-260, src/sdl-examples/example_common.jai:484], [@code-216, code_search.jai:465], [@code-303, assimp/generate.jai:22]
+// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:484], [@konnortimmons1297/code_searcher, code_search.jai:465], [@orangelightning219/jai-modules, assimp/generate.jai:22]
 get_path_of_running_executable :: () -> string {
     capacity: u32 = 256;
 
@@ -132,7 +132,7 @@ get_path_of_running_executable :: () -> string {
 // ```jai
 // assert(get_error_string(get_error_value()).count >= 0);
 // ```
-// Sources: [@code-342, module.jai:586], [@code-330, example/example.jai:24], [@code-336, module.jai:374]
+// Sources: [@rluba/wait_group, module.jai:586], [@rluba/bureaucrat, example/example.jai:24], [@rluba/jai-redis, module.jai:374]
 get_error_string :: (error_code: Windows_Api.OS_Error_Code) -> string {
     buffer: *u16;
     count := Windows_Api.FormatMessageW(0x100 | 0x1000 | 0x200, null, error_code, 0, cast(*u16) *buffer, 0, null);
@@ -152,7 +152,7 @@ get_error_string :: (error_code: Windows_Api.OS_Error_Code) -> string {
 // code, message := get_error_value_and_string();
 // assert(message.count >= 0);
 // ```
-// Sources: [@code-342, module.jai:78], [@code-330, example/example.jai:15], [@code-406, voronoi.jai:76]
+// Sources: [@rluba/wait_group, module.jai:78], [@rluba/bureaucrat, example/example.jai:15], [@tsoding/voronoi-browser, voronoi.jai:76]
 get_error_value_and_string :: () -> (error_code: Windows_Api.OS_Error_Code, description: string) {
     code := cast(Windows_Api.OS_Error_Code) Windows_Api.GetLastError();
     return code, get_error_string(code);
@@ -165,7 +165,7 @@ get_error_value_and_string :: () -> (error_code: Windows_Api.OS_Error_Code, desc
 // stop := read_cpu_counter();
 // assert(stop >= start);
 // ```
-// Sources: [@code-425, modules/Profiler/runtime.jai:51], [@code-73, core/devbuild/test_workspace.jai:1045], [@code-426, Profiler/runtime.jai:51]
+// Sources: [@yanchith/editor, modules/Profiler/runtime.jai:51], [@ctzcs/jailib, core/devbuild/test_workspace.jai:1045], [@yanchith/jai-profiler, Profiler/runtime.jai:51]
 read_cpu_counter :: inline () -> u64 {
     #if CPU == .X64 return rdtsc();
     else {
@@ -181,7 +181,7 @@ read_cpu_counter :: inline () -> u64 {
 // logical := get_number_of_processors(.ALL_LOGICAL);
 // assert(logical >= get_number_of_processors(.ALL_PHYSICAL) && logical > 0);
 // ```
-// Sources: [@code-224, module.jai:10], [@code-176, examples/31/31.5_num_threads.jai:5], [@code-85, source/async.jai:228]
+// Sources: [@kujukuju/jaiparallel, module.jai:10], [@ivo-balbaert/the_way_to_jai, examples/31/31.5_num_threads.jai:5], [@davidcolson/photon, source/async.jai:228]
 get_number_of_processors :: ($type: Processor_Query_Type = .PERFORMANCE_LOGICAL) -> count: s32 {
     bytes: u32;
     queried := Windows_Api.GetLogicalProcessorInformationEx(.RelationProcessorCore, null, *bytes);

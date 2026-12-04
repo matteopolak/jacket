@@ -18,7 +18,7 @@
 // percent_ok, percent_values := scan("%d%%", "50%");
 // assert(percent_ok && percent_values.count == 1);
 // ```
-// Sources: [@code-119, habit-tracker.jai:202], [@code-76, load_obj.jai:149], [@code-135, jai/main.jai:446]
+// Sources: [@dsvdiniz/habit-tracker, habit-tracker.jai:202], [@cyanmargh/jaigl, load_obj.jai:149], [@forrestthewoods/aoc2022, jai/main.jai:446]
 scan :: (format: string, text: string) -> bool, [] Any {
     push_allocator(temp);
     values: [..] Any;
@@ -82,7 +82,7 @@ scan :: (format: string, text: string) -> bool, [] Any {
 // assert(scan2("1.25%", "%f%%", *ratio) && ratio == 1.25);
 // assert(scan2("1.23456789012345", "%f", *precise) && precise == 1.23456789012345);
 // ```
-// Sources: [@code-391, src/Terrain.jai:93], [@code-390, Win32_Database.jai:70], [@code-159, d08.jai:138]
+// Sources: [@tackwin/iceescape, src/Terrain.jai:93], [@tackwin/ground, Win32_Database.jai:70], [@hadopire/adventofcode_2025, d08.jai:138]
 scan2 :: (text: string, format: string, args: ..Any) -> bool {
     rest := text;
     cursor: s64;

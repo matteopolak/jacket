@@ -1,6 +1,6 @@
 // Reads the time-stamp counter and the `IA32_TSC_AUX` register with `rdtscp`, returning the counter as
 // `timestamp` and the register as `msr`.
-// Sources: [@code-400, system.jai:47]
+// Sources: [@tracemyers/ack, system.jai:47]
 rdtscp :: () -> (timestamp: u64, msr: u32) #expand {
     high: u64;
     low: u64;
@@ -12,7 +12,7 @@ rdtscp :: () -> (timestamp: u64, msr: u32) #expand {
 }
 
 // Reads the time-stamp counter with `rdtsc`. Unlike [rdtscp], it returns no auxiliary value.
-// Sources: [@code-155, speed_tests.jai:110], [@code-400, math/orientation.jai:218], [@code-46, terraria_clone.jai:276]
+// Sources: [@gufnz/jai, speed_tests.jai:110], [@tracemyers/ack, math/orientation.jai:218], [@cakez77/terraria_clone, terraria_clone.jai:276]
 rdtsc :: () -> u64 #expand {
     high: u64;
     low: u64;
@@ -33,7 +33,7 @@ rdrand :: () -> (success: bool, value: u64) #expand {
 //
 // `value` is only meaningful when `success` is true. A false result means the hardware had no entropy ready;
 // the caller may try again.
-// Sources: [@code-92, utils.jai:6]
+// Sources: [@dbechrd/jai-simpler, utils.jai:6]
 rdseed :: () -> (success: bool, value: u64) #expand {
     sample: u64;
     carry: u8;

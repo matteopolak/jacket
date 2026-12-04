@@ -78,7 +78,7 @@ EXCEPTION_RECORD :: struct {
 
 // What an exception filter receives: the exception record and the context of the thread that raised
 // it.
-// Sources: [@code-431, Gaco/backends/d3d11.jai:1533]
+// Sources: [@yasinkaraaslan/gaco, Gaco/backends/d3d11.jai:1533]
 EXCEPTION_POINTERS :: struct {
     ExceptionRecord: *EXCEPTION_RECORD;
     ContextRecord: *CONTEXT;

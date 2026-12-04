@@ -11,7 +11,7 @@
 // Any other OS gives empty strings and `false`. So does any failure: an unknown target, a missing Android NDK
 // variable or non-macOS Apple SDK variable, a multiarch directory clang cannot name, or a missing directory.
 // All of these log an error. The returned strings are copies the caller frees.
-// Sources: [@code-268, modules/Video_For_Linux/generate.jai:42], [@code-54, generate.jai:55]
+// Sources: [@mimhufford/v4l2, modules/Video_For_Linux/generate.jai:42], [@charlesastaylor/jai-mpfr, generate.jai:55]
 get_libc_paths :: (os := OS, cpu := CPU) -> libc_path: string, libc_platform_path: string, success: bool {
     return gp_libc_paths(os, cpu);
 }
@@ -21,7 +21,7 @@ get_libc_paths :: (os := OS, cpu := CPU) -> libc_path: string, libc_platform_pat
 // The copy is also made when the local file has a different size or is older than the bundled one. Asserts on
 // an OS other than macOS, Windows and Linux, or when the bundled file is missing. Logs an error when the copy
 // fails.
-// Sources: [@code-437, generate.jai:36], [@code-438, generate.jai:26]
+// Sources: [@ziedbha/jai-superluminal, generate.jai:36], [@ziedbha/jai-timelinefx, generate.jai:26]
 ensure_local_libclang_exists :: () {
     #if OS == .MACOS || OS == .WINDOWS || OS == .LINUX {
         name := ifx OS == .WINDOWS then "libclang.dll" else ifx OS == .MACOS then "libclang.dylib" else "libclang.so";
@@ -33,7 +33,7 @@ ensure_local_libclang_exists :: () {
 //
 // The copy is also made when the local file has a different size or is older. Asserts when `source_path` is
 // empty or does not exist. Logs an error when the copy fails.
-// Sources: [@code-437, generate.jai:36], [@code-438, generate.jai:26]
+// Sources: [@ziedbha/jai-superluminal, generate.jai:36], [@ziedbha/jai-timelinefx, generate.jai:26]
 ensure_local_libclang_exists :: (source_path: string) {
     gp_ensure_clang(source_path);
 }

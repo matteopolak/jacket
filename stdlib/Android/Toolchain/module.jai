@@ -23,7 +23,7 @@
 );
 
 // Is the Android API level the module targets by default; the value of the `SDK_LEVEL` module parameter.
-// Sources: [@code-303, extended_freetype/generate.jai:221], [@code-41, VMA/generate.jai:54], [@code-19, modules/Vulkan_Memory_Allocator/generate.jai:54]
+// Sources: [@orangelightning219/jai-modules, extended_freetype/generate.jai:221], [@bsalmon842/bs_modules, VMA/generate.jai:54], [@apilatosba/nvidia_sadeg, modules/Vulkan_Memory_Allocator/generate.jai:54]
 ANDROID_SDK_LEVEL :: SDK_LEVEL;
 
 #load "project-types.jai";

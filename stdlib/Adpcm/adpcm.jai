@@ -4,7 +4,7 @@
 ADPCM_CHANNELS_MAX :: 9;
 
 // Describes the layout of IMA ADPCM data: the shape of one block.
-// Sources: [@code-41, Sound_Player_bs842/cached_decoder.jai:551]
+// Sources: [@bsalmon842/bs_modules, Sound_Player_bs842/cached_decoder.jai:551]
 Adpcm_Info :: struct {
     nChannels: s32;
     nBlockAlign: s32;
@@ -66,7 +66,7 @@ Fill_IMA_ADPCM_block :: (dest: [] u8, dest_start_index: s32, encoded: [4] u8, ch
 // [ADPCM_CHANNELS_MAX], that `dest_buffer.count` is a multiple of `2 * info.nChannels`, that
 // `info.nBlockAlign` holds at least the headers and `info.wSamplesPerBlock` is positive, and that the block
 // size agrees with `info.wSamplesPerBlock`.
-// Sources: [@code-41, Sound_Player_bs842/cached_decoder.jai:566]
+// Sources: [@bsalmon842/bs_modules, Sound_Player_bs842/cached_decoder.jai:566]
 IMA_ADPCM_decode :: (info: Adpcm_Info, input_block: [] u8, dest_buffer: [] u8) -> s32 {
     channels := info.nChannels;
 

@@ -25,7 +25,7 @@
 
 #if OS == .LINUX {
     // The wheel delta of one notch of a mouse wheel.
-    // Sources: [@code-68, modules/Linux_Display/ldx_input.jai:375], [@code-6, modules/Linux_Display/ldx_input.jai:359], [@code-43, modules/Linux_Display/ldx_input.jai:359]
+    // Sources: [@corruptmemory/jai-fun, modules/Linux_Display/ldx_input.jai:375], [@52gearsent-svg/focus, modules/Linux_Display/ldx_input.jai:359], [@buzzwordchief/focus, modules/Linux_Display/ldx_input.jai:359]
     WHEEL_DELTA :: 120;
 
     #load "x11-keys.jai";
@@ -38,18 +38,18 @@
 }
 
 // The events collected since the last `update_window_events`.
-// Sources: [@code-216, code_search.jai:572], [@code-171, main.jai:224], [@code-22, examples/keys.jai:98]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:572], [@irvingwash/pcompa, main.jai:224], [@arjenwitteveen/jai-midi, examples/keys.jai:98]
 events_this_frame: [..] Event;
 // Whether the application has input focus.
 input_application_has_focus := false;
 // The current state of each key and button, indexed by `Key_Code`.
-// Sources: [@code-319, src/editor/editor.jai:427], [@code-48, main.jai:100]
+// Sources: [@qiekn/enigmash, src/editor/editor.jai:427], [@carterhall/ender, main.jai:100]
 input_button_states: [NUM_BUTTON_STATES] Key_Current_State;
 // How far the mouse moved horizontally since the last `update_window_events`.
-// Sources: [@code-171, main.jai:288], [@code-48, main.jai:215]
+// Sources: [@irvingwash/pcompa, main.jai:288], [@carterhall/ender, main.jai:215]
 mouse_delta_x: int;
 // How far the mouse moved vertically since the last `update_window_events`.
-// Sources: [@code-171, main.jai:289], [@code-48, main.jai:216]
+// Sources: [@irvingwash/pcompa, main.jai:289], [@carterhall/ender, main.jai:216]
 mouse_delta_y: int;
 // How far the mouse wheel turned since the last `update_window_events`.
 mouse_delta_z: int;
@@ -83,7 +83,7 @@ touch_pointers_active := 0;
 // for get_window_resizes() print("% x %\n", it.width, it.height);
 // assert(get_window_resizes().count == 0);
 // ```
-// Sources: [@code-216, code_search.jai:560], [@code-171, main.jai:212], [@code-22, examples/keys.jai:88]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:560], [@irvingwash/pcompa, main.jai:212], [@arjenwitteveen/jai-midi, examples/keys.jai:88]
 get_window_resizes :: () -> [] Window_Resize_Record {
     return resize_records;
 }
@@ -98,7 +98,7 @@ get_window_moves :: () -> [] Window_Move_Record {
 }
 
 // Records a resize for `get_window_resizes`. The window backends call it; programs rarely need to.
-// Sources: [@code-68, modules/Linux_Display/ldx_input.jai:473], [@code-211, src/macosx.jai:490], [@code-6, modules/Linux_Display/ldx_input.jai:457]
+// Sources: [@corruptmemory/jai-fun, modules/Linux_Display/ldx_input.jai:473], [@kevinw/jai-shooter, src/macosx.jai:490], [@52gearsent-svg/focus, modules/Linux_Display/ldx_input.jai:457]
 add_resize_record :: (hwnd: Window_Type, width: s32, height: s32) {
     add_to_frame(*resize_records, Window_Resize_Record.{ hwnd, width, height });
 }
@@ -111,7 +111,7 @@ add_resize_record :: (hwnd: Window_Type, width: s32, height: s32) {
 // input_per_frame_event_and_flag_update();
 // assert(input_button_states[Key_Code.SPACEBAR] == .DOWN);
 // ```
-// Sources: [@code-154, platform/platform_wasm.jai:31], [@code-70, tests/input_test.jai:52], [@code-207, src/main.jai:194]
+// Sources: [@grouflon/yae-jai, platform/platform_wasm.jai:31], [@corruptmemory/jai-wayland, tests/input_test.jai:52], [@katajisto/trueno, src/main.jai:194]
 input_per_frame_event_and_flag_update :: () {
     // A new frame retains held buttons and discards transition flags.
     for *state: input_button_states state.* &= .DOWN;

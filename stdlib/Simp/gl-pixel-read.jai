@@ -13,7 +13,7 @@
 // while !pixel_read_is_done(reader) {}
 // bitmap := pixel_read_end(reader);
 // ```
-// Sources: [@code-394, src/main.jai:99], [@code-30, JaiSpritesheet/module.jai:90], [@code-107, examples/example.jai:87]
+// Sources: [@thegag96/raspberry-jai, src/main.jai:99], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:90], [@dgrisham/jai-simp, examples/example.jai:87]
 pixel_read_begin :: (source: *Texture, dest_format: Texture_Format, width: s32 = -1, height: s32 = -1, srgb := false, flip := false) -> *Pixel_Read {
     immediate_flush();
     require_gl_texture_context();
@@ -117,7 +117,7 @@ pixel_read_is_done :: (reader: *Pixel_Read) -> bool {
 }
 
 // Waits for the read to finish and returns the pixels as a `Bitmap`; free it with `deinit`.
-// Sources: [@code-394, src/main.jai:100], [@code-30, JaiSpritesheet/module.jai:91], [@code-107, examples/example.jai:88]
+// Sources: [@thegag96/raspberry-jai, src/main.jai:100], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:91], [@dgrisham/jai-simp, examples/example.jai:88]
 pixel_read_end :: (reader: *Pixel_Read) -> Bitmap {
     result: Bitmap;
     pixel_read_end(reader, *result);
@@ -125,7 +125,7 @@ pixel_read_end :: (reader: *Pixel_Read) -> Bitmap {
 }
 
 // Waits for the read to finish and puts the pixels in `bitmap`.
-// Sources: [@code-394, src/main.jai:100], [@code-30, JaiSpritesheet/module.jai:91], [@code-107, examples/example.jai:88]
+// Sources: [@thegag96/raspberry-jai, src/main.jai:100], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:91], [@dgrisham/jai-simp, examples/example.jai:88]
 pixel_read_end :: (reader: *Pixel_Read, bitmap: *Bitmap) {
     stored := find_pixel_reader(reader).*;
 

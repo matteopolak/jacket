@@ -7,7 +7,7 @@
 // - `.SHOW_HELP_ON_ERROR`: print the help text when parsing fails.
 // - `.SORT_HELP`: list the options in the help text in alphabetical order.
 // - `.ALIGN_HELP`: line up the descriptions in the help text.
-// Sources: [@code-188, src/main.jai:29], [@code-434, src/main.jai:30], [@code-345, 02-x64_haversine_intro/main.jai:221]
+// Sources: [@jai-toolbox/mwe_periodic_loop, src/main.jai:29], [@ysoftware/svgrastr, src/main.jai:30], [@ryanneph/computer-enhance-coursework, 02-x64_haversine_intro/main.jai:221]
 Argument_Flags :: enum_flags u64 {
     FREE_ARGUMENTS_ALLOWED :: 1;
     DOUBLE_DASH_REQUIRED :: 2;
@@ -17,12 +17,12 @@ Argument_Flags :: enum_flags u64 {
 }
 
 // `.FREE_ARGUMENTS_ALLOWED`, `.SORT_HELP` and `.ALIGN_HELP`.
-// Sources: [@code-292, main.jai:39], [@code-188, src/main.jai:29], [@code-331, cluster.jai:94]
+// Sources: [@nulldonut/mewip, main.jai:39], [@jai-toolbox/mwe_periodic_loop, src/main.jai:29], [@rluba/cluster, cluster.jai:94]
 Default_Argument_Flags :: Argument_Flags.FREE_ARGUMENTS_ALLOWED | .SORT_HELP | .ALIGN_HELP;
 
 // For a struct `T`, a struct with a `bool` for each of its fields that `parse_arguments` sets to `true` for every option the
 // user gave. It tells an option left at its default apart from one set to the same value.
-// Sources: [@code-273, src/main.jai:78], [@code-110, src/args.jai:6]
+// Sources: [@mykytarachynskyi/jai-init, src/main.jai:78], [@dirthutgames/emberborn-voxel, src/args.jai:6]
 Is_Set :: struct(T: Type) {
     #insert #run make_fields(T);
 }
@@ -48,7 +48,7 @@ Is_Set :: struct(T: Type) {
 // - flags: see `Argument_Flags`.
 // - help_triggers: the option names that ask for help.
 // - args: the arguments to read, without the program name. The program's own command line when not given.
-// Sources: [@code-292, main.jai:42], [@code-289, main.jai:79], [@code-188, src/main.jai:29]
+// Sources: [@nulldonut/mewip, main.jai:42], [@notstrahinja/file_hasher, main.jai:79], [@jai-toolbox/mwe_periodic_loop, src/main.jai:29]
 parse_arguments :: ($T: Type, flags := Default_Argument_Flags, help_triggers: [] string = .["help", "HELP", "?"], args: [] string = .{ count = -1 }) -> (success: bool, result: T, is_set: Is_Set(T), free_arguments: [..] string) {
     info := cast(*Type_Info_Struct) type_info(T);
 
@@ -164,7 +164,7 @@ parse_arguments :: ($T: Type, flags := Default_Argument_Flags, help_triggers: []
 // }
 // show_help(Options, Default_Argument_Flags, string.["help"]);
 // ```
-// Sources: [@code-292, main.jai:39], [@code-56, compiler/wdf_compiler.jai:24], [@code-345, 02-x64_haversine_intro/main.jai:229]
+// Sources: [@nulldonut/mewip, main.jai:39], [@chowdhury-dsp/wdf_compiler, compiler/wdf_compiler.jai:24], [@ryanneph/computer-enhance-coursework, 02-x64_haversine_intro/main.jai:229]
 show_help :: ($T: Type, flags: Argument_Flags, help_triggers: [] string) {
     info := cast(*Type_Info_Struct) type_info(T);
     members := array_copy(info.members);

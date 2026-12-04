@@ -3,7 +3,7 @@
 // Normalizes the options first. Options without `source_files` give output without declarations and succeed.
 // On failure `success` is false, with errors logged, and the builder holds no output. With `log_results`, the
 // size of the output is logged. The caller frees the builder with `free_buffers`.
-// Sources: [@code-140, build.jai:351], [@code-303, assimp/generate.jai:72], [@code-237, first.jai:30]
+// Sources: [@gabrielmfern/forbear, build.jai:351], [@orangelightning219/jai-modules, assimp/generate.jai:72], [@lainlayer/xchatger, first.jai:30]
 generate_bindings :: (_options: Generate_Bindings_Options, log_results := false) -> generated_result: String_Builder, success: bool {
     return binding_output(_options, log_results, false);
 }
@@ -79,7 +79,7 @@ binding_output :: (_options: Generate_Bindings_Options, log_results: bool, bridg
 //
 // Returns false, with an error logged, when generation fails or the file cannot be written. With
 // `log_results`, the size of the output is logged.
-// Sources: [@code-140, build.jai:351], [@code-303, assimp/generate.jai:72], [@code-237, first.jai:30]
+// Sources: [@gabrielmfern/forbear, build.jai:351], [@orangelightning219/jai-modules, assimp/generate.jai:72], [@lainlayer/xchatger, first.jai:30]
 generate_bindings :: (options: Generate_Bindings_Options, filename: string, log_results := true) -> success: bool {
     result, ok := generate_bindings(options, log_results = log_results);
 
@@ -99,7 +99,7 @@ generate_bindings :: (options: Generate_Bindings_Options, filename: string, log_
 // Asks the compiler, so it must be installed. Framework directories are left out. Returns an empty slice,
 // with an error logged, when there is no default target or the compiler is missing or fails. The strings and
 // the array are copies that the caller frees.
-// Sources: [@code-140, build.jai:343], [@code-41, ktx/generate.jai:55], [@code-19, modules/Vulkan_Memory_Allocator/generate.jai:102]
+// Sources: [@gabrielmfern/forbear, build.jai:343], [@bsalmon842/bs_modules, ktx/generate.jai:55], [@apilatosba/nvidia_sadeg, modules/Vulkan_Memory_Allocator/generate.jai:102]
 get_default_system_include_paths :: (os := OS, cpu := CPU) -> [] string {
     triple := binding_target_triple(os, cpu);
 

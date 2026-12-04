@@ -1,5 +1,5 @@
 // Imports are supplied once; the typed indirect call waits for its declared body.
-// Sources: [@code-168, build.jai:147], [@code-422, day1/first.jai:58], [@code-95, first.jai:60]
+// Sources: [@irvingwash/mechjet, build.jai:147], [@xthuby/xthuby-aoc-2025, day1/first.jai:58], [@de-senk/msf_gif, first.jai:60]
 init_plugins :: (to_create: [] Plugin_To_Create, results: *[..] *C.Metaprogram_Plugin, w: Workspace) -> (success: bool) {
     if !initialization_requested {
         body := create_initializer_body(to_create);

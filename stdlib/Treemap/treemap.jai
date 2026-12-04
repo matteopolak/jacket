@@ -1,6 +1,6 @@
 // Adds a node under `parent` and returns it. The first node has no parent and becomes the root.
 // The name is copied.
-// Sources: [@code-282, codex_view/src/treemap.jai:215]
+// Sources: [@nick-celestin-zizic/joogle, codex_view/src/treemap.jai:215]
 add_node :: (treemap: *Treemap, name: string, parent: *Treemap_Node) -> *Treemap_Node {
     assert(treemap != null);
 
@@ -31,7 +31,7 @@ get_index :: inline (treemap: *Treemap, node: *Treemap_Node) -> s64 {
 
 // Adds up the sizes of every parent and orders children from largest to smallest. Call it after
 // adding nodes or changing sizes, before laying out.
-// Sources: [@code-282, codex_view/src/treemap.jai:86]
+// Sources: [@nick-celestin-zizic/joogle, codex_view/src/treemap.jai:86]
 recompute_if_dirty :: (treemap: *Treemap) {
     assert(treemap != null);
     if !treemap.dirty return;
@@ -40,7 +40,7 @@ recompute_if_dirty :: (treemap: *Treemap) {
 }
 
 // Makes a display for laying out `treemap`.
-// Sources: [@code-282, codex_view/src/treemap.jai:70]
+// Sources: [@nick-celestin-zizic/joogle, codex_view/src/treemap.jai:70]
 init_treemap_display :: (treemap: *Treemap) -> Treemap_Display {
     assert(treemap != null);
     return .{ treemap = treemap };
@@ -64,7 +64,7 @@ init_treemap_display :: (treemap: *Treemap) -> Treemap_Display {
 // area := rect.size.x * rect.size.y;
 // assert(area > 7499 && area < 7501);
 // ```
-// Sources: [@code-282, codex_view/src/treemap.jai:86]
+// Sources: [@nick-celestin-zizic/joogle, codex_view/src/treemap.jai:86]
 recompute_if_dirty :: (display: *Treemap_Display, outer_size: Vector2, border_proc: Border_Proc = null, force := false) {
     assert(display != null && display.treemap != null && !display.treemap.dirty, "Treemap display requires clean weights");
     assert(outer_size.x >= 0 && outer_size.y >= 0 && Math.is_finite(outer_size.x) && Math.is_finite(outer_size.y));

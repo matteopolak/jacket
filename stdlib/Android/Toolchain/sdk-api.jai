@@ -11,7 +11,7 @@ NDK_Paths :: struct {
 // numbered version under `<sdk>/ndk`, then `<sdk>/ndk-bundle`. A candidate counts only when it has an LLVM
 // toolchain with a sysroot and `bin/clang` for the host. Returns `false` and an empty string when none does;
 // `log_errors` logs that.
-// Sources: [@code-72, build.jai:345]
+// Sources: [@creikey/fastcord, build.jai:345]
 android_find_ndk_path :: (log_errors := false) -> bool, string {
     for variable: string.["ANDROID_NDK_HOME", "ANDROID_NDK_ROOT", "NDK_HOME", "NDK_ROOT"] {
         path := tool_environment(variable);
@@ -46,7 +46,7 @@ android_find_ndk_path :: (log_errors := false) -> bool, string {
 // Returns the Android target triple for `cpu`, and the same triple with [ANDROID_SDK_LEVEL] appended.
 //
 // Logs an error and returns two empty strings when the CPU has no Android triple.
-// Sources: [@code-41, VMA/generate.jai:53], [@code-19, modules/Vulkan_Memory_Allocator/generate.jai:53], [@code-35, generate.jai:85]
+// Sources: [@bsalmon842/bs_modules, VMA/generate.jai:53], [@apilatosba/nvidia_sadeg, modules/Vulkan_Memory_Allocator/generate.jai:53], [@blanktiger/jai-stb_truetype, generate.jai:85]
 get_android_target_triple :: (cpu: CPU_Tag) -> triple: string, triple_with_sdk: string {
     triple = Target_Triple.default_target_triple(.ANDROID, cpu);
 
@@ -61,7 +61,7 @@ get_android_target_triple :: (cpu: CPU_Tag) -> triple: string, triple_with_sdk: 
 // Returns the NDK's root, LLVM toolchain and sysroot folders, found with [android_find_ndk_path].
 //
 // All three are empty when no usable NDK is found. They are allocated; the caller frees them.
-// Sources: [@code-155, oldModules/BuildCpp.jai:223], [@code-303, extended_freetype/generate.jai:218], [@code-19, modules/Vulkan_Memory_Allocator/generate.jai:52]
+// Sources: [@gufnz/jai, oldModules/BuildCpp.jai:223], [@orangelightning219/jai-modules, extended_freetype/generate.jai:218], [@apilatosba/nvidia_sadeg, modules/Vulkan_Memory_Allocator/generate.jai:52]
 get_ndk_paths :: () -> NDK_Paths {
     found, root := android_find_ndk_path();
     if !found return .{};
@@ -120,7 +120,7 @@ get_ndk_libclang_paths :: () -> [] string {
 // Copies the NDK's `libc++_shared.so` for `cpu_target` into `output_dir`, creating the folder.
 //
 // Returns `false` when no NDK is found, the CPU has no Android triple, or the folder or copy fails.
-// Sources: [@code-372, test/build_android.jai:112], [@code-118, build.jai:199]
+// Sources: [@spanzeri/jai-slang-bindings, test/build_android.jai:112], [@dstasio/vulkan_sandbox, build.jai:199]
 copy_android_libcpp :: (cpu_target: CPU_Tag, output_dir: string) -> bool {
     paths := get_ndk_paths();
 
@@ -145,7 +145,7 @@ copy_android_libcpp :: (cpu_target: CPU_Tag, output_dir: string) -> bool {
 // custom link command when `message` is in that phase. The failure values are set before anything else, so
 // every early return reports a failed link. Supports executable and shared-library output only. Passes
 // `extra_args` after `options.additional_linker_arguments`.
-// Sources: [@code-72, build.jai:292], [@code-238, build.jai:518], [@code-118, build.jai:172]
+// Sources: [@creikey/fastcord, build.jai:292], [@lalishansh/gpu-rhi, build.jai:518], [@dstasio/vulkan_sandbox, build.jai:172]
 run_android_link_command :: (message: *Message_Phase, options: Build_Options, extra_args: [] string = .[]) {
     paths := get_ndk_paths();
 

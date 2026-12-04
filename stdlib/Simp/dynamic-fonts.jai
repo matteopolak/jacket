@@ -9,7 +9,7 @@ isdigit :: (utf32: u32) -> bool {
 }
 
 // Returns whether `utf32` is in the Latin ranges: up to U+024F, or U+2000 to U+218F.
-// Sources: [@code-402, src/render_text.jai:787]
+// Sources: [@tracemyers/vai, src/render_text.jai:787]
 is_latin :: (utf32: u32) -> bool {
     return utf32 <= 0x24f || (utf32 >= 0x2000 && utf32 <= 0x218f);
 }
@@ -29,7 +29,7 @@ isLegalUTF8 :: (source: *u8, length: s64) -> bool {
 //
 // Sizes are in drawing units. With `pixel_scale` above 1 (a Retina window) the glyphs are made at `pixel_height * pixel_scale`
 // device pixels and drawn at 1/`pixel_scale`, so text stays sharp.
-// Sources: [@code-216, code_search.jai:29], [@code-171, main.jai:315], [@code-319, src/core/fonts.jai:14]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:29], [@irvingwash/pcompa, main.jai:315], [@qiekn/enigmash, src/core/fonts.jai:14]
 get_font_at_size :: (path: string, name: string, pixel_height: int, pixel_scale := 1.0) -> *Dynamic_Font {
     device_height := device_font_height(pixel_height, pixel_scale);
     filename := font_file_name(path, name);
@@ -73,7 +73,7 @@ device_font_height :: (pixel_height: int, pixel_scale: float) -> int {
 // font := load_font("fonts", "Roboto-Regular.ttf", 24);
 // if !font return;
 // ```
-// Sources: [@code-429, examples/01_loading_a_binary/main.jai:46], [@code-324, src/ui/fonts.jai:33], [@code-212, src/main.jai:369]
+// Sources: [@yasinkaraaslan/6502-jai, examples/01_loading_a_binary/main.jai:46], [@qiekn/ootss-cmd, src/ui/fonts.jai:33], [@kevinw/jaitro, src/main.jai:369]
 load_font :: (path: string, basename: string, pixel_height: int, pixel_scale := 1.0) -> font: *Dynamic_Font {
     persistent := font_context();
 
@@ -99,7 +99,7 @@ load_font :: (path: string, basename: string, pixel_height: int, pixel_scale := 
 }
 
 // Loads a font from the bytes of a font file at a size. Returns null if they aren't a usable font.
-// Sources: [@code-216, code_search.jai:29], [@code-171, main.jai:315], [@code-319, src/core/fonts.jai:14]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:29], [@irvingwash/pcompa, main.jai:315], [@qiekn/enigmash, src/core/fonts.jai:14]
 get_font_at_size :: (memory: [] u8, pixel_height: int, pixel_scale := 1.0) -> *Dynamic_Font {
     device_height := device_font_height(pixel_height, pixel_scale);
 
@@ -140,7 +140,7 @@ load_font_part_2 :: (result: *Dynamic_Font, loaded_font: Loaded_Font, pixel_heig
 }
 
 // Lets go of a font. Fonts and their glyph atlases are kept for reuse, so this is cheap.
-// Sources: [@code-111, tools/tracer/tracer.jai:926], [@code-404, src/simp_platform.jai:155]
+// Sources: [@dlandahl/theos-2, tools/tracer/tracer.jai:926], [@tsoding/jaibreak, src/simp_platform.jai:155]
 release_font :: (font: *Dynamic_Font) {
     // Reviewed API retains dynamic fonts/faces/atlas pools in module registries.
 }
@@ -157,7 +157,7 @@ set_unknown_character :: (using font: *Dynamic_Font, utf32: u32) -> bool {
 }
 
 // The distance from the top of a line to its baseline, in pixels.
-// Sources: [@code-402, src/editor_view.jai:635]
+// Sources: [@tracemyers/vai, src/editor_view.jai:635]
 get_baseline_height :: (font: *Dynamic_Font) -> s64 {
     return cast(s64) (cast(float) font.typical_ascender / font.pixel_scale + 0.5);
 }
@@ -176,7 +176,7 @@ get_glyph_width_in_pixels :: (glyph: *Glyph_Data) -> s64 {
 // font := load_font("", "Roboto-Regular.ttf", 24);
 // width := get_character_width_in_pixels(font, "W".data, 0);
 // ```
-// Sources: [@code-198, src/main.jai:99]
+// Sources: [@jakubmatyszczak/itor, src/main.jai:99]
 get_character_width_in_pixels :: (using font: *Dynamic_Font, utf8: *u8, effect_flags: Font_Effects) -> u32 {
     if !utf8 || utf8[0] == 0 return 0;
 
@@ -210,7 +210,7 @@ get_character_width_in_pixels :: (using font: *Dynamic_Font, utf8: *u8, effect_f
 // width := prepare_text(font, "Game over");
 // draw_prepared_text(font, (800 - width) / 2, 300); // centred
 // ```
-// Sources: [@code-216, code_search.jai:603], [@code-171, main.jai:95], [@code-319, src/editor/editor.jai:1036]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:603], [@irvingwash/pcompa, main.jai:95], [@qiekn/enigmash, src/editor/editor.jai:1036]
 prepare_text :: (font: *Dynamic_Font, text: string, effect_flags: Font_Effects = 0) -> (width: s64) {
     convert_to_temporary_glyphs(font, text, effect_flags);
     return cast(s64) (cast(float) font.temporary_glyphs_width_in_pixels / font.pixel_scale + 0.5);
@@ -224,7 +224,7 @@ convert_to_temporary_glyphs :: (using font: *Dynamic_Font, s: string, effect_fla
 
 // Starts a run of text for `append_prepare_text`. Use it, with `end_prepare_text`, to join pieces that
 // `prepare_text` can't take in one string.
-// Sources: [@code-406, voronoi.jai:330]
+// Sources: [@tsoding/voronoi-browser, voronoi.jai:330]
 begin_prepare_text :: (using font: *Dynamic_Font) {
     persistent := font_context();
 
@@ -245,7 +245,7 @@ begin_prepare_text :: (using font: *Dynamic_Font) {
 // append_prepare_text(font, "world");
 // end_prepare_text(font);
 // ```
-// Sources: [@code-406, voronoi.jai:334]
+// Sources: [@tsoding/voronoi-browser, voronoi.jai:334]
 append_prepare_text :: (using font: *Dynamic_Font, s: string, effect_flags: Font_Effects = 0) {
     persistent := font_context();
 
@@ -278,7 +278,7 @@ append_prepare_text :: (using font: *Dynamic_Font, s: string, effect_flags: Font
 
 // Closes the run and lays its glyphs out as `font.current_quads`, with the pen at the origin and the
 // baseline at `y = 0`. `draw_prepared_text` draws the same run wherever you like.
-// Sources: [@code-406, voronoi.jai:337]
+// Sources: [@tsoding/voronoi-browser, voronoi.jai:337]
 end_prepare_text :: (font: *Dynamic_Font) {
     lay_out_prepared_glyphs(font, 0, 0, 0, false);
 }
@@ -304,7 +304,7 @@ accumulate_glyphs_from_font :: (source: *Dynamic_Font, dest: *Dynamic_Font) {
 // prepare_text(font, "Total 1234");
 // generate_quads_for_prepared_text(font, 20, 40, .SMALLCAPS | .LINING_FIGURES);
 // ```
-// Sources: [@code-164, Draw.jai:410], [@code-98, examples/src/draw_commands.jai:540], [@code-282, codex_view/src/draw_live_allocations.jai:1170]
+// Sources: [@hfr4/jai_onefile_applications, Draw.jai:410], [@de-senk/pimp, examples/src/draw_commands.jai:540], [@nick-celestin-zizic/joogle, codex_view/src/draw_live_allocations.jai:1170]
 generate_quads_for_prepared_text :: (font: *Dynamic_Font, x: s64, y: s64, effect_flags: Font_Effects) {
     lay_out_prepared_glyphs(font, x, y, effect_flags, true);
 }

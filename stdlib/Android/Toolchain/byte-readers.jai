@@ -1,5 +1,5 @@
 // Is the short name for [read_silly_alias].
-// Sources: [@code-102, main.jai:745], [@code-22, platforms/linux.jai:410], [@code-131, uci.jai:16]
+// Sources: [@demonkingswarn/josh, main.jai:745], [@arjenwitteveen/jai-midi, platforms/linux.jai:410], [@fda0/mati-engine, uci.jai:16]
 read :: read_silly_alias;
 
 // Reads a block that starts with a 32-bit little-endian length from the front of `s`, and advances `s` past

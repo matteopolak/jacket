@@ -25,7 +25,7 @@ Dumb_Value :: struct {
 }
 
 // Adds `item` to `array` unless it is zero.
-// Sources: [@code-233, module.jai:218]
+// Sources: [@kujukuju/metathreadsafe, module.jai:218]
 maybe_array_add :: inline (array: *[..] $T, item: T) #no_abc {
     if item Basic.array_add(array, item);
 }

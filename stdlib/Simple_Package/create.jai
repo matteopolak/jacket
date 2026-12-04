@@ -1,5 +1,5 @@
 // Clears `package` and sets it up to take entries.
-// Sources: [@code-179, module.jai:269], [@code-319, first.jai:52], [@code-207, src/pack_hotreload.jai:22]
+// Sources: [@jai-toolbox/assets, module.jai:269], [@qiekn/enigmash, first.jai:52], [@katajisto/trueno, src/pack_hotreload.jai:22]
 init :: (using package: *Create_Package) {
     package.* = .{};
     Pools.set_allocators(*pool);
@@ -7,7 +7,7 @@ init :: (using package: *Create_Package) {
 }
 
 // Frees what `package` allocated, including its copies of entry names, and clears it.
-// Sources: [@code-75, build.jai:91]
+// Sources: [@cuppajoeman/interactive_toolbox_website, build.jai:91]
 deinit :: (using package: *Create_Package) {
     B.free_buffers(*data);
     B.array_free(entries);
@@ -16,7 +16,7 @@ deinit :: (using package: *Create_Package) {
 }
 
 // Adds an entry. The name is copied; `data` is not, so it must stay valid until [write].
-// Sources: [@code-179, module.jai:289], [@code-319, first.jai:68], [@code-207, modules/Simple_Package_Reader/examples/example.jai:21]
+// Sources: [@jai-toolbox/assets, module.jai:289], [@qiekn/enigmash, first.jai:68], [@katajisto/trueno, modules/Simple_Package_Reader/examples/example.jai:21]
 add :: (package: *Create_Package, entry_name: string, data: [] u8) {
     B.assert(entry_name.count >= 0 && entry_name.count <= 0xffffffff);
     B.assert(data.count >= 0 && (data.count == 0 || data.data != null));
@@ -36,7 +36,7 @@ add :: (package: *Create_Package, entry_name: string, data: [] u8) {
 //
 // - sort_contents: store entries ordered by name, so the file doesn't depend on the order of
 //   [add] calls. Entries with equal names keep that order.
-// Sources: [@code-102, main.jai:766], [@code-22, platforms/linux.jai:149], [@code-179, module.jai:296]
+// Sources: [@demonkingswarn/josh, main.jai:766], [@arjenwitteveen/jai-midi, platforms/linux.jai:149], [@jai-toolbox/assets, module.jai:296]
 write :: (package: *Create_Package, filename: string, sort_contents := true) -> bool {
     count := package.entries.count;
     if count < 0 || count > 0x7fffffffffffffff / size_of(*Entry_Info) return false;
