@@ -186,7 +186,7 @@ Target_Proc :: struct {
         if listed(deny, name) continue;
 
         info := cast(*Type_Info_Procedure) d.type;
-        if info.procedure_flags & .IS_POLYMORPHIC {
+        if info.procedure_flags & .POLYMORPHIC {
             print("SKIP % polymorphic\n", name);
             continue;
         }
