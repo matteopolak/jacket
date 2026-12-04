@@ -1,6 +1,6 @@
 // test: skip_on(.WASM, reason = "needs the Thread module, which has no wasm target (no OS threads)")
 // Public callback's real required backend. Expected current compiler dependency.
-#load "../../internal/build/linux-link.jai";
+#load "../linux-link.jai";
 
 run_backend_dependency :: () {
     w := C.compiler_create_workspace("required Linux plugin backend");
