@@ -323,7 +323,7 @@ is_nan :: inline (x: $T) -> bool #modify {
 
 #scope_module
 
-Impl :: #import "internal/numerics/math";
+Impl :: #import "Math";
 
 number_scalar :: (T: Type, what: string) -> bool, string {
     if !type_is_numeric(T) return false, tprint("Linear: % needs a number, not %", what, T);

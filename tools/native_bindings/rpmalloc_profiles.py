@@ -213,3 +213,48 @@ def c_definitions(profile, functions):
         "-Dbinding_rpmalloc_finalize=" + profile["callback_prefix"] + "finalize",
     ]
     return definitions
+
+
+# The function `rpmalloc.c` exports that `rpmalloc.h` does not declare.
+SOURCE_ONLY_FUNCTIONS = (("rpmalloc_set_main_thread", "() -> void #c_call"),)
+
+
+def sdk_module(generated):
+    """The `rpmalloc-sdk` module from the declarations Bindings_Generator wrote for `rpmalloc.h`.
+
+    The types and constants stay as written. Each function is bound once per built profile, to the library and
+    the symbol name that profile gives it. The generated documentation comments stay on the types only.
+    """
+    lines = generated.split("\n")
+    start = lines.index("#scope_export") + 1
+    end = next(i for i in range(start, len(lines)) if lines[i].startswith("#scope_file"))
+    head = [line for line in lines[: lines.index("#scope_file")] if line.startswith("//")]
+    declarations, comments, functions = [], [], []
+    for line in lines[start:end]:
+        if line.startswith("//"):
+            comments.append(line)
+        elif line.endswith(" #foreign sdk;"):
+            name, signature = line.split(" :: ", 1)
+            functions.append((name, signature.removesuffix(" #foreign sdk;")))
+            comments = []
+        else:
+            declarations += comments + [line]
+            comments = []
+    functions += list(SOURCE_ONLY_FUNCTIONS)
+    while declarations and not declarations[-1]:
+        declarations.pop()
+    code = parameters() + "\n".join(head) + "\n"
+    code += "// Opaque native heaps never alias the public Jai heap records.\n"
+    code += '#assert size_of(*void) == 8, "The private rpmalloc SDK backend requires the verified 64-bit C ABI";\n\n'
+    code += "\n".join(declarations) + "\n\n"
+    code += select_blocks(
+        lambda p: "\n".join(
+            f'    {name} :: {signature} #foreign sdk'
+            + (f' "{p["symbol_prefix"]}{name}"' if p["symbol_prefix"] else "")
+            + ";"
+            for name, signature in functions
+        )
+    )
+    code += "\n#scope_file\n"
+    code += select_blocks(lambda p: '    sdk :: #library,system "' + p["sdk"] + '";')
+    return code + "\n" + "\n".join(lines[end + 1 :])

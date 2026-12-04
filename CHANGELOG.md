@@ -66,6 +66,7 @@ Fuzzing and parser fixes.
 - Doc comments end with a `Sources:` line naming public code that uses the declaration, listed in `docs/sources`.
 - `POSIX` writes related `#define` groups of the socket headers (`AI_*`, `SO_*`) as enums, and enums of bits as `enum_flags`.
 - `Socket` shares `AI`, `MSG`, `IPPROTO`, `SHUT`, `SCM`, `IFF`, `TCP`, `SOCK`, `tcphdr` and `tcp_info` with `POSIX`.
+- Standard library modules declare their procedures directly instead of re-exporting them from internal files.
 - `Linux` no longer redeclares what `POSIX` binds (`epoll_*`, `inotify_*`, `EPOLL*`, `IN_*`, `RWF_*`), so a program importing both can call `epoll_create1`.
 - A program importing `Socket` and `POSIX` sees one `sockaddr`, `sockaddr_in` and `in_addr` on Linux, macOS and Android.
 - Constants, variables and `#type` aliases get `Sources:` lines too.
@@ -106,7 +107,16 @@ Fuzzing and parser fixes.
 - `Windows` binds C enums as enums: `SetInformationJobObject(job, .ExtendedLimitInformation, ...)` works, and `JobObjectExtendedLimitInformation` still names the value.
 - `POSIX` on Linux is generated from a pinned Debian sysroot for six CPUs; `clockid_t` is an `s32` with `CLOCK_` constants.
 - `POSIX` on Android is generated from a pinned NDK sysroot for arm64 and x64.
+- `Android`, `Android/AAudio` and `Android/EGL` are generated from the NDK headers and the native app glue.
+- The stdlib target check also covers Android on x64 and arm64.
+- The `Rpmalloc` SDK declarations are generated from the pinned `rpmalloc.h`.
+- `Linux` is generated from the kernel headers, so `IORING_OFF_CQ_RING` and the other ring offsets have values.
+- `Gamepad`'s libevdev declarations are generated from the pinned libevdev headers.
+- `dxc_compiler` is generated from the pinned `dxcapi.h`; `DxcArgPair` holds `u16` characters.
+- `Metal` is generated from the macOS SDK headers; class methods take no receiver.
+- `Extensions/Io` runs on Android, and `Sound_Player` says in its own message that it has no Android backend.
 - `Bindings_Generator` binds a macro that casts an integer to a procedure typedef, such as `SIG_IGN`.
+- `Bindings_Generator` writes the complement of an unsigned literal as its value: `VK_SUBPASS_EXTERNAL`, `VK_REMAINING_MIP_LEVELS` and the like are 4294967295, not -1.
 - `Bindings_Generator` binds array parameters with a nullability qualifier and macros that use `?:`.
 - `Bindings_Generator` writes C enums whose values differ only by a leading underscore, such as `__ISwupper` and `_ISwupper`.
 - `Bindings_Generator` binds a macro that follows `#ifndef` of its own name when it has a value, such as `S_IFMT`.

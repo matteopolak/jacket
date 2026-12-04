@@ -24,6 +24,7 @@ import tempfile
 from pathlib import Path
 
 import gl_procedures
+from native_bindings import rpmalloc_profiles
 from native.build_native_libs import fetch
 from toolkit.download import pinned
 from toolkit.host import require_tool
@@ -38,6 +39,7 @@ DRIVER = Path(__file__).with_name('generate.jai')
 # Each generated module and the pins its headers come from, as (manifest, pin). The headers, defines and
 # libraries of a module are in generate.jai, which names a header by its pin: `lz4/lib/lz4.h`.
 MODULES = {
+    'rpmalloc': [(SDK_HEADERS, 'rpmalloc')],
     'lz4': [(NATIVE_LIBS, 'lz4')],
     'xxHash': [(NATIVE_LIBS, 'xxhash070')],
     'stb_image': [(NATIVE_LIBS, 'stb')],
@@ -54,9 +56,16 @@ MODULES = {
     'SDL': [(SDK_HEADERS, 'sdl2-runtime-headers')],
     'X11': [(SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto'), (SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
     'macOS': [],
+    'Metal': [],
     'POSIX_macos': [],
     'POSIX_linux': [(SDK_HEADERS, 'debian_sysroot')],
     'POSIX_android': [(SDK_HEADERS, 'android_ndk')],
+    'Linux': [(SDK_HEADERS, 'debian_sysroot')],
+    'dxc_compiler': [(SDK_HEADERS, 'dxc-sdk'), (SDK_HEADERS, 'mingw_w64')],
+    'evdev': [(SDK_HEADERS, 'libevdev'), (SDK_HEADERS, 'debian_sysroot')],
+    'Android': [(SDK_HEADERS, 'android_ndk')],
+    'Android_AAudio': [(SDK_HEADERS, 'android_ndk')],
+    'Android_EGL': [(SDK_HEADERS, 'android_ndk')],
     'Vulkan': [(SDK_HEADERS, 'vulkan_headers')],
     'Windows': [(SDK_HEADERS, 'mingw_w64')],
     'GL': [(SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
@@ -101,11 +110,15 @@ ANDROID_CPUS = {
     'x64': ('x86_64-linux-android21', 'x86_64-linux-android'),
 }
 
+# Android modules read from the NDK sysroot, and the folder of the stdlib each one is written to. The 64-bit
+# CPUs agree on every layout these headers use, so one CPU's headers stand for both.
+ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'Android_EGL': 'Android/EGL'}
+
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
-HOST_SDK = {'macOS', 'POSIX_macos'}
+HOST_SDK = {'macOS', 'POSIX_macos', 'Metal'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
-WINDOWS_ONLY = {'dxgi', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows'}
+WINDOWS_ONLY = {'dxgi', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler'}
 
 # The parts of the GL module's declarations that gl_procedures.py merges into `GL`'s own output.
 GL_PARTS = {'GL_WGL', 'GL_GLX'}
@@ -295,6 +308,30 @@ def com_identifiers(text, include):
     return '\n' + '\n'.join(lines) + '\n' if lines else ''
 
 
+def dxc_identifiers(header):
+    """The identifiers `dxcapi.h` declares with macros and initialised constants, as `GUID` constants.
+
+    An interface's identifier is the argument of `CROSS_PLATFORM_UUIDOF`, written `<interface>_UID`; a class
+    identifier is the initialiser of a `CLSID_SCOPE const` object, kept under its own name. The generator reads
+    neither.
+    """
+    def guid(a, b, c, tail):
+        bytes_ = ', '.join(f'0x{int(part, 16):02X}' for part in tail)
+        return f'GUID.{{ 0x{int(a, 16):08X}, 0x{int(b, 16):04X}, 0x{int(c, 16):04X}, .[{bytes_}] }}'
+
+    lines = []
+    for name, text in re.findall(r'^CROSS_PLATFORM_UUIDOF\((\w+),\s*"([0-9a-fA-F-]+)"\)', header, re.M):
+        parts = text.split('-')
+        tail = [parts[3][i:i + 2] for i in (0, 2)] + [parts[4][i:i + 2] for i in range(0, 12, 2)]
+        lines.append(f'{name}_UID :: {guid(parts[0], parts[1], parts[2], tail)};')
+    declared = re.compile(r'^CLSID_SCOPE const \w+ (CLSID_\w+) = \{\s*(0x\w+),\s*(0x\w+),\s*(0x\w+),\s*\{([^}]*)\}', re.M)
+    for name, a, b, c, rest in declared.findall(header):
+        lines.append(f'{name} :: {guid(a, b, c, [part.strip() for part in rest.replace(chr(10), " ").split(",")])};')
+    for name, other in re.findall(r'^CLSID_SCOPE const \w+ (CLSID_\w+) = (CLSID_\w+);', header, re.M):
+        lines.append(f'{name} :: {other};')
+    return '\n' + '\n'.join(lines) + '\n'
+
+
 # The DLLs whose exports win when two import definitions list the same name, most used first.
 WINDOWS_DLL_ORDER = ['kernel32', 'user32', 'gdi32', 'advapi32', 'shell32', 'ole32', 'oleaut32', 'comctl32', 'comdlg32']
 
@@ -368,7 +405,10 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         if 'error' in line.lower() or 'skipped' in line:
             print(f'{module}: {line}', file=sys.stderr)
     text = quote_bracketed_notes(raw.read_text())
-    if module in WINDOWS_ONLY:
+    if module == 'dxc_compiler':
+        header_text = (Path(folders[0].split('=', 1)[1]) / 'include/dxc/dxcapi.h').read_text()
+        text += '\n#scope_export\n' + dxc_identifiers(header_text)
+    elif module in WINDOWS_ONLY:
         text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
     if raw_only:
         return text
@@ -450,6 +490,22 @@ def main():
                     outputs.append((f'declarations/linux-{cpu}.jai', 'Operating_System_Tag.LINUX',
                                     [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines]))
                     sysroots[f'declarations/linux-{cpu}.jai'] = root
+            if module == 'evdev':
+                folder = 'Gamepad'
+                source = pins_of(SDK_HEADERS)['debian_sysroot']
+                triple, multiarch, defines = LINUX_CPUS['x64']
+                root = debian_sysroot(source, 'x64', multiarch)
+                outputs = [('evdev.jai', 'Operating_System_Tag.LINUX',
+                            [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines])]
+                sysroots['evdev.jai'] = root
+            if module == 'Linux':
+                # The kernel records and constants are the same on every CPU the stdlib supports; x64 stands for them.
+                source = pins_of(SDK_HEADERS)['debian_sysroot']
+                triple, multiarch, defines = LINUX_CPUS['x64']
+                root = debian_sysroot(source, 'x64', multiarch)
+                outputs = [('declarations/linux.jai', 'Operating_System_Tag.LINUX',
+                            [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines])]
+                sysroots['declarations/linux.jai'] = root
             if module == 'POSIX_android':
                 folder = 'POSIX'
                 source = pins_of(SDK_HEADERS)['android_ndk']
@@ -460,11 +516,26 @@ def main():
                     outputs.append((f'declarations/android-{cpu}.jai', 'Operating_System_Tag.LINUX',
                                     [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}']))
                     sysroots[f'declarations/android-{cpu}.jai'] = root
+            if module == 'rpmalloc':
+                folder = 'internal/bindings/rpmalloc-sdk'
+                outputs = [('module.jai', 'OS', [])]
+            if module in ANDROID_MODULES:
+                folder = ANDROID_MODULES[module]
+                source = pins_of(SDK_HEADERS)['android_ndk']
+                triple, multiarch = ANDROID_CPUS['arm64']
+                root = ndk_sysroot(source, 'arm64', multiarch)
+                outputs = [('declarations.jai', 'Operating_System_Tag.LINUX',
+                            [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}'])]
+                sysroots['declarations.jai'] = root
             if module in WINDOWS:
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS',
                                 msvc_arguments(windows) if module in MSVC_CXX else windows))
             for name, system, clang_arguments in outputs:
                 text = generate(module, jaic, jaifmt, Path(scratch), system, clang_arguments, args.aftermath_sdk, sdk=sysroots.get(name))
+                if module == 'rpmalloc':
+                    text = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
+                                          input=rpmalloc_profiles.sdk_module(text), capture_output=True, text=True,
+                                          check=True).stdout
                 out = ROOT / 'stdlib' / folder / name
                 if args.check:
                     if not out.is_file() or out.read_text() != text:

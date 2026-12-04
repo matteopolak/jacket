@@ -44,7 +44,7 @@ Basic allocation and copy, and compiler SIMD lowering. AES operations may be sof
 
 ## Changing it
 
-- Keep tail construction in `stdlib/internal/hash/meow/finalize.jai` separate from mixing.
+- Keep tail construction in `stdlib/meow_hash/finalize.jai` separate from mixing.
 - Any wider load must prove its entire interval belongs to the residual object. That includes a direct finalizer whose earlier blocks are in another allocation.
 - Preserve shuffle and mask ordering.
 - Do not replace object bounds with page mapping checks.

@@ -122,6 +122,10 @@
 } else {
     POSIX :: #import "POSIX";
 
+    // The call that sets the alternate signal stack; the Android header also names a struct `sigaltstack`.
+    #if OS == .ANDROID set_alternate_stack :: POSIX.sigaltstack_;
+    else set_alternate_stack :: POSIX.sigaltstack;
+
     ALT_STACK_BYTES :: 64 * 1024;
 
     SIGNAL_SEGV :: 11;
@@ -161,12 +165,12 @@
         stack: POSIX.stack_t;
         stack.ss_sp = scheduler.alt_memory;
         stack.ss_size = ALT_STACK_BYTES;
-        POSIX.sigaltstack(*stack, *scheduler.alt_previous);
+        set_alternate_stack(*stack, *scheduler.alt_previous);
     }
 
     // Restores the thread's previous alternate signal stack and frees this one.
     unguard_overflow :: (scheduler: *Scheduler) {
-        POSIX.sigaltstack(*scheduler.alt_previous, null);
+        set_alternate_stack(*scheduler.alt_previous, null);
         free(scheduler.alt_memory);
         scheduler.alt_memory = null;
     }
@@ -174,6 +178,7 @@
     // The faulting address of a SIGSEGV or SIGBUS.
     fault_address :: (info: *POSIX.siginfo_t) -> u64 #c_call {
         #if OS == .MACOS return cast(u64) info.si_addr;
+        else #if OS == .ANDROID return cast(u64) info._sifields._sigfault._addr;
         else return cast(u64) info._sifields._sigfault.si_addr;
     }
 
@@ -182,7 +187,7 @@
     overflow_handler :: (signal: s32, info: *POSIX.siginfo_t, secret: *void) #c_call {
         alternate: POSIX.stack_t;
 
-        POSIX.sigaltstack(null, *alternate);
+        set_alternate_stack(null, *alternate);
 
         scheduler := (cast(**Scheduler) alternate.ss_sp).*;
         if scheduler && scheduler.current {

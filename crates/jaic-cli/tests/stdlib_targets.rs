@@ -17,13 +17,15 @@ use test_support::TempDir;
 const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 /// `os-cpu` names; the CPU is always given, so the result does not depend on the host's.
-const TARGETS: [&str; 7] = [
+const TARGETS: [&str; 9] = [
     "linux-x64",
     "linux-arm64",
     "macos-x64",
     "macos-arm64",
     "windows-x64",
     "windows-arm64",
+    "android-x64",
+    "android-arm64",
     "wasm",
 ];
 

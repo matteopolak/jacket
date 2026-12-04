@@ -1,7 +1,7 @@
 //! Typed keys and values for the compiler builtins that stdlib code calls with an enum.
 //!
 //! Each enum here mirrors one declared in `stdlib` (`Syntax_Key` in
-//! `stdlib/internal/program-print/attributes.jai`, the `Workspace_*` option enums and the
+//! `stdlib/Program_Print/attributes.jai`, the `Workspace_*` option enums and the
 //! `Build_Options` enums in `stdlib/internal/compiler-api` and `stdlib/Compiler`). The builtin
 //! receives the enum's integer value, so a misspelt key is a type error in Jai and an
 //! out-of-range value is rejected by [`from_raw`](SyntaxKey::from_raw), never matched by text.
