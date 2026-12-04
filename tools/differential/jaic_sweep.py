@@ -32,7 +32,8 @@ from corpus import select_upstream_cases
 from corpus import upstream_sandbox as usb
 import threading
 
-UPSTREAM = ROOT / "corpus/upstream"
+# One directory per repository: `JAIC_UPSTREAM_ROOT` when set (as for tools/fetch_upstreams.py), else the checkout's corpus.
+UPSTREAM = Path(os.environ["JAIC_UPSTREAM_ROOT"]).resolve() if os.environ.get("JAIC_UPSTREAM_ROOT") else ROOT / "corpus/upstream"
 # Upstream cases with `copy` run in a scratch copy of those project directories (`link` names
 # read-only siblings to symlink next to them), so a build that writes generated files never
 # changes the pinned corpus. Case id -> scratch root, filled before the cases start.
@@ -62,6 +63,16 @@ DISABLED_REASONS = {}
 
 def upstream_root(c):
     return WORKDIRS.get(c["id"], UPSTREAM)
+
+
+def case_repositories(c):
+    """The upstream repositories a case reads: its copies and links, and the folder its path starts in
+    unless a driver file from this repository is placed there."""
+    root = c["path"].split("/")[0]
+    names = set(c.get("copy", [])) | set(c.get("link", []))
+    if root not in c.get("files", {}):
+        names.add(root)
+    return names
 
 
 def make_workdir(c):
@@ -642,6 +653,16 @@ def main():
             SANDBOX = {"reads": usb.jaic_reads(a.jaic, Path(os.environ["JAIC_STDLIB"]), UPSTREAM) + [Path(tempfile.gettempdir())]}
         for c in json.loads(UPSTREAM_CASES.read_text()):
             UPSTREAM_IDS.add(c["id"])
+        # Name every missing repository up front rather than failing partway through the run.
+        missing = sorted({
+            name
+            for c in json.loads(UPSTREAM_CASES.read_text())
+            if a.filter in c["id"] and wanted(c["id"])
+            for name in case_repositories(c)
+            if not (UPSTREAM / name).is_dir()
+        })
+        if missing:
+            sys.exit(f"jaic_sweep: {UPSTREAM} lacks {len(missing)} repositories (run tools/fetch_upstreams.py): {', '.join(missing)}")
     # Upstream cases may name setup commands (building a C library the program loads); they run
     # once, serially, in the case's directory before any case starts.
     if "upstream" in a.sets:

@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""Write the language reference (docs/language/reference) from the extracted, cited claims.
+
+    PYTHONPATH=tools python3 tools/spec/write_spec.py [--claims DIR] [--sources DIR] [--only ID,ID] [--force] [--dry-run]
+
+Steps, each on what the previous one left:
+
+1. Load the claims (tools/sources/claims.py) with dates filled in, and refresh the video and post catalogue in
+   docs/sources (tools/sources/media.py) so every claim has a key.
+2. Give each claim a section by the map in `sections.toml`. Module API claims, low-confidence claims and exact
+   repeats are left out.
+3. Hash each section's claim set. A section is written again only when its hash differs from the one in
+   `state.json` (or with `--force`).
+4. Ask the model (the extractor's Codex helper, at most two calls at once) to write the section from its claims
+   alone, following `prompt.md`.
+5. Check the answer (`check.py`). A section that fails is asked again with the problems listed, up to
+   `--attempts` times; one that still fails keeps its old page and its old hash, so the next run tries it again.
+6. Write one page per section and `index.md`, and save the state.
+
+`--sources` and `--claims` default to `$JACKET_SOURCES` and its `claims` folder. `--dry-run` assigns and prints
+what would be written without calling the model.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+from sources import claims as claim_files
+from sources import media
+from spec import check, model, sections
+from toolkit.repo import ROOT
+
+HERE = Path(__file__).parent
+STATE_PATH = HERE / "state.json"
+PROMPT_PATH = HERE / "prompt.md"
+OUT = ROOT / "docs/language/reference"
+MAX_CLAIMS = 200
+
+
+@dataclass
+class Outcome:
+    body: str = ""
+    dropped: dict[str, str] = field(default_factory=dict)
+    result: check.Result | None = None
+    problems: list[str] = field(default_factory=list)
+    attempts: int = 0
+
+
+def stamp(start: str) -> str:
+    """`h:mm:ss` of a claim's start time."""
+    seconds = check.seconds(start if start.count(":") == 2 else "0:" + start)
+    return f"{seconds // 3600}:{seconds % 3600 // 60:02}:{seconds % 60:02}"
+
+
+def citation_of(claim: dict) -> str:
+    cite = claim["cite"]
+    if claim["category"] != claim_files.WRITTEN:
+        return f"[@{claim['source_key']}, {stamp(cite['start'])}]"
+    line = cite.get("line")
+    return f"[@{claim['source_key']}, {line}]" if line else f"[@{claim['source_key']}]"
+
+
+def attach_keys(claims: list[dict], keys: dict[str, str]) -> None:
+    for claim in claims:
+        claim["source_key"] = keys[media.source_id(claim)]
+        claim["cite_text"] = citation_of(claim)
+
+
+def format_claims(section: sections.Section, claims: list[dict]) -> str:
+    """The user message for one section: its scope and its claims, newest first within a subject."""
+    ordered = sorted(claims, key=lambda c: (c["cite"].get("date") or "", c["id"]), reverse=True)
+    ordered.sort(key=lambda c: c["subject"].lower())
+    out = [f"Section: {section.title}", f"Scope: {section.scope}", "", f"Claims ({len(claims)}):", ""]
+    for c in ordered:
+        out.append(f"id: {c['id']}")
+        out.append(f"confidence: {c['confidence']}")
+        out.append(f"date: {c['cite'].get('date') or 'undated'}")
+        out.append(f"subject: {c['subject']}")
+        out.append(f"claim: {c['claim']}")
+        if c.get("code"):
+            out.append("code:")
+            out += [f"    {line}" for line in c["code"].splitlines()]
+        out += [f"cite: {c['cite_text']}", ""]
+    return "\n".join(out)
+
+
+def ask(section: sections.Section, claims: list[dict], call: Callable[[str, str], str], system: str,
+        attempts: int) -> Outcome:
+    """Write one section, asking again with the problems listed until the checks pass or `attempts` run out."""
+    prompt = format_claims(section, claims)
+    outcome = Outcome()
+    user = prompt
+    for attempt in range(1, attempts + 1):
+        outcome.attempts = attempt
+        body, dropped = check.split_output(call(system, user))
+        outcome.body, outcome.dropped = body, dropped
+        if not body.strip() and dropped:
+            outcome.result, outcome.problems = check.Result(), []
+            return outcome
+        outcome.result = check.check_page(body, claims)
+        outcome.problems = outcome.result.problems
+        if not outcome.problems:
+            return outcome
+        listing = "\n".join(f"- {p}" for p in outcome.problems[:30])
+        user = (f"{prompt}\n\nYour previous answer had these problems:\n{listing}\n\nYour previous answer:\n{body}\n\n"
+                "Write the whole section again, fixing every problem and keeping everything else that was fine. "
+                "Same output format.")
+    return outcome
+
+
+def page(section: sections.Section, body: str) -> str:
+    return f"# {section.title}\n\n{section.scope}\n\n{body.strip()}\n"
+
+
+def index(outline: list[sections.Section], state: dict[str, dict], out: Path) -> str:
+    lines = [
+        "# Language reference",
+        "",
+        "What the Jai language and its compiler do, one page per topic. Every rule ends with the public sources it "
+        "comes from, as `[@key, h:mm:ss]`: the key names a video, post or repository in the [source "
+        "catalogue](../../sources/README.md), and the time is the place in the video.",
+        "",
+        "## Sections",
+        "",
+    ]
+    for section in outline:
+        entry = state.get(section.id, {})
+        if (out / f"{section.id}.md").exists() and entry.get("rules"):
+            lines.append(f"- [{section.title}]({section.id}.md): {section.scope} {entry['rules']} rule{'' if entry['rules'] == 1 else 's'}.")
+    lines += [
+        "",
+        "## How it is written",
+        "",
+        "The rules are written from claims extracted from public videos, posts and code. Each claim has a "
+        "source and a place in it; a rule cites the claims it states, up to three. The pages are regenerated "
+        "as claims arrive; a page is rewritten only when its claims change.",
+        "",
+        "- When sources disagree, the newest dated source wins and only the current behaviour is stated.",
+        "- Rules from high-confidence claims are preferred. A medium-confidence claim is used only when nothing "
+        "better covers the point, and a low-confidence claim is never used alone.",
+        "- A claim that states no checkable behaviour is left out, and so is anything the claims do not support.",
+        "- Module APIs are not described here; they are cited in the standard library's doc comments.",
+        "",
+        "To regenerate: `PYTHONPATH=tools python3 tools/spec/write_spec.py`. See [sources](../../sources/README.md).",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def load_state(path: Path) -> dict:
+    return json.loads(path.read_text()) if path.exists() else {"sections": {}, "left_out": {}}
+
+
+def save_state(path: Path, state: dict) -> None:
+    path.write_text(json.dumps(state, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
+
+
+def summarize(claims: list[dict], outcome: Outcome) -> dict:
+    """The state entry of a written section: how its claims were used."""
+    ids = {c["id"] for c in claims}
+    used = outcome.result.cited_claims & ids if outcome.result else set()
+    reasons: dict[str, int] = {}
+    for cid, why in outcome.dropped.items():
+        if cid in ids and cid not in used:
+            reasons[why] = reasons.get(why, 0) + 1
+    return {
+        "claims": len(claims),
+        "used": len(used),
+        "dropped": dict(sorted(reasons.items())),
+        "rules": outcome.result.rules if outcome.result else 0,
+        "citations": outcome.result.citations if outcome.result else 0,
+    }
+
+
+def run(claims: list[dict], keys: dict[str, str], smap: list[sections.Section], call: Callable[[str, str], str] | None,
+        state: dict, out: Path, only: set[str] | None = None, force: bool = False, workers: int = 2,
+        attempts: int = 3, log=lambda message: None, save: Callable[[dict], None] = lambda state: None) -> dict:
+    """Assign, write what changed, write the index; returns the new state. `call=None` writes nothing. `save` gets
+    the state after every section, so an interrupted run keeps what it finished."""
+    attach_keys(claims, keys)
+    by_section, left_out = sections.assign(claims, smap)
+    state = {"sections": dict(state.get("sections", {})), "left_out": {k: len(v) for k, v in sorted(left_out.items())}}
+    todo = [sid for sid, rows in by_section.items() if rows] if force else sections.changed_sections(by_section, state["sections"])
+    if only:
+        todo = [sid for sid in todo if sid in only]
+    by_id = {s.id: s for s in smap}
+    for sid in todo:
+        if len(by_section[sid]) > MAX_CLAIMS:
+            raise SystemExit(f"section {sid} has {len(by_section[sid])} claims (limit {MAX_CLAIMS}): split it in sections.toml")
+    log(f"{len(todo)} of {len(smap)} sections to write: {', '.join(todo) or 'none'}")
+    if call is not None and todo:
+        system = PROMPT_PATH.read_text()
+        out.mkdir(parents=True, exist_ok=True)
+        with ThreadPoolExecutor(max_workers=max(1, min(workers, model.MAX_CONCURRENT))) as pool:
+            futures = {sid: pool.submit(ask, by_id[sid], by_section[sid], call, system, attempts) for sid in todo}
+            for sid, future in futures.items():
+                outcome = future.result()
+                if outcome.problems:
+                    previous = state["sections"].get(sid, {})
+                    state["sections"][sid] = {**previous, "failed": outcome.problems[:8]}
+                    log(f"{sid}: rejected after {outcome.attempts} attempts: {outcome.problems[0]}")
+                    save(state)
+                    continue
+                entry = {"hash": sections.section_hash(by_section[sid]), **summarize(by_section[sid], outcome)}
+                state["sections"][sid] = entry
+                target = out / f"{sid}.md"
+                if entry["rules"]:
+                    target.write_text(page(by_id[sid], outcome.body))
+                elif target.exists():
+                    target.unlink()
+                save(state)
+                log(f"{sid}: {entry['rules']} rules, {entry['citations']} citations, {entry['used']} of {entry['claims']} claims used")
+    if call is not None:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "index.md").write_text(index(sections.outline(smap), state["sections"], out))
+    return state
+
+
+def totals(state: dict) -> dict:
+    entries = state["sections"].values()
+    dropped: dict[str, int] = {}
+    for entry in entries:
+        for why, n in entry.get("dropped", {}).items():
+            dropped[why] = dropped.get(why, 0) + n
+    return {
+        "sections": sum(1 for e in entries if e.get("rules")),
+        "rules": sum(e.get("rules", 0) for e in entries),
+        "citations": sum(e.get("citations", 0) for e in entries),
+        "claims": sum(e.get("claims", 0) for e in entries),
+        "used": sum(e.get("used", 0) for e in entries),
+        "dropped": dict(sorted(dropped.items())),
+        "left_out": state["left_out"],
+        "failed": sorted(sid for sid, e in state["sections"].items() if e.get("failed")),
+    }
+
+
+def main() -> int:
+    default_sources = os.environ.get("JACKET_SOURCES")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--sources", type=Path, default=Path(default_sources) if default_sources else None)
+    ap.add_argument("--claims", type=Path)
+    ap.add_argument("--only", help="comma-separated section ids")
+    ap.add_argument("--force", action="store_true", help="write every section, changed or not")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--workers", type=int, default=model.MAX_CONCURRENT)
+    ap.add_argument("--attempts", type=int, default=3)
+    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--state", type=Path, default=STATE_PATH)
+    args = ap.parse_args()
+    if args.sources is None:
+        ap.error("--sources or JACKET_SOURCES is required")
+    claims_dir = args.claims or args.sources / "claims"
+    claims = claim_files.load_claims(claims_dir, claim_files.load_dates(args.sources))
+    keys = media.catalogue(claims, args.sources, ROOT / "docs/sources")
+    call = None if args.dry_run else model.codex_call(args.sources)
+    state = run(claims, keys, sections.load_map(), call, load_state(args.state), args.out,
+                only=set(args.only.split(",")) if args.only else None, force=args.force, workers=args.workers,
+                attempts=args.attempts, log=lambda m: print(m, file=sys.stderr, flush=True),
+                save=lambda s: save_state(args.state, s) if call is not None else None)
+    if call is not None:
+        save_state(args.state, state)
+    print(json.dumps(totals(state), indent=1, sort_keys=True))
+    return 1 if totals(state)["failed"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

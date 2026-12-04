@@ -259,16 +259,16 @@
    "via": "compiler"
   },
   {
-   "key": "code-430",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 296,
-   "via": "compiler"
+   "key": "code-85",
+   "path": "source/async.jai",
+   "line": 223,
+   "via": "token"
   },
   {
-   "key": "code-8",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 296,
-   "via": "compiler"
+   "key": "code-1",
+   "path": "modules/IO/io_uring.jai",
+   "line": 123,
+   "via": "token"
   }
  ],
  "Atomics:atomic_and": [
@@ -287,62 +287,56 @@
  ],
  "Atomics:atomic_bit_test_and_set": [
   {
-   "key": "code-430",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 583,
-   "via": "compiler"
+   "key": "code-155",
+   "path": "oldModules/File_Async/thread_pool.jai",
+   "line": 555,
+   "via": "token"
   },
   {
-   "key": "code-8",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 583,
-   "via": "compiler"
-  },
-  {
-   "key": "code-144",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 583,
-   "via": "compiler"
+   "key": "code-454",
+   "path": "thread_pool.jai",
+   "line": 555,
+   "via": "token"
   }
  ],
  "Atomics:atomic_decrement": [
   {
-   "key": "code-430",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 289,
-   "via": "compiler"
+   "key": "code-155",
+   "path": "oldModules/File_Async/thread_pool.jai",
+   "line": 266,
+   "via": "token"
   },
   {
-   "key": "code-8",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 289,
-   "via": "compiler"
+   "key": "code-111",
+   "path": "kernel/kernel.jai",
+   "line": 2360,
+   "via": "token"
   },
   {
-   "key": "code-144",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 289,
-   "via": "compiler"
+   "key": "code-454",
+   "path": "thread_pool.jai",
+   "line": 266,
+   "via": "token"
   }
  ],
  "Atomics:atomic_increment": [
   {
-   "key": "code-430",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 164,
-   "via": "compiler"
+   "key": "code-155",
+   "path": "oldModules/File_Async/thread_pool.jai",
+   "line": 558,
+   "via": "token"
   },
   {
-   "key": "code-8",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 164,
-   "via": "compiler"
+   "key": "code-111",
+   "path": "kernel/kernel.jai",
+   "line": 2352,
+   "via": "token"
   },
   {
-   "key": "code-144",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 164,
-   "via": "compiler"
+   "key": "code-454",
+   "path": "thread_pool.jai",
+   "line": 558,
+   "via": "token"
   }
  ],
  "Atomics:atomic_or": [
@@ -367,22 +361,22 @@
  ],
  "Atomics:atomic_read": [
   {
-   "key": "code-430",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 301,
-   "via": "compiler"
+   "key": "code-155",
+   "path": "oldModules/File_Async/thread_pool.jai",
+   "line": 278,
+   "via": "token"
   },
   {
-   "key": "code-8",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 301,
-   "via": "compiler"
+   "key": "code-1",
+   "path": "modules/IO/io_uring.jai",
+   "line": 110,
+   "via": "token"
   },
   {
-   "key": "code-144",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 301,
-   "via": "compiler"
+   "key": "code-36",
+   "path": "pool.jai",
+   "line": 87,
+   "via": "token"
   }
  ],
  "Atomics:atomic_swap": [
@@ -393,16 +387,16 @@
    "via": "compiler"
   },
   {
-   "key": "code-430",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 444,
-   "via": "compiler"
+   "key": "code-155",
+   "path": "oldModules/File_Async/thread_pool.jai",
+   "line": 416,
+   "via": "token"
   },
   {
-   "key": "code-8",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 444,
-   "via": "compiler"
+   "key": "code-402",
+   "path": "src/thread_worker.jai",
+   "line": 7,
+   "via": "token"
   }
  ],
  "Atomics:atomic_write": [
@@ -436,20 +430,6 @@
    "key": "code-397",
    "path": "code/s_platform_data.jai",
    "line": 20,
-   "via": "token"
-  }
- ],
- "Autorun:get_plugin": [
-  {
-   "key": "code-60",
-   "path": ".build/.added_strings_w1.jai",
-   "line": 24,
-   "via": "token"
-  },
-  {
-   "key": "code-160",
-   "path": "_tests/.build/.added_strings_w1.jai",
-   "line": 24,
    "via": "token"
   }
  ],
@@ -651,12 +631,6 @@
  ],
  "Basic:FormatFloat": [
   {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 299,
-   "via": "compiler"
-  },
-  {
    "key": "code-265",
    "path": "2015/2015.jai",
    "line": 14,
@@ -666,6 +640,12 @@
    "key": "code-22",
    "path": "module.jai",
    "line": 159,
+   "via": "compiler"
+  },
+  {
+   "key": "code-56",
+   "path": "tests/analog_eq/analog_eq_test.jai",
+   "line": 49,
    "via": "compiler"
   }
  ],
@@ -677,15 +657,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 340,
-   "via": "compiler"
-  },
-  {
    "key": "code-139",
    "path": "count-lines.jai",
    "line": 140,
+   "via": "compiler"
+  },
+  {
+   "key": "code-22",
+   "path": "module.jai",
+   "line": 146,
    "via": "compiler"
   }
  ],
@@ -723,9 +703,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 340,
+   "key": "code-139",
+   "path": "count-lines.jai",
+   "line": 140,
    "via": "compiler"
   }
  ],
@@ -1073,6 +1053,12 @@
  ],
  "Basic:advance_through_ensured_space": [
   {
+   "key": "code-444",
+   "path": "jai/clipboard.jai",
+   "line": 62,
+   "via": "compiler"
+  },
+  {
    "key": "code-330",
    "path": "module.jai",
    "line": 872,
@@ -1083,12 +1069,6 @@
    "path": "module.jai",
    "line": 70,
    "via": "compiler"
-  },
-  {
-   "key": "code-64",
-   "path": "modules/Web/async.jai",
-   "line": 124,
-   "via": "token"
   }
  ],
  "Basic:align_forward": [
@@ -1229,12 +1209,6 @@
  ],
  "Basic:array_add": [
   {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 291,
-   "via": "compiler"
-  },
-  {
    "key": "code-70",
    "path": "src/protocol.jai",
    "line": 83,
@@ -1244,6 +1218,12 @@
    "key": "code-108",
    "path": "src/compositor/config.jai",
    "line": 74,
+   "via": "compiler"
+  },
+  {
+   "key": "code-265",
+   "path": "2015/07.jai",
+   "line": 88,
    "via": "compiler"
   }
  ],
@@ -1281,9 +1261,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-9",
-   "path": "main.jai",
-   "line": 193,
+   "key": "code-443",
+   "path": "exercises/shared/generator/canonical_data.jai",
+   "line": 87,
    "via": "compiler"
   }
  ],
@@ -1295,15 +1275,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-252",
-   "path": "template/build.jai",
-   "line": 25,
-   "via": "compiler"
-  },
-  {
    "key": "code-140",
    "path": "build.jai",
    "line": 340,
+   "via": "compiler"
+  },
+  {
+   "key": "code-216",
+   "path": "code_search.jai",
+   "line": 656,
    "via": "compiler"
   }
  ],
@@ -1521,19 +1501,13 @@
    "via": "compiler"
   },
   {
-   "key": "code-432",
-   "path": "build.jai",
-   "line": 24,
+   "key": "code-444",
+   "path": "jai/clipboard.jai",
+   "line": 43,
    "via": "compiler"
   }
  ],
  "Basic:assert": [
-  {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 205,
-   "via": "compiler"
-  },
   {
    "key": "code-70",
    "path": "src/main.jai",
@@ -1544,6 +1518,12 @@
    "key": "code-265",
    "path": "2015/04.jai",
    "line": 60,
+   "via": "compiler"
+  },
+  {
+   "key": "code-101",
+   "path": "module.jai",
+   "line": 95,
    "via": "compiler"
   }
  ],
@@ -1689,12 +1669,6 @@
  ],
  "Basic:clamp": [
   {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 227,
-   "via": "compiler"
-  },
-  {
    "key": "code-108",
    "path": "src/compositor/config.jai",
    "line": 150,
@@ -1704,6 +1678,12 @@
    "key": "code-136",
    "path": "repro_full.jai",
    "line": 64,
+   "via": "compiler"
+  },
+  {
+   "key": "code-186",
+   "path": "module.jai",
+   "line": 48,
    "via": "compiler"
   }
  ],
@@ -1923,6 +1903,12 @@
  ],
  "Basic:ensure_contiguous_space_and_return_available_range": [
   {
+   "key": "code-444",
+   "path": "jai/clipboard.jai",
+   "line": 60,
+   "via": "compiler"
+  },
+  {
    "key": "code-330",
    "path": "module.jai",
    "line": 862,
@@ -1933,12 +1919,6 @@
    "path": "module.jai",
    "line": 49,
    "via": "compiler"
-  },
-  {
-   "key": "code-64",
-   "path": "modules/Web/async.jai",
-   "line": 122,
-   "via": "token"
   }
  ],
  "Basic:enum_highest_value": [
@@ -1975,10 +1955,10 @@
    "via": "compiler"
   },
   {
-   "key": "code-255",
-   "path": "language.jai",
-   "line": 79,
-   "via": "compiler"
+   "key": "code-445",
+   "path": "module.jai",
+   "line": 117,
+   "via": "token"
   }
  ],
  "Basic:enum_range": [
@@ -2031,12 +2011,6 @@
  ],
  "Basic:enum_values_as_s64": [
   {
-   "key": "code-255",
-   "path": "language.jai",
-   "line": 80,
-   "via": "compiler"
-  },
-  {
    "key": "code-176",
    "path": "examples/15/15.6_for_enum.jai",
    "line": 12,
@@ -2047,15 +2021,15 @@
    "path": "module.jai",
    "line": 163,
    "via": "token"
+  },
+  {
+   "key": "code-451",
+   "path": "demo/jai/modules/Jodot/sys/sys_init.jai",
+   "line": 285,
+   "via": "token"
   }
  ],
  "Basic:exit": [
-  {
-   "key": "code-151",
-   "path": "app/tests/crt_test.jai",
-   "line": 98,
-   "via": "compiler"
-  },
   {
    "key": "code-70",
    "path": "first.jai",
@@ -2067,6 +2041,20 @@
    "path": "tests/run.jai",
    "line": 36,
    "via": "compiler"
+  },
+  {
+   "key": "code-101",
+   "path": "example.jai",
+   "line": 7,
+   "via": "compiler"
+  }
+ ],
+ "Basic:expand": [
+  {
+   "key": "code-444",
+   "path": "jai/modules/My_File.jai",
+   "line": 25,
+   "via": "token"
   }
  ],
  "Basic:filetime_to_apollo": [
@@ -2091,12 +2079,6 @@
  ],
  "Basic:formatFloat": [
   {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 299,
-   "via": "compiler"
-  },
-  {
    "key": "code-265",
    "path": "2015/2015.jai",
    "line": 14,
@@ -2106,6 +2088,12 @@
    "key": "code-22",
    "path": "module.jai",
    "line": 159,
+   "via": "compiler"
+  },
+  {
+   "key": "code-319",
+   "path": "src/editor/editor_ui.jai",
+   "line": 474,
    "via": "compiler"
   }
  ],
@@ -2163,9 +2151,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-252",
-   "path": "projects/demo/src/main.jai",
-   "line": 127,
+   "key": "code-100",
+   "path": "day1_sol1.jai",
+   "line": 18,
    "via": "compiler"
   }
  ],
@@ -2277,16 +2265,16 @@
    "via": "compiler"
   },
   {
-   "key": "code-314",
-   "path": "source/common/debug.jai",
-   "line": 495,
-   "via": "token"
+   "key": "code-449",
+   "path": "modules/unotest.jai",
+   "line": 571,
+   "via": "compiler"
   },
   {
-   "key": "code-247",
-   "path": "main.jai",
-   "line": 619,
-   "via": "token"
+   "key": "code-450",
+   "path": "unotest.jai",
+   "line": 614,
+   "via": "compiler"
   }
  ],
  "Basic:get_field": [
@@ -2355,12 +2343,6 @@
    "path": "source/main.jai",
    "line": 111,
    "via": "token"
-  },
-  {
-   "key": "code-313",
-   "path": "src/logger.jai",
-   "line": 74,
-   "via": "token"
   }
  ],
  "Basic:get_temporary_storage_mark": [
@@ -2385,6 +2367,12 @@
  ],
  "Basic:get_u64_from_void_pointer": [
   {
+   "key": "code-453",
+   "path": "serialize.jai",
+   "line": 107,
+   "via": "token"
+  },
+  {
    "key": "code-269",
    "path": "utils/stress.jai",
    "line": 35906,
@@ -2392,12 +2380,6 @@
   }
  ],
  "Basic:get_working_directory": [
-  {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 123,
-   "via": "compiler"
-  },
   {
    "key": "code-216",
    "path": "code_search.jai",
@@ -2409,6 +2391,12 @@
    "path": "build.jai",
    "line": 70,
    "via": "compiler"
+  },
+  {
+   "key": "code-176",
+   "path": "examples/27/27.4_del_dirs.jai",
+   "line": 19,
+   "via": "compiler"
   }
  ],
  "Basic:init_string_builder": [
@@ -2419,15 +2407,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-414",
-   "path": "world.jai",
-   "line": 203,
+   "key": "code-443",
+   "path": "exercises/shared/generator/formatting.jai",
+   "line": 3,
    "via": "compiler"
   },
   {
-   "key": "code-264",
-   "path": "002-more-mov/decoder.jai",
-   "line": 33,
+   "key": "code-414",
+   "path": "world.jai",
+   "line": 203,
    "via": "compiler"
   }
  ],
@@ -2439,15 +2427,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-172",
-   "path": "modules/stinky/lexer.jai",
-   "line": 128,
-   "via": "compiler"
-  },
-  {
    "key": "code-353",
    "path": "generator.jai",
    "line": 1499,
+   "via": "compiler"
+  },
+  {
+   "key": "code-176",
+   "path": "examples/19/19.2_bytes.jai",
+   "line": 10,
    "via": "compiler"
   }
  ],
@@ -2459,15 +2447,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-172",
-   "path": "modules/stinky/lexer.jai",
-   "line": 127,
-   "via": "compiler"
-  },
-  {
    "key": "code-339",
    "path": "run.jai",
    "line": 181,
+   "via": "compiler"
+  },
+  {
+   "key": "code-141",
+   "path": "modules/config_parser/tokenizer.jai",
+   "line": 36,
    "via": "compiler"
   }
  ],
@@ -2496,6 +2484,12 @@
    "key": "code-218",
    "path": "src/module.jai",
    "line": 1548,
+   "via": "token"
+  },
+  {
+   "key": "code-444",
+   "path": "jai/tmux-util.jai",
+   "line": 1045,
    "via": "token"
   }
  ],
@@ -2641,12 +2635,6 @@
  ],
  "Basic:max": [
   {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 433,
-   "via": "compiler"
-  },
-  {
    "key": "code-108",
    "path": "src/compositor/anim.jai",
    "line": 51,
@@ -2656,6 +2644,12 @@
    "key": "code-341",
    "path": "char_class.jai",
    "line": 69,
+   "via": "compiler"
+  },
+  {
+   "key": "code-136",
+   "path": "repro_full.jai",
+   "line": 62,
    "via": "compiler"
   }
  ],
@@ -2821,6 +2815,12 @@
    "via": "token"
   },
   {
+   "key": "code-453",
+   "path": "examples/test.jai",
+   "line": 37,
+   "via": "token"
+  },
+  {
    "key": "code-228",
    "path": "plugin/wasm.jai",
    "line": 267,
@@ -2849,15 +2849,15 @@
  ],
  "Basic:peek_pointer": [
   {
-   "key": "code-172",
-   "path": "modules/stinky/parser.jai",
-   "line": 808,
-   "via": "compiler"
-  },
-  {
    "key": "code-360",
    "path": "src/parser.jai",
    "line": 59,
+   "via": "compiler"
+  },
+  {
+   "key": "code-448",
+   "path": "ply.jai",
+   "line": 182,
    "via": "compiler"
   },
   {
@@ -2889,12 +2889,6 @@
  ],
  "Basic:print": [
   {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 276,
-   "via": "compiler"
-  },
-  {
    "key": "code-70",
    "path": "first.jai",
    "line": 254,
@@ -2904,6 +2898,12 @@
    "key": "code-108",
    "path": "src/compositor/config.jai",
    "line": 316,
+   "via": "compiler"
+  },
+  {
+   "key": "code-265",
+   "path": "2015/2015.jai",
+   "line": 12,
    "via": "compiler"
   }
  ],
@@ -3021,9 +3021,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-252",
-   "path": "projects/demo/src/main.jai",
-   "line": 125,
+   "key": "code-405",
+   "path": "jai/modules/jaison/module.jai",
+   "line": 122,
    "via": "compiler"
   }
  ],
@@ -3045,6 +3045,14 @@
    "path": "typed.jai",
    "line": 199,
    "via": "compiler"
+  }
+ ],
+ "Basic:print_u64_base_n": [
+  {
+   "key": "code-453",
+   "path": "serialize.jai",
+   "line": 146,
+   "via": "token"
   }
  ],
  "Basic:push_allocator": [
@@ -3135,25 +3143,19 @@
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 173,
-   "via": "compiler"
-  },
-  {
    "key": "code-104",
    "path": "modules/Qrencode/module.jai",
    "line": 107,
    "via": "compiler"
+  },
+  {
+   "key": "code-388",
+   "path": "asset_builder.jai",
+   "line": 1245,
+   "via": "compiler"
   }
  ],
  "Basic:reset_temporary_storage": [
-  {
-   "key": "code-252",
-   "path": "projects/demo/src/main.jai",
-   "line": 129,
-   "via": "compiler"
-  },
   {
    "key": "code-405",
    "path": "jai/modules/jaison/tests.jai",
@@ -3164,6 +3166,12 @@
    "key": "code-216",
    "path": "code_search.jai",
    "line": 816,
+   "via": "compiler"
+  },
+  {
+   "key": "code-171",
+   "path": "main.jai",
+   "line": 54,
    "via": "compiler"
   }
  ],
@@ -3255,14 +3263,14 @@
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 95,
+   "key": "code-229",
+   "path": "input_poll_tests.jai",
+   "line": 22,
    "via": "compiler"
   },
   {
-   "key": "code-229",
-   "path": "input_poll_tests.jai",
+   "key": "code-303",
+   "path": "assimp/generate.jai",
    "line": 22,
    "via": "compiler"
   }
@@ -3339,12 +3347,6 @@
  ],
  "Basic:string_to_float": [
   {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 259,
-   "via": "compiler"
-  },
-  {
    "key": "code-322",
    "path": "file/parse.jai",
    "line": 28,
@@ -3354,6 +3356,12 @@
    "key": "code-191",
    "path": "string.jai",
    "line": 259,
+   "via": "compiler"
+  },
+  {
+   "key": "code-180",
+   "path": "module.jai",
+   "line": 199,
    "via": "compiler"
   }
  ],
@@ -3371,9 +3379,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-172",
-   "path": "modules/stinky/parser.jai",
-   "line": 828,
+   "key": "code-443",
+   "path": "exercises/shared/generator/json.jai",
+   "line": 119,
    "via": "compiler"
   }
  ],
@@ -3383,6 +3391,12 @@
    "path": "src/parser.jai",
    "line": 146,
    "via": "compiler"
+  },
+  {
+   "key": "code-444",
+   "path": "jai/pageview.jai",
+   "line": 8285,
+   "via": "token"
   },
   {
    "key": "code-213",
@@ -3473,12 +3487,6 @@
  ],
  "Basic:temp": [
   {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 271,
-   "via": "compiler"
-  },
-  {
    "key": "code-108",
    "path": "src/common/ini.jai",
    "line": 6,
@@ -3488,6 +3496,12 @@
    "key": "code-265",
    "path": "2015/04.jai",
    "line": 14,
+   "via": "compiler"
+  },
+  {
+   "key": "code-341",
+   "path": "parse.jai",
+   "line": 264,
    "via": "compiler"
   }
  ],
@@ -3499,15 +3513,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-24",
-   "path": "src/config.jai",
-   "line": 53,
+   "key": "code-444",
+   "path": "jai/aliases.jai",
+   "line": 95,
    "via": "compiler"
   },
   {
-   "key": "code-104",
-   "path": "modules/Qrencode/module.jai",
-   "line": 33,
+   "key": "code-24",
+   "path": "src/config.jai",
+   "line": 53,
    "via": "compiler"
   }
  ],
@@ -3559,9 +3573,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-155",
-   "path": "otherModules/Dynamic_Callback/dynamic_procedure_call.jai",
-   "line": 268,
+   "key": "code-444",
+   "path": "jai/stuff.jai",
+   "line": 218,
    "via": "token"
   },
   {
@@ -3596,6 +3610,14 @@
    "key": "code-296",
    "path": "source/app.jai",
    "line": 207,
+   "via": "token"
+  }
+ ],
+ "Basic:timespec_to_apollo": [
+  {
+   "key": "code-444",
+   "path": "jai/modules/Process_Info/macos.jai",
+   "line": 230,
    "via": "token"
   }
  ],
@@ -3701,6 +3723,12 @@
  ],
  "Basic:to_lower": [
   {
+   "key": "code-443",
+   "path": "exercises/shared/generator/formatting.jai",
+   "line": 13,
+   "via": "compiler"
+  },
+  {
    "key": "code-176",
    "path": "examples/19/19.2_bytes.jai",
    "line": 6,
@@ -3710,12 +3738,6 @@
    "key": "code-173",
    "path": "Fuzzy_Match/fuzzy_match.jai",
    "line": 240,
-   "via": "compiler"
-  },
-  {
-   "key": "code-299",
-   "path": "Strings/Strings.jai",
-   "line": 1861,
    "via": "compiler"
   }
  ],
@@ -3839,6 +3861,14 @@
    "via": "compiler"
   }
  ],
+ "Basic:to_u128": [
+  {
+   "key": "code-444",
+   "path": "jai/pageview.jai",
+   "line": 8950,
+   "via": "token"
+  }
+ ],
  "Basic:to_upper": [
   {
    "key": "code-140",
@@ -3861,12 +3891,6 @@
  ],
  "Basic:tprint": [
   {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 137,
-   "via": "compiler"
-  },
-  {
    "key": "code-70",
    "path": "first.jai",
    "line": 150,
@@ -3877,15 +3901,15 @@
    "path": "src/common/ini.jai",
    "line": 41,
    "via": "compiler"
+  },
+  {
+   "key": "code-265",
+   "path": "2015/01.jai",
+   "line": 12,
+   "via": "compiler"
   }
  ],
  "Basic:type_to_string": [
-  {
-   "key": "code-252",
-   "path": "projects/demo/src/main.jai",
-   "line": 134,
-   "via": "compiler"
-  },
   {
    "key": "code-176",
    "path": "examples/15/15.7_struct_members.jai",
@@ -3896,6 +3920,12 @@
    "key": "code-158",
    "path": "examples/code_field_inventory.jai",
    "line": 22,
+   "via": "token"
+  },
+  {
+   "key": "code-381",
+   "path": "serialize.jai",
+   "line": 99,
    "via": "token"
   }
  ],
@@ -4567,9 +4597,17 @@
    "via": "token"
   },
   {
-   "key": "code-94",
-   "path": "tests/yojimbo_tests.jai",
-   "line": 475,
+   "key": "code-443",
+   "path": "exercises/practice/sieve/.meta/example.jai",
+   "line": 4,
+   "via": "token"
+  }
+ ],
+ "Bit_Array:set_all_bits": [
+  {
+   "key": "code-443",
+   "path": "exercises/practice/sieve/.meta/example.jai",
+   "line": 5,
    "via": "token"
   }
  ],
@@ -4643,16 +4681,16 @@
    "via": "compiler"
   },
   {
-   "key": "code-430",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 576,
-   "via": "compiler"
+   "key": "code-155",
+   "path": "oldModules/File_Async/thread_pool.jai",
+   "line": 548,
+   "via": "token"
   },
   {
-   "key": "code-8",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 576,
-   "via": "compiler"
+   "key": "code-110",
+   "path": "src/containers/xar.jai",
+   "line": 271,
+   "via": "token"
   }
  ],
  "Bit_Operations:byte_swap": [
@@ -4677,15 +4715,21 @@
  ],
  "Bit_Operations:byte_swap_in_place": [
   {
-   "key": "code-386",
-   "path": "plugins/qoi.jai",
-   "line": 30,
+   "key": "code-448",
+   "path": "ply.jai",
+   "line": 246,
+   "via": "compiler"
+  },
+  {
+   "key": "code-444",
+   "path": "jai/modules/Msgpack.jai",
+   "line": 217,
    "via": "token"
   },
   {
-   "key": "code-111",
-   "path": "modules/GUID_Partition_Table.jai",
-   "line": 284,
+   "key": "code-386",
+   "path": "plugins/qoi.jai",
+   "line": 30,
    "via": "token"
   }
  ],
@@ -4697,16 +4741,16 @@
    "via": "compiler"
   },
   {
-   "key": "code-430",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 584,
-   "via": "compiler"
+   "key": "code-155",
+   "path": "oldModules/File_Async/thread_pool.jai",
+   "line": 556,
+   "via": "token"
   },
   {
-   "key": "code-8",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 584,
-   "via": "compiler"
+   "key": "code-110",
+   "path": "src/voxel/voxel_volume.jai",
+   "line": 112,
+   "via": "token"
   }
  ],
  "Bucket_Array:Bucket_Array": [
@@ -4979,27 +5023,13 @@
    "via": "token"
   }
  ],
- "Check:get_plugin": [
-  {
-   "key": "code-375",
-   "path": ".build/.added_strings_w1.jai",
-   "line": 28,
-   "via": "token"
-  },
-  {
-   "key": "code-424",
-   "path": ".build/.added_strings_w1.jai",
-   "line": 20,
-   "via": "token"
-  },
-  {
-   "key": "code-228",
-   "path": ".build/.added_strings_w1.jai",
-   "line": 24,
-   "via": "token"
-  }
- ],
  "Clipboard:os_clipboard_get_text": [
+  {
+   "key": "code-444",
+   "path": "jai/clipboard.jai",
+   "line": 48,
+   "via": "compiler"
+  },
   {
    "key": "code-154",
    "path": "platform/platform_windows.jai",
@@ -5010,12 +5040,6 @@
    "key": "code-38",
    "path": "modules/Crater/dwm.jai",
    "line": 101,
-   "via": "token"
-  },
-  {
-   "key": "code-85",
-   "path": "source/main.jai",
-   "line": 1408,
    "via": "token"
   }
  ],
@@ -5029,6 +5053,12 @@
  ],
  "Clipboard:os_clipboard_set_text": [
   {
+   "key": "code-444",
+   "path": "jai/clipboard.jai",
+   "line": 43,
+   "via": "compiler"
+  },
+  {
    "key": "code-154",
    "path": "platform/platform_windows.jai",
    "line": 70,
@@ -5038,12 +5068,6 @@
    "key": "code-85",
    "path": "source/main.jai",
    "line": 1390,
-   "via": "token"
-  },
-  {
-   "key": "code-86",
-   "path": "ui.jai",
-   "line": 1238,
    "via": "token"
   }
  ],
@@ -5088,6 +5112,14 @@
    "key": "code-213",
    "path": "build.jai",
    "line": 489,
+   "via": "token"
+  }
+ ],
+ "Color_Interpolation:hsv_to_rgb": [
+  {
+   "key": "code-444",
+   "path": "jai/fluid.jai",
+   "line": 265,
    "via": "token"
   }
  ],
@@ -5199,9 +5231,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-252",
-   "path": "template/build.jai",
-   "line": 24,
+   "key": "code-140",
+   "path": "build.jai",
+   "line": 321,
    "via": "compiler"
   }
  ],
@@ -5219,9 +5251,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-252",
-   "path": "template/build.jai",
-   "line": 22,
+   "key": "code-140",
+   "path": "build.jai",
+   "line": 324,
    "via": "compiler"
   }
  ],
@@ -5435,12 +5467,6 @@
  ],
  "Compiler:Code_Declaration": [
   {
-   "key": "code-18",
-   "path": "ApilaSpirv.jai",
-   "line": 810,
-   "via": "compiler"
-  },
-  {
    "key": "code-414",
    "path": "system.jai",
    "line": 206,
@@ -5450,6 +5476,12 @@
    "key": "code-291",
    "path": "module.jai",
    "line": 94,
+   "via": "compiler"
+  },
+  {
+   "key": "code-190",
+   "path": "module.jai",
+   "line": 26,
    "via": "compiler"
   }
  ],
@@ -6055,12 +6087,6 @@
  ],
  "Compiler:Code_Node": [
   {
-   "key": "code-18",
-   "path": "ApilaSpirv.jai",
-   "line": 1232,
-   "via": "compiler"
-  },
-  {
    "key": "code-302",
    "path": "tests/tests.jai",
    "line": 82,
@@ -6070,6 +6096,12 @@
    "key": "code-339",
    "path": "run.jai",
    "line": 115,
+   "via": "compiler"
+  },
+  {
+   "key": "code-414",
+   "path": "system.jai",
+   "line": 198,
    "via": "compiler"
   }
  ],
@@ -6175,12 +6207,6 @@
  ],
  "Compiler:Code_Procedure_Header": [
   {
-   "key": "code-18",
-   "path": "ApilaSpirv.jai",
-   "line": 806,
-   "via": "compiler"
-  },
-  {
    "key": "code-302",
    "path": "tests/tests.jai",
    "line": 83,
@@ -6190,6 +6216,12 @@
    "key": "code-168",
    "path": "build.jai",
    "line": 27,
+   "via": "compiler"
+  },
+  {
+   "key": "code-339",
+   "path": "run.jai",
+   "line": 116,
    "via": "compiler"
   }
  ],
@@ -6495,9 +6527,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-169",
-   "path": "build.jai",
-   "line": 111,
+   "key": "code-422",
+   "path": "day1/first.jai",
+   "line": 90,
    "via": "compiler"
   }
  ],
@@ -6515,8 +6547,8 @@
    "via": "compiler"
   },
   {
-   "key": "code-387",
-   "path": "first.jai",
+   "key": "code-95",
+   "path": "module.jai",
    "line": 20,
    "via": "compiler"
   }
@@ -6545,15 +6577,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-252",
-   "path": "template/build.jai",
-   "line": 53,
-   "via": "compiler"
-  },
-  {
    "key": "code-140",
    "path": "build.jai",
    "line": 465,
+   "via": "compiler"
+  },
+  {
+   "key": "code-302",
+   "path": "tests/tests.jai",
+   "line": 67,
    "via": "compiler"
   }
  ],
@@ -6565,15 +6597,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-252",
-   "path": "template/build.jai",
-   "line": 54,
+   "key": "code-344",
+   "path": "build.jai",
+   "line": 133,
    "via": "compiler"
   },
   {
-   "key": "code-432",
-   "path": "build.jai",
-   "line": 18,
+   "key": "code-71",
+   "path": "first.jai",
+   "line": 207,
    "via": "compiler"
   }
  ],
@@ -6631,9 +6663,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-169",
-   "path": "build.jai",
-   "line": 213,
+   "key": "code-190",
+   "path": "module.jai",
+   "line": 47,
    "via": "compiler"
   }
  ],
@@ -6645,16 +6677,16 @@
    "via": "compiler"
   },
   {
-   "key": "code-122",
-   "path": "server/src/modules/AST_Database.jai",
-   "line": 224,
-   "via": "token"
+   "key": "code-449",
+   "path": "modules/unotest.jai",
+   "line": 340,
+   "via": "compiler"
   },
   {
-   "key": "code-12",
-   "path": "meta/module.jai",
-   "line": 96,
-   "via": "token"
+   "key": "code-450",
+   "path": "unotest.jai",
+   "line": 383,
+   "via": "compiler"
   }
  ],
  "Compiler:Message_Phase": [
@@ -6711,9 +6743,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-169",
-   "path": "build.jai",
-   "line": 103,
+   "key": "code-422",
+   "path": "day1/first.jai",
+   "line": 14,
    "via": "compiler"
   }
  ],
@@ -6753,15 +6785,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-252",
-   "path": "template/build.jai",
-   "line": 41,
+   "key": "code-302",
+   "path": "first.jai",
+   "line": 61,
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "first.jai",
-   "line": 12,
+   "key": "code-344",
+   "path": "build.jai",
+   "line": 102,
    "via": "compiler"
   }
  ],
@@ -6835,15 +6867,15 @@
  ],
  "Compiler:Version_Info": [
   {
-   "key": "code-128",
-   "path": "build.jai",
-   "line": 1,
-   "via": "token"
-  },
-  {
    "key": "code-314",
    "path": "build/build.jai",
    "line": 309,
+   "via": "token"
+  },
+  {
+   "key": "code-452",
+   "path": "module.jai",
+   "line": 533,
    "via": "token"
   },
   {
@@ -6883,12 +6915,6 @@
  ],
  "Compiler:copy_commonly_propagated_fields": [
   {
-   "key": "code-252",
-   "path": "template/build.jai",
-   "line": 35,
-   "via": "compiler"
-  },
-  {
    "key": "code-344",
    "path": "build.jai",
    "line": 98,
@@ -6898,6 +6924,12 @@
    "key": "code-71",
    "path": "first.jai",
    "line": 184,
+   "via": "compiler"
+  },
+  {
+   "key": "code-168",
+   "path": "build.jai",
+   "line": 108,
    "via": "compiler"
   }
  ],
@@ -7049,15 +7081,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-252",
-   "path": "template/build.jai",
-   "line": 41,
+   "key": "code-302",
+   "path": "first.jai",
+   "line": 61,
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "first.jai",
-   "line": 12,
+   "key": "code-344",
+   "path": "build.jai",
+   "line": 102,
    "via": "compiler"
   }
  ],
@@ -7239,6 +7271,14 @@
    "via": "token"
   }
  ],
+ "File:DUMB_LINUX_FAILURE_NUMBER": [
+  {
+   "key": "code-444",
+   "path": "jai/modules/My_File.jai",
+   "line": 125,
+   "via": "token"
+  }
+ ],
  "File:File": [
   {
    "key": "code-260",
@@ -7247,15 +7287,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-353",
-   "path": "tools/protoc-jai.jai",
-   "line": 84,
+   "key": "code-444",
+   "path": "jai/clipboard.jai",
+   "line": 57,
    "via": "compiler"
   },
   {
-   "key": "code-388",
-   "path": "common.jai",
-   "line": 33,
+   "key": "code-353",
+   "path": "tools/protoc-jai.jai",
+   "line": 84,
    "via": "compiler"
   }
  ],
@@ -7281,12 +7321,6 @@
  ],
  "File:file_close": [
   {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 163,
-   "via": "compiler"
-  },
-  {
    "key": "code-260",
    "path": "src/engine/asset_baker.jai",
    "line": 34,
@@ -7296,6 +7330,12 @@
    "key": "code-104",
    "path": "modules/Qrencode/module.jai",
    "line": 7,
+   "via": "compiler"
+  },
+  {
+   "key": "code-176",
+   "path": "examples/27/27.1_working_with_files.jai",
+   "line": 59,
    "via": "compiler"
   }
  ],
@@ -7355,12 +7395,6 @@
  ],
  "File:file_length": [
   {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 165,
-   "via": "compiler"
-  },
-  {
    "key": "code-345",
    "path": "01-8086_decode/file.jai",
    "line": 9,
@@ -7370,6 +7404,12 @@
    "key": "code-176",
    "path": "examples/27/27.1_working_with_files.jai",
    "line": 49,
+   "via": "compiler"
+  },
+  {
+   "key": "code-388",
+   "path": "common.jai",
+   "line": 37,
    "via": "compiler"
   }
  ],
@@ -7403,12 +7443,6 @@
  ],
  "File:file_open": [
   {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 161,
-   "via": "compiler"
-  },
-  {
    "key": "code-260",
    "path": "src/engine/asset_baker.jai",
    "line": 32,
@@ -7419,9 +7453,21 @@
    "path": "compiler/netlist_converter_standalone.jai",
    "line": 67,
    "via": "compiler"
+  },
+  {
+   "key": "code-345",
+   "path": "01-8086_decode/file.jai",
+   "line": 5,
+   "via": "compiler"
   }
  ],
  "File:file_read": [
+  {
+   "key": "code-444",
+   "path": "jai/clipboard.jai",
+   "line": 61,
+   "via": "compiler"
+  },
   {
    "key": "code-345",
    "path": "01-8086_decode/file.jai",
@@ -7432,12 +7478,6 @@
    "key": "code-176",
    "path": "examples/27/27.1_working_with_files.jai",
    "line": 71,
-   "via": "compiler"
-  },
-  {
-   "key": "code-388",
-   "path": "common.jai",
-   "line": 42,
    "via": "compiler"
   }
  ],
@@ -7515,9 +7555,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-339",
-   "path": "run.jai",
-   "line": 81,
+   "key": "code-443",
+   "path": "exercises/shared/generator/canonical_data.jai",
+   "line": 23,
    "via": "compiler"
   }
  ],
@@ -7577,15 +7617,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-252",
-   "path": "template/build.jai",
-   "line": 38,
-   "via": "compiler"
-  },
-  {
    "key": "code-293",
    "path": "modules/cli/module.jai",
    "line": 67,
+   "via": "compiler"
+  },
+  {
+   "key": "code-302",
+   "path": "first.jai",
+   "line": 19,
    "via": "compiler"
   }
  ],
@@ -7623,9 +7663,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "first.jai",
-   "line": 61,
+   "key": "code-216",
+   "path": "code_search.jai",
+   "line": 838,
    "via": "compiler"
   }
  ],
@@ -7637,19 +7677,25 @@
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "first.jai",
-   "line": 108,
-   "via": "compiler"
-  },
-  {
    "key": "code-302",
    "path": "tests/tests.jai",
    "line": 33,
    "via": "compiler"
+  },
+  {
+   "key": "code-260",
+   "path": "build-asset.jai",
+   "line": 12,
+   "via": "compiler"
   }
  ],
  "File_Utilities:Path": [
+  {
+   "key": "code-444",
+   "path": "jai/aliases.jai",
+   "line": 39,
+   "via": "compiler"
+  },
   {
    "key": "code-271",
    "path": "build.jai",
@@ -7660,12 +7706,6 @@
    "key": "code-155",
    "path": "updateIncludeVersions.jai",
    "line": 67,
-   "via": "token"
-  },
-  {
-   "key": "code-38",
-   "path": "modules/Chamber/logger.jai",
-   "line": 5,
    "via": "token"
   }
  ],
@@ -7785,9 +7825,9 @@
  ],
  "File_Utilities:file_list": [
   {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 125,
+   "key": "code-444",
+   "path": "jai/aliases.jai",
+   "line": 34,
    "via": "compiler"
   },
   {
@@ -7873,19 +7913,25 @@
    "via": "compiler"
   },
   {
+   "key": "code-444",
+   "path": "jai/aliases.jai",
+   "line": 35,
+   "via": "compiler"
+  },
+  {
    "key": "code-344",
    "path": "build.jai",
    "line": 403,
    "via": "compiler"
-  },
-  {
-   "key": "code-85",
-   "path": "source/document.jai",
-   "line": 1045,
-   "via": "token"
   }
  ],
  "File_Utilities:parse_path": [
+  {
+   "key": "code-444",
+   "path": "jai/aliases.jai",
+   "line": 38,
+   "via": "compiler"
+  },
   {
    "key": "code-271",
    "path": "build.jai",
@@ -7896,12 +7942,6 @@
    "key": "code-39",
    "path": "src/display/library.jai",
    "line": 380,
-   "via": "token"
-  },
-  {
-   "key": "code-38",
-   "path": "modules/Chamber/logger.jai",
-   "line": 13,
    "via": "token"
   }
  ],
@@ -7961,15 +8001,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "first.jai",
-   "line": 108,
-   "via": "compiler"
-  },
-  {
    "key": "code-302",
    "path": "tests/tests.jai",
    "line": 41,
+   "via": "compiler"
+  },
+  {
+   "key": "code-260",
+   "path": "build-asset.jai",
+   "line": 16,
    "via": "compiler"
   }
  ],
@@ -8065,12 +8105,6 @@
    "path": "modules/Magma/vulkan/engine.jai",
    "line": 104,
    "via": "token"
-  },
-  {
-   "key": "code-439",
-   "path": "src/platform/windows/hotloader.jai",
-   "line": 48,
-   "via": "token"
   }
  ],
  "File_Watcher:init": [
@@ -8121,23 +8155,23 @@
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 144,
-   "via": "compiler"
-  },
-  {
    "key": "code-353",
    "path": "examples/04-memory-allocation.jai",
    "line": 77,
+   "via": "compiler"
+  },
+  {
+   "key": "code-388",
+   "path": "asset_builder.jai",
+   "line": 1229,
    "via": "compiler"
   }
  ],
  "Flat_Pool:fini": [
   {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 146,
+   "key": "code-448",
+   "path": "ply.jai",
+   "line": 618,
    "via": "compiler"
   },
   {
@@ -8161,15 +8195,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 145,
-   "via": "compiler"
-  },
-  {
    "key": "code-353",
    "path": "examples/04-memory-allocation.jai",
    "line": 79,
+   "via": "compiler"
+  },
+  {
+   "key": "code-388",
+   "path": "asset_builder.jai",
+   "line": 1237,
    "via": "compiler"
   }
  ],
@@ -8195,6 +8229,12 @@
  ],
  "Flat_Pool:init": [
   {
+   "key": "code-448",
+   "path": "ply.jai",
+   "line": 450,
+   "via": "compiler"
+  },
+  {
    "key": "code-29",
    "path": "thegame_shared_library.jai",
    "line": 4430,
@@ -8204,12 +8244,6 @@
    "key": "code-137",
    "path": "module.jai",
    "line": 154,
-   "via": "token"
-  },
-  {
-   "key": "code-435",
-   "path": "main.jai",
-   "line": 248,
    "via": "token"
   }
  ],
@@ -8887,6 +8921,14 @@
    "via": "token"
   }
  ],
+ "GetRect:color_picker": [
+  {
+   "key": "code-444",
+   "path": "jai/valheim-map.jai",
+   "line": 535,
+   "via": "token"
+  }
+ ],
  "GetRect:cut_bottom": [
   {
    "key": "code-111",
@@ -9288,6 +9330,14 @@
    "key": "code-241",
    "path": "src/engine.jai",
    "line": 408,
+   "via": "token"
+  }
+ ],
+ "GetRect:ui_get_button_state": [
+  {
+   "key": "code-444",
+   "path": "jai/valheim-map.jai",
+   "line": 387,
    "via": "token"
   }
  ],
@@ -11059,9 +11109,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-263",
-   "path": "day01/part1.jai",
-   "line": 23,
+   "key": "code-405",
+   "path": "jai/modules/jaison/generic.jai",
+   "line": 199,
    "via": "compiler"
   }
  ],
@@ -11193,15 +11243,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-263",
-   "path": "day01/part1.jai",
-   "line": 26,
-   "via": "compiler"
-  },
-  {
    "key": "code-405",
    "path": "jai/modules/jaison/generic.jai",
    "line": 215,
+   "via": "compiler"
+  },
+  {
+   "key": "code-109",
+   "path": "prairie.jai",
+   "line": 350,
    "via": "compiler"
   }
  ],
@@ -11230,12 +11280,6 @@
    "key": "code-425",
    "path": "build.jai",
    "line": 169,
-   "via": "token"
-  },
-  {
-   "key": "code-313",
-   "path": "build.jai",
-   "line": 184,
    "via": "token"
   }
  ],
@@ -11307,16 +11351,16 @@
    "via": "compiler"
   },
   {
-   "key": "code-411",
-   "path": "src/player.jai",
-   "line": 44,
-   "via": "compiler"
+   "key": "code-70",
+   "path": "tests/input_test.jai",
+   "line": 37,
+   "via": "token"
   },
   {
-   "key": "code-113",
-   "path": "source/main.jai",
-   "line": 196,
-   "via": "compiler"
+   "key": "code-68",
+   "path": "modules/Linux_Display/ldx_input.jai",
+   "line": 307,
+   "via": "token"
   }
  ],
  "Input:MyWindowProc": [
@@ -11475,15 +11519,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-411",
-   "path": "src/player.jai",
-   "line": 44,
-   "via": "compiler"
-  },
-  {
-   "key": "code-113",
-   "path": "source/main.jai",
-   "line": 196,
+   "key": "code-48",
+   "path": "main.jai",
+   "line": 100,
    "via": "compiler"
   }
  ],
@@ -12003,12 +12041,6 @@
  ],
  "MacOS_Bundler:create_app_bundle": [
   {
-   "key": "code-113",
-   "path": "build.jai",
-   "line": 29,
-   "via": "compiler"
-  },
-  {
    "key": "code-425",
    "path": "build.jai",
    "line": 289,
@@ -12018,6 +12050,12 @@
    "key": "code-61",
    "path": "first.jai",
    "line": 81,
+   "via": "token"
+  },
+  {
+   "key": "code-211",
+   "path": "first.jai",
+   "line": 91,
    "via": "token"
   }
  ],
@@ -12878,7 +12916,7 @@
    "key": "code-113",
    "path": "source/player.jai",
    "line": 59,
-   "via": "compiler"
+   "via": "token"
   }
  ],
  "Math:SQRTH": [
@@ -12997,9 +13035,9 @@
  ],
  "Math:U8_MAX": [
   {
-   "key": "code-154",
-   "path": "imgui/imgui.jai",
-   "line": 409,
+   "key": "code-444",
+   "path": "jai/sandbox.jai",
+   "line": 592,
    "via": "token"
   },
   {
@@ -13077,12 +13115,6 @@
  ],
  "Math:abs": [
   {
-   "key": "code-151",
-   "path": "app/tests/crt_test.jai",
-   "line": 65,
-   "via": "compiler"
-  },
-  {
    "key": "code-108",
    "path": "src/compositor/anim.jai",
    "line": 26,
@@ -13092,6 +13124,12 @@
    "key": "code-265",
    "path": "2017/03.jai",
    "line": 19,
+   "via": "compiler"
+  },
+  {
+   "key": "code-136",
+   "path": "repro_full.jai",
+   "line": 56,
    "via": "compiler"
   }
  ],
@@ -13125,9 +13163,9 @@
  ],
  "Math:asin": [
   {
-   "key": "code-38",
-   "path": "modules/Chamber/linear-algebra/vec.jai",
-   "line": 123,
+   "key": "code-170",
+   "path": "source/camera.jai",
+   "line": 46,
    "via": "token"
   },
   {
@@ -13177,9 +13215,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-113",
-   "path": "source/main.jai",
-   "line": 367,
+   "key": "code-13",
+   "path": "examples/shapes/shapes_ellipse_collision.jai",
+   "line": 105,
    "via": "compiler"
   }
  ],
@@ -13471,15 +13509,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-113",
-   "path": "source/player.jai",
-   "line": 78,
-   "via": "compiler"
-  },
-  {
    "key": "code-30",
    "path": "JaiSpritesheet/example/src/game.jai",
    "line": 123,
+   "via": "compiler"
+  },
+  {
+   "key": "code-442",
+   "path": "main.jai",
+   "line": 127,
    "via": "compiler"
   }
  ],
@@ -13721,9 +13759,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-255",
-   "path": "language.jai",
-   "line": 604,
+   "key": "code-48",
+   "path": "main.jai",
+   "line": 403,
    "via": "compiler"
   }
  ],
@@ -14727,15 +14765,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-169",
-   "path": "build.jai",
-   "line": 12,
-   "via": "compiler"
-  },
-  {
    "key": "code-422",
    "path": "day1/first.jai",
    "line": 15,
+   "via": "compiler"
+  },
+  {
+   "key": "code-95",
+   "path": "first.jai",
+   "line": 67,
    "via": "compiler"
   }
  ],
@@ -14747,15 +14785,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-169",
-   "path": "build.jai",
-   "line": 105,
-   "via": "compiler"
-  },
-  {
    "key": "code-422",
    "path": "day1/first.jai",
    "line": 58,
+   "via": "compiler"
+  },
+  {
+   "key": "code-95",
+   "path": "first.jai",
+   "line": 60,
    "via": "compiler"
   }
  ],
@@ -14767,15 +14805,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-169",
-   "path": "build.jai",
-   "line": 197,
-   "via": "compiler"
-  },
-  {
    "key": "code-422",
    "path": "day1/first.jai",
    "line": 54,
+   "via": "compiler"
+  },
+  {
+   "key": "code-95",
+   "path": "first.jai",
+   "line": 58,
    "via": "compiler"
   }
  ],
@@ -14825,23 +14863,11 @@
    "via": "token"
   }
  ],
- "POSIX:fstat": [
+ "POSIX:stat": [
   {
-   "key": "code-430",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 494,
-   "via": "compiler"
-  },
-  {
-   "key": "code-8",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 494,
-   "via": "compiler"
-  },
-  {
-   "key": "code-144",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 494,
+   "key": "code-444",
+   "path": "jai/aliases.jai",
+   "line": 95,
    "via": "compiler"
   }
  ],
@@ -14981,15 +15007,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "first.jai",
-   "line": 48,
-   "via": "compiler"
-  },
-  {
    "key": "code-292",
    "path": "main.jai",
    "line": 159,
+   "via": "compiler"
+  },
+  {
+   "key": "code-24",
+   "path": "src/tests.jai",
+   "line": 21,
    "via": "compiler"
   }
  ],
@@ -15007,9 +15033,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-169",
-   "path": "build.jai",
-   "line": 63,
+   "key": "code-17",
+   "path": "module.jai",
+   "line": 144,
    "via": "compiler"
   }
  ],
@@ -15021,15 +15047,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "first.jai",
-   "line": 48,
-   "via": "compiler"
-  },
-  {
    "key": "code-292",
    "path": "main.jai",
    "line": 159,
+   "via": "compiler"
+  },
+  {
+   "key": "code-24",
+   "path": "src/tests.jai",
+   "line": 21,
    "via": "compiler"
   }
  ],
@@ -15083,12 +15109,6 @@
  ],
  "Print_Vars:print_vars": [
   {
-   "key": "code-51",
-   "path": "scratchpad.jai",
-   "line": 9,
-   "via": "compiler"
-  },
-  {
    "key": "code-53",
    "path": "scratchpad.jai",
    "line": 21,
@@ -15098,6 +15118,20 @@
    "key": "code-322",
    "path": "quick_procedures.jai",
    "line": 20,
+   "via": "token"
+  },
+  {
+   "key": "code-282",
+   "path": "codex_view/src/search.jai",
+   "line": 161,
+   "via": "token"
+  }
+ ],
+ "Print_Vars:print_vars_helper": [
+  {
+   "key": "code-444",
+   "path": "jai/pageview.jai",
+   "line": 8887,
    "via": "token"
   }
  ],
@@ -15169,15 +15203,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-344",
-   "path": "build.jai",
-   "line": 523,
+   "key": "code-444",
+   "path": "jai/aliases.jai",
+   "line": 76,
    "via": "compiler"
   },
   {
-   "key": "code-71",
-   "path": "first.jai",
-   "line": 250,
+   "key": "code-344",
+   "path": "build.jai",
+   "line": 523,
    "via": "compiler"
   }
  ],
@@ -15369,15 +15403,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-252",
-   "path": "template/build.jai",
-   "line": 68,
-   "via": "compiler"
-  },
-  {
    "key": "code-140",
    "path": "build.jai",
    "line": 480,
+   "via": "compiler"
+  },
+  {
+   "key": "code-260",
+   "path": "src/engine/asset_baker.jai",
+   "line": 283,
    "via": "compiler"
   }
  ],
@@ -15402,12 +15436,6 @@
   }
  ],
  "Program_Print:print_declaration": [
-  {
-   "key": "code-255",
-   "path": "tools/generate_module_docs.jai",
-   "line": 609,
-   "via": "token"
-  },
   {
    "key": "code-213",
    "path": "modules/JDLL/module.jai",
@@ -15741,12 +15769,6 @@
    "path": "src/game/time_stop.jai",
    "line": 83,
    "via": "token"
-  },
-  {
-   "key": "code-439",
-   "path": "src/game/time_stop.jai",
-   "line": 83,
-   "via": "token"
   }
  ],
  "Random:random_seed": [
@@ -16045,12 +16067,6 @@
    "path": "examples/21/21.1_temp_storage.jai",
    "line": 24,
    "via": "compiler"
-  },
-  {
-   "key": "code-430",
-   "path": "modules/File_Async/thread_pool.jai",
-   "line": 99,
-   "via": "compiler"
   }
  ],
  "Runtime_Support:__jai_runtime_init": [
@@ -16098,6 +16114,14 @@
    "key": "code-205",
    "path": "source/util.jai",
    "line": 78,
+   "via": "compiler"
+  }
+ ],
+ "Runtime_Support:runtime_support_default_allocator_proc": [
+  {
+   "key": "code-448",
+   "path": "ply.jai",
+   "line": 36,
    "via": "compiler"
   }
  ],
@@ -16153,9 +16177,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-339",
-   "path": "module.jai",
-   "line": 61,
+   "key": "code-444",
+   "path": "jai/clipboard.jai",
+   "line": 53,
    "via": "compiler"
   }
  ],
@@ -16192,6 +16216,14 @@
    "key": "code-431",
    "path": "Gaco/backends/d3d11.jai",
    "line": 1540,
+   "via": "token"
+  }
+ ],
+ "Runtime_Support_Crash_Handler:handle_signal": [
+  {
+   "key": "code-444",
+   "path": "jai/modules/My_Crash_Handler/macos.jai",
+   "line": 19,
    "via": "token"
   }
  ],
@@ -16407,15 +16439,15 @@
  ],
  "Simp:Shader": [
   {
-   "key": "code-113",
-   "path": "source/main.jai",
-   "line": 28,
-   "via": "compiler"
-  },
-  {
    "key": "code-425",
    "path": "src/renderer_simp.jai",
    "line": 296,
+   "via": "token"
+  },
+  {
+   "key": "code-113",
+   "path": "source/main.jai",
+   "line": 28,
    "via": "token"
   },
   {
@@ -16423,14 +16455,6 @@
    "path": "src/assets.jai",
    "line": 103,
    "via": "token"
-  }
- ],
- "Simp:Shader_Platform": [
-  {
-   "key": "code-113",
-   "path": "source/main.jai",
-   "line": 101,
-   "via": "compiler"
   }
  ],
  "Simp:Simp_Coordinate_System": [
@@ -16441,15 +16465,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-411",
-   "path": "src/main.jai",
-   "line": 43,
-   "via": "compiler"
-  },
-  {
    "key": "code-202",
    "path": "src/core/main.jai",
    "line": 14,
+   "via": "compiler"
+  },
+  {
+   "key": "code-270",
+   "path": "shortcuts.jai",
+   "line": 70,
    "via": "compiler"
   }
  ],
@@ -16467,9 +16491,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-411",
-   "path": "src/player.jai",
-   "line": 6,
+   "key": "code-394",
+   "path": "src/main.jai",
+   "line": 7,
    "via": "compiler"
   }
  ],
@@ -16487,19 +16511,13 @@
    "via": "compiler"
   },
   {
-   "key": "code-113",
-   "path": "source/main.jai",
-   "line": 97,
+   "key": "code-30",
+   "path": "JaiSpritesheet/module.jai",
+   "line": 17,
    "via": "compiler"
   }
  ],
  "Simp:Texture_Platform_Specific": [
-  {
-   "key": "code-411",
-   "path": "src/player.jai",
-   "line": 13,
-   "via": "compiler"
-  },
   {
    "key": "code-202",
    "path": "src/gfx/sprites.jai",
@@ -16549,6 +16567,12 @@
    "path": "main1.jai",
    "line": 13,
    "via": "compiler"
+  },
+  {
+   "key": "code-446",
+   "path": "src/rendering.jai",
+   "line": 654,
+   "via": "token"
   }
  ],
  "Simp:bitmap_load_from_memory": [
@@ -16695,15 +16719,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-113",
-   "path": "source/jumpscare.jai",
-   "line": 48,
-   "via": "compiler"
-  },
-  {
    "key": "code-48",
    "path": "renderer.jai",
    "line": 106,
+   "via": "compiler"
+  },
+  {
+   "key": "code-429",
+   "path": "examples/01_loading_a_binary/main.jai",
+   "line": 141,
    "via": "compiler"
   }
  ],
@@ -16815,25 +16839,19 @@
    "via": "compiler"
   },
   {
-   "key": "code-411",
-   "path": "src/main.jai",
-   "line": 40,
-   "via": "compiler"
-  },
-  {
    "key": "code-394",
    "path": "src/main.jai",
    "line": 35,
    "via": "compiler"
+  },
+  {
+   "key": "code-81",
+   "path": "hashlife_ui.jai",
+   "line": 183,
+   "via": "compiler"
   }
  ],
  "Simp:get_shader_program": [
-  {
-   "key": "code-113",
-   "path": "source/main.jai",
-   "line": 101,
-   "via": "compiler"
-  },
   {
    "key": "code-425",
    "path": "src/renderer_simp.jai",
@@ -16845,6 +16863,12 @@
    "path": "font.jai",
    "line": 15,
    "via": "token"
+  },
+  {
+   "key": "code-97",
+   "path": "tests.jai",
+   "line": 187,
+   "via": "token"
   }
  ],
  "Simp:immediate_begin": [
@@ -16855,15 +16879,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-411",
-   "path": "src/player.jai",
-   "line": 34,
-   "via": "compiler"
-  },
-  {
    "key": "code-394",
    "path": "src/main.jai",
    "line": 186,
+   "via": "compiler"
+  },
+  {
+   "key": "code-176",
+   "path": "examples/33/33.15_drawing_texture.jai",
+   "line": 66,
    "via": "compiler"
   }
  ],
@@ -16881,9 +16905,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-411",
-   "path": "src/player.jai",
-   "line": 35,
+   "key": "code-394",
+   "path": "src/main.jai",
+   "line": 192,
    "via": "compiler"
   }
  ],
@@ -16909,12 +16933,6 @@
  ],
  "Simp:immediate_set_2d_projection": [
   {
-   "key": "code-411",
-   "path": "src/main.jai",
-   "line": 104,
-   "via": "compiler"
-  },
-  {
    "key": "code-202",
    "path": "src/gfx/render.jai",
    "line": 22,
@@ -16925,19 +16943,25 @@
    "path": "gameoflife.jai",
    "line": 157,
    "via": "token"
+  },
+  {
+   "key": "code-447",
+   "path": "main.jai",
+   "line": 101,
+   "via": "token"
   }
  ],
  "Simp:immediate_set_shader": [
   {
-   "key": "code-113",
-   "path": "source/main.jai",
-   "line": 266,
-   "via": "compiler"
-  },
-  {
    "key": "code-425",
    "path": "src/renderer_simp.jai",
    "line": 212,
+   "via": "token"
+  },
+  {
+   "key": "code-113",
+   "path": "source/main.jai",
+   "line": 266,
    "via": "token"
   },
   {
@@ -16952,7 +16976,7 @@
    "key": "code-113",
    "path": "source/main.jai",
    "line": 269,
-   "via": "compiler"
+   "via": "token"
   },
   {
    "key": "code-78",
@@ -17133,15 +17157,15 @@
  ],
  "Simp:set_projection": [
   {
-   "key": "code-113",
-   "path": "source/main.jai",
-   "line": 267,
-   "via": "compiler"
-  },
-  {
    "key": "code-425",
    "path": "src/renderer_simp.jai",
    "line": 213,
+   "via": "token"
+  },
+  {
+   "key": "code-113",
+   "path": "source/main.jai",
+   "line": 267,
    "via": "token"
   },
   {
@@ -17225,9 +17249,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-411",
-   "path": "src/player.jai",
-   "line": 31,
+   "key": "code-394",
+   "path": "src/main.jai",
+   "line": 185,
    "via": "compiler"
   }
  ],
@@ -17239,16 +17263,16 @@
    "via": "compiler"
   },
   {
-   "key": "code-113",
-   "path": "source/main.jai",
-   "line": 273,
-   "via": "compiler"
-  },
-  {
    "key": "code-429",
    "path": "examples/01_loading_a_binary/main.jai",
    "line": 140,
    "via": "compiler"
+  },
+  {
+   "key": "code-29",
+   "path": "thegame_renderer.jai",
+   "line": 430,
+   "via": "token"
   }
  ],
  "Simp:swap_buffers": [
@@ -17273,12 +17297,6 @@
  ],
  "Simp:texture_create_render_target": [
   {
-   "key": "code-113",
-   "path": "source/main.jai",
-   "line": 97,
-   "via": "compiler"
-  },
-  {
    "key": "code-107",
    "path": "examples/render_to_texture.jai",
    "line": 32,
@@ -17289,6 +17307,12 @@
    "path": "examples/render_to_texture.jai",
    "line": 32,
    "via": "compiler"
+  },
+  {
+   "key": "code-375",
+   "path": "src/render.jai",
+   "line": 81,
+   "via": "token"
   }
  ],
  "Simp:texture_destroy": [
@@ -17339,15 +17363,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-411",
-   "path": "src/player.jai",
-   "line": 11,
-   "via": "compiler"
-  },
-  {
    "key": "code-394",
    "path": "src/main.jai",
    "line": 45,
+   "via": "compiler"
+  },
+  {
+   "key": "code-240",
+   "path": "source/main.jai",
+   "line": 86,
    "via": "compiler"
   }
  ],
@@ -18039,15 +18063,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-263",
-   "path": "day01/part1.jai",
-   "line": 47,
-   "via": "compiler"
-  },
-  {
    "key": "code-186",
    "path": "triangle_bounding_volume_hierarchy.jai",
    "line": 81,
+   "via": "compiler"
+  },
+  {
+   "key": "code-216",
+   "path": "code_search.jai",
+   "line": 124,
    "via": "compiler"
   }
  ],
@@ -18237,10 +18261,10 @@
    "via": "compiler"
   },
   {
-   "key": "code-113",
-   "path": "source/looping_sound.jai",
-   "line": 42,
-   "via": "compiler"
+   "key": "code-391",
+   "path": "src/win32_wgpu_platform.jai",
+   "line": 295,
+   "via": "token"
   }
  ],
  "Sound_Player:WAVEFORMATEXTENSIBLE": [
@@ -18349,12 +18373,6 @@
  ],
  "Sound_Player:load_audio_file": [
   {
-   "key": "code-113",
-   "path": "source/main.jai",
-   "line": 118,
-   "via": "compiler"
-  },
-  {
    "key": "code-26",
    "path": "audio.jai",
    "line": 24,
@@ -18364,6 +18382,12 @@
    "key": "code-41",
    "path": "Sound_Player_bs842/examples/audio_without_window.jai",
    "line": 9,
+   "via": "token"
+  },
+  {
+   "key": "code-354",
+   "path": "main.jai",
+   "line": 360,
    "via": "token"
   }
  ],
@@ -18687,12 +18711,6 @@
  ],
  "String:begins_with": [
   {
-   "key": "code-151",
-   "path": "app/tests/crt_test.jai",
-   "line": 91,
-   "via": "compiler"
-  },
-  {
    "key": "code-70",
    "path": "src/xml.jai",
    "line": 133,
@@ -18702,6 +18720,12 @@
    "key": "code-108",
    "path": "src/compositor/config.jai",
    "line": 196,
+   "via": "compiler"
+  },
+  {
+   "key": "code-265",
+   "path": "2015/06.jai",
+   "line": 8,
    "via": "compiler"
   }
  ],
@@ -18915,12 +18939,6 @@
  ],
  "String:find_index_from_left": [
   {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 253,
-   "via": "compiler"
-  },
-  {
    "key": "code-70",
    "path": "src/xml.jai",
    "line": 91,
@@ -18930,6 +18948,12 @@
    "key": "code-108",
    "path": "src/common/fuzzy.jai",
    "line": 8,
+   "via": "compiler"
+  },
+  {
+   "key": "code-341",
+   "path": "parse.jai",
+   "line": 2511,
    "via": "compiler"
   }
  ],
@@ -19049,15 +19073,15 @@
  ],
  "String:join": [
   {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 294,
-   "via": "compiler"
-  },
-  {
    "key": "code-108",
    "path": "src/compositor/config.jai",
    "line": 192,
+   "via": "compiler"
+  },
+  {
+   "key": "code-443",
+   "path": "exercises/shared/generator/tests.jai",
+   "line": 16,
    "via": "compiler"
   },
   {
@@ -19231,12 +19255,6 @@
  ],
  "String:path_filename": [
   {
-   "key": "code-252",
-   "path": "template/build.jai",
-   "line": 17,
-   "via": "compiler"
-  },
-  {
    "key": "code-302",
    "path": "tests/tests.jai",
    "line": 81,
@@ -19246,6 +19264,12 @@
    "key": "code-260",
    "path": "src/engine/asset_baker.jai",
    "line": 16,
+   "via": "compiler"
+  },
+  {
+   "key": "code-344",
+   "path": "build.jai",
+   "line": 326,
    "via": "compiler"
   }
  ],
@@ -19257,16 +19281,16 @@
    "via": "compiler"
   },
   {
+   "key": "code-443",
+   "path": "exercises/shared/generator/canonical_data.jai",
+   "line": 23,
+   "via": "compiler"
+  },
+  {
    "key": "code-168",
    "path": "build.jai",
    "line": 15,
    "via": "compiler"
-  },
-  {
-   "key": "code-5",
-   "path": "engine/ui/asset_browser.jai",
-   "line": 427,
-   "via": "token"
   }
  ],
  "String:path_overwrite_separators": [
@@ -19297,15 +19321,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-271",
-   "path": "build.jai",
-   "line": 153,
+   "key": "code-444",
+   "path": "jai/aliases.jai",
+   "line": 41,
    "via": "compiler"
   },
   {
-   "key": "code-13",
-   "path": "src/lib_builder.jai",
-   "line": 174,
+   "key": "code-271",
+   "path": "build.jai",
+   "line": 153,
    "via": "compiler"
   }
  ],
@@ -19343,9 +19367,9 @@
    "via": "compiler"
   },
   {
-   "key": "code-71",
-   "path": "first.jai",
-   "line": 153,
+   "key": "code-444",
+   "path": "jai/clipboard.jai",
+   "line": 49,
    "via": "compiler"
   }
  ],
@@ -19411,12 +19435,6 @@
  ],
  "String:slice": [
   {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 256,
-   "via": "compiler"
-  },
-  {
    "key": "code-70",
    "path": "src/xml.jai",
    "line": 133,
@@ -19427,15 +19445,15 @@
    "path": "src/common/ini.jai",
    "line": 13,
    "via": "compiler"
+  },
+  {
+   "key": "code-265",
+   "path": "2017/11.jai",
+   "line": 8,
+   "via": "compiler"
   }
  ],
  "String:split": [
-  {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 271,
-   "via": "compiler"
-  },
   {
    "key": "code-108",
    "path": "src/common/ini.jai",
@@ -19446,6 +19464,12 @@
    "key": "code-265",
    "path": "2015/05.jai",
    "line": 2,
+   "via": "compiler"
+  },
+  {
+   "key": "code-100",
+   "path": "day1_sol1.jai",
+   "line": 20,
    "via": "compiler"
   }
  ],
@@ -19517,15 +19541,15 @@
    "via": "token"
   },
   {
-   "key": "code-111",
-   "path": "modules/FAT16.jai",
-   "line": 458,
+   "key": "code-444",
+   "path": "jai/modules/Sqlite3/examples/build.jai",
+   "line": 38,
    "via": "token"
   },
   {
-   "key": "code-6",
-   "path": "src/config_migrator.jai",
-   "line": 92,
+   "key": "code-111",
+   "path": "modules/FAT16.jai",
+   "line": 458,
    "via": "token"
   }
  ],
@@ -19631,6 +19655,12 @@
  ],
  "String:to_upper_in_place": [
   {
+   "key": "code-443",
+   "path": "exercises/shared/generator/formatting.jai",
+   "line": 27,
+   "via": "compiler"
+  },
+  {
    "key": "code-207",
    "path": "first.jai",
    "line": 109,
@@ -19641,21 +19671,9 @@
    "path": "wayland-scanner-jai.jai",
    "line": 113,
    "via": "token"
-  },
-  {
-   "key": "code-1",
-   "path": "modules/DTLS.jai",
-   "line": 1341,
-   "via": "token"
   }
  ],
  "String:trim": [
-  {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 259,
-   "via": "compiler"
-  },
   {
    "key": "code-108",
    "path": "src/common/ini.jai",
@@ -19666,6 +19684,12 @@
    "key": "code-265",
    "path": "2017/02.jai",
    "line": 5,
+   "via": "compiler"
+  },
+  {
+   "key": "code-405",
+   "path": "jai/modules/jaison/typed.jai",
+   "line": 400,
    "via": "compiler"
   }
  ],
@@ -19683,19 +19707,13 @@
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 335,
+   "key": "code-443",
+   "path": "exercises/shared/generator/json.jai",
+   "line": 78,
    "via": "compiler"
   }
  ],
  "String:trim_right": [
-  {
-   "key": "code-252",
-   "path": "template/build.jai",
-   "line": 17,
-   "via": "compiler"
-  },
   {
    "key": "code-100",
    "path": "day1_sol1.jai",
@@ -19706,6 +19724,12 @@
    "key": "code-216",
    "path": "code_search.jai",
    "line": 765,
+   "via": "compiler"
+  },
+  {
+   "key": "code-319",
+   "path": "src/game/level.jai",
+   "line": 174,
    "via": "compiler"
   }
  ],
@@ -19777,15 +19801,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-330",
-   "path": "example/example.jai",
-   "line": 15,
+   "key": "code-444",
+   "path": "jai/aliases.jai",
+   "line": 78,
    "via": "compiler"
   },
   {
-   "key": "code-406",
-   "path": "voronoi.jai",
-   "line": 76,
+   "key": "code-330",
+   "path": "example/example.jai",
+   "line": 15,
    "via": "compiler"
   }
  ],
@@ -20637,6 +20661,12 @@
  ],
  "Unicode:character_utf32_to_utf8": [
   {
+   "key": "code-444",
+   "path": "jai/braille.jai",
+   "line": 21,
+   "via": "compiler"
+  },
+  {
    "key": "code-360",
    "path": "src/parser.jai",
    "line": 241,
@@ -20646,12 +20676,6 @@
    "key": "code-116",
    "path": "lexer.jai",
    "line": 240,
-   "via": "compiler"
-  },
-  {
-   "key": "code-378",
-   "path": "module.jai",
-   "line": 591,
    "via": "compiler"
   }
  ],
@@ -20817,12 +20841,6 @@
  ],
  "Wav_File:WAVE_FORMAT_PCM": [
   {
-   "key": "code-29",
-   "path": "platform_thegame.jai",
-   "line": 1033,
-   "via": "token"
-  },
-  {
    "key": "code-176",
    "path": "examples/33/33.10_play_sound.jai",
    "line": 52,
@@ -20832,6 +20850,12 @@
    "key": "code-46",
    "path": "terraria_clone.jai",
    "line": 193,
+   "via": "token"
+  },
+  {
+   "key": "code-78",
+   "path": "src/audio.jai",
+   "line": 112,
    "via": "token"
   }
  ],
@@ -21069,78 +21093,6 @@
    "path": "src/platform/platform_windows.jai",
    "line": 23,
    "via": "token"
-  },
-  {
-   "key": "code-247",
-   "path": "config.jai",
-   "line": 25,
-   "via": "token"
-  },
-  {
-   "key": "code-300",
-   "path": "spellcheck.jai",
-   "line": 704,
-   "via": "token"
-  }
- ],
- "Windows_Registry:HKEY_LOCAL_MACHINE": [
-  {
-   "key": "code-144",
-   "path": "src/platform/windows.jai",
-   "line": 173,
-   "via": "token"
-  },
-  {
-   "key": "code-6",
-   "path": "src/platform/windows.jai",
-   "line": 173,
-   "via": "token"
-  },
-  {
-   "key": "code-43",
-   "path": "src/platform/windows.jai",
-   "line": 173,
-   "via": "token"
-  }
- ],
- "Windows_Registry:KEY_QUERY_VALUE": [
-  {
-   "key": "code-247",
-   "path": "config.jai",
-   "line": 224,
-   "via": "token"
-  },
-  {
-   "key": "code-300",
-   "path": "spellcheck.jai",
-   "line": 704,
-   "via": "token"
-  },
-  {
-   "key": "code-23",
-   "path": "config.jai",
-   "line": 224,
-   "via": "token"
-  }
- ],
- "Windows_Registry:KEY_SET_VALUE": [
-  {
-   "key": "code-247",
-   "path": "config.jai",
-   "line": 25,
-   "via": "token"
-  },
-  {
-   "key": "code-301",
-   "path": "config.jai",
-   "line": 25,
-   "via": "token"
-  },
-  {
-   "key": "code-23",
-   "path": "config.jai",
-   "line": 25,
-   "via": "token"
   }
  ],
  "Windows_Registry:KEY_WRITE": [
@@ -21151,45 +21103,11 @@
    "via": "token"
   }
  ],
- "Windows_Registry:LSTATUS": [
-  {
-   "key": "code-247",
-   "path": "windows-extra.jai",
-   "line": 283,
-   "via": "token"
-  },
-  {
-   "key": "code-300",
-   "path": "spellcheck.jai",
-   "line": 729,
-   "via": "token"
-  },
-  {
-   "key": "code-23",
-   "path": "windows-extra.jai",
-   "line": 283,
-   "via": "token"
-  }
- ],
- "Windows_Registry:REGSAM": [
-  {
-   "key": "code-300",
-   "path": "spellcheck.jai",
-   "line": 979,
-   "via": "token"
-  }
- ],
  "Windows_Registry:RRF_RT_REG_DWORD": [
   {
    "key": "code-72",
    "path": "src/platform/platform_windows.jai",
    "line": 23,
-   "via": "token"
-  },
-  {
-   "key": "code-138",
-   "path": "modules/forbear/module.jai",
-   "line": 614,
    "via": "token"
   }
  ],
@@ -21199,18 +21117,6 @@
    "path": "src/platform/platform_windows.jai",
    "line": 250,
    "via": "token"
-  },
-  {
-   "key": "code-6",
-   "path": "src/platform/windows.jai",
-   "line": 186,
-   "via": "token"
-  },
-  {
-   "key": "code-43",
-   "path": "src/platform/windows.jai",
-   "line": 186,
-   "via": "token"
   }
  ],
  "Windows_Registry:RegCloseKey": [
@@ -21219,18 +21125,6 @@
    "path": "src/platform/platform_windows.jai",
    "line": 272,
    "via": "token"
-  },
-  {
-   "key": "code-247",
-   "path": "config.jai",
-   "line": 30,
-   "via": "token"
-  },
-  {
-   "key": "code-300",
-   "path": "spellcheck.jai",
-   "line": 706,
-   "via": "token"
   }
  ],
  "Windows_Registry:RegGetValueA": [
@@ -21238,58 +21132,6 @@
    "key": "code-72",
    "path": "src/platform/platform_windows.jai",
    "line": 23,
-   "via": "token"
-  },
-  {
-   "key": "code-138",
-   "path": "modules/forbear/module.jai",
-   "line": 610,
-   "via": "token"
-  },
-  {
-   "key": "code-6",
-   "path": "src/platform/windows.jai",
-   "line": 186,
-   "via": "token"
-  }
- ],
- "Windows_Registry:RegOpenKeyExA": [
-  {
-   "key": "code-247",
-   "path": "config.jai",
-   "line": 25,
-   "via": "token"
-  },
-  {
-   "key": "code-301",
-   "path": "config.jai",
-   "line": 25,
-   "via": "token"
-  },
-  {
-   "key": "code-23",
-   "path": "config.jai",
-   "line": 25,
-   "via": "token"
-  }
- ],
- "Windows_Registry:RegQueryValueExA": [
-  {
-   "key": "code-247",
-   "path": "config.jai",
-   "line": 231,
-   "via": "token"
-  },
-  {
-   "key": "code-300",
-   "path": "spellcheck.jai",
-   "line": 775,
-   "via": "token"
-  },
-  {
-   "key": "code-23",
-   "path": "config.jai",
-   "line": 231,
    "via": "token"
   }
  ],
@@ -21625,6 +21467,14 @@
    "via": "token"
   }
  ],
+ "executable_formats:apply_relocations": [
+  {
+   "key": "code-444",
+   "path": "jai/stuff.jai",
+   "line": 697,
+   "via": "token"
+  }
+ ],
  "executable_formats:get_binding": [
   {
    "key": "code-351",
@@ -21634,6 +21484,12 @@
   }
  ],
  "executable_formats:get_section_data": [
+  {
+   "key": "code-444",
+   "path": "jai/stuff.jai",
+   "line": 696,
+   "via": "token"
+  },
   {
    "key": "code-288",
    "path": "boot/main.jai",
@@ -21717,6 +21573,12 @@
    "via": "token"
   },
   {
+   "key": "code-444",
+   "path": "jai/pageview.jai",
+   "line": 8918,
+   "via": "token"
+  },
+  {
    "key": "code-132",
    "path": "src/shared/base_hash.jai",
    "line": 25,
@@ -21731,6 +21593,12 @@
    "via": "token"
   },
   {
+   "key": "code-444",
+   "path": "jai/pageview.jai",
+   "line": 8914,
+   "via": "token"
+  },
+  {
    "key": "code-132",
    "path": "src/shared/base_hash.jai",
    "line": 19,
@@ -21742,6 +21610,12 @@
    "key": "code-158",
    "path": "service/digest.jai",
    "line": 59,
+   "via": "token"
+  },
+  {
+   "key": "code-444",
+   "path": "jai/pageview.jai",
+   "line": 8927,
    "via": "token"
   },
   {
@@ -21779,15 +21653,15 @@
    "via": "token"
   },
   {
-   "key": "code-132",
-   "path": "src/shared/base_hash.jai",
-   "line": 9,
+   "key": "code-444",
+   "path": "jai/pageview.jai",
+   "line": 8929,
    "via": "token"
   },
   {
-   "key": "code-294",
-   "path": "code/string.jai",
-   "line": 34,
+   "key": "code-132",
+   "path": "src/shared/base_hash.jai",
+   "line": 9,
    "via": "token"
   }
  ],
@@ -21796,6 +21670,12 @@
    "key": "code-158",
    "path": "service/digest.jai",
    "line": 17,
+   "via": "token"
+  },
+  {
+   "key": "code-444",
+   "path": "jai/pageview.jai",
+   "line": 8910,
    "via": "token"
   },
   {
@@ -21813,15 +21693,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-433",
-   "path": "main.jai",
-   "line": 145,
-   "via": "compiler"
-  },
-  {
    "key": "code-149",
    "path": "module.jai",
    "line": 155,
+   "via": "compiler"
+  },
+  {
+   "key": "code-147",
+   "path": "module.jai",
+   "line": 29,
    "via": "compiler"
   }
  ],
@@ -21853,15 +21733,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-255",
-   "path": "language.jai",
-   "line": 362,
-   "via": "compiler"
-  },
-  {
    "key": "code-427",
    "path": "Walloc.jai",
    "line": 18,
+   "via": "compiler"
+  },
+  {
+   "key": "code-352",
+   "path": "examples/main.jai",
+   "line": 34,
    "via": "compiler"
   }
  ],
@@ -21893,16 +21773,16 @@
    "via": "compiler"
   },
   {
-   "key": "code-314",
-   "path": "source/common/arena.jai",
-   "line": 203,
-   "via": "token"
+   "key": "code-449",
+   "path": "modules/unotest.jai",
+   "line": 166,
+   "via": "compiler"
   },
   {
-   "key": "code-275",
-   "path": "modules/unotest.jai",
+   "key": "code-450",
+   "path": "unotest.jai",
    "line": 185,
-   "via": "token"
+   "via": "compiler"
   }
  ],
  "prelude:Array_View_64": [
@@ -22103,12 +21983,6 @@
  ],
  "prelude:Source_Code_Location": [
   {
-   "key": "code-151",
-   "path": "app/tests/crt_test.jai",
-   "line": 18,
-   "via": "compiler"
-  },
-  {
    "key": "code-108",
    "path": "tests/run.jai",
    "line": 18,
@@ -22118,6 +21992,12 @@
    "key": "code-353",
    "path": "tests/test.jai",
    "line": 1365,
+   "via": "compiler"
+  },
+  {
+   "key": "code-131",
+   "path": "tests.jai",
+   "line": 88,
    "via": "compiler"
   }
  ],
@@ -22149,15 +22029,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-255",
-   "path": "language.jai",
-   "line": 442,
-   "via": "compiler"
-  },
-  {
    "key": "code-176",
    "path": "examples/25/25.2_stack_trace.jai",
    "line": 3,
+   "via": "compiler"
+  },
+  {
+   "key": "code-271",
+   "path": "src/modules/Runtime_Support.jai",
+   "line": 339,
    "via": "compiler"
   }
  ],
@@ -22249,15 +22129,15 @@
    "via": "compiler"
   },
   {
-   "key": "code-263",
-   "path": "day02/part1.jai",
-   "line": 22,
-   "via": "compiler"
-  },
-  {
    "key": "code-405",
    "path": "jai/modules/jaison/typed.jai",
    "line": 189,
+   "via": "compiler"
+  },
+  {
+   "key": "code-370",
+   "path": "wrapper.jai",
+   "line": 554,
    "via": "compiler"
   }
  ],
@@ -22363,12 +22243,6 @@
  ],
  "prelude:Type_Info_Struct": [
   {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 204,
-   "via": "compiler"
-  },
-  {
    "key": "code-101",
    "path": "stb_c_lexer/macos.jai",
    "line": 130,
@@ -22379,15 +22253,15 @@
    "path": "module.jai",
    "line": 236,
    "via": "compiler"
+  },
+  {
+   "key": "code-272",
+   "path": "code/archive/jai_alignment_bug_report/main.jai",
+   "line": 11,
+   "via": "compiler"
   }
  ],
  "prelude:Type_Info_Struct_Member": [
-  {
-   "key": "code-151",
-   "path": "native/src/render/crt_looks.jai",
-   "line": 204,
-   "via": "compiler"
-  },
   {
    "key": "code-101",
    "path": "stb_c_lexer/macos.jai",
@@ -22398,6 +22272,12 @@
    "key": "code-335",
    "path": "module.jai",
    "line": 229,
+   "via": "compiler"
+  },
+  {
+   "key": "code-405",
+   "path": "jai/modules/jaison/module.jai",
+   "line": 71,
    "via": "compiler"
   }
  ],
