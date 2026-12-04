@@ -191,13 +191,8 @@ Target_Proc :: struct {
             continue;
         }
 
-        if info.procedure_flags & .IS_ELSEWHERE {
+        if info.procedure_flags & .ELSEWHERE {
             print("SKIP % foreign\n", name);
-            continue;
-        }
-
-        if info.procedure_flags & .IS_COMPILE_TIME_ONLY {
-            print("SKIP % compile-time only\n", name);
             continue;
         }
 
