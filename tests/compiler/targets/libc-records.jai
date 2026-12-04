@@ -16,7 +16,7 @@ main :: () {
     directory: stat_t;
 
     print("directory % %\n", stat(".", *directory), S_ISDIR(directory.st_mode));
-    print("dated %\n", file.st_mtime.tv_sec > 1_000_000_000);
+    print("dated %\n", file.st_mtim.tv_sec > 1_000_000_000);
 
     listed := false;
     visit :: (info: *File_Visit_Info, listed: *bool) {
