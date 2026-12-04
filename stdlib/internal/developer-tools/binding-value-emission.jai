@@ -175,6 +175,13 @@ emit_integer_bits :: (builder: *String_Builder, value: u64, bytes: s64, signed: 
     } else cpp_unsigned(builder, bits, hexadecimal);
 }
 
+// Returns whether `type`, once typedefs are looked through, is a pointer to a one-byte character.
+binding_char_pointer :: (type: *CType) -> bool {
+    pointee := strip_type(type.pointer_to, typedefs = true);
+
+    return pointee != null && pointee.pointer_to == null && (pointee.number_flags & .CHAR) != 0 && pointee.size == 1;
+}
+
 jai_literal_fragment :: (builder: *String_Builder, literal: *Literal, target: *CType, scope: *Declaration, hexadecimal: bool, enum_printed: *bool) -> bool { // jailint: allow(cognitive_complexity)
     if !literal return false;
     if !BE_Traversal.enter(.LITERAL, literal) return false;
@@ -250,6 +257,14 @@ jai_literal_fragment :: (builder: *String_Builder, literal: *Literal, target: *C
 
     if target {
         if base && base.pointer_to {
+            // A string literal for a `const char *`: the literal's zero-terminated bytes.
+            if literal.literal_kind == .STRING && binding_char_pointer(base) {
+                emit_model_quoted(builder, literal.string_value);
+                append(builder, ".data");
+
+                return !builder.failed;
+            }
+
             if literal.literal_kind != .NULL return false;
         } else if base && (base.number_flags || binding_wide_integer_type(base)) {
             if !numeric && literal.literal_kind != .ENUM {
