@@ -11,7 +11,7 @@ Steps, each on what the previous one left:
    repeats are left out.
 3. Hash each section's claim set. A section is written again only when its hash differs from the one in
    `state.json` (or with `--force`).
-4. Ask the model (the extractor's Codex helper, at most two calls at once) to write the section from its claims
+4. Ask Haiku (through the `claude` client, at most two calls at once) to write the section from its claims
    alone, following `prompt.md`.
 5. Check the answer (`check.py`). A section that fails is asked again with the problems listed, up to
    `--attempts` times; one that still fails keeps its old page and its old hash, so the next run tries it again.
@@ -257,13 +257,15 @@ def main() -> int:
     claims_dir = args.claims or args.sources / "claims"
     claims = claim_files.load_claims(claims_dir, claim_files.load_dates(args.sources))
     keys = media.catalogue(claims, args.sources, ROOT / "docs/sources")
-    call = None if args.dry_run else model.codex_call(args.sources)
+    call = None if args.dry_run else model.haiku()
     state = run(claims, keys, sections.load_map(), call, load_state(args.state), args.out,
                 only=set(args.only.split(",")) if args.only else None, force=args.force, workers=args.workers,
                 attempts=args.attempts, log=lambda m: print(m, file=sys.stderr, flush=True),
                 save=lambda s: save_state(args.state, s) if call is not None else None)
     if call is not None:
         save_state(args.state, state)
+    if call is not None:
+        print(f"model usage: {json.dumps(call.usage)}", file=sys.stderr)
     print(json.dumps(totals(state), indent=1, sort_keys=True))
     return 1 if totals(state)["failed"] else 0
 
