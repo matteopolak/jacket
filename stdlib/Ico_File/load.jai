@@ -81,7 +81,7 @@ encode_rgba :: (pixels: *u8, width: s32, height: s32) -> string {
         output[3] = input[3];
     }
 
-    return Encode.create_ico_file(width, height, 4, converted);
+    return create_ico_file(width, height, 4, converted);
 }
 
 #scope_file
@@ -93,5 +93,3 @@ Files :: #import "File";
 } else {
     Stb :: #import "stb_image";
 }
-
-Encode :: #import "internal/resource-wire/ico-encode";

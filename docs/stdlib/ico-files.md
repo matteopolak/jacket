@@ -4,7 +4,7 @@
 
 ## Supported image formats
 
-`internal/resource-wire/ico-load.jai` reads the file and picks the decoder. There is no fallback decoder across the target boundary.
+`Ico_File/load.jai` reads the file and picks the decoder. There is no fallback decoder across the target boundary.
 
 - **Native targets** use stb decoding, including native-only formats such as uncompressed TGA.
 - **Wasm** uses `Extensions/Image.decode_image`: PNG, JPEG, QOI, BMP and PNM.
@@ -37,9 +37,9 @@ The ICO wire layout reserves two pixel planes and two mask planes per entry. Pre
 
 ## Changing it
 
-- Keep reusable decoders in `Extensions/Image`. Keep filename acquisition and format bridging private in `ico-load.jai`.
+- Keep reusable decoders in `Extensions/Image`. Keep filename acquisition and format bridging private in `load.jai`.
 - Extend the target's fixture matrix before changing accepted formats.
-- `ico-encode.jai` owns entry layout and `ico-resize.jai` owns filtering. `Image.resize` has different alpha and color semantics and is not a substitute.
+- `Ico_File/encode.jai` owns entry layout and `ico-resize.jai` owns filtering. `Image.resize` has different alpha and color semantics and is not a substitute.
 - Changes to conversion or ownership need native and WASI filename regressions, plus the Image malformed-input and ICO/resize tests.
 
 ### Running the filename regression
