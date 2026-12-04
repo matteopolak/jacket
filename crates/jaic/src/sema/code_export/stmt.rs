@@ -1,7 +1,7 @@
 //! Exporting blocks, statements and switches.
 use std::sync::Arc;
 
-use super::constants::node;
+use super::constants::{decl_flags, node};
 use super::{Exporter, assign_op};
 use crate::builtin_keys::SyntaxKey;
 use crate::records::{FieldRef, RecordTag};
@@ -19,6 +19,11 @@ impl Exporter<'_> {
     fn block_inner(&mut self, stmts: &[ast::Stmt], block_type: i64, span: Span) -> i64 {
         let mut statements = Vec::new();
         let mut members = Vec::new();
+        let imported = if block_type == 2 {
+            std::mem::take(&mut self.imported_members)
+        } else {
+            Vec::new()
+        };
 
         for s in stmts {
             let Some(id) = self.stmt(s) else {
@@ -35,6 +40,15 @@ impl Exporter<'_> {
             }
 
             statements.push(id);
+        }
+
+        // What `using` brings into a struct is a member too, marked as imported.
+        for (name, at) in imported {
+            let mut decl = self.node(RecordTag::CodeDeclaration, node::DECLARATION, at);
+
+            decl.str("name", name.as_str().as_bytes())
+                .int("flags", decl_flags::IS_IMPORTED);
+            members.push(self.add(decl));
         }
 
         let mut rec = self.node(RecordTag::CodeBlock, node::BLOCK, span);
@@ -274,6 +288,24 @@ impl Exporter<'_> {
                     self.r.get_mut(id).unwrap().int("flags", 0x40);
                 }
 
+                // The declarations of the loop's variables, which the typechecked loop names.
+                let variable = |this: &mut Self, name: Sym, at: Span| {
+                    let mut decl = this.node(RecordTag::CodeDeclaration, node::DECLARATION, at);
+
+                    decl.str("name", name.as_str().as_bytes())
+                        .int("flags", decl_flags::IS_ITERATOR);
+                    this.add(decl)
+                };
+                let it_decl = variable(
+                    self,
+                    f.it.map_or_else(|| Sym::intern("it"), |i| i.name),
+                    f.it.map_or(span, |i| i.span),
+                );
+                let index_decl = variable(
+                    self,
+                    f.index.map_or_else(|| Sym::intern("it_index"), |i| i.name),
+                    f.index.map_or(span, |i| i.span),
+                );
                 let pointer = self.opt_expr(f.pointer_if.as_ref());
                 let reverse = self.opt_expr(f.reverse_if.as_ref());
                 let block = self.stmt_block(&f.body);
@@ -286,6 +318,8 @@ impl Exporter<'_> {
                     .ptr("iteration_expression_right", b)
                     .ptr("ident_it", it)
                     .ptr("ident_it_index", index)
+                    .ptr("ident_decl", it_decl)
+                    .ptr("index_decl", index_decl)
                     .ptr("want_pointer_expression", pointer)
                     .ptr("want_reverse_expression", reverse)
                     .ptr("block", block)

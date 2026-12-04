@@ -477,6 +477,7 @@ pub(super) fn export_code_in(
         procedure: None,
         code,
         compound_members: Vec::new(),
+        imported_members: Vec::new(),
         own,
         out: &mut out,
     };

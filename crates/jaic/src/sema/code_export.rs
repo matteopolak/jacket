@@ -88,6 +88,8 @@ pub(super) struct Exporter<'a> {
     /// The name declarations of the compound declaration just exported, for the block's
     /// `members`.
     compound_members: Vec<i64>,
+    /// The names a struct body brings in with `using`, for the body block that is next built.
+    imported_members: Vec<(Sym, Span)>,
     out: &'a mut Typechecked,
 }
 
