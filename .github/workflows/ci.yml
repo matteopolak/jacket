@@ -795,6 +795,27 @@ jobs:
         run: python3 tools/ci/install_pinned.py rust
       - name: Run the plugin tests (builds only jailsp)
         run: just nvim-test -j 2
+  emacs-package:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'emacs-package')
+    # editors/emacs: the ERT tests, including an Eglot session against a debug jailsp
+    # (docs/tools/emacs.md). Ubuntu 24.04 packages Emacs 29.
+    name: Emacs package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install Emacs
+        run: bash tools/ci/apt_install.sh emacs-nox
+      - uses: ./.github/actions/install-tool
+        with: {tool: just}
+      - name: Install the pinned toolchain
+        run: python3 tools/ci/install_pinned.py rust
+      - name: Run the package tests (builds only jailsp)
+        run: just emacs-test -j 2
   grpc-interop:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'grpc-interop')

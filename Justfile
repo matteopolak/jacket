@@ -69,6 +69,13 @@ tools-scripts fix="":
 nvim-test unit="false" jobs=default_jobs:
     {{ py }} tools/dev/dev.py nvim -j {{ jobs }} {{ if unit == "true" { "--unit" } else { "" } }}
 
+# Run the Emacs package's ERT tests (editors/emacs); builds a debug jailsp for the Eglot ones. Fails without Emacs 29.
+[group('test')]
+[arg("unit", long, value="true")]
+[arg("jobs", long, short="j")]
+emacs-test unit="false" jobs=default_jobs:
+    {{ py }} tools/dev/dev.py emacs -j {{ jobs }} {{ if unit == "true" { "--unit" } else { "" } }}
+
 # What CI's format and lint steps run: fmt --check, then lint, over everything, plus the editor checks.
 [group('check')]
 [arg("jobs", long, short="j")]

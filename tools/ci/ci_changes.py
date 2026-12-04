@@ -48,6 +48,7 @@ JOBS = {
     "doc-site-assets": "site-assets",
     "tools-scripts": "tools-scripts",
     "neovim-plugin": "code",
+    "emacs-package": "code",
     "stdlib-runtime": "code",
     "images-ui-intel": None,
     "image-conformance": None,

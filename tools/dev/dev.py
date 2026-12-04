@@ -11,6 +11,7 @@
     python3 tools/dev/dev.py precommit
     python3 tools/dev/dev.py hooks
     python3 tools/dev/dev.py nvim [--unit] [-j N]
+    python3 tools/dev/dev.py emacs [--unit] [-j N]
     python3 tools/dev/dev.py vscode-try [--debug] [-j N] [folder]
     python3 tools/dev/dev.py test [--suite cargo|tools|all] [-p CRATE] [-j N] [filter...]
 
@@ -472,6 +473,34 @@ def cmd_nvim(args) -> int:
     print("+ nvim -n --headless --clean -u tests/minimal_init.lua -c 'luafile tests/run.lua'", file=sys.stderr, flush=True)
     return subprocess.run([nvim, "-n", "--headless", "--clean", "-u", "tests/minimal_init.lua", "-c", "luafile tests/run.lua"],
                           cwd=ROOT / "editors" / "nvim", env=env).returncode
+
+
+def cmd_emacs(args) -> int:
+    """Run the Emacs package's ERT tests (needs emacs >= 29, else fails); --unit leaves out the jailsp ones."""
+    emacs = shutil.which("emacs")
+    if emacs is None:
+        print("emacs not found: the Emacs package tests need Emacs 29 or newer. Install it "
+              "(`brew install --cask emacs-app`, or `apt install emacs-nox`) and put it on PATH.", file=sys.stderr)
+        return 1
+    version = subprocess.run([emacs, "--batch", "--eval", "(princ emacs-version)"], capture_output=True, text=True).stdout.strip()
+    found = re.match(r"(\d+)\.(\d+)", version)
+    if found is None or int(found.group(1)) < 29:
+        print(f"Emacs {version or '?'} is not Emacs 29 or newer, which the Emacs package tests need (Eglot ships with 29).", file=sys.stderr)
+        return 1
+    env = {k: v for k, v in os.environ.items() if k != "JAILSP"}
+    package = ROOT / "editors" / "emacs"
+    suites = ["jai-mode-tests.el"]
+    if not args.unit:
+        if cargo_build(["-p", "jai-language-server"], args.jobs):
+            return 1
+        env["JAILSP"] = str(cargo_binary("jailsp"))
+        suites.append("jai-eglot-tests.el")
+    for suite in suites:
+        command = [emacs, "--batch", "-Q", "-L", str(package), "-l", str(package / "tests" / suite), "-f", "ert-run-tests-batch-and-exit"]
+        print("+ " + " ".join(command), file=sys.stderr, flush=True)
+        if subprocess.run(command, cwd=package, env=env).returncode:
+            return 1
+    return 0
 
 
 def vscode_settings(bin_dir: Path, formatter: Path, platform: str) -> dict:
@@ -999,7 +1028,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     for name, fn in (("build", cmd_build), ("docs", cmd_docs), ("run-example", cmd_run_example), ("fmt", cmd_fmt), ("lint", cmd_lint), ("editor", cmd_editor), ("site-assets", cmd_site_assets), ("tools-scripts", cmd_tools_scripts),
-                     ("nvim", cmd_nvim), ("vscode-try", cmd_vscode_try), ("test", cmd_test),
+                     ("nvim", cmd_nvim), ("emacs", cmd_emacs), ("vscode-try", cmd_vscode_try), ("test", cmd_test),
                      ("repo-checks", cmd_repo_checks), ("precommit", cmd_precommit), ("hooks", cmd_hooks)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
