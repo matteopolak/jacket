@@ -117,7 +117,12 @@ binding_append_token_cast :: (builder: *String_Builder, tokens: [] CXToken, star
 
     defer free_buffers(*fragment);
     underlying := strip_type(type, typedefs = true, enums = true);
-    truncate := !stars && !function_pointer && underlying && underlying.number_flags != 0 && !(underlying.number_flags & .FLOAT) && index + 1 < tokens.count && (is_token(tokens[index + 1], "-") || is_token(tokens[index + 1], "~"));
+    // The operand is `-` or `~` after any opening parentheses: `(unsigned) (-1)` keeps the low bits of -1.
+    operand := index + 1;
+
+    while operand < tokens.count && is_token(tokens[operand], "(") operand += 1;
+
+    truncate := !stars && !function_pointer && underlying && underlying.number_flags != 0 && !(underlying.number_flags & .FLOAT) && operand < tokens.count && (is_token(tokens[operand], "-") || is_token(tokens[operand], "~"));
 
     append(*fragment, ifx truncate then "cast,trunc(" else "cast(");
 

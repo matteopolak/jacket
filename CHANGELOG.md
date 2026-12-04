@@ -89,6 +89,7 @@ Fuzzing and parser fixes.
 - `Bindings_Generator` binds a flexible array member as a zero-length array instead of a pointer.
 - `Bindings_Generator` gives every over-aligned member of a packed record the record's alignment.
 - `Bindings_Generator` no longer asserts the layout of a record through an unnamed record that holds it.
+- `Bindings_Generator` keeps the low bits of a negative constant cast to an unsigned type inside parentheses.
 - `Bindings_Generator` accepts warnings from headers read through `-include`.
 - `Bindings_Generator` binds a macro it reads only by value as an untyped integer when it fits, such as `SDL_WINDOWPOS_CENTERED`.
 - `Bindings_Generator` has `c_enum_integers`: C enums become their integer type with untyped constants, so flags work as in C.
