@@ -172,11 +172,12 @@ pub(crate) fn analyze(
                     scope = *kind;
                 }
 
+                let api_export = exports_api && scope == jaic::ast::ScopeKind::Export;
                 let judged = match &stmt.kind {
                     S::Decl(decl) => match decl.names.as_slice() {
                         [name]
                             if library.is_none_or(|l| l.judged.contains(&file))
-                                && !(exports_api && scope == jaic::ast::ScopeKind::Export)
+                                && !api_export
                                 && !runs_at_compile_time(stmt)
                                 && !super::unused_private_declaration::read_from_outside(
                                     decl,
