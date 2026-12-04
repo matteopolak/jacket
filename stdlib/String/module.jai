@@ -1,3 +1,5 @@
+#load "string.jai";
+
 starts_with :: begins_with;
 decomp_filename :: path_decomp;
 path_basename :: basename;
@@ -8,6 +10,3 @@ Basic :: #import "Basic";
 
 #scope_module
 using Basic;
-
-#scope_file
-#load "string.jai";
