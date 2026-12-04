@@ -263,7 +263,7 @@ directory_identity :: (path: string) -> ABI.File_Identity, bool {
     if handle == W.INVALID_HANDLE_VALUE return .{}, false;
 
     identity: ABI.File_Identity;
-    success := W.GetFileInformationByHandleEx(handle, W.FileIdInfo, *identity, size_of(ABI.File_Identity)) != 0;
+    success := W.GetFileInformationByHandleEx(handle, .FileIdInfo, *identity, size_of(ABI.File_Identity)) != 0;
 
     if W.CloseHandle(handle) == 0 success = false;
 

@@ -103,7 +103,7 @@ launch :: (child: *Child, arguments: [] string, working_directory := "", capture
 
         limits: W.JOBOBJECT_EXTENDED_LIMIT_INFORMATION;
         limits.BasicLimitInformation.LimitFlags = 0x2000;
-        if W.SetInformationJobObject(result.job_handle, W.JobObjectExtendedLimitInformation, *limits, cast(u32) size_of(type_of(limits))) == 0 return false;
+        if W.SetInformationJobObject(result.job_handle, .ExtendedLimitInformation, *limits, cast(u32) size_of(type_of(limits))) == 0 return false;
     }
 
     process: W.PROCESS_INFORMATION;

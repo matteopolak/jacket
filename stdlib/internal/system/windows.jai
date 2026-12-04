@@ -128,7 +128,7 @@ read_cpu_counter :: inline () -> u64 {
 
 get_number_of_processors :: ($type: Processor_Query_Type = .PERFORMANCE_LOGICAL) -> count: s32 {
     bytes: u32;
-    queried := W.GetLogicalProcessorInformationEx(W.RelationProcessorCore, null, *bytes);
+    queried := W.GetLogicalProcessorInformationEx(.RelationProcessorCore, null, *bytes);
 
     assert(queried != 0 || W.GetLastError() == ERROR_INSUFFICIENT_BUFFER, "processor topology query failed");
 
@@ -137,7 +137,7 @@ get_number_of_processors :: ($type: Processor_Query_Type = .PERFORMANCE_LOGICAL)
 
         defer free(memory);
         supplied := bytes;
-        if W.GetLogicalProcessorInformationEx(W.RelationProcessorCore, cast(*W.SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX) memory, *supplied) == 0 {
+        if W.GetLogicalProcessorInformationEx(.RelationProcessorCore, cast(*W.SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX) memory, *supplied) == 0 {
             assert(W.GetLastError() == ERROR_INSUFFICIENT_BUFFER && supplied > bytes, "processor topology query failed");
             bytes = supplied;
             continue;
@@ -156,7 +156,7 @@ get_number_of_processors :: ($type: Processor_Query_Type = .PERFORMANCE_LOGICAL)
             record_size := cast(s64) entry.Size;
 
             assert(record_size >= 32 && record_size <= cast(s64) supplied - offset, "invalid processor topology record");
-            assert(entry.Relationship == W.RelationProcessorCore, "unexpected processor relationship");
+            assert(entry.Relationship == .RelationProcessorCore, "unexpected processor relationship");
             groups := cast(s64) entry.Processor.GroupCount;
 
             assert(groups > 0 && groups <= (record_size - 32) / size_of(W.GROUP_AFFINITY), "invalid processor affinity count");

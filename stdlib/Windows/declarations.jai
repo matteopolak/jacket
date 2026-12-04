@@ -17992,9 +17992,12 @@ CCHAR :: u8;
 LCID :: u32;
 PLCID :: PDWORD;
 LANGID :: u16;
-COMPARTMENT_ID :: u32;
-UNSPECIFIED_COMPARTMENT_ID :: 0;
-DEFAULT_COMPARTMENT_ID :: 1;
+
+using COMPARTMENT_ID :: enum u32 {
+    UNSPECIFIED_COMPARTMENT_ID :: cast(u32) (0);
+    DEFAULT_COMPARTMENT_ID :: cast(u32) (1);
+}
+
 PCOMPARTMENT_ID :: *COMPARTMENT_ID;
 
 _FLOAT128 :: struct {
@@ -18631,18 +18634,21 @@ _SID :: struct {
 
 SID :: _SID;
 PISID :: *_SID;
-_SID_NAME_USE :: u32;
-SidTypeUser :: 1;
-SidTypeGroup :: 2;
-SidTypeDomain :: 3;
-SidTypeAlias :: 4;
-SidTypeWellKnownGroup :: 5;
-SidTypeDeletedAccount :: 6;
-SidTypeInvalid :: 7;
-SidTypeUnknown :: 8;
-SidTypeComputer :: 9;
-SidTypeLabel :: 10;
-SidTypeLogonSession :: 11;
+
+using _SID_NAME_USE :: enum u32 {
+    SidTypeUser :: cast(u32) (1);
+    SidTypeGroup :: cast(u32) (2);
+    SidTypeDomain :: cast(u32) (3);
+    SidTypeAlias :: cast(u32) (4);
+    SidTypeWellKnownGroup :: cast(u32) (5);
+    SidTypeDeletedAccount :: cast(u32) (6);
+    SidTypeInvalid :: cast(u32) (7);
+    SidTypeUnknown :: cast(u32) (8);
+    SidTypeComputer :: cast(u32) (9);
+    SidTypeLabel :: cast(u32) (10);
+    SidTypeLogonSession :: cast(u32) (11);
+}
+
 SID_NAME_USE :: _SID_NAME_USE;
 PSID_NAME_USE :: *_SID_NAME_USE;
 
@@ -18674,129 +18680,131 @@ _ATTRIBUTES_AND_SID :: struct {
 
 ATTRIBUTES_AND_SID :: _ATTRIBUTES_AND_SID;
 PATTRIBUTES_AND_SID :: *_ATTRIBUTES_AND_SID;
-WELL_KNOWN_SID_TYPE :: u32;
-WinNullSid :: 0;
-WinWorldSid :: 1;
-WinLocalSid :: 2;
-WinCreatorOwnerSid :: 3;
-WinCreatorGroupSid :: 4;
-WinCreatorOwnerServerSid :: 5;
-WinCreatorGroupServerSid :: 6;
-WinNtAuthoritySid :: 7;
-WinDialupSid :: 8;
-WinNetworkSid :: 9;
-WinBatchSid :: 10;
-WinInteractiveSid :: 11;
-WinServiceSid :: 12;
-WinAnonymousSid :: 13;
-WinProxySid :: 14;
-WinEnterpriseControllersSid :: 15;
-WinSelfSid :: 16;
-WinAuthenticatedUserSid :: 17;
-WinRestrictedCodeSid :: 18;
-WinTerminalServerSid :: 19;
-WinRemoteLogonIdSid :: 20;
-WinLogonIdsSid :: 21;
-WinLocalSystemSid :: 22;
-WinLocalServiceSid :: 23;
-WinNetworkServiceSid :: 24;
-WinBuiltinDomainSid :: 25;
-WinBuiltinAdministratorsSid :: 26;
-WinBuiltinUsersSid :: 27;
-WinBuiltinGuestsSid :: 28;
-WinBuiltinPowerUsersSid :: 29;
-WinBuiltinAccountOperatorsSid :: 30;
-WinBuiltinSystemOperatorsSid :: 31;
-WinBuiltinPrintOperatorsSid :: 32;
-WinBuiltinBackupOperatorsSid :: 33;
-WinBuiltinReplicatorSid :: 34;
-WinBuiltinPreWindows2000CompatibleAccessSid :: 35;
-WinBuiltinRemoteDesktopUsersSid :: 36;
-WinBuiltinNetworkConfigurationOperatorsSid :: 37;
-WinAccountAdministratorSid :: 38;
-WinAccountGuestSid :: 39;
-WinAccountKrbtgtSid :: 40;
-WinAccountDomainAdminsSid :: 41;
-WinAccountDomainUsersSid :: 42;
-WinAccountDomainGuestsSid :: 43;
-WinAccountComputersSid :: 44;
-WinAccountControllersSid :: 45;
-WinAccountCertAdminsSid :: 46;
-WinAccountSchemaAdminsSid :: 47;
-WinAccountEnterpriseAdminsSid :: 48;
-WinAccountPolicyAdminsSid :: 49;
-WinAccountRasAndIasServersSid :: 50;
-WinNTLMAuthenticationSid :: 51;
-WinDigestAuthenticationSid :: 52;
-WinSChannelAuthenticationSid :: 53;
-WinThisOrganizationSid :: 54;
-WinOtherOrganizationSid :: 55;
-WinBuiltinIncomingForestTrustBuildersSid :: 56;
-WinBuiltinPerfMonitoringUsersSid :: 57;
-WinBuiltinPerfLoggingUsersSid :: 58;
-WinBuiltinAuthorizationAccessSid :: 59;
-WinBuiltinTerminalServerLicenseServersSid :: 60;
-WinBuiltinDCOMUsersSid :: 61;
-WinBuiltinIUsersSid :: 62;
-WinIUserSid :: 63;
-WinBuiltinCryptoOperatorsSid :: 64;
-WinUntrustedLabelSid :: 65;
-WinLowLabelSid :: 66;
-WinMediumLabelSid :: 67;
-WinHighLabelSid :: 68;
-WinSystemLabelSid :: 69;
-WinWriteRestrictedCodeSid :: 70;
-WinCreatorOwnerRightsSid :: 71;
-WinCacheablePrincipalsGroupSid :: 72;
-WinNonCacheablePrincipalsGroupSid :: 73;
-WinEnterpriseReadonlyControllersSid :: 74;
-WinAccountReadonlyControllersSid :: 75;
-WinBuiltinEventLogReadersGroup :: 76;
-WinNewEnterpriseReadonlyControllersSid :: 77;
-WinBuiltinCertSvcDComAccessGroup :: 78;
-WinMediumPlusLabelSid :: 79;
-WinLocalLogonSid :: 80;
-WinConsoleLogonSid :: 81;
-WinThisOrganizationCertificateSid :: 82;
-WinApplicationPackageAuthoritySid :: 83;
-WinBuiltinAnyPackageSid :: 84;
-WinCapabilityInternetClientSid :: 85;
-WinCapabilityInternetClientServerSid :: 86;
-WinCapabilityPrivateNetworkClientServerSid :: 87;
-WinCapabilityPicturesLibrarySid :: 88;
-WinCapabilityVideosLibrarySid :: 89;
-WinCapabilityMusicLibrarySid :: 90;
-WinCapabilityDocumentsLibrarySid :: 91;
-WinCapabilitySharedUserCertificatesSid :: 92;
-WinCapabilityEnterpriseAuthenticationSid :: 93;
-WinCapabilityRemovableStorageSid :: 94;
-WinBuiltinRDSRemoteAccessServersSid :: 95;
-WinBuiltinRDSEndpointServersSid :: 96;
-WinBuiltinRDSManagementServersSid :: 97;
-WinUserModeDriversSid :: 98;
-WinBuiltinHyperVAdminsSid :: 99;
-WinAccountCloneableControllersSid :: 100;
-WinBuiltinAccessControlAssistanceOperatorsSid :: 101;
-WinBuiltinRemoteManagementUsersSid :: 102;
-WinAuthenticationAuthorityAssertedSid :: 103;
-WinAuthenticationServiceAssertedSid :: 104;
-WinLocalAccountSid :: 105;
-WinLocalAccountAndAdministratorSid :: 106;
-WinAccountProtectedUsersSid :: 107;
-WinCapabilityAppointmentsSid :: 108;
-WinCapabilityContactsSid :: 109;
-WinAccountDefaultSystemManagedSid :: 110;
-WinBuiltinDefaultSystemManagedGroupSid :: 111;
-WinBuiltinStorageReplicaAdminsSid :: 112;
-WinAccountKeyAdminsSid :: 113;
-WinAccountEnterpriseKeyAdminsSid :: 114;
-WinAuthenticationKeyTrustSid :: 115;
-WinAuthenticationKeyPropertyMFASid :: 116;
-WinAuthenticationKeyPropertyAttestationSid :: 117;
-WinAuthenticationFreshKeyAuthSid :: 118;
-WinBuiltinDeviceOwnersSid :: 119;
-WinBuiltinUserModeHardwareOperatorsSid :: 120;
-WinBuiltinOpenSSHUsersSid :: 121;
+
+using WELL_KNOWN_SID_TYPE :: enum u32 {
+    WinNullSid :: cast(u32) (0);
+    WinWorldSid :: cast(u32) (1);
+    WinLocalSid :: cast(u32) (2);
+    WinCreatorOwnerSid :: cast(u32) (3);
+    WinCreatorGroupSid :: cast(u32) (4);
+    WinCreatorOwnerServerSid :: cast(u32) (5);
+    WinCreatorGroupServerSid :: cast(u32) (6);
+    WinNtAuthoritySid :: cast(u32) (7);
+    WinDialupSid :: cast(u32) (8);
+    WinNetworkSid :: cast(u32) (9);
+    WinBatchSid :: cast(u32) (10);
+    WinInteractiveSid :: cast(u32) (11);
+    WinServiceSid :: cast(u32) (12);
+    WinAnonymousSid :: cast(u32) (13);
+    WinProxySid :: cast(u32) (14);
+    WinEnterpriseControllersSid :: cast(u32) (15);
+    WinSelfSid :: cast(u32) (16);
+    WinAuthenticatedUserSid :: cast(u32) (17);
+    WinRestrictedCodeSid :: cast(u32) (18);
+    WinTerminalServerSid :: cast(u32) (19);
+    WinRemoteLogonIdSid :: cast(u32) (20);
+    WinLogonIdsSid :: cast(u32) (21);
+    WinLocalSystemSid :: cast(u32) (22);
+    WinLocalServiceSid :: cast(u32) (23);
+    WinNetworkServiceSid :: cast(u32) (24);
+    WinBuiltinDomainSid :: cast(u32) (25);
+    WinBuiltinAdministratorsSid :: cast(u32) (26);
+    WinBuiltinUsersSid :: cast(u32) (27);
+    WinBuiltinGuestsSid :: cast(u32) (28);
+    WinBuiltinPowerUsersSid :: cast(u32) (29);
+    WinBuiltinAccountOperatorsSid :: cast(u32) (30);
+    WinBuiltinSystemOperatorsSid :: cast(u32) (31);
+    WinBuiltinPrintOperatorsSid :: cast(u32) (32);
+    WinBuiltinBackupOperatorsSid :: cast(u32) (33);
+    WinBuiltinReplicatorSid :: cast(u32) (34);
+    WinBuiltinPreWindows2000CompatibleAccessSid :: cast(u32) (35);
+    WinBuiltinRemoteDesktopUsersSid :: cast(u32) (36);
+    WinBuiltinNetworkConfigurationOperatorsSid :: cast(u32) (37);
+    WinAccountAdministratorSid :: cast(u32) (38);
+    WinAccountGuestSid :: cast(u32) (39);
+    WinAccountKrbtgtSid :: cast(u32) (40);
+    WinAccountDomainAdminsSid :: cast(u32) (41);
+    WinAccountDomainUsersSid :: cast(u32) (42);
+    WinAccountDomainGuestsSid :: cast(u32) (43);
+    WinAccountComputersSid :: cast(u32) (44);
+    WinAccountControllersSid :: cast(u32) (45);
+    WinAccountCertAdminsSid :: cast(u32) (46);
+    WinAccountSchemaAdminsSid :: cast(u32) (47);
+    WinAccountEnterpriseAdminsSid :: cast(u32) (48);
+    WinAccountPolicyAdminsSid :: cast(u32) (49);
+    WinAccountRasAndIasServersSid :: cast(u32) (50);
+    WinNTLMAuthenticationSid :: cast(u32) (51);
+    WinDigestAuthenticationSid :: cast(u32) (52);
+    WinSChannelAuthenticationSid :: cast(u32) (53);
+    WinThisOrganizationSid :: cast(u32) (54);
+    WinOtherOrganizationSid :: cast(u32) (55);
+    WinBuiltinIncomingForestTrustBuildersSid :: cast(u32) (56);
+    WinBuiltinPerfMonitoringUsersSid :: cast(u32) (57);
+    WinBuiltinPerfLoggingUsersSid :: cast(u32) (58);
+    WinBuiltinAuthorizationAccessSid :: cast(u32) (59);
+    WinBuiltinTerminalServerLicenseServersSid :: cast(u32) (60);
+    WinBuiltinDCOMUsersSid :: cast(u32) (61);
+    WinBuiltinIUsersSid :: cast(u32) (62);
+    WinIUserSid :: cast(u32) (63);
+    WinBuiltinCryptoOperatorsSid :: cast(u32) (64);
+    WinUntrustedLabelSid :: cast(u32) (65);
+    WinLowLabelSid :: cast(u32) (66);
+    WinMediumLabelSid :: cast(u32) (67);
+    WinHighLabelSid :: cast(u32) (68);
+    WinSystemLabelSid :: cast(u32) (69);
+    WinWriteRestrictedCodeSid :: cast(u32) (70);
+    WinCreatorOwnerRightsSid :: cast(u32) (71);
+    WinCacheablePrincipalsGroupSid :: cast(u32) (72);
+    WinNonCacheablePrincipalsGroupSid :: cast(u32) (73);
+    WinEnterpriseReadonlyControllersSid :: cast(u32) (74);
+    WinAccountReadonlyControllersSid :: cast(u32) (75);
+    WinBuiltinEventLogReadersGroup :: cast(u32) (76);
+    WinNewEnterpriseReadonlyControllersSid :: cast(u32) (77);
+    WinBuiltinCertSvcDComAccessGroup :: cast(u32) (78);
+    WinMediumPlusLabelSid :: cast(u32) (79);
+    WinLocalLogonSid :: cast(u32) (80);
+    WinConsoleLogonSid :: cast(u32) (81);
+    WinThisOrganizationCertificateSid :: cast(u32) (82);
+    WinApplicationPackageAuthoritySid :: cast(u32) (83);
+    WinBuiltinAnyPackageSid :: cast(u32) (84);
+    WinCapabilityInternetClientSid :: cast(u32) (85);
+    WinCapabilityInternetClientServerSid :: cast(u32) (86);
+    WinCapabilityPrivateNetworkClientServerSid :: cast(u32) (87);
+    WinCapabilityPicturesLibrarySid :: cast(u32) (88);
+    WinCapabilityVideosLibrarySid :: cast(u32) (89);
+    WinCapabilityMusicLibrarySid :: cast(u32) (90);
+    WinCapabilityDocumentsLibrarySid :: cast(u32) (91);
+    WinCapabilitySharedUserCertificatesSid :: cast(u32) (92);
+    WinCapabilityEnterpriseAuthenticationSid :: cast(u32) (93);
+    WinCapabilityRemovableStorageSid :: cast(u32) (94);
+    WinBuiltinRDSRemoteAccessServersSid :: cast(u32) (95);
+    WinBuiltinRDSEndpointServersSid :: cast(u32) (96);
+    WinBuiltinRDSManagementServersSid :: cast(u32) (97);
+    WinUserModeDriversSid :: cast(u32) (98);
+    WinBuiltinHyperVAdminsSid :: cast(u32) (99);
+    WinAccountCloneableControllersSid :: cast(u32) (100);
+    WinBuiltinAccessControlAssistanceOperatorsSid :: cast(u32) (101);
+    WinBuiltinRemoteManagementUsersSid :: cast(u32) (102);
+    WinAuthenticationAuthorityAssertedSid :: cast(u32) (103);
+    WinAuthenticationServiceAssertedSid :: cast(u32) (104);
+    WinLocalAccountSid :: cast(u32) (105);
+    WinLocalAccountAndAdministratorSid :: cast(u32) (106);
+    WinAccountProtectedUsersSid :: cast(u32) (107);
+    WinCapabilityAppointmentsSid :: cast(u32) (108);
+    WinCapabilityContactsSid :: cast(u32) (109);
+    WinAccountDefaultSystemManagedSid :: cast(u32) (110);
+    WinBuiltinDefaultSystemManagedGroupSid :: cast(u32) (111);
+    WinBuiltinStorageReplicaAdminsSid :: cast(u32) (112);
+    WinAccountKeyAdminsSid :: cast(u32) (113);
+    WinAccountEnterpriseKeyAdminsSid :: cast(u32) (114);
+    WinAuthenticationKeyTrustSid :: cast(u32) (115);
+    WinAuthenticationKeyPropertyMFASid :: cast(u32) (116);
+    WinAuthenticationKeyPropertyAttestationSid :: cast(u32) (117);
+    WinAuthenticationFreshKeyAuthSid :: cast(u32) (118);
+    WinBuiltinDeviceOwnersSid :: cast(u32) (119);
+    WinBuiltinUserModeHardwareOperatorsSid :: cast(u32) (120);
+    WinBuiltinOpenSSHUsersSid :: cast(u32) (121);
+}
 
 _ACL :: struct {
     AclRevision: u8 #align 2;
@@ -19030,9 +19038,12 @@ _SYSTEM_ALARM_CALLBACK_OBJECT_ACE :: struct {
 
 SYSTEM_ALARM_CALLBACK_OBJECT_ACE :: _SYSTEM_ALARM_CALLBACK_OBJECT_ACE;
 PSYSTEM_ALARM_CALLBACK_OBJECT_ACE :: *_SYSTEM_ALARM_CALLBACK_OBJECT_ACE;
-_ACL_INFORMATION_CLASS :: u32;
-AclRevisionInformation :: 1;
-AclSizeInformation :: 2;
+
+using _ACL_INFORMATION_CLASS :: enum u32 {
+    AclRevisionInformation :: cast(u32) (1);
+    AclSizeInformation :: cast(u32) (2);
+}
+
 ACL_INFORMATION_CLASS :: _ACL_INFORMATION_CLASS;
 
 _ACL_REVISION_INFORMATION :: struct {
@@ -19095,9 +19106,12 @@ _OBJECT_TYPE_LIST :: struct {
 
 OBJECT_TYPE_LIST :: _OBJECT_TYPE_LIST;
 POBJECT_TYPE_LIST :: *_OBJECT_TYPE_LIST;
-_AUDIT_EVENT_TYPE :: u32;
-AuditEventObjectAccess :: 0;
-AuditEventDirectoryServiceAccess :: 1;
+
+using _AUDIT_EVENT_TYPE :: enum u32 {
+    AuditEventObjectAccess :: cast(u32) (0);
+    AuditEventDirectoryServiceAccess :: cast(u32) (1);
+}
+
 AUDIT_EVENT_TYPE :: _AUDIT_EVENT_TYPE;
 PAUDIT_EVENT_TYPE :: *_AUDIT_EVENT_TYPE;
 
@@ -19109,25 +19123,28 @@ _PRIVILEGE_SET :: struct {
 
 PRIVILEGE_SET :: _PRIVILEGE_SET;
 PPRIVILEGE_SET :: *_PRIVILEGE_SET;
-_ACCESS_REASON_TYPE :: u32;
-AccessReasonNone :: 0;
-AccessReasonAllowedAce :: 65536;
-AccessReasonDeniedAce :: 131072;
-AccessReasonAllowedParentAce :: 196608;
-AccessReasonDeniedParentAce :: 262144;
-AccessReasonNotGrantedByCape :: 327680;
-AccessReasonNotGrantedByParentCape :: 393216;
-AccessReasonNotGrantedToAppContainer :: 458752;
-AccessReasonMissingPrivilege :: 1048576;
-AccessReasonFromPrivilege :: 2097152;
-AccessReasonIntegrityLevel :: 3145728;
-AccessReasonOwnership :: 4194304;
-AccessReasonNullDacl :: 5242880;
-AccessReasonEmptyDacl :: 6291456;
-AccessReasonNoSD :: 7340032;
-AccessReasonNoGrant :: 8388608;
-AccessReasonTrustLabel :: 9437184;
-AccessReasonFilterAce :: 10485760;
+
+using _ACCESS_REASON_TYPE :: enum u32 {
+    AccessReasonNone :: cast(u32) (0);
+    AccessReasonAllowedAce :: cast(u32) (65536);
+    AccessReasonDeniedAce :: cast(u32) (131072);
+    AccessReasonAllowedParentAce :: cast(u32) (196608);
+    AccessReasonDeniedParentAce :: cast(u32) (262144);
+    AccessReasonNotGrantedByCape :: cast(u32) (327680);
+    AccessReasonNotGrantedByParentCape :: cast(u32) (393216);
+    AccessReasonNotGrantedToAppContainer :: cast(u32) (458752);
+    AccessReasonMissingPrivilege :: cast(u32) (1048576);
+    AccessReasonFromPrivilege :: cast(u32) (2097152);
+    AccessReasonIntegrityLevel :: cast(u32) (3145728);
+    AccessReasonOwnership :: cast(u32) (4194304);
+    AccessReasonNullDacl :: cast(u32) (5242880);
+    AccessReasonEmptyDacl :: cast(u32) (6291456);
+    AccessReasonNoSD :: cast(u32) (7340032);
+    AccessReasonNoGrant :: cast(u32) (8388608);
+    AccessReasonTrustLabel :: cast(u32) (9437184);
+    AccessReasonFilterAce :: cast(u32) (10485760);
+}
+
 ACCESS_REASON_TYPE :: _ACCESS_REASON_TYPE;
 ACCESS_REASON :: u32;
 
@@ -19172,74 +19189,86 @@ _SE_ACCESS_REPLY :: struct {
 
 SE_ACCESS_REPLY :: _SE_ACCESS_REPLY;
 PSE_ACCESS_REPLY :: *_SE_ACCESS_REPLY;
-_SECURITY_IMPERSONATION_LEVEL :: u32;
-SecurityAnonymous :: 0;
-SecurityIdentification :: 1;
-SecurityImpersonation :: 2;
-SecurityDelegation :: 3;
+
+using _SECURITY_IMPERSONATION_LEVEL :: enum u32 {
+    SecurityAnonymous :: cast(u32) (0);
+    SecurityIdentification :: cast(u32) (1);
+    SecurityImpersonation :: cast(u32) (2);
+    SecurityDelegation :: cast(u32) (3);
+}
+
 SECURITY_IMPERSONATION_LEVEL :: _SECURITY_IMPERSONATION_LEVEL;
 PSECURITY_IMPERSONATION_LEVEL :: *_SECURITY_IMPERSONATION_LEVEL;
-_TOKEN_TYPE :: u32;
-TokenPrimary :: 1;
-TokenImpersonation :: 2;
+
+using _TOKEN_TYPE :: enum u32 {
+    TokenPrimary :: cast(u32) (1);
+    TokenImpersonation :: cast(u32) (2);
+}
+
 TOKEN_TYPE :: _TOKEN_TYPE;
 PTOKEN_TYPE :: *TOKEN_TYPE;
-_TOKEN_ELEVATION_TYPE :: u32;
-TokenElevationTypeDefault :: 1;
-TokenElevationTypeFull :: 2;
-TokenElevationTypeLimited :: 3;
+
+using _TOKEN_ELEVATION_TYPE :: enum u32 {
+    TokenElevationTypeDefault :: cast(u32) (1);
+    TokenElevationTypeFull :: cast(u32) (2);
+    TokenElevationTypeLimited :: cast(u32) (3);
+}
+
 TOKEN_ELEVATION_TYPE :: _TOKEN_ELEVATION_TYPE;
 PTOKEN_ELEVATION_TYPE :: *_TOKEN_ELEVATION_TYPE;
-_TOKEN_INFORMATION_CLASS :: u32;
-TokenUser :: 1;
-TokenGroups :: 2;
-TokenPrivileges :: 3;
-TokenOwner :: 4;
-TokenPrimaryGroup :: 5;
-TokenDefaultDacl :: 6;
-TokenSource :: 7;
-TokenType :: 8;
-TokenImpersonationLevel :: 9;
-TokenStatistics :: 10;
-TokenRestrictedSids :: 11;
-TokenSessionId :: 12;
-TokenGroupsAndPrivileges :: 13;
-TokenSessionReference :: 14;
-TokenSandBoxInert :: 15;
-TokenAuditPolicy :: 16;
-TokenOrigin :: 17;
-TokenElevationType :: 18;
-TokenLinkedToken :: 19;
-TokenElevation :: 20;
-TokenHasRestrictions :: 21;
-TokenAccessInformation :: 22;
-TokenVirtualizationAllowed :: 23;
-TokenVirtualizationEnabled :: 24;
-TokenIntegrityLevel :: 25;
-TokenUIAccess :: 26;
-TokenMandatoryPolicy :: 27;
-TokenLogonSid :: 28;
-TokenIsAppContainer :: 29;
-TokenCapabilities :: 30;
-TokenAppContainerSid :: 31;
-TokenAppContainerNumber :: 32;
-TokenUserClaimAttributes :: 33;
-TokenDeviceClaimAttributes :: 34;
-TokenRestrictedUserClaimAttributes :: 35;
-TokenRestrictedDeviceClaimAttributes :: 36;
-TokenDeviceGroups :: 37;
-TokenRestrictedDeviceGroups :: 38;
-TokenSecurityAttributes :: 39;
-TokenIsRestricted :: 40;
-TokenProcessTrustLevel :: 41;
-TokenPrivateNameSpace :: 42;
-TokenSingletonAttributes :: 43;
-TokenBnoIsolation :: 44;
-TokenChildProcessFlags :: 45;
-TokenIsLessPrivilegedAppContainer :: 46;
-TokenIsSandboxed :: 47;
-TokenIsAppSilo :: 48;
-MaxTokenInfoClass :: 49;
+
+using _TOKEN_INFORMATION_CLASS :: enum u32 {
+    TokenUser :: cast(u32) (1);
+    TokenGroups :: cast(u32) (2);
+    TokenPrivileges :: cast(u32) (3);
+    TokenOwner :: cast(u32) (4);
+    TokenPrimaryGroup :: cast(u32) (5);
+    TokenDefaultDacl :: cast(u32) (6);
+    TokenSource :: cast(u32) (7);
+    TokenType :: cast(u32) (8);
+    TokenImpersonationLevel :: cast(u32) (9);
+    TokenStatistics :: cast(u32) (10);
+    TokenRestrictedSids :: cast(u32) (11);
+    TokenSessionId :: cast(u32) (12);
+    TokenGroupsAndPrivileges :: cast(u32) (13);
+    TokenSessionReference :: cast(u32) (14);
+    TokenSandBoxInert :: cast(u32) (15);
+    TokenAuditPolicy :: cast(u32) (16);
+    TokenOrigin :: cast(u32) (17);
+    TokenElevationType :: cast(u32) (18);
+    TokenLinkedToken :: cast(u32) (19);
+    TokenElevation :: cast(u32) (20);
+    TokenHasRestrictions :: cast(u32) (21);
+    TokenAccessInformation :: cast(u32) (22);
+    TokenVirtualizationAllowed :: cast(u32) (23);
+    TokenVirtualizationEnabled :: cast(u32) (24);
+    TokenIntegrityLevel :: cast(u32) (25);
+    TokenUIAccess :: cast(u32) (26);
+    TokenMandatoryPolicy :: cast(u32) (27);
+    TokenLogonSid :: cast(u32) (28);
+    TokenIsAppContainer :: cast(u32) (29);
+    TokenCapabilities :: cast(u32) (30);
+    TokenAppContainerSid :: cast(u32) (31);
+    TokenAppContainerNumber :: cast(u32) (32);
+    TokenUserClaimAttributes :: cast(u32) (33);
+    TokenDeviceClaimAttributes :: cast(u32) (34);
+    TokenRestrictedUserClaimAttributes :: cast(u32) (35);
+    TokenRestrictedDeviceClaimAttributes :: cast(u32) (36);
+    TokenDeviceGroups :: cast(u32) (37);
+    TokenRestrictedDeviceGroups :: cast(u32) (38);
+    TokenSecurityAttributes :: cast(u32) (39);
+    TokenIsRestricted :: cast(u32) (40);
+    TokenProcessTrustLevel :: cast(u32) (41);
+    TokenPrivateNameSpace :: cast(u32) (42);
+    TokenSingletonAttributes :: cast(u32) (43);
+    TokenBnoIsolation :: cast(u32) (44);
+    TokenChildProcessFlags :: cast(u32) (45);
+    TokenIsLessPrivilegedAppContainer :: cast(u32) (46);
+    TokenIsSandboxed :: cast(u32) (47);
+    TokenIsAppSilo :: cast(u32) (48);
+    MaxTokenInfoClass :: cast(u32) (49);
+}
+
 TOKEN_INFORMATION_CLASS :: _TOKEN_INFORMATION_CLASS;
 PTOKEN_INFORMATION_CLASS :: *_TOKEN_INFORMATION_CLASS;
 
@@ -19424,14 +19453,17 @@ _TOKEN_ORIGIN :: struct {
 
 TOKEN_ORIGIN :: _TOKEN_ORIGIN;
 PTOKEN_ORIGIN :: *_TOKEN_ORIGIN;
-_MANDATORY_LEVEL :: u32;
-MandatoryLevelUntrusted :: 0;
-MandatoryLevelLow :: 1;
-MandatoryLevelMedium :: 2;
-MandatoryLevelHigh :: 3;
-MandatoryLevelSystem :: 4;
-MandatoryLevelSecureProcess :: 5;
-MandatoryLevelCount :: 6;
+
+using _MANDATORY_LEVEL :: enum u32 {
+    MandatoryLevelUntrusted :: cast(u32) (0);
+    MandatoryLevelLow :: cast(u32) (1);
+    MandatoryLevelMedium :: cast(u32) (2);
+    MandatoryLevelHigh :: cast(u32) (3);
+    MandatoryLevelSystem :: cast(u32) (4);
+    MandatoryLevelSecureProcess :: cast(u32) (5);
+    MandatoryLevelCount :: cast(u32) (6);
+}
+
 MANDATORY_LEVEL :: _MANDATORY_LEVEL;
 PMANDATORY_LEVEL :: *_MANDATORY_LEVEL;
 
@@ -19546,21 +19578,27 @@ SECURITY_INFORMATION :: u32;
 PSECURITY_INFORMATION :: *u32;
 SE_SIGNING_LEVEL :: u8;
 PSE_SIGNING_LEVEL :: *u8;
-_SE_IMAGE_SIGNATURE_TYPE :: u32;
-SeImageSignatureNone :: 0;
-SeImageSignatureEmbedded :: 1;
-SeImageSignatureCache :: 2;
-SeImageSignatureCatalogCached :: 3;
-SeImageSignatureCatalogNotCached :: 4;
-SeImageSignatureCatalogHint :: 5;
-SeImageSignaturePackageCatalog :: 6;
-SeImageSignaturePplMitigated :: 7;
+
+using _SE_IMAGE_SIGNATURE_TYPE :: enum u32 {
+    SeImageSignatureNone :: cast(u32) (0);
+    SeImageSignatureEmbedded :: cast(u32) (1);
+    SeImageSignatureCache :: cast(u32) (2);
+    SeImageSignatureCatalogCached :: cast(u32) (3);
+    SeImageSignatureCatalogNotCached :: cast(u32) (4);
+    SeImageSignatureCatalogHint :: cast(u32) (5);
+    SeImageSignaturePackageCatalog :: cast(u32) (6);
+    SeImageSignaturePplMitigated :: cast(u32) (7);
+}
+
 SE_IMAGE_SIGNATURE_TYPE :: _SE_IMAGE_SIGNATURE_TYPE;
 PSE_IMAGE_SIGNATURE_TYPE :: *_SE_IMAGE_SIGNATURE_TYPE;
-_SE_LEARNING_MODE_DATA_TYPE :: u32;
-SeLearningModeInvalidType :: 0;
-SeLearningModeSettings :: 1;
-SeLearningModeMax :: 2;
+
+using _SE_LEARNING_MODE_DATA_TYPE :: enum u32 {
+    SeLearningModeInvalidType :: cast(u32) (0);
+    SeLearningModeSettings :: cast(u32) (1);
+    SeLearningModeMax :: cast(u32) (2);
+}
+
 SE_LEARNING_MODE_DATA_TYPE :: _SE_LEARNING_MODE_DATA_TYPE;
 
 _SECURITY_CAPABILITIES :: struct {
@@ -19755,32 +19793,38 @@ _IO_COUNTERS :: struct {
 
 IO_COUNTERS :: _IO_COUNTERS;
 PIO_COUNTERS :: *IO_COUNTERS;
-_HARDWARE_COUNTER_TYPE :: u32;
-PMCCounter :: 0;
-MaxHardwareCounterType :: 1;
+
+using _HARDWARE_COUNTER_TYPE :: enum u32 {
+    PMCCounter :: cast(u32) (0);
+    MaxHardwareCounterType :: cast(u32) (1);
+}
+
 HARDWARE_COUNTER_TYPE :: _HARDWARE_COUNTER_TYPE;
 PHARDWARE_COUNTER_TYPE :: *_HARDWARE_COUNTER_TYPE;
-_PROCESS_MITIGATION_POLICY :: u32;
-ProcessDEPPolicy :: 0;
-ProcessASLRPolicy :: 1;
-ProcessDynamicCodePolicy :: 2;
-ProcessStrictHandleCheckPolicy :: 3;
-ProcessSystemCallDisablePolicy :: 4;
-ProcessMitigationOptionsMask :: 5;
-ProcessExtensionPointDisablePolicy :: 6;
-ProcessControlFlowGuardPolicy :: 7;
-ProcessSignaturePolicy :: 8;
-ProcessFontDisablePolicy :: 9;
-ProcessImageLoadPolicy :: 10;
-ProcessSystemCallFilterPolicy :: 11;
-ProcessPayloadRestrictionPolicy :: 12;
-ProcessChildProcessPolicy :: 13;
-ProcessSideChannelIsolationPolicy :: 14;
-ProcessUserShadowStackPolicy :: 15;
-ProcessRedirectionTrustPolicy :: 16;
-ProcessUserPointerAuthPolicy :: 17;
-ProcessSEHOPPolicy :: 18;
-MaxProcessMitigationPolicy :: 19;
+
+using _PROCESS_MITIGATION_POLICY :: enum u32 {
+    ProcessDEPPolicy :: cast(u32) (0);
+    ProcessASLRPolicy :: cast(u32) (1);
+    ProcessDynamicCodePolicy :: cast(u32) (2);
+    ProcessStrictHandleCheckPolicy :: cast(u32) (3);
+    ProcessSystemCallDisablePolicy :: cast(u32) (4);
+    ProcessMitigationOptionsMask :: cast(u32) (5);
+    ProcessExtensionPointDisablePolicy :: cast(u32) (6);
+    ProcessControlFlowGuardPolicy :: cast(u32) (7);
+    ProcessSignaturePolicy :: cast(u32) (8);
+    ProcessFontDisablePolicy :: cast(u32) (9);
+    ProcessImageLoadPolicy :: cast(u32) (10);
+    ProcessSystemCallFilterPolicy :: cast(u32) (11);
+    ProcessPayloadRestrictionPolicy :: cast(u32) (12);
+    ProcessChildProcessPolicy :: cast(u32) (13);
+    ProcessSideChannelIsolationPolicy :: cast(u32) (14);
+    ProcessUserShadowStackPolicy :: cast(u32) (15);
+    ProcessRedirectionTrustPolicy :: cast(u32) (16);
+    ProcessUserPointerAuthPolicy :: cast(u32) (17);
+    ProcessSEHOPPolicy :: cast(u32) (18);
+    MaxProcessMitigationPolicy :: cast(u32) (19);
+}
+
 PROCESS_MITIGATION_POLICY :: _PROCESS_MITIGATION_POLICY;
 PPROCESS_MITIGATION_POLICY :: *_PROCESS_MITIGATION_POLICY;
 
@@ -20211,15 +20255,21 @@ _JOBOBJECT_JOBSET_INFORMATION :: struct {
 
 JOBOBJECT_JOBSET_INFORMATION :: _JOBOBJECT_JOBSET_INFORMATION;
 PJOBOBJECT_JOBSET_INFORMATION :: *_JOBOBJECT_JOBSET_INFORMATION;
-_JOBOBJECT_RATE_CONTROL_TOLERANCE :: u32;
-ToleranceLow :: 1;
-ToleranceMedium :: 2;
-ToleranceHigh :: 3;
+
+using _JOBOBJECT_RATE_CONTROL_TOLERANCE :: enum u32 {
+    ToleranceLow :: cast(u32) (1);
+    ToleranceMedium :: cast(u32) (2);
+    ToleranceHigh :: cast(u32) (3);
+}
+
 JOBOBJECT_RATE_CONTROL_TOLERANCE :: _JOBOBJECT_RATE_CONTROL_TOLERANCE;
-_JOBOBJECT_RATE_CONTROL_TOLERANCE_INTERVAL :: u32;
-ToleranceIntervalShort :: 1;
-ToleranceIntervalMedium :: 2;
-ToleranceIntervalLong :: 3;
+
+using _JOBOBJECT_RATE_CONTROL_TOLERANCE_INTERVAL :: enum u32 {
+    ToleranceIntervalShort :: cast(u32) (1);
+    ToleranceIntervalMedium :: cast(u32) (2);
+    ToleranceIntervalLong :: cast(u32) (3);
+}
+
 JOBOBJECT_RATE_CONTROL_TOLERANCE_INTERVAL :: _JOBOBJECT_RATE_CONTROL_TOLERANCE_INTERVAL;
 
 _JOBOBJECT_NOTIFICATION_LIMIT_INFORMATION :: struct {
@@ -20316,11 +20366,14 @@ _JOBOBJECT_CPU_RATE_CONTROL_INFORMATION :: struct {
 
 JOBOBJECT_CPU_RATE_CONTROL_INFORMATION :: _JOBOBJECT_CPU_RATE_CONTROL_INFORMATION;
 PJOBOBJECT_CPU_RATE_CONTROL_INFORMATION :: *_JOBOBJECT_CPU_RATE_CONTROL_INFORMATION;
-JOB_OBJECT_NET_RATE_CONTROL_FLAGS :: u32;
-JOB_OBJECT_NET_RATE_CONTROL_ENABLE :: 1;
-JOB_OBJECT_NET_RATE_CONTROL_MAX_BANDWIDTH :: 2;
-JOB_OBJECT_NET_RATE_CONTROL_DSCP_TAG :: 4;
-JOB_OBJECT_NET_RATE_CONTROL_VALID_FLAGS :: 7;
+
+using JOB_OBJECT_NET_RATE_CONTROL_FLAGS :: enum u32 {
+    JOB_OBJECT_NET_RATE_CONTROL_ENABLE :: cast(u32) (1);
+    JOB_OBJECT_NET_RATE_CONTROL_MAX_BANDWIDTH :: cast(u32) (2);
+    JOB_OBJECT_NET_RATE_CONTROL_DSCP_TAG :: cast(u32) (4);
+    JOB_OBJECT_NET_RATE_CONTROL_VALID_FLAGS :: cast(u32) (7);
+}
+
 __C_ASSERT__ :: (unknown0: *s32) -> void #c_call #foreign kernel32;
 
 JOBOBJECT_NET_RATE_CONTROL_INFORMATION :: struct {
@@ -20329,12 +20382,13 @@ JOBOBJECT_NET_RATE_CONTROL_INFORMATION :: struct {
     DscpTag: u8;
 }
 
-JOB_OBJECT_IO_RATE_CONTROL_FLAGS :: u32;
-JOB_OBJECT_IO_RATE_CONTROL_ENABLE :: 1;
-JOB_OBJECT_IO_RATE_CONTROL_STANDALONE_VOLUME :: 2;
-JOB_OBJECT_IO_RATE_CONTROL_FORCE_UNIT_ACCESS_ALL :: 4;
-JOB_OBJECT_IO_RATE_CONTROL_FORCE_UNIT_ACCESS_ON_SOFT_CAP :: 8;
-JOB_OBJECT_IO_RATE_CONTROL_VALID_FLAGS :: 15;
+using JOB_OBJECT_IO_RATE_CONTROL_FLAGS :: enum u32 {
+    JOB_OBJECT_IO_RATE_CONTROL_ENABLE :: cast(u32) (1);
+    JOB_OBJECT_IO_RATE_CONTROL_STANDALONE_VOLUME :: cast(u32) (2);
+    JOB_OBJECT_IO_RATE_CONTROL_FORCE_UNIT_ACCESS_ALL :: cast(u32) (4);
+    JOB_OBJECT_IO_RATE_CONTROL_FORCE_UNIT_ACCESS_ON_SOFT_CAP :: cast(u32) (8);
+    JOB_OBJECT_IO_RATE_CONTROL_VALID_FLAGS :: cast(u32) (15);
+}
 
 JOBOBJECT_IO_RATE_CONTROL_INFORMATION_NATIVE :: struct {
     MaxIops: LONG64 #align 8;
@@ -20386,10 +20440,11 @@ JOBOBJECT_IO_RATE_CONTROL_INFORMATION_NATIVE_V3 :: struct {
     LimitExcessNotifyTimePercent: LONG64;
 }
 
-JOBOBJECT_IO_ATTRIBUTION_CONTROL_FLAGS :: u32;
-JOBOBJECT_IO_ATTRIBUTION_CONTROL_ENABLE :: 1;
-JOBOBJECT_IO_ATTRIBUTION_CONTROL_DISABLE :: 2;
-JOBOBJECT_IO_ATTRIBUTION_CONTROL_VALID_FLAGS :: 3;
+using JOBOBJECT_IO_ATTRIBUTION_CONTROL_FLAGS :: enum u32 {
+    JOBOBJECT_IO_ATTRIBUTION_CONTROL_ENABLE :: cast(u32) (1);
+    JOBOBJECT_IO_ATTRIBUTION_CONTROL_DISABLE :: cast(u32) (2);
+    JOBOBJECT_IO_ATTRIBUTION_CONTROL_VALID_FLAGS :: cast(u32) (3);
+}
 
 _JOBOBJECT_IO_ATTRIBUTION_STATS :: struct {
     IoCount: u64 #align 8;
@@ -20409,55 +20464,105 @@ _JOBOBJECT_IO_ATTRIBUTION_INFORMATION :: struct {
 
 JOBOBJECT_IO_ATTRIBUTION_INFORMATION :: _JOBOBJECT_IO_ATTRIBUTION_INFORMATION;
 PJOBOBJECT_IO_ATTRIBUTION_INFORMATION :: *_JOBOBJECT_IO_ATTRIBUTION_INFORMATION;
-_JOBOBJECTINFOCLASS :: u32;
-JobObjectBasicAccountingInformation :: 1;
-JobObjectBasicLimitInformation :: 2;
-JobObjectBasicProcessIdList :: 3;
-JobObjectBasicUIRestrictions :: 4;
-JobObjectSecurityLimitInformation :: 5;
-JobObjectEndOfJobTimeInformation :: 6;
-JobObjectAssociateCompletionPortInformation :: 7;
-JobObjectBasicAndIoAccountingInformation :: 8;
-JobObjectExtendedLimitInformation :: 9;
-JobObjectJobSetInformation :: 10;
-JobObjectGroupInformation :: 11;
-JobObjectNotificationLimitInformation :: 12;
-JobObjectLimitViolationInformation :: 13;
-JobObjectGroupInformationEx :: 14;
-JobObjectCpuRateControlInformation :: 15;
-JobObjectCompletionFilter :: 16;
-JobObjectCompletionCounter :: 17;
-JobObjectReserved1Information :: 18;
-JobObjectReserved2Information :: 19;
-JobObjectReserved3Information :: 20;
-JobObjectReserved4Information :: 21;
-JobObjectReserved5Information :: 22;
-JobObjectReserved6Information :: 23;
-JobObjectReserved7Information :: 24;
-JobObjectReserved8Information :: 25;
-JobObjectReserved9Information :: 26;
-JobObjectReserved10Information :: 27;
-JobObjectReserved11Information :: 28;
-JobObjectReserved12Information :: 29;
-JobObjectReserved13Information :: 30;
-JobObjectReserved14Information :: 31;
-JobObjectNetRateControlInformation :: 32;
-JobObjectNotificationLimitInformation2 :: 33;
-JobObjectLimitViolationInformation2 :: 34;
-JobObjectCreateSilo :: 35;
-JobObjectSiloBasicInformation :: 36;
-JobObjectReserved15Information :: 37;
-JobObjectReserved16Information :: 38;
-JobObjectReserved17Information :: 39;
-JobObjectReserved18Information :: 40;
-JobObjectReserved19Information :: 41;
-JobObjectReserved20Information :: 42;
-JobObjectReserved21Information :: 43;
-JobObjectReserved22Information :: 44;
-JobObjectReserved23Information :: 45;
-JobObjectReserved24Information :: 46;
-JobObjectReserved25Information :: 47;
-MaxJobObjectInfoClass :: 48;
+
+using _JOBOBJECTINFOCLASS :: enum u32 {
+    BasicAccountingInformation :: cast(u32) (1);
+    JobObjectBasicAccountingInformation :: BasicAccountingInformation;
+    BasicLimitInformation :: cast(u32) (2);
+    JobObjectBasicLimitInformation :: BasicLimitInformation;
+    BasicProcessIdList :: cast(u32) (3);
+    JobObjectBasicProcessIdList :: BasicProcessIdList;
+    BasicUIRestrictions :: cast(u32) (4);
+    JobObjectBasicUIRestrictions :: BasicUIRestrictions;
+    SecurityLimitInformation :: cast(u32) (5);
+    JobObjectSecurityLimitInformation :: SecurityLimitInformation;
+    EndOfJobTimeInformation :: cast(u32) (6);
+    JobObjectEndOfJobTimeInformation :: EndOfJobTimeInformation;
+    AssociateCompletionPortInformation :: cast(u32) (7);
+    JobObjectAssociateCompletionPortInformation :: AssociateCompletionPortInformation;
+    BasicAndIoAccountingInformation :: cast(u32) (8);
+    JobObjectBasicAndIoAccountingInformation :: BasicAndIoAccountingInformation;
+    ExtendedLimitInformation :: cast(u32) (9);
+    JobObjectExtendedLimitInformation :: ExtendedLimitInformation;
+    JobSetInformation :: cast(u32) (10);
+    JobObjectJobSetInformation :: JobSetInformation;
+    GroupInformation :: cast(u32) (11);
+    JobObjectGroupInformation :: GroupInformation;
+    NotificationLimitInformation :: cast(u32) (12);
+    JobObjectNotificationLimitInformation :: NotificationLimitInformation;
+    LimitViolationInformation :: cast(u32) (13);
+    JobObjectLimitViolationInformation :: LimitViolationInformation;
+    GroupInformationEx :: cast(u32) (14);
+    JobObjectGroupInformationEx :: GroupInformationEx;
+    CpuRateControlInformation :: cast(u32) (15);
+    JobObjectCpuRateControlInformation :: CpuRateControlInformation;
+    CompletionFilter :: cast(u32) (16);
+    JobObjectCompletionFilter :: CompletionFilter;
+    CompletionCounter :: cast(u32) (17);
+    JobObjectCompletionCounter :: CompletionCounter;
+    Reserved1Information :: cast(u32) (18);
+    JobObjectReserved1Information :: Reserved1Information;
+    Reserved2Information :: cast(u32) (19);
+    JobObjectReserved2Information :: Reserved2Information;
+    Reserved3Information :: cast(u32) (20);
+    JobObjectReserved3Information :: Reserved3Information;
+    Reserved4Information :: cast(u32) (21);
+    JobObjectReserved4Information :: Reserved4Information;
+    Reserved5Information :: cast(u32) (22);
+    JobObjectReserved5Information :: Reserved5Information;
+    Reserved6Information :: cast(u32) (23);
+    JobObjectReserved6Information :: Reserved6Information;
+    Reserved7Information :: cast(u32) (24);
+    JobObjectReserved7Information :: Reserved7Information;
+    Reserved8Information :: cast(u32) (25);
+    JobObjectReserved8Information :: Reserved8Information;
+    Reserved9Information :: cast(u32) (26);
+    JobObjectReserved9Information :: Reserved9Information;
+    Reserved10Information :: cast(u32) (27);
+    JobObjectReserved10Information :: Reserved10Information;
+    Reserved11Information :: cast(u32) (28);
+    JobObjectReserved11Information :: Reserved11Information;
+    Reserved12Information :: cast(u32) (29);
+    JobObjectReserved12Information :: Reserved12Information;
+    Reserved13Information :: cast(u32) (30);
+    JobObjectReserved13Information :: Reserved13Information;
+    Reserved14Information :: cast(u32) (31);
+    JobObjectReserved14Information :: Reserved14Information;
+    NetRateControlInformation :: cast(u32) (32);
+    JobObjectNetRateControlInformation :: NetRateControlInformation;
+    NotificationLimitInformation2 :: cast(u32) (33);
+    JobObjectNotificationLimitInformation2 :: NotificationLimitInformation2;
+    LimitViolationInformation2 :: cast(u32) (34);
+    JobObjectLimitViolationInformation2 :: LimitViolationInformation2;
+    CreateSilo :: cast(u32) (35);
+    JobObjectCreateSilo :: CreateSilo;
+    SiloBasicInformation :: cast(u32) (36);
+    JobObjectSiloBasicInformation :: SiloBasicInformation;
+    Reserved15Information :: cast(u32) (37);
+    JobObjectReserved15Information :: Reserved15Information;
+    Reserved16Information :: cast(u32) (38);
+    JobObjectReserved16Information :: Reserved16Information;
+    Reserved17Information :: cast(u32) (39);
+    JobObjectReserved17Information :: Reserved17Information;
+    Reserved18Information :: cast(u32) (40);
+    JobObjectReserved18Information :: Reserved18Information;
+    Reserved19Information :: cast(u32) (41);
+    JobObjectReserved19Information :: Reserved19Information;
+    Reserved20Information :: cast(u32) (42);
+    JobObjectReserved20Information :: Reserved20Information;
+    Reserved21Information :: cast(u32) (43);
+    JobObjectReserved21Information :: Reserved21Information;
+    Reserved22Information :: cast(u32) (44);
+    JobObjectReserved22Information :: Reserved22Information;
+    Reserved23Information :: cast(u32) (45);
+    JobObjectReserved23Information :: Reserved23Information;
+    Reserved24Information :: cast(u32) (46);
+    JobObjectReserved24Information :: Reserved24Information;
+    Reserved25Information :: cast(u32) (47);
+    JobObjectReserved25Information :: Reserved25Information;
+    MaxJobObjectInfoClass :: cast(u32) (48);
+}
+
 JOBOBJECTINFOCLASS :: _JOBOBJECTINFOCLASS;
 
 _SILOOBJECT_BASIC_INFORMATION :: struct {
@@ -20470,12 +20575,15 @@ _SILOOBJECT_BASIC_INFORMATION :: struct {
 
 SILOOBJECT_BASIC_INFORMATION :: _SILOOBJECT_BASIC_INFORMATION;
 PSILOOBJECT_BASIC_INFORMATION :: *_SILOOBJECT_BASIC_INFORMATION;
-_SERVERSILO_STATE :: u32;
-SERVERSILO_INITING :: 0;
-SERVERSILO_STARTED :: 1;
-SERVERSILO_SHUTTING_DOWN :: 2;
-SERVERSILO_TERMINATING :: 3;
-SERVERSILO_TERMINATED :: 4;
+
+using _SERVERSILO_STATE :: enum u32 {
+    SERVERSILO_INITING :: cast(u32) (0);
+    SERVERSILO_STARTED :: cast(u32) (1);
+    SERVERSILO_SHUTTING_DOWN :: cast(u32) (2);
+    SERVERSILO_TERMINATING :: cast(u32) (3);
+    SERVERSILO_TERMINATED :: cast(u32) (4);
+}
+
 SERVERSILO_STATE :: _SERVERSILO_STATE;
 PSERVERSILO_STATE :: *_SERVERSILO_STATE;
 
@@ -20490,30 +20598,39 @@ _SERVERSILO_BASIC_INFORMATION :: struct {
 
 SERVERSILO_BASIC_INFORMATION :: _SERVERSILO_BASIC_INFORMATION;
 PSERVERSILO_BASIC_INFORMATION :: *_SERVERSILO_BASIC_INFORMATION;
-_FIRMWARE_TYPE :: u32;
-FirmwareTypeUnknown :: 0;
-FirmwareTypeBios :: 1;
-FirmwareTypeUefi :: 2;
-FirmwareTypeMax :: 3;
+
+using _FIRMWARE_TYPE :: enum u32 {
+    FirmwareTypeUnknown :: cast(u32) (0);
+    FirmwareTypeBios :: cast(u32) (1);
+    FirmwareTypeUefi :: cast(u32) (2);
+    FirmwareTypeMax :: cast(u32) (3);
+}
+
 FIRMWARE_TYPE :: _FIRMWARE_TYPE;
 PFIRMWARE_TYPE :: *_FIRMWARE_TYPE;
-_LOGICAL_PROCESSOR_RELATIONSHIP :: u32;
-RelationProcessorCore :: 0;
-RelationNumaNode :: 1;
-RelationCache :: 2;
-RelationProcessorPackage :: 3;
-RelationGroup :: 4;
-RelationProcessorDie :: 5;
-RelationNumaNodeEx :: 6;
-RelationProcessorModule :: 7;
-RelationAll :: 65535;
+
+using _LOGICAL_PROCESSOR_RELATIONSHIP :: enum u32 {
+    RelationProcessorCore :: cast(u32) (0);
+    RelationNumaNode :: cast(u32) (1);
+    RelationCache :: cast(u32) (2);
+    RelationProcessorPackage :: cast(u32) (3);
+    RelationGroup :: cast(u32) (4);
+    RelationProcessorDie :: cast(u32) (5);
+    RelationNumaNodeEx :: cast(u32) (6);
+    RelationProcessorModule :: cast(u32) (7);
+    RelationAll :: cast(u32) (65535);
+}
+
 LOGICAL_PROCESSOR_RELATIONSHIP :: _LOGICAL_PROCESSOR_RELATIONSHIP;
-_PROCESSOR_CACHE_TYPE :: u32;
-CacheUnified :: 0;
-CacheInstruction :: 1;
-CacheData :: 2;
-CacheTrace :: 3;
-CacheUnknown :: 4;
+
+using _PROCESSOR_CACHE_TYPE :: enum u32 {
+    CacheUnified :: cast(u32) (0);
+    CacheInstruction :: cast(u32) (1);
+    CacheData :: cast(u32) (2);
+    CacheTrace :: cast(u32) (3);
+    CacheUnknown :: cast(u32) (4);
+}
+
 PROCESSOR_CACHE_TYPE :: _PROCESSOR_CACHE_TYPE;
 
 _CACHE_DESCRIPTOR :: struct {
@@ -20619,8 +20736,11 @@ _SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX :: struct {
 
 SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX :: _SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX;
 PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX :: *_SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX;
-_CPU_SET_INFORMATION_TYPE :: u32;
-CpuSetInformation :: 0;
+
+using _CPU_SET_INFORMATION_TYPE :: enum u32 {
+    CpuSetInformation :: cast(u32) (0);
+}
+
 CPU_SET_INFORMATION_TYPE :: _CPU_SET_INFORMATION_TYPE;
 PCPU_SET_INFORMATION_TYPE :: *_CPU_SET_INFORMATION_TYPE;
 
@@ -20786,15 +20906,18 @@ _MEM_ADDRESS_REQUIREMENTS :: struct {
 
 MEM_ADDRESS_REQUIREMENTS :: _MEM_ADDRESS_REQUIREMENTS;
 PMEM_ADDRESS_REQUIREMENTS :: *_MEM_ADDRESS_REQUIREMENTS;
-MEM_EXTENDED_PARAMETER_TYPE :: u32;
-MemExtendedParameterInvalidType :: 0;
-MemExtendedParameterAddressRequirements :: 1;
-MemExtendedParameterNumaNode :: 2;
-MemExtendedParameterPartitionHandle :: 3;
-MemExtendedParameterUserPhysicalHandle :: 4;
-MemExtendedParameterAttributeFlags :: 5;
-MemExtendedParameterImageMachine :: 6;
-MemExtendedParameterMax :: 7;
+
+using MEM_EXTENDED_PARAMETER_TYPE :: enum u32 {
+    MemExtendedParameterInvalidType :: cast(u32) (0);
+    MemExtendedParameterAddressRequirements :: cast(u32) (1);
+    MemExtendedParameterNumaNode :: cast(u32) (2);
+    MemExtendedParameterPartitionHandle :: cast(u32) (3);
+    MemExtendedParameterUserPhysicalHandle :: cast(u32) (4);
+    MemExtendedParameterAttributeFlags :: cast(u32) (5);
+    MemExtendedParameterImageMachine :: cast(u32) (6);
+    MemExtendedParameterMax :: cast(u32) (7);
+}
+
 PMEM_EXTENDED_PARAMETER_TYPE :: *MEM_EXTENDED_PARAMETER_TYPE;
 
 MEM_EXTENDED_PARAMETER :: struct {
@@ -20815,20 +20938,26 @@ MEM_EXTENDED_PARAMETER :: struct {
 }
 
 PMEM_EXTENDED_PARAMETER :: *MEM_EXTENDED_PARAMETER;
-_MEM_DEDICATED_ATTRIBUTE_TYPE :: u32;
-MemDedicatedAttributeReadBandwidth :: 0;
-MemDedicatedAttributeReadLatency :: 1;
-MemDedicatedAttributeWriteBandwidth :: 2;
-MemDedicatedAttributeWriteLatency :: 3;
-MemDedicatedAttributeMax :: 4;
+
+using _MEM_DEDICATED_ATTRIBUTE_TYPE :: enum u32 {
+    MemDedicatedAttributeReadBandwidth :: cast(u32) (0);
+    MemDedicatedAttributeReadLatency :: cast(u32) (1);
+    MemDedicatedAttributeWriteBandwidth :: cast(u32) (2);
+    MemDedicatedAttributeWriteLatency :: cast(u32) (3);
+    MemDedicatedAttributeMax :: cast(u32) (4);
+}
+
 MEM_DEDICATED_ATTRIBUTE_TYPE :: _MEM_DEDICATED_ATTRIBUTE_TYPE;
 PMEM_DEDICATED_ATTRIBUTE_TYPE :: *_MEM_DEDICATED_ATTRIBUTE_TYPE;
-MEM_SECTION_EXTENDED_PARAMETER_TYPE :: u32;
-MemSectionExtendedParameterInvalidType :: 0;
-MemSectionExtendedParameterUserPhysicalFlags :: 1;
-MemSectionExtendedParameterNumaNode :: 2;
-MemSectionExtendedParameterSigningLevel :: 3;
-MemSectionExtendedParameterMax :: 4;
+
+using MEM_SECTION_EXTENDED_PARAMETER_TYPE :: enum u32 {
+    MemSectionExtendedParameterInvalidType :: cast(u32) (0);
+    MemSectionExtendedParameterUserPhysicalFlags :: cast(u32) (1);
+    MemSectionExtendedParameterNumaNode :: cast(u32) (2);
+    MemSectionExtendedParameterSigningLevel :: cast(u32) (3);
+    MemSectionExtendedParameterMax :: cast(u32) (4);
+}
+
 PMEM_SECTION_EXTENDED_PARAMETER_TYPE :: *MEM_SECTION_EXTENDED_PARAMETER_TYPE;
 
 _ENCLAVE_CREATE_INFO_SGX :: struct {
@@ -21255,60 +21384,80 @@ GUID_APPLAUNCH_BUTTON: GUID #elsewhere kernel32;
 GUID_PCIEXPRESS_SETTINGS_SUBGROUP: GUID #elsewhere kernel32;
 GUID_PCIEXPRESS_ASPM_POLICY: GUID #elsewhere kernel32;
 GUID_ENABLE_SWITCH_FORCED_SHUTDOWN: GUID #elsewhere kernel32;
-_SYSTEM_POWER_STATE :: u32;
-PowerSystemUnspecified :: 0;
-PowerSystemWorking :: 1;
-PowerSystemSleeping1 :: 2;
-PowerSystemSleeping2 :: 3;
-PowerSystemSleeping3 :: 4;
-PowerSystemHibernate :: 5;
-PowerSystemShutdown :: 6;
-PowerSystemMaximum :: 7;
+
+using _SYSTEM_POWER_STATE :: enum u32 {
+    PowerSystemUnspecified :: cast(u32) (0);
+    PowerSystemWorking :: cast(u32) (1);
+    PowerSystemSleeping1 :: cast(u32) (2);
+    PowerSystemSleeping2 :: cast(u32) (3);
+    PowerSystemSleeping3 :: cast(u32) (4);
+    PowerSystemHibernate :: cast(u32) (5);
+    PowerSystemShutdown :: cast(u32) (6);
+    PowerSystemMaximum :: cast(u32) (7);
+}
+
 SYSTEM_POWER_STATE :: _SYSTEM_POWER_STATE;
 PSYSTEM_POWER_STATE :: *_SYSTEM_POWER_STATE;
-POWER_ACTION :: u32;
-PowerActionNone :: 0;
-PowerActionReserved :: 1;
-PowerActionSleep :: 2;
-PowerActionHibernate :: 3;
-PowerActionShutdown :: 4;
-PowerActionShutdownReset :: 5;
-PowerActionShutdownOff :: 6;
-PowerActionWarmEject :: 7;
+
+using POWER_ACTION :: enum u32 {
+    PowerActionNone :: cast(u32) (0);
+    PowerActionReserved :: cast(u32) (1);
+    PowerActionSleep :: cast(u32) (2);
+    PowerActionHibernate :: cast(u32) (3);
+    PowerActionShutdown :: cast(u32) (4);
+    PowerActionShutdownReset :: cast(u32) (5);
+    PowerActionShutdownOff :: cast(u32) (6);
+    PowerActionWarmEject :: cast(u32) (7);
+}
+
 PPOWER_ACTION :: *POWER_ACTION;
-_DEVICE_POWER_STATE :: u32;
-PowerDeviceUnspecified :: 0;
-PowerDeviceD0 :: 1;
-PowerDeviceD1 :: 2;
-PowerDeviceD2 :: 3;
-PowerDeviceD3 :: 4;
-PowerDeviceMaximum :: 5;
+
+using _DEVICE_POWER_STATE :: enum u32 {
+    PowerDeviceUnspecified :: cast(u32) (0);
+    PowerDeviceD0 :: cast(u32) (1);
+    PowerDeviceD1 :: cast(u32) (2);
+    PowerDeviceD2 :: cast(u32) (3);
+    PowerDeviceD3 :: cast(u32) (4);
+    PowerDeviceMaximum :: cast(u32) (5);
+}
+
 DEVICE_POWER_STATE :: _DEVICE_POWER_STATE;
 PDEVICE_POWER_STATE :: *_DEVICE_POWER_STATE;
-_MONITOR_DISPLAY_STATE :: u32;
-PowerMonitorOff :: 0;
-PowerMonitorOn :: 1;
-PowerMonitorDim :: 2;
+
+using _MONITOR_DISPLAY_STATE :: enum u32 {
+    PowerMonitorOff :: cast(u32) (0);
+    PowerMonitorOn :: cast(u32) (1);
+    PowerMonitorDim :: cast(u32) (2);
+}
+
 MONITOR_DISPLAY_STATE :: _MONITOR_DISPLAY_STATE;
 PMONITOR_DISPLAY_STATE :: *_MONITOR_DISPLAY_STATE;
-_USER_ACTIVITY_PRESENCE :: u32;
-PowerUserPresent :: 0;
-PowerUserNotPresent :: 1;
-PowerUserInactive :: 2;
-PowerUserMaximum :: 3;
-PowerUserInvalid :: 3;
+
+using _USER_ACTIVITY_PRESENCE :: enum u32 {
+    PowerUserPresent :: cast(u32) (0);
+    PowerUserNotPresent :: cast(u32) (1);
+    PowerUserInactive :: cast(u32) (2);
+    PowerUserMaximum :: cast(u32) (3);
+    PowerUserInvalid :: cast(u32) (3);
+}
+
 USER_ACTIVITY_PRESENCE :: _USER_ACTIVITY_PRESENCE;
 PUSER_ACTIVITY_PRESENCE :: *_USER_ACTIVITY_PRESENCE;
 EXECUTION_STATE :: u32;
 PEXECUTION_STATE :: *u32;
-LATENCY_TIME :: u32;
-LT_DONT_CARE :: 0;
-LT_LOWEST_LATENCY :: 1;
-_POWER_REQUEST_TYPE :: u32;
-PowerRequestDisplayRequired :: 0;
-PowerRequestSystemRequired :: 1;
-PowerRequestAwayModeRequired :: 2;
-PowerRequestExecutionRequired :: 3;
+
+using LATENCY_TIME :: enum u32 {
+    LT_DONT_CARE :: cast(u32) (0);
+    LT_LOWEST_LATENCY :: cast(u32) (1);
+}
+
+using _POWER_REQUEST_TYPE :: enum u32 {
+    PowerRequestDisplayRequired :: cast(u32) (0);
+    PowerRequestSystemRequired :: cast(u32) (1);
+    PowerRequestAwayModeRequired :: cast(u32) (2);
+    PowerRequestExecutionRequired :: cast(u32) (3);
+}
+
 POWER_REQUEST_TYPE :: _POWER_REQUEST_TYPE;
 PPOWER_REQUEST_TYPE :: *_POWER_REQUEST_TYPE;
 
@@ -21325,92 +21474,97 @@ CM_Power_Data_s :: struct {
 
 CM_POWER_DATA :: CM_Power_Data_s;
 PCM_POWER_DATA :: *CM_Power_Data_s;
-POWER_INFORMATION_LEVEL :: u32;
-SystemPowerPolicyAc :: 0;
-SystemPowerPolicyDc :: 1;
-VerifySystemPolicyAc :: 2;
-VerifySystemPolicyDc :: 3;
-SystemPowerCapabilities :: 4;
-SystemBatteryState :: 5;
-SystemPowerStateHandler :: 6;
-ProcessorStateHandler :: 7;
-SystemPowerPolicyCurrent :: 8;
-AdministratorPowerPolicy :: 9;
-SystemReserveHiberFile :: 10;
-ProcessorInformation :: 11;
-SystemPowerInformation :: 12;
-ProcessorStateHandler2 :: 13;
-LastWakeTime :: 14;
-LastSleepTime :: 15;
-SystemExecutionState :: 16;
-SystemPowerStateNotifyHandler :: 17;
-ProcessorPowerPolicyAc :: 18;
-ProcessorPowerPolicyDc :: 19;
-VerifyProcessorPowerPolicyAc :: 20;
-VerifyProcessorPowerPolicyDc :: 21;
-ProcessorPowerPolicyCurrent :: 22;
-SystemPowerStateLogging :: 23;
-SystemPowerLoggingEntry :: 24;
-SetPowerSettingValue :: 25;
-NotifyUserPowerSetting :: 26;
-PowerInformationLevelUnused0 :: 27;
-SystemMonitorHiberBootPowerOff :: 28;
-SystemVideoState :: 29;
-TraceApplicationPowerMessage :: 30;
-TraceApplicationPowerMessageEnd :: 31;
-ProcessorPerfStates :: 32;
-ProcessorIdleStates :: 33;
-ProcessorCap :: 34;
-SystemWakeSource :: 35;
-SystemHiberFileInformation :: 36;
-TraceServicePowerMessage :: 37;
-ProcessorLoad :: 38;
-PowerShutdownNotification :: 39;
-MonitorCapabilities :: 40;
-SessionPowerInit :: 41;
-SessionDisplayState :: 42;
-PowerRequestCreate :: 43;
-PowerRequestAction :: 44;
-GetPowerRequestList :: 45;
-ProcessorInformationEx :: 46;
-NotifyUserModeLegacyPowerEvent :: 47;
-GroupPark :: 48;
-ProcessorIdleDomains :: 49;
-WakeTimerList :: 50;
-SystemHiberFileSize :: 51;
-ProcessorIdleStatesHv :: 52;
-ProcessorPerfStatesHv :: 53;
-ProcessorPerfCapHv :: 54;
-ProcessorSetIdle :: 55;
-LogicalProcessorIdling :: 56;
-UserPresence :: 57;
-PowerSettingNotificationName :: 58;
-GetPowerSettingValue :: 59;
-IdleResiliency :: 60;
-SessionRITState :: 61;
-SessionConnectNotification :: 62;
-SessionPowerCleanup :: 63;
-SessionLockState :: 64;
-SystemHiberbootState :: 65;
-PlatformInformation :: 66;
-PdcInvocation :: 67;
-MonitorInvocation :: 68;
-FirmwareTableInformationRegistered :: 69;
-SetShutdownSelectedTime :: 70;
-SuspendResumeInvocation :: 71;
-PlmPowerRequestCreate :: 72;
-ScreenOff :: 73;
-CsDeviceNotification :: 74;
-PlatformRole :: 75;
-LastResumePerformance :: 76;
-DisplayBurst :: 77;
-ExitLatencySamplingPercentage :: 78;
-ApplyLowPowerScenarioSettings :: 79;
-PowerInformationLevelMaximum :: 80;
-POWER_USER_PRESENCE_TYPE :: u32;
-UserNotPresent :: 0;
-UserPresent :: 1;
-UserUnknown :: 255;
+
+using POWER_INFORMATION_LEVEL :: enum u32 {
+    SystemPowerPolicyAc :: cast(u32) (0);
+    SystemPowerPolicyDc :: cast(u32) (1);
+    VerifySystemPolicyAc :: cast(u32) (2);
+    VerifySystemPolicyDc :: cast(u32) (3);
+    SystemPowerCapabilities :: cast(u32) (4);
+    SystemBatteryState :: cast(u32) (5);
+    SystemPowerStateHandler :: cast(u32) (6);
+    ProcessorStateHandler :: cast(u32) (7);
+    SystemPowerPolicyCurrent :: cast(u32) (8);
+    AdministratorPowerPolicy :: cast(u32) (9);
+    SystemReserveHiberFile :: cast(u32) (10);
+    ProcessorInformation :: cast(u32) (11);
+    SystemPowerInformation :: cast(u32) (12);
+    ProcessorStateHandler2 :: cast(u32) (13);
+    LastWakeTime :: cast(u32) (14);
+    LastSleepTime :: cast(u32) (15);
+    SystemExecutionState :: cast(u32) (16);
+    SystemPowerStateNotifyHandler :: cast(u32) (17);
+    ProcessorPowerPolicyAc :: cast(u32) (18);
+    ProcessorPowerPolicyDc :: cast(u32) (19);
+    VerifyProcessorPowerPolicyAc :: cast(u32) (20);
+    VerifyProcessorPowerPolicyDc :: cast(u32) (21);
+    ProcessorPowerPolicyCurrent :: cast(u32) (22);
+    SystemPowerStateLogging :: cast(u32) (23);
+    SystemPowerLoggingEntry :: cast(u32) (24);
+    SetPowerSettingValue :: cast(u32) (25);
+    NotifyUserPowerSetting :: cast(u32) (26);
+    PowerInformationLevelUnused0 :: cast(u32) (27);
+    SystemMonitorHiberBootPowerOff :: cast(u32) (28);
+    SystemVideoState :: cast(u32) (29);
+    TraceApplicationPowerMessage :: cast(u32) (30);
+    TraceApplicationPowerMessageEnd :: cast(u32) (31);
+    ProcessorPerfStates :: cast(u32) (32);
+    ProcessorIdleStates :: cast(u32) (33);
+    ProcessorCap :: cast(u32) (34);
+    SystemWakeSource :: cast(u32) (35);
+    SystemHiberFileInformation :: cast(u32) (36);
+    TraceServicePowerMessage :: cast(u32) (37);
+    ProcessorLoad :: cast(u32) (38);
+    PowerShutdownNotification :: cast(u32) (39);
+    MonitorCapabilities :: cast(u32) (40);
+    SessionPowerInit :: cast(u32) (41);
+    SessionDisplayState :: cast(u32) (42);
+    PowerRequestCreate :: cast(u32) (43);
+    PowerRequestAction :: cast(u32) (44);
+    GetPowerRequestList :: cast(u32) (45);
+    ProcessorInformationEx :: cast(u32) (46);
+    NotifyUserModeLegacyPowerEvent :: cast(u32) (47);
+    GroupPark :: cast(u32) (48);
+    ProcessorIdleDomains :: cast(u32) (49);
+    WakeTimerList :: cast(u32) (50);
+    SystemHiberFileSize :: cast(u32) (51);
+    ProcessorIdleStatesHv :: cast(u32) (52);
+    ProcessorPerfStatesHv :: cast(u32) (53);
+    ProcessorPerfCapHv :: cast(u32) (54);
+    ProcessorSetIdle :: cast(u32) (55);
+    LogicalProcessorIdling :: cast(u32) (56);
+    UserPresence :: cast(u32) (57);
+    PowerSettingNotificationName :: cast(u32) (58);
+    GetPowerSettingValue :: cast(u32) (59);
+    IdleResiliency :: cast(u32) (60);
+    SessionRITState :: cast(u32) (61);
+    SessionConnectNotification :: cast(u32) (62);
+    SessionPowerCleanup :: cast(u32) (63);
+    SessionLockState :: cast(u32) (64);
+    SystemHiberbootState :: cast(u32) (65);
+    PlatformInformation :: cast(u32) (66);
+    PdcInvocation :: cast(u32) (67);
+    MonitorInvocation :: cast(u32) (68);
+    FirmwareTableInformationRegistered :: cast(u32) (69);
+    SetShutdownSelectedTime :: cast(u32) (70);
+    SuspendResumeInvocation :: cast(u32) (71);
+    PlmPowerRequestCreate :: cast(u32) (72);
+    ScreenOff :: cast(u32) (73);
+    CsDeviceNotification :: cast(u32) (74);
+    PlatformRole :: cast(u32) (75);
+    LastResumePerformance :: cast(u32) (76);
+    DisplayBurst :: cast(u32) (77);
+    ExitLatencySamplingPercentage :: cast(u32) (78);
+    ApplyLowPowerScenarioSettings :: cast(u32) (79);
+    PowerInformationLevelMaximum :: cast(u32) (80);
+}
+
+using POWER_USER_PRESENCE_TYPE :: enum u32 {
+    UserNotPresent :: cast(u32) (0);
+    UserPresent :: cast(u32) (1);
+    UserUnknown :: cast(u32) (255);
+}
+
 PPOWER_USER_PRESENCE_TYPE :: *POWER_USER_PRESENCE_TYPE;
 
 _POWER_USER_PRESENCE :: struct {
@@ -21460,22 +21614,24 @@ _POWER_IDLE_RESILIENCY :: struct {
 
 POWER_IDLE_RESILIENCY :: _POWER_IDLE_RESILIENCY;
 PPOWER_IDLE_RESILIENCY :: *_POWER_IDLE_RESILIENCY;
-POWER_MONITOR_REQUEST_REASON :: u32;
-MonitorRequestReasonUnknown :: 0;
-MonitorRequestReasonPowerButton :: 1;
-MonitorRequestReasonRemoteConnection :: 2;
-MonitorRequestReasonScMonitorpower :: 3;
-MonitorRequestReasonUserInput :: 4;
-MonitorRequestReasonAcDcDisplayBurst :: 5;
-MonitorRequestReasonUserDisplayBurst :: 6;
-MonitorRequestReasonPoSetSystemState :: 7;
-MonitorRequestReasonSetThreadExecutionState :: 8;
-MonitorRequestReasonFullWake :: 9;
-MonitorRequestReasonSessionUnlock :: 10;
-MonitorRequestReasonScreenOffRequest :: 11;
-MonitorRequestReasonIdleTimeout :: 12;
-MonitorRequestReasonPolicyChange :: 13;
-MonitorRequestReasonMax :: 14;
+
+using POWER_MONITOR_REQUEST_REASON :: enum u32 {
+    MonitorRequestReasonUnknown :: cast(u32) (0);
+    MonitorRequestReasonPowerButton :: cast(u32) (1);
+    MonitorRequestReasonRemoteConnection :: cast(u32) (2);
+    MonitorRequestReasonScMonitorpower :: cast(u32) (3);
+    MonitorRequestReasonUserInput :: cast(u32) (4);
+    MonitorRequestReasonAcDcDisplayBurst :: cast(u32) (5);
+    MonitorRequestReasonUserDisplayBurst :: cast(u32) (6);
+    MonitorRequestReasonPoSetSystemState :: cast(u32) (7);
+    MonitorRequestReasonSetThreadExecutionState :: cast(u32) (8);
+    MonitorRequestReasonFullWake :: cast(u32) (9);
+    MonitorRequestReasonSessionUnlock :: cast(u32) (10);
+    MonitorRequestReasonScreenOffRequest :: cast(u32) (11);
+    MonitorRequestReasonIdleTimeout :: cast(u32) (12);
+    MonitorRequestReasonPolicyChange :: cast(u32) (13);
+    MonitorRequestReasonMax :: cast(u32) (14);
+}
 
 _POWER_MONITOR_INVOCATION :: struct {
     On: BOOLEAN #align 4;
@@ -21494,11 +21650,13 @@ _RESUME_PERFORMANCE :: struct {
 
 RESUME_PERFORMANCE :: _RESUME_PERFORMANCE;
 PRESUME_PERFORMANCE :: *_RESUME_PERFORMANCE;
-SYSTEM_POWER_CONDITION :: u32;
-PoAc :: 0;
-PoDc :: 1;
-PoHot :: 2;
-PoConditionMaximum :: 3;
+
+using SYSTEM_POWER_CONDITION :: enum u32 {
+    PoAc :: cast(u32) (0);
+    PoDc :: cast(u32) (1);
+    PoHot :: cast(u32) (2);
+    PoConditionMaximum :: cast(u32) (3);
+}
 
 SET_POWER_SETTING_VALUE :: struct {
     Version: u32 #align 4;
@@ -21524,17 +21682,20 @@ _APPLICATIONLAUNCH_SETTING_VALUE :: struct {
 
 APPLICATIONLAUNCH_SETTING_VALUE :: _APPLICATIONLAUNCH_SETTING_VALUE;
 PAPPLICATIONLAUNCH_SETTING_VALUE :: *_APPLICATIONLAUNCH_SETTING_VALUE;
-_POWER_PLATFORM_ROLE :: u32;
-PlatformRoleUnspecified :: 0;
-PlatformRoleDesktop :: 1;
-PlatformRoleMobile :: 2;
-PlatformRoleWorkstation :: 3;
-PlatformRoleEnterpriseServer :: 4;
-PlatformRoleSOHOServer :: 5;
-PlatformRoleAppliancePC :: 6;
-PlatformRolePerformanceServer :: 7;
-PlatformRoleSlate :: 8;
-PlatformRoleMaximum :: 9;
+
+using _POWER_PLATFORM_ROLE :: enum u32 {
+    PlatformRoleUnspecified :: cast(u32) (0);
+    PlatformRoleDesktop :: cast(u32) (1);
+    PlatformRoleMobile :: cast(u32) (2);
+    PlatformRoleWorkstation :: cast(u32) (3);
+    PlatformRoleEnterpriseServer :: cast(u32) (4);
+    PlatformRoleSOHOServer :: cast(u32) (5);
+    PlatformRoleAppliancePC :: cast(u32) (6);
+    PlatformRolePerformanceServer :: cast(u32) (7);
+    PlatformRoleSlate :: cast(u32) (8);
+    PlatformRoleMaximum :: cast(u32) (9);
+}
+
 POWER_PLATFORM_ROLE :: _POWER_PLATFORM_ROLE;
 PPOWER_PLATFORM_ROLE :: *_POWER_PLATFORM_ROLE;
 
@@ -22419,8 +22580,10 @@ _IMAGE_AUX_SYMBOL_EX :: union {
 
 IMAGE_AUX_SYMBOL_EX :: _IMAGE_AUX_SYMBOL_EX;
 PIMAGE_AUX_SYMBOL_EX :: *_IMAGE_AUX_SYMBOL_EX;
-IMAGE_AUX_SYMBOL_TYPE :: u32;
-IMAGE_AUX_SYMBOL_TYPE_TOKEN_DEF :: 1;
+
+using IMAGE_AUX_SYMBOL_TYPE :: enum u32 {
+    IMAGE_AUX_SYMBOL_TYPE_TOKEN_DEF :: cast(u32) (1);
+}
 
 _IMAGE_RELOCATION :: struct {
     using anonymous_0: union {
@@ -22844,15 +23007,20 @@ _IMAGE_ARM_RUNTIME_FUNCTION_ENTRY :: struct {
 
 IMAGE_ARM_RUNTIME_FUNCTION_ENTRY :: _IMAGE_ARM_RUNTIME_FUNCTION_ENTRY;
 PIMAGE_ARM_RUNTIME_FUNCTION_ENTRY :: *_IMAGE_ARM_RUNTIME_FUNCTION_ENTRY;
-ARM64_FNPDATA_FLAGS :: u32;
-PdataRefToFullXdata :: 0;
-PdataPackedUnwindFunction :: 1;
-PdataPackedUnwindFragment :: 2;
-ARM64_FNPDATA_CR :: u32;
-PdataCrUnchained :: 0;
-PdataCrUnchainedSavedLr :: 1;
-PdataCrChainedWithPac :: 2;
-PdataCrChained :: 3;
+
+using ARM64_FNPDATA_FLAGS :: enum u32 {
+    PdataRefToFullXdata :: cast(u32) (0);
+    PdataPackedUnwindFunction :: cast(u32) (1);
+    PdataPackedUnwindFragment :: cast(u32) (2);
+}
+
+using ARM64_FNPDATA_CR :: enum u32 {
+    PdataCrUnchained :: cast(u32) (0);
+    PdataCrUnchainedSavedLr :: cast(u32) (1);
+    PdataCrChainedWithPac :: cast(u32) (2);
+    PdataCrChained :: cast(u32) (3);
+}
+
 IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY :: _IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
 PIMAGE_ARM64_RUNTIME_FUNCTION_ENTRY :: *_IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY;
 
@@ -23040,38 +23208,43 @@ IMPORT_OBJECT_HEADER :: struct {
     */
 }
 
-IMPORT_OBJECT_TYPE :: u32;
-IMPORT_OBJECT_CODE :: 0;
-IMPORT_OBJECT_DATA :: 1;
-IMPORT_OBJECT_CONST :: 2;
-IMPORT_OBJECT_NAME_TYPE :: u32;
-IMPORT_OBJECT_ORDINAL :: 0;
-IMPORT_OBJECT_NAME :: 1;
-IMPORT_OBJECT_NAME_NO_PREFIX :: 2;
-IMPORT_OBJECT_NAME_UNDECORATE :: 3;
-ReplacesCorHdrNumericDefines :: u32;
-COMIMAGE_FLAGS_ILONLY :: 1;
-COMIMAGE_FLAGS_32BITREQUIRED :: 2;
-COMIMAGE_FLAGS_IL_LIBRARY :: 4;
-COMIMAGE_FLAGS_STRONGNAMESIGNED :: 8;
-COMIMAGE_FLAGS_TRACKDEBUGDATA :: 65536;
-COR_VERSION_MAJOR_V2 :: 2;
-COR_VERSION_MAJOR :: 2;
-COR_VERSION_MINOR :: 0;
-COR_DELETED_NAME_LENGTH :: 8;
-COR_VTABLEGAP_NAME_LENGTH :: 8;
-NATIVE_TYPE_MAX_CB :: 1;
-COR_ILMETHOD_SECT_SMALL_MAX_DATASIZE :: 255;
-IMAGE_COR_MIH_METHODRVA :: 1;
-IMAGE_COR_MIH_EHRVA :: 2;
-IMAGE_COR_MIH_BASICBLOCK :: 8;
-COR_VTABLE_32BIT :: 1;
-COR_VTABLE_64BIT :: 2;
-COR_VTABLE_FROM_UNMANAGED :: 4;
-COR_VTABLE_CALL_MOST_DERIVED :: 16;
-IMAGE_COR_EATJ_THUNK_SIZE :: 32;
-MAX_CLASS_NAME :: 1024;
-MAX_PACKAGE_NAME :: 1024;
+using IMPORT_OBJECT_TYPE :: enum u32 {
+    IMPORT_OBJECT_CODE :: cast(u32) (0);
+    IMPORT_OBJECT_DATA :: cast(u32) (1);
+    IMPORT_OBJECT_CONST :: cast(u32) (2);
+}
+
+using IMPORT_OBJECT_NAME_TYPE :: enum u32 {
+    IMPORT_OBJECT_ORDINAL :: cast(u32) (0);
+    IMPORT_OBJECT_NAME :: cast(u32) (1);
+    IMPORT_OBJECT_NAME_NO_PREFIX :: cast(u32) (2);
+    IMPORT_OBJECT_NAME_UNDECORATE :: cast(u32) (3);
+}
+
+using ReplacesCorHdrNumericDefines :: enum u32 {
+    COMIMAGE_FLAGS_ILONLY :: cast(u32) (1);
+    COMIMAGE_FLAGS_32BITREQUIRED :: cast(u32) (2);
+    COMIMAGE_FLAGS_IL_LIBRARY :: cast(u32) (4);
+    COMIMAGE_FLAGS_STRONGNAMESIGNED :: cast(u32) (8);
+    COMIMAGE_FLAGS_TRACKDEBUGDATA :: cast(u32) (65536);
+    COR_VERSION_MAJOR_V2 :: cast(u32) (2);
+    COR_VERSION_MAJOR :: cast(u32) (2);
+    COR_VERSION_MINOR :: cast(u32) (0);
+    COR_DELETED_NAME_LENGTH :: cast(u32) (8);
+    COR_VTABLEGAP_NAME_LENGTH :: cast(u32) (8);
+    NATIVE_TYPE_MAX_CB :: cast(u32) (1);
+    COR_ILMETHOD_SECT_SMALL_MAX_DATASIZE :: cast(u32) (255);
+    IMAGE_COR_MIH_METHODRVA :: cast(u32) (1);
+    IMAGE_COR_MIH_EHRVA :: cast(u32) (2);
+    IMAGE_COR_MIH_BASICBLOCK :: cast(u32) (8);
+    COR_VTABLE_32BIT :: cast(u32) (1);
+    COR_VTABLE_64BIT :: cast(u32) (2);
+    COR_VTABLE_FROM_UNMANAGED :: cast(u32) (4);
+    COR_VTABLE_CALL_MOST_DERIVED :: cast(u32) (16);
+    IMAGE_COR_EATJ_THUNK_SIZE :: cast(u32) (32);
+    MAX_CLASS_NAME :: cast(u32) (1024);
+    MAX_PACKAGE_NAME :: cast(u32) (1024);
+}
 
 IMAGE_COR20_HEADER :: struct {
     cb: u32 #align 4;
@@ -23302,21 +23475,27 @@ POSVERSIONINFOEX :: POSVERSIONINFOEXA;
 LPOSVERSIONINFOEX :: LPOSVERSIONINFOEXA;
 VerSetConditionMask :: (ConditionMask: u64, TypeMask: u32, Condition: u8) -> u64 #c_call #foreign kernel32;
 RtlGetProductInfo :: (OSMajorVersion: u32, OSMinorVersion: u32, SpMajorVersion: u32, SpMinorVersion: u32, ReturnedProductType: PDWORD) -> BOOLEAN #c_call #foreign ntdll;
-_RTL_UMS_THREAD_INFO_CLASS :: u32;
-UmsThreadInvalidInfoClass :: 0;
-UmsThreadUserContext :: 1;
-UmsThreadPriority :: 2;
-UmsThreadAffinity :: 3;
-UmsThreadTeb :: 4;
-UmsThreadIsSuspended :: 5;
-UmsThreadIsTerminated :: 6;
-UmsThreadMaxInfoClass :: 7;
+
+using _RTL_UMS_THREAD_INFO_CLASS :: enum u32 {
+    UmsThreadInvalidInfoClass :: cast(u32) (0);
+    UmsThreadUserContext :: cast(u32) (1);
+    UmsThreadPriority :: cast(u32) (2);
+    UmsThreadAffinity :: cast(u32) (3);
+    UmsThreadTeb :: cast(u32) (4);
+    UmsThreadIsSuspended :: cast(u32) (5);
+    UmsThreadIsTerminated :: cast(u32) (6);
+    UmsThreadMaxInfoClass :: cast(u32) (7);
+}
+
 RTL_UMS_THREAD_INFO_CLASS :: _RTL_UMS_THREAD_INFO_CLASS;
 PRTL_UMS_THREAD_INFO_CLASS :: *_RTL_UMS_THREAD_INFO_CLASS;
-_RTL_UMS_SCHEDULER_REASON :: u32;
-UmsSchedulerStartup :: 0;
-UmsSchedulerThreadBlocked :: 1;
-UmsSchedulerThreadYield :: 2;
+
+using _RTL_UMS_SCHEDULER_REASON :: enum u32 {
+    UmsSchedulerStartup :: cast(u32) (0);
+    UmsSchedulerThreadBlocked :: cast(u32) (1);
+    UmsSchedulerThreadYield :: cast(u32) (2);
+}
+
 RTL_UMS_SCHEDULER_REASON :: _RTL_UMS_SCHEDULER_REASON;
 PRTL_UMS_SCHEDULER_REASON :: *_RTL_UMS_SCHEDULER_REASON;
 RTL_UMS_SCHEDULER_ENTRY_POINT :: #type (Reason: RTL_UMS_SCHEDULER_REASON, ActivationPayload: u64, SchedulerParam: PVOID) -> void #c_call;
@@ -23368,11 +23547,14 @@ RTL_CONDITION_VARIABLE :: _RTL_CONDITION_VARIABLE;
 PRTL_CONDITION_VARIABLE :: *_RTL_CONDITION_VARIABLE;
 PAPCFUNC :: #type (Parameter: u64) -> void #c_call;
 PVECTORED_EXCEPTION_HANDLER :: #type (ExceptionInfo: *_EXCEPTION_POINTERS) -> s32 #c_call;
-_HEAP_INFORMATION_CLASS :: u32;
-HeapCompatibilityInformation :: 0;
-HeapEnableTerminationOnCorruption :: 1;
-HeapOptimizeResources :: 3;
-HeapTag :: 7;
+
+using _HEAP_INFORMATION_CLASS :: enum u32 {
+    HeapCompatibilityInformation :: cast(u32) (0);
+    HeapEnableTerminationOnCorruption :: cast(u32) (1);
+    HeapOptimizeResources :: cast(u32) (3);
+    HeapTag :: cast(u32) (7);
+}
+
 HEAP_INFORMATION_CLASS :: _HEAP_INFORMATION_CLASS;
 
 _HEAP_OPTIMIZE_RESOURCES_INFORMATION :: struct {
@@ -23388,28 +23570,35 @@ WAITORTIMERCALLBACKFUNC :: #type (unknown0: PVOID, unknown1: BOOLEAN) -> void #c
 WAITORTIMERCALLBACK :: WAITORTIMERCALLBACKFUNC;
 PFLS_CALLBACK_FUNCTION :: #type (lpFlsData: PVOID) -> void #c_call;
 PSECURE_MEMORY_CACHE_CALLBACK :: #type (Addr: PVOID, Range: SIZE_T) -> BOOLEAN #c_call;
-_ACTIVATION_CONTEXT_INFO_CLASS :: u32;
-ActivationContextBasicInformation :: 1;
-ActivationContextDetailedInformation :: 2;
-AssemblyDetailedInformationInActivationContext :: 3;
-FileInformationInAssemblyOfAssemblyInActivationContext :: 4;
-RunlevelInformationInActivationContext :: 5;
-CompatibilityInformationInActivationContext :: 6;
-ActivationContextManifestResourceName :: 7;
-MaxActivationContextInfoClass :: 8;
-AssemblyDetailedInformationInActivationContxt :: 3;
-FileInformationInAssemblyOfAssemblyInActivationContxt :: 4;
+
+using _ACTIVATION_CONTEXT_INFO_CLASS :: enum u32 {
+    ActivationContextBasicInformation :: cast(u32) (1);
+    ActivationContextDetailedInformation :: cast(u32) (2);
+    AssemblyDetailedInformationInActivationContext :: cast(u32) (3);
+    FileInformationInAssemblyOfAssemblyInActivationContext :: cast(u32) (4);
+    RunlevelInformationInActivationContext :: cast(u32) (5);
+    CompatibilityInformationInActivationContext :: cast(u32) (6);
+    ActivationContextManifestResourceName :: cast(u32) (7);
+    MaxActivationContextInfoClass :: cast(u32) (8);
+    AssemblyDetailedInformationInActivationContxt :: cast(u32) (3);
+    FileInformationInAssemblyOfAssemblyInActivationContxt :: cast(u32) (4);
+}
+
 ACTIVATION_CONTEXT_INFO_CLASS :: _ACTIVATION_CONTEXT_INFO_CLASS;
-ACTCTX_REQUESTED_RUN_LEVEL :: u32;
-ACTCTX_RUN_LEVEL_UNSPECIFIED :: 0;
-ACTCTX_RUN_LEVEL_AS_INVOKER :: 1;
-ACTCTX_RUN_LEVEL_HIGHEST_AVAILABLE :: 2;
-ACTCTX_RUN_LEVEL_REQUIRE_ADMIN :: 3;
-ACTCTX_RUN_LEVEL_NUMBERS :: 4;
-ACTCTX_COMPATIBILITY_ELEMENT_TYPE :: u32;
-ACTCTX_COMPATIBILITY_ELEMENT_TYPE_UNKNOWN :: 0;
-ACTCTX_COMPATIBILITY_ELEMENT_TYPE_OS :: 1;
-ACTCTX_COMPATIBILITY_ELEMENT_TYPE_MITIGATION :: 2;
+
+using ACTCTX_REQUESTED_RUN_LEVEL :: enum u32 {
+    ACTCTX_RUN_LEVEL_UNSPECIFIED :: cast(u32) (0);
+    ACTCTX_RUN_LEVEL_AS_INVOKER :: cast(u32) (1);
+    ACTCTX_RUN_LEVEL_HIGHEST_AVAILABLE :: cast(u32) (2);
+    ACTCTX_RUN_LEVEL_REQUIRE_ADMIN :: cast(u32) (3);
+    ACTCTX_RUN_LEVEL_NUMBERS :: cast(u32) (4);
+}
+
+using ACTCTX_COMPATIBILITY_ELEMENT_TYPE :: enum u32 {
+    ACTCTX_COMPATIBILITY_ELEMENT_TYPE_UNKNOWN :: cast(u32) (0);
+    ACTCTX_COMPATIBILITY_ELEMENT_TYPE_OS :: cast(u32) (1);
+    ACTCTX_COMPATIBILITY_ELEMENT_TYPE_MITIGATION :: cast(u32) (2);
+}
 
 _ACTIVATION_CONTEXT_QUERY_INDEX :: struct {
     ulAssemblyIndex: u32 #align 4;
@@ -23622,26 +23811,35 @@ _PACKEDEVENTINFO :: struct {
 
 PACKEDEVENTINFO :: _PACKEDEVENTINFO;
 PPACKEDEVENTINFO :: *_PACKEDEVENTINFO;
-_CM_SERVICE_NODE_TYPE :: u32;
-DriverType :: 1;
-FileSystemType :: 2;
-Win32ServiceOwnProcess :: 16;
-Win32ServiceShareProcess :: 32;
-AdapterType :: 4;
-RecognizerType :: 8;
+
+using _CM_SERVICE_NODE_TYPE :: enum u32 {
+    DriverType :: cast(u32) (1);
+    FileSystemType :: cast(u32) (2);
+    Win32ServiceOwnProcess :: cast(u32) (16);
+    Win32ServiceShareProcess :: cast(u32) (32);
+    AdapterType :: cast(u32) (4);
+    RecognizerType :: cast(u32) (8);
+}
+
 SERVICE_NODE_TYPE :: _CM_SERVICE_NODE_TYPE;
-_CM_SERVICE_LOAD_TYPE :: u32;
-BootLoad :: 0;
-SystemLoad :: 1;
-AutoLoad :: 2;
-DemandLoad :: 3;
-DisableLoad :: 4;
+
+using _CM_SERVICE_LOAD_TYPE :: enum u32 {
+    BootLoad :: cast(u32) (0);
+    SystemLoad :: cast(u32) (1);
+    AutoLoad :: cast(u32) (2);
+    DemandLoad :: cast(u32) (3);
+    DisableLoad :: cast(u32) (4);
+}
+
 SERVICE_LOAD_TYPE :: _CM_SERVICE_LOAD_TYPE;
-_CM_ERROR_CONTROL_TYPE :: u32;
-IgnoreError :: 0;
-NormalError :: 1;
-SevereError :: 2;
-CriticalError :: 3;
+
+using _CM_ERROR_CONTROL_TYPE :: enum u32 {
+    IgnoreError :: cast(u32) (0);
+    NormalError :: cast(u32) (1);
+    SevereError :: cast(u32) (2);
+    CriticalError :: cast(u32) (3);
+}
+
 SERVICE_ERROR_TYPE :: _CM_ERROR_CONTROL_TYPE;
 
 _TAPE_ERASE :: struct {
@@ -23751,21 +23949,24 @@ _TAPE_WMI_OPERATIONS :: struct {
 
 TAPE_WMI_OPERATIONS :: _TAPE_WMI_OPERATIONS;
 PTAPE_WMI_OPERATIONS :: *_TAPE_WMI_OPERATIONS;
-_TAPE_DRIVE_PROBLEM_TYPE :: u32;
-TapeDriveProblemNone :: 0;
-TapeDriveReadWriteWarning :: 1;
-TapeDriveReadWriteError :: 2;
-TapeDriveReadWarning :: 3;
-TapeDriveWriteWarning :: 4;
-TapeDriveReadError :: 5;
-TapeDriveWriteError :: 6;
-TapeDriveHardwareError :: 7;
-TapeDriveUnsupportedMedia :: 8;
-TapeDriveScsiConnectionError :: 9;
-TapeDriveTimetoClean :: 10;
-TapeDriveCleanDriveNow :: 11;
-TapeDriveMediaLifeExpired :: 12;
-TapeDriveSnappedTape :: 13;
+
+using _TAPE_DRIVE_PROBLEM_TYPE :: enum u32 {
+    TapeDriveProblemNone :: cast(u32) (0);
+    TapeDriveReadWriteWarning :: cast(u32) (1);
+    TapeDriveReadWriteError :: cast(u32) (2);
+    TapeDriveReadWarning :: cast(u32) (3);
+    TapeDriveWriteWarning :: cast(u32) (4);
+    TapeDriveReadError :: cast(u32) (5);
+    TapeDriveWriteError :: cast(u32) (6);
+    TapeDriveHardwareError :: cast(u32) (7);
+    TapeDriveUnsupportedMedia :: cast(u32) (8);
+    TapeDriveScsiConnectionError :: cast(u32) (9);
+    TapeDriveTimetoClean :: cast(u32) (10);
+    TapeDriveCleanDriveNow :: cast(u32) (11);
+    TapeDriveMediaLifeExpired :: cast(u32) (12);
+    TapeDriveSnappedTape :: cast(u32) (13);
+}
+
 TAPE_DRIVE_PROBLEM_TYPE :: _TAPE_DRIVE_PROBLEM_TYPE;
 TP_VERSION :: u32;
 PTP_VERSION :: *u32;
@@ -23776,12 +23977,15 @@ PTP_SIMPLE_CALLBACK :: #type (Instance: PTP_CALLBACK_INSTANCE, Context: PVOID) -
 _TP_POOL :: struct {} // Native incomplete type; pointers only.
 TP_POOL :: _TP_POOL;
 PTP_POOL :: *_TP_POOL;
-_TP_CALLBACK_PRIORITY :: u32;
-TP_CALLBACK_PRIORITY_HIGH :: 0;
-TP_CALLBACK_PRIORITY_NORMAL :: 1;
-TP_CALLBACK_PRIORITY_LOW :: 2;
-TP_CALLBACK_PRIORITY_INVALID :: 3;
-TP_CALLBACK_PRIORITY_COUNT :: 3;
+
+using _TP_CALLBACK_PRIORITY :: enum u32 {
+    TP_CALLBACK_PRIORITY_HIGH :: cast(u32) (0);
+    TP_CALLBACK_PRIORITY_NORMAL :: cast(u32) (1);
+    TP_CALLBACK_PRIORITY_LOW :: cast(u32) (2);
+    TP_CALLBACK_PRIORITY_INVALID :: cast(u32) (3);
+    TP_CALLBACK_PRIORITY_COUNT :: cast(u32) (3);
+}
+
 TP_CALLBACK_PRIORITY :: _TP_CALLBACK_PRIORITY;
 
 _TP_POOL_STACK_INFORMATION :: struct {
@@ -23853,15 +24057,21 @@ _TEB :: struct {} // Native incomplete type; pointers only.
 NtCurrentTeb :: () -> *_TEB #c_call #foreign kernel32;
 GetCurrentFiber :: () -> PVOID #c_call #foreign kernel32;
 GetFiberData :: () -> PVOID #c_call #foreign kernel32;
-_TRANSACTION_OUTCOME :: u32;
-TransactionOutcomeUndetermined :: 1;
-TransactionOutcomeCommitted :: 2;
-TransactionOutcomeAborted :: 3;
+
+using _TRANSACTION_OUTCOME :: enum u32 {
+    TransactionOutcomeUndetermined :: cast(u32) (1);
+    TransactionOutcomeCommitted :: cast(u32) (2);
+    TransactionOutcomeAborted :: cast(u32) (3);
+}
+
 TRANSACTION_OUTCOME :: _TRANSACTION_OUTCOME;
-_TRANSACTION_STATE :: u32;
-TransactionStateNormal :: 1;
-TransactionStateIndoubt :: 2;
-TransactionStateCommittedNotify :: 3;
+
+using _TRANSACTION_STATE :: enum u32 {
+    TransactionStateNormal :: cast(u32) (1);
+    TransactionStateIndoubt :: cast(u32) (2);
+    TransactionStateCommittedNotify :: cast(u32) (3);
+}
+
 TRANSACTION_STATE :: _TRANSACTION_STATE;
 
 _TRANSACTION_BASIC_INFORMATION :: struct {
@@ -23968,25 +24178,34 @@ _RESOURCEMANAGER_COMPLETION_INFORMATION :: struct {
 
 RESOURCEMANAGER_COMPLETION_INFORMATION :: _RESOURCEMANAGER_COMPLETION_INFORMATION;
 PRESOURCEMANAGER_COMPLETION_INFORMATION :: *_RESOURCEMANAGER_COMPLETION_INFORMATION;
-_TRANSACTION_INFORMATION_CLASS :: u32;
-TransactionBasicInformation :: 0;
-TransactionPropertiesInformation :: 1;
-TransactionEnlistmentInformation :: 2;
-TransactionSuperiorEnlistmentInformation :: 3;
-TransactionBindInformation :: 4;
-TransactionDTCPrivateInformation :: 5;
+
+using _TRANSACTION_INFORMATION_CLASS :: enum u32 {
+    TransactionBasicInformation :: cast(u32) (0);
+    TransactionPropertiesInformation :: cast(u32) (1);
+    TransactionEnlistmentInformation :: cast(u32) (2);
+    TransactionSuperiorEnlistmentInformation :: cast(u32) (3);
+    TransactionBindInformation :: cast(u32) (4);
+    TransactionDTCPrivateInformation :: cast(u32) (5);
+}
+
 TRANSACTION_INFORMATION_CLASS :: _TRANSACTION_INFORMATION_CLASS;
-_TRANSACTIONMANAGER_INFORMATION_CLASS :: u32;
-TransactionManagerBasicInformation :: 0;
-TransactionManagerLogInformation :: 1;
-TransactionManagerLogPathInformation :: 2;
-TransactionManagerOnlineProbeInformation :: 3;
-TransactionManagerRecoveryInformation :: 4;
-TransactionManagerOldestTransactionInformation :: 5;
+
+using _TRANSACTIONMANAGER_INFORMATION_CLASS :: enum u32 {
+    TransactionManagerBasicInformation :: cast(u32) (0);
+    TransactionManagerLogInformation :: cast(u32) (1);
+    TransactionManagerLogPathInformation :: cast(u32) (2);
+    TransactionManagerOnlineProbeInformation :: cast(u32) (3);
+    TransactionManagerRecoveryInformation :: cast(u32) (4);
+    TransactionManagerOldestTransactionInformation :: cast(u32) (5);
+}
+
 TRANSACTIONMANAGER_INFORMATION_CLASS :: _TRANSACTIONMANAGER_INFORMATION_CLASS;
-_RESOURCEMANAGER_INFORMATION_CLASS :: u32;
-ResourceManagerBasicInformation :: 0;
-ResourceManagerCompletionInformation :: 1;
+
+using _RESOURCEMANAGER_INFORMATION_CLASS :: enum u32 {
+    ResourceManagerBasicInformation :: cast(u32) (0);
+    ResourceManagerCompletionInformation :: cast(u32) (1);
+}
+
 RESOURCEMANAGER_INFORMATION_CLASS :: _RESOURCEMANAGER_INFORMATION_CLASS;
 
 _ENLISTMENT_BASIC_INFORMATION :: struct {
@@ -24006,10 +24225,13 @@ _ENLISTMENT_CRM_INFORMATION :: struct {
 
 ENLISTMENT_CRM_INFORMATION :: _ENLISTMENT_CRM_INFORMATION;
 PENLISTMENT_CRM_INFORMATION :: *_ENLISTMENT_CRM_INFORMATION;
-_ENLISTMENT_INFORMATION_CLASS :: u32;
-EnlistmentBasicInformation :: 0;
-EnlistmentRecoveryInformation :: 1;
-EnlistmentCrmInformation :: 2;
+
+using _ENLISTMENT_INFORMATION_CLASS :: enum u32 {
+    EnlistmentBasicInformation :: cast(u32) (0);
+    EnlistmentRecoveryInformation :: cast(u32) (1);
+    EnlistmentCrmInformation :: cast(u32) (2);
+}
+
 ENLISTMENT_INFORMATION_CLASS :: _ENLISTMENT_INFORMATION_CLASS;
 
 _TRANSACTION_LIST_ENTRY :: struct {
@@ -24026,12 +24248,15 @@ _TRANSACTION_LIST_INFORMATION :: struct {
 
 TRANSACTION_LIST_INFORMATION :: _TRANSACTION_LIST_INFORMATION;
 PTRANSACTION_LIST_INFORMATION :: *_TRANSACTION_LIST_INFORMATION;
-_KTMOBJECT_TYPE :: u32;
-KTMOBJECT_TRANSACTION :: 0;
-KTMOBJECT_TRANSACTION_MANAGER :: 1;
-KTMOBJECT_RESOURCE_MANAGER :: 2;
-KTMOBJECT_ENLISTMENT :: 3;
-KTMOBJECT_INVALID :: 4;
+
+using _KTMOBJECT_TYPE :: enum u32 {
+    KTMOBJECT_TRANSACTION :: cast(u32) (0);
+    KTMOBJECT_TRANSACTION_MANAGER :: cast(u32) (1);
+    KTMOBJECT_RESOURCE_MANAGER :: cast(u32) (2);
+    KTMOBJECT_ENLISTMENT :: cast(u32) (3);
+    KTMOBJECT_INVALID :: cast(u32) (4);
+}
+
 KTMOBJECT_TYPE :: _KTMOBJECT_TYPE;
 PKTMOBJECT_TYPE :: *_KTMOBJECT_TYPE;
 
@@ -24414,15 +24639,19 @@ DPI_AWARENESS_CONTEXT__ :: struct {
 }
 
 DPI_AWARENESS_CONTEXT :: *DPI_AWARENESS_CONTEXT__;
-DPI_AWARENESS :: s32;
-DPI_AWARENESS_INVALID :: -1;
-DPI_AWARENESS_UNAWARE :: 0;
-DPI_AWARENESS_SYSTEM_AWARE :: 1;
-DPI_AWARENESS_PER_MONITOR_AWARE :: 2;
-DPI_HOSTING_BEHAVIOR :: s32;
-DPI_HOSTING_BEHAVIOR_INVALID :: -1;
-DPI_HOSTING_BEHAVIOR_DEFAULT :: 0;
-DPI_HOSTING_BEHAVIOR_MIXED :: 1;
+
+using DPI_AWARENESS :: enum s32 {
+    DPI_AWARENESS_INVALID :: cast(s32) (-1);
+    DPI_AWARENESS_UNAWARE :: cast(s32) (0);
+    DPI_AWARENESS_SYSTEM_AWARE :: cast(s32) (1);
+    DPI_AWARENESS_PER_MONITOR_AWARE :: cast(s32) (2);
+}
+
+using DPI_HOSTING_BEHAVIOR :: enum s32 {
+    DPI_HOSTING_BEHAVIOR_INVALID :: cast(s32) (-1);
+    DPI_HOSTING_BEHAVIOR_DEFAULT :: cast(s32) (0);
+    DPI_HOSTING_BEHAVIOR_MIXED :: cast(s32) (1);
+}
 
 _SECURITY_ATTRIBUTES :: struct {
     nLength: u32 #align 8;
@@ -24511,63 +24740,81 @@ LPWIN32_FIND_DATAW :: *_WIN32_FIND_DATAW;
 WIN32_FIND_DATA :: WIN32_FIND_DATAA;
 PWIN32_FIND_DATA :: PWIN32_FIND_DATAA;
 LPWIN32_FIND_DATA :: LPWIN32_FIND_DATAA;
-_FINDEX_INFO_LEVELS :: u32;
-FindExInfoStandard :: 0;
-FindExInfoBasic :: 1;
-FindExInfoMaxInfoLevel :: 2;
+
+using _FINDEX_INFO_LEVELS :: enum u32 {
+    FindExInfoStandard :: cast(u32) (0);
+    FindExInfoBasic :: cast(u32) (1);
+    FindExInfoMaxInfoLevel :: cast(u32) (2);
+}
+
 FINDEX_INFO_LEVELS :: _FINDEX_INFO_LEVELS;
-_FINDEX_SEARCH_OPS :: u32;
-FindExSearchNameMatch :: 0;
-FindExSearchLimitToDirectories :: 1;
-FindExSearchLimitToDevices :: 2;
-FindExSearchMaxSearchOp :: 3;
+
+using _FINDEX_SEARCH_OPS :: enum u32 {
+    FindExSearchNameMatch :: cast(u32) (0);
+    FindExSearchLimitToDirectories :: cast(u32) (1);
+    FindExSearchLimitToDevices :: cast(u32) (2);
+    FindExSearchMaxSearchOp :: cast(u32) (3);
+}
+
 FINDEX_SEARCH_OPS :: _FINDEX_SEARCH_OPS;
-_READ_DIRECTORY_NOTIFY_INFORMATION_CLASS :: u32;
-ReadDirectoryNotifyInformation :: 1;
-ReadDirectoryNotifyExtendedInformation :: 2;
-ReadDirectoryNotifyFullInformation :: 3;
-ReadDirectoryNotifyMaximumInformation :: 4;
+
+using _READ_DIRECTORY_NOTIFY_INFORMATION_CLASS :: enum u32 {
+    ReadDirectoryNotifyInformation :: cast(u32) (1);
+    ReadDirectoryNotifyExtendedInformation :: cast(u32) (2);
+    ReadDirectoryNotifyFullInformation :: cast(u32) (3);
+    ReadDirectoryNotifyMaximumInformation :: cast(u32) (4);
+}
+
 READ_DIRECTORY_NOTIFY_INFORMATION_CLASS :: _READ_DIRECTORY_NOTIFY_INFORMATION_CLASS;
 PREAD_DIRECTORY_NOTIFY_INFORMATION_CLASS :: *_READ_DIRECTORY_NOTIFY_INFORMATION_CLASS;
-_GET_FILEEX_INFO_LEVELS :: u32;
-GetFileExInfoStandard :: 0;
-GetFileExMaxInfoLevel :: 1;
+
+using _GET_FILEEX_INFO_LEVELS :: enum u32 {
+    GetFileExInfoStandard :: cast(u32) (0);
+    GetFileExMaxInfoLevel :: cast(u32) (1);
+}
+
 GET_FILEEX_INFO_LEVELS :: _GET_FILEEX_INFO_LEVELS;
-_FILE_INFO_BY_HANDLE_CLASS :: u32;
-FileBasicInfo :: 0;
-FileStandardInfo :: 1;
-FileNameInfo :: 2;
-FileRenameInfo :: 3;
-FileDispositionInfo :: 4;
-FileAllocationInfo :: 5;
-FileEndOfFileInfo :: 6;
-FileStreamInfo :: 7;
-FileCompressionInfo :: 8;
-FileAttributeTagInfo :: 9;
-FileIdBothDirectoryInfo :: 10;
-FileIdBothDirectoryRestartInfo :: 11;
-FileIoPriorityHintInfo :: 12;
-FileRemoteProtocolInfo :: 13;
-FileFullDirectoryInfo :: 14;
-FileFullDirectoryRestartInfo :: 15;
-FileStorageInfo :: 16;
-FileAlignmentInfo :: 17;
-FileIdInfo :: 18;
-FileIdExtdDirectoryInfo :: 19;
-FileIdExtdDirectoryRestartInfo :: 20;
-FileDispositionInfoEx :: 21;
-FileRenameInfoEx :: 22;
-FileCaseSensitiveInfo :: 23;
-FileNormalizedNameInfo :: 24;
-MaximumFileInfoByHandleClass :: 25;
+
+using _FILE_INFO_BY_HANDLE_CLASS :: enum u32 {
+    FileBasicInfo :: cast(u32) (0);
+    FileStandardInfo :: cast(u32) (1);
+    FileNameInfo :: cast(u32) (2);
+    FileRenameInfo :: cast(u32) (3);
+    FileDispositionInfo :: cast(u32) (4);
+    FileAllocationInfo :: cast(u32) (5);
+    FileEndOfFileInfo :: cast(u32) (6);
+    FileStreamInfo :: cast(u32) (7);
+    FileCompressionInfo :: cast(u32) (8);
+    FileAttributeTagInfo :: cast(u32) (9);
+    FileIdBothDirectoryInfo :: cast(u32) (10);
+    FileIdBothDirectoryRestartInfo :: cast(u32) (11);
+    FileIoPriorityHintInfo :: cast(u32) (12);
+    FileRemoteProtocolInfo :: cast(u32) (13);
+    FileFullDirectoryInfo :: cast(u32) (14);
+    FileFullDirectoryRestartInfo :: cast(u32) (15);
+    FileStorageInfo :: cast(u32) (16);
+    FileAlignmentInfo :: cast(u32) (17);
+    FileIdInfo :: cast(u32) (18);
+    FileIdExtdDirectoryInfo :: cast(u32) (19);
+    FileIdExtdDirectoryRestartInfo :: cast(u32) (20);
+    FileDispositionInfoEx :: cast(u32) (21);
+    FileRenameInfoEx :: cast(u32) (22);
+    FileCaseSensitiveInfo :: cast(u32) (23);
+    FileNormalizedNameInfo :: cast(u32) (24);
+    MaximumFileInfoByHandleClass :: cast(u32) (25);
+}
+
 FILE_INFO_BY_HANDLE_CLASS :: _FILE_INFO_BY_HANDLE_CLASS;
 PFILE_INFO_BY_HANDLE_CLASS :: *_FILE_INFO_BY_HANDLE_CLASS;
-_FILE_INFO_BY_NAME_CLASS :: u32;
-FileStatByNameInfo :: 0;
-FileStatLxByNameInfo :: 1;
-FileCaseSensitiveByNameInfo :: 2;
-FileStatBasicByNameInfo :: 3;
-MaximumFileInfoByNameClass :: 4;
+
+using _FILE_INFO_BY_NAME_CLASS :: enum u32 {
+    FileStatByNameInfo :: cast(u32) (0);
+    FileStatLxByNameInfo :: cast(u32) (1);
+    FileCaseSensitiveByNameInfo :: cast(u32) (2);
+    FileStatBasicByNameInfo :: cast(u32) (3);
+    MaximumFileInfoByNameClass :: cast(u32) (4);
+}
+
 FILE_INFO_BY_NAME_CLASS :: _FILE_INFO_BY_NAME_CLASS;
 PFILE_INFO_BY_NAME_CLASS :: *_FILE_INFO_BY_NAME_CLASS;
 CRITICAL_SECTION :: RTL_CRITICAL_SECTION;
@@ -25013,9 +25260,12 @@ PGET_MODULE_HANDLE_EXA :: #type (dwFlags: u32, lpModuleName: LPCSTR, phModule: *
 PGET_MODULE_HANDLE_EXW :: #type (dwFlags: u32, lpModuleName: LPCWSTR, phModule: *HMODULE) -> WINBOOL #c_call;
 LoadStringA :: (hInstance: HINSTANCE, uID: u32, lpBuffer: LPSTR, cchBufferMax: s32) -> s32 #c_call #foreign user32;
 LoadStringW :: (hInstance: HINSTANCE, uID: u32, lpBuffer: LPWSTR, cchBufferMax: s32) -> s32 #c_call #foreign user32;
-_MEMORY_RESOURCE_NOTIFICATION_TYPE :: u32;
-LowMemoryResourceNotification :: 0;
-HighMemoryResourceNotification :: 1;
+
+using _MEMORY_RESOURCE_NOTIFICATION_TYPE :: enum u32 {
+    LowMemoryResourceNotification :: cast(u32) (0);
+    HighMemoryResourceNotification :: cast(u32) (1);
+}
+
 MEMORY_RESOURCE_NOTIFICATION_TYPE :: _MEMORY_RESOURCE_NOTIFICATION_TYPE;
 
 _WIN32_MEMORY_RANGE_ENTRY :: struct {
@@ -25069,8 +25319,10 @@ BAD_MEMORY_CALLBACK_ROUTINE :: #type () -> void #c_call;
 PBAD_MEMORY_CALLBACK_ROUTINE :: #type () -> void #c_call;
 RegisterBadMemoryNotification :: (Callback: PBAD_MEMORY_CALLBACK_ROUTINE) -> PVOID #c_call #foreign kernel32;
 UnregisterBadMemoryNotification :: (RegistrationHandle: PVOID) -> WINBOOL #c_call #foreign kernel32;
-WIN32_MEMORY_INFORMATION_CLASS :: u32;
-MemoryRegionInfo :: 0;
+
+using WIN32_MEMORY_INFORMATION_CLASS :: enum u32 {
+    MemoryRegionInfo :: cast(u32) (0);
+}
 
 WIN32_MEMORY_REGION_INFORMATION :: struct {
     AllocationBase: PVOID #align 8;
@@ -25106,11 +25358,14 @@ SetProcessWorkingSetSizeEx :: (hProcess: HANDLE, dwMinimumWorkingSetSize: SIZE_T
 GetWriteWatch :: (dwFlags: u32, lpBaseAddress: PVOID, dwRegionSize: SIZE_T, lpAddresses: *PVOID, lpdwCount: *u64, lpdwGranularity: LPDWORD) -> u32 #c_call #foreign kernel32;
 ResetWriteWatch :: (lpBaseAddress: LPVOID, dwRegionSize: SIZE_T) -> u32 #c_call #foreign kernel32;
 VirtualFreeEx :: (hProcess: HANDLE, lpAddress: LPVOID, dwSize: SIZE_T, dwFreeType: u32) -> WINBOOL #c_call #foreign kernel32;
-_OFFER_PRIORITY :: u32;
-VmOfferPriorityVeryLow :: 1;
-VmOfferPriorityLow :: 2;
-VmOfferPriorityBelowNormal :: 3;
-VmOfferPriorityNormal :: 4;
+
+using _OFFER_PRIORITY :: enum u32 {
+    VmOfferPriorityVeryLow :: cast(u32) (1);
+    VmOfferPriorityLow :: cast(u32) (2);
+    VmOfferPriorityBelowNormal :: cast(u32) (3);
+    VmOfferPriorityNormal :: cast(u32) (4);
+}
+
 OFFER_PRIORITY :: _OFFER_PRIORITY;
 DiscardVirtualMemory :: (VirtualAddress: PVOID, Size: SIZE_T) -> u32 #c_call #foreign kernel32;
 OfferVirtualMemory :: (VirtualAddress: PVOID, Size: SIZE_T, Priority: OFFER_PRIORITY) -> u32 #c_call #foreign kernel32;
@@ -25232,20 +25487,23 @@ _PROCESS_INFORMATION :: struct {
 PROCESS_INFORMATION :: _PROCESS_INFORMATION;
 PPROCESS_INFORMATION :: *_PROCESS_INFORMATION;
 LPPROCESS_INFORMATION :: *_PROCESS_INFORMATION;
-_PROCESS_INFORMATION_CLASS :: u32;
-ProcessMemoryPriority :: 0;
-ProcessMemoryExhaustionInfo :: 1;
-ProcessAppMemoryInfo :: 2;
-ProcessInPrivateInfo :: 3;
-ProcessPowerThrottling :: 4;
-ProcessReservedValue1 :: 5;
-ProcessTelemetryCoverageInfo :: 6;
-ProcessProtectionLevelInfo :: 7;
-ProcessLeapSecondInfo :: 8;
-ProcessMachineTypeInfo :: 9;
-ProcessOverrideSubsequentPrefetchParameter :: 10;
-ProcessMaxOverridePrefetchParameter :: 11;
-ProcessInformationClassMax :: 12;
+
+using _PROCESS_INFORMATION_CLASS :: enum u32 {
+    ProcessMemoryPriority :: cast(u32) (0);
+    ProcessMemoryExhaustionInfo :: cast(u32) (1);
+    ProcessAppMemoryInfo :: cast(u32) (2);
+    ProcessInPrivateInfo :: cast(u32) (3);
+    ProcessPowerThrottling :: cast(u32) (4);
+    ProcessReservedValue1 :: cast(u32) (5);
+    ProcessTelemetryCoverageInfo :: cast(u32) (6);
+    ProcessProtectionLevelInfo :: cast(u32) (7);
+    ProcessLeapSecondInfo :: cast(u32) (8);
+    ProcessMachineTypeInfo :: cast(u32) (9);
+    ProcessOverrideSubsequentPrefetchParameter :: cast(u32) (10);
+    ProcessMaxOverridePrefetchParameter :: cast(u32) (11);
+    ProcessInformationClassMax :: cast(u32) (12);
+}
+
 PROCESS_INFORMATION_CLASS :: _PROCESS_INFORMATION_CLASS;
 
 _APP_MEMORY_INFORMATION :: struct {
@@ -25257,10 +25515,13 @@ _APP_MEMORY_INFORMATION :: struct {
 
 APP_MEMORY_INFORMATION :: _APP_MEMORY_INFORMATION;
 PAPP_MEMORY_INFORMATION :: *_APP_MEMORY_INFORMATION;
-_MACHINE_ATTRIBUTES :: u32;
-UserEnabled :: 1;
-KernelEnabled :: 2;
-Wow64Container :: 4;
+
+using _MACHINE_ATTRIBUTES :: enum u32 {
+    UserEnabled :: cast(u32) (1);
+    KernelEnabled :: cast(u32) (2);
+    Wow64Container :: cast(u32) (4);
+}
+
 MACHINE_ATTRIBUTES :: _MACHINE_ATTRIBUTES;
 
 _PROCESS_MACHINE_INFORMATION :: struct {
@@ -25275,9 +25536,11 @@ OVERRIDE_PREFETCH_PARAMETER :: struct {
     Value: u32 #align 4;
 }
 
-_PROCESS_MEMORY_EXHAUSTION_TYPE :: u32;
-PMETypeFailFastOnCommitFailure :: 0;
-PMETypeMax :: 1;
+using _PROCESS_MEMORY_EXHAUSTION_TYPE :: enum u32 {
+    PMETypeFailFastOnCommitFailure :: cast(u32) (0);
+    PMETypeMax :: cast(u32) (1);
+}
+
 PROCESS_MEMORY_EXHAUSTION_TYPE :: _PROCESS_MEMORY_EXHAUSTION_TYPE;
 PPROCESS_MEMORY_EXHAUSTION_TYPE :: *_PROCESS_MEMORY_EXHAUSTION_TYPE;
 
@@ -25383,10 +25646,13 @@ TlsSetValue :: (dwTlsIndex: u32, lpTlsValue: LPVOID) -> WINBOOL #c_call #foreign
 TlsFree :: (dwTlsIndex: u32) -> WINBOOL #c_call #foreign kernel32;
 SetThreadIdealProcessorEx :: (hThread: HANDLE, lpIdealProcessor: PPROCESSOR_NUMBER, lpPreviousIdealProcessor: PPROCESSOR_NUMBER) -> WINBOOL #c_call #foreign kernel32;
 SetProcessDynamicEHContinuationTargets :: (Process: HANDLE, NumberOfTargets: u16, Targets: PPROCESS_DYNAMIC_EH_CONTINUATION_TARGET) -> WINBOOL #c_call #foreign kernel32;
-_QUEUE_USER_APC_FLAGS :: u32;
-QUEUE_USER_APC_FLAGS_NONE :: 0;
-QUEUE_USER_APC_FLAGS_SPECIAL_USER_APC :: 1;
-QUEUE_USER_APC_CALLBACK_DATA_CONTEXT :: 65536;
+
+using _QUEUE_USER_APC_FLAGS :: enum u32 {
+    QUEUE_USER_APC_FLAGS_NONE :: cast(u32) (0);
+    QUEUE_USER_APC_FLAGS_SPECIAL_USER_APC :: cast(u32) (1);
+    QUEUE_USER_APC_CALLBACK_DATA_CONTEXT :: cast(u32) (65536);
+}
+
 QUEUE_USER_APC_FLAGS :: _QUEUE_USER_APC_FLAGS;
 
 _APC_CALLBACK_DATA :: struct {
@@ -25646,16 +25912,19 @@ GetTickCount :: () -> u32 #c_call #foreign kernel32;
 GetSystemTimePreciseAsFileTime :: (lpSystemTimeAsFileTime: LPFILETIME) -> void #c_call #foreign kernel32;
 GetVersionExA :: (lpVersionInformation: LPOSVERSIONINFOA) -> WINBOOL #c_call #foreign kernel32;
 GetVersionExW :: (lpVersionInformation: LPOSVERSIONINFOW) -> WINBOOL #c_call #foreign kernel32;
-_COMPUTER_NAME_FORMAT :: u32;
-ComputerNameNetBIOS :: 0;
-ComputerNameDnsHostname :: 1;
-ComputerNameDnsDomain :: 2;
-ComputerNameDnsFullyQualified :: 3;
-ComputerNamePhysicalNetBIOS :: 4;
-ComputerNamePhysicalDnsHostname :: 5;
-ComputerNamePhysicalDnsDomain :: 6;
-ComputerNamePhysicalDnsFullyQualified :: 7;
-ComputerNameMax :: 8;
+
+using _COMPUTER_NAME_FORMAT :: enum u32 {
+    ComputerNameNetBIOS :: cast(u32) (0);
+    ComputerNameDnsHostname :: cast(u32) (1);
+    ComputerNameDnsDomain :: cast(u32) (2);
+    ComputerNameDnsFullyQualified :: cast(u32) (3);
+    ComputerNamePhysicalNetBIOS :: cast(u32) (4);
+    ComputerNamePhysicalDnsHostname :: cast(u32) (5);
+    ComputerNamePhysicalDnsDomain :: cast(u32) (6);
+    ComputerNamePhysicalDnsFullyQualified :: cast(u32) (7);
+    ComputerNameMax :: cast(u32) (8);
+}
+
 COMPUTER_NAME_FORMAT :: _COMPUTER_NAME_FORMAT;
 GetVersion :: () -> u32 #c_call #foreign kernel32;
 SetLocalTime :: (lpSystemTime: *SYSTEMTIME) -> WINBOOL #c_call #foreign kernel32;
@@ -25727,14 +25996,19 @@ GetSystemWow64Directory2W :: (lpBuffer: LPWSTR, uSize: u32, ImageFileMachineType
 IsWow64GuestMachineSupported :: (WowGuestMachine: u16, MachineIsSupported: *WINBOOL) -> HRESULT #c_call #foreign kernel32;
 IsWow64Process :: (hProcess: HANDLE, Wow64Process: PBOOL) -> WINBOOL #c_call #foreign kernel32;
 IsWow64Process2 :: (hProcess: HANDLE, pProcessMachine: *u16, pNativeMachine: *u16) -> WINBOOL #c_call #foreign kernel32;
-FILE_WRITE_FLAGS :: u32;
-FILE_WRITE_FLAGS_NONE :: 0;
-FILE_WRITE_FLAGS_WRITE_THROUGH :: 1;
-FILE_FLUSH_MODE :: u32;
-FILE_FLUSH_DEFAULT :: 0;
-FILE_FLUSH_DATA :: 1;
-FILE_FLUSH_MIN_METADATA :: 2;
-FILE_FLUSH_NO_SYNC :: 3;
+
+using FILE_WRITE_FLAGS :: enum u32 {
+    FILE_WRITE_FLAGS_NONE :: cast(u32) (0);
+    FILE_WRITE_FLAGS_WRITE_THROUGH :: cast(u32) (1);
+}
+
+using FILE_FLUSH_MODE :: enum u32 {
+    FILE_FLUSH_DEFAULT :: cast(u32) (0);
+    FILE_FLUSH_DATA :: cast(u32) (1);
+    FILE_FLUSH_MIN_METADATA :: cast(u32) (2);
+    FILE_FLUSH_NO_SYNC :: cast(u32) (3);
+}
+
 PFIBER_START_ROUTINE :: #type (lpFiberParameter: LPVOID) -> void #c_call;
 LPFIBER_START_ROUTINE :: PFIBER_START_ROUTINE;
 PFIBER_CALLOUT_ROUTINE :: #type (lpParameter: LPVOID) -> LPVOID #c_call;
@@ -25947,12 +26221,15 @@ DeleteFiber :: (lpFiber: LPVOID) -> void #c_call #foreign kernel32;
 SwitchToFiber :: (lpFiber: LPVOID) -> void #c_call #foreign kernel32;
 ConvertFiberToThread :: () -> WINBOOL #c_call #foreign kernel32;
 ConvertThreadToFiberEx :: (lpParameter: LPVOID, dwFlags: u32) -> LPVOID #c_call #foreign kernel32;
-_THREAD_INFORMATION_CLASS :: u32;
-ThreadMemoryPriority :: 0;
-ThreadAbsoluteCpuPriority :: 1;
-ThreadDynamicCodePolicy :: 2;
-ThreadPowerThrottling :: 3;
-ThreadInformationClassMax :: 4;
+
+using _THREAD_INFORMATION_CLASS :: enum u32 {
+    ThreadMemoryPriority :: cast(u32) (0);
+    ThreadAbsoluteCpuPriority :: cast(u32) (1);
+    ThreadDynamicCodePolicy :: cast(u32) (2);
+    ThreadPowerThrottling :: cast(u32) (3);
+    ThreadInformationClassMax :: cast(u32) (4);
+}
+
 THREAD_INFORMATION_CLASS :: _THREAD_INFORMATION_CLASS;
 CreateFiber :: (dwStackSize: SIZE_T, lpStartAddress: LPFIBER_START_ROUTINE, lpParameter: LPVOID) -> LPVOID #c_call #foreign kernel32;
 ConvertThreadToFiber :: (lpParameter: LPVOID) -> LPVOID #c_call #foreign kernel32;
@@ -26024,12 +26301,15 @@ Wow64GetThreadSelectorEntry :: (hThread: HANDLE, dwSelector: u32, lpSelectorEntr
 DebugSetProcessKillOnExit :: (KillOnExit: WINBOOL) -> WINBOOL #c_call #foreign kernel32;
 DebugBreakProcess :: (Process: HANDLE) -> WINBOOL #c_call #foreign kernel32;
 WaitForMultipleObjects :: (nCount: u32, lpHandles: *HANDLE, bWaitAll: WINBOOL, dwMilliseconds: u32) -> u32 #c_call #foreign kernel32;
-_DEP_SYSTEM_POLICY_TYPE :: u32;
-DEPPolicyAlwaysOff :: 0;
-DEPPolicyAlwaysOn :: 1;
-DEPPolicyOptIn :: 2;
-DEPPolicyOptOut :: 3;
-DEPTotalPolicyCount :: 4;
+
+using _DEP_SYSTEM_POLICY_TYPE :: enum u32 {
+    DEPPolicyAlwaysOff :: cast(u32) (0);
+    DEPPolicyAlwaysOn :: cast(u32) (1);
+    DEPPolicyOptIn :: cast(u32) (2);
+    DEPPolicyOptOut :: cast(u32) (3);
+    DEPTotalPolicyCount :: cast(u32) (4);
+}
+
 DEP_SYSTEM_POLICY_TYPE :: _DEP_SYSTEM_POLICY_TYPE;
 PulseEvent :: (hEvent: HANDLE) -> WINBOOL #c_call #foreign kernel32;
 GlobalDeleteAtom :: (nAtom: ATOM) -> ATOM #c_call #foreign kernel32;
@@ -26174,29 +26454,32 @@ CreateSemaphoreExA :: (lpSemaphoreAttributes: LPSECURITY_ATTRIBUTES, lInitialCou
 LoadPackagedLibrary :: (lpwLibFileName: LPCWSTR, Reserved: u32) -> HMODULE #c_call #foreign kernel32;
 QueryFullProcessImageNameA :: (hProcess: HANDLE, dwFlags: u32, lpExeName: LPSTR, lpdwSize: PDWORD) -> WINBOOL #c_call #foreign kernel32;
 QueryFullProcessImageNameW :: (hProcess: HANDLE, dwFlags: u32, lpExeName: LPWSTR, lpdwSize: PDWORD) -> WINBOOL #c_call #foreign kernel32;
-_PROC_THREAD_ATTRIBUTE_NUM :: u32;
-ProcThreadAttributeParentProcess :: 0;
-ProcThreadAttributeHandleList :: 2;
-ProcThreadAttributeGroupAffinity :: 3;
-ProcThreadAttributePreferredNode :: 4;
-ProcThreadAttributeIdealProcessor :: 5;
-ProcThreadAttributeUmsThread :: 6;
-ProcThreadAttributeMitigationPolicy :: 7;
-ProcThreadAttributeSecurityCapabilities :: 9;
-ProcThreadAttributeProtectionLevel :: 11;
-ProcThreadAttributeJobList :: 13;
-ProcThreadAttributeChildProcessPolicy :: 14;
-ProcThreadAttributeAllApplicationPackagesPolicy :: 15;
-ProcThreadAttributeWin32kFilter :: 16;
-ProcThreadAttributeSafeOpenPromptOriginClaim :: 17;
-ProcThreadAttributeDesktopAppPolicy :: 18;
-ProcThreadAttributePseudoConsole :: 22;
-ProcThreadAttributeMitigationAuditPolicy :: 24;
-ProcThreadAttributeMachineType :: 25;
-ProcThreadAttributeComponentFilter :: 26;
-ProcThreadAttributeEnableOptionalXStateFeatures :: 27;
-ProcThreadAttributeTrustedApp :: 29;
-ProcThreadAttributeSveVectorLength :: 30;
+
+using _PROC_THREAD_ATTRIBUTE_NUM :: enum u32 {
+    ProcThreadAttributeParentProcess :: cast(u32) (0);
+    ProcThreadAttributeHandleList :: cast(u32) (2);
+    ProcThreadAttributeGroupAffinity :: cast(u32) (3);
+    ProcThreadAttributePreferredNode :: cast(u32) (4);
+    ProcThreadAttributeIdealProcessor :: cast(u32) (5);
+    ProcThreadAttributeUmsThread :: cast(u32) (6);
+    ProcThreadAttributeMitigationPolicy :: cast(u32) (7);
+    ProcThreadAttributeSecurityCapabilities :: cast(u32) (9);
+    ProcThreadAttributeProtectionLevel :: cast(u32) (11);
+    ProcThreadAttributeJobList :: cast(u32) (13);
+    ProcThreadAttributeChildProcessPolicy :: cast(u32) (14);
+    ProcThreadAttributeAllApplicationPackagesPolicy :: cast(u32) (15);
+    ProcThreadAttributeWin32kFilter :: cast(u32) (16);
+    ProcThreadAttributeSafeOpenPromptOriginClaim :: cast(u32) (17);
+    ProcThreadAttributeDesktopAppPolicy :: cast(u32) (18);
+    ProcThreadAttributePseudoConsole :: cast(u32) (22);
+    ProcThreadAttributeMitigationAuditPolicy :: cast(u32) (24);
+    ProcThreadAttributeMachineType :: cast(u32) (25);
+    ProcThreadAttributeComponentFilter :: cast(u32) (26);
+    ProcThreadAttributeEnableOptionalXStateFeatures :: cast(u32) (27);
+    ProcThreadAttributeTrustedApp :: cast(u32) (29);
+    ProcThreadAttributeSveVectorLength :: cast(u32) (30);
+}
+
 PROC_THREAD_ATTRIBUTE_NUM :: _PROC_THREAD_ATTRIBUTE_NUM;
 
 _PROCESS_CREATION_SVE_VECTOR_LENGTH :: union {
@@ -26319,32 +26602,41 @@ CopyFileTransactedA :: (lpExistingFileName: LPCSTR, lpNewFileName: LPCSTR, lpPro
 CopyFileTransactedW :: (lpExistingFileName: LPCWSTR, lpNewFileName: LPCWSTR, lpProgressRoutine: LPPROGRESS_ROUTINE, lpData: LPVOID, pbCancel: LPBOOL, dwCopyFlags: u32, hTransaction: HANDLE) -> WINBOOL #c_call #foreign kernel32;
 CopyFileA :: (lpExistingFileName: LPCSTR, lpNewFileName: LPCSTR, bFailIfExists: WINBOOL) -> WINBOOL #c_call #foreign kernel32;
 CopyFileW :: (lpExistingFileName: LPCWSTR, lpNewFileName: LPCWSTR, bFailIfExists: WINBOOL) -> WINBOOL #c_call #foreign kernel32;
-_COPYFILE2_MESSAGE_TYPE :: u32;
-COPYFILE2_CALLBACK_NONE :: 0;
-COPYFILE2_CALLBACK_CHUNK_STARTED :: 1;
-COPYFILE2_CALLBACK_CHUNK_FINISHED :: 2;
-COPYFILE2_CALLBACK_STREAM_STARTED :: 3;
-COPYFILE2_CALLBACK_STREAM_FINISHED :: 4;
-COPYFILE2_CALLBACK_POLL_CONTINUE :: 5;
-COPYFILE2_CALLBACK_ERROR :: 6;
-COPYFILE2_CALLBACK_MAX :: 7;
+
+using _COPYFILE2_MESSAGE_TYPE :: enum u32 {
+    COPYFILE2_CALLBACK_NONE :: cast(u32) (0);
+    COPYFILE2_CALLBACK_CHUNK_STARTED :: cast(u32) (1);
+    COPYFILE2_CALLBACK_CHUNK_FINISHED :: cast(u32) (2);
+    COPYFILE2_CALLBACK_STREAM_STARTED :: cast(u32) (3);
+    COPYFILE2_CALLBACK_STREAM_FINISHED :: cast(u32) (4);
+    COPYFILE2_CALLBACK_POLL_CONTINUE :: cast(u32) (5);
+    COPYFILE2_CALLBACK_ERROR :: cast(u32) (6);
+    COPYFILE2_CALLBACK_MAX :: cast(u32) (7);
+}
+
 COPYFILE2_MESSAGE_TYPE :: _COPYFILE2_MESSAGE_TYPE;
-_COPYFILE2_MESSAGE_ACTION :: u32;
-COPYFILE2_PROGRESS_CONTINUE :: 0;
-COPYFILE2_PROGRESS_CANCEL :: 1;
-COPYFILE2_PROGRESS_STOP :: 2;
-COPYFILE2_PROGRESS_QUIET :: 3;
-COPYFILE2_PROGRESS_PAUSE :: 4;
+
+using _COPYFILE2_MESSAGE_ACTION :: enum u32 {
+    COPYFILE2_PROGRESS_CONTINUE :: cast(u32) (0);
+    COPYFILE2_PROGRESS_CANCEL :: cast(u32) (1);
+    COPYFILE2_PROGRESS_STOP :: cast(u32) (2);
+    COPYFILE2_PROGRESS_QUIET :: cast(u32) (3);
+    COPYFILE2_PROGRESS_PAUSE :: cast(u32) (4);
+}
+
 COPYFILE2_MESSAGE_ACTION :: _COPYFILE2_MESSAGE_ACTION;
-_COPYFILE2_COPY_PHASE :: u32;
-COPYFILE2_PHASE_NONE :: 0;
-COPYFILE2_PHASE_PREPARE_SOURCE :: 1;
-COPYFILE2_PHASE_PREPARE_DEST :: 2;
-COPYFILE2_PHASE_READ_SOURCE :: 3;
-COPYFILE2_PHASE_WRITE_DESTINATION :: 4;
-COPYFILE2_PHASE_SERVER_COPY :: 5;
-COPYFILE2_PHASE_NAMEGRAFT_COPY :: 6;
-COPYFILE2_PHASE_MAX :: 7;
+
+using _COPYFILE2_COPY_PHASE :: enum u32 {
+    COPYFILE2_PHASE_NONE :: cast(u32) (0);
+    COPYFILE2_PHASE_PREPARE_SOURCE :: cast(u32) (1);
+    COPYFILE2_PHASE_PREPARE_DEST :: cast(u32) (2);
+    COPYFILE2_PHASE_READ_SOURCE :: cast(u32) (3);
+    COPYFILE2_PHASE_WRITE_DESTINATION :: cast(u32) (4);
+    COPYFILE2_PHASE_SERVER_COPY :: cast(u32) (5);
+    COPYFILE2_PHASE_NAMEGRAFT_COPY :: cast(u32) (6);
+    COPYFILE2_PHASE_MAX :: cast(u32) (7);
+}
+
 COPYFILE2_COPY_PHASE :: _COPYFILE2_COPY_PHASE;
 
 COPYFILE2_MESSAGE :: struct {
@@ -26462,9 +26754,12 @@ CreateHardLinkW :: (lpFileName: LPCWSTR, lpExistingFileName: LPCWSTR, lpSecurity
 CreateHardLinkA :: (lpFileName: LPCSTR, lpExistingFileName: LPCSTR, lpSecurityAttributes: LPSECURITY_ATTRIBUTES) -> WINBOOL #c_call #foreign kernel32;
 CreateHardLinkTransactedA :: (lpFileName: LPCSTR, lpExistingFileName: LPCSTR, lpSecurityAttributes: LPSECURITY_ATTRIBUTES, hTransaction: HANDLE) -> WINBOOL #c_call #foreign kernel32;
 CreateHardLinkTransactedW :: (lpFileName: LPCWSTR, lpExistingFileName: LPCWSTR, lpSecurityAttributes: LPSECURITY_ATTRIBUTES, hTransaction: HANDLE) -> WINBOOL #c_call #foreign kernel32;
-_STREAM_INFO_LEVELS :: u32;
-FindStreamInfoStandard :: 0;
-FindStreamInfoMaxInfoLevel :: 1;
+
+using _STREAM_INFO_LEVELS :: enum u32 {
+    FindStreamInfoStandard :: cast(u32) (0);
+    FindStreamInfoMaxInfoLevel :: cast(u32) (1);
+}
+
 STREAM_INFO_LEVELS :: _STREAM_INFO_LEVELS;
 
 _WIN32_FIND_STREAM_DATA :: struct {
@@ -26993,11 +27288,14 @@ _FILE_FULL_DIR_INFO :: struct {
 
 FILE_FULL_DIR_INFO :: _FILE_FULL_DIR_INFO;
 PFILE_FULL_DIR_INFO :: *_FILE_FULL_DIR_INFO;
-_PRIORITY_HINT :: u32;
-IoPriorityHintVeryLow :: 0;
-IoPriorityHintLow :: 1;
-IoPriorityHintNormal :: 2;
-MaximumIoPriorityHintType :: 3;
+
+using _PRIORITY_HINT :: enum u32 {
+    IoPriorityHintVeryLow :: cast(u32) (0);
+    IoPriorityHintLow :: cast(u32) (1);
+    IoPriorityHintNormal :: cast(u32) (2);
+    MaximumIoPriorityHintType :: cast(u32) (3);
+}
+
 PRIORITY_HINT :: _PRIORITY_HINT;
 
 _FILE_IO_PRIORITY_HINT_INFO :: struct {
@@ -27085,11 +27383,14 @@ FILE_REMOTE_PROTOCOL_INFO :: _FILE_REMOTE_PROTOCOL_INFO;
 PFILE_REMOTE_PROTOCOL_INFO :: *_FILE_REMOTE_PROTOCOL_INFO;
 GetFileInformationByHandleEx :: (hFile: HANDLE, FileInformationClass: FILE_INFO_BY_HANDLE_CLASS, lpFileInformation: LPVOID, dwBufferSize: u32) -> WINBOOL #c_call #foreign kernel32;
 GetFileInformationByName :: (FileName: PCWSTR, FileInformationClass: FILE_INFO_BY_NAME_CLASS, FileInfoBuffer: PVOID, FileInfoBufferSize: u32) -> WINBOOL #c_call #foreign kernel32;
-_FILE_ID_TYPE :: u32;
-FileIdType :: 0;
-ObjectIdType :: 1;
-ExtendedFileIdType :: 2;
-MaximumFileIdType :: 3;
+
+using _FILE_ID_TYPE :: enum u32 {
+    FileIdType :: cast(u32) (0);
+    ObjectIdType :: cast(u32) (1);
+    ExtendedFileIdType :: cast(u32) (2);
+    MaximumFileIdType :: cast(u32) (3);
+}
+
 FILE_ID_TYPE :: _FILE_ID_TYPE;
 PFILE_ID_TYPE :: *_FILE_ID_TYPE;
 
@@ -28042,35 +28343,38 @@ DISPLAYCONFIG_RATIONAL :: struct {
     Denominator: u32;
 }
 
-DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY :: s32;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_OTHER :: -1;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_HD15 :: 0;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_SVIDEO :: 1;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_COMPOSITE_VIDEO :: 2;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_COMPONENT_VIDEO :: 3;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DVI :: 4;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_HDMI :: 5;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS :: 6;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_D_JPN :: 8;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_SDI :: 9;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EXTERNAL :: 10;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED :: 11;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EXTERNAL :: 12;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED :: 13;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_SDTVDONGLE :: 14;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_MIRACAST :: 15;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INDIRECT_WIRED :: 16;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INDIRECT_VIRTUAL :: 17;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_USB_TUNNEL :: 18;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL :: -2147483648;
-DISPLAYCONFIG_OUTPUT_TECHNOLOGY_FORCE_UINT32 :: -1;
-DISPLAYCONFIG_SCANLINE_ORDERING :: u32;
-DISPLAYCONFIG_SCANLINE_ORDERING_UNSPECIFIED :: 0;
-DISPLAYCONFIG_SCANLINE_ORDERING_PROGRESSIVE :: 1;
-DISPLAYCONFIG_SCANLINE_ORDERING_INTERLACED :: 2;
-DISPLAYCONFIG_SCANLINE_ORDERING_INTERLACED_UPPERFIELDFIRST :: 2;
-DISPLAYCONFIG_SCANLINE_ORDERING_INTERLACED_LOWERFIELDFIRST :: 3;
-DISPLAYCONFIG_SCANLINE_ORDERING_FORCE_UINT32 :: 4294967295;
+using DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY :: enum s32 {
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_OTHER :: cast(s32) (-1);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_HD15 :: cast(s32) (0);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_SVIDEO :: cast(s32) (1);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_COMPOSITE_VIDEO :: cast(s32) (2);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_COMPONENT_VIDEO :: cast(s32) (3);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DVI :: cast(s32) (4);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_HDMI :: cast(s32) (5);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS :: cast(s32) (6);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_D_JPN :: cast(s32) (8);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_SDI :: cast(s32) (9);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EXTERNAL :: cast(s32) (10);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED :: cast(s32) (11);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EXTERNAL :: cast(s32) (12);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED :: cast(s32) (13);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_SDTVDONGLE :: cast(s32) (14);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_MIRACAST :: cast(s32) (15);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INDIRECT_WIRED :: cast(s32) (16);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INDIRECT_VIRTUAL :: cast(s32) (17);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_USB_TUNNEL :: cast(s32) (18);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL :: cast(s32) (-2147483648);
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_FORCE_UINT32 :: cast(s32) (-1);
+}
+
+using DISPLAYCONFIG_SCANLINE_ORDERING :: enum u32 {
+    DISPLAYCONFIG_SCANLINE_ORDERING_UNSPECIFIED :: cast(u32) (0);
+    DISPLAYCONFIG_SCANLINE_ORDERING_PROGRESSIVE :: cast(u32) (1);
+    DISPLAYCONFIG_SCANLINE_ORDERING_INTERLACED :: cast(u32) (2);
+    DISPLAYCONFIG_SCANLINE_ORDERING_INTERLACED_UPPERFIELDFIRST :: cast(u32) (2);
+    DISPLAYCONFIG_SCANLINE_ORDERING_INTERLACED_LOWERFIELDFIRST :: cast(u32) (3);
+    DISPLAYCONFIG_SCANLINE_ORDERING_FORCE_UINT32 :: cast(u32) (4294967295);
+}
 
 DISPLAYCONFIG_2DREGION :: struct {
     cx: u32 #align 4;
@@ -28097,32 +28401,39 @@ DISPLAYCONFIG_VIDEO_SIGNAL_INFO :: struct {
     scanLineOrdering: DISPLAYCONFIG_SCANLINE_ORDERING;
 }
 
-DISPLAYCONFIG_SCALING :: u32;
-DISPLAYCONFIG_SCALING_IDENTITY :: 1;
-DISPLAYCONFIG_SCALING_CENTERED :: 2;
-DISPLAYCONFIG_SCALING_STRETCHED :: 3;
-DISPLAYCONFIG_SCALING_ASPECTRATIOCENTEREDMAX :: 4;
-DISPLAYCONFIG_SCALING_CUSTOM :: 5;
-DISPLAYCONFIG_SCALING_PREFERRED :: 128;
-DISPLAYCONFIG_SCALING_FORCE_UINT32 :: 4294967295;
-DISPLAYCONFIG_ROTATION :: u32;
-DISPLAYCONFIG_ROTATION_IDENTITY :: 1;
-DISPLAYCONFIG_ROTATION_ROTATE90 :: 2;
-DISPLAYCONFIG_ROTATION_ROTATE180 :: 3;
-DISPLAYCONFIG_ROTATION_ROTATE270 :: 4;
-DISPLAYCONFIG_ROTATION_FORCE_UINT32 :: 4294967295;
-DISPLAYCONFIG_MODE_INFO_TYPE :: u32;
-DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE :: 1;
-DISPLAYCONFIG_MODE_INFO_TYPE_TARGET :: 2;
-DISPLAYCONFIG_MODE_INFO_TYPE_DESKTOP_IMAGE :: 3;
-DISPLAYCONFIG_MODE_INFO_TYPE_FORCE_UINT32 :: 4294967295;
-DISPLAYCONFIG_PIXELFORMAT :: u32;
-DISPLAYCONFIG_PIXELFORMAT_8BPP :: 1;
-DISPLAYCONFIG_PIXELFORMAT_16BPP :: 2;
-DISPLAYCONFIG_PIXELFORMAT_24BPP :: 3;
-DISPLAYCONFIG_PIXELFORMAT_32BPP :: 4;
-DISPLAYCONFIG_PIXELFORMAT_NONGDI :: 5;
-DISPLAYCONFIG_PIXELFORMAT_FORCE_UINT32 :: 4294967295;
+using DISPLAYCONFIG_SCALING :: enum u32 {
+    DISPLAYCONFIG_SCALING_IDENTITY :: cast(u32) (1);
+    DISPLAYCONFIG_SCALING_CENTERED :: cast(u32) (2);
+    DISPLAYCONFIG_SCALING_STRETCHED :: cast(u32) (3);
+    DISPLAYCONFIG_SCALING_ASPECTRATIOCENTEREDMAX :: cast(u32) (4);
+    DISPLAYCONFIG_SCALING_CUSTOM :: cast(u32) (5);
+    DISPLAYCONFIG_SCALING_PREFERRED :: cast(u32) (128);
+    DISPLAYCONFIG_SCALING_FORCE_UINT32 :: cast(u32) (4294967295);
+}
+
+using DISPLAYCONFIG_ROTATION :: enum u32 {
+    DISPLAYCONFIG_ROTATION_IDENTITY :: cast(u32) (1);
+    DISPLAYCONFIG_ROTATION_ROTATE90 :: cast(u32) (2);
+    DISPLAYCONFIG_ROTATION_ROTATE180 :: cast(u32) (3);
+    DISPLAYCONFIG_ROTATION_ROTATE270 :: cast(u32) (4);
+    DISPLAYCONFIG_ROTATION_FORCE_UINT32 :: cast(u32) (4294967295);
+}
+
+using DISPLAYCONFIG_MODE_INFO_TYPE :: enum u32 {
+    DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE :: cast(u32) (1);
+    DISPLAYCONFIG_MODE_INFO_TYPE_TARGET :: cast(u32) (2);
+    DISPLAYCONFIG_MODE_INFO_TYPE_DESKTOP_IMAGE :: cast(u32) (3);
+    DISPLAYCONFIG_MODE_INFO_TYPE_FORCE_UINT32 :: cast(u32) (4294967295);
+}
+
+using DISPLAYCONFIG_PIXELFORMAT :: enum u32 {
+    DISPLAYCONFIG_PIXELFORMAT_8BPP :: cast(u32) (1);
+    DISPLAYCONFIG_PIXELFORMAT_16BPP :: cast(u32) (2);
+    DISPLAYCONFIG_PIXELFORMAT_24BPP :: cast(u32) (3);
+    DISPLAYCONFIG_PIXELFORMAT_32BPP :: cast(u32) (4);
+    DISPLAYCONFIG_PIXELFORMAT_NONGDI :: cast(u32) (5);
+    DISPLAYCONFIG_PIXELFORMAT_FORCE_UINT32 :: cast(u32) (4294967295);
+}
 
 DISPLAYCONFIG_SOURCE_MODE :: struct {
     width: u32 #align 4;
@@ -28195,31 +28506,34 @@ DISPLAYCONFIG_PATH_INFO :: struct {
     flags: u32;
 }
 
-DISPLAYCONFIG_TOPOLOGY_ID :: u32;
-DISPLAYCONFIG_TOPOLOGY_INTERNAL :: 1;
-DISPLAYCONFIG_TOPOLOGY_CLONE :: 2;
-DISPLAYCONFIG_TOPOLOGY_EXTEND :: 4;
-DISPLAYCONFIG_TOPOLOGY_EXTERNAL :: 8;
-DISPLAYCONFIG_TOPOLOGY_FORCE_UINT32 :: 4294967295;
-DISPLAYCONFIG_DEVICE_INFO_TYPE :: u32;
-DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME :: 1;
-DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME :: 2;
-DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_PREFERRED_MODE :: 3;
-DISPLAYCONFIG_DEVICE_INFO_GET_ADAPTER_NAME :: 4;
-DISPLAYCONFIG_DEVICE_INFO_SET_TARGET_PERSISTENCE :: 5;
-DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_BASE_TYPE :: 6;
-DISPLAYCONFIG_DEVICE_INFO_GET_SUPPORT_VIRTUAL_RESOLUTION :: 7;
-DISPLAYCONFIG_DEVICE_INFO_SET_SUPPORT_VIRTUAL_RESOLUTION :: 8;
-DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO :: 9;
-DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE :: 10;
-DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL :: 11;
-DISPLAYCONFIG_DEVICE_INFO_GET_MONITOR_SPECIALIZATION :: 12;
-DISPLAYCONFIG_DEVICE_INFO_SET_MONITOR_SPECIALIZATION :: 13;
-DISPLAYCONFIG_DEVICE_INFO_SET_RESERVED1 :: 14;
-DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO_2 :: 15;
-DISPLAYCONFIG_DEVICE_INFO_SET_HDR_STATE :: 16;
-DISPLAYCONFIG_DEVICE_INFO_SET_WCG_STATE :: 17;
-DISPLAYCONFIG_DEVICE_INFO_FORCE_UINT32 :: 4294967295;
+using DISPLAYCONFIG_TOPOLOGY_ID :: enum u32 {
+    DISPLAYCONFIG_TOPOLOGY_INTERNAL :: cast(u32) (1);
+    DISPLAYCONFIG_TOPOLOGY_CLONE :: cast(u32) (2);
+    DISPLAYCONFIG_TOPOLOGY_EXTEND :: cast(u32) (4);
+    DISPLAYCONFIG_TOPOLOGY_EXTERNAL :: cast(u32) (8);
+    DISPLAYCONFIG_TOPOLOGY_FORCE_UINT32 :: cast(u32) (4294967295);
+}
+
+using DISPLAYCONFIG_DEVICE_INFO_TYPE :: enum u32 {
+    DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME :: cast(u32) (1);
+    DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME :: cast(u32) (2);
+    DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_PREFERRED_MODE :: cast(u32) (3);
+    DISPLAYCONFIG_DEVICE_INFO_GET_ADAPTER_NAME :: cast(u32) (4);
+    DISPLAYCONFIG_DEVICE_INFO_SET_TARGET_PERSISTENCE :: cast(u32) (5);
+    DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_BASE_TYPE :: cast(u32) (6);
+    DISPLAYCONFIG_DEVICE_INFO_GET_SUPPORT_VIRTUAL_RESOLUTION :: cast(u32) (7);
+    DISPLAYCONFIG_DEVICE_INFO_SET_SUPPORT_VIRTUAL_RESOLUTION :: cast(u32) (8);
+    DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO :: cast(u32) (9);
+    DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE :: cast(u32) (10);
+    DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL :: cast(u32) (11);
+    DISPLAYCONFIG_DEVICE_INFO_GET_MONITOR_SPECIALIZATION :: cast(u32) (12);
+    DISPLAYCONFIG_DEVICE_INFO_SET_MONITOR_SPECIALIZATION :: cast(u32) (13);
+    DISPLAYCONFIG_DEVICE_INFO_SET_RESERVED1 :: cast(u32) (14);
+    DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO_2 :: cast(u32) (15);
+    DISPLAYCONFIG_DEVICE_INFO_SET_HDR_STATE :: cast(u32) (16);
+    DISPLAYCONFIG_DEVICE_INFO_SET_WCG_STATE :: cast(u32) (17);
+    DISPLAYCONFIG_DEVICE_INFO_FORCE_UINT32 :: cast(u32) (4294967295);
+}
 
 DISPLAYCONFIG_DEVICE_INFO_HEADER :: struct {
     type: DISPLAYCONFIG_DEVICE_INFO_TYPE #align 4;
@@ -28304,13 +28618,15 @@ DISPLAYCONFIG_SUPPORT_VIRTUAL_RESOLUTION :: struct {
     };
 }
 
-_DISPLAYCONFIG_COLOR_ENCODING :: u32;
-DISPLAYCONFIG_COLOR_ENCODING_RGB :: 0;
-DISPLAYCONFIG_COLOR_ENCODING_YCBCR444 :: 1;
-DISPLAYCONFIG_COLOR_ENCODING_YCBCR422 :: 2;
-DISPLAYCONFIG_COLOR_ENCODING_YCBCR420 :: 3;
-DISPLAYCONFIG_COLOR_ENCODING_INTENSITY :: 4;
-DISPLAYCONFIG_COLOR_ENCODING_FORCE_UINT32 :: 4294967295;
+using _DISPLAYCONFIG_COLOR_ENCODING :: enum u32 {
+    DISPLAYCONFIG_COLOR_ENCODING_RGB :: cast(u32) (0);
+    DISPLAYCONFIG_COLOR_ENCODING_YCBCR444 :: cast(u32) (1);
+    DISPLAYCONFIG_COLOR_ENCODING_YCBCR422 :: cast(u32) (2);
+    DISPLAYCONFIG_COLOR_ENCODING_YCBCR420 :: cast(u32) (3);
+    DISPLAYCONFIG_COLOR_ENCODING_INTENSITY :: cast(u32) (4);
+    DISPLAYCONFIG_COLOR_ENCODING_FORCE_UINT32 :: cast(u32) (4294967295);
+}
+
 DISPLAYCONFIG_COLOR_ENCODING :: _DISPLAYCONFIG_COLOR_ENCODING;
 
 _DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO :: struct {
@@ -28349,10 +28665,13 @@ _DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE :: struct {
 }
 
 DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE :: _DISPLAYCONFIG_SET_ADVANCED_COLOR_STATE;
-_DISPLAYCONFIG_ADVANCED_COLOR_MODE :: u32;
-DISPLAYCONFIG_ADVANCED_COLOR_MODE_SDR :: 0;
-DISPLAYCONFIG_ADVANCED_COLOR_MODE_WCG :: 1;
-DISPLAYCONFIG_ADVANCED_COLOR_MODE_HDR :: 2;
+
+using _DISPLAYCONFIG_ADVANCED_COLOR_MODE :: enum u32 {
+    DISPLAYCONFIG_ADVANCED_COLOR_MODE_SDR :: cast(u32) (0);
+    DISPLAYCONFIG_ADVANCED_COLOR_MODE_WCG :: cast(u32) (1);
+    DISPLAYCONFIG_ADVANCED_COLOR_MODE_HDR :: cast(u32) (2);
+}
+
 DISPLAYCONFIG_ADVANCED_COLOR_MODE :: _DISPLAYCONFIG_ADVANCED_COLOR_MODE;
 
 _DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2 :: struct {
@@ -31077,17 +31396,23 @@ GetDlgCtrlID :: (hWnd: HWND) -> s32 #c_call #foreign user32;
 GetDialogBaseUnits :: () -> s32 #c_call #foreign user32;
 DefDlgProcA :: (hDlg: HWND, Msg: u32, wParam: WPARAM, lParam: LPARAM) -> LRESULT #c_call #foreign user32;
 DefDlgProcW :: (hDlg: HWND, Msg: u32, wParam: WPARAM, lParam: LPARAM) -> LRESULT #c_call #foreign user32;
-DIALOG_CONTROL_DPI_CHANGE_BEHAVIORS :: u32;
-DCDC_DEFAULT :: 0;
-DCDC_DISABLE_FONT_UPDATE :: 1;
-DCDC_DISABLE_RELAYOUT :: 2;
+
+using DIALOG_CONTROL_DPI_CHANGE_BEHAVIORS :: enum u32 {
+    DCDC_DEFAULT :: cast(u32) (0);
+    DCDC_DISABLE_FONT_UPDATE :: cast(u32) (1);
+    DCDC_DISABLE_RELAYOUT :: cast(u32) (2);
+}
+
 SetDialogControlDpiChangeBehavior :: (hWnd: HWND, mask: DIALOG_CONTROL_DPI_CHANGE_BEHAVIORS, values: DIALOG_CONTROL_DPI_CHANGE_BEHAVIORS) -> WINBOOL #c_call #foreign user32;
 GetDialogControlDpiChangeBehavior :: (hWnd: HWND) -> DIALOG_CONTROL_DPI_CHANGE_BEHAVIORS #c_call #foreign user32;
-DIALOG_DPI_CHANGE_BEHAVIORS :: u32;
-DDC_DEFAULT :: 0;
-DDC_DISABLE_ALL :: 1;
-DDC_DISABLE_RESIZE :: 2;
-DDC_DISABLE_CONTROL_RELAYOUT :: 4;
+
+using DIALOG_DPI_CHANGE_BEHAVIORS :: enum u32 {
+    DDC_DEFAULT :: cast(u32) (0);
+    DDC_DISABLE_ALL :: cast(u32) (1);
+    DDC_DISABLE_RESIZE :: cast(u32) (2);
+    DDC_DISABLE_CONTROL_RELAYOUT :: cast(u32) (4);
+}
+
 SetDialogDpiChangeBehavior :: (hDlg: HWND, mask: DIALOG_DPI_CHANGE_BEHAVIORS, values: DIALOG_DPI_CHANGE_BEHAVIORS) -> WINBOOL #c_call #foreign user32;
 GetDialogDpiChangeBehavior :: (hDlg: HWND) -> DIALOG_DPI_CHANGE_BEHAVIORS #c_call #foreign user32;
 CallMsgFilterA :: (lpMsg: LPMSG, nCode: s32) -> WINBOOL #c_call #foreign user32;
@@ -31248,38 +31573,46 @@ TOUCH_FLAGS :: u32;
 TOUCH_MASK :: u32;
 PEN_FLAGS :: u32;
 PEN_MASK :: u32;
-tagPOINTER_INPUT_TYPE :: u32;
-PT_POINTER :: 1;
-PT_TOUCH :: 2;
-PT_PEN :: 3;
-PT_MOUSE :: 4;
-PT_TOUCHPAD :: 5;
-tagFEEDBACK_TYPE :: u32;
-FEEDBACK_TOUCH_CONTACTVISUALIZATION :: 1;
-FEEDBACK_PEN_BARRELVISUALIZATION :: 2;
-FEEDBACK_PEN_TAP :: 3;
-FEEDBACK_PEN_DOUBLETAP :: 4;
-FEEDBACK_PEN_PRESSANDHOLD :: 5;
-FEEDBACK_PEN_RIGHTTAP :: 6;
-FEEDBACK_TOUCH_TAP :: 7;
-FEEDBACK_TOUCH_DOUBLETAP :: 8;
-FEEDBACK_TOUCH_PRESSANDHOLD :: 9;
-FEEDBACK_TOUCH_RIGHTTAP :: 10;
-FEEDBACK_GESTURE_PRESSANDTAP :: 11;
-FEEDBACK_MAX :: 4294967295;
+
+using tagPOINTER_INPUT_TYPE :: enum u32 {
+    PT_POINTER :: cast(u32) (1);
+    PT_TOUCH :: cast(u32) (2);
+    PT_PEN :: cast(u32) (3);
+    PT_MOUSE :: cast(u32) (4);
+    PT_TOUCHPAD :: cast(u32) (5);
+}
+
+using tagFEEDBACK_TYPE :: enum u32 {
+    FEEDBACK_TOUCH_CONTACTVISUALIZATION :: cast(u32) (1);
+    FEEDBACK_PEN_BARRELVISUALIZATION :: cast(u32) (2);
+    FEEDBACK_PEN_TAP :: cast(u32) (3);
+    FEEDBACK_PEN_DOUBLETAP :: cast(u32) (4);
+    FEEDBACK_PEN_PRESSANDHOLD :: cast(u32) (5);
+    FEEDBACK_PEN_RIGHTTAP :: cast(u32) (6);
+    FEEDBACK_TOUCH_TAP :: cast(u32) (7);
+    FEEDBACK_TOUCH_DOUBLETAP :: cast(u32) (8);
+    FEEDBACK_TOUCH_PRESSANDHOLD :: cast(u32) (9);
+    FEEDBACK_TOUCH_RIGHTTAP :: cast(u32) (10);
+    FEEDBACK_GESTURE_PRESSANDTAP :: cast(u32) (11);
+    FEEDBACK_MAX :: cast(u32) (4294967295);
+}
+
 FEEDBACK_TYPE :: tagFEEDBACK_TYPE;
-tagPOINTER_BUTTON_CHANGE_TYPE :: u32;
-POINTER_CHANGE_NONE :: 0;
-POINTER_CHANGE_FIRSTBUTTON_DOWN :: 1;
-POINTER_CHANGE_FIRSTBUTTON_UP :: 2;
-POINTER_CHANGE_SECONDBUTTON_DOWN :: 3;
-POINTER_CHANGE_SECONDBUTTON_UP :: 4;
-POINTER_CHANGE_THIRDBUTTON_DOWN :: 5;
-POINTER_CHANGE_THIRDBUTTON_UP :: 6;
-POINTER_CHANGE_FOURTHBUTTON_DOWN :: 7;
-POINTER_CHANGE_FOURTHBUTTON_UP :: 8;
-POINTER_CHANGE_FIFTHBUTTON_DOWN :: 9;
-POINTER_CHANGE_FIFTHBUTTON_UP :: 10;
+
+using tagPOINTER_BUTTON_CHANGE_TYPE :: enum u32 {
+    POINTER_CHANGE_NONE :: cast(u32) (0);
+    POINTER_CHANGE_FIRSTBUTTON_DOWN :: cast(u32) (1);
+    POINTER_CHANGE_FIRSTBUTTON_UP :: cast(u32) (2);
+    POINTER_CHANGE_SECONDBUTTON_DOWN :: cast(u32) (3);
+    POINTER_CHANGE_SECONDBUTTON_UP :: cast(u32) (4);
+    POINTER_CHANGE_THIRDBUTTON_DOWN :: cast(u32) (5);
+    POINTER_CHANGE_THIRDBUTTON_UP :: cast(u32) (6);
+    POINTER_CHANGE_FOURTHBUTTON_DOWN :: cast(u32) (7);
+    POINTER_CHANGE_FOURTHBUTTON_UP :: cast(u32) (8);
+    POINTER_CHANGE_FIFTHBUTTON_DOWN :: cast(u32) (9);
+    POINTER_CHANGE_FIFTHBUTTON_UP :: cast(u32) (10);
+}
+
 POINTER_BUTTON_CHANGE_TYPE :: tagPOINTER_BUTTON_CHANGE_TYPE;
 
 tagPOINTER_INFO :: struct {
@@ -31326,10 +31659,12 @@ tagPOINTER_PEN_INFO :: struct {
 }
 
 POINTER_PEN_INFO :: tagPOINTER_PEN_INFO;
-POINTER_FEEDBACK_MODE :: u32;
-POINTER_FEEDBACK_DEFAULT :: 1;
-POINTER_FEEDBACK_INDIRECT :: 2;
-POINTER_FEEDBACK_NONE :: 3;
+
+using POINTER_FEEDBACK_MODE :: enum u32 {
+    POINTER_FEEDBACK_DEFAULT :: cast(u32) (1);
+    POINTER_FEEDBACK_INDIRECT :: cast(u32) (2);
+    POINTER_FEEDBACK_NONE :: cast(u32) (3);
+}
 
 tagUSAGE_PROPERTIES :: struct {
     level: u16 #align 4;
@@ -32071,9 +32406,12 @@ LPHELPWININFO :: LPHELPWININFOA;
 WinHelpA :: (hWndMain: HWND, lpszHelp: LPCSTR, uCommand: u32, dwData: u64) -> WINBOOL #c_call #foreign user32;
 WinHelpW :: (hWndMain: HWND, lpszHelp: LPCWSTR, uCommand: u32, dwData: u64) -> WINBOOL #c_call #foreign user32;
 GetGuiResources :: (hProcess: HANDLE, uiFlags: u32) -> u32 #c_call #foreign user32;
-tagHANDEDNESS :: u32;
-HANDEDNESS_LEFT :: 0;
-HANDEDNESS_RIGHT :: 1;
+
+using tagHANDEDNESS :: enum u32 {
+    HANDEDNESS_LEFT :: cast(u32) (0);
+    HANDEDNESS_RIGHT :: cast(u32) (1);
+}
+
 HANDEDNESS :: tagHANDEDNESS;
 PHANDEDNESS :: *tagHANDEDNESS;
 
@@ -32711,12 +33049,15 @@ RegisterRawInputDevices :: (pRawInputDevices: PCRAWINPUTDEVICE, uiNumDevices: u3
 GetRegisteredRawInputDevices :: (pRawInputDevices: PRAWINPUTDEVICE, puiNumDevices: PUINT, cbSize: u32) -> u32 #c_call #foreign user32;
 GetRawInputDeviceList :: (pRawInputDeviceList: PRAWINPUTDEVICELIST, puiNumDevices: PUINT, cbSize: u32) -> u32 #c_call #foreign user32;
 DefRawInputProc :: (paRawInput: *PRAWINPUT, nInput: s32, cbSizeHeader: u32) -> LRESULT #c_call #foreign user32;
-tagPOINTER_DEVICE_TYPE :: u32;
-POINTER_DEVICE_TYPE_INTEGRATED_PEN :: 1;
-POINTER_DEVICE_TYPE_EXTERNAL_PEN :: 2;
-POINTER_DEVICE_TYPE_TOUCH :: 3;
-POINTER_DEVICE_TYPE_TOUCH_PAD :: 4;
-POINTER_DEVICE_TYPE_MAX :: 4294967295;
+
+using tagPOINTER_DEVICE_TYPE :: enum u32 {
+    POINTER_DEVICE_TYPE_INTEGRATED_PEN :: cast(u32) (1);
+    POINTER_DEVICE_TYPE_EXTERNAL_PEN :: cast(u32) (2);
+    POINTER_DEVICE_TYPE_TOUCH :: cast(u32) (3);
+    POINTER_DEVICE_TYPE_TOUCH_PAD :: cast(u32) (4);
+    POINTER_DEVICE_TYPE_MAX :: cast(u32) (4294967295);
+}
+
 POINTER_DEVICE_TYPE :: tagPOINTER_DEVICE_TYPE;
 
 tagPOINTER_DEVICE_INFO :: struct {
@@ -32743,11 +33084,14 @@ tagPOINTER_DEVICE_PROPERTY :: struct {
 }
 
 POINTER_DEVICE_PROPERTY :: tagPOINTER_DEVICE_PROPERTY;
-tagPOINTER_DEVICE_CURSOR_TYPE :: u32;
-POINTER_DEVICE_CURSOR_TYPE_UNKNOWN :: 0;
-POINTER_DEVICE_CURSOR_TYPE_TIP :: 1;
-POINTER_DEVICE_CURSOR_TYPE_ERASER :: 2;
-POINTER_DEVICE_CURSOR_TYPE_MAX :: 4294967295;
+
+using tagPOINTER_DEVICE_CURSOR_TYPE :: enum u32 {
+    POINTER_DEVICE_CURSOR_TYPE_UNKNOWN :: cast(u32) (0);
+    POINTER_DEVICE_CURSOR_TYPE_TIP :: cast(u32) (1);
+    POINTER_DEVICE_CURSOR_TYPE_ERASER :: cast(u32) (2);
+    POINTER_DEVICE_CURSOR_TYPE_MAX :: cast(u32) (4294967295);
+}
+
 POINTER_DEVICE_CURSOR_TYPE :: tagPOINTER_DEVICE_CURSOR_TYPE;
 
 tagPOINTER_DEVICE_CURSOR_INFO :: struct {
@@ -32823,19 +33167,25 @@ GetGestureConfig :: (hwnd: HWND, dwReserved: u32, dwFlags: u32, pcIDs: PUINT, pG
 ShutdownBlockReasonCreate :: (hWnd: HWND, pwszReason: LPCWSTR) -> WINBOOL #c_call #foreign user32;
 ShutdownBlockReasonQuery :: (hWnd: HWND, pwszBuff: LPWSTR, pcchBuff: *u32) -> WINBOOL #c_call #foreign user32;
 ShutdownBlockReasonDestroy :: (hWnd: HWND) -> WINBOOL #c_call #foreign user32;
-tagINPUT_MESSAGE_DEVICE_TYPE :: u32;
-IMDT_UNAVAILABLE :: 0;
-IMDT_KEYBOARD :: 1;
-IMDT_MOUSE :: 2;
-IMDT_TOUCH :: 4;
-IMDT_PEN :: 8;
-IMDT_TOUCHPAD :: 16;
+
+using tagINPUT_MESSAGE_DEVICE_TYPE :: enum u32 {
+    IMDT_UNAVAILABLE :: cast(u32) (0);
+    IMDT_KEYBOARD :: cast(u32) (1);
+    IMDT_MOUSE :: cast(u32) (2);
+    IMDT_TOUCH :: cast(u32) (4);
+    IMDT_PEN :: cast(u32) (8);
+    IMDT_TOUCHPAD :: cast(u32) (16);
+}
+
 INPUT_MESSAGE_DEVICE_TYPE :: tagINPUT_MESSAGE_DEVICE_TYPE;
-tagINPUT_MESSAGE_ORIGIN_ID :: u32;
-IMO_UNAVAILABLE :: 0;
-IMO_HARDWARE :: 1;
-IMO_INJECTED :: 2;
-IMO_SYSTEM :: 4;
+
+using tagINPUT_MESSAGE_ORIGIN_ID :: enum u32 {
+    IMO_UNAVAILABLE :: cast(u32) (0);
+    IMO_HARDWARE :: cast(u32) (1);
+    IMO_INJECTED :: cast(u32) (2);
+    IMO_SYSTEM :: cast(u32) (4);
+}
+
 INPUT_MESSAGE_ORIGIN_ID :: tagINPUT_MESSAGE_ORIGIN_ID;
 
 tagINPUT_MESSAGE_SOURCE :: struct {
@@ -32846,24 +33196,30 @@ tagINPUT_MESSAGE_SOURCE :: struct {
 INPUT_MESSAGE_SOURCE :: tagINPUT_MESSAGE_SOURCE;
 GetCurrentInputMessageSource :: (inputMessageSource: *INPUT_MESSAGE_SOURCE) -> WINBOOL #c_call #foreign user32;
 GetCIMSSM :: (inputMessageSource: *INPUT_MESSAGE_SOURCE) -> WINBOOL #c_call #foreign user32;
-tagAR_STATE :: u32;
-AR_ENABLED :: 0;
-AR_DISABLED :: 1;
-AR_SUPPRESSED :: 2;
-AR_REMOTESESSION :: 4;
-AR_MULTIMON :: 8;
-AR_NOSENSOR :: 16;
-AR_NOT_SUPPORTED :: 32;
-AR_DOCKED :: 64;
-AR_LAPTOP :: 128;
+
+using tagAR_STATE :: enum u32 {
+    AR_ENABLED :: cast(u32) (0);
+    AR_DISABLED :: cast(u32) (1);
+    AR_SUPPRESSED :: cast(u32) (2);
+    AR_REMOTESESSION :: cast(u32) (4);
+    AR_MULTIMON :: cast(u32) (8);
+    AR_NOSENSOR :: cast(u32) (16);
+    AR_NOT_SUPPORTED :: cast(u32) (32);
+    AR_DOCKED :: cast(u32) (64);
+    AR_LAPTOP :: cast(u32) (128);
+}
+
 AR_STATE :: tagAR_STATE;
 PAR_STATE :: *tagAR_STATE;
-ORIENTATION_PREFERENCE :: u32;
-ORIENTATION_PREFERENCE_NONE :: 0;
-ORIENTATION_PREFERENCE_LANDSCAPE :: 1;
-ORIENTATION_PREFERENCE_PORTRAIT :: 2;
-ORIENTATION_PREFERENCE_LANDSCAPE_FLIPPED :: 4;
-ORIENTATION_PREFERENCE_PORTRAIT_FLIPPED :: 8;
+
+using ORIENTATION_PREFERENCE :: enum u32 {
+    ORIENTATION_PREFERENCE_NONE :: cast(u32) (0);
+    ORIENTATION_PREFERENCE_LANDSCAPE :: cast(u32) (1);
+    ORIENTATION_PREFERENCE_PORTRAIT :: cast(u32) (2);
+    ORIENTATION_PREFERENCE_LANDSCAPE_FLIPPED :: cast(u32) (4);
+    ORIENTATION_PREFERENCE_PORTRAIT_FLIPPED :: cast(u32) (8);
+}
+
 GetAutoRotationState :: (pState: PAR_STATE) -> WINBOOL #c_call #foreign user32;
 GetDisplayAutoRotationPreferences :: (pOrientation: *ORIENTATION_PREFERENCE) -> WINBOOL #c_call #foreign user32;
 GetDisplayAutoRotationPreferencesByProcessId :: (dwProcessId: u32, pOrientation: *ORIENTATION_PREFERENCE, fRotateScreen: *WINBOOL) -> WINBOOL #c_call #foreign kernel32;
@@ -32993,8 +33349,11 @@ CURRENCYFMTW :: _currencyfmtW;
 LPCURRENCYFMTW :: *_currencyfmtW;
 CURRENCYFMT :: CURRENCYFMTA;
 LPCURRENCYFMT :: LPCURRENCYFMTA;
-SYSNLS_FUNCTION :: u32;
-COMPARE_STRING :: 1;
+
+using SYSNLS_FUNCTION :: enum u32 {
+    COMPARE_STRING :: cast(u32) (1);
+}
+
 NLS_FUNCTION :: u32;
 
 _nlsversioninfo :: struct {
@@ -33021,35 +33380,42 @@ LPNLSVERSIONINFOEX :: *_nlsversioninfoex;
 GEOID :: s32;
 GEOTYPE :: u32;
 GEOCLASS :: u32;
-SYSGEOTYPE :: u32;
-GEO_NATION :: 1;
-GEO_LATITUDE :: 2;
-GEO_LONGITUDE :: 3;
-GEO_ISO2 :: 4;
-GEO_ISO3 :: 5;
-GEO_RFC1766 :: 6;
-GEO_LCID :: 7;
-GEO_FRIENDLYNAME :: 8;
-GEO_OFFICIALNAME :: 9;
-GEO_TIMEZONES :: 10;
-GEO_OFFICIALLANGUAGES :: 11;
-GEO_ISO_UN_NUMBER :: 12;
-GEO_PARENT :: 13;
-GEO_DIALINGCODE :: 14;
-GEO_CURRENCYCODE :: 15;
-GEO_CURRENCYSYMBOL :: 16;
-GEO_NAME :: 17;
-GEO_ID :: 18;
-SYSGEOCLASS :: u32;
-GEOCLASS_NATION :: 16;
-GEOCLASS_REGION :: 14;
-GEOCLASS_ALL :: 0;
-_NORM_FORM :: u32;
-NormalizationOther :: 0;
-NormalizationC :: 1;
-NormalizationD :: 2;
-NormalizationKC :: 5;
-NormalizationKD :: 6;
+
+using SYSGEOTYPE :: enum u32 {
+    GEO_NATION :: cast(u32) (1);
+    GEO_LATITUDE :: cast(u32) (2);
+    GEO_LONGITUDE :: cast(u32) (3);
+    GEO_ISO2 :: cast(u32) (4);
+    GEO_ISO3 :: cast(u32) (5);
+    GEO_RFC1766 :: cast(u32) (6);
+    GEO_LCID :: cast(u32) (7);
+    GEO_FRIENDLYNAME :: cast(u32) (8);
+    GEO_OFFICIALNAME :: cast(u32) (9);
+    GEO_TIMEZONES :: cast(u32) (10);
+    GEO_OFFICIALLANGUAGES :: cast(u32) (11);
+    GEO_ISO_UN_NUMBER :: cast(u32) (12);
+    GEO_PARENT :: cast(u32) (13);
+    GEO_DIALINGCODE :: cast(u32) (14);
+    GEO_CURRENCYCODE :: cast(u32) (15);
+    GEO_CURRENCYSYMBOL :: cast(u32) (16);
+    GEO_NAME :: cast(u32) (17);
+    GEO_ID :: cast(u32) (18);
+}
+
+using SYSGEOCLASS :: enum u32 {
+    GEOCLASS_NATION :: cast(u32) (16);
+    GEOCLASS_REGION :: cast(u32) (14);
+    GEOCLASS_ALL :: cast(u32) (0);
+}
+
+using _NORM_FORM :: enum u32 {
+    NormalizationOther :: cast(u32) (0);
+    NormalizationC :: cast(u32) (1);
+    NormalizationD :: cast(u32) (2);
+    NormalizationKC :: cast(u32) (5);
+    NormalizationKD :: cast(u32) (6);
+}
+
 NORM_FORM :: _NORM_FORM;
 LANGUAGEGROUP_ENUMPROCA :: #type (unknown0: LGRPID, unknown1: LPSTR, unknown2: LPSTR, unknown3: u32, unknown4: s64) -> WINBOOL #c_call;
 LANGGROUPLOCALE_ENUMPROCA :: #type (unknown0: LGRPID, unknown1: LCID, unknown2: LPSTR, unknown3: s64) -> WINBOOL #c_call;
@@ -33320,10 +33686,12 @@ CONSOLE_FONT_INFO :: _CONSOLE_FONT_INFO;
 PCONSOLE_FONT_INFO :: *_CONSOLE_FONT_INFO;
 HPCON :: *void;
 AllocConsole :: () -> WINBOOL #c_call #foreign kernel32;
-ALLOC_CONSOLE_MODE :: u32;
-ALLOC_CONSOLE_MODE_DEFAULT :: 0;
-ALLOC_CONSOLE_MODE_NEW_WINDOW :: 1;
-ALLOC_CONSOLE_MODE_NO_WINDOW :: 2;
+
+using ALLOC_CONSOLE_MODE :: enum u32 {
+    ALLOC_CONSOLE_MODE_DEFAULT :: cast(u32) (0);
+    ALLOC_CONSOLE_MODE_NEW_WINDOW :: cast(u32) (1);
+    ALLOC_CONSOLE_MODE_NO_WINDOW :: cast(u32) (2);
+}
 
 ALLOC_CONSOLE_OPTIONS :: struct {
     mode: ALLOC_CONSOLE_MODE #align 4;
@@ -33332,10 +33700,13 @@ ALLOC_CONSOLE_OPTIONS :: struct {
 }
 
 PALLOC_CONSOLE_OPTIONS :: *ALLOC_CONSOLE_OPTIONS;
-ALLOC_CONSOLE_RESULT :: u32;
-ALLOC_CONSOLE_RESULT_NO_CONSOLE :: 0;
-ALLOC_CONSOLE_RESULT_NEW_CONSOLE :: 1;
-ALLOC_CONSOLE_RESULT_EXISTING_CONSOLE :: 2;
+
+using ALLOC_CONSOLE_RESULT :: enum u32 {
+    ALLOC_CONSOLE_RESULT_NO_CONSOLE :: cast(u32) (0);
+    ALLOC_CONSOLE_RESULT_NEW_CONSOLE :: cast(u32) (1);
+    ALLOC_CONSOLE_RESULT_EXISTING_CONSOLE :: cast(u32) (2);
+}
+
 PALLOC_CONSOLE_RESULT :: *ALLOC_CONSOLE_RESULT;
 AllocConsoleWithOptions :: (options: PALLOC_CONSOLE_OPTIONS, result: PALLOC_CONSOLE_RESULT) -> HRESULT #c_call #foreign kernel32;
 FreeConsole :: () -> WINBOOL #c_call #foreign kernel32;
@@ -34894,19 +35265,21 @@ SHCREATEPROCESSINFOW :: _SHCREATEPROCESSINFOW;
 PSHCREATEPROCESSINFOW :: *_SHCREATEPROCESSINFOW;
 SHCreateProcessAsUserW :: (pscpi: PSHCREATEPROCESSINFOW) -> WINBOOL #c_call #foreign shell32;
 SHEvaluateSystemCommandTemplate :: (pszCmdTemplate: PCWSTR, ppszApplication: *PWSTR, ppszCommandLine: *PWSTR, ppszParameters: *PWSTR) -> HRESULT #c_call #foreign shell32;
-ASSOCCLASS :: u32;
-ASSOCCLASS_SHELL_KEY :: 0;
-ASSOCCLASS_PROGID_KEY :: 1;
-ASSOCCLASS_PROGID_STR :: 2;
-ASSOCCLASS_CLSID_KEY :: 3;
-ASSOCCLASS_CLSID_STR :: 4;
-ASSOCCLASS_APP_KEY :: 5;
-ASSOCCLASS_APP_STR :: 6;
-ASSOCCLASS_SYSTEM_STR :: 7;
-ASSOCCLASS_FOLDER :: 8;
-ASSOCCLASS_STAR :: 9;
-ASSOCCLASS_FIXED_PROGID_STR :: 10;
-ASSOCCLASS_PROTOCOL_STR :: 11;
+
+using ASSOCCLASS :: enum u32 {
+    ASSOCCLASS_SHELL_KEY :: cast(u32) (0);
+    ASSOCCLASS_PROGID_KEY :: cast(u32) (1);
+    ASSOCCLASS_PROGID_STR :: cast(u32) (2);
+    ASSOCCLASS_CLSID_KEY :: cast(u32) (3);
+    ASSOCCLASS_CLSID_STR :: cast(u32) (4);
+    ASSOCCLASS_APP_KEY :: cast(u32) (5);
+    ASSOCCLASS_APP_STR :: cast(u32) (6);
+    ASSOCCLASS_SYSTEM_STR :: cast(u32) (7);
+    ASSOCCLASS_FOLDER :: cast(u32) (8);
+    ASSOCCLASS_STAR :: cast(u32) (9);
+    ASSOCCLASS_FIXED_PROGID_STR :: cast(u32) (10);
+    ASSOCCLASS_PROTOCOL_STR :: cast(u32) (11);
+}
 
 ASSOCIATIONELEMENT :: struct {
     ac: ASSOCCLASS #align 8;
@@ -34928,14 +35301,17 @@ SHQueryRecycleBinA :: (pszRootPath: LPCSTR, pSHQueryRBInfo: LPSHQUERYRBINFO) -> 
 SHQueryRecycleBinW :: (pszRootPath: LPCWSTR, pSHQueryRBInfo: LPSHQUERYRBINFO) -> HRESULT #c_call #foreign shell32;
 SHEmptyRecycleBinA :: (hwnd: HWND, pszRootPath: LPCSTR, dwFlags: u32) -> HRESULT #c_call #foreign shell32;
 SHEmptyRecycleBinW :: (hwnd: HWND, pszRootPath: LPCWSTR, dwFlags: u32) -> HRESULT #c_call #foreign shell32;
-QUERY_USER_NOTIFICATION_STATE :: u32;
-QUNS_NOT_PRESENT :: 1;
-QUNS_BUSY :: 2;
-QUNS_RUNNING_D3D_FULL_SCREEN :: 3;
-QUNS_PRESENTATION_MODE :: 4;
-QUNS_ACCEPTS_NOTIFICATIONS :: 5;
-QUNS_QUIET_TIME :: 6;
-QUNS_APP :: 7;
+
+using QUERY_USER_NOTIFICATION_STATE :: enum u32 {
+    QUNS_NOT_PRESENT :: cast(u32) (1);
+    QUNS_BUSY :: cast(u32) (2);
+    QUNS_RUNNING_D3D_FULL_SCREEN :: cast(u32) (3);
+    QUNS_PRESENTATION_MODE :: cast(u32) (4);
+    QUNS_ACCEPTS_NOTIFICATIONS :: cast(u32) (5);
+    QUNS_QUIET_TIME :: cast(u32) (6);
+    QUNS_APP :: cast(u32) (7);
+}
+
 SHQueryUserNotificationState :: (pquns: *QUERY_USER_NOTIFICATION_STATE) -> HRESULT #c_call #foreign shell32;
 SHGetPropertyStoreForWindow :: (hwnd: HWND, riid: *IID, ppv: **void) -> HRESULT #c_call #foreign shell32;
 
@@ -35034,101 +35410,104 @@ _SHSTOCKICONINFO :: struct {
 }
 
 SHSTOCKICONINFO :: _SHSTOCKICONINFO;
-SHSTOCKICONID :: u32;
-SIID_DOCNOASSOC :: 0;
-SIID_DOCASSOC :: 1;
-SIID_APPLICATION :: 2;
-SIID_FOLDER :: 3;
-SIID_FOLDEROPEN :: 4;
-SIID_DRIVE525 :: 5;
-SIID_DRIVE35 :: 6;
-SIID_DRIVEREMOVE :: 7;
-SIID_DRIVEFIXED :: 8;
-SIID_DRIVENET :: 9;
-SIID_DRIVENETDISABLED :: 10;
-SIID_DRIVECD :: 11;
-SIID_DRIVERAM :: 12;
-SIID_WORLD :: 13;
-SIID_SERVER :: 15;
-SIID_PRINTER :: 16;
-SIID_MYNETWORK :: 17;
-SIID_FIND :: 22;
-SIID_HELP :: 23;
-SIID_SHARE :: 28;
-SIID_LINK :: 29;
-SIID_SLOWFILE :: 30;
-SIID_RECYCLER :: 31;
-SIID_RECYCLERFULL :: 32;
-SIID_MEDIACDAUDIO :: 40;
-SIID_LOCK :: 47;
-SIID_AUTOLIST :: 49;
-SIID_PRINTERNET :: 50;
-SIID_SERVERSHARE :: 51;
-SIID_PRINTERFAX :: 52;
-SIID_PRINTERFAXNET :: 53;
-SIID_PRINTERFILE :: 54;
-SIID_STACK :: 55;
-SIID_MEDIASVCD :: 56;
-SIID_STUFFEDFOLDER :: 57;
-SIID_DRIVEUNKNOWN :: 58;
-SIID_DRIVEDVD :: 59;
-SIID_MEDIADVD :: 60;
-SIID_MEDIADVDRAM :: 61;
-SIID_MEDIADVDRW :: 62;
-SIID_MEDIADVDR :: 63;
-SIID_MEDIADVDROM :: 64;
-SIID_MEDIACDAUDIOPLUS :: 65;
-SIID_MEDIACDRW :: 66;
-SIID_MEDIACDR :: 67;
-SIID_MEDIACDBURN :: 68;
-SIID_MEDIABLANKCD :: 69;
-SIID_MEDIACDROM :: 70;
-SIID_AUDIOFILES :: 71;
-SIID_IMAGEFILES :: 72;
-SIID_VIDEOFILES :: 73;
-SIID_MIXEDFILES :: 74;
-SIID_FOLDERBACK :: 75;
-SIID_FOLDERFRONT :: 76;
-SIID_SHIELD :: 77;
-SIID_WARNING :: 78;
-SIID_INFO :: 79;
-SIID_ERROR :: 80;
-SIID_KEY :: 81;
-SIID_SOFTWARE :: 82;
-SIID_RENAME :: 83;
-SIID_DELETE :: 84;
-SIID_MEDIAAUDIODVD :: 85;
-SIID_MEDIAMOVIEDVD :: 86;
-SIID_MEDIAENHANCEDCD :: 87;
-SIID_MEDIAENHANCEDDVD :: 88;
-SIID_MEDIAHDDVD :: 89;
-SIID_MEDIABLURAY :: 90;
-SIID_MEDIAVCD :: 91;
-SIID_MEDIADVDPLUSR :: 92;
-SIID_MEDIADVDPLUSRW :: 93;
-SIID_DESKTOPPC :: 94;
-SIID_MOBILEPC :: 95;
-SIID_USERS :: 96;
-SIID_MEDIASMARTMEDIA :: 97;
-SIID_MEDIACOMPACTFLASH :: 98;
-SIID_DEVICECELLPHONE :: 99;
-SIID_DEVICECAMERA :: 100;
-SIID_DEVICEVIDEOCAMERA :: 101;
-SIID_DEVICEAUDIOPLAYER :: 102;
-SIID_NETWORKCONNECT :: 103;
-SIID_INTERNET :: 104;
-SIID_ZIPFILE :: 105;
-SIID_SETTINGS :: 106;
-SIID_DRIVEHDDVD :: 132;
-SIID_DRIVEBD :: 133;
-SIID_MEDIAHDDVDROM :: 134;
-SIID_MEDIAHDDVDR :: 135;
-SIID_MEDIAHDDVDRAM :: 136;
-SIID_MEDIABDROM :: 137;
-SIID_MEDIABDR :: 138;
-SIID_MEDIABDRE :: 139;
-SIID_CLUSTEREDDRIVE :: 140;
-SIID_MAX_ICONS :: 175;
+
+using SHSTOCKICONID :: enum u32 {
+    SIID_DOCNOASSOC :: cast(u32) (0);
+    SIID_DOCASSOC :: cast(u32) (1);
+    SIID_APPLICATION :: cast(u32) (2);
+    SIID_FOLDER :: cast(u32) (3);
+    SIID_FOLDEROPEN :: cast(u32) (4);
+    SIID_DRIVE525 :: cast(u32) (5);
+    SIID_DRIVE35 :: cast(u32) (6);
+    SIID_DRIVEREMOVE :: cast(u32) (7);
+    SIID_DRIVEFIXED :: cast(u32) (8);
+    SIID_DRIVENET :: cast(u32) (9);
+    SIID_DRIVENETDISABLED :: cast(u32) (10);
+    SIID_DRIVECD :: cast(u32) (11);
+    SIID_DRIVERAM :: cast(u32) (12);
+    SIID_WORLD :: cast(u32) (13);
+    SIID_SERVER :: cast(u32) (15);
+    SIID_PRINTER :: cast(u32) (16);
+    SIID_MYNETWORK :: cast(u32) (17);
+    SIID_FIND :: cast(u32) (22);
+    SIID_HELP :: cast(u32) (23);
+    SIID_SHARE :: cast(u32) (28);
+    SIID_LINK :: cast(u32) (29);
+    SIID_SLOWFILE :: cast(u32) (30);
+    SIID_RECYCLER :: cast(u32) (31);
+    SIID_RECYCLERFULL :: cast(u32) (32);
+    SIID_MEDIACDAUDIO :: cast(u32) (40);
+    SIID_LOCK :: cast(u32) (47);
+    SIID_AUTOLIST :: cast(u32) (49);
+    SIID_PRINTERNET :: cast(u32) (50);
+    SIID_SERVERSHARE :: cast(u32) (51);
+    SIID_PRINTERFAX :: cast(u32) (52);
+    SIID_PRINTERFAXNET :: cast(u32) (53);
+    SIID_PRINTERFILE :: cast(u32) (54);
+    SIID_STACK :: cast(u32) (55);
+    SIID_MEDIASVCD :: cast(u32) (56);
+    SIID_STUFFEDFOLDER :: cast(u32) (57);
+    SIID_DRIVEUNKNOWN :: cast(u32) (58);
+    SIID_DRIVEDVD :: cast(u32) (59);
+    SIID_MEDIADVD :: cast(u32) (60);
+    SIID_MEDIADVDRAM :: cast(u32) (61);
+    SIID_MEDIADVDRW :: cast(u32) (62);
+    SIID_MEDIADVDR :: cast(u32) (63);
+    SIID_MEDIADVDROM :: cast(u32) (64);
+    SIID_MEDIACDAUDIOPLUS :: cast(u32) (65);
+    SIID_MEDIACDRW :: cast(u32) (66);
+    SIID_MEDIACDR :: cast(u32) (67);
+    SIID_MEDIACDBURN :: cast(u32) (68);
+    SIID_MEDIABLANKCD :: cast(u32) (69);
+    SIID_MEDIACDROM :: cast(u32) (70);
+    SIID_AUDIOFILES :: cast(u32) (71);
+    SIID_IMAGEFILES :: cast(u32) (72);
+    SIID_VIDEOFILES :: cast(u32) (73);
+    SIID_MIXEDFILES :: cast(u32) (74);
+    SIID_FOLDERBACK :: cast(u32) (75);
+    SIID_FOLDERFRONT :: cast(u32) (76);
+    SIID_SHIELD :: cast(u32) (77);
+    SIID_WARNING :: cast(u32) (78);
+    SIID_INFO :: cast(u32) (79);
+    SIID_ERROR :: cast(u32) (80);
+    SIID_KEY :: cast(u32) (81);
+    SIID_SOFTWARE :: cast(u32) (82);
+    SIID_RENAME :: cast(u32) (83);
+    SIID_DELETE :: cast(u32) (84);
+    SIID_MEDIAAUDIODVD :: cast(u32) (85);
+    SIID_MEDIAMOVIEDVD :: cast(u32) (86);
+    SIID_MEDIAENHANCEDCD :: cast(u32) (87);
+    SIID_MEDIAENHANCEDDVD :: cast(u32) (88);
+    SIID_MEDIAHDDVD :: cast(u32) (89);
+    SIID_MEDIABLURAY :: cast(u32) (90);
+    SIID_MEDIAVCD :: cast(u32) (91);
+    SIID_MEDIADVDPLUSR :: cast(u32) (92);
+    SIID_MEDIADVDPLUSRW :: cast(u32) (93);
+    SIID_DESKTOPPC :: cast(u32) (94);
+    SIID_MOBILEPC :: cast(u32) (95);
+    SIID_USERS :: cast(u32) (96);
+    SIID_MEDIASMARTMEDIA :: cast(u32) (97);
+    SIID_MEDIACOMPACTFLASH :: cast(u32) (98);
+    SIID_DEVICECELLPHONE :: cast(u32) (99);
+    SIID_DEVICECAMERA :: cast(u32) (100);
+    SIID_DEVICEVIDEOCAMERA :: cast(u32) (101);
+    SIID_DEVICEAUDIOPLAYER :: cast(u32) (102);
+    SIID_NETWORKCONNECT :: cast(u32) (103);
+    SIID_INTERNET :: cast(u32) (104);
+    SIID_ZIPFILE :: cast(u32) (105);
+    SIID_SETTINGS :: cast(u32) (106);
+    SIID_DRIVEHDDVD :: cast(u32) (132);
+    SIID_DRIVEBD :: cast(u32) (133);
+    SIID_MEDIAHDDVDROM :: cast(u32) (134);
+    SIID_MEDIAHDDVDR :: cast(u32) (135);
+    SIID_MEDIAHDDVDRAM :: cast(u32) (136);
+    SIID_MEDIABDROM :: cast(u32) (137);
+    SIID_MEDIABDR :: cast(u32) (138);
+    SIID_MEDIABDRE :: cast(u32) (139);
+    SIID_CLUSTEREDDRIVE :: cast(u32) (140);
+    SIID_MAX_ICONS :: cast(u32) (175);
+}
+
 SHGetStockIconInfo :: (siid: SHSTOCKICONID, uFlags: u32, psii: *SHSTOCKICONINFO) -> HRESULT #c_call #foreign shell32;
 SHGetDiskFreeSpaceExA :: (pszDirectoryName: LPCSTR, pulFreeBytesAvailableToCaller: *ULARGE_INTEGER, pulTotalNumberOfBytes: *ULARGE_INTEGER, pulTotalNumberOfFreeBytes: *ULARGE_INTEGER) -> WINBOOL #c_call #foreign shell32;
 SHGetDiskFreeSpaceExW :: (pszDirectoryName: LPCWSTR, pulFreeBytesAvailableToCaller: *ULARGE_INTEGER, pulTotalNumberOfBytes: *ULARGE_INTEGER, pulTotalNumberOfFreeBytes: *ULARGE_INTEGER) -> WINBOOL #c_call #foreign shell32;
@@ -35809,16 +36188,19 @@ VARIANTARG :: VARIANT;
 DISPID :: s32;
 MEMBERID :: DISPID;
 HREFTYPE :: u32;
-tagTYPEKIND :: u32;
-TKIND_ENUM :: 0;
-TKIND_RECORD :: 1;
-TKIND_MODULE :: 2;
-TKIND_INTERFACE :: 3;
-TKIND_DISPATCH :: 4;
-TKIND_COCLASS :: 5;
-TKIND_ALIAS :: 6;
-TKIND_UNION :: 7;
-TKIND_MAX :: 8;
+
+using tagTYPEKIND :: enum u32 {
+    TKIND_ENUM :: cast(u32) (0);
+    TKIND_RECORD :: cast(u32) (1);
+    TKIND_MODULE :: cast(u32) (2);
+    TKIND_INTERFACE :: cast(u32) (3);
+    TKIND_DISPATCH :: cast(u32) (4);
+    TKIND_COCLASS :: cast(u32) (5);
+    TKIND_ALIAS :: cast(u32) (6);
+    TKIND_UNION :: cast(u32) (7);
+    TKIND_MAX :: cast(u32) (8);
+}
+
 TYPEKIND :: tagTYPEKIND;
 
 tagTYPEDESC :: struct {
@@ -35914,31 +36296,40 @@ tagEXCEPINFO :: struct {
 }
 
 EXCEPINFO :: tagEXCEPINFO;
-tagCALLCONV :: u32;
-CC_FASTCALL :: 0;
-CC_CDECL :: 1;
-CC_MSCPASCAL :: 2;
-CC_PASCAL :: 2;
-CC_MACPASCAL :: 3;
-CC_STDCALL :: 4;
-CC_FPFASTCALL :: 5;
-CC_SYSCALL :: 6;
-CC_MPWCDECL :: 7;
-CC_MPWPASCAL :: 8;
-CC_MAX :: 9;
+
+using tagCALLCONV :: enum u32 {
+    CC_FASTCALL :: cast(u32) (0);
+    CC_CDECL :: cast(u32) (1);
+    CC_MSCPASCAL :: cast(u32) (2);
+    CC_PASCAL :: cast(u32) (2);
+    CC_MACPASCAL :: cast(u32) (3);
+    CC_STDCALL :: cast(u32) (4);
+    CC_FPFASTCALL :: cast(u32) (5);
+    CC_SYSCALL :: cast(u32) (6);
+    CC_MPWCDECL :: cast(u32) (7);
+    CC_MPWPASCAL :: cast(u32) (8);
+    CC_MAX :: cast(u32) (9);
+}
+
 CALLCONV :: tagCALLCONV;
-tagFUNCKIND :: u32;
-FUNC_VIRTUAL :: 0;
-FUNC_PUREVIRTUAL :: 1;
-FUNC_NONVIRTUAL :: 2;
-FUNC_STATIC :: 3;
-FUNC_DISPATCH :: 4;
+
+using tagFUNCKIND :: enum u32 {
+    FUNC_VIRTUAL :: cast(u32) (0);
+    FUNC_PUREVIRTUAL :: cast(u32) (1);
+    FUNC_NONVIRTUAL :: cast(u32) (2);
+    FUNC_STATIC :: cast(u32) (3);
+    FUNC_DISPATCH :: cast(u32) (4);
+}
+
 FUNCKIND :: tagFUNCKIND;
-tagINVOKEKIND :: u32;
-INVOKE_FUNC :: 1;
-INVOKE_PROPERTYGET :: 2;
-INVOKE_PROPERTYPUT :: 4;
-INVOKE_PROPERTYPUTREF :: 8;
+
+using tagINVOKEKIND :: enum u32 {
+    INVOKE_FUNC :: cast(u32) (1);
+    INVOKE_PROPERTYGET :: cast(u32) (2);
+    INVOKE_PROPERTYPUT :: cast(u32) (4);
+    INVOKE_PROPERTYPUTREF :: cast(u32) (8);
+}
+
 INVOKEKIND :: tagINVOKEKIND;
 
 tagFUNCDESC :: struct {
@@ -35957,11 +36348,14 @@ tagFUNCDESC :: struct {
 }
 
 FUNCDESC :: tagFUNCDESC;
-tagVARKIND :: u32;
-VAR_PERINSTANCE :: 0;
-VAR_STATIC :: 1;
-VAR_CONST :: 2;
-VAR_DISPATCH :: 3;
+
+using tagVARKIND :: enum u32 {
+    VAR_PERINSTANCE :: cast(u32) (0);
+    VAR_STATIC :: cast(u32) (1);
+    VAR_CONST :: cast(u32) (2);
+    VAR_DISPATCH :: cast(u32) (3);
+}
+
 VARKIND :: tagVARKIND;
 
 tagVARDESC :: struct {
@@ -35988,13 +36382,15 @@ IDispatchVtbl :: struct {
     Invoke: (This: *IDispatch, dispIdMember: DISPID, riid: *IID, lcid: LCID, wFlags: u16, pDispParams: *DISPPARAMS, pVarResult: *VARIANT, pExcepInfo: *EXCEPINFO, puArgErr: *u32) -> HRESULT #c_call;
 }
 
-tagDESCKIND :: u32;
-DESCKIND_NONE :: 0;
-DESCKIND_FUNCDESC :: 1;
-DESCKIND_VARDESC :: 2;
-DESCKIND_TYPECOMP :: 3;
-DESCKIND_IMPLICITAPPOBJ :: 4;
-DESCKIND_MAX :: 5;
+using tagDESCKIND :: enum u32 {
+    DESCKIND_NONE :: cast(u32) (0);
+    DESCKIND_FUNCDESC :: cast(u32) (1);
+    DESCKIND_VARDESC :: cast(u32) (2);
+    DESCKIND_TYPECOMP :: cast(u32) (3);
+    DESCKIND_IMPLICITAPPOBJ :: cast(u32) (4);
+    DESCKIND_MAX :: cast(u32) (5);
+}
+
 DESCKIND :: tagDESCKIND;
 
 tagBINDPTR :: union {
@@ -36038,11 +36434,13 @@ ITypeInfoVtbl :: struct {
     ReleaseVarDesc: (This: *ITypeInfo, pVarDesc: *VARDESC) -> void #c_call;
 }
 
-tagSYSKIND :: u32;
-SYS_WIN16 :: 0;
-SYS_WIN32 :: 1;
-SYS_MAC :: 2;
-SYS_WIN64 :: 3;
+using tagSYSKIND :: enum u32 {
+    SYS_WIN16 :: cast(u32) (0);
+    SYS_WIN32 :: cast(u32) (1);
+    SYS_MAC :: cast(u32) (2);
+    SYS_WIN64 :: cast(u32) (3);
+}
+
 SYSKIND :: tagSYSKIND;
 
 tagTLIBATTR :: struct {
@@ -36611,95 +37009,101 @@ _TAPE_GET_STATISTICS :: struct {
 
 TAPE_GET_STATISTICS :: _TAPE_GET_STATISTICS;
 PTAPE_GET_STATISTICS :: *_TAPE_GET_STATISTICS;
-_STORAGE_MEDIA_TYPE :: u32;
-DDS_4mm :: 32;
-MiniQic :: 33;
-Travan :: 34;
-QIC :: 35;
-MP_8mm :: 36;
-AME_8mm :: 37;
-AIT1_8mm :: 38;
-DLT :: 39;
-NCTP :: 40;
-IBM_3480 :: 41;
-IBM_3490E :: 42;
-IBM_Magstar_3590 :: 43;
-IBM_Magstar_MP :: 44;
-STK_DATA_D3 :: 45;
-SONY_DTF :: 46;
-DV_6mm :: 47;
-DMI :: 48;
-SONY_D2 :: 49;
-CLEANER_CARTRIDGE :: 50;
-CD_ROM :: 51;
-CD_R :: 52;
-CD_RW :: 53;
-DVD_ROM :: 54;
-DVD_R :: 55;
-DVD_RW :: 56;
-MO_3_RW :: 57;
-MO_5_WO :: 58;
-MO_5_RW :: 59;
-MO_5_LIMDOW :: 60;
-PC_5_WO :: 61;
-PC_5_RW :: 62;
-PD_5_RW :: 63;
-ABL_5_WO :: 64;
-PINNACLE_APEX_5_RW :: 65;
-SONY_12_WO :: 66;
-PHILIPS_12_WO :: 67;
-HITACHI_12_WO :: 68;
-CYGNET_12_WO :: 69;
-KODAK_14_WO :: 70;
-MO_NFR_525 :: 71;
-NIKON_12_RW :: 72;
-IOMEGA_ZIP :: 73;
-IOMEGA_JAZ :: 74;
-SYQUEST_EZ135 :: 75;
-SYQUEST_EZFLYER :: 76;
-SYQUEST_SYJET :: 77;
-AVATAR_F2 :: 78;
-MP2_8mm :: 79;
-DST_S :: 80;
-DST_M :: 81;
-DST_L :: 82;
-VXATape_1 :: 83;
-VXATape_2 :: 84;
-STK_9840 :: 85;
-LTO_Ultrium :: 86;
-LTO_Accelis :: 87;
-DVD_RAM :: 88;
-AIT_8mm :: 89;
-ADR_1 :: 90;
-ADR_2 :: 91;
-STK_9940 :: 92;
-SAIT :: 93;
-VXATape :: 94;
+
+using _STORAGE_MEDIA_TYPE :: enum u32 {
+    DDS_4mm :: cast(u32) (32);
+    MiniQic :: cast(u32) (33);
+    Travan :: cast(u32) (34);
+    QIC :: cast(u32) (35);
+    MP_8mm :: cast(u32) (36);
+    AME_8mm :: cast(u32) (37);
+    AIT1_8mm :: cast(u32) (38);
+    DLT :: cast(u32) (39);
+    NCTP :: cast(u32) (40);
+    IBM_3480 :: cast(u32) (41);
+    IBM_3490E :: cast(u32) (42);
+    IBM_Magstar_3590 :: cast(u32) (43);
+    IBM_Magstar_MP :: cast(u32) (44);
+    STK_DATA_D3 :: cast(u32) (45);
+    SONY_DTF :: cast(u32) (46);
+    DV_6mm :: cast(u32) (47);
+    DMI :: cast(u32) (48);
+    SONY_D2 :: cast(u32) (49);
+    CLEANER_CARTRIDGE :: cast(u32) (50);
+    CD_ROM :: cast(u32) (51);
+    CD_R :: cast(u32) (52);
+    CD_RW :: cast(u32) (53);
+    DVD_ROM :: cast(u32) (54);
+    DVD_R :: cast(u32) (55);
+    DVD_RW :: cast(u32) (56);
+    MO_3_RW :: cast(u32) (57);
+    MO_5_WO :: cast(u32) (58);
+    MO_5_RW :: cast(u32) (59);
+    MO_5_LIMDOW :: cast(u32) (60);
+    PC_5_WO :: cast(u32) (61);
+    PC_5_RW :: cast(u32) (62);
+    PD_5_RW :: cast(u32) (63);
+    ABL_5_WO :: cast(u32) (64);
+    PINNACLE_APEX_5_RW :: cast(u32) (65);
+    SONY_12_WO :: cast(u32) (66);
+    PHILIPS_12_WO :: cast(u32) (67);
+    HITACHI_12_WO :: cast(u32) (68);
+    CYGNET_12_WO :: cast(u32) (69);
+    KODAK_14_WO :: cast(u32) (70);
+    MO_NFR_525 :: cast(u32) (71);
+    NIKON_12_RW :: cast(u32) (72);
+    IOMEGA_ZIP :: cast(u32) (73);
+    IOMEGA_JAZ :: cast(u32) (74);
+    SYQUEST_EZ135 :: cast(u32) (75);
+    SYQUEST_EZFLYER :: cast(u32) (76);
+    SYQUEST_SYJET :: cast(u32) (77);
+    AVATAR_F2 :: cast(u32) (78);
+    MP2_8mm :: cast(u32) (79);
+    DST_S :: cast(u32) (80);
+    DST_M :: cast(u32) (81);
+    DST_L :: cast(u32) (82);
+    VXATape_1 :: cast(u32) (83);
+    VXATape_2 :: cast(u32) (84);
+    STK_9840 :: cast(u32) (85);
+    LTO_Ultrium :: cast(u32) (86);
+    LTO_Accelis :: cast(u32) (87);
+    DVD_RAM :: cast(u32) (88);
+    AIT_8mm :: cast(u32) (89);
+    ADR_1 :: cast(u32) (90);
+    ADR_2 :: cast(u32) (91);
+    STK_9940 :: cast(u32) (92);
+    SAIT :: cast(u32) (93);
+    VXATape :: cast(u32) (94);
+}
+
 STORAGE_MEDIA_TYPE :: _STORAGE_MEDIA_TYPE;
 PSTORAGE_MEDIA_TYPE :: *_STORAGE_MEDIA_TYPE;
-_STORAGE_BUS_TYPE :: u32;
-BusTypeUnknown :: 0;
-BusTypeScsi :: 1;
-BusTypeAtapi :: 2;
-BusTypeAta :: 3;
-BusType1394 :: 4;
-BusTypeSsa :: 5;
-BusTypeFibre :: 6;
-BusTypeUsb :: 7;
-BusTypeRAID :: 8;
-BusTypeiScsi :: 9;
-BusTypeSas :: 10;
-BusTypeSata :: 11;
-BusTypeSd :: 12;
-BusTypeMmc :: 13;
-BusTypeVirtual :: 14;
-BusTypeFileBackedVirtual :: 15;
-BusTypeSpaces :: 16;
-BusTypeNvme :: 17;
-BusTypeSCM :: 18;
-BusTypeUfs :: 19;
-BusTypeMax :: 20;
-BusTypeMaxReserved :: 127;
+
+using _STORAGE_BUS_TYPE :: enum u32 {
+    BusTypeUnknown :: cast(u32) (0);
+    BusTypeScsi :: cast(u32) (1);
+    BusTypeAtapi :: cast(u32) (2);
+    BusTypeAta :: cast(u32) (3);
+    BusType1394 :: cast(u32) (4);
+    BusTypeSsa :: cast(u32) (5);
+    BusTypeFibre :: cast(u32) (6);
+    BusTypeUsb :: cast(u32) (7);
+    BusTypeRAID :: cast(u32) (8);
+    BusTypeiScsi :: cast(u32) (9);
+    BusTypeSas :: cast(u32) (10);
+    BusTypeSata :: cast(u32) (11);
+    BusTypeSd :: cast(u32) (12);
+    BusTypeMmc :: cast(u32) (13);
+    BusTypeVirtual :: cast(u32) (14);
+    BusTypeFileBackedVirtual :: cast(u32) (15);
+    BusTypeSpaces :: cast(u32) (16);
+    BusTypeNvme :: cast(u32) (17);
+    BusTypeSCM :: cast(u32) (18);
+    BusTypeUfs :: cast(u32) (19);
+    BusTypeMax :: cast(u32) (20);
+    BusTypeMaxReserved :: cast(u32) (127);
+}
+
 STORAGE_BUS_TYPE :: _STORAGE_BUS_TYPE;
 PSTORAGE_BUS_TYPE :: *_STORAGE_BUS_TYPE;
 
@@ -36768,33 +37172,36 @@ _STORAGE_FAILURE_PREDICTION_CONFIG :: struct {
 
 STORAGE_FAILURE_PREDICTION_CONFIG :: _STORAGE_FAILURE_PREDICTION_CONFIG;
 PSTORAGE_FAILURE_PREDICTION_CONFIG :: *_STORAGE_FAILURE_PREDICTION_CONFIG;
-_MEDIA_TYPE :: u32;
-Unknown :: 0;
-F5_1Pt2_512 :: 1;
-F3_1Pt44_512 :: 2;
-F3_2Pt88_512 :: 3;
-F3_20Pt8_512 :: 4;
-F3_720_512 :: 5;
-F5_360_512 :: 6;
-F5_320_512 :: 7;
-F5_320_1024 :: 8;
-F5_180_512 :: 9;
-F5_160_512 :: 10;
-RemovableMedia :: 11;
-FixedMedia :: 12;
-F3_120M_512 :: 13;
-F3_640_512 :: 14;
-F5_640_512 :: 15;
-F5_720_512 :: 16;
-F3_1Pt2_512 :: 17;
-F3_1Pt23_1024 :: 18;
-F5_1Pt23_1024 :: 19;
-F3_128Mb_512 :: 20;
-F3_230Mb_512 :: 21;
-F8_256_128 :: 22;
-F3_200Mb_512 :: 23;
-F3_240M_512 :: 24;
-F3_32M_512 :: 25;
+
+using _MEDIA_TYPE :: enum u32 {
+    Unknown :: cast(u32) (0);
+    F5_1Pt2_512 :: cast(u32) (1);
+    F3_1Pt44_512 :: cast(u32) (2);
+    F3_2Pt88_512 :: cast(u32) (3);
+    F3_20Pt8_512 :: cast(u32) (4);
+    F3_720_512 :: cast(u32) (5);
+    F5_360_512 :: cast(u32) (6);
+    F5_320_512 :: cast(u32) (7);
+    F5_320_1024 :: cast(u32) (8);
+    F5_180_512 :: cast(u32) (9);
+    F5_160_512 :: cast(u32) (10);
+    RemovableMedia :: cast(u32) (11);
+    FixedMedia :: cast(u32) (12);
+    F3_120M_512 :: cast(u32) (13);
+    F3_640_512 :: cast(u32) (14);
+    F5_640_512 :: cast(u32) (15);
+    F5_720_512 :: cast(u32) (16);
+    F3_1Pt2_512 :: cast(u32) (17);
+    F3_1Pt23_1024 :: cast(u32) (18);
+    F5_1Pt23_1024 :: cast(u32) (19);
+    F3_128Mb_512 :: cast(u32) (20);
+    F3_230Mb_512 :: cast(u32) (21);
+    F8_256_128 :: cast(u32) (22);
+    F3_200Mb_512 :: cast(u32) (23);
+    F3_240M_512 :: cast(u32) (24);
+    F3_32M_512 :: cast(u32) (25);
+}
+
 MEDIA_TYPE :: _MEDIA_TYPE;
 PMEDIA_TYPE :: *_MEDIA_TYPE;
 
@@ -36891,10 +37298,13 @@ _REASSIGN_BLOCKS_EX :: struct #no_padding {
 
 REASSIGN_BLOCKS_EX :: _REASSIGN_BLOCKS_EX;
 PREASSIGN_BLOCKS_EX :: *_REASSIGN_BLOCKS_EX;
-_PARTITION_STYLE :: u32;
-PARTITION_STYLE_MBR :: 0;
-PARTITION_STYLE_GPT :: 1;
-PARTITION_STYLE_RAW :: 2;
+
+using _PARTITION_STYLE :: enum u32 {
+    PARTITION_STYLE_MBR :: cast(u32) (0);
+    PARTITION_STYLE_GPT :: cast(u32) (1);
+    PARTITION_STYLE_RAW :: cast(u32) (2);
+}
+
 PARTITION_STYLE :: _PARTITION_STYLE;
 
 _PARTITION_INFORMATION_GPT :: struct {
@@ -37009,10 +37419,13 @@ _DRIVE_LAYOUT_INFORMATION_EX :: struct {
 
 DRIVE_LAYOUT_INFORMATION_EX :: _DRIVE_LAYOUT_INFORMATION_EX;
 PDRIVE_LAYOUT_INFORMATION_EX :: *_DRIVE_LAYOUT_INFORMATION_EX;
-_DETECTION_TYPE :: u32;
-DetectNone :: 0;
-DetectInt13 :: 1;
-DetectExInt13 :: 2;
+
+using _DETECTION_TYPE :: enum u32 {
+    DetectNone :: cast(u32) (0);
+    DetectInt13 :: cast(u32) (1);
+    DetectExInt13 :: cast(u32) (2);
+}
+
 DETECTION_TYPE :: _DETECTION_TYPE;
 
 _DISK_INT13_INFO :: struct {
@@ -37087,10 +37500,12 @@ _DISK_CONTROLLER_NUMBER :: struct {
 
 DISK_CONTROLLER_NUMBER :: _DISK_CONTROLLER_NUMBER;
 PDISK_CONTROLLER_NUMBER :: *_DISK_CONTROLLER_NUMBER;
-DISK_CACHE_RETENTION_PRIORITY :: u32;
-EqualPriority :: 0;
-KeepPrefetchedData :: 1;
-KeepReadData :: 2;
+
+using DISK_CACHE_RETENTION_PRIORITY :: enum u32 {
+    EqualPriority :: cast(u32) (0);
+    KeepPrefetchedData :: cast(u32) (1);
+    KeepReadData :: cast(u32) (2);
+}
 
 _DISK_CACHE_INFORMATION :: struct {
     ParametersSavable: BOOLEAN #align 4;
@@ -37188,9 +37603,12 @@ _DISK_LOGGING :: struct {
 
 DISK_LOGGING :: _DISK_LOGGING;
 PDISK_LOGGING :: *_DISK_LOGGING;
-_BIN_TYPES :: u32;
-RequestSize :: 0;
-RequestLocation :: 1;
+
+using _BIN_TYPES :: enum u32 {
+    RequestSize :: cast(u32) (0);
+    RequestLocation :: cast(u32) (1);
+}
+
 BIN_TYPES :: _BIN_TYPES;
 
 _BIN_RANGE :: struct {
@@ -37287,15 +37705,18 @@ _SENDCMDOUTPARAMS :: struct #no_padding {
 SENDCMDOUTPARAMS :: _SENDCMDOUTPARAMS;
 PSENDCMDOUTPARAMS :: *_SENDCMDOUTPARAMS;
 LPSENDCMDOUTPARAMS :: *_SENDCMDOUTPARAMS;
-_ELEMENT_TYPE :: u32;
-AllElements :: 0;
-ChangerTransport :: 1;
-ChangerSlot :: 2;
-ChangerIEPort :: 3;
-ChangerDrive :: 4;
-ChangerDoor :: 5;
-ChangerKeypad :: 6;
-ChangerMaxElement :: 7;
+
+using _ELEMENT_TYPE :: enum u32 {
+    AllElements :: cast(u32) (0);
+    ChangerTransport :: cast(u32) (1);
+    ChangerSlot :: cast(u32) (2);
+    ChangerIEPort :: cast(u32) (3);
+    ChangerDrive :: cast(u32) (4);
+    ChangerDoor :: cast(u32) (5);
+    ChangerKeypad :: cast(u32) (6);
+    ChangerMaxElement :: cast(u32) (7);
+}
+
 ELEMENT_TYPE :: _ELEMENT_TYPE;
 PELEMENT_TYPE :: *_ELEMENT_TYPE;
 
@@ -37464,21 +37885,24 @@ _READ_ELEMENT_ADDRESS_INFO :: struct {
 
 READ_ELEMENT_ADDRESS_INFO :: _READ_ELEMENT_ADDRESS_INFO;
 PREAD_ELEMENT_ADDRESS_INFO :: *_READ_ELEMENT_ADDRESS_INFO;
-_CHANGER_DEVICE_PROBLEM_TYPE :: u32;
-DeviceProblemNone :: 0;
-DeviceProblemHardware :: 1;
-DeviceProblemCHMError :: 2;
-DeviceProblemDoorOpen :: 3;
-DeviceProblemCalibrationError :: 4;
-DeviceProblemTargetFailure :: 5;
-DeviceProblemCHMMoveError :: 6;
-DeviceProblemCHMZeroError :: 7;
-DeviceProblemCartridgeInsertError :: 8;
-DeviceProblemPositionError :: 9;
-DeviceProblemSensorError :: 10;
-DeviceProblemCartridgeEjectError :: 11;
-DeviceProblemGripperError :: 12;
-DeviceProblemDriveError :: 13;
+
+using _CHANGER_DEVICE_PROBLEM_TYPE :: enum u32 {
+    DeviceProblemNone :: cast(u32) (0);
+    DeviceProblemHardware :: cast(u32) (1);
+    DeviceProblemCHMError :: cast(u32) (2);
+    DeviceProblemDoorOpen :: cast(u32) (3);
+    DeviceProblemCalibrationError :: cast(u32) (4);
+    DeviceProblemTargetFailure :: cast(u32) (5);
+    DeviceProblemCHMMoveError :: cast(u32) (6);
+    DeviceProblemCHMZeroError :: cast(u32) (7);
+    DeviceProblemCartridgeInsertError :: cast(u32) (8);
+    DeviceProblemPositionError :: cast(u32) (9);
+    DeviceProblemSensorError :: cast(u32) (10);
+    DeviceProblemCartridgeEjectError :: cast(u32) (11);
+    DeviceProblemGripperError :: cast(u32) (12);
+    DeviceProblemDriveError :: cast(u32) (13);
+}
+
 CHANGER_DEVICE_PROBLEM_TYPE :: _CHANGER_DEVICE_PROBLEM_TYPE;
 PCHANGER_DEVICE_PROBLEM_TYPE :: *_CHANGER_DEVICE_PROBLEM_TYPE;
 
@@ -37955,56 +38379,65 @@ _STORAGE_DESCRIPTOR_HEADER :: struct {
 
 STORAGE_DESCRIPTOR_HEADER :: _STORAGE_DESCRIPTOR_HEADER;
 PSTORAGE_DESCRIPTOR_HEADER :: *_STORAGE_DESCRIPTOR_HEADER;
-_STORAGE_PROPERTY_ID :: u32;
-StorageDeviceProperty :: 0;
-StorageAdapterProperty :: 1;
-StorageDeviceIdProperty :: 2;
-StorageDeviceUniqueIdProperty :: 3;
-StorageDeviceWriteCacheProperty :: 4;
-StorageMiniportProperty :: 5;
-StorageAccessAlignmentProperty :: 6;
-StorageDeviceSeekPenaltyProperty :: 7;
-StorageDeviceTrimProperty :: 8;
-StorageDeviceWriteAggregationProperty :: 9;
-StorageDeviceDeviceTelemetryProperty :: 10;
-StorageDeviceLBProvisioningProperty :: 11;
-StorageDevicePowerProperty :: 12;
-StorageDeviceCopyOffloadProperty :: 13;
-StorageDeviceResiliencyProperty :: 14;
-StorageDeviceMediumProductType :: 15;
-StorageAdapterRpmbProperty :: 16;
-StorageAdapterCryptoProperty :: 17;
-StorageDeviceIoCapabilityProperty :: 48;
-StorageAdapterProtocolSpecificProperty :: 49;
-StorageDeviceProtocolSpecificProperty :: 50;
-StorageAdapterTemperatureProperty :: 51;
-StorageDeviceTemperatureProperty :: 52;
-StorageAdapterPhysicalTopologyProperty :: 53;
-StorageDevicePhysicalTopologyProperty :: 54;
-StorageDeviceAttributesProperty :: 55;
-StorageDeviceManagementStatus :: 56;
-StorageAdapterSerialNumberProperty :: 57;
-StorageDeviceLocationProperty :: 58;
-StorageDeviceNumaProperty :: 59;
-StorageDeviceZonedDeviceProperty :: 60;
-StorageDeviceUnsafeShutdownCount :: 61;
-StorageDeviceEnduranceProperty :: 62;
-StorageDeviceLedStateProperty :: 63;
-StorageDeviceSelfEncryptionProperty :: 64;
-StorageFruIdProperty :: 65;
+
+using _STORAGE_PROPERTY_ID :: enum u32 {
+    StorageDeviceProperty :: cast(u32) (0);
+    StorageAdapterProperty :: cast(u32) (1);
+    StorageDeviceIdProperty :: cast(u32) (2);
+    StorageDeviceUniqueIdProperty :: cast(u32) (3);
+    StorageDeviceWriteCacheProperty :: cast(u32) (4);
+    StorageMiniportProperty :: cast(u32) (5);
+    StorageAccessAlignmentProperty :: cast(u32) (6);
+    StorageDeviceSeekPenaltyProperty :: cast(u32) (7);
+    StorageDeviceTrimProperty :: cast(u32) (8);
+    StorageDeviceWriteAggregationProperty :: cast(u32) (9);
+    StorageDeviceDeviceTelemetryProperty :: cast(u32) (10);
+    StorageDeviceLBProvisioningProperty :: cast(u32) (11);
+    StorageDevicePowerProperty :: cast(u32) (12);
+    StorageDeviceCopyOffloadProperty :: cast(u32) (13);
+    StorageDeviceResiliencyProperty :: cast(u32) (14);
+    StorageDeviceMediumProductType :: cast(u32) (15);
+    StorageAdapterRpmbProperty :: cast(u32) (16);
+    StorageAdapterCryptoProperty :: cast(u32) (17);
+    StorageDeviceIoCapabilityProperty :: cast(u32) (48);
+    StorageAdapterProtocolSpecificProperty :: cast(u32) (49);
+    StorageDeviceProtocolSpecificProperty :: cast(u32) (50);
+    StorageAdapterTemperatureProperty :: cast(u32) (51);
+    StorageDeviceTemperatureProperty :: cast(u32) (52);
+    StorageAdapterPhysicalTopologyProperty :: cast(u32) (53);
+    StorageDevicePhysicalTopologyProperty :: cast(u32) (54);
+    StorageDeviceAttributesProperty :: cast(u32) (55);
+    StorageDeviceManagementStatus :: cast(u32) (56);
+    StorageAdapterSerialNumberProperty :: cast(u32) (57);
+    StorageDeviceLocationProperty :: cast(u32) (58);
+    StorageDeviceNumaProperty :: cast(u32) (59);
+    StorageDeviceZonedDeviceProperty :: cast(u32) (60);
+    StorageDeviceUnsafeShutdownCount :: cast(u32) (61);
+    StorageDeviceEnduranceProperty :: cast(u32) (62);
+    StorageDeviceLedStateProperty :: cast(u32) (63);
+    StorageDeviceSelfEncryptionProperty :: cast(u32) (64);
+    StorageFruIdProperty :: cast(u32) (65);
+}
+
 STORAGE_PROPERTY_ID :: _STORAGE_PROPERTY_ID;
 PSTORAGE_PROPERTY_ID :: *_STORAGE_PROPERTY_ID;
-_STORAGE_QUERY_TYPE :: u32;
-PropertyStandardQuery :: 0;
-PropertyExistsQuery :: 1;
-PropertyMaskQuery :: 2;
-PropertyQueryMaxDefined :: 3;
+
+using _STORAGE_QUERY_TYPE :: enum u32 {
+    PropertyStandardQuery :: cast(u32) (0);
+    PropertyExistsQuery :: cast(u32) (1);
+    PropertyMaskQuery :: cast(u32) (2);
+    PropertyQueryMaxDefined :: cast(u32) (3);
+}
+
 STORAGE_QUERY_TYPE :: _STORAGE_QUERY_TYPE;
 PSTORAGE_QUERY_TYPE :: *_STORAGE_QUERY_TYPE;
-_STORAGE_SET_TYPE :: u32;
-PropertyStandardSet :: 0;
-PropertyExistsSet :: 1;
-PropertySetMaxDefined :: 2;
+
+using _STORAGE_SET_TYPE :: enum u32 {
+    PropertyStandardSet :: cast(u32) (0);
+    PropertyExistsSet :: cast(u32) (1);
+    PropertySetMaxDefined :: cast(u32) (2);
+}
+
 STORAGE_SET_TYPE :: _STORAGE_SET_TYPE;
 PSTORAGE_SET_TYPE :: *_STORAGE_SET_TYPE;
 
@@ -38122,10 +38555,13 @@ _FILE_QUERY_ON_DISK_VOL_INFO_BUFFER :: struct {
 
 FILE_QUERY_ON_DISK_VOL_INFO_BUFFER :: _FILE_QUERY_ON_DISK_VOL_INFO_BUFFER;
 PFILE_QUERY_ON_DISK_VOL_INFO_BUFFER :: *_FILE_QUERY_ON_DISK_VOL_INFO_BUFFER;
-_SHRINK_VOLUME_REQUEST_TYPES :: u32;
-ShrinkPrepare :: 1;
-ShrinkCommit :: 2;
-ShrinkAbort :: 3;
+
+using _SHRINK_VOLUME_REQUEST_TYPES :: enum u32 {
+    ShrinkPrepare :: cast(u32) (1);
+    ShrinkCommit :: cast(u32) (2);
+    ShrinkAbort :: cast(u32) (3);
+}
+
 SHRINK_VOLUME_REQUEST_TYPES :: _SHRINK_VOLUME_REQUEST_TYPES;
 
 _SHRINK_VOLUME_INFORMATION :: struct {
@@ -38319,26 +38755,38 @@ _TXFS_TRANSACTION_ACTIVE_INFO :: struct {
 
 TXFS_TRANSACTION_ACTIVE_INFO :: _TXFS_TRANSACTION_ACTIVE_INFO;
 PTXFS_TRANSACTION_ACTIVE_INFO :: *_TXFS_TRANSACTION_ACTIVE_INFO;
-_WRITE_CACHE_TYPE :: u32;
-WriteCacheTypeUnknown :: 0;
-WriteCacheTypeNone :: 1;
-WriteCacheTypeWriteBack :: 2;
-WriteCacheTypeWriteThrough :: 3;
+
+using _WRITE_CACHE_TYPE :: enum u32 {
+    WriteCacheTypeUnknown :: cast(u32) (0);
+    WriteCacheTypeNone :: cast(u32) (1);
+    WriteCacheTypeWriteBack :: cast(u32) (2);
+    WriteCacheTypeWriteThrough :: cast(u32) (3);
+}
+
 WRITE_CACHE_TYPE :: _WRITE_CACHE_TYPE;
-_WRITE_CACHE_ENABLE :: u32;
-WriteCacheEnableUnknown :: 0;
-WriteCacheDisabled :: 1;
-WriteCacheEnabled :: 2;
+
+using _WRITE_CACHE_ENABLE :: enum u32 {
+    WriteCacheEnableUnknown :: cast(u32) (0);
+    WriteCacheDisabled :: cast(u32) (1);
+    WriteCacheEnabled :: cast(u32) (2);
+}
+
 WRITE_CACHE_ENABLE :: _WRITE_CACHE_ENABLE;
-_WRITE_CACHE_CHANGE :: u32;
-WriteCacheChangeUnknown :: 0;
-WriteCacheNotChangeable :: 1;
-WriteCacheChangeable :: 2;
+
+using _WRITE_CACHE_CHANGE :: enum u32 {
+    WriteCacheChangeUnknown :: cast(u32) (0);
+    WriteCacheNotChangeable :: cast(u32) (1);
+    WriteCacheChangeable :: cast(u32) (2);
+}
+
 WRITE_CACHE_CHANGE :: _WRITE_CACHE_CHANGE;
-_WRITE_THROUGH :: u32;
-WriteThroughUnknown :: 0;
-WriteThroughNotSupported :: 1;
-WriteThroughSupported :: 2;
+
+using _WRITE_THROUGH :: enum u32 {
+    WriteThroughUnknown :: cast(u32) (0);
+    WriteThroughNotSupported :: cast(u32) (1);
+    WriteThroughSupported :: cast(u32) (2);
+}
+
 WRITE_THROUGH :: _WRITE_THROUGH;
 
 _STORAGE_WRITE_CACHE_PROPERTY :: struct {
@@ -38355,15 +38803,18 @@ _STORAGE_WRITE_CACHE_PROPERTY :: struct {
 
 STORAGE_WRITE_CACHE_PROPERTY :: _STORAGE_WRITE_CACHE_PROPERTY;
 PSTORAGE_WRITE_CACHE_PROPERTY :: *_STORAGE_WRITE_CACHE_PROPERTY;
-_STORAGE_PORT_CODE_SET :: u32;
-StoragePortCodeSetReserved :: 0;
-StoragePortCodeSetStorport :: 1;
-StoragePortCodeSetSCSIport :: 2;
-StoragePortCodeSetSpaceport :: 3;
-StoragePortCodeSetATAport :: 4;
-StoragePortCodeSetUSBport :: 5;
-StoragePortCodeSetSBP2port :: 6;
-StoragePortCodeSetSDport :: 7;
+
+using _STORAGE_PORT_CODE_SET :: enum u32 {
+    StoragePortCodeSetReserved :: cast(u32) (0);
+    StoragePortCodeSetStorport :: cast(u32) (1);
+    StoragePortCodeSetSCSIport :: cast(u32) (2);
+    StoragePortCodeSetSpaceport :: cast(u32) (3);
+    StoragePortCodeSetATAport :: cast(u32) (4);
+    StoragePortCodeSetUSBport :: cast(u32) (5);
+    StoragePortCodeSetSBP2port :: cast(u32) (6);
+    StoragePortCodeSetSDport :: cast(u32) (7);
+}
+
 STORAGE_PORT_CODE_SET :: _STORAGE_PORT_CODE_SET;
 PSTORAGE_PORT_CODE_SET :: *_STORAGE_PORT_CODE_SET;
 
@@ -38377,35 +38828,47 @@ _STORAGE_MINIPORT_DESCRIPTOR :: struct {
 
 STORAGE_MINIPORT_DESCRIPTOR :: _STORAGE_MINIPORT_DESCRIPTOR;
 PSTORAGE_MINIPORT_DESCRIPTOR :: *_STORAGE_MINIPORT_DESCRIPTOR;
-_STORAGE_IDENTIFIER_CODE_SET :: u32;
-StorageIdCodeSetReserved :: 0;
-StorageIdCodeSetBinary :: 1;
-StorageIdCodeSetAscii :: 2;
-StorageIdCodeSetUtf8 :: 3;
+
+using _STORAGE_IDENTIFIER_CODE_SET :: enum u32 {
+    StorageIdCodeSetReserved :: cast(u32) (0);
+    StorageIdCodeSetBinary :: cast(u32) (1);
+    StorageIdCodeSetAscii :: cast(u32) (2);
+    StorageIdCodeSetUtf8 :: cast(u32) (3);
+}
+
 STORAGE_IDENTIFIER_CODE_SET :: _STORAGE_IDENTIFIER_CODE_SET;
 PSTORAGE_IDENTIFIER_CODE_SET :: *_STORAGE_IDENTIFIER_CODE_SET;
-_STORAGE_IDENTIFIER_TYPE :: u32;
-StorageIdTypeVendorSpecific :: 0;
-StorageIdTypeVendorId :: 1;
-StorageIdTypeEUI64 :: 2;
-StorageIdTypeFCPHName :: 3;
-StorageIdTypePortRelative :: 4;
-StorageIdTypeTargetPortGroup :: 5;
-StorageIdTypeLogicalUnitGroup :: 6;
-StorageIdTypeMD5LogicalUnitIdentifier :: 7;
-StorageIdTypeScsiNameString :: 8;
+
+using _STORAGE_IDENTIFIER_TYPE :: enum u32 {
+    StorageIdTypeVendorSpecific :: cast(u32) (0);
+    StorageIdTypeVendorId :: cast(u32) (1);
+    StorageIdTypeEUI64 :: cast(u32) (2);
+    StorageIdTypeFCPHName :: cast(u32) (3);
+    StorageIdTypePortRelative :: cast(u32) (4);
+    StorageIdTypeTargetPortGroup :: cast(u32) (5);
+    StorageIdTypeLogicalUnitGroup :: cast(u32) (6);
+    StorageIdTypeMD5LogicalUnitIdentifier :: cast(u32) (7);
+    StorageIdTypeScsiNameString :: cast(u32) (8);
+}
+
 STORAGE_IDENTIFIER_TYPE :: _STORAGE_IDENTIFIER_TYPE;
 PSTORAGE_IDENTIFIER_TYPE :: *_STORAGE_IDENTIFIER_TYPE;
-_STORAGE_ID_NAA_FORMAT :: u32;
-StorageIdNAAFormatIEEEExtended :: 2;
-StorageIdNAAFormatIEEERegistered :: 3;
-StorageIdNAAFormatIEEEERegisteredExtended :: 5;
+
+using _STORAGE_ID_NAA_FORMAT :: enum u32 {
+    StorageIdNAAFormatIEEEExtended :: cast(u32) (2);
+    StorageIdNAAFormatIEEERegistered :: cast(u32) (3);
+    StorageIdNAAFormatIEEEERegisteredExtended :: cast(u32) (5);
+}
+
 STORAGE_ID_NAA_FORMAT :: _STORAGE_ID_NAA_FORMAT;
 PSTORAGE_ID_NAA_FORMAT :: *_STORAGE_ID_NAA_FORMAT;
-_STORAGE_ASSOCIATION_TYPE :: u32;
-StorageIdAssocDevice :: 0;
-StorageIdAssocPort :: 1;
-StorageIdAssocTarget :: 2;
+
+using _STORAGE_ASSOCIATION_TYPE :: enum u32 {
+    StorageIdAssocDevice :: cast(u32) (0);
+    StorageIdAssocPort :: cast(u32) (1);
+    StorageIdAssocTarget :: cast(u32) (2);
+}
+
 STORAGE_ASSOCIATION_TYPE :: _STORAGE_ASSOCIATION_TYPE;
 PSTORAGE_ASSOCIATION_TYPE :: *_STORAGE_ASSOCIATION_TYPE;
 
@@ -38562,10 +39025,13 @@ _STORAGE_DEVICE_RESILIENCY_DESCRIPTOR :: struct {
 
 STORAGE_DEVICE_RESILIENCY_DESCRIPTOR :: _STORAGE_DEVICE_RESILIENCY_DESCRIPTOR;
 PSTORAGE_DEVICE_RESILIENCY_DESCRIPTOR :: *_STORAGE_DEVICE_RESILIENCY_DESCRIPTOR;
-_STORAGE_RPMB_FRAME_TYPE :: u32;
-StorageRpmbFrameTypeUnknown :: 0;
-StorageRpmbFrameTypeStandard :: 1;
-StorageRpmbFrameTypeMax :: 2;
+
+using _STORAGE_RPMB_FRAME_TYPE :: enum u32 {
+    StorageRpmbFrameTypeUnknown :: cast(u32) (0);
+    StorageRpmbFrameTypeStandard :: cast(u32) (1);
+    StorageRpmbFrameTypeMax :: cast(u32) (2);
+}
+
 STORAGE_RPMB_FRAME_TYPE :: _STORAGE_RPMB_FRAME_TYPE;
 PSTORAGE_RPMB_FRAME_TYPE :: *_STORAGE_RPMB_FRAME_TYPE;
 
@@ -38579,21 +39045,27 @@ _STORAGE_RPMB_DESCRIPTOR :: struct {
 
 STORAGE_RPMB_DESCRIPTOR :: _STORAGE_RPMB_DESCRIPTOR;
 PSTORAGE_RPMB_DESCRIPTOR :: *_STORAGE_RPMB_DESCRIPTOR;
-_STORAGE_CRYPTO_ALGORITHM_ID :: u32;
-StorageCryptoAlgorithmUnknown :: 0;
-StorageCryptoAlgorithmXTSAES :: 1;
-StorageCryptoAlgorithmBitlockerAESCBC :: 2;
-StorageCryptoAlgorithmAESECB :: 3;
-StorageCryptoAlgorithmESSIVAESCBC :: 4;
-StorageCryptoAlgorithmMax :: 5;
+
+using _STORAGE_CRYPTO_ALGORITHM_ID :: enum u32 {
+    StorageCryptoAlgorithmUnknown :: cast(u32) (0);
+    StorageCryptoAlgorithmXTSAES :: cast(u32) (1);
+    StorageCryptoAlgorithmBitlockerAESCBC :: cast(u32) (2);
+    StorageCryptoAlgorithmAESECB :: cast(u32) (3);
+    StorageCryptoAlgorithmESSIVAESCBC :: cast(u32) (4);
+    StorageCryptoAlgorithmMax :: cast(u32) (5);
+}
+
 STORAGE_CRYPTO_ALGORITHM_ID :: _STORAGE_CRYPTO_ALGORITHM_ID;
 PSTORAGE_CRYPTO_ALGORITHM_ID :: *_STORAGE_CRYPTO_ALGORITHM_ID;
-_STORAGE_CRYPTO_KEY_SIZE :: u32;
-StorageCryptoKeySizeUnknown :: 0;
-StorageCryptoKeySize128Bits :: 1;
-StorageCryptoKeySize192Bits :: 2;
-StorageCryptoKeySize256Bits :: 3;
-StorageCryptoKeySize512Bits :: 4;
+
+using _STORAGE_CRYPTO_KEY_SIZE :: enum u32 {
+    StorageCryptoKeySizeUnknown :: cast(u32) (0);
+    StorageCryptoKeySize128Bits :: cast(u32) (1);
+    StorageCryptoKeySize192Bits :: cast(u32) (2);
+    StorageCryptoKeySize256Bits :: cast(u32) (3);
+    StorageCryptoKeySize512Bits :: cast(u32) (4);
+}
+
 STORAGE_CRYPTO_KEY_SIZE :: _STORAGE_CRYPTO_KEY_SIZE;
 PSTORAGE_CRYPTO_KEY_SIZE :: *_STORAGE_CRYPTO_KEY_SIZE;
 
@@ -38619,19 +39091,25 @@ _STORAGE_CRYPTO_DESCRIPTOR :: struct {
 
 STORAGE_CRYPTO_DESCRIPTOR :: _STORAGE_CRYPTO_DESCRIPTOR;
 PSTORAGE_CRYPTO_DESCRIPTOR :: *_STORAGE_CRYPTO_DESCRIPTOR;
-_STORAGE_TIER_MEDIA_TYPE :: u32;
-StorageTierMediaTypeUnspecified :: 0;
-StorageTierMediaTypeDisk :: 1;
-StorageTierMediaTypeSsd :: 2;
-StorageTierMediaTypeScm :: 4;
-StorageTierMediaTypeMax :: 5;
+
+using _STORAGE_TIER_MEDIA_TYPE :: enum u32 {
+    StorageTierMediaTypeUnspecified :: cast(u32) (0);
+    StorageTierMediaTypeDisk :: cast(u32) (1);
+    StorageTierMediaTypeSsd :: cast(u32) (2);
+    StorageTierMediaTypeScm :: cast(u32) (4);
+    StorageTierMediaTypeMax :: cast(u32) (5);
+}
+
 STORAGE_TIER_MEDIA_TYPE :: _STORAGE_TIER_MEDIA_TYPE;
 PSTORAGE_TIER_MEDIA_TYPE :: *_STORAGE_TIER_MEDIA_TYPE;
-_STORAGE_TIER_CLASS :: u32;
-StorageTierClassUnspecified :: 0;
-StorageTierClassCapacity :: 1;
-StorageTierClassPerformance :: 2;
-StorageTierClassMax :: 3;
+
+using _STORAGE_TIER_CLASS :: enum u32 {
+    StorageTierClassUnspecified :: cast(u32) (0);
+    StorageTierClassCapacity :: cast(u32) (1);
+    StorageTierClassPerformance :: cast(u32) (2);
+    StorageTierClassMax :: cast(u32) (3);
+}
+
 STORAGE_TIER_CLASS :: _STORAGE_TIER_CLASS;
 PSTORAGE_TIER_CLASS :: *_STORAGE_TIER_CLASS;
 
@@ -38669,38 +39147,50 @@ _STORAGE_DEVICE_FAULT_DOMAIN_DESCRIPTOR :: struct {
 
 STORAGE_DEVICE_FAULT_DOMAIN_DESCRIPTOR :: _STORAGE_DEVICE_FAULT_DOMAIN_DESCRIPTOR;
 PSTORAGE_DEVICE_FAULT_DOMAIN_DESCRIPTOR :: *_STORAGE_DEVICE_FAULT_DOMAIN_DESCRIPTOR;
-_STORAGE_PROTOCOL_TYPE :: u32;
-ProtocolTypeUnknown :: 0;
-ProtocolTypeScsi :: 1;
-ProtocolTypeAta :: 2;
-ProtocolTypeNvme :: 3;
-ProtocolTypeSd :: 4;
-ProtocolTypeUfs :: 5;
-ProtocolTypeProprietary :: 126;
-ProtocolTypeMaxReserved :: 127;
+
+using _STORAGE_PROTOCOL_TYPE :: enum u32 {
+    ProtocolTypeUnknown :: cast(u32) (0);
+    ProtocolTypeScsi :: cast(u32) (1);
+    ProtocolTypeAta :: cast(u32) (2);
+    ProtocolTypeNvme :: cast(u32) (3);
+    ProtocolTypeSd :: cast(u32) (4);
+    ProtocolTypeUfs :: cast(u32) (5);
+    ProtocolTypeProprietary :: cast(u32) (126);
+    ProtocolTypeMaxReserved :: cast(u32) (127);
+}
+
 STORAGE_PROTOCOL_TYPE :: _STORAGE_PROTOCOL_TYPE;
 PSTORAGE_PROTOCOL_TYPE :: *_STORAGE_PROTOCOL_TYPE;
-_STORAGE_PROTOCOL_NVME_DATA_TYPE :: u32;
-NVMeDataTypeUnknown :: 0;
-NVMeDataTypeIdentify :: 1;
-NVMeDataTypeLogPage :: 2;
-NVMeDataTypeFeature :: 3;
+
+using _STORAGE_PROTOCOL_NVME_DATA_TYPE :: enum u32 {
+    NVMeDataTypeUnknown :: cast(u32) (0);
+    NVMeDataTypeIdentify :: cast(u32) (1);
+    NVMeDataTypeLogPage :: cast(u32) (2);
+    NVMeDataTypeFeature :: cast(u32) (3);
+}
+
 STORAGE_PROTOCOL_NVME_DATA_TYPE :: _STORAGE_PROTOCOL_NVME_DATA_TYPE;
 PSTORAGE_PROTOCOL_NVME_DATA_TYPE :: *_STORAGE_PROTOCOL_NVME_DATA_TYPE;
-_STORAGE_PROTOCOL_ATA_DATA_TYPE :: u32;
-AtaDataTypeUnknown :: 0;
-AtaDataTypeIdentify :: 1;
-AtaDataTypeLogPage :: 2;
+
+using _STORAGE_PROTOCOL_ATA_DATA_TYPE :: enum u32 {
+    AtaDataTypeUnknown :: cast(u32) (0);
+    AtaDataTypeIdentify :: cast(u32) (1);
+    AtaDataTypeLogPage :: cast(u32) (2);
+}
+
 STORAGE_PROTOCOL_ATA_DATA_TYPE :: _STORAGE_PROTOCOL_ATA_DATA_TYPE;
 PSTORAGE_PROTOCOL_ATA_DATA_TYPE :: *_STORAGE_PROTOCOL_ATA_DATA_TYPE;
-_STORAGE_PROTOCOL_UFS_DATA_TYPE :: u32;
-UfsDataTypeUnknown :: 0;
-UfsDataTypeQueryDescriptor :: 1;
-UfsDataTypeQueryAttribute :: 2;
-UfsDataTypeQueryFlag :: 3;
-UfsDataTypeQueryDmeAttribute :: 4;
-UfsDataTypeQueryDmePeerAttribute :: 5;
-UfsDataTypeMax :: 6;
+
+using _STORAGE_PROTOCOL_UFS_DATA_TYPE :: enum u32 {
+    UfsDataTypeUnknown :: cast(u32) (0);
+    UfsDataTypeQueryDescriptor :: cast(u32) (1);
+    UfsDataTypeQueryAttribute :: cast(u32) (2);
+    UfsDataTypeQueryFlag :: cast(u32) (3);
+    UfsDataTypeQueryDmeAttribute :: cast(u32) (4);
+    UfsDataTypeQueryDmePeerAttribute :: cast(u32) (5);
+    UfsDataTypeMax :: cast(u32) (6);
+}
+
 STORAGE_PROTOCOL_UFS_DATA_TYPE :: _STORAGE_PROTOCOL_UFS_DATA_TYPE;
 PSTORAGE_PROTOCOL_UFS_DATA_TYPE :: *_STORAGE_PROTOCOL_UFS_DATA_TYPE;
 
@@ -39707,11 +40197,14 @@ SERVICE_DESCRIPTIONW :: _SERVICE_DESCRIPTIONW;
 LPSERVICE_DESCRIPTIONW :: *_SERVICE_DESCRIPTIONW;
 SERVICE_DESCRIPTION :: SERVICE_DESCRIPTIONA;
 LPSERVICE_DESCRIPTION :: LPSERVICE_DESCRIPTIONA;
-_SC_ACTION_TYPE :: u32;
-SC_ACTION_NONE :: 0;
-SC_ACTION_RESTART :: 1;
-SC_ACTION_REBOOT :: 2;
-SC_ACTION_RUN_COMMAND :: 3;
+
+using _SC_ACTION_TYPE :: enum u32 {
+    SC_ACTION_NONE :: cast(u32) (0);
+    SC_ACTION_RESTART :: cast(u32) (1);
+    SC_ACTION_REBOOT :: cast(u32) (2);
+    SC_ACTION_RUN_COMMAND :: cast(u32) (3);
+}
+
 SC_ACTION_TYPE :: _SC_ACTION_TYPE;
 
 _SC_ACTION :: struct {
@@ -39758,11 +40251,17 @@ SERVICE_STATUS_HANDLE__ :: struct {
 }
 
 SERVICE_STATUS_HANDLE :: *SERVICE_STATUS_HANDLE__;
-_SC_STATUS_TYPE :: u32;
-SC_STATUS_PROCESS_INFO :: 0;
+
+using _SC_STATUS_TYPE :: enum u32 {
+    SC_STATUS_PROCESS_INFO :: cast(u32) (0);
+}
+
 SC_STATUS_TYPE :: _SC_STATUS_TYPE;
-_SC_ENUM_TYPE :: u32;
-SC_ENUM_PROCESS_INFO :: 0;
+
+using _SC_ENUM_TYPE :: enum u32 {
+    SC_ENUM_PROCESS_INFO :: cast(u32) (0);
+}
+
 SC_ENUM_TYPE :: _SC_ENUM_TYPE;
 
 _SERVICE_STATUS :: struct {
@@ -40301,10 +40800,13 @@ ITEMIDLIST_ABSOLUTE :: ITEMIDLIST;
 wirePIDL :: *BYTE_BLOB;
 LPITEMIDLIST :: *ITEMIDLIST;
 LPCITEMIDLIST :: *ITEMIDLIST;
-tagSTRRET_TYPE :: u32;
-STRRET_WSTR :: 0;
-STRRET_OFFSET :: 1;
-STRRET_CSTR :: 2;
+
+using tagSTRRET_TYPE :: enum u32 {
+    STRRET_WSTR :: cast(u32) (0);
+    STRRET_OFFSET :: cast(u32) (1);
+    STRRET_CSTR :: cast(u32) (2);
+}
+
 STRRET_TYPE :: tagSTRRET_TYPE;
 
 _STRRET :: struct {
@@ -40327,23 +40829,26 @@ _SHELLDETAILS :: struct #no_padding {
 
 SHELLDETAILS :: _SHELLDETAILS;
 LPSHELLDETAILS :: *_SHELLDETAILS;
-tagPERCEIVED :: s32;
-PERCEIVED_TYPE_FIRST :: -3;
-PERCEIVED_TYPE_CUSTOM :: -3;
-PERCEIVED_TYPE_UNSPECIFIED :: -2;
-PERCEIVED_TYPE_FOLDER :: -1;
-PERCEIVED_TYPE_UNKNOWN :: 0;
-PERCEIVED_TYPE_TEXT :: 1;
-PERCEIVED_TYPE_IMAGE :: 2;
-PERCEIVED_TYPE_AUDIO :: 3;
-PERCEIVED_TYPE_VIDEO :: 4;
-PERCEIVED_TYPE_COMPRESSED :: 5;
-PERCEIVED_TYPE_DOCUMENT :: 6;
-PERCEIVED_TYPE_SYSTEM :: 7;
-PERCEIVED_TYPE_APPLICATION :: 8;
-PERCEIVED_TYPE_GAMEMEDIA :: 9;
-PERCEIVED_TYPE_CONTACTS :: 10;
-PERCEIVED_TYPE_LAST :: 10;
+
+using tagPERCEIVED :: enum s32 {
+    PERCEIVED_TYPE_FIRST :: cast(s32) (-3);
+    PERCEIVED_TYPE_CUSTOM :: cast(s32) (-3);
+    PERCEIVED_TYPE_UNSPECIFIED :: cast(s32) (-2);
+    PERCEIVED_TYPE_FOLDER :: cast(s32) (-1);
+    PERCEIVED_TYPE_UNKNOWN :: cast(s32) (0);
+    PERCEIVED_TYPE_TEXT :: cast(s32) (1);
+    PERCEIVED_TYPE_IMAGE :: cast(s32) (2);
+    PERCEIVED_TYPE_AUDIO :: cast(s32) (3);
+    PERCEIVED_TYPE_VIDEO :: cast(s32) (4);
+    PERCEIVED_TYPE_COMPRESSED :: cast(s32) (5);
+    PERCEIVED_TYPE_DOCUMENT :: cast(s32) (6);
+    PERCEIVED_TYPE_SYSTEM :: cast(s32) (7);
+    PERCEIVED_TYPE_APPLICATION :: cast(s32) (8);
+    PERCEIVED_TYPE_GAMEMEDIA :: cast(s32) (9);
+    PERCEIVED_TYPE_CONTACTS :: cast(s32) (10);
+    PERCEIVED_TYPE_LAST :: cast(s32) (10);
+}
+
 PERCEIVED :: tagPERCEIVED;
 PERCEIVEDFLAG :: u32;
 
@@ -40358,49 +40863,55 @@ KF_REDIRECT_FLAGS :: u32;
 FOLDERTYPEID :: GUID;
 TASKOWNERID :: GUID;
 ELEMENTID :: GUID;
-tagSHCOLSTATE :: u32;
-SHCOLSTATE_DEFAULT :: 0;
-SHCOLSTATE_TYPE_STR :: 1;
-SHCOLSTATE_TYPE_INT :: 2;
-SHCOLSTATE_TYPE_DATE :: 3;
-SHCOLSTATE_TYPEMASK :: 15;
-SHCOLSTATE_ONBYDEFAULT :: 16;
-SHCOLSTATE_SLOW :: 32;
-SHCOLSTATE_EXTENDED :: 64;
-SHCOLSTATE_SECONDARYUI :: 128;
-SHCOLSTATE_HIDDEN :: 256;
-SHCOLSTATE_PREFER_VARCMP :: 512;
-SHCOLSTATE_PREFER_FMTCMP :: 1024;
-SHCOLSTATE_NOSORTBYFOLDERNESS :: 2048;
-SHCOLSTATE_VIEWONLY :: 65536;
-SHCOLSTATE_BATCHREAD :: 131072;
-SHCOLSTATE_NO_GROUPBY :: 262144;
-SHCOLSTATE_FIXED_WIDTH :: 4096;
-SHCOLSTATE_NODPISCALE :: 8192;
-SHCOLSTATE_FIXED_RATIO :: 16384;
-SHCOLSTATE_DISPLAYMASK :: 61440;
+
+using tagSHCOLSTATE :: enum u32 {
+    SHCOLSTATE_DEFAULT :: cast(u32) (0);
+    SHCOLSTATE_TYPE_STR :: cast(u32) (1);
+    SHCOLSTATE_TYPE_INT :: cast(u32) (2);
+    SHCOLSTATE_TYPE_DATE :: cast(u32) (3);
+    SHCOLSTATE_TYPEMASK :: cast(u32) (15);
+    SHCOLSTATE_ONBYDEFAULT :: cast(u32) (16);
+    SHCOLSTATE_SLOW :: cast(u32) (32);
+    SHCOLSTATE_EXTENDED :: cast(u32) (64);
+    SHCOLSTATE_SECONDARYUI :: cast(u32) (128);
+    SHCOLSTATE_HIDDEN :: cast(u32) (256);
+    SHCOLSTATE_PREFER_VARCMP :: cast(u32) (512);
+    SHCOLSTATE_PREFER_FMTCMP :: cast(u32) (1024);
+    SHCOLSTATE_NOSORTBYFOLDERNESS :: cast(u32) (2048);
+    SHCOLSTATE_VIEWONLY :: cast(u32) (65536);
+    SHCOLSTATE_BATCHREAD :: cast(u32) (131072);
+    SHCOLSTATE_NO_GROUPBY :: cast(u32) (262144);
+    SHCOLSTATE_FIXED_WIDTH :: cast(u32) (4096);
+    SHCOLSTATE_NODPISCALE :: cast(u32) (8192);
+    SHCOLSTATE_FIXED_RATIO :: cast(u32) (16384);
+    SHCOLSTATE_DISPLAYMASK :: cast(u32) (61440);
+}
+
 SHCOLSTATE :: tagSHCOLSTATE;
 SHCOLSTATEF :: u32;
 SHCOLUMNID :: PROPERTYKEY;
 LPCSHCOLUMNID :: *SHCOLUMNID;
-DEVICE_SCALE_FACTOR :: u32;
-DEVICE_SCALE_FACTOR_INVALID :: 0;
-SCALE_100_PERCENT :: 100;
-SCALE_120_PERCENT :: 120;
-SCALE_125_PERCENT :: 125;
-SCALE_140_PERCENT :: 140;
-SCALE_150_PERCENT :: 150;
-SCALE_160_PERCENT :: 160;
-SCALE_175_PERCENT :: 175;
-SCALE_180_PERCENT :: 180;
-SCALE_200_PERCENT :: 200;
-SCALE_225_PERCENT :: 225;
-SCALE_250_PERCENT :: 250;
-SCALE_300_PERCENT :: 300;
-SCALE_350_PERCENT :: 350;
-SCALE_400_PERCENT :: 400;
-SCALE_450_PERCENT :: 450;
-SCALE_500_PERCENT :: 500;
+
+using DEVICE_SCALE_FACTOR :: enum u32 {
+    DEVICE_SCALE_FACTOR_INVALID :: cast(u32) (0);
+    SCALE_100_PERCENT :: cast(u32) (100);
+    SCALE_120_PERCENT :: cast(u32) (120);
+    SCALE_125_PERCENT :: cast(u32) (125);
+    SCALE_140_PERCENT :: cast(u32) (140);
+    SCALE_150_PERCENT :: cast(u32) (150);
+    SCALE_160_PERCENT :: cast(u32) (160);
+    SCALE_175_PERCENT :: cast(u32) (175);
+    SCALE_180_PERCENT :: cast(u32) (180);
+    SCALE_200_PERCENT :: cast(u32) (200);
+    SCALE_225_PERCENT :: cast(u32) (225);
+    SCALE_250_PERCENT :: cast(u32) (250);
+    SCALE_300_PERCENT :: cast(u32) (300);
+    SCALE_350_PERCENT :: cast(u32) (350);
+    SCALE_400_PERCENT :: cast(u32) (400);
+    SCALE_450_PERCENT :: cast(u32) (450);
+    SCALE_500_PERCENT :: cast(u32) (500);
+}
+
 StrChrA :: (lpStart: LPCSTR, wMatch: u16) -> LPSTR #c_call #foreign shell32;
 StrChrW :: (lpStart: LPCWSTR, wMatch: u16) -> LPWSTR #c_call #foreign shell32;
 StrChrIA :: (lpStart: LPCSTR, wMatch: u16) -> LPSTR #c_call #foreign shell32;
@@ -40486,9 +40997,12 @@ StrCmpICA :: (pszStr1: LPCSTR, pszStr2: LPCSTR) -> s32 #c_call #foreign shlwapi;
 StrCmpICW :: (pszStr1: LPCWSTR, pszStr2: LPCWSTR) -> s32 #c_call #foreign shlwapi;
 IntlStrEqWorkerA :: (fCaseSens: WINBOOL, lpString1: LPCSTR, lpString2: LPCSTR, nChar: s32) -> WINBOOL #c_call #foreign shlwapi;
 IntlStrEqWorkerW :: (fCaseSens: WINBOOL, lpString1: LPCWSTR, lpString2: LPCWSTR, nChar: s32) -> WINBOOL #c_call #foreign shlwapi;
-tagSFBS_FLAGS :: u32;
-SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT :: 1;
-SFBS_FLAGS_TRUNCATE_UNDISPLAYED_DECIMAL_DIGITS :: 2;
+
+using tagSFBS_FLAGS :: enum u32 {
+    SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT :: cast(u32) (1);
+    SFBS_FLAGS_TRUNCATE_UNDISPLAYED_DECIMAL_DIGITS :: cast(u32) (2);
+}
+
 SFBS_FLAGS :: s32;
 StrFormatByteSizeEx :: (ull: u64, flags: SFBS_FLAGS, pszBuf: PWSTR, cchBuf: u32) -> HRESULT #c_call #foreign shlwapi;
 PathAddBackslashA :: (pszPath: LPSTR) -> LPSTR #c_call #foreign shlwapi;
@@ -40601,52 +41115,59 @@ PathUnExpandEnvStringsA :: (pszPath: LPCSTR, pszBuf: LPSTR, cchBuf: u32) -> WINB
 PathUnExpandEnvStringsW :: (pszPath: LPCWSTR, pszBuf: LPWSTR, cchBuf: u32) -> WINBOOL #c_call #foreign shlwapi;
 PathMatchSpecExA :: (pszFile: LPCSTR, pszSpec: LPCSTR, dwFlags: u32) -> HRESULT #c_call #foreign shlwapi;
 PathMatchSpecExW :: (pszFile: LPCWSTR, pszSpec: LPCWSTR, dwFlags: u32) -> HRESULT #c_call #foreign shlwapi;
-URL_SCHEME :: s32;
-URL_SCHEME_INVALID :: -1;
-URL_SCHEME_UNKNOWN :: 0;
-URL_SCHEME_FTP :: 1;
-URL_SCHEME_HTTP :: 2;
-URL_SCHEME_GOPHER :: 3;
-URL_SCHEME_MAILTO :: 4;
-URL_SCHEME_NEWS :: 5;
-URL_SCHEME_NNTP :: 6;
-URL_SCHEME_TELNET :: 7;
-URL_SCHEME_WAIS :: 8;
-URL_SCHEME_FILE :: 9;
-URL_SCHEME_MK :: 10;
-URL_SCHEME_HTTPS :: 11;
-URL_SCHEME_SHELL :: 12;
-URL_SCHEME_SNEWS :: 13;
-URL_SCHEME_LOCAL :: 14;
-URL_SCHEME_JAVASCRIPT :: 15;
-URL_SCHEME_VBSCRIPT :: 16;
-URL_SCHEME_ABOUT :: 17;
-URL_SCHEME_RES :: 18;
-URL_SCHEME_MSSHELLROOTED :: 19;
-URL_SCHEME_MSSHELLIDLIST :: 20;
-URL_SCHEME_MSHELP :: 21;
-URL_SCHEME_MSSHELLDEVICE :: 22;
-URL_SCHEME_WILDCARD :: 23;
-URL_SCHEME_SEARCH_MS :: 24;
-URL_SCHEME_SEARCH :: 25;
-URL_SCHEME_KNOWNFOLDER :: 26;
-URL_SCHEME_MAXVALUE :: 27;
-URL_PART :: u32;
-URL_PART_NONE :: 0;
-URL_PART_SCHEME :: 1;
-URL_PART_HOSTNAME :: 2;
-URL_PART_USERNAME :: 3;
-URL_PART_PASSWORD :: 4;
-URL_PART_PORT :: 5;
-URL_PART_QUERY :: 6;
-URLIS :: u32;
-URLIS_URL :: 0;
-URLIS_OPAQUE :: 1;
-URLIS_NOHISTORY :: 2;
-URLIS_FILEURL :: 3;
-URLIS_APPLIABLE :: 4;
-URLIS_DIRECTORY :: 5;
-URLIS_HASQUERY :: 6;
+
+using URL_SCHEME :: enum s32 {
+    URL_SCHEME_INVALID :: cast(s32) (-1);
+    URL_SCHEME_UNKNOWN :: cast(s32) (0);
+    URL_SCHEME_FTP :: cast(s32) (1);
+    URL_SCHEME_HTTP :: cast(s32) (2);
+    URL_SCHEME_GOPHER :: cast(s32) (3);
+    URL_SCHEME_MAILTO :: cast(s32) (4);
+    URL_SCHEME_NEWS :: cast(s32) (5);
+    URL_SCHEME_NNTP :: cast(s32) (6);
+    URL_SCHEME_TELNET :: cast(s32) (7);
+    URL_SCHEME_WAIS :: cast(s32) (8);
+    URL_SCHEME_FILE :: cast(s32) (9);
+    URL_SCHEME_MK :: cast(s32) (10);
+    URL_SCHEME_HTTPS :: cast(s32) (11);
+    URL_SCHEME_SHELL :: cast(s32) (12);
+    URL_SCHEME_SNEWS :: cast(s32) (13);
+    URL_SCHEME_LOCAL :: cast(s32) (14);
+    URL_SCHEME_JAVASCRIPT :: cast(s32) (15);
+    URL_SCHEME_VBSCRIPT :: cast(s32) (16);
+    URL_SCHEME_ABOUT :: cast(s32) (17);
+    URL_SCHEME_RES :: cast(s32) (18);
+    URL_SCHEME_MSSHELLROOTED :: cast(s32) (19);
+    URL_SCHEME_MSSHELLIDLIST :: cast(s32) (20);
+    URL_SCHEME_MSHELP :: cast(s32) (21);
+    URL_SCHEME_MSSHELLDEVICE :: cast(s32) (22);
+    URL_SCHEME_WILDCARD :: cast(s32) (23);
+    URL_SCHEME_SEARCH_MS :: cast(s32) (24);
+    URL_SCHEME_SEARCH :: cast(s32) (25);
+    URL_SCHEME_KNOWNFOLDER :: cast(s32) (26);
+    URL_SCHEME_MAXVALUE :: cast(s32) (27);
+}
+
+using URL_PART :: enum u32 {
+    URL_PART_NONE :: cast(u32) (0);
+    URL_PART_SCHEME :: cast(u32) (1);
+    URL_PART_HOSTNAME :: cast(u32) (2);
+    URL_PART_USERNAME :: cast(u32) (3);
+    URL_PART_PASSWORD :: cast(u32) (4);
+    URL_PART_PORT :: cast(u32) (5);
+    URL_PART_QUERY :: cast(u32) (6);
+}
+
+using URLIS :: enum u32 {
+    URLIS_URL :: cast(u32) (0);
+    URLIS_OPAQUE :: cast(u32) (1);
+    URLIS_NOHISTORY :: cast(u32) (2);
+    URLIS_FILEURL :: cast(u32) (3);
+    URLIS_APPLIABLE :: cast(u32) (4);
+    URLIS_DIRECTORY :: cast(u32) (5);
+    URLIS_HASQUERY :: cast(u32) (6);
+}
+
 UrlCompareA :: (psz1: LPCSTR, psz2: LPCSTR, fIgnoreSlash: WINBOOL) -> s32 #c_call #foreign shlwapi;
 UrlCompareW :: (psz1: LPCWSTR, psz2: LPCWSTR, fIgnoreSlash: WINBOOL) -> s32 #c_call #foreign shlwapi;
 UrlCombineA :: (pszBase: LPCSTR, pszRelative: LPCSTR, pszCombined: LPSTR, pcchCombined: LPDWORD, dwFlags: u32) -> HRESULT #c_call #foreign shlwapi;
@@ -40737,16 +41258,21 @@ SHRegGetPathA :: (hKey: HKEY, pcszSubKey: LPCSTR, pcszValue: LPCSTR, pszPath: LP
 SHRegGetPathW :: (hKey: HKEY, pcszSubKey: LPCWSTR, pcszValue: LPCWSTR, pszPath: LPWSTR, dwFlags: u32) -> u32 #c_call #foreign shcore;
 SHRegSetPathA :: (hKey: HKEY, pcszSubKey: LPCSTR, pcszValue: LPCSTR, pcszPath: LPCSTR, dwFlags: u32) -> u32 #c_call #foreign shcore;
 SHRegSetPathW :: (hKey: HKEY, pcszSubKey: LPCWSTR, pcszValue: LPCWSTR, pcszPath: LPCWSTR, dwFlags: u32) -> u32 #c_call #foreign shcore;
-SHREGDEL_FLAGS :: u32;
-SHREGDEL_DEFAULT :: 0;
-SHREGDEL_HKCU :: 1;
-SHREGDEL_HKLM :: 16;
-SHREGDEL_BOTH :: 17;
-SHREGENUM_FLAGS :: u32;
-SHREGENUM_DEFAULT :: 0;
-SHREGENUM_HKCU :: 1;
-SHREGENUM_HKLM :: 16;
-SHREGENUM_BOTH :: 17;
+
+using SHREGDEL_FLAGS :: enum u32 {
+    SHREGDEL_DEFAULT :: cast(u32) (0);
+    SHREGDEL_HKCU :: cast(u32) (1);
+    SHREGDEL_HKLM :: cast(u32) (16);
+    SHREGDEL_BOTH :: cast(u32) (17);
+}
+
+using SHREGENUM_FLAGS :: enum u32 {
+    SHREGENUM_DEFAULT :: cast(u32) (0);
+    SHREGENUM_HKCU :: cast(u32) (1);
+    SHREGENUM_HKLM :: cast(u32) (16);
+    SHREGENUM_BOTH :: cast(u32) (17);
+}
+
 HUSKEY :: HANDLE;
 PHUSKEY :: *HUSKEY;
 SHRegCreateUSKeyA :: (pszPath: LPCSTR, samDesired: REGSAM, hRelativeUSKey: HUSKEY, phNewUSKey: PHUSKEY, dwFlags: u32) -> s32 #c_call #foreign shlwapi;
@@ -40775,90 +41301,103 @@ SHRegSetUSValueW :: (pwzSubKey: LPCWSTR, pwzValue: LPCWSTR, dwType: u32, pvData:
 SHRegGetIntW :: (hk: HKEY, pwzKey: LPCWSTR, iDefault: s32) -> s32 #c_call #foreign shcore;
 SHRegGetBoolUSValueA :: (pszSubKey: LPCSTR, pszValue: LPCSTR, fIgnoreHKCU: WINBOOL, fDefault: WINBOOL) -> WINBOOL #c_call #foreign shlwapi;
 SHRegGetBoolUSValueW :: (pszSubKey: LPCWSTR, pszValue: LPCWSTR, fIgnoreHKCU: WINBOOL, fDefault: WINBOOL) -> WINBOOL #c_call #foreign shlwapi;
-anon_enum :: u32;
-ASSOCF_NONE :: 0;
-ASSOCF_INIT_NOREMAPCLSID :: 1;
-ASSOCF_INIT_BYEXENAME :: 2;
-ASSOCF_OPEN_BYEXENAME :: 2;
-ASSOCF_INIT_DEFAULTTOSTAR :: 4;
-ASSOCF_INIT_DEFAULTTOFOLDER :: 8;
-ASSOCF_NOUSERSETTINGS :: 16;
-ASSOCF_NOTRUNCATE :: 32;
-ASSOCF_VERIFY :: 64;
-ASSOCF_REMAPRUNDLL :: 128;
-ASSOCF_NOFIXUPS :: 256;
-ASSOCF_IGNOREBASECLASS :: 512;
-ASSOCF_INIT_IGNOREUNKNOWN :: 1024;
-ASSOCF_INIT_FIXED_PROGID :: 2048;
-ASSOCF_IS_PROTOCOL :: 4096;
-ASSOCF_INIT_FOR_FILE :: 8192;
-ASSOCF_IS_FULL_URI :: 16384;
-ASSOCF_PER_MACHINE_ONLY :: 32768;
-ASSOCF_APP_TO_APP :: 65536;
+
+using anon_enum :: enum u32 {
+    ASSOCF_NONE :: cast(u32) (0);
+    ASSOCF_INIT_NOREMAPCLSID :: cast(u32) (1);
+    ASSOCF_INIT_BYEXENAME :: cast(u32) (2);
+    ASSOCF_OPEN_BYEXENAME :: cast(u32) (2);
+    ASSOCF_INIT_DEFAULTTOSTAR :: cast(u32) (4);
+    ASSOCF_INIT_DEFAULTTOFOLDER :: cast(u32) (8);
+    ASSOCF_NOUSERSETTINGS :: cast(u32) (16);
+    ASSOCF_NOTRUNCATE :: cast(u32) (32);
+    ASSOCF_VERIFY :: cast(u32) (64);
+    ASSOCF_REMAPRUNDLL :: cast(u32) (128);
+    ASSOCF_NOFIXUPS :: cast(u32) (256);
+    ASSOCF_IGNOREBASECLASS :: cast(u32) (512);
+    ASSOCF_INIT_IGNOREUNKNOWN :: cast(u32) (1024);
+    ASSOCF_INIT_FIXED_PROGID :: cast(u32) (2048);
+    ASSOCF_IS_PROTOCOL :: cast(u32) (4096);
+    ASSOCF_INIT_FOR_FILE :: cast(u32) (8192);
+    ASSOCF_IS_FULL_URI :: cast(u32) (16384);
+    ASSOCF_PER_MACHINE_ONLY :: cast(u32) (32768);
+    ASSOCF_APP_TO_APP :: cast(u32) (65536);
+}
+
 ASSOCF :: u32;
-ASSOCSTR :: u32;
-ASSOCSTR_COMMAND :: 1;
-ASSOCSTR_EXECUTABLE :: 2;
-ASSOCSTR_FRIENDLYDOCNAME :: 3;
-ASSOCSTR_FRIENDLYAPPNAME :: 4;
-ASSOCSTR_NOOPEN :: 5;
-ASSOCSTR_SHELLNEWVALUE :: 6;
-ASSOCSTR_DDECOMMAND :: 7;
-ASSOCSTR_DDEIFEXEC :: 8;
-ASSOCSTR_DDEAPPLICATION :: 9;
-ASSOCSTR_DDETOPIC :: 10;
-ASSOCSTR_INFOTIP :: 11;
-ASSOCSTR_QUICKTIP :: 12;
-ASSOCSTR_TILEINFO :: 13;
-ASSOCSTR_CONTENTTYPE :: 14;
-ASSOCSTR_DEFAULTICON :: 15;
-ASSOCSTR_SHELLEXTENSION :: 16;
-ASSOCSTR_DROPTARGET :: 17;
-ASSOCSTR_DELEGATEEXECUTE :: 18;
-ASSOCSTR_SUPPORTED_URI_PROTOCOLS :: 19;
-ASSOCSTR_PROGID :: 20;
-ASSOCSTR_APPID :: 21;
-ASSOCSTR_APPPUBLISHER :: 22;
-ASSOCSTR_APPICONREFERENCE :: 23;
-ASSOCSTR_MAX :: 24;
-ASSOCKEY :: u32;
-ASSOCKEY_SHELLEXECCLASS :: 1;
-ASSOCKEY_APP :: 2;
-ASSOCKEY_CLASS :: 3;
-ASSOCKEY_BASECLASS :: 4;
-ASSOCKEY_MAX :: 5;
-ASSOCDATA :: u32;
-ASSOCDATA_MSIDESCRIPTOR :: 1;
-ASSOCDATA_NOACTIVATEHANDLER :: 2;
-ASSOCDATA_QUERYCLASSSTORE :: 3;
-ASSOCDATA_HASPERUSERASSOC :: 4;
-ASSOCDATA_EDITFLAGS :: 5;
-ASSOCDATA_VALUE :: 6;
-ASSOCDATA_MAX :: 7;
-ASSOCENUM :: u32;
-ASSOCENUM_NONE :: 0;
-FILETYPEATTRIBUTEFLAGS :: u32;
-FTA_None :: 0;
-FTA_Exclude :: 1;
-FTA_Show :: 2;
-FTA_HasExtension :: 4;
-FTA_NoEdit :: 8;
-FTA_NoRemove :: 16;
-FTA_NoNewVerb :: 32;
-FTA_NoEditVerb :: 64;
-FTA_NoRemoveVerb :: 128;
-FTA_NoEditDesc :: 256;
-FTA_NoEditIcon :: 512;
-FTA_NoEditDflt :: 1024;
-FTA_NoEditVerbCmd :: 2048;
-FTA_NoEditVerbExe :: 4096;
-FTA_NoDDE :: 8192;
-FTA_NoEditMIME :: 32768;
-FTA_OpenIsSafe :: 65536;
-FTA_AlwaysUnsafe :: 131072;
-FTA_NoRecentDocs :: 1048576;
-FTA_SafeForElevation :: 2097152;
-FTA_AlwaysUseDirectInvoke :: 4194304;
+
+using ASSOCSTR :: enum u32 {
+    ASSOCSTR_COMMAND :: cast(u32) (1);
+    ASSOCSTR_EXECUTABLE :: cast(u32) (2);
+    ASSOCSTR_FRIENDLYDOCNAME :: cast(u32) (3);
+    ASSOCSTR_FRIENDLYAPPNAME :: cast(u32) (4);
+    ASSOCSTR_NOOPEN :: cast(u32) (5);
+    ASSOCSTR_SHELLNEWVALUE :: cast(u32) (6);
+    ASSOCSTR_DDECOMMAND :: cast(u32) (7);
+    ASSOCSTR_DDEIFEXEC :: cast(u32) (8);
+    ASSOCSTR_DDEAPPLICATION :: cast(u32) (9);
+    ASSOCSTR_DDETOPIC :: cast(u32) (10);
+    ASSOCSTR_INFOTIP :: cast(u32) (11);
+    ASSOCSTR_QUICKTIP :: cast(u32) (12);
+    ASSOCSTR_TILEINFO :: cast(u32) (13);
+    ASSOCSTR_CONTENTTYPE :: cast(u32) (14);
+    ASSOCSTR_DEFAULTICON :: cast(u32) (15);
+    ASSOCSTR_SHELLEXTENSION :: cast(u32) (16);
+    ASSOCSTR_DROPTARGET :: cast(u32) (17);
+    ASSOCSTR_DELEGATEEXECUTE :: cast(u32) (18);
+    ASSOCSTR_SUPPORTED_URI_PROTOCOLS :: cast(u32) (19);
+    ASSOCSTR_PROGID :: cast(u32) (20);
+    ASSOCSTR_APPID :: cast(u32) (21);
+    ASSOCSTR_APPPUBLISHER :: cast(u32) (22);
+    ASSOCSTR_APPICONREFERENCE :: cast(u32) (23);
+    ASSOCSTR_MAX :: cast(u32) (24);
+}
+
+using ASSOCKEY :: enum u32 {
+    ASSOCKEY_SHELLEXECCLASS :: cast(u32) (1);
+    ASSOCKEY_APP :: cast(u32) (2);
+    ASSOCKEY_CLASS :: cast(u32) (3);
+    ASSOCKEY_BASECLASS :: cast(u32) (4);
+    ASSOCKEY_MAX :: cast(u32) (5);
+}
+
+using ASSOCDATA :: enum u32 {
+    ASSOCDATA_MSIDESCRIPTOR :: cast(u32) (1);
+    ASSOCDATA_NOACTIVATEHANDLER :: cast(u32) (2);
+    ASSOCDATA_QUERYCLASSSTORE :: cast(u32) (3);
+    ASSOCDATA_HASPERUSERASSOC :: cast(u32) (4);
+    ASSOCDATA_EDITFLAGS :: cast(u32) (5);
+    ASSOCDATA_VALUE :: cast(u32) (6);
+    ASSOCDATA_MAX :: cast(u32) (7);
+}
+
+using ASSOCENUM :: enum u32 {
+    ASSOCENUM_NONE :: cast(u32) (0);
+}
+
+using FILETYPEATTRIBUTEFLAGS :: enum u32 {
+    FTA_None :: cast(u32) (0);
+    FTA_Exclude :: cast(u32) (1);
+    FTA_Show :: cast(u32) (2);
+    FTA_HasExtension :: cast(u32) (4);
+    FTA_NoEdit :: cast(u32) (8);
+    FTA_NoRemove :: cast(u32) (16);
+    FTA_NoNewVerb :: cast(u32) (32);
+    FTA_NoEditVerb :: cast(u32) (64);
+    FTA_NoRemoveVerb :: cast(u32) (128);
+    FTA_NoEditDesc :: cast(u32) (256);
+    FTA_NoEditIcon :: cast(u32) (512);
+    FTA_NoEditDflt :: cast(u32) (1024);
+    FTA_NoEditVerbCmd :: cast(u32) (2048);
+    FTA_NoEditVerbExe :: cast(u32) (4096);
+    FTA_NoDDE :: cast(u32) (8192);
+    FTA_NoEditMIME :: cast(u32) (32768);
+    FTA_OpenIsSafe :: cast(u32) (65536);
+    FTA_AlwaysUnsafe :: cast(u32) (131072);
+    FTA_NoRecentDocs :: cast(u32) (1048576);
+    FTA_SafeForElevation :: cast(u32) (2097152);
+    FTA_AlwaysUseDirectInvoke :: cast(u32) (4194304);
+}
 
 IQueryAssociations :: struct {
     lpVtbl: *IQueryAssociationsVtbl #align 8;
@@ -40894,67 +41433,73 @@ SHCreateStreamOnFileW :: (pszFile: LPCWSTR, grfMode: u32, ppstm: **IStream) -> H
 SHCreateStreamOnFileEx :: (pszFile: LPCWSTR, grfMode: u32, dwAttributes: u32, fCreate: WINBOOL, pstmTemplate: *IStream, ppstm: **IStream) -> HRESULT #c_call #foreign shcore;
 SHCreateMemStream :: (pInit: *u8, cbInit: u32) -> *IStream #c_call #foreign shcore;
 IsOS :: (dwOS: u32) -> WINBOOL #c_call #foreign shcore;
-SHGLOBALCOUNTER :: u32;
-GLOBALCOUNTER_SEARCHMANAGER :: 0;
-GLOBALCOUNTER_SEARCHOPTIONS :: 1;
-GLOBALCOUNTER_FOLDERSETTINGSCHANGE :: 2;
-GLOBALCOUNTER_RATINGS :: 3;
-GLOBALCOUNTER_APPROVEDSITES :: 4;
-GLOBALCOUNTER_RESTRICTIONS :: 5;
-GLOBALCOUNTER_SHELLSETTINGSCHANGED :: 6;
-GLOBALCOUNTER_SYSTEMPIDLCHANGE :: 7;
-GLOBALCOUNTER_OVERLAYMANAGER :: 8;
-GLOBALCOUNTER_QUERYASSOCIATIONS :: 9;
-GLOBALCOUNTER_IESESSIONS :: 10;
-GLOBALCOUNTER_IEONLY_SESSIONS :: 11;
-GLOBALCOUNTER_APPLICATION_DESTINATIONS :: 12;
-__UNUSED_RECYCLE_WAS_GLOBALCOUNTER_CSCSYNCINPROGRESS :: 13;
-GLOBALCOUNTER_BITBUCKETNUMDELETERS :: 14;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_SHARES :: 15;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_A :: 16;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_B :: 17;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_C :: 18;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_D :: 19;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_E :: 20;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_F :: 21;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_G :: 22;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_H :: 23;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_I :: 24;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_J :: 25;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_K :: 26;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_L :: 27;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_M :: 28;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_N :: 29;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_O :: 30;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_P :: 31;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_Q :: 32;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_R :: 33;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_S :: 34;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_T :: 35;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_U :: 36;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_V :: 37;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_W :: 38;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_X :: 39;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_Y :: 40;
-GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_Z :: 41;
-__UNUSED_RECYCLE_WAS_GLOBALCOUNTER_RECYCLEDIRTYCOUNT_SERVERDRIVE :: 42;
-__UNUSED_RECYCLE_WAS_GLOBALCOUNTER_RECYCLEGLOBALDIRTYCOUNT :: 43;
-GLOBALCOUNTER_RECYCLEBINENUM :: 44;
-GLOBALCOUNTER_RECYCLEBINCORRUPTED :: 45;
-GLOBALCOUNTER_RATINGS_STATECOUNTER :: 46;
-GLOBALCOUNTER_PRIVATE_PROFILE_CACHE :: 47;
-GLOBALCOUNTER_INTERNETTOOLBAR_LAYOUT :: 48;
-GLOBALCOUNTER_FOLDERDEFINITION_CACHE :: 49;
-GLOBALCOUNTER_COMMONPLACES_LIST_CACHE :: 50;
-GLOBALCOUNTER_PRIVATE_PROFILE_CACHE_MACHINEWIDE :: 51;
-GLOBALCOUNTER_ASSOCCHANGED :: 52;
-GLOBALCOUNTER_APP_ITEMS_STATE_STORE_CACHE :: 53;
-GLOBALCOUNTER_SETTINGSYNC_ENABLED :: 54;
-GLOBALCOUNTER_APPSFOLDER_FILETYPEASSOCIATION_COUNTER :: 55;
-GLOBALCOUNTER_USERINFOCHANGED :: 56;
-GLOBALCOUNTER_SYNC_ENGINE_INFORMATION_CACHE_MACHINEWIDE :: 57;
-GLOBALCOUNTER_BANNERS_DATAMODEL_CACHE_MACHINEWIDE :: 58;
-GLOBALCOUNTER_MAXIMUMVALUE :: 59;
+
+using SHGLOBALCOUNTER :: enum u32 {
+    GLOBALCOUNTER_SEARCHMANAGER :: cast(u32) (0);
+    GLOBALCOUNTER_SEARCHOPTIONS :: cast(u32) (1);
+    GLOBALCOUNTER_FOLDERSETTINGSCHANGE :: cast(u32) (2);
+    GLOBALCOUNTER_RATINGS :: cast(u32) (3);
+    GLOBALCOUNTER_APPROVEDSITES :: cast(u32) (4);
+    GLOBALCOUNTER_RESTRICTIONS :: cast(u32) (5);
+    GLOBALCOUNTER_SHELLSETTINGSCHANGED :: cast(u32) (6);
+    GLOBALCOUNTER_SYSTEMPIDLCHANGE :: cast(u32) (7);
+    GLOBALCOUNTER_OVERLAYMANAGER :: cast(u32) (8);
+    GLOBALCOUNTER_QUERYASSOCIATIONS :: cast(u32) (9);
+    GLOBALCOUNTER_IESESSIONS :: cast(u32) (10);
+    GLOBALCOUNTER_IEONLY_SESSIONS :: cast(u32) (11);
+    GLOBALCOUNTER_APPLICATION_DESTINATIONS :: cast(u32) (12);
+    UNUSED_RECYCLE_WAS_GLOBALCOUNTER_CSCSYNCINPROGRESS :: cast(u32) (13);
+    __UNUSED_RECYCLE_WAS_GLOBALCOUNTER_CSCSYNCINPROGRESS :: UNUSED_RECYCLE_WAS_GLOBALCOUNTER_CSCSYNCINPROGRESS;
+    GLOBALCOUNTER_BITBUCKETNUMDELETERS :: cast(u32) (14);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_SHARES :: cast(u32) (15);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_A :: cast(u32) (16);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_B :: cast(u32) (17);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_C :: cast(u32) (18);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_D :: cast(u32) (19);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_E :: cast(u32) (20);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_F :: cast(u32) (21);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_G :: cast(u32) (22);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_H :: cast(u32) (23);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_I :: cast(u32) (24);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_J :: cast(u32) (25);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_K :: cast(u32) (26);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_L :: cast(u32) (27);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_M :: cast(u32) (28);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_N :: cast(u32) (29);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_O :: cast(u32) (30);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_P :: cast(u32) (31);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_Q :: cast(u32) (32);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_R :: cast(u32) (33);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_S :: cast(u32) (34);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_T :: cast(u32) (35);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_U :: cast(u32) (36);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_V :: cast(u32) (37);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_W :: cast(u32) (38);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_X :: cast(u32) (39);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_Y :: cast(u32) (40);
+    GLOBALCOUNTER_RECYCLEDIRTYCOUNT_DRIVE_Z :: cast(u32) (41);
+    UNUSED_RECYCLE_WAS_GLOBALCOUNTER_RECYCLEDIRTYCOUNT_SERVERDRIVE :: cast(u32) (42);
+    __UNUSED_RECYCLE_WAS_GLOBALCOUNTER_RECYCLEDIRTYCOUNT_SERVERDRIVE :: UNUSED_RECYCLE_WAS_GLOBALCOUNTER_RECYCLEDIRTYCOUNT_SERVERDRIVE;
+    UNUSED_RECYCLE_WAS_GLOBALCOUNTER_RECYCLEGLOBALDIRTYCOUNT :: cast(u32) (43);
+    __UNUSED_RECYCLE_WAS_GLOBALCOUNTER_RECYCLEGLOBALDIRTYCOUNT :: UNUSED_RECYCLE_WAS_GLOBALCOUNTER_RECYCLEGLOBALDIRTYCOUNT;
+    GLOBALCOUNTER_RECYCLEBINENUM :: cast(u32) (44);
+    GLOBALCOUNTER_RECYCLEBINCORRUPTED :: cast(u32) (45);
+    GLOBALCOUNTER_RATINGS_STATECOUNTER :: cast(u32) (46);
+    GLOBALCOUNTER_PRIVATE_PROFILE_CACHE :: cast(u32) (47);
+    GLOBALCOUNTER_INTERNETTOOLBAR_LAYOUT :: cast(u32) (48);
+    GLOBALCOUNTER_FOLDERDEFINITION_CACHE :: cast(u32) (49);
+    GLOBALCOUNTER_COMMONPLACES_LIST_CACHE :: cast(u32) (50);
+    GLOBALCOUNTER_PRIVATE_PROFILE_CACHE_MACHINEWIDE :: cast(u32) (51);
+    GLOBALCOUNTER_ASSOCCHANGED :: cast(u32) (52);
+    GLOBALCOUNTER_APP_ITEMS_STATE_STORE_CACHE :: cast(u32) (53);
+    GLOBALCOUNTER_SETTINGSYNC_ENABLED :: cast(u32) (54);
+    GLOBALCOUNTER_APPSFOLDER_FILETYPEASSOCIATION_COUNTER :: cast(u32) (55);
+    GLOBALCOUNTER_USERINFOCHANGED :: cast(u32) (56);
+    GLOBALCOUNTER_SYNC_ENGINE_INFORMATION_CACHE_MACHINEWIDE :: cast(u32) (57);
+    GLOBALCOUNTER_BANNERS_DATAMODEL_CACHE_MACHINEWIDE :: cast(u32) (58);
+    GLOBALCOUNTER_MAXIMUMVALUE :: cast(u32) (59);
+}
+
 SHGlobalCounterGetValue :: (id: SHGLOBALCOUNTER) -> s32 #c_call #foreign kernel32;
 SHGlobalCounterIncrement :: (id: SHGLOBALCOUNTER) -> s32 #c_call #foreign kernel32;
 SHGlobalCounterDecrement :: (id: SHGLOBALCOUNTER) -> s32 #c_call #foreign kernel32;
@@ -41074,92 +41619,112 @@ DWM_FRAME_COUNT :: u64;
 QPC_TIME :: u64;
 HTHUMBNAIL :: HANDLE;
 PHTHUMBNAIL :: *HTHUMBNAIL;
-DWMWINDOWATTRIBUTE :: u32;
-DWMWA_NCRENDERING_ENABLED :: 1;
-DWMWA_NCRENDERING_POLICY :: 2;
-DWMWA_TRANSITIONS_FORCEDISABLED :: 3;
-DWMWA_ALLOW_NCPAINT :: 4;
-DWMWA_CAPTION_BUTTON_BOUNDS :: 5;
-DWMWA_NONCLIENT_RTL_LAYOUT :: 6;
-DWMWA_FORCE_ICONIC_REPRESENTATION :: 7;
-DWMWA_FLIP3D_POLICY :: 8;
-DWMWA_EXTENDED_FRAME_BOUNDS :: 9;
-DWMWA_HAS_ICONIC_BITMAP :: 10;
-DWMWA_DISALLOW_PEEK :: 11;
-DWMWA_EXCLUDED_FROM_PEEK :: 12;
-DWMWA_CLOAK :: 13;
-DWMWA_CLOAKED :: 14;
-DWMWA_FREEZE_REPRESENTATION :: 15;
-DWMWA_PASSIVE_UPDATE_MODE :: 16;
-DWMWA_USE_HOSTBACKDROPBRUSH :: 17;
-DWMWA_USE_IMMERSIVE_DARK_MODE :: 20;
-DWMWA_WINDOW_CORNER_PREFERENCE :: 33;
-DWMWA_BORDER_COLOR :: 34;
-DWMWA_CAPTION_COLOR :: 35;
-DWMWA_TEXT_COLOR :: 36;
-DWMWA_VISIBLE_FRAME_BORDER_THICKNESS :: 37;
-DWMWA_SYSTEMBACKDROP_TYPE :: 38;
-DWMWA_LAST :: 39;
-DWM_WINDOW_CORNER_PREFERENCE :: u32;
-DWMWCP_DEFAULT :: 0;
-DWMWCP_DONOTROUND :: 1;
-DWMWCP_ROUND :: 2;
-DWMWCP_ROUNDSMALL :: 3;
-DWM_SYSTEMBACKDROP_TYPE :: u32;
-DWMSBT_AUTO :: 0;
-DWMSBT_NONE :: 1;
-DWMSBT_MAINWINDOW :: 2;
-DWMSBT_TRANSIENTWINDOW :: 3;
-DWMSBT_TABBEDWINDOW :: 4;
-DWMFLIP3DWINDOWPOLICY :: u32;
-DWMFLIP3D_DEFAULT :: 0;
-DWMFLIP3D_EXCLUDEBELOW :: 1;
-DWMFLIP3D_EXCLUDEABOVE :: 2;
-DWMFLIP3D_LAST :: 3;
-DWMNCRENDERINGPOLICY :: u32;
-DWMNCRP_USEWINDOWSTYLE :: 0;
-DWMNCRP_DISABLED :: 1;
-DWMNCRP_ENABLED :: 2;
-DWMNCRP_LAST :: 3;
-GESTURE_TYPE :: u32;
-GT_PEN_TAP :: 0;
-GT_PEN_DOUBLETAP :: 1;
-GT_PEN_RIGHTTAP :: 2;
-GT_PEN_PRESSANDHOLD :: 3;
-GT_PEN_PRESSANDHOLDABORT :: 4;
-GT_TOUCH_TAP :: 5;
-GT_TOUCH_DOUBLETAP :: 6;
-GT_TOUCH_RIGHTTAP :: 7;
-GT_TOUCH_PRESSANDHOLD :: 8;
-GT_TOUCH_PRESSANDHOLDABORT :: 9;
-GT_TOUCH_PRESSANDTAP :: 10;
-DWM_SHOWCONTACT :: u32;
-DWMSC_DOWN :: 1;
-DWMSC_UP :: 2;
-DWMSC_DRAG :: 4;
-DWMSC_HOLD :: 8;
-DWMSC_PENBARREL :: 16;
-DWMSC_NONE :: 0;
-DWMSC_ALL :: 4294967295;
-DWM_TAB_WINDOW_REQUIREMENTS :: u32;
-DWMTWR_NONE :: 0;
-DWMTWR_IMPLEMENTED_BY_SYSTEM :: 1;
-DWMTWR_WINDOW_RELATIONSHIP :: 2;
-DWMTWR_WINDOW_STYLES :: 4;
-DWMTWR_WINDOW_REGION :: 8;
-DWMTWR_WINDOW_DWM_ATTRIBUTES :: 16;
-DWMTWR_WINDOW_MARGINS :: 32;
-DWMTWR_TABBING_ENABLED :: 64;
-DWMTWR_USER_POLICY :: 128;
-DWMTWR_GROUP_POLICY :: 256;
-DWMTWR_APP_COMPAT :: 512;
-DWM_SOURCE_FRAME_SAMPLING :: u32;
-DWM_SOURCE_FRAME_SAMPLING_POINT :: 0;
-DWM_SOURCE_FRAME_SAMPLING_COVERAGE :: 1;
-DWM_SOURCE_FRAME_SAMPLING_LAST :: 2;
-DWMTRANSITION_OWNEDWINDOW_TARGET :: s32;
-DWMTRANSITION_OWNEDWINDOW_NULL :: -1;
-DWMTRANSITION_OWNEDWINDOW_REPOSITION :: 0;
+
+using DWMWINDOWATTRIBUTE :: enum u32 {
+    DWMWA_NCRENDERING_ENABLED :: cast(u32) (1);
+    DWMWA_NCRENDERING_POLICY :: cast(u32) (2);
+    DWMWA_TRANSITIONS_FORCEDISABLED :: cast(u32) (3);
+    DWMWA_ALLOW_NCPAINT :: cast(u32) (4);
+    DWMWA_CAPTION_BUTTON_BOUNDS :: cast(u32) (5);
+    DWMWA_NONCLIENT_RTL_LAYOUT :: cast(u32) (6);
+    DWMWA_FORCE_ICONIC_REPRESENTATION :: cast(u32) (7);
+    DWMWA_FLIP3D_POLICY :: cast(u32) (8);
+    DWMWA_EXTENDED_FRAME_BOUNDS :: cast(u32) (9);
+    DWMWA_HAS_ICONIC_BITMAP :: cast(u32) (10);
+    DWMWA_DISALLOW_PEEK :: cast(u32) (11);
+    DWMWA_EXCLUDED_FROM_PEEK :: cast(u32) (12);
+    DWMWA_CLOAK :: cast(u32) (13);
+    DWMWA_CLOAKED :: cast(u32) (14);
+    DWMWA_FREEZE_REPRESENTATION :: cast(u32) (15);
+    DWMWA_PASSIVE_UPDATE_MODE :: cast(u32) (16);
+    DWMWA_USE_HOSTBACKDROPBRUSH :: cast(u32) (17);
+    DWMWA_USE_IMMERSIVE_DARK_MODE :: cast(u32) (20);
+    DWMWA_WINDOW_CORNER_PREFERENCE :: cast(u32) (33);
+    DWMWA_BORDER_COLOR :: cast(u32) (34);
+    DWMWA_CAPTION_COLOR :: cast(u32) (35);
+    DWMWA_TEXT_COLOR :: cast(u32) (36);
+    DWMWA_VISIBLE_FRAME_BORDER_THICKNESS :: cast(u32) (37);
+    DWMWA_SYSTEMBACKDROP_TYPE :: cast(u32) (38);
+    DWMWA_LAST :: cast(u32) (39);
+}
+
+using DWM_WINDOW_CORNER_PREFERENCE :: enum u32 {
+    DWMWCP_DEFAULT :: cast(u32) (0);
+    DWMWCP_DONOTROUND :: cast(u32) (1);
+    DWMWCP_ROUND :: cast(u32) (2);
+    DWMWCP_ROUNDSMALL :: cast(u32) (3);
+}
+
+using DWM_SYSTEMBACKDROP_TYPE :: enum u32 {
+    DWMSBT_AUTO :: cast(u32) (0);
+    DWMSBT_NONE :: cast(u32) (1);
+    DWMSBT_MAINWINDOW :: cast(u32) (2);
+    DWMSBT_TRANSIENTWINDOW :: cast(u32) (3);
+    DWMSBT_TABBEDWINDOW :: cast(u32) (4);
+}
+
+using DWMFLIP3DWINDOWPOLICY :: enum u32 {
+    DWMFLIP3D_DEFAULT :: cast(u32) (0);
+    DWMFLIP3D_EXCLUDEBELOW :: cast(u32) (1);
+    DWMFLIP3D_EXCLUDEABOVE :: cast(u32) (2);
+    DWMFLIP3D_LAST :: cast(u32) (3);
+}
+
+using DWMNCRENDERINGPOLICY :: enum u32 {
+    DWMNCRP_USEWINDOWSTYLE :: cast(u32) (0);
+    DWMNCRP_DISABLED :: cast(u32) (1);
+    DWMNCRP_ENABLED :: cast(u32) (2);
+    DWMNCRP_LAST :: cast(u32) (3);
+}
+
+using GESTURE_TYPE :: enum u32 {
+    GT_PEN_TAP :: cast(u32) (0);
+    GT_PEN_DOUBLETAP :: cast(u32) (1);
+    GT_PEN_RIGHTTAP :: cast(u32) (2);
+    GT_PEN_PRESSANDHOLD :: cast(u32) (3);
+    GT_PEN_PRESSANDHOLDABORT :: cast(u32) (4);
+    GT_TOUCH_TAP :: cast(u32) (5);
+    GT_TOUCH_DOUBLETAP :: cast(u32) (6);
+    GT_TOUCH_RIGHTTAP :: cast(u32) (7);
+    GT_TOUCH_PRESSANDHOLD :: cast(u32) (8);
+    GT_TOUCH_PRESSANDHOLDABORT :: cast(u32) (9);
+    GT_TOUCH_PRESSANDTAP :: cast(u32) (10);
+}
+
+using DWM_SHOWCONTACT :: enum u32 {
+    DWMSC_DOWN :: cast(u32) (1);
+    DWMSC_UP :: cast(u32) (2);
+    DWMSC_DRAG :: cast(u32) (4);
+    DWMSC_HOLD :: cast(u32) (8);
+    DWMSC_PENBARREL :: cast(u32) (16);
+    DWMSC_NONE :: cast(u32) (0);
+    DWMSC_ALL :: cast(u32) (4294967295);
+}
+
+using DWM_TAB_WINDOW_REQUIREMENTS :: enum u32 {
+    DWMTWR_NONE :: cast(u32) (0);
+    DWMTWR_IMPLEMENTED_BY_SYSTEM :: cast(u32) (1);
+    DWMTWR_WINDOW_RELATIONSHIP :: cast(u32) (2);
+    DWMTWR_WINDOW_STYLES :: cast(u32) (4);
+    DWMTWR_WINDOW_REGION :: cast(u32) (8);
+    DWMTWR_WINDOW_DWM_ATTRIBUTES :: cast(u32) (16);
+    DWMTWR_WINDOW_MARGINS :: cast(u32) (32);
+    DWMTWR_TABBING_ENABLED :: cast(u32) (64);
+    DWMTWR_USER_POLICY :: cast(u32) (128);
+    DWMTWR_GROUP_POLICY :: cast(u32) (256);
+    DWMTWR_APP_COMPAT :: cast(u32) (512);
+}
+
+using DWM_SOURCE_FRAME_SAMPLING :: enum u32 {
+    DWM_SOURCE_FRAME_SAMPLING_POINT :: cast(u32) (0);
+    DWM_SOURCE_FRAME_SAMPLING_COVERAGE :: cast(u32) (1);
+    DWM_SOURCE_FRAME_SAMPLING_LAST :: cast(u32) (2);
+}
+
+using DWMTRANSITION_OWNEDWINDOW_TARGET :: enum s32 {
+    DWMTRANSITION_OWNEDWINDOW_NULL :: cast(s32) (-1);
+    DWMTRANSITION_OWNEDWINDOW_REPOSITION :: cast(s32) (0);
+}
 
 _DWM_BLURBEHIND :: struct #no_padding {
     dwFlags: u32 #align 1;
@@ -42154,13 +42719,16 @@ SetupLogFileA :: (FileLogHandle: HSPFILELOG, LogSectionName: PCSTR, SourceFilena
 SetupLogFileW :: (FileLogHandle: HSPFILELOG, LogSectionName: PCWSTR, SourceFilename: PCWSTR, TargetFilename: PCWSTR, Checksum: u32, DiskTagfile: PCWSTR, DiskDescription: PCWSTR, OtherInfo: PCWSTR, Flags: u32) -> WINBOOL #c_call #foreign setupapi;
 SetupRemoveFileLogEntryA :: (FileLogHandle: HSPFILELOG, LogSectionName: PCSTR, TargetFilename: PCSTR) -> WINBOOL #c_call #foreign setupapi;
 SetupRemoveFileLogEntryW :: (FileLogHandle: HSPFILELOG, LogSectionName: PCWSTR, TargetFilename: PCWSTR) -> WINBOOL #c_call #foreign setupapi;
-SetupFileLogInfo :: u32;
-SetupFileLogSourceFilename :: 0;
-SetupFileLogChecksum :: 1;
-SetupFileLogDiskTagfile :: 2;
-SetupFileLogDiskDescription :: 3;
-SetupFileLogOtherInfo :: 4;
-SetupFileLogMax :: 5;
+
+using SetupFileLogInfo :: enum u32 {
+    SetupFileLogSourceFilename :: cast(u32) (0);
+    SetupFileLogChecksum :: cast(u32) (1);
+    SetupFileLogDiskTagfile :: cast(u32) (2);
+    SetupFileLogDiskDescription :: cast(u32) (3);
+    SetupFileLogOtherInfo :: cast(u32) (4);
+    SetupFileLogMax :: cast(u32) (5);
+}
+
 SetupQueryFileLogA :: (FileLogHandle: HSPFILELOG, LogSectionName: PCSTR, TargetFilename: PCSTR, DesiredInfo: SetupFileLogInfo, DataOut: PSTR, ReturnBufferSize: u32, RequiredSize: PDWORD) -> WINBOOL #c_call #foreign setupapi;
 SetupQueryFileLogW :: (FileLogHandle: HSPFILELOG, LogSectionName: PCWSTR, TargetFilename: PCWSTR, DesiredInfo: SetupFileLogInfo, DataOut: PWSTR, ReturnBufferSize: u32, RequiredSize: PDWORD) -> WINBOOL #c_call #foreign setupapi;
 SetupOpenLog :: (Erase: WINBOOL) -> WINBOOL #c_call #foreign setupapi;
@@ -42351,10 +42919,13 @@ PUSAGE :: *u16;
 PHIDP_REPORT_DESCRIPTOR :: PUCHAR;
 _HIDP_PREPARSED_DATA :: struct {} // Native incomplete type; pointers only.
 PHIDP_PREPARSED_DATA :: *_HIDP_PREPARSED_DATA;
-_HIDP_REPORT_TYPE :: u32;
-HidP_Input :: 0;
-HidP_Output :: 1;
-HidP_Feature :: 2;
+
+using _HIDP_REPORT_TYPE :: enum u32 {
+    HidP_Input :: cast(u32) (0);
+    HidP_Output :: cast(u32) (1);
+    HidP_Feature :: cast(u32) (2);
+}
+
 HIDP_REPORT_TYPE :: _HIDP_REPORT_TYPE;
 
 _USAGE_AND_PAGE :: struct {
@@ -42526,9 +43097,12 @@ _HIDP_EXTENDED_ATTRIBUTES :: struct #no_padding {
 
 HIDP_EXTENDED_ATTRIBUTES :: _HIDP_EXTENDED_ATTRIBUTES;
 PHIDP_EXTENDED_ATTRIBUTES :: *_HIDP_EXTENDED_ATTRIBUTES;
-_HIDP_KEYBOARD_DIRECTION :: u32;
-HidP_Keyboard_Break :: 0;
-HidP_Keyboard_Make :: 1;
+
+using _HIDP_KEYBOARD_DIRECTION :: enum u32 {
+    HidP_Keyboard_Break :: cast(u32) (0);
+    HidP_Keyboard_Make :: cast(u32) (1);
+}
+
 HIDP_KEYBOARD_DIRECTION :: _HIDP_KEYBOARD_DIRECTION;
 
 _HIDP_KEYBOARD_MODIFIER_STATE :: struct {
@@ -42887,9 +43461,12 @@ XInputGetCapabilitiesEx :: (unknown0: u32, unknown1: u32, unknown2: u32, unknown
 XInputGetDSoundAudioDeviceGuids :: (unknown0: u32, unknown1: *GUID, unknown2: *GUID) -> u32 #c_call #foreign kernel32;
 XInputGetBatteryInformation :: (unknown0: u32, unknown1: u8, unknown2: *XINPUT_BATTERY_INFORMATION) -> u32 #c_call #foreign xinput1_4;
 XInputGetStateEx :: (unknown0: u32, unknown1: *XINPUT_STATE) -> u32 #c_call #foreign kernel32;
-SHGFP_TYPE :: u32;
-SHGFP_TYPE_CURRENT :: 0;
-SHGFP_TYPE_DEFAULT :: 1;
+
+using SHGFP_TYPE :: enum u32 {
+    SHGFP_TYPE_CURRENT :: cast(u32) (0);
+    SHGFP_TYPE_DEFAULT :: cast(u32) (1);
+}
+
 SHGetFolderPathW :: (hwnd: HWND, csidl: s32, hToken: HANDLE, dwFlags: u32, pszPath: LPWSTR) -> HRESULT #c_call #foreign shell32;
 
 IEnumConnections :: struct {
@@ -43038,18 +43615,19 @@ IShellFolderVtbl :: struct {
     SetNameOf: (This: *IShellFolder, hwnd: HWND, pidl: LPCITEMIDLIST, pszName: LPCWSTR, uFlags: SHGDNF, ppidlOut: *LPITEMIDLIST) -> HRESULT #c_call;
 }
 
-FOLDERVIEWMODE :: s32;
-FVM_AUTO :: -1;
-FVM_FIRST :: 1;
-FVM_ICON :: 1;
-FVM_SMALLICON :: 2;
-FVM_LIST :: 3;
-FVM_DETAILS :: 4;
-FVM_THUMBNAIL :: 5;
-FVM_TILE :: 6;
-FVM_THUMBSTRIP :: 7;
-FVM_CONTENT :: 8;
-FVM_LAST :: 8;
+using FOLDERVIEWMODE :: enum s32 {
+    FVM_AUTO :: cast(s32) (-1);
+    FVM_FIRST :: cast(s32) (1);
+    FVM_ICON :: cast(s32) (1);
+    FVM_SMALLICON :: cast(s32) (2);
+    FVM_LIST :: cast(s32) (3);
+    FVM_DETAILS :: cast(s32) (4);
+    FVM_THUMBNAIL :: cast(s32) (5);
+    FVM_TILE :: cast(s32) (6);
+    FVM_THUMBSTRIP :: cast(s32) (7);
+    FVM_CONTENT :: cast(s32) (8);
+    FVM_LAST :: cast(s32) (8);
+}
 
 FOLDERSETTINGS :: struct {
     ViewMode: u32 #align 4;
@@ -43104,17 +43682,19 @@ IShellBrowserVtbl :: struct {
     SetToolbarItems: (This: *IShellBrowser, lpButtons: LPTBBUTTONSB, nButtons: u32, uFlags: u32) -> HRESULT #c_call;
 }
 
-_SIGDN :: s32;
-SIGDN_NORMALDISPLAY :: 0;
-SIGDN_PARENTRELATIVEPARSING :: -2147385343;
-SIGDN_DESKTOPABSOLUTEPARSING :: -2147319808;
-SIGDN_PARENTRELATIVEEDITING :: -2147282943;
-SIGDN_DESKTOPABSOLUTEEDITING :: -2147172352;
-SIGDN_FILESYSPATH :: -2147123200;
-SIGDN_URL :: -2147057664;
-SIGDN_PARENTRELATIVEFORADDRESSBAR :: -2146975743;
-SIGDN_PARENTRELATIVE :: -2146959359;
-SIGDN_PARENTRELATIVEFORUI :: -2146877439;
+using _SIGDN :: enum s32 {
+    SIGDN_NORMALDISPLAY :: cast(s32) (0);
+    SIGDN_PARENTRELATIVEPARSING :: cast(s32) (-2147385343);
+    SIGDN_DESKTOPABSOLUTEPARSING :: cast(s32) (-2147319808);
+    SIGDN_PARENTRELATIVEEDITING :: cast(s32) (-2147282943);
+    SIGDN_DESKTOPABSOLUTEEDITING :: cast(s32) (-2147172352);
+    SIGDN_FILESYSPATH :: cast(s32) (-2147123200);
+    SIGDN_URL :: cast(s32) (-2147057664);
+    SIGDN_PARENTRELATIVEFORADDRESSBAR :: cast(s32) (-2146975743);
+    SIGDN_PARENTRELATIVE :: cast(s32) (-2146959359);
+    SIGDN_PARENTRELATIVEFORUI :: cast(s32) (-2146877439);
+}
+
 SIGDN :: _SIGDN;
 SICHINTF :: u32;
 
@@ -43219,37 +43799,39 @@ IShellIconOverlayVtbl :: struct #no_padding {
 
 SHGetIconOverlayIndexA :: (pszIconPath: LPCSTR, iIconIndex: s32) -> s32 #c_call #foreign shell32;
 SHGetIconOverlayIndexW :: (pszIconPath: LPCWSTR, iIconIndex: s32) -> s32 #c_call #foreign shell32;
-SHELL_LINK_DATA_FLAGS :: s32;
-SLDF_DEFAULT :: 0;
-SLDF_HAS_ID_LIST :: 1;
-SLDF_HAS_LINK_INFO :: 2;
-SLDF_HAS_NAME :: 4;
-SLDF_HAS_RELPATH :: 8;
-SLDF_HAS_WORKINGDIR :: 16;
-SLDF_HAS_ARGS :: 32;
-SLDF_HAS_ICONLOCATION :: 64;
-SLDF_UNICODE :: 128;
-SLDF_FORCE_NO_LINKINFO :: 256;
-SLDF_HAS_EXP_SZ :: 512;
-SLDF_RUN_IN_SEPARATE :: 1024;
-SLDF_HAS_DARWINID :: 4096;
-SLDF_RUNAS_USER :: 8192;
-SLDF_HAS_EXP_ICON_SZ :: 16384;
-SLDF_NO_PIDL_ALIAS :: 32768;
-SLDF_FORCE_UNCNAME :: 65536;
-SLDF_RUN_WITH_SHIMLAYER :: 131072;
-SLDF_FORCE_NO_LINKTRACK :: 262144;
-SLDF_ENABLE_TARGET_METADATA :: 524288;
-SLDF_DISABLE_LINK_PATH_TRACKING :: 1048576;
-SLDF_DISABLE_KNOWNFOLDER_RELATIVE_TRACKING :: 2097152;
-SLDF_NO_KF_ALIAS :: 4194304;
-SLDF_ALLOW_LINK_TO_LINK :: 8388608;
-SLDF_UNALIAS_ON_SAVE :: 16777216;
-SLDF_PREFER_ENVIRONMENT_PATH :: 33554432;
-SLDF_KEEP_LOCAL_IDLIST_FOR_UNC_TARGET :: 67108864;
-SLDF_PERSIST_VOLUME_ID_RELATIVE :: 134217728;
-SLDF_VALID :: 268433407;
-SLDF_RESERVED :: -2147483648;
+
+using SHELL_LINK_DATA_FLAGS :: enum s32 {
+    SLDF_DEFAULT :: cast(s32) (0);
+    SLDF_HAS_ID_LIST :: cast(s32) (1);
+    SLDF_HAS_LINK_INFO :: cast(s32) (2);
+    SLDF_HAS_NAME :: cast(s32) (4);
+    SLDF_HAS_RELPATH :: cast(s32) (8);
+    SLDF_HAS_WORKINGDIR :: cast(s32) (16);
+    SLDF_HAS_ARGS :: cast(s32) (32);
+    SLDF_HAS_ICONLOCATION :: cast(s32) (64);
+    SLDF_UNICODE :: cast(s32) (128);
+    SLDF_FORCE_NO_LINKINFO :: cast(s32) (256);
+    SLDF_HAS_EXP_SZ :: cast(s32) (512);
+    SLDF_RUN_IN_SEPARATE :: cast(s32) (1024);
+    SLDF_HAS_DARWINID :: cast(s32) (4096);
+    SLDF_RUNAS_USER :: cast(s32) (8192);
+    SLDF_HAS_EXP_ICON_SZ :: cast(s32) (16384);
+    SLDF_NO_PIDL_ALIAS :: cast(s32) (32768);
+    SLDF_FORCE_UNCNAME :: cast(s32) (65536);
+    SLDF_RUN_WITH_SHIMLAYER :: cast(s32) (131072);
+    SLDF_FORCE_NO_LINKTRACK :: cast(s32) (262144);
+    SLDF_ENABLE_TARGET_METADATA :: cast(s32) (524288);
+    SLDF_DISABLE_LINK_PATH_TRACKING :: cast(s32) (1048576);
+    SLDF_DISABLE_KNOWNFOLDER_RELATIVE_TRACKING :: cast(s32) (2097152);
+    SLDF_NO_KF_ALIAS :: cast(s32) (4194304);
+    SLDF_ALLOW_LINK_TO_LINK :: cast(s32) (8388608);
+    SLDF_UNALIAS_ON_SAVE :: cast(s32) (16777216);
+    SLDF_PREFER_ENVIRONMENT_PATH :: cast(s32) (33554432);
+    SLDF_KEEP_LOCAL_IDLIST_FOR_UNC_TARGET :: cast(s32) (67108864);
+    SLDF_PERSIST_VOLUME_ID_RELATIVE :: cast(s32) (134217728);
+    SLDF_VALID :: cast(s32) (268433407);
+    SLDF_RESERVED :: cast(s32) (-2147483648);
+}
 
 tagDATABLOCKHEADER :: struct #no_padding {
     cbSize: u32 #align 1;
@@ -43445,10 +44027,13 @@ ILCreateFromPathA :: (pszPath: PCSTR) -> LPITEMIDLIST #c_call #foreign shell32;
 ILCreateFromPathW :: (pszPath: PCWSTR) -> LPITEMIDLIST #c_call #foreign shell32;
 SHILCreateFromPath :: (pszPath: PCWSTR, ppidl: *LPITEMIDLIST, rgfInOut: *u32) -> HRESULT #c_call #foreign shell32;
 ILAppendID :: (pidl: LPITEMIDLIST, pmkid: LPCSHITEMID, fAppend: WINBOOL) -> LPITEMIDLIST #c_call #foreign shell32;
-tagGPFIDL_FLAGS :: u32;
-GPFIDL_DEFAULT :: 0;
-GPFIDL_ALTNAME :: 1;
-GPFIDL_UNCPRINTER :: 2;
+
+using tagGPFIDL_FLAGS :: enum u32 {
+    GPFIDL_DEFAULT :: cast(u32) (0);
+    GPFIDL_ALTNAME :: cast(u32) (1);
+    GPFIDL_UNCPRINTER :: cast(u32) (2);
+}
+
 GPFIDL_FLAGS :: s32;
 SHGetPathFromIDListEx :: (pidl: LPCITEMIDLIST, pszPath: PWSTR, cchPath: u32, uOpts: GPFIDL_FLAGS) -> WINBOOL #c_call #foreign shell32;
 SHGetPathFromIDListA :: (pidl: LPCITEMIDLIST, pszPath: LPSTR) -> WINBOOL #c_call #foreign shell32;
@@ -43469,23 +44054,26 @@ SHSetFolderPathA :: (csidl: s32, hToken: HANDLE, dwFlags: u32, pszPath: LPCSTR) 
 SHSetFolderPathW :: (csidl: s32, hToken: HANDLE, dwFlags: u32, pszPath: LPCWSTR) -> HRESULT #c_call #foreign shell32;
 SHGetFolderPathAndSubDirA :: (hwnd: HWND, csidl: s32, hToken: HANDLE, dwFlags: u32, pszSubDir: LPCSTR, pszPath: LPSTR) -> HRESULT #c_call #foreign shell32;
 SHGetFolderPathAndSubDirW :: (hwnd: HWND, csidl: s32, hToken: HANDLE, dwFlags: u32, pszSubDir: LPCWSTR, pszPath: LPWSTR) -> HRESULT #c_call #foreign shell32;
-KNOWN_FOLDER_FLAG :: u32;
-KF_FLAG_DEFAULT :: 0;
-KF_FLAG_FORCE_APP_DATA_REDIRECTION :: 524288;
-KF_FLAG_RETURN_FILTER_REDIRECTION_TARGET :: 262144;
-KF_FLAG_FORCE_PACKAGE_REDIRECTION :: 131072;
-KF_FLAG_NO_PACKAGE_REDIRECTION :: 65536;
-KF_FLAG_FORCE_APPCONTAINER_REDIRECTION :: 131072;
-KF_FLAG_NO_APPCONTAINER_REDIRECTION :: 65536;
-KF_FLAG_CREATE :: 32768;
-KF_FLAG_DONT_VERIFY :: 16384;
-KF_FLAG_DONT_UNEXPAND :: 8192;
-KF_FLAG_NO_ALIAS :: 4096;
-KF_FLAG_INIT :: 2048;
-KF_FLAG_DEFAULT_PATH :: 1024;
-KF_FLAG_NOT_PARENT_RELATIVE :: 512;
-KF_FLAG_SIMPLE_IDLIST :: 256;
-KF_FLAG_ALIAS_ONLY :: 2147483648;
+
+using KNOWN_FOLDER_FLAG :: enum u32 {
+    KF_FLAG_DEFAULT :: cast(u32) (0);
+    KF_FLAG_FORCE_APP_DATA_REDIRECTION :: cast(u32) (524288);
+    KF_FLAG_RETURN_FILTER_REDIRECTION_TARGET :: cast(u32) (262144);
+    KF_FLAG_FORCE_PACKAGE_REDIRECTION :: cast(u32) (131072);
+    KF_FLAG_NO_PACKAGE_REDIRECTION :: cast(u32) (65536);
+    KF_FLAG_FORCE_APPCONTAINER_REDIRECTION :: cast(u32) (131072);
+    KF_FLAG_NO_APPCONTAINER_REDIRECTION :: cast(u32) (65536);
+    KF_FLAG_CREATE :: cast(u32) (32768);
+    KF_FLAG_DONT_VERIFY :: cast(u32) (16384);
+    KF_FLAG_DONT_UNEXPAND :: cast(u32) (8192);
+    KF_FLAG_NO_ALIAS :: cast(u32) (4096);
+    KF_FLAG_INIT :: cast(u32) (2048);
+    KF_FLAG_DEFAULT_PATH :: cast(u32) (1024);
+    KF_FLAG_NOT_PARENT_RELATIVE :: cast(u32) (512);
+    KF_FLAG_SIMPLE_IDLIST :: cast(u32) (256);
+    KF_FLAG_ALIAS_ONLY :: cast(u32) (2147483648);
+}
+
 SHGetKnownFolderIDList :: (rfid: *KNOWNFOLDERID, dwFlags: u32, hToken: HANDLE, ppidl: *LPITEMIDLIST) -> HRESULT #c_call #foreign shell32;
 SHSetKnownFolderPath :: (rfid: *KNOWNFOLDERID, dwFlags: u32, hToken: HANDLE, pszPath: PCWSTR) -> HRESULT #c_call #foreign shell32;
 SHGetKnownFolderPath :: (rfid: *KNOWNFOLDERID, dwFlags: u32, hToken: HANDLE, ppszPath: *PWSTR) -> HRESULT #c_call #foreign shell32;
@@ -43545,11 +44133,14 @@ LPBROWSEINFOW :: *_browseinfoW;
 SHBrowseForFolderA :: (lpbi: LPBROWSEINFOA) -> LPITEMIDLIST #c_call #foreign shell32;
 SHBrowseForFolderW :: (lpbi: LPBROWSEINFOW) -> LPITEMIDLIST #c_call #foreign shell32;
 SHLoadInProc :: (rclsid: *IID) -> HRESULT #c_call #foreign shell32;
-anon_enum_1 :: u32;
-ISHCUTCMDID_DOWNLOADICON :: 0;
-ISHCUTCMDID_INTSHORTCUTCREATE :: 1;
-ISHCUTCMDID_COMMITHISTORY :: 2;
-ISHCUTCMDID_SETUSERAWURL :: 3;
+
+using anon_enum_1 :: enum u32 {
+    ISHCUTCMDID_DOWNLOADICON :: cast(u32) (0);
+    ISHCUTCMDID_INTSHORTCUTCREATE :: cast(u32) (1);
+    ISHCUTCMDID_COMMITHISTORY :: cast(u32) (2);
+    ISHCUTCMDID_SETUSERAWURL :: cast(u32) (3);
+}
+
 SHGetDesktopFolder :: (ppshf: **IShellFolder) -> HRESULT #c_call #foreign shell32;
 
 IShellDetails :: struct #no_padding {
@@ -43587,15 +44178,17 @@ IACListVtbl :: struct #no_padding {
     Expand: (This: *IACList, pszExpand: PCWSTR) -> HRESULT #c_call #align 1;
 }
 
-_tagAUTOCOMPLETELISTOPTIONS :: u32;
-ACLO_NONE :: 0;
-ACLO_CURRENTDIR :: 1;
-ACLO_MYCOMPUTER :: 2;
-ACLO_DESKTOP :: 4;
-ACLO_FAVORITES :: 8;
-ACLO_FILESYSONLY :: 16;
-ACLO_FILESYSDIRS :: 32;
-ACLO_VIRTUALNAMESPACE :: 64;
+using _tagAUTOCOMPLETELISTOPTIONS :: enum u32 {
+    ACLO_NONE :: cast(u32) (0);
+    ACLO_CURRENTDIR :: cast(u32) (1);
+    ACLO_MYCOMPUTER :: cast(u32) (2);
+    ACLO_DESKTOP :: cast(u32) (4);
+    ACLO_FAVORITES :: cast(u32) (8);
+    ACLO_FILESYSONLY :: cast(u32) (16);
+    ACLO_FILESYSDIRS :: cast(u32) (32);
+    ACLO_VIRTUALNAMESPACE :: cast(u32) (64);
+}
+
 AUTOCOMPLETELISTOPTIONS :: _tagAUTOCOMPLETELISTOPTIONS;
 
 IACList2 :: struct #no_padding {
@@ -43679,8 +44272,9 @@ IShellFolderBandVtbl :: struct #no_padding {
     GetBandInfoSFB: (This: *IShellFolderBand, pbi: PBANDINFOSFB) -> HRESULT #c_call #align 1;
 }
 
-anon_enum_2 :: u32;
-SFBID_PIDLCHANGED :: 0;
+using anon_enum_2 :: enum u32 {
+    SFBID_PIDLCHANGED :: cast(u32) (0);
+}
 
 IDeskBarClient :: struct #no_padding {
     lpVtbl: *IDeskBarClientVtbl #align 1;
@@ -43693,12 +44287,13 @@ IDeskBarClientVtbl :: struct #no_padding {
     GetSize: (This: *IDeskBarClient, dwWhich: u32, prc: LPRECT) -> HRESULT #c_call #align 1;
 }
 
-anon_enum_3 :: u32;
-DBCID_EMPTY :: 0;
-DBCID_ONDRAG :: 1;
-DBCID_CLSIDOFBAR :: 2;
-DBCID_RESIZE :: 3;
-DBCID_GETBAR :: 4;
+using anon_enum_3 :: enum u32 {
+    DBCID_EMPTY :: cast(u32) (0);
+    DBCID_ONDRAG :: cast(u32) (1);
+    DBCID_CLSIDOFBAR :: cast(u32) (2);
+    DBCID_RESIZE :: cast(u32) (3);
+    DBCID_GETBAR :: cast(u32) (4);
+}
 
 SHCOLUMNINFO :: struct #no_padding {
     scid: SHCOLUMNID #align 1;
@@ -43761,17 +44356,19 @@ _IDA :: struct #no_padding {
 
 CIDA :: _IDA;
 LPIDA :: *_IDA;
-FD_FLAGS :: s32;
-FD_CLSID :: 1;
-FD_SIZEPOINT :: 2;
-FD_ATTRIBUTES :: 4;
-FD_CREATETIME :: 8;
-FD_ACCESSTIME :: 16;
-FD_WRITESTIME :: 32;
-FD_FILESIZE :: 64;
-FD_PROGRESSUI :: 16384;
-FD_LINKUI :: 32768;
-FD_UNICODE :: -2147483648;
+
+using FD_FLAGS :: enum s32 {
+    FD_CLSID :: cast(s32) (1);
+    FD_SIZEPOINT :: cast(s32) (2);
+    FD_ATTRIBUTES :: cast(s32) (4);
+    FD_CREATETIME :: cast(s32) (8);
+    FD_ACCESSTIME :: cast(s32) (16);
+    FD_WRITESTIME :: cast(s32) (32);
+    FD_FILESIZE :: cast(s32) (64);
+    FD_PROGRESSUI :: cast(s32) (16384);
+    FD_LINKUI :: cast(s32) (32768);
+    FD_UNICODE :: cast(s32) (-2147483648);
+}
 
 _FILEDESCRIPTORA :: struct #no_padding {
     dwFlags: u32 #align 1;
@@ -43840,15 +44437,16 @@ FILE_ATTRIBUTES_ARRAY :: struct #no_padding {
     rgdwFileAttributes: [1] u32 #align 1;
 }
 
-DROPIMAGETYPE :: s32;
-DROPIMAGE_INVALID :: -1;
-DROPIMAGE_NONE :: 0;
-DROPIMAGE_COPY :: 1;
-DROPIMAGE_MOVE :: 2;
-DROPIMAGE_LINK :: 4;
-DROPIMAGE_LABEL :: 6;
-DROPIMAGE_WARNING :: 7;
-DROPIMAGE_NOIMAGE :: 8;
+using DROPIMAGETYPE :: enum s32 {
+    DROPIMAGE_INVALID :: cast(s32) (-1);
+    DROPIMAGE_NONE :: cast(s32) (0);
+    DROPIMAGE_COPY :: cast(s32) (1);
+    DROPIMAGE_MOVE :: cast(s32) (2);
+    DROPIMAGE_LINK :: cast(s32) (4);
+    DROPIMAGE_LABEL :: cast(s32) (6);
+    DROPIMAGE_WARNING :: cast(s32) (7);
+    DROPIMAGE_NOIMAGE :: cast(s32) (8);
+}
 
 DROPDESCRIPTION :: struct #no_padding {
     type: DROPIMAGETYPE #align 1;
@@ -43881,15 +44479,16 @@ IQueryInfoVtbl :: struct #no_padding {
     GetInfoFlags: (This: *IQueryInfo, pdwFlags: *u32) -> HRESULT #c_call #align 1;
 }
 
-SHARD :: u32;
-SHARD_PIDL :: 1;
-SHARD_PATHA :: 2;
-SHARD_PATHW :: 3;
-SHARD_APPIDINFO :: 4;
-SHARD_APPIDINFOIDLIST :: 5;
-SHARD_LINK :: 6;
-SHARD_APPIDINFOLINK :: 7;
-SHARD_SHELLITEM :: 8;
+using SHARD :: enum u32 {
+    SHARD_PIDL :: cast(u32) (1);
+    SHARD_PATHA :: cast(u32) (2);
+    SHARD_PATHW :: cast(u32) (3);
+    SHARD_APPIDINFO :: cast(u32) (4);
+    SHARD_APPIDINFOIDLIST :: cast(u32) (5);
+    SHARD_LINK :: cast(u32) (6);
+    SHARD_APPIDINFOLINK :: cast(u32) (7);
+    SHARD_SHELLITEM :: cast(u32) (8);
+}
 
 SHARDAPPIDINFO :: struct #no_padding {
     psi: *IShellItem #align 1;
@@ -43944,9 +44543,12 @@ SHUpdateImageA :: (pszHashItem: LPCSTR, iIndex: s32, uFlags: u32, iImageIndex: s
 SHUpdateImageW :: (pszHashItem: LPCWSTR, iIndex: s32, uFlags: u32, iImageIndex: s32) -> void #c_call #foreign shell32;
 SHChangeNotifyRegister :: (hwnd: HWND, fSources: s32, fEvents: s32, wMsg: u32, cEntries: s32, pshcne: *SHChangeNotifyEntry) -> u32 #c_call #foreign shell32;
 SHChangeNotifyDeregister :: (ulID: u32) -> WINBOOL #c_call #foreign shell32;
-SCNRT_STATUS :: u32;
-SCNRT_ENABLE :: 0;
-SCNRT_DISABLE :: 1;
+
+using SCNRT_STATUS :: enum u32 {
+    SCNRT_ENABLE :: cast(u32) (0);
+    SCNRT_DISABLE :: cast(u32) (1);
+}
+
 SHChangeNotifyRegisterThread :: (status: SCNRT_STATUS) -> void #c_call #foreign shell32;
 SHChangeNotification_Lock :: (hChange: HANDLE, dwProcId: u32, pppidl: **LPITEMIDLIST, plEvent: *s32) -> HANDLE #c_call #foreign shell32;
 SHChangeNotification_Unlock :: (hLock: HANDLE) -> WINBOOL #c_call #foreign shell32;
@@ -44032,171 +44634,174 @@ SHCreatePropSheetExtArray :: (hKey: HKEY, pszSubKey: PCWSTR, max_iface: u32) -> 
 SHDestroyPropSheetExtArray :: (hpsxa: HPSXA) -> void #c_call #foreign shell32;
 SHAddFromPropSheetExtArray :: (hpsxa: HPSXA, lpfnAddPage: LPFNADDPROPSHEETPAGE, lParam: LPARAM) -> u32 #c_call #foreign shell32;
 SHReplaceFromPropSheetExtArray :: (hpsxa: HPSXA, uPageID: u32, lpfnReplaceWith: LPFNADDPROPSHEETPAGE, lParam: LPARAM) -> u32 #c_call #foreign shell32;
-RESTRICTIONS :: u32;
-REST_NONE :: 0;
-REST_NORUN :: 1;
-REST_NOCLOSE :: 2;
-REST_NOSAVESET :: 4;
-REST_NOFILEMENU :: 8;
-REST_NOSETFOLDERS :: 16;
-REST_NOSETTASKBAR :: 32;
-REST_NODESKTOP :: 64;
-REST_NOFIND :: 128;
-REST_NODRIVES :: 256;
-REST_NODRIVEAUTORUN :: 512;
-REST_NODRIVETYPEAUTORUN :: 1024;
-REST_NONETHOOD :: 2048;
-REST_STARTBANNER :: 4096;
-REST_RESTRICTRUN :: 8192;
-REST_NOPRINTERTABS :: 16384;
-REST_NOPRINTERDELETE :: 32768;
-REST_NOPRINTERADD :: 65536;
-REST_NOSTARTMENUSUBFOLDERS :: 131072;
-REST_MYDOCSONNET :: 262144;
-REST_NOEXITTODOS :: 524288;
-REST_ENFORCESHELLEXTSECURITY :: 1048576;
-REST_LINKRESOLVEIGNORELINKINFO :: 2097152;
-REST_NOCOMMONGROUPS :: 4194304;
-REST_SEPARATEDESKTOPPROCESS :: 8388608;
-REST_NOWEB :: 16777216;
-REST_NOTRAYCONTEXTMENU :: 33554432;
-REST_NOVIEWCONTEXTMENU :: 67108864;
-REST_NONETCONNECTDISCONNECT :: 134217728;
-REST_STARTMENULOGOFF :: 268435456;
-REST_NOSETTINGSASSIST :: 536870912;
-REST_NOINTERNETICON :: 1073741825;
-REST_NORECENTDOCSHISTORY :: 1073741826;
-REST_NORECENTDOCSMENU :: 1073741827;
-REST_NOACTIVEDESKTOP :: 1073741828;
-REST_NOACTIVEDESKTOPCHANGES :: 1073741829;
-REST_NOFAVORITESMENU :: 1073741830;
-REST_CLEARRECENTDOCSONEXIT :: 1073741831;
-REST_CLASSICSHELL :: 1073741832;
-REST_NOCUSTOMIZEWEBVIEW :: 1073741833;
-REST_NOHTMLWALLPAPER :: 1073741840;
-REST_NOCHANGINGWALLPAPER :: 1073741841;
-REST_NODESKCOMP :: 1073741842;
-REST_NOADDDESKCOMP :: 1073741843;
-REST_NODELDESKCOMP :: 1073741844;
-REST_NOCLOSEDESKCOMP :: 1073741845;
-REST_NOCLOSE_DRAGDROPBAND :: 1073741846;
-REST_NOMOVINGBAND :: 1073741847;
-REST_NOEDITDESKCOMP :: 1073741848;
-REST_NORESOLVESEARCH :: 1073741849;
-REST_NORESOLVETRACK :: 1073741850;
-REST_FORCECOPYACLWITHFILE :: 1073741851;
-REST_NOFORGETSOFTWAREUPDATE :: 1073741853;
-REST_NOSETACTIVEDESKTOP :: 1073741854;
-REST_NOUPDATEWINDOWS :: 1073741855;
-REST_NOCHANGESTARMENU :: 1073741856;
-REST_NOFOLDEROPTIONS :: 1073741857;
-REST_HASFINDCOMPUTERS :: 1073741858;
-REST_INTELLIMENUS :: 1073741859;
-REST_RUNDLGMEMCHECKBOX :: 1073741860;
-REST_ARP_ShowPostSetup :: 1073741861;
-REST_NOCSC :: 1073741862;
-REST_NOCONTROLPANEL :: 1073741863;
-REST_ENUMWORKGROUP :: 1073741864;
-REST_ARP_NOARP :: 1073741865;
-REST_ARP_NOREMOVEPAGE :: 1073741866;
-REST_ARP_NOADDPAGE :: 1073741867;
-REST_ARP_NOWINSETUPPAGE :: 1073741868;
-REST_GREYMSIADS :: 1073741869;
-REST_NOCHANGEMAPPEDDRIVELABEL :: 1073741870;
-REST_NOCHANGEMAPPEDDRIVECOMMENT :: 1073741871;
-REST_MaxRecentDocs :: 1073741872;
-REST_NONETWORKCONNECTIONS :: 1073741873;
-REST_FORCESTARTMENULOGOFF :: 1073741874;
-REST_NOWEBVIEW :: 1073741875;
-REST_NOCUSTOMIZETHISFOLDER :: 1073741876;
-REST_NOENCRYPTION :: 1073741877;
-REST_DONTSHOWSUPERHIDDEN :: 1073741879;
-REST_NOSHELLSEARCHBUTTON :: 1073741880;
-REST_NOHARDWARETAB :: 1073741881;
-REST_NORUNASINSTALLPROMPT :: 1073741882;
-REST_PROMPTRUNASINSTALLNETPATH :: 1073741883;
-REST_NOMANAGEMYCOMPUTERVERB :: 1073741884;
-REST_DISALLOWRUN :: 1073741886;
-REST_NOWELCOMESCREEN :: 1073741887;
-REST_RESTRICTCPL :: 1073741888;
-REST_DISALLOWCPL :: 1073741889;
-REST_NOSMBALLOONTIP :: 1073741890;
-REST_NOSMHELP :: 1073741891;
-REST_NOWINKEYS :: 1073741892;
-REST_NOENCRYPTONMOVE :: 1073741893;
-REST_NOLOCALMACHINERUN :: 1073741894;
-REST_NOCURRENTUSERRUN :: 1073741895;
-REST_NOLOCALMACHINERUNONCE :: 1073741896;
-REST_NOCURRENTUSERRUNONCE :: 1073741897;
-REST_FORCEACTIVEDESKTOPON :: 1073741898;
-REST_NOVIEWONDRIVE :: 1073741900;
-REST_NONETCRAWL :: 1073741901;
-REST_NOSHAREDDOCUMENTS :: 1073741902;
-REST_NOSMMYDOCS :: 1073741903;
-REST_NOSMMYPICS :: 1073741904;
-REST_ALLOWBITBUCKDRIVES :: 1073741905;
-REST_NONLEGACYSHELLMODE :: 1073741906;
-REST_NOCONTROLPANELBARRICADE :: 1073741907;
-REST_NOSTARTPAGE :: 1073741908;
-REST_NOAUTOTRAYNOTIFY :: 1073741909;
-REST_NOTASKGROUPING :: 1073741910;
-REST_NOCDBURNING :: 1073741911;
-REST_MYCOMPNOPROP :: 1073741912;
-REST_MYDOCSNOPROP :: 1073741913;
-REST_NOSTARTPANEL :: 1073741914;
-REST_NODISPLAYAPPEARANCEPAGE :: 1073741915;
-REST_NOTHEMESTAB :: 1073741916;
-REST_NOVISUALSTYLECHOICE :: 1073741917;
-REST_NOSIZECHOICE :: 1073741918;
-REST_NOCOLORCHOICE :: 1073741919;
-REST_SETVISUALSTYLE :: 1073741920;
-REST_STARTRUNNOHOMEPATH :: 1073741921;
-REST_NOUSERNAMEINSTARTPANEL :: 1073741922;
-REST_NOMYCOMPUTERICON :: 1073741923;
-REST_NOSMNETWORKPLACES :: 1073741924;
-REST_NOSMPINNEDLIST :: 1073741925;
-REST_NOSMMYMUSIC :: 1073741926;
-REST_NOSMEJECTPC :: 1073741927;
-REST_NOSMMOREPROGRAMS :: 1073741928;
-REST_NOSMMFUPROGRAMS :: 1073741929;
-REST_NOTRAYITEMSDISPLAY :: 1073741930;
-REST_NOTOOLBARSONTASKBAR :: 1073741931;
-REST_NOSMCONFIGUREPROGRAMS :: 1073741935;
-REST_HIDECLOCK :: 1073741936;
-REST_NOLOWDISKSPACECHECKS :: 1073741937;
-REST_NOENTIRENETWORK :: 1073741938;
-REST_NODESKTOPCLEANUP :: 1073741939;
-REST_BITBUCKNUKEONDELETE :: 1073741940;
-REST_BITBUCKCONFIRMDELETE :: 1073741941;
-REST_BITBUCKNOPROP :: 1073741942;
-REST_NODISPBACKGROUND :: 1073741943;
-REST_NODISPSCREENSAVEPG :: 1073741944;
-REST_NODISPSETTINGSPG :: 1073741945;
-REST_NODISPSCREENSAVEPREVIEW :: 1073741946;
-REST_NODISPLAYCPL :: 1073741947;
-REST_HIDERUNASVERB :: 1073741948;
-REST_NOTHUMBNAILCACHE :: 1073741949;
-REST_NOSTRCMPLOGICAL :: 1073741950;
-REST_NOPUBLISHWIZARD :: 1073741951;
-REST_NOONLINEPRINTSWIZARD :: 1073741952;
-REST_NOWEBSERVICES :: 1073741953;
-REST_ALLOWUNHASHEDWEBVIEW :: 1073741954;
-REST_ALLOWLEGACYWEBVIEW :: 1073741955;
-REST_REVERTWEBVIEWSECURITY :: 1073741956;
-REST_INHERITCONSOLEHANDLES :: 1073741958;
-REST_NOREMOTERECURSIVEEVENTS :: 1073741961;
-REST_NOREMOTECHANGENOTIFY :: 1073741969;
-REST_NOENUMENTIRENETWORK :: 1073741971;
-REST_NOINTERNETOPENWITH :: 1073741973;
-REST_DONTRETRYBADNETNAME :: 1073741979;
-REST_ALLOWFILECLSIDJUNCTIONS :: 1073741980;
-REST_NOUPNPINSTALL :: 1073741981;
-REST_ARP_DONTGROUPPATCHES :: 1073741996;
-REST_ARP_NOCHOOSEPROGRAMSPAGE :: 1073741997;
-REST_NODISCONNECT :: 1090519041;
-REST_NOSECURITY :: 1090519042;
-REST_NOFILEASSOCIATE :: 1090519043;
-REST_ALLOWCOMMENTTOGGLE :: 1090519044;
+
+using RESTRICTIONS :: enum u32 {
+    REST_NONE :: cast(u32) (0);
+    REST_NORUN :: cast(u32) (1);
+    REST_NOCLOSE :: cast(u32) (2);
+    REST_NOSAVESET :: cast(u32) (4);
+    REST_NOFILEMENU :: cast(u32) (8);
+    REST_NOSETFOLDERS :: cast(u32) (16);
+    REST_NOSETTASKBAR :: cast(u32) (32);
+    REST_NODESKTOP :: cast(u32) (64);
+    REST_NOFIND :: cast(u32) (128);
+    REST_NODRIVES :: cast(u32) (256);
+    REST_NODRIVEAUTORUN :: cast(u32) (512);
+    REST_NODRIVETYPEAUTORUN :: cast(u32) (1024);
+    REST_NONETHOOD :: cast(u32) (2048);
+    REST_STARTBANNER :: cast(u32) (4096);
+    REST_RESTRICTRUN :: cast(u32) (8192);
+    REST_NOPRINTERTABS :: cast(u32) (16384);
+    REST_NOPRINTERDELETE :: cast(u32) (32768);
+    REST_NOPRINTERADD :: cast(u32) (65536);
+    REST_NOSTARTMENUSUBFOLDERS :: cast(u32) (131072);
+    REST_MYDOCSONNET :: cast(u32) (262144);
+    REST_NOEXITTODOS :: cast(u32) (524288);
+    REST_ENFORCESHELLEXTSECURITY :: cast(u32) (1048576);
+    REST_LINKRESOLVEIGNORELINKINFO :: cast(u32) (2097152);
+    REST_NOCOMMONGROUPS :: cast(u32) (4194304);
+    REST_SEPARATEDESKTOPPROCESS :: cast(u32) (8388608);
+    REST_NOWEB :: cast(u32) (16777216);
+    REST_NOTRAYCONTEXTMENU :: cast(u32) (33554432);
+    REST_NOVIEWCONTEXTMENU :: cast(u32) (67108864);
+    REST_NONETCONNECTDISCONNECT :: cast(u32) (134217728);
+    REST_STARTMENULOGOFF :: cast(u32) (268435456);
+    REST_NOSETTINGSASSIST :: cast(u32) (536870912);
+    REST_NOINTERNETICON :: cast(u32) (1073741825);
+    REST_NORECENTDOCSHISTORY :: cast(u32) (1073741826);
+    REST_NORECENTDOCSMENU :: cast(u32) (1073741827);
+    REST_NOACTIVEDESKTOP :: cast(u32) (1073741828);
+    REST_NOACTIVEDESKTOPCHANGES :: cast(u32) (1073741829);
+    REST_NOFAVORITESMENU :: cast(u32) (1073741830);
+    REST_CLEARRECENTDOCSONEXIT :: cast(u32) (1073741831);
+    REST_CLASSICSHELL :: cast(u32) (1073741832);
+    REST_NOCUSTOMIZEWEBVIEW :: cast(u32) (1073741833);
+    REST_NOHTMLWALLPAPER :: cast(u32) (1073741840);
+    REST_NOCHANGINGWALLPAPER :: cast(u32) (1073741841);
+    REST_NODESKCOMP :: cast(u32) (1073741842);
+    REST_NOADDDESKCOMP :: cast(u32) (1073741843);
+    REST_NODELDESKCOMP :: cast(u32) (1073741844);
+    REST_NOCLOSEDESKCOMP :: cast(u32) (1073741845);
+    REST_NOCLOSE_DRAGDROPBAND :: cast(u32) (1073741846);
+    REST_NOMOVINGBAND :: cast(u32) (1073741847);
+    REST_NOEDITDESKCOMP :: cast(u32) (1073741848);
+    REST_NORESOLVESEARCH :: cast(u32) (1073741849);
+    REST_NORESOLVETRACK :: cast(u32) (1073741850);
+    REST_FORCECOPYACLWITHFILE :: cast(u32) (1073741851);
+    REST_NOFORGETSOFTWAREUPDATE :: cast(u32) (1073741853);
+    REST_NOSETACTIVEDESKTOP :: cast(u32) (1073741854);
+    REST_NOUPDATEWINDOWS :: cast(u32) (1073741855);
+    REST_NOCHANGESTARMENU :: cast(u32) (1073741856);
+    REST_NOFOLDEROPTIONS :: cast(u32) (1073741857);
+    REST_HASFINDCOMPUTERS :: cast(u32) (1073741858);
+    REST_INTELLIMENUS :: cast(u32) (1073741859);
+    REST_RUNDLGMEMCHECKBOX :: cast(u32) (1073741860);
+    REST_ARP_ShowPostSetup :: cast(u32) (1073741861);
+    REST_NOCSC :: cast(u32) (1073741862);
+    REST_NOCONTROLPANEL :: cast(u32) (1073741863);
+    REST_ENUMWORKGROUP :: cast(u32) (1073741864);
+    REST_ARP_NOARP :: cast(u32) (1073741865);
+    REST_ARP_NOREMOVEPAGE :: cast(u32) (1073741866);
+    REST_ARP_NOADDPAGE :: cast(u32) (1073741867);
+    REST_ARP_NOWINSETUPPAGE :: cast(u32) (1073741868);
+    REST_GREYMSIADS :: cast(u32) (1073741869);
+    REST_NOCHANGEMAPPEDDRIVELABEL :: cast(u32) (1073741870);
+    REST_NOCHANGEMAPPEDDRIVECOMMENT :: cast(u32) (1073741871);
+    REST_MaxRecentDocs :: cast(u32) (1073741872);
+    REST_NONETWORKCONNECTIONS :: cast(u32) (1073741873);
+    REST_FORCESTARTMENULOGOFF :: cast(u32) (1073741874);
+    REST_NOWEBVIEW :: cast(u32) (1073741875);
+    REST_NOCUSTOMIZETHISFOLDER :: cast(u32) (1073741876);
+    REST_NOENCRYPTION :: cast(u32) (1073741877);
+    REST_DONTSHOWSUPERHIDDEN :: cast(u32) (1073741879);
+    REST_NOSHELLSEARCHBUTTON :: cast(u32) (1073741880);
+    REST_NOHARDWARETAB :: cast(u32) (1073741881);
+    REST_NORUNASINSTALLPROMPT :: cast(u32) (1073741882);
+    REST_PROMPTRUNASINSTALLNETPATH :: cast(u32) (1073741883);
+    REST_NOMANAGEMYCOMPUTERVERB :: cast(u32) (1073741884);
+    REST_DISALLOWRUN :: cast(u32) (1073741886);
+    REST_NOWELCOMESCREEN :: cast(u32) (1073741887);
+    REST_RESTRICTCPL :: cast(u32) (1073741888);
+    REST_DISALLOWCPL :: cast(u32) (1073741889);
+    REST_NOSMBALLOONTIP :: cast(u32) (1073741890);
+    REST_NOSMHELP :: cast(u32) (1073741891);
+    REST_NOWINKEYS :: cast(u32) (1073741892);
+    REST_NOENCRYPTONMOVE :: cast(u32) (1073741893);
+    REST_NOLOCALMACHINERUN :: cast(u32) (1073741894);
+    REST_NOCURRENTUSERRUN :: cast(u32) (1073741895);
+    REST_NOLOCALMACHINERUNONCE :: cast(u32) (1073741896);
+    REST_NOCURRENTUSERRUNONCE :: cast(u32) (1073741897);
+    REST_FORCEACTIVEDESKTOPON :: cast(u32) (1073741898);
+    REST_NOVIEWONDRIVE :: cast(u32) (1073741900);
+    REST_NONETCRAWL :: cast(u32) (1073741901);
+    REST_NOSHAREDDOCUMENTS :: cast(u32) (1073741902);
+    REST_NOSMMYDOCS :: cast(u32) (1073741903);
+    REST_NOSMMYPICS :: cast(u32) (1073741904);
+    REST_ALLOWBITBUCKDRIVES :: cast(u32) (1073741905);
+    REST_NONLEGACYSHELLMODE :: cast(u32) (1073741906);
+    REST_NOCONTROLPANELBARRICADE :: cast(u32) (1073741907);
+    REST_NOSTARTPAGE :: cast(u32) (1073741908);
+    REST_NOAUTOTRAYNOTIFY :: cast(u32) (1073741909);
+    REST_NOTASKGROUPING :: cast(u32) (1073741910);
+    REST_NOCDBURNING :: cast(u32) (1073741911);
+    REST_MYCOMPNOPROP :: cast(u32) (1073741912);
+    REST_MYDOCSNOPROP :: cast(u32) (1073741913);
+    REST_NOSTARTPANEL :: cast(u32) (1073741914);
+    REST_NODISPLAYAPPEARANCEPAGE :: cast(u32) (1073741915);
+    REST_NOTHEMESTAB :: cast(u32) (1073741916);
+    REST_NOVISUALSTYLECHOICE :: cast(u32) (1073741917);
+    REST_NOSIZECHOICE :: cast(u32) (1073741918);
+    REST_NOCOLORCHOICE :: cast(u32) (1073741919);
+    REST_SETVISUALSTYLE :: cast(u32) (1073741920);
+    REST_STARTRUNNOHOMEPATH :: cast(u32) (1073741921);
+    REST_NOUSERNAMEINSTARTPANEL :: cast(u32) (1073741922);
+    REST_NOMYCOMPUTERICON :: cast(u32) (1073741923);
+    REST_NOSMNETWORKPLACES :: cast(u32) (1073741924);
+    REST_NOSMPINNEDLIST :: cast(u32) (1073741925);
+    REST_NOSMMYMUSIC :: cast(u32) (1073741926);
+    REST_NOSMEJECTPC :: cast(u32) (1073741927);
+    REST_NOSMMOREPROGRAMS :: cast(u32) (1073741928);
+    REST_NOSMMFUPROGRAMS :: cast(u32) (1073741929);
+    REST_NOTRAYITEMSDISPLAY :: cast(u32) (1073741930);
+    REST_NOTOOLBARSONTASKBAR :: cast(u32) (1073741931);
+    REST_NOSMCONFIGUREPROGRAMS :: cast(u32) (1073741935);
+    REST_HIDECLOCK :: cast(u32) (1073741936);
+    REST_NOLOWDISKSPACECHECKS :: cast(u32) (1073741937);
+    REST_NOENTIRENETWORK :: cast(u32) (1073741938);
+    REST_NODESKTOPCLEANUP :: cast(u32) (1073741939);
+    REST_BITBUCKNUKEONDELETE :: cast(u32) (1073741940);
+    REST_BITBUCKCONFIRMDELETE :: cast(u32) (1073741941);
+    REST_BITBUCKNOPROP :: cast(u32) (1073741942);
+    REST_NODISPBACKGROUND :: cast(u32) (1073741943);
+    REST_NODISPSCREENSAVEPG :: cast(u32) (1073741944);
+    REST_NODISPSETTINGSPG :: cast(u32) (1073741945);
+    REST_NODISPSCREENSAVEPREVIEW :: cast(u32) (1073741946);
+    REST_NODISPLAYCPL :: cast(u32) (1073741947);
+    REST_HIDERUNASVERB :: cast(u32) (1073741948);
+    REST_NOTHUMBNAILCACHE :: cast(u32) (1073741949);
+    REST_NOSTRCMPLOGICAL :: cast(u32) (1073741950);
+    REST_NOPUBLISHWIZARD :: cast(u32) (1073741951);
+    REST_NOONLINEPRINTSWIZARD :: cast(u32) (1073741952);
+    REST_NOWEBSERVICES :: cast(u32) (1073741953);
+    REST_ALLOWUNHASHEDWEBVIEW :: cast(u32) (1073741954);
+    REST_ALLOWLEGACYWEBVIEW :: cast(u32) (1073741955);
+    REST_REVERTWEBVIEWSECURITY :: cast(u32) (1073741956);
+    REST_INHERITCONSOLEHANDLES :: cast(u32) (1073741958);
+    REST_NOREMOTERECURSIVEEVENTS :: cast(u32) (1073741961);
+    REST_NOREMOTECHANGENOTIFY :: cast(u32) (1073741969);
+    REST_NOENUMENTIRENETWORK :: cast(u32) (1073741971);
+    REST_NOINTERNETOPENWITH :: cast(u32) (1073741973);
+    REST_DONTRETRYBADNETNAME :: cast(u32) (1073741979);
+    REST_ALLOWFILECLSIDJUNCTIONS :: cast(u32) (1073741980);
+    REST_NOUPNPINSTALL :: cast(u32) (1073741981);
+    REST_ARP_DONTGROUPPATCHES :: cast(u32) (1073741996);
+    REST_ARP_NOCHOOSEPROGRAMSPAGE :: cast(u32) (1073741997);
+    REST_NODISCONNECT :: cast(u32) (1090519041);
+    REST_NOSECURITY :: cast(u32) (1090519042);
+    REST_NOFILEASSOCIATE :: cast(u32) (1090519043);
+    REST_ALLOWCOMMENTTOGGLE :: cast(u32) (1090519044);
+}
+
 OpenRegStream :: (hkey: HKEY, pszSubkey: PCWSTR, pszValue: PCWSTR, grfMode: u32) -> *IStream #c_call #foreign shell32;
 SHFindFiles :: (pidlFolder: LPCITEMIDLIST, pidlSaveFile: LPCITEMIDLIST) -> WINBOOL #c_call #foreign shell32;
 PathGetShortPath :: (pszLongPath: PWSTR) -> void #c_call #foreign shell32;
@@ -44209,14 +44814,17 @@ SHStartNetConnectionDialogA :: (hwnd: HWND, pszRemoteName: LPCSTR, dwType: u32) 
 SHStartNetConnectionDialogW :: (hwnd: HWND, pszRemoteName: LPCWSTR, dwType: u32) -> HRESULT #c_call #foreign shell32;
 SHDefExtractIconA :: (pszIconFile: LPCSTR, iIndex: s32, uFlags: u32, phiconLarge: *HICON, phiconSmall: *HICON, nIconSize: u32) -> HRESULT #c_call #foreign shell32;
 SHDefExtractIconW :: (pszIconFile: LPCWSTR, iIndex: s32, uFlags: u32, phiconLarge: *HICON, phiconSmall: *HICON, nIconSize: u32) -> HRESULT #c_call #foreign shell32;
-tagOPEN_AS_INFO_FLAGS :: u32;
-OAIF_ALLOW_REGISTRATION :: 1;
-OAIF_REGISTER_EXT :: 2;
-OAIF_EXEC :: 4;
-OAIF_FORCE_REGISTRATION :: 8;
-OAIF_HIDE_REGISTRATION :: 32;
-OAIF_URL_PROTOCOL :: 64;
-OAIF_FILE_IS_URI :: 128;
+
+using tagOPEN_AS_INFO_FLAGS :: enum u32 {
+    OAIF_ALLOW_REGISTRATION :: cast(u32) (1);
+    OAIF_REGISTER_EXT :: cast(u32) (2);
+    OAIF_EXEC :: cast(u32) (4);
+    OAIF_FORCE_REGISTRATION :: cast(u32) (8);
+    OAIF_HIDE_REGISTRATION :: cast(u32) (32);
+    OAIF_URL_PROTOCOL :: cast(u32) (64);
+    OAIF_FILE_IS_URI :: cast(u32) (128);
+}
+
 OPEN_AS_INFO_FLAGS :: s32;
 
 _openasinfo :: struct {
@@ -44276,9 +44884,10 @@ IInitializeObjectVtbl :: struct #no_padding {
     Initialize: (This: *IInitializeObject) -> HRESULT #c_call #align 1;
 }
 
-anon_enum_4 :: u32;
-BMICON_LARGE :: 0;
-BMICON_SMALL :: 1;
+using anon_enum_4 :: enum u32 {
+    BMICON_LARGE :: cast(u32) (0);
+    BMICON_SMALL :: cast(u32) (1);
+}
 
 IBanneredBar :: struct #no_padding {
     lpVtbl: *IBanneredBarVtbl #align 1;
@@ -44633,44 +45242,60 @@ tagAASHELLMENUITEM :: struct {
 AASHELLMENUITEM :: tagAASHELLMENUITEM;
 LPAASHELLMENUITEM :: *tagAASHELLMENUITEM;
 StgMakeUniqueName :: (pstgParent: *IStorage, pszFileSpec: PCWSTR, grfMode: u32, riid: *IID, ppv: **void) -> HRESULT #c_call #foreign shell32;
-tagIESHORTCUTFLAGS :: u32;
-IESHORTCUT_NEWBROWSER :: 1;
-IESHORTCUT_OPENNEWTAB :: 2;
-IESHORTCUT_FORCENAVIGATE :: 4;
-IESHORTCUT_BACKGROUNDTAB :: 8;
+
+using tagIESHORTCUTFLAGS :: enum u32 {
+    IESHORTCUT_NEWBROWSER :: cast(u32) (1);
+    IESHORTCUT_OPENNEWTAB :: cast(u32) (2);
+    IESHORTCUT_FORCENAVIGATE :: cast(u32) (4);
+    IESHORTCUT_BACKGROUNDTAB :: cast(u32) (8);
+}
+
 IESHORTCUTFLAGS :: tagIESHORTCUTFLAGS;
 ImportPrivacySettings :: (pszFilename: PCWSTR, pfParsePrivacyPreferences: *WINBOOL, pfParsePerSiteRules: *WINBOOL) -> WINBOOL #c_call #foreign kernel32;
 IEnumPrivacyRecords :: struct {} // Native incomplete type; pointers only.
 DoPrivacyDlg :: (hwndOwner: HWND, pszUrl: PCWSTR, pPrivacyEnum: *IEnumPrivacyRecords, fReportAllSites: WINBOOL) -> HRESULT #c_call #foreign kernel32;
-SCALE_CHANGE_FLAGS :: u32;
-SCF_VALUE_NONE :: 0;
-SCF_SCALE :: 1;
-SCF_PHYSICAL :: 2;
-DISPLAY_DEVICE_TYPE :: u32;
-DEVICE_PRIMARY :: 0;
-DEVICE_IMMERSIVE :: 1;
+
+using SCALE_CHANGE_FLAGS :: enum u32 {
+    SCF_VALUE_NONE :: cast(u32) (0);
+    SCF_SCALE :: cast(u32) (1);
+    SCF_PHYSICAL :: cast(u32) (2);
+}
+
+using DISPLAY_DEVICE_TYPE :: enum u32 {
+    DEVICE_PRIMARY :: cast(u32) (0);
+    DEVICE_IMMERSIVE :: cast(u32) (1);
+}
+
 GetScaleFactorForDevice :: (deviceType: DISPLAY_DEVICE_TYPE) -> DEVICE_SCALE_FACTOR #c_call #foreign shcore;
 RegisterScaleChangeNotifications :: (displayDevice: DISPLAY_DEVICE_TYPE, hwndNotify: HWND, uMsgNotify: u32, pdwCookie: *u32) -> HRESULT #c_call #foreign shcore;
 RevokeScaleChangeNotifications :: (displayDevice: DISPLAY_DEVICE_TYPE, dwCookie: u32) -> HRESULT #c_call #foreign shcore;
-MONITOR_DPI_TYPE :: u32;
-MDT_EFFECTIVE_DPI :: 0;
-MDT_ANGULAR_DPI :: 1;
-MDT_RAW_DPI :: 2;
-MDT_DEFAULT :: 0;
-PROCESS_DPI_AWARENESS :: u32;
-PROCESS_DPI_UNAWARE :: 0;
-PROCESS_SYSTEM_DPI_AWARE :: 1;
-PROCESS_PER_MONITOR_DPI_AWARE :: 2;
+
+using MONITOR_DPI_TYPE :: enum u32 {
+    MDT_EFFECTIVE_DPI :: cast(u32) (0);
+    MDT_ANGULAR_DPI :: cast(u32) (1);
+    MDT_RAW_DPI :: cast(u32) (2);
+    MDT_DEFAULT :: cast(u32) (0);
+}
+
+using PROCESS_DPI_AWARENESS :: enum u32 {
+    PROCESS_DPI_UNAWARE :: cast(u32) (0);
+    PROCESS_SYSTEM_DPI_AWARE :: cast(u32) (1);
+    PROCESS_PER_MONITOR_DPI_AWARE :: cast(u32) (2);
+}
+
 GetScaleFactorForMonitor :: (hMon: HMONITOR, pScale: *DEVICE_SCALE_FACTOR) -> HRESULT #c_call #foreign shcore;
 RegisterScaleChangeEvent :: (hEvent: HANDLE, pdwCookie: *u64) -> HRESULT #c_call #foreign shcore;
 UnregisterScaleChangeEvent :: (dwCookie: u64) -> HRESULT #c_call #foreign shcore;
 GetDpiForMonitor :: (hmonitor: HMONITOR, dpiType: MONITOR_DPI_TYPE, dpiX: *u32, dpiY: *u32) -> HRESULT #c_call #foreign shcore;
 GetProcessDpiAwareness :: (hprocess: HANDLE, value: *PROCESS_DPI_AWARENESS) -> HRESULT #c_call #foreign shcore;
 SetProcessDpiAwareness :: (value: PROCESS_DPI_AWARENESS) -> HRESULT #c_call #foreign shcore;
-SHELL_UI_COMPONENT :: u32;
-SHELL_UI_COMPONENT_TASKBARS :: 0;
-SHELL_UI_COMPONENT_NOTIFICATIONAREA :: 1;
-SHELL_UI_COMPONENT_DESKBAND :: 2;
+
+using SHELL_UI_COMPONENT :: enum u32 {
+    SHELL_UI_COMPONENT_TASKBARS :: cast(u32) (0);
+    SHELL_UI_COMPONENT_NOTIFICATIONAREA :: cast(u32) (1);
+    SHELL_UI_COMPONENT_DESKBAND :: cast(u32) (2);
+}
+
 GetDpiForShellUIComponent :: (component: SHELL_UI_COMPONENT) -> u32 #c_call #foreign shcore;
 K32EnumProcesses :: (lpidProcess: *u32, cb: u32, cbNeeded: *u32) -> WINBOOL #c_call #foreign kernel32;
 K32EnumProcessModules :: (hProcess: HANDLE, lphModule: *HMODULE, cb: u32, lpcbNeeded: LPDWORD) -> WINBOOL #c_call #foreign kernel32;

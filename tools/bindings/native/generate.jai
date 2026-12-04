@@ -48,6 +48,8 @@ Module :: struct {
     bound_paths: [] string;
     // Enum values keep the C names and are visible in the module itself, as C programs use them.
     c_enums: bool;
+    // Enums are enums, and their values are also visible in the module itself under their C names.
+    typed_enums: bool;
     // Enums whose values share a prefix that the header's own last value (`CURL_LAST`) hides, as {enum, prefix}.
     enum_prefixes: [][2] string;
     // Typedefs written as the type they stand for.
@@ -294,7 +296,8 @@ MODULES :: Module.[
     },
     .{
         name = "Windows",
-        c_enums = true,
+        typed_enums = true,
+        enum_prefixes = .[.["_JOBOBJECTINFOCLASS", "JobObject"]],
         omit = .["IUnknown", "IUnknownVtbl"],
         omit_bitfield_helpers = true,
         folder = "mingw_w64/mingw-w64-headers/include",
@@ -389,6 +392,12 @@ main :: () {
     if module.c_enums {
         options.c_enum_emulation = true;
         options.c_enum_integers = true;
+        options.strip_enum_prefixes = false;
+        options.auto_detect_enum_prefixes = false;
+    }
+
+    if module.typed_enums {
+        options.c_enum_emulation = true;
         options.strip_enum_prefixes = false;
         options.auto_detect_enum_prefixes = false;
     }
