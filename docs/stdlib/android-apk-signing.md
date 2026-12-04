@@ -4,7 +4,7 @@
 
 ## Verification
 
-`apk_verify` (`stdlib/internal/android-toolchain/apk-signing-orchestration.jai`) returns `true` only when every signer in the v2 block verifies. For each signer, it checks that:
+`apk_verify` (`stdlib/Android/Toolchain/apk-signing-orchestration.jai`) returns `true` only when every signer in the v2 block verifies. For each signer, it checks that:
 
 1. The public key is an ECDSA key.
 2. The signature over the signed data verifies.

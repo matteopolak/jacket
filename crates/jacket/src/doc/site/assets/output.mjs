@@ -50,8 +50,11 @@ function located(line) {
  */
 function labelled(cls, run, after) {
   const label = after.trimStart();
-  return span(cls, run) + escapeHtml(after.slice(0, after.length - label.length)) +
-    (label ? span(cls, label) : '');
+  return (
+    span(cls, run) +
+    escapeHtml(after.slice(0, after.length - label.length)) +
+    (label ? span(cls, label) : '')
+  );
 }
 
 /**
