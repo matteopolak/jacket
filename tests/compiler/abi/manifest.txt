@@ -67,7 +67,7 @@ jai: Io_Uring :: #import "Extensions/Io_Uring";
 
 # <sys/stat.h>
 struct stat_t = struct stat : st_dev st_ino st_mode st_nlink st_uid st_gid st_rdev st_size st_blksize st_blocks st_atime=st_atim st_mtime=st_mtim st_ctime=st_ctim
-struct stat64_t = struct stat64 : st_dev st_ino st_mode st_nlink st_uid st_gid st_rdev st_size st_blksize st_blocks st_atime=st_atim st_mtime=st_mtim st_ctime=st_ctim
+struct stat64 = struct stat64 : st_dev st_ino st_mode st_nlink st_uid st_gid st_rdev st_size st_blksize st_blocks st_atime=st_atim st_mtime=st_mtim st_ctime=st_ctim
 int mode_t
 int dev_t
 int ino_t
@@ -421,6 +421,7 @@ c: #include <commdlg.h>
 c: #include <mmsystem.h>
 jai: #import "Windows";
 jai: #import "Socket";
+jai: Crash :: #import "Runtime_Support_Crash_Handler";
 
 struct LARGE_INTEGER : LowPart HighPart QuadPart
 struct ULARGE_INTEGER : LowPart HighPart QuadPart
@@ -457,7 +458,7 @@ struct M128A : Low High
 type CONTEXT
 struct EXCEPTION_RECORD : ExceptionCode ExceptionFlags ExceptionRecord ExceptionAddress NumberParameters ExceptionInformation
 struct EXCEPTION_POINTERS : ExceptionRecord ContextRecord
-struct STACKFRAME64 : AddrPC AddrReturn AddrFrame AddrStack AddrBStore FuncTableEntry Params Far Virtual KdHelp
+struct Crash.STACKFRAME64 = STACKFRAME64 : AddrPC AddrReturn AddrFrame AddrStack AddrBStore FuncTableEntry Params Far Virtual KdHelp
 struct SYMBOL_INFO : SizeOfStruct TypeIndex Size ModBase Flags Value Address Register Scope Tag NameLen MaxNameLen Name
 struct IMAGEHLP_LINE64 : SizeOfStruct Key LineNumber FileName Address
 struct OPENFILENAMEW = OPENFILENAMEW : lStructSize hwndOwner lpstrFilter lpstrFile nMaxFile lpstrTitle Flags lpstrDefExt
