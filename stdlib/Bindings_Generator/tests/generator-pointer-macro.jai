@@ -21,4 +21,5 @@ main :: () {
     assert(contains(text, "NO_HANDLER :: cast(*void) 0x0"), "a null function pointer is a null pointer");
     assert(contains(text, "BAD_HANDLER :: cast,trunc(*void) -1"), "a function pointer made from -1 keeps all its bits");
     assert(contains(text, "NO_HANDLE :: cast,trunc(*Handle__) -1"), "a pointer typedef made from -1 keeps all its bits");
+    assert(contains(text, "ROOT_KEY :: cast(*Handle__)  cast,trunc(u64) ((cast,trunc(s32) 0x80000001))"), "a pointer made through a 32-bit integer cast of a large constant wraps it");
 }

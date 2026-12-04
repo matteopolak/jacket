@@ -126,6 +126,22 @@ binding_append_token_cast :: (builder: *String_Builder, tokens: [] CXToken, star
     integer_target := !stars && !function_pointer && underlying && underlying.number_flags != 0 && !(underlying.number_flags & .FLOAT);
     truncate := negated && (integer_target || stars > 0 || function_pointer || (underlying && underlying.pointer_to != null));
 
+    // An integer cast of another cast, as in `(ULONG_PTR) ((LONG) 0x80000001)`, converts what the inner one wrapped.
+    if integer_target && operand + 2 < tokens.count && operand > index + 1 && is_token(tokens[operand + 1], ")") {
+        inner := clang_getTokenKind(tokens[operand]);
+        after := clang_getTokenKind(tokens[operand + 2]);
+
+        if (inner == .Keyword || inner == .Identifier) && (after == .Literal || after == .Identifier || is_token(tokens[operand + 2], "(")) truncate = true;
+    }
+
+    // A literal beyond the range of the integer type wraps, as `(int) 0x80000001` does.
+    if integer_target && operand < tokens.count {
+        spelling := clang_getTokenSpelling(unit, tokens[operand]);
+
+        defer clang_disposeString(spelling);
+        if integer_literal_exceeds(to_string(clang_getCString(spelling)), underlying) truncate = true;
+    }
+
     append(*fragment, ifx truncate then "cast,trunc(" else "cast(");
 
     if function_pointer {
@@ -144,6 +160,42 @@ binding_append_token_cast :: (builder: *String_Builder, tokens: [] CXToken, star
     append(builder, text);
 
     return !builder.failed, index;
+}
+
+// Whether the C integer literal `text` has a value that `type`, an integer type, cannot hold.
+integer_literal_exceeds :: (text: string, type: *CType) -> bool {
+    digits := text;
+    base: u64 = 10;
+
+    if digits.count > 2 && digits[0] == #char "0" && (digits[1] == #char "x" || digits[1] == #char "X") {
+        base = 16;
+        digits = slice(digits, 2, digits.count - 2);
+    }
+
+    value: u64;
+    seen := false;
+
+    for c: digits {
+        digit: u64;
+
+        if c >= #char "0" && c <= #char "9" digit = cast(u64) (c - #char "0");
+        else if base == 16 && c >= #char "a" && c <= #char "f" digit = cast(u64) (c - #char "a" + 10);
+        else if base == 16 && c >= #char "A" && c <= #char "F" digit = cast(u64) (c - #char "A" + 10);
+        else if seen && (c == #char "u" || c == #char "U" || c == #char "l" || c == #char "L") break;
+        else return false;
+
+        if value > (0xffffffffffffffff - digit) / base return false;
+
+        value = value * base + digit;
+        seen = true;
+    }
+
+    if !seen || type.size >= 8 return false;
+
+    bits := type.size * 8;
+    if type.number_flags & .SIGNED bits -= 1;
+
+    return value > (cast(u64) 1 << bits) - 1;
 }
 
 commit_value_fragment :: (destination: *String_Builder, fragment: *String_Builder, valid: bool) {

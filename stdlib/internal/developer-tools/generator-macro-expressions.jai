@@ -267,7 +267,9 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
                 if end + 1 < limit && tokens[end + 1].text == "&" return "", false, "prefix address-of after a cast";
 
                 text := builder_to_string(*fragment);
-                operand_end := gme_cast_operand_end(tokens, end + 1, limit);
+                first := gme_skip_casts(value.tokens, end + 1, limit, enumeration);
+
+                operand_end := gme_cast_operand_end(tokens, first, limit);
 
                 if operand_end >= 0 && operand_end + 1 < limit {
                     append(*builder, "(");
@@ -326,6 +328,23 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
     }
 
     return result, true, "";
+}
+
+// The index of the first token after the casts that start at `first`: the operand of a cast that is itself a cast, as in
+// `(HKEY) (ULONG_PTR) ((LONG) 1)`, ends where the innermost cast's does.
+gme_skip_casts :: (tokens: [] CXToken, first: int, limit: int, enumeration: *Enum) -> int {
+    while first < limit {
+        inner: String_Builder;
+
+        converted, end := maybe_append_cast(*inner, tokens, first, enumeration);
+
+        free_buffers(*inner);
+        if !converted || end < first || end >= limit break;
+
+        first = end + 1;
+    }
+
+    return first;
 }
 
 // Whether the C literal `text`, already accepted by `convert_literal_value`, is a `float` one: it has an `f` or `F`
