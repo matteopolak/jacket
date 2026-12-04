@@ -193,6 +193,80 @@ gme_enclosed :: (tokens: [] GME_Token) -> bool {
     return depth == 0;
 }
 
+// The parts of a macro's `condition ? when_true : when_false` written so far; `branch` is how many of `?` and `:` were seen.
+GME_Conditional :: struct {
+    condition: string;
+    when_true: string;
+    branch: int;
+}
+
+// Ends the part of the conditional that `builder` holds at `separator`, `?` or `:`; false when the separator is out of place.
+gme_conditional_boundary :: (split: *GME_Conditional, builder: *String_Builder, separator: string) -> bool {
+    if (separator == "?") != (split.branch == 0) return false;
+
+    part := gme_trimmed(builder_to_string(builder));
+
+    if split.branch == 0 split.condition = part;
+    else split.when_true = part;
+
+    reset(builder);
+    split.branch += 1;
+
+    return true;
+}
+
+// The `ifx` expression of a conditional whose last part is `when_false`; frees `when_false`.
+gme_conditional_result :: (split: *GME_Conditional, when_false: string) -> string {
+    otherwise := gme_trimmed(when_false);
+
+    defer free(otherwise);
+
+    return copy_string(tprint("ifx % then % else %", split.condition, split.when_true, otherwise));
+}
+
+// A copy of `text` without the spaces around it; frees `text`.
+gme_trimmed :: (text: string) -> string {
+    result := trim(text);
+    copy := copy_string(result);
+
+    free(text);
+
+    return copy;
+}
+
+// Appends the literal at `tokens[index]` in Jai spelling and moves `index` to the last token it took in. Adjacent C string
+// literals form one string; Jai has no such syntax, so their contents are merged between a single pair of quotes. A float
+// constant with eight or more fractional digits is float64, so a C `float` literal keeps its type with a cast, parenthesized
+// inside a longer expression (`alone` is false) because a cast's operand takes in binary operators.
+gme_append_literal :: (builder: *String_Builder, tokens: [] GME_Token, index: *int, limit: int, alone: bool) -> bool {
+    token := tokens[index.*];
+    converted, success, was_string := convert_literal_value(token.text);
+
+    if !success return false;
+
+    if was_string {
+        append(builder, slice(converted, 0, converted.count - 1));
+
+        while index.* + 1 < limit && tokens[index.* + 1].kind == .Literal {
+            next, next_success, next_string := convert_literal_value(tokens[index.* + 1].text);
+            if !next_success || !next_string break;
+
+            append(builder, slice(next, 1, next.count - 2));
+            index.* += 1;
+        }
+
+        append(builder, "\"");
+    } else if gme_float32_literal(token.text) {
+        if !alone append(builder, "(");
+
+        append(builder, "cast(float32) ");
+        append(builder, converted);
+        if !alone append(builder, ")");
+    } else append(builder, converted);
+
+    return true;
+}
+
 gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_omit: bool) -> string, bool, string {
     tokens, valid := gme_token_copy(value);
 
@@ -216,6 +290,13 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
 
     defer array_free(closes);
 
+    // The parts of `condition ? when_true : when_false` outside any parenthesis, written `ifx condition then when_true else when_false`.
+    split: GME_Conditional;
+    depth := 0;
+
+    defer free(split.condition);
+    defer free(split.when_true);
+
     index := start;
     while index < limit {
         token := tokens[index];
@@ -225,38 +306,19 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
             closes.count -= 1;
         }
 
+        if depth == 0 && token.kind == .Punctuation && (token.text == "?" || token.text == ":") {
+            if !gme_conditional_boundary(*split, *builder, token.text) return "", false, "unsupported nested conditional";
+
+            index += 1;
+            continue;
+        }
+
         if index > start && !token.adjacent append(*builder, " ");
 
         if token.kind == .Comment {
             gme_comment(*builder, token.text);
         } else if token.kind == .Literal {
-            converted, success, was_string := convert_literal_value(token.text);
-            if !success return "", false, "unsupported literal spelling";
-
-            if was_string {
-                // Adjacent C string literals form one string; Jai has no such
-                // syntax, so merge their contents between a single pair of quotes.
-                append(*builder, slice(converted, 0, converted.count - 1));
-
-                while index + 1 < limit && tokens[index + 1].kind == .Literal {
-                    next, next_success, next_string := convert_literal_value(tokens[index + 1].text);
-                    if !next_success || !next_string break;
-
-                    append(*builder, slice(next, 1, next.count - 2));
-                    index += 1;
-                }
-
-                append(*builder, "\"");
-            } else if gme_float32_literal(token.text) {
-                // A float constant with eight or more fractional digits is float64, so a C `float` literal keeps its type with a cast,
-                // parenthesized inside a longer expression because a cast's operand takes in binary operators.
-                alone := limit - start == 1;
-                if !alone append(*builder, "(");
-
-                append(*builder, "cast(float32) ");
-                append(*builder, converted);
-                if !alone append(*builder, ")");
-            } else append(*builder, converted);
+            if !gme_append_literal(*builder, tokens, *index, limit, limit - start == 1) return "", false, "unsupported literal spelling";
         } else if token.text == "(" {
             fragment: String_Builder;
 
@@ -282,6 +344,7 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
                 continue;
             }
 
+            depth += 1;
             append(*builder, token.text);
         } else if token.kind == .Identifier || token.kind == .Keyword {
             replacement := false;
@@ -310,6 +373,7 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
                 }
             }
         } else {
+            if token.text == ")" depth -= 1;
             append(*builder, token.text);
         }
 
@@ -321,7 +385,11 @@ gme_macro_text :: (value: Macro_Value, enumeration: *Enum, name: string, ignore_
         closes.count -= 1;
     }
 
+    if split.branch == 1 return "", false, "conditional without a second value";
+
     result := builder_to_string(*builder);
+    if split.branch == 2 result = gme_conditional_result(*split, result);
+
     if result == name && name.count > 0 {
         free(result);
         return "", false, "converted value equals its macro name";
