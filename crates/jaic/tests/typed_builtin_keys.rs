@@ -65,7 +65,7 @@ fn subset(rust: Vec<(&'static str, i64)>, source: &str, name: &str) {
 
 #[test]
 fn syntax_keys_match_stdlib() {
-    let attributes = stdlib("internal/program-print/attributes.jai");
+    let attributes = stdlib("Program_Print/attributes.jai");
 
     same(SyntaxKey::declared(), &attributes, "Syntax_Key");
 }
