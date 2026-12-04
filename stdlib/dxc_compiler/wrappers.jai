@@ -1,3 +1,33 @@
+// The shader stage [DXC_Compile] compiles for.
+Shader_Type :: enum {
+    Vertex;
+    Fragment;
+    Compute;
+    Hull;
+    Domain;
+    Mesh;
+    Amplification;
+    Library;
+}
+
+// What [DXC_Compile] compiles and how: the HLSL source, its entry point and shader model, the stage, and the
+// compiler options. `spirv_target_env` selects SPIR-V output, and `turn_off_validation` skips DXIL validation.
+Dxc_Shader_Compiler_Args :: struct {
+    shader_name: string;
+    shader_source: string;
+    shader_model_version: string;
+    shader_type: Shader_Type;
+    entry_point: string;
+    defines: [] string;
+    extra_args: [] string;
+    add_debug_info: bool;
+    warnings_as_error: bool;
+    skip_optimization: bool;
+    spirv_target_env: string;
+    spirv_generate_non_semanantic_debug_info := true;
+    turn_off_validation: bool;
+}
+
 // Returns the compiler version as `v<major>.<minor> [<custom version>]`.
 //
 // The string is allocated with `context.allocator`. Aborts when the compiler cannot be created or queried.

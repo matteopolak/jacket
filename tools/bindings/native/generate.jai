@@ -296,6 +296,16 @@ MODULES :: Module.[
         preamble = "#import \"Linux\";\nevdev_library :: #library,system \"evdev\"; @native(external)",
     },
     .{
+        name = "dxc_compiler",
+        cplusplus = true,
+        includes = .["dxc-sdk/include"],
+        windows_forced_includes = .["windows.h", "unknwn.h"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include"],
+        headers = .["dxc-sdk/include/dxc/dxcapi.h"],
+        library = "dxcompiler",
+        preamble = "#import \"Windows\";\ndxcompiler :: #library,system \"dxcompiler\"; @native(external)",
+    },
+    .{
         name = "POSIX_android",
         host_sdk = true,
         bit_enums_are_flags = true,

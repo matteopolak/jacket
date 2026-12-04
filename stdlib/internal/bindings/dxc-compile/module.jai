@@ -23,7 +23,7 @@ compile :: (args: $T) -> [..] u8 {
         return result;
     }
 
-    wide_arguments: [..] *s16;
+    wide_arguments: [..] *u16;
 
     defer {
         for text: wide_arguments Basic.free(text);
@@ -37,7 +37,7 @@ compile :: (args: $T) -> [..] u8 {
             return result;
         }
 
-        Basic.array_add(*wide_arguments, cast(*s16) wide);
+        Basic.array_add(*wide_arguments, cast(*u16) wide);
     }
 
     compiler: *IDxcCompiler3;
