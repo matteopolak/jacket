@@ -363,7 +363,16 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `catalogue.py` | Build the citation catalogue in docs/sources from what public projects use of the standard library. | tools |
-| `write_sources.py` | Write each cited public standard-library declaration's `Sources:` line into its doc comment. | tools |
+| `generate_sources.py` | Write every `Sources:` line of the standard library from the citation manifests. | tools |
+| `media.py` | Keys and catalogue pages for videos and posts, the way `catalogue.py` keys code. | tools |
+| `pair_manifest.py` | Write the manifests of verified claim pairs and on-screen hits: `claims.jsonl` and `ocr.jsonl` in docs/sources/citations. | - |
+
+## `spec/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `stats.py` | Print how the claims fall into the sections of the map, to tune `sections.toml`. | - |
+| `write_spec.py` | Write the language reference (docs/language/reference) from the extracted, cited claims. | - |
 
 ## `stdlib/`
 
@@ -392,6 +401,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `toml/run_wasi.py` | Run the complete pinned decoder/encoder inventory under WASI, without exclusions. | CI |
 | `toml/settings.py` | Compare the real Jai formatter consumer with the independent existing Rust schema. | CI |
 | `toml/workloads.py` | Independently authored, deterministic TOML workloads; no runtime dependency or private input. | - |
+| `unreachable_internal.py` | List the declarations in `stdlib/internal` that no public module reaches. | - |
 
 ## `time_conformance/`
 

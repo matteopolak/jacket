@@ -59,7 +59,7 @@ Edit the generator's inputs, not its output. The next run drops comments written
 
 ## Sources line
 
-A `// Sources: [@tsoding/markut, src/main.jai:40]` line at the end of an item comment cites public code that uses the item ([sources](../sources/README.md)). `tools/sources/write_sources.py` writes it: don't edit it by hand or put text after it.
+A `// Sources: [@tsoding/markut, src/main.jai:40]` line at the end of an item comment cites the public talks, streams, posts and code that show the item ([sources](../sources/README.md)). `tools/sources/generate_sources.py` writes it from `docs/sources/citations/`: don't edit it by hand or put text after it; change the manifest instead.
 
 ## What to leave out
 
