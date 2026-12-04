@@ -20,6 +20,7 @@
 
 #if OS == .WINDOWS {
     Windows :: #import "Windows";
+    #load "windows.jai";
 
     // Returns the last error code the operating system set: `errno` on Unix, `GetLastError` on Windows. Read it right after the call that failed.
     //
@@ -30,15 +31,12 @@
     // Sources: [@code-342, module.jai:580], [@code-318, module.jai:763], [@code-332, module.jai:1824]
     get_error_value :: Windows.GetLastError;
 } else {
+    #load "unix.jai";
+
     // Returns the last error code the operating system set: `errno` on Unix, `GetLastError` on Windows. Read it right after the call that failed.
     // Sources: [@code-342, module.jai:580], [@code-318, module.jai:763], [@code-332, module.jai:1824]
     get_error_value :: P.errno;
 }
 
 #scope_file
-#if OS == .WINDOWS #load "windows.jai";
-
-else {
-    P :: #import "POSIX";
-    #load "unix.jai";
-}
+#if OS != .WINDOWS P :: #import "POSIX";
