@@ -7,7 +7,7 @@
 // sound := load_audio_file("music.ogg");
 // if !sound.loaded return;
 // ```
-// Sources: [@code-113, source/main.jai:118], [@code-26, audio.jai:24], [@code-41, Sound_Player_bs842/examples/audio_without_window.jai:9]
+// Sources: [@code-26, audio.jai:24], [@code-41, Sound_Player_bs842/examples/audio_without_window.jai:9], [@code-354, main.jai:360]
 load_audio_file :: (filename: string, optional := false) -> Sound_Data {
     bytes, success := F.read_entire_file(filename);
     if !success {

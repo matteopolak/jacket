@@ -15,7 +15,7 @@
 // assert(path.words.count == 3 && path.words[1] == "local");
 // array_free(path.words);
 // ```
-// Sources: [@code-271, build.jai:121], [@code-155, updateIncludeVersions.jai:67], [@code-38, modules/Chamber/logger.jai:5]
+// Sources: [@code-444, jai/aliases.jai:39], [@code-271, build.jai:121], [@code-155, updateIncludeVersions.jai:67]
 Path :: struct {
     header_string: string;
     number_of_leading_slashes: int;
@@ -40,7 +40,7 @@ Path :: struct {
 // ```
 //
 // The text is not checked against the file system, and an empty string gives a path with no words. See `Path` for who frees what.
-// Sources: [@code-271, build.jai:118], [@code-39, src/display/library.jai:380], [@code-38, modules/Chamber/logger.jai:13]
+// Sources: [@code-444, jai/aliases.jai:38], [@code-271, build.jai:118], [@code-39, src/display/library.jai:380]
 parse_path :: (_s: string, reduce := true) -> Path {
     path: Path;
     rest := _s;

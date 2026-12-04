@@ -27,7 +27,7 @@ File_Visit_Info :: Visit.File_Visit_Info;
 // assert(!directory && !success);
 // assert(file_exists(file) && !file_exists(tprint("%/missing", root)));
 // ```
-// Sources: [@code-293, modules/cli/module.jai:63], [@code-344, build.jai:403], [@code-85, source/document.jai:1045]
+// Sources: [@code-293, modules/cli/module.jai:63], [@code-444, jai/aliases.jai:35], [@code-344, build.jai:403]
 is_directory :: (path: string) -> bool, success: bool {
     if !Native_Path.is_valid(path) return false, false;
 
@@ -124,7 +124,7 @@ add_modtime_and_size_if_missing :: (info: *File_Visit_Info) -> bool {
 // assert(count.files == 1);
 // assert(!visit_files(tprint("%/missing", root), false, *count, tally));
 // ```
-// Sources: [@code-70, src/main.jai:75], [@code-433, first.jai:108], [@code-302, tests/tests.jai:41]
+// Sources: [@code-70, src/main.jai:75], [@code-302, tests/tests.jai:41], [@code-260, build-asset.jai:16]
 visit_files :: (dir_name: string, recursive: bool, user_data: $T, proc: (info: *File_Visit_Info, user_data: T), visit_files := true, visit_directories := false, visit_symlinks := true, follow_directory_symlinks := true) -> bool {
     ancestors: [..] Directory_Identity;
     defer array_free(ancestors);
@@ -351,7 +351,7 @@ atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_fi
 // for name: all free(name);
 // array_free(all);
 // ```
-// Sources: [@code-433, main.jai:125], [@code-71, first.jai:227], [@code-319, first.jai:54]
+// Sources: [@code-444, jai/aliases.jai:34], [@code-71, first.jai:227], [@code-319, first.jai:54]
 file_list :: (path: string, recursive := false, follow_directory_symlinks := true) -> [] string {
     result: [..] string;
     collector :: (info: *File_Visit_Info, result: *[..] string) {

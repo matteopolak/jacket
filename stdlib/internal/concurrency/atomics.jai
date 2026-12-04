@@ -16,7 +16,7 @@ IsAtomicScalar :: (T: Type) -> bool #compile_time {
 // before := atomic_add(*hits, 3);
 // assert(before == 10 && hits == 13);
 // ```
-// Sources: [@code-224, module.jai:229], [@code-430, modules/File_Async/thread_pool.jai:296], [@code-8, modules/File_Async/thread_pool.jai:296]
+// Sources: [@code-224, module.jai:229], [@code-85, source/async.jai:223], [@code-1, modules/IO/io_uring.jai:123]
 atomic_add :: (dest: *$T, to_add: $I) -> T #no_aoc #modify {
     info := cast(*Type_Info) T;
     increment := cast(*Type_Info) I;
@@ -47,7 +47,7 @@ atomic_add :: (dest: *$T, to_add: $I) -> T #no_aoc #modify {
 // atomic_increment(*n);
 // assert(n == 1);
 // ```
-// Sources: [@code-430, modules/File_Async/thread_pool.jai:164], [@code-8, modules/File_Async/thread_pool.jai:164], [@code-144, modules/File_Async/thread_pool.jai:164]
+// Sources: [@code-155, oldModules/File_Async/thread_pool.jai:558], [@code-111, kernel/kernel.jai:2352], [@code-454, thread_pool.jai:558]
 atomic_increment :: (dest: *$T) #modify {
     info := cast(*Type_Info) T;
     return IsAtomicScalar(T) && (info.type == .INTEGER || info.type == .POINTER), "atomic_increment requires an integer/pointer target";
@@ -62,7 +62,7 @@ atomic_increment :: (dest: *$T) #modify {
 // assert(!atomic_decrement(*refs));
 // assert(atomic_decrement(*refs));
 // ```
-// Sources: [@code-430, modules/File_Async/thread_pool.jai:289], [@code-8, modules/File_Async/thread_pool.jai:289], [@code-144, modules/File_Async/thread_pool.jai:289]
+// Sources: [@code-155, oldModules/File_Async/thread_pool.jai:266], [@code-111, kernel/kernel.jai:2360], [@code-454, thread_pool.jai:266]
 atomic_decrement :: (dest: *$T) -> bool #modify {
     info := cast(*Type_Info) T;
     return IsAtomicScalar(T) && (info.type == .INTEGER || info.type == .POINTER), "atomic_decrement requires an integer/pointer target";
@@ -123,7 +123,7 @@ atomic_xor :: (dest: *$T, value: $I) #modify {
 // assert(atomic_bit_test_and_set(*word, 3));
 // assert(word == 0b1000);
 // ```
-// Sources: [@code-430, modules/File_Async/thread_pool.jai:583], [@code-8, modules/File_Async/thread_pool.jai:583], [@code-144, modules/File_Async/thread_pool.jai:583]
+// Sources: [@code-155, oldModules/File_Async/thread_pool.jai:555], [@code-454, thread_pool.jai:555]
 atomic_bit_test_and_set :: (dest: *$T, $$i: s64) -> bool {
     #assert bit_target(T);
     #assert size_of(T) == 2 || size_of(T) == 4 || size_of(T) == 8, "atomic bit test requires a 2-, 4-, or 8-byte target";

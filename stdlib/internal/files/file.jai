@@ -8,6 +8,7 @@ USE_MAP_FILE :: OS == .WINDOWS;
 STORE_MAPPED_FILENAMES :: false;
 
 // The largest `s64`, kept for programs that compare against it. No procedure of this module returns it. Unix targets only.
+// Sources: [@code-444, jai/modules/My_File.jai:125]
 DUMB_LINUX_FAILURE_NUMBER :: 0x7fffffffffffffff;
 
 // A whole file's bytes, as `map_entire_file_start` returns them: `data` is the content, and the record must go back to `map_entire_file_end`.
@@ -219,7 +220,7 @@ read_entire_file :: (name: string, zero_terminated := false, log_errors := false
 // free(text);
 // assert(!write_entire_file(tprint("%/jai-doc-no-such-dir/file", base), "x"));
 // ```
-// Sources: [@code-140, build.jai:426], [@code-293, modules/task/module.jai:72], [@code-433, first.jai:61]
+// Sources: [@code-140, build.jai:426], [@code-293, modules/task/module.jai:72], [@code-216, code_search.jai:838]
 write_entire_file :: inline (name: string, data: string) -> bool {
     return write_entire_file(name, data.data, data.count);
 }

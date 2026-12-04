@@ -40,7 +40,7 @@ pack_stack_trace :: (node: *Stack_Trace_Node) -> [] Stack_Trace_Node {
 }
 
 // The frames of a stack trace (the current one by default) as strings, innermost first, in a dynamic array.
-// Sources: [@code-425, src/logger.jai:74], [@code-419, source/main.jai:111], [@code-313, src/logger.jai:74]
+// Sources: [@code-425, src/logger.jai:74], [@code-419, source/main.jai:111]
 get_stack_trace_strings :: (node: *Stack_Trace_Node = null) -> [..] string #no_debug {
     head: Stack_Trace_Node;
     current := node;

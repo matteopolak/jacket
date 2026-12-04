@@ -59,7 +59,7 @@ write_string_unsynchronized :: (s: string, to_standard_error := false) #no_conte
 
 // Passes `s` to the console hook, or drops it when there is none. There are no threads, so
 // there is no lock to take.
-// Sources: [@code-136, repro_full.jai:74], [@code-292, main.jai:14], [@code-339, module.jai:61]
+// Sources: [@code-136, repro_full.jai:74], [@code-292, main.jai:14], [@code-444, jai/clipboard.jai:53]
 write_string :: (s: string, to_standard_error := false) #no_context #compiler {
     write_string_unsynchronized(s, to_standard_error);
 }
@@ -95,6 +95,7 @@ compile_time_debug_break :: () #compiler #no_context {
 
 // The default allocator of a target with no heap. A board that has memory sets its own allocator
 // in the context.
+// Sources: [@code-448, ply.jai:36]
 no_heap_allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .ALLOCATE || mode == .RESIZE {
         panic("allocation with no heap: the board must set context.allocator");

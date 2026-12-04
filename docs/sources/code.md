@@ -2647,3 +2647,81 @@ Commit: 0d64eeb76feeb3fce4824e52af1286d8f3be5b4c
 https://github.com/xthuby/jai_stb_rect_pack
 
 Commit: 3172ca24ef1b3da1cc2c6794c1dbc899040fb9dd
+
+## code-442
+
+https://github.com/ali5937/bunny_mark_simp
+
+Commit: 35620d5d7aa5210b79ea03acc0837aa03cdd5ff3
+
+## code-443
+
+https://github.com/exercism/jai
+
+Commit: a5ceb4587d58d4725cc7079ac5db9a9ee388901b
+
+## code-444
+
+https://github.com/gmoshkin/dotfiles
+
+Commit: 2eb73bfc9e94dcb2002affeb98cbf52caf5bf5a9
+
+## code-445
+
+https://github.com/gufnz/jaimodules-units
+
+Commit: dd130ed0f9d74ed5210258157af9f08ca8dc8151
+
+## code-446
+
+https://github.com/jdswebb/jai-ml
+
+Commit: 10d2ee6f7eccae2175ba25102c52b61499ece5f4
+
+## code-447
+
+https://github.com/karl-zylinski/learning-jai-by-making-a-game
+
+Commit: c85677e1ed836e8b885fece71aa5548ea175a6fb
+
+## code-448
+
+https://github.com/lmariscal/jai_ply
+
+Commit: 0a50574cb816289648decbe92810c3df8cbbb022
+
+## code-449
+
+https://github.com/n00bmind/json.jai
+
+Commit: a4d1666658453cf2297445dee85711436241e097
+
+## code-450
+
+https://github.com/n00bmind/unotest
+
+Commit: 2bb68d4bc6e062810a3d339d5c0c31be8294a7ac
+
+## code-451
+
+https://github.com/paylhorse-software/jodot
+
+Commit: 20a397b0d6f3c948bcb36225d6073c05e769ade5
+
+## code-452
+
+https://github.com/stuart-mouse/jai-data-packer
+
+Commit: bea3e0dbd186dfa527a8f3bbaee83975baca89f5
+
+## code-453
+
+https://github.com/stuart-mouse/jai-gon
+
+Commit: a110709067ec37919c3635add84d92c6f0e4f09f
+
+## code-454
+
+https://github.com/xthuby/file_async
+
+Commit: 893482be4d0e497a7a786f515d7bbe86aedfedb3

@@ -33,7 +33,7 @@ make_app_bundle_subdirectories :: (app_bundle_name: string) -> macos_folder_path
 // Relative paths are taken from the current directory. Returns two empty strings, after logging the failing
 // tool, if `app_name` or `app_exe_path` is empty or any step fails; a partly built bundle is left on disk. On
 // success the caller frees both strings.
-// Sources: [@code-113, build.jai:29], [@code-425, build.jai:289], [@code-61, first.jai:81]
+// Sources: [@code-425, build.jai:289], [@code-61, first.jai:81], [@code-211, first.jai:91]
 create_app_bundle :: (app_name: string, app_exe_path: string, icon_file_path: string, resource_directory_to_copy: string, only_copy_subdirectories_and_files: bool, write_plist: bool) -> app_bundle_dir: string, resources_path: string {
     #if OS == .MACOS {
         if app_name.count == 0 || app_exe_path.count == 0 {

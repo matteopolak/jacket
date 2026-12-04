@@ -28,7 +28,7 @@ get_capabilities :: (b: Allocator) -> (caps: Allocator_Caps, name: string) {
 // number := New(int);
 // free(number);
 // ```
-// Sources: [@code-108, src/compositor/layout.jai:136], [@code-341, parse.jai:173], [@code-252, projects/demo/src/main.jai:127]
+// Sources: [@code-108, src/compositor/layout.jai:136], [@code-341, parse.jai:173], [@code-100, day1_sol1.jai:18]
 free :: (memory: *void) {
     allocator_call(context.allocator, .FREE, 0, 0, memory);
 }

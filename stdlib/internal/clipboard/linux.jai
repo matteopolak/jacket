@@ -1,6 +1,6 @@
 // Returns a copy of the clipboard's text, allocated with `context.allocator`, or an empty string
 // when it holds none. `win` is the X11 window that asks, or 0 for none.
-// Sources: [@code-154, platform/platform_windows.jai:65], [@code-38, modules/Crater/dwm.jai:101], [@code-85, source/main.jai:1408]
+// Sources: [@code-444, jai/clipboard.jai:48], [@code-154, platform/platform_windows.jai:65], [@code-38, modules/Crater/dwm.jai:101]
 os_clipboard_get_text :: (win: Window) -> string {
     bytes: *u8;
     count: u64;
@@ -15,20 +15,20 @@ os_clipboard_get_text :: (win: Window) -> string {
 
 // Returns a copy of the clipboard's text, allocated with `context.allocator`, or an empty string
 // when it holds none.
-// Sources: [@code-154, platform/platform_windows.jai:65], [@code-38, modules/Crater/dwm.jai:101], [@code-85, source/main.jai:1408]
+// Sources: [@code-444, jai/clipboard.jai:48], [@code-154, platform/platform_windows.jai:65], [@code-38, modules/Crater/dwm.jai:101]
 os_clipboard_get_text :: () -> string {
     return os_clipboard_get_text(cast(Window) 0);
 }
 
 // Replaces the clipboard's contents with `text`.
-// Sources: [@code-154, platform/platform_windows.jai:70], [@code-85, source/main.jai:1390], [@code-86, ui.jai:1238]
+// Sources: [@code-444, jai/clipboard.jai:43], [@code-154, platform/platform_windows.jai:70], [@code-85, source/main.jai:1390]
 os_clipboard_set_text :: (win: Window, text: string) {
     result := native_text(win, text.data, cast(u64) text.count);
     clipboard_check(result == 0, "X11 clipboard text write failed");
 }
 
 // Replaces the clipboard's contents with `text`.
-// Sources: [@code-154, platform/platform_windows.jai:70], [@code-85, source/main.jai:1390], [@code-86, ui.jai:1238]
+// Sources: [@code-444, jai/clipboard.jai:43], [@code-154, platform/platform_windows.jai:70], [@code-85, source/main.jai:1390]
 os_clipboard_set_text :: (text: string) {
     os_clipboard_set_text(cast(Window) 0, text);
 }

@@ -96,6 +96,7 @@ ui_init :: (default_font := "", procs: *Draw_Procs = null) {
 // `.START` is set only on the frame the key went down, `.DOWN` while it is held, and `.END` on the frame it
 // was released. Asserts that `key` is within the tracked range. Mouse buttons and wheel directions are keys
 // too.
+// Sources: [@code-444, jai/valheim-map.jai:387]
 ui_get_button_state :: (key: Key_Code) -> Key_Current_State {
     index := cast(int) key;
     assert(index >= 0 && index < button_states.count);

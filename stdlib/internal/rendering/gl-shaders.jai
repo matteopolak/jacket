@@ -1,5 +1,5 @@
 // Compiles a shader from its source text and returns the GL program, or 0 if it doesn't compile.
-// Sources: [@code-113, source/main.jai:101], [@code-425, src/renderer_simp.jai:28], [@code-92, font.jai:15]
+// Sources: [@code-425, src/renderer_simp.jai:28], [@code-92, font.jai:15], [@code-97, tests.jai:187]
 get_shader_program :: (shader_text: string) -> GLuint {
     require_gl_texture_context();
     vertex := compile_stage(shader_text, GL.GL_VERTEX_SHADER, "#version 330 core\n#define VERTEX_SHADER\n#define OUT_IN out\n");

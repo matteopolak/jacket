@@ -15,7 +15,7 @@
 // assert(info.short_name.count == 0 && info.size == 0);
 // assert(!info.had_error && !info.is_symlink && !info.is_directory && !info.descend_into_directory);
 // ```
-// Sources: [@code-70, src/main.jai:75], [@code-433, first.jai:108], [@code-302, tests/tests.jai:33]
+// Sources: [@code-70, src/main.jai:75], [@code-302, tests/tests.jai:33], [@code-260, build-asset.jai:12]
 File_Visit_Info :: struct {
     short_name: string;
     full_name: string;

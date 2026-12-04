@@ -320,7 +320,7 @@ get_xdata :: (using coff: Coff, section_index: int, offset: u64) -> success: boo
 // Returns the raw contents of section `section_index`.
 //
 // Returns an empty slice if the index is out of range or the section's data lies outside the file.
-// Sources: [@code-288, boot/main.jai:188]
+// Sources: [@code-444, jai/stuff.jai:696], [@code-288, boot/main.jai:188]
 get_section_data :: (coff: Coff, section_index: int) -> [] u8 {
     if section_index < 0 || section_index >= coff.section_headers.count return .{};
     section := coff.section_headers[section_index];

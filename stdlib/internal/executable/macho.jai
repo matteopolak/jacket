@@ -139,7 +139,7 @@ parse_macho :: (file_content: string, path := "(unspecified file)") -> success: 
 // Returns the contents of `section`, which must be one of `macho.sections`.
 //
 // Returns an empty slice if `section` is null or not in `macho`, is zero-filled, or lies outside the file.
-// Sources: [@code-288, boot/main.jai:188]
+// Sources: [@code-444, jai/stuff.jai:696], [@code-288, boot/main.jai:188]
 get_section_data :: (macho: Mach_O, section: *Section_64) -> [] u8 {
     if !section return .{};
 

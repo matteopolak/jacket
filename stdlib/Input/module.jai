@@ -43,7 +43,7 @@ events_this_frame: [..] Event;
 // Whether the application has input focus.
 input_application_has_focus := false;
 // The current state of each key and button, indexed by `Key_Code`.
-// Sources: [@code-319, src/editor/editor.jai:427], [@code-411, src/player.jai:44], [@code-113, source/main.jai:196]
+// Sources: [@code-319, src/editor/editor.jai:427], [@code-48, main.jai:100]
 input_button_states: [NUM_BUTTON_STATES] Key_Current_State;
 // How far the mouse moved horizontally since the last `update_window_events`.
 // Sources: [@code-171, main.jai:288], [@code-48, main.jai:215]

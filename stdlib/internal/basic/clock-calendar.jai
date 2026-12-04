@@ -1,5 +1,6 @@
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WASM {
     // Converts a C `timespec` to an `Apollo_Time`.
+    // Sources: [@code-444, jai/modules/Process_Info/macos.jai:230]
     timespec_to_apollo :: (ts: Clock_Native.timespec) -> Apollo_Time {
         if ts.tv_nsec < 0 || ts.tv_nsec >= 1000000000 return APOLLO_TIME_INVALID;
         duration := add_clock_words(seconds_to_apollo(ts.tv_sec), nanoseconds_to_apollo(ts.tv_nsec));

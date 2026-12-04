@@ -1,6 +1,6 @@
 // Returns a copy of the clipboard's text, allocated with `context.allocator`, or an empty string
 // when it holds none.
-// Sources: [@code-154, platform/platform_windows.jai:65], [@code-38, modules/Crater/dwm.jai:101], [@code-85, source/main.jai:1408]
+// Sources: [@code-444, jai/clipboard.jai:48], [@code-154, platform/platform_windows.jai:65], [@code-38, modules/Crater/dwm.jai:101]
 os_clipboard_get_text :: () -> string {
     pool := new_object("NSAutoreleasePool");
     if !pool return alloc_string(0);
@@ -27,7 +27,7 @@ os_clipboard_get_text :: () -> string {
 }
 
 // Replaces the clipboard's contents with `text`.
-// Sources: [@code-154, platform/platform_windows.jai:70], [@code-85, source/main.jai:1390], [@code-86, ui.jai:1238]
+// Sources: [@code-444, jai/clipboard.jai:43], [@code-154, platform/platform_windows.jai:70], [@code-85, source/main.jai:1390]
 os_clipboard_set_text :: (text: string) {
     pool := new_object("NSAutoreleasePool");
     if !pool return;

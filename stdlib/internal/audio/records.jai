@@ -112,7 +112,7 @@ Sound_Data :: struct {
 }
 
 // A sound being played. Set the public fields before `start_playing`.
-// Sources: [@code-319, src/core/audio.jai:25], [@code-202, src/core/assets.jai:138], [@code-113, source/looping_sound.jai:42]
+// Sources: [@code-319, src/core/audio.jai:25], [@code-202, src/core/assets.jai:138], [@code-391, src/win32_wgpu_platform.jai:295]
 Sound_Stream :: struct {
     user_data_u64: u64;
     user_data_pointer: *void;

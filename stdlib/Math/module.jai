@@ -223,7 +223,7 @@ S8_MIN :: Impl.S8_MIN;
 // Sources: [@code-154, imgui/imgui.jai:394], [@code-400, math/limits.jai:47], [@code-12, math-jai/math.jai:65]
 S8_MAX :: Impl.S8_MAX;
 // The largest `u8`, 255.
-// Sources: [@code-154, imgui/imgui.jai:409], [@code-152, compiler.jai:23], [@code-12, math-jai/math.jai:66]
+// Sources: [@code-444, jai/sandbox.jai:592], [@code-152, compiler.jai:23], [@code-12, math-jai/math.jai:66]
 U8_MAX :: Impl.U8_MAX;
 // The smallest `s16`, -32768.
 // Sources: [@code-265, 2015/21.jai:9], [@code-154, imgui/imgui.jai:395], [@code-400, math/limits.jai:18]
@@ -313,7 +313,7 @@ Clamp :: Impl.Clamp;
 // assert(abs(-2.5) == 2.5);
 // assert(abs(xyz(-1, 2, -3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@code-151, app/tests/crt_test.jai:65], [@code-108, src/compositor/anim.jai:26], [@code-265, 2017/03.jai:19]
+// Sources: [@code-108, src/compositor/anim.jai:26], [@code-265, 2017/03.jai:19], [@code-136, repro_full.jai:56]
 abs :: Impl.abs;
 // Returns two booleans for a `float` or `float64`: whether it is NaN, and whether it is an infinity of either sign.
 //
@@ -362,7 +362,7 @@ frac :: Impl.frac;
 // assert(fmod_cycling(-1.0, 3.0) == 2);
 // assert(fmod_cycling(5.5, 2.0) == 1.5);
 // ```
-// Sources: [@code-394, src/main.jai:130], [@code-113, source/player.jai:78], [@code-30, JaiSpritesheet/example/src/game.jai:123]
+// Sources: [@code-394, src/main.jai:130], [@code-30, JaiSpritesheet/example/src/game.jai:123], [@code-442, main.jai:127]
 fmod_cycling :: Impl.fmod_cycling;
 // Clamps to [0, 1]: `float`, `float64`, and each component of a vector. A NaN is returned as it is.
 //
@@ -465,7 +465,7 @@ atan :: Impl.atan;
 // assert(abs(atan2(cast(float64) 1, cast(float64) -1) - 3 * PI64 / 4) < 0.000001);
 // assert(abs(atan2(cast(float64) -1, cast(float64) 0) + PI64 / 2) < 0.000001);
 // ```
-// Sources: [@code-390, Algebra.jai:306], [@code-286, main.jai:180], [@code-113, source/main.jai:367]
+// Sources: [@code-390, Algebra.jai:306], [@code-286, main.jai:180], [@code-13, examples/shapes/shapes_ellipse_collision.jai:105]
 atan2 :: Impl.atan2;
 // The arc sine in radians, in [-pi/2, pi/2]. `float` and `float64`. An argument outside [-1, 1] gives NaN.
 //
@@ -473,7 +473,7 @@ atan2 :: Impl.atan2;
 // assert(abs(asin(cast(float64) 1) - PI64 / 2) < 0.000001);
 // assert(isnan(asin(cast(float64) 1.5)));
 // ```
-// Sources: [@code-38, modules/Chamber/linear-algebra/vec.jai:123], [@code-168, src/fly_camera.jai:29], [@code-5, engine/math/transform.jai:57]
+// Sources: [@code-170, source/camera.jai:46], [@code-168, src/fly_camera.jai:29], [@code-5, engine/math/transform.jai:57]
 asin :: Impl.asin;
 // The arc cosine in radians, in [0, pi]. `float` and `float64`. An argument outside [-1, 1] gives NaN.
 //
@@ -530,7 +530,7 @@ length_squared :: Impl.length_squared;
 // assert(length(xyz(0, 0, 0)) == 0);
 // assert(isinf(length(xy(FLOAT32_INFINITY, 1))));
 // ```
-// Sources: [@code-186, module.jai:545], [@code-321, src/main.jai:25], [@code-255, language.jai:604]
+// Sources: [@code-186, module.jai:545], [@code-321, src/main.jai:25], [@code-48, main.jai:403]
 length :: Impl.length;
 // The component-wise minimum of two vectors. For scalars use the `min` of the `Basic` module.
 //

@@ -1,11 +1,11 @@
 // The base of the `FormatInt`, `FormatFloat`, `FormatStruct` and `FormatArray` wrappers. `value` is what gets printed.
-// Sources: [@code-155, inlineBug.jai:3], [@code-335, examples/Jaipgvector.jai:63], [@code-433, main.jai:340]
+// Sources: [@code-155, inlineBug.jai:3], [@code-335, examples/Jaipgvector.jai:63], [@code-139, count-lines.jai:140]
 Formatter :: struct {
     value: Any;
 }
 
 // Print settings for one float. Build one with `formatFloat` and pass it to `print` or `tprint` in place of the number.
-// Sources: [@code-151, native/src/render/crt_looks.jai:299], [@code-265, 2015/2015.jai:14], [@code-22, module.jai:159]
+// Sources: [@code-265, 2015/2015.jai:14], [@code-22, module.jai:159], [@code-56, tests/analog_eq/analog_eq_test.jai:49]
 FormatFloat :: struct {
     #as using formatter: Formatter;
     width := -1;

@@ -100,7 +100,7 @@ hsv_to_argb :: (hsv: Vector3) -> Vector4 {
 // - applied: true on the frame Apply was pressed.
 // - still_dragging: true while the user is dragging in the ring or the disc.
 // - state: the picker's state.
-// Sources: [@code-207, src/ui/autoedit.jai:160]
+// Sources: [@code-444, jai/valheim-map.jai:535], [@code-207, src/ui/autoedit.jai:160]
 color_picker :: (r: Rect, input_and_output_color_rgb: *Vector3, theme: *Color_Picker_Theme = null, identifier: s64 = 0, loc := #caller_location) -> (applied: bool, still_dragging: bool, state: *Color_Picker_State) {
     if theme == null theme = *default_overall_theme.color_picker_theme;
 

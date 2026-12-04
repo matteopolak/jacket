@@ -50,7 +50,7 @@ FREE_PAGE_STAMP :: 0xdc;
 // assert(text == "1, 2");
 // reset_temporary_storage();
 // ```
-// Sources: [@code-151, native/src/render/crt_looks.jai:271], [@code-108, src/common/ini.jai:6], [@code-265, 2015/04.jai:14]
+// Sources: [@code-108, src/common/ini.jai:6], [@code-265, 2015/04.jai:14], [@code-341, parse.jai:264]
 temp :: Allocator.{ temporary_allocator_proc, null };
 // Another name for [temp].
 // Sources: [@code-379, module.jai:304], [@code-24, src/arena.jai:17], [@code-185, module.jai:8]
@@ -114,7 +114,7 @@ copy_temporary_string :: inline (s: string) -> string {
 // assert(c[0] == #char "h" && c[2] == 0);
 // reset_temporary_storage();
 // ```
-// Sources: [@code-70, first.jai:398], [@code-24, src/config.jai:53], [@code-104, modules/Qrencode/module.jai:33]
+// Sources: [@code-70, first.jai:398], [@code-444, jai/aliases.jai:95], [@code-24, src/config.jai:53]
 temp_c_string :: (s: string) -> *u8 {
     result := cast(*u8) talloc(s.count + 1);
 
@@ -134,7 +134,7 @@ temp_c_string :: (s: string) -> *u8 {
 // assert(bytes != null);
 // reset_temporary_storage();
 // ```
-// Sources: [@code-360, src/deserialize.jai:275], [@code-155, otherModules/Dynamic_Callback/dynamic_procedure_call.jai:268], [@code-56, compiler/modules/scratch.jai:52]
+// Sources: [@code-360, src/deserialize.jai:275], [@code-444, jai/stuff.jai:218], [@code-56, compiler/modules/scratch.jai:52]
 temporary_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .CAPS {
         if old_memory {
@@ -314,7 +314,7 @@ auto_release_temp :: (loc := #caller_location) #expand {
 // Frees everything in the temporary storage `_ts`: its overflow pages are released and its first
 // page is empty again. A null `_ts` does nothing. [reset_temporary_storage] with no argument does
 // this to `context.temporary_storage`.
-// Sources: [@code-252, projects/demo/src/main.jai:129], [@code-405, jai/modules/jaison/tests.jai:238], [@code-216, code_search.jai:816]
+// Sources: [@code-405, jai/modules/jaison/tests.jai:238], [@code-216, code_search.jai:816], [@code-171, main.jai:54]
 reset_temporary_storage :: (_ts: *Temporary_Storage) {
     if !_ts return;
 

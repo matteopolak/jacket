@@ -106,7 +106,7 @@ eat_spaces :: (_s: string) -> string {
 // value, ok, rest := string_to_float64("2.5e2 units");
 // assert(ok && value == 250 && rest == " units");
 // ```
-// Sources: [@code-108, src/compositor/config.jai:211], [@code-405, jai/modules/jaison/generic.jai:309], [@code-172, modules/stinky/parser.jai:828]
+// Sources: [@code-108, src/compositor/config.jai:211], [@code-405, jai/modules/jaison/generic.jai:309], [@code-443, exercises/shared/generator/json.jai:119]
 string_to_float64 :: (_s: string) -> (result: float64, success: bool, remainder: string) #no_abc {
     return parse_float_number(_s);
 }
@@ -117,7 +117,7 @@ string_to_float64 :: (_s: string) -> (result: float64, success: bool, remainder:
 // value, ok, rest := string_to_float("1.25");
 // assert(ok && value == 1.25 && rest.count == 0);
 // ```
-// Sources: [@code-151, native/src/render/crt_looks.jai:259], [@code-322, file/parse.jai:28], [@code-191, string.jai:259]
+// Sources: [@code-322, file/parse.jai:28], [@code-191, string.jai:259], [@code-180, module.jai:199]
 string_to_float :: (arg: string) -> (result: float, success: bool, remainder: string) {
     return parse_float_number(arg, float32);
 } @UseResult
@@ -128,7 +128,7 @@ string_to_float :: (arg: string) -> (result: float, success: bool, remainder: st
 // ok, value, rest := string_to_float64_new("0.5!");
 // assert(ok && value == 0.5 && rest == "!");
 // ```
-// Sources: [@code-360, src/parser.jai:146], [@code-213, src/ui/inspect.jai:511]
+// Sources: [@code-360, src/parser.jai:146], [@code-444, jai/pageview.jai:8285], [@code-213, src/ui/inspect.jai:511]
 string_to_float64_new :: (_s: string) -> (success: bool, result: float64, remainder: string) {
     value, ok, rest := string_to_float64(_s);
     return ok, value, rest;

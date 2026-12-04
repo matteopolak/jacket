@@ -24,7 +24,7 @@ byte_swap :: Impl.byte_swap;
 // byte_swap_in_place(*value);
 // assert(value == 0xDDCCBBAA);
 // ```
-// Sources: [@code-386, plugins/qoi.jai:30], [@code-111, modules/GUID_Partition_Table.jai:284]
+// Sources: [@code-448, ply.jai:246], [@code-444, jai/modules/Msgpack.jai:217], [@code-386, plugins/qoi.jai:30]
 byte_swap_in_place :: Impl.byte_swap_in_place;
 // The 1-based position of the lowest set bit of `input`: 1 for bit 0, 4 for bit 3. Returns 0 when no bit is set.
 //
@@ -50,7 +50,7 @@ bit_scan_forward :: Impl.bit_scan_forward;
 // assert(bit_scan_reverse(cast(s16) -1) == 16);
 // assert(bit_scan_reverse(cast(u32) 0) == 0);
 // ```
-// Sources: [@code-265, 2016/19.jai:7], [@code-430, modules/File_Async/thread_pool.jai:576], [@code-8, modules/File_Async/thread_pool.jai:576]
+// Sources: [@code-265, 2016/19.jai:7], [@code-155, oldModules/File_Async/thread_pool.jai:548], [@code-110, src/containers/xar.jai:271]
 bit_scan_reverse :: Impl.bit_scan_reverse;
 // The number of bits set in `value`, counting only its `size_of(T)` bytes.
 //
@@ -60,7 +60,7 @@ bit_scan_reverse :: Impl.bit_scan_reverse;
 // assert(popcount(cast(s8) -1) == 8);
 // assert(popcount(cast(u64) 0xFFFF_FFFF_FFFF_FFFF) == 64);
 // ```
-// Sources: [@code-265, 2015/24.jai:49], [@code-430, modules/File_Async/thread_pool.jai:584], [@code-8, modules/File_Async/thread_pool.jai:584]
+// Sources: [@code-265, 2015/24.jai:49], [@code-155, oldModules/File_Async/thread_pool.jai:556], [@code-110, src/voxel/voxel_volume.jai:112]
 popcount :: Impl.popcount;
 
 #scope_file

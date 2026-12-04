@@ -8,7 +8,7 @@
 // Messages
 
 // What the compiler tells a metaprogram. `kind` says which of the `Message_*` records below it is.
-// Sources: [@code-70, first.jai:293], [@code-252, template/build.jai:53], [@code-140, build.jai:465]
+// Sources: [@code-70, first.jai:293], [@code-140, build.jai:465], [@code-302, tests/tests.jai:67]
 Message :: struct {
     kind: Kind;
     workspace: Workspace;
@@ -28,7 +28,7 @@ Message :: struct {
 }
 
 // A source file was loaded.
-// Sources: [@code-168, build.jai:220], [@code-176, examples/30/30.5_compiler_intercept.jai:32], [@code-169, build.jai:213]
+// Sources: [@code-168, build.jai:220], [@code-176, examples/30/30.5_compiler_intercept.jai:32], [@code-190, module.jai:47]
 Message_File :: struct {
     using #as base: Message;
     fully_pathed_filename: string;
@@ -39,7 +39,7 @@ Message_File :: struct {
 }
 
 // A module was imported.
-// Sources: [@code-176, examples/30/30.5_compiler_intercept.jai:36], [@code-122, server/src/modules/AST_Database.jai:224], [@code-12, meta/module.jai:96]
+// Sources: [@code-176, examples/30/30.5_compiler_intercept.jai:36], [@code-449, modules/unotest.jai:340], [@code-450, unotest.jai:383]
 Message_Import :: struct {
     using #as base: Message;
     module_name: string;
@@ -127,7 +127,7 @@ Message_Debug_Dump :: struct {
 }
 
 // The last message of a workspace.
-// Sources: [@code-70, first.jai:295], [@code-252, template/build.jai:54], [@code-432, build.jai:18]
+// Sources: [@code-70, first.jai:295], [@code-344, build.jai:133], [@code-71, first.jai:207]
 Message_Complete :: struct {
     using #as base: Message;
     error_code: enum u8 {
@@ -233,7 +233,7 @@ Get_Root_Type_Status :: enum u32 {
 }
 
 // What to leave out of the `TYPECHECKED` messages, and which reports to send. Pass it to `compiler_begin_intercept`.
-// Sources: [@code-168, build.jai:154], [@code-371, build.jai:55], [@code-169, build.jai:111]
+// Sources: [@code-168, build.jai:154], [@code-371, build.jai:55], [@code-422, day1/first.jai:90]
 Intercept_Flags :: enum_flags u32 {
     // Keep only declarations, headers, bodies and structs that have a note.
     SKIP_EXPRESSIONS_WITHOUT_NOTES :: 0x1;
@@ -257,7 +257,7 @@ Type_Info_Flags :: enum_flags u32 {
 }
 
 // The compiler's version, as `compiler_get_version_info` reports it.
-// Sources: [@code-128, build.jai:1], [@code-314, build/build.jai:309], [@code-12, meta/module.jai:162]
+// Sources: [@code-314, build/build.jai:309], [@code-452, module.jai:533], [@code-12, meta/module.jai:162]
 Version_Info :: struct {
     major: s32;
     minor: s32;
@@ -265,7 +265,7 @@ Version_Info :: struct {
 }
 
 // A preset of settings for `set_optimization`.
-// Sources: [@code-70, first.jai:257], [@code-252, template/build.jai:41], [@code-433, first.jai:12]
+// Sources: [@code-70, first.jai:257], [@code-302, first.jai:61], [@code-344, build.jai:102]
 Optimization_Type :: enum u32 {
     DEBUG :: 0;
     VERY_DEBUG :: 1;
@@ -339,7 +339,7 @@ Runtime_Info :: struct {
 //
 // The settings under `Commonly_Propagated` are the ones `copy_commonly_propagated_fields` copies from one options value to
 // another.
-// Sources: [@code-70, first.jai:14], [@code-341, first.jai:5], [@code-252, template/build.jai:24]
+// Sources: [@code-70, first.jai:14], [@code-341, first.jai:5], [@code-140, build.jai:321]
 Build_Options :: struct {
     output_type: Output_Type = .EXECUTABLE;
     output_executable_name: string;
@@ -457,7 +457,7 @@ Output_Type :: enum u32 {
 }
 
 // Settings of the LLVM backend, found at `Build_Options.llvm_options`.
-// Sources: [@code-176, examples/30/30.10_generate_llvm_bitcode.jai:14], [@code-126, first.jai:31], [@code-387, first.jai:20]
+// Sources: [@code-176, examples/30/30.10_generate_llvm_bitcode.jai:14], [@code-126, first.jai:31], [@code-95, module.jai:20]
 LLVM_Options :: struct {
     bitcode_optimization_setting: Llvm_Bitcode_Optimization_Setting = .O0;
     machine_code_optimization_setting: Llvm_Machine_Code_Optimization_Setting = .NONE;
@@ -517,7 +517,7 @@ X64_Options :: struct {
 }
 
 // The options `set_build_options_dc` can change while a build runs.
-// Sources: [@code-70, first.jai:39], [@code-341, first.jai:26], [@code-252, template/build.jai:22]
+// Sources: [@code-70, first.jai:39], [@code-341, first.jai:26], [@code-140, build.jai:324]
 Build_Options_During_Compile :: struct {
     write_added_strings: bool;
     append_executable_filename_extension: bool;
@@ -534,7 +534,7 @@ Build_Options_During_Compile :: struct {
 
 // A piece of a metaprogram that watches a build. The default metaprogram creates the plugins named by `+Name` arguments,
 // calls their hooks and passes them every message. A plugin type starts with `using base: Metaprogram_Plugin`.
-// Sources: [@code-168, build.jai:145], [@code-371, build.jai:43], [@code-169, build.jai:103]
+// Sources: [@code-168, build.jai:145], [@code-371, build.jai:43], [@code-422, day1/first.jai:14]
 Metaprogram_Plugin :: struct {
     // The workspace the plugin watches.
     workspace: Workspace;
@@ -591,7 +591,7 @@ Operator_Type :: enum u32 {
 }
 
 // The first part of every syntax node. Cast a `*Code_Node` to the struct that `kind` names.
-// Sources: [@code-18, ApilaSpirv.jai:1232], [@code-302, tests/tests.jai:82], [@code-339, run.jai:115]
+// Sources: [@code-302, tests/tests.jai:82], [@code-339, run.jai:115], [@code-414, system.jai:198]
 Code_Node :: struct {
     kind: Kind;
     // The file the node was read from.
@@ -995,7 +995,7 @@ Code_Push_Context :: struct {
 }
 
 // A name declaration or an `a: T = value` declaration, as a variable, a constant or a parameter.
-// Sources: [@code-18, ApilaSpirv.jai:810], [@code-414, system.jai:206], [@code-291, module.jai:94]
+// Sources: [@code-414, system.jai:206], [@code-291, module.jai:94], [@code-190, module.jai:26]
 Code_Declaration :: struct {
     using #as base: Code_Node;
     name: string;
@@ -1083,7 +1083,7 @@ Code_Type_Instantiation :: struct {
 }
 
 // A procedure's signature. `body_or_null` is null for a declaration without a body.
-// Sources: [@code-18, ApilaSpirv.jai:806], [@code-302, tests/tests.jai:83], [@code-168, build.jai:27]
+// Sources: [@code-302, tests/tests.jai:83], [@code-168, build.jai:27], [@code-339, run.jai:116]
 Code_Procedure_Header :: struct {
     using #as base: Code_Node;
     name: string;

@@ -11,7 +11,7 @@
 // assert(path_filename("dir/name.ext") == "name.ext");
 // assert(path_filename("dir/") == "");
 // ```
-// Sources: [@code-252, template/build.jai:17], [@code-302, tests/tests.jai:81], [@code-260, src/engine/asset_baker.jai:16]
+// Sources: [@code-302, tests/tests.jai:81], [@code-260, src/engine/asset_baker.jai:16], [@code-344, build.jai:326]
 path_filename :: (path: string) -> string {
     i := scan_last_any(path, "/\\");
     return slice(path, i + 1, path.count);
@@ -57,7 +57,7 @@ path_extension :: (path: string) -> (extension: string, found_extension: bool) {
 // assert(path_strip_extension("dir/name.ext") == "dir/name");
 // assert(path_strip_extension("dir.d/name") == "dir.d/name");
 // ```
-// Sources: [@code-260, src/engine/asset_baker.jai:16], [@code-271, build.jai:153], [@code-13, src/lib_builder.jai:174]
+// Sources: [@code-260, src/engine/asset_baker.jai:16], [@code-444, jai/aliases.jai:41], [@code-271, build.jai:153]
 path_strip_extension :: (path: string) -> string {
     file := path_filename(path);
     dot := scan_last(file, cast(u8) 46);
@@ -157,7 +157,7 @@ path_ensure_extension :: (path: string, extension: string) -> string {
 // ```
 //
 // - separator: goes between the components; the platform's by default.
-// Sources: [@code-260, build-asset.jai:7], [@code-168, build.jai:15], [@code-5, engine/ui/asset_browser.jai:427]
+// Sources: [@code-260, build-asset.jai:7], [@code-443, exercises/shared/generator/canonical_data.jai:23], [@code-168, build.jai:15]
 path_join :: (components: ..string, separator: u8 = PATH_SEPARATOR) -> string {
     builder: String_Builder;
 

@@ -126,7 +126,7 @@ Enum_Type_Flags :: enum_flags u16 {
 }
 
 // An enum type. `names[i]` has the value `values[i]`.
-// Sources: [@code-335, module.jai:485], [@code-263, day02/part1.jai:22], [@code-405, jai/modules/jaison/typed.jai:189]
+// Sources: [@code-335, module.jai:485], [@code-405, jai/modules/jaison/typed.jai:189], [@code-370, wrapper.jai:554]
 Type_Info_Enum :: struct {
     using #as info: Type_Info;
     name: string;
@@ -164,7 +164,7 @@ Struct_Status_Flags :: enum_flags u32 {
 }
 
 // A struct or union type. `members` holds the fields and the constants declared in the body, in declaration order.
-// Sources: [@code-151, native/src/render/crt_looks.jai:204], [@code-101, stb_c_lexer/macos.jai:130], [@code-335, module.jai:236]
+// Sources: [@code-101, stb_c_lexer/macos.jai:130], [@code-335, module.jai:236], [@code-272, code/archive/jai_alignment_bug_report/main.jai:11]
 Type_Info_Struct :: struct {
     using #as info: Type_Info;
     name: string;
@@ -193,7 +193,7 @@ Type_Info_Struct :: struct {
 }
 
 // One field, or one constant, of a struct.
-// Sources: [@code-151, native/src/render/crt_looks.jai:204], [@code-101, stb_c_lexer/macos.jai:131], [@code-335, module.jai:229]
+// Sources: [@code-101, stb_c_lexer/macos.jai:131], [@code-335, module.jai:229], [@code-405, jai/modules/jaison/module.jai:71]
 Type_Info_Struct_Member :: struct {
     name: string;
     type: *Type_Info;

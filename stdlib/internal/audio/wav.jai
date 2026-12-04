@@ -18,7 +18,7 @@ Wave_Extra_Info :: struct {
 }
 
 // `Waveformatex.wFormatTag` value for uncompressed PCM data, which `get_wav_header` accepts.
-// Sources: [@code-29, platform_thegame.jai:1033], [@code-176, examples/33/33.10_play_sound.jai:52], [@code-46, terraria_clone.jai:193]
+// Sources: [@code-176, examples/33/33.10_play_sound.jai:52], [@code-46, terraria_clone.jai:193], [@code-78, src/audio.jai:112]
 WAVE_FORMAT_PCM :: 0x0001;
 
 // `Waveformatex.wFormatTag` value for IMA/DVI ADPCM data, which `get_wav_header` accepts.

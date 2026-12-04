@@ -19,7 +19,7 @@
 // old := atomic_swap(*x, 2);
 // assert(old == 1 && x == 2);
 // ```
-// Sources: [@code-149, module.jai:197], [@code-430, modules/File_Async/thread_pool.jai:444], [@code-8, modules/File_Async/thread_pool.jai:444]
+// Sources: [@code-149, module.jai:197], [@code-155, oldModules/File_Async/thread_pool.jai:416], [@code-402, src/thread_worker.jai:7]
 atomic_swap :: atomic_exchange;
 
 // Returns the value at `pointer`.
@@ -28,7 +28,7 @@ atomic_swap :: atomic_exchange;
 // x := 7;
 // assert(atomic_read(*x) == 7);
 // ```
-// Sources: [@code-430, modules/File_Async/thread_pool.jai:301], [@code-8, modules/File_Async/thread_pool.jai:301], [@code-144, modules/File_Async/thread_pool.jai:301]
+// Sources: [@code-155, oldModules/File_Async/thread_pool.jai:278], [@code-1, modules/IO/io_uring.jai:110], [@code-36, pool.jai:87]
 atomic_read :: atomic_load;
 
 // Stores `value` at `pointer`.

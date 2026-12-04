@@ -27,7 +27,7 @@ texture_load_from_bitmap :: (using texture: *Texture, bitmap: *Bitmap) -> bool {
 // texture: Texture;
 // if !texture_load_from_file(*texture, "sprite.png", srgb = true, build_mipmaps = true) return;
 // ```
-// Sources: [@code-171, main.jai:176], [@code-411, src/player.jai:11], [@code-394, src/main.jai:45]
+// Sources: [@code-171, main.jai:176], [@code-394, src/main.jai:45], [@code-240, source/main.jai:86]
 texture_load_from_file :: (map: *Texture, filename: string, srgb := false, build_mipmaps := false) -> bool {
     bitmap: Bitmap;
     if !bitmap_load(*bitmap, filename) return false;
@@ -220,7 +220,7 @@ backend_update_texture :: (texture: *Texture, bitmap: *Bitmap) {
 // set_render_target(window);
 // // now draw `target` like any texture
 // ```
-// Sources: [@code-113, source/main.jai:97], [@code-107, examples/render_to_texture.jai:32], [@code-219, examples/render_to_texture.jai:32]
+// Sources: [@code-107, examples/render_to_texture.jai:32], [@code-219, examples/render_to_texture.jai:32], [@code-375, src/render.jai:81]
 texture_create_render_target :: (width: s32, height: s32, format: Texture_Format, flags: Texture_Flags = 0) -> Texture {
     result: Texture;
     result.width = width;

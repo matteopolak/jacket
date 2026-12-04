@@ -53,7 +53,7 @@ init_bit_array :: Impl.init_bit_array;
 // assert(bits.count == 200 && !bits[199]);
 // deinit(*bits);
 // ```
-// Sources: [@code-265, 2015/18.jai:3], [@code-400, mesh/convex.jai:27], [@code-94, tests/yojimbo_tests.jai:475]
+// Sources: [@code-265, 2015/18.jai:3], [@code-400, mesh/convex.jai:27], [@code-443, exercises/practice/sieve/.meta/example.jai:4]
 make_bit_array :: Impl.make_bit_array;
 // Frees the words and leaves the array empty (`count` is zero). It can be set up again with `init_bit_array`.
 //
@@ -126,6 +126,7 @@ clear_all_bits :: Impl.clear_all_bits;
 // for bits assert(it);
 // deinit(*bits);
 // ```
+// Sources: [@code-443, exercises/practice/sieve/.meta/example.jai:5]
 set_all_bits :: Impl.set_all_bits;
 // Flips every bit, including the padding bits of the last word.
 //

@@ -81,14 +81,14 @@ split_from_right_by_any :: Impl.split_from_right_by_any;
 // defer array_free(parts);
 // assert(parts.count == 4 && parts[0] == "" && parts[1] == "a" && parts[3] == "");
 // ```
-// Sources: [@code-151, native/src/render/crt_looks.jai:271], [@code-108, src/common/ini.jai:6], [@code-265, 2015/05.jai:2]
+// Sources: [@code-108, src/common/ini.jai:6], [@code-265, 2015/05.jai:2], [@code-100, day1_sol1.jai:20]
 split :: Impl.split;
 // The strings one after another, with `separator` between them.
 //
 // ```jai
 // assert(join("a", "b", "c", separator = "-") == "a-b-c");
 // ```
-// Sources: [@code-151, native/src/render/crt_looks.jai:294], [@code-108, src/compositor/config.jai:192], [@code-9, main.jai:205]
+// Sources: [@code-108, src/compositor/config.jai:192], [@code-443, exercises/shared/generator/tests.jai:16], [@code-9, main.jai:205]
 join :: Impl.join;
 replace :: Impl.replace;
 wildcard_match :: Impl.wildcard_match;

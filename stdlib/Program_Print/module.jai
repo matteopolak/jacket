@@ -63,7 +63,7 @@ print_expression :: (builder: *Basic.String_Builder, expression: *C.Code_Node, s
 // decl.expression = Compiler.make_integer_literal(42);
 // assert(print_declaration(*decl) == "answer:: 42");
 // ```
-// Sources: [@code-255, tools/generate_module_docs.jai:609], [@code-213, modules/JDLL/module.jai:216]
+// Sources: [@code-213, modules/JDLL/module.jai:216]
 print_declaration :: (decl: *C.Code_Declaration) -> string {
     builder: Basic.String_Builder;
 
@@ -84,7 +84,7 @@ print_declaration :: (decl: *C.Code_Declaration) -> string {
 // Writes `decl` to `builder`. Returns false if it cannot be printed.
 //
 // `print_using` includes a `using` prefix, `compound` is the multi-name declaration this one belongs to, and `print_type` includes the type.
-// Sources: [@code-255, tools/generate_module_docs.jai:609], [@code-213, modules/JDLL/module.jai:216]
+// Sources: [@code-213, modules/JDLL/module.jai:216]
 print_declaration :: (builder: *Basic.String_Builder, decl: *C.Code_Declaration, print_using := true, compound: *C.Code_Compound_Declaration = null, print_type := true) -> bool {
     return Impl.declaration(builder, decl, print_using, compound, print_type, print_procedure_bodies, 0);
 }

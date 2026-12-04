@@ -36,7 +36,7 @@ CAPS_VERSION_STRING :: "modules/Flat_Pool";
 // reset(*pool);
 // assert(get(*pool, size_of(int)) == first); // the same memory comes back
 // ```
-// Sources: [@code-108, src/compositor/config.jai:239], [@code-433, main.jai:144], [@code-353, examples/04-memory-allocation.jai:77]
+// Sources: [@code-108, src/compositor/config.jai:239], [@code-353, examples/04-memory-allocation.jai:77], [@code-388, asset_builder.jai:1229]
 Flat_Pool :: struct {
     alignment: s32 = 8;
     current_point: *u8;
@@ -55,7 +55,7 @@ Flat_Pool :: struct {
     // defer fini(*pool);
     // assert(get(*pool, 16) != null);
     // ```
-    // Sources: [@code-29, thegame_shared_library.jai:4430], [@code-137, module.jai:154], [@code-435, main.jai:248]
+    // Sources: [@code-448, ply.jai:450], [@code-29, thegame_shared_library.jai:4430], [@code-137, module.jai:154]
     init :: (using pool: *Flat_Pool, reserve := DEFAULT_VIRTUAL_MEMORY_RESERVE) {
         assert(memory_base == null, "flat pool must be finalized before initialization");
         assert(reserve > 0, "flat-pool reservation must be positive");
@@ -150,7 +150,7 @@ Flat_Pool :: struct {
     } @ResetsElements
 
     // Gives the pool's whole address range back to the system.
-    // Sources: [@code-433, main.jai:146], [@code-85, source/command_system.jai:274], [@code-86, ui.jai:976]
+    // Sources: [@code-448, ply.jai:618], [@code-85, source/command_system.jai:274], [@code-86, ui.jai:976]
     fini :: (using pool: *Flat_Pool) {
         if !memory_base return;
 
@@ -181,7 +181,7 @@ Flat_Pool :: struct {
     // numbers := NewArray(4, int);
     // assert(numbers.count == 4);
     // ```
-    // Sources: [@code-108, src/compositor/config.jai:248], [@code-433, main.jai:145], [@code-353, examples/04-memory-allocation.jai:79]
+    // Sources: [@code-108, src/compositor/config.jai:248], [@code-353, examples/04-memory-allocation.jai:79], [@code-388, asset_builder.jai:1237]
     flat_pool_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
         if mode == .CAPS {
             if old_memory {

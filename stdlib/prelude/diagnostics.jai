@@ -1,6 +1,6 @@
 // A point in a source file, as `#location` and `#caller_location` give it. Lines and characters
 // count from 1.
-// Sources: [@code-151, app/tests/crt_test.jai:18], [@code-108, tests/run.jai:18], [@code-353, tests/test.jai:1365]
+// Sources: [@code-108, tests/run.jai:18], [@code-353, tests/test.jai:1365], [@code-131, tests.jai:88]
 Source_Code_Location :: struct {
     fully_pathed_filename: string;
     line_number: s64;
@@ -30,7 +30,7 @@ Stack_Trace_Procedure_Info :: struct {
 
 // One call on the stack, newest first: `context.stack_trace` is the innermost call and `next` is
 // its caller. Null in builds without stack traces.
-// Sources: [@code-339, module.jai:34], [@code-255, language.jai:442], [@code-176, examples/25/25.2_stack_trace.jai:3]
+// Sources: [@code-339, module.jai:34], [@code-176, examples/25/25.2_stack_trace.jai:3], [@code-271, src/modules/Runtime_Support.jai:339]
 Stack_Trace_Node :: struct {
     next: *Stack_Trace_Node;
     info: *Stack_Trace_Procedure_Info;

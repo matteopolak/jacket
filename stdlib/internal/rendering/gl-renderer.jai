@@ -155,7 +155,7 @@ update_window :: (window: Window_Type) {
 }
 
 // The size of the window's drawing area in window units.
-// Sources: [@code-171, main.jai:301], [@code-411, src/main.jai:40], [@code-394, src/main.jai:35]
+// Sources: [@code-171, main.jai:301], [@code-394, src/main.jai:35], [@code-81, hashlife_ui.jai:183]
 get_render_dimensions :: (window: Window_Type) -> (width: s32, height: s32) {
     _, _, width, height, ok := Windows_API.get_dimensions(window, false);
     assert(ok, "native render dimension query failed");
@@ -332,13 +332,13 @@ immediate_reset :: () {
 }
 
 // Starts a new batch. It does the same as `immediate_reset`.
-// Sources: [@code-171, main.jai:61], [@code-411, src/player.jai:34], [@code-394, src/main.jai:186]
+// Sources: [@code-171, main.jai:61], [@code-394, src/main.jai:186], [@code-176, examples/33/33.15_drawing_texture.jai:66]
 immediate_begin :: () {
     immediate_reset();
 }
 
 // Draws the batch now. Switching shader or texture, `swap_buffers` and a full batch do this on their own.
-// Sources: [@code-171, main.jai:169], [@code-319, src/core/graphics.jai:27], [@code-411, src/player.jai:35]
+// Sources: [@code-171, main.jai:169], [@code-319, src/core/graphics.jai:27], [@code-394, src/main.jai:192]
 immediate_flush :: () {
     if immediate_state.num_vertices == 0 return;
     backend_draw_immediate_vertices(immediate_state.num_vertices);
@@ -346,7 +346,7 @@ immediate_flush :: () {
 }
 
 // Selects the shader for the next corners, drawing the batch first if the shader changes.
-// Sources: [@code-113, source/main.jai:266], [@code-425, src/renderer_simp.jai:212], [@code-78, src/game.jai:308]
+// Sources: [@code-425, src/renderer_simp.jai:212], [@code-113, source/main.jai:266], [@code-78, src/game.jai:308]
 immediate_set_shader :: (s: *Shader) {
     if immediate_state.current_shader == s return;
     immediate_flush();
@@ -395,7 +395,7 @@ immediate_vertex :: (position: Vector3, color_scale: Vector4, uv: Vector2 = .{},
 // current coordinate system.
 //
 // Does not send it to the shader; see [set_projection].
-// Sources: [@code-411, src/main.jai:104], [@code-202, src/gfx/render.jai:22], [@code-58, gameoflife.jai:157]
+// Sources: [@code-202, src/gfx/render.jai:22], [@code-58, gameoflife.jai:157], [@code-447, main.jai:101]
 immediate_set_2d_projection :: (render_target_width: s32, render_target_height: s32) {
     assert(render_target_width > 0 && render_target_height > 0);
     projection = .{};
@@ -413,7 +413,7 @@ immediate_set_2d_projection :: (render_target_width: s32, render_target_height: 
 }
 
 // Sends the current projection to the current shader.
-// Sources: [@code-113, source/main.jai:267], [@code-425, src/renderer_simp.jai:213], [@code-78, src/game.jai:315]
+// Sources: [@code-425, src/renderer_simp.jai:213], [@code-113, source/main.jai:267], [@code-78, src/game.jai:315]
 set_projection :: () {
     assert(immediate_state.current_shader != null);
     set_parameter(immediate_state.current_shader, "transform", projection);
@@ -437,7 +437,7 @@ set_shader_for_color :: (enable_blend := false) {
 }
 
 // Draws the following triangles with the text shader, which colours glyph coverage from the texture.
-// Sources: [@code-202, src/gfx/render.jai:307], [@code-113, source/main.jai:273], [@code-429, examples/01_loading_a_binary/main.jai:140]
+// Sources: [@code-202, src/gfx/render.jai:307], [@code-429, examples/01_loading_a_binary/main.jai:140], [@code-29, thegame_renderer.jai:430]
 set_shader_for_text :: () {
     ensure_renderer();
     immediate_set_shader(*shader_text);
@@ -454,7 +454,7 @@ set_shader_for_text :: () {
 // set_shader_for_images(*texture);
 // immediate_quad(.{ 10, 10 }, .{ 138, 10 }, .{ 138, 138 }, .{ 10, 138 });
 // ```
-// Sources: [@code-171, main.jai:66], [@code-319, src/core/graphics.jai:17], [@code-411, src/player.jai:31]
+// Sources: [@code-171, main.jai:66], [@code-319, src/core/graphics.jai:17], [@code-394, src/main.jai:185]
 set_shader_for_images :: (texture: *Texture) {
     ensure_renderer();
     immediate_set_texture(texture);
@@ -512,7 +512,7 @@ backend_draw_immediate_vertices :: (num_vertices: int) {
 // font := load_font("", "Roboto-Regular.ttf", 24);
 // width := draw_text(font, 20, 40, "Score: 120", .{ 1, 1, 0, 1 });
 // ```
-// Sources: [@code-319, src/core/fonts.jai:21], [@code-113, source/jumpscare.jai:48], [@code-48, renderer.jai:106]
+// Sources: [@code-319, src/core/fonts.jai:21], [@code-48, renderer.jai:106], [@code-429, examples/01_loading_a_binary/main.jai:141]
 draw_text :: (font: *Dynamic_Font, x: s64, y: s64, text: string, color := Vector4.{ 1, 1, 1, 1 }, effects: Font_Effects = 0) -> width: s64 {
     width := prepare_text(font, text, effects);
     draw_prepared_text(font, x, y, color, effects);

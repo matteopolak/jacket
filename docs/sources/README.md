@@ -19,6 +19,7 @@ Each `[@key, location]` is a key from this folder and a place inside that source
 ## How citations are made
 
 1. `jaic -check -emit_references` lists the library declarations a project uses, as the compiler resolved them. `tools/corpus/stdlib_references.py` runs it over the corpus and the reference repositories inside the sandbox ([upstream corpus](../tools/upstream-corpus.md#standard-library-references)). Projects that do not check are covered by the text audit.
+   A repository marked `text-only` in `inventory/high-risk-review.tsv` of the sources folder (its static scan found build or generator code that would matter only if run) is never checked: the text audit reads its `.jai` files as text. A repository marked `excluded` there (it copies modules that ship with another compiler, or looks non-public) is kept out of `repos/github` and cited nowhere. Compiler output folders named `.build` are skipped.
 2. `tools/sources/catalogue.py` merges both: compiler-resolved uses first, the text audit for the rest. Repositories that vendor standard-library modules are left out. It writes `keys.json`, `code.md` and `citations.json` (the chosen citations per declaration).
 3. `tools/sources/write_sources.py` copies `citations.json` into the doc comments. Run twice, it changes nothing. It edits only `Sources:` lines and leaves a declaration without a doc comment alone.
 

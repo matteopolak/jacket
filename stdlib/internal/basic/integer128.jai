@@ -86,6 +86,7 @@ multiply_64bits_with_overflow :: (a: u64, b: u64) -> (high: u64, low: u64) #no_a
 // x := to_u128(cast(u64) 7);
 // assert(x.low == 7 && x.high == 0);
 // ```
+// Sources: [@code-444, jai/pageview.jai:8950]
 to_u128 :: (a: $T) -> U128 #modify {
     return T == u8 || T == u16 || T == u32 || T == u64, "to_u128 requires a built-in unsigned integer type";
 } {

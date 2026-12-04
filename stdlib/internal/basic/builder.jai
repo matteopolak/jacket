@@ -36,7 +36,7 @@ get_base_buffer :: inline (using builder: *String_Builder) -> *String_Builder.Bu
 }
 
 // The buffer `builder` appends to now, the last of its chain. Prepares the builder first if needed.
-// Sources: [@code-299, Strings/Strings.jai:1885], [@code-314, source/common/debug.jai:495], [@code-247, main.jai:619]
+// Sources: [@code-299, Strings/Strings.jai:1885], [@code-449, modules/unotest.jai:571], [@code-450, unotest.jai:614]
 get_current_buffer :: inline (using builder: *String_Builder) -> *String_Builder.Buffer {
     if !initialized init_string_builder(builder);
     return current_buffer;
@@ -66,7 +66,7 @@ get_buffer_data :: inline (using buffer: *String_Builder.Buffer) -> *u8 {
 // append(*builder, "ready");
 // assert(builder_string_length(*builder) == 5);
 // ```
-// Sources: [@code-216, code_search.jai:519], [@code-414, world.jai:203], [@code-264, 002-more-mov/decoder.jai:33]
+// Sources: [@code-216, code_search.jai:519], [@code-443, exercises/shared/generator/formatting.jai:3], [@code-414, world.jai:203]
 init_string_builder :: (using builder: *String_Builder, buffer_size := -1) {
     if initialized return;
     if !allocator.proc allocator = context.allocator;
@@ -114,7 +114,7 @@ ensure_contiguous_space :: (using builder: *String_Builder, bytes: s64) -> point
 // defer free(text);
 // assert(text == "hi");
 // ```
-// Sources: [@code-330, module.jai:862], [@code-336, module.jai:49], [@code-64, modules/Web/async.jai:122]
+// Sources: [@code-444, jai/clipboard.jai:60], [@code-330, module.jai:862], [@code-336, module.jai:49]
 ensure_contiguous_space_and_return_available_range :: (using builder: *String_Builder, minimum_bytes := 1) -> [] u8 {
     memory := ensure_contiguous_space(builder, minimum_bytes);
     if !memory return .{};
@@ -129,6 +129,7 @@ ensure_contiguous_space_and_return_available_range :: (using builder: *String_Bu
 // Adds a new buffer to the end of `builder`, of its buffer size, and makes it current. Returns
 // `false`, and marks the builder failed, when the allocator returns null. `append` calls this
 // itself; call it only when writing into buffers by hand.
+// Sources: [@code-444, jai/modules/My_File.jai:25]
 expand :: (using builder: *String_Builder) -> bool {
     if !initialized init_string_builder(builder);
     return grow_builder(builder, 1);
@@ -192,7 +193,7 @@ append_and_steal_buffers :: (builder: *String_Builder, steal_from: *String_Build
 
 // Counts the first `bytes` of the space from `ensure_contiguous_space` as written. `bytes` must not be more than the space
 // that was ensured.
-// Sources: [@code-330, module.jai:872], [@code-336, module.jai:70], [@code-64, modules/Web/async.jai:124]
+// Sources: [@code-444, jai/clipboard.jai:62], [@code-330, module.jai:872], [@code-336, module.jai:70]
 advance_through_ensured_space :: (using builder: *String_Builder, bytes: s64) {
     assert(initialized && bytes >= 0 && bytes <= current_buffer.allocated - current_buffer.count);
 
@@ -358,7 +359,7 @@ free_buffers :: (using builder: *String_Builder) {
 // defer free(text);
 // assert(text == "new");
 // ```
-// Sources: [@code-108, src/compositor/config.jai:244], [@code-433, main.jai:173], [@code-104, modules/Qrencode/module.jai:107]
+// Sources: [@code-108, src/compositor/config.jai:244], [@code-104, modules/Qrencode/module.jai:107], [@code-388, asset_builder.jai:1245]
 reset :: (using builder: *String_Builder) {
     #if ENABLE_ASSERT {
         // Space ensured in the inline buffer survives a reset, so code that ensures space, takes

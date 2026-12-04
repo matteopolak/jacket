@@ -65,7 +65,7 @@ maybe_grow :: inline (array: *Resizable_Array, element_size: s64) {
 // assert(values.count == 4 && values[0] == 10 && values[3] == 40);
 // array_free(values);
 // ```
-// Sources: [@code-151, native/src/render/crt_looks.jai:291], [@code-70, src/protocol.jai:83], [@code-108, src/compositor/config.jai:74]
+// Sources: [@code-70, src/protocol.jai:83], [@code-108, src/compositor/config.jai:74], [@code-265, 2015/07.jai:88]
 array_add :: (array: *[..] $T) -> *T {
     maybe_grow(cast(*Resizable_Array) array, size_of(T));
     result := array.data + array.count;
@@ -84,7 +84,7 @@ array_add :: (array: *[..] $T) -> *T {
 // assert(values.count == 1 && values[0] == 5);
 // array_free(values);
 // ```
-// Sources: [@code-151, native/src/render/crt_looks.jai:291], [@code-70, src/protocol.jai:83], [@code-108, src/compositor/config.jai:74]
+// Sources: [@code-70, src/protocol.jai:83], [@code-108, src/compositor/config.jai:74], [@code-265, 2015/07.jai:88]
 array_add :: (array: *[..] $T, item: T) #no_abc {
     maybe_grow(cast(*Resizable_Array) array, size_of(T));
     array.data[array.count] = item;
@@ -99,7 +99,7 @@ array_add :: (array: *[..] $T, item: T) #no_abc {
 // assert(values.count == 3 && values[2] == 3);
 // array_free(values);
 // ```
-// Sources: [@code-151, native/src/render/crt_looks.jai:291], [@code-70, src/protocol.jai:83], [@code-108, src/compositor/config.jai:74]
+// Sources: [@code-70, src/protocol.jai:83], [@code-108, src/compositor/config.jai:74], [@code-265, 2015/07.jai:88]
 array_add :: (array: *[..] $T, to_append: ..T) {
     if to_append.count == 0 return;
 
@@ -147,7 +147,7 @@ array_add :: (array: *[..] $T, to_append: ..T) {
 // ```
 //
 // - compare: decides whether two elements are equal. `==` when not given.
-// Sources: [@code-265, 2015/09.jai:41], [@code-252, template/build.jai:25], [@code-140, build.jai:340]
+// Sources: [@code-265, 2015/09.jai:41], [@code-140, build.jai:340], [@code-216, code_search.jai:656]
 array_find :: (array: [] $T, item: T, $compare: (T, T) -> bool = null) -> bool, s64 {
     // A long array of integers, enums or pointers is searched a vector at a time.
     #if !compare && ArrayScan.is_scannable(T) {
@@ -212,7 +212,7 @@ array_add_if_unique :: (array: *[..] $T, item: T, $compare: (T, T) -> bool = nul
 // assert(values[1] == 20);
 // assert(array_view(values, 9).count == 0);
 // ```
-// Sources: [@code-341, parse.jai:336], [@code-186, triangle_bounding_volume_hierarchy.jai:74], [@code-432, build.jai:24]
+// Sources: [@code-341, parse.jai:336], [@code-186, triangle_bounding_volume_hierarchy.jai:74], [@code-444, jai/clipboard.jai:43]
 array_view :: inline (array: [] $T, index: int) -> [] T {
     return array_view(array, index, array.count - index);
 }
@@ -223,7 +223,7 @@ array_view :: inline (array: [] $T, index: int) -> [] T {
 // values := int.[1, 2, 3, 4];
 // assert(array_view(values, 1, 2).count == 2);
 // ```
-// Sources: [@code-341, parse.jai:336], [@code-186, triangle_bounding_volume_hierarchy.jai:74], [@code-432, build.jai:24]
+// Sources: [@code-341, parse.jai:336], [@code-186, triangle_bounding_volume_hierarchy.jai:74], [@code-444, jai/clipboard.jai:43]
 array_view :: inline (array: [] $T, index: int, count: int) -> [] T {
     assert(index >= 0);
     if index >= array.count return .{};
@@ -364,7 +364,7 @@ array_unordered_remove_by_value :: inline (array: *[] $T, item: T, $stop_after_f
 // peek_pointer(values).* += 1;
 // assert(values[2] == 10);
 // ```
-// Sources: [@code-172, modules/stinky/parser.jai:808], [@code-360, src/parser.jai:59], [@code-116, module.jai:198]
+// Sources: [@code-360, src/parser.jai:59], [@code-448, ply.jai:182], [@code-116, module.jai:198]
 peek_pointer :: inline (array: [] $T) -> *T {
     assert(array.count > 0);
     return array.data + array.count - 1;
@@ -584,7 +584,7 @@ resizable :: (a: [] $T, set_allocators := true) -> [..] T {
 // assert(list.count == 3 && list[2] == 3);
 // array_free(list);
 // ```
-// Sources: [@code-265, 2025/10.jai:79], [@code-341, program.jai:680], [@code-9, main.jai:193]
+// Sources: [@code-265, 2025/10.jai:79], [@code-341, program.jai:680], [@code-443, exercises/shared/generator/canonical_data.jai:87]
 array_copy :: (array: [] $T) -> [] T {
     result: [] T = .{ array.count, cast(*T) alloc(array.count * size_of(T)) };
     assert(result.data != null || result.count == 0);
@@ -600,7 +600,7 @@ array_copy :: (array: [] $T) -> [] T {
 // assert(list.count == 2 && list[1] == 5);
 // array_free(list);
 // ```
-// Sources: [@code-265, 2025/10.jai:79], [@code-341, program.jai:680], [@code-9, main.jai:193]
+// Sources: [@code-265, 2025/10.jai:79], [@code-341, program.jai:680], [@code-443, exercises/shared/generator/canonical_data.jai:87]
 array_copy :: (dest: *[..] $T, source: [] T) {
     array_resize(dest, source.count, false);
     copy_array_elements(dest.data, source);

@@ -181,7 +181,7 @@ validate_section_header :: (section_header: *Elf_Section_Header, file_size: s64)
 }
 
 // Returns the contents of `section`, or an empty slice if it is null, `NOBITS` or out of range.
-// Sources: [@code-288, boot/main.jai:188]
+// Sources: [@code-444, jai/stuff.jai:696], [@code-288, boot/main.jai:188]
 get_section_data :: (elf: Elf, section: *Elf_Section_Header) -> [] u8 {
     if !section || section.type == .NOBITS || !validate_section_header(section, elf.content.count) return .{};
     return .{ cast(s64) section.size, elf.content.data + section.offset };

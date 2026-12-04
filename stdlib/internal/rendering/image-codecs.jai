@@ -10,7 +10,7 @@
 // if !bitmap_load(*bitmap, "sprite.png") return;
 // defer deinit(*bitmap);
 // ```
-// Sources: [@code-199, main1.jai:13]
+// Sources: [@code-199, main1.jai:13], [@code-446, src/rendering.jai:654]
 bitmap_load :: (bitmap: *Bitmap, filepath: string) -> bool {
     filename := Basic.to_c_string(filepath);
 

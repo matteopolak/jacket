@@ -33,7 +33,7 @@ Context_Base :: struct {
 
 // The state of temporary storage: a block that allocations take from in order and that
 // `reset_temporary_storage` empties at once. `implementation_data` belongs to the allocator.
-// Sources: [@code-22, midi.jai:20], [@code-176, examples/21/21.1_temp_storage.jai:24], [@code-430, modules/File_Async/thread_pool.jai:99]
+// Sources: [@code-22, midi.jai:20], [@code-176, examples/21/21.1_temp_storage.jai:24]
 Temporary_Storage :: struct {
     data: *u8;
     size: s64;

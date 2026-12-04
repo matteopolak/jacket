@@ -105,7 +105,7 @@ random_get_zero_to_one_new :: Impl.random_get_zero_to_one_new;
 //     assert(r >= 0 && r < 1);
 // }
 // ```
-// Sources: [@code-324, src/game/time_stop.jai:83], [@code-439, src/game/time_stop.jai:83]
+// Sources: [@code-324, src/game/time_stop.jai:83]
 random_get_zero_to_one_open_new :: Impl.random_get_zero_to_one_open_new;
 // A `float` between `min` and `max`, both ends possible, computed as `min + (max - min) * r` and clamped back into the range if rounding strays.
 //

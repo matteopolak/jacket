@@ -19,7 +19,7 @@ Print_Style :: Shared_Print.Print_Style;
 // - zero_removal: whether zeros at the end of the fraction are dropped: `.YES` drops them all,
 //   `.ONE_ZERO_AFTER_DECIMAL` keeps one, `.NO` keeps them. With `trailing_width` set, dropped zeros
 //   leave spaces so columns still line up.
-// Sources: [@code-151, native/src/render/crt_looks.jai:299], [@code-265, 2015/2015.jai:14], [@code-22, module.jai:159]
+// Sources: [@code-265, 2015/2015.jai:14], [@code-22, module.jai:159], [@code-319, src/editor/editor_ui.jai:474]
 formatFloat :: (value: Any, width := -1, trailing_width := -1, mode := FormatFloat.Mode.DECIMAL, zero_removal := FormatFloat.Zero_Removal.YES) -> FormatFloat {
     result: FormatFloat;
     result.value = value;

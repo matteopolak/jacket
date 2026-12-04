@@ -58,7 +58,7 @@ Process :: struct {
 // result, _, _, _ := run_command("cmd.exe", "/c", "exit 3", timeout_ms = 5000);
 // assert(result.type == .EXITED && result.exit_code == 3);
 // ```
-// Sources: [@code-70, first.jai:362], [@code-344, build.jai:523], [@code-71, first.jai:250]
+// Sources: [@code-70, first.jai:362], [@code-444, jai/aliases.jai:76], [@code-344, build.jai:523]
 Process_Result_Type :: enum s32 {
     UNSTARTED :: 0;
     STILL_RUNNING :: 1;

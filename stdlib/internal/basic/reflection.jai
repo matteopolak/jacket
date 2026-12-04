@@ -80,7 +80,7 @@ clamp_to_another_integer_type :: (value: $SourceType, $TargetType: Type) -> Targ
 // names := enum_names(Color);
 // assert(names.count == 3 && names[1] == "GREEN");
 // ```
-// Sources: [@code-158, examples/cache_acceptance.jai:13], [@code-140, build.jai:173], [@code-255, language.jai:79]
+// Sources: [@code-158, examples/cache_acceptance.jai:13], [@code-140, build.jai:173], [@code-445, module.jai:117]
 enum_names :: ($t: Type) -> [] string {
     return enum_info(t).names;
 }
@@ -96,7 +96,7 @@ enum_names :: ($t: Type) -> [] string {
 // values := enum_values_as_s64(Level);
 // assert(values.count == 3 && values[2] == 9);
 // ```
-// Sources: [@code-255, language.jai:80], [@code-176, examples/15/15.6_for_enum.jai:12], [@code-156, module.jai:163]
+// Sources: [@code-176, examples/15/15.6_for_enum.jai:12], [@code-156, module.jai:163], [@code-451, demo/jai/modules/Jodot/sys/sys_init.jai:285]
 enum_values_as_s64 :: ($T: Type) -> [] s64 {
     return enum_info(T).values;
 }

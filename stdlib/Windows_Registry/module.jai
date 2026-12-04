@@ -14,7 +14,7 @@
     REGSAM :: ABI.REGSAM;
 
     // Closes a key opened with [RegOpenKeyExA] or [RegOpenKeyExW]. Returns an [LSTATUS].
-    // Sources: [@code-72, src/platform/platform_windows.jai:272], [@code-247, config.jai:30], [@code-300, spellcheck.jai:706]
+    // Sources: [@code-72, src/platform/platform_windows.jai:272]
     RegCloseKey :: ABI.RegCloseKey;
 
     // Reads the name of one subkey of `hKey`, the one at `dwIndex`. Returns an [LSTATUS].
@@ -30,7 +30,7 @@
     // `dwFlags` holds the `RRF_RT_*` types the value may have; a value of any other type makes the call fail.
     // `pcbData` holds the size of `pvData` in bytes on entry and the size of the data on return. `pdwType`,
     // `pvData` and `pcbData` may be null.
-    // Sources: [@code-72, src/platform/platform_windows.jai:23], [@code-138, modules/forbear/module.jai:610], [@code-6, src/platform/windows.jai:186]
+    // Sources: [@code-72, src/platform/platform_windows.jai:23]
     RegGetValueA :: ABI.RegGetValueA;
 
     // Opens the subkey `lpSubKey` of `hKey` for the access in `samDesired`. Returns an [LSTATUS].
@@ -101,11 +101,11 @@
     RRF_RT_QWORD :: ABI.RRF_RT_QWORD;
 
     // [RegGetValueA] flag: accept a 32-bit integer value.
-    // Sources: [@code-72, src/platform/platform_windows.jai:23], [@code-138, modules/forbear/module.jai:614]
+    // Sources: [@code-72, src/platform/platform_windows.jai:23]
     RRF_RT_REG_DWORD :: ABI.RRF_RT_REG_DWORD;
 
     // [RegGetValueA] flag: accept a string value.
-    // Sources: [@code-72, src/platform/platform_windows.jai:250], [@code-6, src/platform/windows.jai:186], [@code-43, src/platform/windows.jai:186]
+    // Sources: [@code-72, src/platform/platform_windows.jai:250]
     RRF_RT_REG_SZ :: ABI.RRF_RT_REG_SZ;
 
     // Predefined key: file type and class registrations.
@@ -115,7 +115,7 @@
     HKEY_CURRENT_CONFIG :: ABI.HKEY_CURRENT_CONFIG;
 
     // Predefined key: the settings of the current user.
-    // Sources: [@code-72, src/platform/platform_windows.jai:23], [@code-247, config.jai:25], [@code-300, spellcheck.jai:704]
+    // Sources: [@code-72, src/platform/platform_windows.jai:23]
     HKEY_CURRENT_USER :: ABI.HKEY_CURRENT_USER;
 
     // Predefined key: the current user's settings that aren't roamed.

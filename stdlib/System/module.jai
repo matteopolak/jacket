@@ -98,7 +98,7 @@ get_error_string :: Impl.get_error_string;
 // code, message := get_error_value_and_string();
 // assert(message.count >= 0);
 // ```
-// Sources: [@code-342, module.jai:78], [@code-330, example/example.jai:15], [@code-406, voronoi.jai:76]
+// Sources: [@code-342, module.jai:78], [@code-444, jai/aliases.jai:78], [@code-330, example/example.jai:15]
 get_error_value_and_string :: Impl.get_error_value_and_string;
 
 // Returns the user database entry for `username`, or for the current user when it is empty. Linux and Android only.

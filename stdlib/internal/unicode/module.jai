@@ -168,7 +168,7 @@ unicode_next_character :: (s: *u8) -> *u8 {
 // character_utf32_to_utf8(0x20ac, *encoded);
 // assert(encoded == "\xe2\x82\xac");
 // ```
-// Sources: [@code-360, src/parser.jai:241], [@code-116, lexer.jai:240], [@code-378, module.jai:591]
+// Sources: [@code-444, jai/braille.jai:21], [@code-360, src/parser.jai:241], [@code-116, lexer.jai:240]
 character_utf32_to_utf8 :: (ch: u32, preallocated_string: *string) {
     value := ch;
     data := preallocated_string.data;

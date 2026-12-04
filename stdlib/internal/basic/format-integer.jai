@@ -1,6 +1,6 @@
 // Print settings for one integer: base, minimum digits, padding and digit separators. Build one
 // with `formatInt`.
-// Sources: [@code-155, inlineBug.jai:1], [@code-433, main.jai:340], [@code-139, count-lines.jai:140]
+// Sources: [@code-155, inlineBug.jai:1], [@code-139, count-lines.jai:140], [@code-22, module.jai:146]
 FormatInt :: Shared_Print.FormatInt;
 
 // Wraps an integer for `print` so it comes out in another base, padded, or grouped.
@@ -103,6 +103,7 @@ print_integer :: (builder: *String_Builder, format: FormatInt) #no_aoc {
 // print_u64_base_n(*builder, 5, formatInt(0, base = 2, minimum_digits = 4));
 // assert(builder_to_string(*builder,, temp) == "0101");
 // ```
+// Sources: [@code-453, serialize.jai:146]
 print_u64_base_n :: (builder: *String_Builder, v: u64, format: FormatInt) #no_abc {
     assert(format.base >= 2 && format.base <= 64);
     assert(format.minimum_digits >= 0);

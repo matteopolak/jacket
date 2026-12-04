@@ -8,7 +8,7 @@
 // file, ok := file_open("jai-doc-no-such-file.txt");
 // assert(!ok && !is_valid(file));
 // ```
-// Sources: [@code-260, src/engine/asset_baker.jai:65], [@code-353, tools/protoc-jai.jai:84], [@code-388, common.jai:33]
+// Sources: [@code-260, src/engine/asset_baker.jai:65], [@code-444, jai/clipboard.jai:57], [@code-353, tools/protoc-jai.jai:84]
 File :: struct {
     handle: W.HANDLE;
 }
@@ -66,7 +66,7 @@ FOLDERID_SavedGames_uid_string :: "4C5C32FF-BB9D-43b0-B5B4-2D72E54EAAA4";
 // assert(read_ok && text == "Jello");
 // free(text);
 // ```
-// Sources: [@code-433, main.jai:161], [@code-260, src/engine/asset_baker.jai:32], [@code-56, compiler/netlist_converter_standalone.jai:67]
+// Sources: [@code-260, src/engine/asset_baker.jai:32], [@code-56, compiler/netlist_converter_standalone.jai:67], [@code-345, 01-8086_decode/file.jai:5]
 file_open :: (name: string, for_writing := false, keep_existing_content := false, log_errors := false) -> File, bool {
     path := Text.utf16_path(name);
 
@@ -121,7 +121,7 @@ is_valid :: (file: File) -> bool {
 // assert(!is_valid(file));
 // file_close(*file); // closing twice is fine
 // ```
-// Sources: [@code-433, main.jai:163], [@code-260, src/engine/asset_baker.jai:34], [@code-104, modules/Qrencode/module.jai:7]
+// Sources: [@code-260, src/engine/asset_baker.jai:34], [@code-104, modules/Qrencode/module.jai:7], [@code-176, examples/27/27.1_working_with_files.jai:59]
 file_close :: (file: *File) {
     if is_valid(file.*) {
         if W.CloseHandle(file.handle) == 0 {
@@ -160,7 +160,7 @@ file_close :: (file: *File) {
 // success, count = file_read(file, buffer.data, buffer.count);
 // assert(success && count == 0); // at the end
 // ```
-// Sources: [@code-345, 01-8086_decode/file.jai:11], [@code-176, examples/27/27.1_working_with_files.jai:71], [@code-388, common.jai:42]
+// Sources: [@code-444, jai/clipboard.jai:61], [@code-345, 01-8086_decode/file.jai:11], [@code-176, examples/27/27.1_working_with_files.jai:71]
 file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, total_read: s64) {
     if !is_valid(f) || !vdata || bytes_to_read <= 0 return false, 0;
 
@@ -261,7 +261,7 @@ file_flush :: (file: File) -> bool {
 // length, length_ok := file_length(file);
 // assert(length_ok && length == 6);
 // ```
-// Sources: [@code-433, main.jai:165], [@code-345, 01-8086_decode/file.jai:9], [@code-176, examples/27/27.1_working_with_files.jai:49]
+// Sources: [@code-345, 01-8086_decode/file.jai:9], [@code-176, examples/27/27.1_working_with_files.jai:49], [@code-388, common.jai:37]
 file_length :: (file: File) -> s64, bool {
     if !is_valid(file) return 0, false;
     length: W.LARGE_INTEGER;
@@ -491,7 +491,7 @@ delete_directory :: (dirname: string) -> bool {
 // assert(make_directory_if_it_does_not_exist(leaf, recursive = true));
 // assert(make_directory_if_it_does_not_exist(leaf)); // already there
 // ```
-// Sources: [@code-70, first.jai:261], [@code-252, template/build.jai:38], [@code-293, modules/cli/module.jai:67]
+// Sources: [@code-70, first.jai:261], [@code-293, modules/cli/module.jai:67], [@code-302, first.jai:19]
 make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> directory_now_exists: bool {
     path := Text.utf16_path(name);
 
@@ -525,7 +525,7 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
 // assert(ok && path.count > 0);
 // free(path);
 // ```
-// Sources: [@code-341, first.jai:19], [@code-302, tests/tests.jai:10], [@code-339, run.jai:81]
+// Sources: [@code-341, first.jai:19], [@code-302, tests/tests.jai:10], [@code-443, exercises/shared/generator/canonical_data.jai:23]
 get_absolute_path :: inline (relative_path: string) -> string, success: bool {
     path := Text.utf16_path(relative_path);
 

@@ -223,7 +223,7 @@ table_add :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *t
 // assert(found && value == 2 && table.count == 1);
 // deinit(*table);
 // ```
-// Sources: [@code-265, 2015/03.jai:38], [@code-263, day01/part1.jai:26], [@code-405, jai/modules/jaison/generic.jai:215]
+// Sources: [@code-265, 2015/03.jai:38], [@code-405, jai/modules/jaison/generic.jai:215], [@code-109, prairie.jai:350]
 table_set :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *table.Value_Type {
     // One hash serves both the lookup and the insert.
     hash := valid_hash(table, key);
@@ -281,7 +281,7 @@ table_contains :: (table: *Table, key: table.Key_Type) -> bool {
 // assert(!found && value == 0);
 // deinit(*table);
 // ```
-// Sources: [@code-265, 2021/21.jai:54], [@code-101, module.jai:27], [@code-263, day01/part1.jai:23]
+// Sources: [@code-265, 2021/21.jai:54], [@code-101, module.jai:27], [@code-405, jai/modules/jaison/generic.jai:199]
 table_find :: (table: *Table, key: table.Key_Type) -> (success: bool, table.Value_Type) {
     pointer := table_find_pointer(table, key);
     value: table.Value_Type;

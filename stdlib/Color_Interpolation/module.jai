@@ -44,6 +44,7 @@ rgb_to_hsv :: Impl.rgb_to_hsv;
 // assert(r == 0.25 && g == 0.25 && b == 0.25);
 // assert(hsv_to_rgb(xyz(-60, 1, 1)) == hsv_to_rgb(xyz(300, 1, 1)));
 // ```
+// Sources: [@code-444, jai/fluid.jai:265]
 hsv_to_rgb :: Impl.hsv_to_rgb;
 // Converts a linear-light sRGB color to Oklab: `x` is lightness (0 for black, about 1 for white), `y` and `z` the green-red and blue-yellow axes. The input must be linear, not gamma-encoded; see `Srgb.srgb_to_linear`. The transform runs in `float64` and rounds to `float` at the end.
 //

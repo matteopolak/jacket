@@ -50,7 +50,7 @@
 // });
 // assert(sorted[0] == 1 && sorted[2] == 3 && sorted.data == numbers.data);
 // ```
-// Sources: [@code-265, 2016/20.jai:13], [@code-263, day01/part1.jai:47], [@code-186, triangle_bounding_volume_hierarchy.jai:81]
+// Sources: [@code-265, 2016/20.jai:13], [@code-186, triangle_bounding_volume_hierarchy.jai:81], [@code-216, code_search.jai:124]
 quick_sort :: Impl.quick_sort;
 // A three-way comparator for `quick_sort` and `intro_sort`: `-1`, `0` or `1` for `a < b`, a tie and `a > b`.
 //

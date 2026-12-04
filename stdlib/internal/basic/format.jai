@@ -1,5 +1,5 @@
 // Reads an unsigned integer of `size_in_bytes` (1, 2, 4 or 8) from `pointer`.
-// Sources: [@code-269, utils/stress.jai:35906]
+// Sources: [@code-453, serialize.jai:107], [@code-269, utils/stress.jai:35906]
 get_u64_from_void_pointer :: (pointer: *void, size_in_bytes: int) -> u64 {
     if size_in_bytes == 1 return (cast(*u8) pointer).*;
     if size_in_bytes == 2 return (cast(*u16) pointer).*;
@@ -230,7 +230,7 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
 // defer free(result);
 // assert(result == "1 + 2 = 3");
 // ```
-// Sources: [@code-108, src/common/ini.jai:52], [@code-335, module.jai:571], [@code-252, projects/demo/src/main.jai:125]
+// Sources: [@code-108, src/common/ini.jai:52], [@code-335, module.jai:571], [@code-405, jai/modules/jaison/module.jai:122]
 print_to_builder :: (builder: *String_Builder, format_string: string, args: ..Any) -> bool {
     arg: s64;
     cursor: s64;
@@ -298,7 +298,7 @@ my_is_digit :: (c: s64) -> bool {
 // end, value := parse_number("x=42;", 2);
 // assert(end == 4 && value == 42);
 // ```
-// Sources: [@code-385, node.jai:360], [@code-228, plugin/wasm.jai:267]
+// Sources: [@code-385, node.jai:360], [@code-453, examples/test.jai:37], [@code-228, plugin/wasm.jai:267]
 parse_number :: (s: string, cursor: s64) -> (end_cursor: s64, sum: s64) {
     assert(cursor >= 0 && cursor <= s.count);
     index := cursor;
@@ -340,7 +340,7 @@ print :: print_to_builder;
 // assert(tprint("%-%", 1, 2) == "1-2");
 // reset_temporary_storage();
 // ```
-// Sources: [@code-151, native/src/render/crt_looks.jai:137], [@code-70, first.jai:150], [@code-108, src/common/ini.jai:41]
+// Sources: [@code-70, first.jai:150], [@code-108, src/common/ini.jai:41], [@code-265, 2015/01.jai:12]
 tprint :: (format_string: string, args: ..Any) -> string {
     builder: String_Builder;
 

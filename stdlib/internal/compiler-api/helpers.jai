@@ -7,7 +7,7 @@
 // set_optimization(*options, .DEBUG);
 // assert(options.array_bounds_check == .ON);
 // ```
-// Sources: [@code-70, first.jai:257], [@code-252, template/build.jai:41], [@code-433, first.jai:12]
+// Sources: [@code-70, first.jai:257], [@code-302, first.jai:61], [@code-344, build.jai:102]
 set_optimization :: (using build_options: *C.Build_Options, type: C.Optimization_Type, preserve_debug_info := true) {
     debug := type == .DEBUG || type == .VERY_DEBUG;
     if debug {
@@ -49,7 +49,7 @@ set_optimization :: (using build_options: *C.Build_Options, type: C.Optimization
 }
 
 // Copies the options that a workspace passes on to the workspaces it creates (`Build_Options.Commonly_Propagated`) from `a` to `b`.
-// Sources: [@code-252, template/build.jai:35], [@code-344, build.jai:98], [@code-71, first.jai:184]
+// Sources: [@code-344, build.jai:98], [@code-71, first.jai:184], [@code-168, build.jai:108]
 copy_commonly_propagated_fields :: (a: C.Build_Options, b: *C.Build_Options) {
     b.Commonly_Propagated = a.Commonly_Propagated;
 }

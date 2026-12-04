@@ -12,7 +12,7 @@ DEFAULT_DELIMITERS :: ";=()";
 // assert(slice("abc", 2, 10) == "c"); // cut short, not an error
 // assert(slice("abc", 5, 1) == "");
 // ```
-// Sources: [@code-151, native/src/render/crt_looks.jai:256], [@code-70, src/xml.jai:133], [@code-108, src/common/ini.jai:13]
+// Sources: [@code-70, src/xml.jai:133], [@code-108, src/common/ini.jai:13], [@code-265, 2017/11.jai:8]
 slice :: inline (s: string, index: s64, count: s64) -> string {
     assert(index >= 0 && count >= 0);
     if index >= s.count return "";
@@ -102,7 +102,7 @@ equal_nocase :: (a: string, b: string) -> bool {
 // assert(begins_with("filename.txt", "file"));
 // assert(!begins_with("file", "filename"));
 // ```
-// Sources: [@code-151, app/tests/crt_test.jai:91], [@code-70, src/xml.jai:133], [@code-108, src/compositor/config.jai:196]
+// Sources: [@code-70, src/xml.jai:133], [@code-108, src/compositor/config.jai:196], [@code-265, 2015/06.jai:8]
 begins_with :: (s: string, prefix: string) -> bool {
     return s.count >= prefix.count && slice(s, 0, prefix.count) == prefix;
 } @UseResult
@@ -166,7 +166,7 @@ VECTOR_MIN :: 64;
 // assert(find_index_from_left("a/b/c", #char "/", 2) == 3);
 // assert(find_index_from_left("abc", #char "/") == -1);
 // ```
-// Sources: [@code-151, native/src/render/crt_looks.jai:253], [@code-70, src/xml.jai:91], [@code-108, src/common/fuzzy.jai:8]
+// Sources: [@code-70, src/xml.jai:91], [@code-108, src/common/fuzzy.jai:8], [@code-341, parse.jai:2511]
 find_index_from_left :: (s: string, byte: u8, start_index := 0) -> s64 #no_abc {
     if s.count - start_index >= VECTOR_MIN return vector_find(s, byte, start_index);
     for i: max(start_index, 0)..s.count - 1 if s[i] == byte return i;
@@ -414,7 +414,7 @@ to_lower_in_place :: ($$s: string) {
 // to_upper_in_place(text);
 // assert(text == "MIXED");
 // ```
-// Sources: [@code-207, first.jai:109], [@code-246, wayland-scanner-jai.jai:113], [@code-1, modules/DTLS.jai:1341]
+// Sources: [@code-443, exercises/shared/generator/formatting.jai:27], [@code-207, first.jai:109], [@code-246, wayland-scanner-jai.jai:113]
 to_upper_in_place :: ($$s: string) {
     for i: 0..s.count - 1 s.data[i] = to_upper(s[i]);
 }
@@ -454,7 +454,7 @@ to_upper_copy :: (s: string) -> string {
 // ```jai
 // assert(trim_left("  hi ") == "hi ");
 // ```
-// Sources: [@code-265, 2016/03.jai:18], [@code-405, jai/modules/jaison/generic.jai:75], [@code-433, main.jai:335]
+// Sources: [@code-265, 2016/03.jai:18], [@code-405, jai/modules/jaison/generic.jai:75], [@code-443, exercises/shared/generator/json.jai:78]
 trim_left :: (s: string, chars := DEFAULT_SPACES) -> string {
     i: s64;
     while i < s.count && is_any(s[i], chars) i += 1;
@@ -466,7 +466,7 @@ trim_left :: (s: string, chars := DEFAULT_SPACES) -> string {
 // ```jai
 // assert(trim_right("  hi ") == "  hi");
 // ```
-// Sources: [@code-252, template/build.jai:17], [@code-100, day1_sol1.jai:27], [@code-216, code_search.jai:765]
+// Sources: [@code-100, day1_sol1.jai:27], [@code-216, code_search.jai:765], [@code-319, src/game/level.jai:174]
 trim_right :: (s: string, chars := DEFAULT_SPACES) -> string {
     count := s.count;
     while count > 0 && is_any(s[count - 1], chars) count -= 1;
@@ -481,7 +481,7 @@ trim_right :: (s: string, chars := DEFAULT_SPACES) -> string {
 // ```
 //
 // - chars: the bytes to cut off, as a string of them: whitespace by default.
-// Sources: [@code-151, native/src/render/crt_looks.jai:259], [@code-108, src/common/ini.jai:7], [@code-265, 2017/02.jai:5]
+// Sources: [@code-108, src/common/ini.jai:7], [@code-265, 2017/02.jai:5], [@code-405, jai/modules/jaison/typed.jai:400]
 trim :: (s: string, chars := DEFAULT_SPACES) -> string {
     return trim_right(trim_left(s, chars), chars);
 } @UseResult
@@ -641,7 +641,7 @@ split_from_left_by_any :: (s: string, bytes: string) -> (found: bool, left: stri
 // found, left, right := split_from_right_by_any("a,b;c", ",;");
 // assert(found && left == "a,b" && right == "c");
 // ```
-// Sources: [@code-29, platform_thegame.jai:2238], [@code-111, modules/FAT16.jai:458], [@code-6, src/config_migrator.jai:92]
+// Sources: [@code-29, platform_thegame.jai:2238], [@code-444, jai/modules/Sqlite3/examples/build.jai:38], [@code-111, modules/FAT16.jai:458]
 split_from_right_by_any :: (s: string, bytes: string) -> (found: bool, left: string, right: string) {
     i := find_index_of_any_from_right(s, bytes);
     if i < 0 return false, s, "";
@@ -714,7 +714,7 @@ join :: (inputs: ..string, separator := "", before_first := false, after_last :=
 // defer free(result);
 // assert(result == "xxa" && count == 2);
 // ```
-// Sources: [@code-216, code_search.jai:766], [@code-220, reader.jai:1217], [@code-71, first.jai:153]
+// Sources: [@code-216, code_search.jai:766], [@code-220, reader.jai:1217], [@code-444, jai/clipboard.jai:49]
 replace :: (s: string, old: string, new: string) -> string, ocurrences: int {
     builder: String_Builder;
 

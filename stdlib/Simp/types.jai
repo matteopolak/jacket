@@ -18,7 +18,7 @@ Font_Effects :: enum_flags u32 {
 }
 
 // A shader program and where its inputs are.
-// Sources: [@code-113, source/main.jai:28], [@code-425, src/renderer_simp.jai:296], [@code-78, src/assets.jai:103]
+// Sources: [@code-425, src/renderer_simp.jai:296], [@code-113, source/main.jai:28], [@code-78, src/assets.jai:103]
 Shader :: struct {
     using platform: Shader_Platform;
     // Whether it draws with alpha blending.
