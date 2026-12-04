@@ -5,7 +5,6 @@
 #scope_file
 
 #import "Math";
-#import "Objective_C";
 
 // The compiler's variadic argument list: a pointer on ARM64 and a one-element array of this record on x86-64.
 #if CPU == .ARM64 {
@@ -21,7 +20,8 @@
     __builtin_va_list :: [1] __va_list_tag;
 }
 
-Block :: *Objective_C_Block_Basic;
+// A C block, which these declarations only pass around as a pointer.
+Block :: *void;
 libc :: #library,system "c"; @native(external)
 
 #scope_export
@@ -550,6 +550,7 @@ _DARWIN_FEATURE_ONLY_64_BIT_INODE :: 1;
 _DARWIN_FEATURE_ONLY_VERS_1050 :: 1;
 _DARWIN_FEATURE_ONLY_UNIX_CONFORMANCE :: 1;
 _DARWIN_FEATURE_UNIX_CONFORMANCE :: 3;
+__has_ptrcheck :: 0x0;
 __DARWIN_NULL :: cast(*void) 0x0;
 __PTHREAD_SIZE__ :: 8176;
 __PTHREAD_ATTR_SIZE__ :: 56;
@@ -1025,6 +1026,7 @@ _V6_ILP32_OFF32 :: __ILP32_OFF32;
 _V6_ILP32_OFFBIG :: __ILP32_OFFBIG;
 _V6_LP64_OFF64 :: __LP64_OFF64;
 _V6_LPBIG_OFFBIG :: __LPBIG_OFFBIG;
+// Removed in Issue 7
 _XBS5_ILP32_OFF32 :: __ILP32_OFF32;
 _XBS5_ILP32_OFFBIG :: __ILP32_OFFBIG;
 _XBS5_LP64_OFF64 :: __LP64_OFF64;
@@ -1037,6 +1039,7 @@ _XOPEN_REALTIME_THREADS :: -1;
 _XOPEN_SHM :: 1;
 _XOPEN_STREAMS :: -1;
 _XOPEN_UNIX :: 1;
+// configurable system variables
 _SC_ARG_MAX :: 1;
 _SC_CHILD_MAX :: 2;
 _SC_CLK_TCK :: 3;
@@ -1155,6 +1158,7 @@ _SC_XOPEN_STREAMS :: 114;
 _SC_XOPEN_UNIX :: 115;
 _SC_XOPEN_VERSION :: 116;
 _SC_XOPEN_XCU_VERSION :: 121;
+// Removed in Issue 7
 _SC_XBS5_ILP32_OFF32 :: 122;
 _SC_XBS5_ILP32_OFFBIG :: 123;
 _SC_XBS5_LP64_OFF64 :: 124;
@@ -1164,6 +1168,7 @@ _SC_TRACE_EVENT_NAME_MAX :: 127;
 _SC_TRACE_NAME_MAX :: 128;
 _SC_TRACE_SYS_MAX :: 129;
 _SC_TRACE_USER_EVENT_MAX :: 130;
+// Removed in Issue 6
 _SC_PASS_MAX :: 131;
 _SC_PHYS_PAGES :: 200;
 _CS_POSIX_V6_ILP32_OFF32_CFLAGS :: 2;
@@ -1179,6 +1184,7 @@ _CS_POSIX_V6_LPBIG_OFFBIG_CFLAGS :: 11;
 _CS_POSIX_V6_LPBIG_OFFBIG_LDFLAGS :: 12;
 _CS_POSIX_V6_LPBIG_OFFBIG_LIBS :: 13;
 _CS_POSIX_V6_WIDTH_RESTRICTED_ENVS :: 14;
+// Removed in Issue 7
 _CS_XBS5_ILP32_OFF32_CFLAGS :: 20;
 _CS_XBS5_ILP32_OFF32_LDFLAGS :: 21;
 _CS_XBS5_ILP32_OFF32_LIBS :: 22;
@@ -1383,8 +1389,10 @@ O_ALERT :: 0x20000000;
 FILESEC_GUID :: 3;
 _FILESEC_UNSET_PROPERTY :: cast(*void) 0x0;
 _FILESEC_REMOVE_ACL :: cast(*void) 1;
+// 0777 7777
 ACCESSPERMS :: S_IRWXU | S_IRWXG | S_IRWXO;
 ALLPERMS :: S_ISUID | S_ISGID | S_ISTXT | S_IRWXU | S_IRWXG | S_IRWXO;
+// 0666
 DEFFILEMODE :: S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH;
 S_BLKSIZE :: 512;
 UF_SETTABLE :: 0x0000ffff;
@@ -1393,8 +1401,12 @@ UF_IMMUTABLE :: 0x00000002;
 UF_APPEND :: 0x00000004;
 UF_OPAQUE :: 0x00000008;
 UF_COMPRESSED :: 0x00000020;
+// UF_TRACKED is used for dealing with document IDs. We no longer issue notifications for deletes or
+// renames for files which have UF_TRACKED set.
 UF_TRACKED :: 0x00000040;
+// entitlement required for reading and writing
 UF_DATAVAULT :: 0x00000080;
+// hint that this item should not be displayed in a GUI
 UF_HIDDEN :: 0x00008000;
 SF_SUPPORTED :: 0x009f0000;
 SF_SETTABLE :: 0x3fff0000;
@@ -1486,6 +1498,7 @@ DT_REG :: 8;
 DT_LNK :: 10;
 DT_SOCK :: 12;
 DT_WHT :: 14;
+// definitions for library routines operating on directories.
 DIRBLKSIZ :: 1024;
 DTF_HIDEW :: 0x0001;
 DTF_NODUP :: 0x0002;
@@ -1515,6 +1528,7 @@ CLOCK_PROCESS_CPUTIME_ID :: 12;
 CLOCK_THREAD_CPUTIME_ID :: 16;
 TIME_UTC :: 1;
 QOS_MIN_RELATIVE_PRIORITY :: -15;
+// Thread attributes
 PTHREAD_CREATE_JOINABLE :: 1;
 PTHREAD_CREATE_DETACHED :: 2;
 PTHREAD_INHERIT_SCHED :: 1;
@@ -1523,20 +1537,26 @@ PTHREAD_CANCEL_ENABLE :: 0x01;
 PTHREAD_CANCEL_DISABLE :: 0x00;
 PTHREAD_CANCEL_DEFERRED :: 0x02;
 PTHREAD_CANCEL_ASYNCHRONOUS :: 0x00;
+// Value returned from pthread_join() when a thread is canceled
 PTHREAD_CANCELED :: cast(*void) 1;
+// We only support PTHREAD_SCOPE_SYSTEM
 PTHREAD_SCOPE_SYSTEM :: 1;
 PTHREAD_SCOPE_PROCESS :: 2;
 PTHREAD_PROCESS_SHARED :: 1;
 PTHREAD_PROCESS_PRIVATE :: 2;
+// Mutex protocol attributes
 PTHREAD_PRIO_NONE :: 0x0;
 PTHREAD_PRIO_INHERIT :: 1;
 PTHREAD_PRIO_PROTECT :: 2;
+// Mutex type attributes
 PTHREAD_MUTEX_NORMAL :: 0x0;
 PTHREAD_MUTEX_ERRORCHECK :: 1;
 PTHREAD_MUTEX_RECURSIVE :: 2;
 PTHREAD_MUTEX_DEFAULT :: PTHREAD_MUTEX_NORMAL;
+// Mutex policy attributes
 PTHREAD_MUTEX_POLICY_FAIRSHARE_NP :: 1;
 PTHREAD_MUTEX_POLICY_FIRSTFIT_NP :: 3;
+// Flags for dlopen().
 RTLD_LAZY :: 0x1;
 RTLD_NOW :: 0x2;
 RTLD_LOCAL :: 0x4;
@@ -1657,6 +1677,7 @@ EOWNERDEAD :: 105;
 EQFULL :: 106;
 ENOTCAPABLE :: 107;
 ELAST :: 107;
+// Names of the interval timers, and structure defining a timer setting.
 ITIMER_REAL :: 0x0;
 ITIMER_VIRTUAL :: 1;
 ITIMER_PROF :: 2;
@@ -1738,6 +1759,7 @@ SO_OOBINLINE :: 0x0100;
 SO_REUSEPORT :: 0x0200;
 SO_TIMESTAMP :: 0x0400;
 SO_TIMESTAMP_MONOTONIC :: 0x0800;
+// APPLE: Retain unread data (ATOMIC proto)
 SO_DONTTRUNC :: 0x2000;
 SO_WANTMORE :: 0x4000;
 SO_WANTOOBFLAG :: 0x8000;
@@ -1779,6 +1801,8 @@ NET_SERVICE_TYPE_RD :: 8;
 NETSVC_MRKNG_UNKNOWN :: 0x0;
 NETSVC_MRKNG_LVL_L2 :: 1;
 NETSVC_MRKNG_LVL_L3L2_ALL :: 2;
+// The system policy limits layer 3 DSCP marking and layer 2 marking to background Network Service
+// Types
 NETSVC_MRKNG_LVL_L3L2_BK :: 3;
 SAE_ASSOCID_ANY :: 0x0;
 SAE_ASSOCID_ALL :: cast,trunc(u32) (-1);
@@ -1826,6 +1850,7 @@ AF_NATM :: 31;
 AF_SYSTEM :: 32;
 AF_NETBIOS :: 33;
 AF_PPP :: 34;
+// Used by BPF to not rewrite headers in interface output routine
 pseudo_AF_HDRCMPLT :: 35;
 AF_RESERVED_36 :: 36;
 AF_IEEE80211 :: 37;
@@ -1833,10 +1858,12 @@ AF_UTUN :: 38;
 AF_VSOCK :: 40;
 AF_MAX :: 41;
 SOCK_MAXADDRLEN :: 255;
+// RFC 2553: protocol-independent placeholder for socket addresses
 _SS_MAXSIZE :: 128;
 _SS_ALIGNSIZE :: 8;
 _SS_PAD1SIZE :: 6;
 _SS_PAD2SIZE :: 112;
+// Protocol families, same as address families for now.
 PF_UNSPEC :: AF_UNSPEC;
 PF_LOCAL :: AF_LOCAL;
 PF_UNIX :: PF_LOCAL;
@@ -1887,8 +1914,10 @@ NET_RT_STAT :: 4;
 NET_RT_TRASH :: 5;
 NET_RT_IFLIST2 :: 6;
 NET_RT_DUMP2 :: 7;
+// Allows read access non-local host's MAC address if the process has neighbor cache entitlement.
 NET_RT_FLAGS_PRIV :: 10;
 NET_RT_MAXID :: 11;
+// Maximum queue length specifiable by listen.
 SOMAXCONN :: 128;
 MSG_OOB :: 0x1;
 MSG_PEEK :: 0x2;
@@ -2020,13 +2049,56 @@ IPPROTO_SCTP :: 132;
 IPPROTO_DIVERT :: 254;
 IPPROTO_RAW :: 255;
 IPPROTO_MAX :: 256;
+// last return value of *_input(), meaning "all job for this pkt is done".
 IPPROTO_DONE :: 257;
+// Local port number conventions:
+//
+// When a user does a bind(2) or connect(2) with a port number of zero, a non-conflicting local port
+// address is chosen. The default range is IPPORT_RESERVED through IPPORT_USERRESERVED, although
+// that is settable by sysctl.
+//
+// A user may set the IPPROTO_IP option IP_PORTRANGE to change this default assignment range.
+//
+// The value IP_PORTRANGE_DEFAULT causes the default behavior.
+//
+// The value IP_PORTRANGE_HIGH changes the range of candidate port numbers into the "high" range.
+// These are reserved for client outbound connections which do not want to be filtered by any
+// firewalls.
+//
+// The value IP_PORTRANGE_LOW changes the range to the "low" are that is (by convention) restricted
+// to privileged processes. This convention is based on "vouchsafe" principles only. It is only
+// secure if you trust the remote host to restrict these ports.
+//
+// The default range of ports and the high range can be changed by sysctl(3).
+// (net.inet.ip.port{hi,low}{first,last}_auto)
+//
+// Changing those values has bad security implications if you are using a a stateless firewall that
+// is allowing packets outside of that range in order to allow transparent outgoing connections.
+//
+// Such a firewall configuration will generally depend on the use of these default values. If you
+// change them, you may find your Security Administrator looking for you with a heavy object.
+//
+// For a slightly more orthodox text view on this:
+//
+//            ftp://ftp.isi.edu/in-notes/iana/assignments/port-numbers
+//
+// port numbers are divided into three ranges:
+//
+//                0 -  1023 Well Known Ports
+//             1024 - 49151 Registered Ports
+//            49152 - 65535 Dynamic and/or Private Ports
 __DARWIN_IPPORT_RESERVED :: 1024;
 IPPORT_RESERVED :: __DARWIN_IPPORT_RESERVED;
 IPPORT_USERRESERVED :: 5000;
+// Default local port range to use by setting IP_PORTRANGE_HIGH
 IPPORT_HIFIRSTAUTO :: 49152;
 IPPORT_HILASTAUTO :: 65535;
+// Scanning for a free reserved port return a value below IPPORT_RESERVED, but higher than
+// IPPORT_RESERVEDSTART. Traditionally the start value was 512, but that conflicts with some
+// well-known-services that firewalls may have a fit if we use.
 IPPORT_RESERVEDSTART :: 600;
+// Definitions of bits in internet address integers. On subnets, the decomposition of addresses to
+// host and net parts is done according to subnet mask, not the masks here.
 INADDR_ANY :: cast(u32) 0x00000000;
 INADDR_BROADCAST :: cast(u32) 0xffffffff;
 IN_CLASSA_NET :: 0xff000000;
@@ -2117,6 +2189,8 @@ MCAST_BLOCK_SOURCE :: 84;
 MCAST_UNBLOCK_SOURCE :: 85;
 IP_DEFAULT_MULTICAST_TTL :: 1;
 IP_DEFAULT_MULTICAST_LOOP :: 1;
+// The imo_membership vector for each socket is now dynamically allocated at run-time, bounded by
+// USHRT_MAX, and is reallocated when needed, sized according to a power-of-two increment.
 IP_MIN_MEMBERSHIPS :: 31;
 IP_MAX_MEMBERSHIPS :: 4095;
 IP_MAX_GROUP_SRC_FILTER :: 512;
@@ -2289,12 +2363,23 @@ TCPOPT_ACCECN0 :: 172;
 TCPOPT_ACCECN1 :: 174;
 TCPOLEN_ACCECN_EMPTY :: 2;
 TCPOLEN_ACCECN_COUNTER :: 3;
+// Option definitions
 TCPOPT_SACK_PERMIT_HDR :: 16843778;
 TCPOPT_SACK_HDR :: TCPOPT_NOP << 24 | TCPOPT_NOP << 16 | TCPOPT_SACK << 8;
 MAX_SACK_BLKS :: 6;
 TCP_MAX_SACK :: 4;
+// Default maximum segment size for TCP. With an IP MTU of 576, this is 536, but 512 is probably
+// more convenient. This should be defined as MIN(512, IP_MSS - sizeof (struct tcpiphdr)).
 TCP_MSS :: 512;
+// TCP_MINMSS is defined to be 216 which is fine for the smallest link MTU (256 bytes, SLIP
+// interface) in the Internet. However it is very unlikely to come across such low MTU interfaces
+// these days (anno dato 2004). Probably it can be set to 512 without ill effects. But we play safe.
+// See tcp_subr.c tcp_minmss SYSCTL declaration for more comments. Setting this to "0" disables the
+// minmss check.
 TCP_MINMSS :: 216;
+// Default maximum segment size for TCP6. With an IP6 MSS of 1280, this is 1220, but 1024 is
+// probably more convenient. (xxx kazu in doubt) This should be defined as MIN(1024, IP6_MSS -
+// sizeof (struct tcpip6hdr))
 TCP6_MSS :: 1024;
 TCP_MAXWIN :: 65535;
 TTCP_CLIENT_SND_WND :: 4096;
@@ -2307,8 +2392,13 @@ TCP_NOPUSH :: 0x04;
 TCP_NOOPT :: 0x08;
 TCP_KEEPALIVE :: 0x10;
 TCP_CONNECTIONTIMEOUT :: 0x20;
+// time after which a connection in persist timeout will terminate. see
+// draft-ananth-tcpm-persist-02.txt
 PERSIST_TIMEOUT :: 0x40;
+// time after which tcp retransmissions will be stopped and the connection will be dropped
 TCP_RXT_CONNDROPTIME :: 0x80;
+// when this option is set, drop a connection after retransmitting the FIN 3 times. It will prevent
+// holding too many mbufs in socket buffer queues.
 TCP_RXT_FINDROP :: 0x100;
 TCP_KEEPINTVL :: 0x101;
 TCP_KEEPCNT :: 0x102;
@@ -2363,6 +2453,7 @@ AI_DEFAULT :: AI_V4MAPPED_CFG | AI_ADDRCONFIG;
 AI_UNUSABLE :: 0x10000000;
 NI_MAXHOST :: 1025;
 NI_MAXSERV :: 32;
+// Flag values for getnameinfo()
 NI_NOFQDN :: 0x00000001;
 NI_NUMERICHOST :: 0x00000002;
 NI_NAMEREQD :: 0x00000004;
@@ -2370,6 +2461,7 @@ NI_NUMERICSERV :: 0x00000008;
 NI_NUMERICSCOPE :: 0x00000100;
 NI_DGRAM :: 0x00000010;
 NI_WITHSCOPEID :: 0x00000020;
+// Scope delimit character
 SCOPE_DELIMITER :: 37;
 POLLIN :: 0x0001;
 POLLPRI :: 0x0002;
@@ -2784,6 +2876,7 @@ CEOT :: CEOF;
 CBRK :: CEOL;
 CRPRNT :: CREPRINT;
 CFLUSH :: CDISCARD;
+// Filter types
 EVFILT_READ :: -1;
 EVFILT_WRITE :: -2;
 EVFILT_AIO :: -3;
@@ -2808,18 +2901,42 @@ EV_ENABLE :: 0x0004;
 EV_DISABLE :: 0x0008;
 EV_ONESHOT :: 0x0010;
 EV_CLEAR :: 0x0020;
+// force immediate event output ... with or without EV_ERROR ... use KEVENT_FLAG_ERROR_EVENTS
+//     on syscalls supporting flags
 EV_RECEIPT :: 0x0040;
 EV_DISPATCH :: 0x0080;
 EV_UDATA_SPECIFIC :: 0x0100;
 EV_DISPATCH2 :: EV_DISPATCH | EV_UDATA_SPECIFIC;
+// report that source has vanished ... only valid with EV_DISPATCH2
 EV_VANISHED :: 0x0200;
 EV_SYSFLAGS :: 0xF000;
 EV_FLAG0 :: 0x1000;
 EV_FLAG1 :: 0x2000;
 EV_EOF :: 0x8000;
 EV_ERROR :: 0x4000;
+// Filter specific flags for EVFILT_READ
+//
+// The default behavior for EVFILT_READ is to make the "read" determination relative to the current
+// file descriptor read pointer.
+//
+// The EV_POLL flag indicates the determination should be made via poll(2) semantics. These
+// semantics dictate always returning true for regular files, regardless of the amount of unread
+// data in the file.
+//
+// On input, EV_OOBAND specifies that filter should actively return in the presence of OOB on the
+// descriptor. It implies that filter will return if there is OOB data available to read OR when any
+// other condition for the read are met (for example number of bytes regular data becomes >=
+// low-watermark). If EV_OOBAND is not set on input, it implies that the filter should not actively
+// return for out of band data on the descriptor. The filter will then only return when some other
+// condition for read is met (ex: when number of regular data bytes >=low-watermark OR when socket
+// can't receive more data (SS_CANTRCVMORE)).
+//
+// On output, EV_OOBAND indicates the presence of OOB data on the descriptor. If it was not
+// specified as an input parameter, then the data count is the number of bytes before the current
+// OOB marker, else data count is the number of bytes beyond OOB marker.
 EV_POLL :: EV_FLAG0;
 EV_OOBAND :: EV_FLAG1;
+// On input, NOTE_TRIGGER causes the event to be triggered for output.
 NOTE_TRIGGER :: 0x01000000;
 NOTE_FFNOP :: 0x00000000;
 NOTE_FFAND :: 0x40000000;
@@ -2850,6 +2967,7 @@ NOTE_EXIT_DETAIL :: 0x02000000;
 NOTE_PDATAMASK :: 0x000fffff;
 NOTE_PCTRLMASK :: ~NOTE_PDATAMASK;
 NOTE_EXIT_REPARENTED :: 524288;
+// If NOTE_EXIT_DETAIL is present, these bits indicate specific reasons for exiting.
 NOTE_EXIT_DETAIL_MASK :: 0x00070000;
 NOTE_EXIT_DECRYPTFAIL :: 0x00010000;
 NOTE_EXIT_MEMORY :: 0x00020000;
@@ -3352,7 +3470,17 @@ CTLFLAG_OID2 :: 0x00400000;
 CTLFLAG_EXPERIMENT :: 0x00100000;
 CTLFLAG_LEGACY_EXPERIMENT :: 0x00080000;
 CTLFLAG_OID_AUTO :: 0x00040000;
+// mask of flags which are kernel private and will be masked for user space
 CTLFLAG_KERNEL_PRIVATE_MASK :: CTLFLAG_OID_AUTO;
+// USE THIS instead of a hardwired number from the categories below to get dynamically assigned
+// sysctl entries using the linker-set technology. This is the way nearly all new sysctl variables
+// should be implemented.
+//
+// e.g. SYSCTL_INT(_parent, OID_AUTO, name, CTLFLAG_RW, &variable, 0, "");
+//
+// Note that linker set technology will automatically register all nodes declared like this on
+// kernel initialization, UNLESS they are defined in I/O-Kit. In this case, you have to call
+// sysctl_register_oid() manually - just like in a KEXT.
 OID_AUTO :: -1;
 OID_AUTO_START :: 100;
 CTL_UNSPEC :: 0x0;
@@ -3431,21 +3559,26 @@ KERN_THALTSTACK :: 63;
 KERN_SPECULATIVE_READS :: 64;
 KERN_OSVERSION :: 65;
 KERN_SAFEBOOT :: 66;
+// 	67 was KERN_LCTX (login context)
 KERN_RAGEVNODE :: 68;
 KERN_TTY :: 69;
 KERN_CHECKOPENEVT :: 70;
 KERN_THREADNAME :: 71;
 KERN_MAXID :: 72;
 KERN_USRSTACK :: KERN_USRSTACK64;
+// KERN_RAGEVNODE types
 KERN_RAGE_PROC :: 1;
 KERN_RAGE_THREAD :: 2;
 KERN_UNRAGE_PROC :: 3;
 KERN_UNRAGE_THREAD :: 4;
+// KERN_OPENEVT types
 KERN_OPENEVT_PROC :: 1;
 KERN_UNOPENEVT_PROC :: 2;
+// KERN_TFP types
 KERN_TFP_POLICY :: 1;
 KERN_TFP_POLICY_DENY :: 0x0;
 KERN_TFP_POLICY_DEFAULT :: 2;
+// KERN_KDEBUG types
 KERN_KDEFLAGS :: 1;
 KERN_KDDFLAGS :: 2;
 KERN_KDENABLE :: 3;
@@ -3458,12 +3591,14 @@ KERN_KDGETREG :: 9;
 KERN_KDREADTR :: 10;
 KERN_KDPIDTR :: 11;
 KERN_KDTHRMAP :: 12;
+// Don't use 13 as it is overloaded with KERN_VNODE
 KERN_KDPIDEX :: 14;
 KERN_KDSETRTCDEC :: 15;
 KERN_KDGETENTROPY :: 16;
 KERN_KDWRITETR :: 17;
 KERN_KDWRITEMAP :: 18;
 KERN_KDTEST :: 19;
+// 20 unused
 KERN_KDREADCURTHRMAP :: 21;
 KERN_KDSET_TYPEFILTER :: 22;
 KERN_KDBUFWAIT :: 23;
@@ -3480,6 +3615,7 @@ KERN_PROC_TTY :: 4;
 KERN_PROC_UID :: 5;
 KERN_PROC_RUID :: 6;
 KERN_PROC_LCID :: 7;
+// KERN_VFSNSPACE subtypes
 KERN_VFSNSPACE_HANDLE_PROC :: 1;
 KERN_VFSNSPACE_UNHANDLE_PROC :: 2;
 WMESGLEN :: 7;
@@ -3554,6 +3690,7 @@ USER_MAXID :: 21;
 CTL_DEBUG_NAME :: 0x0;
 CTL_DEBUG_VALUE :: 1;
 CTL_DEBUG_MAXID :: 20;
+// Level number of get/setsockopt for local domain sockets
 SOL_LOCAL :: 0x0;
 LOCAL_PEERCRED :: 0x001;
 LOCAL_PEERPID :: 0x002;
@@ -4126,6 +4263,8 @@ CPUSUBFAMILY_ARM_HC_HD :: 5;
 CPUSUBFAMILY_ARM_HA :: 6;
 CPUFAMILY_INTEL_6_23 :: CPUFAMILY_INTEL_PENRYN;
 CPUFAMILY_INTEL_6_26 :: CPUFAMILY_INTEL_NEHALEM;
+// flags for CPU Security Mitigation attribute POSIX_SPAWN_NP_CSM_ALL should be used in most cases,
+// the individual flags are provided only for performance evaluation etc
 POSIX_SPAWN_NP_CSM_ALL :: 0x0001;
 POSIX_SPAWN_NP_CSM_NOSMT :: 0x0002;
 POSIX_SPAWN_NP_CSM_TECS :: 0x0004;
@@ -4171,6 +4310,10 @@ _CTYPE_SW2 :: 0x80000000;
 _CTYPE_SW3 :: 0xc0000000;
 _CTYPE_SWM :: 0xe0000000;
 _CTYPE_SWS :: 30;
+// _JBLEN is the number of ints required to save the following: r21-r29, sp, fp, lr == 12 registers,
+// 8 bytes each. d8-d15 are another 8 registers, each 8 bytes long. (aapcs64 specifies that only
+// 64-bit versions of FP registers need to be saved). Finally, two 8-byte fields for signal handling
+// purposes.
 _JBLEN :: (14 + 8 + 2) * 2;
 SYS_syscall :: 0x0;
 SYS_exit :: 1;
@@ -4180,15 +4323,20 @@ SYS_write :: 4;
 SYS_open :: 5;
 SYS_close :: 6;
 SYS_wait4 :: 7;
+// 8 old creat
 SYS_link :: 9;
 SYS_unlink :: 10;
+// 11 old execv
 SYS_chdir :: 12;
 SYS_fchdir :: 13;
 SYS_mknod :: 14;
 SYS_chmod :: 15;
 SYS_chown :: 16;
+// 17 old break
 SYS_getfsstat :: 18;
+// 19 old lseek
 SYS_getpid :: 20;
+// 21 old mount 22 old umount
 SYS_setuid :: 23;
 SYS_getuid :: 24;
 SYS_geteuid :: 25;
@@ -4206,9 +4354,11 @@ SYS_sync :: 36;
 SYS_kill :: 37;
 SYS_crossarch_trap :: 38;
 SYS_getppid :: 39;
+// 40 old lstat
 SYS_dup :: 41;
 SYS_pipe :: 42;
 SYS_getegid :: 43;
+// 44 old profil 45 old ktrace
 SYS_sigaction :: 46;
 SYS_getgid :: 47;
 SYS_sigprocmask :: 48;
@@ -4225,45 +4375,59 @@ SYS_readlink :: 58;
 SYS_execve :: 59;
 SYS_umask :: 60;
 SYS_chroot :: 61;
+// 62 old fstat 63 used internally and reserved 64 old getpagesize
 SYS_msync :: 65;
 SYS_vfork :: 66;
 SYS_oslog_coproc_reg :: 67;
 SYS_oslog_coproc :: 68;
+// 69 old sbrk 70 old sstk 71 old mmap 72 old vadvise
 SYS_munmap :: 73;
 SYS_mprotect :: 74;
 SYS_madvise :: 75;
+// 76 old vhangup 77 old vlimit
 SYS_mincore :: 78;
 SYS_getgroups :: 79;
 SYS_setgroups :: 80;
 SYS_getpgrp :: 81;
 SYS_setpgid :: 82;
 SYS_setitimer :: 83;
+// 84 old wait
 SYS_swapon :: 85;
 SYS_getitimer :: 86;
+// 87 old gethostname 88 old sethostname
 SYS_getdtablesize :: 89;
 SYS_dup2 :: 90;
+// 91 old getdopt
 SYS_fcntl :: 92;
 SYS_select :: 93;
+// 94 old setdopt
 SYS_fsync :: 95;
 SYS_setpriority :: 96;
 SYS_socket :: 97;
 SYS_connect :: 98;
+// 99 old accept
 SYS_getpriority :: 100;
+// 101 old send 102 old recv 103 old sigreturn
 SYS_bind :: 104;
 SYS_setsockopt :: 105;
 SYS_listen :: 106;
+// 107 old vtimes 108 old sigvec 109 old sigblock 110 old sigsetmask
 SYS_sigsuspend :: 111;
+// 112 old sigstack 113 old recvmsg 114 old sendmsg 115 old vtrace
 SYS_gettimeofday :: 116;
 SYS_getrusage :: 117;
 SYS_getsockopt :: 118;
+// 119 old resuba
 SYS_readv :: 120;
 SYS_writev :: 121;
 SYS_settimeofday :: 122;
 SYS_fchown :: 123;
 SYS_fchmod :: 124;
+// 125 old recvfrom
 SYS_setreuid :: 126;
 SYS_setregid :: 127;
 SYS_rename :: 128;
+// 129 old truncate 130 old ftruncate
 SYS_flock :: 131;
 SYS_mkfifo :: 132;
 SYS_sendto :: 133;
@@ -4274,25 +4438,35 @@ SYS_rmdir :: 137;
 SYS_utimes :: 138;
 SYS_futimes :: 139;
 SYS_adjtime :: 140;
+// 141 old getpeername
 SYS_gethostuuid :: 142;
+// 143 old sethostid 144 old getrlimit 145 old setrlimit 146 old killpg
 SYS_setsid :: 147;
 SYS_pipe2 :: 148;
 SYS_dup3 :: 149;
+// 150 old getsockname
 SYS_getpgid :: 151;
 SYS_setprivexec :: 152;
 SYS_pread :: 153;
 SYS_pwrite :: 154;
 SYS_nfssvc :: 155;
+// 156 old getdirentries
 SYS_statfs :: 157;
 SYS_fstatfs :: 158;
 SYS_unmount :: 159;
+// 160 old async_daemon
 SYS_getfh :: 161;
+// 162 old getdomainname 163 old setdomainname
 SYS_funmount :: 164;
 SYS_quotactl :: 165;
+// 166 old exportfs
 SYS_mount :: 167;
+// 168 old ustat
 SYS_csops :: 169;
 SYS_csops_audittoken :: 170;
+// 171 old wait3 172 old rpause
 SYS_waitid :: 173;
+// 174 old getdents 175 old gc_control 176 old add_profil
 SYS_kdebug_typefilter :: 177;
 SYS_kdebug_trace_string :: 178;
 SYS_kdebug_trace64 :: 179;
@@ -4309,10 +4483,12 @@ SYS_fstat :: 189;
 SYS_lstat :: 190;
 SYS_pathconf :: 191;
 SYS_fpathconf :: 192;
+// 193 old getfsstat
 SYS_getrlimit :: 194;
 SYS_setrlimit :: 195;
 SYS_getdirentries :: 196;
 SYS_mmap :: 197;
+// 198 old __syscall
 SYS_lseek :: 199;
 SYS_truncate :: 200;
 SYS_ftruncate :: 201;
@@ -4320,21 +4496,26 @@ SYS_sysctl :: 202;
 SYS_mlock :: 203;
 SYS_munlock :: 204;
 SYS_undelete :: 205;
+// 206 old ATsocket 207 old ATgetmsg 208 old ATputmsg 209 old ATsndreq 210 old ATsndrsp 211 old
+// ATgetreq 212 old ATgetrsp 213 Reserved for AppleTalk
 SYS_fchflagsat :: 214;
 SYS_getumask :: 215;
 SYS_open_dprotected_np :: 216;
 SYS_fsgetpath_ext :: 217;
 SYS_openat_dprotected_np :: 218;
+// 219 old fstatv
 SYS_getattrlist :: 220;
 SYS_setattrlist :: 221;
 SYS_getdirentriesattr :: 222;
 SYS_exchangedata :: 223;
+// 224 old checkuseraccess or fsgetpath
 SYS_searchfs :: 225;
 SYS_delete :: 226;
 SYS_copyfile :: 227;
 SYS_fgetattrlist :: 228;
 SYS_fsetattrlist :: 229;
 SYS_poll :: 230;
+// 231 old watchevent 232 old waitevent 233 old modwatch
 SYS_getxattr :: 234;
 SYS_fgetxattr :: 235;
 SYS_setxattr :: 236;
@@ -4358,6 +4539,7 @@ SYS_shmsys :: 253;
 SYS_semctl :: 254;
 SYS_semget :: 255;
 SYS_semop :: 256;
+// 257 old semconfig
 SYS_msgctl :: 258;
 SYS_msgget :: 259;
 SYS_msgsnd :: 260;
@@ -4375,6 +4557,7 @@ SYS_sem_wait :: 271;
 SYS_sem_trywait :: 272;
 SYS_sem_post :: 273;
 SYS_sysctlbyname :: 274;
+// 275 old sem_init 276 old sem_destroy
 SYS_open_extended :: 277;
 SYS_umask_extended :: 278;
 SYS_stat_extended :: 279;
@@ -4393,6 +4576,7 @@ SYS_mkfifo_extended :: 291;
 SYS_mkdir_extended :: 292;
 SYS_identitysvc :: 293;
 SYS_shared_region_check_np :: 294;
+// 295 old shared_region_map_np
 SYS_vm_pressure_monitor :: 296;
 SYS_psynch_rw_longrdlock :: 297;
 SYS_psynch_rw_yieldwrlock :: 298;
@@ -4418,10 +4602,12 @@ SYS_aio_error :: 317;
 SYS_aio_read :: 318;
 SYS_aio_write :: 319;
 SYS_lio_listio :: 320;
+// 321 old __pthread_cond_wait
 SYS_iopolicysys :: 322;
 SYS_process_policy :: 323;
 SYS_mlockall :: 324;
 SYS_munlockall :: 325;
+// 326
 SYS_issetugid :: 327;
 SYS___pthread_kill :: 328;
 SYS___pthread_sigmask :: 329;
@@ -4430,6 +4616,7 @@ SYS___disable_threadsignal :: 331;
 SYS___pthread_markcancel :: 332;
 SYS___pthread_canceled :: 333;
 SYS___semwait_signal :: 334;
+// 335 old utrace
 SYS_proc_info :: 336;
 SYS_sendfile :: 337;
 SYS_stat64 :: 338;
@@ -4449,6 +4636,7 @@ SYS_auditon :: 351;
 SYS_guarded_ftruncate_np :: 352;
 SYS_getauid :: 353;
 SYS_setauid :: 354;
+// 355 old getaudit 356 old setaudit
 SYS_getaudit_addr :: 357;
 SYS_setaudit_addr :: 358;
 SYS_auditctl :: 359;
@@ -4457,14 +4645,17 @@ SYS_bsdthread_terminate :: 361;
 SYS_kqueue :: 362;
 SYS_kevent :: 363;
 SYS_lchown :: 364;
+// 365 old stack_snapshot
 SYS_bsdthread_register :: 366;
 SYS_workq_open :: 367;
 SYS_workq_kernreturn :: 368;
 SYS_kevent64 :: 369;
+// 370 old __semwait_signal 371 old __semwait_signal
 SYS_thread_selfid :: 372;
 SYS_ledger :: 373;
 SYS_kevent_qos :: 374;
 SYS_kevent_id :: 375;
+// 376 377 378 379
 SYS___mac_execve :: 380;
 SYS___mac_syscall :: 381;
 SYS___mac_get_file :: 382;
@@ -4476,6 +4667,7 @@ SYS___mac_set_proc :: 387;
 SYS___mac_get_fd :: 388;
 SYS___mac_set_fd :: 389;
 SYS___mac_get_pid :: 390;
+// 391 392 393
 SYS_pselect :: 394;
 SYS_pselect_nocancel :: 395;
 SYS_read_nocancel :: 396;
@@ -4519,6 +4711,7 @@ SYS_pid_suspend :: 433;
 SYS_pid_resume :: 434;
 SYS_pid_hibernate :: 435;
 SYS_pid_shutdown_sockets :: 436;
+// 437 old shared_region_slide_np 438 old shared_region_map_and_slide_np
 SYS_kas_info :: 439;
 SYS_memorystatus_control :: 440;
 SYS_guarded_open_np :: 441;
@@ -4575,6 +4768,7 @@ SYS_stack_snapshot_with_config :: 491;
 SYS_microstackshot :: 492;
 SYS_grab_pgo_data :: 493;
 SYS_persona :: 494;
+// 495
 SYS_mach_eventlink_signal :: 496;
 SYS_mach_eventlink_wait_until :: 497;
 SYS_mach_eventlink_signal_wait_until :: 498;
@@ -4642,19 +4836,127 @@ SYS_invalid :: 63;
 FSOPT_NOFOLLOW :: 0x00000001;
 FSOPT_NOINMEMUPDATE :: 0x00000002;
 FSOPT_REPORT_FULLSIZE :: 0x00000004;
+// The following option only valid when requesting ATTR_CMN_RETURNED_ATTRS
 FSOPT_PACK_INVAL_ATTRS :: 0x00000008;
 FSOPT_ATTR_CMN_EXTENDED :: 0x00000020;
 FSOPT_RETURN_REALDEV :: 0x00000200;
 FSOPT_NOFOLLOW_ANY :: 0x00000800;
 FSOPT_RESOLVE_BENEATH :: 0x00001000;
 FSOPT_UNIQUE :: 0x00002000;
+// we currently aren't anywhere near this amount for a valid fssearchblock.sizeofsearchparams1 or
+// fssearchblock.sizeofsearchparams2 but we put a sanity check in to avoid abuse of the value passed
+// in from user land.
 SEARCHFS_MAX_SEARCHPARMS :: 4096;
 ATTR_BIT_MAP_COUNT :: 5;
 VOL_CAPABILITIES_FORMAT :: 0x0;
 VOL_CAPABILITIES_INTERFACES :: 1;
 VOL_CAPABILITIES_RESERVED1 :: 2;
 VOL_CAPABILITIES_RESERVED2 :: 3;
+// XXX this value needs to be raised - 3893388
 ATTR_MAX_BUFFER :: 8192;
+// VOL_CAP_FMT_PERSISTENTOBJECTIDS: When set, the volume has object IDs that are persistent (retain
+// their values even when the volume is unmounted and remounted), and a file or directory can be
+// looked up by ID. Volumes that support VolFS and can support Carbon File ID references should set
+// this bit.
+//
+// VOL_CAP_FMT_SYMBOLICLINKS: When set, the volume supports symbolic links. The symlink(),
+// readlink(), and lstat() calls all use this symbolic link.
+//
+// VOL_CAP_FMT_HARDLINKS: When set, the volume supports hard links. The link() call creates hard
+// links.
+//
+// VOL_CAP_FMT_JOURNAL: When set, the volume is capable of supporting a journal used to speed
+// recovery in case of unplanned shutdown (such as a power outage or crash). This bit does not
+// necessarily mean the volume is actively using a journal for recovery.
+//
+// VOL_CAP_FMT_JOURNAL_ACTIVE: When set, the volume is currently using a journal for use in speeding
+// recovery after an unplanned shutdown. This bit can be set only if VOL_CAP_FMT_JOURNAL is also
+// set.
+//
+// VOL_CAP_FMT_NO_ROOT_TIMES: When set, the volume format does not store reliable times for the root
+// directory, so you should not depend on them to detect changes, etc.
+//
+// VOL_CAP_FMT_SPARSE_FILES: When set, the volume supports sparse files. That is, files which can
+// have "holes" that have never been written to, and are not allocated on disk. Sparse files may
+// have an allocated size that is less than the file's logical length.
+//
+// VOL_CAP_FMT_ZERO_RUNS: For security reasons, parts of a file (runs) that have never been written
+// to must appear to contain zeroes. When this bit is set, the volume keeps track of allocated but
+// unwritten runs of a file so that it can substitute zeroes without actually writing zeroes to the
+// media. This provides performance similar to sparse files, but not the space savings.
+//
+// VOL_CAP_FMT_CASE_SENSITIVE: When set, file and directory names are case sensitive (upper and
+// lower case are different). When clear, an upper case character is equivalent to a lower case
+// character, and you can't have two names that differ solely in the case of the characters.
+//
+// VOL_CAP_FMT_CASE_PRESERVING: When set, file and directory names preserve the difference between
+// upper and lower case. If clear, the volume may change the case of some characters (typically
+// making them all upper or all lower case). A volume that sets VOL_CAP_FMT_CASE_SENSITIVE should
+// also set VOL_CAP_FMT_CASE_PRESERVING.
+//
+// VOL_CAP_FMT_FAST_STATFS: This bit is used as a hint to upper layers (especially Carbon) that
+// statfs() is fast enough that its results need not be cached by those upper layers. A volume that
+// caches the statfs information in its in-memory structures should set this bit. A volume that must
+// always read from disk or always perform a network transaction should not set this bit.
+//
+// VOL_CAP_FMT_2TB_FILESIZE: If this bit is set the volume format supports file sizes larger than
+// 4GB, and potentially up to 2TB; it does not indicate whether the filesystem supports files larger
+// than that.
+//
+// VOL_CAP_FMT_OPENDENYMODES: When set, the volume supports open deny modes (e.g. "open for read
+// write, deny write"; effectively, mandatory file locking based on open modes).
+//
+// VOL_CAP_FMT_HIDDEN_FILES: When set, the volume supports the UF_HIDDEN file flag, and the
+// UF_HIDDEN flag is mapped to that volume's native "hidden" or "invisible" bit (which may be the
+// invisible bit from the Finder Info extended attribute).
+//
+// VOL_CAP_FMT_PATH_FROM_ID: When set, the volume supports the ability to derive a pathname to the
+// root of the file system given only the id of an object. This also implies that object ids on this
+// file system are persistent and not recycled. This is a very specialized capability and it is
+// assumed that most file systems will not support it. Its use is for legacy non-posix APIs like
+// ResolveFileIDRef.
+//
+// VOL_CAP_FMT_NO_VOLUME_SIZES: When set, the volume does not support returning values for total
+// data blocks, available blocks, or free blocks (as in f_blocks, f_bavail, or f_bfree in "struct
+// statfs"). Historically, those values were set to 0xFFFFFFFF for volumes that did not support
+// them.
+//
+// VOL_CAP_FMT_DECMPFS_COMPRESSION: When set, the volume supports transparent decompression of
+// compressed files using decmpfs.
+//
+// VOL_CAP_FMT_64BIT_OBJECT_IDS: When set, the volume uses object IDs that are 64-bit. This means
+// that ATTR_CMN_FILEID and ATTR_CMN_PARENTID are the only legitimate attributes for obtaining
+// object IDs from this volume and the 32-bit fid_objno fields of the fsobj_id_t returned by
+// ATTR_CMN_OBJID, ATTR_CMN_OBJPERMID, and ATTR_CMN_PAROBJID are undefined.
+//
+// VOL_CAP_FMT_DIR_HARDLINKS: When set, the volume supports directory hard links.
+//
+// VOL_CAP_FMT_DOCUMENT_ID: When set, the volume supports document IDs (an ID which persists across
+// object ID changes) for document revisions.
+//
+// VOL_CAP_FMT_WRITE_GENERATION_COUNT: When set, the volume supports write generation counts (a
+// count of how many times an object has been modified)
+//
+// VOL_CAP_FMT_NO_IMMUTABLE_FILES: When set, the volume does not support setting the UF_IMMUTABLE
+// flag.
+//
+// VOL_CAP_FMT_NO_PERMISSIONS: When set, the volume does not support setting permissions.
+//
+// VOL_CAP_FMT_SHARED_SPACE: When set, the volume supports sharing space with other filesystems i.e.
+// multiple logical filesystems can exist in the same "partition". An implication of this is that
+// the filesystem which sets this capability treats waitfor arguments to VFS_SYNC as bit flags.
+//
+// VOL_CAP_FMT_VOL_GROUPS: When set, this volume is part of a volume-group that implies multiple
+// volumes must be mounted in order to boot and root the operating system. Typically, this means a
+// read-only system volume and a writable data volume.
+//
+// VOL_CAP_FMT_SEALED: When set, this volume is cryptographically sealed. Any modifications to
+// volume data or metadata will be detected and may render the volume unusable.
+//
+// VOL_CAP_FMT_CLONE_MAPPING: When set, this volume supports full clone tracking. See
+// ATTR_CMNEXT_CLONE_REFCNT and ATTR_CMNEXT_CLONEID for more details. Other features like extended
+// directory statistics, for fast directory sizing, and attribution tags may be supported as well.
+// See VOL_CAP_INT_ATTRIBUTION_TAG for more details related to tagging.
 VOL_CAP_FMT_PERSISTENTOBJECTIDS :: 0x00000001;
 VOL_CAP_FMT_SYMBOLICLINKS :: 0x00000002;
 VOL_CAP_FMT_HARDLINKS :: 0x00000004;
@@ -4682,6 +4984,71 @@ VOL_CAP_FMT_SHARED_SPACE :: 0x00800000;
 VOL_CAP_FMT_VOL_GROUPS :: 0x01000000;
 VOL_CAP_FMT_SEALED :: 0x02000000;
 VOL_CAP_FMT_CLONE_MAPPING :: 0x04000000;
+// VOL_CAP_INT_SEARCHFS: When set, the volume implements the searchfs() system call (the
+// vnop_searchfs vnode operation).
+//
+// VOL_CAP_INT_ATTRLIST: When set, the volume implements the getattrlist() and setattrlist() system
+// calls (vnop_getattrlist and vnop_setattrlist vnode operations) for the volume, files, and
+// directories. The volume may or may not implement the readdirattr() system call. XXX Is there any
+// minimum set of attributes that should be supported? To determine the set of supported attributes,
+// get the ATTR_VOL_ATTRIBUTES attribute of the volume.
+//
+// VOL_CAP_INT_NFSEXPORT: When set, the volume implements exporting of NFS volumes.
+//
+// VOL_CAP_INT_READDIRATTR: When set, the volume implements the readdirattr() system call
+// (vnop_readdirattr vnode operation).
+//
+// VOL_CAP_INT_EXCHANGEDATA: When set, the volume implements the exchangedata() system call
+// (VNOP_EXCHANGE vnode operation).
+//
+// VOL_CAP_INT_COPYFILE: When set, the volume implements the VOP_COPYFILE vnode operation. (XXX
+// There should be a copyfile() system call in <unistd.h>.)
+//
+// VOL_CAP_INT_ALLOCATE: When set, the volume implements the VNOP_ALLOCATE vnode operation, which
+// means it implements the F_PREALLOCATE selector of fcntl(2).
+//
+// VOL_CAP_INT_VOL_RENAME: When set, the volume implements the ATTR_VOL_NAME attribute for both
+// getattrlist() and setattrlist(). The volume can be renamed by setting ATTR_VOL_NAME with
+// setattrlist().
+//
+// VOL_CAP_INT_ADVLOCK: When set, the volume implements POSIX style byte range locks via
+// vnop_advlock (accessible from fcntl(2)).
+//
+// VOL_CAP_INT_FLOCK: When set, the volume implements whole-file flock(2) style locks via
+// vnop_advlock. This includes the O_EXLOCK and O_SHLOCK flags of the open(2) call.
+//
+// VOL_CAP_INT_EXTENDED_SECURITY: When set, the volume implements extended security (ACLs).
+//
+// VOL_CAP_INT_USERACCESS: When set, the volume supports the ATTR_CMN_USERACCESS attribute (used to
+// get the user's access mode to the file).
+//
+// VOL_CAP_INT_MANLOCK: When set, the volume supports AFP-style mandatory byte range locks via an
+// ioctl().
+//
+// VOL_CAP_INT_EXTENDED_ATTR: When set, the volume implements native extended attribues.
+//
+// VOL_CAP_INT_NAMEDSTREAMS: When set, the volume supports native named streams.
+//
+// VOL_CAP_INT_CLONE: When set, the volume supports clones.
+//
+// VOL_CAP_INT_SNAPSHOT: When set, the volume supports snapshots.
+//
+// VOL_CAP_INT_RENAME_SWAP: When set, the volume supports swapping file system objects.
+//
+// VOL_CAP_INT_RENAME_EXCL: When set, the volume supports an exclusive rename operation.
+//
+// VOL_CAP_INT_RENAME_OPENFAIL: When set, the volume may fail rename operations on files that are
+// open.
+//
+// VOL_CAP_INT_RENAME_SECLUDE: When set, the volume supports a seclude rename operation.
+//
+// VOL_CAP_INT_ATTRIBUTION_TAG: When set, the volume supports establishing an owner relationship
+// between a file (excluding small files) and a process on the first read/write/truncate/clone
+// operation.
+//
+// VOL_CAP_INT_PUNCHHOLE: When set, the volume supports the F_PUNCHHOLE fcntl.
+//
+// VOL_CAP_INT_BARRIERFSYNC: When set, the volume supports the F_BARRIERFSYNC fcntl.
 VOL_CAP_INT_SEARCHFS :: 0x00000001;
 VOL_CAP_INT_ATTRLIST :: 0x00000002;
 VOL_CAP_INT_NFSEXPORT :: 0x00000004;
@@ -4725,6 +5092,13 @@ ATTR_CMN_OWNERID :: 0x00008000;
 ATTR_CMN_GRPID :: 0x00010000;
 ATTR_CMN_ACCESSMASK :: 0x00020000;
 ATTR_CMN_FLAGS :: 0x00040000;
+// The following were defined as:
+//      #define ATTR_CMN_NAMEDATTRCOUNT		0x00080000
+//      #define ATTR_CMN_NAMEDATTRLIST		0x00100000
+// These bits have been salvaged for use as:
+// 	#define ATTR_CMN_GEN_COUNT		0x00080000
+// 	#define ATTR_CMN_DOCUMENT_ID		0x00100000
+// They can only be used with the FSOPT_ATTR_CMN_EXTENDED option flag.
 ATTR_CMN_GEN_COUNT :: 0x00080000;
 ATTR_CMN_DOCUMENT_ID :: 0x00100000;
 ATTR_CMN_USERACCESS :: 0x00200000;
@@ -4737,8 +5111,22 @@ ATTR_CMN_FULLPATH :: 0x08000000;
 ATTR_CMN_ADDEDTIME :: 0x10000000;
 ATTR_CMN_ERROR :: 0x20000000;
 ATTR_CMN_DATA_PROTECT_FLAGS :: 0x40000000;
+// ATTR_CMN_RETURNED_ATTRS is only valid with getattrlist(2) and getattrlistbulk(2). It is always
+// the first attribute in the return buffer.
 ATTR_CMN_RETURNED_ATTRS :: 0x80000000;
 ATTR_CMN_VALIDMASK :: 0xFFFFFFFF;
+// The settable ATTR_CMN_* attributes include the following: ATTR_CMN_SCRIPT ATTR_CMN_CRTIME
+// ATTR_CMN_MODTIME ATTR_CMN_CHGTIME
+//
+// ATTR_CMN_ACCTIME ATTR_CMN_BKUPTIME ATTR_CMN_FNDRINFO ATTR_CMN_OWNERID
+//
+// ATTR_CMN_GRPID ATTR_CMN_ACCESSMASK ATTR_CMN_FLAGS
+//
+// ATTR_CMN_EXTENDED_SECURITY ATTR_CMN_UUID
+//
+// ATTR_CMN_GRPUUID
+//
+// ATTR_CMN_DATA_PROTECT_FLAGS
 ATTR_CMN_SETMASK :: 0x51C7FF00;
 ATTR_CMN_VOLSETMASK :: 0x00006700;
 ATTR_VOL_FSTYPE :: 0x00000001;
@@ -4770,13 +5158,16 @@ ATTR_VOL_RESERVED_SIZE :: 0x20000000;
 ATTR_VOL_ATTRIBUTES :: 0x40000000;
 ATTR_VOL_INFO :: 0x80000000;
 ATTR_VOL_VALIDMASK :: 0xF0FFFFFF;
+// The list of settable ATTR_VOL_* attributes include the following: ATTR_VOL_NAME ATTR_VOL_INFO
 ATTR_VOL_SETMASK :: 0x80002000;
+// File/directory attributes:
 ATTR_DIR_LINKCOUNT :: 0x00000001;
 ATTR_DIR_ENTRYCOUNT :: 0x00000002;
 ATTR_DIR_MOUNTSTATUS :: 0x00000004;
 ATTR_DIR_ALLOCSIZE :: 0x00000008;
 ATTR_DIR_IOBLOCKSIZE :: 0x00000010;
 ATTR_DIR_DATALENGTH :: 0x00000020;
+// ATTR_DIR_MOUNTSTATUS Flags:
 DIR_MNTSTATUS_MNTPOINT :: 0x00000001;
 DIR_MNTSTATUS_TRIGGER :: 0x00000002;
 ATTR_DIR_VALIDMASK :: 0x0000003f;
@@ -4793,7 +5184,9 @@ ATTR_FILE_DATAALLOCSIZE :: 0x00000400;
 ATTR_FILE_RSRCLENGTH :: 0x00001000;
 ATTR_FILE_RSRCALLOCSIZE :: 0x00002000;
 ATTR_FILE_VALIDMASK :: 0x000037FF;
+// Settable ATTR_FILE_* attributes include: ATTR_FILE_DEVTYPE
 ATTR_FILE_SETMASK :: 0x00000020;
+// CMNEXT attributes extend the common attributes, but in the forkattr field
 ATTR_CMNEXT_RELPATH :: 0x00000004;
 ATTR_CMNEXT_PRIVATESIZE :: 0x00000008;
 ATTR_CMNEXT_LINKID :: 0x00000010;
@@ -4807,18 +5200,22 @@ ATTR_CMNEXT_ATTRIBUTION_TAG :: 0x00000800;
 ATTR_CMNEXT_CLONE_REFCNT :: 0x00001000;
 ATTR_CMNEXT_VALIDMASK :: 0x00001ffc;
 ATTR_CMNEXT_SETMASK :: 0x00000000;
+// Deprecated fork attributes
 ATTR_FORK_TOTALSIZE :: 0x00000001;
 ATTR_FORK_ALLOCSIZE :: 0x00000002;
 ATTR_FORK_RESERVED :: 0xffffffff;
 ATTR_FORK_VALIDMASK :: 0x00000003;
 ATTR_FORK_SETMASK :: 0x00000000;
+// Obsolete, implemented, not supported
 ATTR_CMN_NAMEDATTRCOUNT :: 0x00080000;
 ATTR_CMN_NAMEDATTRLIST :: 0x00100000;
 ATTR_FILE_CLUMPSIZE :: 0x00000010;
 ATTR_FILE_FILETYPE :: 0x00000040;
 ATTR_FILE_DATAEXTENTS :: 0x00000800;
 ATTR_FILE_RSRCEXTENTS :: 0x00004000;
+// Required attributes for getattrlistbulk(2)
 ATTR_BULK_REQUIRED :: ATTR_CMN_NAME | ATTR_CMN_RETURNED_ATTRS;
+// Searchfs
 SRCHFS_START :: 0x00000001;
 SRCHFS_MATCHPARTIALNAMES :: 0x00000002;
 SRCHFS_MATCHDIRS :: 0x00000004;
@@ -4852,6 +5249,7 @@ GLOB_QUOTE :: 0x0400;
 GLOB_TILDE :: 0x0800;
 GLOB_LIMIT :: 0x1000;
 _GLOB_ERR_BLOCK :: 0x80000000;
+// source compatibility, these are the old names
 GLOB_MAXPATH :: GLOB_LIMIT;
 GLOB_ABEND :: GLOB_ABORTED;
 FNM_NOMATCH :: 1;
@@ -4894,6 +5292,7 @@ MNT_UNION :: 0x00000020;
 MNT_ASYNC :: 0x00000040;
 MNT_CPROTECT :: 0x00000080;
 MNT_EXPORTED :: 0x00000100;
+// Denotes storage which can be removed from the system by the user.
 MNT_REMOVABLE :: 0x00000200;
 MNT_QUARANTINE :: 0x00000400;
 MNT_LOCAL :: 0x00001000;
@@ -4911,7 +5310,10 @@ MNT_NOFOLLOW :: 0x08000000;
 MNT_NOATIME :: 0x10000000;
 MNT_SNAPSHOT :: 0x40000000;
 MNT_STRICTATIME :: 0x80000000;
+// backwards compatibility only
 MNT_UNKNOWNPERMISSIONS :: MNT_IGNORE_OWNERSHIP;
+// XXX I think that this could now become (~(MNT_CMDFLAGS)) but the 'mount' program may need
+// changing to handle this.
 MNT_VISFLAGMASK :: 3757111295;
 MNT_UPDATE :: 0x00010000;
 MNT_NOBLOCK :: 0x00020000;
@@ -4921,10 +5323,12 @@ MNT_CMDFLAGS :: MNT_UPDATE | MNT_NOBLOCK | MNT_RELOAD | MNT_FORCE;
 VFS_GENERIC :: 0x0;
 VFS_NUMMNTOPS :: 1;
 VFS_MAXTYPENUM :: 1;
+// struct: vfsconf for filesystem given as next argument
 VFS_CONF :: 2;
 MNT_WAIT :: 1;
 MNT_NOWAIT :: 2;
 MNT_DWAIT :: 4;
+// vfsidctl API version.
 VFS_CTL_VERS1 :: 0x01;
 VFS_CTL_OSTATFS :: 0x00010001;
 VFS_CTL_UMOUNT :: 0x00010002;
@@ -4957,19 +5361,30 @@ VQ_FREE_SPACE_CHANGE :: 0x8000;
 VQ_PURGEABLE_SPACE_CHANGE :: 0x10000;
 VQ_IDLE_PURGE_NOTIFY :: 0x20000;
 VQ_FLAG40000 :: 0x40000;
+// Generic file handle
 NFS_MAX_FH_SIZE :: NFSV4_MAX_FH_SIZE;
 NFSV4_MAX_FH_SIZE :: 128;
 NFSV3_MAX_FH_SIZE :: 64;
 NFSV2_MAX_FH_SIZE :: 32;
+// Cryptex authentication Note: these 2 enums are used in conjunction, graftdmg_type is used for
+// authentication while grafting cryptexes and cryptex_auth_type is currently used for
+// authentication while mounting generic cryptexes. We need to make sure we do not use the reserved
+// values in each for a new authentication type.
+//
+// bump up the version for any change that has kext dependency
 CRYPTEX_AUTH_STRUCT_VERSION :: 2;
 ST_RDONLY :: 0x00000001;
 ST_NOSUID :: 0x00000002;
+// wordexp() flags Argument
 WRDE_APPEND :: 0x01;
 WRDE_DOOFFS :: 0x02;
 WRDE_NOCMD :: 0x04;
 WRDE_REUSE :: 0x08;
 WRDE_SHOWERR :: 0x10;
 WRDE_UNDEF :: 0x20;
+// wordexp() Return Values
+//
+// required
 WRDE_BADCHAR :: 1;
 WRDE_BADVAL :: 2;
 WRDE_CMDSUB :: 3;
@@ -5083,6 +5498,7 @@ COPYFILE_STATE_PRESERVE_SUID :: 16;
 COPYFILE_STATE_RECURSIVE_SRC_FTSENT :: 17;
 COPYFILE_STATE_FORBID_DST_EXISTING_SYMLINKS :: 18;
 COPYFILE_DISABLE_VAR :: "COPYFILE_DISABLE";
+// flags for copyfile
 COPYFILE_ACL :: 1 << 0x0;
 COPYFILE_STAT :: 1 << 1;
 COPYFILE_XATTR :: 1 << 2;
@@ -5241,14 +5657,22 @@ SM_LARGE_PAGE :: 8;
 TH_STATE_RUNNING :: 1;
 TH_STATE_STOPPED :: 2;
 TH_STATE_WAITING :: 3;
+// thread is in an uninterruptible wait
 TH_STATE_UNINTERRUPTIBLE :: 4;
+// thread is halted at a clean point
 TH_STATE_HALTED :: 5;
 TH_FLAGS_SWAPPED :: 0x1;
 TH_FLAGS_IDLE :: 0x2;
+// 	workqueue state (pwq_state field)
 WQ_EXCEEDED_CONSTRAINED_THREAD_LIMIT :: 0x1;
 WQ_EXCEEDED_TOTAL_THREAD_LIMIT :: 0x2;
 WQ_FLAGS_AVAILABLE :: 0x4;
+// WQ_EXCEEDED_COOPERATIVE_THREAD_LIMIT is set if wq has scheduled cooperative threads upto the
+// cooperative thread pool limit and there is still more work pending in the cooperative pool that
+// require a thread.
 WQ_EXCEEDED_COOPERATIVE_THREAD_LIMIT :: 0x8;
+// WQ_EXCEEDED_ACTIVE_CONSTRAINED_THREAD_LIMIT is set when wq has pending thread requests for the
+// constrained thread pool; but, has failed the allowance check because of active thread limit.
 WQ_EXCEEDED_ACTIVE_CONSTRAINED_THREAD_LIMIT :: 0x10;
 PROC_FP_SHARED :: 1;
 PROC_FP_CLEXEC :: 2;
@@ -5258,6 +5682,7 @@ PROC_FI_GUARD_CLOSE :: 1 << 0x0;
 PROC_FI_GUARD_DUP :: 1 << 1;
 PROC_FI_GUARD_SOCKET_IPC :: 1 << 2;
 PROC_FI_GUARD_FILEPORT :: 1 << 3;
+// IPv4 and IPv6 Sockets
 INI_IPV4 :: 0x1;
 INI_IPV6 :: 0x2;
 TSI_T_REXMT :: 0x0;
@@ -5291,11 +5716,13 @@ SOI_S_INCOMP :: 0x0800;
 SOI_S_COMP :: 0x1000;
 SOI_S_ISDISCONNECTED :: 0x2000;
 SOI_S_DRAINING :: 0x4000;
+// keep in sync with KQ_* in sys/eventvar.h
 PROC_KQUEUE_SELECT :: 0x0001;
 PROC_KQUEUE_SLEEP :: 0x0002;
 PROC_KQUEUE_32 :: 0x0008;
 PROC_KQUEUE_64 :: 0x0010;
 PROC_KQUEUE_QOS :: 0x0020;
+// defns of process file desc type
 PROX_FDTYPE_ATALK :: 0x0;
 PROX_FDTYPE_VNODE :: 1;
 PROX_FDTYPE_SOCKET :: 2;
@@ -5307,10 +5734,12 @@ PROX_FDTYPE_FSEVENTS :: 7;
 PROX_FDTYPE_NETPOLICY :: 9;
 PROX_FDTYPE_CHANNEL :: 10;
 PROX_FDTYPE_NEXUS :: 11;
+// type
 PROC_CHANNEL_TYPE_USER_PIPE :: 0x0;
 PROC_CHANNEL_TYPE_KERNEL_PIPE :: 1;
 PROC_CHANNEL_TYPE_NET_IF :: 2;
 PROC_CHANNEL_TYPE_FLOW_SWITCH :: 3;
+// flags
 PROC_CHANNEL_FLAGS_MONITOR_TX :: 0x1;
 PROC_CHANNEL_FLAGS_MONITOR_RX :: 0x2;
 PROC_CHANNEL_FLAGS_MONITOR_NO_COPY :: 0x4;
@@ -5319,6 +5748,7 @@ PROC_CHANNEL_FLAGS_USER_PACKET_POOL :: 0x20;
 PROC_CHANNEL_FLAGS_DEFUNCT_OK :: 0x40;
 PROC_CHANNEL_FLAGS_LOW_LATENCY :: 0x80;
 PROC_CHANNEL_FLAGS_MONITOR :: PROC_CHANNEL_FLAGS_MONITOR_TX | PROC_CHANNEL_FLAGS_MONITOR_RX;
+// Flavors for proc_pidinfo()
 PROC_PIDLISTFDS :: 1;
 PROC_PIDLISTFD_SIZE :: 8;
 PROC_PIDTASKALLINFO :: 2;
@@ -5354,6 +5784,7 @@ PROC_PID_RUSAGE :: 16;
 PROC_PID_RUSAGE_SIZE :: 0x0;
 PROC_PIDARCHINFO :: 19;
 PROC_PIDARCHINFO_SIZE :: 8;
+// Flavors for proc_pidfdinfo
 PROC_PIDFDVNODEINFO :: 1;
 PROC_PIDFDVNODEINFO_SIZE :: 176;
 PROC_PIDFDVNODEPATHINFO :: 2;
@@ -5380,29 +5811,46 @@ PROC_PIDFILEPORTPSHMINFO :: 5;
 PROC_PIDFILEPORTPSHMINFO_SIZE :: PROC_PIDFDPSHMINFO_SIZE;
 PROC_PIDFILEPORTPIPEINFO :: 6;
 PROC_PIDFILEPORTPIPEINFO_SIZE :: PROC_PIDFDPIPEINFO_SIZE;
+// used for proc_setcontrol
 PROC_SELFSET_PCONTROL :: 1;
 PROC_SELFSET_THREADNAME :: 2;
 PROC_SELFSET_THREADNAME_SIZE :: MAXTHREADNAMESIZE - 1;
 PROC_SELFSET_VMRSRCOWNER :: 3;
 PROC_SELFSET_DELAYIDLESLEEP :: 4;
+// used for proc_dirtycontrol
 PROC_DIRTYCONTROL_TRACK :: 1;
 PROC_DIRTYCONTROL_SET :: 2;
 PROC_DIRTYCONTROL_GET :: 3;
 PROC_DIRTYCONTROL_CLEAR :: 4;
+// proc_track_dirty() flags
 PROC_DIRTY_TRACK :: 0x1;
 PROC_DIRTY_ALLOW_IDLE_EXIT :: 0x2;
 PROC_DIRTY_DEFER :: 0x4;
 PROC_DIRTY_LAUNCH_IN_PROGRESS :: 0x8;
 PROC_DIRTY_DEFER_ALWAYS :: 0x10;
 PROC_DIRTY_SHUTDOWN_ON_CLEAN :: 0x20;
+// proc_get_dirty() flags
 PROC_DIRTY_TRACKED :: 0x1;
 PROC_DIRTY_ALLOWS_IDLE_EXIT :: 0x2;
 PROC_DIRTY_IS_DIRTY :: 0x4;
 PROC_DIRTY_LAUNCH_IS_IN_PROGRESS :: 0x8;
+// Flavors for proc_udata_info
 PROC_UDATA_INFO_GET :: 1;
 PROC_UDATA_INFO_SET :: 2;
+// define PROC_LISTPIDSPATH_PATH_IS_VOLUME
+//
+// discussion This flag indicates that all processes that hold open
+//               file references on the volume associated with the specified
+//               path should be returned.
 PROC_LISTPIDSPATH_PATH_IS_VOLUME :: 1;
+// define PROC_LISTPIDSPATH_EXCLUDE_EVTONLY
+//
+// discussion This flag indicates that file references that were opened
+//               with the O_EVTONLY flag should be excluded from the matching
+//               criteria.
 PROC_LISTPIDSPATH_EXCLUDE_EVTONLY :: 2;
+// A process can use the following api to set its own process control state on resoure starvation.
+// The argument can have one of the PROC_SETPC_XX values
 PROC_SETPC_NONE :: 0x0;
 PROC_SETPC_THROTTLEMEM :: 1;
 PROC_SETPC_SUSPEND :: 2;
@@ -6248,7 +6696,11 @@ SWITCH_OPTION_DEPRESS :: 1;
 SWITCH_OPTION_WAIT :: 2;
 RPC_SIGBUF_SIZE :: 8;
 RPC_SUBSYSTEM_NULL :: cast(*rpc_subsystem) 0x0;
+// group voucher_mach_msg Prototypes
 VOUCHER_MACH_MSG_API_VERSION :: 20140205;
+// const VOUCHER_MACH_MSG_STATE_UNCHANGED
+//
+// discussion Constant indicating no state change occurred.
 VOUCHER_MACH_MSG_STATE_UNCHANGED :: cast(*voucher_mach_msg_state_s) ~0x0;
 KDBG_CLASS_MASK :: 0xff000000;
 KDBG_CLASS_OFFSET :: 24;
@@ -6264,6 +6716,7 @@ KDBG_CODE_OFFSET :: 2;
 KDBG_CODE_MAX :: 0x3fff;
 KDBG_EVENTID_MASK :: 0xfffffffc;
 KDBG_FUNC_MASK :: 0x00000003;
+// Function qualifiers for debug IDs.
 DBG_FUNC_START :: 1;
 DBG_FUNC_END :: 2;
 DBG_FUNC_NONE :: 0x0;
@@ -6352,6 +6805,7 @@ DBG_MACH_VM_LOCK_PERF :: 0xB1;
 DBG_MACH_MEMINFO :: 0xB2;
 DBG_MACH_VM_COMPRESSOR :: 0xB3;
 DBG_MACH_VM_PAGEOUT :: 0xB4;
+// Codes for DBG_MACH_IO
 DBC_MACH_IO_MMIO_READ :: 0x1;
 DBC_MACH_IO_MMIO_WRITE :: 0x2;
 DBC_MACH_IO_PHYS_READ :: 0x3;
@@ -6380,6 +6834,7 @@ MACH_FAILSAFE :: 0xe;
 MACH_BLOCK :: 0xf;
 MACH_WAIT :: 0x10;
 MACH_GET_URGENCY :: 0x14;
+// Urgency (RT/BG/NORMAL) communicated to platform
 MACH_URGENCY :: 0x15;
 MACH_REDISPATCH :: 0x16;
 MACH_REMOTE_AST :: 0x17;
@@ -6476,6 +6931,7 @@ WORKGROUP_INTERVAL_SET_WORKLOAD_ID_NAME :: 0x7;
 KCOV_STKSZ_THRESHOLD_ABOVE :: 0x0;
 KCOV_STKSZ_THRESHOLD_BELOW :: 0x1;
 KCOV_STKSZ_DELTA :: 0x2;
+// Codes for Mach Virtual Memory (DBG_MACH_VM)
 DBG_VM_VNODE_PAGEOUT :: 0x001;
 DBG_VM_FAULT_INTERNAL :: 0x002;
 DBG_VM_PURGEABLE_TOKEN_ADD :: 0x040;
@@ -6483,6 +6939,7 @@ DBG_VM_PURGEABLE_TOKEN_DELETE :: 0x041;
 DBG_VM_PURGEABLE_TOKEN_RIPEN :: 0x042;
 DBG_VM_PURGEABLE_OBJECT_ADD :: 0x048;
 DBG_VM_PURGEABLE_OBJECT_REMOVE :: 0x049;
+// was: DBG_VM_PURGEABLE_OBJECT_PURGE 0x04a
 DBG_VM_PURGEABLE_OBJECT_PURGE_ALL :: 0x04b;
 DBG_VM_PURGEABLE_OBJECT_PURGE_ONE :: 0x04c;
 DBG_VM_PURGEABLE_OBJECT_PURGE_LOOP :: 0x04e;
@@ -6548,6 +7005,7 @@ DBG_VM_TAG_PAGE_INACTIVE :: 0x149;
 DBG_VM_TAG_PAGE_CLAIMED :: 0x14a;
 DBG_VM_PAGEOUT_FREE_MTE :: 0x14b;
 DBG_VM_PAGE_MTE_ZFOD :: 0x14c;
+// Previously DBG_VM_MTE_INFO* [0x14d,0x150]
 DBG_VM_REFILL_MTE_2 :: 0x151;
 DBG_VM_KERNEL_TAGGED_INLINE :: 0x152;
 DBG_VM_PAGE_MTE_KERNEL_WAIT_BLOCK :: 0x153;
@@ -6562,6 +7020,7 @@ DBG_VM_OBJECT_READ_AROUND :: 0x167;
 DBG_VM_FAULT_PAGEIN :: 0x168;
 DBG_VM_PAGE_LOCAL_TO_GLOBAL_ACTIVE :: 0x169;
 DBG_VM_REFILL_MTE_NO_PROGRESS :: 0x170;
+// Codes for Working Set Measurement (DBG_MACH_WORKINGSET)
 VM_DISCONNECT_ALL_PAGE_MAPPINGS :: 0x00;
 VM_DISCONNECT_TASK_PAGE_MAPPINGS :: 0x01;
 VM_REAL_FAULT_ADDR_INTERNAL :: 0x02;
@@ -6571,6 +7030,8 @@ VM_REAL_FAULT_ADDR_SHAREDCACHE :: 0x05;
 VM_REAL_FAULT_FAST :: 0x06;
 VM_REAL_FAULT_SLOW :: 0x07;
 VM_MAP_LOOKUP_OBJECT :: 0x08;
+// Fault Type Enumeration (DBG_MACH_WORKINGSET) NB: These are *not* trace codes. They comprise an
+// enumeration passed as an argument to real_fault events.
 DBG_ZERO_FILL_FAULT :: 0x01;
 DBG_PAGEIN_FAULT :: 0x02;
 DBG_COW_FAULT :: 0x03;
@@ -6582,6 +7043,7 @@ DBG_PAGEIND_FAULT :: 0x08;
 DBG_COMPRESSOR_FAULT :: 0x09;
 DBG_COMPRESSOR_SWAPIN_FAULT :: 0x0a;
 DBG_COR_FAULT :: 0x0b;
+// Codes for VM Compressor (DBG_MACH_VM_COMPRESSOR)
 DBG_CSEG_BUSY :: 0x01;
 DBG_CSEG_SLEEP :: 0x02;
 DBG_COMPACT_AND_SWAP :: 0x03;
@@ -6598,10 +7060,13 @@ DBG_CPGR_GET :: 0x10;
 DBG_CPGR_PUT :: 0x11;
 DBG_CPGR_CLR :: 0x12;
 DBG_CPGR_REAP :: 0x13;
+// Codes for VM Page Replacement (DBG_MACH_VM_PAGEOUT)
 DBG_PGOUT_FREE_SPECULATIVE :: 0x01;
 DBG_PGOUT_FREE_CLEANED :: 0x02;
 DBG_PGOUT_FREE_ANON :: 0x03;
 DBG_PGOUT_FREE_EXTERNAL :: 0x04;
+// Codes for IPC (DBG_MACH_IPC) unused MACH_TASK_SUSPEND 0x0 was: Suspended a task unused
+// MACH_TASK_RESUME 0x1 was: Resumed a task
 MACH_THREAD_SET_VOUCHER :: 0x2;
 MACH_IPC_MSG_SEND :: 0x3;
 MACH_IPC_MSG_RECV :: 0x4;
@@ -6644,6 +7109,7 @@ MACH_EXCLAVES_SCHEDULER_REQ_PMM_EARLY_ALLOC_RESPONSE :: 0x11;
 MACH_EXCLAVES_SCHEDULER_REQ_WATCHDOG_PANIC :: 0x12;
 MACH_EXCLAVES_SCHEDULER_REQ_RESUME_WITH_HOSTID_WITH_AST :: 0x13;
 MACH_EXCLAVES_SCHEDULER_REQ_RESUME_WITH_FLAGS :: 0x14;
+// Codes for Epoch Sync (DBG_MACH_EPOCH_SYNC)
 MACH_EPOCH_SYNC_WAIT_STALE :: 0x0;
 MACH_EPOCH_SYNC_WAIT :: 0x1;
 MACH_EPOCH_SYNC_WAKE_NO_WAITERS :: 0x2;
@@ -6651,6 +7117,7 @@ MACH_EPOCH_SYNC_WAKE_ONE :: 0x3;
 MACH_EPOCH_SYNC_WAKE_ALL :: 0x4;
 MACH_EPOCH_SYNC_WAKE_ONE_WITH_OWNER :: 0x5;
 MACH_EPOCH_SYNC_WAKE_THREAD :: 0x6;
+// Codes for thread groups (DBG_MACH_THREAD_GROUP)
 MACH_THREAD_GROUP_NEW :: 0x0;
 MACH_THREAD_GROUP_FREE :: 0x1;
 MACH_THREAD_GROUP_SET :: 0x2;
@@ -6662,11 +7129,13 @@ MACH_THREAD_GROUP_PREADOPT :: 0x7;
 MACH_THREAD_GROUP_PREADOPT_NEXTTIME :: 0x8;
 MACH_THREAD_GROUP_PREADOPT_CLEAR :: 0x9;
 MACH_THREAD_GROUP_PREADOPT_NA :: 0xa;
+// Codes for coalitions (DBG_MACH_COALITION)
 MACH_COALITION_NEW :: 0x0;
 MACH_COALITION_FREE :: 0x1;
 MACH_COALITION_ADOPT :: 0x2;
 MACH_COALITION_REMOVE :: 0x3;
 MACH_COALITION_THREAD_GROUP_SET :: 0x4;
+// Codes for pmap (DBG_MACH_PMAP)
 PMAP__CREATE :: 0x0;
 PMAP__DESTROY :: 0x1;
 PMAP__PROTECT :: 0x2;
@@ -6709,15 +7178,18 @@ MACH_BRIDGE_TS_PARAMS :: 0x4;
 MACH_BRIDGE_SKIP_TS :: 0x5;
 MACH_BRIDGE_TS_MISMATCH :: 0x6;
 MACH_BRIDGE_OBSV_RATE :: 0x7;
+// Codes for Stackshot/Microstackshot (DBG_MACH_STACKSHOT)
 MICROSTACKSHOT_RECORD :: 0x0;
 MICROSTACKSHOT_GATHER :: 0x1;
 STACKSHOT_RECORD :: 0x2;
 STACKSHOT_RECORD_SHORT :: 0x3;
 STACKSHOT_KERN_RECORD :: 0x4;
+// Codes for sysdiagnose (DBG_MACH_SYSDIAGNOSE)
 SYSDIAGNOSE_NOTIFY_USER :: 0x0;
 SYSDIAGNOSE_FULL :: 0x1;
 SYSDIAGNOSE_STACKSHOT :: 0x2;
 SYSDIAGNOSE_TAILSPIN :: 0x3;
+// Codes for Selective Forced Idle (DBG_MACH_SFI)
 SFI_SET_WINDOW :: 0x0;
 SFI_CANCEL_WINDOW :: 0x1;
 SFI_SET_CLASS_OFFTIME :: 0x2;
@@ -6729,7 +7201,10 @@ SFI_WAIT_CANCELED :: 0x7;
 SFI_PID_SET_MANAGED :: 0x8;
 SFI_PID_CLEAR_MANAGED :: 0x9;
 SFI_GLOBAL_DEFER :: 0xa;
+// Codes for Zone Allocator (DBG_MACH_ZALLOC)
 ZALLOC_ZCRAM :: 0x0;
+// Codes for Mach resource management (DBG_MACH_RESOURCE) _K32A/B codes start at double the low
+// nibble
 RMON_ENABLE_CPUUSAGE_MONITOR :: 0x001;
 RMON_CPUUSAGE_VIOLATED :: 0x002;
 RMON_CPUUSAGE_SUSPENDED :: 0x003;
@@ -6748,6 +7223,7 @@ RMON_PHYSWRITES_VIOLATED :: 0x023;
 RMON_LOGWRITES_VIOLATED_K32A :: 0x024;
 RMON_LOGWRITES_VIOLATED_K32B :: 0x025;
 RMON_DISABLE_IO_MONITOR :: 0x02f;
+// Codes for x86 Hypervisor (DBG_MACH_HV)
 HV_X86_ENTER :: 0x00;
 HV_X86_ENTER_ERROR :: 0x01;
 HV_X86_TRAP_TASK :: 0x02;
@@ -6803,6 +7279,7 @@ VM_RECLAIM_INIT :: 0x07;
 VM_RECLAIM_SAMPLE :: 0x08;
 VM_RECLAIM_RESIZE :: 0x0a;
 VM_RECLAIM_FLUSH :: 0x0b;
+// system memory state
 DBG_MEMINFO_PGCNT1 :: 0x01;
 DBG_MEMINFO_PGCNT2 :: 0x02;
 DBG_MEMINFO_PGCNT3 :: 0x03;
@@ -6816,6 +7293,7 @@ DBG_MEMINFO_PGCNT10 :: 0x0A;
 DBG_MEMINFO_PGCNT11 :: 0x0B;
 DBG_MEMINFO_PGCNT12 :: 0x0C;
 DBG_MEMINFO_PGCNT13 :: 0x0D;
+// Page eviction statistics
 DBG_MEMINFO_PGOUT1 :: 0x11;
 DBG_MEMINFO_PGOUT2 :: 0x12;
 DBG_MEMINFO_PGOUT3 :: 0x13;
@@ -6828,14 +7306,18 @@ DBG_MEMINFO_PGOUT9 :: 0x19;
 DBG_MEMINFO_PGOUT10 :: 0x1A;
 DBG_MEMINFO_PGOUT11 :: 0x1B;
 DBG_MEMINFO_PGOUT12 :: 0x1C;
+// Page demand statistics
 DBG_MEMINFO_DEMAND1 :: 0x21;
 DBG_MEMINFO_DEMAND2 :: 0x22;
+// VM lock contention statistics
 DBG_MEMINFO_CONTENTION1 :: 0x23;
 DBG_MEMINFO_CONTENTION2 :: 0x24;
+// Compressor statistics
 DBG_MEMINFO_CSEG1 :: 0x31;
 DBG_MEMINFO_CSEG2 :: 0x32;
 DBG_MEMINFO_CSEG3 :: 0x33;
 DBG_MEMINFO_CSEG4 :: 0x34;
+// Compactor/Swapper statistics
 DBG_MEMINFO_CSWAP1 :: 0x41;
 DBG_MEMINFO_CSWAP2 :: 0x42;
 DBG_MEMINFO_CSWAP3 :: 0x43;
@@ -6852,15 +7334,18 @@ DBG_MEMINFO_CSWAP13 :: 0x4D;
 DBG_MEMINFO_COMPACTOR1 :: DBG_MEMINFO_CSWAP6;
 DBG_MEMINFO_COMPACTOR2 :: DBG_MEMINFO_CSWAP7;
 DBG_MEMINFO_COMPACTOR3 :: DBG_MEMINFO_CSWAP8;
+// MTE refill thread/subsystem statistics
 DBG_MEMINFO_MTE1 :: 0x60;
 DBG_MEMINFO_MTE2 :: 0x61;
 DBG_MEMINFO_MTE3 :: 0x62;
 DBG_MEMINFO_MTE4 :: 0x63;
+// Page demand statistics, cont.
 DBG_MEMINFO_DEMAND3 :: 0x70;
 DBG_MEMINFO_DEMAND4 :: 0x71;
 DBG_MEMINFO_DEMAND5 :: 0x72;
 DBG_MEMINFO_DEMAND6 :: 0x73;
 DBG_MEMINFO_DEMAND7 :: 0x74;
+// Wired memory breakdown
 DBG_MEMINFO_WIRED1 :: 0x80;
 DBG_NETIP :: 0x01;
 DBG_NETARP :: 0x02;
@@ -6977,6 +7462,7 @@ DBG_VFS :: 0x13;
 DBG_LIVEFS :: 0x14;
 DBG_NFS :: 0x15;
 DBG_CONTENT_PROT :: 0xCF;
+// For Kernel Debug Sub Class DBG_HFS, state bits for hfs_update event
 DBG_HFS_UPDATE_ACCTIME :: 0x01;
 DBG_HFS_UPDATE_MODTIME :: 0x02;
 DBG_HFS_UPDATE_CHGTIME :: 0x04;
@@ -7063,6 +7549,7 @@ FSRW_BIO_CREATE_SHADOW :: 397;
 FSRW_BIO_MAKE_PRIVATE :: 398;
 FSRW_BIO_BUF_INVALIDATEBLKS :: 399;
 FSRW_BIO_BRELSE_SHADOW :: 400;
+// Codes for Kernel Debug Sub Class DBG_VFS
 DBG_VFS_IO_COMPRESSION_STATS :: 0x1000;
 DBG_BSD_PROC :: 0x01;
 DBG_BSD_MEMSTAT :: 0x02;
@@ -7092,6 +7579,7 @@ BSD_MEMSTAT_FAST_JETSAM :: 15;
 BSD_MEMSTAT_COMPACTOR_RUN :: 16;
 BSD_MEMSTAT_FREEZE_DISABLE :: 17;
 BSD_MEMSTAT_RELAUNCH_FLAGS :: 18;
+// Codes for BSD subcode class DBG_BSD_KEVENT
 BSD_KEVENT_KQ_PROCESS_BEGIN :: 1;
 BSD_KEVENT_KQ_PROCESS_END :: 2;
 BSD_KEVENT_KQWQ_PROCESS_BEGIN :: 3;
@@ -7114,9 +7602,11 @@ BSD_KEVENT_KQWL_BIND :: 19;
 BSD_KEVENT_KQWL_UNBIND :: 20;
 BSD_KEVENT_KNOTE_ENABLE :: 21;
 BSD_KEVENT_KNOTE_VANISHED :: 22;
+// The Kernel Debug Sub Classes for DBG_TRACE
 DBG_TRACE_DATA :: 0x0;
 DBG_TRACE_STRING :: 1;
 DBG_TRACE_INFO :: 2;
+// The Kernel Debug events:
 TRACE_DATA_NEWTHREAD :: 117440516;
 TRACE_DATA_EXEC :: 117440520;
 TRACE_DATA_THREAD_TERMINATE :: 117440524;
@@ -7134,9 +7624,11 @@ TRACE_WRITING_EVENTS :: 117571596;
 TRACE_INFO_STRING :: 117571600;
 TRACE_RETROGRADE_EVENTS :: 117571604;
 TRACE_PAST_EVENTS :: 117571608;
+// The Kernel Debug Sub Classes for DBG_CORESTORAGE
 DBG_CS_IO :: 0x0;
 DBG_SEC_KERNEL :: 0x0;
 DBG_SEC_SANDBOX :: 1;
+// The Kernel Debug Sub Classes for DBG_MONOTONIC
 DBG_MT_INSTRS_CYCLES :: 1;
 DBG_MT_DEBUG :: 2;
 DBG_MT_RESOURCES_PROC_EXIT :: 3;
@@ -7144,12 +7636,15 @@ DBG_MT_RESOURCES_THR_EXIT :: 4;
 DBG_MT_INSTRS_CYCLES_ON_CPU :: 5;
 DBG_MT_TMPTH :: 0xfe;
 DBG_MT_TMPCPU :: 0xff;
+// Kernel Debug events for the DBG_MT_RESOURCES_PROC_EXIT subclass
 DBG_MT_INSTRS_CYCLES_PROC_EXIT :: 201523200;
 DBG_MT_P_INSTRS_CYCLES_PROC_EXIT :: 201523204;
 DBG_MT_M_INSTRS_CYCLES_PROC_EXIT :: 201523208;
+// Kernel Debug events for the DBG_MT_RESOURCES_THR_EXIT subclass
 DBG_MT_INSTRS_CYCLES_THR_EXIT :: 201588736;
 DBG_MT_P_INSTRS_CYCLES_THR_EXIT :: 201588740;
 DBG_MT_M_INSTRS_CYCLES_THR_EXIT :: 201588744;
+// The Kernel Debug Sub Classes for DBG_MISC
 DBG_MISC_COREBRIGHTNESS :: 0x01;
 DBG_MISC_VIDEOENG :: 0x02;
 DBG_EVENT :: 0x10;
@@ -7159,7 +7654,9 @@ DBG_MISC_RUNLOOP_DETAILS :: 0x13;
 DBG_MISC_RUNLOOP_BUSY :: 0x14;
 DBG_MISC_LAYOUT :: 0x1a;
 DBG_BUFFER :: 0x20;
+// The Kernel Debug Sub Classes for DBG_DYLD
 DBG_DYLD_UUID :: 5;
+// Kernel Debug codes for the DBG_DYLD_UUID subclass
 DBG_DYLD_UUID_MAP_A :: 0x0;
 DBG_DYLD_UUID_MAP_B :: 1;
 DBG_DYLD_UUID_MAP_32_A :: 2;
@@ -7177,6 +7674,7 @@ DBG_DYLD_UUID_SHARED_CACHE_32_B :: 13;
 DBG_DYLD_UUID_SHARED_CACHE_32_C :: 14;
 DBG_DYLD_AOT_UUID_MAP_A :: 15;
 DBG_DYLD_AOT_UUID_MAP_B :: 16;
+// The Kernel Debug modifiers for the DBG_DKRW sub class
 DKIO_DONE :: 0x01;
 DKIO_READ :: 0x02;
 DKIO_ASYNC :: 0x04;
@@ -7188,6 +7686,7 @@ DKIO_NOCACHE :: 0x80;
 DKIO_TIER_MASK :: 0xF00;
 DKIO_TIER_SHIFT :: 8;
 DKIO_TIER_UPGRADE :: 0x1000;
+// Kernel Debug Sub Classes for Applications (DBG_APPS)
 DBG_APP_LOGINWINDOW :: 0x03;
 DBG_APP_AUDIO :: 0x04;
 DBG_APP_SYSTEMUI :: 0x05;
@@ -7204,6 +7703,7 @@ DBG_APP_SAMBA :: 0x80;
 DBG_APP_EOSSUPPORT :: 0x81;
 DBG_APP_MACEFIMANAGER :: 0x82;
 DBG_APP_ENTERPRISE :: 0x83;
+// Kernel Debug codes for Throttling (DBG_THROTTLE)
 OPEN_THROTTLE_WINDOW :: 0x1;
 PROCESS_THROTTLED :: 0x2;
 IO_THROTTLE_DISABLE :: 0x3;
@@ -7223,14 +7723,18 @@ IMP_MAIN_THREAD_QOS :: 0x1C;
 IMP_SYNC_IPC_QOS :: 0x1D;
 IMP_SET_GPU_ROLE :: 0x1E;
 IMP_QUERY_GPU_ROLE :: 0x1F;
+// thread and task attributes
 IMP_TASK_POLICY_DARWIN_BG :: 0x21;
 IMP_TASK_POLICY_IOPOL :: 0x22;
 IMP_TASK_POLICY_IO :: 0x23;
 IMP_TASK_POLICY_PASSIVE_IO :: 0x24;
 IMP_TASK_POLICY_BG_VM_QUEUE :: 0x25;
+// task only attributes
 IMP_TASK_POLICY_DARWIN_BG_IOPOL :: 0x27;
+// unused, was IMP_TASK_POLICY_TAL 0x28
 IMP_TASK_POLICY_BOOST :: 0x29;
 IMP_TASK_POLICY_ROLE :: 0x2A;
+// unused 0x2B
 IMP_TASK_POLICY_TERMINATED :: 0x2C;
 IMP_TASK_POLICY_NEW_SOCKETS_BG :: 0x2D;
 IMP_TASK_POLICY_SUP_ACTIVE :: 0x2E;
@@ -7241,7 +7745,9 @@ IMP_TASK_POLICY_SFI_MANAGED :: 0x34;
 IMP_TASK_POLICY_ALL_SOCKETS_BG :: 0x37;
 IMP_TASK_POLICY_BASE_LATENCY_AND_THROUGHPUT_QOS :: 0x39;
 IMP_TASK_POLICY_OVERRIDE_LATENCY_AND_THROUGHPUT_QOS :: 0x3A;
+// thread only attributes
 IMP_TASK_POLICY_PIDBIND_BG :: 0x32;
+// unused 0x33 reserved 0x35
 IMP_TASK_POLICY_QOS_OVERRIDE :: 0x36;
 IMP_TASK_POLICY_QOS_AND_RELPRIO :: 0x38;
 IMP_TASK_POLICY_QOS_WORKQ_OVERRIDE :: 0x3B;
@@ -7255,22 +7761,28 @@ IMP_TASK_POLICY_RUNAWAY_MITIGATION :: 0x41;
 IMP_HOLD :: 0x2;
 IMP_DROP :: 0x4;
 IMP_EXTERN :: 0x8;
+// Codes for IMP_BOOST
 IMP_BOOSTED :: 0x1;
 IMP_UNBOOSTED :: 0x2;
 IMP_MSG_SEND :: 0x1;
 IMP_MSG_DELV :: 0x2;
+// Codes for IMP_UPDATE
 IMP_UPDATE_TASK_CREATE :: 0x1;
 IMP_USYNCH_ADD_OVERRIDE :: 0x0;
 IMP_USYNCH_REMOVE_OVERRIDE :: 0x1;
+// Codes for IMP_DONOR_CHANGE
 IMP_DONOR_UPDATE_LIVE_DONOR_STATE :: 0x0;
 IMP_DONOR_INIT_DONOR_STATE :: 0x1;
+// Code for IMP_SYNC_IPC_QOS
 IMP_SYNC_IPC_QOS_APPLIED :: 0x0;
 IMP_SYNC_IPC_QOS_REMOVED :: 0x1;
 IMP_SYNC_IPC_QOS_OVERFLOW :: 0x2;
 IMP_SYNC_IPC_QOS_UNDERFLOW :: 0x3;
+// Subclasses for Turnstiles (DBG_TURNSTILE)
 TURNSTILE_HEAP_OPERATIONS :: 0x10;
 TURNSTILE_PRIORITY_OPERATIONS :: 0x20;
 TURNSTILE_FREELIST_OPERATIONS :: 0x30;
+// Codes for TURNSTILE_HEAP_OPERATIONS
 THREAD_ADDED_TO_TURNSTILE_WAITQ :: 0x1;
 THREAD_REMOVED_FROM_TURNSTILE_WAITQ :: 0x2;
 THREAD_MOVED_IN_TURNSTILE_WAITQ :: 0x3;
@@ -7282,26 +7794,34 @@ TURNSTILE_REMOVED_FROM_THREAD_HEAP :: 0x8;
 TURNSTILE_MOVED_IN_THREAD_HEAP :: 0x9;
 TURNSTILE_UPDATE_STOPPED_BY_LIMIT :: 0xa;
 THREAD_NOT_WAITING_ON_TURNSTILE :: 0xb;
+// Codes for TURNSTILE_PRIORITY_OPERATIONS
 TURNSTILE_PRIORITY_CHANGE :: 0x1;
 THREAD_USER_PROMOTION_CHANGE :: 0x2;
+// Codes for TURNSTILE_FREELIST_OPERATIONS
 TURNSTILE_PREPARE :: 0x1;
 TURNSTILE_COMPLETE :: 0x2;
 BANK_ACCOUNT_INFO :: 0x10;
 BANK_TASK_INFO :: 0x11;
+// Subclasses for MACH ATM Voucher Attribute Manager (ATM)
 ATM_SUBAID_INFO :: 0x10;
 ATM_GETVALUE_INFO :: 0x20;
 ATM_UNREGISTER_INFO :: 0x30;
 BANK_SETTLE_CPU_TIME :: 0x1;
 BANK_SECURE_ORIGINATOR_CHANGED :: 0x2;
 BANK_SETTLE_ENERGY :: 0x3;
+// Codes for ATM_SUBAID_INFO
 ATM_MIN_CALLED :: 0x1;
 ATM_LINK_LIST_TRIM :: 0x2;
+// Codes for ATM_GETVALUE_INFO
 ATM_VALUE_REPLACED :: 0x1;
 ATM_VALUE_ADDED :: 0x2;
+// Codes for ATM_UNREGISTER_INFO
 ATM_VALUE_UNREGISTERED :: 0x1;
 ATM_VALUE_DIFF_MAILBOX :: 0x2;
+// Kernel Debug Sub Classes for daemons (DBG_DAEMON)
 DBG_DAEMON_COREDUET :: 0x1;
 DBG_DAEMON_POWERD :: 0x2;
+// Subclasses for the user space allocator
 DBG_UMALLOC_EXTERNAL :: 0x1;
 DBG_UMALLOC_INTERNAL :: 0x2;
 KMEM_ALLOC_CODE :: 19988480;
@@ -7312,8 +7832,10 @@ ZALLOC_CODE :: 19988496;
 ZALLOC_CODE_2 :: 19988500;
 ZFREE_CODE :: 19988504;
 ZFREE_CODE_2 :: 19988508;
+// VFS lookup events
 VFS_LOOKUP :: 50397328;
 VFS_LOOKUP_DONE :: 50397340;
+// Kernel trace events associated with timers and timer queues
 DECR_TRAP_LATENCY :: 17367040;
 DECR_SET_DEADLINE :: 17367044;
 DECR_TIMER_CALLOUT :: 17367048;
@@ -7355,19 +7877,24 @@ SEM_R :: 0x100;
 SHM_RDONLY :: 0x1000;
 SHM_RND :: 0x2000;
 SHMLBA :: 16 * 1024;
+// "official" access mode definitions; somewhat braindead since you have to specify (SHM_* >> 3) for
+// group and (SHM_* >> 6) for world permissions
 SHM_R :: IPC_R;
 SHM_W :: IPC_W;
 MSG_NOERROR :: 0x1000;
+// Definitions for internet protocol version 4. Per RFC 791, September 1981.
 IPVERSION :: 4;
 IP_RF :: 0x8000;
 IP_DF :: 0x4000;
 IP_MF :: 0x2000;
 IP_OFFMASK :: 0x1fff;
 IP_MAXPACKET :: 65535;
+// Definitions for IP type of service (ip_tos)
 IPTOS_LOWDELAY :: 0x10;
 IPTOS_THROUGHPUT :: 0x08;
 IPTOS_RELIABILITY :: 0x04;
 IPTOS_MINCOST :: 0x02;
+// ECN RFC3168 obsoletes RFC2481, and these will be deprecated soon.
 IPTOS_CE :: 0x01;
 IPTOS_ECT :: 0x02;
 IPTOS_DSCP_SHIFT :: 2;
@@ -7376,6 +7903,7 @@ IPTOS_ECN_ECT1 :: 0x01;
 IPTOS_ECN_ECT0 :: 0x02;
 IPTOS_ECN_CE :: 0x03;
 IPTOS_ECN_MASK :: 0x03;
+// Definitions for IP precedence (also in ip_tos) (hopefully unused)
 IPTOS_PREC_NETCONTROL :: 0xe0;
 IPTOS_PREC_INTERNETCONTROL :: 0xc0;
 IPTOS_PREC_CRITIC_ECP :: 0xa0;
@@ -7404,6 +7932,7 @@ IPOPT_MINOFF :: 4;
 IPOPT_TS_TSONLY :: 0x0;
 IPOPT_TS_TSANDADDR :: 1;
 IPOPT_TS_PRESPEC :: 3;
+// bits for security (not byte swapped)
 IPOPT_SECUR_UNCLASS :: 0x0000;
 IPOPT_SECUR_CONFID :: 0xf135;
 IPOPT_SECUR_EFTO :: 0x789a;
@@ -7484,6 +8013,7 @@ IPV6_FLOWLABEL_MASK :: 0xffff0f00;
 IPV6_FLOW_ECN_MASK :: 0x00003000;
 IP6TOS_CE :: 0x01;
 IP6TOS_ECT :: 0x02;
+// To access the 6 bits of the DSCP value in the 32 bits ip6_flow field
 IP6FLOW_DSCP_MASK :: 0x0fc00000;
 IP6FLOW_DSCP_SHIFT :: 22;
 IP6OPT_PAD1 :: 0x00;
@@ -7539,6 +8069,7 @@ _PASSWORD_NOGID :: 0x02;
 _PASSWORD_NOCHG :: 0x04;
 _PASSWORD_NOEXP :: 0x08;
 _PASSWORD_WARNDAYS :: 14;
+// special day to force password change at next login
 _PASSWORD_CHGNOW :: -1;
 _PATH_GROUP :: "/etc/group";
 CODESET :: 0x0;
@@ -7601,6 +8132,7 @@ CRNCYSTR :: 56;
 D_MD_ORDER :: 57;
 _LIBICONV_VERSION :: 0x010B;
 __ICONV_F_HIDE_INVALID :: 0x0001;
+// iconvctl() request macros
 ICONV_TRIVIALP :: 0x0;
 ICONV_GET_TRANSLITERATE :: 1;
 ICONV_SET_TRANSLITERATE :: 2;
@@ -7692,6 +8224,7 @@ SCNiPTR :: "li";
 SCNoPTR :: "lo";
 SCNuPTR :: "lu";
 SCNxPTR :: "lx";
+// Characteristics of floating point types, C99 5.2.4.2.2
 FLT_EVAL_METHOD :: 0;
 FLT_RADIX :: 2;
 FLT_MANT_DIG :: 24;
@@ -7731,15 +8264,21 @@ LDBL_TRUE_MIN :: cast(float64) (5.0e-324);
 FLT_DECIMAL_DIG :: 9;
 DBL_DECIMAL_DIG :: 17;
 LDBL_DECIMAL_DIG :: 17;
+// ****************************************************************************
+//      Taxonomy of floating point data types                                 *
+// ****************************************************************************
 FP_NAN :: 1;
 FP_INFINITE :: 2;
 FP_ZERO :: 3;
 FP_NORMAL :: 4;
 FP_SUBNORMAL :: 5;
 FP_SUPERNORMAL :: 6;
+// On these architectures, fma(), fmaf( ), and fmal( ) are generally about as fast as (or faster
+// than) separate multiply and add of the same operands.
 FP_FAST_FMA :: 1;
 FP_FAST_FMAF :: 1;
 FP_FAST_FMAL :: 1;
+// The values returned by `ilogb' for 0 and NaN respectively.
 FP_ILOGB0 :: -2147483647 - 1;
 FP_ILOGBNAN :: -2147483647 - 1;
 MATH_ERRNO :: 1;
@@ -7772,18 +8311,24 @@ FE_UNDERFLOW :: 0x0008;
 FE_OVERFLOW :: 0x0004;
 FE_DIVBYZERO :: 0x0002;
 FE_INVALID :: 0x0001;
+// FE_FLUSHTOZERO An ARM-specific flag that is raised when a denormal is flushed to zero. This is
+// also called the "input denormal exception"
 FE_FLUSHTOZERO :: 0x0080;
 FE_ALL_EXCEPT :: 0x009f;
 FE_TONEAREST :: 0x00000000;
 FE_UPWARD :: 0x00400000;
 FE_DOWNWARD :: 0x00800000;
 FE_TOWARDZERO :: 0x00C00000;
+// GNU-like getopt_long()/getopt_long_only() with 4.4BSD optreset extension. getopt() is declared
+// here too for GNU programs.
 no_argument :: 0x0;
 required_argument :: 1;
 optional_argument :: 2;
 NL_SETD :: 1;
 NL_CAT_LOCALE :: 1;
+// Default search path.
 _PATH_DEFPATH :: "/usr/bin:/bin";
+// All standard utilities path.
 _PATH_STDPATH :: "/usr/bin:/bin:/usr/sbin:/sbin";
 _PATH_BSHELL :: "/bin/sh";
 _PATH_CONSOLE :: "/dev/console";
@@ -7806,6 +8351,7 @@ _PATH_SHELLS :: "/etc/shells";
 _PATH_TTY :: "/dev/tty";
 _PATH_UNIX :: "/mach";
 _PATH_VI :: "/usr/bin/vi";
+// Provide trailing slash, since mostly used for building pathnames.
 _PATH_DEV :: "/dev/";
 _PATH_TMP :: "/tmp/";
 _PATH_UUCPLOCK :: "/var/spool/lock/";
@@ -7831,6 +8377,7 @@ RESOLVE_VALIDMASK :: 0x000007FF;
 RESOLVE_RELATIVE_MASK :: RESOLVE_BENEATH | RESOLVE_NOCROSSMOUNT;
 _PTHREAD_MUTEX_POLICY_FAIRSHARE :: PTHREAD_MUTEX_POLICY_FAIRSHARE_NP;
 _PTHREAD_MUTEX_POLICY_FIRSTFIT :: PTHREAD_MUTEX_POLICY_FIRSTFIT_NP;
+// header Low-level lock API.
 OS_LOCK_API_VERSION :: 20160309;
 TARGET_OS_RTKIT :: 0x0;
 TARGET_RT_LITTLE_ENDIAN :: 1;
@@ -7851,14 +8398,57 @@ TARGET_CPU_ALPHA :: 0x0;
 TARGET_ABI_USES_IOS_VALUES :: 1;
 OSATOMIC_DEPRECATED :: 1;
 OSSPINLOCK_DEPRECATED :: 1;
+// abstract The default value for an <code>OSSpinLock</code>.
+//
+// discussion
+// 	The convention is that unlocked is zero, locked is nonzero.
 OS_SPINLOCK_INIT :: 0x0;
+// constant MALLOC_ZONE_MALLOC_DEFAULT_ALIGN Default alignment for
+// malloc_type_zone_malloc_with_options
 MALLOC_ZONE_MALLOC_DEFAULT_ALIGN :: 8;
 MALLOC_PTR_IN_USE_RANGE_TYPE :: 1;
 MALLOC_PTR_REGION_RANGE_TYPE :: 2;
 MALLOC_ADMIN_REGION_RANGE_TYPE :: 4;
 MALLOC_GUARD_REGION_RANGE_TYPE :: 8;
 MALLOC_ZONE_SPECIFIC_FLAGS :: 0xff00;
+// The value of "level" when passed to print_task() that corresponds to verbose passed to print()
 MALLOC_VERBOSE_PRINT_LEVEL :: 2;
+// Definitions
+//
+// ioctl description ------------------------------------- ---------------------------------------
+// DKIOCEJECT eject media DKIOCSYNCHRONIZE flush media
+//
+// DKIOCFORMAT format media DKIOCGETFORMATCAPACITIES get media's formattable capacities
+//
+// DKIOCGETBLOCKSIZE get media's block size DKIOCGETBLOCKCOUNT get media's block count
+// DKIOCGETFIRMWAREPATH get media's firmware path
+//
+// DKIOCISFORMATTED is media formatted? DKIOCISWRITABLE is media writable?
+//
+// DKIOCREQUESTIDLE idle media DKIOCUNMAP delete unused data
+//
+// DKIOCGETLOCATION get device's physical location
+//
+// DKIOCGETMAXBLOCKCOUNTREAD get maximum block count for reads DKIOCGETMAXBLOCKCOUNTWRITE get
+// maximum block count for writes DKIOCGETMAXBYTECOUNTREAD get maximum byte count for reads
+// DKIOCGETMAXBYTECOUNTWRITE get maximum byte count for writes
+//
+// DKIOCGETMAXSEGMENTCOUNTREAD get maximum segment count for reads DKIOCGETMAXSEGMENTCOUNTWRITE get
+// maximum segment count for writes DKIOCGETMAXSEGMENTBYTECOUNTREAD get maximum segment byte count
+// for reads DKIOCGETMAXSEGMENTBYTECOUNTWRITE get maximum segment byte count for writes
+//
+// DKIOCGETMINSEGMENTALIGNMENTBYTECOUNT get minimum segment alignment in bytes
+// DKIOCGETMAXSEGMENTADDRESSABLEBITCOUNT get maximum segment width in bits
+//
+// DKIOCGETFEATURES get device's feature set DKIOCGETPHYSICALBLOCKSIZE get device's block size
+// DKIOCGETCOMMANDPOOLSIZE get device's queue depth
+//
+// DKIOCGETPROVISIONSTATUS get device's block provision status DKIOCGETIOMINSATURATIONBYTECOUNT get
+// minimum byte count to saturate storage bandwidth
+//
+// DKIOCGETERRORDESCRIPTION get description of any drive error
+//
+// DKIOCGETMAXSWAPWRITE get maximum swap file write per day in bytes
 DK_FEATURE_BARRIER :: 0x00000002;
 DK_FEATURE_PRIORITY :: 0x00000004;
 DK_FEATURE_UNMAP :: 0x00000010;
@@ -7902,6 +8492,7 @@ DKIOCGETPROVISIONSTATUS :: 3223872591;
 DKIOCGETERRORDESCRIPTION :: 1075864656;
 DKIOCSYNCHRONIZECACHE :: 536896534;
 HAVE_VT_LOCKERFS :: 1;
+// flags for VNOP_BLOCKMAP
 VNODE_READ :: 0x01;
 VNODE_WRITE :: 0x02;
 VNODE_BLOCKMAP_NO_TRACK :: 0x04;
@@ -7912,7 +8503,9 @@ ALLOCATEALL :: 0x00000004;
 ALLOCATEPERSIST :: 0x00000008;
 ALLOCATEFROMPEOF :: 0x00000010;
 ALLOCATEFROMVOL :: 0x00000020;
+// Token indicating no attribute value yet assigned. some user source uses this
 VNOVAL :: -1;
+// Structure for vnode level IO compression stats
 IOCS_BUFFER_NUM_SIZE_BUCKETS :: 10;
 IOCS_BUFFER_MAX_BUCKET :: 9;
 IOCS_BUFFER_NUM_COMPRESSION_BUCKETS :: 7;
@@ -8048,16 +8641,24 @@ __DARWIN_ACL_ENTRY_DIRECTORY_INHERIT :: 1 << 6;
 __DARWIN_ACL_ENTRY_LIMIT_INHERIT :: 1 << 7;
 __DARWIN_ACL_ENTRY_ONLY_INHERIT :: 1 << 8;
 __DARWIN_ACL_FLAG_NO_INHERIT :: 1 << 17;
+// Implementation constants.
+//
+// The ACL_TYPE_EXTENDED binary format permits 169 entries plus the ACL header in a page. Give
+// ourselves some room to grow; this limit is arbitrary.
 ACL_MAX_ENTRIES :: 128;
 XATTR_NOFOLLOW :: 0x0001;
 XATTR_CREATE :: 0x0002;
 XATTR_REPLACE :: 0x0004;
+// Set this to bypass authorization checking (eg. if doing auth-related work)
 XATTR_NOSECURITY :: 0x0008;
+// Set this to bypass the default extended attribute file (dot-underscore file)
 XATTR_NODEFAULT :: 0x0010;
+// option for f/getxattr() and f/listxattr() to expose the HFS Compression extended attributes
 XATTR_SHOWCOMPRESSION :: 0x0020;
 XATTR_NOFOLLOW_ANY :: 0x0040;
 XATTR_RESOLVE_BENEATH :: 0x0080;
 XATTR_MAXNAMELEN :: 127;
+// See the ATTR_CMN_FNDRINFO section of getattrlist(2) for details on FinderInfo
 XATTR_FINDERINFO_NAME :: "com.apple.FinderInfo";
 XATTR_RESOURCEFORK_NAME :: "com.apple.ResourceFork";
 RB_AUTOBOOT :: 0x0;
@@ -8075,6 +8676,14 @@ RB_QUICK :: 0x400;
 RB_PANIC :: 0x800;
 RB_PANIC_ZPRINT :: 0x1000;
 RB_PANIC_FORCERESET :: 0x2000;
+// Constants for converting boot-style device number to type, adaptor (uba, mba, etc), unit number
+// and partition number. Type (== major device number) is in the low byte for backward
+// compatibility. Except for that of the "magic number", each mask applies to the shifted value.
+// Format:
+// 	 (4) (4) (4) (4)  (8)     (8)
+// 	--------------------------------
+// 	|MA | AD| CT| UN| PART  | TYPE |
+// 	--------------------------------
 B_ADAPTORSHIFT :: 24;
 B_ADAPTORMASK :: 0x0f;
 B_CONTROLLERSHIFT :: 20;
@@ -8364,6 +8973,8 @@ DTRACEACT_STOP :: DTRACEACT_PROC_DESTRUCTIVE + 1;
 DTRACEACT_RAISE :: DTRACEACT_PROC_DESTRUCTIVE + 2;
 DTRACEACT_SYSTEM :: DTRACEACT_PROC_DESTRUCTIVE + 3;
 DTRACEACT_FREOPEN :: DTRACEACT_PROC_DESTRUCTIVE + 4;
+// Dtrace stop() will task_suspend the currently running process. Dtrace pidresume(pid) will
+// task_resume it.
 DTRACEACT_PIDRESUME :: DTRACEACT_PROC_DESTRUCTIVE + 50;
 DTRACEACT_PROC_CONTROL :: 0x0300;
 DTRACEACT_KERNEL :: 0x0400;
@@ -8378,6 +8989,16 @@ DTRACEACT_SPECULATIVE :: 0x0600;
 DTRACEACT_SPECULATE :: DTRACEACT_SPECULATIVE + 1;
 DTRACEACT_COMMIT :: DTRACEACT_SPECULATIVE + 2;
 DTRACEACT_DISCARD :: DTRACEACT_SPECULATIVE + 3;
+// DTrace Aggregating Actions
+//
+// These are functions f(x) for which the following is true:
+//
+// f(f(x_0) U f(x_1) U ... U f(x_n)) = f(x_0 U x_1 U ... U x_n)
+//
+// where x_n is a set of arbitrary data. Aggregating actions are in their own DTrace action class,
+// DTTRACEACT_AGGREGATION. The macros provided here allow for easier processing of the aggregation
+// argument and data payload for a few aggregating actions (notably: quantize(), lquantize(), and
+// ustack()).
 DTRACEACT_AGGREGATION :: 0x0700;
 DTRACEAGG_COUNT :: DTRACEACT_AGGREGATION + 1;
 DTRACEAGG_MIN :: DTRACEACT_AGGREGATION + 2;
@@ -8541,6 +9162,7 @@ DTRACE_PRIV_PROC :: 0x0004;
 DTRACE_PRIV_OWNER :: 0x0008;
 DTRACE_PRIV_ZONEOWNER :: 0x0010;
 DTRACE_PRIV_ALL :: 31;
+// coding this as IOC_VOID allows this driver to handle its own copyin/copuout
 DTRACEIOC :: 536896512;
 DTRACEIOC_PROVIDER :: DTRACEIOC | 1;
 DTRACEIOC_PROBES :: DTRACEIOC | 2;
@@ -8595,6 +9217,7 @@ SIGNATURE :: 10;
 SHUTDOWN_TIME :: 11;
 UTMPX_AUTOFILL_MASK :: 0x8000;
 UTMPX_DEAD_IF_CORRESPONDING_MASK :: 0x4000;
+// notify(3) change notification name
 UTMPX_CHANGE_NOTIFICATION :: "com.apple.system.utmpx";
 _PATH_LOG :: "/var/run/syslog";
 LOG_EMERG :: 0x0;
@@ -8644,6 +9267,7 @@ UL_SETFSIZE :: 2;
 TZDIR :: "/var/db/timezone/zoneinfo";
 TZDEFAULT :: "/etc/localtime";
 TZDEFRULES :: "posixrules";
+// * Each file begins with. . .
 TZ_MAGIC :: "TZif";
 TZ_MAX_TIMES :: 1200;
 TZ_MAX_TYPES :: 256;
@@ -8698,6 +9322,7 @@ EX_PROTOCOL :: 76;
 EX_NOPERM :: 77;
 EX_CONFIG :: 78;
 EX__MAX :: 78;
+// Pre-4BSD archives had these magic numbers in them.
 OARMAG1 :: 0xff6d;
 OARMAG2 :: 0xff65;
 ARMAG :: "!<arch>\n";
@@ -8777,6 +9402,7 @@ MM_HALT :: 1;
 MM_ERROR :: 2;
 MM_WARNING :: 3;
 MM_INFO :: 4;
+// Null options.
 MM_NULLLBL :: cast(*u8) 0x0;
 MM_NULLSEV :: 0x0;
 MM_NULLMC :: 0x0;
@@ -10172,42 +10798,24 @@ ostat :: struct {
 }
 
 stat :: struct {
-    // `[XSI]` ID of device containing file
-    st_dev: dev_t #align 8;
-    // `[XSI]` Mode of file (see below)
-    st_mode: mode_t;
-    // `[XSI]` Number of hard links
-    st_nlink: nlink_t;
-    // `[XSI]` File serial number
-    st_ino: u64;
-    // `[XSI]` User ID of the file
-    st_uid: uid_t;
-    // `[XSI]` Group ID of the file
-    st_gid: gid_t;
-    // `[XSI]` Device ID
-    st_rdev: dev_t;
-    // time of last access
-    st_atimespec: timespec;
-    // time of last data modification
-    st_mtimespec: timespec;
-    // time of last status change
-    st_ctimespec: timespec;
-    // time of file creation(birth)
-    st_birthtimespec: timespec;
-    // `[XSI]` file size, in bytes
-    st_size: s64;
-    // `[XSI]` blocks allocated for file
-    st_blocks: blkcnt_t;
-    // `[XSI]` optimal blocksize for I/O
-    st_blksize: blksize_t;
-    // user defined flags for file
-    st_flags: u32;
-    // file generation number
-    st_gen: u32;
-    // RESERVED: DO NOT USE!
-    st_lspare: s32;
-    // RESERVED: DO NOT USE!
-    st_qspare: [2] s64;
+    st_dev: dev_t #align 8; // `[XSI]` ID of device containing file
+    st_mode: mode_t; // `[XSI]` Mode of file (see below)
+    st_nlink: nlink_t; // `[XSI]` Number of hard links
+    st_ino: u64; // `[XSI]` File serial number
+    st_uid: uid_t; // `[XSI]` User ID of the file
+    st_gid: gid_t; // `[XSI]` Group ID of the file
+    st_rdev: dev_t; // `[XSI]` Device ID
+    st_atimespec: timespec; // time of last access
+    st_mtimespec: timespec; // time of last data modification
+    st_ctimespec: timespec; // time of last status change
+    st_birthtimespec: timespec; // time of file creation(birth)
+    st_size: s64; // `[XSI]` file size, in bytes
+    st_blocks: blkcnt_t; // `[XSI]` blocks allocated for file
+    st_blksize: blksize_t; // `[XSI]` optimal blocksize for I/O
+    st_flags: u32; // user defined flags for file
+    st_gen: u32; // file generation number
+    st_lspare: s32; // RESERVED: DO NOT USE!
+    st_qspare: [2] s64; // RESERVED: DO NOT USE!
 }
 
 // `[XSI]`
@@ -13202,40 +13810,23 @@ vnode :: struct {} // Native incomplete type; pointers only.
 vnode_t :: *vnode;
 
 statfs :: struct {
-    // fundamental file system block size
-    f_bsize: u32 #align 8;
-    // optimal transfer block size
-    f_iosize: s32;
-    // total data blocks in file system
-    f_blocks: u64;
-    // free blocks in fs
-    f_bfree: u64;
-    // free blocks avail to non-superuser
-    f_bavail: u64;
-    // total file nodes in file system
-    f_files: u64;
-    // free file nodes in fs
-    f_ffree: u64;
-    // file system id
-    f_fsid: fsid_t;
-    // user that mounted the filesystem
-    f_owner: uid_t;
-    // type of filesystem
-    f_type: u32;
-    // copy of mount exported flags
-    f_flags: u32;
-    // fs sub-type (flavor)
-    f_fssubtype: u32;
-    // fs type name
-    f_fstypename: [16] u8;
-    // directory on which mounted
-    f_mntonname: [1024] u8;
-    // mounted filesystem
-    f_mntfromname: [1024] u8;
-    // extended flags
-    f_flags_ext: u32;
-    // For future use
-    f_reserved: [7] u32;
+    f_bsize: u32 #align 8; // fundamental file system block size
+    f_iosize: s32; // optimal transfer block size
+    f_blocks: u64; // total data blocks in file system
+    f_bfree: u64; // free blocks in fs
+    f_bavail: u64; // free blocks avail to non-superuser
+    f_files: u64; // total file nodes in file system
+    f_ffree: u64; // free file nodes in fs
+    f_fsid: fsid_t; // file system id
+    f_owner: uid_t; // user that mounted the filesystem
+    f_type: u32; // type of filesystem
+    f_flags: u32; // copy of mount exported flags
+    f_fssubtype: u32; // fs sub-type (flavor)
+    f_fstypename: [16] u8; // fs type name
+    f_mntonname: [1024] u8; // directory on which mounted
+    f_mntfromname: [1024] u8; // mounted filesystem
+    f_flags_ext: u32; // extended flags
+    f_reserved: [7] u32; // For future use
 }
 
 vfsstatfs :: struct #no_padding {
