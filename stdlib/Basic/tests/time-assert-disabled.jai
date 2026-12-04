@@ -7,12 +7,12 @@ main :: () {
     before: P.timespec;
     after: P.timespec;
 
-    status := P.clock_gettime(.REALTIME, *before);
+    status := P.clock_gettime(cast(P.clockid_t) P.CLOCK_REALTIME, *before);
 
     B.assert(status == 0);
     consensus := Off.current_time_consensus();
 
-    status = P.clock_gettime(.REALTIME, *after);
+    status = P.clock_gettime(cast(P.clockid_t) P.CLOCK_REALTIME, *after);
     B.assert(status == 0);
     actual, valid := Off.to_timespec(consensus);
 
@@ -20,11 +20,11 @@ main :: () {
     B.assert(actual.tv_sec > before.tv_sec || (actual.tv_sec == before.tv_sec && actual.tv_nsec >= before.tv_nsec));
     B.assert(actual.tv_sec < after.tv_sec || (actual.tv_sec == after.tv_sec && actual.tv_nsec <= after.tv_nsec));
 
-    status = P.clock_gettime(.MONOTONIC, *before);
+    status = P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC, *before);
     B.assert(status == 0);
     monotonic := Off.current_time_monotonic();
 
-    status = P.clock_gettime(.MONOTONIC, *after);
+    status = P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC, *after);
     B.assert(status == 0);
     lower := Off.seconds_to_apollo(before.tv_sec);
     upper := Off.seconds_to_apollo(after.tv_sec + 1);

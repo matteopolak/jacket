@@ -145,7 +145,7 @@ get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Pr
 #scope_module
 clock_milliseconds :: () -> s64, bool #no_context {
     value: P.timespec;
-    if P.clock_gettime(P.clockid_t.MONOTONIC, *value) != 0 return 0, false;
+    if P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC, *value) != 0 return 0, false;
     return value.tv_sec * 1000 + value.tv_nsec / 1000000, true;
 }
 

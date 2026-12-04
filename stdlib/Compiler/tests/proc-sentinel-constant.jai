@@ -20,9 +20,13 @@ main :: () {
     // All ones at the pointer's width; a 4-byte pointer zero-extends to `s64`.
     assert(cast(s64) cast(*void) ERROR == ifx size_of(*void) == 8 then -1 else 0xFFFF_FFFF);
 
-    // The reviewed macOS dispositions are raw pointers; Linux types handlers.
+    // The signal dispositions are constants of the handler type.
     action: sigaction_t;
-    action.sa_handler = cast(Handler) SIG_IGN;
-    assert(action.sa_handler == cast(Handler) SIG_IGN && action.sa_handler != cast(Handler) SIG_DFL);
+
+    #if OS == .LINUX disposition := *action.__sigaction_handler.sa_handler;
+    else disposition := *action.__sigaction_u.__sa_handler;
+
+    <<disposition = cast(Handler) SIG_IGN;
+    assert(<<disposition == cast(Handler) SIG_IGN && <<disposition != cast(Handler) SIG_DFL);
     print("ok\n");
 }

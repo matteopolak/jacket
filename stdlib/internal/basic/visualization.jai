@@ -104,7 +104,7 @@ visualization_fail_once :: (message: string) {
 visualization_clock :: () -> (success: bool, now: u64) {
     #if VISUALIZATION_NATIVE {
         stamp: Visualization_POSIX.timespec;
-        if Visualization_POSIX.clock_gettime(.MONOTONIC, *stamp) != 0 return false, 0;
+        if Visualization_POSIX.clock_gettime(cast(Visualization_POSIX.clockid_t) Visualization_POSIX.CLOCK_MONOTONIC, *stamp) != 0 return false, 0;
         return true, cast(u64) stamp.tv_sec * 1000000000 + cast(u64) stamp.tv_nsec;
     } else return false, 0;
 }

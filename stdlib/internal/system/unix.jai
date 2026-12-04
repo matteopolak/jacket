@@ -14,7 +14,7 @@ Processor_Query_Type :: enum u8 {
 } else {
     read_cpu_counter :: inline () -> u64 {
         sampled: P.timespec;
-        result := P.clock_gettime(.MONOTONIC_RAW, *sampled);
+        result := P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC_RAW, *sampled);
 
         if result != 0 {
             native_failure("raw monotonic counter query failed\n");

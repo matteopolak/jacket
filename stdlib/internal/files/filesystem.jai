@@ -600,7 +600,14 @@ canonical_destination :: (path: string) -> string, bool {
 }
 
 stat_timestamp :: (stat: P.stat_t) -> Apollo_Time #no_aoc {
-    modified := #ifx OS == .MACOS then stat.st_mtimespec else stat.st_mtime;
+    #if OS == .MACOS {
+        modified := stat.st_mtimespec;
+    } else #if OS == .LINUX {
+        modified := stat.st_mtim;
+    } else {
+        modified := stat.st_mtime;
+    }
+
     seconds := seconds_to_apollo(modified.tv_sec);
     nanos := nanoseconds_to_apollo(modified.tv_nsec);
     low := seconds.low + nanos.low;

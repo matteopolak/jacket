@@ -172,7 +172,7 @@ codex_timestamp :: () -> Apollo_Time, bool #no_aoc {
 
     #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
         now: Codex_POSIX.timespec;
-        if Codex_POSIX.clock_gettime(.REALTIME, *now) != 0 return APOLLO_TIME_INVALID, false;
+        if Codex_POSIX.clock_gettime(cast(Codex_POSIX.clockid_t) Codex_POSIX.CLOCK_REALTIME, *now) != 0 return APOLLO_TIME_INVALID, false;
         seconds = now.tv_sec;
         nanoseconds = now.tv_nsec;
     } else #if OS == .WINDOWS {

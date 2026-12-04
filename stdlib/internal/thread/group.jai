@@ -218,7 +218,7 @@ clock_seconds :: () -> float64 {
         return cast(float64) counter.QuadPart / cast(float64) frequency.QuadPart;
     } else {
         value: P.timespec;
-        result := P.clock_gettime(P.clockid_t.MONOTONIC, *value);
+        result := P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC, *value);
         if !sdk_ok(result, "thread group clock query failed") c_abort();
         return cast(float64) value.tv_sec + cast(float64) value.tv_nsec / 1000000000.0;
     }

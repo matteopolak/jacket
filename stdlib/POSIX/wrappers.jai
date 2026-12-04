@@ -107,12 +107,12 @@
         converted.st_size = native.st_size;
         converted.st_blksize = native.st_blksize;
         converted.st_blocks = native.st_blocks;
-        converted.st_atime.tv_sec = native.st_atime;
-        converted.st_atime.tv_nsec = cast(s64) native.st_atime_nsec;
-        converted.st_mtime.tv_sec = native.st_mtime;
-        converted.st_mtime.tv_nsec = cast(s64) native.st_mtime_nsec;
-        converted.st_ctime.tv_sec = native.st_ctime;
-        converted.st_ctime.tv_nsec = cast(s64) native.st_ctime_nsec;
+        converted.st_atim.tv_sec = native.st_atime;
+        converted.st_atim.tv_nsec = cast(s64) native.st_atime_nsec;
+        converted.st_mtim.tv_sec = native.st_mtime;
+        converted.st_mtim.tv_nsec = cast(s64) native.st_mtime_nsec;
+        converted.st_ctim.tv_sec = native.st_ctime;
+        converted.st_ctim.tv_nsec = cast(s64) native.st_ctime_nsec;
         <<destination = converted;
     }
 }

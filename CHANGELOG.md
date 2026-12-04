@@ -103,6 +103,9 @@ Fuzzing and parser fixes.
 - `Windows` declares every `IDC_` cursor identifier.
 - `Windows` declares `INFINITE` from `winbase.h` instead of `helpers.jai`.
 - `Windows` binds C enums as enums: `SetInformationJobObject(job, .ExtendedLimitInformation, ...)` works, and `JobObjectExtendedLimitInformation` still names the value.
+- `POSIX` on Linux is generated from a pinned Debian sysroot for six CPUs; `clockid_t` is an `s32` with `CLOCK_` constants.
+- `Bindings_Generator` binds a macro that casts an integer to a procedure typedef, such as `SIG_IGN`.
+- `Bindings_Generator` writes C enums whose values differ only by a leading underscore, such as `__ISwupper` and `_ISwupper`.
 - `Bindings_Generator` binds a macro that follows `#ifndef` of its own name when it has a value, such as `S_IFMT`.
 - `Bindings_Generator` accepts warnings from headers read through `-include`.
 - `Bindings_Generator` binds a macro it reads only by value as an untyped integer when it fits, such as `SDL_WINDOWPOS_CENTERED`.

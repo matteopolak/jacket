@@ -48,7 +48,7 @@
     // Sources: [@code-321, src/utils.jai:9], [@code-188, src/main.jai:160], [@code-176, examples/06/6B/6B.1_Apollo_time.jai:5]
     current_time_consensus :: () -> Apollo_Time {
         value: Clock_Native.timespec;
-        status := Clock_Native.clock_gettime(.REALTIME, *value);
+        status := Clock_Native.clock_gettime(cast(Clock_Native.clockid_t) Clock_Native.CLOCK_REALTIME, *value);
 
         if status != 0 {
             report_time_failure("realtime clock query failed");
@@ -69,7 +69,7 @@
     // Sources: [@code-265, 2015/2015.jai:8], [@code-216, code_search.jai:556], [@code-290, main.jai:62]
     current_time_monotonic :: () -> Apollo_Time {
         value: Clock_Native.timespec;
-        status := Clock_Native.clock_gettime(.MONOTONIC, *value);
+        status := Clock_Native.clock_gettime(cast(Clock_Native.clockid_t) Clock_Native.CLOCK_MONOTONIC, *value);
 
         if status != 0 {
             report_time_failure("monotonic clock query failed");

@@ -61,3 +61,13 @@
     libc :: #library,system "c"; @native(external)
     #scope_export
 }
+
+#if OS == .LINUX {
+    // Creates a pipe: `fds[0]` is its read end and `fds[1]` its write end. The header writes the parameter as an
+    // array of two, which the other systems keep.
+    pipe :: (fds: *[2] s32) -> s32 #foreign libc;
+
+    #scope_file
+    libc :: #library,system "c"; @native(external)
+    #scope_export
+}

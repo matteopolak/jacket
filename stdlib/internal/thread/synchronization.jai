@@ -353,7 +353,7 @@ destroy_semaphore :: (s: *Semaphore) -> bool {
 
 absolute_timeout :: (milliseconds: s32) -> P.timespec, bool #no_context {
     value: P.timespec;
-    if P.clock_gettime(P.clockid_t.REALTIME, *value) != 0 return value, false;
+    if P.clock_gettime(cast(P.clockid_t) P.CLOCK_REALTIME, *value) != 0 return value, false;
 
     value.tv_sec += milliseconds / 1000;
     value.tv_nsec += (milliseconds % 1000) * 1000000;
@@ -367,7 +367,7 @@ absolute_timeout :: (milliseconds: s32) -> P.timespec, bool #no_context {
 
 monotonic_milliseconds :: () -> s64, bool #no_context {
     value: P.timespec;
-    if P.clock_gettime(P.clockid_t.MONOTONIC, *value) != 0 return 0, false;
+    if P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC, *value) != 0 return 0, false;
     return value.tv_sec * 1000 + value.tv_nsec / 1000000, true;
 }
 

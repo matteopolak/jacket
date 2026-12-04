@@ -32,7 +32,7 @@ profile_clock_ticks :: () -> s64, bool {
         return count.QuadPart, true;
     } else #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
         time: Profile_POSIX.timespec;
-        if Profile_POSIX.clock_gettime(.MONOTONIC, *time) != 0 {
+        if Profile_POSIX.clock_gettime(cast(Profile_POSIX.clockid_t) Profile_POSIX.CLOCK_MONOTONIC, *time) != 0 {
             log_error("Iprof: native monotonic clock read failed\n");
             return 0, false;
         }

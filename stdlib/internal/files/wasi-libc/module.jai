@@ -104,6 +104,9 @@ clockid_t :: enum s32 {
     MONOTONIC :: 1;
 }
 
+CLOCK_REALTIME :: 0;
+CLOCK_MONOTONIC :: 1;
+
 timespec :: struct {
     tv_sec: time_t;
     tv_nsec: s64;
