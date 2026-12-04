@@ -24,10 +24,10 @@ def main():
         result = run([JAIC, ROOT / f"tests/compiler/rejections/{name}.jai", "-check"], expected=None, code=1)
         if result.stderr.count("error:") != 1 or diagnostic not in result.stderr:
             raise RuntimeError(f"Expected one genuine compiler diagnostic from {name}")
-    paths = [ROOT / "stdlib/Check/module.jai", ROOT / "stdlib/internal/developer-tools/check-engine/module.jai",
+    paths = [ROOT / "stdlib/Check/module.jai", ROOT / "stdlib/Check/engine.jai",
              ROOT / "stdlib/Check/tests/driven/check-plugin.jai", ROOT / "stdlib/Check/tests/driven/check-plugin-workspace.jai"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths,
-         ROOT / "stdlib/internal/developer-tools/porting-check.jai", ROOT / "stdlib/internal/developer-tools/check-bindings.jai",
+         ROOT / "stdlib/Check/porting-check.jai", ROOT / "stdlib/Check/check-bindings.jai",
          ROOT / "tests/compiler/rejections/check-plugin-porting.jai", ROOT / "tests/compiler/rejections/check-plugin-bindings.jai"])
     run([cargo_binary("jailint"), "-D", "warnings", *paths])
     run([cargo_binary("jailint"), "-D", "warnings", "-os", "windows", "-cpu", "x64", *paths])

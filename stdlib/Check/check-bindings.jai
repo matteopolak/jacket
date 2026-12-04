@@ -1,3 +1,8 @@
+// Checks that the foreign name of an `#elsewhere` procedure header matches its Jai signature for the given
+// operating system and CPU, and returns whether it does.
+//
+// Mismatches are logged as problems. Returns true without checking when the header is not `#elsewhere`,
+// when its Jai and foreign names are the same, or when the target is not supported.
 verify_elsewhere_binding :: (header: *Code_Procedure_Header, os: Operating_System_Tag, cpu: CPU_Tag) -> bool {
     if !header return binding_problem(null, "null procedure header");
     if !(header.procedure_flags & .ELSEWHERE) || header.name == header.foreign_function_name return true;
@@ -49,10 +54,13 @@ verify_elsewhere_binding :: (header: *Code_Procedure_Header, os: Operating_Syste
     return true;
 }
 
+// Logs the peak and total number of bytes the binding checks used for parsing mangled types.
 print_binding_check_memory_stats :: () {
     log("Check: mangled-type pool peak=% bytes cumulative=% bytes\n", binding_pool_peak, binding_pool_total);
 }
 
+// Prints the statistics of [print_binding_check_memory_stats] when the module is built with
+// [DEBUG_BINDINGS]; otherwise does nothing.
 finish_error_checking :: () {
     #if DEBUG_BINDINGS print_binding_check_memory_stats();
 }

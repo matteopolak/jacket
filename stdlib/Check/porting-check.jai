@@ -1,15 +1,32 @@
+// Selects which porting checks [check_c_porting] runs. `skip_modules` skips code that comes from imported
+// modules instead of the main program.
+C_Porting_Check_Settings :: struct {
+    skip_modules := false;
+    check_treatment_of_arrays_as_pointers_in_procedure_calls := true;
+    check_treatment_of_arrays_as_pointers_in_assignments := true;
+    check_intermediate_cast_to_int_when_adding_small_integers := true;
+}
+
+// Returns whether the checks skip `node`: always for a null node, and for code from an imported module
+// when `settings.skip_modules` is set.
 should_skip :: (node: *Code_Node, settings: C_Porting_Check_Settings) -> bool {
     if !node return true;
     if !settings.skip_modules || !node.enclosing_load || !node.enclosing_load.enclosing_import return false;
     return node.enclosing_load.enclosing_import.module_type != .MAIN_PROGRAM;
 }
 
+// Returns whether the type of `node` is a fixed-size array. A null node gives false.
 is_of_fixed_array_type :: (node: *Code_Node) -> bool {
     if !node return false;
     type := porting_base_type(node.type);
     return type != null && type.type == .ARRAY && (cast(*Type_Info_Array) type).array_type == .FIXED;
 }
 
+// Reports porting mistakes in the procedure bodies of a `.TYPECHECKED` message: a fixed array used as a
+// pointer in an assignment or a call, and two small integers added without an intermediate cast.
+// `settings` turns each check on or off.
+//
+// Other message kinds are ignored. A second overload checks one typechecked procedure body.
 check_c_porting :: (message: *Message, settings: C_Porting_Check_Settings) {
     if !message || message.kind != .TYPECHECKED return;
     for tc: (cast(*Message_Typechecked) message).procedure_bodies check_c_porting(tc, settings);
@@ -53,6 +70,10 @@ check_c_porting :: (tc: Typechecked(Code_Procedure_Body), settings: C_Porting_Ch
     }
 }
 
+// The plugin's `message` callback. For messages of the plugin's own workspace it runs [check_c_porting]
+// with the default settings and, when `CHECK_BINDINGS` is on, [verify_elsewhere_binding] on every
+// procedure header of a `.TYPECHECKED` message.
+// Sources: [@code-314, build/build.jai:189], [@code-176, examples/30/cpp_library/first.jai:36], [@code-210, build_examples.jai:31]
 do_error_checking :: (p: *Metaprogram_Plugin, message: *Message) {
     if p && message && message.workspace != p.workspace return;
 
