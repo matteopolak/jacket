@@ -223,7 +223,9 @@ def ndk_sysroot(source, cpu, multiarch):
 
 
 def macos_sdk():
-    """The folder of the macOS SDK that `xcrun` selects."""
+    """The folder of the macOS SDK: `SDKROOT` when set, else the one `xcrun` selects."""
+    if os.environ.get('SDKROOT'):
+        return os.environ['SDKROOT']
     return subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True, check=True).stdout.strip()
 
 

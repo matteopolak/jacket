@@ -64,6 +64,8 @@ Constant addresses, values returned from macros, and pointers to returned proced
 Fuzzing and parser fixes.
 
 - Doc comments end with a `Sources:` line naming public code that uses the declaration, listed in `docs/sources`.
+- `POSIX` writes related `#define` groups of the socket headers (`AI_*`, `SO_*`) as enums, and enums of bits as `enum_flags`.
+- `Socket` shares `AI`, `MSG`, `IPPROTO`, `SHUT`, `SCM`, `IFF`, `TCP`, `SOCK`, `tcphdr` and `tcp_info` with `POSIX`.
 - `Linux` no longer redeclares what `POSIX` binds (`epoll_*`, `inotify_*`, `EPOLL*`, `IN_*`, `RWF_*`), so a program importing both can call `epoll_create1`.
 - A program importing `Socket` and `POSIX` sees one `sockaddr`, `sockaddr_in` and `in_addr` on Linux, macOS and Android.
 - Constants, variables and `#type` aliases get `Sources:` lines too.
@@ -79,6 +81,7 @@ Fuzzing and parser fixes.
 - `d3d_compiler`, `SDL` and `X11` are generated from their headers; SDL and X11 enum values keep their C names.
 - `ImGui` is generated from `imgui.h`, with its C++ symbols bound by mangled name.
 - `nvidia_aftermath` is generated from the Aftermath SDK headers, and now loads on Linux, with the Vulkan entry points.
+- `Bindings_Generator` exports the names programs use, and the libclang bindings and helpers stay inside the module.
 - `Bindings_Generator` skips a declaration it cannot write and says which, instead of dropping the rest of the file.
 - `Bindings_Generator` writes a `const char *` string default and keeps static members out of a record's fields.
 - `Bindings_Generator` writes the octal and `\a`-style escapes of a C string macro the way Jai spells them.
