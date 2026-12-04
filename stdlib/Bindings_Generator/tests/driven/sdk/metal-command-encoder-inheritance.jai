@@ -1,7 +1,7 @@
 M :: #import "Metal";
 O :: #import "Objective_C";
 
-#assert offset_of(M.MTLRenderCommandEncoder, "mtlcommandencder") == 0;
+#assert offset_of(M.MTLRenderCommandEncoder, "mtlcommandencoder") == 0;
 #assert size_of(M.MTLRenderCommandEncoder) == size_of(M.MTLCommandEncoder);
 
 probe :: #library,system "appkit_metal_contract_probe";
@@ -31,7 +31,7 @@ main :: () {
     base: *M.MTLCommandEncoder = encoder;
 
     check(cast(*void) base == cast(*void) encoder);
-    check(*encoder.mtlcommandencder == base);
+    check(*encoder.mtlcommandencoder == base);
     check(encoder.device(encoder) == native_device());
     label := native_label();
 

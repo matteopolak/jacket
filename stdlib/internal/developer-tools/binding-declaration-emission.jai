@@ -26,8 +26,13 @@ binding_declaration :: (builder: *String_Builder, declaration: *Declaration, sco
     if declaration.kind == .FUNCTION print_function(builder, cast(*Function) declaration, scope, declaration.foreign_name);
     else if declaration.kind == .ENUM print_enum(builder, cast(*Enum) declaration);
     else if declaration.kind == .TYPEDEF print_typedef(builder, cast(*Typedef) declaration);
-    else if declaration.kind == .STRUCT print_struct(builder, cast(*Struct) declaration, existing, explicit_alignment);
-    else if declaration.kind == .NAMESPACE print_namespace(builder, cast(*Namespace) declaration);
+    else if declaration.kind == .STRUCT {
+        // The methods of a category or class extension are written in its class.
+        category := cast(*Struct) declaration;
+        merged := (category.flags & .OBJC_CATEGORY) != 0 && category.parent != null && (category.parent.decl_flags & .OMIT_FROM_OUTPUT) == 0;
+
+        if !merged print_struct(builder, category, existing, explicit_alignment);
+    } else if declaration.kind == .NAMESPACE print_namespace(builder, cast(*Namespace) declaration);
     else if declaration.kind == .MACRO_DEFINITION {
         if !declaration.expression || declaration.expression.kind != .LITERAL return false;
 
@@ -350,8 +355,15 @@ binding_objc_local_name :: (arguments: [] *Declaration, prefix: string) -> strin
 binding_objc_function :: (builder: *String_Builder, function: *Function, scope: *Declaration) -> bool {
     signature := function.type.type_of_function;
     generator := gp_current_generator();
+    class_method := (signature.flags & .OBJC_CLASS_METHOD) != 0;
+    first_argument := ifx class_method then 0 else 1;
 
-    if !generator || !signature.arguments.count || !binding_argument_view_valid(signature.arguments) {
+    // An instance method takes its receiver as the first argument; a class method is sent to the class object, found by name.
+    owner := scope;
+
+    if owner && owner.kind == .STRUCT && ((cast(*Struct) owner).flags & .OBJC_CATEGORY) != 0 && owner.parent owner = owner.parent;
+
+    if !generator || !binding_argument_view_valid(signature.arguments) || (class_method && (!owner || !owner.name.count)) || (!class_method && !signature.arguments.count) {
         log_error("Bindings_Generator: Objective-C wrapper requires a represented receiver argument\n");
         return false;
     }
@@ -365,20 +377,20 @@ binding_objc_function :: (builder: *String_Builder, function: *Function, scope: 
     send_name := binding_objc_local_name(signature.arguments, "__objc_send");
     call_name := binding_objc_local_name(signature.arguments, "__objc_call");
     selector_arg_name := binding_objc_local_name(signature.arguments, "__objc_selector");
+    register_name := binding_objc_local_name(signature.arguments, "__objc_register");
+    class_name := binding_objc_local_name(signature.arguments, "__objc_class");
+    receiver_name := binding_objc_local_name(signature.arguments, "__objc_receiver");
 
     defer {
         free(runtime_name);
         free(send_name);
         free(call_name);
         free(selector_arg_name);
+        free(register_name);
+        free(class_name);
+        free(receiver_name);
     }
 
-    selector_name := tprint("SEL_%", function.output_name);
-    selector := Declaration.{ kind = .DECLARATION, library = function.library };
-
-    print_to_builder(builder, "%: *void ", selector_name);
-    append_elsewhere(builder, *selector, selector_name, selector_name);
-    append(builder, ";\n");
     outer := signature.*;
     outer.flags &= ~(Function_Type.Flags.OBJC_METHOD | .OBJC_CLASS_METHOD | .INLINE);
     print_to_builder(builder, "% :: ", function.output_name);
@@ -392,15 +404,26 @@ binding_objc_function :: (builder: *String_Builder, function: *Function, scope: 
     else if result && (result.number_flags & .FLOAT) != 0 entry = "objc_msgSend_fpret";
 
     emit_model_quoted(builder, entry);
+    print_to_builder(builder, ";\n % :: (name: *u8) -> *void #foreign % ", register_name, runtime_name);
+    emit_model_quoted(builder, "sel_registerName");
+
+    if class_method {
+        print_to_builder(builder, ";\n % :: (name: *u8) -> *void #foreign % ", class_name, runtime_name);
+        emit_model_quoted(builder, "objc_getClass");
+    }
+
     print_to_builder(builder, ";\n % := cast(", call_name);
     arguments: [..] *Declaration;
 
     defer array_free(arguments);
-    array_add(*arguments, signature.arguments[0]);
+    receiver := Declaration.{ output_name = receiver_name, type = generator.type_def_ptr_void };
     selector_arg := Declaration.{ output_name = selector_arg_name, type = generator.type_def_ptr_void };
 
+    if class_method array_add(*arguments, *receiver);
+    else array_add(*arguments, signature.arguments[0]);
+
     array_add(*arguments, *selector_arg);
-    for index: 1..signature.arguments.count - 1 array_add(*arguments, signature.arguments[index]);
+    for index: first_argument..signature.arguments.count - 1 array_add(*arguments, signature.arguments[index]);
 
     inner := outer;
     inner.arguments.count = arguments.count;
@@ -410,8 +433,16 @@ binding_objc_function :: (builder: *String_Builder, function: *Function, scope: 
     print_to_builder(builder, " #c_call) %;\n ", send_name);
     if !is_void_type(signature.return_type) append(builder, "return ");
 
-    print_to_builder(builder, "%(%, %", call_name, signature.arguments[0].output_name, selector_name);
-    for index: 1..signature.arguments.count - 1 print_to_builder(builder, ", %", signature.arguments[index].output_name);
+    if class_method {
+        print_to_builder(builder, "%(%(", call_name, class_name);
+        emit_model_quoted(builder, owner.name);
+        append(builder, ")");
+    } else print_to_builder(builder, "%(%", call_name, signature.arguments[0].output_name);
+
+    print_to_builder(builder, ", %(", register_name);
+    emit_model_quoted(builder, function.foreign_name);
+    append(builder, ")");
+    for index: first_argument..signature.arguments.count - 1 print_to_builder(builder, ", %", signature.arguments[index].output_name);
 
     append(builder, ");\n}\n");
 
@@ -656,6 +687,43 @@ binding_anonymous_member :: (builder: *String_Builder, record: *Struct, existing
     return !builder.failed;
 }
 
+// The methods written in the body of an Objective-C class: its own, with those of its categories and class
+// extensions. `storage` holds them when there are any.
+binding_objc_members :: (record: *Struct, storage: *[..] *Declaration) -> [] *Declaration {
+    generator := gp_current_generator();
+    if !generator return record.declarations;
+
+    for member: generator.global_scope.members {
+        if !member || member.kind != .STRUCT || member.parent != cast(*Declaration) record || (member.decl_flags & .OMIT_FROM_OUTPUT) != 0 continue;
+        if ((cast(*Struct) member).flags & .OBJC_CATEGORY) == 0 continue;
+
+        for method: (cast(*Struct) member).declarations array_add(storage, method);
+    }
+
+    if !storage.count return record.declarations;
+
+    for method: record.declarations array_add(storage, method);
+
+    return storage.*;
+}
+
+// A class or protocol that inherits holds its parent first, so that the parent's methods are found through it.
+binding_objc_parents :: (builder: *String_Builder, record: *Struct) {
+    for parent: record.parents {
+        if !parent || !parent.type || !parent.type.type_of_struct continue;
+
+        // A protocol of another library, such as `NSCopying`, is not written here, and a class is found by name.
+        base := parent.type.type_of_struct;
+        if (base.flags & .OBJC_PROTOCOL) != 0 && (base.decl_flags & .OMIT_FROM_OUTPUT) != 0 continue;
+
+        append_indentation(builder);
+        lowered := to_lower_copy(parent.output_name);
+
+        defer free(lowered);
+        print_to_builder(builder, "using #as %: %;\n", lowered, parent.output_name);
+    }
+}
+
 binding_struct_body :: (builder: *String_Builder, record: *Struct, existing: *[..] *Declaration, explicit_alignment: int) -> bool {
     generator := gp_current_generator();
     if !generator || !record || !record.type return false;
@@ -665,6 +733,9 @@ binding_struct_body :: (builder: *String_Builder, record: *Struct, existing: *[.
     defer BE_Traversal.leave();
 
     fields: [] *Declaration;
+    objc_members: [..] *Declaration;
+
+    defer array_free(objc_members);
     alignment := record.type.alignment;
     extra_info: *Struct_Extra_Info;
 
@@ -674,9 +745,12 @@ binding_struct_body :: (builder: *String_Builder, record: *Struct, existing: *[.
         // A generic declaration has no single native layout to pad or validate.
         fields = record.declarations;
         alignment = 0;
-    } else if record.flags & .IS_VTABLE {
+    } else if record.flags & (.IS_VTABLE | .OBJC_INTERFACE | .OBJC_PROTOCOL | .OBJC_CATEGORY) {
+        // The layout of an Objective-C object belongs to the runtime; the record holds the class's methods only.
         fields = record.declarations;
         alignment = 0;
+
+        if record.flags & .OBJC_INTERFACE fields = binding_objc_members(record, *objc_members);
     } else {
         info, _generated := find_or_create_extra_info(record.type, cast(*Declaration) record);
         if info == *struct_extra_info_unknown && binding_native_incomplete_record(record, explicit_alignment) {
@@ -724,6 +798,8 @@ binding_struct_body :: (builder: *String_Builder, record: *Struct, existing: *[.
     append(builder, " {\n");
     generator.tab_depth += 1;
     defer generator.tab_depth -= 1;
+
+    if record.flags & (.OBJC_INTERFACE | .OBJC_PROTOCOL) binding_objc_parents(builder, record);
 
     anonymous_members := 0;
     noted_virtual_functions := false;

@@ -168,7 +168,15 @@ gr_prepare_declaration :: (declaration: *Declaration, _parent: *Declaration, _da
 
     if !declaration || !options || !owner return .STOP;
 
-    declaration.output_name = GM_Sessions.copy_text(owner, avoid_reserved_names(stripped_name(declaration.name)));
+    name := declaration.name;
+
+    // An Objective-C method is written under its whole selector, as in `setValue_forKey` for `setValue:forKey:`.
+    if declaration.kind == .FUNCTION {
+        type := (cast(*Function) declaration).type;
+        if type && type.type_of_function && type.type_of_function.flags & (.OBJC_METHOD | .OBJC_CLASS_METHOD) name = gm_objc_method_name(name);
+    }
+
+    declaration.output_name = GM_Sessions.copy_text(owner, avoid_reserved_names(stripped_name(name)));
     if declaration.kind == .NAMESPACE {
         declaration.decl_flags |= options.default_namespace_flags;
         namespace := cast(*Namespace) declaration;
@@ -750,7 +758,9 @@ gr_toplevel :: (cur: CXCursor, parent: CXCursor) -> CXChildVisitResult {
     }
 
     if cur.kind == .LinkageSpec || cur.kind == .UnexposedDecl return .Recurse;
-    if gm_cursor_kind(cur) == .NONE && cur.kind != .MacroDefinition return .Continue;
+
+    objc_class := cur.kind == .ObjCInterfaceDecl || cur.kind == .ObjCProtocolDecl || cur.kind == .ObjCCategoryDecl;
+    if gm_cursor_kind(cur) == .NONE && cur.kind != .MacroDefinition && !objc_class return .Continue;
 
     // The canonical macro constructor distinguishes builtin and caller -D
     // definitions. A missing source-file handle alone cannot distinguish them.

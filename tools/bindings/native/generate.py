@@ -56,6 +56,7 @@ MODULES = {
     'SDL': [(SDK_HEADERS, 'sdl2-runtime-headers')],
     'X11': [(SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto'), (SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
     'macOS': [],
+    'Metal': [],
     'POSIX_macos': [],
     'POSIX_linux': [(SDK_HEADERS, 'debian_sysroot')],
     'POSIX_android': [(SDK_HEADERS, 'android_ndk')],
@@ -114,7 +115,7 @@ ANDROID_CPUS = {
 ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'Android_EGL': 'Android/EGL'}
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
-HOST_SDK = {'macOS', 'POSIX_macos'}
+HOST_SDK = {'macOS', 'POSIX_macos', 'Metal'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
 WINDOWS_ONLY = {'dxgi', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler'}

@@ -62,6 +62,8 @@ Module :: struct {
     unwrap: [] string;
     // Parses the headers as C++, for COM interfaces.
     cplusplus: bool;
+    // Parses the headers as Objective-C, so that classes and protocols are bound.
+    objective_c: bool;
     // The headers declare COM interfaces: their non-virtual member functions are inline helpers with no symbol.
     com_interfaces: bool;
     // `typedef int X;` next to `enum X_ { ... }`: the enum is named X and stands for the typedef.
@@ -361,6 +363,16 @@ MODULES :: Module.[
         preamble = "#import \"POSIX\";\n#import \"Math\";\n#import \"Objective_C\";\nBlock :: *Objective_C_Block_Basic;\nCoreServices :: #library,system \"CoreServices\"; @native(external)\ncorefoundation :: #library,system \"corefoundation\"; @native(external)",
     },
     .{
+        name = "Metal",
+        host_sdk = true,
+        objective_c = true,
+        typed_enums = true,
+        bound_paths = .["Metal.framework", "QuartzCore.framework/Headers/CAMetalLayer.h"],
+        headers = .["@sdk/System/Library/Frameworks/Metal.framework/Headers/Metal.h", "@sdk/System/Library/Frameworks/QuartzCore.framework/Headers/CAMetalLayer.h"],
+        library = "Metal",
+        preamble = "#import \"Objective_C\";\nBlock :: *Objective_C_Block_Basic;\nCFTimeInterval :: float64;\nCGColorSpace :: struct {};\nCGColorSpaceRef :: *CGColorSpace;\nIOSurface :: struct {};\nIOSurfaceRef :: *IOSurface;\nkern_return_t :: s32;\ntask_id_token_t :: u32;\nCAEDRMetadata :: struct { using #as super: NSObject; }\nMetal :: #library,system \"Metal\"; @native(external)",
+    },
+    .{
         name = "nvidia_aftermath",
         folder = "nsight_aftermath/include",
         headers = .["GFSDK_Aftermath_Defines.h", "GFSDK_Aftermath.h", "GFSDK_Aftermath_GpuCrashDump.h", "GFSDK_Aftermath_GpuCrashDumpDecoding.h", "GFSDK_Aftermath_GpuCrashDumpEditing.h"],
@@ -535,6 +547,10 @@ main :: () {
         array_add(*options.extra_clang_arguments, "-x", "c++");
     }
 
+    if module.objective_c {
+        array_add(*options.extra_clang_arguments, "-x", "objective-c", "-fobjc-arc");
+    }
+
     for module.flatten array_add(*options.flatten_namespaces, it);
     for module.strip_prefix array_add(*options.strip_prefixes, it);
 
@@ -702,6 +718,9 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
 
     // The member functions of a C++ record and the functions of a namespace are in the library too, except a COM interface's, which are reached through its table.
     if parent && state.module.cplusplus && !state.module.com_interfaces && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
+
+    // The methods of an Objective-C class are sent through the runtime; the module's library only names the framework.
+    if parent && state.module.objective_c && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
 
     if !parent && (decl.kind == .STRUCT || decl.kind == .DECLARATION) for state.module.renames if it[0] == decl.name decl.output_name = it[1];
 

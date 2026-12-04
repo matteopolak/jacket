@@ -159,7 +159,7 @@ gm_lifecycle_primitives :: (generator: *Generator, options: Generate_Bindings_Op
 
     gm_named_canonical_type(*generator.type_def_objc_class, "Class");
     gm_named_canonical_type(*generator.type_def_objc_selector, "SEL");
-    gm_named_canonical_type(*generator.type_def_objc_id, "ID");
+    gm_named_canonical_type(*generator.type_def_objc_id, "id");
     gm_named_canonical_type(*generator.type_def_type, "Type");
     gm_opaque_block_type();
 

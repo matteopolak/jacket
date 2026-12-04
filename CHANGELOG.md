@@ -112,6 +112,7 @@ Fuzzing and parser fixes.
 - `Linux` is generated from the kernel headers, so `IORING_OFF_CQ_RING` and the other ring offsets have values.
 - `Gamepad`'s libevdev declarations are generated from the pinned libevdev headers.
 - `dxc_compiler` is generated from the pinned `dxcapi.h`; `DxcArgPair` holds `u16` characters.
+- `Metal` is generated from the macOS SDK headers; class methods take no receiver.
 - `Extensions/Io` runs on Android, and `Sound_Player` says in its own message that it has no Android backend.
 - `Bindings_Generator` binds a macro that casts an integer to a procedure typedef, such as `SIG_IGN`.
 - `Bindings_Generator` writes the complement of an unsigned literal as its value: `VK_SUBPASS_EXTERNAL`, `VK_REMAINING_MIP_LEVELS` and the like are 4294967295, not -1.

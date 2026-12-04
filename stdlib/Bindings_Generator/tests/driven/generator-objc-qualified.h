@@ -1,0 +1,17 @@
+@protocol QualifiedProtocol
+- (int)reading;
+@end
+__attribute__((objc_root_class))
+@interface QualifiedRoot
+@end
+@interface QualifiedHolder : QualifiedRoot
+- (id<QualifiedProtocol>)first;
+- (QualifiedRoot<QualifiedProtocol> *)second;
+- (void)take:(id<QualifiedProtocol>)value;
+@end
+@interface QualifiedList<T> : QualifiedRoot
+- (T)item;
+@end
+@interface QualifiedUser : QualifiedRoot
+- (QualifiedList<id<QualifiedProtocol>> *)items;
+@end

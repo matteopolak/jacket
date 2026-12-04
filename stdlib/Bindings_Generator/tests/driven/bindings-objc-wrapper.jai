@@ -36,9 +36,16 @@ main :: () {
         append(*output, "native :: #library \"independent_objc\";\n");
         B.print_function(*output, *function, null, function.foreign_name);
         assert(!output.failed);
-        signature.flags = .OBJC_CLASS_METHOD;
-        function.output_name = "class_adjust";
-        B.print_function(*output, *function, null, function.foreign_name);
+        // A class method has no receiver argument: it is sent to the class found by the name of its scope.
+        class_signature := B.Function_Type.{ flags = .OBJC_CLASS_METHOD, return_type = generator.type_def_s32 };
+
+        array_add(*class_signature.arguments, *value);
+        defer array_free(class_signature.arguments);
+        class_type := B.CType.{ type_of_function = *class_signature };
+        class_function := B.Function.{ kind = .FUNCTION, name = "adjust:", output_name = "class_adjust", type = *class_type, library = *library, foreign_name = "adjust:" };
+        owner := B.Struct.{ kind = .STRUCT, name = "IndependentToolsMessage", output_name = "IndependentToolsMessage" };
+
+        B.print_function(*output, *class_function, *owner, class_function.foreign_name);
         assert(!output.failed);
         text := builder_to_string(*output);
 
@@ -83,7 +90,7 @@ main :: () {
                 B.print_function(*invalid, *function, null, function.foreign_name);
             }
 
-            assert(invalid.failed && builder_string_length(*invalid) == 9 && errors == (index + 1) * 2);
+            assert(invalid.failed && builder_string_length(*invalid) == 9 && errors == (index + 1) * 3);
         }
     }
 

@@ -361,7 +361,7 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
         return gm_apply_qualifiers(result, native);
     }
 
-    if native.kind == .ObjCId return gm_named_canonical_type(*generator.type_def_objc_id, "ID");
+    if native.kind == .ObjCId return gm_named_canonical_type(*generator.type_def_objc_id, "id");
     if native.kind == .ObjCClass return gm_named_canonical_type(*generator.type_def_objc_class, "Class");
     if native.kind == .ObjCSel return gm_named_canonical_type(*generator.type_def_objc_selector, "SEL");
     if native.kind == .BlockPointer return gm_opaque_block_type();
@@ -374,12 +374,21 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
 
     if native.kind == .ObjCTypeParam return gm_objc_parameter_type(native, cur, !use_supplied, 0, supplied);
 
+    // A protocol qualifier or type arguments, as in `id<Protocol>` or `NSArray<NSString *>`, do not change the layout:
+    // the type is the one they qualify.
+    if native.kind == .ObjCObject {
+        base := clang_Type_getObjCObjectBaseType(native);
+
+        if base.kind != .Invalid && base.kind != .ObjCObject return gm_build_type(base, cur, accurate, depth + 1, supplied, use_supplied, array_dimension);
+    }
+
     if native.kind == .ObjCObjectPointer {
         spelling := clang_getTypeSpelling(native);
-        is_id := to_string(clang_getCString(spelling)) == "id";
+        pointee_native := clang_getPointeeType(native);
+        is_id := to_string(clang_getCString(spelling)) == "id" || (pointee_native.kind == .ObjCObject && clang_Type_getObjCObjectBaseType(pointee_native).kind == .ObjCId);
 
         clang_disposeString(spelling);
-        if is_id return gm_named_canonical_type(*generator.type_def_objc_id, "ID");
+        if is_id return gm_named_canonical_type(*generator.type_def_objc_id, "id");
 
         pointee := gm_build_type(clang_getPointeeType(native), cur, accurate, depth + 1, supplied, use_supplied, array_dimension);
         if !pointee return null;
@@ -422,6 +431,15 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
 
         canonical := clang_getCanonicalType(native);
         if canonical.kind != native.kind || clang_equalTypes(canonical, native) == 0 return gm_build_type(canonical, cur, accurate, depth + 1, supplied, use_supplied, array_dimension);
+    }
+
+    // `instancetype` stands for the class the method belongs to; it is written as `id`.
+    if native.kind == .Typedef {
+        spelling := clang_getTypeSpelling(native);
+        is_instancetype := to_string(clang_getCString(spelling)) == "instancetype";
+
+        clang_disposeString(spelling);
+        if is_instancetype return gm_named_canonical_type(*generator.type_def_objc_id, "id");
     }
 
     if native.kind == .Record || native.kind == .Enum || native.kind == .Typedef {
@@ -496,6 +514,16 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
     return null;
 }
 
+// The identifier a selector is written as: its parts joined with underscores, as in `setValue_forKey` for `setValue:forKey:`.
+gm_objc_method_name :: (selector: string) -> string {
+    result := copy_temporary_string(selector);
+
+    if result.count && result[result.count - 1] == #char ":" result.count -= 1;
+    for character, index: result if character == #char ":" result.data[index] = #char "_";
+
+    return result;
+}
+
 gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, accurate: bool, depth: int, supplied: [] CXCursor = .[], use_supplied := false, return_array_dimension := 0) -> *Function_Type {
     session := gm_current_session();
     if !session return null;
@@ -543,6 +571,36 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
         receiver.name = GM_Sessions.copy_text(session, "this");
         receiver.output_name = GM_Sessions.copy_text(session, receiver.name);
         receiver.type = pointer;
+        receiver.parent = cast(*Declaration) function;
+        GM_Sessions.append_owned(session, *result.arguments, receiver);
+    }
+
+    // An instance method of an Objective-C class is sent to its receiver, which is the first argument. The method of a
+    // category or protocol is received as an untyped object. A class method has none: it is sent to the class by name.
+    if objc && cur.kind == .ObjCInstanceMethodDecl {
+        parent := clang_getCursorSemanticParent(cur);
+        generator := gm_active_generator();
+
+        if !generator return null;
+
+        receiver_type := generator.type_def_ptr_void;
+
+        if parent.kind == .ObjCInterfaceDecl {
+            found, declaration := GM_Table.table_find(*generator.declarations_by_cursor, clang_getCanonicalCursor(parent));
+            if !found || declaration.kind != .STRUCT return null;
+
+            pointer := GM_Sessions.new_owned(session, CType);
+            pointer.pointer_to = declaration.type;
+            pointer.size = gm_pointer_size();
+            pointer.alignment = pointer.size;
+            receiver_type = pointer;
+        }
+
+        receiver := GM_Sessions.new_owned(session, Declaration);
+        receiver.kind = .DECLARATION;
+        receiver.name = GM_Sessions.copy_text(session, "self");
+        receiver.output_name = GM_Sessions.copy_text(session, receiver.name);
+        receiver.type = receiver_type;
         receiver.parent = cast(*Declaration) function;
         GM_Sessions.append_owned(session, *result.arguments, receiver);
     }
@@ -864,11 +922,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
         if cur.kind == .ObjCInstanceMethodDecl || cur.kind == .ObjCClassMethodDecl {
             declaration.foreign_name = GM_Sessions.copy_text(session, declaration.name);
-            output := declaration.name;
-            for character, index: output if character == #char ":" {
-                output.count = index;
-                break;
-            }
+            output := gm_objc_method_name(declaration.name);
 
             declaration.output_name = GM_Sessions.copy_text(session, output);
         } else {

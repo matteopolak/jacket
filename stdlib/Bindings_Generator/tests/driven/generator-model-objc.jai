@@ -57,7 +57,7 @@ main :: () {
         protocol := B.create_objc_interface(capture.children[0]);
 
         assert(protocol != null && (protocol.flags & .OBJC_PROTOCOL) != 0);
-        assert(protocol.parents.count == 1 && protocol.parents[0].name == "ID");
+        assert(protocol.parents.count == 1 && protocol.parents[0].name == "id");
         shell := B.create_objc_interface(capture.children[1], true);
 
         assert(shell.declarations.count == 0);
@@ -80,7 +80,7 @@ main :: () {
         assert(integrated != unknown && integrated.struct_alignment == 16 && integrated_record == root);
         assert((root.declarations[0].type.type_of_function.flags & .OBJC_METHOD) != 0);
         assert((root.declarations[1].type.type_of_function.flags & .OBJC_CLASS_METHOD) != 0);
-        assert(root.declarations[0].type.type_of_function.arguments.count == 1);
+        assert(root.declarations[0].type.type_of_function.arguments.count == 2);
         category := B.create_objc_interface(capture.children[2]);
 
         assert(category != null && category.parent == cast(*B.Declaration) root && category.declarations.count == 1);

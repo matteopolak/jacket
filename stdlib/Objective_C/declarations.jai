@@ -235,6 +235,10 @@ NSDictionary :: struct(key: Type, value: Type) {
     using #as super: NSObject;
 }
 
+NSNumber :: struct {
+    using #as super: NSObject;
+}
+
 NSError :: struct {
     using #as super: NSObject;
 
@@ -1648,6 +1652,8 @@ NSSunOSOperatingSystem :: 6;
 NSTimeInterval :: float64;
 
 NSUInteger :: u64;
+NSErrorDomain :: *NSString;
+NSErrorUserInfoKey :: *NSString;
 
 NSUIntegerMax :: 0xFFFFFFFFFFFFFFFF;
 

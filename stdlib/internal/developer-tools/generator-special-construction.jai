@@ -460,6 +460,9 @@ gm_objc_interface :: (cur: CXCursor, type_only: bool) -> *Struct {
         record = GM_Sessions.new_owned(session, Struct);
         record.kind = .STRUCT;
         record.name = gm_native_text(clang_getCursorSpelling(cur));
+        // A class extension, as in `@interface Name ()`, has no name of its own.
+        if !record.name.count && cur.kind == .ObjCCategoryDecl record.name = GM_Sessions.copy_text(session, "Extension");
+
         record.output_name = GM_Sessions.copy_text(session, record.name);
         fill_location(*record.location, cur);
         gm_fill_native_comment(*record.comment, cur, record.location);
@@ -505,7 +508,7 @@ gm_objc_interface :: (cur: CXCursor, type_only: bool) -> *Struct {
         }
     }
 
-    if cur.kind == .ObjCProtocolDecl || (cur.kind == .ObjCInterfaceDecl && !has_superclass) gm_objc_parent(record, gm_named_canonical_type(*generator.type_def_objc_id, "ID"), "ID");
+    if cur.kind == .ObjCProtocolDecl || (cur.kind == .ObjCInterfaceDecl && !has_superclass) gm_objc_parent(record, gm_named_canonical_type(*generator.type_def_objc_id, "id"), "id");
 
     for child: children {
         if child.kind == .TemplateTypeParameter {
