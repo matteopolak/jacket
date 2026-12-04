@@ -66,9 +66,59 @@ convert_float_literal :: (c_value: string) -> value: string, success: bool {
     return slice(c_value, 0, index), true;
 }
 
+// Returns the C string literal `c_literal`, quotes included, with the escapes Jai spells differently:
+// octal `\177` and the escapes `\a \b \f \v \? \'` become `\x7f`, `\x07`, `\x08`, `\x0c`, `\x0b`, `?` and `'`.
+//
+//     jai_string_escapes("\"\\177DOF\"")   // "\x7fDOF"
+jai_string_escapes :: (c_literal: string) -> string {
+    builder: String_Builder;
+
+    index := 0;
+
+    while index < c_literal.count {
+        c := c_literal[index];
+
+        index += 1;
+
+        if c != #char "\\" || index >= c_literal.count {
+            append(*builder, string.{ 1, *c });
+            continue;
+        }
+
+        escape := c_literal[index];
+
+        index += 1;
+
+        if escape >= #char "0" && escape <= #char "7" {
+            value: u32 = escape - #char "0";
+            digits := 1;
+
+            while digits < 3 && index < c_literal.count && c_literal[index] >= #char "0" && c_literal[index] <= #char "7" {
+                value = value * 8 + (c_literal[index] - #char "0");
+                index += 1;
+                digits += 1;
+            }
+
+            if escape == #char "0" && digits == 1 append(*builder, "\\0");
+            else print_to_builder(*builder, "\\x%", formatInt(value & 255, base = 16, minimum_digits = 2));
+        } else if escape == #char "a" append(*builder, "\\x07");
+        else if escape == #char "b" append(*builder, "\\x08");
+        else if escape == #char "f" append(*builder, "\\x0c");
+        else if escape == #char "v" append(*builder, "\\x0b");
+        else if escape == #char "?" append(*builder, "?");
+        else if escape == #char "'" append(*builder, "'");
+        else {
+            append(*builder, "\\");
+            append(*builder, string.{ 1, *escape });
+        }
+    }
+
+    return builder_to_string(*builder);
+}
+
 // Returns the Jai spelling of the C literal `c_value`, whether it converted, and whether it is a string.
 //
-// Strings are returned as they are when they are one properly closed string. Hexadecimal integers keep their
+// A string must be one properly closed string; its escapes are written as [jai_string_escapes] does. Hexadecimal integers keep their
 // digits with a `0x` prefix, octal integers are written in hexadecimal, `0b` integers stay binary and decimal
 // integers keep their digits; integer suffixes are dropped. Anything with a `.` or an exponent goes through
 // [convert_float_literal]. Gives an empty value and false for text that is not a well-formed literal, and for
@@ -91,7 +141,7 @@ convert_literal_value :: (c_value: string) -> value: string, success: bool, was_
         // A backslash before the closing quote would escape it.
         if index != last return "", false, false;
 
-        return c_value, true, true;
+        return jai_string_escapes(c_value), true, true;
     }
 
     if c_value.count >= 2 && c_value[0] == #char "0" && (c_value[1] == #char "x" || c_value[1] == #char "X") {
