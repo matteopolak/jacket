@@ -200,6 +200,10 @@ Game and graphics libraries: vectors, colors, easing, geometry, spatial indexes,
 
 ### Fixes
 
+#### Editors
+
+- Emacs 29+ has a `jai-mode` package (`editors/emacs`) with highlighting, indentation and `imenu`; `M-x eglot` runs `jailsp`, as does lsp-mode.
+
 #### Compiler
 
 Clearer operator and polymorphic errors, and fewer allocations per compile.
