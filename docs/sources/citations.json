@@ -17911,26 +17911,6 @@
    "via": "compiler"
   }
  ],
- "Socket:in_addr": [
-  {
-   "key": "code-109",
-   "path": "prairie.jai",
-   "line": 123,
-   "via": "compiler"
-  },
-  {
-   "key": "code-366",
-   "path": "module.jai",
-   "line": 40,
-   "via": "compiler"
-  },
-  {
-   "key": "code-237",
-   "path": "main.jai",
-   "line": 184,
-   "via": "compiler"
-  }
- ],
  "Socket:set_blocking": [
   {
    "key": "code-342",
@@ -17969,20 +17949,6 @@
    "path": "module.jai",
    "line": 851,
    "via": "token"
-  }
- ],
- "Socket:sockaddr": [
-  {
-   "key": "code-336",
-   "path": "module.jai",
-   "line": 415,
-   "via": "compiler"
-  },
-  {
-   "key": "code-347",
-   "path": "enet.jai",
-   "line": 1286,
-   "via": "compiler"
   }
  ],
  "Socket:socket_init": [
