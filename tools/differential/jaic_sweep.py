@@ -65,6 +65,16 @@ def upstream_root(c):
     return WORKDIRS.get(c["id"], UPSTREAM)
 
 
+def case_repositories(c):
+    """The upstream repositories a case reads: its copies and links, and the folder its path starts in
+    unless a driver file from this repository is placed there."""
+    root = c["path"].split("/")[0]
+    names = set(c.get("copy", [])) | set(c.get("link", []))
+    if root not in c.get("files", {}):
+        names.add(root)
+    return names
+
+
 def make_workdir(c):
     root = Path(tempfile.mkdtemp(prefix=f"jaic_sweep-{c['id']}-"))
     copy, link = c.get("copy", []), c.get("link", [])
@@ -645,9 +655,11 @@ def main():
             UPSTREAM_IDS.add(c["id"])
         # Name every missing repository up front rather than failing partway through the run.
         missing = sorted({
-            c["path"].split("/")[0]
+            name
             for c in json.loads(UPSTREAM_CASES.read_text())
-            if a.filter in c["id"] and wanted(c["id"]) and not (UPSTREAM / c["path"].split("/")[0]).is_dir()
+            if a.filter in c["id"] and wanted(c["id"])
+            for name in case_repositories(c)
+            if not (UPSTREAM / name).is_dir()
         })
         if missing:
             sys.exit(f"jaic_sweep: {UPSTREAM} lacks {len(missing)} repositories (run tools/fetch_upstreams.py): {', '.join(missing)}")
