@@ -62,8 +62,6 @@ Get_Function_Arguments_For_Printing_Func :: #type (func: *Function, type: *Funct
 #load "../internal/developer-tools/bindings-driver.jai";
 #load "../internal/developer-tools/binding-literals.jai";
 #load "../internal/developer-tools/binding-tree.jai";
-#load "../internal/developer-tools/binding-native-model.jai";
-#load "../internal/developer-tools/binding-cpp-model.jai";
 #load "../internal/developer-tools/binding-native-options.jai";
 #load "../internal/developer-tools/cpp-fragments.jai";
 #load "../internal/developer-tools/binding-type-emission.jai";

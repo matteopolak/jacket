@@ -483,6 +483,29 @@ binding_parse_text_valid :: (text: string, allow_empty: bool) -> bool {
     return true;
 }
 
+Cursor_Capture :: struct {
+    saved_context: #Context;
+    cursors: [..] CXCursor;
+}
+
+capture_native_cursor :: (cursor: CXCursor, _parent: CXCursor, data: CXClientData) -> CXChildVisitResult #c_call {
+    capture := cast(*Cursor_Capture) data;
+
+    push_context {
+        context = capture.saved_context;
+        array_add(*capture.cursors, cursor);
+    }
+
+    return .Continue;
+}
+
+native_children :: (cursor: CXCursor) -> [..] CXCursor {
+    capture: Cursor_Capture;
+    capture.saved_context = context;
+    clang_visitChildren(cursor, capture_native_cursor, *capture);
+    return capture.cursors;
+}
+
 #scope_file
 #import "Basic";
 #import "String";

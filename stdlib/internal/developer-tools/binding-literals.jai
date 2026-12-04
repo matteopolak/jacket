@@ -206,6 +206,26 @@ convert_literal_value :: (c_value: string) -> value: string, success: bool, was_
     return slice(c_value, 0, index), true, false;
 }
 
+emit_model_quoted :: (builder: *String_Builder, text: string) {
+    append(builder, "\"");
+
+    for c: text {
+        if c == #char "\n" append(builder, "\\n");
+        else if c == #char "\r" append(builder, "\\r");
+        else if c < 32 || c > #char "~" {
+            digits := "0123456789abcdef";
+            append(builder, "\\x");
+            append(builder, string.{ 1, digits.data + (c >> 4) });
+            append(builder, string.{ 1, digits.data + (c & 15) });
+        } else {
+            if c == #char "\\" || c == #char "\"" append(builder, "\\");
+            append(builder, string.{ 1, *c });
+        }
+    }
+
+    append(builder, "\"");
+}
+
 #scope_file
 #import "Basic";
 #import "String";

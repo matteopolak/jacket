@@ -30,7 +30,7 @@ def main():
     paths = [emitter, errors, consumer, generated, ROOT / "stdlib/Bindings_Generator/module.jai",
              ROOT / "stdlib/internal/developer-tools/binding-value-emission.jai",
              ROOT / "stdlib/internal/developer-tools/binding-type-emission.jai",
-             ROOT / "stdlib/internal/developer-tools/binding-native-model.jai"]
+             ROOT / "stdlib/internal/developer-tools/binding-literals.jai"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
     run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths])
     print("Seven public generator value/expression helpers and generated integer/float/string/enum/operator effects passed interpreter/native Mac O0/O2, formatting and strict lint")

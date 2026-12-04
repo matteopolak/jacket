@@ -270,3 +270,124 @@ binding_cpp_bridge :: (builder: *String_Builder, function: *Function) -> bool { 
 
     return !builder.failed;
 }
+
+custom_cpp_base :: (type: *CType) -> *CType {
+    seen: [..] *CType;
+
+    defer array_free(seen);
+
+    while type && type.type_of_typedef {
+        if array_find(seen, type) return null;
+        array_add(*seen, type);
+        type = type.type_of_typedef.type;
+    }
+
+    return type;
+}
+
+native_cpp_array_qualifiers :: (type: *CType) -> CType.Flags, bool {
+    if !type || !BE_Traversal.enter(.CPP_ARRAY_QUALIFIERS, type) return 0, false;
+
+    defer BE_Traversal.leave();
+
+    qualifiers := type.flags & (CType.Flags.CONST | .VOLATILE);
+    next: *CType;
+
+    if type.type_of_typedef next = type.type_of_typedef.type;
+    else if type.array_element_type next = type.array_element_type;
+
+    if next {
+        nested, valid := native_cpp_array_qualifiers(next);
+        return qualifiers | nested, valid;
+    }
+
+    return qualifiers, true;
+}
+
+native_cpp_shape_matches :: (type: *CType, native: CXType, depth := 0, inherited_qualifiers: CType.Flags = 0) -> bool {
+    native := native;
+
+    if !type || !BE_Traversal.enter(.CPP_MATCH, type) return false;
+
+    defer BE_Traversal.leave();
+
+    base := custom_cpp_base(type);
+    if !base || base.hardcoded_jai_string || base.type_of_struct || base.type_of_enum || base.type_of_declaration return false;
+
+    view := base.*;
+    view.flags |= type.flags & (CType.Flags.CONST | .VOLATILE);
+    native = clang_getCanonicalType(native);
+
+    native_qualifiers := inherited_qualifiers;
+    if clang_isConstQualifiedType(native) != 0 native_qualifiers |= .CONST;
+    if clang_isVolatileQualifiedType(native) != 0 native_qualifiers |= .VOLATILE;
+
+    model_qualifiers := view.flags & (CType.Flags.CONST | .VOLATILE);
+
+    if view.array_element_type {
+        nested, valid := native_cpp_array_qualifiers(*view);
+        if !valid return false;
+        model_qualifiers |= nested;
+    }
+
+    if depth > 0 {
+        if model_qualifiers != native_qualifiers return false;
+    }
+
+    if view.pointer_to {
+        if native.kind != .Pointer && native.kind != .LValueReference return false;
+        return native_cpp_shape_matches(view.pointer_to, clang_getPointeeType(native), depth + 1);
+    }
+
+    if view.array_element_type {
+        if native.kind != .ConstantArray && native.kind != .IncompleteArray return false;
+        if view.array_element_count != clang_getArraySize(native) return false;
+        return native_cpp_shape_matches(view.array_element_type, clang_getArrayElementType(native), depth + 1, native_qualifiers);
+    }
+
+    if view.type_of_function {
+        if native.kind != .FunctionProto || clang_getFunctionTypeCallingConv(native) != .C return false;
+
+        function := view.type_of_function;
+        if function.flags & (.CPP_METHOD | .CONSTRUCTOR | .DESTRUCTOR | .OBJC_METHOD | .OBJC_CLASS_METHOD) return false;
+        if function.arguments.count != clang_getNumArgTypes(native) return false;
+        if ((function.flags & .VARIADIC) != 0) != (clang_isFunctionTypeVariadic(native) != 0) return false;
+        if !native_cpp_shape_matches(function.return_type, clang_getResultType(native), depth + 1) return false;
+
+        for argument, index: function.arguments {
+            if !argument || !native_cpp_shape_matches(argument.type, clang_getArgType(native, cast(u32) index), depth + 1) return false;
+        }
+
+        return true;
+    }
+
+    if view.flags & .VOID return native.kind == .Void;
+    if view.flags & .BOOL return native.kind == .Bool;
+    if !view.number_flags || view.size != clang_Type_getSizeOf(native) return false;
+
+    signed := native.kind == .Char_S || native.kind == .SChar || native.kind == .Short || native.kind == .Int || native.kind == .Long || native.kind == .LongLong;
+    unsigned := native.kind == .Char_U || native.kind == .UChar || native.kind == .UShort || native.kind == .UInt || native.kind == .ULong || native.kind == .ULongLong;
+    floating := native.kind == .Float || native.kind == .Double;
+
+    if view.number_flags & .FLOAT return floating;
+    if floating || (!signed && !unsigned) return false;
+
+    // Plain `char` is modeled as a byte whatever the target's default signedness.
+    if native.kind == .Char_S || native.kind == .Char_U return view.size == 1;
+
+    return ((view.number_flags & .SIGNED) != 0) == signed;
+}
+
+append_native_cpp_type :: (builder: *String_Builder, type: CXType, policy: CXPrintingPolicy) {
+    spelling := clang_getFullyQualifiedName(type, policy, 1);
+
+    defer clang_disposeString(spelling);
+    text := to_string(clang_getCString(spelling));
+    if !text {
+        log_error("Bindings_Generator: could not format qualified native C++ type\n");
+        builder.failed = true;
+        return;
+    }
+
+    append(builder, text);
+}
