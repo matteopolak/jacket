@@ -1,4 +1,3 @@
-// test: only(.LINUX)
 // The offsets that map an io_uring's rings are constants: the submission ring is at 0, the completion ring at
 // 0x8000000 and the entry array at 0x10000000. The special values `IORING_FILE_INDEX_ALLOC` and
 // `IORING_REGISTER_FILES_SKIP` are all ones and -2.
