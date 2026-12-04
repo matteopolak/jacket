@@ -1,10 +1,14 @@
 // Generated from the clang-c headers of the LLVM SDK by tools/developer_checks/generate_developer_binding_model.py.
 
+clang_getCString :: (string_: CXString) -> *u8 #foreign libclang;
+clang_disposeString :: (string_: CXString) -> void #foreign libclang;
+clang_getFileName :: (SFile: CXFile) -> CXString #foreign libclang;
+
+#scope_module
+
 CINDEX_VERSION_MAJOR :: 0;
 CINDEX_VERSION_MINOR :: 64;
 
-clang_getCString :: (string_: CXString) -> *u8 #foreign libclang;
-clang_disposeString :: (string_: CXString) -> void #foreign libclang;
 clang_VirtualFileOverlay_create :: (options: u32) -> CXVirtualFileOverlay #foreign libclang;
 clang_VirtualFileOverlay_addFileMapping :: (arg0: CXVirtualFileOverlay, virtualPath: *u8, realPath: *u8) -> CXErrorCode #foreign libclang;
 clang_VirtualFileOverlay_setCaseSensitivity :: (arg0: CXVirtualFileOverlay, caseSensitive: s32) -> CXErrorCode #foreign libclang;
@@ -16,7 +20,6 @@ clang_ModuleMapDescriptor_setFrameworkModuleName :: (arg0: CXModuleMapDescriptor
 clang_ModuleMapDescriptor_setUmbrellaHeader :: (arg0: CXModuleMapDescriptor, name: *u8) -> CXErrorCode #foreign libclang;
 clang_ModuleMapDescriptor_writeToBuffer :: (arg0: CXModuleMapDescriptor, options: u32, out_buffer_ptr: **u8, out_buffer_size: *u32) -> CXErrorCode #foreign libclang;
 clang_ModuleMapDescriptor_dispose :: (arg0: CXModuleMapDescriptor) -> void #foreign libclang;
-clang_getFileName :: (SFile: CXFile) -> CXString #foreign libclang;
 clang_Location_isInSystemHeader :: (location: CXSourceLocation) -> s32 #foreign libclang;
 clang_Location_isFromMainFile :: (location: CXSourceLocation) -> s32 #foreign libclang;
 clang_getSpellingLocation :: (location: CXSourceLocation, file: *CXFile, line: *u32, column: *u32, offset: *u32) -> void #foreign libclang;

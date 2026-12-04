@@ -1,5 +1,7 @@
 // Generated from the clang-c headers of the LLVM SDK by tools/developer_checks/generate_developer_binding_model.py.
 
+#scope_module
+
 CXStringSet :: struct {
     Strings: *CXString;
     Count: u32;

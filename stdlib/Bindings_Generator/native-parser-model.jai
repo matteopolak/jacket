@@ -1,5 +1,9 @@
 // Generated from the clang-c headers of the LLVM SDK by tools/developer_checks/generate_developer_binding_model.py.
 
+CXFile :: *void;
+
+#scope_module
+
 // C enums without negative members have unsigned storage on Unix and signed storage on Windows.
 Native_Unsigned_Enum :: #ifx OS == .WINDOWS then s32 else u32;
 // C `long`: 64 bits on Unix, 32 bits on Windows.
@@ -26,8 +30,6 @@ CXVirtualFileOverlay :: *CXVirtualFileOverlayImpl;
 CXModuleMapDescriptorImpl :: struct {}
 
 CXModuleMapDescriptor :: *CXModuleMapDescriptorImpl;
-
-CXFile :: *void;
 
 CXSourceLocation :: struct {
     ptr_data: [2] *void;

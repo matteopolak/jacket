@@ -1,5 +1,7 @@
 // Generated from the clang-c headers of the LLVM SDK by tools/developer_checks/generate_developer_binding_model.py.
 
+#scope_module
+
 clang_disposeStringSet :: (set: *CXStringSet) -> void #foreign libclang;
 clang_getBuildSessionTimestamp :: () -> u64 #foreign libclang;
 clang_ModuleCache_prune :: (Path: *u8, PruneInterval: time_t, PruneAfter: time_t) -> void #foreign libclang;

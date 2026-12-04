@@ -37,6 +37,8 @@ OUTPUTS = [
 FORMATTED = True
 
 MODULE = ROOT / "stdlib/Bindings_Generator"
+# The libclang names that programs using Bindings_Generator read; every other declaration is private to the module.
+PUBLIC = {"CXFile", "clang_getCString", "clang_disposeString", "clang_getFileName"}
 LIBRARY = '#library "../internal/developer-tools/clang-bindings/clang"; @native(developer)'
 
 # The libclang procedures Bindings_Generator calls while it reads headers.
@@ -350,21 +352,35 @@ def generate(prefix):
 
     source = "the clang-c headers of the LLVM SDK"
     head = f"// Generated from {source} by tools/developer_checks/generate_developer_binding_model.py.\n\n"
-    parser_model = head + (
+
+    def split(names, texts):
+        public = [texts[name] for name in names if name in PUBLIC]
+        private = [texts[name] for name in names if name not in PUBLIC]
+        return public, private
+
+    def scoped(public, private, tail=""):
+        parts = list(public)
+        parts.append("#scope_module")
+        parts += private
+        return "\n\n".join(part for part in parts if part) + tail
+
+    helpers = (
         "// C enums without negative members have unsigned storage on Unix and signed storage on Windows.\n"
         "Native_Unsigned_Enum :: #ifx OS == .WINDOWS then s32 else u32;\n"
         "// C `long`: 64 bits on Unix, 32 bits on Windows.\n"
         "Native_Long :: #ifx OS == .WINDOWS then s32 else s64;\n"
-        "Native_Unsigned_Long :: #ifx OS == .WINDOWS then u32 else u64;\n\n"
-        + "\n\n".join(types[name] for name in order if name in wanted) + "\n")
-    extended_model = head + "\n\n".join(types[name] for name in order if name not in wanted) + "\n"
-    parser_api = head + (f"CINDEX_VERSION_MAJOR :: {version['MAJOR']};\nCINDEX_VERSION_MINOR :: {version['MINOR']};\n\n"
-                         + "\n".join(functions[name] for name in functions if name in PARSER_FUNCTIONS)
-                         + f"\n\n#scope_file\n\nlibclang :: {LIBRARY}\n")
-    extended_api = head + (
-        "\n".join(functions[name] for name in functions if name not in PARSER_FUNCTIONS)
-        + "\n\n#if OS == .WINDOWS {\n    time_t :: s64;\n} else {\n    POSIX :: #import \"POSIX\";\n"
-        "    time_t :: POSIX.time_t;\n}\n\n#scope_file\n\nlibclang :: " + LIBRARY + "\n")
+        "Native_Unsigned_Long :: #ifx OS == .WINDOWS then u32 else u64;")
+    public, private = split([name for name in order if name in wanted], types)
+    parser_model = head + scoped(public, [helpers] + private) + "\n"
+    public, private = split([name for name in order if name not in wanted], types)
+    extended_model = head + scoped(public, private) + "\n"
+    public, private = split([name for name in functions if name in PARSER_FUNCTIONS], functions)
+    parser_api = head + scoped(["\n".join(public)], [f"CINDEX_VERSION_MAJOR :: {version['MAJOR']};\nCINDEX_VERSION_MINOR :: {version['MINOR']};", "\n".join(private)],
+                               f"\n\n#scope_file\n\nlibclang :: {LIBRARY}\n")
+    public, private = split([name for name in functions if name not in PARSER_FUNCTIONS], functions)
+    extended_api = head + scoped(["\n".join(public)] if public else [], ["\n".join(private)],
+                                 "\n\n#if OS == .WINDOWS {\n    time_t :: s64;\n} else {\n    POSIX :: #import \"POSIX\";\n"
+                                 "    time_t :: POSIX.time_t;\n}\n\n#scope_file\n\nlibclang :: " + LIBRARY + "\n")
     return {
         "native-parser-model.jai": parser_model,
         "native-parser-api.jai": parser_api,
