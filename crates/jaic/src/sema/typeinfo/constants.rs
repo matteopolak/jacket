@@ -74,6 +74,17 @@ impl Compiler {
                     };
                     Ok((ty, None))
                 }
+                // A foreign procedure is listed by name and type only: its address would be a
+                // link reference, and a C++ constructor that is inline in its header has no
+                // symbol in the library.
+                Ok(Resolved::Proc(p)) if self.proc(p).lit.header.foreign.is_some() => {
+                    let ty = if self.proc(p).sig.is_none() {
+                        Ok(self.header_shape_type(p))
+                    } else {
+                        self.proc_type(p, span)
+                    };
+                    ty.map(|ty| (ty, None))
+                }
                 Ok(Resolved::Proc(p)) if self.proc(p).sig.is_none() => {
                     Ok((self.header_shape_type(p), Some(Value::Proc(p))))
                 }
