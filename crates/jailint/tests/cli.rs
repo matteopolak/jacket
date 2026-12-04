@@ -40,7 +40,7 @@ fn standard_library_files_are_not_shown_by_absolute_path() {
         dir.join("main.jai"),
         "#import \"Basic\";\n\nshow :: (verbose: bool) {\n    names: [..] string;\n    \
          array_add(*names, \"ada\");\n    first := *names[0];\n    \
-         if verbose  array_add(*names, \"grace\");\n    print(\"%\\n\", first.*);\n}\n",
+         if verbose  array_copy(*names, string.[\"grace\"]);\n    print(\"%\\n\", first.*);\n}\n",
     )
     .unwrap();
     // Findings go to stdout, the summary to stderr.
