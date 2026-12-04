@@ -55,6 +55,7 @@ Io_Error :: enum u8 {
     OTHER;
 }
 
+// The procedure a spawned fiber starts with. It gets the `data` that was passed to the spawn.
 Spawn_Entry :: #type (data: *void);
 
 // Where a fiber is in its life: waiting in the pool, ready, running, blocked on a timer, channel or mutex, or finished. It is the

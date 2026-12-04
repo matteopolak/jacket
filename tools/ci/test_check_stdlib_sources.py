@@ -36,6 +36,15 @@ class CoverageTests(unittest.TestCase):
                     {"symbol": "bare", "documented": False, "docs_file": "m.jai", "docs_line": 8}]
             self.assertEqual([r["symbol"] for r in check.without_sources(rows, root)], ["without", "bare"])
 
+    def test_an_overloaded_name_counts_once_and_is_cited_when_any_overload_is(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "m.jai").write_text("// Doc.\n// Sources: [@code-1, a:1]\nf :: (a: int) {}\n\n// Doc.\nf :: (a: float) {}\n\n// Doc.\ng :: () {}\n")
+            rows = [{"module": "M", "symbol": "f", "documented": True, "docs_file": "m.jai", "docs_line": 3},
+                    {"module": "M", "symbol": "f", "documented": True, "docs_file": "m.jai", "docs_line": 6},
+                    {"module": "M", "symbol": "g", "documented": True, "docs_file": "m.jai", "docs_line": 9}]
+            self.assertEqual(check.names_without_sources(rows, root), ({("M", "g")}, 2))
+
 
 if __name__ == "__main__":
     unittest.main()

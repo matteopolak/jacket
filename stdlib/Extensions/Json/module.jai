@@ -167,6 +167,7 @@ Json_Maybe :: struct(T: Type) {
 // json_use_simd to false to force the scalar paths (the tests run both). A text of at least
 // json_index_min_size bytes gets a stage-1 structural index before it is parsed.
 json_use_simd := true;
+// The smallest document, in bytes, that gets a structural index.
 json_index_min_size := 256;
 
 // How the structural index fared since the program began, for tests and curiosity.
@@ -186,6 +187,7 @@ Json_Index_Stats :: struct {
     reparsed: int; // texts that failed with an index and were parsed again to get the error
 }
 
+// How many documents were indexed and how many were not.
 json_index_stats: Json_Index_Stats;
 
 // The error's path in jsonpath form, as `jsonb_path_query` takes it: `$` for the document itself,

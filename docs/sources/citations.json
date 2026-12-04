@@ -6717,6 +6717,14 @@
    "via": "compiler"
   }
  ],
+ "Compiler:OPERATOR_TYPE_MAX_ASCII_VALUE": [
+  {
+   "key": "code-155",
+   "path": "print_precedences.jai",
+   "line": 63,
+   "via": "token"
+  }
+ ],
  "Compiler:Operator_Type": [
   {
    "key": "code-213",
@@ -7165,6 +7173,14 @@
    "path": "examples/main.jai",
    "line": 57,
    "via": "compiler"
+  }
+ ],
+ "Default_Allocator:allocator": [
+  {
+   "key": "code-280",
+   "path": ".old/tensor.jai",
+   "line": 119,
+   "via": "token"
   }
  ],
  "Default_Allocator:allocator_proc": [
@@ -8251,68 +8267,6 @@
    "via": "token"
   }
  ],
- "GL:GL_Procedures": [
-  {
-   "key": "code-319",
-   "path": "src/core/textures.jai",
-   "line": 10,
-   "via": "compiler"
-  },
-  {
-   "key": "code-411",
-   "path": "src/main.jai",
-   "line": 101,
-   "via": "compiler"
-  },
-  {
-   "key": "code-311",
-   "path": "main.jai",
-   "line": 22,
-   "via": "compiler"
-  }
- ],
- "GL:GLenum": [
-  {
-   "key": "code-423",
-   "path": "modules/UI/renderer.jai",
-   "line": 251,
-   "via": "compiler"
-  }
- ],
- "GL:GLint": [
-  {
-   "key": "code-48",
-   "path": "renderer.jai",
-   "line": 114,
-   "via": "compiler"
-  },
-  {
-   "key": "code-423",
-   "path": "modules/UI/renderer.jai",
-   "line": 100,
-   "via": "compiler"
-  }
- ],
- "GL:GLuint": [
-  {
-   "key": "code-311",
-   "path": "main.jai",
-   "line": 20,
-   "via": "compiler"
-  },
-  {
-   "key": "code-48",
-   "path": "mesh.jai",
-   "line": 20,
-   "via": "compiler"
-  },
-  {
-   "key": "code-423",
-   "path": "modules/UI/renderer.jai",
-   "line": 65,
-   "via": "compiler"
-  }
- ],
  "GL:gl_load": [
   {
    "key": "code-393",
@@ -8371,6 +8325,14 @@
    "path": "windows.jai",
    "line": 672,
    "via": "token"
+  }
+ ],
+ "Gamepad:gamepad": [
+  {
+   "key": "code-418",
+   "path": "first.jai",
+   "line": 10,
+   "via": "compiler"
   }
  ],
  "Gamepad:init_gamepad": [
@@ -8526,6 +8488,20 @@
    "key": "code-58",
    "path": "gameoflife.jai",
    "line": 352,
+   "via": "token"
+  }
+ ],
+ "GetRect:EPSILON": [
+  {
+   "key": "code-244",
+   "path": "src/engine.jai",
+   "line": 423,
+   "via": "token"
+  },
+  {
+   "key": "code-239",
+   "path": "src/engine.jai",
+   "line": 608,
    "via": "token"
   }
  ],
@@ -8947,6 +8923,26 @@
    "path": "tools/tracer/tracer.jai",
    "line": 317,
    "via": "token"
+  }
+ ],
+ "GetRect:default_theme_procs": [
+  {
+   "key": "code-319",
+   "path": "src/editor/editor_ui.jai",
+   "line": 46,
+   "via": "compiler"
+  },
+  {
+   "key": "code-240",
+   "path": "source/editor.jai",
+   "line": 19,
+   "via": "compiler"
+  },
+  {
+   "key": "code-81",
+   "path": "hashlife_ui.jai",
+   "line": 339,
+   "via": "compiler"
   }
  ],
  "GetRect:draw": [
@@ -9679,6 +9675,14 @@
    "via": "token"
   }
  ],
+ "GetRect_LeftHanded:THEME_COUNT": [
+  {
+   "key": "code-353",
+   "path": "tools/protobuf-explorer.jai",
+   "line": 21,
+   "via": "token"
+  }
+ ],
  "GetRect_LeftHanded:Text_Alignment": [
   {
    "key": "code-216",
@@ -10019,6 +10023,28 @@
    "via": "token"
   }
  ],
+ "GetRect_LeftHanded:default_overall_theme": [
+  {
+   "key": "code-270",
+   "path": "drawing.jai",
+   "line": 43,
+   "via": "compiler"
+  }
+ ],
+ "GetRect_LeftHanded:default_theme_procs": [
+  {
+   "key": "code-216",
+   "path": "code_search.jai",
+   "line": 591,
+   "via": "compiler"
+  },
+  {
+   "key": "code-119",
+   "path": "habit-tracker.jai",
+   "line": 235,
+   "via": "compiler"
+  }
+ ],
  "GetRect_LeftHanded:draw": [
   {
    "key": "code-408",
@@ -10059,6 +10085,14 @@
    "path": "src/editor/editor.jai",
    "line": 88,
    "via": "token"
+  }
+ ],
+ "GetRect_LeftHanded:draw_procs": [
+  {
+   "key": "code-216",
+   "path": "code_search.jai",
+   "line": 753,
+   "via": "compiler"
   }
  ],
  "GetRect_LeftHanded:draw_resize_corner": [
@@ -10795,6 +10829,40 @@
    "via": "compiler"
   }
  ],
+ "Hash_Table:FIRST_VALID_HASH": [
+  {
+   "key": "code-149",
+   "path": "module.jai",
+   "line": 184,
+   "via": "compiler"
+  },
+  {
+   "key": "code-360",
+   "path": "examples/custom_handlers.jai",
+   "line": 333,
+   "via": "compiler"
+  },
+  {
+   "key": "code-379",
+   "path": "module.jai",
+   "line": 233,
+   "via": "compiler"
+  }
+ ],
+ "Hash_Table:REMOVED_HASH": [
+  {
+   "key": "code-379",
+   "path": "module.jai",
+   "line": 254,
+   "via": "compiler"
+  },
+  {
+   "key": "code-116",
+   "path": "Dumb_Table.jai",
+   "line": 87,
+   "via": "compiler"
+  }
+ ],
  "Hash_Table:Table": [
   {
    "key": "code-265",
@@ -11271,6 +11339,46 @@
    "via": "token"
   }
  ],
+ "Input:NUM_BUTTON_STATES": [
+  {
+   "key": "code-440",
+   "path": "Source/Engine/Input.jai",
+   "line": 3,
+   "via": "token"
+  },
+  {
+   "key": "code-29",
+   "path": "thegame_input.jai",
+   "line": 297,
+   "via": "token"
+  },
+  {
+   "key": "code-68",
+   "path": "modules/Linux_Display/linux_display.jai",
+   "line": 368,
+   "via": "token"
+  }
+ ],
+ "Input:WHEEL_DELTA": [
+  {
+   "key": "code-68",
+   "path": "modules/Linux_Display/ldx_input.jai",
+   "line": 375,
+   "via": "token"
+  },
+  {
+   "key": "code-6",
+   "path": "modules/Linux_Display/ldx_input.jai",
+   "line": 359,
+   "via": "token"
+  },
+  {
+   "key": "code-43",
+   "path": "modules/Linux_Display/ldx_input.jai",
+   "line": 359,
+   "via": "token"
+  }
+ ],
  "Input:Window_Event_Type": [
   {
    "key": "code-171",
@@ -11319,6 +11427,26 @@
    "via": "token"
   }
  ],
+ "Input:events_this_frame": [
+  {
+   "key": "code-216",
+   "path": "code_search.jai",
+   "line": 572,
+   "via": "compiler"
+  },
+  {
+   "key": "code-171",
+   "path": "main.jai",
+   "line": 224,
+   "via": "compiler"
+  },
+  {
+   "key": "code-22",
+   "path": "examples/keys.jai",
+   "line": 98,
+   "via": "compiler"
+  }
+ ],
  "Input:get_window_resizes": [
   {
    "key": "code-216",
@@ -11336,6 +11464,26 @@
    "key": "code-22",
    "path": "examples/keys.jai",
    "line": 88,
+   "via": "compiler"
+  }
+ ],
+ "Input:input_button_states": [
+  {
+   "key": "code-319",
+   "path": "src/editor/editor.jai",
+   "line": 427,
+   "via": "compiler"
+  },
+  {
+   "key": "code-411",
+   "path": "src/player.jai",
+   "line": 44,
+   "via": "compiler"
+  },
+  {
+   "key": "code-113",
+   "path": "source/main.jai",
+   "line": 196,
    "via": "compiler"
   }
  ],
@@ -11357,6 +11505,34 @@
    "path": "src/main.jai",
    "line": 194,
    "via": "token"
+  }
+ ],
+ "Input:mouse_delta_x": [
+  {
+   "key": "code-171",
+   "path": "main.jai",
+   "line": 288,
+   "via": "compiler"
+  },
+  {
+   "key": "code-48",
+   "path": "main.jai",
+   "line": 215,
+   "via": "compiler"
+  }
+ ],
+ "Input:mouse_delta_y": [
+  {
+   "key": "code-171",
+   "path": "main.jai",
+   "line": 289,
+   "via": "compiler"
+  },
+  {
+   "key": "code-48",
+   "path": "main.jai",
+   "line": 216,
+   "via": "compiler"
   }
  ],
  "Input:set_custom_cursor_handling": [
@@ -15837,6 +16013,26 @@
    "via": "compiler"
   }
  ],
+ "Runtime_Support:OS_IS_UNIX": [
+  {
+   "key": "code-441",
+   "path": "module.jai",
+   "line": 3,
+   "via": "compiler"
+  },
+  {
+   "key": "code-352",
+   "path": "module.jai",
+   "line": 4,
+   "via": "compiler"
+  },
+  {
+   "key": "code-35",
+   "path": "module.jai",
+   "line": 6,
+   "via": "compiler"
+  }
+ ],
  "Runtime_Support:Temporary_Storage": [
   {
    "key": "code-22",
@@ -17519,6 +17715,60 @@
    "via": "token"
   }
  ],
+ "Socket:FIONBIO": [
+  {
+   "key": "code-347",
+   "path": "enet.jai",
+   "line": 1252,
+   "via": "compiler"
+  },
+  {
+   "key": "code-110",
+   "path": "modules/enet/module.jai",
+   "line": 1254,
+   "via": "token"
+  }
+ ],
+ "Socket:INVALID_SOCKET": [
+  {
+   "key": "code-109",
+   "path": "prairie.jai",
+   "line": 75,
+   "via": "compiler"
+  },
+  {
+   "key": "code-336",
+   "path": "module.jai",
+   "line": 2,
+   "via": "compiler"
+  },
+  {
+   "key": "code-347",
+   "path": "enet.jai",
+   "line": 270,
+   "via": "compiler"
+  }
+ ],
+ "Socket:SOCKET_ERROR": [
+  {
+   "key": "code-109",
+   "path": "prairie.jai",
+   "line": 80,
+   "via": "compiler"
+  },
+  {
+   "key": "code-347",
+   "path": "enet.jai",
+   "line": 1376,
+   "via": "compiler"
+  },
+  {
+   "key": "code-64",
+   "path": "modules/HTTP_Server/modules/mysocket/module.jai",
+   "line": 82,
+   "via": "token"
+  }
+ ],
  "Socket:SOCKET_WOULDBLOCK": [
   {
    "key": "code-91",
@@ -17661,26 +17911,6 @@
    "via": "compiler"
   }
  ],
- "Socket:in_addr": [
-  {
-   "key": "code-109",
-   "path": "prairie.jai",
-   "line": 123,
-   "via": "compiler"
-  },
-  {
-   "key": "code-366",
-   "path": "module.jai",
-   "line": 40,
-   "via": "compiler"
-  },
-  {
-   "key": "code-237",
-   "path": "main.jai",
-   "line": 184,
-   "via": "compiler"
-  }
- ],
  "Socket:set_blocking": [
   {
    "key": "code-342",
@@ -17719,20 +17949,6 @@
    "path": "module.jai",
    "line": 851,
    "via": "token"
-  }
- ],
- "Socket:sockaddr": [
-  {
-   "key": "code-336",
-   "path": "module.jai",
-   "line": 415,
-   "via": "compiler"
-  },
-  {
-   "key": "code-347",
-   "path": "enet.jai",
-   "line": 1286,
-   "via": "compiler"
   }
  ],
  "Socket:socket_init": [
@@ -17835,6 +18051,64 @@
    "via": "compiler"
   }
  ],
+ "Sound_Player:DSBCAPS_CTRLVOLUME": [
+  {
+   "key": "code-29",
+   "path": "platform_thegame.jai",
+   "line": 1063,
+   "via": "token"
+  }
+ ],
+ "Sound_Player:DSBCAPS_GETCURRENTPOSITION2": [
+  {
+   "key": "code-29",
+   "path": "platform_thegame.jai",
+   "line": 1063,
+   "via": "token"
+  },
+  {
+   "key": "code-277",
+   "path": "src/win32_handmade.jai",
+   "line": 464,
+   "via": "token"
+  }
+ ],
+ "Sound_Player:DSBCAPS_GLOBALFOCUS": [
+  {
+   "key": "code-29",
+   "path": "platform_thegame.jai",
+   "line": 1063,
+   "via": "token"
+  }
+ ],
+ "Sound_Player:DSBCAPS_PRIMARYBUFFER": [
+  {
+   "key": "code-29",
+   "path": "platform_thegame.jai",
+   "line": 1045,
+   "via": "token"
+  },
+  {
+   "key": "code-277",
+   "path": "src/win32_handmade.jai",
+   "line": 426,
+   "via": "token"
+  }
+ ],
+ "Sound_Player:DSBPLAY_LOOPING": [
+  {
+   "key": "code-29",
+   "path": "platform_thegame.jai",
+   "line": 546,
+   "via": "token"
+  },
+  {
+   "key": "code-277",
+   "path": "src/win32_handmade.jai",
+   "line": 871,
+   "via": "token"
+  }
+ ],
  "Sound_Player:DSBUFFERDESC": [
   {
    "key": "code-29",
@@ -17874,6 +18148,30 @@
    "key": "code-277",
    "path": "src/win32_handmade.jai",
    "line": 144,
+   "via": "token"
+  }
+ ],
+ "Sound_Player:KSAUDIO_SPEAKER_5POINT1_SURROUND": [
+  {
+   "key": "code-277",
+   "path": "src/win32_handmade.jai",
+   "line": 440,
+   "via": "token"
+  }
+ ],
+ "Sound_Player:KSAUDIO_SPEAKER_STEREO": [
+  {
+   "key": "code-277",
+   "path": "src/win32_handmade.jai",
+   "line": 438,
+   "via": "token"
+  }
+ ],
+ "Sound_Player:PRIMARY_BUFFER_SIZE_IN_BYTES": [
+  {
+   "key": "code-277",
+   "path": "src/win32_handmade.jai",
+   "line": 427,
    "via": "token"
   }
  ],
@@ -17950,6 +18248,14 @@
    "key": "code-277",
    "path": "src/win32_handmade.jai",
    "line": 445,
+   "via": "token"
+  }
+ ],
+ "Sound_Player:WAVE_FORMAT_EXTENSIBLE": [
+  {
+   "key": "code-277",
+   "path": "src/win32_handmade.jai",
+   "line": 447,
    "via": "token"
   }
  ],
@@ -19765,6 +20071,14 @@
    "via": "compiler"
   }
  ],
+ "Thread:POSIX_THREADS": [
+  {
+   "key": "code-111",
+   "path": "tools/ring_buffer_perf_test.jai",
+   "line": 2,
+   "via": "token"
+  }
+ ],
  "Thread:Semaphore": [
   {
    "key": "code-22",
@@ -19843,6 +20157,34 @@
    "path": "projects/jai/performance-aware/main.jai",
    "line": 84,
    "via": "compiler"
+  }
+ ],
+ "Thread:Thread_Group_Proc": [
+  {
+   "key": "code-36",
+   "path": "threads.jai",
+   "line": 45,
+   "via": "token"
+  }
+ ],
+ "Thread:Thread_Proc": [
+  {
+   "key": "code-72",
+   "path": "src/video/capture_nv12.jai",
+   "line": 109,
+   "via": "token"
+  },
+  {
+   "key": "code-33",
+   "path": "source/async.jai",
+   "line": 19,
+   "via": "token"
+  },
+  {
+   "key": "code-36",
+   "path": "threads.jai",
+   "line": 2,
+   "via": "token"
   }
  ],
  "Thread:Wait_For_Result": [
@@ -20533,6 +20875,14 @@
    "via": "token"
   }
  ],
+ "Window_Creation:SECONDARY_WINDOW_STYLE": [
+  {
+   "key": "code-312",
+   "path": "common.jai",
+   "line": 104,
+   "via": "token"
+  }
+ ],
  "Window_Creation:Saved_Window_Info": [
   {
    "key": "code-319",
@@ -20671,6 +21021,26 @@
    "path": "src/core/main.jai",
    "line": 98,
    "via": "compiler"
+  }
+ ],
+ "Window_Type:INVALID_WINDOW": [
+  {
+   "key": "code-171",
+   "path": "main.jai",
+   "line": 232,
+   "via": "compiler"
+  },
+  {
+   "key": "code-431",
+   "path": "Gaco/backends/opengl.jai",
+   "line": 144,
+   "via": "token"
+  },
+  {
+   "key": "code-320",
+   "path": "666_playground/modules/Checkno/backend/gl.jai",
+   "line": 109,
+   "via": "token"
   }
  ],
  "Window_Type:Window_Type": [
@@ -21199,6 +21569,14 @@
    "via": "token"
   }
  ],
+ "executable_formats:Elf_Header_64": [
+  {
+   "key": "code-351",
+   "path": "write_truefalse.jai",
+   "line": 26,
+   "via": "token"
+  }
+ ],
  "executable_formats:Elf_Machine": [
   {
    "key": "code-351",
@@ -21228,6 +21606,14 @@
    "key": "code-351",
    "path": "readelf.jai",
    "line": 111,
+   "via": "token"
+  }
+ ],
+ "executable_formats:Elf_Symbol_Id": [
+  {
+   "key": "code-351",
+   "path": "elf.jai",
+   "line": 101,
    "via": "token"
   }
  ],
@@ -21479,6 +21865,26 @@
    "via": "compiler"
   }
  ],
+ "prelude:Allocator_Proc": [
+  {
+   "key": "code-400",
+   "path": "allocation/allocation.jai",
+   "line": 21,
+   "via": "token"
+  },
+  {
+   "key": "code-390",
+   "path": "Store.jai",
+   "line": 13,
+   "via": "token"
+  },
+  {
+   "key": "code-392",
+   "path": "src/Store.jai",
+   "line": 85,
+   "via": "token"
+  }
+ ],
  "prelude:Any_Struct": [
   {
    "key": "code-360",
@@ -21637,6 +22043,26 @@
    "path": "module.jai",
    "line": 38,
    "via": "compiler"
+  }
+ ],
+ "prelude:Logger": [
+  {
+   "key": "code-93",
+   "path": "module.jai",
+   "line": 279,
+   "via": "compiler"
+  },
+  {
+   "key": "code-360",
+   "path": "examples/first.jai",
+   "line": 221,
+   "via": "compiler"
+  },
+  {
+   "key": "code-70",
+   "path": "examples/hello_simp.jai",
+   "line": 46,
+   "via": "token"
   }
  ],
  "prelude:Newstring": [
@@ -22026,6 +22452,40 @@
    "key": "code-176",
    "path": "examples/26/26.21_type_variants.jai",
    "line": 20,
+   "via": "compiler"
+  }
+ ],
+ "prelude:__command_line_arguments": [
+  {
+   "key": "code-271",
+   "path": "src/modules/Runtime_Support.jai",
+   "line": 260,
+   "via": "compiler"
+  },
+  {
+   "key": "code-237",
+   "path": "modules/XForms/module.jai",
+   "line": 23,
+   "via": "compiler"
+  }
+ ],
+ "rpmalloc:errno": [
+  {
+   "key": "code-70",
+   "path": "first.jai",
+   "line": 408,
+   "via": "compiler"
+  },
+  {
+   "key": "code-342",
+   "path": "examples/example.jai",
+   "line": 131,
+   "via": "compiler"
+  },
+  {
+   "key": "code-102",
+   "path": "main.jai",
+   "line": 665,
    "via": "compiler"
   }
  ]

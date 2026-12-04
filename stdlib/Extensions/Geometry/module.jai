@@ -130,8 +130,11 @@ Aabb :: struct(N: int, T: Type) #modify {
 
 // `float32` and `float64` boxes in 2 and 3 dimensions.
 Aabb2 :: Aabb(2, float32);
+// An `Aabb` in 3D with `float32` elements.
 Aabb3 :: Aabb(3, float32);
+// An `Aabb` in 2D with `float64` elements.
 DAabb2 :: Aabb(2, float64);
+// An `Aabb` in 3D with `float64` elements.
 DAabb3 :: Aabb(3, float64);
 
 // A ball: a disc in 2D and a sphere in 3D. `radius` is at least 0; a radius of 0 is a point. A
@@ -149,9 +152,13 @@ Sphere :: struct(N: int, T: Type) #modify {
     radius: T;
 }
 
+// A disc: a `Sphere` in 2D with `float32` elements.
 Sphere2 :: Sphere(2, float32);
+// A `Sphere` in 3D with `float32` elements.
 Sphere3 :: Sphere(3, float32);
+// A `Sphere` in 2D with `float64` elements.
 DSphere2 :: Sphere(2, float64);
+// A `Sphere` in 3D with `float64` elements.
 DSphere3 :: Sphere(3, float64);
 
 // A disc is a [Sphere] in 2D.
@@ -176,9 +183,13 @@ Ray :: struct(N: int, T: Type) #modify {
     direction: Vec(N, T);
 }
 
+// A `Ray` in 2D with `float32` elements.
 Ray2 :: Ray(2, float32);
+// A `Ray` in 3D with `float32` elements.
 Ray3 :: Ray(3, float32);
+// A `Ray` in 2D with `float64` elements.
 DRay2 :: Ray(2, float64);
+// A `Ray` in 3D with `float64` elements.
 DRay3 :: Ray(3, float64);
 
 // The line segment from `a` to `b`. `a == b` is a point.
@@ -195,9 +206,13 @@ Segment :: struct(N: int, T: Type) #modify {
     b: Vec(N, T);
 }
 
+// A `Segment` in 2D with `float32` elements.
 Segment2 :: Segment(2, float32);
+// A `Segment` in 3D with `float32` elements.
 Segment3 :: Segment(3, float32);
+// A `Segment` in 2D with `float64` elements.
 DSegment2 :: Segment(2, float64);
+// A `Segment` in 3D with `float64` elements.
 DSegment3 :: Segment(3, float64);
 
 // The points `p` with `dot(normal, p) == offset`: a plane in 3D and a line in 2D. `normal` is a unit
@@ -216,9 +231,13 @@ Plane :: struct(N: int, T: Type) #modify {
     offset: T;
 }
 
+// A line: a `Plane` in 2D with `float32` elements.
 Plane2 :: Plane(2, float32);
+// A `Plane` in 3D with `float32` elements.
 Plane3 :: Plane(3, float32);
+// A line: a `Plane` in 2D with `float64` elements.
 DPlane2 :: Plane(2, float64);
+// A `Plane` in 3D with `float64` elements.
 DPlane3 :: Plane(3, float64);
 
 // A plane in 2D is a line.
@@ -243,9 +262,13 @@ Triangle :: struct(N: int, T: Type) #modify {
     c: Vec(N, T);
 }
 
+// A `Triangle` in 2D with `float32` elements.
 Triangle2 :: Triangle(2, float32);
+// A `Triangle` in 3D with `float32` elements.
 Triangle3 :: Triangle(3, float32);
+// A `Triangle` in 2D with `float64` elements.
 DTriangle2 :: Triangle(2, float64);
+// A `Triangle` in 3D with `float64` elements.
 DTriangle3 :: Triangle(3, float64);
 
 // The points within `radius` of the segment from `a` to `b`: a pill shape, good for characters.
@@ -264,9 +287,13 @@ Capsule :: struct(N: int, T: Type) #modify {
     radius: T;
 }
 
+// A `Capsule` in 2D with `float32` elements.
 Capsule2 :: Capsule(2, float32);
+// A `Capsule` in 3D with `float32` elements.
 Capsule3 :: Capsule(3, float32);
+// A `Capsule` in 2D with `float64` elements.
 DCapsule2 :: Capsule(2, float64);
+// A `Capsule` in 3D with `float64` elements.
 DCapsule3 :: Capsule(3, float64);
 
 // An oriented box: a box of half sizes `half_extents` along the columns of `axes`, centered on
@@ -287,9 +314,13 @@ Obb :: struct(N: int, T: Type) #modify {
     axes: Mat(N, T);
 }
 
+// An `Obb` in 2D with `float32` elements.
 Obb2 :: Obb(2, float32);
+// An `Obb` in 3D with `float32` elements.
 Obb3 :: Obb(3, float32);
+// An `Obb` in 2D with `float64` elements.
 DObb2 :: Obb(2, float64);
+// An `Obb` in 3D with `float64` elements.
 DObb3 :: Obb(3, float64);
 
 // The six planes of a view volume, all with normals pointing inside, so a point is inside when
@@ -316,7 +347,9 @@ Frustum_Of :: struct(T: Type) #modify {
     FAR :: 5;
 }
 
+// A `Frustum_Of` `float32` elements.
 Frustum :: Frustum_Of(float32);
+// A `Frustum_Of` `float64` elements.
 DFrustum :: Frustum_Of(float64);
 
 // Where a ray first touched a shape: `distance` along the ray (in lengths of the ray's
@@ -338,9 +371,13 @@ Hit :: struct(N: int, T: Type) #modify {
     normal: Vec(N, T);
 }
 
+// A `Hit` in 2D with `float32` elements.
 Hit2 :: Hit(2, float32);
+// A `Hit` in 3D with `float32` elements.
 Hit3 :: Hit(3, float32);
+// A `Hit` in 2D with `float64` elements.
 DHit2 :: Hit(2, float64);
+// A `Hit` in 3D with `float64` elements.
 DHit3 :: Hit(3, float64);
 
 // How a shape lies against a view volume, from [classify]: wholly outside, crossing a boundary, or

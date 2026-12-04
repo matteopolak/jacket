@@ -66,6 +66,12 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(text, SOURCE)
         self.assertEqual(done["skipped"], 1)
 
+    def test_a_declaration_with_a_trailing_comment_still_gets_its_line(self):
+        source = "// Doc.\nf :: () { // note\n}\n"
+        lines, done = ws.apply(source.splitlines(keepends=True), {2: "// Sources: [@code-3, b.jai:7]"})
+        self.assertEqual("".join(lines), "// Doc.\n// Sources: [@code-3, b.jai:7]\nf :: () { // note\n}\n")
+        self.assertEqual(done["added"], 1)
+
     def test_several_edits_keep_their_places(self):
         text, _ = self.apply({8: "// Sources: [@code-3, b.jai:7]", 14: "// Sources: [@code-4, n.jai:3]"})
         self.assertIn("[@code-3, b.jai:7]\ninc ::", text)

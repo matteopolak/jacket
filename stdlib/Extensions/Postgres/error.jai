@@ -128,6 +128,7 @@ Pg_Error :: struct {
     owner: *Error_Fields;
 }
 
+// The fields of an error that has none.
 NO_FIELDS: Error_Fields;
 
 // The fields of the error, never null: `Pg.error_fields(error).constraint`.

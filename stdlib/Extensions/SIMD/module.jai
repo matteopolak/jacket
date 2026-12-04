@@ -44,26 +44,47 @@ Mask :: struct(T: Type, N: int) #modify {
     lanes: [N] #run lane_bits(T);
 }
 
+// A vector of 16 `u8` lanes.
 u8x16 :: Vector(u8, 16);
+// A vector of 32 `u8` lanes.
 u8x32 :: Vector(u8, 32);
+// A vector of 64 `u8` lanes.
 u8x64 :: Vector(u8, 64);
+// A vector of 16 `s8` lanes.
 s8x16 :: Vector(s8, 16);
+// A vector of 32 `s8` lanes.
 s8x32 :: Vector(s8, 32);
+// A vector of 8 `u16` lanes.
 u16x8 :: Vector(u16, 8);
+// A vector of 16 `u16` lanes.
 u16x16 :: Vector(u16, 16);
+// A vector of 8 `s16` lanes.
 s16x8 :: Vector(s16, 8);
+// A vector of 16 `s16` lanes.
 s16x16 :: Vector(s16, 16);
+// A vector of 4 `u32` lanes.
 u32x4 :: Vector(u32, 4);
+// A vector of 8 `u32` lanes.
 u32x8 :: Vector(u32, 8);
+// A vector of 4 `s32` lanes.
 s32x4 :: Vector(s32, 4);
+// A vector of 8 `s32` lanes.
 s32x8 :: Vector(s32, 8);
+// A vector of 2 `u64` lanes.
 u64x2 :: Vector(u64, 2);
+// A vector of 4 `u64` lanes.
 u64x4 :: Vector(u64, 4);
+// A vector of 2 `s64` lanes.
 s64x2 :: Vector(s64, 2);
+// A vector of 4 `s64` lanes.
 s64x4 :: Vector(s64, 4);
+// A vector of 4 `float32` lanes.
 f32x4 :: Vector(float32, 4);
+// A vector of 8 `float32` lanes.
 f32x8 :: Vector(float32, 8);
+// A vector of 2 `float64` lanes.
 f64x2 :: Vector(float64, 2);
+// A vector of 4 `float64` lanes.
 f64x4 :: Vector(float64, 4);
 
 // Making and moving vectors

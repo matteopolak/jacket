@@ -5,8 +5,8 @@ Usage: tools/ci/check_stdlib_sources.py
 
 - Fails when a `[@key, ...]` in a `// Sources:` comment line names a key with no `## key` heading in
   `docs/sources/*.md`.
-- Reports, without failing, how many public hand-written declarations have no `Sources:` line at the end
-  of their doc comment (the video citations are still to come, so a gap is not an error yet).
+- Reports, without failing, how many public hand-written names (an overloaded name is one) have no `Sources:` line at the end
+  of any of their doc comments (the video citations are still to come, so a gap is not an error yet).
 
 The binary is `$JAIC`, else the built `jaic`, as for `check_stdlib_docs.py`.
 """
@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 from sources import declarations
@@ -67,14 +68,22 @@ def without_sources(rows: list[dict], root: Path = ROOT) -> list[dict]:
     return missing
 
 
+def names_without_sources(rows: list[dict], root: Path = ROOT) -> tuple[set[tuple[str, str]], int]:
+    """The public names (`(module, symbol)`) none of whose declarations has a `Sources:` line, and how many names
+    there are. An overloaded name is one name."""
+    per_name = Counter((r["module"], r["symbol"]) for r in rows)
+    lacking = Counter((r["module"], r["symbol"]) for r in without_sources(rows, root))
+    return {name for name, count in lacking.items() if count == per_name[name]}, len(per_name)
+
+
 def main() -> int:
     argparse.ArgumentParser(description=__doc__.split("\n")[0]).parse_args()
     problems = unknown_keys(stdlib_files(), known_keys())
     for problem in problems:
         print(problem, file=sys.stderr)
     rows = declarations.public_declarations()
-    missing = without_sources(rows)
-    print(f"{len(missing)} of {len(rows)} public hand-written stdlib declarations have no Sources line", file=sys.stderr)
+    missing, names = names_without_sources(rows)
+    print(f"{len(missing)} of {names} public hand-written stdlib names have no Sources line", file=sys.stderr)
     return 1 if problems else 0
 
 

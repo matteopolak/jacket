@@ -19,6 +19,7 @@
 // array_free(numbers);
 // ```
 
+// The name the module reports for its allocator.
 CAPS_VERSION_STRING :: "Extensions/Tlsf";
 
 // The most pools one `Tlsf` can manage.

@@ -118,6 +118,7 @@ TIMESTAMP_INFINITY :: S64_MAX;
 // `-infinity` of a `Date`.
 DATE_MINUS_INFINITY :: S32_MIN;
 
+// The number of microseconds in a day.
 MICROSECONDS_PER_DAY :: 86_400_000_000;
 
 // - microseconds: microseconds since 1970-01-01 00:00:00 UTC.

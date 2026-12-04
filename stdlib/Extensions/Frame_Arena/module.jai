@@ -24,6 +24,7 @@
 // }
 // ```
 
+// The name the module reports for its allocator.
 CAPS_VERSION_STRING :: "Extensions/Frame_Arena";
 
 // A fixed block of memory handed out by bumping a cursor. Keep it at a fixed address while an `Allocator` refers to it.

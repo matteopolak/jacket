@@ -17,6 +17,7 @@
 // loops instead (wasm targets always do), which gives the same answers.
 #module_parameters(SCALAR_GROUPS := false);
 
+// How many slots a group holds. A map has at least this many.
 GROUP_SIZE :: 16;
 
 // A hash map from `Key` to `Value`. Strings and anything `Hash.get_hash` handles work as keys

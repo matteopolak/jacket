@@ -16,6 +16,7 @@
 // A program that uses interrupts places its own table with `@Section(".vector_table")` instead
 // and calls `start_semihosted` (or its own startup) from its reset handler.
 
+// The start-up assembly for Cortex-M: the vector table and the reset code that starts the program.
 cortex_m_code :: #string ASM
 .syntax unified
 .thumb

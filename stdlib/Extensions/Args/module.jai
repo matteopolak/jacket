@@ -61,6 +61,7 @@ Color_Mode :: enum u8 {
     NEVER;
 }
 
+// Whether help and error output use color.
 color_mode := Color_Mode.AUTO;
 
 // Sets the colour mode for help and error output from now on.
