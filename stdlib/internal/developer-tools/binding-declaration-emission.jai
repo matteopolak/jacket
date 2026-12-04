@@ -753,6 +753,23 @@ binding_struct_body :: (builder: *String_Builder, record: *Struct, existing: *[.
             pending_alignment = 0;
         }
 
+        // A non-virtual member function has no part in the record's layout, so one that cannot be written
+        // is left out. A virtual one holds a table slot, so the record cannot be written without it.
+        if field.kind == .FUNCTION && (cast(*Function) field).flags & .VIRTUAL == 0 {
+            member: String_Builder;
+
+            defer free_buffers(*member);
+            print_declaration_to_builder(*member, field, cast(*Declaration) record, existing_declarations = existing, explicit_alignment = member_alignment);
+
+            if member.failed {
+                log("Bindings_Generator: warning: skipped the member function `%` of `%`, which cannot be written\n", field.name, record.name);
+                continue;
+            }
+
+            append(builder, builder_to_string(*member));
+            continue;
+        }
+
         print_declaration_to_builder(builder, field, cast(*Declaration) record, existing_declarations = existing, explicit_alignment = member_alignment);
         if builder.failed return false;
     }

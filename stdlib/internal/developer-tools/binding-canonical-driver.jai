@@ -256,6 +256,13 @@ binding_print_section :: (builder: *String_Builder, sections: *[..] Binding_Sect
     section.first_group = generator.pending_bitfields.count;
     print_declaration_to_builder(*fragment, declaration, null, .IS_GLOBAL, existing_declarations = existing);
 
+    // A function or variable that cannot be written is left out, and the ones after it are still written.
+    // A type cannot be left out: the declarations that name it would not compile.
+    if fragment.failed && (declaration.kind == .FUNCTION || declaration.kind == .DECLARATION) {
+        log("Bindings_Generator: warning: skipped the % `%`, which cannot be written\n", declaration.kind, declaration.name);
+        return true;
+    }
+
     if fragment.failed {
         builder.failed = true;
         return false;
