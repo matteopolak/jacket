@@ -1,18 +1,14 @@
 //! Declarations of the program that a module it imports also exports.
 //!
 //! A program may not declare a name one of its own imports exports (in a scope other files see;
-//! a `#scope_file` declaration may), unless both are procedures
-//! whose parameters differ (an overload set). In a library the module's own declaration wins.
+//! a `#scope_file` declaration may), unless both are procedures: those form an overload set,
+//! and a call that fits both uses the program's own. In a library the module's own declaration wins.
 //! This sweep reports each such declaration of the program's own files, after
 //! the program has settled, so it does not depend on the name being used.
 use crate::diagnostics::Code;
 use crate::sema::scope::{EntityId, Found, Resolved, ScopeId, ScopeKind, filter_name};
 use crate::sema::{Compiler, Diagnostic, HashSet, ModuleId, Sym, Value, ast};
 use crate::source::Span;
-use crate::types::TypeId;
-
-/// What a procedure declaration is told apart by.
-type Parameters = (Vec<TypeId>, bool);
 
 impl Compiler {
     /// Warn at each declaration of the program's own files that an import of the program also
@@ -132,18 +128,10 @@ impl Compiler {
                 && theirs.iter().all(|&id| self.overloadable_entity(id));
 
             if procedures {
-                let mine = self.parameter_lists(&own);
-                let same = self
-                    .parameter_lists(&theirs)
-                    .iter()
-                    .any(|signature| mine.contains(signature));
-
-                if !same {
-                    continue;
-                }
+                continue;
             }
 
-            self.report_hidden_import(first, their, module, name, procedures);
+            self.report_hidden_import(first, their, module, name);
 
             return;
         }
@@ -155,16 +143,12 @@ impl Compiler {
         their: EntityId,
         module: ModuleId,
         name: Sym,
-        procedures: bool,
     ) {
         let at = self.entity(own).span;
         let their_span = self.entity(their).span;
         let module_name = self.ns.modules[module.0 as usize].name.clone();
-        let message = if procedures {
-            format!("`{name}` has the same parameters as the one `{module_name}` exports")
-        } else {
-            format!("`{name}` is also exported by `{module_name}`, which this program imports")
-        };
+        let message =
+            format!("`{name}` is also exported by `{module_name}`, which this program imports");
         let d = Diagnostic::new(Code::HidesImport, at, message);
         let alias = if self.module_name(module).is_some() {
             "M"
@@ -214,41 +198,5 @@ impl Compiler {
                         ..
                     })
             )
-    }
-
-    /// The parameter types of the monomorphic procedures among `ids`.
-    fn parameter_lists(&mut self, ids: &[EntityId]) -> Vec<Parameters> {
-        let mut lists = Vec::new();
-
-        for &id in ids {
-            let procs = match self.resolve_entity(id) {
-                Ok(Resolved::Proc(p)) => vec![p],
-                Ok(Resolved::ProcSet(set)) => set,
-                Ok(Resolved::Const {
-                    value: Value::Proc(p),
-                    ..
-                }) => vec![p],
-                _ => continue,
-            };
-
-            for p in procs {
-                if self.proc(p).is_poly {
-                    continue;
-                }
-
-                let span = self.entity(id).span;
-                let Ok(signature) = self.signature(p, span) else {
-                    continue;
-                };
-                let crate::types::TypeKind::Proc(ty) = self.ty.types.kind(signature.ty).clone()
-                else {
-                    continue;
-                };
-
-                lists.push((ty.params.clone(), ty.variadic));
-            }
-        }
-
-        lists
     }
 }

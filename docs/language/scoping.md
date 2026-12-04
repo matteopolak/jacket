@@ -26,7 +26,7 @@ secret :: 1;         // this file only
 
 - A name that isn't a procedure, declared in a module, wins over what one of its files imports, though the file is nearer. The module's own `errno` variable isn't hidden by an imported `errno` procedure {#scope.18}.
 - Procedures from both sides form one overload set, where the calling module's is preferred ([procedures](procedures.md)).
-- The clash is rejected in the program's own files, so only those are errors (`declaration-hides-import`, [unsupported constructs](rejected-constructs.md)).
+- A clash of other names is rejected in the program's own files, so only those are errors (`declaration-hides-import`, [unsupported constructs](rejected-constructs.md)).
 - A procedure declared inside a procedure hides module-level and imported procedures of its name. Used as a value, as in `apply(sin, 1.0)`, it is chosen without ambiguity {#scope.20}.
 
 ### Declaration order in bodies

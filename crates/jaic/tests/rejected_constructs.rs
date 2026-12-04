@@ -301,22 +301,16 @@ const SYS: &str = "errno :: () -> s32 { return 0; }
 grab :: (size: s64, flags: s32) -> s32 { return 0; }
 Shared :: struct { n: int; }";
 
+/// A program may declare a procedure its import also exports, such as its own `#foreign` copy of a
+/// C function a generated module now binds; its calls use the program's own.
 #[test]
-fn a_procedure_with_the_parameters_of_an_imported_one_is_rejected() {
-    let text = the_error(
-        "#import \"Sys\";
+fn a_procedure_with_the_parameters_of_an_imported_one_is_the_one_called() {
+    let main = "#import \"Sys\";
         grab :: (size: s64, flags: s32) -> *void, s64 { return null, 0; }
-        main :: () { }",
-        &[("Sys", SYS)],
-        Code::HidesImport,
-    );
+        main :: () { a, b := grab(1, 2); }";
+    let found = rejections(main, &[("Sys", SYS)], Code::HidesImport);
 
-    assert!(
-        text.contains("`grab` has the same parameters as the one `Sys` exports"),
-        "{text}"
-    );
-    assert!(text.contains("also declared here"), "{text}");
-    assert!(text.contains("`M :: #import \"Sys\";`"), "{text}");
+    assert!(found.is_empty(), "{found:?}");
 }
 
 #[test]
