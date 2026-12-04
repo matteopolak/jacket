@@ -79,6 +79,14 @@ Generate_Bindings_Options :: struct #type_info_none {
     visitor_with_data: Declaration_Visitor_With_Data;
     visitor_data: *void;
     log_unsupported := false;
+    // Binds a macro whose value is written through a function-like macro, such as `#define V1 MAKE_VERSION(1, 0)`, as the
+    // value the compiler reads for it. Off by default, so a program that writes such a constant itself does not get it twice.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.bind_function_like_macro_uses = true; // `CENTER :: 805240832;` for `#define CENTER CENTER_DISPLAY(0)`
+    // ```
+    bind_function_like_macro_uses := false;
 }
 
 // A library for the bindings to link against, as it is given in the options.

@@ -560,6 +560,15 @@ gme_check_macro :: (declaration: *Declaration) {
         return;
     }
 
+    // A macro written through a function-like macro has its value read from the native expansion; it is bound only when asked.
+    options := gm_active_options();
+    if !(options && options.bind_function_like_macro_uses) && gme_calls_function_like_macro(literal.macro_value) {
+        gme_unsupported(declaration.name, "uses a function-like macro");
+        declaration.macro_value_result = .DISCARD;
+
+        return;
+    }
+
     form, reason := gme_macro_form(literal.macro_value, declaration.name);
     if !form {
         // A spelling that has no Jai form, such as one split over lines, still has an exact native value.
@@ -666,4 +675,19 @@ gme_keep_value :: (declaration: *Declaration, evaluated: *Literal, native_type: 
     declaration.expression = cast(*Expression) evaluated;
     declaration.type = native_type;
     declaration.macro_value_result = .KEEP;
+}
+
+// Whether the replacement list calls a function-like macro: a name, not a keyword such as `sizeof`, that an opening
+// parenthesis follows.
+gme_calls_function_like_macro :: (value: Macro_Value) -> bool {
+    tokens, valid := gme_token_copy(value);
+
+    defer gme_free_tokens(*tokens);
+    if !valid return false;
+
+    for token, index: tokens {
+        if token.kind == .Identifier && index + 1 < tokens.count && tokens[index + 1].text == "(" return true;
+    }
+
+    return false;
 }

@@ -1,5 +1,6 @@
 // test: only(.LINUX,.MACOS)
 // A macro the generator can only bind by its value is an untyped integer when it fits, so it converts to any integer type as in C.
+// With `bind_function_like_macro_uses`, a macro written through a function-like macro is bound this way too.
 #import "Basic";
 #import "String";
 B :: #import "Bindings_Generator";
@@ -11,6 +12,7 @@ main :: () {
     defer array_free(options.source_files);
     options.add_generator_command = false;
     options.log_stripped_declarations = false;
+    options.bind_function_like_macro_uses = true;
     builder := B.generate_bindings(options);
 
     defer free_buffers(*builder);
