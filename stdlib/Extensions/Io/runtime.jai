@@ -325,7 +325,7 @@ pop_grace :: (previous: Grace) {
 run_threads :: (count: s64, entry: Thread.Thread_Proc, data: *void) {
     count = ifx count <= 0 then processor_count() else count;
 
-    threads, allocation := NewArray(count, Thread.Thread, initialized = false);
+    threads, allocation := NewArray(count, Thread.Thread, initialize = false);
     if !threads.data fail_thread_lifecycle("Io: could not allocate thread records");
 
     defer free(allocation);

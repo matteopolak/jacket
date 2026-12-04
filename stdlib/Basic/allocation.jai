@@ -218,9 +218,10 @@ New :: ($T: Type, $initialized := true) -> *T {
 // ```
 //
 // - alignment: in bytes, a power of two. The type's own alignment when negative.
-// - initialized: set to `false` to leave the elements as the allocator returned them.
+// - initialize: set to `false` to leave the elements as the allocator returned them.
+// - initialized: deprecated, use `initialize`. It is the last parameter, so positional calls never reach it.
 // Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:34:05], [@mimhufford/adventofcode, 2015/06.jai:4], [@rluba/jai-postgres, module.jai:75]
-NewArray :: (count: s64, $T: Type, $initialized := true, alignment: s32 = -1) -> (result: [] T, unaligned_base: *void) {
+NewArray :: (count: s64, $T: Type, $initialize := true, alignment: s32 = -1, $initialized := true @deprecated ) -> (result: [] T, unaligned_base: *void) {
     assert(count >= 0);
     desired := cast(s64) alignment;
     if desired < 0 desired = align_of(T);
@@ -235,7 +236,7 @@ NewArray :: (count: s64, $T: Type, $initialized := true, alignment: s32 = -1) ->
     data := cast(*T) align_forward(cast(s64) base, desired);
     result: [] T = .{ count, data };
 
-    #if initialized initialize_elements(result.data, count);
+    #if initialize && initialized initialize_elements(result.data, count);
 
     return result, base;
 }

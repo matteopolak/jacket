@@ -290,7 +290,7 @@ Threads :: struct {
 init_threads :: (t: *Threads, n: int, slot_count: int) {
     t.dense = NewArray(n, u32,, temp);
     t.sparse = NewArray(n, u32,, temp);
-    t.slots = NewArray(n * slot_count, int, initialized = false,, temp);
+    t.slots = NewArray(n * slot_count, int, initialize = false,, temp);
     t.slot_count = slot_count;
 }
 

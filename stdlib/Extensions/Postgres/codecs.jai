@@ -492,7 +492,7 @@ decode_bytea_text :: (text: string) -> [] u8, string {
     digits := advance(text, 2);
     if digits.count % 2 return .[], "odd-length bytea hex";
 
-    out := NewArray(digits.count / 2, u8, initialized = false);
+    out := NewArray(digits.count / 2, u8, initialize = false);
     for 0..out.count - 1 {
         high := hex_value(digits[it * 2]);
         low := hex_value(digits[it * 2 + 1]);

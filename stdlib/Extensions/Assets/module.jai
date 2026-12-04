@@ -34,7 +34,7 @@ load_asset :: (path: string) -> bytes: [] u8, ok: bool {
             if handle <= 0 return .[], false;
 
             size := jai_asset_size(handle);
-            bytes := NewArray(size, u8, initialized = false);
+            bytes := NewArray(size, u8, initialize = false);
 
             if jai_asset_take(handle, bytes.data, cast(u64) bytes.count) == 0 {
                 array_free(bytes);
