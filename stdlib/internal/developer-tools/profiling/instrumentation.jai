@@ -331,7 +331,7 @@ profile_eligible :: (state: *Profile_Plugin_State, body: *Code_Procedure_Body, e
     if !body.block || profile_helper(header.name) || (body.body_flags & .ALREADY_MODIFIED) != 0 return false;
 
     flags := header.procedure_flags;
-    if flags & (.POLYMORPHIC | .COMPILER_GENERATED | .COMPILE_TIME_ONLY | .QUICK | .QUICK_IN_BLOCK_FORM | .TYPE_ONLY | .MACRO | .SYNTACTICALLY_MARKED_AS_NO_CONTEXT | .C_CALL | .NO_CALL | .INTRINSIC) return false;
+    if flags & (.POLYMORPHIC | .MACRO | .SYNTACTICALLY_MARKED_AS_NO_CONTEXT | .C_CALL | .NO_CALL | .INTRINSIC) return false;
 
     source := body.enclosing_load;
     if !source || !source.enclosing_import return false;
