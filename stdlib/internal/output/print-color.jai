@@ -45,9 +45,13 @@ Console_Color :: enum_flags u16 {
 
 // Foreground and background of a console, plus the two modifiers it can show.
 CONSOLE_FOREGROUND_MASK :: 0x000f;
+// The bits of a Windows console attribute that hold the background color.
 CONSOLE_BACKGROUND_MASK :: 0x00f0;
+// The bit of a Windows console attribute that makes the foreground bright.
 CONSOLE_FOREGROUND_BRIGHT :: 0x0008;
+// The bit of a Windows console attribute that makes the background bright.
 CONSOLE_BACKGROUND_BRIGHT :: 0x0080;
+// The bit of a Windows console attribute that underlines the text.
 CONSOLE_UNDERLINE :: 0x8000;
 
 // The console API the colors go through on Windows, or a stand-in for tests: `query` reads a stream's attributes and says

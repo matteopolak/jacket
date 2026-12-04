@@ -15,7 +15,9 @@ Int_Set :: struct {
     words: [] u32;
 }
 
+// An offset into the name table of a PDB.
 String_Offset :: u32;
+// An index of a name in the name table of a PDB.
 Name_Index :: u32;
 
 // The PDB hash table: entry `i` of `keys` maps to entry `i` of `values`. `present` and `deleted` are the on-disk bit vectors.
@@ -32,6 +34,7 @@ Name_Table :: struct {
     string_to_name_map: Pdb_Map(String_Offset, Name_Index);
 }
 
+// A PDB file: its header, signature, name table and the types, symbols and streams read from it.
 Pdb :: struct {
     header: Pdb_Header;
     signature: GUID;
@@ -84,6 +87,8 @@ Tpi_Stream_Header :: struct {
     hash_adj_buffer_length: u32;
 }
 
+// The version of a type stream. The values are the dates the versions were released, as written in
+// the file.
 Tpi_Stream_Version :: enum u32 {
     V40 :: 19950410;
     V41 :: 19951122;

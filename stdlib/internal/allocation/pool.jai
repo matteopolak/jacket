@@ -1,4 +1,6 @@
+// The size in bytes of the blocks a pool allocates when none is given.
 POOL_BUCKET_SIZE_DEFAULT :: 65536;
+// The size from which an allocation gets a block of its own, when none is given.
 POOL_OVERSIZED_SIZE_DEFAULT :: 6554;
 
 // A bump allocator that hands out memory from large blocks and frees it all at once.

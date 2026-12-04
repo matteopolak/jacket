@@ -1,3 +1,4 @@
+// Set to stop the Gradle build procedures from printing what they run.
 __no_gradle_build_be_verbose := false;
 
 // Builds the project at `project_path` with Gradle and returns `true` and the APK path.

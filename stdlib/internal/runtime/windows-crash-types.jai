@@ -4,6 +4,7 @@
 // The context saved at the last exception, filled by `handle_exception`.
 windows_context: CONTEXT #align 32;
 
+// Whether the symbol handler has been initialized.
 symbols_initialized := false;
 
 // The pseudo-handle `GetCurrentProcess` returns.
@@ -32,6 +33,8 @@ CurrentProcess := cast(*void) -1;
     }
 }
 
+// An address in the stack walker: an `Offset` and `Segment`, with the `Mode` that tells how to read
+// it.
 ADDRESS64 :: struct {
     Offset: u64;
     Segment: u16;
@@ -51,6 +54,8 @@ STACKFRAME64 :: struct {
     padding: [264 - size_of(type_of(members))] u8;
 }
 
+// A description of an exception: its code, flags, the record it was chained from, its address and
+// its parameters.
 EXCEPTION_RECORD :: struct {
     ExceptionCode: u32;
     ExceptionFlags: u32;
@@ -60,6 +65,9 @@ EXCEPTION_RECORD :: struct {
     ExceptionInformation: [15] u64;
 }
 
+// What an exception filter receives: the exception record and the context of the thread that raised
+// it.
+// Sources: [@code-431, Gaco/backends/d3d11.jai:1533]
 EXCEPTION_POINTERS :: struct {
     ExceptionRecord: *EXCEPTION_RECORD;
     ContextRecord: *CONTEXT;

@@ -2,8 +2,13 @@
 Mutex_Order :: s32;
 // The number of a thread, as in `context.thread_index`.
 Thread_Index :: s64;
+// The procedure a thread runs. It returns the thread's exit code.
+// Sources: [@code-72, src/video/capture_nv12.jai:109], [@code-33, source/async.jai:19], [@code-36, threads.jai:2]
 Thread_Proc :: #type (*Thread) -> s64;
+// Whether threads are POSIX threads on this system.
+// Sources: [@code-111, tools/ring_buffer_perf_test.jai:2]
 POSIX_THREADS :: OS == .LINUX || OS == .MACOS || OS == .IOS || OS == .ANDROID;
+// Whether a thread names itself from inside, as it must on macOS and iOS.
 SET_NAME_INSIDE_THREAD :: OS == .MACOS || OS == .IOS;
 
 #if OS == .WINDOWS {
@@ -131,6 +136,9 @@ Thread_Continue_Status :: enum {
 }
 
 #if LOAD_THREAD_GROUP {
+    // The procedure a thread group runs for each piece of work. It says whether the thread should
+    // go on.
+    // Sources: [@code-36, threads.jai:45]
     Thread_Group_Proc :: #type (group: *Thread_Group, thread: *Thread, work: *void) -> Thread_Continue_Status;
 
     // A pool of worker threads that run one procedure over pieces of work. Set it up with `init`, queue work with `add_work`,

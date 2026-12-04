@@ -81,4 +81,5 @@ Log_Info :: struct {
 
 // The procedure in `context.logger`. `data` is `context.logger_data`. `message` is only valid
 // during the call.
+// Sources: [@code-93, module.jai:279], [@code-360, examples/first.jai:221], [@code-70, examples/hello_simp.jai:46]
 Logger :: #type (message: string, data: *void, info: Log_Info);

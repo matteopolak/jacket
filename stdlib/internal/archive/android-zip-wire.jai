@@ -23,9 +23,13 @@ zip_encode_version :: (version: Zip_Version) -> u16 {
     return ((cast(u16) version.mapping) << 8) | cast(u16) low;
 }
 
+// The signature that starts a central directory file header.
 ZIP_CENTRAL_DIRECTORY_FILE_HEADER_SIGNATURE: u32 : 0x02014b50;
+// The signature that starts the end of central directory record.
 ZIP_END_OF_CENTRAL_DIRECTORY_RECORD_SIGNATURE: u32 : 0x06054b50;
+// The size in bytes of an end of central directory record without a comment.
 ZIP_END_OF_CENTRAL_DIRECTORY_RECORD_SIZE :: 22;
+// Where in the end record the offset of the central directory is stored.
 ZIP_EOCD_OFFSET_FIELD_OFFSET :: 16;
 
 // Returns the offset of the central directory stored in the end record `eocd`.

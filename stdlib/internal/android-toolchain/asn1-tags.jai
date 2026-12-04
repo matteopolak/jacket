@@ -56,6 +56,7 @@ ASN1_Tag :: struct {
     class: ASN1_Tag_Class;
 }
 
+// The object identifiers the reader knows by name.
 ASN1_KNOWN_OIDS :: ASN1_Object_Identifier.[OID_SUN_JKS_ENCRYPTION];
 
 // Reads a DER tag from the front of `s` and advances `s` past it.

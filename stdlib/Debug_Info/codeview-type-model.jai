@@ -7,6 +7,8 @@ Codeview_Builtin :: struct {
     id: Type_Id;
 }
 
+// A struct, class or union type: how many fields it has, its properties, the list of fields and its
+// size and name.
 Codeview_Struct :: struct {
     using #as base: Codeview_Type = .{ kind = .STRUCTURE };
 
@@ -20,6 +22,8 @@ Codeview_Struct :: struct {
     unique_name: string;
 }
 
+// An enum type: how many members it has, its properties, its underlying `type`, the list of members
+// and its name.
 Codeview_Enum :: struct {
     using #as base: Codeview_Type;
 
@@ -31,6 +35,7 @@ Codeview_Enum :: struct {
     unique_name: string;
 }
 
+// An array type of `element_type`, indexed by `index_type`, with its size in bytes and name.
 Codeview_Array :: struct {
     using #as base: Codeview_Type;
 
@@ -40,6 +45,7 @@ Codeview_Array :: struct {
     name: string;
 }
 
+// A pointer to `type`. `flags` describe the kind of pointer.
 Codeview_Pointer :: struct {
     using #as base: Codeview_Type;
 
@@ -47,6 +53,8 @@ Codeview_Pointer :: struct {
     flags: u32;
 }
 
+// A procedure type: its return type, calling convention, attributes and the list of its argument
+// types.
 Codeview_Procedure :: struct {
     using #as base: Codeview_Type;
 
@@ -57,6 +65,7 @@ Codeview_Procedure :: struct {
     arguments: Type_Id;
 }
 
+// The type of a member function: like a procedure type, with the class and the type of `this`.
 Codeview_Method_Function :: struct {
     using #as base: Codeview_Type;
 
@@ -70,12 +79,15 @@ Codeview_Method_Function :: struct {
     this_adjuster: s32;
 }
 
+// A set of member functions that share a name: how many, the list that holds them and the name.
 Codeview_Overloaded_Method :: struct {
     count: u16;
     list_type: Type_Id;
     name: string;
 }
 
+// One member function: its attributes, its `procedure_type`, its offset in the virtual table and
+// its name.
 Codeview_Method :: struct {
     attributes: u16;
     procedure_type: Type_Id;
@@ -83,12 +95,14 @@ Codeview_Method :: struct {
     name: string;
 }
 
+// A list of member functions.
 Codeview_Method_List :: struct {
     using #as base: Codeview_Type;
 
     elements: [..] Codeview_Method;
 }
 
+// A data member of a struct or class: its access, `type`, `offset` and `name`.
 Codeview_Member :: struct {
     access: u16;
     type: Type_Id;
@@ -96,12 +110,14 @@ Codeview_Member :: struct {
     name: string;
 }
 
+// A member of an enum: its access, `value` and `name`.
 Codeview_Enumerate :: struct {
     access: u16;
     value: u64;
     name: string;
 }
 
+// A type declared inside another: its `type` and `name`.
 Codeview_Nested_Type :: struct {
     type: Type_Id;
     name: string;
@@ -119,12 +135,14 @@ Codeview_List :: struct {
     nested: [..] Codeview_Nested_Type;
 }
 
+// The argument types of a procedure type.
 Codeview_Arguments :: struct {
     using #as base: Codeview_Type;
 
     arguments: [] Type_Id;
 }
 
+// A string in the ID stream: its `id` and the text.
 Codeview_String_Id :: struct {
     using #as base: Codeview_Type;
 
@@ -132,6 +150,7 @@ Codeview_String_Id :: struct {
     name: string;
 }
 
+// The source file and line where a type is declared.
 Codeview_Udt_Source_Line :: struct {
     using #as base: Codeview_Type;
 
@@ -140,6 +159,7 @@ Codeview_Udt_Source_Line :: struct {
     line: u32;
 }
 
+// A function ID: the `scope` it is declared in, its `type` and `name`.
 Codeview_Function_Id :: struct {
     using #as base: Codeview_Type;
 
@@ -149,6 +169,7 @@ Codeview_Function_Id :: struct {
     undocumented: u64;
 }
 
+// A name for another type.
 Codeview_Alias :: struct {
     using #as base: Codeview_Type;
 
@@ -164,6 +185,7 @@ Guid :: struct {
     data4: [8] u8;
 }
 
+// A reference to the type server that holds the types: its signature, age and name.
 Codeview_Typeserver2 :: struct {
     using #as base: Codeview_Type;
 
@@ -172,6 +194,7 @@ Codeview_Typeserver2 :: struct {
     name: string;
 }
 
+// A type with modifiers such as `const` applied to `type`.
 Codeview_Modifier :: struct {
     using #as base: Codeview_Type;
 

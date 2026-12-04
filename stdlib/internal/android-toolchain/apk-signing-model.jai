@@ -1,6 +1,10 @@
+// The ID of the APK signing block's version 2 signature.
 SIGNING_BLOCK_ID_V2_SIGNATURE: u32 : 0x7109871a;
+// The ID of the APK signing block's version 3 signature.
 SIGNING_BLOCK_ID_V3_SIGNATURE: u32 : 0xf05368c0;
+// The ID of the APK signing block's version 3.1 signature.
 SIGNING_BLOCK_ID_V31_SIGNATURE: u32 : 0x1b93ad61;
+// The ID of the padding pair that aligns the APK signing block.
 SIGNING_BLOCK_ID_VERITY_PADDING: u32 : 0x42726577;
 
 // Lists the signature algorithm ids of the APK signing block; the signer in this module uses `ECDSA_SHA256`.

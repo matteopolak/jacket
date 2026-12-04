@@ -1,5 +1,6 @@
 // CodeView symbol records (cvinfo.h, SYM_ENUM_e and the records that follow it). Strings are views into the record's own allocation.
 
+// A compile symbol (`COMPILE`): the target CPU, source language, flags and the compiler version.
 Codeview_Symbol_Compile :: struct {
     using #as base: Codeview_Symbol = .{ symbol_type = .COMPILE };
 
@@ -9,6 +10,8 @@ Codeview_Symbol_Compile :: struct {
     compiler_version: string;
 }
 
+// A compile symbol (`COMPILE3`): the language, flags, target CPU and the compiler's version numbers
+// and name.
 Codeview_Symbol_Compile3 :: struct {
     using #as base: Codeview_Symbol = .{ symbol_type = .COMPILE3 };
 
@@ -29,6 +32,8 @@ Codeview_Symbol_Compile3 :: struct {
     }
 }
 
+// A procedure symbol: where it lies, how long it is, where its body starts and ends for the
+// debugger, its type and its name.
 Codeview_Symbol_Procedure :: struct {
     using #as base: Codeview_Symbol;
 
@@ -59,6 +64,7 @@ Codeview_Symbol_Procedure :: struct {
     }
 }
 
+// A symbol for a variable at an offset from a register: `off` from `reg`, of type `typind`.
 Codeview_Symbol_Regrel :: struct {
     using #as base: Codeview_Symbol;
 
@@ -68,6 +74,7 @@ Codeview_Symbol_Regrel :: struct {
     name: string;
 }
 
+// A data symbol: a variable with a `type`, at `offset` in segment `segment_index`.
 Codeview_Symbol_Data :: struct {
     using #as base: Codeview_Symbol;
 
@@ -77,12 +84,15 @@ Codeview_Symbol_Data :: struct {
     name: string;
 }
 
+// A build info symbol: `id` names the record that lists how the module was built.
 Codeview_Symbol_Buildinfo :: struct {
     using #as base: Codeview_Symbol;
 
     id: Item_Id #align 2;
 }
 
+// The frame of a procedure: the bytes of its frame and of saved registers, where its exception
+// handler is, and flags.
 Codeview_Symbol_Frame_Proc :: struct {
     using #as base: Codeview_Symbol;
 
@@ -121,6 +131,7 @@ Codeview_Symbol_Frame_Proc :: struct {
     }
 }
 
+// A local variable of a procedure: its `type`, `flags` and `name`.
 Codeview_Symbol_Local :: struct {
     using #as base: Codeview_Symbol;
 
@@ -156,10 +167,13 @@ Codeview_Address_Gap :: struct {
     range_bytes: u16;
 }
 
+// Attributes of an address range of a local variable. `MAYBE` marks a range where the variable may
+// not hold its value.
 Range_Attribute_Flags :: enum_flags u16 {
     MAYBE :: 1;
 }
 
+// Where a local variable lives in a register over an address `range`, except in the `gaps`.
 Codeview_Symbol_Defrange_Register :: struct {
     using #as base: Codeview_Symbol;
 
@@ -169,6 +183,8 @@ Codeview_Symbol_Defrange_Register :: struct {
     gaps: [] Codeview_Address_Gap;
 }
 
+// Where a local variable lives at `frame_pointer_offset` from the frame pointer over an address
+// `range`, except in the `gaps`.
 Codeview_Symbol_Defrange_Framepointer_Rel :: struct {
     using #as base: Codeview_Symbol;
 
@@ -177,6 +193,8 @@ Codeview_Symbol_Defrange_Framepointer_Rel :: struct {
     gaps: [] Codeview_Address_Gap;
 }
 
+// Where a local variable lives at `frame_pointer_offset` from the frame pointer over the whole
+// scope of the procedure.
 Codeview_Symbol_Defrange_Framepointer_Rel_Full_Scope :: struct {
     using #as base: Codeview_Symbol;
 
@@ -194,6 +212,7 @@ Codeview_Symbol_Defrange_Register_Rel :: struct {
     gaps: [] Codeview_Address_Gap;
 }
 
+// The name of the object file a module was built into, with its `signature`.
 Codeview_Symbol_Objname :: struct {
     using #as base: Codeview_Symbol;
 
@@ -201,6 +220,8 @@ Codeview_Symbol_Objname :: struct {
     name: string;
 }
 
+// A block symbol: a nested scope of a procedure with its `parent` and `end` symbols, `length` and
+// position.
 Codeview_Symbol_Block :: struct {
     using #as base: Codeview_Symbol;
 
@@ -224,6 +245,7 @@ Numeric_Leaf_Value :: struct {
     }
 }
 
+// A constant symbol: a `name` for a `value` of a `type`.
 Codeview_Symbol_Constant :: struct {
     using #as base: Codeview_Symbol;
 
@@ -232,12 +254,14 @@ Codeview_Symbol_Constant :: struct {
     name: string;
 }
 
+// A using-namespace symbol: `name` is the namespace.
 Codeview_Symbol_Unamespace :: struct {
     using #as base: Codeview_Symbol;
 
     name: string;
 }
 
+// A user-defined type symbol: `name` is a name for `type`.
 Codeview_Symbol_Udt :: struct {
     using #as base: Codeview_Symbol;
 
@@ -245,6 +269,7 @@ Codeview_Symbol_Udt :: struct {
     name: string;
 }
 
+// A list of functions, each with the number of times it was invoked.
 Codeview_Symbol_Function_List :: struct {
     using #as base: Codeview_Symbol;
 
@@ -305,12 +330,15 @@ Codeview_Parser_State :: struct {
     verbose: bool;
 }
 
+// The state of a parser over a type stream. `types` collects the records read so far.
 Codeview_Type_Parser_State :: struct {
     using #as base: Codeview_Parser_State;
 
     types: [..] *Codeview_Type;
 }
 
+// The state of a parser over a symbol stream: the debug `info` it fills in, the procedure it is in
+// and the inline sites that are open.
 Codeview_Symbol_Parser_State :: struct {
     using #as base: Codeview_Parser_State;
 

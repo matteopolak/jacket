@@ -8,6 +8,7 @@
 // The project builds by running `build_cmd` with `build_args`; the debugger settings use `debug_command`,
 // `working_directory` and `run_arguments`.
 
+// The settings of the build and the files collected so far. Set the fields before the build completes.
 Project_Generator: struct {
     project_name := "";
     output_directory := "";

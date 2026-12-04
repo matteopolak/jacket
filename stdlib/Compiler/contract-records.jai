@@ -295,6 +295,9 @@ Data_Segment_Index :: enum u16 {
     USER_SEGMENT :: 0x10;
 }
 
+// How a global data segment may be used. The values combine: `READ`, `WRITE`, `EXECUTE`, and
+// `ZEROED` for a segment whose bytes are all zero.
+// Sources: [@code-322, compiler/add_data_segment.jai:68]
 Data_Segment_Characteristics :: enum_flags u32 {
     READ :: 0x1;
     WRITE :: 0x2;
@@ -317,6 +320,7 @@ Global_Data_Segment_Info :: struct {
     data: [] u8;
 }
 
+// The global data of a program: a version stamp and the description of each data segment.
 Global_Data_Info :: struct {
     version_stamp: u64;
     segment_info: [] Global_Data_Segment_Info;
@@ -441,6 +445,9 @@ Build_Options :: struct {
     }
 }
 
+// What a build produces: nothing, an executable, a dynamic library, a static library or an object
+// file.
+// Sources: [@code-341, first.jai:21], [@code-140, build.jai:449], [@code-229, input_poll_tests.jai:12]
 Output_Type :: enum u32 {
     NO_OUTPUT :: 0;
     EXECUTABLE :: 1;
@@ -478,6 +485,9 @@ LLVM_Options :: struct {
     command_line: [] string;
 }
 
+// How much the LLVM bitcode stage optimizes. `UNSET` keeps the default, `O0` to `O3` are the
+// numbered levels, `OS` favours small code and `OZ` the smallest code.
+// Sources: [@code-95, module.jai:20]
 Llvm_Bitcode_Optimization_Setting :: enum u32 {
     UNSET :: 0;
     O0 :: 1;
@@ -488,6 +498,9 @@ Llvm_Bitcode_Optimization_Setting :: enum u32 {
     OZ :: 6;
 }
 
+// How much machine code generation optimizes, from `NONE` to `AGGRESSIVE`. `UNSET` keeps the
+// default.
+// Sources: [@code-95, module.jai:21]
 Llvm_Machine_Code_Optimization_Setting :: enum u32 {
     UNSET :: 0;
     NONE :: 1;
@@ -496,6 +509,9 @@ Llvm_Machine_Code_Optimization_Setting :: enum u32 {
     AGGRESSIVE :: 4;
 }
 
+// Options that apply to x64 targets only. `enable_unix_runtime_frame_information` makes the
+// generated code carry the frame information that unwinding needs on Unix targets.
+// Sources: [@code-12, meta/module.jai:89]
 X64_Options :: struct {
     enable_unix_runtime_frame_information := false;
 }
@@ -753,6 +769,9 @@ Code_Struct_Literal_Info :: struct {
     arguments: [] *Code_Node;
 }
 
+// The value of a pointer literal in the code. `pointer_literal_type` says which kind it is, and
+// `data_pointer` holds the address of a `DATA_POINTER` literal.
+// Sources: [@code-155, otherModules/Dynamic_Callback/utils.jai:348], [@code-158, parser.jai:6095], [@code-12, meta/module.jai:130]
 Code_Pointer_Literal_Info :: struct {
     pointer_literal_type: Pointer_Literal_Type;
     data_pointer: *void;
@@ -765,6 +784,8 @@ Code_Pointer_Literal_Info :: struct {
     }
 }
 
+// A unary operator applied to `subexpression`. `operator_type` says which operator.
+// Sources: [@code-203, modules/jaidown/scanner/try.jai:27], [@code-213, src/ui/persist_controls.jai:251], [@code-12, meta/module.jai:138]
 Code_Unary_Operator :: struct {
     using #as base: Code_Node;
     operator_type: Operator_Type;
@@ -789,6 +810,10 @@ Code_Argument :: struct {
     name: *Code_Ident;
 }
 
+// A procedure call. `procedure_expression` is what is called, `arguments_unsorted` and
+// `arguments_sorted` are the arguments, and `resolved_procedure_expression` is the procedure the
+// call resolved to.
+// Sources: [@code-176, examples/26/26.23_get_variable_name.jai:6], [@code-90, module.jai:115], [@code-122, server/src/modules/Ast_Visitor.jai:126]
 Code_Procedure_Call :: struct {
     using #as base: Code_Node;
     procedure_expression: *Code_Node;
@@ -799,6 +824,8 @@ Code_Procedure_Call :: struct {
     resolved_procedure_expression: *Code_Node;
 }
 
+// A cast of `expression` to `target_type`. `cast_flags` say how it was written.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:250], [@code-203, modules/jaidown/scanner/try.jai:29], [@code-12, meta/module.jai:134]
 Code_Cast :: struct {
     using #as base: Code_Node;
     target_type: *Code_Type_Instantiation;
@@ -870,6 +897,8 @@ Code_Case :: struct {
     marked_as_fallthrough: bool;
 }
 
+// A `while` loop that runs `block` as long as `condition` holds.
+// Sources: [@code-190, module.jai:100], [@code-122, server/src/modules/Ast_Visitor.jai:145], [@code-156, module.jai:30]
 Code_While :: struct {
     using #as base: Code_Node;
     condition: *Code_Node;
@@ -911,6 +940,9 @@ Code_Loop_Control :: struct {
     }
 }
 
+// A `return`. `arguments_unsorted` are the values as written and `arguments_sorted` the same values
+// in the order of the procedure's results.
+// Sources: [@code-53, build.jai:17], [@code-52, build.jai:17], [@code-12, meta/module.jai:105]
 Code_Return :: struct {
     using #as base: Code_Node;
     arguments_unsorted: [] *Code_Argument;
@@ -922,6 +954,8 @@ Code_Return :: struct {
     }
 }
 
+// A `defer` of `block`. `is_backticked` is set when it was written with a backtick.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:336], [@code-156, module.jai:120], [@code-12, meta/module.jai:125]
 Code_Defer :: struct {
     using #as base: Code_Node;
     block: *Code_Block;
@@ -945,6 +979,8 @@ Code_Using :: struct {
     }
 }
 
+// A `push_context` statement: `block` runs with `to_push` as the context.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:298], [@code-156, module.jai:97], [@code-12, meta/module.jai:143]
 Code_Push_Context :: struct {
     using #as base: Code_Node;
     to_push: *Code_Node;
@@ -990,11 +1026,17 @@ Code_Compound_Declaration :: struct {
     alignment_expression: *Code_Node;
 }
 
+// A comma separated list, such as the left side of `a, b := f();`. Each item is a node with a
+// modifier.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:226], [@code-156, module.jai:56], [@code-12, meta/module.jai:144]
 Code_Comma_Separated_Arguments :: struct {
     using #as base: Code_Node;
     arguments: [] *Code_Comma_Separated_Argument;
 }
 
+// One item of a comma separated list: `node`, and a `modifier` that says whether this statement
+// declares its name.
+// Sources: [@code-158, parser.jai:507]
 Code_Comma_Separated_Argument :: struct {
     node: *Code_Node;
     modifier: Modifier;
@@ -1008,6 +1050,8 @@ Code_Comma_Separated_Argument :: struct {
     }
 }
 
+// A note attached to a declaration. `text` is the note's text.
+// Sources: [@code-302, tests/tests.jai:172], [@code-168, build.jai:259], [@code-339, run.jai:186]
 Code_Note :: struct {
     using #as base: Code_Node;
     text: string;
@@ -1056,12 +1100,17 @@ Code_Procedure_Header :: struct {
     notes: [] *Code_Note;
 }
 
+// The body of a procedure: its `header` and the `block` that runs.
+// Sources: [@code-190, module.jai:266], [@code-122, server/src/modules/Ast_Visitor.jai:121], [@code-156, module.jai:24]
 Code_Procedure_Body :: struct {
     using #as base: Code_Node;
     header: *Code_Procedure_Header;
     block: *Code_Block;
 }
 
+// A struct. `block` holds the members, `arguments_block` the parameters of a polymorphic struct,
+// `constants_block` its constants and `notes` the notes on it.
+// Sources: [@code-414, system.jai:220], [@code-190, module.jai:249], [@code-182, module.jai:176]
 Code_Struct :: struct {
     using #as base: Code_Node;
     block: *Code_Block;
@@ -1076,6 +1125,9 @@ Code_Struct :: struct {
     textual_flags: Struct_Textual_Flags;
 }
 
+// An enum. `block` holds the members, `internal_type_inst` the type of its values, `notes` the
+// notes on it, and `marked_as_complete` and `marked_as_specified` whether it was marked so.
+// Sources: [@code-150, module.jai:825], [@code-122, server/src/modules/Ast_Visitor.jai:200], [@code-12, meta/module.jai:114]
 Code_Enum :: struct {
     using #as base: Code_Node;
     block: *Code_Block;
@@ -1089,6 +1141,9 @@ Code_Enum :: struct {
 
 // Directives
 
+// A `#run`: the `expression` or `procedure` that runs at compile time. For `#assert`,
+// `assertion_string` and `message` describe the check.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:268], [@code-156, module.jai:80], [@code-12, meta/module.jai:140]
 Code_Directive_Run :: struct {
     using #as base: Code_Node;
     // The procedure to run, when it is not an expression of the tree.
@@ -1105,6 +1160,8 @@ Code_Directive_Run :: struct {
     }
 }
 
+// A `#code` directive: `expression` is the code it quotes and `code_flags` say how it was written.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:272], [@code-156, module.jai:82], [@code-12, meta/module.jai:117]
 Code_Directive_Code :: struct {
     using #as base: Code_Node;
     expression: *Code_Node;
@@ -1116,6 +1173,10 @@ Code_Directive_Code :: struct {
     }
 }
 
+// An `#insert`: `expression` is the code to insert. `scope_redirection` is the scope it is inserted
+// into, and the `_replacement` members are what stands in for `break`, `continue` and `remove`
+// inside it.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:348], [@code-156, module.jai:127], [@code-12, meta/module.jai:122]
 Code_Directive_Insert :: struct {
     using #as base: Code_Node;
     expression: *Code_Node;
@@ -1125,12 +1186,16 @@ Code_Directive_Insert :: struct {
     remove_replacement: *Code_Node;
 }
 
+// An `#exists` query about `query_expression`, with an optional `sync_expression`.
+// Sources: [@code-158, parser.jai:325], [@code-122, server/src/modules/Ast_Visitor.jai:364], [@code-156, module.jai:133]
 Code_Directive_Exists :: struct {
     using #as base: Code_Node;
     query_expression: *Code_Node;
     sync_expression: *Code_Node;
 }
 
+// A `#bake_arguments` or `#bake_constants` applied to `procedure_call`. `bake_type` says which.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:283], [@code-156, module.jai:88], [@code-12, meta/module.jai:153]
 Code_Directive_Bake :: struct {
     using #as base: Code_Node;
     procedure_call: *Code_Procedure_Call;
@@ -1144,6 +1209,8 @@ Code_Directive_Bake :: struct {
     }
 }
 
+// A `#bytes` directive whose bytes come from `expression`.
+// Sources: [@code-158, parser.jai:322], [@code-122, server/src/modules/Ast_Visitor.jai:234], [@code-156, module.jai:60]
 Code_Directive_Bytes :: struct {
     using #as base: Code_Node;
     expression: *Code_Node;
@@ -1158,27 +1225,38 @@ Code_Directive_Location :: struct {
     is_caller_code: bool;
 }
 
+// A `#procedure_name` directive. `argument` is its argument.
+// Sources: [@code-158, parser.jai:335], [@code-122, server/src/modules/Ast_Visitor.jai:357], [@code-156, module.jai:129]
 Code_Directive_Procedure_Name :: struct {
     using #as base: Code_Node;
     argument: *Code_Node;
 }
 
+// An `#add_context` directive; `expression` is the declaration added to the context.
+// Sources: [@code-380, module.jai:625], [@code-158, parser.jai:320], [@code-156, module.jai:113]
 Code_Directive_Add_Context :: struct {
     using #as base: Code_Node;
     expression: *Code_Node;
 }
 
+// A `#modify` directive. `block` is the code that checks or changes the arguments of a polymorphic
+// procedure.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:287], [@code-156, module.jai:90], [@code-12, meta/module.jai:150]
 Code_Directive_Modify :: struct {
     using #as base: Code_Node;
     block: *Code_Block;
 }
 
+// An `#overlay` directive that applies `declaration_or_using` to `target_expression`.
+// Sources: [@code-158, parser.jai:333], [@code-122, server/src/modules/Ast_Visitor.jai:377], [@code-156, module.jai:140]
 Code_Directive_Overlay :: struct {
     using #as base: Code_Node;
     target_expression: *Code_Node;
     declaration_or_using: *Code_Node;
 }
 
+// A scope directive such as `#scope_file`. `scope_type` says which.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:308], [@code-156, module.jai:105], [@code-12, meta/module.jai:151]
 Code_Directive_Scope :: struct {
     using #as base: Code_Node;
     scope_type: Scope_Type;
@@ -1190,10 +1268,15 @@ Code_Directive_Scope :: struct {
     }
 }
 
+// A `#through` directive.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:262], [@code-156, module.jai:75], [@code-12, meta/module.jai:115]
 Code_Directive_Through :: struct {
     using #as base: Code_Node;
 }
 
+// A `#load`. `short_name` is the file name as written and `fully_pathed_filename` the file it
+// resolved to.
+// Sources: [@code-158, parser.jai:329], [@code-122, server/src/modules/Ast_Visitor.jai:265], [@code-156, module.jai:77]
 Code_Directive_Load :: struct {
     using #as base: Code_Node;
     short_name: string;
@@ -1210,6 +1293,9 @@ Code_Directive_Import :: struct {
     program_parameters_call: *Code_Procedure_Call;
 }
 
+// A `#module_parameters` directive. `module_parameters`, `program_parameters` and `common_code` are
+// the nodes it holds.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:319], [@code-156, module.jai:111], [@code-12, meta/module.jai:152]
 Code_Directive_Module_Parameters :: struct {
     using #as base: Code_Node;
     module_parameters: *Code_Node;
@@ -1231,55 +1317,77 @@ Code_Placeholder :: struct {
     using #as base: Code_Node;
 }
 
+// A directive that names the type of the context.
+// Sources: [@code-158, parser.jai:324], [@code-122, server/src/modules/Ast_Visitor.jai:369], [@code-156, module.jai:135]
 Code_Directive_Context_Type :: struct {
     using #as base: Code_Node;
 }
 
+// A `#library` directive that names the native library `name`.
+// Sources: [@code-158, parser.jai:328], [@code-122, server/src/modules/Ast_Visitor.jai:291], [@code-156, module.jai:92]
 Code_Directive_Library :: struct {
     using #as base: Code_Node;
     name: string;
 }
 
+// A `#poke_name` directive on `expression`.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:276], [@code-156, module.jai:84], [@code-12, meta/module.jai:118]
 Code_Directive_Poke_Name :: struct {
     using #as base: Code_Node;
     expression: *Code_Node;
 }
 
+// A `#wildcard` directive. It has no members of its own.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:361], [@code-156, module.jai:131], [@code-12, meta/module.jai:121]
 Code_Directive_Wildcard :: struct {
     using #as base: Code_Node;
 }
 
+// A query about the expression `expression_to_query`.
+// Sources: [@code-158, parser.jai:341], [@code-122, server/src/modules/Ast_Visitor.jai:294], [@code-156, module.jai:95]
 Code_Expression_Query :: struct {
     using #as base: Code_Node;
     expression_to_query: *Code_Node;
 }
 
+// A query about the type `type_to_query`.
+// Sources: [@code-158, parser.jai:356], [@code-122, server/src/modules/Ast_Visitor.jai:311], [@code-156, module.jai:107]
 Code_Type_Query :: struct {
     using #as base: Code_Node;
     type_to_query: *Code_Node;
 }
 
+// An extraction of a value from `from`.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:230], [@code-156, module.jai:58], [@code-12, meta/module.jai:145]
 Code_Extract :: struct {
     using #as base: Code_Node;
     from: *Code_Node;
 }
 
+// A variable argument list made from `expressions`.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:238], [@code-156, module.jai:62], [@code-12, meta/module.jai:146]
 Code_Make_Varargs :: struct {
     using #as base: Code_Node;
     expressions: [] *Code_Node;
 }
 
+// The overload a call resolved to: `result` stands in for `source_expression`.
+// Sources: [@code-158, examples/code_field_inventory.jai:11], [@code-122, server/src/modules/Ast_Visitor.jai:372], [@code-156, module.jai:138]
 Code_Resolved_Overload :: struct {
     using #as base: Code_Node;
     source_expression: *Code_Node;
     result: *Code_Node;
 }
 
+// One name of a scope and the `declaration` it refers to.
+// Sources: [@code-38, modules/Sill/plugin.jai:182], [@code-361, src/yield.jai:1075], [@code-12, meta/module.jai:108]
 Code_Scope_Entry :: struct {
     name: string;
     declaration: *Code_Declaration;
 }
 
+// A type definition. `type_expression` is the type it defines.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:188], [@code-156, module.jai:45], [@code-12, meta/module.jai:149]
 Code_Type_Definition :: struct {
     using #as base: Code_Node;
     type_expression: *Code_Node;

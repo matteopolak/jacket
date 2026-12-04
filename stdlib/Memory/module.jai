@@ -78,6 +78,7 @@ copy :: Impl.move_bytes;
         Impl.move_bytes(destination, source, count);
     }
 
+    // Whether the CPU supports AVX. It is `UNDETERMINED` until the first check.
     has_avx: enum {
         UNDETERMINED :: -1;
         NO;

@@ -10,6 +10,8 @@
     ENABLE_BACKTRACE_ON_CRASH: bool
 );
 
+// Whether the target is a Unix-like system.
+// Sources: [@code-441, module.jai:3], [@code-352, module.jai:4], [@code-35, module.jai:6]
 OS_IS_UNIX :: OS == .MACOS || OS == .LINUX || OS == .PS5 || OS == .IOS || OS == .ANDROID;
 
 // The fields every context has. Modules add more with `#add_context`.
@@ -41,6 +43,7 @@ Temporary_Storage :: struct {
     implementation_data: [256] u8;
 }
 
+// Set once the runtime has set up its synchronization.
 synch_initted: s32 = 0;
 // Runs before `main`; empty.
 __instrumentation_first :: () {}

@@ -63,9 +63,13 @@ Import_Mode :: enum u8 {
     CLIENT :: 1;
 }
 
+// How many value columns a report row has.
 NUM_VALUES :: 4;
+// How many title strings a report has.
 NUM_TITLE :: 2;
+// How many header cells a report has: a name column and the `NUM_VALUES` value columns.
 NUM_HEADER :: NUM_VALUES + 1;
+// How many frames of history are kept.
 NUM_FRAME_SLOTS :: 128;
 
 // What a report shows for each zone: time spent in the zone itself, time including its callees, call

@@ -42,10 +42,14 @@ Type_Info_Integer :: struct {
     signed: bool;
 }
 
+// Type information for a floating-point type.
+// Sources: [@code-116, module.jai:387], [@code-155, otherModules/Dynamic_Callback/utils.jai:284], [@code-39, src/config.jai:137]
 Type_Info_Float :: struct {
     using #as info: Type_Info;
 }
 
+// Type information for the `string` type.
+// Sources: [@code-232, module.jai:358], [@code-306, any.jai:366], [@code-338, network_messages.jai:95]
 Type_Info_String :: struct {
     using #as info: Type_Info;
 }
@@ -114,6 +118,8 @@ Type_Info_Procedure :: struct {
     procedure_flags: Procedure_Flags;
 }
 
+// Flags of an enum type. `FLAGS` marks an `enum_flags`.
+// Sources: [@code-405, jai/modules/jaison/typed.jai:411], [@code-337, typed.jai:411], [@code-329, module.jai:185]
 Enum_Type_Flags :: enum_flags u16 {
     // The members are bit flags (`enum_flags`).
     FLAGS :: 0x1;
@@ -150,6 +156,8 @@ Struct_Nontextual_Flags :: enum_flags u32 {
     POLYMORPHIC :: 0x100;
 }
 
+// Flags of a struct type. `LOCAL` marks a struct declared inside a procedure, a block or another
+// struct.
 Struct_Status_Flags :: enum_flags u32 {
     // Declared inside a procedure, a block or another struct.
     LOCAL :: 0x4;
@@ -215,6 +223,7 @@ Type_Info_Tagged_Union_Binding :: struct {
     member_index: s64;
 }
 
+// Flags of a type variant. `DISTINCT` marks a `#type,distinct` and `ISA` a `#type,isa`.
 Type_Info_Variant_Flags :: enum_flags u32 {
     DISTINCT :: 0x1;
     // Declared with `#type,isa`: a value of the type may be used where the base type is expected.

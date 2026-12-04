@@ -33,6 +33,7 @@ get_plugin :: () -> *Metaprogram_Plugin {
 }
 
 #if OS == .WINDOWS {
+    // Set to print debugging information while checking.
     DEBUG_BINDINGS :: false;
     // Selects which porting checks [check_c_porting] runs. `skip_modules` skips code that comes from imported
     // modules instead of the main program.

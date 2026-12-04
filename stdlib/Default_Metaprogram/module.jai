@@ -8,9 +8,12 @@
 // Invalid options exit with status 1. The plugins in [plugins] receive every compiler message until the build
 // completes.
 
+// The plugins that were added to the build.
 plugins: [..] *C.Metaprogram_Plugin;
+// Set to print what the build does.
 verbose := false;
 
+// The help text of the default build.
 HELP_STRING :: #string DONE
 Default build: source.jai [options] [+Plugin plugin-options] [- target-arguments]
   -add CODE / -run CODE          add declarations or compile-time work

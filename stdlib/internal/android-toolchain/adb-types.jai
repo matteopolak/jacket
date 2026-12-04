@@ -45,5 +45,8 @@ Adb_Compression_Algorithm :: enum {
 
 // Stored in this single public module instance, used directly by all operations.
 __adb_path: string;
+// The serial number of the device `adb` commands are sent to. When it is empty, `adb` picks the
+// only device.
 adb_device_serial: string;
+// Set to print each `adb` command before it runs.
 adb_be_verbose := !true;

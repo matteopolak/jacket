@@ -12,8 +12,11 @@ Pointer_Map :: struct {
     table: Table(*void, *void);
 }
 
+// How many helpers have run.
 helper_count := 0;
+// The seconds spent in helpers.
 time_total: float64;
+// The nesting depth of the helper that is running.
 #if DC_DEBUG indent := 0;
 
 #scope_module

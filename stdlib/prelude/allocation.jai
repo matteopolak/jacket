@@ -36,6 +36,7 @@ Allocator_Caps :: enum_flags u32 {
 
 // The procedure behind an [Allocator]. `allocator_data` is the allocator's own state, such as a
 // pool or a heap.
+// Sources: [@code-400, allocation/allocation.jai:21], [@code-390, Store.jai:13], [@code-392, src/Store.jai:85]
 Allocator_Proc :: #type (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void;
 
 // A procedure and the state it works on. `context.allocator` is the one `alloc`, `free` and

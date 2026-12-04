@@ -1,3 +1,4 @@
+// How many smoothing speeds a `History_Scalar` keeps.
 NUM_SMOOTHING_SLOTS :: 3;
 
 // A smoothed value with its variance and a short history. It holds the same measure at several smoothing speeds.
@@ -7,6 +8,7 @@ History_Scalar :: struct {
     history: [NUM_FRAME_SLOTS] float;
 }
 
+// The smoothing speed `get_value` reads. `set_smoothing` changes it.
 slot: s64 = 1;
 
 // Chooses which smoothing speed `get_value` reads: 0 reacts fastest, higher numbers average over more frames.

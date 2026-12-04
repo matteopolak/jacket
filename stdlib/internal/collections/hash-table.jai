@@ -3,8 +3,13 @@
     COUNT_COLLISIONS := false
 );
 
+// The hash of an entry that has never held a value.
 NEVER_OCCUPIED_HASH :: 0;
+// The hash of an entry whose value was removed.
+// Sources: [@code-379, module.jai:254], [@code-116, Dumb_Table.jai:87]
 REMOVED_HASH :: 1;
+// The smallest hash an entry holding a value can have.
+// Sources: [@code-149, module.jai:184], [@code-360, examples/custom_handlers.jai:333], [@code-379, module.jai:233]
 FIRST_VALID_HASH :: 2;
 
 // A hash table from `Key_Type` to `Value_Type`: open addressing with linear probing, in one array of entries.

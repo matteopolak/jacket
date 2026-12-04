@@ -12,6 +12,7 @@ Codeview_File_Checksum_Id :: #type,isa u32;
 // Offset of a string in the string table subsection.
 Codeview_String_Table_Id :: #type,isa u32;
 
+// The type of a column number in a CodeView line record.
 Codeview_Column_Type :: u16;
 
 // Common header of every type, ID and leaf record. Concrete records embed it first, so a pointer to a record converts to `*Codeview_Type`.

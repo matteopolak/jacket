@@ -1,3 +1,4 @@
+// The text the plugin prints for its command-line options.
 HELP_STRING :: "Iprof: -csv <filename>, -min_size <integer> (default 30), -modules\n";
 
 // Creates the metaprogram plugin that `+Iprof` loads.

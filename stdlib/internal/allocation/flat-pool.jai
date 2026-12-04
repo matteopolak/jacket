@@ -5,6 +5,7 @@
     OVERWRITE_ALL_POOLS_ON_RESET := false
 );
 
+// The name the module reports for its allocator.
 CAPS_VERSION_STRING :: "modules/Flat_Pool";
 
 // A bump allocator over one contiguous range of reserved address space, committed page by page as it is used.

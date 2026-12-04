@@ -1,10 +1,18 @@
+// The version of the channel layout in shared memory.
 PROTOCOL_VERSION :: 1;
+// The text that starts the header of a channel.
 CHANNEL_MAGIC :: "ShmC";
+// The text that starts each message of a channel.
 MESSAGE_MAGIC :: "ShmM2022";
+// The value written where the message data wraps around to the start of the buffer.
 WRAPPING_SENTINEL :: 0xcafebabef00dface;
+// Where the header that depends on the OS starts, in bytes from the start of the region.
 OFFSET_TO_HEADER_OS_SPECIFIC :: 64;
+// Where the message queue header starts, in bytes from the start of the region.
 OFFSET_TO_MESSAGE_QUEUE_HEADER :: 128;
+// Where the message data starts, in bytes from the start of the region.
 OFFSET_TO_MESSAGE_DATA :: 256;
+// The bytes each message takes besides its data.
 PER_MESSAGE_OVERHEAD_SIZE :: 16;
 
 // The first record of the shared memory region: it identifies the channel and says how the rest is laid out.

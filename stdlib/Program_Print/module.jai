@@ -20,6 +20,7 @@
 // assert(builder_to_string(*builder) == "(-13 + 29)");
 // ```
 
+// Set to false to leave out the bodies of procedures.
 print_procedure_bodies := true;
 
 // Writes `s` to `builder` as a quoted Jai string literal, escaping quotes, backslashes and control characters.

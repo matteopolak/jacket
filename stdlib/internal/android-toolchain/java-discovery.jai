@@ -1,3 +1,4 @@
+// The name of the environment variable that points at a Java installation.
 JAVA_ENV_NAME :: "JAVA_HOME";
 
 // Finds a Java installation from `JAVA_HOME`.

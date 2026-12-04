@@ -57,6 +57,7 @@ File_Watcher :: struct(User_Data := void) {
     }
 }
 
+// The size in bytes of the buffer that receives change events when none is given.
 DEFAULT_BUFFER_SIZE :: 8000;
 
 #scope_file

@@ -1,18 +1,33 @@
+// The deepest nesting of zones that is tracked.
 MAX_DEPTH :: 100;
+// The most entries the zone hash table grows to.
 MAX_HASH_SIZE :: 65536;
+// How many entries the zone hash table starts with.
 INIT_HASH_SIZE :: 256;
+// How many zones manual mode can profile.
 MAX_PROFILING_ZONES_FOR_MANUAL_MODE :: 2048;
 
+// The zones of the program in manual mode, where there is a fixed number of them.
 #if MANUAL_MODE zones: [MAX_PROFILING_ZONES_FOR_MANUAL_MODE] Zone;
+// The zones of the program when they are instrumented by the plugin.
 else zones: [] Zone;
+// The profiling data of each zone, by zone index.
 caches: [] *Zone_Profiling_Data;
+// Scratch profiling data that is cleared and reused.
 dummy: Zone_Profiling_Data;
+// A second scratch profiling data that is cleared and reused.
 dummy2: Zone_Profiling_Data;
+// The profiling data of the zone that is running now.
 stack: *Zone_Profiling_Data;
+// A hash table from a zone to its profiling data.
 zone_hash: [..] *Zone_Profiling_Data;
+// How many entries `zone_hash` holds.
 zone_hash_count: s64 = 0;
+// The mask that turns a zone's hash into a slot of `zone_hash`.
 zone_hash_mask: u64 = 0;
+// The seconds one clock tick takes.
 timestamps_to_seconds: float64;
+// The smoothed clock rate, in ticks per second.
 integer_timestamps_per_second: History_Scalar;
 
 // Starts the clock and the zone tables. Everything that needs them calls it first, so calling it yourself is optional.

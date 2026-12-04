@@ -1,3 +1,5 @@
+// How far the clock rate may vary between updates, as a fraction, before `speedstep_warning` is
+// set.
 SPEEDSTEP_DETECTION_RATIO: float64 = 0.08;
 
 // Sets up the frame history and the report state. Call it once before the first `update`.

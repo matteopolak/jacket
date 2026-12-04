@@ -12,14 +12,23 @@ __debug_manifest_reading := false;
 
 // `Res_value.dataType` values of a binary XML attribute.
 RES_TYPE_NULL :: 0x00;
+// A manifest value type: a reference to another resource.
 RES_TYPE_REFERENCE :: 0x01;
+// A manifest value type: a reference to an attribute.
 RES_TYPE_ATTRIBUTE :: 0x02;
+// A manifest value type: an index into the string pool.
 RES_TYPE_STRING :: 0x03;
+// A manifest value type: a 32-bit float.
 RES_TYPE_FLOAT :: 0x04;
+// A manifest value type: a dimension, a number with a unit.
 RES_TYPE_DIMENSION :: 0x05;
+// A manifest value type: a fraction, a number with a percentage unit.
 RES_TYPE_FRACTION :: 0x06;
+// A manifest value type: an integer written in decimal.
 RES_TYPE_INT_DEC :: 0x10;
+// A manifest value type: an integer written in hexadecimal.
 RES_TYPE_INT_HEX :: 0x11;
+// A manifest value type: a boolean, stored as an integer.
 RES_TYPE_INT_BOOLEAN :: 0x12;
 
 // An index into a manifest's string pool; `DUMMY_U32` means none.

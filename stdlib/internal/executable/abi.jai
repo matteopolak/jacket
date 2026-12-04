@@ -14,8 +14,11 @@
 
 // Protection bits, CPU type, CPU subtype and thread type, as in `<mach/vm_prot.h>` and `<mach/machine.h>`.
 vm_prot_t :: s32;
+// A Mach-O CPU type.
 cpu_type_t :: s32;
+// A Mach-O CPU subtype.
 cpu_subtype_t :: s32;
+// A Mach-O CPU thread type.
 cpu_threadtype_t :: s32;
 
 CPU_THREADTYPE_NONE :: cast(cpu_threadtype_t) 0;
@@ -378,6 +381,8 @@ Segment_Flags :: enum_flags u32 {
     READ_ONLY :: 0x10;
 }
 
+// The Mach-O load command for a 32-bit segment: its name, where it sits in memory and in the file,
+// its protections and its sections.
 segment_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -392,6 +397,8 @@ segment_command :: struct {
     flags: u32;
 }
 
+// The Mach-O load command for a 64-bit segment: its name, where it sits in memory and in the file,
+// its protections and its sections.
 segment_command_64 :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -448,6 +455,8 @@ SECTION_ATTRIBUTES :: 0xffffff00;
 SECTION_ATTRIBUTES_USR :: 0xff000000;
 SECTION_ATTRIBUTES_SYS :: 0x00ffff00;
 
+// A section of a 32-bit Mach-O segment.
+// Sources: [@code-17, module.jai:63]
 section :: struct {
     sectname: [16] u8;
     segname: [16] u8;
@@ -460,6 +469,7 @@ section :: struct {
     flags: u32;
 }
 
+// A section of a 64-bit Mach-O segment.
 section_64 :: struct {
     sectname: [16] u8;
     segname: [16] u8;
@@ -501,6 +511,7 @@ fvmlib :: struct {
     header_addr: u32;
 }
 
+// The Mach-O load command that names a fixed VM shared library.
 fvmlib_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -509,6 +520,7 @@ fvmlib_command :: struct {
 
 // Dynamic libraries.
 
+// The name, timestamp and versions of a Mach-O dynamic library.
 dylib :: struct {
     name: lc_str;
     timestamp: u32;
@@ -516,6 +528,7 @@ dylib :: struct {
     compatibility_version: u32;
 }
 
+// The Mach-O load command that names a dynamic library the file uses.
 dylib_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -539,30 +552,35 @@ DYLIB_USE_UPWARD :: 0x04;
 DYLIB_USE_DELAYED_INIT :: 0x08;
 DYLIB_USE_MARKER :: 0x1a741800;
 
+// The Mach-O load command that names the umbrella framework this file is a sub-framework of.
 sub_framework_command :: struct {
     cmd: u32;
     cmdsize: u32;
     umbrella: lc_str;
 }
 
+// The Mach-O load command that names a client allowed to link this sub-library.
 sub_client_command :: struct {
     cmd: u32;
     cmdsize: u32;
     client: lc_str;
 }
 
+// The Mach-O load command that names the umbrella framework of this file.
 sub_umbrella_command :: struct {
     cmd: u32;
     cmdsize: u32;
     sub_umbrella: lc_str;
 }
 
+// The Mach-O load command that names the umbrella library of this file.
 sub_library_command :: struct {
     cmd: u32;
     cmdsize: u32;
     sub_library: lc_str;
 }
 
+// The Mach-O load command that names a dynamic library the file is prebound to.
 prebound_dylib_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -571,6 +589,7 @@ prebound_dylib_command :: struct {
     linked_modules: lc_str;
 }
 
+// The Mach-O load command that names the dynamic linker.
 dylinker_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -583,6 +602,7 @@ thread_command :: struct {
     cmdsize: u32;
 }
 
+// The Mach-O load command for the 32-bit initialization routine of a shared library.
 routines_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -590,6 +610,7 @@ routines_command :: struct {
     init_module: u32;
 }
 
+// The Mach-O load command for the 64-bit initialization routine of a shared library.
 routines_command_64 :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -599,6 +620,8 @@ routines_command_64 :: struct {
 
 // Symbol table.
 
+// The Mach-O load command for the symbol table: where the symbols and their strings are in the
+// file.
 symtab_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -608,6 +631,8 @@ symtab_command :: struct {
     strsize: u32;
 }
 
+// The Mach-O load command for the dynamic symbol table: the ranges of local, external and undefined
+// symbols and the tables that point at them.
 dysymtab_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -634,11 +659,14 @@ dysymtab_command :: struct {
 INDIRECT_SYMBOL_LOCAL :: 0x80000000;
 INDIRECT_SYMBOL_ABS :: 0x40000000;
 
+// An entry of the table of contents of a dynamic library: which module defines a symbol.
 dylib_table_of_contents :: struct {
     symbol_index: u32;
     module_index: u32;
 }
 
+// A 32-bit module of a dynamic library: where its names, symbols, references and initialization
+// routines are.
 dylib_module :: struct {
     module_name: u32;
     iextdefsym: u32;
@@ -655,6 +683,8 @@ dylib_module :: struct {
     objc_module_info_size: u32;
 }
 
+// A 64-bit module of a dynamic library: where its names, symbols, references and initialization
+// routines are.
 dylib_module_64 :: struct {
     module_name: u32;
     iextdefsym: u32;
@@ -676,6 +706,7 @@ dylib_reference :: struct {
     __bitfield: u32;
 }
 
+// The Mach-O load command for the two-level namespace hints table.
 twolevel_hints_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -688,6 +719,7 @@ twolevel_hint :: struct {
     __bitfield: u32;
 }
 
+// The Mach-O load command that holds the checksum of a prebound file.
 prebind_cksum_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -703,18 +735,22 @@ uuid_command :: struct {
     uuid: [16] u8;
 }
 
+// The Mach-O load command that adds a path to the run-time search path.
 rpath_command :: struct {
     cmd: u32;
     cmdsize: u32;
     path: lc_str;
 }
 
+// The Mach-O load command that holds the target triple the file was built for.
 target_triple_command :: struct {
     cmd: u32;
     cmdsize: u32;
     triple: lc_str;
 }
 
+// The Mach-O load command for a blob in the link-edit segment, such as a code signature or a
+// function starts table.
 linkedit_data_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -722,6 +758,7 @@ linkedit_data_command :: struct {
     datasize: u32;
 }
 
+// The Mach-O load command for the encrypted range of a 32-bit file.
 encryption_info_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -730,6 +767,7 @@ encryption_info_command :: struct {
     cryptid: u32;
 }
 
+// The Mach-O load command for the encrypted range of a 64-bit file.
 encryption_info_command_64 :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -738,6 +776,7 @@ encryption_info_command_64 :: struct {
     cryptid: u32;
 }
 
+// The Mach-O load command that holds the minimum OS version and the SDK version.
 version_min_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -785,6 +824,8 @@ TOOL_AIRPACK :: 1028;
 TOOL_GPUARCHIVER :: 1031;
 TOOL_METAL_FRAMEWORK :: 1032;
 
+// The Mach-O load command that holds the platform, the minimum OS version, the SDK version and the
+// tools that built the file.
 build_version_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -794,6 +835,7 @@ build_version_command :: struct {
     ntools: u32;
 }
 
+// A tool that built a Mach-O file, with its version.
 build_tool_version :: struct {
     tool: u32;
     version: u32;
@@ -870,12 +912,14 @@ EXPORT_SYMBOL_FLAGS_REEXPORT :: 0x08;
 EXPORT_SYMBOL_FLAGS_STUB_AND_RESOLVER :: 0x10;
 EXPORT_SYMBOL_FLAGS_STATIC_RESOLVER :: 0x20;
 
+// The Mach-O load command that holds linker options, which follow it as strings.
 linker_option_command :: struct {
     cmd: u32;
     cmdsize: u32;
     count: u32;
 }
 
+// The Mach-O load command for a symbol segment.
 symseg_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -883,11 +927,13 @@ symseg_command :: struct {
     size: u32;
 }
 
+// The Mach-O load command for an identification string.
 ident_command :: struct {
     cmd: u32;
     cmdsize: u32;
 }
 
+// The Mach-O load command that names a file of a fixed VM shared library.
 fvmfile_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -895,6 +941,7 @@ fvmfile_command :: struct {
     header_addr: u32;
 }
 
+// The Mach-O load command that holds where execution starts and the stack size.
 entry_point_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -902,12 +949,15 @@ entry_point_command :: struct {
     stacksize: u64;
 }
 
+// The Mach-O load command that holds the version of the sources the file was built from.
 source_version_command :: struct {
     cmd: u32;
     cmdsize: u32;
     version: u64;
 }
 
+// An entry of the Mach-O table of data inside code: where it starts, how long it is and what kind
+// it is.
 data_in_code_entry :: struct {
     offset: u32;
     length: u16;
@@ -920,12 +970,14 @@ DICE_KIND_JUMP_TABLE16 :: 0x0003;
 DICE_KIND_JUMP_TABLE32 :: 0x0004;
 DICE_KIND_ABS_JUMP_TABLE32 :: 0x0005;
 
+// A thread-local variable descriptor: the thunk that finds the variable, its key and its offset.
 tlv_descriptor :: struct {
     thunk: (descriptor: *tlv_descriptor) -> *void #c_call;
     key: u64;
     offset: u64;
 }
 
+// The Mach-O load command for a note: its owner and where its data is in the file.
 note_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -934,6 +986,7 @@ note_command :: struct {
     size: u64;
 }
 
+// The Mach-O load command for one member of a file set: its address, its file offset and its name.
 fileset_entry_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -1206,6 +1259,7 @@ Load_Command :: struct {
     cmdsize: u32;
 }
 
+// The Mach-O load command for a 64-bit segment, with the common load command fields in `base`.
 Segment_Command_64 :: struct {
     using base: Load_Command;
     segname: [16] u8;
@@ -1219,6 +1273,7 @@ Segment_Command_64 :: struct {
     flags: Segment_Flags;
 }
 
+// A section of a 64-bit Mach-O segment.
 Section_64 :: struct {
     sectname: [16] u8;
     segname: [16] u8;
@@ -1231,6 +1286,7 @@ Section_64 :: struct {
     flags: Section_Flags;
 }
 
+// The Mach-O load command for the symbol table, with the common load command fields in `base`.
 Symtab_Command :: struct {
     using base: Load_Command;
     symoff: u32;
@@ -1239,11 +1295,14 @@ Symtab_Command :: struct {
     strsize: u32;
 }
 
+// The Mach-O load command that holds the UUID of the file.
 Uuid_Command :: struct {
     using base: Load_Command;
     uuid: [16] u8;
 }
 
+// The Mach-O load command that holds the platform, the minimum OS version, the SDK version and the
+// tools that built the file.
 Build_Version_Command :: struct {
     using base: Load_Command;
     platform: Mach_Platform;
@@ -1507,6 +1566,7 @@ Coff_Data_Directory_Index :: enum {
     CLR_Runtime_Header :: 14;
 }
 
+// An entry of the COFF debug directory: the kind of debug data and where it is.
 Coff_Debug_Directory_Entry :: struct {
     characteristics: u32;
     time_date_stamp: u32;
@@ -1698,6 +1758,8 @@ Unwind_Info :: struct {
     };
 }
 
+// Flags of the unwind information of a Windows function. They say whether it has an exception
+// handler, a termination handler or chained information.
 Unwind_Info_Flags :: enum_flags u8 {
     NHANDLER :: 0x0;
     EHANDLER :: 0x1;
@@ -1705,6 +1767,7 @@ Unwind_Info_Flags :: enum_flags u8 {
     CHAININFO :: 0x4;
 }
 
+// The address of the exception handler of a Windows function, stored after its unwind codes.
 Unwind_Info_Exception_Handler :: struct {
     address: u32;
 }
@@ -1715,6 +1778,7 @@ Unwind_Code :: struct {
     code_info: u8;
 }
 
+// The operation of an unwind code of a Windows function.
 Unwind_Operation_Code :: enum u8 {
     PUSH_NONVOL :: 0;
     ALLOC_LARGE :: 1;
@@ -1943,6 +2007,7 @@ Elf_Symbol :: struct {
     size: u64;
 }
 
+// How an ELF symbol is bound: local, global or weak.
 Elf_Symbol_Binding :: enum {
     LOCAL :: 0;
     GLOBAL :: 1;
@@ -1951,6 +2016,7 @@ Elf_Symbol_Binding :: enum {
     GNU_UNIQUE :: 10;
 }
 
+// What an ELF symbol stands for: an object, a function, a section, a file and so on.
 Elf_Symbol_Type :: enum {
     NOTYPE :: 0;
     OBJECT :: 1;
@@ -1963,6 +2029,7 @@ Elf_Symbol_Type :: enum {
     GNU_IFUNC :: 10;
 }
 
+// How far an ELF symbol is visible outside its module.
 Elf_Symbol_Visibility :: enum u8 {
     DEFAULT :: 0;
     INTERNAL :: 1;
@@ -2020,6 +2087,7 @@ Elf_Dynamic_64 :: struct {
     value: u64;
 }
 
+// The kind of an entry of the dynamic section of an ELF file.
 Elf_Dynamic_Tag :: enum s64 {
     NULL :: 0;
     NEEDED :: 1;

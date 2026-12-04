@@ -13,32 +13,57 @@ GraphLocation :: struct {
     sx, sy: float;
 }
 
+// How many of the first updates are discarded while the clock calibrates.
 NUM_THROWAWAY_UPDATES :: 3;
+// The value under which an integer measure counts as zero.
 INT_ZERO_THRESHHOLD :: 0.25;
+// The frame time in seconds assumed before a frame has been measured.
 FRAME_TIME_INITIAL :: 0.001;
 
 // Canonical module storage, shared by clients and loaded implementation files.
 current_graph_window_selected_sample := -1;
+// The report row the cursor is on. It is clamped to the rows of the report when the report is
+// built.
 cursor: s64;
+// How many frames back the report looks. 0 is the current frame.
 display_frame: s64;
+// What the report shows for each zone.
 displayed_quantity := Report_Mode.SELF_TIME;
+// The smoothed time of a whole frame.
 frame_time: History_Scalar;
+// The size the profile graph is growing or shrinking toward.
 graph_bigness_t_target: float;
+// The next slot of the frame history to write.
 history_index: s64;
+// Whether the code that finishes profiling has been added to the program.
 injected_final_profiling_code := false;
+// Whether the program's entry point was instrumented.
 instrumented_entry_point := false;
+// The clock reading at the latest update, in integer timestamps.
 last_integer_timestamp: s64;
+// The time of the latest update, in seconds.
 last_update_time: float64;
+// The zone under the cursor once the report is rebuilt. `zone_under_cursor` takes it over.
 next_zone_under_cursor: *Zone;
+// How many zones the report lists.
 num_active_zones: s64;
+// Whether the profile is paused.
 paused := false;
+// The weight each smoothing speed gives to a new frame.
 precomputed_factors: [NUM_SMOOTHING_SLOTS] float64;
+// The self time of all zones in the frame being measured, in ticks.
 prof_sum: s64;
+// Whether the clock rate varies enough that timings are unreliable.
 speedstep_warning: bool;
+// How many seconds each smoothing speed takes to reach 90 percent of a new value.
 times_to_reach_90_percent: [NUM_SMOOTHING_SLOTS] float64;
+// Whether the report is to move the cursor to `next_zone_under_cursor`.
 update_cursor := false;
+// How many updates have run.
 update_index: s64;
+// What is known about each instrumented zone.
 zone_infos: [..] Zone_Info;
+// The zone the cursor is on.
 zone_under_cursor: *Zone;
 
 // Picks what the report and overlay show for each zone.

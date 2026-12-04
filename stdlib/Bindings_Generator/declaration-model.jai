@@ -90,6 +90,8 @@ Bitfield_Status :: struct {
     first_decl: *Declaration; // Its first member.
 }
 
+// An enum. `flags` say how it is written, and `enumerates` are its values.
+// Sources: [@code-272, code/archive/gameboy/extra_modules/sdl3/generate.jai:110], [@code-170, modules/Dear_ImGui/generate.jai:138], [@code-325, modules/DX11/generate.jai:110]
 Enum :: struct {
     #as using declaration: Declaration;
     flags: Flags;
@@ -114,6 +116,8 @@ Typedef :: struct {
     }
 }
 
+// A C++ namespace. `flags` say how it is written, and `declarations` are its members.
+// Sources: [@code-227, generate.jai:203], [@code-222, generate.jai:168]
 Namespace :: struct {
     #as using declaration: Declaration;
     flags: Flags;
@@ -175,6 +179,7 @@ Type_Reference :: struct {
     type: *CType;
 }
 
+// A parenthesized expression. `child` is what is inside.
 Paren_Expression :: struct {
     #as using expression: Expression;
     kind = .PAREN_EXPRESSION;
@@ -191,6 +196,7 @@ Unary_Operator :: struct {
     child: *Expression;
 }
 
+// A binary operator applied to `lhs` and `rhs`. `op` is the operator as C spells it.
 Binary_Operator :: struct {
     #as using expression: Expression;
     kind = .BINARY_OPERATOR;

@@ -1,5 +1,7 @@
 // The default heap as an `Allocator`.
+// Sources: [@code-280, .old/tensor.jai:119]
 allocator :: Allocator.{ allocator_proc, null };
+// The heap the default allocator uses.
 allocator_default_heap: *Heap;
 
 // Sets the allocator up if nothing has used it yet. Returns true if this call did the setup. It is called for you on first use.

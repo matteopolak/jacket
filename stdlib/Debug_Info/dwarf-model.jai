@@ -1,9 +1,12 @@
 // DWARF records: parsed compilation units, line tables and call frame entries (DWARF 5 standard, sections 3, 6.2 and 6.4, and the `.eh_frame` conventions of the Linux Standard Base). Strings are views into the section they were read from unless noted.
 
+// The debug information of a program in DWARF form: its compilation units.
 Debug_Info :: struct {
     compilation_units: [..] Compilation_Unit;
 }
 
+// One compilation unit: the producer, source language and name, the range of code it covers, and
+// what it declares.
 Compilation_Unit :: struct {
     producer: string;
     language: Dwarf_Language;
@@ -26,6 +29,8 @@ Debug_Type :: struct {
     base_type: Dwarf_Base_Type;
 }
 
+// A procedure: its name and linkage name, where it is declared, its type and the range of code it
+// covers.
 Subprogram :: struct {
     name: string;
     linkage_name: string;
@@ -54,6 +59,7 @@ Declaration :: struct {
     };
 }
 
+// A lexical block: a range of code with the declarations made in it and the blocks nested in it.
 Lexical_Block :: struct {
     low_pc: u64;
     high_pc: u64;
@@ -64,6 +70,7 @@ Lexical_Block :: struct {
 // Index into the file table of a line number program.
 Dwarf_File_Id :: #type,isa u32;
 
+// An entry of the file table of a line number program: the `path` and the index of its directory.
 File_Info :: struct {
     dir_id: u64;
     path: string;
@@ -91,6 +98,7 @@ Line_Info_Sequence :: struct {
     mappings: [..] Line_Mapping;
 }
 
+// A line number program: the directories and files it names, and the sequences of line rows.
 Line_Info :: struct {
     dirs: [..] string;
     files: [..] File_Info;

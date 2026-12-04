@@ -60,6 +60,7 @@ parse_elf_header_and_program_header_table :: (data: string, path := "(unspecifie
 // Returns `false` and an empty [Elf] if the header, program headers, section headers, symbol tables or section
 // names are inconsistent or out of range. Pointers in the result point into `file_content`, which is not freed on
 // failure.
+// Sources: [@code-288, boot/main.jai:148]
 parse_elf :: (file_content: string, path := "(unspecified file)") -> success: bool, elf: Elf { // jailint: allow(cognitive_complexity)
     header_ok, header, programs := parse_elf_header_and_program_header_table(file_content, path);
     if !header_ok return false, .{};

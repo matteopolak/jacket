@@ -1,5 +1,8 @@
+// The version of the host helper program that starts the app.
 ANDROID_HELPER_VERSION :: 2;
+// The version of the dynamic loader library the app starts through.
 ANDROID_DYNAMIC_LOADER_VERSION :: 3;
+// The name of the loader library, without prefix or extension.
 ANDROID_LOADER_LIB_NAME :: "loader";
 
 // Returns the file name of the host helper program that starts the app: `jai-android-helper-v2`, with `.exe`

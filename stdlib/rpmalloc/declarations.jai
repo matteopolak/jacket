@@ -230,6 +230,7 @@ Realloc_Flags :: enum_flags u32 {
     dump_statistics :: rpmalloc_dump_statistics;
 }
 
+// Whether the allocator replaces the system allocator.
 ENABLE_OVERRIDE :: false;
 
 #if USE_RAW {
@@ -367,6 +368,8 @@ RPMALLOC_CONFIGURABLE :: CONFIGURABLE;
 
 // Native storage
 
+// The error numbers the allocator reports.
+// Sources: [@code-70, first.jai:408], [@code-342, examples/example.jai:131], [@code-102, main.jai:665]
 errno: enum s32 {
     SUCCESS :: 0;
     ENOMEM :: 12;

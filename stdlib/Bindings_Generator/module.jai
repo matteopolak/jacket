@@ -22,14 +22,23 @@
 
 #load "active-context.jai";
 
+// Set to print debugging information while generating.
 DO_DEBUG :: false;
+// Set to print the alignment calculations of structs.
 DEBUG_ALIGNMENT :: false;
+// Set to print the layout calculations of bitfields.
 DEBUG_BITFIELDS :: false;
+// The major version of libclang that the generator is written for.
 LIBCLANG_VERSION :: 21;
+// The text of one level of indentation in the output.
 TAB_STRING :: " ";
 
+// A procedure that visits a declaration and its parent and says how to go on.
 Declaration_Visitor :: #type (decl: *Declaration, parent_decl: *Declaration) -> Declaration_Visit_Result;
+// A procedure that visits a declaration and its parent, with the `user_data` the caller passed, and
+// says how to go on.
 Declaration_Visitor_With_Data :: #type (decl: *Declaration, parent_decl: *Declaration, user_data: *void) -> Declaration_Visit_Result;
+// A procedure that returns the arguments of a function to print, for the given `mode`.
 Get_Function_Arguments_For_Printing_Func :: #type (func: *Function, type: *Function_Type, mode: Arg_Print_Mode) -> [] *Declaration;
 
 #load "model-flags.jai";

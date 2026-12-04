@@ -28,6 +28,7 @@ Android_Apk_Entry :: struct {
     offset: u32;
 }
 
+// The text that ends the APK signing block, before the end of the central directory.
 ANDROID_APK_SIGNING_BLOCK_MAGIC :: "APK Sig Block 42";
 
 // Reads the APK `filepath` into memory and splits it into its regions.
