@@ -1,6 +1,6 @@
 //! The private POSIX crash runtime, embedded by `build.rs` and unpacked on first use.
 //!
-//! `stdlib/Runtime_Support_Crash_Handler/crash-handler.jai` binds it as `crash-native/portable_crash`; when
+//! `stdlib/Runtime_Support_Crash_Handler/crash-handler.jai` binds it as `../internal/runtime/crash-native/portable_crash`; when
 //! no such file sits beside the source, the interpreter and the linker look for it by file
 //! name in the library directories, and this module supplies one.
 

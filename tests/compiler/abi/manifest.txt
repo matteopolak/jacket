@@ -345,7 +345,7 @@ const PTHREAD_PROCESS_SHARED PTHREAD_PROCESS_PRIVATE
 struct timespec = struct timespec : tv_sec tv_nsec
 struct timeval = struct timeval : tv_sec tv_usec
 struct itimerval = struct itimerval : it_interval it_value
-struct timezone = struct timezone : tz_minuteswest tz_dsttime
+struct timezone_1 = struct timezone : tz_minuteswest tz_dsttime
 struct stack_t = stack_t : ss_sp ss_size ss_flags
 struct sigaction_t = struct sigaction : sa_handler sa_sigaction sa_mask sa_flags
 struct siginfo_t = siginfo_t : si_signo si_errno si_code si_pid si_uid si_status si_addr si_value

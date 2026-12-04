@@ -344,7 +344,7 @@ impl Library {
             candidates.push(name.to_string());
         }
 
-        // A name with a directory part (`crash-native/portable_crash`) that is not beside the
+        // A name with a directory part (`../internal/runtime/crash-native/portable_crash`) that is not beside the
         // source is looked up by file name.
         let bare = file.strip_prefix("lib").unwrap_or(&file);
 
