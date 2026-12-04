@@ -428,7 +428,7 @@ fn memory_limit_stops_unbounded_allocation() {
             .arg("-interp")
             .arg(source)
             .args(extra)
-            .env("JAIC_MEMORY_LIMIT", "128M")
+            .env("JAIC_MEMORY_LIMIT", "256M")
             .output()
             .unwrap()
     };
@@ -448,7 +448,7 @@ fn memory_limit_stops_unbounded_allocation() {
             source.display()
         );
         assert!(
-            stderr.contains("error[memory-limit]: memory limit of 128 MiB exceeded"),
+            stderr.contains("error[memory-limit]: memory limit of 256 MiB exceeded"),
             "{stderr}"
         );
     }
