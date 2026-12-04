@@ -1740,7 +1740,8 @@ would_merge :: (f: *Formatter, p: int, i: int) -> bool {
 
     if !a.count || !b.count return false;
     if is_ident_char(a[a.count - 1]) && (is_ident_char(b[0]) || b[0] == #char "\\") return true;
-    if pt.kind == .NOTE return !(nt.kind == .PUNCT && one_of(b, string.[";", ",", ")", "]", "}"]));
+    // A note runs to the next whitespace, so whatever follows it as a token of its own stays apart.
+    if pt.kind == .NOTE return true;
     if pt.kind == .NUMBER && b[0] == #char "." && !begins_with(b, "..") return true;
     // `1.2.3` is `1.2`, `.`, `3`; once the rule above spaces `1.2 .`, a tight `.3` would lex as a
     // float, so the digits after a lone `.` get a space too.
