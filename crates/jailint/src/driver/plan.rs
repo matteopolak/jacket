@@ -50,7 +50,7 @@ impl FileNotes {
 
     /// Whether a directory scan leaves the file out: negative and fault fixtures intentionally
     /// violate the rules it checks, and a file whose notes name no system the compiler can target
-    /// (`only(.ANDROID)`) compiles nowhere it would run. Explicit file arguments remain available
+    /// (`only(.WINDOWS) only(.WASM)`) compiles nowhere it would run. Explicit file arguments remain available
     /// for investigating either.
     fn left_out(&self, host: (TargetOs, TargetCpu)) -> bool {
         self.negative || marked_target(&self.target, host.0, host.1) == Marked::Nowhere
