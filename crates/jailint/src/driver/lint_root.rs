@@ -250,8 +250,18 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
                 })
                 .collect();
 
+            let requested: Vec<PathBuf> = options
+                .paths
+                .iter()
+                .map(|p| canon.get_or_insert_with(p, canonical))
+                .collect();
+
             unreachable::Library {
-                judged: files.iter().map(|(f, _)| *f).collect(),
+                judged: files
+                    .iter()
+                    .filter(|(_, path)| requested.iter().any(|r| path.starts_with(r)))
+                    .map(|(f, _)| *f)
+                    .collect(),
                 unloaded: unloaded_texts(&options.stdlib, &loaded),
             }
         });

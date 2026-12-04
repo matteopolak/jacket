@@ -154,14 +154,29 @@ pub(crate) fn analyze(
             return None;
         };
         let entry = compiler.options.entry_point.clone();
+        // What a public module's own files export is its API, which nothing in the library
+        // has to use.
+        let exports_api = library.is_some()
+            && compiler.src.files.iter().any(|f| {
+                f.id == file
+                    && !compiler.ns.modules[f.module.0 as usize]
+                        .name
+                        .starts_with("internal/")
+            });
+        let mut scope = jaic::ast::ScopeKind::Export;
         let list = ast
             .stmts
             .iter()
             .map(|stmt| {
+                if let S::Scope(kind) = &stmt.kind {
+                    scope = *kind;
+                }
+
                 let judged = match &stmt.kind {
                     S::Decl(decl) => match decl.names.as_slice() {
                         [name]
                             if library.is_none_or(|l| l.judged.contains(&file))
+                                && !(exports_api && scope == jaic::ast::ScopeKind::Export)
                                 && !runs_at_compile_time(stmt)
                                 && !super::unused_private_declaration::read_from_outside(
                                     decl,

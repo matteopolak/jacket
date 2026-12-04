@@ -360,12 +360,18 @@ fn a_library_helper_is_reported_unless_public_code_or_a_spelling_outside_the_com
 
     std::fs::write(
         root.join("stdlib/Lib/module.jai"),
-        "#load \"../internal/lib/helpers.jai\";\napi :: () { used(); }\n",
+        "#load \"../internal/fragment.jai\";\nHelpers :: #import \"internal/lib\";\napi :: () { Helpers.used(); }\n",
     )
     .unwrap();
     std::fs::write(
-        root.join("stdlib/internal/lib/helpers.jai"),
+        root.join("stdlib/internal/lib/module.jai"),
         "used :: () {}\nunused :: () {}\nchain :: () { unused(); }\nonly_tests :: () {}\n",
+    )
+    .unwrap();
+    // A file the public module loads exports its API; its module-scoped names are not.
+    std::fs::write(
+        root.join("stdlib/internal/fragment.jai"),
+        "exported :: () {}\n#scope_module\nmodule_only :: () {}\n",
     )
     .unwrap();
     std::fs::write(
@@ -376,6 +382,10 @@ fn a_library_helper_is_reported_unless_public_code_or_a_spelling_outside_the_com
 
     assert_eq!(
         dead_in_library(&root),
-        ["helpers.jai:chain", "helpers.jai:unused"]
+        [
+            "fragment.jai:module_only",
+            "module.jai:chain",
+            "module.jai:unused"
+        ]
     );
 }

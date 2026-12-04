@@ -52,7 +52,7 @@ The pre-commit hook lints staged files this way.
 
 `--context <program>` checks a module inside a real enclosing program, so module parameters are real. It reports only the requested paths.
 
-`--library` with `--context` judges the requested files as library code for `unreachable_declaration`. Give a program that imports the whole library as the context and the library's private folder as the path: a declaration is reported unless a file the compile loaded outside the requested ones uses it, or a name in a file of the standard library folder that the compile did not load spells it.
+`--library` with `--context` judges the requested files as library code for `unreachable_declaration`. Give a program that imports the whole library as the context and the library's private folder as the path: a declaration is reported unless a file the compile loaded outside the requested ones uses it, or a name in a file of the standard library folder that the compile did not load spells it. What the files of a module outside `internal` export is that module's API and is never reported.
 
 ```sh
 jailint --library -W unreachable_declaration --context all_modules.jai stdlib/internal
