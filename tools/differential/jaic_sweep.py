@@ -643,6 +643,14 @@ def main():
             SANDBOX = {"reads": usb.jaic_reads(a.jaic, Path(os.environ["JAIC_STDLIB"]), UPSTREAM) + [Path(tempfile.gettempdir())]}
         for c in json.loads(UPSTREAM_CASES.read_text()):
             UPSTREAM_IDS.add(c["id"])
+        # Name every missing repository up front rather than failing partway through the run.
+        missing = sorted({
+            c["path"].split("/")[0]
+            for c in json.loads(UPSTREAM_CASES.read_text())
+            if a.filter in c["id"] and wanted(c["id"]) and not (UPSTREAM / c["path"].split("/")[0]).is_dir()
+        })
+        if missing:
+            sys.exit(f"jaic_sweep: {UPSTREAM} lacks {len(missing)} repositories (run tools/fetch_upstreams.py): {', '.join(missing)}")
     # Upstream cases may name setup commands (building a C library the program loads); they run
     # once, serially, in the case's directory before any case starts.
     if "upstream" in a.sets:
