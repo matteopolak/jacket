@@ -182,11 +182,6 @@ Target_Triple :: #import "internal/target-triple";
 P :: #import "Process";
 S :: #import "String";
 
-binding_builder_text :: (builder: *String_Builder) -> string {
-    push_allocator(temp);
-    return builder_to_string(builder, do_reset = false);
-}
-
 binding_target_triple :: (os: Operating_System_Tag, cpu: CPU_Tag) -> string {
     return Target_Triple.default_target_triple(os, cpu);
 }
