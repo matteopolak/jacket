@@ -392,6 +392,9 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
         return gm_apply_qualifiers(result, native);
     }
 
+    // The type of a builtin function's `size_t`, which is written with no declaration of its own.
+    if native.kind == .PredefinedSugar return gm_build_type(clang_getCanonicalType(native), cur, accurate, depth + 1, supplied, use_supplied, array_dimension);
+
     if native.kind == .Elaborated {
         named := clang_Type_getNamedType(native);
         return gm_apply_qualifiers(gm_build_type(named, cur, accurate, depth + 1, supplied, use_supplied, array_dimension), native);
