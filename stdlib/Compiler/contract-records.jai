@@ -681,7 +681,7 @@ Code_Node :: struct {
 // A name. A polymorphic variable (`$T`) is an identifier with `DEFINES_POLYMORPH_VARIABLE`.
 // Sources: [@code-414, system.jai:199], [@code-93, module.jai:295], [@code-190, module.jai:55]
 Code_Ident :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .IDENT };
     name: string;
     // The declaration the name refers to, when it is known.
     resolved_declaration: *Code_Declaration;
@@ -702,14 +702,14 @@ Code_Ident :: struct {
 // `context`.
 // Sources: [@code-122, server/src/modules/Ast_Visitor.jai:142], [@code-156, module.jai:28], [@code-12, meta/module.jai:142]
 Code_Context :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .CONTEXT };
 }
 
 // A number, string, boolean, array, struct or pointer written in the code. A number is in `_s64`, `_u64` or `_float64`
 // (the same eight bytes); `value_flags` says which.
 // Sources: [@code-176, examples/26/26.36_changing_ast.jai:19], [@code-213, src/ui/persist_controls.jai:281], [@code-209, ir_pipeline/ir_lowering.jai:1369]
 Code_Literal :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .LITERAL };
     value_type: Value_Type;
     value_flags: Value_Flags;
 
@@ -798,7 +798,7 @@ Code_Unary_Operator :: struct {
 // left, `left` is null.
 // Sources: [@code-38, modules/Sill/plugin.jai:133], [@code-203, modules/jaidown/scanner/try.jai:100], [@code-12, meta/module.jai:139]
 Code_Binary_Operator :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .BINARY_OPERATOR };
     operator_type: Operator_Type;
     left: *Code_Node;
     right: *Code_Node;
@@ -817,7 +817,7 @@ Code_Argument :: struct {
 // call resolved to.
 // Sources: [@code-176, examples/26/26.23_get_variable_name.jai:6], [@code-90, module.jai:115], [@code-122, server/src/modules/Ast_Visitor.jai:126]
 Code_Procedure_Call :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .PROCEDURE_CALL };
     procedure_expression: *Code_Node;
     // The arguments in the order they were written.
     arguments_unsorted: [] *Code_Argument;
@@ -868,7 +868,7 @@ Code_Block :: struct {
 // An `if`, an `ifx`, a `#if` or a `switch` (an `if` with `IS_SWITCH_STATEMENT` whose `then_block` holds `Code_Case`s).
 // Sources: [@code-190, module.jai:96], [@code-122, server/src/modules/Ast_Visitor.jai:150], [@code-156, module.jai:32]
 Code_If :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .IF };
     condition: *Code_Node;
     then_block: *Code_Block;
     else_block: *Code_Block;
@@ -910,7 +910,7 @@ Code_While :: struct {
 // A `for` loop. `iteration_expression_right` is the end of a range (`a..b`).
 // Sources: [@code-190, module.jai:103], [@code-122, server/src/modules/Ast_Visitor.jai:174], [@code-156, module.jai:42]
 Code_For :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .FOR };
     iteration_expression: *Code_Node;
     iteration_expression_right: *Code_Node;
     ident_it: *Code_Ident;
@@ -1105,7 +1105,7 @@ Code_Procedure_Header :: struct {
 // The body of a procedure: its `header` and the `block` that runs.
 // Sources: [@code-190, module.jai:266], [@code-122, server/src/modules/Ast_Visitor.jai:121], [@code-156, module.jai:24]
 Code_Procedure_Body :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .PROCEDURE_BODY };
     header: *Code_Procedure_Header;
     block: *Code_Block;
     body_flags: Procedure_Body_Flags;
@@ -1281,7 +1281,7 @@ Code_Directive_Scope :: struct {
 // A `#through` directive.
 // Sources: [@code-122, server/src/modules/Ast_Visitor.jai:262], [@code-156, module.jai:75], [@code-12, meta/module.jai:115]
 Code_Directive_Through :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_THROUGH };
 }
 
 // A `#load`. `short_name` is the file name as written and `fully_pathed_filename` the file it
@@ -1324,13 +1324,13 @@ Code_Asm :: struct {
 // A directive such as `#foo x` that the compiler does not know. Its name and argument are attributes.
 // Sources: [@code-122, server/src/modules/Ast_Visitor.jai:345], [@code-156, module.jai:124], [@code-12, meta/module.jai:155]
 Code_Placeholder :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .PLACEHOLDER };
 }
 
 // A directive that names the type of the context.
 // Sources: [@code-158, parser.jai:324], [@code-122, server/src/modules/Ast_Visitor.jai:369], [@code-156, module.jai:135]
 Code_Directive_Context_Type :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_CONTEXT_TYPE };
 }
 
 // A `#library` directive that names the native library `name`.
