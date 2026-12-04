@@ -90,3 +90,12 @@ They are unreviewed:
 - Verify on every platform before trusting a smoke check: `-os` flags only type-check. Push a `tmp/...` branch, run CI, delete it.
 
 Needs Python 3.11+ and network access to GitHub; `gh` for searching; clang for cases that compile vendored C. Native libraries come from [native libraries](native-libs.md) (`JAIC_NATIVE_LIBS`).
+
+## Standard library references
+
+`tools/corpus/stdlib_references.py` checks every case of `tools/upstream-cases.json`, and entry points of the other projects (under `corpus/upstream` and the cloned reference repositories), with `jaic -check -emit_references` inside the sandbox above. It collects the standard library declarations each project's own files use. A project that does not check is skipped and listed in `units.jsonl`.
+
+```sh
+PYTHONPATH=tools python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs
+PYTHONPATH=tools python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs --filter focus --jobs 2
+```
