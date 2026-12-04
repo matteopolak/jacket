@@ -15,7 +15,7 @@ from repo_output import output_dir
 OUT = output_dir('meow-evidence')
 OUT.mkdir(parents=True, exist_ok=True)
 JAIC = cargo_binary('jaic')
-FINALIZER = ROOT / 'stdlib/internal/hash/meow/finalize.jai'
+FINALIZER = ROOT / 'stdlib/meow_hash/finalize.jai'
 BASE = 'd072effb268b18d2b16ebf27d69d36c14859909d'
 
 
@@ -52,7 +52,7 @@ def compile_test(test, name, opt, sanitize):
 assert 'aes' in Path('/proc/cpuinfo').read_text().split(), 'Native AES required'
 candidate = FINALIZER.read_bytes()
 try:
-    FINALIZER.write_bytes(subprocess.check_output(['git', 'show', BASE + ':stdlib/internal/hash/meow/finalize.jai'], cwd=ROOT))
+    FINALIZER.write_bytes(subprocess.check_output(['git', 'show', BASE + ':stdlib/meow_hash/finalize.jai'], cwd=ROOT))
     exe = compile_test('stdlib/meow_hash/tests/hash.jai', 'baseline-exact', 'O0', True)
     command([exe], 'baseline-exact-run', expect_failure=True)
 finally:

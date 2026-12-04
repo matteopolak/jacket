@@ -1,0 +1,434 @@
+#import "Basic";
+
+operator == :: (a: Quaternion, b: Quaternion) -> bool {
+    return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
+}
+
+operator + :: (a: Quaternion, b: Quaternion) -> Quaternion {
+    return .{ a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w };
+}
+
+operator - :: (a: Quaternion, b: Quaternion) -> Quaternion {
+    return .{ a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w };
+}
+
+operator - :: (a: Quaternion) -> Quaternion {
+    return .{ -a.x, -a.y, -a.z, -a.w };
+}
+
+operator * :: (a: Quaternion, k: float) -> Quaternion #symmetric {
+    return .{ a.x * k, a.y * k, a.z * k, a.w * k };
+}
+
+// The Hamilton product: `a * b` applies `b`'s rotation first, then `a`'s.
+operator * :: (a: Quaternion, b: Quaternion) -> Quaternion {
+    vector := a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz);
+    return .{ vector.x, vector.y, vector.z, a.w * b.w - dot_product(a.xyz, b.xyz) };
+}
+
+// The dot product of two vectors (or two quaternions), the sum of the products of matching components. For unit vectors it is the cosine of the angle between them. Also spelled `dot`.
+//
+// ```jai
+// assert(dot_product(xyz(1, 2, 3), xyz(4, 5, 6)) == 32);
+// assert(dot(xy(1, 0), xy(0, 1)) == 0);
+// ```
+// Sources: [@code-202, src/gfx/camera3d.jai:20], [@code-48, main.jai:351], [@code-400, math/vector.jai:22]
+dot_product :: (a: Quaternion, b: Quaternion) -> float {
+    return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+} @UseResult
+
+// The Euclidean length of a vector or quaternion. The sum of squares is scaled by the largest component first, so a vector of huge or tiny components does not overflow or underflow in the middle: `length(xy(FLOAT32_MAX, FLOAT32_MAX))` is about 4.8e38, which does not fit a `float`, so it is infinity. Any NaN component gives NaN, and an infinite one infinity (unless there is a NaN as well).
+//
+// ```jai
+// assert(length(xy(3, 4)) == 5);
+// assert(length(xyzw(1, 1, 1, 1)) == 2);
+// assert(length(xyz(0, 0, 0)) == 0);
+// assert(isinf(length(xy(FLOAT32_INFINITY, 1))));
+// ```
+// Sources: [@code-186, module.jai:545], [@code-321, src/main.jai:25], [@code-255, language.jai:604]
+length :: (a: Quaternion) -> float {
+    return length(xyzw(a.x, a.y, a.z, a.w));
+} @UseResult
+
+// Scales `*q` to length 1 in place and returns its old length. A zero quaternion becomes the
+// identity.
+//
+// - q: the quaternion to normalize.
+
+// Normalizes a quaternion in place and returns the length it had. A quaternion of length zero is set to the identity `Quaternion.{}` instead of dividing by zero.
+//
+// ```jai
+// q := Quaternion.{ 0, 0, 0, 2 };
+// assert(normalize_or_identity(*q) == 2 && q == Quaternion.{ 0, 0, 0, 1 });
+// z := Quaternion.{ 0, 0, 0, 0 };
+// normalize_or_identity(*z);
+// assert(z == Quaternion.{});
+// ```
+// Sources: [@code-48, main.jai:227], [@code-170, modules/More_Math/module.jai:37], [@code-5, engine/ui/widgets.jai:117]
+normalize_or_identity :: (using q: *Quaternion) -> float {
+    wide := length_wide(q.*);
+    n := cast(float) wide;
+
+    if wide == 0 q.* = .{};
+    else {
+        for *coefficient: q.component coefficient.* = cast(float) (cast(float64) coefficient.* / wide);
+    }
+
+    return n;
+}
+
+// The linear interpolation `a + (b - a) * t`: `a` at `t = 0`, `b` at `t = 1`. `t` is not clamped, so values outside [0, 1] extrapolate. Works on `float`, `float64`, vectors, `Matrix3` (element by element) and quaternions (a plain component interpolation that is not normalized; see `nlerp` and `slerp`).
+//
+// ```jai
+// assert(lerp(10.0, 20.0, 0.25) == 12.5);
+// assert(lerp(10.0, 20.0, 2.0) == 30);
+// assert(lerp(xyz(0, 0, 0), xyz(2, 4, 6), 0.5) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-4, main.jai:32], [@code-186, module.jai:28], [@code-22, examples/keys.jai:166]
+lerp :: (a: Quaternion, b: Quaternion, t: float) -> Quaternion {
+    return .{ lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t), lerp(a.w, b.w, t) };
+} @UseResult
+
+// Interpolates linearly, then normalizes the result.
+//
+// - p0: the quaternion at `fraction` 0.
+// - p1: the quaternion at `fraction` 1.
+// - fraction: how far from `p0` to `p1`, from 0 to 1.
+
+// Interpolates between two quaternions by blending their components and normalizing the result: cheap, with a non-constant angular speed. It does not take the shorter way around: if the two quaternions are more than 90 degrees apart (negative `dot_product`), negate one first, as `slerp` does.
+//
+// ```jai
+// a := Quaternion.{};
+// b: Quaternion;
+// set_from_axis_and_angle(*b, xyz(0, 0, 1), PI / 2);
+// m := nlerp(a, b, 0.5);
+// assert(abs(length(m) - 1) < 0.0001);
+// assert(nlerp(a, b, 0) == a);
+// ```
+// Sources: [@code-400, math/orientation.jai:303], [@code-37, src/game/game.jai:53], [@code-401, modules/Red_Mango_Core/math.jai:475]
+nlerp :: inline (p0: Quaternion, p1: Quaternion, fraction: float) -> Quaternion {
+    q := lerp(p0, p1, fraction);
+    normalize_or_identity(*q);
+    return q;
+}
+
+// Interpolates along the shorter arc at constant angular speed. Falls back to `nlerp` when the two
+// are nearly parallel.
+//
+// - start: the quaternion at `t` 0.
+// - end: the quaternion at `t` 1.
+// - t: how far from `start` to `end`, from 0 to 1.
+
+// Spherical interpolation between two unit quaternions: constant angular speed from `start` at `t = 0` to `end` at `t = 1`. If the two are on opposite sides (negative dot product) it interpolates towards the negated `end`, so it takes the shorter rotation. Very close quaternions use `nlerp` to avoid dividing by a near-zero sine. The inputs must be unit length; `t` outside [0, 1] extrapolates.
+//
+// ```jai
+// a := Quaternion.{};
+// b: Quaternion;
+// set_from_axis_and_angle(*b, xyz(0, 0, 1), PI / 2);
+// half := slerp(a, b, 0.5);
+// _, _, _, angle := get_axis_and_angle(half);
+// assert(abs(angle - PI64 / 4) < 0.0001);
+// ```
+// Sources: [@code-170, source/animation.jai:150], [@code-400, math/orientation.jai:305], [@code-401, modules/Red_Mango_Core/math.jai:477]
+slerp :: (start: Quaternion, end: Quaternion, t: float) -> Quaternion {
+    d := dot_product(start, end);
+    e := end;
+
+    if d < 0 {
+        d = -d;
+        e = .{ -e.x, -e.y, -e.z, -e.w };
+    }
+
+    // Close enough to parallel that the sine in the slerp weights would be nearly zero.
+    NEARLY_PARALLEL :: 0.9995;
+
+    if d > NEARLY_PARALLEL return nlerp(start, e, t);
+
+    a := acos(clamp(d, -1.0, 1.0));
+    s := sin(a);
+    u := sin((1 - t) * a) / s;
+    v := sin(t * a) / s;
+
+    return .{ start.x * u + e.x * v, start.y * u + e.y * v, start.z * u + e.z * v, start.w * u + e.w * v };
+}
+
+// Sets `*q` to a rotation about an axis. The axis is not normalized, so pass a unit vector.
+//
+// - q: the quaternion to write.
+// - v: the rotation axis.
+// - theta: the angle in radians.
+
+// Sets a quaternion to the rotation by `theta` radians about `v` (or `x, y, z`), counter-clockwise looking down the axis. The axis must be unit length; it is not normalized here.
+//
+// ```jai
+// q: Quaternion;
+// set_from_axis_and_angle(*q, xyz(0, 0, 1), PI);
+// assert(abs(q.z - 1) < 0.0001 && abs(q.w) < 0.0001);
+// set_from_axis_and_angle(*q, 1, 0, 0, 0);
+// assert(q == Quaternion.{});
+// ```
+// Sources: [@code-48, main.jai:223], [@code-26, physics.jai:262], [@code-15, src/main.jai:53]
+set_from_axis_and_angle :: (using q: *Quaternion, v: Vector3, theta: float) {
+    s := sin(theta / 2);
+
+    x = v.x * s;
+    y = v.y * s;
+    z = v.z * s;
+    w = cos(theta / 2);
+}
+
+// Sets `*q` to a rotation about an axis. The axis is not normalized, so pass a unit vector.
+//
+// - q: the quaternion to write.
+// - x: the x of the rotation axis.
+// - y: the y of the rotation axis.
+// - z: the z of the rotation axis.
+// - theta: the angle in radians.
+
+// Sets a quaternion to the rotation by `theta` radians about `v` (or `x, y, z`), counter-clockwise looking down the axis. The axis must be unit length; it is not normalized here.
+//
+// ```jai
+// q: Quaternion;
+// set_from_axis_and_angle(*q, xyz(0, 0, 1), PI);
+// assert(abs(q.z - 1) < 0.0001 && abs(q.w) < 0.0001);
+// set_from_axis_and_angle(*q, 1, 0, 0, 0);
+// assert(q == Quaternion.{});
+// ```
+// Sources: [@code-48, main.jai:223], [@code-26, physics.jai:262], [@code-15, src/main.jai:53]
+set_from_axis_and_angle :: inline (q: *Quaternion, x: float, y: float, z: float, theta: float) {
+    set_from_axis_and_angle(q, .{ x, y, z }, theta);
+}
+
+// Returns the unit axis and the angle in radians of the rotation. A quaternion with no rotation
+// part gives the axis (1, 0, 0) and angle 0.
+//
+// - q: the rotation to read.
+
+// Returns the rotation of a quaternion as `x, y, z, theta`: a unit axis and the angle in radians, in `float64`. The identity (no rotation) gives the axis `(1, 0, 0)` and angle 0. The quaternion should be unit length; for a quaternion with negative `w` the angle is above pi (the rotation the other way round).
+//
+// ```jai
+// q: Quaternion;
+// set_from_axis_and_angle(*q, xyz(0, 1, 0), 1.0);
+// x, y, z, theta := get_axis_and_angle(q);
+// assert(abs(y - 1) < 0.0001 && abs(x) < 0.0001 && abs(z) < 0.0001 && abs(theta - 1) < 0.0001);
+// ```
+// Sources: [@code-26, physics.jai:610], [@code-269, utils/stress.jai:2838]
+get_axis_and_angle :: (using q: Quaternion) -> x: float64, y: float64, z: float64, theta: float64 {
+    s := sqrt(cast(float64) (q.x * q.x + q.y * q.y + q.z * q.z));
+    if s == 0 return 1, 0, 0, 0;
+    return q.x / s, q.y / s, q.z / s, 2 * atan2(s, cast(float64) q.w);
+}
+
+// Negates the vector part. For a unit quaternion this is the inverse rotation.
+//
+// - q: the quaternion to conjugate.
+
+// The conjugate `(-x, -y, -z, w)`. For a unit quaternion this is the inverse rotation.
+//
+// ```jai
+// q: Quaternion;
+// set_from_axis_and_angle(*q, xyz(0, 0, 1), 1.0);
+// p := q * conjugate(q);
+// assert(abs(p.w - 1) < 0.0001 && abs(p.z) < 0.0001);
+// ```
+// Sources: [@code-400, entity/component.jai:199], [@code-38, modules/Chamber/linear-algebra/mat.jai:97], [@code-110, src/math/math.jai:97]
+conjugate :: (using q: Quaternion) -> Quaternion {
+    return .{ -x, -y, -z, w };
+}
+
+// Rotates a vector or a matrix.
+//
+// - `rotate(v: Vector2, theta)` turns the vector counter-clockwise by `theta` radians; a pointer rotates in place.
+// - `rotate(v: Vector3, q)` applies a unit quaternion `q`; a pointer rotates in place.
+// - `rotate(m: Matrix3 or Matrix4, q)` returns `m * rotation_matrix(q)`, so the rotation is applied before `m`'s own transform.
+//
+// ```jai
+// v := rotate(xy(1, 0), PI / 2);
+// assert(abs(v.x) < 0.0001 && abs(v.y - 1) < 0.0001);
+//
+// q: Quaternion;
+// set_from_axis_and_angle(*q, xyz(0, 0, 1), PI);
+// w := rotate(xyz(1, 0, 0), q);
+// assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
+// ```
+// Sources: [@code-48, main.jai:241], [@code-107, examples/render_to_texture.jai:183], [@code-219, examples/render_to_texture.jai:183]
+rotate :: (v: Vector3, q: Quaternion) -> Vector3 {
+    u := q.xyz;
+    t := 2 * cross(u, v);
+    return v + q.w * t + cross(u, t);
+}
+
+// Rotates a vector or a matrix.
+//
+// - `rotate(v: Vector2, theta)` turns the vector counter-clockwise by `theta` radians; a pointer rotates in place.
+// - `rotate(v: Vector3, q)` applies a unit quaternion `q`; a pointer rotates in place.
+// - `rotate(m: Matrix3 or Matrix4, q)` returns `m * rotation_matrix(q)`, so the rotation is applied before `m`'s own transform.
+//
+// ```jai
+// v := rotate(xy(1, 0), PI / 2);
+// assert(abs(v.x) < 0.0001 && abs(v.y - 1) < 0.0001);
+//
+// q: Quaternion;
+// set_from_axis_and_angle(*q, xyz(0, 0, 1), PI);
+// w := rotate(xyz(1, 0, 0), q);
+// assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
+// ```
+// Sources: [@code-48, main.jai:241], [@code-107, examples/render_to_texture.jai:183], [@code-219, examples/render_to_texture.jai:183]
+rotate :: (v: *Vector3, q: Quaternion) {
+    v.* = rotate(v.*, q);
+}
+
+// Writes the rotation into the upper-left 3x3 of `*m`. Other entries are left alone.
+//
+// - m: the matrix to write.
+// - q: the rotation, expected to be a unit quaternion.
+
+// Writes the 3x3 rotation matrix of a unit quaternion into a `Matrix3` or any matrix with the 3x3 fields (a `Matrix4` keeps the rest of it unchanged). The matrix then rotates column vectors: `m * v` equals `rotate(v, q)`.
+//
+// ```jai
+// q: Quaternion;
+// set_from_axis_and_angle(*q, xyz(0, 0, 1), PI / 2);
+// m: Matrix3;
+// set_rotation(*m, q);
+// v := m * xyz(1, 0, 0);
+// assert(abs(v.x) < 0.0001 && abs(v.y - 1) < 0.0001);
+// ```
+// Sources: [@code-431, examples/screenshot/camera.jai:38], [@code-33, source/scene.jai:717]
+set_rotation :: (using m: *$T/interface AnyMatrix3, q: Quaternion) {
+    x := q.x;
+    y := q.y;
+    z := q.z;
+    w := q.w;
+
+    _11 = 1 - 2 * (y * y + z * z);
+    _12 = 2 * (x * y - z * w);
+    _13 = 2 * (x * z + y * w);
+    _21 = 2 * (x * y + z * w);
+    _22 = 1 - 2 * (x * x + z * z);
+    _23 = 2 * (y * z - x * w);
+    _31 = 2 * (x * z - y * w);
+    _32 = 2 * (y * z + x * w);
+    _33 = 1 - 2 * (x * x + y * y);
+}
+
+// A rotation matrix of type `T`: the identity with the rotation written in.
+//
+// - $T: the matrix type.
+// - q: the rotation, expected to be a unit quaternion.
+
+// The rotation matrix of a unit quaternion as a new matrix of type `T` (`Matrix3` or `Matrix4`, which has an identity translation).
+//
+// ```jai
+// q: Quaternion;
+// set_from_axis_and_angle(*q, xyz(0, 0, 1), PI / 2);
+// m := rotation_matrix(Matrix4, q);
+// assert(m._44 == 1 && m._14 == 0);
+// assert(abs((m * xyzw(1, 0, 0, 1)).y - 1) < 0.0001);
+// ```
+// Sources: [@code-388, asset_details.jai:130], [@code-48, main.jai:244], [@code-31, module.jai:1461]
+rotation_matrix :: ($T: Type, q: Quaternion) -> T {
+    m := identity_of(T);
+    set_rotation(*m, q);
+    return m;
+}
+
+// The quaternion for the rotation in the upper-left 3x3 of `m`. The matrix is expected to be a pure
+// rotation.
+//
+// - m: the matrix to read.
+
+// Extracts a unit quaternion from the 3x3 part of a rotation matrix. The matrix must be a pure rotation (orthonormal, determinant 1); a scale or a reflection gives a meaningless result. The sign of the quaternion is not determined (`q` and `-q` are the same rotation).
+//
+// ```jai
+// q: Quaternion;
+// set_from_axis_and_angle(*q, xyz(1, 0, 0), 0.5);
+// back := get_rotation(rotation_matrix(Matrix3, q));
+// assert(abs(dot_product(q, back)) > 0.9999);
+// ```
+// Sources: [@code-170, modules/More_Math/module.jai:226], [@code-38, modules/Chamber/linear-algebra/mat.jai:51], [@code-5, engine/math/transform.jai:90]
+get_rotation :: (using m: $T/interface AnyMatrix3) -> Quaternion {
+    q: Quaternion;
+    tr := _11 + _22 + _33;
+
+    if tr > 0 {
+        s := 2 * sqrt(tr + 1);
+
+        q.w = s / 4;
+        q.x = (_32 - _23) / s;
+        q.y = (_13 - _31) / s;
+        q.z = (_21 - _12) / s;
+    } else if _11 > _22 && _11 > _33 {
+        s := 2 * sqrt(1 + _11 - _22 - _33);
+
+        q.x = s / 4;
+        q.y = (_12 + _21) / s;
+        q.z = (_13 + _31) / s;
+        q.w = (_32 - _23) / s;
+    } else if _22 > _33 {
+        s := 2 * sqrt(1 + _22 - _11 - _33);
+
+        q.y = s / 4;
+        q.x = (_12 + _21) / s;
+        q.z = (_23 + _32) / s;
+        q.w = (_13 - _31) / s;
+    } else {
+        s := 2 * sqrt(1 + _33 - _11 - _22);
+
+        q.z = s / 4;
+        q.x = (_13 + _31) / s;
+        q.y = (_23 + _32) / s;
+        q.w = (_21 - _12) / s;
+    }
+
+    return q;
+}
+
+// Builds two unit axes perpendicular to `x_axis` and to each other. Picks a reference axis itself.
+//
+// - x_axis: the first axis of the basis.
+
+// Returns two unit vectors `(y_axis, z_axis)` that together with `x_axis` (which need not be unit length) form a right-handed orthonormal basis, `y = z cross x`. With one argument a helper direction is picked automatically; with `approximate_axis` the `z` axis is made perpendicular to `x_axis` and that direction. If the helper is parallel to `x_axis` another one is substituted.
+//
+// ```jai
+// y, z := make_an_orthonormal_basis(xyz(1, 0, 0));
+// assert(abs(dot(y, z)) < 0.0001 && abs(dot(y, xyz(1, 0, 0))) < 0.0001);
+// assert(abs(length(y) - 1) < 0.0001 && abs(length(z) - 1) < 0.0001);
+// ```
+// Sources: [@code-183, module.jai:744]
+make_an_orthonormal_basis :: (x_axis: Vector3) -> (y_axis: Vector3, z_axis: Vector3) {
+    approximate := Vector3.{ 0, 0, 1 };
+    NEARLY_ALONG_Z :: 0.9;
+
+    if abs(x_axis.z) > NEARLY_ALONG_Z approximate = .{ 0, 1, 0 };
+    return make_an_orthonormal_basis(x_axis, approximate);
+}
+
+// Builds two unit axes perpendicular to `x_axis` and to each other. The returned z axis is
+// perpendicular to `approximate_axis` too, so that axis steers which way the basis points.
+//
+// - x_axis: the first axis of the basis.
+// - approximate_axis: a rough direction for the y axis. If parallel to `x_axis`, another reference
+//   is used.
+
+// Returns two unit vectors `(y_axis, z_axis)` that together with `x_axis` (which need not be unit length) form a right-handed orthonormal basis, `y = z cross x`. With one argument a helper direction is picked automatically; with `approximate_axis` the `z` axis is made perpendicular to `x_axis` and that direction. If the helper is parallel to `x_axis` another one is substituted.
+//
+// ```jai
+// y, z := make_an_orthonormal_basis(xyz(1, 0, 0));
+// assert(abs(dot(y, z)) < 0.0001 && abs(dot(y, xyz(1, 0, 0))) < 0.0001);
+// assert(abs(length(y) - 1) < 0.0001 && abs(length(z) - 1) < 0.0001);
+// ```
+// Sources: [@code-183, module.jai:744]
+make_an_orthonormal_basis :: (x_axis: Vector3, approximate_axis: Vector3) -> (y_axis: Vector3, z_axis: Vector3) {
+    x := unit_vector(x_axis);
+    z := unit_vector(cross(x, approximate_axis));
+
+    if length_squared(z) == 0 {
+        a := Vector3.{ 1, 0, 0 };
+        NEARLY_ALONG_X :: 0.9;
+
+        if abs(x.x) > NEARLY_ALONG_X a = .{ 0, 1, 0 };
+        z = unit_vector(cross(x, a));
+    }
+
+    return cross(z, x), z;
+}

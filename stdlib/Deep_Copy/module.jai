@@ -13,5 +13,5 @@
     DEBUG_PRINT := false
 );
 
-#load "../internal/memory/deep-copy-types.jai";
-#load "../internal/memory/deep-copy.jai";
+#load "deep-copy-types.jai";
+#load "deep-copy.jai";

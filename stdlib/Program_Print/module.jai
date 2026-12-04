@@ -33,7 +33,7 @@ print_procedure_bodies := true;
 // ```
 // Sources: [@code-125, run.jai:207]
 print_string_literal :: (builder: *Basic.String_Builder, s: string) {
-    Impl.quoted(builder, s);
+    quoted(builder, s);
 }
 
 // Writes `expression` to `builder` as source text. Returns false for a node kind it cannot print, such as inline assembly.
@@ -49,7 +49,7 @@ print_string_literal :: (builder: *Basic.String_Builder, s: string) {
 // ```
 // Sources: [@code-176, examples/26/26.11_code_nodes.jai:10], [@code-236, main.jai:38], [@code-90, module.jai:106]
 print_expression :: (builder: *Basic.String_Builder, expression: *C.Code_Node, skip_parens := false) -> printed: bool {
-    return Impl.expression(builder, expression, skip_parens, print_procedure_bodies, 0);
+    return print_node(builder, expression, skip_parens, print_procedure_bodies, 0);
 }
 
 // Returns `decl` as source text, or an empty string if it cannot be printed. The caller frees the string.
@@ -69,7 +69,7 @@ print_declaration :: (decl: *C.Code_Declaration) -> string {
 
     Basic.init_string_builder(*builder);
 
-    if !Impl.declaration(*builder, decl, true, null, true, print_procedure_bodies, 0) {
+    if !declaration(*builder, decl, true, null, true, print_procedure_bodies, 0) {
         Basic.free_buffers(*builder);
         return "";
     }
@@ -86,7 +86,7 @@ print_declaration :: (decl: *C.Code_Declaration) -> string {
 // `print_using` includes a `using` prefix, `compound` is the multi-name declaration this one belongs to, and `print_type` includes the type.
 // Sources: [@code-213, modules/JDLL/module.jai:216]
 print_declaration :: (builder: *Basic.String_Builder, decl: *C.Code_Declaration, print_using := true, compound: *C.Code_Compound_Declaration = null, print_type := true) -> bool {
-    return Impl.declaration(builder, decl, print_using, compound, print_type, print_procedure_bodies, 0);
+    return declaration(builder, decl, print_using, compound, print_type, print_procedure_bodies, 0);
 }
 
 // Returns a metaprogram plugin that writes the loaded program back out as source, one `pp_<file>.txt` per file. Set its `workspace` and forward each message to its `message` procedure.
@@ -104,17 +104,17 @@ get_plugin :: () -> *C.Metaprogram_Plugin {
 
 // The plugin's message hook: collects each message for the final write.
 program_print_receive_message :: (p: *C.Metaprogram_Plugin, message: *C.Message) {
-    Impl.collect(message);
+    collect(message);
 }
 
 // The plugin's finish hook: writes the collected files.
 program_print_finish :: (p: *C.Metaprogram_Plugin) {
-    Impl.finish(print_procedure_bodies);
+    finish(print_procedure_bodies);
 }
 
 #scope_file
 C :: #import "Compiler";
 Basic :: #import "Basic";
-Impl :: #import "internal/program-print";
+#load "program-print.jai";
 
 plugin: C.Metaprogram_Plugin;

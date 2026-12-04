@@ -1,0 +1,94 @@
+#if OS == .WINDOWS Resources :: #import "internal/windows-resources";
+
+// The text [log_help] prints.
+HELP_STRING :: "Icon: -icon <filename> attaches an ICO file after the executable is written.\n";
+
+// Allocates the plugin and returns it, or null if allocation fails. It sets `init`, `message`, `shutdown` and
+// `log_help`.
+get_plugin :: () -> *C.Metaprogram_Plugin {
+    state := B.New(Plugin_State);
+    if !state return null;
+
+    state.api.init = init;
+    state.api.message = message;
+    state.api.shutdown = shutdown;
+    state.api.log_help = log_help;
+
+    return *state.api;
+}
+
+// Reads `-icon <filename>` from `options` and returns true. A repeated `-icon` replaces the earlier one.
+//
+// Returns false, after logging, for any other option or an `-icon` with no filename. The filename is not
+// copied, so `options` must outlive the build.
+init :: (p: *C.Metaprogram_Plugin, options: [] string) -> bool {
+    state := cast(*Plugin_State) p;
+    state.filename = "";
+    index: s64;
+    while index < options.count {
+        option := options[index];
+        if option != "-icon" {
+            B.log_error("Unknown Icon option '%'", option);
+            return false;
+        }
+
+        if index + 1 >= options.count {
+            B.log_error("Icon -icon requires a filename");
+            return false;
+        }
+
+        state.filename = options[index + 1];
+        index += 2;
+    }
+
+    return true;
+}
+
+// Frees the plugin.
+shutdown :: (p: *C.Metaprogram_Plugin) {
+    B.free(p);
+}
+
+// Logs [HELP_STRING].
+log_help :: (p: *C.Metaprogram_Plugin) {
+    B.log("%", HELP_STRING);
+}
+
+// After the executable is written (`POST_WRITE_EXECUTABLE`), sets its icon to the file given by `-icon`. Logs
+// a message instead when no icon was given, and logs an error if setting it fails.
+//
+// Other messages are ignored.
+// Sources: [@code-425, build.jai:169], [@code-313, build.jai:184]
+message :: (p: *C.Metaprogram_Plugin, message: *C.Message) {
+    if message.kind != .PHASE return;
+
+    phase := cast(*C.Message_Phase) message;
+    if phase.phase != .POST_WRITE_EXECUTABLE return;
+
+    state := cast(*Plugin_State) p;
+    if state.filename.count == 0 {
+        B.log("Icon: no -icon file was supplied");
+        return;
+    }
+
+    // The phase message names the file as written: output_path and name already joined.
+    filename := phase.executable_name;
+
+    #if OS == .WINDOWS && BUILD_OS == .WINDOWS {
+        if C.get_build_options(message.workspace).os_target == .WINDOWS {
+            if !Resources.set_icon_by_filename(filename, state.filename) B.log_error("Icon: failed to set ICO on '%'", filename);
+            return;
+        }
+    }
+
+    B.log("Icon: setting executable icons requires a Windows compiler host and target (%)", C.get_build_options(message.workspace).os_target);
+}
+
+#scope_file
+B :: #import "Basic";
+C :: #import "Compiler";
+
+Plugin_State :: struct {
+    api: C.Metaprogram_Plugin;
+    filename: string;
+}

@@ -183,42 +183,6 @@ Lexer :: struct {
     previous_token_line_number: s32;
 }
 
-set_input_from_string :: Impl.set_input_from_string;
-set_input_from_file :: Impl.set_input_from_file;
-get_unused_token :: Impl.get_unused_token;
-peek_token :: Impl.peek_token;
-peek_next_token :: Impl.peek_next_token;
-eat_token :: Impl.eat_token;
-get_last_token :: Impl.get_last_token;
-compose_new_token :: Impl.compose_new_token;
-parse_ident :: Impl.parse_ident;
-make_ident_or_keyword :: Impl.make_ident_or_keyword;
-parse_note :: Impl.parse_note;
-make_note :: Impl.make_note;
-make_one_character_token :: Impl.make_one_character_token;
-check_for_equals :: Impl.check_for_equals;
-check_for_keyword :: Impl.check_for_keyword;
-make_number :: Impl.make_number;
-make_hexfloat :: Impl.make_hexfloat;
-make_string_constant :: Impl.make_string_constant;
-parse_here_string :: Impl.parse_here_string;
-count_herestring_lines :: Impl.count_herestring_lines;
-cached_make_atom :: Impl.cached_make_atom;
-set_end_of_token :: Impl.set_end_of_token;
-peek_next_character :: Impl.peek_next_character;
-eat_character :: Impl.eat_character;
-unwind_one_character :: Impl.unwind_one_character;
-eat_until_newline :: Impl.eat_until_newline;
-eat_input_due_to_block_comment :: Impl.eat_input_due_to_block_comment;
-starts_identifier :: Impl.starts_identifier;
-continues_identifier :: Impl.continues_identifier;
-starts_number :: Impl.starts_number;
-get_hex_digit :: Impl.get_hex_digit;
-get_decimal_digit :: Impl.get_decimal_digit;
-report_parse_error :: Impl.report_parse_error;
-report_detail :: Impl.report_detail;
-has_a_big_exponent :: Impl.has_a_big_exponent;
-
 #scope_file
-Impl :: #import "internal/jai-lexer";
+#load "jai-lexer.jai";
 Pool :: #import "Pool";

@@ -1,0 +1,1107 @@
+#import "Basic";
+// The dot product of `a` and `b`.
+//
+// - a: the first vector.
+// - b: the second vector.
+
+// The dot product of two vectors (or two quaternions), the sum of the products of matching components. For unit vectors it is the cosine of the angle between them. Also spelled `dot`.
+//
+// ```jai
+// assert(dot_product(xyz(1, 2, 3), xyz(4, 5, 6)) == 32);
+// assert(dot(xy(1, 0), xy(0, 1)) == 0);
+// ```
+// Sources: [@code-202, src/gfx/camera3d.jai:20], [@code-48, main.jai:351], [@code-400, math/vector.jai:22]
+dot_product :: (a: Vector2, b: Vector2) -> float {
+    return a.x * b.x + a.y * b.y;
+} @UseResult
+
+// The squared length of `a`. Skips the square root.
+//
+// - a: the vector to measure.
+
+// The squared length of a vector, `dot(a, a)`. Cheaper than `length` for comparisons; it can overflow to infinity where `length` does not.
+//
+// ```jai
+// assert(length_squared(xyz(1, 2, 2)) == 9);
+// ```
+// Sources: [@code-186, module.jai:569], [@code-321, src/sphere.jai:11], [@code-189, module.jai:63]
+length_squared :: inline (a: Vector2) -> float {
+    return dot_product(a, a);
+}
+
+// The length of `a`. Computed in `float64` and scaled so huge or tiny components don't overflow. A
+// NaN component gives NaN.
+//
+// - a: the vector to measure.
+
+// The Euclidean length of a vector or quaternion. The sum of squares is scaled by the largest component first, so a vector of huge or tiny components does not overflow or underflow in the middle: `length(xy(FLOAT32_MAX, FLOAT32_MAX))` is about 4.8e38, which does not fit a `float`, so it is infinity. Any NaN component gives NaN, and an infinite one infinity (unless there is a NaN as well).
+//
+// ```jai
+// assert(length(xy(3, 4)) == 5);
+// assert(length(xyzw(1, 1, 1, 1)) == 2);
+// assert(length(xyz(0, 0, 0)) == 0);
+// assert(isinf(length(xy(FLOAT32_INFINITY, 1))));
+// ```
+// Sources: [@code-186, module.jai:545], [@code-321, src/main.jai:25], [@code-255, language.jai:604]
+length :: (a: Vector2) -> float {
+    return cast(float) length_wide(a);
+} @UseResult
+
+// The absolute value. For `s8`, `s16`, `s32` and `s64` it asserts on the most negative value, which has no positive counterpart. For `float` and `float64` it clears the sign bit, so `abs(-0.0)` is +0.0, `abs(-infinity)` is infinity and a NaN keeps its payload. Vectors take the absolute value of each component.
+//
+// ```jai
+// assert(abs(-5) == 5 && abs(7) == 7);
+// assert(abs(-2.5) == 2.5);
+// assert(abs(xyz(-1, 2, -3)) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-151, app/tests/crt_test.jai:65], [@code-108, src/compositor/anim.jai:26], [@code-265, 2017/03.jai:19]
+abs :: inline (using v: Vector2) -> Vector2 {
+    return .{ abs(v.x), abs(v.y) };
+} @UseResult
+
+// Clamps to [0, 1]: `float`, `float64`, and each component of a vector. A NaN is returned as it is.
+//
+// ```jai
+// assert(saturate(1.5) == 1 && saturate(-0.5) == 0 && saturate(0.25) == 0.25);
+// assert(saturate(xyz(2, -1, 0.5)) == xyz(1, 0, 0.5));
+// ```
+// Sources: [@code-202, src/gfx/lighting.jai:271], [@code-272, code/archive/bean_game/main.jai:270], [@code-33, source/scene.jai:297]
+saturate :: (a: Vector2) -> Vector2 {
+    return .{ saturate(a.x), saturate(a.y) };
+}
+
+// The linear interpolation `a + (b - a) * t`: `a` at `t = 0`, `b` at `t = 1`. `t` is not clamped, so values outside [0, 1] extrapolate. Works on `float`, `float64`, vectors, `Matrix3` (element by element) and quaternions (a plain component interpolation that is not normalized; see `nlerp` and `slerp`).
+//
+// ```jai
+// assert(lerp(10.0, 20.0, 0.25) == 12.5);
+// assert(lerp(10.0, 20.0, 2.0) == 30);
+// assert(lerp(xyz(0, 0, 0), xyz(2, 4, 6), 0.5) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-4, main.jai:32], [@code-186, module.jai:28], [@code-22, examples/keys.jai:166]
+lerp :: (a: Vector2, b: Vector2, t: float) -> Vector2 {
+    return .{ lerp(a.x, b.x, t), lerp(a.y, b.y, t) };
+} @UseResult
+
+// The smaller of each pair of components.
+//
+// - v1: the first vector.
+// - v2: the second vector.
+
+// The component-wise minimum of two vectors. For scalars use the `min` of the `Basic` module.
+//
+// ```jai
+// assert(min(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-265, 2015/02.jai:10], [@code-163, example/blend.jai:48], [@code-347, enet.jai:1220]
+min :: inline (v1: Vector2, v2: Vector2) -> Vector2 {
+    return .{ min(v1.x, v2.x), min(v1.y, v2.y) };
+} @UseResult
+
+// The larger of each pair of components.
+//
+// - v1: the first vector.
+// - v2: the second vector.
+
+// The component-wise maximum of two vectors. For scalars use the `max` of the `Basic` module.
+//
+// ```jai
+// assert(max(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(4, 5, 6));
+// ```
+// Sources: [@code-265, 2015/02.jai:13], [@code-173, Fuzzy_Match/fuzzy_match.jai:161], [@code-163, example/blend.jai:60]
+max :: inline (v1: Vector2, v2: Vector2) -> Vector2 {
+    return .{ max(v1.x, v2.x), max(v1.y, v2.y) };
+} @UseResult
+
+operator == :: (a: Vector2, b: Vector2) -> bool {
+    return a.x == b.x && a.y == b.y;
+}
+
+operator + :: (a: Vector2, b: Vector2) -> Vector2 {
+    return .{ a.x + b.x, a.y + b.y };
+}
+
+operator - :: (a: Vector2, b: Vector2) -> Vector2 {
+    return .{ a.x - b.x, a.y - b.y };
+}
+
+operator * :: (a: Vector2, k: float) -> Vector2 #symmetric {
+    return .{ a.x * k, a.y * k };
+}
+
+operator / :: (a: Vector2, k: float) -> Vector2 {
+    return .{ a.x / k, a.y / k };
+}
+
+operator * :: (a: Vector2, b: Vector2) -> Vector2 {
+    return .{ a.x * b.x, a.y * b.y };
+}
+
+operator / :: (a: Vector2, b: Vector2) -> Vector2 {
+    return .{ a.x / b.x, a.y / b.y };
+}
+
+operator / :: (k: float, a: Vector2) -> Vector2 {
+    return .{ k / a.x, k / a.y };
+}
+
+operator - :: (a: Vector2) -> Vector2 {
+    return .{ -a.x, -a.y };
+}
+
+// A vector with both components set to `x`.
+//
+// - x: the value for each component.
+
+// A `Vector2` with both components set to `x`. To build one from two numbers, write `xy(x, y)` or `Vector2.{ x, y }`.
+//
+// ```jai
+// assert(make_vector2(2) == xy(2, 2));
+// ```
+// Sources: [@code-26, text_rendering.jai:141], [@code-176, examples/35/raylib/raymath.jai:34], [@code-110, src/voxel/voxel_volume.jai:477]
+make_vector2 :: (x: float) -> Vector2 {
+    return .{ x, x };
+}
+
+// Short form of `Vector2.{ x, y }`.
+//
+// - x: the x component.
+// - y: the y component.
+
+// Builds a `Vector2` from two components, or from one number for both.
+//
+// ```jai
+// assert(xy(1, 2) == Vector2.{ 1, 2 } && xy(3) == xy(3, 3));
+// ```
+// Sources: [@code-154, imgui/imgui_canvas.jai:21], [@code-272, code/archive/bean_game/main.jai:71], [@code-98, examples/src/camera.jai:76]
+xy :: (x: float, y: float) -> Vector2 {
+    return .{ x, y };
+}
+
+// A vector with both components set to `x`.
+//
+// - x: the value for each component.
+
+// Builds a `Vector2` from two components, or from one number for both.
+//
+// ```jai
+// assert(xy(1, 2) == Vector2.{ 1, 2 } && xy(3) == xy(3, 3));
+// ```
+// Sources: [@code-154, imgui/imgui_canvas.jai:21], [@code-272, code/archive/bean_game/main.jai:71], [@code-98, examples/src/camera.jai:76]
+xy :: (x: float) -> Vector2 {
+    return make_vector2(x);
+}
+
+// Scales every component of `v` by `f`.
+//
+// - v: the vector to scale.
+// - f: the scale factor.
+
+// Multiplies a vector by a scalar (`v * f`), or applies a matrix to a column vector (`m * v`) or to another matrix (`a * b`). The operator `*` is the same for every pairing here: this is the named form of it, convenient to pass as a procedure. See each matrix type for the shapes.
+//
+// ```jai
+// assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
+// assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+multiply :: (v: Vector2, f: float) -> Vector2 {
+    return v * f;
+}
+
+// The squared distance between two points. Skips the square root.
+//
+// - a: the first point.
+// - b: the second point.
+
+// The squared distance between two points, `length_squared(a - b)`.
+//
+// ```jai
+// assert(distance_squared(xy(1, 1), xy(4, 5)) == 25);
+// ```
+// Sources: [@code-265, 2021/19.jai:69], [@code-154, math/collision.jai:24], [@code-132, src/game/game_object.jai:300]
+distance_squared :: inline (a: Vector2, b: Vector2) -> float {
+    return length_squared(a - b);
+}
+
+// `v` scaled to length 1. A zero vector is returned unchanged.
+//
+// - v: the vector to scale.
+
+// `v` scaled to length 1, or `v` unchanged when it is zero (a zero vector has no direction, so it is returned as it is, signs of zero kept). Works at full precision for very small and very large components, which a plain divide by `length` would overflow or flush to zero. To also get the old length, or to supply a fallback, use `normalize`.
+//
+// ```jai
+// assert(unit_vector(xyz(0, 0, 5)) == xyz(0, 0, 1));
+// assert(unit_vector(xyz(0, 0, 0)) == xyz(0, 0, 0));
+// n := unit_vector(xy(3, 4));
+// assert(abs(n.x - 0.6) < 0.00001 && abs(n.y - 0.8) < 0.00001);
+// ```
+// Sources: [@code-321, src/camera.jai:65], [@code-189, module.jai:174], [@code-272, code/archive/bean_game/main.jai:871]
+unit_vector :: (v: Vector2) -> Vector2 {
+    return unit_vector_wide(v);
+} @UseResult
+
+// The distance between two points.
+//
+// - a: the first point.
+// - b: the second point.
+
+// The distance between two points, `length(a - b)`.
+//
+// ```jai
+// assert(distance(xyz(1, 1, 1), xyz(1, 4, 5)) == 5);
+// ```
+// Sources: [@code-272, code/archive/bean_game/map_and_menu.jai:540], [@code-346, src/game/entities/voxel_world.jai:32], [@code-110, src/voxel/voxel_edit.jai:72]
+distance :: (a: Vector2, b: Vector2) -> float {
+    return length(a - b);
+}
+
+// The dot product of `a` and `b`.
+//
+// - a: the first vector.
+// - b: the second vector.
+
+// The dot product of two vectors (or two quaternions), the sum of the products of matching components. For unit vectors it is the cosine of the angle between them. Also spelled `dot`.
+//
+// ```jai
+// assert(dot_product(xyz(1, 2, 3), xyz(4, 5, 6)) == 32);
+// assert(dot(xy(1, 0), xy(0, 1)) == 0);
+// ```
+// Sources: [@code-202, src/gfx/camera3d.jai:20], [@code-48, main.jai:351], [@code-400, math/vector.jai:22]
+dot_product :: (a: Vector3, b: Vector3) -> float {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+} @UseResult
+
+// The squared length of `a`. Skips the square root.
+//
+// - a: the vector to measure.
+
+// The squared length of a vector, `dot(a, a)`. Cheaper than `length` for comparisons; it can overflow to infinity where `length` does not.
+//
+// ```jai
+// assert(length_squared(xyz(1, 2, 2)) == 9);
+// ```
+// Sources: [@code-186, module.jai:569], [@code-321, src/sphere.jai:11], [@code-189, module.jai:63]
+length_squared :: inline (a: Vector3) -> float {
+    return dot_product(a, a);
+}
+
+// The length of `a`. Computed in `float64` and scaled so huge or tiny components don't overflow. A
+// NaN component gives NaN.
+//
+// - a: the vector to measure.
+
+// The Euclidean length of a vector or quaternion. The sum of squares is scaled by the largest component first, so a vector of huge or tiny components does not overflow or underflow in the middle: `length(xy(FLOAT32_MAX, FLOAT32_MAX))` is about 4.8e38, which does not fit a `float`, so it is infinity. Any NaN component gives NaN, and an infinite one infinity (unless there is a NaN as well).
+//
+// ```jai
+// assert(length(xy(3, 4)) == 5);
+// assert(length(xyzw(1, 1, 1, 1)) == 2);
+// assert(length(xyz(0, 0, 0)) == 0);
+// assert(isinf(length(xy(FLOAT32_INFINITY, 1))));
+// ```
+// Sources: [@code-186, module.jai:545], [@code-321, src/main.jai:25], [@code-255, language.jai:604]
+length :: (a: Vector3) -> float {
+    return cast(float) length_wide(a);
+} @UseResult
+
+// The absolute value. For `s8`, `s16`, `s32` and `s64` it asserts on the most negative value, which has no positive counterpart. For `float` and `float64` it clears the sign bit, so `abs(-0.0)` is +0.0, `abs(-infinity)` is infinity and a NaN keeps its payload. Vectors take the absolute value of each component.
+//
+// ```jai
+// assert(abs(-5) == 5 && abs(7) == 7);
+// assert(abs(-2.5) == 2.5);
+// assert(abs(xyz(-1, 2, -3)) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-151, app/tests/crt_test.jai:65], [@code-108, src/compositor/anim.jai:26], [@code-265, 2017/03.jai:19]
+abs :: inline (using v: Vector3) -> Vector3 {
+    return .{ abs(v.x), abs(v.y), abs(v.z) };
+} @UseResult
+
+// Clamps to [0, 1]: `float`, `float64`, and each component of a vector. A NaN is returned as it is.
+//
+// ```jai
+// assert(saturate(1.5) == 1 && saturate(-0.5) == 0 && saturate(0.25) == 0.25);
+// assert(saturate(xyz(2, -1, 0.5)) == xyz(1, 0, 0.5));
+// ```
+// Sources: [@code-202, src/gfx/lighting.jai:271], [@code-272, code/archive/bean_game/main.jai:270], [@code-33, source/scene.jai:297]
+saturate :: (a: Vector3) -> Vector3 {
+    return .{ saturate(a.x), saturate(a.y), saturate(a.z) };
+}
+
+// The linear interpolation `a + (b - a) * t`: `a` at `t = 0`, `b` at `t = 1`. `t` is not clamped, so values outside [0, 1] extrapolate. Works on `float`, `float64`, vectors, `Matrix3` (element by element) and quaternions (a plain component interpolation that is not normalized; see `nlerp` and `slerp`).
+//
+// ```jai
+// assert(lerp(10.0, 20.0, 0.25) == 12.5);
+// assert(lerp(10.0, 20.0, 2.0) == 30);
+// assert(lerp(xyz(0, 0, 0), xyz(2, 4, 6), 0.5) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-4, main.jai:32], [@code-186, module.jai:28], [@code-22, examples/keys.jai:166]
+lerp :: (a: Vector3, b: Vector3, t: float) -> Vector3 {
+    return .{ lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t) };
+} @UseResult
+
+// The smaller of each pair of components.
+//
+// - v1: the first vector.
+// - v2: the second vector.
+
+// The component-wise minimum of two vectors. For scalars use the `min` of the `Basic` module.
+//
+// ```jai
+// assert(min(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-265, 2015/02.jai:10], [@code-163, example/blend.jai:48], [@code-347, enet.jai:1220]
+min :: inline (v1: Vector3, v2: Vector3) -> Vector3 {
+    return .{ min(v1.x, v2.x), min(v1.y, v2.y), min(v1.z, v2.z) };
+} @UseResult
+
+// The larger of each pair of components.
+//
+// - v1: the first vector.
+// - v2: the second vector.
+
+// The component-wise maximum of two vectors. For scalars use the `max` of the `Basic` module.
+//
+// ```jai
+// assert(max(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(4, 5, 6));
+// ```
+// Sources: [@code-265, 2015/02.jai:13], [@code-173, Fuzzy_Match/fuzzy_match.jai:161], [@code-163, example/blend.jai:60]
+max :: inline (v1: Vector3, v2: Vector3) -> Vector3 {
+    return .{ max(v1.x, v2.x), max(v1.y, v2.y), max(v1.z, v2.z) };
+} @UseResult
+
+operator == :: (a: Vector3, b: Vector3) -> bool {
+    return a.x == b.x && a.y == b.y && a.z == b.z;
+}
+
+operator + :: (a: Vector3, b: Vector3) -> Vector3 {
+    return .{ a.x + b.x, a.y + b.y, a.z + b.z };
+}
+
+operator - :: (a: Vector3, b: Vector3) -> Vector3 {
+    return .{ a.x - b.x, a.y - b.y, a.z - b.z };
+}
+
+operator * :: (a: Vector3, b: float) -> Vector3 {
+    return .{ a.x * b, a.y * b, a.z * b };
+}
+
+operator / :: (a: Vector3, b: float) -> Vector3 {
+    return .{ a.x / b, a.y / b, a.z / b };
+}
+
+operator * :: (a: Vector3, b: Vector3) -> Vector3 {
+    return .{ a.x * b.x, a.y * b.y, a.z * b.z };
+}
+
+operator / :: (a: Vector3, b: Vector3) -> Vector3 {
+    return .{ a.x / b.x, a.y / b.y, a.z / b.z };
+}
+
+operator / :: (k: float, a: Vector3) -> Vector3 {
+    return .{ k / a.x, k / a.y, k / a.z };
+}
+
+operator - :: (a: Vector3) -> Vector3 {
+    return .{ -a.x, -a.y, -a.z };
+}
+
+operator * :: (b: float, a: Vector3) -> Vector3 {
+    return a * b;
+}
+
+// A float64 scale factor is narrowed to float32.
+operator * :: (a: Vector3, k: float64) -> Vector3 {
+    return a * cast(float) k;
+}
+
+operator * :: (k: float64, a: Vector3) -> Vector3 {
+    return a * cast(float) k;
+}
+
+// A vector with all three components set to `x`.
+//
+// - x: the value for each component.
+
+// A `Vector3` with all components set to `x`, or one built from an array of three floats, or from a `Vector2` and a `z`. To build one from three numbers, write `xyz(x, y, z)` or `Vector3.{ x, y, z }`.
+//
+// ```jai
+// assert(make_vector3(2) == xyz(2, 2, 2));
+// assert(make_vector3(xy(1, 2), 3) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-31, example.jai:63], [@code-358, example.jai:63], [@code-41, gltf_parser/module.jai:1357]
+make_vector3 :: (x: float) -> Vector3 {
+    return .{ x, x, x };
+}
+
+// Short form of `Vector3.{ x, y, z }`.
+//
+// - x: the x component.
+// - y: the y component.
+// - z: the z component.
+
+// Builds a `Vector3` from three components, from one number for all three, from an array of three floats, or from a `Vector2` and a `z`.
+//
+// ```jai
+// assert(xyz(1, 2, 3) == Vector3.{ 1, 2, 3 } && xyz(4) == xyz(4, 4, 4));
+// assert(xyz(xy(1, 2), 3) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-229, src/2d/Camera2.jai:13], [@code-19, modules/osor_vulkan/example/src/main.jai:225], [@code-98, examples/main.jai:62]
+xyz :: (x: float, y: float, z: float) -> Vector3 {
+    return .{ x, y, z };
+}
+
+// A vector with all three components set to `x`.
+//
+// - x: the value for each component.
+
+// Builds a `Vector3` from three components, from one number for all three, from an array of three floats, or from a `Vector2` and a `z`.
+//
+// ```jai
+// assert(xyz(1, 2, 3) == Vector3.{ 1, 2, 3 } && xyz(4) == xyz(4, 4, 4));
+// assert(xyz(xy(1, 2), 3) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-229, src/2d/Camera2.jai:13], [@code-19, modules/osor_vulkan/example/src/main.jai:225], [@code-98, examples/main.jai:62]
+xyz :: (x: float) -> Vector3 {
+    return make_vector3(x);
+}
+
+// Scales every component of `v` by `f`.
+//
+// - v: the vector to scale.
+// - f: the scale factor.
+
+// Multiplies a vector by a scalar (`v * f`), or applies a matrix to a column vector (`m * v`) or to another matrix (`a * b`). The operator `*` is the same for every pairing here: this is the named form of it, convenient to pass as a procedure. See each matrix type for the shapes.
+//
+// ```jai
+// assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
+// assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+multiply :: (v: Vector3, f: float) -> Vector3 {
+    return v * f;
+}
+
+// The squared distance between two points. Skips the square root.
+//
+// - a: the first point.
+// - b: the second point.
+
+// The squared distance between two points, `length_squared(a - b)`.
+//
+// ```jai
+// assert(distance_squared(xy(1, 1), xy(4, 5)) == 25);
+// ```
+// Sources: [@code-265, 2021/19.jai:69], [@code-154, math/collision.jai:24], [@code-132, src/game/game_object.jai:300]
+distance_squared :: inline (a: Vector3, b: Vector3) -> float {
+    return length_squared(a - b);
+}
+
+// `v` scaled to length 1. A zero vector is returned unchanged.
+//
+// - v: the vector to scale.
+
+// `v` scaled to length 1, or `v` unchanged when it is zero (a zero vector has no direction, so it is returned as it is, signs of zero kept). Works at full precision for very small and very large components, which a plain divide by `length` would overflow or flush to zero. To also get the old length, or to supply a fallback, use `normalize`.
+//
+// ```jai
+// assert(unit_vector(xyz(0, 0, 5)) == xyz(0, 0, 1));
+// assert(unit_vector(xyz(0, 0, 0)) == xyz(0, 0, 0));
+// n := unit_vector(xy(3, 4));
+// assert(abs(n.x - 0.6) < 0.00001 && abs(n.y - 0.8) < 0.00001);
+// ```
+// Sources: [@code-321, src/camera.jai:65], [@code-189, module.jai:174], [@code-272, code/archive/bean_game/main.jai:871]
+unit_vector :: (v: Vector3) -> Vector3 {
+    return unit_vector_wide(v);
+} @UseResult
+
+// The distance between two points.
+//
+// - a: the first point.
+// - b: the second point.
+
+// The distance between two points, `length(a - b)`.
+//
+// ```jai
+// assert(distance(xyz(1, 1, 1), xyz(1, 4, 5)) == 5);
+// ```
+// Sources: [@code-272, code/archive/bean_game/map_and_menu.jai:540], [@code-346, src/game/entities/voxel_world.jai:32], [@code-110, src/voxel/voxel_edit.jai:72]
+distance :: (a: Vector3, b: Vector3) -> float {
+    return length(a - b);
+}
+
+// The dot product of `a` and `b`.
+//
+// - a: the first vector.
+// - b: the second vector.
+
+// The dot product of two vectors (or two quaternions), the sum of the products of matching components. For unit vectors it is the cosine of the angle between them. Also spelled `dot`.
+//
+// ```jai
+// assert(dot_product(xyz(1, 2, 3), xyz(4, 5, 6)) == 32);
+// assert(dot(xy(1, 0), xy(0, 1)) == 0);
+// ```
+// Sources: [@code-202, src/gfx/camera3d.jai:20], [@code-48, main.jai:351], [@code-400, math/vector.jai:22]
+dot_product :: (a: Vector4, b: Vector4) -> float {
+    return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+} @UseResult
+
+// The squared length of `a`. Skips the square root.
+//
+// - a: the vector to measure.
+
+// The squared length of a vector, `dot(a, a)`. Cheaper than `length` for comparisons; it can overflow to infinity where `length` does not.
+//
+// ```jai
+// assert(length_squared(xyz(1, 2, 2)) == 9);
+// ```
+// Sources: [@code-186, module.jai:569], [@code-321, src/sphere.jai:11], [@code-189, module.jai:63]
+length_squared :: inline (a: Vector4) -> float {
+    return dot_product(a, a);
+}
+
+// The length of `a`. Computed in `float64` and scaled so huge or tiny components don't overflow. A
+// NaN component gives NaN.
+//
+// - a: the vector to measure.
+
+// The Euclidean length of a vector or quaternion. The sum of squares is scaled by the largest component first, so a vector of huge or tiny components does not overflow or underflow in the middle: `length(xy(FLOAT32_MAX, FLOAT32_MAX))` is about 4.8e38, which does not fit a `float`, so it is infinity. Any NaN component gives NaN, and an infinite one infinity (unless there is a NaN as well).
+//
+// ```jai
+// assert(length(xy(3, 4)) == 5);
+// assert(length(xyzw(1, 1, 1, 1)) == 2);
+// assert(length(xyz(0, 0, 0)) == 0);
+// assert(isinf(length(xy(FLOAT32_INFINITY, 1))));
+// ```
+// Sources: [@code-186, module.jai:545], [@code-321, src/main.jai:25], [@code-255, language.jai:604]
+length :: (a: Vector4) -> float {
+    return cast(float) length_wide(a);
+} @UseResult
+
+// The absolute value. For `s8`, `s16`, `s32` and `s64` it asserts on the most negative value, which has no positive counterpart. For `float` and `float64` it clears the sign bit, so `abs(-0.0)` is +0.0, `abs(-infinity)` is infinity and a NaN keeps its payload. Vectors take the absolute value of each component.
+//
+// ```jai
+// assert(abs(-5) == 5 && abs(7) == 7);
+// assert(abs(-2.5) == 2.5);
+// assert(abs(xyz(-1, 2, -3)) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-151, app/tests/crt_test.jai:65], [@code-108, src/compositor/anim.jai:26], [@code-265, 2017/03.jai:19]
+abs :: inline (using v: Vector4) -> Vector4 {
+    return .{ abs(v.x), abs(v.y), abs(v.z), abs(v.w) };
+} @UseResult
+
+// Clamps to [0, 1]: `float`, `float64`, and each component of a vector. A NaN is returned as it is.
+//
+// ```jai
+// assert(saturate(1.5) == 1 && saturate(-0.5) == 0 && saturate(0.25) == 0.25);
+// assert(saturate(xyz(2, -1, 0.5)) == xyz(1, 0, 0.5));
+// ```
+// Sources: [@code-202, src/gfx/lighting.jai:271], [@code-272, code/archive/bean_game/main.jai:270], [@code-33, source/scene.jai:297]
+saturate :: (a: Vector4) -> Vector4 {
+    return .{ saturate(a.x), saturate(a.y), saturate(a.z), saturate(a.w) };
+}
+
+// The linear interpolation `a + (b - a) * t`: `a` at `t = 0`, `b` at `t = 1`. `t` is not clamped, so values outside [0, 1] extrapolate. Works on `float`, `float64`, vectors, `Matrix3` (element by element) and quaternions (a plain component interpolation that is not normalized; see `nlerp` and `slerp`).
+//
+// ```jai
+// assert(lerp(10.0, 20.0, 0.25) == 12.5);
+// assert(lerp(10.0, 20.0, 2.0) == 30);
+// assert(lerp(xyz(0, 0, 0), xyz(2, 4, 6), 0.5) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-4, main.jai:32], [@code-186, module.jai:28], [@code-22, examples/keys.jai:166]
+lerp :: (a: Vector4, b: Vector4, t: float) -> Vector4 {
+    return .{ lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t), lerp(a.w, b.w, t) };
+} @UseResult
+
+// The smaller of each pair of components.
+//
+// - v1: the first vector.
+// - v2: the second vector.
+
+// The component-wise minimum of two vectors. For scalars use the `min` of the `Basic` module.
+//
+// ```jai
+// assert(min(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-265, 2015/02.jai:10], [@code-163, example/blend.jai:48], [@code-347, enet.jai:1220]
+min :: inline (v1: Vector4, v2: Vector4) -> Vector4 {
+    return .{ min(v1.x, v2.x), min(v1.y, v2.y), min(v1.z, v2.z), min(v1.w, v2.w) };
+} @UseResult
+
+// The larger of each pair of components.
+//
+// - v1: the first vector.
+// - v2: the second vector.
+
+// The component-wise maximum of two vectors. For scalars use the `max` of the `Basic` module.
+//
+// ```jai
+// assert(max(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(4, 5, 6));
+// ```
+// Sources: [@code-265, 2015/02.jai:13], [@code-173, Fuzzy_Match/fuzzy_match.jai:161], [@code-163, example/blend.jai:60]
+max :: inline (v1: Vector4, v2: Vector4) -> Vector4 {
+    return .{ max(v1.x, v2.x), max(v1.y, v2.y), max(v1.z, v2.z), max(v1.w, v2.w) };
+} @UseResult
+
+operator == :: (a: Vector4, b: Vector4) -> bool {
+    return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
+}
+
+operator + :: (a: Vector4, b: Vector4) -> Vector4 {
+    return .{ a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w };
+}
+
+operator - :: (a: Vector4, b: Vector4) -> Vector4 {
+    return .{ a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w };
+}
+
+operator * :: (a: Vector4, b: float) -> Vector4 {
+    return .{ a.x * b, a.y * b, a.z * b, a.w * b };
+}
+
+operator / :: (a: Vector4, b: float) -> Vector4 {
+    return .{ a.x / b, a.y / b, a.z / b, a.w / b };
+}
+
+operator * :: (a: Vector4, b: Vector4) -> Vector4 {
+    return .{ a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w };
+}
+
+operator / :: (a: Vector4, b: Vector4) -> Vector4 {
+    return .{ a.x / b.x, a.y / b.y, a.z / b.z, a.w / b.w };
+}
+
+operator / :: (k: float, a: Vector4) -> Vector4 {
+    return .{ k / a.x, k / a.y, k / a.z, k / a.w };
+}
+
+operator - :: (a: Vector4) -> Vector4 {
+    return .{ -a.x, -a.y, -a.z, -a.w };
+}
+
+operator * :: (b: float, a: Vector4) -> Vector4 {
+    return a * b;
+}
+
+// A vector with all four components set to `x`.
+//
+// - x: the value for each component.
+
+// A `Vector4` with all components set to `x`, or one built from a `Vector3` and a `w`, or a `Vector2` and a `z` and `w`. To build one from four numbers, write `xyzw(x, y, z, w)` or `Vector4.{ x, y, z, w }`.
+//
+// ```jai
+// assert(make_vector4(1) == xyzw(1, 1, 1, 1));
+// assert(make_vector4(xyz(1, 2, 3), 1) == xyzw(1, 2, 3, 1));
+// ```
+// Sources: [@code-170, source/developer/debug_drawing.jai:169], [@code-176, examples/33/33.2B_bouncing_square.jai:60], [@code-110, src/voxel/voxel_edit.jai:110]
+make_vector4 :: (x: float) -> Vector4 {
+    return .{ x, x, x, x };
+}
+
+// Short form of `Vector4.{ x, y, z, w }`.
+//
+// - x: the x component.
+// - y: the y component.
+// - z: the z component.
+// - w: the w component.
+
+// Builds a `Vector4` from four components, from one number for all four, from a `Vector3` and a `w`, or from a `Vector2` plus `z` and `w`.
+//
+// ```jai
+// assert(xyzw(1, 2, 3, 4) == Vector4.{ 1, 2, 3, 4 });
+// assert(xyzw(xy(1, 2), 3, 4) == xyzw(1, 2, 3, 4));
+// ```
+// Sources: [@code-218, demo/demo.jai:652], [@code-217, demo/demo.jai:122], [@code-98, examples/src/draw_commands.jai:824]
+xyzw :: (x: float, y: float, z: float, w: float) -> Vector4 {
+    return .{ x, y, z, w };
+}
+
+// A vector with all four components set to `x`.
+//
+// - x: the value for each component.
+
+// Builds a `Vector4` from four components, from one number for all four, from a `Vector3` and a `w`, or from a `Vector2` plus `z` and `w`.
+//
+// ```jai
+// assert(xyzw(1, 2, 3, 4) == Vector4.{ 1, 2, 3, 4 });
+// assert(xyzw(xy(1, 2), 3, 4) == xyzw(1, 2, 3, 4));
+// ```
+// Sources: [@code-218, demo/demo.jai:652], [@code-217, demo/demo.jai:122], [@code-98, examples/src/draw_commands.jai:824]
+xyzw :: (x: float) -> Vector4 {
+    return make_vector4(x);
+}
+
+// Scales every component of `v` by `f`.
+//
+// - v: the vector to scale.
+// - f: the scale factor.
+
+// Multiplies a vector by a scalar (`v * f`), or applies a matrix to a column vector (`m * v`) or to another matrix (`a * b`). The operator `*` is the same for every pairing here: this is the named form of it, convenient to pass as a procedure. See each matrix type for the shapes.
+//
+// ```jai
+// assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
+// assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-155, pokeNameBug.jai:19], [@code-41, Matrices/module.jai:39], [@code-15, src/draw.jai:119]
+multiply :: (v: Vector4, f: float) -> Vector4 {
+    return v * f;
+}
+
+// The squared distance between two points. Skips the square root.
+//
+// - a: the first point.
+// - b: the second point.
+
+// The squared distance between two points, `length_squared(a - b)`.
+//
+// ```jai
+// assert(distance_squared(xy(1, 1), xy(4, 5)) == 25);
+// ```
+// Sources: [@code-265, 2021/19.jai:69], [@code-154, math/collision.jai:24], [@code-132, src/game/game_object.jai:300]
+distance_squared :: inline (a: Vector4, b: Vector4) -> float {
+    return length_squared(a - b);
+}
+
+// `v` scaled to length 1. A zero vector is returned unchanged.
+//
+// - v: the vector to scale.
+
+// `v` scaled to length 1, or `v` unchanged when it is zero (a zero vector has no direction, so it is returned as it is, signs of zero kept). Works at full precision for very small and very large components, which a plain divide by `length` would overflow or flush to zero. To also get the old length, or to supply a fallback, use `normalize`.
+//
+// ```jai
+// assert(unit_vector(xyz(0, 0, 5)) == xyz(0, 0, 1));
+// assert(unit_vector(xyz(0, 0, 0)) == xyz(0, 0, 0));
+// n := unit_vector(xy(3, 4));
+// assert(abs(n.x - 0.6) < 0.00001 && abs(n.y - 0.8) < 0.00001);
+// ```
+// Sources: [@code-321, src/camera.jai:65], [@code-189, module.jai:174], [@code-272, code/archive/bean_game/main.jai:871]
+unit_vector :: (v: Vector4) -> Vector4 {
+    return unit_vector_wide(v);
+} @UseResult
+
+// The distance between two points.
+//
+// - a: the first point.
+// - b: the second point.
+
+// The distance between two points, `length(a - b)`.
+//
+// ```jai
+// assert(distance(xyz(1, 1, 1), xyz(1, 4, 5)) == 5);
+// ```
+// Sources: [@code-272, code/archive/bean_game/map_and_menu.jai:540], [@code-346, src/game/entities/voxel_world.jai:32], [@code-110, src/voxel/voxel_edit.jai:72]
+distance :: (a: Vector4, b: Vector4) -> float {
+    return length(a - b);
+}
+
+// The same procedure as `xyz`, named for colors: red, green and blue as a `Vector3`.
+//
+// ```jai
+// assert(rgb(1, 0.5, 0) == xyz(1, 0.5, 0));
+// ```
+// Sources: [@code-148, colors.jai:221], [@code-60, main.jai:43], [@code-44, modules/Engine/render.jai:2142]
+rgb :: xyz;
+// The same procedure as `xyzw`, named for colors: red, green, blue and alpha as a `Vector4`.
+//
+// ```jai
+// assert(rgba(1, 0, 0, 1) == xyzw(1, 0, 0, 1));
+// ```
+// Sources: [@code-21, examples/imgui_inspector.jai:182], [@code-92, color.jai:186], [@code-41, ImGui_1_9/examples/imgui_inspector.jai:178]
+rgba :: xyzw;
+
+// Scales `*v` to length 1 in place and returns its old length. A length at or below `epsilon` is
+// treated as zero: `*v` becomes `fallback` and that length is still returned.
+//
+// - v: the vector to normalize.
+// - epsilon: lengths up to this value count as zero.
+// - fallback: what `*v` is set to when the length counts as zero.
+
+// Scales a vector or quaternion to length 1. Given a pointer it normalizes in place and returns the length it had; given a value it returns the normalized copy.
+//
+// If the length is not above `epsilon` (default 0, so only an exactly zero length), the vector is not scaled: it is replaced by `fallback` (default all zeros). The comparison is against the rounded `float` length. Components are scaled at `float64` precision, so tiny and huge vectors keep their direction. A `Plane3` is normalized by its normal's length, so the normal is unit length and the plane stays the same plane.
+//
+// ```jai
+// v := xyz(0, 3, 4);
+// n := normalize(*v);
+// assert(n == 5 && v == xyz(0, 0.6, 0.8));
+// assert(normalize(xy(0, 2)) == xy(0, 1));
+// w := xy(0, 0);
+// normalize(*w, fallback = xy(1, 0));
+// assert(w == xy(1, 0));
+// ```
+// Sources: [@code-4, main.jai:23], [@code-186, module.jai:308], [@code-63, examples/math.jai:18]
+normalize :: (v: *$T/MyVectors, epsilon := 0.0, fallback := T.{}) -> float {
+    wide := length_wide(v.*);
+    n := cast(float) wide;
+
+    if n <= epsilon v.* = fallback;
+    else {
+        for *x: v.component x.* = cast(float) (cast(float64) x.* / wide);
+    }
+
+    return n;
+}
+
+// Returns a copy of `v` scaled to length 1. A length at or below `epsilon` is treated as zero and
+// `fallback` is returned instead.
+//
+// - v: the vector to normalize.
+// - epsilon: lengths up to this value count as zero.
+// - fallback: what is returned when the length counts as zero.
+
+// Scales a vector or quaternion to length 1. Given a pointer it normalizes in place and returns the length it had; given a value it returns the normalized copy.
+//
+// If the length is not above `epsilon` (default 0, so only an exactly zero length), the vector is not scaled: it is replaced by `fallback` (default all zeros). The comparison is against the rounded `float` length. Components are scaled at `float64` precision, so tiny and huge vectors keep their direction. A `Plane3` is normalized by its normal's length, so the normal is unit length and the plane stays the same plane.
+//
+// ```jai
+// v := xyz(0, 3, 4);
+// n := normalize(*v);
+// assert(n == 5 && v == xyz(0, 0.6, 0.8));
+// assert(normalize(xy(0, 2)) == xy(0, 1));
+// w := xy(0, 0);
+// normalize(*w, fallback = xy(1, 0));
+// assert(w == xy(1, 0));
+// ```
+// Sources: [@code-4, main.jai:23], [@code-186, module.jai:308], [@code-63, examples/math.jai:18]
+normalize :: (v: $T/MyVectors, epsilon := 0.0, fallback := T.{}) -> T {
+    r := v;
+    normalize(*r, epsilon, fallback);
+    return r;
+} @UseResult
+
+// A vector from an array of x, y, z.
+//
+// - c: the three components, in x, y, z order.
+
+// A `Vector3` with all components set to `x`, or one built from an array of three floats, or from a `Vector2` and a `z`. To build one from three numbers, write `xyz(x, y, z)` or `Vector3.{ x, y, z }`.
+//
+// ```jai
+// assert(make_vector3(2) == xyz(2, 2, 2));
+// assert(make_vector3(xy(1, 2), 3) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-31, example.jai:63], [@code-358, example.jai:63], [@code-41, gltf_parser/module.jai:1357]
+make_vector3 :: (c: [3] float) -> Vector3 {
+    return .{ c[0], c[1], c[2] };
+}
+
+// Extends a `Vector2` with a z component.
+//
+// - v: supplies x and y.
+// - z: the z component.
+
+// A `Vector3` with all components set to `x`, or one built from an array of three floats, or from a `Vector2` and a `z`. To build one from three numbers, write `xyz(x, y, z)` or `Vector3.{ x, y, z }`.
+//
+// ```jai
+// assert(make_vector3(2) == xyz(2, 2, 2));
+// assert(make_vector3(xy(1, 2), 3) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-31, example.jai:63], [@code-358, example.jai:63], [@code-41, gltf_parser/module.jai:1357]
+make_vector3 :: (using v: Vector2, z: float) -> Vector3 {
+    return .{ x, y, z };
+}
+
+// A vector from an array of x, y, z.
+//
+// - c: the three components, in x, y, z order.
+
+// Builds a `Vector3` from three components, from one number for all three, from an array of three floats, or from a `Vector2` and a `z`.
+//
+// ```jai
+// assert(xyz(1, 2, 3) == Vector3.{ 1, 2, 3 } && xyz(4) == xyz(4, 4, 4));
+// assert(xyz(xy(1, 2), 3) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-229, src/2d/Camera2.jai:13], [@code-19, modules/osor_vulkan/example/src/main.jai:225], [@code-98, examples/main.jai:62]
+xyz :: (c: [3] float) -> Vector3 {
+    return make_vector3(c);
+}
+
+// Extends a `Vector2` with a z component.
+//
+// - v: supplies x and y.
+// - z: the z component.
+
+// Builds a `Vector3` from three components, from one number for all three, from an array of three floats, or from a `Vector2` and a `z`.
+//
+// ```jai
+// assert(xyz(1, 2, 3) == Vector3.{ 1, 2, 3 } && xyz(4) == xyz(4, 4, 4));
+// assert(xyz(xy(1, 2), 3) == xyz(1, 2, 3));
+// ```
+// Sources: [@code-229, src/2d/Camera2.jai:13], [@code-19, modules/osor_vulkan/example/src/main.jai:225], [@code-98, examples/main.jai:62]
+xyz :: (using v: Vector2, z: float) -> Vector3 {
+    return make_vector3(v, z);
+}
+
+// Extends a `Vector2` with z and w components.
+//
+// - v: supplies x and y.
+// - z: the z component.
+// - w: the w component.
+
+// A `Vector4` with all components set to `x`, or one built from a `Vector3` and a `w`, or a `Vector2` and a `z` and `w`. To build one from four numbers, write `xyzw(x, y, z, w)` or `Vector4.{ x, y, z, w }`.
+//
+// ```jai
+// assert(make_vector4(1) == xyzw(1, 1, 1, 1));
+// assert(make_vector4(xyz(1, 2, 3), 1) == xyzw(1, 2, 3, 1));
+// ```
+// Sources: [@code-170, source/developer/debug_drawing.jai:169], [@code-176, examples/33/33.2B_bouncing_square.jai:60], [@code-110, src/voxel/voxel_edit.jai:110]
+make_vector4 :: (using v: Vector2, z: float, w: float) -> Vector4 {
+    return .{ x, y, z, w };
+}
+
+// Extends a `Vector3` with a w component.
+//
+// - v: supplies x, y and z.
+// - w: the w component.
+
+// A `Vector4` with all components set to `x`, or one built from a `Vector3` and a `w`, or a `Vector2` and a `z` and `w`. To build one from four numbers, write `xyzw(x, y, z, w)` or `Vector4.{ x, y, z, w }`.
+//
+// ```jai
+// assert(make_vector4(1) == xyzw(1, 1, 1, 1));
+// assert(make_vector4(xyz(1, 2, 3), 1) == xyzw(1, 2, 3, 1));
+// ```
+// Sources: [@code-170, source/developer/debug_drawing.jai:169], [@code-176, examples/33/33.2B_bouncing_square.jai:60], [@code-110, src/voxel/voxel_edit.jai:110]
+make_vector4 :: (using v: Vector3, w: float) -> Vector4 {
+    return .{ x, y, z, w };
+}
+
+// Extends a `Vector2` with z and w components.
+//
+// - v: supplies x and y.
+// - z: the z component.
+// - w: the w component.
+
+// Builds a `Vector4` from four components, from one number for all four, from a `Vector3` and a `w`, or from a `Vector2` plus `z` and `w`.
+//
+// ```jai
+// assert(xyzw(1, 2, 3, 4) == Vector4.{ 1, 2, 3, 4 });
+// assert(xyzw(xy(1, 2), 3, 4) == xyzw(1, 2, 3, 4));
+// ```
+// Sources: [@code-218, demo/demo.jai:652], [@code-217, demo/demo.jai:122], [@code-98, examples/src/draw_commands.jai:824]
+xyzw :: (using v: Vector2, z: float, w: float) -> Vector4 {
+    return make_vector4(v, z, w);
+}
+
+// Extends a `Vector3` with a w component.
+//
+// - v: supplies x, y and z.
+// - w: the w component.
+
+// Builds a `Vector4` from four components, from one number for all four, from a `Vector3` and a `w`, or from a `Vector2` plus `z` and `w`.
+//
+// ```jai
+// assert(xyzw(1, 2, 3, 4) == Vector4.{ 1, 2, 3, 4 });
+// assert(xyzw(xy(1, 2), 3, 4) == xyzw(1, 2, 3, 4));
+// ```
+// Sources: [@code-218, demo/demo.jai:652], [@code-217, demo/demo.jai:122], [@code-98, examples/src/draw_commands.jai:824]
+xyzw :: (using v: Vector3, w: float) -> Vector4 {
+    return make_vector4(v, w);
+}
+
+// The same procedure as `cross_product`.
+//
+// ```jai
+// assert(cross(xyz(0, 0, 1), xyz(1, 0, 0)) == xyz(0, 1, 0));
+// ```
+// Sources: [@code-186, module.jai:180], [@code-63, examples/math.jai:19], [@code-321, src/camera.jai:66]
+cross :: cross_product;
+
+// The cross product of `a` and `b`, perpendicular to both. Also available as `cross`.
+//
+// - a: the left vector.
+// - b: the right vector.
+
+// The cross product of two `Vector3`: perpendicular to both, with length `|a||b|sin(angle)`, and zero when they are parallel. Right-handed: `x` cross `y` is `z`. Also spelled `cross`.
+//
+// ```jai
+// assert(cross(xyz(1, 0, 0), xyz(0, 1, 0)) == xyz(0, 0, 1));
+// assert(cross(xyz(0, 1, 0), xyz(1, 0, 0)) == xyz(0, 0, -1));
+// ```
+// Sources: [@code-186, module.jai:515], [@code-202, src/gfx/camera3d.jai:16], [@code-48, main.jai:350]
+cross_product :: (a: Vector3, b: Vector3) -> Vector3 {
+    return .{ a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
+} @UseResult
+
+// Rotates `v` counterclockwise about the origin.
+//
+// - v: the vector to rotate.
+// - theta: the angle in radians.
+
+// Rotates a vector or a matrix.
+//
+// - `rotate(v: Vector2, theta)` turns the vector counter-clockwise by `theta` radians; a pointer rotates in place.
+// - `rotate(v: Vector3, q)` applies a unit quaternion `q`; a pointer rotates in place.
+// - `rotate(m: Matrix3 or Matrix4, q)` returns `m * rotation_matrix(q)`, so the rotation is applied before `m`'s own transform.
+//
+// ```jai
+// v := rotate(xy(1, 0), PI / 2);
+// assert(abs(v.x) < 0.0001 && abs(v.y - 1) < 0.0001);
+//
+// q: Quaternion;
+// set_from_axis_and_angle(*q, xyz(0, 0, 1), PI);
+// w := rotate(xyz(1, 0, 0), q);
+// assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
+// ```
+// Sources: [@code-48, main.jai:241], [@code-107, examples/render_to_texture.jai:183], [@code-219, examples/render_to_texture.jai:183]
+rotate :: (v: Vector2, theta: float) -> Vector2 {
+    c := cos(theta);
+    s := sin(theta);
+    return .{ c * v.x - s * v.y, s * v.x + c * v.y };
+}
+
+// Rotates `*v` counterclockwise about the origin, in place.
+//
+// - v: the vector to rotate.
+// - theta: the angle in radians.
+
+// Rotates a vector or a matrix.
+//
+// - `rotate(v: Vector2, theta)` turns the vector counter-clockwise by `theta` radians; a pointer rotates in place.
+// - `rotate(v: Vector3, q)` applies a unit quaternion `q`; a pointer rotates in place.
+// - `rotate(m: Matrix3 or Matrix4, q)` returns `m * rotation_matrix(q)`, so the rotation is applied before `m`'s own transform.
+//
+// ```jai
+// v := rotate(xy(1, 0), PI / 2);
+// assert(abs(v.x) < 0.0001 && abs(v.y - 1) < 0.0001);
+//
+// q: Quaternion;
+// set_from_axis_and_angle(*q, xyz(0, 0, 1), PI);
+// w := rotate(xyz(1, 0, 0), q);
+// assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
+// ```
+// Sources: [@code-48, main.jai:241], [@code-107, examples/render_to_texture.jai:183], [@code-219, examples/render_to_texture.jai:183]
+rotate :: (v: *Vector2, theta: float) {
+    v.* = rotate(v.*, theta);
+}
+
+#scope_module
+
+dot :: dot_product;
+MyVectors :: .[Vector2, Vector3, Vector4, Quaternion];
+
+// Preserve range and significand precision until the final public binary32
+// result. Normalization must not divide by that rounded/overflowed result.
+length_wide :: (v: $T/MyVectors) -> float64 {
+    largest: float64 = 0;
+
+    for x: v.component {
+        if isnan(x) return FLOAT64_NAN;
+        largest = max(largest, abs(cast(float64) x));
+    }
+
+    if largest == 0 || isinf(largest) return largest;
+
+    sum: float64 = 0;
+
+    for x: v.component {
+        scaled := cast(float64) x / largest;
+        sum += scaled * scaled;
+    }
+
+    return largest * sqrt(sum);
+}
+
+unit_vector_wide :: (v: $T/MyVectors) -> T {
+    wide := length_wide(v);
+    if wide == 0 return v;
+
+    r := v;
+    for *x: r.component x.* = cast(float) (cast(float64) x.* / wide);
+
+    return r;
+}

@@ -17,7 +17,7 @@ from toolkit.repo import ROOT
 
 OUTPUTS = [
     "stdlib/Jai_Lexer/module.jai",
-    "stdlib/internal/jai-lexer/keywords.jai",
+    "stdlib/Jai_Lexer/keywords.jai",
 ]
 FORMATTED = True
 PUNCT_SOURCE = ROOT / "crates/jaic-syntax/src/lexer/punct.rs"

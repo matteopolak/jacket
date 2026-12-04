@@ -34,4 +34,3 @@
 OPERATOR_TYPE_MAX_ASCII_VALUE :: 127;
 
 #scope_file
-Impl :: #import "internal/compiler-api";

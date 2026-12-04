@@ -1,0 +1,804 @@
+// The bytes [trim], [trim_left] and [trim_right] remove by default: space, tab, carriage return and line feed.
+// Sources: [@code-251, splitbill.jai:72], [@code-425, src/editor/scope.jai:306], [@code-408, main.jai:1551]
+DEFAULT_SPACES :: " \t\r\n";
+// The bytes [parse_token] treats as tokens of their own by default: `;`, `=`, `(` and `)`.
+DEFAULT_DELIMITERS :: ";=()";
+
+// The part of `s` that starts at `index` and holds at most `count` bytes; empty when `index` is
+// past the end. Both must not be negative: a negative one fails an assert.
+//
+// ```jai
+// assert(slice("hello world", 6, 5) == "world");
+// assert(slice("abc", 2, 10) == "c"); // cut short, not an error
+// assert(slice("abc", 5, 1) == "");
+// ```
+// Sources: [@code-70, src/xml.jai:133], [@code-108, src/common/ini.jai:13], [@code-265, 2017/11.jai:8]
+slice :: inline (s: string, index: s64, count: s64) -> string {
+    assert(index >= 0 && count >= 0);
+    if index >= s.count return "";
+    return .{ min(count, s.count - index), s.data + index };
+} @UseResult
+
+// Orders two strings byte by byte: -1 when `a` sorts first, 1 when `b` does, 0 when they are equal.
+//
+// A string that is a prefix of another sorts first. Bytes compare as unsigned numbers, so the order
+// is not locale aware and UTF-8 text sorts by code point.
+//
+// ```jai
+// assert(compare("apple", "banana") == -1);
+// assert(compare("b", "a") == 1);
+// assert(compare("ab", "ab") == 0);
+// assert(compare("a", "ab") == -1);
+// ```
+// Sources: [@code-265, 2018/04.jai:4], [@code-405, jai/modules/jaison/generic.jai:191], [@code-302, tests/tests.jai:96]
+compare :: (a: string, b: string) -> int {
+    count := min(a.count, b.count);
+
+    // Long common prefixes go to memcmp; for short strings the call costs more than the loop.
+    if count >= 32 {
+        order := memcmp(a.data, b.data, count);
+        if order < 0 return -1;
+        if order > 0 return 1;
+        return ifx a.count < b.count then -1 else ifx a.count > b.count then 1 else 0;
+    }
+
+    for i: 0..count - 1 {
+        if a[i] < b[i] return -1;
+        if a[i] > b[i] return 1;
+    }
+
+    if a.count < b.count return -1;
+    if a.count > b.count return 1;
+
+    return 0;
+} @UseResult
+
+// Like [compare], but ASCII letters match in either case. Bytes outside `A-Z` and `a-z` compare as they are,
+// so this does not fold other scripts.
+//
+// ```jai
+// assert(compare_nocase("Hello", "hELLO") == 0);
+// assert(compare_nocase("a", "B") == -1);
+// ```
+// Sources: [@code-85, source/main.jai:1606], [@code-5, engine/ui/asset_browser.jai:542], [@code-12, strings/module.jai:42]
+compare_nocase :: (a: string, b: string) -> int {
+    for i: 0..min(a.count, b.count) - 1 {
+        x := to_lower(a[i]);
+        y := to_lower(b[i]);
+        if x < y return -1;
+        if x > y return 1;
+    }
+
+    if a.count < b.count return -1;
+    if a.count > b.count return 1;
+
+    return 0;
+}
+
+// Whether the two strings hold the same bytes. The same as `a == b`.
+//
+// ```jai
+// assert(equal("jai", "jai") && !equal("jai", "Jai"));
+// ```
+// Sources: [@code-265, 2015/05.jai:50], [@code-405, jai/modules/jaison/module.jai:141], [@code-388, obj.jai:59]
+equal :: (a: string, b: string) -> bool {
+    return a == b;
+} @UseResult
+
+// Whether the two strings are equal when ASCII letters are matched in either case. See [compare_nocase].
+//
+// ```jai
+// assert(equal_nocase("MiXeD", "mixed"));
+// assert(!equal_nocase("abc", "abcd"));
+// ```
+// Sources: [@code-220, module.jai:118], [@code-388, asset_builder.jai:873], [@code-226, module.jai:878]
+equal_nocase :: (a: string, b: string) -> bool {
+    return compare_nocase(a, b) == 0;
+}
+
+// Whether `s` starts with `prefix`. An empty prefix always matches.
+//
+// ```jai
+// assert(begins_with("filename.txt", "file"));
+// assert(!begins_with("file", "filename"));
+// ```
+// Sources: [@code-70, src/xml.jai:133], [@code-108, src/compositor/config.jai:196], [@code-265, 2015/06.jai:8]
+begins_with :: (s: string, prefix: string) -> bool {
+    return s.count >= prefix.count && slice(s, 0, prefix.count) == prefix;
+} @UseResult
+
+// Whether `s` ends with `suffix`. An empty suffix always matches.
+//
+// ```jai
+// assert(ends_with("filename.txt", ".txt"));
+// assert(!ends_with("txt", "name.txt"));
+// ```
+// Sources: [@code-70, src/main.jai:76], [@code-302, tests/tests.jai:35], [@code-260, build-asset.jai:13]
+ends_with :: (s: string, suffix: string) -> bool {
+    return s.count >= suffix.count && slice(s, s.count - suffix.count, suffix.count) == suffix;
+} @UseResult
+
+// Like [begins_with], with ASCII letters matched in either case.
+//
+// ```jai
+// assert(begins_with_nocase("Content-Length: 5", "content-length"));
+// ```
+// Sources: [@code-292, main.jai:187], [@code-220, module.jai:105], [@code-85, source/command_palette.jai:983]
+begins_with_nocase :: (s: string, prefix: string) -> bool {
+    return s.count >= prefix.count && equal_nocase(slice(s, 0, prefix.count), prefix);
+}
+
+// Like [ends_with], with ASCII letters matched in either case.
+//
+// ```jai
+// assert(ends_with_nocase("PHOTO.JPG", ".jpg"));
+// ```
+// Sources: [@code-220, module.jai:105], [@code-390, Win32_Platform.jai:505], [@code-187, src/main.jai:66]
+ends_with_nocase :: (s: string, suffix: string) -> bool {
+    return s.count >= suffix.count && equal_nocase(slice(s, s.count - suffix.count, suffix.count), suffix);
+}
+
+// Whether the byte `c` appears in `chars`.
+//
+// ```jai
+// assert(is_any(#char "b", "abc"));
+// assert(!is_any(#char "z", "abc"));
+// ```
+// Sources: [@code-353, generator.jai:1451], [@code-176, examples/19/19.2_bytes.jai:13], [@code-378, module.jai:422]
+is_any :: (c: u8, chars: string) -> bool {
+    for byte: chars if byte == c return true;
+    return false;
+}
+
+// The index of the first `byte` in `s` at or after `start_index`, or -1 when there is none.
+//
+// A negative `start_index` starts at the beginning. Takes `O(n)` time; long strings are searched
+// with vector instructions. The last one is [find_index_from_right].
+//
+// ```jai
+// assert(find_index_from_left("a/b/c", #char "/") == 1);
+// assert(find_index_from_left("a/b/c", #char "/", 2) == 3);
+// assert(find_index_from_left("abc", #char "/") == -1);
+// ```
+// Sources: [@code-70, src/xml.jai:91], [@code-108, src/common/fuzzy.jai:8], [@code-341, parse.jai:2511]
+find_index_from_left :: (s: string, byte: u8, start_index := 0) -> s64 #no_abc {
+    if s.count - start_index >= VECTOR_MIN return vector_find(s, byte, start_index);
+    for i: max(start_index, 0)..s.count - 1 if s[i] == byte return i;
+    return -1;
+} @UseResult
+
+// The index of the last `byte` in `s`, or -1 when there is none.
+//
+// ```jai
+// assert(find_index_from_right("a/b/c", #char "/") == 3);
+// ```
+// Sources: [@code-216, code_search.jai:466], [@code-71, tools/lesson-check/check.jai:162], [@code-176, examples/19/19.4_string_operations.jai:74]
+find_index_from_right :: (s: string, byte: u8) -> s64 #no_abc {
+    if s.count >= VECTOR_MIN return vector_find_last(s, byte);
+    return scan_last(s, byte);
+} @UseResult
+
+// The index of the first byte of `s` at or after `start_index` that is in `bytes`, or -1 when there is none.
+//
+// A negative `start_index` starts at the beginning. An empty `bytes` never matches.
+//
+// ```jai
+// assert(find_index_of_any_from_left("key=value;", "=;") == 3);
+// assert(find_index_of_any_from_left("key=value;", "=;", 4) == 9);
+// ```
+// Sources: [@code-251, splitbill.jai:72], [@code-72, src/discord/account.jai:294], [@code-45, ste.jai:306]
+find_index_of_any_from_left :: (s: string, bytes: string, start_index := 0) -> s64 #no_abc {
+    if s.count - start_index >= VECTOR_MIN return vector_find_any(s, bytes, start_index);
+    for i: max(start_index, 0)..s.count - 1 if is_any(s[i], bytes) return i;
+    return -1;
+}
+
+// The index of the last byte of `s` that is in `bytes`, or -1 when there is none.
+//
+// ```jai
+// assert(find_index_of_any_from_right("dir\\sub/file", "/\\") == 7);
+// ```
+// Sources: [@code-72, src/discord/guild_admin.jai:870], [@code-245, src/framework/kit/multipart.jai:289], [@code-299, tests/simd_test.jai:229]
+find_index_of_any_from_right :: (s: string, bytes: string) -> s64 #no_abc {
+    if s.count >= VECTOR_MIN return vector_find_last_any(s, bytes);
+    return scan_last_any(s, bytes);
+}
+
+// The index where `substring` first appears in `s`, searching from `start_index`, or -1 when it does not.
+//
+// An empty `substring` is never found, so the result is -1. `start_index` must not be negative, or an
+// assert fails (the byte overload accepts a negative one).
+//
+// ```jai
+// assert(find_index_from_left("banana", "ana") == 1);
+// assert(find_index_from_left("banana", "ana", 2) == 3);
+// assert(find_index_from_left("banana", "") == -1);
+// ```
+find_index_from_left :: (s: string, substring: string, start_index := 0) -> s64 {
+    if substring.count == 0 return -1;
+
+    // Skipping to candidates by their first byte is several times faster than comparing at every offset.
+    first := substring.data[0];
+    last := s.count - substring.count;
+
+    assert(start_index >= 0, "start_index is negative: %", start_index);
+    i := start_index;
+    probe_end := min(last, start_index + SUBSTRING_PROBE);
+
+    while i <= probe_end {
+        if s.data[i] == first && slice(s, i, substring.count) == substring return i;
+        i += 1;
+    }
+
+    if i > last return -1;
+    if s.count - i >= SUBSTRING_VECTOR_MIN return vector_find_substring(s, substring, i);
+
+    while i <= last {
+        if s.data[i] == first && slice(s, i, substring.count) == substring return i;
+        i += 1;
+    }
+
+    return -1;
+} @UseResult
+
+// The index where `substring` last appears in `s`, or -1 when it does not. An empty `substring` is never found.
+//
+// Matches may overlap: the last `ana` in `banana` starts at 3.
+//
+// ```jai
+// assert(find_index_from_right("banana", "ana") == 3);
+// ```
+find_index_from_right :: (s: string, substring: string) -> s64 {
+    if substring.count == 0 return -1;
+    if s.count >= SUBSTRING_VECTOR_MIN return vector_find_last_substring(s, substring);
+
+    i := s.count - substring.count;
+    while i >= 0 {
+        if slice(s, i, substring.count) == substring return i;
+        i -= 1;
+    }
+
+    return -1;
+} @UseResult
+
+// The index where `substring` first appears in `s` when ASCII letters are matched in either case, and
+// whether it was found. When it is not found the index is -1. An empty `substring`, or one longer than `s`,
+// is never found.
+//
+// ```jai
+// index, found := index_of_string_nocase("Hello World", "WORLD");
+// assert(found && index == 6);
+// ```
+// Sources: [@code-221, generate.jai:65], [@code-12, strings/module.jai:86]
+index_of_string_nocase :: (s: string, substring: string) -> int, found: bool {
+    if substring.count == 0 || substring.count > s.count return -1, false;
+    for i: 0..s.count - substring.count if equal_nocase(slice(s, i, substring.count), substring) return i, true;
+    return -1, false;
+}
+
+// Whether `substring` appears in `s`, and the part of `s` after its first match. When it does not appear the
+// remainder is empty. An empty `substring` is never found. The remainder points into `s`.
+//
+// ```jai
+// found, rest := contains("copper/blue", "per/");
+// assert(found && rest == "blue");
+// ```
+// Sources: [@code-108, tests/run.jai:171], [@code-265, 2023/19.jai:117], [@code-117, lexer.jai:202]
+contains :: (s: string, substring: string) -> (found: bool, remainder: string) {
+    i := find_index_from_left(s, substring);
+    if i < 0 return false, "";
+    return true, slice(s, i + substring.count, s.count);
+} @UseResult
+
+// Like [contains], with ASCII letters matched in either case.
+//
+// ```jai
+// found, rest := contains_nocase("abcDEFghi", "def");
+// assert(found && rest == "ghi");
+// ```
+// Sources: [@code-154, tools/os.jai:33], [@code-5, engine/ui/asset_browser.jai:644], [@code-12, strings/module.jai:54]
+contains_nocase :: (s: string, substring: string) -> (found: bool, remainder: string) {
+    i, found := index_of_string_nocase(s, substring);
+    if !found return false, "";
+    return true, slice(s, i + substring.count, s.count);
+}
+
+// Whether the byte `char` appears in `s`, and the part of `s` after its first occurrence.
+//
+// ```jai
+// found, rest := contains("key=value", #char "=");
+// assert(found && rest == "value");
+// ```
+contains :: (s: string, char: u8) -> (found: bool, remainder: string) {
+    i := find_index_from_left(s, char);
+    if i < 0 return false, "";
+    return true, slice(s, i + 1, s.count);
+} @UseResult
+
+// Whether any byte of `chars` appears in `s`, and the part of `s` after the first such byte.
+//
+// ```jai
+// found, rest := contains_any_character("a,b;c", ";,");
+// assert(found && rest == "b;c");
+// ```
+// Sources: [@code-141, patterns.jai:122], [@code-42, code/json.jai:478], [@code-19, modules/osor_vulkan/generate_code/generate_vulkan_code.jai:642]
+contains_any_character :: (s: string, chars: string) -> (found: bool, remainder: string) {
+    i := find_index_of_any_from_left(s, chars);
+    if i < 0 return false, "";
+    return true, slice(s, i + 1, s.count);
+}
+
+// Whether any of the `substrings` appears in `s`, and the part of `s` after the earliest match. At one
+// position the first substring listed wins. Empty substrings are ignored.
+//
+// ```jai
+// found, rest := contains_any_string("say hello world", "world", "hello");
+// assert(found && rest == " world");
+// ```
+contains_any_string :: (s: string, substrings: ..string) -> (found: bool, remainder: string) {
+    for i: 0..s.count - 1 for sub : substrings {
+        if sub.count > 0 && begins_with(slice(s, i, s.count), sub) return true, slice(s, i + sub.count, s.count);
+    }
+
+    return false, "";
+}
+
+// Overwrites every byte of `s` that is in `chars` with `replacement`. `s` is changed in place, so it
+// must not be a string literal.
+//
+// ```jai
+// text := copy_string("a-b_c");
+// defer free(text);
+// replace_chars(text, "-_", #char " ");
+// assert(text == "a b c");
+// ```
+// Sources: [@code-154, tools/filesystem.jai:59], [@code-272, code/archive/bean_game/website/website.jai:292], [@code-401, src/vulkan.jai:2104]
+replace_chars :: (s: string, chars: string, replacement: u8) {
+    for i: 0..s.count - 1 if is_any(s[i], chars) s.data[i] = replacement;
+}
+
+// Turns the ASCII capitals of `s` into lower case, in place. Other bytes are left as they are, so UTF-8
+// text is not folded. `s` must be writable, not a string literal. The copying form is
+// [to_lower_copy].
+//
+// ```jai
+// text := copy_string("MiXeD");
+// defer free(text);
+// to_lower_in_place(text);
+// assert(text == "mixed");
+// ```
+// Sources: [@code-360, src/serialize.jai:278], [@code-272, code/archive/bean_game/map_and_menu.jai:421], [@code-29, thegame_settings.jai:417]
+to_lower_in_place :: ($$s: string) {
+    for i: 0..s.count - 1 s.data[i] = to_lower(s[i]);
+}
+
+// Turns the ASCII lower case letters of `s` into capitals, in place. See [to_lower_in_place]; the
+// copying form is [to_upper_copy].
+//
+// ```jai
+// text := copy_string("MiXeD");
+// defer free(text);
+// to_upper_in_place(text);
+// assert(text == "MIXED");
+// ```
+// Sources: [@code-443, exercises/shared/generator/formatting.jai:27], [@code-207, first.jai:109], [@code-246, wayland-scanner-jai.jai:113]
+to_upper_in_place :: ($$s: string) {
+    for i: 0..s.count - 1 s.data[i] = to_upper(s[i]);
+}
+
+// A copy of `s` with ASCII capitals turned into lower case. The copy is allocated with the context
+// allocator and the caller frees it.
+//
+// ```jai
+// lower := to_lower_copy("Hello");
+// defer free(lower);
+// assert(lower == "hello");
+// ```
+// Sources: [@code-108, src/compositor/config.jai:114], [@code-292, main.jai:73], [@code-344, build.jai:324]
+to_lower_copy :: (s: string) -> string {
+    result := copy_string(s);
+    to_lower_in_place(result);
+    return result;
+} @UseResult
+
+// A copy of `s` with ASCII lower case letters turned into capitals. The copy is allocated with the
+// context allocator and the caller frees it.
+//
+// ```jai
+// upper := to_upper_copy("Hello");
+// defer free(upper);
+// assert(upper == "HELLO");
+// ```
+// Sources: [@code-405, jai/modules/jaison/examples/example.jai:389], [@code-140, build.jai:177], [@code-388, meta_generator.jai:879]
+to_upper_copy :: (s: string) -> string {
+    result := copy_string(s);
+    to_upper_in_place(result);
+    return result;
+} @UseResult
+
+// `s` without the `chars` at its start; the result points into `s`. See [trim].
+//
+// ```jai
+// assert(trim_left("  hi ") == "hi ");
+// ```
+// Sources: [@code-265, 2016/03.jai:18], [@code-405, jai/modules/jaison/generic.jai:75], [@code-443, exercises/shared/generator/json.jai:78]
+trim_left :: (s: string, chars := DEFAULT_SPACES) -> string {
+    i: s64;
+    while i < s.count && is_any(s[i], chars) i += 1;
+    return slice(s, i, s.count - i);
+} @UseResult
+
+// `s` without the `chars` at its end; the result points into `s`. See [trim].
+//
+// ```jai
+// assert(trim_right("  hi ") == "  hi");
+// ```
+// Sources: [@code-100, day1_sol1.jai:27], [@code-216, code_search.jai:765], [@code-319, src/game/level.jai:174]
+trim_right :: (s: string, chars := DEFAULT_SPACES) -> string {
+    count := s.count;
+    while count > 0 && is_any(s[count - 1], chars) count -= 1;
+    return slice(s, 0, count);
+} @UseResult
+
+// `s` without the `chars` at either end; the result points into `s`.
+//
+// ```jai
+// assert(trim("  hi \t") == "hi");
+// assert(trim("--x--", "-") == "x");
+// ```
+//
+// - chars: the bytes to cut off, as a string of them: whitespace by default.
+// Sources: [@code-108, src/common/ini.jai:7], [@code-265, 2017/02.jai:5], [@code-405, jai/modules/jaison/typed.jai:400]
+trim :: (s: string, chars := DEFAULT_SPACES) -> string {
+    return trim_right(trim_left(s, chars), chars);
+} @UseResult
+
+// `_s` without the spaces, tabs and line breaks at its end. The same as [trim_right].
+//
+// ```jai
+// assert(eat_trailing_spaces("word \t\n") == "word");
+// ```
+// Sources: [@code-239, src/browser.jai:190]
+eat_trailing_spaces :: (_s: string) -> string {
+    return trim_right(_s);
+}
+
+// The part of `_s` before its first space, tab or line break, or all of it when it has none.
+//
+// ```jai
+// assert(eat_until_space("word and more") == "word");
+// assert(eat_until_space("single") == "single");
+// ```
+eat_until_space :: (_s: string) -> string {
+    return stop_at_any(_s, DEFAULT_SPACES);
+}
+
+// The part of `s` before the first byte that is in `bytes`, or all of `s` when there is none.
+//
+// ```jai
+// assert(stop_at_any("name=value", "=:") == "name");
+// ```
+// Sources: [@code-140, build.jai:127], [@code-154, tools/reflection.jai:47], [@code-45, keybinds.jai:170]
+stop_at_any :: (s: string, bytes: string) -> string {
+    i := find_index_of_any_from_left(s, bytes);
+    if i < 0 return s;
+    return slice(s, 0, i);
+}
+
+// Removes the carriage return from every `\r\n` pair in `s`, in place, and shortens `s`. A lone `\r` is
+// kept. `s` must be writable.
+//
+// ```jai
+// text := copy_string("a\r\nb\rc");
+// defer free(text);
+// normalize_line_endings(*text);
+// assert(text == "a\nb\rc");
+// ```
+// Sources: [@code-11, problems.jai:216]
+normalize_line_endings :: (s: *string) {
+    write: s64;
+
+    for read: 0..s.count - 1 {
+        if s.data[read] == #char "\r" && read + 1 < s.count && s.data[read + 1] == #char "\n" continue;
+        s.data[write] = s.data[read];
+        write += 1;
+    }
+
+    s.count = write;
+}
+
+// A copy of `s` with the carriage return removed from every `\r\n` pair. A lone `\r` is kept. The copy is
+// allocated with the context allocator and the caller frees it.
+//
+// ```jai
+// text := normalize_line_endings("one\r\ntwo");
+// defer free(text);
+// assert(text == "one\ntwo");
+// ```
+normalize_line_endings :: (s: string) -> string {
+    result := copy_string(s);
+    normalize_line_endings(*result);
+    return result;
+}
+
+// Splits `s` at the first `byte`. Returns whether it was found, the part before it and the part after it.
+//
+// When the byte is not found the result is `false`, all of `s` and an empty string. Both parts point
+// into `s`.
+//
+// ```jai
+// found, left, right := split_from_left("key=a=b", #char "=");
+// assert(found && left == "key" && right == "a=b");
+//
+// found, left, right = split_from_left("none", #char "=");
+// assert(!found && left == "none" && right == "");
+// ```
+// Sources: [@code-265, 2025/11.jai:60], [@code-140, build.jai:280], [@code-322, file/parse.jai:19]
+split_from_left :: (s: string, byte: u8) -> (found: bool, left: string, right: string) {
+    i := find_index_from_left(s, byte);
+    if i < 0 return false, s, "";
+    return true, slice(s, 0, i), slice(s, i + 1, s.count);
+}
+
+// Splits `s` at the last `byte`. Returns whether it was found, the part before it and the part after it.
+//
+// When the byte is not found the result is `false`, all of `s` and an empty string, as for
+// [split_from_left] and the string overload. Both parts point into `s`.
+//
+// ```jai
+// found, left, right := split_from_right("a.b.c", #char ".");
+// assert(found && left == "a.b" && right == "c");
+//
+// found, left, right = split_from_right("abc", #char ".");
+// assert(!found && left == "abc" && right == "");
+// ```
+// Sources: [@code-388, asset_builder.jai:447], [@code-258, parse_request.jai:83], [@code-39, src/display/uci.jai:156]
+split_from_right :: (s: string, byte: u8) -> (found: bool, left: string, right: string) {
+    i := find_index_from_right(s, byte);
+    if i < 0 return false, s, "";
+    return true, slice(s, 0, i), slice(s, i + 1, s.count);
+}
+
+// Splits `s` at the first `separator`. Returns whether it was found, the part before it and the part after it.
+//
+// When the separator is not found, or is empty, the result is `false`, all of `s` and an empty string.
+//
+// ```jai
+// found, left, right := split_from_left("a::b::c", "::");
+// assert(found && left == "a" && right == "b::c");
+// ```
+split_from_left :: (s: string, separator: string) -> (found: bool, left: string, right: string) {
+    i := find_index_from_left(s, separator);
+    if i < 0 return false, s, "";
+    return true, slice(s, 0, i), slice(s, i + separator.count, s.count);
+}
+
+// Splits `s` at the last `separator`. Returns whether it was found, the part before it and the part after it.
+//
+// When the separator is not found, or is empty, the result is `false`, all of `s` and an empty string.
+//
+// ```jai
+// found, left, right := split_from_right("a::b::c", "::");
+// assert(found && left == "a::b" && right == "c");
+// ```
+split_from_right :: (s: string, separator: string) -> (found: bool, left: string, right: string) {
+    i := find_index_from_right(s, separator);
+    if i < 0 return false, s, "";
+    return true, slice(s, 0, i), slice(s, i + separator.count, s.count);
+}
+
+// Splits `s` at the first byte that is in `bytes`. Returns whether one was found, the part before it and
+// the part after it. When none is found the result is `false`, all of `s` and an empty string.
+//
+// ```jai
+// found, left, right := split_from_left_by_any("a,b;c", ",;");
+// assert(found && left == "a" && right == "b;c");
+// ```
+// Sources: [@code-406, voronoi.jai:219], [@code-381, dom.jai:273], [@code-1, modules/Sdp.jai:63]
+split_from_left_by_any :: (s: string, bytes: string) -> (found: bool, left: string, right: string) {
+    i := find_index_of_any_from_left(s, bytes);
+    if i < 0 return false, s, "";
+    return true, slice(s, 0, i), slice(s, i + 1, s.count);
+}
+
+// Splits `s` at the last byte that is in `bytes`. Returns whether one was found, the part before it and
+// the part after it. When none is found the result is `false`, all of `s` and an empty string.
+//
+// ```jai
+// found, left, right := split_from_right_by_any("a,b;c", ",;");
+// assert(found && left == "a,b" && right == "c");
+// ```
+// Sources: [@code-29, platform_thegame.jai:2238], [@code-444, jai/modules/Sqlite3/examples/build.jai:38], [@code-111, modules/FAT16.jai:458]
+split_from_right_by_any :: (s: string, bytes: string) -> (found: bool, left: string, right: string) {
+    i := find_index_of_any_from_right(s, bytes);
+    if i < 0 return false, s, "";
+    return true, slice(s, 0, i), slice(s, i + 1, s.count);
+}
+
+// The pieces of `s` between each `separator`, as views into `s`, in a new array that the caller frees.
+//
+// A separator at either end, or two in a row, gives an empty piece, so `n` separators always give
+// `n + 1` pieces. An empty string gives one empty piece. The inverse is [join].
+//
+// ```jai
+// pieces := split("a,b,,c", #char ",");
+// defer array_free(pieces);
+// assert(pieces.count == 4 && pieces[2] == "");
+// ```
+//
+// - separator: a string, or a single byte.
+
+// The pieces of `s` between each `separator` (a string or a byte).
+//
+// ```jai
+// parts := split("a,b,c", ",");
+// assert(parts.count == 3 && parts[1] == "b");
+// ```
+//
+// Empty pieces are kept: `;a;;` split at `;` gives four pieces, and an empty string gives one
+// empty piece. The array is allocated with the context allocator and the caller frees it with
+// `array_free`; the pieces point into `s` and are not freed.
+//
+// ```jai
+// parts := split(";a;;", #char ";");
+// defer array_free(parts);
+// assert(parts.count == 4 && parts[0] == "" && parts[1] == "a" && parts[3] == "");
+// ```
+// Sources: [@code-151, native/src/render/crt_looks.jai:271], [@code-108, src/common/ini.jai:6], [@code-265, 2015/05.jai:2]
+split :: (s: string, separator: $T/ .[string, u8]) -> [] string {
+    result: [..] string;
+    rest := s;
+
+    while true {
+        found, left, right := split_from_left(rest, separator);
+        array_add(*result, left);
+        if !found break;
+        rest = right;
+    }
+
+    return result;
+} @UseResult
+
+// The strings one after another with `separator` between them, in a new string that the caller frees.
+// No strings give an empty string. The inverse is [split].
+//
+// ```jai
+// joined := join("a", "b", "c", separator = ", ");
+// defer free(joined);
+// assert(joined == "a, b, c");
+// ```
+//
+// - separator: goes between the strings.
+// - before_first: also put the separator before the first string.
+// - after_last: also put the separator after the last string.
+
+// The strings one after another, with `separator` between them.
+//
+// ```jai
+// assert(join("a", "b", "c", separator = "-") == "a-b-c");
+// ```
+// Sources: [@code-151, native/src/render/crt_looks.jai:294], [@code-108, src/compositor/config.jai:192], [@code-9, main.jai:205]
+join :: (inputs: ..string, separator := "", before_first := false, after_last := false) -> string {
+    builder: String_Builder;
+
+    defer free_buffers(*builder);
+    if inputs.count == 0 return "";
+    if before_first append(*builder, separator);
+
+    for s, i: inputs {
+        if i > 0 append(*builder, separator);
+        append(*builder, s);
+    }
+
+    if after_last append(*builder, separator);
+
+    return builder_to_string(*builder);
+} @UseResult
+
+// A copy of `s` with every non-overlapping `old` replaced by `new`, and how many were replaced.
+//
+// An empty `old` replaces nothing. Matches are found left to right, so `aa` in `aaaaa` matches
+// twice. The copy is allocated with the context allocator and the caller
+// frees it.
+//
+// ```jai
+// result, count := replace("aaaaa", "aa", "x");
+// defer free(result);
+// assert(result == "xxa" && count == 2);
+// ```
+// Sources: [@code-216, code_search.jai:766], [@code-220, reader.jai:1217], [@code-444, jai/clipboard.jai:49]
+replace :: (s: string, old: string, new: string) -> string, ocurrences: int {
+    builder: String_Builder;
+
+    defer free_buffers(*builder);
+    count: int;
+    rest := s;
+
+    while true {
+        found, left, right := split_from_left(rest, old);
+
+        append(*builder, left);
+        if !found break;
+
+        append(*builder, new);
+        count += 1;
+        rest = right;
+    }
+
+    return builder_to_string(*builder), count;
+} @UseResult
+
+#scope_module
+
+// Strings of VECTOR_MIN bytes or more are searched with the vector searches, shorter ones one byte
+// at a time: a call into the vector search costs more than scanning a word, a line or a path. The
+// vector searches are separate procedures so the short scans stay small enough to inline, where a
+// constant set like "/\\" is unrolled.
+VECTOR_MIN :: 64;
+
+// The last `byte`, one byte at a time. The path helpers use it: a file name or an extension is
+// within a few bytes of the end, however long the path.
+scan_last :: inline (s: string, byte: u8) -> s64 #no_abc {
+    i := s.count;
+    while i > 0 {
+        i -= 1;
+        if s[i] == byte return i;
+    }
+
+    return -1;
+}
+
+scan_last_any :: inline (s: string, bytes: string) -> s64 #no_abc {
+    i := s.count;
+    while i > 0 {
+        i -= 1;
+        if is_any(s[i], bytes) return i;
+    }
+
+    return -1;
+}
+
+// Searches for a substring compare at each offset for the first SUBSTRING_PROBE bytes, which is
+// where most are found; beyond that, preparing the needle for the vector search pays for itself.
+SUBSTRING_PROBE :: 64;
+SUBSTRING_VECTOR_MIN :: 256;
+
+#scope_file
+Search :: #import "Extensions/Byte_Search";
+
+vector_find :: no_inline (s: string, byte: u8, start: s64) -> s64 {
+    return Search.find(s, byte, start);
+}
+
+vector_find_last :: no_inline (s: string, byte: u8) -> s64 {
+    return Search.find_last(s, byte);
+}
+
+// Any number of bytes: up to three have a vector search, more are checked one by one.
+vector_find_any :: no_inline (s: string, bytes: string, start: s64) -> s64 {
+    if bytes.count <= 3 return Search.find_any(s, cast([] u8) bytes, start);
+
+    for i: max(start, 0)..s.count - 1 if is_any(s[i], bytes) return i;
+
+    return -1;
+}
+
+vector_find_last_any :: no_inline (s: string, bytes: string) -> s64 {
+    if bytes.count <= 3 return Search.find_last_any(s, cast([] u8) bytes);
+
+    i := s.count;
+    while i > 0 {
+        i -= 1;
+        if is_any(s[i], bytes) return i;
+    }
+
+    return -1;
+}
+
+vector_find_substring :: no_inline (s: string, substring: string, start: s64) -> s64 {
+    return Search.find(s, substring, start);
+}
+
+vector_find_last_substring :: no_inline (s: string, substring: string) -> s64 {
+    return Search.find_last(s, substring);
+}

@@ -3,7 +3,7 @@ import unittest
 import stdlib_fuzz as sf
 class SignatureTests(unittest.TestCase):
     def test_runtime_error_keeps_file_line_and_message(self):
-        err = 'x/stdlib/internal/string/bytes.jai:6:5: error: runtime error: assertion failed: `a` is false\n  code\n'
+        err = 'x/stdlib/String/bytes.jai:6:5: error: runtime error: assertion failed: `a` is false\n  code\n'
         self.assertEqual(sf.signature_of(1, err), 'bytes.jai:6:5: runtime error: assertion failed: `a` is false')
 
     def test_large_numbers_are_normalised(self):

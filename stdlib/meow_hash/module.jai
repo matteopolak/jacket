@@ -4,7 +4,7 @@
 // in pieces. The result lives in a vector register: read it with [MeowU64From] or [MeowU32From]. Only x64
 // CPUs with AES-NI have it.
 
-#load "../internal/hash/meow/data.jai";
-#load "../internal/hash/meow/registers.jai";
-#load "../internal/hash/meow/finalize.jai";
-#load "../internal/hash/meow/stream.jai";
+#load "data.jai";
+#load "registers.jai";
+#load "finalize.jai";
+#load "stream.jai";
