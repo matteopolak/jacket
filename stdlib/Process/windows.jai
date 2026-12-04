@@ -36,7 +36,7 @@ init_named_pipe_pair :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, 
 // finished, result := get_process_result(*process, 5000);
 // assert(finished && result.type == .EXITED && result.exit_code == 0);
 // ```
-// Sources: [@danieltan1517/orange-xiangqi, build.jai:216], [@cooldove/jl, src/main.jai:428], [@breush/sloubi-chess, src/display/uci.jai:69]
+// Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:11:26], [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:44:23], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:57:49]
 create_process :: (process: *Process, args: ..string, working_directory := "", capture_and_return_output := false, arg_quoting := Process_Argument_Quoting.QUOTE_IF_NEEDED, kill_process_if_parent_exits := true) -> success: bool {
     return native_launch(process, args, working_directory, capture_and_return_output, kill_process_if_parent_exits, arg_quoting != .NEVER_QUOTE);
 }
@@ -67,6 +67,7 @@ deinit :: (process: *Process) {
 // deinit(*process.input);
 // assert(process.input.eof);
 // ```
+// Sources: [@ctzcs/jailibsample, src/tween_preview/reload.jai:44], [@rubenbala/uppies, src/platform/platform_linux.jai:514], [@nick-celestin-zizic/joogle, codex_view/src/draw_metrics.jai:562]
 deinit :: (pipe: *Process.Pipe) {
     native_destroy_pipe(pipe);
 }
@@ -81,7 +82,7 @@ deinit :: (pipe: *Process.Pipe) {
 // ok, written := write_to_process(*process, .[]);
 // assert(ok && written == 0);
 // ```
-// Sources: [@danieltan1517/orange-xiangqi, build.jai:203], [@breush/sloubi-chess, src/display/uci.jai:288], [@cyanmargh/raylib-jai-universal, examples/video_builder.jai:52]
+// Sources: [@breush/sloubi-chess, src/display/uci.jai:288], [@danieltan1517/orange-xiangqi, build.jai:203], [@cyanmargh/raylib-jai-universal, examples/video_builder.jai:52]
 write_to_process :: (process: *Process, data: [] u8) -> success: bool, bytes_written: int {
     return native_write_input(process, data);
 }
@@ -102,7 +103,7 @@ write_to_process :: (process: *Process, data: [] u8) -> success: bool, bytes_wri
 // ok, out_count, _ := read_from_process(*process, output, errors, 5000);
 // assert(ok && out_count > 0);
 // ```
-// Sources: [@danieltan1517/orange-xiangqi, build.jai:189], [@gufnz/jaimodules-jai_parser, examples/service_foundations_test.jai:478], [@breush/sloubi-chess, src/display/uci.jai:216]
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 2:35:22], [@jblow-stream-2022-11-01-delivering-value-people, 0:51:30], [@gufnz/jaimodules-jai_parser, examples/service_foundations_test.jai:478]
 read_from_process :: (process: *Process, output_buffer: [] u8, error_buffer: [] u8, timeout_ms := -1) -> success: bool, output_bytes: int, error_bytes: int {
     return native_read_pair(process, output_buffer, error_buffer, timeout_ms);
 }
@@ -118,7 +119,7 @@ read_from_process :: (process: *Process, output_buffer: [] u8, error_buffer: [] 
 // ok, result := get_process_result(*process, 5000);
 // assert(ok && result.type == .EXITED);
 // ```
-// Sources: [@danieltan1517/orange-xiangqi, build.jai:226], [@electro593/just-an-idea, server/src/lsp.jai:210], [@kevinw/jai-gpu, build.jai:161]
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:46:28], [@electro593/just-an-idea, server/src/lsp.jai:210], [@kevinw/jai-gpu, build.jai:161]
 kill_process :: (process: *Process) -> bool {
     return native_terminate(process);
 }
@@ -134,7 +135,7 @@ kill_process :: (process: *Process) -> bool {
 // ok, result := get_process_result(*process, 5000);
 // assert(ok && result.type == .EXITED && result.exit_code == 2);
 // ```
-// Sources: [@cooldove/jl, src/main.jai:433], [@cyanmargh/raylib-jai-universal, examples/video_builder.jai:47], [@cyanmargh/jaigl, video_builder.jai:57]
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:46:20], [@cooldove/jl, src/main.jai:433], [@cyanmargh/raylib-jai-universal, examples/video_builder.jai:47]
 get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Process_Result {
     if !process.info.hProcess return true, .{};
 
@@ -159,7 +160,7 @@ get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Pr
 // ok, count := read_pipe(*process.output, buffer);
 // assert(ok && count > 0);
 // ```
-// Sources: [@rluba/cluster, cluster.jai:299], [@n00bmind/dumpty, src/app.jai:1766], [@52gearsent-svg/focus, src/build_system_unix.jai:42]
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 1:48:29], [@jblow-stream-2022-11-01-delivering-value-people, 0:07:15], [@rluba/cluster, cluster.jai:299]
 read_pipe :: (pipe: *Process.Pipe, buffer: [] u8) -> success: bool, bytes_read: int {
     return native_read_pipe(pipe, buffer);
 }

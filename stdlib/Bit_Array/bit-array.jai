@@ -24,7 +24,7 @@
 // assert(set == 1);
 // deinit(*bits);
 // ```
-// Sources: [@mimhufford/adventofcode, 2021/16.jai:3], [@rluba/uniform, program.jai:503], [@clorl/chai-8, main.jai:106]
+// Sources: [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 2:12:08], [@reddit-2026-03-27-does-jai-have-anything-like-bit-ocqdrpa], [@mimhufford/adventofcode, 2021/16.jai:3]
 Bit_Array :: struct {
     slots: [] s64;
     count: int;
@@ -63,7 +63,7 @@ init_bit_array :: (array: *Bit_Array, count: int) {
 // assert(bits.count == 200 && !bits[199]);
 // deinit(*bits);
 // ```
-// Sources: [@mimhufford/adventofcode, 2015/18.jai:3], [@tracemyers/ack, mesh/convex.jai:27], [@dbechrd/jai-yojimbo, tests/yojimbo_tests.jai:475]
+// Sources: [@mimhufford/adventofcode, 2015/18.jai:3], [@tracemyers/ack, mesh/convex.jai:27], [@exercism/jai, exercises/practice/sieve/.meta/example.jai:4]
 make_bit_array :: (count: int) -> Bit_Array {
     result: Bit_Array;
     init_bit_array(*result, count);
@@ -77,6 +77,7 @@ make_bit_array :: (count: int) -> Bit_Array {
 // deinit(*bits);
 // assert(bits.count == 0);
 // ```
+// Sources: [@jblow-stream-2025-02-07-drilling-holes-ocean, 1:14:13], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:22:53]
 deinit :: (using array: *Bit_Array) {
     if slots.data allocator.proc(.FREE, 0, slots.count * 8, slots.data, allocator.data);
     slots.data = null;
@@ -138,7 +139,7 @@ toggle_bit :: (using array: *Bit_Array, i: int) {
 // assert(!bits[1]);
 // deinit(*bits);
 // ```
-// Sources: [@clorl/chai-8, main.jai:308], [@mintoya/open-jai, utils/stress.jai:13928]
+// Sources: [@mintoya/open-jai, utils/stress.jai:13928], [@clorl/chai-8, main.jai:308]
 set_bit_to :: (using array: *Bit_Array, i: int, value: bool) {
     if value set_bit(array, i);
     else clear_bit(array, i);
@@ -166,6 +167,7 @@ clear_all_bits :: (using array: *Bit_Array) {
 // for bits assert(it);
 // deinit(*bits);
 // ```
+// Sources: [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:55:14], [@exercism/jai, exercises/practice/sieve/.meta/example.jai:5]
 set_all_bits :: (using array: *Bit_Array) {
     memset(slots.data, 255, slots.count * 8);
 }
@@ -179,6 +181,7 @@ set_all_bits :: (using array: *Bit_Array) {
 // assert(!bits[0] && bits[1] && bits[2]);
 // deinit(*bits);
 // ```
+// Sources: [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 2:44:00], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:10:08]
 toggle_all_bits :: (using array: *Bit_Array) {
     for *word: slots word.* = ~word.*;
 }
@@ -194,6 +197,7 @@ toggle_all_bits :: (using array: *Bit_Array) {
 //
 // Pointer and reverse loops (`for *`, `for <`) are not supported and fail an assert. See `only_set` and `only_unset` to
 // skip the others.
+// Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 0:09:45], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 4:41:16], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:11:17]
 for_expansion :: (array: *Bit_Array, body: Code, flags: For_Flags) #expand {
     assert(flags == 0);
 
@@ -217,6 +221,7 @@ for_expansion :: (array: *Bit_Array, body: Code, flags: For_Flags) #expand {
 // array_free(positions);
 // deinit(*bits);
 // ```
+// Sources: [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 4:41:16], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:11:17], [@jblow-stream-value, 2:22:13]
 only_set :: #bake_arguments only_set_or_unset(target_value = true);
 // Like `only_set`, but visits the cleared bits.
 //
@@ -228,6 +233,7 @@ only_set :: #bake_arguments only_set_or_unset(target_value = true);
 // assert(cleared == 3);
 // deinit(*bits);
 // ```
+// Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 0:09:45], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:11:45]
 only_unset :: #bake_arguments only_set_or_unset(target_value = false);
 
 // Returns bit `i`. Fails an assert when `i` is out of range.

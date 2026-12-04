@@ -4,6 +4,7 @@
 // major, minor := gl_parse_version("GL_VERSION_4_5");
 // assert(major == 4 && minor == 5);
 // ```
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:13:21], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:55:33], [@jblow-stream-2023-07-12-treemap-viewer-part-3, 4:03:52]
 gl_parse_version :: (version: string) -> major: s32, minor: s32 {
     text := Native_Memory.terminated_copy(version);
 
@@ -20,6 +21,7 @@ gl_parse_version :: (version: string) -> major: s32, minor: s32 {
 // major, minor := gl_get_version();
 // if major < 3 print("OpenGL 3 is required\n");
 // ```
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:13:21], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:48:53]
 gl_get_version :: () -> major: s32, minor: s32 {
     return binding_query_version(*gl);
 }
@@ -29,12 +31,14 @@ gl_get_version :: () -> major: s32, minor: s32 {
 // ```jai,no_run
 // if gl_supports_extension("GL_ARB_debug_output") gl_enable_debug_output();
 // ```
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:13:21], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:48:53], [@jblow-2023-05-15-treemap-viewer-part-3, 4:43:28]
 gl_supports_extension :: (ext: string) -> bool {
     major := gl_get_version();
     return binding_supports_extension(*gl, ext, major);
 }
 
 // Looks a GL function up by name and returns its address, or null if the context has none.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:48:53]
 GetProcAddressFunction :: #type (proc: *u8) -> *void #c_call;
 
 // Fills `procs` with the context's function pointers. `gl_create_context` calls it for you; call it
@@ -95,6 +99,7 @@ gl_load :: (procs: *GL_Procedures, GetProcAddress: GetProcAddressFunction = null
 
 // Sets the source of `shader` to `source`. The length is passed, so the text needs no terminating zero.
 // Aborts if `source` is 2 GiB or longer.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:59:54]
 _glShaderSource :: (shader: GLuint, source: string) {
     if source.count > 0x7fff_ffff binding_abort();
     data := source.data;
@@ -104,6 +109,7 @@ _glShaderSource :: (shader: GLuint, source: string) {
 
 // Sets the source of `shader` to the pieces in `sources`, joined in order. Aborts on more than 2^32 - 1
 // pieces or a piece of 2 GiB or longer.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:59:54]
 _glShaderSource :: (shader: GLuint, sources: [] string) {
     if sources.count > 0xffff_ffff binding_abort();
 
@@ -137,6 +143,7 @@ _glBindAttribLocation :: inline (program: u32, index: u32, $$name: string) {
 }
 
 // Returns the location of the vertex attribute `name` in `program`, or -1 if there is none.
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 4:11:08]
 _glGetAttribLocation :: (program: GLuint, $$name: string) -> GLint {
     text := Native_Memory.terminated_copy(name);
     defer Native_Memory.release(text);
@@ -149,6 +156,7 @@ _glGetAttribLocation :: (program: GLuint, $$name: string) -> GLint {
 // texture: GLuint;
 // gl_label_object(GL_TEXTURE, texture, "player sprite");
 // ```
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:42:24]
 gl_label_object :: (identifier: GLenum, name: GLuint, label: string) {
     if label.count > 0x7fff_ffff binding_abort();
     gl.glObjectLabel(identifier, name, cast(GLsizei) label.count, label.data);
@@ -163,6 +171,7 @@ _glGetActiveAttrib :: (program: GLuint, index: GLuint, bufSize: GLsizei,
 }
 
 // Reads the name, size and type of active uniform `index` of `program`, like [_glGetActiveAttrib].
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:37:53]
 _glGetActiveUniform :: (program: GLuint, index: GLuint, bufSize: GLsizei,
                        length: *GLsizei, size: *GLint, type: *GLenum, $$name: string) {
     if bufSize > name.count binding_abort();
@@ -171,6 +180,7 @@ _glGetActiveUniform :: (program: GLuint, index: GLuint, bufSize: GLsizei,
 
 // Prints the info log of `shader`, labelled with `name`, to standard output. Prints nothing when the log
 // is empty.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:14:16], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:42:19]
 DumpShaderInfoLog :: (shader: GLuint, name: string) {
     capacity: GLint;
 
@@ -189,6 +199,7 @@ DumpShaderInfoLog :: (shader: GLuint, name: string) {
 
 // Prints the info log of `program`, labelled with `name`, to standard output. Prints nothing when the log
 // is empty.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:14:16]
 DumpProgramInfoLog :: (program: GLuint, name: string) {
     capacity: GLint;
 
@@ -207,6 +218,7 @@ DumpProgramInfoLog :: (program: GLuint, name: string) {
 
 #if DUMP_GL_ERRORS {
     // Prints every pending GL error with `tag` and the caller's location, and returns whether there was any.
+    // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:16:20], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:20:40], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:34]
     DumpGLErrors :: (tag: string, loc := #caller_location) -> bool {
         had_error := false;
 
@@ -224,6 +236,7 @@ DumpProgramInfoLog :: (program: GLuint, name: string) {
     }
 } else {
     // Returns false. `DUMP_GL_ERRORS` is off, so errors are not read.
+    // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:16:20], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:20:40], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:34]
     DumpGLErrors :: inline (#discard tag: string, #discard loc := #caller_location) -> bool {
         return false;
     }
@@ -232,6 +245,7 @@ DumpProgramInfoLog :: (program: GLuint, name: string) {
 #if OS == .MACOS {
     // Makes an NSOpenGL context with no view attached and returns it with the MSAA sample count it got,
     // or null when it can't be made.
+    // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:16:14], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:10:49], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:17:12]
     nsgl_create_context :: (major_version: s32 = 0, minor_version: s32 = 0,
                            compatibility := false, debug := false,
                            wanted_msaa: s32 = DEFAULT_MSAA) -> *NSOpenGLContext, chosen_msaa: s32 {
@@ -241,6 +255,7 @@ DumpProgramInfoLog :: (program: GLuint, name: string) {
 
     // Makes an NSOpenGL context and attaches it to the content view of `win`. Returns null when `win` or its
     // view is missing or the context can't be made. Doesn't make it current.
+    // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:16:14], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:10:49], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:17:12]
     nsgl_create_context :: (win: *NSWindow, major_version: s32 = 0, minor_version: s32 = 0,
                            compatibility := false, debug := false) -> *NSOpenGLContext {
         if !win {
@@ -261,6 +276,7 @@ DumpProgramInfoLog :: (program: GLuint, name: string) {
     }
 
     // Returns the address of the GL function `name`, or null if it isn't found.
+    // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:14:13], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:48:10], [@jblow-stream-2023-07-12-treemap-viewer-part-3, 4:47:32]
     nsgl_get_proc_address :: (name: string) -> *void {
         text := Native_Memory.terminated_copy(name);
         defer Native_Memory.release(text);
@@ -274,6 +290,7 @@ DumpProgramInfoLog :: (program: GLuint, name: string) {
 // ```jai,no_run
 // gl_enable_debug_output(break_on_error = true);
 // ```
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:16:20], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:20:22], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:17:16]
 gl_enable_debug_output :: (break_on_error: bool = false) {
     Set :: #type (callback: GLDEBUGPROC, user_data: *void) #c_call;
     install: Set;
@@ -303,6 +320,7 @@ gl_enable_debug_output :: (break_on_error: bool = false) {
 // window := create_window(800, 600, "gl");
 // gl_create_context(window, 3, 3);
 // ```
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:16:46], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:10:49], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:17:12]
 gl_create_context :: (win: $Window, major_version: s32 = 0, minor_version: s32 = 0,
                       compatibility := false, debug := false, wanted_msaa: s32 = DEFAULT_MSAA) {
     #if OS == .WINDOWS {
@@ -354,6 +372,7 @@ gl_create_context :: (win: $Window, major_version: s32 = 0, minor_version: s32 =
     // Makes a WGL context for `hwnd`, sharing objects with `share` when given, and returns it with the
     // window's device context and the MSAA sample count it got, or null when it can't be made. Doesn't make
     // it current.
+    // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:16:14], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:10:49], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:17:12]
     wgl_create_context :: (hwnd: HWND, share: HGLRC = null, major_version: s32 = 0, minor_version: s32 = 0,
                           compatibility := false, debug := false, wanted_msaa: s32 = DEFAULT_MSAA) -> HGLRC, HDC, chosen_msaa: s32 {
         return NativeWGL.create(hwnd, share, major_version, minor_version, compatibility, debug, wanted_msaa);
@@ -364,6 +383,7 @@ gl_create_context :: (win: $Window, major_version: s32 = 0, minor_version: s32 =
     // Makes a GLX context for `window` on the global X display and returns it with its framebuffer config
     // and the MSAA sample count it got, or null when it can't be made (GLX older than 1.3 included).
     // Doesn't make it current.
+    // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:14:02], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:42:09]
     glx_create_context :: (window: Window_Type, major_version: s32 = 0, minor_version: s32 = 0,
                           compatibility := false, debug := false) -> GLXContext, GLXFBConfig, chosen_msaa: s32 {
         display := X.x_connection.display;

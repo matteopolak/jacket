@@ -15,7 +15,7 @@
 // _, _, status = character_utf8_to_utf32(stray.data, 1, true);
 // assert(status == .SOURCE_ILLEGAL);
 // ```
-// Sources: [@stuart-mouse/imjson, module.jai:435], [@stuart-mouse/jai-utils, scanner.jai:106], [@stuart-mouse/jai-notebook, scanner.jai:108]
+// Sources: [@stuart-mouse/jai-utils, scanner.jai:106], [@stuart-mouse/jai-notebook, scanner.jai:108], [@stuart-mouse/imjson, module.jai:435]
 Unicode_Result :: enum {
     CONVERSION_OK;
     SOURCE_EXHAUSTED;
@@ -84,7 +84,7 @@ trailingBytesForUTF8 :: #run trailing_table();
 // code, size, status = character_utf8_to_utf32(cut.data, cut.count);
 // assert(status == .SOURCE_ILLEGAL && size == 2);
 // ```
-// Sources: [@stuart-mouse/imjson, module.jai:434], [@lunatoid/rematch, modules/Rematch/compile.jai:125], [@gufnz/jaimodules-jai_parser, lexer.jai:2196]
+// Sources: [@gufnz/jaimodules-jai_parser, lexer.jai:2196], [@stuart-mouse/imjson, module.jai:434], [@lunatoid/rematch, modules/Rematch/compile.jai:125]
 character_utf8_to_utf32 :: (s: *u8, source_length: s64, $strict := false) -> u32, s64, Unicode_Result #no_aoc {
     if source_length <= 0 return UNI_REPLACEMENT_CHAR, 0, .SOURCE_EXHAUSTED;
 
@@ -170,7 +170,7 @@ unicode_next_character :: (s: *u8) -> *u8 {
 // character_utf32_to_utf8(0x20ac, *encoded);
 // assert(encoded == "\xe2\x82\xac");
 // ```
-// Sources: [@gmoshkin/dotfiles, jai/braille.jai:21], [@sjorsdonkers/toml-jai, src/parser.jai:241], [@drshapeless/json-parser, lexer.jai:240]
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2023-01-31-compilermans, 2:41:37], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
 character_utf32_to_utf8 :: (ch: u32, preallocated_string: *string) {
     value := ch;
     data := preallocated_string.data;
@@ -214,6 +214,7 @@ character_utf32_to_utf8 :: (ch: u32, preallocated_string: *string) {
 // defer free(encoded);
 // assert(encoded.count == 4 && encoded == "\xf0\x9f\x99\x82");
 // ```
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2023-01-31-compilermans, 2:41:37], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
 character_utf32_to_utf8 :: (ch: u32) -> string {
     result := alloc_string(4);
     character_utf32_to_utf8(ch, *result);

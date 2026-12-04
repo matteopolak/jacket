@@ -36,7 +36,7 @@ CAPS_VERSION_STRING :: "modules/Flat_Pool";
 // reset(*pool);
 // assert(get(*pool, size_of(int)) == first); // the same memory comes back
 // ```
-// Sources: [@dinkelspiel/lavender, src/compositor/config.jai:239], [@segcore/jai-protobuf, examples/04-memory-allocation.jai:77], [@superjustin5000/tools_jai, asset_builder.jai:1229]
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:52:51], [@dinkelspiel/lavender, src/compositor/config.jai:239], [@segcore/jai-protobuf, examples/04-memory-allocation.jai:77]
 Flat_Pool :: struct {
     alignment: s32 = 8;
     current_point: *u8;
@@ -55,7 +55,7 @@ Flat_Pool :: struct {
     // defer fini(*pool);
     // assert(get(*pool, 16) != null);
     // ```
-    // Sources: [@lmariscal/jai_ply, ply.jai:450], [@awayofmusic/awayofmusic, thegame_shared_library.jai:4430], [@franciscozacarias/jai_lexer, module.jai:154]
+    // Sources: [@awayofmusic/awayofmusic, thegame_shared_library.jai:4430], [@franciscozacarias/jai_lexer, module.jai:154], [@lmariscal/jai_ply, ply.jai:450]
     init :: (using pool: *Flat_Pool, reserve := DEFAULT_VIRTUAL_MEMORY_RESERVE) {
         assert(memory_base == null, "flat pool must be finalized before initialization");
         assert(reserve > 0, "flat-pool reservation must be positive");
@@ -138,7 +138,7 @@ Flat_Pool :: struct {
     // reset(*pool);
     // assert(get(*pool, 32) == first);
     // ```
-    // Sources: [@segcore/jai-protobuf, examples/04-memory-allocation.jai:90], [@irvingwash/mechjet, modules/GLTF/src/gltf_converter.jai:32], [@irvingwash/jai_gltf, src/gltf_converter.jai:32]
+    // Sources: [@chimeces-2026-09-17-learning-from-jonathan-blows-flat-pool, 0:17:21], [@irvingwash/mechjet, modules/GLTF/src/gltf_converter.jai:32], [@segcore/jai-protobuf, examples/04-memory-allocation.jai:90]
     reset :: (using pool: *Flat_Pool, overwrite_memory := false) {
         if !memory_base return;
 
@@ -150,7 +150,7 @@ Flat_Pool :: struct {
     } @ResetsElements
 
     // Gives the pool's whole address range back to the system.
-    // Sources: [@lmariscal/jai_ply, ply.jai:618], [@davidcolson/photon, source/command_system.jai:274], [@davidcolson/ui, ui.jai:976]
+    // Sources: [@davidcolson/photon, source/command_system.jai:274], [@davidcolson/ui, ui.jai:976], [@lmariscal/jai_ply, ply.jai:618]
     fini :: (using pool: *Flat_Pool) {
         if !memory_base return;
 

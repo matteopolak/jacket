@@ -15,9 +15,11 @@ state_table: Table(u64, *Active_Widget);
 
 #if OS == .WINDOWS {
     // The mouse cursors of the Windows build, by cursor kind.
+    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:53:07], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:51:04]
     pointers: [NUM_POINTERS] Windows.HCURSOR;
 } else {
     // The mouse cursors of the macOS build, by cursor kind.
+    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:53:07], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:51:04]
     pointers: [NUM_POINTERS] *NSCursor;
 }
 
@@ -27,12 +29,13 @@ THEME_COUNT :: 7;
 // A procedure that makes an `Overall_Theme`.
 Theme_Proc :: #type () -> Overall_Theme;
 // The procedures that make the default themes.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:46], [@loochio/jeng1, source/editor.jai:19], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:339]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:591], [@qiekn/enigmash, src/editor/editor_ui.jai:46], [@loochio/jeng1, source/editor.jai:19]
 default_theme_procs: [THEME_COUNT] Theme_Proc = .[theme_default, theme_grayscale, theme_bentonite, theme_nimbus, theme_blood, theme_freddie, theme_contrast];
 
 // Sets the corner radius, in pixels, used by shapes whose roundedness type is `.ABSOLUTE_FROM_GLOBAL`.
 //
 // The radius is still limited to half of the shorter side of the rectangle being drawn.
+// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 2:55:14], [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 0:29:13], [@jblow-stream-2022-03-13-ui-situation, 1:39:17]
 set_global_rounding_radius_in_pixels :: (value: float) {
     rounding_pixels = value;
 }
@@ -47,6 +50,7 @@ set_global_frame_thickness_in_pixels :: (value: float) {
 
 // Sets the divider thickness, in pixels, used by [slidable_region] themes whose divider thickness type is
 // `.ABSOLUTE_FROM_GLOBAL`.
+// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 2:55:14], [@jblow-2023-05-15-treemap-viewer-part-4, 2:55:14]
 set_global_divider_thickness_in_pixels :: (value: float) {
     divider_pixels = value;
 }
@@ -55,11 +59,13 @@ set_global_divider_thickness_in_pixels :: (value: float) {
 // initial position type is `.ABSOLUTE_FROM_GLOBAL`.
 //
 // Only read when the region's state is first created.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:53:42], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:53:42]
 set_global_initial_divider_position_in_pixels :: (value: float) {
     divider_initial_pixels = value;
 }
 
 // Sets the nub width, in pixels, used by [slider] themes whose nub thickness type is `.ABSOLUTE_FROM_GLOBAL`.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:53:42], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:53:42]
 set_global_slider_nub_thickness_in_pixels :: (value: float) {
     nub_pixels = value;
 }
@@ -68,7 +74,7 @@ set_global_slider_nub_thickness_in_pixels :: (value: float) {
 //
 // Widgets read their sub-theme (button, checkbox, slider and so on) from this copy at call time, so a change
 // applies from the next widget call.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:47], [@loochio/jeng1, source/editor.jai:21], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:346]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:600], [@katajisto/trueno, src/ui/ui.jai:357], [@valignatev/hitboxer, main.jai:857]
 set_default_theme :: (theme: Overall_Theme) {
     default_overall_theme = theme;
 }
@@ -80,7 +86,7 @@ set_default_theme :: (theme: Overall_Theme) {
 //   the default `Type_Indicator`; otherwise `draw_procs` is left as it was.
 //
 // Call once before the first [ui_per_frame_update].
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:75], [@qiekn/enigmash, src/main.jai:96], [@loochio/jeng1, source/editor.jai:14]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:544], [@arjenwitteveen/jai-midi, examples/keys.jai:75], [@qiekn/enigmash, src/main.jai:96]
 ui_init :: (default_font := "", procs: *Draw_Procs = null) {
     if procs != null draw_procs = procs.*;
     else {
@@ -106,6 +112,7 @@ ui_get_button_state :: (key: Key_Code) -> Key_Current_State {
 // Clears the per-frame key edges (`.START` and `.END`) and the recorded wheel movement, keeping `.DOWN`.
 //
 // Called by [ui_per_frame_update]; call it directly only when driving the frame yourself.
+// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 2:54:11], [@jblow-2023-05-15-treemap-viewer-part-4, 2:54:11]
 windows_per_frame_update :: () {
     for *s: button_states s.* &= .DOWN;
     wheel_records.count = 0;
@@ -119,6 +126,7 @@ windows_per_frame_update :: () {
 // the y axis flipped unless built with `LEFT_HANDED`; without that callback the mouse is treated as invalid
 // and widgets see no hover. Returns `background_occluded`, which is true when the mouse is over a widget that
 // blocks input (see [occluder_start]), and `is_active`, which is true while any widget is active.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:52:13], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:53:11], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:53:11]
 switch_window :: (window: Window_Type, _render_target_width: s32, _render_target_height: s32) -> (background_occluded: bool, is_active: bool) {
     current_window = window;
     render_width = _render_target_width;
@@ -142,7 +150,7 @@ switch_window :: (window: Window_Type, _render_target_width: s32, _render_target
 // `_current_time` (in seconds; never negative), clears the tooltip and the click-consumed flag, and drops
 // widgets that were not called during the previous frame, running their deactivate callbacks. To draw into
 // more than one window in a frame, call [switch_window] for each additional window.
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:143], [@qiekn/enigmash, src/editor/editor.jai:1046], [@loochio/jeng1, source/editor.jai:45]
+// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 0:40:49], [@konnortimmons1297/code_searcher, code_search.jai:589], [@arjenwitteveen/jai-midi, examples/keys.jai:143]
 ui_per_frame_update :: (window: Window_Type, _render_target_width: s32, _render_target_height: s32, _current_time: float64) -> (background_occluded: bool, is_active: bool) {
     frame_number += 1;
     dt = cast(float) max(_current_time - current_time, 0.0);
@@ -166,7 +174,7 @@ ui_per_frame_update :: (window: Window_Type, _render_target_width: s32, _render_
 // - widget_if_querying_outside_of_render_time: the widget asking, so that its own occluder does not hide it.
 //   Pass null while drawing; the widget being drawn is used.
 // - ignore: [Status_Flags_Ignore] bits to skip the scissor check or the left click.
-// Sources: [@bit69tream/nbtex, gui.jai:535], [@valignatev/hitboxer, ui.jai:422], [@segcore/jai-protobuf, tools/protobuf-explorer.jai:315]
+// Sources: [@valignatev/hitboxer, ui.jai:422], [@segcore/jai-protobuf, tools/protobuf-explorer.jai:315], [@bit69tream/nbtex, gui.jai:535]
 get_status_flags :: (r: Rect, widget_if_querying_outside_of_render_time: *Active_Widget = null, ignore := Status_Flags_Ignore.NOTHING) -> Status_Flags {
     result: Status_Flags;
     if !mouse_valid || !is_inside(mouse_position.x, mouse_position.y, r) return result;
@@ -185,6 +193,7 @@ get_status_flags :: (r: Rect, widget_if_querying_outside_of_render_time: *Active
 }
 
 // Returns true if the pointer is over `rect` and not hidden behind an occluder or outside the scissor.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:56:50], [@jblow-stream-2022-03-13-ui-situation, 3:20:58], [@jblow-stream-2022-03-12-ui-situation, 3:01:41]
 has_focus :: (rect: Rect) -> bool {
     return (get_status_flags(rect) & .FOCUS) != 0;
 }
@@ -194,7 +203,7 @@ has_focus :: (rect: Rect) -> bool {
 // Call it for every input event. Events for a window other than the current one are ignored. Records key and
 // mouse button transitions and wheel notches, treats touches as the left mouse button at the touch position,
 // and forwards the event to the active widgets of that window.
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:99], [@qiekn/enigmash, src/main.jai:130], [@loochio/jeng1, source/editor.jai:38]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:584], [@arjenwitteveen/jai-midi, examples/keys.jai:99], [@qiekn/enigmash, src/main.jai:130]
 getrect_handle_event :: (event: Event) {
     if event.window != current_window return;
 
@@ -278,7 +287,7 @@ active_widget_remove :: (widget: *Active_Widget) {
 // Deactivates every active widget except `except`, running each widget's deactivate callback.
 //
 // Use it to close popups and end drags, for example when the user clicks elsewhere.
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:102], [@qiekn/enigmash, src/editor/editor.jai:664], [@dlandahl/theos-2, tools/tracer/tracer.jai:211]
+// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:102], [@valignatev/hitboxer, ui.jai:706], [@qiekn/enigmash, src/editor/editor.jai:664]
 active_widget_deactivate_all :: (except: *Active_Widget = null) {
     snapshot := array_copy(active_widgets);
 
@@ -447,6 +456,7 @@ get_active_tooltip :: () -> Tooltip {
 // Uses the `set_pointer_image` callback in `draw_procs` when there is one; otherwise sets the platform's
 // native cursor, creating the native cursors on first use. If the native cursor can't be created or set, prints
 // the reason to standard error and traps.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:41:01], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:41:01], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:51:09]
 getrect_set_pointer_image :: (image: Pointer_Image, widget: *Active_Widget) {
     if draw_procs.set_pointer_image != null {
         draw_procs.set_pointer_image(image, widget);
@@ -466,6 +476,7 @@ getrect_set_pointer_image :: (image: Pointer_Image, widget: *Active_Widget) {
 //
 // Called automatically on first use. If the cursors can't be created, prints the reason to standard error and
 // traps.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:41:01], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:41:01], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:51:04]
 init_pointers :: () {
     if native_pointers_initialized {
         Native_Cursors.destroy(native_pointer_ownership);
@@ -489,6 +500,7 @@ init_pointers :: () {
 //
 // Returns null if loading fails. The texture stays in the library's cache and is shared by later requests for
 // the same bytes. Asserts if `draw_procs.texture_load_from_memory` is not set.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:50:12], [@jblow-stream-2022-03-13-ui-situation, 0:40:00], [@jblow-stream-2021-08-26-juicing-2, 3:47:17]
 require_texture :: (data: string, loc := #caller_location) -> *Texture {
     assert(draw_procs.texture_load_from_memory != null, "texture loader callback required");
     for item: texture_cache if item.data == data return item.texture;

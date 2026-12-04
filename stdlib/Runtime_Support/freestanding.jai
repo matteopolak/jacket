@@ -4,25 +4,27 @@
 // failure writes its reason to the console and halts.
 
 // Passes `s` to the console hook, or drops it when there is none.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:10], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:02:31], [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 1:44:36]
 write_string_unsynchronized :: (s: string, to_standard_error := false) #no_context {
     if Hooks.console_hook Hooks.console_hook(s, to_standard_error);
 }
 
 // Passes `s` to the console hook, or drops it when there is none. There are no threads, so
 // there is no lock to take.
-// Sources: [@frading/jai-2-029-nan-handling, repro_full.jai:74], [@nulldonut/mewip, main.jai:14], [@gmoshkin/dotfiles, jai/clipboard.jai:53]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:25:11], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:23], [@jblow-stream-2021-03-21-compiler-attacc-bacc-end-2, 0:50:00]
 write_string :: (s: string, to_standard_error := false) #no_context #compiler {
     write_string_unsynchronized(s, to_standard_error);
 }
 
 // Writes each string as [write_string] does.
-// Sources: [@rluba/stubborn, module.jai:64], [@ivo-balbaert/the_way_to_jai, examples/05/5.8_write.jai:3], [@segcore/jai-lua, examples/main.jai:52]
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:22], [@jblow-stream-2023-09-01-morning-compiler, 1:55:23], [@jblow-2023-05-15-treemap-viewer-part-3, 4:33:36]
 write_strings :: (strings: ..string, to_standard_error := false) #no_context #compiler {
     for s: strings write_string_unsynchronized(s, to_standard_error);
 }
 
 // The default `context.assertion_failed`: writes `file:line: assertion failed: message` as error
 // output, then calls [panic].
+// Sources: [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 1:37:55], [@jblow-stream-2021-10-05-compiler-go-brrrrrrrr, 1:41:13], [@jblow-2020-12-06-q-programming-language-users, 0:26:18]
 runtime_support_assertion_failed :: (loc: Source_Code_Location, message: string) -> bool {
     write_string(loc.fully_pathed_filename, true);
     write_string(":", true);
@@ -34,12 +36,13 @@ runtime_support_assertion_failed :: (loc: Source_Code_Location, message: string)
 } @Cold
 
 // Executes a trap instruction.
-// Sources: [@yanchith/jai-walloc, Walloc.jai:619], [@clorl/chai-8, main.jai:475], [@judah-caruso/jai-hot-reload, source/util.jai:78]
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:03], [@jblow-2023-05-15-treemap-viewer-part-3, 4:33:36], [@jblow-stream-2021-03-22-compiler-fixins, 0:30:02]
 debug_break :: () #no_context {
     trap();
 }
 
 // [debug_break], callable at compile time.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:03], [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 1:38:24], [@jblow-stream-2023-06-13-compiler-de-buge, 0:14:36]
 compile_time_debug_break :: () #compiler #no_context {
     debug_break();
 }

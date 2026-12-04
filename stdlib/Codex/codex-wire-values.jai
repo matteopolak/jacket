@@ -61,6 +61,7 @@ get :: (s: *string, result: *string, error: *bool) {
 // set.
 //
 // The length is truncated to `count_type`; it must fit.
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:25:19]
 put_short_string :: (builder: *String_Builder, s: string, $count_type: Type, $zero_terminated := false) {
     #assert count_type == s8 || count_type == u8 || count_type == s16 || count_type == u16 || count_type == s32 || count_type == u32;
     count := cast(count_type) s.count;
@@ -74,6 +75,7 @@ put_short_string :: (builder: *String_Builder, s: string, $count_type: Type, $ze
 //
 // Returns a copy when `allocate` is set, otherwise a slice of `input`. Sets `error` and returns an empty
 // string when the input is too short, or when `zero_terminated` is set and the terminator is missing.
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:25:19]
 get_short_string :: (input: *string, $count_type: Type, error: *bool, $allocate := true, $zero_terminated := false) -> string {
     #assert count_type == s8 || count_type == u8 || count_type == s16 || count_type == u16 || count_type == s32 || count_type == u32;
     assert(input != null && error != null);

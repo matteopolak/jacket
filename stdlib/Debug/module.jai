@@ -28,6 +28,7 @@ using,only(CRASH_HANDLER_USE_SEPARATE_THREAD, Crash_Handler, crash_handler, Asse
 
 #if OS == .WINDOWS && CRASH_HANDLER_USE_SEPARATE_THREAD {
     // Does nothing: the crash handler runs on the crashing thread.
+    // Sources: [@jblow-stream-2021-03-25-compiler-stuff, 3:54:24]
     init_crash_handler_thread :: () {
         // The alternate declaration promises no initialization effect.
     }

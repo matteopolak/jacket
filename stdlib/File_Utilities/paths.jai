@@ -15,7 +15,7 @@
 // assert(path.words.count == 3 && path.words[1] == "local");
 // array_free(path.words);
 // ```
-// Sources: [@gmoshkin/dotfiles, jai/aliases.jai:39], [@mulej/jai_pico, build.jai:121], [@gufnz/jai, updateIncludeVersions.jai:67]
+// Sources: [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:02:01], [@gufnz/jai, updateIncludeVersions.jai:67], [@gmoshkin/dotfiles, jai/aliases.jai:39]
 Path :: struct {
     header_string: string;
     number_of_leading_slashes: int;
@@ -40,7 +40,7 @@ Path :: struct {
 // ```
 //
 // The text is not checked against the file system, and an empty string gives a path with no words. See `Path` for who frees what.
-// Sources: [@gmoshkin/dotfiles, jai/aliases.jai:38], [@mulej/jai_pico, build.jai:118], [@breush/sloubi-chess, src/display/library.jai:380]
+// Sources: [@breush/sloubi-chess, src/display/library.jai:380], [@gmoshkin/dotfiles, jai/aliases.jai:38], [@mulej/jai_pico, build.jai:118]
 parse_path :: (_s: string, reduce := true) -> Path {
     path: Path;
     rest := _s;
@@ -155,7 +155,7 @@ path_contains :: (path: Path, words: [] string) -> (contains: bool, position: s3
 // else assert(parent == "/usr/local");
 // free(parent);
 // ```
-// Sources: [@mulej/jai_pico, build.jai:124], [@gufnz/jaimodules-jai_parser, examples/lex_all_files.jai:57], [@breush/sloubi-chess, src/display/library.jai:396]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/lex_all_files.jai:57], [@breush/sloubi-chess, src/display/library.jai:396], [@mulej/jai_pico, build.jai:124]
 path_to_string :: (path: Path, max_words := -1) -> string {
     builder: String_Builder;
 

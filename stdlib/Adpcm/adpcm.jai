@@ -1,6 +1,7 @@
 #import "Basic";
 
 // The most channels [IMA_ADPCM_decode] accepts.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 1:59:16]
 ADPCM_CHANNELS_MAX :: 9;
 
 // Describes the layout of IMA ADPCM data: the shape of one block.
@@ -20,6 +21,7 @@ ADPCM_State :: struct {
 // Decodes one 4-bit code with `state`, updates `state`, and returns the new sample.
 //
 // The sample is clamped to the 16-bit range. Asserts that `nybble` is below 16.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 1:57:05]
 IMA_ADPCM_nibble :: inline (state: *ADPCM_State, nybble: u8) -> s32 {
     assert(nybble < 16);
     state.index = clamp(state.index, cast(s8) 0, cast(s8) 88);
@@ -112,6 +114,7 @@ IMA_ADPCM_decode :: (info: Adpcm_Info, input_block: [] u8, dest_buffer: [] u8) -
 }
 
 // The quantizer step size for each state index.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 1:40:04]
 step_table: [89] s32 : .[
     7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31,
     34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130,
@@ -124,6 +127,7 @@ step_table: [89] s32 : .[
 ];
 
 // The change to the state index after each 4-bit code.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 1:45:56]
 index_table: [16] s8 : .[
     -1, -1, -1, -1, 2, 4, 6, 8,
     -1, -1, -1, -1, 2, 4, 6, 8

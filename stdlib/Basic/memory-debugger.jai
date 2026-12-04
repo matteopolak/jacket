@@ -1,7 +1,7 @@
 #if REPLACEMENT_INTERFACE == Own_Debugger_Interface {
     // The hooks the allocation calls go through when Basic's `MEMORY_DEBUGGER` parameter is on: Basic's
     // own, or the `REPLACEMENT_INTERFACE` passed to Basic.
-    // Sources: [@ostef/modules, Common/memory.jai:18], [@dmitrii-konarev/vk-engine, Modules/Common/memory.jai:18]
+    // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:31:00], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:32:12], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:12:42]
     Memory_Debugger :: struct {
         check_alloc :: _check_alloc;
         check_free :: _check_free;
@@ -10,7 +10,7 @@
     }
 } else {
     // The hooks of the `REPLACEMENT_INTERFACE` that was passed to Basic.
-    // Sources: [@raphael-luba-2026-05-14-jai-bindings-generator-episode-69-105, 2:26:12], [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:28:54], [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:33:02]
+    // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:31:00], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:32:12], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:12:42]
     Memory_Debugger :: REPLACEMENT_INTERFACE;
 }
 
@@ -72,7 +72,7 @@ memory_visualizer_per_frame_update :: () #expand #no_debug {
 //     bytes[63] = 1;
 // }
 // ```
-// Sources: [@sjorsdonkers/toml-jai, examples/first.jai:6], [@tracemyers/ack, allocation/heap_allocator.jai:174], [@dirthutgames/emberborn-voxel, src/allocators/allocators.jai:16]
+// Sources: [@tracemyers/ack, allocation/heap_allocator.jai:174], [@sjorsdonkers/toml-jai, examples/first.jai:6], [@dirthutgames/emberborn-voxel, src/allocators/allocators.jai:16]
 create_heap :: (a: Allocator) -> Allocator {
     data := a.proc(.CREATE_HEAP, 0, 0, null, a.data);
 
@@ -113,7 +113,7 @@ start_debugger :: () {
 #scope_export
 
 // Frees the heap `b` from [create_heap] and everything allocated from it.
-// Sources: [@sjorsdonkers/toml-jai, examples/first.jai:6], [@weirdbirds/jay_render, gpu_heap.jai:27]
+// Sources: [@weirdbirds/jay_render, gpu_heap.jai:27], [@sjorsdonkers/toml-jai, examples/first.jai:6]
 destroy_heap :: (b: Allocator) {
     #if MEMORY_DEBUGGER Memory_Debugger.check_destroy_heap(b);
     b.proc(.DESTROY_HEAP, 0, 0, null, b.data);

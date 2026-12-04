@@ -5,7 +5,6 @@
 reg :: __reg;
 
 // The state of a hash fed in pieces: `MeowBegin`, any number of `MeowAbsorb`, then `MeowEnd`.
-// Sources: [@gufnz/jaimodules-jai_parser, service/digest.jai:17], [@gmoshkin/dotfiles, jai/pageview.jai:8910], [@fda0/treasure, src/shared/base_hash.jai:14]
 meow_state :: struct {
     RegisterFile: [256] u8;
     TotalLengthInBytes: u64;

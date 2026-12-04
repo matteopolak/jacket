@@ -2,6 +2,7 @@
 //
 // File names are cached in the active generator. Asserts that a generator is active and `location` has a
 // file. The caller frees the result.
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:27:53], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 1:38:07], [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 3:00:34]
 to_string :: (location: Location) -> string {
     generator := gp_current_generator();
 

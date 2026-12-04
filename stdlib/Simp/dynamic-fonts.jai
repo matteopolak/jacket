@@ -1,4 +1,5 @@
 // Returns a glyph id as the integer key of the glyph tables.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:37:07], [@jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe, 1:55:05]
 glyph_id_to_hash_key :: (x: u32) -> int {
     return cast(int) x;
 }
@@ -73,7 +74,7 @@ device_font_height :: (pixel_height: int, pixel_scale: float) -> int {
 // font := load_font("fonts", "Roboto-Regular.ttf", 24);
 // if !font return;
 // ```
-// Sources: [@yasinkaraaslan/6502-jai, examples/01_loading_a_binary/main.jai:46], [@qiekn/ootss-cmd, src/ui/fonts.jai:33], [@kevinw/jaitro, src/main.jai:369]
+// Sources: [@qiekn/ootss-cmd, src/ui/fonts.jai:33], [@yasinkaraaslan/6502-jai, examples/01_loading_a_binary/main.jai:46], [@kevinw/jaitro, src/main.jai:369]
 load_font :: (path: string, basename: string, pixel_height: int, pixel_scale := 1.0) -> font: *Dynamic_Font {
     persistent := font_context();
 
@@ -135,6 +136,7 @@ get_font_at_size :: (memory: [] u8, pixel_height: int, pixel_scale := 1.0) -> *D
 }
 
 // Initializes `result` as `loaded_font` at `pixel_height` device pixels.
+// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 2:23:08], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:37:20]
 load_font_part_2 :: (result: *Dynamic_Font, loaded_font: Loaded_Font, pixel_height: int) {
     if !initialize_dynamic_font(result, loaded_font, pixel_height) return;
 }
@@ -146,7 +148,7 @@ release_font :: (font: *Dynamic_Font) {
 }
 
 // Picks the character drawn for code points the font lacks. Returns false if the font doesn't have `utf32`.
-// Sources: [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 1:43:52]
+// Sources: [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 1:28:19], [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 1:43:52]
 set_unknown_character :: (using font: *Dynamic_Font, utf32: u32) -> bool {
     index := FT_Get_Char_Index(private1, utf32);
     if index == 0 return false;
@@ -164,6 +166,7 @@ get_baseline_height :: (font: *Dynamic_Font) -> s64 {
 }
 
 // How far the pen moves after `glyph`, in pixels.
+// Sources: [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 1:43:52]
 get_glyph_width_in_pixels :: (glyph: *Glyph_Data) -> s64 {
     return glyph.advance;
 }
@@ -218,6 +221,7 @@ prepare_text :: (font: *Dynamic_Font, text: string, effect_flags: Font_Effects =
 }
 
 // Replaces the font's prepared run with the glyphs of `s`.
+// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 2:23:08], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:37:20], [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 1:25:27]
 convert_to_temporary_glyphs :: (using font: *Dynamic_Font, s: string, effect_flags: Font_Effects) {
     begin_prepare_text(font);
     append_prepare_text(font, s, effect_flags);

@@ -20,6 +20,7 @@
 // read_ok, out_count, err_count := read_from_process(*process, output, errors, 5000);
 // assert(read_ok && to_string(output.data, out_count) == "got:abc");
 // ```
+// Sources: [@breush/sloubi-chess, src/display/uci.jai:288], [@danieltan1517/orange-xiangqi, build.jai:203], [@cyanmargh/raylib-jai-universal, examples/video_builder.jai:52]
 write_to_process :: (process: *Process, data: [] u8) -> success: bool, bytes_written: int {
     if process.input.handle < 0 || data.count < 0 return false, 0;
     if data.count == 0 return true, 0;
@@ -31,6 +32,7 @@ write_to_process :: (process: *Process, data: [] u8) -> success: bool, bytes_wri
 // `0` bytes with `success` means nothing is there yet, or the end: check `pipe.eof`, which turns `true` once the child has closed
 // its end and the read found nothing more. A pipe that was already at its end, or never captured, succeeds with `0`. It fails with a
 // closed pipe or an empty buffer. Use `read_from_process` to wait for data on both pipes.
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 1:48:29], [@jblow-stream-2022-11-01-delivering-value-people, 0:07:15], [@rluba/cluster, cluster.jai:299]
 read_pipe :: (pipe: *Process.Pipe, buffer: [] u8) -> success: bool, bytes_read: int {
     if pipe.eof return true, 0;
     if pipe.handle < 0 || buffer.count <= 0 return false, 0;
@@ -58,6 +60,7 @@ read_pipe :: (pipe: *Process.Pipe, buffer: [] u8) -> success: bool, bytes_read: 
 // A pipe already at its end, or whose buffer is empty, is skipped, and with both skipped it returns at once. Each call
 // reads at most one buffer's worth from each pipe, so loop until `process.output.eof` and `process.error.eof` for all of it,
 // and give the loop a time limit of its own.
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 2:35:22], [@jblow-stream-2022-11-01-delivering-value-people, 0:51:30], [@gufnz/jaimodules-jai_parser, examples/service_foundations_test.jai:478]
 read_from_process :: (process: *Process, output_buffer: [] u8, error_buffer: [] u8, timeout_ms := -1) -> success: bool, output_bytes: int, error_bytes: int {
     fds: [2] Posix_Api.pollfd;
     fds[0].fd = -1;
@@ -96,6 +99,7 @@ read_from_process :: (process: *Process, output_buffer: [] u8, error_buffer: [] 
 // While it runs the result is `STILL_RUNNING`. Once it has ended the result is `EXITED` or `SIGNALED` and repeating the call gives
 // the same answer. A process never started is `UNSTARTED`. `success` is `false` when the system could not tell, and
 // then the result is empty. The child is collected when this reports it finished, so output left in the pipes can still be read afterwards.
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:46:20], [@cooldove/jl, src/main.jai:433], [@cyanmargh/raylib-jai-universal, examples/video_builder.jai:47]
 get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Process_Result {
     state := find_state(process);
     if !state return true, Process_Result.{ type = .UNSTARTED };

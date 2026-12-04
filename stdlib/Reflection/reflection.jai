@@ -8,7 +8,7 @@
 // count, data := get_array_count_and_data(*values, cast(*Type_Info_Array) type_info(type_of(values)));
 // assert(count == 3 && (cast(*int) data).* == 4);
 // ```
-// Sources: [@stuart-mouse/jai-any-hash-table, module.jai:175], [@lunatoid/rematch, modules/TM_JSON.jai:381], [@apilatosba/vulkanjaiimguibackend, examples/imgui_inspector.jai:63]
+// Sources: [@apilatosba/vulkanjaiimguibackend, examples/imgui_inspector.jai:63], [@stuart-mouse/jai-any-hash-table, module.jai:175], [@lunatoid/rematch, modules/TM_JSON.jai:381]
 get_array_count_and_data :: (pointer: *void, info: *Type_Info_Array) -> (count: s64, data: *void) {
     if info.array_type == .FIXED return info.array_count, pointer;
     view := cast(*Array_View_64) pointer;
@@ -107,7 +107,7 @@ get_struct_field_info :: (info: *Type_Info_Struct, name: string) -> *Type_Info_S
 // _, found = enum_name_to_value(Color, "PINK");
 // assert(!found);
 // ```
-// Sources: [@grouflon/yae-jai, tools/aseprite.jai:166], [@stuart-mouse/jai-lsd, parse.jai:194], [@orangelightning219/jai_parser, lexer.jai:620]
+// Sources: [@valigo-2025-02-27-opengl-loader-library-jai-from-scratch, 3:01:20], [@grouflon/yae-jai, tools/aseprite.jai:166], [@stuart-mouse/jai-lsd, parse.jai:194]
 enum_name_to_value :: ($T: Type, name: string) -> T, bool {
     info := cast(*Type_Info_Enum) type_info(T);
     for n, i: info.names if n == name return cast(T) info.values[i], true;
@@ -142,7 +142,7 @@ enum_value_to_name :: (e_value: $Enum) -> string {
 // level := Level.HIGH;
 // assert(get_enum_value(*level, cast(*Type_Info_Enum) type_info(Level)) == 9);
 // ```
-// Sources: [@sjorsdonkers/toml-jai, src/serialize.jai:99], [@apilatosba/vulkanjaiimguibackend, examples/imgui_inspector.jai:83], [@bsalmon842/bs_modules, ImGui_1_9/examples/imgui_inspector.jai:83]
+// Sources: [@apilatosba/vulkanjaiimguibackend, examples/imgui_inspector.jai:83], [@bsalmon842/bs_modules, ImGui_1_9/examples/imgui_inspector.jai:83], [@sjorsdonkers/toml-jai, src/serialize.jai:99]
 get_enum_value :: (data: *void, info: *Type_Info_Enum) -> s64 {
     if info.internal_type.signed return get_s64_from_void_pointer(data, info.internal_type.runtime_size);
     return cast(s64) get_u64_from_void_pointer(data, info.internal_type.runtime_size);
@@ -159,7 +159,7 @@ get_enum_value :: (data: *void, info: *Type_Info_Enum) -> s64 {
 // set_enum_value(*level, cast(*Type_Info_Enum) type_info(Level), 9);
 // assert(level == .HIGH);
 // ```
-// Sources: [@sjorsdonkers/toml-jai, src/deserialize.jai:119], [@apilatosba/vulkanjaiimguibackend, examples/imgui_inspector.jai:93], [@bsalmon842/bs_modules, ImGui_1_9/examples/imgui_inspector.jai:93]
+// Sources: [@apilatosba/vulkanjaiimguibackend, examples/imgui_inspector.jai:93], [@bsalmon842/bs_modules, ImGui_1_9/examples/imgui_inspector.jai:93], [@sjorsdonkers/toml-jai, src/deserialize.jai:119]
 set_enum_value :: (data: *void, info: *Type_Info_Enum, value: s64) {
     store_integer(data, info.internal_type.runtime_size, cast,no_check(u64) value);
 }
@@ -173,13 +173,14 @@ set_enum_value :: (data: *void, info: *Type_Info_Enum, value: s64) {
 // assert(count == 200);
 // assert(!set_value_from_string(count, "300"));
 // ```
-// Sources: [@stuart-mouse/imjson, module.jai:538], [@orangelightning219/jai-format, module.jai:345], [@kevinw/jaitro, src/config.jai:50]
+// Sources: [@jblow-stream-2019-01-29-big-compiler-refactor, 2:44:46], [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 3:35:56], [@jblow-stream-value, 0:04:00]
 set_value_from_string :: (any: Any, text: string) -> bool {
     cursor := text;
     return set_value_from_string(any, *cursor);
 }
 
 // Like the string form, and moves `text` past what it read so the next value can follow.
+// Sources: [@jblow-stream-2019-01-29-big-compiler-refactor, 2:44:46], [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 3:35:56], [@jblow-stream-value, 0:04:00]
 set_value_from_string :: (any: Any, text: *string) -> bool {
     info := any.type;
     pointer := any.value_pointer;

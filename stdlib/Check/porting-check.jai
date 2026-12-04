@@ -9,6 +9,7 @@ C_Porting_Check_Settings :: struct {
 
 // Returns whether the checks skip `node`: always for a null node, and for code from an imported module
 // when `settings.skip_modules` is set.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:37:03], [@jblow-stream-2020-12-03-programming-compiler-bugs-then-maybe-game, 3:45:09], [@jblow-stream-2020-12-03-programming-compiler-improvementing-also-chai, 3:42:38]
 should_skip :: (node: *Code_Node, settings: C_Porting_Check_Settings) -> bool {
     if !node return true;
     if !settings.skip_modules || !node.enclosing_load || !node.enclosing_load.enclosing_import return false;
@@ -16,6 +17,7 @@ should_skip :: (node: *Code_Node, settings: C_Porting_Check_Settings) -> bool {
 }
 
 // Returns whether the type of `node` is a fixed-size array. A null node gives false.
+// Sources: [@jblow-stream-delivering-value-people, 1:21:36]
 is_of_fixed_array_type :: (node: *Code_Node) -> bool {
     if !node return false;
     type := porting_base_type(node.type);
@@ -27,14 +29,14 @@ is_of_fixed_array_type :: (node: *Code_Node) -> bool {
 // `settings` turns each check on or off.
 //
 // Other message kinds are ignored. A second overload checks one typechecked procedure body.
-// Sources: [@jblow-stream-2021-03-22-metaprogram-stuff, 0:22:06]
+// Sources: [@jblow-stream-2021-03-22-metaprogram-stuff, 0:22:06], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 0:41:43], [@jblow-stream-delivering-value-people, 1:27:33]
 check_c_porting :: (message: *Message, settings: C_Porting_Check_Settings) {
     if !message || message.kind != .TYPECHECKED return;
     for tc: (cast(*Message_Typechecked) message).procedure_bodies check_c_porting(tc, settings);
 }
 
 // Checks one typechecked procedure body with `settings`.
-// Sources: [@jblow-stream-2021-03-22-metaprogram-stuff, 0:22:06]
+// Sources: [@jblow-stream-2021-03-22-metaprogram-stuff, 0:22:06], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 0:41:43], [@jblow-stream-delivering-value-people, 1:27:33]
 check_c_porting :: (tc: Typechecked(Code_Procedure_Body), settings: C_Porting_Check_Settings) {
     for node: tc.subexpressions {
         if should_skip(node, settings) continue;

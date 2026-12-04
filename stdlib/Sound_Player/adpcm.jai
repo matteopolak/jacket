@@ -1,4 +1,5 @@
 // How many ADPCM blocks one decoded page covers.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 2:00:15]
 ADPCM_BLOCKS_PER_PAGE :: 3;
 
 // Creates a decoder that expands `data`'s IMA ADPCM blocks into 16-bit PCM pages, or returns null.
@@ -6,6 +7,7 @@ ADPCM_BLOCKS_PER_PAGE :: 3;
 // Returns null when `data` is null, is not `.ADPCM_COMPRESSED`, or fails the block checks (channel count,
 // block size, step indexes, payload length). A page covers `ADPCM_BLOCKS_PER_PAGE` blocks. The decoder
 // points into `data`, which must outlive it; the caller frees it with [deinit].
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 2:00:18]
 create_adpcm_decoder :: (data: *Sound_Data) -> *Adpcm_Decoder {
     push_allocator(context.default_allocator);
     if !valid_adpcm(data) return null;
@@ -26,6 +28,7 @@ create_adpcm_decoder :: (data: *Sound_Data) -> *Adpcm_Decoder {
 // Allocates an empty page for the decoder: a buffer for one page of 16-bit interleaved samples.
 //
 // The page's contents are filled in later by [recompute_page_adpcm]. Allocates with the default allocator.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 3:26:26]
 make_page_adpcm :: (using decoder: *Cached_Decoder) -> *Cached_Decoder_Page {
     push_allocator(context.default_allocator);
     page := New(Cached_Decoder_Page);

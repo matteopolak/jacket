@@ -42,6 +42,7 @@ set_cursor_screen_coordinates :: (x: s32, y: s32) {
 }
 
 // The graph scale in use for the current report mode.
+// Sources: [@jblow-2016-03-04-demo-code-modification, 1:26:24]
 get_current_graph_scaling :: () -> *Graph_Scaling {
     if displayed_quantity == .SELF_TIME return *profile_self_scaling;
     return *profile_hier_scaling;

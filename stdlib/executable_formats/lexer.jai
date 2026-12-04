@@ -44,12 +44,14 @@ set_input_from_file :: (lexer: *Lexer, file_path: string) -> bool {
 }
 
 // Returns the next byte of the input without consuming it, or -1 at the end of input.
+// Sources: [@jblow-stream-2019-01-29-compiler-work, 4:13:14], [@jblow-stream-2019-01-29-compiler-work-improving-recent-error-message, 2:19:15]
 peek_next_character :: (lexer: *Lexer) -> s16 {
     if !lexer || lexer.input_cursor < 0 || lexer.input_cursor >= lexer.input.count return -1;
     return lexer.input[lexer.input_cursor];
 }
 
 // Consumes one byte and advances the line and column counters. Does nothing at the end of input.
+// Sources: [@jblow-stream-2019-01-29-compiler-work, 4:13:14], [@jblow-stream-2019-01-29-compiler-work-improving-recent-error-message, 2:19:15]
 eat_character :: (using lexer: *Lexer) {
     c := peek_next_character(lexer);
     if c < 0 return;
@@ -226,6 +228,7 @@ make_ident_or_keyword :: (lexer: *Lexer) -> *Token {
 }
 
 // Consumes one byte into a new token of type `c`, with that byte as its text, and returns the token.
+// Sources: [@jblow-stream-2019-01-29-compiler-work, 4:13:14]
 make_one_character_token :: (lexer: *Lexer, c: Token_Type) -> *Token {
     token := get_unused_token(lexer);
     if !token || token == *lexer.eof_token return token;
@@ -244,6 +247,7 @@ make_one_character_token :: (lexer: *Lexer, c: Token_Type) -> *Token {
 //
 // The `=` is consumed only if `eat` is set. Reports an error and returns an `ERROR` token if the augmented code
 // does not fit in 16 bits.
+// Sources: [@jblow-stream-2019-01-29-compiler-work, 4:13:14]
 check_for_equals :: (lexer: *Lexer, c: Token_Type, augmented: Token_Type, eat := true, subtractor: s32 = 0) -> *Token {
     token := get_unused_token(lexer);
     if !token || token == *lexer.eof_token return token;
@@ -508,11 +512,13 @@ peek_token :: (lexer: *Lexer, lookahead_index: s32) -> *Token {
 }
 
 // Returns the next token without consuming it. See [peek_token].
+// Sources: [@jblow-stream-2021-03-22-compiler-fixins, 2:02:36], [@jblow-stream-2021-03-21-lets-improve-compiler, 2:26:27], [@jblow-2020-11-30-making-big-change-without-breaking-program, 2:05:47]
 peek_next_token :: (using lexer: *Lexer) -> *Token {
     return peek_token(lexer, 0);
 }
 
 // Consumes the next token, lexing it first if none is queued.
+// Sources: [@jblow-stream-2021-03-22-compiler-fixins, 1:45:58], [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:06:09], [@jblow-stream-2019-09-04-compiler-pro-gramming, 3:18:10]
 eat_token :: (lexer: *Lexer) {
     if !lexer return;
     if lexer.num_incoming_tokens == 0 peek_next_token(lexer);
@@ -524,6 +530,7 @@ eat_token :: (lexer: *Lexer) {
 }
 
 // Returns a copy of the most recently consumed token.
+// Sources: [@jblow-stream-2022-01-10-delivering-value-people, 2:17:52], [@jblow-stream-2021-03-22-compiler-fixins, 2:02:36]
 get_last_token :: (lexer: *Lexer) -> Token {
     if !lexer return .{};
     return lexer.tokens[(lexer.token_array_cursor + MAX_CONCURRENT_TOKENS - 1) % MAX_CONCURRENT_TOKENS];

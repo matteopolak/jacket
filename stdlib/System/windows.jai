@@ -14,7 +14,7 @@ Processor_Query_Type :: enum u8 {
 // name, ok := get_username();
 // assert(!ok || name.count > 0);
 // ```
-// Sources: [@sogocze/jails, build.jai:81], [@vasiltop/arabic, src/development.jai:55], [@farzher/clipman, src/main.jai:320]
+// Sources: [@vasiltop/arabic, src/development.jai:55], [@sogocze/jails, build.jai:81], [@farzher/clipman, src/main.jai:320]
 get_username :: () -> string, success: bool {
     capacity: u32 = 256;
 
@@ -76,6 +76,7 @@ get_home_directory :: (username := "") -> string, success: bool {
 // ```jai
 // assert(get_machinename().count > 0);
 // ```
+// Sources: [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 1:47:45]
 get_machinename :: () -> string {
     capacity: u32 = 256;
 
@@ -102,7 +103,7 @@ get_machinename :: () -> string {
 // ```jai
 // assert(get_path_of_running_executable().count > 0);
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:484], [@konnortimmons1297/code_searcher, code_search.jai:465], [@orangelightning219/jai-modules, assimp/generate.jai:22]
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:18:32], [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:484], [@konnortimmons1297/code_searcher, code_search.jai:465]
 get_path_of_running_executable :: () -> string {
     capacity: u32 = 256;
 
@@ -152,7 +153,7 @@ get_error_string :: (error_code: Windows_Api.OS_Error_Code) -> string {
 // code, message := get_error_value_and_string();
 // assert(message.count >= 0);
 // ```
-// Sources: [@rluba/wait_group, module.jai:78], [@rluba/bureaucrat, example/example.jai:15], [@tsoding/voronoi-browser, voronoi.jai:76]
+// Sources: [@rluba/wait_group, module.jai:78], [@gmoshkin/dotfiles, jai/aliases.jai:78], [@rluba/bureaucrat, example/example.jai:15]
 get_error_value_and_string :: () -> (error_code: Windows_Api.OS_Error_Code, description: string) {
     code := cast(Windows_Api.OS_Error_Code) Windows_Api.GetLastError();
     return code, get_error_string(code);
@@ -181,7 +182,7 @@ read_cpu_counter :: inline () -> u64 {
 // logical := get_number_of_processors(.ALL_LOGICAL);
 // assert(logical >= get_number_of_processors(.ALL_PHYSICAL) && logical > 0);
 // ```
-// Sources: [@kujukuju/jaiparallel, module.jai:10], [@ivo-balbaert/the_way_to_jai, examples/31/31.5_num_threads.jai:5], [@davidcolson/photon, source/async.jai:228]
+// Sources: [@davidcolson/photon, source/async.jai:228], [@kujukuju/jaiparallel, module.jai:10], [@ivo-balbaert/the_way_to_jai, examples/31/31.5_num_threads.jai:5]
 get_number_of_processors :: ($type: Processor_Query_Type = .PERFORMANCE_LOGICAL) -> count: s32 {
     bytes: u32;
     queried := Windows_Api.GetLogicalProcessorInformationEx(.RelationProcessorCore, null, *bytes);

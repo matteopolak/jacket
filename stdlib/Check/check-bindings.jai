@@ -3,6 +3,7 @@
 //
 // Mismatches are logged as problems. Returns true without checking when the header is not `#elsewhere`,
 // when its Jai and foreign names are the same, or when the target is not supported.
+// Sources: [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 2:37:19], [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:34:01]
 verify_elsewhere_binding :: (header: *Code_Procedure_Header, os: Operating_System_Tag, cpu: CPU_Tag) -> bool {
     if !header return binding_problem(null, "null procedure header");
     if !(header.procedure_flags & .ELSEWHERE) || header.name == header.foreign_function_name return true;
@@ -55,12 +56,14 @@ verify_elsewhere_binding :: (header: *Code_Procedure_Header, os: Operating_Syste
 }
 
 // Logs the peak and total number of bytes the binding checks used for parsing mangled types.
+// Sources: [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 2:37:19], [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:39:56]
 print_binding_check_memory_stats :: () {
     log("Check: mangled-type pool peak=% bytes cumulative=% bytes\n", binding_pool_peak, binding_pool_total);
 }
 
 // Prints the statistics of [print_binding_check_memory_stats] when the module is built with
 // [DEBUG_BINDINGS]; otherwise does nothing.
+// Sources: [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:39:56], [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 3:49:21], [@jblow-stream-delivering-value-people, 1:27:33]
 finish_error_checking :: () {
     #if DEBUG_BINDINGS print_binding_check_memory_stats();
 }

@@ -25,6 +25,7 @@ Temporary_Storage_State :: struct {
 
 // The header of an overflow page of temporary storage. The page's bytes follow it, after the header
 // rounded up to a multiple of 32 bytes.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 1:01:26], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:08:59], [@jblow-2020-12-06-q-programming-language-users, 0:29:43]
 Overflow_Page :: struct {
     next: *Overflow_Page;
     allocator: Allocator;
@@ -33,6 +34,7 @@ Overflow_Page :: struct {
 
 // The byte freed temporary storage is filled with by [set_temporary_storage_mark] when Basic's
 // `TEMP_ALLOCATOR_OVERWRITE_MEMORY` parameter is on, so a stale pointer reads garbage.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:31:26], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:47:15]
 SET_STORAGE_MARK_STAMP :: 0xda;
 // The byte [reset_temporary_storage] fills the first page with when `TEMP_ALLOCATOR_OVERWRITE_MEMORY` is on.
 RESET_STORAGE_STAMP :: 0xdb;
@@ -48,10 +50,10 @@ FREE_PAGE_STAMP :: 0xdc;
 // assert(text == "1, 2");
 // reset_temporary_storage();
 // ```
-// Sources: [@dinkelspiel/lavender, src/common/ini.jai:6], [@mimhufford/adventofcode, 2015/04.jai:14], [@rluba/uniform, parse.jai:264]
+// Sources: [@nwcpp-northwest-c-2024-10-22-productive-programming-jai-programming-language, 0:43:07], [@dinkelspiel/lavender, src/common/ini.jai:6], [@mimhufford/adventofcode, 2015/04.jai:14]
 temp :: Allocator.{ temporary_allocator_proc, null };
 // Another name for [temp].
-// Sources: [@stuart-mouse/jai-any-hash-table, module.jai:304], [@arnaudvalensi/squirrel-whisperer, src/arena.jai:17], [@jai-toolbox/hash_table, module.jai:8]
+// Sources: [@jblow-stream-2020-12-04-fix-game-improve-compiler-libraries, 1:41:54], [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 3:13:31], [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 0:29:48]
 temporary_allocator :: temp;
 
 // Allocates `size` bytes in temporary storage. They are not cleared, must not be freed, and last until the temporary
@@ -62,7 +64,7 @@ temporary_allocator :: temp;
 // bytes[0] = 1;
 // reset_temporary_storage();
 // ```
-// Sources: [@ninadsachania/snowflake-recursion, modules/raylib/extra.jai:13], [@ninadsachania/elementary-cellular-automaton, modules/raylib/extra.jai:13], [@wz-wahffle/n64, modules/Raylib/extra.jai:13]
+// Sources: [@ninadsachania/elementary-cellular-automaton, modules/raylib/extra.jai:13], [@ninadsachania/snowflake-recursion, modules/raylib/extra.jai:13], [@wz-wahffle/n64, modules/Raylib/extra.jai:13]
 talloc :: inline (size: s64) -> *void {
     return temporary_allocator_proc(.ALLOCATE, size, 0, null, null);
 }
@@ -132,7 +134,7 @@ temp_c_string :: (s: string) -> *u8 {
 // assert(bytes != null);
 // reset_temporary_storage();
 // ```
-// Sources: [@sjorsdonkers/toml-jai, src/deserialize.jai:275], [@gmoshkin/dotfiles, jai/stuff.jai:218], [@chowdhury-dsp/wdf_compiler, compiler/modules/scratch.jai:52]
+// Sources: [@gmoshkin/dotfiles, jai/stuff.jai:218], [@chowdhury-dsp/wdf_compiler, compiler/modules/scratch.jai:52], [@sjorsdonkers/toml-jai, src/deserialize.jai:275]
 temporary_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .CAPS {
         if old_memory {
@@ -256,7 +258,7 @@ free_pages_down_to :: (ts: *Temporary_Storage_Paged_Alloc, page: *Overflow_Page)
 
 // The current position in temporary storage. Pass it to `set_temporary_storage_mark` to free everything allocated after
 // this point while keeping what came before.
-// Sources: [@sjorsdonkers/toml-jai, src/deserialize.jai:276], [@gufnz/jaimodules-jai_parser, examples/snapshot_oracle.jai:154], [@tracemyers/ack, json.jai:1383]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/snapshot_oracle.jai:154], [@tracemyers/ack, json.jai:1383], [@sjorsdonkers/toml-jai, src/deserialize.jai:276]
 get_temporary_storage_mark :: inline () -> Temporary_Storage_State {
     ts := cast(*Temporary_Storage_Paged_Alloc) context.temporary_storage;
     if !ts return .{};
@@ -271,7 +273,7 @@ get_temporary_storage_mark :: inline () -> Temporary_Storage_State {
 // assert(scratch == "12345");
 // set_temporary_storage_mark(mark);
 // ```
-// Sources: [@sjorsdonkers/toml-jai, src/deserialize.jai:277], [@gufnz/jaimodules-jai_parser, examples/snapshot_oracle.jai:155], [@tracemyers/ack, json.jai:1384]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/snapshot_oracle.jai:155], [@tracemyers/ack, json.jai:1384], [@sjorsdonkers/toml-jai, src/deserialize.jai:277]
 set_temporary_storage_mark :: inline (state: Temporary_Storage_State, loc := #caller_location) {
     ts := cast(*Temporary_Storage_Paged_Alloc) context.temporary_storage;
     if !ts return;
@@ -314,7 +316,7 @@ auto_release_temp :: (loc := #caller_location) #expand {
 // Frees everything in the temporary storage `_ts`: its overflow pages are released and its first
 // page is empty again. A null `_ts` does nothing. [reset_temporary_storage] with no argument does
 // this to `context.temporary_storage`.
-// Sources: [@tsoding/markut, jai/modules/jaison/tests.jai:238], [@konnortimmons1297/code_searcher, code_search.jai:816], [@irvingwash/pcompa, main.jai:54]
+// Sources: [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 2:54:16], [@jblow-2017-06-05-demo-temporary-storage-expandable-context, 0:04:53], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:01:37]
 reset_temporary_storage :: (_ts: *Temporary_Storage) {
     if !_ts return;
 
@@ -342,7 +344,7 @@ reset_temporary_storage :: (_ts: *Temporary_Storage) {
 // assert(a == "one" && b == "two");
 // reset_temporary_storage();
 // ```
-// Sources: [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 2:54:16], [@jblow-2017-06-05-demo-temporary-storage-expandable-context, 0:04:53]
+// Sources: [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 2:54:16], [@jblow-2017-06-05-demo-temporary-storage-expandable-context, 0:04:53], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:01:37]
 reset_temporary_storage :: () {
     reset_temporary_storage(context.temporary_storage);
 } @ResetsTemporaryStorage

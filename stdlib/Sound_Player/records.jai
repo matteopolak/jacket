@@ -1,6 +1,7 @@
 // Types shared by the player, the mixer and the decoders.
 
 // Output speakers, in the order of the mixer's output frame.
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:14:18], [@jblow-stream-2019-01-29-compiler-programming-7, 0:26:34]
 Audio_Channel :: enum u16 {
     FRONT_LEFT :: 0;
     FRONT_RIGHT :: 1;
@@ -15,9 +16,11 @@ Audio_Channel :: enum u16 {
 // The number of `Audio_Channel` values.
 ACHANNEL_MAX :: #run enum_highest_value(Audio_Channel) + 1;
 // The most channels the output can have: `ACHANNEL_MAX`.
+// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:35:28], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:16]
 OUTPUT_CHANNELS_MAX :: ACHANNEL_MAX;
 
 // The most channels one sound can have.
+// Sources: [@jblow-stream-2019-01-29-compiler-programming-7, 0:26:34], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:32:42], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:06:45]
 MAX_CHANNELS_PER_SOUND :: 8;
 
 // Groups of streams that share a mix level.
@@ -31,6 +34,7 @@ Sound_Category :: enum u32 {
 }
 
 // Where one channel of a sound sits relative to the listener.
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:15:05], [@jblow-stream-2019-01-29-compiler-programming-7, 0:26:34]
 Source_Direction :: enum u16 {
     MONO :: 0;
     LEFT :: 1;
@@ -46,10 +50,12 @@ Source_Direction :: enum u16 {
 }
 
 // The number of `Source_Direction` values.
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:14:38], [@jblow-stream-2019-09-04-compiler-stuff, 2:00:09]
 NUM_SOURCE_DIRECTIONS :: #run enum_highest_value(Source_Direction) + 1;
 
 // Gain of each output channel for one input channel: the target, the value reached so far while
 // ramping, and the per-sample step.
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:15:14], [@jblow-stream-2019-09-04-compiler-stuff, 2:00:09], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:54:08]
 Scale_Mapping :: struct {
     source_scale_for_this_output_index: [OUTPUT_CHANNELS_MAX] float;
     interpolated_source_scale_for_this_output_index: [OUTPUT_CHANNELS_MAX] float;
@@ -112,7 +118,7 @@ Sound_Data :: struct {
 }
 
 // A sound being played. Set the public fields before `start_playing`.
-// Sources: [@qiekn/enigmash, src/core/audio.jai:25], [@jdiaz97/bombjai, src/core/assets.jai:138], [@tackwin/iceescape, src/win32_wgpu_platform.jai:295]
+// Sources: [@tackwin/iceescape, src/win32_wgpu_platform.jai:295], [@qiekn/enigmash, src/core/audio.jai:25], [@jdiaz97/bombjai, src/core/assets.jai:138]
 Sound_Stream :: struct {
     user_data_u64: u64;
     user_data_pointer: *void;
@@ -221,18 +227,21 @@ Sound_Player_Config :: struct {
 }
 
 // The writable parts of the output queue. A backend with one contiguous region leaves `buffer1` empty.
+// Sources: [@jblow-stream-2019-01-29-compiler-programming-7, 2:07:18]
 Fill_Region_Result :: struct {
     buffer0: string;
     buffer1: string;
 }
 
 // A span of frames of a sound that can be read from `memory`.
+// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:32], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 3:36:26]
 Buffer_Bounds :: struct {
     start, end: s64;
     memory: *void;
 }
 
 // A speaker pair that a sound can be panned between, with the inverse of the matrix of their directions.
+// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:39:54]
 Vbap_Arc :: struct {
     speaker1: Audio_Channel;
     speaker2: Audio_Channel;
@@ -241,12 +250,14 @@ Vbap_Arc :: struct {
 }
 
 // How a cached sound is compressed: `OGG` or `ADPCM`.
+// Sources: [@jblow-2016-03-04-demo-code-modification, 0:55:31], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:16:03]
 Decoder_Type :: enum {
     OGG :: 0;
     ADPCM :: 1;
 }
 
 // A run of decoded frames. Addresses are frame indexes and `end_address` is exclusive.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:16:03]
 Cached_Decoder_Page :: struct {
     type: Decoder_Type;
     owner: *Cached_Decoder;
@@ -265,6 +276,7 @@ Cached_Decoder_Page :: struct {
 }
 
 // Decodes a compressed sound page by page. The codec supplies the procedures.
+// Sources: [@jblow-2016-03-04-demo-code-modification, 1:21:31], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:17:35]
 Cached_Decoder :: struct {
     type: Decoder_Type;
 
@@ -311,6 +323,7 @@ Cached_Ogg_Decoder :: struct {
 }
 
 // A cached decoder for IMA ADPCM data.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 1:30:17]
 Adpcm_Decoder :: struct {
     using base: Cached_Decoder;
 }

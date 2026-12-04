@@ -18,6 +18,7 @@ get_plugin :: () -> *Metaprogram_Plugin {
 }
 
 // Reads the plugin options (`-csv`, `-min_size`, `-modules`) and prepares the plugin.
+// Sources: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 1:40:24]
 init :: (p: *Metaprogram_Plugin, options: [] string) -> bool {
     state := cast(*Profile_Plugin_State) p;
 
@@ -200,6 +201,7 @@ message :: (p: *Metaprogram_Plugin, message: *Message) {
 }
 
 // Adds a call to the user's hook next to Iprof's own at a point in the program's life.
+// Sources: [@jblow-stream-2023-07-21-quality-craftsmanship, 1:59:59], [@jblow-2016-03-04-demo-code-modification, 1:07:14]
 add_hook :: (w: Workspace, iprof_hook_name: string, iprof_hook_args: string, user_hook_name: string, user_hook_args: string) {
     builder: String_Builder;
 

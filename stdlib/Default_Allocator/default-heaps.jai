@@ -20,6 +20,7 @@ is_initialized :: inline () -> bool {
 }
 
 // Frees every heap and every block in them, and returns the allocator to its unset-up state. For program shutdown.
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:54:26]
 finalize :: () {
     acquire();
     defer unlock();
@@ -79,6 +80,7 @@ usable_size :: inline (ptr: *void) -> s64 {
 // assert(is_this_yours(allocator_default_heap, memory));
 // allocator_proc(.FREE, 0, 10, memory, null);
 // ```
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:22:55]
 is_this_yours :: (heap: *Heap, memory: *void) -> bool {
     acquire();
     defer unlock();
@@ -100,12 +102,14 @@ heap_free_all :: (heap: *Heap) {
 }
 
 // Returns counters for the whole allocator. This allocator keeps none, so every field is zero.
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:16:35]
 global_statistics :: () -> Global_Statistics {
     // The standard variant explicitly returns dummy statistics.
     return .{};
 }
 
 // Returns counters for `heap`. This allocator keeps none, so every field is zero.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:21:46]
 heap_statistics :: (heap: *Heap) -> Heap_Statistics {
     acquire();
     defer unlock();
@@ -124,7 +128,7 @@ heap_statistics :: (heap: *Heap) -> Heap_Statistics {
 // assert(grown[7] == 7);
 // allocator_proc(.FREE, 0, 64, grown, null);
 // ```
-// Sources: [@ctzcs/jailib, kit/app/cli_console.jai:105], [@gmoshkin/log_viewer, main.jai:5380], [@mulej/jai_pico, src/modules/Runtime_Support.jai:297]
+// Sources: [@ctzcs/jailib, kit/app/cli_console.jai:105], [@gmoshkin/log_viewer, main.jai:5380], [@lmariscal/jai_ply, ply.jai:36]
 allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .CAPS {
         if old_memory {

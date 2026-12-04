@@ -72,6 +72,7 @@ Window_Type :: WT.Window_Type;
     #load "win32-create.jai";
 } else #if OS == .MACOS {
     // Whether the application has been set up.
+    // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:47:30]
     application_initialized := false;
 
     // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.

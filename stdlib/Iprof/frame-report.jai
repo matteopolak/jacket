@@ -195,6 +195,7 @@ create_report :: () -> *Report {
 }
 
 // Moves the overlay's highlighted row to row `num`.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:07:43], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:37:27], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 1:02:01]
 set_cursor :: (num: s64) {
     cursor = num;
 }

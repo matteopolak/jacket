@@ -1,7 +1,8 @@
 // The bytes [trim], [trim_left] and [trim_right] remove by default: space, tab, carriage return and line feed.
-// Sources: [@lungsin/we-have-splitwise-at-home, splitbill.jai:72], [@yanchith/editor, src/editor/scope.jai:306], [@valignatev/hitboxer, main.jai:1551]
+// Sources: [@yanchith/editor, src/editor/scope.jai:306], [@valignatev/hitboxer, main.jai:1551], [@lungsin/we-have-splitwise-at-home, splitbill.jai:72]
 DEFAULT_SPACES :: " \t\r\n";
 // The bytes [parse_token] treats as tokens of their own by default: `;`, `=`, `(` and `)`.
+// Sources: [@jblow-stream-value, 0:06:08]
 DEFAULT_DELIMITERS :: ";=()";
 
 // The part of `s` that starts at `index` and holds at most `count` bytes; empty when `index` is
@@ -123,7 +124,7 @@ ends_with :: (s: string, suffix: string) -> bool {
 // ```jai
 // assert(begins_with_nocase("Content-Length: 5", "content-length"));
 // ```
-// Sources: [@nulldonut/mewip, main.jai:187], [@kujukuju/contiguousjsonjai, module.jai:105], [@davidcolson/photon, source/command_palette.jai:983]
+// Sources: [@davidcolson/photon, source/command_palette.jai:983], [@nulldonut/mewip, main.jai:187], [@kujukuju/contiguousjsonjai, module.jai:105]
 begins_with_nocase :: (s: string, prefix: string) -> bool {
     return s.count >= prefix.count && equal_nocase(slice(s, 0, prefix.count), prefix);
 }
@@ -160,7 +161,7 @@ is_any :: (c: u8, chars: string) -> bool {
 // assert(find_index_from_left("a/b/c", #char "/", 2) == 3);
 // assert(find_index_from_left("abc", #char "/") == -1);
 // ```
-// Sources: [@corruptmemory/jai-wayland, src/xml.jai:91], [@dinkelspiel/lavender, src/common/fuzzy.jai:8], [@rluba/uniform, parse.jai:2511]
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:31:06], [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:15:42], [@valigo-2025-10-15-test-runner-from-scratch-advanced, 2:35:04]
 find_index_from_left :: (s: string, byte: u8, start_index := 0) -> s64 #no_abc {
     if s.count - start_index >= VECTOR_MIN return vector_find(s, byte, start_index);
     for i: max(start_index, 0)..s.count - 1 if s[i] == byte return i;
@@ -172,7 +173,7 @@ find_index_from_left :: (s: string, byte: u8, start_index := 0) -> s64 #no_abc {
 // ```jai
 // assert(find_index_from_right("a/b/c", #char "/") == 3);
 // ```
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:466], [@corruptmemory/understanding-graphics-apis, tools/lesson-check/check.jai:162], [@ivo-balbaert/the_way_to_jai, examples/19/19.4_string_operations.jai:74]
+// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:16:12], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:24:06], [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:40:21]
 find_index_from_right :: (s: string, byte: u8) -> s64 #no_abc {
     if s.count >= VECTOR_MIN return vector_find_last(s, byte);
     return scan_last(s, byte);
@@ -186,7 +187,7 @@ find_index_from_right :: (s: string, byte: u8) -> s64 #no_abc {
 // assert(find_index_of_any_from_left("key=value;", "=;") == 3);
 // assert(find_index_of_any_from_left("key=value;", "=;", 4) == 9);
 // ```
-// Sources: [@lungsin/we-have-splitwise-at-home, splitbill.jai:72], [@creikey/fastcord, src/discord/account.jai:294], [@c4llv07e/jai_projects, ste.jai:306]
+// Sources: [@creikey/fastcord, src/discord/account.jai:294], [@c4llv07e/jai_projects, ste.jai:306], [@lungsin/we-have-splitwise-at-home, splitbill.jai:72]
 find_index_of_any_from_left :: (s: string, bytes: string, start_index := 0) -> s64 #no_abc {
     if s.count - start_index >= VECTOR_MIN return vector_find_any(s, bytes, start_index);
     for i: max(start_index, 0)..s.count - 1 if is_any(s[i], bytes) return i;
@@ -214,6 +215,7 @@ find_index_of_any_from_right :: (s: string, bytes: string) -> s64 #no_abc {
 // assert(find_index_from_left("banana", "ana", 2) == 3);
 // assert(find_index_from_left("banana", "") == -1);
 // ```
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:31:06], [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:15:42], [@valigo-2025-10-15-test-runner-from-scratch-advanced, 2:35:04]
 find_index_from_left :: (s: string, substring: string, start_index := 0) -> s64 {
     if substring.count == 0 return -1;
 
@@ -248,6 +250,7 @@ find_index_from_left :: (s: string, substring: string, start_index := 0) -> s64 
 // ```jai
 // assert(find_index_from_right("banana", "ana") == 3);
 // ```
+// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:16:12], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:24:06], [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:40:21]
 find_index_from_right :: (s: string, substring: string) -> s64 {
     if substring.count == 0 return -1;
     if s.count >= SUBSTRING_VECTOR_MIN return vector_find_last_substring(s, substring);
@@ -283,7 +286,7 @@ index_of_string_nocase :: (s: string, substring: string) -> int, found: bool {
 // found, rest := contains("copper/blue", "per/");
 // assert(found && rest == "blue");
 // ```
-// Sources: [@dinkelspiel/lavender, tests/run.jai:171], [@mimhufford/adventofcode, 2023/19.jai:117], [@drshapeless/xml-parser, lexer.jai:202]
+// Sources: [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 4:18:45], [@dinkelspiel/lavender, tests/run.jai:171], [@mimhufford/adventofcode, 2023/19.jai:117]
 contains :: (s: string, substring: string) -> (found: bool, remainder: string) {
     i := find_index_from_left(s, substring);
     if i < 0 return false, "";
@@ -309,6 +312,7 @@ contains_nocase :: (s: string, substring: string) -> (found: bool, remainder: st
 // found, rest := contains("key=value", #char "=");
 // assert(found && rest == "value");
 // ```
+// Sources: [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 4:18:45], [@dinkelspiel/lavender, tests/run.jai:171], [@mimhufford/adventofcode, 2023/19.jai:117]
 contains :: (s: string, char: u8) -> (found: bool, remainder: string) {
     i := find_index_from_left(s, char);
     if i < 0 return false, "";
@@ -367,7 +371,7 @@ replace_chars :: (s: string, chars: string, replacement: u8) {
 // to_lower_in_place(text);
 // assert(text == "mixed");
 // ```
-// Sources: [@sjorsdonkers/toml-jai, src/serialize.jai:278], [@murky15/codebase, code/archive/bean_game/map_and_menu.jai:421], [@awayofmusic/awayofmusic, thegame_settings.jai:417]
+// Sources: [@murky15/codebase, code/archive/bean_game/map_and_menu.jai:421], [@awayofmusic/awayofmusic, thegame_settings.jai:417], [@sjorsdonkers/toml-jai, src/serialize.jai:278]
 to_lower_in_place :: ($$s: string) {
     for i: 0..s.count - 1 s.data[i] = to_lower(s[i]);
 }
@@ -448,7 +452,7 @@ trim_right :: (s: string, chars := DEFAULT_SPACES) -> string {
 // ```
 //
 // - chars: the bytes to cut off, as a string of them: whitespace by default.
-// Sources: [@dinkelspiel/lavender, src/common/ini.jai:7], [@mimhufford/adventofcode, 2017/02.jai:5], [@tsoding/markut, jai/modules/jaison/typed.jai:400]
+// Sources: [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:12:08], [@dinkelspiel/lavender, src/common/ini.jai:7], [@mimhufford/adventofcode, 2017/02.jai:5]
 trim :: (s: string, chars := DEFAULT_SPACES) -> string {
     return trim_right(trim_left(s, chars), chars);
 } @UseResult
@@ -469,6 +473,7 @@ eat_trailing_spaces :: (_s: string) -> string {
 // assert(eat_until_space("word and more") == "word");
 // assert(eat_until_space("single") == "single");
 // ```
+// Sources: [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 4:01:41], [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:22:12], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 2:56:30]
 eat_until_space :: (_s: string) -> string {
     return stop_at_any(_s, DEFAULT_SPACES);
 }
@@ -478,7 +483,7 @@ eat_until_space :: (_s: string) -> string {
 // ```jai
 // assert(stop_at_any("name=value", "=:") == "name");
 // ```
-// Sources: [@gabrielmfern/forbear, build.jai:127], [@grouflon/yae-jai, tools/reflection.jai:47], [@c4llv07e/jai_projects, keybinds.jai:170]
+// Sources: [@grouflon/yae-jai, tools/reflection.jai:47], [@gabrielmfern/forbear, build.jai:127], [@c4llv07e/jai_projects, keybinds.jai:170]
 stop_at_any :: (s: string, bytes: string) -> string {
     i := find_index_of_any_from_left(s, bytes);
     if i < 0 return s;
@@ -515,6 +520,7 @@ normalize_line_endings :: (s: *string) {
 // defer free(text);
 // assert(text == "one\ntwo");
 // ```
+// Sources: [@achmli/jaileetcode, problems.jai:216]
 normalize_line_endings :: (s: string) -> string {
     result := copy_string(s);
     normalize_line_endings(*result);
@@ -533,7 +539,7 @@ normalize_line_endings :: (s: string) -> string {
 // found, left, right = split_from_left("none", #char "=");
 // assert(!found && left == "none" && right == "");
 // ```
-// Sources: [@mimhufford/adventofcode, 2025/11.jai:60], [@gabrielmfern/forbear, build.jai:280], [@qiekn/jai, file/parse.jai:19]
+// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:10:26], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:15:49], [@jblow-stream-2025-07-14-compiler-game-programming, 0:58:53]
 split_from_left :: (s: string, byte: u8) -> (found: bool, left: string, right: string) {
     i := find_index_from_left(s, byte);
     if i < 0 return false, s, "";
@@ -552,7 +558,7 @@ split_from_left :: (s: string, byte: u8) -> (found: bool, left: string, right: s
 // found, left, right = split_from_right("abc", #char ".");
 // assert(!found && left == "abc" && right == "");
 // ```
-// Sources: [@superjustin5000/tools_jai, asset_builder.jai:447], [@marvhus/mh-http, parse_request.jai:83], [@breush/sloubi-chess, src/display/uci.jai:156]
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:49:22], [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:15:42], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:34:50]
 split_from_right :: (s: string, byte: u8) -> (found: bool, left: string, right: string) {
     i := find_index_from_right(s, byte);
     if i < 0 return false, s, "";
@@ -567,6 +573,7 @@ split_from_right :: (s: string, byte: u8) -> (found: bool, left: string, right: 
 // found, left, right := split_from_left("a::b::c", "::");
 // assert(found && left == "a" && right == "b::c");
 // ```
+// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:10:26], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:15:49], [@jblow-stream-2025-07-14-compiler-game-programming, 0:58:53]
 split_from_left :: (s: string, separator: string) -> (found: bool, left: string, right: string) {
     i := find_index_from_left(s, separator);
     if i < 0 return false, s, "";
@@ -581,6 +588,7 @@ split_from_left :: (s: string, separator: string) -> (found: bool, left: string,
 // found, left, right := split_from_right("a::b::c", "::");
 // assert(found && left == "a::b" && right == "c");
 // ```
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:49:22], [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:15:42], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:34:50]
 split_from_right :: (s: string, separator: string) -> (found: bool, left: string, right: string) {
     i := find_index_from_right(s, separator);
     if i < 0 return false, s, "";
@@ -594,7 +602,7 @@ split_from_right :: (s: string, separator: string) -> (found: bool, left: string
 // found, left, right := split_from_left_by_any("a,b;c", ",;");
 // assert(found && left == "a" && right == "b;c");
 // ```
-// Sources: [@tsoding/voronoi-browser, voronoi.jai:219], [@stuart-mouse/jai-lsd, dom.jai:273], [@0xab3/webrtc-jai, modules/Sdp.jai:63]
+// Sources: [@stuart-mouse/jai-lsd, dom.jai:273], [@0xab3/webrtc-jai, modules/Sdp.jai:63], [@tsoding/voronoi-browser, voronoi.jai:219]
 split_from_left_by_any :: (s: string, bytes: string) -> (found: bool, left: string, right: string) {
     i := find_index_of_any_from_left(s, bytes);
     if i < 0 return false, s, "";
@@ -644,7 +652,7 @@ split_from_right_by_any :: (s: string, bytes: string) -> (found: bool, left: str
 // defer array_free(parts);
 // assert(parts.count == 4 && parts[0] == "" && parts[1] == "a" && parts[3] == "");
 // ```
-// Sources: [@gothamor/tokimeki-memorial-english-patch, native/src/render/crt_looks.jai:271], [@dinkelspiel/lavender, src/common/ini.jai:6], [@mimhufford/adventofcode, 2015/05.jai:2]
+// Sources: [@dinkelspiel/lavender, src/common/ini.jai:6], [@mimhufford/adventofcode, 2015/05.jai:2], [@demonkingswarn/aoc2026, day1_sol1.jai:20]
 split :: (s: string, separator: $T/ .[string, u8]) -> [] string {
     result: [..] string;
     rest := s;
@@ -677,7 +685,7 @@ split :: (s: string, separator: $T/ .[string, u8]) -> [] string {
 // ```jai
 // assert(join("a", "b", "c", separator = "-") == "a-b-c");
 // ```
-// Sources: [@gothamor/tokimeki-memorial-english-patch, native/src/render/crt_looks.jai:294], [@dinkelspiel/lavender, src/compositor/config.jai:192], [@aceinetx/jaixpr, main.jai:205]
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:50:05], [@dinkelspiel/lavender, src/compositor/config.jai:192], [@exercism/jai, exercises/shared/generator/tests.jai:16]
 join :: (inputs: ..string, separator := "", before_first := false, after_last := false) -> string {
     builder: String_Builder;
 

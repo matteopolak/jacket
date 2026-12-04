@@ -269,7 +269,7 @@ make_matrix4 :: (m: $T/interface AnyMatrix3) -> Matrix4 {
 // transpose(*m);
 // assert(m == t);
 // ```
-// Sources: [@carterhall/ender, main.jai:307], [@sjbarras/gltf_parser, module.jai:1545], [@autols/autolib, imgui_sdl_gl.jai:85]
+// Sources: [@autols/autolib, imgui_sdl_gl.jai:85], [@carterhall/ender, main.jai:307], [@sjbarras/gltf_parser, module.jai:1545]
 transpose :: (m: Matrix3) -> Matrix3 {
     r: Matrix3;
     for i: 0..2 for j : 0..2 r.coef[i][j] = m.coef[j][i];
@@ -289,7 +289,7 @@ transpose :: (m: Matrix3) -> Matrix3 {
 // transpose(*m);
 // assert(m == t);
 // ```
-// Sources: [@carterhall/ender, main.jai:307], [@sjbarras/gltf_parser, module.jai:1545], [@autols/autolib, imgui_sdl_gl.jai:85]
+// Sources: [@autols/autolib, imgui_sdl_gl.jai:85], [@carterhall/ender, main.jai:307], [@sjbarras/gltf_parser, module.jai:1545]
 transpose :: (m: Matrix4) -> Matrix4 {
     r: Matrix4;
     for i: 0..3 for j : 0..3 r.coef[i][j] = m.coef[j][i];
@@ -309,7 +309,7 @@ transpose :: (m: Matrix4) -> Matrix4 {
 // transpose(*m);
 // assert(m == t);
 // ```
-// Sources: [@carterhall/ender, main.jai:307], [@sjbarras/gltf_parser, module.jai:1545], [@autols/autolib, imgui_sdl_gl.jai:85]
+// Sources: [@autols/autolib, imgui_sdl_gl.jai:85], [@carterhall/ender, main.jai:307], [@sjbarras/gltf_parser, module.jai:1545]
 transpose :: (m: *Matrix3) {
     m.* = transpose(m.*);
 }
@@ -327,7 +327,7 @@ transpose :: (m: *Matrix3) {
 // transpose(*m);
 // assert(m == t);
 // ```
-// Sources: [@carterhall/ender, main.jai:307], [@sjbarras/gltf_parser, module.jai:1545], [@autols/autolib, imgui_sdl_gl.jai:85]
+// Sources: [@autols/autolib, imgui_sdl_gl.jai:85], [@carterhall/ender, main.jai:307], [@sjbarras/gltf_parser, module.jai:1545]
 transpose :: (m: *Matrix4) {
     m.* = transpose(m.*);
 }
@@ -379,7 +379,7 @@ identity :: (m: *$T/interface AnyMatrix) {
 // m := make_scale_matrix4(xyz(2, 3, 4));
 // assert(transform_point(m, xyz(1, 1, 1)) == xyz(2, 3, 4));
 // ```
-// Sources: [@beattiecameron/gltf_parser, module.jai:1461], [@sjbarras/gltf_parser, module.jai:1552], [@irvingwash/metal, source/entity.jai:42]
+// Sources: [@irvingwash/metal, source/entity.jai:42], [@beattiecameron/gltf_parser, module.jai:1461], [@sjbarras/gltf_parser, module.jai:1552]
 make_scale_matrix4 :: (v: Vector3) -> Matrix4 {
     r := Matrix4_Identity;
     r._11 = v.x;
@@ -493,7 +493,7 @@ scale :: (m: *$T/interface AnyMatrix3, v: Vector3) {
 // assert(m._14 == 1 && m._24 == 2 && m._34 == 3);
 // assert(m * xyzw(0, 0, 0, 1) == xyzw(1, 2, 3, 1));
 // ```
-// Sources: [@carterhall/ender, main.jai:244], [@beattiecameron/gltf_parser, module.jai:1461], [@sjbarras/gltf_parser, module.jai:1552]
+// Sources: [@beattiecameron/gltf_parser, module.jai:1461], [@carterhall/ender, main.jai:244], [@sjbarras/gltf_parser, module.jai:1552]
 make_translation_matrix4 :: (v: Vector3) -> Matrix4 {
     r := Matrix4_Identity;
     r._14 = v.x;
@@ -557,7 +557,7 @@ translate :: (using m: *Matrix4, t: Vector3) {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@carterhall/ender, main.jai:241], [@dgrisham/jai-simp, examples/render_to_texture.jai:183], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
+// Sources: [@carterhall/ender, main.jai:241], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183], [@dgrisham/jai-simp, examples/render_to_texture.jai:183]
 rotate :: (m: Matrix3, q: Quaternion) -> Matrix3 {
     return multiply(m, rotation_matrix(Matrix3, q));
 }
@@ -577,7 +577,7 @@ rotate :: (m: Matrix3, q: Quaternion) -> Matrix3 {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@carterhall/ender, main.jai:241], [@dgrisham/jai-simp, examples/render_to_texture.jai:183], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
+// Sources: [@carterhall/ender, main.jai:241], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183], [@dgrisham/jai-simp, examples/render_to_texture.jai:183]
 rotate :: (m: Matrix4, q: Quaternion) -> Matrix4 {
     return multiply(m, rotation_matrix(Matrix4, q));
 }
@@ -624,7 +624,7 @@ make_matrix_from_rows :: (xprime: Vector3, yprime: Vector3, zprime: Vector3, $T 
 // m := make_matrix_from_columns(xyz(0, 1, 0), xyz(1, 0, 0), xyz(0, 0, 1));
 // assert(m * xyzw(1, 0, 0, 1) == xyzw(0, 1, 0, 1));
 // ```
-// Sources: [@carterhall/ender, mesh.jai:163], [@breush/lava-jai, modules/Chamber/linear-algebra/mat.jai:264], [@ostef/gizmo, math.jai:90]
+// Sources: [@breush/lava-jai, modules/Chamber/linear-algebra/mat.jai:264], [@carterhall/ender, mesh.jai:163], [@ostef/gizmo, math.jai:90]
 make_matrix_from_columns :: (xprime: Vector3, yprime: Vector3, zprime: Vector3, $T := Matrix4) -> T {
     return make_matrix_from_rows(xyz(xprime.x, yprime.x, zprime.x), xyz(xprime.y, yprime.y, zprime.y), xyz(xprime.z, yprime.z, zprime.z), T);
 }
@@ -678,7 +678,7 @@ make_look_at_matrix :: (viewpoint: Vector3, look_at: Vector3, reference_up_vecto
 // p := m * xyzw(2, 1, -1, 1); // right, top, near
 // assert(abs(p.x - 1) < 0.0001 && abs(p.y - 1) < 0.0001 && abs(p.z + 1) < 0.0001);
 // ```
-// Sources: [@xyaman/breakout, modules/UI/renderer.jai:131], [@grouflon/yae-jai, camera.jai:37], [@autols/autolib, imgui_sdl_gl.jai:84]
+// Sources: [@grouflon/yae-jai, camera.jai:37], [@autols/autolib, imgui_sdl_gl.jai:84], [@xyaman/breakout, modules/UI/renderer.jai:131]
 orthographic_projection_matrix :: (left: float, right: float, bottom: float, top: float, near: float, far: float, depth_range_01 := false) -> Matrix4 {
     r := Matrix4_Identity;
     r._11 = 2 / (right - left);
@@ -755,7 +755,7 @@ make_frustum_matrix :: (l: float, r: float, b: float, t: float, n: float, f: flo
 // p = m * xyzw(1, 1, -1, 1); // a point at 45 degrees lands at the edge of clip space
 // assert(abs(p.x / p.w - 1) < 0.0001 && abs(p.y / p.w - 1) < 0.0001);
 // ```
-// Sources: [@carterhall/ender, main.jai:261], [@4iwen/voxerra, engine/renderer/camera.jai:46], [@dirthutgames/emberborn-voxel, src/rendering/debug_lines.jai:88]
+// Sources: [@4iwen/voxerra, engine/renderer/camera.jai:46], [@carterhall/ender, main.jai:261], [@dirthutgames/emberborn-voxel, src/rendering/debug_lines.jai:88]
 make_projection_matrix :: (fov_vertical: float, aspect_ratio_horizontal_over_vertical: float, z_near: float, z_far: float, x_offset := 0.0, y_offset := 0.0, depth_range_01 := false) -> Matrix4 {
     t := z_near * tan(fov_vertical / 2);
     r := t * aspect_ratio_horizontal_over_vertical;
@@ -812,7 +812,7 @@ adjoint_transpose :: (m: Matrix3) -> Matrix3 {
 // ok4, inv4 := inverse(Matrix4.{});
 // assert(!ok4 && inv4 == Matrix4_Identity);
 // ```
-// Sources: [@superjustin5000/tools_jai, fbx.jai:968], [@carterhall/ender, main.jai:245], [@grouflon/yae-jai, camera.jai:58]
+// Sources: [@grouflon/yae-jai, camera.jai:58], [@superjustin5000/tools_jai, fbx.jai:968], [@carterhall/ender, main.jai:245]
 inverse :: (a: Matrix3, epsilon := 0.001) -> (success: bool, result: Matrix3) {
     co := adjoint_transpose(a);
     d := dot(a.v[0], co.v[0]);
@@ -841,7 +841,7 @@ inverse :: (a: Matrix3, epsilon := 0.001) -> (success: bool, result: Matrix3) {
 // ok4, inv4 := inverse(Matrix4.{});
 // assert(!ok4 && inv4 == Matrix4_Identity);
 // ```
-// Sources: [@superjustin5000/tools_jai, fbx.jai:968], [@carterhall/ender, main.jai:245], [@grouflon/yae-jai, camera.jai:58]
+// Sources: [@grouflon/yae-jai, camera.jai:58], [@superjustin5000/tools_jai, fbx.jai:968], [@carterhall/ender, main.jai:245]
 inverse :: (m: Matrix4) -> (success: bool, result: Matrix4) {
     return inverse_gaussian_elimination(m);
 }
@@ -1074,6 +1074,7 @@ make_reflector :: (v: Vector3) -> (u: Vector3) {
 // reflect_cols(*m, make_reflector(xyz(0, 3, 4)));
 // assert(abs((m * xyz(0, 3, 4)).z + 5) < 0.0001);
 // ```
+// Sources: [@jblow-stream-2021-07-02-making-thing, 0:58:18]
 reflect_cols :: (M: *Matrix3, u: Vector3) {
     for i: 0..2 M.v[i] -= u * dot(M.v[i], u);
 }
@@ -1090,6 +1091,7 @@ reflect_cols :: (M: *Matrix3, u: Vector3) {
 // reflect_rows(*m, make_reflector(xyz(0, 3, 4)));
 // assert(abs((m * xyz(0, 3, 4)).z + 5) < 0.0001);
 // ```
+// Sources: [@jblow-stream-2021-07-02-making-thing, 0:58:02]
 reflect_rows :: (M: *Matrix3, u: Vector3) {
     r := transpose(M.*);
     reflect_cols(*r, u);
@@ -1110,7 +1112,7 @@ reflect_rows :: (M: *Matrix3, u: Vector3) {
 // back := q * s;
 // for 0..8 assert(abs(back.floats[it] - m.floats[it]) < 0.0001);
 // ```
-// Sources: [@ostef/linalg, matrix.jai:987], [@ostef/gizmo, math.jai:486]
+// Sources: [@jblow-stream-2020-12-03-programming-compiler-improvementing-also-chai, 3:39:08], [@ostef/linalg, matrix.jai:987], [@ostef/gizmo, math.jai:486]
 polar_decomp :: (M: Matrix3) -> (Q: Matrix3, S: Matrix3, det: float) {
     // Jacobi eigensystem of M^T M: singular values, then an orthogonal completion.
     OFF_DIAGONAL_EPSILON :: 0.00000001;

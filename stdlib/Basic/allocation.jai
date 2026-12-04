@@ -7,14 +7,14 @@
 // memory[0] = 7;
 // assert(memory[0] == 7);
 // ```
-// Sources: [@mimhufford/adventofcode, 2015/04.jai:65], [@rluba/jai-postgres, module.jai:86], [@tsoding/markut, jai/modules/jaison/generic.jai:230]
+// Sources: [@jblow-2020-12-06-q-programming-language-users, 0:30:02], [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 0:25:38], [@mimhufford/adventofcode, 2015/04.jai:65]
 alloc :: (size: s64) -> *void {
     assert(size >= 0);
     return allocator_call(context.allocator, .ALLOCATE, size, 0, null);
 }
 
 // What the allocator `b` can do (its `Allocator_Caps`) and its name.
-// Sources: [@gufnz/jaimodules-bucket_allocator, tests.jai:13], [@ivo-balbaert/the_way_to_jai, examples/21/21.3_allocators_check.jai:43], [@kolin63/the_way_to_jai, examples/21/21.3_allocators_check.jai:43]
+// Sources: [@gufnz/jaimodules-bucket_allocator, tests.jai:13], [@kolin63/the_way_to_jai, examples/21/21.3_allocators_check.jai:43], [@ivo-balbaert/the_way_to_jai, examples/21/21.3_allocators_check.jai:43]
 get_capabilities :: (b: Allocator) -> (caps: Allocator_Caps, name: string) {
     name: string;
     flags := b.proc(.CAPS, 0, 0, *name, null);
@@ -28,7 +28,7 @@ get_capabilities :: (b: Allocator) -> (caps: Allocator_Caps, name: string) {
 // number := New(int);
 // free(number);
 // ```
-// Sources: [@dinkelspiel/lavender, src/compositor/layout.jai:136], [@rluba/uniform, parse.jai:173], [@demonkingswarn/aoc2026, day1_sol1.jai:18]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 1:26:45], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 3:04:49], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:17]
 free :: (memory: *void) {
     allocator_call(context.allocator, .FREE, 0, 0, memory);
 }
@@ -58,6 +58,7 @@ realloc :: (memory: *void, size: s64, old_size: s64) -> *void {
 // assert(s == "1-2");
 // free(s);
 // ```
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 1:26:45], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 3:04:49], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:17]
 free :: inline (s: string) {
     free(s.data);
 }
@@ -88,7 +89,7 @@ alloc_string :: (count: int) -> string {
 // defer free(copy);
 // assert(copy == original && copy.data != original.data);
 // ```
-// Sources: [@dinkelspiel/lavender, src/compositor/config.jai:92], [@mimhufford/adventofcode, 2017/04.jai:16], [@demonkingswarn/dix, module.jai:145]
+// Sources: [@demonkingswarn/dix, module.jai:145], [@dinkelspiel/lavender, src/compositor/config.jai:92], [@mimhufford/adventofcode, 2017/04.jai:16]
 copy_string :: (s: string) -> string {
     result := alloc_string(s.count);
     memcpy(result.data, s.data, s.count);
@@ -103,7 +104,7 @@ copy_string :: (s: string) -> string {
 // view := to_string(bytes, 4);
 // assert(view == "hell");
 // ```
-// Sources: [@corruptmemory/jai-wayland, first.jai:146], [@demonkingswarn/dix, module.jai:145], [@rluba/jai-postgres, module.jai:199]
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:07], [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:08:19], [@jblow-stream-2019-09-04-4th-compily-compiler-programming, 3:04:32]
 to_string :: inline (s: *u8, length: s64) -> string {
     return .{ length, s };
 }
@@ -117,6 +118,7 @@ to_string :: inline (s: *u8, length: s64) -> string {
 // buffer[1] = #char "i";
 // assert(to_string(buffer) == "hi");
 // ```
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:07], [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:08:19], [@jblow-stream-2019-09-04-4th-compily-compiler-programming, 3:04:32]
 to_string :: (c_string: [] u8) -> string {
     i: s64 = 0;
     while i < c_string.count && c_string[i] != 0 i += 1;
@@ -131,7 +133,7 @@ to_string :: (c_string: [] u8) -> string {
 // defer free(c);
 // assert(c[3] == 0 && to_string(c, 3) == "abc");
 // ```
-// Sources: [@rluba/jai-postgres, module.jai:165], [@nulldonut/tm, modules/id/module.jai:20], [@max3a3/sdl3_jacket_jai, src/sdl-examples/copy_and_readback.jai:28]
+// Sources: [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 0:37:48], [@rluba/jai-postgres, module.jai:165], [@nulldonut/tm, modules/id/module.jai:20]
 to_c_string :: (s: string) -> *u8 {
     result := cast(*u8) alloc(s.count + 1);
 
@@ -154,7 +156,7 @@ to_c_string :: (s: string) -> *u8 {
 // Initialize(*p);
 // assert(p.x == 5 && p.y == 6);
 // ```
-// Sources: [@toolateralus/tali, modules/Arena.jai:36], [@demonkingswarn/ldtkloader.jai, module.jai:56], [@davidcolson/ui, ui.jai:419]
+// Sources: [@davidcolson/ui, ui.jai:419], [@toolateralus/tali, modules/Arena.jai:36], [@demonkingswarn/ldtkloader.jai, module.jai:56]
 Initialize :: (memory: *$T) {
     memory.* = T.{};
 }
@@ -192,7 +194,7 @@ is_zero_default :: ($T: Type) -> bool {
 // ```
 //
 // - initialized: set to `false` to skip setting the default; the bytes are then whatever the allocator returned.
-// Sources: [@dinkelspiel/lavender, src/compositor/layout.jai:67], [@mimhufford/adventofcode, 2017/14.jai:20], [@demonkingswarn/dix, module.jai:60]
+// Sources: [@jblow-2014-10-31-demo-base-language-compile-time-execution, 0:21:33], [@demonkingswarn/dix, module.jai:60], [@dinkelspiel/lavender, src/compositor/layout.jai:67]
 New :: ($T: Type, $initialized := true) -> *T {
     memory := cast(*T) alloc(size_of(T));
 
@@ -217,7 +219,7 @@ New :: ($T: Type, $initialized := true) -> *T {
 //
 // - alignment: in bytes, a power of two. The type's own alignment when negative.
 // - initialized: set to `false` to leave the elements as the allocator returned them.
-// Sources: [@mimhufford/adventofcode, 2015/06.jai:4], [@rluba/uniform, nfa.jai:46], [@rluba/jai-postgres, module.jai:75]
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:34:05], [@mimhufford/adventofcode, 2015/06.jai:4], [@rluba/jai-postgres, module.jai:75]
 NewArray :: (count: s64, $T: Type, $initialized := true, alignment: s32 = -1) -> (result: [] T, unaligned_base: *void) {
     assert(count >= 0);
     desired := cast(s64) alignment;
@@ -244,7 +246,7 @@ NewArray :: (count: s64, $T: Type, $initialized := true, alignment: s32 = -1) ->
 // assert(align_forward(13, 8) == 16);
 // assert(align_forward(16, 8) == 16);
 // ```
-// Sources: [@judah-caruso/jai-hot-reload, source/util.jai:57], [@tracemyers/ack, allocation/linear_allocator.jai:175], [@tackwin/iceescape, src/WRender.jai:2478]
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:34:05], [@tracemyers/ack, allocation/linear_allocator.jai:175], [@tackwin/iceescape, src/WRender.jai:2478]
 align_forward :: (orig_size: s64, alignment: s64) -> s64 {
     assert(alignment > 0);
     return ((orig_size + alignment - 1) / alignment) * alignment;
@@ -260,7 +262,7 @@ align_forward :: (orig_size: s64, alignment: s64) -> s64 {
 // }
 // reset_temporary_storage();
 // ```
-// Sources: [@dinkelspiel/lavender, src/compositor/config.jai:248], [@mimhufford/adventofcode, 2015/04.jai:14], [@rluba/uniform, compile.jai:151]
+// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:39:30], [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 2:37:25], [@jblow-stream-2023-06-09-compilerrrrrr, 0:42:44]
 push_allocator :: (allocator: Allocator) #expand #no_debug {
     previous_allocator := context.allocator;
     context.allocator = allocator;
@@ -271,6 +273,7 @@ push_allocator :: (allocator: Allocator) #expand #no_debug {
 //
 // - proc: the allocator procedure.
 // - data: handed to `proc` on every call.
+// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:39:30], [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 2:37:25], [@jblow-stream-2023-06-09-compilerrrrrr, 0:42:44]
 push_allocator :: (proc: Allocator_Proc, data: *void) #expand #no_debug {
     previous_allocator := context.allocator;
     context.allocator = Allocator.{ proc, data };

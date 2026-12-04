@@ -2,6 +2,7 @@
 
 // [write_string] without taking the output lock, so text from other threads may interleave with
 // it. Text a stream won't take is dropped.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:10], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:02:31], [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 1:44:36]
 write_string_unsynchronized :: (s: string, to_standard_error := false) #no_context {
     #if OS == .ANDROID {
         Android_Output.append_unsynchronized(s, to_standard_error);
@@ -24,6 +25,7 @@ write_string_unsynchronized :: (s: string, to_standard_error := false) #no_conte
 
 // Writes `s` to standard output, or standard error with `to_standard_error`, holding a lock so
 // lines from different threads don't mix. Unbuffered; text a stream won't take is dropped.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:25:11], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:23], [@jblow-stream-2021-03-21-compiler-attacc-bacc-end-2, 0:50:00]
 write_string :: (s: string, to_standard_error := false) #no_context #compiler {
     acquire_output_lock();
     defer release_output_lock();
@@ -31,7 +33,7 @@ write_string :: (s: string, to_standard_error := false) #no_context #compiler {
 }
 
 // Writes each string as [write_string] does, all under one lock.
-// Sources: [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 0:26:11]
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:22], [@jblow-stream-2023-09-01-morning-compiler, 1:55:23], [@jblow-2023-05-15-treemap-viewer-part-3, 4:33:36]
 write_strings :: (strings: ..string, to_standard_error := false) #no_context #compiler {
     acquire_output_lock();
     defer release_output_lock();
@@ -40,6 +42,7 @@ write_strings :: (strings: ..string, to_standard_error := false) #no_context #co
 
 #if OS == .ANDROID {
     // Writes the buffered standard output and error. Without `force`, only complete lines go.
+    // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:10]
     android_flush_write_string_buffer :: (force := false) #no_context {
         Android_Output.flush(force);
     }
@@ -47,6 +50,7 @@ write_strings :: (strings: ..string, to_standard_error := false) #no_context #co
 
 // The default `context.assertion_failed`: prints `file:line: assertion failed: message` and the
 // stack trace, if there is one, to standard error, then aborts.
+// Sources: [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 1:37:55], [@jblow-stream-2021-10-05-compiler-go-brrrrrrrr, 1:41:13], [@jblow-2020-12-06-q-programming-language-users, 0:26:18]
 runtime_support_assertion_failed :: (loc: Source_Code_Location, message: string) -> bool {
     write_string(loc.fully_pathed_filename, true);
     write_string(":", true);
@@ -71,12 +75,14 @@ runtime_support_assertion_failed :: (loc: Source_Code_Location, message: string)
 } @Cold
 
 // Stops in the debugger on Windows; elsewhere it aborts the program.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:03], [@jblow-2023-05-15-treemap-viewer-part-3, 4:33:36], [@jblow-stream-2021-03-22-compiler-fixins, 0:30:02]
 debug_break :: () #no_context {
     #if OS == .WINDOWS windows_debug_break();
     else abort_program();
 }
 
 // [debug_break], callable at compile time.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:03], [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 1:38:24], [@jblow-stream-2023-06-13-compiler-de-buge, 0:14:36]
 compile_time_debug_break :: () #compiler #no_context {
     debug_break();
 }

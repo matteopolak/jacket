@@ -1,5 +1,6 @@
 // Reviewed string overloads deliberately ignore define slices. Native blob
 // ownership differs between the copied-memory and direct file interfaces.
+// Sources: [@jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe, 1:47:23], [@jblow-stream-modern-c, 6:01:00]
 D3DCompile :: (shader: string, source_name: string, pDefines: [] string, pInclude: *ID3DInclude, entry_point: string, target: string, Flags1: u32, Flags2: u32) -> bytecode: string, errors: string, HRESULT {
     source := Native_Memory.terminated_copy(source_name);
 
@@ -30,6 +31,7 @@ D3DCompile :: (shader: string, source_name: string, pDefines: [] string, pInclud
 // Returns the bytecode blob, the diagnostics blob and the `HRESULT`. Either blob can be null, and the
 // caller releases each non-null blob with `IUnknown_Release`. A `file_name` that cannot be converted to
 // UTF-16 gives null blobs and `E_INVALIDARG`.
+// Sources: [@jblow-stream-modern-c, 6:01:00]
 D3DCompileFromFile :: (file_name: string, pDefines: [] string, pInclude: *ID3DInclude, entry_point: string, target: string, Flags1: u32, Flags2: u32) -> pCode: *ID3DBlob, pErrorMsgs: *ID3DBlob, HRESULT {
     file := Wide.argument(file_name);
     if !file return null, null, cast,trunc(HRESULT) 0x80070057;

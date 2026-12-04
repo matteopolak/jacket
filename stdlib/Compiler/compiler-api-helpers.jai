@@ -89,14 +89,14 @@ make_string_literal :: (s: string) -> *C.Code_Literal {
 }
 
 // Returns the file, line and column where `c` was written, as a `Source_Code_Location`.
-// Sources: [@dbechrd/jai-trivial, module.jai:291], [@grouflon/yae-jai, compile_time.jai:581], [@breush/lava-jai, modules/Sill/plugin.jai:215]
+// Sources: [@grouflon/yae-jai, compile_time.jai:581], [@breush/lava-jai, modules/Sill/plugin.jai:215], [@dbechrd/jai-trivial, module.jai:291]
 make_location :: (c: *C.Code_Node) -> Source_Code_Location {
     if !c return .{};
     return .{ get_filename(c), c.l0, c.c0 };
 }
 
 // Returns the full path of the file `node` was loaded from, or an empty string.
-// Sources: [@orangelightning219/jai-format, tests/tests.jai:81], [@rluba/stubborn, run.jai:114], [@tracemyers/ack, testing.jai:203]
+// Sources: [@tracemyers/ack, testing.jai:203], [@orangelightning219/jai-format, tests/tests.jai:81], [@rluba/stubborn, run.jai:114]
 get_filename :: (node: *C.Code_Node) -> string {
     if !node || !node.enclosing_load return "";
     return node.enclosing_load.fully_pathed_filename;
@@ -128,7 +128,7 @@ get_basename_and_path :: (input_name: string) -> (basename: string, path: string
 }
 
 // True if the struct `info` is, or starts with a `#as using` member that is, a struct called `base_name`.
-// Sources: [@ivo-balbaert/the_way_to_jai, examples/16/16.5_is_subclass_of.jai:33], [@hasexd/jai-test, src/ECS.jai:4], [@irvingwash/metal, build.jai:300]
+// Sources: [@hasexd/jai-test, src/ECS.jai:4], [@irvingwash/metal, build.jai:300], [@ivo-balbaert/the_way_to_jai, examples/16/16.5_is_subclass_of.jai:33]
 is_subclass_of :: (info: *Type_Info, base_name: string, first_call := true) -> bool {
     Basic.assert(first_call, "is_subclass_of(first_call=false) requires a behavioral contract");
     return has_base_type(info, base_name);

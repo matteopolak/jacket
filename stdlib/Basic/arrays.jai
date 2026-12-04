@@ -15,14 +15,14 @@
 // assert(values.data == data); // no growth, so nothing moved
 // array_free(values);
 // ```
-// Sources: [@mimhufford/adventofcode, 2017/2017.jai:5], [@rluba/uniform, char_class.jai:215], [@rluba/jai-postgres, module.jai:440]
+// Sources: [@jblow-2015-05-06-replacing-printf, 0:08:23], [@janpaul123-2021-02-10-jp-plays-jai-twitch-stream-2020, 1:47:23], [@mimhufford/adventofcode, 2017/2017.jai:5]
 array_reserve :: inline (array: *[..] $T, desired_items: s64) {
     array_reserve(cast(*Resizable_Array) array, desired_items, size_of(T));
     assert(cast(u64) array.data % align_of(T) == 0, "allocator returned storage with insufficient alignment");
 }
 
 // The untyped form of `array_reserve`, for code that only knows the element size in bytes.
-// Sources: [@mimhufford/adventofcode, 2017/2017.jai:5], [@rluba/uniform, char_class.jai:215], [@rluba/jai-postgres, module.jai:440]
+// Sources: [@jblow-2015-05-06-replacing-printf, 0:08:23], [@janpaul123-2021-02-10-jp-plays-jai-twitch-stream-2020, 1:47:23], [@mimhufford/adventofcode, 2017/2017.jai:5]
 array_reserve :: inline (array: *Resizable_Array, desired_items: s64, element_size: s64) {
     assert(desired_items >= 0 && element_size > 0);
     if desired_items <= array.allocated return;
@@ -38,7 +38,7 @@ array_reserve :: inline (array: *Resizable_Array, desired_items: s64, element_si
 
 // Makes room for one more element in `array` when it is full, doubling its capacity (at least 8).
 // A failed allocation fails an assert.
-// Sources: [@tsoding/markut, jai/modules/jaison/typed.jai:513], [@rluba/jaison, typed.jai:513], [@beattiecameron/gltf_parser, modules/jaison/typed.jai:513]
+// Sources: [@tsoding/markut, jai/modules/jaison/typed.jai:513], [@beattiecameron/gltf_parser, modules/jaison/typed.jai:513], [@rluba/jaison, typed.jai:513]
 maybe_grow :: inline (array: *Resizable_Array, element_size: s64) {
     if array.count < array.allocated return;
     capacity := max(cast(s64) 8, array.allocated * 2);
@@ -65,7 +65,7 @@ maybe_grow :: inline (array: *Resizable_Array, element_size: s64) {
 // assert(values.count == 4 && values[0] == 10 && values[3] == 40);
 // array_free(values);
 // ```
-// Sources: [@corruptmemory/jai-wayland, src/protocol.jai:83], [@dinkelspiel/lavender, src/compositor/config.jai:74], [@mimhufford/adventofcode, 2015/07.jai:88]
+// Sources: [@jblow-2016-03-04-q-code-modification, 0:02:10], [@jblow-2015-05-21-demo-implicit-context, 0:42:10], [@jblow-2015-04-01-polymorphic-procedures-part-1, 0:13:39]
 array_add :: (array: *[..] $T) -> *T {
     maybe_grow(cast(*Resizable_Array) array, size_of(T));
     result := array.data + array.count;
@@ -84,7 +84,7 @@ array_add :: (array: *[..] $T) -> *T {
 // assert(values.count == 1 && values[0] == 5);
 // array_free(values);
 // ```
-// Sources: [@corruptmemory/jai-wayland, src/protocol.jai:83], [@dinkelspiel/lavender, src/compositor/config.jai:74], [@mimhufford/adventofcode, 2015/07.jai:88]
+// Sources: [@jblow-2016-03-04-q-code-modification, 0:02:10], [@jblow-2015-05-21-demo-implicit-context, 0:42:10], [@jblow-2015-04-01-polymorphic-procedures-part-1, 0:13:39]
 array_add :: (array: *[..] $T, item: T) #no_abc {
     maybe_grow(cast(*Resizable_Array) array, size_of(T));
     array.data[array.count] = item;
@@ -99,7 +99,7 @@ array_add :: (array: *[..] $T, item: T) #no_abc {
 // assert(values.count == 3 && values[2] == 3);
 // array_free(values);
 // ```
-// Sources: [@corruptmemory/jai-wayland, src/protocol.jai:83], [@dinkelspiel/lavender, src/compositor/config.jai:74], [@mimhufford/adventofcode, 2015/07.jai:88]
+// Sources: [@jblow-2016-03-04-q-code-modification, 0:02:10], [@jblow-2015-05-21-demo-implicit-context, 0:42:10], [@jblow-2015-04-01-polymorphic-procedures-part-1, 0:13:39]
 array_add :: (array: *[..] $T, to_append: ..T) {
     if to_append.count == 0 return;
 
@@ -315,7 +315,7 @@ array_unordered_remove_by_index :: inline (array_pointer: *[] $T, index: s64) {
 // assert(!array_ordered_remove_by_value(*values, 99));
 // array_free(values);
 // ```
-// Sources: [@mimhufford/adventofcode, 2020/21.jai:38], [@mimhufford/flipflop, 05.jai:22], [@grouflon/yae-jai, physics.jai:138]
+// Sources: [@grouflon/yae-jai, physics.jai:138], [@mimhufford/adventofcode, 2020/21.jai:38], [@mimhufford/flipflop, 05.jai:22]
 array_ordered_remove_by_value :: inline (array_pointer: *[] $T, item: T) -> bool {
     found, index := array_find(array_pointer.*, item);
     if found array_ordered_remove_by_index(array_pointer, index);
@@ -341,7 +341,7 @@ array_ordered_remove_by_value :: inline (array_pointer: *[] $T, item: T) -> bool
 //
 // - stop_after_first: removes only the first match.
 // - compare: decides whether two elements are equal. `==` when not given.
-// Sources: [@mimhufford/adventofcode, 2018/07.jai:17], [@chowdhury-dsp/wdf_compiler, compiler/modules/netlist_converter.jai:378], [@breush/lava-jai, modules/Sill/entity.jai:64]
+// Sources: [@mimhufford/adventofcode, 2018/07.jai:17], [@breush/lava-jai, modules/Sill/entity.jai:64], [@chowdhury-dsp/wdf_compiler, compiler/modules/netlist_converter.jai:378]
 array_unordered_remove_by_value :: inline (array: *[] $T, item: T, $stop_after_first := false, $compare: (T, T) -> bool = null) -> s64 {
     removed: s64;
 
@@ -432,7 +432,7 @@ array_reset_keeping_memory :: inline (array: *[..] $T) {
 // array_free(values);
 // values = type_of(values).{};
 // ```
-// Sources: [@dinkelspiel/lavender, src/compositor/layout.jai:151], [@mimhufford/adventofcode, 2016/11.jai:175], [@gufnz/jaimodules-jai_parser, examples/cache_acceptance.jai:81]
+// Sources: [@jblow-stream-2019-09-04-compiler-game-bug-divestment-program, 3:04:52], [@dinkelspiel/lavender, src/compositor/layout.jai:151], [@gufnz/jaimodules-jai_parser, examples/cache_acceptance.jai:81]
 array_free :: inline (array: [] $T) {
     free(array.data);
 }
@@ -444,7 +444,7 @@ array_free :: inline (array: [] $T) {
 // array_add(*values, 1);
 // array_free(values);
 // ```
-// Sources: [@dinkelspiel/lavender, src/compositor/layout.jai:151], [@mimhufford/adventofcode, 2016/11.jai:175], [@gufnz/jaimodules-jai_parser, examples/cache_acceptance.jai:81]
+// Sources: [@jblow-stream-2019-09-04-compiler-game-bug-divestment-program, 3:04:52], [@dinkelspiel/lavender, src/compositor/layout.jai:151], [@gufnz/jaimodules-jai_parser, examples/cache_acceptance.jai:81]
 array_free :: (array: [..] $T) {
     if array.allocator.proc allocator_call(array.allocator, .FREE, 0, array.allocated * size_of(T), array.data);
     else free(array.data);
@@ -460,7 +460,7 @@ array_free :: (array: [..] $T) {
 // array_reset(*values);
 // assert(values.count == 0 && values.data == null);
 // ```
-// Sources: [@mimhufford/adventofcode, 2016/11.jai:118], [@konnortimmons1297/code_searcher, code_search.jai:39], [@gorevojd/my-jai-blob, module.jai:98]
+// Sources: [@jblow-2020-04-13-discussion-puzzle-game-movement-systems-sean, 2:18:46], [@mimhufford/adventofcode, 2016/11.jai:118], [@konnortimmons1297/code_searcher, code_search.jai:39]
 array_reset :: (array: *[] $T) {
     array_free(array.*);
     array.* = .{};
@@ -474,7 +474,7 @@ array_reset :: (array: *[] $T) {
 // array_reset(*values);
 // assert(values.count == 0);
 // ```
-// Sources: [@mimhufford/adventofcode, 2016/11.jai:118], [@konnortimmons1297/code_searcher, code_search.jai:39], [@gorevojd/my-jai-blob, module.jai:98]
+// Sources: [@jblow-2020-04-13-discussion-puzzle-game-movement-systems-sean, 2:18:46], [@mimhufford/adventofcode, 2016/11.jai:118], [@konnortimmons1297/code_searcher, code_search.jai:39]
 array_reset :: (array: *[..] $T) {
     array_free(array.*);
     array.* = type_of(array.*).{};
@@ -537,7 +537,7 @@ array_resize :: (array: *[] $T, new_count: s64, $initialize := true) {
 
 // Sets `data.allocator` to the context allocator, or the default allocator when the context has
 // none, so later growth and frees use it.
-// Sources: [@rluba/wait_group, module.jai:54], [@gorevojd/my-jai-blob, module.jai:29], [@rluba/tidy, module.jai:11]
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:34:05], [@rluba/wait_group, module.jai:54], [@gorevojd/my-jai-blob, module.jai:29]
 remember_allocators :: (data: *$T) {
     data.allocator = ifx context.allocator.proc then context.allocator else context.default_allocator;
 }

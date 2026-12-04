@@ -1,10 +1,12 @@
 #if OS == .WINDOWS Resources :: #import "Windows_Resources";
 
 // The text [log_help] prints.
+// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 1:24:42]
 HELP_STRING :: "Icon: -icon <filename> attaches an ICO file after the executable is written.\n";
 
 // Allocates the plugin and returns it, or null if allocation fails. It sets `init`, `message`, `shutdown` and
 // `log_help`.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:54:38], [@jblow-stream-2025-07-14-compiler-game-programming, 1:25:23], [@jblow-stream-2025-07-14-compiler-game-programming, 1:32:05]
 get_plugin :: () -> *C.Metaprogram_Plugin {
     state := B.New(Plugin_State);
     if !state return null;
@@ -58,7 +60,7 @@ log_help :: (p: *C.Metaprogram_Plugin) {
 // a message instead when no icon was given, and logs an error if setting it fails.
 //
 // Other messages are ignored.
-// Sources: [@yanchith/editor, build.jai:169], [@paylanon/editor, build.jai:184]
+// Sources: [@yanchith/editor, build.jai:169]
 message :: (p: *C.Metaprogram_Plugin, message: *C.Message) {
     if message.kind != .PHASE return;
 

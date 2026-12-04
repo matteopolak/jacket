@@ -29,7 +29,7 @@ Type_Info_Tag :: enum u32 {
 
 // The header of every type record. `runtime_size` is the size in bytes of a value of the type, or -1 while a struct is
 // still being laid out.
-// Sources: [@demonkingswarn/dix, module.jai:25], [@rluba/jai-postgres, custom_type_handling.jai:1], [@tsoding/markut, jai/modules/jaison/typed.jai:39]
+// Sources: [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:03:39], [@jblow-2015-02-12-q-after-run-time-type-info, 0:23:35], [@steven-mccauley-2026-11-25-learning-jai-programming-episode-9, 0:40:44]
 Type_Info :: struct {
     type: Type_Info_Tag;
     runtime_size: s64;
@@ -43,7 +43,7 @@ Type_Info_Integer :: struct {
 }
 
 // Type information for a floating-point type.
-// Sources: [@drshapeless/json-parser, module.jai:387], [@gufnz/jai, otherModules/Dynamic_Callback/utils.jai:284], [@breush/sloubi-chess, src/config.jai:137]
+// Sources: [@gufnz/jai, otherModules/Dynamic_Callback/utils.jai:284], [@breush/sloubi-chess, src/config.jai:137], [@drshapeless/json-parser, module.jai:387]
 Type_Info_Float :: struct {
     using #as info: Type_Info;
 }
@@ -93,11 +93,9 @@ Procedure_Flags :: enum_flags u32 {
     // Written with `#no_context`.
     SYNTACTICALLY_MARKED_AS_NO_CONTEXT :: 0x200;
     // A quick lambda (`(x) => x + 1`).
-    // Sources: [@gufnz/jaimodules-jai_parser, examples/parser_tokens_test.jai:13513], [@shadowcurse/tempest, first.jai:337]
     QUICK :: 0x400;
     // A procedure the compiler wrote itself, with no source of its own. Every header jaic
     // reports comes from source or from an instance of a polymorphic one, so it never sets this.
-    // Sources: [@tackwin/iceescape, Build.jai:73], [@nick-celestin-zizic/joogle, main.jai:133], [@shadowcurse/tempest, first.jai:335]
     COMPILER_GENERATED :: 0x80000;
     CPP_METHOD :: 0x1000;
     NO_CALL :: 0x2000;
@@ -115,7 +113,7 @@ Procedure_Flags :: enum_flags u32 {
 }
 
 // A procedure type.
-// Sources: [@weirdbirds/jay_ecs, system.jai:245], [@thegag96/jai-egl, modules/EGL/module.jai:23], [@ivo-balbaert/the_way_to_jai, examples/17/17.14_reflection_procedure.jai:8]
+// Sources: [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 1:43:39], [@weirdbirds/jay_ecs, system.jai:245], [@thegag96/jai-egl, modules/EGL/module.jai:23]
 Type_Info_Procedure :: struct {
     using #as info: Type_Info;
     argument_types: [] *Type_Info;
@@ -135,7 +133,7 @@ Enum_Type_Flags :: enum_flags u16 {
 }
 
 // An enum type. `names[i]` has the value `values[i]`.
-// Sources: [@rluba/jai-postgres, module.jai:485], [@tsoding/markut, jai/modules/jaison/typed.jai:189], [@sogocze/jai_yyjson, wrapper.jai:554]
+// Sources: [@jblow-2017-10-04-compiler-debugging, 0:54:06], [@rluba/jai-postgres, module.jai:485], [@tsoding/markut, jai/modules/jaison/typed.jai:189]
 Type_Info_Enum :: struct {
     using #as info: Type_Info;
     name: string;
@@ -158,6 +156,7 @@ Struct_Textual_Flags :: enum_flags u32 {
 }
 
 // Properties of a struct the compiler works out.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:08:42]
 Struct_Nontextual_Flags :: enum_flags u32 {
     // Every member is initialized with `---`.
     ALL_MEMBERS_UNINITIALIZED :: 0x40;
@@ -167,13 +166,14 @@ Struct_Nontextual_Flags :: enum_flags u32 {
 
 // Flags of a struct type. `LOCAL` marks a struct declared inside a procedure, a block or another
 // struct.
+// Sources: [@jblow-stream-2026-03-21-compiler-bit-then-game-debugging, 0:48:17], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 2:00:00]
 Struct_Status_Flags :: enum_flags u32 {
     // Declared inside a procedure, a block or another struct.
     LOCAL :: 0x4;
 }
 
 // A struct or union type. `members` holds the fields and the constants declared in the body, in declaration order.
-// Sources: [@demonkingswarn/dix, stb_c_lexer/macos.jai:130], [@rluba/jai-postgres, module.jai:236], [@murky15/codebase, code/archive/jai_alignment_bug_report/main.jai:11]
+// Sources: [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:40:36], [@demonkingswarn/dix, stb_c_lexer/macos.jai:130], [@rluba/jai-postgres, module.jai:236]
 Type_Info_Struct :: struct {
     using #as info: Type_Info;
     name: string;
@@ -202,7 +202,7 @@ Type_Info_Struct :: struct {
 }
 
 // One field, or one constant, of a struct.
-// Sources: [@demonkingswarn/dix, stb_c_lexer/macos.jai:131], [@rluba/jai-postgres, module.jai:229], [@tsoding/markut, jai/modules/jaison/module.jai:71]
+// Sources: [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:40:42], [@valigo-2026-05-19-world-not-ready-jai, 0:21:06], [@demonkingswarn/dix, stb_c_lexer/macos.jai:131]
 Type_Info_Struct_Member :: struct {
     name: string;
     type: *Type_Info;
@@ -226,7 +226,7 @@ Type_Info_Struct_Member :: struct {
 }
 
 // Selects a member of a tagged union: the member at `member_index` is the one in use when the tag equals `constant_value`.
-// Sources: [@sjorsdonkers/toml-jai, src/deserialize.jai:163], [@stuart-mouse/jai-reflect, tagged_union.jai:372]
+// Sources: [@stuart-mouse/jai-reflect, tagged_union.jai:372], [@sjorsdonkers/toml-jai, src/deserialize.jai:163]
 Type_Info_Tagged_Union_Binding :: struct {
     constant_value: u64;
     member_index: s64;

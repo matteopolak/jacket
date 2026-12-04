@@ -1,6 +1,7 @@
 // What the hosted and the freestanding runtime share. It writes with whichever `write_string` the target has.
 
 // Fills an array of `num_elements` elements of `size` bytes by copying the first one into the rest.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:27], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:13:54]
 __element_duplicate :: (start: *u8, num_elements: s64, size: s64) #c_call #no_aoc {
     for i: 1..num_elements - 1 memcpy(start + i * size, start, size);
 }
@@ -16,7 +17,7 @@ c_style_strlen :: (str: *u8) -> s64 #no_context {
 
 // Returns a string viewing the zero-terminated bytes at `c_string`, without copying. Null gives an
 // empty string.
-// Sources: [@c4llv07e/jai_projects, sdl3.jai:355], [@ahmedqarmout2/raylib-jai, src/lib_builder.jai:279]
+// Sources: [@ahmedqarmout2/raylib-jai, src/lib_builder.jai:279], [@c4llv07e/jai_projects, sdl3.jai:355]
 to_string :: (c_string: *u8) -> string #no_context {
     return .{ c_style_strlen(c_string), c_string };
 }

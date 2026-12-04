@@ -1,6 +1,7 @@
 #import "Basic";
 
 // The state of an overwriting allocator: the allocator it wraps, a record of live allocations and the fill byte.
+// Sources: [@jblow-stream-2023-12-18-game-n-compiler, 2:34:08]
 Overwriting_Allocator :: struct {
     base_allocator: Allocator;
     table: H.Table(*void, u64);

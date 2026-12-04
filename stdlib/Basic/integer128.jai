@@ -15,6 +15,7 @@ U128 :: struct {
 // What a failed [U128] operation returns: every bit set.
 U128_ERROR :: U128.{ 0xffffffffffffffff, 0xffffffffffffffff };
 // What a failed [S128] operation returns, such as a division by zero: every bit set, which is -1.
+// Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 1:49:05]
 S128_ERROR :: S128.{ 0xffffffffffffffff, -1 };
 
 // Returns whether `a` and `b` are the same 128-bit value.
@@ -76,7 +77,7 @@ operator - :: (a: U128, b: U128) -> U128 #no_aoc {
 // high, low := multiply_64bits_with_overflow(0xffffffffffffffff, 2);
 // assert(high == 1 && low == 0xfffffffffffffffe);
 // ```
-// Sources: [@lunatoid/rematch, modules/Rematch/match.jai:856], [@wz-wahffle/n64, src/cpu-instrs.jai:147], [@daseinphaos/rematch, modules/Rematch/match.jai:915]
+// Sources: [@wz-wahffle/n64, src/cpu-instrs.jai:147], [@lunatoid/rematch, modules/Rematch/match.jai:856], [@daseinphaos/rematch, modules/Rematch/match.jai:915]
 multiply_64bits_with_overflow :: (a: u64, b: u64) -> (high: u64, low: u64) #no_aoc {
     a0 := a & 0xffffffff;
     a1 := a >> 32;

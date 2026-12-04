@@ -1,6 +1,8 @@
 // A rank for a mutex, kept in debug builds.
+// Sources: [@jblow-stream-2021-07-02-making-thing, 2:47:54]
 Mutex_Order :: s32;
 // The number of a thread, as in `context.thread_index`.
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 4:27:11], [@jblow-stream-2019-09-04-super-jetlagged-compiler-programming-intrinsic, 0:08:15]
 Thread_Index :: s64;
 // The procedure a thread runs. It returns the thread's exit code.
 // Sources: [@creikey/fastcord, src/video/capture_nv12.jai:109], [@bhattaraiashish/pixl, source/async.jai:19], [@blanktiger/thread_context, threads.jai:2]
@@ -13,13 +15,17 @@ SET_NAME_INSIDE_THREAD :: OS == .MACOS || OS == .IOS;
 
 #if OS == .WINDOWS {
     // The system lock inside a [Mutex].
+    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:20:03], [@jblow-stream-2021-07-02-making-thing, 3:22:50]
     Per_OS_Critical_Section_Type :: Windows_Api.CRITICAL_SECTION;
     // The system condition variable inside a [Condition_Variable].
+    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:20:32]
     Per_OS_Condition_Variable_Type :: Windows_Api.CONDITION_VARIABLE;
 } else {
     // The system lock inside a [Mutex].
+    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:20:03], [@jblow-stream-2021-07-02-making-thing, 3:22:50]
     Per_OS_Critical_Section_Type :: Posix_Api.pthread_mutex_t;
     // The system condition variable inside a [Condition_Variable].
+    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:20:32]
     Per_OS_Condition_Variable_Type :: Posix_Api.pthread_cond_t;
 }
 
@@ -33,7 +39,7 @@ Wait_For_Result :: enum {
 
 // A lock that lets one thread at a time into a piece of code. Set it up with `init`, take it with `lock`, give it back with
 // `unlock`. It can be locked again by the thread that already holds it.
-// Sources: [@rluba/wait_group, module.jai:705], [@konnortimmons1297/code_searcher, code_search.jai:229], [@gorevojd/my-jai-name, module.jai:121]
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 4:27:06], [@rluba/wait_group, module.jai:705], [@konnortimmons1297/code_searcher, code_search.jai:229]
 Mutex :: struct {
     csection: Per_OS_Critical_Section_Type;
     #if THREAD_DEBUG {
@@ -62,6 +68,7 @@ Condition_Variable :: struct {
 #if THREAD_DEBUG {
     // The current mutex order of a thread in debug builds: the order, name and lock of the mutex
     // that set it, and where.
+    // Sources: [@jblow-stream-2021-07-02-making-thing, 2:47:54]
     Mutex_Tracking :: struct {
         current_order: Mutex_Order = -1;
         current_order_set_by: Source_Code_Location;
@@ -94,12 +101,14 @@ Condition_Variable :: struct {
 
 #if OS == .WINDOWS {
     // The system handle and id behind a `Thread`.
+    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:20:03], [@jblow-stream-2021-07-02-making-thing, 3:02:24], [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 1:07:44]
     Thread_Os_Specific :: struct {
         windows_thread: Windows_Api.HANDLE;
         windows_thread_id: s32;
     }
 } else {
     // The pthread behind a `Thread` and the semaphores that track whether it is running.
+    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:20:03], [@jblow-stream-2021-07-02-making-thing, 3:02:24], [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 1:07:44]
     Thread_Os_Specific :: struct {
         thread_handle: Posix_Api.pthread_t;
         is_alive_semaphore: Semaphore;
@@ -171,7 +180,7 @@ Thread_Continue_Status :: enum {
     // assert(shutdown(*group));
     // assert(items[3].result == 16);
     // ```
-    // Sources: [@mimhufford/adventofcode, 2017/14.jai:9], [@ivo-balbaert/the_way_to_jai, examples/31/31.3_thread_groups.jai:4], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:84]
+    // Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 3:08:55], [@mimhufford/adventofcode, 2017/14.jai:9], [@ivo-balbaert/the_way_to_jai, examples/31/31.3_thread_groups.jai:4]
     Thread_Group :: struct {
         data: *void;
         proc: Thread_Group_Proc;
@@ -226,7 +235,9 @@ Thread_Continue_Status :: enum {
     }
 
     // A [Thread_Group]'s queue of work.
+    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:23:41]
     Work_List :: Thread_Group.Work_List;
     // One queued piece of work in a [Work_List].
+    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:23:07], [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 3:28:53], [@jblow-stream-2021-03-29-compiler-thread-stuff, 3:29:30]
     Work_Entry :: Thread_Group.Work_Entry;
 }

@@ -17,14 +17,15 @@ Processor_Query_Type :: enum u8 {
 // stop := read_cpu_counter();
 // assert(stop >= start);
 // ```
-// Sources: [@yanchith/editor, modules/Profiler/runtime.jai:51], [@ctzcs/jailib, core/devbuild/test_workspace.jai:1045], [@yanchith/jai-profiler, Profiler/runtime.jai:51]
 #if CPU == .X64 {
     // Reads the x64 time-stamp counter.
+    // Sources: [@yanchith/editor, modules/Profiler/runtime.jai:51], [@ctzcs/jailib, core/devbuild/test_workspace.jai:1045], [@yanchith/jai-profiler, Profiler/runtime.jai:51]
     read_cpu_counter :: inline () -> u64 {
         return M64.rdtsc();
     }
 } else {
     // Reads the nanosecond field of the raw monotonic clock. Fails an assert when the clock cannot be read.
+    // Sources: [@yanchith/editor, modules/Profiler/runtime.jai:51], [@ctzcs/jailib, core/devbuild/test_workspace.jai:1045], [@yanchith/jai-profiler, Profiler/runtime.jai:51]
     read_cpu_counter :: inline () -> u64 {
         sampled: Posix_Api.timespec;
         result := Posix_Api.clock_gettime(cast(Posix_Api.clockid_t) Posix_Api.CLOCK_MONOTONIC_RAW, *sampled);
@@ -45,7 +46,7 @@ Processor_Query_Type :: enum u8 {
 // name, ok := get_username();
 // assert(!ok || name.count > 0);
 // ```
-// Sources: [@sogocze/jails, build.jai:81], [@vasiltop/arabic, src/development.jai:55], [@farzher/clipman, src/main.jai:320]
+// Sources: [@vasiltop/arabic, src/development.jai:55], [@sogocze/jails, build.jai:81], [@farzher/clipman, src/main.jai:320]
 get_username :: () -> string, success: bool {
     success, account := get_passwd_for_user();
     if !success || !account.pw_name return "", false;
@@ -70,6 +71,7 @@ get_home_directory :: (username := "") -> string, success: bool {
 // ```jai
 // assert(get_machinename().count > 0);
 // ```
+// Sources: [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 1:47:45]
 get_machinename :: () -> string {
     capacity: s64 = 256;
 
@@ -105,7 +107,7 @@ get_machinename :: () -> string {
 // ```jai
 // assert(get_path_of_running_executable().count > 0);
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:484], [@konnortimmons1297/code_searcher, code_search.jai:465], [@orangelightning219/jai-modules, assimp/generate.jai:22]
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:18:32], [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:484], [@konnortimmons1297/code_searcher, code_search.jai:465]
 get_path_of_running_executable :: () -> string {
     #if OS == .MACOS {
         required: u32 = 1;
@@ -166,7 +168,7 @@ get_path_of_running_executable :: () -> string {
 // logical := get_number_of_processors(.ALL_LOGICAL);
 // assert(logical >= get_number_of_processors(.ALL_PHYSICAL) && logical > 0);
 // ```
-// Sources: [@kujukuju/jaiparallel, module.jai:10], [@ivo-balbaert/the_way_to_jai, examples/31/31.5_num_threads.jai:5], [@davidcolson/photon, source/async.jai:228]
+// Sources: [@davidcolson/photon, source/async.jai:228], [@kujukuju/jaiparallel, module.jai:10], [@ivo-balbaert/the_way_to_jai, examples/31/31.5_num_threads.jai:5]
 get_number_of_processors :: ($type: Processor_Query_Type = .PERFORMANCE_LOGICAL) -> count: s32 {
     #if OS == .MACOS {
         name := "hw.logicalcpu";
@@ -215,13 +217,14 @@ get_error_string :: (error_code: Posix_Api.OS_Error_Code) -> string {
 // code, message := get_error_value_and_string();
 // assert(message.count >= 0);
 // ```
-// Sources: [@rluba/wait_group, module.jai:78], [@rluba/bureaucrat, example/example.jai:15], [@tsoding/voronoi-browser, voronoi.jai:76]
+// Sources: [@rluba/wait_group, module.jai:78], [@gmoshkin/dotfiles, jai/aliases.jai:78], [@rluba/bureaucrat, example/example.jai:15]
 get_error_value_and_string :: () -> (error_code: Posix_Api.OS_Error_Code, description: string) {
     code := Posix_Api.errno();
     return code, get_error_string(code);
 }
 
 // Returns the user database entry for `username`, or for the current user when it is empty. Linux and Android only.
+// Sources: [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 2:56:09]
 get_passwd_for_user :: (username := "") -> (success: bool, p: Posix_Api.passwd) {
     name := temp_c_string(username);
     size := Posix_Api.sysconf(Posix_Api._SC_GETPW_R_SIZE_MAX);

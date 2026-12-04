@@ -1,4 +1,5 @@
 // The CPU manufacturer reported by `cpuid`; `UNKNOWN` covers any other vendor string.
+// Sources: [@jblow-stream-2023-09-13-compiler-gun-ice-cream-cleaning, 2:58:10]
 x86_Vendor :: enum u8 {
     UNKNOWN :: 0;
     INTEL :: 1;
@@ -9,6 +10,7 @@ x86_Vendor :: enum u8 {
 //
 // The member value is the word's index in `Cpu_X86.feature_leaves`; `NUMBER` is the number of words. Names
 // give the `cpuid` leaf, subleaf and register, e.g. `_07H_00H_EBX` is `ebx` of leaf 7, subleaf 0.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:53:18], [@jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer, 0:39:35]
 x86_Feature_Leaf :: enum u16 {
     _01H_EDX :: 0;
     _01H_ECX :: 1;

@@ -1,5 +1,4 @@
 // The separator a path joined on this platform uses: `\` on Windows and `/` elsewhere.
-// Sources: [@goldhorizon/focal, src/editors.jai:4948], [@52gearsent-svg/focus, src/editors.jai:4948], [@buzzwordchief/focus, src/editors.jai:4954]
 #if OS == .WINDOWS {
     PATH_SEPARATOR :: #char "\\";
 } else {
@@ -75,7 +74,7 @@ path_strip_extension :: (path: string) -> string {
 // dir, base, ext, file := path_decomp("src/main.jai");
 // assert(dir == "src/" && base == "main" && ext == "jai" && file == "main.jai");
 // ```
-// Sources: [@cbouwense/buckley, buckley.jai:41], [@dsvdiniz/habit-tracker, habit-tracker.jai:28], [@beattiecameron/gltf_parser, module.jai:601]
+// Sources: [@beattiecameron/gltf_parser, module.jai:601], [@cbouwense/buckley, buckley.jai:41], [@dsvdiniz/habit-tracker, habit-tracker.jai:28]
 path_decomp :: (name: string) -> (path: string, basename: string, extension: string, basename_with_extension: string) {
     directory := path_strip_filename(name);
     file := path_filename(name);
@@ -93,7 +92,7 @@ path_decomp :: (name: string) -> (path: string, basename: string, extension: str
 // ```jai
 // assert(basename("src/main.jai") == "main");
 // ```
-// Sources: [@rluba/uniform, first.jai:31], [@evocn/graphics, modules/ctags/module.jai:138], [@davidcolson/photon, modules/uniform/first.jai:31]
+// Sources: [@gufnz/jai, oldModules/BuildCpp.jai:314], [@rluba/uniform, first.jai:31], [@ahmedqarmout2/raylib-jai, src/lib_builder.jai:316]
 basename :: (s: string) -> string {
     return path_strip_extension(path_filename(s));
 }
@@ -107,7 +106,7 @@ basename :: (s: string) -> string {
 // path_overwrite_separators(path, #char "/");
 // assert(path == "a/b/c");
 // ```
-// Sources: [@mulej/jai_pico, build.jai:116], [@ahmedqarmout2/raylib-jai, src/lib_builder.jai:135], [@gufnz/jai, updateIncludeVersions.jai:16]
+// Sources: [@gufnz/jai, updateIncludeVersions.jai:16], [@ahmedqarmout2/raylib-jai, src/lib_builder.jai:135], [@mulej/jai_pico, build.jai:116]
 path_overwrite_separators :: (path: string, separator: u8 = PATH_SEPARATOR) {
     replace_chars(path, "/\\", separator);
 }
@@ -126,6 +125,7 @@ path_overwrite_separators :: (path: string, separator: u8 = PATH_SEPARATOR) {
 // defer free(longer);
 // assert(longer == "a.png");
 // ```
+// Sources: [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 4:02:56], [@jblow-stream-value, 0:06:08]
 path_ensure_extension :: (path: string, extension: string) -> string {
     ext, found := path_extension(path);
     if found && ext == extension return path;
@@ -140,7 +140,7 @@ path_ensure_extension :: (path: string, extension: string) -> string {
     // #if OS == .WINDOWS assert(is_absolute_path("C:\\dir"));
     // else assert(is_absolute_path("/dir") && !is_absolute_path("dir"));
     // ```
-    // Sources: [@jai-toolbox/assets, module.jai:122], [@davidcolson/photon, source/watcher.jai:132], [@davidcolson/ui, font.jai:79]
+    // Sources: [@davidcolson/photon, source/watcher.jai:132], [@davidcolson/ui, font.jai:79], [@jai-toolbox/assets, module.jai:122]
     is_absolute_path :: (path: string) -> bool {
         #if OS == .WINDOWS return path.count >= 3 && is_alpha(path[0]) && path[1] == #char ":" && is_any(path[2], "/\\");
         else return path.count > 0 && path[0] == #char "/";

@@ -2179,6 +2179,7 @@ MAX_IDENTIFIER_LENGTH :: 512;
 MAX_CONCURRENT_TOKENS :: 8;
 
 // The kind of a token. Single characters are their own token type (their code).
+// Sources: [@jblow-stream-2023-07-27-weekend-project-lexer, 2:34:30], [@jblow-stream-2021-03-22-compiler-fixins, 2:05:09]
 Token_Type :: enum s16 {
     IDENT :: 256;
     STRING :: 258;

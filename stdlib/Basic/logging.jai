@@ -8,12 +8,13 @@
 // - flags: a `Log_Flags` value, such as `.ERROR` or `.CONTENT`. Passed on to the logger.
 // - user_flags: bits for your own logger. Nothing in the standard library reads them.
 // - section: the `Log_Section` the message belongs to, or null. Passed on to the logger.
-// Sources: [@murky15/codebase, code/archive/jai_alignment_bug_report/main.jai:9], [@tsoding/markut, jai/modules/jaison/generic.jai:64], [@qiekn/jai, compiler/add_data_segment.jai:71]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 1:32:35], [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 2:49:12], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 3:13:36]
 log :: (format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0, section: *Log_Section = null) {
     dispatch_log(format_string, args, loc, flags, user_flags, section);
 } @PrintLike
 
 // Like the first overload, with the `Log_Section` `section` before the message.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 1:32:35], [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 2:49:12], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 3:13:36]
 log :: (section: *Log_Section, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
     dispatch_log(format_string, args, loc, flags, user_flags, section);
 } @PrintLike
@@ -23,12 +24,13 @@ log :: (section: *Log_Section, format_string: string, args: ..Any, loc := #calle
 // ```jai
 // log_error("could not open %", "config.txt");
 // ```
-// Sources: [@corruptmemory/jai-wayland, first.jai:364], [@rluba/uniform, compile.jai:19], [@rluba/jai-postgres, module.jai:160]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:37:18], [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:06:43], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 3:04:49]
 log_error :: (format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0, section: *Log_Section = null) {
     dispatch_log(format_string, args, loc, flags | .ERROR, user_flags, section);
 } @PrintLike
 
 // Like the first overload, with the `Log_Section` `section` before the message.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:37:18], [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:06:43], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 3:04:49]
 log_error :: (section: *Log_Section, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
     dispatch_log(format_string, args, loc, flags | .ERROR, user_flags, section);
 } @PrintLike

@@ -1,4 +1,5 @@
 // Moves the output history to its next interval, clearing it. The history keeps the last 64 intervals.
+// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:35:38]
 advance_history_cursor :: () {
     history_cursor = (history_cursor + 1) % history_intervals.count;
     history_intervals[history_cursor] = .{};

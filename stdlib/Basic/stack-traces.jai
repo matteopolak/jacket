@@ -5,7 +5,7 @@
 // trace := pack_stack_trace();
 // defer free(trace.data);
 // ```
-// Sources: [@unnabbo/no_api, src/init.jai:105], [@saverio-cioccolini/no_api, src/init.jai:105], [@okmatija/prizm, source/render/render_utils.jai:446]
+// Sources: [@jblow-stream-2022-01-01-making-value-people, 0:24:05], [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:42:18], [@jblow-stream-2021-03-21-compiler-programming-polymorphisthmus-2, 2:03:48]
 pack_stack_trace :: () -> [] Stack_Trace_Node {
     if !context.stack_trace return .{};
     head := context.stack_trace.*;
@@ -15,6 +15,7 @@ pack_stack_trace :: () -> [] Stack_Trace_Node {
 // Copies the stack trace that starts at `node` into a slice that stays valid after the call returns.
 //
 // Free the slice's `data` when you are done with it.
+// Sources: [@jblow-stream-2022-01-01-making-value-people, 0:24:05], [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:42:18], [@jblow-stream-2021-03-21-compiler-programming-polymorphisthmus-2, 2:03:48]
 pack_stack_trace :: (node: *Stack_Trace_Node) -> [] Stack_Trace_Node {
     validate_trace(node);
     count: s64;
@@ -71,7 +72,7 @@ get_stack_trace_strings :: (node: *Stack_Trace_Node = null) -> [..] string #no_d
 // ```jai,no_run
 // print_stack_trace(context.stack_trace, "  at ");
 // ```
-// Sources: [@rluba/stubborn, module.jai:74], [@alourencodev/logssaurus, module.jai:109], [@stratis-technologies/stubborn, module.jai:74]
+// Sources: [@rluba/stubborn, module.jai:74], [@stratis-technologies/stubborn, module.jai:74], [@alourencodev/logssaurus, module.jai:109]
 print_stack_trace :: (node: *Stack_Trace_Node, prefix: string = "", to_standard_error := true) {
     validate_trace(node);
     current := node;

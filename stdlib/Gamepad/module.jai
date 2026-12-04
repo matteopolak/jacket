@@ -66,7 +66,7 @@ Gamepad_Code :: enum {
 // assert(!pad.connected);
 // assert(pad.left_stick_threshold == 0.5);
 // ```
-// Sources: [@wz-wahffle/controller-fix, first.jai:10], [@grouflon/yae-jai, input.jai:79], [@grouflon/jamembert, src/player.jai:13]
+// Sources: [@grouflon/yae-jai, input.jai:79], [@grouflon/jamembert, src/player.jai:13], [@wz-wahffle/controller-fix, first.jai:10]
 Gamepad :: struct {
     connected: bool;
     buttons: [] Key_Current_State;

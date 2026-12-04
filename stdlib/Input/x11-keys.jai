@@ -1,4 +1,5 @@
 // Maps an X11 key symbol to a `Key_Code`.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 3:13:27], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:56:37], [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 4:29:33]
 get_key_code :: (key: KeySym) -> Key_Code {
     if key >= XK_F1 && key <= XK_F24 return cast(Key_Code) (cast(u32) Key_Code.F1 + cast(u32) (key - XK_F1));
     if key >= #char "a" && key <= #char "z" return cast(Key_Code) (key - #char "a" + #char "A");

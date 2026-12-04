@@ -1,5 +1,6 @@
 // Appends `field` to `builder` with `gap` spaces of padding before it when right-justified and after it when
 // left-justified.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:19:37]
 append_indented :: (builder: *String_Builder, field: string, indentation: Print_Vars_Config.Indentation, gap: s64) {
     if indentation == .RIGHT_JUSTIFIED for 0..gap - 1 append(builder, " ");
     append(builder, field);
@@ -8,6 +9,7 @@ append_indented :: (builder: *String_Builder, field: string, indentation: Print_
 
 // Appends one output line for a variable to `builder`, laid out by `config`. The name and the value are padded
 // to `name_width` and `value_width`.
+// Sources: [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:51:36], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:19:40]
 print_helper :: (builder: *String_Builder, using config: Print_Vars_Config, name_width: s64, value_width: s64, name: string, value: string, type: Type) {
     if control_flags & .PRINT_NAME {
         append(builder, before_name);
@@ -31,7 +33,7 @@ print_helper :: (builder: *String_Builder, using config: Print_Vars_Config, name
 }
 
 // The source text of `code`, rendered at compile time.
-// Sources: [@fda0/mati-engine, tests.jai:87], [@dbechrd/jai-3d, src/main.jai:263], [@berdal84/serialijai, tests/parser.specs.jai:910]
+// Sources: [@dbechrd/jai-3d, src/main.jai:263], [@fda0/mati-engine, tests.jai:87], [@berdal84/serialijai, tests/parser.specs.jai:910]
 get_code_name :: (code: Code) -> string #compile_time {
     root := compiler_get_nodes(code);
     builder: String_Builder;
@@ -77,6 +79,7 @@ print_vars_helper :: (builder: *String_Builder, config: Print_Vars_Config, $args
 // defer free(text);
 // assert(text == "x = 7  (s32)\ny = 22 (s32)\n");
 // ```
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:20:09]
 print_vars_to :: (builder: *String_Builder, $args: ..Code, loc := #caller_location) #expand {
     print_vars_helper(builder, Print_Vars_Config.{}, #run fixed_codes(args.count, args), loc);
 }
@@ -90,7 +93,7 @@ print_vars_to :: (builder: *String_Builder, $args: ..Code, loc := #caller_locati
 // // width       = 640  (s64)
 // // (width * 2) = 1280 (s64)
 // ```
-// Sources: [@cbouwense/xcom-clone, scratchpad.jai:21], [@qiekn/jai, quick_procedures.jai:20], [@nick-celestin-zizic/joogle, codex_view/src/search.jai:161]
+// Sources: [@qiekn/jai, quick_procedures.jai:20], [@cbouwense/xcom-clone, scratchpad.jai:21], [@nick-celestin-zizic/joogle, codex_view/src/search.jai:161]
 print_vars :: ($args: ..Code, loc := #caller_location) #expand {
     builder: String_Builder;
 

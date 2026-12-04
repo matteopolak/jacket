@@ -8,6 +8,7 @@
 SDL_SysWMmsg :: struct {}
 
 // The window handles of a window, for the windowing system the program runs on.
+// Sources: [@jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe, 1:44:55]
 SDL_SysWMinfo :: struct {
     version: SDL_version;
     subsystem: SDL_SYSWM_TYPE;

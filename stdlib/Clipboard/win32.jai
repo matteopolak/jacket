@@ -1,6 +1,6 @@
 // Returns a copy of the clipboard's text, allocated with `context.allocator`, or an empty string
 // when it holds none.
-// Sources: [@gmoshkin/dotfiles, jai/clipboard.jai:48], [@grouflon/yae-jai, platform/platform_windows.jai:65], [@breush/lava-jai, modules/Crater/dwm.jai:101]
+// Sources: [@grouflon/yae-jai, platform/platform_windows.jai:65], [@breush/lava-jai, modules/Crater/dwm.jai:101], [@gmoshkin/dotfiles, jai/clipboard.jai:48]
 os_clipboard_get_text :: () -> string {
     open_clipboard();
     defer close_clipboard();
@@ -34,7 +34,7 @@ os_clipboard_get_text :: () -> string {
 }
 
 // Replaces the clipboard's contents with `text`.
-// Sources: [@gmoshkin/dotfiles, jai/clipboard.jai:43], [@grouflon/yae-jai, platform/platform_windows.jai:70], [@davidcolson/photon, source/main.jai:1390]
+// Sources: [@grouflon/yae-jai, platform/platform_windows.jai:70], [@davidcolson/photon, source/main.jai:1390], [@gmoshkin/dotfiles, jai/clipboard.jai:43]
 os_clipboard_set_text :: (text: string) {
     assert(text.count <= 0x7fffffff);
     for byte: text assert(byte != 0, "Windows CF_UNICODETEXT cannot represent embedded NUL characters");

@@ -11,6 +11,7 @@ em :: (x: float, font: *Font) -> float {
 //
 // The width is measured by the draw procedures' `prepare_text` callback; the height is the font's character
 // height whatever the text. Asserts that the callback and `font` are set.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:56:50], [@jblow-stream-2022-03-12-ui-situation, 1:46:18], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 1:24:10]
 text_size :: (font: *Font, text: string) -> (width: float, height: float) {
     assert(draw_procs.prepare_text != null, "text preparation callback required");
     width = cast(float) draw_procs.prepare_text(font, text);
@@ -39,6 +40,7 @@ default_text_baseline :: (font: *Font, height: float) -> float {
 // `x` follows `theme.alignment`: centred by default, or inset by `theme.alignment_pad_ems` from the left or
 // right edge. `y` is `r.y` plus `theme.text_baseline_vertical_position` times `r.h` when that is finite, and
 // `r.y` plus [default_text_baseline] otherwise.
+// Sources: [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 2:59:49], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 2:59:49]
 text_origin :: (theme: *Label_Theme, font: *Font, r: Rect, text_width: float) -> (x: float, y: float) {
     x = r.x + (r.w - text_width) / 2;
     if theme.alignment == .Left x = r.x + em(theme.alignment_pad_ems, font);
@@ -66,7 +68,7 @@ label_from_prepared_text :: (r: Rect, font: *Font, theme: *Label_Theme, do_sciss
 // Draws nothing and returns 0 for empty text. The font is `theme.font`, else the default theme's font, else a
 // bundled font sized to the height of `r`. The text is aligned by [text_origin] and clipped to `r` unless
 // `do_scissor` is false.
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:173], [@qiekn/enigmash, src/editor/editor_ui.jai:103], [@luisthiamnye/butterytaskbar2, config.jai:271]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:354], [@luisthiamnye/butterytaskbar2, config.jai:271], [@arjenwitteveen/jai-midi, examples/keys.jai:173]
 label :: (r: Rect, text: string, theme: *Label_Theme, do_scissor := true) -> desired_width: float {
     if text.count == 0 return 0;
 
@@ -87,6 +89,7 @@ label :: (r: Rect, text: string, theme: *Label_Theme, do_scissor := true) -> des
 }
 
 // Draws `text` in `font` with its origin at pixel (`x`, `y`), without alignment or clipping.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:09], [@jblow-stream-2023-08-21-compiler, 1:14:28], [@jblow-stream-2023-01-31-compilermans, 0:03:12]
 my_draw_text :: (font: *Font, x: s64, y: s64, text: string, color: Vector4, effects: Font_Effects = 0) {
     assert(draw_procs.prepare_text != null && draw_procs.draw_prepared_text != null);
     draw_procs.prepare_text(font, text, effects);
@@ -96,6 +99,7 @@ my_draw_text :: (font: *Font, x: s64, y: s64, text: string, color: Vector4, effe
 // Returns the vertical extent of a line of text whose baseline is at `text_y`, as `y0 <= y1`.
 //
 // The extent runs from the font's largest descender to its largest ascender, so the baseline lies inside it.
+// Sources: [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 3:04:20], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 3:04:20], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 0:05:36]
 get_y_range :: (font: *Font, text_y: float) -> (y0: float, y1: float) {
     assert(font != null, "get_y_range requires a font");
     ascender := abs(cast(float) font.max_ascender);
@@ -110,6 +114,7 @@ get_y_range :: (font: *Font, text_y: float) -> (y0: float, y1: float) {
 //
 // Both offsets are byte offsets, not character counts, and must be on character boundaries to give a sensible
 // result. Asserts `0 <= start_character <= end_character <= text.count`.
+// Sources: [@jblow-stream-2023-01-31-compilermans, 2:42:12], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 0:06:02], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 0:31:38]
 get_selection_endpoints :: (font: *Font, text: string, effect: Font_Effects, text_x: float, start_character: int, end_character: int) -> (x0: float, x1: float) {
     assert(start_character >= 0 && end_character >= start_character && end_character <= text.count);
     assert(draw_procs.prepare_text != null);
@@ -121,6 +126,7 @@ get_selection_endpoints :: (font: *Font, text: string, effect: Font_Effects, tex
 //
 // A position left of the middle of the first character gives 0, and one right of the middle of the last gives
 // `text.count`.
+// Sources: [@jblow-stream-2023-01-31-compilermans, 2:43:05], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 0:05:52], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 0:31:38]
 get_insert_point_for_cursor :: (state: *Text_Input_State, font: *Font, text: string, current_frame_text_x: float, cursor_x: int, effect: Font_Effects, glyphs_prepped := false) -> int {
     assert(draw_procs.prepare_text != null);
     i := 0;
@@ -167,6 +173,7 @@ sanitize :: (s: string) -> string {
 //
 // `_point` is clamped to `0..s.count`, and 0 is returned at the start. Steps back over continuation bytes
 // without validating the sequence.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:19:39], [@jblow-stream-2025-03-19-macrodata-refinement, 1:19:39], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:54:17]
 seek_left_one_utf8_character :: (s: string, _point: int) -> int {
     i := clamp(_point, 0, s.count);
     if i == 0 return 0;
@@ -181,6 +188,7 @@ seek_left_one_utf8_character :: (s: string, _point: int) -> int {
 //
 // Skips whitespace to the left of `point`, then the non-whitespace run before it. Returns 0 when there is no
 // earlier word.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:20:02], [@jblow-stream-2025-03-19-macrodata-refinement, 1:20:02], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:54:22]
 seek_left_one_word :: (s: string, point: int) -> int {
     i := clamp(point, 0, s.count);
     while i > 0 && is_space(s[seek_left_one_utf8_character(s, i)]) i = seek_left_one_utf8_character(s, i);
@@ -192,6 +200,7 @@ seek_left_one_word :: (s: string, point: int) -> int {
 //
 // Skips the rest of the current word, then the whitespace after it. Returns `s.count` when no later word
 // starts.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:20:22], [@jblow-stream-2025-03-19-macrodata-refinement, 1:20:22], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:53:32]
 seek_right_one_word :: (s: string, point: int) -> int {
     i := clamp(point, 0, s.count);
     while i < s.count && !is_space(s[i]) i = seek_right_character(s, i);
@@ -205,6 +214,7 @@ seek_right_one_word :: (s: string, point: int) -> int {
 // newline gives a final empty line. A carriage return stays in its line. When `between_lines_string` is not
 // empty it is inserted as its own element after every line except the last. The array is allocated with the
 // context allocator and the caller frees its `data`.
+// Sources: [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:53:32], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:53:32], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 1:35:49]
 break_into_lines :: (s: string, between_lines_string := "") -> [] string {
     result: [..] string;
     start := 0;
@@ -224,6 +234,7 @@ break_into_lines :: (s: string, between_lines_string := "") -> [] string {
 //
 // Clamps `insert_point` to `0..text.count`, then steps back over continuation bytes to the start of the
 // character it was inside.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:09], [@jblow-stream-2023-08-21-compiler, 1:14:28], [@jblow-stream-2023-01-31-compilermans, 0:03:12]
 clamp_insert_point :: (state: *Text_Input_State) {
     state.insert_point = clamp(state.insert_point, 0, state.text.count);
     while state.insert_point > 0 && state.insert_point < state.text.count && (state.text[state.insert_point] & 0xc0) == 0x80 state.insert_point -= 1;
@@ -232,7 +243,7 @@ clamp_insert_point :: (state: *Text_Input_State) {
 // Replaces the text of `state` with `_s` and puts the cursor at the end.
 //
 // Sanitizes `_s` as [set_text] does, and records it as the text that [text_input] restores on Escape.
-// Sources: [@danieltan1517/chess-jai, ui.jai:1205], [@katajisto/trueno, src/editor/picker.jai:30]
+// Sources: [@katajisto/trueno, src/editor/picker.jai:30], [@danieltan1517/chess-jai, ui.jai:1205]
 set_input :: (using state: *Text_Input_State, _s: string) {
     set_text(state, _s);
     insert_point = text.count;
@@ -244,7 +255,7 @@ set_input :: (using state: *Text_Input_State, _s: string) {
 // `Text_Input_State.MAX_BUFFER_SIZE` bytes. The cursor is kept but clamped to a character boundary; no
 // [Text_Result_Action] is raised. When `replace_pre_modification_text` is true, `pre_modification_text`
 // becomes a copy of the new text.
-// Sources: [@rluba/smash, smash.jai:78], [@valignatev/hitboxer, main.jai:1329]
+// Sources: [@valignatev/hitboxer, main.jai:1329], [@rluba/smash, smash.jai:78]
 set_text :: (state: *Text_Input_State, s: string, replace_pre_modification_text := true) {
     cleaned := sanitize(s);
 
@@ -275,6 +286,7 @@ clear_text :: (using state: *Text_Input_State) {
 // replaced.
 //
 // Logs an error and asserts when the text would exceed `Text_Input_State.MAX_BUFFER_SIZE` bytes.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:18:22], [@jblow-stream-2025-03-19-macrodata-refinement, 1:18:22], [@jblow-stream-2022-03-13-ui-situation, 3:36:00]
 append_text :: (using state: *Text_Input_State, s: string) {
     deselect(*selection);
     insert_point = text.count;
@@ -291,6 +303,7 @@ append_text :: (using state: *Text_Input_State, s: string) {
 // Returns false and changes nothing when the result would exceed `Text_Input_State.MAX_BUFFER_SIZE` bytes.
 // On success the cursor moves after the inserted text, the selection is cleared and `.TEXT_MODIFIED` is
 // raised.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:51:35], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 0:03:44]
 insert_text :: (using state: *Text_Input_State, s: string) -> bool {
     cleaned := sanitize(s);
 
@@ -326,6 +339,7 @@ get_result :: (using state: *Text_Input_State) -> string {
 }
 
 // Empties `state`, discards its pending result actions and deactivates it.
+// Sources: [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 0:13:25], [@jblow-stream-2022-03-13-ui-situation, 0:19:49]
 reset :: (using state: *Text_Input_State) {
     clear_text(state);
     pending_result_actions = 0;
@@ -336,7 +350,7 @@ reset :: (using state: *Text_Input_State) {
 // Makes `state` the active input, deactivating other active widgets.
 //
 // Saves a copy of the current text as the text Escape restores and the history falls back to.
-// Sources: [@farzher/clipman, src/main.jai:135], [@danieltan1517/chess-jai, ui.jai:335], [@tsoding/ditch, ditch.jai:222]
+// Sources: [@katajisto/trueno, src/editor/console.jai:198], [@farzher/clipman, src/main.jai:135], [@danieltan1517/chess-jai, ui.jai:335]
 activate :: (using state: *Text_Input_State) {
     active_widget_deactivate_all(*widget);
     active = true;
@@ -370,6 +384,7 @@ start_selecting :: (using state: *Text_Input_State) {
 }
 
 // Marks `selection` as not active and resets its lines to -1; the character offsets are left as they were.
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 1:13:09]
 deselect :: (using selection: *Selection) {
     active = false;
     start_line = -1;
@@ -377,11 +392,13 @@ deselect :: (using selection: *Selection) {
 }
 
 // Sets `selection.active` to whether its start and end differ, in line or in character offset.
+// Sources: [@jblow-stream-2023-01-31-compilermans, 2:42:12], [@jblow-stream-2023-01-31-compilermans, 2:42:12]
 selection_was_modified :: (using selection: *Selection) {
     active = start_character != end_character || start_line != end_line;
 }
 
 // Selects the whole text of `state` and puts the cursor at the end.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2023-01-31-compilermans, 2:42:36], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
 select_all :: (using state: *Text_Input_State) {
     selection = .{ 0, 0, 0, text.count, true };
     insert_point = text.count;
@@ -390,6 +407,7 @@ select_all :: (using state: *Text_Input_State) {
 // Writes the selected bytes to the clipboard, and removes them from the text when `cut` is true.
 //
 // Does nothing when nothing is selected.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2023-01-31-compilermans, 2:42:40], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
 copy_selection_to_clipboard :: (using state: *Text_Input_State, cut := false) {
     lo, hi := selection_range(state);
     if lo == hi return;
@@ -402,6 +420,7 @@ copy_selection_to_clipboard :: (using state: *Text_Input_State, cut := false) {
 // Inserts the clipboard text at the cursor with [insert_text], replacing the selection.
 //
 // Reports a native failure and leaves the text unchanged when the result would not fit.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2023-01-31-compilermans, 2:42:46], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
 insert_clipboard_at_cursor :: (using state: *Text_Input_State) {
     clipboard := clipboard_read();
 
@@ -413,6 +432,7 @@ insert_clipboard_at_cursor :: (using state: *Text_Input_State) {
 //
 // With `want_selection` the selection is extended from where the cursor was; without it the selection is
 // cleared. The same holds for the other `move_cursor_` procedures.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:17:17], [@jblow-stream-2025-03-19-macrodata-refinement, 1:17:17], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:54:22]
 move_cursor_left :: (using state: *Text_Input_State, want_selection := false) {
     move_cursor(state, seek_left_one_utf8_character(text, insert_point), want_selection);
 }
@@ -420,6 +440,7 @@ move_cursor_left :: (using state: *Text_Input_State, want_selection := false) {
 // Moves the cursor one character right, to the next character boundary.
 //
 // See [move_cursor_left] for `want_selection`.
+// Sources: [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:54:22], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:54:22]
 move_cursor_right :: (state: *Text_Input_State, want_selection := false) {
     move_cursor(state, seek_right_character(state.text, state.insert_point), want_selection);
 }
@@ -427,6 +448,7 @@ move_cursor_right :: (state: *Text_Input_State, want_selection := false) {
 // Moves the cursor to the start of the previous word.
 //
 // See [move_cursor_left] for `want_selection`.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:24], [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:24], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:52:05]
 move_cursor_left_by_word :: (using state: *Text_Input_State, want_selection := false) {
     move_cursor(state, seek_left_one_word(text, insert_point), want_selection);
 }
@@ -434,6 +456,7 @@ move_cursor_left_by_word :: (using state: *Text_Input_State, want_selection := f
 // Moves the cursor to the start of the next word, or to the end of the text after the last word.
 //
 // See [move_cursor_left] for `want_selection`.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:54:58]
 move_cursor_right_by_word :: (using state: *Text_Input_State, want_selection := false) {
     move_cursor(state, seek_right_one_word(text, insert_point), want_selection);
 }
@@ -441,6 +464,7 @@ move_cursor_right_by_word :: (using state: *Text_Input_State, want_selection := 
 // Moves the cursor to the start of the text.
 //
 // See [move_cursor_left] for `want_selection`.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:19], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:51:40], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
 move_cursor_to_beginning :: (state: *Text_Input_State, want_selection := false) {
     move_cursor(state, 0, want_selection);
 }
@@ -448,12 +472,14 @@ move_cursor_to_beginning :: (state: *Text_Input_State, want_selection := false) 
 // Moves the cursor to the end of the text.
 //
 // See [move_cursor_left] for `want_selection`.
+// Sources: [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:54:58], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:54:58]
 move_cursor_to_end :: (state: *Text_Input_State, want_selection := false) {
     move_cursor(state, state.text.count, want_selection);
 }
 
 // Sets the text of `state` to the history entry at `command_history_index`, or to the text saved by
 // [activate] when the index is outside the history.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:38:06], [@jblow-stream-2025-03-19-macrodata-refinement, 1:19:39], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:53:42]
 refresh_input_from_history :: (using state: *Text_Input_State) {
     if command_history_index >= 0 && command_history_index < command_history.count set_input(state, command_history[command_history_index]);
     else set_input(state, last_saved_input);
@@ -462,6 +488,7 @@ refresh_input_from_history :: (using state: *Text_Input_State) {
 // Shows the previous history entry, stopping at the oldest.
 //
 // Does nothing when the history is empty.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:51:35], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
 navigate_history_backward :: (using state: *Text_Input_State) {
     if command_history.count == 0 return;
     command_history_index = max(0, command_history_index - 1);
@@ -469,6 +496,7 @@ navigate_history_backward :: (using state: *Text_Input_State) {
 }
 
 // Shows the next history entry; past the newest it restores the text saved by [activate].
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:51:35], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
 navigate_history_forward :: (using state: *Text_Input_State) {
     command_history_index = min(command_history.count, command_history_index + 1);
     refresh_input_from_history(state);
@@ -500,6 +528,7 @@ navigate_history_forward :: (using state: *Text_Input_State) {
 //
 // Finishing raises `.ENTERED`, appends a copy of the text to the history, points the history index past its
 // end and deactivates the input.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:13:07], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:51:35], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
 press_enter :: (using state: *Text_Input_State, shift_pressed := false) {
     if shift_pressed {
         insert_user_text(state, "\n");
@@ -514,6 +543,7 @@ press_enter :: (using state: *Text_Input_State, shift_pressed := false) {
 }
 
 // Handles the Escape key: restores the text saved by [activate], raises `.ESCAPED` and deactivates the input.
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:13:07], [@jblow-stream-2025-03-19-macrodata-refinement, 1:13:07]
 press_escape :: (using state: *Text_Input_State) {
     pending_result_actions |= .ESCAPED;
     set_text(state, last_saved_input, false);
@@ -527,6 +557,7 @@ press_escape :: (using state: *Text_Input_State) {
 // with the next match, or the previous one when `shift_pressed` is true, then raises `.TEXT_MODIFIED`. A Tab after
 // a Tab continues the cycle; any other change of the text starts a new one. Leaves the text alone when there is no
 // completion procedure or no match.
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 1:08:16], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 0:05:36], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 0:02:40]
 press_tab :: (using state: *Text_Input_State, shift_pressed := false) {
     tab_pressed = true;
     if auto_complete.proc == null return;
@@ -557,6 +588,7 @@ press_tab :: (using state: *Text_Input_State, shift_pressed := false) {
 }
 
 // Deactivates the [Text_Input_State] that `widget` belongs to; stored as its `deactivate_proc`.
+// Sources: [@jblow-stream-2023-01-31-compilermans, 2:43:23], [@jblow-stream-2023-01-31-compilermans, 2:43:23], [@jblow-stream-2022-03-13-ui-situation, 1:08:16]
 text_input_deactivate :: (widget: *Active_Widget) {
     state := cast(*Text_Input_State) widget;
     state.active = false;
@@ -642,7 +674,7 @@ handle_event :: (state: *Text_Input_State, event: Event) {
 // - new_string: the current text. It points into the state's buffer and is valid until the text next
 //   changes.
 // - state: the input's state.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:195], [@loochio/jeng1, source/editor.jai:72], [@danieltan1517/chess-jai, ui.jai:276]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:614], [@katajisto/trueno, src/editor/trile_editor.jai:448], [@valignatev/hitboxer, main.jai:1382]
 text_input :: (_r: Rect, inert_text: string, theme: *Text_Input_Theme, identifier: s64 = 0, loc := #caller_location,input_action: Text_Input_Action = 0, auto_complete: Auto_Complete = .{}) -> (result_action: Text_Result_Action, new_string: string, state: *Text_Input_State) {
     if theme == null theme = *default_overall_theme.text_input_theme;
 
@@ -676,6 +708,7 @@ text_input :: (_r: Rect, inert_text: string, theme: *Text_Input_Theme, identifie
 }
 
 // Draws the background of a text input in `r`, in its pressed look while `active` is true.
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 0:23:12], [@jblow-stream-2022-03-13-ui-situation, 0:23:12], [@jblow-stream-2022-03-13-ui-situation, 3:20:53]
 draw_text_input_background :: (r: Rect, theme: *Text_Input_Theme, state: *Text_Input_State, active := false, changed := false) {
     state.base.rect = r;
     if active state.base.pressed_factor = 1;
@@ -686,7 +719,7 @@ draw_text_input_background :: (r: Rect, theme: *Text_Input_Theme, state: *Text_I
 // Draws `state` in `r`: the background, then its text as a label.
 //
 // Does not read events or change the text. A null `theme` selects the default theme.
-// Sources: [@rluba/smash, smash.jai:330], [@valignatev/hitboxer, ui.jai:419], [@clorl/graph.jai, main.jai:30]
+// Sources: [@valignatev/hitboxer, ui.jai:419], [@clorl/graph.jai, main.jai:30], [@rluba/smash, smash.jai:330]
 draw :: (using state: *Text_Input_State, r: Rect, theme: *Text_Input_Theme = null, identifier: s64 = 0, loc := #caller_location) {
     if theme == null theme = *default_overall_theme.text_input_theme;
     rect = r;

@@ -19,7 +19,7 @@
 // old := atomic_swap(*x, 2);
 // assert(old == 1 && x == 2);
 // ```
-// Sources: [@gorevojd/my-jai-name, module.jai:197], [@gufnz/jai, oldModules/File_Async/thread_pool.jai:416], [@tracemyers/vai, src/thread_worker.jai:7]
+// Sources: [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 4:41:04], [@gufnz/jai, oldModules/File_Async/thread_pool.jai:416], [@gorevojd/my-jai-name, module.jai:197]
 atomic_swap :: atomic_exchange;
 
 // Returns the value at `pointer`.

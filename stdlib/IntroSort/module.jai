@@ -32,7 +32,7 @@ intro_sort :: (array: [] $T, f: (T, T) -> $R) {
 // It is stable and quadratic in the worst case, but fast for short arrays and for arrays that are nearly
 // sorted. The array can be empty. `intro_sort` already uses it for short ranges. The comparator
 // has the shape described at `quick_sort`.
-// Sources: [@lunatoid/rematch, modules/Rematch/compile.jai:73], [@hadopire/adventofcode_2025, d09.jai:65], [@daseinphaos/rematch, modules/Rematch/compile.jai:73]
+// Sources: [@hadopire/adventofcode_2025, d09.jai:65], [@lunatoid/rematch, modules/Rematch/compile.jai:73], [@daseinphaos/rematch, modules/Rematch/compile.jai:73]
 insertion_sort :: (array: [] $T, f: (T, T) -> $R) {
     for i: 1..array.count - 1 {
         value := array[i];

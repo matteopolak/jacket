@@ -38,6 +38,7 @@
     render_api := Render_API.OPENGL
 )() {
     // The graphics API to draw with.
+    // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:11:34], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:09:54], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 0:16:14]
     Render_API :: enum u32 {
         NONE;
         SOFTWARE;

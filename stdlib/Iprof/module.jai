@@ -58,22 +58,26 @@
 
 // How the module is imported. `METAPROGRAM` makes it a plugin that instruments your code; `CLIENT`
 // pulls the profiling runtime into the program.
+// Sources: [@jblow-stream-2023-10-22-delivering-value-people, 0:24:19]
 Import_Mode :: enum u8 {
     METAPROGRAM :: 0;
     CLIENT :: 1;
 }
 
 // How many value columns a report row has.
+// Sources: [@jblow-2016-03-04-demo-code-modification, 1:20:18]
 NUM_VALUES :: 4;
 // How many title strings a report has.
 NUM_TITLE :: 2;
 // How many header cells a report has: a name column and the `NUM_VALUES` value columns.
+// Sources: [@jblow-2016-03-04-demo-code-modification, 1:20:27]
 NUM_HEADER :: NUM_VALUES + 1;
 // How many frames of history are kept.
 NUM_FRAME_SLOTS :: 128;
 
 // What a report shows for each zone: time spent in the zone itself, time including its callees, call
 // counts, or the call graph.
+// Sources: [@jblow-stream-2023-07-21-quality-craftsmanship, 1:59:49]
 Report_Mode :: enum u8 {
     SELF_TIME;
     HIERARCHICAL_TIME;
@@ -120,6 +124,7 @@ Zone_Info :: struct {
 }
 
 // A named piece of code to time. In manual mode, fill `name` and set `initted` in a slot of `zones`.
+// Sources: [@jblow-stream-2023-07-21-quality-craftsmanship, 2:00:04]
 Zone :: struct {
     name: string;
     hash: u64;

@@ -227,6 +227,7 @@ get_recursive_nodes_breadth_first :: (node: *C.Code_Node, pointers: *[..] *C.Cod
 // get_recursive_nodes_depth_first(cast(*Compiler.Code_Node) n, *all);
 // assert(all.count == 1);
 // ```
+// Sources: [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 1:42:31], [@jblow-stream-2022-07-11-bananas-resurrection, 0:19:45]
 get_recursive_nodes_depth_first :: (node: *C.Code_Node, pointers: *[..] *C.Code_Node) {
     stack: [..] *C.Code_Node;
     children: [..] *C.Code_Node;
@@ -258,6 +259,7 @@ get_recursive_nodes_depth_first :: (node: *C.Code_Node, pointers: *[..] *C.Code_
 // get_values(cast(*Compiler.Code_Node) n, *events);
 // assert(events.count == 2 && events[0].preorder && !events[1].preorder);
 // ```
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:42:50], [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:17:56], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 1:42:31]
 get_values :: (node: *C.Code_Node, values: *[..] V.Dumb_Value) {
     stack: [..] V.Dumb_Value;
     seen: [..] *C.Code_Node;

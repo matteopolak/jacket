@@ -46,6 +46,7 @@ CurrentProcess := cast(*void) -1;
 
 // An address in the stack walker: an `Offset` and `Segment`, with the `Mode` that tells how to read
 // it.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:15:05], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:44:20]
 ADDRESS64 :: struct {
     Offset: u64;
     Segment: u16;
@@ -54,6 +55,7 @@ ADDRESS64 :: struct {
 
 // 264 bytes in all; the fields after `AddrStack` (AddrBStore, FuncTableEntry, Params, Far, Virtual,
 // Reserved, KdHelp) are not used here.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:15:05]
 STACKFRAME64 :: struct {
     using members: struct {
         AddrPC: ADDRESS64;
@@ -67,6 +69,7 @@ STACKFRAME64 :: struct {
 
 // A description of an exception: its code, flags, the record it was chained from, its address and
 // its parameters.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:15:05]
 EXCEPTION_RECORD :: struct {
     ExceptionCode: u32;
     ExceptionFlags: u32;

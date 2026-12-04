@@ -10,6 +10,7 @@
 // init_metal();
 // device := MTLCreateSystemDefaultDevice();
 // ```
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:39:33]
 init_metal :: () {
     init_objective_c();
     assert(objc_getClass("MTLTextureDescriptor") != null, "Metal.framework did not load");

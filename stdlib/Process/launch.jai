@@ -27,6 +27,7 @@
 // finished, result := get_process_result(*process, 5000);
 // assert(finished && result.type == .EXITED && result.exit_code == 0);
 // ```
+// Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:11:26], [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:44:23], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:57:49]
 create_process :: (process: *Process, args: ..string, working_directory := "", capture_and_return_output := false, arg_quoting := Process_Argument_Quoting.QUOTE_IF_NEEDED, kill_process_if_parent_exits := true) -> success: bool {
     if args.count == 0 || args[0].count == 0 || process.pid != 0 return false;
 
@@ -148,6 +149,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
 // assert(ok && result.type == .SIGNALED && result.signal == 9);
 // assert(!kill_process(*process)); // it is over
 // ```
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:46:28], [@electro593/just-an-idea, server/src/lsp.jai:210], [@kevinw/jai-gpu, build.jai:161]
 kill_process :: (process: *Process) -> bool {
     state := find_state(process);
     if !state || state.ready return false;
@@ -163,6 +165,7 @@ kill_process :: (process: *Process) -> bool {
 // It first waits for the child to finish, without limit, so a child that is still running holds the caller here: call
 // `kill_process` first for one that should stop. Always call it once per successful `create_process`, or the descriptors and
 // the bookkeeping leak. It is safe on a record that never started.
+// Sources: [@ctzcs/jailibsample, src/tween_preview/reload.jai:44], [@rubenbala/uppies, src/platform/platform_linux.jai:514], [@nick-celestin-zizic/joogle, codex_view/src/draw_metrics.jai:562]
 deinit :: (process: *Process) {
     close_pipe(*process.input);
     state := find_state(process);
@@ -224,6 +227,7 @@ deinit :: (process: *Process) {
 //
 // assert(total == 2 && process.output.eof);
 // ```
+// Sources: [@ctzcs/jailibsample, src/tween_preview/reload.jai:44], [@rubenbala/uppies, src/platform/platform_linux.jai:514], [@nick-celestin-zizic/joogle, codex_view/src/draw_metrics.jai:562]
 deinit :: (pipe: *Process.Pipe) {
     close_pipe(pipe);
 }

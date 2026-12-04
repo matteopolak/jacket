@@ -254,7 +254,7 @@ find :: (entity_id: s64, manager_id: s64) -> *Sound_Stream {
 // ```jai,no_run,skip_on(wasm)
 // stop_stream_abruptly(7);
 // ```
-// Sources: [@qiekn/enigmash, src/core/audio.jai:32], [@autols/autolib, audio.jai:52], [@yanchith/prototype, src/native_main.jai:189]
+// Sources: [@autols/autolib, audio.jai:52], [@qiekn/enigmash, src/core/audio.jai:32], [@yanchith/prototype, src/native_main.jai:189]
 stop_stream_abruptly :: (id: s64) {
     lock_player();
     index: s64;
@@ -268,7 +268,7 @@ stop_stream_abruptly :: (id: s64) {
 }
 
 // Stops every stream that plays `data`, with no fade. Streams the program still points to are dead after this.
-// Sources: [@qiekn/enigmash, src/core/audio.jai:32], [@autols/autolib, audio.jai:52], [@yanchith/prototype, src/native_main.jai:189]
+// Sources: [@autols/autolib, audio.jai:52], [@qiekn/enigmash, src/core/audio.jai:32], [@yanchith/prototype, src/native_main.jai:189]
 stop_stream_abruptly :: (data: *Sound_Data) {
     lock_player();
     index: s64;
@@ -296,6 +296,7 @@ stop_all_sounds_abruptly :: (manager_id: s64) {
 }
 
 // Works out how fast a stream plays from its sound's sampling rate, the output rate and `rate_scale`.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:07:26]
 update_desired_rate :: (stream: *Sound_Stream) {
     lock_player();
     defer unlock_player();
@@ -316,7 +317,7 @@ update_desired_rate :: (stream: *Sound_Stream) {
 // set_repeating(stream, true);
 // start_playing(stream);
 // ```
-// Sources: [@qiekn/enigmash, src/core/audio.jai:28], [@autols/autolib, audio.jai:42], [@tackwin/iceescape, src/win32_wgpu_platform.jai:304]
+// Sources: [@autols/autolib, audio.jai:42], [@tackwin/iceescape, src/win32_wgpu_platform.jai:304], [@qiekn/enigmash, src/core/audio.jai:28]
 set_repeating :: (stream: *Sound_Stream, repeating: bool) {
     lock_player();
     defer unlock_player();
@@ -396,6 +397,7 @@ update :: (dt := FLOAT32_INFINITY) {
 }
 
 // Mixes the next stretch of every stream into the output buffer. The audio thread calls it.
+// Sources: [@jblow-stream-2019-09-04-compiler-stuff, 2:06:10]
 fill_sample_buffer :: (buffer: string) {
     assert(buffer.count >= 0 && (buffer.data != null || buffer.count == 0));
     offset: s64;
@@ -486,6 +488,7 @@ update_from_async_thread :: (actually_async: bool) {
 }
 
 // The body of the audio thread.
+// Sources: [@jblow-stream-2019-09-04-compiler-stuff, 2:07:04]
 async_audio_update :: (thread: *Thread) -> s64 {
     if player_config.set_async_thread_priority player_config.set_async_thread_priority();
 

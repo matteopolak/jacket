@@ -1,4 +1,5 @@
 // Appends each of `args` to `builder` with nothing between them, written the way values print inside an array, so strings come out in quotes.
+// Sources: [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 2:38:36], [@jblow-stream-2022-09-11-compiler-ez-claps, 0:49:52], [@jblow-stream-2019-09-04-prematurely-optimizing-left-pad-js, 2:28:37]
 print_sequence_to_builder :: (builder: *String_Builder, args: ..Any) {
     style := formatter_style();
 
@@ -14,6 +15,7 @@ print_sequence_to_builder :: (builder: *String_Builder, args: ..Any) {
 // data := u8.[1, 171, 255];
 // print_bytes(data.data, 3);
 // ```
+// Sources: [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 2:38:36], [@jblow-stream-2022-09-11-compiler-ez-claps, 0:49:10], [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 0:40:43]
 print_bytes :: (a: *void, length: int, format_string := "% ") {
     assert(length >= 0 && (a != null || length == 0));
     bytes := cast(*u8) a;
@@ -30,7 +32,7 @@ print_bytes :: (a: *void, length: int, format_string := "% ") {
 // assert(consume_u8_and_length(*input, bytes.data, 3) && input == "def" && bytes[2] == #char "c");
 // assert(!consume_u8_and_length(*input, bytes.data, 4));
 // ```
-// Sources: [@loochio/jeng7, src/game.jai:1224], [@loochio/jeng6, src/game.jai:626], [@loochio/jeng5, src/level.jai:51]
+// Sources: [@loochio/jeng7, src/game.jai:1224], [@loochio/jeng5, src/level.jai:51], [@loochio/jeng6, src/game.jai:626]
 consume_u8_and_length :: (input: *string, s: *u8, length: s64) -> bool {
     assert(input != null);
     if length < 0 || length > input.count return false;

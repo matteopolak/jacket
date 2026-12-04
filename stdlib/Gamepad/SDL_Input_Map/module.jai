@@ -11,8 +11,10 @@
 // ```
 
 // The platform name that marks Windows mappings.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:31:25], [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:36]
 SDL_PLATFORM_WINDOWS :: "Windows";
 // The platform name that marks macOS mappings.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:31:25]
 SDL_PLATFORM_MACOS :: "Mac OS X";
 // The platform name that marks Linux mappings.
 SDL_PLATFORM_LINUX :: "Linux";
@@ -26,6 +28,7 @@ SDL_HAT_DOWN_BIT :: 0x04;
 SDL_HAT_LEFT_BIT :: 0x08;
 
 // Whether a mapped input is a button, an axis or a hat (d-pad) direction.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:31:25], [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 0:11:39]
 SDL_Input_Type :: enum {
     UNINITIALIZED :: 0;
     BUTTON :: 1;
@@ -34,6 +37,7 @@ SDL_Input_Type :: enum {
 }
 
 // The part of a standard controller an input is mapped onto.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:31:25], [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:40]
 SDL_Input_Target :: enum {
     UNINITIALIZED :: 0;
     LEFTX :: 1;
@@ -60,6 +64,7 @@ SDL_Input_Target :: enum {
 }
 
 // One mapping entry: the physical input (`type`, `index`, and `subindex` for a hat) that drives `target`.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:31:25]
 SDL_Input_Map :: struct {
     target: SDL_Input_Target;
     type: SDL_Input_Type;
@@ -68,6 +73,7 @@ SDL_Input_Map :: struct {
 }
 
 // A controller's mapping: its `guid`, `name`, `platform` and the list of entries.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:31:25], [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:47]
 SDL_Gamepad_Mapping :: struct {
     guid: string;
     name: string;

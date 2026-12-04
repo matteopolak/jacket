@@ -1,6 +1,7 @@
 // DWARF records: parsed compilation units, line tables and call frame entries (DWARF 5 standard, sections 3, 6.2 and 6.4, and the `.eh_frame` conventions of the Linux Standard Base). Strings are views into the section they were read from unless noted.
 
 // The debug information of a program in DWARF form: its compilation units.
+// Sources: [@jblow-2020-11-30-making-big-change-without-breaking-program, 0:16:04]
 Debug_Info :: struct {
     compilation_units: [..] Compilation_Unit;
 }
@@ -60,6 +61,7 @@ Declaration :: struct {
 }
 
 // A lexical block: a range of code with the declarations made in it and the blocks nested in it.
+// Sources: [@jblow-stream-2021-03-22-making-gains, 4:51:32]
 Lexical_Block :: struct {
     low_pc: u64;
     high_pc: u64;
@@ -77,6 +79,7 @@ File_Info :: struct {
 }
 
 // One row of the line number matrix.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:08:51]
 Line_Mapping :: struct {
     file_id: Dwarf_File_Id;
     line: u32;

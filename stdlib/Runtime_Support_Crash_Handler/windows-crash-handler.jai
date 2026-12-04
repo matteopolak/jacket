@@ -13,6 +13,7 @@ attach_thread :: () #c_call {
 }
 
 // Prints the stack described by `ctx` to standard error, skipping the first `skips` frames.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:15:10], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:44:09]
 backtrace :: (ctx: *CONTEXT, skips: s32) #no_context {
     native_backtrace(ctx, skips, CurrentProcess);
 }

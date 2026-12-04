@@ -4,7 +4,7 @@
 // text := calendar_to_string(to_calendar(APOLLO_TIME_FOR_JAN_1_1970));
 // assert(text == "1 January 1970, 00:00:00");
 // ```
-// Sources: [@ivo-balbaert/the_way_to_jai, examples/06/6B/6B.1_Apollo_time.jai:11], [@ahmedqarmout2/raylib-jai, examples/shaders/shaders_hot_reloading.jai:107], [@cooldove/jl, src/jl.jai:237]
+// Sources: [@ahmedqarmout2/raylib-jai, examples/shaders/shaders_hot_reloading.jai:107], [@cooldove/jl, src/jl.jai:237], [@ivo-balbaert/the_way_to_jai, examples/06/6B/6B.1_Apollo_time.jai:11]
 calendar_to_string :: (ct: Calendar_Time) -> string {
     bytes: [128] u8;
     count: s64;
@@ -28,7 +28,7 @@ calendar_to_string :: (ct: Calendar_Time) -> string {
 // text := calendar_to_iso_string(to_calendar(APOLLO_TIME_FOR_JAN_1_1970));
 // assert(text == "1970-01-01T00:00:00.000Z");
 // ```
-// Sources: [@rluba/jai-postgres, module.jai:414], [@smari/jai-postgres, module.jai:699], [@rluba/hyperserve, module.jai:1241]
+// Sources: [@rluba/hyperserve, module.jai:1241], [@rluba/jai-postgres, module.jai:414], [@smari/jai-postgres, module.jai:699]
 calendar_to_iso_string :: (ct: Calendar_Time) -> string {
     bytes: [128] u8;
     count: s64;

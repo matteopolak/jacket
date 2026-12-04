@@ -63,7 +63,6 @@ run_build_result_of_workspace :: (w: Workspace, args: [] string = .[]) {
 }
 
 // Returns the plugin. Every call returns the same object; nothing is allocated.
-// Sources: [@clorl/graph.jai, .build/.added_strings_w1.jai:24], [@hankik/hank_modules, _tests/.build/.added_strings_w1.jai:24]
 get_plugin :: () -> *Plugin {
     return *singleton;
 }

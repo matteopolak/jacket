@@ -15,17 +15,20 @@ init_fonts :: (_page_size_x: s32 = -1, _page_size_y: s32 = -1) {
 }
 
 // Starts FreeType if it isn't running.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:37:16], [@jblow-stream-2020-07-23-compiler-pro-gramming-various-operator-stuff, 2:27:59], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:20:26]
 ensure_fonts_are_initted :: () {
     if !font_library init_fonts();
 }
 
 // The font already loaded from this file name, or null.
+// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:20:32]
 find_loaded_font :: (filename: string) -> *Loaded_Font {
     for storage: loaded_fonts if storage.key == filename return storage.font;
     return null;
 }
 
 // Reads a font from memory and registers it under `name`. The bytes must outlive the font.
+// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 2:23:08], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:37:16], [@jblow-stream-2020-07-23-compiler-pro-gramming-various-operator-stuff, 2:27:59]
 make_loaded_font :: (name: string, data: [] u8) -> *Loaded_Font {
     ensure_fonts_are_initted();
     if data.count <= 0 || !data.data return null;
@@ -57,6 +60,7 @@ make_loaded_font :: (name: string, data: [] u8) -> *Loaded_Font {
 }
 
 // Reads a font file and registers it under its file name.
+// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 2:23:08], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:37:16], [@jblow-stream-2020-07-23-compiler-pro-gramming-various-operator-stuff, 2:27:59]
 make_loaded_font :: (filename: string) -> (font: *Loaded_Font) {
     existing := find_loaded_font(filename);
     if existing return existing;
@@ -74,6 +78,7 @@ make_loaded_font :: (filename: string) -> (font: *Loaded_Font) {
 }
 
 // Frees a loaded font.
+// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:08:16]
 destroy :: (font: *Loaded_Font) {
     if !font || !font.name.data return;
 

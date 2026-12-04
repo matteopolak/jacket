@@ -48,7 +48,7 @@ init :: (using m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
 }
 
 // Releases the resources of a mutex. It must be unlocked.
-// Sources: [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78], [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125], [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78]
 destroy :: (using m: *Mutex) {
     result := Posix_Api.pthread_mutex_destroy(*csection);
     if !sdk_ok(result, "pthread mutex destruction failed") return;
@@ -99,7 +99,7 @@ init :: (using cv: *Condition_Variable, desired_name := "") {
 }
 
 // Releases the resources of a condition variable. No thread may be waiting on it.
-// Sources: [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78], [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125], [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78]
 destroy :: (using cv: *Condition_Variable) {
     result := Posix_Api.pthread_cond_destroy(*condition_variable);
     if !sdk_ok(result, "pthread condition destruction failed") return;
@@ -214,7 +214,7 @@ init :: (s: *Semaphore, initial_value: s32 = 0) {
 }
 
 // Releases the resources of a semaphore.
-// Sources: [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78], [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125], [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78]
 destroy :: (s: *Semaphore) {
     destroy_semaphore(s);
 }

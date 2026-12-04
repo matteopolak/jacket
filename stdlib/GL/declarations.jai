@@ -5188,7 +5188,6 @@ GL_UNSIGNED_SHORT_15_1_MESA :: 0x8753;
 GL_UNSIGNED_SHORT_1_15_REV_MESA :: 0x8754;
 GL_ALPHA_BLEND_EQUATION_ATI :: 0x883D;
 // Datatypes
-// Sources: [@xyaman/breakout, modules/UI/renderer.jai:251]
 GLenum :: u32;
 GLboolean :: bool;
 GLbitfield :: u32;
@@ -5621,7 +5620,6 @@ GLvdpauSurfaceNV :: GLintptr;
     // The loaded GL function pointers, one member per function, plus `gl_version_major`, `gl_version_minor`
     // and a `bool` per core version and extension saying whether it is available. The module's global `gl`
     // is one of these; [gl_load] fills it.
-    // Sources: [@qiekn/enigmash, src/core/textures.jai:10], [@vasiltop/tlw, src/main.jai:101], [@pashaukolov/jai-opengl-triangle, main.jai:22]
     GL_Procedures :: struct #type_info_procedures_are_void_pointers #type_info_no_size_complaint {
         gl_version_major: s32;
         gl_version_minor: s32;
@@ -9602,7 +9600,6 @@ GLvdpauSurfaceNV :: GLintptr;
     // The loaded GL function pointers, one member per function, plus `gl_version_major`, `gl_version_minor`
     // and a `bool` per core version and extension saying whether it is available. The module's global `gl`
     // is one of these; [gl_load] fills it.
-    // Sources: [@qiekn/enigmash, src/core/textures.jai:10], [@vasiltop/tlw, src/main.jai:101], [@pashaukolov/jai-opengl-triangle, main.jai:22]
     GL_Procedures :: struct #type_info_procedures_are_void_pointers #type_info_no_size_complaint {
         gl_version_major: s32;
         gl_version_minor: s32;

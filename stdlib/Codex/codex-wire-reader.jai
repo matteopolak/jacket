@@ -5,6 +5,7 @@
 // ok, help, error := make_help(memory);
 // assert(!ok && error.count > 0);
 // ```
+// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 0:56:32], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:46:26]
 make_help :: (memory: [] u8) -> (success: bool, help: Codex_Help, error_string: string) {
     if memory.count < size_of(Header_Record) return false, .{}, "Codex: short header";
 

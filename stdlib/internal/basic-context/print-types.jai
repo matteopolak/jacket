@@ -58,7 +58,7 @@ FormatStruct :: struct {
 // format := FormatArray.{ value = numbers, separator = " | ", begin_string = "<", end_string = ">" };
 // assert(tprint("%", format) == "<1 | 2 | 3>");
 // ```
-// Sources: [@rluba/jai-postgres, examples/Jaipgvector.jai:62], [@tracemyers/ack, log.jai:151], [@ostef/modules, Common/module.jai:23]
+// Sources: [@jblow-stream-2020-12-04-compiler-attacc-bacc-end-3, 4:09:11], [@rluba/jai-postgres, examples/Jaipgvector.jai:62], [@tracemyers/ack, log.jai:151]
 FormatArray :: struct {
     #as using formatter: Formatter;
     separator := ", ";
@@ -79,7 +79,7 @@ FormatArray :: struct {
 // assert(tprint("%", 3.14159) == "3.14");
 // context.print_style.default_format_float.trailing_width = old;
 // ```
-// Sources: [@chowdhury-dsp/wdf_compiler, tests/analog_eq/analog_eq_test.jai:49], [@segcore/jai-protobuf, tests/test.jai:17], [@ivo-balbaert/the_way_to_jai, examples/25/25.3_print_style.jai:8]
+// Sources: [@jblow-stream-2024-11-06-compiler-q-september-2024, 1:27:19], [@chowdhury-dsp/wdf_compiler, tests/analog_eq/analog_eq_test.jai:49], [@segcore/jai-protobuf, tests/test.jai:17]
 Print_Style :: struct {
     default_format_int: FormatInt;
     default_format_float: FormatFloat;

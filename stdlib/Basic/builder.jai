@@ -20,7 +20,7 @@ Builder_Types :: #import "internal/basic-builder-types"(ENABLE_ASSERT = ENABLE_A
 // defer free(text);
 // assert(text == "ab3");
 // ```
-// Sources: [@corruptmemory/jai-wayland, src/xml.jai:245], [@dinkelspiel/lavender, src/common/ini.jai:44], [@mimhufford/adventofcode, 2015/2015.jai:84]
+// Sources: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:29], [@valigo-2026-05-19-world-not-ready-jai, 0:16:44], [@corruptmemory/jai-wayland, src/xml.jai:245]
 String_Builder :: Builder_Types.String_Builder;
 STRING_BUILDER_BUFFER_SIZE :: Builder_Types.STRING_BUILDER_BUFFER_SIZE;
 
@@ -32,7 +32,7 @@ STRING_BUILDER_BUFFER_SIZE :: Builder_Types.STRING_BUILDER_BUFFER_SIZE;
 // append(*builder, "abc");
 // assert(get_base_buffer(*builder).count == 3);
 // ```
-// Sources: [@rluba/jai-redis, module.jai:366], [@petengine/petengine, source/common/debug.jai:429], [@dlandahl/theos-2, kernel/kernel.jai:393]
+// Sources: [@petengine/petengine, source/common/debug.jai:429], [@dlandahl/theos-2, kernel/kernel.jai:393], [@rluba/jai-redis, module.jai:366]
 get_base_buffer :: inline (using builder: *String_Builder) -> *String_Builder.Buffer {
     return cast(*String_Builder.Buffer) initial_bytes.data;
 }
@@ -52,7 +52,7 @@ get_current_buffer :: inline (using builder: *String_Builder) -> *String_Builder
 // append(*builder, "hi");
 // assert(get_buffer_data(get_base_buffer(*builder))[1] == #char "i");
 // ```
-// Sources: [@rluba/jai-redis, module.jai:368], [@onelivesleft/jai-string, Strings/Strings.jai:1887], [@petengine/petengine, source/common/debug.jai:431]
+// Sources: [@petengine/petengine, source/common/debug.jai:431], [@rluba/jai-redis, module.jai:368], [@onelivesleft/jai-string, Strings/Strings.jai:1887]
 get_buffer_data :: inline (using buffer: *String_Builder.Buffer) -> *u8 {
     return cast(*u8) buffer + size_of(String_Builder.Buffer);
 }
@@ -153,7 +153,7 @@ expand :: (using builder: *String_Builder) -> bool {
 // defer free(text);
 // assert(text == "one two");
 // ```
-// Sources: [@segcore/jai-protobuf, generator.jai:457], [@zexyp/ruckus, modules/jai-vulkan/generate.jai:119], [@apilatosba/nvidia_sadeg, modules/ApilaSpirv.jai:1869]
+// Sources: [@zexyp/ruckus, modules/jai-vulkan/generate.jai:119], [@segcore/jai-protobuf, generator.jai:457], [@apilatosba/nvidia_sadeg, modules/ApilaSpirv.jai:1869]
 append_and_steal_buffers :: (builder: *String_Builder, steal_from: *String_Builder) {
     assert(builder != steal_from);
     if !steal_from.initialized return;
@@ -216,7 +216,7 @@ advance_through_ensured_space :: (using builder: *String_Builder, bytes: s64) {
 // append(*builder, data.data, 3);
 // assert(builder_string_length(*builder) == 3);
 // ```
-// Sources: [@corruptmemory/jai-wayland, src/xml.jai:252], [@dinkelspiel/lavender, src/common/ini.jai:46], [@mimhufford/adventofcode, 2015/2015.jai:86]
+// Sources: [@valigo-2026-05-19-world-not-ready-jai, 0:22:07], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:04], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:47:19]
 append :: (using builder: *String_Builder, s: *u8, length: s64) {
     // The common case: the text fits in the buffer being filled.
     if initialized && !failed && length >= 0 && length <= current_buffer.allocated - current_buffer.count {
@@ -244,6 +244,7 @@ append :: (using builder: *String_Builder, s: *u8, length: s64) {
 // defer free(text);
 // assert(text == "hello, world");
 // ```
+// Sources: [@valigo-2026-05-19-world-not-ready-jai, 0:22:07], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:04], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:47:19]
 append :: inline (builder: *String_Builder, s: string) {
     append(builder, s.data, s.count);
 } @AppendsString @Opens
@@ -259,6 +260,7 @@ append :: inline (builder: *String_Builder, s: string) {
 // defer free(text);
 // assert(text == "AB");
 // ```
+// Sources: [@valigo-2026-05-19-world-not-ready-jai, 0:22:07], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:04], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:47:19]
 append :: inline (using builder: *String_Builder, byte: u8) {
     if initialized && !failed && current_buffer.allocated > current_buffer.count {
         get_buffer_data(current_buffer)[current_buffer.count] = byte;
@@ -330,7 +332,7 @@ builder_string_length :: (using builder: *String_Builder) -> int {
 // free_buffers(*builder);
 // assert(builder_string_length(*builder) == 0);
 // ```
-// Sources: [@rluba/uniform, rune.jai:149], [@rluba/jai-postgres, module.jai:550], [@tsoding/markut, jai/modules/jaison/module.jai:12]
+// Sources: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:44], [@rluba/jai-postgres, module.jai:550], [@rluba/uniform, rune.jai:149]
 free_buffers :: (builder: *String_Builder) {
     release_buffers(builder);
 }
@@ -405,7 +407,7 @@ builder_to_string :: (builder: *String_Builder, extra_bytes_to_prepend := 0, do_
 // written := write_builder(*builder);
 // assert(written == 15);
 // ```
-// Sources: [@fda0/mati-engine, uci.jai:95], [@creikey/fastcord, src/discord/testing.jai:73], [@weirdbirds/jay_logger, package.jai:30]
+// Sources: [@creikey/fastcord, src/discord/testing.jai:73], [@weirdbirds/jay_logger, package.jai:30], [@fda0/mati-engine, uci.jai:95]
 write_builder :: (using builder: *String_Builder, do_reset := true, to_standard_error := false) -> s64 {
     if failed return 0;
 

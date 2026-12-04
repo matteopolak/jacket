@@ -10,6 +10,7 @@
 // free(out);
 // free(err);
 // ```
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 1:48:33], [@jblow-stream-2022-11-01-delivering-value-people, 0:51:30], [@n00bmind/dumpty, src/app.jai:1745]
 Process_Argument_Quoting :: enum {
     QUOTE_IF_NEEDED :: 0;
     NEVER_QUOTE :: 1;
@@ -27,6 +28,7 @@ Process_Argument_Quoting :: enum {
 // result, _, _, _ := run_command("/bin/sh", "-c", "exit 3", timeout_ms = 5000);
 // assert(result.type == .EXITED && result.exit_code == 3);
 // ```
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 1:48:33], [@corruptmemory/jai-wayland, first.jai:362], [@gmoshkin/dotfiles, jai/aliases.jai:76]
 Process_Result_Type :: enum s32 {
     UNSTARTED;
     STILL_RUNNING;
@@ -42,6 +44,7 @@ Process_Result_Type :: enum s32 {
 // result: Process_Result;
 // assert(result.type == .UNSTARTED && result.exit_code == -1 && result.signal == 0);
 // ```
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 1:48:00], [@jblow-stream-2022-11-01-delivering-value-people, 0:45:30], [@corruptmemory/jai-wayland, first.jai:361]
 Process_Result :: struct {
     type: Process_Result_Type;
     exit_code: s32 = -1;
@@ -90,6 +93,7 @@ Process_Platform :: struct {
 // ok, result := get_process_result(*process, 0);
 // assert(ok && result.type == .UNSTARTED);
 // ```
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:57:49], [@breush/sloubi-chess, src/display/uci.jai:5], [@rubenbala/uppies, src/platform/platform_linux.jai:512]
 Process :: struct {
     input: Pipe;
     output: Pipe;

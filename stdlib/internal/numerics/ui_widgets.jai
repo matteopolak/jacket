@@ -18,6 +18,7 @@ update_action_durations :: (state: *Button_State, theme: *Button_Theme, begin: b
 //
 // Fade speeds come from the theme's `over_fade_in_speed`, `over_fade_out_speed`, `down_fade_in_speed` and
 // `down_fade_out_speed`. Also tracks how long the pointer has been over and down.
+// Sources: [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 1:05:36], [@jblow-stream-2022-03-12-ui-situation, 3:01:41], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 0:14:13]
 update_over_state :: (state: *Button_State, theme: *Button_Theme, status: Status_Flags, dt: float) {
     over := (status & .OVER) != 0;
     down := (status & .DOWN) != 0;
@@ -90,6 +91,7 @@ core_draw_button_label :: (r: Rect, text: string, state: *Button_State, theme: *
 // instead of the default drawing. A non-null `texture` is drawn over the rectangle, tinted by the surface
 // color, and needs the `set_shader_for_images` and `immediate_quad` callbacks. Stores the drawn frame
 // thickness in `state.frame_pixels`.
+// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:16:58], [@jblow-stream-2021-08-26-juicing-2, 1:22:56], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 0:16:00]
 core_draw_button :: (r: Rect, text: string, state: *Button_State, status: Status_Flags, theme: *Button_Theme, texture: *Texture) {
     if (theme.properties & .DO_NOT_DRAW) != 0 return;
 
@@ -130,7 +132,7 @@ core_draw_button :: (r: Rect, text: string, state: *Button_State, status: Status
 // - disable_press: ignores presses and holding.
 //
 // A press takes the click for the frame, so widgets drawn later do not also see it.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:184], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:236], [@danieltan1517/game_of_life, gol.jai:186]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:363], [@qiekn/enigmash, src/editor/editor_ui.jai:184], [@mohankumargupta/shortcuts, drawing.jai:115]
 button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 = 0, loc := #caller_location,texture: *Texture = null, disable_over := false, disable_press := false) -> (was_just_pressed: bool, state: *Button_State, was_just_released: bool) {
     if theme == null theme = *default_overall_theme.button_theme;
 
@@ -173,7 +175,7 @@ button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 =
 // Returns `changed`, true on the frame the button was pressed, and the checkbox state. It does not store
 // `selected`; the caller flips its own value, as [radio_button] and [checkbox_flags] do. A null theme uses
 // the default checkbox theme. Identity follows [button]: `loc` and `identifier`.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:217], [@luisthiamnye/butterytaskbar2, config.jai:309], [@danieltan1517/chess-jai, ui.jai:388]
+// Sources: [@luisthiamnye/butterytaskbar2, config.jai:309], [@katajisto/trueno, src/editor/trile_editor.jai:464], [@valignatev/hitboxer, ui.jai:132]
 base_checkbox :: (_r: Rect, text: string, selected: bool, theme: *Checkbox_Theme = null, identifier: s64 = 0, loc := #caller_location) -> changed: bool, checkbox_state: Checkbox_State {
     if theme == null theme = *default_overall_theme.checkbox_theme;
 
@@ -199,7 +201,7 @@ base_checkbox :: (_r: Rect, text: string, selected: bool, theme: *Checkbox_Theme
 // Returns `changed`, true only when the click changed `current_value`; clicking the already selected button
 // returns false. The button shows as selected while `current_value` equals `button_value`. See [button] for
 // how `identifier` and `loc` identify the widget.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:205], [@yasinkaraaslan/gaco, examples/get_rect/main.jai:74]
+// Sources: [@yasinkaraaslan/gaco, examples/get_rect/main.jai:74], [@qiekn/enigmash, src/editor/editor_ui.jai:205]
 radio_button :: (r: Rect, text: string, current_value: *$Enum, button_value: Enum, theme: *Checkbox_Theme = null, identifier: s64 = 0, loc := #caller_location) -> changed: bool, checkbox_state: Checkbox_State {
     clicked, state := base_checkbox(r, text, current_value.* == button_value, theme, identifier, loc);
     changed = clicked && current_value.* != button_value;
@@ -210,7 +212,7 @@ radio_button :: (r: Rect, text: string, current_value: *$Enum, button_value: Enu
 // Draws a radio button without a label.
 //
 // Same as the labeled overload with empty text.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:205], [@yasinkaraaslan/gaco, examples/get_rect/main.jai:74]
+// Sources: [@yasinkaraaslan/gaco, examples/get_rect/main.jai:74], [@qiekn/enigmash, src/editor/editor_ui.jai:205]
 radio_button :: (r: Rect, current_value: *$Enum, button_value: Enum, theme: *Checkbox_Theme = null, identifier: s64 = 0, loc := #caller_location) -> changed: bool, checkbox_state: Checkbox_State {
     return radio_button(r, "", current_value, button_value, theme, identifier, loc);
 }
@@ -245,7 +247,7 @@ checkbox_flags :: (r: Rect, current_value: *$Enum, button_value: Enum, theme: *C
 //
 // - theme: null uses the default theme's dropdown theme.
 // - z: orders open lists that overlap: a list with a higher `z` is drawn over one with a lower `z`.
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:147], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:279], [@danieltan1517/game_of_life, gol.jai:222]
+// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:147], [@segcore/jai-protobuf, tools/protobuf-explorer.jai:194], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:279]
 dropdown :: (r: Rect, choices: [] string, current_value_pointer: *s32, theme: *Dropdown_Theme = null, identifier: s64 = 0, z: s32 = 100, loc := #caller_location) -> changed: bool, Dropdown_State {
     if theme == null theme = *default_overall_theme.dropdown_theme;
 
@@ -329,6 +331,7 @@ draw_dropdown_popup :: (_state: *void) {
 // Closes the dropdown that `widget` belongs to.
 //
 // Installed as the dropdown's deactivate callback.
+// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 2:34:22]
 dropdown_deactivate :: (widget: *Active_Widget) {
     state := cast(*Dropdown_State) widget;
     state.open = false;
@@ -337,7 +340,7 @@ dropdown_deactivate :: (widget: *Active_Widget) {
 // Draws every popup requested this frame, dropdown lists first and then subwindows, and clears the requests.
 //
 // Call once at the end of the frame, after all other widgets, so that popups appear on top.
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:182], [@qiekn/enigmash, src/editor/editor.jai:1052], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:294]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:812], [@katajisto/trueno, src/editor/editor.jai:88], [@arjenwitteveen/jai-midi, examples/keys.jai:182]
 draw_popups :: () {
     // Lists with a higher `z` are drawn later, so over the others; equal ones stay in the order they were opened.
     for i: 1..dropdown_popups.count - 1 {
@@ -363,7 +366,7 @@ draw_popups :: () {
 // `inside`. `inside` is `r` less the theme's margins and the scrollbar, which is cut from the right edge for
 // vertical scrolling or the bottom for horizontal. A null theme uses the default scrollable region theme.
 // Identity follows [button]: `loc` and `identifier`.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:287], [@danieltan1517/chess-jai, ui.jai:1409], [@bit69tream/nbtex, gui.jai:610]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:338], [@katajisto/trueno, src/ui/autoedit.jai:151], [@valignatev/hitboxer, main.jai:929]
 begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, identifier: s64 = 0, loc := #caller_location) -> (state: *Scrollable_Region_State, inside: Rect) {
     if theme == null theme = *default_overall_theme.scrollable_region_theme;
 
@@ -400,7 +403,7 @@ begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, ide
     //   region.
     // - scroll_value: the scroll offset in pixels, clamped to the scrollable range. The mouse wheel changes
     //   it while the pointer is over the region, and dragging or clicking the scrollbar sets it.
-    // Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:315], [@dlandahl/theos-2, tools/tracer/tracer.jai:656], [@bit69tream/nbtex, gui.jai:625]
+    // Sources: [@konnortimmons1297/code_searcher, code_search.jai:378], [@katajisto/trueno, src/ui/autoedit.jai:170], [@valignatev/hitboxer, main.jai:1577]
     end_scrollable_region :: (state: *Scrollable_Region_State, max_x: float, max_y: float, scroll_value: *float) {
         finish_scroll(state, max_x, max_y - state.inner_rect.y, scroll_value);
     }
@@ -412,7 +415,7 @@ begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, ide
     //   region.
     // - scroll_value: the scroll offset in pixels, clamped to the scrollable range. The mouse wheel changes
     //   it while the pointer is over the region, and dragging or clicking the scrollbar sets it.
-    // Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:315], [@dlandahl/theos-2, tools/tracer/tracer.jai:656], [@bit69tream/nbtex, gui.jai:625]
+    // Sources: [@konnortimmons1297/code_searcher, code_search.jai:378], [@katajisto/trueno, src/ui/autoedit.jai:170], [@valignatev/hitboxer, main.jai:1577]
     end_scrollable_region :: (state: *Scrollable_Region_State, max_x: float, min_y: float, scroll_value: *float) {
         finish_scroll(state, max_x, state.inner_rect.y + state.inner_rect.h - min_y, scroll_value);
     }
@@ -426,7 +429,7 @@ begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, ide
 // the state as a fraction of the region, starts from the theme's initial position, and follows the pointer
 // while dragged. Identity follows [button]: `loc` and `identifier`; a null theme uses the default slidable
 // region theme.
-// Sources: [@dlandahl/theos-2, tools/tracer/tracer.jai:506], [@konnortimmons1297/code_searcher, code_search.jai:720]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:720], [@dlandahl/theos-2, tools/tracer/tracer.jai:506]
 slidable_region :: (r: Rect, theme: *Slidable_Region_Theme = null, identifier: s64 = 0, loc := #caller_location) -> (state: *Slidable_Region_State, left_or_top_rect: Rect, right_or_bottom_rect: Rect, divider_rect: Rect) {
     if theme == null theme = *default_overall_theme.slidable_region_theme;
 
@@ -491,6 +494,7 @@ switch_to_first_rect :: (state: *Slidable_Region_State) {
 }
 
 // Alias of [switch_to_second_rect], for a region with `.VERTICAL` orientation.
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 3:19:22], [@jblow-stream-2022-03-13-ui-situation, 3:19:22]
 switch_to_bottom_rect :: switch_to_second_rect;
 // Alias of [switch_to_second_rect], for a region with `.HORIZONTAL` orientation.
 // Sources: [@dlandahl/theos-2, tools/tracer/tracer.jai:659]
@@ -501,7 +505,7 @@ switch_to_top_rect :: switch_to_first_rect;
 switch_to_left_rect :: switch_to_first_rect;
 
 // Ends a [slidable_region] by popping the scissor of the pane being drawn.
-// Sources: [@dlandahl/theos-2, tools/tracer/tracer.jai:748], [@konnortimmons1297/code_searcher, code_search.jai:798]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:798], [@dlandahl/theos-2, tools/tracer/tracer.jai:748]
 finish :: (state: *Slidable_Region_State) {
     pop_scissor();
 }
@@ -509,6 +513,7 @@ finish :: (state: *Slidable_Region_State) {
 // Records `value` in `state` as the value the slider had when the drag began.
 //
 // Stored as float, double or integer according to `T`.
+// Sources: [@jblow-stream-2021-08-26-juicing-2, 1:16:37], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 1:30:18], [@jblow-stream-chaos-can-we-kill-him, 0:04:48]
 set_initial_value :: (state: *Slider_State, value: $T) {
     #if T == float32 state.initial_value_float32 = value;
     else #if T == float64 state.initial_value_float64 = value;
@@ -516,6 +521,7 @@ set_initial_value :: (state: *Slider_State, value: $T) {
 }
 
 // Returns the value recorded by [set_initial_value], converted to `T`.
+// Sources: [@jblow-stream-2021-08-26-juicing-2, 1:30:56], [@jblow-stream-2021-08-26-juicing-2, 1:30:56], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 1:38:40]
 get_initial_value :: (state: *Slider_State, $T: Type) -> T {
     #if T == float32 return state.initial_value_float32;
     else #if T == float64 return state.initial_value_float64;
@@ -527,6 +533,7 @@ get_initial_value :: (state: *Slider_State, $T: Type) -> T {
 //
 // - clamp_low: store `min_value` when `new_value` is at or below it.
 // - clamp_high: store `max_value` when `new_value` is at or above it.
+// Sources: [@jblow-stream-2021-08-26-juicing-2, 1:16:37], [@jblow-stream-2021-08-26-juicing-2, 1:16:37], [@jblow-stream-chaos-can-we-kill-him, 0:05:25]
 set_and_maybe_clamp :: (new_value: $ValueType, pointer: *$T, min_value: T, max_value: T, clamp_low: bool, clamp_high: bool) {
     if clamp_low && new_value <= cast(ValueType) min_value {
         pointer.* = min_value;
@@ -555,7 +562,7 @@ set_and_maybe_clamp :: (new_value: $ValueType, pointer: *$T, min_value: T, max_v
 //
 // The label is `prefix`, the value and `suffix`. Identity follows [button]: `loc` and `identifier`; a null
 // theme uses the default slider theme.
-// Sources: [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:268], [@danieltan1517/game_of_life, gol.jai:216], [@ivo-balbaert/the_way_to_jai, examples/51/51.2_game_of_life_gui.jai:204]
+// Sources: [@katajisto/trueno, src/settings_menu.jai:441], [@paylanon/bbfov, injector.jai:306], [@clorl/graph.jai, ui.jai:58]
 slider :: (_r: Rect, value: *$T, min_value: T, max_value: T, spinbox_step: T, theme: *Slider_Theme, prefix := "", suffix := "", identifier: s64 = 0, loc := #caller_location) -> changed: bool, entered: bool {
     if theme == null theme = *default_overall_theme.slider_theme;
 
@@ -682,7 +689,7 @@ slider :: (_r: Rect, value: *$T, min_value: T, max_value: T, spinbox_step: T, th
 }
 
 // Returns `v2` as a `Vector3` with z set to 0.
-// Sources: [@loochio/ez, src/engine.jai:708], [@loochio/jeng5, src/engine.jai:324], [@loochio/jeng4, src/engine.jai:408]
+// Sources: [@valignatev/hitboxer, ui.jai:211], [@loochio/ez, src/engine.jai:708], [@loochio/jeng4, src/engine.jai:408]
 to_vec3 :: (v2: Vector2) -> Vector3 {
     return xyz(v2, 0);
 }

@@ -41,6 +41,7 @@ Subtitles_Section :: struct {
 }
 
 // A parsed subtitle file. Free it with `free`.
+// Sources: [@jblow-stream-2025-07-28-sometimes-you-just-got-set-up, 0:00:00]
 Subtitles :: struct {
     data: string;
     data_owned: bool;

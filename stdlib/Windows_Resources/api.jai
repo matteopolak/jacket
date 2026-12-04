@@ -2,7 +2,7 @@
 //
 // Returns false when the icon file can't be read, when `resource_id` is outside 0 to 65535, or when the
 // executable can't be updated. See [set_icon_by_data] for the resource layout and the other arguments.
-// Sources: [@creikey/fastcord, build.jai:306], [@farzher/clipman, first.jai:30], [@farzher/bunnymark-jai-d3d11, first.jai:23]
+// Sources: [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party, 1:12:22], [@jblow-2018-02-05-super-stream-sunday-launcher-box-2, 2:57:39], [@creikey/fastcord, build.jai:306]
 set_icon_by_filename :: (exe_filename: string, icon_filename: string, resource_id: s32 = 2, delete_existing_resources := false) -> bool {
     bytes, read_ok := Files.read_entire_file(icon_filename);
     if !read_ok return false;
@@ -35,7 +35,7 @@ set_icon_by_data :: (exe_filename: string, icon_data: string, resource_id: s32 =
 //
 // Returns false and logs when `resource_id` is outside 0 to 65535 or the update fails. Other resources
 // of the executable are kept. The default `resource_id` is 1.
-// Sources: [@davidcolson/photon, build.jai:112], [@luisthiamnye/butterytaskbar2, first.jai:147], [@zaddish/better-ss, first.jai:76]
+// Sources: [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party, 1:12:22], [@jblow-2018-02-05-super-stream-sunday-launcher-box-2, 2:57:39], [@davidcolson/photon, build.jai:112]
 add_manifest_to_executable :: (exe_filename: string, options: Manifest_Options, resource_id: s32 = 1) -> bool {
     if resource_id < 0 || resource_id > 65535 {
         B.log_error("Manifest resource ID is outside the supported numeric range: %", resource_id);
@@ -55,7 +55,7 @@ add_manifest_to_executable :: (exe_filename: string, options: Manifest_Options, 
 // Adds `/SUBSYSTEM:windows` and `/ENTRY:mainCRTStartup` to the linker arguments of workspace `w`, where
 // -1 means the current workspace. Call it from a `#run` while building. Without a console, standard
 // output goes nowhere unless the program attaches to one.
-// Sources: [@ivo-balbaert/the_way_to_jai, examples/33/33.2C_simp_window.jai:10], [@davidcolson/photon, source/platform_windows.jai:120], [@quattromusic/6502-simulator, first.jai:59]
+// Sources: [@davidcolson/photon, source/platform_windows.jai:120], [@ivo-balbaert/the_way_to_jai, examples/33/33.2C_simp_window.jai:10], [@quattromusic/6502-simulator, first.jai:59]
 disable_runtime_console :: (w: Workspace = -1) {
     options := C.get_build_options(w);
     arguments := ([] string).{ options.additional_linker_arguments.count + 2, cast(*string) B.alloc((options.additional_linker_arguments.count + 2) * size_of(string)) };

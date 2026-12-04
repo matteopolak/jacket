@@ -1,4 +1,5 @@
 // How many colors the color picker keeps in its stash.
+// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:38], [@jblow-stream-2022-03-12-ui-situation, 1:55:38]
 MAX_STASHED_COLORS :: 10;
 // The smallest difference that the editors treat as a change.
 // Sources: [@loochio/jeng7, src/engine.jai:423], [@loochio/ez, src/engine.jai:608]
@@ -40,6 +41,7 @@ set_original_and_current_color_rgb :: (state: *Color_Picker_State, rgb: Vector3)
 // With `update_hsv` the HSV color is recomputed from `rgb` through [set_current_color_hsv], using
 // `maintain_h` as the hue when it is finite. With `update_disc_point` false the disc position stays where it
 // was.
+// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:33], [@jblow-stream-2022-03-12-ui-situation, 1:55:33], [@jblow-stream-2021-08-26-juicing-2, 1:22:56]
 set_current_color_rgb :: (state: *Color_Picker_State, theme: *Color_Picker_Theme, rgb: Vector3, update_hsv := true, maintain_h := FLOAT32_INFINITY, update_disc_point := true) {
     state.current_rgb_color = rgb;
 
@@ -82,6 +84,7 @@ backsolve_disc_point_from_hsv :: (state: *Color_Picker_State, h: float, s: float
 }
 
 // Returns `hsv` as an opaque RGBA color, with the hue in degrees.
+// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:33], [@jblow-stream-2022-03-12-ui-situation, 1:55:33]
 hsv_to_argb :: (hsv: Vector3) -> Vector4 {
     return xyzw(hsv_to_rgb(hsv), 1);
 }
@@ -665,6 +668,7 @@ get_title_bar_height :: (theme: *Subwindow_Theme, override_render_target_height:
 }
 
 // Returns the rectangle of a subwindow whose content area is `content_rect`, grown by the title bar height.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:47:31], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:47:31]
 subwindow_rect_from_content_rect :: (content_rect: Rect, theme: *Subwindow_Theme, override_render_target_height: s32 = 0) -> Rect {
     r := content_rect;
     title := get_title_bar_height(theme, override_render_target_height);
@@ -680,7 +684,7 @@ subwindow_rect_from_content_rect :: (content_rect: Rect, theme: *Subwindow_Theme
 // The state is found from the call location `loc` and `identifier`, and takes a copy of `theme`. Nothing is
 // drawn here: while `info.open` is true the state is added to the popups that [draw_subwindow] draws. A null
 // `theme` selects the default theme.
-// Sources: [@danieltan1517/chess-jai, ui.jai:460], [@bit69tream/nbtex, gui.jai:190], [@danieltan1517/orange-xiangqi, ui.jai:833]
+// Sources: [@valignatev/hitboxer, main.jai:1321], [@clorl/graph.jai, ui.jai:79], [@danieltan1517/chess-jai, ui.jai:460]
 add_subwindow :: (info: *Subwindow_Info, theme: *Subwindow_Theme = null, identifier: s64 = 0, loc := #caller_location,z: s32 = 0) -> (state: *Subwindow_State) {
     if theme == null theme = *default_overall_theme.subwindow_theme;
 
@@ -702,6 +706,7 @@ add_subwindow :: (info: *Subwindow_Info, theme: *Subwindow_Theme = null, identif
 // Draws the background, the title bar (pressing it starts a drag), the close button when the theme has one,
 // the content through `info.draw` clipped to the content rectangle, and the resize corner. Moving or
 // resizing updates `info.rect`. Does nothing when `info` is null or closed.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:49:56], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:49:56], [@jblow-stream-2025-03-19-macrodata-refinement, 1:08:41]
 draw_subwindow :: (state: *Subwindow_State) {
     if state.info == null || !state.info.open return;
 
@@ -748,6 +753,7 @@ draw_subwindow :: (state: *Subwindow_State) {
 }
 
 // Moves the subwindow to the end of the popup list, so that it is drawn last, on top of the others.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:52:10], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:50:14]
 raise :: (state: *Subwindow_State) {
     state.wants_a_raise = true;
     state.info.wants_a_raise = true;

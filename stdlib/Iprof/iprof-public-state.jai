@@ -8,6 +8,7 @@
 }
 
 // Where a graph sits on screen: origin and size.
+// Sources: [@jblow-2016-03-04-demo-code-modification, 1:19:31]
 GraphLocation :: struct {
     x0, y0: float;
     sx, sy: float;
@@ -38,10 +39,12 @@ history_index: s64;
 // Whether the code that finishes profiling has been added to the program.
 injected_final_profiling_code := false;
 // Whether the program's entry point was instrumented.
+// Sources: [@jblow-stream-2023-07-21-quality-craftsmanship, 2:07:25]
 instrumented_entry_point := false;
 // The clock reading at the latest update, in integer timestamps.
 last_integer_timestamp: s64;
 // The time of the latest update, in seconds.
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 0:08:58], [@jblow-stream-2022-03-12-ui-situation, 1:06:24]
 last_update_time: float64;
 // The zone under the cursor once the report is rebuilt. `zone_under_cursor` takes it over.
 next_zone_under_cursor: *Zone;
@@ -62,8 +65,10 @@ update_cursor := false;
 // How many updates have run.
 update_index: s64;
 // What is known about each instrumented zone.
+// Sources: [@jblow-stream-2023-07-21-quality-craftsmanship, 1:59:59]
 zone_infos: [..] Zone_Info;
 // The zone the cursor is on.
+// Sources: [@jblow-2016-03-04-demo-code-modification, 1:27:26]
 zone_under_cursor: *Zone;
 
 // Picks what the report and overlay show for each zone.
@@ -76,6 +81,7 @@ zone_under_cursor: *Zone;
 //     assert(displayed_quantity == .HIERARCHICAL_TIME);
 // }
 // ```
+// Sources: [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
 set_report_mode :: (desired: Report_Mode) {
     displayed_quantity = desired;
 }

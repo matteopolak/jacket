@@ -3,7 +3,7 @@
 // base (`Active_Widget`) are declared in the files that load this one.
 
 // The drawing and input procedures the UI calls. Set them with `ui_init`; the defaults draw with `Simp`.
-// Sources: [@ixilminiussi/hush, ui.jai:51], [@konnortimmons1297/code_searcher, code_search.jai:753], [@katajisto/trueno, src/ui/ui.jai:269]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:753], [@katajisto/trueno, src/ui/ui.jai:269], [@valignatev/hitboxer, main.jai:740]
 Draw_Procs :: struct {
     texture_load_from_memory: (texture: *Texture, memory: [] u8, srgb: bool, build_mipmaps: bool) -> bool;
     set_scissor: (x0: s32, y0: s32, x1: s32, y1: s32);
@@ -30,7 +30,7 @@ Status_Flags :: enum_flags {
 }
 
 // Where a label sits inside its rectangle.
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:152], [@qiekn/enigmash, src/editor/editor_ui.jai:54], [@loochio/jeng1, source/editor.jai:69]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:595], [@arjenwitteveen/jai-midi, examples/keys.jai:152], [@qiekn/enigmash, src/editor/editor_ui.jai:54]
 Text_Alignment :: enum {
     Left :: 0;
     Center :: 1;
@@ -38,7 +38,7 @@ Text_Alignment :: enum {
 }
 
 // An axis-aligned rectangle: `x` and `y` are one corner, `w` and `h` the size.
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:146], [@qiekn/enigmash, src/editor/editor_ui.jai:18], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:241]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:329], [@arjenwitteveen/jai-midi, examples/keys.jai:146], [@qiekn/enigmash, src/editor/editor_ui.jai:18]
 Rect :: struct {
     x, y: float;
     w, h: float;
@@ -78,6 +78,7 @@ Pointer_Image :: enum u16 {
 }
 
 // How a theme size is turned into pixels.
+// Sources: [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 0:29:13], [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 0:29:13], [@jblow-stream-2022-03-13-ui-situation, 1:23:06]
 Size_Computation :: enum {
     RELATIVE_TO_HEIGHT :: 0;
     RELATIVE_TO_WIDTH :: 1;
@@ -86,7 +87,7 @@ Size_Computation :: enum {
 }
 
 // The built-in themes, in the order of `default_theme_procs`.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:46], [@loochio/jeng1, source/editor.jai:6], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:338]
+// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:46], [@segcore/jai-protobuf, tools/protobuf-explorer.jai:19], [@loochio/jeng1, source/editor.jai:6]
 Default_Themes :: enum {
     Default;
     Grayscale;
@@ -120,7 +121,7 @@ Rectangle_Shape :: struct {
 }
 
 // How text inside a widget is drawn.
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:151], [@qiekn/enigmash, src/editor/editor_ui.jai:10], [@loochio/jeng1, source/editor.jai:69]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:594], [@arjenwitteveen/jai-midi, examples/keys.jai:151], [@qiekn/enigmash, src/editor/editor_ui.jai:10]
 Label_Theme :: struct {
     font: *Font;
     effects: Font_Effects;
@@ -139,13 +140,14 @@ Background_Theme :: struct {
 }
 
 // Which axes a margin applies to.
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 1:23:12]
 Margin :: enum_flags {
     Horizontal :: 0x1;
     Vertical :: 0x2;
 }
 
 // Every widget theme plus the colors and sizes they share.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:7], [@loochio/jeng1, source/editor.jai:7], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:119]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:21], [@qiekn/enigmash, src/editor/editor_ui.jai:7], [@loochio/jeng1, source/editor.jai:7]
 Overall_Theme :: struct {
     button_theme: Button_Theme;
     checkbox_theme: Checkbox_Theme;
@@ -180,7 +182,7 @@ Tooltip :: struct {
 }
 
 // Colors, sizes and animation speeds of a button. Text input, checkbox and slider themes build on it.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:8], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:342], [@danieltan1517/game_of_life, gol.jai:264]
+// Sources: [@katajisto/trueno, src/ui/component_themes.jai:13], [@qiekn/enigmash, src/editor/editor_ui.jai:8], [@mohankumargupta/shortcuts, drawing.jai:59]
 Button_Theme :: struct {
     using label_theme: Label_Theme;
     rectangle_shape: Rectangle_Shape;
@@ -217,7 +219,7 @@ Button_Theme :: struct {
 }
 
 // A button's state, kept between frames.
-// Sources: [@mohankumargupta/shortcuts, drawing.jai:117], [@valignatev/hitboxer, ui.jai:6]
+// Sources: [@valignatev/hitboxer, ui.jai:6], [@mohankumargupta/shortcuts, drawing.jai:117]
 Button_State :: struct {
     #as using widget: Active_Widget;
     hash: u64;
@@ -236,7 +238,7 @@ Button_State :: struct {
 }
 
 // A button theme with the colors of a selected checkbox.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:13], [@de-senk/pimp, examples/src/ui.jai:67], [@ostef/skeletal-animation-example, source/ui.jai:31]
+// Sources: [@valignatev/hitboxer, ui.jai:129], [@qiekn/enigmash, src/editor/editor_ui.jai:13], [@de-senk/pimp, examples/src/ui.jai:67]
 Checkbox_Theme :: struct {
     using button_theme: Button_Theme;
     button_color_selected := Vector4.{ .90, .90, .90, 1.0 };
@@ -315,6 +317,7 @@ Color_Animation_Editor_State :: struct {
 }
 
 // Which control the color picker shows.
+// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:17], [@jblow-stream-2022-03-12-ui-situation, 1:55:17]
 Color_Pick_Mode :: enum {
     HSV_CIRCLE :: 0;
     HSV_SLIDERS :: 1;
@@ -323,6 +326,7 @@ Color_Pick_Mode :: enum {
 }
 
 // Layout, colors and stashed colors of the color picker.
+// Sources: [@jblow-stream-2021-08-26-juicing-2, 1:43:22], [@jblow-stream-2021-08-26-juicing-2, 1:43:22]
 Color_Picker_Theme :: struct {
     horizontal_padding := .06;
     vertical_padding := .06;
@@ -368,7 +372,7 @@ Color_Picker_State :: struct {
 }
 
 // Themes of a dropdown's current value and of its choices.
-// Sources: [@jai-toolbox/tbx_foundry, src/hud.jai:606], [@clibc/jaigameoflife, gameoflife.jai:352], [@valignatev/hitboxer, ui.jai:22]
+// Sources: [@valignatev/hitboxer, ui.jai:22], [@jai-toolbox/tbx_foundry, src/hud.jai:606], [@clibc/jaigameoflife, gameoflife.jai:352]
 Dropdown_Theme :: struct {
     theme_for_current_value: Button_Theme;
     theme_for_each_choice: Button_Theme;
@@ -379,7 +383,7 @@ Dropdown_Theme :: struct {
 }
 
 // A dropdown's state, kept between frames.
-// Sources: [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:280], [@danieltan1517/game_of_life, gol.jai:223], [@valignatev/hitboxer, ui.jai:22]
+// Sources: [@valignatev/hitboxer, ui.jai:22], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:280], [@danieltan1517/game_of_life, gol.jai:223]
 Dropdown_State :: struct {
     #as using widget: Active_Widget;
     open := false;
@@ -416,7 +420,7 @@ Scrollable_Region_Flags :: enum_flags {
 }
 
 // Margins, scrollbar and backgrounds of a scrollable region.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:16], [@konnortimmons1297/code_searcher, code_search.jai:337], [@nick-celestin-zizic/joogle, codex_view/src/graphs.jai:467]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:337], [@qiekn/enigmash, src/editor/editor_ui.jai:16], [@nick-celestin-zizic/joogle, codex_view/src/graphs.jai:467]
 Scrollable_Region_Theme :: struct {
     direction := Scrollable_Region_Flags.VERTICAL;
     horizontal_margin_size := 0.005;
@@ -432,7 +436,7 @@ Scrollable_Region_Theme :: struct {
 }
 
 // A scrollable region's state, kept between frames.
-// Sources: [@danieltan1517/orange-xiangqi, ui.jai:607], [@valignatev/hitboxer, main.jai:1641]
+// Sources: [@valignatev/hitboxer, main.jai:1641], [@danieltan1517/orange-xiangqi, ui.jai:607]
 Scrollable_Region_State :: struct {
     #as using widget: Active_Widget;
     nib_state: Button_State;
@@ -461,6 +465,7 @@ Slidable_Region_Theme :: struct {
 }
 
 // A slidable region's state, kept between frames.
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 3:20:37]
 Slidable_Region_State :: struct {
     #as using widget: Active_Widget;
     divider_state: Button_State;
@@ -473,14 +478,14 @@ Slidable_Region_State :: struct {
 }
 
 // Whether a slider's text is shown or being edited.
-// Sources: [@danieltan1517/chess-jai, ui.jai:2110], [@danieltan1517/orange-xiangqi, ui.jai:2370], [@katajisto/trueno, src/settings_menu.jai:259]
+// Sources: [@katajisto/trueno, src/settings_menu.jai:259], [@danieltan1517/chess-jai, ui.jai:2110], [@danieltan1517/orange-xiangqi, ui.jai:2370]
 Slider_Format_Text_Mode :: enum {
     DISPLAY :: 0;
     EDITING :: 1;
 }
 
 // Look, input behavior and text formatting of a slider.
-// Sources: [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:345], [@danieltan1517/game_of_life, gol.jai:267], [@de-senk/pimp, examples/src/ui.jai:69]
+// Sources: [@katajisto/trueno, src/settings_menu.jai:259], [@clorl/graph.jai, ui.jai:56], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:345]
 Slider_Theme :: struct {
     foreground: Button_Theme;
     decimals: s32 = 2;
@@ -513,7 +518,7 @@ Slider_Theme :: struct {
 }
 
 // A slider's state, kept between frames.
-// Sources: [@danieltan1517/chess-jai, ui.jai:2110], [@danieltan1517/orange-xiangqi, ui.jai:2370], [@katajisto/trueno, src/settings_menu.jai:259]
+// Sources: [@katajisto/trueno, src/settings_menu.jai:259], [@danieltan1517/chess-jai, ui.jai:2110], [@danieltan1517/orange-xiangqi, ui.jai:2370]
 Slider_State :: struct {
     #as using widget: Active_Widget;
     background: Button_State;
@@ -594,7 +599,7 @@ Subwindow_Theme :: struct {
 }
 
 // What the caller supplies for a subwindow: its rectangle, title and draw procedure.
-// Sources: [@danieltan1517/chess-jai, ui.jai:87], [@bit69tream/nbtex, gui.jai:249], [@danieltan1517/orange-xiangqi, ui.jai:2049]
+// Sources: [@valignatev/hitboxer, main.jai:53], [@clorl/graph.jai, ui.jai:4], [@danieltan1517/chess-jai, ui.jai:87]
 Subwindow_Info :: struct {
     rect: Rect;
     title_text: string;
@@ -606,7 +611,7 @@ Subwindow_Info :: struct {
 }
 
 // A subwindow's state, kept between frames.
-// Sources: [@danieltan1517/chess-jai, ui.jai:1158], [@bit69tream/nbtex, gui.jai:299], [@danieltan1517/orange-xiangqi, ui.jai:2163]
+// Sources: [@valignatev/hitboxer, main.jai:1374], [@clorl/graph.jai, ui.jai:30], [@danieltan1517/chess-jai, ui.jai:1158]
 Subwindow_State :: struct {
     #as using widget: Active_Widget;
     base: Button_State;
@@ -631,14 +636,14 @@ Subwindow_State :: struct {
 }
 
 // What a text input can be asked to do to its activation.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:448], [@thepauljones/recordkeeper, src/main.jai:1255], [@katajisto/trueno, src/editor/level_editor.jai:956]
+// Sources: [@katajisto/trueno, src/editor/level_editor.jai:956], [@valignatev/hitboxer, main.jai:1381], [@qiekn/enigmash, src/editor/editor_ui.jai:448]
 Text_Input_Action :: enum_flags {
     ACTIVATE :: 0x1;
     DEACTIVATE :: 0x2;
 }
 
 // What happened to a text input this frame.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:196], [@loochio/jeng1, source/editor.jai:75], [@konnortimmons1297/code_searcher, code_search.jai:615]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:615], [@qiekn/enigmash, src/editor/editor_ui.jai:196], [@loochio/jeng1, source/editor.jai:75]
 Text_Result_Action :: enum_flags {
     ENTERED :: 0x1;
     ESCAPED :: 0x2;
@@ -655,7 +660,7 @@ Selection :: struct {
 }
 
 // A completion procedure for a text input and the data it receives.
-// Sources: [@loochio/ez, src/engine.jai:986], [@loochio/jeng6, src/engine.jai:950], [@loochio/jeng5, src/engine.jai:923]
+// Sources: [@loochio/ez, src/engine.jai:986], [@loochio/jeng5, src/engine.jai:923], [@loochio/jeng6, src/engine.jai:950]
 Auto_Complete :: struct {
     proc: (str: string, data: *void) -> (results: [] string, longest_match_length: int);
     data: *void;
@@ -679,7 +684,7 @@ Text_Input_Theme :: struct {
 }
 
 // A text input's editing state, kept between frames. `text` points into `input_buffer`.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:197], [@farzher/clipman, src/main.jai:113], [@konnortimmons1297/code_searcher, code_search.jai:617]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:617], [@valignatev/hitboxer, main.jai:86], [@qiekn/enigmash, src/editor/editor_ui.jai:197]
 Text_Input_State :: struct {
     #as using widget: Active_Widget;
     base: Button_State;

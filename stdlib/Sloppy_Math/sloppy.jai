@@ -26,7 +26,7 @@ is_approximately_zero :: (f: float, epsilon := DEFAULT_EPSILON) -> bool {
 // assert(values_are_close(xyz(1, 2, 3), xyz(1, 2, 3.00001)));
 // assert(!values_are_close(xy(1, 2), xy(1, 3)));
 // ```
-// Sources: [@beattiecameron/gltf_parser, example.jai:178], [@sjbarras/gltf_parser, example.jai:178], [@murky15/codebase, code/archive/bean_game/main.jai:742]
+// Sources: [@murky15/codebase, code/archive/bean_game/main.jai:742], [@beattiecameron/gltf_parser, example.jai:178], [@sjbarras/gltf_parser, example.jai:178]
 values_are_close :: (f0: float, f1: float, epsilon := DEFAULT_EPSILON) -> bool {
     return Math.abs(f0 - f1) <= epsilon;
 }
@@ -43,7 +43,7 @@ values_are_close :: (f0: float, f1: float, epsilon := DEFAULT_EPSILON) -> bool {
 // assert(values_are_close(xyz(1, 2, 3), xyz(1, 2, 3.00001)));
 // assert(!values_are_close(xy(1, 2), xy(1, 3)));
 // ```
-// Sources: [@beattiecameron/gltf_parser, example.jai:178], [@sjbarras/gltf_parser, example.jai:178], [@murky15/codebase, code/archive/bean_game/main.jai:742]
+// Sources: [@murky15/codebase, code/archive/bean_game/main.jai:742], [@beattiecameron/gltf_parser, example.jai:178], [@sjbarras/gltf_parser, example.jai:178]
 values_are_close :: (a: Math.Vector2, b: Math.Vector2, epsilon := DEFAULT_EPSILON) -> bool {
     return values_are_close(a.x, b.x, epsilon) && values_are_close(a.y, b.y, epsilon);
 }
@@ -60,7 +60,7 @@ values_are_close :: (a: Math.Vector2, b: Math.Vector2, epsilon := DEFAULT_EPSILO
 // assert(values_are_close(xyz(1, 2, 3), xyz(1, 2, 3.00001)));
 // assert(!values_are_close(xy(1, 2), xy(1, 3)));
 // ```
-// Sources: [@beattiecameron/gltf_parser, example.jai:178], [@sjbarras/gltf_parser, example.jai:178], [@murky15/codebase, code/archive/bean_game/main.jai:742]
+// Sources: [@murky15/codebase, code/archive/bean_game/main.jai:742], [@beattiecameron/gltf_parser, example.jai:178], [@sjbarras/gltf_parser, example.jai:178]
 values_are_close :: (a: Math.Vector3, b: Math.Vector3, epsilon := DEFAULT_EPSILON) -> bool {
     return values_are_close(a.x, b.x, epsilon) && values_are_close(a.y, b.y, epsilon) && values_are_close(a.z, b.z, epsilon);
 }

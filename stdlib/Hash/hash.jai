@@ -95,7 +95,7 @@ djb2_hash :: (s: string) -> u32 #no_aoc {
 // assert(h != fnv1a_hash(2));
 // assert(fnv1a_hash(2, h) != h);
 // ```
-// Sources: [@stuart-mouse/jai-any-hash-table, module.jai:180], [@gufnz/jaimodules-jai_parser, examples/experiment_snapshot_codec.jai:457], [@davidcolson/photon, source/document.jai:2228]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_snapshot_codec.jai:457], [@davidcolson/photon, source/document.jai:2228], [@stuart-mouse/jai-any-hash-table, module.jai:180]
 fnv1a_hash :: inline (val: u64, h := FNV_64_OFFSET_BIAS) -> u64 #no_aoc {
     return (val ^ h) * FNV_64_PRIME;
 }
@@ -106,6 +106,7 @@ fnv1a_hash :: inline (val: u64, h := FNV_64_OFFSET_BIAS) -> u64 #no_aoc {
 // text := "jacket";
 // assert(fnv1a_hash(text.data, text.count) == fnv1a_hash(text.data, text.count));
 // ```
+// Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_snapshot_codec.jai:457], [@davidcolson/photon, source/document.jai:2228], [@stuart-mouse/jai-any-hash-table, module.jai:180]
 fnv1a_hash :: (data: *void, size: int, h := FNV_64_OFFSET_BIAS) -> u64 #no_aoc {
     value := h;
     bytes := cast(*u8) data;
@@ -131,7 +132,7 @@ knuth_hash :: inline (x: u64) -> u64 #no_aoc {
 // assert(get_hash("key") == get_hash("key"));
 // assert(get_hash("key") != get_hash("other"));
 // ```
-// Sources: [@mimhufford/adventofcode, 2017/20.jai:40], [@rluba/wait_group, module.jai:25], [@gorevojd/my-jai-hash-set, module.jai:49]
+// Sources: [@jblow-stream-2023-06-13-compiler-de-buge, 0:22:03], [@jblow-2023-05-15-treemap-viewer-part-4, 2:36:47], [@jblow-stream-2022-07-13-gnarly-hard-compiler-debugging, 1:41:55]
 get_hash :: (s: string, h := HASH_INIT) -> u32 {
     return cast,trunc(u32) fnv1a_hash(s.data, s.count, cast(u64) h);
 }
@@ -142,6 +143,7 @@ get_hash :: (s: string, h := HASH_INIT) -> u32 {
 // values := int.[1, 2, 3];
 // assert(get_hash(values) == get_hash(int.[1, 2, 3]));
 // ```
+// Sources: [@jblow-stream-2023-06-13-compiler-de-buge, 0:22:03], [@jblow-2023-05-15-treemap-viewer-part-4, 2:36:47], [@jblow-stream-2022-07-13-gnarly-hard-compiler-debugging, 1:41:55]
 get_hash :: (array: [] $T, h := HASH_INIT) -> u32 {
     return sdbm_hash(array.data, array.count * size_of(T), h);
 }
@@ -152,6 +154,7 @@ get_hash :: (array: [] $T, h := HASH_INIT) -> u32 {
 // combined := get_hash(7, get_hash(42));
 // assert(combined == get_hash(7, get_hash(42)));
 // ```
+// Sources: [@jblow-stream-2023-06-13-compiler-de-buge, 0:22:03], [@jblow-2023-05-15-treemap-viewer-part-4, 2:36:47], [@jblow-stream-2022-07-13-gnarly-hard-compiler-debugging, 1:41:55]
 get_hash :: (x: $T, h := HASH_INIT) -> u32 #modify {
     info := hash_scalar_base_info(type_info(T));
     return info.type == .FLOAT || info.type == .INTEGER || info.type == .BOOL || info.type == .ENUM || info.type == .POINTER, "get_hash requires an integer, boolean, enum, pointer, or float";

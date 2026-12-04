@@ -39,6 +39,7 @@ parse_token :: (line: *string, delimiters := DEFAULT_DELIMITERS, spaces := DEFAU
 // _, matched := match_token(*line, "if");
 // assert(matched && line == " (x)");
 // ```
+// Sources: [@jblow-stream-value, 0:05:36]
 match_token :: (line: *string, match: string, delimiters := DEFAULT_DELIMITERS, spaces := DEFAULT_SPACES) -> value: string, success: bool {
     token, ok := parse_token(line, delimiters, spaces);
     return token, ok && token == match;
@@ -51,6 +52,7 @@ match_token :: (line: *string, match: string, delimiters := DEFAULT_DELIMITERS, 
 // _, matched := match_token_nocase(*line, "if");
 // assert(matched);
 // ```
+// Sources: [@jblow-stream-value, 0:05:36]
 match_token_nocase :: (line: *string, match: string, delimiters := DEFAULT_DELIMITERS, spaces := DEFAULT_SPACES) -> value: string, success: bool {
     token, ok := parse_token(line, delimiters, spaces);
     return token, ok && equal_nocase(token, match);

@@ -24,6 +24,7 @@ clear :: (using s: *History_Scalar) {
 }
 
 // The smoothed value at the speed set with `set_smoothing`.
+// Sources: [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 2:28:02], [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 1:29:12], [@jblow-2016-03-04-demo-code-modification, 1:20:42]
 get_value :: (using s: *History_Scalar) -> float64 {
     assert(s != null);
     return s.values[history_slot(slot)];

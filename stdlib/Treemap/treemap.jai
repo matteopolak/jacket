@@ -23,6 +23,7 @@ add_node :: (treemap: *Treemap, name: string, parent: *Treemap_Node) -> *Treemap
 }
 
 // The position of `node` in a `Treemap_Display`'s `nodes`.
+// Sources: [@jblow-stream-2025-03-28-late-night-overhead-map-club, 0:46:30], [@jblow-2023-05-15-treemap-viewer-part-3, 0:27:32], [@jblow-2023-05-15-treemap-viewer-part-4, 0:04:39]
 get_index :: inline (treemap: *Treemap, node: *Treemap_Node) -> s64 {
     assert(treemap != null && node != null);
     assert(B.bucket_array_find_pointer(*treemap.nodes, node.locator) == node);
@@ -88,6 +89,7 @@ recompute_if_dirty :: (display: *Treemap_Display, outer_size: Vector2, border_pr
 }
 
 // Lays out the descendants of `root` inside its rectangle, less its border.
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 0:07:25], [@jblow-2023-05-15-treemap-viewer-part-3, 1:32:30], [@jblow-2023-05-15-treemap-viewer-part-4, 0:04:43]
 size_children :: (treemap: *Treemap, root: *Treemap_Node, display: *Treemap_Display, border_proc: Border_Proc) {
     assert(display.treemap == treemap && !treemap.dirty);
     item := display.nodes[get_index(treemap, root)];
@@ -103,6 +105,7 @@ size_children :: (treemap: *Treemap, root: *Treemap_Node, display: *Treemap_Disp
 }
 
 // Places one row of `children` along the short side of the free area, and returns their total weight.
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 1:09:50], [@jblow-2023-05-15-treemap-viewer-part-3, 1:32:11], [@jblow-2023-05-15-treemap-viewer-part-4, 0:13:49]
 flush_nodes :: (children: [] *Treemap_Node, unsized_cursor: int, child_index: int, display: *Treemap_Display, root_corner: Vector2, fill_weight_total: float64, horizontal: bool, size: Vector2) -> (flushed_node_weight: float64) {
     assert(unsized_cursor >= 0 && child_index >= unsized_cursor && child_index <= children.count);
     weight: float64;

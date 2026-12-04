@@ -1,6 +1,6 @@
 // Reads an image file (any format the image decoder knows) and returns it as an ICO file, as
 // `create_ico_file` does. Returns an empty string after logging an error if it cannot be read or decoded.
-// Sources: [@davidcolson/photon, build.jai:107], [@luisthiamnye/butterytaskbar2, first.jai:89], [@zaddish/better-ss, first.jai:70]
+// Sources: [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party, 0:48:30], [@jblow-2018-02-05-super-stream-sunday-launcher-box-2, 2:58:04], [@davidcolson/photon, build.jai:107]
 create_ico_file_from_bitmap_filename :: (bitmap_filename: string) -> string {
     bytes, read_ok := Files.read_entire_file(bitmap_filename, log_errors = false);
     if !read_ok {

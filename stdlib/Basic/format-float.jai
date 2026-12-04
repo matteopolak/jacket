@@ -6,7 +6,7 @@
 // print_float(*builder, formatFloat(3.14159, trailing_width = 2));
 // assert(builder_to_string(*builder,, temp) == "3.14");
 // ```
-// Sources: [@sjorsdonkers/toml-jai, src/serialize.jai:241], [@drshapeless/json-parser, module.jai:283], [@ctzcs/jailib, core/localization/localization.jai:280]
+// Sources: [@ctzcs/jailib, core/localization/localization.jai:280], [@sjorsdonkers/toml-jai, src/serialize.jai:241], [@drshapeless/json-parser, module.jai:283]
 print_float :: (builder: *String_Builder, format: FormatFloat) {
     emit_float(builder, format);
 }

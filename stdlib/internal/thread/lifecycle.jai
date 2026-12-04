@@ -146,7 +146,7 @@ thread_start :: (thread: *Thread) {
 // ```
 //
 // - milliseconds: how long to wait for the thread to finish. 0 only checks; -1 waits until it does.
-// Sources: [@arjenwitteveen/jai-midi, platforms/linux.jai:127], [@ivo-balbaert/the_way_to_jai, examples/31/31.1_basic_threads.jai:19], [@electro593/just-an-idea, server/src/modules/Json_Rpc.jai:63]
+// Sources: [@electro593/just-an-idea, server/src/modules/Json_Rpc.jai:63], [@arjenwitteveen/jai-midi, platforms/linux.jai:127], [@ivo-balbaert/the_way_to_jai, examples/31/31.1_basic_threads.jai:19]
 thread_is_done :: (thread: *Thread, milliseconds: s32 = 0) -> bool {
     if milliseconds < -1 {
         context.logger("invalid thread timeout\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
@@ -174,7 +174,7 @@ DEINIT_UNFINISHED :: "thread_deinit needs a thread that has finished: wait for i
 
 // Cleans up after a thread that has finished. Wait for it first with `thread_is_done(*thread, -1)`; after this the `Thread`
 // can be reused or dropped.
-// Sources: [@arjenwitteveen/jai-midi, platforms/linux.jai:151], [@ivo-balbaert/the_way_to_jai, examples/31/31.1_basic_threads.jai:14], [@electro593/just-an-idea, server/src/modules/Json_Rpc.jai:64]
+// Sources: [@electro593/just-an-idea, server/src/modules/Json_Rpc.jai:64], [@arjenwitteveen/jai-midi, platforms/linux.jai:151], [@ivo-balbaert/the_way_to_jai, examples/31/31.1_basic_threads.jai:14]
 thread_deinit :: (thread: *Thread) {
     state := lookup_thread(thread);
 

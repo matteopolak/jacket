@@ -112,7 +112,7 @@ base64_encode :: (input: string, table: string = BASE64_ENCODER_TABLE, pad := tr
 // defer free(lone);
 // assert(!lone_ok);
 // ```
-// Sources: [@beattiecameron/gltf_parser, module.jai:646], [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/middleware.jai:227], [@gufnz/jaimodules-jai_parser, examples/differential_runner.jai:1506]
+// Sources: [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/middleware.jai:227], [@gufnz/jaimodules-jai_parser, examples/differential_runner.jai:1506], [@beattiecameron/gltf_parser, module.jai:646]
 base64_decode :: (input: string, table: [256] u8 = BASE64_DECODER_TABLE) -> string, success: bool {
     result := alloc_string((input.count / 4) * 3 + 3);
     count: s64;
@@ -166,7 +166,7 @@ base64_decode :: (input: string, table: [256] u8 = BASE64_DECODER_TABLE) -> stri
 // defer free(encoded);
 // assert(encoded == "-_8");
 // ```
-// Sources: [@juniorrantila/gitexplorer, src/main.jai:496], [@mintoya/open-jai, utils/stress.jai:3033]
+// Sources: [@mintoya/open-jai, utils/stress.jai:3033], [@juniorrantila/gitexplorer, src/main.jai:496]
 base64url_encode :: (input: string) -> string {
     return base64_encode(input, BASE64URL_ENCODER_TABLE, false);
 }

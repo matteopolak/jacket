@@ -14,7 +14,7 @@ Entry_Info :: struct {
 
 // A package being written. Set it up with [init], fill it with [add], save it with [write] and
 // free it with [deinit].
-// Sources: [@jai-toolbox/assets, module.jai:249], [@qiekn/enigmash, first.jai:50], [@katajisto/trueno, src/pack_hotreload.jai:10]
+// Sources: [@katajisto/trueno, src/pack_hotreload.jai:10], [@jai-toolbox/assets, module.jai:249], [@qiekn/enigmash, first.jai:50]
 Create_Package :: struct {
     data: B.String_Builder;
     entries: [..] Entry_Info;
@@ -41,7 +41,7 @@ Table_Of_Contents :: struct {
 
 // A package being read. `lookup` maps each name to its entry; when two entries share a name,
 // the first one wins.
-// Sources: [@jai-toolbox/assets, module.jai:41], [@qiekn/enigmash, src/core/package.jai:16], [@katajisto/trueno, modules/Simple_Package_Reader/examples/example.jai:33]
+// Sources: [@katajisto/trueno, modules/Simple_Package_Reader/examples/example.jai:33], [@jai-toolbox/assets, module.jai:41], [@qiekn/enigmash, src/core/package.jai:16]
 Load_Package :: struct {
     header: Package_Header;
     data: [] u8; // The file's bytes, or only the table of contents after [load_table_of_contents_only].

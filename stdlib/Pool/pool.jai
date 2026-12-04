@@ -1,6 +1,7 @@
 // The size in bytes of the blocks a pool allocates when none is given.
 POOL_BUCKET_SIZE_DEFAULT :: 65536;
 // The size from which an allocation gets a block of its own, when none is given.
+// Sources: [@jblow-stream-cutting-down-trees, 0:59:17]
 POOL_OVERSIZED_SIZE_DEFAULT :: 6554;
 
 // A bump allocator that hands out memory from large blocks and frees it all at once.
@@ -39,7 +40,7 @@ POOL_OVERSIZED_SIZE_DEFAULT :: 6554;
 //
 // reset(*pool); // everything above is gone
 // ```
-// Sources: [@rluba/uniform, nfa.jai:11], [@rluba/jai-postgres, module.jai:69], [@ivo-balbaert/the_way_to_jai, examples/34/34.3_pool.jai:5]
+// Sources: [@rluba/jai-postgres, module.jai:69], [@rluba/uniform, nfa.jai:11], [@ivo-balbaert/the_way_to_jai, examples/34/34.3_pool.jai:5]
 Pool :: struct {
     memblock_size: s64 = POOL_BUCKET_SIZE_DEFAULT;
     oversized_size: s64 = POOL_OVERSIZED_SIZE_DEFAULT;
@@ -73,7 +74,7 @@ Pool :: struct {
 // defer release(*pool);
 // assert(get(*pool, 8) != null);
 // ```
-// Sources: [@rluba/uniform, nfa.jai:13], [@rluba/jai-postgres, module.jai:70], [@ivo-balbaert/the_way_to_jai, examples/34/34.3_pool.jai:17]
+// Sources: [@jblow-2015-05-21-demo-implicit-context, 0:04:54], [@rluba/jai-postgres, module.jai:70], [@rluba/uniform, nfa.jai:13]
 set_allocators :: (pool: *Pool, block_allocator: Allocator = .{}) {
     if pool.block_allocator.proc {
         context.logger("Pool allocator is already selected\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
@@ -103,7 +104,7 @@ set_allocators :: (pool: *Pool, block_allocator: Allocator = .{}) {
 // b.* = 2;
 // assert(a.* == 1 && b.* == 2);
 // ```
-// Sources: [@ivo-balbaert/the_way_to_jai, examples/34/34.3_pool.jai:6], [@drshapeless/json-parser, module.jai:1095], [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:88]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:88], [@ivo-balbaert/the_way_to_jai, examples/34/34.3_pool.jai:6], [@drshapeless/json-parser, module.jai:1095]
 get :: (using pool: *Pool, nbytes: s64) -> *void {
     assert(nbytes >= 0 && alignment > 0 && (alignment & (alignment - 1)) == 0);
     // Include both public linked headers and the private backing-size word.
@@ -218,7 +219,7 @@ reset :: (using pool: *Pool) {
 // get(*pool, 100);
 // release(*pool);
 // ```
-// Sources: [@rluba/uniform, nfa.jai:12], [@rluba/jai-postgres, module.jai:71], [@jai-toolbox/assets, module.jai:266]
+// Sources: [@rluba/jai-postgres, module.jai:71], [@rluba/uniform, nfa.jai:12], [@jai-toolbox/assets, module.jai:266]
 release :: (using pool: *Pool) {
     reset(pool);
     block := unused_memblocks;
@@ -279,7 +280,7 @@ calculate_used_memory :: (using pool: Pool) -> inband_size: s64, outband_count: 
 // text := copy_string("in the pool");
 // assert(text == "in the pool");
 // ```
-// Sources: [@rluba/uniform, compile.jai:151], [@rluba/jai-postgres, module.jai:73], [@ivo-balbaert/the_way_to_jai, examples/34/34.3_pool.jai:8]
+// Sources: [@rluba/jai-postgres, module.jai:73], [@rluba/uniform, compile.jai:151], [@ivo-balbaert/the_way_to_jai, examples/34/34.3_pool.jai:8]
 pool_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .CAPS {
         if old_memory {

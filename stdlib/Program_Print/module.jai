@@ -21,6 +21,7 @@
 // ```
 
 // Set to false to leave out the bodies of procedures.
+// Sources: [@jblow-stream-2023-09-17-delivering-value-people, 0:38:55], [@jblow-stream-2023-08-24-chaice-cream-plus-compiler, 0:09:12]
 print_procedure_bodies := true;
 
 // Writes `s` to `builder` as a quoted Jai string literal, escaping quotes, backslashes and control characters.
@@ -47,7 +48,7 @@ print_string_literal :: (builder: *Basic.String_Builder, s: string) {
 // assert(print_expression(*builder, cast(*Compiler.Code_Node) Compiler.make_integer_literal(7)));
 // assert(builder_to_string(*builder) == "7");
 // ```
-// Sources: [@ivo-balbaert/the_way_to_jai, examples/26/26.11_code_nodes.jai:10], [@lainlayer/jai-logger, main.jai:38], [@dbechrd/jai-assertive, module.jai:106]
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:43:00], [@ivo-balbaert/the_way_to_jai, examples/26/26.11_code_nodes.jai:10], [@lainlayer/jai-logger, main.jai:38]
 print_expression :: (builder: *Basic.String_Builder, expression: *C.Code_Node, skip_parens := false) -> printed: bool {
     return print_node(builder, expression, skip_parens, print_procedure_bodies, 0);
 }
@@ -96,6 +97,7 @@ print_declaration :: (builder: *Basic.String_Builder, decl: *C.Code_Declaration,
 // plugin := get_plugin();
 // plugin.workspace = Compiler.compiler_create_workspace("print");
 // ```
+// Sources: [@valigo-2025-10-22-advanced-jai-metaprogramming, 2:31:54], [@valigo-2025-10-22-advanced-jai-metaprogramming, 3:01:13], [@valigo-2025-10-15-test-runner-from-scratch-advanced, 1:20:47]
 get_plugin :: () -> *C.Metaprogram_Plugin {
     plugin.message = program_print_receive_message;
     plugin.finish = program_print_finish;
@@ -103,11 +105,13 @@ get_plugin :: () -> *C.Metaprogram_Plugin {
 }
 
 // The plugin's message hook: collects each message for the final write.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:42:19], [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 3:49:21], [@jblow-stream-2020-06-22-programming-compiler-stuff, 3:19:25]
 program_print_receive_message :: (p: *C.Metaprogram_Plugin, message: *C.Message) {
     collect(message);
 }
 
 // The plugin's finish hook: writes the collected files.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:42:23], [@jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer, 1:18:33], [@jblow-stream-2020-06-22-programming-compiler-stuff, 3:19:25]
 program_print_finish :: (p: *C.Metaprogram_Plugin) {
     finish(print_procedure_bodies);
 }

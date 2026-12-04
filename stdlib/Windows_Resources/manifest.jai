@@ -14,6 +14,7 @@ Manifest_Options :: struct {
 //
 // The manifest sets the requested execution level, the DPI awareness, the segment heap and the UTF-8
 // active code page, and lists the supported Windows versions. The caller frees the result.
+// Sources: [@jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer, 2:21:48], [@jblow-stream-2019-09-04-compiler-programming-this-going-be-stand, 3:47:31], [@jblow-2018-02-05-compiler-debugging-february-3, 3:49:09]
 generate_manifest :: (options: Manifest_Options) -> string {
     builder: B.String_Builder;
 

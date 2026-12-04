@@ -1,4 +1,5 @@
 // True when `T` is a 1, 2, 4 or 8 byte integer, bool, float, pointer, enum or procedure, the types the atomic procedures accept.
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:23:14], [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 0:09:12], [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature-bumxq9akfg, 2:08:11]
 IsAtomicScalar :: (T: Type) -> bool #compile_time {
     info := cast(*Type_Info) T;
     size := info.runtime_size;
@@ -16,7 +17,7 @@ IsAtomicScalar :: (T: Type) -> bool #compile_time {
 // before := atomic_add(*hits, 3);
 // assert(before == 10 && hits == 13);
 // ```
-// Sources: [@kujukuju/jaiparallel, module.jai:229], [@davidcolson/photon, source/async.jai:223], [@0xab3/webrtc-jai, modules/IO/io_uring.jai:123]
+// Sources: [@jblow-2019-04-07-compiler-programming-rant-polymorphic-intrinsics, 1:58:41], [@davidcolson/photon, source/async.jai:223], [@kujukuju/jaiparallel, module.jai:229]
 atomic_add :: (dest: *$T, to_add: $I) -> T #no_aoc #modify {
     info := cast(*Type_Info) T;
     increment := cast(*Type_Info) I;
@@ -47,7 +48,7 @@ atomic_add :: (dest: *$T, to_add: $I) -> T #no_aoc #modify {
 // atomic_increment(*n);
 // assert(n == 1);
 // ```
-// Sources: [@gufnz/jai, oldModules/File_Async/thread_pool.jai:558], [@dlandahl/theos-2, kernel/kernel.jai:2352], [@xthuby/file_async, thread_pool.jai:558]
+// Sources: [@jblow-2019-04-07-compiler-programming-rant-polymorphic-intrinsics, 2:57:27], [@gufnz/jai, oldModules/File_Async/thread_pool.jai:558], [@dlandahl/theos-2, kernel/kernel.jai:2352]
 atomic_increment :: (dest: *$T) #modify {
     info := cast(*Type_Info) T;
     return IsAtomicScalar(T) && (info.type == .INTEGER || info.type == .POINTER), "atomic_increment requires an integer/pointer target";
@@ -78,7 +79,7 @@ atomic_decrement :: (dest: *$T) -> bool #modify {
 // atomic_and(*flags, 0b1010);
 // assert(flags == 0b1000);
 // ```
-// Sources: [@thesleepster/labyrinthians, code/core_platform_api.jai:51], [@thesleepster/jai_engine, code/s_platform_data.jai:18]
+// Sources: [@jblow-2019-04-07-compiler-programming-rant-polymorphic-intrinsics, 2:57:20], [@thesleepster/labyrinthians, code/core_platform_api.jai:51], [@thesleepster/jai_engine, code/s_platform_data.jai:18]
 atomic_and :: (dest: *$T, value: T) #modify {
     return bit_target(T), "atomic_and requires an integer or enum scalar";
 } {
@@ -92,7 +93,7 @@ atomic_and :: (dest: *$T, value: T) #modify {
 // atomic_or(*flags, 0b0001);
 // assert(flags == 0b0101);
 // ```
-// Sources: [@lucasmeijer/once-campfire-jai, src/framework/kit/front_cache.jai:100], [@thesleepster/labyrinthians, code/core_platform_api.jai:52], [@thesleepster/jai_engine, code/s_platform_data.jai:19]
+// Sources: [@jblow-2019-04-07-compiler-programming-rant-polymorphic-intrinsics, 2:57:40], [@lucasmeijer/once-campfire-jai, src/framework/kit/front_cache.jai:100], [@thesleepster/labyrinthians, code/core_platform_api.jai:52]
 atomic_or :: (dest: *$T, value: T) #modify {
     return bit_target(T), "atomic_or requires an integer or enum scalar";
 } {
@@ -106,7 +107,7 @@ atomic_or :: (dest: *$T, value: T) #modify {
 // atomic_xor(*flags, 0b0011);
 // assert(flags == 0b0101);
 // ```
-// Sources: [@thesleepster/labyrinthians, code/core_platform_api.jai:53], [@thesleepster/jai_engine, code/s_platform_data.jai:20]
+// Sources: [@jblow-2019-04-07-compiler-programming-rant-polymorphic-intrinsics, 2:57:20], [@thesleepster/labyrinthians, code/core_platform_api.jai:53], [@thesleepster/jai_engine, code/s_platform_data.jai:20]
 atomic_xor :: (dest: *$T, value: $I) #modify {
     info := cast(*Type_Info) I;
     return bit_target(T) && (info.type == .INTEGER || info.type == .ENUM), "atomic_xor requires integer/enum scalars";

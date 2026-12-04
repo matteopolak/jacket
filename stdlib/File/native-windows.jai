@@ -11,7 +11,7 @@
 // file, ok := file_open("jai-doc-no-such-file.txt");
 // assert(!ok && !is_valid(file));
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:65], [@gmoshkin/dotfiles, jai/clipboard.jai:57], [@segcore/jai-protobuf, tools/protoc-jai.jai:84]
+// Sources: [@jblow-stream-2020-06-22-programming-compiler-stuff, 1:41:49], [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 2:12:00], [@jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe, 1:10:06]
 File :: struct {
     handle: Windows_Api.HANDLE;
 }
@@ -51,7 +51,7 @@ File :: struct {
 // assert(read_ok && text == "Jello");
 // free(text);
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:32], [@chowdhury-dsp/wdf_compiler, compiler/netlist_converter_standalone.jai:67], [@ryanneph/computer-enhance-coursework, 01-8086_decode/file.jai:5]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:42:50], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:30]
 file_open :: (name: string, for_writing := false, keep_existing_content := false, log_errors := false) -> File, bool {
     path := Text.utf16_path(name);
 
@@ -84,7 +84,7 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
 // file, ok := file_open("jai-doc-no-such-file.txt");
 // assert(!ok && !is_valid(file));
 // ```
-// Sources: [@yanchith/editor, src/logger.jai:40], [@44434241/editool, main.jai:150], [@sam-hedges/editor, first.jai:48]
+// Sources: [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 3:25:05], [@yanchith/editor, src/logger.jai:40], [@44434241/editool, main.jai:150]
 is_valid :: (file: File) -> bool {
     return file.handle != null && file.handle != Windows_Api.INVALID_HANDLE_VALUE;
 }
@@ -106,7 +106,7 @@ is_valid :: (file: File) -> bool {
 // assert(!is_valid(file));
 // file_close(*file); // closing twice is fine
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:34], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:7], [@ivo-balbaert/the_way_to_jai, examples/27/27.1_working_with_files.jai:59]
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:03:19], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:42:50], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27]
 file_close :: (file: *File) {
     if is_valid(file.*) {
         if Windows_Api.CloseHandle(file.handle) == 0 {
@@ -145,7 +145,7 @@ file_close :: (file: *File) {
 // success, count = file_read(file, buffer.data, buffer.count);
 // assert(success && count == 0); // at the end
 // ```
-// Sources: [@gmoshkin/dotfiles, jai/clipboard.jai:61], [@ryanneph/computer-enhance-coursework, 01-8086_decode/file.jai:11], [@ivo-balbaert/the_way_to_jai, examples/27/27.1_working_with_files.jai:71]
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:02:23], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:10], [@jblow-stream-rescuing-sidney-coleman-from-purgatory-3, 4:05:20]
 file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, total_read: s64) {
     if !is_valid(f) || !vdata || bytes_to_read <= 0 return false, 0;
 
@@ -191,6 +191,7 @@ file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, tota
 // assert(read_ok && text.count == 3 && text[2] == 3);
 // free(text);
 // ```
+// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:49], [@chowdhury-dsp/wdf_compiler, compiler/netlist_converter_standalone.jai:69], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:9]
 file_write :: (file: *File, data: *void, length: s64) -> bool {
     if !is_valid(file.*) || length < 0 || (!data && length > 0) return false;
 
@@ -225,7 +226,7 @@ file_write :: (file: *File, data: *void, length: s64) -> bool {
 // assert(read_ok && text == "data");
 // free(text);
 // ```
-// Sources: [@drshapeless/jai-lsp, src/utils.jai:36], [@yanchith/editor, src/logger.jai:52], [@qiekn/ootss-cmd, scripts/generate_level_catalog.jai:458]
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:04:15], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:42:50], [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:18:54]
 file_flush :: (file: File) -> bool {
     return is_valid(file) && Windows_Api.FlushFileBuffers(file.handle) != 0;
 }
@@ -246,7 +247,7 @@ file_flush :: (file: File) -> bool {
 // length, length_ok := file_length(file);
 // assert(length_ok && length == 6);
 // ```
-// Sources: [@ryanneph/computer-enhance-coursework, 01-8086_decode/file.jai:9], [@ivo-balbaert/the_way_to_jai, examples/27/27.1_working_with_files.jai:49], [@superjustin5000/tools_jai, common.jai:37]
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:03:19], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:58:37], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:10]
 file_length :: (file: File) -> s64, bool {
     if !is_valid(file) return 0, false;
     length: Windows_Api.LARGE_INTEGER;
@@ -273,7 +274,7 @@ file_length :: (file: File) -> s64, bool {
 // position, position_ok := file_current_position(file);
 // assert(position_ok && position == 2);
 // ```
-// Sources: [@t-a-n-d-e-m/jai_audio_decoders, modules/vorbis/examples/decode_vorbis.jai:81], [@quattromusic/6502-simulator, src/files.jai:378]
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:10], [@jblow-stream-2021-03-22-making-gains, 2:52:58], [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 2:11:15]
 file_current_position :: (f: File) -> s64, bool {
     if !is_valid(f) return 0, false;
 
@@ -310,7 +311,7 @@ file_current_position :: (f: File) -> s64, bool {
 // assert(position_ok && position == 3);
 // assert(!file_seek(file, -1, .START));
 // ```
-// Sources: [@electro593/just-an-idea, server/src/server.jai:216], [@bsalmon842/bs_modules, Logger/module.jai:98], [@arnaudvalensi/squirrel-whisperer, src/main.jai:242]
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:04:00], [@jblow-stream-2022-03-13-ui-situation, 0:22:29], [@jblow-stream-rescuing-sidney-coleman-from-purgatory-3, 4:04:58]
 file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool) {
     if !is_valid(file) return false;
 
@@ -344,7 +345,7 @@ file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool) {
 // assert(rest_ok && rest == "ef");
 // free(rest);
 // ```
-// Sources: [@ivo-balbaert/the_way_to_jai, examples/27/27.1_working_with_files.jai:51], [@electro593/just-an-idea, server/src/modules/AST_Database.jai:57], [@quattromusic/6502-simulator, src/files.jai:380]
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:03:22], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:42:50], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 1:01:38]
 file_set_position :: (f: File, pos: s64) -> bool {
     return pos >= 0 && file_seek(f, pos, .START);
 }
@@ -363,7 +364,7 @@ file_set_position :: (f: File, pos: s64) -> bool {
 // assert(file_delete(path));
 // assert(!file_delete(path)); // already gone
 // ```
-// Sources: [@corruptmemory/understanding-graphics-apis, first.jai:88], [@qiekn/enigmash, src/game/session.jai:381], [@superjustin5000/tools_jai, common.jai:87]
+// Sources: [@jblow-stream-2019-10-01-csi-compiler-source-improvement, 2:55:20], [@jblow-stream-2019-09-04-compiler-cleanup-patrol, 3:08:22], [@jblow-stream-2019-09-04-compiler-game-bug-divestment-program, 3:03:56]
 file_delete :: (filename: string) -> bool {
     path := Text.utf16_path(filename);
     defer free(path);
@@ -391,7 +392,7 @@ file_delete :: (filename: string) -> bool {
 // _, still_there := file_open(path);
 // assert(!still_there);
 // ```
-// Sources: [@qiekn/enigmash, src/game/session.jai:285], [@stvff/miv, registration.jai:30], [@giopat/kiwix-syncher, main.jai:101]
+// Sources: [@stvff/miv, registration.jai:30], [@qiekn/enigmash, src/game/session.jai:285], [@giopat/kiwix-syncher, main.jai:101]
 file_move :: (name_old: string, name_new: string) -> bool {
     old := Text.utf16_path(name_old);
 
@@ -421,7 +422,7 @@ file_move :: (name_old: string, name_new: string) -> bool {
 // assert(ok && text == "shared");
 // free(text);
 // ```
-// Sources: [@oh-facts/winter_game, first.jai:30]
+// Sources: [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 2:11:46], [@oh-facts/winter_game, first.jai:30]
 file_link :: (link: string, filepath: string) -> bool {
     name := Text.utf16_path(link);
 
@@ -448,7 +449,7 @@ file_link :: (link: string, filepath: string) -> bool {
 // assert(delete_directory(directory));
 // assert(!delete_directory(directory)); // gone
 // ```
-// Sources: [@rubenbala/uppies, build.jai:403], [@notstrahinja/file_hasher, main.jai:73], [@ivo-balbaert/the_way_to_jai, examples/27/27.4_del_dirs.jai:25]
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:04:12], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:17], [@jblow-stream-2022-09-11-compiler-ez-claps, 0:58:12]
 delete_directory :: (dirname: string) -> bool {
     path := Text.utf16_path(dirname);
     defer free(path);
@@ -476,7 +477,7 @@ delete_directory :: (dirname: string) -> bool {
 // assert(make_directory_if_it_does_not_exist(leaf, recursive = true));
 // assert(make_directory_if_it_does_not_exist(leaf)); // already there
 // ```
-// Sources: [@corruptmemory/jai-wayland, first.jai:261], [@nulldonut/tm, modules/cli/module.jai:67], [@orangelightning219/jai-format, first.jai:19]
+// Sources: [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 1:03:35], [@jblow-stream-2020-06-22-programming-compiler-stuff-struct-literals, 0:09:47], [@jblow-stream-2019-09-04-compiler-pro-gramming-d6ajle5j5ae, 1:13:56]
 make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> directory_now_exists: bool {
     path := Text.utf16_path(name);
 
@@ -510,7 +511,7 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
 // assert(ok && path.count > 0);
 // free(path);
 // ```
-// Sources: [@rluba/uniform, first.jai:19], [@orangelightning219/jai-format, tests/tests.jai:10], [@exercism/jai, exercises/shared/generator/canonical_data.jai:23]
+// Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:01:06], [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:31:30], [@jblow-stream-2025-07-14-compiler-game-programming, 1:02:01]
 get_absolute_path :: inline (relative_path: string) -> string, success: bool {
     path := Text.utf16_path(relative_path);
 
@@ -555,6 +556,7 @@ File_Map_Info :: struct {
 }
 
 // The legacy folder id of the roaming application data folder, for Windows APIs that take one. Windows only.
+// Sources: [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 1:54:05]
 CSIDL_APPDATA :: 0x001a;
 // The known-folder flag that creates the folder when it is missing, as `get_path_os_program_data` and `get_path_os_saved_games` ask for. Windows only.
 KF_FLAG_CREATE :: 0x00008000;
@@ -604,6 +606,7 @@ file_get_canonical_path :: (filepath: string) -> string {
 
 // Maps the whole file `name` for reading and returns `ok`; an empty file succeeds with empty `data`. Give the result to
 // `munmap_file`. A failure is logged through `context.logger` when `log_errors` is `true`, and nothing needs releasing then.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:47]
 map_file :: (name: string, log_errors := false) -> File_Map_Info, bool {
     result: File_Map_Info;
     opened: bool;

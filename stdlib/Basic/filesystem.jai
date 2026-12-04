@@ -14,7 +14,7 @@
 // assert(same == original);
 // free(same);
 // ```
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:515], [@sogocze/jails, build.jai:70], [@ivo-balbaert/the_way_to_jai, examples/27/27.4_del_dirs.jai:19]
+// Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:01:06], [@jblow-stream-2025-07-14-compiler-game-programming, 0:35:19], [@jblow-stream-2023-06-13-compiler-de-buge, 0:26:00]
 get_working_directory :: () -> result: string {
     capacity: s64 = 256;
 
@@ -47,7 +47,7 @@ get_working_directory :: () -> result: string {
 // ```jai
 // assert(!set_working_directory("jai-doc-no-such-directory/inner"));
 // ```
-// Sources: [@corruptmemory/jai-wayland, first.jai:12], [@kujukuju/kodajai, input_poll_tests.jai:22], [@orangelightning219/jai-modules, assimp/generate.jai:22]
+// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 0:30:50], [@jblow-stream-2025-07-14-compiler-game-programming, 1:02:59], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:45:53]
 set_working_directory :: (s: string) -> bool {
     if !Native_Path.is_valid(s) return false;
     name := to_c_string(s);
@@ -60,7 +60,7 @@ set_working_directory :: (s: string) -> bool {
 // ```jai,no_run
 // exit(1);
 // ```
-// Sources: [@corruptmemory/jai-wayland, first.jai:116], [@dinkelspiel/lavender, tests/run.jai:36], [@demonkingswarn/dix, example.jai:7]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:31:18], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:40:15], [@jblow-stream-2025-07-14-compiler-game-programming, 1:02:01]
 exit :: (status: s32) {
     c_exit(status);
 }
@@ -70,7 +70,7 @@ exit :: (status: s32) {
 // ```jai
 // sleep_milliseconds(1);
 // ```
-// Sources: [@mimhufford/adventofcode, 2022/2022.jai:30], [@konnortimmons1297/code_searcher, code_search.jai:323], [@gorevojd/my-jai-name, module.jai:203]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:10:53], [@jblow-stream-2019-09-04-compiler-pro-gramming-important-safety-features, 1:41:58], [@jblow-stream-2019-09-04-compiler-programming-this-going-be-stand, 2:05:39]
 sleep_milliseconds :: (milliseconds: s32) {
     assert(milliseconds >= 0);
     remaining: Posix_Api.timespec;

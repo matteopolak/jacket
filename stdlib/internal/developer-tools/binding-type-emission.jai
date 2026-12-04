@@ -3,6 +3,7 @@
 // With the options' `c_enum_emulation`, the declaration starts with `using`. When the output name is not a
 // valid identifier, no options are active or the body cannot be written, an error is logged, `builder.failed`
 // is set and nothing is appended.
+// Sources: [@jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe, 1:42:38]
 print_enum :: (builder: *String_Builder, _enum: *Enum) {
     fragment: String_Builder;
 
@@ -31,6 +32,7 @@ print_enum :: (builder: *String_Builder, _enum: *Enum) {
 //
 // `existing_declarations` is used when a name has to be made unique. On failure an error is logged,
 // `builder.failed` is set and nothing is appended.
+// Sources: [@jblow-stream-2026-06-19-compilerrrrr, 0:14:24], [@jblow-stream-2025-07-14-compiler-game-programming, 2:22:00], [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4, 2:45:50]
 print_type_to_builder :: (builder: *String_Builder, ty: *CType, current_scope: *Declaration, flags: Print_Decl_Flags = 0, existing_declarations: *[..] *Declaration = null) {
     fragment: String_Builder;
     defer free_buffers(*fragment);
@@ -41,6 +43,7 @@ print_type_to_builder :: (builder: *String_Builder, ty: *CType, current_scope: *
 //
 // Returns an empty string when the type cannot be written, after logging an error. The caller frees the
 // result.
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:55:55], [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:42:28], [@jblow-stream-delivering-value-people, 1:16:32]
 type_to_string :: (ty: *CType, current_scope: *Declaration, flags: Print_Decl_Flags = 0) -> string {
     builder: String_Builder;
 

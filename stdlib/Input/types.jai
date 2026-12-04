@@ -29,7 +29,7 @@ Window_Event_Type :: enum u8 {
 // assert((state & .START) != 0);
 // assert((state & .END) == 0);
 // ```
-// Sources: [@qiekn/enigmash, src/editor/editor.jai:427], [@corruptmemory/jai-wayland, tests/input_test.jai:37], [@corruptmemory/jai-fun, modules/Linux_Display/ldx_input.jai:307]
+// Sources: [@corruptmemory/jai-wayland, tests/input_test.jai:37], [@qiekn/enigmash, src/editor/editor.jai:427], [@corruptmemory/jai-fun, modules/Linux_Display/ldx_input.jai:307]
 Key_Current_State :: enum_flags u32 {
     NONE :: 0;
     DOWN :: 1;
@@ -38,6 +38,7 @@ Key_Current_State :: enum_flags u32 {
 }
 
 // The most buttons a gamepad has.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 3:12:38], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:26:08], [@jblow-stream-2025-03-30-fighting-microsoft-so-i-can-tell, 2:06:29]
 GAMEPAD_BUTTON_COUNT :: 32;
 // The most touch pointers that are tracked at once.
 TOUCH_POINTERS_COUNT :: 10;
@@ -105,6 +106,7 @@ Window_Resize_Record :: struct {
 }
 
 // A window's new position, from `get_window_moves`.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:30:03], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:13:54]
 Window_Move_Record :: struct {
     window: Window_Type;
     x: s32;

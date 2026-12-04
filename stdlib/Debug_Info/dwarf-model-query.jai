@@ -1,4 +1,5 @@
 // Returns the type in `unit` with the given id, or null if there is none.
+// Sources: [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:34:09], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:23:15]
 get_type :: (cu: Compilation_Unit, type: u32) -> *Debug_Type {
     if cu.types.count < 0 || (cu.types.count > 0 && !cu.types.data) {
         log_error("Debug_Info: invalid DWARF type table\n");

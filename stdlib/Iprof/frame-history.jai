@@ -65,6 +65,7 @@ sum_times :: (c: *Zone_Profiling_Data) {
 }
 
 // Files a node's totals for the frame into its smoothed history.
+// Sources: [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid, 0:54:02], [@jblow-2023-05-09-improving-invaders, 0:04:23], [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:33:57]
 update_history :: (c: *Zone_Profiling_Data) {
     assert(c != null && c.zone != null);
 

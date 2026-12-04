@@ -4,6 +4,7 @@ Crash_Handler :: #type (trace: [] string);
 crash_handler: Crash_Handler;
 
 // What to do after a failed assert: `Ignore` it from now on, `Debug` to stop in the debugger, or `Abort`.
+// Sources: [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:26:33], [@jblow-stream-2020-12-04-fix-game-improve-compiler-libraries, 2:20:14], [@jblow-2018-09-20-game-engine-programming-animation-graph-features, 2:25:31]
 Assert_Response :: enum {
     Ignore :: 0;
     Debug :: 1;
@@ -11,6 +12,7 @@ Assert_Response :: enum {
 }
 
 // The exit codes the runtime reports: `Abort` is what [abort] uses by default, and `Assert` follows an aborted assert.
+// Sources: [@jblow-stream-2020-12-04-fix-game-improve-compiler-libraries, 2:20:14], [@jblow-2018-09-20-game-engine-programming-animation-graph-features, 2:25:31], [@jblow-2018-07-29-game-engine-programming-undo-system-improvements, 1:07:35]
 Exit_Code :: enum s32 {
     Success :: 0;
     Failure :: 1;
@@ -20,6 +22,7 @@ Exit_Code :: enum s32 {
 }
 
 // What the crash handler writes when the program crashes: nothing, a small dump or a full one.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:09:32]
 Minidump_State :: enum {
     None;
     Mini;

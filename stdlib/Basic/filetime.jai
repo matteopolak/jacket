@@ -14,6 +14,7 @@
 
     // Converts an `Apollo_Time` to a Windows `FILETIME`, with `false` and a zero value when the time lies before 1601 or beyond
     // what a `FILETIME` can hold. Windows only. Times are cut to a multiple of 100 ns.
+    // Sources: [@jblow-stream-2021-03-22-making-gains, 2:54:51]
     to_filetime :: (at: Apollo_Time) -> (ft: Filetime_Native.FILETIME, success: bool) {
         ticks, valid := Filetime_Kernel.words_to_ticks(at.low, at.high);
         if !valid return .{}, false;

@@ -6,15 +6,12 @@
 
 #if OS == .WINDOWS {
     // The status the registry functions return; 0 means success, anything else is a Win32 error code.
-    // Sources: [@luisthiamnye/butterytaskbar2, windows-extra.jai:283], [@onelivesleft/magispell, spellcheck.jai:729], [@arkaen/butterytaskbar2, windows-extra.jai:283]
     LSTATUS :: s32;
 
     // A set of `KEY_*` access rights.
-    // Sources: [@onelivesleft/magispell, spellcheck.jai:979]
     REGSAM :: u32;
 
     // Closes a key opened with [RegOpenKeyExA] or [RegOpenKeyExW]. Returns an [LSTATUS].
-    // Sources: [@creikey/fastcord, src/platform/platform_windows.jai:272]
     RegCloseKey :: (hKey: HKEY) -> LSTATUS #foreign advapi; @FreesArgument
 
     // Reads the name of one subkey of `hKey`, the one at `dwIndex`. Returns an [LSTATUS].
@@ -30,14 +27,12 @@
     // `dwFlags` holds the `RRF_RT_*` types the value may have; a value of any other type makes the call fail.
     // `pcbData` holds the size of `pvData` in bytes on entry and the size of the data on return. `pdwType`,
     // `pvData` and `pcbData` may be null.
-    // Sources: [@creikey/fastcord, src/platform/platform_windows.jai:23]
     RegGetValueA :: (hkey: HKEY, lpSubKey: *u8, lpValue: *u8, dwFlags: DWORD, pdwType: *DWORD, pvData: *void, pcbData: *DWORD) -> LSTATUS #foreign advapi;
 
     // Opens the subkey `lpSubKey` of `hKey` for the access in `samDesired`. Returns an [LSTATUS].
     //
     // On success `phkResult` receives the key, which the caller closes with [RegCloseKey]. `lpSubKey` is a
     // zero-terminated ANSI string; [RegOpenKeyExW] takes a UTF-16 one. `ulOptions` is normally 0.
-    // Sources: [@luisthiamnye/butterytaskbar2, config.jai:25], [@oooch/butterytaskbar2, config.jai:25], [@arkaen/butterytaskbar2, config.jai:25]
     RegOpenKeyExA :: (hKey: HKEY, lpSubKey: *u8, ulOptions: DWORD, samDesired: REGSAM, phkResult: *HKEY) -> LSTATUS #foreign advapi;
 
     // Opens the subkey `lpSubKey` of `hKey` for the access in `samDesired`, with a UTF-16 name. Returns an
@@ -52,7 +47,6 @@
     // `lpType` receives the value's type. `lpcbData` holds the size of `lpData` in bytes on entry and the
     // size of the data on return; with a null `lpData` it only reports the size needed. `lpReserved` must
     // be null.
-    // Sources: [@luisthiamnye/butterytaskbar2, config.jai:231], [@onelivesleft/magispell, spellcheck.jai:775], [@arkaen/butterytaskbar2, config.jai:231]
     RegQueryValueExA :: (hkey: HKEY, lpValueName: *u8, lpReserved: *DWORD, lpType: *DWORD, lpData: *u8, lpcbData: *DWORD) -> LSTATUS #foreign advapi;
 
     // Reads the value `lpValueName`, given as UTF-16, of the open key `hkey`. Returns an [LSTATUS].
@@ -73,7 +67,6 @@
     KEY_NOTIFY :: 0x0010;
 
     // Access right: read values.
-    // Sources: [@luisthiamnye/butterytaskbar2, config.jai:224], [@onelivesleft/magispell, spellcheck.jai:704], [@arkaen/butterytaskbar2, config.jai:224]
     KEY_QUERY_VALUE :: 0x1;
 
     // Access right: read values, list subkeys and ask for change notifications, with read access to the
@@ -81,7 +74,6 @@
     KEY_READ :: 0x20019;
 
     // Access right: write values.
-    // Sources: [@luisthiamnye/butterytaskbar2, config.jai:25], [@oooch/butterytaskbar2, config.jai:25], [@arkaen/butterytaskbar2, config.jai:25]
     KEY_SET_VALUE :: 0x2;
 
     // Access flag: use the 32-bit view of the registry from a 64-bit program.
@@ -91,7 +83,6 @@
     KEY_WOW64_64KEY :: 0x0100;
 
     // Access right: write values and create subkeys, with write access to the key's security.
-    // Sources: [@creikey/fastcord, src/platform/platform_windows.jai:270]
     KEY_WRITE :: 0x20006;
 
     // [RegGetValueA] flag: accept a 32-bit integer or binary value.
@@ -101,11 +92,9 @@
     RRF_RT_QWORD :: 0x00000048;
 
     // [RegGetValueA] flag: accept a 32-bit integer value.
-    // Sources: [@creikey/fastcord, src/platform/platform_windows.jai:23]
     RRF_RT_REG_DWORD :: 0x00000010;
 
     // [RegGetValueA] flag: accept a string value.
-    // Sources: [@creikey/fastcord, src/platform/platform_windows.jai:250]
     RRF_RT_REG_SZ :: 0x00000002;
 
     // Predefined key: file type and class registrations.
@@ -115,7 +104,6 @@
     HKEY_CURRENT_CONFIG :: cast(HKEY) 0x80000005;
 
     // Predefined key: the settings of the current user.
-    // Sources: [@creikey/fastcord, src/platform/platform_windows.jai:23]
     HKEY_CURRENT_USER :: cast(HKEY) 0x80000001;
 
     // Predefined key: the current user's settings that aren't roamed.
@@ -125,7 +113,6 @@
     HKEY_DYN_DATA :: cast(HKEY) 0x80000006;
 
     // Predefined key: the settings of this computer.
-    // Sources: [@goldhorizon/focal, src/platform/windows.jai:173], [@52gearsent-svg/focus, src/platform/windows.jai:173], [@buzzwordchief/focus, src/platform/windows.jai:173]
     HKEY_LOCAL_MACHINE :: cast(HKEY) 0x80000002;
 
     // Predefined key: performance counters.

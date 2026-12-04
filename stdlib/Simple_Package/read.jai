@@ -25,7 +25,7 @@ init_from_memory :: (package: *Load_Package, data: [] u8, name_for_debugging := 
 
 // Reads the whole file into memory and reads a package from it, as [init_from_memory] does. The
 // bytes stay allocated in `package.data`.
-// Sources: [@qiekn/enigmash, src/core/package.jai:24], [@katajisto/trueno, modules/Simple_Package_Reader/examples/example.jai:36]
+// Sources: [@katajisto/trueno, modules/Simple_Package_Reader/examples/example.jai:36], [@qiekn/enigmash, src/core/package.jai:24]
 init_from_file :: (package: *Load_Package, filename: string) -> bool {
     bytes, ok := Files.read_entire_file(filename, log_errors = false);
     if !ok return fail(filename, 0, "unable to read package");

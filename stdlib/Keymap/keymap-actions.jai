@@ -19,6 +19,7 @@ reset_keymaps :: (set: *Keymap_Set) {
 }
 
 // Clears the bindings of one keymap and frees them. Keeps the registered procedures.
+// Sources: [@jblow-stream-2021-07-21-discussion-about-notes, 0:36:05], [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:30:27], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:10:34]
 reset_keymap :: (keymap: *Keymap) {
     for mapping: keymap.mappings if mapping.proc_index < 0 free(mapping.command_string);
     array_reset(*keymap.mappings);
@@ -121,12 +122,14 @@ add_mapping :: (keymap: *Keymap, key: Key_Code, modifier_flags: Event.Modifier_F
 
 // Runs the binding that matches `event` in the first enabled keymap that has one. Returns true when
 // one did, so the caller can skip its own handling. Only keyboard and mouse wheel events match.
+// Sources: [@jblow-stream-2025-04-06-delivering-value-playtesters, 0:02:24], [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 1:07:33], [@jblow-stream-2022-03-13-ui-situation, 0:01:04]
 handle_event :: (set: *Keymap_Set, event: Event) -> bool {
     for map: set.keymaps if map.enabled && keymap_handle_event(map.*, event) return true;
     return false;
 }
 
 // Like `handle_event`, but for a single keymap.
+// Sources: [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 1:07:33], [@jblow-stream-2022-03-13-ui-situation, 0:18:45], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:10:45]
 keymap_handle_event :: (keymap: Keymap, e: Event) -> bool {
     if e.type != .KEYBOARD && e.type != .MOUSE_WHEEL return false;
 

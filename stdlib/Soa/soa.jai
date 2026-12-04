@@ -59,6 +59,7 @@ operator []= :: (array: *$S/Soa, index: int, value: S.T) {
 // for pair: values total += pair.a;
 // assert(total == 21);
 // ```
+// Sources: [@jblow-stream-2020-12-03-programming-compiler-bugs-then-maybe-game, 4:11:44], [@jblow-stream-2020-01-08-evening-compiler-improvement, 2:25:50]
 for_expansion :: (array: *$S/Soa, body: Code, flags: For_Flags) #expand {
     assert((flags & ~For_Flags.POINTER) == 0, "reverse Soa iteration is unsupported");
 

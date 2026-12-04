@@ -1,11 +1,13 @@
 // Fills `trace` with the return addresses on the current stack, innermost first, skipping the
 // first `skip` frames. Returns how many it wrote.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:13:58], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:03:07], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
 backtrace :: (trace: [] *void, skip := 0) -> int {
     return os_backtrace(trace, trace.count, skip);
 }
 
 // Returns up to 256 frames of the current stack as symbolized lines, innermost first, skipping
 // the first `skip`. Free the result with [free_backtrace]. Empty when symbolizing fails.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:13:58], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:03:07], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
 backtrace :: (skip := 0) -> [] string {
     addresses: [256] *void;
     count := backtrace(addresses, skip);
@@ -13,11 +15,13 @@ backtrace :: (skip := 0) -> [] string {
 }
 
 // Frees what [backtrace] or [backtrace_symbols] returned.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:13:58], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:20:03], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
 free_backtrace :: (trace_symbols: [] string) {
     native_free_symbols(trace_symbols.data);
 }
 
 // [os_backtrace_symbols].
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:15:55], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:44:23]
 backtrace_symbols :: os_backtrace_symbols;
 
 // [os_backtrace_symbols].
@@ -63,6 +67,7 @@ is_debugger_present :: inline () -> bool {
 }
 
 // Returns whether the memory `ptr` points at can be read, without crashing when it can't.
+// Sources: [@jblow-stream-2019-01-29-short-pre-workday-livestream-custom-link, 1:09:41], [@jblow-2018-07-29-game-engine-programming-undo-system-improvements, 0:06:34], [@jblow-2018-05-29-scope-speedup-part-3, 2:24:02]
 is_valid_pointer :: (ptr: *void) -> bool {
     return native_readable(ptr) != 0;
 }
@@ -74,6 +79,7 @@ output :: (text: string) {
 }
 
 // Ends the program at once with `exit_code`.
+// Sources: [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59], [@jblow-2018-09-20-game-engine-programming-animation-graph-features, 2:25:31], [@jblow-2018-07-29-game-engine-programming-undo-system-improvements, 1:07:35]
 abort :: (exit_code := Exit_Code.Abort) {
     os_abort(exit_code);
 }
@@ -84,7 +90,7 @@ os_abort :: (exit_code: Exit_Code) {
 }
 
 // Stops in the debugger at the caller, when one is attached. Returns whether it stopped.
-// Sources: [@ivo-balbaert/the_way_to_jai, exercises/20/debugging2.jai:10], [@rluba/bureaucrat, module.jai:461], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:695]
+// Sources: [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:695], [@ivo-balbaert/the_way_to_jai, exercises/20/debugging2.jai:10], [@rluba/bureaucrat, module.jai:461]
 breakpoint :: () -> bool #expand #no_debug {
     return native_breakpoint() != 0;
 }

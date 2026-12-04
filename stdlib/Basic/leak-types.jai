@@ -6,6 +6,7 @@ Procedure_To_Elide :: struct {
 }
 
 // The leaks whose trace passes through one of [Leak_Report_Options.group_by_these_calls].
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 3:16:15], [@jblow-stream-2023-09-01-morning-compiler, 0:59:00], [@jblow-stream-2022-01-01-making-value-people, 0:21:09]
 Group_Info :: struct {
     procedure: Procedure_To_Elide;
     sub_summaries: [] *Leak_Summary;
@@ -15,6 +16,7 @@ Group_Info :: struct {
 
 // The leaked allocations made from one place: the same stack trace, after [Leak_Report_Options]
 // trims it.
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 3:16:15], [@jblow-stream-2023-09-01-morning-compiler, 0:59:00], [@jblow-stream-2022-01-01-making-value-people, 0:21:09]
 Leak_Summary :: struct {
     count: s64; // leaked allocations
     bytes: s64; // their total size

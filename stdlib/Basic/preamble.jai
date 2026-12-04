@@ -2,6 +2,7 @@
 // memory debugger unless the call is from the debugger itself, for temporary storage, or in
 // compile-time code for another target. Expects a variable `allocator` in the calling scope, and
 // returns from the caller in those cases.
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 3:16:15]
 Preamble :: () #expand {
     #if OS != BUILD_OS || CPU != BUILD_CPU `return;
     if context.inside_memory_debugger `return;

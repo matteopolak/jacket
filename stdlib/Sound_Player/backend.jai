@@ -3,6 +3,7 @@
 // The Linux output's sampling rate, in frames per second.
 #if OS == .LINUX MY_SAMPLING_RATE :: 48000;
 // The output's sampling rate on macOS and Windows, in frames per second.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 2:25:52]
 #if OS == .MACOS || OS == .WINDOWS OUTPUT_SAMPLING_RATE :: 44100;
 // How many frames each fill of the macOS output buffer holds: half a second.
 #if OS == .MACOS FILL_BUFFER_SIZE_IN_SAMPLES :: OUTPUT_SAMPLING_RATE / 2;
@@ -260,6 +261,7 @@ close_output_device :: () -> bool {
     //
     // Positions are byte offsets in `0..buffer_len - 1`, and the result wraps past the end when `front` is
     // before `rear`. Stops the program on an out-of-range position.
+    // Sources: [@jblow-stream-2019-01-29-compiler-programming-7, 2:07:25]
     get_bytes_between :: (front: $T, rear: T, buffer_len: T) -> T {
         assert(buffer_len > 0 && front >= 0 && rear >= 0 && front < buffer_len && rear < buffer_len);
         if front >= rear return front - rear;

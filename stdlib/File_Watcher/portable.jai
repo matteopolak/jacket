@@ -21,7 +21,7 @@
 // assert(!init(*watcher, on_change, event_buffer_size = 0));
 // deinit(*watcher); // nothing was set up, so nothing to release
 // ```
-// Sources: [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:9], [@breush/lava-jai, modules/Magma/vulkan/engine.jai:97], [@stvff/miv, main.jai:113]
+// Sources: [@breush/lava-jai, modules/Magma/vulkan/engine.jai:97], [@stvff/miv, main.jai:113], [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:9]
 init :: (watcher: *$T/File_Watcher, callback: T.File_Watcher_Callback, user_data: *T.User_Data = null, events_to_watch: File_Change_Event = .ALL_EVENTS, merge_window_seconds: float = 0.1, watch_recursively := true, verbose := false, event_buffer_size: s32 = DEFAULT_BUFFER_SIZE) -> success: bool {
     if !watcher || watcher.pool {
         B.assert(false, "watcher is null or already initialized");
@@ -85,7 +85,7 @@ init :: (watcher: *$T/File_Watcher, callback: T.File_Watcher_Callback, user_data
 //
 // With `watch_recursively` the sub-folders are watched too. Changes made before the call are not reported. Paths are as the
 // file procedures take them; relative ones are resolved when added. Fails an assertion on a watcher that was not set up.
-// Sources: [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:16], [@breush/lava-jai, modules/Magma/vulkan/engine.jai:212], [@davidcolson/photon, source/watcher.jai:149]
+// Sources: [@breush/lava-jai, modules/Magma/vulkan/engine.jai:212], [@davidcolson/photon, source/watcher.jai:149], [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:16]
 add_directories :: (using watcher: *$T/File_Watcher, dir_paths: ..string) -> bool {
     state := find_state(watcher.pool);
     if !state || state.watcher != watcher || state.closing || state.failed {
@@ -109,7 +109,7 @@ add_directories :: (using watcher: *$T/File_Watcher, dir_paths: ..string) -> boo
 // loop would rather call it every frame. `needs_wait` is `true` for as long as the watcher watches anything. The `change` handed to
 // the callback is valid only during the call. The callback must not call `process_changes` or `deinit` on the same watcher.
 // Fails an assertion on a watcher that was not set up, moved, or is being polled recursively.
-// Sources: [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:22], [@breush/lava-jai, modules/Magma/common/engine.jai:118], [@davidcolson/photon, source/watcher.jai:37]
+// Sources: [@breush/lava-jai, modules/Magma/common/engine.jai:118], [@davidcolson/photon, source/watcher.jai:37], [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:22]
 process_changes :: (using watcher: *File_Watcher) -> changed: bool, needs_wait: bool, wait_seconds: float64 {
     state := find_state(watcher.pool);
     if !state || state.watcher != watcher || state.closing || state.delivering || state.failed {

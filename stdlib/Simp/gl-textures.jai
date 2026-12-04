@@ -96,7 +96,7 @@ texture_set_filter :: (texture: *Texture, filter: Texture_Filter) {
 }
 
 // Frees the texture's storage on the graphics card.
-// Sources: [@irvingwash/pcompa, main.jai:192], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:67], [@qiekn/ootss-cmd, src/ui/console_images.jai:309]
+// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 2:59:00], [@qiekn/ootss-cmd, src/ui/console_images.jai:309], [@irvingwash/pcompa, main.jai:192]
 texture_destroy :: (texture: *Texture) {
     if texture.gl_handle != 0 {
         require_gl_texture_context();
@@ -111,6 +111,7 @@ texture_destroy :: (texture: *Texture) {
 //
 // Uploads the whole bitmap as a new texture instead when `texture` has no OpenGL name or either side
 // has mipmaps.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:32:33], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:24], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:08:16]
 backend_realloc_texture :: (texture: *Texture, bitmap: *Bitmap) {
     flush_texture_use(texture.gl_handle);
 
@@ -161,6 +162,7 @@ backend_realloc_texture :: (texture: *Texture, bitmap: *Bitmap) {
 }
 
 // Copies `bitmap` into `texture`, reallocating first when the size, format, mipmap count or colour space differ.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:33:27], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:27], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:08:16]
 backend_update_texture :: (texture: *Texture, bitmap: *Bitmap) {
     flush_texture_use(texture.gl_handle);
 
@@ -220,7 +222,7 @@ backend_update_texture :: (texture: *Texture, bitmap: *Bitmap) {
 // set_render_target(window);
 // // now draw `target` like any texture
 // ```
-// Sources: [@dgrisham/jai-simp, examples/render_to_texture.jai:32], [@ksnnacar/enet-jai, examples/render_to_texture.jai:32], [@spvky/room, src/render.jai:81]
+// Sources: [@spvky/room, src/render.jai:81], [@ksnnacar/enet-jai, examples/render_to_texture.jai:32], [@dgrisham/jai-simp, examples/render_to_texture.jai:32]
 texture_create_render_target :: (width: s32, height: s32, format: Texture_Format, flags: Texture_Flags = 0) -> Texture {
     result: Texture;
     result.width = width;
@@ -235,6 +237,7 @@ texture_create_render_target :: (width: s32, height: s32, format: Texture_Format
 // Makes the OpenGL storage for `texture`, which has its size and format set, and marks it a render target.
 //
 // On success a previous OpenGL name of `texture` is deleted; on failure `texture` is left unchanged.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:32:36], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:24], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:08:16]
 backend_create_render_target :: (texture: *Texture) {
     assert(texture.width > 0 && texture.height > 0 && texture.depth == 1 && texture.array_length == 1 && texture.mipmap_count == 1);
     assert((texture.flags & ~(.sRGB | .Render_Target | .No_Skip_Mipmaps)) == 0, "only ordinary 2D render-target texture storage is implemented");
@@ -277,6 +280,7 @@ backend_create_render_target :: (texture: *Texture) {
 }
 
 // Whether the graphics card can use a texture of this format.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:41:34], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:27], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:08:16]
 is_supported :: (tf: Texture_Format) -> bool {
     description, known := describe_gl_format(tf, false);
     if !known return false;

@@ -5,6 +5,7 @@
 // in a few KiB of RAM.
 STRING_BUILDER_BYTES :: ifx size_of(*void) < 4 then 256 else 4096;
 // The bytes of text a `String_Builder`'s own buffer holds: `STRING_BUILDER_BYTES` less the buffer's header.
+// Sources: [@valigo-2026-05-19-world-not-ready-jai, 0:16:43], [@jblow-stream-2022-11-01-delivering-value-people, 0:51:40], [@jblow-stream-2022-07-11-bananas-resurrection, 2:53:01]
 STRING_BUILDER_BUFFER_SIZE :: STRING_BUILDER_BYTES - size_of(String_Builder.Buffer);
 
 String_Builder :: struct {

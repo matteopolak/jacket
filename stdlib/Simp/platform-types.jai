@@ -1,4 +1,5 @@
 // What Simp keeps for each window it draws into.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:35:46], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:39:19], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:16:39]
 Window_Info :: struct {
     window: Window_Type;
     window_width: s32;
@@ -35,6 +36,7 @@ Pixel_Read :: struct {
 }
 
 // The part of a [Pixel_Read] that belongs to the graphics API: the two framebuffers and the pixel buffer.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:24]
 Pixel_Read_Platform :: struct {
     #if render_api == .OPENGL {
         src_fbo_handle: u32;

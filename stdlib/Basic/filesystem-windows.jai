@@ -14,6 +14,7 @@
 // assert(same == original);
 // free(same);
 // ```
+// Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:01:06], [@jblow-stream-2025-07-14-compiler-game-programming, 0:35:19], [@jblow-stream-2023-06-13-compiler-de-buge, 0:26:00]
 get_working_directory :: () -> result: string {
     capacity: u32 = 256;
 
@@ -48,7 +49,7 @@ get_working_directory :: () -> result: string {
 // ```jai,skip_on(wasm)
 // assert(!set_working_directory("jai-doc-no-such-directory/inner"));
 // ```
-// Sources: [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 0:51:45], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:12:08]
+// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 0:30:50], [@jblow-stream-2025-07-14-compiler-game-programming, 1:02:59], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:45:53]
 set_working_directory :: (s: string) -> bool {
     name := Text.to_utf16(s);
     if !name return false;
@@ -57,12 +58,13 @@ set_working_directory :: (s: string) -> bool {
 }
 
 // Ends the program now with `status` as its exit code. Deferred statements and cleanup do not run.
-// Sources: [@writing-my-first-2026-11-18-learning-jai-programming-episode-1, 1:51:02]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:31:18], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:40:15], [@jblow-stream-2025-07-14-compiler-game-programming, 1:02:01]
 exit :: (status: s32) {
     Windows_Api.ExitProcess(cast,no_check(u32) status);
 }
 
 // Pauses the calling thread for at least `milliseconds`.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:10:53], [@jblow-stream-2019-09-04-compiler-pro-gramming-important-safety-features, 1:41:58], [@jblow-stream-2019-09-04-compiler-programming-this-going-be-stand, 2:05:39]
 sleep_milliseconds :: (milliseconds: s32) {
     assert(milliseconds >= 0);
     Windows_Api.Sleep(cast(u32) milliseconds);

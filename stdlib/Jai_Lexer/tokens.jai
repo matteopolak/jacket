@@ -5,7 +5,7 @@
 // set_input_from_string(*lexer, "x := 1;");
 // assert(peek_next_token(*lexer).type == .IDENT);
 // ```
-// Sources: [@lunatoid/rematch, modules/TM_JSON.jai:445], [@kujukuju/kodajai, src/shaders/hotswap/ExternalShaderLoader.jai:30], [@mariuzm/jai-lsp-scratch, server/src/lang/index.jai:490]
+// Sources: [@kujukuju/kodajai, src/shaders/hotswap/ExternalShaderLoader.jai:30], [@mariuzm/jai-lsp-scratch, server/src/lang/index.jai:490], [@lunatoid/rematch, modules/TM_JSON.jai:445]
 set_input_from_string :: (lexer: *J.Lexer, input: string) {
     if lexer.should_free_input Basic.free(lexer.input);
 
@@ -72,7 +72,7 @@ peek_token :: (lexer: *J.Lexer, lookahead_index: s32) -> *J.Token {
 }
 
 // Returns the next token without consuming it. Same as `peek_token(lexer, 0)`.
-// Sources: [@daseinphaos/jai-outliner, main.jai:74], [@lunatoid/rematch, modules/TM_JSON.jai:469], [@kujukuju/kodajai, src/shaders/hotswap/ExternalShaderLoader.jai:33]
+// Sources: [@kujukuju/kodajai, src/shaders/hotswap/ExternalShaderLoader.jai:33], [@daseinphaos/jai-outliner, main.jai:74], [@lunatoid/rematch, modules/TM_JSON.jai:469]
 peek_next_token :: (using lexer: *J.Lexer) -> *J.Token {
     return peek_token(lexer, 0);
 }
@@ -85,7 +85,7 @@ peek_next_token :: (using lexer: *J.Lexer) -> *J.Token {
 // eat_token(*lexer);
 // assert(peek_next_token(*lexer).ident_value.name == "b");
 // ```
-// Sources: [@daseinphaos/jai-outliner, main.jai:97], [@lunatoid/rematch, modules/TM_JSON.jai:478], [@kujukuju/kodajai, src/shaders/hotswap/ExternalShaderLoader.jai:36]
+// Sources: [@kujukuju/kodajai, src/shaders/hotswap/ExternalShaderLoader.jai:36], [@daseinphaos/jai-outliner, main.jai:97], [@lunatoid/rematch, modules/TM_JSON.jai:478]
 eat_token :: (lexer: *J.Lexer) {
     if lexer.num_incoming_tokens == 0 compose_new_token(lexer);
     lexer.token_array_cursor = (lexer.token_array_cursor + 1) % J.MAX_CONCURRENT_TOKENS;
@@ -93,6 +93,7 @@ eat_token :: (lexer: *J.Lexer) {
 }
 
 // Returns a copy of the token most recently consumed with [eat_token], for reporting its position after you have moved on.
+// Sources: [@jblow-stream-2022-01-10-delivering-value-people, 2:17:52], [@jblow-stream-2021-03-22-compiler-fixins, 2:02:36]
 get_last_token :: (lexer: *J.Lexer) -> J.Token {
     return lexer.tokens[(lexer.token_array_cursor + J.MAX_CONCURRENT_TOKENS - 1) % J.MAX_CONCURRENT_TOKENS];
 }
@@ -145,6 +146,7 @@ make_note :: (lexer: *J.Lexer) -> *J.Token {
 }
 
 // Consumes one byte and returns a token of type `c` for it.
+// Sources: [@jblow-stream-2019-01-29-compiler-work, 4:13:14]
 make_one_character_token :: (lexer: *J.Lexer, c: J.Token_Type) -> *J.Token {
     result := get_unused_token(lexer);
     result.type = c;
@@ -157,6 +159,7 @@ make_one_character_token :: (lexer: *J.Lexer, c: J.Token_Type) -> *J.Token {
 // Lexes an operator that may be followed by `=`: returns `augmented` (such as `+=`) when it is,
 // else `c`. With `eat`, it first consumes the operator's byte; `subtractor` moves the token's start
 // column back by that much, for operators whose first bytes were already consumed.
+// Sources: [@jblow-stream-2019-01-29-compiler-work, 4:13:14]
 check_for_equals :: (lexer: *J.Lexer, c: J.Token_Type, augmented: J.Token_Type, eat := true, subtractor: s32 = 0) -> *J.Token {
     result := get_unused_token(lexer);
     result.type = c;

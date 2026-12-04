@@ -37,7 +37,7 @@ operator * :: (a: Quaternion, b: Quaternion) -> Quaternion {
 // assert(dot_product(xyz(1, 2, 3), xyz(4, 5, 6)) == 32);
 // assert(dot(xy(1, 0), xy(0, 1)) == 0);
 // ```
-// Sources: [@jdiaz97/bombjai, src/gfx/camera3d.jai:20], [@carterhall/ender, main.jai:351], [@tracemyers/ack, math/vector.jai:22]
+// Sources: [@tracemyers/ack, math/vector.jai:22], [@jdiaz97/bombjai, src/gfx/camera3d.jai:20], [@carterhall/ender, main.jai:351]
 dot_product :: (a: Quaternion, b: Quaternion) -> float {
     return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
 } @UseResult
@@ -50,7 +50,7 @@ dot_product :: (a: Quaternion, b: Quaternion) -> float {
 // assert(length(xyz(0, 0, 0)) == 0);
 // assert(isinf(length(xy(FLOAT32_INFINITY, 1))));
 // ```
-// Sources: [@jai-toolbox/math, module.jai:545], [@qiekn/jai-software-raytracer, src/main.jai:25], [@markrebane/learn-jai-docs, language.jai:604]
+// Sources: [@jai-toolbox/math, module.jai:545], [@qiekn/jai-software-raytracer, src/main.jai:25], [@carterhall/ender, main.jai:403]
 length :: (a: Quaternion) -> float {
     return length(xyzw(a.x, a.y, a.z, a.w));
 } @UseResult
@@ -69,7 +69,7 @@ length :: (a: Quaternion) -> float {
 // normalize_or_identity(*z);
 // assert(z == Quaternion.{});
 // ```
-// Sources: [@carterhall/ender, main.jai:227], [@irvingwash/metal, modules/More_Math/module.jai:37], [@4iwen/voxerra, engine/ui/widgets.jai:117]
+// Sources: [@irvingwash/metal, modules/More_Math/module.jai:37], [@4iwen/voxerra, engine/ui/widgets.jai:117], [@carterhall/ender, main.jai:227]
 normalize_or_identity :: (using q: *Quaternion) -> float {
     wide := length_wide(q.*);
     n := cast(float) wide;
@@ -172,7 +172,7 @@ slerp :: (start: Quaternion, end: Quaternion, t: float) -> Quaternion {
 // set_from_axis_and_angle(*q, 1, 0, 0, 0);
 // assert(q == Quaternion.{});
 // ```
-// Sources: [@carterhall/ender, main.jai:223], [@autols/autolib, physics.jai:262], [@alecgoncharow/tinyrenderer-jai, src/main.jai:53]
+// Sources: [@autols/autolib, physics.jai:262], [@alecgoncharow/tinyrenderer-jai, src/main.jai:53], [@carterhall/ender, main.jai:223]
 set_from_axis_and_angle :: (using q: *Quaternion, v: Vector3, theta: float) {
     s := sin(theta / 2);
 
@@ -199,7 +199,7 @@ set_from_axis_and_angle :: (using q: *Quaternion, v: Vector3, theta: float) {
 // set_from_axis_and_angle(*q, 1, 0, 0, 0);
 // assert(q == Quaternion.{});
 // ```
-// Sources: [@carterhall/ender, main.jai:223], [@autols/autolib, physics.jai:262], [@alecgoncharow/tinyrenderer-jai, src/main.jai:53]
+// Sources: [@autols/autolib, physics.jai:262], [@alecgoncharow/tinyrenderer-jai, src/main.jai:53], [@carterhall/ender, main.jai:223]
 set_from_axis_and_angle :: inline (q: *Quaternion, x: float, y: float, z: float, theta: float) {
     set_from_axis_and_angle(q, .{ x, y, z }, theta);
 }
@@ -256,7 +256,7 @@ conjugate :: (using q: Quaternion) -> Quaternion {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@carterhall/ender, main.jai:241], [@dgrisham/jai-simp, examples/render_to_texture.jai:183], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
+// Sources: [@carterhall/ender, main.jai:241], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183], [@dgrisham/jai-simp, examples/render_to_texture.jai:183]
 rotate :: (v: Vector3, q: Quaternion) -> Vector3 {
     u := q.xyz;
     t := 2 * cross(u, v);
@@ -278,7 +278,7 @@ rotate :: (v: Vector3, q: Quaternion) -> Vector3 {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@carterhall/ender, main.jai:241], [@dgrisham/jai-simp, examples/render_to_texture.jai:183], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
+// Sources: [@carterhall/ender, main.jai:241], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183], [@dgrisham/jai-simp, examples/render_to_texture.jai:183]
 rotate :: (v: *Vector3, q: Quaternion) {
     v.* = rotate(v.*, q);
 }
@@ -330,7 +330,7 @@ set_rotation :: (using m: *$T/interface AnyMatrix3, q: Quaternion) {
 // assert(m._44 == 1 && m._14 == 0);
 // assert(abs((m * xyzw(1, 0, 0, 1)).y - 1) < 0.0001);
 // ```
-// Sources: [@superjustin5000/tools_jai, asset_details.jai:130], [@carterhall/ender, main.jai:244], [@beattiecameron/gltf_parser, module.jai:1461]
+// Sources: [@beattiecameron/gltf_parser, module.jai:1461], [@superjustin5000/tools_jai, asset_details.jai:130], [@carterhall/ender, main.jai:244]
 rotation_matrix :: ($T: Type, q: Quaternion) -> T {
     m := identity_of(T);
     set_rotation(*m, q);

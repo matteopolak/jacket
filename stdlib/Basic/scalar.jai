@@ -16,13 +16,13 @@ assert_helper :: (message := "", args: ..Any, loc := #caller_location) -> bool #
     // count := 3;
     // assert(count > 0, "count must be positive, got %", count);
     // ```
-    // Sources: [@corruptmemory/jai-wayland, src/main.jai:84], [@mimhufford/adventofcode, 2015/04.jai:60], [@demonkingswarn/dix, module.jai:95]
+    // Sources: [@jblow-stream-2023-07-20-compiler-situation, 1:56:37], [@jblow-stream-2020-07-23-compiler-pro-gramming-pipeline-cleanup-stuff, 3:07:18], [@jblow-2019-08-18-compiler-q-macros-iteration, 0:48:52]
     assert :: (arg: bool, message := "", args: ..Any, loc := #caller_location) #no_debug #expand {
         if !arg assert_helper(message, ..args, loc = loc);
     } @AssertsArgument
 } else {
     // Does nothing: asserts are compiled out, and the arguments are not evaluated.
-    // Sources: [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:07:47], [@jblow-stream-2023-07-20-compiler-situation, 1:56:37], [@jblow-stream-2020-07-23-compiler-pro-gramming-pipeline-cleanup-stuff, 3:07:18]
+    // Sources: [@jblow-stream-2023-07-20-compiler-situation, 1:56:37], [@jblow-stream-2020-07-23-compiler-pro-gramming-pipeline-cleanup-stuff, 3:07:18], [@jblow-2019-08-18-compiler-q-macros-iteration, 0:48:52]
     assert :: (#discard arg: bool, #discard message := "", #discard args: ..Any, #discard loc := #caller_location) #expand {} @AssertsArgument
 }
 
@@ -37,7 +37,7 @@ assert_helper :: (message := "", args: ..Any, loc := #caller_location) -> bool #
 // - format_string: the text and insertion markers
 // - args: the values to print, in order
 // - to_standard_error: select standard error instead of standard output
-// Sources: [@corruptmemory/jai-wayland, first.jai:254], [@dinkelspiel/lavender, src/compositor/config.jai:316], [@mimhufford/adventofcode, 2015/2015.jai:12]
+// Sources: [@jblow-stream-2022-02-24-compilermas, 0:14:31], [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 3:54:42], [@jblow-stream-2019-01-29-compiler-demo, 1:05:40]
 print :: (format_string: string, args: ..Any, to_standard_error := false) -> bytes_printed: s64 {
     builder: String_Builder;
     defer free_buffers(*builder);
@@ -52,7 +52,7 @@ print :: (format_string: string, args: ..Any, to_standard_error := false) -> byt
 // ```
 // print("done\n");
 // ```
-// Sources: [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 0:47:23], [@writing-my-first-2026-11-18-learning-jai-programming-episode-1, 1:30:47], [@andreherman-2026-11-18-pong-from-scratch-jai-1, 0:04:42]
+// Sources: [@jblow-stream-2022-02-24-compilermas, 0:14:31], [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 3:54:42], [@jblow-stream-2019-01-29-compiler-demo, 1:05:40]
 print :: ($format_string: string, to_standard_error := false) -> bytes_printed: s64 #modify {
     for 0..format_string.count - 1 {
         if format_string[it] == #char "%" || format_string[it] == 31 return false;
@@ -85,7 +85,7 @@ is_integer_type :: ($T: Type) -> (is_integer: bool, is_signed: bool, bits: u8) {
 // assert(min(3, 7) == 3);
 // assert(min(2.5, -1.0) == -1.0);
 // ```
-// Sources: [@rluba/bureaucrat, module.jai:870], [@hfr4/jai_aseprite_file_loader, example/blend.jai:375], [@mcourteaux/jai-arithmetic-coding, module.jai:262]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:50:42], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 1:04:11], [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 0:09:45]
 min :: (a: $T, b: T) -> T {
     if a < b return a;
     return b;
@@ -96,7 +96,7 @@ min :: (a: $T, b: T) -> T {
 // ```jai
 // assert(max(3, 7) == 7);
 // ```
-// Sources: [@rluba/bureaucrat, module.jai:1013], [@hfr4/jai_aseprite_file_loader, example/blend.jai:376], [@xthuby/aseprite_loader, example/blend.jai:376]
+// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 2:08:11], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:12:21], [@jblow-stream-2020-01-07-metaprogramming-stuff-2, 1:31:27]
 max :: (a: $T, b: T) -> T {
     if a > b return a;
     return b;
@@ -107,6 +107,7 @@ max :: (a: $T, b: T) -> T {
 // ```jai
 // assert(min(9, 4, 6, 8) == 4);
 // ```
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:50:42], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 1:04:11], [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 0:09:45]
 min :: inline (a: $T, x: ..T) -> T #modify {
     return IsScalar(T), "min requires a scalar type";
 } {
@@ -120,6 +121,7 @@ min :: inline (a: $T, x: ..T) -> T #modify {
 // ```jai
 // assert(max(9, 4, 6, 8) == 9);
 // ```
+// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 2:08:11], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:12:21], [@jblow-stream-2020-01-07-metaprogramming-stuff-2, 1:31:27]
 max :: inline (a: $T, x: ..T) -> T #modify {
     return IsScalar(T), "max requires a scalar type";
 } {
@@ -241,7 +243,7 @@ is_print :: (c: u8) -> bool {
 // advance(*text, 2);
 // assert(text == "llo");
 // ```
-// Sources: [@corruptmemory/jai-wayland, src/protocol.jai:244], [@mimhufford/adventofcode, 2015/06.jai:9], [@rluba/uniform, parse.jai:443]
+// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 0:59:00], [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:36], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:25:54]
 advance :: inline (s: *string, amount: s64 = 1) {
     s.* = advance(s.*, amount);
 }
@@ -252,6 +254,7 @@ advance :: inline (s: *string, amount: s64 = 1) {
 // ```jai
 // assert(advance("hello", 2) == "llo");
 // ```
+// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 0:59:00], [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:36], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:25:54]
 advance :: inline (s: string, amount: s64 = 1) -> string {
     assert(amount >= 0 && amount <= s.count);
     return .{ s.count - amount, s.data + amount };

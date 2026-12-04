@@ -2,7 +2,7 @@
     // Converts `at` to calendar fields in `time_zone`, which is `.UTC` or `.LOCAL`.
     //
     // Logs an error and returns an empty `Calendar_Time` when `at` is outside the range Windows can represent.
-    // Sources: [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 1:13:49]
+    // Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:58:30], [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 1:48:59], [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 1:30:04]
     to_calendar :: (at: Apollo_Time, time_zone := Time_Zone.UTC) -> Calendar_Time {
         if time_zone != .UTC && time_zone != .LOCAL return calendar_failure("invalid calendar time zone", time_zone);
 
@@ -24,6 +24,7 @@
     }
 
     // The `Apollo_Time` for a `Calendar_Time`; the reverse of `to_calendar`.
+    // Sources: [@cooldove/jl, src/main.jai:225], [@rluba/jai-date, module.jai:94], [@dsvdiniz/habit-tracker, habit-tracker.jai:83]
     calendar_to_apollo :: (ct: Calendar_Time) -> Apollo_Time {
         FIRST_SYSTEMTIME_YEAR :: 1601;
         LAST_SYSTEMTIME_YEAR :: 30827;

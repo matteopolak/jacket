@@ -6,7 +6,7 @@
 // assert(length(v) == 5);
 // assert(v * 2 == xy(6, 8));
 // ```
-// Sources: [@mimhufford/adventofcode, 2015/03.jai:2], [@jai-toolbox/math, module.jai:236], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:184]
+// Sources: [@jblow-2023-05-15-treemap-viewer-part-3, 1:32:11], [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 0:41:02], [@mimhufford/adventofcode, 2015/03.jai:2]
 Vector2 :: struct {
     x, y: float;
     #overlay(x) component: [2] float;
@@ -57,7 +57,7 @@ Vector4 :: struct {
 // assert(abs(v.x) < 0.0001 && abs(v.y - 1) < 0.0001);
 // assert(Quaternion.{} == Quaternion.{ 0, 0, 0, 1 });
 // ```
-// Sources: [@jai-toolbox/math, module.jai:527], [@ninadsachania/snowflake-recursion, modules/raylib/raylib.jai:326], [@ninadsachania/elementary-cellular-automaton, modules/raylib/raylib.jai:326]
+// Sources: [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:37:55], [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club-f3d2jnadrso, 1:37:55], [@jai-toolbox/math, module.jai:527]
 Quaternion :: struct {
     x, y, z: float;
     w := 1.0;
@@ -82,7 +82,7 @@ Complex :: #type,isa Vector2;
 // assert(p.d == -2 && p.normal == xyz(0, 1, 0));
 // assert(plane_dot(p, xyz(5, 3, 5)) == 1);
 // ```
-// Sources: [@kujukuju/jaiphysx, module_macos.jai:3511], [@irvingwash/metal, modules/More_Math/module.jai:9], [@kujukuju/jaimath, module.jai:140]
+// Sources: [@irvingwash/metal, modules/More_Math/module.jai:9], [@kujukuju/jaiphysx, module_macos.jai:3511], [@kujukuju/jaimath, module.jai:140]
 Plane3 :: struct {
     a, b, c, d: float;
     #overlay(a) #as vector4: Vector4;
@@ -90,6 +90,7 @@ Plane3 :: struct {
 }
 
 // A plain two-float struct with `x` and `y`, used as an interface type: a procedure taking `$T/interface AnyVector2` accepts any struct with those fields, not just `Vector2`.
+// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 2:59:17]
 AnyVector2 :: struct {
     x, y: float;
 }
@@ -101,7 +102,7 @@ AnyVector2 :: struct {
 // assert(m * xy(1, 0) == xy(0, 1));
 // assert(m * m == Matrix2.{ -1, 0, 0, -1 });
 // ```
-// Sources: [@beattiecameron/gltf_parser, module.jai:968], [@sjbarras/gltf_parser, module.jai:1026], [@irvingwash/metal, source/convertation/gltf_converter.jai:642]
+// Sources: [@irvingwash/metal, source/convertation/gltf_converter.jai:642], [@beattiecameron/gltf_parser, module.jai:968], [@sjbarras/gltf_parser, module.jai:1026]
 Matrix2 :: struct {
     _11, _12, _21, _22: float;
     #overlay(_11) v: [2] Vector2;
@@ -117,6 +118,7 @@ Matrix2 :: struct {
 Matrix2_Identity :: Matrix2.{ _11 = 1, _22 = 1 };
 
 // A plain struct of the four fields `_11` to `_22`, used as an interface type for procedures that accept any 2x2 matrix.
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 3:37:01], [@jblow-2023-05-15-treemap-viewer-part-3, 3:33:00]
 AnyMatrix2 :: struct {
     _11, _12, _21, _22: float;
 }
@@ -129,7 +131,7 @@ AnyMatrix2 :: struct {
 // assert(m.v[0] == xyz(1, 0, 5) && m.coef[0][2] == 5 && m.floats[2] == 5);
 // assert(m * xyz(1, 1, 1) == xyz(6, 1, 1));
 // ```
-// Sources: [@ostef/linalg, matrix.jai:68], [@superjustin5000/tools_jai, mathh.jai:259], [@carterhall/ender, main.jai:296]
+// Sources: [@reddit-2023-12-13-im-porting-piece-code-that-was-kd7mqds], [@ostef/linalg, matrix.jai:68], [@superjustin5000/tools_jai, mathh.jai:259]
 Matrix3 :: struct {
     _11, _12, _13, _21, _22, _23, _31, _32, _33: float;
     #overlay(_11) v: [3] Vector3;
@@ -141,7 +143,7 @@ Matrix3 :: struct {
 }
 
 // The 3x3 identity: ones on the diagonal, zeros elsewhere.
-// Sources: [@carterhall/ender, mesh.jai:85], [@autols/autolib, physics.jai:105], [@breush/lava-jai, modules/Chamber/linear-algebra/mat.jai:126]
+// Sources: [@jblow-2023-05-15-treemap-viewer-part-3, 3:33:13], [@autols/autolib, physics.jai:105], [@breush/lava-jai, modules/Chamber/linear-algebra/mat.jai:126]
 Matrix3_Identity :: Matrix3.{ _11 = 1, _22 = 1, _33 = 1 };
 
 // A plain struct of the nine fields `_11` to `_33`, used as an interface type: `transform_vector`, `scale`, `set_rotation` and others accept any struct with those fields, which includes `Matrix4`.
@@ -158,7 +160,7 @@ AnyMatrix3 :: struct {
 // assert(m * xyzw(1, 2, 3, 1) == xyz(8, 2, 3)); // w = 1 picks up the translation
 // assert(m * xyzw(1, 2, 3, 0) == xyz(1, 2, 3)); // w = 0 is a direction
 // ```
-// Sources: [@breush/lava-jai, modules/Chamber/linear-algebra/mat.jai:4], [@bhattaraiashish/pixl, source/scene.jai:2050], [@dirthutgames/emberborn-voxel, modules/raddbg_markup/module.jai:243]
+// Sources: [@jblow-2023-05-15-treemap-viewer-part-3, 3:33:05], [@breush/lava-jai, modules/Chamber/linear-algebra/mat.jai:4], [@bhattaraiashish/pixl, source/scene.jai:2050]
 Matrix4x3 :: struct {
     _11, _12, _13, _14, _21, _22, _23, _24, _31, _32, _33, _34: float;
     #overlay(_11) v: [3] Vector4;
@@ -189,7 +191,7 @@ AnyMatrix4x3 :: struct {
 // assert(m * xyzw(1, 1, 1, 1) == xyzw(3, 4, 5, 1));
 // assert(m.v[0] == xyzw(2, 0, 0, 1));
 // ```
-// Sources: [@ninadsachania/snowflake-recursion, modules/raylib/raylib.jai:295], [@ninadsachania/elementary-cellular-automaton, modules/raylib/raylib.jai:295], [@wz-wahffle/n64, modules/Raylib/raylib.jai:295]
+// Sources: [@ninadsachania/elementary-cellular-automaton, modules/raylib/raylib.jai:295], [@ninadsachania/snowflake-recursion, modules/raylib/raylib.jai:295], [@wz-wahffle/n64, modules/Raylib/raylib.jai:295]
 Matrix4 :: struct {
     _11, _12, _13, _14, _21, _22, _23, _24, _31, _32, _33, _34, _41, _42, _43, _44: float;
     #overlay(_11) v: [4] Vector4;
@@ -207,10 +209,11 @@ Matrix4 :: struct {
 // v := xyz(1, 2, 3);
 // assert(transform_point(Matrix4_Identity, v) == v);
 // ```
-// Sources: [@colinbellino/sokol-jai, examples/math.jai:6], [@beattiecameron/gltf_parser, module.jai:879], [@max3a3/jai-shooter, test-polymorphism.jai:14]
+// Sources: [@beattiecameron/gltf_parser, module.jai:879], [@max3a3/jai-shooter, test-polymorphism.jai:14], [@colinbellino/sokol-jai, examples/math.jai:6]
 Matrix4_Identity :: Matrix4.{ _11 = 1, _22 = 1, _33 = 1, _44 = 1 };
 
 // A marker struct that matches every matrix type of this module (`Matrix2`, `Matrix3`, `Matrix4x3`, `Matrix4`); use it as `$T/interface AnyMatrix` to write one procedure for all of them, which can then rely on `floats` and `coef`.
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 3:37:01], [@jblow-2023-05-15-treemap-viewer-part-3, 3:33:00]
 AnyMatrix :: struct {
     IsMatrixFromMathModule :: true;
 }

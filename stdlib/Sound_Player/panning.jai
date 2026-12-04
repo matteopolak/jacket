@@ -1,8 +1,11 @@
 // The default `inner_radius` of a stream.
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:15:05], [@jblow-stream-2019-09-04-compiler-stuff, 2:00:09], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:54:08]
 SOUND_INNER_RADIUS_DEFAULT :: 10.0;
 // The default `outer_radius` of a stream.
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:14:38], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:54:08]
 SOUND_OUTER_RADIUS_DEFAULT :: 150.0;
 // The distance within which a source counts as very close to the listener when panning.
+// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:39:54]
 VERY_CLOSE :: 4.0;
 // The square root of 2 divided by 2.
 ROOT_2_OVER_2: float : 0.7071067;
@@ -34,6 +37,7 @@ perceptual_to_linear :: (x: float) -> float {
 }
 
 // Sets the target gain of input channel `index` to zero for every output channel.
+// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:05], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:28]
 clear_scale_accumulation :: (stream: *Sound_Stream, index: s64) {
     assert(index >= 0 && index < MAX_CHANNELS_PER_SOUND);
     for *scale: stream.input_scale_mappings[index].source_scale_for_this_output_index scale.* = 0;
@@ -159,6 +163,7 @@ add_vbap_gain_for_direction :: (target: *Scale_Mapping, plane_dir: Vector2, gain
 }
 
 // Returns whether `stream` keeps `index` silent: footsteps do not play from the rear speakers.
+// Sources: [@jblow-2015-09-23-adding-sound-sample-game, 0:06:16]
 skip_this_output_channel :: (index: Audio_Channel, stream: *Sound_Stream) -> bool {
     return (stream.user_flags & .IS_FOOTSTEP) != 0 && (index == .REAR_LEFT || index == .REAR_RIGHT);
 }
@@ -168,6 +173,7 @@ skip_this_output_channel :: (index: Audio_Channel, stream: *Sound_Stream) -> boo
 // Stereo output uses [accum_scale_target_2_source_mono]. Otherwise the direction is panned between the
 // nearest speakers, and a stream near the listener spreads to all speakers but the subwoofer. The result
 // is scaled to unit power, then by `gain_scale`.
+// Sources: [@jblow-2015-09-23-adding-sound-sample-game, 0:06:09]
 accum_scale_target_all_source_mono :: (stream: *Sound_Stream, plane_dir: Vector2, gain_scale: float, target: *Scale_Mapping) {
     if output_channel_count() == 2 {
         accum_scale_target_2_source_mono(stream, plane_dir, gain_scale, target);
@@ -365,6 +371,7 @@ set_master_volume :: (value: float) {
 // Sets `max_gain`, `inaudible` and `debug_display_volume`, rebuilds the target gains, and sets how fast
 // each current gain ramps toward its target: the whole range in 1/30 s, a gain being a factor of 0 to 1.
 // The first update after the stream starts jumps to the target. Needs an initialized backend.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:06:23], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:28]
 update_panning :: (stream: *Sound_Stream) {
     lock_player();
     defer unlock_player();

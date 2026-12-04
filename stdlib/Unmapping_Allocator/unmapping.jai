@@ -15,7 +15,7 @@ Unmapping_Allocator :: struct {
 // allocator.proc(.FREE, 0, 16, memory, allocator.data);
 // deinit_unmapping_allocator(allocator);
 // ```
-// Sources: [@segcore/jai-lua, examples/main.jai:12], [@breush/sloubi-chess, src/main.jai:106], [@stuart-mouse/lead-sheets, examples/repl.jai:21]
+// Sources: [@breush/sloubi-chess, src/main.jai:106], [@stuart-mouse/lead-sheets, examples/repl.jai:21], [@segcore/jai-lua, examples/main.jai:12]
 get_unmapping_allocator :: () -> Allocator {
     owner := context.allocator;
     allocation := cast(*Wrapper_Allocation) owner.proc(.ALLOCATE, size_of(Wrapper_Allocation), 0, null, owner.data);
@@ -31,6 +31,7 @@ get_unmapping_allocator :: () -> Allocator {
 }
 
 // Frees an allocator made by [get_unmapping_allocator], along with its records.
+// Sources: [@jblow-stream-2023-01-31-compilermans, 3:08:14]
 deinit_unmapping_allocator :: (a: Allocator) {
     assert(a.proc == unmapping_allocator_proc && a.data != null);
     wrapper := cast(*Unmapping_Allocator) a.data;
@@ -51,6 +52,7 @@ deinit :: (ua: *Unmapping_Allocator) {
 }
 
 // The allocator procedure; use it through the `Allocator` from [get_unmapping_allocator].
+// Sources: [@jblow-stream-2023-01-31-compilermans, 3:08:14]
 unmapping_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .CAPS {
         if old_memory {

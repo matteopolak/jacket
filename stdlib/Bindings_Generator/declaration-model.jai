@@ -3,7 +3,7 @@
 //
 // `name` is the spelling in the header and `output_name` the name written to the Jai file. Visitors change
 // `output_name`, `decl_flags` and the types.
-// Sources: [@orangelightning219/jai-modules, assimp/generate.jai:75], [@apilatosba/vulkanjaiimguibackend, generate.jai:392], [@tracemyers/big-mango, modules/ImGui_VulkanWin32/generate.jai:274]
+// Sources: [@apilatosba/vulkanjaiimguibackend, generate.jai:392], [@orangelightning219/jai-modules, assimp/generate.jai:75], [@tracemyers/big-mango, modules/ImGui_VulkanWin32/generate.jai:274]
 Declaration :: struct {
     kind: C_Kind;
     name: string;

@@ -46,7 +46,7 @@
     // now := current_time_consensus();
     // assert(compare_apollo_times(now, APOLLO_TIME_INVALID) != 0);
     // ```
-    // Sources: [@qiekn/jai-software-raytracer, src/utils.jai:9], [@jai-toolbox/mwe_periodic_loop, src/main.jai:160], [@ivo-balbaert/the_way_to_jai, examples/06/6B/6B.1_Apollo_time.jai:5]
+    // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:32:11], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:23:01], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:45:30]
     current_time_consensus :: () -> Apollo_Time {
         value: Clock_Native.timespec;
         status := Clock_Native.clock_gettime(cast(Clock_Native.clockid_t) Clock_Native.CLOCK_REALTIME, *value);
@@ -67,7 +67,7 @@
     // stop := current_time_monotonic();
     // assert(compare_apollo_times(stop, start) >= 0);
     // ```
-    // Sources: [@mimhufford/adventofcode, 2015/2015.jai:8], [@konnortimmons1297/code_searcher, code_search.jai:556], [@notstrahinja/win9x-keygen, main.jai:62]
+    // Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:11:32], [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:33:23], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:48:31]
     current_time_monotonic :: () -> Apollo_Time {
         value: Clock_Native.timespec;
         status := Clock_Native.clock_gettime(cast(Clock_Native.clockid_t) Clock_Native.CLOCK_MONOTONIC, *value);
@@ -88,7 +88,7 @@
     // ```
     //
     // - time_zone: `.UTC`, or `.LOCAL` for the computer's own time zone.
-    // Sources: [@rluba/jai-postgres, module.jai:413], [@qiekn/jai-software-raytracer, src/utils.jai:9], [@jai-toolbox/mwe_periodic_loop, src/main.jai:160]
+    // Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:58:30], [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 1:48:59], [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 1:30:04]
     to_calendar :: (at: Apollo_Time, time_zone := Time_Zone.UTC) -> Calendar_Time {
         TM_YEAR_BASE :: 1900;
 
@@ -122,7 +122,7 @@
     // back := calendar_to_apollo(ct);
     // assert(to_seconds(back) == 1000000);
     // ```
-    // Sources: [@rluba/jai-date, module.jai:94], [@dsvdiniz/habit-tracker, habit-tracker.jai:83], [@cooldove/jl, src/main.jai:225]
+    // Sources: [@cooldove/jl, src/main.jai:225], [@rluba/jai-date, module.jai:94], [@dsvdiniz/habit-tracker, habit-tracker.jai:83]
     calendar_to_apollo :: (ct: Calendar_Time) -> Apollo_Time {
         TM_YEAR_BASE :: 1900;
 

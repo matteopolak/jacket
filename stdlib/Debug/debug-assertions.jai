@@ -1,6 +1,6 @@
 // Returns true when a debugger is attached, attaching one first if none is. Only Windows can
 // attach; elsewhere it returns false when no debugger is running.
-// Sources: [@ivo-balbaert/the_way_to_jai, exercises/20/debugging2.jai:9], [@nafonso/netrix, src/modules/Debug_Helper.jai:4], [@kolin63/the_way_to_jai, exercises/20/debugging2.jai:9]
+// Sources: [@kolin63/the_way_to_jai, exercises/20/debugging2.jai:9], [@ivo-balbaert/the_way_to_jai, exercises/20/debugging2.jai:9], [@nafonso/netrix, src/modules/Debug_Helper.jai:4]
 attach_to_debugger :: () -> bool {
     if is_debugger_present() return true;
     return os_attach_to_debugger();
@@ -25,6 +25,7 @@ break_assert :: (loc: Source_Code_Location, message: string) -> bool {
     // An assert handler that prints the failure and asks in a dialog what to do: Retry attaches a
     // debugger, Ignore skips this assert from now on, Abort exits with `Exit_Code.Assert`. With
     // [set_report_mode] off it only prints. [init] installs it when `USE_GRAPHICS` is true.
+    // Sources: [@jblow-stream-2020-06-22-programming-compiler-stuff, 3:06:15], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:31:16], [@jblow-stream-cutting-down-trees, 2:40:00]
     interactive_assert :: (loc: Source_Code_Location, message: string) -> bool {
         print_assert(loc, message);
         if !State.interactive_reporting return true;

@@ -1,5 +1,6 @@
 // Xlib requests retain the connection's existing asynchronous error handler.
 // Integer return values of queued drawing requests are not server statuses.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:38:23], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:02:39], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 4:03:14]
 init_global_display :: () {
     if x_connection.display return;
     if XInitThreads() == 0 binding_abort();
@@ -57,6 +58,7 @@ init_global_display :: () {
 // Publishes the types as the window's `x_connection.dnd.type_list`, sets `x_connection.dnd.aware` on the window and every ancestor up
 // to the root, and replaces the list kept by an earlier call. Aborts when [init_global_display] has not run
 // or `window` is 0.
+// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:38:22], [@jblow-stream-2025-03-19-macrodata-refinement, 0:49:52], [@jblow-stream-2023-01-31-compilermans, 3:08:55]
 enable_drag_and_drop :: (window: Window, typelist: [] string) {
     display := x_connection.display;
     if !display || window == 0 || typelist.count > 0x7fff_ffff binding_abort();
@@ -111,6 +113,7 @@ x_selection_notify_predicate :: (#discard display: *Display, event: *XEvent, arg
 }
 
 // Frees the clipboard contents this process owns. Aborts when [init_global_display] has not run.
+// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:45:37]
 x_release_clipboard_data :: () {
     display := x_connection.display;
     if !display binding_abort();
@@ -124,6 +127,7 @@ x_release_clipboard_data :: () {
 //
 // A `parent` of 0 means the root window. Sets `title` as the window name and as its UTF-8 `_NET_WM_NAME`.
 // Returns 0 when a size is not positive or X cannot create the window.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:02:39], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:37:39]
 x_toolkit_create_simple_window :: (dpy: *Display, parent: Window, width: s32, height: s32, title: string) -> Window {
     if !dpy || width <= 0 || height <= 0 return 0;
     if title.count > 0x7fff_ffff binding_abort();
@@ -159,6 +163,7 @@ x_toolkit_create_simple_window :: (dpy: *Display, parent: Window, width: s32, he
 // Asks the window manager to mark `win` as needing the user's attention.
 //
 // Aborts when `display` or `win` is null, or the request fails.
+// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:45:37]
 x_demand_attention :: (display: *Display, win: Window) {
     if !display || win == 0 binding_abort();
 
@@ -302,6 +307,7 @@ x_message_box :: (parent: Window, msg: string, caption: string, style: X_Dialog_
 // Lines break at newlines and where the text reaches the panel's width; text below the panel is not drawn.
 // Does nothing when `width` or `height` is not positive. Aborts when the rectangle does not fit 16-bit clip
 // coordinates.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:02:43], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:38:22]
 x_draw_textpanel :: (dpy: *Display, w: Window, x: s32, y: s32, width: s32, height: s32, msg: string) {
     if width <= 0 || height <= 0 return;
 
@@ -346,6 +352,7 @@ x_draw_textpanel :: (dpy: *Display, w: Window, x: s32, y: s32, width: s32, heigh
 //
 // A `pressed` button uses inverted colours. Does nothing when `width` or `height` is 0. Aborts when the
 // rectangle does not fit 16-bit clip coordinates.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:02:43]
 x_draw_button :: (dpy: *Display, w: Window, x: s32, y: s32, width: u32, height: u32, pressed: bool, msg: string) {
     if width == 0 || height == 0 return;
 
@@ -380,6 +387,7 @@ x_draw_string :: (dpy: *Display, d: Drawable, x: s32, y: s32, msg: string) {
 }
 
 // Returns the pixel value for `col` in `cmap`. Aborts when the colour cannot be allocated.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:02:39]
 x_color_to_pixel :: (dpy: *Display, cmap: Colormap, col: XColor) -> u64 {
     if XAllocColor(dpy, cmap, *col) == 0 binding_abort();
     return col.pixel;
@@ -408,6 +416,7 @@ x_window_is_ours :: (display: *Display, win: Window) -> bool {
 // Resets `dnd` to the state of no drag in progress.
 //
 // Keeps the allocation of `offered_types` and sets its count to 0.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:30:47], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:45:37], [@jblow-stream-2025-03-19-macrodata-refinement, 0:40:17]
 xdnd_context_reset :: (dnd: *X_Drag_Session) {
     // Reset the logical operation while retaining the context-owned array's
     // allocation. Its owner remains responsible for final destruction.

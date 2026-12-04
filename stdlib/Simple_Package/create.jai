@@ -1,5 +1,5 @@
 // Clears `package` and sets it up to take entries.
-// Sources: [@jai-toolbox/assets, module.jai:269], [@qiekn/enigmash, first.jai:52], [@katajisto/trueno, src/pack_hotreload.jai:22]
+// Sources: [@katajisto/trueno, src/pack_hotreload.jai:22], [@jai-toolbox/assets, module.jai:269], [@qiekn/enigmash, first.jai:52]
 init :: (using package: *Create_Package) {
     package.* = .{};
     Pools.set_allocators(*pool);
@@ -16,7 +16,7 @@ deinit :: (using package: *Create_Package) {
 }
 
 // Adds an entry. The name is copied; `data` is not, so it must stay valid until [write].
-// Sources: [@jai-toolbox/assets, module.jai:289], [@qiekn/enigmash, first.jai:68], [@katajisto/trueno, modules/Simple_Package_Reader/examples/example.jai:21]
+// Sources: [@katajisto/trueno, modules/Simple_Package_Reader/examples/example.jai:21], [@jai-toolbox/assets, module.jai:289], [@qiekn/enigmash, first.jai:68]
 add :: (package: *Create_Package, entry_name: string, data: [] u8) {
     B.assert(entry_name.count >= 0 && entry_name.count <= 0xffffffff);
     B.assert(data.count >= 0 && (data.count == 0 || data.data != null));

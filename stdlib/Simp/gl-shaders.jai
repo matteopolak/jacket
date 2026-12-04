@@ -30,6 +30,7 @@ get_shader_program :: (shader_text: string) -> GLuint {
 }
 
 // Makes `s` the active shader program.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:35:53], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:24], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 0:45:37]
 backend_use_shader :: (s: *Shader) {
     require_gl_texture_context();
     GL.gl.glUseProgram(s.gl_handle);
@@ -37,6 +38,7 @@ backend_use_shader :: (s: *Shader) {
 
 // Looks up the attribute and uniform locations of `s` by name: `position`, `color_scale`, `normal`,
 // `tangent`, `uv_0`, `uv_1` and `diffuse_texture`. Names the program lacks get -1.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:24]
 backend_update_shader_parameter_locations :: (s: *Shader) {
     require_gl_texture_context();
     s.position_loc = GL._glGetAttribLocation(s.gl_handle, "position");
@@ -49,6 +51,7 @@ backend_update_shader_parameter_locations :: (s: *Shader) {
 }
 
 // Sets a matrix uniform of a shader by name.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:21:26], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:35:30], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:33:02]
 set_parameter :: (shader: *Shader, name: *u8, m: Matrix4) {
     require_gl_texture_context();
     location := GL.gl.glGetUniformLocation(shader.gl_handle, name);

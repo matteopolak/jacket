@@ -15,7 +15,7 @@ Newstring :: struct {
 // assert(raw.count == 3);
 // assert(raw.data == cast(*u8) numbers.data);
 // ```
-// Sources: [@rluba/jai-postgres, module.jai:223], [@tsoding/markut, jai/modules/jaison/typed.jai:533], [@rluba/jaison, typed.jai:533]
+// Sources: [@jblow-stream-2020-12-04-compiler-attacc-bacc-end-3, 1:36:09], [@rluba/jai-postgres, module.jai:223], [@tsoding/markut, jai/modules/jaison/typed.jai:533]
 Array_View_64 :: struct {
     count: s64;
     data: *u8;
@@ -23,7 +23,7 @@ Array_View_64 :: struct {
 
 // The layout of any `[..] T` with the element type erased. `allocated` is the capacity in elements
 // and `allocator` is where `data` came from. Basic's `array_reserve` grows one through this view.
-// Sources: [@rluba/jai-postgres, module.jai:439], [@tsoding/markut, jai/modules/jaison/typed.jai:479], [@rluba/jaison, typed.jai:479]
+// Sources: [@jblow-stream-2020-12-04-compiler-attacc-bacc-end-3, 1:36:00], [@rluba/jai-postgres, module.jai:439], [@tsoding/markut, jai/modules/jaison/typed.jai:479]
 Resizable_Array :: struct {
     count: s64;
     data: *void;
@@ -40,6 +40,7 @@ Any_Struct :: struct {
 }
 
 // A procedure pointer and the state to call it with, both untyped.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 1:00:30], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 2:00:57], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:08:31]
 Procedure_With_Data :: struct {
     proc: *void;
     data: *void;

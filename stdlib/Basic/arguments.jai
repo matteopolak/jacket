@@ -6,7 +6,7 @@
 // defer free(args.data);
 // for args print("%\n", it);
 // ```
-// Sources: [@mimhufford/adventofcode, 2023/2023.jai:5], [@gufnz/jaimodules-jai_parser, examples/cache_acceptance.jai:94], [@weanty0/aoc, 26/1.jai:7]
+// Sources: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 1:19:29], [@gufnz/jaimodules-jai_parser, examples/cache_acceptance.jai:94], [@mimhufford/adventofcode, 2023/2023.jai:5]
 get_command_line_arguments :: () -> [] string {
     count := __command_line_arguments.count;
     if count <= 0 return .{};

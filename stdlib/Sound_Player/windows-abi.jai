@@ -45,6 +45,7 @@ PRIMARY_BUFFER_SIZE_IN_BYTES :: 0;
 
 // Speaker configurations reported by IDirectSound8.GetSpeakerConfig. The low byte is the configuration
 // and bits 16 to 23 the speaker geometry; use `CONFIG` and `GEOMETRY` to split them.
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 0:34:55]
 DSSPEAKER :: enum {
     HEADPHONE :: 1;
     MONO :: 2;
@@ -133,6 +134,7 @@ KSAUDIO_SPEAKER_7POINT1 ::
     | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT | SPEAKER_FRONT_LEFT_OF_CENTER | SPEAKER_FRONT_RIGHT_OF_CENTER;
 
 // 7.1 with side speakers: 5.1 with back speakers, plus side left and right.
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 0:34:51], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 2:25:45]
 KSAUDIO_SPEAKER_7POINT1_SURROUND ::
     SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT | SPEAKER_FRONT_CENTER | SPEAKER_LOW_FREQUENCY
     | SPEAKER_BACK_LEFT | SPEAKER_BACK_RIGHT | SPEAKER_SIDE_LEFT | SPEAKER_SIDE_RIGHT;
@@ -162,6 +164,7 @@ DSBUFFERDESC :: struct {
 }
 
 // DSBCAPS, filled in by IDirectSoundBuffer8.GetCaps.
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 0:34:55]
 DSBUFFERCAPS :: struct {
     dwSize: s32;
     dwFlags: s32;
@@ -223,6 +226,7 @@ IDirectSound8Vtable :: struct {
 }
 
 // The methods of an `IDirectSoundBuffer8`. Slots typed `*void` are not called.
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 0:34:55]
 IDirectSoundBuffer8Vtable :: struct {
     #as using base: W.IUnknown_VTable;
     GetCaps: (buffer: *IDirectSoundBuffer8, caps: *DSBUFFERCAPS) -> s32 #c_call;

@@ -1,10 +1,12 @@
 // Returns the next input byte without consuming it, or -1 at the end of the input.
+// Sources: [@jblow-stream-2019-01-29-compiler-work, 4:13:14], [@jblow-stream-2019-01-29-compiler-work-improving-recent-error-message, 2:19:15]
 peek_next_character :: (lexer: *J.Lexer) -> s16 {
     if lexer.input_cursor >= lexer.input.count return -1;
     return cast(s16) lexer.input[lexer.input_cursor];
 }
 
 // Consumes one input byte and moves the line and column on. Does nothing at the end of the input.
+// Sources: [@jblow-stream-2019-01-29-compiler-work, 4:13:14], [@jblow-stream-2019-01-29-compiler-work-improving-recent-error-message, 2:19:15]
 eat_character :: (using lexer: *J.Lexer) {
     if input_cursor >= input.count return;
 
@@ -127,6 +129,7 @@ report_parse_error :: (lexer: *J.Lexer, format: string, arguments: ..Any) {
 }
 
 // Like the first overload, at the position of `token`, or at the lexer's current position when `token` is null.
+// Sources: [@lunatoid/rematch, modules/TM_JSON.jai:501], [@daseinphaos/rematch, modules/TM_JSON.jai:501]
 report_parse_error :: (lexer: *J.Lexer, token: *J.Token, format: string, arguments: ..Any) {
     lexer.reported_error = true;
     if token diagnostic(token.l0, token.c0, format, ..arguments);

@@ -50,6 +50,7 @@ break_command_into_strings :: (input: string) -> [..] string {
 // assert(text == "plain \"two words\" \"\"");
 // free(text);
 // ```
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 1:48:00]
 append_quoted :: (builder: *String_Builder, s: string) {
     quoted := s.count == 0;
     for byte: s if byte == 32 || byte == #char "\t" || byte == #char "\"" quoted = true;

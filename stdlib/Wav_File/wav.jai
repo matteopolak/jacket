@@ -1,7 +1,7 @@
 #import "Basic";
 
 // The format chunk of a WAV file: encoding, channels, sample rate and sample size.
-// Sources: [@arnaudvalensi/squirrel-whisperer, src/tests.jai:61], [@qiekn/ootss-cmd, src/platform/windows/time_audio.jai:3], [@awayofmusic/awayofmusic, platform_thegame.jai:1032]
+// Sources: [@qiekn/ootss-cmd, src/platform/windows/time_audio.jai:3], [@awayofmusic/awayofmusic, platform_thegame.jai:1032], [@arnaudvalensi/squirrel-whisperer, src/tests.jai:61]
 Waveformatex :: struct #no_padding {
     wFormatTag: s16;
     nChannels: s16;

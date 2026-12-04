@@ -18,7 +18,6 @@
 // plugin := get_plugin();
 // assert(plugin == get_plugin());
 // ```
-// Sources: [@spvky/room, .build/.added_strings_w1.jai:28], [@y3konline/jai-recastnavigation, .build/.added_strings_w1.jai:20], [@kujukuju/jaiwasmgl, .build/.added_strings_w1.jai:24]
 get_plugin :: () -> *Metaprogram_Plugin {
     #if OS == .WINDOWS plugin.message = do_error_checking;
     else plugin.message = Engine.do_error_checking;
@@ -35,6 +34,7 @@ get_plugin :: () -> *Metaprogram_Plugin {
 
 #if OS == .WINDOWS {
     // Set to print debugging information while checking.
+    // Sources: [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 2:37:25], [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:39:56]
     DEBUG_BINDINGS :: false;
 
     #load "porting-check.jai";

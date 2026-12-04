@@ -10,7 +10,7 @@
 // assert(byte_swap(cast(u16) 0x00ff) == 0xff00);
 // assert(byte_swap(byte_swap(cast(u64) 0x0102030405060708)) == 0x0102030405060708);
 // ```
-// Sources: [@rluba/jai-postgres, byte_order.jai:15], [@smari/jai-postgres, byte_order.jai:15], [@arjenwitteveen/jai-midi, midi_file.jai:186]
+// Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature-bumxq9akfg, 3:06:07], [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 0:09:50], [@rluba/jai-postgres, byte_order.jai:15]
 byte_swap :: (input: $T) -> T #expand {
     result: T;
     copy := input;
@@ -29,7 +29,7 @@ byte_swap :: (input: $T) -> T #expand {
 // byte_swap_in_place(*value);
 // assert(value == 0xDDCCBBAA);
 // ```
-// Sources: [@stvff/miv, plugins/qoi.jai:30], [@dlandahl/theos-2, modules/GUID_Partition_Table.jai:284]
+// Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature-bumxq9akfg, 3:14:50], [@gmoshkin/dotfiles, jai/modules/Msgpack.jai:217], [@stvff/miv, plugins/qoi.jai:30]
 byte_swap_in_place :: (input: *$T) #expand {
     input.* = byte_swap(input.*);
 }
@@ -73,7 +73,7 @@ bit_scan_forward :: (input: $T) -> s32 #expand {
 // assert(bit_scan_reverse(cast(s16) -1) == 16);
 // assert(bit_scan_reverse(cast(u32) 0) == 0);
 // ```
-// Sources: [@mimhufford/adventofcode, 2016/19.jai:7], [@yasinkaraaslan/focus, modules/File_Async/thread_pool.jai:576], [@aang521/focus, modules/File_Async/thread_pool.jai:576]
+// Sources: [@gufnz/jai, oldModules/File_Async/thread_pool.jai:548], [@mimhufford/adventofcode, 2016/19.jai:7], [@dirthutgames/emberborn-voxel, src/containers/xar.jai:271]
 bit_scan_reverse :: (input: $T) -> s32 #expand {
     copy := input;
     value := get_u64_from_void_pointer(*copy, size_of(T));
@@ -95,7 +95,7 @@ bit_scan_reverse :: (input: $T) -> s32 #expand {
 // assert(popcount(cast(s8) -1) == 8);
 // assert(popcount(cast(u64) 0xFFFF_FFFF_FFFF_FFFF) == 64);
 // ```
-// Sources: [@mimhufford/adventofcode, 2015/24.jai:49], [@yasinkaraaslan/focus, modules/File_Async/thread_pool.jai:584], [@aang521/focus, modules/File_Async/thread_pool.jai:584]
+// Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature-bumxq9akfg, 0:57:34], [@jblow-stream-2023-12-18-game-n-compiler, 1:24:46], [@gufnz/jai, oldModules/File_Async/thread_pool.jai:556]
 popcount :: (value: $T) -> s32 #expand {
     copy := value;
     bits := get_u64_from_void_pointer(*copy, size_of(T));

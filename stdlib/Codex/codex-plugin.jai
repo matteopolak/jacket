@@ -1,4 +1,5 @@
 // The help text of the plugin.
+// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 1:24:32], [@jblow-stream-2025-07-14-compiler-game-programming, 1:24:42], [@jblow-stream-2022-07-11-bananas-resurrection, 1:21:34]
 HELP_STRING :: "Codex: -export_file <path> (default exported.codex)\n";
 
 // Returns the plugin that records the build. Add it to a workspace and forward its messages; when the build finishes it writes the `.codex` file. The `-export_file <path>` option picks the path, and the plugin also accepts the `project_name`, `comment` and `url_or_generation_command` keys over the communication channel.
@@ -47,6 +48,7 @@ init :: (p: *Metaprogram_Plugin, options: [] string) -> bool {
 
 // Accepts the `project_name`, `comment` and `url_or_generation_command` keys, stores a copy of `value` for
 // the header, and returns true. Any other key returns false.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:31:59], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:43:03], [@jblow-stream-2025-07-14-compiler-game-programming, 1:24:42]
 communication_proc :: (_p: *Metaprogram_Plugin, key: string, value: string) -> bool {
     state := cast(*Codex_State) _p;
 
@@ -91,6 +93,7 @@ message :: (p: *Metaprogram_Plugin, message: *Message) {
 }
 
 // Logs the plugin's command-line option.
+// Sources: [@jblow-stream-2022-07-11-bananas-resurrection, 1:26:08]
 log_help :: (p: *Metaprogram_Plugin) {
     log("%", HELP_STRING);
 }

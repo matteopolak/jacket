@@ -25,6 +25,7 @@
 // copy := Deep_Copy(*head, .{});
 // assert(copy != *head && copy.next != *tail && copy.next.value == 2);
 // ```
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 0:46:24], [@jblow-stream-2020-01-08-programming-compiler-stuff, 1:41:52], [@jblow-2018-09-20-game-engine-programming-animation-graph-features, 2:23:31]
 Deep_Copy :: (value: *$T, config: Deep_Copy_Config, preallocated_root: *void = null, pointer_map: *Pointer_Map = null, loc := #caller_location) -> *T {
     if !value return null;
 

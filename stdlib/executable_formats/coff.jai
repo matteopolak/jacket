@@ -46,6 +46,7 @@ is_coff :: (file_content: string) -> bool {
 //
 // Returns `false` if the file cannot be read or is invalid. On success the caller owns the file content in
 // [Coff.content]; on failure it is freed.
+// Sources: [@jblow-stream-2023-09-07-late-night-tired-sokoban-error-log, 0:19:30], [@jblow-stream-2023-08-24-chaice-cream-plus-compiler, 0:42:54], [@jblow-stream-2023-08-21-compiler, 0:13:30]
 parse_coff_file :: (path: string) -> success: bool, Coff {
     content, read_ok := F.read_entire_file(path);
     if !read_ok return false, .{};

@@ -4,6 +4,7 @@
 );
 
 // The hash of an entry that has never held a value.
+// Sources: [@jblow-stream-2021-07-02-making-thing, 1:36:53], [@jblow-stream-2021-03-22-compiler-fixnado, 3:54:00]
 NEVER_OCCUPIED_HASH :: 0;
 // The hash of an entry whose value was removed.
 // Sources: [@stuart-mouse/jai-any-hash-table, module.jai:254], [@drshapeless/json-parser, Dumb_Table.jai:87]
@@ -47,7 +48,7 @@ FIRST_VALID_HASH :: 2;
 //
 // deinit(*table);
 // ```
-// Sources: [@mimhufford/adventofcode, 2015/03.jai:10], [@demonkingswarn/dix, module.jai:2], [@rluba/uniform, compile.jai:139]
+// Sources: [@jblow-stream-2023-12-18-game-n-compiler, 0:42:08], [@jblow-stream-2021-03-21-compiler-programming, 0:49:17], [@jblow-stream-2020-06-22-programming-compiler-stuff, 3:20:01]
 Table :: struct(Key_Type: Type, Value_Type: Type, given_hash_function: (Key_Type) -> u32 = null, given_compare_function: (Key_Type, Key_Type) -> bool = null, LOAD_FACTOR_PERCENT: u32 = 70, REFILL_REMOVED := true) {
     count: int;
     allocated: int;
@@ -121,6 +122,7 @@ next_power_of_two :: inline (x: int) -> int {
 // assert(table.allocated > before && table.count == 1);
 // deinit(*table);
 // ```
+// Sources: [@jblow-stream-2021-07-02-making-thing, 1:36:53], [@jblow-stream-2021-03-22-compiler-fixnado, 3:54:00]
 expand :: (table: *Table, new_allocated := -1) {
     size := new_allocated;
     if size < 0 size = max(table.SIZE_MIN, table.allocated * 2);
@@ -156,7 +158,7 @@ expand :: (table: *Table, new_allocated := -1) {
 // assert(table.allocated == slots);
 // deinit(*table);
 // ```
-// Sources: [@sjorsdonkers/toml-jai, examples/custom_handlers.jai:416], [@yanchith/editor, src/editor/font.jai:264], [@dstasio/vulkan_sandbox, source/main.jai:164]
+// Sources: [@yanchith/editor, src/editor/font.jai:264], [@dstasio/vulkan_sandbox, source/main.jai:164], [@sjorsdonkers/toml-jai, examples/custom_handlers.jai:416]
 table_ensure_space :: (using table: *Table, items: s64) {
     assert(items >= 0);
 
@@ -184,7 +186,7 @@ table_ensure_space :: (using table: *Table, items: s64) {
 // assert(table.allocated == slots && table.count == 1000); // no growth in between
 // deinit(*table);
 // ```
-// Sources: [@tsoding/markut, jai/modules/jaison/generic.jai:359], [@sjorsdonkers/toml-jai, src/parser.jai:421], [@rluba/jaison, generic.jai:359]
+// Sources: [@jblow-stream-2026-06-19-compilerrrrr, 0:25:40], [@tsoding/markut, jai/modules/jaison/generic.jai:359], [@sjorsdonkers/toml-jai, src/parser.jai:421]
 table_resize :: (using table: *Table, expected_count: s64) {
     assert(expected_count >= 0);
     expand(table, max(expected_count, count) * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1);
@@ -204,7 +206,7 @@ table_resize :: (using table: *Table, expected_count: s64) {
 // assert(found && value == "uno");
 // deinit(*table);
 // ```
-// Sources: [@mimhufford/adventofcode, 2015/03.jai:13], [@demonkingswarn/dix, module.jai:207], [@rluba/uniform, compile.jai:502]
+// Sources: [@jblow-stream-2021-03-21-compiler-programming, 0:48:44], [@lambdaconf-2025-07-09-jonathan-blow-jai-demo-design-explanation, 0:26:20], [@demonkingswarn/dix, module.jai:207]
 table_add :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *table.Value_Type {
     table_ensure_space(table, 1);
     return insert_entry(table, key, value, valid_hash(table, key));
@@ -223,7 +225,7 @@ table_add :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *t
 // assert(found && value == 2 && table.count == 1);
 // deinit(*table);
 // ```
-// Sources: [@mimhufford/adventofcode, 2015/03.jai:38], [@tsoding/markut, jai/modules/jaison/generic.jai:215], [@dinkelspiel/prairie, prairie.jai:350]
+// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 1:23:28], [@mimhufford/adventofcode, 2015/03.jai:38], [@tsoding/markut, jai/modules/jaison/generic.jai:215]
 table_set :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *table.Value_Type {
     // One hash serves both the lookup and the insert.
     hash := valid_hash(table, key);
@@ -265,7 +267,7 @@ table_find_pointer :: (table: *Table, key: table.Key_Type) -> *table.Value_Type 
 // table_add(*table, 7, "seven");
 // assert(table_contains(*table, 7) && !table_contains(*table, 8));
 // ```
-// Sources: [@mimhufford/adventofcode, 2018/03.jai:35], [@demonkingswarn/dix, module.jai:199], [@demonkingswarn/josh, modules/dix/module.jai:199]
+// Sources: [@demonkingswarn/dix, module.jai:199], [@mimhufford/adventofcode, 2018/03.jai:35], [@demonkingswarn/josh, modules/dix/module.jai:199]
 table_contains :: (table: *Table, key: table.Key_Type) -> bool {
     return table_find_pointer(table, key) != null;
 }
@@ -281,7 +283,7 @@ table_contains :: (table: *Table, key: table.Key_Type) -> bool {
 // assert(!found && value == 0);
 // deinit(*table);
 // ```
-// Sources: [@mimhufford/adventofcode, 2021/21.jai:54], [@demonkingswarn/dix, module.jai:27], [@tsoding/markut, jai/modules/jaison/generic.jai:199]
+// Sources: [@demonkingswarn/dix, module.jai:27], [@mimhufford/adventofcode, 2021/21.jai:54], [@tsoding/markut, jai/modules/jaison/generic.jai:199]
 table_find :: (table: *Table, key: table.Key_Type) -> (success: bool, table.Value_Type) {
     pointer := table_find_pointer(table, key);
     value: table.Value_Type;
@@ -364,7 +366,7 @@ table_find_multiple :: (table: *Table, key: table.Key_Type) -> [] table.Value_Ty
 // assert(!removed);
 // deinit(*table);
 // ```
-// Sources: [@rluba/wait_group, module.jai:399], [@jai-toolbox/configuration, module.jai:230], [@ivo-balbaert/the_way_to_jai, examples/34/34.2_hash_table.jai:35]
+// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 1:23:28], [@jblow-2020-04-06-programming-discussion-speed-w-special-guest, 3:29:57], [@rluba/wait_group, module.jai:399]
 table_remove :: (table: *Table, key: table.Key_Type) -> (success: bool, value: table.Value_Type) {
     entry := find_entry(table, key);
     value: table.Value_Type;
@@ -443,7 +445,7 @@ find_or_add :: (table: *Table, key: table.Key_Type) -> (entry: *table.Value_Type
 // assert(table.count == 0 && table.allocated == slots);
 // deinit(*table);
 // ```
-// Sources: [@creikey/fastcord, src/app/view_chat.jai:138], [@spvky/room, src/collision.jai:129], [@valignatev/hitboxer, windows.jai:385]
+// Sources: [@jblow-stream-2026-06-19-compilerrrrr, 0:25:40], [@creikey/fastcord, src/app/view_chat.jai:138], [@spvky/room, src/collision.jai:129]
 table_reset_keeping_memory :: (using table: *Table) {
     memset(entries.data, 0, entries.count * size_of(table.Entry));
     count = 0;
@@ -461,7 +463,7 @@ table_reset_keeping_memory :: (using table: *Table) {
 // table_reset(*table);
 // assert(table.count == 0 && table.allocated == 0);
 // ```
-// Sources: [@mimhufford/adventofcode, 2015/07.jai:98], [@rluba/uniform, compile.jai:475], [@jai-toolbox/configuration, module.jai:110]
+// Sources: [@jblow-stream-2026-06-19-compilerrrrr, 0:25:40], [@mimhufford/adventofcode, 2015/07.jai:98], [@rluba/uniform, compile.jai:475]
 table_reset :: (using table: *Table) {
     if entries.data allocator.proc(.FREE, 0, entries.count * size_of(table.Entry), entries.data, allocator.data);
 
@@ -478,7 +480,7 @@ table_reset :: (using table: *Table) {
 // table_add(*table, 1, "one");
 // deinit(*table);
 // ```
-// Sources: [@jai-toolbox/assets, module.jai:48], [@jai-toolbox/configuration, module.jai:95], [@ahmedqarmout2/raylib-jai, src/binding_generator.jai:64]
+// Sources: [@ahmedqarmout2/raylib-jai, src/binding_generator.jai:64], [@jai-toolbox/assets, module.jai:48], [@jai-toolbox/configuration, module.jai:95]
 deinit :: (table: *Table) {
     table_reset(table);
 }
@@ -502,7 +504,7 @@ deinit :: (table: *Table) {
 // assert(table.count == 5);
 // deinit(*table);
 // ```
-// Sources: [@breush/sloubi-chess, src/main.jai:18], [@breush/lava-jai, modules/Magma/vulkan/engine.jai:3], [@petengine/petengine, source/engine/first.jai:480]
+// Sources: [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 3:21:11], [@breush/lava-jai, modules/Magma/vulkan/engine.jai:3], [@breush/sloubi-chess, src/main.jai:18]
 for_expansion :: (table: *$T/Table, body: Code, flags: For_Flags) #expand {
     #if (flags & .REVERSE) != 0 {
         i := table.entries.count;

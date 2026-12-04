@@ -4,6 +4,7 @@
 // assert(input_name_to_input_target("start") == .START);
 // assert(input_name_to_input_target("nope") == .UNINITIALIZED);
 // ```
+// Sources: [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:55]
 input_name_to_input_target :: (name: string) -> SDL_Input_Target {
     for candidate, index: input_names {
         if name == candidate return cast(SDL_Input_Target) (index + 1);
@@ -27,6 +28,7 @@ deinit :: (map: SDL_Gamepad_Mapping) {
 // guid := get_guid_string(3, 0x45e, 0x28e, 0x110);
 // assert(guid.count == 32);
 // ```
+// Sources: [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 0:00:50], [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:36]
 get_guid_string :: (bustype: s16, vendor: s16, product: s16, version: s16) -> temp_string: string {
     result := talloc_string(32);
     for i: 0..31 result[i] = #char "0";
@@ -54,7 +56,7 @@ get_guid_string :: (bustype: s16, vendor: s16, product: s16, version: s16) -> te
 // _, ok = parse_gamepad_mapping_string("guid,Pad,bogus:b0");
 // assert(!ok);
 // ```
-// Sources: [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:40]
+// Sources: [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 0:11:13], [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:40], [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:31:23]
 parse_gamepad_mapping_string :: (input: string) -> map: SDL_Gamepad_Mapping, success: bool {
     result: SDL_Gamepad_Mapping;
     committed := false;

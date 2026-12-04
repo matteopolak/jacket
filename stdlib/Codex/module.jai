@@ -14,6 +14,7 @@
 // every mode.
 #module_parameters(USAGE_MODE := Usage_Mode.WRITE) {
     // What an importer uses the module for: `READ` to read a recorded build, `WRITE` to record one.
+    // Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 0:56:03], [@jblow-stream-2022-07-11-bananas-resurrection, 1:48:00]
     Usage_Mode :: enum_flags u32 {
         READ;
         WRITE;

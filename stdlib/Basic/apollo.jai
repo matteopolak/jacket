@@ -21,7 +21,7 @@ APOLLO_TIME_INVALID :: Apollo_Time.{ 0, 0x8000000000000000 };
 // ct := to_calendar(APOLLO_TIME_FOR_JAN_1_1970);
 // assert(ct.year == 1970 && ct.month_starting_at_0 == 0 && ct.day_of_month_starting_at_0 == 0);
 // ```
-// Sources: [@rluba/jai-postgres, module.jai:406], [@smari/jai-postgres, module.jai:691], [@creikey/fastcord, src/tool_capture/supervise.jai:128]
+// Sources: [@creikey/fastcord, src/tool_capture/supervise.jai:128], [@rluba/jai-postgres, module.jai:406], [@smari/jai-postgres, module.jai:691]
 APOLLO_TIME_FOR_JAN_1_1970 :: Apollo_Time.{ low = 0xdbd87f0edb7c8000, high = 0x300 };
 // Femtoseconds in a second.
 FEMTOSECONDS :: 1000000000000000;
@@ -54,6 +54,7 @@ Calendar_Time :: struct {
 }
 
 // Scales `m` by `FACTOR` femtoseconds. The building block of the `*_to_apollo` procedures.
+// Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 1:48:59], [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 0:16:00], [@jblow-stream-2022-05-07-late-night-apollo-time, 0:22:32]
 ConvertToApollo :: (m: s64, FACTOR: s64) #expand {
     `return scale_signed_duration(m, FACTOR);
 }
@@ -75,7 +76,7 @@ seconds_to_apollo :: (m: s64) -> Apollo_Time {
 // ```jai
 // assert(to_microseconds(milliseconds_to_apollo(3)) == 3000);
 // ```
-// Sources: [@lunatoid/rematch, modules/Rematch/match.jai:555], [@tackwin/iceescape, src/editor_loop.jai:2043], [@arjenwitteveen/jai-midi, platforms/macos.jai:422]
+// Sources: [@tackwin/iceescape, src/editor_loop.jai:2043], [@arjenwitteveen/jai-midi, platforms/macos.jai:422], [@lunatoid/rematch, modules/Rematch/match.jai:555]
 milliseconds_to_apollo :: (m: s64) -> Apollo_Time {
     return scale_duration(m, 1000000000000);
 }
@@ -85,7 +86,7 @@ milliseconds_to_apollo :: (m: s64) -> Apollo_Time {
 // ```jai
 // assert(to_nanoseconds(microseconds_to_apollo(5)) == 5000);
 // ```
-// Sources: [@dlandahl/theos-2, userspace/priority_test.jai:64], [@mintoya/open-jai, utils/stress.jai:4511]
+// Sources: [@mintoya/open-jai, utils/stress.jai:4511], [@dlandahl/theos-2, userspace/priority_test.jai:64]
 microseconds_to_apollo :: (m: s64) -> Apollo_Time {
     return scale_duration(m, 1000000000);
 }
@@ -101,6 +102,7 @@ nanoseconds_to_apollo :: (m: s64) -> Apollo_Time {
 }
 
 // Divides `t` by `divisor` femtoseconds. The building block of the `to_seconds` family.
+// Sources: [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 0:16:06], [@jblow-stream-2023-08-24-chaice-cream-plus-compiler, 1:21:35], [@jblow-stream-2022-05-07-late-night-apollo-time, 0:22:32]
 ConvertFromApollo :: inline (t: Apollo_Time, divisor: u64, $DO_ROUNDING: bool) -> (result: s64, success: bool) #no_aoc {
     value := U128.{ t.low, cast,no_check(u64) t.high };
     negative := t.high < 0;
@@ -171,7 +173,7 @@ to_microseconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, succ
 // ns, ok := to_nanoseconds(microseconds_to_apollo(1));
 // assert(ok && ns == 1000);
 // ```
-// Sources: [@isomorphic-tech/fuzzy-match-jai, Fuzzy_Match/fuzzy_match.jai:90], [@engharat/abyss_descent, main.jai:32], [@gufnz/jaimodules-jai_parser, examples/lex_all_files.jai:206]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/lex_all_files.jai:206], [@isomorphic-tech/fuzzy-match-jai, Fuzzy_Match/fuzzy_match.jai:90], [@engharat/abyss_descent, main.jai:32]
 to_nanoseconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, success: bool) {
     return ConvertFromApollo(t, 1000000, DO_ROUNDING);
 }
@@ -182,7 +184,7 @@ to_nanoseconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, succe
 // assert(compare_apollo_times(seconds_to_apollo(1), seconds_to_apollo(2)) == -1);
 // assert(compare_apollo_times(seconds_to_apollo(2), seconds_to_apollo(2)) == 0);
 // ```
-// Sources: [@colinbellino/jai-code-hot-reloading-example, app_loader.jai:63], [@katajisto/trueno, src/renderer_sokol/shaders/build.jai:12], [@kevinw/peel, modules/app_loader.jai:94]
+// Sources: [@katajisto/trueno, src/renderer_sokol/shaders/build.jai:12], [@kevinw/peel, modules/app_loader.jai:94], [@colinbellino/jai-code-hot-reloading-example, app_loader.jai:63]
 compare_apollo_times :: (a: Apollo_Time, b: Apollo_Time) -> s32 {
     if a.high < b.high return -1;
     if a.high > b.high return 1;
@@ -212,7 +214,7 @@ to_float64_seconds :: (input: Apollo_Time) -> (result: float64, success: bool) {
 // t := to_apollo(0.25);
 // assert(to_milliseconds(t) == 250);
 // ```
-// Sources: [@jai-toolbox/time, periodic_signal.jai:28], [@clorl/chai-8, main.jai:538], [@awayofmusic/awayofmusic, platform_thegame.jai:384]
+// Sources: [@awayofmusic/awayofmusic, platform_thegame.jai:384], [@jai-toolbox/time, periodic_signal.jai:28], [@clorl/chai-8, main.jai:538]
 to_apollo :: (seconds: float64) -> Apollo_Time #no_aoc {
     // Scale the binary significand exactly before truncating sub-femtosecond bits.
     // This avoids overflowing an s64 intermediate for large finite durations.

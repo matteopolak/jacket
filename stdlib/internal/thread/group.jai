@@ -116,7 +116,7 @@ add_work :: (group: *Thread_Group, work: *void, logging_name := "") {
 }
 
 // The pointers of the work finished since the last call, in temporary storage. Empty when none has.
-// Sources: [@mimhufford/adventofcode, 2017/14.jai:25], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:118], [@davidcolson/photon, source/project.jai:308]
+// Sources: [@mimhufford/adventofcode, 2017/14.jai:25], [@davidcolson/photon, source/project.jai:308], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:118]
 get_completed_work :: (group: *Thread_Group) -> [] *void {
     collected: [..] *void;
 
@@ -143,7 +143,7 @@ get_completed_work :: (group: *Thread_Group) -> [] *void {
 
 // Stops the workers after they finish what is queued and frees the group. Returns `false` if they did not all stop within
 // `timeout_milliseconds` (-1 waits as long as it takes).
-// Sources: [@ivo-balbaert/the_way_to_jai, examples/31/31.3_thread_groups.jai:20], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:132], [@danieltan1517/chess-jai, search.jai:11]
+// Sources: [@danieltan1517/chess-jai, search.jai:11], [@ivo-balbaert/the_way_to_jai, examples/31/31.3_thread_groups.jai:20], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:132]
 shutdown :: (using group: *Thread_Group, timeout_milliseconds: s32 = -1) -> bool {
     if !initted return true;
     if !started start(group);

@@ -9,7 +9,7 @@
 //     assert(context.context_info == type_info(#Context));
 // }
 // ```
-// Sources: [@judah-caruso/jai-hot-reload, source/program.jai:15], [@awayofmusic/awayofmusic, guides_dl/render_base/render_base_dl.jai:17], [@tackwin/iceescape, src/main_server.jai:1616]
+// Sources: [@awayofmusic/awayofmusic, guides_dl/render_base/render_base_dl.jai:17], [@tackwin/iceescape, src/main_server.jai:1616], [@judah-caruso/jai-hot-reload, source/program.jai:15]
 Remap_Context :: () #expand {
     mapped := remap_context();
     `push_context, defer_pop mapped;
@@ -17,7 +17,7 @@ Remap_Context :: () #expand {
 
 // Returns the current context as this program's `#Context`. When `context` came from a program
 // with a different layout, its fields are copied over by name; see the two-argument form.
-// Sources: [@tackwin/iceescape, src/main_game.jai:25], [@kevinw/peel, src/App_Common.jai:40], [@nick-celestin-zizic/clay-jai, example/source/main.jai:9]
+// Sources: [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 2:24:58], [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club-f3d2jnadrso, 2:24:58], [@tackwin/iceescape, src/main_game.jai:25]
 remap_context :: () -> (result: #Context) {
     if context.context_info == type_info(#Context) {
         // The copy outlives this call, so its stack trace must start at the caller's node.
@@ -34,6 +34,7 @@ remap_context :: () -> (result: #Context) {
 // `base` struct; the fields of that struct and the ones after it are copied into the field of the
 // same name when the sizes agree. Fields with no match keep their defaults. A foreign context
 // without a `base` gives an empty context (and a logged warning when `VERBOSE`).
+// Sources: [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 2:24:58], [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club-f3d2jnadrso, 2:24:58], [@tackwin/iceescape, src/main_game.jai:25]
 remap_context :: (foreign_context: *void, foreign_type: *Type_Info_Struct) -> (result: #Context) {
     result: #Context;
     result.context_info = type_info(#Context);

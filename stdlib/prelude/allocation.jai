@@ -20,7 +20,7 @@ Allocator_Mode :: enum {
 //
 // `old_memory` is null or points to a `string` the allocator sets to its name, which it owns.
 // Check for null before writing it: the memory debugger asks with null.
-// Sources: [@yanchith/jai-walloc, Walloc.jai:70], [@jai-toolbox/arena, module.jai:125], [@katajisto/trueno, modules/Walloc.jai:49]
+// Sources: [@katajisto/trueno, modules/Walloc.jai:49], [@yanchith/jai-walloc, Walloc.jai:70], [@jai-toolbox/arena, module.jai:125]
 Allocator_Caps :: enum_flags u32 {
     MULTIPLE_THREADS :: 0x1; // Safe to call from several threads at once.
     CREATE_HEAP :: 0x2; // Supports `.CREATE_HEAP` and `.DESTROY_HEAP`.
@@ -41,7 +41,7 @@ Allocator_Proc :: #type (mode: Allocator_Mode, size: s64, old_size: s64, old_mem
 
 // A procedure and the state it works on. `context.allocator` is the one `alloc`, `free` and
 // `New` use when none is passed.
-// Sources: [@rluba/uniform, parse.jai:167], [@gorevojd/my-jai-name, module.jai:155], [@gorevojd/my-jai-hash-set, module.jai:29]
+// Sources: [@rluba/uniform, parse.jai:167], [@gorevojd/my-jai-hash-set, module.jai:29], [@gorevojd/my-jai-name, module.jai:155]
 Allocator :: struct {
     proc: Allocator_Proc;
     data: *void; // Passed as `allocator_data` on every call.

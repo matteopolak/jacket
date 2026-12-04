@@ -50,7 +50,7 @@
 // for name: array assert(name == "second");
 // bucket_array_reset(*array);
 // ```
-// Sources: [@rluba/uniform, nfa.jai:149], [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:81], [@irvingwash/metal, source/asset_manager.jai:7]
+// Sources: [@x-2026-01-25-2015487706839798040], [@jblow-stream-2019-01-29-game-engine-programming-animation-stuff, 1:56:20], [@jblow-stream-2019-09-04-compiler-pro-gramming, 0:08:32]
 Bucket_Array :: struct(type: Type, items_per_bucket: int, always_iterate_by_pointer := false) {
     count: s64;
     allocator: Allocator;
@@ -76,7 +76,7 @@ Bucket :: struct(type: Type, items_per_bucket: int) {
 // (`bucket_array_find`, `bucket_array_find_pointer` and `bucket_array_remove` all check it). Once a later
 // add reuses the slot the locator is not detected as stale: it then names the new occupant, so drop
 // locators when you remove their elements.
-// Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:138], [@irvingwash/metal, source/asset_manager.jai:13], [@davidcolson/photon, source/main.jai:1811]
+// Sources: [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 1:12:10], [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:138], [@irvingwash/metal, source/asset_manager.jai:13]
 Bucket_Locator :: struct {
     bucket_index: u32;
     slot_index: s32;
@@ -246,7 +246,7 @@ bucket_array_remove :: (using array: *Bucket_Array, locator: Bucket_Locator) {
 // bucket_array_reset(*array);
 // assert(array.count == 0);
 // ```
-// Sources: [@ostef/ohmygui, module.jai:519], [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:109], [@irvingwash/metal, source/asset_manager.jai:40]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:109], [@ostef/ohmygui, module.jai:519], [@irvingwash/metal, source/asset_manager.jai:40]
 bucket_array_reset :: (using array: *Bucket_Array) {
     for bucket: all_buckets allocator.proc(.FREE, 0, size_of(array.My_Bucket), bucket, allocator.data);
     array_reset(*all_buckets);
@@ -274,6 +274,7 @@ bucket_array_reset :: (using array: *Bucket_Array) {
 // for name, index: array assert(name == ifx index == 0 then "a" else "c");
 // bucket_array_reset(*array);
 // ```
+// Sources: [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:35:36], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:11:17], [@jblow-stream-2019-09-04-compiler-pro-gramming, 0:15:07]
 for_expansion :: (array: *$T/Bucket_Array, body: Code, flags: For_Flags) #expand {
     #if (flags & .REVERSE) != 0 {
         index := array.count;

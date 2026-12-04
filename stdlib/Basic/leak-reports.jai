@@ -40,34 +40,39 @@ allocations_before_this_call_will_not_be_considered_leaks :: () {
     //     assert(report.sorted_summaries.count == 0 && report.marked_as_non_leak_allocations > 0);
     // }
     // ```
-    // Sources: [@bsalmon842/loam, code/module.jai:157], [@arnaudvalensi/squirrel-whisperer, src/main.jai:54], [@okmatija/prizm, source/app.jai:207]
+    // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:30:03], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:34:15], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:32:12]
     this_allocation_is_not_a_leak :: (memory: *void) #expand #no_debug {
         mark_debug_allocation(memory, false);
     }
 
     // Leaves `memory` out of leak reports as [this_allocation_is_not_a_leak] does, for a leak that
     // is known and not fixed yet, so a search finds the place later.
+    // Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:06:14], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:32:12], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:12:42]
     this_allocation_leaks_todo :: (memory: *void) #expand #no_debug {
         mark_debug_allocation(memory, false);
     }
 
     // Keeps the allocation at `memory` in leak reports but stops the report from following its
     // pointers, so what it points to is judged on its own instead of as its child.
-    // Sources: [@jai-toolbox/arena, module.jai:30]
+    // Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:50:10], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:32:12], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:12:42]
     this_allocation_does_not_propagate_leak_ownership :: (memory: *void) #expand #no_debug {
         mark_debug_allocation(memory, true);
     }
 } else {
     // Does nothing: the memory debugger is off, so there are no leak reports.
+    // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:30:03], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:34:15], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:32:12]
     this_allocation_is_not_a_leak :: (memory: *void) #expand #no_debug {}
     // Does nothing: the memory debugger is off, so there are no leak reports.
+    // Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:06:14], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:32:12], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:12:42]
     this_allocation_leaks_todo :: (memory: *void) #expand #no_debug {}
     // Does nothing: the memory debugger is off, so there are no leak reports.
+    // Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:50:10], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:32:12], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:12:42]
     this_allocation_does_not_propagate_leak_ownership :: (memory: *void) #expand #no_debug {}
 }
 
 // Records a new allocation with the memory debugger. Allocators that bypass `allocator_call` use
 // it; most code never calls it.
+// Sources: [@jblow-stream-2023-09-01-morning-compiler, 0:59:15], [@jblow-stream-2022-01-01-making-value-people, 0:22:18]
 add_allocation_to_table :: (memory: *void, size: s64, allocator: Allocator, trace: *Stack_Trace_Node) {
     assert(memory != null && size >= 0);
     debug_record(allocator, memory, size, false, trace);

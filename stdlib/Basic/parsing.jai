@@ -78,7 +78,7 @@ string_to_int :: (t: string, base := 10, $T := int) -> result: T, success: bool,
 // value, ok, rest := to_integer("42px");
 // assert(ok && value == 42 && rest == "px");
 // ```
-// Sources: [@rluba/uniform, parse.jai:2153], [@ivo-balbaert/the_way_to_jai, examples/19/19.4_string_operations.jai:26], [@rluba/jai-csv, module.jai:209]
+// Sources: [@jblow-stream-2020-01-07-metaprogramming-stuff-2, 1:35:11], [@rluba/uniform, parse.jai:2153], [@ivo-balbaert/the_way_to_jai, examples/19/19.4_string_operations.jai:26]
 to_integer :: (s: string) -> result: int, success: bool, remainder: string {
     return string_to_int(s);
 } @UseResult
@@ -117,7 +117,7 @@ string_to_float64 :: (_s: string) -> (result: float64, success: bool, remainder:
 // value, ok, rest := string_to_float("1.25");
 // assert(ok && value == 1.25 && rest.count == 0);
 // ```
-// Sources: [@qiekn/jai, file/parse.jai:28], [@jai-toolbox/serialize, string.jai:259], [@jai-toolbox/configuration, module.jai:199]
+// Sources: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 2:22:48], [@qiekn/jai, file/parse.jai:28], [@jai-toolbox/serialize, string.jai:259]
 string_to_float :: (arg: string) -> (result: float, success: bool, remainder: string) {
     return parse_float_number(arg, float32);
 } @UseResult
@@ -128,7 +128,7 @@ string_to_float :: (arg: string) -> (result: float, success: bool, remainder: st
 // ok, value, rest := string_to_float64_new("0.5!");
 // assert(ok && value == 0.5 && rest == "!");
 // ```
-// Sources: [@sjorsdonkers/toml-jai, src/parser.jai:146], [@gmoshkin/dotfiles, jai/pageview.jai:8285], [@kevinw/peel, src/ui/inspect.jai:511]
+// Sources: [@gmoshkin/dotfiles, jai/pageview.jai:8285], [@kevinw/peel, src/ui/inspect.jai:511], [@sjorsdonkers/toml-jai, src/parser.jai:146]
 string_to_float64_new :: (_s: string) -> (success: bool, result: float64, remainder: string) {
     value, ok, rest := string_to_float64(_s);
     return ok, value, rest;

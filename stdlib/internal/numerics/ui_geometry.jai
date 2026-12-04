@@ -1,4 +1,5 @@
 // The 64-bit golden-ratio multiplier, `0x9e3779b97f4a7c15`, the same constant [combine_hashes] multiplies by.
+// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:46:13], [@jblow-stream-2022-03-12-ui-situation, 1:46:13]
 KNUTH_GOLDEN_RATIO_64 :: 11400714819323198485;
 
 // Mixes `b` into the running hash `a` and returns the result.
@@ -21,7 +22,7 @@ get_hash :: (loc: Source_Code_Location, identifier: s64) -> u64 #no_aoc {
 }
 
 // Returns the [Rect] with origin `x`, `y` and size `w` by `h`.
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:145], [@qiekn/enigmash, src/editor/editor_ui.jai:96], [@loochio/jeng1, source/editor.jai:67]
+// Sources: [@katajisto/trueno, src/settings_menu.jai:426], [@arjenwitteveen/jai-midi, examples/keys.jai:145], [@qiekn/enigmash, src/editor/editor_ui.jai:96]
 get_rect :: (x: float, y: float, w: float, h: float) -> Rect {
     return .{ x, y, w, h };
 }
@@ -29,6 +30,7 @@ get_rect :: (x: float, y: float, w: float, h: float) -> Rect {
 // Returns `rect` grown by `amount` pixels on all four sides.
 //
 // A negative `amount` shrinks it. The size is not clamped, so shrinking past the size gives a negative width or height.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 3:08:06]
 expand :: (rect: Rect, amount: float) -> Rect {
     return .{ rect.x - amount, rect.y - amount, rect.w + 2 * amount, rect.h + 2 * amount };
 }
@@ -64,7 +66,7 @@ shrink_y :: (rect: Rect, amount: float) -> Rect {
 // Splits `rect` into a strip of width about `amount` at its left edge and the remainder to the right of it.
 //
 // `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut. The heights are unchanged.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:183], [@dlandahl/theos-2, tools/tracer/tracer.jai:331], [@clorl/graph.jai, ui.jai:229]
+// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:183], [@clorl/graph.jai, ui.jai:229], [@dlandahl/theos-2, tools/tracer/tracer.jai:331]
 cut_left :: (rect: Rect, amount: float, margin := 0.0) -> (left: Rect, remainder: Rect) {
     return .{ rect.x, rect.y, amount - margin / 2, rect.h }, .{ rect.x + amount + margin / 2, rect.y, rect.w - amount - margin / 2, rect.h };
 }
@@ -72,7 +74,7 @@ cut_left :: (rect: Rect, amount: float, margin := 0.0) -> (left: Rect, remainder
 // Splits `rect` into a strip of width about `amount` at its right edge and the remainder to the left of it.
 //
 // `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut. The heights are unchanged.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:458], [@valignatev/hitboxer, ui.jai:170], [@clorl/graph.jai, ui.jai:228]
+// Sources: [@valignatev/hitboxer, ui.jai:170], [@qiekn/enigmash, src/editor/editor_ui.jai:458], [@clorl/graph.jai, ui.jai:228]
 cut_right :: (rect: Rect, amount: float, margin := 0.0) -> (right: Rect, remainder: Rect) {
     return .{ rect.x + rect.w - amount + margin / 2, rect.y, amount - margin / 2, rect.h }, .{ rect.x, rect.y, rect.w - amount - margin / 2, rect.h };
 }
@@ -81,7 +83,7 @@ cut_right :: (rect: Rect, amount: float, margin := 0.0) -> (right: Rect, remaind
 //
 // The y axis points up in GetRect, so the bottom strip is the one with the lowest y. With `LEFT_HANDED` the y axis points down and the
 // strip is the one with the highest y. `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut.
-// Sources: [@dlandahl/theos-2, tools/tracer/tracer.jai:315], [@clorl/graph.jai, ui.jai:227], [@nick-celestin-zizic/joogle, codex_view/src/draw_live_allocations.jai:346]
+// Sources: [@clorl/graph.jai, ui.jai:227], [@dlandahl/theos-2, tools/tracer/tracer.jai:315], [@nick-celestin-zizic/joogle, codex_view/src/draw_live_allocations.jai:346]
 cut_bottom :: (rect: Rect, amount: float, margin := 0.0) -> (bottom: Rect, remainder: Rect) {
     #if LEFT_HANDED return cut_high_y(rect, amount, margin);
     else return cut_low_y(rect, amount, margin);
@@ -91,14 +93,14 @@ cut_bottom :: (rect: Rect, amount: float, margin := 0.0) -> (bottom: Rect, remai
 //
 // The y axis points up in GetRect, so the top strip is the one with the highest y. With `LEFT_HANDED` the y axis points down and the
 // strip is the one with the lowest y. `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut.
-// Sources: [@dlandahl/theos-2, tools/tracer/tracer.jai:317], [@dsvdiniz/habit-tracker, habit-tracker.jai:264], [@valignatev/hitboxer, ui.jai:355]
+// Sources: [@valignatev/hitboxer, ui.jai:355], [@dlandahl/theos-2, tools/tracer/tracer.jai:317], [@dsvdiniz/habit-tracker, habit-tracker.jai:264]
 cut_top :: (rect: Rect, amount: float, margin := 0.0) -> (top: Rect, remainder: Rect) {
     #if LEFT_HANDED return cut_low_y(rect, amount, margin);
     else return cut_high_y(rect, amount, margin);
 }
 
 // Returns whether the point `x`, `y` lies inside `r`, edges included.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:141], [@qiekn/ootss-cmd, src/solution/editor_view.jai:990], [@loochio/ez, src/engine.jai:851]
+// Sources: [@qiekn/ootss-cmd, src/solution/editor_view.jai:990], [@valignatev/hitboxer, ui.jai:593], [@qiekn/enigmash, src/editor/editor_ui.jai:141]
 is_inside :: (x: float, y: float, r: Rect) -> bool {
     return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 }
@@ -124,7 +126,7 @@ bound :: (a: Rect, b: Rect) -> Rect {
 //
 // With `snap_coordinates` each corner is first rounded to a whole pixel. The corners start at the (x, y) corner and run in the
 // order that matches the y axis direction: counter-clockwise in GetRect, clockwise with `LEFT_HANDED`.
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:300], [@thepauljones/recordkeeper, src/main.jai:469], [@valignatev/hitboxer, ui.jai:210]
+// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:300], [@valignatev/hitboxer, ui.jai:210], [@thepauljones/recordkeeper, src/main.jai:469]
 get_quad :: (using r: Rect, snap_coordinates := false) -> (p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2) {
     x0 := x;
     y0 := y;
@@ -161,6 +163,7 @@ is_visible_in_scissor :: (using rect: Rect) -> bool {
 //
 // Flushes any pending immediate drawing first, then calls `draw_procs.set_scissor` if registered with `r` rounded outward to whole
 // pixels. The callback receives the two corners (x0, y0, x1, y1), not a size. Use [push_scissor] and [pop_scissor] to nest.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:50:08], [@jblow-2023-05-15-treemap-viewer-part-4, 1:57:53], [@jblow-stream-2022-03-13-ui-situation, 0:25:25]
 set_scissor :: (r: Rect) {
     current_scissor = r;
     has_scissor = true;
@@ -200,6 +203,7 @@ pop_scissor :: () {
 // Returns `color` with its x, y and z components scaled toward 0 by `t`.
 //
 // `t` of 0 leaves the color unchanged and 1 gives black. Other components, such as alpha, are unchanged.
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 1:39:17], [@jblow-stream-chaos-can-we-kill-him, 0:43:54]
 darken :: (color: $T/interface VBase3, t: float) -> T {
     r := color;
     r.x *= 1 - t;
@@ -212,6 +216,7 @@ darken :: (color: $T/interface VBase3, t: float) -> T {
 // Returns `color` with its x, y and z components blended toward 1 by `t`.
 //
 // `t` of 0 leaves the color unchanged and 1 gives white. Other components, such as alpha, are unchanged.
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 1:12:10], [@jblow-stream-chaos-can-we-kill-him, 0:48:05]
 whiten :: (color: $T/interface VBase3, t: float) -> T {
     r := color;
     r.x = lerp(r.x, 1.0, t);
@@ -235,6 +240,7 @@ brighten :: (color: $T/interface VBase3, value: float) -> T {
 }
 
 // Returns the width of `r` divided by its height.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 3:08:41]
 get_aspect :: (r: Rect) -> float {
     return r.w / r.h;
 }

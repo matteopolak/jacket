@@ -23,7 +23,7 @@ Table_String :: #type,isa string;
 
 // The kind of a token. A one-byte punctuation token such as `+` has its character code as its type
 // (`cast(Token_Type) #char "+"`); every other kind is a named member from 256 up.
-// Sources: [@daseinphaos/jai-outliner, main.jai:76], [@lunatoid/rematch, modules/TM_JSON.jai:475], [@mariuzm/jai-lsp-scratch, server/src/lang/index.jai:49]
+// Sources: [@mariuzm/jai-lsp-scratch, server/src/lang/index.jai:49], [@daseinphaos/jai-outliner, main.jai:76], [@lunatoid/rematch, modules/TM_JSON.jai:475]
 Token_Type :: enum u32 {
     IDENT :: 256;
     NUMBER;
@@ -130,7 +130,7 @@ Literal_Flags :: enum_flags u32 {
 
 // One token, with its place in the text: `l0`, `c0` is where it starts and `l1`, `c1` just after where it ends, counted
 // from line 1 and column 1.
-// Sources: [@daseinphaos/jai-outliner, main.jai:76], [@lunatoid/rematch, modules/TM_JSON.jai:477], [@gufnz/jaimodules-jai_parser, examples/layout_test.jai:17]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/layout_test.jai:17], [@daseinphaos/jai-outliner, main.jai:76], [@lunatoid/rematch, modules/TM_JSON.jai:477]
 Token :: struct {
     type: Token_Type;
     value_flags: Literal_Flags;
@@ -158,7 +158,7 @@ Token :: struct {
 
 // The state of a lexer: the text, the position in it, and a ring of tokens already read. Make one with `lexer: Lexer;`
 // and give it text with [set_input_from_string].
-// Sources: [@daseinphaos/jai-outliner, main.jai:66], [@lunatoid/rematch, modules/TM_JSON.jai:431], [@yanchith/editor, src/editor/lang_jai.jai:35]
+// Sources: [@yanchith/editor, src/editor/lang_jai.jai:35], [@daseinphaos/jai-outliner, main.jai:66], [@lunatoid/rematch, modules/TM_JSON.jai:431]
 Lexer :: struct {
     input: string;
     should_free_input: bool;

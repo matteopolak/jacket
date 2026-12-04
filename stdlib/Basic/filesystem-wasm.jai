@@ -14,6 +14,7 @@
 // assert(same == original);
 // free(same);
 // ```
+// Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:01:06], [@jblow-stream-2025-07-14-compiler-game-programming, 0:35:19], [@jblow-stream-2023-06-13-compiler-de-buge, 0:26:00]
 get_working_directory :: () -> result: string {
     capacity: s64 = 256;
 
@@ -46,7 +47,7 @@ get_working_directory :: () -> result: string {
 // ```jai
 // assert(!set_working_directory("jai-doc-no-such-directory/inner"));
 // ```
-// Sources: [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 0:51:45], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:12:08]
+// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 0:30:50], [@jblow-stream-2025-07-14-compiler-game-programming, 1:02:59], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:45:53]
 set_working_directory :: (s: string) -> bool {
     if !Native_Path.is_valid(s) return false;
     name := to_c_string(s);

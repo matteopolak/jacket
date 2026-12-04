@@ -9,6 +9,7 @@
 // `working_directory` and `run_arguments`.
 
 // The settings of the build and the files collected so far. Set the fields before the build completes.
+// Sources: [@jblow-stream-2023-08-21-compiler, 1:38:47], [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 3:49:21], [@jblow-stream-2020-12-03-programming-compiler-improvementing-also-chai, 3:52:33]
 Project_Generator: struct {
     project_name := "";
     output_directory := "";

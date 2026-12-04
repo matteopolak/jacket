@@ -15,7 +15,7 @@ init :: (using m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
 }
 
 // Releases the resources of a mutex. It must be unlocked.
-// Sources: [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78], [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125], [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78]
 destroy :: (using m: *Mutex) {
     Windows_Api.DeleteCriticalSection(*csection);
 }
@@ -56,7 +56,7 @@ init :: (using cv: *Condition_Variable, desired_name := "") {
 }
 
 // Releases the resources of a condition variable. No thread may be waiting on it.
-// Sources: [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78], [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125], [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78]
 destroy :: (using cv: *Condition_Variable) {
     // Win32 condition variables have no destruction API or allocated resource.
     condition_variable = .{};
@@ -113,7 +113,7 @@ init :: (s: *Semaphore, initial_value: s32 = 0) {
 }
 
 // Releases the resources of a semaphore.
-// Sources: [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78], [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125], [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78]
 destroy :: (s: *Semaphore) {
     closed := Windows_Api.CloseHandle(s.event);
     if !windows_thread_check(closed != 0, "semaphore destruction failed") return;

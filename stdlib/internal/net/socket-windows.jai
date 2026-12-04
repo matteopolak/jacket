@@ -11,7 +11,7 @@ Socket :: SOCKET;
 // Sources: [@dinkelspiel/prairie, prairie.jai:75], [@rluba/jai-redis, module.jai:2], [@rytc/enet-jai, enet.jai:270]
 INVALID_SOCKET :: cast(Socket) 0xffffffffffffffff;
 // The value a socket call returns when it fails.
-// Sources: [@dinkelspiel/prairie, prairie.jai:80], [@rytc/enet-jai, enet.jai:1376], [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/modules/mysocket/module.jai:82]
+// Sources: [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/modules/mysocket/module.jai:82], [@dinkelspiel/prairie, prairie.jai:80], [@rytc/enet-jai, enet.jai:1376]
 SOCKET_ERROR :: -1;
 // The error `get_last_socket_error()` gives when a non-blocking call has nothing to do yet.
 //
@@ -26,7 +26,7 @@ SOCKET_ERROR :: -1;
 // assert(recv(s, buffer.data, buffer.count, cast(MSG) 0) == -1);
 // assert(get_last_socket_error() == SOCKET_WOULDBLOCK);
 // ```
-// Sources: [@dbechrd/jai-netcode, module.jai:1258], [@candtechsoftware/jainet, src/modules.jai:95], [@pursche/hyperserve, module.jai:800]
+// Sources: [@dbechrd/jai-netcode, module.jai:1258], [@pursche/hyperserve, module.jai:800], [@candtechsoftware/jainet, src/modules.jai:95]
 SOCKET_WOULDBLOCK :: WSAEWOULDBLOCK;
 // The error a non-blocking `connect` leaves while the connection is still being made. On Windows it
 // is the same as `SOCKET_WOULDBLOCK`; on Unix it differs.
@@ -36,7 +36,7 @@ SOCKET_WOULDBLOCK_CONNECT :: SOCKET_WOULDBLOCK;
 IOW :: Control.IOW;
 
 // Official Winsock2 FIONBIO encoding; the character literal form is incomplete.
-// Sources: [@rytc/enet-jai, enet.jai:1252], [@dirthutgames/emberborn-voxel, modules/enet/module.jai:1254]
+// Sources: [@dirthutgames/emberborn-voxel, modules/enet/module.jai:1254], [@rytc/enet-jai, enet.jai:1252]
 FIONBIO :: #run IOW(102, 126, u32);
 
 // Starts Winsock 2.2 and returns whether it is ready.
@@ -102,7 +102,7 @@ get_last_socket_error :: inline () -> Windows_Api.OS_Error_Code {
 // assert(set_blocking(s, false));
 // assert(set_blocking(s, true));
 // ```
-// Sources: [@rluba/wait_group, examples/example.jai:44], [@pursche/wait_group, examples/example.jai:44], [@rluba/cluster, cluster.jai:169]
+// Sources: [@rluba/wait_group, examples/example.jai:44], [@rluba/cluster, cluster.jai:169], [@pursche/wait_group, examples/example.jai:44]
 set_blocking :: (s: Socket, blocking: bool) -> bool {
     nonblocking: u32 = 1;
     if blocking nonblocking = 0;
@@ -135,7 +135,7 @@ set_blocking :: (s: Socket, blocking: bool) -> bool {
 // assert(set_keepalive(s, true, 30, 5, 4));
 // assert(set_keepalive(s, false));
 // ```
-// Sources: [@smari/jai-redis, module.jai:89], [@rluba/jai-redis, module.jai:436], [@rluba/hyperserve, module.jai:851]
+// Sources: [@rluba/hyperserve, module.jai:851], [@smari/jai-redis, module.jai:89], [@rluba/jai-redis, module.jai:436]
 set_keepalive :: (s: Socket, keepalive: bool, idle_seconds_before_keepalive: s32 = 0, keepalive_interval_seconds: s32 = 0, num_keepalive_attempts: s32 = 0) -> bool {
     enabled: s32;
     if keepalive enabled = 1;
@@ -197,7 +197,7 @@ close_and_reset :: (s: *Socket, loc := #caller_location) {
 // FD_SET(s, *set);
 // assert(FD_ISSET(s, *set) != 0);
 // ```
-// Sources: [@rytc/enet-jai, enet.jai:1312], [@dirthutgames/emberborn-voxel, modules/enet/module.jai:1314], [@dbechrd/dlb_001, enet/enet.jai:368]
+// Sources: [@dirthutgames/emberborn-voxel, modules/enet/module.jai:1314], [@dbechrd/dlb_001, enet/enet.jai:368], [@rytc/enet-jai, enet.jai:1312]
 FD_SET :: (fd: Socket, set: *fd_set) {
     Control.add_descriptor(fd, set);
 }
@@ -232,7 +232,7 @@ FD_CLR :: (fd: Socket, set: *fd_set) {
 // assert(FD_ISSET(s, *set) != 0);
 // assert(FD_ISSET(s, null) == 0);
 // ```
-// Sources: [@rytc/enet-jai, enet.jai:1322], [@dirthutgames/emberborn-voxel, modules/enet/module.jai:1324], [@dbechrd/dlb_001, enet/enet.jai:370]
+// Sources: [@dirthutgames/emberborn-voxel, modules/enet/module.jai:1324], [@dbechrd/dlb_001, enet/enet.jai:370], [@rytc/enet-jai, enet.jai:1322]
 FD_ISSET :: (fd: Socket, set: *fd_set) -> s32 {
     if set == null return 0;
 

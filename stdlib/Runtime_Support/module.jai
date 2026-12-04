@@ -33,7 +33,7 @@ Context_Base :: struct {
 
 // The state of temporary storage: a block that allocations take from in order and that
 // `reset_temporary_storage` empties at once. `implementation_data` belongs to the allocator.
-// Sources: [@arjenwitteveen/jai-midi, midi.jai:20], [@ivo-balbaert/the_way_to_jai, examples/21/21.1_temp_storage.jai:24]
+// Sources: [@jblow-stream-2022-02-24-compilermas, 0:08:25], [@jblow-stream-2019-09-04-4th-compily-compiler-programming, 3:56:12], [@jblow-2017-06-05-demo-temporary-storage-expandable-context, 0:02:15]
 Temporary_Storage :: struct {
     data: *u8;
     size: s64;
@@ -46,8 +46,10 @@ Temporary_Storage :: struct {
 // Set once the runtime has set up its synchronization.
 synch_initted: s32 = 0;
 // Runs before `main`; empty.
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:13:50]
 __instrumentation_first :: () {}
 // Runs before `main`, after [__instrumentation_first]; empty.
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:13:18]
 __instrumentation_second :: () {}
 
 #load "faults.jai";
@@ -68,6 +70,7 @@ else #load "hosted.jai";
     }
 
     // Frees a context made by [__jai_runtime_init], with its temporary storage. Null is ignored.
+    // Sources: [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 0:10:14]
     __jai_runtime_fini :: (_context: *void) #c_call {
         free_runtime_context(_context);
     }

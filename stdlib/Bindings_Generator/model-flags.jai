@@ -30,14 +30,14 @@ Arg_Print_Mode :: enum u8 {
 }
 
 // Returned by a declaration visitor.
-// Sources: [@orangelightning219/jai-modules, assimp/generate.jai:75], [@gufnz/jai, oldModules/Thekla_Atlas/generate.jai:212], [@irvingwash/metal, modules/Dear_ImGui/generate.jai:140]
+// Sources: [@gufnz/jai, oldModules/Thekla_Atlas/generate.jai:212], [@irvingwash/metal, modules/Dear_ImGui/generate.jai:140], [@orangelightning219/jai-modules, assimp/generate.jai:75]
 Declaration_Visit_Result :: enum u8 {
     RECURSE; // Visit the children too.
     STOP; // Skip the children.
 }
 
 // Declarations that are left out of the output.
-// Sources: [@orangelightning219/jai-modules, assimp/generate.jai:66], [@sogocze/jai_yyjson, generate.jai:38], [@sogocze/jai_wgpu_native, wgpu/generate.jai:236]
+// Sources: [@sogocze/jai_yyjson, generate.jai:38], [@orangelightning219/jai-modules, assimp/generate.jai:66], [@sogocze/jai_wgpu_native, wgpu/generate.jai:236]
 Strip_Flags :: enum_flags u32 {
     FUNCTIONS_WITH_VALIST;
     SYMBOLS_WITH_UNKNOWN_FOREIGN_LIBS;

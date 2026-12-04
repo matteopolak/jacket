@@ -28,13 +28,13 @@
     // description := get_error_string(get_error_value());
     // assert(description.count >= 0);
     // ```
-    // Sources: [@rluba/wait_group, module.jai:580], [@pursche/wait_group, module.jai:763], [@rluba/hyperserve, module.jai:1824]
+    // Sources: [@rluba/hyperserve, module.jai:1824], [@rluba/wait_group, module.jai:580], [@pursche/wait_group, module.jai:763]
     get_error_value :: Windows.GetLastError;
 } else {
     #load "unix.jai";
 
     // Returns the last error code the operating system set: `errno` on Unix, `GetLastError` on Windows. Read it right after the call that failed.
-    // Sources: [@rluba/wait_group, module.jai:580], [@pursche/wait_group, module.jai:763], [@rluba/hyperserve, module.jai:1824]
+    // Sources: [@rluba/hyperserve, module.jai:1824], [@rluba/wait_group, module.jai:580], [@pursche/wait_group, module.jai:763]
     get_error_value :: P.errno;
 }
 

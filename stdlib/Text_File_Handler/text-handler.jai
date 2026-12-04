@@ -24,7 +24,7 @@
 // line, found = consume_next_line(*handler);
 // assert(!found);
 // ```
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:471], [@davidcolson/photon, source/project.jai:128], [@valignatev/hitboxer, main.jai:431]
+// Sources: [@reddit-2026-11-17-sell-me-jai-19ssg4niezzr7], [@davidcolson/photon, source/project.jai:128], [@konnortimmons1297/code_searcher, code_search.jai:471]
 Text_File_Handler :: struct {
     short_name: string;
     full_path: string;
@@ -73,7 +73,7 @@ start_from_memory :: (using handler: *Text_File_Handler, _short_name: string, _f
 // Anything the handler held before is released and `failed` is cleared. When the file cannot be read,
 // `failed` is set and an error is logged, unless `optional` is set: then the handler is simply empty and
 // does not fail. The version header is checked as in `start_from_memory`.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:472], [@orangelightning219/jai-format, module.jai:297], [@davidcolson/photon, source/project.jai:140]
+// Sources: [@orangelightning219/jai-format, module.jai:297], [@davidcolson/photon, source/project.jai:140], [@konnortimmons1297/code_searcher, code_search.jai:472]
 start_file :: (handler: *Text_File_Handler, short_name: string, full_path: string, optional := false, loc := #caller_location) {
     deinit(handler);
     handler.failed = false;
@@ -118,7 +118,7 @@ deinit :: (using x: *Text_File_Handler) {
 // line, found = consume_next_line(*text);
 // assert(found && line == "");
 // ```
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:485], [@sjorsdonkers/toml-jai, src/lexer.jai:261], [@xthuby/xthuby-aoc-2025, day1/main.jai:38]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:15:49], [@jblow-stream-2021-03-21-compiler-attacc-bacc-end-2, 0:50:20], [@jblow-stream-2019-09-04-compiler-pro-gramming-d6ajle5j5ae, 1:25:57]
 consume_next_line :: (sp: *string) -> string, bool {
     if sp.count <= 0 return "", false;
 
@@ -144,6 +144,7 @@ consume_next_line :: (sp: *string) -> string, bool {
 // is skipped too. At the end the result is an empty string and `false`.
 //
 // `line_number` is advanced for every line looked at, including the ones skipped.
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:15:49], [@jblow-stream-2021-03-21-compiler-attacc-bacc-end-2, 0:50:20], [@jblow-stream-2019-09-04-compiler-pro-gramming-d6ajle5j5ae, 1:25:57]
 consume_next_line :: (handler: *Text_File_Handler) -> (line: string, found: bool) {
     return processed_line(handler, true);
 }

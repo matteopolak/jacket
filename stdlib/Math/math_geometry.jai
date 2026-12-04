@@ -63,6 +63,7 @@ make_plane :: (v: Vector3, x: Vector3) -> Plane3 {
 // p := plane_from_point_and_normal(xyz(0, 5, 0), xyz(0, 1, 0));
 // assert(plane_dot(p, xyz(7, 8, 7)) == 3);
 // ```
+// Sources: [@jblow-stream-2025-04-06-delivering-value-playtesters, 2:19:16]
 plane_from_point_and_normal :: (point: Vector3, normal: Vector3) -> Plane3 {
     return make_plane(normal, point);
 }
@@ -111,7 +112,7 @@ get_normal :: (p: Plane3) -> Vector3 {
 // normalize(*w, fallback = xy(1, 0));
 // assert(w == xy(1, 0));
 // ```
-// Sources: [@4iwen/raytracing, main.jai:23], [@jai-toolbox/math, module.jai:308], [@colinbellino/sokol-jai, examples/math.jai:18]
+// Sources: [@jblow-stream-2023-12-18-game-n-compiler, 2:33:56], [@4iwen/raytracing, main.jai:23], [@jai-toolbox/math, module.jai:308]
 normalize :: (using p: Plane3) -> Plane3 {
     n := length(normal);
     if n == 0 return p;

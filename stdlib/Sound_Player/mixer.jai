@@ -15,6 +15,7 @@ samples_to_bytes :: (stream: *Sound_Stream, num_samples: s64) -> s64 {
 // Returns `success` and fills `result` with the frame range and the sample memory, or leaves it empty and
 // returns false when the index is outside the sound (or before its `repeat_end_position`), or a compressed
 // sound has no decoded page there yet. For a sample array the range is the whole sound.
+// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:32]
 get_buffer_bounds :: (stream: *Sound_Stream, data: *Sound_Data, index: s64, result: *Buffer_Bounds) -> success: bool, no_overflow: bool {
     result.* = .{};
     if !stream || !data || data.nchannels == 0 return false, false;
@@ -82,6 +83,7 @@ mix_sample_into_output_streams :: (stream: *Sound_Stream, source: *Audio_Source_
 //
 // The loop runs from `repeat_start_position` up to `repeat_end_position` (frames), or the end of the
 // sound when that is negative. Does nothing for streams that are not `.REPEATING`.
+// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:35:28], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:06:23], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:35]
 maybe_wrap_play_cursor :: (stream: *Sound_Stream) {
     if !(stream.user_flags & .REPEATING) || !stream.sound_data return;
 
@@ -118,6 +120,7 @@ catch_up_volumes :: (stream: *Sound_Stream) {
 // Stops after `num_samples` frames or when the cursor leaves `page_start` up to `page_end` (frames).
 // Returns the new cursor and the number of frames written. The rate moves toward `desired_rate` by at
 // most `DELTA_RATE_MAX` per frame.
+// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:35:28]
 accumulate_buffer_f :: (accumulator: *Audio_Dest_Sample, num_samples: s64, source_cursor: float64, page: *void, page_start: s64, page_end: s64, stream: *Sound_Stream, no_overflow: bool) -> (cursor: float64, samples_written: s64) {
     assert(num_samples >= 0);
     cursor := source_cursor;

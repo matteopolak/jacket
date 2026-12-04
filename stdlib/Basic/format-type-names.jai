@@ -10,7 +10,7 @@ print_type_to_builder :: (builder: *String_Builder, info: *Type_Info, print_para
 // assert(type_to_string(type_info(int)) == "s64");
 // assert(type_to_string(type_info(*string)) == "*string");
 // ```
-// Sources: [@ivo-balbaert/the_way_to_jai, examples/15/15.7_struct_members.jai:20], [@gufnz/jaimodules-jai_parser, examples/code_field_inventory.jai:22], [@stuart-mouse/jai-lsd, serialize.jai:99]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/code_field_inventory.jai:22], [@stuart-mouse/jai-lsd, serialize.jai:99], [@ivo-balbaert/the_way_to_jai, examples/15/15.7_struct_members.jai:20]
 type_to_string :: (info: *Type_Info) -> string {
     builder: String_Builder;
 

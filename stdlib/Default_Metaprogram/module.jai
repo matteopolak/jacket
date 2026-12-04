@@ -14,6 +14,7 @@ plugins: [..] *C.Metaprogram_Plugin;
 verbose := false;
 
 // The help text of the default build.
+// Sources: [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:37:00], [@jblow-stream-2025-07-14-compiler-game-programming, 2:38:54], [@jblow-stream-2022-07-11-bananas-resurrection, 2:59:46]
 HELP_STRING :: #string DONE
 Default build: source.jai [options] [+Plugin plugin-options] [- target-arguments]
   -add CODE / -run CODE          add declarations or compile-time work
@@ -35,6 +36,7 @@ DONE
 //
 // A heuristic for both Unix and Windows paths. It does not check that a drive letter is valid, and the empty
 // string is not absolute.
+// Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:01:06], [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:35:29], [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:40:47]
 is_absolute_path :: (path: string) -> bool {
     if path.count == 0 return false;
     return path[0] == #char "/" || path[0] == #char "\\" || (path.count >= 3 && path[1] == #char ":");
@@ -46,6 +48,7 @@ is_absolute_path :: (path: string) -> bool {
 //
 // Prints help or version information and returns when `-help` or `-version` is given without sources. An
 // invalid option exits with status 1; a plugin that fails to start exits with status 0 after logging.
+// Sources: [@valigo-2025-10-22-advanced-jai-metaprogramming, 1:09:22]
 build :: () {
     execute_default_build();
 }
@@ -55,6 +58,7 @@ build :: () {
 //
 // Marks `w` as failed when the completion message carries an error. If the compiler stops sending messages
 // first, reports an error and shuts the plugins down without calling `finish`.
+// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 2:38:54], [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 0:08:08], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 2:04:42]
 message_loop :: (w: Workspace) {
     failed := false;
 

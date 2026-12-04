@@ -72,6 +72,7 @@ Texture_Filter :: enum u32 {
 }
 
 // Properties of a [Texture]. Several are named as the callers spell them.
+// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 0:38:05], [@jblow-stream-2021-03-29-compiler-thread-stuff, 0:31:40]
 Texture_Flags :: enum_flags u32 {
     // The color is sRGB-encoded and converted to linear when sampled.
     sRGB;
@@ -82,7 +83,7 @@ Texture_Flags :: enum_flags u32 {
 }
 
 // An image on the graphics card.
-// Sources: [@irvingwash/pcompa, main.jai:43], [@qiekn/enigmash, src/core/graphics.jai:9], [@thegag96/raspberry-jai, src/main.jai:7]
+// Sources: [@hn-2022-05-04-bunnymark-gl-jai-200k-sprites-200fps-31257944], [@irvingwash/pcompa, main.jai:43], [@qiekn/enigmash, src/core/graphics.jai:9]
 Texture :: struct {
     width: s32 = 1;
     height: s32 = 1;

@@ -5,13 +5,14 @@
 // - `find_windows_kit_root()` prefers the Windows 10 SDK and falls back to the 8.1 one. It returns the
 //   directory of the newest SDK version and `windows_version` 10 or 8, or `""` and 0 when none is
 //   installed. The string is allocated; the caller frees it.
-// Sources: [@gufnz/jai, oldModules/BuildCpp.jai:47], [@davidcolson/photon, source/language.jai:945], [@666rayen999/optimized_plugin, Optimize.jai:94]
+// Sources: [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:59:19], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:46:53], [@jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer, 2:21:51]
 find_windows_kit_root :: (version: string) -> string {
     return registry_text("SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots", version);
 }
 
 // Like the first overload without `version`: finds the newest installed SDK, preferring Windows 10, and
 // returns its directory and the major version (10 or 8), or `""` and 0 when none is installed.
+// Sources: [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:59:19], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:46:53], [@jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer, 2:21:51]
 find_windows_kit_root :: () -> (root: string, windows_version: s32) {
     ten := find_windows_kit_root("KitsRoot10");
     selected := select_sdk_directory(ten, 4, "");

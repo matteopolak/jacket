@@ -19,6 +19,7 @@
 // defer free(text);
 // assert(text == "n: 5\n");
 // ```
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:19:40]
 Print_Vars_Config :: struct {
     // The parts of a line to print.
     control_flags: Print_Parts = .PRINT_NAME | .PRINT_VALUE | .PRINT_TYPE;

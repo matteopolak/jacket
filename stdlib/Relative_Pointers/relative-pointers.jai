@@ -7,6 +7,7 @@ Relative_Pointer :: struct(Storage_Type: Type, Pointer_To_Type: Type) {
 }
 
 // A string stored as a length and a relative pointer to its bytes, each a `Storage_Type`.
+// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 0:56:14]
 Relative_String :: struct(Storage_Type: Type) {
     count: Storage_Type;
     data: Storage_Type;
@@ -46,6 +47,7 @@ encode :: (p: *Relative_Pointer, absolute: *p.Pointer_To_Type) {
 // write_relative_pointer(s16, *blob.text.data, blob.bytes.data);
 // assert(decode(*blob.text) == "hi!");
 // ```
+// Sources: [@nick-celestin-zizic/joogle, codex_view/src/info.jai:24]
 decode :: (p: *Relative_String) -> string {
     pointer := decode_relative_pointer(cast(s32) size_of(p.Storage_Type), *p.data);
     return .{ cast(s64) p.count, cast(*u8) pointer };

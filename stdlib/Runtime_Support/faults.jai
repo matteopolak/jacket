@@ -1,5 +1,6 @@
 // Called by bounds-checked code when `index` is outside an array of `limit` elements. Prints the
 // location and both numbers to standard error and aborts.
+// Sources: [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 0:23:54]
 __array_bounds_check_fail :: (index: s64, limit: s64, line_number: s64, filename: *u8) #no_context {
     report_location(filename, line_number);
     write_string("array index out of bounds: ", true);
@@ -28,7 +29,7 @@ __null_pointer_check_fail :: (index: s64, line_number: s64, filename: *u8) #no_c
 
 // Called by overflow-checked code when `left` and `right` overflow their type. Prints the location
 // and the operation to standard error, and aborts when bit `0x8000` of `type_code` is set.
-// Sources: [@jblow-stream-2023-09-01-morning-compiler, 2:33:14]
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:14], [@jblow-stream-2023-09-01-morning-compiler, 2:33:14]
 __arithmetic_overflow :: (left: s64, right: s64, type_code: u16, line_number: s64, filename: *u8) #no_context #no_aoc {
     report_location(filename, line_number);
     write_string("arithmetic overflow computing ", true);
@@ -55,6 +56,7 @@ __arithmetic_overflow :: (left: s64, right: s64, type_code: u16, line_number: s6
 
 // Runs `to_insert` once across all threads that reach it with the same `synch_value`, which starts
 // at 0. Threads that lose the race spin until the winner finishes.
+// Sources: [@jblow-stream-2025-02-24-christmas-compiler-cleanup-club, 2:08:19], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:10], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:02:31]
 one_time_init :: (synch_value: *s32, to_insert: Code) #expand {
     won, previous := compare_and_swap(synch_value, cast(s32) 0, cast(s32) 1);
     if won {

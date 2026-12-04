@@ -4,18 +4,22 @@ else #load "native-unix.jai";
 #import "Basic";
 
 // Whether `map_entire_file_start` maps the file into memory (Windows) or reads it into allocated memory (every other target).
+// Sources: [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:09:11], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:52:42]
 USE_MAP_FILE :: OS == .WINDOWS;
 
 // A switch kept for programs that mention it; it is always `false` and nothing in the module reads it.
+// Sources: [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:09:11], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27]
 STORE_MAPPED_FILENAMES :: false;
 
 // The largest `s64`, kept for programs that compare against it. No procedure of this module returns it. Unix targets only.
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:04:00], [@gmoshkin/dotfiles, jai/modules/My_File.jai:125]
 #if OS_IS_UNIX DUMB_LINUX_FAILURE_NUMBER :: 0x7fffffffffffffff;
 
 // A whole file's bytes, as `map_entire_file_start` returns them: `data` is the content, and the record must go back to `map_entire_file_end`.
 //
 // On Windows the bytes are a read-only view of the file (`map_info` holds the mapping) and writing to them faults;
 // elsewhere they are a copy in memory from `context.allocator`. Code should treat `data` as read-only on both.
+// Sources: [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:09:11], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27]
 Map_File_Info :: struct {
     data: string;
     #if USE_MAP_FILE map_info: File_Map_Info;
@@ -40,6 +44,7 @@ Map_File_Info :: struct {
 // success, position := file_tell(file);
 // assert(success && position == 0);
 // ```
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:04:00], [@jblow-stream-rescuing-sidney-coleman-from-purgatory-3, 4:04:58]
 file_tell :: (file: File) -> (success: bool, position: s64) {
     position, ok := file_current_position(file);
     return ok, position;
@@ -93,6 +98,7 @@ file_write :: inline (file: *File, data: string) -> bool {
 // assert(read_ok && text == "1-2");
 // free(text);
 // ```
+// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:49], [@chowdhury-dsp/wdf_compiler, compiler/netlist_converter_standalone.jai:69], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:9]
 file_write :: (file: *File, builder: *String_Builder, do_reset := true) -> bool {
     defer {
         if do_reset reset(builder);
@@ -134,7 +140,7 @@ file_write :: (file: *File, builder: *String_Builder, do_reset := true) -> bool 
 // assert(read_ok && rest == "cdef" && rest.data[rest.count] == 0);
 // free(rest);
 // ```
-// Sources: [@corruptmemory/jai-wayland, src/main.jai:19], [@mimhufford/adventofcode, 2015/2015.jai:7], [@demonkingswarn/dix, module.jai:51]
+// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 3:11:57], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:58:51], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:30]
 read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
     position, ok := file_current_position(f);
     if !ok return "", false;
@@ -193,7 +199,7 @@ read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
 // assert(ok && text.count == 9 && text[8] == 0);
 // free(text);
 // ```
-// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 2:12:06], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:05:16], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:31]
+// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 3:11:57], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:58:51], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:30]
 read_entire_file :: (name: string, zero_terminated := false, log_errors := false) -> string, bool {
     file, ok := file_open(name, log_errors = log_errors);
     if !ok return "", false;
@@ -222,13 +228,14 @@ read_entire_file :: (name: string, zero_terminated := false, log_errors := false
 // free(text);
 // assert(!write_entire_file(tprint("%/jai-doc-no-such-dir/file", base), "x"));
 // ```
-// Sources: [@gabrielmfern/forbear, build.jai:426], [@nulldonut/tm, modules/task/module.jai:72], [@konnortimmons1297/code_searcher, code_search.jai:838]
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:39], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:45:46]
 write_entire_file :: inline (name: string, data: string) -> bool {
     return write_entire_file(name, data.data, data.count);
 }
 
 // Replaces the file `name` with `count` bytes at `data`, as the string form does. A `count` of `0` empties the file;
 // `data` may then be `null`. A negative `count`, or `null` data with a positive count, fails without writing.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:39], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:45:46]
 write_entire_file :: (name: string, data: *void, count: int) -> bool {
     file, ok := file_open(name, true);
     if !ok return false;
@@ -239,6 +246,7 @@ write_entire_file :: (name: string, data: *void, count: int) -> bool {
 // Replaces the file `name` with the content of `builder`, then resets the builder unless `do_reset` is `false`.
 //
 // The builder is reset even when the file cannot be opened or written, so the text is gone after a failure.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:39], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:45:46]
 write_entire_file :: (name: string, builder: *String_Builder, do_reset := true) -> bool {
     file, ok := file_open(name, true);
     if !ok {
@@ -285,6 +293,7 @@ string_to_map_file_info :: (data: string) -> Map_File_Info {
 // map_entire_file_end(*info);
 // assert(info.data.count == 0);
 // ```
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:47]
 map_entire_file_start :: (name: string, log_errors := false) -> Map_File_Info, bool {
     #if USE_MAP_FILE {
         mapping, ok := map_file(name, log_errors);

@@ -30,7 +30,7 @@ Stack_Trace_Procedure_Info :: struct {
 
 // One call on the stack, newest first: `context.stack_trace` is the innermost call and `next` is
 // its caller. Null in builds without stack traces.
-// Sources: [@rluba/stubborn, module.jai:34], [@ivo-balbaert/the_way_to_jai, examples/25/25.2_stack_trace.jai:3], [@mulej/jai_pico, src/modules/Runtime_Support.jai:339]
+// Sources: [@jblow-stream-2020-06-22-programming-discussion-making-programming, 3:18:26], [@rluba/stubborn, module.jai:34], [@ivo-balbaert/the_way_to_jai, examples/25/25.2_stack_trace.jai:3]
 Stack_Trace_Node :: struct {
     next: *Stack_Trace_Node;
     info: *Stack_Trace_Procedure_Info;
@@ -81,5 +81,5 @@ Log_Info :: struct {
 
 // The procedure in `context.logger`. `data` is `context.logger_data`. `message` is only valid
 // during the call.
-// Sources: [@dbechrd/jai-trivial, module.jai:279], [@sjorsdonkers/toml-jai, examples/first.jai:221], [@corruptmemory/jai-wayland, examples/hello_simp.jai:46]
+// Sources: [@corruptmemory/jai-wayland, examples/hello_simp.jai:46], [@dbechrd/jai-trivial, module.jai:279], [@sjorsdonkers/toml-jai, examples/first.jai:221]
 Logger :: #type (message: string, data: *void, info: Log_Info);

@@ -34,7 +34,7 @@ rdrand :: () -> (success: bool, value: u64) #expand {
 //
 // `value` is only meaningful when `success` is true. A false result means the hardware had no entropy ready;
 // the caller may try again.
-// Sources: [@dbechrd/jai-simpler, utils.jai:6]
+// Sources: [@jblow-2019-04-07-compiler-programming-rant-polymorphic-intrinsics, 3:45:24], [@dbechrd/jai-simpler, utils.jai:6]
 rdseed :: () -> (success: bool, value: u64) #expand {
     sample: u64;
     carry: u8;

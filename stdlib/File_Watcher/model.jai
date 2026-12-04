@@ -1,5 +1,5 @@
 // The kinds of change a watcher reports. A [File_Change] combines the kinds seen for one path.
-// Sources: [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:9], [@davidcolson/photon, source/watcher.jai:21], [@tackwin/ground, Win32_Platform.jai:244]
+// Sources: [@davidcolson/photon, source/watcher.jai:21], [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:9], [@tackwin/ground, Win32_Platform.jai:244]
 File_Change_Event :: enum_flags u32 {
     ADDED;
     MODIFIED;
@@ -15,7 +15,7 @@ File_Change_Event :: enum_flags u32 {
 }
 
 // One path that changed, handed to the callback by `process_changes`.
-// Sources: [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:30], [@qiekn/ootss-cmd, src/platform/windows/hotloader.jai:57], [@breush/lava-jai, modules/Magma/vulkan/engine.jai:245]
+// Sources: [@qiekn/ootss-cmd, src/platform/windows/hotloader.jai:57], [@breush/lava-jai, modules/Magma/vulkan/engine.jai:245], [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:30]
 File_Change :: struct {
     full_path: string;
     events: File_Change_Event;
@@ -25,7 +25,7 @@ File_Change :: struct {
 
 // Watches folders and reports their changes through a callback. Set it up with `init`, release it with `deinit`.
 // `User_Data` is the type of the pointer passed back to the callback.
-// Sources: [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:7], [@breush/lava-jai, modules/Magma/vulkan/engine.jai:65], [@davidcolson/photon, source/watcher.jai:16]
+// Sources: [@breush/lava-jai, modules/Magma/vulkan/engine.jai:65], [@davidcolson/photon, source/watcher.jai:16], [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:7]
 File_Watcher :: struct(User_Data := void) {
     File_Watcher_Callback :: #type (watcher: *File_Watcher(User_Data), change: *File_Change, data: *User_Data);
 

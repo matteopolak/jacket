@@ -13,6 +13,7 @@ TH :: #import "Text_File_Handler";
 U :: #import "Unicode";
 
 // Called when a bound key is pressed.
+// Sources: [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:31:47]
 Key_Press_Proc :: #type ();
 
 // Called with `true` when a bound key goes down and `false` when it is released.
@@ -26,6 +27,7 @@ Add_Mapping_Error_Type :: enum {
 }
 
 // One key with its modifiers, bound either to a registered procedure or to a command string.
+// Sources: [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:31:37]
 Single_Key_Mapping :: struct {
     utf32: u32;
     modifier_flags: Event.Modifier_Flags;

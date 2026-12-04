@@ -21,6 +21,7 @@ get_compressed_rate_channels_and_size :: (s: string) -> (num_samples: s64, num_c
 
 // Opens the decoder's Vorbis stream if it is not open. Returns false when it cannot be opened or its
 // channel count or rate differs from the decoder's.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:16:25]
 start_vorbis_file :: (using decoder: *Cached_Ogg_Decoder) -> bool {
     if vorbis_file return true;
     if !sound_data || sound_data.buffer.count > 0x7fffffff || sound_data.buffer.count < 4 return false;
@@ -46,6 +47,7 @@ start_vorbis_file :: (using decoder: *Cached_Ogg_Decoder) -> bool {
 // Returns null when `data` is not `.OGG_COMPRESSED`, the page size is not positive or too large, or the
 // stream is empty or unsupported. On success it also sets the sound's channel count, rate and length.
 // The decoder points into `data`, which must outlive it.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:06:23]
 create_ogg_decoder :: (data: *Sound_Data, _page_size_in_samples: s64) -> *Cached_Decoder {
     push_allocator(context.default_allocator);
     if !data || data.type != .OGG_COMPRESSED || _page_size_in_samples <= 0 return null;
@@ -94,6 +96,7 @@ deinit_proc_ogg :: (decoder: *Cached_Decoder) {
 
 // Allocates an empty page for the decoder: a buffer for one page of 16-bit interleaved samples. Allocates
 // with the default allocator.
+// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:53:29]
 make_page_ogg :: (using decoder: *Cached_Decoder) -> *Cached_Decoder_Page {
     push_allocator(context.default_allocator);
     page := New(Cached_Decoder_Page);

@@ -18,7 +18,7 @@ Font_Effects :: enum_flags u32 {
 }
 
 // A shader program and where its inputs are.
-// Sources: [@yanchith/editor, src/renderer_simp.jai:296], [@dmoa/fishgame, source/main.jai:28], [@daafu/sokoban, src/assets.jai:103]
+// Sources: [@hn-2022-05-04-bunnymark-gl-jai-200k-sprites-200fps-31257944], [@yanchith/editor, src/renderer_simp.jai:296], [@dmoa/fishgame, source/main.jai:28]
 Shader :: struct {
     using platform: Shader_Platform;
     // Whether it draws with alpha blending.
@@ -34,7 +34,6 @@ Shader :: struct {
 }
 
 // The part of a [Shader] that belongs to the graphics API: `gl_handle` for OpenGL.
-// Sources: [@dmoa/fishgame, source/main.jai:101]
 Shader_Platform :: struct {
     #if render_api == .OPENGL {
         gl_handle: u32;
@@ -42,6 +41,7 @@ Shader_Platform :: struct {
 }
 
 // One corner of a queued triangle.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:35:39], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:10:11]
 Immediate_Vertex :: struct {
     position: Vector3;
     color_scale: Vector4;
@@ -52,6 +52,7 @@ Immediate_Vertex :: struct {
 }
 
 // The triangles queued by the `immediate_` procedures and the drawing target they go to.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:10:11]
 Immediate_State :: struct {
     MAX_VERTICES :: 2400;
 
@@ -84,6 +85,7 @@ Glyph_Data :: struct {
 }
 
 // A row of a [Font_Page] that glyphs of similar height are packed into.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:38:16], [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2, 1:47:01], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:20:21]
 Font_Line :: struct {
     page: *Font_Page;
     // Where the next glyph goes in this row.
@@ -93,6 +95,7 @@ Font_Line :: struct {
 }
 
 // A bitmap that glyphs are drawn into, and its copy on the graphics card.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:38:16], [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2, 1:47:01], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:20:21]
 Font_Page :: struct {
     bitmap_data: *Bitmap;
     texture: Texture;
@@ -130,6 +133,7 @@ Font_Coverage_Table :: struct {
 }
 
 // A range of glyph ids covered by a lookup, and the coverage index of its first id.
+// Sources: [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 1:44:01]
 Font_Range_Record :: struct {
     start: u16;
     end: u16;
@@ -159,6 +163,7 @@ Font_Lookup_Table :: struct {
 
 // An OpenType substitution feature: `lookup_lists` are indices read straight from the font; `lookup_tables`
 // are filled in the first time the feature is used (`expanded`).
+// Sources: [@jblow-stream-2020-07-23-compiler-pro-gramming-various-operator-stuff, 2:32:32], [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2, 1:48:27], [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 1:45:21]
 Font_Feature :: struct {
     feature_tag: u32;
     // The feature's bytes inside the font's retained table.

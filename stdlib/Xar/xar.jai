@@ -166,6 +166,7 @@ xar_prev :: (using array: *Xar, iterator: *array.Iterator) -> *array.Element_Typ
 // assert(total == 8);
 // xar_reset(*array);
 // ```
+// Sources: [@jblow-stream-2020-06-22-programming-compiler-stuff, 2:37:44]
 for_expansion :: (using array: *$T/Xar, body: Code, flags: For_Flags) #expand {
     #assert (flags & .REVERSE) == 0, "reverse Xar iteration is unsupported";
 
@@ -202,6 +203,7 @@ quick_sort_iter :: (array: $T/Xar, f: (T.Element_Type, T.Element_Type) -> $R) {
 // assert(array[0] == 1 && array[2] == 3);
 // xar_reset(*array);
 // ```
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:42:31], [@jblow-stream-2020-07-23-compiler-pro-gramming-pipeline-cleanup-stuff, 2:39:55], [@jblow-stream-2019-09-04-compiler-cleanup-patrol, 2:12:37]
 quick_sort :: quick_sort_iter;
 // The same sort as [quick_sort] under another name, so code written for either works.
 //

@@ -190,6 +190,7 @@ map_key_to_string :: (k: Key_Code) -> string {
 // free(text);
 // reset_keymaps(*set);
 // ```
+// Sources: [@jblow-stream-2021-07-21-discussion-about-notes, 0:35:44]
 print_to_builder :: (builder: *String_Builder, set: *Keymap_Set) {
     append(builder, "[1]\n");
 
@@ -202,6 +203,7 @@ print_to_builder :: (builder: *String_Builder, set: *Keymap_Set) {
 }
 
 // Writes the bindings of one keymap in the format `load_from_memory` reads.
+// Sources: [@jblow-stream-2021-07-21-discussion-about-notes, 0:35:44]
 print_to_builder :: (builder: *String_Builder, keymap: *Keymap) {
     append(builder, "[1]\n");
     print_keymap_mappings_to_builder(builder, keymap);

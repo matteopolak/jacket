@@ -230,7 +230,7 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
 // defer free(result);
 // assert(result == "1 + 2 = 3");
 // ```
-// Sources: [@dinkelspiel/lavender, src/common/ini.jai:52], [@rluba/jai-postgres, module.jai:571], [@tsoding/markut, jai/modules/jaison/module.jai:122]
+// Sources: [@jblow-stream-2022-02-24-compilermas, 0:14:31], [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 3:54:42], [@jblow-stream-2019-01-29-compiler-demo, 1:05:40]
 print_to_builder :: (builder: *String_Builder, format_string: string, args: ..Any) -> bool {
     arg: s64;
     cursor: s64;
@@ -286,6 +286,7 @@ print_to_builder :: (builder: *String_Builder, format_string: string, args: ..An
 } @PrintLike @Opens
 
 // Whether `c` is an ASCII digit, `0` to `9`.
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:34:27]
 my_is_digit :: (c: s64) -> bool {
     return c >= #char "0" && c <= #char "9";
 }
@@ -323,7 +324,7 @@ parse_number :: (s: string, cursor: s64) -> (end_cursor: s64, sum: s64) {
 // defer free(s);
 // assert(s == "x is 5");
 // ```
-// Sources: [@dinkelspiel/lavender, src/compositor/config.jai:92], [@gufnz/jaimodules-jai_parser, examples/cache_acceptance.jai:55], [@rluba/jai-postgres, examples/Jaipgvector.jai:62]
+// Sources: [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 0:30:32], [@dinkelspiel/lavender, src/compositor/config.jai:92], [@gufnz/jaimodules-jai_parser, examples/cache_acceptance.jai:55]
 sprint :: (format_string: string, args: ..Any) -> string {
     builder: String_Builder;
     defer free_buffers(*builder);
@@ -340,7 +341,7 @@ print :: print_to_builder;
 // assert(tprint("%-%", 1, 2) == "1-2");
 // reset_temporary_storage();
 // ```
-// Sources: [@corruptmemory/jai-wayland, first.jai:150], [@dinkelspiel/lavender, src/common/ini.jai:41], [@mimhufford/adventofcode, 2015/01.jai:12]
+// Sources: [@jblow-stream-2019-01-29-compiler-programming-game-code-cleanup-no, 0:49:55], [@jblow-2018-02-05-super-stream-sunday-launcher-box-2, 2:05:30], [@jblow-2017-06-05-demo-temporary-storage-expandable-context, 0:12:36]
 tprint :: (format_string: string, args: ..Any) -> string {
     builder: String_Builder;
 

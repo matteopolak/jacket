@@ -1,6 +1,7 @@
 #if OS == .WINDOWS {
     // The current wall-clock time. This is the clock the computer's owner can set, so it can jump; use `current_time_monotonic`
     // to measure how long something took.
+    // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:32:11], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:23:01], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:45:30]
     current_time_consensus :: () -> Apollo_Time {
         now: Clock_Windows.FILETIME;
         Clock_Windows.GetSystemTimeAsFileTime(*now);
@@ -8,6 +9,7 @@
     }
 
     // A clock that only moves forward, for timing. Returns `APOLLO_TIME_INVALID` if the system cannot say.
+    // Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:11:32], [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:33:23], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:48:31]
     current_time_monotonic :: () -> Apollo_Time {
         frequency := get_counter_frequency();
         if frequency <= 0 return APOLLO_TIME_INVALID;

@@ -1,12 +1,17 @@
 // The shader that draws text.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:22:00], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:11:21], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:32:12]
 shader_text: Shader;
 // The shader that draws flat colors.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:21:57], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:11:21], [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid, 0:53:42]
 shader_color: Shader;
 // The shader that draws flat colors with blending.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:22:00], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:11:21]
 shader_color_with_blend: Shader;
 // The shader that draws sprites in a right-handed coordinate system.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:22:00]
 shader_sprite_right_handed: Shader;
 // The shader that draws sprites in a left-handed coordinate system.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:11:21]
 shader_sprite_left_handed: Shader;
 
 // Prepares `window` for drawing, remembering it on first use, and returns the sample count it got.
@@ -31,6 +36,7 @@ prepare_window :: (window: Window_Type, wanted_msaa: int) -> chosen_msaa: s32 {
 // Prepares the OpenGL context of `info.window` and records its size, pixel scale and sample count in `info`.
 //
 // Does nothing if `info` was already initialised.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:16:14], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:11:03], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:24]
 backend_init :: (info: *Window_Info) {
     if info.backend_initted_for_this_window return;
 
@@ -97,6 +103,7 @@ set_render_target :: (texture: *Texture, coords := Simp_Coordinate_System.RIGHT_
 }
 
 // Binds the window's default framebuffer and sets the viewport to its size.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 3:30:22], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:17:45], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:24]
 backend_set_render_target :: (info: *Window_Info) {
     if !Contexts.make_current(info.window) return;
     require_gl_texture_context();
@@ -106,6 +113,7 @@ backend_set_render_target :: (info: *Window_Info) {
 
 // Binds a framebuffer with `texture` attached, making one if this context has none for it, and sets the
 // viewport to the texture's size.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 3:30:22], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:17:45], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:24]
 backend_set_render_target :: (texture: *Texture) {
     require_gl_texture_context();
     key := Contexts.current_native();
@@ -224,16 +232,19 @@ swap_buffers :: (window: Window_Type, vsync := true) {
 }
 
 // Sets the viewport to the window's current size.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:33:30], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:39:19], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:24]
 backend_resize_render_target :: (info: Window_Info) {
     GL.gl.glViewport(0, 0, cast(GL.GLsizei) (info.window_width * framebuffer_scale(info.pixel_scale) + 0.5), cast(GL.GLsizei) (info.window_height * framebuffer_scale(info.pixel_scale) + 0.5));
 }
 
 // Sends the queued OpenGL commands to the driver.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 3:30:22], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:17:45], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:27]
 backend_flush :: () {
     GL.gl.glFlush();
 }
 
 // Adjusts a projection for the graphics API. OpenGL needs no change.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:33:30], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:30], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:08:03]
 backend_tweak_projection_matrix :: (m: *Matrix4) {
     // Projection is already constructed in native OpenGL clip coordinates.
 }
@@ -266,7 +277,7 @@ clear_render_target :: (r: float, g: float, b: float, a: float) {
 // // ... draw: only this box shows ...
 // clear_scissor();
 // ```
-// Sources: [@jakenicolaides/jelly, modules/jelly.jai:843], [@awayofmusic/awayofmusic, thegame_renderer.jai:352], [@samueldeboni/microui-jai, examples/example.jai:171]
+// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 3:17:58], [@awayofmusic/awayofmusic, thegame_renderer.jai:352], [@samueldeboni/microui-jai, examples/example.jai:171]
 set_scissor :: (p0: Vector2, p1: Vector2) {
     set_scissor(cast(s32) p0.x, cast(s32) p0.y, cast(s32) p1.x, cast(s32) p1.y);
 }
@@ -282,7 +293,7 @@ set_scissor :: (p0: Vector2, p1: Vector2) {
 // set_scissor(10, 10, 110, 60);
 // clear_scissor();
 // ```
-// Sources: [@jakenicolaides/jelly, modules/jelly.jai:843], [@awayofmusic/awayofmusic, thegame_renderer.jai:352], [@samueldeboni/microui-jai, examples/example.jai:171]
+// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 3:17:58], [@awayofmusic/awayofmusic, thegame_renderer.jai:352], [@samueldeboni/microui-jai, examples/example.jai:171]
 set_scissor :: (x0: s32, y0: s32, x1: s32, y1: s32) {
     immediate_flush();
     assert(x1 >= x0 && y1 >= y0);
@@ -320,13 +331,14 @@ set_scissor :: (x0: s32, y0: s32, x1: s32, y1: s32) {
 // set_scissor(0, 0, 100, 100);
 // clear_scissor();
 // ```
-// Sources: [@jakenicolaides/jelly, modules/jelly.jai:170], [@awayofmusic/awayofmusic, thegame_renderer.jai:441], [@samueldeboni/microui-jai, examples/example.jai:168]
+// Sources: [@awayofmusic/awayofmusic, thegame_renderer.jai:441], [@samueldeboni/microui-jai, examples/example.jai:168], [@jakenicolaides/jelly, modules/jelly.jai:170]
 clear_scissor :: () {
     immediate_flush();
     GL.gl.glDisable(GL.GL_SCISSOR_TEST);
 }
 
 // Throws away the corners waiting in the batch without drawing them.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:35:53], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:10:11], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 0:45:46]
 immediate_reset :: () {
     immediate_state.num_vertices = 0;
 }
@@ -437,7 +449,7 @@ set_shader_for_color :: (enable_blend := false) {
 }
 
 // Draws the following triangles with the text shader, which colours glyph coverage from the texture.
-// Sources: [@jdiaz97/bombjai, src/gfx/render.jai:307], [@yasinkaraaslan/6502-jai, examples/01_loading_a_binary/main.jai:140], [@awayofmusic/awayofmusic, thegame_renderer.jai:430]
+// Sources: [@awayofmusic/awayofmusic, thegame_renderer.jai:430], [@jdiaz97/bombjai, src/gfx/render.jai:307], [@yasinkaraaslan/6502-jai, examples/01_loading_a_binary/main.jai:140]
 set_shader_for_text :: () {
     ensure_renderer();
     immediate_set_shader(*shader_text);
@@ -463,6 +475,7 @@ set_shader_for_images :: (texture: *Texture) {
 }
 
 // Binds `texture` to texture unit 0 and points the shader's `diffuse_texture` at it.
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:35:39], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:24], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:08:03]
 backend_set_texture :: (shader: *Shader, texture: *Texture) {
     GL.gl.glActiveTexture(GL.GL_TEXTURE0);
     GL.gl.glBindTexture(GL.GL_TEXTURE_2D, texture.gl_handle);
@@ -471,6 +484,7 @@ backend_set_texture :: (shader: *Shader, texture: *Texture) {
 
 // Draws the first `num_vertices` queued corners as triangles with the current shader, which defaults to
 // the colour shader.
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:47]
 backend_draw_immediate_vertices :: (num_vertices: int) {
     ensure_renderer();
     if !immediate_state.current_shader immediate_state.current_shader = *shader_color;

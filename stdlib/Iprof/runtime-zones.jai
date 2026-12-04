@@ -1,4 +1,5 @@
 // The deepest nesting of zones that is tracked.
+// Sources: [@jblow-2016-03-04-demo-code-modification, 1:19:35]
 MAX_DEPTH :: 100;
 // The most entries the zone hash table grows to.
 MAX_HASH_SIZE :: 65536;
@@ -8,8 +9,10 @@ INIT_HASH_SIZE :: 256;
 MAX_PROFILING_ZONES_FOR_MANUAL_MODE :: 2048;
 
 // The zones of the program in manual mode, where there is a fixed number of them.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:57:49], [@jblow-stream-2021-11-21-changing-laws-universe, 1:01:57], [@jblow-stream-cutting-down-trees, 0:27:38]
 #if MANUAL_MODE zones: [MAX_PROFILING_ZONES_FOR_MANUAL_MODE] Zone;
 // The zones of the program when they are instrumented by the plugin.
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:57:49], [@jblow-stream-2021-11-21-changing-laws-universe, 1:01:57], [@jblow-stream-cutting-down-trees, 0:27:38]
 else zones: [] Zone;
 // The profiling data of each zone, by zone index.
 caches: [] *Zone_Profiling_Data;
@@ -20,6 +23,7 @@ dummy2: Zone_Profiling_Data;
 // The profiling data of the zone that is running now.
 stack: *Zone_Profiling_Data;
 // A hash table from a zone to its profiling data.
+// Sources: [@jblow-2016-03-04-demo-code-modification, 1:19:35]
 zone_hash: [..] *Zone_Profiling_Data;
 // How many entries `zone_hash` holds.
 zone_hash_count: s64 = 0;
