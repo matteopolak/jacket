@@ -32,7 +32,7 @@ How a candidate is chosen:
 - Among equal candidates, fixed arity beats variadic, and an inner scope beats an outer one.
 - A procedure that the calling module declares itself beats an imported one that fits equally well. The exception is a `using` at or around the call that brings the import in, because that `using` is nearer.
 - Two imported modules that each declare a procedure fitting a call equally well make the call ambiguous, in whatever order they are imported. A procedure both reach through a re-export or an alias is one candidate.
-- In the program's own files the pair is rejected, so the declaration is an error: `declaration-hides-import` (see [unsupported constructs](rejected-constructs.md)).
+- In the program's own files the pair is accepted: the program's own procedure is the one a call that fits both uses.
 - An overloaded name used as a value, as in `v := over;`, is ``error: ambiguous overloaded procedure used as a value``. When a type is wanted, it is ``N overloads fit procedure type ..`` (`ambiguous-procedure-value`, in modules too) {#proc.14}. A target type that only one overload fits picks it.
 
 ## Parameters
