@@ -14,7 +14,16 @@
 // [init_from_file] or [load_table_of_contents_only], the bytes in `package.data`. Bytes passed to
 // [init_from_memory] stay the caller's. The entries, names and payload views dangle afterwards;
 // the package is empty.
-free_package :: Impl.free_package;
+free_package :: (package: *Load_Package) {
+    HT.deinit(*package.lookup);
+    B.array_free(package.entries);
+
+    if package.owns_data B.free(package.data.data);
+
+    package.* = .{};
+}
 
 #scope_file
-Impl :: #import "internal/simple-package";
+#import "Simple_Package";
+B :: #import "Basic";
+HT :: #import "Hash_Table";
