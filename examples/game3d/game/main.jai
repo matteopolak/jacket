@@ -5,7 +5,7 @@
 //   Soa, Linear, SIMD    the entity data and its transforms
 //   Thread, Atomics      a job system that updates entities in parallel
 //   Iprof                a profile of the frame phases
-//   Extensions/Assets, Extensions/Image, Extensions/Args, Input, Window_Creation, PCG, Basic
+//   Extensions/Image, Extensions/Args, Input, Window_Creation, PCG, Basic
 //
 //     jaic examples/game3d/game/main.jai -exe game3d
 //     ./game3d                  # fly around the scene
@@ -24,7 +24,6 @@
 #import "Input";
 #import "Window_Type";
 #import "Window_Creation";
-#import "Extensions/Assets";
 #import "Extensions/WebGPU";
 #import "Extensions/Image";
 #import "meshoptimizer";
