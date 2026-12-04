@@ -72,6 +72,7 @@ Constant addresses, values returned from macros, and pointers to returned proced
 Fuzzing and parser fixes.
 
 - Doc comments end with a `Sources:` line naming public code that uses the declaration, listed in `docs/sources`.
+- `Linux` no longer redeclares what `POSIX` binds (`epoll_*`, `inotify_*`, `EPOLL*`, `IN_*`, `RWF_*`), so a program importing both can call `epoll_create1`.
 - A program importing `Socket` and `POSIX` sees one `sockaddr`, `sockaddr_in` and `in_addr` on Linux, macOS and Android.
 - Every stdlib module is fuzzed nightly unless `tools/fuzz/targets.json` skips it, and stored cases replay in CI.
 - Hooks fuzz Json, Csv, Http, WebSocket, Tls certificates, Archive, Regex and Gltf with round trips and reader comparisons.

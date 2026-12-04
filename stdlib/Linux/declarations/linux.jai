@@ -9,48 +9,20 @@
 libc :: #library,system "c"; @native(external)
 #scope_export
 
-using __kernel_rwf_t :: enum_flags s32 {
-    RWF_HIPRI :: 0x00000001;
-    RWF_DSYNC :: 0x00000002;
-    RWF_SYNC :: 0x00000004;
-    RWF_NOWAIT :: 0x00000008;
-    RWF_APPEND :: 0x00000010;
-    RWF_SUPPORTED :: RWF_HIPRI | RWF_DSYNC | RWF_SYNC | RWF_NOWAIT | RWF_APPEND;
+// The flags of a read or write; POSIX declares the same bits as `RWF_` constants.
+__kernel_rwf_t :: enum_flags s32 {
+    HIPRI :: 0x00000001;
+    DSYNC :: 0x00000002;
+    SYNC :: 0x00000004;
+    NOWAIT :: 0x00000008;
+    APPEND :: 0x00000010;
+    SUPPORTED :: HIPRI | DSYNC | SYNC | NOWAIT | APPEND;
 }
 
 Epoll_Ctl :: enum s32 {
     ADD :: 1;
     DEL :: 2;
     MOD :: 3;
-}
-
-epoll_data :: union {
-    ptr: *void;
-    fd: s32;
-    _u32: u32;
-    _u64: u64;
-}
-
-#if CPU == .X64 {
-    epoll_event :: struct {
-        events: u32;
-        data: epoll_data #align 4;
-    }
-}
-
-#if CPU == .ARM64 {
-    epoll_event :: struct {
-        events: u32;
-        data: epoll_data;
-    }
-}
-
-inotify_event :: struct {
-    wd: s32;
-    mask: u32;
-    cookie: u32;
-    len: u32;
-    name: [0] u8;
 }
 
 input_absinfo :: struct {
@@ -455,23 +427,6 @@ statx_timestamp_t :: struct {
     __reserved: s32;
 }
 
-sys_info :: struct {
-    uptime: s64;
-    loads: [3] u64;
-    totalram: u64;
-    freeram: u64;
-    sharedram: u64;
-    bufferram: u64;
-    totalswap: u64;
-    freeswap: u64;
-    procs: u16;
-    pad: u16;
-    totalhigh: u64;
-    freehigh: u64;
-    mem_unit: u32;
-    _f: [20 - 2 * size_of(u64) - size_of(u32)] s8;
-}
-
 ABS_HAT0X :: 0x10;
 
 ABS_HAT0Y :: 0x11;
@@ -493,12 +448,6 @@ ABS_MAX :: 0x3f;
 BTN_JOYSTICK :: 0x120;
 
 BTN_MISC :: 0x100;
-
-EPOLL_CTL_ADD :: cast(s32) Epoll_Ctl.ADD;
-
-EPOLL_CTL_DEL :: cast(s32) Epoll_Ctl.DEL;
-
-EPOLL_CTL_MOD :: cast(s32) Epoll_Ctl.MOD;
 
 EV_ABS :: 0x03;
 
@@ -528,97 +477,11 @@ EV_SW :: 0x05;
 
 EV_SYN :: 0x00;
 
-IN_ACCESS :: 0x00000001;
-
-IN_ALL_EVENTS :: (IN_ACCESS | IN_MODIFY | IN_ATTRIB | IN_CLOSE_WRITE | IN_CLOSE_NOWRITE | IN_OPEN | IN_MOVED_FROM | IN_MOVED_TO | IN_CREATE | IN_DELETE | IN_DELETE_SELF | IN_MOVE_SELF);
-
-IN_ATTRIB :: 0x00000004;
-
-IN_CLOEXEC :: 0x80000;
-
-IN_CLOSE :: (IN_CLOSE_WRITE | IN_CLOSE_NOWRITE);
-
-IN_CLOSE_NOWRITE :: 0x00000010;
-
-IN_CLOSE_WRITE :: 0x00000008;
-
-IN_CREATE :: 0x00000100;
-
-IN_DELETE :: 0x00000200;
-
-IN_DELETE_SELF :: 0x00000400;
-
-IN_DONT_FOLLOW :: 0x02000000;
-
-IN_EXCL_UNLINK :: 0x04000000;
-
-IN_IGNORED :: 0x00008000;
-
-IN_ISDIR :: 0x40000000;
-
-IN_MASK_ADD :: 0x20000000;
-
-IN_MODIFY :: 0x00000002;
-
-IN_MOVE :: (IN_MOVED_FROM | IN_MOVED_TO);
-
-IN_MOVE_SELF :: 0x00000800;
-
-IN_MOVED_FROM :: 0x00000040;
-
-IN_MOVED_TO :: 0x00000080;
-
-IN_NONBLOCK :: 0x00800;
-
-IN_ONESHOT :: 0x80000000;
-
-IN_ONLYDIR :: 0x01000000;
-
-IN_OPEN :: 0x00000020;
-
-IN_Q_OVERFLOW :: 0x00004000;
-
-IN_UNMOUNT :: 0x00002000;
-
 KERN_SUCCESS :: 0;
 
 KEY_MAX :: 0x2ff;
 
-EPOLLIN: u32 : 0x1;
-
-EPOLLPRI: u32 : 0x2;
-
-EPOLLOUT: u32 : 0x4;
-
-EPOLLERR: u32 : 0x8;
-
-EPOLLHUP: u32 : 0x10;
-
-EPOLLNVAL: u32 : 0x20;
-
-EPOLLRDNORM: u32 : 0x40;
-
-EPOLLRDBAND: u32 : 0x80;
-
-EPOLLWRNORM: u32 : 0x100;
-
-EPOLLWRBAND: u32 : 0x200;
-
-EPOLLMSG: u32 : 0x400;
-
-EPOLLRDHUP: u32 : 0x2000;
-
 EPOLL_URING_WAKE: u32 : 0x8000000;
-
-EPOLLEXCLUSIVE: u32 : 0x10000000;
-
-EPOLLWAKEUP: u32 : 0x20000000;
-
-EPOLLONESHOT: u32 : 0x40000000;
-
-EPOLLET: u32 : 0x80000000;
-
-EPOLL_CLOEXEC: s32 : 0x80000;
 
 IORING_OFF_SQ_RING: s64;
 
@@ -630,25 +493,9 @@ IORING_FILE_INDEX_ALLOC: u32;
 
 IORING_REGISTER_FILES_SKIP: s32;
 
-epoll_create :: (size: s32) -> s32 #foreign libc;
-
-epoll_create1 :: (flags: s32) -> s32 #foreign libc;
-
 epoll_ctl :: (epfd: s32, op: Epoll_Ctl, fd: s32, event: *epoll_event) -> s32 #foreign libc;
 
-epoll_ctl :: (epfd: s32, op: s32, fd: s32, event: *epoll_event) -> s32 #foreign libc #deprecated "Pass an Epoll_Ctl operation instead of an s32.";
-
-epoll_pwait :: (epfd: s32, events: *epoll_event, maxevents: s32, timeout: s32, sigmask: *sigset_t) -> s32 #foreign libc;
-
-epoll_wait :: (epfd: s32, events: *epoll_event, maxevents: s32, timeout: s32) -> s32 #foreign libc;
-
-inotify_add_watch :: (fd: s32, pathname: *u8, mask: u32) -> s32 #foreign libc;
-
-inotify_init :: (flags: s32 = 0) -> s32 #foreign libc "inotify_init1";
-
-inotify_rm_watch :: (fd: s32, wd: s32) -> s32 #foreign libc;
-
-sysinfo :: (info: *sys_info) -> s32 #foreign libc;
+inotify_init :: (flags: s32) -> s32 #foreign libc "inotify_init1";
 
 io_uring_enter :: inline (fd: s32, to_submit: u32, min_complete: u32, flags: u32) -> s32 {
     return cast(s32) syscall(426, fd, to_submit, min_complete, flags, null, 8);
