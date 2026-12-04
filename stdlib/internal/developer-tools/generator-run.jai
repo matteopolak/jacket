@@ -1,5 +1,6 @@
 #scope_module
 #load "generator-native-type-policy.jai";
+#load "generator-macro-groups.jai";
 #import "Basic";
 GR_String :: #import "String";
 GR_File :: #import "File";
@@ -193,6 +194,10 @@ gr_prepare_enum_names :: (declaration: *Declaration, _parent: *Declaration, _dat
     if declaration.kind == .ENUM {
         enumeration := cast(*Enum) declaration;
 
+        options := gm_active_options();
+
+        if options && options.bit_enums_are_flags gr_infer_flag_enum(enumeration);
+
         // A value drops the enum's own name, then the prefix the values share.
         for value: enumeration.enumerates {
             if !value || (value.decl_flags & .OMIT_FROM_OUTPUT) != 0 continue;
@@ -255,6 +260,10 @@ gr_macro_group :: (declaration: *Declaration, options: *Generate_Bindings_Option
 }
 
 gr_macros :: (generator: *Generator, owner: *GM_Sessions.Session, options: *Generate_Bindings_Options) {
+    groups := gr_infer_macro_groups(generator, options);
+
+    defer gr_free_macro_groups(groups);
+
     retained := 0;
     count := generator.global_scope.members.count;
 
@@ -278,10 +287,23 @@ gr_macros :: (generator: *Generator, owner: *GM_Sessions.Session, options: *Gene
                 }
 
                 group := gr_macro_group(declaration, options);
+                inferred := ifx group.count == 0 then gr_group_of_macro(groups, declaration) else null;
+
+                if inferred {
+                    group = inferred.prefix;
+                    group.count -= 1;
+                }
+
                 if group {
                     enumeration, is_new := find_or_create_enum_for_macro(group, declaration);
                     if enumeration {
                         if is_new enumeration.output_name = GM_Sessions.copy_text(owner, avoid_reserved_names(stripped_name(enumeration.name)));
+
+                        if inferred && is_new {
+                            if gr_group_is_flags(inferred) enumeration.flags |= .IS_ENUM_FLAGS;
+                            enumeration.type = ifx gr_group_has_negative(inferred) then generator.type_def_s32 else generator.type_def_u32;
+                        }
+
                         if options.alias_original_enum_names enumeration.flags |= .ALIAS_ORIGINAL_NAMES;
 
                         member := GM_Sessions.new_owned(owner, Declaration);
@@ -295,8 +317,12 @@ gr_macros :: (generator: *Generator, owner: *GM_Sessions.Session, options: *Gene
                         member.parent = cast(*Declaration) enumeration;
                         member.output_name = GM_Sessions.copy_text(owner, get_enum_value_name(enumeration, declaration.name));
                         GM_Sessions.append_owned(owner, *enumeration.enumerates, member);
-                        GM_Table.table_add(*generator.macros_converted_to_enum_values, declaration.name, enumeration);
-                        keep = false;
+
+                        // A macro of an inferred group stays a constant under its C name beside the enum, and other macros keep naming that constant.
+                        if !inferred {
+                            GM_Table.table_add(*generator.macros_converted_to_enum_values, declaration.name, enumeration);
+                            keep = false;
+                        }
                     }
                 }
             }

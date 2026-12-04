@@ -41,6 +41,14 @@ Generate_Bindings_Options :: struct #type_info_none {
     strip_enum_value_prefixes: [..][2] string;
     typedef_prefixes_to_unwrap: [..] string;
     macro_prefixes_to_unwrap: [..] string;
+    // Headers whose path holds one of these have their related integer macros written as enums as well. Macros are
+    // related when their names share the part up to the first `_` (`AI_PASSIVE`, `AI_CANONNAME`) and at least three
+    // of them have known values. The group is an `enum_flags` when its values are bits to combine, and an `enum`
+    // otherwise; each macro also stays a constant under its C name.
+    infer_macro_enums: [..] string;
+    // Writes a C enum as an `enum_flags` when its values are bits to combine: at least three single bits and no value
+    // that is not a combination of them.
+    bit_enums_are_flags := false;
     move_struct_functions_to_global_scope := false;
     omit_global_declarations := false;
     strip_flags := Strip_Flags.FUNCTIONS_WITH_VALIST | .SYMBOLS_WITH_UNKNOWN_FOREIGN_LIBS;

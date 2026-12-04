@@ -1,0 +1,332 @@
+#scope_module
+
+// Related integer macros, found without any list of names. The macros of the headers that `infer_macro_enums`
+// names are grouped by the part of the name up to and including its first `_`: `AI_PASSIVE` and `AI_CANONNAME`
+// belong to `AI_`. A group of at least three macros whose values are all known is written as an enum, and as an
+// `enum_flags` when at least three of its values are single bits and the rest are zero or combinations of bits.
+Inferred_Macro_Group :: struct {
+    prefix: string;
+    members: [..] *Declaration;
+    values: [..] s64;
+}
+
+// The group of each grouped macro, by macro name. The collection is the caller's to free.
+gr_infer_macro_groups :: (generator: *Generator, options: *Generate_Bindings_Options) -> [..] Inferred_Macro_Group {
+    groups: [..] Inferred_Macro_Group;
+    if !options.infer_macro_enums.count return groups;
+
+    known: GR_Table.Table(string, *Declaration);
+
+    defer GR_Table.deinit(*known);
+
+    for declaration: generator.global_scope.members {
+        if declaration.kind != .MACRO_DEFINITION continue;
+        if declaration.macro_value_result == .NEEDS_CHECKING check_macro_value(declaration);
+        if declaration.macro_value_result == .KEEP GR_Table.table_set(*known, declaration.name, declaration);
+    }
+
+    for declaration: generator.global_scope.members {
+        if declaration.kind != .MACRO_DEFINITION || declaration.macro_value_result != .KEEP continue;
+        if !gr_macro_from_listed_header(declaration, options) continue;
+
+        prefix := gr_macro_prefix(declaration.name);
+        if !prefix.count continue;
+
+        value, ok := gr_macro_integer(declaration, *known, 0);
+        if !ok continue;
+
+        group: *Inferred_Macro_Group;
+        for *candidate: groups if candidate.prefix == prefix group = candidate;
+
+        if !group {
+            group = array_add(*groups);
+            group.prefix = prefix;
+        }
+
+        array_add(*group.members, declaration);
+        array_add(*group.values, value);
+    }
+
+    kept := 0;
+
+    for group: groups {
+        if group.members.count >= 3 {
+            groups[kept] = group;
+            kept += 1;
+        } else {
+            array_free(group.members);
+            array_free(group.values);
+        }
+    }
+
+    groups.count = kept;
+
+    return groups;
+}
+
+gr_free_macro_groups :: (groups: [..] Inferred_Macro_Group) {
+    for group: groups {
+        array_free(group.members);
+        array_free(group.values);
+    }
+
+    array_free(groups);
+}
+
+gr_macro_from_listed_header :: (declaration: *Declaration, options: *Generate_Bindings_Options) -> bool {
+    if !declaration.location.file return false;
+
+    location := to_string(declaration.location);
+
+    for options.infer_macro_enums if GR_String.contains(location, it) return true;
+
+    return false;
+}
+
+// The name up to and including its first `_`, or an empty string for a name that has no such prefix: a leading
+// `_` marks a name the header keeps for itself.
+gr_macro_prefix :: (name: string) -> string {
+    if name.count < 4 || name[0] == #char "_" return "";
+
+    for 1..name.count - 2 if name[it] == #char "_" return GR_String.slice(name, 0, it + 1);
+
+    return "";
+}
+
+// Whether `value` has a single bit set.
+gr_single_bit :: (value: s64) -> bool {
+    return value > 0 && (value & (value - 1)) == 0;
+}
+
+// Whether the values of `group` are the bits of a flags type: at least three single bits, every other value zero or
+// a combination of those bits, and at most a quarter as many combinations as single bits (a sequence such as
+// 1, 2, 3, 4, 5 has many combinations and is not flags).
+gr_group_is_flags :: (group: *Inferred_Macro_Group) -> bool {
+    bits: s64;
+    single := 0;
+    combined := 0;
+
+    for value: group.values if gr_single_bit(value) {
+        if !(bits & value) single += 1;
+        bits |= value;
+    }
+
+    if single < 3 return false;
+
+    for value: group.values {
+        if value < 0 || value & ~bits return false;
+        if value && !gr_single_bit(value) combined += 1;
+    }
+
+    return combined * 4 <= single;
+}
+
+// Marks the C enum `enumeration` as flags when its values, all integer literals, are bits to combine.
+gr_infer_flag_enum :: (enumeration: *Enum) {
+    if enumeration.flags & .IS_ENUM_FLAGS || enumeration.enumerates.count < 3 return;
+
+    group: Inferred_Macro_Group;
+
+    defer array_free(group.values);
+
+    for value: enumeration.enumerates {
+        if !value || !value.expression || value.expression.kind != .LITERAL return;
+
+        literal := cast(*Literal) value.expression;
+
+        if literal.literal_kind == .INTEGER array_add(*group.values, literal.int_value);
+        else if literal.literal_kind == .UNSIGNED_INTEGER array_add(*group.values, cast(s64) literal.uint_value);
+        else return;
+    }
+
+    if gr_group_is_flags(*group) enumeration.flags |= .IS_ENUM_FLAGS;
+}
+
+// Whether the values of `group` fit the integer type an enum of it is written with.
+gr_group_is_enum :: (group: *Inferred_Macro_Group) -> bool {
+    for value: group.values if value < -0x80000000 || value > 0xffffffff return false;
+
+    return true;
+}
+
+gr_group_has_negative :: (group: *Inferred_Macro_Group) -> bool {
+    for value: group.values if value < 0 return true;
+
+    return false;
+}
+
+// The group that `declaration` belongs to as an enum, and whether the enum is flags; null when it belongs to none.
+gr_group_of_macro :: (groups: [..] Inferred_Macro_Group, declaration: *Declaration) -> *Inferred_Macro_Group {
+    for *group: groups {
+        if !gr_group_is_enum(group) continue;
+        if array_find(group.members, declaration) return group;
+    }
+
+    return null;
+}
+
+// The value of the macro `declaration` when it is an integer made of literals, `<<`, `|`, `+`, `-`, `~` and
+// parentheses and the names of other such macros.
+gr_macro_integer :: (declaration: *Declaration, known: *GR_Table.Table(string, *Declaration), depth: int) -> s64, bool {
+    if depth > 16 || !declaration.expression || declaration.expression.kind != .LITERAL return 0, false;
+
+    literal := cast(*Literal) declaration.expression;
+    text := raw_string_from_macro_tokens(literal.macro_value);
+
+    defer free(text);
+    if !text.count return 0, false;
+
+    parser := Integer_Parser.{ text = text, known = known, depth = depth };
+    value, ok := gr_parse_or(*parser);
+
+    if !ok return 0, false;
+
+    gr_skip_spaces(*parser);
+
+    return value, parser.at == parser.text.count;
+}
+
+Integer_Parser :: struct {
+    text: string;
+    at: s64;
+    known: *GR_Table.Table(string, *Declaration);
+    depth: int;
+}
+
+gr_skip_spaces :: (parser: *Integer_Parser) {
+    while parser.at < parser.text.count && parser.text[parser.at] == #char " " parser.at += 1;
+}
+
+gr_peek :: (parser: *Integer_Parser, symbol: string) -> bool {
+    gr_skip_spaces(parser);
+    if parser.at + symbol.count > parser.text.count return false;
+
+    return GR_String.slice(parser.text, parser.at, symbol.count) == symbol;
+}
+
+gr_parse_or :: (parser: *Integer_Parser) -> s64, bool {
+    value, ok := gr_parse_sum(parser);
+    if !ok return 0, false;
+
+    while gr_peek(parser, "|") && !gr_peek(parser, "||") {
+        parser.at += 1;
+
+        other, other_ok := gr_parse_sum(parser);
+        if !other_ok return 0, false;
+
+        value |= other;
+    }
+
+    return value, true;
+}
+
+gr_parse_sum :: (parser: *Integer_Parser) -> s64, bool {
+    value, ok := gr_parse_shift(parser);
+    if !ok return 0, false;
+
+    while gr_peek(parser, "+") || gr_peek(parser, "-") {
+        minus := parser.text[parser.at] == #char "-";
+
+        parser.at += 1;
+
+        other, other_ok := gr_parse_shift(parser);
+        if !other_ok return 0, false;
+
+        value = ifx minus then value - other else value + other;
+    }
+
+    return value, true;
+}
+
+gr_parse_shift :: (parser: *Integer_Parser) -> s64, bool {
+    value, ok := gr_parse_unary(parser);
+    if !ok return 0, false;
+
+    while gr_peek(parser, "<<") {
+        parser.at += 2;
+
+        amount, amount_ok := gr_parse_unary(parser);
+        if !amount_ok || amount < 0 || amount > 62 return 0, false;
+
+        value <<= amount;
+    }
+
+    return value, true;
+}
+
+gr_parse_unary :: (parser: *Integer_Parser) -> s64, bool {
+    if gr_peek(parser, "~") {
+        parser.at += 1;
+
+        value, ok := gr_parse_unary(parser);
+        return ~value, ok;
+    }
+
+    if gr_peek(parser, "-") {
+        parser.at += 1;
+
+        value, ok := gr_parse_unary(parser);
+        return -value, ok;
+    }
+
+    if gr_peek(parser, "(") {
+        parser.at += 1;
+
+        value, ok := gr_parse_or(parser);
+        if !ok || !gr_peek(parser, ")") return 0, false;
+
+        parser.at += 1;
+
+        return value, true;
+    }
+
+    gr_skip_spaces(parser);
+
+    start := parser.at;
+
+    while parser.at < parser.text.count && (is_alnum(parser.text[parser.at]) || parser.text[parser.at] == #char "_") parser.at += 1;
+
+    word := GR_String.slice(parser.text, start, parser.at - start);
+    if !word.count return 0, false;
+
+    if word[0] >= #char "0" && word[0] <= #char "9" return gr_integer_literal(word);
+
+    found, other := GR_Table.table_find(parser.known, word);
+    if !found return 0, false;
+
+    return gr_macro_integer(other, parser.known, parser.depth + 1);
+}
+
+// A C integer literal: decimal, hexadecimal or octal, with the `u` and `l` suffixes.
+gr_integer_literal :: (word: string) -> s64, bool {
+    digits := word;
+
+    while digits.count > 1 && (digits[digits.count - 1] == #char "u" || digits[digits.count - 1] == #char "U" || digits[digits.count - 1] == #char "l" || digits[digits.count - 1] == #char "L") digits.count -= 1;
+
+    base := 10;
+
+    if digits.count > 2 && digits[0] == #char "0" && (digits[1] == #char "x" || digits[1] == #char "X") {
+        base = 16;
+        digits = GR_String.slice(digits, 2, digits.count - 2);
+    } else if digits.count > 1 && digits[0] == #char "0" {
+        base = 8;
+        digits = GR_String.slice(digits, 1, digits.count - 1);
+    }
+
+    value: s64;
+
+    for digits {
+        digit: s64;
+
+        if it >= #char "0" && it <= #char "9" digit = it - #char "0";
+        else if it >= #char "a" && it <= #char "f" digit = it - #char "a" + 10;
+        else if it >= #char "A" && it <= #char "F" digit = it - #char "A" + 10;
+        else return 0, false;
+
+        if digit >= base return 0, false;
+
+        value = value * base + digit;
+    }
+
+    return value, true;
+}

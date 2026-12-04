@@ -40,8 +40,12 @@ Module :: struct {
     omit: [] string;
     // Names to leave out by prefix.
     omit_prefixes: [] string;
-    // Functions and macros from a header whose path holds one of these are left out, for headers that another module owns.
+    // Functions from a header whose path holds one of these are left out, for headers that another module owns.
     omit_paths: [] string;
+    // Headers whose related integer macros are also written as enums (`Bindings_Generator`'s `infer_macro_enums`).
+    infer_macro_enums: [] string;
+    // C enums whose values are bits to combine are written as `enum_flags`.
+    bit_enums_are_flags: bool;
     // The headers are in the macOS SDK, which the `sdk` pin names.
     host_sdk: bool;
     // Headers whose path holds one of these are bound although they are system headers, as the umbrella header's own.
@@ -236,8 +240,10 @@ MODULES :: Module.[
     .{
         name = "POSIX_macos",
         host_sdk = true,
+        bit_enums_are_flags = true,
         omit_bitfield_helpers = true,
         omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h"],
+        infer_macro_enums = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h"],
         renames = .[.["stat", "stat_t"], .["sigaction", "sigaction_t"], .["wait", "wait_t"], .["__stdinp", "stdin"], .["__stdoutp", "stdout"], .["__stderrp", "stderr"]],
         omit = .["pipe", "msghdr", "cmsghdr", "kevent64", "kevent64_s", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit"],
         bound_paths = .["/usr/include/"],
@@ -248,8 +254,10 @@ MODULES :: Module.[
     .{
         name = "POSIX_linux",
         host_sdk = true,
+        bit_enums_are_flags = true,
         omit_bitfield_helpers = true,
         omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
+        infer_macro_enums = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
         renames = .[.["stat", "stat_t"], .["sigaction", "sigaction_t"]],
         omit_functions = .["stat", "lstat", "fstat", "pipe", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit"],
         omit = .["msghdr", "cmsghdr", "mmsghdr"],
@@ -263,8 +271,10 @@ MODULES :: Module.[
     .{
         name = "POSIX_android",
         host_sdk = true,
+        bit_enums_are_flags = true,
         omit_bitfield_helpers = true,
         omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
+        infer_macro_enums = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
         renames = .[.["stat", "stat_t"], .["sigaction", "sigaction_t"]],
         omit_functions = .["pipe", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit", "acos", "asin", "atan", "atan2", "ceil", "cos", "exp", "floor", "isinf", "isnan", "ldexp", "pow", "sin", "sqrt", "tan"],
         bound_paths = .["/usr/include/"],
@@ -432,6 +442,9 @@ main :: () {
     }
 
     for module.bound_paths array_add(*options.path_fragments_to_treat_as_non_system_paths, it);
+    for module.infer_macro_enums array_add(*options.infer_macro_enums, it);
+
+    options.bit_enums_are_flags = module.bit_enums_are_flags;
     for module.enum_prefixes array_add(*options.strip_enum_value_prefixes, it);
     for module.unwrap array_add(*options.typedef_prefixes_to_unwrap, it);
     for module.includes array_add(*options.include_paths, pinned_path(it));
@@ -555,10 +568,10 @@ omitted_by_prefix :: (module: *Module, name: string) -> bool {
     return false;
 }
 
-// Whether the module leaves `decl` out because the header it is from belongs to another module.
+// Whether the module leaves the function `decl` out because the header it is from belongs to another module.
 omitted_by_path :: (module: *Module, decl: *B.Declaration) -> bool {
     if !module.omit_paths.count || !decl.location.file return false;
-    if decl.kind != .FUNCTION && decl.kind != .MACRO_DEFINITION return false;
+    if decl.kind != .FUNCTION return false;
 
     location := B.to_string(decl.location);
 
