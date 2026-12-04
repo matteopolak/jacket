@@ -350,6 +350,8 @@ Build_Options :: struct {
 
     // A pointer-sized number a metaprogram can keep with its options; the compiler does not read it.
     user_data_u64: u64;
+    // Text a metaprogram can keep with its options; the compiler does not read it.
+    user_data_string: string;
     // Bytes for the machine settings of the target CPU. See `Machine_Options_X86` in the Machine module.
     machine_options: [MACHINE_OPTIONS_SIZE] u8;
 
@@ -372,7 +374,7 @@ Build_Options :: struct {
     additional_linker_arguments: [] string;
     use_custom_link_command := false;
     disable_redzone := false;
-    enable_frame_pointers := false;
+    enable_frame_pointers := true;
 
     backend: Backend = .LLVM;
     llvm_options: LLVM_Options;
@@ -459,8 +461,8 @@ Build_Options :: struct {
 // Settings of the LLVM backend, found at `Build_Options.llvm_options`.
 // Sources: [@code-176, examples/30/30.10_generate_llvm_bitcode.jai:14], [@code-126, first.jai:31], [@code-95, module.jai:20]
 LLVM_Options :: struct {
-    bitcode_optimization_setting: Llvm_Bitcode_Optimization_Setting = .O0;
-    machine_code_optimization_setting: Llvm_Machine_Code_Optimization_Setting = .NONE;
+    bitcode_optimization_setting: Llvm_Bitcode_Optimization_Setting;
+    machine_code_optimization_setting: Llvm_Machine_Code_Optimization_Setting;
 
     enable_tail_calls := false;
     enable_loop_unrolling := false;
