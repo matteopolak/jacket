@@ -31,8 +31,6 @@ Overflow_Page :: struct {
     size: s64;
 }
 
-// The alignment of the first byte after an [Overflow_Page] header.
-ALIGNED_OVERFLOW_PAGE_ALLOCATION :: 32;
 // The byte freed temporary storage is filled with by [set_temporary_storage_mark] when Basic's
 // `TEMP_ALLOCATOR_OVERWRITE_MEMORY` parameter is on, so a stale pointer reads garbage.
 SET_STORAGE_MARK_STAMP :: 0xda;

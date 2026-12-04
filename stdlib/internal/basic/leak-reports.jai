@@ -70,34 +70,6 @@ add_allocation_to_table :: (memory: *void, size: s64, allocator: Allocator, trac
     debug_record(allocator, memory, size, false, trace);
 }
 
-// Tells the memory debugger that the tracked `allocation` has been freed.
-do_free_bookkeeping :: (allocation: *Allocation) {
-    assert(allocation != null);
-    debug_release(allocation.owner, allocation.memory, allocation.heap, allocation.block);
-}
-
-// Counts `size` allocated bytes for `a` in the memory visualizer's current frame.
-add_allocation_this_frame :: (a: *Allocation, size: s64) {
-    assert(a != null && size >= 0);
-    debug_acquire();
-    a.frame_allocations += 1;
-    a.frame_bytes += size;
-    frame_allocations += 1;
-    frame_allocated_bytes += cast(u64) size;
-    #if MEMORY_DEBUGGER visualization_note_locked(a, false, size);
-    debug_unlock();
-}
-
-// Counts `size` freed bytes for `a` in the memory visualizer's current frame.
-add_free_this_frame :: (a: *Allocation, size: s64) {
-    assert(a != null && size >= 0);
-    debug_acquire();
-    frame_frees += 1;
-    frame_freed_bytes += cast(u64) size;
-    #if MEMORY_DEBUGGER visualization_note_locked(a, true, size);
-    debug_unlock();
-}
-
 // Finds the live allocations nothing reachable points to and groups them by where they were made.
 //
 // Allocations made before [allocations_before_this_call_will_not_be_considered_leaks] or marked
