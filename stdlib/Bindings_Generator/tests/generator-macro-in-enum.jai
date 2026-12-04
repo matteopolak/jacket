@@ -28,4 +28,9 @@ main :: () {
     first := find_index_from_left(text, "\nCLK_A ::");
 
     assert(find_index_from_right(text, "\nCLK_A ::") == first, "the macro is written once");
+
+    port := find_index_from_left(text, "\nPORT_KIND ::");
+
+    assert(port >= 0 && find_index_from_right(text, "\nPORT_KIND ::") == port, "a macro with an enum value's own name is written once");
+    assert(contains(text, "\nPORT_OTHER :: 4;"), "the other value is written");
 }

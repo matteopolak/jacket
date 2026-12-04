@@ -327,6 +327,9 @@ binding_enum_integers :: (builder: *String_Builder, enumeration: *Enum) -> bool 
         if value.decl_flags & .OMIT_FROM_OUTPUT || !value.output_name continue;
         if !looks_like_valid_identifier(value.output_name) return false;
 
+        // A macro of the same name, such as `#define MPO_PORT MPO_PORT`, already declares the constant.
+        if binding_macro_declares(value.output_name) continue;
+
         print_to_builder(builder, "% :: ", value.output_name);
 
         if value.expression.kind == .LITERAL {
@@ -349,6 +352,18 @@ binding_enum_integers :: (builder: *String_Builder, enumeration: *Enum) -> bool 
     }
 
     return !builder.failed;
+}
+
+// Returns whether a macro written at file scope has the output name `name`.
+binding_macro_declares :: (name: string) -> bool {
+    generator := gp_current_generator();
+    if !generator return false;
+
+    for member: generator.global_scope.members {
+        if member && member.kind == .MACRO_DEFINITION && !(member.decl_flags & .OMIT_FROM_OUTPUT) && member.output_name == name return true;
+    }
+
+    return false;
 }
 
 fail_type_emission :: (builder: *String_Builder, location := #caller_location) {
