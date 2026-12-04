@@ -1,8 +1,8 @@
 // How uneven a value is over time, from 0 (steady) to 1 (jumpy), as its spread relative to its mean.
 compute_heat :: (variance: float64, value: float64) -> float64 {
-    prior_runtime_guard := set_active(true);
+    prior_runtime_guard := Iprof_Context.set_active(true);
 
-    defer set_active(prior_runtime_guard);
+    defer Iprof_Context.set_active(prior_runtime_guard);
 
     NEGLIGIBLE_VALUE :: 0.000000001;
 
@@ -89,9 +89,9 @@ propagate_expanded :: (c: *Zone_Profiling_Data) {
 // ```
 // Sources: [@c4llv07e/jai_projects, graph.jai:367]
 create_report :: () -> *Report {
-    prior_runtime_guard := set_active(true);
+    prior_runtime_guard := Iprof_Context.set_active(true);
 
-    defer set_active(prior_runtime_guard);
+    defer Iprof_Context.set_active(prior_runtime_guard);
 
     Prof_init_highlevel();
     push_allocator(temporary_allocator);

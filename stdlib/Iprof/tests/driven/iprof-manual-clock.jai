@@ -21,7 +21,11 @@ reference_seconds :: () -> float64 {
         return cast(float64) ticks.QuadPart / cast(float64) frequency.QuadPart;
     } else {
         time: P.timespec;
-        assert(P.clock_gettime(.MONOTONIC, *time) == 0);
+
+        // macOS declares the clock ids as an enum; Linux declares them as integer constants.
+        #if OS == .MACOS assert(P.clock_gettime(.MONOTONIC, *time) == 0);
+        else assert(P.clock_gettime(P.CLOCK_MONOTONIC, *time) == 0);
+
         return cast(float64) time.tv_sec + cast(float64) time.tv_nsec / 1_000_000_000.0;
     }
 }

@@ -17,9 +17,9 @@
 // ```
 // Sources: [@c4llv07e/jai_projects, graph.jai:370]
 log_text_report :: (report: *Report, min_self_time := 0., min_hier_time := 0.) {
-    prior_runtime_guard := set_active(true);
+    prior_runtime_guard := Iprof_Context.set_active(true);
 
-    defer set_active(prior_runtime_guard);
+    defer Iprof_Context.set_active(prior_runtime_guard);
 
     assert(report != null);
     builder: String_Builder;
@@ -71,9 +71,9 @@ log_text_report :: (report: *Report, min_self_time := 0., min_hier_time := 0.) {
 // ```
 // Sources: [@jblow-stream-2023-07-21-quality-craftsmanship, 1:59:54]
 save_csv_report :: (report: *Report, filename: string) {
-    prior_runtime_guard := set_active(true);
+    prior_runtime_guard := Iprof_Context.set_active(true);
 
-    defer set_active(prior_runtime_guard);
+    defer Iprof_Context.set_active(prior_runtime_guard);
 
     assert(report != null);
     builder: String_Builder;

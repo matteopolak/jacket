@@ -14,9 +14,9 @@ SPEEDSTEP_DETECTION_RATIO: float64 = 0.08;
 // }
 // ```
 Prof_init_highlevel :: () {
-    prior_runtime_guard := set_active(true);
+    prior_runtime_guard := Iprof_Context.set_active(true);
 
-    defer set_active(prior_runtime_guard);
+    defer Iprof_Context.set_active(prior_runtime_guard);
 
     if profile_highlevel_ready return;
 
@@ -137,9 +137,9 @@ propagate_stack :: (c: *Zone_Profiling_Data) {
 // ```
 // Sources: [@c4llv07e/jai_projects, graph.jai:294]
 update :: (record_data: bool) {
-    prior_runtime_guard := set_active(true);
+    prior_runtime_guard := Iprof_Context.set_active(true);
 
-    defer set_active(prior_runtime_guard);
+    defer Iprof_Context.set_active(prior_runtime_guard);
 
     Prof_init_highlevel();
     now := profile_now();

@@ -53,7 +53,7 @@
 );
 
 #scope_module
-#load "context.jai";
+Iprof_Context :: #import "internal/iprof-context";
 #scope_export
 
 // How the module is imported. `METAPROGRAM` makes it a plugin that instruments your code; `CLIENT`
