@@ -42,6 +42,11 @@ class KeyTests(unittest.TestCase):
         self.assertEqual(keys["x:1180143117489410050"], "x-2019-10-04-1180143117489410050")
         self.assertEqual(keys["gist:179bc2b9de28ee75d60e698b0d6cc431/README.md"], "gist-readme-md-179bc2b9de")
 
+    def test_x_posts_of_any_author_share_the_x_form(self):
+        post = claim("x:2128815100828217607", "written", "x-posts", date="2026-12-04", title="A post about scopes")
+        keys = media.assign_keys({}, self.found(post))
+        self.assertEqual(keys["x:2128815100828217607"], "x-2026-12-04-2128815100828217607")
+
     def test_two_videos_with_one_form_get_different_keys(self):
         found = self.found(claim("AbC123", date="2019-01-01", title="Stream", author="Valigo"),
                            claim("xyZ789", date="2019-01-01", title="Stream", author="Valigo"))

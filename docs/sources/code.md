@@ -1016,6 +1016,12 @@ https://github.com/hfr4/jai_onefile_applications
 
 Commit: 49efb211ef1296d8731863aceeef79392ff40d4b
 
+## hgranthorner/jails
+
+https://github.com/hgranthorner/jails
+
+Commit: 9968fed5c737ce85edf5bc36a1f3899e6bf3b1f0
+
 ## historybeginsatsumer/jai-numerics
 
 https://github.com/historybeginsatsumer/jai-numerics
@@ -1321,6 +1327,12 @@ Commit: 60e610cb1a2c1825c582d72f6814c2159a23610b
 https://github.com/kevinw/peel
 
 Commit: 5cd3289e0e0ed487a449872ed384d1e93c942e16
+
+## kevinw/peel-c94c182cff8
+
+https://github.com/kevinw/peel
+
+Commit: c94c182cff8c36f127ec5371050f993b85e91075
 
 ## kevinw/sgpu
 
@@ -2042,6 +2054,12 @@ https://github.com/rezich/enumerated_array
 
 Commit: 73b309205691219eb85522982177964294bbd288
 
+## rezich/enumerated_array-a45ae6114f8
+
+https://github.com/rezich/enumerated_array
+
+Commit: a45ae6114f84a4fc1b7930d834c7acadcdfa56ae
+
 ## rluba/bureaucrat
 
 https://github.com/rluba/bureaucrat
@@ -2059,6 +2077,12 @@ Commit: 455607c129ee5c70497c054fc90b5cb81a24926e
 https://github.com/rluba/hyperserve
 
 Commit: 5286acf117917d1bf17f2be37b463bb84ffc9bfa
+
+## rluba/hyperserve-91ad7651cab
+
+https://github.com/rluba/hyperserve
+
+Commit: 91ad7651cabdc009a3b7aefb78cc79ca0db966d4
 
 ## rluba/jai-csv
 

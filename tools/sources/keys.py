@@ -25,6 +25,7 @@ POST_SITES = {
     "reddit-r-jai": "reddit",
     "hacker-news": "hn",
     "x-jblow": "x",
+    "x-posts": "x",
     "handmade-network": "handmade",
     "gists": "gist",
 }

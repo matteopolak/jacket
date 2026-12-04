@@ -1521,3 +1521,12 @@ https://x.com/Jonathan_Blow/status/2087703915341176917
 
 Date: 2026-08-13
 Author: Jonathan_Blow
+
+## x-2026-12-04-2128815100828217607
+
+valigo post on code scopes and macros
+
+https://x.com/valigo/status/2128815100828217607
+
+Date: 2026-12-04
+Author: valigo
