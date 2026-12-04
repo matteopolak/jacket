@@ -205,7 +205,7 @@ Type_Info_Struct_Member :: struct {
     offset_in_bytes: s64;
     flags: Flags;
     // Where a constant's value starts in the struct's `constant_storage`; -1 when it has none.
-    offset_into_constant_storage: s64;
+    offset_into_constant_storage: s64 = -1;
     notes: [] string;
 
     Flags :: enum_flags u32 {
