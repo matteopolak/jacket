@@ -32,6 +32,7 @@ fn options(root: &std::path::Path, path: PathBuf) -> Options {
         import_dirs: Vec::new(),
         add_sources: Vec::new(),
         limits: jaic::ide::lint_compile::CheckLimits::default(),
+        library: false,
         overlay: std::collections::BTreeMap::new(),
         stdlib: root.join("stdlib"),
         config: Config::default(),

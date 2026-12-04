@@ -74,6 +74,11 @@ pub struct Options {
     /// What bounds the compile-time code of each root: set by whoever runs the linter, never
     /// by the project.
     pub limits: jaic::ide::lint_compile::CheckLimits,
+    /// Judge the requested files as library code for `unreachable_declaration`: a declaration is
+    /// reported unless something outside the requested files uses it, or a name in a file of
+    /// `stdlib` that the compile did not load spells it. Use it with `source`, a program that
+    /// imports the whole library.
+    pub library: bool,
     /// Files compiled from this text instead of what is on disk, by canonical path
     /// (`migrate` checks edits this way before writing them).
     pub overlay: BTreeMap<PathBuf, Arc<[u8]>>,

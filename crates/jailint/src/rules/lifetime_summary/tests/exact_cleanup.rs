@@ -2,7 +2,7 @@
 use super::*;
 
 const CARRIERS: &[(&str, &str)] = &[
-    ("internal/ipc/channel.jai", "release_registration"),
+    ("Shared_Memory_Channel/channel.jai", "release_registration"),
     ("internal/thread/lifecycle.jai", "release_thread_state"),
     ("internal/bindings/native/module.jai", "release"),
     ("Extensions/Regex/program.jai", "free_trie"),

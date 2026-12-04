@@ -236,8 +236,27 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
         let wants_reach = files
             .iter()
             .any(|(_, path)| configs.at(path).level_at(&unreachable::INFO, path) != Level::Allow);
+        let library = (wants_reach && options.library).then(|| {
+            let loaded: BTreeSet<PathBuf> = (0..compiler.src.sources.len() as u32)
+                .filter_map(|f| {
+                    let file = compiler
+                        .src
+                        .sources
+                        .get(jaic::source::FileId(f))
+                        .path
+                        .as_file()?;
+
+                    Some(canon.get_or_insert_with(file, canonical))
+                })
+                .collect();
+
+            unreachable::Library {
+                judged: files.iter().map(|(f, _)| *f).collect(),
+                unloaded: unloaded_texts(&options.stdlib, &loaded),
+            }
+        });
         let reach = wants_reach
-            .then(|| unreachable::analyze(&mut compiler, complete))
+            .then(|| unreachable::analyze(&mut compiler, complete, library.as_ref()))
             .flatten();
         let dead = wants_reach.then(|| {
             reach
@@ -444,4 +463,32 @@ fn compiler_warnings(
     }
 
     lints
+}
+
+/// The text of every Jai file under `dir` that `loaded` does not have, in path order.
+fn unloaded_texts(dir: &Path, loaded: &BTreeSet<PathBuf>) -> Vec<String> {
+    let mut texts = Vec::new();
+    let mut folders = vec![dir.to_path_buf()];
+
+    while let Some(folder) = folders.pop() {
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+
+        paths.sort();
+
+        for path in paths {
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|e| e == "jai")
+                && !loaded.contains(&canonical(&path))
+                && let Ok(text) = std::fs::read_to_string(&path)
+            {
+                texts.push(text);
+            }
+        }
+    }
+
+    texts
 }

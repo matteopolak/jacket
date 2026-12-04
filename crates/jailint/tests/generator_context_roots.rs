@@ -35,6 +35,7 @@ fn module_context_additions_precede_program_finalization() {
         source: None,
         add_sources: Vec::new(),
         limits: jaic::ide::lint_compile::CheckLimits::default(),
+        library: false,
         overlay: std::collections::BTreeMap::new(),
     };
     let result = run(&options);
@@ -72,6 +73,7 @@ fn context_fix_preserves_lazy_configured_bootstrap_dependencies() {
         source: None,
         add_sources: Vec::new(),
         limits: jaic::ide::lint_compile::CheckLimits::default(),
+        library: false,
         overlay: std::collections::BTreeMap::new(),
     };
     let result = run(&options);

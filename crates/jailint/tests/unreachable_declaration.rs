@@ -43,6 +43,7 @@ fn dead(root: &Path) -> Vec<String> {
         import_dirs: Vec::new(),
         add_sources: Vec::new(),
         limits: jaic::ide::lint_compile::CheckLimits::default(),
+        library: false,
         overlay: std::collections::BTreeMap::new(),
         stdlib: root.join("stdlib"),
         config,
@@ -301,4 +302,80 @@ fn an_alias_of_a_module_is_used_through_its_members() {
     );
 
     assert_eq!(dead(&root), ["main.jai:Unused"]);
+}
+
+/// The names a library run reports in `stdlib/internal`, sorted: `app/main.jai` is the program
+/// that imports the library, and the files of `stdlib` it does not load count by spelling.
+fn dead_in_library(root: &Path) -> Vec<String> {
+    let mut config = Config::default();
+
+    config.levels.insert(RULE.into(), Level::Warn);
+    let options = Options {
+        compiler_options: jaic::sema::Options::host(),
+        source: Some(root.join("app/main.jai")),
+        library: true,
+        paths: vec![root.join("stdlib/internal")],
+        import_dirs: Vec::new(),
+        add_sources: Vec::new(),
+        limits: jaic::ide::lint_compile::CheckLimits::default(),
+        overlay: std::collections::BTreeMap::new(),
+        stdlib: root.join("stdlib"),
+        config,
+        jobs: 1,
+        verbose: false,
+    };
+    let outcome = run(&options);
+
+    assert!(outcome.incomplete.is_empty(), "{:?}", outcome.incomplete);
+    let mut names: Vec<String> = outcome
+        .lints
+        .iter()
+        .filter(|l| l.rule == RULE)
+        .map(|l| {
+            let text = &outcome.texts[&l.path];
+            let file = PathBuf::from(&l.path);
+
+            format!(
+                "{}:{}",
+                file.file_name().unwrap().to_string_lossy(),
+                &text[l.start..l.end]
+            )
+        })
+        .collect();
+
+    names.sort();
+    names
+}
+
+#[test]
+fn a_library_helper_is_reported_unless_public_code_or_a_spelling_outside_the_compile_uses_it() {
+    let root = project(
+        "library",
+        &[("main.jai", "#import \"Lib\";\nmain :: () { api(); }\n")],
+    );
+
+    for dir in ["stdlib/Lib/tests", "stdlib/internal/lib"] {
+        std::fs::create_dir_all(root.join(dir)).unwrap();
+    }
+
+    std::fs::write(
+        root.join("stdlib/Lib/module.jai"),
+        "#load \"../internal/lib/helpers.jai\";\napi :: () { used(); }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("stdlib/internal/lib/helpers.jai"),
+        "used :: () {}\nunused :: () {}\nchain :: () { unused(); }\nonly_tests :: () {}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("stdlib/Lib/tests/check.jai"),
+        "check :: () { only_tests(); }\n",
+    )
+    .unwrap();
+
+    assert_eq!(
+        dead_in_library(&root),
+        ["helpers.jai:chain", "helpers.jai:unused"]
+    );
 }

@@ -54,6 +54,7 @@ fn flagged(root: &Path, paths: &[&str]) -> Vec<String> {
         jobs: 1,
         verbose: false,
         limits: jaic::ide::lint_compile::CheckLimits::default(),
+        library: false,
         overlay: std::collections::BTreeMap::new(),
     });
 
