@@ -204,7 +204,7 @@ class RealWorkflow(unittest.TestCase):
             "stdlib/Extensions/Image/module.jai",
             "stdlib/Ico_File/tests/filename.jai",
             "stdlib/internal/resource-wire/ico-load.jai",
-            "stdlib/internal/cpu/module.jai",
+            "stdlib/Extensions/SIMD/cpu.jai",
             "stdlib/Extensions/SIMD/tests/cpu-dispatch.jai",
             "stdlib/Extensions/Web/template.jai",
             "tools/ci/check_images_ui.py",

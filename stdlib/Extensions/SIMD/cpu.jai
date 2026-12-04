@@ -1,6 +1,5 @@
 // The vector features of the processor the program runs on, and a way to pick between versions of a
-// procedure compiled for different ones. Extensions/SIMD re-exports it; stdlib code imports it from
-// here. Detection runs once, on the first use.
+// procedure compiled for different ones. Detection runs once, on the first use.
 
 // Which vector instruction sets the processor has, from [cpu_features]. Fields of the other
 // architecture are false.
