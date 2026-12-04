@@ -18,6 +18,9 @@
 //! - earlier in the procedure, `v` or a place inside one of its union members is assigned,
 //!   `v` is declared with a value, or `*v` is taken (a call may fill it): the live member is
 //!   decided in view (a pun such as `b.f = x; return b.u;` is deliberate);
+//! - the union lies in memory reached through a pointer parameter of a `#c_call` or foreign
+//!   procedure (`info._sifields._sigfault` in a signal handler): the caller filled it, and no
+//!   member was written last in view;
 //! - the member is part of the union's common initial sequence: every struct member begins
 //!   with the same fields, as C event unions do (`event.type`, `event.xany.window`). Such a
 //!   member also serves as the tag.
@@ -80,7 +83,10 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 return true;
             }
 
-            if guarded(cx, &read, e, chain, body) || written_before(cx, &read, e, body) {
+            if filled_by_caller(cx, p.header, base)
+                || guarded(cx, &read, e, chain, body)
+                || written_before(cx, &read, e, body)
+            {
                 return true;
             }
 
@@ -103,6 +109,36 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             true
         });
     }
+}
+
+/// `base` lies in memory a C caller handed to a `#c_call` or foreign procedure through a pointer
+/// parameter (the `siginfo_t` a signal handler receives). The caller or the kernel filled it,
+/// so no member of a union in it was written last in view of this code.
+fn filled_by_caller(cx: &Cx, header: &jaic::ast::ProcHeader, base: &Expr) -> bool {
+    if !header.uses_c_abi() {
+        return false;
+    }
+
+    let mut root = base;
+
+    loop {
+        match &root.kind {
+            E::Member(inner, _) | E::Index(inner, _) | E::Unary(UnOp::Star, inner) => root = inner,
+            _ => break,
+        }
+    }
+
+    let E::Ident(name) = &root.kind else {
+        return false;
+    };
+
+    header
+        .params
+        .iter()
+        .any(|param| param.name.as_ref().is_some_and(|n| n.name == *name))
+        && cx
+            .ty(root)
+            .is_some_and(|ty| cx.compiler.ty.types.pointee(ty).is_some())
 }
 
 /// A read `base.name` of a union member.

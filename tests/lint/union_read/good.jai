@@ -162,3 +162,18 @@ Tagged_Literal :: struct {
 literal_is_true :: (l: *Tagged_Literal) -> bool {
     return l.value_type == .BOOLEAN && l._s64 != 0;
 }
+
+Signal_Info :: struct {
+    number: s32;
+    fault: union {
+        address: *void;
+        pid: s32;
+    }
+}
+
+// A signal handler is called by the kernel with the record filled in: no member was written
+// last in view of this code.
+on_signal :: (signal: s32, info: *Signal_Info, secret: *void) #c_call {
+    address := info.fault.address;
+    pid := info.fault.pid;
+}
