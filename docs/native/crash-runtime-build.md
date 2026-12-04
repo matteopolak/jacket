@@ -1,6 +1,6 @@
 # Crash runtime build
 
-`stdlib/internal/runtime/crash-handler.jai` binds a private C library, `crash-native/portable_crash` (source `runtime.c`), on macOS and Linux. `cargo build -p jaic-cli` compiles it and embeds it in the `jaic` binary; nothing is run by hand and nothing is written to the source tree. Windows has its own DLL path ([Windows](windows.md)) and embeds nothing.
+`stdlib/Runtime_Support_Crash_Handler/crash-handler.jai` binds a private C library, `crash-native/portable_crash` (source `runtime.c`), on macOS and Linux. `cargo build -p jaic-cli` compiles it and embeds it in the `jaic` binary; nothing is run by hand and nothing is written to the source tree. Windows has its own DLL path ([Windows](windows.md)) and embeds nothing.
 
 ## Building and unpacking the runtime
 

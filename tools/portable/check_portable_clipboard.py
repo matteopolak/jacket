@@ -17,7 +17,7 @@ from toolkit.repo import ROOT, cargo_target_dir
 
 JAI = [
     "stdlib/Clipboard/module.jai",
-    "stdlib/internal/clipboard/linux.jai",
+    "stdlib/Clipboard/linux.jai",
     "stdlib/internal/window/connection.jai",
     "stdlib/Clipboard/tests/linux-api.jai",
     "stdlib/Clipboard/tests/linux-roundtrip.jai",

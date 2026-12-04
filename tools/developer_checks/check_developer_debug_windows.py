@@ -56,7 +56,7 @@ def main():
              ROOT / "stdlib/Debug/module.jai", ROOT / "stdlib/Debug/tests/driven/debug-windows-contract.jai",
              ROOT / "stdlib/Debug/tests/driven/debug-windows-lifecycle.jai", ROOT / "stdlib/Debug/tests/driven/debug-windows-dumps.jai"])
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check",
-         ROOT / "stdlib/Debug/module.jai", ROOT / "stdlib/internal/developer-tools/debug-lifecycle.jai",
+         ROOT / "stdlib/Debug/module.jai", ROOT / "stdlib/Debug/debug-lifecycle.jai",
          ROOT / "stdlib/Debug/tests/driven/debug-windows-contract.jai",
          ROOT / "stdlib/Debug/tests/driven/debug-windows-lifecycle.jai", ROOT / "stdlib/Debug/tests/driven/debug-windows-dumps.jai"])
     headers = [sdk / "x86_64-w64-mingw32/include" / name for name in ["windows.h", "dbghelp.h"]]

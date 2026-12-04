@@ -4,7 +4,7 @@
 
 ## How colors are applied
 
-The engine is in `stdlib/internal/output/print-color.jai`. `set_console_color` pushes onto a per-stream stack (stdout and stderr separately) and `reset_console_color` pops. `with_console_color` and `print_color` pop with `defer`, so `return`, `break` and `continue` restore the console.
+The engine is in `stdlib/Print_Color/print-color.jai`. `set_console_color` pushes onto a per-stream stack (stdout and stderr separately) and `reset_console_color` pops. `with_console_color` and `print_color` pop with `defer`, so `return`, `break` and `continue` restore the console.
 
 - Push reads the stream's attributes with `GetConsoleScreenBufferInfo`, remembers them, and applies the new word. Pop restores them.
 - `console_attributes_for` maps colors: a foreground color replaces only foreground bits, a background only background bits, so `.BG_BLUE` inside `.RED` keeps red text. ANSI red/green/blue swap bit order for Windows. `HI_*` adds intensity, `.BOLD` brightens, `.UNDERLINE` sets `COMMON_LVB_UNDERSCORE`.

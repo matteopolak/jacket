@@ -7,7 +7,7 @@
   `Table(K, V, ...)` is `Table<K,V,...>`. Enums and fixed arrays use the debugger's own display.
 
   Layouts are those of stdlib/prelude/storage.jai, stdlib/prelude/reflection.jai,
-  stdlib/internal/collections/hash-table.jai and stdlib/internal/basic-builder-types/module.jai.
+  stdlib/Hash_Table/hash-table.jai and stdlib/internal/basic-builder-types/module.jai.
 -->
 <AutoVisualizer xmlns="http://schemas.microsoft.com/vstudio/debugger/natvis/2010">
 
