@@ -25,6 +25,7 @@ for v: values { if (v & 1) == 0 remove v; }
 - A fixed array's size is any constant integer expression, including an element of a constant array: `SIZES :: int.[1, 4, 9]; a: [SIZES[1]] int;`.
 - Arrays don't compare with `==` or `!=`. The error names the type. Strings do compare. For arrays, compare lengths and elements.
 - `for v, i: arr`, `for *e: arr` and `for < arr` iterate by value, by pointer and in reverse {#ptr.12}.
+- An array literal is `.[a, b]` or `[a, b]`; either takes its type from the target (`buf: [4]int = [2, 4, 5, 7];`, `return [], [];`). A bracket group at the start of an expression is an array type when an element type follows its `]` (`[4] int`, `[] u8`, `[..] u8`, `[2] [2] int`) and a literal otherwise (`;`, `,`, `)`, `}`, an operator, `then`, `else`). A literal followed by an index, as in `[1, 2][0]`, needs a comma to count as one. `T.[...]` still names the element type.
 - A constant literal like `.["a", "b"]` used as a `[] T` points at its own writable global, so a procedure can return it {#ptr.16}. A literal with runtime elements is a stack temporary.
 
 ### Removing during iteration

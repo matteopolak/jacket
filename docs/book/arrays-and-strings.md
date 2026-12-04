@@ -6,7 +6,7 @@ Jai has three kinds of array, and a string is a close relative of one of them.
 
 ## Fixed arrays
 
-`[N] T` is an array of exactly `N` values of type `T`, stored one after another. `N` must be known when compiling. A literal is written `.[ ... ]`, or `string.[ ... ]` to give the element type when nothing else does, and `.count` is the length:
+`[N] T` is an array of exactly `N` values of type `T`, stored one after another. `N` must be known when compiling. A literal is written `[ ... ]` (or `.[ ... ]`), or `string.[ ... ]` to give the element type when nothing else does, and `.count` is the length:
 
 ```jai
 #import "Basic";

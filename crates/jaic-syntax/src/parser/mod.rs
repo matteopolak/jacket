@@ -219,6 +219,8 @@ pub(crate) struct Parser<'a> {
     /// True while parsing an `#asm` `?T` size: it ends at whitespace, so `mov?T [p], v` keeps `[p]`
     /// as the operand instead of indexing `T`.
     in_asm_size: bool,
+    /// The token where an array size starts: a `[` there is a nested array type, never a literal.
+    array_size_at: usize,
     /// Operator text (`+`, `[]`, ...) for the procedure header parsed next.
     pending_operator: Option<std::sync::Arc<str>>,
     /// Token index just past a brace-terminated construct that ended with trailing flags
@@ -287,6 +289,7 @@ impl<'a> Parser<'a> {
             in_list: false,
             in_return_type: false,
             in_asm_size: false,
+            array_size_at: usize::MAX,
             pending_operator: None,
             block_end: usize::MAX,
             unclosed_end: None,
