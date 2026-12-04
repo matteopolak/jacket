@@ -11,6 +11,7 @@ Each `[@key, location]` is a key from this folder and a place inside that source
 ## Keys
 
 - `code-N`: public Jai code that uses the API. [`code.md`](code.md) has a `## code-N` entry with the repository URL and the commit; `location` is `path:line` in that repository at that commit.
+- Videos and posts: [`videos.md`](videos.md) and [`posts.md`](posts.md) have one `## <category>-N` entry per video or post (`community-videos-3`, `gist-1`) with its URL, title and date; a video's `location` is a time (`h:mm:ss`) or range in it.
 - `keys.json` maps each source (`<repository URL>@<commit>`) to its key. It only grows: a source keeps its number, new sources get the next one, nothing is renumbered or removed.
 - A key cited in a comment must have a `## key` heading in this folder. `tools/ci/check_stdlib_sources.py` checks that and reports the public declarations that have no `Sources:` line; `--require-sources` makes a public name without one an error.
 
