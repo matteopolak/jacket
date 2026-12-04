@@ -42,7 +42,7 @@ body:
     id: expected
     attributes:
       label: What you expected
-      description: If the official Jai compiler behaves differently, say what it does and which version you ran.
+      description: If another Jai compiler behaves differently, say what it does and which version you ran.
     validations:
       required: true
   - type: input

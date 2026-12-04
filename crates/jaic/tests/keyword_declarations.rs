@@ -90,9 +90,9 @@ fn if_keywords_cannot_be_declared() {
     compile("S :: struct { `ifx: int; }\nmain :: () { s: S; s.ifx = 1; }\n").unwrap();
 }
 
-/// The reference reads these words as syntax or as intrinsics wherever they appear, so a
-/// variable, constant or parameter named like one could never be read back. `align_of` and
-/// `offset_of` are ordinary names there.
+/// These words are read as syntax or as intrinsics wherever they appear, so a variable,
+/// constant or parameter named like one could never be read back. `align_of` and `offset_of`
+/// are ordinary names.
 #[test]
 fn expression_keywords_and_intrinsics_cannot_be_declared() {
     for word in [

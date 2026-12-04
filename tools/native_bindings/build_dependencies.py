@@ -2,7 +2,7 @@
 """Fetch hash-pinned official native C sources and build real host libraries.
 
 All downloads and outputs stay inside this clean-room workspace. No Git access,
-credentials, reference binaries, or reference Jai sources are involved.
+credentials, compiler binaries, or Jai compiler sources are involved.
 """
 
 import argparse
