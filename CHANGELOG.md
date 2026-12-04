@@ -15,6 +15,12 @@ Editors mark every place an error points to, docs code is coloured by what each 
 
 ### Fixes
 
+#### Docs
+
+Language reference.
+
+- The language reference in `docs/language/reference` lists the public source of every rule, as a video time or a post.
+
 #### jacket test
 
 Coverage.
