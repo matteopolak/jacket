@@ -37,9 +37,6 @@
 //! without errors, because code that was not checked records no uses.
 //!
 //! No fix: deleting is the author's call.
-use super::finding;
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::ExprKind as E;
 use jaic::ast::StmtKind as S;
 use jaic::ast::walk::Node;
@@ -47,6 +44,10 @@ use jaic::fxhash::{HashMap, HashSet};
 use jaic::lexer::Tok;
 use jaic::sema::Compiler;
 use jaic::source::{FileId, Span};
+
+use super::finding;
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -101,6 +102,17 @@ fn runs_at_compile_time(stmt: &jaic::ast::Stmt) -> bool {
     found
 }
 
+/// What a library run judges: the files whose declarations may be reported, and the text of
+/// every file of the library the compile did not load.
+///
+/// Everything else the compile loaded is the library's API or the program around it, so a use
+/// there keeps a declaration alive. A name written in an unloaded file (another system's code,
+/// a module nothing imports, a test) keeps every declaration of that spelling alive too.
+pub(crate) struct Library {
+    pub judged: HashSet<FileId>,
+    pub unloaded: Vec<String>,
+}
+
 /// One top-level statement of a program file.
 struct Item {
     span: Span,
@@ -110,19 +122,30 @@ struct Item {
 
 /// The unreachable declarations of the program `compiler` built, or `None` when it did not
 /// compile cleanly (`complete`), because unchecked code records no uses.
-pub(crate) fn analyze(compiler: &mut Compiler, complete: bool) -> Option<Reach> {
+pub(crate) fn analyze(
+    compiler: &mut Compiler,
+    complete: bool,
+    library: Option<&Library>,
+) -> Option<Reach> {
     if !complete {
         return None;
     }
 
     let main = compiler.ns.main_module?;
-    let program_files: Vec<FileId> = compiler
-        .src
-        .files
-        .iter()
-        .filter(|f| f.module == main && f.path.as_file().is_some())
-        .map(|f| f.id)
-        .collect();
+    let program_files: Vec<FileId> = if library.is_some() {
+        (0..compiler.src.sources.len() as u32)
+            .map(FileId)
+            .filter(|&f| compiler.src.sources.get(f).path.as_file().is_some())
+            .collect()
+    } else {
+        compiler
+            .src
+            .files
+            .iter()
+            .filter(|f| f.module == main && f.path.as_file().is_some())
+            .map(|f| f.id)
+            .collect()
+    };
     let mut items: HashMap<FileId, Vec<Item>> = HashMap::default();
 
     for &file in &program_files {
@@ -138,7 +161,8 @@ pub(crate) fn analyze(compiler: &mut Compiler, complete: bool) -> Option<Reach> 
                 let judged = match &stmt.kind {
                     S::Decl(decl) => match decl.names.as_slice() {
                         [name]
-                            if !runs_at_compile_time(stmt)
+                            if library.is_none_or(|l| l.judged.contains(&file))
+                                && !runs_at_compile_time(stmt)
                                 && !super::unused_private_declaration::read_from_outside(
                                     decl,
                                     name.name.as_str(),
@@ -283,6 +307,28 @@ pub(crate) fn analyze(compiler: &mut Compiler, complete: bool) -> Option<Reach> 
             for word in words {
                 for &to in named.get(word).into_iter().flatten() {
                     link(from, Some(to), &mut edges);
+                }
+            }
+        }
+    }
+
+    for text in library.iter().flat_map(|l| &l.unloaded) {
+        let Ok(tokens) = jaic::lexer::lex(FileId(u32::MAX), text) else {
+            continue;
+        };
+
+        for token in &tokens {
+            let words: Vec<&str> = match &token.tok {
+                Tok::Ident(name) => vec![name.as_str()],
+                Tok::Note(note) => note
+                    .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                    .collect(),
+                _ => continue,
+            };
+
+            for word in words {
+                for &to in named.get(word).into_iter().flatten() {
+                    link(None, Some(to), &mut edges);
                 }
             }
         }

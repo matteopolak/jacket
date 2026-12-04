@@ -315,7 +315,7 @@ fn lint_file(
         state
             .run
             .reach
-            .get_or_init(|| rules::unreachable_declaration::analyze(compiler, complete));
+            .get_or_init(|| rules::unreachable_declaration::analyze(compiler, complete, None));
     }
 
     let imports = if wanted.iter().any(|(r, _)| r.name == "unused_import") {

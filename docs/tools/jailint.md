@@ -52,6 +52,12 @@ The pre-commit hook lints staged files this way.
 
 `--context <program>` checks a module inside a real enclosing program, so module parameters are real. It reports only the requested paths.
 
+`--library` with `--context` judges the requested files as library code for `unreachable_declaration`. Give a program that imports the whole library as the context and the library's private folder as the path: a declaration is reported unless a file the compile loaded outside the requested ones uses it, or a name in a file of the standard library folder that the compile did not load spells it.
+
+```sh
+jailint --library -W unreachable_declaration --context all_modules.jai stdlib/internal
+```
+
 `--manifest <file>` writes JSON that lists each compiler context, `unvisited_files` (target-inactive conditional loads) and incomplete roots. A file seen only in an incomplete context is not covered. Run one invocation per target and merge the manifests:
 
 ```sh

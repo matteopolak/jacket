@@ -264,6 +264,7 @@ fn driver_preserves_supplied_source_runtime_and_target_options() {
         verbose: false,
         add_sources: Vec::new(),
         limits: jaic::ide::lint_compile::CheckLimits::default(),
+        library: false,
         overlay: std::collections::BTreeMap::new(),
     };
     let result = jailint::driver::run(&options);

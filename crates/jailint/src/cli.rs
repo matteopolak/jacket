@@ -12,6 +12,7 @@ use jailint::config::Level;
 pub(crate) struct Args {
     pub default_project: bool,
     pub context: Option<PathBuf>,
+    pub library: bool,
     pub manifest: Option<PathBuf>,
     pub checked_files: Option<PathBuf>,
     pub allow_incomplete: bool,
@@ -138,6 +139,9 @@ struct Own {
         hint = "file"
     )]
     context: Option<PathBuf>,
+    /// With `--context`: report a declaration of the requested files that nothing outside them uses
+    #[arg(name = "--library")]
+    library: bool,
     /// Write the actual checked paths, one per line
     #[arg(
         name = "--checked-files",
@@ -247,6 +251,7 @@ pub(crate) fn parse(argv: impl IntoIterator<Item = String>) -> Result<Option<Arg
     Ok(Some(Args {
         default_project,
         context: own.context,
+        library: own.library,
         manifest: own.manifest,
         checked_files: own.checked_files,
         allow_incomplete: own.allow_incomplete,

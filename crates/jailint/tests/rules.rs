@@ -89,6 +89,7 @@ fn lint_target(
         verbose: false,
         add_sources: Vec::new(),
         limits: jaic::ide::lint_compile::CheckLimits::default(),
+        library: false,
         overlay: std::collections::BTreeMap::new(),
     };
     let outcome = jailint::driver::run(&options);
