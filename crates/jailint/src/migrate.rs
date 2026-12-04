@@ -600,7 +600,8 @@ fn compare(
     let mut introduced = Vec::new();
     let mut remaining = Vec::new();
 
-    for e in after {
+    // A deprecation warning is only something a migration may answer, never an error of the code.
+    for e in after.iter().filter(|e| e.code != "deprecated-use") {
         let same =
             |b: &&CompileError| b.path == e.path && b.code == e.code && b.message == e.message;
 

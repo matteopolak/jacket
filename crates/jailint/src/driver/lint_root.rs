@@ -190,8 +190,18 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
         diagnostics,
     } in checked
     {
-        for d in &diagnostics {
-            if d.severity != jaic::diagnostics::Severity::Error
+        // Deprecation warnings go to the migrations, which answer them with a rewrite.
+        let deprecations: Vec<jaic::diagnostics::Diagnostic> = compiler
+            .diag
+            .warnings
+            .iter()
+            .filter(|w| w.code == jaic::diagnostics::Code::DeprecatedUse)
+            .cloned()
+            .collect();
+
+        for d in diagnostics.iter().chain(&deprecations) {
+            if (d.severity != jaic::diagnostics::Severity::Error
+                && d.code != jaic::diagnostics::Code::DeprecatedUse)
                 || d.span.file == jaic::source::Span::NONE.file
             {
                 continue;

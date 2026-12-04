@@ -187,27 +187,36 @@ fn renamed_member(e: &CompileError, source: &Source) -> Option<Answer> {
 }
 
 /// Named arguments that were renamed: the procedure's argument name, then the new one.
-const RENAMED_ARGUMENT_TABLE: &[(&str, &str)] = &[("follow_symlinks", "follow_directory_symlinks")];
+const RENAMED_ARGUMENT_TABLE: &[(&str, &str)] = &[
+    ("follow_symlinks", "follow_directory_symlinks"),
+    ("initialized", "initialize"),
+];
 
-/// Named arguments that were renamed (`file_list(p, follow_symlinks = f)`).
+/// Named arguments that were renamed (`file_list(p, follow_symlinks = f)`, `NewArray(n, T, initialized = x)`).
 const RENAMED_ARGUMENTS: Migration = Migration {
     name: "renamed-arguments",
-    summary: "`file_list(..., follow_symlinks = f)` is `follow_directory_symlinks = f`",
+    summary: "`file_list(..., follow_symlinks = f)` is `follow_directory_symlinks = f`, `NewArray(..., initialized = x)` is `initialize = x`",
     ambiguous: false,
     detect: Detect::Error {
-        codes: &["call-mismatch"],
+        codes: &["call-mismatch", "deprecated-use"],
         answer: renamed_argument,
     },
 };
 
 /// The error points at the value of a named argument the procedure no longer has; the name is
-/// the two tokens before it (`name =`).
+/// the two tokens before it (`name =`). A deprecation warning points at the whole argument, so
+/// the name is where it starts.
 fn renamed_argument(e: &CompileError, source: &Source) -> Option<Answer> {
-    let value = source
+    let at = source
         .tokens
         .iter()
         .position(|t| t.span.start as usize == e.start)?;
-    let [.., name, eq] = source.tokens.get(..value)? else {
+    let pair = if e.code == "deprecated-use" {
+        source.tokens.get(at..at + 2)?
+    } else {
+        source.tokens.get(at.checked_sub(2)?..at)?
+    };
+    let [name, eq] = pair else {
         return None;
     };
     let Tok::Ident(old) = &name.tok else {
