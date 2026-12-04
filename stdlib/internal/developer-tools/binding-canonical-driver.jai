@@ -211,6 +211,17 @@ binding_generated_checks :: (builder: *String_Builder, records: [] *Struct) {
         if record.template_type_params.count > 0 continue;
         if record.type.size < 0 || record.type.alignment < 1 continue;
 
+        // A record declared inside an unnamed record has no path to write: the unnamed one has no name.
+        unreachable := false;
+        ancestor := record.parent;
+
+        while ancestor {
+            if ancestor.kind == .STRUCT && (!ancestor.output_name || (cast(*Struct) ancestor).flags & .IS_ANON_INLINE_TYPE) unreachable = true;
+            ancestor = ancestor.parent;
+        }
+
+        if unreachable continue;
+
         name := type_to_string(record.type, null);
 
         defer free(name);
