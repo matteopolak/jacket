@@ -128,6 +128,7 @@ fn options_for(path: &Path) -> Options {
     Options {
         compiler_options: jaic::sema::Options::host(),
         source: None,
+        library: false,
         paths: vec![path.to_path_buf()],
         import_dirs: Vec::new(),
         stdlib: test_support::repo::stdlib(),
