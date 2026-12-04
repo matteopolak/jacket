@@ -236,35 +236,8 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
         let wants_reach = files
             .iter()
             .any(|(_, path)| configs.at(path).level_at(&unreachable::INFO, path) != Level::Allow);
-        let library = (wants_reach && options.library).then(|| {
-            let loaded: BTreeSet<PathBuf> = (0..compiler.src.sources.len() as u32)
-                .filter_map(|f| {
-                    let file = compiler
-                        .src
-                        .sources
-                        .get(jaic::source::FileId(f))
-                        .path
-                        .as_file()?;
-
-                    Some(canon.get_or_insert_with(file, canonical))
-                })
-                .collect();
-
-            let requested: Vec<PathBuf> = options
-                .paths
-                .iter()
-                .map(|p| canon.get_or_insert_with(p, canonical))
-                .collect();
-
-            unreachable::Library {
-                judged: files
-                    .iter()
-                    .filter(|(_, path)| requested.iter().any(|r| path.starts_with(r)))
-                    .map(|(f, _)| *f)
-                    .collect(),
-                unloaded: unloaded_texts(&options.stdlib, &loaded),
-            }
-        });
+        let library = (wants_reach && options.library)
+            .then(|| judged_library(&compiler, &files, options, canon));
         let reach = wants_reach
             .then(|| unreachable::analyze(&mut compiler, complete, library.as_ref()))
             .flatten();
@@ -300,36 +273,7 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
             .collect();
 
         if !own.is_empty() {
-            let entry = if matches!(&root.root, jaic::project::Root::Module { entry, .. } if !jaic::paths::is_module_entry(entry))
-                && files
-                    .iter()
-                    .find(|(_, path)| path == root.path())
-                    .is_some_and(|(id, _)| {
-                        super::plan::declares_entry(
-                            &compiler.src.sources.get(*id).text,
-                            &compiler.options.entry_point,
-                        )
-                    })
-                && compiler.src.files.iter().any(|f| {
-                    Some(f.module) == compiler.ns.main_module
-                        && compiler
-                            .src
-                            .sources
-                            .get(f.id)
-                            .path
-                            .as_file()
-                            .is_some_and(|p| {
-                                p.file_name()
-                                    .is_some_and(|n| n == jaic::project::MODULE_ROOT_STUB)
-                            })
-                }) {
-                files
-                    .iter()
-                    .find(|(_, path)| path == root.path())
-                    .map(|(id, _)| *id)
-            } else {
-                None
-            };
+            let entry = stub_entry(&compiler, root, &files);
             let summaries = ProgramSummaries::for_one_pass();
             let mut found = lint_files(
                 &mut compiler,
@@ -501,4 +445,77 @@ fn unloaded_texts(dir: &Path, loaded: &BTreeSet<PathBuf>) -> Vec<String> {
     }
 
     texts
+}
+
+/// The files of a `--library` run the requested paths cover, and the library's files no
+/// program loaded, for judging what nothing reaches.
+fn judged_library(
+    compiler: &Compiler,
+    files: &[(jaic::source::FileId, PathBuf)],
+    options: &Options,
+    canon: &CanonCache,
+) -> unreachable::Library {
+    let loaded: BTreeSet<PathBuf> = (0..compiler.src.sources.len() as u32)
+        .filter_map(|f| {
+            let file = compiler
+                .src
+                .sources
+                .get(jaic::source::FileId(f))
+                .path
+                .as_file()?;
+
+            Some(canon.get_or_insert_with(file, canonical))
+        })
+        .collect();
+    let requested: Vec<PathBuf> = options
+        .paths
+        .iter()
+        .map(|p| canon.get_or_insert_with(p, canonical))
+        .collect();
+
+    unreachable::Library {
+        judged: files
+            .iter()
+            .filter(|(_, path)| requested.iter().any(|r| path.starts_with(r)))
+            .map(|(f, _)| *f)
+            .collect(),
+        unloaded: unloaded_texts(&options.stdlib, &loaded),
+    }
+}
+
+/// The root's own file when it is a module file that declares the entry point and the program's
+/// main module has a stub root: the file the entry point is in.
+fn stub_entry(
+    compiler: &Compiler,
+    root: &Program,
+    files: &[(jaic::source::FileId, PathBuf)],
+) -> Option<jaic::source::FileId> {
+    let is_module_file = matches!(&root.root, jaic::project::Root::Module { entry, .. } if !jaic::paths::is_module_entry(entry));
+    let own = files.iter().find(|(_, path)| path == root.path());
+
+    if is_module_file
+        && own.is_some_and(|(id, _)| {
+            super::plan::declares_entry(
+                &compiler.src.sources.get(*id).text,
+                &compiler.options.entry_point,
+            )
+        })
+        && compiler.src.files.iter().any(|f| {
+            Some(f.module) == compiler.ns.main_module
+                && compiler
+                    .src
+                    .sources
+                    .get(f.id)
+                    .path
+                    .as_file()
+                    .is_some_and(|p| {
+                        p.file_name()
+                            .is_some_and(|n| n == jaic::project::MODULE_ROOT_STUB)
+                    })
+        })
+    {
+        own.map(|(id, _)| *id)
+    } else {
+        None
+    }
 }
