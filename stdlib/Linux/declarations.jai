@@ -1,23 +1,5 @@
-// Not generated from the library's published headers yet: tools/bindings/native/generate.py does not
-// cover this module (docs/tools/native-bindings.md).
+// The declarations for Linux that the shared `POSIX` module lacks, generated from the linux-libc-dev headers by
+// tools/bindings/native/generate.py (docs/tools/native-bindings.md). The records and constants are the same on every
+// CPU the stdlib supports.
 
-#scope_file
-#import "POSIX";
-
-libc :: #library,system "c"; @native(external)
-#scope_export
-
-// Types and layouts
-
-// Aliases and constants
-
-// Native storage
-
-// Native entry points
-
-// Convenience operations
-
-// Each platform's own declarations, parsed only when compiling for it.
-#if OS == .LINUX {
-    #load "declarations/linux.jai";
-}
+#load "declarations/linux.jai";

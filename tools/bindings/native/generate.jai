@@ -276,6 +276,17 @@ MODULES :: Module.[
         preamble = "#import \"Math\";\n// The compiler's variadic argument list, which the C library's `va_list` names: its layout depends on the CPU.\n#if CPU == .X64 {\n    __va_list_tag :: struct {\n        gp_offset: u32;\n        fp_offset: u32;\n        overflow_arg_area: *void;\n        reg_save_area: *void;\n    }\n\n    __gnuc_va_list :: [1] __va_list_tag;\n} else #if CPU == .ARM64 {\n    __gnuc_va_list :: struct {\n        stack: *void;\n        gr_top: *void;\n        vr_top: *void;\n        gr_offs: s32;\n        vr_offs: s32;\n    }\n} else #if ARCHITECTURE == .ARM {\n    __gnuc_va_list :: struct {\n        ap: *void;\n    }\n} else #if ARCHITECTURE == .S390X {\n    __va_list_tag :: struct {\n        gpr: s64;\n        fpr: s64;\n        overflow_arg_area: *void;\n        reg_save_area: *void;\n    }\n\n    __gnuc_va_list :: [1] __va_list_tag;\n} else {\n    __gnuc_va_list :: *void;\n}\nlibc :: #library,system \"c\"; @native(external)\nlibdl :: #library,system \"dl\"; @native(external)\nlibpthread :: #library,system \"pthread\"; @native(external)\nlibrt :: #library,system \"rt\"; @native(external)",
     },
     .{
+        name = "Linux",
+        host_sdk = true,
+        bit_enums_are_flags = true,
+        omit_bitfield_helpers = true,
+        bound_paths = .["/linux/input", "/linux/io_uring.h", "/linux/time_types.h"],
+        defines = .["_GNU_SOURCE"],
+        headers = .["@sdk/usr/include/linux/input.h", "@sdk/usr/include/linux/io_uring.h"],
+        library = "libc",
+        preamble = "#import \"POSIX\";\nlibc :: #library,system \"c\"; @native(external)",
+    },
+    .{
         name = "POSIX_android",
         host_sdk = true,
         bit_enums_are_flags = true,
