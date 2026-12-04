@@ -4,12 +4,12 @@
 #load "generator-vtable-abi.jai";
 #load "generator-bitfield-layout.jai";
 
-gm_generated_member :: (session: *GM_Sessions.Session, record: *Struct, name: string, type: *CType, offset: int) -> *Declaration {
-    member := GM_Sessions.new_owned(session, Declaration);
+gm_generated_member :: (session: *Generator_Session.Session, record: *Struct, name: string, type: *CType, offset: int) -> *Declaration {
+    member := Generator_Session.new_owned(session, Declaration);
     member.kind = .DECLARATION;
     member.parent = cast(*Declaration) record;
-    member.name = GM_Sessions.copy_text(session, name);
-    member.output_name = GM_Sessions.copy_text(session, name);
+    member.name = Generator_Session.copy_text(session, name);
+    member.output_name = Generator_Session.copy_text(session, name);
     member.type = type;
     member.bit_offset_in_parent = offset;
     member.field_alignment = type.alignment;
@@ -88,14 +88,14 @@ gm_metadata_byte_storage :: (bytes: s64) -> *CType {
     generator := gm_active_generator();
 
     if !generator.type_def_u8 {
-        generator.type_def_u8 = GM_Sessions.new_owned(session, CType);
+        generator.type_def_u8 = Generator_Session.new_owned(session, CType);
         generator.type_def_u8.size = 1;
         generator.type_def_u8.alignment = 1;
         generator.type_def_u8.number_flags = ._8BIT;
         generator.type_def_u8.flags = .SHARED;
     }
 
-    type := GM_Sessions.new_owned(session, CType);
+    type := Generator_Session.new_owned(session, CType);
     type.array_element_type = generator.type_def_u8;
     type.array_element_count = bytes;
     type.size = bytes;
@@ -120,13 +120,13 @@ gm_empty_record_storage :: (record: *Struct, info: *Struct_Extra_Info) {
         for member: record.declarations if member && (member.name == candidate || member.output_name == candidate || member.outputted_jai_name == candidate) taken = true;
 
         if !taken {
-            name = GM_Sessions.copy_text(session, candidate);
+            name = Generator_Session.copy_text(session, candidate);
             break;
         }
     }
 
     info.padding_declaration = gm_generated_member(session, record, name, gm_metadata_byte_storage(record.type.size), 0);
-    GM_Sessions.append_movable_owned(session, *info.modified_declarations, info.padding_declaration);
+    Generator_Session.append_movable_owned(session, *info.modified_declarations, info.padding_declaration);
 }
 
 gm_metadata_cache :: (record: *Struct, info: *Struct_Extra_Info) -> *Struct_Extra_Info {
@@ -179,7 +179,7 @@ gm_polymorphic_field_layout :: (record: *Struct, info: *Struct_Extra_Info) -> bo
 
     for field: info.modified_declarations {
         if !field || field.kind != .DECLARATION || field.storage_class == .Static || (field.decl_flags & .IS_METADATA) != 0 || gm_overlay_place(record, field) {
-            GM_Sessions.append_movable_owned(session, *output, field);
+            Generator_Session.append_movable_owned(session, *output, field);
             continue;
         }
 
@@ -209,7 +209,7 @@ gm_polymorphic_field_layout :: (record: *Struct, info: *Struct_Extra_Info) -> bo
                 for member: info.modified_declarations if member && (member.name == candidate || member.output_name == candidate || member.outputted_jai_name == candidate) taken = true;
 
                 if !taken {
-                    name = GM_Sessions.copy_text(session, candidate);
+                    name = Generator_Session.copy_text(session, candidate);
                     break;
                 }
             }
@@ -217,10 +217,10 @@ gm_polymorphic_field_layout :: (record: *Struct, info: *Struct_Extra_Info) -> bo
             padding := gm_generated_member(session, record, name, type, position * 8);
             if !info.padding_declaration info.padding_declaration = padding;
 
-            GM_Sessions.append_movable_owned(session, *output, padding);
+            Generator_Session.append_movable_owned(session, *output, padding);
         }
 
-        GM_Sessions.append_movable_owned(session, *output, field);
+        Generator_Session.append_movable_owned(session, *output, field);
         position = offset + field.type.size;
     }
 
@@ -348,7 +348,7 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
         info.vtable_parent = parent;
         info.vtable_parent_info = parent_info;
         info.vtable_parent_declaration = parent_declaration;
-        for function: parent_info.vtable GM_Sessions.append_movable_owned(session, *info.vtable, function);
+        for function: parent_info.vtable Generator_Session.append_movable_owned(session, *info.vtable, function);
     }
 
     inherited_slots := info.vtable.count;
@@ -411,8 +411,8 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
         }
 
         if !replaced {
-            GM_Sessions.append_movable_owned(session, *info.vtable, function);
-            if destructor && gm_itanium_abi() GM_Sessions.append_movable_owned(session, *info.vtable, function);
+            Generator_Session.append_movable_owned(session, *info.vtable, function);
+            if destructor && gm_itanium_abi() Generator_Session.append_movable_owned(session, *info.vtable, function);
         }
     }
 
@@ -423,13 +423,13 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
         }
 
         pointer_size := gm_pointer_size();
-        table := GM_Sessions.new_owned(session, Struct);
+        table := Generator_Session.new_owned(session, Struct);
         table.kind = .STRUCT;
-        table.name = GM_Sessions.copy_text(session, tprint("%_VTable", record.name));
-        table.output_name = GM_Sessions.copy_text(session, tprint("%_VTable", gm_name(cast(*Declaration) record)));
+        table.name = Generator_Session.copy_text(session, tprint("%_VTable", record.name));
+        table.output_name = Generator_Session.copy_text(session, tprint("%_VTable", gm_name(cast(*Declaration) record)));
         table.flags = .IS_VTABLE;
         table.decl_flags = .IS_METADATA | .TYPE_INFO_NONE;
-        table.type = GM_Sessions.new_owned(session, CType);
+        table.type = Generator_Session.new_owned(session, CType);
         table.type.type_of_struct = table;
         table.type.size = info.vtable.count * pointer_size;
         table.type.alignment = pointer_size;
@@ -439,7 +439,7 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
         if parent_info {
             inherited := gm_generated_member(session, table, "vtable", parent_info.vtable_struct.type, 0);
             inherited.decl_flags = .QUALIFIER_USING;
-            GM_Sessions.append_owned(session, *table.declarations, inherited);
+            Generator_Session.append_owned(session, *table.declarations, inherited);
         }
 
         for index: inherited_slots..info.vtable.count - 1 {
@@ -449,12 +449,12 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
             if !type return null;
 
             field := gm_generated_member(session, table, gm_vtable_slot_name(function, index, table), type, index * pointer_size * 8);
-            if !type.type_of_function field.comment.text = GM_Sessions.copy_text(session, tprint("// C++ virtual: %", function.name));
+            if !type.type_of_function field.comment.text = Generator_Session.copy_text(session, tprint("// C++ virtual: %", function.name));
 
-            GM_Sessions.append_owned(session, *table.declarations, field);
+            Generator_Session.append_owned(session, *table.declarations, field);
         }
 
-        pointer := GM_Sessions.new_owned(session, CType);
+        pointer := Generator_Session.new_owned(session, CType);
         pointer.pointer_to = table.type;
         pointer.size = pointer_size;
         pointer.alignment = pointer_size;
@@ -465,13 +465,13 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
             parent_type := gm_underlying(record.parents[0].type);
             base := gm_generated_member(session, record, gm_unused_member_name(session, record, to_lower_copy(parent_record.output_name)), parent_type, 0);
             base.decl_flags = .QUALIFIER_AS | .QUALIFIER_USING;
-            base.using_except = GM_Sessions.copy_text(session, parent_info.vtable_pointer_declaration.output_name);
+            base.using_except = Generator_Session.copy_text(session, parent_info.vtable_pointer_declaration.output_name);
             info.vtable_pointer_declaration.decl_flags |= .OMIT_FROM_CHECKS;
-            info.vtable_pointer_declaration.comment.text = GM_Sessions.copy_text(session, tprint("// Overlay parent's vtable with %’s vtable", record.output_name));
+            info.vtable_pointer_declaration.comment.text = Generator_Session.copy_text(session, tprint("// Overlay parent's vtable with %’s vtable", record.output_name));
 
-            GM_Sessions.append_owned(session, *record.overlays, Declaration_Overlay.{ base, info.vtable_pointer_declaration });
-            GM_Sessions.append_movable_owned(session, *info.modified_declarations, base);
-            GM_Sessions.append_movable_owned(session, *info.modified_declarations, info.vtable_pointer_declaration);
+            Generator_Session.append_owned(session, *record.overlays, Declaration_Overlay.{ base, info.vtable_pointer_declaration });
+            Generator_Session.append_movable_owned(session, *info.modified_declarations, base);
+            Generator_Session.append_movable_owned(session, *info.modified_declarations, info.vtable_pointer_declaration);
         } else if parent_info {
             // The parent's fields are repeated in order, with this record's pointer where the parent's was.
             parent_pointer := parent_info.vtable_pointer_declaration;
@@ -484,17 +484,17 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
                 if field == parent_pointer {
                     if place {
                         info.vtable_pointer_declaration.decl_flags |= .OMIT_FROM_CHECKS;
-                        GM_Sessions.append_owned(session, *record.overlays, Declaration_Overlay.{ place, info.vtable_pointer_declaration });
+                        Generator_Session.append_owned(session, *record.overlays, Declaration_Overlay.{ place, info.vtable_pointer_declaration });
                     }
 
-                    GM_Sessions.append_movable_owned(session, *info.modified_declarations, info.vtable_pointer_declaration);
+                    Generator_Session.append_movable_owned(session, *info.modified_declarations, info.vtable_pointer_declaration);
                     substituted = true;
                     continue;
                 }
 
                 if field.kind != .DECLARATION continue;
 
-                GM_Sessions.append_movable_owned(session, *info.modified_declarations, field);
+                Generator_Session.append_movable_owned(session, *info.modified_declarations, field);
             }
 
             if !substituted {
@@ -502,7 +502,7 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
                 return null;
             }
         } else {
-            GM_Sessions.append_movable_owned(session, *info.modified_declarations, info.vtable_pointer_declaration);
+            Generator_Session.append_movable_owned(session, *info.modified_declarations, info.vtable_pointer_declaration);
         }
     }
 
@@ -511,8 +511,8 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
     if !info.vtable_struct && !record.parents.count && !record.template_type_params.count grouped = gm_group_bitfields(session, record, *info);
 
     for declaration: record.declarations {
-        if !grouped GM_Sessions.append_movable_owned(session, *info.modified_declarations, declaration);
-        GM_Sessions.append_movable_owned(session, *info.all_scope_declarations, declaration);
+        if !grouped Generator_Session.append_movable_owned(session, *info.modified_declarations, declaration);
+        Generator_Session.append_movable_owned(session, *info.all_scope_declarations, declaration);
     }
 
     if info.vtable_struct && !gm_polymorphic_field_layout(record, *info) return null;
@@ -536,7 +536,7 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
     }
 
     if (record.flags & .IS_RAW) != 0 info.raw_struct = record;
-    if info.vtable_struct GM_Sessions.append_owned(session, *record.metadata, cast(*Declaration) info.vtable_struct);
+    if info.vtable_struct Generator_Session.append_owned(session, *record.metadata, cast(*Declaration) info.vtable_struct);
 
     return gm_metadata_cache(record, *info);
 }

@@ -36,15 +36,15 @@ read_pipe :: (pipe: *Process.Pipe, buffer: [] u8) -> success: bool, bytes_read: 
     if pipe.handle < 0 || buffer.count <= 0 return false, 0;
 
     while true {
-        count := P.read(pipe.handle, buffer.data, cast(P.size_t) buffer.count);
+        count := Posix_Api.read(pipe.handle, buffer.data, cast(Posix_Api.size_t) buffer.count);
         if count >= 0 {
             if count == 0 pipe.eof = true;
             return true, count;
         }
 
-        code := P.errno();
-        if code == P.EINTR continue;
-        if code == P.EAGAIN || code == P.EWOULDBLOCK return true, 0;
+        code := Posix_Api.errno();
+        if code == Posix_Api.EINTR continue;
+        if code == Posix_Api.EAGAIN || code == Posix_Api.EWOULDBLOCK return true, 0;
 
         return false, 0;
     }
@@ -59,13 +59,13 @@ read_pipe :: (pipe: *Process.Pipe, buffer: [] u8) -> success: bool, bytes_read: 
 // reads at most one buffer's worth from each pipe, so loop until `process.output.eof` and `process.error.eof` for all of it,
 // and give the loop a time limit of its own.
 read_from_process :: (process: *Process, output_buffer: [] u8, error_buffer: [] u8, timeout_ms := -1) -> success: bool, output_bytes: int, error_bytes: int {
-    fds: [2] P.pollfd;
+    fds: [2] Posix_Api.pollfd;
     fds[0].fd = -1;
     fds[1].fd = -1;
     if !process.output.eof && output_buffer.count > 0 fds[0].fd = process.output.handle;
     if !process.error.eof && error_buffer.count > 0 fds[1].fd = process.error.handle;
     if fds[0].fd < 0 && fds[1].fd < 0 return true, 0, 0;
-    for *fd: fds fd.events = cast(s16) (P.POLLIN | P.POLLHUP);
+    for *fd: fds fd.events = cast(s16) (Posix_Api.POLLIN | Posix_Api.POLLHUP);
 
     ready := poll_timeout(fds, timeout_ms);
     if ready < 0 return false, 0, 0;
@@ -101,16 +101,16 @@ get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Pr
     if !state return true, Process_Result.{ type = .UNSTARTED };
     if state.ready return !state.failed, state.result;
 
-    fds: [1] P.pollfd = .[.{ fd = state.result_fd, events = cast(s16) (P.POLLIN | P.POLLHUP) }];
+    fds: [1] Posix_Api.pollfd = .[.{ fd = state.result_fd, events = cast(s16) (Posix_Api.POLLIN | Posix_Api.POLLHUP) }];
     ready := poll_timeout(fds, timeout_ms);
 
     if ready < 0 return false, Process_Result.{};
     if ready == 0 return true, Process_Result.{ type = .STILL_RUNNING };
 
     while state.received < size_of(Result_Packet) {
-        count := P.read(state.result_fd, cast(*u8) *state.packet + state.received, cast(P.size_t) (size_of(Result_Packet) - state.received));
+        count := Posix_Api.read(state.result_fd, cast(*u8) *state.packet + state.received, cast(Posix_Api.size_t) (size_of(Result_Packet) - state.received));
         if count < 0 {
-            if P.errno() == P.EINTR continue;
+            if Posix_Api.errno() == Posix_Api.EINTR continue;
             state.failed = true;
             break;
         }
@@ -132,8 +132,8 @@ get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Pr
     if state.failed return false, Process_Result.{};
 
     value := state.packet.status;
-    if P.WIFEXITED(value) state.result = .{ type = .EXITED, exit_code = P.WEXITSTATUS(value) };
-    else if P.WIFSIGNALED(value) state.result = .{ type = .SIGNALED, signal = P.WTERMSIG(value) };
+    if Posix_Api.WIFEXITED(value) state.result = .{ type = .EXITED, exit_code = Posix_Api.WEXITSTATUS(value) };
+    else if Posix_Api.WIFSIGNALED(value) state.result = .{ type = .SIGNALED, signal = Posix_Api.WTERMSIG(value) };
     else {
         state.failed = true;
         return false, Process_Result.{};
@@ -144,12 +144,12 @@ get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Pr
 
 #scope_module
 clock_milliseconds :: () -> s64, bool #no_context {
-    value: P.timespec;
-    if P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC, *value) != 0 return 0, false;
+    value: Posix_Api.timespec;
+    if Posix_Api.clock_gettime(cast(Posix_Api.clockid_t) Posix_Api.CLOCK_MONOTONIC, *value) != 0 return 0, false;
     return value.tv_sec * 1000 + value.tv_nsec / 1000000, true;
 }
 
-poll_timeout :: (fds: [] P.pollfd, timeout: s64) -> s32 {
+poll_timeout :: (fds: [] Posix_Api.pollfd, timeout: s64) -> s32 {
     deadline: s64;
 
     if timeout >= 0 {
@@ -167,55 +167,55 @@ poll_timeout :: (fds: [] P.pollfd, timeout: s64) -> s32 {
             interval = cast(s32) clamp(deadline - now, cast(s64) 0, cast(s64) 0x7fffffff);
         }
 
-        result := P.poll(fds.data, cast(P.nfds_t) fds.count, interval);
+        result := Posix_Api.poll(fds.data, cast(Posix_Api.nfds_t) fds.count, interval);
         if result == 0 && timeout > 0 {
             now, ok := clock_milliseconds();
             if !ok return -1;
             if now < deadline continue;
         }
 
-        if result >= 0 || P.errno() != P.EINTR return result;
+        if result >= 0 || Posix_Api.errno() != Posix_Api.EINTR return result;
     }
 
     return -1;
 }
 
 protected_write :: (fd: s32, data: *void, count: s64) -> bool, s64 {
-    mask: P.sigset_t;
-    old: P.sigset_t;
-    pending: P.sigset_t;
+    mask: Posix_Api.sigset_t;
+    old: Posix_Api.sigset_t;
+    pending: Posix_Api.sigset_t;
 
-    if P.sigemptyset(*mask) != 0 || P.sigaddset(*mask, P.SIGPIPE) != 0 return false, 0;
-    if c_pthread_sigmask(P.SIG_BLOCK, *mask, *old) != 0 return false, 0;
+    if Posix_Api.sigemptyset(*mask) != 0 || Posix_Api.sigaddset(*mask, Posix_Api.SIGPIPE) != 0 return false, 0;
+    if c_pthread_sigmask(Posix_Api.SIG_BLOCK, *mask, *old) != 0 return false, 0;
 
-    if P.sigpending(*pending) != 0 {
-        restored := c_pthread_sigmask(P.SIG_SETMASK, *old, null);
+    if Posix_Api.sigpending(*pending) != 0 {
+        restored := c_pthread_sigmask(Posix_Api.SIG_SETMASK, *old, null);
         if restored != 0 context.logger("signal mask restoration failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
         return false, 0;
     }
 
-    existed := P.sigismember(*pending, P.SIGPIPE) != 0;
+    existed := Posix_Api.sigismember(*pending, Posix_Api.SIGPIPE) != 0;
     sent: s64;
 
     while true {
-        sent = P.write(fd, data, cast(P.size_t) count);
-        if sent >= 0 || P.errno() != P.EINTR break;
+        sent = Posix_Api.write(fd, data, cast(Posix_Api.size_t) count);
+        if sent >= 0 || Posix_Api.errno() != Posix_Api.EINTR break;
     }
 
-    error := P.errno();
+    error := Posix_Api.errno();
     valid := true;
 
-    if sent < 0 && error == P.EPIPE && !existed {
-        if P.sigpending(*pending) != 0 valid = false;
-        else if P.sigismember(*pending, P.SIGPIPE) != 0 {
+    if sent < 0 && error == Posix_Api.EPIPE && !existed {
+        if Posix_Api.sigpending(*pending) != 0 valid = false;
+        else if Posix_Api.sigismember(*pending, Posix_Api.SIGPIPE) != 0 {
             signal: s32;
-            if P.sigwait(*mask, *signal) != 0 valid = false;
+            if Posix_Api.sigwait(*mask, *signal) != 0 valid = false;
         }
     }
 
-    if c_pthread_sigmask(P.SIG_SETMASK, *old, null) != 0 valid = false;
+    if c_pthread_sigmask(Posix_Api.SIG_SETMASK, *old, null) != 0 valid = false;
 
-    P.set_errno(error);
+    Posix_Api.set_errno(error);
     if sent < 0 return false, 0;
 
     return valid, sent;
@@ -223,4 +223,4 @@ protected_write :: (fd: s32, data: *void, count: s64) -> bool, s64 {
 
 #scope_file
 libpthread :: #system_library "pthread"; @native(external)
-c_pthread_sigmask :: (how: s32, set: *P.sigset_t, old: *P.sigset_t) -> s32 #foreign libpthread "pthread_sigmask";
+c_pthread_sigmask :: (how: s32, set: *Posix_Api.sigset_t, old: *Posix_Api.sigset_t) -> s32 #foreign libpthread "pthread_sigmask";

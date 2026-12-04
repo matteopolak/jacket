@@ -114,7 +114,7 @@ os_clipboard_set_bitmap :: (width: s32, height: s32, pixels: *u8, channels: s32,
 }
 
 #scope_module
-O :: #import "internal/bindings/objc-api";
+Objc_Api :: #import "internal/bindings/objc-api";
 
 NSBitmapFormatAlphaNonpremultiplied :: 1 << 1;
 objc :: #library,system "objc"; @native(external)
@@ -163,7 +163,7 @@ release_object :: (object: *void) {
 }
 
 native_string :: (text: string) -> *void {
-    return O.NSString.getTempString(text);
+    return Objc_Api.NSString.getTempString(text);
 }
 
 pasteboard :: () -> *void {

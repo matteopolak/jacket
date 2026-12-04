@@ -51,7 +51,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
 
     defer free(directory);
     registry_acquire();
-    supervisor := P.fork();
+    supervisor := Posix_Api.fork();
     if supervisor != 0 registry_release();
     if supervisor < 0 return false;
 
@@ -64,7 +64,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
         child_close(handles.launch[0]);
         child_close(handles.result[0]);
         supervise(handles, argv.data, directory, working_directory.count > 0, kill_process_if_parent_exits);
-        P._exit(125);
+        Posix_Api._exit(125);
     }
 
     close_fd(*handles.input[0]);
@@ -83,7 +83,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
         waited := wait_child(supervisor, *status, 0);
 
         if waited != supervisor context.logger("process supervisor could not be reaped\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
-        if launch.error != 0 P.set_errno(cast(P.OS_Error_Code) launch.error);
+        if launch.error != 0 Posix_Api.set_errno(cast(Posix_Api.OS_Error_Code) launch.error);
 
         return false;
     }
@@ -258,16 +258,16 @@ close_fd :: (fd: *s32) {
     defer registry_release();
 
     if fd.* >= 0 {
-        result := P.close(fd.*);
+        result := Posix_Api.close(fd.*);
         fd.* = -1;
         if result != 0 context.logger("process descriptor close failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
     }
 }
 
-wait_child :: (pid: P.pid_t, status: *s32, flags: s32) -> P.pid_t #no_context {
+wait_child :: (pid: Posix_Api.pid_t, status: *s32, flags: s32) -> Posix_Api.pid_t #no_context {
     while true {
-        result := P.waitpid(pid, status, flags);
-        if result >= 0 || P.errno() != P.EINTR return result;
+        result := Posix_Api.waitpid(pid, status, flags);
+        if result >= 0 || Posix_Api.errno() != Posix_Api.EINTR return result;
     }
 
     return -1;
@@ -275,7 +275,7 @@ wait_child :: (pid: P.pid_t, status: *s32, flags: s32) -> P.pid_t #no_context {
 
 #scope_file
 Launch_Packet :: struct {
-    pid: P.pid_t;
+    pid: Posix_Api.pid_t;
     error: s32;
 }
 
@@ -320,8 +320,8 @@ close_inherited_process_descriptors :: () #no_context {
 }
 
 new_pipe :: (pair: *[2] s32) -> bool {
-    if P.pipe(pair) != 0 return false;
-    return P.fcntl(pair.*[0], P.F_SETFD, P.FD_CLOEXEC) == 0 && P.fcntl(pair.*[1], P.F_SETFD, P.FD_CLOEXEC) == 0;
+    if Posix_Api.pipe(pair) != 0 return false;
+    return Posix_Api.fcntl(pair.*[0], Posix_Api.F_SETFD, Posix_Api.FD_CLOEXEC) == 0 && Posix_Api.fcntl(pair.*[1], Posix_Api.F_SETFD, Posix_Api.FD_CLOEXEC) == 0;
 }
 
 cleanup_handles :: (handles: *Launch_Handles) {
@@ -335,20 +335,20 @@ cleanup_handles :: (handles: *Launch_Handles) {
 
 make_nonblocking :: (fd: s32) -> bool {
     if fd < 0 return true;
-    flags := P.fcntl(fd, P.F_GETFL);
-    return flags >= 0 && P.fcntl(fd, P.F_SETFL, flags | P.O_NONBLOCK) == 0;
+    flags := Posix_Api.fcntl(fd, Posix_Api.F_GETFL);
+    return flags >= 0 && Posix_Api.fcntl(fd, Posix_Api.F_SETFL, flags | Posix_Api.O_NONBLOCK) == 0;
 }
 
 child_close :: (fd: s32) #no_context {
-    if fd >= 0 && P.close(fd) != 0 P._exit(125);
+    if fd >= 0 && Posix_Api.close(fd) != 0 Posix_Api._exit(125);
 }
 
 read_exact :: (fd: s32, data: *void, count: s64) -> bool #no_context {
     cursor: s64;
     while cursor < count {
-        got := P.read(fd, cast(*u8) data + cursor, cast(P.size_t) (count - cursor));
+        got := Posix_Api.read(fd, cast(*u8) data + cursor, cast(Posix_Api.size_t) (count - cursor));
         if got < 0 {
-            if P.errno() == P.EINTR continue;
+            if Posix_Api.errno() == Posix_Api.EINTR continue;
             return false;
         }
 
@@ -363,9 +363,9 @@ read_exact :: (fd: s32, data: *void, count: s64) -> bool #no_context {
 write_exact :: (fd: s32, data: *void, count: s64) -> bool #no_context {
     cursor: s64;
     while cursor < count {
-        sent := P.write(fd, cast(*u8) data + cursor, cast(P.size_t) (count - cursor));
+        sent := Posix_Api.write(fd, cast(*u8) data + cursor, cast(Posix_Api.size_t) (count - cursor));
         if sent < 0 {
-            if P.errno() == P.EINTR continue;
+            if Posix_Api.errno() == Posix_Api.EINTR continue;
             return false;
         }
 
@@ -378,35 +378,35 @@ write_exact :: (fd: s32, data: *void, count: s64) -> bool #no_context {
 }
 
 send_and_exit :: (fd: s32, data: *void, bytes: s64, status: s32) #no_context {
-    if !write_exact(fd, data, bytes) P._exit(125);
-    P._exit(status);
+    if !write_exact(fd, data, bytes) Posix_Api._exit(125);
+    Posix_Api._exit(status);
 }
 
 exec_failure :: (fd: s32) #no_context {
-    code := cast(s32) P.errno();
+    code := cast(s32) Posix_Api.errno();
     send_and_exit(fd, *code, 4, 127);
 }
 
-stop_child :: (child: P.pid_t, packet: *Result_Packet) #no_context {
-    if P.kill(child, P.SIGKILL) != 0 && P.errno() != P.ESRCH packet.error = cast(s32) P.errno();
-    if wait_child(child, *packet.status, 0) != child packet.error = cast(s32) P.errno();
+stop_child :: (child: Posix_Api.pid_t, packet: *Result_Packet) #no_context {
+    if Posix_Api.kill(child, Posix_Api.SIGKILL) != 0 && Posix_Api.errno() != Posix_Api.ESRCH packet.error = cast(s32) Posix_Api.errno();
+    if wait_child(child, *packet.status, 0) != child packet.error = cast(s32) Posix_Api.errno();
 }
 
 execute :: (handles: Launch_Handles, error_fd: s32, argv: **u8, directory: *u8, change_directory: bool) #no_context {
     child_close(handles.control[0]);
     child_close(handles.launch[1]);
     child_close(handles.result[1]);
-    if P.dup2(handles.input[0], 0) < 0 exec_failure(error_fd);
-    if handles.output[1] >= 0 && P.dup2(handles.output[1], 1) < 0 exec_failure(error_fd);
-    if handles.error[1] >= 0 && P.dup2(handles.error[1], 2) < 0 exec_failure(error_fd);
-    if P.fcntl(0, P.F_SETFD, 0) != 0 exec_failure(error_fd);
-    if handles.output[1] >= 0 && P.fcntl(1, P.F_SETFD, 0) != 0 exec_failure(error_fd);
-    if handles.error[1] >= 0 && P.fcntl(2, P.F_SETFD, 0) != 0 exec_failure(error_fd);
+    if Posix_Api.dup2(handles.input[0], 0) < 0 exec_failure(error_fd);
+    if handles.output[1] >= 0 && Posix_Api.dup2(handles.output[1], 1) < 0 exec_failure(error_fd);
+    if handles.error[1] >= 0 && Posix_Api.dup2(handles.error[1], 2) < 0 exec_failure(error_fd);
+    if Posix_Api.fcntl(0, Posix_Api.F_SETFD, 0) != 0 exec_failure(error_fd);
+    if handles.output[1] >= 0 && Posix_Api.fcntl(1, Posix_Api.F_SETFD, 0) != 0 exec_failure(error_fd);
+    if handles.error[1] >= 0 && Posix_Api.fcntl(2, Posix_Api.F_SETFD, 0) != 0 exec_failure(error_fd);
     if handles.input[0] > 2 child_close(handles.input[0]);
     if handles.output[1] > 2 child_close(handles.output[1]);
     if handles.error[1] > 2 child_close(handles.error[1]);
-    if change_directory && P.chdir(directory) != 0 exec_failure(error_fd);
-    if P.execvp(argv[0], argv) >= 0 P._exit(125);
+    if change_directory && Posix_Api.chdir(directory) != 0 exec_failure(error_fd);
+    if Posix_Api.execvp(argv[0], argv) >= 0 Posix_Api._exit(125);
 
     exec_failure(error_fd);
 }
@@ -415,31 +415,31 @@ supervise :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_direct
     errors: [2] s32 = .[-1, -1];
     report: Launch_Packet;
 
-    if P.pipe(*errors) != 0 {
-        report.error = cast(s32) P.errno();
+    if Posix_Api.pipe(*errors) != 0 {
+        report.error = cast(s32) Posix_Api.errno();
         send_and_exit(handles.launch[1], *report, size_of(Launch_Packet), 125);
     }
 
-    if P.fcntl(errors[1], P.F_SETFD, P.FD_CLOEXEC) != 0 {
-        report.error = cast(s32) P.errno();
+    if Posix_Api.fcntl(errors[1], Posix_Api.F_SETFD, Posix_Api.FD_CLOEXEC) != 0 {
+        report.error = cast(s32) Posix_Api.errno();
         send_and_exit(handles.launch[1], *report, size_of(Launch_Packet), 125);
     }
 
-    child := P.fork();
+    child := Posix_Api.fork();
     if child < 0 {
-        report.error = cast(s32) P.errno();
+        report.error = cast(s32) Posix_Api.errno();
         send_and_exit(handles.launch[1], *report, size_of(Launch_Packet), 125);
     }
 
     if child == 0 {
         child_close(errors[0]);
         execute(handles, errors[1], argv, directory, change_directory);
-        P._exit(127);
+        Posix_Api._exit(127);
     }
 
     // Change only the supervisor's disposition, after forking the command.
-    if c_signal(P.SIGPIPE, cast(*void) 1) == cast(*void) cast(s64) -1 {
-        report.error = cast(s32) P.errno();
+    if c_signal(Posix_Api.SIGPIPE, cast(*void) 1) == cast(*void) cast(s64) -1 {
+        report.error = cast(s32) Posix_Api.errno();
         packet: Result_Packet;
 
         stop_child(child, *packet);
@@ -456,10 +456,10 @@ supervise :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_direct
     count: s64;
 
     while count < 4 {
-        got := P.read(errors[0], cast(*u8) *error_code + count, cast(P.size_t) (4 - count));
+        got := Posix_Api.read(errors[0], cast(*u8) *error_code + count, cast(Posix_Api.size_t) (4 - count));
         if got < 0 {
-            if P.errno() == P.EINTR continue;
-            error_code = cast(s32) P.errno();
+            if Posix_Api.errno() == Posix_Api.EINTR continue;
+            error_code = cast(s32) Posix_Api.errno();
             break;
         }
 
@@ -472,10 +472,10 @@ supervise :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_direct
 
     if error_code != 0 || count != 0 {
         report.error = error_code;
-        if report.error == 0 report.error = P.EIO;
+        if report.error == 0 report.error = Posix_Api.EIO;
 
         status: s32;
-        if wait_child(child, *status, 0) != child report.error = cast(s32) P.errno();
+        if wait_child(child, *status, 0) != child report.error = cast(s32) Posix_Api.errno();
 
         send_and_exit(handles.launch[1], *report, size_of(Launch_Packet), 125);
     }
@@ -484,7 +484,7 @@ supervise :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_direct
     if !write_exact(handles.launch[1], *report, size_of(Launch_Packet)) {
         packet: Result_Packet;
         stop_child(child, *packet);
-        P._exit(125);
+        Posix_Api._exit(125);
     }
 
     child_close(handles.launch[1]);
@@ -495,35 +495,35 @@ supervise :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_direct
 
     while true {
         packet: Result_Packet;
-        waited := wait_child(child, *packet.status, P.WNOHANG);
+        waited := wait_child(child, *packet.status, Posix_Api.WNOHANG);
 
         if waited == child send_and_exit(handles.result[1], *packet, size_of(Result_Packet), 0);
 
         if waited < 0 {
-            packet.error = cast(s32) P.errno();
+            packet.error = cast(s32) Posix_Api.errno();
             send_and_exit(handles.result[1], *packet, size_of(Result_Packet), 125);
         }
 
-        pollfd: P.pollfd = .{ fd = control, events = cast(s16) (P.POLLIN | P.POLLHUP) };
-        ready := P.poll(*pollfd, 1, nap);
+        pollfd: Posix_Api.pollfd = .{ fd = control, events = cast(s16) (Posix_Api.POLLIN | Posix_Api.POLLHUP) };
+        ready := Posix_Api.poll(*pollfd, 1, nap);
 
         if nap < 10 nap *= 2;
         if nap > 10 nap = 10;
 
         if ready < 0 {
-            if P.errno() == P.EINTR continue;
-            packet.error = cast(s32) P.errno();
+            if Posix_Api.errno() == Posix_Api.EINTR continue;
+            packet.error = cast(s32) Posix_Api.errno();
             stop_child(child, *packet);
             send_and_exit(handles.result[1], *packet, size_of(Result_Packet), 125);
         }
 
         if ready > 0 {
             command: u8;
-            got := P.read(control, *command, 1);
+            got := Posix_Api.read(control, *command, 1);
 
             if got < 0 {
-                if P.errno() == P.EINTR continue;
-                packet.error = cast(s32) P.errno();
+                if Posix_Api.errno() == Posix_Api.EINTR continue;
+                packet.error = cast(s32) Posix_Api.errno();
             }
 
             if (got == 0 && kill_on_parent_exit) || (got == 1 && command == 1) || got < 0 {

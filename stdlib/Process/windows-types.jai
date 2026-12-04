@@ -7,8 +7,8 @@
 // assert(ok && result.type == .UNSTARTED);
 // ```
 Pipe_Platform :: struct {
-    handle: W.HANDLE = W.INVALID_HANDLE_VALUE;
-    overlapped: *W.OVERLAPPED;
+    handle: Windows_Api.HANDLE = Windows_Api.INVALID_HANDLE_VALUE;
+    overlapped: *Windows_Api.OVERLAPPED;
 }
 
 // The system part of a `Process`: the job object that holds the child (so it can be killed with its descendants), and the
@@ -20,8 +20,8 @@ Pipe_Platform :: struct {
 // assert(ok && result.type == .UNSTARTED);
 // ```
 Process_Platform :: struct {
-    job_handle: W.HANDLE = W.INVALID_HANDLE_VALUE;
-    info: W.PROCESS_INFORMATION;
+    job_handle: Windows_Api.HANDLE = Windows_Api.INVALID_HANDLE_VALUE;
+    info: Windows_Api.PROCESS_INFORMATION;
 }
 
 // A child process and its pipes. Make an empty one (`process: Process;`), start it with `create_process`, and release it with `deinit`.
@@ -100,4 +100,4 @@ Process_Argument_Quoting :: enum {
 }
 
 #scope_file
-W :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api";

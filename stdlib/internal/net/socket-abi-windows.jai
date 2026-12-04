@@ -1,16 +1,16 @@
 // Native socket declarations for windows.
 #scope_file
-Windows_Native :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api";
 
-BOOL :: Windows_Native.BOOL;
-BOOLEAN :: Windows_Native.BOOLEAN;
-GUID :: Windows_Native.GUID;
-HANDLE :: Windows_Native.HANDLE;
-HWND :: Windows_Native.HWND;
-OS_Error_Code :: Windows_Native.OS_Error_Code;
-OVERLAPPED :: Windows_Native.OVERLAPPED;
-SIZE_T :: Windows_Native.SIZE_T;
-WPARAM :: Windows_Native.WPARAM;
+BOOL :: Windows_Api.BOOL;
+BOOLEAN :: Windows_Api.BOOLEAN;
+GUID :: Windows_Api.GUID;
+HANDLE :: Windows_Api.HANDLE;
+HWND :: Windows_Api.HWND;
+OS_Error_Code :: Windows_Api.OS_Error_Code;
+OVERLAPPED :: Windows_Api.OVERLAPPED;
+SIZE_T :: Windows_Api.SIZE_T;
+WPARAM :: Windows_Api.WPARAM;
 ws2_32 :: #system_library "ws2_32"; @native(external)
 #scope_export
 

@@ -286,15 +286,15 @@ native_unlock :: () {
 }
 
 #if OS == .WINDOWS {
-    W :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api";
 
     default_console_backend :: () -> Console_Backend {
         return .{ windows_query, windows_apply };
     }
 
-    windows_handle :: (to_standard_error: bool) -> W.HANDLE {
-        handle := W.GetStdHandle(ifx to_standard_error then W.STD_ERROR_HANDLE else W.STD_OUTPUT_HANDLE);
-        if !handle || handle == W.INVALID_HANDLE_VALUE return null;
+    windows_handle :: (to_standard_error: bool) -> Windows_Api.HANDLE {
+        handle := Windows_Api.GetStdHandle(ifx to_standard_error then Windows_Api.STD_ERROR_HANDLE else Windows_Api.STD_OUTPUT_HANDLE);
+        if !handle || handle == Windows_Api.INVALID_HANDLE_VALUE return null;
         return handle;
     }
 
@@ -302,15 +302,15 @@ native_unlock :: () {
         handle := windows_handle(to_standard_error);
         if !handle return 0, false;
 
-        info: W.CONSOLE_SCREEN_BUFFER_INFO;
-        if W.GetConsoleScreenBufferInfo(handle, *info) == 0 return 0, false;
+        info: Windows_Api.CONSOLE_SCREEN_BUFFER_INFO;
+        if Windows_Api.GetConsoleScreenBufferInfo(handle, *info) == 0 return 0, false;
 
         return info.wAttributes, true;
     }
 
     windows_apply :: (to_standard_error: bool, attributes: u16) {
         handle := windows_handle(to_standard_error);
-        if handle W.SetConsoleTextAttribute(handle, attributes);
+        if handle Windows_Api.SetConsoleTextAttribute(handle, attributes);
     }
 } else {
     default_console_backend :: () -> Console_Backend {

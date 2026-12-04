@@ -21,11 +21,11 @@ initialize_application :: () -> bool {
         return false;
     }
 
-    Policy :: #type (receiver: *void, selector: O.Selector, policy: s64) -> s8 #c_call;
+    Policy :: #type (receiver: *void, selector: Objc_Api.Selector, policy: s64) -> s8 #c_call;
     policy := cast(Policy) native_send;
 
     if result_message(candidate, "activationPolicy", s64) != 0 {
-        activated := policy(candidate, O.selector("setActivationPolicy:"), 0);
+        activated := policy(candidate, Objc_Api.selector("setActivationPolicy:"), 0);
         if activated == 0 {
             application_error("AppKit activation policy failed");
             return false;
@@ -52,13 +52,13 @@ create_content_window :: (width: s32, height: s32, title: string, x: s32, y: s32
     allocated := result_message(native_class("NSWindow"), "alloc", *void);
 
     Basic.assert(allocated != null, "NSWindow allocation failed");
-    rect: O.NSRect;
-    rect.origin = .{ cast(O.CGFloat) x, cast(O.CGFloat) y };
-    rect.size = .{ cast(O.CGFloat) width, cast(O.CGFloat) height };
+    rect: Objc_Api.NSRect;
+    rect.origin = .{ cast(Objc_Api.CGFloat) x, cast(Objc_Api.CGFloat) y };
+    rect.size = .{ cast(Objc_Api.CGFloat) width, cast(Objc_Api.CGFloat) height };
 
-    Init :: #type (receiver: *void, selector: O.Selector, rect: O.NSRect, style: u64, backing: u64, deferred: s8) -> *void #c_call;
+    Init :: #type (receiver: *void, selector: Objc_Api.Selector, rect: Objc_Api.NSRect, style: u64, backing: u64, deferred: s8) -> *void #c_call;
     init := cast(Init) native_send;
-    window := init(allocated, O.selector("initWithContentRect:styleMask:backing:defer:"), rect,
+    window := init(allocated, Objc_Api.selector("initWithContentRect:styleMask:backing:defer:"), rect,
                    STYLE_TITLED | STYLE_CLOSABLE | STYLE_MINIATURIZABLE | STYLE_RESIZABLE, BACKING_BUFFERED, 0);
 
     if !window return null;
@@ -80,7 +80,7 @@ attach_render_context :: (window: *void, native: *void) {
     Basic.assert(window != null && native != null);
     view := result_message(window, "contentView", *void);
     // Without this the surface stays at one pixel per point and the system stretches it on Retina displays.
-    if argument_result_message(view, "respondsToSelector:", O.selector("setWantsBestResolutionOpenGLSurface:"), s8) != 0 {
+    if argument_result_message(view, "respondsToSelector:", Objc_Api.selector("setWantsBestResolutionOpenGLSurface:"), s8) != 0 {
         argument_message(view, "setWantsBestResolutionOpenGLSurface:", cast(s8) 1);
     }
 
@@ -98,10 +98,10 @@ swap_window_buffers :: (window: *void) {
     native := get_association(window, *render_context_key);
     if !native {
         view := result_message(window, "contentView", *void);
-        if argument_result_message(view, "respondsToSelector:", O.selector("openGLContext"), s8) != 0 {
+        if argument_result_message(view, "respondsToSelector:", Objc_Api.selector("openGLContext"), s8) != 0 {
             native = result_message(view, "openGLContext", *void);
         } else {
-            native = result_message(O.objc_getClass("NSOpenGLContext"), "currentContext", *void);
+            native = result_message(Objc_Api.objc_getClass("NSOpenGLContext"), "currentContext", *void);
             Basic.assert(native != null && result_message(native, "view", *void) == view, "window has no associated native OpenGL context");
         }
     }
@@ -114,11 +114,11 @@ swap_window_buffers :: (window: *void) {
 next_event :: () -> *void {
     if !initialize_application() return null;
 
-    Next :: #type (receiver: *void, selector: O.Selector, mask: u64, until: *void, mode: *void, dequeue: s8) -> *void #c_call;
+    Next :: #type (receiver: *void, selector: Objc_Api.Selector, mask: u64, until: *void, mode: *void, dequeue: s8) -> *void #c_call;
     next := cast(Next) native_send;
-    date := result_message(O.objc_getClass("NSDate"), "distantPast", *void);
+    date := result_message(Objc_Api.objc_getClass("NSDate"), "distantPast", *void);
 
-    return next(application, O.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, default_runloop_mode, 1);
+    return next(application, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, default_runloop_mode, 1);
 }
 
 dispatch_event :: (event: *void) {
@@ -135,73 +135,73 @@ application_windows :: () -> *void {
 }
 
 argument_result_message :: (receiver: *void, selector: string, value: $T, $Result: Type) -> Result {
-    Send :: #type (receiver: *void, selector: O.Selector, value: T) -> Result #c_call;
+    Send :: #type (receiver: *void, selector: Objc_Api.Selector, value: T) -> Result #c_call;
     send: Send;
 
     #if CPU == .X64 && size_of(Result) > 16 send = cast(Send) native_send_stret;
     else send = cast(Send) native_send;
 
-    return send(receiver, O.selector(selector), value);
+    return send(receiver, Objc_Api.selector(selector), value);
 }
 
-content_screen_rect :: (window: *void) -> O.NSRect {
-    frame := result_message(window, "frame", O.NSRect);
-    Convert :: #type (receiver: *void, selector: O.Selector, frame: O.NSRect) -> O.NSRect #c_call;
+content_screen_rect :: (window: *void) -> Objc_Api.NSRect {
+    frame := result_message(window, "frame", Objc_Api.NSRect);
+    Convert :: #type (receiver: *void, selector: Objc_Api.Selector, frame: Objc_Api.NSRect) -> Objc_Api.NSRect #c_call;
     convert: Convert;
 
     #if CPU == .X64 convert = cast(Convert) native_send_stret;
     else convert = cast(Convert) native_send;
 
-    return convert(window, O.selector("contentRectForFrameRect:"), frame);
+    return convert(window, Objc_Api.selector("contentRectForFrameRect:"), frame);
 }
 
-screen_top :: () -> O.CGFloat {
+screen_top :: () -> Objc_Api.CGFloat {
     screen := result_message(native_class("NSScreen"), "mainScreen", *void);
     Basic.assert(screen != null, "AppKit has no screen");
-    rect := result_message(screen, "frame", O.NSRect);
+    rect := result_message(screen, "frame", Objc_Api.NSRect);
     return rect.origin.y + rect.size.height;
 }
 
-mouse_location :: () -> O.NSPoint {
-    return result_message(native_class("NSEvent"), "mouseLocation", O.NSPoint);
+mouse_location :: () -> Objc_Api.NSPoint {
+    return result_message(native_class("NSEvent"), "mouseLocation", Objc_Api.NSPoint);
 }
 
-local_mouse_location :: (window: *void) -> O.NSPoint {
-    return result_message(window, "mouseLocationOutsideOfEventStream", O.NSPoint);
+local_mouse_location :: (window: *void) -> Objc_Api.NSPoint {
+    return result_message(window, "mouseLocationOutsideOfEventStream", Objc_Api.NSPoint);
 }
 
 backing_scale :: (window: *void) -> float {
-    scale := cast(float) result_message(window, "backingScaleFactor", O.CGFloat);
+    scale := cast(float) result_message(window, "backingScaleFactor", Objc_Api.CGFloat);
     if scale < 1 return 1;
     return scale;
 }
 
-content_size :: (window: *void) -> O.NSSize {
+content_size :: (window: *void) -> Objc_Api.NSSize {
     view := result_message(window, "contentView", *void);
-    rect := result_message(view, "bounds", O.NSRect);
+    rect := result_message(view, "bounds", Objc_Api.NSRect);
     return rect.size;
 }
 
 result_message :: (receiver: *void, selector: string, $Result: Type) -> Result {
-    Send :: #type (receiver: *void, selector: O.Selector) -> Result #c_call;
+    Send :: #type (receiver: *void, selector: Objc_Api.Selector) -> Result #c_call;
     send: Send;
 
     #if CPU == .X64 && size_of(Result) > 16 send = cast(Send) native_send_stret;
     else send = cast(Send) native_send;
 
-    return send(receiver, O.selector(selector));
+    return send(receiver, Objc_Api.selector(selector));
 }
 
 void_message :: (receiver: *void, selector: string) {
-    Send :: #type (receiver: *void, selector: O.Selector) #c_call;
+    Send :: #type (receiver: *void, selector: Objc_Api.Selector) #c_call;
     send := cast(Send) native_send;
-    send(receiver, O.selector(selector));
+    send(receiver, Objc_Api.selector(selector));
 }
 
 argument_message :: (receiver: *void, selector: string, value: $T) {
-    Send :: #type (receiver: *void, selector: O.Selector, value: T) #c_call;
+    Send :: #type (receiver: *void, selector: Objc_Api.Selector, value: T) #c_call;
     send := cast(Send) native_send;
-    send(receiver, O.selector(selector), value);
+    send(receiver, Objc_Api.selector(selector), value);
 }
 
 autorelease_pool :: () -> *void {
@@ -215,7 +215,7 @@ release :: (object: *void) {
 }
 
 native_string :: (text: string) -> *void {
-    result := O.NSString.getTempString(text);
+    result := Objc_Api.NSString.getTempString(text);
 
     Basic.assert(result != null, "native string is not valid UTF-8");
 
@@ -228,7 +228,7 @@ application_error :: (message: string) {
     Basic.assert(false, message);
 }
 
-O :: #import "internal/bindings/objc-api";
+Objc_Api :: #import "internal/bindings/objc-api";
 Basic :: #import "Basic";
 
 application: *void;

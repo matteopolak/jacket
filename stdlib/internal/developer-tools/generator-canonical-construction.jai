@@ -25,13 +25,13 @@ gm_native_text :: (native: CXString) -> string {
     defer clang_disposeString(native);
     session := gm_current_session();
     if !session return "";
-    return GM_Sessions.copy_text(session, to_string(clang_getCString(native)));
+    return Generator_Session.copy_text(session, to_string(clang_getCString(native)));
 }
 
 gm_cursor_name :: (cur: CXCursor) -> string {
     text := get_name_for_cursor(cur);
     defer free(text);
-    return GM_Sessions.copy_text(gm_current_session(), text);
+    return Generator_Session.copy_text(gm_current_session(), text);
 }
 
 gm_comment_source_location :: (cur: CXCursor, declaration: Location) -> Location {
@@ -56,12 +56,12 @@ gm_fill_native_comment :: (comment: *Comment, cur: CXCursor, location: Location)
     session := gm_current_session();
     if !session return;
 
-    comment.text = GM_Sessions.copy_text(session, text);
+    comment.text = Generator_Session.copy_text(session, text);
     before := gm_comment_source_location(cur, location);
     if before.line != 0 comment.location = before;
 }
 
-gm_scope_index :: (session: *GM_Sessions.Session, declaration: *Declaration) -> int {
+gm_scope_index :: (session: *Generator_Session.Session, declaration: *Declaration) -> int {
     for state, index: session.scope_states if state.declaration == declaration return index;
     return -1;
 }
@@ -106,7 +106,7 @@ gm_namespace_children :: (cur: CXCursor, depth := 0) -> [..] CXCursor {
     return result;
 }
 
-gm_append_scope_member :: (session: *GM_Sessions.Session, members: *[..] *Declaration, declaration: *Declaration) {
+gm_append_scope_member :: (session: *Generator_Session.Session, members: *[..] *Declaration, declaration: *Declaration) {
     if array_find(members.*, declaration) return;
 
     if declaration.kind == .FUNCTION {
@@ -116,7 +116,7 @@ gm_append_scope_member :: (session: *GM_Sessions.Session, members: *[..] *Declar
         }
     }
 
-    GM_Sessions.append_owned(session, members, declaration);
+    Generator_Session.append_owned(session, members, declaration);
 }
 
 gm_prepare_typedef :: (alias: *Typedef, cur: CXCursor) {
@@ -137,16 +137,16 @@ gm_prepare_typedef :: (alias: *Typedef, cur: CXCursor) {
         if element && element.type_of_enum record = cast(*Declaration) element.type_of_enum;
 
         if record && !record.name {
-            record.name = GM_Sessions.copy_text(gm_current_session(), tprint("_%", alias.name));
-            record.output_name = GM_Sessions.copy_text(gm_current_session(), tprint("_%", alias.output_name));
+            record.name = Generator_Session.copy_text(gm_current_session(), tprint("_%", alias.name));
+            record.output_name = Generator_Session.copy_text(gm_current_session(), tprint("_%", alias.output_name));
         }
     }
 
     if nominal {
         native := clang_getTypeDeclaration(clang_getTypedefDeclUnderlyingType(cur));
         if !nominal.name || clang_Cursor_isAnonymous(native) != 0 {
-            nominal.name = GM_Sessions.copy_text(gm_current_session(), alias.name);
-            nominal.output_name = GM_Sessions.copy_text(gm_current_session(), alias.output_name);
+            nominal.name = Generator_Session.copy_text(gm_current_session(), alias.name);
+            nominal.output_name = Generator_Session.copy_text(gm_current_session(), alias.output_name);
             alias.decl_flags |= .OMIT_FROM_OUTPUT;
             return;
         }
@@ -202,10 +202,10 @@ gm_cpp_base :: (record: *Struct, cur: CXCursor) -> bool {
     session := gm_current_session();
     if !session return false;
 
-    base := GM_Sessions.new_owned(session, Declaration);
+    base := Generator_Session.new_owned(session, Declaration);
     base.kind = .DECLARATION;
-    base.name = GM_Sessions.copy_text(session, underlying.type_of_struct.name);
-    base.output_name = GM_Sessions.copy_text(session, gm_name(cast(*Declaration) underlying.type_of_struct));
+    base.name = Generator_Session.copy_text(session, underlying.type_of_struct.name);
+    base.output_name = Generator_Session.copy_text(session, gm_name(cast(*Declaration) underlying.type_of_struct));
     base.type = type;
     base.parent = cast(*Declaration) record;
     base.decl_flags = .QUALIFIER_USING;
@@ -214,7 +214,7 @@ gm_cpp_base :: (record: *Struct, cur: CXCursor) -> bool {
     if access == .CXXPrivate base.decl_flags |= .PRIVATE;
     if access == .CXXProtected base.decl_flags |= .PROTECTED;
 
-    GM_Sessions.append_owned(session, *record.parents, base);
+    Generator_Session.append_owned(session, *record.parents, base);
     GM_Table.table_add(*generator.declarations_by_cursor, canonical, base);
 
     return true;
@@ -275,7 +275,7 @@ gm_apply_qualifiers :: (base: *CType, native: CXType) -> *CType {
     session := gm_current_session();
     if !session return null;
 
-    result := GM_Sessions.new_owned(session, CType);
+    result := Generator_Session.new_owned(session, CType);
     // Copy descriptor scalars/nominal references only, never a mutable child array.
     result.pointer_to = base.pointer_to;
     result.type_of_enum = base.type_of_enum;
@@ -286,17 +286,17 @@ gm_apply_qualifiers :: (base: *CType, native: CXType) -> *CType {
     result.array_element_type = base.array_element_type;
     result.array_element_count = base.array_element_count;
     result.array_element_count_expression = base.array_element_count_expression;
-    result.hardcoded_jai_string = GM_Sessions.copy_text(session, base.hardcoded_jai_string);
+    result.hardcoded_jai_string = Generator_Session.copy_text(session, base.hardcoded_jai_string);
     result.size = base.size;
     result.alignment = base.alignment;
     result.number_flags = base.number_flags;
     result.flags = (base.flags & ~CType.Flags.SHARED) | qualifiers;
-    result.comment = GM_Sessions.copy_text(session, base.comment);
+    result.comment = Generator_Session.copy_text(session, base.comment);
 
     for argument: base.template_instantiation_params {
         copy := gm_clone_template_expression(argument);
         if !copy return null;
-        GM_Sessions.append_owned(session, *result.template_instantiation_params, copy);
+        Generator_Session.append_owned(session, *result.template_instantiation_params, copy);
     }
 
     return result;
@@ -318,12 +318,12 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
     slot := gm_scalar_slot(generator, native);
     if slot {
         if !slot.* {
-            result := GM_Sessions.new_owned(session, CType);
+            result := Generator_Session.new_owned(session, CType);
             result.size = clang_Type_getSizeOf(native);
             result.alignment = clang_Type_getAlignOf(native);
             result.flags = .SHARED;
-            if native.kind == .Int128 result.hardcoded_jai_string = GM_Sessions.copy_text(session, "S128");
-            if native.kind == .UInt128 result.hardcoded_jai_string = GM_Sessions.copy_text(session, "U128");
+            if native.kind == .Int128 result.hardcoded_jai_string = Generator_Session.copy_text(session, "S128");
+            if native.kind == .UInt128 result.hardcoded_jai_string = Generator_Session.copy_text(session, "U128");
 
             if native.kind == .Void result.flags |= .VOID;
             else if native.kind == .Bool result.flags |= .BOOL;
@@ -347,13 +347,13 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
 
     if native.kind == .NullPtr {
         if !generator.type_def_void {
-            generator.type_def_void = GM_Sessions.new_owned(session, CType);
+            generator.type_def_void = Generator_Session.new_owned(session, CType);
             generator.type_def_void.flags = .VOID | .SHARED;
             generator.type_def_void.size = 0;
             generator.type_def_void.alignment = 1;
         }
 
-        result := GM_Sessions.new_owned(session, CType);
+        result := Generator_Session.new_owned(session, CType);
         result.pointer_to = generator.type_def_void;
         result.size = clang_Type_getSizeOf(native);
         result.alignment = clang_Type_getAlignOf(native);
@@ -393,7 +393,7 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
         pointee := gm_build_type(clang_getPointeeType(native), cur, accurate, depth + 1, supplied, use_supplied, array_dimension);
         if !pointee return null;
 
-        result := GM_Sessions.new_owned(session, CType);
+        result := Generator_Session.new_owned(session, CType);
         result.pointer_to = pointee;
         result.size = clang_Type_getSizeOf(native);
         result.alignment = clang_Type_getAlignOf(native);
@@ -460,7 +460,7 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
             if unwrapped && cast(*Declaration) alias == declaration return gm_apply_qualifiers(declaration.type, native);
         }
 
-        result := GM_Sessions.new_owned(session, CType);
+        result := Generator_Session.new_owned(session, CType);
         result.size = clang_Type_getSizeOf(native);
         result.alignment = clang_Type_getAlignOf(native);
 
@@ -472,7 +472,7 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
         return gm_apply_qualifiers(result, native);
     }
 
-    result := GM_Sessions.new_owned(session, CType);
+    result := Generator_Session.new_owned(session, CType);
     result.size = clang_Type_getSizeOf(native);
     result.alignment = clang_Type_getAlignOf(native);
 
@@ -534,7 +534,7 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
         return null;
     }
 
-    result := GM_Sessions.new_owned(session, Function_Type);
+    result := Generator_Session.new_owned(session, Function_Type);
     return_native := ifx objc then clang_getCursorResultType(cur) else clang_getResultType(native);
 
     result.return_type = gm_build_type(return_native, cur, true, depth + 1, supplied, use_supplied, return_array_dimension);
@@ -560,19 +560,19 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
 
         if !parent_type return null;
 
-        pointer := GM_Sessions.new_owned(session, CType);
+        pointer := Generator_Session.new_owned(session, CType);
         pointer.pointer_to = parent_type;
         pointer.size = gm_pointer_size();
         pointer.alignment = pointer.size;
         if cur.kind == .CXXMethod && clang_CXXMethod_isConst(cur) != 0 pointer.flags |= .CONST;
 
-        receiver := GM_Sessions.new_owned(session, Declaration);
+        receiver := Generator_Session.new_owned(session, Declaration);
         receiver.kind = .DECLARATION;
-        receiver.name = GM_Sessions.copy_text(session, "this");
-        receiver.output_name = GM_Sessions.copy_text(session, receiver.name);
+        receiver.name = Generator_Session.copy_text(session, "this");
+        receiver.output_name = Generator_Session.copy_text(session, receiver.name);
         receiver.type = pointer;
         receiver.parent = cast(*Declaration) function;
-        GM_Sessions.append_owned(session, *result.arguments, receiver);
+        Generator_Session.append_owned(session, *result.arguments, receiver);
     }
 
     // An instance method of an Objective-C class is sent to its receiver, which is the first argument. The method of a
@@ -589,20 +589,20 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
             found, declaration := GM_Table.table_find(*generator.declarations_by_cursor, clang_getCanonicalCursor(parent));
             if !found || declaration.kind != .STRUCT return null;
 
-            pointer := GM_Sessions.new_owned(session, CType);
+            pointer := Generator_Session.new_owned(session, CType);
             pointer.pointer_to = declaration.type;
             pointer.size = gm_pointer_size();
             pointer.alignment = pointer.size;
             receiver_type = pointer;
         }
 
-        receiver := GM_Sessions.new_owned(session, Declaration);
+        receiver := Generator_Session.new_owned(session, Declaration);
         receiver.kind = .DECLARATION;
-        receiver.name = GM_Sessions.copy_text(session, "self");
-        receiver.output_name = GM_Sessions.copy_text(session, receiver.name);
+        receiver.name = Generator_Session.copy_text(session, "self");
+        receiver.output_name = Generator_Session.copy_text(session, receiver.name);
         receiver.type = receiver_type;
         receiver.parent = cast(*Declaration) function;
-        GM_Sessions.append_owned(session, *result.arguments, receiver);
+        Generator_Session.append_owned(session, *result.arguments, receiver);
     }
 
     fallback_children: [..] CXCursor;
@@ -646,10 +646,10 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
             argument, parent_flags = gm_build_variable(parameter_views[i], clang_getNullCursor(), true, function);
             if function function.decl_flags |= parent_flags;
         } else {
-            argument = GM_Sessions.new_owned(session, Declaration);
+            argument = Generator_Session.new_owned(session, Declaration);
             argument.kind = .DECLARATION;
-            argument.name = GM_Sessions.copy_text(session, tprint("unknown%", i));
-            argument.output_name = GM_Sessions.copy_text(session, argument.name);
+            argument.name = Generator_Session.copy_text(session, tprint("unknown%", i));
+            argument.output_name = Generator_Session.copy_text(session, argument.name);
             // No proven parameter view: source-dependent bounds must diagnose,
             // never accidentally borrow an enclosing field's dimension zero.
             argument.type = gm_build_type(clang_getArgType(native, cast(u32) i), clang_getNullCursor(), false, depth + 1, fallback_children, true);
@@ -658,13 +658,13 @@ gm_build_function_type :: (cur: CXCursor, native: CXType, function: *Function, a
         if !argument || !argument.type return null;
 
         if !argument.name {
-            argument.name = GM_Sessions.copy_text(session, tprint("unknown%", i));
-            argument.output_name = GM_Sessions.copy_text(session, argument.name);
+            argument.name = Generator_Session.copy_text(session, tprint("unknown%", i));
+            argument.output_name = Generator_Session.copy_text(session, argument.name);
         }
 
         if function argument.parent = cast(*Declaration) function;
 
-        GM_Sessions.append_owned(session, *result.arguments, argument);
+        Generator_Session.append_owned(session, *result.arguments, argument);
     }
 
     if clang_isFunctionTypeVariadic(native) != 0 result.flags |= .VARIADIC;
@@ -716,7 +716,7 @@ gm_build_variable :: (cur: CXCursor, parent: CXCursor, is_argument: bool, functi
 
     if declaration && is_argument && declaration.type {
         if declaration.type.array_element_type {
-            pointer := GM_Sessions.new_owned(gm_current_session(), CType);
+            pointer := Generator_Session.new_owned(gm_current_session(), CType);
             pointer.pointer_to = declaration.type.array_element_type;
             pointer.size = gm_pointer_size();
             pointer.alignment = pointer.size;
@@ -810,12 +810,12 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
     declaration: *Declaration;
     if found declaration = existing;
-    else if kind == .STRUCT declaration = cast(*Declaration) GM_Sessions.new_owned(session, Struct);
-    else if kind == .ENUM declaration = cast(*Declaration) GM_Sessions.new_owned(session, Enum);
-    else if kind == .TYPEDEF declaration = cast(*Declaration) GM_Sessions.new_owned(session, Typedef);
-    else if kind == .FUNCTION declaration = cast(*Declaration) GM_Sessions.new_owned(session, Function);
-    else if kind == .NAMESPACE declaration = cast(*Declaration) GM_Sessions.new_owned(session, Namespace);
-    else declaration = GM_Sessions.new_owned(session, Declaration);
+    else if kind == .STRUCT declaration = cast(*Declaration) Generator_Session.new_owned(session, Struct);
+    else if kind == .ENUM declaration = cast(*Declaration) Generator_Session.new_owned(session, Enum);
+    else if kind == .TYPEDEF declaration = cast(*Declaration) Generator_Session.new_owned(session, Typedef);
+    else if kind == .FUNCTION declaration = cast(*Declaration) Generator_Session.new_owned(session, Function);
+    else if kind == .NAMESPACE declaration = cast(*Declaration) Generator_Session.new_owned(session, Namespace);
+    else declaration = Generator_Session.new_owned(session, Declaration);
 
     defer if !completed gm_reject_construction(generator, declaration);
 
@@ -824,7 +824,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         declaration.name = gm_cursor_name(cur);
         // Parameters of a function type are never prepared like top-level declarations, so their output
         // name must already avoid Jai's reserved names (`context`).
-        declaration.output_name = GM_Sessions.copy_text(session, avoid_reserved_names(declaration.name));
+        declaration.output_name = Generator_Session.copy_text(session, avoid_reserved_names(declaration.name));
         fill_location(*declaration.location, cur);
         gm_fill_native_comment(*declaration.comment, cur, declaration.location);
         declaration.storage_class = clang_Cursor_getStorageClass(cur);
@@ -835,13 +835,13 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
     if !found GM_Table.table_add(*generator.declarations_by_cursor, canonical, declaration);
 
     if !found && (kind == .STRUCT || kind == .ENUM || kind == .NAMESPACE) {
-        state: GM_Sessions.Scope_State;
+        state: Generator_Session.Scope_State;
         state.declaration = declaration;
         array_add(*session.scope_states, state);
     }
 
     if kind == .STRUCT && !declaration.type {
-        declaration.type = GM_Sessions.new_owned(session, CType);
+        declaration.type = Generator_Session.new_owned(session, CType);
         declaration.type.type_of_struct = cast(*Struct) declaration;
         declaration.type.flags |= .SHARED;
         declaration.type.size = clang_Type_getSizeOf(clang_getCursorType(cur));
@@ -914,17 +914,17 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
         if clang_getCursorAvailability(cur) == .Deprecated declaration.decl_flags |= .DEPRECATED;
 
-        declaration.type = GM_Sessions.new_owned(session, CType);
+        declaration.type = Generator_Session.new_owned(session, CType);
         declaration.type.size = clang_Type_getSizeOf(clang_getCursorType(cur));
         declaration.type.alignment = clang_Type_getAlignOf(clang_getCursorType(cur));
         declaration.type.type_of_function = gm_build_function_type(cur, clang_getCursorType(cur), function, true, 0);
         if !declaration.type.type_of_function return null;
 
         if cur.kind == .ObjCInstanceMethodDecl || cur.kind == .ObjCClassMethodDecl {
-            declaration.foreign_name = GM_Sessions.copy_text(session, declaration.name);
+            declaration.foreign_name = Generator_Session.copy_text(session, declaration.name);
             output := gm_objc_method_name(declaration.name);
 
-            declaration.output_name = GM_Sessions.copy_text(session, output);
+            declaration.output_name = Generator_Session.copy_text(session, output);
         } else {
             declaration.foreign_name = gm_native_text(clang_Cursor_getMangling(cur));
             if !declaration.foreign_name return null;
@@ -939,7 +939,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
                 if clang_CXXConstructor_isMoveConstructor(cur) != 0 name = "MoveConstructor";
             }
 
-            declaration.name = GM_Sessions.copy_text(session, name);
+            declaration.name = Generator_Session.copy_text(session, name);
             declaration.output_name = gm_function_output_name(name);
             options := gm_active_options();
             if options && ((cur.kind == .Constructor && (options.strip_flags & .CONSTRUCTORS) != 0) || (cur.kind == .Destructor && (options.strip_flags & .DESTRUCTORS) != 0)) declaration.decl_flags |= .OMIT_FROM_OUTPUT;
@@ -965,7 +965,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         }
 
         if cur.kind == .EnumConstantDecl {
-            literal := GM_Sessions.new_owned(session, Literal);
+            literal := Generator_Session.new_owned(session, Literal);
 
             if declaration.parent && declaration.parent.type && (declaration.parent.type.number_flags & .SIGNED) != 0 {
                 literal.literal_kind = .INTEGER;
@@ -1029,7 +1029,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
             if !parameter return null;
 
             record := cast(*Struct) declaration;
-            if !array_find(record.template_type_params, parameter) GM_Sessions.append_owned(session, *record.template_type_params, parameter);
+            if !array_find(record.template_type_params, parameter) Generator_Session.append_owned(session, *record.template_type_params, parameter);
 
             continue;
         }
@@ -1078,7 +1078,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
             if child_declaration.kind == .FUNCTION {
                 function := cast(*Function) child_declaration;
-                if (function.flags & .VIRTUAL) != 0 && !array_find(st.virtual_functions, function) GM_Sessions.append_owned(session, *st.virtual_functions, function);
+                if (function.flags & .VIRTUAL) != 0 && !array_find(st.virtual_functions, function) Generator_Session.append_owned(session, *st.virtual_functions, function);
 
                 ft := function.type.type_of_function;
                 if ft && (ft.flags & .CONSTRUCTOR) != 0 st.flags |= .HAS_CONSTRUCTOR;
@@ -1119,7 +1119,7 @@ gm_native_literal :: (cur: CXCursor, _parent: CXCursor, report_errors := true) -
     }
 
     if cur.kind == .CXXNullPtrLiteralExpr || cur.kind == .GNUNullExpr {
-        result := GM_Sessions.new_owned(session, Literal);
+        result := Generator_Session.new_owned(session, Literal);
         result.literal_kind = .NULL;
         fill_location(*result.location, cur);
         return result;
@@ -1150,7 +1150,7 @@ gm_native_literal :: (cur: CXCursor, _parent: CXCursor, report_errors := true) -
     string_kind := kind == .StrLiteral || kind == .ObjCStrLiteral || kind == .CFStr;
     if kind != .Int && kind != .Float && !string_kind return null;
 
-    result := GM_Sessions.new_owned(session, Literal);
+    result := Generator_Session.new_owned(session, Literal);
 
     fill_location(*result.location, cur);
 
@@ -1173,7 +1173,7 @@ gm_native_literal :: (cur: CXCursor, _parent: CXCursor, report_errors := true) -
         }
 
         result.literal_kind = .STRING;
-        result.string_value = GM_Sessions.copy_text(session, text);
+        result.string_value = Generator_Session.copy_text(session, text);
     } else if kind == .Float {
         result.literal_kind = .FLOAT;
         result.float_value = clang_EvalResult_getAsDouble(evaluated);
@@ -1228,7 +1228,7 @@ gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
     if cur.kind == .CXXFunctionalCastExpr && expressions.count == 1 && expressions[0].kind == .InitListExpr return gm_build_expression(expressions[0], cur);
 
     if cur.kind == .ParenExpr && expressions.count == 1 {
-        result := GM_Sessions.new_owned(session, Paren_Expression);
+        result := Generator_Session.new_owned(session, Paren_Expression);
         result.kind = .PAREN_EXPRESSION;
         result.child = gm_build_expression(expressions[0], cur);
         if !result.child return null;
@@ -1237,7 +1237,7 @@ gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
     }
 
     if cur.kind == .UnaryOperator && expressions.count == 1 {
-        result := GM_Sessions.new_owned(session, Unary_Operator);
+        result := Generator_Session.new_owned(session, Unary_Operator);
         result.kind = .UNARY_OPERATOR;
         result.op = gm_native_text(clang_getUnaryOperatorKindSpelling(clang_getCursorUnaryOperatorKind(cur)));
         result.child = gm_build_expression(expressions[0], cur);
@@ -1247,7 +1247,7 @@ gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
     }
 
     if cur.kind == .BinaryOperator && expressions.count == 2 {
-        result := GM_Sessions.new_owned(session, Binary_Operator);
+        result := Generator_Session.new_owned(session, Binary_Operator);
         result.kind = .BINARY_OPERATOR;
         result.op = gm_native_text(clang_getBinaryOperatorKindSpelling(clang_getCursorBinaryOperatorKind(cur)));
         result.lhs = gm_build_expression(expressions[0], cur);

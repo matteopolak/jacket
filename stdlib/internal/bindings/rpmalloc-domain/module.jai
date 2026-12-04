@@ -22,34 +22,34 @@ Scope :: struct {
 #assert size_of(Scope) == 80;
 
 ensure :: () -> bool {
-    if !handle handle = cast(*Domain_Handle) Bridge.domain_create();
+    if !handle handle = cast(*Domain_Handle) Rpmalloc_Heaps.domain_create();
     return handle != null;
 }
 
 enter :: (scope: *Scope) {
     if !handle c_abort();
-    Bridge.scope_enter(cast(*void) handle, scope);
+    Rpmalloc_Heaps.scope_enter(cast(*void) handle, scope);
 }
 
 leave :: (scope: *Scope) {
-    Bridge.scope_leave(scope);
+    Rpmalloc_Heaps.scope_leave(scope);
 }
 
 select :: () -> *void {
     if !ensure() c_abort();
-    return Bridge.select_domain(cast(*void) handle);
+    return Rpmalloc_Heaps.select_domain(cast(*void) handle);
 }
 
 restore :: (previous: *void) {
-    Bridge.restore_domain(previous);
+    Rpmalloc_Heaps.restore_domain(previous);
 }
 
 destroy :: () {
-    Bridge.domain_destroy(cast(*void) handle);
+    Rpmalloc_Heaps.domain_destroy(cast(*void) handle);
     handle = null;
 }
 
 #scope_file
-Bridge :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = STATISTICS, RAW = RAW, PUBLIC_HEAPS = PUBLIC_HEAPS, GLOBAL_CACHE = GLOBAL_CACHE, THREAD_CACHE = THREAD_CACHE, ASSERTS = ASSERTS, VALIDATE_ARGS = VALIDATE_ARGS, ADAPTIVE = ADAPTIVE);
+Rpmalloc_Heaps :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = STATISTICS, RAW = RAW, PUBLIC_HEAPS = PUBLIC_HEAPS, GLOBAL_CACHE = GLOBAL_CACHE, THREAD_CACHE = THREAD_CACHE, ASSERTS = ASSERTS, VALIDATE_ARGS = VALIDATE_ARGS, ADAPTIVE = ADAPTIVE);
 
 #import "internal/libc";

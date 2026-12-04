@@ -23,7 +23,7 @@ gm_probe_type_supported :: (native: CXType, depth := 0) -> bool {
     return gm_scalar_slot(gm_active_generator(), native) != null;
 }
 
-gm_macro_probe_input_valid :: (input: *GM_Sessions.Parse_Input) -> bool {
+gm_macro_probe_input_valid :: (input: *Generator_Session.Parse_Input) -> bool {
     if !input || input.filename.count <= 0 || !input.filename.data ||
        input.arguments.count < 0 || input.arguments.count > 0x7fffffff ||
        (input.arguments.count > 0 && !input.arguments.data) ||

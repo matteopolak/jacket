@@ -14,11 +14,11 @@ prepare :: (window: WT.Window_Type, wanted_msaa: s32) -> s32 {
 
         if shared_root != null {
             format := Cocoa.result_message(created, "pixelFormat", *void);
-            allocated := O.objc_alloc(O.objc_getClass("NSOpenGLContext"));
-            Init :: #type (receiver: *void, selector: O.Selector, format: *void, shared: *void) -> *void #c_call;
+            allocated := Objc_Api.objc_alloc(Objc_Api.objc_getClass("NSOpenGLContext"));
+            Init :: #type (receiver: *void, selector: Objc_Api.Selector, format: *void, shared: *void) -> *void #c_call;
             init := cast(Init) message;
 
-            value.native = init(allocated, O.selector("initWithFormat:shareContext:"), format, shared_root);
+            value.native = init(allocated, Objc_Api.selector("initWithFormat:shareContext:"), format, shared_root);
             Cocoa.release(created);
             Basic.assert(value.native != null, "native shared NSOpenGL context creation failed");
         }
@@ -46,18 +46,18 @@ prepare :: (window: WT.Window_Type, wanted_msaa: s32) -> s32 {
             Basic.assert(value.native != null, "native shared GLX context creation failed");
         }
     } else #if OS == .WINDOWS {
-        previous := W.wglGetCurrentContext();
-        previous_dc := W.wglGetCurrentDC();
+        previous := Windows_Api.wglGetCurrentContext();
+        previous_dc := Windows_Api.wglGetCurrentDC();
 
         native_clear_error(0);
         created, dc, actual := GL.wgl_create_context(window, shared_root, 3, 3, false, false, wanted_msaa);
 
-        error_after_cleanup := cast(u32) W.GetLastError();
+        error_after_cleanup := cast(u32) Windows_Api.GetLastError();
 
         if !created || !dc log_wgl_creation_failure(window, wanted_msaa, error_after_cleanup, previous, previous_dc);
 
         Basic.assert(created != null && dc != null, "native WGL context creation failed");
-        Basic.assert(W.wglGetCurrentContext() == previous && W.wglGetCurrentDC() == previous_dc, "native WGL constructor did not restore the previous current context/DC");
+        Basic.assert(Windows_Api.wglGetCurrentContext() == previous && Windows_Api.wglGetCurrentDC() == previous_dc, "native WGL constructor did not restore the previous current context/DC");
         value.native = created;
         value.aux = dc;
         value.samples = actual;
@@ -137,10 +137,10 @@ swap :: (window: WT.Window_Type, vsync: bool) {
 
     #if OS == .MACOS {
         interval: s32 = cast(s32) vsync;
-        Set :: #type (receiver: *void, selector: O.Selector, values: *s32, parameter: u64) #c_call;
+        Set :: #type (receiver: *void, selector: Objc_Api.Selector, values: *s32, parameter: u64) #c_call;
         set := cast(Set) message;
 
-        set(found.native, O.selector("setValues:forParameter:"), *interval, 222);
+        set(found.native, Objc_Api.selector("setValues:forParameter:"), *interval, 222);
         Cocoa.void_message(found.native, "flushBuffer");
     } else #if OS == .LINUX {
         Swap_Interval :: #type (display: *X.Display, window: X.GLXDrawable, interval: s32) #c_call;
@@ -157,14 +157,14 @@ swap :: (window: WT.Window_Type, vsync: bool) {
 
         if GL.gl.wglSwapIntervalEXT Basic.assert(GL.gl.wglSwapIntervalEXT(cast(s32) vsync) != 0, "WGL swap interval failed");
 
-        Basic.assert(W.SwapBuffers(found.aux) != 0, "native window buffer swap failed");
+        Basic.assert(Windows_Api.SwapBuffers(found.aux) != 0, "native window buffer swap failed");
     }
 }
 
 current_native :: () -> *void {
     #if OS == .MACOS return native_current_context();
     else #if OS == .LINUX return X.glXGetCurrentContext();
-    else #if OS == .WINDOWS return W.wglGetCurrentContext();
+    else #if OS == .WINDOWS return Windows_Api.wglGetCurrentContext();
     else return null;
 }
 
@@ -183,7 +183,7 @@ capture :: () -> Selection {
         value.drawable = current_drawable();
     }
 
-    #if OS == .WINDOWS value.display_or_dc = W.wglGetCurrentDC();
+    #if OS == .WINDOWS value.display_or_dc = Windows_Api.wglGetCurrentDC();
 
     return value;
 }
@@ -237,7 +237,7 @@ Lifecycle :: #import "internal/window/lifecycle";
 
 #if OS == .MACOS {
     Cocoa :: #import "internal/window/cocoa";
-    O :: #import "internal/bindings/objc-api";
+    Objc_Api :: #import "internal/bindings/objc-api";
 
     objc :: #library,system "objc"; @native(external)
     message :: () #foreign objc "objc_msgSend";
@@ -255,24 +255,24 @@ Lifecycle :: #import "internal/window/lifecycle";
 }
 
 #if OS == .WINDOWS {
-    W :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api";
 
     context_user32 :: #library,system "user32"; @native(external)
     context_kernel32 :: #library,system "kernel32"; @native(external)
-    native_class_style :: (window: W.HWND, index: s32) -> u32 #foreign context_user32 "GetClassLongW";
+    native_class_style :: (window: Windows_Api.HWND, index: s32) -> u32 #foreign context_user32 "GetClassLongW";
     native_clear_error :: (error: u32) #foreign context_kernel32 "SetLastError";
 
-    select_wgl :: (dc: W.HDC, native: W.HGLRC, window: W.HWND, stage: string) {
-        previous := W.wglGetCurrentContext();
-        previous_dc := W.wglGetCurrentDC();
+    select_wgl :: (dc: Windows_Api.HDC, native: Windows_Api.HGLRC, window: Windows_Api.HWND, stage: string) {
+        previous := Windows_Api.wglGetCurrentContext();
+        previous_dc := Windows_Api.wglGetCurrentDC();
 
         // Selecting what is already current changes nothing, and some drivers fail it.
         if native != null && previous == native && previous_dc == dc return;
 
         native_clear_error(0);
-        if W.wglMakeCurrent(dc, native) != 0 return;
+        if Windows_Api.wglMakeCurrent(dc, native) != 0 return;
 
-        error := cast(u32) W.GetLastError();
+        error := cast(u32) Windows_Api.GetLastError();
         report := Basic.sprint("WGL native failure: stage=%, error=%, window=%, context=%, dc=%, prior_context=%, prior_dc=%\n", stage, error, window, native, dc, previous, previous_dc);
 
         defer Basic.free(report);
@@ -284,48 +284,48 @@ Lifecycle :: #import "internal/window/lifecycle";
         // An actual native window/DC keeps the context drawable valid after
         // driver WM_DESTROY hooks retire the application's visible surface.
         // Copy the immutable pixel format exactly, including multisampling.
-        bounds: W.RECT;
+        bounds: Windows_Api.RECT;
 
-        Basic.assert(W.GetWindowRect(value.window, *bounds) != 0, "retirement surface placement failed");
+        Basic.assert(Windows_Api.GetWindowRect(value.window, *bounds) != 0, "retirement surface placement failed");
         name := u16.[83, 84, 65, 84, 73, 67, 0];
 
-        value.retirement_window = W.CreateWindowExW(0, name.data, null, 0, bounds.left, bounds.top, 1, 1, null, null, null, null);
+        value.retirement_window = Windows_Api.CreateWindowExW(0, name.data, null, 0, bounds.left, bounds.top, 1, 1, null, null, null, null);
         Basic.assert(value.retirement_window != null, "retirement native surface creation failed");
-        value.retirement_dc = W.GetDC(value.retirement_window);
+        value.retirement_dc = Windows_Api.GetDC(value.retirement_window);
         Basic.assert(value.retirement_dc != null, "retirement native DC acquisition failed");
-        format := W.GetPixelFormat(value.aux);
-        descriptor: W.PIXELFORMATDESCRIPTOR;
+        format := Windows_Api.GetPixelFormat(value.aux);
+        descriptor: Windows_Api.PIXELFORMATDESCRIPTOR;
 
-        Basic.assert(format != 0 && W.DescribePixelFormat(value.aux, format, cast(u32) size_of(W.PIXELFORMATDESCRIPTOR), *descriptor) != 0, "retirement pixel format query failed");
-        Basic.assert(W.SetPixelFormat(value.retirement_dc, format, *descriptor) != 0, "retirement pixel format installation failed");
+        Basic.assert(format != 0 && Windows_Api.DescribePixelFormat(value.aux, format, cast(u32) size_of(Windows_Api.PIXELFORMATDESCRIPTOR), *descriptor) != 0, "retirement pixel format query failed");
+        Basic.assert(Windows_Api.SetPixelFormat(value.retirement_dc, format, *descriptor) != 0, "retirement pixel format installation failed");
     }
 
-    log_wgl_creation_failure :: (window: W.HWND, samples: s32, error_after_cleanup: u32, previous: W.HGLRC, previous_dc: W.HDC) {
-        report := Basic.sprint("WGL creation failed: requested=3.3 core, debug=false, MSAA=%, window=%, share=%, post_cleanup_error=%, prior_context=%, prior_dc=%, current_context=%, current_dc=%\n", samples, window, shared_root, error_after_cleanup, previous, previous_dc, W.wglGetCurrentContext(), W.wglGetCurrentDC());
+    log_wgl_creation_failure :: (window: Windows_Api.HWND, samples: s32, error_after_cleanup: u32, previous: Windows_Api.HGLRC, previous_dc: Windows_Api.HDC) {
+        report := Basic.sprint("WGL creation failed: requested=3.3 core, debug=false, MSAA=%, window=%, share=%, post_cleanup_error=%, prior_context=%, prior_dc=%, current_context=%, current_dc=%\n", samples, window, shared_root, error_after_cleanup, previous, previous_dc, Windows_Api.wglGetCurrentContext(), Windows_Api.wglGetCurrentDC());
 
         defer Basic.free(report);
         context.logger(report, context.logger_data, Log_Info.{ common_flags = .ERROR });
         // The binding's cleanup can replace GetLastError. Report that fact rather
         // than mislabelling this as the error at the failed native creation call.
-        dc := W.GetDC(window);
+        dc := Windows_Api.GetDC(window);
         if dc {
-            format := W.GetPixelFormat(dc);
-            descriptor: W.PIXELFORMATDESCRIPTOR;
+            format := Windows_Api.GetPixelFormat(dc);
+            descriptor: Windows_Api.PIXELFORMATDESCRIPTOR;
             described := false;
 
-            if format != 0 described = W.DescribePixelFormat(dc, format, cast(u32) size_of(W.PIXELFORMATDESCRIPTOR), *descriptor) != 0;
+            if format != 0 described = Windows_Api.DescribePixelFormat(dc, format, cast(u32) size_of(Windows_Api.PIXELFORMATDESCRIPTOR), *descriptor) != 0;
 
             detail: string;
-            if described detail = Basic.sprint("WGL target surface: pixel_format=%, PFD_size=%, flags=%, RGBA_type=%, color_bits=%, alpha_bits=%, depth_bits=%, stencil_bits=%\n", format, size_of(W.PIXELFORMATDESCRIPTOR), descriptor.dwFlags, descriptor.iPixelType, descriptor.cColorBits, descriptor.cAlphaBits, descriptor.cDepthBits, descriptor.cStencilBits);
-            else detail = Basic.sprint("WGL target surface: pixel_format=%, descriptor unavailable, diagnostic_error=%\n", format, cast(u32) W.GetLastError());
+            if described detail = Basic.sprint("WGL target surface: pixel_format=%, PFD_size=%, flags=%, RGBA_type=%, color_bits=%, alpha_bits=%, depth_bits=%, stencil_bits=%\n", format, size_of(Windows_Api.PIXELFORMATDESCRIPTOR), descriptor.dwFlags, descriptor.iPixelType, descriptor.cColorBits, descriptor.cAlphaBits, descriptor.cDepthBits, descriptor.cStencilBits);
+            else detail = Basic.sprint("WGL target surface: pixel_format=%, descriptor unavailable, diagnostic_error=%\n", format, cast(u32) Windows_Api.GetLastError());
 
             defer Basic.free(detail);
             context.logger(detail, context.logger_data, Log_Info.{ common_flags = .ERROR });
             native_clear_error(0);
             style := native_class_style(window, -26);
 
-            Basic.assert(style != 0 || cast(u32) W.GetLastError() == 0, "WGL diagnostic window class query failed");
-            if (style & (W.CS_OWNDC | 0x40)) == 0 Basic.assert(W.ReleaseDC(window, dc) != 0, "WGL diagnostic common DC release failed");
+            Basic.assert(style != 0 || cast(u32) Windows_Api.GetLastError() == 0, "WGL diagnostic window class query failed");
+            if (style & (Windows_Api.CS_OWNDC | 0x40)) == 0 Basic.assert(Windows_Api.ReleaseDC(window, dc) != 0, "WGL diagnostic common DC release failed");
         } else {
             context.logger("WGL target surface: GetDC failed during diagnostic capture\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
         }
@@ -338,8 +338,8 @@ Context :: struct {
     aux: *void;
     samples: s32;
     #if OS == .WINDOWS {
-        retirement_window: W.HWND;
-        retirement_dc: W.HDC;
+        retirement_window: Windows_Api.HWND;
+        retirement_dc: Windows_Api.HDC;
         retiring: bool;
     }
 }
@@ -347,7 +347,7 @@ Context :: struct {
 contexts: [..] Context;
 shared_root: *void;
 #if OS == .WINDOWS swap_loaded_for: *void;
-#if OS == .WINDOWS shared_dc: W.HDC;
+#if OS == .WINDOWS shared_dc: Windows_Api.HDC;
 
 owned_native :: (native: *void) -> bool {
     #if OS == .MACOS {
@@ -415,17 +415,17 @@ close_window :: (window: WT.Window_Type) {
             }
 
             if value.native != shared_root {
-                Basic.assert(W.wglDeleteContext(value.native) != 0, "WGL context deletion failed");
-                Basic.assert(W.ReleaseDC(value.retirement_window, value.retirement_dc) != 0, "retirement common DC release failed");
-                Basic.assert(W.DestroyWindow(value.retirement_window) != 0, "retirement surface destruction failed");
+                Basic.assert(Windows_Api.wglDeleteContext(value.native) != 0, "WGL context deletion failed");
+                Basic.assert(Windows_Api.ReleaseDC(value.retirement_window, value.retirement_dc) != 0, "retirement common DC release failed");
+                Basic.assert(Windows_Api.DestroyWindow(value.retirement_window) != 0, "retirement surface destruction failed");
             }
 
             native_clear_error(0);
             style := native_class_style(window, -26); // GCL_STYLE, a DWORD rather than a pointer.
 
-            Basic.assert(style != 0 || cast(u32) W.GetLastError() == 0, "native window class query failed");
+            Basic.assert(style != 0 || cast(u32) Windows_Api.GetLastError() == 0, "native window class query failed");
             // The OS owns class/private DCs. Only common GetDC results need ReleaseDC.
-            if (style & (W.CS_OWNDC | 0x40)) == 0 Basic.assert(W.ReleaseDC(window, value.aux) != 0, "native window DC release failed");
+            if (style & (Windows_Api.CS_OWNDC | 0x40)) == 0 Basic.assert(Windows_Api.ReleaseDC(window, value.aux) != 0, "native window DC release failed");
 
             Basic.array_unordered_remove_by_index(*contexts, index);
 

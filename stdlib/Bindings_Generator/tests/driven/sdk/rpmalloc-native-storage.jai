@@ -2,7 +2,7 @@
 // Public type cross-check: reviewed rpmalloc.md contextual shapes. This private unit
 // proves storage separation; it is not a public heap implementation.
 #import "Basic";
-Native :: #import "internal/bindings/rpmalloc-sdk";
+Rpmalloc_Sdk :: #import "internal/bindings/rpmalloc-sdk";
 Storage :: #import,file "generated/rpmalloc-storage-records.jai";
 
 probe :: #library,system "rpmalloc_storage_probe";
@@ -24,8 +24,8 @@ ENABLE_STATISTICS :: true;
 main :: () {
     storage_layout_checks();
     public_storage_separation_checks();
-    assert(Native.rpmalloc_initialize() == 0);
-    heap := Native.rpmalloc_heap_acquire();
+    assert(Rpmalloc_Sdk.rpmalloc_initialize() == 0);
+    heap := Rpmalloc_Sdk.rpmalloc_heap_acquire();
 
     assert(heap != null);
     // Valid only while this SDK heap is alive and this thread owns its use.
@@ -34,11 +34,11 @@ main :: () {
 
     assert(cast(s64) view.id == native_id(cast(*void) heap));
     assert(view.owner_thread == native_owner(cast(*void) heap));
-    memory := Native.rpmalloc_heap_alloc(heap, 301);
+    memory := Rpmalloc_Sdk.rpmalloc_heap_alloc(heap, 301);
 
     assert(memory != null);
-    assert(Native.rpmalloc_get_heap_for_ptr(memory) == heap);
-    Native.rpmalloc_heap_free(heap, memory);
-    Native.rpmalloc_heap_release(heap);
-    Native.rpmalloc_finalize();
+    assert(Rpmalloc_Sdk.rpmalloc_get_heap_for_ptr(memory) == heap);
+    Rpmalloc_Sdk.rpmalloc_heap_free(heap, memory);
+    Rpmalloc_Sdk.rpmalloc_heap_release(heap);
+    Rpmalloc_Sdk.rpmalloc_finalize();
 }

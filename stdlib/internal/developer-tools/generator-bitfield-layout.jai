@@ -34,17 +34,17 @@ gm_storage_type :: (generator: *Generator, bytes: s64) -> *CType {
 }
 
 // A name based on `base` that no member of `record` has.
-gm_unused_member_name :: (session: *GM_Sessions.Session, record: *Struct, base: string) -> string {
+gm_unused_member_name :: (session: *Generator_Session.Session, record: *Struct, base: string) -> string {
     for suffix: 0..record.declarations.count * 3 + 1 {
         candidate := ifx suffix == 0 then base else tprint("%_%", base, suffix);
         taken := false;
 
         for member: record.declarations if member && (member.name == candidate || member.output_name == candidate || member.outputted_jai_name == candidate) taken = true;
 
-        if !taken return GM_Sessions.copy_text(session, candidate);
+        if !taken return Generator_Session.copy_text(session, candidate);
     }
 
-    return GM_Sessions.copy_text(session, base);
+    return Generator_Session.copy_text(session, base);
 }
 
 // The name of the storage unit of the bit-fields of `record`. The members of an anonymous record are members of the
@@ -94,7 +94,7 @@ gm_choose_unit :: (lo: s64, hi: s64, widest: s64, limit_low: s64, limit_high: s6
 
 // Replaces the record's bitfield members with one storage field per unit, in `info.modified_declarations`.
 // Returns false, leaving the list untouched, when the record has no layout this can express.
-gm_group_bitfields :: (session: *GM_Sessions.Session, record: *Struct, info: *Struct_Extra_Info) -> bool { // jailint: allow(cognitive_complexity)
+gm_group_bitfields :: (session: *Generator_Session.Session, record: *Struct, info: *Struct_Extra_Info) -> bool { // jailint: allow(cognitive_complexity)
     generator := gm_active_generator();
     options := gm_active_options();
 
@@ -133,7 +133,7 @@ gm_group_bitfields :: (session: *GM_Sessions.Session, record: *Struct, info: *St
             window_high := (last_bit / container + 1) * container;
 
             if open < 0 || is_union || separated || window_low >= window_end {
-                group := GM_Sessions.new_owned(session, Bitfield);
+                group := Generator_Session.new_owned(session, Bitfield);
                 group.kind = .BITFIELD;
                 group.location = declaration.location;
                 group.parent = cast(*Declaration) record;
@@ -157,7 +157,7 @@ gm_group_bitfields :: (session: *GM_Sessions.Session, record: *Struct, info: *St
             unit.last_byte = max(unit.last_byte, last_bit / 8);
             unit.widest = max(unit.widest, storage.size);
             unit.offset = min(unit.offset, first_bit / 8);
-            GM_Sessions.append_owned(session, *unit.group.members, declaration);
+            Generator_Session.append_owned(session, *unit.group.members, declaration);
             continue;
         }
 
@@ -296,7 +296,7 @@ gm_group_bitfields :: (session: *GM_Sessions.Session, record: *Struct, info: *St
     for *entry: entries {
         if !entry.layout {
             if !entry.declaration return false;
-            GM_Sessions.append_movable_owned(session, *info.modified_declarations, entry.declaration);
+            Generator_Session.append_movable_owned(session, *info.modified_declarations, entry.declaration);
             continue;
         }
 
@@ -308,7 +308,7 @@ gm_group_bitfields :: (session: *GM_Sessions.Session, record: *Struct, info: *St
             cursor = entry.offset + entry.size;
         }
 
-        GM_Sessions.append_movable_owned(session, *info.modified_declarations, entry.declaration);
+        Generator_Session.append_movable_owned(session, *info.modified_declarations, entry.declaration);
     }
 
     if explicit {
@@ -319,9 +319,9 @@ gm_group_bitfields :: (session: *GM_Sessions.Session, record: *Struct, info: *St
     return true;
 }
 
-gm_add_padding :: (session: *GM_Sessions.Session, record: *Struct, info: *Struct_Extra_Info, offset: s64, bytes: s64) {
+gm_add_padding :: (session: *Generator_Session.Session, record: *Struct, info: *Struct_Extra_Info, offset: s64, bytes: s64) {
     name := gm_unused_member_name(session, record, tprint("__padding_%", offset));
     padding := gm_generated_member(session, record, name, gm_metadata_byte_storage(bytes), offset * 8);
 
-    GM_Sessions.append_movable_owned(session, *info.modified_declarations, padding);
+    Generator_Session.append_movable_owned(session, *info.modified_declarations, padding);
 }

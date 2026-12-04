@@ -208,17 +208,17 @@ shutdown :: (using group: *Thread_Group, timeout_milliseconds: s32 = -1) -> bool
 
 clock_seconds :: () -> float64 {
     #if OS == .WINDOWS {
-        counter: W.LARGE_INTEGER;
-        frequency: W.LARGE_INTEGER;
-        counted := W.QueryPerformanceCounter(*counter);
-        timed := W.QueryPerformanceFrequency(*frequency);
+        counter: Windows_Api.LARGE_INTEGER;
+        frequency: Windows_Api.LARGE_INTEGER;
+        counted := Windows_Api.QueryPerformanceCounter(*counter);
+        timed := Windows_Api.QueryPerformanceFrequency(*frequency);
 
         if !windows_thread_check(counted != 0 && timed != 0 && frequency.QuadPart > 0, "performance clock query failed") exit(1);
 
         return cast(float64) counter.QuadPart / cast(float64) frequency.QuadPart;
     } else {
-        value: P.timespec;
-        result := P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC, *value);
+        value: Posix_Api.timespec;
+        result := Posix_Api.clock_gettime(cast(Posix_Api.clockid_t) Posix_Api.CLOCK_MONOTONIC, *value);
         if !sdk_ok(result, "thread group clock query failed") c_abort();
         return cast(float64) value.tv_sec + cast(float64) value.tv_nsec / 1000000000.0;
     }

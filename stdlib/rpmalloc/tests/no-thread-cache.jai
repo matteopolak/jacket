@@ -13,14 +13,14 @@ Raw :: #import "rpmalloc"(USE_RAW = true, ENABLE_THREAD_CACHE = false, ENABLE_GL
 RawSmall :: #import "rpmalloc"(USE_RAW = true, ENABLE_THREAD_CACHE = false, ENABLE_GLOBAL_CACHE = false, ENABLE_STATISTICS = false);
 RawBothOff :: #import "rpmalloc"(USE_RAW = true, ENABLE_THREAD_CACHE = false, ENABLE_GLOBAL_CACHE = false);
 RawBothOffSmall :: #import "rpmalloc"(USE_RAW = true, ENABLE_THREAD_CACHE = false, ENABLE_GLOBAL_CACHE = false, ENABLE_STATISTICS = false);
-Bridge :: #import "internal/bindings/rpmalloc-heaps"(THREAD_CACHE = false, GLOBAL_CACHE = false);
+Rpmalloc_Heaps :: #import "internal/bindings/rpmalloc-heaps"(THREAD_CACHE = false, GLOBAL_CACHE = false);
 Domain :: #import "internal/bindings/rpmalloc-domain"(Owner = RPM.rpmalloc_config_t, STATISTICS = true, RAW = false, PUBLIC_HEAPS = true, GLOBAL_CACHE = false, THREAD_CACHE = false, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = false);
-NoStatsBridge :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = false, THREAD_CACHE = false, GLOBAL_CACHE = false);
-RawBridge :: #import "internal/bindings/rpmalloc-heaps"(RAW = true, PUBLIC_HEAPS = Settings.FIRST_CLASS_HEAPS, THREAD_CACHE = false, GLOBAL_CACHE = false);
-RawNoStatsBridge :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = false, RAW = true, PUBLIC_HEAPS = Settings.FIRST_CLASS_HEAPS, THREAD_CACHE = false, GLOBAL_CACHE = false);
+Rpmalloc_Heaps_No_Statistics :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = false, THREAD_CACHE = false, GLOBAL_CACHE = false);
+Rpmalloc_Heaps_Raw :: #import "internal/bindings/rpmalloc-heaps"(RAW = true, PUBLIC_HEAPS = Settings.FIRST_CLASS_HEAPS, THREAD_CACHE = false, GLOBAL_CACHE = false);
+Rpmalloc_Heaps_Raw_No_Statistics :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = false, RAW = true, PUBLIC_HEAPS = Settings.FIRST_CLASS_HEAPS, THREAD_CACHE = false, GLOBAL_CACHE = false);
 
-RawBaseBridge :: RawBridge;
-RawBaseNoStatsBridge :: RawNoStatsBridge;
+Rpmalloc_Heaps_Raw_Base :: Rpmalloc_Heaps_Raw;
+Rpmalloc_Heaps_Raw_Base_No_Statistics :: Rpmalloc_Heaps_Raw_No_Statistics;
 
 #load "../../Bindings_Generator/tests/driven/sdk/generated/rpmalloc-no-thread-cache-rewrite-layout.jai";
 
@@ -60,7 +60,7 @@ main :: () {
     }
 
     previous := Domain.select();
-    native := Bridge.native_heap(heap);
+    native := Rpmalloc_Heaps.native_heap(heap);
 
     Domain.restore(previous);
     assert(native != cast(*void) heap);

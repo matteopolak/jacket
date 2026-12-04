@@ -2,7 +2,7 @@
 #import "Basic";
 D :: #import "Basic"()(MEMORY_DEBUGGER = true, VISUALIZE_MEMORY_DEBUGGER = false);
 F :: #import "Flat_Pool";
-V :: #import "internal/allocation/virtual-memory";
+Virtual_Memory :: #import "internal/allocation/virtual-memory";
 
 live :: () -> count: s64, bytes: s64 {
     report := D.make_leak_report(for_visualizer = true);
@@ -21,7 +21,7 @@ live :: () -> count: s64, bytes: s64 {
 // Each pool shows as one block: the memory it has committed, which stays through a reset and goes on fini. The pools in
 // this test commit a single page unless said otherwise.
 main :: () {
-    page := cast(s64) V.page_size();
+    page := cast(s64) Virtual_Memory.page_size();
 
     pool: F.Flat_Pool;
     other: F.Flat_Pool;

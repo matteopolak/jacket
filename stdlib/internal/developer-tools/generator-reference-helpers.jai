@@ -36,7 +36,7 @@ gm_reference_expression :: (cur: CXCursor, location: Location) -> *Literal {
     is_const := (declaration.decl_flags & .IS_CONST) != 0 || (declaration.type && (declaration.type.flags & .CONST) != 0);
     if !is_const || (declaration.storage_class == .Static && !declaration.expression) return null;
 
-    result := GM_Sessions.new_owned(session, Literal);
+    result := Generator_Session.new_owned(session, Literal);
     result.location = location;
 
     if declaration.parent && declaration.parent.kind == .ENUM {

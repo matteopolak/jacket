@@ -135,7 +135,7 @@ convert_image_to_icns :: (input_path: string, output_path: string) -> bool {
 
         defer B.free(native);
 
-        if !Native.mkdtemp(native) {
+        if !Posix_Api.mkdtemp(native) {
             report("icon conversion temporary directory creation failed\n");
             return false;
         }
@@ -160,7 +160,7 @@ B :: #import "Basic";
     S :: #import "String";
     F :: #import "File";
     P :: #import "Process";
-    Native :: #import "internal/bindings/posix-api";
+    Posix_Api :: #import "internal/bindings/posix-api";
 
     tool_path :: (path: string) -> string {
         if S.is_absolute_path(path) return B.copy_string(path);

@@ -58,9 +58,9 @@
 // module without `DEFINE_ANDROID_MAIN_AND_CALL_THIS`.
 android_file_exists_in_package :: (name: string) -> bool {
     app := binding_app();
-    terminated := Native.terminated_copy(Policy.package_name(name));
+    terminated := Native_Memory.terminated_copy(Policy.package_name(name));
 
-    defer Native.release(terminated);
+    defer Native_Memory.release(terminated);
     asset := AAssetManager_open(app.activity.assetManager, terminated, cast(s32) AASSET_MODE.UNKNOWN);
     if !asset return false;
 
@@ -75,9 +75,9 @@ android_file_exists_in_package :: (name: string) -> bool {
 // [android_file_exists_in_package] does.
 android_directory_exists_in_package :: (name: string) -> bool {
     app := binding_app();
-    terminated := Native.terminated_copy(name);
+    terminated := Native_Memory.terminated_copy(name);
 
-    defer Native.release(terminated);
+    defer Native_Memory.release(terminated);
     directory := AAssetManager_openDir(app.activity.assetManager, terminated);
     if !directory return false;
 
@@ -125,7 +125,7 @@ android_logger :: (message: string, #discard data: *void, info: Log_Info) {
 #scope_file
 Commands :: #import "internal/bindings/android-commands";
 Policy :: #import "internal/bindings/android-policy";
-Native :: #import "internal/bindings/native";
+Native_Memory :: #import "internal/bindings/native";
 Basic :: #import "Basic";
 
 #if OS == .ANDROID {

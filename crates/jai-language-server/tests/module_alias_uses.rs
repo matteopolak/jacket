@@ -38,7 +38,7 @@ fn probe() {
         let mut uses = 0;
 
         for (line, content) in text.lines().enumerate() {
-            for (column, _) in content.match_indices("W.") {
+            for (column, _) in content.match_indices("Windows_Api.") {
                 if column > 0 && content.as_bytes()[column - 1].is_ascii_alphanumeric() {
                     continue;
                 }
@@ -49,13 +49,17 @@ fn probe() {
                 };
                 let found = session.definition(&uri, position).unwrap();
 
-                assert_eq!(found.len(), 1, "{label}: definition of `W` at {position:?}");
+                assert_eq!(
+                    found.len(),
+                    1,
+                    "{label}: definition of `Windows_Api` at {position:?}"
+                );
                 assert!(
                     found[0]
                         .uri
                         .ends_with(windows.file_name().unwrap().to_str().unwrap())
                         && found[0].uri.contains("/windows-api/"),
-                    "{label}: `W` at {position:?} went to {}",
+                    "{label}: `Windows_Api` at {position:?} went to {}",
                     found[0].uri
                 );
                 let hover = session.hover(&uri, position).unwrap().unwrap();
@@ -64,8 +68,8 @@ fn probe() {
                     hover
                         .contents
                         .value
-                        .starts_with("W :: #import \"internal/bindings/windows-api\""),
-                    "{label}: hover of `W` at {position:?}: {}",
+                        .starts_with("Windows_Api :: #import \"internal/bindings/windows-api\""),
+                    "{label}: hover of `Windows_Api` at {position:?}: {}",
                     hover.contents.value
                 );
                 uses += 1;

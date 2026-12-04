@@ -1,12 +1,11 @@
 #scope_module
-GM_Sessions :: #import "internal/developer-tools/generator-session";
 
 gm_active_options :: () -> *Generate_Bindings_Options {
-    return cast(*Generate_Bindings_Options) GM_Sessions.active_options();
+    return cast(*Generate_Bindings_Options) Generator_Session.active_options();
 }
 
-gm_current_session :: () -> *GM_Sessions.Session {
-    return GM_Sessions.current(TARGET_OS);
+gm_current_session :: () -> *Generator_Session.Session {
+    return Generator_Session.current(TARGET_OS);
 }
 
 // Why `context.generator` cannot be used here, or "" when it can: none is active, or the session that owns the running

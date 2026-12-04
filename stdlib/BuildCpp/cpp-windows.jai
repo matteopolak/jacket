@@ -95,9 +95,9 @@ create_intermediate_directory :: (basename: string) -> string, bool {
         wide, converted := Wide.utf8_to_wide(path);
 
         defer free(wide);
-        if converted && Native.CreateDirectoryW(wide, null) != 0 return path, true;
+        if converted && Windows_Api.CreateDirectoryW(wide, null) != 0 return path, true;
 
-        error := Native.GetLastError();
+        error := Windows_Api.GetLastError();
 
         free(path);
         if !converted || cast(u32) error != WIN32_ALREADY_EXISTS return .{}, false;
@@ -112,8 +112,8 @@ cleanup_file :: (path: string, failure: *string) -> bool {
     defer free(wide);
 
     if converted {
-        if Native.DeleteFileW(wide) != 0 return true;
-        error := cast(u32) Native.GetLastError();
+        if Windows_Api.DeleteFileW(wide) != 0 return true;
+        error := cast(u32) Windows_Api.GetLastError();
         if error == 2 || error == 3 return true;
     }
 
@@ -423,7 +423,7 @@ random_bytes :: (algorithm: *void, buffer: *u8, count: u32, flags: u32) -> s32 #
 
 #scope_file
 #import "Basic";
-Native :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api";
 Wide :: #import "Windows_Utf8";
 U :: #import "File_Utilities";
 S :: #import "String";

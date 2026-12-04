@@ -14,7 +14,7 @@ simulator_sdk_path :: () -> string {
 
 #scope_file
 Target_Triple :: #import "internal/target-triple";
-Native :: #import "internal/bindings/native";
+Native_Memory :: #import "internal/bindings/native";
 
 ios_path: string;
 simulator_path: string;
@@ -45,9 +45,9 @@ sdk_lookup :: (command: *u8) -> string {
     }
 
     capacity: s64 = 256;
-    buffer := cast(*u8) Native.allocate(capacity);
+    buffer := cast(*u8) Native_Memory.allocate(capacity);
 
-    defer Native.release(buffer);
+    defer Native_Memory.release(buffer);
     n: s64;
     failed := false;
 
@@ -56,11 +56,11 @@ sdk_lookup :: (command: *u8) -> string {
             if capacity > 0x3fff_ffff_ffff_ffff c_abort();
 
             capacity *= 2;
-            grown := cast(*u8) Native.allocate(capacity);
+            grown := cast(*u8) Native_Memory.allocate(capacity);
 
             memcpy(grown, buffer, n);
 
-            Native.release(buffer);
+            Native_Memory.release(buffer);
             buffer = grown;
         }
 
@@ -93,7 +93,7 @@ sdk_lookup :: (command: *u8) -> string {
         return "";
     }
 
-    data := cast(*u8) Native.allocate(n - start);
+    data := cast(*u8) Native_Memory.allocate(n - start);
     for i: 0..n - start - 1 data[i] = buffer[start + i];
 
     return string.{ data = data, count = n - start };

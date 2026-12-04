@@ -93,12 +93,12 @@ gm_vtable_slot_type :: (function: *Function) -> *CType {
     session := gm_current_session();
     generator := gm_active_generator();
     native := function.type.type_of_function;
-    type := GM_Sessions.new_owned(session, CType);
+    type := Generator_Session.new_owned(session, CType);
     type.size = gm_pointer_size();
     type.alignment = type.size;
 
     if !generator.type_def_void {
-        generator.type_def_void = GM_Sessions.new_owned(session, CType);
+        generator.type_def_void = Generator_Session.new_owned(session, CType);
         generator.type_def_void.flags = .VOID | .SHARED;
         generator.type_def_void.size = 0;
         generator.type_def_void.alignment = 1;
@@ -114,14 +114,14 @@ gm_vtable_slot_type :: (function: *Function) -> *CType {
         return null;
     }
 
-    signature := GM_Sessions.new_owned(session, Function_Type);
+    signature := Generator_Session.new_owned(session, Function_Type);
 
     type.type_of_function = signature;
     // `#cpp_method` places an MSVC aggregate result's hidden pointer after `this` itself.
     signature.return_type = native.return_type;
     signature.flags = (native.flags & ~Function_Type.Flags.INLINE) | .CPP_METHOD;
 
-    for argument: native.arguments GM_Sessions.append_owned(session, *signature.arguments, argument);
+    for argument: native.arguments Generator_Session.append_owned(session, *signature.arguments, argument);
 
     return type;
 }

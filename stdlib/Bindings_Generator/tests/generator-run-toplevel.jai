@@ -2,7 +2,7 @@
 // Independent native input; no optional assert contains required work.
 #import "Basic";
 B :: #import "Bindings_Generator";
-S :: #import "internal/developer-tools/generator-session";
+Generator_Session :: #import "internal/developer-tools/generator-session";
 ST :: #import "String";
 
 warnings: s64;
@@ -42,7 +42,7 @@ run_case :: (exempt_path: bool, exempt_namespace := false) -> s64 {
     defer array_free(options.path_fragments_to_treat_as_non_system_paths);
     B.init_generator(*generator, options);
     defer B.deinit_generator(*generator);
-    S.activate(*generator, *options, context._bindings_generator_session);
+    Generator_Session.activate(*generator, *options, context._bindings_generator_session);
     generator.clang_index = B.clang_createIndex(0, 0);
     assert(generator.clang_index != null);
     filename := to_c_string(tprint("%../../../stdlib/Bindings_Generator/tests/driven/generator-run-main.hpp", #filepath));

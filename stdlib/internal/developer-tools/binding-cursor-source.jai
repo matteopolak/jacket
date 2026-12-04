@@ -14,7 +14,7 @@ to_string :: (location: Location) -> string {
         session := gm_current_session();
 
         assert(session != null, "Bindings_Generator: filename cache needs active ownership");
-        filename = GM_Sessions.copy_text(session, to_string(clang_getCString(native)));
+        filename = Generator_Session.copy_text(session, to_string(clang_getCString(native)));
         to_lower_in_place(filename);
         GM_Table.table_add(*generator.filenames, location.file, filename);
     }
@@ -104,7 +104,7 @@ fill_template_arguments_for_expression :: (expr: *Literal, arguments: *[..] *Exp
             type := create_type(clang_getCursorType(child), child);
             if !type return false;
 
-            reference := GM_Sessions.new_owned(session, Type_Reference);
+            reference := Generator_Session.new_owned(session, Type_Reference);
             reference.kind = .TYPE_REFERENCE;
             reference.type = type;
             converted = cast(*Expression) reference;
@@ -114,9 +114,9 @@ fill_template_arguments_for_expression :: (expr: *Literal, arguments: *[..] *Exp
         }
 
         if !converted {
-            type := GM_Sessions.new_owned(session, CType);
+            type := Generator_Session.new_owned(session, CType);
             type.hardcoded_jai_string = "__Unsupported_Template_Argument";
-            reference := GM_Sessions.new_owned(session, Type_Reference);
+            reference := Generator_Session.new_owned(session, Type_Reference);
             reference.kind = .TYPE_REFERENCE;
             reference.type = type;
             array_add(arguments, cast(*Expression) reference);
@@ -274,7 +274,7 @@ binding_release_evaluation_probe :: () {
 }
 
 // Parses the generator's headers once more with a variable declared for every object-like macro.
-binding_build_probe :: (input: *GM_Sessions.Parse_Input, generator: *Generator, also: string) -> bool {
+binding_build_probe :: (input: *Generator_Session.Parse_Input, generator: *Generator, also: string) -> bool {
     binding_release_evaluation_probe();
 
     for index: 0..cast(s64) clang_getNumDiagnostics(generator.translation_unit) - 1 {
@@ -432,7 +432,7 @@ binding_build_probe :: (input: *GM_Sessions.Parse_Input, generator: *Generator, 
 // The value of the macro `expression` as a variable of the shared probe unit, which the caller must not dispose.
 //
 // `available` is false when the probe could not be built, and `supported` when the macro has no value of a type.
-binding_open_evaluation_probe :: (input: *GM_Sessions.Parse_Input, expression: string) -> CXTranslationUnit, CXCursor, available: bool, supported: bool {
+binding_open_evaluation_probe :: (input: *Generator_Session.Parse_Input, expression: string) -> CXTranslationUnit, CXCursor, available: bool, supported: bool {
     empty := clang_getNullCursor();
     generator := gp_current_generator();
 

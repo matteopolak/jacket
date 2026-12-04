@@ -102,7 +102,7 @@ unmapping_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size
 #scope_file
 H :: #import "Hash_Table";
 T :: #import "Thread";
-VM :: #import "internal/allocation/virtual-memory";
+Virtual_Memory :: #import "internal/allocation/virtual-memory";
 
 Wrapper_Allocation :: struct {
     owner: Allocator;
@@ -110,13 +110,13 @@ Wrapper_Allocation :: struct {
 }
 
 #if OS == .WINDOWS {
-    W :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api";
     S :: #import "System";
 
-    OS_Error_Code :: W.OS_Error_Code;
+    OS_Error_Code :: Windows_Api.OS_Error_Code;
 
     last_error :: () -> OS_Error_Code {
-        return cast(OS_Error_Code) W.GetLastError();
+        return cast(OS_Error_Code) Windows_Api.GetLastError();
     }
 
     allocation_overflow :: () -> OS_Error_Code {
@@ -127,19 +127,19 @@ Wrapper_Allocation :: struct {
         return S.get_error_string(code);
     }
 } else {
-    P :: #import "internal/bindings/posix-api";
+    Posix_Api :: #import "internal/bindings/posix-api";
 
-    OS_Error_Code :: P.OS_Error_Code;
+    OS_Error_Code :: Posix_Api.OS_Error_Code;
 
     #import "internal/libc";
 
     last_error :: () -> OS_Error_Code {
-        return P.errno();
+        return Posix_Api.errno();
     }
 
     allocation_overflow :: () -> OS_Error_Code {
-        P.set_errno(P.ENOMEM);
-        return P.ENOMEM;
+        Posix_Api.set_errno(Posix_Api.ENOMEM);
+        return Posix_Api.ENOMEM;
     }
 
     error_description :: (code: OS_Error_Code) -> string {
@@ -156,7 +156,7 @@ report_failure :: (code: OS_Error_Code) {
 }
 
 page_size :: () -> s64 {
-    size := VM.page_size();
+    size := Virtual_Memory.page_size();
     assert(size > 0, "OS page-size query failed");
     return size;
 }
@@ -184,20 +184,20 @@ allocate :: (wrapper: *Unmapping_Allocator, bytes: s64) -> *void {
     }
 
     total := writable + page;
-    base := VM.reserve(cast(u64) total);
+    base := Virtual_Memory.reserve(cast(u64) total);
 
     if !base {
         report_failure(last_error());
         return null;
     }
 
-    if writable > 0 && !VM.commit(base, cast(u64) writable) {
+    if writable > 0 && !Virtual_Memory.commit(base, cast(u64) writable) {
         error := last_error();
 
-        if !VM.release(base, cast(u64) total) report_failure(last_error());
+        if !Virtual_Memory.release(base, cast(u64) total) report_failure(last_error());
 
         report_failure(error);
-        #if OS != .WINDOWS P.set_errno(error);
+        #if OS != .WINDOWS Posix_Api.set_errno(error);
 
         return null;
     }
@@ -230,7 +230,7 @@ protect_old :: (wrapper: *Unmapping_Allocator, memory: *void, bytes: u64) {
     if !valid return;
 
     base := cast(*u8) memory - writable + effective;
-    if writable > 0 && !VM.read_only(base, cast(u64) writable) {
+    if writable > 0 && !Virtual_Memory.read_only(base, cast(u64) writable) {
         report_failure(last_error());
         assert(false, "freed mapping could not be protected");
         return;

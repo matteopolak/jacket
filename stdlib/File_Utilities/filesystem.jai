@@ -32,10 +32,10 @@ is_directory :: (path: string) -> bool, success: bool {
     name := to_c_string(path);
 
     defer free(name);
-    stat: P.stat_t;
-    if P.stat(name, *stat) != 0 return false, false;
+    stat: Posix_Api.stat_t;
+    if Posix_Api.stat(name, *stat) != 0 return false, false;
 
-    return P.S_ISDIR(stat.st_mode), true;
+    return Posix_Api.S_ISDIR(stat.st_mode), true;
 }
 
 // Fills in `modification_time` and `size` of `info` from `info.full_name` when the time is still `APOLLO_TIME_INVALID`.
@@ -152,9 +152,9 @@ file_exists :: (path: string) -> bool {
     name := to_c_string(path);
 
     defer free(name);
-    stat: P.stat_t;
+    stat: Posix_Api.stat_t;
 
-    return P.stat(name, *stat) == 0;
+    return Posix_Api.stat(name, *stat) == 0;
 }
 
 // When the file was last written, how many bytes it holds, and whether it exists: `(modtime, size, file_exists)`.
@@ -188,8 +188,8 @@ file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64
     name := to_c_string(file_path);
 
     defer free(name);
-    stat: P.stat_t;
-    if P.stat(name, *stat) != 0 return APOLLO_TIME_INVALID, 0, false;
+    stat: Posix_Api.stat_t;
+    if Posix_Api.stat(name, *stat) != 0 return APOLLO_TIME_INVALID, 0, false;
 
     return stat_timestamp(stat), stat.st_size, true;
 }
@@ -254,12 +254,12 @@ copy_file :: (source: string, dest: string, silent := true) -> bool {
     dest_name := to_c_string(dest);
 
     defer free(dest_name);
-    source_stat: P.stat_t;
-    dest_stat: P.stat_t;
+    source_stat: Posix_Api.stat_t;
+    dest_stat: Posix_Api.stat_t;
 
-    if P.stat(source_name, *source_stat) != 0 return false;
-    if P.S_ISDIR(source_stat.st_mode) return false;
-    if P.stat(dest_name, *dest_stat) == 0 && source_stat.st_dev == dest_stat.st_dev && source_stat.st_ino == dest_stat.st_ino return false;
+    if Posix_Api.stat(source_name, *source_stat) != 0 return false;
+    if Posix_Api.S_ISDIR(source_stat.st_mode) return false;
+    if Posix_Api.stat(dest_name, *dest_stat) == 0 && source_stat.st_dev == dest_stat.st_dev && source_stat.st_ino == dest_stat.st_ino return false;
 
     input, ok := F.file_open(source);
     if !ok return false;
@@ -450,8 +450,8 @@ how_much_of_path_exists_on_the_local_filesystem :: (path: Path) -> (fully_exists
 
 #scope_file
 #import "Basic";
-#if OS == .WASM P :: #import "internal/files/wasi-libc";
-else P :: #import "internal/bindings/posix-api";
+#if OS == .WASM Posix_Api :: #import "internal/files/wasi-libc";
+else Posix_Api :: #import "internal/bindings/posix-api";
 F :: #import "File";
 S :: #import "String";
 Native_Path :: #import "internal/native-path";
@@ -474,8 +474,8 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
     name := to_c_string(path);
 
     defer free(name);
-    parent_stat: P.stat_t;
-    if P.stat(name, *parent_stat) != 0 || !P.S_ISDIR(parent_stat.st_mode) return false;
+    parent_stat: Posix_Api.stat_t;
+    if Posix_Api.stat(name, *parent_stat) != 0 || !Posix_Api.S_ISDIR(parent_stat.st_mode) return false;
 
     identity := Directory_Identity.{ cast(u64) parent_stat.st_dev, cast(u64) parent_stat.st_ino };
     // Only ancestor identities suppress descent; distinct paths to a directory remain visitable.
@@ -483,16 +483,16 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
 
     array_add(ancestors, identity);
     defer ancestors.count -= 1;
-    directory := P.opendir(name);
+    directory := Posix_Api.opendir(name);
     if !directory return false;
 
     success := true;
 
     while true {
-        P.set_errno(cast(P.OS_Error_Code) 0);
-        entry := P.readdir(directory);
+        Posix_Api.set_errno(cast(Posix_Api.OS_Error_Code) 0);
+        entry := Posix_Api.readdir(directory);
         if !entry {
-            if P.errno() != 0 success = false;
+            if Posix_Api.errno() != 0 success = false;
             break;
         }
 
@@ -505,27 +505,27 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
         cname := to_c_string(full);
 
         defer free(cname);
-        stat: P.stat_t;
+        stat: Posix_Api.stat_t;
         info: File_Visit_Info;
         info.short_name = short;
         info.full_name = full;
         info.modification_time = APOLLO_TIME_INVALID;
 
-        if P.lstat(cname, *stat) != 0 {
+        if Posix_Api.lstat(cname, *stat) != 0 {
             info.had_error = true;
             success = false;
         } else {
-            info.is_symlink = P.S_ISLNK(stat.st_mode);
+            info.is_symlink = Posix_Api.S_ISLNK(stat.st_mode);
             if info.is_symlink {
-                target: P.stat_t;
-                if P.stat(cname, *target) == 0 stat = target;
-                else if P.errno() != cast(P.OS_Error_Code) P.ENOENT {
+                target: Posix_Api.stat_t;
+                if Posix_Api.stat(cname, *target) == 0 stat = target;
+                else if Posix_Api.errno() != cast(Posix_Api.OS_Error_Code) Posix_Api.ENOENT {
                     info.had_error = true;
                     success = false;
                 }
             }
 
-            info.is_directory = P.S_ISDIR(stat.st_mode);
+            info.is_directory = Posix_Api.S_ISDIR(stat.st_mode);
             info.size = stat.st_size;
             info.modification_time = stat_timestamp(stat);
         }
@@ -541,7 +541,7 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
         }
     }
 
-    if P.closedir(directory) != 0 success = false;
+    if Posix_Api.closedir(directory) != 0 success = false;
 
     return success;
 }
@@ -595,7 +595,7 @@ canonical_destination :: (path: string) -> string, bool {
     return "", false;
 }
 
-stat_timestamp :: (stat: P.stat_t) -> Apollo_Time #no_aoc {
+stat_timestamp :: (stat: Posix_Api.stat_t) -> Apollo_Time #no_aoc {
     #if OS == .MACOS {
         modified := stat.st_mtimespec;
     } else #if OS == .LINUX || OS == .ANDROID {
@@ -623,8 +623,8 @@ push_directory :: (path: string, ancestors: *[..] Directory_Identity) -> bool {
     name := to_c_string(path);
 
     defer free(name);
-    stat: P.stat_t;
-    if P.stat(name, *stat) != 0 || !P.S_ISDIR(stat.st_mode) return false;
+    stat: Posix_Api.stat_t;
+    if Posix_Api.stat(name, *stat) != 0 || !Posix_Api.S_ISDIR(stat.st_mode) return false;
 
     device := cast(u64) stat.st_dev;
     inode := cast(u64) stat.st_ino;
@@ -645,20 +645,20 @@ copy_tree :: (source: string, dest: string, ancestors: *[..] Directory_Identity)
     name := to_c_string(source);
 
     defer free(name);
-    directory := P.opendir(name);
+    directory := Posix_Api.opendir(name);
     if !directory return false;
 
     copied := copy_directory_entries(directory, source, dest, ancestors);
-    closed := P.closedir(directory) == 0;
+    closed := Posix_Api.closedir(directory) == 0;
 
     return copied && closed;
 }
 
-copy_directory_entries :: (directory: *P.DIR, source: string, dest: string, ancestors: *[..] Directory_Identity) -> bool {
+copy_directory_entries :: (directory: *Posix_Api.DIR, source: string, dest: string, ancestors: *[..] Directory_Identity) -> bool {
     while true {
-        P.set_errno(cast(P.OS_Error_Code) 0);
-        entry := P.readdir(directory);
-        if !entry return P.errno() == 0;
+        Posix_Api.set_errno(cast(Posix_Api.OS_Error_Code) 0);
+        entry := Posix_Api.readdir(directory);
+        if !entry return Posix_Api.errno() == 0;
 
         short := to_string(entry.d_name.data);
         if short == "." || short == ".." continue;
@@ -672,10 +672,10 @@ copy_directory_entries :: (directory: *P.DIR, source: string, dest: string, ance
         cname := to_c_string(from);
 
         defer free(cname);
-        stat: P.stat_t;
-        if P.stat(cname, *stat) != 0 return false;
+        stat: Posix_Api.stat_t;
+        if Posix_Api.stat(cname, *stat) != 0 return false;
 
-        if P.S_ISDIR(stat.st_mode) {
+        if Posix_Api.S_ISDIR(stat.st_mode) {
             if !copy_tree(from, to, ancestors) return false;
         } else if !copy_file(from, to) return false;
     }

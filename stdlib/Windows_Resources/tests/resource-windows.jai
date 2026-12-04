@@ -4,9 +4,9 @@
 F :: #import "File";
 #load "../transactions.jai";
 B :: #import "Basic";
-W :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api";
 Public :: #import "Windows_Resources";
-Icons :: #import "internal/resource-wire/icon-directory";
+Icon_Directory :: #import "internal/resource-wire/icon-directory";
 Paths :: #import "internal/files/windows-text";
 Win :: #import "Windows";
 
@@ -56,11 +56,11 @@ main :: () {
     manifest := "<?xml version=\"1.0\" encoding=\"UTF-8\"?><assembly xmlns=\"urn:schemas-microsoft-com:asm.v1\" manifestVersion=\"1.0\"><assemblyIdentity type=\"win32\" name=\"portable.data.fixture\" version=\"1.0.0.0\"/></assembly>";
 
     assert(write_manifest_resource(destination, manifest, 1, 1033));
-    valid, directory := Icons.inspect(icon);
+    valid, directory := Icon_Directory.inspect(icon);
 
     assert(valid);
-    defer Icons.release(*directory);
-    group_ok, group := Icons.make_group(directory, 600);
+    defer Icon_Directory.release(*directory);
+    group_ok, group := Icon_Directory.make_group(directory, 600);
 
     assert(group_ok);
     defer free(group);

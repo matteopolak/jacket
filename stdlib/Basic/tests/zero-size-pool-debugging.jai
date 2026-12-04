@@ -2,7 +2,7 @@
 #import "Basic";
 D :: #import "Basic"()(MEMORY_DEBUGGER = true, VISUALIZE_MEMORY_DEBUGGER = false);
 F :: #import "Flat_Pool";
-V :: #import "internal/allocation/virtual-memory";
+Virtual_Memory :: #import "internal/allocation/virtual-memory";
 
 exercise :: () {
     pool: F.Flat_Pool;
@@ -33,7 +33,7 @@ exercise :: () {
     }
 
     // The two nonempty ranges and the page the pool committed for them.
-    assert(count == 3 && bytes == 11 + cast(s64) V.page_size());
+    assert(count == 3 && bytes == 11 + cast(s64) Virtual_Memory.page_size());
     D.deinit(*report);
 }
 

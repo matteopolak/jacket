@@ -13,14 +13,14 @@ SET_NAME_INSIDE_THREAD :: OS == .MACOS || OS == .IOS;
 
 #if OS == .WINDOWS {
     // The system lock inside a [Mutex].
-    Per_OS_Critical_Section_Type :: W.CRITICAL_SECTION;
+    Per_OS_Critical_Section_Type :: Windows_Api.CRITICAL_SECTION;
     // The system condition variable inside a [Condition_Variable].
-    Per_OS_Condition_Variable_Type :: W.CONDITION_VARIABLE;
+    Per_OS_Condition_Variable_Type :: Windows_Api.CONDITION_VARIABLE;
 } else {
     // The system lock inside a [Mutex].
-    Per_OS_Critical_Section_Type :: P.pthread_mutex_t;
+    Per_OS_Critical_Section_Type :: Posix_Api.pthread_mutex_t;
     // The system condition variable inside a [Condition_Variable].
-    Per_OS_Condition_Variable_Type :: P.pthread_cond_t;
+    Per_OS_Condition_Variable_Type :: Posix_Api.pthread_cond_t;
 }
 
 // What `wait_for` returns: `.SUCCESS` when it took a count, `.TIMEOUT` when the time ran out and `.ERROR` when the wait failed.
@@ -75,7 +75,7 @@ Condition_Variable :: struct {
     // between threads.
     // Sources: [@code-22, platforms/linux.jai:302], [@code-224, module.jai:202], [@code-406, voronoi.jai:276]
     Semaphore :: struct {
-        event: W.HANDLE;
+        event: Windows_Api.HANDLE;
     }
 } else #if OS == .MACOS {
     // A counter threads can wait on; see the Windows variant.
@@ -88,20 +88,20 @@ Condition_Variable :: struct {
     // A counter threads can wait on; see the Windows variant.
     // Sources: [@code-22, platforms/linux.jai:302], [@code-224, module.jai:202], [@code-406, voronoi.jai:276]
     Semaphore :: struct {
-        semaphore: P.sem_t;
+        semaphore: Posix_Api.sem_t;
     }
 }
 
 #if OS == .WINDOWS {
     // The system handle and id behind a `Thread`.
     Thread_Os_Specific :: struct {
-        windows_thread: W.HANDLE;
+        windows_thread: Windows_Api.HANDLE;
         windows_thread_id: s32;
     }
 } else {
     // The pthread behind a `Thread` and the semaphores that track whether it is running.
     Thread_Os_Specific :: struct {
-        thread_handle: P.pthread_t;
+        thread_handle: Posix_Api.pthread_t;
         is_alive_semaphore: Semaphore;
         suspended_semaphore: Semaphore;
         is_done: bool;

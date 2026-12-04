@@ -3,7 +3,7 @@
 RPM :: #import "rpmalloc"(ENABLE_STATISTICS = false, ENABLE_ADAPTIVE_THREAD_CACHE = true);
 Stats :: #import "rpmalloc"(ENABLE_ADAPTIVE_THREAD_CACHE = true);
 Raw :: #import "rpmalloc"(USE_RAW = true, ENABLE_STATISTICS = false, ENABLE_ADAPTIVE_THREAD_CACHE = true);
-Bridge :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = false, ADAPTIVE = true);
+Rpmalloc_Heaps :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = false, ADAPTIVE = true);
 Domain :: #import "internal/bindings/rpmalloc-domain"(Owner = RPM.rpmalloc_config_t, STATISTICS = false, RAW = false, PUBLIC_HEAPS = true, GLOBAL_CACHE = true, THREAD_CACHE = true, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = true);
 
 probe :: #library,system "rpmalloc_adaptive_probe";
@@ -25,7 +25,7 @@ main :: () {
 
     check(heap != null);
     check(size_of(type_of(heap.span_use[0])) == 8);
-    check(size_of(type_of(heap.*)) == Bridge.layout_size(6));
+    check(size_of(type_of(heap.*)) == Rpmalloc_Heaps.layout_size(6));
     slots: [31] *void;
     for *slots {
         it.* = RPM.heap_alloc(heap, 4096);
@@ -34,7 +34,7 @@ main :: () {
     }
 
     previous := Domain.select();
-    native := cast(*void) Bridge.native_heap(heap);
+    native := cast(*void) Rpmalloc_Heaps.native_heap(heap);
 
     Domain.restore(previous);
 

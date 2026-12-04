@@ -82,7 +82,7 @@ gm_dependent_type :: (native: CXType, children: [] CXCursor, depth := 0) -> *CTy
         declaration := gm_objc_type_param(referred);
         if !declaration return null, 0;
 
-        result := GM_Sessions.new_owned(gm_current_session(), CType);
+        result := Generator_Session.new_owned(gm_current_session(), CType);
         result.type_of_declaration = declaration;
         result.size = clang_Type_getSizeOf(native);
         result.alignment = clang_Type_getAlignOf(native);
@@ -161,7 +161,7 @@ gm_template_application :: (native: CXType, template_cur: CXCursor, location_cur
     session := gm_current_session();
     if !session return null;
 
-    result := GM_Sessions.new_owned(session, CType);
+    result := Generator_Session.new_owned(session, CType);
     result.type_of_struct = record;
     result.size = clang_Type_getSizeOf(native);
     result.alignment = clang_Type_getAlignOf(native);
@@ -177,7 +177,7 @@ gm_template_application :: (native: CXType, template_cur: CXCursor, location_cur
             }
 
             kind := clang_Cursor_getTemplateArgumentKind(specialization, cast(u32) i);
-            literal := GM_Sessions.new_owned(session, Literal);
+            literal := Generator_Session.new_owned(session, Literal);
 
             if kind == .NullPtr literal.literal_kind = .NULL;
             else if kind == .Integral {
@@ -209,7 +209,7 @@ gm_template_application :: (native: CXType, template_cur: CXCursor, location_cur
                 return null;
             }
 
-            GM_Sessions.append_owned(session, *result.template_instantiation_params, cast(*Expression) literal);
+            Generator_Session.append_owned(session, *result.template_instantiation_params, cast(*Expression) literal);
             continue;
         }
 
@@ -221,10 +221,10 @@ gm_template_application :: (native: CXType, template_cur: CXCursor, location_cur
         type := gm_build_type(argument, location_cur, false, depth + 1, supplied, use_supplied);
         if !type return null;
 
-        reference := GM_Sessions.new_owned(session, Type_Reference);
+        reference := Generator_Session.new_owned(session, Type_Reference);
         reference.kind = .TYPE_REFERENCE;
         reference.type = type;
-        GM_Sessions.append_owned(session, *result.template_instantiation_params, cast(*Expression) reference);
+        Generator_Session.append_owned(session, *result.template_instantiation_params, cast(*Expression) reference);
     }
 
     return gm_apply_qualifiers(result, native);
@@ -239,7 +239,7 @@ gm_clone_template_expression :: (expression: *Expression, depth := 0) -> *Expres
     session := gm_current_session();
 
     if expression.kind == .TYPE_REFERENCE {
-        result := GM_Sessions.new_owned(session, Type_Reference);
+        result := Generator_Session.new_owned(session, Type_Reference);
         result.kind = .TYPE_REFERENCE;
         result.type = (cast(*Type_Reference) expression).type;
         return cast(*Expression) result;
@@ -252,18 +252,18 @@ gm_clone_template_expression :: (expression: *Expression, depth := 0) -> *Expres
             return null;
         }
 
-        result := GM_Sessions.new_owned(session, Literal);
+        result := Generator_Session.new_owned(session, Literal);
         result.literal_kind = source.literal_kind;
         result.location = source.location;
-        result.raw_value = GM_Sessions.copy_text(session, source.raw_value);
+        result.raw_value = Generator_Session.copy_text(session, source.raw_value);
 
         for argument: source.template_instantiation_params {
             copy := gm_clone_template_expression(argument, depth + 1);
             if !copy return null;
-            GM_Sessions.append_owned(session, *result.template_instantiation_params, copy);
+            Generator_Session.append_owned(session, *result.template_instantiation_params, copy);
         }
 
-        if source.literal_kind == .STRING || source.literal_kind == .RAW_CPP_TOKENS result.string_value = GM_Sessions.copy_text(session, source.string_value);
+        if source.literal_kind == .STRING || source.literal_kind == .RAW_CPP_TOKENS result.string_value = Generator_Session.copy_text(session, source.string_value);
         else if source.literal_kind == .INTEGER result.int_value = source.int_value;
         else if source.literal_kind == .UNSIGNED_INTEGER result.uint_value = source.uint_value;
         else if source.literal_kind == .FLOAT result.float_value = source.float_value;
@@ -280,7 +280,7 @@ gm_clone_template_expression :: (expression: *Expression, depth := 0) -> *Expres
     }
 
     if expression.kind == .PAREN_EXPRESSION {
-        result := GM_Sessions.new_owned(session, Paren_Expression);
+        result := Generator_Session.new_owned(session, Paren_Expression);
         result.kind = .PAREN_EXPRESSION;
         result.child = gm_clone_template_expression((cast(*Paren_Expression) expression).child, depth + 1);
         if !result.child return null;
@@ -290,9 +290,9 @@ gm_clone_template_expression :: (expression: *Expression, depth := 0) -> *Expres
 
     if expression.kind == .UNARY_OPERATOR {
         source := cast(*Unary_Operator) expression;
-        result := GM_Sessions.new_owned(session, Unary_Operator);
+        result := Generator_Session.new_owned(session, Unary_Operator);
         result.kind = .UNARY_OPERATOR;
-        result.op = GM_Sessions.copy_text(session, source.op);
+        result.op = Generator_Session.copy_text(session, source.op);
         result.child = gm_clone_template_expression(source.child, depth + 1);
         if !result.child return null;
 
@@ -301,9 +301,9 @@ gm_clone_template_expression :: (expression: *Expression, depth := 0) -> *Expres
 
     if expression.kind == .BINARY_OPERATOR {
         source := cast(*Binary_Operator) expression;
-        result := GM_Sessions.new_owned(session, Binary_Operator);
+        result := Generator_Session.new_owned(session, Binary_Operator);
         result.kind = .BINARY_OPERATOR;
-        result.op = GM_Sessions.copy_text(session, source.op);
+        result.op = Generator_Session.copy_text(session, source.op);
         result.lhs = gm_clone_template_expression(source.lhs, depth + 1);
         result.rhs = gm_clone_template_expression(source.rhs, depth + 1);
         if !result.lhs || !result.rhs return null;

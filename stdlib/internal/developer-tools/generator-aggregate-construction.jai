@@ -28,10 +28,10 @@ gm_aggregate_expression :: (cur: CXCursor, children: [] CXCursor) -> *Expression
         array_add(*values, value);
     }
 
-    result := GM_Sessions.new_owned(session, Struct_Literal);
+    result := Generator_Session.new_owned(session, Struct_Literal);
     result.kind = .STRUCT_LITERAL;
-    result.type_name = GM_Sessions.copy_text(session, gm_name(cast(*Declaration) underlying.type_of_struct));
-    result.values = GM_Sessions.copy_array(session, values);
+    result.type_name = Generator_Session.copy_text(session, gm_name(cast(*Declaration) underlying.type_of_struct));
+    result.values = Generator_Session.copy_array(session, values);
 
     return cast(*Expression) result;
 }

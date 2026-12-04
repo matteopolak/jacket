@@ -5,7 +5,7 @@ Build_Settings :: #import "internal/bindings/rpmalloc-build";
 
 Public_Heap_Profile :: !USE_RAW || Build_Settings.FIRST_CLASS_HEAPS;
 
-Native :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = ENABLE_STATISTICS, RAW = USE_RAW, PUBLIC_HEAPS = Public_Heap_Profile, GLOBAL_CACHE = ENABLE_GLOBAL_CACHE, THREAD_CACHE = ENABLE_THREAD_CACHE, ASSERTS = ENABLE_ASSERTS, VALIDATE_ARGS = ENABLE_VALIDATE_ARGS, ADAPTIVE = ENABLE_ADAPTIVE_THREAD_CACHE && !ENABLE_STATISTICS);
+Rpmalloc_Sdk :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = ENABLE_STATISTICS, RAW = USE_RAW, PUBLIC_HEAPS = Public_Heap_Profile, GLOBAL_CACHE = ENABLE_GLOBAL_CACHE, THREAD_CACHE = ENABLE_THREAD_CACHE, ASSERTS = ENABLE_ASSERTS, VALIDATE_ARGS = ENABLE_VALIDATE_ARGS, ADAPTIVE = ENABLE_ADAPTIVE_THREAD_CACHE && !ENABLE_STATISTICS);
 Callbacks :: #import "internal/bindings/rpmalloc-callbacks"(STATISTICS = ENABLE_STATISTICS, RAW = USE_RAW, PUBLIC_HEAPS = Public_Heap_Profile, GLOBAL_CACHE = ENABLE_GLOBAL_CACHE, THREAD_CACHE = ENABLE_THREAD_CACHE, ASSERTS = ENABLE_ASSERTS, VALIDATE_ARGS = ENABLE_VALIDATE_ARGS, ADAPTIVE = ENABLE_ADAPTIVE_THREAD_CACHE && !ENABLE_STATISTICS);
 Checked :: #import "internal/bindings/rpmalloc-checked"(STATISTICS = ENABLE_STATISTICS, RAW = USE_RAW, PUBLIC_HEAPS = Public_Heap_Profile, GLOBAL_CACHE = ENABLE_GLOBAL_CACHE, THREAD_CACHE = ENABLE_THREAD_CACHE, ASSERTS = ENABLE_ASSERTS, VALIDATE_ARGS = ENABLE_VALIDATE_ARGS, ADAPTIVE = ENABLE_ADAPTIVE_THREAD_CACHE && !ENABLE_STATISTICS);
 NativeContext :: #import "internal/bindings/callback-context";
@@ -47,7 +47,7 @@ boundary_initialize_config :: (boundary_config: *rpmalloc_config_t) -> s32 {
     defer Domain.leave(*domain_scope);
 
     if initialized {
-        Native.rpmalloc_thread_initialize();
+        Rpmalloc_Sdk.rpmalloc_thread_initialize();
         return 0;
     }
 
@@ -66,7 +66,7 @@ boundary_initialize_config :: (boundary_config: *rpmalloc_config_t) -> s32 {
     if live_result != 0 return live_result;
 
     active_config = .{};
-    native: Native.rpmalloc_config_t;
+    native: Rpmalloc_Sdk.rpmalloc_config_t;
 
     if boundary_config {
         if CONFIGURABLE {
@@ -111,14 +111,14 @@ boundary_initialize_config :: (boundary_config: *rpmalloc_config_t) -> s32 {
     if result == 0 {
         // The fallback/page-aligned batch is observable through
         // the module-owned configuration, not merely the private SDK copy.
-        active_config.span_map_count = cast(Boundary_Size) Native.rpmalloc_config().span_map_count;
-        active_config.page_size = cast(Boundary_Size) Native.rpmalloc_config().page_size;
-        active_config.span_size = cast(Boundary_Size) Native.rpmalloc_config().span_size;
+        active_config.span_map_count = cast(Boundary_Size) Rpmalloc_Sdk.rpmalloc_config().span_map_count;
+        active_config.page_size = cast(Boundary_Size) Rpmalloc_Sdk.rpmalloc_config().page_size;
+        active_config.span_size = cast(Boundary_Size) Rpmalloc_Sdk.rpmalloc_config().span_size;
 
         #if USE_RAW {
-            active_config.enable_huge_pages = Native.rpmalloc_config().enable_huge_pages;
+            active_config.enable_huge_pages = Rpmalloc_Sdk.rpmalloc_config().enable_huge_pages;
         } else {
-            active_config.enable_huge_pages = Native.rpmalloc_config().enable_huge_pages != 0;
+            active_config.enable_huge_pages = Rpmalloc_Sdk.rpmalloc_config().enable_huge_pages != 0;
         }
 
         HeapBridge.install(cast(u32) LINUX_FREE_ADVICE);
@@ -165,7 +165,7 @@ boundary_thread_initialize :: inline () {
     Domain.enter(*domain_scope);
 
     defer Domain.leave(*domain_scope);
-    Native.rpmalloc_thread_initialize();
+    Rpmalloc_Sdk.rpmalloc_thread_initialize();
 }
 
 boundary_set_main_thread :: () {
@@ -177,7 +177,7 @@ boundary_set_main_thread :: () {
     Domain.enter(*domain_scope);
 
     defer Domain.leave(*domain_scope);
-    Native.rpmalloc_set_main_thread();
+    Rpmalloc_Sdk.rpmalloc_set_main_thread();
 }
 
 boundary_thread_finalize :: (release_caches: bool) {
@@ -192,7 +192,7 @@ boundary_thread_finalize :: (release_caches: bool) {
     mutation := HeapBridge.thread_mutation();
 
     defer HeapBridge.thread_finalized(mutation);
-    Native.rpmalloc_thread_finalize(cast(s32) ifx release_caches then 1 else 0);
+    Rpmalloc_Sdk.rpmalloc_thread_finalize(cast(s32) ifx release_caches then 1 else 0);
 }
 
 boundary_rpmalloc :: inline (size: Boundary_Size) -> *void {
@@ -215,7 +215,7 @@ boundary_rpmalloc :: inline (size: Boundary_Size) -> *void {
 
     defer HeapBridge.end_mutation(mutation);
 
-    return Native.rpmalloc(cast(u64) size);
+    return Rpmalloc_Sdk.rpmalloc(cast(u64) size);
 }
 
 boundary_rprealloc :: inline (ptr: *void, size: Boundary_Size) -> *void {
@@ -238,7 +238,7 @@ boundary_rprealloc :: inline (ptr: *void, size: Boundary_Size) -> *void {
 
     defer HeapBridge.end_mutation(mutation);
 
-    return Native.rprealloc(ptr, cast(u64) size);
+    return Rpmalloc_Sdk.rprealloc(ptr, cast(u64) size);
 }
 
 boundary_rpaligned_alloc :: (alignment: Boundary_Size, size: Boundary_Size) -> *void {
@@ -263,7 +263,7 @@ boundary_rpaligned_alloc :: (alignment: Boundary_Size, size: Boundary_Size) -> *
 
     defer HeapBridge.end_mutation(mutation);
 
-    return Native.rpaligned_alloc(cast(u64) alignment, cast(u64) size);
+    return Rpmalloc_Sdk.rpaligned_alloc(cast(u64) alignment, cast(u64) size);
 }
 
 boundary_rpaligned_realloc :: (ptr: *void, alignment: Boundary_Size, size: Boundary_Size, oldsize: Boundary_Size, flags: Realloc_Flags) -> *void {
@@ -288,7 +288,7 @@ boundary_rpaligned_realloc :: (ptr: *void, alignment: Boundary_Size, size: Bound
 
     defer HeapBridge.end_mutation(mutation);
 
-    return Native.rpaligned_realloc(ptr, cast(u64) alignment, cast(u64) size, cast(u64) oldsize, cast(u32) flags);
+    return Rpmalloc_Sdk.rpaligned_realloc(ptr, cast(u64) alignment, cast(u64) size, cast(u64) oldsize, cast(u32) flags);
 }
 
 boundary_usable_size :: inline (ptr: *void) -> Boundary_Size {
@@ -301,7 +301,7 @@ boundary_usable_size :: inline (ptr: *void) -> Boundary_Size {
 
     defer Domain.leave(*domain_scope);
 
-    return cast(Boundary_Size) Native.rpmalloc_usable_size(ptr);
+    return cast(Boundary_Size) Rpmalloc_Sdk.rpmalloc_usable_size(ptr);
 }
 
 boundary_is_thread_initialized :: () -> bool {
@@ -314,7 +314,7 @@ boundary_is_thread_initialized :: () -> bool {
 
     defer Domain.leave(*domain_scope);
 
-    return Native.rpmalloc_is_thread_initialized() != 0;
+    return Rpmalloc_Sdk.rpmalloc_is_thread_initialized() != 0;
 }
 
 boundary_global_statistics :: (stats: *rpmalloc_global_statistics_t) {
@@ -326,9 +326,9 @@ boundary_global_statistics :: (stats: *rpmalloc_global_statistics_t) {
     Domain.enter(*domain_scope);
 
     defer Domain.leave(*domain_scope);
-    native: Native.rpmalloc_global_statistics_t;
+    native: Rpmalloc_Sdk.rpmalloc_global_statistics_t;
 
-    Native.rpmalloc_global_statistics(*native);
+    Rpmalloc_Sdk.rpmalloc_global_statistics(*native);
     stats.mapped = cast(Boundary_Size) native.mapped;
     stats.mapped_peak = cast(Boundary_Size) native.mapped_peak;
     stats.cached = cast(Boundary_Size) native.cached;
@@ -347,9 +347,9 @@ boundary_thread_statistics :: (stats: *rpmalloc_thread_statistics_t) {
     Domain.enter(*domain_scope);
 
     defer Domain.leave(*domain_scope);
-    native: Native.rpmalloc_thread_statistics_t;
+    native: Rpmalloc_Sdk.rpmalloc_thread_statistics_t;
 
-    Native.rpmalloc_thread_statistics(*native);
+    Rpmalloc_Sdk.rpmalloc_thread_statistics(*native);
     stats.sizecache = cast(Boundary_Size) native.sizecache;
     stats.spancache = cast(Boundary_Size) native.spancache;
     stats.thread_to_global = cast(Boundary_Size) native.thread_to_global;
@@ -1123,7 +1123,7 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
 
         defer HeapBridge.end_mutation(mutation);
 
-        return Native.rpcalloc(num, size);
+        return Rpmalloc_Sdk.rpcalloc(num, size);
     }
 
     // Returns a zero-initialized block for `num` elements of `size` bytes aligned to `alignment`, or null when `num * size` overflows or the alignment or size is invalid.
@@ -1147,7 +1147,7 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
 
         defer HeapBridge.end_mutation(mutation);
 
-        return Native.rpaligned_calloc(alignment, num, size);
+        return Rpmalloc_Sdk.rpaligned_calloc(alignment, num, size);
     }
 
     // Returns a block of at least `size` bytes aligned to `alignment`, exactly as [rpaligned_alloc] does.
@@ -1186,7 +1186,7 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
         Domain.enter(*domain_scope);
 
         defer Domain.leave(*domain_scope);
-        Native.rpmalloc_thread_collect();
+        Rpmalloc_Sdk.rpmalloc_thread_collect();
     }
 
     // Writes a report of the allocator's counters.
@@ -1203,12 +1203,12 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
         defer Domain.leave(*domain_scope);
 
         #if ENABLE_STATISTICS && Build_Settings.PRETTY_PRINT {
-            Native.rpmalloc_dump_statistics(file);
+            Rpmalloc_Sdk.rpmalloc_dump_statistics(file);
         }
     }
 
     // Calls the native linker-reference function, which has no effect on the allocator's state.
     rpmalloc_linker_reference :: () {
-        Native.rpmalloc_linker_reference();
+        Rpmalloc_Sdk.rpmalloc_linker_reference();
     }
 }

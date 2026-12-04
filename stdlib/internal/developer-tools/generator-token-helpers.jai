@@ -117,10 +117,10 @@ gm_macro_literal :: (value: Macro_Value, location: Location) -> *Literal {
     if !session return null;
     if value.tokens.count > 0 && !gm_token_unit() return null;
 
-    result := GM_Sessions.new_owned(session, Literal);
+    result := Generator_Session.new_owned(session, Literal);
     result.literal_kind = .MACRO;
     result.location = location;
-    result.macro_value.tokens = GM_Sessions.copy_array(session, value.tokens);
+    result.macro_value.tokens = Generator_Session.copy_array(session, value.tokens);
 
     return result;
 }

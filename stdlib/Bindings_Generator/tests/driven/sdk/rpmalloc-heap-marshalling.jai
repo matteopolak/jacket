@@ -3,10 +3,10 @@
 #import "Basic";
 RPM :: #import "rpmalloc";
 Small :: #import "rpmalloc"(ENABLE_STATISTICS = false);
-Bridge :: #import "internal/bindings/rpmalloc-heaps";
-NoStatsBridge :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = false);
+Rpmalloc_Heaps :: #import "internal/bindings/rpmalloc-heaps";
+Rpmalloc_Heaps_No_Statistics :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = false);
 Domain :: #import "internal/bindings/rpmalloc-domain"(Owner = RPM.rpmalloc_config_t, STATISTICS = true, RAW = false, PUBLIC_HEAPS = true, GLOBAL_CACHE = true, THREAD_CACHE = true, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = false);
-Native :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = true, RAW = false, PUBLIC_HEAPS = true, GLOBAL_CACHE = true, THREAD_CACHE = true, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = false);
+Rpmalloc_Sdk :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = true, RAW = false, PUBLIC_HEAPS = true, GLOBAL_CACHE = true, THREAD_CACHE = true, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = false);
 
 probe :: #library,system "rpmalloc_storage_probe";
 native_id :: (heap: *void) -> s64 #foreign probe "binding_rpmalloc_native_heap_id";
@@ -62,11 +62,11 @@ main :: () {
     domain_scope: Domain.Scope;
 
     Domain.enter(*domain_scope);
-    native := Bridge.native_heap(cast(*void) heap);
+    native := Rpmalloc_Heaps.native_heap(cast(*void) heap);
 
     Domain.leave(*domain_scope);
 
-    #assert type_of(native) == *Native.rpmalloc_heap_t;
+    #assert type_of(native) == *Rpmalloc_Sdk.rpmalloc_heap_t;
     assert(native != null && cast(*void) native != cast(*void) heap);
     assert(cast(s64) heap.id == native_id(cast(*void) native));
     assert(heap.owner_thread == native_owner(cast(*void) native));

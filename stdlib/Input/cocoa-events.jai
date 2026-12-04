@@ -61,34 +61,34 @@ update_window_events :: () {
 
 #scope_module
 Cocoa :: #import "internal/window/cocoa";
-O :: #import "internal/bindings/objc-api";
+Objc_Api :: #import "internal/bindings/objc-api";
 
 mac_custom_cursor := false;
 window_observer: *void;
-window_observer_class: O.Class;
+window_observer_class: Objc_Api.Class;
 disabled_cursor_windows: [..] Window_Type;
 pending_notifications: [..] *void;
 
 install_window_notifications :: () -> bool {
     if window_observer return true;
 
-    superclass := O.objc_getClass("NSObject");
+    superclass := Objc_Api.objc_getClass("NSObject");
 
     if !window_observer_class {
-        cls := O.objc_allocateClassPair(superclass, "CleanroomWindowInputObserver", 0);
+        cls := Objc_Api.objc_allocateClassPair(superclass, "CleanroomWindowInputObserver", 0);
         if !cls {
             observer_error("native window input observer class allocation failed");
             return false;
         }
 
-        added := O.class_addMethod(cls, O.selector("windowNotification:"), cast(O.IMP) mac_window_notification, "v@:@");
+        added := Objc_Api.class_addMethod(cls, Objc_Api.selector("windowNotification:"), cast(Objc_Api.IMP) mac_window_notification, "v@:@");
         if added == 0 {
-            O.objc_disposeClassPair(cls);
+            Objc_Api.objc_disposeClassPair(cls);
             observer_error("native window notification method registration failed");
             return false;
         }
 
-        O.objc_registerClassPair(cls);
+        Objc_Api.objc_registerClassPair(cls);
         window_observer_class = cls;
     }
 
@@ -98,7 +98,7 @@ install_window_notifications :: () -> bool {
         return false;
     }
 
-    center := O.NSNotificationCenter.defaultCenter();
+    center := Objc_Api.NSNotificationCenter.defaultCenter();
     if !center {
         Cocoa.release(candidate);
         observer_error("native notification center is unavailable");
@@ -106,7 +106,7 @@ install_window_notifications :: () -> bool {
     }
 
     for name: string.["NSWindowDidResizeNotification", "NSWindowDidMoveNotification", "NSWindowDidBecomeKeyNotification", "NSWindowDidResignKeyNotification", "NSWindowWillCloseNotification", "NSWindowDidMiniaturizeNotification", "NSWindowDidDeminiaturizeNotification"] {
-        O.NSNotificationCenter.addObserver(center, cast(O.id) candidate, O.selector("windowNotification:"), cast(*O.NSString) Cocoa.native_string(name), null);
+        Objc_Api.NSNotificationCenter.addObserver(center, cast(Objc_Api.id) candidate, Objc_Api.selector("windowNotification:"), cast(*Objc_Api.NSString) Cocoa.native_string(name), null);
     }
 
     window_observer = candidate;
@@ -153,7 +153,7 @@ drain_mac_notifications :: () {
 }
 
 process_mac_notification :: (notification: *void) {
-    name := O.to_string(cast(*O.NSString) Cocoa.result_message(notification, "name", *void));
+    name := Objc_Api.to_string(cast(*Objc_Api.NSString) Cocoa.result_message(notification, "name", *void));
     window := Cocoa.result_message(notification, "object", Window_Type);
 
     if name == "NSWindowDidResizeNotification" {

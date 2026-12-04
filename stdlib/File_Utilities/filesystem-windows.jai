@@ -24,10 +24,10 @@ is_directory :: (path: string) -> bool, success: bool {
     if !name return false, false;
 
     defer free(name);
-    attributes := W.GetFileAttributesW(name);
-    if attributes == W.INVALID_FILE_ATTRIBUTES return false, false;
+    attributes := Windows_Api.GetFileAttributesW(name);
+    if attributes == Windows_Api.INVALID_FILE_ATTRIBUTES return false, false;
 
-    return (attributes & W.FILE_ATTRIBUTE_DIRECTORY) != 0, true;
+    return (attributes & Windows_Api.FILE_ATTRIBUTE_DIRECTORY) != 0, true;
 }
 
 // When the file was last written, how many bytes it holds, and whether it exists: `(modtime, size, file_exists)`.
@@ -109,7 +109,7 @@ copy_file :: (source: string, dest: string, silent := true) -> bool {
     if !to return false;
 
     defer free(to);
-    success := W.CopyFileW(from, to, 0) != 0;
+    success := Windows_Api.CopyFileW(from, to, 0) != 0;
     if !success && !silent context.logger("CopyFileW failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
 
     return success;
@@ -229,7 +229,7 @@ FILETIME_TICKS_PER_SECOND :: 10000000;
 FILETIME_EPOCH_TO_UNIX_SECONDS :: 11644473600;
 NANOSECONDS_PER_FILETIME_TICK :: 100;
 
-W :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api";
 Text :: #import "internal/files/windows-text";
 S :: #import "String";
 
@@ -254,13 +254,13 @@ directory_identity :: (path: string) -> File_Identity, bool {
     if !name return .{}, false;
 
     defer free(name);
-    handle := W.CreateFileW(name, 0, W.FILE_SHARE_READ | W.FILE_SHARE_WRITE | W.FILE_SHARE_DELETE, null, W.OPEN_EXISTING, W.FILE_FLAG_BACKUP_SEMANTICS, null);
-    if handle == W.INVALID_HANDLE_VALUE return .{}, false;
+    handle := Windows_Api.CreateFileW(name, 0, Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE, null, Windows_Api.OPEN_EXISTING, Windows_Api.FILE_FLAG_BACKUP_SEMANTICS, null);
+    if handle == Windows_Api.INVALID_HANDLE_VALUE return .{}, false;
 
     identity: File_Identity;
-    success := W.GetFileInformationByHandleEx(handle, .FileIdInfo, *identity, size_of(File_Identity)) != 0;
+    success := Windows_Api.GetFileInformationByHandleEx(handle, .FileIdInfo, *identity, size_of(File_Identity)) != 0;
 
-    if W.CloseHandle(handle) == 0 success = false;
+    if Windows_Api.CloseHandle(handle) == 0 success = false;
 
     return identity, success;
 }
@@ -279,10 +279,10 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
     if !name return false;
 
     defer free(name);
-    entry: W.WIN32_FIND_DATAW;
-    handle := W.FindFirstFileW(name, *entry);
+    entry: Windows_Api.WIN32_FIND_DATAW;
+    handle := Windows_Api.FindFirstFileW(name, *entry);
 
-    if handle == W.INVALID_HANDLE_VALUE return W.GetLastError() == W.ERROR_FILE_NOT_FOUND;
+    if handle == Windows_Api.INVALID_HANDLE_VALUE return Windows_Api.GetLastError() == Windows_Api.ERROR_FILE_NOT_FOUND;
 
     success := true;
 
@@ -306,7 +306,7 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
                     success = false;
                 } else info.size = cast(s64) size;
 
-                info.is_directory = (entry.dwFileAttributes & W.FILE_ATTRIBUTE_DIRECTORY) != 0;
+                info.is_directory = (entry.dwFileAttributes & Windows_Api.FILE_ATTRIBUTE_DIRECTORY) != 0;
                 // Reparse points also include non-link facilities; recognize link/junction tags.
                 info.is_symlink = entry.dwReserved0 == 0xa000000c || entry.dwReserved0 == 0xa0000003;
                 can_descend := recursive && info.is_directory && (!info.is_symlink || options.follow);
@@ -321,13 +321,13 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
             }
         }
 
-        if W.FindNextFileW(handle, *entry) == 0 {
-            if W.GetLastError() != 18 success = false;
+        if Windows_Api.FindNextFileW(handle, *entry) == 0 {
+            if Windows_Api.GetLastError() != 18 success = false;
             break;
         }
     }
 
-    if W.FindClose(handle) == 0 success = false;
+    if Windows_Api.FindClose(handle) == 0 success = false;
 
     return success;
 }
@@ -343,7 +343,7 @@ absolute_path :: (path: string) -> string, bool {
         buffer := cast(*u16) alloc(cast(s64) capacity * 2);
         if !buffer return "", false;
 
-        count := W.GetFullPathNameW(name, capacity, buffer, null);
+        count := Windows_Api.GetFullPathNameW(name, capacity, buffer, null);
         if count == 0 {
             free(buffer);
             return "", false;
@@ -387,7 +387,7 @@ make_directory :: (path: string) -> bool {
     if !name return false;
 
     defer free(name);
-    if W.CreateDirectoryW(name, null) != 0 return true;
+    if Windows_Api.CreateDirectoryW(name, null) != 0 return true;
 
     directory, exists = is_directory(path);
 
@@ -430,7 +430,7 @@ copy_tree :: (source: string, dest: string, ancestors: *[..] File_Identity) -> b
     return visited && state.success;
 }
 
-filetime_to_apollo :: (time: W.FILETIME) -> Apollo_Time #no_aoc {
+filetime_to_apollo :: (time: Windows_Api.FILETIME) -> Apollo_Time #no_aoc {
     ticks := ((cast(u64) time.dwHighDateTime) << 32) | cast(u64) time.dwLowDateTime;
     seconds := seconds_to_apollo(cast(s64) (ticks / FILETIME_TICKS_PER_SECOND) - FILETIME_EPOCH_TO_UNIX_SECONDS);
     fraction := nanoseconds_to_apollo(cast(s64) (ticks % FILETIME_TICKS_PER_SECOND) * NANOSECONDS_PER_FILETIME_TICK);

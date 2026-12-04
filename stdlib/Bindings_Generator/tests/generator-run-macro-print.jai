@@ -3,7 +3,7 @@
 // configures only the canonical receipt; it supplies no alternate evaluator.
 #import "Basic";
 B :: #import "Bindings_Generator";
-S :: #import "internal/developer-tools/generator-session";
+Generator_Session :: #import "internal/developer-tools/generator-session";
 
 Capture :: struct {
     cursor: B.CXCursor;
@@ -30,13 +30,13 @@ main :: () {
 
     B.init_generator(*generator, options);
     defer B.deinit_generator(*generator);
-    S.activate(*generator, *options, context._bindings_generator_session);
+    Generator_Session.activate(*generator, *options, context._bindings_generator_session);
     filename := "owned-generator-run-print.c";
     source := "#define RUN_PRINT 17\n";
-    input: S.Parse_Input;
+    input: Generator_Session.Parse_Input;
     input.filename = filename;
     input.arguments = string.["-x", "c"];
-    input.overlays = S.Source_Overlay.[.{ filename = filename, contents = source }];
+    input.overlays = Generator_Session.Source_Overlay.[.{ filename = filename, contents = source }];
     context._bindings_generator_session.parse_input = *input;
     defer context._bindings_generator_session.parse_input = null;
     native_name := to_c_string(filename);

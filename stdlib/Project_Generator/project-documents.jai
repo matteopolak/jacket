@@ -25,7 +25,7 @@ pg_windows_path :: (path: string) -> string {
 }
 
 pg_identifier :: (name: string) -> string {
-    digest := PG_SHA.sha256(name);
+    digest := Sha.sha256(name);
     digest[6] = (digest[6] & 15) | 128;
     digest[8] = (digest[8] & 63) | 128;
     result := alloc_string(38);

@@ -1,10 +1,10 @@
 #scope_module
-L :: #import "internal/bindings/inotify";
-P :: #import "internal/bindings/posix-api";
+Inotify :: #import "internal/bindings/inotify";
+Posix_Api :: #import "internal/bindings/posix-api";
 HT :: #import "Hash_Table";
 #import "Hash_Table";
 U :: #import "File_Utilities";
-R :: #import "internal/watching/event-records";
+Event_Records :: #import "internal/watching/event-records";
 Strings :: #import "String";
 
 #import "internal/libc";
@@ -16,7 +16,7 @@ Pending_Move :: struct {
 }
 
 backend_init :: (watcher: *$T/File_Watcher, state: *State) -> bool {
-    descriptor := L.inotify_init(L.IN_NONBLOCK | L.IN_CLOEXEC);
+    descriptor := Inotify.inotify_init(Inotify.IN_NONBLOCK | Inotify.IN_CLOEXEC);
     if descriptor < 0 {
         report_errno("inotify_init1");
         return false;
@@ -24,14 +24,14 @@ backend_init :: (watcher: *$T/File_Watcher, state: *State) -> bool {
 
     buffer := state.owner.proc(.ALLOCATE, watcher.buffer_size, 0, null, state.owner.data);
     if !buffer {
-        if P.close(descriptor) != 0 report_errno("close after inotify allocation failure");
+        if Posix_Api.close(descriptor) != 0 report_errno("close after inotify allocation failure");
         return false;
     }
 
     paths := B.New(Pool.Pool);
     if !paths {
         state.owner.proc(.FREE, 0, watcher.buffer_size, buffer, state.owner.data);
-        if P.close(descriptor) != 0 report_errno("close after path pool allocation failure");
+        if Posix_Api.close(descriptor) != 0 report_errno("close after path pool allocation failure");
         return false;
     }
 
@@ -50,7 +50,7 @@ backend_init :: (watcher: *$T/File_Watcher, state: *State) -> bool {
 }
 
 report_errno :: (operation: string) {
-    message := B.sprint("File_Watcher % failed (errno %)", operation, P.errno());
+    message := B.sprint("File_Watcher % failed (errno %)", operation, Posix_Api.errno());
     defer B.free(message);
     report_error(message);
 }
@@ -62,7 +62,7 @@ backend_add_directory :: (watcher: *$T/File_Watcher, state: *State, path: string
     native := B.to_c_string(path);
 
     defer B.free(native);
-    absolute := P.realpath(native, null);
+    absolute := Posix_Api.realpath(native, null);
     if !absolute {
         report_errno("realpath");
         return false;
@@ -93,8 +93,8 @@ register_path :: (watcher: *$T/File_Watcher, state: *State, path: string) -> boo
     native := B.to_c_string(path);
 
     defer B.free(native);
-    mask: u32 = L.IN_CREATE | L.IN_MODIFY | L.IN_CLOSE_WRITE | L.IN_ATTRIB | L.IN_MOVED_FROM | L.IN_MOVED_TO | L.IN_DELETE | L.IN_DELETE_SELF | L.IN_MOVE_SELF | L.IN_ONLYDIR | L.IN_DONT_FOLLOW;
-    wd := L.inotify_add_watch(state.descriptor, native, mask);
+    mask: u32 = Inotify.IN_CREATE | Inotify.IN_MODIFY | Inotify.IN_CLOSE_WRITE | Inotify.IN_ATTRIB | Inotify.IN_MOVED_FROM | Inotify.IN_MOVED_TO | Inotify.IN_DELETE | Inotify.IN_DELETE_SELF | Inotify.IN_MOVE_SELF | Inotify.IN_ONLYDIR | Inotify.IN_DONT_FOLLOW;
+    wd := Inotify.inotify_add_watch(state.descriptor, native, mask);
 
     if wd < 0 {
         report_errno("inotify_add_watch");
@@ -107,7 +107,7 @@ register_path :: (watcher: *$T/File_Watcher, state: *State, path: string) -> boo
     stored := pooled_path(watcher.path_pool, path);
     if stored && HT.table_add(*watcher.watch_paths, wd, stored) != null return true;
 
-    if L.inotify_rm_watch(state.descriptor, wd) != 0 {
+    if Inotify.inotify_rm_watch(state.descriptor, wd) != 0 {
         report_errno("inotify_rm_watch after registration allocation failure");
         state.failed = true;
     }
@@ -140,13 +140,13 @@ register_tree :: (watcher: *$T/File_Watcher, state: *State, path: string) -> boo
 
 classify_inotify :: (flags: u32) -> File_Change_Event {
     result: File_Change_Event;
-    if flags & L.IN_CREATE result |= .ADDED;
-    if flags & (L.IN_MODIFY | L.IN_CLOSE_WRITE) result |= .MODIFIED;
-    if flags & L.IN_ATTRIB result |= .ATTRIBUTES_CHANGED;
-    if flags & L.IN_MOVED_FROM result |= .MOVED | .MOVED_FROM;
-    if flags & L.IN_MOVED_TO result |= .MOVED | .MOVED_TO;
-    if flags & L.IN_MOVE_SELF result |= .MOVED;
-    if flags & (L.IN_DELETE | L.IN_DELETE_SELF) result |= .REMOVED;
+    if flags & Inotify.IN_CREATE result |= .ADDED;
+    if flags & (Inotify.IN_MODIFY | Inotify.IN_CLOSE_WRITE) result |= .MODIFIED;
+    if flags & Inotify.IN_ATTRIB result |= .ATTRIBUTES_CHANGED;
+    if flags & Inotify.IN_MOVED_FROM result |= .MOVED | .MOVED_FROM;
+    if flags & Inotify.IN_MOVED_TO result |= .MOVED | .MOVED_TO;
+    if flags & Inotify.IN_MOVE_SELF result |= .MOVED;
+    if flags & (Inotify.IN_DELETE | Inotify.IN_DELETE_SELF) result |= .REMOVED;
 
     return result;
 }
@@ -162,7 +162,7 @@ remove_tree :: (watcher: *$T/File_Watcher, state: *State, path: string) -> bool 
     for name, wd: watcher.watch_paths if path_below(name, path) B.array_add(*descriptors, wd);
 
     for wd: descriptors {
-        if L.inotify_rm_watch(state.descriptor, wd) != 0 && cast(s32) P.errno() != P.EINVAL {
+        if Inotify.inotify_rm_watch(state.descriptor, wd) != 0 && cast(s32) Posix_Api.errno() != Posix_Api.EINVAL {
             report_errno("inotify_rm_watch");
             return false;
         }
@@ -189,8 +189,8 @@ move_paths :: (watcher: *$T/File_Watcher, from: string, to: string) -> bool {
     return true;
 }
 
-handle_inotify :: (watcher: *$T/File_Watcher, state: *State, record: R.Record) -> bool {
-    if record.flags & L.IN_Q_OVERFLOW {
+handle_inotify :: (watcher: *$T/File_Watcher, state: *State, record: Event_Records.Record) -> bool {
+    if record.flags & Inotify.IN_Q_OVERFLOW {
         for root: state.roots if !queue_event(state, root, .SCAN_CHILDREN | .MODIFIED) return false;
         return true;
     }
@@ -198,7 +198,7 @@ handle_inotify :: (watcher: *$T/File_Watcher, state: *State, record: R.Record) -
     found, root := HT.table_find(*watcher.watch_paths, record.descriptor);
     if !found return true; // Retired descriptors can still have queued IN_IGNORED.
 
-    if record.flags & L.IN_IGNORED {
+    if record.flags & Inotify.IN_IGNORED {
         HT.table_remove(*watcher.watch_paths, record.descriptor);
         return true;
     }
@@ -207,17 +207,17 @@ handle_inotify :: (watcher: *$T/File_Watcher, state: *State, record: R.Record) -
 
     defer B.free(path);
     events := classify_inotify(record.flags);
-    if record.flags & L.IN_UNMOUNT events |= .SCAN_CHILDREN | .MODIFIED;
+    if record.flags & Inotify.IN_UNMOUNT events |= .SCAN_CHILDREN | .MODIFIED;
     if !queue_event(state, path, events) return false;
     if !watcher.watch_recursively return true;
 
-    if record.flags & L.IN_MOVED_FROM && record.flags & L.IN_ISDIR {
+    if record.flags & Inotify.IN_MOVED_FROM && record.flags & Inotify.IN_ISDIR {
         stored := pooled_path(watcher.path_pool, path);
         if !stored return false;
         B.array_add(*state.moves, Pending_Move.{ cookie = record.cookie, path = stored, deadline = B.seconds_since_init() + MOVE_PAIRING_SECONDS });
     }
 
-    if record.flags & L.IN_MOVED_TO && record.flags & L.IN_ISDIR {
+    if record.flags & Inotify.IN_MOVED_TO && record.flags & Inotify.IN_ISDIR {
         for move, index: state.moves {
             if move.cookie != record.cookie continue;
             if !move_paths(watcher, move.path, path) return false;
@@ -226,7 +226,7 @@ handle_inotify :: (watcher: *$T/File_Watcher, state: *State, record: R.Record) -
         }
     }
 
-    if record.flags & (L.IN_CREATE | L.IN_MOVED_TO) && record.flags & L.IN_ISDIR {
+    if record.flags & (Inotify.IN_CREATE | Inotify.IN_MOVED_TO) && record.flags & Inotify.IN_ISDIR {
         if !register_path(watcher, state, path) {
             // The directory can disappear before registration; report rescan and
             // keep watching the surviving parent rather than inventing a watch.
@@ -253,7 +253,7 @@ backend_drain :: (watcher: *$T/File_Watcher, state: *State) -> bool {
     while true {
         while watcher.inotify_cursor < watcher.inotify_bytes_read {
             bytes: [] u8 = .{ watcher.inotify_bytes_read, cast(*u8) watcher.inotify_data };
-            record, next, valid := R.inotify_record(bytes, watcher.inotify_cursor);
+            record, next, valid := Event_Records.inotify_record(bytes, watcher.inotify_cursor);
 
             if !valid {
                 report_error("File_Watcher malformed inotify record");
@@ -264,11 +264,11 @@ backend_drain :: (watcher: *$T/File_Watcher, state: *State) -> bool {
             if !handle_inotify(watcher, state, record) return false;
         }
 
-        count := P.read(state.descriptor, watcher.inotify_data, cast(P.size_t) watcher.buffer_size);
+        count := Posix_Api.read(state.descriptor, watcher.inotify_data, cast(Posix_Api.size_t) watcher.buffer_size);
         if count < 0 {
-            error := cast(s32) P.errno();
-            if error == P.EINTR continue;
-            if error == P.EAGAIN break;
+            error := cast(s32) Posix_Api.errno();
+            if error == Posix_Api.EINTR continue;
+            if error == Posix_Api.EAGAIN break;
 
             report_errno("inotify read");
 
@@ -308,15 +308,15 @@ backend_active :: (watcher: *$T/File_Watcher) -> bool {
 
 backend_deinit :: (watcher: *$T/File_Watcher, state: *State) -> bool {
     if state.descriptor >= 0 {
-        status := P.close(state.descriptor);
-        error := cast(s32) P.errno();
+        status := Posix_Api.close(state.descriptor);
+        error := cast(s32) Posix_Api.errno();
 
         // Linux closes the fd even on EINTR; retrying could close a reused fd.
         state.descriptor = -1;
 
         if status != 0 {
             report_errno("inotify close");
-            if error != P.EINTR state.failed = true;
+            if error != Posix_Api.EINTR state.failed = true;
         }
     }
 

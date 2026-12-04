@@ -5,9 +5,9 @@
 // assert(major == 4 && minor == 5);
 // ```
 gl_parse_version :: (version: string) -> major: s32, minor: s32 {
-    text := Native.terminated_copy(version);
+    text := Native_Memory.terminated_copy(version);
 
-    defer Native.release(text);
+    defer Native_Memory.release(text);
     major, minor: s32;
     if binding_sscanf(text, "GL_VERSION_%d_%d", *major, *minor) != 2 return 0, 0;
 
@@ -59,10 +59,10 @@ gl_load :: (procs: *GL_Procedures, GetProcAddress: GetProcAddressFunction = null
         address := (cast(*u8) procs) + member.offset_in_bytes;
 
         if member.type.type == .PROCEDURE || (member.flags & .PROCEDURE_WITH_VOID_POINTER_TYPE_INFO) != 0 {
-            name := Native.terminated_copy(member.name);
+            name := Native_Memory.terminated_copy(member.name);
             symbol := resolve(name);
 
-            Native.release(name);
+            Native_Memory.release(name);
 
             if symbol {
                 <<cast(**void) address = symbol;
@@ -107,11 +107,11 @@ _glShaderSource :: (shader: GLuint, source: string) {
 _glShaderSource :: (shader: GLuint, sources: [] string) {
     if sources.count > 0xffff_ffff binding_abort();
 
-    data := cast(**GLchar) Native.allocate(sources.count * size_of(*GLchar));
-    lengths := cast(*GLint) Native.allocate(sources.count * size_of(GLint));
+    data := cast(**GLchar) Native_Memory.allocate(sources.count * size_of(*GLchar));
+    lengths := cast(*GLint) Native_Memory.allocate(sources.count * size_of(GLint));
 
-    defer Native.release(data);
-    defer Native.release(lengths);
+    defer Native_Memory.release(data);
+    defer Native_Memory.release(lengths);
 
     for i: 0..sources.count - 1 {
         if sources[i].count > 0x7fff_ffff binding_abort();
@@ -124,22 +124,22 @@ _glShaderSource :: (shader: GLuint, sources: [] string) {
 
 // Returns the location of the uniform `name` in `program`, or -1 if there is none.
 _glGetUniformLocation :: inline (program: u32, $$name: string) -> s32 {
-    text := Native.terminated_copy(name);
-    defer Native.release(text);
+    text := Native_Memory.terminated_copy(name);
+    defer Native_Memory.release(text);
     return gl.glGetUniformLocation(program, text);
 }
 
 // Binds the vertex attribute `name` in `program` to `index`. Takes effect at the next link.
 _glBindAttribLocation :: inline (program: u32, index: u32, $$name: string) {
-    text := Native.terminated_copy(name);
-    defer Native.release(text);
+    text := Native_Memory.terminated_copy(name);
+    defer Native_Memory.release(text);
     gl.glBindAttribLocation(program, index, text);
 }
 
 // Returns the location of the vertex attribute `name` in `program`, or -1 if there is none.
 _glGetAttribLocation :: (program: GLuint, $$name: string) -> GLint {
-    text := Native.terminated_copy(name);
-    defer Native.release(text);
+    text := Native_Memory.terminated_copy(name);
+    defer Native_Memory.release(text);
     return gl.glGetAttribLocation(program, text);
 }
 
@@ -177,9 +177,9 @@ DumpShaderInfoLog :: (shader: GLuint, name: string) {
     gl.glGetShaderiv(shader, GL_INFO_LOG_LENGTH, *capacity);
     if capacity <= 1 return;
 
-    text := cast(*u8) Native.allocate(capacity);
+    text := cast(*u8) Native_Memory.allocate(capacity);
 
-    defer Native.release(text);
+    defer Native_Memory.release(text);
     written: GLsizei;
 
     gl.glGetShaderInfoLog(shader, cast(GLsizei) capacity, *written, text);
@@ -195,9 +195,9 @@ DumpProgramInfoLog :: (program: GLuint, name: string) {
     gl.glGetProgramiv(program, GL_INFO_LOG_LENGTH, *capacity);
     if capacity <= 1 return;
 
-    text := cast(*u8) Native.allocate(capacity);
+    text := cast(*u8) Native_Memory.allocate(capacity);
 
-    defer Native.release(text);
+    defer Native_Memory.release(text);
     written: GLsizei;
 
     gl.glGetProgramInfoLog(program, cast(GLsizei) capacity, *written, text);
@@ -262,8 +262,8 @@ DumpProgramInfoLog :: (program: GLuint, name: string) {
 
     // Returns the address of the GL function `name`, or null if it isn't found.
     nsgl_get_proc_address :: (name: string) -> *void {
-        text := Native.terminated_copy(name);
-        defer Native.release(text);
+        text := Native_Memory.terminated_copy(name);
+        defer Native_Memory.release(text);
         return binding_dlsym(cast(*void) -2, text);
     }
 }
@@ -450,7 +450,7 @@ gl_create_context :: (win: $Window, major_version: s32 = 0, minor_version: s32 =
 }
 
 #scope_file
-Native :: #import "internal/bindings/native";
+Native_Memory :: #import "internal/bindings/native";
 
 binding_context_failure :: () {
     if binding_printf("OpenGL context creation/current selection failed\n") < 0 binding_abort();

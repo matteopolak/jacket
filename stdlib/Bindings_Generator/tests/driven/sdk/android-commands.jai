@@ -1,8 +1,8 @@
 // Reviewed android.md transitions, using actual host pthread/pipe allocation.
 // This is private algorithm evidence, not Android ABI or device execution.
-C :: #import "internal/bindings/android-commands";
+Android_Commands :: #import "internal/bindings/android-commands";
 P :: #import "POSIX";
-N :: #import "internal/bindings/native";
+Native_Memory :: #import "internal/bindings/native";
 Policy :: #import "internal/bindings/android-policy";
 #import "Basic";
 
@@ -57,36 +57,36 @@ main :: () {
     value: u64 = 51;
 
     app.pendingWindow = *value;
-    C.pre_state(app, 1);
+    Android_Commands.pre_state(app, 1);
     assert(app.window == *value);
-    C.pre_state(app, 2);
+    Android_Commands.pre_state(app, 2);
     assert(app.window == *value); // Termination stays visible to caller processing.
-    C.post_state(app, 2);
+    Android_Commands.post_state(app, 2);
     assert(app.window == null);
 
     for command: s8.[10, 11, 13, 14] {
-        C.pre_state(app, command);
+        Android_Commands.pre_state(app, command);
         assert(app.activityState == command);
     }
 
-    app.savedState = N.allocate(37);
+    app.savedState = Native_Memory.allocate(37);
     app.savedStateSize = 37;
     cmd: s8 = 12;
 
     assert(P.write(descriptors[1], *cmd, 1) == 1);
-    assert(C.read_command(app) == 12);
+    assert(Android_Commands.read_command(app) == 12);
     assert(app.savedState == null && app.savedStateSize == 0);
-    C.post_state(app, 12);
+    Android_Commands.post_state(app, 12);
     assert(app.stateSaved == 1);
-    app.savedState = N.allocate(19);
+    app.savedState = Native_Memory.allocate(19);
     app.savedStateSize = 19;
-    C.post_state(app, 11);
+    Android_Commands.post_state(app, 11);
     assert(app.savedState == null && app.savedStateSize == 0);
-    C.pre_state(app, 15);
+    Android_Commands.pre_state(app, 15);
     assert(app.destroyRequested == 1);
     assert(P.close(descriptors[1]) == 0);
-    assert(C.read_command(app) == -1); // Real EOF, no fabricated read result.
+    assert(Android_Commands.read_command(app) == -1); // Real EOF, no fabricated read result.
     app.msgread = -1;
-    assert(C.read_command(app) == -1); // Real EBADF.
+    assert(Android_Commands.read_command(app) == -1); // Real EBADF.
     assert(guarded.before == 0x12345678 && guarded.after == 0x87654321);
 }

@@ -90,7 +90,7 @@
             cbase := to_c_string(base);
 
             defer free(cbase);
-            descriptor := P.open(cbase, P.O_RDONLY | P.O_DIRECTORY | P.O_NOFOLLOW);
+            descriptor := Posix_Api.open(cbase, Posix_Api.O_RDONLY | Posix_Api.O_DIRECTORY | Posix_Api.O_NOFOLLOW);
             if descriptor < 0 return "", false;
 
             start: s64;
@@ -104,28 +104,28 @@
                 if part == "." || !part.count continue;
 
                 if part == ".." {
-                    _ := P.close(descriptor);
+                    _ := Posix_Api.close(descriptor);
                     return "", false;
                 }
 
                 cname := to_c_string(part);
-                flags: s32 = P.O_RDONLY | P.O_NOFOLLOW | P.O_NONBLOCK;
+                flags: s32 = Posix_Api.O_RDONLY | Posix_Api.O_NOFOLLOW | Posix_Api.O_NONBLOCK;
 
-                if end < name.count flags |= P.O_DIRECTORY;
+                if end < name.count flags |= Posix_Api.O_DIRECTORY;
 
-                next := P.openat(descriptor, cname, flags);
+                next := Posix_Api.openat(descriptor, cname, flags);
 
                 free(cname);
-                _ := P.close(descriptor);
+                _ := Posix_Api.close(descriptor);
 
                 if next < 0 return "", false;
 
                 descriptor = next;
             }
 
-            file.handle = P.fdopen(descriptor, "rb");
+            file.handle = Posix_Api.fdopen(descriptor, "rb");
             if !file.handle {
-                _ := P.close(descriptor);
+                _ := Posix_Api.close(descriptor);
                 return "", false;
             }
         }
@@ -150,7 +150,7 @@
 #scope_module
 #if OS != .WASM {
     File :: #import "File";
-    #if OS != .WINDOWS P :: #import "internal/bindings/posix-api";
+    #if OS != .WINDOWS Posix_Api :: #import "internal/bindings/posix-api";
 
     hex_digit :: (c: u8) -> s64 {
         if c >= #char "0" && c <= #char "9" return c - #char "0";

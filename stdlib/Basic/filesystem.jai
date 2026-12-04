@@ -23,16 +23,16 @@ get_working_directory :: () -> result: string {
 
         assert(memory != null);
 
-        if P.getcwd(memory, cast(P.size_t) capacity) {
+        if Posix_Api.getcwd(memory, cast(Posix_Api.size_t) capacity) {
             result := copy_string(to_string(memory));
             free(memory);
             return result;
         }
 
-        error := P.errno();
+        error := Posix_Api.errno();
 
         free(memory);
-        if error != cast(P.OS_Error_Code) P.ERANGE return "";
+        if error != cast(Posix_Api.OS_Error_Code) Posix_Api.ERANGE return "";
 
         assert(capacity <= 0x3fffffffffffffff);
         capacity *= 2;
@@ -52,7 +52,7 @@ set_working_directory :: (s: string) -> bool {
     if !Native_Path.is_valid(s) return false;
     name := to_c_string(s);
     defer free(name);
-    return P.chdir(name) == 0;
+    return Posix_Api.chdir(name) == 0;
 }
 
 // Ends the program now with `status` as its exit code. Deferred statements and cleanup do not run.
@@ -73,16 +73,16 @@ exit :: (status: s32) {
 // Sources: [@code-265, 2022/2022.jai:30], [@code-216, code_search.jai:323], [@code-149, module.jai:203]
 sleep_milliseconds :: (milliseconds: s32) {
     assert(milliseconds >= 0);
-    remaining: P.timespec;
+    remaining: Posix_Api.timespec;
     remaining.tv_sec = milliseconds / 1000;
     remaining.tv_nsec = cast(type_of(remaining.tv_nsec)) (milliseconds % 1000) * 1000000;
-    while P.nanosleep(*remaining, *remaining) != 0 {
-        assert(P.errno() == cast(P.OS_Error_Code) P.EINTR, "nanosleep failed");
+    while Posix_Api.nanosleep(*remaining, *remaining) != 0 {
+        assert(Posix_Api.errno() == cast(Posix_Api.OS_Error_Code) Posix_Api.EINTR, "nanosleep failed");
     }
 }
 
 #scope_file
-P :: #import "internal/bindings/posix-api";
+Posix_Api :: #import "internal/bindings/posix-api";
 Native_Path :: #import "internal/native-path";
 
 #import "internal/libc";

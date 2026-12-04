@@ -13,7 +13,7 @@
 // ```
 // Sources: [@code-260, src/engine/asset_baker.jai:65], [@code-444, jai/clipboard.jai:57], [@code-353, tools/protoc-jai.jai:84]
 File :: struct {
-    handle: W.HANDLE;
+    handle: Windows_Api.HANDLE;
 }
 
 // Opens the file `name` and returns it with `true`, or a closed file and `false` when that fails.
@@ -56,20 +56,20 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
     path := Text.utf16_path(name);
 
     defer free(path);
-    file: File = .{ W.INVALID_HANDLE_VALUE };
+    file: File = .{ Windows_Api.INVALID_HANDLE_VALUE };
 
     if path {
-        access: u32 = W.GENERIC_READ;
-        creation: u32 = W.OPEN_EXISTING;
+        access: u32 = Windows_Api.GENERIC_READ;
+        creation: u32 = Windows_Api.OPEN_EXISTING;
 
         if for_writing {
-            access |= W.GENERIC_WRITE;
-            creation = W.CREATE_ALWAYS;
-            if keep_existing_content creation = W.OPEN_ALWAYS;
+            access |= Windows_Api.GENERIC_WRITE;
+            creation = Windows_Api.CREATE_ALWAYS;
+            if keep_existing_content creation = Windows_Api.OPEN_ALWAYS;
         }
 
-        file.handle = W.CreateFileW(path, access, W.FILE_SHARE_READ | W.FILE_SHARE_WRITE | W.FILE_SHARE_DELETE,
-                                   null, creation, W.FILE_ATTRIBUTE_NORMAL, null);
+        file.handle = Windows_Api.CreateFileW(path, access, Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE,
+                                   null, creation, Windows_Api.FILE_ATTRIBUTE_NORMAL, null);
     }
 
     ok := is_valid(file);
@@ -86,7 +86,7 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
 // ```
 // Sources: [@code-425, src/logger.jai:40], [@code-2, main.jai:150], [@code-348, first.jai:48]
 is_valid :: (file: File) -> bool {
-    return file.handle != null && file.handle != W.INVALID_HANDLE_VALUE;
+    return file.handle != null && file.handle != Windows_Api.INVALID_HANDLE_VALUE;
 }
 
 // Closes `file` and sets it to the closed state. A file that is already closed, or was never opened, is left alone, so closing
@@ -109,13 +109,13 @@ is_valid :: (file: File) -> bool {
 // Sources: [@code-260, src/engine/asset_baker.jai:34], [@code-104, modules/Qrencode/module.jai:7], [@code-176, examples/27/27.1_working_with_files.jai:59]
 file_close :: (file: *File) {
     if is_valid(file.*) {
-        if W.CloseHandle(file.handle) == 0 {
+        if Windows_Api.CloseHandle(file.handle) == 0 {
             context.logger("file_close failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
             return;
         }
     }
 
-    file.handle = W.INVALID_HANDLE_VALUE;
+    file.handle = Windows_Api.INVALID_HANDLE_VALUE;
 }
 
 // Reads up to `bytes_to_read` bytes from the current position into `vdata`, and returns `(success, total_read)`.
@@ -153,15 +153,15 @@ file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, tota
     while total < bytes_to_read {
         chunk := cast(u32) min(bytes_to_read - total, 0x7fffffff);
         received: u32;
-        ok := W.ReadFile(f.handle, cast(*u8) vdata + total, chunk, *received, null);
+        ok := Windows_Api.ReadFile(f.handle, cast(*u8) vdata + total, chunk, *received, null);
 
         total += received;
 
         if ok == 0 {
-            error := W.GetLastError();
+            error := Windows_Api.GetLastError();
             // Synchronous pipes report their closed writer as BROKEN_PIPE;
             // HANDLE_EOF is the native explicit end-of-file status.
-            if error == W.ERROR_BROKEN_PIPE || error == ERROR_HANDLE_EOF return true, total;
+            if error == Windows_Api.ERROR_BROKEN_PIPE || error == ERROR_HANDLE_EOF return true, total;
 
             return false, total;
         }
@@ -198,7 +198,7 @@ file_write :: (file: *File, data: *void, length: s64) -> bool {
     while total < length {
         chunk := cast(u32) min(length - total, 0x7fffffff);
         written: u32;
-        ok := W.WriteFile(file.handle, cast(*u8) data + total, chunk, *written, null);
+        ok := Windows_Api.WriteFile(file.handle, cast(*u8) data + total, chunk, *written, null);
 
         total += written;
         if ok == 0 || written == 0 return false;
@@ -227,7 +227,7 @@ file_write :: (file: *File, data: *void, length: s64) -> bool {
 // ```
 // Sources: [@code-115, src/utils.jai:36], [@code-425, src/logger.jai:52], [@code-324, scripts/generate_level_catalog.jai:458]
 file_flush :: (file: File) -> bool {
-    return is_valid(file) && W.FlushFileBuffers(file.handle) != 0;
+    return is_valid(file) && Windows_Api.FlushFileBuffers(file.handle) != 0;
 }
 
 // The size of the file in bytes and whether it could be read. The position does not change.
@@ -249,8 +249,8 @@ file_flush :: (file: File) -> bool {
 // Sources: [@code-345, 01-8086_decode/file.jai:9], [@code-176, examples/27/27.1_working_with_files.jai:49], [@code-388, common.jai:37]
 file_length :: (file: File) -> s64, bool {
     if !is_valid(file) return 0, false;
-    length: W.LARGE_INTEGER;
-    ok := W.GetFileSizeEx(file.handle, *length) != 0;
+    length: Windows_Api.LARGE_INTEGER;
+    ok := Windows_Api.GetFileSizeEx(file.handle, *length) != 0;
     return length.QuadPart, ok;
 }
 
@@ -277,9 +277,9 @@ file_length :: (file: File) -> s64, bool {
 file_current_position :: (f: File) -> s64, bool {
     if !is_valid(f) return 0, false;
 
-    distance: W.LARGE_INTEGER;
-    position: W.LARGE_INTEGER;
-    ok := W.SetFilePointerEx(f.handle, distance, *position, W.FILE_CURRENT) != 0;
+    distance: Windows_Api.LARGE_INTEGER;
+    position: Windows_Api.LARGE_INTEGER;
+    ok := Windows_Api.SetFilePointerEx(f.handle, distance, *position, Windows_Api.FILE_CURRENT) != 0;
 
     return position.QuadPart, ok;
 }
@@ -315,15 +315,15 @@ file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool) {
     if !is_valid(file) return false;
 
     origin: u32;
-    if type == .START origin = W.FILE_BEGIN;
-    else if type == .CURRENT origin = W.FILE_CURRENT;
-    else if type == .END origin = W.FILE_END;
+    if type == .START origin = Windows_Api.FILE_BEGIN;
+    else if type == .CURRENT origin = Windows_Api.FILE_CURRENT;
+    else if type == .END origin = Windows_Api.FILE_END;
     else return false;
 
-    distance: W.LARGE_INTEGER;
+    distance: Windows_Api.LARGE_INTEGER;
     distance.QuadPart = pos;
 
-    return W.SetFilePointerEx(file.handle, distance, null, origin) != 0;
+    return Windows_Api.SetFilePointerEx(file.handle, distance, null, origin) != 0;
 }
 
 // Moves to byte `pos` counted from the start of the file. Returns `false` for a closed file or a negative `pos`.
@@ -367,7 +367,7 @@ file_set_position :: (f: File, pos: s64) -> bool {
 file_delete :: (filename: string) -> bool {
     path := Text.utf16_path(filename);
     defer free(path);
-    return path != null && W.DeleteFileW(path) != 0;
+    return path != null && Windows_Api.DeleteFileW(path) != 0;
 }
 
 // Renames the file `name_old` to `name_new`, which may be on another volume. Returns `false` if that fails, including
@@ -400,7 +400,7 @@ file_move :: (name_old: string, name_new: string) -> bool {
 
     defer free(new);
 
-    return old != null && new != null && W.MoveFileW(old, new) != 0;
+    return old != null && new != null && Windows_Api.MoveFileW(old, new) != 0;
 }
 
 // Creates the hard link `link` to the existing file `filepath`, so both names are one file. Note the order: the new name
@@ -430,7 +430,7 @@ file_link :: (link: string, filepath: string) -> bool {
 
     defer free(target);
 
-    return name != null && target != null && W.CreateHardLinkW(name, target, null) != 0;
+    return name != null && target != null && Windows_Api.CreateHardLinkW(name, target, null) != 0;
 }
 
 // Removes the directory `dirname` if it is empty. Returns `false` if it is missing, not empty, or not a directory.
@@ -452,7 +452,7 @@ file_link :: (link: string, filepath: string) -> bool {
 delete_directory :: (dirname: string) -> bool {
     path := Text.utf16_path(dirname);
     defer free(path);
-    return path != null && W.RemoveDirectoryW(path) != 0;
+    return path != null && Windows_Api.RemoveDirectoryW(path) != 0;
 }
 
 // Makes sure the directory `name` exists and returns whether it does afterwards: an existing directory is a success, a file
@@ -482,22 +482,22 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
 
     defer free(path);
     if !path return false;
-    if W.CreateDirectoryW(path, null) != 0 return true;
+    if Windows_Api.CreateDirectoryW(path, null) != 0 return true;
 
-    attributes := W.GetFileAttributesW(path);
+    attributes := Windows_Api.GetFileAttributesW(path);
 
-    if attributes != 0xffffffff return (attributes & W.FILE_ATTRIBUTE_DIRECTORY) != 0;
+    if attributes != 0xffffffff return (attributes & Windows_Api.FILE_ATTRIBUTE_DIRECTORY) != 0;
     if !recursive return false;
 
     // Existing native roots stop the walk before any attempt to create them.
     parent := Strings.trim_right(Strings.path_strip_filename(name), "/\\");
     if parent.count == 0 || parent == name return false;
     if !make_directory_if_it_does_not_exist(parent, true) return false;
-    if W.CreateDirectoryW(path, null) != 0 return true;
+    if Windows_Api.CreateDirectoryW(path, null) != 0 return true;
 
-    attributes = W.GetFileAttributesW(path);
+    attributes = Windows_Api.GetFileAttributesW(path);
 
-    return attributes != 0xffffffff && (attributes & W.FILE_ATTRIBUTE_DIRECTORY) != 0;
+    return attributes != 0xffffffff && (attributes & Windows_Api.FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
 
 // The absolute form of `relative_path`, in a new string from `context.allocator` that the caller frees, and whether it worked.
@@ -517,12 +517,12 @@ get_absolute_path :: inline (relative_path: string) -> string, success: bool {
     defer free(path);
     if !path return "", false;
 
-    capacity := W.GetFullPathNameW(path, 0, null, null);
+    capacity := Windows_Api.GetFullPathNameW(path, 0, null, null);
     while capacity > 0 {
         buffer := cast(*u16) alloc(cast(s64) capacity * 2);
 
         defer free(buffer);
-        count := W.GetFullPathNameW(path, capacity, buffer, null);
+        count := Windows_Api.GetFullPathNameW(path, capacity, buffer, null);
         if count == 0 return "", false;
 
         if count < capacity {
@@ -549,8 +549,8 @@ get_absolute_path :: inline (relative_path: string) -> string, success: bool {
 // A read-only view of a whole file, from `map_file`: `data` is its content, `mapping` the mapping object and `file` the open file.
 // Give it back to `munmap_file`. Writing to `data` faults.
 File_Map_Info :: struct {
-    file: File = .{ W.INVALID_HANDLE_VALUE };
-    mapping: W.HANDLE = null;
+    file: File = .{ Windows_Api.INVALID_HANDLE_VALUE };
+    mapping: Windows_Api.HANDLE = null;
     data: string;
 }
 
@@ -566,12 +566,12 @@ FOLDERID_SavedGames_uid_string :: "4C5C32FF-BB9D-43b0-B5B4-2D72E54EAAA4";
 file_get_canonical_path :: (file: File) -> string {
     if !is_valid(file) return "";
 
-    capacity := W.GetFinalPathNameByHandleW(file.handle, null, 0, 0);
+    capacity := Windows_Api.GetFinalPathNameByHandleW(file.handle, null, 0, 0);
     while capacity > 0 {
         buffer := cast(*u16) alloc(cast(s64) capacity * 2);
 
         defer free(buffer);
-        count := W.GetFinalPathNameByHandleW(file.handle, buffer, capacity, 0);
+        count := Windows_Api.GetFinalPathNameByHandleW(file.handle, buffer, capacity, 0);
         if count == 0 return "";
 
         if count < capacity {
@@ -593,8 +593,8 @@ file_get_canonical_path :: (filepath: string) -> string {
     defer free(path);
     if !path return "";
 
-    file := File.{ W.CreateFileW(path, 0, W.FILE_SHARE_READ | W.FILE_SHARE_WRITE | W.FILE_SHARE_DELETE,
-                                null, W.OPEN_EXISTING, W.FILE_FLAG_BACKUP_SEMANTICS, null) };
+    file := File.{ Windows_Api.CreateFileW(path, 0, Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE,
+                                null, Windows_Api.OPEN_EXISTING, Windows_Api.FILE_FLAG_BACKUP_SEMANTICS, null) };
     if !is_valid(file) return "";
 
     defer file_close(*file);
@@ -614,9 +614,9 @@ map_file :: (name: string, log_errors := false) -> File_Map_Info, bool {
     if sized && length == 0 return result, true;
 
     if sized && length > 0 {
-        result.mapping = W.CreateFileMappingW(result.file.handle, null, W.PAGE_READONLY, 0, 0, null);
+        result.mapping = Windows_Api.CreateFileMappingW(result.file.handle, null, Windows_Api.PAGE_READONLY, 0, 0, null);
         if result.mapping {
-            data := W.MapViewOfFile(result.mapping, W.FILE_MAP_READ, 0, 0, 0);
+            data := Windows_Api.MapViewOfFile(result.mapping, Windows_Api.FILE_MAP_READ, 0, 0, 0);
             if data {
                 result.data = .{ length, cast(*u8) data };
                 return result, true;
@@ -636,18 +636,18 @@ map_file :: (name: string, log_errors := false) -> File_Map_Info, bool {
 // returns `false` if the system refuses.
 munmap_file :: (file_map: *File_Map_Info) -> bool {
     if file_map.data.data {
-        if W.UnmapViewOfFile(file_map.data.data) == 0 return false;
+        if Windows_Api.UnmapViewOfFile(file_map.data.data) == 0 return false;
         file_map.data = "";
     }
 
     if file_map.mapping {
-        if W.CloseHandle(file_map.mapping) == 0 return false;
+        if Windows_Api.CloseHandle(file_map.mapping) == 0 return false;
         file_map.mapping = null;
     }
 
     if is_valid(file_map.file) {
-        if W.CloseHandle(file_map.file.handle) == 0 return false;
-        file_map.file.handle = W.INVALID_HANDLE_VALUE;
+        if Windows_Api.CloseHandle(file_map.file.handle) == 0 return false;
+        file_map.file.handle = Windows_Api.INVALID_HANDLE_VALUE;
     }
 
     return true;
@@ -656,19 +656,19 @@ munmap_file :: (file_map: *File_Map_Info) -> bool {
 // The path of the machine-wide application data folder (`ProgramData`), created if missing, in a new UTF-8 string the caller frees; `""` on failure.
 // Sources: [@code-247, config.jai:397], [@code-402, src/project_config.jai:6], [@code-274, src/first.jai:34]
 get_path_os_program_data :: () -> string {
-    id := W.GUID.{ 0x3eb685db, 0x65f9, 0x4cf6, .[0xa0, 0x3a, 0xe3, 0xef, 0x65, 0x72, 0x9f, 0x3d] };
+    id := Windows_Api.GUID.{ 0x3eb685db, 0x65f9, 0x4cf6, .[0xa0, 0x3a, 0xe3, 0xef, 0x65, 0x72, 0x9f, 0x3d] };
     return known_folder_path(*id);
 }
 
 // The path of the current user's Saved Games folder, created if missing, in a new UTF-8 string the caller frees; `""` on failure.
 // Sources: [@code-78, src/game.jai:158]
 get_path_os_saved_games :: () -> string {
-    id := W.GUID.{ 0x4c5c32ff, 0xbb9d, 0x43b0, .[0xb5, 0xb4, 0x2d, 0x72, 0xe5, 0x4e, 0xaa, 0xa4] };
+    id := Windows_Api.GUID.{ 0x4c5c32ff, 0xbb9d, 0x43b0, .[0xb5, 0xb4, 0x2d, 0x72, 0xe5, 0x4e, 0xaa, 0xa4] };
     return known_folder_path(*id);
 }
 
 #scope_file
-W :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api";
 
 ERROR_HANDLE_EOF :: 38;
 
@@ -680,11 +680,11 @@ shell32 :: #system_library "shell32";
 ole32 :: #system_library "ole32";
 
 @native(external)
-SHGetKnownFolderPath :: (id: *W.GUID, flags: u32, token: W.HANDLE, path: **u16) -> s32 #foreign shell32;
+SHGetKnownFolderPath :: (id: *Windows_Api.GUID, flags: u32, token: Windows_Api.HANDLE, path: **u16) -> s32 #foreign shell32;
 
 CoTaskMemFree :: (memory: *void) #foreign ole32;
 
-known_folder_path :: (id: *W.GUID) -> string {
+known_folder_path :: (id: *Windows_Api.GUID) -> string {
     path: *u16;
     status := SHGetKnownFolderPath(id, KF_FLAG_CREATE, null, *path);
 

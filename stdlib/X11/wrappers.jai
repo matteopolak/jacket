@@ -64,10 +64,10 @@ enable_drag_and_drop :: (window: Window, typelist: [] string) {
     atoms: [..] Atom;
 
     for name: typelist {
-        text := Native.terminated_copy(name);
+        text := Native_Memory.terminated_copy(name);
         atom := XInternAtom(display, text, 0);
 
-        Native.release(text);
+        Native_Memory.release(text);
         if atom == 0 binding_abort();
 
         B.array_add(*atoms, atom);
@@ -140,9 +140,9 @@ x_toolkit_create_simple_window :: (dpy: *Display, parent: Window, width: s32, he
 
     if window == 0 return 0;
 
-    terminated := Native.terminated_copy(title);
+    terminated := Native_Memory.terminated_copy(title);
 
-    defer Native.release(terminated);
+    defer Native_Memory.release(terminated);
     XStoreName(dpy, window, terminated);
 
     // Modern window managers consume the explicit-length UTF-8 title property.
@@ -424,7 +424,7 @@ B :: #import "Basic";
 binding_typelist_allocator: Allocator;
 
 ClipboardOwned :: #import "internal/bindings/clipboard-owned-data";
-Native :: #import "internal/bindings/native";
+Native_Memory :: #import "internal/bindings/native";
 
 libc :: #library,system "c"; @native(external)
 

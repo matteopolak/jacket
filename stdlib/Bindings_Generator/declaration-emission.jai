@@ -126,7 +126,7 @@ print_namespace :: (builder: *String_Builder, ns: *Namespace) {
             if should_be_moved_to_global_scope(declaration) {
                 if !array_find(generator.declarations_for_global_scope, declaration) {
                     session := context._bindings_generator_session;
-                    if session GM_Sessions.append_owned(session, *generator.declarations_for_global_scope, declaration);
+                    if session Generator_Session.append_owned(session, *generator.declarations_for_global_scope, declaration);
                     else array_add(*generator.declarations_for_global_scope, declaration);
                 }
 

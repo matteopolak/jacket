@@ -69,7 +69,7 @@ Pipe_Platform :: struct {
 // assert(process.pid != 0);
 // ```
 Process_Platform :: struct {
-    pid: P.pid_t;
+    pid: Posix_Api.pid_t;
     #if OS == .MACOS kevent_queue: s32 = -1;
 }
 
@@ -111,7 +111,7 @@ Process_State :: struct {
     next: *Process_State;
     process: *Process;
     allocator: Allocator;
-    supervisor: P.pid_t;
+    supervisor: Posix_Api.pid_t;
     control: s32 = -1;
     result_fd: s32 = -1;
     packet: Result_Packet;

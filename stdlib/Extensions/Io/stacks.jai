@@ -35,16 +35,16 @@ Stack :: struct {
     GUARD_NO_ACCESS :: 16384;
 
     map_stack :: (size: s64, guard: s64) -> *void {
-        base := Win32.VirtualAlloc(null, cast(u64) size, Win32.MEM_RESERVE | Win32.MEM_COMMIT, Win32.PAGE_READWRITE);
+        base := Windows_Api.VirtualAlloc(null, cast(u64) size, Windows_Api.MEM_RESERVE | Windows_Api.MEM_COMMIT, Windows_Api.PAGE_READWRITE);
         if !base return null;
 
         previous: u32;
         page := page_bytes();
-        ok := Win32.VirtualProtect(base, cast(u64) GUARD_NO_ACCESS, Win32.PAGE_NOACCESS, *previous) != 0;
-        ok = ok && Win32.VirtualProtect(base + guard - page, cast(u64) page, Win32.PAGE_READWRITE | Win32.PAGE_GUARD, *previous) != 0;
+        ok := Windows_Api.VirtualProtect(base, cast(u64) GUARD_NO_ACCESS, Windows_Api.PAGE_NOACCESS, *previous) != 0;
+        ok = ok && Windows_Api.VirtualProtect(base + guard - page, cast(u64) page, Windows_Api.PAGE_READWRITE | Windows_Api.PAGE_GUARD, *previous) != 0;
 
         if !ok {
-            Win32.VirtualFree(base, 0, Win32.MEM_RELEASE);
+            Windows_Api.VirtualFree(base, 0, Windows_Api.MEM_RELEASE);
             return null;
         }
 
@@ -52,7 +52,7 @@ Stack :: struct {
     }
 
     unmap_stack :: (base: *void, size: s64) {
-        Win32.VirtualFree(base, 0, Win32.MEM_RELEASE);
+        Windows_Api.VirtualFree(base, 0, Windows_Api.MEM_RELEASE);
     }
 
     discard_pages :: (address: *void, size: s64) {

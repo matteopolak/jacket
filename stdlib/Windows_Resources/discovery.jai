@@ -69,9 +69,9 @@ registry_text :: (key_name: string, value_name: string) -> string {
 
     views: [2] u32 = .[R.KEY_WOW64_32KEY, R.KEY_WOW64_64KEY];
     for view: views {
-        key: W.HKEY;
+        key: Windows_Api.HKEY;
         // SDK HKEY_LOCAL_MACHINE is a sign-extended LONG pseudo handle.
-        machine := cast(W.HKEY) cast(s64) -2147483646;
+        machine := cast(Windows_Api.HKEY) cast(s64) -2147483646;
 
         if R.RegOpenKeyExW(machine, key_path, 0, R.KEY_READ | view, *key) != 0 continue;
 
@@ -104,7 +104,7 @@ registry_text :: (key_name: string, value_name: string) -> string {
     return "";
 }
 
-close_registry_key :: (key: W.HKEY) {
+close_registry_key :: (key: Windows_Api.HKEY) {
     status := R.RegCloseKey(key);
     if status != 0 B.log_error("Registry key close failed (Win32 error %)", status);
 }

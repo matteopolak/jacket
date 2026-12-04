@@ -17,10 +17,10 @@ create_literal :: (raw_tokens_str: string, location: Location = .{}) -> *Literal
     session := gm_current_session();
     if !session return null;
 
-    result := GM_Sessions.new_owned(session, Literal);
+    result := Generator_Session.new_owned(session, Literal);
     result.literal_kind = .RAW_CPP_TOKENS;
-    result.string_value = GM_Sessions.copy_text(session, raw_tokens_str);
-    result.raw_value = GM_Sessions.copy_text(session, raw_tokens_str);
+    result.string_value = Generator_Session.copy_text(session, raw_tokens_str);
+    result.raw_value = Generator_Session.copy_text(session, raw_tokens_str);
     result.location = location;
 
     return result;

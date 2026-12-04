@@ -43,7 +43,7 @@ compile :: (args: $T) -> [..] u8 {
     compiler: *IDxcCompiler3;
     status := DxcCreateInstance(CLSID_DxcCompiler, IDxcCompiler3_UID, cast(**void) *compiler);
 
-    defer if compiler Win.IUnknown_Release(cast(*Win.IUnknown) compiler);
+    defer if compiler Windows_Api.IUnknown_Release(cast(*Windows_Api.IUnknown) compiler);
 
     if status < 0 || !compiler {
         binding_dxc_message("Native compiler creation failed");
@@ -53,7 +53,7 @@ compile :: (args: $T) -> [..] u8 {
     utils: *IDxcUtils;
 
     status = DxcCreateInstance(CLSID_DxcUtils, IDxcUtils_UID, cast(**void) *utils);
-    defer if utils Win.IUnknown_Release(cast(*Win.IUnknown) utils);
+    defer if utils Windows_Api.IUnknown_Release(cast(*Windows_Api.IUnknown) utils);
 
     if status < 0 || !utils {
         binding_dxc_message("Native utility creation failed");
@@ -63,7 +63,7 @@ compile :: (args: $T) -> [..] u8 {
     includes: *IDxcIncludeHandler;
 
     status = IDxcUtils_CreateDefaultIncludeHandler(utils, *includes);
-    defer if includes Win.IUnknown_Release(cast(*Win.IUnknown) includes);
+    defer if includes Windows_Api.IUnknown_Release(cast(*Windows_Api.IUnknown) includes);
 
     if status < 0 || !includes {
         binding_dxc_message("Native include handler creation failed");
@@ -79,7 +79,7 @@ compile :: (args: $T) -> [..] u8 {
 
     status = IDxcCompiler3_Compile(compiler, *source, wide_arguments.data,
                                   cast(u32) wide_arguments.count, includes, *iid, cast(**void) *operation);
-    defer if operation Win.IUnknown_Release(cast(*Win.IUnknown) operation);
+    defer if operation Windows_Api.IUnknown_Release(cast(*Windows_Api.IUnknown) operation);
 
     if status < 0 || !operation {
         binding_dxc_message("Native Compile invocation failed");
@@ -90,7 +90,7 @@ compile :: (args: $T) -> [..] u8 {
     errors: *IDxcBlobEncoding;
 
     status = IDxcOperationResult_GetErrorBuffer(base, *errors);
-    defer if errors Win.IUnknown_Release(cast(*Win.IUnknown) errors);
+    defer if errors Windows_Api.IUnknown_Release(cast(*Windows_Api.IUnknown) errors);
 
     if status < 0 {
         binding_dxc_message("Native diagnostic retrieval failed");
@@ -99,7 +99,7 @@ compile :: (args: $T) -> [..] u8 {
 
     if errors binding_dxc_diagnostics(cast(*IDxcBlob) errors);
 
-    compilation: Win.HRESULT;
+    compilation: Windows_Api.HRESULT;
 
     status = IDxcOperationResult_GetStatus(base, *compilation);
     if status < 0 || compilation < 0 {
@@ -110,7 +110,7 @@ compile :: (args: $T) -> [..] u8 {
     object: *IDxcBlob;
 
     status = IDxcOperationResult_GetResult(base, *object);
-    defer if object Win.IUnknown_Release(cast(*Win.IUnknown) object);
+    defer if object Windows_Api.IUnknown_Release(cast(*Windows_Api.IUnknown) object);
 
     if status < 0 || !object {
         binding_dxc_message("Native compiled object retrieval failed");
@@ -136,7 +136,7 @@ compile :: (args: $T) -> [..] u8 {
 }
 
 #scope_file
-Win :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api";
 Basic :: #import "Basic";
 Options :: #import "internal/bindings/dxc-options";
 Wide :: #import "internal/bindings/dxc-wide";

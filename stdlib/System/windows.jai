@@ -23,8 +23,8 @@ get_username :: () -> string, success: bool {
 
         defer free(buffer);
         count := capacity;
-        if W.GetUserNameW(buffer, *count) != 0 return temporary_text(buffer, cast(s64) count - 1);
-        if W.GetLastError() != ERROR_INSUFFICIENT_BUFFER || count <= capacity return "", false;
+        if Windows_Api.GetUserNameW(buffer, *count) != 0 return temporary_text(buffer, cast(s64) count - 1);
+        if Windows_Api.GetLastError() != ERROR_INSUFFICIENT_BUFFER || count <= capacity return "", false;
 
         capacity = count;
     }
@@ -42,14 +42,14 @@ get_username :: () -> string, success: bool {
 get_home_directory :: (username := "") -> string, success: bool {
     if username.count > 0 return account_profile(username);
 
-    token: W.HANDLE;
-    if OpenProcessToken(W.GetCurrentProcess(), 8, *token) == 0 return "", false;
+    token: Windows_Api.HANDLE;
+    if OpenProcessToken(Windows_Api.GetCurrentProcess(), 8, *token) == 0 return "", false;
 
     defer close_native_handle(token);
     capacity: u32;
     queried := GetUserProfileDirectoryW(token, null, *capacity);
 
-    if queried == 0 && W.GetLastError() != ERROR_INSUFFICIENT_BUFFER return "", false;
+    if queried == 0 && Windows_Api.GetLastError() != ERROR_INSUFFICIENT_BUFFER return "", false;
 
     while capacity > 0 {
         buffer := cast(*u16) alloc(cast(s64) capacity * 2);
@@ -63,7 +63,7 @@ get_home_directory :: (username := "") -> string, success: bool {
             return temporary_text(buffer, length);
         }
 
-        if W.GetLastError() != ERROR_INSUFFICIENT_BUFFER || count <= capacity return "", false;
+        if Windows_Api.GetLastError() != ERROR_INSUFFICIENT_BUFFER || count <= capacity return "", false;
 
         capacity = count;
     }
@@ -84,13 +84,13 @@ get_machinename :: () -> string {
 
         defer free(buffer);
         count := capacity;
-        if W.GetComputerNameW(buffer, *count) != 0 {
+        if Windows_Api.GetComputerNameW(buffer, *count) != 0 {
             result, ok := temporary_text(buffer, count);
             assert(ok, "computer name conversion failed");
             return result;
         }
 
-        assert(W.GetLastError() == ERROR_BUFFER_OVERFLOW && count > capacity, "computer name lookup failed");
+        assert(Windows_Api.GetLastError() == ERROR_BUFFER_OVERFLOW && count > capacity, "computer name lookup failed");
         capacity = count;
     }
 
@@ -110,7 +110,7 @@ get_path_of_running_executable :: () -> string {
         buffer := cast(*u16) alloc(cast(s64) capacity * 2);
 
         defer free(buffer);
-        count := W.GetModuleFileNameW(null, buffer, capacity);
+        count := Windows_Api.GetModuleFileNameW(null, buffer, capacity);
 
         assert(count > 0, "executable path lookup failed");
 
@@ -133,9 +133,9 @@ get_path_of_running_executable :: () -> string {
 // assert(get_error_string(get_error_value()).count >= 0);
 // ```
 // Sources: [@code-342, module.jai:586], [@code-330, example/example.jai:24], [@code-336, module.jai:374]
-get_error_string :: (error_code: W.OS_Error_Code) -> string {
+get_error_string :: (error_code: Windows_Api.OS_Error_Code) -> string {
     buffer: *u16;
-    count := W.FormatMessageW(0x100 | 0x1000 | 0x200, null, error_code, 0, cast(*u16) *buffer, 0, null);
+    count := Windows_Api.FormatMessageW(0x100 | 0x1000 | 0x200, null, error_code, 0, cast(*u16) *buffer, 0, null);
 
     defer if buffer release_local_memory(buffer);
     if count <= 0 return "";
@@ -153,8 +153,8 @@ get_error_string :: (error_code: W.OS_Error_Code) -> string {
 // assert(message.count >= 0);
 // ```
 // Sources: [@code-342, module.jai:78], [@code-330, example/example.jai:15], [@code-406, voronoi.jai:76]
-get_error_value_and_string :: () -> (error_code: W.OS_Error_Code, description: string) {
-    code := cast(W.OS_Error_Code) W.GetLastError();
+get_error_value_and_string :: () -> (error_code: Windows_Api.OS_Error_Code, description: string) {
+    code := cast(Windows_Api.OS_Error_Code) Windows_Api.GetLastError();
     return code, get_error_string(code);
 }
 
@@ -169,8 +169,8 @@ get_error_value_and_string :: () -> (error_code: W.OS_Error_Code, description: s
 read_cpu_counter :: inline () -> u64 {
     #if CPU == .X64 return rdtsc();
     else {
-        value: W.LARGE_INTEGER;
-        assert(W.QueryPerformanceCounter(*value) != 0, "performance counter query failed");
+        value: Windows_Api.LARGE_INTEGER;
+        assert(Windows_Api.QueryPerformanceCounter(*value) != 0, "performance counter query failed");
         return cast(u64) value.QuadPart;
     }
 }
@@ -184,17 +184,17 @@ read_cpu_counter :: inline () -> u64 {
 // Sources: [@code-224, module.jai:10], [@code-176, examples/31/31.5_num_threads.jai:5], [@code-85, source/async.jai:228]
 get_number_of_processors :: ($type: Processor_Query_Type = .PERFORMANCE_LOGICAL) -> count: s32 {
     bytes: u32;
-    queried := W.GetLogicalProcessorInformationEx(.RelationProcessorCore, null, *bytes);
+    queried := Windows_Api.GetLogicalProcessorInformationEx(.RelationProcessorCore, null, *bytes);
 
-    assert(queried != 0 || W.GetLastError() == ERROR_INSUFFICIENT_BUFFER, "processor topology query failed");
+    assert(queried != 0 || Windows_Api.GetLastError() == ERROR_INSUFFICIENT_BUFFER, "processor topology query failed");
 
     while bytes > 0 {
         memory := cast(*u8) alloc(bytes);
 
         defer free(memory);
         supplied := bytes;
-        if W.GetLogicalProcessorInformationEx(.RelationProcessorCore, cast(*W.SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX) memory, *supplied) == 0 {
-            assert(W.GetLastError() == ERROR_INSUFFICIENT_BUFFER && supplied > bytes, "processor topology query failed");
+        if Windows_Api.GetLogicalProcessorInformationEx(.RelationProcessorCore, cast(*Windows_Api.SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX) memory, *supplied) == 0 {
+            assert(Windows_Api.GetLastError() == ERROR_INSUFFICIENT_BUFFER && supplied > bytes, "processor topology query failed");
             bytes = supplied;
             continue;
         }
@@ -208,19 +208,19 @@ get_number_of_processors :: ($type: Processor_Query_Type = .PERFORMANCE_LOGICAL)
 
         while offset < supplied {
             assert(cast(s64) supplied - offset >= 8, "truncated processor topology header");
-            entry := cast(*W.SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX) (memory + offset);
+            entry := cast(*Windows_Api.SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX) (memory + offset);
             record_size := cast(s64) entry.Size;
 
             assert(record_size >= 32 && record_size <= cast(s64) supplied - offset, "invalid processor topology record");
             assert(entry.Relationship == .RelationProcessorCore, "unexpected processor relationship");
             groups := cast(s64) entry.Processor.GroupCount;
 
-            assert(groups > 0 && groups <= (record_size - 32) / size_of(W.GROUP_AFFINITY), "invalid processor affinity count");
+            assert(groups > 0 && groups <= (record_size - 32) / size_of(Windows_Api.GROUP_AFFINITY), "invalid processor affinity count");
             contribution: s64 = 1;
 
             #if type == .ALL_LOGICAL || type == .PERFORMANCE_LOGICAL {
                 contribution = 0;
-                masks := cast(*W.GROUP_AFFINITY) *entry.Processor.GroupMask;
+                masks := cast(*Windows_Api.GROUP_AFFINITY) *entry.Processor.GroupMask;
 
                 for i: 0..groups - 1 {
                     bits := masks[i].Mask;
@@ -259,7 +259,7 @@ get_number_of_processors :: ($type: Processor_Query_Type = .PERFORMANCE_LOGICAL)
 ERROR_INSUFFICIENT_BUFFER :: 122;
 ERROR_BUFFER_OVERFLOW :: 111;
 
-W :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api";
 Text :: #import "internal/files/windows-text";
 
 advapi32 :: #system_library "advapi32"; @native(external)
@@ -267,8 +267,8 @@ userenv :: #system_library "userenv"; @native(external)
 kernel32 :: #system_library "kernel32"; @native(external)
 #if CPU == .X64 rdtsc :: () -> u64 #intrinsic;
 
-OpenProcessToken :: (process: W.HANDLE, access: u32, token: *W.HANDLE) -> s32 #foreign advapi32;
-GetUserProfileDirectoryW :: (token: W.HANDLE, path: *u16, count: *u32) -> s32 #foreign userenv;
+OpenProcessToken :: (process: Windows_Api.HANDLE, access: u32, token: *Windows_Api.HANDLE) -> s32 #foreign advapi32;
+GetUserProfileDirectoryW :: (token: Windows_Api.HANDLE, path: *u16, count: *u32) -> s32 #foreign userenv;
 LookupAccountNameW :: (system: *u16, account: *u16, sid: *void, sid_bytes: *u32, domain: *u16, domain_chars: *u32, use: *s32) -> s32 #foreign advapi32;
 ConvertSidToStringSidW :: (sid: *void, text: **u16) -> s32 #foreign advapi32;
 RegOpenKeyExW :: (key: *void, name: *u16, options: u32, access: u32, result: **void) -> s32 #foreign advapi32;
@@ -283,12 +283,12 @@ temporary_text :: (text: *u16, count: s64) -> string, bool {
     return copy_temporary_string(result), true;
 }
 
-close_native_handle :: (handle: W.HANDLE) {
-    assert(W.CloseHandle(handle) != 0, "native handle cleanup failed");
+close_native_handle :: (handle: Windows_Api.HANDLE) {
+    assert(Windows_Api.CloseHandle(handle) != 0, "native handle cleanup failed");
 }
 
 release_local_memory :: (memory: *void) {
-    assert(W.LocalFree(memory) == null, "native memory cleanup failed");
+    assert(Windows_Api.LocalFree(memory) == null, "native memory cleanup failed");
 }
 
 account_profile :: (username: string) -> string, bool {
@@ -302,7 +302,7 @@ account_profile :: (username: string) -> string, bool {
     use: s32;
     queried := LookupAccountNameW(null, name, null, *sid_size, null, *domain_size, *use);
 
-    if queried == 0 && W.GetLastError() != ERROR_INSUFFICIENT_BUFFER return "", false;
+    if queried == 0 && Windows_Api.GetLastError() != ERROR_INSUFFICIENT_BUFFER return "", false;
 
     sid := alloc(sid_size);
 

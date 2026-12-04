@@ -3,7 +3,7 @@
     // `context.allocator`, or an empty string when it fails.
     //
     // - large_dump: include the whole process memory, not only the stacks.
-    write_minidump :: (pExceptionInfo: *Windows.EXCEPTION_POINTERS, large_dump := false) -> string {
+    write_minidump :: (pExceptionInfo: *Windows_Api.EXCEPTION_POINTERS, large_dump := false) -> string {
         result := dump_native(pExceptionInfo, large_dump);
         if !result return "";
         defer free_dump_native(result);
@@ -12,7 +12,7 @@
 
     // [write_minidump] for an untyped exception pointer.
     write_minidump :: (pExceptionInfo: *void, large_dump := false) -> string {
-        return write_minidump(cast(*Windows.EXCEPTION_POINTERS) pExceptionInfo, large_dump);
+        return write_minidump(cast(*Windows_Api.EXCEPTION_POINTERS) pExceptionInfo, large_dump);
     }
 
     // Sets what the crash handler writes when the program crashes: no dump, a small one or a full one.
@@ -47,7 +47,7 @@
 #import "Basic";
 
 #if OS == .WINDOWS {
-    Windows :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api";
 
     native :: #library "debug-native/developer_tools_debug"; @native(developer)
     dump_native :: (exception: *void, full: bool) -> *string #foreign native "developer_debug_dump";

@@ -1,16 +1,16 @@
 #scope_module
-W :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api";
 F :: #import "File";
 Text :: #import "internal/files/windows-text";
-R :: #import "internal/watching/event-records";
+Event_Records :: #import "internal/watching/event-records";
 
 // Opaque public pointers refer to these actual native operation records.
 Directory_Info :: struct {
     next: *Directory_Info;
     path: string;
-    handle: W.HANDLE = W.INVALID_HANDLE_VALUE;
-    event: W.HANDLE;
-    operation: W.OVERLAPPED;
+    handle: Windows_Api.HANDLE = Windows_Api.INVALID_HANDLE_VALUE;
+    event: Windows_Api.HANDLE;
+    operation: Windows_Api.OVERLAPPED;
     buffer: *u8;
     capacity: s32;
     pending: bool;
@@ -23,7 +23,7 @@ ERROR_IO_INCOMPLETE :: 996;
 ERROR_NOTIFY_ENUM_DIR :: 1022;
 ERROR_NOT_FOUND :: 1168;
 watch_kernel32 :: #library,system "kernel32"; @native(external)
-cancel_io :: (handle: W.HANDLE, operation: *W.OVERLAPPED) -> W.BOOL #foreign watch_kernel32 "CancelIoEx";
+cancel_io :: (handle: Windows_Api.HANDLE, operation: *Windows_Api.OVERLAPPED) -> Windows_Api.BOOL #foreign watch_kernel32 "CancelIoEx";
 
 backend_init :: (watcher: *$T/File_Watcher, state: *State) -> bool {
     watcher.directories.allocator = state.owner;
@@ -40,12 +40,12 @@ arm_directory :: (watcher: *$T/File_Watcher, info: *Directory_Info) -> bool {
     B.assert(!info.pending);
     info.operation = .{};
     info.operation.hEvent = info.event;
-    mask: u32 = W.FILE_NOTIFY_CHANGE_FILE_NAME | W.FILE_NOTIFY_CHANGE_DIR_NAME | W.FILE_NOTIFY_CHANGE_ATTRIBUTES | W.FILE_NOTIFY_CHANGE_SIZE | W.FILE_NOTIFY_CHANGE_LAST_WRITE | W.FILE_NOTIFY_CHANGE_SECURITY;
+    mask: u32 = Windows_Api.FILE_NOTIFY_CHANGE_FILE_NAME | Windows_Api.FILE_NOTIFY_CHANGE_DIR_NAME | Windows_Api.FILE_NOTIFY_CHANGE_ATTRIBUTES | Windows_Api.FILE_NOTIFY_CHANGE_SIZE | Windows_Api.FILE_NOTIFY_CHANGE_LAST_WRITE | Windows_Api.FILE_NOTIFY_CHANGE_SECURITY;
     returned: u32;
-    result := W.ReadDirectoryChangesW(info.handle, info.buffer, cast(u32) info.capacity, ifx watcher.watch_recursively then cast(s32) 1 else 0, mask, *returned, *info.operation, null);
+    result := Windows_Api.ReadDirectoryChangesW(info.handle, info.buffer, cast(u32) info.capacity, ifx watcher.watch_recursively then cast(s32) 1 else 0, mask, *returned, *info.operation, null);
 
-    if !result && cast(u32) W.GetLastError() != W.ERROR_IO_PENDING {
-        report_windows("ReadDirectoryChangesW", cast(u32) W.GetLastError());
+    if !result && cast(u32) Windows_Api.GetLastError() != Windows_Api.ERROR_IO_PENDING {
+        report_windows("ReadDirectoryChangesW", cast(u32) Windows_Api.GetLastError());
         return false;
     }
 
@@ -57,7 +57,7 @@ arm_directory :: (watcher: *$T/File_Watcher, info: *Directory_Info) -> bool {
 retire_directory :: (info: *Directory_Info) -> bool {
     if info.pending {
         if !cancel_io(info.handle, *info.operation) {
-            error := cast(u32) W.GetLastError();
+            error := cast(u32) Windows_Api.GetLastError();
             if error != ERROR_NOT_FOUND {
                 report_windows("CancelIoEx", error);
                 return false;
@@ -65,8 +65,8 @@ retire_directory :: (info: *Directory_Info) -> bool {
         }
 
         transferred: u32;
-        if !W.GetOverlappedResult(info.handle, *info.operation, *transferred, 1) {
-            error := cast(u32) W.GetLastError();
+        if !Windows_Api.GetOverlappedResult(info.handle, *info.operation, *transferred, 1) {
+            error := cast(u32) Windows_Api.GetLastError();
             if error == ERROR_IO_INCOMPLETE {
                 report_windows("GetOverlappedResult cancellation incomplete", error);
                 return false;
@@ -78,18 +78,18 @@ retire_directory :: (info: *Directory_Info) -> bool {
         info.pending = false;
     }
 
-    if info.handle != W.INVALID_HANDLE_VALUE {
-        if !W.CloseHandle(info.handle) {
-            report_windows("CloseHandle directory", cast(u32) W.GetLastError());
+    if info.handle != Windows_Api.INVALID_HANDLE_VALUE {
+        if !Windows_Api.CloseHandle(info.handle) {
+            report_windows("CloseHandle directory", cast(u32) Windows_Api.GetLastError());
             return false;
         }
 
-        info.handle = W.INVALID_HANDLE_VALUE;
+        info.handle = Windows_Api.INVALID_HANDLE_VALUE;
     }
 
     if info.event {
-        if !W.CloseHandle(info.event) {
-            report_windows("CloseHandle event", cast(u32) W.GetLastError());
+        if !Windows_Api.CloseHandle(info.event) {
+            report_windows("CloseHandle event", cast(u32) Windows_Api.GetLastError());
             return false;
         }
 
@@ -134,16 +134,16 @@ backend_add_directory :: (watcher: *$T/File_Watcher, state: *State, path: string
         return false;
     }
 
-    info.handle = W.CreateFileW(native, W.FILE_LIST_DIRECTORY, W.FILE_SHARE_READ | W.FILE_SHARE_WRITE | W.FILE_SHARE_DELETE, null, W.OPEN_EXISTING, W.FILE_FLAG_BACKUP_SEMANTICS | W.FILE_FLAG_OVERLAPPED, null);
-    if info.handle == W.INVALID_HANDLE_VALUE {
-        report_windows("CreateFileW directory", cast(u32) W.GetLastError());
+    info.handle = Windows_Api.CreateFileW(native, Windows_Api.FILE_LIST_DIRECTORY, Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE, null, Windows_Api.OPEN_EXISTING, Windows_Api.FILE_FLAG_BACKUP_SEMANTICS | Windows_Api.FILE_FLAG_OVERLAPPED, null);
+    if info.handle == Windows_Api.INVALID_HANDLE_VALUE {
+        report_windows("CreateFileW directory", cast(u32) Windows_Api.GetLastError());
         release_failed_directory(watcher, state, info);
         return false;
     }
 
-    info.event = W.CreateEventW(null, 1, 0, null);
+    info.event = Windows_Api.CreateEventW(null, 1, 0, null);
     if !info.event || !arm_directory(watcher, info) {
-        if !info.event report_windows("CreateEventW", cast(u32) W.GetLastError());
+        if !info.event report_windows("CreateEventW", cast(u32) Windows_Api.GetLastError());
         release_failed_directory(watcher, state, info);
         return false;
     }
@@ -169,11 +169,11 @@ release_failed_directory :: (watcher: *$T/File_Watcher, state: *State, info: *Di
 }
 
 classify_windows :: (action: u32) -> File_Change_Event {
-    if action == W.FILE_ACTION_ADDED return .ADDED;
-    if action == W.FILE_ACTION_REMOVED return .REMOVED;
-    if action == W.FILE_ACTION_MODIFIED return .MODIFIED | .ATTRIBUTES_CHANGED;
-    if action == W.FILE_ACTION_RENAMED_OLD_NAME return .MOVED | .MOVED_FROM;
-    if action == W.FILE_ACTION_RENAMED_NEW_NAME return .MOVED | .MOVED_TO;
+    if action == Windows_Api.FILE_ACTION_ADDED return .ADDED;
+    if action == Windows_Api.FILE_ACTION_REMOVED return .REMOVED;
+    if action == Windows_Api.FILE_ACTION_MODIFIED return .MODIFIED | .ATTRIBUTES_CHANGED;
+    if action == Windows_Api.FILE_ACTION_RENAMED_OLD_NAME return .MOVED | .MOVED_FROM;
+    if action == Windows_Api.FILE_ACTION_RENAMED_NEW_NAME return .MOVED | .MOVED_TO;
 
     return .SCAN_CHILDREN | .MODIFIED;
 }
@@ -186,8 +186,8 @@ backend_drain :: (watcher: *$T/File_Watcher, state: *State) -> bool {
         }
 
         transferred: u32;
-        result := W.GetOverlappedResult(info.handle, *info.operation, *transferred, 0);
-        error := ifx result then cast(u32) 0 else cast(u32) W.GetLastError();
+        result := Windows_Api.GetOverlappedResult(info.handle, *info.operation, *transferred, 0);
+        error := ifx result then cast(u32) 0 else cast(u32) Windows_Api.GetLastError();
 
         if !result && error == ERROR_IO_INCOMPLETE continue;
 
@@ -210,7 +210,7 @@ backend_drain :: (watcher: *$T/File_Watcher, state: *State) -> bool {
             cursor: s64;
 
             while cursor < data.count {
-                record, next, valid := R.windows_record(data, cursor);
+                record, next, valid := Event_Records.windows_record(data, cursor);
                 if !valid {
                     report_error("File_Watcher malformed Windows notification");
                     return false;
@@ -219,7 +219,7 @@ backend_drain :: (watcher: *$T/File_Watcher, state: *State) -> bool {
                 cursor = next;
                 name, converted := Text.from_utf16(cast(*u16) record.name.data, cast(s32) (record.name.count / 2));
                 if !converted {
-                    report_windows("notification UTF-16 conversion", cast(u32) W.GetLastError());
+                    report_windows("notification UTF-16 conversion", cast(u32) Windows_Api.GetLastError());
                     return false;
                 }
 

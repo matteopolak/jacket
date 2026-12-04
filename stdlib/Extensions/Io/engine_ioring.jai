@@ -109,19 +109,19 @@
 
     // Checks whether KernelBase has a usable IoRing API; returns why not, or an empty string.
     ring_probe_run :: () -> string {
-        kernelbase := Win32.LoadLibraryA("kernelbase.dll");
+        kernelbase := Windows_Api.LoadLibraryA("kernelbase.dll");
         if !kernelbase return "KernelBase.dll could not be loaded";
 
         api: Ring_Api;
 
-        api.create = cast(*void) Win32.GetProcAddress(kernelbase, "CreateIoRing");
-        api.close = cast(*void) Win32.GetProcAddress(kernelbase, "CloseIoRing");
-        api.query = cast(*void) Win32.GetProcAddress(kernelbase, "QueryIoRingCapabilities");
-        api.submit = cast(*void) Win32.GetProcAddress(kernelbase, "SubmitIoRing");
-        api.pop = cast(*void) Win32.GetProcAddress(kernelbase, "PopIoRingCompletion");
-        api.set_event = cast(*void) Win32.GetProcAddress(kernelbase, "SetIoRingCompletionEvent");
-        api.read = cast(*void) Win32.GetProcAddress(kernelbase, "BuildIoRingReadFile");
-        api.write = cast(*void) Win32.GetProcAddress(kernelbase, "BuildIoRingWriteFile");
+        api.create = cast(*void) Windows_Api.GetProcAddress(kernelbase, "CreateIoRing");
+        api.close = cast(*void) Windows_Api.GetProcAddress(kernelbase, "CloseIoRing");
+        api.query = cast(*void) Windows_Api.GetProcAddress(kernelbase, "QueryIoRingCapabilities");
+        api.submit = cast(*void) Windows_Api.GetProcAddress(kernelbase, "SubmitIoRing");
+        api.pop = cast(*void) Windows_Api.GetProcAddress(kernelbase, "PopIoRingCompletion");
+        api.set_event = cast(*void) Windows_Api.GetProcAddress(kernelbase, "SetIoRingCompletionEvent");
+        api.read = cast(*void) Windows_Api.GetProcAddress(kernelbase, "BuildIoRingReadFile");
+        api.write = cast(*void) Windows_Api.GetProcAddress(kernelbase, "BuildIoRingWriteFile");
 
         if !api.create || !api.close || !api.query || !api.submit || !api.pop || !api.set_event || !api.read || !api.write {
             return "this Windows has no IoRing for files (it needs Windows 11 22H2 or newer)";
@@ -150,7 +150,7 @@
                 continue;
             }
 
-            event := Win32.CreateEventW(null, 0, 0, null);
+            event := Windows_Api.CreateEventW(null, 0, 0, null);
 
             if !event {
                 close(ring);
@@ -163,7 +163,7 @@
             if set_event(ring, event) >= 0 ok = ring_self_test(api, ring, event);
 
             close(ring);
-            Win32.CloseHandle(event);
+            Windows_Api.CloseHandle(event);
 
             if ok {
                 ring_version = version;
@@ -185,14 +185,14 @@
 
         name: [PATH_BUFFER_UNITS] u16;
 
-        length := Win32.GetModuleFileNameW(null, name.data, PATH_BUFFER_UNITS);
+        length := Windows_Api.GetModuleFileNameW(null, name.data, PATH_BUFFER_UNITS);
 
         if length == 0 || length >= PATH_BUFFER_UNITS return false;
 
-        file := Win32.CreateFileW(name.data, GENERIC_READ, FILE_SHARE_ALL, null, Win32.OPEN_EXISTING, Win32.FILE_ATTRIBUTE_NORMAL | Win32.FILE_FLAG_OVERLAPPED, null);
-        if file == Win32.INVALID_HANDLE_VALUE return false;
+        file := Windows_Api.CreateFileW(name.data, GENERIC_READ, FILE_SHARE_ALL, null, Windows_Api.OPEN_EXISTING, Windows_Api.FILE_ATTRIBUTE_NORMAL | Windows_Api.FILE_FLAG_OVERLAPPED, null);
+        if file == Windows_Api.INVALID_HANDLE_VALUE return false;
 
-        defer Win32.CloseHandle(file);
+        defer Windows_Api.CloseHandle(file);
 
         read := cast(Ring_Read) api.read;
         submit := cast(Ring_Submit) api.submit;
@@ -205,7 +205,7 @@
         submitted: u32;
 
         if submit(ring, 0, 0, *submitted) < 0 return false;
-        if Win32.WaitForSingleObject(event, 3000) != Win32.WAIT_OBJECT_0 return false;
+        if Windows_Api.WaitForSingleObject(event, 3000) != Windows_Api.WAIT_OBJECT_0 return false;
 
         cqe: Io_Ring_Cqe;
 
@@ -233,14 +233,14 @@
 
         if create(ring_version, Io_Ring_Flags.{}, RING_SUBMISSION, RING_COMPLETION, *ring) < 0 || ring == 0 return "CreateIoRing failed";
 
-        event := Win32.CreateEventW(null, 0, 0, null);
-        stop := Win32.CreateEventW(null, 1, 0, null);
+        event := Windows_Api.CreateEventW(null, 0, 0, null);
+        stop := Windows_Api.CreateEventW(null, 1, 0, null);
 
         if !event || !stop || set_event(ring, event) < 0 {
             close(ring);
 
-            if event Win32.CloseHandle(event);
-            if stop Win32.CloseHandle(stop);
+            if event Windows_Api.CloseHandle(event);
+            if stop Windows_Api.CloseHandle(stop);
 
             return "could not set up the IoRing's completion event";
         }
@@ -267,8 +267,8 @@
 
         close(state.ring);
 
-        Win32.CloseHandle(as_handle(state.ring_event));
-        Win32.CloseHandle(as_handle(state.stop_event));
+        Windows_Api.CloseHandle(as_handle(state.ring_event));
+        Windows_Api.CloseHandle(as_handle(state.stop_event));
 
         state.ring = 0;
     }
@@ -281,7 +281,7 @@
         handles[0] = as_handle(state.ring_event);
         handles[1] = as_handle(state.stop_event);
 
-        while Win32.WaitForMultipleObjects(2, handles.data, 0, INFINITE) == Win32.WAIT_OBJECT_0 {
+        while Windows_Api.WaitForMultipleObjects(2, handles.data, 0, INFINITE) == Windows_Api.WAIT_OBJECT_0 {
             iocp_post(state.port, KEY_RING);
         }
 
@@ -428,7 +428,7 @@
             ring_flush(state);
             ring_drain(scheduler, engine);
 
-            if state.ring_inflight > 0 Win32.Sleep(1);
+            if state.ring_inflight > 0 Windows_Api.Sleep(1);
         }
     }
 }

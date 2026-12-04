@@ -15,9 +15,9 @@ create :: (info: *Type_Info, parent_info: *Type_Info, parent: *void, class_info:
         Basic.log("Objective_C parent layout size differs for %", (cast(*Type_Info_Struct) parent_info).name, flags = .WARNING);
     }
 
-    name := Native.terminated_copy(record.name);
+    name := Native_Memory.terminated_copy(record.name);
 
-    defer Native.release(name);
+    defer Native_Memory.release(name);
     result := allocate_class(parent, name, 0);
     if !result {
         Basic.log_error("Objective_C could not allocate class %", record.name);
@@ -34,9 +34,9 @@ create :: (info: *Type_Info, parent_info: *Type_Info, parent: *void, class_info:
         if (member.flags & (.CONSTANT | .IMPORTED)) != 0 continue;
         if member.type.runtime_size == 0 continue;
 
-        ivar_name := Native.terminated_copy(member.name);
+        ivar_name := Native_Memory.terminated_copy(member.name);
 
-        defer Native.release(ivar_name);
+        defer Native_Memory.release(ivar_name);
         builder: Basic.String_Builder;
 
         defer Basic.free_buffers(*builder);
@@ -44,9 +44,9 @@ create :: (info: *Type_Info, parent_info: *Type_Info, parent: *void, class_info:
         encoded := Basic.builder_to_string(*builder);
 
         defer free_string(encoded);
-        types := Native.terminated_copy(encoded);
+        types := Native_Memory.terminated_copy(encoded);
 
-        defer Native.release(types);
+        defer Native_Memory.release(types);
         align := Encoding.alignment(member.type);
         shift: u8;
 
@@ -79,12 +79,12 @@ install :: (target: *void, proc: Any, selector_name: string, class_info: *Type_I
     encoding := method_encoding(procedure, class_info, id_info, selector_info);
 
     defer free_string(encoding);
-    name := Native.terminated_copy(selector_name);
+    name := Native_Memory.terminated_copy(selector_name);
 
-    defer Native.release(name);
-    types := Native.terminated_copy(encoding);
+    defer Native_Memory.release(name);
+    types := Native_Memory.terminated_copy(encoding);
 
-    defer Native.release(types);
+    defer Native_Memory.release(types);
     actual := ifx is_class_method then metaclass(target) else target;
     implementation := (cast(**void) proc.value_pointer).*;
 
@@ -116,7 +116,7 @@ free_string :: (value: string) {
 #scope_file
 Basic :: #import "Basic";
 Encoding :: #import "internal/bindings/objc-encoding";
-Native :: #import "internal/bindings/native";
+Native_Memory :: #import "internal/bindings/native";
 
 objc :: #library,system "objc"; @native(external)
 

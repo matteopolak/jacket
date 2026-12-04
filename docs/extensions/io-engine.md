@@ -146,7 +146,7 @@ JAIC_STDLIB=$PWD/stdlib jacket test --path stdlib/Extensions/Io --no-doc --exact
 - **New reader or writer source.** Add the `Read_Proc`, `Write_Proc` and `Close_Proc` signatures plus `reader_of` and `writer_of` overloads in `stream.jai`. A pipe-like source checks the deadline itself.
 - **New blocking primitive.** Follow `wait_on` in `sync.jai`: a stack-allocated `Waiter`, then `park`. Keep pipe and condition waits on this same path.
 - **Timer conversion.** Change `deadline_after_ms` in `runtime.jai` when changing the clock representation. Do not duplicate the conversion in individual wait APIs.
-- **New Windows call.** Take it from the generated bindings, `Win32` (`internal/bindings/windows-api`) or `Winsock` (the `Socket` module), both imported in `win32.jai`; declare it there only when neither has it. Io keeps handles and sockets as `s64`; pass them through `as_handle` or `as_socket`.
+- **New Windows call.** Take it from the generated bindings, `Windows_Api` (`internal/bindings/windows-api`) or `Winsock` (the `Socket` module), both imported in `win32.jai`; declare it there only when neither has it. Io keeps handles and sockets as `s64`; pass them through `as_handle` or `as_socket`.
 - **Who may wake a fiber.** `wake` asserts the target is `BLOCKED`. A new caller must answer three questions: can the target be the running fiber, can it be woken twice for one park (completion plus cancel or timer), and can it be `READY`. Waiters leave their list before the wake, and `fire_timers` removes the timer before acting. Regressions: `tests/pipe.jai`, `tests/backends.jai` and `test_cancel_resolve`.
 - **Gotchas.**
   - `open` and `fcntl` are variadic in C and must be declared `args: ..Any`.

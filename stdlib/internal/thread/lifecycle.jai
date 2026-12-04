@@ -75,7 +75,7 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
             return false;
         }
 
-        result := P.pthread_create(*thread.thread_handle, null, thread_entry, state);
+        result := Posix_Api.pthread_create(*thread.thread_handle, null, thread_entry, state);
         if result != 0 {
             context.logger("pthread creation failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
             if cleanup_thread_semaphores(state) release_thread_state(state);
@@ -92,7 +92,7 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
     }
 
     #if OS != .WINDOWS && SET_THREAD_NAMES && !SET_NAME_INSIDE_THREAD {
-        if state.name && P.pthread_setname_np(thread.thread_handle, state.name) != 0
+        if state.name && Posix_Api.pthread_setname_np(thread.thread_handle, state.name) != 0
             context.logger("thread name could not be set\n", context.logger_data, Log_Info.{ common_flags = .WARNING });
     }
 
@@ -114,7 +114,7 @@ thread_start :: (thread: *Thread) {
 
     #if OS == .WINDOWS {
         if !windows_thread_check(state != null && !state.started, "thread has not been initialized or was already started") return;
-        resumed := W.ResumeThread(thread.windows_thread);
+        resumed := Windows_Api.ResumeThread(thread.windows_thread);
         if !windows_thread_check(resumed != -1, "thread resume failed") return;
         state.started = true;
     } else {
@@ -154,9 +154,9 @@ thread_is_done :: (thread: *Thread, milliseconds: s32 = 0) -> bool {
     }
 
     #if OS == .WINDOWS {
-        status := W.WaitForSingleObject(thread.windows_thread, cast,no_check(u32) milliseconds);
+        status := Windows_Api.WaitForSingleObject(thread.windows_thread, cast,no_check(u32) milliseconds);
         if status == 0 return true;
-        if status == W.WAIT_TIMEOUT return false;
+        if status == Windows_Api.WAIT_TIMEOUT return false;
 
         context.logger("thread completion wait failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
 
@@ -181,7 +181,7 @@ thread_deinit :: (thread: *Thread) {
     #if OS == .WINDOWS {
         if !windows_thread_check(state != null && read_done(thread), DEINIT_UNFINISHED) return;
 
-        closed := W.CloseHandle(thread.windows_thread);
+        closed := Windows_Api.CloseHandle(thread.windows_thread);
         if !windows_thread_check(closed != 0, "thread handle cleanup failed") return;
 
         thread.windows_thread = null;
@@ -195,7 +195,7 @@ thread_deinit :: (thread: *Thread) {
         result: *void;
 
         if state.native_created && !state.joined {
-            joined := P.pthread_join(thread.thread_handle, *result);
+            joined := Posix_Api.pthread_join(thread.thread_handle, *result);
             if !sdk_ok(joined, "pthread join failed") return;
             state.joined = true;
         }
@@ -226,7 +226,7 @@ thread_deinit :: (thread: *Thread) {
 Init_Handler :: #type (thread: *Thread);
 
 read_done :: (thread: *Thread) -> bool {
-    #if OS == .WINDOWS return W.WaitForSingleObject(thread.windows_thread, 0) == 0;
+    #if OS == .WINDOWS return Windows_Api.WaitForSingleObject(thread.windows_thread, 0) == 0;
     else {
         _, value := compare_and_swap(*thread.is_done, false, false);
         return value;
@@ -333,7 +333,7 @@ release_thread_state :: (state: *Thread_State) {
         status := wait_for(*thread.suspended_semaphore, -1);
         if status == .SUCCESS {
             #if SET_THREAD_NAMES && SET_NAME_INSIDE_THREAD {
-                if state.name && P.pthread_setname_np(state.name) != 0
+                if state.name && Posix_Api.pthread_setname_np(state.name) != 0
                     context.logger("thread name could not be set\n", context.logger_data, Log_Info.{ common_flags = .WARNING });
             }
 

@@ -1,11 +1,11 @@
 #scope_module
 
 write_icon_resources :: (filename: string, icon: string, group_id: u16, first_image_id: u16, language: u16, delete_existing: bool) -> bool {
-    valid, directory := Icons.inspect(icon);
+    valid, directory := Icon_Directory.inspect(icon);
     if !valid return diagnostic(filename, "invalid ICO directory");
 
-    defer Icons.release(*directory);
-    group_ok, group := Icons.make_group(directory, first_image_id);
+    defer Icon_Directory.release(*directory);
+    group_ok, group := Icon_Directory.make_group(directory, first_image_id);
     if !group_ok return diagnostic(filename, "icon resource ID range or allocation failed");
 
     defer B.free(group);
@@ -32,7 +32,7 @@ write_icon_resources :: (filename: string, icon: string, group_id: u16, first_im
     if !path return diagnostic(filename, "invalid UTF-8 executable path or allocation failed");
 
     defer B.free(path);
-    delete_flag := cast(W.BOOL) 0;
+    delete_flag := cast(Windows_Api.BOOL) 0;
     if delete_existing delete_flag = 1;
 
     transaction := BeginUpdateResourceW(path, delete_flag);
@@ -80,12 +80,12 @@ write_manifest_resource :: (filename: string, manifest: string, id: u16, languag
 
 #scope_file
 kernel :: #library,system "kernel32"; @native(external)
-BeginUpdateResourceW :: (filename: W.LPCWSTR, delete_existing: W.BOOL) -> W.HANDLE #foreign kernel;
-UpdateResourceW :: (transaction: W.HANDLE, resource_type: W.LPCWSTR, name: W.LPCWSTR, language: W.WORD, data: *void, byte_count: W.DWORD) -> W.BOOL #foreign kernel;
-EndUpdateResourceW :: (transaction: W.HANDLE, discard_changes: W.BOOL) -> W.BOOL #foreign kernel;
+BeginUpdateResourceW :: (filename: Windows_Api.LPCWSTR, delete_existing: Windows_Api.BOOL) -> Windows_Api.HANDLE #foreign kernel;
+UpdateResourceW :: (transaction: Windows_Api.HANDLE, resource_type: Windows_Api.LPCWSTR, name: Windows_Api.LPCWSTR, language: Windows_Api.WORD, data: *void, byte_count: Windows_Api.DWORD) -> Windows_Api.BOOL #foreign kernel;
+EndUpdateResourceW :: (transaction: Windows_Api.HANDLE, discard_changes: Windows_Api.BOOL) -> Windows_Api.BOOL #foreign kernel;
 
-resource_id :: (id: u16) -> W.LPCWSTR {
-    return cast(W.LPCWSTR) cast(u64) id;
+resource_id :: (id: u16) -> Windows_Api.LPCWSTR {
+    return cast(Windows_Api.LPCWSTR) cast(u64) id;
 }
 
 diagnostic :: (filename: string, message: string) -> bool {
@@ -94,11 +94,11 @@ diagnostic :: (filename: string, message: string) -> bool {
 }
 
 native_error :: (filename: string, operation: string) -> bool {
-    code := W.GetLastError();
+    code := Windows_Api.GetLastError();
     B.log_error("Resource update '%': % failed (Win32 error %)", filename, operation, code);
     return false;
 }
 
-discard :: (transaction: W.HANDLE, filename: string) {
+discard :: (transaction: Windows_Api.HANDLE, filename: string) {
     if EndUpdateResourceW(transaction, 1) == 0 native_error(filename, "EndUpdateResourceW discard");
 }

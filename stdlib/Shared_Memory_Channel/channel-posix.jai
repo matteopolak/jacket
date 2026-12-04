@@ -14,30 +14,30 @@ reader_create_channel_os_specific :: (name: string, bytes: s64) -> (success: boo
     extent := bytes;
 
     defer if !completed {
-        if mapping && P.munmap(mapping, cast(P.size_t) extent) != 0 log_cleanup();
+        if mapping && Posix_Api.munmap(mapping, cast(Posix_Api.size_t) extent) != 0 log_cleanup();
 
         if fd >= 0 {
-            if P.close(fd) != 0 log_cleanup();
-            if P.shm_unlink(registration.name.data) != 0 log_cleanup();
+            if Posix_Api.close(fd) != 0 log_cleanup();
+            if Posix_Api.shm_unlink(registration.name.data) != 0 log_cleanup();
         }
 
         release_registration(registration);
     }
 
-    fd = P.shm_open(registration.name.data, P.O_RDWR | P.O_CREAT | P.O_EXCL, cast(P.mode_t) 384);
+    fd = Posix_Api.shm_open(registration.name.data, Posix_Api.O_RDWR | Posix_Api.O_CREAT | Posix_Api.O_EXCL, cast(Posix_Api.mode_t) 384);
     if fd < 0 {
         // A taken name is the caller's to handle; anything else is the system refusing.
-        if cast(s32) P.errno() != P.EEXIST log_create_failure("shm_open");
+        if cast(s32) Posix_Api.errno() != Posix_Api.EEXIST log_create_failure("shm_open");
         return false, .{ os_specific = .{ shm = -1 } };
     }
 
-    if P.ftruncate(fd, bytes) != 0 {
+    if Posix_Api.ftruncate(fd, bytes) != 0 {
         log_create_failure("ftruncate");
         return false, .{ os_specific = .{ shm = -1 } };
     }
 
-    stat: P.stat_t;
-    if P.fstat(fd, *stat) != 0 {
+    stat: Posix_Api.stat_t;
+    if Posix_Api.fstat(fd, *stat) != 0 {
         log_create_failure("fstat");
         return false, .{ os_specific = .{ shm = -1 } };
     }
@@ -45,8 +45,8 @@ reader_create_channel_os_specific :: (name: string, bytes: s64) -> (success: boo
     if stat.st_size < bytes return false, .{ os_specific = .{ shm = -1 } };
 
     extent = stat.st_size;
-    mapping = P.mmap(null, cast(P.size_t) extent, P.PROT_READ | P.PROT_WRITE, P.MAP_SHARED, fd, 0);
-    if mapping == P.MAP_FAILED {
+    mapping = Posix_Api.mmap(null, cast(Posix_Api.size_t) extent, Posix_Api.PROT_READ | Posix_Api.PROT_WRITE, Posix_Api.MAP_SHARED, fd, 0);
+    if mapping == Posix_Api.MAP_FAILED {
         log_create_failure("mmap");
         mapping = null;
         return false, .{ os_specific = .{ shm = -1 } };
@@ -111,9 +111,9 @@ writer_connect :: (name: string, name_not_found_is_quiet := false) -> (success: 
     completed := false;
 
     defer if !completed release_registration(registration);
-    fd := P.shm_open(registration.name.data, P.O_RDWR, cast(P.mode_t) 0);
+    fd := Posix_Api.shm_open(registration.name.data, Posix_Api.O_RDWR, cast(Posix_Api.mode_t) 0);
     if fd < 0 {
-        if !name_not_found_is_quiet || cast(s32) P.errno() != P.ENOENT context.logger("shared-memory writer open failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+        if !name_not_found_is_quiet || cast(s32) Posix_Api.errno() != Posix_Api.ENOENT context.logger("shared-memory writer open failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
         return false, .{ os_specific = .{ shm = -1 } };
     }
 
@@ -121,18 +121,18 @@ writer_connect :: (name: string, name_not_found_is_quiet := false) -> (success: 
     extent: s64;
 
     defer if !completed {
-        if mapping && P.munmap(mapping, cast(P.size_t) extent) != 0 log_cleanup();
-        if P.close(fd) != 0 log_cleanup();
+        if mapping && Posix_Api.munmap(mapping, cast(Posix_Api.size_t) extent) != 0 log_cleanup();
+        if Posix_Api.close(fd) != 0 log_cleanup();
     }
 
-    stat: P.stat_t;
-    if P.fstat(fd, *stat) != 0 return false, .{ os_specific = .{ shm = -1 } };
+    stat: Posix_Api.stat_t;
+    if Posix_Api.fstat(fd, *stat) != 0 return false, .{ os_specific = .{ shm = -1 } };
 
     extent = stat.st_size;
     if extent < OFFSET_TO_MESSAGE_DATA + 32 return false, .{ os_specific = .{ shm = -1 } };
 
-    mapping = P.mmap(null, cast(P.size_t) extent, P.PROT_READ | P.PROT_WRITE, P.MAP_SHARED, fd, 0);
-    if mapping == P.MAP_FAILED {
+    mapping = Posix_Api.mmap(null, cast(Posix_Api.size_t) extent, Posix_Api.PROT_READ | Posix_Api.PROT_WRITE, Posix_Api.MAP_SHARED, fd, 0);
+    if mapping == Posix_Api.MAP_FAILED {
         mapping = null;
         return false, .{ os_specific = .{ shm = -1 } };
     }
@@ -170,8 +170,8 @@ writer_disconnect :: (channel: *Write_Channel) -> bool {
     header := record.header;
 
     store_atomic(*header.writer_status, type_of(header.writer_status).DISCONNECTED);
-    unmapped := P.munmap(header, cast(P.size_t) record.extent) == 0;
-    closed := P.close(record.fd) == 0;
+    unmapped := Posix_Api.munmap(header, cast(Posix_Api.size_t) record.extent) == 0;
+    closed := Posix_Api.close(record.fd) == 0;
 
     if unmapped channel.header = null;
     if closed channel.os_specific.shm = -1;
@@ -195,9 +195,9 @@ reader_release_channel :: (channel: *Read_Channel) -> bool {
 
     store_atomic(*header.reader_status, type_of(header.reader_status).DISCONNECTED);
     bytes := record.extent;
-    unlinked := P.shm_unlink(record.name.data) == 0;
-    unmapped := P.munmap(header, cast(P.size_t) bytes) == 0;
-    closed := P.close(record.fd) == 0;
+    unlinked := Posix_Api.shm_unlink(record.name.data) == 0;
+    unmapped := Posix_Api.munmap(header, cast(Posix_Api.size_t) bytes) == 0;
+    closed := Posix_Api.close(record.fd) == 0;
 
     if unmapped channel.header = null;
     if closed channel.os_specific.shm = -1;
@@ -207,10 +207,10 @@ reader_release_channel :: (channel: *Read_Channel) -> bool {
 
 #scope_file
 #import "Basic";
-P :: #import "internal/bindings/posix-api";
+Posix_Api :: #import "internal/bindings/posix-api";
 
 // Logs, through `context.logger`, which system call refused to create a channel and its `errno`.
 log_create_failure :: (call: string) {
-    code := P.errno();
+    code := Posix_Api.errno();
     context.logger(tprint("shared-memory channel create failed: % (errno %)\n", call, code), context.logger_data, Log_Info.{ common_flags = .ERROR });
 }

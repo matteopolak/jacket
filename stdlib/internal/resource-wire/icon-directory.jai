@@ -9,20 +9,20 @@ Directory :: struct {
 }
 
 inspect :: (data: string) -> bool, Directory {
-    if !Wire.contains_extent(data, 0, HEADER_SIZE) return false, .{};
-    if Wire.load_u16(data, 0) != 0 || Wire.load_u16(data, 2) != 1 return false, .{};
+    if !Wire_Integers.contains_extent(data, 0, HEADER_SIZE) return false, .{};
+    if Wire_Integers.load_u16(data, 0) != 0 || Wire_Integers.load_u16(data, 2) != 1 return false, .{};
 
-    count := cast(s64) Wire.load_u16(data, 4);
-    if count == 0 || !Wire.contains_extent(data, HEADER_SIZE, count * FILE_ENTRY_SIZE) return false, .{};
+    count := cast(s64) Wire_Integers.load_u16(data, 4);
+    if count == 0 || !Wire_Integers.contains_extent(data, HEADER_SIZE, count * FILE_ENTRY_SIZE) return false, .{};
 
     // Validate the entire directory before allocating or forming payload views.
     directory_end := HEADER_SIZE + count * FILE_ENTRY_SIZE;
 
     for index: 0..count - 1 {
         entry := HEADER_SIZE + index * FILE_ENTRY_SIZE;
-        size := cast(s64) Wire.load_u32(data, entry + 8);
-        offset := cast(s64) Wire.load_u32(data, entry + SHARED_ENTRY_SIZE);
-        if data[entry + 3] != 0 || size == 0 || offset < directory_end || !Wire.contains_extent(data, offset, size) return false, .{};
+        size := cast(s64) Wire_Integers.load_u32(data, entry + 8);
+        offset := cast(s64) Wire_Integers.load_u32(data, entry + SHARED_ENTRY_SIZE);
+        if data[entry + 3] != 0 || size == 0 || offset < directory_end || !Wire_Integers.contains_extent(data, offset, size) return false, .{};
     }
 
     result: Directory;
@@ -31,8 +31,8 @@ inspect :: (data: string) -> bool, Directory {
 
     for *image, index: result.images {
         entry := HEADER_SIZE + index * FILE_ENTRY_SIZE;
-        size := cast(s64) Wire.load_u32(data, entry + 8);
-        offset := cast(s64) Wire.load_u32(data, entry + SHARED_ENTRY_SIZE);
+        size := cast(s64) Wire_Integers.load_u32(data, entry + 8);
+        offset := cast(s64) Wire_Integers.load_u32(data, entry + SHARED_ENTRY_SIZE);
 
         image.directory_fields = .{ SHARED_ENTRY_SIZE, data.data + entry };
         image.bytes = .{ size, data.data + offset };
@@ -55,12 +55,12 @@ make_group :: (directory: Directory, first_image_id: u16) -> bool, string {
     if !result.data return false, "";
 
     memset(result.data, 0, result.count);
-    Wire.store_u16(result.data, 2, 1);
-    Wire.store_u16(result.data, 4, cast(u16) count);
+    Wire_Integers.store_u16(result.data, 2, 1);
+    Wire_Integers.store_u16(result.data, 4, cast(u16) count);
 
     for image, index: directory.images {
         memcpy(result.data + HEADER_SIZE + GROUP_ENTRY_SIZE * index, image.directory_fields.data, SHARED_ENTRY_SIZE);
-        Wire.store_u16(result.data, HEADER_SIZE + SHARED_ENTRY_SIZE + GROUP_ENTRY_SIZE * index, cast(u16) (first_image_id + index));
+        Wire_Integers.store_u16(result.data, HEADER_SIZE + SHARED_ENTRY_SIZE + GROUP_ENTRY_SIZE * index, cast(u16) (first_image_id + index));
     }
 
     return true, result;
@@ -75,4 +75,4 @@ GROUP_ENTRY_SIZE :: 14;
 SHARED_ENTRY_SIZE :: 12;
 
 B :: #import "Basic";
-Wire :: #import "internal/resource-wire/integers";
+Wire_Integers :: #import "internal/resource-wire/integers";

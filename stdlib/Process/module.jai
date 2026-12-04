@@ -35,5 +35,5 @@
 
 #scope_module
 #import "Basic";
-#if OS == .WINDOWS W :: #import "internal/bindings/windows-api";
-else P :: #import "internal/bindings/posix-api";
+#if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api";
+else Posix_Api :: #import "internal/bindings/posix-api";

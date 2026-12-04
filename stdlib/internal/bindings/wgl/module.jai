@@ -1,42 +1,42 @@
 // Native WGL setup owns a temporary window/DC/context, never the caller's window.
-create :: (window: W.HWND, share: W.HGLRC, major: s32, minor: s32,
-           compatibility: bool, debug: bool, wanted_samples: s32) -> W.HGLRC, W.HDC, s32 {
+create :: (window: Windows_Api.HWND, share: Windows_Api.HGLRC, major: s32, minor: s32,
+           compatibility: bool, debug: bool, wanted_samples: s32) -> Windows_Api.HGLRC, Windows_Api.HDC, s32 {
     if !window || major < 0 || minor < 0 || wanted_samples < 0 return null, null, 0;
     if major == 0 && minor != 0 return null, null, 0;
 
     // Keep the bootstrap on the target display for driver-specific entry points.
-    bounds: W.RECT;
-    if W.GetWindowRect(window, *bounds) == 0 return null, null, 0;
+    bounds: Windows_Api.RECT;
+    if Windows_Api.GetWindowRect(window, *bounds) == 0 return null, null, 0;
 
     class_name: [7] u16 = .[83, 84, 65, 84, 73, 67, 0];
-    bootstrap := W.CreateWindowExW(0, class_name.data, null, 0, bounds.left, bounds.top,
+    bootstrap := Windows_Api.CreateWindowExW(0, class_name.data, null, 0, bounds.left, bounds.top,
                                   1, 1, null, null, null, null);
 
     if !bootstrap return null, null, 0;
 
-    defer if W.DestroyWindow(bootstrap) == 0 c_abort();
+    defer if Windows_Api.DestroyWindow(bootstrap) == 0 c_abort();
 
-    temporary_dc := W.GetDC(bootstrap);
+    temporary_dc := Windows_Api.GetDC(bootstrap);
     if !temporary_dc return null, null, 0;
 
-    defer if W.ReleaseDC(bootstrap, temporary_dc) == 0 c_abort();
+    defer if Windows_Api.ReleaseDC(bootstrap, temporary_dc) == 0 c_abort();
 
     descriptor := pixel_descriptor();
-    basic_format := W.ChoosePixelFormat(temporary_dc, *descriptor);
+    basic_format := Windows_Api.ChoosePixelFormat(temporary_dc, *descriptor);
 
-    if basic_format == 0 || W.SetPixelFormat(temporary_dc, basic_format, *descriptor) == 0 return null, null, 0;
+    if basic_format == 0 || Windows_Api.SetPixelFormat(temporary_dc, basic_format, *descriptor) == 0 return null, null, 0;
 
-    temporary := W.wglCreateContext(temporary_dc);
+    temporary := Windows_Api.wglCreateContext(temporary_dc);
     if !temporary return null, null, 0;
 
-    defer if W.wglDeleteContext(temporary) == 0 c_abort();
+    defer if Windows_Api.wglDeleteContext(temporary) == 0 c_abort();
 
-    previous_context := W.wglGetCurrentContext();
-    previous_dc := W.wglGetCurrentDC();
+    previous_context := Windows_Api.wglGetCurrentContext();
+    previous_dc := Windows_Api.wglGetCurrentDC();
 
-    if W.wglMakeCurrent(temporary_dc, temporary) == 0 return null, null, 0;
+    if Windows_Api.wglMakeCurrent(temporary_dc, temporary) == 0 return null, null, 0;
 
-    defer if W.wglMakeCurrent(previous_dc, previous_context) == 0 c_abort();
+    defer if Windows_Api.wglMakeCurrent(previous_dc, previous_context) == 0 c_abort();
 
     extensions_arb := cast(Extensions_ARB) resolve("wglGetExtensionsStringARB");
     extensions_ext := cast(Extensions_EXT) resolve("wglGetExtensionsStringEXT");
@@ -64,22 +64,22 @@ create :: (window: W.HWND, share: W.HGLRC, major: s32, minor: s32,
     if profile && !has_extension(extensions, "WGL_ARB_create_context_profile") return null, null, 0;
     if !construct && (major != 0 || debug || compatibility) return null, null, 0;
 
-    dc := W.GetDC(window);
+    dc := Windows_Api.GetDC(window);
     if !dc return null, null, 0;
 
     retained := false;
 
-    defer if !retained && W.ReleaseDC(window, dc) == 0 c_abort();
+    defer if !retained && Windows_Api.ReleaseDC(window, dc) == 0 c_abort();
 
     multisample := has_extension(extensions, "WGL_ARB_multisample");
     native: Native = .{ choose = choose, query = query };
-    selection := F.select_format(native_driver(*native), dc, multisample, wanted_samples);
+    selection := Wgl_Format.select_format(native_driver(*native), dc, multisample, wanted_samples);
 
     if !selection.ok return null, null, 0;
 
     actual_samples := selection.samples;
 
-    result: W.HGLRC;
+    result: Windows_Api.HGLRC;
 
     if construct {
         attributes: [9] s32 = .[0x2091, 1, 0x2092, minor, 0x2094, 0, 0, 0, 0];
@@ -93,9 +93,9 @@ create :: (window: W.HWND, share: W.HGLRC, major: s32, minor: s32,
 
         result = construct(dc, share, attributes.data);
     } else {
-        result = W.wglCreateContext(dc);
-        if result && share && W.wglShareLists(share, result) == 0 {
-            if W.wglDeleteContext(result) == 0 c_abort();
+        result = Windows_Api.wglCreateContext(dc);
+        if result && share && Windows_Api.wglShareLists(share, result) == 0 {
+            if Windows_Api.wglDeleteContext(result) == 0 c_abort();
             return null, null, 0;
         }
     }
@@ -108,18 +108,18 @@ create :: (window: W.HWND, share: W.HGLRC, major: s32, minor: s32,
 }
 
 #scope_file
-W :: #import "internal/bindings/windows-api";
-F :: #import "internal/bindings/wgl-format";
+Windows_Api :: #import "internal/bindings/windows-api";
+Wgl_Format :: #import "internal/bindings/wgl-format";
 
 libc :: #library,system "c"; @native(external)
 
 #import "internal/libc";
 
 strlen :: (text: *u8) -> u64 #foreign libc;
-Choose :: #type (dc: W.HDC, integers: *s32, floats: *float, limit: u32, formats: *s32, count: *u32) -> s32 #c_call;
-Query :: #type (dc: W.HDC, format: s32, layer: s32, count: u32, attributes: *s32, values: *s32) -> s32 #c_call;
-Construct :: #type (dc: W.HDC, share: W.HGLRC, attributes: *s32) -> W.HGLRC #c_call;
-Extensions_ARB :: #type (dc: W.HDC) -> *u8 #c_call;
+Choose :: #type (dc: Windows_Api.HDC, integers: *s32, floats: *float, limit: u32, formats: *s32, count: *u32) -> s32 #c_call;
+Query :: #type (dc: Windows_Api.HDC, format: s32, layer: s32, count: u32, attributes: *s32, values: *s32) -> s32 #c_call;
+Construct :: #type (dc: Windows_Api.HDC, share: Windows_Api.HGLRC, attributes: *s32) -> Windows_Api.HGLRC #c_call;
+Extensions_ARB :: #type (dc: Windows_Api.HDC) -> *u8 #c_call;
 Extensions_EXT :: #type () -> *u8 #c_call;
 
 // The driver calls reached through the process's real WGL entry points, plus the two extension
@@ -129,8 +129,8 @@ Native :: struct {
     query: Query;
 }
 
-native_driver :: (native: *Native) -> F.Driver {
-    driver: F.Driver = .{
+native_driver :: (native: *Native) -> Wgl_Format.Driver {
+    driver: Wgl_Format.Driver = .{
         data = native,
         get_format = native_get_format,
         describe = native_describe,
@@ -145,26 +145,26 @@ native_driver :: (native: *Native) -> F.Driver {
 }
 
 native_get_format :: (data: *void, dc: *void) -> s32 {
-    return W.GetPixelFormat(dc);
+    return Windows_Api.GetPixelFormat(dc);
 }
 
-native_describe :: (data: *void, dc: *void, format: s32) -> F.Descriptor, bool {
-    descriptor: W.PIXELFORMATDESCRIPTOR;
-    if W.DescribePixelFormat(dc, format, cast(u32) size_of(W.PIXELFORMATDESCRIPTOR), *descriptor) == 0 return .{}, false;
+native_describe :: (data: *void, dc: *void, format: s32) -> Wgl_Format.Descriptor, bool {
+    descriptor: Windows_Api.PIXELFORMATDESCRIPTOR;
+    if Windows_Api.DescribePixelFormat(dc, format, cast(u32) size_of(Windows_Api.PIXELFORMATDESCRIPTOR), *descriptor) == 0 return .{}, false;
 
     return .{ flags = cast(u32) descriptor.dwFlags, pixel_type = descriptor.iPixelType }, true;
 }
 
 native_choose_legacy :: (data: *void, dc: *void) -> s32 {
     descriptor := pixel_descriptor();
-    return W.ChoosePixelFormat(dc, *descriptor);
+    return Windows_Api.ChoosePixelFormat(dc, *descriptor);
 }
 
 native_set_format :: (data: *void, dc: *void, format: s32) -> bool {
-    descriptor: W.PIXELFORMATDESCRIPTOR;
-    if W.DescribePixelFormat(dc, format, cast(u32) size_of(W.PIXELFORMATDESCRIPTOR), *descriptor) == 0 return false;
+    descriptor: Windows_Api.PIXELFORMATDESCRIPTOR;
+    if Windows_Api.DescribePixelFormat(dc, format, cast(u32) size_of(Windows_Api.PIXELFORMATDESCRIPTOR), *descriptor) == 0 return false;
 
-    return W.SetPixelFormat(dc, format, *descriptor) != 0;
+    return Windows_Api.SetPixelFormat(dc, format, *descriptor) != 0;
 }
 
 native_choose :: (data: *void, dc: *void, attributes: *s32) -> s32 {
@@ -184,18 +184,18 @@ native_query :: (data: *void, dc: *void, format: s32, count: u32, names: *s32, v
 }
 
 resolve :: (name: *u8) -> *void {
-    address := cast(*void) W.wglGetProcAddress(name);
+    address := cast(*void) Windows_Api.wglGetProcAddress(name);
     value := cast(u64) address;
     if value <= 3 || value == 0xffff_ffff_ffff_ffff return null;
     return address;
 }
 
-pixel_descriptor :: () -> W.PIXELFORMATDESCRIPTOR {
-    result: W.PIXELFORMATDESCRIPTOR;
-    result.nSize = cast(u16) size_of(W.PIXELFORMATDESCRIPTOR);
+pixel_descriptor :: () -> Windows_Api.PIXELFORMATDESCRIPTOR {
+    result: Windows_Api.PIXELFORMATDESCRIPTOR;
+    result.nSize = cast(u16) size_of(Windows_Api.PIXELFORMATDESCRIPTOR);
     result.nVersion = 1;
-    result.dwFlags = W.PFD_DRAW_TO_WINDOW | W.PFD_SUPPORT_OPENGL | W.PFD_DOUBLEBUFFER;
-    result.iPixelType = W.PFD_TYPE_RGBA;
+    result.dwFlags = Windows_Api.PFD_DRAW_TO_WINDOW | Windows_Api.PFD_SUPPORT_OPENGL | Windows_Api.PFD_DOUBLEBUFFER;
+    result.iPixelType = Windows_Api.PFD_TYPE_RGBA;
     result.cColorBits = 24;
     result.cAlphaBits = 8;
     result.cDepthBits = 24;

@@ -286,7 +286,7 @@ omit_unnecessary_typedefs_and_macros :: (decl: *Declaration, parent: *Declaratio
 binding_store_name :: (decl: *Declaration, name: string) {
     session := context._bindings_generator_session;
 
-    if session decl.output_name = GM_Sessions.copy_text(session, name);
+    if session decl.output_name = Generator_Session.copy_text(session, name);
     else decl.output_name = copy_string(name);
 }
 

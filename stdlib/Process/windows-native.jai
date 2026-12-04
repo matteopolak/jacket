@@ -43,11 +43,11 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
     committed := false;
 
     defer if !committed native_destroy(*result);
-    clients: [3] W.HANDLE;
+    clients: [3] Windows_Api.HANDLE;
 
     defer for handle: clients if valid_handle(handle) checked_close(handle);
     startup: Startup_Extended;
-    startup.info.cb = cast(u32) size_of(W.STARTUPINFOW);
+    startup.info.cb = cast(u32) size_of(Windows_Api.STARTUPINFOW);
     attribute_memory: *void;
     attributes_initialized := false;
 
@@ -57,7 +57,7 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
     }
 
     flags: u32 = 4; // CREATE_SUSPENDED, until job ownership has been established.
-    inherit: W.BOOL;
+    inherit: Windows_Api.BOOL;
 
     if capture {
         ok: bool;
@@ -78,7 +78,7 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
         bytes: u64;
         sized := InitializeProcThreadAttributeList(null, 1, 0, *bytes);
 
-        if sized == 0 && W.GetLastError() != ERROR_INSUFFICIENT_BUFFER return false;
+        if sized == 0 && Windows_Api.GetLastError() != ERROR_INSUFFICIENT_BUFFER return false;
         if bytes == 0 || bytes > 0x7fffffffffffffff return false;
 
         attribute_memory = alloc(cast(s64) bytes);
@@ -86,7 +86,7 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
         if InitializeProcThreadAttributeList(attribute_memory, 1, 0, *bytes) == 0 return false;
 
         attributes_initialized = true;
-        if UpdateProcThreadAttribute(attribute_memory, 0, 0x20002, clients.data, 3 * size_of(W.HANDLE), null, null) == 0 return false;
+        if UpdateProcThreadAttribute(attribute_memory, 0, 0x20002, clients.data, 3 * size_of(Windows_Api.HANDLE), null, null) == 0 return false;
 
         startup.attributes = attribute_memory;
         flags |= 0x80000; // EXTENDED_STARTUPINFO_PRESENT: inherit exactly these three handles.
@@ -98,25 +98,25 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
     }
 
     if kill_on_parent_exit {
-        result.job_handle = W.CreateJobObjectA(null, null);
+        result.job_handle = Windows_Api.CreateJobObjectA(null, null);
         if !result.job_handle return false;
 
-        limits: W.JOBOBJECT_EXTENDED_LIMIT_INFORMATION;
+        limits: Windows_Api.JOBOBJECT_EXTENDED_LIMIT_INFORMATION;
         limits.BasicLimitInformation.LimitFlags = 0x2000;
-        if W.SetInformationJobObject(result.job_handle, .ExtendedLimitInformation, *limits, cast(u32) size_of(type_of(limits))) == 0 return false;
+        if Windows_Api.SetInformationJobObject(result.job_handle, .ExtendedLimitInformation, *limits, cast(u32) size_of(type_of(limits))) == 0 return false;
     }
 
-    process: W.PROCESS_INFORMATION;
-    if W.CreateProcessW(null, command, null, null, inherit, flags, null, directory, *startup.info, *process) == 0 return false;
+    process: Windows_Api.PROCESS_INFORMATION;
+    if Windows_Api.CreateProcessW(null, command, null, null, inherit, flags, null, directory, *startup.info, *process) == 0 return false;
 
     result.info = process;
 
-    if valid_handle(result.job_handle) && W.AssignProcessToJobObject(result.job_handle, result.info.hProcess) == 0 {
+    if valid_handle(result.job_handle) && Windows_Api.AssignProcessToJobObject(result.job_handle, result.info.hProcess) == 0 {
         terminate_and_wait(result.info.hProcess);
         return false;
     }
 
-    if W.ResumeThread(process.hThread) == -1 {
+    if Windows_Api.ResumeThread(process.hThread) == -1 {
         terminate_and_wait(result.info.hProcess);
         return false;
     }
@@ -130,14 +130,14 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
 native_wait :: (child: *Process, timeout_ms: s64 = -1) -> success: bool, done: bool, exit_code: u32 {
     if !child.info.hProcess return false, false, 0;
 
-    handles := W.HANDLE.[child.info.hProcess];
+    handles := Windows_Api.HANDLE.[child.info.hProcess];
     status := wait_handles(1, handles.data, timeout_ms);
 
-    if status == W.WAIT_TIMEOUT return true, false, 0;
+    if status == Windows_Api.WAIT_TIMEOUT return true, false, 0;
     if status != 0 return false, false, 0;
 
     code: u32;
-    if W.GetExitCodeProcess(child.info.hProcess, *code) == 0 return false, false, 0;
+    if Windows_Api.GetExitCodeProcess(child.info.hProcess, *code) == 0 return false, false, 0;
 
     return true, true, code;
 }
@@ -149,14 +149,14 @@ native_terminate :: (child: *Process) -> bool {
     if !ok return false;
     if done return true;
 
-    return W.TerminateProcess(child.info.hProcess, 1) != 0;
+    return Windows_Api.TerminateProcess(child.info.hProcess, 1) != 0;
 }
 
 native_close_input :: (child: *Process) {
     close_stream(*child.input);
 }
 
-native_initialize_pipe :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, client_handle: W.HANDLE = W.INVALID_HANDLE_VALUE {
+native_initialize_pipe :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, client_handle: Windows_Api.HANDLE = Windows_Api.INVALID_HANDLE_VALUE {
     return pipe_pair(pipe, is_input);
 }
 
@@ -177,7 +177,7 @@ native_destroy :: (child: *Process) {
 
     if valid_handle(child.job_handle) {
         checked_close(child.job_handle);
-        child.job_handle = W.INVALID_HANDLE_VALUE;
+        child.job_handle = Windows_Api.INVALID_HANDLE_VALUE;
     }
 
     if child.info.hThread checked_close(child.info.hThread);
@@ -198,10 +198,10 @@ native_write_input :: (child: *Process, data: [] u8) -> bool, s64 {
         reset_operation(stream);
         chunk := cast(u32) min(data.count - total, 0x7fffffff);
         written: u32;
-        ok := W.WriteFile(stream.handle, data.data + total, chunk, null, stream.overlapped);
+        ok := Windows_Api.WriteFile(stream.handle, data.data + total, chunk, null, stream.overlapped);
 
         if ok == 0 {
-            if W.GetLastError() != W.ERROR_IO_PENDING return false, total;
+            if Windows_Api.GetLastError() != Windows_Api.ERROR_IO_PENDING return false, total;
 
             operation_state(stream).pending = true;
 
@@ -223,7 +223,7 @@ native_write_input :: (child: *Process, data: [] u8) -> bool, s64 {
 native_read_pair :: (child: *Process, output: [] u8, error: [] u8, timeout_ms: s64 = -1) -> bool, s64, s64 {
     out_ok, out_count := begin_read(*child.output, output);
     err_ok, err_count := begin_read(*child.error, error);
-    handles: [2] W.HANDLE;
+    handles: [2] Windows_Api.HANDLE;
     count: u32;
 
     if has_pending(*child.output) {
@@ -240,7 +240,7 @@ native_read_pair :: (child: *Process, output: [] u8, error: [] u8, timeout_ms: s
 
     if count > 0 && out_count == 0 && err_count == 0 && out_ok && err_ok {
         status := wait_handles(count, handles.data, timeout_ms);
-        waited = status < count || status == W.WAIT_TIMEOUT;
+        waited = status < count || status == Windows_Api.WAIT_TIMEOUT;
     }
 
     out_finished, out_extra := finish_read(*child.output);
@@ -253,29 +253,29 @@ native_read_pair :: (child: *Process, output: [] u8, error: [] u8, timeout_ms: s
 Text :: #import "internal/files/windows-text";
 
 Startup_Extended :: struct {
-    info: W.STARTUPINFOW;
+    info: Windows_Api.STARTUPINFOW;
     attributes: *void;
 }
 
-#assert size_of(W.OVERLAPPED) == 32;
-#assert size_of(W.STARTUPINFOW) == 104;
+#assert size_of(Windows_Api.OVERLAPPED) == 32;
+#assert size_of(Windows_Api.STARTUPINFOW) == 104;
 #assert size_of(Startup_Extended) == 112;
-#assert size_of(W.PROCESS_INFORMATION) == 24;
-#assert size_of(W.SECURITY_ATTRIBUTES) == 24;
-#assert size_of(W.JOBOBJECT_EXTENDED_LIMIT_INFORMATION) == 144;
+#assert size_of(Windows_Api.PROCESS_INFORMATION) == 24;
+#assert size_of(Windows_Api.SECURITY_ATTRIBUTES) == 24;
+#assert size_of(Windows_Api.JOBOBJECT_EXTENDED_LIMIT_INFORMATION) == 144;
 
 kernel32 :: #system_library "kernel32"; @native(external)
 InitializeProcThreadAttributeList :: (list: *void, count: u32, flags: u32, size: *u64) -> s32 #foreign kernel32;
 UpdateProcThreadAttribute :: (list: *void, flags: u32, attribute: u64, value: *void, size: u64, previous: *void, returned_size: *u64) -> s32 #foreign kernel32;
 DeleteProcThreadAttributeList :: (list: *void) #foreign kernel32;
-ResetEvent :: (event: W.HANDLE) -> s32 #foreign kernel32;
-GetOverlappedResult :: (file: W.HANDLE, operation: *W.OVERLAPPED, count: *u32, wait: s32) -> W.BOOL #foreign kernel32;
-CancelIoEx :: (file: W.HANDLE, operation: *W.OVERLAPPED) -> s32 #foreign kernel32;
+ResetEvent :: (event: Windows_Api.HANDLE) -> s32 #foreign kernel32;
+GetOverlappedResult :: (file: Windows_Api.HANDLE, operation: *Windows_Api.OVERLAPPED, count: *u32, wait: s32) -> Windows_Api.BOOL #foreign kernel32;
+CancelIoEx :: (file: Windows_Api.HANDLE, operation: *Windows_Api.OVERLAPPED) -> s32 #foreign kernel32;
 
 pipe_counter: s64;
 
 Operation_State :: struct {
-    native: W.OVERLAPPED;
+    native: Windows_Api.OVERLAPPED;
     allocator: Allocator;
     pending: bool;
 }
@@ -290,17 +290,17 @@ has_pending :: (stream: *Process.Pipe) -> bool {
     return stream.overlapped != null && operation_state(stream).pending;
 }
 
-valid_handle :: (handle: W.HANDLE) -> bool {
-    return handle != null && handle != W.INVALID_HANDLE_VALUE;
+valid_handle :: (handle: Windows_Api.HANDLE) -> bool {
+    return handle != null && handle != Windows_Api.INVALID_HANDLE_VALUE;
 }
 
-checked_close :: (handle: W.HANDLE) {
-    assert(W.CloseHandle(handle) != 0, "Windows process handle cleanup failed");
+checked_close :: (handle: Windows_Api.HANDLE) {
+    assert(Windows_Api.CloseHandle(handle) != 0, "Windows process handle cleanup failed");
 }
 
-wait_handles :: (count: u32, handles: *W.HANDLE, milliseconds: s64) -> u32 {
-    if milliseconds == 0 return W.WaitForMultipleObjects(count, handles, 0, 0);
-    if milliseconds < 0 return W.WaitForMultipleObjects(count, handles, 0, 0xffffffff);
+wait_handles :: (count: u32, handles: *Windows_Api.HANDLE, milliseconds: s64) -> u32 {
+    if milliseconds == 0 return Windows_Api.WaitForMultipleObjects(count, handles, 0, 0);
+    if milliseconds < 0 return Windows_Api.WaitForMultipleObjects(count, handles, 0, 0xffffffff);
 
     remaining := milliseconds;
 
@@ -308,9 +308,9 @@ wait_handles :: (count: u32, handles: *W.HANDLE, milliseconds: s64) -> u32 {
         // INFINITE reserves one DWORD value. Repeat finite chunks rather than
         // truncating a public 64-bit timeout to the native wait's range.
         chunk := cast(u32) min(remaining, cast(s64) 0xfffffffe);
-        status := W.WaitForMultipleObjects(count, handles, 0, chunk);
+        status := Windows_Api.WaitForMultipleObjects(count, handles, 0, chunk);
 
-        if status != W.WAIT_TIMEOUT return status;
+        if status != Windows_Api.WAIT_TIMEOUT return status;
 
         remaining -= chunk;
     }
@@ -319,19 +319,19 @@ wait_handles :: (count: u32, handles: *W.HANDLE, milliseconds: s64) -> u32 {
     return 258;
 }
 
-terminate_and_wait :: (process: W.HANDLE) {
-    if W.TerminateProcess(process, 1) == 0
-        assert(W.WaitForSingleObject(process, 0) == 0, "failed to terminate partially initialized process");
-    assert(W.WaitForSingleObject(process, 0xffffffff) == 0, "failed to collect partially initialized process");
+terminate_and_wait :: (process: Windows_Api.HANDLE) {
+    if Windows_Api.TerminateProcess(process, 1) == 0
+        assert(Windows_Api.WaitForSingleObject(process, 0) == 0, "failed to terminate partially initialized process");
+    assert(Windows_Api.WaitForSingleObject(process, 0xffffffff) == 0, "failed to collect partially initialized process");
 }
 
-pipe_pair :: (stream: *Process.Pipe, is_input: bool) -> bool, W.HANDLE {
-    if valid_handle(stream.handle) || stream.overlapped return false, W.INVALID_HANDLE_VALUE;
+pipe_pair :: (stream: *Process.Pipe, is_input: bool) -> bool, Windows_Api.HANDLE {
+    if valid_handle(stream.handle) || stream.overlapped return false, Windows_Api.INVALID_HANDLE_VALUE;
 
     owner := context.allocator;
     state := cast(*Operation_State) owner.proc(.ALLOCATE, size_of(Operation_State), 0, null, owner.data);
 
-    if !state return false, W.INVALID_HANDLE_VALUE;
+    if !state return false, Windows_Api.INVALID_HANDLE_VALUE;
 
     state.* = .{};
     state.allocator = owner;
@@ -349,39 +349,39 @@ pipe_pair :: (stream: *Process.Pipe, is_input: bool) -> bool, W.HANDLE {
         serial = old;
     }
 
-    name := Text.utf16_path(tprint("\\\\.\\pipe\\cleanroom-io-%-%", W.GetCurrentProcessId(), serial));
+    name := Text.utf16_path(tprint("\\\\.\\pipe\\cleanroom-io-%-%", Windows_Api.GetCurrentProcessId(), serial));
 
     defer free(name);
     access: u32 = 1; // PIPE_ACCESS_INBOUND: parent reads child's output.
-    client_access: u32 = W.GENERIC_WRITE;
+    client_access: u32 = Windows_Api.GENERIC_WRITE;
 
     if is_input {
         access = 2;
-        client_access = W.GENERIC_READ;
+        client_access = Windows_Api.GENERIC_READ;
     }
 
-    stream.handle = W.CreateNamedPipeW(name, access | W.FILE_FLAG_OVERLAPPED | 0x80000, 8, 1, 65536, 65536, 0, null);
-    if !valid_handle(stream.handle) return false, W.INVALID_HANDLE_VALUE;
+    stream.handle = Windows_Api.CreateNamedPipeW(name, access | Windows_Api.FILE_FLAG_OVERLAPPED | 0x80000, 8, 1, 65536, 65536, 0, null);
+    if !valid_handle(stream.handle) return false, Windows_Api.INVALID_HANDLE_VALUE;
 
-    stream.overlapped.hEvent = W.CreateEventW(null, 1, 0, null);
-    if !stream.overlapped.hEvent return false, W.INVALID_HANDLE_VALUE;
+    stream.overlapped.hEvent = Windows_Api.CreateEventW(null, 1, 0, null);
+    if !stream.overlapped.hEvent return false, Windows_Api.INVALID_HANDLE_VALUE;
 
-    security := W.SECURITY_ATTRIBUTES.{ cast(u32) size_of(W.SECURITY_ATTRIBUTES), null, 1 };
-    client := W.CreateFileW(name, client_access, 0, *security, W.OPEN_EXISTING, 0, null);
+    security := Windows_Api.SECURITY_ATTRIBUTES.{ cast(u32) size_of(Windows_Api.SECURITY_ATTRIBUTES), null, 1 };
+    client := Windows_Api.CreateFileW(name, client_access, 0, *security, Windows_Api.OPEN_EXISTING, 0, null);
 
-    if !valid_handle(client) return false, W.INVALID_HANDLE_VALUE;
+    if !valid_handle(client) return false, Windows_Api.INVALID_HANDLE_VALUE;
 
-    connected := W.ConnectNamedPipe(stream.handle, stream.overlapped);
+    connected := Windows_Api.ConnectNamedPipe(stream.handle, stream.overlapped);
     if connected == 0 {
-        code := W.GetLastError();
-        if code == W.ERROR_IO_PENDING {
+        code := Windows_Api.GetLastError();
+        if code == Windows_Api.ERROR_IO_PENDING {
             transferred: u32;
             connected = GetOverlappedResult(stream.handle, stream.overlapped, *transferred, 1);
-        } else if code == W.ERROR_PIPE_CONNECTED connected = 1;
+        } else if code == Windows_Api.ERROR_PIPE_CONNECTED connected = 1;
 
         if connected == 0 {
             checked_close(client);
-            return false, W.INVALID_HANDLE_VALUE;
+            return false, Windows_Api.INVALID_HANDLE_VALUE;
         }
     }
 
@@ -420,20 +420,20 @@ begin_read :: (stream: *Process.Pipe, buffer: [] u8) -> bool, s64 {
 
     reset_operation(stream);
     received: u32;
-    ok := W.ReadFile(stream.handle, buffer.data, cast(u32) min(buffer.count, 0x7fffffff), null, stream.overlapped);
+    ok := Windows_Api.ReadFile(stream.handle, buffer.data, cast(u32) min(buffer.count, 0x7fffffff), null, stream.overlapped);
 
     if ok != 0 {
         if GetOverlappedResult(stream.handle, stream.overlapped, *received, 0) == 0 return false, 0;
         return true, received;
     }
 
-    code := W.GetLastError();
-    if code == W.ERROR_BROKEN_PIPE {
+    code := Windows_Api.GetLastError();
+    if code == Windows_Api.ERROR_BROKEN_PIPE {
         stream.eof = true;
         return true, 0;
     }
 
-    if code != W.ERROR_IO_PENDING return false, 0;
+    if code != Windows_Api.ERROR_IO_PENDING return false, 0;
 
     operation_state(stream).pending = true;
 
@@ -445,24 +445,24 @@ finish_read :: (stream: *Process.Pipe) -> bool, s64 {
 
     received: u32;
     ok := GetOverlappedResult(stream.handle, stream.overlapped, *received, 0);
-    code := W.GetLastError();
+    code := Windows_Api.GetLastError();
 
     if ok == 0 && code == ERROR_IO_INCOMPLETE {
         canceled := CancelIoEx(stream.handle, stream.overlapped);
 
-        assert(canceled != 0 || W.GetLastError() == ERROR_NOT_FOUND, "pipe cancellation failed");
+        assert(canceled != 0 || Windows_Api.GetLastError() == ERROR_NOT_FOUND, "pipe cancellation failed");
         // Cancellation is asynchronous: drain completion before returning the
         // caller's buffer, even when timeout wins the race with arriving bytes.
         ok = GetOverlappedResult(stream.handle, stream.overlapped, *received, 1);
-        code = W.GetLastError();
+        code = Windows_Api.GetLastError();
     }
 
     operation_state(stream).pending = false;
 
     if ok != 0 return true, received;
 
-    if code == W.ERROR_BROKEN_PIPE stream.eof = true;
-    if code == W.ERROR_BROKEN_PIPE || code == ERROR_OPERATION_ABORTED return true, 0;
+    if code == Windows_Api.ERROR_BROKEN_PIPE stream.eof = true;
+    if code == Windows_Api.ERROR_BROKEN_PIPE || code == ERROR_OPERATION_ABORTED return true, 0;
 
     return false, 0;
 }

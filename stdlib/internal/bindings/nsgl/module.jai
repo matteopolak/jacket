@@ -85,21 +85,21 @@ create :: (major: s32, minor: s32, compatibility: bool, debug: bool,
 }
 
 attach :: (value: *void, view: *void) {
-    Send :: #type (self: *void, op: O.Selector, view: *void) #c_call;
+    Send :: #type (self: *void, op: Objc_Api.Selector, view: *void) #c_call;
     call := cast(Send) message;
-    call(value, O.selector("setView:"), view);
+    call(value, Objc_Api.selector("setView:"), view);
 }
 
 make_current :: (value: *void) {
-    Send :: #type (self: *void, op: O.Selector) #c_call;
+    Send :: #type (self: *void, op: Objc_Api.Selector) #c_call;
     call := cast(Send) message;
-    call(value, O.selector("makeCurrentContext"));
+    call(value, Objc_Api.selector("makeCurrentContext"));
 }
 
 release_object :: (value: *void) {
-    Send :: #type (self: *void, op: O.Selector) #c_call;
+    Send :: #type (self: *void, op: Objc_Api.Selector) #c_call;
     call := cast(Send) message;
-    call(value, O.selector("release"));
+    call(value, Objc_Api.selector("release"));
 }
 
 diagnostic :: (text: *u8) {
@@ -110,7 +110,7 @@ diagnostic :: (text: *u8) {
 #scope_file
 #assert OS == .MACOS, "Native NSOpenGL requires macOS";
 
-O :: #import "internal/bindings/objc-api";
+Objc_Api :: #import "internal/bindings/objc-api";
 
 link_appkit :: #library,system,link_always "AppKit"; @native(external)
 libobjc :: #library,system "objc"; @native(external)
@@ -135,31 +135,31 @@ PROFILE_3_2 :: 0x3200;
 PROFILE_4_1 :: 0x4100;
 
 new_format :: (attributes: *u32) -> *void {
-    allocated := O.objc_alloc(O.objc_getClass("NSOpenGLPixelFormat"));
+    allocated := Objc_Api.objc_alloc(Objc_Api.objc_getClass("NSOpenGLPixelFormat"));
     if !allocated return null;
 
-    Init :: #type (self: *void, op: O.Selector, attributes: *u32) -> *void #c_call;
+    Init :: #type (self: *void, op: Objc_Api.Selector, attributes: *u32) -> *void #c_call;
     call := cast(Init) message;
 
-    return call(allocated, O.selector("initWithAttributes:"), attributes);
+    return call(allocated, Objc_Api.selector("initWithAttributes:"), attributes);
 }
 
 new_context :: (format: *void) -> *void {
-    allocated := O.objc_alloc(O.objc_getClass("NSOpenGLContext"));
+    allocated := Objc_Api.objc_alloc(Objc_Api.objc_getClass("NSOpenGLContext"));
     if !allocated return null;
 
-    Init :: #type (self: *void, op: O.Selector, format: *void, share: *void) -> *void #c_call;
+    Init :: #type (self: *void, op: Objc_Api.Selector, format: *void, share: *void) -> *void #c_call;
     call := cast(Init) message;
 
-    return call(allocated, O.selector("initWithFormat:shareContext:"), format, null);
+    return call(allocated, Objc_Api.selector("initWithFormat:shareContext:"), format, null);
 }
 
 format_value :: (format: *void, attribute: u32) -> s32 {
-    Get :: #type (self: *void, op: O.Selector, result: *s32, attribute: u32, screen: s32) #c_call;
+    Get :: #type (self: *void, op: Objc_Api.Selector, result: *s32, attribute: u32, screen: s32) #c_call;
     call := cast(Get) message;
     result: s32;
 
-    call(format, O.selector("getValues:forAttribute:forVirtualScreen:"), *result, attribute, 0);
+    call(format, Objc_Api.selector("getValues:forAttribute:forVirtualScreen:"), *result, attribute, 0);
 
     return result;
 }

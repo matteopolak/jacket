@@ -5,7 +5,7 @@ WC :: #import "Window_Creation";
 #load "../../internal/window/cocoa.jai";
 
 post_key :: (window: *void, down: bool, characters: string, repeat := false) {
-    Create :: #type (receiver: *void, selector: O.Selector, type: u64, location: O.NSPoint,
+    Create :: #type (receiver: *void, selector: Objc_Api.Selector, type: u64, location: Objc_Api.NSPoint,
                      modifiers: u64, timestamp: float64, window_number: s64, _context: *void,
                      characters: *void, unmodified: *void, repeat: s8, code: u16) -> *void #c_call;
     create := cast(Create) native_send;
@@ -14,18 +14,18 @@ post_key :: (window: *void, down: bool, characters: string, repeat := false) {
 
     if down type = 10;
 
-    event := create(native_class("NSEvent"), O.selector("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
+    event := create(native_class("NSEvent"), Objc_Api.selector("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"),
                     type, .{}, 1 << 17, 0, number, null, native_string(characters), native_string("a"), cast(s8) repeat, 0);
 
     assert(event != null);
-    assert(O.to_string(cast(*O.NSString) result_message(event, "characters", *void)) == characters);
-    Post :: #type (receiver: *void, selector: O.Selector, event: *void, at_start: s8) #c_call;
+    assert(Objc_Api.to_string(cast(*Objc_Api.NSString) result_message(event, "characters", *void)) == characters);
+    Post :: #type (receiver: *void, selector: Objc_Api.Selector, event: *void, at_start: s8) #c_call;
     post := cast(Post) native_send;
 
     app := result_message(native_class("NSApplication"), "sharedApplication", *void);
 
     assert(app != null);
-    post(app, O.selector("postEvent:atStart:"), event, 0);
+    post(app, Objc_Api.selector("postEvent:atStart:"), event, 0);
 }
 
 main :: () {
@@ -102,7 +102,7 @@ main :: () {
     pool := autorelease_pool();
 
     defer release(pool);
-    argument_message(window, "setContentSize:", O.NSSize.{ 360, 240 });
+    argument_message(window, "setContentSize:", Objc_Api.NSSize.{ 360, 240 });
     I.update_window_events();
     resizes := I.get_window_resizes();
 

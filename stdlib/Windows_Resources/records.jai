@@ -1,8 +1,8 @@
 // The header of an `.ico` file.
 ICONDIR :: struct {
-    Reserved1: W.WORD;
-    ResourceType: W.WORD;
-    ImageCount: W.WORD;
+    Reserved1: Windows_Api.WORD;
+    ResourceType: Windows_Api.WORD;
+    ImageCount: Windows_Api.WORD;
 }
 
 // One image entry that follows the [ICONDIR] header in an `.ico` file.
@@ -11,8 +11,8 @@ ICONDIRENTRY :: struct {
     Height: u8;
     Colors: u8;
     Reserved2: u8;
-    Planes: W.WORD;
-    BitsPerPixel: W.WORD;
-    dwBytesInResource: W.DWORD;
-    dwImageOffset: W.DWORD;
+    Planes: Windows_Api.WORD;
+    BitsPerPixel: Windows_Api.WORD;
+    dwBytesInResource: Windows_Api.DWORD;
+    dwImageOffset: Windows_Api.DWORD;
 }

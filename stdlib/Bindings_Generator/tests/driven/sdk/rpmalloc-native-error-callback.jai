@@ -3,7 +3,7 @@
 #import "Basic";
 RPM :: #import "rpmalloc"(USE_RAW = true);
 Settings :: #import "internal/bindings/rpmalloc-build";
-Native :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = true, RAW = true, PUBLIC_HEAPS = Settings.FIRST_CLASS_HEAPS, GLOBAL_CACHE = true, THREAD_CACHE = true);
+Rpmalloc_Sdk :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = true, RAW = true, PUBLIC_HEAPS = Settings.FIRST_CLASS_HEAPS, GLOBAL_CACHE = true, THREAD_CACHE = true);
 Frames :: #import "internal/bindings/callback-context";
 Domain :: #import "internal/bindings/rpmalloc-domain"(Owner = RPM.rpmalloc_config_t, STATISTICS = true, RAW = true, PUBLIC_HEAPS = Settings.FIRST_CLASS_HEAPS, GLOBAL_CACHE = true, THREAD_CACHE = true, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = false);
 
@@ -27,7 +27,7 @@ main :: () {
     domain_scope: Domain.Scope;
 
     Domain.enter(*domain_scope);
-    actual := Native.rpmalloc_config();
+    actual := Rpmalloc_Sdk.rpmalloc_config();
 
     assert(actual.error_callback != null);
     message := "independent native error probe\0";

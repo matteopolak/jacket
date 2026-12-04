@@ -72,7 +72,7 @@ binding_new_type :: () -> *CType {
     session := context._bindings_generator_session;
     if session {
         assert(gm_generator_problem().count == 0, "Bindings_Generator: %", gm_generator_problem());
-        return GM_Sessions.new_owned(session, CType);
+        return Generator_Session.new_owned(session, CType);
     }
 
     return New(CType);

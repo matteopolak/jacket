@@ -3,16 +3,16 @@ create :: (class_name: string, framework_name: string) -> string {
     path := Basic.sprint("/System/Library/Frameworks/%.framework/%", framework_name, framework_name);
 
     defer release_string(path);
-    terminated_path := Native.terminated_copy(path);
+    terminated_path := Native_Memory.terminated_copy(path);
 
-    defer Native.release(terminated_path);
+    defer Native_Memory.release(terminated_path);
     handle := open_library(terminated_path, 5); // Darwin RTLD_LAZY | RTLD_LOCAL.
 
     Encoding.require(handle != null, "Objective-C member stub framework could not be loaded");
     defer Encoding.require(close_library(handle) == 0, "Objective-C member stub framework close failed");
-    name := Native.terminated_copy(class_name);
+    name := Native_Memory.terminated_copy(class_name);
 
-    defer Native.release(name);
+    defer Native_Memory.release(name);
     class := lookup_class(name);
 
     Encoding.require(class != null, "Objective-C member stub class is unavailable");
@@ -34,7 +34,7 @@ create :: (class_name: string, framework_name: string) -> string {
 Basic :: #import "Basic";
 Strings :: #import "String";
 Encoding :: #import "internal/bindings/objc-encoding";
-Native :: #import "internal/bindings/native";
+Native_Memory :: #import "internal/bindings/native";
 
 system :: #library,system "System"; @native(external)
 objc :: #library,system "objc"; @native(external)

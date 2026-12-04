@@ -14,14 +14,14 @@ gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
 
     owner := context._bindings_generator_session;
     if !owner || !owner.live || owner.generator != generator {
-        owner = New(GM_Sessions.Session);
-        owner.* = GM_Sessions.open(generator, TARGET_OS);
+        owner = New(Generator_Session.Session);
+        owner.* = Generator_Session.open(generator, TARGET_OS);
         owner.lifecycle_owned = true;
     }
 
-    active := GM_Sessions.new_owned(owner, Generate_Bindings_Options);
+    active := Generator_Session.new_owned(owner, Generate_Bindings_Options);
     active.* = options;
-    GM_Sessions.activate(generator, active, owner);
+    Generator_Session.activate(generator, active, owner);
 
     if owner.target_os != TARGET_OS || owner.failed {
         gm_input_error("run requires a matching usable canonical Session");
@@ -109,7 +109,7 @@ gr_bind_referenced_types :: (generator: *Generator, bind_system: bool) {
     }
 
     owner := gm_current_session();
-    for record: state.undeclared GM_Sessions.append_owned(owner, *generator.global_scope.members, record);
+    for record: state.undeclared Generator_Session.append_owned(owner, *generator.global_scope.members, record);
 }
 
 gr_note_declared :: (state: *Reach_State, declaration: *Declaration) {
@@ -176,7 +176,7 @@ gr_prepare_declaration :: (declaration: *Declaration, _parent: *Declaration, _da
         if type && type.type_of_function && type.type_of_function.flags & (.OBJC_METHOD | .OBJC_CLASS_METHOD) name = gm_objc_method_name(name);
     }
 
-    declaration.output_name = GM_Sessions.copy_text(owner, avoid_reserved_names(stripped_name(name)));
+    declaration.output_name = Generator_Session.copy_text(owner, avoid_reserved_names(stripped_name(name)));
     if declaration.kind == .NAMESPACE {
         declaration.decl_flags |= options.default_namespace_flags;
         namespace := cast(*Namespace) declaration;
@@ -221,7 +221,7 @@ gr_prepare_enum_names :: (declaration: *Declaration, _parent: *Declaration, _dat
     return .RECURSE;
 }
 
-gr_load_libraries :: (generator: *Generator, owner: *GM_Sessions.Session, options: *Generate_Bindings_Options) -> bool {
+gr_load_libraries :: (generator: *Generator, owner: *Generator_Session.Session, options: *Generate_Bindings_Options) -> bool {
     ok := true;
 
     for system: 0..1 {
@@ -243,7 +243,7 @@ gr_load_libraries :: (generator: *Generator, owner: *GM_Sessions.Session, option
             library := os_load_library(paths, record.identifier, record.filename, system != 0,
                                        options.static_library_suffix, options.shared_library_suffix);
             if !library ok = false;
-            else GM_Sessions.append_owned(owner, *generator.libraries, library);
+            else Generator_Session.append_owned(owner, *generator.libraries, library);
         }
     }
 
@@ -267,7 +267,7 @@ gr_macro_group :: (declaration: *Declaration, options: *Generate_Bindings_Option
     return "";
 }
 
-gr_macros :: (generator: *Generator, owner: *GM_Sessions.Session, options: *Generate_Bindings_Options) {
+gr_macros :: (generator: *Generator, owner: *Generator_Session.Session, options: *Generate_Bindings_Options) {
     groups := gr_infer_macro_groups(generator, options);
 
     defer gr_free_macro_groups(groups);
@@ -305,7 +305,7 @@ gr_macros :: (generator: *Generator, owner: *GM_Sessions.Session, options: *Gene
                 if group {
                     enumeration, is_new := find_or_create_enum_for_macro(group, declaration);
                     if enumeration {
-                        if is_new enumeration.output_name = GM_Sessions.copy_text(owner, avoid_reserved_names(stripped_name(enumeration.name)));
+                        if is_new enumeration.output_name = Generator_Session.copy_text(owner, avoid_reserved_names(stripped_name(enumeration.name)));
 
                         if inferred && is_new {
                             if gr_group_is_flags(inferred) enumeration.flags |= .IS_ENUM_FLAGS;
@@ -314,7 +314,7 @@ gr_macros :: (generator: *Generator, owner: *GM_Sessions.Session, options: *Gene
 
                         if options.alias_original_enum_names enumeration.flags |= .ALIAS_ORIGINAL_NAMES;
 
-                        member := GM_Sessions.new_owned(owner, Declaration);
+                        member := Generator_Session.new_owned(owner, Declaration);
                         member.* = declaration.*;
                         member.kind = .DECLARATION;
                         // Group membership is nominal. Native expression validation
@@ -323,8 +323,8 @@ gr_macros :: (generator: *Generator, owner: *GM_Sessions.Session, options: *Gene
                         if automatic_unwrap member.decl_flags &= ~Declaration_Flags.OMIT_FROM_OUTPUT;
 
                         member.parent = cast(*Declaration) enumeration;
-                        member.output_name = GM_Sessions.copy_text(owner, get_enum_value_name(enumeration, declaration.name));
-                        GM_Sessions.append_owned(owner, *enumeration.enumerates, member);
+                        member.output_name = Generator_Session.copy_text(owner, get_enum_value_name(enumeration, declaration.name));
+                        Generator_Session.append_owned(owner, *enumeration.enumerates, member);
 
                         // A macro of an inferred group stays a constant under its C name beside the enum, and other macros keep naming that constant.
                         if !inferred {
@@ -345,12 +345,12 @@ gr_macros :: (generator: *Generator, owner: *GM_Sessions.Session, options: *Gene
     generator.global_scope.members.count = retained;
     for enumeration: generator.enum_macros {
         if !array_find(generator.global_scope.members, cast(*Declaration) enumeration) {
-            GM_Sessions.append_owned(owner, *generator.global_scope.members, cast(*Declaration) enumeration);
+            Generator_Session.append_owned(owner, *generator.global_scope.members, cast(*Declaration) enumeration);
         }
     }
 }
 
-gr_merge_namespaces :: (members: *[..] *Declaration, owner: *GM_Sessions.Session) {
+gr_merge_namespaces :: (members: *[..] *Declaration, owner: *Generator_Session.Session) {
     retained := 0;
     count := members.count;
 
@@ -371,7 +371,7 @@ gr_merge_namespaces :: (members: *[..] *Declaration, owner: *GM_Sessions.Session
                     if array_find(destination.declarations, child) continue;
                     // Merge the visible collection while retaining native
                     // source ancestry used by C++ qualification/bridges.
-                    GM_Sessions.append_owned(owner, *destination.declarations, child);
+                    Generator_Session.append_owned(owner, *destination.declarations, child);
                 }
 
                 gr_merge_namespaces(*destination.declarations, owner);
@@ -438,7 +438,7 @@ gr_flatten :: (members: [] *Declaration, output: *[..] *Declaration, options: *G
     }
 }
 
-gr_final_view :: (generator: *Generator, owner: *GM_Sessions.Session, options: *Generate_Bindings_Options) {
+gr_final_view :: (generator: *Generator, owner: *Generator_Session.Session, options: *Generate_Bindings_Options) {
     // Printing/tooling can grow its separate queue. The final view therefore
     // owns an independent stable allocation in the SAME model ledger.
     generator.declarations_for_global_scope.count = 0;
@@ -446,12 +446,12 @@ gr_final_view :: (generator: *Generator, owner: *GM_Sessions.Session, options: *
 
     defer array_free(view);
     gr_flatten(generator.global_scope.members, *view, options);
-    generator.flattened_global_scope_members = GM_Sessions.copy_array(owner, view);
+    generator.flattened_global_scope_members = Generator_Session.copy_array(owner, view);
 }
 
 // Retain the exact strings passed to the native parser. These allocations share
 // the canonical model ledger and are released by its existing lifecycle.
-gr_parse_input :: (owner: *GM_Sessions.Session, options: *Generate_Bindings_Options) -> *GM_Sessions.Parse_Input {
+gr_parse_input :: (owner: *Generator_Session.Session, options: *Generate_Bindings_Options) -> *Generator_Session.Parse_Input {
     if !gm_lifecycle_arguments_valid(options.source_files) ||
        !gm_lifecycle_arguments_valid(options.include_paths) ||
        !gm_lifecycle_arguments_valid(options.system_include_paths) ||
@@ -498,17 +498,17 @@ gr_parse_input :: (owner: *GM_Sessions.Session, options: *Generate_Bindings_Opti
         return null;
     }
 
-    input := GM_Sessions.new_owned(owner, GM_Sessions.Parse_Input);
-    input.arguments = GM_Sessions.copy_array(owner, arguments);
-    for *argument: input.arguments argument.* = GM_Sessions.copy_text(owner, argument.*);
+    input := Generator_Session.new_owned(owner, Generator_Session.Parse_Input);
+    input.arguments = Generator_Session.copy_array(owner, arguments);
+    for *argument: input.arguments argument.* = Generator_Session.copy_text(owner, argument.*);
 
-    input.filename = GM_Sessions.copy_text(owner, options.source_files[0]);
+    input.filename = Generator_Session.copy_text(owner, options.source_files[0]);
     if !input.filename {
         gm_input_error("generator source filename is empty");
         return null;
     }
 
-    overlay: GM_Sessions.Source_Overlay;
+    overlay: Generator_Session.Source_Overlay;
 
     if options.source_files.count == 1 {
         contents, ok := GR_File.read_entire_file(input.filename);
@@ -520,7 +520,7 @@ gr_parse_input :: (owner: *GM_Sessions.Session, options: *Generate_Bindings_Opti
             return null;
         }
 
-        overlay.contents = GM_Sessions.copy_text(owner, contents);
+        overlay.contents = Generator_Session.copy_text(owner, contents);
     } else {
         combined: String_Builder;
         sources: [..] string;
@@ -544,10 +544,10 @@ gr_parse_input :: (owner: *GM_Sessions.Session, options: *Generate_Bindings_Opti
             }
 
             print_to_builder(*combined, "#include \"%\"\n", absolute);
-            array_add(*sources, GM_Sessions.copy_text(owner, absolute));
+            array_add(*sources, Generator_Session.copy_text(owner, absolute));
         }
 
-        input.sources = GM_Sessions.copy_array(owner, sources);
+        input.sources = Generator_Session.copy_array(owner, sources);
 
         if combined.failed {
             gm_input_error("generator aggregate source allocation failed");
@@ -557,7 +557,7 @@ gr_parse_input :: (owner: *GM_Sessions.Session, options: *Generate_Bindings_Opti
         text := builder_to_string(*combined);
 
         defer free(text);
-        overlay.contents = GM_Sessions.copy_text(owner, text);
+        overlay.contents = Generator_Session.copy_text(owner, text);
         // Clang infers a language from the primary filename when no explicit
         // -x was supplied. Preserve that property of the first source rather
         // than silently converting a .hpp/.cpp aggregate into C.
@@ -568,11 +568,11 @@ gr_parse_input :: (owner: *GM_Sessions.Session, options: *Generate_Bindings_Opti
             else if byte == #char "." extension = .{ input.filename.count - index, input.filename.data + index };
         }
 
-        input.filename = GM_Sessions.copy_text(owner, tprint("%.__generator_run__%", input.filename, extension));
+        input.filename = Generator_Session.copy_text(owner, tprint("%.__generator_run__%", input.filename, extension));
     }
 
     overlay.filename = input.filename;
-    input.overlays = GM_Sessions.copy_array(owner, GM_Sessions.Source_Overlay.[overlay]);
+    input.overlays = Generator_Session.copy_array(owner, Generator_Session.Source_Overlay.[overlay]);
 
     return input;
 }
@@ -580,7 +580,7 @@ gr_parse_input :: (owner: *GM_Sessions.Session, options: *Generate_Bindings_Opti
 // Parses as the arguments say; with no `-x`, a source that is not valid C but is valid C++ is
 // parsed as C++ (the primary file's extension decides first: `.hpp` and `.cpp` are C++ already).
 // An explicit `-x` is never overridden. The diagnostics shown are the C parse's.
-gr_parse :: (generator: *Generator, owner: *GM_Sessions.Session, input: *GM_Sessions.Parse_Input) -> bool {
+gr_parse :: (generator: *Generator, owner: *Generator_Session.Session, input: *Generator_Session.Parse_Input) -> bool {
     explicit_language := false;
 
     for argument: input.arguments {
@@ -599,8 +599,8 @@ gr_parse :: (generator: *Generator, owner: *GM_Sessions.Session, input: *GM_Sess
     array_add(*cpp, "c++");
     array_add(*cpp, ..original);
 
-    input.arguments = GM_Sessions.copy_array(owner, cpp);
-    for *argument: input.arguments argument.* = GM_Sessions.copy_text(owner, argument.*);
+    input.arguments = Generator_Session.copy_array(owner, cpp);
+    for *argument: input.arguments argument.* = Generator_Session.copy_text(owner, argument.*);
 
     if gr_parse_once(generator, owner, input, false) return true;
     if !gr_reset_parse(generator) return false;
@@ -621,7 +621,7 @@ gr_reset_parse :: (generator: *Generator) -> bool {
     return true;
 }
 
-gr_parse_once :: (generator: *Generator, owner: *GM_Sessions.Session, input: *GM_Sessions.Parse_Input, report: bool) -> bool {
+gr_parse_once :: (generator: *Generator, owner: *Generator_Session.Session, input: *Generator_Session.Parse_Input, report: bool) -> bool {
     if generator.clang_index || generator.translation_unit {
         gm_input_error("generator parse cannot replace live native resources; deinitialize first");
         return false;
@@ -809,7 +809,7 @@ gr_toplevel :: (cur: CXCursor, parent: CXCursor) -> CXChildVisitResult {
     }
 
     gr_mark_system(cur, declaration, options);
-    GM_Sessions.append_owned(owner, *generator.global_scope.members, declaration);
+    Generator_Session.append_owned(owner, *generator.global_scope.members, declaration);
 
     return .Continue;
 }

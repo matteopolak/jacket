@@ -46,8 +46,8 @@ create_ico_file :: (x: s32, y: s32, comp: s32, image_data: *u8) -> string {
     if !result.data return "";
 
     memset(result.data, 0, result.count);
-    Wire.store_u16(result.data, 2, 1);
-    Wire.store_u16(result.data, 4, 5);
+    Wire_Integers.store_u16(result.data, 2, 1);
+    Wire_Integers.store_u16(result.data, 4, 5);
     cursor: s64 = 86;
 
     for size, index: sizes {
@@ -55,15 +55,15 @@ create_ico_file :: (x: s32, y: s32, comp: s32, image_data: *u8) -> string {
         entry := 6 + 16 * index;
         result.data[entry] = cast,trunc(u8) size;
         result.data[entry + 1] = cast,trunc(u8) size;
-        Wire.store_u16(result.data, entry + 4, 1);
-        Wire.store_u16(result.data, entry + 6, cast(u16) (comp * 8));
-        Wire.store_u32(result.data, entry + 8, cast(u32) length);
-        Wire.store_u32(result.data, entry + 12, cast(u32) cursor);
-        Wire.store_u32(result.data, cursor, 40);
-        Wire.store_u32(result.data, cursor + 4, cast(u32) size);
-        Wire.store_u32(result.data, cursor + 8, cast(u32) (2 * size));
-        Wire.store_u16(result.data, cursor + 12, 1);
-        Wire.store_u16(result.data, cursor + 14, cast(u16) (comp * 8));
+        Wire_Integers.store_u16(result.data, entry + 4, 1);
+        Wire_Integers.store_u16(result.data, entry + 6, cast(u16) (comp * 8));
+        Wire_Integers.store_u32(result.data, entry + 8, cast(u32) length);
+        Wire_Integers.store_u32(result.data, entry + 12, cast(u32) cursor);
+        Wire_Integers.store_u32(result.data, cursor, 40);
+        Wire_Integers.store_u32(result.data, cursor + 4, cast(u32) size);
+        Wire_Integers.store_u32(result.data, cursor + 8, cast(u32) (2 * size));
+        Wire_Integers.store_u16(result.data, cursor + 12, 1);
+        Wire_Integers.store_u16(result.data, cursor + 14, cast(u16) (comp * 8));
         // Each resize starts from the caller's original pixels, never another frame.
         resized := Resize.resize_square(image_data, x, y, comp, result.data + cursor + 40, size);
         if !resized {
@@ -90,5 +90,5 @@ create_ico_file :: (x: s32, y: s32, comp: s32, image_data: *u8) -> string {
 
 #scope_file
 B :: #import "Basic";
-Wire :: #import "internal/resource-wire/integers";
+Wire_Integers :: #import "internal/resource-wire/integers";
 Resize :: #import "internal/resource-wire/ico-resize";

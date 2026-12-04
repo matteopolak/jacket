@@ -18,7 +18,7 @@ Basic :: #import "Basic";
 listeners: [..] Closed_Proc;
 
 #if OS == .MACOS {
-    O :: #import "internal/bindings/objc-api";
+    Objc_Api :: #import "internal/bindings/objc-api";
     Cocoa :: #import "internal/window/cocoa";
 
     observer: *void;
@@ -26,16 +26,16 @@ listeners: [..] Closed_Proc;
     install_observer :: () {
         if observer return;
 
-        cls := O.objc_allocateClassPair(O.objc_getClass("NSObject"), "CleanroomWindowLifecycleObserver", 0);
+        cls := Objc_Api.objc_allocateClassPair(Objc_Api.objc_getClass("NSObject"), "CleanroomWindowLifecycleObserver", 0);
 
         Basic.assert(cls != null, "window lifecycle observer class allocation failed");
-        Basic.assert(O.class_addMethod(cls, O.selector("windowClosed:"), cast(O.IMP) window_closed, "v@:@") != 0, "window lifecycle observer registration failed");
-        O.objc_registerClassPair(cls);
+        Basic.assert(Objc_Api.class_addMethod(cls, Objc_Api.selector("windowClosed:"), cast(Objc_Api.IMP) window_closed, "v@:@") != 0, "window lifecycle observer registration failed");
+        Objc_Api.objc_registerClassPair(cls);
         observer = Cocoa.result_message(cls, "new", *void);
         Basic.assert(observer != null, "window lifecycle observer allocation failed");
-        center := O.NSNotificationCenter.defaultCenter();
+        center := Objc_Api.NSNotificationCenter.defaultCenter();
 
-        O.NSNotificationCenter.addObserver(center, cast(O.id) observer, O.selector("windowClosed:"), cast(*O.NSString) Cocoa.native_string("NSWindowWillCloseNotification"), null);
+        Objc_Api.NSNotificationCenter.addObserver(center, cast(Objc_Api.id) observer, Objc_Api.selector("windowClosed:"), cast(*Objc_Api.NSString) Cocoa.native_string("NSWindowWillCloseNotification"), null);
     }
 
     window_closed :: (#discard receiver: *void, #discard selector: *void, notification: *void) #c_call {

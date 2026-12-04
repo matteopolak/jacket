@@ -26,8 +26,8 @@ Processor_Query_Type :: enum u8 {
 } else {
     // Reads the nanosecond field of the raw monotonic clock. Fails an assert when the clock cannot be read.
     read_cpu_counter :: inline () -> u64 {
-        sampled: P.timespec;
-        result := P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC_RAW, *sampled);
+        sampled: Posix_Api.timespec;
+        result := Posix_Api.clock_gettime(cast(Posix_Api.clockid_t) Posix_Api.CLOCK_MONOTONIC_RAW, *sampled);
 
         if result != 0 {
             native_failure("raw monotonic counter query failed\n");
@@ -77,8 +77,8 @@ get_machinename :: () -> string {
         buffer := talloc_string(capacity);
 
         memset(buffer.data, 0, capacity);
-        status := P.gethostname(buffer.data, cast(P.size_t) capacity);
-        error := P.errno();
+        status := Posix_Api.gethostname(buffer.data, cast(Posix_Api.size_t) capacity);
+        error := Posix_Api.errno();
 
         if status == 0 {
             length: s64;
@@ -88,7 +88,7 @@ get_machinename :: () -> string {
                 buffer.count = length;
                 return buffer;
             }
-        } else if error != P.ENAMETOOLONG {
+        } else if error != Posix_Api.ENAMETOOLONG {
             native_failure("machine-name lookup failed\n");
             return "";
         }
@@ -140,7 +140,7 @@ get_path_of_running_executable :: () -> string {
 
         while true {
             buffer := talloc_string(capacity);
-            count := P.readlink(path, buffer.data, cast(P.size_t) capacity);
+            count := Posix_Api.readlink(path, buffer.data, cast(Posix_Api.size_t) capacity);
 
             if count < 0 {
                 native_failure("executable-path lookup failed\n");
@@ -187,7 +187,7 @@ get_number_of_processors :: ($type: Processor_Query_Type = .PERFORMANCE_LOGICAL)
 
         return 0;
     } else {
-        count := P.sysconf(P._SC_NPROCESSORS_ONLN);
+        count := Posix_Api.sysconf(Posix_Api._SC_NPROCESSORS_ONLN);
         if count <= 0 || count > 0x7fffffff {
             native_failure("processor-count lookup failed\n");
             return 0;
@@ -203,7 +203,7 @@ get_number_of_processors :: ($type: Processor_Query_Type = .PERFORMANCE_LOGICAL)
 // assert(get_error_string(get_error_value()).count >= 0);
 // ```
 // Sources: [@code-342, module.jai:586], [@code-330, example/example.jai:24], [@code-336, module.jai:374]
-get_error_string :: (error_code: P.OS_Error_Code) -> string {
+get_error_string :: (error_code: Posix_Api.OS_Error_Code) -> string {
     description := c_strerror(cast(s32) error_code);
     if !description return "";
     return temporary_copy(to_string(description));
@@ -216,30 +216,30 @@ get_error_string :: (error_code: P.OS_Error_Code) -> string {
 // assert(message.count >= 0);
 // ```
 // Sources: [@code-342, module.jai:78], [@code-330, example/example.jai:15], [@code-406, voronoi.jai:76]
-get_error_value_and_string :: () -> (error_code: P.OS_Error_Code, description: string) {
-    code := P.errno();
+get_error_value_and_string :: () -> (error_code: Posix_Api.OS_Error_Code, description: string) {
+    code := Posix_Api.errno();
     return code, get_error_string(code);
 }
 
 // Returns the user database entry for `username`, or for the current user when it is empty. Linux and Android only.
-get_passwd_for_user :: (username := "") -> (success: bool, p: P.passwd) {
+get_passwd_for_user :: (username := "") -> (success: bool, p: Posix_Api.passwd) {
     name := temp_c_string(username);
-    size := P.sysconf(P._SC_GETPW_R_SIZE_MAX);
+    size := Posix_Api.sysconf(Posix_Api._SC_GETPW_R_SIZE_MAX);
 
     if size < 1 size = 1024;
 
     while true {
         buffer := cast(*u8) talloc(size);
-        account: P.passwd;
-        found: *P.passwd;
+        account: Posix_Api.passwd;
+        found: *Posix_Api.passwd;
         error: s32;
 
-        if username.count == 0 error = P.getpwuid_r(P.getuid(), *account, buffer, cast(P.size_t) size, *found);
-        else error = P.getpwnam_r(name, *account, buffer, cast(P.size_t) size, *found);
+        if username.count == 0 error = Posix_Api.getpwuid_r(Posix_Api.getuid(), *account, buffer, cast(Posix_Api.size_t) size, *found);
+        else error = Posix_Api.getpwnam_r(name, *account, buffer, cast(Posix_Api.size_t) size, *found);
         if error == 0 return found != null, account;
 
-        if error != cast(s32) P.ERANGE {
-            P.set_errno(cast(P.OS_Error_Code) error);
+        if error != cast(s32) Posix_Api.ERANGE {
+            Posix_Api.set_errno(cast(Posix_Api.OS_Error_Code) error);
             return false, .{};
         }
 
@@ -251,7 +251,7 @@ get_passwd_for_user :: (username := "") -> (success: bool, p: P.passwd) {
 }
 
 #scope_file
-P :: #import "internal/bindings/posix-api";
+Posix_Api :: #import "internal/bindings/posix-api";
 
 libc :: #system_library "libc"; @native(external)
 

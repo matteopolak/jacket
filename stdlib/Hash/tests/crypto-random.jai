@@ -1,12 +1,12 @@
 #import "Basic";
-R :: #import "internal/crypto/random";
+Random :: #import "internal/crypto/random";
 
 main :: () {
     a: [1000] u8;
     b: [1000] u8;
 
-    assert(R.random_bytes(a));
-    assert(R.random_bytes(b));
+    assert(Random.random_bytes(a));
+    assert(Random.random_bytes(b));
 
     nonzero := false;
     for a if it != 0 nonzero = true;
@@ -16,6 +16,6 @@ main :: () {
 
     empty: [] u8;
 
-    assert(R.random_bytes(empty));
+    assert(Random.random_bytes(empty));
     print("ok\n");
 }

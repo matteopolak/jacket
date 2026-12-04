@@ -11,7 +11,7 @@
         if utf8.count < 0 || utf8.count > 2147483647 || !utf8.data return null, false, 0;
 
         input_count := cast(s32) utf8.count;
-        count := Native.MultiByteToWideChar(Native.CP_UTF8, 0, utf8.data, input_count, null, 0);
+        count := Windows_Api.MultiByteToWideChar(Windows_Api.CP_UTF8, 0, utf8.data, input_count, null, 0);
 
         if count <= 0 || count > 1073741823 return null, false, 0;
 
@@ -20,7 +20,7 @@
 
         if !output return null, false, 0;
 
-        written := Native.MultiByteToWideChar(Native.CP_UTF8, 0, utf8.data, input_count, output, count);
+        written := Windows_Api.MultiByteToWideChar(Windows_Api.CP_UTF8, 0, utf8.data, input_count, output, count);
         if written != count {
             B.free(output);
             return null, false, 0;
@@ -58,7 +58,7 @@
     wide_to_utf8 :: (data: *u16, length: s32 = -1) -> (result: string, success: bool) {
         if !data || length == 0 || length < -1 return .{}, false;
 
-        count := Native.WideCharToMultiByte(Native.CP_UTF8, 0, data, length, null, 0, null, null);
+        count := Windows_Api.WideCharToMultiByte(Windows_Api.CP_UTF8, 0, data, length, null, 0, null, null);
         if count <= 0 return .{}, false;
 
         capacity := cast(s64) count;
@@ -67,7 +67,7 @@
         output := cast(*u8) B.alloc(capacity);
         if !output return .{}, false;
 
-        written := Native.WideCharToMultiByte(Native.CP_UTF8, 0, data, length, output, count, null, null);
+        written := Windows_Api.WideCharToMultiByte(Windows_Api.CP_UTF8, 0, data, length, output, count, null, null);
         if written != count {
             B.free(output);
             return .{}, false;
@@ -84,6 +84,6 @@
 
 #scope_file
 #if OS == .WINDOWS {
-    Native :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api";
     B :: #import "Basic";
 }

@@ -5,17 +5,17 @@ discover_setup_instances :: () -> string, string {
     if initialized < 0 && cast,no_check(u32) initialized != 0x80010106 return "", "";
 
     defer if initialized >= 0 CoUninitialize();
-    class_id := W.GUID.{ 0x177f0c4a, 0x1cd3, 0x4de7, .[0xa3, 0x2c, 0x71, 0xdb, 0xbb, 0x9f, 0xa3, 0x6d] };
-    interface_id := W.GUID.{ 0x42843719, 0xdb4c, 0x46c2, .[0x8e, 0x7c, 0x64, 0xf1, 0x81, 0x6e, 0xfd, 0x5b] };
+    class_id := Windows_Api.GUID.{ 0x177f0c4a, 0x1cd3, 0x4de7, .[0xa3, 0x2c, 0x71, 0xdb, 0xbb, 0x9f, 0xa3, 0x6d] };
+    interface_id := Windows_Api.GUID.{ 0x42843719, 0xdb4c, 0x46c2, .[0x8e, 0x7c, 0x64, 0xf1, 0x81, 0x6e, 0xfd, 0x5b] };
     configuration: *Setup;
 
     if CoCreateInstance(*class_id, null, 1, *interface_id, cast(**void) *configuration) < 0 || !configuration return "", "";
 
-    defer configuration.vtable.unknown.Release(cast(*W.IUnknown) configuration);
+    defer configuration.vtable.unknown.Release(cast(*Windows_Api.IUnknown) configuration);
     enumeration: *Enumeration;
     if configuration.vtable.enumerate(configuration, *enumeration) < 0 || !enumeration return "", "";
 
-    defer enumeration.vtable.unknown.Release(cast(*W.IUnknown) enumeration);
+    defer enumeration.vtable.unknown.Release(cast(*Windows_Api.IUnknown) enumeration);
 
     while true {
         instance: *Instance;
@@ -25,7 +25,7 @@ discover_setup_instances :: () -> string, string {
         if status < 0 || fetched == 0 break;
         if !instance break;
 
-        defer instance.vtable.unknown.Release(cast(*W.IUnknown) instance);
+        defer instance.vtable.unknown.Release(cast(*Windows_Api.IUnknown) instance);
         native_path: *u16;
         path_status := instance.vtable.path(instance, *native_path);
 
@@ -78,17 +78,17 @@ Instance :: struct {
 }
 
 Setup_Table :: struct {
-    unknown: W.IUnknown_VTable;
+    unknown: Windows_Api.IUnknown_VTable;
     enumerate: (this: *Setup, result: **Enumeration) -> s32 #cpp_method;
 }
 
 Enumeration_Table :: struct {
-    unknown: W.IUnknown_VTable;
+    unknown: Windows_Api.IUnknown_VTable;
     next: (this: *Enumeration, count: u32, result: **Instance, fetched: *u32) -> s32 #cpp_method;
 }
 
 Instance_Table :: struct {
-    unknown: W.IUnknown_VTable;
+    unknown: Windows_Api.IUnknown_VTable;
     instance_id_slot: *void;
     install_date_slot: *void;
     installation_name_slot: *void;
@@ -99,6 +99,6 @@ ole :: #library,system "ole32"; @native(external)
 automation :: #library,system "oleaut32"; @native(external)
 CoInitializeEx :: (reserved: *void, mode: u32) -> s32 #foreign ole;
 CoUninitialize :: () #foreign ole;
-CoCreateInstance :: (class_id: *W.GUID, outer: *W.IUnknown, _context: u32, interface_id: *W.GUID, result: **void) -> s32 #foreign ole;
+CoCreateInstance :: (class_id: *Windows_Api.GUID, outer: *Windows_Api.IUnknown, _context: u32, interface_id: *Windows_Api.GUID, result: **void) -> s32 #foreign ole;
 SysFreeString :: (text: *u16) #foreign automation;
 SysStringLen :: (text: *u16) -> u32 #foreign automation;

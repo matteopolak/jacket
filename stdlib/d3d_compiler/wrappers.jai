@@ -1,15 +1,15 @@
 // Reviewed string overloads deliberately ignore define slices. Native blob
 // ownership differs between the copied-memory and direct file interfaces.
 D3DCompile :: (shader: string, source_name: string, pDefines: [] string, pInclude: *ID3DInclude, entry_point: string, target: string, Flags1: u32, Flags2: u32) -> bytecode: string, errors: string, HRESULT {
-    source := Native.terminated_copy(source_name);
+    source := Native_Memory.terminated_copy(source_name);
 
-    defer Native.release(source);
-    entry := Native.terminated_copy(entry_point);
+    defer Native_Memory.release(source);
+    entry := Native_Memory.terminated_copy(entry_point);
 
-    defer Native.release(entry);
-    profile := Native.terminated_copy(target);
+    defer Native_Memory.release(entry);
+    profile := Native_Memory.terminated_copy(target);
 
-    defer Native.release(profile);
+    defer Native_Memory.release(profile);
     code: *ID3DBlob;
     diagnostics: *ID3DBlob;
     status := D3DCompile(shader.data, cast(SIZE_T) shader.count, source, null, pInclude, entry, profile, Flags1, Flags2, *code, *diagnostics);
@@ -35,12 +35,12 @@ D3DCompileFromFile :: (file_name: string, pDefines: [] string, pInclude: *ID3DIn
     if !file return null, null, cast,trunc(HRESULT) 0x80070057;
 
     defer Basic.free(file);
-    entry := Native.terminated_copy(entry_point);
+    entry := Native_Memory.terminated_copy(entry_point);
 
-    defer Native.release(entry);
-    profile := Native.terminated_copy(target);
+    defer Native_Memory.release(entry);
+    profile := Native_Memory.terminated_copy(target);
 
-    defer Native.release(profile);
+    defer Native_Memory.release(profile);
     code: *ID3DBlob;
     errors: *ID3DBlob;
     status := D3DCompileFromFile(cast(*s16) file, null, pInclude, entry, profile, Flags1, Flags2, *code, *errors);
@@ -57,4 +57,4 @@ SIZE_T :: Win.SIZE_T;
 Basic :: #import "Basic";
 Bytes :: #import "internal/bindings/shader-bytes";
 Wide :: #import "internal/bindings/dxc-wide";
-Native :: #import "internal/bindings/native";
+Native_Memory :: #import "internal/bindings/native";

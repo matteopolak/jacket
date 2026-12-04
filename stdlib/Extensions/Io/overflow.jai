@@ -30,7 +30,7 @@
     TlsAlloc :: () -> u32 #foreign kernel32;
     TlsSetValue :: (index: u32, value: *void) -> s32 #foreign kernel32;
     TlsGetValue :: (index: u32) -> *void #foreign kernel32;
-    AddVectoredExceptionHandler :: (first: u32, handler: (info: *Win32.EXCEPTION_POINTERS) -> s32 #c_call) -> *void #foreign kernel32;
+    AddVectoredExceptionHandler :: (first: u32, handler: (info: *Windows_Api.EXCEPTION_POINTERS) -> s32 #c_call) -> *void #foreign kernel32;
 
     // Installs the stack-overflow handler once and tells it which Scheduler runs on the calling thread.
     guard_overflow :: (scheduler: *Scheduler) {
@@ -53,7 +53,7 @@
 
     // Reports a fault in a fiber's guard region as a fiber stack overflow and ends the process; any
     // other exception goes on to the handlers behind this one.
-    overflow_handler :: (info: *Win32.EXCEPTION_POINTERS) -> s32 #c_call {
+    overflow_handler :: (info: *Windows_Api.EXCEPTION_POINTERS) -> s32 #c_call {
         record := info.ExceptionRecord;
 
         code := record.ExceptionCode;
@@ -73,7 +73,7 @@
             if code == STATUS_STACK_OVERFLOW {
                 // The kernel gives no address for a guard page it takes for a stack that cannot grow.
                 #if CPU == .X64 stack_pointer := info.ContextRecord.Rsp;
-                else stack_pointer := (cast(*Win32._ARM64_NT_CONTEXT) info.ContextRecord).Sp;
+                else stack_pointer := (cast(*Windows_Api._ARM64_NT_CONTEXT) info.ContextRecord).Sp;
 
                 hit = stack_pointer >= low && stack_pointer < high;
             } else if record.NumberParameters >= 2 {
@@ -88,7 +88,7 @@
                 write_text(" used up its ");
                 write_number(cast(u64) (fiber.stack.size - fiber.stack.guard));
                 write_text(" byte stack (the STACK_BYTES parameter of the Extensions/Io import sets it)\n");
-                Win32.TerminateProcess(Win32.GetCurrentProcess(), 139);
+                Windows_Api.TerminateProcess(Windows_Api.GetCurrentProcess(), 139);
             }
         }
 
@@ -99,7 +99,7 @@
     write_text :: (text: string) #c_call {
         written: u32;
 
-        Win32.WriteFile(Win32.GetStdHandle(Win32.STD_ERROR_HANDLE), text.data, cast(u32) text.count, *written, null);
+        Windows_Api.WriteFile(Windows_Api.GetStdHandle(Windows_Api.STD_ERROR_HANDLE), text.data, cast(u32) text.count, *written, null);
     }
 
     // Writes `number` in decimal to standard error.
@@ -117,7 +117,7 @@
 
         written: u32;
 
-        Win32.WriteFile(Win32.GetStdHandle(Win32.STD_ERROR_HANDLE), digits.data + position, cast(u32) (digits.count - position), *written, null);
+        Windows_Api.WriteFile(Windows_Api.GetStdHandle(Windows_Api.STD_ERROR_HANDLE), digits.data + position, cast(u32) (digits.count - position), *written, null);
     }
 } else {
     POSIX :: #import "POSIX";

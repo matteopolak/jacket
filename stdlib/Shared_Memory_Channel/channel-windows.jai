@@ -10,7 +10,7 @@ reader_create_channel_os_specific :: (name: string, bytes: s64) -> (success: boo
     if !registration return false, .{};
 
     complete := false;
-    mapping: W.HANDLE;
+    mapping: Windows_Api.HANDLE;
     view: *void;
 
     defer if !complete {
@@ -29,9 +29,9 @@ reader_create_channel_os_specific :: (name: string, bytes: s64) -> (success: boo
     extent_bits := cast(u64) bytes;
 
     clear_last_error(0);
-    mapping = W.CreateFileMappingW(W.INVALID_HANDLE_VALUE, null, W.PAGE_READWRITE,
+    mapping = Windows_Api.CreateFileMappingW(Windows_Api.INVALID_HANDLE_VALUE, null, Windows_Api.PAGE_READWRITE,
                                   cast,trunc(u32) (extent_bits >> 32), cast,trunc(u32) extent_bits, wide);
-    code := cast(u32) W.GetLastError();
+    code := cast(u32) Windows_Api.GetLastError();
 
     // A taken name is the caller's to handle; anything else is the system refusing.
     if !mapping {
@@ -39,17 +39,17 @@ reader_create_channel_os_specific :: (name: string, bytes: s64) -> (success: boo
         return false, .{};
     }
 
-    if code == W.ERROR_ALREADY_EXISTS return false, .{};
+    if code == Windows_Api.ERROR_ALREADY_EXISTS return false, .{};
 
-    view = W.MapViewOfFile(mapping, W.FILE_MAP_ALL_ACCESS, 0, 0, 0);
+    view = Windows_Api.MapViewOfFile(mapping, Windows_Api.FILE_MAP_ALL_ACCESS, 0, 0, 0);
     if !view {
-        log_create_failure("MapViewOfFile", cast(u32) W.GetLastError());
+        log_create_failure("MapViewOfFile", cast(u32) Windows_Api.GetLastError());
         return false, .{};
     }
 
     extent := mapped_extent(view);
     if extent < bytes {
-        log_create_failure("VirtualQuery", cast(u32) W.GetLastError());
+        log_create_failure("VirtualQuery", cast(u32) Windows_Api.GetLastError());
         return false, .{};
     }
 
@@ -108,7 +108,7 @@ writer_connect :: (name: string, name_not_found_is_quiet := false) -> (success: 
     if !registration return false, .{};
 
     complete := false;
-    mapping: W.HANDLE;
+    mapping: Windows_Api.HANDLE;
     view: *void;
 
     defer if !complete {
@@ -121,16 +121,16 @@ writer_connect :: (name: string, name_not_found_is_quiet := false) -> (success: 
     if !converted return false, .{};
 
     defer free(wide);
-    mapping = W.OpenFileMappingW(W.FILE_MAP_ALL_ACCESS, 0, wide);
+    mapping = Windows_Api.OpenFileMappingW(Windows_Api.FILE_MAP_ALL_ACCESS, 0, wide);
     if !mapping {
-        if !name_not_found_is_quiet || cast(u32) W.GetLastError() != W.ERROR_FILE_NOT_FOUND {
+        if !name_not_found_is_quiet || cast(u32) Windows_Api.GetLastError() != Windows_Api.ERROR_FILE_NOT_FOUND {
             context.logger("shared-memory writer open failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
         }
 
         return false, .{};
     }
 
-    view = W.MapViewOfFile(mapping, W.FILE_MAP_ALL_ACCESS, 0, 0, 0);
+    view = Windows_Api.MapViewOfFile(mapping, Windows_Api.FILE_MAP_ALL_ACCESS, 0, 0, 0);
     if !view return false, .{};
 
     extent := mapped_extent(view);
@@ -167,7 +167,7 @@ reader_release_channel :: (channel: *Read_Channel) -> bool {
 
 #scope_file
 #import "Basic";
-W :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api";
 Utf8 :: #import "Windows_Utf8";
 
 kernel32 :: #system_library "kernel32"; @native(external)
@@ -180,8 +180,8 @@ log_create_failure :: (call: string, code: u32) {
 }
 
 cleanup_failed_construction :: (record: *Registration) {
-    if record.header && W.UnmapViewOfFile(record.header) != 0 record.header = null;
-    if record.mapping && W.CloseHandle(record.mapping) != 0 record.mapping = null;
+    if record.header && Windows_Api.UnmapViewOfFile(record.header) != 0 record.header = null;
+    if record.mapping && Windows_Api.CloseHandle(record.mapping) != 0 record.mapping = null;
 
     if !record.header && !record.mapping {
         release_registration(record);
@@ -211,8 +211,8 @@ reap_pending_cleanup :: () {
 }
 
 mapped_extent :: (view: *void) -> s64 {
-    info: W.MEMORY_BASIC_INFORMATION;
-    if W.VirtualQuery(view, *info, size_of(W.MEMORY_BASIC_INFORMATION)) != size_of(W.MEMORY_BASIC_INFORMATION) return -1;
+    info: Windows_Api.MEMORY_BASIC_INFORMATION;
+    if Windows_Api.VirtualQuery(view, *info, size_of(Windows_Api.MEMORY_BASIC_INFORMATION)) != size_of(Windows_Api.MEMORY_BASIC_INFORMATION) return -1;
     if info.BaseAddress != view || info.RegionSize > 0x7fffffffffffffff return -1;
     return cast(s64) info.RegionSize;
 }
@@ -224,7 +224,7 @@ publish_registration :: (record: *Registration) {
     unlock_registry();
 }
 
-release_windows_channel :: (header: **Header, mapping: *W.HANDLE, reader: bool) -> bool {
+release_windows_channel :: (header: **Header, mapping: *Windows_Api.HANDLE, reader: bool) -> bool {
     reap_pending_cleanup();
     if !header.* && !mapping.* return false;
 
@@ -250,10 +250,10 @@ release_windows_channel :: (header: **Header, mapping: *W.HANDLE, reader: bool) 
     if header.* {
         if reader store_atomic(*header.*.reader_status, type_of(header.*.reader_status).DISCONNECTED);
         else store_atomic(*header.*.writer_status, type_of(header.*.writer_status).DISCONNECTED);
-        if W.UnmapViewOfFile(header.*) != 0 header.* = null;
+        if Windows_Api.UnmapViewOfFile(header.*) != 0 header.* = null;
     }
 
-    if mapping.* && W.CloseHandle(mapping.*) != 0 mapping.* = null;
+    if mapping.* && Windows_Api.CloseHandle(mapping.*) != 0 mapping.* = null;
 
     record.header = header.*;
     record.mapping = mapping.*;

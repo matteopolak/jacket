@@ -67,9 +67,9 @@ write :: (package: *Create_Package, filename: string, sort_contents := true) -> 
     B.reset(*package.data);
     header: [64] u8;
 
-    Wire.store_u32(header.data, 0, HEADER_MAGIC);
-    Wire.store_u32(header.data, 4, 1);
-    Wire.store_u64(header.data, 16, cast(u64) toc_offset);
+    Wire_Integers.store_u32(header.data, 0, HEADER_MAGIC);
+    Wire_Integers.store_u32(header.data, 4, 1);
+    Wire_Integers.store_u64(header.data, 16, cast(u64) toc_offset);
     B.append(*package.data, header.data, header.count);
     offset: s64 = 64;
 
@@ -82,17 +82,17 @@ write :: (package: *Create_Package, filename: string, sort_contents := true) -> 
 
     toc: [64] u8;
 
-    Wire.store_u32(toc.data, 0, TOC_MAGIC);
-    Wire.store_u64(toc.data, 8, cast(u64) count);
+    Wire_Integers.store_u32(toc.data, 0, TOC_MAGIC);
+    Wire_Integers.store_u64(toc.data, 8, cast(u64) count);
     B.append(*package.data, toc.data, toc.count);
 
     for entry: order {
         length: [4] u8;
         words: [16] u8;
 
-        Wire.store_u32(length.data, 0, cast(u32) entry.name.count);
-        Wire.store_u64(words.data, 0, cast(u64) entry.size_of_entry);
-        Wire.store_u64(words.data, 8, cast(u64) entry.offset_from_start_of_file);
+        Wire_Integers.store_u32(length.data, 0, cast(u32) entry.name.count);
+        Wire_Integers.store_u64(words.data, 0, cast(u64) entry.size_of_entry);
+        Wire_Integers.store_u64(words.data, 8, cast(u64) entry.offset_from_start_of_file);
         B.append(*package.data, length.data, length.count);
         B.append(*package.data, entry.name);
         B.append(*package.data, cast(u8) 0);

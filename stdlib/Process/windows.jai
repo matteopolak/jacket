@@ -9,7 +9,7 @@
 // deinit(*process.output);
 // ```
 // Sources: [@code-144, src/build_system_windows.jai:43], [@code-6, src/build_system_windows.jai:43], [@code-43, src/build_system_windows.jai:43]
-init_named_pipe_pair :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, client_handle: W.HANDLE = W.INVALID_HANDLE_VALUE {
+init_named_pipe_pair :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, client_handle: Windows_Api.HANDLE = Windows_Api.INVALID_HANDLE_VALUE {
     return native_initialize_pipe(pipe, is_input);
 }
 

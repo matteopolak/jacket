@@ -47,18 +47,18 @@ gm_macro_enum :: (name: string, declaration: *Declaration) -> *Enum, bool {
     for candidate: generator.enum_macros if candidate && (candidate.name == name || candidate.output_name == name) return candidate, false;
     for candidate: generator.global_scope.members if candidate && candidate.kind == .ENUM && (candidate.name == name || candidate.output_name == name) return cast(*Enum) candidate, false;
 
-    result := GM_Sessions.new_owned(session, Enum);
+    result := Generator_Session.new_owned(session, Enum);
     result.kind = .ENUM;
-    result.name = GM_Sessions.copy_text(session, name);
-    result.output_name = GM_Sessions.copy_text(session, name);
+    result.name = Generator_Session.copy_text(session, name);
+    result.output_name = Generator_Session.copy_text(session, name);
 
     if declaration {
         result.location = declaration.location;
         result.comment.location = declaration.comment.location;
-        result.comment.text = GM_Sessions.copy_text(session, declaration.comment.text);
+        result.comment.text = Generator_Session.copy_text(session, declaration.comment.text);
     }
 
-    if generator.enum_macros.allocated == 0 GM_Sessions.append_owned(session, *generator.enum_macros, result);
+    if generator.enum_macros.allocated == 0 Generator_Session.append_owned(session, *generator.enum_macros, result);
     else array_add(*generator.enum_macros, result);
 
     return result, true;
@@ -79,7 +79,7 @@ gm_enum_identifier_type :: (enumeration: *Enum) -> *CType {
     session := gm_current_session();
     if !session return null;
 
-    result := GM_Sessions.new_owned(session, CType);
+    result := Generator_Session.new_owned(session, CType);
     result.type_of_enum = enumeration;
 
     if enumeration.type {
@@ -152,7 +152,7 @@ gm_macro_identifier :: (name: string, enumeration: *Enum, ignore_omit: bool) -> 
                 defer free(converted);
                 if !converted return false, "", null, null;
 
-                return true, GM_Sessions.copy_text(session, converted), candidate.type, null;
+                return true, Generator_Session.copy_text(session, converted), candidate.type, null;
             }
         }
 

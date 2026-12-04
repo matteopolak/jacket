@@ -66,7 +66,7 @@ binding_declaration :: (builder: *String_Builder, declaration: *Declaration, sco
         if group.flags & .LAYOUT_UNIT {
             if group.flags & .GENERATE_HELPERS && !array_find(generator.pending_bitfields, group) {
                 session := context._bindings_generator_session;
-                if session GM_Sessions.append_owned(session, *generator.pending_bitfields, group);
+                if session Generator_Session.append_owned(session, *generator.pending_bitfields, group);
                 else array_add(*generator.pending_bitfields, group);
             }
 
@@ -78,7 +78,7 @@ binding_declaration :: (builder: *String_Builder, declaration: *Declaration, sco
 
             if group.flags & .GENERATE_HELPERS && !array_find(generator.pending_bitfields, group) {
                 session := context._bindings_generator_session;
-                if session GM_Sessions.append_owned(session, *generator.pending_bitfields, group);
+                if session Generator_Session.append_owned(session, *generator.pending_bitfields, group);
                 else array_add(*generator.pending_bitfields, group);
             }
 

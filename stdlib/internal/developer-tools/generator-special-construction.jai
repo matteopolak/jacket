@@ -26,8 +26,8 @@ gm_named_canonical_type :: (slot: **CType, name: string) -> *CType {
     session := gm_current_session();
     if !session return null;
 
-    result := GM_Sessions.new_owned(session, CType);
-    result.hardcoded_jai_string = GM_Sessions.copy_text(session, name);
+    result := Generator_Session.new_owned(session, CType);
+    result.hardcoded_jai_string = Generator_Session.copy_text(session, name);
     result.size = gm_pointer_size();
     result.alignment = result.size;
     result.flags = .SHARED;
@@ -43,11 +43,11 @@ gm_opaque_block_type :: () -> *CType {
     if !generator || !session return null;
     if generator.type_def_objc_block_pointer return generator.type_def_objc_block_pointer;
 
-    record := GM_Sessions.new_owned(session, Struct);
+    record := Generator_Session.new_owned(session, Struct);
     record.kind = .STRUCT;
-    record.name = GM_Sessions.copy_text(session, "Block");
-    record.output_name = GM_Sessions.copy_text(session, "Block");
-    record.type = GM_Sessions.new_owned(session, CType);
+    record.name = Generator_Session.copy_text(session, "Block");
+    record.output_name = Generator_Session.copy_text(session, "Block");
+    record.type = Generator_Session.new_owned(session, CType);
     record.type.type_of_struct = record;
     record.type.flags = .SHARED;
     record.type.size = gm_pointer_size();
@@ -68,9 +68,9 @@ gm_function_output_name :: (name: string) -> string {
         }
     }
 
-    for reserved: RESERVED_NAMES if name == reserved return GM_Sessions.copy_text(gm_current_session(), tprint("_%", name));
+    for reserved: RESERVED_NAMES if name == reserved return Generator_Session.copy_text(gm_current_session(), tprint("_%", name));
 
-    return GM_Sessions.copy_text(gm_current_session(), name);
+    return Generator_Session.copy_text(gm_current_session(), name);
 }
 
 gm_objc_type_param :: (cur: CXCursor) -> *Declaration {
@@ -92,10 +92,10 @@ gm_template_formal :: (cur: CXCursor) -> *Declaration { // jailint: allow(cognit
 
     if found return existing;
 
-    result := GM_Sessions.new_owned(session, Declaration);
+    result := Generator_Session.new_owned(session, Declaration);
     result.kind = .DECLARATION;
     result.name = gm_native_text(clang_getCursorSpelling(cur));
-    result.output_name = GM_Sessions.copy_text(session, result.name);
+    result.output_name = Generator_Session.copy_text(session, result.name);
     result.decl_flags |= .TEMPLATE | .IS_CONST;
     if cur.kind == .NonTypeTemplateParameter result.type = gm_build_type(clang_getCursorType(cur), cur, true, 0);
     else result.type = gm_named_canonical_type(*generator.type_def_type, "Type");
@@ -152,7 +152,7 @@ gm_template_formal :: (cur: CXCursor) -> *Declaration { // jailint: allow(cognit
             if !has_native_reference type = gm_template_default_type(cur, default_file, default_offset);
 
             if type {
-                reference := GM_Sessions.new_owned(session, Type_Reference);
+                reference := Generator_Session.new_owned(session, Type_Reference);
                 reference.kind = .TYPE_REFERENCE;
                 reference.type = type;
                 result.expression = cast(*Expression) reference;
@@ -208,7 +208,7 @@ gm_template_formal :: (cur: CXCursor) -> *Declaration { // jailint: allow(cognit
             }
 
             if type {
-                reference := GM_Sessions.new_owned(session, Type_Reference);
+                reference := Generator_Session.new_owned(session, Type_Reference);
                 reference.kind = .TYPE_REFERENCE;
                 reference.type = type;
                 result.expression = cast(*Expression) reference;
@@ -251,7 +251,7 @@ gm_objc_parameter_type :: (native: CXType, cur: CXCursor, accurate: bool, index:
             parameter := gm_objc_type_param(parameter_cur);
             if !parameter return null;
 
-            result := GM_Sessions.new_owned(gm_current_session(), CType);
+            result := Generator_Session.new_owned(gm_current_session(), CType);
             result.type_of_declaration = parameter;
             result.size = clang_Type_getSizeOf(native);
             result.alignment = clang_Type_getAlignOf(native);
@@ -353,11 +353,11 @@ gm_macro_definition :: (cur: CXCursor) -> *Declaration {
         }
     }
 
-    GM_Sessions.append_owned(session, *generator.tokens_to_free, Token_Info.{ tokens, count });
-    result := GM_Sessions.new_owned(session, Declaration);
+    Generator_Session.append_owned(session, *generator.tokens_to_free, Token_Info.{ tokens, count });
+    result := Generator_Session.new_owned(session, Declaration);
     result.kind = .MACRO_DEFINITION;
-    result.name = GM_Sessions.copy_text(session, name);
-    result.output_name = GM_Sessions.copy_text(session, result.name);
+    result.name = Generator_Session.copy_text(session, name);
+    result.output_name = Generator_Session.copy_text(session, result.name);
     result.decl_flags |= .IS_CONST;
     fill_location(*result.location, cur);
     gm_fill_native_comment(*result.comment, cur, result.location);
@@ -415,7 +415,7 @@ gm_include_guard :: (generator: *Generator, file: CXFile, cur: CXCursor) -> stri
         if name && (matches(spellings, "#", "ifndef", name, "#", "define") ||
                     matches(spellings, "#", "if", "!", "defined", name, "#", "define") ||
                     matches(spellings, "#", "if", "!", "defined", "(", name, ")", "#", "define")) {
-            guard = GM_Sessions.copy_text(gm_current_session(), name);
+            guard = Generator_Session.copy_text(gm_current_session(), name);
         }
     }
 
@@ -429,13 +429,13 @@ gm_objc_parent :: (record: *Struct, type: *CType, name: string) {
     if !session || !type return;
     for parent: record.parents if parent && parent.type == type && parent.name == name return;
 
-    entry := GM_Sessions.new_owned(session, Declaration);
+    entry := Generator_Session.new_owned(session, Declaration);
     entry.kind = .DECLARATION;
-    entry.name = GM_Sessions.copy_text(session, name);
-    entry.output_name = GM_Sessions.copy_text(session, entry.name);
+    entry.name = Generator_Session.copy_text(session, name);
+    entry.output_name = Generator_Session.copy_text(session, entry.name);
     entry.type = type;
     entry.parent = cast(*Declaration) record;
-    GM_Sessions.append_owned(session, *record.parents, entry);
+    Generator_Session.append_owned(session, *record.parents, entry);
 }
 
 gm_objc_interface :: (cur: CXCursor, type_only: bool) -> *Struct {
@@ -457,16 +457,16 @@ gm_objc_interface :: (cur: CXCursor, type_only: bool) -> *Struct {
         state := gm_scope_index(session, existing);
         if type_only || state < 0 || session.scope_states[state].stage == .FULL || session.scope_states[state].stage == .BUILDING return record;
     } else {
-        record = GM_Sessions.new_owned(session, Struct);
+        record = Generator_Session.new_owned(session, Struct);
         record.kind = .STRUCT;
         record.name = gm_native_text(clang_getCursorSpelling(cur));
         // A class extension, as in `@interface Name ()`, has no name of its own.
-        if !record.name.count && cur.kind == .ObjCCategoryDecl record.name = GM_Sessions.copy_text(session, "Extension");
+        if !record.name.count && cur.kind == .ObjCCategoryDecl record.name = Generator_Session.copy_text(session, "Extension");
 
-        record.output_name = GM_Sessions.copy_text(session, record.name);
+        record.output_name = Generator_Session.copy_text(session, record.name);
         fill_location(*record.location, cur);
         gm_fill_native_comment(*record.comment, cur, record.location);
-        record.type = GM_Sessions.new_owned(session, CType);
+        record.type = Generator_Session.new_owned(session, CType);
         record.type.type_of_struct = record;
         record.type.flags = .SHARED;
         if cur.kind == .ObjCProtocolDecl record.flags |= .OBJC_PROTOCOL;
@@ -474,7 +474,7 @@ gm_objc_interface :: (cur: CXCursor, type_only: bool) -> *Struct {
         if cur.kind == .ObjCCategoryDecl record.flags |= .OBJC_CATEGORY;
 
         GM_Table.table_add(*generator.declarations_by_cursor, canonical, cast(*Declaration) record);
-        state: GM_Sessions.Scope_State;
+        state: Generator_Session.Scope_State;
         state.declaration = record;
         array_add(*session.scope_states, state);
     }
@@ -513,12 +513,12 @@ gm_objc_interface :: (cur: CXCursor, type_only: bool) -> *Struct {
     for child: children {
         if child.kind == .TemplateTypeParameter {
             parameter := gm_objc_type_param(child);
-            if parameter GM_Sessions.append_owned(session, *record.template_type_params, parameter);
+            if parameter Generator_Session.append_owned(session, *record.template_type_params, parameter);
         }
 
         if child.kind == .ObjCInstanceMethodDecl || child.kind == .ObjCClassMethodDecl {
             method := create_function(child, cur);
-            if method GM_Sessions.append_owned(session, *record.declarations, cast(*Declaration) method);
+            if method Generator_Session.append_owned(session, *record.declarations, cast(*Declaration) method);
         }
         // Objective-C ivars deliberately do not become C struct fields.
     }

@@ -14,28 +14,28 @@
 // - desired_order: a rank for the mutex. Only kept in builds with `DEBUG` set; nothing acts on it yet. -1 for none.
 // Sources: [@code-265, 2017/14.jai:17], [@code-342, module.jai:72], [@code-216, code_search.jai:461]
 init :: (using m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
-    attr: P.pthread_mutexattr_t;
+    attr: Posix_Api.pthread_mutexattr_t;
 
-    result := P.pthread_mutexattr_init(*attr);
+    result := Posix_Api.pthread_mutexattr_init(*attr);
 
     if !sdk_ok(result, "pthread mutex attribute initialization failed") return;
 
     #if OS == .MACOS {
-        recursive :: P.PTHREAD_MUTEX_RECURSIVE;
+        recursive :: Posix_Api.PTHREAD_MUTEX_RECURSIVE;
     } else {
-        recursive :: cast(s32) P.PTHREAD_MUTEX.RECURSIVE;
+        recursive :: cast(s32) Posix_Api.PTHREAD_MUTEX.RECURSIVE;
     }
 
-    result = P.pthread_mutexattr_settype(*attr, recursive);
+    result = Posix_Api.pthread_mutexattr_settype(*attr, recursive);
     if result != 0 {
-        destroyed := P.pthread_mutexattr_destroy(*attr);
+        destroyed := Posix_Api.pthread_mutexattr_destroy(*attr);
         sdk_ok(destroyed, "pthread mutex attribute destruction failed");
         sdk_ok(result, "pthread recursive mutex configuration failed");
         return;
     }
 
-    result = P.pthread_mutex_init(*csection, *attr);
-    destroyed := P.pthread_mutexattr_destroy(*attr);
+    result = Posix_Api.pthread_mutex_init(*csection, *attr);
+    destroyed := Posix_Api.pthread_mutexattr_destroy(*attr);
 
     sdk_ok(destroyed, "pthread mutex attribute destruction failed");
     if !sdk_ok(result, "pthread mutex initialization failed") return;
@@ -50,7 +50,7 @@ init :: (using m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
 // Releases the resources of a mutex. It must be unlocked.
 // Sources: [@code-22, queue.jai:19], [@code-278, projects/jai/performance-aware/main.jai:78], [@code-158, examples/service_worker_test.jai:125]
 destroy :: (using m: *Mutex) {
-    result := P.pthread_mutex_destroy(*csection);
+    result := Posix_Api.pthread_mutex_destroy(*csection);
     if !sdk_ok(result, "pthread mutex destruction failed") return;
     #if THREAD_DEBUG initialized = false;
 }
@@ -67,14 +67,14 @@ destroy :: (using m: *Mutex) {
 // ```
 // Sources: [@code-342, module.jai:287], [@code-216, code_search.jai:38], [@code-149, module.jai:74]
 lock :: (using m: *Mutex) {
-    result := P.pthread_mutex_lock(*csection);
+    result := Posix_Api.pthread_mutex_lock(*csection);
     sdk_ok(result, "pthread mutex lock failed");
 } @Locks
 
 // Gives the mutex back. Call it from the thread that locked it.
 // Sources: [@code-342, module.jai:288], [@code-216, code_search.jai:40], [@code-149, module.jai:75]
 unlock :: (using m: *Mutex) {
-    result := P.pthread_mutex_unlock(*csection);
+    result := Posix_Api.pthread_mutex_unlock(*csection);
     sdk_ok(result, "pthread mutex unlock failed");
 } @Unlocks
 
@@ -89,7 +89,7 @@ unlock :: (using m: *Mutex) {
 // - desired_name: a label for the condition variable. Only kept in builds with `DEBUG` set.
 // Sources: [@code-265, 2017/14.jai:17], [@code-342, module.jai:72], [@code-216, code_search.jai:461]
 init :: (using cv: *Condition_Variable, desired_name := "") {
-    result := P.pthread_cond_init(*condition_variable, null);
+    result := Posix_Api.pthread_cond_init(*condition_variable, null);
     if !sdk_ok(result, "pthread condition initialization failed") return;
 
     #if THREAD_DEBUG {
@@ -101,20 +101,20 @@ init :: (using cv: *Condition_Variable, desired_name := "") {
 // Releases the resources of a condition variable. No thread may be waiting on it.
 // Sources: [@code-22, queue.jai:19], [@code-278, projects/jai/performance-aware/main.jai:78], [@code-158, examples/service_worker_test.jai:125]
 destroy :: (using cv: *Condition_Variable) {
-    result := P.pthread_cond_destroy(*condition_variable);
+    result := Posix_Api.pthread_cond_destroy(*condition_variable);
     if !sdk_ok(result, "pthread condition destruction failed") return;
     #if THREAD_DEBUG initialized = false;
 }
 
 // Locks the raw operating-system critical section behind a `Mutex`. Prefer `lock`.
 csection_lock :: (csection: *Per_OS_Critical_Section_Type) #expand {
-    result := P.pthread_mutex_lock(csection);
+    result := Posix_Api.pthread_mutex_lock(csection);
     sdk_ok(result, "pthread critical section lock failed");
 }
 
 // Unlocks a critical section locked with `csection_lock`.
 csection_unlock :: (csection: *Per_OS_Critical_Section_Type) #expand {
-    result := P.pthread_mutex_unlock(csection);
+    result := Posix_Api.pthread_mutex_unlock(csection);
     sdk_ok(result, "pthread critical section unlock failed");
 }
 
@@ -123,25 +123,25 @@ csection_unlock :: (csection: *Per_OS_Critical_Section_Type) #expand {
 // Sources: [@code-158, service/worker.jai:169]
 cvariable_wait :: (condition_variable: *Per_OS_Condition_Variable_Type, csection: *Per_OS_Critical_Section_Type, wait_time_ms: s32 = -1) {
     result: s32;
-    if wait_time_ms < 0 result = P.pthread_cond_wait(condition_variable, csection);
+    if wait_time_ms < 0 result = Posix_Api.pthread_cond_wait(condition_variable, csection);
     else {
         deadline, ok := absolute_timeout(wait_time_ms);
         if !sdk_ok(cast(s32) ifx ok then 0 else -1, "clock query failed") return;
-        result = P.pthread_cond_timedwait(condition_variable, csection, *deadline);
+        result = Posix_Api.pthread_cond_timedwait(condition_variable, csection, *deadline);
     }
 
-    if result != P.ETIMEDOUT sdk_ok(result, "pthread condition wait failed");
+    if result != Posix_Api.ETIMEDOUT sdk_ok(result, "pthread condition wait failed");
 }
 
 // Wakes one waiter on a raw operating-system condition variable. Prefer `wake`.
 cvariable_wake :: (condition_variable: *Per_OS_Condition_Variable_Type) {
-    result := P.pthread_cond_signal(condition_variable);
+    result := Posix_Api.pthread_cond_signal(condition_variable);
     sdk_ok(result, "pthread condition signal failed");
 }
 
 // Wakes every waiter on a raw operating-system condition variable. Prefer `wake_all`.
 cvariable_wake_all :: (condition_variable: *Per_OS_Condition_Variable_Type) {
-    result := P.pthread_cond_broadcast(condition_variable);
+    result := Posix_Api.pthread_cond_broadcast(condition_variable);
     sdk_ok(result, "pthread condition broadcast failed");
 }
 
@@ -236,7 +236,7 @@ signal :: (s: *Semaphore) {
 #scope_module
 signal_semaphore :: (s: *Semaphore) -> bool {
     #if OS == .MACOS result := M.semaphore_signal(s.event);
-    else result := P.sem_post(*s.semaphore);
+    else result := Posix_Api.sem_post(*s.semaphore);
     return sdk_ok(result, "semaphore signal failed");
 }
 
@@ -284,7 +284,7 @@ wait_for :: (s: *Semaphore, milliseconds: s32 = -1) -> Wait_For_Result #no_conte
             if result != M.KERN_ABORTED return .ERROR;
         }
     } else {
-        deadline: P.timespec;
+        deadline: Posix_Api.timespec;
 
         if milliseconds > 0 {
             value, ok := absolute_timeout(milliseconds);
@@ -294,14 +294,14 @@ wait_for :: (s: *Semaphore, milliseconds: s32 = -1) -> Wait_For_Result #no_conte
 
         while true {
             result: s32;
-            if milliseconds < 0 result = P.sem_wait(*s.semaphore);
-            else if milliseconds == 0 result = P.sem_trywait(*s.semaphore);
-            else result = P.sem_timedwait(*s.semaphore, *deadline);
+            if milliseconds < 0 result = Posix_Api.sem_wait(*s.semaphore);
+            else if milliseconds == 0 result = Posix_Api.sem_trywait(*s.semaphore);
+            else result = Posix_Api.sem_timedwait(*s.semaphore, *deadline);
             if result == 0 return .SUCCESS;
 
-            code := P.errno();
-            if code == P.EAGAIN || code == P.ETIMEDOUT return .TIMEOUT;
-            if code != P.EINTR return .ERROR;
+            code := Posix_Api.errno();
+            if code == Posix_Api.EAGAIN || code == Posix_Api.ETIMEDOUT return .TIMEOUT;
+            if code != Posix_Api.EINTR return .ERROR;
         }
     }
 
@@ -331,7 +331,7 @@ initialize_semaphore :: (s: *Semaphore, initial_value: s32) -> bool {
         s.owner = owner;
         s.event = event;
     } else {
-        result := P.sem_init(*s.semaphore, 0, cast(u32) initial_value);
+        result := Posix_Api.sem_init(*s.semaphore, 0, cast(u32) initial_value);
         if !sdk_ok(result, "semaphore initialization failed") return false;
     }
 
@@ -344,16 +344,16 @@ destroy_semaphore :: (s: *Semaphore) -> bool {
         if !sdk_ok(result, "Mach semaphore destruction failed") return false;
         s.event = 0;
     } else {
-        result := P.sem_destroy(*s.semaphore);
+        result := Posix_Api.sem_destroy(*s.semaphore);
         if !sdk_ok(result, "semaphore destruction failed") return false;
     }
 
     return true;
 }
 
-absolute_timeout :: (milliseconds: s32) -> P.timespec, bool #no_context {
-    value: P.timespec;
-    if P.clock_gettime(cast(P.clockid_t) P.CLOCK_REALTIME, *value) != 0 return value, false;
+absolute_timeout :: (milliseconds: s32) -> Posix_Api.timespec, bool #no_context {
+    value: Posix_Api.timespec;
+    if Posix_Api.clock_gettime(cast(Posix_Api.clockid_t) Posix_Api.CLOCK_REALTIME, *value) != 0 return value, false;
 
     value.tv_sec += milliseconds / 1000;
     value.tv_nsec += (milliseconds % 1000) * 1000000;
@@ -366,8 +366,8 @@ absolute_timeout :: (milliseconds: s32) -> P.timespec, bool #no_context {
 }
 
 monotonic_milliseconds :: () -> s64, bool #no_context {
-    value: P.timespec;
-    if P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC, *value) != 0 return 0, false;
+    value: Posix_Api.timespec;
+    if Posix_Api.clock_gettime(cast(Posix_Api.clockid_t) Posix_Api.CLOCK_MONOTONIC, *value) != 0 return 0, false;
     return value.tv_sec * 1000 + value.tv_nsec / 1000000, true;
 }
 

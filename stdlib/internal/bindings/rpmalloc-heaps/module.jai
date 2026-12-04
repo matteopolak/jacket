@@ -29,7 +29,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_facade_layout_width";
@@ -48,7 +48,7 @@
     snapshot_count :: (snapshot: *void) -> u64 #foreign sdk "binding_rpmalloc_facade_snapshot_count";
     snapshot_header :: (snapshot: *void, heap: u64, field: u32) -> u64 #foreign sdk "binding_rpmalloc_facade_snapshot_header";
     snapshot_counters :: (snapshot: *void, heap: u64, family: u32) -> *s32 #foreign sdk "binding_rpmalloc_facade_snapshot_counters";
-    snapshot_global :: (snapshot: *void) -> *SDK.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_facade_snapshot_global";
+    snapshot_global :: (snapshot: *void) -> *Rpmalloc_Sdk.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_facade_snapshot_global";
 } else #if !RAW && STATISTICS && GLOBAL_CACHE && THREAD_CACHE && ASSERTS && !VALIDATE_ARGS && !ADAPTIVE {
     scope_enter :: (domain: *void, scope: *void) #foreign sdk "binding_rpmalloc_no_validate_args_facade_scope_enter";
     scope_leave :: (scope: *void) #foreign sdk "binding_rpmalloc_no_validate_args_facade_scope_leave";
@@ -77,7 +77,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_no_validate_args_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_no_validate_args_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_no_validate_args_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_no_validate_args_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_no_validate_args_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_validate_args_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_validate_args_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_validate_args_facade_layout_width";
@@ -96,7 +96,7 @@
     snapshot_count :: (snapshot: *void) -> u64 #foreign sdk "binding_rpmalloc_no_validate_args_facade_snapshot_count";
     snapshot_header :: (snapshot: *void, heap: u64, field: u32) -> u64 #foreign sdk "binding_rpmalloc_no_validate_args_facade_snapshot_header";
     snapshot_counters :: (snapshot: *void, heap: u64, family: u32) -> *s32 #foreign sdk "binding_rpmalloc_no_validate_args_facade_snapshot_counters";
-    snapshot_global :: (snapshot: *void) -> *SDK.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_no_validate_args_facade_snapshot_global";
+    snapshot_global :: (snapshot: *void) -> *Rpmalloc_Sdk.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_no_validate_args_facade_snapshot_global";
 } else #if !RAW && STATISTICS && GLOBAL_CACHE && THREAD_CACHE && !ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     scope_enter :: (domain: *void, scope: *void) #foreign sdk "binding_rpmalloc_no_asserts_facade_scope_enter";
     scope_leave :: (scope: *void) #foreign sdk "binding_rpmalloc_no_asserts_facade_scope_leave";
@@ -125,7 +125,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_no_asserts_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_no_asserts_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_no_asserts_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_no_asserts_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_no_asserts_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_asserts_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_asserts_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_asserts_facade_layout_width";
@@ -144,7 +144,7 @@
     snapshot_count :: (snapshot: *void) -> u64 #foreign sdk "binding_rpmalloc_no_asserts_facade_snapshot_count";
     snapshot_header :: (snapshot: *void, heap: u64, field: u32) -> u64 #foreign sdk "binding_rpmalloc_no_asserts_facade_snapshot_header";
     snapshot_counters :: (snapshot: *void, heap: u64, family: u32) -> *s32 #foreign sdk "binding_rpmalloc_no_asserts_facade_snapshot_counters";
-    snapshot_global :: (snapshot: *void) -> *SDK.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_no_asserts_facade_snapshot_global";
+    snapshot_global :: (snapshot: *void) -> *Rpmalloc_Sdk.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_no_asserts_facade_snapshot_global";
 } else #if !RAW && STATISTICS && GLOBAL_CACHE && THREAD_CACHE && !ASSERTS && !VALIDATE_ARGS && !ADAPTIVE {
     scope_enter :: (domain: *void, scope: *void) #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_scope_enter";
     scope_leave :: (scope: *void) #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_scope_leave";
@@ -173,7 +173,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_layout_width";
@@ -192,7 +192,7 @@
     snapshot_count :: (snapshot: *void) -> u64 #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_snapshot_count";
     snapshot_header :: (snapshot: *void, heap: u64, field: u32) -> u64 #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_snapshot_header";
     snapshot_counters :: (snapshot: *void, heap: u64, family: u32) -> *s32 #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_snapshot_counters";
-    snapshot_global :: (snapshot: *void) -> *SDK.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_snapshot_global";
+    snapshot_global :: (snapshot: *void) -> *Rpmalloc_Sdk.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_no_asserts_no_validate_args_facade_snapshot_global";
 } else #if !RAW && STATISTICS && !GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     scope_enter :: (domain: *void, scope: *void) #foreign sdk "binding_rpmalloc_no_global_cache_facade_scope_enter";
     scope_leave :: (scope: *void) #foreign sdk "binding_rpmalloc_no_global_cache_facade_scope_leave";
@@ -221,7 +221,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_no_global_cache_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_no_global_cache_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_no_global_cache_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_no_global_cache_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_no_global_cache_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_global_cache_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_global_cache_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_global_cache_facade_layout_width";
@@ -240,7 +240,7 @@
     snapshot_count :: (snapshot: *void) -> u64 #foreign sdk "binding_rpmalloc_no_global_cache_facade_snapshot_count";
     snapshot_header :: (snapshot: *void, heap: u64, field: u32) -> u64 #foreign sdk "binding_rpmalloc_no_global_cache_facade_snapshot_header";
     snapshot_counters :: (snapshot: *void, heap: u64, family: u32) -> *s32 #foreign sdk "binding_rpmalloc_no_global_cache_facade_snapshot_counters";
-    snapshot_global :: (snapshot: *void) -> *SDK.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_no_global_cache_facade_snapshot_global";
+    snapshot_global :: (snapshot: *void) -> *Rpmalloc_Sdk.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_no_global_cache_facade_snapshot_global";
 } else #if !RAW && STATISTICS && !GLOBAL_CACHE && !THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     scope_enter :: (domain: *void, scope: *void) #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_scope_enter";
     scope_leave :: (scope: *void) #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_scope_leave";
@@ -269,7 +269,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_layout_width";
@@ -288,7 +288,7 @@
     snapshot_count :: (snapshot: *void) -> u64 #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_snapshot_count";
     snapshot_header :: (snapshot: *void, heap: u64, field: u32) -> u64 #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_snapshot_header";
     snapshot_counters :: (snapshot: *void, heap: u64, family: u32) -> *s32 #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_snapshot_counters";
-    snapshot_global :: (snapshot: *void) -> *SDK.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_snapshot_global";
+    snapshot_global :: (snapshot: *void) -> *Rpmalloc_Sdk.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_no_global_cache_no_thread_cache_facade_snapshot_global";
 } else #if !RAW && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && ADAPTIVE {
     scope_enter :: (domain: *void, scope: *void) #foreign sdk "binding_rpmalloc_nostats_adaptive_facade_scope_enter";
     scope_leave :: (scope: *void) #foreign sdk "binding_rpmalloc_nostats_adaptive_facade_scope_leave";
@@ -317,7 +317,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_nostats_adaptive_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_nostats_adaptive_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_nostats_adaptive_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_nostats_adaptive_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_nostats_adaptive_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_nostats_adaptive_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_nostats_adaptive_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_nostats_adaptive_facade_layout_width";
@@ -359,7 +359,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_nostats_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_nostats_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_nostats_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_nostats_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_nostats_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_nostats_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_nostats_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_nostats_facade_layout_width";
@@ -401,7 +401,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_nostats_no_global_cache_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_nostats_no_global_cache_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_nostats_no_global_cache_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_nostats_no_global_cache_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_nostats_no_global_cache_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_nostats_no_global_cache_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_nostats_no_global_cache_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_nostats_no_global_cache_facade_layout_width";
@@ -443,7 +443,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_nostats_no_global_cache_no_thread_cache_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_nostats_no_global_cache_no_thread_cache_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_nostats_no_global_cache_no_thread_cache_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_nostats_no_global_cache_no_thread_cache_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_nostats_no_global_cache_no_thread_cache_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_nostats_no_global_cache_no_thread_cache_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_nostats_no_global_cache_no_thread_cache_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_nostats_no_global_cache_no_thread_cache_facade_layout_width";
@@ -485,7 +485,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_raw_base_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_raw_base_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_raw_base_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_facade_layout_width";
@@ -504,7 +504,7 @@
     snapshot_count :: (snapshot: *void) -> u64 #foreign sdk "binding_rpmalloc_raw_base_facade_snapshot_count";
     snapshot_header :: (snapshot: *void, heap: u64, field: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_facade_snapshot_header";
     snapshot_counters :: (snapshot: *void, heap: u64, family: u32) -> *s32 #foreign sdk "binding_rpmalloc_raw_base_facade_snapshot_counters";
-    snapshot_global :: (snapshot: *void) -> *SDK.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_raw_base_facade_snapshot_global";
+    snapshot_global :: (snapshot: *void) -> *Rpmalloc_Sdk.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_raw_base_facade_snapshot_global";
 } else #if RAW && !PUBLIC_HEAPS && STATISTICS && !GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     scope_enter :: (domain: *void, scope: *void) #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_scope_enter";
     scope_leave :: (scope: *void) #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_scope_leave";
@@ -533,7 +533,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_layout_width";
@@ -552,7 +552,7 @@
     snapshot_count :: (snapshot: *void) -> u64 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_snapshot_count";
     snapshot_header :: (snapshot: *void, heap: u64, field: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_snapshot_header";
     snapshot_counters :: (snapshot: *void, heap: u64, family: u32) -> *s32 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_snapshot_counters";
-    snapshot_global :: (snapshot: *void) -> *SDK.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_snapshot_global";
+    snapshot_global :: (snapshot: *void) -> *Rpmalloc_Sdk.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_facade_snapshot_global";
 } else #if RAW && !PUBLIC_HEAPS && STATISTICS && !GLOBAL_CACHE && !THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     scope_enter :: (domain: *void, scope: *void) #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_scope_enter";
     scope_leave :: (scope: *void) #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_scope_leave";
@@ -581,7 +581,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_layout_width";
@@ -600,7 +600,7 @@
     snapshot_count :: (snapshot: *void) -> u64 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_snapshot_count";
     snapshot_header :: (snapshot: *void, heap: u64, field: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_snapshot_header";
     snapshot_counters :: (snapshot: *void, heap: u64, family: u32) -> *s32 #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_snapshot_counters";
-    snapshot_global :: (snapshot: *void) -> *SDK.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_snapshot_global";
+    snapshot_global :: (snapshot: *void) -> *Rpmalloc_Sdk.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_raw_base_no_global_cache_no_thread_cache_facade_snapshot_global";
 } else #if RAW && !PUBLIC_HEAPS && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && ADAPTIVE {
     scope_enter :: (domain: *void, scope: *void) #foreign sdk "binding_rpmalloc_raw_base_nostats_adaptive_facade_scope_enter";
     scope_leave :: (scope: *void) #foreign sdk "binding_rpmalloc_raw_base_nostats_adaptive_facade_scope_leave";
@@ -629,7 +629,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_raw_base_nostats_adaptive_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_raw_base_nostats_adaptive_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_raw_base_nostats_adaptive_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_nostats_adaptive_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_nostats_adaptive_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_nostats_adaptive_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_nostats_adaptive_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_nostats_adaptive_facade_layout_width";
@@ -671,7 +671,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_raw_base_nostats_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_raw_base_nostats_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_raw_base_nostats_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_nostats_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_nostats_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_nostats_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_nostats_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_nostats_facade_layout_width";
@@ -713,7 +713,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_facade_layout_width";
@@ -755,7 +755,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_no_thread_cache_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_no_thread_cache_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_no_thread_cache_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_no_thread_cache_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_no_thread_cache_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_no_thread_cache_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_no_thread_cache_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_base_nostats_no_global_cache_no_thread_cache_facade_layout_width";
@@ -797,7 +797,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_raw_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_raw_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_raw_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_facade_layout_width";
@@ -816,7 +816,7 @@
     snapshot_count :: (snapshot: *void) -> u64 #foreign sdk "binding_rpmalloc_raw_facade_snapshot_count";
     snapshot_header :: (snapshot: *void, heap: u64, field: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_facade_snapshot_header";
     snapshot_counters :: (snapshot: *void, heap: u64, family: u32) -> *s32 #foreign sdk "binding_rpmalloc_raw_facade_snapshot_counters";
-    snapshot_global :: (snapshot: *void) -> *SDK.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_raw_facade_snapshot_global";
+    snapshot_global :: (snapshot: *void) -> *Rpmalloc_Sdk.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_raw_facade_snapshot_global";
 } else #if RAW && PUBLIC_HEAPS && STATISTICS && !GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     scope_enter :: (domain: *void, scope: *void) #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_scope_enter";
     scope_leave :: (scope: *void) #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_scope_leave";
@@ -845,7 +845,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_layout_width";
@@ -864,7 +864,7 @@
     snapshot_count :: (snapshot: *void) -> u64 #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_snapshot_count";
     snapshot_header :: (snapshot: *void, heap: u64, field: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_snapshot_header";
     snapshot_counters :: (snapshot: *void, heap: u64, family: u32) -> *s32 #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_snapshot_counters";
-    snapshot_global :: (snapshot: *void) -> *SDK.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_snapshot_global";
+    snapshot_global :: (snapshot: *void) -> *Rpmalloc_Sdk.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_raw_no_global_cache_facade_snapshot_global";
 } else #if RAW && PUBLIC_HEAPS && STATISTICS && !GLOBAL_CACHE && !THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     scope_enter :: (domain: *void, scope: *void) #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_scope_enter";
     scope_leave :: (scope: *void) #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_scope_leave";
@@ -893,7 +893,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_layout_width";
@@ -912,7 +912,7 @@
     snapshot_count :: (snapshot: *void) -> u64 #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_snapshot_count";
     snapshot_header :: (snapshot: *void, heap: u64, field: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_snapshot_header";
     snapshot_counters :: (snapshot: *void, heap: u64, family: u32) -> *s32 #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_snapshot_counters";
-    snapshot_global :: (snapshot: *void) -> *SDK.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_snapshot_global";
+    snapshot_global :: (snapshot: *void) -> *Rpmalloc_Sdk.rpmalloc_global_statistics_t #foreign sdk "binding_rpmalloc_raw_no_global_cache_no_thread_cache_facade_snapshot_global";
 } else #if RAW && PUBLIC_HEAPS && !STATISTICS && GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     scope_enter :: (domain: *void, scope: *void) #foreign sdk "binding_rpmalloc_raw_nostats_facade_scope_enter";
     scope_leave :: (scope: *void) #foreign sdk "binding_rpmalloc_raw_nostats_facade_scope_leave";
@@ -941,7 +941,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_raw_nostats_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_raw_nostats_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_raw_nostats_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_nostats_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_nostats_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_nostats_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_nostats_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_nostats_facade_layout_width";
@@ -983,7 +983,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_facade_layout_width";
@@ -1025,7 +1025,7 @@
     require_quiescent :: () #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_no_thread_cache_facade_require_quiescent";
     valid_request :: (size: u64, alignment: u64) -> s32 #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_no_thread_cache_facade_valid_request";
     free_any :: (memory: *void) #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_no_thread_cache_facade_free_any";
-    native_heap :: (heap: *void) -> *SDK.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_no_thread_cache_facade_native_heap";
+    native_heap :: (heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_no_thread_cache_facade_native_heap";
     layout_size :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_no_thread_cache_facade_layout_size";
     layout_offset :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_no_thread_cache_facade_layout_offset";
     layout_width :: (index: u32) -> u64 #foreign sdk "binding_rpmalloc_raw_nostats_no_global_cache_no_thread_cache_facade_layout_width";
@@ -1044,7 +1044,7 @@
 }
 
 #scope_file
-SDK :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = STATISTICS, RAW = RAW, PUBLIC_HEAPS = PUBLIC_HEAPS, GLOBAL_CACHE = GLOBAL_CACHE, THREAD_CACHE = THREAD_CACHE, ASSERTS = ASSERTS, VALIDATE_ARGS = VALIDATE_ARGS, ADAPTIVE = ADAPTIVE);
+Rpmalloc_Sdk :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = STATISTICS, RAW = RAW, PUBLIC_HEAPS = PUBLIC_HEAPS, GLOBAL_CACHE = GLOBAL_CACHE, THREAD_CACHE = THREAD_CACHE, ASSERTS = ASSERTS, VALIDATE_ARGS = VALIDATE_ARGS, ADAPTIVE = ADAPTIVE);
 
 #if !RAW && STATISTICS && GLOBAL_CACHE && THREAD_CACHE && ASSERTS && VALIDATE_ARGS && !ADAPTIVE {
     sdk :: #library,system "binding_rpmalloc_sdk";

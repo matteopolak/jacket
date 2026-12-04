@@ -143,10 +143,10 @@
 
 #scope_file
 #if OS == .WINDOWS {
-    W :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api";
 
-    HKEY :: W.HKEY;
-    DWORD :: W.DWORD;
-    FILETIME :: W.FILETIME;
+    HKEY :: Windows_Api.HKEY;
+    DWORD :: Windows_Api.DWORD;
+    FILETIME :: Windows_Api.FILETIME;
     advapi :: #system_library "advapi32"; @native(external)
 }

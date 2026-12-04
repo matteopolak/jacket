@@ -17,29 +17,29 @@ init :: (using m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
 // Releases the resources of a mutex. It must be unlocked.
 // Sources: [@code-22, queue.jai:19], [@code-278, projects/jai/performance-aware/main.jai:78], [@code-158, examples/service_worker_test.jai:125]
 destroy :: (using m: *Mutex) {
-    W.DeleteCriticalSection(*csection);
+    Windows_Api.DeleteCriticalSection(*csection);
 }
 
 // Takes the mutex, waiting until no other thread holds it. Pair every `lock` with an `unlock`.
 // Sources: [@code-342, module.jai:287], [@code-216, code_search.jai:38], [@code-149, module.jai:74]
 lock :: (using m: *Mutex) {
-    W.EnterCriticalSection(*csection);
+    Windows_Api.EnterCriticalSection(*csection);
 } @Locks
 
 // Gives the mutex back. Call it from the thread that locked it.
 // Sources: [@code-342, module.jai:288], [@code-216, code_search.jai:40], [@code-149, module.jai:75]
 unlock :: (using m: *Mutex) {
-    W.LeaveCriticalSection(*csection);
+    Windows_Api.LeaveCriticalSection(*csection);
 } @Unlocks
 
 // Locks the raw operating-system critical section behind a `Mutex`. Prefer `lock`.
 csection_lock :: (csection: *Per_OS_Critical_Section_Type) #expand {
-    W.EnterCriticalSection(csection);
+    Windows_Api.EnterCriticalSection(csection);
 }
 
 // Unlocks a critical section locked with `csection_lock`.
 csection_unlock :: (csection: *Per_OS_Critical_Section_Type) #expand {
-    W.LeaveCriticalSection(csection);
+    Windows_Api.LeaveCriticalSection(csection);
 }
 
 // Sets up a condition variable.
@@ -47,7 +47,7 @@ csection_unlock :: (csection: *Per_OS_Critical_Section_Type) #expand {
 // - desired_name: a label for the condition variable. Only kept in builds with `DEBUG` set.
 // Sources: [@code-265, 2017/14.jai:17], [@code-342, module.jai:72], [@code-216, code_search.jai:461]
 init :: (using cv: *Condition_Variable, desired_name := "") {
-    W.InitializeConditionVariable(*condition_variable);
+    Windows_Api.InitializeConditionVariable(*condition_variable);
 
     #if THREAD_DEBUG {
         initialized = true;
@@ -68,18 +68,18 @@ destroy :: (using cv: *Condition_Variable) {
 cvariable_wait :: (condition_variable: *Per_OS_Condition_Variable_Type, csection: *Per_OS_Critical_Section_Type, wait_time_ms: s32 = -1) {
     timeout := cast,no_check(u32) wait_time_ms;
     if wait_time_ms < 0 timeout = 0xffffffff;
-    ok := W.SleepConditionVariableCS(condition_variable, csection, timeout);
-    windows_thread_check(ok != 0 || W.GetLastError() == WIN32_WAIT_TIMED_OUT, "condition variable wait failed");
+    ok := Windows_Api.SleepConditionVariableCS(condition_variable, csection, timeout);
+    windows_thread_check(ok != 0 || Windows_Api.GetLastError() == WIN32_WAIT_TIMED_OUT, "condition variable wait failed");
 }
 
 // Wakes one waiter on a raw operating-system condition variable. Prefer `wake`.
 cvariable_wake :: (condition_variable: *Per_OS_Condition_Variable_Type) {
-    W.WakeConditionVariable(condition_variable);
+    Windows_Api.WakeConditionVariable(condition_variable);
 }
 
 // Wakes every waiter on a raw operating-system condition variable. Prefer `wake_all`.
 cvariable_wake_all :: (condition_variable: *Per_OS_Condition_Variable_Type) {
-    W.WakeAllConditionVariable(condition_variable);
+    Windows_Api.WakeAllConditionVariable(condition_variable);
 }
 
 // Waits on `c` until another thread calls `wake` or `wake_all`. It can return without either, so check the condition again afterwards.
@@ -108,14 +108,14 @@ wake_all :: (c: *Condition_Variable) {
 // Sources: [@code-265, 2017/14.jai:17], [@code-342, module.jai:72], [@code-216, code_search.jai:461]
 init :: (s: *Semaphore, initial_value: s32 = 0) {
     if !windows_thread_check(initial_value >= 0, "semaphore count must be nonnegative") return;
-    s.event = W.CreateSemaphoreW(null, initial_value, 0x7fffffff, null);
+    s.event = Windows_Api.CreateSemaphoreW(null, initial_value, 0x7fffffff, null);
     windows_thread_check(s.event != null, "semaphore initialization failed");
 }
 
 // Releases the resources of a semaphore.
 // Sources: [@code-22, queue.jai:19], [@code-278, projects/jai/performance-aware/main.jai:78], [@code-158, examples/service_worker_test.jai:125]
 destroy :: (s: *Semaphore) {
-    closed := W.CloseHandle(s.event);
+    closed := Windows_Api.CloseHandle(s.event);
     if !windows_thread_check(closed != 0, "semaphore destruction failed") return;
     s.event = null;
 }
@@ -123,7 +123,7 @@ destroy :: (s: *Semaphore) {
 // Adds one count to the semaphore, waking a thread blocked in `wait_for`.
 // Sources: [@code-22, platforms/linux.jai:364], [@code-224, module.jai:231], [@code-406, voronoi.jai:377]
 signal :: (s: *Semaphore) {
-    released := W.ReleaseSemaphore(s.event, 1, null);
+    released := Windows_Api.ReleaseSemaphore(s.event, 1, null);
     windows_thread_check(released != 0, "semaphore signal failed");
 }
 
@@ -136,7 +136,7 @@ wait_for :: (s: *Semaphore, milliseconds: s32 = -1) -> Wait_For_Result {
     timeout := cast,no_check(u32) milliseconds;
     if milliseconds < 0 timeout = 0xffffffff;
 
-    status := W.WaitForSingleObject(s.event, timeout);
+    status := Windows_Api.WaitForSingleObject(s.event, timeout);
     if status == 0 return .SUCCESS;
     if status == WAIT_RESULT_TIMEOUT return .TIMEOUT;
 
@@ -151,11 +151,11 @@ windows_thread_check :: (ok: bool, message: string, loc := #caller_location) -> 
     return ok;
 }
 
-#assert size_of(W.CRITICAL_SECTION) == 40;
-#assert size_of(W.CONDITION_VARIABLE) == 8;
+#assert size_of(Windows_Api.CRITICAL_SECTION) == 40;
+#assert size_of(Windows_Api.CONDITION_VARIABLE) == 8;
 
-create_windows_thread :: (state: *Thread_State) -> W.HANDLE {
-    return cast(W.HANDLE) begin_thread(null, 0, cast(*void) windows_thread_entry, state, 4, *state.thread.windows_thread_id);
+create_windows_thread :: (state: *Thread_State) -> Windows_Api.HANDLE {
+    return cast(Windows_Api.HANDLE) begin_thread(null, 0, cast(*void) windows_thread_entry, state, 4, *state.thread.windows_thread_id);
 }
 
 monotonic_milliseconds :: () -> s64, bool #no_context {
@@ -195,5 +195,5 @@ kernel32 :: #system_library "kernel32"; @native(external)
 libc :: #system_library "libc"; @native(external)
 begin_thread :: (security: *void, stack_size: u32, entry: *void, argument: *void, flags: u32, id: *s32) -> u64 #foreign libc "_beginthreadex";
 GetTickCount64 :: () -> u64 #foreign kernel32;
-InitializeCriticalSectionEx :: (section: *W.CRITICAL_SECTION, spin_count: u32, flags: u32) -> s32 #foreign kernel32;
-SetThreadDescription :: (thread: W.HANDLE, description: *u16) -> s32 #foreign kernel32;
+InitializeCriticalSectionEx :: (section: *Windows_Api.CRITICAL_SECTION, spin_count: u32, flags: u32) -> s32 #foreign kernel32;
+SetThreadDescription :: (thread: Windows_Api.HANDLE, description: *u16) -> s32 #foreign kernel32;

@@ -3,9 +3,9 @@
 #import "Basic";
 Raw :: #import "rpmalloc"(USE_RAW = true);
 Small :: #import "rpmalloc"(USE_RAW = true, ENABLE_STATISTICS = false);
-RawBaseBridge :: #import "internal/bindings/rpmalloc-heaps"(RAW = true, PUBLIC_HEAPS = false, GLOBAL_CACHE = true, THREAD_CACHE = true);
-RawBaseNoStatsBridge :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = false, RAW = true, PUBLIC_HEAPS = false, GLOBAL_CACHE = true, THREAD_CACHE = true);
-Native :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = true, RAW = true, PUBLIC_HEAPS = false, GLOBAL_CACHE = true, THREAD_CACHE = true, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = false);
+Rpmalloc_Heaps_Raw_Base :: #import "internal/bindings/rpmalloc-heaps"(RAW = true, PUBLIC_HEAPS = false, GLOBAL_CACHE = true, THREAD_CACHE = true);
+Rpmalloc_Heaps_Raw_Base_No_Statistics :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = false, RAW = true, PUBLIC_HEAPS = false, GLOBAL_CACHE = true, THREAD_CACHE = true);
+Rpmalloc_Sdk :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = true, RAW = true, PUBLIC_HEAPS = false, GLOBAL_CACHE = true, THREAD_CACHE = true, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = false);
 Domain :: #import "internal/bindings/rpmalloc-domain"(Owner = Raw.rpmalloc_config_t, STATISTICS = true, RAW = true, PUBLIC_HEAPS = false, GLOBAL_CACHE = true, THREAD_CACHE = true, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = false);
 
 #load "generated/rpmalloc-raw-base-heap-facade-layout.jai";
@@ -26,11 +26,11 @@ main :: () {
     domain_scope: Domain.Scope;
 
     Domain.enter(*domain_scope);
-    native := RawBaseBridge.native_heap(handle);
+    native := Rpmalloc_Heaps_Raw_Base.native_heap(handle);
 
     Domain.leave(*domain_scope);
 
-    #assert type_of(native) == *Native.rpmalloc_heap_t;
+    #assert type_of(native) == *Rpmalloc_Sdk.rpmalloc_heap_t;
     assert(cast(*void) native != handle);
     memory := Raw.rpmalloc_allocator_proc(.ALLOCATE, 301, 0, null, handle);
 

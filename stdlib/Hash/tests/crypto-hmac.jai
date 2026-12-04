@@ -1,5 +1,5 @@
 #import "Basic";
-H :: #import "internal/crypto/hmac";
+Hmac :: #import "internal/crypto/hmac";
 
 hex :: (bytes: [] u8) -> string {
     digits := "0123456789abcdef";
@@ -20,7 +20,7 @@ repeat :: (byte: u8, count: int) -> string {
 }
 
 check_hmac :: (key: string, message: string, expected: string) {
-    mac := H.hmac_sha256(key, message);
+    mac := Hmac.hmac_sha256(key, message);
     got := hex(mac);
     if got != expected print("hmac mismatch: % vs %\n", got, expected);
     assert(got == expected);
@@ -41,12 +41,12 @@ main :: () {
     check_hmac(repeat(0xaa, 131), "This is a test using a larger than block-size key and a larger than block-size data. The key needs to be hashed before being used by the HMAC algorithm.", "9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2");
 
     // RFC 7914 section 11, first 32 bytes of the 64-byte output
-    dk := H.pbkdf2_hmac_sha256("passwd", "salt", 1);
+    dk := Hmac.pbkdf2_hmac_sha256("passwd", "salt", 1);
 
     assert(hex(dk) == "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc");
 
     // 4096 rounds (widely published vector)
-    dk = H.pbkdf2_hmac_sha256("password", "salt", 4096);
+    dk = Hmac.pbkdf2_hmac_sha256("password", "salt", 4096);
     assert(hex(dk) == "c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a");
 
     print("ok\n");

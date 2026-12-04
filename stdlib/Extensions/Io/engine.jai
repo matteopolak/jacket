@@ -63,7 +63,7 @@ Op_State :: enum u8 {
 // The Win32 OVERLAPPED structure. It is the first member of `Op`, so the address the completion
 // port hands back is the address of the operation. Other systems never use it.
 #if OS == .WINDOWS {
-    Overlapped :: Win32.OVERLAPPED;
+    Overlapped :: Windows_Api.OVERLAPPED;
 } else {
     Overlapped :: struct {}
 }

@@ -35,7 +35,7 @@ maybe_add_to_bitfield :: (using status: *Bitfield_Status, decl: *Declaration) ->
     first := bitfield == null;
     if first {
         session := context._bindings_generator_session;
-        if session bitfield = GM_Sessions.new_owned(session, Bitfield);
+        if session bitfield = Generator_Session.new_owned(session, Bitfield);
         else bitfield = New(Bitfield);
 
         bitfield.kind = .BITFIELD;
@@ -51,7 +51,7 @@ maybe_add_to_bitfield :: (using status: *Bitfield_Status, decl: *Declaration) ->
     }
 
     session := context._bindings_generator_session;
-    if session GM_Sessions.append_owned(session, *bitfield.members, decl);
+    if session Generator_Session.append_owned(session, *bitfield.members, decl);
     else array_add(*bitfield.members, decl);
     if first return cast(*Declaration) bitfield;
 

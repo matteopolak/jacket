@@ -12,7 +12,7 @@
 // assert(!is_valid(file)); // a zero File is closed
 // ```
 File :: struct {
-    handle: *P.FILE;
+    handle: *Posix_Api.FILE;
 }
 
 // Opens the file `name` and returns it with `true`, or a closed file and `false` when that fails.
@@ -71,12 +71,12 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
     cmode := to_c_string(mode);
 
     defer free(cmode);
-    handle := P.fopen(cname, cmode);
+    handle := Posix_Api.fopen(cname, cmode);
     if !handle && for_writing && keep_existing_content {
         // The file does not exist yet: update mode cannot create it, so create it empty.
         create_mode := to_c_string("w+b");
         defer free(create_mode);
-        handle = P.fopen(cname, create_mode);
+        handle = Posix_Api.fopen(cname, create_mode);
     }
 
     if !handle && log_errors context.logger("file_open failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
@@ -103,7 +103,7 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
 // ```
 file_close :: (file: *File) {
     if file.handle {
-        result := P.fclose(file.handle);
+        result := Posix_Api.fclose(file.handle);
         if result != 0 context.logger("file_close failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
     }
 
@@ -149,8 +149,8 @@ is_valid :: (file: File) -> bool {
 // ```
 file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, total_read: s64) {
     if bytes_to_read <= 0 || !vdata || !f.handle return false, 0;
-    count := P.fread(vdata, 1, cast(P.size_t) bytes_to_read, f.handle);
-    return P.ferror(f.handle) == 0, cast(s64) count;
+    count := Posix_Api.fread(vdata, 1, cast(Posix_Api.size_t) bytes_to_read, f.handle);
+    return Posix_Api.ferror(f.handle) == 0, cast(s64) count;
 }
 
 // The position of the next read or write, in bytes from the start of the file, and whether it could be read.
@@ -174,7 +174,7 @@ file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, tota
 // ```
 file_current_position :: (f: File) -> s64, bool {
     if !f.handle return 0, false;
-    position := P.ftello(f.handle);
+    position := Posix_Api.ftello(f.handle);
     return position, position >= 0;
 }
 
@@ -198,7 +198,7 @@ file_current_position :: (f: File) -> s64, bool {
 // free(rest);
 // ```
 file_set_position :: (f: File, pos: s64) -> bool {
-    return f.handle != null && pos >= 0 && P.fseeko(f.handle, pos, P.SEEK_SET) == 0;
+    return f.handle != null && pos >= 0 && Posix_Api.fseeko(f.handle, pos, Posix_Api.SEEK_SET) == 0;
 }
 
 // Moves by `pos` bytes relative to `.START`, `.CURRENT` or `.END` of the file. A negative `pos` goes backwards. Returns
@@ -231,12 +231,12 @@ file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool) {
     if !file.handle return false;
 
     origin: s32;
-    if type == .START origin = P.SEEK_SET;
-    else if type == .CURRENT origin = P.SEEK_CUR;
-    else if type == .END origin = P.SEEK_END;
+    if type == .START origin = Posix_Api.SEEK_SET;
+    else if type == .CURRENT origin = Posix_Api.SEEK_CUR;
+    else if type == .END origin = Posix_Api.SEEK_END;
     else return false;
 
-    return P.fseeko(file.handle, pos, origin) == 0;
+    return Posix_Api.fseeko(file.handle, pos, origin) == 0;
 }
 
 // The size of the file in bytes and whether it could be read. The position is put back where it was.
@@ -259,7 +259,7 @@ file_seek :: (file: File, pos: s64, type: Seek_Type) -> (success: bool) {
 file_length :: (file: File) -> (length: s64, success: bool) {
     current, ok := file_current_position(file);
     if !ok return 0, false;
-    if P.fseeko(file.handle, 0, P.SEEK_END) != 0 return 0, false;
+    if Posix_Api.fseeko(file.handle, 0, Posix_Api.SEEK_END) != 0 return 0, false;
 
     length, end_ok := file_current_position(file);
     restored := file_set_position(file, current);
@@ -287,7 +287,7 @@ file_length :: (file: File) -> (length: s64, success: bool) {
 // free(text);
 // ```
 file_flush :: (file: File) -> bool {
-    return file.handle != null && P.fflush(file.handle) == 0;
+    return file.handle != null && Posix_Api.fflush(file.handle) == 0;
 }
 
 // Writes `length` bytes at `data` at the current position. Returns `false` for a closed file, a negative `length`, `null`
@@ -313,8 +313,8 @@ file_flush :: (file: File) -> bool {
 file_write :: (file: *File, data: *void, length: s64) -> bool {
     if !file.handle || length < 0 || (!data && length > 0) return false;
     if length == 0 return true;
-    count := P.fwrite(data, 1, cast(P.size_t) length, file.handle);
-    return count == cast(P.size_t) length && P.ferror(file.handle) == 0;
+    count := Posix_Api.fwrite(data, 1, cast(Posix_Api.size_t) length, file.handle);
+    return count == cast(Posix_Api.size_t) length && Posix_Api.ferror(file.handle) == 0;
 }
 
 // Renames the file or directory `name_old` to `name_new`. Returns `false` if that fails.
@@ -350,7 +350,7 @@ file_move :: (name_old: string, name_new: string) -> bool {
 
     defer free(new);
 
-    return P.rename(old, new) == 0;
+    return Posix_Api.rename(old, new) == 0;
 }
 
 // Deletes the file `filename`; `false` if it does not exist or is a directory (see `delete_directory`).
@@ -372,7 +372,7 @@ file_delete :: (filename: string) -> bool {
 
     name := to_c_string(filename);
     defer free(name);
-    return P.unlink(name) == 0;
+    return Posix_Api.unlink(name) == 0;
 }
 
 // Creates the hard link `linkpath` to the existing file `filepath`, so both names are one file. Note the order: the new
@@ -403,7 +403,7 @@ file_link :: (linkpath: string, filepath: string) -> bool {
 
     defer free(target);
 
-    return P.link(target, link) == 0;
+    return Posix_Api.link(target, link) == 0;
 }
 
 // Removes the directory `dirname` if it is empty. Returns `false` if it is missing, not empty, or not a directory.
@@ -426,7 +426,7 @@ delete_directory :: (dirname: string) -> bool {
 
     name := to_c_string(dirname);
     defer free(name);
-    return P.rmdir(name) == 0;
+    return Posix_Api.rmdir(name) == 0;
 }
 
 // Makes sure the directory `name` exists and returns whether it does afterwards: an existing directory is a success, a file
@@ -471,15 +471,15 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
     cname := to_c_string(name);
 
     defer free(cname);
-    if P.mkdir(cname, cast(P.mode_t) 511) == 0 return true;
+    if Posix_Api.mkdir(cname, cast(Posix_Api.mode_t) 511) == 0 return true;
 
     #if OS == .WASM {
-        directory := P.opendir(cname);
+        directory := Posix_Api.opendir(cname);
         if !directory return false;
-        return P.closedir(directory) == 0;
+        return Posix_Api.closedir(directory) == 0;
     } else {
-        stat: P.stat_t;
-        return P.stat(cname, *stat) == 0 && P.S_ISDIR(stat.st_mode);
+        stat: Posix_Api.stat_t;
+        return Posix_Api.stat(cname, *stat) == 0 && Posix_Api.S_ISDIR(stat.st_mode);
     }
 }
 
@@ -499,7 +499,7 @@ get_absolute_path :: inline (relative_path: string) -> string, success: bool {
     name := to_c_string(relative_path);
 
     defer free(name);
-    resolved := P.realpath(name, null);
+    resolved := Posix_Api.realpath(name, null);
     if !resolved return "", false;
 
     result := copy_string(to_string(resolved));
@@ -510,5 +510,5 @@ get_absolute_path :: inline (relative_path: string) -> string, success: bool {
 }
 
 #scope_file
-#if OS == .WASM P :: #import "internal/files/wasi-libc";
-else P :: #import "internal/bindings/posix-api";
+#if OS == .WASM Posix_Api :: #import "internal/files/wasi-libc";
+else Posix_Api :: #import "internal/bindings/posix-api";

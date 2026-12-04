@@ -3,7 +3,7 @@
 // sample counts, a window whose format is already set) run on every machine. Each case also
 // checks the order of driver calls, which proves which path it took.
 #import "Basic";
-F :: #import "internal/bindings/wgl-format";
+Wgl_Format :: #import "internal/bindings/wgl-format";
 
 Fake :: struct {
     log: string;
@@ -27,7 +27,7 @@ fake_get_format :: (data: *void, dc: *void) -> s32 {
     return fake.existing;
 }
 
-fake_describe :: (data: *void, dc: *void, format: s32) -> F.Descriptor, bool {
+fake_describe :: (data: *void, dc: *void, format: s32) -> Wgl_Format.Descriptor, bool {
     fake := cast(*Fake) data;
     note(fake, "describe");
     if !fake.complete return .{}, true;
@@ -81,8 +81,8 @@ fake_query :: (data: *void, dc: *void, format: s32, count: u32, names: *s32, val
     return true;
 }
 
-driver_for :: (fake: *Fake, extension: bool) -> F.Driver {
-    driver: F.Driver = .{
+driver_for :: (fake: *Fake, extension: bool) -> Wgl_Format.Driver {
+    driver: Wgl_Format.Driver = .{
         data = fake,
         get_format = fake_get_format,
         describe = fake_describe,
@@ -100,7 +100,7 @@ driver_for :: (fake: *Fake, extension: bool) -> F.Driver {
 
 dc: s64;
 
-expect :: (fake: Fake, selection: F.Selection, ok: bool, format: s32, samples: s32, log: string, what: string) {
+expect :: (fake: Fake, selection: Wgl_Format.Selection, ok: bool, format: s32, samples: s32, log: string, what: string) {
     if selection.ok != ok || selection.format != format && ok || selection.samples != samples || fake.log != log {
         print("FAIL %: ok=% format=% samples=% calls=[%]\n", what, selection.ok, selection.format, selection.samples, fake.log);
         print("  expected: ok=% format=% samples=% calls=[%]\n", ok, format, samples, log);
@@ -116,7 +116,7 @@ main :: () {
     // the format and never fall back to the legacy chooser.
     {
         fake: Fake = .{ max_samples = 4, chosen = 7, complete = false, usable = true };
-        selection := F.select_format(driver_for(*fake, true), handle, true, 4);
+        selection := Wgl_Format.select_format(driver_for(*fake, true), handle, true, 4);
         expect(fake, selection, true, 7, 4, "get choose:4 describe set samples? ", "incomplete descriptor from the extended chooser");
     }
 
@@ -124,60 +124,60 @@ main :: () {
     // halves, and the last attempt asks for no multisampling.
     {
         fake: Fake = .{ max_samples = 0, chosen = 3, complete = true, usable = true };
-        selection := F.select_format(driver_for(*fake, true), handle, true, 4);
+        selection := Wgl_Format.select_format(driver_for(*fake, true), handle, true, 4);
         expect(fake, selection, true, 3, 0, "get choose:4 choose:4r choose:2 choose:2r choose:1 choose:1r choose:0 describe set samples? ", "no sample count supported");
     }
 
     {
         fake: Fake = .{ max_samples = 2, chosen = 4, complete = true, usable = true };
-        selection := F.select_format(driver_for(*fake, true), handle, true, 4);
+        selection := Wgl_Format.select_format(driver_for(*fake, true), handle, true, 4);
         expect(fake, selection, true, 4, 2, "get choose:4 choose:4r choose:2 describe set samples? ", "steps down to a supported sample count");
     }
 
     {
         // Without WGL_ARB_multisample the request is not made, whatever was asked for.
         fake: Fake = .{ max_samples = 0, chosen = 6, complete = true, usable = true };
-        selection := F.select_format(driver_for(*fake, true), handle, false, 4);
+        selection := Wgl_Format.select_format(driver_for(*fake, true), handle, false, 4);
         expect(fake, selection, true, 6, 0, "get choose:0 describe set ", "multisample extension absent");
     }
 
     // (c) No pixel-format extension: only the legacy chooser runs, and its choice is checked.
     {
         fake: Fake = .{ legacy = 5, complete = true };
-        selection := F.select_format(driver_for(*fake, false), handle, false, 4);
+        selection := Wgl_Format.select_format(driver_for(*fake, false), handle, false, 4);
         expect(fake, selection, true, 5, 0, "get legacy describe set ", "legacy chooser");
     }
 
     {
         fake: Fake = .{ legacy = 5, complete = false };
-        selection := F.select_format(driver_for(*fake, false), handle, false, 4);
+        selection := Wgl_Format.select_format(driver_for(*fake, false), handle, false, 4);
         expect(fake, selection, false, 0, 0, "get legacy describe ", "legacy format with an incomplete descriptor");
     }
 
     {
         // When the extended chooser finds nothing at all, the legacy chooser takes over.
         fake: Fake = .{ max_samples = -1, legacy = 5, complete = true, usable = true };
-        selection := F.select_format(driver_for(*fake, true), handle, true, 0);
+        selection := Wgl_Format.select_format(driver_for(*fake, true), handle, true, 0);
         expect(fake, selection, true, 5, 0, "get choose:0 choose:0r legacy describe set samples? ", "extended chooser finds nothing");
     }
 
     // (d) A window that already has a format: the attribute query decides.
     {
         fake: Fake = .{ existing = 9, complete = true, usable = false };
-        selection := F.select_format(driver_for(*fake, true), handle, true, 4);
+        selection := Wgl_Format.select_format(driver_for(*fake, true), handle, true, 4);
         expect(fake, selection, false, 0, 0, "get describe usable? ", "existing format the query reports unusable");
     }
 
     {
         fake: Fake = .{ existing = 9, complete = false, usable = true, reported = 4 };
-        selection := F.select_format(driver_for(*fake, true), handle, true, 4);
+        selection := Wgl_Format.select_format(driver_for(*fake, true), handle, true, 4);
         expect(fake, selection, true, 9, 4, "get describe usable? samples? ", "existing format with an incomplete descriptor");
     }
 
     {
         // Without the extension the descriptor is all there is to go on.
         fake: Fake = .{ existing = 9, complete = false };
-        selection := F.select_format(driver_for(*fake, false), handle, false, 0);
+        selection := Wgl_Format.select_format(driver_for(*fake, false), handle, false, 0);
         expect(fake, selection, false, 0, 0, "get describe ", "existing format, no query, incomplete descriptor");
     }
 

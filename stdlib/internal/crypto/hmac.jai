@@ -1,5 +1,5 @@
 // HMAC-SHA-256 (RFC 2104) and PBKDF2 (RFC 8018) with a 32-byte derived key.
-S :: #import "internal/crypto/sha";
+Sha :: #import "internal/crypto/sha";
 
 hmac_sha256 :: (key: string, message: string) -> [32] u8 {
     inner, outer := pad_states(key);
@@ -49,7 +49,7 @@ pad_states :: (key: string) -> [8] u32, [8] u32 {
     block: [64] u8;
 
     if key.count > 64 {
-        digest := S.sha256(key);
+        digest := Sha.sha256(key);
         memcpy(block.data, digest.data, 32);
     } else if key.count > 0 {
         memcpy(block.data, key.data, key.count);
@@ -63,10 +63,10 @@ pad_states :: (key: string) -> [8] u32, [8] u32 {
         outer_block[index] = block[index] ^ 0x5c;
     }
 
-    return S.sha256_block_state(inner_block.data), S.sha256_block_state(outer_block.data);
+    return Sha.sha256_block_state(inner_block.data), Sha.sha256_block_state(outer_block.data);
 }
 
 finish :: (inner: [8] u32, outer: [8] u32, message: string) -> [32] u8 {
-    first := S.sha256_continue(inner, 64, message);
-    return S.sha256_continue(outer, 64, string.{ 32, first.data });
+    first := Sha.sha256_continue(inner, 64, message);
+    return Sha.sha256_continue(outer, 64, string.{ 32, first.data });
 }

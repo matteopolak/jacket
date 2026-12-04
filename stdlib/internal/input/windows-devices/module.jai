@@ -1,15 +1,15 @@
 Change_Proc :: #type (wide_path: *u16, connect: bool, is_xbox: bool);
 
-decode :: (kind: u64, payload: *W.DEV_BROADCAST_HDR, proc: Change_Proc) -> bool {
+decode :: (kind: u64, payload: *Windows_Api.DEV_BROADCAST_HDR, proc: Change_Proc) -> bool {
     if !proc || !payload return false;
-    if kind != W.DBT_DEVICEARRIVAL && kind != W.DBT_DEVICEREMOVECOMPLETE return false;
-    if payload.dbch_size < size_of(W.DEV_BROADCAST_HDR) + size_of(W.GUID) + 2 return false;
-    if payload.dbch_devicetype != W.DBT_DEVTYP_DEVICEINTERFACE return false;
+    if kind != Windows_Api.DBT_DEVICEARRIVAL && kind != Windows_Api.DBT_DEVICEREMOVECOMPLETE return false;
+    if payload.dbch_size < size_of(Windows_Api.DEV_BROADCAST_HDR) + size_of(Windows_Api.GUID) + 2 return false;
+    if payload.dbch_devicetype != Windows_Api.DBT_DEVTYP_DEVICEINTERFACE return false;
 
-    native := cast(*W.DEV_BROADCAST_DEVICEINTERFACE_W) payload;
-    xbox := same_guid(native.dbcc_classguid, W.XBOX_GUID);
+    native := cast(*Windows_Api.DEV_BROADCAST_DEVICEINTERFACE_W) payload;
+    xbox := same_guid(native.dbcc_classguid, Windows_Api.XBOX_GUID);
 
-    if !xbox && !same_guid(native.dbcc_classguid, W.GUID_DEVINTERFACE_HID) return false;
+    if !xbox && !same_guid(native.dbcc_classguid, Windows_Api.GUID_DEVINTERFACE_HID) return false;
 
     name := native.dbcc_name.data;
     offset := cast(*u8) name - cast(*u8) payload;
@@ -28,23 +28,23 @@ decode :: (kind: u64, payload: *W.DEV_BROADCAST_HDR, proc: Change_Proc) -> bool 
 
     // The native message owns this UTF-16 path until the synchronous callback
     // returns. Never keep its pointer in a module registry.
-    proc(name, kind == W.DBT_DEVICEARRIVAL, xbox);
+    proc(name, kind == Windows_Api.DBT_DEVICEARRIVAL, xbox);
 
     return true;
 }
 
-open :: (window: W.HWND) -> bool {
+open :: (window: Windows_Api.HWND) -> bool {
     registration: Registration;
     registration.window = window;
-    filter: W.DEV_BROADCAST_DEVICEINTERFACE_W;
-    filter.dbcc_size = size_of(W.DEV_BROADCAST_DEVICEINTERFACE_W);
-    filter.dbcc_devicetype = W.DBT_DEVTYP_DEVICEINTERFACE;
-    filter.dbcc_classguid = W.GUID_DEVINTERFACE_HID;
-    registration.hid = W.RegisterDeviceNotificationW(window, *filter, W.DEVICE_NOTIFY_WINDOW_HANDLE);
+    filter: Windows_Api.DEV_BROADCAST_DEVICEINTERFACE_W;
+    filter.dbcc_size = size_of(Windows_Api.DEV_BROADCAST_DEVICEINTERFACE_W);
+    filter.dbcc_devicetype = Windows_Api.DBT_DEVTYP_DEVICEINTERFACE;
+    filter.dbcc_classguid = Windows_Api.GUID_DEVINTERFACE_HID;
+    registration.hid = Windows_Api.RegisterDeviceNotificationW(window, *filter, Windows_Api.DEVICE_NOTIFY_WINDOW_HANDLE);
     if !registration.hid return false;
 
-    filter.dbcc_classguid = W.XBOX_GUID;
-    registration.xbox = W.RegisterDeviceNotificationW(window, *filter, W.DEVICE_NOTIFY_WINDOW_HANDLE);
+    filter.dbcc_classguid = Windows_Api.XBOX_GUID;
+    registration.xbox = Windows_Api.RegisterDeviceNotificationW(window, *filter, Windows_Api.DEVICE_NOTIFY_WINDOW_HANDLE);
     if !registration.xbox {
         Basic.assert(unregister(registration.hid) != 0, "native HID registration rollback failed");
         return false;
@@ -57,7 +57,7 @@ open :: (window: W.HWND) -> bool {
     return true;
 }
 
-close :: (window: W.HWND) {
+close :: (window: Windows_Api.HWND) {
     for entry, index: registrations if entry.window == window {
         Basic.assert(unregister(entry.hid) != 0, "native HID notification unregistration failed");
         Basic.assert(unregister(entry.xbox) != 0, "native Xbox notification unregistration failed");
@@ -67,20 +67,20 @@ close :: (window: W.HWND) {
 }
 
 #scope_module
-W :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api";
 Basic :: #import "Basic";
 
 Registration :: struct {
-    window: W.HWND;
-    hid, xbox: W.HDEVNOTIFY;
+    window: Windows_Api.HWND;
+    hid, xbox: Windows_Api.HDEVNOTIFY;
 }
 
 registrations: [..] Registration;
 
 user32 :: #library,system "user32"; @native(external)
-unregister :: (handle: W.HDEVNOTIFY) -> W.BOOL #foreign user32 "UnregisterDeviceNotification";
+unregister :: (handle: Windows_Api.HDEVNOTIFY) -> Windows_Api.BOOL #foreign user32 "UnregisterDeviceNotification";
 
-same_guid :: (a: W.GUID, b: W.GUID) -> bool {
+same_guid :: (a: Windows_Api.GUID, b: Windows_Api.GUID) -> bool {
     if a.Data1 != b.Data1 || a.Data2 != b.Data2 || a.Data3 != b.Data3 return false;
     for byte, index: a.Data4 if byte != b.Data4[index] return false;
     return true;

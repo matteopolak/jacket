@@ -59,12 +59,12 @@ Flat_Pool :: struct {
     init :: (using pool: *Flat_Pool, reserve := DEFAULT_VIRTUAL_MEMORY_RESERVE) {
         assert(memory_base == null, "flat pool must be finalized before initialization");
         assert(reserve > 0, "flat-pool reservation must be positive");
-        page := Native.page_size();
+        page := Virtual_Memory.page_size();
 
         assert(page > 0, "OS page-size query failed");
         assert(reserve <= 0x7fffffffffffffff - (page - 1), "flat-pool reservation rounding overflow");
         extent := ((reserve + page - 1) / page) * page;
-        memory := Native.reserve(cast(u64) extent);
+        memory := Virtual_Memory.reserve(cast(u64) extent);
 
         assert(memory != null, "flat-pool address reservation failed");
         if !memory return;
@@ -107,7 +107,7 @@ Flat_Pool :: struct {
         assert(committed >= cast(u64) memory_base && committed <= limit, "invalid flat-pool committed extent");
 
         if end > committed {
-            page := Native.page_size();
+            page := Virtual_Memory.page_size();
 
             assert(page > 0, "OS page-size query failed");
             page_size := cast(u64) page;
@@ -116,7 +116,7 @@ Flat_Pool :: struct {
             commit_end := ((end + page_size - 1) / page_size) * page_size;
 
             assert(commit_end <= limit, "flat-pool reservation must end on a page boundary");
-            if !Native.commit(first_uncommitted_page, commit_end - committed) return null;
+            if !Virtual_Memory.commit(first_uncommitted_page, commit_end - committed) return null;
 
             if first_uncommitted_page > memory_base Debug_Context.allocator_released(Allocator.{ flat_pool_allocator_proc, pool }, memory_base);
 
@@ -158,7 +158,7 @@ Flat_Pool :: struct {
         release_all_allocations(Allocator.{ flat_pool_allocator_proc, pool });
         if first_uncommitted_page > memory_base Debug_Context.allocator_released(Allocator.{ flat_pool_allocator_proc, pool }, memory_base);
 
-        released := Native.release(memory_base, cast(u64) (address_limit - memory_base));
+        released := Virtual_Memory.release(memory_base, cast(u64) (address_limit - memory_base));
         if !released {
             context.logger("flat-pool reservation release failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
             assert(false, "flat-pool reservation release failed");
@@ -245,4 +245,4 @@ Flat_Pool :: struct {
 #import "Basic";
 Debug_Context :: #import "internal/basic-context";
 
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS Native :: #import "internal/allocation/virtual-memory";
+#if OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS Virtual_Memory :: #import "internal/allocation/virtual-memory";

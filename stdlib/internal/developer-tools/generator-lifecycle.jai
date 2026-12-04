@@ -202,12 +202,12 @@ gm_init_generator :: (generator: *Generator, options: Generate_Bindings_Options)
 
     owner := context._bindings_generator_session;
     if !owner || !owner.live || owner.generator != generator {
-        owner = New(GM_Sessions.Session);
-        owner.* = GM_Sessions.open(generator, TARGET_OS);
+        owner = New(Generator_Session.Session);
+        owner.* = Generator_Session.open(generator, TARGET_OS);
         owner.lifecycle_owned = true;
     }
 
-    GM_Sessions.activate(generator, null, owner);
+    Generator_Session.activate(generator, null, owner);
 
     if owner.target_os != TARGET_OS {
         gm_input_error("generator initialization does not match the existing ownership target");
@@ -265,7 +265,7 @@ gm_deinit_generator :: (generator: *Generator) {
 
 // One typed cleanup path for public init-owned and caller-owned orchestration.
 // The lifecycle owner disposes native handles/tokens before releasing the graph.
-gm_release_generator_model :: (generator: *Generator, owner: *GM_Sessions.Session) {
+gm_release_generator_model :: (generator: *Generator, owner: *Generator_Session.Session) {
     if !generator || !owner || !owner.live || owner.generator != generator {
         log_error("Bindings_Generator: model release requires its matching live ownership ledger\n");
         return;
@@ -280,8 +280,8 @@ gm_release_generator_model :: (generator: *Generator, owner: *GM_Sessions.Sessio
         context._bindings_generator_options = null;
     }
 
-    GM_Sessions.close(owner);
-    if heap_owned allocator.proc(.FREE, 0, size_of(GM_Sessions.Session), owner, allocator.data);
+    Generator_Session.close(owner);
+    if heap_owned allocator.proc(.FREE, 0, size_of(Generator_Session.Session), owner, allocator.data);
 
     gm_lifecycle_clear_retained(generator);
 }

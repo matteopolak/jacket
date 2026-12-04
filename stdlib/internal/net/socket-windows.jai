@@ -83,7 +83,7 @@ socket_init :: () -> bool {
 // assert(get_last_socket_error() != 0);
 // ```
 // Sources: [@code-342, examples/example.jai:94], [@code-109, prairie.jai:102], [@code-336, module.jai:373]
-get_last_socket_error :: inline () -> W.OS_Error_Code {
+get_last_socket_error :: inline () -> Windows_Api.OS_Error_Code {
     return WSAGetLastError();
 }
 
@@ -249,6 +249,6 @@ refuse_address :: () -> s32 {
 
 #scope_file
 #import "Basic";
-W :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api";
 
 Control :: #import "internal/net/winsock-control";

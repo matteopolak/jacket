@@ -90,10 +90,10 @@ load_table_of_contents_only :: (filename: string, okay_if_it_does_not_exist := f
 load_table_of_contents :: (package: *Load_Package, data: [] u8, base_file_data_if_file_is_loaded: *u8, name_for_debugging: string, offset_for_debugging: s64) -> bool {
     release_metadata(package);
     bytes := string.{ data.count, data.data };
-    if !Wire.contains_extent(bytes, 0, 64) || Wire.load_u32(bytes, 0) != TOC_MAGIC return fail(name_for_debugging, offset_for_debugging, "invalid or truncated table");
+    if !Wire_Integers.contains_extent(bytes, 0, 64) || Wire_Integers.load_u32(bytes, 0) != TOC_MAGIC return fail(name_for_debugging, offset_for_debugging, "invalid or truncated table");
 
-    toc := Table_Of_Contents.{ table_of_contents_magic = Wire.load_u32(bytes, 0), reserved0 = Wire.load_u32(bytes, 4), number_of_entries = cast,no_check(s64) Wire.load_u64(bytes, 8) };
-    for *value, index: toc.reserved value.* = Wire.load_u64(bytes, 16 + 8 * index);
+    toc := Table_Of_Contents.{ table_of_contents_magic = Wire_Integers.load_u32(bytes, 0), reserved0 = Wire_Integers.load_u32(bytes, 4), number_of_entries = cast,no_check(s64) Wire_Integers.load_u64(bytes, 8) };
+    for *value, index: toc.reserved value.* = Wire_Integers.load_u64(bytes, 16 + 8 * index);
 
     count := toc.number_of_entries;
     if count < 0 || count > (bytes.count - 64) / TABLE_ENTRY_FIXED_SIZE || count > 0x7fffffffffffffff / size_of(Entry_Info) return fail(name_for_debugging, offset_for_debugging, "invalid entry count");
@@ -110,18 +110,18 @@ load_table_of_contents :: (package: *Load_Package, data: [] u8, base_file_data_i
     cursor: s64 = 64;
 
     for *entry: entries {
-        if !Wire.contains_extent(bytes, cursor, 4) return malformed(package, name_for_debugging, cursor, "missing name length");
+        if !Wire_Integers.contains_extent(bytes, cursor, 4) return malformed(package, name_for_debugging, cursor, "missing name length");
 
-        name_length := cast(s64) Wire.load_u32(bytes, cursor);
+        name_length := cast(s64) Wire_Integers.load_u32(bytes, cursor);
 
         cursor += 4;
-        if !Wire.contains_extent(bytes, cursor, name_length) || !Wire.contains_extent(bytes, cursor + name_length, 17) return malformed(package, name_for_debugging, cursor, "truncated entry");
+        if !Wire_Integers.contains_extent(bytes, cursor, name_length) || !Wire_Integers.contains_extent(bytes, cursor + name_length, 17) return malformed(package, name_for_debugging, cursor, "truncated entry");
         if bytes[cursor + name_length] != 0 return malformed(package, name_for_debugging, cursor, "name is not terminated");
 
         entry.name = .{ name_length, bytes.data + cursor };
         cursor += name_length + 1;
-        size := cast,no_check(s64) Wire.load_u64(bytes, cursor);
-        offset := cast,no_check(s64) Wire.load_u64(bytes, cursor + 8);
+        size := cast,no_check(s64) Wire_Integers.load_u64(bytes, cursor);
+        offset := cast,no_check(s64) Wire_Integers.load_u64(bytes, cursor + 8);
 
         cursor += 16;
         if size < 0 || offset < 64 || offset > 0x7fffffffffffffff - size return malformed(package, name_for_debugging, cursor, "invalid payload extent");
@@ -157,10 +157,10 @@ release_metadata :: (package: *Load_Package) {
 
 #scope_file
 read_header :: (bytes: string, name: string) -> bool, Package_Header {
-    if !Wire.contains_extent(bytes, 0, 64) return fail(name, 0, "package header is truncated"), .{};
+    if !Wire_Integers.contains_extent(bytes, 0, 64) return fail(name, 0, "package header is truncated"), .{};
 
-    header := Package_Header.{ magic = Wire.load_u32(bytes, 0), version = Wire.load_u32(bytes, 4), flags = Wire.load_u32(bytes, 8), reserved0 = Wire.load_u32(bytes, 12), table_of_contents_offset = cast,no_check(s64) Wire.load_u64(bytes, 16) };
-    for *value, index: header.reserved value.* = Wire.load_u64(bytes, 24 + 8 * index);
+    header := Package_Header.{ magic = Wire_Integers.load_u32(bytes, 0), version = Wire_Integers.load_u32(bytes, 4), flags = Wire_Integers.load_u32(bytes, 8), reserved0 = Wire_Integers.load_u32(bytes, 12), table_of_contents_offset = cast,no_check(s64) Wire_Integers.load_u64(bytes, 16) };
+    for *value, index: header.reserved value.* = Wire_Integers.load_u64(bytes, 24 + 8 * index);
     if header.magic != HEADER_MAGIC || header.version > 1 return fail(name, 0, "unknown package signature or version"), .{};
 
     return true, header;

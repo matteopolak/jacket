@@ -21,7 +21,7 @@ get_working_directory :: () -> result: string {
         buffer := cast(*u16) alloc(cast(s64) capacity * 2);
 
         assert(buffer != null);
-        count := W.GetCurrentDirectoryW(capacity, buffer);
+        count := Windows_Api.GetCurrentDirectoryW(capacity, buffer);
         if count == 0 {
             free(buffer);
             return "";
@@ -52,20 +52,20 @@ set_working_directory :: (s: string) -> bool {
     name := Text.to_utf16(s);
     if !name return false;
     defer free(name);
-    return W.SetCurrentDirectoryW(name) != 0;
+    return Windows_Api.SetCurrentDirectoryW(name) != 0;
 }
 
 // Ends the program now with `status` as its exit code. Deferred statements and cleanup do not run.
 exit :: (status: s32) {
-    W.ExitProcess(cast,no_check(u32) status);
+    Windows_Api.ExitProcess(cast,no_check(u32) status);
 }
 
 // Pauses the calling thread for at least `milliseconds`.
 sleep_milliseconds :: (milliseconds: s32) {
     assert(milliseconds >= 0);
-    W.Sleep(cast(u32) milliseconds);
+    Windows_Api.Sleep(cast(u32) milliseconds);
 }
 
 #scope_file
-W :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api";
 Text :: #import "internal/files/windows-text";

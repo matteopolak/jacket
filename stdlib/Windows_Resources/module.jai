@@ -17,7 +17,7 @@
 #scope_module
 #if OS == .WINDOWS {
     B :: #import "Basic";
-    W :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api";
     Paths :: #import "internal/files/windows-text";
-    Icons :: #import "internal/resource-wire/icon-directory";
+    Icon_Directory :: #import "internal/resource-wire/icon-directory";
 }

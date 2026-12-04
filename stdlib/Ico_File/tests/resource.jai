@@ -2,8 +2,8 @@
 #import "Basic";
 F :: #import "File";
 I :: #import "Ico_File";
-R :: #import "internal/resource-wire/icon-directory";
-W :: #import "internal/resource-wire/integers";
+Icon_Directory :: #import "internal/resource-wire/icon-directory";
+Wire_Integers :: #import "internal/resource-wire/integers";
 
 #if OS == .WINDOWS {
     Public :: #import "Windows_Resources";
@@ -43,17 +43,17 @@ main :: () {
     icon := I.create_ico_file(16, 16, 4, pixels.data);
 
     defer free(icon);
-    valid, directory := R.inspect(icon);
+    valid, directory := Icon_Directory.inspect(icon);
 
     assert(valid && directory.images.count == 5);
-    defer R.release(*directory);
+    defer Icon_Directory.release(*directory);
     assert(directory.images[0].bytes.data == icon.data + 86 && directory.images[0].bytes.count == I.get_total_bytes_for_size(4, 256));
-    group_ok, group := R.make_group(directory, 1);
+    group_ok, group := Icon_Directory.make_group(directory, 1);
 
     assert(group_ok && group.count == 76);
     defer free(group);
-    assert(W.load_u16(group, 4) == 5 && group[6] == 0 && group[7] == 0);
-    assert(W.load_u32(group, 14) == cast(u32) I.get_total_bytes_for_size(4, 256) && W.load_u16(group, 18) == 1);
+    assert(Wire_Integers.load_u16(group, 4) == 5 && group[6] == 0 && group[7] == 0);
+    assert(Wire_Integers.load_u32(group, 14) == cast(u32) I.get_total_bytes_for_size(4, 256) && Wire_Integers.load_u16(group, 18) == 1);
     path := sprint("%/group.bin", args[1]);
 
     defer free(path);
@@ -67,45 +67,45 @@ main :: () {
 
     defer free(combined);
     memset(combined.data, 0, combined.count);
-    W.store_u16(combined.data, 2, 1);
-    W.store_u16(combined.data, 4, 2);
+    Wire_Integers.store_u16(combined.data, 2, 1);
+    Wire_Integers.store_u16(combined.data, 4, 2);
 
     for index: 0..1 {
         memcpy(combined.data + 6 + 16 * index, icon.data + 6, 12);
-        W.store_u32(combined.data, 18 + 16 * index, cast(u32) (38 + index * (directory.images[0].bytes.count)));
+        Wire_Integers.store_u32(combined.data, 18 + 16 * index, cast(u32) (38 + index * (directory.images[0].bytes.count)));
         memcpy(combined.data + 38 + index * (directory.images[0].bytes.count), icon.data + 86, directory.images[0].bytes.count);
     }
 
-    two_ok, two := R.inspect(combined);
+    two_ok, two := Icon_Directory.inspect(combined);
 
     assert(two_ok && two.images.count == 2);
-    defer R.release(*two);
-    last_ok, last := R.make_group(two, 65534);
+    defer Icon_Directory.release(*two);
+    last_ok, last := Icon_Directory.make_group(two, 65534);
 
-    assert(last_ok && W.load_u16(last, 18) == 65534 && W.load_u16(last, 32) == 65535);
+    assert(last_ok && Wire_Integers.load_u16(last, 18) == 65534 && Wire_Integers.load_u16(last, 32) == 65535);
     free(last);
-    overflow_ok, overflow := R.make_group(two, 65535);
+    overflow_ok, overflow := Icon_Directory.make_group(two, 65535);
 
     assert(!overflow_ok && overflow.data == null);
-    zero_ok, zero := R.make_group(two, 0);
+    zero_ok, zero := Icon_Directory.make_group(two, 0);
 
-    assert(zero_ok && W.load_u16(zero, 18) == 0 && W.load_u16(zero, 32) == 1);
+    assert(zero_ok && Wire_Integers.load_u16(zero, 18) == 0 && Wire_Integers.load_u16(zero, 32) == 1);
     free(zero);
 
     for prefix: 0..38 {
-        truncated_ok, truncated := R.inspect(.{ prefix, combined.data });
+        truncated_ok, truncated := Icon_Directory.inspect(.{ prefix, combined.data });
         assert(!truncated_ok && truncated.images.count == 0);
     }
 
-    tail_ok, tail := R.inspect(.{ combined.count - 1, combined.data });
+    tail_ok, tail := Icon_Directory.inspect(.{ combined.count - 1, combined.data });
 
     assert(!tail_ok && tail.images.count == 0);
-    W.store_u32(combined.data, 18, 0xffffffff);
-    invalid_ok, invalid := R.inspect(combined);
+    Wire_Integers.store_u32(combined.data, 18, 0xffffffff);
+    invalid_ok, invalid := Icon_Directory.inspect(combined);
 
     assert(!invalid_ok && invalid.images.count == 0);
-    W.store_u32(combined.data, 18, 6);
-    invalid_ok, invalid = R.inspect(combined);
+    Wire_Integers.store_u32(combined.data, 18, 6);
+    invalid_ok, invalid = Icon_Directory.inspect(combined);
     assert(!invalid_ok && invalid.images.count == 0);
     print("ok\n");
 }

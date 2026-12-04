@@ -4,7 +4,7 @@
 #scope_file
 ptrdiff_t :: s64;
 
-Native :: #import "internal/bindings/native";
+Native_Memory :: #import "internal/bindings/native";
 Binding_Objc :: #import "internal/objc-runtime";
 
 binding_objc_class :: Binding_Objc.objc_getClass;
@@ -2826,8 +2826,8 @@ class :: (self: id) -> Class #no_context {
 }
 
 class :: ($type: Type) -> Class #no_context {
-    name := Native.terminated_copy(type_info(type).name);
-    defer Native.release(name);
+    name := Native_Memory.terminated_copy(type_info(type).name);
+    defer Native_Memory.release(name);
     return cast(Class) binding_objc_class(name);
 }
 
@@ -2844,12 +2844,12 @@ init_objective_c_selector_struct :: (selectors: *$T) {
         if (member.flags & .CONSTANT) != 0 continue;
         if member.type != type_info(Selector) binding_abort();
 
-        text := Native.terminated_copy(member.name);
+        text := Native_Memory.terminated_copy(member.name);
         for i: 0..member.name.count - 1 if text[i] == #char "_" text[i] = #char ":";
 
         slot := cast(*Selector) (cast(*u8) selectors + member.offset_in_bytes);
         <<slot = binding_objc_selector(text);
-        Native.release(text);
+        Native_Memory.release(text);
     }
 }
 
@@ -2879,17 +2879,17 @@ objc_alloc :: (class: Class) -> id #no_context {
 
 objc_alloc :: ($type: Type) -> *type #no_context {
     Send :: #type (receiver: *void, op: *void) -> *type #c_call;
-    binding_name := Native.terminated_copy(type_info(type).name);
+    binding_name := Native_Memory.terminated_copy(type_info(type).name);
 
-    defer Native.release(binding_name);
+    defer Native_Memory.release(binding_name);
     send := cast(Send) binding_objc_send;
 
     return send(cast(*void) binding_objc_class(binding_name), binding_objc_selector("alloc"));
 }
 
 objc_allocateClassPair :: (super: Class, name: string, extra_bytes: u64 = 0) -> Class {
-    binding_name := Native.terminated_copy(name);
-    defer Native.release(binding_name);
+    binding_name := Native_Memory.terminated_copy(name);
+    defer Native_Memory.release(binding_name);
     return objc_allocateClassPair(super, binding_name, extra_bytes);
 }
 
@@ -2904,14 +2904,14 @@ objc_finalize_class :: (my_class: Class) {
 }
 
 objc_getClass :: (name: string) -> Class {
-    binding_name := Native.terminated_copy(name);
-    defer Native.release(binding_name);
+    binding_name := Native_Memory.terminated_copy(name);
+    defer Native_Memory.release(binding_name);
     return objc_getClass(binding_name);
 }
 
 objc_getProtocol :: (name: string) -> *Protocol {
-    binding_name := Native.terminated_copy(name);
-    defer Native.release(binding_name);
+    binding_name := Native_Memory.terminated_copy(name);
+    defer Native_Memory.release(binding_name);
     return objc_getProtocol(binding_name);
 }
 
@@ -2922,8 +2922,8 @@ objc_init :: (self: *$type) -> *type #no_context {
 }
 
 objc_lookUpClass :: (name: string) -> Class {
-    binding_name := Native.terminated_copy(name);
-    defer Native.release(binding_name);
+    binding_name := Native_Memory.terminated_copy(name);
+    defer Native_Memory.release(binding_name);
     return objc_lookUpClass(binding_name);
 }
 
@@ -2951,14 +2951,14 @@ retain :: (self: *$instancetype) -> *instancetype #no_context {
 }
 
 sel_getUid :: (name: string) -> Selector {
-    binding_name := Native.terminated_copy(name);
-    defer Native.release(binding_name);
+    binding_name := Native_Memory.terminated_copy(name);
+    defer Native_Memory.release(binding_name);
     return sel_getUid(binding_name);
 }
 
 sel_registerName :: (name: string) -> Selector {
-    binding_name := Native.terminated_copy(name);
-    defer Native.release(binding_name);
+    binding_name := Native_Memory.terminated_copy(name);
+    defer Native_Memory.release(binding_name);
     return sel_registerName(binding_name);
 }
 
