@@ -22,6 +22,7 @@ Editors mark every place an error points to, docs code is coloured by what each 
 | `lz4` binds the v1.9 headers | it binds v1.10.0, the version the release ships |
 | `GL` `GLsync` is `u64` | a pointer, as in the header |
 | `Windows` `BOOL` is an enum, `DWORD` arguments are `s32` | `BOOL` is `s32` and `DWORD` arguments are `u32`, as in the headers |
+| `ImGui` hand-written declarations and names | generated from `imgui.h`, with `Cond`, `WindowFlags` and the other enums named without the `ImGui` prefix |
 
 - Removed the `Generate_C_Header`, `Minimal_Metaprogram`, `Performance_Report`, `Rewrite`, `SIMD` (not `Extensions/SIMD`), `nvtt` and `pl_mpeg` modules.
 
@@ -76,7 +77,10 @@ Fuzzing and parser fixes.
 - `d3d11`, `d3d12` and `dxgi` are generated from the MinGW-w64 headers; a function returning a record takes a result pointer.
 - `Vulkan` and `Curl` are generated from the Khronos and curl headers the release pins.
 - `d3d_compiler`, `SDL` and `X11` are generated from their headers; SDL and X11 enum values keep their C names.
+- `ImGui` is generated from `imgui.h`, with its C++ symbols bound by mangled name.
 - `nvidia_aftermath` is generated from the Aftermath SDK headers, and now loads on Linux, with the Vulkan entry points.
+- `Bindings_Generator` skips a declaration it cannot write and says which, instead of dropping the rest of the file.
+- `Bindings_Generator` writes a `const char *` string default and keeps static members out of a record's fields.
 - `Bindings_Generator` accepts warnings from headers read through `-include`.
 - `Bindings_Generator` binds a macro it reads only by value as an untyped integer when it fits, such as `SDL_WINDOWPOS_CENTERED`.
 - `Bindings_Generator` has `c_enum_integers`: C enums become their integer type with untyped constants, so flags work as in C.

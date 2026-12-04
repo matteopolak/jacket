@@ -58,11 +58,15 @@ MODULES = {
                (SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto')],
     'nvidia_aftermath': [(SDK_HEADERS, 'nsight_aftermath'), (SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'vulkan_headers')],
     'Curl': [(SDK_HEADERS, 'curl')],
+    'ImGui': [(SDK_HEADERS, 'imgui')],
 }
 
 # Modules whose types differ on Windows, where `long` is 32 bits. They also get `declarations/windows.jai`,
 # generated against the MinGW-w64 C library headers, which lay types out as MSVC does.
-WINDOWS = {'freetype', 'Vulkan', 'Curl', 'nvidia_aftermath'}
+WINDOWS = {'freetype', 'Vulkan', 'Curl', 'nvidia_aftermath', 'ImGui'}
+
+# C++ modules whose Windows library is built with MSVC, so its symbols carry the MSVC decoration.
+MSVC_CXX = {'ImGui'}
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
 HOST_SDK = {'macOS'}
@@ -138,6 +142,27 @@ def windows_arguments(target='x86_64-w64-mingw32'):
     return [f'--target={target}', '-nostdlibinc', *(f'-isystem{folder}' for folder in folders)]
 
 
+def msvc_arguments(arguments):
+    """`arguments` retargeted to the MSVC ABI, which decorates C++ names as the Windows libraries do. The
+    MinGW-w64 headers still serve; they spell their attributes the GCC way, so the compiler says it is GCC."""
+    return ['--target=x86_64-pc-windows-msvc' if a.startswith('--target=') else a for a in arguments] + [
+        '-D__GNUC__=11', '-D__GNUC_MINOR__=1']
+
+
+def quote_bracketed_notes(text):
+    """`text` with a capitalised `[Word]` in a comment written as `[Word]` in code font.
+
+    Headers put short notes in square brackets, such as `[Internal]`; in a doc comment a bracketed name is
+    a link, and these name no declaration.
+    """
+    note = re.compile(r'(?<![`\w\[])\[([A-Z]\w*)\](?![`(\w\[:])')
+    lines = []
+    for line in text.split('\n'):
+        head, marker, comment = line.partition('//')
+        lines.append(head + marker + note.sub(r'`[\1]`', comment) if marker else line)
+    return '\n'.join(lines)
+
+
 def com_identifiers(text, include):
     """The identifier of each COM interface in `text`, as a constant named `<interface>_UUID`.
 
@@ -183,7 +208,10 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
                           cwd=ROOT, env=stdlib_env(), capture_output=True, text=True)
     if done.returncode != 0:
         sys.exit(f'{module}: generation failed\n{done.stdout}{done.stderr}')
-    text = raw.read_text()
+    for line in (done.stdout + done.stderr).splitlines():
+        if 'error' in line.lower() or 'skipped' in line:
+            print(f'{module}: {line}', file=sys.stderr)
+    text = quote_bracketed_notes(raw.read_text())
     if module in WINDOWS_ONLY:
         text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
     if raw_only:
@@ -253,7 +281,8 @@ def main():
             if module in WINDOWS_ONLY:
                 outputs = [('declarations.jai', 'Operating_System_Tag.WINDOWS', windows)]
             if module in WINDOWS:
-                outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS', windows))
+                outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS',
+                                msvc_arguments(windows) if module in MSVC_CXX else windows))
             for name, system, clang_arguments in outputs:
                 text = generate(module, jaic, jaifmt, Path(scratch), system, clang_arguments, args.aftermath_sdk)
                 out = ROOT / 'stdlib' / module / name

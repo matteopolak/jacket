@@ -51,6 +51,13 @@ Module :: struct {
     unwrap: [] string;
     // Parses the headers as C++, for COM interfaces.
     cplusplus: bool;
+    // The headers declare COM interfaces: their non-virtual member functions are inline helpers with no symbol.
+    com_interfaces: bool;
+    // `typedef int X;` next to `enum X_ { ... }`: the enum is named X and stands for the typedef.
+    paired_enums: bool;
+    // C++ namespaces whose members are written at file scope, and prefixes taken off every name.
+    flatten: [] string;
+    strip_prefix: [] string;
     // Leaves out the accessors for bitfield members; the members stay as their storage.
     omit_bitfield_helpers: bool;
     // More headers and defines when the declarations are for Windows.
@@ -137,6 +144,7 @@ MODULES :: Module.[
         // The colour record `DXGI_RGBA` names, from a Direct3D 9 header.
         system_types = .["D3DCOLORVALUE"],
         cplusplus = true,
+        com_interfaces = true,
         // `BOOL` in the headers, which no module declares.
         unwrap = .["WINBOOL"],
         // The identifiers are constants named for the interface; the objects are in a static library.
@@ -150,6 +158,7 @@ MODULES :: Module.[
         headers = .["d3dcompiler.h"],
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         cplusplus = true,
+        com_interfaces = true,
         // `BOOL` in the headers, which no module declares.
         unwrap = .["WINBOOL"],
         omit_prefixes = .["IID_"],
@@ -164,6 +173,7 @@ MODULES :: Module.[
         headers = .["d3dcommon.h", "d3d11.h", "d3d11_1.h", "d3d11_2.h", "d3d11_3.h", "d3d11_4.h", "d3d11sdklayers.h", "d3d11shader.h"],
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         cplusplus = true,
+        com_interfaces = true,
         // `BOOL` in the headers, which no module declares.
         unwrap = .["WINBOOL"],
         // The identifiers are constants named for the interface; the objects are in a static library.
@@ -179,6 +189,7 @@ MODULES :: Module.[
         headers = .["d3dcommon.h", "d3d12.h", "d3d12sdklayers.h", "d3d12shader.h"],
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         cplusplus = true,
+        com_interfaces = true,
         // `BOOL` in the headers, which no module declares.
         unwrap = .["WINBOOL"],
         // The identifiers are constants named for the interface; the objects are in a static library.
@@ -275,6 +286,18 @@ MODULES :: Module.[
         libraries_file = "tools/bindings/native/windows-libraries.txt",
         library = "kernel32",
         preamble = "// MinGW's variadic argument list.\nva_list :: *u8;\nAdvapi32 :: #library,system \"Advapi32\"; @native(external)\nCrt :: #library,system \"ucrt\"; @native(external)\nDbgHelp :: #library,system \"DbgHelp\"; @native(external)\nDwmapi :: #library,system \"Dwmapi\"; @native(external)\nShlwapi :: #library,system \"Shlwapi\"; @native(external)\ncomdlg32 :: #library,system \"comdlg32\"; @native(external)\ngdi :: #library,system \"gdi32\"; @native(external)\ngl :: #library,system \"opengl32\"; @native(external)\nkernel32 :: #library,system \"kernel32\"; @native(external)\nntdll :: #library,system \"ntdll\"; @native(external)\nsetupapi :: #library,system \"setupapi\"; @native(external)\nshell32 :: #library,system \"shell32\"; @native(external)\nuser32 :: #library,system \"user32\"; @native(external)\nwinmm :: #library,system \"winmm\"; @native(external)",
+    },
+    .{
+        name = "ImGui",
+        cplusplus = true,
+        paired_enums = true,
+        flatten = .["ImGui"],
+        strip_prefix = .["ImGui"],
+        folder = "imgui",
+        includes = .["imgui"],
+        headers = .["imgui.h"],
+        library = "imgui",
+        preamble = "#import \"Math\";\n#if OS == .MACOS {\n    link_cpp :: #library,system,link_always \"c++\"; @native(external)\n} else #if OS == .LINUX {\n    link_stdcxx :: #library,system,link_always \"stdc++\"; @native(external)\n}\nimgui :: #library,system \"imgui\";",
     },
     .{
         name = "Vulkan",
@@ -385,6 +408,9 @@ main :: () {
         array_add(*options.extra_clang_arguments, "-x", "c++");
     }
 
+    for module.flatten array_add(*options.flatten_namespaces, it);
+    for module.strip_prefix array_add(*options.strip_prefixes, it);
+
     array_add(*options.extra_clang_arguments, ..clang_arguments);
 
     library: B.Library_Info;
@@ -468,6 +494,8 @@ Visit_State :: struct {
     library: *B.Library_Info;
     others: [..] B.Library_Info;
     function_libraries: [..][2] string;
+    paired_typedefs: [..] *B.Declaration;
+    paired_enums: [..] *B.Declaration;
 }
 
 omitted_by_prefix :: (module: *Module, name: string) -> bool {
@@ -491,10 +519,36 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
 
     // A COM interface's non-virtual member functions are inline helpers, such as the by-value form of a
     // function that returns its result through a pointer: they have no table slot and no symbol.
-    if parent && state.module.cplusplus && decl.kind == .FUNCTION && ((cast(*B.Function) decl).flags & .VIRTUAL) == 0 {
+    if parent && state.module.com_interfaces && decl.kind == .FUNCTION && ((cast(*B.Function) decl).flags & .VIRTUAL) == 0 {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return .STOP;
     }
+
+    if !parent && state.module.paired_enums {
+        if decl.kind == .TYPEDEF {
+            array_add(*state.paired_typedefs, decl);
+
+            for state.paired_enums if tprint("%_", decl.output_name) == it.output_name {
+                decl.decl_flags |= .OMIT_FROM_OUTPUT;
+                it.output_name = decl.output_name;
+            }
+        } else if decl.kind == .ENUM && decl.output_name.count > 1 && decl.output_name[decl.output_name.count - 1] == #char "_" {
+            array_add(*state.paired_enums, decl);
+
+            if ends_with(decl.output_name, "Flags_") {
+                paired := cast(*B.Enum) decl;
+                paired.flags |= .IS_ENUM_FLAGS;
+            }
+
+            for state.paired_typedefs if tprint("%_", it.output_name) == decl.output_name {
+                it.decl_flags |= .OMIT_FROM_OUTPUT;
+                decl.output_name = it.output_name;
+            }
+        }
+    }
+
+    // The member functions of a C++ record and the functions of a namespace are in the library too.
+    if parent && state.module.cplusplus && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
 
     if parent return .RECURSE;
 
