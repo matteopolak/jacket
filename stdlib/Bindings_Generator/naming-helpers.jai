@@ -93,7 +93,8 @@ get_enum_value_name :: (_enum: *Enum, name: string) -> string {
 //
 // Removes the prefix shared by all the values, cut after its last `enum_prefix_delimiter`, when
 // `auto_detect_enum_prefixes` is on, there are at least two values, `already_stripped` is false and no value
-// name already starts with the enum name under `strip_enum_prefixes`. Leading `_` are dropped, reserved names
+// name already starts with the enum name under `strip_enum_prefixes`. Leading `_` are dropped unless
+// `c_enum_integers` is on, reserved names
 // are escaped, and a name that is empty or starts with a digit gets a `_` in front. An enum without an output
 // name takes the shared prefix without trailing `_`, or `anon_enum` when that is empty. Uses default options
 // when none are active.
@@ -131,7 +132,12 @@ compute_enum_names :: (_enum: *Enum, already_stripped := false) {
         if value.decl_flags & .OMIT_FROM_OUTPUT continue;
 
         result := generator_name_drop(value.output_name, prefix.count);
-        while result.count > 0 && result.data[0] == #char "_" result = generator_name_drop(result, 1);
+
+        // With `c_enum_integers` a value is a constant at file scope, where its leading `_` keeps it apart from a
+        // macro that names it, such as `#define CLOCK_REALTIME _CLOCK_REALTIME`.
+        if !options.c_enum_integers {
+            while result.count > 0 && result.data[0] == #char "_" result = generator_name_drop(result, 1);
+        }
 
         result = avoid_reserved_names(result);
         if result.count == 0 || (result.data[0] >= #char "0" && result.data[0] <= #char "9") result = sprint("_%", result);

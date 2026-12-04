@@ -293,9 +293,7 @@ jai_literal_fragment :: (builder: *String_Builder, literal: *Literal, target: *C
     else if literal.literal_kind == .INTEGER append_integer(builder, literal.int_value, hexadecimal);
     else if literal.literal_kind == .UNSIGNED_INTEGER append_integer(builder, literal.uint_value, hexadecimal);
     else if literal.literal_kind == .FLOAT {
-        text := tprint("%", FormatFloat.{ value = literal.float_value, mode = .SHORTEST });
-        append(builder, text);
-        if !contains(text, ".") && !contains(text, "e") && !contains(text, "E") append(builder, ".0");
+        append(builder, jai_float_text(literal.float_value));
     } else if literal.literal_kind == .STRING emit_model_quoted(builder, literal.string_value);
     else if literal.literal_kind == .IDENTIFIER {
         if !jai_named_type(builder, literal.identifier, scope, 0) return false;

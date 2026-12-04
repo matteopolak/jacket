@@ -223,10 +223,7 @@ cpp_literal :: (builder: *String_Builder, literal: *Literal, scope: *Declaration
         bits := (cast(*u64) *literal.float_value).*;
         if (bits & 0x7ff0000000000000) == 0x7ff0000000000000 return false;
 
-        text := tprint("%", FormatFloat.{ value = literal.float_value, mode = .SHORTEST });
-
-        append(builder, text);
-        if !contains(text, ".") && !contains(text, "e") && !contains(text, "E") append(builder, ".0");
+        append(builder, jai_float_text(literal.float_value));
 
         return true;
     }

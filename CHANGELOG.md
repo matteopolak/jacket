@@ -82,6 +82,8 @@ Fuzzing and parser fixes.
 - `Bindings_Generator` skips a declaration it cannot write and says which, instead of dropping the rest of the file.
 - `Bindings_Generator` writes a `const char *` string default and keeps static members out of a record's fields.
 - `Bindings_Generator` writes the octal and `\a`-style escapes of a C string macro the way Jai spells them.
+- `Bindings_Generator` writes a whole-number float constant with a fraction before its exponent.
+- `Bindings_Generator` keeps the leading underscore of an enum value under `c_enum_integers`, so a macro naming it is not declared twice.
 - `Bindings_Generator` accepts warnings from headers read through `-include`.
 - `Bindings_Generator` binds a macro it reads only by value as an untyped integer when it fits, such as `SDL_WINDOWPOS_CENTERED`.
 - `Bindings_Generator` has `c_enum_integers`: C enums become their integer type with untyped constants, so flags work as in C.
