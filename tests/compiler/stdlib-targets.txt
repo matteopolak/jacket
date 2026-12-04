@@ -8,6 +8,8 @@
 skip Default_Metaprogram
 
 # Bindings to native libraries that have no wasm build.
+Curl wasm: Curl/declarations.jai: unknown identifier `time_t`
+Mail wasm: Curl/declarations.jai: unknown identifier `time_t`
 
 # Modules for other platforms or CPUs, and procedures that stop the build on a target they do not support.
 Android linux-arm64: Android/module.jai: #assert failed: Android requires its documented native platform
@@ -106,9 +108,9 @@ Shared_Memory_Channel wasm: Shared_Memory_Channel/module.jai: #assert failed: Sh
 Simp android-arm64: GL/module.jai: #assert failed: GL requires its documented native platform
 Simp android-x64: GL/module.jai: #assert failed: GL requires its documented native platform
 Simp wasm: GL/module.jai: #assert failed: GL requires its documented native platform
-Sound_Player android-arm64: internal/audio/backend.jai: #assert failed: Sound_Player has an audio backend on Windows, macOS and Linux only
-Sound_Player android-x64: internal/audio/backend.jai: #assert failed: Sound_Player has an audio backend on Windows, macOS and Linux only
-Sound_Player wasm: internal/audio/backend.jai: #assert failed: Sound_Player has an audio backend on Windows, macOS and Linux only
+Sound_Player android-arm64: Sound_Player/backend.jai: #assert failed: Sound_Player has an audio backend on Windows, macOS and Linux only
+Sound_Player android-x64: Sound_Player/backend.jai: #assert failed: Sound_Player has an audio backend on Windows, macOS and Linux only
+Sound_Player wasm: Sound_Player/backend.jai: #assert failed: Sound_Player has an audio backend on Windows, macOS and Linux only
 System wasm: System/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
 Thread wasm: Thread/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
 Unmapping_Allocator wasm: Unmapping_Allocator/module.jai: #assert failed: `OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS` is false
