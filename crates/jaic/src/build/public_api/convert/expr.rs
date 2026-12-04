@@ -5,7 +5,7 @@ use super::{Convert, R, quote_bytes};
 use crate::{
     ast::{
         self, ArraySize, BinOp, CallHint, CastFlags, CodeBody, DirectiveKind, Expr, ExprKind,
-        Int128, TypeModifier, UnOp, UnknownDirective, relocate::PLACEHOLDER_FILE,
+        Int128, ScopeValue, TypeModifier, UnOp, UnknownDirective, relocate::PLACEHOLDER_FILE,
     },
     builtin_keys::SyntaxKey,
     intern::Sym,
@@ -843,6 +843,39 @@ impl Convert<'_, '_> {
             let call = self.extra(at, SyntaxKey::DirectiveArgs)?;
 
             return Ok(ExprKind::ProcedureOfCall(Box::new(self.expr(call)?)));
+        }
+
+        match name.as_str() {
+            "scope_caller" | "scope_current" => {
+                self.word(&format!("#{name}"));
+
+                return Ok(ExprKind::ScopeValue(if name == "scope_caller" {
+                    ScopeValue::Caller
+                } else {
+                    ScopeValue::Current
+                }));
+            }
+            "scope_ident" | "scope_parent" | "scope_make" => {
+                self.word(&format!("#{name}"));
+                self.word("(");
+                let operand = self.extra(at, SyntaxKey::DirectiveArgs)?;
+                let operand = self.expr(operand)?;
+
+                self.word(")");
+
+                return Ok(ExprKind::ScopeValue(match name.as_str() {
+                    "scope_ident" => match operand.kind {
+                        ExprKind::Ident(ident) => ScopeValue::Ident(ast::Ident {
+                            name: ident,
+                            span: operand.span,
+                        }),
+                        _ => return Err(Trap::new("#scope_ident needs a name")),
+                    },
+                    "scope_parent" => ScopeValue::Parent(Box::new(operand)),
+                    _ => ScopeValue::Make(Box::new(operand)),
+                }));
+            }
+            _ => {}
         }
 
         let span = self.word(&format!("#{name}"));

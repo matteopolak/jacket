@@ -281,8 +281,17 @@ fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<Node<'a>>) {
             }
         }
         S::Defer {
-            body, ..
-        } => out.push(Node::Stmt(body)),
+            body,
+            scope,
+            ..
+        } => {
+            if let Some(s) = scope {
+                e(s);
+            }
+
+            out.push(Node::Stmt(body));
+        }
+        S::ScopeBind(bind) => e(&bind.scope),
         S::Using(boxed) => {
             let super::UsingStmt {
                 value, ..
@@ -349,8 +358,14 @@ fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<Node<'a>>) {
         }
         S::PushContextDefer(boxed) => {
             let super::PushContextDeferStmt {
-                context: x, ..
+                context: x,
+                scope,
+                ..
             } = &**boxed;
+
+            if let Some(s) = scope {
+                e(s);
+            }
 
             e(x);
         }
@@ -509,6 +524,7 @@ fn expr_children<'a>(x: &'a Expr, out: &mut Vec<Node<'a>>) {
             }
         }
         E::Location(Some(a)) | E::ProcedureName(Some(a)) => e(a),
+        E::ScopeValue(super::ScopeValue::Parent(a) | super::ScopeValue::Make(a)) => e(a),
         E::UnknownDirective(d) => {
             if let Some(a) = &d.operand {
                 e(a);

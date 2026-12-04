@@ -88,10 +88,16 @@ impl Compiler {
         Ok(())
     }
 
-    fn register_defer(&mut self, f: &mut FnCtx, mut entry: DeferEntry, caller_owned: bool) {
-        if caller_owned && let Some(frame) = f.macros.last() {
-            let at = frame.defer_depth.position();
-            let caller = frame.caller_cleanup_serial;
+    /// Add cleanup to the innermost region, or with `owner` (position, region serial) to an
+    /// enclosing one. Cleanup in an enclosing region runs only once its statement has run, so
+    /// it carries a flag the statement sets.
+    fn register_defer(
+        &mut self,
+        f: &mut FnCtx,
+        mut entry: DeferEntry,
+        owner: Option<(usize, usize)>,
+    ) {
+        if let Some((at, caller)) = owner {
             let active = f.b.entry_slot(Ty::I8, 1, 1, None);
 
             if !f.type_only
@@ -108,6 +114,56 @@ impl Compiler {
         } else {
             f.defers.push(entry);
         }
+    }
+
+    /// The region a backticked statement's cleanup belongs to: its macro's caller's.
+    fn caller_cleanup_owner(f: &FnCtx, backtick: bool) -> Option<(usize, usize)> {
+        f.macros
+            .last()
+            .filter(|_| backtick)
+            .map(|frame| (frame.defer_depth.position(), frame.caller_cleanup_serial))
+    }
+
+    /// The region cleanup written as `defer,scope(target)` belongs to: the outermost one opened
+    /// for `target` or the nearest scope around it (the body when there is none). `None` when
+    /// that is the innermost region.
+    fn scope_cleanup_owner(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        target: &ast::Expr,
+    ) -> Result<Option<(usize, usize)>> {
+        let target_scope = self.scope_operand(f, scope, target)?;
+        let open = self.scope(target_scope).proc_depth == self.scope(scope).proc_depth
+            && !matches!(
+                self.scope(target_scope).kind,
+                ScopeKind::Root | ScopeKind::Module | ScopeKind::File
+            )
+            && std::iter::once(scope)
+                .chain(f.macros.iter().map(|m| m.caller_scope))
+                .any(|s| self.scope_within(s, target_scope));
+
+        if !open {
+            return err(
+                Code::ScopeNotOpen,
+                target.span,
+                "this scope is not open here: cleanup can only be deferred to a block of this \
+                 procedure that encloses the statement or the call of its macro",
+            );
+        }
+
+        let mut walk = Some(target_scope);
+        let region = loop {
+            match walk {
+                Some(s) => match f.cleanup_region_of(s) {
+                    Some(region) => break region,
+                    None => walk = self.scope(s).parent,
+                },
+                None => break 0,
+            }
+        };
+
+        Ok((region != f.current_cleanup_serial()).then(|| (f.cleanup_end_of(region), region)))
     }
 
     fn check_block_error_ide(
@@ -358,7 +414,7 @@ impl Compiler {
         stmt: &ast::Stmt,
     ) -> Result<()> {
         let inner = self.new_block_scope(scope, stmt.span);
-        let depth = f.mark_defers();
+        let depth = f.mark_defers(Some(inner));
 
         match &stmt.kind {
             S::Block(b) if b.checks_off.adds_to(f.checks_off) => {
@@ -520,7 +576,9 @@ impl Compiler {
             S::Defer {
                 body,
                 backtick,
-            } => self.check_defer_stmt(f, scope, body, *backtick),
+                scope: target,
+            } => self.check_defer_stmt(f, scope, body, *backtick, target.as_deref()),
+            S::ScopeBind(bind) => self.check_scope_bind(f, scope, bind),
             S::Using(boxed) => {
                 let crate::ast::UsingStmt {
                     value,
@@ -596,6 +654,10 @@ impl Compiler {
         defer: &crate::ast::PushContextDeferStmt,
         span: Span,
     ) -> Result<()> {
+        let owner = match &defer.scope {
+            Some(target) => self.scope_cleanup_owner(f, scope, target)?,
+            None => Self::caller_cleanup_owner(f, defer.backtick),
+        };
         let addr = self.push_context_addr(f, scope, &defer.context, defer.bare, span)?;
         let previous = f.lifetime_current_context();
         let saved_slot = f.b.entry_slot(Ty::Ptr, 8, 8, None);
@@ -614,7 +676,7 @@ impl Compiler {
             caller_scope: None,
         };
 
-        self.register_defer(f, entry, defer.backtick);
+        self.register_defer(f, entry, owner);
         Ok(())
     }
 
@@ -632,7 +694,7 @@ impl Compiler {
             bare,
             ..
         } = boxed;
-        let depth = f.mark_defers();
+        let depth = f.mark_defers(None);
         let addr = self.push_context_addr(f, scope, context, *bare, span)?;
         let saved = f.lifetime_current_context();
         let saved_slot = f.b.entry_slot(Ty::Ptr, 8, 8, None);
@@ -758,16 +820,25 @@ impl Compiler {
         scope: ScopeId,
         body: &ast::Stmt,
         backtick: bool,
+        target: Option<&ast::Expr>,
     ) -> Result<()> {
+        let owner = match target {
+            Some(target) => self.scope_cleanup_owner(f, scope, target)?,
+            None => Self::caller_cleanup_owner(f, backtick),
+        };
         let entry = DeferEntry {
             action: DeferAction::Statement(body.clone()),
             active: None,
             lifetime_site: f.lifetimes.as_ref().and_then(|r| r.source_site),
             scope,
-            caller_scope: f.macros.last().filter(|_| backtick).map(|m| m.caller_scope),
+            caller_scope: f
+                .macros
+                .last()
+                .filter(|_| backtick || target.is_some())
+                .map(|m| m.caller_scope),
         };
 
-        self.register_defer(f, entry, backtick);
+        self.register_defer(f, entry, owner);
         Ok(())
     }
 

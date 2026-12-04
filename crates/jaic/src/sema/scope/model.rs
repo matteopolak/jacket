@@ -153,7 +153,8 @@ pub struct Scope {
     pub using_sites: Vec<(EntityId, Span)>,
     /// Procedure whose body this scope belongs to (locals are only visible inside it).
     pub proc_depth: u32,
-    /// The procedure whose parameters and body a `Proc` scope holds (for `#this`).
+    /// The procedure whose parameters and body a `Proc` scope holds (for `#this`), or the macro
+    /// a `Macro` scope expands.
     pub proc: Option<ProcId>,
     /// Scopes consulted for names nothing else binds (code made by `compiler_get_code`
     /// falls back on the scopes its nodes were written in).

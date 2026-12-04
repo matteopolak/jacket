@@ -105,6 +105,11 @@ impl Compiler {
                 value: Value::String(ref s),
                 ..
             } if name.as_str() == "count" => return Ok(Operand::untyped_int(s.len() as i128)),
+            // `caller.name` on a `Scope`: the name as written in that scope.
+            Operand::Const {
+                value: Value::Scope(target),
+                ..
+            } => return self.scope_member(f, scope, target, name, span),
             // `code.type`: the type of a Code expression, checked where it was written.
             Operand::Const {
                 value: Value::Code(code),

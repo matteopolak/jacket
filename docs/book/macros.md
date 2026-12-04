@@ -4,20 +4,20 @@ The parser checks for failure after nearly every step. Each call to a parse proc
 
 A Jai macro is a procedure marked `#expand`. Each call inserts its body at the call site and checks it there, where it can read and declare the caller's variables, return from the caller and schedule the caller's `defer`s. Macros are also how `for` works over your own data structures, such as a node's children.
 
-## Backtick names
+## Returning from the caller
 
-Inside a macro, a name written with a backtick in front refers to the caller's scope. `` `return `` returns from the procedure that called the macro. `try` passes a node through, or returns null from its caller, and `expect` reads a token or fails its caller:
+Inside a macro, a plain `return` leaves the macro. `return,invoker` returns from the procedure that invoked the macro instead. `try` passes a node through, or returns null from its caller, and `expect` reads a token or fails its caller:
 
 ```jai program=calculator/macros.jai
 // The node, or a return of null from the procedure that called try.
 try :: (node: *Node) -> *Node #expand {
-    if !node `return null;
+    if !node return,invoker null;
     return node;
 }
 
 // Reads a token of the given kind, or fails the procedure that called expect.
 expect :: (p: *Parser, kind: Token_Kind, message: string) #expand {
-    if peek(p).kind != kind `return fail(p, message);
+    if peek(p).kind != kind return,invoker fail(p, message);
     next(p);
 }
 ```
@@ -49,9 +49,9 @@ parse_call :: (p: *Parser) -> *Node {
 }
 ```
 
-A plain procedure could record the error, but it could not make `parse_call` return. Names without a backtick, such as `node` in `try` and `kind` in `expect`, belong to the macro and cannot clash with the caller's.
+A plain procedure could record the error, but it could not make `parse_call` return. The macro's own names, such as `node` in `try` and `kind` in `expect`, belong to the macro and cannot clash with the caller's.
 
-`` `defer `` runs at the end of the caller's block rather than the macro's, so a macro can set something up and schedule its cleanup in one line. A trace can show where the parser is, with one line at the top of each procedure:
+A parameter whose default is `#scope_caller` receives the scope the macro is called from, as a value of type `Scope`. `defer,scope(caller)` runs a statement at the end of that scope rather than the macro's, so a macro can set something up and schedule its cleanup in one line. A trace can show where the parser is, with one line at the top of each procedure:
 
 ```jai
 #import "Basic";
@@ -59,9 +59,9 @@ A plain procedure could record the error, but it could not make `parse_call` ret
 #add_context calc_trace: bool;
 
 // Traces entering and leaving the procedure that calls it.
-traced :: (label: string) #expand {
+traced :: (label: string, caller := #scope_caller) #expand {
     if context.calc_trace print("> %\n", label);
-    `defer if context.calc_trace print("< %\n", label);
+    defer,scope(caller) if context.calc_trace print("< %\n", label);
 }
 
 parse_expression :: () {
@@ -79,7 +79,7 @@ main :: () {
 }
 ```
 
-A backtick declaration, `` `name := value; ``, adds a variable to the caller's scope the same way.
+Older code writes these with a backtick: `` `return `` for `return,invoker`, `` `defer `` for a `defer` into the caller's scope, and `` `name := value; `` for a variable declared in the caller's scope. They still work.
 
 ## Code as an argument
 
@@ -107,13 +107,39 @@ main :: () {
 
 `it` inside the code is the caller's loop variable. A `Code` value can also be read and rewritten by compile-time code through the `Compiler` module, and `#insert` accepts a string as well ([Running code while compiling](compile-time.md)).
 
+## Scopes as values
+
+A `Scope` can be handed along. When a macro calls another macro, the inner one's `#scope_caller` is the outer macro's body, so the outer one passes its own caller's scope on. `scope.name` finds `name` the way an identifier written there would, looking outward through the enclosing scopes as far as the file and the module:
+
+```jai
+#import "Basic";
+
+// Reads `depth` from the scope it is given and from the scope it is called in.
+report :: (outer: Scope, inner := #scope_caller) #expand {
+    print("outer depth %, inner depth %\n", outer.depth, inner.depth);
+}
+
+// Declares its own `depth` and passes its caller's scope on.
+nested :: (caller := #scope_caller) #expand {
+    depth := 2;
+    report(caller);
+}
+
+main :: () {
+    depth := 1;
+    nested(); // outer depth 1, inner depth 2
+}
+```
+
+`caller.depth = 5` assigns the caller's variable, and `caller.some_procedure()` calls a procedure visible there. A `Scope` exists only while compiling, so it can be passed to other macros or kept in a constant but not stored in a variable or passed to an ordinary procedure.
+
 ## `for` over your own types
 
-`for x: value` looks for a macro named `for_expansion` whose first parameter takes the type of `value`. It receives the value (or a pointer to it), the loop body as `Code`, and flags such as whether the loop was written `for *` or `for <`. The macro declares `it` and `it_index` in the caller with backticks and inserts the body for each element. The expansion takes a `*Node` and walks its operands, whatever the kind:
+`for x: value` looks for a macro named `for_expansion` whose first parameter takes the type of `value`. It receives the value (or a pointer to it), the loop body as `Code`, flags such as whether the loop was written `for *` or `for <`, and two scopes. For each element, the macro binds its `it` and `it_index` into the `iterators` scope with `#scope_bind` and inserts the body into `body_scope`, where those names are visible. The expansion takes a `*Node` and walks its operands, whatever the kind:
 
 ```jai program=calculator/macros.jai
 // Lets `for child: node` walk the operands of any node.
-for_expansion :: (node: *Node, body: Code, flags: For_Flags) #expand {
+for_expansion :: (node: *Node, body: Code, flags: For_Flags, iterators: Scope, body_scope: Scope) #expand {
     pair: [2] *Node;
     children: [] *Node;
 
@@ -128,9 +154,10 @@ for_expansion :: (node: *Node, body: Code, flags: For_Flags) #expand {
     }
 
     for child, index: children {
-        `it := child;
-        `it_index := index;
-        #insert body;
+        it := child;
+        it_index := index;
+        #scope_bind(iterators)(it, it_index);
+        #insert,scope(body_scope) body;
     }
 }
 ```
@@ -157,4 +184,4 @@ The loop compiles to the `for` the macro wrote, with the body pasted in: there i
 
 `print_tree` still has a hand-written case for each kind, which shows the one member it picked and nothing else. A new node type needs a new case, and a new member is never shown until someone adds it. The next chapter has the compiler write the printer from the node types themselves.
 
-The [macros reference](../language/macros-and-custom-iteration.md) lists the remaining rules, such as which names a backtick can reach and how expansions forward to each other.
+The [macros reference](../language/macros-and-custom-iteration.md) lists the remaining rules, such as the other directives that name scopes and how expansions forward to each other.

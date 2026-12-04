@@ -52,6 +52,10 @@ impl Compiler {
             return self.bind_code_macro_param(f, call, slot, name, &param);
         }
 
+        if param.ty == TypeId::SCOPE {
+            return self.bind_scope_macro_param(f, call, slot, name, &param);
+        }
+
         if self.bind_literal_macro_param(call, i, slot, name, &param)? {
             return Ok(());
         }
@@ -234,6 +238,90 @@ impl Compiler {
         };
 
         self.add_const(mscope, name, param.span, Value::Code(code), TypeId::CODE);
+        Ok(())
+    }
+
+    /// A `Scope` parameter: the caller's scope for a `#scope_caller` default, or the scope a
+    /// `Scope` argument names. It is a constant of the expansion; a `Scope` has no runtime form.
+    fn bind_scope_macro_param(
+        &mut self,
+        f: &mut FnCtx,
+        call: &MacroCall,
+        slot: &Slot,
+        name: Sym,
+        param: &procs::ParamInfo,
+    ) -> Result<()> {
+        let MacroCall {
+            caller,
+            mscope,
+            sig,
+            args,
+            span,
+            ..
+        } = *call;
+        let (op, at) = match slot {
+            Slot::Default => {
+                let Some(default) = &param.default else {
+                    return err(
+                        Code::CallMissingValue,
+                        span,
+                        format!("`{name}` needs a `Scope` argument"),
+                    );
+                };
+
+                if matches!(default.kind, E::ScopeValue(ast::ScopeValue::Caller)) {
+                    self.add_const(
+                        mscope,
+                        name,
+                        param.span,
+                        Value::Scope(caller),
+                        TypeId::SCOPE,
+                    );
+                    return Ok(());
+                }
+
+                let op = self.check_expr(f, sig.scope, default, Some(TypeId::SCOPE))?;
+
+                (op, default.span)
+            }
+            Slot::Arg(a) => {
+                let arg = &args[*a];
+                let op = match (&arg.op, &arg.expr) {
+                    (Some(op), _) => op.clone(),
+                    (None, Some(expr)) => {
+                        self.check_expr(f, arg.scope, expr, Some(TypeId::SCOPE))?
+                    }
+                    (None, None) => {
+                        return err(
+                            Code::CallMissingValue,
+                            arg.span,
+                            format!("`{name}` needs a `Scope` argument"),
+                        );
+                    }
+                };
+
+                (op, arg.span)
+            }
+            Slot::Variadic(_) | Slot::Spread(_) => {
+                return crate::sema::lower::scope_at_runtime(param.span);
+            }
+        };
+        let Operand::Const {
+            value: Value::Scope(scope),
+            ..
+        } = op
+        else {
+            return err(
+                Code::TypeMismatch,
+                at,
+                format!(
+                    "`{name}` takes a `Scope`, but this is {}",
+                    self.ty.types.name(op.ty())
+                ),
+            );
+        };
+
+        self.add_const(mscope, name, param.span, Value::Scope(scope), TypeId::SCOPE);
         Ok(())
     }
 
@@ -482,6 +570,7 @@ impl Compiler {
 
         // Locals of the macro belong to the caller's procedure.
         self.ns.scopes[mscope.0 as usize].proc_depth = self.scope(caller).proc_depth;
+        self.ns.scopes[mscope.0 as usize].proc = Some(proc);
         let call = MacroCall {
             caller,
             mscope,
@@ -520,7 +609,7 @@ impl Compiler {
         }
 
         let caller_cleanup_serial = f.current_cleanup_serial();
-        let defer_depth = f.mark_defers();
+        let defer_depth = f.mark_defers(Some(mscope));
 
         f.macros.push(MacroFrame {
             caller_scope: caller,

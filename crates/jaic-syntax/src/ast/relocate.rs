@@ -11,7 +11,8 @@
 use super::{
     Arc, Arg, ArraySize, AsmBlock, AsmDecl, AsmItem, AsmOperand, AsmPin, AsmSize, Block, Case,
     CodeBody, Decl, EnumItem, EnumLit, Expr, ExprKind, File, ForOver, Ident, Import, Note, Notes,
-    Param, ProcHeader, ProcLit, RunBody, Span, Stmt, StmtKind, StructLit, SwitchStmt, UsingFilter,
+    Param, ProcHeader, ProcLit, RunBody, ScopeValue, Span, Stmt, StmtKind, StructLit, SwitchStmt,
+    UsingFilter,
 };
 use crate::fxhash::HashSet;
 use crate::source::FileId;
@@ -290,6 +291,7 @@ impl<'m> Relocator<'m> {
             | ExprKind::Char(_)
             | ExprKind::CallerLocation
             | ExprKind::CallerCode
+            | ExprKind::ScopeValue(ScopeValue::Caller | ScopeValue::Current)
             | ExprKind::File
             | ExprKind::Line
             | ExprKind::Filepath
@@ -409,6 +411,10 @@ impl<'m> Relocator<'m> {
                 self.args(&mut insert.replacements);
             }
             ExprKind::Location(inner) | ExprKind::ProcedureName(inner) => self.opt_boxed(inner),
+            ExprKind::ScopeValue(ScopeValue::Ident(name)) => self.ident(name),
+            ExprKind::ScopeValue(ScopeValue::Parent(inner) | ScopeValue::Make(inner)) => {
+                self.expr(inner);
+            }
             ExprKind::UnknownDirective(directive) => {
                 self.ident(&mut directive.name);
                 self.idents(&mut directive.flags);
@@ -719,8 +725,13 @@ impl<'m> Relocator<'m> {
                 values, ..
             } => self.args(values),
             StmtKind::Defer {
-                body, ..
-            } => self.stmt(body),
+                body,
+                scope,
+                ..
+            } => {
+                self.opt_boxed(scope);
+                self.stmt(body);
+            }
             StmtKind::Using(using) => {
                 self.expr(&mut using.value);
                 self.filter(&mut using.filter);
@@ -772,7 +783,14 @@ impl<'m> Relocator<'m> {
                 self.idents(&mut directive.flags);
                 self.exprs(&mut directive.args);
             }
-            StmtKind::PushContextDefer(push) => self.expr(&mut push.context),
+            StmtKind::PushContextDefer(push) => {
+                self.opt_expr(&mut push.scope);
+                self.expr(&mut push.context);
+            }
+            StmtKind::ScopeBind(bind) => {
+                self.expr(&mut bind.scope);
+                self.idents(&mut bind.names);
+            }
             StmtKind::Case(case) => {
                 if self.once(case) {
                     self.case(rc_mut(case));

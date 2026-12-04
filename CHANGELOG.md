@@ -54,6 +54,10 @@ Errors in popovers and under examples.
 
 Constant addresses, values returned from macros, and pointers to returned procedures' locals.
 
+- Macros take the caller's scope with `caller := #scope_caller`; `caller.name` resolves `name` there ([@x-2026-12-04-2128815100828217607]).
+- `#scope_current`, `#scope_ident(x)`, `#scope_parent(s)` and `#scope_make(s)` name scopes, `#scope_bind(s)(names)` adds names to one, and `#insert,scope(s)` checks code in one ([@hgranthorner/jails]).
+- `return,invoker` leaves the macro's caller; `defer,scope(s)` and `push_context,defer_pop(s)` end with scope `s` ([@kevinw/peel-c94c182cff8]).
+- A `for_expansion` may take `iterators` and `body_scope` scopes and bind `it` with `#scope_bind` ([@rezich/enumerated_array-a45ae6114f8]).
 - `jaic -os android` checks programs for arm64 and x64; it cannot build them yet.
 - A program may declare a procedure that an imported module also exports; calls use the program's own.
 - `Code_Procedure_Body.body_flags` has `ALREADY_MODIFIED`, set once `compiler_modify_procedure` replaced the body.

@@ -30,8 +30,8 @@ syn match jaiBuiltinFunc +\<\%(size_of\|type_of\|code_of\|type_info\|initializer
 syn match jaiDirective +#\h\w*+
 syn match jaiInclude +#\%(foreign_library\|foreign_system_library\|import\|library\|load\|system_library\)\>+
 syn match jaiPreCondit +#\%(complete\|else\|endif\|if\|ifdef\|ifx\|through\)\>+
-syn match jaiRun +#\%(bake_arguments\|bake_constants\|char\|code\|insert\|run\|string\|type\)\>+
-syn match jaiSpecialDirective +#\%(bytes\|caller_code\|caller_location\|compile_time\|exists\|file\|filepath\|line\|location\|placeholder\|procedure_name\|procedure_of_call\|this\)\>+
+syn match jaiRun +#\%(bake_arguments\|bake_constants\|char\|code\|insert\|run\|scope_bind\|string\|type\)\>+
+syn match jaiSpecialDirective +#\%(bytes\|caller_code\|caller_location\|compile_time\|exists\|file\|filepath\|line\|location\|placeholder\|procedure_name\|procedure_of_call\|scope_caller\|scope_current\|scope_ident\|scope_make\|scope_parent\|this\)\>+
 " END GENERATED
 
 " Notes: @foo and @"foo bar".

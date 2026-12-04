@@ -538,6 +538,9 @@ impl Compiler {
             let mut ty = match (&p.ty, &p.default) {
                 (Some(t), _) => self.poly_shape_type(scope, t),
                 (None, Some(d)) if matches!(d.kind, E::CallerCode) => TypeId::CODE,
+                (None, Some(d)) if matches!(d.kind, E::ScopeValue(ast::ScopeValue::Caller)) => {
+                    TypeId::SCOPE
+                }
                 (None, Some(d)) if matches!(d.kind, E::CallerLocation) => self
                     .preload_type(PreludeType::SourceCodeLocation, d.span)
                     .unwrap_or(TypeId::POLY_PARAM),

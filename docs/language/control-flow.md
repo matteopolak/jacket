@@ -59,6 +59,7 @@ In this example:
 - An `ifx` whose `then` is an untyped constant that can't take the expected type, as in `v * (ifx c then 0.9 else 1.0)`, takes its type from the `else` value or the constant's default {#flow.32}.
 - `defer` bodies run at scope exit in reverse order {#flow.19}. They also run on `return`, `break` and `continue` out of the scope {#flow.20}.
 - `push_context,defer_pop ctx;` holds a context for the rest of the block {#flow.21}.
+- `defer,scope(s)` and `push_context,defer_pop(s)` belong to the `Scope` `s` instead of the current block. See [macros and custom iteration](macros-and-custom-iteration.md#scopes).
 
 ## Changing it
 

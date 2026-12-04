@@ -211,5 +211,110 @@
     "mode": "native",
     "expected_stdout": "",
     "covers": "LINK-style linker arguments set in build options reach the Windows linker; elsewhere the program builds and runs"
+  },
+  {
+    "name": "scope-caller",
+    "main": "cases/scope-caller/main.jai",
+    "mode": "interp",
+    "expected_stdout": "Result is 42\n",
+    "covers": "a macro parameter defaulted to #scope_caller receives its caller's scope; a Scope passed on to another macro still names the first caller"
+  },
+  {
+    "name": "scope-member-lookup",
+    "main": "cases/scope-member-lookup/main.jai",
+    "mode": "interp",
+    "expected_stdout": "total 5 limit 100 twice 10\nafter 5\ninner 7\n",
+    "covers": "a member of a Scope resolves like an identifier written in that scope, searching enclosing scopes; it can be assigned and called"
+  },
+  {
+    "name": "scope-member-unknown",
+    "main": "cases/scope-member-unknown/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "`missing` is not declared in the given `Scope` or any scope enclosing it",
+    "expected_error_reason": "A Scope member must be declared in that scope or a scope enclosing it."
+  },
+  {
+    "name": "scope-caller-outside-macro",
+    "main": "cases/scope-caller-outside-macro/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "#scope_caller is only valid as the default of a macro parameter",
+    "expected_error_reason": "#scope_caller names the scope of a macro's caller, so it has no value elsewhere."
+  },
+  {
+    "name": "scope-caller-procedure",
+    "main": "cases/scope-caller-procedure/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "a `Scope` parameter is only allowed on a macro",
+    "expected_error_reason": "A Scope names a scope of the procedure being expanded into; only a macro expansion can use one."
+  },
+  {
+    "name": "scope-runtime-value",
+    "main": "cases/scope-runtime-value/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "a `Scope` exists only at compile time",
+    "expected_error_reason": "A Scope has no runtime value, so it cannot be stored in a variable."
+  },
+  {
+    "name": "scope-nested-procedure",
+    "main": "cases/scope-nested-procedure/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "cannot access local `value` of an enclosing procedure",
+    "expected_error_reason": "A Scope member that is a local of another procedure is not reachable from a nested procedure."
+  },
+  {
+    "name": "return-invoker",
+    "main": "cases/return-invoker/main.jai",
+    "mode": "interp",
+    "expected_stdout": "true false 0 empty -1\n",
+    "covers": "return,invoker in a macro leaves the procedure that invoked it, with or without values"
+  },
+  {
+    "name": "defer-scope",
+    "main": "cases/defer-scope/main.jai",
+    "mode": "interp",
+    "expected_stdout": "inner 2\nouter 1\nleaving outer at depth 0\nafter 0\nin the if\nafter the if\npadded 007\nplain 7\nx's block ends\n",
+    "covers": "defer,scope(s) and push_context,defer_pop(s) run at the end of the scope s, in reverse order with that scope's other cleanup"
+  },
+  {
+    "name": "scope-for-expansion",
+    "main": "cases/scope-for-expansion/main.jai",
+    "mode": "interp",
+    "expected_stdout": "0 30 1 40 2 10 3 20 \n[0]=30 [1]=40 [2]=10 \ntotal 90\n3 2 1 \n",
+    "covers": "a for_expansion taking iterators and body_scope Scopes binds the loop names with #scope_bind and inserts the body with #insert,scope; the backtick form still works"
+  },
+  {
+    "name": "scope-make-bind",
+    "main": "cases/scope-make-bind/main.jai",
+    "mode": "interp",
+    "expected_stdout": "row 0 -> 0\nrow 1 -> 1\nrow 2 -> 4\nhere row around true\ndeeper row\nident inner\n)|)|\n",
+    "covers": "#scope_make, #scope_parent, #scope_current, #scope_ident and #scope_bind build and name scopes that inserted code resolves names in"
+  },
+  {
+    "name": "scope-local-macro",
+    "main": "cases/scope-local-macro/main.jai",
+    "mode": "interp",
+    "expected_stdout": "second 2 7\n",
+    "covers": "a macro declared in a procedure reads and writes that procedure's locals through a Scope, through members and indexing"
+  },
+  {
+    "name": "scope-expected",
+    "main": "cases/scope-expected/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "this needs a `Scope`, but this is s64",
+    "expected_error_reason": "defer,scope(...) names the scope whose end runs the statement, so its operand must be a Scope."
+  },
+  {
+    "name": "scope-not-open",
+    "main": "cases/scope-not-open/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "this scope is not open here",
+    "expected_error_reason": "Cleanup deferred to a scope runs when that scope ends, so the scope must be open where the statement is."
+  },
+  {
+    "name": "scope-bind-unknown",
+    "main": "cases/scope-bind-unknown/main.jai",
+    "mode": "check_error",
+    "expected_stderr_contains": "`missing` is not declared here, so there is nothing to bind",
+    "expected_error_reason": "#scope_bind binds declarations visible where it is written."
   }
 ]

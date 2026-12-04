@@ -78,7 +78,7 @@ impl Compiler {
     /// modules that declare it; the same modules for an unknown member of a module.
     pub fn with_name_suggestion(&self, d: &Diagnostic) -> Option<Diagnostic> {
         match (d.code, d.data) {
-            (Code::UnknownIdentifier, Data::Scope(scope)) => {
+            (Code::UnknownIdentifier | Code::ScopeMemberUnknown, Data::Scope(scope)) => {
                 self.suggest_unknown_identifier(d, ScopeId(scope))
             }
             (Code::UnknownModuleMember, Data::Module(module)) => {

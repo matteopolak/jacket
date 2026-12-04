@@ -15,13 +15,14 @@
 //! `for` over an array or string, nothing mentions `n` in between or after the loop, and the loop body
 //! ends with `n += 1` (with no `continue` that could skip it) or starts with `defer n += 1;`.
 //! Every other mention of `n` in the body must read it.
-use super::{PlaceUse, place_use};
-use crate::syntax::Cx;
-use crate::{Edit, Finding, Fix};
 use jaic::ast::walk::{Node, walk, walk_node};
 use jaic::ast::{AssignOp, BinOp, Decl, DeclKind, ExprKind as E, ForOver, Stmt, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::types::{TypeId, TypeKind};
+
+use super::{PlaceUse, place_use};
+use crate::syntax::Cx;
+use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -149,6 +150,7 @@ fn examine_block(cx: &Cx, stmts: &[Stmt], block_end: u32, out: &mut Vec<Finding>
                         S::Defer {
                             body: d,
                             backtick: false,
+                            scope: None,
                         },
                     span,
                     ..

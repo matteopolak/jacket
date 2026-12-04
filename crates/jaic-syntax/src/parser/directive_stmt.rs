@@ -5,7 +5,8 @@ use super::stmt::stmt;
 use super::{PResult, Parser};
 use crate::ast::{
     AssertStmt, BinOp, CheckBits, Decl, DirectiveStmt, Expr, ExprKind, Ident, Import, ImportSource,
-    InsertStmt, ModuleParametersStmt, ScopeKind, StaticIfStmt, Stmt, StmtKind, SwitchStmt, UnOp,
+    InsertStmt, ModuleParametersStmt, ScopeBindStmt, ScopeKind, StaticIfStmt, Stmt, StmtKind,
+    SwitchStmt, UnOp,
 };
 use crate::diagnostics::Code;
 use crate::intern::Sym;
@@ -59,6 +60,7 @@ impl Parser<'_> {
             "add_context" => self.parse_add_context(),
             "module_parameters" => self.parse_module_parameters(),
             "placeholder" => self.parse_placeholder(),
+            "scope_bind" => self.parse_scope_bind(),
             "place" => self.parse_place(),
             "overlay" => self.parse_overlay(),
             "through" => {
@@ -520,6 +522,36 @@ impl Parser<'_> {
         self.end_stmt("after `#placeholder`")?;
         Ok(stmt(
             StmtKind::Placeholder(names),
+            start.to(self.prev_span()),
+        ))
+    }
+
+    /// `#scope_bind(scope)(a, b);`
+    fn parse_scope_bind(&mut self) -> PResult<Stmt> {
+        let start = self.bump();
+
+        self.expect(P::LParen, "after `#scope_bind`")?;
+        let scope = self.parse_expr()?;
+
+        self.expect(P::RParen, "after the `#scope_bind` scope")?;
+        self.expect(P::LParen, "before the names `#scope_bind` binds")?;
+        let mut names = Vec::new();
+
+        while !self.at(P::RParen) {
+            names.push(self.ident("as a name `#scope_bind` binds")?);
+
+            if !self.eat(P::Comma) {
+                break;
+            }
+        }
+
+        self.expect(P::RParen, "after the names `#scope_bind` binds")?;
+        self.end_stmt("after `#scope_bind`")?;
+        Ok(stmt(
+            StmtKind::ScopeBind(Box::new(ScopeBindStmt {
+                scope,
+                names,
+            })),
             start.to(self.prev_span()),
         ))
     }

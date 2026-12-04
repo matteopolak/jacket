@@ -31,6 +31,31 @@ bump :: () -> int {
     exported :: 7;
 
     #placeholder from_elsewhere;
+
+    caller_total :: (caller := #scope_caller) -> int #expand {
+        return caller.total;
+    }
+
+    add_later :: (caller := #scope_caller) #expand {
+        defer,scope(caller) caller.total += 100;
+    }
+
+    with_doubled :: (value: int, body: Code) #expand {
+        names :: #scope_make(#scope_parent(body));
+        doubled := value * 2;
+        #scope_bind(names)(doubled);
+        #insert,scope(names) body;
+    }
+
+    sign_of :: (x: int) -> int {
+        give :: (x: int) #expand {
+            if x < 0 return,invoker -1;
+        }
+
+        give(x);
+
+        return 1;
+    }
 });
 
 main :: () {
@@ -64,6 +89,19 @@ main :: () {
         for #v2 1..4 total += it;
 
         assert(total == 10);
+        assert(caller_total() == 10);
+
+        {
+            add_later();
+            assert(total == 10);
+        }
+
+        assert(total == 110);
+
+        with_doubled(21, #code {
+            assert(doubled == 42);
+        });
+        assert(sign_of(-5) == -1 && sign_of(5) == 1);
 
         assert(file_private + module_visible + exported == 18);
     });

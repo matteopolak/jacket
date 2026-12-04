@@ -17,14 +17,15 @@
 //! and `v` a local variable or parameter. Quiet when anything after the `defer` assigns `v` or
 //! takes its address (`v = null;` hands ownership on), when the `defer` holds more than the one
 //! call (`defer if failed free(v);`), and in macros.
+use jaic::ast::walk::{Node, walk};
+use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S};
+use jaic::sema::EntityId;
+
 use super::effects::{self, Effect};
 use super::frees::local_of;
 use super::{PlaceUse, place_use, statement_lists, suggesting};
 use crate::syntax::Cx;
 use crate::{Edit, Finding};
-use jaic::ast::walk::{Node, walk};
-use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S};
-use jaic::sema::EntityId;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -97,6 +98,7 @@ fn deferred_free<'a>(cx: &'a Cx, s: &Stmt) -> Option<(EntityId, &'a str)> {
     let S::Defer {
         body,
         backtick: false,
+        scope: None,
     } = &s.kind
     else {
         return None;

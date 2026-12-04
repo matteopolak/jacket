@@ -759,6 +759,21 @@ pub const DIRECTIVES: &[Directive] = &[
         about: Some("Part of the runtime support"),
     },
     Directive {
+        name: "scope_bind",
+        role: Some(DirectiveRole::Run),
+        about: Some("Makes the named declarations visible in a Scope"),
+    },
+    Directive {
+        name: "scope_caller",
+        role: Some(DirectiveRole::Value),
+        about: Some("The scope of a macro's caller as a Scope value"),
+    },
+    Directive {
+        name: "scope_current",
+        role: Some(DirectiveRole::Value),
+        about: Some("The scope it is written in as a Scope value"),
+    },
+    Directive {
         name: "scope_export",
         role: Some(DirectiveRole::Modifier),
         about: Some("Following declarations are exported"),
@@ -769,9 +784,24 @@ pub const DIRECTIVES: &[Directive] = &[
         about: Some("Following declarations are private to this file"),
     },
     Directive {
+        name: "scope_ident",
+        role: Some(DirectiveRole::Value),
+        about: Some("The scope that declares a name as a Scope value"),
+    },
+    Directive {
+        name: "scope_make",
+        role: Some(DirectiveRole::Value),
+        about: Some("A new empty Scope inside another"),
+    },
+    Directive {
         name: "scope_module",
         role: Some(DirectiveRole::Modifier),
         about: Some("Following declarations are private to this module"),
+    },
+    Directive {
+        name: "scope_parent",
+        role: Some(DirectiveRole::Value),
+        about: Some("The scope enclosing a Scope or a Code value"),
     },
     Directive {
         name: "specified",

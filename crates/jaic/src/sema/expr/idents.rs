@@ -71,7 +71,7 @@ impl Compiler {
             );
         };
         let inner = self.new_block_scope(scope, span);
-        let depth = f.mark_defers();
+        let depth = f.mark_defers(Some(inner));
 
         self.check_block_stmts(f, inner, rest)?;
         let mut op = self.check_expr(f, inner, last, expected)?;
@@ -180,18 +180,121 @@ impl Compiler {
         name: Sym,
         span: Span,
     ) -> Result<Operand> {
-        if f.type_only
-            && let Some(ty) = self.struct_field_type(scope, name, span)?
-        {
-            let addr = f.b.iconst(Ty::Ptr, 0);
+        match self.check_name(f, scope, scope, name, span)? {
+            Some(op) => Ok(op),
+            None => Err(Box::new(
+                Diagnostic::new(
+                    Code::UnknownIdentifier,
+                    span,
+                    format!("unknown identifier `{name}`"),
+                )
+                .with_data(Data::Scope(scope.0)),
+            )),
+        }
+    }
 
-            return Ok(Operand::Place {
-                ty,
-                addr,
-            });
+    /// `scope.name` for a `Scope` value: `name` resolved as an identifier written in `target`
+    /// would be, searching the scopes around it. The result is used from `at`, so a local of
+    /// another procedure is out of reach there.
+    pub(in crate::sema) fn scope_member(
+        &mut self,
+        f: &mut FnCtx,
+        at: ScopeId,
+        target: ScopeId,
+        name: Sym,
+        span: Span,
+    ) -> Result<Operand> {
+        if let Some(op) = self.check_name(f, target, at, name, span)? {
+            return Ok(op);
         }
 
-        match self.lookup_full(scope, name)? {
+        Err(Box::new(
+            Diagnostic::new(
+                Code::ScopeMemberUnknown,
+                span,
+                format!("`{name}` is not declared in the given `Scope` or any scope enclosing it"),
+            )
+            .with_help(format!(
+                "searched, innermost first: {}",
+                self.describe_scope_chain(target)
+            ))
+            .with_data(Data::Scope(target.0)),
+        ))
+    }
+
+    /// The scopes a lookup from `scope` searches, innermost first, as a reader names them.
+    fn describe_scope_chain(&self, scope: ScopeId) -> String {
+        let mut parts: Vec<String> = Vec::new();
+        let mut current = Some(scope);
+
+        while let Some(sid) = current {
+            let s = self.scope(sid);
+            let part = match (s.kind, s.proc) {
+                (ScopeKind::Macro, Some(p)) => format!("the expansion of `{}`", self.proc(p).name),
+                (ScopeKind::Proc, Some(p)) => format!("the body of `{}`", self.proc(p).name),
+                (ScopeKind::Macro | ScopeKind::Proc, None) => "a procedure body".into(),
+                (ScopeKind::Block, _) => "a block".into(),
+                (ScopeKind::Struct(t), _) => format!("struct `{}`", self.ty.types.name(t)),
+                (ScopeKind::StructParams, _) => "struct parameters".into(),
+                (ScopeKind::File, _) => match s.file {
+                    Some(file) => {
+                        let path = self.src.sources.get(file).path.to_path();
+
+                        match path.file_name() {
+                            Some(name) => format!("file `{}`", name.to_string_lossy()),
+                            None => "a file".into(),
+                        }
+                    }
+                    None => "a file".into(),
+                },
+                (ScopeKind::Module, _) => {
+                    match self.ns.modules[s.module.0 as usize].name.as_str() {
+                        "" => "the program's module".into(),
+                        name => format!("module `{name}`"),
+                    }
+                }
+                (ScopeKind::Root, _) => "the builtins".into(),
+            };
+
+            // Nested blocks read as one step.
+            if parts.last() != Some(&part) || part != "a block" {
+                parts.push(part);
+            }
+
+            current = s.parent;
+        }
+
+        parts.join(", ")
+    }
+
+    /// Resolves `name` from `lookup` into an operand used from `at`, or `None` when nothing
+    /// there declares it. An identifier is looked up and used in the same scope.
+    fn check_name(
+        &mut self,
+        f: &mut FnCtx,
+        lookup: ScopeId,
+        at: ScopeId,
+        name: Sym,
+        span: Span,
+    ) -> Result<Option<Operand>> {
+        // Only the type is wanted, so the address is never used.
+        let type_only_field = |c: &mut Self, f: &mut FnCtx| -> Result<Option<Operand>> {
+            if !f.type_only {
+                return Ok(None);
+            }
+
+            Ok(c.struct_field_type(lookup, name, span)?
+                .map(|ty| Operand::Place {
+                    ty,
+                    addr: f.b.iconst(Ty::Ptr, 0),
+                }))
+        };
+
+        if let Some(op) = type_only_field(self, f)? {
+            return Ok(Some(op));
+        }
+
+        match self.lookup_full(lookup, name)? {
             Found::Using(entry, member) => {
                 let place = match &entry {
                     scope::UsingEntry::Place {
@@ -205,14 +308,14 @@ impl Compiler {
                 };
 
                 if place.is_some() {
-                    let providers = self.ambiguous_using_providers(scope, member)?;
+                    let providers = self.ambiguous_using_providers(lookup, member)?;
 
                     if !providers.is_empty() {
                         return Err(self.ambiguous_using_member(member, span, &providers));
                     }
                 }
 
-                let op = self.using_member(f, scope, entry, member, span)?;
+                let op = self.using_member(f, at, entry, member, span)?;
 
                 // `name` stands for `value.name`: hover and go to definition treat it as the field.
                 if let Some(ty) = place {
@@ -220,37 +323,15 @@ impl Compiler {
                     self.ed.named_using_member(member);
                 }
 
-                Ok(op)
+                Ok(Some(op))
             }
+            Found::Entities(ids) if ids.is_empty() => type_only_field(self, f),
             Found::Entities(ids) => {
-                if ids.is_empty() {
-                    if f.type_only
-                        && let Some(ty) = self.struct_field_type(scope, name, span)?
-                    {
-                        // Only the type is wanted, so the address is never used.
-                        let addr = f.b.iconst(Ty::Ptr, 0);
-
-                        return Ok(Operand::Place {
-                            ty,
-                            addr,
-                        });
-                    }
-
-                    return Err(Box::new(
-                        Diagnostic::new(
-                            Code::UnknownIdentifier,
-                            span,
-                            format!("unknown identifier `{name}`"),
-                        )
-                        .with_data(Data::Scope(scope.0)),
-                    ));
-                }
-
                 if let [id] = ids[..] {
-                    self.note_use_before_declaration(scope, id, name, span)?;
+                    self.note_use_before_declaration(lookup, id, name, span)?;
                 }
 
-                let op = self.entities_operand(f, scope, &ids, span);
+                let op = self.entities_operand(f, at, &ids, span);
 
                 // A name whose declaration failed (a `#run` that asserted) still names it, so it
                 // is colored and navigable as it is when the declaration succeeds.
@@ -261,7 +342,7 @@ impl Compiler {
                 }
 
                 self.ed.named(span, &ids);
-                op
+                op.map(Some)
             }
         }
     }

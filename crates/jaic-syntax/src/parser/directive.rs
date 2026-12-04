@@ -4,8 +4,8 @@ use std::sync::Arc;
 use super::expr::mk;
 use super::{PResult, Parser};
 use crate::ast::{
-    Block, CodeBody, DirectiveKind, Expr, ExprKind, Ident, InsertExpr, Notes, RunBody, Stmt,
-    StmtKind, TypeModifier, UnknownDirective,
+    Block, CodeBody, DirectiveKind, Expr, ExprKind, Ident, InsertExpr, Notes, RunBody, ScopeValue,
+    Stmt, StmtKind, TypeModifier, UnknownDirective,
 };
 use crate::diagnostics::Code;
 use crate::lexer::{P, Tok};
@@ -22,6 +22,11 @@ raw_enum! {
     pub(super) enum Directive by name {
         CallerLocation = "caller_location",
         CallerCode = "caller_code",
+        ScopeCaller = "scope_caller",
+        ScopeCurrent = "scope_current",
+        ScopeIdent = "scope_ident",
+        ScopeParent = "scope_parent",
+        ScopeMake = "scope_make",
         File = "file",
         Line = "line",
         Filepath = "filepath",
@@ -74,6 +79,15 @@ impl Parser<'_> {
         match directive {
             Directive::CallerLocation => self.parse_leaf_directive(start, ExprKind::CallerLocation),
             Directive::CallerCode => self.parse_leaf_directive(start, ExprKind::CallerCode),
+            Directive::ScopeCaller => {
+                self.parse_leaf_directive(start, ExprKind::ScopeValue(ScopeValue::Caller))
+            }
+            Directive::ScopeCurrent => {
+                self.parse_leaf_directive(start, ExprKind::ScopeValue(ScopeValue::Current))
+            }
+            Directive::ScopeIdent => self.parse_scope_ident(start),
+            Directive::ScopeParent => self.parse_scope_operand(start, ScopeValue::Parent),
+            Directive::ScopeMake => self.parse_scope_operand(start, ScopeValue::Make),
             Directive::File => self.parse_leaf_directive(start, ExprKind::File),
             Directive::Line => self.parse_leaf_directive(start, ExprKind::Line),
             Directive::Filepath => self.parse_leaf_directive(start, ExprKind::Filepath),
@@ -124,6 +138,36 @@ impl Parser<'_> {
     ) -> PResult<Expr> {
         self.bump();
         Ok(mk(kind, start))
+    }
+
+    /// `#scope_ident(name)`.
+    fn parse_scope_ident(&mut self, start: crate::source::Span) -> PResult<Expr> {
+        self.bump();
+        self.expect(P::LParen, "after `#scope_ident`")?;
+        let name = self.ident("as the name `#scope_ident` looks up")?;
+        let end = self.expect(P::RParen, "after the `#scope_ident` name")?;
+
+        Ok(mk(
+            ExprKind::ScopeValue(ScopeValue::Ident(name)),
+            start.to(end),
+        ))
+    }
+
+    /// `#scope_parent(x)` and `#scope_make(x)`: a directive with one parenthesized operand.
+    fn parse_scope_operand(
+        &mut self,
+        start: crate::source::Span,
+        ctor: fn(Box<Expr>) -> ScopeValue,
+    ) -> PResult<Expr> {
+        self.bump();
+        self.expect(P::LParen, "after the directive")?;
+        let operand = self.parse_expr()?;
+        let end = self.expect(P::RParen, "after the directive operand")?;
+
+        Ok(mk(
+            ExprKind::ScopeValue(ctor(Box::new(operand))),
+            start.to(end),
+        ))
     }
 
     /// Flags written directly after a directive, with no space before the comma.
