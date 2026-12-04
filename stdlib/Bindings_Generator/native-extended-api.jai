@@ -276,6 +276,8 @@ clang_remap_getNumFiles :: (arg0: CXRemapping) -> u32 #foreign libclang;
 clang_remap_getFilenames :: (arg0: CXRemapping, arg1: u32, arg2: *CXString, arg3: *CXString) -> void #foreign libclang;
 clang_remap_dispose :: (arg0: CXRemapping) -> void #foreign libclang;
 
+#scope_file
+
 #if OS == .WINDOWS {
     time_t :: s64;
 } else {
@@ -283,7 +285,5 @@ clang_remap_dispose :: (arg0: CXRemapping) -> void #foreign libclang;
 
     time_t :: POSIX.time_t;
 }
-
-#scope_file
 
 libclang :: #library "../internal/developer-tools/clang-bindings/clang"; @native(developer)
