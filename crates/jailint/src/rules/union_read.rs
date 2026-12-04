@@ -121,11 +121,8 @@ fn filled_by_caller(cx: &Cx, header: &jaic::ast::ProcHeader, base: &Expr) -> boo
 
     let mut root = base;
 
-    loop {
-        match &root.kind {
-            E::Member(inner, _) | E::Index(inner, _) | E::Unary(UnOp::Star, inner) => root = inner,
-            _ => break,
-        }
+    while let E::Member(inner, _) | E::Index(inner, _) | E::Unary(UnOp::Star, inner) = &root.kind {
+        root = inner;
     }
 
     let E::Ident(name) = &root.kind else {
