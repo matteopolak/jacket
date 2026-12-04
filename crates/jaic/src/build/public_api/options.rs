@@ -280,6 +280,7 @@ fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64) -> Result<TypeId, Trap>
         let os = match os {
             crate::target::TargetOs::Windows => crate::builtin_keys::OsTag::Windows as u64,
             crate::target::TargetOs::Linux => crate::builtin_keys::OsTag::Linux as u64,
+            crate::target::TargetOs::Android => crate::builtin_keys::OsTag::Android as u64,
             crate::target::TargetOs::MacOS => crate::builtin_keys::OsTag::MacOS as u64,
             crate::target::TargetOs::Wasm => crate::builtin_keys::OsTag::Wasm as u64,
             crate::target::TargetOs::None => crate::builtin_keys::OsTag::None as u64,

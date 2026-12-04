@@ -182,7 +182,8 @@ impl Toolchain {
             (TargetOs::Windows, TargetAbi::Gnu) => &windows_gnu::WINDOWS_GNU,
             (TargetOs::Windows, _) => &windows_msvc::WINDOWS_MSVC,
             (TargetOs::MacOS, _) => &macos::MACOS,
-            (TargetOs::Linux, _) => &linux::LINUX,
+            // Bionic is checked with the Linux runtime names; building for Android is refused earlier.
+            (TargetOs::Linux | TargetOs::Android, _) => &linux::LINUX,
             (TargetOs::Wasm, _) => &wasm::WASM,
             (TargetOs::None, _) => &freestanding::FREESTANDING,
         }

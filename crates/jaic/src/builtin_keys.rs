@@ -26,6 +26,7 @@ raw_enum! {
         None = 0,
         Windows = 2,
         Linux = 3,
+        Android = 4,
         MacOS = 6,
         Wasm = 11,
     }

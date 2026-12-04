@@ -55,6 +55,7 @@ Errors in popovers and under examples.
 
 Constant addresses, values returned from macros, and pointers to returned procedures' locals.
 
+- `jaic -os android` checks programs for arm64 and x64; it cannot build them yet.
 - `*TABLE[i]` and `*CONSTANT.field` point at the constant's storage, not a stack copy (focai on Zulip).
 - `return x;` in a `#expand` macro without results is an error, as in a procedure, instead of dropping `x`.
 - `it` in `for * TABLE` over a constant points at the constant's storage and stays valid after the procedure returns.

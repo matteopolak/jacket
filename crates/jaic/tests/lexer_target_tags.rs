@@ -9,6 +9,7 @@ fn target_members_are_known_tags() {
         TargetOs::Linux,
         TargetOs::MacOS,
         TargetOs::Wasm,
+        TargetOs::Android,
     ] {
         assert!(OS_TAGS.contains(&os_member(os)));
     }

@@ -93,7 +93,7 @@ The metaprogram's `additional_linker_arguments` are Jai strings, held as `String
 ## Running from source and cargo features
 
 ```sh
-cargo run -p jaic-cli -- file.jai -check [-I dir] [-os linux|windows|macos]
+cargo run -p jaic-cli -- file.jai -check [-I dir] [-os linux|windows|macos|wasm|android]
 cargo run -p jaic-cli -- file.jai -interp
 ```
 

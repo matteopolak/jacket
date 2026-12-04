@@ -449,6 +449,7 @@ mod imp {
                                 TargetOs::Linux => "LINUX",
                                 TargetOs::MacOS => "MACOS",
                                 TargetOs::Wasm => "WASM",
+                                TargetOs::Android => "ANDROID",
                                 TargetOs::None => "NONE",
                             },
                             &[
