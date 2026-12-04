@@ -13,7 +13,7 @@
 // ```
 
 #if OS == .MACOS {
-    #load "../internal/clipboard/cocoa.jai";
+    #load "cocoa.jai";
 } else #if OS == .WINDOWS {
     #load "win32.jai";
 } else #if OS == .LINUX {
