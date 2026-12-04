@@ -88,6 +88,13 @@ Module :: struct {
 
 MODULES :: Module.[
     .{
+        name = "rpmalloc",
+        headers = .["rpmalloc/rpmalloc/rpmalloc.h"],
+        // The SDK is built with its heap API and run-time configuration.
+        defines = .["RPMALLOC_FIRST_CLASS_HEAPS=1", "RPMALLOC_CONFIGURABLE=1"],
+        library = "sdk",
+    },
+    .{
         name = "lz4",
         headers = .["lz4/lib/lz4.h", "lz4/lib/lz4hc.h"],
         library = "liblz4",

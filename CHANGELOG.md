@@ -108,6 +108,7 @@ Fuzzing and parser fixes.
 - `POSIX` on Android is generated from a pinned NDK sysroot for arm64 and x64.
 - `Android`, `Android/AAudio` and `Android/EGL` are generated from the NDK headers and the native app glue.
 - The stdlib target check also covers Android on x64 and arm64.
+- The `Rpmalloc` SDK declarations are generated from the pinned `rpmalloc.h`.
 - `Extensions/Io` runs on Android, and `Sound_Player` says in its own message that it has no Android backend.
 - `Bindings_Generator` binds a macro that casts an integer to a procedure typedef, such as `SIG_IGN`.
 - `Bindings_Generator` binds array parameters with a nullability qualifier and macros that use `?:`.

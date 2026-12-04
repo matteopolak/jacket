@@ -24,6 +24,7 @@ import tempfile
 from pathlib import Path
 
 import gl_procedures
+from native_bindings import rpmalloc_profiles
 from native.build_native_libs import fetch
 from toolkit.download import pinned
 from toolkit.host import require_tool
@@ -38,6 +39,7 @@ DRIVER = Path(__file__).with_name('generate.jai')
 # Each generated module and the pins its headers come from, as (manifest, pin). The headers, defines and
 # libraries of a module are in generate.jai, which names a header by its pin: `lz4/lib/lz4.h`.
 MODULES = {
+    'rpmalloc': [(SDK_HEADERS, 'rpmalloc')],
     'lz4': [(NATIVE_LIBS, 'lz4')],
     'xxHash': [(NATIVE_LIBS, 'xxhash070')],
     'stb_image': [(NATIVE_LIBS, 'stb')],
@@ -467,6 +469,9 @@ def main():
                     outputs.append((f'declarations/android-{cpu}.jai', 'Operating_System_Tag.LINUX',
                                     [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}']))
                     sysroots[f'declarations/android-{cpu}.jai'] = root
+            if module == 'rpmalloc':
+                folder = 'internal/bindings/rpmalloc-sdk'
+                outputs = [('module.jai', 'OS', [])]
             if module in ANDROID_MODULES:
                 folder = ANDROID_MODULES[module]
                 source = pins_of(SDK_HEADERS)['android_ndk']
@@ -480,6 +485,10 @@ def main():
                                 msvc_arguments(windows) if module in MSVC_CXX else windows))
             for name, system, clang_arguments in outputs:
                 text = generate(module, jaic, jaifmt, Path(scratch), system, clang_arguments, args.aftermath_sdk, sdk=sysroots.get(name))
+                if module == 'rpmalloc':
+                    text = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
+                                          input=rpmalloc_profiles.sdk_module(text), capture_output=True, text=True,
+                                          check=True).stdout
                 out = ROOT / 'stdlib' / folder / name
                 if args.check:
                     if not out.is_file() or out.read_text() != text:
