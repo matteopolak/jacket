@@ -252,3 +252,39 @@ capture_log :: (text: string, data: *void, info: Log_Info) {
     free(captured.*);
     captured.* = copy_string(text);
 }
+
+#scope_file
+
+bytes_hash :: (bytes: [] u8) -> u64 {
+    hash: u64 = 14695981039346656037;
+
+    for bytes hash = (hash ^ it) * 1099511628211;
+
+    return hash;
+}
+
+// How many pixels are not (nearly) the background colour, and how many distinct colours there are
+// when each channel is cut to 4 bits.
+frame_coverage :: (pixels: [] u8, clear: [4] float) -> s64, s64 {
+    background: [3] s32;
+
+    for 0..2 background[it] = cast(s32) (clear[it] * 255 + 0.5);
+
+    seen: [4096] bool;
+    covered, colors := 0, 0;
+
+    for pixel: 0..pixels.count / 4 - 1 {
+        r, g, b := cast(s32) pixels[pixel * 4], cast(s32) pixels[pixel * 4 + 1], cast(s32) pixels[pixel * 4 + 2];
+
+        if abs(r - background[0]) > 6 || abs(g - background[1]) > 6 || abs(b - background[2]) > 6 covered += 1;
+
+        key := ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+
+        if !seen[key] {
+            seen[key] = true;
+            colors += 1;
+        }
+    }
+
+    return covered, colors;
+}
