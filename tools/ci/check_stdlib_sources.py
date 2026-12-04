@@ -5,6 +5,8 @@ Usage: tools/ci/check_stdlib_sources.py
 
 - Fails when a `[@key, ...]` in a `// Sources:` comment line names a key with no `## key` heading in
   `docs/sources/*.md`.
+- Fails when the location of a citation does not fit its key: `path:line` for `code-N`, `h:mm:ss` for a video,
+  nothing or a line number for a post (`sources.media.locator_problem`).
 - Reports, without failing, how many public hand-written names (an overloaded name is one) have no `Sources:` line at the end
   of any of their doc comments (the video citations are still to come, so a gap is not an error yet).
 
@@ -19,12 +21,13 @@ from collections import Counter
 from pathlib import Path
 
 from sources import declarations
+from sources.media import locator_problem
 from sources.write_sources import SOURCES
 from toolkit.repo import ROOT
 
 STDLIB = ROOT / "stdlib"
 CATALOGUE = ROOT / "docs/sources"
-CITATION = re.compile(r"\[@([^\s,\]]+)")
+CITATION = re.compile(r"\[@([^\s,\]]+)(?:,\s*([^\]]*?))?\s*\]")
 HEADING = re.compile(r"^## (\S+)\s*$", re.M)
 
 
@@ -39,9 +42,12 @@ def unknown_keys(files: dict[Path, str], known: set[str], root: Path = ROOT) -> 
         for number, line in enumerate(text.splitlines(), 1):
             if "Sources:" not in line or not line.lstrip().startswith("//"):
                 continue
-            for key in CITATION.findall(line):
+            for key, locator in CITATION.findall(line):
+                where = f"{path.relative_to(root)}:{number}"
                 if key not in known:
-                    problems.append(f"{path.relative_to(root)}:{number}: `{key}` has no heading in docs/sources")
+                    problems.append(f"{where}: `{key}` has no heading in docs/sources")
+                elif (why := locator_problem(key, locator)):
+                    problems.append(f"{where}: `[@{key}, {locator}]`: {why}")
     return problems
 
 
