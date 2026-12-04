@@ -410,6 +410,26 @@ impl Compiler {
             }
         }
 
+        // The types of the `it` / `it_index` the macro declares, for the loop's name hints.
+        let declared = ["it", "it_index"].map(|name| {
+            let id = [names, body.scope].into_iter().find_map(|holder| {
+                self.scope(holder)
+                    .names
+                    .get(&Sym::intern(name))?
+                    .last()
+                    .copied()
+            })?;
+
+            match self.entity(id).kind {
+                EntityKind::Local {
+                    ty, ..
+                } => Some(ty),
+                _ => None,
+            }
+        });
+
+        self.ide_note_loop_hints(body.name_spans, body.iterated, declared);
+
         // Alias custom iterator names to the macro's `it` / `it_index`. The renamed
         // originals are hidden from the body, so an enclosing `it_index` stays visible.
         let mut hidden = Vec::new();

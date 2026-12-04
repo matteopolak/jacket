@@ -255,7 +255,7 @@ tests/compiler/regressions/auto-bake-omitted-default.jai:700..711 Some(P(step@te
 tests/compiler/regressions/auto-bake-omitted-default.jai:723..742 Some(P(assert@stdlib/internal/basic/scalar.jai))
 tests/compiler/regressions/auto-bake-omitted-default.jai:748..761 Some(P(print@stdlib/internal/basic/scalar.jai#2))
 ## for_expansions (0)
-## implicit_loop_names (0)
+## loop_hints (0)
 ## ainfo (44)
 tests/compiler/regressions/auto-bake-omitted-default.jai:279..284 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
 tests/compiler/regressions/auto-bake-omitted-default.jai:303..307 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }

@@ -472,7 +472,7 @@ impl Compiler {
             for_,
             span,
         );
-        self.ide_note_loop_hints(for_, a.span, [ty, TypeId::S64]);
+        self.ide_note_loop_hints(for_.name_spans(), a.span, [Some(ty), Some(TypeId::S64)]);
         let defer_depth = f.mark_defers();
 
         f.loops.push(LoopFrame {
@@ -685,7 +685,7 @@ impl Compiler {
                 for_,
                 (procs, leading),
                 (it_name, index_name),
-                span,
+                (span, c.span),
             );
         }
 
@@ -729,7 +729,7 @@ impl Compiler {
                 (scope, for_),
                 (procs, leading),
                 (it_name, index_name),
-                (cty, span),
+                (cty, (span, iterated)),
             );
         }
 
@@ -875,7 +875,11 @@ impl Compiler {
             for_,
             span,
         );
-        self.ide_note_loop_hints(for_, iterated, [it_ty, TypeId::S64]);
+        self.ide_note_loop_hints(
+            for_.name_spans(),
+            iterated,
+            [Some(it_ty), Some(TypeId::S64)],
+        );
         let remove = if fixed.is_none() {
             LoopRemove::Array(container.clone(), idx, elem, for_.reverse, array_kind)
         } else {
@@ -1024,11 +1028,11 @@ impl Compiler {
         (scope, for_): (ScopeId, &ast::For),
         (procs, leading): (Vec<ProcId>, Vec<CallArg>),
         names: (Sym, Sym),
-        (cty, span): (TypeId, Span),
+        (cty, (span, iterated)): (TypeId, (Span, Span)),
     ) -> Result<()> {
         let candidates = procs.clone();
 
-        match self.check_for_expansion(f, scope, for_, (procs, leading), names, span) {
+        match self.check_for_expansion(f, scope, for_, (procs, leading), names, (span, iterated)) {
             Err(e)
                 if e.code == Code::CallMismatch
                     && for_.iterator.is_none()
@@ -1139,7 +1143,7 @@ impl Compiler {
         for_: &ast::For,
         (procs, leading): (Vec<ProcId>, Vec<CallArg>),
         (it_name, index_name): (Sym, Sym),
-        span: Span,
+        (span, iterated): (Span, Span),
     ) -> Result<()> {
         // The body becomes a Code value; names declared with backticks land in the loop scope.
         let loop_scope = self.new_hidden_scope(scope);
@@ -1195,7 +1199,8 @@ impl Compiler {
             scope: loop_scope,
             it_name,
             index_name,
-            name_spans: [for_.it.map(|i| i.span), for_.index.map(|i| i.span)],
+            name_spans: for_.name_spans(),
+            iterated,
             caller_names: f
                 .macros
                 .last()

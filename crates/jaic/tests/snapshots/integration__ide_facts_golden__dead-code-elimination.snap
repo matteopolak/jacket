@@ -37,8 +37,8 @@ tests/compiler/regressions/dead-code-elimination.jai:1654..1656 Entity(E(ok@test
 tests/compiler/regressions/dead-code-elimination.jai:1693..1700 Entity(E(message@tests/compiler/regressions/dead-code-elimination.jai:1693)) *Message decl=true
 tests/compiler/regressions/dead-code-elimination.jai:1704..1729 Procs([P(compiler_wait_for_message@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
 tests/compiler/regressions/dead-code-elimination.jai:1744..1751 Entity(E(message@tests/compiler/regressions/dead-code-elimination.jai:1693)) *Message decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1752..1756 Member(`kind`) enum decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1761..1769 Member(`COMPLETE`) enum decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1752..1756 Member(`kind`) Kind decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1761..1769 Member(`COMPLETE`) Kind decl=false
 tests/compiler/regressions/dead-code-elimination.jai:1784..1786 Entity(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1654)) bool decl=false
 tests/compiler/regressions/dead-code-elimination.jai:1796..1812 Type(T(Message_Complete)) Type decl=false
 tests/compiler/regressions/dead-code-elimination.jai:1814..1821 Entity(E(message@tests/compiler/regressions/dead-code-elimination.jai:1693)) *Message decl=false
@@ -142,9 +142,9 @@ tests/compiler/regressions/dead-code-elimination.jai:1678..1682 bool true false
 tests/compiler/regressions/dead-code-elimination.jai:1704..1729 (compile-time entity) false false
 tests/compiler/regressions/dead-code-elimination.jai:1704..1731 *Message false false
 tests/compiler/regressions/dead-code-elimination.jai:1744..1751 *Message false false
-tests/compiler/regressions/dead-code-elimination.jai:1744..1756 enum false false
+tests/compiler/regressions/dead-code-elimination.jai:1744..1756 Kind false false
 tests/compiler/regressions/dead-code-elimination.jai:1744..1769 bool false false
-tests/compiler/regressions/dead-code-elimination.jai:1760..1769 enum true false
+tests/compiler/regressions/dead-code-elimination.jai:1760..1769 Kind true false
 tests/compiler/regressions/dead-code-elimination.jai:1784..1786 bool false false
 tests/compiler/regressions/dead-code-elimination.jai:1790..1821 *Message_Complete false false
 tests/compiler/regressions/dead-code-elimination.jai:1790..1833 enum false false
@@ -240,12 +240,12 @@ tests/compiler/regressions/dead-code-elimination.jai:2128..2151 Some(P(assert@st
 tests/compiler/regressions/dead-code-elimination.jai:2135..2144 Some(P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242))
 tests/compiler/regressions/dead-code-elimination.jai:2157..2170 Some(P(print@stdlib/internal/basic/scalar.jai#2))
 ## for_expansions (0)
-## implicit_loop_names (0)
+## loop_hints (0)
 ## ainfo (31)
 tests/compiler/regressions/dead-code-elimination.jai:1398..1430 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
 tests/compiler/regressions/dead-code-elimination.jai:1465..1466 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) }
-tests/compiler/regressions/dead-code-elimination.jai:1473..1492 AInfo { iv: Interval { lo: 0, hi: 255 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1495..1505 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1473..1492 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1495..1505 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
 tests/compiler/regressions/dead-code-elimination.jai:1511..1540 AInfo { iv: Interval { lo: 0, hi: 255 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
 tests/compiler/regressions/dead-code-elimination.jai:1543..1547 AInfo { iv: Interval { lo: 0, hi: 255 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: Some(E(mode@tests/compiler/regressions/dead-code-elimination.jai:1367)) }
 tests/compiler/regressions/dead-code-elimination.jai:1580..1581 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) }
@@ -253,9 +253,9 @@ tests/compiler/regressions/dead-code-elimination.jai:1613..1614 AInfo { iv: Inte
 tests/compiler/regressions/dead-code-elimination.jai:1646..1647 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) }
 tests/compiler/regressions/dead-code-elimination.jai:1660..1665 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
 tests/compiler/regressions/dead-code-elimination.jai:1678..1682 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1744..1756 AInfo { iv: Interval { lo: 0, hi: 255 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1744..1756 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
 tests/compiler/regressions/dead-code-elimination.jai:1744..1769 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1760..1769 AInfo { iv: Interval { lo: 6, hi: 6 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1760..1769 AInfo { iv: Interval { lo: 6, hi: 6 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
 tests/compiler/regressions/dead-code-elimination.jai:1784..1786 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: Some(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1654)) }
 tests/compiler/regressions/dead-code-elimination.jai:1790..1833 AInfo { iv: Interval { lo: 0, hi: 255 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
 tests/compiler/regressions/dead-code-elimination.jai:1790..1842 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }

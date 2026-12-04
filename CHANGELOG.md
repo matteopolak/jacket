@@ -134,6 +134,7 @@ Semantic colours, diagnostics order, edits near local constants, hovers over unk
 - An empty struct literal passed to a procedure with `#modify` offers the struct's fields.
 - Hovering a module alias in code the compile skipped shows the module's summary.
 - Inlay hints on `for` loops read as `for value: T, index: s64: xs`, and now cover named variables. (#95, @Sorrow-Scarlet)
+- Inlay hints on `for` loops also cover custom iterators, `for:name xs` and `for value, key: table`.
 
 ## [0.44.0] - 2026-12-02
 
