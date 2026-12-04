@@ -290,7 +290,7 @@ jai: #import "macos";
 jai: #import "Socket";
 
 # <sys/stat.h>
-struct stat_t = struct stat : st_dev st_mode st_nlink st_ino st_uid st_gid st_rdev st_atime=st_atimespec st_mtime=st_mtimespec st_ctime=st_ctimespec st_birthtime=st_birthtimespec st_size st_blocks st_blksize st_flags st_gen
+struct stat_t = struct stat : st_dev st_mode st_nlink st_ino st_uid st_gid st_rdev st_atimespec st_mtimespec st_ctimespec st_birthtimespec st_size st_blocks st_blksize st_flags st_gen
 int mode_t
 int dev_t
 int ino_t
@@ -347,7 +347,7 @@ struct timeval = struct timeval : tv_sec tv_usec
 struct itimerval = struct itimerval : it_interval it_value
 struct timezone_1 = struct timezone : tz_minuteswest tz_dsttime
 struct stack_t = stack_t : ss_sp ss_size ss_flags
-struct sigaction_t = struct sigaction : sa_handler sa_sigaction sa_mask sa_flags
+struct sigaction_t = struct sigaction : __sigaction_u.__sa_handler=sa_handler __sigaction_u.__sa_sigaction=sa_sigaction sa_mask sa_flags
 struct siginfo_t = siginfo_t : si_signo si_errno si_code si_pid si_uid si_status si_addr si_value
 struct ucontext_t = ucontext_t : uc_onstack uc_sigmask uc_stack uc_link uc_mcsize uc_mcontext
 type sigval = union sigval
