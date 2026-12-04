@@ -15,6 +15,14 @@ Editors mark every place an error points to, docs code is coloured by what each 
 
 ### Fixes
 
+#### Compile-time code
+
+- Metaprograms see `QUICK`, `IS_ITERATOR`, `IS_IMPORTED`, `Code_For.ident_decl` and `index_decl`.
+
+#### jailint
+
+- `union_read` accepts unions in memory a `#c_call` procedure receives by pointer, like a signal handler's `siginfo_t`.
+
 #### Docs
 
 Language reference.
