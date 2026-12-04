@@ -22,7 +22,19 @@ gm_array_bound_position :: (cur: CXCursor, child: CXCursor) -> int {
     tokens: *CXToken;
     count: u32;
 
-    clang_tokenize(unit, clang_getCursorExtent(cur), *tokens, *count);
+    // The extent of a parameter that has a nullability qualifier in its brackets (`values[_Nullable 2]`) stops at its
+    // name, so the range reaches past the bound and its closing bracket.
+    range := clang_getCursorExtent(cur);
+    cursor_end: u32;
+
+    clang_getExpansionLocation(clang_getRangeEnd(range), null, null, null, *cursor_end);
+
+    if end_offset >= cursor_end {
+        reach := clang_getLocationForOffset(unit, name_file, end_offset + 1);
+        if clang_equalLocations(reach, clang_getNullLocation()) == 0 range = clang_getRange(clang_getRangeStart(range), reach);
+    }
+
+    clang_tokenize(unit, range, *tokens, *count);
     defer if tokens clang_disposeTokens(unit, tokens, count);
     level := 0;
     opening: s64 = -1;
@@ -75,7 +87,8 @@ gm_array_bound_position :: (cur: CXCursor, child: CXCursor) -> int {
 
                 clang_getExpansionLocation(clang_getTokenLocation(unit, tokens[opening + 1]), *first_file, null, null, *first_offset);
                 clang_getExpansionLocation(clang_getRangeEnd(clang_getTokenExtent(unit, tokens[i - 1])), *last_file, null, null, *last_offset);
-                if first_file == begin_file && last_file == end_file && first_offset == begin_offset && last_offset == end_offset return dimension;
+                // Qualifiers may precede the bound: `[static 3]`, `[const 2]` and `[_Nullable 2]`.
+                if first_file == begin_file && last_file == end_file && first_offset <= begin_offset && last_offset == end_offset return dimension;
             }
 
             dimension += 1;
