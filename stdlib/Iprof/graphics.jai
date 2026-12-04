@@ -82,9 +82,9 @@ graph_select_sample :: () {
 // ```
 // Sources: [@code-45, graph.jai:68]
 draw :: (x: float, y: float, full_width: float, requested_height: float, config: *Config) {
-    prior_runtime_guard := Profile_Context.set_active(true);
+    prior_runtime_guard := set_active(true);
 
-    defer Profile_Context.set_active(prior_runtime_guard);
+    defer set_active(prior_runtime_guard);
 
     assert(config != null && full_width >= 0 && requested_height >= 0);
     mouse_x, mouse_y := cast(float) profile_mouse_x, cast(float) profile_mouse_y;
@@ -134,9 +134,9 @@ draw :: (x: float, y: float, full_width: float, requested_height: float, config:
 // Draws the history graph of the selected zone inside the given rectangle.
 // Sources: [@code-45, graph.jai:73]
 draw_graph :: (sx: float, sy: float, requested_width: float, requested_height: float, config: *Config) {
-    prior_runtime_guard := Profile_Context.set_active(true);
+    prior_runtime_guard := set_active(true);
 
-    defer Profile_Context.set_active(prior_runtime_guard);
+    defer set_active(prior_runtime_guard);
 
     assert(config != null && requested_width >= 0 && requested_height >= 0);
     mouse_x, mouse_y := cast(float) profile_mouse_x, cast(float) profile_mouse_y;

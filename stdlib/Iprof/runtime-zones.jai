@@ -33,9 +33,9 @@ integer_timestamps_per_second: History_Scalar;
 // Starts the clock and the zone tables. Everything that needs them calls it first, so calling it yourself is optional.
 // Sources: [@code-45, graph.jai:275]
 init_runtime :: () {
-    prior_runtime_guard := Profile_Context.set_active(true);
+    prior_runtime_guard := set_active(true);
 
-    defer Profile_Context.set_active(prior_runtime_guard);
+    defer set_active(prior_runtime_guard);
 
     if profile_ready return;
 
@@ -121,9 +121,9 @@ hash :: (z: *Zone, s: *Zone_Profiling_Data) -> u64 #no_aoc {
 
 // Makes a call tree node for `zone` under `parent`.
 createStackNode :: (zone: *Zone, parent: *Zone_Profiling_Data) -> *Zone_Profiling_Data {
-    prior_runtime_guard := Profile_Context.set_active(true);
+    prior_runtime_guard := set_active(true);
 
-    defer Profile_Context.set_active(prior_runtime_guard);
+    defer set_active(prior_runtime_guard);
 
     if !profile_ready init_runtime();
 
@@ -145,9 +145,9 @@ createStackNode :: (zone: *Zone, parent: *Zone_Profiling_Data) -> *Zone_Profilin
 
 // Adds a node to the zone hash table, growing the table when it is half full.
 insert_node :: (q: *Zone_Profiling_Data) #no_aoc {
-    prior_runtime_guard := Profile_Context.set_active(true);
+    prior_runtime_guard := set_active(true);
 
-    defer Profile_Context.set_active(prior_runtime_guard);
+    defer set_active(prior_runtime_guard);
 
     assert(q != null && q.zone != null && zone_hash.count > 0);
     if zone_hash_count >= zone_hash.count / 2 && zone_hash.count < MAX_HASH_SIZE profile_resize_hash(zone_hash.count * 2);
@@ -158,9 +158,9 @@ insert_node :: (q: *Zone_Profiling_Data) #no_aoc {
 
 // Resets the zone hash table to `size` slots, which must be a power of two. It fails while a zone is open.
 init_zone_hash :: (size: s64) {
-    prior_runtime_guard := Profile_Context.set_active(true);
+    prior_runtime_guard := set_active(true);
 
-    defer Profile_Context.set_active(prior_runtime_guard);
+    defer set_active(prior_runtime_guard);
 
     if !profile_ready init_runtime();
 
@@ -255,9 +255,9 @@ profile_allocate_node :: (zone: *Zone, parent: *Zone_Profiling_Data) -> *Zone_Pr
 }
 
 profile_push :: (zone: *Zone, cached: *Zone_Profiling_Data) -> *Zone_Profiling_Data {
-    prior_runtime_guard := Profile_Context.set_active(true);
+    prior_runtime_guard := set_active(true);
 
-    defer Profile_Context.set_active(prior_runtime_guard);
+    defer set_active(prior_runtime_guard);
 
     if !profile_ready init_runtime();
 
@@ -289,9 +289,9 @@ profile_push :: (zone: *Zone, cached: *Zone_Profiling_Data) -> *Zone_Profiling_D
 }
 
 profile_zone_begin :: (zone_index: s64) {
-    prior_runtime_guard := Profile_Context.set_active(true);
+    prior_runtime_guard := set_active(true);
 
-    defer Profile_Context.set_active(prior_runtime_guard);
+    defer set_active(prior_runtime_guard);
 
     if !profile_ready init_runtime();
 
@@ -302,9 +302,9 @@ profile_zone_begin :: (zone_index: s64) {
 }
 
 profile_zone_end :: () {
-    prior_runtime_guard := Profile_Context.set_active(true);
+    prior_runtime_guard := set_active(true);
 
-    defer Profile_Context.set_active(prior_runtime_guard);
+    defer set_active(prior_runtime_guard);
 
     assert(profile_ready && profile_activation_count > 0, "Iprof: zone_end without an active zone");
     activation := profile_activations[profile_activation_count - 1];

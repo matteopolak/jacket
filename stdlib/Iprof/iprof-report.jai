@@ -17,9 +17,9 @@
 // ```
 // Sources: [@code-45, graph.jai:370]
 log_text_report :: (report: *Report, min_self_time := 0., min_hier_time := 0.) {
-    prior_runtime_guard := Profile_Context.set_active(true);
+    prior_runtime_guard := set_active(true);
 
-    defer Profile_Context.set_active(prior_runtime_guard);
+    defer set_active(prior_runtime_guard);
 
     assert(report != null);
     builder: String_Builder;
@@ -70,9 +70,9 @@ log_text_report :: (report: *Report, min_self_time := 0., min_hier_time := 0.) {
 // }
 // ```
 save_csv_report :: (report: *Report, filename: string) {
-    prior_runtime_guard := Profile_Context.set_active(true);
+    prior_runtime_guard := set_active(true);
 
-    defer Profile_Context.set_active(prior_runtime_guard);
+    defer set_active(prior_runtime_guard);
 
     assert(report != null);
     builder: String_Builder;

@@ -1,8 +1,8 @@
 // Calls `func` on every node of the call tree.
 traverse :: (func: (z: *Zone_Profiling_Data)) {
-    prior_runtime_guard := Profile_Context.set_active(true);
+    prior_runtime_guard := set_active(true);
 
-    defer Profile_Context.set_active(prior_runtime_guard);
+    defer set_active(prior_runtime_guard);
 
     assert(func != null, "Iprof: traversal requires a callback");
     if !profile_ready return;

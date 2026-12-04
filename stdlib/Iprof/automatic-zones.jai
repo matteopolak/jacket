@@ -6,7 +6,7 @@ else Automatic_Zone :: (index: s64) #expand {}
 
 // Opens zone `index` and closes it when the procedure returns, unless a profiler call is already running.
 Automatic_Zone_Guarded :: (index: s64) #expand {
-    active := !Profile_Context.is_active();
+    active := !is_active();
     if active zone_begin(index);
     `defer if active zone_end();
 }

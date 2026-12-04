@@ -1,3 +1,4 @@
+#scope_module
 #add_context _independent_iprof_runtime_active: bool;
 #add_context _independent_iprof_program_running: bool;
 

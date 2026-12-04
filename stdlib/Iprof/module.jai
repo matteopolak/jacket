@@ -53,7 +53,7 @@
 );
 
 #scope_module
-Profile_Context :: #import "internal/developer-tools/profiling/context";
+#load "context.jai";
 #scope_export
 
 // How the module is imported. `METAPROGRAM` makes it a plugin that instruments your code; `CLIENT`
