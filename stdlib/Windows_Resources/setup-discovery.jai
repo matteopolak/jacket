@@ -1,3 +1,5 @@
+#scope_module
+
 discover_setup_instances :: () -> string, string {
     initialized := CoInitializeEx(null, 0);
     if initialized < 0 && cast,no_check(u32) initialized != 0x80010106 return "", "";

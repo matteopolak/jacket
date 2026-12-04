@@ -2,7 +2,9 @@
 // Library-owned native test entry: uses private mechanics without exporting test APIs.
 #import "Basic";
 F :: #import "File";
-Resources :: #import "internal/windows-resources";
+#load "../transactions.jai";
+B :: #import "Basic";
+W :: #import "internal/bindings/windows-api";
 Public :: #import "Windows_Resources";
 Icons :: #import "internal/resource-wire/icon-directory";
 Paths :: #import "internal/files/windows-text";
@@ -50,10 +52,10 @@ main :: () {
     defer free(original);
     defer free(icon);
     assert(F.write_entire_file(destination, original));
-    assert(Resources.write_icon_resources(destination, icon, 501, 600, 1033, false));
+    assert(write_icon_resources(destination, icon, 501, 600, 1033, false));
     manifest := "<?xml version=\"1.0\" encoding=\"UTF-8\"?><assembly xmlns=\"urn:schemas-microsoft-com:asm.v1\" manifestVersion=\"1.0\"><assemblyIdentity type=\"win32\" name=\"portable.data.fixture\" version=\"1.0.0.0\"/></assembly>";
 
-    assert(Resources.write_manifest_resource(destination, manifest, 1, 1033));
+    assert(write_manifest_resource(destination, manifest, 1, 1033));
     valid, directory := Icons.inspect(icon);
 
     assert(valid);
@@ -74,7 +76,7 @@ main :: () {
     assert(view_resource(module, 24, 1) == manifest);
     assert(view_resource(module, 14, 101).count == 76);
     assert(Win.FreeLibrary(module) != 0);
-    assert(Resources.write_icon_resources(destination, icon, 700, 800, 1033, true));
+    assert(write_icon_resources(destination, icon, 700, 800, 1033, true));
     module = Win.LoadLibraryExW(path, null, 2);
     assert(module != null);
     assert(FindResourceExW(module, cast(*u16) 14, cast(*u16) 101, 1033) == null);

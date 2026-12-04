@@ -27,8 +27,14 @@ WINDOWS_FIXTURES = frozenset(
 # These private providers are reached through Windows_Resources on Windows.
 # The portable library-owned fixtures also exercise their pure wire operations.
 WINDOWS_PUBLIC_PROVIDERS = frozenset(
-    ROOT / "stdlib/internal/resource-wire" / name
-    for name in ("manifest.jai", "tool-versions.jai", "icon-directory.jai")
+    [ROOT / "stdlib/internal/resource-wire" / name for name in ("tool-versions.jai", "icon-directory.jai")]
+    + [ROOT / "stdlib/Windows_Resources/manifest.jai"]
+)
+# Windows_Resources loads its other files only on Windows.
+WINDOWS_ONLY_FILES = frozenset(
+    path
+    for path in (ROOT / "stdlib/Windows_Resources").glob("*.jai")
+    if path.name not in ("module.jai", "manifest.jai")
 )
 
 
@@ -60,7 +66,7 @@ def profile_sources(owned, target_os):
         if target_os != "windows" and (
             path in WINDOWS_FIXTURES
             or path in WINDOWS_PUBLIC_PROVIDERS
-            or path.is_relative_to(ROOT / "stdlib/internal/windows-resources")
+            or path in WINDOWS_ONLY_FILES
         ):
             continue
         is_library = path.is_relative_to(ROOT / "stdlib") and "tests" not in path.parts
@@ -106,8 +112,8 @@ def lint_owned(linter, stdlib, output, roots):
     context.write_text(public_context_source())
     negative = output / "private-import-negative.jai"
     negative.write_text(
-        'Private :: #import "internal/resource-wire/manifest";\n'
-        "main :: () { value := Private.generate_manifest(); }\n"
+        'Private :: #import "internal/resource-wire/tool-versions";\n'
+        'main :: () { value := Private.parse_version("1.0", 2); }\n'
     )
     env = dict(os.environ, JAIC_STDLIB=str(stdlib.resolve()))
 

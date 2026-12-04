@@ -1,3 +1,11 @@
+// Finds the installed Windows SDK, as `find_windows_kit_root(version)` or `find_windows_kit_root()`.
+//
+// - `find_windows_kit_root(version)` returns the install root stored in the registry value named `version`,
+//   such as `KitsRoot10`, in temporary storage, or an empty string when there is none.
+// - `find_windows_kit_root()` prefers the Windows 10 SDK and falls back to the 8.1 one. It returns the
+//   directory of the newest SDK version and `windows_version` 10 or 8, or `""` and 0 when none is
+//   installed. The string is allocated; the caller frees it.
+// Sources: [@code-155, oldModules/BuildCpp.jai:47], [@code-85, source/language.jai:945], [@code-7, Optimize.jai:94]
 find_windows_kit_root :: (version: string) -> string {
     return registry_text("SOFTWARE\\Microsoft\\Windows Kits\\Installed Roots", version);
 }
@@ -16,6 +24,15 @@ find_windows_kit_root :: () -> (root: string, windows_version: s32) {
     return "", 0;
 }
 
+// Finds the x64 Visual C++ runtime library and linker directories.
+//
+// Looks at the installed Visual Studio instances first, then at the registry entries of the 2015 to
+// 2010 releases. Returns empty strings when none has the runtime library. The strings are in temporary
+// storage.
+//
+// - library_path: the directory that holds `vcruntime.lib`.
+// - linker_path: the directory that holds the linker.
+// Sources: [@code-155, oldModules/BuildCpp.jai:45], [@code-85, source/language.jai:939], [@code-7, Optimize.jai:91]
 find_visual_studio_in_a_ridiculous_garbage_way :: () -> (library_path := "", linker_path := "") {
     library, linker := discover_setup_instances();
     if library.count > 0 return library, linker;
@@ -34,7 +51,7 @@ find_visual_studio_in_a_ridiculous_garbage_way :: () -> (library_path := "", lin
 }
 
 #scope_file
-R :: #import "internal/windows-registry/abi";
+R :: #import "Windows_Registry";
 Files :: #import "File";
 Utilities :: #import "File_Utilities";
 Strings :: #import "String";

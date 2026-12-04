@@ -1,9 +1,19 @@
+// What [generate_manifest] puts in the manifest.
+//
+// - dpi_aware: declares per-monitor DPI awareness; when false the program is declared DPI unaware.
+// - require_administrator: asks Windows to run the program elevated instead of as the invoking user.
+// - use_segment_heap: opts in to the segment heap.
+// Sources: [@code-85, build.jai:111], [@code-53, build.jai:90], [@code-211, first.jai:74]
 Manifest_Options :: struct {
     dpi_aware := true;
     require_administrator := false;
     use_segment_heap := true;
 }
 
+// Returns the application manifest XML for `options`.
+//
+// The manifest sets the requested execution level, the DPI awareness, the segment heap and the UTF-8
+// active code page, and lists the supported Windows versions. The caller frees the result.
 generate_manifest :: (options: Manifest_Options) -> string {
     builder: B.String_Builder;
 

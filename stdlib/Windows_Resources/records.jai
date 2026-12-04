@@ -1,9 +1,11 @@
+// The header of an `.ico` file.
 ICONDIR :: struct {
     Reserved1: W.WORD;
     ResourceType: W.WORD;
     ImageCount: W.WORD;
 }
 
+// One image entry that follows the [ICONDIR] header in an `.ico` file.
 ICONDIRENTRY :: struct {
     Width: u8;
     Height: u8;

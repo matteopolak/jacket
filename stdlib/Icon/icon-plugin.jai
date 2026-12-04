@@ -1,4 +1,4 @@
-#if OS == .WINDOWS Resources :: #import "internal/windows-resources";
+#if OS == .WINDOWS Resources :: #import "Windows_Resources";
 
 // The text [log_help] prints.
 HELP_STRING :: "Icon: -icon <filename> attaches an ICO file after the executable is written.\n";

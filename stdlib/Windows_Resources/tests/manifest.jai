@@ -1,5 +1,5 @@
 #import "Basic";
-R :: #import "internal/resource-wire/manifest";
+R :: #import,file "../manifest.jai";
 S :: #import "String";
 
 main :: () {
