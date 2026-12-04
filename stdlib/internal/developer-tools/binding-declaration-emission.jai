@@ -751,6 +751,10 @@ binding_struct_body :: (builder: *String_Builder, record: *Struct, existing: *[.
         if pending_alignment > 0 && binding_carries_alignment(record, field) {
             member_alignment = max(pending_alignment, binding_member_alignment(field));
             pending_alignment = 0;
+        } else if alignment > 0 && field.kind == .DECLARATION && field.field_alignment > alignment && binding_carries_alignment(record, field) {
+            // A packed record is less aligned than its members; every member that is more aligned has to say so,
+            // or the record takes the greatest of their alignments.
+            member_alignment = alignment;
         }
 
         // A non-virtual member function has no part in the record's layout, so one that cannot be written
