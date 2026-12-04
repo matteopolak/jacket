@@ -1,50 +1,50 @@
-Impl :: #import "internal/runtime-freestanding";
+Hooks :: #import "internal/freestanding-hooks";
 Basic :: #import "Basic";
 
 // Receives everything `write_string` and `print` write, and the detail of failed checks. The
 // second argument is true for error output. With no hook set, output is dropped.
-Console_Hook :: Impl.Console_Hook;
+Console_Hook :: #type (text: string, to_standard_error: bool) #no_context;
 
 // Called when the program cannot continue: a failed assert or check, or an allocation through
 // the default allocator, which has no heap. It must not return; if it does, the program halts in
 // a breakpoint loop. With no hook set, the reason is written to the console, then the program
 // halts.
-Panic_Hook :: Impl.Panic_Hook;
+Panic_Hook :: #type (message: string) #no_context;
 
 // Sends output to `hook` (a UART, semihosting, or nothing).
 set_console_hook :: (hook: Console_Hook) #no_context {
-    Impl.console_hook = hook;
+    Hooks.console_hook = hook;
 }
 
 // Calls `hook` when the program cannot continue (see `Panic_Hook`).
 set_panic_hook :: (hook: Panic_Hook) #no_context {
-    Impl.panic_hook = hook;
+    Hooks.panic_hook = hook;
 }
 
 // Ends the run with a status: a debugger or an emulator reads it (semihosting's exit call).
-Exit_Hook :: Impl.Exit_Hook;
+Exit_Hook :: #type (status: s32) #no_context;
 
 // Ends the run through `hook` (see `Exit_Hook`).
 set_exit_hook :: (hook: Exit_Hook) #no_context {
-    Impl.exit_hook = hook;
+    Hooks.exit_hook = hook;
 }
 
 // Ends the run with `status` through the exit hook. With no hook set, or if it returns, the
 // program halts.
 exit :: (status: s32) #no_context {
-    Impl.exit_program(status);
+    Hooks.exit_program(status);
 }
 
 // Sets what `arguments` returns. A board that can pass a command line (QEMU's semihosting
 // command line) calls it before `main`.
 set_arguments :: (arguments: [] string) #no_context {
-    Impl.program_arguments = arguments;
+    Hooks.program_arguments = arguments;
 }
 
 // The command line the board started the program with, the program's name first, as a hosted
 // `get_command_line_arguments` gives it. Empty when the board passes none.
 arguments :: () -> [] string {
-    return Impl.program_arguments;
+    return Hooks.program_arguments;
 }
 
 // Starts the runtime: copies `.data` from its load address, zeroes `.bss`, and sets up the static
@@ -149,7 +149,7 @@ heap_allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memo
                 // The newest block grows or shrinks where it is.
                 end := cast(*u8) old_memory + size;
 
-                if end > heap.end Impl.panic("heap exhausted");
+                if end > heap.end Hooks.panic("heap exhausted");
 
                 heap.next = cast(*u8) ((cast(u64) end + HEAP_ALIGNMENT - 1) & ~cast(u64) (HEAP_ALIGNMENT - 1));
 
@@ -186,7 +186,7 @@ heap_take :: (heap: *Heap, size: s64) -> *void {
     block := heap.next;
     end := cast(*u8) ((cast(u64) block + cast(u64) size + HEAP_ALIGNMENT - 1) & ~cast(u64) (HEAP_ALIGNMENT - 1));
 
-    if end > heap.end || end < block Impl.panic("heap exhausted");
+    if end > heap.end || end < block Hooks.panic("heap exhausted");
 
     heap.newest = block;
     heap.next = end;

@@ -259,7 +259,7 @@ def use_native_libs():
     if not os.environ.get("JAIC_NATIVE_LIBS"):
         return
     # The Debug module's native helper is built into the stdlib tree of this checkout.
-    helper = ROOT / "stdlib/internal/developer-tools/debug-native" / {
+    helper = ROOT / "stdlib/Debug/debug-native" / {
         "darwin": "libdeveloper_tools_debug.dylib",
         "win32": "developer_tools_debug.dll",
     }.get(sys.platform, "libdeveloper_tools_debug.so")

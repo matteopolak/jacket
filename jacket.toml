@@ -75,7 +75,7 @@ rules = { manual_memcpy = "allow", manual_array_find = "allow", useless_format =
 
 # The freestanding runtime defines `memcpy` and `memmove` themselves, so their loops cannot call it.
 [[lint.overrides]]
-paths = ["stdlib/internal/runtime-freestanding/**"]
+paths = ["stdlib/Runtime_Support/freestanding.jai"]
 rules = { manual_memcpy = "allow" }
 
 # The standard library builds on every operating system unless a file below says otherwise;
@@ -96,7 +96,8 @@ portable = ["stdlib/**"]
 "stdlib/Wasi_Numeric_Runtime/**" = []
 "stdlib/Extensions/Wasi_Runtime/**" = []
 # No operating system only (`OS == .NONE`).
-"stdlib/internal/runtime-freestanding/**" = []
+"stdlib/Runtime_Support/freestanding.jai" = []
+"stdlib/internal/freestanding-hooks/**" = []
 # Asserts a Windows host, not a Windows target.
 "stdlib/linux_build/**" = []
 # Linux on ARM64 only.

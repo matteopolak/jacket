@@ -330,7 +330,7 @@ def inline_case(case):
 
 def inline_debug():
     run(["clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "stdlib/Debug/tests/driven/debug-protection.c",
-         build_developer_bindings.shared_library("developer_tools_debug", ROOT / "stdlib/internal/developer-tools/debug-native"),
+         build_developer_bindings.shared_library("developer_tools_debug", ROOT / "stdlib/Debug/debug-native"),
          "-o", output_dir("developer-tools-debug-protection")])
     run([output_dir("developer-tools-debug-protection")])
     abort_source = ROOT / "stdlib/Debug/tests/driven/debug-abort.jai"

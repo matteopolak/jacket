@@ -65,7 +65,7 @@ def main():
             if result.stderr != diagnostic + "\n":
                 raise RuntimeError("Unexpected crash callback output")
     paths = [ROOT / "stdlib/Debug/module.jai", ROOT / "stdlib/Debug/debug-lifecycle.jai",
-             ROOT / "stdlib/internal/developer-tools/debug-assert-storage.jai",
+             ROOT / "stdlib/Debug/assert-storage.jai",
              *[driven(f"{name}.jai") for name in
                ["debug-lifecycle", "debug-crash-callback", "debug-default-assert",
                 "debug-owned-context", "debug-lifecycle-concurrent", "debug-ignored-locations", "debug-abort"]]]

@@ -8,7 +8,7 @@ from developer_checks.dev_common import ROOT
 
 
 def main():
-    directory = ROOT / "stdlib/internal/developer-tools/debug-native"
+    directory = ROOT / "stdlib/Debug/debug-native"
     system = platform.system()
     prefix = os.environ.get("DEVELOPER_TOOLS_LLVM_PREFIX")
     compiler = str(Path(prefix) / "bin/clang") if prefix else "clang"
