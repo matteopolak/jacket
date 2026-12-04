@@ -23,6 +23,19 @@ main :: () {
 }
 ```
 
+## Compared with Command_Line
+
+The standard library's `Command_Line` fills a struct from the arguments and returns whether that worked. Args reports what was wrong and covers more of a command line.
+
+| Feature | Command_Line | Extensions/Args |
+| --- | --- | --- |
+| Failure | `success = false`; nothing says why | an `Error` with a kind, a message, the usage and the nearest known name |
+| Option names | the field name | the field name, plus `@short` and `@env` |
+| Value checks | the field type | the field type, `@range` and `@required` |
+| Relations between options | none | `@conflicts` and `@requires` |
+| Subcommands | no | `@subcommand` |
+| Help, version and shell completions | a list of the options | `--help`, `--version`, and completions for several shells |
+
 ## Using the parser
 
 - `Args.parse` prints errors and exits. `try_parse` never prints or exits; it returns an `Error` with a `kind` and a `suggestion` naming the nearest valid name.

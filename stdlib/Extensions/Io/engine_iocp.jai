@@ -62,7 +62,7 @@ Iocp_State :: struct {
         assert(Winsock.WSAStartup(0x0202, *wsa_data) == 0, "Io: Winsock did not start");
         state.sockets_started = true;
 
-        state.port = cast(s64) Win32.CreateIoCompletionPort(Win32.INVALID_HANDLE_VALUE, null, 0, 1);
+        state.port = cast(s64) Windows_Api.CreateIoCompletionPort(Windows_Api.INVALID_HANDLE_VALUE, null, 0, 1);
         assert(state.port != 0, "Io: could not create a completion port");
 
         // AcceptEx and ConnectEx are not exported by name; the system hands out their addresses.
@@ -100,7 +100,7 @@ Iocp_State :: struct {
 
         ring_close(state);
 
-        Win32.CloseHandle(as_handle(state.port));
+        Windows_Api.CloseHandle(as_handle(state.port));
 
         if state.sockets_started Winsock.WSACleanup();
 
@@ -123,7 +123,7 @@ Iocp_State :: struct {
 
     // After an overlapped call: the packet will come if it succeeded or is pending.
     iocp_started :: (op: *Op, succeeded: bool, error: s64) -> bool {
-        if succeeded || error == Win32.ERROR_IO_PENDING return false;
+        if succeeded || error == Windows_Api.ERROR_IO_PENDING return false;
 
         return iocp_fail(op, error);
     }
@@ -257,8 +257,8 @@ Iocp_State :: struct {
         count := cast(u32) min(op.length, MAX_TRANSFER);
         succeeded: bool;
 
-        if op.kind == .READ succeeded = Win32.ReadFile(as_handle(op.handle.fd), op.buffer, count, null, *op.overlapped) != 0;
-        else succeeded = Win32.WriteFile(as_handle(op.handle.fd), op.buffer, count, null, *op.overlapped) != 0;
+        if op.kind == .READ succeeded = Windows_Api.ReadFile(as_handle(op.handle.fd), op.buffer, count, null, *op.overlapped) != 0;
+        else succeeded = Windows_Api.WriteFile(as_handle(op.handle.fd), op.buffer, count, null, *op.overlapped) != 0;
 
         error := win_error();
 
@@ -303,7 +303,7 @@ Iocp_State :: struct {
             error := win_error();
 
             // The extended call reports a timeout as either code, depending on the Windows version.
-            assert(error == Win32.WAIT_TIMEOUT || error == ERROR_TIMEOUT, "Io: GetQueuedCompletionStatusEx failed (%)", error);
+            assert(error == Windows_Api.WAIT_TIMEOUT || error == ERROR_TIMEOUT, "Io: GetQueuedCompletionStatusEx failed (%)", error);
 
             return;
         }

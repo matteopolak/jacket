@@ -501,6 +501,8 @@ main :: () {
     options.strip_flags = .FUNCTIONS_WITH_VALIST;
     options.generate_bitfield_helpers = !module.omit_bitfield_helpers;
     options.generate_library_declarations = false;
+    // Constants such as `VK_API_VERSION_1_0` are written through function-like macros and are bound by value.
+    options.bind_function_like_macro_uses = true;
 
     for module.headers array_add(*options.source_files, pinned_path(header_in_pin(module, it)));
     for module.system_types array_add(*options.system_types_to_include, it);

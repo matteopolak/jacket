@@ -33,11 +33,11 @@
         expect(!too_big);
 
         #if OS != .WINDOWS {
-            P :: #import "internal/bindings/posix-api";
+            Posix_Api :: #import "internal/bindings/posix-api";
             link := to_c_string(tprint("%/escape", folder));
 
             defer free(link);
-            require(P.symlink("../outside.bin", link) == 0);
+            require(Posix_Api.symlink("../outside.bin", link) == 0);
             escaped, allowed := gltf_local_resolve(*folder, "escape", 100);
 
             free(escaped);

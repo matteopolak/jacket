@@ -8,6 +8,7 @@ The platform-specific parts of `Socket`, `rpmalloc` and the shared C-library dec
 - **rpmalloc.** `internal/bindings/rpmalloc-{heaps,sdk,callbacks}` have one `#if` block per (OS, CPU, profile). Library and symbol names must be string literals, so they cannot be computed. Unsupported combinations hit `#assert false`.
 - **libc.** `internal/libc` declares `c_malloc`, `c_realloc`, `c_free`, `c_abort`, `c_exit`, `c_strerror` and `c_getenv` once. Declare a further C call there, not in the file that needs it.
 - **Other shared files.** `internal/files/windows-text.jai` holds UTF-8 and UTF-16 conversions. `internal/numerics/ui_types.jai` serves `GetRect` and `GetRect_LeftHanded`.
+- **Import names.** Import internal code under a descriptive module name, such as `Windows_Api`, `Posix_Api` or `Event_Records`, never a letter or `Native`.
 
 ## Changing it
 

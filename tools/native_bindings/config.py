@@ -130,7 +130,7 @@ sockaddr :: struct {
     'dxc_compiler': 'IMalloc :: struct {};\nIStream :: struct {};\nBSTR :: *u16;',
     'freetype': 'ptrdiff_t :: s64;',
     'Objective_C': '''ptrdiff_t :: s64;
-Native :: #import "internal/bindings/native";
+Native_Memory :: #import "internal/bindings/native";
 Binding_Objc :: #import "internal/objc-runtime";
 binding_objc_class :: Binding_Objc.objc_getClass;
 binding_objc_selector :: Binding_Objc.sel_registerName;

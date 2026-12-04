@@ -129,7 +129,7 @@ HEAP_SIGNATURES = (
     ("require_quiescent", "()"),
     ("valid_request", "(size: u64, alignment: u64) -> s32"),
     ("free_any", "(memory: *void)"),
-    ("native_heap", "(heap: *void) -> *SDK.rpmalloc_heap_t"),
+    ("native_heap", "(heap: *void) -> *Rpmalloc_Sdk.rpmalloc_heap_t"),
     ("layout_size", "(index: u32) -> u64"),
     ("layout_offset", "(index: u32) -> u64"),
     ("layout_width", "(index: u32) -> u64"),
@@ -153,7 +153,7 @@ SNAPSHOT_SIGNATURES = (
     ("snapshot_count", "(snapshot: *void) -> u64"),
     ("snapshot_header", "(snapshot: *void, heap: u64, field: u32) -> u64"),
     ("snapshot_counters", "(snapshot: *void, heap: u64, family: u32) -> *s32"),
-    ("snapshot_global", "(snapshot: *void) -> *SDK.rpmalloc_global_statistics_t"),
+    ("snapshot_global", "(snapshot: *void) -> *Rpmalloc_Sdk.rpmalloc_global_statistics_t"),
 )
 
 
@@ -184,9 +184,9 @@ def callbacks_module():
         "// Generated private callback ABI; matching native profile owns the SDK instance.\n"
         + parameters()
     )
-    code += 'SDK :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = STATISTICS, RAW = RAW, PUBLIC_HEAPS = PUBLIC_HEAPS, GLOBAL_CACHE = GLOBAL_CACHE, THREAD_CACHE = THREAD_CACHE, ASSERTS = ASSERTS, VALIDATE_ARGS = VALIDATE_ARGS, ADAPTIVE = ADAPTIVE);\n'
+    code += 'Rpmalloc_Sdk :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = STATISTICS, RAW = RAW, PUBLIC_HEAPS = PUBLIC_HEAPS, GLOBAL_CACHE = GLOBAL_CACHE, THREAD_CACHE = THREAD_CACHE, ASSERTS = ASSERTS, VALIDATE_ARGS = VALIDATE_ARGS, ADAPTIVE = ADAPTIVE);\n'
     code += select_blocks(
-        lambda p: 'initialize :: (config: *SDK.rpmalloc_config_t, name: *u8, name_length: u64, huge_name: *u8, huge_name_length: u64) -> s32 #foreign bridge "'
+        lambda p: 'initialize :: (config: *Rpmalloc_Sdk.rpmalloc_config_t, name: *u8, name_length: u64, huge_name: *u8, huge_name_length: u64) -> s32 #foreign bridge "'
         + p["callback_prefix"]
         + 'initialize";\n'
         'finalize :: () #foreign bridge "' + p["callback_prefix"] + 'finalize";'

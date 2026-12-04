@@ -1,45 +1,45 @@
 // Installs a menu on a native window; null for unsupported, invalid or failed creation.
 create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_Menu {
-    if !window || !items.count || !valid_menu(items) || !C.initialize_application() return null;
+    if !window || !items.count || !valid_menu(items) || !Cocoa_Window.initialize_application() return null;
     // AppKit has one application menu; replacing a live installation would leave stale targets.
     if menus.count return null;
 
-    pool := C.autorelease_pool();
+    pool := Cocoa_Window.autorelease_pool();
 
-    defer C.release(pool);
+    defer Cocoa_Window.release(pool);
 
     if !target_class {
-        target_class = O.objc_allocateClassPair(O.objc_getClass("NSObject"), "JacketDesktopMenuTarget", 0);
+        target_class = Objc_Api.objc_allocateClassPair(Objc_Api.objc_getClass("NSObject"), "JacketDesktopMenuTarget", 0);
         if !target_class return null;
 
-        if O.class_addMethod(target_class, O.selector("menuAction:"), cast(O.IMP) menu_action, "v@:@") == 0 {
-            O.objc_disposeClassPair(target_class);
+        if Objc_Api.class_addMethod(target_class, Objc_Api.selector("menuAction:"), cast(Objc_Api.IMP) menu_action, "v@:@") == 0 {
+            Objc_Api.objc_disposeClassPair(target_class);
             target_class = null;
             return null;
         }
 
-        O.objc_registerClassPair(target_class);
+        Objc_Api.objc_registerClassPair(target_class);
     }
 
     menu := New(Native_Menu);
     menu.window = window;
-    menu.handle = C.result_message(O.objc_getClass("NSMenu"), "new", *void);
-    menu.target = C.result_message(target_class, "new", *void);
+    menu.handle = Cocoa_Window.result_message(Objc_Api.objc_getClass("NSMenu"), "new", *void);
+    menu.target = Cocoa_Window.result_message(target_class, "new", *void);
     // Preserve the previous application menu until this installation is removed.
-    app := C.result_message(O.objc_getClass("NSApplication"), "sharedApplication", *void);
+    app := Cocoa_Window.result_message(Objc_Api.objc_getClass("NSApplication"), "sharedApplication", *void);
 
-    menu.previous = C.result_message(app, "mainMenu", *void);
-    C.void_message(menu.previous, "retain");
+    menu.previous = Cocoa_Window.result_message(app, "mainMenu", *void);
+    Cocoa_Window.void_message(menu.previous, "retain");
     // AppKit reserves the first submenu for the application; keep File as a real File menu.
-    application_menu := C.result_message(O.objc_getClass("NSMenu"), "new", *void);
+    application_menu := Cocoa_Window.result_message(Objc_Api.objc_getClass("NSMenu"), "new", *void);
     application_item := add_item(menu.handle, "Application", "", false);
 
-    C.argument_message(application_item, "setSubmenu:", application_menu);
+    Cocoa_Window.argument_message(application_item, "setSubmenu:", application_menu);
     hide_item := add_item(application_menu, "Hide", "h", false);
 
-    C.argument_message(hide_item, "setAction:", O.selector("hide:"));
-    C.argument_message(hide_item, "setTarget:", app);
-    C.release(application_menu);
+    Cocoa_Window.argument_message(hide_item, "setAction:", Objc_Api.selector("hide:"));
+    Cocoa_Window.argument_message(hide_item, "setTarget:", app);
+    Cocoa_Window.release(application_menu);
 
     for item, index: items {
         // Group by title, including non-adjacent entries.
@@ -47,13 +47,13 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
         for earlier: 0..index - 1 if items[earlier].menu == item.menu seen = true;
         if seen continue;
 
-        submenu := C.result_message(O.objc_getClass("NSMenu"), "new", *void);
+        submenu := Cocoa_Window.result_message(Objc_Api.objc_getClass("NSMenu"), "new", *void);
 
-        C.argument_message(submenu, "setTitle:", C.native_string(item.menu));
-        C.argument_message(submenu, "setAutoenablesItems:", cast(s8) 0);
+        Cocoa_Window.argument_message(submenu, "setTitle:", Cocoa_Window.native_string(item.menu));
+        Cocoa_Window.argument_message(submenu, "setAutoenablesItems:", cast(s8) 0);
         top := add_item(menu.handle, item.menu, "", false);
 
-        C.argument_message(top, "setSubmenu:", submenu);
+        Cocoa_Window.argument_message(top, "setSubmenu:", submenu);
 
         for entry: items if entry.menu == item.menu {
             key: string;
@@ -63,19 +63,19 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
 
             native := add_item(submenu, entry.title, key, true);
 
-            C.argument_message(native, "setTarget:", menu.target);
-            C.argument_message(native, "setTag:", cast(s64) entry.action);
+            Cocoa_Window.argument_message(native, "setTarget:", menu.target);
+            Cocoa_Window.argument_message(native, "setTag:", cast(s64) entry.action);
             mask: u64 = 1 << 20;
             if entry.shift mask |= 1 << 17;
 
-            C.argument_message(native, "setKeyEquivalentModifierMask:", mask);
+            Cocoa_Window.argument_message(native, "setKeyEquivalentModifierMask:", mask);
         }
 
-        C.release(submenu);
+        Cocoa_Window.release(submenu);
     }
 
     register_menu(menu);
-    C.argument_message(app, "setMainMenu:", menu.handle);
+    Cocoa_Window.argument_message(app, "setMainMenu:", menu.handle);
 
     return menu;
 }
@@ -84,47 +84,47 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
 destroy_native_menu :: (menu: *Native_Menu) {
     if !menu return;
 
-    app := C.result_message(O.objc_getClass("NSApplication"), "sharedApplication", *void);
+    app := Cocoa_Window.result_message(Objc_Api.objc_getClass("NSApplication"), "sharedApplication", *void);
 
-    C.argument_message(app, "setMainMenu:", menu.previous);
-    C.release(menu.previous);
-    C.release(menu.handle);
-    C.release(menu.target);
+    Cocoa_Window.argument_message(app, "setMainMenu:", menu.previous);
+    Cocoa_Window.release(menu.previous);
+    Cocoa_Window.release(menu.handle);
+    Cocoa_Window.release(menu.target);
     unregister_menu(menu);
 }
 
 // Runs a modal file/folder picker. The returned UTF-8 path is owned; free it after use.
 native_file_dialog :: (window: WT.Window_Type, kind: Dialog_Kind, directory: string = "", name: string = "") -> Dialog_Result {
-    if !C.initialize_application() return .{ status = .FAILED };
+    if !Cocoa_Window.initialize_application() return .{ status = .FAILED };
 
-    pool := C.autorelease_pool();
+    pool := Cocoa_Window.autorelease_pool();
 
-    defer C.release(pool);
+    defer Cocoa_Window.release(pool);
     panel: *void;
 
     if kind == .SAVE {
-        panel = C.result_message(O.objc_getClass("NSSavePanel"), "savePanel", *void);
-        if name.count C.argument_message(panel, "setNameFieldStringValue:", C.native_string(name));
+        panel = Cocoa_Window.result_message(Objc_Api.objc_getClass("NSSavePanel"), "savePanel", *void);
+        if name.count Cocoa_Window.argument_message(panel, "setNameFieldStringValue:", Cocoa_Window.native_string(name));
     } else {
-        panel = C.result_message(O.objc_getClass("NSOpenPanel"), "openPanel", *void);
-        C.argument_message(panel, "setCanChooseFiles:", cast(s8) (kind == .OPEN));
-        C.argument_message(panel, "setCanChooseDirectories:", cast(s8) (kind == .FOLDER));
-        C.argument_message(panel, "setAllowsMultipleSelection:", cast(s8) 0);
+        panel = Cocoa_Window.result_message(Objc_Api.objc_getClass("NSOpenPanel"), "openPanel", *void);
+        Cocoa_Window.argument_message(panel, "setCanChooseFiles:", cast(s8) (kind == .OPEN));
+        Cocoa_Window.argument_message(panel, "setCanChooseDirectories:", cast(s8) (kind == .FOLDER));
+        Cocoa_Window.argument_message(panel, "setAllowsMultipleSelection:", cast(s8) 0);
     }
 
     if !panel return .{ status = .FAILED };
 
     if directory.count {
-        url := C.argument_result_message(O.objc_getClass("NSURL"), "fileURLWithPath:", C.native_string(directory), *void);
-        C.argument_message(panel, "setDirectoryURL:", url);
+        url := Cocoa_Window.argument_result_message(Objc_Api.objc_getClass("NSURL"), "fileURLWithPath:", Cocoa_Window.native_string(directory), *void);
+        Cocoa_Window.argument_message(panel, "setDirectoryURL:", url);
     }
 
-    response := C.result_message(panel, "runModal", s64);
+    response := Cocoa_Window.result_message(panel, "runModal", s64);
     if response != 1 return .{ status = .CANCELLED };
 
-    url := C.result_message(panel, "URL", *void);
-    path := C.result_message(url, "path", *void);
-    bytes := C.result_message(path, "UTF8String", *u8);
+    url := Cocoa_Window.result_message(panel, "URL", *void);
+    path := Cocoa_Window.result_message(url, "path", *void);
+    bytes := Cocoa_Window.result_message(path, "UTF8String", *u8);
 
     if !bytes return .{ status = .FAILED };
 
@@ -132,26 +132,26 @@ native_file_dialog :: (window: WT.Window_Type, kind: Dialog_Kind, directory: str
 }
 
 #scope_module
-C :: #import "internal/window/cocoa";
-O :: #import "internal/bindings/objc-api";
+Cocoa_Window :: #import "internal/window/cocoa";
+Objc_Api :: #import "internal/bindings/objc-api";
 
-target_class: O.Class;
+target_class: Objc_Api.Class;
 
 add_item :: (menu: *void, title: string, key: string, action: bool) -> *void {
-    Send :: #type (receiver: *void, selector: O.Selector, title: *void, action: O.Selector, key: *void) -> *void #c_call;
+    Send :: #type (receiver: *void, selector: Objc_Api.Selector, title: *void, action: Objc_Api.Selector, key: *void) -> *void #c_call;
     send := cast(Send) desktop_send;
-    selector: O.Selector;
+    selector: Objc_Api.Selector;
 
-    if action selector = O.selector("menuAction:");
+    if action selector = Objc_Api.selector("menuAction:");
 
-    return send(menu, O.selector("addItemWithTitle:action:keyEquivalent:"), C.native_string(title), selector, C.native_string(key));
+    return send(menu, Objc_Api.selector("addItemWithTitle:action:keyEquivalent:"), Cocoa_Window.native_string(title), selector, Cocoa_Window.native_string(key));
 }
 
 menu_action :: (target: *void, selector: *void, sender: *void) #c_call {
     push_context, defer_pop;
 
     for menu: menus if menu.target == target {
-        queue_action(menu, cast(u16) C.result_message(sender, "tag", s64));
+        queue_action(menu, cast(u16) Cocoa_Window.result_message(sender, "tag", s64));
         return;
     }
 }
