@@ -55,6 +55,14 @@ class CoverageTests(unittest.TestCase):
                     {"module": "M", "symbol": "g", "documented": True, "docs_file": "m.jai", "docs_line": 9}]
             self.assertEqual(check.names_without_sources(rows, root), ({("M", "g")}, 2))
 
+    def test_an_uncited_name_is_a_problem_and_a_cited_one_is_not(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "m.jai").write_text("// Doc.\n// Sources: [@code-1, a:1]\nf :: () {}\n\n// Doc.\ng :: () {}\n")
+            rows = [{"module": "M", "symbol": "f", "documented": True, "docs_file": "m.jai", "docs_line": 3},
+                    {"module": "M", "symbol": "g", "documented": True, "docs_file": "m.jai", "docs_line": 6}]
+            self.assertEqual(check.uncited_problems(rows, root), ["M.g: no Sources line"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Check the `Sources:` lines of the standard library's doc comments (docs/sources/README.md).
 
-Usage: tools/ci/check_stdlib_sources.py
+Usage: tools/ci/check_stdlib_sources.py [--require-sources]
 
 - Fails when a `[@key, ...]` in a `// Sources:` comment line names a key with no `## key` heading in
   `docs/sources/*.md`.
-- Fails when the location of a citation does not fit its key: `path:line` for `code-N`, `h:mm:ss` for a video,
-  nothing or a line number for a post (`sources.media.locator_problem`).
-- Reports, without failing, how many public hand-written names (an overloaded name is one) have no `Sources:` line at the end
-  of any of their doc comments (the video citations are still to come, so a gap is not an error yet).
+- Reports how many public hand-written names (an overloaded name is one) have no `Sources:` line at the end of any of
+  their doc comments. With `--require-sources` it lists each such name as `Module.symbol` and fails. A name nobody
+  cites is made private, or moved under `stdlib/internal`, or deleted. `stdlib/Extensions` and generated bindings are
+  not checked.
 
 The binary is `$JAIC`, else the built `jaic`, as for `check_stdlib_docs.py`.
 """
@@ -82,15 +82,28 @@ def names_without_sources(rows: list[dict], root: Path = ROOT) -> tuple[set[tupl
     return {name for name, count in lacking.items() if count == per_name[name]}, len(per_name)
 
 
+def uncited_problems(rows: list[dict], root: Path = ROOT) -> list[str]:
+    """`Module.symbol: no Sources line` for each public name none of whose doc comments ends in a `Sources:` line."""
+    missing, _ = names_without_sources(rows, root)
+    return [f"{module}.{symbol}: no Sources line" for module, symbol in sorted(missing)]
+
+
 def main() -> int:
-    argparse.ArgumentParser(description=__doc__.split("\n")[0]).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--require-sources", action="store_true", help="fail when a public name has no Sources line")
+    args = parser.parse_args()
     problems = unknown_keys(stdlib_files(), known_keys())
     for problem in problems:
         print(problem, file=sys.stderr)
     rows = declarations.public_declarations()
-    missing, names = names_without_sources(rows)
-    print(f"{len(missing)} of {names} public hand-written stdlib names have no Sources line", file=sys.stderr)
-    return 1 if problems else 0
+    uncited = uncited_problems(rows)
+    if args.require_sources:
+        for problem in uncited:
+            print(problem, file=sys.stderr)
+    _, names = names_without_sources(rows)
+    print(f"{len(uncited)} of {names} public hand-written stdlib names have no Sources line"
+          + ("" if args.require_sources else " (not enforced; pass --require-sources)"), file=sys.stderr)
+    return 1 if problems or (args.require_sources and uncited) else 0
 
 
 if __name__ == "__main__":

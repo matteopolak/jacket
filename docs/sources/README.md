@@ -11,10 +11,8 @@ Each `[@key, location]` is a key from this folder and a place inside that source
 ## Keys
 
 - `code-N`: public Jai code that uses the API. [`code.md`](code.md) has a `## code-N` entry with the repository URL and the commit; `location` is `path:line` in that repository at that commit.
-- `<category>-N`: a public video, where `<category>` is its folder in the media inventory (`jblow-streams`, `jblow-talks`, `stream-archives`, `community-videos`). [`videos.md`](videos.md) has a `## <category>-N` entry with the title, URL, date and author; `location` is the time `h:mm:ss`, as in `[@jblow-streams-41, 1:02:33]`.
-- `reddit-N`, `hn-N`, `x-N`, `gist-N`, `handmade-N`: a public post, thread, comment, gist or text. [`posts.md`](posts.md) has the entry; `location` is left out or is a line number.
-- `keys.json` maps each source (`<repository URL>@<commit>`) to its key. It only grows: a source keeps its number, new sources get the next one, nothing is renumbered or removed. `media-keys.json` does the same for videos and posts, mapping `youtube:<video id>` or the post's own id (`hn:10352876`) to its key.
-- A key cited in a comment must have a `## key` heading in this folder, and its location must fit the kind of source. `tools/ci/check_stdlib_sources.py` checks both and reports the public declarations that have no `Sources:` line yet.
+- `keys.json` maps each source (`<repository URL>@<commit>`) to its key. It only grows: a source keeps its number, new sources get the next one, nothing is renumbered or removed.
+- A key cited in a comment must have a `## key` heading in this folder. `tools/ci/check_stdlib_sources.py` checks that and reports the public declarations that have no `Sources:` line; `--require-sources` makes a public name without one an error.
 
 ## How citations are made
 
