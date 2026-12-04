@@ -50,6 +50,7 @@ enable :: (set: *Keymap_Set, keymap: *Keymap, value: bool) {
 // });
 // assert(map.procs.count == 2);
 // ```
+// Sources: [@code-92, input.jai:16]
 add_proc :: (keymap: *Keymap, name: string, proc: Key_Press_Proc) {
     info: Keymap.Proc_Info;
     info.name = name;
@@ -59,6 +60,7 @@ add_proc :: (keymap: *Keymap, name: string, proc: Key_Press_Proc) {
 
 // Registers a procedure under `name` so bindings can refer to it. Pass a plain procedure for a press,
 // or one that takes a `bool` for a key that is held.
+// Sources: [@code-92, input.jai:16]
 add_proc :: (keymap: *Keymap, name: string, proc: Key_Hold_Proc) {
     info: Keymap.Proc_Info;
     info.name = name;

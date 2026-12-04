@@ -180,6 +180,7 @@ validate_section_header :: (section_header: *Elf_Section_Header, file_size: s64)
 }
 
 // Returns the contents of `section`, or an empty slice if it is null, `NOBITS` or out of range.
+// Sources: [@code-288, boot/main.jai:188]
 get_section_data :: (elf: Elf, section: *Elf_Section_Header) -> [] u8 {
     if !section || section.type == .NOBITS || !validate_section_header(section, elf.content.count) return .{};
     return .{ cast(s64) section.size, elf.content.data + section.offset };
@@ -209,16 +210,19 @@ get_symbol :: (elf: Elf, symbol_id: Elf_Symbol_Id) -> *Elf_Symbol {
 }
 
 // Returns the type stored in the low 4 bits of `symbol.info`.
+// Sources: [@code-351, readelf.jai:124]
 get_type :: (symbol: Elf_Symbol) -> Elf_Symbol_Type {
     return cast(Elf_Symbol_Type) (symbol.info & 15);
 }
 
 // Returns the binding stored in the high 4 bits of `symbol.info`.
+// Sources: [@code-351, readelf.jai:125]
 get_binding :: (symbol: Elf_Symbol) -> Elf_Symbol_Binding {
     return cast(Elf_Symbol_Binding) (symbol.info >> 4);
 }
 
 // Returns the visibility stored in the low 2 bits of `symbol.other`.
+// Sources: [@code-351, readelf.jai:126]
 get_visibility :: (symbol: Elf_Symbol) -> Elf_Symbol_Visibility {
     return cast(Elf_Symbol_Visibility) (symbol.other & 3);
 }
@@ -230,6 +234,7 @@ get_symbol_type_and_name :: (elf: Elf, symbol: Elf_Symbol, symbol_names: string)
 }
 
 // Returns the name of `section` from the section name string table and whether it was found.
+// Sources: [@code-288, modules/Kernel/module.jai:363]
 get_section_name :: (elf: Elf, section: Elf_Section_Header) -> string, success: bool {
     ok, name := get_string_from_table(section.name_offset, elf.section_names);
     return name, ok;

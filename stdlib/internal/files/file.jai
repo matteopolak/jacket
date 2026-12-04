@@ -63,6 +63,7 @@ file_tell :: (file: File) -> (success: bool, position: s64) {
 // assert(read_ok && text == "hello world");
 // free(text);
 // ```
+// Sources: [@code-260, src/engine/asset_baker.jai:49], [@code-56, compiler/netlist_converter_standalone.jai:69], [@code-104, modules/Qrencode/module.jai:9]
 file_write :: inline (file: *File, data: string) -> bool {
     return file_write(file, data.data, data.count);
 }
@@ -131,6 +132,7 @@ file_write :: (file: *File, builder: *String_Builder, do_reset := true) -> bool 
 // assert(read_ok && rest == "cdef" && rest.data[rest.count] == 0);
 // free(rest);
 // ```
+// Sources: [@code-70, src/main.jai:19], [@code-265, 2015/2015.jai:7], [@code-101, module.jai:51]
 read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
     position, ok := file_current_position(f);
     if !ok return "", false;
@@ -217,6 +219,7 @@ read_entire_file :: (name: string, zero_terminated := false, log_errors := false
 // free(text);
 // assert(!write_entire_file(tprint("%/jai-doc-no-such-dir/file", base), "x"));
 // ```
+// Sources: [@code-140, build.jai:426], [@code-293, modules/task/module.jai:72], [@code-433, first.jai:61]
 write_entire_file :: inline (name: string, data: string) -> bool {
     return write_entire_file(name, data.data, data.count);
 }

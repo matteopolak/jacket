@@ -1,5 +1,6 @@
 // Returns a copy of the clipboard's text, allocated with `context.allocator`, or an empty string
 // when it holds none. `win` is the X11 window that asks, or 0 for none.
+// Sources: [@code-154, platform/platform_windows.jai:65], [@code-38, modules/Crater/dwm.jai:101], [@code-85, source/main.jai:1408]
 os_clipboard_get_text :: (win: Window) -> string {
     bytes: *u8;
     count: u64;
@@ -14,23 +15,27 @@ os_clipboard_get_text :: (win: Window) -> string {
 
 // Returns a copy of the clipboard's text, allocated with `context.allocator`, or an empty string
 // when it holds none.
+// Sources: [@code-154, platform/platform_windows.jai:65], [@code-38, modules/Crater/dwm.jai:101], [@code-85, source/main.jai:1408]
 os_clipboard_get_text :: () -> string {
     return os_clipboard_get_text(cast(Window) 0);
 }
 
 // Replaces the clipboard's contents with `text`.
+// Sources: [@code-154, platform/platform_windows.jai:70], [@code-85, source/main.jai:1390], [@code-86, ui.jai:1238]
 os_clipboard_set_text :: (win: Window, text: string) {
     result := native_text(win, text.data, cast(u64) text.count);
     clipboard_check(result == 0, "X11 clipboard text write failed");
 }
 
 // Replaces the clipboard's contents with `text`.
+// Sources: [@code-154, platform/platform_windows.jai:70], [@code-85, source/main.jai:1390], [@code-86, ui.jai:1238]
 os_clipboard_set_text :: (text: string) {
     os_clipboard_set_text(cast(Window) 0, text);
 }
 
 // Replaces the clipboard's contents with an image of `width` by `height` pixels, `channels` bytes
 // each (3 for RGB, 4 for RGBA), rows top first; `flip` takes the rows bottom first.
+// Sources: [@code-211, src/main.jai:1140]
 os_clipboard_set_bitmap :: (win: Window, width: s32, height: s32, pixels: *u8, channels: s32, flip := false) {
     result := native_bitmap(win, width, height, pixels, channels, cast(s32) flip);
     clipboard_check(result == 0, "X11 clipboard bitmap write failed");
@@ -38,6 +43,7 @@ os_clipboard_set_bitmap :: (win: Window, width: s32, height: s32, pixels: *u8, c
 
 // Replaces the clipboard's contents with an image of `width` by `height` pixels, `channels` bytes
 // each (3 for RGB, 4 for RGBA), rows top first; `flip` takes the rows bottom first.
+// Sources: [@code-211, src/main.jai:1140]
 os_clipboard_set_bitmap :: (width: s32, height: s32, pixels: *u8, channels: s32, flip := false) {
     os_clipboard_set_bitmap(cast(Window) 0, width, height, pixels, channels, flip);
 }

@@ -23,6 +23,7 @@
 // assert(random_get(*state) == 0x75830bbd);
 // assert(random_get(*state) == 0x0e6dfdb2);
 // ```
+// Sources: [@code-272, code/archive/bean_game/map_and_menu.jai:87]
 random_get :: Impl.random_get;
 // A value in `[0, bound)` without modulo bias, drawn by rejecting the few low outputs that would make some results likelier. `bound` must not be 0 (an assert fails); with `bound` 1 the result is always 0.
 //
@@ -35,6 +36,7 @@ random_get :: Impl.random_get;
 // for 1..6000 counts[random_get_within_bound(*state, 6)] += 1;
 // for counts assert(it > 800 && it < 1200);
 // ```
+// Sources: [@code-92, audio.jai:74]
 random_get_within_bound :: Impl.random_get_within_bound;
 // The same as `random_get_within_bound`, kept as a second name for programs that call it.
 random_get_within_bound2 :: Impl.random_get_within_bound2;
@@ -48,6 +50,7 @@ random_get_within_bound2 :: Impl.random_get_within_bound2;
 // random_seed(*b, 1234);
 // for 1..10 assert(random_get(*a) == random_get(*b));
 // ```
+// Sources: [@code-272, code/archive/bean_game/main.jai:1175]
 random_seed :: Impl.random_seed;
 // A `float` in `[0, 1)` made by dividing a 32-bit draw by `2^32`.
 //
@@ -77,6 +80,7 @@ random_get_zero_to_one :: Impl.random_get_zero_to_one;
 // }
 // assert(random_get_within_range(*state, 5.0, 5.0) == 5);
 // ```
+// Sources: [@code-272, code/archive/bean_game/main.jai:1023], [@code-92, audio.jai:60]
 random_get_within_range :: Impl.random_get_within_range;
 
 #scope_file

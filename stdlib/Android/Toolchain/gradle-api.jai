@@ -5,6 +5,7 @@ __no_gradle_build_be_verbose := false;
 // Deprecated; pass an [Android_Build_Options] and an [Android_Project_Config] instead. Runs `assembleRelease`
 // when `release` is set, else `assembleDebug`. Returns `false` and an empty string when Gradle fails or the
 // APK is missing; the caller frees the path.
+// Sources: [@code-72, build.jai:335], [@code-238, build.jai:539]
 android_generate_apk :: (project_path: string, release := false) -> bool, string #deprecated "Pass an Android_Build_Options as the first argument instead." {
     return android_gradle_apk(project_path, release);
 }

@@ -53,6 +53,7 @@ text_origin :: (theme: *Label_Theme, font: *Font, r: Rect, text_width: float) ->
 //
 // No alignment is applied and `r` only supplies the position and the clip: the draw is clipped to `r` unless
 // `do_scissor` is false. Asserts that the draw callback is set.
+// Sources: [@code-353, tools/protobuf-explorer.jai:273]
 label_from_prepared_text :: (r: Rect, font: *Font, theme: *Label_Theme, do_scissor := true) {
     assert(draw_procs.draw_prepared_text != null, "text drawing callback required");
     if do_scissor push_scissor(r);
@@ -65,6 +66,7 @@ label_from_prepared_text :: (r: Rect, font: *Font, theme: *Label_Theme, do_sciss
 // Draws nothing and returns 0 for empty text. The font is `theme.font`, else the default theme's font, else a
 // bundled font sized to the height of `r`. The text is aligned by [text_origin] and clipped to `r` unless
 // `do_scissor` is false.
+// Sources: [@code-22, examples/keys.jai:173], [@code-319, src/editor/editor_ui.jai:103], [@code-247, config.jai:271]
 label :: (r: Rect, text: string, theme: *Label_Theme, do_scissor := true) -> desired_width: float {
     if text.count == 0 return 0;
 
@@ -230,6 +232,7 @@ clamp_insert_point :: (state: *Text_Input_State) {
 // Replaces the text of `state` with `_s` and puts the cursor at the end.
 //
 // Sanitizes `_s` as [set_text] does, and records it as the text that [text_input] restores on Escape.
+// Sources: [@code-79, ui.jai:1205], [@code-207, src/editor/picker.jai:30]
 set_input :: (using state: *Text_Input_State, _s: string) {
     set_text(state, _s);
     insert_point = text.count;
@@ -241,6 +244,7 @@ set_input :: (using state: *Text_Input_State, _s: string) {
 // `Text_Input_State.MAX_BUFFER_SIZE` bytes. The cursor is kept but clamped to a character boundary; no
 // [Text_Result_Action] is raised. When `replace_pre_modification_text` is true, `pre_modification_text`
 // becomes a copy of the new text.
+// Sources: [@code-338, smash.jai:78], [@code-408, main.jai:1329]
 set_text :: (state: *Text_Input_State, s: string, replace_pre_modification_text := true) {
     cleaned := sanitize(s);
 
@@ -260,6 +264,7 @@ set_text :: (state: *Text_Input_State, s: string, replace_pre_modification_text 
 // Empties the text of `state`, puts the cursor at 0 and clears the selection.
 //
 // Raises no [Text_Result_Action] and leaves the history alone.
+// Sources: [@code-130, src/main.jai:270]
 clear_text :: (using state: *Text_Input_State) {
     text = .{ 0, input_buffer.data };
     insert_point = 0;
@@ -315,6 +320,7 @@ insert_text :: (using state: *Text_Input_State, s: string) -> bool {
 // Returns the text of `state`.
 //
 // The string points into the state's buffer and is valid until the text next changes; copy it to keep it.
+// Sources: [@code-79, ui.jai:1198], [@code-82, ui.jai:921], [@code-338, smash.jai:353]
 get_result :: (using state: *Text_Input_State) -> string {
     return text;
 }
@@ -330,6 +336,7 @@ reset :: (using state: *Text_Input_State) {
 // Makes `state` the active input, deactivating other active widgets.
 //
 // Saves a copy of the current text as the text Escape restores and the history falls back to.
+// Sources: [@code-130, src/main.jai:135], [@code-79, ui.jai:335], [@code-403, ditch.jai:222]
 activate :: (using state: *Text_Input_State) {
     active_widget_deactivate_all(*widget);
     active = true;
@@ -351,6 +358,7 @@ set_last_inert_text :: (state: *Text_Input_State, text: string) {
 //
 // The new selection is empty, with both ends at the cursor's byte offset. Does nothing when a selection is
 // already active.
+// Sources: [@code-283, main.jai:736]
 start_selecting :: (using state: *Text_Input_State) {
     if selection.active return;
 
@@ -577,6 +585,7 @@ text_input_serial_events :: (widget: *Active_Widget, events: [] Event) {
 // - Up and Down: step through the history.
 // - Enter, Escape and Tab: see [press_enter], [press_escape] and [press_tab].
 // - Ctrl or Cmd with A, C, X and V: select all, copy, cut and paste.
+// Sources: [@code-130, src/main.jai:206]
 handle_event :: (state: *Text_Input_State, event: Event) {
     if !state.active || state.disabled return;
 
@@ -633,6 +642,7 @@ handle_event :: (state: *Text_Input_State, event: Event) {
 // - new_string: the current text. It points into the state's buffer and is valid until the text next
 //   changes.
 // - state: the input's state.
+// Sources: [@code-319, src/editor/editor_ui.jai:195], [@code-240, source/editor.jai:72], [@code-79, ui.jai:276]
 text_input :: (_r: Rect, inert_text: string, theme: *Text_Input_Theme, identifier: s64 = 0, loc := #caller_location,input_action: Text_Input_Action = 0, auto_complete: Auto_Complete = .{}) -> (result_action: Text_Result_Action, new_string: string, state: *Text_Input_State) {
     if theme == null theme = *default_overall_theme.text_input_theme;
 
@@ -676,6 +686,7 @@ draw_text_input_background :: (r: Rect, theme: *Text_Input_Theme, state: *Text_I
 // Draws `state` in `r`: the background, then its text as a label.
 //
 // Does not read events or change the text. A null `theme` selects the default theme.
+// Sources: [@code-338, smash.jai:330], [@code-408, ui.jai:419], [@code-60, main.jai:30]
 draw :: (using state: *Text_Input_State, r: Rect, theme: *Text_Input_Theme = null, identifier: s64 = 0, loc := #caller_location) {
     if theme == null theme = *default_overall_theme.text_input_theme;
     rect = r;

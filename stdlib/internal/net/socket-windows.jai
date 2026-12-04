@@ -5,6 +5,7 @@
 // s: Socket = INVALID_SOCKET;
 // assert(s == INVALID_SOCKET);
 // ```
+// Sources: [@code-109, prairie.jai:6], [@code-366, module.jai:10], [@code-336, module.jai:2]
 Socket :: SOCKET;
 INVALID_SOCKET :: cast(Socket) 0xffffffffffffffff;
 SOCKET_ERROR :: -1;
@@ -21,6 +22,7 @@ SOCKET_ERROR :: -1;
 // assert(recv(s, buffer.data, buffer.count, cast(MSG) 0) == -1);
 // assert(get_last_socket_error() == SOCKET_WOULDBLOCK);
 // ```
+// Sources: [@code-91, module.jai:1258], [@code-47, src/modules.jai:95], [@code-317, module.jai:800]
 SOCKET_WOULDBLOCK :: WSAEWOULDBLOCK;
 // The error a non-blocking `connect` leaves while the connection is still being made. On Windows it
 // is the same as `SOCKET_WOULDBLOCK`; on Unix it differs.
@@ -40,6 +42,7 @@ FIONBIO :: #run IOW(102, 126, u32);
 // ```jai,skip_on(wasm)
 // assert(socket_init());
 // ```
+// Sources: [@code-109, prairie.jai:72], [@code-366, module.jai:22], [@code-336, test.jai:2]
 socket_init :: () -> bool {
     data: WSADATA;
     status := WSAStartup(WINSOCK_VERSION, *data);
@@ -74,6 +77,7 @@ socket_init :: () -> bool {
 // assert(connect(s, cast(*sockaddr) *address, length) != 0);
 // assert(get_last_socket_error() != 0);
 // ```
+// Sources: [@code-342, examples/example.jai:94], [@code-109, prairie.jai:102], [@code-336, module.jai:373]
 get_last_socket_error :: inline () -> W.OS_Error_Code {
     return WSAGetLastError();
 }
@@ -93,6 +97,7 @@ get_last_socket_error :: inline () -> W.OS_Error_Code {
 // assert(set_blocking(s, false));
 // assert(set_blocking(s, true));
 // ```
+// Sources: [@code-342, examples/example.jai:44], [@code-318, examples/example.jai:44], [@code-331, cluster.jai:169]
 set_blocking :: (s: Socket, blocking: bool) -> bool {
     nonblocking: u32 = 1;
     if blocking nonblocking = 0;
@@ -125,6 +130,7 @@ set_blocking :: (s: Socket, blocking: bool) -> bool {
 // assert(set_keepalive(s, true, 30, 5, 4));
 // assert(set_keepalive(s, false));
 // ```
+// Sources: [@code-366, module.jai:89], [@code-336, module.jai:436], [@code-332, module.jai:851]
 set_keepalive :: (s: Socket, keepalive: bool, idle_seconds_before_keepalive: s32 = 0, keepalive_interval_seconds: s32 = 0, num_keepalive_attempts: s32 = 0) -> bool {
     enabled: s32;
     if keepalive enabled = 1;
@@ -165,6 +171,7 @@ set_keepalive :: (s: Socket, keepalive: bool, idle_seconds_before_keepalive: s32
 // assert(s == INVALID_SOCKET);
 // close_and_reset(*s); // safe to repeat
 // ```
+// Sources: [@code-109, prairie.jai:81], [@code-366, module.jai:79], [@code-336, module.jai:16]
 close_and_reset :: (s: *Socket, loc := #caller_location) {
     if s.* != INVALID_SOCKET {
         status := closesocket(s.*);
@@ -185,6 +192,7 @@ close_and_reset :: (s: *Socket, loc := #caller_location) {
 // FD_SET(s, *set);
 // assert(FD_ISSET(s, *set) != 0);
 // ```
+// Sources: [@code-347, enet.jai:1312], [@code-110, modules/enet/module.jai:1314], [@code-88, enet/enet.jai:368]
 FD_SET :: (fd: Socket, set: *fd_set) {
     Control.add_descriptor(fd, set);
 }
@@ -201,6 +209,7 @@ FD_SET :: (fd: Socket, set: *fd_set) {
 // FD_CLR(s, *set);
 // assert(FD_ISSET(s, *set) == 0);
 // ```
+// Sources: [@code-88, enet/enet.jai:369]
 FD_CLR :: (fd: Socket, set: *fd_set) {
     Control.remove_descriptor(fd, set);
 }
@@ -218,6 +227,7 @@ FD_CLR :: (fd: Socket, set: *fd_set) {
 // assert(FD_ISSET(s, *set) != 0);
 // assert(FD_ISSET(s, null) == 0);
 // ```
+// Sources: [@code-347, enet.jai:1322], [@code-110, modules/enet/module.jai:1324], [@code-88, enet/enet.jai:370]
 FD_ISSET :: (fd: Socket, set: *fd_set) -> s32 {
     if set == null return 0;
 

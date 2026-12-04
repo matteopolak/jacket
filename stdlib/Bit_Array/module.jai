@@ -31,6 +31,7 @@
 // assert(set == 1);
 // deinit(*bits);
 // ```
+// Sources: [@code-265, 2021/16.jai:3], [@code-341, program.jai:503], [@code-59, main.jai:106]
 Bit_Array :: Impl.Bit_Array;
 // Sets up `array` to hold `count` bits, all cleared, replacing whatever it was. Allocates the words with the array's allocator, taking `context.allocator` if it has none.
 //
@@ -43,6 +44,7 @@ Bit_Array :: Impl.Bit_Array;
 // assert(bits.count == 16 && !bits[3]);
 // deinit(*bits);
 // ```
+// Sources: [@code-265, 2021/16.jai:4], [@code-341, program.jai:523], [@code-59, main.jai:21]
 init_bit_array :: Impl.init_bit_array;
 // A new `Bit_Array` of `count` cleared bits. The caller owns the storage and releases it with `deinit`.
 //
@@ -51,6 +53,7 @@ init_bit_array :: Impl.init_bit_array;
 // assert(bits.count == 200 && !bits[199]);
 // deinit(*bits);
 // ```
+// Sources: [@code-265, 2015/18.jai:3], [@code-400, mesh/convex.jai:27], [@code-94, tests/yojimbo_tests.jai:475]
 make_bit_array :: Impl.make_bit_array;
 // Frees the words and leaves the array empty (`count` is zero). It can be set up again with `init_bit_array`.
 //
@@ -67,6 +70,7 @@ deinit :: Impl.deinit;
 // set_bit(*bits, 3);
 // assert(bits[3] && !bits[2]);
 // ```
+// Sources: [@code-265, 2015/18.jai:10], [@code-341, program.jai:524], [@code-400, containers/pool.jai:74]
 set_bit :: Impl.set_bit;
 // Clears bit `i`. An index outside `0..count-1` fails an assert.
 //
@@ -77,6 +81,7 @@ set_bit :: Impl.set_bit;
 // assert(!bits[1]);
 // deinit(*bits);
 // ```
+// Sources: [@code-400, containers/pool.jai:110], [@code-269, utils/stress.jai:1809]
 clear_bit :: Impl.clear_bit;
 // Flips bit `i`. An index outside `0..count-1` fails an assert.
 //
@@ -88,6 +93,7 @@ clear_bit :: Impl.clear_bit;
 // assert(!bits[2]);
 // deinit(*bits);
 // ```
+// Sources: [@code-269, utils/stress.jai:1814]
 toggle_bit :: Impl.toggle_bit;
 // Sets bit `i` when `value` is `true` and clears it otherwise; this is what `bits[i] = value` does.
 //
@@ -99,6 +105,7 @@ toggle_bit :: Impl.toggle_bit;
 // assert(!bits[1]);
 // deinit(*bits);
 // ```
+// Sources: [@code-59, main.jai:308], [@code-269, utils/stress.jai:13928]
 set_bit_to :: Impl.set_bit_to;
 // Clears every bit, including the padding bits of the last word.
 //
@@ -109,6 +116,7 @@ set_bit_to :: Impl.set_bit_to;
 // for bits assert(!it);
 // deinit(*bits);
 // ```
+// Sources: [@code-265, 2015/18.jai:9], [@code-341, program.jai:980], [@code-59, main.jai:189]
 clear_all_bits :: Impl.clear_all_bits;
 // Sets every bit, including the padding bits of the last word, so `slots` holds all ones.
 //

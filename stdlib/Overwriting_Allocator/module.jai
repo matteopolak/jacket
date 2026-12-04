@@ -25,6 +25,7 @@ Overwriting_Allocator :: Impl.Overwriting_Allocator;
 // allocator.proc(.FREE, 0, 4, memory, allocator.data);
 // deinit_overwriting_allocator(allocator);
 // ```
+// Sources: [@code-300, spellcheck.jai:88]
 get_overwriting_allocator :: Impl.get_overwriting_allocator;
 // The allocator procedure; use it through the `Allocator` from [get_overwriting_allocator].
 overwriting_allocator_proc :: Impl.overwriting_allocator_proc;

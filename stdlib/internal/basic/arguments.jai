@@ -6,6 +6,7 @@
 // defer free(args.data);
 // for args print("%\n", it);
 // ```
+// Sources: [@code-265, 2023/2023.jai:5], [@code-158, examples/cache_acceptance.jai:94], [@code-412, 26/1.jai:7]
 get_command_line_arguments :: () -> [] string {
     count := __command_line_arguments.count;
     if count <= 0 return .{};

@@ -57,6 +57,7 @@ os_backtrace_symbols :: (trace: [] *void, n: int) -> [] string {
 }
 
 // Returns whether a debugger is attached to this process.
+// Sources: [@code-331, examples/http_server.jai:13]
 is_debugger_present :: inline () -> bool {
     return os_is_debugger_present();
 }
@@ -67,6 +68,7 @@ is_valid_pointer :: (ptr: *void) -> bool {
 }
 
 // Writes `text` to standard error, unbuffered.
+// Sources: [@code-209, example/vulkan_example.jai:45]
 output :: (text: string) {
     if native_output(text.data, text.count) == 0 log_error("Debug: native diagnostic output failed\n");
 }
@@ -82,6 +84,7 @@ os_abort :: (exit_code: Exit_Code) {
 }
 
 // Stops in the debugger at the caller, when one is attached. Returns whether it stopped.
+// Sources: [@code-176, exercises/20/debugging2.jai:10], [@code-330, module.jai:461], [@code-19, modules/osor_vulkan/example/src/main.jai:695]
 breakpoint :: () -> bool #expand #no_debug {
     return native_breakpoint() != 0;
 }

@@ -14,6 +14,7 @@
 // copy(data.data + 1, data.data, 4); // shift right by one
 // assert(data[1] == 1 && data[4] == 4);
 // ```
+// Sources: [@code-140, forbear.jai:189], [@code-288, modules/X86/paging.jai:69], [@code-325, src/code_editor/events.jai:65]
 copy :: Impl.move_bytes;
 
 #if with_candidates {

@@ -1,5 +1,6 @@
 #if OS == .MACOS {
     // An IPv4 address: `s_addr` holds the four octets in network byte order, the first octet at the lowest address.
+    // Sources: [@code-109, prairie.jai:123], [@code-366, module.jai:40], [@code-237, main.jai:184]
     in_addr :: struct {
         s_addr: in_addr_t;
     }
@@ -20,6 +21,7 @@
 
     // The generic socket address header: a family and 14 bytes of family-specific data. Cast a `sockaddr_in` or `sockaddr_in6`
     // to `*sockaddr` for calls that take any address.
+    // Sources: [@code-336, module.jai:415], [@code-347, enet.jai:1286]
     sockaddr :: struct {
         sa_family: sa_family_t;
         sa_data: [14] u8;
@@ -32,6 +34,7 @@
     }
 
     // An IPv4 address: `s_addr` holds the four octets in network byte order, the first octet at the lowest address.
+    // Sources: [@code-109, prairie.jai:123], [@code-366, module.jai:40], [@code-237, main.jai:184]
     in_addr :: struct {
         s_addr: in_addr_t;
     }

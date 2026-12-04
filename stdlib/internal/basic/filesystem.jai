@@ -14,6 +14,7 @@
 // assert(same == original);
 // free(same);
 // ```
+// Sources: [@code-433, main.jai:123], [@code-216, code_search.jai:515], [@code-371, build.jai:70]
 get_working_directory :: () -> result: string {
     capacity: s64 = 256;
 
@@ -46,6 +47,7 @@ get_working_directory :: () -> result: string {
 // ```jai
 // assert(!set_working_directory("jai-doc-no-such-directory/inner"));
 // ```
+// Sources: [@code-70, first.jai:12], [@code-433, main.jai:95], [@code-229, input_poll_tests.jai:22]
 set_working_directory :: (s: string) -> bool {
     if !Native_Path.is_valid(s) return false;
     name := to_c_string(s);
@@ -58,6 +60,7 @@ set_working_directory :: (s: string) -> bool {
 // ```jai,no_run
 // exit(1);
 // ```
+// Sources: [@code-151, app/tests/crt_test.jai:98], [@code-70, first.jai:116], [@code-108, tests/run.jai:36]
 exit :: (status: s32) {
     c_exit(status);
 }
@@ -67,6 +70,7 @@ exit :: (status: s32) {
 // ```jai
 // sleep_milliseconds(1);
 // ```
+// Sources: [@code-265, 2022/2022.jai:30], [@code-216, code_search.jai:323], [@code-149, module.jai:203]
 sleep_milliseconds :: (milliseconds: s32) {
     assert(milliseconds >= 0);
     remaining: P.timespec;

@@ -25,6 +25,7 @@
 // assert(Gamepad_Code.A == .FACE_DOWN);
 // assert(cast(int) Gamepad_Code.DPAD_UP == 0);
 // ```
+// Sources: [@code-154, input.jai:74], [@code-400, input/input_binding.jai:66], [@code-106, windows.jai:672]
 Gamepad_Code :: enum {
     DPAD_UP :: 0;
     DPAD_DOWN :: 1;
@@ -65,6 +66,7 @@ Gamepad_Code :: enum {
 // assert(!pad.connected);
 // assert(pad.left_stick_threshold == 0.5);
 // ```
+// Sources: [@code-418, first.jai:10], [@code-154, input.jai:79], [@code-153, src/player.jai:13]
 Gamepad :: struct {
     connected: bool;
     buttons: [] Key_Current_State;

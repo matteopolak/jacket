@@ -42,6 +42,7 @@ FIRST_VALID_HASH :: 2;
 //
 // deinit(*table);
 // ```
+// Sources: [@code-265, 2015/03.jai:10], [@code-101, module.jai:2], [@code-341, compile.jai:139]
 Table :: struct(Key_Type: Type, Value_Type: Type, given_hash_function: (Key_Type) -> u32 = null, given_compare_function: (Key_Type, Key_Type) -> bool = null, LOAD_FACTOR_PERCENT: u32 = 70, REFILL_REMOVED := true) {
     count: int;
     allocated: int;
@@ -77,6 +78,7 @@ Table :: struct(Key_Type: Type, Value_Type: Type, given_hash_function: (Key_Type
 
 // Deprecated and not needed: a zero-initialized `Table` is ready to use. With `slots_to_allocate` greater than zero it
 // reserves that many slots (rounded up) through `expand`.
+// Sources: [@code-265, 2020/07.jai:4], [@code-208, src/test.jai:108], [@code-256, src/main.jai:25]
 init :: (using table: *Table, slots_to_allocate: s64 = 0) #deprecated "Not needed: a zero-initialized Table is ready to use." {
     if slots_to_allocate > 0 expand(table, slots_to_allocate);
 }
@@ -88,6 +90,7 @@ init :: (using table: *Table, slots_to_allocate: s64 = 0) #deprecated "Not neede
 // assert(next_power_of_two(64) == 64);
 // assert(next_power_of_two(0) == 1);
 // ```
+// Sources: [@code-379, module.jai:447], [@code-116, Dumb_Table.jai:166]
 next_power_of_two :: inline (x: int) -> int {
     value: int = 1;
     while value < x {
@@ -148,6 +151,7 @@ expand :: (table: *Table, new_allocated := -1) {
 // assert(table.allocated == slots);
 // deinit(*table);
 // ```
+// Sources: [@code-360, examples/custom_handlers.jai:416], [@code-425, src/editor/font.jai:264], [@code-118, source/main.jai:164]
 table_ensure_space :: (using table: *Table, items: s64) {
     assert(items >= 0);
 
@@ -175,6 +179,7 @@ table_ensure_space :: (using table: *Table, items: s64) {
 // assert(table.allocated == slots && table.count == 1000); // no growth in between
 // deinit(*table);
 // ```
+// Sources: [@code-405, jai/modules/jaison/generic.jai:359], [@code-360, src/parser.jai:421], [@code-337, generic.jai:359]
 table_resize :: (using table: *Table, expected_count: s64) {
     assert(expected_count >= 0);
     expand(table, max(expected_count, count) * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1);
@@ -194,6 +199,7 @@ table_resize :: (using table: *Table, expected_count: s64) {
 // assert(found && value == "uno");
 // deinit(*table);
 // ```
+// Sources: [@code-265, 2015/03.jai:13], [@code-101, module.jai:207], [@code-341, compile.jai:502]
 table_add :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *table.Value_Type {
     table_ensure_space(table, 1);
     return insert_entry(table, key, value, valid_hash(table, key));
@@ -212,6 +218,7 @@ table_add :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *t
 // assert(found && value == 2 && table.count == 1);
 // deinit(*table);
 // ```
+// Sources: [@code-265, 2015/03.jai:38], [@code-263, day01/part1.jai:26], [@code-405, jai/modules/jaison/generic.jai:215]
 table_set :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *table.Value_Type {
     // One hash serves both the lookup and the insert.
     hash := valid_hash(table, key);
@@ -241,6 +248,7 @@ table_set :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *t
 // assert(table_find_pointer(*counts, "b") == null);
 // deinit(*counts);
 // ```
+// Sources: [@code-265, 2015/07.jai:97], [@code-341, compile.jai:499], [@code-405, jai/modules/jaison/generic.jai:369]
 table_find_pointer :: (table: *Table, key: table.Key_Type) -> *table.Value_Type {
     entry := find_entry(table, key);
     if !entry return null;
@@ -252,6 +260,7 @@ table_find_pointer :: (table: *Table, key: table.Key_Type) -> *table.Value_Type 
 // table_add(*table, 7, "seven");
 // assert(table_contains(*table, 7) && !table_contains(*table, 8));
 // ```
+// Sources: [@code-265, 2018/03.jai:35], [@code-101, module.jai:199], [@code-102, modules/dix/module.jai:199]
 table_contains :: (table: *Table, key: table.Key_Type) -> bool {
     return table_find_pointer(table, key) != null;
 }
@@ -267,6 +276,7 @@ table_contains :: (table: *Table, key: table.Key_Type) -> bool {
 // assert(!found && value == 0);
 // deinit(*table);
 // ```
+// Sources: [@code-265, 2021/21.jai:54], [@code-101, module.jai:27], [@code-263, day01/part1.jai:23]
 table_find :: (table: *Table, key: table.Key_Type) -> (success: bool, table.Value_Type) {
     pointer := table_find_pointer(table, key);
     value: table.Value_Type;
@@ -294,6 +304,7 @@ table_find :: (table: *Table, key: table.Key_Type) -> (success: bool, table.Valu
 // assert(table_find_multiple(*table, 9).count == 0);
 // deinit(*table);
 // ```
+// Sources: [@code-49, ui.jai:97], [@code-371, server/program.jai:802], [@code-282, codex_view/src/draw_live_allocations.jai:397]
 table_find_multiple :: (table: *Table, key: table.Key_Type) -> [] table.Value_Type {
     if table.count == 0 return .{};
 
@@ -348,6 +359,7 @@ table_find_multiple :: (table: *Table, key: table.Key_Type) -> [] table.Value_Ty
 // assert(!removed);
 // deinit(*table);
 // ```
+// Sources: [@code-342, module.jai:399], [@code-180, module.jai:230], [@code-176, examples/34/34.2_hash_table.jai:35]
 table_remove :: (table: *Table, key: table.Key_Type) -> (success: bool, value: table.Value_Type) {
     entry := find_entry(table, key);
     value: table.Value_Type;
@@ -400,6 +412,7 @@ table_remove_multiple :: (table: *Table, key: table.Key_Type) -> (num_removed: s
 // assert(table_find_pointer(*counts, "a").* == 2 && counts.count == 2);
 // deinit(*counts);
 // ```
+// Sources: [@code-265, 2017/04.jai:14], [@code-260, src/engine/asset_baker.jai:259], [@code-360, src/modify_type_info.jai:4]
 find_or_add :: (table: *Table, key: table.Key_Type) -> (entry: *table.Value_Type, newly_added: bool) {
     hash := valid_hash(table, key);
     entry := find_entry(table, key, hash);
@@ -425,6 +438,7 @@ find_or_add :: (table: *Table, key: table.Key_Type) -> (entry: *table.Value_Type
 // assert(table.count == 0 && table.allocated == slots);
 // deinit(*table);
 // ```
+// Sources: [@code-72, src/app/view_chat.jai:138], [@code-375, src/collision.jai:129], [@code-408, windows.jai:385]
 table_reset_keeping_memory :: (using table: *Table) {
     memset(entries.data, 0, entries.count * size_of(table.Entry));
     count = 0;
@@ -442,6 +456,7 @@ table_reset_keeping_memory :: (using table: *Table) {
 // table_reset(*table);
 // assert(table.count == 0 && table.allocated == 0);
 // ```
+// Sources: [@code-265, 2015/07.jai:98], [@code-341, compile.jai:475], [@code-180, module.jai:110]
 table_reset :: (using table: *Table) {
     if entries.data allocator.proc(.FREE, 0, entries.count * size_of(table.Entry), entries.data, allocator.data);
 
@@ -458,6 +473,7 @@ table_reset :: (using table: *Table) {
 // table_add(*table, 1, "one");
 // deinit(*table);
 // ```
+// Sources: [@code-179, module.jai:48], [@code-180, module.jai:95], [@code-13, src/binding_generator.jai:64]
 deinit :: (table: *Table) {
     table_reset(table);
 }
@@ -481,6 +497,7 @@ deinit :: (table: *Table) {
 // assert(table.count == 5);
 // deinit(*table);
 // ```
+// Sources: [@code-39, src/main.jai:18], [@code-38, modules/Magma/vulkan/engine.jai:3], [@code-314, source/engine/first.jai:480]
 for_expansion :: (table: *$T/Table, body: Code, flags: For_Flags) #expand {
     #if (flags & .REVERSE) != 0 {
         i := table.entries.count;
@@ -548,6 +565,7 @@ for_expansion :: (table: *$T/Table, body: Code, flags: For_Flags) #expand {
 // assert(matches == 1);
 // deinit(*table);
 // ```
+// Sources: [@code-274, src/glyph_cache.jai:154]
 Walk_Table :: (code: Code) #expand {
     `hash: u32 = `table.hash_function(`key);
     if `hash < FIRST_VALID_HASH `hash += FIRST_VALID_HASH;

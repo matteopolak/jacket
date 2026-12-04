@@ -1,6 +1,7 @@
 #if OS == .WINDOWS {
     // Converts a Windows `FILETIME` (100 ns ticks since 1601) to an `Apollo_Time`. Windows only. Every `FILETIME` is
     // representable.
+    // Sources: [@code-67, src/jl.jai:234], [@code-314, source/common/windows/file.jai:354], [@code-6, src/main.jai:796]
     filetime_to_apollo :: (ft: Filetime_Native.FILETIME) -> Apollo_Time {
         // jailint: allow(union_read): both members are views of the same 64-bit tick count.
         low := cast(u64) ft.dwLowDateTime;

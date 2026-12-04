@@ -6,11 +6,13 @@
 // print_float(*builder, formatFloat(3.14159, trailing_width = 2));
 // assert(builder_to_string(*builder,, temp) == "3.14");
 // ```
+// Sources: [@code-360, src/serialize.jai:241], [@code-116, module.jai:283], [@code-73, core/localization/localization.jai:280]
 print_float :: (builder: *String_Builder, format: FormatFloat) {
     emit_float(builder, format);
 }
 
 // [print_float], returning the number of bytes it appended.
+// Sources: [@code-120, modules/JSON.jai:239], [@code-122, server/src/modules/Json.jai:239]
 stb_print_float :: (builder: *String_Builder, format: FormatFloat) -> int {
     before := builder_string_length(builder);
     emit_float(builder, format);

@@ -1,5 +1,6 @@
 // Returns a copy of the clipboard's text, allocated with `context.allocator`, or an empty string
 // when it holds none.
+// Sources: [@code-154, platform/platform_windows.jai:65], [@code-38, modules/Crater/dwm.jai:101], [@code-85, source/main.jai:1408]
 os_clipboard_get_text :: () -> string {
     open_clipboard();
     defer close_clipboard();
@@ -33,6 +34,7 @@ os_clipboard_get_text :: () -> string {
 }
 
 // Replaces the clipboard's contents with `text`.
+// Sources: [@code-154, platform/platform_windows.jai:70], [@code-85, source/main.jai:1390], [@code-86, ui.jai:1238]
 os_clipboard_set_text :: (text: string) {
     assert(text.count <= 0x7fffffff);
     for byte: text assert(byte != 0, "Windows CF_UNICODETEXT cannot represent embedded NUL characters");
@@ -77,6 +79,7 @@ os_clipboard_empty :: () {
 
 // Replaces the clipboard's contents with an image of `width` by `height` pixels, `channels` bytes
 // each (3 for RGB, 4 for RGBA), rows top first; `flip` takes the rows bottom first.
+// Sources: [@code-211, src/main.jai:1140]
 os_clipboard_set_bitmap :: (width: s32, height: s32, pixels: *u8, channels: s32, flip := false) {
     assert(width > 0 && height > 0 && pixels != null);
     assert(channels == 3 || channels == 4, "clipboard bitmap accepts RGB or RGBA pixels");

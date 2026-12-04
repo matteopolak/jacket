@@ -15,6 +15,7 @@
 // assert(path.words.count == 3 && path.words[1] == "local");
 // array_free(path.words);
 // ```
+// Sources: [@code-271, build.jai:121], [@code-155, updateIncludeVersions.jai:67], [@code-38, modules/Chamber/logger.jai:5]
 Path :: struct {
     header_string: string;
     number_of_leading_slashes: int;
@@ -39,6 +40,7 @@ Path :: struct {
 // ```
 //
 // The text is not checked against the file system, and an empty string gives a path with no words. See `Path` for who frees what.
+// Sources: [@code-271, build.jai:118], [@code-39, src/display/library.jai:380], [@code-38, modules/Chamber/logger.jai:13]
 parse_path :: (_s: string, reduce := true) -> Path {
     path: Path;
     rest := _s;
@@ -86,6 +88,7 @@ parse_path :: (_s: string, reduce := true) -> Path {
 // array_free(raw.words);
 // array_free(tidy.words);
 // ```
+// Sources: [@code-158, examples/lex_all_files.jai:57], [@code-45, file_browser.jai:234], [@code-296, source/carpet.jai:116]
 reduce_path :: (path: Path) -> Path {
     result := path;
     result.words = type_of(result.words).{};
@@ -120,6 +123,7 @@ reduce_path :: (path: Path) -> Path {
 // assert(!found);
 // array_free(path.words);
 // ```
+// Sources: [@code-38, modules/Magma/vulkan/engine.jai:253]
 path_contains :: (path: Path, words: [] string) -> (contains: bool, position: s32) {
     if words.count > path.words.count return false, 0;
 
@@ -151,6 +155,7 @@ path_contains :: (path: Path, words: [] string) -> (contains: bool, position: s3
 // else assert(parent == "/usr/local");
 // free(parent);
 // ```
+// Sources: [@code-271, build.jai:124], [@code-158, examples/lex_all_files.jai:57], [@code-39, src/display/library.jai:396]
 path_to_string :: (path: Path, max_words := -1) -> string {
     builder: String_Builder;
 
@@ -183,6 +188,7 @@ path_to_string :: (path: Path, max_words := -1) -> string {
 // assert(permanent.words.count == 2 && permanent.words[1] == "y");
 // free_permanent(permanent);
 // ```
+// Sources: [@code-38, modules/Chamber/logger.jai:18], [@code-302, module.jai:323], [@code-45, file_browser.jai:234]
 copy_to_permanent :: (path: Path) -> Path {
     result := path;
     result.header_string = copy_string(path.header_string);
@@ -200,6 +206,7 @@ copy_to_permanent :: (path: Path) -> Path {
 // array_free(path.words);
 // free_permanent(permanent);
 // ```
+// Sources: [@code-38, modules/Chamber/logger.jai:24], [@code-45, file_browser.jai:235]
 free_permanent :: (using path: Path) {
     free(header_string);
     for word: words free(word);

@@ -108,6 +108,7 @@ retain_thread_state :: (state: *Thread_State) {
 
 #scope_export
 // Lets a thread set up with `thread_init` begin running its procedure.
+// Sources: [@code-216, code_search.jai:535], [@code-22, platforms/linux.jai:123], [@code-224, module.jai:21]
 thread_start :: (thread: *Thread) {
     state := lookup_thread(thread);
 
@@ -145,6 +146,7 @@ thread_start :: (thread: *Thread) {
 // ```
 //
 // - milliseconds: how long to wait for the thread to finish. 0 only checks; -1 waits until it does.
+// Sources: [@code-22, platforms/linux.jai:127], [@code-176, examples/31/31.1_basic_threads.jai:19], [@code-122, server/src/modules/Json_Rpc.jai:63]
 thread_is_done :: (thread: *Thread, milliseconds: s32 = 0) -> bool {
     if milliseconds < -1 {
         context.logger("invalid thread timeout\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
@@ -172,6 +174,7 @@ DEINIT_UNFINISHED :: "thread_deinit needs a thread that has finished: wait for i
 
 // Cleans up after a thread that has finished. Wait for it first with `thread_is_done(*thread, -1)`; after this the `Thread`
 // can be reused or dropped.
+// Sources: [@code-22, platforms/linux.jai:151], [@code-176, examples/31/31.1_basic_threads.jai:14], [@code-122, server/src/modules/Json_Rpc.jai:64]
 thread_deinit :: (thread: *Thread) {
     state := lookup_thread(thread);
 

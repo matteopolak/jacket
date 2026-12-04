@@ -1,4 +1,5 @@
 // Names a procedure in a stack trace, for the lists in [Leak_Report_Options].
+// Sources: [@code-308, Common/module.jai:119], [@code-112, Modules/Common/module.jai:119]
 Procedure_To_Elide :: struct {
     procedure_name: string; // the procedure's name, matched exactly
     module_name: string; // a part of its file's path, or empty to match any file
@@ -27,6 +28,7 @@ Leak_Summary :: struct {
 }
 
 // What [make_leak_report] and [report_memory_leaks] count and how they print traces.
+// Sources: [@code-158, examples/differential_test.jai:604], [@code-345, 02-x64_haversine_intro/main.jai:278], [@code-296, source/prizm.jai:228]
 Leak_Report_Options :: struct {
     // A trace is printed from the first of these frames outward, which hides your allocation wrappers.
     known_allocation_leaves: [] Procedure_To_Elide;
@@ -43,6 +45,7 @@ Leak_Report_Options :: struct {
 // The leaks the memory debugger found, from [make_leak_report]. Free it with [deinit].
 //
 // With Basic's `MEMORY_DEBUGGER` parameter off nothing is tracked and the report is empty.
+// Sources: [@code-176, examples/21/21.2_leak_detect.jai:9], [@code-388, asset_file.jai:824]
 Leak_Report :: struct {
     // Allocations marked with [this_allocation_is_not_a_leak] or made before
     // [allocations_before_this_call_will_not_be_considered_leaks].

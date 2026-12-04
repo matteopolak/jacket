@@ -28,6 +28,7 @@ x86_Feature_Leaf :: enum u16 {
 //
 // A member's value is `32 * leaf + bit`, where `leaf` is the [x86_Feature_Leaf] word index and `bit` the
 // position in that word. Pass it to [check_feature], [enable_feature] and [disable_feature].
+// Sources: [@code-176, examples/28/28.5_get_cpu_info_feature_flags.jai:8], [@code-82, build.jai:86], [@code-299, Strings/Strings.jai:91]
 x86_Feature_Flag :: enum u16 {
     // Feature group _01H_EDX.
     ACPI :: 22;
@@ -243,6 +244,7 @@ x86_Feature_Flag :: enum u16 {
 }
 
 // Selects the cache level for [prefetch].
+// Sources: [@code-79, search.jai:1209]
 Prefetch_Hint :: enum {
     T0 :: 0; // All cache levels.
     T1 :: 1; // Level 2 and outward.

@@ -41,6 +41,7 @@ clear_scale_accumulation :: (stream: *Sound_Stream, index: s64) {
 // ```jai,no_run,skip_on(wasm)
 // update_listener(.{ 0, 1.7, 0 }, .{ 0, 0, 0, 1 });
 // ```
+// Sources: [@code-181, sound.jai:161], [@code-92, audio.jai:35]
 update_listener :: (camera_position: Vector3, camera_orientation: Quaternion) {
     lock_player();
     defer unlock_player();
@@ -346,6 +347,7 @@ get_desired_volume_perceptual :: (stream: *Sound_Stream, position: Vector3) -> f
 }
 
 // Sets the volume of everything the player plays, as a factor of the original: 1 is unchanged, 0 is silent.
+// Sources: [@code-26, audio.jai:31], [@code-391, src/win32_wgpu_platform.jai:317], [@code-211, src/main.jai:1462]
 set_master_volume :: (value: float) {
     lock_player();
     defer unlock_player();

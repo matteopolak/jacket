@@ -38,6 +38,7 @@ Android_Screen_Orientation :: enum s32 {
 }
 
 // The settings of an app, used to write its Gradle project and its manifest.
+// Sources: [@code-72, build.jai:322], [@code-238, build.jai:443], [@code-118, build.jai:70]
 Android_Project_Config :: struct {
     // A `<uses-feature>` entry.
     Feature :: struct {

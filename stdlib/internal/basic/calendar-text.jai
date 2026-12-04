@@ -4,6 +4,7 @@
 // text := calendar_to_string(to_calendar(APOLLO_TIME_FOR_JAN_1_1970));
 // assert(text == "1 January 1970, 00:00:00");
 // ```
+// Sources: [@code-176, examples/06/6B/6B.1_Apollo_time.jai:11], [@code-13, examples/shaders/shaders_hot_reloading.jai:107], [@code-67, src/jl.jai:237]
 calendar_to_string :: (ct: Calendar_Time) -> string {
     bytes: [128] u8;
     count: s64;
@@ -27,6 +28,7 @@ calendar_to_string :: (ct: Calendar_Time) -> string {
 // text := calendar_to_iso_string(to_calendar(APOLLO_TIME_FOR_JAN_1_1970));
 // assert(text == "1970-01-01T00:00:00.000Z");
 // ```
+// Sources: [@code-335, module.jai:414], [@code-365, module.jai:699], [@code-332, module.jai:1241]
 calendar_to_iso_string :: (ct: Calendar_Time) -> string {
     bytes: [128] u8;
     count: s64;

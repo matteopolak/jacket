@@ -127,6 +127,7 @@ create_struct :: (cur: CXCursor, resolving_type_only := false) -> *Struct {
 }
 
 // Builds the [Enum] for `cur`. With `resolving_type_only` only the type is resolved.
+// Sources: [@code-417, generate.jai:211]
 create_enum :: (cur: CXCursor, resolving_type_only := false) -> *Enum {
     return cast(*Enum) gm_build_expected(cur, .ENUM, resolving_type_only);
 }
@@ -184,6 +185,7 @@ create_variable_declaration :: (cur: CXCursor, parent: CXCursor, is_function_arg
 }
 
 // Builds the literal expression for the expression cursor `cur`.
+// Sources: [@code-437, generate.jai:175], [@code-438, generate.jai:363]
 create_literal :: (cur: CXCursor, parent_cursor: CXCursor) -> *Literal {
     return gm_native_literal(cur, parent_cursor);
 }
@@ -235,6 +237,7 @@ can_omit_type :: (decl: *Declaration, flags: Print_Decl_Flags, type_to_print: *C
 
 // Builds a literal of kind `RAW_CPP_TOKENS` holding the text `raw_tokens_str`; returns null without an active
 // session.
+// Sources: [@code-437, generate.jai:175], [@code-438, generate.jai:363]
 create_literal :: (raw_tokens_str: string, location: Location = .{}) -> *Literal {
     session := gm_current_session();
     if !session return null;
@@ -249,6 +252,7 @@ create_literal :: (raw_tokens_str: string, location: Location = .{}) -> *Literal
 }
 
 // Builds a macro literal from `macro_value`, copying its tokens.
+// Sources: [@code-437, generate.jai:175], [@code-438, generate.jai:363]
 create_literal :: (macro_value: Macro_Value, location: Location) -> *Literal {
     return gm_macro_literal(macro_value, location);
 }
@@ -276,6 +280,7 @@ create_omit_cpp_functions_visitor :: (visitor: Declaration_Visitor, visitor_with
 }
 
 // Returns `type` with typedefs resolved to the first non-typedef type, or null on a typedef cycle.
+// Sources: [@code-170, modules/Dear_ImGui/generate.jai:236], [@code-21, generate.jai:237], [@code-401, modules/ImGui_VulkanWin32/generate.jai:245]
 find_underlying_type :: (type: *CType) -> *CType {
     return gm_underlying(type);
 }
@@ -442,6 +447,7 @@ _create_declaration :: (name: string, type: *CType, cur: CXCursor) -> *Declarati
 }
 
 // Creates an empty [Enum] named `name`.
+// Sources: [@code-417, generate.jai:211]
 create_enum :: (name: string) -> *Enum {
     return gm_enum(name);
 }

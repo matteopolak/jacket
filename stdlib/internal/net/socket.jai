@@ -42,6 +42,7 @@
 //
 // assert(text == "127.0.0.1");
 // ```
+// Sources: [@code-332, module.jai:75], [@code-331, module.jai:319], [@code-1, modules/Net.jai:50]
 append_address :: (builder: *String_Builder, address: u32) {
     bytes := cast(*u8) *address;
 
@@ -72,6 +73,7 @@ append_address :: (builder: *String_Builder, address: u32) {
 //
 // assert(text == "0:0:0:0:0:0:0:1");
 // ```
+// Sources: [@code-332, module.jai:75], [@code-331, module.jai:319], [@code-1, modules/Net.jai:50]
 append_address :: (builder: *String_Builder, address: [16] u8) {
     for i: 0..7 {
         if i > 0 append(builder, cast(u8) 58);
@@ -105,6 +107,7 @@ append_address :: (builder: *String_Builder, address: [16] u8) {
 //
 // assert(zero == "0.0.0.0:0");
 // ```
+// Sources: [@code-336, module.jai:418], [@code-347, examples/example.jai:149], [@code-110, modules/enet/examples/example.jai:149]
 to_string :: (addr: sockaddr_in) -> string {
     builder: String_Builder;
 
@@ -145,6 +148,7 @@ to_string :: (addr: sockaddr_in) -> string {
 //
 // assert(zero == "[::]:0");
 // ```
+// Sources: [@code-336, module.jai:418], [@code-347, examples/example.jai:149], [@code-110, modules/enet/examples/example.jai:149]
 to_string :: (addr: sockaddr_in6) -> string {
     builder: String_Builder;
 
@@ -194,6 +198,7 @@ to_string :: (addr: sockaddr_in6) -> string {
 // assert(peer != INVALID_SOCKET);
 // assert(from.sin_family == AF_INET);
 // ```
+// Sources: [@code-109, prairie.jai:100]
 accept :: (s: Socket) -> Socket, sockaddr_in {
     addr: sockaddr_in;
     size: socklen_t = size_of(sockaddr_in);
@@ -234,6 +239,7 @@ accept :: (s: Socket) -> Socket, sockaddr_in {
 //     }
 // }
 // ```
+// Sources: [@code-332, module.jai:842], [@code-331, cluster.jai:492], [@code-317, module.jai:990]
 accept_v6 :: (s: Socket) -> Socket, sockaddr_in6 {
     addr: sockaddr_in6;
     size: socklen_t = size_of(sockaddr_in6);
@@ -260,6 +266,7 @@ accept_v6 :: (s: Socket) -> Socket, sockaddr_in6 {
 // assert(bind(s, "not an address", 0) == -1);
 // assert(bind(s, "::1", 0) == -1);
 // ```
+// Sources: [@code-109, prairie.jai:80], [@code-347, enet.jai:1286]
 bind :: (s: Socket, address: string, port: u16, family: type_of(sockaddr_in.sin_family) = AF_INET) -> s32 {
     cname := to_c_string(address);
 
@@ -293,6 +300,7 @@ bind :: (s: Socket, address: string, port: u16, family: type_of(sockaddr_in.sin_
 //
 // assert(bind(s, htonl(INADDR_LOOPBACK), 0) == 0);
 // ```
+// Sources: [@code-109, prairie.jai:80], [@code-347, enet.jai:1286]
 bind :: (s: Socket, address: u32, port: u16) -> s32 {
     addr: sockaddr_in;
 
@@ -325,6 +333,7 @@ bind :: (s: Socket, address: u32, port: u16) -> s32 {
 //     if bind(s, loopback, 0) == 0 assert(listen(s, 1) == 0);
 // }
 // ```
+// Sources: [@code-109, prairie.jai:80], [@code-347, enet.jai:1286]
 bind :: (s: Socket, address: [16] u8, port: u16) -> s32 {
     addr: sockaddr_in6;
 

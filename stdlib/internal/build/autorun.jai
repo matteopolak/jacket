@@ -46,6 +46,7 @@ run_native :: (executable_path_without_extension: string, args: [] string) {
 //
 // The path is `output_path/output_executable_name`, or just the name when that is absolute. A workspace whose
 // output is not an executable is skipped with a log message.
+// Sources: [@code-70, first.jai:301], [@code-69, first.jai:211], [@code-374, build.jai:101]
 run_build_result_of_workspace :: (w: Workspace, args: [] string = .[]) {
     options := C.get_build_options(w);
     if options.output_type != .EXECUTABLE {
@@ -62,6 +63,7 @@ run_build_result_of_workspace :: (w: Workspace, args: [] string = .[]) {
 }
 
 // Returns the plugin. Every call returns the same object; nothing is allocated.
+// Sources: [@code-60, .build/.added_strings_w1.jai:24], [@code-160, _tests/.build/.added_strings_w1.jai:24]
 get_plugin :: () -> *Plugin {
     return *singleton;
 }

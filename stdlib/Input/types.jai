@@ -1,4 +1,5 @@
 // What kind of thing an `Event` reports.
+// Sources: [@code-216, code_search.jai:573], [@code-171, main.jai:226], [@code-22, examples/keys.jai:101]
 Event_Type :: enum u32 {
     UNINITIALIZED :: 0;
     KEYBOARD :: 1;
@@ -11,6 +12,7 @@ Event_Type :: enum u32 {
 }
 
 // What happened to the window, for events of type `.WINDOW`.
+// Sources: [@code-171, main.jai:230]
 Window_Event_Type :: enum u8 {
     UNINITIALIZED :: 0;
     GAINED_FOCUS :: 1;
@@ -27,6 +29,7 @@ Window_Event_Type :: enum u8 {
 // assert((state & .START) != 0);
 // assert((state & .END) == 0);
 // ```
+// Sources: [@code-319, src/editor/editor.jai:427], [@code-411, src/player.jai:44], [@code-113, source/main.jai:196]
 Key_Current_State :: enum_flags u32 {
     NONE :: 0;
     DOWN :: 1;
@@ -50,6 +53,7 @@ NUM_BUTTON_STATES :: cast(int) Key_Code.TOUCH + 1;
 // event.shift_pressed = true;
 // assert(event.key_code == .ENTER && event.packed != 0);
 // ```
+// Sources: [@code-216, code_search.jai:573], [@code-171, main.jai:225], [@code-22, examples/keys.jai:101]
 Event :: struct {
     using modifier_flags: Modifier_Flags;
     Modifier_Flags :: struct {
@@ -89,6 +93,7 @@ Touch_Pointer_Info :: struct {
 }
 
 // A window's new size, from `get_window_resizes`.
+// Sources: [@code-216, code_search.jai:561], [@code-171, main.jai:213], [@code-22, examples/keys.jai:89]
 Window_Resize_Record :: struct {
     window: Window_Type;
     width: s32;
@@ -109,6 +114,7 @@ Window_Move_Record :: struct {
 // assert(cast(u32) Key_Code.ENTER == 13);
 // assert(cast(Key_Code) #char "A" != .UNKNOWN);
 // ```
+// Sources: [@code-171, main.jai:244], [@code-22, examples/keys.jai:101], [@code-319, src/editor/editor.jai:427]
 Key_Code :: enum u32 {
     UNKNOWN :: 0;
     BACKSPACE :: 8;

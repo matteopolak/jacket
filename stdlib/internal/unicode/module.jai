@@ -13,6 +13,7 @@
 // _, _, status = character_utf8_to_utf32(stray.data, 1, true);
 // assert(status == .SOURCE_ILLEGAL);
 // ```
+// Sources: [@code-378, module.jai:435], [@code-384, scanner.jai:106], [@code-382, scanner.jai:108]
 Unicode_Result :: enum {
     CONVERSION_OK;
     SOURCE_EXHAUSTED;
@@ -20,6 +21,7 @@ Unicode_Result :: enum {
 }
 
 // U+FFFD, the code point that stands in for a character that could not be decoded or encoded.
+// Sources: [@code-146, string_utils.jai:119]
 UNI_REPLACEMENT_CHAR :: 0x0000fffd;
 // The highest code point of the Basic Multilingual Plane, U+FFFF.
 UNI_MAX_BMP :: 0x0000ffff;
@@ -33,6 +35,7 @@ UNI_MAX_UTF32 :: 0x7fffffff;
 offsetsFromUTF8: [6] u32 : .[0, 0x3080, 0xe2080, 0x3c82080, 0xfa082080, 0x82082080];
 // The top bits of the first byte of a sequence, by sequence length. A table for hand-written encoders;
 // the procedures here do not need it.
+// Sources: [@code-85, source/main.jai:1743], [@code-6, src/utils/unicode.jai:24], [@code-43, src/utils/unicode.jai:24]
 firstByteMark: [7] u8 : .[0, 0, 0xc0, 0xe0, 0xf0, 0xf8, 0xfc];
 // The bits of the first byte of a sequence that hold the code point, indexed by the number of continuation
 // bytes that follow (0 to 5).
@@ -47,6 +50,7 @@ utf8_inital_byte_mask :: u8.[0x7f, 0x1f, 0x0f, 0x07, 0x03, 0x01];
 // assert(trailingBytesForUTF8[0xe2] == 2);
 // assert(trailingBytesForUTF8[0xf0] == 3);
 // ```
+// Sources: [@code-38, modules/Chamber/string-utilities.jai:158], [@code-85, source/font.jai:173], [@code-86, font.jai:173]
 trailingBytesForUTF8 :: #run trailing_table();
 
 // Decodes the character that starts at `s`, where `source_length` bytes are available. Returns the code
@@ -78,6 +82,7 @@ trailingBytesForUTF8 :: #run trailing_table();
 // code, size, status = character_utf8_to_utf32(cut.data, cut.count);
 // assert(status == .SOURCE_ILLEGAL && size == 2);
 // ```
+// Sources: [@code-378, module.jai:434], [@code-248, modules/Rematch/compile.jai:125], [@code-158, lexer.jai:2196]
 character_utf8_to_utf32 :: (s: *u8, source_length: s64, $strict := false) -> u32, s64, Unicode_Result #no_aoc {
     if source_length <= 0 return UNI_REPLACEMENT_CHAR, 0, .SOURCE_EXHAUSTED;
 
@@ -127,6 +132,7 @@ character_utf8_to_utf32 :: (s: *u8, source_length: s64, $strict := false) -> u32
 // code, status = utf8_next_character(*text);
 // assert(status == .CONVERSION_OK && code == 0xe9 && text.count == 0);
 // ```
+// Sources: [@code-38, modules/Chamber/font.jai:95], [@code-85, source/font.jai:193], [@code-86, font.jai:193]
 utf8_next_character :: (s: *string) -> code: u32, success: Unicode_Result {
     code, count, status := character_utf8_to_utf32(s.data, s.count);
 
@@ -145,6 +151,7 @@ utf8_next_character :: (s: *string) -> code: u32, success: Unicode_Result {
 // next := unicode_next_character(text.data + 1);
 // assert(next == text.data + 3);
 // ```
+// Sources: [@code-85, source/main.jai:1508], [@code-398, code/r_primitive_rendering_interface.jai:369], [@code-397, code/i_drawing.jai:242]
 unicode_next_character :: (s: *u8) -> *u8 {
     return s + 1 + cast(s64) trailingBytesForUTF8[s[0]];
 }
@@ -161,6 +168,7 @@ unicode_next_character :: (s: *u8) -> *u8 {
 // character_utf32_to_utf8(0x20ac, *encoded);
 // assert(encoded == "\xe2\x82\xac");
 // ```
+// Sources: [@code-360, src/parser.jai:241], [@code-116, lexer.jai:240], [@code-378, module.jai:591]
 character_utf32_to_utf8 :: (ch: u32, preallocated_string: *string) {
     value := ch;
     data := preallocated_string.data;
@@ -226,6 +234,7 @@ character_utf32_to_utf8 :: (ch: u32) -> string {
 // for: utf8_iter text array_add(*codes, it);
 // assert(codes.count == 3 && codes[0] == #char "a" && codes[1] == 0xe9 && codes[2] == 0x20ac);
 // ```
+// Sources: [@code-425, src/editor/text_buffer.jai:2516], [@code-324, scripts/generate_level_catalog.jai:524], [@code-384, scanner.jai:556]
 utf8_iter :: (s: *string, body: Code, flags: For_Flags) #expand {
     assert((flags & .POINTER) == 0);
 

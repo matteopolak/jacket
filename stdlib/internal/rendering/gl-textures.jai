@@ -10,6 +10,7 @@
 // texture: Texture;
 // assert(texture_load_from_bitmap(*texture, *bitmap));
 // ```
+// Sources: [@code-163, example/example.jai:182], [@code-429, examples/01_loading_a_binary/main.jai:112], [@code-199, main1.jai:28]
 texture_load_from_bitmap :: (using texture: *Texture, bitmap: *Bitmap) -> bool {
     return upload_bitmap(texture, bitmap);
 }
@@ -26,6 +27,7 @@ texture_load_from_bitmap :: (using texture: *Texture, bitmap: *Bitmap) -> bool {
 // texture: Texture;
 // if !texture_load_from_file(*texture, "sprite.png", srgb = true, build_mipmaps = true) return;
 // ```
+// Sources: [@code-171, main.jai:176], [@code-411, src/player.jai:11], [@code-394, src/main.jai:45]
 texture_load_from_file :: (map: *Texture, filename: string, srgb := false, build_mipmaps := false) -> bool {
     bitmap: Bitmap;
     if !bitmap_load(*bitmap, filename) return false;
@@ -53,6 +55,7 @@ texture_load_from_file :: (map: *Texture, filename: string, srgb := false, build
 // texture: Texture;
 // if !texture_load_from_memory(*texture, cast([] u8) file) return;
 // ```
+// Sources: [@code-319, src/core/textures.jai:6], [@code-202, src/gfx/sprites.jai:38], [@code-270, shortcuts.jai:93]
 texture_load_from_memory :: (texture: *Texture, memory: [] u8, srgb := false, build_mipmaps := false) -> bool {
     bitmap: Bitmap;
     if !bitmap_load_from_memory(*bitmap, memory) return false;
@@ -93,6 +96,7 @@ texture_set_filter :: (texture: *Texture, filter: Texture_Filter) {
 }
 
 // Frees the texture's storage on the graphics card.
+// Sources: [@code-171, main.jai:192], [@code-30, JaiSpritesheet/module.jai:67], [@code-324, src/ui/console_images.jai:309]
 texture_destroy :: (texture: *Texture) {
     if texture.gl_handle != 0 {
         require_gl_texture_context();
@@ -216,6 +220,7 @@ backend_update_texture :: (texture: *Texture, bitmap: *Bitmap) {
 // set_render_target(window);
 // // now draw `target` like any texture
 // ```
+// Sources: [@code-113, source/main.jai:97], [@code-107, examples/render_to_texture.jai:32], [@code-219, examples/render_to_texture.jai:32]
 texture_create_render_target :: (width: s32, height: s32, format: Texture_Format, flags: Texture_Flags = 0) -> Texture {
     result: Texture;
     result.width = width;

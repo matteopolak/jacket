@@ -45,6 +45,7 @@ _check_destroy_heap :: (a: Allocator) {
 
 // Sends this frame's allocation counts to the memory viewer. Call it once per frame; it does nothing
 // unless `MEMORY_DEBUGGER` and `VISUALIZE_MEMORY_DEBUGGER` are both on.
+// Sources: [@code-85, source/main.jai:218], [@code-15, src/main.jai:59], [@code-5, engine/runtime/app.jai:163]
 memory_visualizer_per_frame_update :: () #expand #no_debug {
     #if MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Memory_Debugger_Interface visualization_per_frame();
 }
@@ -64,6 +65,7 @@ memory_visualizer_per_frame_update :: () #expand #no_debug {
 //     bytes[63] = 1;
 // }
 // ```
+// Sources: [@code-360, examples/first.jai:6], [@code-400, allocation/heap_allocator.jai:174], [@code-110, src/allocators/allocators.jai:16]
 create_heap :: (a: Allocator) -> Allocator {
     data := a.proc(.CREATE_HEAP, 0, 0, null, a.data);
 
@@ -102,6 +104,7 @@ start_debugger :: () {
 }
 
 // Frees the heap `b` from [create_heap] and everything allocated from it.
+// Sources: [@code-360, examples/first.jai:6], [@code-416, gpu_heap.jai:27]
 destroy_heap :: (b: Allocator) {
     #if MEMORY_DEBUGGER Memory_Debugger.check_destroy_heap(b);
     b.proc(.DESTROY_HEAP, 0, 0, null, b.data);

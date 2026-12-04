@@ -10,6 +10,7 @@
 // assert(wildcard_match("v2", "v[0-9]"));
 // assert(!wildcard_match("ab", "a?b"));
 // ```
+// Sources: [@code-353, generator.jai:157], [@code-296, source/prizm.jai:454], [@code-16, grap.jai:60]
 wildcard_match :: (s: string, pat: string) -> bool {
     cursor: s64;
     pattern: s64;

@@ -30,6 +30,7 @@ print_bytes :: (a: *void, length: int, format_string := "% ") {
 // assert(consume_u8_and_length(*input, bytes.data, 3) && input == "def" && bytes[2] == #char "c");
 // assert(!consume_u8_and_length(*input, bytes.data, 4));
 // ```
+// Sources: [@code-244, src/game.jai:1224], [@code-243, src/game.jai:626], [@code-242, src/level.jai:51]
 consume_u8_and_length :: (input: *string, s: *u8, length: s64) -> bool {
     assert(input != null);
     if length < 0 || length > input.count return false;

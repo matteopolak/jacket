@@ -1,5 +1,6 @@
 // What an [Allocator] procedure is asked to do. `size`, `old_size` and `old_memory` carry the
 // request; modes an allocator doesn't support return null.
+// Sources: [@code-139, count-lines.jai:22], [@code-255, language.jai:362], [@code-427, Walloc.jai:18]
 Allocator_Mode :: enum {
     ALLOCATE :: 0; // Returns `size` new bytes.
     RESIZE :: 1; // Returns `size` bytes holding the first `old_size` bytes of `old_memory`, which may move.
@@ -19,6 +20,7 @@ Allocator_Mode :: enum {
 //
 // `old_memory` is null or points to a `string` the allocator sets to its name, which it owns.
 // Check for null before writing it: the memory debugger asks with null.
+// Sources: [@code-427, Walloc.jai:70], [@code-178, module.jai:125], [@code-207, modules/Walloc.jai:49]
 Allocator_Caps :: enum_flags u32 {
     MULTIPLE_THREADS :: 0x1; // Safe to call from several threads at once.
     CREATE_HEAP :: 0x2; // Supports `.CREATE_HEAP` and `.DESTROY_HEAP`.
@@ -38,6 +40,7 @@ Allocator_Proc :: #type (mode: Allocator_Mode, size: s64, old_size: s64, old_mem
 
 // A procedure and the state it works on. `context.allocator` is the one `alloc`, `free` and
 // `New` use when none is passed.
+// Sources: [@code-341, parse.jai:167], [@code-433, main.jai:145], [@code-149, module.jai:155]
 Allocator :: struct {
     proc: Allocator_Proc;
     data: *void; // Passed as `allocator_data` on every call.

@@ -18,6 +18,7 @@ Builder_Types :: #import "internal/basic-builder-types"(ENABLE_ASSERT = ENABLE_A
 // defer free(text);
 // assert(text == "ab3");
 // ```
+// Sources: [@code-70, src/xml.jai:245], [@code-108, src/common/ini.jai:44], [@code-265, 2015/2015.jai:84]
 String_Builder :: Builder_Types.String_Builder;
 STRING_BUILDER_BUFFER_SIZE :: Builder_Types.STRING_BUILDER_BUFFER_SIZE;
 
@@ -29,11 +30,13 @@ STRING_BUILDER_BUFFER_SIZE :: Builder_Types.STRING_BUILDER_BUFFER_SIZE;
 // append(*builder, "abc");
 // assert(get_base_buffer(*builder).count == 3);
 // ```
+// Sources: [@code-336, module.jai:366], [@code-314, source/common/debug.jai:429], [@code-111, kernel/kernel.jai:393]
 get_base_buffer :: inline (using builder: *String_Builder) -> *String_Builder.Buffer {
     return cast(*String_Builder.Buffer) initial_bytes.data;
 }
 
 // The buffer `builder` appends to now, the last of its chain. Prepares the builder first if needed.
+// Sources: [@code-299, Strings/Strings.jai:1885], [@code-314, source/common/debug.jai:495], [@code-247, main.jai:619]
 get_current_buffer :: inline (using builder: *String_Builder) -> *String_Builder.Buffer {
     if !initialized init_string_builder(builder);
     return current_buffer;
@@ -47,6 +50,7 @@ get_current_buffer :: inline (using builder: *String_Builder) -> *String_Builder
 // append(*builder, "hi");
 // assert(get_buffer_data(get_base_buffer(*builder))[1] == #char "i");
 // ```
+// Sources: [@code-336, module.jai:368], [@code-299, Strings/Strings.jai:1887], [@code-314, source/common/debug.jai:431]
 get_buffer_data :: inline (using buffer: *String_Builder.Buffer) -> *u8 {
     return cast(*u8) buffer + size_of(String_Builder.Buffer);
 }
@@ -62,6 +66,7 @@ get_buffer_data :: inline (using buffer: *String_Builder.Buffer) -> *u8 {
 // append(*builder, "ready");
 // assert(builder_string_length(*builder) == 5);
 // ```
+// Sources: [@code-216, code_search.jai:519], [@code-414, world.jai:203], [@code-264, 002-more-mov/decoder.jai:33]
 init_string_builder :: (using builder: *String_Builder, buffer_size := -1) {
     if initialized return;
     if !allocator.proc allocator = context.allocator;
@@ -78,6 +83,7 @@ init_string_builder :: (using builder: *String_Builder, buffer_size := -1) {
 
 // Returns a pointer to `bytes` of free space at the end of `builder`, or null if the builder failed. Write there, then call
 // `advance_through_ensured_space`. See `ensure_contiguous_space_and_return_available_range` for the slice form.
+// Sources: [@code-247, main.jai:618], [@code-207, modules/Simple_Package_Reader/module.jai:179], [@code-68, modules/Linux_Display/ldw_display.jai:786]
 ensure_contiguous_space :: (using builder: *String_Builder, bytes: s64) -> pointer: *void {
     assert(bytes >= 0);
     if failed return null;
@@ -108,6 +114,7 @@ ensure_contiguous_space :: (using builder: *String_Builder, bytes: s64) -> point
 // defer free(text);
 // assert(text == "hi");
 // ```
+// Sources: [@code-330, module.jai:862], [@code-336, module.jai:49], [@code-64, modules/Web/async.jai:122]
 ensure_contiguous_space_and_return_available_range :: (using builder: *String_Builder, minimum_bytes := 1) -> [] u8 {
     memory := ensure_contiguous_space(builder, minimum_bytes);
     if !memory return .{};
@@ -143,6 +150,7 @@ expand :: (using builder: *String_Builder) -> bool {
 // defer free(text);
 // assert(text == "one two");
 // ```
+// Sources: [@code-353, generator.jai:457], [@code-436, modules/jai-vulkan/generate.jai:119], [@code-19, modules/ApilaSpirv.jai:1869]
 append_and_steal_buffers :: (builder: *String_Builder, steal_from: *String_Builder) {
     assert(builder != steal_from);
     if !steal_from.initialized return;
@@ -184,6 +192,7 @@ append_and_steal_buffers :: (builder: *String_Builder, steal_from: *String_Build
 
 // Counts the first `bytes` of the space from `ensure_contiguous_space` as written. `bytes` must not be more than the space
 // that was ensured.
+// Sources: [@code-330, module.jai:872], [@code-336, module.jai:70], [@code-64, modules/Web/async.jai:124]
 advance_through_ensured_space :: (using builder: *String_Builder, bytes: s64) {
     assert(initialized && bytes >= 0 && bytes <= current_buffer.allocated - current_buffer.count);
 
@@ -204,6 +213,7 @@ advance_through_ensured_space :: (using builder: *String_Builder, bytes: s64) {
 // append(*builder, data.data, 3);
 // assert(builder_string_length(*builder) == 3);
 // ```
+// Sources: [@code-70, src/xml.jai:252], [@code-108, src/common/ini.jai:46], [@code-265, 2015/2015.jai:86]
 append :: (using builder: *String_Builder, s: *u8, length: s64) {
     // The common case: the text fits in the buffer being filled.
     if initialized && !failed && length >= 0 && length <= current_buffer.allocated - current_buffer.count {
@@ -265,6 +275,7 @@ append :: inline (using builder: *String_Builder, byte: u8) {
 // append_by_pointer(*builder, *value);
 // assert(builder_string_length(*builder) == 4);
 // ```
+// Sources: [@code-254, server/src/lang/cache.jai:165], [@code-325, src/engine/dx11.jai:161], [@code-298, Remedy/control.jai:804]
 append_by_pointer :: inline (builder: *String_Builder, pointer: *$T) {
     append(builder, cast(*u8) pointer, size_of(T));
 }
@@ -277,6 +288,7 @@ append_by_pointer :: inline (builder: *String_Builder, pointer: *$T) {
 // simple_memcpy(*builder, cast(u16) 7);
 // assert(builder_string_length(*builder) == 2);
 // ```
+// Sources: [@code-207, modules/Simple_Package_Reader/module.jai:183]
 simple_memcpy :: inline (using builder: *String_Builder, x: $T) {
     append_by_pointer(builder, *x);
 }
@@ -290,6 +302,7 @@ simple_memcpy :: inline (using builder: *String_Builder, x: $T) {
 // append(*builder, "abc");
 // assert(builder_string_length(*builder) == 3);
 // ```
+// Sources: [@code-353, generator.jai:601], [@code-104, modules/Qrencode/module.jai:88], [@code-176, examples/19/19.3_string_builder.jai:16]
 builder_string_length :: (using builder: *String_Builder) -> int {
     if !initialized return 0;
 
@@ -314,6 +327,7 @@ builder_string_length :: (using builder: *String_Builder) -> int {
 // free_buffers(*builder);
 // assert(builder_string_length(*builder) == 0);
 // ```
+// Sources: [@code-341, rune.jai:149], [@code-335, module.jai:550], [@code-405, jai/modules/jaison/module.jai:12]
 free_buffers :: (using builder: *String_Builder) {
     if !initialized return;
 
@@ -344,6 +358,7 @@ free_buffers :: (using builder: *String_Builder) {
 // defer free(text);
 // assert(text == "new");
 // ```
+// Sources: [@code-108, src/compositor/config.jai:244], [@code-433, main.jai:173], [@code-104, modules/Qrencode/module.jai:107]
 reset :: (using builder: *String_Builder) {
     #if ENABLE_ASSERT {
         // Space ensured in the inline buffer survives a reset, so code that ensures space, takes
@@ -370,6 +385,7 @@ reset :: (using builder: *String_Builder) {
 // defer free(text);
 // assert(text == "total: 42");
 // ```
+// Sources: [@code-70, src/xml.jai:265], [@code-108, src/common/ini.jai:54], [@code-265, 2015/2015.jai:95]
 builder_to_string :: (builder: *String_Builder, extra_bytes_to_prepend := 0, do_reset := true) -> string {
     assert(extra_bytes_to_prepend >= 0);
     if builder.failed return "";
@@ -400,6 +416,7 @@ builder_to_string :: (builder: *String_Builder, extra_bytes_to_prepend := 0, do_
 // written := write_builder(*builder);
 // assert(written == 15);
 // ```
+// Sources: [@code-131, uci.jai:95], [@code-72, src/discord/testing.jai:73], [@code-415, package.jai:30]
 write_builder :: (using builder: *String_Builder, do_reset := true, to_standard_error := false) -> s64 {
     if failed return 0;
 

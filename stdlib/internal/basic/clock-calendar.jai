@@ -45,6 +45,7 @@
     // now := current_time_consensus();
     // assert(compare_apollo_times(now, APOLLO_TIME_INVALID) != 0);
     // ```
+    // Sources: [@code-321, src/utils.jai:9], [@code-188, src/main.jai:160], [@code-176, examples/06/6B/6B.1_Apollo_time.jai:5]
     current_time_consensus :: () -> Apollo_Time {
         value: Clock_Native.timespec;
         status := Clock_Native.clock_gettime(.REALTIME, *value);
@@ -65,6 +66,7 @@
     // stop := current_time_monotonic();
     // assert(compare_apollo_times(stop, start) >= 0);
     // ```
+    // Sources: [@code-265, 2015/2015.jai:8], [@code-216, code_search.jai:556], [@code-290, main.jai:62]
     current_time_monotonic :: () -> Apollo_Time {
         value: Clock_Native.timespec;
         status := Clock_Native.clock_gettime(.MONOTONIC, *value);
@@ -85,6 +87,7 @@
     // ```
     //
     // - time_zone: `.UTC`, or `.LOCAL` for the computer's own time zone.
+    // Sources: [@code-335, module.jai:413], [@code-321, src/utils.jai:9], [@code-188, src/main.jai:160]
     to_calendar :: (at: Apollo_Time, time_zone := Time_Zone.UTC) -> Calendar_Time {
         TM_YEAR_BASE :: 1900;
 
@@ -118,6 +121,7 @@
     // back := calendar_to_apollo(ct);
     // assert(to_seconds(back) == 1000000);
     // ```
+    // Sources: [@code-334, module.jai:94], [@code-119, habit-tracker.jai:83], [@code-67, src/main.jai:225]
     calendar_to_apollo :: (ct: Calendar_Time) -> Apollo_Time {
         TM_YEAR_BASE :: 1900;
 

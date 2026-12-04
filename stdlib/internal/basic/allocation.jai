@@ -7,12 +7,14 @@
 // memory[0] = 7;
 // assert(memory[0] == 7);
 // ```
+// Sources: [@code-265, 2015/04.jai:65], [@code-335, module.jai:86], [@code-405, jai/modules/jaison/generic.jai:230]
 alloc :: (size: s64) -> *void {
     assert(size >= 0);
     return allocator_call(context.allocator, .ALLOCATE, size, 0, null);
 }
 
 // What the allocator `b` can do (its `Allocator_Caps`) and its name.
+// Sources: [@code-157, tests.jai:13], [@code-176, examples/21/21.3_allocators_check.jai:43], [@code-215, examples/21/21.3_allocators_check.jai:43]
 get_capabilities :: (b: Allocator) -> (caps: Allocator_Caps, name: string) {
     name: string;
     flags := b.proc(.CAPS, 0, 0, *name, null);
@@ -26,6 +28,7 @@ get_capabilities :: (b: Allocator) -> (caps: Allocator_Caps, name: string) {
 // number := New(int);
 // free(number);
 // ```
+// Sources: [@code-108, src/compositor/layout.jai:136], [@code-341, parse.jai:173], [@code-252, projects/demo/src/main.jai:127]
 free :: (memory: *void) {
     allocator_call(context.allocator, .FREE, 0, 0, memory);
 }
@@ -40,6 +43,7 @@ free :: (memory: *void) {
 // defer free(memory);
 // assert(memory[0] == 42);
 // ```
+// Sources: [@code-370, wrapper.jai:812], [@code-414, archetype.jai:46], [@code-175, tests/test.jai:23]
 realloc :: (memory: *void, size: s64, old_size: s64) -> *void {
     assert(size >= 0 && old_size >= 0);
     return allocator_call(context.allocator, .RESIZE, size, old_size, memory);
@@ -68,6 +72,7 @@ free :: inline (s: string) {
 // memcpy(s.data, "abc".data, 3);
 // assert(s == "abc");
 // ```
+// Sources: [@code-405, jai/modules/jaison/module.jai:179], [@code-293, modules/id/module.jai:62], [@code-179, module.jai:149]
 alloc_string :: (count: int) -> string {
     memory := alloc(count);
     assert(memory != null || count == 0);
@@ -83,6 +88,7 @@ alloc_string :: (count: int) -> string {
 // defer free(copy);
 // assert(copy == original && copy.data != original.data);
 // ```
+// Sources: [@code-108, src/compositor/config.jai:92], [@code-265, 2017/04.jai:16], [@code-101, module.jai:145]
 copy_string :: (s: string) -> string {
     result := alloc_string(s.count);
     memcpy(result.data, s.data, s.count);
@@ -97,6 +103,7 @@ copy_string :: (s: string) -> string {
 // view := to_string(bytes, 4);
 // assert(view == "hell");
 // ```
+// Sources: [@code-70, first.jai:146], [@code-101, module.jai:145], [@code-335, module.jai:199]
 to_string :: inline (s: *u8, length: s64) -> string {
     return .{ length, s };
 }
@@ -124,6 +131,7 @@ to_string :: (c_string: [] u8) -> string {
 // defer free(c);
 // assert(c[3] == 0 && to_string(c, 3) == "abc");
 // ```
+// Sources: [@code-335, module.jai:165], [@code-293, modules/id/module.jai:20], [@code-260, src/sdl-examples/copy_and_readback.jai:28]
 to_c_string :: (s: string) -> *u8 {
     result := cast(*u8) alloc(s.count + 1);
 
@@ -146,6 +154,7 @@ to_c_string :: (s: string) -> *u8 {
 // Initialize(*p);
 // assert(p.x == 5 && p.y == 6);
 // ```
+// Sources: [@code-399, modules/Arena.jai:36], [@code-103, module.jai:56], [@code-86, ui.jai:419]
 Initialize :: (memory: *$T) {
     memory.* = T.{};
 }
@@ -181,6 +190,7 @@ is_zero_default :: ($T: Type) -> bool {
 // ```
 //
 // - initialized: set to `false` to skip setting the default; the bytes are then whatever the allocator returned.
+// Sources: [@code-108, src/compositor/layout.jai:67], [@code-265, 2017/14.jai:20], [@code-101, module.jai:60]
 New :: ($T: Type, $initialized := true) -> *T {
     memory := cast(*T) alloc(size_of(T));
 
@@ -205,6 +215,7 @@ New :: ($T: Type, $initialized := true) -> *T {
 //
 // - alignment: in bytes, a power of two. The type's own alignment when negative.
 // - initialized: set to `false` to leave the elements as the allocator returned them.
+// Sources: [@code-265, 2015/06.jai:4], [@code-341, nfa.jai:46], [@code-335, module.jai:75]
 NewArray :: (count: s64, $T: Type, $initialized := true, alignment: s32 = -1) -> (result: [] T, unaligned_base: *void) {
     assert(count >= 0);
     desired := cast(s64) alignment;
@@ -231,6 +242,7 @@ NewArray :: (count: s64, $T: Type, $initialized := true, alignment: s32 = -1) ->
 // assert(align_forward(13, 8) == 16);
 // assert(align_forward(16, 8) == 16);
 // ```
+// Sources: [@code-205, source/util.jai:57], [@code-400, allocation/linear_allocator.jai:175], [@code-391, src/WRender.jai:2478]
 align_forward :: (orig_size: s64, alignment: s64) -> s64 {
     assert(alignment > 0);
     return ((orig_size + alignment - 1) / alignment) * alignment;
@@ -246,6 +258,7 @@ align_forward :: (orig_size: s64, alignment: s64) -> s64 {
 // }
 // reset_temporary_storage();
 // ```
+// Sources: [@code-108, src/compositor/config.jai:248], [@code-265, 2015/04.jai:14], [@code-341, compile.jai:151]
 push_allocator :: (allocator: Allocator) #expand #no_debug {
     previous_allocator := context.allocator;
     context.allocator = allocator;

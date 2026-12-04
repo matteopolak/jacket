@@ -3,6 +3,7 @@
 //
 // `name` is the spelling in the header and `output_name` the name written to the Jai file. Visitors change
 // `output_name`, `decl_flags` and the types.
+// Sources: [@code-303, assimp/generate.jai:75], [@code-21, generate.jai:392], [@code-401, modules/ImGui_VulkanWin32/generate.jai:274]
 Declaration :: struct {
     kind: C_Kind;
     name: string;
@@ -32,6 +33,7 @@ Declaration :: struct {
 }
 
 // A struct, union or class, or an Objective-C interface, protocol or category.
+// Sources: [@code-155, oldModules/Thekla_Atlas/generate.jai:184], [@code-21, generate.jai:342], [@code-227, generate.jai:179]
 Struct :: struct {
     #as using declaration: Declaration;
     flags: Flags;
@@ -101,6 +103,7 @@ Enum :: struct {
 }
 
 // A `typedef` or `using` alias. The aliased type is `type`.
+// Sources: [@code-438, generate.jai:224], [@code-436, modules/jai-vulkan/generate.jai:151], [@code-417, generate.jai:155]
 Typedef :: struct {
     #as using declaration: Declaration;
     flags: Flags;
@@ -123,6 +126,7 @@ Namespace :: struct {
 }
 
 // A function, method, constructor or destructor. Its signature is `type.type_of_function`.
+// Sources: [@code-170, modules/Dear_ImGui/generate.jai:226], [@code-407, modules/vulkan/generate.jai:202], [@code-401, modules/ImGui_VulkanWin32/generate.jai:235]
 Function :: struct {
     #as using declaration: Declaration;
     flags: Flags;
@@ -145,6 +149,7 @@ Expression :: struct {
 }
 
 // A constant. Which of the value fields is set follows `literal_kind`.
+// Sources: [@code-355, vulkan_bindings_gen.jai:141], [@code-407, modules/slang/generate.jai:55], [@code-401, modules/Vulkan_With_VMA/generate.jai:244]
 Literal :: struct {
     #as using expression: Expression;
     kind = .LITERAL;

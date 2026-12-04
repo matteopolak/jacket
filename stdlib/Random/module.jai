@@ -26,8 +26,10 @@
 // random_seed(*state, cast(u64) 5);
 // assert(random_get(*state) != 0);
 // ```
+// Sources: [@code-290, main.jai:4], [@code-189, module.jai:14], [@code-324, src/game/time_stop.jai:10]
 Random_State :: Impl.Random_State;
 // What `random_seed` accepts for a seed from the clock: any struct with a `u64` named `low` and an `s64` named `high`, such as an `Apollo_Time`.
+// Sources: [@code-251, splitbill.jai:318], [@code-27, main.jai:17], [@code-356, test_pathfinding.jai:67]
 Some_Big_Time_Value :: Impl.Some_Big_Time_Value;
 // The next 64 random bits, advancing the state. Without a state it draws from `context.mcg_state`.
 //
@@ -42,6 +44,7 @@ Some_Big_Time_Value :: Impl.Some_Big_Time_Value;
 // assert(random_get(*state) == first); // same seed, same stream
 // assert(random_get(*state) != first);
 // ```
+// Sources: [@code-293, modules/id/module.jai:64], [@code-22, examples/output.jai:38], [@code-202, src/gameplay/ai.jai:41]
 random_get :: Impl.random_get;
 // Starts the generator from `new_seed`. A `u64` seed fully determines the stream, as does a `Random_State`, which is copied with its low half forced odd, or a time value (`low` and `high` are copied the same way).
 //
@@ -60,6 +63,7 @@ random_get :: Impl.random_get;
 // random_seed(*a, Time.{ 4, 9 });
 // assert(a.low == 5 && a.high == 9);
 // ```
+// Sources: [@code-293, modules/id/module.jai:58], [@code-290, main.jai:62], [@code-202, src/core/main.jai:11]
 random_seed :: Impl.random_seed;
 // A `float` in `[0, 1]`, both ends possible, from 24 random bits divided by `2^24 - 1`. The values are evenly spaced, 24 bits of resolution.
 //
@@ -73,6 +77,7 @@ random_seed :: Impl.random_seed;
 //     assert(r >= 0 && r <= 1);
 // }
 // ```
+// Sources: [@code-202, src/gameplay/bombs.jai:93], [@code-189, module.jai:96], [@code-56, tests/rc_lowpass/rc_lowpass_test.jai:52]
 random_get_zero_to_one :: Impl.random_get_zero_to_one;
 // A `float` in `[0, 1)`: 24 random bits divided by `2^24`, so `1` never occurs.
 //
@@ -85,8 +90,10 @@ random_get_zero_to_one :: Impl.random_get_zero_to_one;
 //     assert(cast(int) (r * 10) < 10);
 // }
 // ```
+// Sources: [@code-321, src/camera.jai:118], [@code-285, main.jai:30], [@code-72, src/discord/analytics.jai:520]
 random_get_zero_to_one_open :: Impl.random_get_zero_to_one_open;
 // A `float64` in `[0, 1)` from all 64 random bits, rounding down to the largest value below 1 when the division would round up to 1. The values are not evenly spaced: the `float64` grid is finer near 0 than near 1, so prefer `random_get_zero_to_one_open_new` when an even grid matters.
+// Sources: [@code-250, test.jai:88], [@code-48, main.jai:155], [@code-72, src/tool_capture/driver.jai:48]
 random_get_zero_to_one_new :: Impl.random_get_zero_to_one_new;
 // A `float64` in `[0, 1)` built from 53 random bits, so every multiple of `2^-53` is equally likely. This is the form to prefer for double precision.
 //
@@ -98,6 +105,7 @@ random_get_zero_to_one_new :: Impl.random_get_zero_to_one_new;
 //     assert(r >= 0 && r < 1);
 // }
 // ```
+// Sources: [@code-324, src/game/time_stop.jai:83], [@code-439, src/game/time_stop.jai:83]
 random_get_zero_to_one_open_new :: Impl.random_get_zero_to_one_open_new;
 // A `float` between `min` and `max`, both ends possible, computed as `min + (max - min) * r` and clamped back into the range if rounding strays.
 //
@@ -114,6 +122,7 @@ random_get_zero_to_one_open_new :: Impl.random_get_zero_to_one_open_new;
 // w := random_get_within_range(*state, 3.0, -2.0);
 // assert(w >= -2 && w <= 3);
 // ```
+// Sources: [@code-265, 2023/25.jai:51], [@code-290, main.jai:7], [@code-319, src/core/audio.jai:25]
 random_get_within_range :: Impl.random_get_within_range;
 
 #scope_file

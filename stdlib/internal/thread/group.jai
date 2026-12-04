@@ -4,6 +4,7 @@
 // - enable_work_stealing: lets an idle worker take work queued for another.
 // - temporary_storage_size: bytes of temporary storage for each worker.
 // - group_name: used in log messages.
+// Sources: [@code-265, 2017/14.jai:17], [@code-342, module.jai:72], [@code-216, code_search.jai:461]
 init :: (using group: *Thread_Group, num_threads: s32, group_proc: Thread_Group_Proc, enable_work_stealing := false, temporary_storage_size: s32 = 16384, group_name := "") {
     assert(!initted && num_threads > 0 && group_proc != null);
     if !allocator.proc allocator = context.allocator;
@@ -60,6 +61,7 @@ init :: (using group: *Thread_Group, num_threads: s32, group_proc: Thread_Group_
 }
 
 // Starts the workers of `group`. Work added before this waits in the queues. Calling it again does nothing.
+// Sources: [@code-265, 2017/14.jai:18], [@code-176, examples/31/31.3_thread_groups.jai:14], [@code-278, projects/jai/performance-aware/main.jai:88]
 start :: (group: *Thread_Group) {
     // Callers may start a group every round of work, or one that was never initialized (no workers).
     if !group.initted || group.started return;
@@ -70,6 +72,7 @@ start :: (group: *Thread_Group) {
 
 // Queues `work` for one of the group's workers; `group_proc` receives the same pointer. The work must stay valid until it
 // comes back from `get_completed_work`. Send work to a group that has been set up and not shut down.
+// Sources: [@code-265, 2017/14.jai:22], [@code-176, examples/31/31.3_thread_groups.jai:16], [@code-278, projects/jai/performance-aware/main.jai:112]
 add_work :: (group: *Thread_Group, work: *void, logging_name := "") {
     assert(group.initted && !group.should_exit);
     _, index := compare_and_swap(*group.next_worker_index, cast(s32) 0, cast(s32) 0);
@@ -113,6 +116,7 @@ add_work :: (group: *Thread_Group, work: *void, logging_name := "") {
 }
 
 // The pointers of the work finished since the last call, in temporary storage. Empty when none has.
+// Sources: [@code-265, 2017/14.jai:25], [@code-278, projects/jai/performance-aware/main.jai:118], [@code-85, source/project.jai:308]
 get_completed_work :: (group: *Thread_Group) -> [] *void {
     collected: [..] *void;
 
@@ -139,6 +143,7 @@ get_completed_work :: (group: *Thread_Group) -> [] *void {
 
 // Stops the workers after they finish what is queued and frees the group. Returns `false` if they did not all stop within
 // `timeout_milliseconds` (-1 waits as long as it takes).
+// Sources: [@code-176, examples/31/31.3_thread_groups.jai:20], [@code-278, projects/jai/performance-aware/main.jai:132], [@code-79, search.jai:11]
 shutdown :: (using group: *Thread_Group, timeout_milliseconds: s32 = -1) -> bool {
     if !initted return true;
     if !started start(group);

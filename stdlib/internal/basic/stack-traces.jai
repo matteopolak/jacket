@@ -5,6 +5,7 @@
 // trace := pack_stack_trace();
 // defer free(trace.data);
 // ```
+// Sources: [@code-407, src/init.jai:105], [@code-350, src/init.jai:105], [@code-296, source/render/render_utils.jai:446]
 pack_stack_trace :: () -> [] Stack_Trace_Node {
     if !context.stack_trace return .{};
     head := context.stack_trace.*;
@@ -39,6 +40,7 @@ pack_stack_trace :: (node: *Stack_Trace_Node) -> [] Stack_Trace_Node {
 }
 
 // The frames of a stack trace (the current one by default) as strings, innermost first, in a dynamic array.
+// Sources: [@code-425, src/logger.jai:74], [@code-419, source/main.jai:111], [@code-313, src/logger.jai:74]
 get_stack_trace_strings :: (node: *Stack_Trace_Node = null) -> [..] string #no_debug {
     head: Stack_Trace_Node;
     current := node;
@@ -66,6 +68,7 @@ get_stack_trace_strings :: (node: *Stack_Trace_Node = null) -> [..] string #no_d
 // ```jai,no_run
 // print_stack_trace(context.stack_trace, "  at ");
 // ```
+// Sources: [@code-339, module.jai:74], [@code-17, module.jai:109], [@code-377, module.jai:74]
 print_stack_trace :: (node: *Stack_Trace_Node, prefix: string = "", to_standard_error := true) {
     validate_trace(node);
     current := node;
@@ -85,6 +88,7 @@ print_stack_trace :: (node: *Stack_Trace_Node, prefix: string = "", to_standard_
 // ```jai,no_run
 // log_stack_trace();
 // ```
+// Sources: [@code-94, message.jai:33], [@code-376, src/utils.jai:4], [@code-2, search.jai:421]
 log_stack_trace :: (node: *Stack_Trace_Node = null, log_flags := Log_Flags.ERROR, prefix := "") #no_debug {
     head: Stack_Trace_Node;
     current := node;

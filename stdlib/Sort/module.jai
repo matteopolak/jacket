@@ -50,6 +50,7 @@
 // });
 // assert(sorted[0] == 1 && sorted[2] == 3 && sorted.data == numbers.data);
 // ```
+// Sources: [@code-265, 2016/20.jai:13], [@code-263, day01/part1.jai:47], [@code-186, triangle_bounding_volume_hierarchy.jai:81]
 quick_sort :: Impl.quick_sort;
 // A three-way comparator for `quick_sort` and `intro_sort`: `-1`, `0` or `1` for `a < b`, a tie and `a > b`.
 //
@@ -66,6 +67,7 @@ quick_sort :: Impl.quick_sort;
 // quick_sort(with_nan, compare_floats);
 // assert(with_nan[0] == -2 && with_nan[1] == 3 && with_nan[2] != with_nan[2]);
 // ```
+// Sources: [@code-39, src/display/smart-mover.jai:216], [@code-296, source/annotations.jai:50], [@code-44, modules/Engine/render.jai:1942]
 compare_floats :: Impl.compare_floats;
 // A three-way comparator for strings, `-1`, `0` or `1`, comparing bytes in order, so UTF-8 text sorts by code point and upper case comes before lower case. A string that is a prefix of another goes first.
 //
@@ -74,6 +76,7 @@ compare_floats :: Impl.compare_floats;
 // quick_sort(names, compare_strings);
 // assert(names[0] == "Apple" && names[1] == "fig" && names[2] == "figs" && names[3] == "pear");
 // ```
+// Sources: [@code-265, 2020/21.jai:54], [@code-71, first.jai:273], [@code-154, editor/resource_browser.jai:39]
 compare_strings :: Impl.compare_strings;
 
 #scope_file

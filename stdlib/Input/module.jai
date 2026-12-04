@@ -64,6 +64,7 @@ touch_pointers_active := 0;
 // for get_window_resizes() print("% x %\n", it.width, it.height);
 // assert(get_window_resizes().count == 0);
 // ```
+// Sources: [@code-216, code_search.jai:560], [@code-171, main.jai:212], [@code-22, examples/keys.jai:88]
 get_window_resizes :: () -> [] Window_Resize_Record {
     return resize_records;
 }
@@ -78,6 +79,7 @@ get_window_moves :: () -> [] Window_Move_Record {
 }
 
 // Records a resize for `get_window_resizes`. The window backends call it; programs rarely need to.
+// Sources: [@code-68, modules/Linux_Display/ldx_input.jai:473], [@code-211, src/macosx.jai:490], [@code-6, modules/Linux_Display/ldx_input.jai:457]
 add_resize_record :: (hwnd: Window_Type, width: s32, height: s32) {
     add_to_frame(*resize_records, Window_Resize_Record.{ hwnd, width, height });
 }
@@ -90,6 +92,7 @@ add_resize_record :: (hwnd: Window_Type, width: s32, height: s32) {
 // input_per_frame_event_and_flag_update();
 // assert(input_button_states[Key_Code.SPACEBAR] == .DOWN);
 // ```
+// Sources: [@code-154, platform/platform_wasm.jai:31], [@code-70, tests/input_test.jai:52], [@code-207, src/main.jai:194]
 input_per_frame_event_and_flag_update :: () {
     // A new frame retains held buttons and discards transition flags.
     for *state: input_button_states state.* &= .DOWN;

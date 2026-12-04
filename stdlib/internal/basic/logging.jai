@@ -8,6 +8,7 @@
 // - flags: a `Log_Flags` value, such as `.ERROR` or `.CONTENT`. Passed on to the logger.
 // - user_flags: bits for your own logger. Nothing in the standard library reads them.
 // - section: the `Log_Section` the message belongs to, or null. Passed on to the logger.
+// Sources: [@code-272, code/archive/jai_alignment_bug_report/main.jai:9], [@code-405, jai/modules/jaison/generic.jai:64], [@code-322, compiler/add_data_segment.jai:71]
 log :: (format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0, section: *Log_Section = null) {
     dispatch_log(format_string, args, loc, flags, user_flags, section);
 } @PrintLike
@@ -21,6 +22,7 @@ log :: (section: *Log_Section, format_string: string, args: ..Any, loc := #calle
 // ```jai
 // log_error("could not open %", "config.txt");
 // ```
+// Sources: [@code-70, first.jai:364], [@code-341, compile.jai:19], [@code-335, module.jai:160]
 log_error :: (format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0, section: *Log_Section = null) {
     dispatch_log(format_string, args, loc, flags | .ERROR, user_flags, section);
 } @PrintLike

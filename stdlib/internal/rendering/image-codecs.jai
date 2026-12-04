@@ -10,6 +10,7 @@
 // if !bitmap_load(*bitmap, "sprite.png") return;
 // defer deinit(*bitmap);
 // ```
+// Sources: [@code-199, main1.jai:13]
 bitmap_load :: (bitmap: *Bitmap, filepath: string) -> bool {
     filename := Basic.to_c_string(filepath);
 
@@ -41,6 +42,7 @@ bitmap_load :: (bitmap: *Bitmap, filepath: string) -> bool {
 // defer deinit(*bitmap);
 // assert(bitmap.width == 2 && bitmap.format == .RGB8);
 // ```
+// Sources: [@code-33, modules/Raddbg/example.jai:58], [@code-110, modules/raddbg_markup/example.jai:58], [@code-55, example.jai:58]
 bitmap_load_from_memory :: (bitmap: *Bitmap, memory: [] u8) -> bool {
     if memory.count <= 0 || memory.count > 0x7fffffff || !memory.data return false;
 
@@ -67,6 +69,7 @@ bitmap_load_from_memory :: (bitmap: *Bitmap, memory: [] u8) -> bool {
 // defer deinit(*bitmap);
 // bitmap_save(*bitmap, "out.png");
 // ```
+// Sources: [@code-33, source/main.jai:343]
 bitmap_save :: (bitmap: *Bitmap, filepath: string, save_alpha := false) -> bool {
     source_channels := get_image_bytes_per_texel(bitmap.format);
 

@@ -4,6 +4,7 @@
 // assert(IsScalar(int) && IsScalar(*u8));
 // assert(!IsScalar(string));
 // ```
+// Sources: [@code-170, source/convertation/gltf_converter.jai:614], [@code-168, modules/GLTF/src/gltf_converter.jai:354], [@code-167, src/gltf_converter.jai:354]
 IsScalar :: (T: Type) -> bool #compile_time {
     info := cast(*Type_Info) T;
     return info.type == .INTEGER || info.type == .FLOAT || info.type == .POINTER || info.type == .ENUM;
@@ -17,6 +18,7 @@ IsScalar :: (T: Type) -> bool #compile_time {
 // low_s, high_s := get_integer_range(s8);
 // assert(low_s == -128 && high_s == 127);
 // ```
+// Sources: [@code-436, modules/jai-vulkan/examples/example.jai:501], [@code-407, modules/vulkan/examples/example.jai:462], [@code-87, modules/vulkan/examples/example.jai:462]
 get_integer_range :: ($T: Type) -> (low: T, high: T) {
     info := type_info(T);
 
@@ -78,6 +80,7 @@ clamp_to_another_integer_type :: (value: $SourceType, $TargetType: Type) -> Targ
 // names := enum_names(Color);
 // assert(names.count == 3 && names[1] == "GREEN");
 // ```
+// Sources: [@code-158, examples/cache_acceptance.jai:13], [@code-140, build.jai:173], [@code-255, language.jai:79]
 enum_names :: ($t: Type) -> [] string {
     return enum_info(t).names;
 }
@@ -93,6 +96,7 @@ enum_names :: ($t: Type) -> [] string {
 // values := enum_values_as_s64(Level);
 // assert(values.count == 3 && values[2] == 9);
 // ```
+// Sources: [@code-255, language.jai:80], [@code-176, examples/15/15.6_for_enum.jai:12], [@code-156, module.jai:163]
 enum_values_as_s64 :: ($T: Type) -> [] s64 {
     return enum_info(T).values;
 }
@@ -108,6 +112,7 @@ enum_values_as_s64 :: ($T: Type) -> [] s64 {
 // members := enum_values_as_enum(Color);
 // assert(members.count == 3 && members[2] == .BLUE);
 // ```
+// Sources: [@code-388, asset_file.jai:30], [@code-158, examples/layout_test.jai:385], [@code-67, src/jl.jai:85]
 enum_values_as_enum :: ($T: Type) -> [] T {
     info := enum_info(T);
     result := ([] T).{ info.values.count, cast(*T) talloc(info.values.count * size_of(T)) };
@@ -130,6 +135,7 @@ enum_values_as_enum :: ($T: Type) -> [] T {
 // member, offset := get_field(info, "y");
 // assert(member != null && offset == 8);
 // ```
+// Sources: [@code-335, module.jai:255], [@code-176, examples/15/15.7_struct_members.jai:27], [@code-365, module.jai:529]
 get_field :: (info: *Type_Info_Struct, name: string) -> *Type_Info_Struct_Member, offset_in_bytes: s64 {
     assert(info != null);
     for *member: info.members if member.name == name return member, member.offset_in_bytes;
@@ -144,6 +150,7 @@ get_field :: (info: *Type_Info_Struct, name: string) -> *Type_Info_Struct_Member
 }
 
 // Like `enum_range`, for an enum whose `Type_Info_Enum` you already hold. An enum with no members gives `0, 0`.
+// Sources: [@code-431, Gaco/module.jai:905]
 enum_range_given_info :: (info: *Type_Info_Enum) -> (low: s64, high: s64) {
     assert(info != null);
     if info.values.count == 0 return 0, 0;
@@ -170,6 +177,7 @@ enum_range_given_info :: (info: *Type_Info_Enum) -> (low: s64, high: s64) {
 // low, high := enum_range(Level);
 // assert(low == 1 && high == 9);
 // ```
+// Sources: [@code-168, modules/Engine/input.jai:84], [@code-176, examples/13/13.4_enum_methods.jai:11], [@code-325, src/files.jai:156]
 enum_range :: ($t: Type) -> (low: s64, high: s64) {
     return enum_range_given_info(enum_info(t));
 }
@@ -184,6 +192,7 @@ enum_range :: ($t: Type) -> (low: s64, high: s64) {
 // }
 // assert(enum_highest_value(Level) == 9);
 // ```
+// Sources: [@code-341, program.jai:186], [@code-335, module.jai:466], [@code-319, src/game/sprites.jai:177]
 enum_highest_value :: ($t: Type) -> s64 {
     low, high := enum_range(t);
     return high;

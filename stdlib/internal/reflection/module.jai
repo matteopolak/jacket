@@ -6,6 +6,7 @@
 // count, data := get_array_count_and_data(*values, cast(*Type_Info_Array) type_info(type_of(values)));
 // assert(count == 3 && (cast(*int) data).* == 4);
 // ```
+// Sources: [@code-379, module.jai:175], [@code-248, modules/TM_JSON.jai:381], [@code-21, examples/imgui_inspector.jai:63]
 get_array_count_and_data :: (pointer: *void, info: *Type_Info_Array) -> (count: s64, data: *void) {
     if info.array_type == .FIXED return info.array_count, pointer;
     view := cast(*Array_View_64) pointer;
@@ -18,6 +19,7 @@ get_array_count_and_data :: (pointer: *void, info: *Type_Info_Array) -> (count: 
 // low, high := signed_integer_range_from_size(1);
 // assert(low == -128 && high == 127);
 // ```
+// Sources: [@code-360, src/deserialize.jai:252]
 signed_integer_range_from_size :: (size_in_bytes: int) -> (low: s64, high: s64) #no_aoc {
     assert(size_in_bytes == 1 || size_in_bytes == 2 || size_in_bytes == 4 || size_in_bytes == 8);
     high := cast(s64) (cast(u64) 0x7fffffffffffffff >> (64 - size_in_bytes * 8));
@@ -30,6 +32,7 @@ signed_integer_range_from_size :: (size_in_bytes: int) -> (low: s64, high: s64) 
 // low, high := unsigned_integer_range_from_size(2);
 // assert(low == 0 && high == 65535);
 // ```
+// Sources: [@code-360, src/deserialize.jai:254]
 unsigned_integer_range_from_size :: (size_in_bytes: int) -> (low: u64, high: u64) #no_aoc {
     assert(size_in_bytes == 1 || size_in_bytes == 2 || size_in_bytes == 4 || size_in_bytes == 8);
     return 0, 0xffffffffffffffff >> (64 - size_in_bytes * 8);
@@ -45,6 +48,7 @@ unsigned_integer_range_from_size :: (size_in_bytes: int) -> (low: u64, high: u64
 // ok = range_check_and_store(300, cast(*Type_Info_Integer) type_info(u8), *small);
 // assert(!ok && small == 200);
 // ```
+// Sources: [@code-335, module.jai:512], [@code-405, jai/modules/jaison/typed.jai:448], [@code-337, typed.jai:448]
 range_check_and_store :: (value: $T, info: *Type_Info_Integer, pointer: *void) -> (success: bool, low: T, high: T) {
     #if T == u64 {
         lo, hi := unsigned_integer_range_from_size(info.runtime_size);
@@ -82,6 +86,7 @@ range_check_and_store :: (value: $T, info: *Type_Info_Integer, pointer: *void) -
 // assert(get_struct_field_info(info, "y") != null);
 // assert(get_struct_field_info(info, "z") == null);
 // ```
+// Sources: [@code-316, params.jai:96], [@code-57, module.jai:406], [@code-409, examples/xcb_opengl.jai:284]
 get_struct_field_info :: (info: *Type_Info_Struct, name: string) -> *Type_Info_Struct_Member {
     for *member: info.members if member.name == name return member;
     return null;
@@ -100,6 +105,7 @@ get_struct_field_info :: (info: *Type_Info_Struct, name: string) -> *Type_Info_S
 // _, found = enum_name_to_value(Color, "PINK");
 // assert(!found);
 // ```
+// Sources: [@code-154, tools/aseprite.jai:166], [@code-381, parse.jai:194], [@code-304, lexer.jai:620]
 enum_name_to_value :: ($T: Type, name: string) -> T, bool {
     info := cast(*Type_Info_Enum) type_info(T);
     for n, i: info.names if n == name return cast(T) info.values[i], true;
@@ -116,6 +122,7 @@ enum_name_to_value :: ($T: Type, name: string) -> T, bool {
 // }
 // assert(enum_value_to_name(Color.BLUE) == "BLUE");
 // ```
+// Sources: [@code-314, source/common/debug.jai:789], [@code-385, node.jai:114], [@code-5, engine/ui/node_properties.jai:709]
 enum_value_to_name :: (e_value: $Enum) -> string {
     info := cast(*Type_Info_Enum) type_info(Enum);
     value := cast(s64) e_value;
@@ -133,6 +140,7 @@ enum_value_to_name :: (e_value: $Enum) -> string {
 // level := Level.HIGH;
 // assert(get_enum_value(*level, cast(*Type_Info_Enum) type_info(Level)) == 9);
 // ```
+// Sources: [@code-360, src/serialize.jai:99], [@code-21, examples/imgui_inspector.jai:83], [@code-41, ImGui_1_9/examples/imgui_inspector.jai:83]
 get_enum_value :: (data: *void, info: *Type_Info_Enum) -> s64 {
     if info.internal_type.signed return get_s64_from_void_pointer(data, info.internal_type.runtime_size);
     return cast(s64) get_u64_from_void_pointer(data, info.internal_type.runtime_size);
@@ -149,6 +157,7 @@ get_enum_value :: (data: *void, info: *Type_Info_Enum) -> s64 {
 // set_enum_value(*level, cast(*Type_Info_Enum) type_info(Level), 9);
 // assert(level == .HIGH);
 // ```
+// Sources: [@code-360, src/deserialize.jai:119], [@code-21, examples/imgui_inspector.jai:93], [@code-41, ImGui_1_9/examples/imgui_inspector.jai:93]
 set_enum_value :: (data: *void, info: *Type_Info_Enum, value: s64) {
     store_integer(data, info.internal_type.runtime_size, cast,no_check(u64) value);
 }
@@ -162,6 +171,7 @@ set_enum_value :: (data: *void, info: *Type_Info_Enum, value: s64) {
 // assert(count == 200);
 // assert(!set_value_from_string(count, "300"));
 // ```
+// Sources: [@code-378, module.jai:538], [@code-302, module.jai:345], [@code-212, src/config.jai:50]
 set_value_from_string :: (any: Any, text: string) -> bool {
     cursor := text;
     return set_value_from_string(any, *cursor);

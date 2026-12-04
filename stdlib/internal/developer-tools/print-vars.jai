@@ -31,6 +31,7 @@ print_helper :: (builder: *String_Builder, using config: Print_Vars_Config, name
 }
 
 // The source text of `code`, rendered at compile time.
+// Sources: [@code-131, tests.jai:87], [@code-89, src/main.jai:263], [@code-32, tests/parser.specs.jai:910]
 get_code_name :: (code: Code) -> string #compile_time {
     root := compiler_get_nodes(code);
     builder: String_Builder;
@@ -88,6 +89,7 @@ print_vars_to :: (builder: *String_Builder, $args: ..Code, loc := #caller_locati
 // // width       = 640  (s64)
 // // (width * 2) = 1280 (s64)
 // ```
+// Sources: [@code-51, scratchpad.jai:9], [@code-53, scratchpad.jai:21], [@code-322, quick_procedures.jai:20]
 print_vars :: ($args: ..Code, loc := #caller_location) #expand {
     builder: String_Builder;
 
@@ -100,6 +102,7 @@ print_vars :: ($args: ..Code, loc := #caller_location) #expand {
 }
 
 // Like `print_vars`, but sends the lines through `log`.
+// Sources: [@code-98, src/immediate_mode_magic.jai:469]
 log_vars :: ($args: ..Code, loc := #caller_location) #expand {
     builder: String_Builder;
 

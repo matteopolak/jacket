@@ -30,6 +30,7 @@ is_ptr_in_program_section :: (ptr: *void) -> in_program_section: bool, read_only
 
 // The exception filter [init] installs: prints the report, then lets the exception end the
 // program.
+// Sources: [@code-431, Gaco/backends/d3d11.jai:1540]
 handle_exception :: (using pExceptionInfo: *EXCEPTION_POINTERS) -> s32 #c_call {
     return native_handle(pExceptionInfo, *windows_context, CurrentProcess);
 }

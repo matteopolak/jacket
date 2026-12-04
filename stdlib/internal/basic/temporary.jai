@@ -2,6 +2,7 @@
 // context starts with, and requests that do not fit go to overflow pages taken from
 // `overflow_allocator` (the context allocator by default). Resetting frees the overflow pages and
 // keeps the first page.
+// Sources: [@code-158, examples/differential_test.jai:636], [@code-133, server.jai:276], [@code-314, source/common/debug.jai:671]
 Temporary_Storage_Paged_Alloc :: struct {
     #as using base: Temporary_Storage;
     #overlay (implementation_data) using derived: struct {
@@ -15,6 +16,7 @@ Temporary_Storage_Paged_Alloc :: struct {
 
 // A position in temporary storage, from [get_temporary_storage_mark]. Pass it to
 // [set_temporary_storage_mark] to free what was allocated after it.
+// Sources: [@code-56, compiler/modules/scratch.jai:13], [@code-308, Common/memory.jai:126], [@code-112, Modules/Common/memory.jai:126]
 Temporary_Storage_State :: struct {
     top_overflow_page: *Overflow_Page;
     current_page_bytes_occupied: s64;
@@ -48,8 +50,10 @@ FREE_PAGE_STAMP :: 0xdc;
 // assert(text == "1, 2");
 // reset_temporary_storage();
 // ```
+// Sources: [@code-151, native/src/render/crt_looks.jai:271], [@code-108, src/common/ini.jai:6], [@code-265, 2015/04.jai:14]
 temp :: Allocator.{ temporary_allocator_proc, null };
 // Another name for [temp].
+// Sources: [@code-379, module.jai:304], [@code-24, src/arena.jai:17], [@code-185, module.jai:8]
 temporary_allocator :: temp;
 
 // Allocates `size` bytes in temporary storage. They are not cleared, must not be freed, and last until the temporary
@@ -60,11 +64,13 @@ temporary_allocator :: temp;
 // bytes[0] = 1;
 // reset_temporary_storage();
 // ```
+// Sources: [@code-287, modules/raylib/extra.jai:13], [@code-284, modules/raylib/extra.jai:13], [@code-420, modules/Raylib/extra.jai:13]
 talloc :: inline (size: s64) -> *void {
     return temporary_allocator_proc(.ALLOCATE, size, 0, null, null);
 }
 
 // Another name for [talloc].
+// Sources: [@code-158, examples/differential_runner.jai:1139], [@code-20, vulkan.jai:3166], [@code-19, modules/VulkanJai.jai:2403]
 temporary_alloc :: inline (size: s64) -> *void {
     return talloc(size);
 }
@@ -78,6 +84,7 @@ temporary_alloc :: inline (size: s64) -> *void {
 // assert(s == "abc");
 // reset_temporary_storage();
 // ```
+// Sources: [@code-176, examples/21/21.1_temp_storage.jai:19], [@code-333, module.jai:131], [@code-364, sha.jai:111]
 talloc_string :: (count: int) -> string {
     data := cast(*u8) talloc(count);
     assert(data != null || count == 0);
@@ -92,6 +99,7 @@ talloc_string :: (count: int) -> string {
 // assert(copy == "scratch");
 // reset_temporary_storage();
 // ```
+// Sources: [@code-194, module.jai:37], [@code-22, platforms/linux.jai:469], [@code-179, module.jai:93]
 copy_temporary_string :: inline (s: string) -> string {
     result := talloc_string(s.count);
     memcpy(result.data, s.data, s.count);
@@ -106,6 +114,7 @@ copy_temporary_string :: inline (s: string) -> string {
 // assert(c[0] == #char "h" && c[2] == 0);
 // reset_temporary_storage();
 // ```
+// Sources: [@code-70, first.jai:398], [@code-24, src/config.jai:53], [@code-104, modules/Qrencode/module.jai:33]
 temp_c_string :: (s: string) -> *u8 {
     result := cast(*u8) talloc(s.count + 1);
 
@@ -125,6 +134,7 @@ temp_c_string :: (s: string) -> *u8 {
 // assert(bytes != null);
 // reset_temporary_storage();
 // ```
+// Sources: [@code-360, src/deserialize.jai:275], [@code-155, otherModules/Dynamic_Callback/dynamic_procedure_call.jai:268], [@code-56, compiler/modules/scratch.jai:52]
 temporary_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .CAPS {
         if old_memory {
@@ -246,6 +256,7 @@ free_pages_down_to :: (ts: *Temporary_Storage_Paged_Alloc, page: *Overflow_Page)
 
 // The current position in temporary storage. Pass it to `set_temporary_storage_mark` to free everything allocated after
 // this point while keeping what came before.
+// Sources: [@code-360, src/deserialize.jai:276], [@code-158, examples/snapshot_oracle.jai:154], [@code-400, json.jai:1383]
 get_temporary_storage_mark :: inline () -> Temporary_Storage_State {
     ts := cast(*Temporary_Storage_Paged_Alloc) context.temporary_storage;
     if !ts return .{};
@@ -260,6 +271,7 @@ get_temporary_storage_mark :: inline () -> Temporary_Storage_State {
 // assert(scratch == "12345");
 // set_temporary_storage_mark(mark);
 // ```
+// Sources: [@code-360, src/deserialize.jai:277], [@code-158, examples/snapshot_oracle.jai:155], [@code-400, json.jai:1384]
 set_temporary_storage_mark :: inline (state: Temporary_Storage_State, loc := #caller_location) {
     ts := cast(*Temporary_Storage_Paged_Alloc) context.temporary_storage;
     if !ts return;
@@ -293,6 +305,7 @@ set_temporary_storage_mark :: inline (state: Temporary_Storage_State, loc := #ca
 // }
 // assert(shout("hey") == 4);
 // ```
+// Sources: [@code-265, 2015/04.jai:15], [@code-216, code_search.jai:45], [@code-131, tests.jai:3]
 auto_release_temp :: (loc := #caller_location) #expand {
     mark := get_temporary_storage_mark();
     `defer set_temporary_storage_mark(mark, loc);
@@ -301,6 +314,7 @@ auto_release_temp :: (loc := #caller_location) #expand {
 // Frees everything in the temporary storage `_ts`: its overflow pages are released and its first
 // page is empty again. A null `_ts` does nothing. [reset_temporary_storage] with no argument does
 // this to `context.temporary_storage`.
+// Sources: [@code-252, projects/demo/src/main.jai:129], [@code-405, jai/modules/jaison/tests.jai:238], [@code-216, code_search.jai:816]
 reset_temporary_storage :: (_ts: *Temporary_Storage) {
     if !_ts return;
 

@@ -13,6 +13,7 @@
 OS_IS_UNIX :: OS == .MACOS || OS == .LINUX || OS == .PS5 || OS == .IOS || OS == .ANDROID;
 
 // The fields every context has. Modules add more with `#add_context`.
+// Sources: [@code-405, jai/modules/jaison/generic.jai:64], [@code-229, input_poll_tests.jai:6], [@code-292, main.jai:21]
 Context_Base :: struct {
     context_info: *Type_Info_Struct;
     thread_index: u32;
@@ -30,6 +31,7 @@ Context_Base :: struct {
 
 // The state of temporary storage: a block that allocations take from in order and that
 // `reset_temporary_storage` empties at once. `implementation_data` belongs to the allocator.
+// Sources: [@code-22, midi.jai:20], [@code-176, examples/21/21.1_temp_storage.jai:24], [@code-430, modules/File_Async/thread_pool.jai:99]
 Temporary_Storage :: struct {
     data: *u8;
     size: s64;

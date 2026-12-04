@@ -5,6 +5,7 @@
 //
 // Returns 1 at the start of the flash falling to 0 over `theme.press_duration` seconds, and 0 when the
 // duration is zero or no press has happened.
+// Sources: [@code-408, ui.jai:321]
 update_action_durations :: (state: *Button_State, theme: *Button_Theme, begin: bool, dt: float) -> (pressed_flash_factor: float) {
     if begin state.action_duration = 0;
     else if state.action_duration >= 0 state.action_duration += dt;
@@ -38,6 +39,7 @@ update_over_state :: (state: *Button_State, theme: *Button_Theme, status: Status
 //
 // Stores `r` and `status` in `state`, then advances the hover fade and, when `changed` is true, restarts the
 // press flash.
+// Sources: [@code-408, main.jai:1078]
 update_production_value_button :: (r: Rect, changed: bool, state: *Button_State, status: Status_Flags, theme: *Button_Theme) {
     state.rect = r;
     state.status = status;
@@ -49,6 +51,7 @@ update_production_value_button :: (r: Rect, changed: bool, state: *Button_State,
 //
 // Blends the theme's normal colors with the hover, pressed and flash colors according to the fade factors in
 // `state`, and scales alpha by `theme.alpha_scale`. The thickness is in pixels, derived from `state.rect`.
+// Sources: [@code-408, ui.jai:182]
 get_colors_and_thickness_for_button :: (theme: *Button_Theme, state: *Button_State) -> (surface_color: Vector4, frame_color: Vector4, frame_thickness: float) {
     surface_color = lerp(theme.surface_color, theme.surface_color_over, state.over_factor);
     surface_color = lerp(surface_color, theme.surface_color_down, state.pressed_factor);
@@ -73,6 +76,7 @@ get_colors_and_thickness_for_button :: (theme: *Button_Theme, state: *Button_Sta
 
 // Draws `text` centered by the theme's label settings inside `r`, with its color blended toward the hover and
 // pressed text colors of `theme`.
+// Sources: [@code-408, ui.jai:599], [@code-283, main.jai:534]
 core_draw_button_label :: (r: Rect, text: string, state: *Button_State, theme: *Button_Theme) {
     t := theme.label_theme;
     t.text_color = lerp(t.text_color, theme.text_color_over, state.over_factor);
@@ -126,6 +130,7 @@ core_draw_button :: (r: Rect, text: string, state: *Button_State, status: Status
 // - disable_press: ignores presses and holding.
 //
 // A press takes the click for the frame, so widgets drawn later do not also see it.
+// Sources: [@code-319, src/editor/editor_ui.jai:184], [@code-81, hashlife_ui.jai:236], [@code-80, gol.jai:186]
 button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 = 0, loc := #caller_location,texture: *Texture = null, disable_over := false, disable_press := false) -> (was_just_pressed: bool, state: *Button_State, was_just_released: bool) {
     if theme == null theme = *default_overall_theme.button_theme;
 
@@ -168,6 +173,7 @@ button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 =
 // Returns `changed`, true on the frame the button was pressed, and the checkbox state. It does not store
 // `selected`; the caller flips its own value, as [radio_button] and [checkbox_flags] do. A null theme uses
 // the default checkbox theme. Identity follows [button]: `loc` and `identifier`.
+// Sources: [@code-319, src/editor/editor_ui.jai:217], [@code-247, config.jai:309], [@code-79, ui.jai:388]
 base_checkbox :: (_r: Rect, text: string, selected: bool, theme: *Checkbox_Theme = null, identifier: s64 = 0, loc := #caller_location) -> changed: bool, checkbox_state: Checkbox_State {
     if theme == null theme = *default_overall_theme.checkbox_theme;
 
@@ -193,6 +199,7 @@ base_checkbox :: (_r: Rect, text: string, selected: bool, theme: *Checkbox_Theme
 // Returns `changed`, true only when the click changed `current_value`; clicking the already selected button
 // returns false. The button shows as selected while `current_value` equals `button_value`. See [button] for
 // how `identifier` and `loc` identify the widget.
+// Sources: [@code-319, src/editor/editor_ui.jai:205], [@code-431, examples/get_rect/main.jai:74]
 radio_button :: (r: Rect, text: string, current_value: *$Enum, button_value: Enum, theme: *Checkbox_Theme = null, identifier: s64 = 0, loc := #caller_location) -> changed: bool, checkbox_state: Checkbox_State {
     clicked, state := base_checkbox(r, text, current_value.* == button_value, theme, identifier, loc);
     changed = clicked && current_value.* != button_value;
@@ -203,6 +210,7 @@ radio_button :: (r: Rect, text: string, current_value: *$Enum, button_value: Enu
 // Draws a radio button without a label.
 //
 // Same as the labeled overload with empty text.
+// Sources: [@code-319, src/editor/editor_ui.jai:205], [@code-431, examples/get_rect/main.jai:74]
 radio_button :: (r: Rect, current_value: *$Enum, button_value: Enum, theme: *Checkbox_Theme = null, identifier: s64 = 0, loc := #caller_location) -> changed: bool, checkbox_state: Checkbox_State {
     return radio_button(r, "", current_value, button_value, theme, identifier, loc);
 }
@@ -212,6 +220,7 @@ radio_button :: (r: Rect, current_value: *$Enum, button_value: Enum, theme: *Che
 // Clicking toggles those bits with xor. The box shows as selected when any of the bits is set. Returns
 // `changed`, true on the frame it was clicked. See [button] for how `identifier` and `loc` identify the
 // widget.
+// Sources: [@code-216, code_search.jai:704]
 checkbox_flags :: (r: Rect, text: string, current_value: *$Enum, button_value: Enum, theme: *Checkbox_Theme = null, identifier: s64 = 0, loc := #caller_location) -> changed: bool, checkbox_state: Checkbox_State {
     clicked, state := base_checkbox(r, text, (current_value.* & button_value) != 0, theme, identifier, loc);
     if clicked current_value.* ^= button_value;
@@ -221,6 +230,7 @@ checkbox_flags :: (r: Rect, text: string, current_value: *$Enum, button_value: E
 // Draws a checkbox without a label.
 //
 // Same as the labeled overload with empty text.
+// Sources: [@code-216, code_search.jai:704]
 checkbox_flags :: (r: Rect, current_value: *$Enum, button_value: Enum, theme: *Checkbox_Theme = null, identifier: s64 = 0, loc := #caller_location) -> changed: bool, checkbox_state: Checkbox_State {
     return checkbox_flags(r, "", current_value, button_value, theme, identifier, loc);
 }
@@ -235,6 +245,7 @@ checkbox_flags :: (r: Rect, current_value: *$Enum, button_value: Enum, theme: *C
 //
 // - theme: null uses the default theme's dropdown theme.
 // - z: orders open lists that overlap: a list with a higher `z` is drawn over one with a lower `z`.
+// Sources: [@code-22, examples/keys.jai:147], [@code-81, hashlife_ui.jai:279], [@code-80, gol.jai:222]
 dropdown :: (r: Rect, choices: [] string, current_value_pointer: *s32, theme: *Dropdown_Theme = null, identifier: s64 = 0, z: s32 = 100, loc := #caller_location) -> changed: bool, Dropdown_State {
     if theme == null theme = *default_overall_theme.dropdown_theme;
 
@@ -327,6 +338,7 @@ dropdown_deactivate :: (widget: *Active_Widget) {
 // Draws every popup requested this frame, dropdown lists first and then subwindows, and clears the requests.
 //
 // Call once at the end of the frame, after all other widgets, so that popups appear on top.
+// Sources: [@code-22, examples/keys.jai:182], [@code-319, src/editor/editor.jai:1052], [@code-81, hashlife_ui.jai:294]
 draw_popups :: () {
     // Lists with a higher `z` are drawn later, so over the others; equal ones stay in the order they were opened.
     for i: 1..dropdown_popups.count - 1 {
@@ -352,6 +364,7 @@ draw_popups :: () {
 // `inside`. `inside` is `r` less the theme's margins and the scrollbar, which is cut from the right edge for
 // vertical scrolling or the bottom for horizontal. A null theme uses the default scrollable region theme.
 // Identity follows [button]: `loc` and `identifier`.
+// Sources: [@code-319, src/editor/editor_ui.jai:287], [@code-79, ui.jai:1409], [@code-34, gui.jai:610]
 begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, identifier: s64 = 0, loc := #caller_location) -> (state: *Scrollable_Region_State, inside: Rect) {
     if theme == null theme = *default_overall_theme.scrollable_region_theme;
 
@@ -388,6 +401,7 @@ begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, ide
     //   region.
     // - scroll_value: the scroll offset in pixels, clamped to the scrollable range. The mouse wheel changes
     //   it while the pointer is over the region, and dragging or clicking the scrollbar sets it.
+    // Sources: [@code-319, src/editor/editor_ui.jai:315], [@code-111, tools/tracer/tracer.jai:656], [@code-34, gui.jai:625]
     end_scrollable_region :: (state: *Scrollable_Region_State, max_x: float, max_y: float, scroll_value: *float) {
         finish_scroll(state, max_x, max_y - state.inner_rect.y, scroll_value);
     }
@@ -399,6 +413,7 @@ begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, ide
     //   region.
     // - scroll_value: the scroll offset in pixels, clamped to the scrollable range. The mouse wheel changes
     //   it while the pointer is over the region, and dragging or clicking the scrollbar sets it.
+    // Sources: [@code-319, src/editor/editor_ui.jai:315], [@code-111, tools/tracer/tracer.jai:656], [@code-34, gui.jai:625]
     end_scrollable_region :: (state: *Scrollable_Region_State, max_x: float, min_y: float, scroll_value: *float) {
         finish_scroll(state, max_x, state.inner_rect.y + state.inner_rect.h - min_y, scroll_value);
     }
@@ -412,6 +427,7 @@ begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, ide
 // the state as a fraction of the region, starts from the theme's initial position, and follows the pointer
 // while dragged. Identity follows [button]: `loc` and `identifier`; a null theme uses the default slidable
 // region theme.
+// Sources: [@code-111, tools/tracer/tracer.jai:506], [@code-216, code_search.jai:720]
 slidable_region :: (r: Rect, theme: *Slidable_Region_Theme = null, identifier: s64 = 0, loc := #caller_location) -> (state: *Slidable_Region_State, left_or_top_rect: Rect, right_or_bottom_rect: Rect, divider_rect: Rect) {
     if theme == null theme = *default_overall_theme.slidable_region_theme;
 
@@ -462,6 +478,7 @@ slidable_region :: (r: Rect, theme: *Slidable_Region_Theme = null, identifier: s
 }
 
 // Ends drawing in the first pane of a [slidable_region], draws the second pane's background and clips to it.
+// Sources: [@code-216, code_search.jai:724]
 switch_to_second_rect :: (state: *Slidable_Region_State) {
     pop_scissor();
     rounded_rectangle(state.right_or_bottom_rect, state.theme.second_background.shape, state.theme.second_background.color, state.theme.second_background.frame_color);
@@ -477,6 +494,7 @@ switch_to_first_rect :: (state: *Slidable_Region_State) {
 // Alias of [switch_to_second_rect], for a region with `.VERTICAL` orientation.
 switch_to_bottom_rect :: switch_to_second_rect;
 // Alias of [switch_to_second_rect], for a region with `.HORIZONTAL` orientation.
+// Sources: [@code-111, tools/tracer/tracer.jai:659]
 switch_to_right_rect :: switch_to_second_rect;
 // Alias of [switch_to_first_rect], for a region with `.VERTICAL` orientation.
 switch_to_top_rect :: switch_to_first_rect;
@@ -484,6 +502,7 @@ switch_to_top_rect :: switch_to_first_rect;
 switch_to_left_rect :: switch_to_first_rect;
 
 // Ends a [slidable_region] by popping the scissor of the pane being drawn.
+// Sources: [@code-111, tools/tracer/tracer.jai:748], [@code-216, code_search.jai:798]
 finish :: (state: *Slidable_Region_State) {
     pop_scissor();
 }
@@ -537,6 +556,7 @@ set_and_maybe_clamp :: (new_value: $ValueType, pointer: *$T, min_value: T, max_v
 //
 // The label is `prefix`, the value and `suffix`. Identity follows [button]: `loc` and `identifier`; a null
 // theme uses the default slider theme.
+// Sources: [@code-81, hashlife_ui.jai:268], [@code-80, gol.jai:216], [@code-176, examples/51/51.2_game_of_life_gui.jai:204]
 slider :: (_r: Rect, value: *$T, min_value: T, max_value: T, spinbox_step: T, theme: *Slider_Theme, prefix := "", suffix := "", identifier: s64 = 0, loc := #caller_location) -> changed: bool, entered: bool {
     if theme == null theme = *default_overall_theme.slider_theme;
 
@@ -663,6 +683,7 @@ slider :: (_r: Rect, value: *$T, min_value: T, max_value: T, spinbox_step: T, th
 }
 
 // Returns `v2` as a `Vector3` with z set to 0.
+// Sources: [@code-239, src/engine.jai:708], [@code-242, src/engine.jai:324], [@code-241, src/engine.jai:408]
 to_vec3 :: (v2: Vector2) -> Vector3 {
     return xyz(v2, 0);
 }
@@ -670,6 +691,7 @@ to_vec3 :: (v2: Vector2) -> Vector3 {
 // Draws the triangle `p4`, `p5`, `p6` filled with the button theme's text color.
 //
 // Asserts that the `immediate_triangle` callback is set.
+// Sources: [@code-408, ui.jai:245]
 draw_arrow :: (state: *Button_State, p4: Vector3, p5: Vector3, p6: Vector3, theme: *Button_Theme) {
     assert(draw_procs.immediate_triangle != null);
     emit_triangle(p4, p5, p6, theme.text_color);
@@ -739,6 +761,7 @@ slider_parse_text_int_default :: (text: string, theme: *Slider_Theme, state: *Sl
 //
 // Identity follows [button]: `loc` and `identifier`. A null theme uses a default-initialized
 // `Number_Input_Theme`.
+// Sources: [@code-207, src/editor/particle_editor.jai:37], [@code-282, codex_view/src/draw_metrics.jai:223], [@code-61, src/chess.jai:568]
 number_input :: (_r: Rect, text: string, value: *$T, min_value: T, max_value: T, theme: *Number_Input_Theme, identifier: s64 = 0, loc := #caller_location,parse_proc: (string) -> (T, bool) = null) -> bool {
     if theme == null theme = *number_default;
 

@@ -139,6 +139,7 @@ parse_macho :: (file_content: string, path := "(unspecified file)") -> success: 
 // Returns the contents of `section`, which must be one of `macho.sections`.
 //
 // Returns an empty slice if `section` is null or not in `macho`, is zero-filled, or lies outside the file.
+// Sources: [@code-288, boot/main.jai:188]
 get_section_data :: (macho: Mach_O, section: *Section_64) -> [] u8 {
     if !section return .{};
 
@@ -150,6 +151,7 @@ get_section_data :: (macho: Mach_O, section: *Section_64) -> [] u8 {
 }
 
 // Returns the section name of `section` as a temporary string.
+// Sources: [@code-288, modules/Kernel/module.jai:363]
 get_section_name :: (section: Section_64) -> string {
     return B.copy_temporary_string(string_from_zero_padded_array(section.sectname));
 }

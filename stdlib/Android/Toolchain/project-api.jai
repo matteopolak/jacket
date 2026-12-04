@@ -27,6 +27,7 @@ android_theme_to_string :: (theme: Android_Default_Theme) -> string {
 // escaped for their file. With `recreate_existing_files` false the call returns `false` when
 // `app/build.gradle` already exists. Also returns `false` when `project_path` is empty or a file cannot be
 // written.
+// Sources: [@code-238, build.jai:450], [@code-118, build.jai:77]
 generate_android_project :: (using config: Android_Project_Config, recreate_existing_files := true) -> bool {
     return android_project_generate(config, recreate_existing_files);
 }

@@ -16,6 +16,7 @@
 // assert(min_of_type(u16) == 0);
 // assert(min_of_type(float32) > 0);
 // ```
+// Sources: [@code-118, source/collision.jai:414]
 min_of_type :: Impl.min_of_type;
 // The largest finite value of the numeric type `T`: `255` for `u8`, `Math.FLOAT32_MAX` for `float32`. Any non-numeric type fails an assert.
 //
@@ -26,6 +27,7 @@ min_of_type :: Impl.min_of_type;
 // assert(max_of_type(u64) == 0xFFFF_FFFF_FFFF_FFFF);
 // assert(max_of_type(float32) == FLOAT32_MAX);
 // ```
+// Sources: [@code-280, .old/tensor.jai:97], [@code-118, source/collision.jai:321], [@code-288, modules/Gpu/virtio.jai:134]
 max_of_type :: Impl.max_of_type;
 // True when `abs(f)` is at most `epsilon`, which is `0.0001` unless given. The bound is inclusive, and a NaN is never approximately zero.
 //
@@ -50,6 +52,7 @@ is_approximately_zero :: Impl.is_approximately_zero;
 // assert(values_are_close(xyz(1, 2, 3), xyz(1, 2, 3.00001)));
 // assert(!values_are_close(xy(1, 2), xy(1, 3)));
 // ```
+// Sources: [@code-31, example.jai:178], [@code-358, example.jai:178], [@code-272, code/archive/bean_game/main.jai:742]
 values_are_close :: Impl.values_are_close;
 
 #scope_file

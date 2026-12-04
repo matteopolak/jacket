@@ -5,6 +5,7 @@
 // memory[0] = 1;
 // allocator_proc(.FREE, 0, 8, memory, null);
 // ```
+// Sources: [@code-73, kit/app/cli_console.jai:105], [@code-143, main.jai:5380], [@code-271, src/modules/Runtime_Support.jai:297]
 allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .ALLOCATE {
         return tagged(obtain_contents(size, PREFIX), size);
@@ -42,6 +43,7 @@ allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *
 }
 
 // Does nothing here; the C allocator has no lock to reset after a `fork`.
+// Sources: [@code-144, src/build_system_unix.jai:199], [@code-6, src/build_system_unix.jai:199], [@code-43, src/build_system_unix.jai:199]
 unsafe_reset :: inline () {}
 
 #scope_file

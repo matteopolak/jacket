@@ -1,10 +1,12 @@
 // A signed 128-bit integer as two 64-bit halves. There is no arithmetic operator on it; `Apollo_Time` is the main user.
+// Sources: [@code-290, main.jai:62], [@code-131, mati.jai:482], [@code-176, examples/50/50.1_guessing_game_linux.jai:76]
 S128 :: struct {
     low: u64;
     high: s64;
 }
 
 // An unsigned 128-bit integer as two 64-bit halves.
+// Sources: [@code-114, chd.jai:57], [@code-33, modules/Raddbg/example.jai:63], [@code-110, modules/raddbg_markup/example.jai:63]
 U128 :: struct {
     low: u64;
     high: u64;
@@ -65,6 +67,7 @@ operator - :: (a: U128, b: U128) -> U128 #no_aoc {
 // high, low := multiply_64bits_with_overflow(0xffffffffffffffff, 2);
 // assert(high == 1 && low == 0xfffffffffffffffe);
 // ```
+// Sources: [@code-248, modules/Rematch/match.jai:856], [@code-420, src/cpu-instrs.jai:147], [@code-84, modules/Rematch/match.jai:915]
 multiply_64bits_with_overflow :: (a: u64, b: u64) -> (high: u64, low: u64) #no_aoc {
     a0 := a & 0xffffffff;
     a1 := a >> 32;
@@ -95,6 +98,7 @@ to_u128 :: (a: $T) -> U128 #modify {
 // x := to_s128(-1);
 // assert(x.high == -1);
 // ```
+// Sources: [@code-33, modules/Raddbg/example.jai:67], [@code-110, modules/raddbg_markup/example.jai:67], [@code-55, example.jai:67]
 to_s128 :: (a: $T) -> S128 #modify {
     return (cast(*Type_Info) T).type == .INTEGER, "to_s128 requires a reflected integer type";
 } {
@@ -157,6 +161,7 @@ unsigned_divide_with_remainder :: (u: U128, v: U128) -> quotient: U128, remainde
 }
 
 // Like `unsigned_divide_with_remainder`, for `S128`. The quotient rounds toward zero.
+// Sources: [@code-111, kernel/time.jai:933]
 signed_divide_with_remainder :: inline (dividend: S128, divisor: S128) -> quotient: S128, remainder: S128, overflow_or_divide_by_zero: bool #no_aoc {
     if dividend.low == 0 && dividend.high == -9223372036854775808 && divisor.low == 0xffffffffffffffff && divisor.high == -1 return S128_ERROR, S128_ERROR, true;
 

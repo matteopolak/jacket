@@ -45,6 +45,7 @@ GetProcAddressFunction :: #type (proc: *u8) -> *void #c_call;
 // procs: GL_Procedures;
 // gl_load(*procs);
 // ```
+// Sources: [@code-393, main.jai:71], [@code-176, examples/33/33.5_gl_sdl.jai:29], [@code-3, examples/window.jai:29]
 gl_load :: (procs: *GL_Procedures, GetProcAddress: GetProcAddressFunction = null) {
     major, minor := binding_query_version(procs);
     if major == 0 return;

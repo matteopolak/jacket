@@ -18,6 +18,7 @@
 // plugin := get_plugin();
 // assert(plugin == get_plugin());
 // ```
+// Sources: [@code-375, .build/.added_strings_w1.jai:28], [@code-424, .build/.added_strings_w1.jai:20], [@code-228, .build/.added_strings_w1.jai:24]
 get_plugin :: () -> *Metaprogram_Plugin {
     plugin.message = Engine.do_error_checking;
     plugin.init = null;
@@ -61,6 +62,7 @@ get_plugin :: () -> *Metaprogram_Plugin {
     // The plugin's `message` callback. For messages of the plugin's own workspace it runs [check_c_porting]
     // with the default settings and, when `CHECK_BINDINGS` is on, [verify_elsewhere_binding] on every
     // procedure header of a `.TYPECHECKED` message.
+    // Sources: [@code-314, build/build.jai:189], [@code-176, examples/30/cpp_library/first.jai:36], [@code-210, build_examples.jai:31]
     do_error_checking :: Engine.do_error_checking;
 }
 

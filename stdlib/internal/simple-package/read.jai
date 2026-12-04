@@ -1,6 +1,7 @@
 // Reads a package from `data`, which must stay valid while `package` is used: entry names and
 // data point into it. Returns false and logs an error, naming `name_for_debugging`, when the
 // data isn't a valid package.
+// Sources: [@code-179, module.jai:82]
 init_from_memory :: (package: *Load_Package, data: [] u8, name_for_debugging := "") -> bool {
     release_metadata(package);
     package.* = .{};
@@ -24,6 +25,7 @@ init_from_memory :: (package: *Load_Package, data: [] u8, name_for_debugging := 
 
 // Reads the whole file into memory and reads a package from it, as [init_from_memory] does. The
 // bytes stay allocated in `package.data`.
+// Sources: [@code-319, src/core/package.jai:24], [@code-207, modules/Simple_Package_Reader/examples/example.jai:36]
 init_from_file :: (package: *Load_Package, filename: string) -> bool {
     bytes, ok := Files.read_entire_file(filename, log_errors = false);
     if !ok return fail(filename, 0, "unable to read package");

@@ -18,6 +18,7 @@ Process_Argument_Quoting :: Types.Process_Argument_Quoting;
 // assert(ok);
 // deinit(*process.output);
 // ```
+// Sources: [@code-144, src/build_system_windows.jai:43], [@code-6, src/build_system_windows.jai:43], [@code-43, src/build_system_windows.jai:43]
 init_named_pipe_pair :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, client_handle: W.HANDLE = W.INVALID_HANDLE_VALUE {
     return Engine.initialize_pipe(pipe, is_input);
 }
@@ -45,6 +46,7 @@ init_named_pipe_pair :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, 
 // finished, result := get_process_result(*process, 5000);
 // assert(finished && result.type == .EXITED && result.exit_code == 0);
 // ```
+// Sources: [@code-82, build.jai:216], [@code-67, src/main.jai:428], [@code-39, src/display/uci.jai:69]
 create_process :: (process: *Process, args: ..string, working_directory := "", capture_and_return_output := false, arg_quoting := Process_Argument_Quoting.QUOTE_IF_NEEDED, kill_process_if_parent_exits := true) -> success: bool {
     return Engine.launch(process, args, working_directory, capture_and_return_output, kill_process_if_parent_exits, arg_quoting != .NEVER_QUOTE);
 }
@@ -60,6 +62,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
 // ok, result := get_process_result(*process, 0);
 // assert(ok && result.type == .UNSTARTED);
 // ```
+// Sources: [@code-74, src/tween_preview/reload.jai:44], [@code-344, src/platform/platform_linux.jai:514], [@code-282, codex_view/src/draw_metrics.jai:562]
 deinit :: (process: *Process) {
     Engine.destroy(process);
 }
@@ -88,6 +91,7 @@ deinit :: (pipe: *Process.Pipe) {
 // ok, written := write_to_process(*process, .[]);
 // assert(ok && written == 0);
 // ```
+// Sources: [@code-82, build.jai:203], [@code-39, src/display/uci.jai:288], [@code-77, examples/video_builder.jai:52]
 write_to_process :: (process: *Process, data: [] u8) -> success: bool, bytes_written: int {
     return Engine.write_input(process, data);
 }
@@ -108,6 +112,7 @@ write_to_process :: (process: *Process, data: [] u8) -> success: bool, bytes_wri
 // ok, out_count, _ := read_from_process(*process, output, errors, 5000);
 // assert(ok && out_count > 0);
 // ```
+// Sources: [@code-82, build.jai:189], [@code-158, examples/service_foundations_test.jai:478], [@code-39, src/display/uci.jai:216]
 read_from_process :: (process: *Process, output_buffer: [] u8, error_buffer: [] u8, timeout_ms := -1) -> success: bool, output_bytes: int, error_bytes: int {
     return Engine.read_pair(process, output_buffer, error_buffer, timeout_ms);
 }
@@ -123,6 +128,7 @@ read_from_process :: (process: *Process, output_buffer: [] u8, error_buffer: [] 
 // ok, result := get_process_result(*process, 5000);
 // assert(ok && result.type == .EXITED);
 // ```
+// Sources: [@code-82, build.jai:226], [@code-122, server/src/lsp.jai:210], [@code-209, build.jai:161]
 kill_process :: (process: *Process) -> bool {
     return Engine.terminate(process);
 }
@@ -138,6 +144,7 @@ kill_process :: (process: *Process) -> bool {
 // ok, result := get_process_result(*process, 5000);
 // assert(ok && result.type == .EXITED && result.exit_code == 2);
 // ```
+// Sources: [@code-67, src/main.jai:433], [@code-77, examples/video_builder.jai:47], [@code-76, video_builder.jai:57]
 get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Process_Result {
     if !process.info.hProcess return true, .{};
 
@@ -162,6 +169,7 @@ get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Pr
 // ok, count := read_pipe(*process.output, buffer);
 // assert(ok && count > 0);
 // ```
+// Sources: [@code-331, cluster.jai:299], [@code-274, src/app.jai:1766], [@code-6, src/build_system_unix.jai:42]
 read_pipe :: (pipe: *Process.Pipe, buffer: [] u8) -> success: bool, bytes_read: int {
     return Engine.read_pipe(pipe, buffer);
 }

@@ -30,6 +30,7 @@
 // particles.x[2] = 9; // a member is an ordinary array
 // assert(particles[2].x == 9);
 // ```
+// Sources: [@code-130, src/modules/my_lru_cache.jai:2]
 Soa :: Impl.Soa;
 // Lets a `Soa` be used in a `for` loop over its `N` elements; `it` is a copy of the element and `it_index` its index.
 //

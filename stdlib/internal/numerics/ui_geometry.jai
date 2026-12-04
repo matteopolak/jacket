@@ -4,6 +4,7 @@ KNUTH_GOLDEN_RATIO_64 :: 11400714819323198485;
 // Mixes `b` into the running hash `a` and returns the result.
 //
 // The mix is order dependent, so `combine_hashes(a, b)` differs from `combine_hashes(b, a)`. Arithmetic wraps on overflow.
+// Sources: [@code-408, ui.jai:304]
 combine_hashes :: (a: u64, b: u64) -> u64 #no_aoc {
     return a * 0x9e3779b97f4a7c15 + b;
 }
@@ -12,6 +13,7 @@ combine_hashes :: (a: u64, b: u64) -> u64 #no_aoc {
 //
 // Hashes the file name, line and column of `loc` together with `identifier`. Pass distinct `identifier` values to tell apart
 // widgets created from the same call site, such as the iterations of a loop.
+// Sources: [@code-207, src/ui/autoedit.jai:132], [@code-408, ui.jai:157]
 get_hash :: (loc: Source_Code_Location, identifier: s64) -> u64 #no_aoc {
     h: u64 = 0;
     for byte: loc.fully_pathed_filename h = combine_hashes(h, cast(u64) byte);
@@ -19,6 +21,7 @@ get_hash :: (loc: Source_Code_Location, identifier: s64) -> u64 #no_aoc {
 }
 
 // Returns the [Rect] with origin `x`, `y` and size `w` by `h`.
+// Sources: [@code-22, examples/keys.jai:145], [@code-319, src/editor/editor_ui.jai:96], [@code-240, source/editor.jai:67]
 get_rect :: (x: float, y: float, w: float, h: float) -> Rect {
     return .{ x, y, w, h };
 }
@@ -41,16 +44,19 @@ expand_y :: (rect: Rect, amount: float) -> Rect {
 }
 
 // Returns `rect` reduced by `amount` pixels on all four sides, the inverse of [expand].
+// Sources: [@code-319, src/editor/editor_ui.jai:180], [@code-111, tools/tracer/tracer.jai:412], [@code-396, src/main.jai:643]
 shrink :: (rect: Rect, amount: float) -> Rect {
     return expand(rect, -amount);
 }
 
 // Returns `rect` reduced by `amount` pixels on its left and right sides.
+// Sources: [@code-315, playground/main.jai:119]
 shrink_x :: (rect: Rect, amount: float) -> Rect {
     return expand_x(rect, -amount);
 }
 
 // Returns `rect` reduced by `amount` pixels on its low-y and high-y sides.
+// Sources: [@code-315, playground/main.jai:119]
 shrink_y :: (rect: Rect, amount: float) -> Rect {
     return expand_y(rect, -amount);
 }
@@ -58,6 +64,7 @@ shrink_y :: (rect: Rect, amount: float) -> Rect {
 // Splits `rect` into a strip of width about `amount` at its left edge and the remainder to the right of it.
 //
 // `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut. The heights are unchanged.
+// Sources: [@code-319, src/editor/editor_ui.jai:183], [@code-111, tools/tracer/tracer.jai:331], [@code-60, ui.jai:229]
 cut_left :: (rect: Rect, amount: float, margin := 0.0) -> (left: Rect, remainder: Rect) {
     return .{ rect.x, rect.y, amount - margin / 2, rect.h }, .{ rect.x + amount + margin / 2, rect.y, rect.w - amount - margin / 2, rect.h };
 }
@@ -65,6 +72,7 @@ cut_left :: (rect: Rect, amount: float, margin := 0.0) -> (left: Rect, remainder
 // Splits `rect` into a strip of width about `amount` at its right edge and the remainder to the left of it.
 //
 // `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut. The heights are unchanged.
+// Sources: [@code-319, src/editor/editor_ui.jai:458], [@code-408, ui.jai:170], [@code-60, ui.jai:228]
 cut_right :: (rect: Rect, amount: float, margin := 0.0) -> (right: Rect, remainder: Rect) {
     return .{ rect.x + rect.w - amount + margin / 2, rect.y, amount - margin / 2, rect.h }, .{ rect.x, rect.y, rect.w - amount - margin / 2, rect.h };
 }
@@ -73,6 +81,7 @@ cut_right :: (rect: Rect, amount: float, margin := 0.0) -> (right: Rect, remaind
 //
 // The y axis points up in GetRect, so the bottom strip is the one with the lowest y. With `LEFT_HANDED` the y axis points down and the
 // strip is the one with the highest y. `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut.
+// Sources: [@code-111, tools/tracer/tracer.jai:315], [@code-60, ui.jai:227], [@code-282, codex_view/src/draw_live_allocations.jai:346]
 cut_bottom :: (rect: Rect, amount: float, margin := 0.0) -> (bottom: Rect, remainder: Rect) {
     #if LEFT_HANDED return cut_high_y(rect, amount, margin);
     else return cut_low_y(rect, amount, margin);
@@ -82,12 +91,14 @@ cut_bottom :: (rect: Rect, amount: float, margin := 0.0) -> (bottom: Rect, remai
 //
 // The y axis points up in GetRect, so the top strip is the one with the highest y. With `LEFT_HANDED` the y axis points down and the
 // strip is the one with the lowest y. `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut.
+// Sources: [@code-111, tools/tracer/tracer.jai:317], [@code-119, habit-tracker.jai:264], [@code-408, ui.jai:355]
 cut_top :: (rect: Rect, amount: float, margin := 0.0) -> (top: Rect, remainder: Rect) {
     #if LEFT_HANDED return cut_low_y(rect, amount, margin);
     else return cut_high_y(rect, amount, margin);
 }
 
 // Returns whether the point `x`, `y` lies inside `r`, edges included.
+// Sources: [@code-319, src/editor/editor_ui.jai:141], [@code-324, src/solution/editor_view.jai:990], [@code-239, src/engine.jai:851]
 is_inside :: (x: float, y: float, r: Rect) -> bool {
     return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 }
@@ -102,6 +113,7 @@ intersect :: (a: Rect, b: Rect) -> Rect {
 }
 
 // Returns the smallest [Rect] that contains both `a` and `b`.
+// Sources: [@code-408, ui.jai:327], [@code-283, main.jai:131]
 bound :: (a: Rect, b: Rect) -> Rect {
     x := min(a.x, b.x);
     y := min(a.y, b.y);
@@ -112,6 +124,7 @@ bound :: (a: Rect, b: Rect) -> Rect {
 //
 // With `snap_coordinates` each corner is first rounded to a whole pixel. The corners start at the (x, y) corner and run in the
 // order that matches the y axis direction: counter-clockwise in GetRect, clockwise with `LEFT_HANDED`.
+// Sources: [@code-22, examples/keys.jai:300], [@code-396, src/main.jai:469], [@code-408, ui.jai:210]
 get_quad :: (using r: Rect, snap_coordinates := false) -> (p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2) {
     x0 := x;
     y0 := y;
@@ -158,6 +171,7 @@ set_scissor :: (r: Rect) {
 // Intersects `_rect` with the current scissor, if one is set, and makes that the scissor, saving the previous one.
 //
 // Every call needs a matching [pop_scissor].
+// Sources: [@code-408, ui.jai:416], [@code-282, codex_view/src/graphs.jai:211]
 push_scissor :: (_rect: Rect) {
     array_add(*scissor_stack, .{ current_scissor, has_scissor });
     r := _rect;
@@ -168,6 +182,7 @@ push_scissor :: (_rect: Rect) {
 // Restores the scissor that was current before the last [push_scissor], or clears it if there was none.
 //
 // Asserts when called without a matching [push_scissor].
+// Sources: [@code-408, ui.jai:443], [@code-282, codex_view/src/graphs.jai:212]
 pop_scissor :: () {
     assert(scissor_stack.count > 0, "unbalanced scissor stack");
     item := scissor_stack[scissor_stack.count - 1];
@@ -209,6 +224,7 @@ whiten :: (color: $T/interface VBase3, t: float) -> T {
 // Returns `color` with `value` added to its x, y and z components.
 //
 // The result is not clamped to the 0 to 1 range. Other components, such as alpha, are unchanged.
+// Sources: [@code-198, src/main.jai:279]
 brighten :: (color: $T/interface VBase3, value: float) -> T {
     r := color;
     r.x += value;
@@ -227,6 +243,7 @@ get_aspect :: (r: Rect) -> float {
 //
 // Use it to carry a layout saved at one window size over to the current one. The current size is the one last given to
 // [ui_per_frame_update] or [switch_window].
+// Sources: [@code-408, ui.jai:357]
 rescale :: (r: Rect, old_w: s32, old_h: s32) -> Rect {
     sx := cast(float) render_width / cast(float) old_w;
     sy := cast(float) render_height / cast(float) old_h;
@@ -234,6 +251,7 @@ rescale :: (r: Rect, old_w: s32, old_h: s32) -> Rect {
 }
 
 // Returns the point `v` scaled by the ratio of the current render target size to `old_w` by `old_h`.
+// Sources: [@code-408, ui.jai:357]
 rescale :: (v: Vector2, old_w: s32, old_h: s32) -> Vector2 {
     return .{ v.x * cast(float) render_width / cast(float) old_w, v.y * cast(float) render_height / cast(float) old_h };
 }
@@ -243,6 +261,7 @@ rescale :: (v: Vector2, old_w: s32, old_h: s32) -> Vector2 {
 // `type` says how to read `roundedness`: a fraction of the height or of the width of `r`, a pixel count as given, or `global_value`
 // (ignoring `roundedness`). The result is at least 0 and at most the smaller side of `r` times `limit`. It is used for corner radii and
 // frame and divider thicknesses.
+// Sources: [@code-408, ui.jai:403]
 get_roundedness_for_rect :: (r: Rect, type: Size_Computation, roundedness: float, global_value: float, limit := 0.5) -> float {
     n := roundedness;
     if type == .RELATIVE_TO_HEIGHT n *= r.h;
@@ -260,6 +279,7 @@ get_roundedness_for_rect :: (r: Rect, type: Size_Computation, roundedness: float
 // low-y side with `LEFT_HANDED`.
 //
 // Needs the `immediate_quad` or `immediate_triangle` callback in [Draw_Procs]; asserts when neither is registered.
+// Sources: [@code-408, ui.jai:112], [@code-282, codex_view/src/recording.jai:32]
 rounded_rectangle :: (r: Rect, shape: Rectangle_Shape, color: Vector4, frame_color: Vector4, frame_thickness_override := FLOAT32_INFINITY) -> (frame_pixels: float, actual_roundedness: float) {
     radius := get_roundedness_for_rect(r, shape.roundedness_type, shape.roundedness, rounding_pixels);
     frame := frame_thickness_override;

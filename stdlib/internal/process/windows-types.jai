@@ -38,6 +38,7 @@ Process_Platform :: struct {
 // ok, result := get_process_result(*process, 0);
 // assert(ok && result.type == .UNSTARTED);
 // ```
+// Sources: [@code-82, build.jai:212], [@code-39, src/display/uci.jai:5], [@code-344, src/platform/platform_linux.jai:512]
 Process :: struct {
     input: Pipe;
     output: Pipe;
@@ -57,6 +58,7 @@ Process :: struct {
 // result, _, _, _ := run_command("cmd.exe", "/c", "exit 3", timeout_ms = 5000);
 // assert(result.type == .EXITED && result.exit_code == 3);
 // ```
+// Sources: [@code-70, first.jai:362], [@code-344, build.jai:523], [@code-71, first.jai:250]
 Process_Result_Type :: enum s32 {
     UNSTARTED :: 0;
     STILL_RUNNING :: 1;
@@ -71,6 +73,7 @@ Process_Result_Type :: enum s32 {
 // result: Process_Result;
 // assert(result.type == .UNSTARTED && result.exit_code == -1);
 // ```
+// Sources: [@code-70, first.jai:361], [@code-140, build.jai:481], [@code-260, src/engine/asset_baker.jai:286]
 Process_Result :: struct {
     type: Process_Result_Type;
     exit_code: s32 = -1;
@@ -90,6 +93,7 @@ Process_Result :: struct {
 // free(out);
 // free(err);
 // ```
+// Sources: [@code-274, src/app.jai:1745], [@code-6, src/main.jai:689], [@code-269, utils/stress.jai:3343]
 Process_Argument_Quoting :: enum {
     QUOTE_IF_NEEDED :: 0;
     NEVER_QUOTE :: 1;

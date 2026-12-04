@@ -21,6 +21,7 @@
 // assert(!init(*watcher, on_change, event_buffer_size = 0));
 // deinit(*watcher); // nothing was set up, so nothing to release
 // ```
+// Sources: [@code-123, watcher.jai:9], [@code-38, modules/Magma/vulkan/engine.jai:97], [@code-386, main.jai:113]
 init :: (watcher: *$T/File_Watcher, callback: T.File_Watcher_Callback, user_data: *T.User_Data = null, events_to_watch: File_Change_Event = .ALL_EVENTS, merge_window_seconds: float = 0.1, watch_recursively := true, verbose := false, event_buffer_size: s32 = DEFAULT_BUFFER_SIZE) -> success: bool {
     if watcher == null || watcher.pool != null {
         B.assert(false, "watcher is null or already initialized");
@@ -70,6 +71,7 @@ init :: (watcher: *$T/File_Watcher, callback: T.File_Watcher_Callback, user_data
 //
 // With `watch_recursively` the sub-folders are watched too. Changes made before the call are not reported. Paths are as the
 // file procedures take them; relative ones are resolved when added. Fails an assertion on a watcher that was not set up.
+// Sources: [@code-123, watcher.jai:16], [@code-38, modules/Magma/vulkan/engine.jai:212], [@code-85, source/watcher.jai:149]
 add_directories :: (using watcher: *$T/File_Watcher, dir_paths: ..string) -> bool {
     state := find_state(watcher.pool);
 
@@ -121,6 +123,7 @@ add_directories :: (using watcher: *$T/File_Watcher, dir_paths: ..string) -> boo
 // loop would rather call it every frame. `needs_wait` is `true` for as long as the watcher watches anything. The `change` handed to
 // the callback is valid only during the call. The callback must not call `process_changes` or `deinit` on the same watcher.
 // Fails an assertion on a watcher that was not set up, moved, or is being polled recursively.
+// Sources: [@code-123, watcher.jai:22], [@code-38, modules/Magma/common/engine.jai:118], [@code-85, source/watcher.jai:37]
 process_changes :: (using watcher: *File_Watcher) -> changed: bool, needs_wait: bool, wait_seconds: float64 {
     state := find_state(watcher.pool);
 
@@ -205,6 +208,7 @@ process_changes :: (using watcher: *File_Watcher) -> changed: bool, needs_wait: 
 // Stops watching and frees everything the watcher holds, including changes that were found but not yet delivered, and
 // leaves `watcher` empty: it can be set up again with `init`, and a second `deinit` does nothing. Call it once for each
 // successful `init`. It is safe on a watcher that was never set up.
+// Sources: [@code-324, src/platform/windows/hotloader.jai:48], [@code-38, modules/Magma/vulkan/engine.jai:104], [@code-439, src/platform/windows/hotloader.jai:48]
 deinit :: (watcher: *$T/File_Watcher) {
     if !watcher return;
 
@@ -215,6 +219,7 @@ deinit :: (watcher: *$T/File_Watcher) {
 // Stops watching and frees everything the watcher holds, like `deinit(*watcher)`, but from a copy: it takes the watcher by value,
 // as `deinit(watcher)` without a `*`, so the caller's own watcher still points at what was freed and must not be used again.
 // Prefer the pointer form.
+// Sources: [@code-324, src/platform/windows/hotloader.jai:48], [@code-38, modules/Magma/vulkan/engine.jai:104], [@code-439, src/platform/windows/hotloader.jai:48]
 deinit :: (using watcher: $T/File_Watcher) {
     if !watcher.pool return;
 

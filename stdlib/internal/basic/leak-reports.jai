@@ -13,6 +13,7 @@
 //     assert(report.sorted_summaries.count == 0);
 // }
 // ```
+// Sources: [@code-118, source/main.jai:196]
 allocations_before_this_call_will_not_be_considered_leaks :: () {
     #if MEMORY_DEBUGGER {
         debug_acquire();
@@ -39,6 +40,7 @@ allocations_before_this_call_will_not_be_considered_leaks :: () {
     //     assert(report.sorted_summaries.count == 0 && report.marked_as_non_leak_allocations > 0);
     // }
     // ```
+    // Sources: [@code-42, code/module.jai:157], [@code-24, src/main.jai:54], [@code-296, source/app.jai:207]
     this_allocation_is_not_a_leak :: (memory: *void) #expand #no_debug {
         mark_debug_allocation(memory, false);
     }
@@ -51,6 +53,7 @@ allocations_before_this_call_will_not_be_considered_leaks :: () {
 
     // Keeps the allocation at `memory` in leak reports but stops the report from following its
     // pointers, so what it points to is judged on its own instead of as its child.
+    // Sources: [@code-178, module.jai:30]
     this_allocation_does_not_propagate_leak_ownership :: (memory: *void) #expand #no_debug {
         mark_debug_allocation(memory, true);
     }
@@ -119,6 +122,7 @@ add_free_this_frame :: (a: *Allocation, size: s64) {
 //     D.free(lost);
 // }
 // ```
+// Sources: [@code-9, main.jai:181], [@code-176, examples/21/21.2_leak_detect.jai:8], [@code-388, asset_file.jai:823]
 make_leak_report :: (options: Leak_Report_Options = .{}, for_visualizer := false) -> Leak_Report {
     #if MEMORY_DEBUGGER {
         debug_acquire();
@@ -136,6 +140,7 @@ RT :: #import "Hash_Table";
 
 #scope_export
 // Frees what [make_leak_report] allocated for `report` and clears it.
+// Sources: [@code-405, jai/modules/jaison/generic.jai:49], [@code-216, code_search.jai:512], [@code-149, module.jai:189]
 deinit :: (report: *Leak_Report) {
     table_pool := ifx report.leak_combiner_table.allocator.proc == RP.pool_allocator_proc then cast(*RP.Pool) report.leak_combiner_table.allocator.data else null;
 
@@ -148,6 +153,7 @@ deinit :: (report: *Leak_Report) {
 
 // Logs each summary of `report` with its trace, then the totals, through `context.logger`. Pass the
 // `options` the report was made with so traces are trimmed the same way.
+// Sources: [@code-9, main.jai:182], [@code-176, examples/21/21.2_leak_detect.jai:11], [@code-388, asset_file.jai:825]
 log_leak_report :: (report: Leak_Report, options: Leak_Report_Options = .{}) {
     count: s64;
     bytes: s64;
@@ -196,6 +202,7 @@ log_leak_report :: (report: Leak_Report, options: Leak_Report_Options = .{}) {
 //     D.report_memory_leaks(); // "Memory leaks: 0 allocations / 0 bytes"
 // }
 // ```
+// Sources: [@code-405, jai/modules/jaison/tests.jai:141], [@code-24, src/tests.jai:27], [@code-337, tests.jai:141]
 report_memory_leaks :: (options: Leak_Report_Options = .{}) {
     report := make_leak_report(options);
     defer deinit(*report);

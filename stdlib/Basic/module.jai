@@ -93,6 +93,7 @@ alloc :: Impl.alloc;
 get_capabilities :: Impl.get_capabilities;
 // The hooks the allocation calls go through when Basic's `MEMORY_DEBUGGER` parameter is on: Basic's
 // own, or the `REPLACEMENT_INTERFACE` passed to Basic.
+// Sources: [@code-308, Common/memory.jai:18], [@code-112, Modules/Common/memory.jai:18]
 Memory_Debugger :: Impl.Memory_Debugger;
 Preamble :: Impl.Preamble;
 Procedure_To_Elide :: Impl.Procedure_To_Elide;

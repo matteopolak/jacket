@@ -23,6 +23,7 @@
 );
 
 // Is the Android API level the module targets by default; the value of the `SDK_LEVEL` module parameter.
+// Sources: [@code-303, extended_freetype/generate.jai:221], [@code-41, VMA/generate.jai:54], [@code-19, modules/Vulkan_Memory_Allocator/generate.jai:54]
 ANDROID_SDK_LEVEL :: SDK_LEVEL;
 
 #load "project-types.jai";
@@ -39,6 +40,7 @@ ANDROID_SDK_LEVEL :: SDK_LEVEL;
 
 // Returns the Android ABI folder name for `cpu_target`: `x86_64` or `arm64-v8a`; any other CPU fails an
 // assertion.
+// Sources: [@code-72, build.jai:341], [@code-238, build.jai:460], [@code-118, build.jai:85]
 get_android_project_jni_architecture_name :: Impl.get_android_project_jni_architecture_name;
 // Returns the 20-byte SHA-1 digest of a string.
 sha1 :: Digests.sha1;

@@ -5,6 +5,7 @@
 // s: Socket = INVALID_SOCKET;
 // assert(s == INVALID_SOCKET);
 // ```
+// Sources: [@code-109, prairie.jai:6], [@code-366, module.jai:10], [@code-336, module.jai:2]
 Socket :: s32;
 INVALID_SOCKET: Socket : -1;
 SOCKET_ERROR :: -1;
@@ -24,6 +25,7 @@ SOCKET_WOULDBLOCK_CONNECT :: cast(P.OS_Error_Code) P.EINPROGRESS;
 // ```jai,skip_on(wasm)
 // assert(socket_init());
 // ```
+// Sources: [@code-109, prairie.jai:72], [@code-366, module.jai:22], [@code-336, test.jai:2]
 socket_init :: inline () -> bool {
     return true;
 }
@@ -51,6 +53,7 @@ socket_init :: inline () -> bool {
 // assert(connect(client, cast(*sockaddr) *closed, length) != 0);
 // assert(get_last_socket_error() != 0);
 // ```
+// Sources: [@code-342, examples/example.jai:94], [@code-109, prairie.jai:102], [@code-336, module.jai:373]
 get_last_socket_error :: inline () -> P.OS_Error_Code {
     return P.errno();
 }
@@ -71,6 +74,7 @@ get_last_socket_error :: inline () -> P.OS_Error_Code {
 // assert(set_blocking(s, false));
 // assert(set_blocking(s, true));
 // ```
+// Sources: [@code-342, examples/example.jai:44], [@code-318, examples/example.jai:44], [@code-331, cluster.jai:169]
 set_blocking :: (s: Socket, blocking: bool) -> bool {
     flags := P.fcntl(s, P.F_GETFL);
     if flags < 0 {
@@ -106,6 +110,7 @@ set_blocking :: (s: Socket, blocking: bool) -> bool {
 // assert(set_keepalive(s, true, 30, 5, 4));
 // assert(set_keepalive(s, false));
 // ```
+// Sources: [@code-366, module.jai:89], [@code-336, module.jai:436], [@code-332, module.jai:851]
 set_keepalive :: (s: Socket, keepalive: bool, idle_seconds_before_keepalive: s32 = 0, keepalive_interval_seconds: s32 = 0, num_keepalive_attempts: s32 = 0) -> bool {
     enabled: s32;
     if keepalive enabled = 1;
@@ -161,6 +166,7 @@ set_keepalive :: (s: Socket, keepalive: bool, idle_seconds_before_keepalive: s32
 //
 // close_and_reset(*s);
 // ```
+// Sources: [@code-109, prairie.jai:81], [@code-366, module.jai:79], [@code-336, module.jai:16]
 close_and_reset :: (s: *Socket, loc := #caller_location) {
     if s.* != INVALID_SOCKET {
         if P.close(s.*) != 0 report_error();
@@ -188,6 +194,7 @@ check_fd_set :: (fd: s32, set: *fd_set) -> bool {
 // assert(FD_ISSET(8, *set) == 0);
 // assert(FD_ISSET(100000, *set) == 0);
 // ```
+// Sources: [@code-347, enet.jai:1322], [@code-110, modules/enet/module.jai:1324], [@code-88, enet/enet.jai:370]
 FD_ISSET :: (fd: s32, set: *fd_set) -> s32 {
     if !check_fd_set(fd, set) return 0;
     bits := cast(*u8) set;
@@ -207,6 +214,7 @@ FD_ISSET :: (fd: s32, set: *fd_set) -> s32 {
 //
 // assert(FD_ISSET(7, *set) == 1 && FD_ISSET(34, *set) == 1);
 // ```
+// Sources: [@code-347, enet.jai:1312], [@code-110, modules/enet/module.jai:1314], [@code-88, enet/enet.jai:368]
 FD_SET :: (fd: s32, set: *fd_set) {
     if fd >= size_of(fd_set) * 8 return;
     assert(check_fd_set(fd, set));
@@ -225,6 +233,7 @@ FD_SET :: (fd: s32, set: *fd_set) {
 //
 // assert(FD_ISSET(7, *set) == 0);
 // ```
+// Sources: [@code-88, enet/enet.jai:369]
 FD_CLR :: (fd: s32, set: *fd_set) {
     if fd >= size_of(fd_set) * 8 return;
     assert(check_fd_set(fd, set));

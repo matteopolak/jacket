@@ -35,6 +35,7 @@ CAPS_VERSION_STRING :: "modules/Flat_Pool";
 // reset(*pool);
 // assert(get(*pool, size_of(int)) == first); // the same memory comes back
 // ```
+// Sources: [@code-108, src/compositor/config.jai:239], [@code-433, main.jai:144], [@code-353, examples/04-memory-allocation.jai:77]
 Flat_Pool :: struct {
     alignment: s32 = 8;
     current_point: *u8;
@@ -53,6 +54,7 @@ Flat_Pool :: struct {
     // defer fini(*pool);
     // assert(get(*pool, 16) != null);
     // ```
+    // Sources: [@code-29, thegame_shared_library.jai:4430], [@code-137, module.jai:154], [@code-435, main.jai:248]
     init :: (using pool: *Flat_Pool, reserve := DEFAULT_VIRTUAL_MEMORY_RESERVE) {
         assert(memory_base == null, "flat pool must be finalized before initialization");
         assert(reserve > 0, "flat-pool reservation must be positive");
@@ -84,6 +86,7 @@ Flat_Pool :: struct {
     // a.* = 3;
     // assert(a.* == 3);
     // ```
+    // Sources: [@code-86, ui.jai:532], [@code-385, module.jai:83], [@code-176, examples/34/34.6_flat_pool.jai:12]
     get :: (using pool: *Flat_Pool, nbytes: s64) -> *void {
         assert(nbytes >= 0 && alignment > 0 && (alignment & (alignment - 1)) == 0, "invalid flat-pool request/alignment");
         if !memory_base init(pool);
@@ -134,6 +137,7 @@ Flat_Pool :: struct {
     // reset(*pool);
     // assert(get(*pool, 32) == first);
     // ```
+    // Sources: [@code-353, examples/04-memory-allocation.jai:90], [@code-168, modules/GLTF/src/gltf_converter.jai:32], [@code-167, src/gltf_converter.jai:32]
     reset :: (using pool: *Flat_Pool, overwrite_memory := false) {
         if !memory_base return;
 
@@ -145,6 +149,7 @@ Flat_Pool :: struct {
     } @ResetsElements
 
     // Gives the pool's whole address range back to the system.
+    // Sources: [@code-433, main.jai:146], [@code-85, source/command_system.jai:274], [@code-86, ui.jai:976]
     fini :: (using pool: *Flat_Pool) {
         if !memory_base return;
 
@@ -175,6 +180,7 @@ Flat_Pool :: struct {
     // numbers := NewArray(4, int);
     // assert(numbers.count == 4);
     // ```
+    // Sources: [@code-108, src/compositor/config.jai:248], [@code-433, main.jai:145], [@code-353, examples/04-memory-allocation.jai:79]
     flat_pool_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
         if mode == .CAPS {
             if old_memory {

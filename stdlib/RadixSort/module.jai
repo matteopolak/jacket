@@ -30,14 +30,17 @@
 // assert(sorter[0] == 1 && sorter[1] == 2 && sorter[2] == 0); // 7, 19, 40
 // free_resources(*sorter);
 // ```
+// Sources: [@code-269, utils/stress.jai:3168]
 RadixSort :: Impl.RadixSort;
 // Marks the ranks as stale, so `rank` and `reorder` refuse to use them until the next `sort`. The tables are kept.
 reset :: Impl.reset;
 // Makes the rank tables hold `new_size` entries, allocating if they must grow, and marks the ranks as stale. `sort` calls this for you; call it first to allocate ahead of time.
 resize :: Impl.resize;
 // Frees the rank tables and clears the ranks. The sorter can be used again afterwards, allocating anew.
+// Sources: [@code-269, utils/stress.jai:3169]
 free_resources :: Impl.free_resources;
 // The index in the sorted input of the `i`-th smallest element. Fails an assert when no sort has produced valid ranks or `i` is out of range.
+// Sources: [@code-269, utils/stress.jai:3174]
 rank :: Impl.rank;
 // Ranks `count` numbers at `input` from smallest to largest, or all of an array view; supports `u32`, `u64` and `float`.
 //
@@ -56,6 +59,7 @@ rank :: Impl.rank;
 // assert(smallest == -1 && largest == 9);
 // free_resources(*sorter);
 // ```
+// Sources: [@code-269, utils/stress.jai:3171]
 sort :: Impl.sort;
 // Rearranges a dynamic array into sorted order, using the ranks of the last `sort` of that array.
 //

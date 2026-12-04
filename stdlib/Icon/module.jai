@@ -11,6 +11,7 @@ get_plugin :: Impl.get_plugin;
 // a message instead when no icon was given, and logs an error if setting it fails.
 //
 // Other messages are ignored.
+// Sources: [@code-425, build.jai:169], [@code-313, build.jai:184]
 message :: Impl.message;
 // Frees the plugin.
 shutdown :: Impl.shutdown;

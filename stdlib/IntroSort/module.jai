@@ -15,6 +15,7 @@ intro_sort :: Impl.intro_sort;
 // It is stable and quadratic in the worst case, but fast for short arrays and for arrays that are nearly
 // sorted. The array can be empty. `intro_sort` already uses it for short ranges. The comparator
 // has the shape described at `quick_sort`.
+// Sources: [@code-248, modules/Rematch/compile.jai:73], [@code-159, d09.jai:65], [@code-84, modules/Rematch/compile.jai:73]
 insertion_sort :: Impl.insertion_sort;
 
 #scope_file

@@ -87,6 +87,7 @@ propagate_expanded :: (c: *Zone_Profiling_Data) {
 //     assert(report.records[0].name == "work");
 // }
 // ```
+// Sources: [@code-45, graph.jai:367]
 create_report :: () -> *Report {
     prior_runtime_guard := Profile_Context.set_active(true);
 
@@ -199,6 +200,7 @@ set_cursor :: (num: s64) {
 }
 
 // Moves the highlighted row by `num` rows. The cursor is clamped when the report is built.
+// Sources: [@code-45, graph.jai:330]
 move_cursor :: (num: s64) {
     if num > 0 && cursor > 0x7fffffffffffffff - num cursor = 0x7fffffffffffffff;
     else if num < 0 && cursor < (-0x7fffffffffffffff - 1) - num cursor = -0x7fffffffffffffff - 1;
@@ -218,6 +220,7 @@ move_frame :: (delta: s64) {
 }
 
 // Opens the call graph of the zone under the cursor.
+// Sources: [@code-45, graph.jai:337]
 select :: () {
     if !profile_report || profile_report.records.count == 0 return;
     index := max(cast(s64) 0, min(cursor, profile_report.records.count - 1));
@@ -226,6 +229,7 @@ select :: () {
 }
 
 // Moves the selection to the parent of the selected zone in the call graph.
+// Sources: [@code-45, graph.jai:335]
 select_parent :: () {
     if !profile_report return;
 

@@ -7,6 +7,7 @@
 // ```jai,ignore
 // low := MeowU64From(hash, 0);
 // ```
+// Sources: [@code-158, service/digest.jai:42], [@code-132, src/shared/base_hash.jai:9], [@code-294, code/string.jai:34]
 MeowU64From :: (value: reg, $INDEX: s64) -> u64 #expand {
     result: u64;
     #assert INDEX >= 0 && INDEX < 2;
@@ -84,6 +85,7 @@ MEOW_SHUFFLE :: (r1: reg, r2: reg, r3: reg, r4: reg, r5: reg, r6: reg) #expand {
 }
 
 // Loads the seed into the eight state registers.
+// Sources: [@code-158, service/digest.jai:48], [@code-132, src/shared/base_hash.jai:19]
 MeowBegin :: (Seed: [128] u8, h0: reg, h1: reg, h2: reg, h3: reg, h4: reg, h5: reg, h6: reg, h7: reg) #expand {
     seed := Seed.data;
 

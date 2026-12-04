@@ -30,6 +30,7 @@ print_procedure_bodies := true;
 // print_string_literal(*builder, "a\"b");
 // assert(builder_to_string(*builder) == "\"a\\\"b\"");
 // ```
+// Sources: [@code-125, run.jai:207]
 print_string_literal :: (builder: *Basic.String_Builder, s: string) {
     Impl.quoted(builder, s);
 }
@@ -45,6 +46,7 @@ print_string_literal :: (builder: *Basic.String_Builder, s: string) {
 // assert(print_expression(*builder, cast(*Compiler.Code_Node) Compiler.make_integer_literal(7)));
 // assert(builder_to_string(*builder) == "7");
 // ```
+// Sources: [@code-176, examples/26/26.11_code_nodes.jai:10], [@code-236, main.jai:38], [@code-90, module.jai:106]
 print_expression :: (builder: *Basic.String_Builder, expression: *C.Code_Node, skip_parens := false) -> printed: bool {
     return Impl.expression(builder, expression, skip_parens, print_procedure_bodies, 0);
 }
@@ -60,6 +62,7 @@ print_expression :: (builder: *Basic.String_Builder, expression: *C.Code_Node, s
 // decl.expression = Compiler.make_integer_literal(42);
 // assert(print_declaration(*decl) == "answer:: 42");
 // ```
+// Sources: [@code-255, tools/generate_module_docs.jai:609], [@code-213, modules/JDLL/module.jai:216]
 print_declaration :: (decl: *C.Code_Declaration) -> string {
     builder: Basic.String_Builder;
 
@@ -80,6 +83,7 @@ print_declaration :: (decl: *C.Code_Declaration) -> string {
 // Writes `decl` to `builder`. Returns false if it cannot be printed.
 //
 // `print_using` includes a `using` prefix, `compound` is the multi-name declaration this one belongs to, and `print_type` includes the type.
+// Sources: [@code-255, tools/generate_module_docs.jai:609], [@code-213, modules/JDLL/module.jai:216]
 print_declaration :: (builder: *Basic.String_Builder, decl: *C.Code_Declaration, print_using := true, compound: *C.Code_Compound_Declaration = null, print_type := true) -> bool {
     return Impl.declaration(builder, decl, print_using, compound, print_type, print_procedure_bodies, 0);
 }

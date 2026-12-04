@@ -7,6 +7,7 @@
 // set_optimization(*options, .DEBUG);
 // assert(options.array_bounds_check == .ON);
 // ```
+// Sources: [@code-70, first.jai:257], [@code-252, template/build.jai:41], [@code-433, first.jai:12]
 set_optimization :: (using build_options: *C.Build_Options, type: C.Optimization_Type, preserve_debug_info := true) {
     debug := type == .DEBUG || type == .VERY_DEBUG;
     if debug {
@@ -48,6 +49,7 @@ set_optimization :: (using build_options: *C.Build_Options, type: C.Optimization
 }
 
 // Copies the options that a workspace passes on to the workspaces it creates (`Build_Options.Commonly_Propagated`) from `a` to `b`.
+// Sources: [@code-252, template/build.jai:35], [@code-344, build.jai:98], [@code-71, first.jai:184]
 copy_commonly_propagated_fields :: (a: C.Build_Options, b: *C.Build_Options) {
     b.Commonly_Propagated = a.Commonly_Propagated;
 }
@@ -58,6 +60,7 @@ copy_commonly_propagated_fields :: (a: C.Build_Options, b: *C.Build_Options) {
 // literal := make_integer_literal(42);
 // assert(literal._s64 == 42 && literal.kind == .LITERAL);
 // ```
+// Sources: [@code-155, otherModules/Dynamic_Callback/dynamic_procedure_call.jai:372], [@code-383, tagged_union.jai:244], [@code-384, dynamic_procedure_call.jai:358]
 make_integer_literal :: (v: s64) -> *C.Code_Literal {
     result := Basic.New(C.Code_Literal);
     result.kind = .LITERAL;
@@ -75,6 +78,7 @@ make_integer_literal :: (v: s64) -> *C.Code_Literal {
 // literal := make_string_literal("hi");
 // assert(literal._string == "hi");
 // ```
+// Sources: [@code-155, otherModules/Dynamic_Callback/utils.jai:268], [@code-401, build.jai:490], [@code-12, meta/module.jai:206]
 make_string_literal :: (s: string) -> *C.Code_Literal {
     result := Basic.New(C.Code_Literal);
     result.kind = .LITERAL;
@@ -85,12 +89,14 @@ make_string_literal :: (s: string) -> *C.Code_Literal {
 }
 
 // Returns the file, line and column where `c` was written, as a `Source_Code_Location`.
+// Sources: [@code-93, module.jai:291], [@code-154, compile_time.jai:581], [@code-38, modules/Sill/plugin.jai:215]
 make_location :: (c: *C.Code_Node) -> Source_Code_Location {
     if !c return .{};
     return .{ get_filename(c), c.l0, c.c0 };
 }
 
 // Returns the full path of the file `node` was loaded from, or an empty string.
+// Sources: [@code-302, tests/tests.jai:81], [@code-339, run.jai:114], [@code-400, testing.jai:203]
 get_filename :: (node: *C.Code_Node) -> string {
     if !node || !node.enclosing_load return "";
     return node.enclosing_load.fully_pathed_filename;
@@ -102,6 +108,7 @@ get_filename :: (node: *C.Code_Node) -> string {
 // name, folder := get_basename_and_path("src/lib/parser.jai");
 // assert(name == "parser" && folder == "src/lib/");
 // ```
+// Sources: [@code-38, modules/Chamber/file-formats/spirv.jai:374], [@code-275, build.jai:123], [@code-15, build.jai:291]
 get_basename_and_path :: (input_name: string) -> (basename: string, path: string) {
     split: s64 = -1;
     for c, i: input_name if c == #char "/" || c == #char "\\" split = i;
@@ -121,6 +128,7 @@ get_basename_and_path :: (input_name: string) -> (basename: string, path: string
 }
 
 // True if the struct `info` is, or starts with a `#as using` member that is, a struct called `base_name`.
+// Sources: [@code-176, examples/16/16.5_is_subclass_of.jai:33], [@code-162, src/ECS.jai:4], [@code-170, build.jai:300]
 is_subclass_of :: (info: *Type_Info, base_name: string, first_call := true) -> bool {
     Basic.assert(first_call, "is_subclass_of(first_call=false) requires a behavioral contract");
     return has_base_type(info, base_name);
@@ -131,6 +139,7 @@ is_subclass_of :: (info: *Type_Info, base_name: string, first_call := true) -> b
 // ```jai
 // assert(operator_to_string(.IS_EQUAL) == "==");
 // ```
+// Sources: [@code-155, print_precedences.jai:64], [@code-384, procedure_info.jai:338], [@code-362, compiler/codegen.jai:832]
 operator_to_string :: (op: C.Operator_Type) -> string {
     return operator_text(cast(s32) op);
 }

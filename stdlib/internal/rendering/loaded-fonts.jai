@@ -1,4 +1,5 @@
 // Starts FreeType and optionally sets the size of the glyph atlas pages (at least 64 by 64). Fonts start it on first use.
+// Sources: [@code-319, src/main.jai:90], [@code-130, src/stuff.jai:272]
 init_fonts :: (_page_size_x: s32 = -1, _page_size_y: s32 = -1) {
     if _page_size_x >= 0 || _page_size_y >= 0 {
         assert(_page_size_x >= 64 && _page_size_y >= 64);

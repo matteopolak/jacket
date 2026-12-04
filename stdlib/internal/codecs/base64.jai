@@ -1,6 +1,7 @@
 // The 64 symbols of the standard alphabet in value order: `A-Z`, `a-z`, `0-9`, `+`, `/`.
 BASE64_ENCODER_TABLE :: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 // The 64 symbols of the URL-safe alphabet: the standard one with `-` and `_` in place of `+` and `/`.
+// Sources: [@code-72, src/discord/remote_auth.jai:178]
 BASE64URL_ENCODER_TABLE :: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 // Maps each byte to what `base64_decode` does with it, for the standard alphabet.
 //
@@ -39,6 +40,7 @@ BASE64URL_DECODER_TABLE :: #run decoder_table(BASE64URL_ENCODER_TABLE);
 // defer free(bare);
 // assert(bare == "TWE");
 // ```
+// Sources: [@code-158, examples/differential_test.jai:268], [@code-207, src/trile.jai:322], [@code-1, modules/ICE.jai:328]
 base64_encode :: (input: string, table: string = BASE64_ENCODER_TABLE, pad := true) -> string {
     assert(table.count == 64);
     result := alloc_string(((input.count + 2) / 3) * 4);
@@ -108,6 +110,7 @@ base64_encode :: (input: string, table: string = BASE64_ENCODER_TABLE, pad := tr
 // defer free(lone);
 // assert(!lone_ok);
 // ```
+// Sources: [@code-31, module.jai:646], [@code-64, modules/HTTP_Server/middleware.jai:227], [@code-158, examples/differential_runner.jai:1506]
 base64_decode :: (input: string, table: [256] u8 = BASE64_DECODER_TABLE) -> string, success: bool {
     result := alloc_string((input.count / 4) * 3 + 3);
     count: s64;
@@ -161,6 +164,7 @@ base64_decode :: (input: string, table: [256] u8 = BASE64_DECODER_TABLE) -> stri
 // defer free(encoded);
 // assert(encoded == "-_8");
 // ```
+// Sources: [@code-206, src/main.jai:496], [@code-269, utils/stress.jai:3033]
 base64url_encode :: (input: string) -> string {
     return base64_encode(input, BASE64URL_ENCODER_TABLE, false);
 }
@@ -174,6 +178,7 @@ base64url_encode :: (input: string) -> string {
 // defer free(decoded);
 // assert(ok && decoded == "\xfb\xff");
 // ```
+// Sources: [@code-245, tests/support/models_testing/testing.jai:122], [@code-269, utils/stress.jai:3034]
 base64url_decode :: (input: string) -> string, success: bool {
     return base64_decode(input, BASE64URL_DECODER_TABLE);
 }

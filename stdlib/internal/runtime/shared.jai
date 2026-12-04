@@ -7,6 +7,7 @@ __element_duplicate :: (start: *u8, num_elements: s64, size: s64) #c_call #no_ao
 }
 
 // Returns the number of bytes before the first zero byte at `str`, or 0 for null.
+// Sources: [@code-335, module.jai:172], [@code-220, module.jai:93], [@code-176, examples/19/19.5_cstrings.jai:10]
 c_style_strlen :: (str: *u8) -> s64 #no_context {
     if !str return 0;
     count: s64 = 0;
@@ -16,11 +17,13 @@ c_style_strlen :: (str: *u8) -> s64 #no_context {
 
 // Returns a string viewing the zero-terminated bytes at `c_string`, without copying. Null gives an
 // empty string.
+// Sources: [@code-45, sdl3.jai:355], [@code-13, src/lib_builder.jai:279]
 to_string :: (c_string: *u8) -> string #no_context {
     return .{ c_style_strlen(c_string), c_string };
 }
 
 // Writes `n` in `base`, clamped to 2..16, with lowercase digits and no prefix.
+// Sources: [@code-176, examples/05/5.8_write.jai:5]
 write_nonnegative_number :: (n: u64, base := 10, to_standard_error := false) #no_context #no_abc #no_aoc {
     radix := base;
     if radix < 2 radix = 2;
@@ -43,6 +46,7 @@ write_nonnegative_number :: (n: u64, base := 10, to_standard_error := false) #no
 }
 
 // Writes `n` in `base`, clamped to 2..16, with a leading `-` when negative.
+// Sources: [@code-176, examples/05/5.8_write.jai:4]
 write_number :: (n: s64, base := 10, to_standard_error := false) #no_context #no_abc #no_aoc {
     if n < 0 {
         write_string("-", to_standard_error);
@@ -52,6 +56,7 @@ write_number :: (n: s64, base := 10, to_standard_error := false) #no_context #no
 
 // The default `context.logger`: writes the message through `write_string`, as error output when it has
 // `.ERROR`, adding a newline if it lacks one.
+// Sources: [@code-353, tests/test.jai:1276]
 runtime_support_default_logger :: (message: string, data: *void, info: Log_Info) {
     to_error := (info.common_flags & .ERROR) != 0;
 

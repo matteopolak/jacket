@@ -27,6 +27,7 @@ Prof_init_highlevel :: () {
 }
 
 // Folds `new_value` into a smoothed value, one factor per smoothing speed.
+// Sources: [@code-45, graph.jai:294]
 update :: (using s: *History_Scalar, new_value: float64, k_array: [] float64) {
     assert(s != null && k_array.count == NUM_SMOOTHING_SLOTS);
 
@@ -131,6 +132,7 @@ propagate_stack :: (c: *Zone_Profiling_Data) {
 //     assert(create_report().records.count == 1);
 // }
 // ```
+// Sources: [@code-45, graph.jai:294]
 update :: (record_data: bool) {
     prior_runtime_guard := Profile_Context.set_active(true);
 

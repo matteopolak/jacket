@@ -8,6 +8,7 @@
 // `timeout_milliseconds` limits the whole send, connecting and the transfer included, and `mail_send` fails when it runs out;
 // 0 (the default) sets no limit. There is no option for a connection that starts as TLS (the `smtps` port 465 style): only
 // STARTTLS is offered, which is what ports 25 and 587 use.
+// Sources: [@code-176, examples/34/34.7_mailing.jai:27], [@code-215, examples/34/34.7_mailing.jai:27], [@code-269, test/examples/modules/mail_module_import_value.jai:6]
 Mail_Server :: struct {
     host: string;
     port: int;
@@ -26,6 +27,7 @@ Mail_Server :: struct {
 // being named in its headers. `body` is sent as UTF-8 text, or as HTML when `html` is set. Each entry of `attachments`
 // is the path of a file that is read when the message is sent and added as a base64 attachment. Headers (`from`,
 // `reply_to`, `subject`, the recipients) may not contain NUL, CR or LF. The strings are borrowed and never freed.
+// Sources: [@code-176, examples/34/34.7_mailing.jai:35], [@code-215, examples/34/34.7_mailing.jai:35], [@code-269, test/examples/modules/mail_module_import_value.jai:13]
 Mail_Message :: struct {
     from: string;
     reply_to: string;
@@ -64,6 +66,7 @@ Mail_Message :: struct {
 //
 // if !mail_send(smtp, message) print("could not send the report\n");
 // ```
+// Sources: [@code-176, examples/34/34.7_mailing.jai:46], [@code-215, examples/34/34.7_mailing.jai:46], [@code-269, test/examples/modules/mail_module_import_value.jai:20]
 mail_send :: (smtp: Mail_Server, msg: Mail_Message) -> bool {
     mark := get_temporary_storage_mark();
 

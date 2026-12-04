@@ -7,6 +7,7 @@
 // them. `source_files` lists the headers. Options without source files produce output with no declarations,
 // which is not an error. [normalize_options] fills in the defaults that depend on the target, such as the
 // system include directories.
+// Sources: [@code-140, build.jai:342], [@code-303, assimp/generate.jai:31], [@code-237, first.jai:26]
 Generate_Bindings_Options :: struct #type_info_none {
     os := TARGET_OS;
     cpu := CPU;
@@ -76,6 +77,7 @@ Generate_Bindings_Options :: struct #type_info_none {
 //
 // `filename` is the path or name that [os_load_library] searches for. `identifier` is the name of the
 // `#library` constant in the output; when empty it is derived from the file name.
+// Sources: [@code-140, build.jai:359], [@code-170, modules/Mini_Audio/generate.jai:45], [@code-166, generate.jai:21]
 Library :: struct {
     filename: string;
     identifier: string;
@@ -86,6 +88,7 @@ Library :: struct {
 // `handle` is set for a shared library and is null for a static one, whose `symbol_names` were read from the
 // file instead. Symbols of a shared library are looked up through its handle. `full_path` is the path without
 // suffix, or the bare name for a system library.
+// Sources: [@code-234, generate.jai:9]
 Library_Info :: struct {
     identifier: string; // Name of the `#library` constant in the output.
     full_path: string;

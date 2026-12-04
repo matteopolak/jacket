@@ -2,6 +2,7 @@
 //
 // Which fields are read depends on `mode`; the signing fields apply to the command-line and handmade modes, and
 // Gradle signs with its own configuration.
+// Sources: [@code-72, build.jai:328], [@code-238, build.jai:531]
 Android_Build_Options :: struct {
     // Selects the backend used by [android_generate_apk].
     mode: enum {

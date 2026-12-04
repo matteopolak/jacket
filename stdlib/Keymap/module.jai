@@ -39,6 +39,7 @@ Single_Key_Mapping :: struct {
 }
 
 // A list of bindings and the procedures they can call.
+// Sources: [@code-92, input.jai:15]
 Keymap :: struct {
     // A registered procedure: `press_proc` runs on press, `toggle_proc` on press and release.
     Proc_Info :: struct {
@@ -59,6 +60,7 @@ Keymap :: struct {
 }
 
 // The keymaps of a program. `default_keymap` receives binding lines that come before any `[section]`.
+// Sources: [@code-92, input.jai:10]
 Keymap_Set :: struct {
     keymaps: Bucket_Array(Keymap, 8, true);
     default_keymap: *Keymap;

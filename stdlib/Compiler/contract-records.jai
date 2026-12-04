@@ -8,6 +8,7 @@
 // Messages
 
 // What the compiler tells a metaprogram. `kind` says which of the `Message_*` records below it is.
+// Sources: [@code-70, first.jai:293], [@code-252, template/build.jai:53], [@code-140, build.jai:465]
 Message :: struct {
     kind: Kind;
     workspace: Workspace;
@@ -27,6 +28,7 @@ Message :: struct {
 }
 
 // A source file was loaded.
+// Sources: [@code-168, build.jai:220], [@code-176, examples/30/30.5_compiler_intercept.jai:32], [@code-169, build.jai:213]
 Message_File :: struct {
     using #as base: Message;
     fully_pathed_filename: string;
@@ -37,6 +39,7 @@ Message_File :: struct {
 }
 
 // A module was imported.
+// Sources: [@code-176, examples/30/30.5_compiler_intercept.jai:36], [@code-122, server/src/modules/AST_Database.jai:224], [@code-12, meta/module.jai:96]
 Message_Import :: struct {
     using #as base: Message;
     module_name: string;
@@ -53,6 +56,7 @@ Message_Import :: struct {
 }
 
 // An `#import` named a module the compiler could not find. Answer it with `provide_import`.
+// Sources: [@code-121, client/modules/JAMM/plugin.jai:182], [@code-408, build.jai:50], [@code-288, build.jai:53]
 Message_Failed_Import :: struct {
     using #as base: Message;
     module_name: string;
@@ -68,6 +72,7 @@ Message_Failed_Import :: struct {
 }
 
 // The build reached a stage.
+// Sources: [@code-140, build.jai:468], [@code-302, tests/tests.jai:87], [@code-344, build.jai:125]
 Message_Phase :: struct {
     using #as base: Message;
     phase: Phase;
@@ -96,6 +101,7 @@ Message_Phase :: struct {
 }
 
 // Part of a program was type checked. Each list holds the new items of that kind; `all` holds every one of them.
+// Sources: [@code-302, tests/tests.jai:74], [@code-168, build.jai:237], [@code-339, run.jai:108]
 Message_Typechecked :: struct {
     using #as base: Message;
     declarations: [] Typechecked(Code_Declaration);
@@ -107,18 +113,21 @@ Message_Typechecked :: struct {
 }
 
 // A type checked item and the nodes inside it.
+// Sources: [@code-302, tests/tests.jai:77], [@code-168, build.jai:239], [@code-339, run.jai:110]
 Typechecked :: struct(T: Type) {
     expression: *T;
     subexpressions: [] *Code_Node;
 }
 
 // The compiler's own text of a debug dump, sent when a `DEBUG_DUMP` message is requested.
+// Sources: [@code-176, examples/30/30.5_compiler_intercept.jai:68], [@code-12, meta/module.jai:100], [@code-215, examples/30/30.5_compiler_intercept.jai:68]
 Message_Debug_Dump :: struct {
     using #as base: Message;
     dump_text: string;
 }
 
 // The last message of a workspace.
+// Sources: [@code-70, first.jai:295], [@code-252, template/build.jai:54], [@code-432, build.jai:18]
 Message_Complete :: struct {
     using #as base: Message;
     error_code: enum u8 {
@@ -190,6 +199,7 @@ Bytecode_Report :: struct {
 // Workspace settings
 
 // Whether a workspace counts as failed; see `compiler_set_workspace_status`.
+// Sources: [@code-344, build.jai:374], [@code-71, first.jai:122], [@code-237, first.jai:32]
 Workspace_Status :: enum u32 {
     OK :: 0;
     FAILED :: 1;
@@ -197,6 +207,7 @@ Workspace_Status :: enum u32 {
 
 // How `compiler_report` treats a problem. `ERROR` stops the code that reported it, `ERROR_CONTINUABLE` lets it go on while
 // the build still fails, `WARNING` and `INFO` only print.
+// Sources: [@code-82, build.jai:206], [@code-233, module.jai:737], [@code-12, meta/module.jai:161]
 Report :: enum u32 {
     ERROR :: 0;
     ERROR_CONTINUABLE :: 1;
@@ -222,6 +233,7 @@ Get_Root_Type_Status :: enum u32 {
 }
 
 // What to leave out of the `TYPECHECKED` messages, and which reports to send. Pass it to `compiler_begin_intercept`.
+// Sources: [@code-168, build.jai:154], [@code-371, build.jai:55], [@code-169, build.jai:111]
 Intercept_Flags :: enum_flags u32 {
     // Keep only declarations, headers, bodies and structs that have a note.
     SKIP_EXPRESSIONS_WITHOUT_NOTES :: 0x1;
@@ -236,6 +248,7 @@ Intercept_Flags :: enum_flags u32 {
 }
 
 // What `compiler_set_type_info_flags` changes about a struct's `Type_Info`.
+// Sources: [@code-12, meta/module.jai:163]
 Type_Info_Flags :: enum_flags u32 {
     // Leave the members out.
     NO_TYPE_INFO :: 0x1;
@@ -244,6 +257,7 @@ Type_Info_Flags :: enum_flags u32 {
 }
 
 // The compiler's version, as `compiler_get_version_info` reports it.
+// Sources: [@code-128, build.jai:1], [@code-314, build/build.jai:309], [@code-12, meta/module.jai:162]
 Version_Info :: struct {
     major: s32;
     minor: s32;
@@ -251,6 +265,7 @@ Version_Info :: struct {
 }
 
 // A preset of settings for `set_optimization`.
+// Sources: [@code-70, first.jai:257], [@code-252, template/build.jai:41], [@code-433, first.jai:12]
 Optimization_Type :: enum u32 {
     DEBUG :: 0;
     VERY_DEBUG :: 1;
@@ -263,9 +278,11 @@ Optimization_Type :: enum u32 {
 // Data segments
 
 // A named piece of the program's data that a metaprogram asked for with `add_data_segment`. Only the compiler looks inside.
+// Sources: [@code-33, modules/Raddbg/module.jai:184], [@code-110, modules/raddbg_markup/module.jai:184], [@code-55, module.jai:183]
 Data_Segment :: struct {}
 
 // Where `add_global_data` puts bytes.
+// Sources: [@code-322, compiler/add_data_segment.jai:77], [@code-176, examples/30/30.15_global_data.jai:13], [@code-66, multi.jai:30]
 Data_Segment_Index :: enum u16 {
     // Read-write data.
     WRITABLE :: 0;
@@ -318,6 +335,7 @@ Runtime_Info :: struct {
 //
 // The settings under `Commonly_Propagated` are the ones `copy_commonly_propagated_fields` copies from one options value to
 // another.
+// Sources: [@code-70, first.jai:14], [@code-341, first.jai:5], [@code-252, template/build.jai:24]
 Build_Options :: struct {
     output_type: Output_Type = .EXECUTABLE;
     output_executable_name: string;
@@ -432,6 +450,7 @@ Output_Type :: enum u32 {
 }
 
 // Settings of the LLVM backend, found at `Build_Options.llvm_options`.
+// Sources: [@code-176, examples/30/30.10_generate_llvm_bitcode.jai:14], [@code-126, first.jai:31], [@code-387, first.jai:20]
 LLVM_Options :: struct {
     bitcode_optimization_setting: Llvm_Bitcode_Optimization_Setting = .O0;
     machine_code_optimization_setting: Llvm_Machine_Code_Optimization_Setting = .NONE;
@@ -482,6 +501,7 @@ X64_Options :: struct {
 }
 
 // The options `set_build_options_dc` can change while a build runs.
+// Sources: [@code-70, first.jai:39], [@code-341, first.jai:26], [@code-252, template/build.jai:22]
 Build_Options_During_Compile :: struct {
     write_added_strings: bool;
     append_executable_filename_extension: bool;
@@ -498,6 +518,7 @@ Build_Options_During_Compile :: struct {
 
 // A piece of a metaprogram that watches a build. The default metaprogram creates the plugins named by `+Name` arguments,
 // calls their hooks and passes them every message. A plugin type starts with `using base: Metaprogram_Plugin`.
+// Sources: [@code-168, build.jai:145], [@code-371, build.jai:43], [@code-169, build.jai:103]
 Metaprogram_Plugin :: struct {
     // The workspace the plugin watches.
     workspace: Workspace;
@@ -522,6 +543,7 @@ Metaprogram_Plugin :: struct {
 
 // The operator of a `Code_Unary_Operator` or `Code_Binary_Operator`. A one-character operator is its character code
 // (`cast(s32) #char "+"`); the longer ones are named here.
+// Sources: [@code-213, src/ui/persist_controls.jai:252], [@code-209, ir_pipeline/ir_lowering.jai:1176], [@code-12, meta/module.jai:157]
 Operator_Type :: enum u32 {
     IS_EQUAL :: 131;
     IS_NOT_EQUAL :: 132;
@@ -553,6 +575,7 @@ Operator_Type :: enum u32 {
 }
 
 // The first part of every syntax node. Cast a `*Code_Node` to the struct that `kind` names.
+// Sources: [@code-18, ApilaSpirv.jai:1232], [@code-302, tests/tests.jai:82], [@code-339, run.jai:115]
 Code_Node :: struct {
     kind: Kind;
     // The file the node was read from.
@@ -638,6 +661,7 @@ Code_Node :: struct {
 }
 
 // A name. A polymorphic variable (`$T`) is an identifier with `DEFINES_POLYMORPH_VARIABLE`.
+// Sources: [@code-414, system.jai:199], [@code-93, module.jai:295], [@code-190, module.jai:55]
 Code_Ident :: struct {
     using #as base: Code_Node;
     name: string;
@@ -658,12 +682,14 @@ Code_Ident :: struct {
 }
 
 // `context`.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:142], [@code-156, module.jai:28], [@code-12, meta/module.jai:142]
 Code_Context :: struct {
     using #as base: Code_Node;
 }
 
 // A number, string, boolean, array, struct or pointer written in the code. A number is in `_s64`, `_u64` or `_float64`
 // (the same eight bytes); `value_flags` says which.
+// Sources: [@code-176, examples/26/26.36_changing_ast.jai:19], [@code-213, src/ui/persist_controls.jai:281], [@code-209, ir_pipeline/ir_lowering.jai:1369]
 Code_Literal :: struct {
     using #as base: Code_Node;
     value_type: Value_Type;
@@ -707,6 +733,7 @@ Code_Literal :: struct {
 }
 
 // The members of `.[...]`.
+// Sources: [@code-158, parser.jai:493], [@code-209, ir_pipeline/ir_lowering.jai:270], [@code-12, meta/module.jai:129]
 Code_Array_Literal_Info :: struct {
     element_type: *Code_Node;
     array_members: [] *Code_Node;
@@ -720,6 +747,7 @@ Code_Array_Literal_Info :: struct {
 }
 
 // The members of `.{...}`. A member written `name = value` is a binary `=` operator.
+// Sources: [@code-155, otherModules/Dynamic_Callback/utils.jai:304], [@code-158, examples/code_field_inventory.jai:10], [@code-12, meta/module.jai:128]
 Code_Struct_Literal_Info :: struct {
     type_expression: *Code_Node;
     arguments: [] *Code_Node;
@@ -745,6 +773,7 @@ Code_Unary_Operator :: struct {
 
 // A binary operator, an assignment, a member access (`.`) or an index (`ARRAY_SUBSCRIPT`). In `.name` with no value on the
 // left, `left` is null.
+// Sources: [@code-38, modules/Sill/plugin.jai:133], [@code-203, modules/jaidown/scanner/try.jai:100], [@code-12, meta/module.jai:139]
 Code_Binary_Operator :: struct {
     using #as base: Code_Node;
     operator_type: Operator_Type;
@@ -753,6 +782,7 @@ Code_Binary_Operator :: struct {
 }
 
 // One argument of a call or a return, with its name when it was written `name = value`.
+// Sources: [@code-176, examples/26/26.23_get_variable_name.jai:8], [@code-53, build.jai:21], [@code-52, build.jai:21]
 Code_Argument :: struct {
     using #as base: Code_Node;
     expression: *Code_Node;
@@ -786,6 +816,7 @@ Code_Cast :: struct {
 }
 
 // Statements between braces. `members` are the declarations among them.
+// Sources: [@code-190, module.jai:35], [@code-182, module.jai:177], [@code-122, server/src/modules/Ast_Visitor.jai:80]
 Code_Block :: struct {
     using #as base: Code_Node;
     block_type: Block_Type;
@@ -806,6 +837,7 @@ Code_Block :: struct {
 }
 
 // An `if`, an `ifx`, a `#if` or a `switch` (an `if` with `IS_SWITCH_STATEMENT` whose `then_block` holds `Code_Case`s).
+// Sources: [@code-190, module.jai:96], [@code-122, server/src/modules/Ast_Visitor.jai:150], [@code-156, module.jai:32]
 Code_If :: struct {
     using #as base: Code_Node;
     condition: *Code_Node;
@@ -830,6 +862,7 @@ Code_If :: struct {
 }
 
 // A `case` of a switch; `condition` is null for the default case.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:160], [@code-156, module.jai:36], [@code-12, meta/module.jai:137]
 Code_Case :: struct {
     using #as base: Code_Node;
     condition: *Code_Node;
@@ -844,6 +877,7 @@ Code_While :: struct {
 }
 
 // A `for` loop. `iteration_expression_right` is the end of a range (`a..b`).
+// Sources: [@code-190, module.jai:103], [@code-122, server/src/modules/Ast_Visitor.jai:174], [@code-156, module.jai:42]
 Code_For :: struct {
     using #as base: Code_Node;
     iteration_expression: *Code_Node;
@@ -864,6 +898,7 @@ Code_For :: struct {
 }
 
 // `break`, `continue` or `remove`, with the loop it names.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:156], [@code-156, module.jai:34], [@code-12, meta/module.jai:147]
 Code_Loop_Control :: struct {
     using #as base: Code_Node;
     control_type: Control_Type;
@@ -894,6 +929,7 @@ Code_Defer :: struct {
 }
 
 // `using` of an expression, or the `using` of a parameter. A filter is `only(...)`, `except(...)` or `map(...)`.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:340], [@code-156, module.jai:122], [@code-12, meta/module.jai:124]
 Code_Using :: struct {
     using #as base: Code_Node;
     expression: *Code_Node;
@@ -923,6 +959,7 @@ Code_Push_Context :: struct {
 }
 
 // A name declaration or an `a: T = value` declaration, as a variable, a constant or a parameter.
+// Sources: [@code-18, ApilaSpirv.jai:810], [@code-414, system.jai:206], [@code-291, module.jai:94]
 Code_Declaration :: struct {
     using #as base: Code_Node;
     name: string;
@@ -945,6 +982,7 @@ Code_Declaration :: struct {
 }
 
 // `a, b := f()`. The names are in `comma_separated_assignment`; the type, value and flags are in `declaration_properties`.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:329], [@code-156, module.jai:118], [@code-12, meta/module.jai:109]
 Code_Compound_Declaration :: struct {
     using #as base: Code_Node;
     comma_separated_assignment: *Code_Comma_Separated_Arguments;
@@ -976,6 +1014,7 @@ Code_Note :: struct {
 }
 
 // A type written in the code: `*T`, `[N] T`, `[] T`, `[..] T`, `#type ...`, a procedure type or a name.
+// Sources: [@code-38, modules/Sill/plugin.jai:119], [@code-203, modules/jaidown/scanner/try.jai:104], [@code-12, meta/module.jai:113]
 Code_Type_Instantiation :: struct {
     using #as base: Code_Node;
     // The type, when it could be worked out.
@@ -1000,6 +1039,7 @@ Code_Type_Instantiation :: struct {
 }
 
 // A procedure's signature. `body_or_null` is null for a declaration without a body.
+// Sources: [@code-18, ApilaSpirv.jai:806], [@code-302, tests/tests.jai:83], [@code-168, build.jai:27]
 Code_Procedure_Header :: struct {
     using #as base: Code_Node;
     name: string;
@@ -1110,6 +1150,7 @@ Code_Directive_Bytes :: struct {
 }
 
 // `#location`, `#location(x)`, `#caller_location` or `#caller_code`.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:315], [@code-156, module.jai:109], [@code-12, meta/module.jai:119]
 Code_Directive_Location :: struct {
     using #as base: Code_Node;
     expression: *Code_Node;
@@ -1161,6 +1202,7 @@ Code_Directive_Load :: struct {
 
 // `#import`. The parameters in the first parentheses are `module_parameters_call`, those after `#program` are
 // `program_parameters_call`.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:255], [@code-156, module.jai:71], [@code-12, meta/module.jai:141]
 Code_Directive_Import :: struct {
     using #as base: Code_Node;
     name: string;
@@ -1176,6 +1218,7 @@ Code_Directive_Module_Parameters :: struct {
 }
 
 // Inline assembly. The compiler keeps its parts as attributes (`Syntax_Key`), not as members.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:280], [@code-156, module.jai:86], [@code-12, meta/module.jai:126]
 Code_Asm :: struct {
     using #as base: Code_Node;
 }
@@ -1183,6 +1226,7 @@ Code_Asm :: struct {
 // Nodes the compiler does not produce yet. They are kept so that code written for them can cast and read them.
 
 // A directive such as `#foo x` that the compiler does not know. Its name and argument are attributes.
+// Sources: [@code-122, server/src/modules/Ast_Visitor.jai:345], [@code-156, module.jai:124], [@code-12, meta/module.jai:155]
 Code_Placeholder :: struct {
     using #as base: Code_Node;
 }

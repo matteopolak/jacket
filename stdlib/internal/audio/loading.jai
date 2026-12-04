@@ -7,6 +7,7 @@
 // sound := load_audio_file("music.ogg");
 // if !sound.loaded return;
 // ```
+// Sources: [@code-113, source/main.jai:118], [@code-26, audio.jai:24], [@code-41, Sound_Player_bs842/examples/audio_without_window.jai:9]
 load_audio_file :: (filename: string, optional := false) -> Sound_Data {
     bytes, success := F.read_entire_file(filename);
     if !success {
@@ -30,6 +31,7 @@ load_audio_file :: (filename: string, optional := false) -> Sound_Data {
 // sound := load_audio_data("junk", "this is not audio");
 // assert(!sound.loaded);
 // ```
+// Sources: [@code-319, src/core/audio.jai:17], [@code-202, src/core/main.jai:35], [@code-270, shortcuts.jai:102]
 load_audio_data :: (name_for_error_reporting: string, data: string) -> Sound_Data {
     result: Sound_Data;
     result.name = name_for_error_reporting;

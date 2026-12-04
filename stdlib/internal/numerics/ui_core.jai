@@ -25,6 +25,7 @@ set_global_rounding_radius_in_pixels :: (value: float) {
 // Sets the frame thickness, in pixels, used by shapes whose frame thickness type is `.ABSOLUTE_FROM_GLOBAL`.
 //
 // The thickness is still limited to half of the shorter side of the rectangle being drawn.
+// Sources: [@code-216, code_search.jai:543]
 set_global_frame_thickness_in_pixels :: (value: float) {
     frame_pixels_global = value;
 }
@@ -52,6 +53,7 @@ set_global_slider_nub_thickness_in_pixels :: (value: float) {
 //
 // Widgets read their sub-theme (button, checkbox, slider and so on) from this copy at call time, so a change
 // applies from the next widget call.
+// Sources: [@code-319, src/editor/editor_ui.jai:47], [@code-240, source/editor.jai:21], [@code-81, hashlife_ui.jai:346]
 set_default_theme :: (theme: Overall_Theme) {
     default_overall_theme = theme;
 }
@@ -63,6 +65,7 @@ set_default_theme :: (theme: Overall_Theme) {
 //   the default `Type_Indicator`; otherwise `draw_procs` is left as it was.
 //
 // Call once before the first [ui_per_frame_update].
+// Sources: [@code-22, examples/keys.jai:75], [@code-319, src/main.jai:96], [@code-240, source/editor.jai:14]
 ui_init :: (default_font := "", procs: *Draw_Procs = null) {
     if procs != null draw_procs = procs.*;
     else {
@@ -123,6 +126,7 @@ switch_window :: (window: Window_Type, _render_target_width: s32, _render_target
 // `_current_time` (in seconds; never negative), clears the tooltip and the click-consumed flag, and drops
 // widgets that were not called during the previous frame, running their deactivate callbacks. To draw into
 // more than one window in a frame, call [switch_window] for each additional window.
+// Sources: [@code-22, examples/keys.jai:143], [@code-319, src/editor/editor.jai:1046], [@code-240, source/editor.jai:45]
 ui_per_frame_update :: (window: Window_Type, _render_target_width: s32, _render_target_height: s32, _current_time: float64) -> (background_occluded: bool, is_active: bool) {
     frame_number += 1;
     dt = cast(float) max(_current_time - current_time, 0.0);
@@ -146,6 +150,7 @@ ui_per_frame_update :: (window: Window_Type, _render_target_width: s32, _render_
 // - widget_if_querying_outside_of_render_time: the widget asking, so that its own occluder does not hide it.
 //   Pass null while drawing; the widget being drawn is used.
 // - ignore: [Status_Flags_Ignore] bits to skip the scissor check or the left click.
+// Sources: [@code-34, gui.jai:535], [@code-408, ui.jai:422], [@code-353, tools/protobuf-explorer.jai:315]
 get_status_flags :: (r: Rect, widget_if_querying_outside_of_render_time: *Active_Widget = null, ignore := Status_Flags_Ignore.NOTHING) -> Status_Flags {
     result: Status_Flags;
     if !mouse_valid || !is_inside(mouse_position.x, mouse_position.y, r) return result;
@@ -173,6 +178,7 @@ has_focus :: (rect: Rect) -> bool {
 // Call it for every input event. Events for a window other than the current one are ignored. Records key and
 // mouse button transitions and wheel notches, treats touches as the left mouse button at the touch position,
 // and forwards the event to the active widgets of that window.
+// Sources: [@code-22, examples/keys.jai:99], [@code-319, src/main.jai:130], [@code-240, source/editor.jai:38]
 getrect_handle_event :: (event: Event) {
     if event.window != current_window return;
 
@@ -236,6 +242,7 @@ getrect_handle_event :: (event: Event) {
 //   the widget is removed.
 //
 // Adding a widget twice has no effect. The widget is dropped automatically if it is not called for a frame.
+// Sources: [@code-408, ui.jai:187]
 active_widget_add :: (widget: *Active_Widget, is_grabbing := false) {
     array_add_if_unique(*active_widgets, widget);
     widget.is_on_state_stack = true;
@@ -245,6 +252,7 @@ active_widget_add :: (widget: *Active_Widget, is_grabbing := false) {
 }
 
 // Unregisters `widget` from the active and grabbing sets without running its deactivate callback.
+// Sources: [@code-408, ui.jai:188]
 active_widget_remove :: (widget: *Active_Widget) {
     array_ordered_remove_by_value(*active_widgets, widget);
     array_ordered_remove_by_value(*grabbing_widgets, widget);
@@ -254,6 +262,7 @@ active_widget_remove :: (widget: *Active_Widget) {
 // Deactivates every active widget except `except`, running each widget's deactivate callback.
 //
 // Use it to close popups and end drags, for example when the user clicks elsewhere.
+// Sources: [@code-22, examples/keys.jai:102], [@code-319, src/editor/editor.jai:664], [@code-111, tools/tracer/tracer.jai:211]
 active_widget_deactivate_all :: (except: *Active_Widget = null) {
     snapshot := array_copy(active_widgets);
 
@@ -283,6 +292,7 @@ active_widgets_per_frame_update :: () {
 }
 
 // Returns true while any active widget has grabbed the pointer, for example a slider being dragged.
+// Sources: [@code-207, src/ui/ui.jai:302], [@code-283, main.jai:386]
 is_grabbing :: () -> bool {
     return grabbing_widgets.count > 0;
 }
@@ -308,6 +318,7 @@ occlusion_per_window_update :: (window: Window_Type) {
 //
 // Until the matching [occluder_finish], widgets drawn inside belong to `widget` and can still be hovered;
 // everything else under `rect` is hidden from the pointer on the next frame. Calls nest.
+// Sources: [@code-408, ui.jai:277]
 occluder_start :: (widget: *Active_Widget, rect: Rect) {
     array_add(*occluder_stack, occluder_being_drawn);
     if widget != null widget.exists_on_occluder = occluder_being_drawn;
@@ -321,6 +332,7 @@ occluder_start :: (widget: *Active_Widget, rect: Rect) {
 //   whose size is only known after their contents are laid out.
 //
 // Asserts if the calls are not balanced.
+// Sources: [@code-408, ui.jai:328]
 occluder_finish :: (widget: *Active_Widget, rect := Rect.{}) {
     assert(occluder_being_drawn == widget && occluder_stack.count > 0, "unbalanced occluder stack");
 
@@ -339,6 +351,7 @@ occluder_finish :: (widget: *Active_Widget, rect := Rect.{}) {
 //
 // - widget_if_querying_outside_of_render_time: the widget asking; null uses the occluder currently being
 //   drawn.
+// Sources: [@code-408, ui.jai:465], [@code-282, codex_view/src/recording.jai:78]
 events_occluded :: (widget_if_querying_outside_of_render_time: *Active_Widget = null) -> bool {
     w := widget_if_querying_outside_of_render_time;
     if w == null w = occluder_being_drawn;
@@ -373,6 +386,7 @@ events_occluded :: (widget_if_querying_outside_of_render_time: *Active_Widget = 
 // type.
 //
 // - start_using: when true, marks the state as used this frame and records the frame time step and window.
+// Sources: [@code-408, ui.jai:158]
 find_or_create_state :: ($T: Type, hash: u64, start_using := true) -> (*T, created: bool) {
     pointer := table_find_pointer(*state_table, hash);
     created := pointer == null;
@@ -401,11 +415,13 @@ find_or_create_state :: ($T: Type, hash: u64, start_using := true) -> (*T, creat
 //
 // The text and data are kept until the next [ui_per_frame_update] and read back with [get_active_tooltip].
 // `text` is not copied, so it must outlive the frame.
+// Sources: [@code-353, tools/protobuf-explorer.jai:314]
 tooltip :: (text := "", pointer_data: *void = null, int_data := 0) {
     active_tooltip = .{ text, pointer_data, int_data };
 }
 
 // Returns the tooltip set by [tooltip] this frame, or an empty one if none was set.
+// Sources: [@code-353, tools/protobuf-explorer.jai:243]
 get_active_tooltip :: () -> Tooltip {
     return active_tooltip;
 }
@@ -489,6 +505,7 @@ get_rect_get_global_data :: () -> string, string, string, string, string, string
 //
 // Sets the background, title bar, label, button, checkbox, slider foreground and dropdown current-value
 // colors, overwriting what was there. Other fields of `theme` are left unchanged.
+// Sources: [@code-312, injector.jai:201]
 set_theme_from_base_colors :: (theme: *Overall_Theme, main_surface_color: Vector4, border_color: Vector4, interact_color: Vector4, atop_surface_text: Vector4, atop_border_text: Vector4) {
     theme.background_color = main_surface_color;
     theme.text_color = atop_surface_text;

@@ -15,6 +15,7 @@
 // message.msg_controllen = xx buffer.count;
 // assert(cast(*u8) CMSG_FIRSTHDR(*message) == buffer.data);
 // ```
+// Sources: [@code-70, modules/wayland/connection.jai:249], [@code-331, module.jai:416], [@code-6, src/build_system_unix.jai:338]
 CMSG_FIRSTHDR :: (mhdr: *msghdr) -> *cmsghdr {
     if mhdr.msg_controllen < size_of(cmsghdr) return null;
     return cast(*cmsghdr) mhdr.msg_control;
@@ -23,6 +24,7 @@ CMSG_FIRSTHDR :: (mhdr: *msghdr) -> *cmsghdr {
 // Returns the payload of control message `cmsg`: the first byte after its header, rounded up to the platform's alignment.
 //
 // The payload is `cmsg_len` minus the header's size bytes long. See `CMSG_FIRSTHDR` for where `cmsg` comes from.
+// Sources: [@code-70, modules/wayland/connection.jai:253]
 CMSG_DATA :: (cmsg: *cmsghdr) -> *u8 {
     return cast(*u8) cmsg + CMSG_ALIGN(size_of(cmsghdr));
 }
@@ -35,6 +37,7 @@ CMSG_DATA :: (cmsg: *cmsghdr) -> *u8 {
 // assert(CMSG_ALIGN(1) % 4 == 0);
 // assert(CMSG_ALIGN(CMSG_ALIGN(5)) == CMSG_ALIGN(5));
 // ```
+// Sources: [@code-70, modules/wayland/connection.jai:405]
 CMSG_ALIGN :: (size: int) -> int {
     B.assert(size >= 0 && size <= 0x7fffffffffffffff - (BOUNDARY - 1), "ancillary size cannot be aligned");
     return (size + BOUNDARY - 1) & ~(BOUNDARY - 1);
@@ -47,6 +50,7 @@ CMSG_ALIGN :: (size: int) -> int {
 // // A descriptor-passing message carries one s32.
 // assert(CMSG_LEN(size_of(s32)) == cast(u32) (CMSG_ALIGN(size_of(cmsghdr)) + size_of(s32)));
 // ```
+// Sources: [@code-70, modules/wayland/connection.jai:252], [@code-331, module.jai:358], [@code-6, src/build_system_unix.jai:251]
 CMSG_LEN :: (size: int) -> u32 {
     header := CMSG_ALIGN(size_of(cmsghdr));
     B.assert(size >= 0 && size <= 0xffffffff - header, "ancillary length exceeds u32");
@@ -60,6 +64,7 @@ CMSG_LEN :: (size: int) -> u32 {
 // assert(CMSG_SIZE(0) >= cast(u32) size_of(cmsghdr));
 // assert(CMSG_SIZE(size_of(s32)) >= CMSG_LEN(size_of(s32)));
 // ```
+// Sources: [@code-331, module.jai:335], [@code-6, src/build_system_unix.jai:181], [@code-43, src/build_system_unix.jai:181]
 CMSG_SIZE :: (size: int) -> u32 {
     header := size_of(cmsghdr);
     B.assert(size >= 0 && size <= 0xffffffff - header - (BOUNDARY - 1), "ancillary space exceeds u32");

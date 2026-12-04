@@ -1,6 +1,7 @@
 // Sorts an array view in place with a three-way comparator: negative, zero or positive.
 // Quicksort partitions around a median of three; a range that nests too deep falls back to
 // heap_sort, and short ranges finish with insertion_sort.
+// Sources: [@code-341, program.jai:682], [@code-249, 2026/day1/day1.jai:34], [@code-405, jai/modules/jaison/generic.jai:191]
 intro_sort :: (array: [] $T, f: (T, T) -> $R) {
     if array.count < 2 return;
 

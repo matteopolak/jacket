@@ -3,6 +3,7 @@
 // ```jai,no_run,skip_on(wasm)
 // for get_devices() print("%\n", it.name);
 // ```
+// Sources: [@code-92, audio.jai:9], [@code-235, multi_sound.jai:22], [@code-41, Sound_Player_bs842/examples/audio_without_window.jai:15]
 get_devices :: () -> [] Output_Device {
     lock_producer();
     defer finish_backend_call();
@@ -14,6 +15,7 @@ get_devices :: () -> [] Output_Device {
 // ```jai,skip_on(wasm)
 // assert(get_audio_sampling_rate() == 0);
 // ```
+// Sources: [@code-92, audio.jai:19]
 get_audio_sampling_rate :: () -> s64 {
     lock_producer();
     defer unlock_producer();
@@ -30,6 +32,7 @@ get_audio_sampling_rate :: () -> s64 {
 // ```jai,no_run,skip_on(wasm)
 // if !sound_player_init(.{}) print("no audio\n");
 // ```
+// Sources: [@code-319, src/core/audio.jai:5], [@code-202, src/core/main.jai:33], [@code-270, shortcuts.jai:99]
 sound_player_init :: (given_config: Sound_Player_Config) -> bool {
     push_allocator(context.default_allocator);
     if player_initted return true;
@@ -79,6 +82,7 @@ sound_player_init :: (given_config: Sound_Player_Config) -> bool {
 }
 
 // Stops every stream, closes the output and frees what the player holds. `sound_player_init` can be called again after it.
+// Sources: [@code-319, src/core/audio.jai:9], [@code-202, src/core/main.jai:139], [@code-270, shortcuts.jai:216]
 sound_player_shutdown :: () {
     push_allocator(context.default_allocator);
 
@@ -151,6 +155,7 @@ audio_fatal :: (message: string) {
 // not_loaded: Sound_Data;
 // assert(make_stream(*not_loaded) == null);
 // ```
+// Sources: [@code-319, src/core/audio.jai:23], [@code-202, src/core/assets.jai:136], [@code-270, shortcuts.jai:187]
 make_stream :: (data: *Sound_Data, category := Sound_Category.GENERAL_SFX) -> *Sound_Stream {
     push_allocator(context.default_allocator);
     if !data return null;
@@ -210,6 +215,7 @@ make_stream :: (data: *Sound_Data, category := Sound_Category.GENERAL_SFX) -> *S
 
 // Gives `stream` to the player, which plays it from the start and frees it once it ends. Do nothing before
 // `sound_player_init`.
+// Sources: [@code-319, src/core/audio.jai:29], [@code-202, src/core/assets.jai:139], [@code-270, shortcuts.jai:188]
 start_playing :: (stream: *Sound_Stream) {
     push_allocator(context.default_allocator);
     if !stream || !player_initted return;
@@ -235,6 +241,7 @@ start_playing :: (stream: *Sound_Stream) {
 // start_playing(stream);
 // assert(find(7, 0) == stream);
 // ```
+// Sources: [@code-428, src/native_main.jai:192]
 find :: (entity_id: s64, manager_id: s64) -> *Sound_Stream {
     lock_player();
     defer unlock_player();
@@ -247,6 +254,7 @@ find :: (entity_id: s64, manager_id: s64) -> *Sound_Stream {
 // ```jai,no_run,skip_on(wasm)
 // stop_stream_abruptly(7);
 // ```
+// Sources: [@code-319, src/core/audio.jai:32], [@code-26, audio.jai:52], [@code-428, src/native_main.jai:189]
 stop_stream_abruptly :: (id: s64) {
     lock_player();
     index: s64;
@@ -260,6 +268,7 @@ stop_stream_abruptly :: (id: s64) {
 }
 
 // Stops every stream that plays `data`, with no fade. Streams the program still points to are dead after this.
+// Sources: [@code-319, src/core/audio.jai:32], [@code-26, audio.jai:52], [@code-428, src/native_main.jai:189]
 stop_stream_abruptly :: (data: *Sound_Data) {
     lock_player();
     index: s64;
@@ -273,6 +282,7 @@ stop_stream_abruptly :: (data: *Sound_Data) {
 }
 
 // Stops every stream that has this `manager_id`, with no fade.
+// Sources: [@code-164, Main.jai:164]
 stop_all_sounds_abruptly :: (manager_id: s64) {
     lock_player();
     index: s64;
@@ -306,6 +316,7 @@ update_desired_rate :: (stream: *Sound_Stream) {
 // set_repeating(stream, true);
 // start_playing(stream);
 // ```
+// Sources: [@code-319, src/core/audio.jai:28], [@code-26, audio.jai:42], [@code-391, src/win32_wgpu_platform.jai:304]
 set_repeating :: (stream: *Sound_Stream, repeating: bool) {
     lock_player();
     defer unlock_player();
@@ -320,6 +331,7 @@ set_repeating :: (stream: *Sound_Stream, repeating: bool) {
 
 // The first half of `update`: marks streams that have reached their end. Call it and `post_entity_update`
 // instead of `update` when you need to touch streams between the two.
+// Sources: [@code-176, examples/33/33.10_play_sound.jai:121], [@code-46, terraria_clone.jai:413], [@code-78, src/audio.jai:30]
 pre_entity_update :: () {
     if !sound_mutex_ready return;
 
@@ -336,6 +348,7 @@ pre_entity_update :: () {
 
 // The second half of `update`: ends streams that were not kept alive, and refreshes the pitch and panning of the rest.
 // `dt` is the seconds since the last frame.
+// Sources: [@code-176, examples/33/33.10_play_sound.jai:123], [@code-46, terraria_clone.jai:422], [@code-78, src/audio.jai:43]
 post_entity_update :: (dt: float) {
     assert(is_finite(dt) && dt >= 0);
     lock_player();
@@ -368,6 +381,7 @@ post_entity_update :: (dt: float) {
 //     // ... draw and handle input ...
 // }
 // ```
+// Sources: [@code-319, src/core/audio.jai:8], [@code-202, src/core/main.jai:134], [@code-270, shortcuts.jai:211]
 update :: (dt := FLOAT32_INFINITY) {
     lock_player();
     now := audio_wall_time();
@@ -430,6 +444,7 @@ fill_sample_buffer :: (buffer: string) {
 }
 
 // Fills the output with the audio thread's mixing step, or with the main thread's when `update_from_a_thread` is off.
+// Sources: [@code-181, sound.jai:20]
 update_from_async_thread :: (actually_async: bool) {
     lock_producer();
 

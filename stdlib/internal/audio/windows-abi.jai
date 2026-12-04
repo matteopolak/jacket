@@ -98,6 +98,7 @@ KSAUDIO_SPEAKER_7POINT1_SURROUND ::
 WAVE_FORMAT_EXTENSIBLE :: 0xFFFE;
 
 // WAVEFORMATEX followed by the extension of mmreg.h: 40 bytes.
+// Sources: [@code-277, src/win32_handmade.jai:445]
 WAVEFORMATEXTENSIBLE :: struct {
     Format: Wav.Waveformatex;
     wValidBitsPerSample: s16;
@@ -106,6 +107,7 @@ WAVEFORMATEXTENSIBLE :: struct {
 }
 
 // DSBUFFERDESC: 40 bytes on 64-bit targets.
+// Sources: [@code-29, platform_thegame.jai:1043], [@code-277, src/win32_handmade.jai:424]
 DSBUFFERDESC :: struct {
     dwSize: s32;
     dwFlags: s32;
@@ -126,6 +128,7 @@ DSBUFFERCAPS :: struct {
 
 // Fills `format` for 16-bit PCM at the output rate with `nchannels` channels as an extensible format.
 // Set `dwChannelMask` and the sub-format separately.
+// Sources: [@code-277, src/win32_handmade.jai:446]
 init_wave_format :: (using w: *Wav.Waveformatex, nchannels: s16) {
     wFormatTag = WAVE_FORMAT_EXTENSIBLE;
     nChannels = nchannels;
@@ -137,6 +140,7 @@ init_wave_format :: (using w: *Wav.Waveformatex, nchannels: s16) {
 }
 
 // Sets `dest` to KSDATAFORMAT_SUBTYPE_PCM, {00000001-0000-0010-8000-00AA00389B71}.
+// Sources: [@code-277, src/win32_handmade.jai:444]
 init_KSDATAFORMAT_SUBTYPE_PCM :: (dest: *W.GUID) {
     dest.* = .{ 0x00000001, 0x0000, 0x0010, .[0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71] };
 }

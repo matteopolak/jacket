@@ -2,6 +2,7 @@ the_accumulator: [48000] Audio_Dest_Sample;
 accumulator_element_size :: size_of(Audio_Dest_Sample);
 
 // Returns the channel-wise sum of `v0` and `v1` over the first `nchannels` channels; the rest are 0.
+// Sources: [@code-29, thegame_data.jai:6929]
 add :: (v0: *Audio_Sample_Base, v1: *Audio_Sample_Base, nchannels: s64) -> Audio_Sample_Base {
     B.assert(v0 != null && v1 != null && nchannels >= 0 && nchannels <= MAX_CHANNELS_PER_SOUND, "audio sample input/channel range invalid");
     result: Audio_Sample_Base;
@@ -44,6 +45,7 @@ times_equals :: (v0: *Audio_Sample_Base, k: float) {
 
 // Reads four bytes of `data` from `base` as a little-endian 32-bit number, as used for file tags.
 // Stops the program if fewer than four bytes remain.
+// Sources: [@code-61, src/chess.jai:1315]
 get_magic4 :: (data: string, base: s64) -> u32 {
     B.assert(base >= 0 && data.count >= 4 && base <= data.count - 4, "audio magic read outside input");
     a := cast(u32) data[base];

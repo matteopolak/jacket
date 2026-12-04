@@ -62,6 +62,7 @@ print_objc_selector_identifier :: (builder: *String_Builder, ident: string) {
 // Returns an empty string for a name that ends with the options' `strip_enum_values_with_suffix`. Otherwise
 // removes the prefix given for this enum in `strip_enum_value_prefixes`, and with `strip_enum_prefixes` the
 // enum's own name and one `_` after it. Uses default options when none are active.
+// Sources: [@code-417, generate.jai:255]
 get_enum_value_name :: (_enum: *Enum, name: string) -> string {
     options: Generate_Bindings_Options;
     configured := gm_active_options();
@@ -98,6 +99,7 @@ get_enum_value_name :: (_enum: *Enum, name: string) -> string {
 // are escaped, and a name that is empty or starts with a digit gets a `_` in front. An enum without an output
 // name takes the shared prefix without trailing `_`, or `anon_enum` when that is empty. Uses default options
 // when none are active.
+// Sources: [@code-417, generate.jai:104]
 compute_enum_names :: (_enum: *Enum, already_stripped := false) {
     options: Generate_Bindings_Options;
     configured := gm_active_options();

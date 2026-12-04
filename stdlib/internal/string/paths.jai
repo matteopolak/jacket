@@ -11,6 +11,7 @@
 // assert(path_filename("dir/name.ext") == "name.ext");
 // assert(path_filename("dir/") == "");
 // ```
+// Sources: [@code-252, template/build.jai:17], [@code-302, tests/tests.jai:81], [@code-260, src/engine/asset_baker.jai:16]
 path_filename :: (path: string) -> string {
     i := scan_last_any(path, "/\\");
     return slice(path, i + 1, path.count);
@@ -23,6 +24,7 @@ path_filename :: (path: string) -> string {
 // assert(path_strip_filename("dir/name.ext") == "dir/");
 // assert(path_strip_filename("name.ext") == "");
 // ```
+// Sources: [@code-341, first.jai:13], [@code-302, tests/tests.jai:10], [@code-260, src/sdl-examples/example_common.jai:484]
 path_strip_filename :: (path: string) -> string {
     i := scan_last_any(path, "/\\");
     return slice(path, 0, i + 1);
@@ -40,6 +42,7 @@ path_strip_filename :: (path: string) -> string {
 // _, hidden := path_extension("dir/.hidden");
 // assert(!hidden);
 // ```
+// Sources: [@code-260, src/engine/asset_baker.jai:5], [@code-248, src/main.jai:60], [@code-271, build.jai:152]
 path_extension :: (path: string) -> (extension: string, found_extension: bool) {
     file := path_filename(path);
     dot := scan_last(file, cast(u8) 46);
@@ -54,6 +57,7 @@ path_extension :: (path: string) -> (extension: string, found_extension: bool) {
 // assert(path_strip_extension("dir/name.ext") == "dir/name");
 // assert(path_strip_extension("dir.d/name") == "dir.d/name");
 // ```
+// Sources: [@code-260, src/engine/asset_baker.jai:16], [@code-271, build.jai:153], [@code-13, src/lib_builder.jai:174]
 path_strip_extension :: (path: string) -> string {
     file := path_filename(path);
     dot := scan_last(file, cast(u8) 46);
@@ -69,6 +73,7 @@ path_strip_extension :: (path: string) -> string {
 // dir, base, ext, file := path_decomp("src/main.jai");
 // assert(dir == "src/" && base == "main" && ext == "jai" && file == "main.jai");
 // ```
+// Sources: [@code-50, buckley.jai:41], [@code-119, habit-tracker.jai:28], [@code-31, module.jai:601]
 path_decomp :: (name: string) -> (path: string, basename: string, extension: string, basename_with_extension: string) {
     directory := path_strip_filename(name);
     file := path_filename(name);
@@ -86,6 +91,7 @@ path_decomp :: (name: string) -> (path: string, basename: string, extension: str
 // ```jai
 // assert(basename("src/main.jai") == "main");
 // ```
+// Sources: [@code-341, first.jai:31], [@code-128, modules/ctags/module.jai:138], [@code-85, modules/uniform/first.jai:31]
 basename :: (s: string) -> string {
     return path_strip_extension(path_filename(s));
 }
@@ -99,6 +105,7 @@ basename :: (s: string) -> string {
 // path_overwrite_separators(path, #char "/");
 // assert(path == "a/b/c");
 // ```
+// Sources: [@code-271, build.jai:116], [@code-13, src/lib_builder.jai:135], [@code-155, updateIncludeVersions.jai:16]
 path_overwrite_separators :: (path: string, separator: u8 = PATH_SEPARATOR) {
     replace_chars(path, "/\\", separator);
 }
@@ -131,6 +138,7 @@ path_ensure_extension :: (path: string, extension: string) -> string {
     // #if OS == .WINDOWS assert(is_absolute_path("C:\\dir"));
     // else assert(is_absolute_path("/dir") && !is_absolute_path("dir"));
     // ```
+    // Sources: [@code-179, module.jai:122], [@code-85, source/watcher.jai:132], [@code-86, font.jai:79]
     is_absolute_path :: (path: string) -> bool {
         #if OS == .WINDOWS return path.count >= 3 && is_alpha(path[0]) && path[1] == #char ":" && is_any(path[2], "/\\");
         else return path.count > 0 && path[0] == #char "/";
@@ -149,6 +157,7 @@ path_ensure_extension :: (path: string, extension: string) -> string {
 // ```
 //
 // - separator: goes between the components; the platform's by default.
+// Sources: [@code-260, build-asset.jai:7], [@code-168, build.jai:15], [@code-5, engine/ui/asset_browser.jai:427]
 path_join :: (components: ..string, separator: u8 = PATH_SEPARATOR) -> string {
     builder: String_Builder;
 

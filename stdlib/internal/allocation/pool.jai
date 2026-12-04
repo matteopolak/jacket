@@ -37,6 +37,7 @@ POOL_OVERSIZED_SIZE_DEFAULT :: 6554;
 //
 // reset(*pool); // everything above is gone
 // ```
+// Sources: [@code-341, nfa.jai:11], [@code-335, module.jai:69], [@code-176, examples/34/34.3_pool.jai:5]
 Pool :: struct {
     memblock_size: s64 = POOL_BUCKET_SIZE_DEFAULT;
     oversized_size: s64 = POOL_OVERSIZED_SIZE_DEFAULT;
@@ -70,6 +71,7 @@ Pool :: struct {
 // defer release(*pool);
 // assert(get(*pool, 8) != null);
 // ```
+// Sources: [@code-341, nfa.jai:13], [@code-335, module.jai:70], [@code-176, examples/34/34.3_pool.jai:17]
 set_allocators :: (pool: *Pool, block_allocator: Allocator = .{}) {
     if pool.block_allocator.proc {
         context.logger("Pool allocator is already selected\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
@@ -99,6 +101,7 @@ set_allocators :: (pool: *Pool, block_allocator: Allocator = .{}) {
 // b.* = 2;
 // assert(a.* == 1 && b.* == 2);
 // ```
+// Sources: [@code-176, examples/34/34.3_pool.jai:6], [@code-116, module.jai:1095], [@code-158, examples/experiment_allocation_eviction.jai:88]
 get :: (using pool: *Pool, nbytes: s64) -> *void {
     assert(nbytes >= 0 && alignment > 0 && (alignment & (alignment - 1)) == 0);
     // Include both public linked headers and the private backing-size word.
@@ -173,6 +176,7 @@ get :: (using pool: *Pool, nbytes: s64) -> *void {
 // bytes, oversized := calculate_used_memory(pool);
 // assert(bytes == 0 && oversized == 0);
 // ```
+// Sources: [@code-38, modules/Sill/managers/message.jai:40], [@code-207, src/world.jai:237], [@code-69, modules/http_server/server.jai:493]
 reset :: (using pool: *Pool) {
     release_all_allocations(Allocator.{ pool_allocator_proc, pool });
     block := out_of_band_allocations;
@@ -212,6 +216,7 @@ reset :: (using pool: *Pool) {
 // get(*pool, 100);
 // release(*pool);
 // ```
+// Sources: [@code-341, nfa.jai:12], [@code-335, module.jai:71], [@code-179, module.jai:266]
 release :: (using pool: *Pool) {
     reset(pool);
     block := unused_memblocks;
@@ -236,6 +241,7 @@ release :: (using pool: *Pool) {
 // bytes, oversized = calculate_used_memory(pool);
 // assert(oversized == 1);
 // ```
+// Sources: [@code-340, example/example.jai:101]
 calculate_used_memory :: (using pool: Pool) -> inband_size: s64, outband_count: s64 {
     block := used_memblocks;
     bytes: s64;
@@ -271,6 +277,7 @@ calculate_used_memory :: (using pool: Pool) -> inband_size: s64, outband_count: 
 // text := copy_string("in the pool");
 // assert(text == "in the pool");
 // ```
+// Sources: [@code-341, compile.jai:151], [@code-335, module.jai:73], [@code-176, examples/34/34.3_pool.jai:8]
 pool_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .CAPS {
         if old_memory {

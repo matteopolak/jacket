@@ -26,6 +26,7 @@ set_current_color_hsv :: (state: *Color_Picker_State, hsv: Vector3, update_zoom_
 }
 
 // Sets both the color that Revert restores and the current color of `state` to `rgb`.
+// Sources: [@code-207, src/ui/autoedit.jai:163]
 set_original_and_current_color_rgb :: (state: *Color_Picker_State, rgb: Vector3) {
     state.original_rgb_color = rgb;
     set_current_color_hsv(state, rgb_to_hsv(rgb));
@@ -96,6 +97,7 @@ hsv_to_argb :: (hsv: Vector3) -> Vector4 {
 // - applied: true on the frame Apply was pressed.
 // - still_dragging: true while the user is dragging in the ring or the disc.
 // - state: the picker's state.
+// Sources: [@code-207, src/ui/autoedit.jai:160]
 color_picker :: (r: Rect, input_and_output_color_rgb: *Vector3, theme: *Color_Picker_Theme = null, identifier: s64 = 0, loc := #caller_location) -> (applied: bool, still_dragging: bool, state: *Color_Picker_State) {
     if theme == null theme = *default_overall_theme.color_picker_theme;
 
@@ -651,6 +653,7 @@ copy_output_to_clipboard :: (state: *Color_Animation_Editor_State, output_type: 
 //
 // The height is `theme.title_bar_size` times the render target height, which is `override_render_target_height`
 // when that is above 0.
+// Sources: [@code-408, ui.jai:348]
 get_title_bar_height :: (theme: *Subwindow_Theme, override_render_target_height: s32 = 0) -> float {
     h := render_height;
     if override_render_target_height > 0 h = override_render_target_height;
@@ -674,6 +677,7 @@ subwindow_rect_from_content_rect :: (content_rect: Rect, theme: *Subwindow_Theme
 // The state is found from the call location `loc` and `identifier`, and takes a copy of `theme`. Nothing is
 // drawn here: while `info.open` is true the state is added to the popups that [draw_subwindow] draws. A null
 // `theme` selects the default theme.
+// Sources: [@code-79, ui.jai:460], [@code-34, gui.jai:190], [@code-82, ui.jai:833]
 add_subwindow :: (info: *Subwindow_Info, theme: *Subwindow_Theme = null, identifier: s64 = 0, loc := #caller_location,z: s32 = 0) -> (state: *Subwindow_State) {
     if theme == null theme = *default_overall_theme.subwindow_theme;
 
@@ -754,6 +758,7 @@ raise :: (state: *Subwindow_State) {
 // Ends the drag when the left button is up. A resize moves the edges chosen by `dragging_resize_control`,
 // keeps the size at least `resize_minimum_size` times the render target, and derives the height from the
 // width when `info.fixed_aspect_ratio` is above 0.
+// Sources: [@code-408, ui.jai:383]
 update_dragging :: (state: *Subwindow_State, full: *Rect) {
     if cast(u8) state.dragging == 0 return;
 
@@ -802,6 +807,7 @@ update_dragging :: (state: *Subwindow_State, full: *Rect) {
 
 // Returns `flag` with `low` added when `mouse` is within `margin` of the start of the span from `x` of length
 // `w`, or `high` when it is within `margin` of the end.
+// Sources: [@code-408, ui.jai:492]
 maybe_diagonalize :: (flag: Resize_Controls, x: float, w: float, margin: float, low: Resize_Controls, high: Resize_Controls, mouse: float) -> Resize_Controls {
     if mouse < x + margin return flag | low;
     if mouse > x + w - margin return flag | high;
@@ -809,6 +815,7 @@ maybe_diagonalize :: (flag: Resize_Controls, x: float, w: float, margin: float, 
 }
 
 // Returns `f` with only the edges that `theme.resize_controls` allows.
+// Sources: [@code-408, ui.jai:546]
 adjust_resize_control :: (theme: *Subwindow_Theme, state: *Subwindow_State, f: Resize_Controls) -> Resize_Controls {
     return f & theme.resize_controls;
 }
@@ -816,6 +823,7 @@ adjust_resize_control :: (theme: *Subwindow_Theme, state: *Subwindow_State, f: R
 // Starts a resize drag of the subwindow at the current pointer position.
 //
 // Resizes from the east and south edges when the state has no resize control yet.
+// Sources: [@code-408, ui.jai:545]
 start_resizing :: (state: *Subwindow_State, f: Rect) {
     state.dragging = cast(type_of(state.dragging)) 2;
     state.dragging_start = mouse_position;
@@ -827,6 +835,7 @@ start_resizing :: (state: *Subwindow_State, f: Rect) {
 
 // Returns the pointer image for dragging the edges in `flags`: diagonal for a corner, horizontal or
 // vertical for an edge, and `.NORMAL` for none.
+// Sources: [@code-408, ui.jai:541]
 get_pointer_from_resize_control :: (flags: Resize_Controls) -> Pointer_Image {
     if (flags & .EW) != 0 && (flags & .NS) != 0 {
         if (flags & .NE) == .NE || (flags & .SW) == .SW return .DRAGGING_NE_SW;
@@ -844,6 +853,7 @@ get_pointer_from_resize_control :: (flags: Resize_Controls) -> Pointer_Image {
 // A press on the corner square, whose side is `theme.resize_rect_size` times the shorter side of `r`,
 // starts a resize from the east and south edges. A triangle is drawn there when the draw procedures
 // provide one.
+// Sources: [@code-408, ui.jai:439]
 draw_resize_corner :: (theme: *Subwindow_Theme, state: *Subwindow_State, r: Rect) {
     side := theme.resize_rect_size * min(r.w, r.h);
     corner := Rect.{ r.x + r.w - side, r.y, side, side };

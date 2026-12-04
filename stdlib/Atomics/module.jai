@@ -19,6 +19,7 @@
 // old := atomic_swap(*x, 2);
 // assert(old == 1 && x == 2);
 // ```
+// Sources: [@code-149, module.jai:197], [@code-430, modules/File_Async/thread_pool.jai:444], [@code-8, modules/File_Async/thread_pool.jai:444]
 atomic_swap :: atomic_exchange;
 
 // Returns the value at `pointer`.
@@ -27,6 +28,7 @@ atomic_swap :: atomic_exchange;
 // x := 7;
 // assert(atomic_read(*x) == 7);
 // ```
+// Sources: [@code-430, modules/File_Async/thread_pool.jai:301], [@code-8, modules/File_Async/thread_pool.jai:301], [@code-144, modules/File_Async/thread_pool.jai:301]
 atomic_read :: atomic_load;
 
 // Stores `value` at `pointer`.
@@ -36,6 +38,7 @@ atomic_read :: atomic_load;
 // atomic_write(*x, 9);
 // assert(x == 9);
 // ```
+// Sources: [@code-247, main.jai:323], [@code-327, src/query/plan.jai:124], [@code-1, modules/IO/io_uring.jai:138]
 atomic_write :: atomic_store;
 
 #load "../internal/concurrency/atomics.jai";

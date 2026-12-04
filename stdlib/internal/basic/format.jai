@@ -1,4 +1,5 @@
 // Reads an unsigned integer of `size_in_bytes` (1, 2, 4 or 8) from `pointer`.
+// Sources: [@code-269, utils/stress.jai:35906]
 get_u64_from_void_pointer :: (pointer: *void, size_in_bytes: int) -> u64 {
     if size_in_bytes == 1 return (cast(*u8) pointer).*;
     if size_in_bytes == 2 return (cast(*u16) pointer).*;
@@ -10,6 +11,7 @@ get_u64_from_void_pointer :: (pointer: *void, size_in_bytes: int) -> u64 {
 }
 
 // Reads a signed integer of `size_in_bytes` (1, 2, 4 or 8) from `pointer`, sign-extended.
+// Sources: [@code-269, utils/stress.jai:35903], [@code-112, Source/Core/API/serialize_deserialize.jai:269]
 get_s64_from_void_pointer :: (pointer: *void, size_in_bytes: int) -> s64 {
     if size_in_bytes == 1 return (cast(*s8) pointer).*;
     if size_in_bytes == 2 return (cast(*s16) pointer).*;
@@ -31,6 +33,7 @@ get_s64_from_void_pointer :: (pointer: *void, size_in_bytes: int) -> s64 {
 // defer free(text);
 // assert(text == "12");
 // ```
+// Sources: [@code-405, jai/modules/jaison/generic.jai:163], [@code-360, src/serialize.jai:210], [@code-337, generic.jai:163]
 print_item_to_builder :: (builder: *String_Builder, item: Any, inside_struct_or_array := true, may_be_uninitialized := false) {
     render_item(builder, item, inside_struct_or_array, may_be_uninitialized, formatter_style());
 }
@@ -227,6 +230,7 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
 // defer free(result);
 // assert(result == "1 + 2 = 3");
 // ```
+// Sources: [@code-108, src/common/ini.jai:52], [@code-335, module.jai:571], [@code-252, projects/demo/src/main.jai:125]
 print_to_builder :: (builder: *String_Builder, format_string: string, args: ..Any) -> bool {
     arg: s64;
     cursor: s64;
@@ -294,6 +298,7 @@ my_is_digit :: (c: s64) -> bool {
 // end, value := parse_number("x=42;", 2);
 // assert(end == 4 && value == 42);
 // ```
+// Sources: [@code-385, node.jai:360], [@code-228, plugin/wasm.jai:267]
 parse_number :: (s: string, cursor: s64) -> (end_cursor: s64, sum: s64) {
     assert(cursor >= 0 && cursor <= s.count);
     index := cursor;
@@ -318,6 +323,7 @@ parse_number :: (s: string, cursor: s64) -> (end_cursor: s64, sum: s64) {
 // defer free(s);
 // assert(s == "x is 5");
 // ```
+// Sources: [@code-108, src/compositor/config.jai:92], [@code-158, examples/cache_acceptance.jai:55], [@code-335, examples/Jaipgvector.jai:62]
 sprint :: (format_string: string, args: ..Any) -> string {
     builder: String_Builder;
     defer free_buffers(*builder);
@@ -334,6 +340,7 @@ print :: print_to_builder;
 // assert(tprint("%-%", 1, 2) == "1-2");
 // reset_temporary_storage();
 // ```
+// Sources: [@code-151, native/src/render/crt_looks.jai:137], [@code-70, first.jai:150], [@code-108, src/common/ini.jai:41]
 tprint :: (format_string: string, args: ..Any) -> string {
     builder: String_Builder;
 
@@ -351,6 +358,7 @@ tprint :: (format_string: string, args: ..Any) -> string {
 // print_character(#char "!");
 // print_character(#char "\n");
 // ```
+// Sources: [@code-70, examples/dump_keymap.jai:58], [@code-34, parser.jai:48], [@code-362, common/gb.jai:194]
 print_character :: (_c: u8) {
     write_string(string.{ 1, *_c });
 }

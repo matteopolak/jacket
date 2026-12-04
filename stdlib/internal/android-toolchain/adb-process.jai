@@ -6,6 +6,7 @@
 // when that is set. For `shell` commands, each argument containing a space is wrapped in double quotes unless
 // `try_and_escape_spaces_in_shell_arguments` is false. A missing command or `adb`, or a failed server start,
 // returns false; the server start failure also fails an assertion.
+// Sources: [@code-372, test/build_android.jai:196]
 adb :: (command_args: ..string, device_serial := "", log_adb_command_errors := false, print_captured_output := false, loc := #caller_location, try_and_escape_spaces_in_shell_arguments := true) -> (bool, output_string := "", error_string := "", exit_code := 0) {
     C :: #import "Process";
 

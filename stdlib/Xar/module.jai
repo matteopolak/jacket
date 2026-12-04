@@ -26,6 +26,7 @@
 // assert(array.count == 2 && array[1] == "b");
 // xar_reset(*array);
 // ```
+// Sources: [@code-391, src/Store.jai:53], [@code-132, src/modules/tr_box_layout.jai:1743]
 Xar :: Impl.Xar;
 // Appends `el` and returns a pointer to the stored copy, or `null` if a chunk could not be allocated.
 //
@@ -36,6 +37,7 @@ Xar :: Impl.Xar;
 // assert(array[0] == 8);
 // xar_reset(*array);
 // ```
+// Sources: [@code-391, src/Instance.jai:322], [@code-132, src/modules/tr_box_layout.jai:670]
 xar_add :: Impl.xar_add;
 // Removes element `index` by copying the last element over it. The order changes and no memory is freed.
 //
@@ -55,6 +57,7 @@ xar_unordered_remove :: Impl.xar_unordered_remove;
 // xar_reset(*array);
 // assert(array.count == 0);
 // ```
+// Sources: [@code-391, src/Instance.jai:193]
 xar_reset :: Impl.xar_reset;
 // Returns an iterator at element `index`, for walking with [xar_get], [xar_next] and [xar_prev]. Cheaper than indexing at every step.
 //

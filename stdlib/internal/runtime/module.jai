@@ -6,6 +6,7 @@
 // Allocates and sets up the context the program runs on, with temporary storage and the command
 // line in `__command_line_arguments`. Returns null when memory runs out. Free it with
 // [__jai_runtime_fini].
+// Sources: [@code-64, modules/Web/context.jai:8]
 __jai_runtime_init :: (argc: s32, argv: **u8) -> *#Context #c_call {
     alignment := align_of(#Context);
     if alignment < 16 alignment = 16;

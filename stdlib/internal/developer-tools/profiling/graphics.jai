@@ -1,6 +1,7 @@
 // How the overlay draws: the callbacks that draw text, rectangles and lines, the sizes of the font,
 // and the colours. Fill in `draw_text`, `text_width` and `draw_rectangle` at least; the others have
 // do-nothing defaults.
+// Sources: [@code-45, graph.jai:21]
 Config :: struct {
     line_spacing: s32 = 8;
     font_character_height: s32 = 8;
@@ -33,6 +34,7 @@ Config :: struct {
 }
 
 // Tells the overlay where the mouse is, so it can highlight the row under it.
+// Sources: [@code-45, graph.jai:313]
 set_cursor_screen_coordinates :: (x: s32, y: s32) {
     profile_mouse_x = x;
     profile_mouse_y = y;
@@ -46,6 +48,7 @@ get_current_graph_scaling :: () -> *Graph_Scaling {
 }
 
 // Shows the frame the mouse is over in the graph.
+// Sources: [@code-45, graph.jai:323]
 graph_select_sample :: () {
     if current_graph_window_selected_sample < 0 || current_graph_window_selected_sample >= NUM_FRAME_SLOTS return;
 
@@ -77,6 +80,7 @@ graph_select_sample :: () {
 // update(true);
 // draw(10, 10, 400, 300, *config);
 // ```
+// Sources: [@code-45, graph.jai:68]
 draw :: (x: float, y: float, full_width: float, requested_height: float, config: *Config) {
     prior_runtime_guard := Profile_Context.set_active(true);
 
@@ -128,6 +132,7 @@ draw :: (x: float, y: float, full_width: float, requested_height: float, config:
 }
 
 // Draws the history graph of the selected zone inside the given rectangle.
+// Sources: [@code-45, graph.jai:73]
 draw_graph :: (sx: float, sy: float, requested_width: float, requested_height: float, config: *Config) {
     prior_runtime_guard := Profile_Context.set_active(true);
 

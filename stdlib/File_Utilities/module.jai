@@ -84,6 +84,7 @@ File_Visit_Info :: Visit.File_Visit_Info;
     // assert(!file_exists(root));
     // assert(!delete_directory_tree(root)); // already gone
     // ```
+    // Sources: [@code-293, modules/task/module.jai:125], [@code-73, tests/core/devbuild/devbuild_test.jai:95]
     delete_directory_tree :: (path: string) -> bool {
         trimmed := path;
         while trimmed.count > 1 && (trimmed[trimmed.count - 1] == #char "/" || trimmed[trimmed.count - 1] == #char "\\") trimmed.count -= 1;

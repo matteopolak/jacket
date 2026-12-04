@@ -59,11 +59,13 @@ write_string_unsynchronized :: (s: string, to_standard_error := false) #no_conte
 
 // Passes `s` to the console hook, or drops it when there is none. There are no threads, so
 // there is no lock to take.
+// Sources: [@code-136, repro_full.jai:74], [@code-292, main.jai:14], [@code-339, module.jai:61]
 write_string :: (s: string, to_standard_error := false) #no_context #compiler {
     write_string_unsynchronized(s, to_standard_error);
 }
 
 // Writes each string as [write_string] does.
+// Sources: [@code-339, module.jai:64], [@code-176, examples/05/5.8_write.jai:3], [@code-352, examples/main.jai:52]
 write_strings :: (strings: ..string, to_standard_error := false) #no_context #compiler {
     for s: strings write_string_unsynchronized(s, to_standard_error);
 }
@@ -81,6 +83,7 @@ runtime_support_assertion_failed :: (loc: Source_Code_Location, message: string)
 } @Cold
 
 // Executes a trap instruction.
+// Sources: [@code-427, Walloc.jai:619], [@code-59, main.jai:475], [@code-205, source/util.jai:78]
 debug_break :: () #no_context {
     trap();
 }

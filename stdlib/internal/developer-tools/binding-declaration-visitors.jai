@@ -121,6 +121,7 @@ append_elsewhere :: (builder: *String_Builder, decl: *Declaration, decl_name: st
 // Underscores that follow the prefix are dropped while an identifier still follows them, and a `_` is put in
 // front when the result would not start like an identifier. Returns `name` unchanged when no prefix matches;
 // the result may point into `name`, or be a new string in the `_` case. Asserts that options are active.
+// Sources: [@code-417, generate.jai:255], [@code-281, generate.jai:55]
 stripped_name :: (name: string) -> string {
     options := gp_current_options();
 

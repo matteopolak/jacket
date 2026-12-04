@@ -9,6 +9,7 @@
 //     assert(context.context_info == type_info(#Context));
 // }
 // ```
+// Sources: [@code-205, source/program.jai:15], [@code-29, guides_dl/render_base/render_base_dl.jai:17], [@code-391, src/main_server.jai:1616]
 Remap_Context :: () #expand {
     mapped := remap_context();
     `push_context, defer_pop mapped;
@@ -16,6 +17,7 @@ Remap_Context :: () #expand {
 
 // Returns the current context as this program's `#Context`. When `context` came from a program
 // with a different layout, its fields are copied over by name; see the two-argument form.
+// Sources: [@code-391, src/main_game.jai:25], [@code-213, src/App_Common.jai:40], [@code-281, example/source/main.jai:9]
 remap_context :: () -> (result: #Context) {
     if context.context_info == type_info(#Context) {
         // The copy outlives this call, so its stack trace must start at the caller's node.

@@ -21,6 +21,7 @@ Relative_String :: struct(Storage_Type: Type) {
 // encode(*holder.pointer, *target);
 // assert(decode(*holder.pointer) == *target);
 // ```
+// Sources: [@code-282, codex_view/src/info.jai:24]
 decode :: inline (p: *Relative_Pointer) -> (result: *p.Pointer_To_Type) {
     pointer := decode_relative_pointer(cast(s32) size_of(p.Storage_Type), *p.value);
     return cast(*p.Pointer_To_Type) pointer;

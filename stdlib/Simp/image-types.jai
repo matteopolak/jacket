@@ -1,5 +1,6 @@
 // How the texels of a bitmap or texture are laid out. `D...` formats hold depth (and stencil), `BC...` and `ETC_...`
 // are block-compressed in 4 by 4 blocks.
+// Sources: [@code-394, src/main.jai:99], [@code-163, example/example.jai:129], [@code-113, source/main.jai:97]
 Texture_Format :: enum u32 {
     Unknown;
     R8;
@@ -53,6 +54,7 @@ Bitmap_Flags :: enum_flags u32 {
 
 // A decoded image in CPU memory. `data` holds `mipmap_count` levels, each half the size of the last, after the
 // first level; rows of the first level are `stride` bytes apart.
+// Sources: [@code-394, src/main.jai:105], [@code-163, example/example.jai:127], [@code-30, JaiSpritesheet/module.jai:15]
 Bitmap :: struct {
     data: [] u8;
     width: s32;
@@ -80,6 +82,7 @@ Texture_Flags :: enum_flags u32 {
 }
 
 // An image on the graphics card.
+// Sources: [@code-171, main.jai:43], [@code-319, src/core/graphics.jai:9], [@code-411, src/player.jai:6]
 Texture :: struct {
     width: s32 = 1;
     height: s32 = 1;
@@ -93,6 +96,7 @@ Texture :: struct {
 }
 
 // The part of a [Texture] that belongs to the graphics API. Empty when `render_api` is `.NONE`.
+// Sources: [@code-411, src/player.jai:13], [@code-202, src/gfx/sprites.jai:40]
 Texture_Platform_Specific :: struct {
     #if render_api == .OPENGL {
         gl_handle: u32;

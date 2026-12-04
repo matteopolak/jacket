@@ -103,6 +103,7 @@ reader_create_channel_os_specific :: (name: string, bytes: s64) -> (success: boo
 // assert(writer_disconnect(*writer));
 // assert(reader_release_channel(*reader));
 // ```
+// Sources: [@code-312, main.jai:38]
 writer_connect :: (name: string, name_not_found_is_quiet := false) -> (success: bool, channel: Write_Channel) {
     registration := allocate_registration(name);
     if !registration return false, .{ os_specific = .{ shm = -1 } };
@@ -158,6 +159,7 @@ writer_connect :: (name: string, name_not_found_is_quiet := false) -> (success: 
 // Disconnects the writer: the channel marks the writer as gone, the mapping is closed and `channel.header` is cleared. Messages
 // already committed stay readable by the reader. A new writer may then connect. Returns `false` for a writer that is not connected
 // (including a second call) or if the system reports an error while unmapping or closing.
+// Sources: [@code-312, main.jai:67]
 writer_disconnect :: (channel: *Write_Channel) -> bool {
     if !channel.header return false;
 
@@ -181,6 +183,7 @@ writer_disconnect :: (channel: *Write_Channel) -> bool {
 // reader as gone and its reserves fail. The mapping is closed and `channel.header` is cleared. Unread messages are lost.
 // Returns `false` for a channel that is not open or if the system reports an error. Always call it, or the name stays taken on
 // Unix targets until the system is restarted.
+// Sources: [@code-312, main.jai:104], [@code-282, codex_view/src/live_allocations.jai:338]
 reader_release_channel :: (channel: *Read_Channel) -> bool {
     if !channel.header return false;
 

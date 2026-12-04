@@ -1,9 +1,11 @@
 // The base of the `FormatInt`, `FormatFloat`, `FormatStruct` and `FormatArray` wrappers. `value` is what gets printed.
+// Sources: [@code-155, inlineBug.jai:3], [@code-335, examples/Jaipgvector.jai:63], [@code-433, main.jai:340]
 Formatter :: struct {
     value: Any;
 }
 
 // Print settings for one float. Build one with `formatFloat` and pass it to `print` or `tprint` in place of the number.
+// Sources: [@code-151, native/src/render/crt_looks.jai:299], [@code-265, 2015/2015.jai:14], [@code-22, module.jai:159]
 FormatFloat :: struct {
     #as using formatter: Formatter;
     width := -1;
@@ -34,6 +36,7 @@ FormatFloat :: struct {
 
 // Print settings for one struct: the brackets, the separators, when to switch to the long form. Build one with
 // `formatStruct`.
+// Sources: [@code-414, archetype.jai:199], [@code-176, examples/30/30.4_build_options.jai:37], [@code-257, src/lexer.jai:72]
 FormatStruct :: struct {
     #as using formatter: Formatter;
     draw_type_name := false;
@@ -55,6 +58,7 @@ FormatStruct :: struct {
 // format := FormatArray.{ value = numbers, separator = " | ", begin_string = "<", end_string = ">" };
 // assert(tprint("%", format) == "<1 | 2 | 3>");
 // ```
+// Sources: [@code-335, examples/Jaipgvector.jai:62], [@code-400, log.jai:151], [@code-308, Common/module.jai:23]
 FormatArray :: struct {
     #as using formatter: Formatter;
     separator := ", ";
@@ -75,6 +79,7 @@ FormatArray :: struct {
 // assert(tprint("%", 3.14159) == "3.14");
 // context.print_style.default_format_float.trailing_width = old;
 // ```
+// Sources: [@code-56, tests/analog_eq/analog_eq_test.jai:49], [@code-353, tests/test.jai:17], [@code-176, examples/25/25.3_print_style.jai:8]
 Print_Style :: struct {
     default_format_int: FormatInt;
     default_format_float: FormatFloat;

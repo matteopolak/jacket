@@ -1,4 +1,5 @@
 // How `set_console_color` draws the text: `.NORMAL`, `.BOLD` or `.UNDERLINE`.
+// Sources: [@code-293, modules/task/module.jai:161], [@code-292, main.jai:159], [@code-169, build.jai:63]
 Console_Style :: enum {
     NORMAL :: 0;
     BOLD :: 1;
@@ -6,6 +7,7 @@ Console_Style :: enum {
 }
 
 // A text color, or with a `BG_` prefix a background color; `HI_` ones are the bright shades. They are the ANSI color codes.
+// Sources: [@code-293, modules/task/module.jai:161], [@code-433, first.jai:48], [@code-292, main.jai:159]
 Console_Color :: enum_flags u16 {
     BLACK :: 30;
     RED :: 31;
@@ -210,6 +212,7 @@ pop_console_color :: (to_standard_error := false) {
 // ```jai
 // with_console_color(.RED, #code print("warning\n"), .BOLD);
 // ```
+// Sources: [@code-302, main.jai:277], [@code-436, src/utils.jai:13], [@code-5, engine/core/logging.jai:170]
 with_console_color :: (color: Console_Color, code: Code, style: Console_Style = .NORMAL, to_standard_error := false) #expand {
     set_console_color(color, style, to_standard_error);
     defer reset_console_color(to_standard_error);
@@ -222,6 +225,7 @@ with_console_color :: (color: Console_Color, code: Code, style: Console_Style = 
 // print_color("done: %\n", 3, color = .CYAN);
 // print_color("careful\n", color = .YELLOW, style = .BOLD, to_standard_error = true);
 // ```
+// Sources: [@code-293, modules/task/module.jai:161], [@code-433, first.jai:48], [@code-292, main.jai:159]
 print_color :: (format_string: string, args: ..Any, color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false) {
     set_console_color(color, style, to_standard_error);
     defer reset_console_color(to_standard_error);

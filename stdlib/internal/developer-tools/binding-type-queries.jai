@@ -1,4 +1,5 @@
 // Returns the size in bytes that the size flag in `flags` stands for, or 0 when there is none.
+// Sources: [@code-409, generate_bindings.jai:626]
 size_from_number_flags :: (flags: Number_Flags) -> u32 {
     if flags & ._8BIT return 1;
     if flags & ._16BIT return 2;
@@ -20,6 +21,7 @@ type_has_name :: (type: *CType) -> bool {
 // types are followed to their target first. Returns an empty string when the type refers to no named
 // declaration, and with an error logged when the pointer chain is cyclic. The string belongs to the
 // declaration and is not a copy.
+// Sources: [@code-436, modules/jai-vulkan/generate.jai:248], [@code-407, modules/vulkan/generate.jai:225], [@code-118, modules/Vulkan_1_4/generate.jai:234]
 get_type_name :: (type: *CType, output_name := true, strip_pointers := false) -> string {
     seen: [..] *CType;
 

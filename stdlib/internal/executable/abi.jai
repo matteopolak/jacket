@@ -1488,6 +1488,7 @@ Coff_Data_Directory :: struct {
 }
 
 // Positions in the data-directory table.
+// Sources: [@code-288, modules/Kernel/module.jai:378]
 Coff_Data_Directory_Index :: enum {
     Export_Table :: 0;
     Import_Table :: 1;
@@ -1781,18 +1782,21 @@ Elf_Header_64 :: Elf_Header(u64);
 Elf_Header_32 :: Elf_Header(u32);
 
 // The word size of the file: `ident.class`.
+// Sources: [@code-351, elf.jai:15]
 Elf_Class :: enum u8 {
     _32_BIT :: 1;
     _64_BIT :: 2;
 }
 
 // The byte order of the file: `ident.data`.
+// Sources: [@code-351, elf.jai:16]
 Elf_Endianness :: enum u8 {
     LSB :: 1;
     MSB :: 2;
 }
 
 // The OS ABI: `ident.os_abi`.
+// Sources: [@code-351, elf.jai:18]
 Elf_Abi :: enum u8 {
     SYSTEM_V :: 0x00;
     LINUX :: 0x03;
@@ -1800,6 +1804,7 @@ Elf_Abi :: enum u8 {
 }
 
 // The file type: `type`.
+// Sources: [@code-351, elf.jai:23]
 Elf_Type :: enum u16 {
     NONE :: 0x00;
     REL :: 0x01;
@@ -1813,12 +1818,14 @@ Elf_Type :: enum u16 {
 }
 
 // The `machine` field.
+// Sources: [@code-351, elf.jai:24]
 Elf_Machine :: enum u16 {
     AMD_x64 :: 0x3E;
     ARM_v8 :: 0xB7;
 }
 
 // A section header of a 64-bit file, 64 bytes.
+// Sources: [@code-351, readelf.jai:50]
 Elf_Section_Header :: struct {
     name_offset: u32;
     type: Elf_Section_Type;
@@ -1926,6 +1933,7 @@ Elf_Program_Header_64 :: Elf_Program_Header(u64);
 Elf_Program_Header_32 :: Elf_Program_Header(u32);
 
 // A symbol table entry of a 64-bit file, 24 bytes. `info` holds the binding in its high 4 bits and the type in its low 4; `other` holds the visibility in its low 2.
+// Sources: [@code-351, readelf.jai:111]
 Elf_Symbol :: struct {
     name_offset: u32;
     info: u8;
@@ -1983,6 +1991,7 @@ Elf_Relocation :: struct {
 Elf_Symbol_Id :: #type,isa u32;
 
 // Relocation types of x86-64 and AArch64, under distinct prefixes.
+// Sources: [@code-351, elf.jai:100]
 Elf_Relocation_Type :: enum u32 {
     AMD64_64 :: 1;
     AMD64_PC32 :: 2;

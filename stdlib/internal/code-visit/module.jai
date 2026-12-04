@@ -15,6 +15,7 @@
 // get_subexpressions(*sum, *children);
 // assert(children.count == 2 && children[0] == cast(*Compiler.Code_Node) left);
 // ```
+// Sources: [@code-233, module.jai:235]
 get_subexpressions :: (node: *C.Code_Node, pointers: *[..] *C.Code_Node) {
     if !node return;
 
@@ -198,6 +199,7 @@ get_subexpressions :: (node: *C.Code_Node, pointers: *[..] *C.Code_Node) {
 // get_recursive_nodes_breadth_first(cast(*Compiler.Code_Node) n, *all);
 // assert(all.count == 1);
 // ```
+// Sources: [@code-300, build.jai:88], [@code-361, src/yield.jai:768], [@code-359, src/match.jai:71]
 get_recursive_nodes_breadth_first :: (node: *C.Code_Node, pointers: *[..] *C.Code_Node) {
     queue: [..] *C.Code_Node;
 

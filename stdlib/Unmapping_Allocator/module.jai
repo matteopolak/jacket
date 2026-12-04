@@ -27,6 +27,7 @@ Unmapping_Allocator :: Impl.Unmapping_Allocator;
 // allocator.proc(.FREE, 0, 16, memory, allocator.data);
 // deinit_unmapping_allocator(allocator);
 // ```
+// Sources: [@code-352, examples/main.jai:12], [@code-39, src/main.jai:106], [@code-385, examples/repl.jai:21]
 get_unmapping_allocator :: Impl.get_unmapping_allocator;
 // The allocator procedure; use it through the `Allocator` from [get_unmapping_allocator].
 unmapping_allocator_proc :: Impl.unmapping_allocator_proc;

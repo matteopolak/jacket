@@ -1,4 +1,5 @@
 // The format chunk of a WAV file: encoding, channels, sample rate and sample size.
+// Sources: [@code-24, src/tests.jai:61], [@code-324, src/platform/windows/time_audio.jai:3], [@code-29, platform_thegame.jai:1032]
 Waveformatex :: struct #no_padding {
     wFormatTag: s16;
     nChannels: s16;
@@ -17,9 +18,11 @@ Wave_Extra_Info :: struct {
 }
 
 // `Waveformatex.wFormatTag` value for uncompressed PCM data, which `get_wav_header` accepts.
+// Sources: [@code-29, platform_thegame.jai:1033], [@code-176, examples/33/33.10_play_sound.jai:52], [@code-46, terraria_clone.jai:193]
 WAVE_FORMAT_PCM :: 0x0001;
 
 // `Waveformatex.wFormatTag` value for IMA/DVI ADPCM data, which `get_wav_header` accepts.
+// Sources: [@code-41, Sound_Player_bs842/load.jai:61], [@code-176, examples/33/33.10_play_sound.jai:56], [@code-46, terraria_clone.jai:199]
 WAVE_FORMAT_DVI_ADPCM :: 0x0011;
 
 // Reads the format and sample data out of a WAV file held in memory. `samples` points into
@@ -36,6 +39,7 @@ WAVE_FORMAT_DVI_ADPCM :: 0x0011;
 // format, samples, ok := get_wav_header(file);
 // assert(ok && format.nChannels == 1 && format.nSamplesPerSec == 8000 && samples.count == 4);
 // ```
+// Sources: [@code-24, src/tests.jai:59], [@code-176, examples/33/33.10_play_sound.jai:46], [@code-46, terraria_clone.jai:186]
 get_wav_header :: (file_data: string) -> (format: Waveformatex, samples: string, success: bool = false, extra: Wave_Extra_Info) {
     result: Waveformatex;
     details: Wave_Extra_Info;

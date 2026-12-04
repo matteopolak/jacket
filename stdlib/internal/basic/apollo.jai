@@ -10,8 +10,10 @@
 // seconds, ok := to_seconds(b);
 // assert(ok && seconds == 2);
 // ```
+// Sources: [@code-265, 2015/2015.jai:4], [@code-335, module.jai:402], [@code-22, midi.jai:13]
 Apollo_Time :: #type,isa S128;
 // The `Apollo_Time` that functions return when they fail. Compare with `compare_apollo_times`.
+// Sources: [@code-272, code/archive/bean_game/map_and_menu.jai:395], [@code-85, source/async.jai:46], [@code-91, module.jai:936]
 APOLLO_TIME_INVALID :: Apollo_Time.{ 0, 0x8000000000000000 };
 // The `Apollo_Time` of 1970-01-01 00:00 UTC, the zero of the Unix clock.
 //
@@ -19,11 +21,13 @@ APOLLO_TIME_INVALID :: Apollo_Time.{ 0, 0x8000000000000000 };
 // ct := to_calendar(APOLLO_TIME_FOR_JAN_1_1970);
 // assert(ct.year == 1970 && ct.month_starting_at_0 == 0 && ct.day_of_month_starting_at_0 == 0);
 // ```
+// Sources: [@code-335, module.jai:406], [@code-365, module.jai:691], [@code-72, src/tool_capture/supervise.jai:128]
 APOLLO_TIME_FOR_JAN_1_1970 :: Apollo_Time.{ low = 0xdbd87f0edb7c8000, high = 0x300 };
 // Femtoseconds in a second.
 FEMTOSECONDS :: 1000000000000000;
 
 // Which clock `to_calendar` uses: `.UTC`, or `.LOCAL` for the computer's own time zone.
+// Sources: [@code-321, src/utils.jai:9], [@code-176, examples/06/6B/6B.1_Apollo_time.jai:8], [@code-195, module.jai:32]
 Time_Zone :: enum u32 {
     UTC :: 0;
     LOCAL :: 1;
@@ -36,6 +40,7 @@ Time_Zone :: enum u32 {
 // ct := to_calendar(APOLLO_TIME_FOR_JAN_1_1970);
 // assert(ct.year == 1970 && ct.day_of_week_starting_at_0 == 4); // a Thursday
 // ```
+// Sources: [@code-321, src/utils.jai:13], [@code-188, src/main.jai:166], [@code-176, examples/06/6B/6B.1_Apollo_time.jai:18]
 Calendar_Time :: struct {
     year: s32;
     month_starting_at_0: s8;
@@ -60,6 +65,7 @@ ConvertToApollo :: (m: s64, FACTOR: s64) #expand {
 // minutes, ok := to_milliseconds(t);
 // assert(ok && minutes == 90000);
 // ```
+// Sources: [@code-335, module.jai:403], [@code-22, platforms/linux.jai:400], [@code-119, habit-tracker.jai:86]
 seconds_to_apollo :: (m: s64) -> Apollo_Time {
     return scale_duration(m, 1000000000000000);
 }
@@ -69,6 +75,7 @@ seconds_to_apollo :: (m: s64) -> Apollo_Time {
 // ```jai
 // assert(to_microseconds(milliseconds_to_apollo(3)) == 3000);
 // ```
+// Sources: [@code-248, modules/Rematch/match.jai:555], [@code-391, src/editor_loop.jai:2043], [@code-22, platforms/macos.jai:422]
 milliseconds_to_apollo :: (m: s64) -> Apollo_Time {
     return scale_duration(m, 1000000000000);
 }
@@ -78,6 +85,7 @@ milliseconds_to_apollo :: (m: s64) -> Apollo_Time {
 // ```jai
 // assert(to_nanoseconds(microseconds_to_apollo(5)) == 5000);
 // ```
+// Sources: [@code-111, userspace/priority_test.jai:64], [@code-269, utils/stress.jai:4511]
 microseconds_to_apollo :: (m: s64) -> Apollo_Time {
     return scale_duration(m, 1000000000);
 }
@@ -87,6 +95,7 @@ microseconds_to_apollo :: (m: s64) -> Apollo_Time {
 // ```jai
 // assert(to_nanoseconds(nanoseconds_to_apollo(42)) == 42);
 // ```
+// Sources: [@code-335, module.jai:404], [@code-22, platforms/linux.jai:400], [@code-365, module.jai:689]
 nanoseconds_to_apollo :: (m: s64) -> Apollo_Time {
     return scale_duration(m, 1000000);
 }
@@ -129,6 +138,7 @@ ConvertFromApollo :: inline (t: Apollo_Time, divisor: u64, $DO_ROUNDING: bool) -
 // rounded, ok2 := to_seconds(milliseconds_to_apollo(2500), true);
 // assert(ok2 && rounded == 3);
 // ```
+// Sources: [@code-39, src/display/library.jai:466], [@code-69, modules/datetime/module.jai:74], [@code-279, particles.jai:63]
 to_seconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, success: bool) {
     return ConvertFromApollo(t, 1000000000000000, DO_ROUNDING);
 }
@@ -139,6 +149,7 @@ to_seconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, success: 
 // ms, ok := to_milliseconds(seconds_to_apollo(3));
 // assert(ok && ms == 3000);
 // ```
+// Sources: [@code-265, 2015/2015.jai:19], [@code-22, module.jai:173], [@code-319, src/main.jai:35]
 to_milliseconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, success: bool) {
     return ConvertFromApollo(t, 1000000000000, DO_ROUNDING);
 }
@@ -149,6 +160,7 @@ to_milliseconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, succ
 // us, ok := to_microseconds(milliseconds_to_apollo(1));
 // assert(ok && us == 1000);
 // ```
+// Sources: [@code-265, 2015/2015.jai:14], [@code-195, module.jai:34], [@code-59, main.jai:407]
 to_microseconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, success: bool) {
     return ConvertFromApollo(t, 1000000000, DO_ROUNDING);
 }
@@ -159,6 +171,7 @@ to_microseconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, succ
 // ns, ok := to_nanoseconds(microseconds_to_apollo(1));
 // assert(ok && ns == 1000);
 // ```
+// Sources: [@code-173, Fuzzy_Match/fuzzy_match.jai:90], [@code-124, main.jai:32], [@code-158, examples/lex_all_files.jai:206]
 to_nanoseconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, success: bool) {
     return ConvertFromApollo(t, 1000000, DO_ROUNDING);
 }
@@ -169,6 +182,7 @@ to_nanoseconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, succe
 // assert(compare_apollo_times(seconds_to_apollo(1), seconds_to_apollo(2)) == -1);
 // assert(compare_apollo_times(seconds_to_apollo(2), seconds_to_apollo(2)) == 0);
 // ```
+// Sources: [@code-62, app_loader.jai:63], [@code-207, src/renderer_sokol/shaders/build.jai:12], [@code-213, modules/app_loader.jai:94]
 compare_apollo_times :: (a: Apollo_Time, b: Apollo_Time) -> s32 {
     if a.high < b.high return -1;
     if a.high > b.high return 1;
@@ -184,6 +198,7 @@ compare_apollo_times :: (a: Apollo_Time, b: Apollo_Time) -> s32 {
 // seconds, ok := to_float64_seconds(milliseconds_to_apollo(1500));
 // assert(ok && seconds == 1.5);
 // ```
+// Sources: [@code-216, code_search.jai:820], [@code-188, src/main.jai:221], [@code-176, examples/06/6B/6B.2_measuring_time.jai:18]
 to_float64_seconds :: (input: Apollo_Time) -> (result: float64, success: bool) {
     if input.low == APOLLO_TIME_INVALID.low && input.high == APOLLO_TIME_INVALID.high return 0, false;
     whole, valid := to_seconds(input);
@@ -197,6 +212,7 @@ to_float64_seconds :: (input: Apollo_Time) -> (result: float64, success: bool) {
 // t := to_apollo(0.25);
 // assert(to_milliseconds(t) == 250);
 // ```
+// Sources: [@code-195, periodic_signal.jai:28], [@code-59, main.jai:538], [@code-29, platform_thegame.jai:384]
 to_apollo :: (seconds: float64) -> Apollo_Time #no_aoc {
     // Scale the binary significand exactly before truncating sub-femtosecond bits.
     // This avoids overflowing an s64 intermediate for large finite durations.

@@ -4,10 +4,12 @@
 
 #if OS == .LINUX {
     // The native window handle on this system; `INVALID_WINDOW` is the one that names no window.
+    // Sources: [@code-407, module.jai:61], [@code-350, module.jai:61], [@code-213, src/SGPU_App_Common.jai:708]
     Window_Type :: X11.Window;
     INVALID_WINDOW: Window_Type : 0;
 } else #if OS == .WINDOWS {
     // The native window handle on this system; `INVALID_WINDOW` is the one that names no window.
+    // Sources: [@code-407, module.jai:61], [@code-350, module.jai:61], [@code-213, src/SGPU_App_Common.jai:708]
     Window_Type :: Windows.HWND;
     INVALID_WINDOW: Window_Type : null;
 } else #if OS == .MACOS {

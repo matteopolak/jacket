@@ -1,5 +1,6 @@
 // Calls `context.assertion_failed` with the formatted `message` and returns what it returns. `assert` calls this; call it
 // yourself only to report a failed check of your own.
+// Sources: [@code-400, engine_logging_and_validation.jai:34], [@code-308, Common/module.jai:142], [@code-132, src/baker/baker_main.jai:245]
 assert_helper :: (message := "", args: ..Any, loc := #caller_location) -> bool #no_debug {
     return context.assertion_failed(loc, tprint(message, ..args));
 } @Cold
@@ -15,6 +16,7 @@ assert_helper :: (message := "", args: ..Any, loc := #caller_location) -> bool #
     // count := 3;
     // assert(count > 0, "count must be positive, got %", count);
     // ```
+    // Sources: [@code-151, native/src/render/crt_looks.jai:205], [@code-70, src/main.jai:84], [@code-265, 2015/04.jai:60]
     assert :: (arg: bool, message := "", args: ..Any, loc := #caller_location) #no_debug #expand {
         if !arg assert_helper(message, ..args, loc = loc);
     } @AssertsArgument
@@ -33,6 +35,7 @@ assert_helper :: (message := "", args: ..Any, loc := #caller_location) -> bool #
 // - format_string: the text and insertion markers
 // - args: the values to print, in order
 // - to_standard_error: select standard error instead of standard output
+// Sources: [@code-151, native/src/render/crt_looks.jai:276], [@code-70, first.jai:254], [@code-108, src/compositor/config.jai:316]
 print :: (format_string: string, args: ..Any, to_standard_error := false) -> bytes_printed: s64 {
     builder: String_Builder;
     defer free_buffers(*builder);
@@ -65,6 +68,7 @@ print :: ($format_string: string, to_standard_error := false) -> bytes_printed: 
 // assert(is_integer && is_signed && bits == 16);
 // assert(!is_integer_type(float32));
 // ```
+// Sources: [@code-218, src/module.jai:1548]
 is_integer_type :: ($T: Type) -> (is_integer: bool, is_signed: bool, bits: u8) {
     info := type_info(T);
     if info.type != .INTEGER return false, false, 0;
@@ -78,6 +82,7 @@ is_integer_type :: ($T: Type) -> (is_integer: bool, is_signed: bool, bits: u8) {
 // assert(min(3, 7) == 3);
 // assert(min(2.5, -1.0) == -1.0);
 // ```
+// Sources: [@code-330, module.jai:870], [@code-163, example/blend.jai:375], [@code-261, module.jai:262]
 min :: (a: $T, b: T) -> T {
     if a < b return a;
     return b;
@@ -88,6 +93,7 @@ min :: (a: $T, b: T) -> T {
 // ```jai
 // assert(max(3, 7) == 7);
 // ```
+// Sources: [@code-330, module.jai:1013], [@code-163, example/blend.jai:376], [@code-421, example/blend.jai:376]
 max :: (a: $T, b: T) -> T {
     if a > b return a;
     return b;
@@ -126,6 +132,7 @@ max :: inline (a: $T, x: ..T) -> T #modify {
 // assert(clamp(-5, 0, 10) == 0);
 // assert(clamp(4, 0, 10) == 4);
 // ```
+// Sources: [@code-151, native/src/render/crt_looks.jai:227], [@code-108, src/compositor/config.jai:150], [@code-136, repro_full.jai:64]
 clamp :: (x: $T, a: T, b: T) -> T #modify {
     return IsScalar(T), "clamp requires a scalar type";
 } {
@@ -140,6 +147,7 @@ clamp :: (x: $T, a: T, b: T) -> T #modify {
 // swap(*x, *y);
 // assert(x == 2 && y == 1);
 // ```
+// Sources: [@code-265, 2015/13.jai:43], [@code-186, module.jai:105], [@code-131, base_string.jai:23]
 swap :: inline (a: *$T, b: *T) {
     t := a.*;
     a.* = b.*;
@@ -153,6 +161,7 @@ swap :: inline (a: *$T, b: *T) {
 // assert(to_upper(#char "a") == #char "A");
 // assert(to_upper(#char "1") == #char "1");
 // ```
+// Sources: [@code-140, build.jai:312], [@code-176, examples/19/19.2_bytes.jai:5], [@code-299, Strings/Strings.jai:1006]
 to_upper :: (c: u8) -> u8 {
     if c >= #char "a" && c <= #char "z" return c - 32;
     return c;
@@ -163,6 +172,7 @@ to_upper :: (c: u8) -> u8 {
 // ```jai
 // assert(to_lower(#char "Q") == #char "q");
 // ```
+// Sources: [@code-176, examples/19/19.2_bytes.jai:6], [@code-173, Fuzzy_Match/fuzzy_match.jai:240], [@code-299, Strings/Strings.jai:1861]
 to_lower :: (c: u8) -> u8 {
     if c >= #char "A" && c <= #char "Z" return c + 32;
     return c;
@@ -173,6 +183,7 @@ to_lower :: (c: u8) -> u8 {
 // ```jai
 // assert(is_alpha(#char "x") && !is_alpha(#char "7") && !is_alpha(#char "_"));
 // ```
+// Sources: [@code-302, tests/tests.jai:166], [@code-172, modules/stinky/lexer.jai:127], [@code-339, run.jai:181]
 is_alpha :: (c: u8) -> bool {
     x := to_lower(c);
     return x >= #char "a" && x <= #char "z";
@@ -183,6 +194,7 @@ is_alpha :: (c: u8) -> bool {
 // ```jai
 // assert(is_digit(#char "7") && !is_digit(#char "x"));
 // ```
+// Sources: [@code-265, 2022/07.jai:45], [@code-140, build.jai:303], [@code-367, modules/Toml/module.jai:124]
 is_digit :: (c: u8) -> bool {
     return c >= #char "0" && c <= #char "9";
 } @UseResult
@@ -193,6 +205,7 @@ is_digit :: (c: u8) -> bool {
 // assert(is_alnum(#char "a") && is_alnum(#char "9") && is_alnum(#char "_"));
 // assert(!is_alnum(#char "-"));
 // ```
+// Sources: [@code-45, exhaustive_xml.jai:40], [@code-172, modules/stinky/lexer.jai:128], [@code-353, generator.jai:1499]
 is_alnum :: (c: u8) -> bool {
     return is_alpha(c) || is_digit(c) || c == #char "_";
 } @UseResult
@@ -202,6 +215,7 @@ is_alnum :: (c: u8) -> bool {
 // ```jai
 // assert(is_space(#char " ") && is_space(#char "\n") && !is_space(#char "a"));
 // ```
+// Sources: [@code-117, lexer.jai:87], [@code-139, count-lines.jai:104], [@code-367, modules/Toml/module.jai:437]
 is_space :: (c: u8) -> bool {
     return c == #char " " || (c >= #char "\t" && c <= #char "\r");
 } @UseResult
@@ -211,6 +225,7 @@ is_space :: (c: u8) -> bool {
 // ```jai
 // assert(is_print(#char "~") && !is_print(10));
 // ```
+// Sources: [@code-308, Common/string_builder.jai:107], [@code-12, strings/module.jai:37], [@code-363, src/config.jai:100]
 is_print :: (c: u8) -> bool {
     return c >= 32 && c <= #char "~";
 }
@@ -223,6 +238,7 @@ is_print :: (c: u8) -> bool {
 // advance(*text, 2);
 // assert(text == "llo");
 // ```
+// Sources: [@code-70, src/protocol.jai:244], [@code-265, 2015/06.jai:9], [@code-341, parse.jai:443]
 advance :: inline (s: *string, amount: s64 = 1) {
     s.* = advance(s.*, amount);
 }

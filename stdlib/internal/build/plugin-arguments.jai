@@ -17,6 +17,7 @@
 // ok, plugins, rest := parse_plugin_arguments(args);
 // assert(ok && plugins.count == 1 && plugins[0].name == "Check" && rest.count == 2);
 // ```
+// Sources: [@code-168, build.jai:75], [@code-169, build.jai:197], [@code-422, day1/first.jai:54]
 parse_plugin_arguments :: (args: [] string, starting_index := 0) -> (success: bool, plugins: [..] Plugin_To_Create, remaining_args: [] string) {
     if starting_index < 0 || starting_index > args.count return false, ([..] Plugin_To_Create).{}, args;
 

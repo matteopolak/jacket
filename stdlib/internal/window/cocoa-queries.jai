@@ -16,6 +16,7 @@
 // window := create_window(800, 600, "My game");
 // assert(window != WT.INVALID_WINDOW);
 // ```
+// Sources: [@code-216, code_search.jai:539], [@code-171, main.jai:299], [@code-22, examples/keys.jai:73]
 create_window :: (width: int, height: int, window_name: string, window_x := -1, window_y := -1, parent: Window_Type = null, background_color_rgb := DEFAULT_WINDOW_CREATION_COLOR, wanted_msaa := DEFAULT_MSAA) -> *ObjC.NSWindow {
     init_mac_app();
     window := cast(*ObjC.NSWindow) Cocoa.create_content_window(cast(s32) width, cast(s32) height, window_name, cast(s32) window_x, cast(s32) window_y);
@@ -24,6 +25,7 @@ create_window :: (width: int, height: int, window_name: string, window_x := -1, 
 }
 
 // Starts the Cocoa application object. `create_window` calls it.
+// Sources: [@code-29, platform_thegame.jai:114], [@code-343, examples/utils/macos_window.jai:2], [@code-323, playground/utils/macos_windows.jai:2]
 init_mac_app :: () {
     application_initialized = Cocoa.initialize_application();
 }
@@ -42,6 +44,7 @@ swap_view_buffers :: (win: *ObjC.NSWindow) {
 // x, y, width, height, ok := get_dimensions(window, false);
 // assert(ok && width > 0);
 // ```
+// Sources: [@code-216, code_search.jai:588], [@code-22, examples/keys.jai:142], [@code-319, src/editor/editor.jai:1045]
 get_dimensions :: (window: *ObjC.NSWindow, right_handed: bool) -> (x: s32, y: s32, width: s32, height: s32, success := true) {
     if !window return 0, 0, 0, 0, false;
 
@@ -72,6 +75,7 @@ get_pixel_scale :: (window: *ObjC.NSWindow) -> float {
 // window := create_window(800, 600, "pointer");
 // x, y, ok := get_mouse_pointer_position(window, false);
 // ```
+// Sources: [@code-319, src/editor/editor.jai:840], [@code-270, shortcuts.jai:107], [@code-81, hashlife_ui.jai:329]
 get_mouse_pointer_position :: (window: *ObjC.NSWindow, right_handed: bool) -> x: int, y: int, success: bool {
     if !window return 0, 0, false;
     point := Cocoa.local_mouse_location(window);
@@ -86,6 +90,7 @@ get_mouse_pointer_position :: (window: *ObjC.NSWindow, right_handed: bool) -> x:
 // ```jai,no_run
 // x, y, ok := get_mouse_pointer_position();
 // ```
+// Sources: [@code-319, src/editor/editor.jai:840], [@code-270, shortcuts.jai:107], [@code-81, hashlife_ui.jai:329]
 get_mouse_pointer_position :: inline (right_handed := false) -> x: int, y: int, success: bool {
     point := Cocoa.mouse_location();
     if !right_handed point.y = Cocoa.screen_top() - point.y;
@@ -104,6 +109,7 @@ get_mouse_pointer_position :: inline (right_handed := false) -> x: int, y: int, 
 // ok, width, height := toggle_fullscreen(window, true, *saved);
 // toggle_fullscreen(window, false, *saved);
 // ```
+// Sources: [@code-319, src/main.jai:83], [@code-394, src/main.jai:28], [@code-202, src/core/main.jai:98]
 toggle_fullscreen :: (win: *ObjC.NSWindow, desire_fullscreen: bool, saved: *Saved_Window_Info) -> success: bool, width: s32, height: s32 {
     if !win || !saved return false, 0, 0;
 

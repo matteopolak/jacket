@@ -16,6 +16,7 @@
 // window := create_window(800, 600, "My game");
 // assert(window != WT.INVALID_WINDOW);
 // ```
+// Sources: [@code-216, code_search.jai:539], [@code-171, main.jai:299], [@code-22, examples/keys.jai:73]
 create_window :: (width: int, height: int, window_name: string, window_x := 0, window_y := 0, parent: Window_Type = None, background_color_rgb := DEFAULT_WINDOW_CREATION_COLOR, wanted_msaa: s32 = DEFAULT_MSAA) -> Window {
     if width <= 0 || height <= 0 || width > 0x7fffffff || height > 0x7fffffff return None;
 

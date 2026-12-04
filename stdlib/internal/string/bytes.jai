@@ -1,4 +1,5 @@
 // The bytes [trim], [trim_left] and [trim_right] remove by default: space, tab, carriage return and line feed.
+// Sources: [@code-251, splitbill.jai:72], [@code-425, src/editor/scope.jai:306], [@code-408, main.jai:1551]
 DEFAULT_SPACES :: " \t\r\n";
 // The bytes [parse_token] treats as tokens of their own by default: `;`, `=`, `(` and `)`.
 DEFAULT_DELIMITERS :: ";=()";
@@ -11,6 +12,7 @@ DEFAULT_DELIMITERS :: ";=()";
 // assert(slice("abc", 2, 10) == "c"); // cut short, not an error
 // assert(slice("abc", 5, 1) == "");
 // ```
+// Sources: [@code-151, native/src/render/crt_looks.jai:256], [@code-70, src/xml.jai:133], [@code-108, src/common/ini.jai:13]
 slice :: inline (s: string, index: s64, count: s64) -> string {
     assert(index >= 0 && count >= 0);
     if index >= s.count return "";
@@ -28,6 +30,7 @@ slice :: inline (s: string, index: s64, count: s64) -> string {
 // assert(compare("ab", "ab") == 0);
 // assert(compare("a", "ab") == -1);
 // ```
+// Sources: [@code-265, 2018/04.jai:4], [@code-405, jai/modules/jaison/generic.jai:191], [@code-302, tests/tests.jai:96]
 compare :: (a: string, b: string) -> int {
     count := min(a.count, b.count);
 
@@ -57,6 +60,7 @@ compare :: (a: string, b: string) -> int {
 // assert(compare_nocase("Hello", "hELLO") == 0);
 // assert(compare_nocase("a", "B") == -1);
 // ```
+// Sources: [@code-85, source/main.jai:1606], [@code-5, engine/ui/asset_browser.jai:542], [@code-12, strings/module.jai:42]
 compare_nocase :: (a: string, b: string) -> int {
     for i: 0..min(a.count, b.count) - 1 {
         x := to_lower(a[i]);
@@ -76,6 +80,7 @@ compare_nocase :: (a: string, b: string) -> int {
 // ```jai
 // assert(equal("jai", "jai") && !equal("jai", "Jai"));
 // ```
+// Sources: [@code-265, 2015/05.jai:50], [@code-405, jai/modules/jaison/module.jai:141], [@code-388, obj.jai:59]
 equal :: (a: string, b: string) -> bool {
     return a == b;
 } @UseResult
@@ -86,6 +91,7 @@ equal :: (a: string, b: string) -> bool {
 // assert(equal_nocase("MiXeD", "mixed"));
 // assert(!equal_nocase("abc", "abcd"));
 // ```
+// Sources: [@code-220, module.jai:118], [@code-388, asset_builder.jai:873], [@code-226, module.jai:878]
 equal_nocase :: (a: string, b: string) -> bool {
     return compare_nocase(a, b) == 0;
 }
@@ -96,6 +102,7 @@ equal_nocase :: (a: string, b: string) -> bool {
 // assert(begins_with("filename.txt", "file"));
 // assert(!begins_with("file", "filename"));
 // ```
+// Sources: [@code-151, app/tests/crt_test.jai:91], [@code-70, src/xml.jai:133], [@code-108, src/compositor/config.jai:196]
 begins_with :: (s: string, prefix: string) -> bool {
     return s.count >= prefix.count && slice(s, 0, prefix.count) == prefix;
 } @UseResult
@@ -106,6 +113,7 @@ begins_with :: (s: string, prefix: string) -> bool {
 // assert(ends_with("filename.txt", ".txt"));
 // assert(!ends_with("txt", "name.txt"));
 // ```
+// Sources: [@code-70, src/main.jai:76], [@code-302, tests/tests.jai:35], [@code-260, build-asset.jai:13]
 ends_with :: (s: string, suffix: string) -> bool {
     return s.count >= suffix.count && slice(s, s.count - suffix.count, suffix.count) == suffix;
 } @UseResult
@@ -115,6 +123,7 @@ ends_with :: (s: string, suffix: string) -> bool {
 // ```jai
 // assert(begins_with_nocase("Content-Length: 5", "content-length"));
 // ```
+// Sources: [@code-292, main.jai:187], [@code-220, module.jai:105], [@code-85, source/command_palette.jai:983]
 begins_with_nocase :: (s: string, prefix: string) -> bool {
     return s.count >= prefix.count && equal_nocase(slice(s, 0, prefix.count), prefix);
 }
@@ -124,6 +133,7 @@ begins_with_nocase :: (s: string, prefix: string) -> bool {
 // ```jai
 // assert(ends_with_nocase("PHOTO.JPG", ".jpg"));
 // ```
+// Sources: [@code-220, module.jai:105], [@code-390, Win32_Platform.jai:505], [@code-187, src/main.jai:66]
 ends_with_nocase :: (s: string, suffix: string) -> bool {
     return s.count >= suffix.count && equal_nocase(slice(s, s.count - suffix.count, suffix.count), suffix);
 }
@@ -134,6 +144,7 @@ ends_with_nocase :: (s: string, suffix: string) -> bool {
 // assert(is_any(#char "b", "abc"));
 // assert(!is_any(#char "z", "abc"));
 // ```
+// Sources: [@code-353, generator.jai:1451], [@code-176, examples/19/19.2_bytes.jai:13], [@code-378, module.jai:422]
 is_any :: (c: u8, chars: string) -> bool {
     for byte: chars if byte == c return true;
     return false;
@@ -155,6 +166,7 @@ VECTOR_MIN :: 64;
 // assert(find_index_from_left("a/b/c", #char "/", 2) == 3);
 // assert(find_index_from_left("abc", #char "/") == -1);
 // ```
+// Sources: [@code-151, native/src/render/crt_looks.jai:253], [@code-70, src/xml.jai:91], [@code-108, src/common/fuzzy.jai:8]
 find_index_from_left :: (s: string, byte: u8, start_index := 0) -> s64 #no_abc {
     if s.count - start_index >= VECTOR_MIN return vector_find(s, byte, start_index);
     for i: max(start_index, 0)..s.count - 1 if s[i] == byte return i;
@@ -166,6 +178,7 @@ find_index_from_left :: (s: string, byte: u8, start_index := 0) -> s64 #no_abc {
 // ```jai
 // assert(find_index_from_right("a/b/c", #char "/") == 3);
 // ```
+// Sources: [@code-216, code_search.jai:466], [@code-71, tools/lesson-check/check.jai:162], [@code-176, examples/19/19.4_string_operations.jai:74]
 find_index_from_right :: (s: string, byte: u8) -> s64 #no_abc {
     if s.count >= VECTOR_MIN return vector_find_last(s, byte);
     return scan_last(s, byte);
@@ -191,6 +204,7 @@ scan_last :: inline (s: string, byte: u8) -> s64 #no_abc {
 // assert(find_index_of_any_from_left("key=value;", "=;") == 3);
 // assert(find_index_of_any_from_left("key=value;", "=;", 4) == 9);
 // ```
+// Sources: [@code-251, splitbill.jai:72], [@code-72, src/discord/account.jai:294], [@code-45, ste.jai:306]
 find_index_of_any_from_left :: (s: string, bytes: string, start_index := 0) -> s64 #no_abc {
     if s.count - start_index >= VECTOR_MIN return vector_find_any(s, bytes, start_index);
     for i: max(start_index, 0)..s.count - 1 if is_any(s[i], bytes) return i;
@@ -202,6 +216,7 @@ find_index_of_any_from_left :: (s: string, bytes: string, start_index := 0) -> s
 // ```jai
 // assert(find_index_of_any_from_right("dir\\sub/file", "/\\") == 7);
 // ```
+// Sources: [@code-72, src/discord/guild_admin.jai:870], [@code-245, src/framework/kit/multipart.jai:289], [@code-299, tests/simd_test.jai:229]
 find_index_of_any_from_right :: (s: string, bytes: string) -> s64 #no_abc {
     if s.count >= VECTOR_MIN return vector_find_last_any(s, bytes);
     return scan_last_any(s, bytes);
@@ -287,6 +302,7 @@ find_index_from_right :: (s: string, substring: string) -> s64 {
 // index, found := index_of_string_nocase("Hello World", "WORLD");
 // assert(found && index == 6);
 // ```
+// Sources: [@code-221, generate.jai:65], [@code-12, strings/module.jai:86]
 index_of_string_nocase :: (s: string, substring: string) -> int, found: bool {
     if substring.count == 0 || substring.count > s.count return -1, false;
     for i: 0..s.count - substring.count if equal_nocase(slice(s, i, substring.count), substring) return i, true;
@@ -300,6 +316,7 @@ index_of_string_nocase :: (s: string, substring: string) -> int, found: bool {
 // found, rest := contains("copper/blue", "per/");
 // assert(found && rest == "blue");
 // ```
+// Sources: [@code-108, tests/run.jai:171], [@code-265, 2023/19.jai:117], [@code-117, lexer.jai:202]
 contains :: (s: string, substring: string) -> (found: bool, remainder: string) {
     i := find_index_from_left(s, substring);
     if i < 0 return false, "";
@@ -312,6 +329,7 @@ contains :: (s: string, substring: string) -> (found: bool, remainder: string) {
 // found, rest := contains_nocase("abcDEFghi", "def");
 // assert(found && rest == "ghi");
 // ```
+// Sources: [@code-154, tools/os.jai:33], [@code-5, engine/ui/asset_browser.jai:644], [@code-12, strings/module.jai:54]
 contains_nocase :: (s: string, substring: string) -> (found: bool, remainder: string) {
     i, found := index_of_string_nocase(s, substring);
     if !found return false, "";
@@ -336,6 +354,7 @@ contains :: (s: string, char: u8) -> (found: bool, remainder: string) {
 // found, rest := contains_any_character("a,b;c", ";,");
 // assert(found && rest == "b;c");
 // ```
+// Sources: [@code-141, patterns.jai:122], [@code-42, code/json.jai:478], [@code-19, modules/osor_vulkan/generate_code/generate_vulkan_code.jai:642]
 contains_any_character :: (s: string, chars: string) -> (found: bool, remainder: string) {
     i := find_index_of_any_from_left(s, chars);
     if i < 0 return false, "";
@@ -366,6 +385,7 @@ contains_any_string :: (s: string, substrings: ..string) -> (found: bool, remain
 // replace_chars(text, "-_", #char " ");
 // assert(text == "a b c");
 // ```
+// Sources: [@code-154, tools/filesystem.jai:59], [@code-272, code/archive/bean_game/website/website.jai:292], [@code-401, src/vulkan.jai:2104]
 replace_chars :: (s: string, chars: string, replacement: u8) {
     for i: 0..s.count - 1 if is_any(s[i], chars) s.data[i] = replacement;
 }
@@ -380,6 +400,7 @@ replace_chars :: (s: string, chars: string, replacement: u8) {
 // to_lower_in_place(text);
 // assert(text == "mixed");
 // ```
+// Sources: [@code-360, src/serialize.jai:278], [@code-272, code/archive/bean_game/map_and_menu.jai:421], [@code-29, thegame_settings.jai:417]
 to_lower_in_place :: ($$s: string) {
     for i: 0..s.count - 1 s.data[i] = to_lower(s[i]);
 }
@@ -393,6 +414,7 @@ to_lower_in_place :: ($$s: string) {
 // to_upper_in_place(text);
 // assert(text == "MIXED");
 // ```
+// Sources: [@code-207, first.jai:109], [@code-246, wayland-scanner-jai.jai:113], [@code-1, modules/DTLS.jai:1341]
 to_upper_in_place :: ($$s: string) {
     for i: 0..s.count - 1 s.data[i] = to_upper(s[i]);
 }
@@ -405,6 +427,7 @@ to_upper_in_place :: ($$s: string) {
 // defer free(lower);
 // assert(lower == "hello");
 // ```
+// Sources: [@code-108, src/compositor/config.jai:114], [@code-292, main.jai:73], [@code-344, build.jai:324]
 to_lower_copy :: (s: string) -> string {
     result := copy_string(s);
     to_lower_in_place(result);
@@ -419,6 +442,7 @@ to_lower_copy :: (s: string) -> string {
 // defer free(upper);
 // assert(upper == "HELLO");
 // ```
+// Sources: [@code-405, jai/modules/jaison/examples/example.jai:389], [@code-140, build.jai:177], [@code-388, meta_generator.jai:879]
 to_upper_copy :: (s: string) -> string {
     result := copy_string(s);
     to_upper_in_place(result);
@@ -430,6 +454,7 @@ to_upper_copy :: (s: string) -> string {
 // ```jai
 // assert(trim_left("  hi ") == "hi ");
 // ```
+// Sources: [@code-265, 2016/03.jai:18], [@code-405, jai/modules/jaison/generic.jai:75], [@code-433, main.jai:335]
 trim_left :: (s: string, chars := DEFAULT_SPACES) -> string {
     i: s64;
     while i < s.count && is_any(s[i], chars) i += 1;
@@ -441,6 +466,7 @@ trim_left :: (s: string, chars := DEFAULT_SPACES) -> string {
 // ```jai
 // assert(trim_right("  hi ") == "  hi");
 // ```
+// Sources: [@code-252, template/build.jai:17], [@code-100, day1_sol1.jai:27], [@code-216, code_search.jai:765]
 trim_right :: (s: string, chars := DEFAULT_SPACES) -> string {
     count := s.count;
     while count > 0 && is_any(s[count - 1], chars) count -= 1;
@@ -455,6 +481,7 @@ trim_right :: (s: string, chars := DEFAULT_SPACES) -> string {
 // ```
 //
 // - chars: the bytes to cut off, as a string of them: whitespace by default.
+// Sources: [@code-151, native/src/render/crt_looks.jai:259], [@code-108, src/common/ini.jai:7], [@code-265, 2017/02.jai:5]
 trim :: (s: string, chars := DEFAULT_SPACES) -> string {
     return trim_right(trim_left(s, chars), chars);
 } @UseResult
@@ -464,6 +491,7 @@ trim :: (s: string, chars := DEFAULT_SPACES) -> string {
 // ```jai
 // assert(eat_trailing_spaces("word \t\n") == "word");
 // ```
+// Sources: [@code-239, src/browser.jai:190]
 eat_trailing_spaces :: (_s: string) -> string {
     return trim_right(_s);
 }
@@ -483,6 +511,7 @@ eat_until_space :: (_s: string) -> string {
 // ```jai
 // assert(stop_at_any("name=value", "=:") == "name");
 // ```
+// Sources: [@code-140, build.jai:127], [@code-154, tools/reflection.jai:47], [@code-45, keybinds.jai:170]
 stop_at_any :: (s: string, bytes: string) -> string {
     i := find_index_of_any_from_left(s, bytes);
     if i < 0 return s;
@@ -498,6 +527,7 @@ stop_at_any :: (s: string, bytes: string) -> string {
 // normalize_line_endings(*text);
 // assert(text == "a\nb\rc");
 // ```
+// Sources: [@code-11, problems.jai:216]
 normalize_line_endings :: (s: *string) {
     write: s64;
 
@@ -536,6 +566,7 @@ normalize_line_endings :: (s: string) -> string {
 // found, left, right = split_from_left("none", #char "=");
 // assert(!found && left == "none" && right == "");
 // ```
+// Sources: [@code-265, 2025/11.jai:60], [@code-140, build.jai:280], [@code-322, file/parse.jai:19]
 split_from_left :: (s: string, byte: u8) -> (found: bool, left: string, right: string) {
     i := find_index_from_left(s, byte);
     if i < 0 return false, s, "";
@@ -554,6 +585,7 @@ split_from_left :: (s: string, byte: u8) -> (found: bool, left: string, right: s
 // found, left, right = split_from_right("abc", #char ".");
 // assert(!found && left == "abc" && right == "");
 // ```
+// Sources: [@code-388, asset_builder.jai:447], [@code-258, parse_request.jai:83], [@code-39, src/display/uci.jai:156]
 split_from_right :: (s: string, byte: u8) -> (found: bool, left: string, right: string) {
     i := find_index_from_right(s, byte);
     if i < 0 return false, s, "";
@@ -595,6 +627,7 @@ split_from_right :: (s: string, separator: string) -> (found: bool, left: string
 // found, left, right := split_from_left_by_any("a,b;c", ",;");
 // assert(found && left == "a" && right == "b;c");
 // ```
+// Sources: [@code-406, voronoi.jai:219], [@code-381, dom.jai:273], [@code-1, modules/Sdp.jai:63]
 split_from_left_by_any :: (s: string, bytes: string) -> (found: bool, left: string, right: string) {
     i := find_index_of_any_from_left(s, bytes);
     if i < 0 return false, s, "";
@@ -608,6 +641,7 @@ split_from_left_by_any :: (s: string, bytes: string) -> (found: bool, left: stri
 // found, left, right := split_from_right_by_any("a,b;c", ",;");
 // assert(found && left == "a,b" && right == "c");
 // ```
+// Sources: [@code-29, platform_thegame.jai:2238], [@code-111, modules/FAT16.jai:458], [@code-6, src/config_migrator.jai:92]
 split_from_right_by_any :: (s: string, bytes: string) -> (found: bool, left: string, right: string) {
     i := find_index_of_any_from_right(s, bytes);
     if i < 0 return false, s, "";
@@ -680,6 +714,7 @@ join :: (inputs: ..string, separator := "", before_first := false, after_last :=
 // defer free(result);
 // assert(result == "xxa" && count == 2);
 // ```
+// Sources: [@code-216, code_search.jai:766], [@code-220, reader.jai:1217], [@code-71, first.jai:153]
 replace :: (s: string, old: string, new: string) -> string, ocurrences: int {
     builder: String_Builder;
 

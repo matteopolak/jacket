@@ -1,4 +1,5 @@
 // Starts the controller backend. `update_gamepad` calls it on first use.
+// Sources: [@code-418, first.jai:5], [@code-154, yae.jai:79], [@code-400, input/input_update.jai:7]
 init_gamepad :: () {
     if initialized return;
 
@@ -23,6 +24,7 @@ init_gamepad :: () {
 
 // Reads the controller and refreshes `gamepad`. Call once per frame. Buttons that changed since the
 // last call carry `START` or `END`.
+// Sources: [@code-418, first.jai:9], [@code-154, yae.jai:223], [@code-400, input/input_update.jai:12]
 update_gamepad :: () {
     init_gamepad();
     SDL.SDL_PumpEvents();

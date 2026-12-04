@@ -40,6 +40,7 @@ using,only(CRASH_HANDLER_USE_SEPARATE_THREAD, Crash_Handler, crash_handler, Asse
     }
 
     // Returns false: there is no debugger to detect on this target.
+    // Sources: [@code-331, examples/http_server.jai:13]
     is_debugger_present :: inline () -> bool {
         return os_is_debugger_present();
     }

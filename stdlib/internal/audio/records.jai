@@ -19,6 +19,7 @@ OUTPUT_CHANNELS_MAX :: ACHANNEL_MAX;
 MAX_CHANNELS_PER_SOUND :: 8;
 
 // Groups of streams that share a mix level.
+// Sources: [@code-319, src/core/audio.jai:2], [@code-202, src/core/assets.jai:136], [@code-270, shortcuts.jai:187]
 Sound_Category :: enum u32 {
     GENERAL_SFX :: 0;
     AMBIENCES :: 1;
@@ -66,6 +67,7 @@ Audio_Dest_Sample :: struct {
 }
 
 // A loaded sound: raw 16-bit samples, or compressed data that is decoded while it plays.
+// Sources: [@code-319, src/core/audio.jai:1], [@code-202, game.jai:30], [@code-270, shortcuts.jai:103]
 Sound_Data :: struct {
     using resource: struct {
         name: string;
@@ -105,6 +107,7 @@ Sound_Data :: struct {
 }
 
 // A sound being played. Set the public fields before `start_playing`.
+// Sources: [@code-319, src/core/audio.jai:25], [@code-202, src/core/assets.jai:138], [@code-113, source/looping_sound.jai:42]
 Sound_Stream :: struct {
     user_data_u64: u64;
     user_data_pointer: *void;

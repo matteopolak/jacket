@@ -1,6 +1,7 @@
 // One rectangle's worth of data: a name and a size, with children inside it. A leaf's `size` is set
 // by the caller; a parent's is the sum of its children's, filled in by `recompute_if_dirty`.
 // The `user_data_` fields are free for the program.
+// Sources: [@code-282, codex_view/src/treemap.jai:264]
 Treemap_Node :: struct {
     name: string;
     size: float64;
@@ -13,6 +14,7 @@ Treemap_Node :: struct {
 }
 
 // A tree of sized nodes to be drawn as nested rectangles. Build it with `add_node`.
+// Sources: [@code-282, codex_view/src/treemap.jai:2]
 Treemap :: struct {
     nodes: Bucket_Array(Treemap_Node, 1024);
     root: *Treemap_Node;
@@ -20,6 +22,7 @@ Treemap :: struct {
 }
 
 // Where one node landed: its top-left `corner`, its `size`, and the `border` taken from its edges.
+// Sources: [@code-282, codex_view/src/treemap.jai:297]
 Display_Node :: struct {
     corner: Vector2;
     size: Vector2;
@@ -28,6 +31,7 @@ Display_Node :: struct {
 }
 
 // The rectangles a `Treemap` lays out to in a given area, one `Display_Node` per node, indexed with `get_index`.
+// Sources: [@code-282, codex_view/src/treemap.jai:3]
 Treemap_Display :: struct {
     nodes: [..] Display_Node;
     treemap: *Treemap;
@@ -36,6 +40,7 @@ Treemap_Display :: struct {
 }
 
 // Indexes into a node's four `border` widths.
+// Sources: [@code-282, codex_view/src/treemap.jai:332]
 Border_Direction :: enum u8 {
     EAST :: 0;
     NORTH :: 1;
