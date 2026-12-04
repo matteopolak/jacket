@@ -41,7 +41,7 @@ from corpus import upstream_sandbox as usb
 from toolkit.repo import ROOT
 
 MAIN = re.compile(r"^[ \t]*main[ \t]*::", re.M)
-SKIPPED_DIRECTORIES = {".git", "node_modules"}
+SKIPPED_DIRECTORIES = {".git", "node_modules", ".build"}
 # After files that declare `main`: the names a project's own build or library starts from.
 FALLBACK_ENTRIES = ("build.jai", "first.jai", "module.jai")
 
@@ -54,6 +54,7 @@ class Repo:
     commit: str | None
     fork: bool
     source: str
+    checkable: bool = True
 
 
 @dataclass
@@ -77,12 +78,23 @@ def mirror_head(git_dir: Path) -> str | None:
     return run.stdout.strip() or None
 
 
+def text_only_repos(sources: Path) -> set[str]:
+    """Directory names (lowercase) of the repositories marked `text-only` in `inventory/high-risk-review.tsv`
+    (columns: repo, decision, reason). The audit reads them as text; they are never checked."""
+    review = sources / "inventory/high-risk-review.tsv"
+    if not review.exists():
+        return set()
+    rows = (line.split("\t") for line in review.read_text().splitlines() if line.strip() and not line.startswith("#"))
+    return {row[0].replace("/", "--").lower() for row in rows if len(row) > 1 and row[1] == "text-only"}
+
+
 def discover_repos(root: Path, sources: Path, corpus: Path) -> list[Repo]:
     """The pinned corpus and the cloned reference repositories, with the URL and commit each was taken at."""
     pins = {p["repository"].replace("/", "--"): p for p in json.loads((root / "corpus/upstreams.json").read_text())["projects"]}
     inventory = {r["full_name"].replace("/", "--").lower(): r for r in load_jsonl(sources / "inventory/inventory-repos.jsonl")}
     references = {Path(r["path"]).name: r for r in load_jsonl(sources / "inventory/reference-repos.jsonl")}
     repos: list[Repo] = []
+    text_only = text_only_repos(sources)
     taken: set[str] = set()
     if corpus.is_dir():
         for path in sorted(corpus.iterdir()):
@@ -102,7 +114,7 @@ def discover_repos(root: Path, sources: Path, corpus: Path) -> list[Repo]:
             ref = references.get(path.name)
             url = ref["url"] if ref else (info["url"] if info else "https://github.com/" + path.name.replace("--", "/", 1))
             commit = ref["commit"] if ref else mirror_head(sources / "output/cache/upstream" / (path.name + ".git"))
-            repos.append(Repo("github/" + path.name, path, url, commit, bool(info and info["fork"]), "repos/github"))
+            repos.append(Repo("github/" + path.name, path, url, commit, bool(info and info["fork"]), "repos/github", path.name.lower() not in text_only))
     return repos
 
 
@@ -145,7 +157,7 @@ def plan(repos: list[Repo], cases: list[dict], corpus: Path, per_repo: int, text
         covered.add(repo.id)
         units.append(Unit(repo.id, corpus / case["path"], list(case.get("args", []))))
     for repo in repos:
-        if repo.id not in covered and text in repo.id:
+        if repo.checkable and repo.id not in covered and text in repo.id:
             units.extend(Unit(repo.id, entry, []) for entry in entry_points(repo.path, per_repo))
     return units
 

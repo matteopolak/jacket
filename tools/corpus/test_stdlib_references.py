@@ -33,6 +33,20 @@ class EntryPointTests(unittest.TestCase):
             self.assertEqual(len(sr.entry_points(r.path, 2)), 2)
 
 
+class TextOnlyTests(unittest.TestCase):
+    def test_a_text_only_repository_is_never_planned_for_checking(self):
+        with tempfile.TemporaryDirectory() as d:
+            sources = Path(d) / "sources"
+            (sources / "inventory").mkdir(parents=True)
+            (sources / "inventory/high-risk-review.tsv").write_text(
+                "# repo\tdecision\treason\nA/B\ttext-only\tbuild scripts\nC/D\texcluded\tvendors modules\n")
+            self.assertEqual(sr.text_only_repos(sources), {"a--b"})
+            r = repo(Path(d), "a--b")
+            (r.path / "main.jai").write_text("main :: () {}\n")
+            r.checkable = False
+            self.assertEqual(sr.plan([r], [], Path(d), 3, ""), [])
+
+
 class PlanTests(unittest.TestCase):
     def test_a_repository_with_a_case_is_checked_through_it_only(self):
         with tempfile.TemporaryDirectory() as d:
