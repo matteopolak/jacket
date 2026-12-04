@@ -17,6 +17,9 @@ class SlugTests(unittest.TestCase):
     def test_a_title_of_only_stop_words_is_kept(self):
         self.assertEqual(keys.slug("The A"), "the-a")
 
+    def test_slug_leaves_out_release_channel_words(self):
+        self.assertEqual(keys.slug("Fix compiler bug, then ship beta"), "fix-compiler-bug-then-ship")
+
 
 class FormTests(unittest.TestCase):
     def test_code_is_owner_and_repository(self):

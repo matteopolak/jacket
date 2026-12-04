@@ -2,7 +2,7 @@
 
 Build options, targets, cross-compilation, linking, output files and compiler command-line options.
 
-Command-line compilation of a Jai source file does not run a metaprogram by default. [@jblow-2020-12-06-q-programming-language-beta-users, 0:19:03]
+Command-line compilation of a Jai source file does not run a metaprogram by default. [@jblow-2020-12-06-q-programming-language-users, 0:19:03]
 
 ## Compiler options
 

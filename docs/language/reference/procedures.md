@@ -68,7 +68,7 @@ Procedure types include the types of all arguments and return values. [@jblow-st
 
 A flag set on a procedure declaration is the default at the call site unless overridden there. [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party-angqmk0i3im, 2:55:02]
 
-Procedure declaration notes attach only to declarations. [@jblow-2020-12-06-q-programming-language-beta-users, 1:36:42]
+Procedure declaration notes attach only to declarations. [@jblow-2020-12-06-q-programming-language-users, 1:36:42]
 
 A procedure call can be marked for inlining by writing `inline` before the call. [@reddit-2026-07-17-can-i-inline-function-callsite-instead-oy3k3as]
 

@@ -4,7 +4,7 @@ The implicit `context`, `push_context`, allocators and temporary storage.
 
 ## The implicit context
 
-The compiler starts the program’s context before the program runs, and the context can be modified. [@jblow-stream-2019-01-29-compiler-work, 3:56:26] [@jblow-2020-12-06-q-programming-language-beta-users, 0:26:53]
+The compiler starts the program’s context before the program runs, and the context can be modified. [@jblow-stream-2019-01-29-compiler-work, 3:56:26] [@jblow-2020-12-06-q-programming-language-users, 0:26:53]
 
 The context starts with the members in `Context_Base`, and procedures can add declarations to it with `#add_context`. [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:44:30] [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:45:34]
 
@@ -18,7 +18,7 @@ A new context is active inside the braces of its push, and the previously active
 
 ## Allocators
 
-Programs can add their own allocators to the context, and `context.allocator` can be called directly to obtain memory. [@jblow-2020-12-06-q-programming-language-beta-users, 2:48:09] [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:22:57]
+Programs can add their own allocators to the context, and `context.allocator` can be called directly to obtain memory. [@jblow-2020-12-06-q-programming-language-users, 2:48:09] [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:22:57]
 
 The standard memory allocator obtains memory through `context.allocator`. [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:21:19]
 
@@ -38,4 +38,4 @@ Pointers to temporary storage should not be passed between threads. [@jblow-stre
 
 A temporary allocator uses a linear allocation strategy that advances a pointer when free memory is available, and individual allocations cannot be freed. [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 2:50:42] [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 2:53:06]
 
-A program can use a temporary allocator with behavior different from the default temporary allocator. [@jblow-2020-12-06-q-programming-language-beta-users, 2:49:04]
+A program can use a temporary allocator with behavior different from the default temporary allocator. [@jblow-2020-12-06-q-programming-language-users, 2:49:04]

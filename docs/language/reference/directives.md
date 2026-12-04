@@ -26,7 +26,7 @@ A `#run` directive inside a macro definition does not execute while the macro is
 
 A procedure must compile before it runs, so a compile error while compiling the procedure can occur before its intended error message runs. [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:51:56]
 
-Run directives can produce a circular dependency error if each waits for the other to insert names. [@jblow-2020-12-06-q-programming-language-beta-users, 1:28:40]
+Run directives can produce a circular dependency error if each waits for the other to insert names. [@jblow-2020-12-06-q-programming-language-users, 1:28:40]
 
 The compiler uses dependencies to determine when run directives execute. [@jblow-stream-2019-01-29-compiler-work, 1:53:47]
 

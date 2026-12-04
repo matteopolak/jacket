@@ -235,7 +235,7 @@ https://news.ycombinator.com/item?id=37370952
 Date: 2023-09-03
 Author: mariusor
 
-## hn-2026-05-04-got-into-jai-closed-beta-march-48013757
+## hn-2026-05-04-got-into-jai-closed-march-48013757
 
 Got into Jai closed beta on March 2026
 
@@ -244,7 +244,7 @@ https://news.ycombinator.com/item?id=48013757
 Date: 2026-05-04
 Author: demonkingswarn
 
-## hn-2026-05-07-got-into-jai-closed-beta-march-48047159
+## hn-2026-05-07-got-into-jai-closed-march-48047159
 
 Got into Jai closed beta on March 2026
 
@@ -379,7 +379,7 @@ https://www.reddit.com/r/Jai/comments/kbmx7b/where_to_get_the_compiler/gfiecvn/
 Date: 2020-12-12
 Author: GivupPlz
 
-## reddit-2020-12-19-notes-recent-beta-discussion-ggcem61
+## reddit-2020-12-19-notes-recent-discussion-ggcem61
 
 r/Jai threads
 

@@ -137,7 +137,7 @@ https://www.youtube.com/watch?v=rzE6bz2Uf7g
 Date: 2020-11-30
 Author: Jonathan Blow
 
-## jblow-2020-12-06-q-programming-language-beta-users
+## jblow-2020-12-06-q-programming-language-users
 
 Q&A with Programming Language Beta Users
 
@@ -641,7 +641,7 @@ https://www.youtube.com/watch?v=KCwOHX0W0JM
 Date: 2020-12-03
 Author: UNOFFICIAL Jonathan Blow stream archive
 
-## jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship-beta
+## jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship
 
 Programming: Compiler stuff, maybe ship beta
 
@@ -884,7 +884,7 @@ https://www.youtube.com/watch?v=PZHDDFcrzWk
 Date: 2023-06-13
 Author: UNOFFICIAL Jonathan Blow stream archive
 
-## jblow-stream-2023-07-12-fix-compiler-bug-then-ship-beta
+## jblow-stream-2023-07-12-fix-compiler-bug-then-ship
 
 Fix compiler bug, then ship beta, then start weekend project.
 

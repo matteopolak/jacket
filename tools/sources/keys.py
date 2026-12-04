@@ -36,7 +36,7 @@ CHANNELS = {
     "jonathan blow clips": "jblow-clips",
     "j_blow": "jblow-alt",
 }
-STOPWORDS = frozenset("a an the of for to in on and or is at with".split())
+STOPWORDS = frozenset("a an the of for to in on and or is at with beta official unofficial oracle".split())
 TITLE_WORDS = 6
 CHANNEL_WORDS = 3
 MAX_TITLE = 48

@@ -24,6 +24,6 @@ The built-in assembler supports x86 only. [@x-2024-12-24-1871638900554317934]
 
 ## SIMD
 
-SIMD intrinsics are implemented separately for each backend and for compile-time execution. [@jblow-2020-12-06-q-programming-language-beta-users, 2:52:46]
+SIMD intrinsics are implemented separately for each backend and for compile-time execution. [@jblow-2020-12-06-q-programming-language-users, 2:52:46]
 
-SIMD intrinsics must be implemented inside the compiler rather than imported from a header by a metaprogram. [@jblow-2020-12-06-q-programming-language-beta-users, 2:52:37]
+SIMD intrinsics must be implemented inside the compiler rather than imported from a header by a metaprogram. [@jblow-2020-12-06-q-programming-language-users, 2:52:37]
