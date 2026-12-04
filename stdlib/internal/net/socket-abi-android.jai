@@ -1,9 +1,8 @@
 // Native socket declarations for android.
 #scope_file
 #import "internal/bindings/posix-api";
+P :: #import "internal/bindings/posix-api";
 
-// Unix select takes the native timeval through a private spelling.
-TIMEVAL :: timeval;
 libc :: #system_library "libc"; @native(external)
 #scope_export
 
@@ -42,15 +41,9 @@ AI :: enum_flags u32 {
     AI_DEFAULT :: DEFAULT;
 }
 
-cmsghdr :: struct {
-    cmsg_len: u64;
-    cmsg_level: s32;
-    cmsg_type: s32;
-}
+cmsghdr :: P.cmsghdr;
 
-fd_set :: struct {
-    fds_bits: [16] fd_mask;
-}
+fd_set :: P.fd_set;
 
 group_filter :: struct {
     struct {
@@ -72,77 +65,21 @@ group_filter :: struct {
     }
 }
 
-group_req :: struct {
-    gr_interface: u32;
-    gr_group: sockaddr_storage;
-}
+group_req :: P.group_req;
 
-group_source_req :: struct {
-    gsr_interface: u32;
-    gsr_group: sockaddr_storage;
-    gsr_source: sockaddr_storage;
-}
+group_source_req :: P.group_source_req;
 
-hostent :: struct {
-    h_name: *u8;
-    h_aliases: **u8;
-    h_addrtype: s32;
-    h_length: s32;
-    h_addr_list: **u8;
-}
+hostent :: P.hostent;
 
-if_nameindex :: struct {
-    if_index: u32;
-    if_name: *u8;
-}
+if_nameindex :: P.if_nameindex;
 
-ifaddrs :: struct {
+ifaddrs :: P.ifaddrs;
 
-    ifa_next: *ifaddrs;
+in6_addr :: P.in6_addr;
 
-    ifa_name: *u8;
+in6_flowlabel_req :: P.in6_flowlabel_req;
 
-    ifa_flags: u32;
-
-    ifa_addr: *sockaddr;
-
-    ifa_netmask: *sockaddr;
-
-    ifa_ifu: struct {
-
-        ifu_broadaddr: *sockaddr;
-
-        #overlay (ifu_broadaddr)
-        ifu_dstaddr: *sockaddr;
-    };
-
-    ifa_data: *void;
-}
-
-in6_addr :: struct {
-    in6_u: struct {
-        u6_addr8: [16] u8;
-
-        #overlay (u6_addr8) u6_addr16: [8] u16;
-        #overlay (u6_addr8) u6_addr32: [4] u32;
-    };
-}
-
-in6_flowlabel_req :: struct {
-    flr_dst: in6_addr;
-    flr_label: u32;
-    flr_action: u8;
-    flr_share: u8;
-    flr_flags: u16;
-    flr_expires: u16;
-    flr_linger: u16;
-    __flr_pad: u32;
-}
-
-ip_mreq :: struct {
-    imr_multiaddr: in_addr;
-    imr_interface: in_addr;
-}
+ip_mreq :: P.ip_mreq;
 
 IPPROTO :: enum u32 {
     IP :: 0;
@@ -213,15 +150,9 @@ IPPROTO :: enum u32 {
     IPPROTO_MAX :: MAX;
 }
 
-ipv6_mreq :: struct {
-    ipv6mr_multiaddr: in6_addr;
-    ipv6mr_ifindex: s32;
-}
+ipv6_mreq :: P.ipv6_mreq;
 
-mmsghdr :: struct {
-    msg_hdr: msghdr;
-    msg_len: u32;
-}
+mmsghdr :: P.mmsghdr;
 
 MSG :: enum_flags s32 {
     OOB :: 1;
@@ -273,28 +204,11 @@ MSG :: enum_flags s32 {
     MSG_CMSG_COMPAT :: CMSG_COMPAT;
 }
 
-msghdr :: struct {
-    msg_name: *void;
-    msg_namelen: socklen_t;
-    msg_iov: *iovec;
-    msg_iovlen: u64;
-    msg_control: *void;
-    msg_controllen: u64;
-    msg_flags: s32;
-}
+msghdr :: P.msghdr;
 
-netent :: struct {
-    n_name: *u8;
-    n_aliases: **u8;
-    n_addrtype: s32;
-    n_net: u32;
-}
+netent :: P.netent;
 
-protoent :: struct {
-    p_name: *u8;
-    p_aliases: **u8;
-    p_proto: s32;
-}
+protoent :: P.protoent;
 
 SCM :: enum u32 {
     WIFI_STATUS :: SO_WIFI_STATUS;
@@ -320,12 +234,7 @@ SCM :: enum u32 {
     SCM_SECURITY :: SECURITY;
 }
 
-servent :: struct {
-    s_name: *u8;
-    s_aliases: **u8;
-    s_port: s32;
-    s_proto: *u8;
-}
+servent :: P.servent;
 
 SOCK :: enum u32 {
     STREAM :: 1;
@@ -345,20 +254,9 @@ SOCK :: enum u32 {
     SOCK_PACKET :: PACKET;
 }
 
-sockaddr_in :: struct {
-    sin_family: u16;
-    sin_port: u16;
-    sin_addr: in_addr;
-    __pad: [8] u8;
-}
+sockaddr_in :: P.sockaddr_in;
 
-sockaddr_in6 :: struct {
-    sin6_family: u16;
-    sin6_port: u16;
-    sin6_flowinfo: u32;
-    sin6_addr: in6_addr;
-    sin6_scope_id: u32;
-}
+sockaddr_in6 :: P.sockaddr_in6;
 
 sockaddr_storage :: struct {
     struct {
@@ -426,19 +324,15 @@ tcphdr :: struct {
     }
 }
 
-ucred :: struct {
-    pid: pid_t;
-    uid: uid_t;
-    gid: gid_t;
-}
+ucred :: P.ucred;
 
 __cmsg_nxthdr :: (__msg: *msghdr, __cmsg: *cmsghdr) -> *cmsghdr #foreign libc;
 
-__FD_CLR_chk :: (unknown0: s32, unknown1: *fd_set, unknown2: u64) -> void #foreign libc;
+__FD_CLR_chk :: P.__FD_CLR_chk;
 
-__FD_ISSET_chk :: (unknown0: s32, unknown1: *fd_set, unknown2: u64) -> s32 #foreign libc;
+__FD_ISSET_chk :: P.__FD_ISSET_chk;
 
-__FD_SET_chk :: (unknown0: s32, unknown1: *fd_set, unknown2: u64) -> void #foreign libc;
+__FD_SET_chk :: P.__FD_SET_chk;
 
 __get_h_errno :: () -> *s32 #foreign libc;
 
@@ -514,9 +408,9 @@ herror :: (__s: *u8) -> void #foreign libc;
 
 hstrerror :: (__error: s32) -> *u8 #foreign libc;
 
-htonl :: (hostlong: u32) -> u32 #foreign libc;
+htonl :: P.htonl;
 
-htons :: (hostshort: u16) -> u16 #foreign libc;
+htons :: P.htons;
 
 if_freenameindex :: (__ptr: *if_nameindex) -> void #foreign libc;
 
@@ -554,11 +448,11 @@ inet_pton :: (__af: s32, __src: *u8, __dst: *void) -> s32 #foreign libc;
 
 listen :: (__fd: s32, __backlog: s32) -> s32 #foreign libc;
 
-ntohl :: (netlong: u32) -> u32 #foreign libc;
+ntohl :: P.ntohl;
 
-ntohs :: (netshort: u16) -> u16 #foreign libc;
+ntohs :: P.ntohs;
 
-pselect :: (__max_fd_plus_one: s32, __read_fds: *fd_set, __write_fds: *fd_set, __exception_fds: *fd_set, __timeout: *timespec, __mask: *sigset_t) -> s32 #foreign libc;
+pselect :: P.pselect;
 
 pselect64 :: (__max_fd_plus_one: s32, __read_fds: *fd_set, __write_fds: *fd_set, __exception_fds: *fd_set, __timeout: *timespec, __mask: *sigset64_t) -> s32 #foreign libc;
 
@@ -570,7 +464,7 @@ recvmmsg :: (__fd: s32, __msgs: *mmsghdr, __msg_count: u32, __flags: MSG, __time
 
 recvmsg :: (__fd: s32, __msg: *msghdr, __flags: MSG) -> s64 #foreign libc;
 
-select :: (__max_fd_plus_one: s32, __read_fds: *fd_set, __write_fds: *fd_set, __exception_fds: *fd_set, __timeout: *TIMEVAL) -> s32 #foreign libc;
+select :: P.select;
 
 send :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG) -> s64 #foreign libc;
 
@@ -728,13 +622,25 @@ EAI_SOCKTYPE :: 10;
 
 EAI_SYSTEM :: 11;
 
-fd_mask :: u64;
+fd_mask :: P.fd_mask;
 
-FD_SETSIZE :: 1024;
+FD_SETSIZE :: P.FD_SETSIZE;
 
 HOST_NOT_FOUND :: 1;
 
-in_addr_t :: u32;
+in_addr_t :: P.in_addr_t;
+
+in_addr :: P.in_addr;
+
+SHUT :: P.SHUT;
+
+sockaddr :: P.sockaddr;
+
+linger :: P.linger;
+
+ip_mreqn :: P.ip_mreqn;
+
+in_pktinfo :: P.in_pktinfo;
 
 IN_CLASSA_HOST :: 0xffffffff & ~IN_CLASSA_NET;
 
@@ -766,7 +672,7 @@ IN_LOOPBACKNET :: 127;
 
 IN_MULTICAST_NET :: 0xe0000000;
 
-in_port_t :: u16;
+in_port_t :: P.in_port_t;
 
 INADDR_ALLHOSTS_GROUP :: 0xe0000001;
 
@@ -884,21 +790,21 @@ IP_XFRM_POLICY :: 17;
 
 IPPORT_RESERVED :: 1024;
 
-IPV6_2292DSTOPTS :: 4;
+IPV6_2292DSTOPTS :: P.IPV6_2292DSTOPTS;
 
-IPV6_2292HOPLIMIT :: 8;
+IPV6_2292HOPLIMIT :: P.IPV6_2292HOPLIMIT;
 
-IPV6_2292HOPOPTS :: 3;
+IPV6_2292HOPOPTS :: P.IPV6_2292HOPOPTS;
 
-IPV6_2292PKTINFO :: 2;
+IPV6_2292PKTINFO :: P.IPV6_2292PKTINFO;
 
-IPV6_2292PKTOPTIONS :: 6;
+IPV6_2292PKTOPTIONS :: P.IPV6_2292PKTOPTIONS;
 
-IPV6_2292RTHDR :: 5;
+IPV6_2292RTHDR :: P.IPV6_2292RTHDR;
 
-IPV6_ADD_MEMBERSHIP :: 20;
+IPV6_ADD_MEMBERSHIP :: P.IPV6_ADD_MEMBERSHIP;
 
-IPV6_ADDR_PREFERENCES :: 72;
+IPV6_ADDR_PREFERENCES :: P.IPV6_ADDR_PREFERENCES;
 
 IPV6_ADDR_SCOPE_GLOBAL :: 0x0e;
 
@@ -912,207 +818,207 @@ IPV6_ADDR_SCOPE_ORGLOCAL :: 0x08;
 
 IPV6_ADDR_SCOPE_SITELOCAL :: 0x05;
 
-IPV6_ADDRFORM :: 1;
+IPV6_ADDRFORM :: P.IPV6_ADDRFORM;
 
-IPV6_AUTHHDR :: 10;
+IPV6_AUTHHDR :: P.IPV6_AUTHHDR;
 
-IPV6_AUTOFLOWLABEL :: 70;
+IPV6_AUTOFLOWLABEL :: P.IPV6_AUTOFLOWLABEL;
 
-IPV6_CHECKSUM :: 7;
+IPV6_CHECKSUM :: P.IPV6_CHECKSUM;
 
-IPV6_DONTFRAG :: 62;
+IPV6_DONTFRAG :: P.IPV6_DONTFRAG;
 
-IPV6_DROP_MEMBERSHIP :: 21;
+IPV6_DROP_MEMBERSHIP :: P.IPV6_DROP_MEMBERSHIP;
 
-IPV6_DSTOPTS :: 59;
+IPV6_DSTOPTS :: P.IPV6_DSTOPTS;
 
-IPV6_FL_A_GET :: 0;
+IPV6_FL_A_GET :: P.IPV6_FL_A_GET;
 
-IPV6_FL_A_PUT :: 1;
+IPV6_FL_A_PUT :: P.IPV6_FL_A_PUT;
 
-IPV6_FL_A_RENEW :: 2;
+IPV6_FL_A_RENEW :: P.IPV6_FL_A_RENEW;
 
-IPV6_FL_F_CREATE :: 1;
+IPV6_FL_F_CREATE :: P.IPV6_FL_F_CREATE;
 
-IPV6_FL_F_EXCL :: 2;
+IPV6_FL_F_EXCL :: P.IPV6_FL_F_EXCL;
 
-IPV6_FL_F_REFLECT :: 4;
+IPV6_FL_F_REFLECT :: P.IPV6_FL_F_REFLECT;
 
-IPV6_FL_F_REMOTE :: 8;
+IPV6_FL_F_REMOTE :: P.IPV6_FL_F_REMOTE;
 
-IPV6_FL_S_ANY :: 255;
+IPV6_FL_S_ANY :: P.IPV6_FL_S_ANY;
 
-IPV6_FL_S_EXCL :: 1;
+IPV6_FL_S_EXCL :: P.IPV6_FL_S_EXCL;
 
-IPV6_FL_S_NONE :: 0;
+IPV6_FL_S_NONE :: P.IPV6_FL_S_NONE;
 
-IPV6_FL_S_PROCESS :: 2;
+IPV6_FL_S_PROCESS :: P.IPV6_FL_S_PROCESS;
 
-IPV6_FL_S_USER :: 3;
+IPV6_FL_S_USER :: P.IPV6_FL_S_USER;
 
-IPV6_FLOWINFO :: 11;
+IPV6_FLOWINFO :: P.IPV6_FLOWINFO;
 
-IPV6_FLOWINFO_FLOWLABEL :: 0x000fffff;
+IPV6_FLOWINFO_FLOWLABEL :: P.IPV6_FLOWINFO_FLOWLABEL;
 
-IPV6_FLOWINFO_PRIORITY :: 0x0ff00000;
+IPV6_FLOWINFO_PRIORITY :: P.IPV6_FLOWINFO_PRIORITY;
 
-IPV6_FLOWINFO_SEND :: 33;
+IPV6_FLOWINFO_SEND :: P.IPV6_FLOWINFO_SEND;
 
-IPV6_FLOWLABEL_MGR :: 32;
+IPV6_FLOWLABEL_MGR :: P.IPV6_FLOWLABEL_MGR;
 
-IPV6_FREEBIND :: 78;
+IPV6_FREEBIND :: P.IPV6_FREEBIND;
 
-IPV6_HDRINCL :: 36;
+IPV6_HDRINCL :: P.IPV6_HDRINCL;
 
-IPV6_HOPLIMIT :: 52;
+IPV6_HOPLIMIT :: P.IPV6_HOPLIMIT;
 
-IPV6_HOPOPTS :: 54;
+IPV6_HOPOPTS :: P.IPV6_HOPOPTS;
 
-IPV6_IPSEC_POLICY :: 34;
+IPV6_IPSEC_POLICY :: P.IPV6_IPSEC_POLICY;
 
-IPV6_JOIN_ANYCAST :: 27;
+IPV6_JOIN_ANYCAST :: P.IPV6_JOIN_ANYCAST;
 
 IPV6_JOIN_GROUP :: IPV6_ADD_MEMBERSHIP;
 
-IPV6_LEAVE_ANYCAST :: 28;
+IPV6_LEAVE_ANYCAST :: P.IPV6_LEAVE_ANYCAST;
 
 IPV6_LEAVE_GROUP :: IPV6_DROP_MEMBERSHIP;
 
-IPV6_MINHOPCOUNT :: 73;
+IPV6_MINHOPCOUNT :: P.IPV6_MINHOPCOUNT;
 
-IPV6_MTU :: 24;
+IPV6_MTU :: P.IPV6_MTU;
 
-IPV6_MTU_DISCOVER :: 23;
+IPV6_MTU_DISCOVER :: P.IPV6_MTU_DISCOVER;
 
-IPV6_MULTICAST_ALL :: 29;
+IPV6_MULTICAST_ALL :: P.IPV6_MULTICAST_ALL;
 
-IPV6_MULTICAST_HOPS :: 18;
+IPV6_MULTICAST_HOPS :: P.IPV6_MULTICAST_HOPS;
 
-IPV6_MULTICAST_IF :: 17;
+IPV6_MULTICAST_IF :: P.IPV6_MULTICAST_IF;
 
-IPV6_MULTICAST_LOOP :: 19;
+IPV6_MULTICAST_LOOP :: P.IPV6_MULTICAST_LOOP;
 
-IPV6_NEXTHOP :: 9;
+IPV6_NEXTHOP :: P.IPV6_NEXTHOP;
 
-IPV6_ORIGDSTADDR :: 74;
+IPV6_ORIGDSTADDR :: P.IPV6_ORIGDSTADDR;
 
-IPV6_PATHMTU :: 61;
+IPV6_PATHMTU :: P.IPV6_PATHMTU;
 
-IPV6_PKTINFO :: 50;
+IPV6_PKTINFO :: P.IPV6_PKTINFO;
 
-IPV6_PMTUDISC_DO :: 2;
+IPV6_PMTUDISC_DO :: P.IPV6_PMTUDISC_DO;
 
-IPV6_PMTUDISC_DONT :: 0;
+IPV6_PMTUDISC_DONT :: P.IPV6_PMTUDISC_DONT;
 
-IPV6_PMTUDISC_INTERFACE :: 4;
+IPV6_PMTUDISC_INTERFACE :: P.IPV6_PMTUDISC_INTERFACE;
 
-IPV6_PMTUDISC_OMIT :: 5;
+IPV6_PMTUDISC_OMIT :: P.IPV6_PMTUDISC_OMIT;
 
-IPV6_PMTUDISC_PROBE :: 3;
+IPV6_PMTUDISC_PROBE :: P.IPV6_PMTUDISC_PROBE;
 
-IPV6_PMTUDISC_WANT :: 1;
+IPV6_PMTUDISC_WANT :: P.IPV6_PMTUDISC_WANT;
 
-IPV6_PREFER_SRC_CGA :: 0x0008;
+IPV6_PREFER_SRC_CGA :: P.IPV6_PREFER_SRC_CGA;
 
-IPV6_PREFER_SRC_COA :: 0x0004;
+IPV6_PREFER_SRC_COA :: P.IPV6_PREFER_SRC_COA;
 
-IPV6_PREFER_SRC_HOME :: 0x0400;
+IPV6_PREFER_SRC_HOME :: P.IPV6_PREFER_SRC_HOME;
 
-IPV6_PREFER_SRC_NONCGA :: 0x0800;
+IPV6_PREFER_SRC_NONCGA :: P.IPV6_PREFER_SRC_NONCGA;
 
-IPV6_PREFER_SRC_PUBLIC :: 0x0002;
+IPV6_PREFER_SRC_PUBLIC :: P.IPV6_PREFER_SRC_PUBLIC;
 
-IPV6_PREFER_SRC_PUBTMP_DEFAULT :: 0x0100;
+IPV6_PREFER_SRC_PUBTMP_DEFAULT :: P.IPV6_PREFER_SRC_PUBTMP_DEFAULT;
 
-IPV6_PREFER_SRC_TMP :: 0x0001;
+IPV6_PREFER_SRC_TMP :: P.IPV6_PREFER_SRC_TMP;
 
-IPV6_PRIORITY_10 :: 0x0a00;
+IPV6_PRIORITY_10 :: P.IPV6_PRIORITY_10;
 
-IPV6_PRIORITY_11 :: 0x0b00;
+IPV6_PRIORITY_11 :: P.IPV6_PRIORITY_11;
 
-IPV6_PRIORITY_12 :: 0x0c00;
+IPV6_PRIORITY_12 :: P.IPV6_PRIORITY_12;
 
-IPV6_PRIORITY_13 :: 0x0d00;
+IPV6_PRIORITY_13 :: P.IPV6_PRIORITY_13;
 
-IPV6_PRIORITY_14 :: 0x0e00;
+IPV6_PRIORITY_14 :: P.IPV6_PRIORITY_14;
 
-IPV6_PRIORITY_15 :: 0x0f00;
+IPV6_PRIORITY_15 :: P.IPV6_PRIORITY_15;
 
-IPV6_PRIORITY_8 :: 0x0800;
+IPV6_PRIORITY_8 :: P.IPV6_PRIORITY_8;
 
-IPV6_PRIORITY_9 :: 0x0900;
+IPV6_PRIORITY_9 :: P.IPV6_PRIORITY_9;
 
-IPV6_PRIORITY_BULK :: 0x0400;
+IPV6_PRIORITY_BULK :: P.IPV6_PRIORITY_BULK;
 
-IPV6_PRIORITY_CONTROL :: 0x0700;
+IPV6_PRIORITY_CONTROL :: P.IPV6_PRIORITY_CONTROL;
 
-IPV6_PRIORITY_FILLER :: 0x0100;
+IPV6_PRIORITY_FILLER :: P.IPV6_PRIORITY_FILLER;
 
-IPV6_PRIORITY_INTERACTIVE :: 0x0600;
+IPV6_PRIORITY_INTERACTIVE :: P.IPV6_PRIORITY_INTERACTIVE;
 
-IPV6_PRIORITY_RESERVED1 :: 0x0300;
+IPV6_PRIORITY_RESERVED1 :: P.IPV6_PRIORITY_RESERVED1;
 
-IPV6_PRIORITY_RESERVED2 :: 0x0500;
+IPV6_PRIORITY_RESERVED2 :: P.IPV6_PRIORITY_RESERVED2;
 
-IPV6_PRIORITY_UNATTENDED :: 0x0200;
+IPV6_PRIORITY_UNATTENDED :: P.IPV6_PRIORITY_UNATTENDED;
 
-IPV6_PRIORITY_UNCHARACTERIZED :: 0x0000;
+IPV6_PRIORITY_UNCHARACTERIZED :: P.IPV6_PRIORITY_UNCHARACTERIZED;
 
-IPV6_RECVDSTOPTS :: 58;
+IPV6_RECVDSTOPTS :: P.IPV6_RECVDSTOPTS;
 
-IPV6_RECVERR :: 25;
+IPV6_RECVERR :: P.IPV6_RECVERR;
 
-IPV6_RECVERR_RFC4884 :: 31;
+IPV6_RECVERR_RFC4884 :: P.IPV6_RECVERR_RFC4884;
 
-IPV6_RECVFRAGSIZE :: 77;
+IPV6_RECVFRAGSIZE :: P.IPV6_RECVFRAGSIZE;
 
-IPV6_RECVHOPLIMIT :: 51;
+IPV6_RECVHOPLIMIT :: P.IPV6_RECVHOPLIMIT;
 
-IPV6_RECVHOPOPTS :: 53;
+IPV6_RECVHOPOPTS :: P.IPV6_RECVHOPOPTS;
 
-IPV6_RECVORIGDSTADDR :: IPV6_ORIGDSTADDR;
+IPV6_RECVORIGDSTADDR :: P.IPV6_RECVORIGDSTADDR;
 
-IPV6_RECVPATHMTU :: 60;
+IPV6_RECVPATHMTU :: P.IPV6_RECVPATHMTU;
 
-IPV6_RECVPKTINFO :: 49;
+IPV6_RECVPKTINFO :: P.IPV6_RECVPKTINFO;
 
-IPV6_RECVRTHDR :: 56;
+IPV6_RECVRTHDR :: P.IPV6_RECVRTHDR;
 
-IPV6_RECVTCLASS :: 66;
+IPV6_RECVTCLASS :: P.IPV6_RECVTCLASS;
 
-IPV6_ROUTER_ALERT :: 22;
+IPV6_ROUTER_ALERT :: P.IPV6_ROUTER_ALERT;
 
-IPV6_ROUTER_ALERT_ISOLATE :: 30;
+IPV6_ROUTER_ALERT_ISOLATE :: P.IPV6_ROUTER_ALERT_ISOLATE;
 
-IPV6_RTHDR :: 57;
+IPV6_RTHDR :: P.IPV6_RTHDR;
 
-IPV6_RTHDRDSTOPTS :: 55;
+IPV6_RTHDRDSTOPTS :: P.IPV6_RTHDRDSTOPTS;
 
-IPV6_TCLASS :: 67;
+IPV6_TCLASS :: P.IPV6_TCLASS;
 
-IPV6_TLV_CALIPSO :: 7;
+IPV6_TLV_CALIPSO :: P.IPV6_TLV_CALIPSO;
 
-IPV6_TLV_HAO :: 201;
+IPV6_TLV_HAO :: P.IPV6_TLV_HAO;
 
-IPV6_TLV_IOAM :: 49;
+IPV6_TLV_IOAM :: P.IPV6_TLV_IOAM;
 
-IPV6_TLV_JUMBO :: 194;
+IPV6_TLV_JUMBO :: P.IPV6_TLV_JUMBO;
 
-IPV6_TLV_PAD1 :: 0;
+IPV6_TLV_PAD1 :: P.IPV6_TLV_PAD1;
 
-IPV6_TLV_PADN :: 1;
+IPV6_TLV_PADN :: P.IPV6_TLV_PADN;
 
-IPV6_TLV_ROUTERALERT :: 5;
+IPV6_TLV_ROUTERALERT :: P.IPV6_TLV_ROUTERALERT;
 
-IPV6_TRANSPARENT :: 75;
+IPV6_TRANSPARENT :: P.IPV6_TRANSPARENT;
 
-IPV6_UNICAST_HOPS :: 16;
+IPV6_UNICAST_HOPS :: P.IPV6_UNICAST_HOPS;
 
-IPV6_UNICAST_IF :: 76;
+IPV6_UNICAST_IF :: P.IPV6_UNICAST_IF;
 
-IPV6_V6ONLY :: 26;
+IPV6_V6ONLY :: P.IPV6_V6ONLY;
 
-IPV6_XFRM_POLICY :: 35;
+IPV6_XFRM_POLICY :: P.IPV6_XFRM_POLICY;
 
 IPX_TYPE :: 1;
 
@@ -1246,7 +1152,7 @@ PF_WANPIPE :: AF_WANPIPE;
 
 PF_X25 :: AF_X25;
 
-sa_family_t :: u16;
+sa_family_t :: P.sa_family_t;
 
 SO_ACCEPTCONN :: 30;
 
@@ -1408,7 +1314,7 @@ SO_WIFI_STATUS :: 41;
 
 SO_ZEROCOPY :: 60;
 
-socklen_t :: u32;
+socklen_t :: P.socklen_t;
 
 SOL_AAL :: 265;
 

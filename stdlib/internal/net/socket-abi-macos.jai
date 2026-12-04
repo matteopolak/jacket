@@ -1,20 +1,12 @@
 // Native socket declarations for macos.
 #scope_file
 #import "internal/bindings/posix-api";
+P :: #import "internal/bindings/posix-api";
 
-// Unix select takes the native timeval through a private spelling.
-TIMEVAL :: timeval;
 libc :: #system_library "libc"; @native(external)
 #scope_export
 
-__msfilterreq :: struct {
-    msfr_ifindex: u32;
-    msfr_fmode: u32;
-    msfr_nsrcs: u32;
-    __msfr_align: u32;
-    msfr_group: sockaddr_storage #align 4;
-    msfr_srcs: *sockaddr_storage #align 4;
-}
+__msfilterreq :: P.__msfilterreq;
 
 addrinfo :: struct {
     ai_flags: AI;
@@ -59,174 +51,37 @@ cmsghdr :: struct {
     cmsg_type: s32;
 }
 
-fd_set :: struct {
-    fds_bits: [32] s32;
-}
+fd_set :: P.fd_set;
 
-group_req :: struct {
-    gr_interface: u32;
-    gr_group: sockaddr_storage #align 4;
-}
+group_req :: P.group_req;
 
-group_source_req :: struct {
-    gsr_interface: u32;
-    gsr_group: sockaddr_storage #align 4;
-    gsr_source: sockaddr_storage #align 4;
-}
+group_source_req :: P.group_source_req;
 
-hostent :: struct {
-    h_name: *u8;
-    h_aliases: **u8;
-    h_addrtype: s32;
-    h_length: s32;
-    h_addr_list: **u8;
-}
+hostent :: P.hostent;
 
-if_clonereq :: struct {
-    ifcr_total: s32;
-    ifcr_count: s32;
-    ifcr_buffer: *u8;
-}
+if_clonereq :: P.if_clonereq;
 
-if_data :: struct {
-    ifi_type: u8;
-    ifi_typelen: u8;
-    ifi_physical: u8;
-    ifi_addrlen: u8;
-    ifi_hdrlen: u8;
-    ifi_recvquota: u8;
-    ifi_xmitquota: u8;
-    ifi_unused1: u8;
-    ifi_mtu: u32;
-    ifi_metric: u32;
-    ifi_baudrate: u32;
+if_data :: P.if_data;
 
-    ifi_ipackets: u32;
-    ifi_ierrors: u32;
-    ifi_opackets: u32;
-    ifi_oerrors: u32;
-    ifi_collisions: u32;
-    ifi_ibytes: u32;
-    ifi_obytes: u32;
-    ifi_imcasts: u32;
-    ifi_omcasts: u32;
-    ifi_iqdrops: u32;
-    ifi_noproto: u32;
-    ifi_recvtiming: u32;
-    ifi_xmittiming: u32;
-    ifi_lastchange: timeval32;
-    ifi_unused2: u32;
-    ifi_hwassist: u32;
-    ifi_reserved1: u32;
-    ifi_reserved2: u32;
-}
+if_data64 :: P.if_data64;
 
-if_data64 :: struct {
-    ifi_type: u8;
-    ifi_typelen: u8;
-    ifi_physical: u8;
-    ifi_addrlen: u8;
-    ifi_hdrlen: u8;
-    ifi_recvquota: u8;
-    ifi_xmitquota: u8;
-    ifi_unused1: u8;
-    ifi_mtu: u32;
-    ifi_metric: u32;
-    ifi_baudrate: u64 #align 4;
+if_msghdr :: P.if_msghdr;
 
-    ifi_ipackets: u64 #align 4;
-    ifi_ierrors: u64 #align 4;
-    ifi_opackets: u64 #align 4;
-    ifi_oerrors: u64 #align 4;
-    ifi_collisions: u64 #align 4;
-    ifi_ibytes: u64 #align 4;
-    ifi_obytes: u64 #align 4;
-    ifi_imcasts: u64 #align 4;
-    ifi_omcasts: u64 #align 4;
-    ifi_iqdrops: u64 #align 4;
-    ifi_noproto: u64 #align 4;
-    ifi_recvtiming: u32;
-    ifi_xmittiming: u32;
-    ifi_lastchange: timeval32;
-}
+if_msghdr2 :: P.if_msghdr2;
 
-if_msghdr :: struct {
-    ifm_msglen: u16;
-    ifm_version: u8;
-    ifm_type: u8;
-    ifm_addrs: s32;
-    ifm_flags: s32;
-    ifm_index: u16;
-    ifm_data: if_data;
-}
+if_nameindex :: P.if_nameindex;
 
-if_msghdr2 :: struct {
-    ifm_msglen: u16;
-    ifm_version: u8;
-    ifm_type: u8;
-    ifm_addrs: s32;
-    ifm_flags: s32;
-    ifm_index: u16;
-    ifm_snd_len: s32;
-    ifm_snd_maxlen: s32;
-    ifm_snd_drops: s32;
-    ifm_timer: s32;
-    ifm_data: if_data64;
-}
+ifa_msghdr :: P.ifa_msghdr;
 
-if_nameindex :: struct {
-    if_index: u32;
-    if_name: *u8;
-}
+ifaddrs :: P.ifaddrs;
 
-ifa_msghdr :: struct {
-    ifam_msglen: u16;
-    ifam_version: u8;
-    ifam_type: u8;
-    ifam_addrs: s32;
-    ifam_flags: s32;
-    ifam_index: u16;
-    ifam_metric: s32;
-}
+ifaliasreq :: P.ifaliasreq;
 
-ifaddrs :: struct {
-    ifa_next: *ifaddrs;
-    ifa_name: *u8;
-    ifa_flags: u32;
-    ifa_addr: *sockaddr;
-    ifa_netmask: *sockaddr;
-    ifa_dstaddr: *sockaddr;
-    ifa_data: *void;
-}
+ifconf :: P.ifconf;
 
-ifaliasreq :: struct {
-    ifra_name: [16] u8;
-    ifra_addr: sockaddr;
-    ifra_broadaddr: sockaddr;
-    ifra_mask: sockaddr;
-}
+ifdevmtu :: P.ifdevmtu;
 
-ifconf :: struct {
-    ifc_len: s32;
-    ifc_ifcu: struct {
-        ifcu_buf: *u8 #align 4;
-
-        #overlay (ifcu_buf) ifcu_req: *ifreq #align 4;
-    };
-}
-
-ifdevmtu :: struct {
-    ifdm_current: s32;
-    ifdm_min: s32;
-    ifdm_max: s32;
-}
-
-ifdrv :: struct {
-    ifd_name: [16] u8;
-    ifd_cmd: u64 #align 4;
-    ifd_len: u64 #align 4;
-    ifd_data: *void #align 4;
-}
+ifdrv :: P.ifdrv;
 
 IFF :: enum {
     UP :: 0x1;
@@ -266,59 +121,17 @@ IFF :: enum {
     IFF_MULTICAST :: MULTICAST;
 }
 
-ifkpi :: struct {
-    ifk_module_id: u32;
-    ifk_type: u32;
-    ifk_data: struct {
-        ifk_ptr: *void #align 4;
+ifkpi :: P.ifkpi;
 
-        #overlay (ifk_ptr) ifk_value: s32;
-    };
-}
+ifma_msghdr :: P.ifma_msghdr;
 
-ifma_msghdr :: struct {
-    ifmam_msglen: u16;
-    ifmam_version: u8;
-    ifmam_type: u8;
-    ifmam_addrs: s32;
-    ifmam_flags: s32;
-    ifmam_index: u16;
-}
+ifma_msghdr2 :: P.ifma_msghdr2;
 
-ifma_msghdr2 :: struct {
-    ifmam_msglen: u16;
-    ifmam_version: u8;
-    ifmam_type: u8;
-    ifmam_addrs: s32;
-    ifmam_flags: s32;
-    ifmam_index: u16;
-    ifmam_refcount: s32;
-}
+ifmaddrs :: P.ifmaddrs;
 
-ifmaddrs :: struct {
-    ifma_next: *ifmaddrs;
-    ifma_name: *sockaddr;
-    ifma_addr: *sockaddr;
-    ifma_lladdr: *sockaddr;
-}
+ifmediareq :: P.ifmediareq;
 
-ifmediareq :: struct {
-    ifm_name: [16] u8;
-    ifm_current: s32;
-    ifm_mask: s32;
-    ifm_status: s32;
-    ifm_active: s32;
-    ifm_count: s32;
-    ifm_ulist: *s32 #align 4;
-}
-
-ifqueue :: struct {
-    ifq_head: *void;
-    ifq_tail: *void;
-    ifq_len: s32;
-    ifq_maxlen: s32;
-    ifq_drops: s32;
-}
+ifqueue :: P.ifqueue;
 
 ifreq :: struct {
     ifr_name: [16] u8;
@@ -343,57 +156,23 @@ ifreq :: struct {
     };
 }
 
-ifstat :: struct {
-    ifs_name: [16] u8;
-    ascii: [801] u8;
-}
+ifstat :: P.ifstat;
 
-in6_addr :: struct {
-    __u6_addr: struct {
-        __u6_addr8: [16] u8;
+in6_addr :: P.in6_addr;
 
-        #overlay (__u6_addr8) __u6_addr16: [8] u16;
-        #overlay (__u6_addr8) __u6_addr32: [4] u32;
-    };
-}
+in6_pktinfo :: P.in6_pktinfo;
 
-in6_pktinfo :: struct {
-    ipi6_addr: in6_addr;
-    ipi6_ifindex: u32;
-}
+in_pktinfo :: P.in_pktinfo;
 
-in_pktinfo :: struct {
-    ipi_ifindex: u32;
-    ipi_spec_dst: in_addr;
-    ipi_addr: in_addr;
-}
+ip6_mtuinfo :: P.ip6_mtuinfo;
 
-ip6_mtuinfo :: struct {
-    ip6m_addr: sockaddr_in6;
-    ip6m_mtu: u32;
-}
+ip_mreq :: P.ip_mreq;
 
-ip_mreq :: struct {
-    imr_multiaddr: in_addr;
-    imr_interface: in_addr;
-}
+ip_mreq_source :: P.ip_mreq_source;
 
-ip_mreq_source :: struct {
-    imr_multiaddr: in_addr;
-    imr_sourceaddr: in_addr;
-    imr_interface: in_addr;
-}
+ip_mreqn :: P.ip_mreqn;
 
-ip_mreqn :: struct {
-    imr_multiaddr: in_addr;
-    imr_address: in_addr;
-    imr_ifindex: s32;
-}
-
-ip_opts :: struct {
-    ip_dst: in_addr;
-    ip_opts: [40] u8;
-}
+ip_opts :: P.ip_opts;
 
 IPPROTO :: enum u32 {
     IP :: 0;
@@ -615,21 +394,11 @@ IPPROTO :: enum u32 {
     IPPROTO_MAXID :: MAXID;
 }
 
-ipv6_mreq :: struct {
-    ipv6mr_multiaddr: in6_addr;
-    ipv6mr_interface: u32;
-}
+ipv6_mreq :: P.ipv6_mreq;
 
-kev_dl_proto_data :: struct {
-    link_data: net_event_data;
-    proto_family: u32;
-    proto_remaining_count: u32;
-}
+kev_dl_proto_data :: P.kev_dl_proto_data;
 
-linger :: struct {
-    l_onoff: s32;
-    l_linger: s32;
-}
+linger :: P.linger;
 
 MSG :: enum_flags s32 {
     OOB :: 0x1;
@@ -677,43 +446,17 @@ msghdr :: struct {
     msg_flags: s32;
 }
 
-net_event_data :: struct {
-    if_family: u32;
-    if_unit: u32;
-    if_name: [16] u8;
-}
+net_event_data :: P.net_event_data;
 
-netent :: struct {
-    n_name: *u8;
-    n_aliases: **u8;
-    n_addrtype: s32;
-    n_net: u32;
-}
+netent :: P.netent;
 
-protoent :: struct {
-    p_name: *u8;
-    p_aliases: **u8;
-    p_proto: s32;
-}
+protoent :: P.protoent;
 
-rpcent :: struct {
-    r_name: *u8;
-    r_aliases: **u8;
-    r_number: s32;
-}
+rpcent :: P.rpcent;
 
-rslvmulti_req :: struct {
-    sa: *sockaddr;
-    llsa: **sockaddr;
-}
+rslvmulti_req :: P.rslvmulti_req;
 
-sa_endpoints :: struct {
-    sae_srcif: u32;
-    sae_srcaddr: *sockaddr;
-    sae_srcaddrlen: socklen_t;
-    sae_dstaddr: *sockaddr;
-    sae_dstaddrlen: socklen_t;
-}
+sa_endpoints :: P.sa_endpoints;
 
 SCM :: enum u32 {
     RIGHTS :: 0x01;
@@ -727,19 +470,9 @@ SCM :: enum u32 {
     SCM_TIMESTAMP_MONOTONIC :: TIMESTAMP_MONOTONIC;
 }
 
-servent :: struct {
-    s_name: *u8;
-    s_aliases: **u8;
-    s_port: s32;
-    s_proto: *u8;
-}
+servent :: P.servent;
 
-sf_hdtr :: struct {
-    headers: *iovec;
-    hdr_cnt: s32;
-    trailers: *iovec;
-    trl_cnt: s32;
-}
+sf_hdtr :: P.sf_hdtr;
 
 SHUT :: enum u32 {
     RD :: 0;
@@ -751,10 +484,7 @@ SHUT :: enum u32 {
     SHUT_RDWR :: RDWR;
 }
 
-so_np_extensions :: struct {
-    npx_flags: u32;
-    npx_mask: u32;
-}
+so_np_extensions :: P.so_np_extensions;
 
 SOCK :: enum u32 {
     STREAM :: 1;
@@ -770,41 +500,15 @@ SOCK :: enum u32 {
     SOCK_SEQPACKET :: SEQPACKET;
 }
 
-sockaddr :: struct {
-    sa_len: u8;
-    sa_family: sa_family_t;
-    sa_data: [14] u8;
-}
+sockaddr :: P.sockaddr;
 
-sockaddr_in :: struct {
-    sin_len: u8;
-    sin_family: sa_family_t;
-    sin_port: in_port_t;
-    sin_addr: in_addr;
-    sin_zero: [8] u8;
-}
+sockaddr_in :: P.sockaddr_in;
 
-sockaddr_in6 :: struct {
-    sin6_len: u8;
-    sin6_family: sa_family_t;
-    sin6_port: in_port_t;
-    sin6_flowinfo: u32;
-    sin6_addr: in6_addr;
-    sin6_scope_id: u32;
-}
+sockaddr_in6 :: P.sockaddr_in6;
 
-sockaddr_storage :: struct {
-    ss_len: u8;
-    ss_family: sa_family_t;
-    __ss_pad1: [6] u8;
-    __ss_align: s64;
-    __ss_pad2: [112] u8;
-}
+sockaddr_storage :: P.sockaddr_storage;
 
-sockproto :: struct {
-    sp_family: u16;
-    sp_protocol: u16;
-}
+sockproto :: P.sockproto;
 
 tcp_connection_info :: struct {
     tcpi_state: u8;
@@ -852,10 +556,7 @@ tcphdr :: struct {
     th_urp: u16;
 }
 
-timeval32 :: struct {
-    tv_sec: s32;
-    tv_usec: s32;
-}
+timeval32 :: P.timeval32;
 
 accept :: (unknown0: s32, unknown1: *sockaddr, unknown2: *socklen_t) -> s32 #foreign libc;
 
@@ -1071,13 +772,7 @@ recvfrom :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: MSG, unkno
 
 recvmsg :: (unknown0: s32, unknown1: *msghdr, unknown2: MSG) -> s64 #foreign libc;
 
-#if CPU == .X64 {
-    select :: (nfds: s32, readfds: *fd_set, writefds: *fd_set, exceptfds: *fd_set, timeout: *TIMEVAL) -> s32 #foreign libc "select$1050";
-}
-
-#if CPU != .X64 {
-    select :: (nfds: s32, readfds: *fd_set, writefds: *fd_set, exceptfds: *fd_set, timeout: *TIMEVAL) -> s32 #foreign libc;
-}
+select :: P.select;
 
 send :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: MSG) -> s64 #foreign libc;
 
@@ -1275,7 +970,7 @@ EAI_SOCKTYPE :: 10;
 
 EAI_SYSTEM :: 11;
 
-fd_mask :: s32;
+fd_mask :: P.fd_mask;
 
 HOST_NOT_FOUND :: 1;
 
@@ -1357,7 +1052,9 @@ IFRTYPE_FUNCTIONAL_WIRED :: 2;
 
 IFSTATMAX :: 800;
 
-in_addr_t :: u32;
+in_addr_t :: P.in_addr_t;
+
+in_addr :: P.in_addr;
 
 IN_CLASSA_HOST :: 0x00ffffff;
 
@@ -1391,7 +1088,7 @@ IN_LINKLOCALNETNUM :: cast(u32) 0xA9FE0000;
 
 IN_LOOPBACKNET :: 127;
 
-in_port_t :: u16;
+in_port_t :: P.in_port_t;
 
 INADDR_ALLHOSTS_GROUP :: cast(u32) 0xe0000001;
 
@@ -1947,21 +1644,21 @@ pseudo_AF_RTIP :: 22;
 
 pseudo_AF_XTP :: 19;
 
-sa_endpoints_t :: sa_endpoints;
+sa_endpoints_t :: P.sa_endpoints_t;
 
-sa_family_t :: u8;
+sa_family_t :: P.sa_family_t;
 
 SAE_ASSOCID_ALL :: cast,trunc(sae_associd_t) (-1);
 
 SAE_ASSOCID_ANY :: 0;
 
-sae_associd_t :: u32;
+sae_associd_t :: P.sae_associd_t;
 
 SAE_CONNID_ALL :: cast,trunc(sae_connid_t) (-1);
 
 SAE_CONNID_ANY :: 0;
 
-sae_connid_t :: u32;
+sae_connid_t :: P.sae_connid_t;
 
 SO_ACCEPTCONN :: 0x0002;
 
@@ -2043,7 +1740,7 @@ SO_WANTOOBFLAG :: 0x8000;
 
 SOCK_MAXADDRLEN :: 255;
 
-socklen_t :: u32;
+socklen_t :: P.socklen_t;
 
 SOL_SOCKET :: 0xffff;
 
@@ -2057,7 +1754,7 @@ tcp6_seq :: tcp_seq;
 
 tcp6hdr :: tcphdr;
 
-tcp_cc :: u32;
+tcp_cc :: P.tcp_cc;
 
 TCP_CONNECTION_INFO :: 0x106;
 
@@ -2101,7 +1798,7 @@ TCP_RXT_FINDROP :: 0x100;
 
 TCP_SENDMOREACKS :: 0x103;
 
-tcp_seq :: u32;
+tcp_seq :: P.tcp_seq;
 
 TCPCI_FLAG_LOSSRECOVERY :: 0x00000001;
 

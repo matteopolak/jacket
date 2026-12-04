@@ -1,9 +1,8 @@
 // Native socket declarations for linux.
 #scope_file
 #import "internal/bindings/posix-api";
+P :: #import "internal/bindings/posix-api";
 
-// Unix select takes the native timeval through a private spelling.
-TIMEVAL :: timeval;
 libc :: #system_library "libc"; @native(external)
 #scope_export
 
@@ -48,61 +47,19 @@ cmsghdr :: struct {
 
 }
 
-fd_set :: struct {
-    fds_bits: [1024 / (8 * size_of(__fd_mask))] __fd_mask;
-}
+fd_set :: P.fd_set;
 
-gaicb :: struct {
-    ar_name: *u8;
-    ar_service: *u8;
-    ar_request: *addrinfo;
-    ar_result: *addrinfo;
+gaicb :: P.gaicb;
 
-    __return: s32;
-    __glibc_reserved: [5] s32;
-}
+group_filter :: P.group_filter;
 
-group_filter :: struct {
+group_req :: P.group_req;
 
-    gf_interface: u32;
+group_source_req :: P.group_source_req;
 
-    gf_group: sockaddr_storage;
+hostent :: P.hostent;
 
-    gf_fmode: u32;
-
-    gf_numsrc: u32;
-
-    gf_slist: [1] sockaddr_storage;
-}
-
-group_req :: struct {
-
-    gr_interface: u32;
-
-    gr_group: sockaddr_storage;
-}
-
-group_source_req :: struct {
-
-    gsr_interface: u32;
-
-    gsr_group: sockaddr_storage;
-
-    gsr_source: sockaddr_storage;
-}
-
-hostent :: struct {
-    h_name: *u8;
-    h_aliases: **u8;
-    h_addrtype: s32;
-    h_length: s32;
-    h_addr_list: **u8;
-}
-
-if_nameindex :: struct {
-    if_index: u32;
-    if_name: *u8;
-}
+if_nameindex :: P.if_nameindex;
 
 ifaddr :: struct {
     ifa_addr: sockaddr;
@@ -117,31 +74,9 @@ ifaddr :: struct {
     ifa_next: *ifaddr;
 }
 
-ifaddrs :: struct {
-    ifa_next: *ifaddrs;
+ifaddrs :: P.ifaddrs;
 
-    ifa_name: *u8;
-    ifa_flags: u32;
-
-    ifa_addr: *sockaddr;
-    ifa_netmask: *sockaddr;
-    ifa_ifu: struct {
-        ifu_broadaddr: *sockaddr;
-
-        #overlay (ifu_broadaddr) ifu_dstaddr: *sockaddr;
-    };
-
-    ifa_data: *void;
-}
-
-ifconf :: struct {
-    ifc_len: s32;
-    ifc_ifcu: struct {
-        ifcu_buf: *u8;
-
-        #overlay (ifcu_buf) ifcu_req: *ifreq;
-    };
-}
+ifconf :: P.ifconf;
 
 IFF :: enum u32 {
     UP :: 1;
@@ -209,14 +144,7 @@ IFF :: enum u32 {
     IFF_DYNAMIC :: DYNAMIC;
 }
 
-ifmap :: struct {
-    mem_start: size_t;
-    mem_end: size_t;
-    base_addr: u16;
-    irq: u8;
-    dma: u8;
-    port: u8;
-}
+ifmap :: P.ifmap;
 
 ifreq :: struct {
     ifr_ifrn: struct {
@@ -240,74 +168,25 @@ ifreq :: struct {
     };
 }
 
-in6_addr :: struct {
-    __in6_u: struct {
-        __u6_addr8: [16] u8;
+in6_addr :: P.in6_addr;
 
-        #overlay (__u6_addr8) __u6_addr16: [8] u16;
-        #overlay (__u6_addr8) __u6_addr32: [4] u32;
-    };
-}
+in6_pktinfo :: P.in6_pktinfo;
 
-in6_pktinfo :: struct {
-    ipi6_addr: in6_addr;
-    ipi6_ifindex: u32;
-}
+in_addr :: P.in_addr;
 
-in_addr :: struct {
-    s_addr: in_addr_t;
-}
+in_pktinfo :: P.in_pktinfo;
 
-in_pktinfo :: struct {
-    ipi_ifindex: s32;
-    ipi_spec_dst: in_addr;
-    ipi_addr: in_addr;
-}
+ip6_mtuinfo :: P.ip6_mtuinfo;
 
-ip6_mtuinfo :: struct {
-    ip6m_addr: sockaddr_in6;
-    ip6m_mtu: u32;
-}
+ip_mreq :: P.ip_mreq;
 
-ip_mreq :: struct {
+ip_mreq_source :: P.ip_mreq_source;
 
-    imr_multiaddr: in_addr;
+ip_mreqn :: P.ip_mreqn;
 
-    imr_interface: in_addr;
-}
+ip_msfilter :: P.ip_msfilter;
 
-ip_mreq_source :: struct {
-
-    imr_multiaddr: in_addr;
-
-    imr_interface: in_addr;
-
-    imr_sourceaddr: in_addr;
-}
-
-ip_mreqn :: struct {
-    imr_multiaddr: in_addr;
-    imr_address: in_addr;
-    imr_ifindex: s32;
-}
-
-ip_msfilter :: struct {
-
-    imsf_multiaddr: in_addr;
-
-    imsf_interface: in_addr;
-
-    imsf_fmode: u32;
-
-    imsf_numsrc: u32;
-
-    imsf_slist: [1] in_addr;
-}
-
-ip_opts :: struct {
-    ip_dst: in_addr;
-    ip_opts: [40] u8;
-}
+ip_opts :: P.ip_opts;
 
 IPPORT :: enum u32 {
     ECHO :: 7;
@@ -461,17 +340,9 @@ IPPROTO_1 :: enum u32 {
     IPPROTO_MH :: MH;
 }
 
-ipv6_mreq :: struct {
+ipv6_mreq :: P.ipv6_mreq;
 
-    ipv6mr_multiaddr: in6_addr;
-
-    ipv6mr_interface: u32;
-}
-
-linger :: struct {
-    l_onoff: s32;
-    l_linger: s32;
-}
+linger :: P.linger;
 
 mmsghdr :: struct {
     msg_hdr: msghdr;
@@ -582,18 +453,9 @@ msghdr :: struct {
     msg_flags: s32;
 }
 
-netent :: struct {
-    n_name: *u8;
-    n_aliases: **u8;
-    n_addrtype: s32;
-    n_net: u32;
-}
+netent :: P.netent;
 
-protoent :: struct {
-    p_name: *u8;
-    p_aliases: **u8;
-    p_proto: s32;
-}
+protoent :: P.protoent;
 
 SCM :: enum u32 {
     RIGHTS :: 1;
@@ -617,12 +479,7 @@ SCM :: enum u32 {
     SCM_CREDENTIALS :: CREDENTIALS;
 }
 
-servent :: struct {
-    s_name: *u8;
-    s_aliases: **u8;
-    s_port: s32;
-    s_proto: *u8;
-}
+servent :: P.servent;
 
 SHUT :: enum u32 {
     RD :: 0;
@@ -660,32 +517,13 @@ SOCK :: enum u32 {
     SOCK_NONBLOCK :: NONBLOCK;
 }
 
-sockaddr :: struct {
-    sa_family: sa_family_t;
-    sa_data: [14] u8;
-}
+sockaddr :: P.sockaddr;
 
-sockaddr_in :: struct {
-    sin_family: sa_family_t;
-    sin_port: in_port_t;
-    sin_addr: in_addr;
+sockaddr_in :: P.sockaddr_in;
 
-    sin_zero: [8] u8;
-}
+sockaddr_in6 :: P.sockaddr_in6;
 
-sockaddr_in6 :: struct {
-    sin6_family: sa_family_t;
-    sin6_port: in_port_t;
-    sin6_flowinfo: u32;
-    sin6_addr: in6_addr;
-    sin6_scope_id: u32;
-}
-
-sockaddr_storage :: struct {
-    ss_family: sa_family_t;
-    __ss_padding: [128 - 2 - size_of(size_t)] u8;
-    __ss_align: size_t;
-}
+sockaddr_storage :: P.sockaddr_storage;
 
 TCP :: enum u32 {
     ESTABLISHED :: 1;
@@ -739,14 +577,7 @@ tcp_ca_state :: enum u32 {
     TCP_CA_Loss :: Loss;
 }
 
-tcp_cookie_transactions :: struct {
-    tcpct_flags: u16;
-    __tcpct_pad1: u8;
-    tcpct_cookie_desired: u8;
-    tcpct_s_data_desired: u16;
-    tcpct_used: u16;
-    tcpct_value: [536] u8;
-}
+tcp_cookie_transactions :: P.tcp_cookie_transactions;
 
 tcp_info :: struct {
     tcpi_state: u8;
@@ -788,33 +619,13 @@ tcp_info :: struct {
     tcpi_total_retrans: u32;
 }
 
-tcp_md5sig :: struct {
-    tcpm_addr: sockaddr_storage;
-    tcpm_flags: u8;
-    tcpm_prefixlen: u8;
-    tcpm_keylen: u16;
-    __tcpm_pad: u32;
-    tcpm_key: [80] u8;
-}
+tcp_md5sig :: P.tcp_md5sig;
 
-tcp_repair_opt :: struct {
-    opt_code: u32;
-    opt_val: u32;
-}
+tcp_repair_opt :: P.tcp_repair_opt;
 
-tcp_repair_window :: struct {
-    snd_wl1: u32;
-    snd_wnd: u32;
-    max_window: u32;
-    rcv_wnd: u32;
-    rcv_wup: u32;
-}
+tcp_repair_window :: P.tcp_repair_window;
 
-tcp_zerocopy_receive :: struct {
-    address: u64;
-    length: u32;
-    recv_skip_hint: u32;
-}
+tcp_zerocopy_receive :: P.tcp_zerocopy_receive;
 
 tcphdr :: struct {
     struct {
@@ -848,11 +659,7 @@ tcphdr :: struct {
     }
 }
 
-ucred :: struct {
-    pid: pid_t;
-    uid: uid_t;
-    gid: gid_t;
-}
+ucred :: P.ucred;
 
 __cmsg_nxthdr :: (__mhdr: *msghdr, __cmsg: *cmsghdr) -> *cmsghdr #foreign libc;
 
@@ -1050,7 +857,7 @@ ntohl :: (__netlong: u32) -> u32 #foreign libc;
 
 ntohs :: (__netshort: u16) -> u16 #foreign libc;
 
-pselect :: (__nfds: s32, __readfds: *fd_set, __writefds: *fd_set, __exceptfds: *fd_set, __timeout: *timespec, __sigmask: *__sigset_t) -> s32 #foreign libc;
+pselect :: P.pselect;
 
 rcmd :: (__ahost: **u8, __rport: u16, __locuser: *u8, __remuser: *u8, __cmd: *u8, __fd2p: *s32) -> s32 #foreign libc;
 
@@ -1076,7 +883,7 @@ ruserok :: (__rhost: *u8, __suser: s32, __remuser: *u8, __locuser: *u8) -> s32 #
 
 ruserok_af :: (__rhost: *u8, __suser: s32, __remuser: *u8, __locuser: *u8, __af: sa_family_t) -> s32 #foreign libc;
 
-select :: (__nfds: s32, __readfds: *fd_set, __writefds: *fd_set, __exceptfds: *fd_set, __timeout: *TIMEVAL) -> s32 #foreign libc;
+select :: P.select;
 
 send :: (__fd: s32, __buf: *void, __n: size_t, __flags: MSG) -> ssize_t #foreign libc;
 
@@ -1110,7 +917,7 @@ socket :: (__domain: s32, __type: SOCK, __protocol: IPPROTO) -> s32 #foreign lib
 
 socketpair :: (__domain: s32, __type: SOCK, __protocol: IPPROTO, __fds: *[2] s32) -> s32 #foreign libc;
 
-__fd_mask :: ssize_t;
+__fd_mask :: P.__fd_mask;
 
 __USE_KERNEL_IPV6_DEFS :: 0;
 
@@ -1260,7 +1067,7 @@ EAI_SOCKTYPE :: -7;
 
 EAI_SYSTEM :: -11;
 
-fd_mask :: __fd_mask;
+fd_mask :: P.fd_mask;
 
 GAI_NOWAIT :: 1;
 
@@ -1274,7 +1081,7 @@ IFHWADDRLEN :: 6;
 
 IFNAMSIZ :: IF_NAMESIZE;
 
-in_addr_t :: u32;
+in_addr_t :: P.in_addr_t;
 
 IN_CLASSA_HOST :: 0xffffffff & ~IN_CLASSA_NET;
 
@@ -1300,7 +1107,7 @@ IN_CLASSC_NSHIFT :: 8;
 
 IN_LOOPBACKNET :: 127;
 
-in_port_t :: u16;
+in_port_t :: P.in_port_t;
 
 INADDR_ALLHOSTS_GROUP :: cast(in_addr_t) 0xe0000001;
 
@@ -1698,7 +1505,7 @@ PF_X25 :: 9;
 
 PF_XDP :: 44;
 
-sa_family_t :: u16;
+sa_family_t :: P.sa_family_t;
 
 SO_ACCEPTCONN :: 30;
 
@@ -1870,7 +1677,7 @@ SO_WIFI_STATUS :: 41;
 
 SO_ZEROCOPY :: 60;
 
-socklen_t :: u32;
+socklen_t :: P.socklen_t;
 
 SOL_AAL :: 265;
 
@@ -2024,7 +1831,7 @@ TCP_SAVE_SYN :: 27;
 
 TCP_SAVED_SYN :: 28;
 
-tcp_seq :: u32;
+tcp_seq :: P.tcp_seq;
 
 TCP_SYNCNT :: 7;
 

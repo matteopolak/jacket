@@ -7,7 +7,6 @@
 } else #if OS == .WASM {
     #load "socket-wasm.jai";
 } else {
-    #load "socket-native-completions.jai";
     #load "socket-posix.jai";
     #load "socket-cmsg.jai";
 }
