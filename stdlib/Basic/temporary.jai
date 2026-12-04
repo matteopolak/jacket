@@ -342,6 +342,7 @@ reset_temporary_storage :: (_ts: *Temporary_Storage) {
 // assert(a == "one" && b == "two");
 // reset_temporary_storage();
 // ```
+// Sources: [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 2:54:16], [@jblow-2017-06-05-demo-temporary-storage-expandable-context, 0:04:53]
 reset_temporary_storage :: () {
     reset_temporary_storage(context.temporary_storage);
 } @ResetsTemporaryStorage

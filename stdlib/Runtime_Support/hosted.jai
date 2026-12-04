@@ -31,6 +31,7 @@ write_string :: (s: string, to_standard_error := false) #no_context #compiler {
 }
 
 // Writes each string as [write_string] does, all under one lock.
+// Sources: [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 0:26:11]
 write_strings :: (strings: ..string, to_standard_error := false) #no_context #compiler {
     acquire_output_lock();
     defer release_output_lock();

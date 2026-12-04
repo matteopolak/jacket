@@ -28,6 +28,7 @@ __null_pointer_check_fail :: (index: s64, line_number: s64, filename: *u8) #no_c
 
 // Called by overflow-checked code when `left` and `right` overflow their type. Prints the location
 // and the operation to standard error, and aborts when bit `0x8000` of `type_code` is set.
+// Sources: [@jblow-stream-2023-09-01-morning-compiler, 2:33:14]
 __arithmetic_overflow :: (left: s64, right: s64, type_code: u16, line_number: s64, filename: *u8) #no_context #no_aoc {
     report_location(filename, line_number);
     write_string("arithmetic overflow computing ", true);

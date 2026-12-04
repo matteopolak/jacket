@@ -2,6 +2,7 @@
     // Converts `at` to calendar fields in `time_zone`, which is `.UTC` or `.LOCAL`.
     //
     // Logs an error and returns an empty `Calendar_Time` when `at` is outside the range Windows can represent.
+    // Sources: [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 1:13:49]
     to_calendar :: (at: Apollo_Time, time_zone := Time_Zone.UTC) -> Calendar_Time {
         if time_zone != .UTC && time_zone != .LOCAL return calendar_failure("invalid calendar time zone", time_zone);
 

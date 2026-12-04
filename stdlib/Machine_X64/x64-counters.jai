@@ -22,6 +22,7 @@ rdtsc :: () -> u64 #expand {
 
 // Each wrapper makes exactly one hardware attempt and returns its carry flag.
 // The caller owns feature checks and any application-specific retry policy.
+// Sources: [@jblow-2019-04-07-compiler-programming-rant-polymorphic-intrinsics, 3:45:28]
 rdrand :: () -> (success: bool, value: u64) #expand {
     sample: u64;
     carry: u8;

@@ -27,12 +27,14 @@ is_of_fixed_array_type :: (node: *Code_Node) -> bool {
 // `settings` turns each check on or off.
 //
 // Other message kinds are ignored. A second overload checks one typechecked procedure body.
+// Sources: [@jblow-stream-2021-03-22-metaprogram-stuff, 0:22:06]
 check_c_porting :: (message: *Message, settings: C_Porting_Check_Settings) {
     if !message || message.kind != .TYPECHECKED return;
     for tc: (cast(*Message_Typechecked) message).procedure_bodies check_c_porting(tc, settings);
 }
 
 // Checks one typechecked procedure body with `settings`.
+// Sources: [@jblow-stream-2021-03-22-metaprogram-stuff, 0:22:06]
 check_c_porting :: (tc: Typechecked(Code_Procedure_Body), settings: C_Porting_Check_Settings) {
     for node: tc.subexpressions {
         if should_skip(node, settings) continue;

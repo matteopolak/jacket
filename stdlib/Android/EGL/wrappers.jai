@@ -7,6 +7,7 @@ EGL_Info :: struct {
 }
 
 // Choose a real ES2 window configuration; report the actual native sample count.
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 3:20:21]
 egl_create_context :: (window: *ANativeWindow, wanted_msaa: s32 = 0) -> EGL_Info, chosen_msaa: s32 {
     info: EGL_Info;
     if !window || wanted_msaa < 0 return info, 0;

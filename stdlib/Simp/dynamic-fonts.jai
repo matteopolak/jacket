@@ -146,6 +146,7 @@ release_font :: (font: *Dynamic_Font) {
 }
 
 // Picks the character drawn for code points the font lacks. Returns false if the font doesn't have `utf32`.
+// Sources: [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 1:43:52]
 set_unknown_character :: (using font: *Dynamic_Font, utf32: u32) -> bool {
     index := FT_Get_Char_Index(private1, utf32);
     if index == 0 return false;

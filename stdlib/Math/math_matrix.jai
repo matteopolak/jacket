@@ -958,6 +958,7 @@ determinant :: (m: Matrix4) -> float {
 // ok, inv := inverse_lengyel(make_scale_matrix4(xyz(2, 4, 8)));
 // assert(ok && inv._11 == 0.5 && inv._22 == 0.25 && inv._33 == 0.125);
 // ```
+// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 3:26:26]
 inverse_lengyel :: (m: Matrix4, epsilon := 0.0001) -> (success: bool, result: Matrix4) {
     d := determinant(m);
     if abs(d) < epsilon return false, Matrix4_Identity;

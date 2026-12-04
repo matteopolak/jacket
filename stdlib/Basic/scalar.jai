@@ -22,6 +22,7 @@ assert_helper :: (message := "", args: ..Any, loc := #caller_location) -> bool #
     } @AssertsArgument
 } else {
     // Does nothing: asserts are compiled out, and the arguments are not evaluated.
+    // Sources: [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:07:47], [@jblow-stream-2023-07-20-compiler-situation, 1:56:37], [@jblow-stream-2020-07-23-compiler-pro-gramming-pipeline-cleanup-stuff, 3:07:18]
     assert :: (#discard arg: bool, #discard message := "", #discard args: ..Any, #discard loc := #caller_location) #expand {} @AssertsArgument
 }
 
@@ -51,6 +52,7 @@ print :: (format_string: string, args: ..Any, to_standard_error := false) -> byt
 // ```
 // print("done\n");
 // ```
+// Sources: [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 0:47:23], [@writing-my-first-2026-11-18-learning-jai-programming-episode-1, 1:30:47], [@andreherman-2026-11-18-pong-from-scratch-jai-1, 0:04:42]
 print :: ($format_string: string, to_standard_error := false) -> bytes_printed: s64 #modify {
     for 0..format_string.count - 1 {
         if format_string[it] == #char "%" || format_string[it] == 31 return false;

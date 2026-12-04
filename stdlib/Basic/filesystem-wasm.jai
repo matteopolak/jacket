@@ -46,6 +46,7 @@ get_working_directory :: () -> result: string {
 // ```jai
 // assert(!set_working_directory("jai-doc-no-such-directory/inner"));
 // ```
+// Sources: [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 0:51:45], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:12:08]
 set_working_directory :: (s: string) -> bool {
     if !Native_Path.is_valid(s) return false;
     name := to_c_string(s);

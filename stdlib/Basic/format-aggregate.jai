@@ -30,6 +30,7 @@ append_indentation :: (builder: *String_Builder, format: *FormatStruct) {
 // text := builder_to_string(*builder,, temp);
 // assert(text == tprint("%", p));
 // ```
+// Sources: [@jblow-2015-05-08-replacing-printf-part-3, 1:55:48]
 append_struct_info :: (builder: *String_Builder, info: *Type_Info_Struct, base_pointer: *void, format: *FormatStruct = null) {
     style := formatter_style();
     selected := style.default_format_struct;

@@ -1,4 +1,5 @@
 // Ends the program now with `status` as its exit code.
+// Sources: [@writing-my-first-2026-11-18-learning-jai-programming-episode-1, 1:51:02]
 exit :: (status: s32) {
     Wasi.exit(status);
 }

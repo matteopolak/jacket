@@ -2,6 +2,15 @@
 
 Public videos, cited as `[@key, h:mm:ss]`: the time is inside the video at the URL below.
 
+## andreherman-2026-11-18-pong-from-scratch-jai-1
+
+PONG from scratch in JAI #1
+
+https://www.youtube.com/watch?v=LZ0GZU7mcwc
+
+Date: 2026-11-18
+Author: AndreHerman
+
 ## jblow-2014-11-22-working-dependency-stuff
 
 Working on dependency stuff.
@@ -18,6 +27,15 @@ Polymorphic Procedures, part 1
 https://www.youtube.com/watch?v=BwqeFrlSpuI
 
 Date: 2015-04-01
+Author: Jonathan Blow
+
+## jblow-2015-05-08-replacing-printf-part-3
+
+Replacing printf, part 3
+
+https://www.youtube.com/watch?v=ue5MOTCaqSw
+
+Date: 2015-05-08
 Author: Jonathan Blow
 
 ## jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm
@@ -54,6 +72,15 @@ Compiler Debugging: x64 stuff, implicit cast fix
 https://www.youtube.com/watch?v=kVC4UmPv6ic
 
 Date: 2017-02-07
+Author: Jonathan Blow
+
+## jblow-2017-06-05-demo-temporary-storage-expandable-context
+
+Demo: Temporary Storage, Expandable Context, Placeholders
+
+https://www.youtube.com/watch?v=SSVHWrYG974
+
+Date: 2017-06-05
 Author: Jonathan Blow
 
 ## jblow-2018-02-05-super-stream-sunday-launcher-box-2
@@ -641,6 +668,15 @@ https://www.youtube.com/watch?v=KCwOHX0W0JM
 Date: 2020-12-03
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2020-12-03-programming-compiler-improvementing-also-chai
+
+Programming: Compiler Improvementing. Also Chai.
+
+https://www.youtube.com/watch?v=CHm6BnaKc2E
+
+Date: 2020-12-03
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship
 
 Programming: Compiler stuff, maybe ship beta
@@ -763,6 +799,15 @@ Author: UNOFFICIAL Jonathan Blow stream archive
 Compiler Fixnado
 
 https://www.youtube.com/watch?v=mM1FmeUwBTQ
+
+Date: 2021-03-22
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2021-03-22-metaprogram-stuff
+
+Metaprogram Stuff
+
+https://www.youtube.com/watch?v=_MbyhVwSvjU
 
 Date: 2021-03-22
 Author: UNOFFICIAL Jonathan Blow stream archive
@@ -891,6 +936,15 @@ Fix compiler bug, then ship beta, then start weekend project.
 https://www.youtube.com/watch?v=ZSkc-BG0aV4
 
 Date: 2023-07-12
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2023-07-20-compiler-situation
+
+Compiler Situation
+
+https://www.youtube.com/watch?v=9RN4Q6mt8iA
+
+Date: 2023-07-20
 Author: UNOFFICIAL Jonathan Blow stream archive
 
 ## jblow-stream-2023-08-21-compiler
@@ -1037,6 +1091,33 @@ https://www.youtube.com/watch?v=vN7Y_kReLcc
 Date: 2023-11-17
 Author: Raphael Luba
 
+## raphael-luba-2026-05-14-jai-bindings-generator-episode-69-105
+
+Jai bindings generator, episode #69,105
+
+https://www.youtube.com/watch?v=thihT0x7THE
+
+Date: 2026-05-14
+Author: Raphael Luba
+
+## steven-mccauley-2026-11-23-learning-jai-programming-episode-6
+
+Learning Jai Programming – Episode 6 | Structs, Pointers, Linked Lists & #as
+
+https://www.youtube.com/watch?v=PSJO-tM05eU
+
+Date: 2026-11-23
+Author: Steven McCauley
+
+## understanding-types-time-2026-11-20-learning-jai-programming-episode-4
+
+Learning Jai Programming – Episode 4
+
+https://www.youtube.com/watch?v=BFSemTDX9Go
+
+Date: 2026-11-20
+Author: Understanding Types & Time in Jai
+
 ## valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai
 
 Metaprogramming in Jai - implementing Odin's or_else in Jai userspace
@@ -1144,3 +1225,12 @@ https://www.youtube.com/watch?v=V5M9tVMfOUE
 
 Date: 2026-06-16
 Author: Valigo
+
+## writing-my-first-2026-11-18-learning-jai-programming-episode-1
+
+Learning Jai Programming – Episode 1
+
+https://www.youtube.com/watch?v=IAf5csr5Oj0
+
+Date: 2026-11-18
+Author: Writing My First Program, MacOS, Visual Studio Code

@@ -193,6 +193,7 @@ read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
 // assert(ok && text.count == 9 && text[8] == 0);
 // free(text);
 // ```
+// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 2:12:06], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:05:16], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:31]
 read_entire_file :: (name: string, zero_terminated := false, log_errors := false) -> string, bool {
     file, ok := file_open(name, log_errors = log_errors);
     if !ok return "", false;

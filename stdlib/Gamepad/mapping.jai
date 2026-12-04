@@ -54,6 +54,7 @@ get_guid_string :: (bustype: s16, vendor: s16, product: s16, version: s16) -> te
 // _, ok = parse_gamepad_mapping_string("guid,Pad,bogus:b0");
 // assert(!ok);
 // ```
+// Sources: [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:40]
 parse_gamepad_mapping_string :: (input: string) -> map: SDL_Gamepad_Mapping, success: bool {
     result: SDL_Gamepad_Mapping;
     committed := false;

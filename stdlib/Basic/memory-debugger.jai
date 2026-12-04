@@ -10,6 +10,7 @@
     }
 } else {
     // The hooks of the `REPLACEMENT_INTERFACE` that was passed to Basic.
+    // Sources: [@raphael-luba-2026-05-14-jai-bindings-generator-episode-69-105, 2:26:12], [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:28:54], [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:33:02]
     Memory_Debugger :: REPLACEMENT_INTERFACE;
 }
 

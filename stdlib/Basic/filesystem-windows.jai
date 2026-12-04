@@ -48,6 +48,7 @@ get_working_directory :: () -> result: string {
 // ```jai,skip_on(wasm)
 // assert(!set_working_directory("jai-doc-no-such-directory/inner"));
 // ```
+// Sources: [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 0:51:45], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:12:08]
 set_working_directory :: (s: string) -> bool {
     name := Text.to_utf16(s);
     if !name return false;
@@ -56,6 +57,7 @@ set_working_directory :: (s: string) -> bool {
 }
 
 // Ends the program now with `status` as its exit code. Deferred statements and cleanup do not run.
+// Sources: [@writing-my-first-2026-11-18-learning-jai-programming-episode-1, 1:51:02]
 exit :: (status: s32) {
     Windows_Api.ExitProcess(cast,no_check(u32) status);
 }

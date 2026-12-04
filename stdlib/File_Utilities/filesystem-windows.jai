@@ -12,6 +12,7 @@
 // assert(write_entire_file(path, "x"));
 // assert(file_exists(path));
 // ```
+// Sources: [@reddit-2025-05-07-how-are-errors-idiomatically-predominantly-mr03khi], [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11]
 file_exists :: (file_path: string) -> bool {
     _, success := is_directory(file_path);
     return success;
@@ -33,6 +34,7 @@ is_directory :: (path: string) -> bool, success: bool {
 // When the file was last written, how many bytes it holds, and whether it exists: `(modtime, size, file_exists)`.
 // For a missing file or an invalid path it returns `APOLLO_TIME_INVALID`, `0` and `false`. The time has the file system's
 // resolution (100 ns ticks); compare two with `compare_apollo_times`.
+// Sources: [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11]
 file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64, success: bool) {
     name := Text.to_utf16(file_path);
     if !name return APOLLO_TIME_INVALID, 0, false;
@@ -118,6 +120,7 @@ copy_file :: (source: string, dest: string, silent := true) -> bool {
 // Moves `old_filename` to `new_filename`, replacing a file already there. Returns whether it worked.
 // It is a replacing move, so a reader sees the old file or the new one. To change a file safely, write the new content
 // to a second file in the same folder and move it over the old one.
+// Sources: [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11]
 atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_filename: string, new_filename: string) -> bool {
     from := Text.to_utf16(old_filename);
     if !from return false;
@@ -145,6 +148,7 @@ atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_fi
 //
 // A missing or unreadable `dir_name` returns `false` without calling `proc`. An entry whose details cannot be read is reported
 // with `had_error` set and makes the result `false`, but the walk goes on.
+// Sources: [@jblow-stream-2020-12-03-programming-compiler-improvementing-also-chai, 3:39:08]
 visit_files :: (dir_name: string, recursive: bool, user_data: $T, proc: (info: *File_Visit_Info, user_data: T), visit_files := true, visit_directories := false, visit_symlinks := true, follow_directory_symlinks := true) -> bool {
     ancestors: [..] File_Identity;
     defer array_free(ancestors);
