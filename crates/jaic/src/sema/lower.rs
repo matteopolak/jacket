@@ -373,6 +373,8 @@ pub struct MacroFrame {
     pub caller_macro_depth: usize,
     /// For loop bodies inserted from `for_expansion`: name bindings of the loop.
     pub for_body: Option<ForBody>,
+    /// The macro being expanded.
+    pub proc: ProcId,
 }
 
 #[derive(Clone)]

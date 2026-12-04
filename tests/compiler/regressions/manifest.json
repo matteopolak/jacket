@@ -591,6 +591,16 @@
     ]
   },
   {
+    "name": "negative/for-name-without-it",
+    "mode": "check-fail",
+    "diagnostic_contains": "the iterator declares no `it` for `x` to name"
+  },
+  {
+    "name": "negative/for-index-without-it-index",
+    "mode": "check-fail",
+    "diagnostic_contains": "the iterator declares no `it_index` for `k` to name"
+  },
+  {
     "name": "negative/inserted-procedure-called",
     "mode": "check-fail",
     "diagnostic_contains": "unknown identifier `Missing_Buffer`",
