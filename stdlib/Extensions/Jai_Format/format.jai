@@ -1490,9 +1490,13 @@ track :: (f: *Formatter, i: int) -> bool, string {
     top := *f.frames[f.frames.count - 1];
 
     if tok.kind == .IDENT {
+        // A flag reads like the word it is attached to: `-` after `return,invoker` is a prefix.
+        if i >= 2 && is_punct(f, i - 1, ",") && is_flag_comma(f, i - 1) f.operand_end[i] = f.operand_end[i - 2];
+
         text := text_of(f, i);
         if text == "operator" f.operator_decl = true;
         if text == "case" && top.switch_block top.seen_case = true;
+
         return true, "";
     }
 
@@ -1615,8 +1619,9 @@ context_before :: (f: *Formatter, i: int) -> Context_Kind {
     return f.operand_end[p];
 }
 
-// A comma that attaches a cast flag: `cast,no_check`, `xx,force`, `using,except(x)`. (Directive
-// flags never get here: they are handled by `directive_zone`.)
+// A comma that attaches a flag to a keyword: `cast,no_check`, `xx,force`, `using,except(x)`,
+// `return,invoker`, `defer,scope(s)`, `push_context,defer_pop(s)`. (Directive flags never get
+// here: they are handled by `directive_zone`.)
 is_flag_comma :: (f: *Formatter, comma: int) -> bool {
     next := comma + 1;
     if f.tokens[next].kind != .IDENT || f.tokens[next].newlines > 0 return false;
@@ -1627,7 +1632,7 @@ is_flag_comma :: (f: *Formatter, comma: int) -> bool {
         && f.tokens[p].ws_start == f.tokens[p].start && f.tokens[p - 1].ws_start == f.tokens[p - 1].start p -= 2;
     if p < 0 return false;
 
-    return f.tokens[p].kind == .IDENT && one_of(text_of(f, p), string.["cast", "xx", "using"]);
+    return f.tokens[p].kind == .IDENT && one_of(text_of(f, p), string.["cast", "xx", "using", "return", "defer", "push_context"]);
 }
 
 // `$T/Interface`: the `/` of a polymorphic constraint is written tight.
