@@ -6,7 +6,7 @@
     indent -= 1;
 }
 
-#scope_module
+#scope_export
 // Copies `value` and everything it points to, and returns the copy (null for null). Pointers that
 // appear more than once are copied once, so shared and cyclic data keeps its shape. The copy is
 // allocated with `context.allocator`.

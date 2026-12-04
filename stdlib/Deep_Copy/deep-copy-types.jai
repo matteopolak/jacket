@@ -3,7 +3,7 @@
 
 #import "Hash_Table";
 
-#scope_module
+#scope_export
 // Options for `Deep_Copy`: a proc to rewrite every string it copies, and whether to follow
 // pointers to structs.
 Deep_Copy_Config :: struct {
@@ -18,6 +18,7 @@ Pointer_Map :: struct {
     table: Table(*void, *void);
 }
 
+#scope_module
 // How many helpers have run.
 helper_count := 0;
 // The seconds spent in helpers.
