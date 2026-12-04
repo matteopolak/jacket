@@ -27,4 +27,4 @@ run_gradle_task :: (project_path: string, task: string, print_output := true) ->
     return android_gradle_task(project_path, task, print_output);
 }
 
-#load "../../internal/android-toolchain/android-gradle.jai";
+#load "android-gradle.jai";

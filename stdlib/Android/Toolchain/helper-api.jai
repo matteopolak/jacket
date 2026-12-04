@@ -36,4 +36,4 @@ DEFAULT_ACTIVITY :: "android.app.NativeActivity";
 
 #scope_file
 #import "Basic";
-#load "../../internal/android-toolchain/android-helper.jai";
+#load "android-helper.jai";

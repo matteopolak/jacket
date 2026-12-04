@@ -150,9 +150,9 @@ print_binary_manifest :: (using manifest: Android_Manifest_Binary, print_strings
     }
 }
 
-#load "../../internal/android-toolchain/android-manifest.jai";
-#load "../../internal/android-toolchain/android-manifest-writer.jai";
-#load "../../internal/android-toolchain/android-manifest-inflate.jai";
+#load "android-manifest.jai";
+#load "android-manifest-writer.jai";
+#load "android-manifest-inflate.jai";
 #scope_file
 Manifest_File :: #import "File";
 #import "Basic";

@@ -52,4 +52,4 @@ android_build_and_install_loader_app :: (project_config: Android_Project_Config,
 #scope_file
 #import "Basic";
 #import "Compiler";
-#load "../../internal/android-toolchain/android-loader.jai";
+#load "android-loader.jai";

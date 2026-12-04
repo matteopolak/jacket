@@ -146,4 +146,4 @@ adb_install :: (apk_path: string, reinstall_keeping_data := false, allow_test_ap
 #import "Basic";
 Android_Device_Files :: #import "File_Utilities";
 Android_Device_Strings :: #import "String";
-#load "../../internal/android-toolchain/android-device.jai";
+#load "android-device.jai";

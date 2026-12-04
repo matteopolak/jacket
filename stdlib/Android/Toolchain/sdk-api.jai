@@ -205,4 +205,4 @@ Target_Triple :: #import "internal/target-triple";
 Android_Sdk_Files :: #import "File_Utilities";
 Android_Sdk_File :: #import "File";
 Android_Sdk_Process :: #import "Process";
-#load "../../internal/android-toolchain/android-sdk.jai";
+#load "android-sdk.jai";

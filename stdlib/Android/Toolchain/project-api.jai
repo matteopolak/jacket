@@ -32,4 +32,4 @@ generate_android_project :: (using config: Android_Project_Config, recreate_exis
     return android_project_generate(config, recreate_existing_files);
 }
 
-#load "../../internal/android-toolchain/android-project.jai";
+#load "android-project.jai";

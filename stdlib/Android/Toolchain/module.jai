@@ -38,44 +38,46 @@ ANDROID_SDK_LEVEL :: SDK_LEVEL;
 #load "build-api.jai";
 #load "loader-api.jai";
 
-// Returns the Android ABI folder name for `cpu_target`: `x86_64` or `arm64-v8a`; any other CPU fails an
-// assertion.
-// Sources: [@code-72, build.jai:341], [@code-238, build.jai:460], [@code-118, build.jai:85]
-get_android_project_jni_architecture_name :: Impl.get_android_project_jni_architecture_name;
-// Returns the 20-byte SHA-1 digest of a string.
-sha1 :: Digests.sha1;
-// Returns the 32-byte SHA-256 digest of a string.
-sha256 :: Digests.sha256;
+#load "abi-names.jai";
 
-#load "../../internal/android-toolchain/signing-model.jai";
-#load "../../internal/android-toolchain/direct-key.jai";
-#load "../../internal/android-toolchain/tool-password.jai";
-#load "../../internal/android-toolchain/jks-generation.jai";
-#load "../../internal/android-toolchain/format-helpers.jai";
+// Returns the 20-byte SHA-1 digest of a string.
+sha1 :: (s: string) -> [20] u8 {
+    return Digests.sha1(s);
+}
+
+// Returns the 32-byte SHA-256 digest of a string.
+sha256 :: (s: string) -> [32] u8 {
+    return Digests.sha256(s);
+}
+
+#load "signing-model.jai";
+#load "direct-key.jai";
+#load "tool-password.jai";
+#load "jks-generation.jai";
+#load "format-helpers.jai";
 
 #load "asn1-extension.jai";
-#load "../../internal/android-toolchain/adb-types.jai";
-#load "../../internal/android-toolchain/adb-process.jai";
-#load "../../internal/android-toolchain/adb-transfer.jai";
-#load "../../internal/android-toolchain/adb-apps.jai";
-#load "../../internal/android-toolchain/java-discovery.jai";
-#load "../../internal/android-toolchain/sdk-discovery.jai";
-#load "../../internal/android-toolchain/config-flags.jai";
-#load "../../internal/android-toolchain/x509-structure.jai";
-#load "../../internal/archive/android-zip-wire.jai";
-#load "../../internal/archive/android-zip-records.jai";
-#load "../../internal/archive/android-zip-writer.jai";
-#load "../../internal/archive/android-apk.jai";
+#load "adb-types.jai";
+#load "adb-process.jai";
+#load "adb-transfer.jai";
+#load "adb-apps.jai";
+#load "java-discovery.jai";
+#load "sdk-discovery.jai";
+#load "config-flags.jai";
+#load "x509-structure.jai";
+#load "android-zip-wire.jai";
+#load "android-zip-records.jai";
+#load "android-zip-writer.jai";
+#load "android-apk.jai";
 
-#load "../../internal/android-toolchain/crypto-provider.jai";
-#load "../../internal/android-toolchain/jks-reader.jai";
-#load "../../internal/android-toolchain/jks-decryption.jai";
-#load "../../internal/android-toolchain/apk-signing-model.jai";
-#load "../../internal/android-toolchain/apk-signing-framing.jai";
-#load "../../internal/android-toolchain/apk-signing-digest.jai";
-#load "../../internal/android-toolchain/apk-signing-assembly.jai";
-#load "../../internal/android-toolchain/apk-signing-orchestration.jai";
+#load "crypto-provider.jai";
+#load "jks-reader.jai";
+#load "jks-decryption.jai";
+#load "apk-signing-model.jai";
+#load "apk-signing-framing.jai";
+#load "apk-signing-digest.jai";
+#load "apk-signing-assembly.jai";
+#load "apk-signing-orchestration.jai";
 
 #scope_file
-Impl :: #import "internal/android-toolchain/abi-names";
 Digests :: #import "internal/crypto/sha";

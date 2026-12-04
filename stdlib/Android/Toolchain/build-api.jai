@@ -54,4 +54,4 @@ android_generate_apk_handmade :: (options: Android_Build_Options, config: Androi
     return android_build_handmade(options, config);
 }
 
-#load "../../internal/android-toolchain/android-build.jai";
+#load "android-build.jai";

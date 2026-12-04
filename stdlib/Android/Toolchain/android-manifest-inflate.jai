@@ -1,5 +1,5 @@
 // Inflates a raw DEFLATE ZIP entry with the standard library's own decoder, so no system zlib is
-// needed. `Deflate` is the module-scope import in internal/archive/android-zip-wire.jai.
+// needed. `Deflate` is the module-scope import in android-zip-wire.jai.
 #scope_module
 
 am_inflate :: (compressed: string, expected: u32) -> bool, string {
