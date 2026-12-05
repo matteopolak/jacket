@@ -17,7 +17,6 @@ A key says what the source is, so a citation can be read without the catalogue. 
 - Posts: `<site>-<date>-<title>-<id>` with the site `reddit`, `hn`, `x`, `handmade` or `gist`, as in `hn-2015-10-08-jai-primer-programming-language-games-10352876`. The id is the site's own item or comment id. [`posts.md`](posts.md) has one `## key` entry per post.
 - When two sources would get the same key, the later one gets a short suffix from its id.
 - `keys.json` maps each code source (`<repository URL>@<commit>`) to its key and `media-keys.json` maps each video and post (`youtube:<video id>`, `hn:<item id>`, ...) to its key. They only grow: a source keeps its key, new sources get theirs, nothing is renamed or removed.
-- [`renamed-keys.json`](renamed-keys.json) maps the numbered keys used earlier (`code-112`, `jblow-streams-41`, `gist-1`) to the current ones.
 - A key cited in a comment must have a `## key` heading in this folder. `tools/ci/check_stdlib_sources.py` checks that, checks the lines against the [manifests](#manifests), and reports the public declarations that have no `Sources:` line; `--require-sources` makes a public name without one an error.
 
 ## Manifests
