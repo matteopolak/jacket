@@ -128,8 +128,10 @@ get_basename_and_path :: (input_name: string) -> (basename: string, path: string
 }
 
 // True if the struct `info` is, or starts with a `#as using` member that is, a struct called `base_name`.
+//
+// - first_call: `true` for a direct call. A procedure that follows a `using` member itself passes `false`; the answer is the same either way.
 // Sources: [@hasexd/jai-test, src/ECS.jai:4], [@irvingwash/metal, build.jai:300], [@ivo-balbaert/the_way_to_jai, examples/16/16.5_is_subclass_of.jai:33]
-is_subclass_of :: (info: *Type_Info, base_name: string) -> bool {
+is_subclass_of :: (info: *Type_Info, base_name: string, first_call := true) -> bool {
     return has_base_type(info, base_name);
 }
 
