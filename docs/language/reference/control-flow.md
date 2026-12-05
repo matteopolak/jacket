@@ -4,97 +4,69 @@
 
 ## `if` statements
 
-### Forms
+### Form
 
-There are two forms of `if`: a runtime form and a compile-time form. [@software-unscripted-2025-11-15-jonathan-blow-programming-language-design, 0:19:50]
-
-An `if` condition does not need parentheses. [@jblow-stream-2021-08-26-juicing-2, 3:39:12]
-
-An `if` body may be a single statement without braces, or a single statement introduced by `then`. [@jblow-stream-2023-09-07-late-night-tired-sokoban-error-log, 0:50:45] [@reddit-2026-07-10-another-jai-ls-formatter-syntaxhighlight-owsutbo]
+An `if` condition does not need parentheses. The parser rejects an `if` that has neither a `then` block nor an `else` block, even when a semicolon follows it. The body of an `if` may be a single statement without braces. [@jblow-stream-2021-08-26-juicing-2, 3:39:12] [@jblow-stream-rescuing-sidney-coleman-from-purgatory-3, 4:14:41] [@jblow-stream-2023-09-07-late-night-tired-sokoban-error-log, 0:50:45] [@reddit-2026-07-10-another-jai-ls-formatter-syntaxhighlight-owsutbo]
 
 ```jai
 if x then y;
 ```
 
-Stacked `if` conditions are permitted, and only the first one is checked. [@tsoding-daily-2022-12-10-coding-rope-secret-language-you-have, 1:08:44] [@tsoding-daily-2022-12-10-coding-rope-secret-language-you-have, 1:08:40]
+### Conditions
 
-The `if case` form matches integers, strings, enums, booleans, arrays and floats. [@steven-mccauley-2026-11-25-learning-jai-programming-episode-8, 0:17:03]
+Implicit conversion to `bool` happens only at an `if` condition, and no other position accepts it. An array converts implicitly to `bool` in that position. A declaration cannot appear inside an `if` condition. Conditions may be stacked syntactically, and only the first stacked condition is checked. [@jblow-stream-2019-01-29-compiler-demo, 0:18:45] [@jblow-2018-02-13-demo-arguments-after-varargs-array-bool, 0:07:45] [@reddit-2023-02-10-transcript-december-2022-qa-j7ycska] [@tsoding-daily-2022-12-10-coding-rope-secret-language-you-have, 1:08:44] [@tsoding-daily-2022-12-10-coding-rope-secret-language-you-have, 1:08:40]
 
-### Conditions and scope
+### Evaluation
 
-Implicit conversion to `bool` applies only in an `if` condition, where arrays also convert implicitly. [@jblow-stream-2019-01-29-compiler-demo, 0:18:45] [@jblow-2018-02-13-demo-arguments-after-varargs-array-bool, 0:07:45]
+An `if` condition can be evaluated at runtime, and the language has separate runtime and compile-time forms of `if` statements. An `if` introduces no scope of its own. [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 3:07:24] [@software-unscripted-2025-11-15-jonathan-blow-programming-language-design, 0:19:50] [@jblow-stream-2021-11-30-documentapalooza-day-2, 3:12:25]
 
-An `if` condition cannot contain a declaration. [@reddit-2023-02-10-transcript-december-2022-qa-j7ycska]
+## `if` expressions
 
-An `if` statement introduces no scope of its own. [@jblow-stream-2021-11-30-documentapalooza-day-2, 3:12:25]
+An `if` may appear in expression position, and an `if` expression may leave out its `else` branch. Without `else`, it produces the default value for the type of the `then` expression. [@tsoding-daily-2024-12-10-jai-ready-production, 2:29:04] [@jblow-stream-2021-11-21-changing-laws-universe, 3:18:57] [@jblow-stream-2021-11-21-changing-laws-universe, 3:19:02]
 
-### Errors
-
-An `if` that has neither a `then` body nor an `else` body is rejected by the parser, and a trailing semicolon does not change that. [@jblow-stream-2021-03-22-rescuing-sidney-coleman-from-purgatory-3, 4:14:41]
+Each branch of an `if` expression may hold several statements in a block. A branch's final statement has to produce a value. The types of the `then` and `else` expressions must agree. [@jblow-stream-2021-11-25-compiler-work-sorry-fake-news-marathon, 1:30:39] [@steven-mccauley-2026-11-25-learning-jai-programming-episode-8, 0:10:06] [@jblow-stream-2020-07-23-programming-ocean-antics, 3:51:20]
 
 ## `ifx` expressions
 
 ### Form
 
-The expression form of the conditional is `ifx`, whose branches are introduced by `then` and `else`. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:11:07]
+The `ifx` form is an expression-level conditional with `then` and `else` clauses, and it behaves like a ternary operator. Its result can be used without being assigned to a variable. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:11:07] [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:13:04]
 
-The result of an `ifx` need not be stored in a variable. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:13:04]
+### Branch values
 
-The `then` and `else` operands must agree in type, and implicit casts are applied where needed. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:11:25]
-
-Each `then` or `else` branch may be a block of several statements, and the last statement in that block supplies the branch's value. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:13:37] [@jblow-stream-2021-11-25-compiler-work-sorry-fake-news-marathon, 1:30:39]
-
-### Selection
-
-The condition selects which operand supplies the value, and a false condition makes the `else` operand the result. [@jblow-stream-2023-02-03-chai-lattes-all-day-ehbtd82ak, 1:27:54] [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:07:20]
+The branch expressions are required to have matching types, and needed casts are inserted implicitly. In block form, each `then` or `else` block yields the value of its final statement. An `ifx` with an `else` clause selects the `else` value when its condition is false, and the `then` value when its condition is true. The selected branch's value becomes the result of the expression. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:11:25] [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:13:37] [@jblow-stream-2023-02-03-chai-lattes-all-day-ehbtd82ak, 1:27:54] [@jblow-stream-2021-11-21-changing-laws-universe, 3:44:09] [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:07:20]
 
 ```jai
 dt_scale := ifx buffered > 0 then gameplay_settings.buffered_1_top_speed else 1;
 ```
 
-### Omitted branches
+### Omitted clauses
 
-An `ifx` may have a `then` branch and no `else`. [@jblow-stream-2021-11-21-changing-laws-universe, 3:43:48]
+Leaving out `then` while keeping `else` makes the value of the condition serve as the `then` result. Without `else`, a false condition yields the default value for the type of the `then` expression. [@jblow-stream-2021-11-21-changing-laws-universe, 3:47:17] [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:15:19] [@jblow-stream-2021-11-21-changing-laws-universe, 3:43:48]
 
 ```jai
 value := ifx do_it then 24;
 ```
 
-Without `else`, a false condition gives the default for the `then` expression's type. [@jblow-stream-2021-11-21-changing-laws-universe, 3:47:17] [@jblow-stream-2021-11-21-changing-laws-universe, 3:44:00]
-
-When `then` is omitted and `else` is present, the condition's value serves as the result of the `then` branch. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:15:19]
-
-## `switch` statements
+## `switch`
 
 ### Cases
 
-Each case begins with the keyword `case` followed by the value it matches. [@tsoding-daily-2022-12-10-coding-rope-secret-language-you-have, 1:05:50]
+Each case starts with the keyword `case`, followed by the case value. Statements in a case body continue up to the next `case`, or up to the close of the enclosing block. A `case` forms its own scope without using braces. A case breaks by default, so control does not pass into the following case. The `through` directive makes control fall through into the next case. [@tsoding-daily-2022-12-10-coding-rope-secret-language-you-have, 1:05:50] [@unofficial-abner-coimbre-2019-01-11-1-jai-wednesday-language-basics, 0:58:34] [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 2:30:56] [@valigo-2026-06-16-power-simplicity-jai, 0:14:46]
 
-Each case value must be known at compile time. [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 3:07:15]
+### Compile-time values
 
-A case body contains statements until the next case label, or until the enclosing block closes. [@unofficial-abner-coimbre-2019-01-11-1-jai-wednesday-language-basics, 0:58:34]
+Case values must be known at compile time, so a case cannot use a runtime variable's value. Code for a switch's condition is emitted even when the switch has no cases. [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 3:07:15] [@jblow-2017-05-27-q-switch-location, 0:02:38] [@jblow-stream-2026-02-05-value, 1:19:29]
 
-Even a `switch` with no cases has its condition compiled. [@jblow-stream-2026-02-05-value, 1:19:29]
+### Coverage and `if case`
 
-### Fall-through
+A conditional that carries the `complete` tag must cover every member of its enum, and otherwise the compiler emits an error. An `if case` can branch on booleans, arrays, enums, strings and integers, as well as floating-point values. [@jblow-stream-2020-12-04-lets-debug-gameplay-maybe-more-profile, 2:43:00] [@steven-mccauley-2026-11-25-learning-jai-programming-episode-8, 0:17:03]
 
-Execution does not pass to the next case by default; the `through` directive allows fall-through. [@valigo-2026-06-16-power-simplicity-jai, 0:14:46]
+## `while`
 
-### Scopes
+### Declared conditions
 
-A `case x` clause opens a scope without braces. [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 2:30:56]
-
-Destructors and deferred statements run when a case scope ends. [@jblow-2017-05-27-demo-switch-location, 0:15:44]
-
-### Completeness
-
-Each conditional marked `complete` must address every member of its enum, and omitting one is a compile error. [@jblow-stream-2020-12-04-lets-debug-gameplay-maybe-more-profile, 2:43:00]
-
-## `while` loops
-
-### Condition declarations
-
-A variable declared in a `while` condition can name the loop targeted by `break` or `continue`. [@reddit-2023-02-10-transcript-december-2022-qa-j7ycx8x] [@jblow-stream-2022-08-03-counter-strike-watch-party, 0:06:50]
+A `while` condition may declare a variable. The loop continues while the initializer yields a value, and that value need not be boolean. A variable declared this way can be the iterator name that `break` targets. [@jblow-stream-2022-08-03-counter-strike-watch-party, 1:17:04] [@reddit-2023-02-10-transcript-december-2022-qa-j7ycx8x]
 
 ```jai
 while x := f(5) {
@@ -102,19 +74,19 @@ while x := f(5) {
 }
 ```
 
-In `while y := f(x)`, the loop keeps running while the declared value is produced, and that value may be an integer instead of a `bool`. [@jblow-stream-2022-08-03-counter-strike-watch-party, 1:17:04]
+### Naming
+
+A named `while` loop can be exited by `break` with that name. A variable declared in the condition can also be named by `continue`. The language has no do-while loop. [@steven-mccauley-2026-11-25-learning-jai-programming-episode-9, 0:09:03] [@jblow-stream-2022-08-03-counter-strike-watch-party, 0:06:50] [@tsoding-daily-2026-10-31-last-audio-library-youll-need, 1:50:49]
 
 ## `break` and `continue`
 
+### Loop control targets
+
+Loop control starts its search in the scope that encloses the loop control statement. Naming something other than an iterator variable as the target of loop control is reported as an error. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 4:08:13] [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 3:44:02]
+
 ### `break`
 
-A `break` is valid only inside a loop. [@jblow-stream-2020-01-07-metaprogramming-stuff-2, 3:03:13]
-
-An unlabeled `break` exits the innermost enclosing loop. [@jblow-stream-2019-09-04-compiler-pro-gramming, 5:06:59]
-
-Naming a loop after `break` selects which loop is exited, and that loop may be an outer one. [@jblow-stream-2019-09-04-compiler-pro-gramming, 5:06:22] [@steven-mccauley-2026-11-25-learning-jai-programming-episode-9, 0:09:03]
-
-`break x` exits the outer loop, whose iterator is `x`. [@reddit-2026-05-06-why-jai-wont-have-goto-okc0vbv]
+A `break` must appear inside some loop. Without a label, `break` leaves the innermost loop that encloses it. A labeled `break` exits the loop it names, which can be an enclosing loop outside the innermost one. [@jblow-stream-2020-01-07-metaprogramming-stuff-2, 3:03:13] [@jblow-stream-2019-09-04-compiler-pro-gramming, 5:06:59] [@jblow-stream-2019-09-04-compiler-pro-gramming, 5:06:22] [@reddit-2026-05-06-why-jai-wont-have-goto-okc0vbv]
 
 ```jai
 for x: xs_array {
@@ -128,38 +100,22 @@ for x: xs_array {
 
 ### `continue`
 
-`continue` skips the rest of the current iteration and proceeds to the next one. [@jblow-stream-2026-06-25-delivering-value-people, 1:16:15]
+A `continue` can name a loop label, which makes it apply to that enclosing loop. Executing `continue` skips the rest of the current iteration and moves to the next one. [@jblow-stream-2026-06-25-delivering-value-people, 1:16:15] [@jblow-stream-2021-07-24-soko-ban, 1:27:06] [@jblow-stream-2026-06-25-delivering-value-people, 1:16:17]
 
-A `continue` may take a label and then applies to the enclosing loop with that label. [@jblow-stream-2026-06-25-delivering-value-people, 1:16:17]
-
-### Labels
-
-A loop control statement looks up its label starting in the scope that encloses the statement. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 4:08:13]
-
-Loop control that names a non-iterator identifier is reported as an error by the compiler. [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 3:44:02]
+```jai
+if other == t continue;
+```
 
 ## `goto`
 
-The language has no `goto`. [@steven-mccauley-2026-11-25-learning-jai-programming-episode-8, 0:02:04]
+The language has no `goto` statement or construct. [@steven-mccauley-2026-11-25-learning-jai-programming-episode-8, 0:02:04] [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 2:01:13]
 
 ## `assert`
 
-### Runtime assertions
+### Form
 
-The argument of `assert` must be of type `bool`, so `assert 0` is not accepted. [@jblow-2015-04-20-hammering-font-code-1-2, 1:33:49]
+`assert` is a run directive, and its result is checked when the directive returns. Its argument is expected to be a `bool`. Passing a `*Entity` value to `assert` produces a mismatching-indirection error. [@jblow-stream-2019-01-29-compiler-work, 1:45:12] [@jblow-stream-2022-03-18-undo-situation, 1:16:10]
 
-`assert` is a run directive, and its result is checked when the directive returns. [@jblow-stream-2019-01-29-compiler-work, 1:45:12]
+### Failures
 
-A failed `assert` may stop execution, and the report names the source location and lists the call stack. [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:09:37]
-
-An assertion whose operand is an array or struct with zero fields crashes. [@tsoding-daily-2023-08-08-wait-but-whos-debugging-debugger, 0:50:48]
-
-An assertion requiring a numeric `max duration` member fails on a null value. [@raphael-luba-2026-05-14-artisan-hand-crafts-js-html-slop, 2:59:13]
-
-Supplying `ENABLE_ASSERT-false` to `Basic` redefines `assert()` as an empty macro. [@jblow-stream-2021-07-02-making-thing, 1:00:26]
-
-### Compile-time assertions
-
-Inside a routine, a compile-time assertion may test a struct's properties. [@jblow-stream-2021-12-24-late-night-chill-compiler-stream, 1:38:18]
-
-The compiler treats a failed compile-time assertion as an error, and it reports the failure. [@jblow-stream-2020-12-03-programming-compiler-stuff-not-enough-sleep, 2:40:45] [@jblow-stream-2021-03-26-animation-export-plugin, 5:19:46]
+When an `assert` fails, execution can stop, and the report includes the source location of the failure and the call stack. Inside a function, a compile-time assertion can check properties of a struct. When a compile-time assertion fails, the compiler treats the failure as an error. [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:09:37] [@jblow-stream-2021-12-24-late-night-chill-compiler-stream, 1:38:18] [@jblow-stream-2020-12-03-programming-compiler-stuff-not-enough-sleep, 2:40:45]

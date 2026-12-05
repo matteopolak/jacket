@@ -2,28 +2,22 @@
 
 `main` and how the compiler picks the entry point.
 
-## Declaration
+## Designating the entry point
 
-The compiler searches for procedures named `main` and flags each one as the entry point of the program. [@writing-my-first-2026-11-18-learning-jai-programming-episode-1, 1:25:51] [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 0:07:37] The entry point must appear at global scope. [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 0:24:31] A procedure named `main` is declared as `main :: ()`. [@tsoding-daily-2022-06-21-trying-jai-language-first-time, 0:27:33]
+A program's entry point is the function named `main`, and the compiler searches for functions with that name and tags them as the entry point. The entry point must be declared in global scope, and a function definition for it is written as `main :: ()`. [@writing-my-first-2026-11-18-learning-jai-programming-episode-1, 1:25:51] [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 0:07:37] [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 0:24:31] [@tsoding-daily-2022-06-21-trying-jai-language-first-time, 0:27:33]
 
 ## Signature
 
-The `main` entry point takes no arguments and returns no values; the compiler rejects an entry point declared with arguments and requires it to return void. [@valigo-2026-05-19-world-not-ready-jai, 0:04:17] [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 0:32:18] [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 0:32:53]
+The entry point takes no arguments and returns no values, and the compiler rejects an entry point that declares arguments. It must not be foreign, polymorphic, or compile-time-only. [@valigo-2026-05-19-world-not-ready-jai, 0:04:17] [@jblow-2017-07-27-compiler-debugging-message-phase-loop, 1:07:40] [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 0:32:18]
 
 ## Restrictions
 
-The `main` procedure must not be foreign, polymorphic, or compile-time-only. [@jblow-2017-07-27-compiler-debugging-message-phase-loop, 1:07:40]
-Marking the procedure `main` as an intrinsic is not permitted. [@jblow-2019-04-05-compiler-programming-intrinsics-memcpy-memset, 0:36:22]
-Marking the entry point with `compiler` is not allowed. [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 1:29:43]
+A procedure named `main` cannot be an intrinsic, and the entry point cannot be marked `compiler`. [@jblow-2019-04-05-compiler-programming-intrinsics-memcpy-memset, 0:36:22] [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 1:29:43]
 
-## Selection
+## Generated entry point
 
-Specifying an empty string as the entry point name selects the default entry point. [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 2:45:16]
+The compiler generates an entry point that calls `main` and halts after `main` returns. An empty entry point name string selects the default entry point. [@tsoding-daily-2021-06-03-what-functions-actually-compile, 0:09:32] [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 2:45:16]
 
-## Startup
+## Missing entry point
 
-The compiler generates an entry point that calls `main` and stops once `main` returns. [@tsoding-daily-2021-06-03-what-functions-actually-compile, 0:09:32] Runtime support supplies the system entry point startup procedure. [@compiler-options-memory-2026-11-19-learning-jai-programming-episode-2, 1:32:47]
-
-## Errors
-
-A source file without an entry point fails to compile, even when its code runs at compile time. [@tsoding-daily-2026-04-04-raylib-from-jai, 0:13:16] When the compiler cannot locate the entry point procedure, it reports an error that has no source location. [@tsoding-daily-2021-06-03-what-functions-actually-compile, 1:46:31]
+Compilation fails when the source has no entry point, even if its compile-time code runs. When the compiler cannot find the entry point procedure, it reports a general error, because there is no source location to attach the error to. [@tsoding-daily-2026-04-04-raylib-from-jai, 0:13:16] [@tsoding-daily-2021-06-03-what-functions-actually-compile, 1:46:31]

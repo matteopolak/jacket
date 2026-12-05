@@ -2,116 +2,44 @@
 
 `$` parameters, polymorphic arguments and return types of polymorphic procedures.
 
-## The `$` marker
+## Compile-time parameters
 
-In a type position, `$` declares a polymorphic type parameter, and in a value position it marks an argument that can be baked at compile time. [@judah-2024-04-22-jai-w-judah-003-modify, 0:18:37]
+A `$` before a parameter name makes that parameter compile-time: the procedure bakes it in at compile time, and inside the body its value is a constant within the compile-time scope. When the parameter is a type, that type must be resolved during compilation before a value of that type can be created. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 3:18:50] [@jblow-stream-2021-07-21-discussion-about-notes, 0:51:51] [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:28:04]
 
-A `$` may appear in either a type or a value position only inside a parameter list. [@judah-2024-04-22-jai-w-judah-003-modify, 0:20:42]
+In a type position, `$` introduces a polymorphic type parameter. In a value position, `$` marks an argument that must be known at compile time and bakeable. For a procedure argument, the `$` form marks it as constant, which is used when polymorphic procedures are generated, and `$$` bakes an argument when it is constant. Dollar signs appear only in parameter lists. A `$` on the type of a struct parameter is redundant and can be left out, since such parameters are provided during compilation. [@judah-2024-04-22-jai-w-judah-003-modify, 0:18:37] [@judah-2024-04-22-jai-w-judah-003-modify, 0:17:59] [@judah-2024-04-22-jai-w-judah-003-modify, 0:20:42] [@valigo-2026-05-19-world-not-ready-jai, 0:13:59] [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 2:32:52] [@jblow-stream-2021-12-10-documenting-continued, 0:38:10]
 
-An argument whose name is preceded by `$` must be a value the compiler knows at compile time and can bake. [@judah-2024-04-22-jai-w-judah-003-modify, 0:17:59]
+Even though it is mandatory, a baked `$x: bool` parameter is treated as an argument. The `$IS_SIN` parameter is known during compilation in every case, so `static if` can select code based on its value. [@jblow-2018-06-06-q-after-compiler-demo-small-features, 0:20:10] [@jblow-stream-2020-12-04-compiler-lets-do-math-functions-then, 2:43:30] [@jblow-stream-2020-12-04-compiler-lets-do-math-functions-then, 4:32:39]
 
-A `$` in front of a value makes that value constant within the compile-time scope. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:28:04]
+## Polymorphic type parameters
 
-A `$` placed in front of a procedure name causes a baked version to be generated for whatever argument value is passed in. [@jblow-2018-06-06-q-after-compiler-demo-small-features, 0:03:17]
+A parameter may declare a variable in its type position, as in `X: $T`. Each template type variable is also accessible as an ordinary variable inside the procedure. A polymorphic parameter has no fixed type. A polymorphic parameter may appear inside a parameterized type. [@jblow-stream-2021-12-10-documenting-continued, 1:52:28] [@jblow-stream-2025-05-03-gaming-now-compiler-later, 5:31:39] [@jblow-stream-2019-01-29-robustness-weird-polymorphism-cases, 0:09:39] [@jblow-2016-09-01-demo-quick-lambdas-looping-polymorph-solver, 0:39:53] [@jblow-stream-2019-01-29-happy-fun-compiler-bug-time, 1:30:00]
 
-## Polymorphic parameters
+A parameter declared with slash notation accepts a struct that contains a compatible embedded struct, and the argument is not converted all the way down to that inner type. [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 2:06:34] [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:19:29]
 
-### Declaration and types
-
-A polymorphic parameter is introduced with `$` ahead of its type, as in the declaration below. [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 2:06:34]
-
-```
+```jai
 find_or_create_state :: (table: $T/Table, hash: u64) -> *T.Value_Type {
 ```
 
-A polymorphic parameter has no fixed type. [@jblow-stream-2019-01-29-happy-fun-compiler-bug-time, 1:30:00]
+## Instantiation
 
-A procedure parameter may have a variable in its type position, written `X: $T`. [@jblow-stream-2021-12-10-documenting-continued, 1:52:28]
+Each distinct value supplied for a `$` parameter causes the procedure to be recompiled, yielding its own instance. For each call, a polymorphic argument is compiled for the type that call uses. Writing `$` ahead of a procedure name causes an automatic baked version to be generated for the value of the argument that is passed. The compiler can optimize the procedure based on the values of its compile-time parameters. [@jblow-stream-2024-10-04-delivering-value-people, 0:33:49] [@jblow-2017-07-10-constructors-destructors, 0:25:51] [@jblow-2018-06-06-q-after-compiler-demo-small-features, 0:03:17] [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 3:18:55]
 
-A template type variable, for example `C`, may be read as an ordinary variable inside the procedure body. [@jblow-2016-09-01-demo-quick-lambdas-looping-polymorph-solver, 0:39:53]
+A baked polymorphic parameter is removed from the runtime procedure, which then takes no parameter for that argument. A baked numeric parameter can stay of indeterminate size and signedness until the compiler resolves those properties. [@jblow-stream-2020-06-22-game-programming-animation-related-stuff-7, 1:55:30] [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 1:09:12]
 
-A procedure header may refer to the `type_info` of a polymorphic argument. [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 2:05:25]
+## Argument matching
 
-The `$` type parameter has to be resolved during compilation before any value of that type can be created. [@jblow-stream-2021-07-21-discussion-about-notes, 0:51:51]
+A polymorphic argument is recognized as polymorphic only during inference. When an argument is supplied to a procedure, the compiler checks whether that argument is a polymorphic procedure and, if so, places its identifiers into the constants block. If a procedure receives a procedure that has polymorphic variables, those variables propagate outward to the top-level procedure, a behavior the language calls stealing. [@jblow-2018-05-29-robustness-advanced-polymorphism-cases, 1:35:13] [@jblow-2018-05-29-wrong-turn-part-1, 1:37:00] [@jblow-stream-2019-01-29-robustness-weird-polymorphism-cases, 1:12:26]
 
-A `$` on the type of a struct parameter adds nothing, because such parameters are known at compile time, so it may be left out. [@jblow-stream-2021-12-10-documenting-continued, 0:38:10]
+When the compiler tests whether an overload can be called, it duplicates the polymorphic arguments and instantiates their constant blocks ahead of type matching. Polymorphic arguments are checked after a matching overload has been chosen, so metaprograms can determine the correct overload. A metaprogram can receive some argument types of a polymorphic procedure while other types, whether argument or return types, are still unresolved. [@jblow-2018-05-29-wrong-turn-part-1, 0:19:41] [@jblow-stream-2021-11-01-compilers-can-compile-programs, 2:37:36] [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1, 2:42:24]
 
-If a parameter has an auto poly type, the compiler stores the type of the matched argument in its list of target types for later use. [@jblow-stream-2022-01-06-nose-grindstone-ow, 0:10:51]
+## Procedure headers
 
-A procedure argument declared with slash notation accepts a struct that has a matching embedded struct, and the caller need not cast down to the embedded one. [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:19:29]
-
-### Signatures
-
-Every variable in a polymorphic procedure's signature must be computable in a single step, and signature forms that break this rule are illegal. [@jblow-stream-2021-11-24-delivering-value-people-by-shipping-0, 0:21:47]
-
-## Baking
-
-Parameters marked with `$` are baked at compile time, and the compiler may optimize the procedure using their compile-time values. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 3:18:50] [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 3:18:55]
-
-A polymorphic procedure is compiled again for each value of its `$` parameter, and each result is a distinct struct. [@jblow-stream-2024-10-04-delivering-value-people, 0:33:49]
-
-The `$$` notation bakes an argument when that argument is constant. [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 2:32:52]
-
-Even when it is mandatory, a `$x: bool` parameter is treated as an argument during baking. [@jblow-stream-2019-01-29-compiler-demo-small-features-improvements, 1:32:52]
-
-Baking can remove a polymorphic parameter entirely, so the compiled runtime procedure takes no parameter for that argument. [@jblow-stream-2020-06-22-game-programming-animation-related-stuff-7, 1:55:30]
-
-In the declaration below, the `$IS_SIN` parameter is compile-time constant. [@jblow-stream-2020-12-04-compiler-lets-do-math-functions-then, 4:32:39]
-
-```
-sin_or_cos :: (x: float64, $IS_SIN: bool) -> float64 (
-```
-
-A baked numeric parameter may keep an indeterminate size and signedness if the compiler has left those properties unresolved. [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 1:09:12]
-
-## Overload selection
-
-### Checking arguments
-
-When testing whether an overload can be called, the compiler first duplicates its polymorphic arguments, then instantiates their constants blocks, and only afterwards matches types. [@jblow-2018-05-29-wrong-turn-part-1, 0:19:41]
-
-When an argument is supplied to a procedure, the compiler checks whether it is a polymorphic procedure and, if so, places its identifiers into the constants block. [@jblow-2018-05-29-wrong-turn-part-1, 1:37:00]
-
-Whether an argument is polymorphic can be determined only at inference time. [@jblow-2018-05-29-robustness-advanced-polymorphism-cases, 1:35:13]
-
-Once an overload has been picked, polymorphic arguments are checked, which allows metaprograms to find the proper overload. [@jblow-stream-2021-11-01-compilers-can-compile-programs, 2:37:36]
-
-### Argument compilation
-
-A polymorphic argument is compiled separately for each call, using the type that call supplies. [@jblow-2017-07-10-constructors-destructors, 0:25:51]
-
-Polymorphic arguments are reduced to literals only after the arguments are ordered by value. [@jblow-2017-10-05-compiler-debugging-2, 0:09:36]
-
-When one procedure takes another as an argument, polymorphic variables of that inner procedure are carried up to the outermost procedure, a behaviour called stealing. [@jblow-stream-2019-01-29-robustness-weird-polymorphism-cases, 1:12:26]
-
-For a polymorphic procedure, a compile-time metaprogram can read the types of resolved arguments while the remaining argument or return types stay unknown. [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1, 2:42:24]
-
-The compiler relies on the `Verargs` argument when it solves for polymorphic variables. [@jblow-2018-02-09-better-procedure-calls-1, 0:18:58]
-
-### Headers and bodies
-
-When a polymorph header is generated, pattern matching checks only the polymorphic arguments, so a generated header may accept a call where the polymorphic arguments line up but the non-polymorphic ones do not. [@jblow-stream-2020-12-03-night-time-compiler-bug-fix, 0:29:12] [@jblow-stream-2020-12-03-night-time-compiler-bug-fix, 0:29:39]
-
-A compiler flag stops the body of a polymorph procedure from being compiled once the header has been produced. [@jblow-stream-2020-12-03-night-time-compiler-bug-fix, 0:28:43]
+A polymorph header is generated by testing whether the polymorphic arguments pattern-match, and the non-polymorphic arguments are not tested. As a result, a generated header may accept polymorphic arguments that match the pattern while non-polymorphic arguments fail to match. A procedure header may use the `type_info` of a polymorphic argument. [@jblow-stream-2020-12-03-night-time-compiler-bug-fix, 0:29:12] [@jblow-stream-2020-12-03-night-time-compiler-bug-fix, 0:29:39] [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 2:05:25] [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-zv5ws7uzja, 0:01:04]
 
 ## Return types
 
-When a procedure's polymorphic variable occurs only in the return type and the call has no arguments, the compiler receives nothing that determines the return type. [@jblow-2017-06-26-compiler-programming-polymorphism-cleanup-4, 0:02:56]
-
-Calling such a function directly is invalid unless the type is given explicitly or the function supplies a default through `modify`. [@jblow-2015-04-01-polymorphic-procedures-part-1, 0:37:52]
-
-A procedure whose return value is polymorphic may accept no parameters and produce a type. [@jblow-stream-2019-01-29-compiler-programming-more-polymorphism-cleanup-zpi7chlcigk, 0:06:52]
-
-Selection among polymorphic procedures can depend on the type a call is expected to return. [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:36:35]
-
-## Literal arguments
-
-A literal passed to a polymorphic variable must carry an explicit type when the check runs before the `#modify` block. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:26:03]
+Calling a polymorphic procedure directly is not possible when its type variable appears solely in the return type, unless the type is named explicitly or a default is given by `modify`. A procedure may have a polymorphic return value, accept no arguments, and return a type. The expected return type can determine which polymorphic procedure Jai selects. [@jblow-2015-04-01-polymorphic-procedures-part-1, 0:37:52] [@jblow-stream-2019-01-29-compiler-programming-more-polymorphism-cleanup-zpi7chlcigk, 0:06:52] [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:36:35]
 
 ## Errors
 
-A call to a polymorphic procedure that expects arguments but receives none is reported by the compiler as an error. [@jblow-2018-02-09-better-procedure-calls-1, 0:22:30]
-
-Rather than type-checking a polymorphic argument at the call, the compiler may fail and report the problem in the body of the procedure. [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 1:11:41]
-
-Passing `null` as a polymorphic argument makes the compiler report an error rather than crash or miscompile. [@jblow-stream-2022-01-01-making-value-people, 3:10:40]
+If a literal is given to a polymorphic variable and is checked before the `#modify` block executes, it must carry an explicit type. Passing `null` as the value of a polymorphic procedure argument is reported by the compiler as an error rather than crashing or miscompiling. Calling a polymorphic procedure that needs arguments with none of them is reported by the compiler as an error. Every variable in a polymorphic procedure signature must be computable in a single step, so some forms of signature are not allowed. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:26:03] [@jblow-stream-2022-01-01-making-value-people, 3:10:40] [@jblow-2018-02-09-better-procedure-calls-1, 0:22:30] [@jblow-stream-2021-11-24-delivering-value-people-by-shipping-0, 0:21:47]

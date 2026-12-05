@@ -2,74 +2,48 @@
 
 Members, fields, member access and dereferencing struct pointers.
 
-## Fields
+## Declaration
 
-### Declaration syntax
-
-A struct field declaration places a colon between the field's name and its type. [@andreherman-2026-11-29-space-invaders-from-scratch-jai-part, 0:16:00]
+A member declaration gives the member's name, then a colon, then its type. The line below declares a member named `position` of type `Vector2`. [@andreherman-2026-11-29-space-invaders-from-scratch-jai-part, 0:16:00]
 
 ```jai
 position: Vector2
 ```
 
-A field's placement can be specified with `place`. [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 5:28:37]
+A struct may hold members whose types are other structs, and no `using` is needed for this. Members are constructed one after another, following their order of appearance in the struct. [@jblow-stream-2019-01-29-compiler-programming-trying-ask-where-visual, 1:32:03] [@jblow-2017-07-10-q-constructors-destructors, 0:18:30]
 
-```jai
-place mi;
-```
+## Default values
 
-The fields of a struct can be iterated over. [@jblow-stream-2021-08-26-juicing-2, 4:07:58]
-
-## Layout and construction
-
-Memory layout follows the declaration order of a struct's members. [@jblow-stream-2019-09-04-compiler-restructuration, 0:15:03] Members of `Context` are sorted alphabetically, with `base` placed first. [@jblow-stream-2022-11-01-delivering-value-people, 0:50:34]
-
-Construction visits members in the sequence they are written inside the struct. [@jblow-2017-07-10-q-constructors-destructors, 0:18:30]
-
-Deprecated members stay in the struct and add to its runtime size. [@jblow-stream-2019-09-04-game-development-do-list-infinity-minus-yzdqge3bg08, 2:28:01] Code that depends on a struct's memory layout may break when unused fields are removed. [@jblow-stream-2019-01-29-christmastream-compiler-programming-1, 8:40:08]
-
-## Default values and assignments
-
-A struct member can have a default value. [@jblow-stream-2020-06-22-compiler-pro-gramming-fixing-problems, 3:54:48] A default is given with `:=` in the member's declaration, as in the example below. [@jblow-stream-2022-08-29-river-diversion-stuff-hope-i-dont, 0:50:04]
+A struct member, or field, may have a default value, given with `:=` in its declaration. The line below gives the member `first_move` the default value `true`. [@jblow-stream-2020-06-22-compiler-pro-gramming-fixing-problems, 3:54:48] [@jblow-stream-2022-08-29-river-diversion-stuff-hope-i-dont, 0:50:04] [@jblow-stream-2020-12-04-programming-oceananigans-8, 1:16:29]
 
 ```jai
 first_move := true;
 ```
 
-Assignment statements can appear in a struct body, where assignments to members are ordinarily run as code and can override a member's default value. [@jblow-stream-2019-01-29-compiler-programming-6, 1:09:26] [@jblow-stream-2019-09-04-compiler-big-structural-changes, 0:24:01]
+Struct bodies may contain assignment statements. An assignment to a member written in a struct body normally runs as code, and it can override that member's default value. [@jblow-stream-2019-01-29-compiler-programming-6, 1:09:26] [@jblow-stream-2019-09-04-compiler-big-structural-changes, 0:24:01]
 
 ## Constant members
 
-A constant member occupies no space in a struct instance and is kept in global storage instead. [@jblow-stream-2019-09-04-learning-adts-clojure-transpiled-wasm-aws, 1:41:25] [@jblow-2016-03-17-demo-structs-parameters, 0:53:11]
+A constant member takes no storage in a struct instance; its storage is global, so instances do not hold their own copy of it. A struct whose members are all `const` is accepted without an error. A reference to a non-constant member made with no instance is rejected by the compiler. [@jblow-stream-2019-09-04-learning-adts-clojure-transpiled-wasm-aws, 1:41:25] [@jblow-2016-03-17-demo-structs-parameters, 0:53:11] [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1, 0:53:54] [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 2:17:11]
 
-A struct whose members are all `const` raises no error. [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1, 0:53:54]
+## Memory layout
+
+Members are laid out in memory following the order in which they are declared. Deleting an unused member can break code that depends on how the struct is arranged in memory. A deprecated member stays in the struct and enlarges it when the program runs. [@jblow-stream-2019-09-04-compiler-restructuration, 0:15:03] [@jblow-stream-2019-01-29-christmastream-compiler-programming-1, 8:40:08] [@jblow-stream-2019-09-04-game-development-do-list-infinity-minus-yzdqge3bg08, 2:28:01]
+
+A member whose size is zero, such as one of type `void` or a `[0]` array, may occupy no bytes. The line below uses `place` to specify the placement of the field `mi`. [@x-2026-08-13-2087703915341176917] [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 5:28:37]
+
+```jai
+place mi;
+```
 
 ## Member access
 
-The dot operator reaches a member whether the value being accessed is a pointer or a plain object. [@the-audio-programmer-2023-04-17-chowdsp-coding-livestream-9-jai-real, 1:23:26]
+The dot operator reaches members of a struct held through a pointer as well as members of a struct held directly, and pointers to structs are dereferenced automatically. Struct subscripting takes precedence, so `s.a[b]` subscripts the array field `a` of `s`. A struct member can be reached by its index. Fields of a struct can be iterated over. Accessing a member that the type does not define is an error reported by the compiler. [@the-audio-programmer-2023-04-17-chowdsp-coding-livestream-9-jai-real, 1:23:26] [@jblow-stream-2025-02-27-we-have-been-kicking-compiler-butt, 0:22:06] [@jblow-2024-01-26-discussion-casey-muratori-about-how-easy, 0:55:35] [@x-2019-11-04-1191276319297830913] [@jblow-stream-2021-08-26-juicing-2, 4:07:58] [@jblow-2023-05-15-treemap-viewer-part-3, 0:01:41]
 
-Members may also be addressed by index. [@x-2019-11-04-1191276319297830913] In `s.a[b]`, the subscript applies to the member `a` of `s`. [@jblow-2024-01-26-discussion-casey-muratori-about-how-easy, 0:55:35]
+## Pointers to structs
 
-A member access on an array with `.` is resolved as if the array were a struct with a matching layout. [@jblow-2015-04-23-array-data-pointers-cast-syntax-change, 0:06:48] An array's `count` member is a signed 64-bit integer. [@jblow-2015-04-23-array-data-pointers-cast-syntax-change, 0:13:40]
+A pointer member may refer to a struct whose definition is not complete yet, so two structs can point to each other. Compilation of a procedure waits until the compiler has the definitions for the structs behind its pointers. A struct member access is deferred until the definition of that struct is resolved. [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 0:37:46] [@jblow-2017-02-04-livestream-compiler-debugging, 0:22:06] [@jblow-2017-06-05-q-temporary-storage-expandable-context, 0:11:20]
 
-### Using at top level
+## Using
 
-A struct declared with `using` at top level makes its members top-level names that procedures can read as globals. [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 3:13:30]
-
-## Pointers
-
-A pointer to a struct is dereferenced automatically. [@jblow-stream-2025-02-27-we-have-been-kicking-compiler-butt, 0:22:06] A struct can hold a pointer to another struct whose definition is not yet complete, so two structs may refer to each other. [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 0:37:46]
-
-A procedure is not compiled until each struct that its pointers point to has a known definition. [@jblow-2017-02-04-livestream-compiler-debugging, 0:22:06] A member access is held back until the definition of its struct has been resolved. [@jblow-2017-06-05-q-temporary-storage-expandable-context, 0:11:20]
-
-## Zero-size members
-
-Members whose size is zero, such as `void` or `[0]` arrays, may occupy no memory. [@x-2026-08-13-2087703915341176917]
-
-## Errors
-
-Accessing a member that the type does not define is reported by the compiler as an error. [@jblow-2023-05-15-treemap-viewer-part-3, 0:01:41] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 4:10:02] [@jblow-stream-2022-08-29-river-diversion-stuff-hope-i-dont, 2:30:38]
-
-Using a struct whose member shares a name with an existing member is a compile-time error. [@jblow-stream-2019-01-29-game-engine-programming-compile-time-checks, 0:21:54]
-
-A non-constant member cannot be used without an instance of its struct, and the compiler rejects such use. [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 2:17:11]
+Applying `using` to a substruct member lets that substruct's fields be referred to alongside the other members of the enclosing struct. Jai has no private struct fields as a language feature. A `using` that brings in a member whose name is already in use is a compile-time error. At top-level scope, a struct declared with `using` places its members into that scope, where procedures may read them as globals. [@jblow-stream-2023-01-31-double-tap-ez-clap, 1:54:05] [@jblow-stream-2023-01-31-double-tap-ez-clap, 1:57:23] [@jblow-stream-2019-01-29-game-engine-programming-compile-time-checks, 0:21:54] [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 3:13:30]

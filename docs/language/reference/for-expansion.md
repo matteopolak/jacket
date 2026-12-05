@@ -2,45 +2,41 @@
 
 `for_expansion` macros, iterator names and loop controls.
 
-## Definition and naming
+## Definition
 
-A `for_expansion` takes the form of a macro rather than an ordinary function, so the loop body is converted into code placed within the loop and no function is called. [@jblow-stream-2019-09-04-compiler-pro-gramming-d6ajle5j5ae, 4:38:04] [@jblow-stream-2020-12-03-programming-compiler-bugs-then-maybe-game, 4:12:02]
+A for expansion is a special macro through which a `for` loop interacts with the value it iterates, and it is implemented as a macro rather than a function. When a `for` loop looks for a custom definition, the compiler looks up a `for_expansion` definition unless the loop supplies another name. The definition does not have to carry that name: `for_expansion` is not a reserved word, so it can name another entity, such as a macro with different arguments. [@jblow-2022-12-21-programming-language-q-december-2022, 1:31:41] [@jblow-stream-2019-09-04-compiler-pro-gramming-d6ajle5j5ae, 4:38:04] [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 1:34:40] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:44:06] [@jblow-2019-08-18-compiler-q-macros-iteration, 0:54:55] [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 6:00:12]
 
-Iteration over a custom type uses a macro whose default name is `for_expansion`, and a `for` loop looks for a definition with that name when no other name is supplied. [@jblow-2019-08-18-compiler-demo-macros-iteration, 0:45:01] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:44:06]
+## Overload resolution
 
-The name `for_expansion` is not mandatory, and it is not a reserved word, so it may name something else, including a macro that takes different arguments. [@jblow-2019-08-18-compiler-q-macros-iteration, 0:54:55] [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 6:00:12]
+Overload resolution for the expansion works as it does for ordinary functions, and the iterated value's type counts as the first parameter. For macro overloads, the implicit cast to `code` and its casting distance are taken into account, so a closer match is preferred. [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 1:59:49] [@jblow-2019-08-18-compiler-q-macros-iteration, 0:37:09] [@nuno-afonso-2020-01-29-joy-programming-jai-part-9-macros, 0:11:48]
 
-## Parameters
+## Signature
 
-A `for_expansion` macro takes two `Scope` parameters after `body` and `flags`, conventionally named `iterators` and `body_scope`, and written on one line its parameter list is `(array: *$T/NSArray, body: Code, flags: For_Flags, iterators: Scope, body_scope: Scope)`. [@corpus-commits-2026-12-04-update-big-jai-version-kevinw-peel]
+The first parameter of a `for_expansion` macro is the iterated value, and it may be passed by value. The compiler also looks for expansions that take it by pointer, and auto-dereference makes such expansions callable with a value. Two `Scope` parameters follow `body: Code` and `flags: For_Flags`, conventionally named `iterators` and `body_scope`. Written on one line, the signature is `(array: *$T/NSArray, body: Code, flags: For_Flags, iterators: Scope, body_scope: Scope)`. [@corpus-commits-2026-12-04-update-big-jai-version-kevinw-peel] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 1:59:49] [@jblow-stream-2019-09-04-compiler-pro-gramming-d6ajle5j5ae, 4:13:52]
 
-The iterated value's type, which is the first parameter, may be supplied by value. [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:29:12]
+## Loop syntax
 
-The compiler also looks for a pointer-taking variant of that parameter, and auto-dereference lets a by-value argument match it. [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:29:12]
+A `for` loop over a table can take the form `for table;` when a for expansion handles the table. A for expansion can also iterate over a hash table. A `for` loop can name its iterator with a colon after the name. [@tsoding-daily-2022-06-27-custom-hot-reloading-jai, 1:04:12] [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 1:24:39] [@hn-2023-09-03-focus-simple-fast-text-editor-written-37369114]
 
-When a `for` macro receives an identifier, the compiler passes it by pointer, so the macro gets a pointer and not the code itself. [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:59:50]
+```jai
+for foo: VALUES { ... }
+```
 
-Access to identifiers in a `for_expansion` is governed by its own rules, separate from those of ordinary macros. [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:25:32]
+## Loop body insertion
 
-## Selection
-
-A `for_expansion` is picked by ordinary function overload resolution, and the type of the iterated value counts as the first argument. [@jblow-2019-08-18-compiler-q-macros-iteration, 0:10:39] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 1:59:49]
-
-When macros compete, the implicit conversion to `code` and the casting distance decide the ranking, and a closer type match can prevail. [@jblow-2019-08-18-compiler-q-macros-iteration, 0:37:09]
-
-## Body insertion
-
-The body of a `for_expansion` is inserted and invoked with `#insert body()`. [@jblow-stream-2019-09-04-compiler-pro-gramming, 3:03:14]
+The expanded body becomes code that is part of the loop, rather than the result of an automatic function call. A `for_expansion` macro inserts its loop body with `#insert body()`, which also invokes that body. [@jblow-stream-2020-12-03-programming-compiler-bugs-then-maybe-game, 4:12:02] [@jblow-stream-2019-09-04-compiler-pro-gramming, 3:03:14]
 
 ```jai
 #insert body()
 ```
 
-Inserting `body` seems to put its code in a separate scope, unlike other inserted code. [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 1:10:39]
+A `for` loop over a custom type is turned directly into the expansion, with no scope placed around the call. The expansion may also choose different generated code at compile time from a value passed to it. A for expansion copies the array when it is called. [@jblow-stream-2019-09-04-compiler-pro-gramming, 1:10:52] [@nuno-afonso-2020-01-29-joy-programming-jai-part-9-macros, 0:17:02] [@jblow-stream-2020-06-22-metaprogramming-soa-stuff, 2:58:54]
 
-## Loop variables
+## Named iteration variables
 
-An expansion can declare `it` and `it_index` ahead of `#insert body;` inside a `while` loop, and the body can use both. [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid, 2:37:57]
+A for expansion renames declarations named `it` or `it_index` so that they correspond to the loop variables. Names such as `it` and `it_index` exist at the expansion site, and outside the expansion they are not known by those names unless the backtick notation is used. An expansion may also rename a variable introduced by its own declaration. [@jblow-stream-2023-05-13-highlight-compiler-q-plus-chai-ice, 0:38:14] [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid, 2:40:21] [@jblow-2019-08-18-compiler-q-macros-iteration, 0:24:17]
+
+The compiler still accepts the backtick form alongside the form that uses `Scope` parameters. An expansion can define `it` and `it_index` before a `while` loop and use them in the loop body. [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid, 2:37:57] [@corpus-commits-2026-12-04-support-jai-version-first-class-scopes-hgranthorner-jails]
 
 ```jai
 it := (slot & bit) != 0;
@@ -48,103 +44,37 @@ it_index := base_index + i;
 #insert body;
 ```
 
-Declarations named `it` or `it_index` are specially renamed so that they match the loop variables. [@jblow-stream-2023-05-13-highlight-compiler-q-plus-chai-ice, 0:38:14]
-
-The names `it` and `it_index` can be referenced at the expansion site, and outside it they only take effect when written with backticks. [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid, 2:40:21]
-
-The compiler also accepts the backtick style, in which `it` and `it_index` are declared before `#insert body`, next to the `Scope` form. [@corpus-commits-2026-12-04-support-jai-version-first-class-scopes-hgranthorner-jails]
-
-A `for_expansion` may rename a variable introduced by its own declaration. [@jblow-2019-08-18-compiler-q-macros-iteration, 0:24:17]
-
-## Iterator blocks and scopes
-
-A loop always has an iterator block, and declarations for it are added only when needed. [@jblow-stream-2019-09-04-compiler-pro-gramming-d6ajle5j5ae, 1:49:44] [@jblow-stream-2019-09-04-compiler-pro-gramming, 1:21:39]
-
-Iterator declarations join the iterator block only once the typer is entered. [@jblow-stream-2019-09-04-compiler-pro-gramming, 1:51:23]
-
-The compiler may create iterator declarations that belong to no scope, and a macro-expanded loop may keep such vestigial declarations. [@jblow-stream-2019-09-04-compiler-pro-gramming, 1:26:40] [@jblow-stream-2019-09-04-compiler-pro-gramming, 1:50:14]
-
-Iterator declarations of a `for` loop sit in a scope between the loop body's scope and the enclosing scope. [@jblow-stream-2019-10-01-game-pro-gramming, 1:47:57]
-
-The body of a `for_expansion` is not pushed as the parent of an iterator block. [@jblow-stream-2019-09-04-compiler-pro-gramming-d6ajle5j5ae, 2:33:35]
-
-A `for` macro may hoist its iterator and index variables into the enclosing scope, which lets an outer loop reach them. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 1:54:06]
-
-Index iterators of nested `for` macros shadow those of outer loops, because each sits at a different scope level. [@jblow-stream-2019-09-04-compiler-pro-gramming, 2:26:51]
-
-Type inference may run three times on a block nested inside a `for` loop expansion. [@jblow-stream-2021-03-25-shipping-bugsnax-may-be-involved, 0:10:33]
-
 ## Loop controls
 
-An `#insert body` call may pass a replacement for `break`. [@jblow-stream-2019-09-04-compiler-pro-gramming, 5:09:47]
+Code in a `for_expansion` that contains no loop and does not map the loop controls can cause an infinite loop. Replacements for loop controls are passed to `#insert body` as named arguments. [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 2:05:25] [@jblow-stream-2019-09-04-compiler-pro-gramming, 5:09:47]
 
 ```jai
 #insert body(break=(break bucket;), remove={bucket.occupied[i]=false; bucket.count-=1;});
 ```
 
-## Custom iterators
+## Joint children
 
-A custom iterator can replace the default iterator that a `for` loop uses. [@jblow-stream-2020-07-23-programming-ocean-antics, 0:15:49]
-
-A `for` loop can rely on user-defined functions that build an iterator, move it forward, and fetch its current value. [@jblow-stream-2019-09-04-compiler-pro-gramming, 0:05:53]
-
-A custom iterator can be written as a polymorphic struct that refers to a data structure and exposes a different iterator. [@jblow-2016-05-21-q-iterators-overloading-x-polymorphism, 0:14:29]
-
-A `for` loop over a struct that uses a custom iterator starts with a preamble that calls `iterator_make`. [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 0:29:34]
-
-Loop-condition code calls `iterator_get_value` and exits when the value it returns is invalid. [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 0:29:34]
-
-Handling that is specific to iterators starts only once the iterator has been set. [@jblow-2017-12-20-compiler-debugging-simplification-nov-27-c, 2:11:44]
-
-Custom iterator code that adds statements to the front of the statement array has to call `add statement`. [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 0:56:01]
-
-The iterator implementation decides how a collection responds to changes made during iteration. [@jblow-2016-05-21-q-iterators-overloading-x-polymorphism, 0:33:29]
-
-## Iterator names
-
-The iterator of a `for` loop may be named in the loop header. [@hn-2023-09-03-focus-simple-fast-text-editor-written-37369114]
-
-```jai
-for foo: VALUES { ... }
-```
-
-The compiler does not pass the requested iterator name, such as `s`, into the expansion macro. [@jblow-stream-2019-09-04-compiler-pro-gramming, 2:27:34]
-
-## Loop forms
-
-Compile-time values such as `reverse` can decide which code a `for_expansion` generates. [@nuno-afonso-2020-01-29-joy-programming-jai-part-9-macros, 0:17:02]
-
-A table made iterable by a custom `for_expansion` is looped over with the form below. [@tsoding-daily-2022-06-27-custom-hot-reloading-jai, 1:04:16] [@tsoding-daily-2022-06-27-custom-hot-reloading-jai, 1:04:12]
-
-```jai
-for table;
-```
-
-A hash table can be traversed with a `for_expansion`. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 1:24:39]
-
-Children of a joint can be traversed with the form below. [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:20:42]
-
-```jai
-for :children it, it_index : skeleton_joint
-```
-
-Iteration over a joint's children moves along the child chain by assigning `current.next_sibling`, and `it_index` is incremented once per child. [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:20:42]
+A for expansion can iterate over the children of a joint with `:children`, naming the child and its index as `it` and `it_index`. Iteration over joint children advances through the child chain by a deferred assignment, and `it_index` is incremented once for each child. [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:20:42]
 
 ```jai
 defer current = current.next_sibling;
 defer it_index += 1;
 ```
 
+## Iterator blocks and scope
+
+Each `for` loop has an iterator block. Iterator declarations are added to that block only when the compiler enters the typer, and a macro-expanded loop can keep vestigial iterator declarations that are not added to any scope. Iterator declarations in a `for` loop live in a scope between the body scope and the parent scope. The body of a for expansion is not pushed as the parent of the iterator block. [@jblow-stream-2019-09-04-compiler-pro-gramming-d6ajle5j5ae, 1:49:44] [@jblow-stream-2019-09-04-compiler-pro-gramming, 1:51:23] [@jblow-stream-2019-09-04-compiler-pro-gramming, 1:50:14] [@jblow-stream-2019-10-01-game-pro-gramming, 1:47:57] [@jblow-stream-2019-09-04-compiler-pro-gramming-d6ajle5j5ae, 2:33:35]
+
+A for-loop expansion can lift the iterator and index variables into the parent scope, so the outer loop can access them. Nested `for` macro index iterators shadow outer iterators because they sit at different scope levels. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 1:54:06] [@jblow-stream-2019-09-04-compiler-pro-gramming, 2:26:51]
+
+## Custom iterators
+
+A custom iterator is a set of user-defined functions that create an iterator, advance it, and retrieve its current value. A custom iterator can replace the default iterator that a `for` loop uses. A custom iterator can be implemented by wrapping a data structure in a polymorphic struct that points to it and supplies a different iterator. [@jblow-stream-2019-09-04-compiler-pro-gramming, 0:05:53] [@jblow-stream-2020-07-23-programming-ocean-antics, 0:15:49] [@jblow-2016-05-21-q-iterators-overloading-x-polymorphism, 0:14:29]
+
+When a `for` loop iterates over a struct with a custom iterator, the compiler inserts a preamble that calls `iterator_make`. The loop condition calls `iterator_get_value` and breaks when the value is invalid. How a collection handles modifications made during iteration is determined by the iterator implementation. [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 0:29:34] [@jblow-2016-05-21-q-iterators-overloading-x-polymorphism, 0:33:29]
+
 ## Errors
 
-Applying a type restriction to a non-struct source type inside `for_expansion` is reported as an error. [@jblow-stream-2019-09-04-compiler-pro-gramming-d6ajle5j5ae, 4:13:52]
+If no expansion is defined for the iterated value, the compiler reports an error. A type restriction applied to a source type that is not a struct is an error. The compiler reports an error when an iterator declaration is not tied to a statement. [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:44:06] [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:29:12] [@jblow-stream-2019-09-04-compiler-pro-gramming-mt6es5ecxtc, 1:15:36]
 
-A `for` loop over a value with no matching `for_expansion` produces a compile error. [@nuno-afonso-2020-01-29-joy-programming-jai-part-9-macros, 0:11:48]
-
-The compiler reports an error when an iterator declaration is not tied to a statement. [@jblow-stream-2019-09-04-compiler-pro-gramming-mt6es5ecxtc, 1:15:36]
-
-Incorrect expansion code that has no loop of its own and leaves loop controls unmapped may cause an infinite loop. [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 2:05:25]
-
-A type mismatch error results when an `iterator_next` call in a custom iterator selects an overload meant for another iterator type. [@jblow-2016-05-21-q-iterators-overloading-x-polymorphism, 0:27:36]
-
-If an `iterator_next` call fits none of the candidate overloads, the compiler reports that it matches no possible overload. [@jblow-2016-05-21-q-iterators-overloading-x-polymorphism, 0:28:11]
+If a call to `iterator_next` matches none of the available overloads, the compiler reports that no possible overload matches. If it resolves to an overload for a different iterator type, the compiler reports a type mismatch. [@jblow-2016-05-21-q-iterators-overloading-x-polymorphism, 0:28:11] [@jblow-2016-05-21-q-iterators-overloading-x-polymorphism, 0:27:36]

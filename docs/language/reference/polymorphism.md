@@ -2,130 +2,118 @@
 
 Polymorphic procedures: `$` parameters, polymorphic types and values, return types.
 
-## Polymorphic procedures
-
-A polymorphic procedure leaves some of its parameter or return types open until a call supplies them. [@jblow-stream-2021-11-30-documentapalooza-day-2, 0:36:47] [@jblow-stream-2021-11-30-documentapalooza-day-2, 0:20:23]
-
-No runtime polymorphism exists, so the choice of types, and the specialization of a polymorphic procedure, happens entirely during compilation. [@jblow-clips-2024-07-25-jonathan-blow-design-jai, 0:11:41] [@jblow-stream-2020-01-08-evening-movement-debugging, 1:13:11]
-
 ## Declaration
 
-### Parameters
+### Polymorphic parameters
 
-A type parameter is introduced by writing `$` before its name. [@jblow-stream-2020-01-08-morning-movement-debugging, 0:13:55]
-
-An array parameter may be written as `[]$T`. [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard-uywec9la0, 0:28:37]
+A `$` placed before a parameter name declares a polymorphic type parameter. An array parameter may be written `[]$T`. The declaration below has such an array parameter together with a `$func` parameter whose type refers to `T`. [@jblow-stream-2020-01-08-morning-movement-debugging, 0:13:55] [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard-uywec9la0, 0:28:37]
 
 ```jai
 array_contains :: inline (array: []$T, user_var: $12, $func: (*T, T2) ) ()
 ```
 
-### Body and restrictions
+### Constants scope and body
 
-Every polymorphic procedure needs a body, and type checking confirms that one is present. [@jblow-stream-2019-09-04-compiler-cleanup-patrol, 2:58:28] [@jblow-stream-2019-09-04-compiler-cleanup-patrol, 0:56:34]
+The constants block of a polymorphic procedure belongs to that procedure alone. It forms an extra scope placed above the argument, return, and body scopes. Every polymorphic procedure needs a body, and the compiler type-checks each one to confirm that it is present. [@jblow-stream-2019-01-29-big-structural-change-again-compiler-uh, 0:12:44] [@jblow-stream-2021-11-30-documentapalooza-day-2, 2:56:27] [@jblow-stream-2019-09-04-compiler-cleanup-patrol, 2:58:28] [@jblow-stream-2019-09-04-compiler-cleanup-patrol, 0:56:34]
 
-A polymorphic procedure type may not be declared. [@jblow-stream-2019-01-29-big-structural-change-again-compiler-uh, 2:05:50]
+### Return types
 
-A foreign procedure may not be polymorphic. [@jblow-2018-02-09-better-procedure-calls-1, 0:28:13]
+A trailing return type computes the return type from the parameter types. A type parameter introduced with `::` in the constants block is settled during compilation and can serve as a type inside the returns block. [@reddit-2020-04-25-syntax-fokwat4] [@jblow-stream-2021-11-30-documentapalooza-day-2, 3:05:05]
 
-The program entry point may not be polymorphic. [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 1:27:43]
+## Compile-time evaluation
 
-## Constants and return types
+### Detection
 
-Each polymorphic procedure has its own constants block, which is a scope placed above its arguments, returns and body. [@jblow-stream-2021-11-30-documentapalooza-day-2, 2:56:27] [@jblow-stream-2019-01-29-big-structural-change-again-compiler-uh, 0:12:44]
+The compiler can determine a procedure's polymorphic status, but until the header is type-checked it may be unable to tell whether the procedure must be polymorphic. Metaprograms run at compile time can check a polymorphic procedure statically, although the types of the values it contains can be unknown. [@jblow-2017-07-28-checking-print-calls, 0:37:34] [@jblow-stream-2019-01-29-late-night-compiler-crash-fixes, 0:15:30] [@jblow-stream-2019-01-29-late-night-compiler-programming-chill-style, 0:38:52]
 
-The `::` form in a constants block declares a type parameter that the returns block may use as a type, and its value is fixed at compile time. [@jblow-stream-2021-11-30-documentapalooza-day-2, 3:05:05]
+### Binding
 
-The return type of a polymorphic procedure can be made to depend on parameter types by writing a trailing return type. [@reddit-2020-04-25-syntax-fokwat4]
+Resolution of polymorphism happens during compilation, and the language has no runtime mechanism for it. A polymorphic procedure is lexically scoped, bound at compile time, and not generated at runtime. An uninstantiated polymorphic procedure is kept as data in memory rather than compiled into machine code. Polymorphs are semantic objects, not macros. [@jblow-clips-2024-07-25-jonathan-blow-design-jai, 0:11:41] [@jblow-stream-2019-01-29-compiler-programming-tired-stream-just-looking, 3:09:34] [@jblow-2017-06-27-compiler-programming-polymorphism-cleanup-3, 3:04:10] [@jblow-2018-05-29-wrong-turn-part-1, 0:04:45] [@jblow-stream-2020-07-23-compiler-working-small-stuff, 1:11:14] [@jblow-stream-2023-07-04-compiler-plus-ice-cream, 0:41:48]
 
-An adaptable type may stand where a fixed type such as `int` could be written. [@jblow-stream-2021-11-30-documentapalooza-day-2, 0:37:11]
+### Code generation
 
-## Argument types
+A polymorphic procedure produces no code unless a call to it exists. Compilation of it cannot begin until its arguments are supplied, because the argument types determine the code to generate. Directives written inside it take no effect merely from its declaration. [@jblow-stream-2021-11-30-documentapalooza-day-2, 2:17:54] [@jblow-stream-2021-11-30-documentapalooza-day-2, 2:13:05] [@jblow-stream-2021-11-30-documentapalooza-day-2, 2:17:42]
 
-One argument may be fixed while the others stay polymorphic. [@jblow-2018-05-29-wrong-turn-part-1, 0:26:57]
+## Instantiation
 
-Mixed numeric argument sizes are allowed as long as the smaller operand fits into the type of the larger one, and an operand that does not fit fails type checking. [@jblow-2019-04-07-compiler-programming-implementing-16-intrinsics, 2:30:50]
+### Copying
 
-## Polymorphs and instances
+A call to a polymorphic procedure makes a copy of the procedure, or of the portion of it that matters, then writes values into the names of its constants block and infers the copy again. The instance is then fixed as a non-polymorphic procedure, which the compiler creates and type-checks. Specialization is performed fully at compile time. [@jblow-stream-2020-01-08-programming-compiler-stuff, 3:15:17] [@jblow-stream-2019-01-29-game-engine-programming-compile-time-checks-bhgbcjiaq8, 0:39:22] [@jblow-stream-2019-01-11-compiler-programming-polymorphism-cleanup, 0:15:54] [@jblow-stream-2020-01-08-evening-movement-debugging, 1:13:11]
 
-A polymorph is a compile-time entity with no runtime value, and it is a semantic object rather than a macro expansion. [@jblow-stream-2020-07-23-compiler-working-small-stuff, 1:11:14] [@jblow-stream-2023-07-04-compiler-plus-ice-cream, 0:41:48]
+### Syntax tree copies
 
-Each polymorph is determined by one set of argument values. [@jblow-stream-2021-11-22-if-jackass-jtf41bsqmue, 1:18:58]
+Instantiation works on a duplicate of the procedure's syntax tree, processing each copy for its own types rather than reparsing the source. Expressions whose resolution may differ under polymorphism are copied separately for each instance, because the name they use can resolve to a different symbol for each type. [@jblow-2016-09-29-q-llvm-back-end-speed-overview, 0:18:32] [@jblow-stream-2019-09-04-compiler-restructuration, 0:27:52] [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 3:10:27] [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 3:10:15]
 
-Invoking such a procedure copies its relevant parts, stores supplied values under names in the constants block, and then infers the copy from those values. [@jblow-stream-2020-01-08-programming-compiler-stuff, 3:15:17]
+### Per-type instances
 
-Every new set of argument types produces another compiled copy of the whole body. [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:32:26]
+Each instantiation with a new type causes the whole procedure to be compiled again. Every instance is emitted as its own function, and all instances share one name. Each instance needs its own distinct set of arguments, and two instances of one procedure may have distinct types. [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:32:26] [@jblow-stream-2023-07-14-treemap-viewer-part-7-last, 0:10:34] [@jblow-stream-2021-11-22-if-jackass, 1:18:58] [@jblow-stream-2025-02-26-delivering-value-people, 2:02:35]
 
-Each instance is an ordinary non-polymorphic procedure, and it is type-checked as one. [@jblow-stream-2019-01-11-compiler-programming-polymorphism-cleanup, 0:15:54] [@jblow-stream-2019-01-29-game-engine-programming-compile-time-checks-bhgbcjiaq8, 0:39:22]
+### Matching
 
-Instances are produced for the types that call sites require; when the compiler needs a type parameter during compilation, it produces an instance in which that type is fixed. [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:55:15] [@jblow-stream-2019-01-29-new-years-streamve-compiler-programming, 2:23:42]
+Matching types against a polymorphic procedure fixes its polymorphic variables, which are taken from those types. An instance is specialized for the types its call sites need. A type that has to be available while compiling is hard-coded into a generated version of the procedure. [@jblow-2017-02-04-livestream-compiler-debugging, 0:07:33] [@jblow-stream-2019-01-29-game-engine-programming-sound-hud, 1:03:21] [@jblow-stream-2019-01-29-new-years-streamve-compiler-programming, 2:23:42]
 
-At a call site, whether an argument is constant selects which instance is called. [@jblow-stream-2021-12-10-documenting-continued, 0:17:04]
+### Baking
 
-Resolving a procedure call replaces the polymorphic procedure with an instance. [@jblow-stream-2021-03-26-animation-export-plugin, 5:05:02]
+Baking fixes a parameter inside the procedure and causes recompilation. One argument may be baked while the procedure stays polymorphic for other callers. Baking and call-time polymorphism are handled in a single phase. [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 1:09:01] [@jblow-2018-05-29-wrong-turn-part-1, 0:26:57] [@jblow-stream-2019-01-29-compiler-programming-more-polymorphism-cleanup, 1:47:13]
 
-An expression that may resolve differently across instances is copied separately for each one, because its names can point to different symbols. [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 3:10:15] [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 3:10:27]
+### Call-dependent versions
 
-Whether two instances are duplicates is decided by checking their constants blocks against each other. [@jblow-2018-05-29-wrong-turn-part-1, 0:08:53]
+How a polymorphic procedure is called determines its type. A parameter may take an adaptable type in place of a concrete one. The call site selects the version a call uses, and whether an argument is a constant can change which version runs. Separate versions share no code at the level of machine instructions. [@jblow-stream-2021-11-30-documentapalooza-day-2, 0:20:23] [@jblow-stream-2021-11-30-documentapalooza-day-2, 0:37:11] [@jblow-stream-2021-12-10-documenting-continued, 0:17:04] [@jblow-stream-2021-12-10-documenting-continued, 0:17:20]
 
-Instances of one procedure have type blocks that are expected to match in entry count and order, with corresponding entries sharing names. [@jblow-stream-2019-01-29-compiler-programming-polymorphism-cleanup, 1:35:02]
+### Identity
 
-Failing to infer a polymorphic procedure rolls back its polymorph. [@jblow-2018-05-27-compiler-debugging-autopoly-fix, 0:36:42]
+An instance is identified with an existing instance when their type blocks match. The type blocks of one procedure's instances have the same number of entries, in the same order, and corresponding slots carry matching names. [@jblow-2017-06-26-compiler-programming-polymorphism-cleanup-1, 1:26:20] [@jblow-stream-2019-01-29-compiler-programming-polymorphism-cleanup, 1:35:02]
 
-## Compile-time handling
+## Resolution
 
-Before any instance exists, a polymorphic procedure is parsed and handled by the polymorphism machinery, but ordinary type checking is skipped for it. [@jblow-stream-2019-01-11-compiler-programming-polymorphism-cleanup, 0:13:18]
+### Overloads
 
-The compiler learns that a procedure is polymorphic only when its header check finishes. [@jblow-stream-2019-01-29-late-night-compiler-crash-fixes, 0:15:30]
+Until an overload selects a polymorphic procedure as the closer match, the compiler holds it as a proposal, and the selected candidate alone is compiled. Resolving an overload that includes a polymorphic candidate takes extra checking. Checking an overload can require solving the procedure's polymorphism as part of resolving the call. [@jblow-stream-2021-03-21-compiler-programming-polymorphisthmus, 1:56:42] [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 0:24:31] [@jblow-stream-2020-12-03-programming, 0:31:40]
 
-A polymorphic procedure is held as a data structure during compilation and is not turned into executable code. [@jblow-2018-05-29-wrong-turn-part-1, 0:04:45] [@jblow-stream-2019-01-29-compiler-programming-tired-stream-just-looking, 3:09:34]
+### Nested matches
 
-A polymorphic procedure produces code only when it is called, and it cannot produce code until its argument types are supplied. [@jblow-stream-2021-11-30-documentapalooza-day-2, 2:17:54] [@jblow-stream-2021-11-30-documentapalooza-day-2, 2:13:05]
+Nested polymorphic matches may need several passes, because a type can depend on types that remain unresolved. Polymorphic expressions may nest to arbitrary depth, and the compiler is intended to resolve them whenever a solution exists. [@jblow-stream-2019-01-29-compiler-profilin, 0:23:20] [@jblow-2018-05-29-wrong-turn-part-2, 1:18:38]
 
-Directives inside a polymorphic procedure are tied to instantiation: declaring the procedure alone does not trigger them. [@jblow-stream-2021-11-30-documentapalooza-day-2, 2:17:42]
+### Solving before use
 
-A polymorphic procedure obeys lexical scoping. [@jblow-2017-06-27-compiler-programming-polymorphism-cleanup-3, 3:04:10]
+Polymorphic resolution happens at compile time, so each call must have all of its types determined when it finishes. Every polymorphic variable must be fixed before compiled code may use the procedure. Polymorph resolution assigns the type variables, yet it never verifies afterward that the instances agree. [@jblow-stream-2019-01-29-compiler-bug-fixin, 2:46:17] [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 2:05:30] [@jblow-stream-2021-06-21-morning-bugsnax, 1:31:22]
 
-## Matching
+### Unknown types
 
-Polymorphic variables are determined from the types that are matched against the parameters. [@jblow-2017-02-04-livestream-compiler-debugging, 0:07:33]
-
-Matching assigns values to type variables, yet it never verifies afterward that every occurrence agrees. [@jblow-stream-2021-06-21-morning-bugsnax, 1:31:22]
-
-Nested polymorphic expressions are meant to resolve to any depth, provided that a solution exists. [@jblow-2018-05-29-wrong-turn-part-2, 1:18:38]
-
-Nested polymorphic matches may need several passes, since one type can depend on another type that is still unresolved. [@jblow-stream-2019-01-29-compiler-profilin, 0:23:20]
-
-## Overload resolution
-
-Overload resolution performs extra work for polymorphic candidates, which may require solving each candidate's polymorphism first. [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 0:24:31] [@jblow-stream-2020-12-03-programming, 0:31:40]
-
-A polymorphic candidate remains provisional while overloads are compared, and only the winning candidate is compiled. [@jblow-stream-2021-03-21-compiler-programming-polymorphisthmus, 1:56:42]
+A polymorphic expression is given a special type that marks its type as unknown. That marking moves upward until it reaches the procedure's outermost level. [@jblow-stream-2019-01-11-compiler-programming-polymorphism-cleanup, 0:20:00]
 
 ## Restrictions
 
-Declaring the polymorphic variable at top level works, while declaring it inside another procedure does not. [@jblow-2018-05-29-wrong-turn-part-2, 0:00:38]
+### Foreign procedures and entry points
 
-Every polymorphic variable in a procedure needs a resolved value before that procedure can be compiled into the program. [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 2:05:30]
+Neither a foreign procedure nor the entry point of a program may be polymorphic. Preload code cannot use polymorphism, since that code depends on data structures not yet compiled. [@jblow-2018-02-09-better-procedure-calls-1, 0:28:13] [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 1:27:43] [@jblow-stream-2020-12-03-las-vegas-hotel-room-compiler-programming, 0:10:32]
 
-A call is complete only after every type it requires has been determined. [@jblow-stream-2019-01-29-compiler-bug-fixin, 2:46:17]
+### Runtime use
 
-A polymorphic procedure may not appear as a runtime expression, and it cannot be stored in a variable that exists at runtime. [@jblow-stream-2021-10-26-compiler-night, 0:16:25] [@jblow-stream-2021-12-10-documenting-continued, 2:56:46]
+A polymorphic procedure is not legal as a runtime expression. It may not be stored in a runtime variable. [@jblow-stream-2021-10-26-compiler-night, 0:16:25] [@jblow-stream-2021-12-10-documenting-continued, 2:56:46]
 
-Preload code may not use polymorphic procedures, since they depend on structures still awaiting compilation. [@jblow-stream-2020-12-03-las-vegas-hotel-room-compiler-programming, 0:10:32]
+### Operators and types
+
+Binary math operators applied to polymorphic procedures are illegal. Declaring a polymorphic procedure type is forbidden. [@jblow-stream-2023-08-21-compiler-x9vuzatca5c, 0:13:05] [@jblow-stream-2019-01-29-big-structural-change-again-compiler-uh, 2:05:50]
+
+### Exports and metadata
+
+Polymorphic procedures are exported by the compiler. Instantiation preserves the no-context status of a procedure. The argument count of a `VerArgs` procedure is not treated as a polymorphic variable. [@jblow-stream-2019-01-29-big-compiler-refactor, 1:14:49] [@jblow-stream-2022-03-15-delivering-value-people, 1:19:15] [@jblow-2016-05-23-discussion-iteration, 0:20:55]
+
+### Polymorphic variables
+
+A polymorphic procedure works when its polymorphic variable sits at the top level. It does not work when that variable is inside another procedure. [@jblow-2018-05-29-wrong-turn-part-2, 0:00:38]
 
 ## Errors
 
-Attempting to instantiate a procedure is an error if any polymorph variable is still unsatisfied. [@jblow-2017-06-26-compiler-programming-polymorphism-cleanup-1, 1:39:53]
+### Unresolved calls
 
-A procedure still polymorphic at the end of compilation is an error, because some parameter definitions were missing. [@jblow-stream-2021-03-21-morning-compiler-programming, 1:46:11]
+An attempt to call a procedure whose polymorphism is unresolved is an error, as is a procedure that remains polymorphic after instantiation. A procedure still polymorphic when compilation ends is reported as an error, because too few parameter definitions were given to make it fully specific. Instantiation that leaves some polymorph variables unsatisfied is also an error. [@jblow-stream-2019-09-04-compiler-bug-divestment-program, 0:33:00] [@jblow-2018-02-05-compiler-debugging-february-3, 1:51:46] [@jblow-stream-2021-03-21-morning-compiler-programming, 1:46:11] [@jblow-2017-06-26-compiler-programming-polymorphism-cleanup-1, 1:39:53]
 
-Calling a procedure that still has unresolved polymorphism is an error. [@jblow-stream-2019-09-04-compiler-bug-divestment-program, 0:33:00]
+### Undefined parameters
 
-A call to a procedure whose result stays polymorphic through an undefined type parameter is rejected, since such a result has no meaning. [@jblow-stream-2021-03-21-morning-compiler-programming, 1:03:05]
+A call whose result stays polymorphic is meaningless when a needed type parameter is not defined, and it is rejected. The compiler reports a polymorphic variable whose binding is itself a still-polymorphic type. If inference fails for a polymorphic procedure, the compiler undoes the polymorph. [@jblow-stream-2021-03-21-morning-compiler-programming, 1:03:05] [@jblow-stream-2021-03-21-morning-compiler-programming, 2:00:31] [@jblow-2018-05-27-compiler-debugging-autopoly-fix, 0:36:42]
 
-Binding a polymorphic variable to a type that is still polymorphic is reported by the compiler. [@jblow-stream-2021-03-21-morning-compiler-programming, 2:00:31]
+### Sizes and dimensions
 
-A type-mismatch error identifies which argument does not fit the polymorphic type. [@jblow-2015-04-01-polymorphic-procedures-part-1, 0:06:42]
-
-Matching a polymorphic array dimension against an array of non-fixed size is reported by the compiler. [@jblow-stream-2022-01-12-dangerous-nights-crew, 1:21:08]
+Matching a polymorphic array dimension against an array that is not fixed-size is reported by the compiler. A polymorphic procedure may accept arguments of unequal numeric sizes if the smaller one converts into the other's type, and an oversized value yields a type-check error. [@jblow-stream-2022-01-12-dangerous-nights-crew, 1:21:08] [@jblow-2019-04-07-compiler-programming-implementing-16-intrinsics, 2:30:50]

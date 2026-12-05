@@ -4,94 +4,66 @@ Procedure declarations, types, calls, inlining and notes.
 
 ## Terminology
 
-The term procedure is used in Jai for what many other languages call a function. [@writing-my-first-2026-11-18-learning-jai-programming-episode-1, 1:26:22]
-
-Every procedure is a lambda. [@jblow-2017-07-28-checking-print-calls, 2:10:01]
-
-A plain procedure declaration associates a name with the lambda it defines. [@jblow-2017-07-28-checking-print-calls, 2:10:01]
-
-A procedure counts as a value, and it is an r-value. [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 0:17:37]
-
-## Declaration
-
-A procedure consists of a header and a body, and either part may depend on other declarations, including other procedures. [@jblow-stream-2019-01-29-happy-fun-compiler-bug-time, 0:23:24]
-
-Arguments in a prototype may consist of a type alone, with no identifier. [@jblow-stream-2023-07-21-quality-craftsmanship, 1:42:06]
-
-Parameters that are not polymorphic must be given types in a procedure declaration. [@jblow-stream-2019-09-04-compiler-cleanup-patrol, 0:38:25]
-
-Within an imperative scope, a procedure can be referenced before its declaration appears. [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 4:13:41]
-
-### Structs and enums
-
-A procedure declared inside a struct uses that struct as a namespace, and since the language has no member functions, it does not belong to an instance as a member. [@episode-7-unions-2026-11-24-learning-jai-programming, 0:22:57] [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:52:14]
-
-Inside such a procedure, code can refer to the struct's member variables, but it cannot store values in them or treat them as per-instance data. [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 2:12:54]
-
-A const procedure declared inside a struct takes no space in instances of that struct and exists in no runtime form. [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:42:43]
-
-An enum body does not accept procedure declarations. [@jblow-stream-2023-02-20-golden-monkeyfest-22, 3:14:08]
-
-## Arguments and context
-
-A context parameter is supplied to each procedure automatically. [@context-free-2022-08-01-context-dynamic-scope-lisp-jai-odin, 0:10:13]
-
-A procedure accepts arguments that are known at compile time or only at runtime. [@jblow-stream-2021-06-07-editing-text-files-2, 0:51:51]
-
-Supplying a type as an argument makes the argument count as a value of the type given. [@kevin-finn-2021-07-26-investigating-reporting-some-surprising-jai, 0:46:18]
-
-A parameter can default to `#caller_location`, which is the location in the source where the call is made, as the declaration below shows. [@jblow-stream-2021-03-29-compiler-thread-stuff, 4:27:15] [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 2:55:06] [@valigo-2026-05-19-world-not-ready-jai, 0:25:06]
-
-```jai
-lock :: (using m: *Mutex, loc := #caller location)
-```
+Jai code typically says procedure rather than function, except for a pure function. In the pure sense, a function has no side effects and matches the mathematical notion of one. [@unofficial-abner-coimbre-2019-01-11-1-jai-wednesday-language-basics, 0:03:56] [@jblow-2015-10-15-demo-self-browsing-code-compiler-message, 0:54:16]
 
 ## Procedure values
 
-A procedure can be passed to other procedures and assigned to variables. [@valigo-2026-05-19-world-not-ready-jai, 0:05:52]
+A procedure is a value, more precisely an r-value. Every procedure is a lambda, and an ordinary function declaration associates a name with a lambda. A procedure may be given as an argument to a function, or stored in a variable. Where a procedure is expected, any expression that yields a procedure of the matching type is accepted. [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 0:17:37] [@jblow-2017-07-28-checking-print-calls, 2:10:01] [@valigo-2026-05-19-world-not-ready-jai, 0:05:52] [@jblow-2017-01-22-demo-renamers-static-if, 0:51:16] [@jblow-stream-2023-05-13-highlight-compiler-q-plus-chai-ice, 1:52:18]
 
-Where a procedure is required, an expression yielding a procedure of compatible type is accepted. [@jblow-2017-01-22-demo-renamers-static-if, 0:51:16]
+## Declaration
 
-Saved data can name a procedure with a string in place of the procedure's pointer. [@jblow-stream-2019-01-29-game-engine-programming-making-undo-data, 0:12:24]
+A procedure declaration writes `::` after the name, which makes the name a constant that cannot be reassigned. The example declares `glInit` with an empty parameter list. [@cakez-2023-11-27-i-tried-jai-can-it-replace, 0:09:12]
 
-An array may hold procedures as its elements. [@jblow-stream-2021-12-10-documenting-continued, 1:59:32]
+```jai
+glInit :: () -> ...
+```
+
+Each procedure consists of a header and a body, and either part may depend on other declarations, including the other part. A parameter that is not polymorphic must be given a type in a procedure declaration. Declaring a procedure within an enum is not permitted. [@jblow-stream-2019-01-29-happy-fun-compiler-bug-time, 0:23:24] [@jblow-stream-2019-09-04-compiler-cleanup-patrol, 0:38:25] [@jblow-stream-2023-02-20-golden-monkeyfest-22, 3:14:08]
+
+## Parameters
+
+Arguments to a procedure may be known at compile time or supplied at runtime. In a procedure prototype, an argument may omit its identifier and consist of just a type. Every procedure is given a `context` parameter automatically. [@jblow-stream-2021-06-07-editing-text-files-2, 0:51:51] [@jblow-stream-2023-07-21-quality-craftsmanship, 1:42:06] [@context-free-2022-08-01-context-dynamic-scope-lisp-jai-odin, 0:10:13]
+
+## Caller location
+
+The `#caller_location` directive yields where the caller is located in the source. It can serve as the default value of a procedure parameter, and the example gives the parameter `loc` the caller location as its default. [@valigo-2026-05-19-world-not-ready-jai, 0:25:06] [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 2:55:06]
+
+```jai
+loc := #caller_location
+```
+
+## Body
+
+A procedure may return before the end of its body. A value residing on another procedure's stack may not be used, and doing so is an error. [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 0:32:53] [@jblow-stream-2021-11-14-pre-dinner-compiler-fixing, 0:20:12]
 
 ## Calls
 
-The `procedure_of_call` directive reports the procedure a call expression would invoke, and it does not perform the call. [@jblow-stream-2021-11-30-documentapalooza-day-2, 2:00:10]
+A procedure may be referred to before its declaration within an imperative scope. A type given to a function as an argument is treated as a value belonging to that type. A basic operation is meant to resolve its procedure at compile time. The `procedure_of_call` directive reports the target of a call expression without performing the call. [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 4:13:41] [@kevin-finn-2021-07-26-investigating-reporting-some-surprising-jai, 0:46:18] [@jblow-stream-2019-01-29-libraries-discussion, 1:24:18] [@jblow-stream-2021-11-30-documentapalooza-day-2, 2:00:10]
 
-## Type information and inference
+## Procedures in structs
 
-The directive `#type_info_procedures_are_void` shrinks the Type_Info data kept for procedures when their exact types are not required, and it still records each procedure's name and location. [@jblow-stream-2021-08-17-chaos-can-we-kill-him, 1:42:23]
+A procedure declared in a struct uses that struct only as a namespace; it is not a member of the struct, and the language has no member functions. Code in such a procedure can refer to the struct's member variables, but it cannot treat them as instance members for storing or changing values. A const procedure declared in a struct takes no room in instances of that struct and is absent at run time. [@episode-7-unions-2026-11-24-learning-jai-programming, 0:22:57] [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:52:14] [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 2:12:54] [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:42:43]
 
-Procedure types are inferred from substitution, and inference does not run in every direction. [@jblow-2018-05-29-robustness-advanced-polymorphism-cases, 0:43:46]
+## Procedure types
+
+Arrays may hold procedures as their elements. Matching procedure types within a struct literal is not supported. Types are not inferred in every direction; for a procedure, inference comes from substituting arguments. Serializing procedures is not supported by the compiler. [@jblow-stream-2021-12-10-documenting-continued, 1:59:32] [@jblow-stream-2021-03-21-compiler-programming, 3:09:50] [@jblow-2018-05-29-robustness-advanced-polymorphism-cases, 0:43:46] [@jblow-stream-2019-01-29-have-cake-will-program-animation-features, 2:23:47]
 
 ## Calling convention
 
-A procedure declared with `#c_call` may return `s64` and accept arguments of types `s32`, `WPARAM`, and `LPARAM`, as the declaration below shows. [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 0:26:25]
+The compiler accepts a procedure declared with `#c_call` whose parameters are `s32`, `WPARAM`, and `LPARAM` and whose return type is `s64`. The example shows such a declaration with three parameters. [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 0:26:25]
 
 ```jai
 low_level_keyboard_proc :: (n_code: s32, wparam: WPARAM, lparam: LPARAM) -> s64 #c_call
 ```
 
+## Naked procedures
+
+A naked procedure has no compiler-generated code. The programmer therefore writes nearly all of its body as inline assembly. [@valigo-2025-12-08-rewriting-sleep-from-scratch-no-libraries, 0:15:49]
+
 ## Dead code elimination
 
-Obtaining a procedure's address counts as a use of it, and dead code elimination is expected to retain the procedure. [@tsoding-daily-2022-02-11-automatically-removing-unused-code, 0:42:43]
+An import inside a procedure is carried out only when the procedure survives dead code elimination. Taking a procedure's address counts as a use of it, so dead code elimination is meant to keep it. [@jblow-2024-09-16-compiler-q-september-2024, 1:29:23] [@tsoding-daily-2022-02-11-automatically-removing-unused-code, 0:42:43]
 
-An import written inside a procedure takes effect only when dead code elimination leaves that procedure in place. [@jblow-2024-09-16-compiler-q-september-2024, 1:29:23]
+## Notes and metaprogramming
 
-## Notes
-
-During compilation, a metaprogram can examine procedure notes and register matching procedures with the console command system or as key-map handlers. [@jblow-stream-2021-07-21-discussion-about-notes, 0:29:54]
-
-A metaprogram inspects every procedure by default, and a flag can limit inspection to procedures carrying notes. [@jblow-stream-2026-06-15-game-graphics, 0:09:04]
-
-### Key-map handlers
-
-A key-map handler may be a procedure without arguments, which handles presses, or a procedure with one bool parameter, which controls key-toggle behavior. [@jblow-stream-2021-07-21-discussion-about-notes, 0:36:04]
-
-## Errors
-
-Using a value that lives on another procedure's stack is an error. [@jblow-stream-2021-11-14-pre-dinner-compiler-fixing, 0:20:12]
-
-Registering a procedure with any other signature through the key-map registration overloads is a compile-time error. [@jblow-stream-2021-07-21-discussion-about-notes, 0:36:10]
+A metaprogram can read procedure notes at compile time. By default, a metaprogram inspects every procedure, and a flag limits this to procedures that carry notes. Once a procedure has been type checked, its syntax tree may be altered, and the procedure may then be compiled again. [@jblow-stream-2021-07-21-discussion-about-notes, 0:29:54] [@jblow-stream-2026-06-15-game-graphics, 0:09:04] [@absolute-bajoding-2026-11-03-meta-programming-actually-useful, 0:01:06]

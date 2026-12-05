@@ -2,107 +2,54 @@
 
 The `using` keyword on declarations, parameters, struct members and imports.
 
-## Forms of `using`
+## Statements
 
-`using` can precede a declaration or an identifier. [@jblow-stream-2019-01-29-night-time-compiler-improvement-stream, 2:12:18]
+Inside a procedure body, `using` can begin a statement. The operand may be a struct instance, a global variable, or a dotted path such as `gamepad.left_stick`, and after the statement the operand's names can be written without the operand as a prefix. A `using` applied to an enum brings all of its members into scope, so each member can be referred to by its bare name. [@jblow-stream-2025-03-29-buying-melania-coin, 1:15:35] [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 1:30:21] [@cakez-2024-01-05-i-made-terraria-jai-programming-language, 0:11:20] [@tsoding-daily-2024-07-16-coding-army-bots, 0:51:32] [@jblow-2018-02-05-super-stream-sunday-q-compiler-debugging, 0:24:30] [@jblow-stream-2020-01-08-morning-movement-debugging, 0:19:20]
 
-A `using` statement is accepted inside a procedure. [@jblow-stream-2025-03-29-buying-melania-coin, 1:15:35]
+Within a function body, a `using` statement lets a value's members be written without the value's name. In the following procedure, the bare name `bar` is resolved through the parameter `foo`. [@reddit-2024-05-13-as-i-understand-it-keyword-using-l3tgvw9]
 
-A `using` can introduce a name bound to a cast expression. [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 1:01:31]
+```jai
+foo_2 :: (foo: Foo) -> int {
+    using foo;
+    return bar;
+}
+```
+
+## Declarations
+
+### Forms
+
+A `using` may come before a declaration or an identifier. In shorthand form, the keyword may be placed directly on a declaration, and the names that the declaration introduces become available through that shorthand. A `using` declaration is not evaluated as an expression. It emits no code and stays in effect through type inference. [@jblow-stream-2019-01-29-night-time-compiler-improvement-stream, 2:12:18] [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 2:50:45] [@jblow-stream-2019-01-29-night-time-compiler-improvement-stream, 2:12:35] [@jblow-2014-11-12-namespaces-using-part-1, 1:35:03] [@jblow-2014-11-12-namespaces-using-part-1, 1:21:04]
+
+A `using` may also bind a name to the result of a cast. The line below binds `binop` to a cast of `root` to `*Code_Binary_Operator`. [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 1:01:31]
 
 ```jai
 using binop := root.(*Code_Binary_Operator);
 ```
 
-The `using` keyword may be attached to a declaration itself as shorthand. [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 2:50:45]
+### Storage
 
-A `using` declaration names a type, and the members of that type can be used without the type as a qualifier. [@jblow-stream-2026-06-25-delivering-value-people, 1:16:15]
-
-A `using` statement can bring the members of a value nested two levels deep into the current scope. [@jblow-2017-02-06-game-engine-programming-drop-down-console-dtu8jtguq3y, 0:11:14] [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 1:30:21]
-
-```jai
-using gamepad.left_stick;
-```
-
-### Placement
-
-At file scope, `using` must be followed by a declaration. [@jblow-2017-02-06-game-engine-programming-drop-down-console-dtu8jtguq3y, 0:12:45]
-
-The operand of `using` is limited to structs and enums. [@jblow-stream-2021-07-16-final-miami-bugsnax-now, 0:22:00]
-
-An enum body cannot contain a `using` declaration. [@jblow-stream-2020-12-04-compiler-bug-reduction-production, 0:34:14]
-
-## Scope and lookup
-
-The names that a `using` introduces belong to the scope that contains that `using`. [@jblow-stream-2024-11-06-compiler-q-september-2024, 1:59:20]
-
-A lookup in that scope can resolve to an imported name rather than to a struct member that would need an instance. [@jblow-2018-05-27-serious-lambda-refactor-part-2, 0:10:08]
-
-A `using` is a declaration that produces no code of its own and takes part in identifier lookup and type inference. [@jblow-2014-11-12-namespaces-using-part-1, 1:21:04] [@jblow-2014-11-12-namespaces-using-part-1, 1:26:34]
-
-Expression evaluation does not apply to a `using` declaration. [@jblow-2014-11-12-namespaces-using-part-1, 1:35:03]
-
-A `using` may refer to an identifier that has not been loaded yet, and it is handled once that identifier is loaded. [@jblow-2014-11-12-namespaces-using-part-1, 1:29:47]
-
-A declaration that has no identifier needs an explicit `declaration no identifier` flag. [@jblow-2014-11-12-namespaces-using-part-1, 1:33:37]
-
-Before an imported declaration is added to the enclosing scope, the compiler checks for redeclaration. [@jblow-2014-11-12-namespaces-using-part-2, 0:08:30]
-
-While a `using` in a scope is pending, that scope cannot be used for variable lookup, because further declarations may still arrive there. [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 2:28:01]
-
-The names a `using` inserts from a struct are unknown until the struct's type is resolved. [@jblow-stream-2019-01-29-compiler-bug-fixin-5b0q3yi2jzy, 1:14:41]
-
-### Storage and constants
-
-A `using` can import a constant that has no storage. [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 1:34:00]
-
-A `using` of a struct whose imported declarations need storage requires that storage to be declared. [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1, 0:37:50]
-
-`using` accepts an undeclared struct when its members are constant. [@jblow-2018-02-05-super-stream-sunday-q-compiler-debugging, 0:52:21]
-
-A `using` may name a namespace that has global storage. [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1, 0:19:19]
+A `using` may reference a struct whose members are all constants, and it works on an undeclared struct as long as that struct has constant members. A `using` may also reference a namespace that has global storage. Constant declarations can be made visible through `using` with no storage needed, whereas a `using` of a struct needs storage declared for each imported declaration that requires it. Names that a `using` on a struct inserts are unknown until that struct's type is available. [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1, 0:20:13] [@jblow-2018-02-05-super-stream-sunday-q-compiler-debugging, 0:52:21] [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1, 0:19:19] [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 1:34:00] [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-1, 0:37:50] [@jblow-stream-2019-01-29-compiler-bug-fixin-5b0q3yi2jzy, 1:14:41]
 
 ## Struct members
 
-A struct field marked with `using` makes the fields of its type available directly on the containing struct. [@reddit-2025-10-25-jai-mr-blow-style-modeling-entities-nlcwjkd] [@reddit-2024-05-13-as-i-understand-it-keyword-using-l3tgvw9] [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 2:00:03]
+A struct field may be declared with `using`. Inside a struct body, the text that follows `using` is read as a declaration, and a `using` member can include a base struct. The following struct includes `Slide_Item` through `using`. [@reddit-2024-05-13-as-i-understand-it-keyword-using-l3tgvw9] [@jblow-2015-01-21-q-after-data-oriented-demo, 0:41:02] [@jblow-2017-08-04-slideshow-program-part-2-input-handling, 0:03:00]
 
 ```jai
-Bar :: struct {
-   using foo: Foo;
+Slide_Text :: struct {
+    using base: Slide_Item;
 }
 ```
 
-A field marked `#as using` makes the members of its type reachable from the containing struct, and it is visible through the outer type's interface. [@jblow-stream-2026-06-25-delivering-value-people, 1:54:17] [@reddit-2025-01-17-how-polymorphism-done-jai-m7l1h8k]
+A struct member declared with `using` is anonymous, so the nested value can be reached without writing the member's name. The members of a used struct are then available through the containing struct, and its names are placed at the outermost level of that struct. A member may be written in the shortened form or with its full path. A named field marked `#as using` becomes visible through the interface of the enclosing type. [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 2:00:03] [@jblow-2015-01-21-data-oriented-demo-soa-composition, 0:33:14] [@jblow-stream-2019-01-29-compiler-programming-trying-ask-where-visual, 1:31:57] [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 2:44:30] [@jblow-stream-2026-06-25-delivering-value-people, 1:54:17] [@reddit-2025-10-25-jai-mr-blow-style-modeling-entities-nlcwjkd]
 
-```jai
-#as using entity: Entity;
-```
+A struct body can contain several `using` members, so one struct can use several interface structs. A `using` inside a struct can refer to a substruct or to a function. A struct defines a namespace, and `using` can bring its member variables into another struct's body. [@jblow-2015-01-21-q-after-data-oriented-demo, 0:24:27] [@jblow-stream-2019-09-04-compiler-factor-name-link-apart-from, 0:49:50] [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 1:11:52]
 
-Because a `using` member is anonymous, the members of the nested value can be accessed without the member's name. [@jblow-2015-01-21-data-oriented-demo-soa-composition, 0:33:14]
+If a function parameter has the type of a struct member marked `using`, the containing struct can be passed as the argument for that parameter. A `using` expression used by value produces a local copy on the stack. [@jblow-2015-01-21-data-oriented-demo-soa-composition, 0:33:31] [@jblow-2017-07-20-animation-control-1, 2:17:10]
 
-A `using` member of a struct may be a nested struct or a procedure. [@jblow-stream-2019-09-04-compiler-factor-name-link-apart-from, 0:49:50]
+## Parameters
 
-A struct can have several `using` members. [@jblow-2015-01-21-q-after-data-oriented-demo, 0:24:27]
-
-In a struct body, the text that follows `using` is read as a declaration. [@jblow-2015-01-21-q-after-data-oriented-demo, 0:41:02]
-
-Inside a struct, `using` lifts the names of the used struct to the outer struct's top level. [@jblow-stream-2019-01-29-compiler-programming-trying-ask-where-visual, 1:31:57]
-
-A `using` applied to a struct or module struct places its names into the scope where the `using` appears. [@accu-conference-2019-04-18-jai-programming-language-what-can-we, 0:06:46] [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 3:32:02]
-
-A struct is a namespace, and `using` can bring its member variables into another struct's scope. [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 1:11:52]
-
-A struct can use members that come from another scope through `using`. [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 3:00:14]
-
-`using` can expose a struct's procedures so they are callable without qualifying them by that struct. [@tsoding-daily-2025-01-18-jai-situation-insane, 0:17:05]
-
-With `using` on a struct, its members can be referenced in shortened form without explicit dereferencing, or through explicit references. [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 2:44:30] [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 2:31:41]
-
-A value of the containing struct is accepted where the type of a `using` field is expected. [@reddit-2020-05-08-compiler-lets-documenting-fpwit8r] [@jblow-2015-01-21-data-oriented-demo-soa-composition, 0:33:31]
-
-## Procedure parameters
-
-A procedure can mark a parameter with `using`. [@reddit-2024-05-13-as-i-understand-it-keyword-using-l3tgvw9]
+A parameter of a procedure may carry the `using` keyword ahead of its name, as in `using config: *Level_Config`, and its type may be a pointer. The fields of such a parameter are accessible inside the procedure without qualification by the parameter name. A `using` parameter can appear alongside ordinary parameters. The following procedure returns a field of its `using` parameter without the parameter name. [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid-yejcsohslr0, 2:55:38] [@reddit-2026-05-25-whats-deal-jai-onsl591] [@jblow-2015-04-01-polymorphic-procedures-part-1, 0:35:51] [@jblow-stream-2021-05-04-editing-text-files-3, 0:25:04] [@reddit-2024-05-13-as-i-understand-it-keyword-using-l3tgvw9]
 
 ```jai
 foo_1 :: (using foo: Foo) -> int {
@@ -110,54 +57,24 @@ foo_1 :: (using foo: Foo) -> int {
 }
 ```
 
-A parameter marked `using` makes its fields directly accessible in the procedure, without the parameter name as a qualifier. [@reddit-2026-05-25-whats-deal-jai-onsl591] [@jblow-2015-04-01-polymorphic-procedures-part-1, 0:35:51]
+## Imports
 
-Inside a procedure body, `using` on a value lets its fields be referenced without the value's name. [@reddit-2024-05-13-as-i-understand-it-keyword-using-l3tgvw9]
-
-Names from `using` enter a procedure body but never its header. [@jblow-2018-05-27-serious-lambda-refactor-part-2, 3:12:14]
-
-## Enums
-
-Applying `using` to an enum makes each member writable without the enum name. [@episode-7-unions-2026-11-24-learning-jai-programming, 0:38:30] [@jblow-2018-02-05-super-stream-sunday-q-compiler-debugging, 0:24:30]
-
-A `using` statement can import the members of a nested enum type. [@jblow-stream-2020-01-08-morning-movement-debugging, 0:19:20]
-
-```jai
-using Undo_Action.Action_Type;
-```
-
-## Import modifiers
-
-The modifier `using,only` on a named import can pick one imported name. [@jblow-stream-2025-03-19-macrodata-refinement, 0:54:10]
+A `using` declaration on a named import can carry the `,only` and `,except` modifiers. `,only` restricts the import to the listed names, and `,except` keeps the listed names from being used automatically while other names remain usable. Each kind of modifier can appear only once on one `using` declaration. The following declaration selects only `getenv` from the `POSIX` module. [@jblow-stream-2025-03-19-macrodata-refinement, 0:54:10] [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 1:53:27] [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 2:05:05]
 
 ```jai
 using,only(getenv) POSIX :: #import "POSIX";
 ```
 
-The `,except` modifier on a named import keeps the listed name from automatic use. [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 1:53:27]
+The `,only` and `,except` modifiers may be combined on one declaration. The `using,map(mapper)` modifier passes each imported name to `mapper`, a procedure of type `([] string) -> ()`. The mapper can replace a name with another name, or return an empty string to reject it. [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 2:05:05] [@jblow-stream-2022-11-01-delivering-value-people, 0:50:34] [@jblow-stream-2022-11-01-delivering-value-people, 0:07:15]
 
-```jai
-using,except(Node) Trees :: #import, file "trees.jai";
-```
+## Name lookup and scope
 
-A `using` declaration takes at most one modifier of each kind. [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 2:05:05]
+The names that a `using` brings in are placed in the scope that contains that `using`. A `using` on a module struct places its names into the enclosing scope. A lookup performed in that scope can resolve to the imported name rather than to a struct member that would otherwise need an instance. [@jblow-stream-2024-11-06-compiler-q-september-2024, 1:59:20] [@jblow-2018-05-27-serious-lambda-refactor-part-2, 0:10:08] [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 3:32:02]
 
-`,only` and `,except` can be applied together to one `using` declaration. [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 2:05:05]
-
-```jai
-using,only (x, y, length),except(y) v;
-```
-
-The `using,map(mapper)` modifier passes imported names to `mapper`, a procedure of type `([] string) -> ()`. [@jblow-stream-2022-11-01-delivering-value-people, 0:07:15] [@jblow-stream-2022-11-01-delivering-value-people, 0:50:34]
-
-The mapper receives each name and either returns a replacement name or returns an empty string, which rejects the name. [@jblow-stream-2022-11-01-delivering-value-people, 0:50:34]
+A `using` pulls names through namespaces. A `using` can also bring members from a value that is two levels deep into the current scope. Declarations imported by `using` in separate scopes may shadow each other and do not count as a double declaration. [@jblow-stream-2019-10-01-dank-compiler-improvement-memes, 1:53:02] [@accu-conference-2019-04-18-jai-programming-language-what-can-we, 0:06:46] [@jblow-2017-02-06-game-engine-programming-drop-down-console, 0:11:14] [@jblow-2017-08-05-slideshow-program-part-3-font-properties, 0:28:29]
 
 ## Errors
 
-A `using` placed before an expression that cannot accept it is a compile error. [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 0:14:02]
+A `using` declaration cannot appear inside an enum. An expression that cannot take a `using` prefix causes the compiler to emit an error when `using` precedes it. A `using` statement that imports a field whose name is already declared is an error. A `using` applied to a context outside an imperative scope is an error. [@jblow-stream-2020-12-04-compiler-bug-reduction-production, 0:34:14] [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 0:14:02] [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 1:43:28] [@jblow-stream-2025-07-24-maybe-few-chill-compiler-things-i, 0:48:13]
 
-Bringing a context into scope with `using` inside a non-imperative scope is an error. [@jblow-stream-2025-07-24-maybe-few-chill-compiler-things-i, 0:48:13]
-
-Several `using` declarations that bring conflicting names into one scope produce an error. [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 0:15:05] [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 2:25:22]
-
-A `using` statement that imports a field whose name is already declared is reported as a redeclaration error. [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 1:43:28]
+When multiple `using` declarations bring fields sharing one name, or conflicting names, into one scope, the compiler reports an error and rejects the program. At file scope, the compiler expects a declaration to follow `using`, so a bare `using` cannot appear there. [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 2:25:22] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 0:15:05] [@jblow-2017-02-06-game-engine-programming-drop-down-console, 0:12:45]

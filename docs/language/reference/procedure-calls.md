@@ -4,52 +4,46 @@ Calling procedures: call syntax, resolution and evaluation.
 
 ## Call syntax
 
-A call is written as a procedure name followed by parentheses. [@reddit-2026-11-11-sell-me-jai-19shfl0t9dx36]
+A call is written as a procedure name followed by parentheses that hold its arguments. The declaration of a procedure takes the form `my_func :: ()`, and a call takes the form `my_func()`, so the two are distinct in source text. The example below shows a call to a procedure with no arguments. [@reddit-2026-11-11-sell-me-jai-19shfl0t9dx36]
 
 ```jai
 my_func()
 ```
 
-The same syntax can also expand a macro or instantiate a struct with arguments. [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 1:27:34]
+## Placement
 
-## Parsing
+Calls, along with other imperative expressions, are permitted only within the bodies of procedures. Placing a call anywhere outside a procedure body is an error. [@tsoding-daily-2022-06-21-trying-jai-language-first-time, 1:18:53] [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 1:28:32]
 
-The parser records a name followed by an argument list in parentheses as a call-like expression without deciding whether it is a struct invocation or a procedure call, and the compiler makes that determination later, once the name's meaning is known. [@jblow-clips-2026-10-19-why-cs-typedef-makes-parsing-harder, 0:10:13] [@jblow-clips-2026-10-19-why-cs-typedef-makes-parsing-harder, 0:10:25]
+## Call-like expressions
+
+A name followed by parenthesised arguments can denote a procedure call, a macro invocation, or the instantiation of a struct type. The parser records such an expression without deciding which of these it is. The compiler can settle the question later, once it knows what the name refers to. At the end of parsing, the compiler may still be unable to tell a struct invocation from a procedure call. [@jblow-stream-2020-01-08-programming-compiler-stuff, 0:56:56] [@jblow-clips-2026-10-19-why-cs-typedef-makes-parsing-harder, 0:10:13] [@jblow-clips-2026-10-19-why-cs-typedef-makes-parsing-harder, 0:10:25] [@jblow-stream-2020-06-22-programming-discussion-making-programming, 1:14:23]
 
 ## Resolution
 
-### Lookup and generation
-
-A call's name is looked up among compiled procedures, and the call is generated once a matching procedure is found. [@tsoding-daily-2021-06-03-what-functions-actually-compile, 1:56:07] The compiler does not generate a call until the type of the called procedure is known. [@jblow-stream-2021-03-21-morning-compiler-programming, 0:46:30] Type-checking a call whose argument types depend on modified types requires the template procedure to be fully compiled first. [@jblow-2015-04-09-rewriting-dependency-system, 0:43:05]
-
-### Overloads and operators
-
-Procedure calls use overload resolution among the procedures in scope that share the call's name. [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 2:17:07] A regular call to an overloaded procedure needs no type annotations. [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 2:28:46] Resolving a call can involve choosing among overloaded operators and instantiating polymorphic procedures. [@jblow-clips-2026-10-24-hidden-cost-sharing-compilers-syntax-tree, 0:15:19] For a basic math operation, which procedure is called is determined at compile time. [@jblow-2018-01-13-libraries-discussion, 1:06:02]
+The compiler resolves a call by searching for its name among compiled procedures, and it generates the call once a matching procedure is found. When several procedures visible at the call share a name, the compiler performs overload resolution among them. Calling an overloaded procedure in the ordinary way requires no type annotations. Resolution may involve overloaded operators and polymorphic procedures. For a simple arithmetic operation, the procedure that is called is fixed at compile time. [@tsoding-daily-2021-06-03-what-functions-actually-compile, 1:56:07] [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 2:17:07] [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 2:28:46] [@jblow-clips-2026-10-24-hidden-cost-sharing-compilers-syntax-tree, 0:15:19] [@jblow-2018-01-13-libraries-discussion, 1:06:02]
 
 ## Evaluation
 
-Code in a procedure does not run unless the procedure is called. [@jblow-stream-2020-06-22-programming-player-turning-transaction-system-2, 0:47:15] A call may appear only within a procedure body. [@tsoding-daily-2022-06-21-trying-jai-language-first-time, 1:18:53] A declaration or assignment may take a procedure call on its right-hand side. [@valigo-2025-10-28-even-amazon-cant-lay-me-off, 2:01:10]
+A procedure's behaviour does not take place unless the procedure is called. A procedure counts as used once a second procedure invokes it directly, or stores it in a variable. [@jblow-stream-2020-06-22-programming-player-turning-transaction-system-2, 0:47:15] [@jblow-stream-2020-07-23-programming-lets-compiler-fixing-problems, 0:25:08]
 
-When a call is used as an expression, its value is the first return value of the procedure. [@jblow-stream-2021-06-25-compiler-quality-improvement, 0:35:26] Prefixing a call with `#run` evaluates it at compile time, and the result is its return value. [@judah-2023-04-14-jai-w-judah-001-insert-run, 0:05:51]
+When a call is used in an expression, its value is the procedure's first return value. A declaration or assignment may take a procedure call as its right-hand side. [@jblow-stream-2021-06-25-compiler-quality-improvement, 0:35:26] [@valigo-2025-10-28-even-amazon-cant-lay-me-off, 2:01:10]
 
-The location at which a call was made can be supplied to the called procedure as a parameter. [@tsoding-daily-2024-01-07-you-dont-need-dom, 0:53:34]
+## Compile-time calls
 
-## Arguments and errors
+A function call prefixed with `#run` is evaluated at compile time. The expression yields the value returned by the procedure. [@judah-2023-04-14-jai-w-judah-001-insert-run, 0:05:51]
 
-A call that leaves out a required argument is a compiler error. [@jblow-2018-09-20-game-engine-programming-animation-graph-features, 0:25:22] An argument of the wrong size can go undetected during a call and be reported during code generation. [@jblow-stream-2021-06-18-bugsnax-involving-polymorphic-structs, 1:24:06]
+## Argument passing
 
-Passing a pointer to a struct to a parameter that expects the struct itself can dereference the pointer implicitly. [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 2:36:36] The code generator rejects a call through a pointer known to be null, even when the call would run at runtime. [@jblow-stream-2019-01-29-christmastream-compiler-programming-1, 3:30:16]
+When a procedure accepts a struct value, passing a pointer to that struct can cause an implicit dereference, and a pointer to a `Format` struct is implicitly dereferenced when handed to a procedure taking that struct. [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 2:36:36] [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 2:38:50]
 
-## The `procedure of call` expression
+## The `procedure_of` operator
 
-Applied to a call, the `procedure of call` expression gives the procedure that the call resolves to, without executing the call. [@jblow-stream-2020-12-03-programming-compiler-stuff-not-enough-sleep, 3:12:42]
+The `procedure_of` form, applied to a call expression, resolves the call to a particular procedure without executing it. Applying it to a procedure that does not exist is a compiler error. The example below shows `procedure_of` applied to the call `B of five`. [@jblow-stream-2020-12-03-programming-compiler-stuff-not-enough-sleep, 3:12:42] [@jblow-2018-06-06-compiler-demo-small-features-improvements, 0:54:09] [@jblow-2018-06-06-compiler-demo-small-features-improvements, 0:52:54]
 
 ```jai
 resolved is procedure of call B of five
 ```
 
-Using a `procedure of call` expression on a name with no matching procedure produces a compiler error, and it needs no additional variable declaration. [@jblow-2018-06-06-compiler-demo-small-features-improvements, 0:52:54] [@jblow-2018-06-06-compiler-demo-small-features-improvements, 0:54:09]
+## Errors
 
-## Procedure use
-
-A procedure counts as used when another procedure calls it directly or stores it in a variable. [@jblow-stream-2020-07-23-programming-lets-compiler-fixing-problems, 0:25:08]
+A call that leaves out a required argument is an error. The compiler can report a call that did not match. A call through a pointer that the compiler knows to be null is rejected during code generation, even when the call would otherwise run at runtime. [@jblow-2018-09-20-game-engine-programming-animation-graph-features, 0:25:22] [@jblow-stream-2019-01-29-new-years-streamve-compiler-programming, 2:51:12] [@jblow-stream-2019-01-29-christmastream-compiler-programming-1, 3:30:16]

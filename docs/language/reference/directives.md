@@ -4,203 +4,152 @@ Other `#` directives and `@` notes.
 
 ## Directives
 
-A directive begins with `#` before its keyword. [@unofficial-abner-coimbre-2019-01-11-1-jai-wednesday-language-basics, 1:08:05]
+### Form
 
-Directives take effect during compilation. [@reddit-2024-03-04-questions-directives-ktavngs]
+A directive is written as `#` followed by a tag. Each directive has its own action, and directives take effect at compile time. [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:17:16] [@unofficial-abner-coimbre-2019-01-11-1-jai-wednesday-language-basics, 1:08:05] [@writing-my-first-2026-11-18-learning-jai-programming-episode-1, 1:40:17] [@reddit-2024-03-04-questions-directives-ktavngs]
 
-A directive can make the compiler execute a procedure while compiling. [@writing-my-first-2026-11-18-learning-jai-programming-episode-1, 1:40:09]
+### Literals
 
-## Alignment
-
-The `#align` directive accepts only an integer argument, and the greatest value it accepts is 4096. [@jblow-stream-2019-09-04-compiler-stuff, 4:11:41] [@jblow-stream-2019-09-04-compiler-stuff, 4:11:49]
-
-Inside a struct body, a declaration may carry `#align`. [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 2:26:21]
-
-Under the `align` directive, the member fields of a struct are positioned relative to where the struct begins. [@episode-7-unions-2026-11-24-learning-jai-programming, 0:09:44]
-
-## Struct members
-
-### `#as`
-
-A `#as` line may introduce a `using` declaration inside a struct, as in the following. [@jblow-stream-2025-03-28-late-night-overhead-map-club, 1:19:38]
-
-```jai
-#as using entity: Entity;
-```
-
-Placing `#as` on a struct field lets the containing struct be used implicitly as that field's type. [@reddit-2025-01-17-how-polymorphism-done-jai-m7l1h8k]
-
-### `#overlay`
-
-In an overlay declaration, the `#overlay` directive makes a declared field start at the same position as the struct field it names, as in the following. [@jblow-stream-2026-01-30-compilerino, 0:44:46] [@reddit-2026-03-29-does-jai-have-anything-like-bit-od43n5y]
-
-```jai
-#overlay (r) using vec: Vector4;
-```
-
-The `using` keyword is accepted with `#overlay`. [@jblow-stream-2026-02-05-value, 1:20:08]
-
-## Constructors and destructors
-
-A struct can name its constructor and destructor through directives instead of through procedures named after the struct. [@jblow-2017-07-10-constructors-destructors, 0:14:54]
-
-A struct can specify one `#constructor` directive, which names the procedure used as its constructor. [@jblow-stream-2019-01-29-demo-constructors-destructors, 0:36:55]
-
-Returning a local value that has a destructor can run that destructor on the returned value. [@jblow-2018-05-27-serious-lambda-refactor-part-2, 0:31:22]
-
-Within a `#destructor`, referencing a non-constant struct member can produce an error. [@jblow-2018-05-27-serious-lambda-refactor-part-2, 0:25:08]
-
-## Compile-time directives
-
-### `#compile_time`
-
-A condition can test `#compile_time` to separate code that runs at compile time from other code, as in the following. [@jblow-2023-05-15-treemap-viewer-part-3, 4:44:47]
-
-```jai
-if !#compile_time {
-```
-
-### `#no_reset`
-
-A `#no_reset` global keeps the values assigned to it during compilation in the built program. [@jblow-stream-2023-09-12-super-morning-o-bros, 0:02:06]
-
-Data declared with `no_reset` is stored in an executable section that is not cleared, so that it can be written at compile time. [@jblow-stream-2022-11-01-delivering-value-people, 0:47:25]
-
-Applying `no_reset` to a struct member is rejected with a compiler error. [@jblow-stream-2022-11-01-delivering-value-people, 0:42:56]
-
-### `#bytes` and `#char`
-
-`#bytes` places the bytes given to it into the generated machine code. [@reddit-2023-02-10-transcript-december-2022-qa-j7yhgr7]
-
-`#char` can express a character literal, as in the following. [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 0:36:49]
+`#bytes` places the given raw bytes straight into the emitted machine code. `#char` expresses a character literal. The following applies `#char` to `"0"`. [@reddit-2023-02-10-transcript-december-2022-qa-j7yhgr7] [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 0:36:49]
 
 ```jai
 #char "0"
 ```
 
-## Assertions
+### Conditionals
 
-An `#assert` may appear inside a struct body. [@jblow-2018-01-13-constexpr-fix-assert-fix-if-fix, 1:26:46]
-
-An `#assert(false);` placed after an `@Incomplete` comment marks an implementation as unfinished, as below. [@jblow-stream-2022-03-16-packaging-situation-plus-tea, 1:28:32]
+`#compile_time` can be used as a condition that separates compile-time code from other code. The following negates it inside an `if`. [@jblow-2023-05-15-treemap-viewer-part-3, 4:44:47]
 
 ```jai
-// @Incomplete
-#assert(false);
+if !#compile_time {
 ```
 
-A plain `assert` call checks a runtime condition. [@jblow-stream-2020-01-08-morning-movement-debugging, 0:05:03]
-
-When the condition of an `#assert` is false, the compiler fails at compile time and rejects the build. [@jblow-2018-01-13-constexpr-fix-assert-fix-if-fix, 0:51:08] [@jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long, 3:08:44]
-
-## Enum switches
-
-Applying `#complete` to an enum `if`, as in the following, requires every case to be handled, and leaving out one case is a compiler error. [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 2:55:25]
+On an `if` over enum cases, `#complete` requires every case to be handled, and omitting a single case is a compiler error. The following applies `#complete` to an `if` over `platform`. [@steven-mccauley-2026-11-25-learning-jai-programming-episode-8, 0:18:03] [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 2:55:25] [@reddit-2023-02-10-transcript-december-2022-qa-j7ycx8x]
 
 ```jai
 if #complete platform == { ... }
 ```
 
-## Namespaces and visibility
+### Assertions
 
-The `global` directive makes procedures public without requiring a separate header file or per-procedure visibility tags. [@jblow-2017-01-22-demo-renamers-static-if, 0:25:30]
+`#assert` checks a condition at compile time. When the condition is false, the compiler fails and rejects the build. A condition can compare values, and `#assert` also works inside structs. The following asserts that the count equals `Action_Icon.NUM_VALUES`. [@jblow-2018-01-13-constexpr-fix-assert-fix-if-fix, 0:51:08] [@jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long, 3:08:44] [@jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long, 5:51:38] [@jblow-2018-01-13-constexpr-fix-assert-fix-if-fix, 1:26:46]
 
-A `#poke_name` makes a binding appear in the target namespace, as though declared there. [@reddit-2023-02-10-transcript-december-2022-qa-10yion6-l1, 248]
+```jai
+#assert action_icon_names.count == Action_Icon.NUM_VALUES;
+```
 
-A poke name makes an operator overload visible to a module that needs it. [@valigo-2025-02-28-bootstrapping-my-jai-opengl-loader, 1:05:50]
+A condition can also test a type. The following compares `type_of(info)` with `#type *Type_Info_Struct`. [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 2:33:36]
 
-A parse directive yields its declaration inline. [@jblow-stream-2019-09-04-compiler-big-structural-changes, 3:45:53]
+```jai
+#assert(type_of(info) == #type *Type_Info_Struct);
+```
+
+A generic type parameter can be constrained with `#assert`. The following restricts `T` to `Vector3` or `Vector4`. [@jblow-stream-2022-03-12-ui-situation, 2:05:04]
+
+```jai
+#assert (T == Vector3) || (T == Vector4);
+```
+
+### Struct directives
+
+On a struct field, `#as` lets the containing struct stand in implicitly for the field's type. Inside a struct body, `#as using` declares a `using` member. The following declares `entity` with type `Entity` using `#as using`. [@reddit-2025-01-17-how-polymorphism-done-jai-m7l1h8k] [@jblow-stream-2025-03-28-late-night-overhead-map-club, 1:19:38]
+
+```jai
+#as using entity: Entity;
+```
+
+A struct may name its constructor with `#constructor` instead of naming a procedure after the struct. A struct has one constructor directive, which names the procedure used as its constructor. [@jblow-2017-07-10-constructors-destructors, 0:14:54] [@jblow-stream-2019-01-29-demo-constructors-destructors, 0:36:55] [@jblow-2018-05-27-serious-lambda-refactor-part-2, 2:06:36]
+
+A struct may specify its destructor with the `#destructor` directive. A destructor that uses a non-constant struct member can produce an error naming that member. Returning a local value whose type has a destructor can trigger that destructor on the returned value. [@jblow-2017-07-10-constructors-destructors, 0:14:54] [@jblow-2018-05-27-serious-lambda-refactor-part-2, 0:25:08] [@jblow-2018-05-27-serious-lambda-refactor-part-2, 0:31:22]
+
+### Layout
+
+`#align` sets the alignment of each member of a struct, measured from where the struct begins. It may be written within a declaration in a struct body. Its argument must be an integer. The following passes a non-integer argument, `16.3`, to `#align`. [@episode-7-unions-2026-11-24-learning-jai-programming, 0:09:44] [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 2:26:21] [@jblow-stream-2019-09-04-compiler-stuff, 4:11:41]
+
+```jai
+#align 16.3;
+```
+
+An alignment argument can be at most 4096, and larger values are not accepted. The following passes 1638234 to `#align`, a value above that limit. [@jblow-stream-2019-09-04-compiler-stuff, 4:11:49]
+
+```jai
+#align 1638234;
+```
+
+An `#overlay` declaration places one struct member over another, so the overlaid field begins at the location of the named field. `#overlay` supports `using`. The following overlays `r` with `vec`, which is declared with `using` as a `Vector4`. [@jblow-stream-2026-01-30-compilerino, 0:44:46] [@reddit-2026-03-29-does-jai-have-anything-like-bit-od43n5y] [@jblow-stream-2026-02-05-value, 1:20:08]
+
+```jai
+#overlay (r) using vec: Vector4;
+```
+
+### Storage
+
+Storage for a `#no_reset` declaration lives in part of the executable's data that is never cleared, so compile-time code can write to it. A value given to a `#no_reset` global during compilation persists into the runtime executable. Unless a declaration uses `#run`, the compiler resets each variable to its default value. An error is reported when `#no_reset` is applied to a struct member. [@jblow-stream-2022-11-01-delivering-value-people, 0:47:25] [@jblow-stream-2023-09-12-super-morning-o-bros, 0:02:06] [@valigo-2025-10-19-test-runner-from-scratch-advanced, 1:18:14] [@jblow-stream-2022-11-01-delivering-value-people, 0:42:56]
+
+### Namespaces and export
+
+`#poke_name` takes a declaration and adds a binding to another namespace, as if the declaration had been written there. It can expose an operator overload to a module that requires it. [@reddit-2023-02-10-transcript-december-2022-qa-10yion6-l1, 248] [@jblow-clips-2026-11-18-jonathan-blow-why-jai-rejects-object, 0:09:11] [@valigo-2025-02-28-bootstrapping-my-jai-opengl-loader, 1:05:50]
+
+`#program_export` designates a variable as exported out of the program. The following exports an `s32` variable with the value 1. [@jblow-stream-2026-10-17-release-date-announced-fun-time-stream, 0:12:02]
+
+```jai
+#program_export NvOptimusEnablement: s32 = 1;
+```
+
+### Other directives
+
+The `global` directive makes procedures public, so header files and per-procedure visibility tags are not needed. The `parse` directive returns a declaration in place where it is written. [@jblow-2017-01-22-demo-renamers-static-if, 0:25:30] [@jblow-stream-2019-09-04-compiler-big-structural-changes, 3:45:53]
 
 ## Notes
 
-### Syntax
+### Form
 
-A note starts with `@`, and the text after it runs to the next whitespace character. [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:55:55] [@jblow-stream-2021-07-21-discussion-about-notes, 0:20:30]
+A note is written as `@` followed by a string that runs up to the next whitespace. The data in a note has a type, which is separate from the types used when declaring variables. Notes are defined by the user rather than by the compiler, and note text is a string that is not strongly typed. The following is a note whose text is `v2`. [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:55:55] [@jblow-stream-2021-07-21-discussion-about-notes, 2:43:47] [@jblow-stream-2021-07-16-final-miami-bugsnax-now, 0:08:40] [@jblow-stream-2021-07-21-discussion-about-notes, 1:15:01] [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 0:13:55] [@jblow-stream-2021-07-21-discussion-about-notes, 0:20:30]
 
-The compiler assigns no meaning to a note, because notes are defined by the user and are for the programmer, not instructions to the compiler. [@jblow-stream-2021-07-16-final-miami-bugsnax-now, 0:08:40] [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:55:55]
+```jai
+@v2
+```
 
-The content of a note is currently a string, and that string carries no strong type. [@jblow-stream-2021-07-16-final-miami-bugsnax-now, 0:08:52] [@jblow-stream-2021-07-21-discussion-about-notes, 1:15:01]
+### Placement
 
-A note does nothing by itself; a metaprogram or a running program has to look it up and decide what to do. [@jblow-stream-2021-07-21-discussion-about-notes, 2:58:18]
+A note can be placed on any declaration, including procedure and struct declarations, constants, and struct members. A note cannot be attached to a block. Notes are parsed in only a few cases, and declarations are the main one. [@jblow-stream-2020-07-23-programming-more-nuggets, 2:14:57] [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:59:05] [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 3:19:30] [@jblow-stream-2021-07-16-final-miami-bugsnax-now, 0:03:42] [@jblow-stream-2019-01-29-christmastream-compiler-programming-1, 6:42:56]
 
-### Attachment
+A note cannot be attached to a function-call argument. The compiler provides no way to attach a note to an arbitrary expression. [@jblow-2020-12-06-q-programming-language-users, 2:24:56] [@jblow-2020-12-06-q-programming-language-users, 2:24:50] [@jblow-stream-2021-07-21-discussion-about-notes, 1:05:10] [@jblow-stream-2025-03-19-macrodata-refinement, 2:06:16]
 
-A note can attach to any declaration, such as a struct member, a constant, a procedure, or a struct type. [@jblow-stream-2020-07-23-programming-more-nuggets, 2:14:57] [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:59:05]
+### Meaning
 
-Notes attach only to declarations, never to a block. [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 3:19:30]
+A note has no effect by itself. Metaprograms and runtime programs can find notes and choose an action depending on them. [@jblow-stream-2021-07-21-discussion-about-notes, 2:58:18]
 
-Notes can currently appear only in certain locations, as the parser recognizes notes only in a few contexts, chiefly declarations. [@jblow-2020-12-06-q-programming-language-users, 2:24:56] [@jblow-stream-2021-07-16-final-miami-bugsnax-now, 0:03:42]
+### Visibility
 
-Notes cannot currently be attached to arbitrary expressions, and a function-call argument cannot carry a note. [@jblow-stream-2025-03-19-macrodata-refinement, 2:06:16] [@jblow-stream-2021-07-21-discussion-about-notes, 1:05:10]
+During compilation, a note can be read from type information, or from code structures that keep declarations together with their notes. Compile-time code can see a note placed on a procedure declaration, but runtime code cannot. A note on a local declaration inside a procedure is not available at runtime, since the information about that declaration is not carried into the runtime program. [@jblow-stream-2021-07-21-discussion-about-notes, 0:47:08] [@jblow-stream-2021-07-21-discussion-about-notes, 2:58:09] [@jblow-stream-2021-07-21-discussion-about-notes, 2:04:27] [@jblow-stream-2021-07-21-discussion-about-notes, 0:20:21]
 
-A field can carry several notes, which code can examine through introspection and act on accordingly. [@steven-mccauley-2026-11-25-learning-jai-programming-episode-9, 0:46:53]
+Type information that is exported to the executable carries its notes into the runtime program. Runtime data structures built from notes at compile time keep those notes when the compiler writes them to the executable's data. At runtime, notes can also be read through the usual introspection mechanism. [@jblow-stream-2021-07-21-discussion-about-notes, 0:20:21] [@jblow-stream-2021-07-21-discussion-about-notes, 0:45:40] [@jblow-stream-2019-01-29-game-engine-programming-undo-system-rewrite, 2:14:45]
 
-An anonymous struct can carry several notes, as in the following. [@jblow-stream-2021-07-21-discussion-about-notes, 0:52:37]
+At compile time, a note is held as string data together with flag bits, and those bits are presently always zero. A field can carry several notes, and introspection can examine each of them. [@jblow-stream-2021-07-21-discussion-about-notes, 1:09:47] [@steven-mccauley-2026-11-25-learning-jai-programming-episode-9, 0:46:53]
+
+### Procedure and keymap notes
+
+`@PrintLike` can annotate a procedure declaration, and such a procedure should have its format string placed directly before its variable arguments, since otherwise the checker may become confused. `@RegisterCommand` can annotate a procedure declaration, and doing so registers that procedure as a command. Metaprogramming can also generate debug commands for every procedure carrying the `@console_command` note. [@jblow-stream-2023-06-29-try-editor-shnfl0cvy4c, 0:03:17] [@jblow-2017-07-27-compiler-debugging-message-phase-loop, 0:25:39] [@jblow-stream-2023-06-29-try-editor-shnfl0cvy4c, 0:04:48] [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 1:08:59] [@reddit-2026-11-11-sell-me-jai-19shfl0t9dx36]
+
+Tagging a procedure with a gameplay keymap note makes it exportable by name as a key binding, and the compiler generates that binding during compilation. The `@Keymap:developer` note sets a procedure up as an action in the developer keymap. [@jblow-stream-2021-07-21-discussion-about-notes, 0:31:12] [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 1:08:59]
+
+### Comment notes
+
+Some note names are written in comments. `@Incomplete` marks code as incomplete, `@Cleanup` marks adjacent code for a cleanup task, and `@Hack` marks a workaround. `@Feature` marks a feature request, and `#assert(false);` is used as a placeholder where an implementation is incomplete. [@jblow-stream-2025-04-19-ball-passing, 1:16:09] [@jblow-stream-2022-03-14-ui-situation, 3:20:00] [@jblow-stream-2025-04-19-ball-passing, 1:15:45] [@jblow-stream-2022-07-07-bananas-resurrections, 1:22:04] [@jblow-stream-2022-03-16-packaging-situation-plus-tea, 1:28:32]
+
+`@Hardcoded` marks a value that is hardcoded in the source, and `@Temporary` marks code as temporary. `@Robustness` can annotate a code location with a robustness-related note. [@jblow-stream-2020-12-04-programming-oceananigans-8, 1:15:49] [@jblow-stream-2023-09-07-late-night-tired-sokoban-error-log, 1:40:09] [@jblow-stream-2026-06-25-delivering-value-people, 1:38:02]
+
+### Struct and field notes
+
+Notes on a struct are held as strings in an array belonging to the struct, and they can be read at compile time. The following declares an anonymous struct with the notes `@Gondar` and `@Rezrov`. [@steven-mccauley-2026-11-25-learning-jai-programming-episode-9, 0:46:43] [@jblow-stream-2021-07-21-discussion-about-notes, 0:52:37]
 
 ```jai
 struct @Gondar @Rezrov [ z := 42.0; ]
 ```
 
-There is no syntax for declaring notes on a struct defined in another file. [@jblow-2017-01-29-livestream-hotloaded-variable-tweak-file, 2:04:16]
-
-### Compile-time and runtime access
-
-At compile time, code can read the notes of a declaration through type information or through syntax structures that represent declarations. [@jblow-stream-2021-07-21-discussion-about-notes, 0:47:08] [@jblow-stream-2021-07-21-discussion-about-notes, 2:58:09]
-
-Compile-time code reads a node's notes through its `notes` field. [@jblow-stream-2021-07-21-discussion-about-notes, 2:05:45]
-
-At compile time each note is a string paired with a flags value, which is currently always zero. [@jblow-stream-2021-07-21-discussion-about-notes, 1:09:47]
-
-A note on a procedure declaration is available at compile time and absent at runtime. [@jblow-stream-2021-07-21-discussion-about-notes, 2:04:27]
-
-A note attached to runtime type information is available at runtime once that type information is exported into the executable. [@jblow-stream-2021-07-21-discussion-about-notes, 0:20:21]
-
-A note on a local declaration inside a procedure is not available at runtime. [@jblow-stream-2021-07-21-discussion-about-notes, 0:20:21]
-
-A note used to build a runtime data structure can persist into the executable when the compiler writes that structure into its data segment. [@jblow-stream-2021-07-21-discussion-about-notes, 0:45:40]
-
-A note on a struct is kept as a string in a notes array, which is available at compile time. [@steven-mccauley-2026-11-25-learning-jai-programming-episode-9, 0:46:43]
-
-## Note conventions
-
-### Procedure notes
-
-A procedure declaration can carry `@RegisterCommand` or `@PrintLike`. [@jblow-stream-2023-06-29-try-editor-shnfl0cvy4c, 0:04:48] [@jblow-stream-2023-06-29-try-editor-shnfl0cvy4c, 0:03:17]
-
-A `@PrintLike` procedure is expected to take a format string directly ahead of its variable arguments, otherwise the checker may misread calls to it. [@jblow-2017-07-27-compiler-debugging-message-phase-loop, 0:25:39]
-
-The `@Keymap:gameplay` note makes a procedure a gameplay keymap action, and the `@Keymap:developer` note makes a procedure a developer keymap action. [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 1:08:59]
-
-Exporting a procedure by name is possible when it carries a gameplay key-map note, and its key binding is produced at compile time. [@jblow-stream-2021-07-21-discussion-about-notes, 0:31:12]
-
-`@compile_time` is a syntactic decorator placed on a procedure. [@jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer, 4:17:13]
-
-### Struct notes
-
-A struct declaration may carry `@Shader`. [@jblow-stream-2026-07-08-mirror-beam-stream-maybe-pizza, 1:01:33]
-
-### Field notes
-
-Serialization and deserialization skip any struct member that carries `@NoSerialize`. [@gist-lbp-serialization-jai-179bc2b9de] [@jblow-stream-2022-08-29-river-diversion-stuff-hope-i-dont, 0:50:04]
-
-The `@NoSerialize` note is written after the member's declaration, as in the following. [@jblow-stream-2022-08-29-river-diversion-stuff-hope-i-dont, 0:50:04]
+Marking a struct member with `@NoSerialize` keeps it out of both serialization and deserialization. A struct field carrying `@DoNotDisplay` is hidden from display. The following marks the member `splashes` with `@NoSerialize`. [@gist-lbp-serialization-jai-179bc2b9de] [@jblow-stream-2022-08-29-river-diversion-stuff-hope-i-dont, 0:50:04] [@jblow-stream-2025-03-28-late-night-overhead-map-club, 2:18:58]
 
 ```jai
-wave_dir: Vector3; @NoSerialize
+splashes: [MAX_TURBULENCE_SPLASHES] Turbulence_Splash; @NoSerialize
 ```
-
-`@DoNotDisplay` marks a struct field so that it is not displayed. [@jblow-stream-2022-08-29-river-diversion-stuff-hope-i-dont, 0:50:04]
-
-The `@Var` note marks each field it follows. [@jblow-stream-2022-03-16-packaging-situation-plus-tea, 0:51:44]
-
-## Markers in comments
-
-An `@Incomplete` marker in a comment flags code as unfinished. [@jblow-stream-2026-06-25-delivering-value-people, 1:16:20] [@jblow-stream-2019-01-29-compiler-programming-finishing-visual-studio, 0:22:43]
-
-A `@Cleanup` marker marks the adjacent code as needing cleanup. [@jblow-stream-2022-03-14-ui-situation, 3:20:00]
-
-`@Hack` flags a workaround. [@jblow-stream-2025-04-19-ball-passing, 1:15:45]
-
-`@Temporary` marks code as temporary. [@jblow-stream-2023-09-07-late-night-tired-sokoban-error-log, 1:40:09] [@jblow-stream-2025-03-28-late-night-overhead-map-club, 2:18:58]
-
-A `@Robustness` note can mark a location in code as robustness-related. [@jblow-stream-2026-06-25-delivering-value-people, 1:38:02]

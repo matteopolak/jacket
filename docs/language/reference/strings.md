@@ -4,78 +4,55 @@ The `string` type: data, comparison and conversion.
 
 ## Representation
 
-The type is named `string`, written in lowercase. [@andreherman-2026-11-26-pong-from-scratch-jai-2-final, 1:21:23]
+A string is a struct of two members, a count and a data pointer, and it is more than a bare data pointer. The compiler gives `string` special handling, so it is not an ordinary struct defined in source code. The type name is the lowercase identifier `string`. The contents of a string can be changed after it is created. [@valigo-2026-05-19-world-not-ready-jai, 0:16:54] [@jblow-2015-09-23-adding-sound-sample-game, 2:14:17] [@jblow-stream-2019-09-04-prematurely-optimizing-left-pad-js, 2:01:26] [@andreherman-2026-11-26-pong-from-scratch-jai-2-final, 1:21:23] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays, 1:54:59]
 
-A string is a struct made of a count and a data pointer. [@valigo-2026-05-19-world-not-ready-jai, 0:16:54]
+## Length and bounds
 
-String data carries no terminator. [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 1:56:06]
+Each string carries its length in its count. The length and the data pointer are linked, which lets the compiler reason about both, and reading either one neither allocates nor copies the string's data. Debug builds check string operations against bounds as a default setting. [@jblow-2015-08-05-demo-bounds-check-here-strings-overloading, 1:15:39] [@jblow-stream-2021-07-21-discussion-about-notes, 0:24:11]
 
-### Relative strings
+## Terminator
 
-The `string~s8` type corresponds to a struct with two members: a data member of type `pointer~s8 u8` and a count member of type `s8`. [@jblow-stream-2022-01-10-delivering-value-people, 1:37:01]
-
-## Length and bounds checks
-
-The length and the data pointer of a string are tied together for the compiler's analysis, and reading either one neither allocates nor copies the string data. [@jblow-2015-08-05-demo-bounds-check-here-strings-overloading, 1:15:39]
-
-Because a string holds its length, bounds checks apply to string operations by default in debug builds. [@jblow-stream-2021-07-21-discussion-about-notes, 0:24:11]
-
-## Constant strings
-
-A string can be declared as a constant in a data scope. [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 1:28:16]
-
-```jai
-a_string :: "Hello, Sailor!";
-```
-
-The data member of a constant string does not have constant status at present. [@jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship, 7:39:24]
+Strings need no terminating zero byte. A compile-time string constant is given a terminating zero, and compiler-generated strings also carry a trailing zero by default. For C interoperability, the compiler can add a zero byte to compile-time strings, and this has no runtime cost. [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 1:56:06] [@jblow-stream-2019-01-29-animation-enhancements-variables-turning-change, 2:06:55] [@jblow-2018-02-13-demo-arguments-after-varargs-array-bool, 0:34:08] [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 0:43:48]
 
 ## Substrings
 
-When a substring is built, its count gives its length, and it does not need to be zero-terminated. [@jblow-stream-2022-02-18-i-took-today-off-do-something, 1:15:39]
+A substring's count is its length, and it does not require a zero terminator. The example below shows how a substring is built from `trimmed`: its data pointer is moved forward by `start`, and its count is set to `len`. [@jblow-stream-2022-02-18-i-took-today-off-do-something, 1:15:39]
 
 ```jai
 sub.data = trimmed.data + start;
 sub.count = len;
 ```
 
-## Compile-time strings
+## Constant strings
 
-A string computed at compile time may be turned into code and placed into the macro facilities or elsewhere. [@hn-2023-09-03-focus-simple-fast-text-editor-written-37368898]
+A constant string is declared with `::` in a data scope. The data member of a constant string is not declared constant. The example below shows the declaration of a constant string named `a_string`. [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 1:28:16] [@jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship, 7:39:24]
 
-Before insertion, code built from a string literal is parsed and type-checked by the compiler. [@wookash-podcast-2026-04-22-valigos-cursed-jai-macros, 0:22:10]
+```jai
+a_string :: "Hello, Sailor!";
+```
 
-## Build string
+## Relative-pointer strings
 
-For the build-string operation, the target argument determines where the string is inserted. [@valigo-2025-10-19-test-runner-from-scratch-advanced, 0:16:57]
+Values of type `string~s8` are equivalent to structs whose data member has type `pointer~s8 u8` and whose count member has type `s8`. The example below shows the declaration of an array of three such values. [@jblow-stream-2022-01-10-delivering-value-people, 1:37:01] [@jblow-stream-2022-01-10-delivering-value-people, 1:36:10]
 
-- A message passed as the target inserts into that message file's scope. [@valigo-2025-10-19-test-runner-from-scratch-advanced, 0:16:57]
-- A message import passed as the target inserts into that import's module scope. [@valigo-2025-10-19-test-runner-from-scratch-advanced, 0:17:03]
-- A null target inserts into the module scope of the main program. [@valigo-2025-10-19-test-runner-from-scratch-advanced, 0:17:08]
-- A target of any other value is an error. [@valigo-2025-10-19-test-runner-from-scratch-advanced, 0:17:14]
+```jai
+strings: [3] string~s8;
+```
 
-## Format strings
+## Format strings and interpolation
 
-A `%` in a Jai format string marks a placeholder, and the C convention of `%s` for strings does not apply. [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 0:29:12]
+Format strings mark each value position with a bare `%`, and the C `%s` convention is not used. The compiler checks each `print` format string at compile time and rejects a call whose argument count is wrong. The language has no built-in string interpolation, but a user can implement interpolation as a macro. [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 0:29:12] [@tsoding-daily-2026-02-28-library-so-bad-they-created-language, 1:05:17] [@jblow-stream-2025-03-17-documentholio, 1:31:20]
 
-Within a `print` format string, each `%` uses up the following argument, and `%0` acts exactly like a lone `%`. [@jblow-stream-2025-03-17-documentholio, 1:26:54]
-
-The call below uses `%0` and a bare `%` in one format string. [@jblow-stream-2025-03-17-documentholio, 1:26:54]
+Each `%` in a print format string takes the next argument, and `%0` acts exactly as a bare `%` does. The example below shows that `%0` and `%` each consume one argument. [@jblow-stream-2025-03-17-documentholio, 1:26:54]
 
 ```jai
 print("My favorite fruit is %0%.", "Juice", "Berry");
 ```
 
-The compiler verifies `print` format strings during compilation, and a call whose argument count does not match is rejected. [@tsoding-daily-2026-02-28-library-so-bad-they-created-language, 1:05:17]
+## Conversion to code
 
-Jai has no string interpolation feature, though a user-level macro can provide it. [@jblow-stream-2025-03-17-documentholio, 1:31:20]
+Compile-time string values can be turned into code, which is then placed in the macro system or other locations. Code composed from a string literal is parsed and type-checked before it is inserted. [@hn-2023-09-03-focus-simple-fast-text-editor-written-37368898] [@wookash-podcast-2026-04-22-valigos-cursed-jai-macros, 0:22:10]
 
-## String replacement
+## Build string
 
-Matches are located moving left to right, and overlapping matches are not taken into account. [@jblow-stream-2021-10-18-value, 0:45:44]
-
-Applying the replacement operation to a string in read-only memory is invalid, because the operation changes its argument `S` in place. [@jblow-stream-2021-10-18-value, 0:44:12]
-
-## Strings as table keys
-
-Adding an entry to a table keyed by strings does not copy the key automatically. [@jblow-stream-2022-03-13-ui-situation-aw6p0qyyze0, 2:49:50]
+When called from metaprogram code, the build-string operation inserts its code into the top-level scope of the main program. The target argument determines the insertion scope, and passing null as the target puts the code in the module scope of the main program. When the target is a message, the code goes into that message file's scope. When the target is a message import, the code goes into that import's module scope. Passing any other kind of target is an error. [@valigo-2025-10-19-test-runner-from-scratch-advanced, 0:16:31] [@valigo-2025-10-19-test-runner-from-scratch-advanced, 0:17:08] [@valigo-2025-10-19-test-runner-from-scratch-advanced, 0:16:57] [@valigo-2025-10-19-test-runner-from-scratch-advanced, 0:17:03] [@valigo-2025-10-19-test-runner-from-scratch-advanced, 0:17:14]

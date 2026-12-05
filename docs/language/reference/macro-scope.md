@@ -2,37 +2,25 @@
 
 How a macro call is expanded, where its names resolve and what it can see or export.
 
-## Macro calls
+## Macro calls and expansion
 
-A macro call looks like a procedure call, but it places code into the program rather than making a call. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 1:55:09]
+### Form and expansion
 
-Calls to a constant procedure are expanded as macros. [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 0:25:47]
+A macro call has the form of a function call, but expansion copies the macro's code and places it at the call site rather than performing a call. A call whose target is a constant procedure is expanded like a macro. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 1:55:09] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:10:46] [@lambdaconf-2025-07-09-jonathan-blow-jai-demo-design-explanation, 0:27:55] [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 0:25:47]
 
-Macros are not available before the type checker stage of the compiler pipeline. [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 0:40:08]
+### Repetition and pipeline stage
 
-## Expansion
+Each use of a macro is expanded separately, whereas polymorphic procedure instances with the same type arguments are merged into one. A macro expansion may itself contain macros. The compiler handles macros no earlier than the type checker stage of its pipeline. A metaprogram gives access to the expanded code of a macro for inspection. [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:17:53] [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 2:54:56] [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 0:40:08] [@jblow-2019-08-18-compiler-q-macros-iteration, 0:37:55]
 
-Expansion is performed by copying code and pasting it, and the result becomes part of the compiled program. [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:10:46] [@lambdaconf-2025-07-09-jonathan-blow-jai-demo-design-explanation, 0:27:55]
+## Arguments and declarations
 
-Each use of a macro is expanded separately, while polymorphic procedure instances that have identical type arguments are shared. [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:17:53]
+### Arguments
 
-A metaprogram can inspect the code that an expansion produces. [@jblow-2019-08-18-compiler-q-macros-iteration, 0:37:55]
+The macro receives the body of the expansion as an argument and is responsible for placing that body back into the result. A macro can take varargs. The `expand` form substitutes a function body as a macro with its own scope, and backticks let the body refer to names outside that scope. [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:44:10] [@jblow-stream-2021-03-22-making-gains, 2:25:25] [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:19:40]
 
-A macro can be stepped into with a breakpoint, as if it were normal code. [@valigo-2026-01-27-worst-thing-about-writing-c, 0:18:21]
+### Declarations
 
-### Arguments and nesting
-
-An expansion may itself contain macros. [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 2:54:56]
-
-Macros can take varargs. [@jblow-stream-2021-03-22-making-gains, 2:25:25]
-
-A body of code passed to a macro is a macro argument, and the macro inserts it back into the expansion. [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:44:10]
-
-## Declarations inserted by macros
-
-A macro can run and insert declarations, which join the scope only later, once they are inferred. [@jblow-stream-2023-07-08-compilerino, 1:32:56]
-
-A macro can insert a member into a struct, and the instance can then be printed. [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:51:01]
+A macro may run and place declarations before they enter the scope, and their entry into the scope is deferred until they are inferred. The example below shows a macro whose body declares a member of type `Thing` and prints it. [@jblow-stream-2023-07-08-compilerino, 1:32:56] [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:51:01]
 
 ```jai
 InsertMember :: () #expand
@@ -40,60 +28,46 @@ thing: Thing;
 print("%\n", thing);
 ```
 
-## Scope
+## Expansion blocks and scope
 
-### Expansion scope
+### Records and blocks
 
-The `expand` form turns a function body into a macro that owns its scope, and backticks let it interact with names outside that scope. [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:19:40]
+Active macro expansions are recorded on a stack that may hold several entries. Expansion sets up a hidden expansion block within the location being expanded. For an expansion record, the associated block is the block that contains the macro call. The compiler also keeps an array of these records and consults it when determining the target scope of a declaration. [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 3:29:38] [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 2:51:08] [@jblow-stream-2019-09-04-compiler-pro-gramming-mt6es5ecxtc, 0:18:14]
 
-An expansion is a syntax tree that holds a scope binding the arguments to the values passed, and a separate scope for the body. [@jblow-2023-03-14-compiler-q-march-4-2023, 0:26:09]
+### Syntax tree and block stack
 
-A macro's scope holds its own names, and defers are transparent to it. [@jblow-2019-08-18-compiler-demo-macros-iteration, 0:28:00]
+Expanding a macro yields a syntax tree in which one scope binds the macro's arguments to the values that were passed, and a second scope holds the macro body. Expanding `each` skips pushing a block on the block stack, so some of its code lands in the parent function scope. [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 1:08:47] [@jblow-2023-03-14-compiler-q-march-4-2023, 0:26:09] [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 4:09:47]
 
-An expansion creates its own scope, so a return written inside a macro returns from the outer scope unless the return is inserted with a backslash. [@tsoding-daily-2026-07-10-making-adaptable-music-player, 1:15:10]
+### Moved statements
 
-Code placed into the scope of a macro cannot reach all functions of the surrounding program. [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 2:50:05]
-
-A plain `insert` inside a macro does not resolve identifiers in a parent scope by default. [@valigo-2025-10-28-even-amazon-cant-lay-me-off, 0:23:40]
-
-### Expansion stack
-
-The compiler keeps active macro expansions in a stack, which can hold more than one expansion, and it consults them when choosing the target scope of a declaration. [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 3:29:38] [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 1:08:47]
-
-A macro expansion record refers to the block that encloses the call. [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 2:51:08]
-
-Expansion can insert statements into the surrounding scope, after which the original scope may not exist on the next pass. [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:35:24]
-
-Once pasted statements land in the surrounding scope, a macro within them is not expanded in the original scope. [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:35:47]
-
-### Name lookup
-
-Name lookup in a macro body checks the enclosing scopes and then the global scope, so variables at the calling site are not visible. [@jblow-2023-03-14-compiler-q-march-4-2023, 0:28:11]
-
-A macro declared within a function may use, hygienically, variables from that function's enclosing scope. [@jblow-2023-03-14-compiler-q-march-4-2023, 0:29:32]
-
-A variable's owning scope can differ from the scope in which the variable was declared, so its storage location cannot be determined from its scope alone. [@wookash-podcast-2026-01-24-jonathan-blow-sips-golden-monkey-talks, 2:11:03] [@jblow-clips-2026-09-08-jonathan-blow-who-controls-open-source, 0:09:57]
+Statements taken from one scope can be moved into the scope that surrounds it during expansion, after which the first scope might no longer exist on the following pass. A macro that appears in those statements is not expanded in the original scope. [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:35:24] [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:35:47]
 
 ## Hygiene
 
-Macros are hygienic, and they observe scope. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:12:13]
+### Confinement
 
-Names local to a macro are scoped so that they cannot clash with names at the call site. [@jblow-2019-08-18-compiler-demo-macros-iteration, 0:17:06]
+Jai macros observe scope rules and apply hygiene. Names local to a macro are confined to it, so they cannot clash with names at the call site. A value used inside a hygienic macro is hidden from code outside the macro, including code the macro inserts. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:12:13] [@jblow-2019-08-18-compiler-demo-macros-iteration, 0:17:06] [@jblow-stream-2021-03-22-compiler-fixnado, 2:48:31]
 
-Values used inside a hygienic macro cannot be seen by code outside it, including code the macro inserts. [@jblow-stream-2020-06-22-programming-compiler-stuff, 2:23:27]
+Under hygiene, the scope that owns a variable can differ from the place where it was introduced. A variable's storage location cannot be determined from its scope alone. [@wookash-podcast-2026-01-24-jonathan-blow-sips-golden-monkey-talks, 2:11:03] [@jblow-clips-2026-09-08-jonathan-blow-who-controls-open-source, 0:09:57]
 
-Some macro constructs are an exception: they inject code into a namespace without hygiene. [@jblow-stream-2021-03-22-compiler-fixnado, 2:48:43]
+### Name lookup
 
-While a hygienic macro executes, its code has two locations: the macro's own and that of the calling function. [@jblow-stream-2021-03-21-compiler-attacc-bacc-end-4, 0:22:21]
+A name lookup in a macro body traverses the enclosing scopes and then reaches the global scope. As a result, a macro body cannot refer to variables at the calling site. A macro declared inside a function can refer hygienically to variables from that function's enclosing scope. [@jblow-2023-03-14-compiler-q-march-4-2023, 0:28:11] [@jblow-2023-03-14-compiler-q-march-4-2023, 0:29:32]
 
-Inside a macro, a calling context is accessible, but it does not expose the scope surrounding the caller. [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:12:44]
+### Calling context and insertion
+
+While a hygienic macro executes, its code is linked both to the macro and to the function that invokes it. A calling context is available from inside a macro, and it gives no access to the surrounding scope of the caller. Inserted code in a macro scope does not have access to every function of the surrounding program. By default, an ordinary `insert` in a macro does not bind identifiers to names in a parent scope. A few constructs place code into a namespace without hygiene, which is an exception to the hygiene rule. [@jblow-stream-2021-03-21-compiler-attacc-bacc-end-4, 0:22:21] [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:12:44] [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 2:50:05] [@valigo-2025-10-28-even-amazon-cant-lay-me-off, 0:23:40] [@jblow-stream-2021-03-22-compiler-fixnado, 2:48:43]
+
+### Macro scope
+
+A macro's scope holds its own names and is transparent to defers. When a macro is scoped, it may refer to identifiers in an enclosing scope while its contents remain confined. Expanding a macro opens a separate scope, so `return` in the macro body exits the outer scope unless a backslash is applied so that it is inserted into the outer scope. [@jblow-2019-08-18-compiler-demo-macros-iteration, 0:28:00] [@valigo-2025-01-17-releasing-else-return-macros-today, 4:08:44] [@tsoding-daily-2026-07-10-making-adaptable-music-player, 1:15:10]
 
 ## Exports
 
-A macro can export declarations to its enclosing scope, and the `for` form can rename exported `it` and `it_index` declarations. [@jblow-stream-2023-05-03-compiler-q-plus-chai-ice-cream, 0:51:53]
+### Nested visibility
 
-A declaration can sit several scopes deep inside a macro and still be exported. [@jblow-stream-2023-05-03-compiler-q-plus-chai-ice-cream, 0:52:55]
+Without export, a declaration in a nested macro cannot be seen from the main procedure. A symbol can be exported outward across several levels of nested macro expansion. Declarations produced inside a macro may be exported into the scope that encloses it. [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 3:04:55] [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 0:47:32] [@jblow-stream-2023-05-03-compiler-q-plus-chai-ice-cream, 0:52:55]
 
-A name declared in a nested macro stays invisible to the main procedure unless it is exported. [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 3:04:55]
+### Export names
 
-The expansion index lets a symbol be exported several levels outward. [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 0:47:32]
+A declaration such as `it_index` stays exported when it is declared several scopes inside the macro. The `for` form may give exported `it` or `it_index` declarations new names. Identifiers that should be reachable from outside a macro are written in backticks. Explicit export of a macro name up to the main procedure is not supported. [@jblow-stream-2023-05-03-compiler-q-plus-chai-ice-cream, 0:51:53] [@valigo-2025-10-19-test-runner-from-scratch-advanced, 2:39:00] [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 3:05:47]

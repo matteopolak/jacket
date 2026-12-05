@@ -4,40 +4,35 @@ Default values, named arguments and optional arguments.
 
 ## Default parameter values
 
-A procedure parameter can have a default value, which is given in its declaration with `=` in the parameter list. [@jblow-stream-2026-06-25-delivering-value-people, 1:16:20] [@jblow-stream-2026-07-08-mirror-beam-stream-maybe-pizza, 1:59:26]
+A procedure parameter may carry a default, written in its declaration. The default follows `=` after the parameter's type. A pointer parameter may default to `null`. Default arguments must be constants. The declaration below gives a parameter of type `*[..]string` a default of `null` after a `bool` parameter. [@jblow-2015-03-10-arguments-return-values, 0:02:39] [@jblow-stream-2026-06-25-delivering-value-people, 1:16:20] [@jblow-stream-2025-03-05-finishing-reading-this-long-article-then, 0:50:14] [@jblow-2015-05-08-replacing-printf-part-2, 1:57:19] [@jblow-stream-2025-04-06-delivering-value-playtesters, 0:12:34]
 
 ```jai
-position_or_id_would_conflict :: (manager: *Entity_Manager, pos: Vector3, id: Pid, to_ignore: *Move_Transaction = null) -> bool
+start_dumping_level_previews :: (only_newer: bool, level_names: *[..]string = null) {
 ```
 
-A default value can also be given with `:=`. [@jblow-stream-2025-09-29-kick-out-jams, 0:15:32] [@jblow-stream-2022-08-29-river-diversion-stuff-hope-i-dont, 0:53:12]
+A default may also be written with `:=` in a parameter list. The declaration below places a `:=` default after parameters that have types. [@jblow-stream-2025-09-29-kick-out-jams, 0:15:32]
 
 ```jai
 divert_incoming_flows :: (manager: *Entity_Manager, pos: Vector3, diverter: *Entity, restart := false)
 ```
 
-A default argument value must be a constant. [@jblow-2015-05-08-replacing-printf-part-2, 1:57:19] The compiler identifies a default argument by checking whether the argument declaration has an expression. [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 1:57:15] Default argument information belongs to each individual procedure rather than to its procedure type. [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 1:47:55]
-
-Using an enum as a procedure's default argument does not work. [@jblow-2017-02-07-compiler-debugging-x64-stuff-implicit-cast, 3:46:26] Jai does not yet support struct literals as default arguments. [@jblow-stream-2019-01-29-game-engine-programming-particles, 0:34:16]
+The defaults of a procedure are attached to that procedure, and a procedure type does not hold them. The language has no syntax for an optional argument that falls back to its type's default. [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 1:47:55] [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 2:38:24]
 
 ## Optional arguments
 
-An argument is optional when its declaration has an expression in the expression slot. [@jblow-stream-2021-06-21-morning-bugsnax, 0:30:21] When an optional argument is passed, the value supplied for it is used. [@jblow-stream-2019-09-04-compiler-bug-divestment-program, 1:05:56] When an optional argument is omitted, the compiler inserts its default into the argument list of the call. [@jblow-stream-2019-09-04-compiler-bug-divestment-program, 1:05:56] A call may leave out an argument that has a default value. [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 2:06:13]
-
-Jai has no syntax for an optional argument whose default is the default value of its type. [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 2:38:24]
+An argument counts as optional if its declaration includes a default expression. When a call gives a value for an optional argument, that value is the one used. When a call omits it, an entry for it is added to the arguments passed to the procedure. Omitted optional arguments are supplied by the compiler, and the caller supplies every other argument. If the trailing arguments of a call are left out and their parameters declare defaults, each omitted parameter receives its own declared value. [@jblow-stream-2021-06-21-morning-bugsnax, 0:30:21] [@jblow-stream-2019-09-04-compiler-bug-divestment-program, 1:05:56] [@jblow-stream-2019-01-29-demo-constructors-destructors, 1:07:03] [@jblow-2015-03-10-arguments-return-values, 0:02:50] [@jblow-2015-03-10-arguments-return-values, 0:03:08] [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 2:06:13]
 
 ## Named arguments
 
-A procedure can be called with named arguments. [@jblow-2017-01-29-game-engine-programming-mesh-vbos, 1:57:52] Named arguments may appear after varargs arguments. [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:20:48] During call resolution, the arguments are sorted and each one is matched to an expected argument of the procedure, and this matching differs between overloads. [@jblow-stream-2020-06-22-programming-discussion-speed-w-special-guest, 1:05:38]
+A call can pass a named argument, written with `=`. The arguments of one call may be given in an order that differs from the order in which the parameters are declared. Named arguments may appear after varargs arguments. Once one argument in a call is named, all subsequent arguments in that call must be named as well, except for arguments covered by varargs. Argument mapping is determined per overload of the called procedure. [@jblow-2015-03-10-arguments-return-values, 0:10:02] [@jblow-2015-03-10-arguments-return-values, 0:20:37] [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:20:48] [@jblow-2015-03-10-arguments-return-values, 0:20:51] [@jblow-stream-2020-06-22-programming-discussion-speed-w-special-guest, 1:05:38]
+
+Supplying one parameter both by position and by name is an error. A named argument whose name matches no parameter of the called procedure is rejected. [@jblow-2015-03-10-arguments-return-values, 0:08:36] [@jblow-2015-03-10-arguments-return-values, 0:08:54]
 
 ## Struct parameter defaults
 
-A struct may declare parameters with default values. [@tsoding-daily-2026-05-27-i-rewrote-my-entire-project-jai, 1:30:52] When an instantiation omits a parameter that has a default, the parameter is initialized from that default. [@jblow-stream-2019-01-29-robustness-weird-polymorphism-cases, 2:58:31] An argument given during instantiation replaces the default value. [@jblow-stream-2019-01-29-robustness-weird-polymorphism-cases, 2:58:59]
+Structures can have default parameters. When an instantiation supplies an argument for a struct parameter that has a default, that argument replaces the default. Struct literals cannot be used as default arguments. When an instantiation leaves out a struct parameter that has a default, the parameter takes that value. The example below creates one value with an explicit argument and one with none. [@tsoding-daily-2026-05-27-i-rewrote-my-entire-project-jai, 1:30:52] [@jblow-stream-2019-01-29-robustness-weird-polymorphism-cases, 2:58:59] [@jblow-stream-2019-01-29-game-engine-programming-particles, 0:34:16] [@jblow-2018-09-23-game-engine-programming-particle-system-features, 0:29:41] [@jblow-stream-2019-01-29-robustness-weird-polymorphism-cases, 2:58:31]
 
 ```jai
 p1: Has_One_Default_One_Param(5)
 p2: Has_One_Default_One_Param;
-p3: Has_One_Default_Two_Params(7);
 ```
-
-A struct created by filling in the parameters of a polymorphic struct keeps each set parameter's value in constant storage. [@tsoding-daily-2026-01-20-type-reflections-jai, 0:59:09]

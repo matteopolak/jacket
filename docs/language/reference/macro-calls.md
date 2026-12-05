@@ -2,46 +2,30 @@
 
 Declaring a macro, its parameters and arguments, calls and return.
 
-## Call syntax and declaration
+## Declaration
 
-A macro call uses ordinary function-call syntax. [@jblow-stream-2020-12-03-programming, 2:03:46]
+Code that uses a macro must come after the macro's declaration. A variable declared inside a macro can be referred to from another function's scope without a backtick prefix. That variable exists in both the local scope and the other function's scope, and the two are linked, which lets the other function's scope locate it. [@jblow-clips-2026-09-08-jonathan-blow-who-controls-open-source, 0:13:46] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:13:01] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:13:14]
 
-Each macro must be declared ahead of the code that invokes it. [@jblow-clips-2026-09-08-jonathan-blow-who-controls-open-source, 0:13:46]
+## Calls
 
-## Overload selection
+A macro call uses function-call syntax, not a token-level syntax extension. During overload resolution, a macro is matched through an implicit cast to `code`, and the casting distance of that cast sets its priority. [@jblow-stream-2020-12-03-programming, 2:03:46] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:27:03]
 
-A macro is selected in overload resolution by an implicit cast to `code`, and the casting distance of that cast sets overload priority. [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:27:03]
+## Arguments
 
-## Arguments and parameters
+Each macro argument is a run of tokens delimited by commas, and it is not a parsed expression. Wrapping an expression in parentheses makes its tokens count as one argument. Macros are polymorphic in their arguments. In a varargs list, every argument has the same type unless the `any` type is used. [@tsoding-daily-2024-01-07-you-dont-need-dom, 1:27:55] [@tsoding-daily-2024-01-07-you-dont-need-dom, 1:31:38] [@tsoding-daily-2024-01-07-you-dont-need-dom, 1:28:45] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 1:02:25] [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:19:30]
 
-Arguments to a macro are sequences of tokens separated by commas, not expressions that have been parsed. [@tsoding-daily-2024-01-07-you-dont-need-dom, 1:27:55]
+## Passing macros to procedures
 
-Wrapping an expression in parentheses makes a macro take its tokens as a single argument. [@tsoding-daily-2024-01-07-you-dont-need-dom, 1:28:45]
-
-An expression passed to a macro without the `code` directive is type-checked before the expansion takes place. [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 1:10:29]
-
-A parameter can receive code as an AST node instead of an expression. [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:11:06]
-
-Macros are automatically polymorphic over their arguments. [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 1:02:25]
-
-A macro passed to a procedure is evaluated inside that procedure when the receiving parameter is declared as compile-time. [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 2:18:25]
-
-A procedure can receive an anonymous macro and expand it on the values it is given, such as an S64, a string, or a float 32. [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 2:17:52]
+A macro may be given to a procedure as an argument when the procedure's parameter is compile-time, and the procedure evaluates the macro at that point. Anonymous macros can be supplied this way with values of different types. The following line passes three anonymous macros, applied to an S64, a string and a float 32 value. [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 2:18:25] [@reddit-2022-08-19-some-new-questions-about-jai-ikxsnux] [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 2:17:52]
 
 ```jai
 macro of 7 and macro of hello and macro of minus 63.234
 ```
 
-## Varargs
-
-A varargs list requires every argument to share one type, unless the type `any` is used. [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:19:30]
-
-## Scope
-
-A variable that a macro declares can be referred to from another function's scope without a backtick prefix. [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:13:01]
-
-The variable belongs to the local scope as well as the other function's scope, and the two are linked so that the latter can locate it. [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:13:14]
-
 ## Return
 
-A `return` inside a macro ends the macro and passes control back to its call site, the same way it does in a function. [@jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer, 4:20:45]
+A `return` inside a macro exits the macro and continues at the calling site, as it does in a function. A return can also be marked so that it exits the enclosing procedure instead. [@jblow-stream-2021-11-15-high-bitrate-pro-compiler-streamer, 4:20:45] [@jblow-stream-2021-11-25-compiler-work-sorry-fake-news-marathon, 2:36:04] [@jblow-stream-2021-11-25-compiler-work-sorry-fake-news-marathon, 2:36:13]
+
+## Placement
+
+A macro call cannot appear inside an `if` statement, because the parser performs that check. Macro calls are likewise unsupported inside a `switch`. [@jblow-stream-2020-01-08-saturday-compiler-improvement, 2:33:31] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 2:40:50]
