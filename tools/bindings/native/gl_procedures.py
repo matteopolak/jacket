@@ -5,8 +5,9 @@ keeps every procedure the platform library does not export in one struct, `GL_Pr
 through `type_info`. This step moves the procedures into that struct, adds the version and extension flags the
 loader reads, and leaves the types and constants where the generator put them.
 
-A procedure is linked directly when the header gives it no `PFN...PROC` type: those are the functions every
-platform's OpenGL library exports (OpenGL 1.0 and 1.1). Every other procedure is loaded.
+A procedure is linked directly when the header gives it no `PFN...PROC` type and no section of glext.h (OpenGL 1.2
+and later, extensions) declares it: those are the functions every platform's OpenGL library exports (OpenGL 1.0
+and 1.1; Windows' opengl32 exports nothing newer). Every other procedure is loaded.
 """
 
 import re
@@ -109,7 +110,7 @@ def declarations(raw, wgl, glx, headers):
     wgl_procs, wgl_rest = procedures(wgl)
     glx_procs = {name: sig for name, sig in procedures(glx)[0].items() if name in glx_owner and not glx_owner[name].startswith('GLX_VERSION_')}
     pfn = {m.group(1).upper() for m in re.finditer(r'^PFN(\w+)PROC :: #type', raw, re.M)}
-    linked = {name for name in gl_procs if name.upper() not in pfn}
+    linked = {name for name in gl_procs if name.upper() not in pfn and name not in gl_owner}
 
     def clean(lines, guards):
         """The lines without the section flags the header defines as macros and without the `PFN` types.
