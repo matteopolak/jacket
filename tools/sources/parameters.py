@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """List the parameters of standard library procedures that no public call passes.
 
-    PYTHONPATH=tools python3 tools/sources/parameters.py --references refs/references.jsonl --stdlib stdlib
+    PYTHONPATH=tools python3 tools/sources/parameters.py --references refs/references.jsonl --stdlib stdlib \\
+        --corpus /path/to/corpus
 
   references  the `references.jsonl` of tools/corpus/stdlib_references.py: one row per use, and for a call
               the names of the parameters it passed an argument for (`passed`);
-  stdlib      the standard library folder the rows' `declared_file` and `declared_line` point into.
+  stdlib      the standard library folder the rows' `declared_file` and `declared_line` point into;
+  corpus      optional folder of public code. The references only cover code that compiles, so every
+              `.jai` file under it is also scanned as text: a call `name(...)` passes the parameter `p`
+              when an argument reads `p = ...` or when it has more unnamed arguments than `p` has a position.
+              The scan does not resolve names, so a same-named procedure elsewhere counts too, which
+              keeps a parameter that is only possibly used.
 
 A procedure is checked when public code calls it at least once. Each parameter is then counted by how many of
 those calls pass it. A parameter with a default value that no call passes is unused: removing it changes
@@ -18,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import defaultdict
 from dataclasses import dataclass
@@ -61,6 +68,142 @@ def split_top_level(text: str, separator: str) -> list[str]:
     parts.append(text[start:])
 
     return parts
+
+
+CALL = re.compile(r"([A-Za-z_]\w*)[ \t\r\n]*\(")
+NAMED_ARGUMENT = re.compile(r"\s*([A-Za-z_]\w*)\s*=(?!=)")
+HERE_STRING = re.compile(r"#string[ \t]+([A-Za-z_]\w*)")
+
+
+def blank_comments_and_strings(text: str) -> str:
+    """`text` with comments and the insides of strings (including `#string` blocks) replaced by spaces.
+
+    Newlines and quotes stay, so offsets and line structure are unchanged and an argument list written
+    over several lines still splits at the right commas.
+    """
+    out: list[str] = []
+    index = 0
+    size = len(text)
+
+    def blank(chunk: str) -> str:
+        return "".join(c if c == "\n" else " " for c in chunk)
+
+    while index < size:
+        c = text[index]
+        two = text[index : index + 2]
+
+        if two == "//":
+            end = text.find("\n", index)
+            end = size if end < 0 else end
+            out.append(blank(text[index:end]))
+            index = end
+        elif two == "/*":
+            depth = 1
+            end = index + 2
+
+            while end < size and depth:
+                if text.startswith("/*", end):
+                    depth += 1
+                    end += 2
+                elif text.startswith("*/", end):
+                    depth -= 1
+                    end += 2
+                else:
+                    end += 1
+
+            out.append(blank(text[index:end]))
+            index = end
+        elif c == '"':
+            end = index + 1
+
+            while end < size and text[end] != '"':
+                end += 2 if text[end] == "\\" else 1
+
+            end = min(end, size - 1)
+            out.append('"' + blank(text[index + 1 : end]) + '"')
+            index = end + 1
+        elif c == "#" and (here := HERE_STRING.match(text, index)):
+            delimiter = here.group(1)
+            line_end = text.find("\n", here.end())
+            body_end = text.find(delimiter, line_end if line_end >= 0 else size)
+            end = size if body_end < 0 else body_end + len(delimiter)
+            out.append(text[index : here.end()] + blank(text[here.end() : end]))
+            index = end
+        else:
+            out.append(c)
+            index += 1
+
+    return "".join(out)
+
+
+def call_arguments(text: str, names: set[str]) -> list[tuple[str, list[str]]]:
+    """Every call `name(...)` in Jai `text` whose name is in `names`, with its top-level arguments.
+
+    Calls nested in an argument list are found too. `name :: (` is a declaration, not a call, and is skipped.
+    """
+    clean = blank_comments_and_strings(text)
+    calls = []
+
+    for match in CALL.finditer(clean):
+        name = match.group(1)
+
+        if name not in names:
+            continue
+
+        opening = match.end() - 1
+        depth = 0
+        end = None
+
+        for index in range(opening, len(clean)):
+            c = clean[index]
+
+            if c in "([{":
+                depth += 1
+            elif c in ")]}":
+                depth -= 1
+
+                if depth == 0:
+                    end = index
+                    break
+
+        if end is None:
+            continue
+
+        arguments = [a for a in split_top_level(clean[opening + 1 : end], ",") if a.strip()]
+        calls.append((name, arguments))
+
+    return calls
+
+
+def scan_corpus(folder: Path, names: set[str]) -> dict[str, list[list[str]]]:
+    """The argument lists of every call to a procedure in `names` found in the `.jai` files under `folder`."""
+    found: dict[str, list[list[str]]] = defaultdict(list)
+
+    for path in sorted(folder.rglob("*.jai")):
+        try:
+            text = path.read_text(errors="replace")
+        except OSError:
+            continue
+
+        for name, arguments in call_arguments(text, names):
+            found[name].append(arguments)
+
+    return found
+
+
+def textual_passes(parameters: list[Parameter], calls: list[list[str]]) -> dict[str, int]:
+    """For each parameter, the calls in `calls` that name it or have an unnamed argument at its position."""
+    passes: dict[str, int] = defaultdict(int)
+
+    for arguments in calls:
+        named = {m.group(1) for a in arguments if (m := NAMED_ARGUMENT.match(a))}
+        positional = sum(1 for a in arguments if not NAMED_ARGUMENT.match(a))
+
+        for position, parameter in enumerate(parameters):
+            if parameter.name in named or positional > position:
+                passes[parameter.name] += 1
+
+    return passes
 
 
 def header_parameters(source: str, line: int) -> list[Parameter] | None:
@@ -123,7 +266,7 @@ def parse_parameters(text: str) -> list[Parameter]:
     return parameters
 
 
-def collect(references: Path, stdlib: Path) -> list[dict]:
+def collect(references: Path, stdlib: Path, corpus: Path | None = None) -> list[dict]:
     calls: dict[tuple, int] = defaultdict(int)
     passes: dict[tuple, dict[str, int]] = defaultdict(lambda: defaultdict(int))
 
@@ -142,6 +285,7 @@ def collect(references: Path, stdlib: Path) -> list[dict]:
 
     sources: dict[str, str | None] = {}
     table = []
+    scanned = scan_corpus(corpus, {key[1] for key in calls}) if corpus else {}
 
     for key in sorted(calls):
         module, name, declared_file, declared_line = key
@@ -156,6 +300,8 @@ def collect(references: Path, stdlib: Path) -> list[dict]:
         if parameters is None:
             continue
 
+        text_passes = textual_passes(parameters, scanned.get(name, []))
+
         table.append(
             {
                 "module": module,
@@ -164,7 +310,7 @@ def collect(references: Path, stdlib: Path) -> list[dict]:
                 "declared_line": declared_line,
                 "calls": calls[key],
                 "parameters": [
-                    {"name": p.name, "default": p.has_default, "passed": passes[key].get(p.name, 0)}
+                    {"name": p.name, "default": p.has_default, "passed": passes[key].get(p.name, 0), "scanned": text_passes.get(p.name, 0)}
                     for p in parameters
                 ],
             }
@@ -174,16 +320,17 @@ def collect(references: Path, stdlib: Path) -> list[dict]:
 
 
 def unused(entry: dict) -> list[str]:
-    return [p["name"] for p in entry["parameters"] if p["default"] and p["passed"] == 0]
+    return [p["name"] for p in entry["parameters"] if p["default"] and p["passed"] == 0 and p.get("scanned", 0) == 0]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--references", type=Path, required=True)
     parser.add_argument("--stdlib", type=Path, default=Path("stdlib"))
+    parser.add_argument("--corpus", type=Path)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args(argv)
-    table = collect(args.references, args.stdlib)
+    table = collect(args.references, args.stdlib, args.corpus)
 
     if args.out:
         args.out.write_text("".join(json.dumps(entry) + "\n" for entry in table))
