@@ -118,11 +118,11 @@ bound :: (a: Rect, b: Rect) -> Rect {
 // With `snap_coordinates` each corner is first rounded to a whole pixel. The corners start at the (x, y) corner and run in the
 // order that matches the y axis direction: counter-clockwise in GetRect, clockwise with `LEFT_HANDED`.
 // Sources: [@jblow-stream-2021-08-26-juicing-2, 2:05:25], [@arjenwitteveen/jai-midi, examples/keys.jai:300], [@valignatev/hitboxer, ui.jai:210]
-get_quad :: (using r: Rect, snap_coordinates := false) -> (p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2) {
-    x0 := x;
-    y0 := y;
-    x1 := x + w;
-    y1 := y + h;
+get_quad :: (r: Rect, snap_coordinates := false) -> (p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2) {
+    x0 := r.x;
+    y0 := r.y;
+    x1 := r.x + r.w;
+    y1 := r.y + r.h;
 
     if snap_coordinates {
         x0 = pixel(x0);
@@ -146,7 +146,7 @@ is_visible_in_scissor :: (x: float, y: float) -> bool {
 //
 // A rect that only touches the scissor's edge counts as outside.
 // Sources: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 0:26:02]
-is_visible_in_scissor :: (using rect: Rect) -> bool {
+is_visible_in_scissor :: (rect: Rect) -> bool {
     if !has_scissor return true;
     r := intersect(rect, current_scissor);
     return r.w > 0 && r.h > 0;

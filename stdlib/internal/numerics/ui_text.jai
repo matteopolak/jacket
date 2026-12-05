@@ -246,9 +246,9 @@ clamp_insert_point :: (state: *Text_Input_State) {
 //
 // Sanitizes `_s` as [set_text] does, and records it as the text that [text_input] restores on Escape.
 // Sources: [@katajisto/trueno, src/editor/picker.jai:30], [@danieltan1517/chess-jai, ui.jai:1205]
-set_input :: (using state: *Text_Input_State, _s: string) {
+set_input :: (state: *Text_Input_State, _s: string) {
     set_text(state, _s);
-    insert_point = text.count;
+    state.insert_point = state.text.count;
 }
 
 // Replaces the text of `state` with a sanitized copy of `s`.
@@ -278,10 +278,10 @@ set_text :: (state: *Text_Input_State, s: string, replace_pre_modification_text 
 //
 // Raises no [Text_Result_Action] and leaves the history alone.
 // Sources: [@jblow-stream-2022-03-14-ui-situation, 0:25:25], [@farzher/clipman, src/main.jai:270]
-clear_text :: (using state: *Text_Input_State) {
-    text = .{ 0, input_buffer.data };
-    insert_point = 0;
-    deselect(*selection);
+clear_text :: (state: *Text_Input_State) {
+    state.text = .{ 0, state.input_buffer.data };
+    state.insert_point = 0;
+    deselect(*state.selection);
 }
 
 // Inserts `s` at the end of the text of `state` with [insert_text], clearing any selection first so that nothing is
@@ -289,9 +289,9 @@ clear_text :: (using state: *Text_Input_State) {
 //
 // Logs an error and asserts when the text would exceed `Text_Input_State.MAX_BUFFER_SIZE` bytes.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:18:22], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 1:43:31], [@jblow-stream-2022-03-13-ui-situation, 3:36:00]
-append_text :: (using state: *Text_Input_State, s: string) {
-    deselect(*selection);
-    insert_point = text.count;
+append_text :: (state: *Text_Input_State, s: string) {
+    deselect(*state.selection);
+    state.insert_point = state.text.count;
     inserted := insert_text(state, s);
     if !inserted {
         context.logger("text input capacity exceeded\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
@@ -306,28 +306,28 @@ append_text :: (using state: *Text_Input_State, s: string) {
 // On success the cursor moves after the inserted text, the selection is cleared and `.TEXT_MODIFIED` is
 // raised.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:15:33], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:51:35], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 1:43:31]
-insert_text :: (using state: *Text_Input_State, s: string) -> bool {
+insert_text :: (state: *Text_Input_State, s: string) -> bool {
     cleaned := sanitize(s);
 
     defer free(cleaned);
     lo, hi := selection_range(state);
-    if text.count - (hi - lo) + cleaned.count > MAX_BUFFER_SIZE return false;
+    if state.text.count - (hi - lo) + cleaned.count > state.MAX_BUFFER_SIZE return false;
 
-    old_count := text.count;
+    old_count := state.text.count;
     tail := old_count - hi;
     // Moving backward handles overlapping source and destination ranges.
     i := tail;
 
     while i > 0 {
         i -= 1;
-        input_buffer[lo + cleaned.count + i] = input_buffer[hi + i];
+        state.input_buffer[lo + cleaned.count + i] = state.input_buffer[hi + i];
     }
 
-    memcpy(input_buffer.data + lo, cleaned.data, cleaned.count);
-    text = .{ old_count - (hi - lo) + cleaned.count, input_buffer.data };
-    insert_point = lo + cleaned.count;
-    deselect(*selection);
-    pending_result_actions |= .TEXT_MODIFIED;
+    memcpy(state.input_buffer.data + lo, cleaned.data, cleaned.count);
+    state.text = .{ old_count - (hi - lo) + cleaned.count, state.input_buffer.data };
+    state.insert_point = lo + cleaned.count;
+    deselect(*state.selection);
+    state.pending_result_actions |= .TEXT_MODIFIED;
 
     return true;
 }
@@ -336,29 +336,29 @@ insert_text :: (using state: *Text_Input_State, s: string) -> bool {
 //
 // The string points into the state's buffer and is valid until the text next changes; copy it to keep it.
 // Sources: [@danieltan1517/chess-jai, ui.jai:1198], [@danieltan1517/orange-xiangqi, ui.jai:921], [@rluba/smash, smash.jai:353]
-get_result :: (using state: *Text_Input_State) -> string {
-    return text;
+get_result :: (state: *Text_Input_State) -> string {
+    return state.text;
 }
 
 // Empties `state`, discards its pending result actions and deactivates it.
 // Sources: [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 0:13:25], [@jblow-stream-2022-03-14-ui-situation, 0:24:14], [@jblow-stream-2022-03-13-ui-situation, 0:19:49]
-reset :: (using state: *Text_Input_State) {
+reset :: (state: *Text_Input_State) {
     clear_text(state);
-    pending_result_actions = 0;
-    active = false;
-    active_widget_remove(*widget);
+    state.pending_result_actions = 0;
+    state.active = false;
+    active_widget_remove(*state.widget);
 }
 
 // Makes `state` the active input, deactivating other active widgets.
 //
 // Saves a copy of the current text as the text Escape restores and the history falls back to.
 // Sources: [@jblow-stream-2022-03-14-ui-situation, 2:11:28], [@katajisto/trueno, src/editor/console.jai:198], [@farzher/clipman, src/main.jai:135]
-activate :: (using state: *Text_Input_State) {
-    active_widget_deactivate_all(*widget);
-    active = true;
-    free(last_saved_input);
-    last_saved_input = copy_string(text);
-    active_widget_add(*widget);
+activate :: (state: *Text_Input_State) {
+    active_widget_deactivate_all(*state.widget);
+    state.active = true;
+    free(state.last_saved_input);
+    state.last_saved_input = copy_string(state.text);
+    active_widget_add(*state.widget);
 }
 
 // Starts a selection at the cursor if there is none.
@@ -366,46 +366,46 @@ activate :: (using state: *Text_Input_State) {
 // The new selection is empty, with both ends at the cursor's byte offset. Does nothing when a selection is
 // already active.
 // Sources: [@nick-celestin-zizic/rodoslov, main.jai:736]
-start_selecting :: (using state: *Text_Input_State) {
-    if selection.active return;
+start_selecting :: (state: *Text_Input_State) {
+    if state.selection.active return;
 
-    selection.active = true;
-    selection.start_line = 0;
-    selection.end_line = 0;
-    selection.start_character = insert_point;
-    selection.end_character = insert_point;
+    state.selection.active = true;
+    state.selection.start_line = 0;
+    state.selection.end_line = 0;
+    state.selection.start_character = state.insert_point;
+    state.selection.end_character = state.insert_point;
 }
 
 // Marks `selection` as not active and resets its lines to -1; the character offsets are left as they were.
 // Sources: [@jblow-stream-2022-03-14-ui-situation, 0:24:32], [@jblow-stream-2022-03-13-ui-situation, 1:13:09], [@jblow-stream-2021-08-04-harvey-dent-can-we-trust-him, 0:54:48]
-deselect :: (using selection: *Selection) {
-    active = false;
-    start_line = -1;
-    end_line = -1;
+deselect :: (selection: *Selection) {
+    selection.active = false;
+    selection.start_line = -1;
+    selection.end_line = -1;
 }
 
 // Sets `selection.active` to whether its start and end differ, in line or in character offset.
 // Sources: [@jblow-stream-2023-01-31-compilermans, 2:42:12], [@jblow-stream-2023-01-31-compilermans, 2:42:12], [@jblow-stream-2023-01-31-double-tap-ez-clap, 0:03:48]
-selection_was_modified :: (using selection: *Selection) {
-    active = start_character != end_character || start_line != end_line;
+selection_was_modified :: (selection: *Selection) {
+    selection.active = selection.start_character != selection.end_character || selection.start_line != selection.end_line;
 }
 
 // Selects the whole text of `state` and puts the cursor at the end.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2023-01-31-compilermans, 2:42:36], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
-select_all :: (using state: *Text_Input_State) {
-    selection = .{ 0, 0, 0, text.count, true };
-    insert_point = text.count;
+select_all :: (state: *Text_Input_State) {
+    state.selection = .{ 0, 0, 0, state.text.count, true };
+    state.insert_point = state.text.count;
 }
 
 // Writes the selected bytes to the clipboard, and removes them from the text when `cut` is true.
 //
 // Does nothing when nothing is selected.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2023-01-31-compilermans, 2:42:40], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
-copy_selection_to_clipboard :: (using state: *Text_Input_State, cut := false) {
+copy_selection_to_clipboard :: (state: *Text_Input_State, cut := false) {
     lo, hi := selection_range(state);
     if lo == hi return;
 
-    clipboard_write(string.{ hi - lo, text.data + lo });
+    clipboard_write(string.{ hi - lo, state.text.data + lo });
 
     if cut erase_selection(state);
 }
@@ -414,7 +414,7 @@ copy_selection_to_clipboard :: (using state: *Text_Input_State, cut := false) {
 //
 // Reports a native failure and leaves the text unchanged when the result would not fit.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2023-01-31-compilermans, 2:42:46], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
-insert_clipboard_at_cursor :: (using state: *Text_Input_State) {
+insert_clipboard_at_cursor :: (state: *Text_Input_State) {
     clipboard := clipboard_read();
 
     defer free(clipboard);
@@ -426,8 +426,8 @@ insert_clipboard_at_cursor :: (using state: *Text_Input_State) {
 // With `want_selection` the selection is extended from where the cursor was; without it the selection is
 // cleared. The same holds for the other `move_cursor_` procedures.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:17:17], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:54:22], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 1:49:21]
-move_cursor_left :: (using state: *Text_Input_State, want_selection := false) {
-    move_cursor(state, seek_left_one_utf8_character(text, insert_point), want_selection);
+move_cursor_left :: (state: *Text_Input_State, want_selection := false) {
+    move_cursor(state, seek_left_one_utf8_character(state.text, state.insert_point), want_selection);
 }
 
 // Moves the cursor one character right, to the next character boundary.
@@ -442,16 +442,16 @@ move_cursor_right :: (state: *Text_Input_State, want_selection := false) {
 //
 // See [move_cursor_left] for `want_selection`.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:24], [@jblow-stream-2023-01-31-double-tap-ez-clap, 0:17:49], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:52:05]
-move_cursor_left_by_word :: (using state: *Text_Input_State, want_selection := false) {
-    move_cursor(state, seek_left_one_word(text, insert_point), want_selection);
+move_cursor_left_by_word :: (state: *Text_Input_State, want_selection := false) {
+    move_cursor(state, seek_left_one_word(state.text, state.insert_point), want_selection);
 }
 
 // Moves the cursor to the start of the next word, or to the end of the text after the last word.
 //
 // See [move_cursor_left] for `want_selection`.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2023-01-31-double-tap-ez-clap, 0:17:49], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:54:58]
-move_cursor_right_by_word :: (using state: *Text_Input_State, want_selection := false) {
-    move_cursor(state, seek_right_one_word(text, insert_point), want_selection);
+move_cursor_right_by_word :: (state: *Text_Input_State, want_selection := false) {
+    move_cursor(state, seek_right_one_word(state.text, state.insert_point), want_selection);
 }
 
 // Moves the cursor to the start of the text.
@@ -473,38 +473,38 @@ move_cursor_to_end :: (state: *Text_Input_State, want_selection := false) {
 // Sets the text of `state` to the history entry at `command_history_index`, or to the text saved by
 // [activate] when the index is outside the history.
 // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:38:06], [@jblow-stream-2025-03-19-macrodata-refinement, 1:19:39], [@jblow-stream-2023-01-31-double-tap-ez-clap, 0:25:40]
-refresh_input_from_history :: (using state: *Text_Input_State) {
-    if command_history_index >= 0 && command_history_index < command_history.count set_input(state, command_history[command_history_index]);
-    else set_input(state, last_saved_input);
+refresh_input_from_history :: (state: *Text_Input_State) {
+    if state.command_history_index >= 0 && state.command_history_index < state.command_history.count set_input(state, state.command_history[state.command_history_index]);
+    else set_input(state, state.last_saved_input);
 }
 
 // Shows the previous history entry, stopping at the oldest.
 //
 // Does nothing when the history is empty.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:51:35], [@jblow-stream-2022-03-14-ui-situation, 2:38:08]
-navigate_history_backward :: (using state: *Text_Input_State) {
-    if command_history.count == 0 return;
-    command_history_index = max(0, command_history_index - 1);
+navigate_history_backward :: (state: *Text_Input_State) {
+    if state.command_history.count == 0 return;
+    state.command_history_index = max(0, state.command_history_index - 1);
     refresh_input_from_history(state);
 }
 
 // Shows the next history entry; past the newest it restores the text saved by [activate].
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:12:16], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:51:35], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
-navigate_history_forward :: (using state: *Text_Input_State) {
-    command_history_index = min(command_history.count, command_history_index + 1);
+navigate_history_forward :: (state: *Text_Input_State) {
+    state.command_history_index = min(state.command_history.count, state.command_history_index + 1);
     refresh_input_from_history(state);
 }
 
 #if LEFT_HANDED {
     // Deletes the selection, or the character before the cursor, or the word before it when `by_word` is true.
     // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:19:22]
-    backspace_from_cursor :: (using state: *Text_Input_State, by_word := false) {
+    backspace_from_cursor :: (state: *Text_Input_State, by_word := false) {
         delete_left(state, by_word);
     }
 } else {
     // Deletes the selection, or the character before the cursor.
     // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:19:22]
-    backspace_from_cursor :: (using state: *Text_Input_State) {
+    backspace_from_cursor :: (state: *Text_Input_State) {
         delete_left(state, false);
     }
 }
@@ -514,26 +514,26 @@ navigate_history_forward :: (using state: *Text_Input_State) {
 // Finishing raises `.ENTERED`, appends a copy of the text to the history, points the history index past its
 // end and deactivates the input.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:13:07], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:51:35], [@jblow-stream-2022-03-13-ui-situation, 0:23:12]
-press_enter :: (using state: *Text_Input_State, shift_pressed := false) {
+press_enter :: (state: *Text_Input_State, shift_pressed := false) {
     if shift_pressed {
         insert_user_text(state, "\n");
         return;
     }
 
-    pending_result_actions |= .ENTERED;
-    array_add(*command_history, copy_string(text));
-    command_history_index = command_history.count;
-    active = false;
-    active_widget_remove(*widget);
+    state.pending_result_actions |= .ENTERED;
+    array_add(*state.command_history, copy_string(state.text));
+    state.command_history_index = state.command_history.count;
+    state.active = false;
+    active_widget_remove(*state.widget);
 }
 
 // Handles the Escape key: restores the text saved by [activate], raises `.ESCAPED` and deactivates the input.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:13:07], [@jblow-stream-2025-03-19-macrodata-refinement, 1:13:07]
-press_escape :: (using state: *Text_Input_State) {
-    pending_result_actions |= .ESCAPED;
-    set_text(state, last_saved_input, false);
-    active = false;
-    active_widget_remove(*widget);
+press_escape :: (state: *Text_Input_State) {
+    state.pending_result_actions |= .ESCAPED;
+    set_text(state, state.last_saved_input, false);
+    state.active = false;
+    active_widget_remove(*state.widget);
 }
 
 // Handles the Tab key by cycling through the completions of the state's `auto_complete`.
@@ -543,33 +543,33 @@ press_escape :: (using state: *Text_Input_State) {
 // a Tab continues the cycle; any other change of the text starts a new one. Leaves the text alone when there is no
 // completion procedure or no match.
 // Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 1:50:01], [@jblow-stream-2022-03-13-ui-situation, 1:08:16], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 0:05:36]
-press_tab :: (using state: *Text_Input_State, shift_pressed := false) {
-    tab_pressed = true;
-    if auto_complete.proc == null return;
+press_tab :: (state: *Text_Input_State, shift_pressed := false) {
+    state.tab_pressed = true;
+    if state.auto_complete.proc == null return;
 
-    if completion_text.count == 0 || text != completion_text {
-        free(completion_prefix);
-        completion_prefix = copy_string(text);
-        match_selection = -1;
+    if state.completion_text.count == 0 || state.text != state.completion_text {
+        free(state.completion_prefix);
+        state.completion_prefix = copy_string(state.text);
+        state.match_selection = -1;
     }
 
-    matches, longest := auto_complete.proc(completion_prefix, auto_complete.data);
+    matches, longest := state.auto_complete.proc(state.completion_prefix, state.auto_complete.data);
 
-    match_array = matches;
-    match_length = matches.count;
-    longest_match = longest;
+    state.match_array = matches;
+    state.match_length = matches.count;
+    state.longest_match = longest;
     if matches.count == 0 return;
 
     if shift_pressed {
-        if match_selection < 0 match_selection = 0;
-        match_selection = (match_selection + matches.count - 1) % matches.count;
-    } else match_selection = (match_selection + 1) % matches.count;
+        if state.match_selection < 0 state.match_selection = 0;
+        state.match_selection = (state.match_selection + matches.count - 1) % matches.count;
+    } else state.match_selection = (state.match_selection + 1) % matches.count;
 
-    set_input(state, matches[match_selection]);
-    free(completion_text);
-    completion_text = copy_string(text);
-    completion_change_time = current_time;
-    pending_result_actions |= .TEXT_MODIFIED;
+    set_input(state, matches[state.match_selection]);
+    free(state.completion_text);
+    state.completion_text = copy_string(state.text);
+    state.completion_change_time = current_time;
+    state.pending_result_actions |= .TEXT_MODIFIED;
 }
 
 // Deactivates the [Text_Input_State] that `widget` belongs to; stored as its `deactivate_proc`.
@@ -691,11 +691,11 @@ draw_text_input_background :: (r: Rect, theme: *Text_Input_Theme, state: *Text_I
 //
 // Does not read events or change the text. A null `theme` selects the default theme.
 // Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 2:17:41], [@valignatev/hitboxer, ui.jai:419], [@clorl/graph.jai, main.jai:30]
-draw :: (using state: *Text_Input_State, r: Rect, theme: *Text_Input_Theme = null, identifier: s64 = 0, loc := #caller_location) {
+draw :: (state: *Text_Input_State, r: Rect, theme: *Text_Input_Theme = null, identifier: s64 = 0, loc := #caller_location) {
     if theme == null theme = *default_overall_theme.text_input_theme;
-    rect = r;
-    draw_text_input_background(r, theme, state, active, (pending_result_actions & .TEXT_MODIFIED) != 0);
-    if text.count > 0 label(r, text, *theme.label_theme);
+    state.rect = r;
+    draw_text_input_background(r, theme, state, state.active, (state.pending_result_actions & .TEXT_MODIFIED) != 0);
+    if state.text.count > 0 label(r, state.text, *theme.label_theme);
 }
 
 #scope_module
