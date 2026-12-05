@@ -120,6 +120,33 @@ class CoverageTests(unittest.TestCase):
                     {"module": "M", "symbol": "g", "documented": True, "docs_file": "m.jai", "docs_line": 6}]
             self.assertEqual(check.uncited_problems(rows, root), ["M.g: no Sources line"])
 
+    def test_a_format_sources_line_sources_the_data_declarations_of_its_module(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "stdlib/M").mkdir(parents=True)
+            (root / "stdlib/M/module.jai").write_text("// Tables.\n// Format sources: [@spec-x-y], [@spec-x-z]\n\n#load \"a.jai\";\n")
+            (root / "m.jai").write_text("MAGIC :: 1;\nf :: () {}\n")
+            rows = [{"module": "M", "symbol": "MAGIC", "kind": "constant", "documented": False, "docs_file": "m.jai", "docs_line": 1},
+                    {"module": "M", "symbol": "f", "kind": "procedure", "documented": False, "docs_file": "m.jai", "docs_line": 2},
+                    {"module": "N", "symbol": "MAGIC", "kind": "constant", "documented": False, "docs_file": "m.jai", "docs_line": 1}]
+            self.assertEqual(check.format_sources("M", root), ["spec-x-y", "spec-x-z"])
+            self.assertEqual(check.uncited_problems(rows, root), ["M.f: no Sources line", "N.MAGIC: no Sources line"])
+
+    def test_a_format_sources_line_is_only_read_in_the_top_comment_block(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "stdlib/M").mkdir(parents=True)
+            (root / "stdlib/M/module.jai").write_text("// Tables.\n\n// Format sources: [@spec-x-y]\n")
+            self.assertEqual(check.format_sources("M", root), [])
+
+    def test_a_format_sources_key_needs_a_heading_but_no_location(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            path = root / "stdlib/M/module.jai"
+            files = {path: "// Format sources: [@spec-x-y], [@spec-gone]\n"}
+            problems = check.unknown_keys(files, {"spec-x-y"}, root)
+            self.assertEqual(problems, [f"{Path('stdlib/M/module.jai')}:1: `spec-gone` has no heading in docs/sources"])
+
 
 if __name__ == "__main__":
     unittest.main()

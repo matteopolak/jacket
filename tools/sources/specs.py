@@ -17,6 +17,10 @@ an identifier, outside comments, becomes a citation: the key, the name as the lo
 `spec`, no date. A declaration the header does not name is not cited. Nothing here is read from `jaic` or from
 other Jai code; the header text is the whole input, and the rows only record that it was found.
 
+A document that is not a header on a machine (a format specification, a web page of an API) has an entry with the
+title, publisher and url only. A module's `// Format sources:` line cites it (docs/sources/README.md); no row of
+`specs.jsonl` comes from it.
+
 `--check` writes nothing and exits 1 when `specs.jsonl` or `specs.md` would change. The headers are not in the
 repository: `--sdk` is the macOS SDK folder (`xcrun --show-sdk-path`).
 """
@@ -47,10 +51,10 @@ def identifiers(text: str) -> set[str]:
 def citations(config: dict, rows: list[dict], read) -> list[cs.Cite]:
     """The citations of `rows` (public declarations) found in the headers `read(entry)` returns the text of."""
     found: list[cs.Cite] = []
-    names = {key: identifiers(read(entry)) for key, entry in config.items()}
+    names = {key: identifiers(read(entry)) for key, entry in config.items() if "file" in entry}
     for row in rows:
         for key, entry in config.items():
-            if row["module"] in entry["modules"] and row["symbol"] in names[key]:
+            if key in names and row["module"] in entry["modules"] and row["symbol"] in names[key]:
                 found.append(cs.Cite(f"{row['module']}.{row['symbol']}", key, row["symbol"], "spec", ""))
                 break
     return found

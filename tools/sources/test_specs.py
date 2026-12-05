@@ -30,6 +30,12 @@ class SpecTests(unittest.TestCase):
         found = specs.citations(CONFIG, rows, lambda entry: HEADER)
         self.assertEqual(found, [cs.Cite("executable_formats.MH_MAGIC", "spec-test-loader-h", "MH_MAGIC", "spec", "")])
 
+    def test_a_document_without_a_file_gives_no_rows_but_has_a_heading(self):
+        config = {**CONFIG, "spec-test-format": {"title": "Format", "publisher": "Test", "url": "https://example.test/f"}}
+        rows = [{"module": "executable_formats", "symbol": "MH_MAGIC"}]
+        self.assertEqual(len(specs.citations(config, rows, lambda entry: HEADER)), 1)
+        self.assertIn("## spec-test-format", specs.render_md(config))
+
     def test_spec_keys_and_locators(self):
         self.assertEqual(keys.kind_of("spec-macos-sdk-mach-o-loader-h"), "spec")
         self.assertIsNone(media.locator_problem("spec-macos-sdk-mach-o-loader-h", "MH_MAGIC"))

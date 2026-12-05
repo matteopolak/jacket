@@ -11,8 +11,10 @@ Usage: tools/ci/check_stdlib_sources.py [--require-sources]
   is not public, a key with no heading or a location that does not fit the key. Run the generator to fix the files.
 - Reports how many public hand-written names (an overloaded name is one) have no `Sources:` line at the end of any of
   their doc comments. With `--require-sources` it lists each such name as `Module.symbol` and fails. A name nobody
-  cites is made private, or moved under `stdlib/internal`, or deleted. `stdlib/Extensions` and generated bindings are
-  not checked.
+  cites is moved under `stdlib/internal` or deleted. `stdlib/Extensions` and generated bindings are not checked.
+- A module whose names come from a published header or format document says so once, in the comment block at the top
+  of its `module.jai`: `// Format sources: [@spec-key], [@spec-key]`. Its constants, structs, enums and aliases then
+  count as sourced; its procedures and variables still need their own `Sources:` line.
 
 The binary is `$JAIC`, else the built `jaic`, as for `check_stdlib_docs.py`.
 """
@@ -36,6 +38,9 @@ CATALOGUE = ROOT / "docs/sources"
 REFERENCE = ROOT / "docs/language/reference"
 CITATION = re.compile(r"\[@([^\s,\]]+)(?:,\s*([^\]]*?))?\s*\]")
 HEADING = re.compile(r"^## (\S+)\s*$", re.M)
+FORMAT_SOURCES = re.compile(r"^//\s*Format sources:\s*(.*)$")
+# What a `Format sources:` line covers: declarations that a header or format document defines.
+FORMAT_KINDS = {"constant", "struct", "enum", "alias", "type"}
 
 
 def known_keys(catalogue: Path = CATALOGUE) -> set[str]:
@@ -47,13 +52,14 @@ def unknown_keys(files: dict[Path, str], known: set[str], root: Path = ROOT) -> 
     problems = []
     for path, text in sorted(files.items()):
         for number, line in enumerate(text.splitlines(), 1):
-            if "Sources:" not in line or not line.lstrip().startswith("//"):
+            if ("Sources:" not in line and "Format sources:" not in line) or not line.lstrip().startswith("//"):
                 continue
+            module_line = "Format sources:" in line
             for key, locator in CITATION.findall(line):
                 where = f"{path.relative_to(root)}:{number}"
                 if key not in known:
                     problems.append(f"{where}: `{key}` has no heading in docs/sources")
-                elif (why := locator_problem(key, locator)):
+                elif not module_line and (why := locator_problem(key, locator)):
                     problems.append(f"{where}: `[@{key}, {locator}]`: {why}")
     return problems
 
@@ -91,11 +97,32 @@ def without_sources(rows: list[dict], root: Path = ROOT) -> list[dict]:
     return missing
 
 
+def format_sources(module: str, root: Path = ROOT) -> list[str]:
+    """The keys of the `// Format sources:` line in the comment block at the top of the module's `module.jai`."""
+    try:
+        lines = (root / "stdlib" / module / "module.jai").read_text(errors="replace").splitlines()
+    except OSError:
+        return []
+    keys: list[str] = []
+    for line in lines:
+        if not line.startswith("//"):
+            break
+        if (found := FORMAT_SOURCES.match(line)):
+            keys += [key for key, _ in CITATION.findall(found.group(1))]
+    return keys
+
+
 def names_without_sources(rows: list[dict], root: Path = ROOT) -> tuple[set[tuple[str, str]], int]:
     """The public names (`(module, symbol)`) none of whose declarations has a `Sources:` line, and how many names
-    there are. An overloaded name is one name."""
+    there are. An overloaded name is one name. A constant, struct, enum or alias of a module with a `Format sources:`
+    line is sourced by it."""
+    formats: dict[str, bool] = {}
     per_name = Counter((r["module"], r["symbol"]) for r in rows)
-    lacking = Counter((r["module"], r["symbol"]) for r in without_sources(rows, root))
+    lacking = Counter()
+    for r in without_sources(rows, root):
+        if r.get("kind") in FORMAT_KINDS and formats.setdefault(r["module"], bool(format_sources(r["module"], root))):
+            continue
+        lacking[(r["module"], r["symbol"])] += 1
     return {name for name, count in lacking.items() if count == per_name[name]}, len(per_name)
 
 
