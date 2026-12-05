@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the `Sources:` lines of the standard library's doc comments (docs/sources/README.md).
 
-Usage: tools/ci/check_stdlib_sources.py [--require-sources]
+Usage: tools/ci/check_stdlib_sources.py
 
 - Fails when a `[@key, ...]` in a `// Sources:` comment line names a key with no `## key` heading in
   `docs/sources/*.md`.
@@ -9,9 +9,8 @@ Usage: tools/ci/check_stdlib_sources.py [--require-sources]
 - Fails when the `Sources:` lines of `stdlib/` differ from what `tools/sources/generate_sources.py` writes from the
   manifests in `docs/sources/citations/`, or when a manifest has a row that is not sorted, names a declaration that
   is not public, a key with no heading or a location that does not fit the key. Run the generator to fix the files.
-- Reports how many public hand-written names (an overloaded name is one) have no `Sources:` line at the end of any of
-  their doc comments. With `--require-sources` it lists each such name as `Module.symbol` and fails. A name nobody
-  cites is moved under `stdlib/internal` or deleted. `stdlib/Extensions` and generated bindings are not checked.
+- Fails when a public hand-written name (an overloaded name is one) has no `Sources:` line at the end of any of its
+  doc comments, listing each as `Module.symbol`. A name nobody cites is moved under `stdlib/internal` or deleted. `stdlib/Extensions` and generated bindings are not checked.
 - A module whose names come from a published header or format document says so once, in the comment block at the top
   of its `module.jai`: `// Format sources: [@spec-key], [@spec-key]`. Its constants, structs, enums and aliases then
   count as sourced; its procedures and variables still need their own `Sources:` line.
@@ -155,21 +154,18 @@ def stale_problems(rows: list[dict], cites: list[manifests.Cite], root: Path = R
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--require-sources", action="store_true", help="fail when a public name has no Sources line")
-    args = parser.parse_args()
+    parser.parse_args()
     problems = unknown_keys(stdlib_files(), known_keys()) + reference_problems(REFERENCE, known_keys())
     rows = declarations.public_declarations()
     problems += manifest_problems(rows) + stale_problems(rows, manifests.load())
     for problem in problems:
         print(problem, file=sys.stderr)
     uncited = uncited_problems(rows)
-    if args.require_sources:
-        for problem in uncited:
-            print(problem, file=sys.stderr)
+    for problem in uncited:
+        print(problem, file=sys.stderr)
     _, names = names_without_sources(rows)
-    print(f"{len(uncited)} of {names} public hand-written stdlib names have no Sources line"
-          + ("" if args.require_sources else " (not enforced; pass --require-sources)"), file=sys.stderr)
-    return 1 if problems or (args.require_sources and uncited) else 0
+    print(f"{len(uncited)} of {names} public hand-written stdlib names have no Sources line", file=sys.stderr)
+    return 1 if problems or uncited else 0
 
 
 if __name__ == "__main__":
