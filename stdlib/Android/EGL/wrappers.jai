@@ -1,18 +1,12 @@
-// The display, context, surface and configuration of an OpenGL ES context on a window.
-EGL_Info :: struct {
-    display: EGLDisplay;
-    context_: EGLContext;
-    surface: EGLSurface;
-    config: EGLConfig;
-}
+#import "internal/android-egl/window-handles";
 
 // Choose a real ES2 window configuration; report the actual native sample count.
 // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:06:32], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:10:53], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:17:12]
-egl_create_context :: (window: *ANativeWindow, wanted_msaa: s32 = 0) -> EGL_Info, chosen_msaa: s32 {
-    info: EGL_Info;
+egl_create_context :: (window: *ANativeWindow, wanted_msaa: s32 = 0) -> Egl_Window_Handles, chosen_msaa: s32 {
+    info: Egl_Window_Handles;
     if !window || wanted_msaa < 0 return info, 0;
 
-    info.display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    info.display = eglGetDisplay(null);
     if info.display == EGL_NO_DISPLAY return info, 0;
 
     major, minor: EGLint;
@@ -45,76 +39,28 @@ egl_create_context :: (window: *ANativeWindow, wanted_msaa: s32 = 0) -> EGL_Info
     info.context_ = eglCreateContext(info.display, info.config, EGL_NO_CONTEXT, options.data);
     if info.context_ == EGL_NO_CONTEXT return info, 0;
 
-    if !egl_create_surface(*info, window) {
-        // Preserve any failed-cleanup handles in the returned record. Display
-        // initialization is shared by EGL clients; do not terminate another
-        // caller's display behind its back on a constructor failure.
+    visual: EGLint;
+    current := false;
+
+    if eglGetConfigAttrib(info.display, info.config, EGL_NATIVE_VISUAL_ID, *visual) != EGL_FALSE && binding_window_geometry(window, 0, 0, visual) == 0 {
+        surface := eglCreateWindowSurface(info.display, info.config, window, null);
+
+        if surface != EGL_NO_SURFACE {
+            current = eglMakeCurrent(info.display, surface, surface, info.context_) != EGL_FALSE;
+
+            // A surface that cannot be destroyed stays in the result so the caller can retry.
+            if current || eglDestroySurface(info.display, surface) == EGL_FALSE info.surface = surface;
+        }
+    }
+
+    if !current {
+        // Display initialization is shared by EGL clients, so only the context is released here.
         if eglDestroyContext(info.display, info.context_) != EGL_FALSE info.context_ = EGL_NO_CONTEXT;
 
         return info, 0;
     }
 
     return info, actual;
-}
-
-// Surface lifetime forwarding. A live display/config/context must already be
-// present; destroy the previous surface before creating a replacement.
-egl_create_surface :: (info: *EGL_Info, window: *ANativeWindow) -> bool {
-    if info.surface != EGL_NO_SURFACE return false;
-
-    visual: EGLint;
-    if eglGetConfigAttrib(info.display, info.config, EGL_NATIVE_VISUAL_ID, *visual) == EGL_FALSE return false;
-    if binding_window_geometry(window, 0, 0, visual) != 0 return false;
-
-    surface := eglCreateWindowSurface(info.display, info.config, window, null);
-    if surface == EGL_NO_SURFACE return false;
-
-    if eglMakeCurrent(info.display, surface, surface, info.context_) == EGL_FALSE {
-        if eglDestroySurface(info.display, surface) == EGL_FALSE {
-            // Retain the failed cleanup handle so the caller can retry.
-            info.surface = surface;
-        }
-
-        return false;
-    }
-
-    info.surface = surface;
-
-    return true;
-}
-
-// Detaches the context from the surface in `info` and destroys the surface.
-//
-// Returns false and leaves `info.surface` set when EGL refuses either step, so the call can be repeated. On
-// success `info.surface` becomes `EGL_NO_SURFACE`.
-egl_destroy_surface :: (info: *EGL_Info) -> bool {
-    if eglMakeCurrent(info.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT) == EGL_FALSE return false;
-    if eglDestroySurface(info.display, info.surface) == EGL_FALSE return false;
-    info.surface = EGL_NO_SURFACE;
-    return true;
-}
-
-// Returns the name of the EGL error code `error`, such as `EGL_BAD_ALLOC`, and a one-sentence description.
-//
-// An unrecognized code gives `EGL_UNKNOWN_ERROR`.
-egl_error_to_string :: (error: EGLint) -> error: string, description: string {
-    if error == EGL_SUCCESS return "EGL_SUCCESS", "The operation succeeded.";
-    if error == EGL_NOT_INITIALIZED return "EGL_NOT_INITIALIZED", "The display connection could not be initialized.";
-    if error == EGL_BAD_ACCESS return "EGL_BAD_ACCESS", "The requested resource cannot be accessed.";
-    if error == EGL_BAD_ALLOC return "EGL_BAD_ALLOC", "Resources could not be allocated.";
-    if error == EGL_BAD_ATTRIBUTE return "EGL_BAD_ATTRIBUTE", "An attribute or attribute value is invalid.";
-    if error == EGL_BAD_CONFIG return "EGL_BAD_CONFIG", "The configuration is invalid.";
-    if error == EGL_BAD_CONTEXT return "EGL_BAD_CONTEXT", "The context is invalid.";
-    if error == EGL_BAD_CURRENT_SURFACE return "EGL_BAD_CURRENT_SURFACE", "The current surface is invalid.";
-    if error == EGL_BAD_DISPLAY return "EGL_BAD_DISPLAY", "The display connection is invalid.";
-    if error == EGL_BAD_MATCH return "EGL_BAD_MATCH", "The supplied resources or attributes are incompatible.";
-    if error == EGL_BAD_NATIVE_PIXMAP return "EGL_BAD_NATIVE_PIXMAP", "The native pixmap is invalid.";
-    if error == EGL_BAD_NATIVE_WINDOW return "EGL_BAD_NATIVE_WINDOW", "The native window is invalid.";
-    if error == EGL_BAD_PARAMETER return "EGL_BAD_PARAMETER", "A parameter is invalid.";
-    if error == EGL_BAD_SURFACE return "EGL_BAD_SURFACE", "The surface is invalid.";
-    if error == EGL_CONTEXT_LOST return "EGL_CONTEXT_LOST", "The graphics context was lost.";
-
-    return "EGL_UNKNOWN_ERROR", "The native EGL implementation returned an unknown error.";
 }
 
 #scope_file

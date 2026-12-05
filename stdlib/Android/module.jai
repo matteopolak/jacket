@@ -24,4 +24,3 @@
 
 #load "declarations.jai";
 #load "glue.jai";
-#load "wrappers.jai";

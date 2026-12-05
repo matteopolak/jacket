@@ -27,7 +27,8 @@ exercise :: (window: *A.ANativeWindow) {
 
     check(samples == actual);
     check(E.eglSwapBuffers(info.display, info.surface) != E.EGL_FALSE);
-    check(E.egl_destroy_surface(*info));
+    check(E.eglMakeCurrent(info.display, E.EGL_NO_SURFACE, E.EGL_NO_SURFACE, E.EGL_NO_CONTEXT) != E.EGL_FALSE);
+    check(E.eglDestroySurface(info.display, info.surface) != E.EGL_FALSE);
     check(E.eglDestroyContext(info.display, info.context_) != E.EGL_FALSE);
     check(E.eglTerminate(info.display) != E.EGL_FALSE);
 }
