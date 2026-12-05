@@ -22,22 +22,11 @@ operator == :: inline (a: S128, b: S128) -> bool {
     return a.low == b.low && a.high == b.high;
 }
 
-// Returns whether `a` is zero.
-operator ! :: inline (a: S128) -> bool {
-    return a.low == 0 && a.high == 0;
-}
-
 // Returns whether `a` is less than `b`, comparing as signed values.
 // Sources: [@dsvdiniz/habit-tracker, habit-tracker.jai:223]
 operator < :: (a: S128, b: S128) -> bool {
     if a.high != b.high return a.high < b.high;
     return a.low < b.low;
-}
-
-// Returns whether `a` is less than or equal to `b`, comparing as signed values.
-operator <= :: (a: S128, b: S128) -> bool {
-    if a.high != b.high return a.high < b.high;
-    return a.low <= b.low;
 }
 
 // Returns whether `a` is greater than `b`, comparing as signed values.

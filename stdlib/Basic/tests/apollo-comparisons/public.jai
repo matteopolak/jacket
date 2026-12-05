@@ -1,12 +1,12 @@
 B :: #import "Basic";
 
-using,only(.["<", "<=", ">", ">=", "==", "!", "+", "-"]) B;
+using,only(.["<", ">", ">=", "==", "+", "-"]) B;
 
 Address :: #type,isa B.S128;
 
 verify :: (a: $T, b: T, expected: s32) {
     B.assert((a < b) == (expected < 0));
-    B.assert((a <= b) == (expected <= 0));
+    B.assert(!(a > b) == (expected <= 0));
     B.assert((a > b) == (expected > 0));
     B.assert((a >= b) == (expected >= 0));
     B.assert((a == b) == (expected == 0));
@@ -18,7 +18,7 @@ main :: () {
     zero := B.S128.{};
     positive := B.S128.{ 1, 0 };
 
-    B.assert(!zero && !!negative && !!positive);
+    B.assert(zero == B.S128.{} && negative != B.S128.{} && positive != B.S128.{});
     verify(negative, zero, -1);
     verify(zero, positive, -1);
     verify(positive, negative, 1);
@@ -33,7 +33,7 @@ main :: () {
     verify(a, b, 1);
     verify(b, a, -1);
     verify(a, a, 0);
-    B.assert(!B.Apollo_Time.{} && !!a);
+    B.assert(B.Apollo_Time.{} == B.seconds_to_apollo(0) && a != B.Apollo_Time.{});
     verify(B.seconds_to_apollo(-1), B.seconds_to_apollo(0), -1);
     difference := a - b;
 
@@ -57,5 +57,5 @@ main :: () {
     advanced := pointer + 2;
 
     B.assert(advanced == *values[2] && advanced > pointer && pointer < advanced);
-    B.assert(advanced >= pointer && pointer <= advanced && advanced != pointer);
+    B.assert(advanced >= pointer && !(pointer > advanced) && advanced != pointer);
 }
