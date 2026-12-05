@@ -65,8 +65,11 @@ init_treemap_display :: (treemap: *Treemap) -> Treemap_Display {
 // area := rect.size.x * rect.size.y;
 // assert(area > 7499 && area < 7501);
 // ```
+//
+// - border_proc: called for each node to say how much room it keeps free along each edge for its own frame or label;
+//   the children are laid out inside what is left. It fills `border_values` (see `Border_Direction`). Without one every border is zero.
 // Sources: [@nick-celestin-zizic/joogle, codex_view/src/treemap.jai:86]
-recompute_if_dirty :: (display: *Treemap_Display, outer_size: Vector2, border_proc: Border_Proc = null, force := false) {
+recompute_if_dirty :: (display: *Treemap_Display, outer_size: Vector2, border_proc: (corner: Vector2, outer_dimensions: Vector2, node: *Treemap_Node, parent: *Display_Node, border_values: *[4] float) = null, force := false) {
     assert(display != null && display.treemap != null && !display.treemap.dirty, "Treemap display requires clean weights");
     assert(outer_size.x >= 0 && outer_size.y >= 0 && Math.is_finite(outer_size.x) && Math.is_finite(outer_size.y));
     // jailint: allow(float_equality): unchanged size: nothing to lay out again
@@ -90,7 +93,7 @@ recompute_if_dirty :: (display: *Treemap_Display, outer_size: Vector2, border_pr
 
 // Lays out the descendants of `root` inside its rectangle, less its border.
 // Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 0:07:25], [@jblow-2023-05-15-treemap-viewer-part-3, 1:32:30], [@jblow-2023-05-15-treemap-viewer-part-4, 0:04:43]
-size_children :: (treemap: *Treemap, root: *Treemap_Node, display: *Treemap_Display, border_proc: Border_Proc) {
+size_children :: (treemap: *Treemap, root: *Treemap_Node, display: *Treemap_Display, border_proc: (corner: Vector2, outer_dimensions: Vector2, node: *Treemap_Node, parent: *Display_Node, border_values: *[4] float)) {
     assert(display.treemap == treemap && !treemap.dirty);
     item := display.nodes[get_index(treemap, root)];
     corner := Vector2.{ item.corner.x + item.border[2], item.corner.y + item.border[3] };
@@ -175,7 +178,7 @@ weigh :: (node: *Treemap_Node) -> float64 {
     return node.size;
 }
 
-prepare_border :: (display: *Treemap_Display, node: *Treemap_Node, proc: Border_Proc) {
+prepare_border :: (display: *Treemap_Display, node: *Treemap_Node, proc: (corner: Vector2, outer_dimensions: Vector2, node: *Treemap_Node, parent: *Display_Node, border_values: *[4] float)) {
     item := *display.nodes[get_index(display.treemap, node)];
     for *width: item.border width.* = 0;
 
