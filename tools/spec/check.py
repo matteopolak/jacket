@@ -3,7 +3,8 @@
 A page is the body of one section: headings, sentences that each end in one to three citations, and code
 blocks. `check_page` returns the problems it finds; an empty list means the page may be kept.
 
-- every sentence outside headings and code ends with one to three `[@key, h:mm:ss]` citations;
+- every paragraph or list item outside headings and code ends with a group of one to `MAX_CITATIONS` different
+  `[@key, h:mm:ss]` citations, and a paragraph may carry more than one group, each after the sentences it covers;
 - every citation names a claim of this section: same source key, and a time inside the claim's span (a post key
   needs no location, or the claim's line number);
 - every line of a code block is a line of the `code` of a claim, and every inline code span appears in some claim;
@@ -22,11 +23,11 @@ CITE_RUN = re.compile(r"(?:\s*\[@[^\]]*\])+")
 LIST_MARKER = re.compile(r"^\s*(?:[-*]|\d+\.)\s+")
 INLINE_CODE = re.compile(r"`([^`]+)`")
 SENTENCE_END = re.compile(r"[.!?:]$")
-INNER_BOUNDARY = re.compile(r"[.!?]\s+[A-Z`]")
+SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+(?=[A-Z`])")
 VERSION = re.compile(r"\b\d+\.\d+\.\d+\b|\bversion\s+\d|\bv\d+\.\d+", re.I)
 META = re.compile(r"\b(speaker|stream|excerpt|transcript|video|talk|claims?|according to|jonathan|blow|official|oracle)\b", re.I)
 QUOTE_RUN = 7
-MAX_CITATIONS = 3
+MAX_CITATIONS = 6
 
 
 def seconds(stamp: str) -> int:
@@ -146,11 +147,9 @@ def check_page(body: str, claims: list[dict]) -> Result:
             plain = INLINE_CODE.sub("", text)
             if not SENTENCE_END.search(text):
                 problem(f"a sentence must end with a full stop before its citations: `{text[-60:]}`")
-            if INNER_BOUNDARY.search(plain):
-                problem(f"one citation group per sentence; split `{text[:80]}`")
             if not 1 <= len(cites) <= MAX_CITATIONS or len(set(cites)) != len(cites):
-                problem(f"one to three different citations per sentence: `{text[:60]}`")
-            result.rules += 1
+                problem(f"one to {MAX_CITATIONS} different citations after each paragraph or sentence group: `{text[:60]}`")
+            result.rules += len(SENTENCE_BOUNDARY.split(plain.strip()))
             for key, locator in cites:
                 result.citations += 1
                 bad = media.locator_problem(key, locator) if key in section_keys else "unknown key"

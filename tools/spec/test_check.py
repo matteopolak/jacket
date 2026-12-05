@@ -56,15 +56,21 @@ class CitationTests(unittest.TestCase):
     def test_a_video_citation_needs_a_time(self):
         self.assertTrue(problems("Runs at exit. [@jblow-streams-4]\n"))
 
-    def test_zero_or_more_than_three_citations_fail(self):
+    def test_zero_or_too_many_or_repeated_citations_fail(self):
         self.assertTrue(problems("Runs at exit.\n"))
-        many = "Runs at exit. [@hn-3] [@reddit-4] [@jblow-streams-4, 0:10:15] [@jblow-talks-2, 1:00:05]\n"
-        self.assertTrue(problems(many))
+        group = "[@hn-3] [@reddit-4] [@jblow-streams-4, 0:10:15] [@jblow-talks-2, 1:00:05] [@jblow-streams-4, 0:10:20]"
+        self.assertEqual(problems(f"Runs at exit. {group}\n"), [])
+        self.assertTrue(problems(f"Runs at exit. {group} [@reddit-4, 17] [@jblow-streams-4, 0:10:25]\n"))
         self.assertTrue(problems("Runs at exit. [@hn-3] [@hn-3]\n"))
 
-    def test_every_sentence_of_a_paragraph_needs_its_own_citation(self):
-        self.assertTrue(problems("First rule. Second rule. [@hn-3]\n"))
+    def test_a_paragraph_may_end_in_one_group_covering_its_sentences(self):
+        result = check.check_page("First rule. Second rule. [@hn-3] [@reddit-4]\n", CLAIMS)
+        self.assertEqual((result.problems, result.rules, result.citations), ([], 2, 2))
         self.assertEqual(problems("First rule. [@hn-3] Second rule. [@reddit-4]\n"), [])
+
+    def test_a_paragraph_must_end_in_a_citation(self):
+        self.assertTrue(problems("First rule. [@hn-3] Second rule.\n"))
+        self.assertTrue(problems("First rule. Second rule.\n"))
 
     def test_list_items_are_sentences(self):
         self.assertEqual(problems("- One rule. [@hn-3]\n- Two rule. [@reddit-4, 17]\n"), [])
