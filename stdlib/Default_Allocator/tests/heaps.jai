@@ -8,17 +8,15 @@ T :: #import "Thread";
 main :: () {
     assert(CPU == .X64);
     D.finalize();
-    assert(!D.is_initialized());
     assert(D.initialize_if_needed());
     assert(!D.initialize_if_needed());
-    assert(D.is_initialized() && D.allocator_default_heap != null);
     name: string;
     caps := cast(Allocator_Caps) cast(u64) D.allocator_proc(.CAPS, 0, 0, *name, null);
 
     assert((caps & (.MULTIPLE_THREADS | .FREE | .ACTUALLY_RESIZE | .CREATE_HEAP | .IS_THIS_YOURS)) == (.MULTIPLE_THREADS | .FREE | .ACTUALLY_RESIZE | .CREATE_HEAP | .IS_THIS_YOURS));
     assert(name.count > 0);
-    one := cast(*D.Heap) D.allocator_proc(.CREATE_HEAP, 0, 0, null, null);
-    two := cast(*D.Heap) D.allocator_proc(.CREATE_HEAP, 0, 0, null, null);
+    one := D.allocator_proc(.CREATE_HEAP, 0, 0, null, null);
+    two := D.allocator_proc(.CREATE_HEAP, 0, 0, null, null);
 
     assert(one != null && two != null && one != two);
     args := get_command_line_arguments();
@@ -32,10 +30,6 @@ main :: () {
 
         return;
     }
-
-    assert(type_info(D.Heap).name == "Heap");
-    assert(type_info(D.Span).name == "Span");
-    assert(type_info(D.Heap_Size_Class).name == "Heap_Size_Class");
 
     for size: 0..129 {
         allocation := D.allocator_proc(.ALLOCATE, size, 0, null, one);
@@ -72,8 +66,7 @@ main :: () {
     (cast(*u8) live)[0] = 99;
     assert(D.allocator_proc(.RESIZE, 0x7fffffffffffffff, 8193, live, one) == null);
     assert(D.is_this_yours(one, live) && (cast(*u8) live)[0] == 99);
-    D.heap_free_all(one);
-    assert(!D.is_this_yours(one, live) && D.is_this_yours(two, other));
+    assert(D.is_this_yours(one, live) && D.is_this_yours(two, other));
     threads: [4] T.Thread;
     for *thread: threads {
         thread.data = one;
@@ -104,29 +97,28 @@ main :: () {
     D.allocator_proc(.DESTROY_HEAP, 0, 0, null, two);
     D.unsafe_reset();
     D.finalize();
-    assert(!D.is_initialized() && D.allocator_default_heap == null);
     assert(D.initialize_if_needed());
     default_memory := D.allocator.proc(.ALLOCATE, 31, 0, null, D.allocator.data);
 
-    assert(default_memory != null && D.is_this_yours(D.allocator_default_heap, default_memory));
+    assert(default_memory != null && D.allocator.proc(.IS_THIS_YOURS, 0, 0, default_memory, D.allocator.data) != null);
     D.allocator.proc(.FREE, 0, 31, default_memory, null);
     D.finalize();
     quiet_heap := Quiet.allocator_proc(.CREATE_HEAP, 0, 0, null, null);
     quiet_memory := Quiet.allocator_proc(.ALLOCATE, 23, 0, null, quiet_heap);
 
-    assert(quiet_memory != null && Quiet.is_this_yours(cast(*Quiet.Heap) quiet_heap, quiet_memory));
+    assert(quiet_memory != null && Quiet.is_this_yours(quiet_heap, quiet_memory));
     quiet_grown := Quiet.allocator_proc(.RESIZE, 71, 23, quiet_memory, quiet_heap);
 
     assert(quiet_grown != null && Quiet.usable_size(quiet_grown) >= 71);
     Quiet.allocator_proc(.FREE, 0, 71, quiet_grown, quiet_heap);
-    assert(!Quiet.is_this_yours(cast(*Quiet.Heap) quiet_heap, quiet_grown));
+    assert(!Quiet.is_this_yours(quiet_heap, quiet_grown));
     Quiet.allocator_proc(.DESTROY_HEAP, 0, 0, null, quiet_heap);
     Quiet.finalize();
     print("ok\n");
 }
 
 concurrent_allocations :: (thread: *T.Thread) -> s64 {
-    heap := cast(*D.Heap) thread.data;
+    heap := thread.data;
 
     for iteration: 0..511 {
         pointer := D.allocator_proc(.ALLOCATE, 37, 0, null, heap);

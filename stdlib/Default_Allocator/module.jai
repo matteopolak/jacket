@@ -1,7 +1,7 @@
 // The general-purpose heap allocator behind `context.allocator`. It is thread safe, can create separate heaps, and tells you whether it owns a pointer.
 //
 // - [allocator_proc] is the allocator procedure; call it directly or wrap it in an `Allocator`.
-// - [usable_size], [is_this_yours] and [heap_free_all] ask about or clear a heap.
+// - [usable_size] and [is_this_yours] ask about an allocation.
 //
 // ```jai
 // memory := cast(*u8) allocator_proc(.ALLOCATE, 16, 0, null, null);

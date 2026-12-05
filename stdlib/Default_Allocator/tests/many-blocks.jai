@@ -31,7 +31,7 @@ main :: () {
     }
 
     #if CPU == .X64 && OS != .IOS {
-        for index: 0..COUNT - 1 assert(D.is_this_yours(D.allocator_default_heap, blocks[index]));
+        for index: 0..COUNT - 1 assert(D.allocator_proc(.IS_THIS_YOURS, 0, 0, blocks[index], null) != null);
     }
 
     for index: 0..COUNT - 1 {
@@ -44,7 +44,7 @@ main :: () {
     }
 
     #if CPU == .X64 && OS != .IOS {
-        for index: 0..COUNT - 1 assert(!D.is_this_yours(D.allocator_default_heap, blocks[index]));
+        for index: 0..COUNT - 1 assert(D.allocator_proc(.IS_THIS_YOURS, 0, 0, blocks[index], null) == null);
     }
 
     elapsed, _ := to_float64_seconds(current_time_monotonic() - start);

@@ -1,8 +1,11 @@
+#scope_module
+Records :: #import "internal/allocators/heap-records";
+
+#scope_export
+
 // The default heap as an `Allocator`.
 // Sources: [@nemoinfo/tensor, .old/tensor.jai:119]
 allocator :: Allocator.{ allocator_proc, null };
-// The heap the default allocator uses.
-allocator_default_heap: *Heap;
 
 // Sets the allocator up if nothing has used it yet. Returns true if this call did the setup. It is called for you on first use.
 // Sources: [@dmitrii-konarev/vk-engine, Source/Core/loader.jai:162]
@@ -10,13 +13,6 @@ initialize_if_needed :: inline () -> did_init: bool {
     acquire();
     defer unlock();
     return initialize_locked();
-}
-
-// True once the allocator has been set up.
-is_initialized :: inline () -> bool {
-    acquire();
-    defer unlock();
-    return initialized;
 }
 
 // Frees every heap and every block in them, and returns the allocator to its unset-up state. For program shutdown.
@@ -76,44 +72,32 @@ usable_size :: inline (ptr: *void) -> s64 {
 // True if `memory` is a live allocation from `heap`.
 //
 // ```jai,only(x64)
-// memory := allocator_proc(.ALLOCATE, 10, 0, null, null);
-// assert(is_this_yours(allocator_default_heap, memory));
-// allocator_proc(.FREE, 0, 10, memory, null);
+// heap := allocator_proc(.CREATE_HEAP, 0, 0, null, null);
+// memory := allocator_proc(.ALLOCATE, 10, 0, null, heap);
+// assert(is_this_yours(heap, memory));
+// allocator_proc(.DESTROY_HEAP, 0, 0, null, heap);
 // ```
 // Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:22:55], [@jblow-stream-2023-09-12-super-morning-o-bros, 0:32:50]
-is_this_yours :: (heap: *Heap, memory: *void) -> bool {
+is_this_yours :: (heap: *void, memory: *void) -> bool {
     acquire();
     defer unlock();
-    state := find_heap_locked(heap);
+    state := find_heap_locked(cast(*Records.Heap_Token) heap);
     return state != null && find_block_locked(state, memory) != null;
-}
-
-// Frees every allocation in `heap` at once.
-heap_free_all :: (heap: *Heap) {
-    acquire();
-    defer unlock();
-    state := find_heap_locked(heap);
-    if !state {
-        argument_error("Default_Allocator.heap_free_all requires a live heap");
-        return;
-    }
-
-    clear_locked(state);
 }
 
 // Returns counters for the whole allocator. This allocator keeps none, so every field is zero.
 // Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:16:35]
-global_statistics :: () -> Global_Statistics {
+global_statistics :: () -> Records.Allocator_Counters {
     // The standard variant explicitly returns dummy statistics.
     return .{};
 }
 
 // Returns counters for `heap`. This allocator keeps none, so every field is zero.
 // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:21:46]
-heap_statistics :: (heap: *Heap) -> Heap_Statistics {
+heap_statistics :: (heap: *void) -> Records.Heap_Counters {
     acquire();
     defer unlock();
-    if !find_heap_locked(heap) argument_error("Default_Allocator.heap_statistics requires a live heap");
+    if !find_heap_locked(cast(*Records.Heap_Token) heap) argument_error("Default_Allocator.heap_statistics requires a live heap");
 
     // No freed blocks or spans are cached by this independent backend.
     return .{};
@@ -160,7 +144,7 @@ allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old
         if !initialized return null;
     }
 
-    heap := cast(*Heap) allocator_data;
+    heap := cast(*Records.Heap_Token) allocator_data;
     if !heap heap = allocator_default_heap;
 
     state := find_heap_locked(heap);
@@ -233,7 +217,7 @@ allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old
 using #import "Basic";
 
 Heap_State :: struct {
-    public_heap: Heap;
+    public_heap: Records.Heap_Token;
     first: *Allocation_Header;
     next: *Heap_State;
 }
@@ -247,6 +231,7 @@ Allocation_Header :: struct {
 }
 
 heaps: *Heap_State;
+allocator_default_heap: *Records.Heap_Token;
 initialized: bool;
 guard: s32;
 next_id: s32;
@@ -285,7 +270,7 @@ initialize_locked :: () -> bool {
     return true;
 }
 
-create_heap_locked :: () -> *Heap {
+create_heap_locked :: () -> *Records.Heap_Token {
     state := cast(*Heap_State) c_malloc(size_of(Heap_State));
     if !state return null;
 
@@ -301,7 +286,7 @@ create_heap_locked :: () -> *Heap {
     return *state.public_heap;
 }
 
-find_heap_locked :: (heap: *Heap) -> *Heap_State {
+find_heap_locked :: (heap: *Records.Heap_Token) -> *Heap_State {
     state := heaps;
     while state {
         if *state.public_heap == heap return state;
