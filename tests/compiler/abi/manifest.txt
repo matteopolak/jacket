@@ -458,7 +458,8 @@ struct M128A : Low High
 type CONTEXT
 struct EXCEPTION_RECORD : ExceptionCode ExceptionFlags ExceptionRecord ExceptionAddress NumberParameters ExceptionInformation
 struct EXCEPTION_POINTERS : ExceptionRecord ContextRecord
-struct Crash.STACKFRAME64 = STACKFRAME64 : AddrPC AddrReturn AddrFrame AddrStack AddrBStore FuncTableEntry Params Far Virtual KdHelp
+struct Crash.STACKFRAME64 = STACKFRAME64 : AddrPC AddrReturn AddrFrame AddrStack
+struct STACKFRAME64 : AddrPC AddrReturn AddrFrame AddrStack AddrBStore FuncTableEntry Params Far Virtual KdHelp
 struct SYMBOL_INFO : SizeOfStruct TypeIndex Size ModBase Flags Value Address Register Scope Tag NameLen MaxNameLen Name
 struct IMAGEHLP_LINE64 : SizeOfStruct Key LineNumber FileName Address
 struct OPENFILENAMEW = OPENFILENAMEW : lStructSize hwndOwner lpstrFilter lpstrFile nMaxFile lpstrTitle Flags lpstrDefExt

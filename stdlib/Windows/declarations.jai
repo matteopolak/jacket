@@ -16011,6 +16011,167 @@ IMFS_UNHILITE :: MFS_UNHILITE;
 IMFS_DEFAULT :: MFS_DEFAULT;
 SOFTKEYBOARD_TYPE_T1 :: 0x0001;
 SOFTKEYBOARD_TYPE_C1 :: 0x0002;
+IMAGE_SEPARATION :: 64 * 1024;
+MAX_SYM_NAME :: 2000;
+SSRVOPT_CALLBACK :: 0x0001;
+SSRVOPT_DWORD :: 0x0002;
+SSRVOPT_DWORDPTR :: 0x0004;
+SSRVOPT_GUIDPTR :: 0x0008;
+SSRVOPT_OLDGUIDPTR :: 0x0010;
+SSRVOPT_UNATTENDED :: 0x0020;
+SSRVOPT_NOCOPY :: 0x0040;
+SSRVOPT_PARENTWIN :: 0x0080;
+SSRVOPT_PARAMTYPE :: 0x0100;
+SSRVOPT_SECURE :: 0x0200;
+SSRVOPT_TRACE :: 0x0400;
+SSRVOPT_SETCONTEXT :: 0x0800;
+SSRVOPT_PROXY :: 0x1000;
+SSRVOPT_DOWNSTREAM_STORE :: 0x2000;
+SSRVOPT_RESET :: cast(u64) (0xffffffffffffffff);
+SSRVACTION_TRACE :: 1;
+SSRVACTION_QUERYCANCEL :: 2;
+SSRVACTION_EVENT :: 3;
+UNDNAME_COMPLETE :: 0x0000;
+UNDNAME_NO_LEADING_UNDERSCORES :: 0x0001;
+UNDNAME_NO_MS_KEYWORDS :: 0x0002;
+UNDNAME_NO_FUNCTION_RETURNS :: 0x0004;
+UNDNAME_NO_ALLOCATION_MODEL :: 0x0008;
+UNDNAME_NO_ALLOCATION_LANGUAGE :: 0x0010;
+UNDNAME_NO_MS_THISTYPE :: 0x0020;
+UNDNAME_NO_CV_THISTYPE :: 0x0040;
+UNDNAME_NO_THISTYPE :: 0x0060;
+UNDNAME_NO_ACCESS_SPECIFIERS :: 0x0080;
+UNDNAME_NO_THROW_SIGNATURES :: 0x0100;
+UNDNAME_NO_MEMBER_TYPE :: 0x0200;
+UNDNAME_NO_RETURN_UDT_MODEL :: 0x0400;
+UNDNAME_32_BIT_DECODE :: 0x0800;
+UNDNAME_NAME_ONLY :: 0x1000;
+UNDNAME_NO_ARGUMENTS :: 0x2000;
+UNDNAME_NO_SPECIAL_SYMS :: 0x4000;
+DBHHEADER_DEBUGDIRS :: 0x1;
+DBHHEADER_CVMISC :: 0x2;
+INLINE_FRAME_CONTEXT_INIT :: 0x0;
+INLINE_FRAME_CONTEXT_IGNORE :: 0xFFFFFFFF;
+API_VERSION_NUMBER :: 11;
+SYMFLAG_VALUEPRESENT :: 0x00000001;
+SYMFLAG_REGISTER :: 0x00000008;
+SYMFLAG_REGREL :: 0x00000010;
+SYMFLAG_FRAMEREL :: 0x00000020;
+SYMFLAG_PARAMETER :: 0x00000040;
+SYMFLAG_LOCAL :: 0x00000080;
+SYMFLAG_CONSTANT :: 0x00000100;
+SYMFLAG_EXPORT :: 0x00000200;
+SYMFLAG_FORWARDER :: 0x00000400;
+SYMFLAG_FUNCTION :: 0x00000800;
+SYMFLAG_VIRTUAL :: 0x00001000;
+SYMFLAG_THUNK :: 0x00002000;
+SYMFLAG_TLSREL :: 0x00004000;
+SYMFLAG_SLOT :: 0x00008000;
+SYMFLAG_ILREL :: 0x00010000;
+SYMFLAG_METADATA :: 0x00020000;
+SYMFLAG_CLR_TOKEN :: 0x00040000;
+SYMFLAG_NULL :: 0x00080000;
+SYMFLAG_FUNC_NO_RETURN :: 0x00100000;
+SYMFLAG_SYNTHETIC_ZEROBASE :: 0x00200000;
+SYMFLAG_PUBLIC_CODE :: 0x00400000;
+SYMFLAG_REGREL_ALIASINDIR :: 0x00800000;
+SYMFLAG_FIXUP_ARM64X :: 0x01000000;
+SYMFLAG_GLOBAL :: 0x02000000;
+SYMFLAG_RESET :: 0x80000000;
+CBA_DEFERRED_SYMBOL_LOAD_START :: 0x00000001;
+CBA_DEFERRED_SYMBOL_LOAD_COMPLETE :: 0x00000002;
+CBA_DEFERRED_SYMBOL_LOAD_FAILURE :: 0x00000003;
+CBA_SYMBOLS_UNLOADED :: 0x00000004;
+CBA_DUPLICATE_SYMBOL :: 0x00000005;
+CBA_READ_MEMORY :: 0x00000006;
+CBA_DEFERRED_SYMBOL_LOAD_CANCEL :: 0x00000007;
+CBA_SET_OPTIONS :: 0x00000008;
+CBA_EVENT :: 0x00000010;
+CBA_DEFERRED_SYMBOL_LOAD_PARTIAL :: 0x00000020;
+CBA_DEBUG_INFO :: 0x10000000;
+CBA_SRCSRV_INFO :: 0x20000000;
+CBA_SRCSRV_EVENT :: 0x40000000;
+DSLFLAG_MISMATCHED_PDB :: 0x1;
+DSLFLAG_MISMATCHED_DBG :: 0x2;
+hdBase :: 0x0;
+hdSym :: 1;
+hdSrc :: 2;
+hdMax :: 3;
+SYMOPT_CASE_INSENSITIVE :: 0x00000001;
+SYMOPT_UNDNAME :: 0x00000002;
+SYMOPT_DEFERRED_LOADS :: 0x00000004;
+SYMOPT_NO_CPP :: 0x00000008;
+SYMOPT_LOAD_LINES :: 0x00000010;
+SYMOPT_OMAP_FIND_NEAREST :: 0x00000020;
+SYMOPT_LOAD_ANYTHING :: 0x00000040;
+SYMOPT_IGNORE_CVREC :: 0x00000080;
+SYMOPT_NO_UNQUALIFIED_LOADS :: 0x00000100;
+SYMOPT_FAIL_CRITICAL_ERRORS :: 0x00000200;
+SYMOPT_EXACT_SYMBOLS :: 0x00000400;
+SYMOPT_ALLOW_ABSOLUTE_SYMBOLS :: 0x00000800;
+SYMOPT_IGNORE_NT_SYMPATH :: 0x00001000;
+SYMOPT_INCLUDE_32BIT_MODULES :: 0x00002000;
+SYMOPT_PUBLICS_ONLY :: 0x00004000;
+SYMOPT_NO_PUBLICS :: 0x00008000;
+SYMOPT_AUTO_PUBLICS :: 0x00010000;
+SYMOPT_NO_IMAGE_SEARCH :: 0x00020000;
+SYMOPT_SECURE :: 0x00040000;
+SYMOPT_NO_PROMPTS :: 0x00080000;
+SYMOPT_ALLOW_ZERO_ADDRESS :: 0x01000000;
+SYMOPT_DISABLE_SYMSRV_AUTODETECT :: 0x02000000;
+SYMOPT_FAVOR_COMPRESSED :: 0x00800000;
+SYMOPT_FLAT_DIRECTORY :: 0x00400000;
+SYMOPT_IGNORE_IMAGEDIR :: 0x00200000;
+SYMOPT_OVERWRITE :: 0x00100000;
+SYMOPT_DEBUG :: 0x80000000;
+SLMFLAG_VIRTUAL :: 0x1;
+SYMENUMFLAG_FULLSRCH :: 1;
+SYMENUMFLAG_SPEEDSRCH :: 2;
+SYMF_OMAP_GENERATED :: 0x00000001;
+SYMF_OMAP_MODIFIED :: 0x00000002;
+SYMF_REGISTER :: 0x00000008;
+SYMF_REGREL :: 0x00000010;
+SYMF_FRAMEREL :: 0x00000020;
+SYMF_PARAMETER :: 0x00000040;
+SYMF_LOCAL :: 0x00000080;
+SYMF_CONSTANT :: 0x00000100;
+SYMF_EXPORT :: 0x00000200;
+SYMF_FORWARDER :: 0x00000400;
+SYMF_FUNCTION :: 0x00000800;
+SYMF_VIRTUAL :: 0x00001000;
+SYMF_THUNK :: 0x00002000;
+SYMF_TLSREL :: 0x00004000;
+IMAGEHLP_SYMBOL_INFO_VALUEPRESENT :: 1;
+IMAGEHLP_SYMBOL_INFO_REGISTER :: SYMF_REGISTER;
+IMAGEHLP_SYMBOL_INFO_REGRELATIVE :: SYMF_REGREL;
+IMAGEHLP_SYMBOL_INFO_FRAMERELATIVE :: SYMF_FRAMEREL;
+IMAGEHLP_SYMBOL_INFO_PARAMETER :: SYMF_PARAMETER;
+IMAGEHLP_SYMBOL_INFO_LOCAL :: SYMF_LOCAL;
+IMAGEHLP_SYMBOL_INFO_CONSTANT :: SYMF_CONSTANT;
+IMAGEHLP_SYMBOL_FUNCTION :: SYMF_FUNCTION;
+IMAGEHLP_SYMBOL_VIRTUAL :: SYMF_VIRTUAL;
+IMAGEHLP_SYMBOL_THUNK :: SYMF_THUNK;
+IMAGEHLP_SYMBOL_INFO_TLSRELATIVE :: SYMF_TLSREL;
+MINIDUMP_SIGNATURE :: 1347241037;
+MINIDUMP_VERSION :: 42899;
+MINIDUMP_MISC1_PROCESS_ID :: 0x00000001;
+MINIDUMP_MISC1_PROCESS_TIMES :: 0x00000002;
+MINIDUMP_MISC1_PROCESSOR_POWER_INFO :: 0x00000004;
+MINIDUMP_THREAD_INFO_ERROR_THREAD :: 0x00000001;
+MINIDUMP_THREAD_INFO_WRITING_THREAD :: 0x00000002;
+MINIDUMP_THREAD_INFO_EXITED_THREAD :: 0x00000004;
+MINIDUMP_THREAD_INFO_INVALID_INFO :: 0x00000008;
+MINIDUMP_THREAD_INFO_INVALID_CONTEXT :: 0x00000010;
+MINIDUMP_THREAD_INFO_INVALID_TEB :: 0x00000020;
+SYMSEARCH_MASKOBJS :: 0x01;
+SYMSEARCH_RECURSE :: 0x02;
+SYMSEARCH_GLOBALSONLY :: 0x04;
+SYMSEARCH_ALLITEMS :: 0x08;
+SYMSTOREOPT_COMPRESS :: 0x01;
+SYMSTOREOPT_OVERWRITE :: 0x02;
+SYMSTOREOPT_RETURNINDEX :: 0x04;
+SYMSTOREOPT_POINTER :: 0x08;
+SYMSTOREOPT_PASS_IF_EXISTS :: 0x40;
 PERCEIVEDFLAG_UNDEFINED :: 0x0000;
 PERCEIVEDFLAG_SOFTCODED :: 0x0001;
 PERCEIVEDFLAG_HARDCODED :: 0x0002;
@@ -40780,6 +40941,1389 @@ ImmGetImeMenuItemsA :: (unknown0: HIMC, unknown1: u32, unknown2: u32, unknown3: 
 ImmGetImeMenuItemsW :: (unknown0: HIMC, unknown1: u32, unknown2: u32, unknown3: LPIMEMENUITEMINFOW, unknown4: LPIMEMENUITEMINFOW, unknown5: u32) -> u32 #c_call #foreign imm32;
 ImmDisableTextFrameService :: (idThread: u32) -> WINBOOL #c_call #foreign imm32;
 
+_LOADED_IMAGE :: struct {
+    ModuleName: PSTR #align 8;
+    hFile: HANDLE;
+    MappedAddress: PUCHAR;
+    FileHeader: PIMAGE_NT_HEADERS64;
+    LastRvaSection: PIMAGE_SECTION_HEADER;
+    NumberOfSections: u32;
+    Sections: PIMAGE_SECTION_HEADER;
+    Characteristics: u32;
+    fSystemImage: BOOLEAN;
+    fDOSImage: BOOLEAN;
+    fReadOnly: BOOLEAN;
+    Version: u8;
+    Links: LIST_ENTRY;
+    SizeOfImage: u32;
+}
+
+LOADED_IMAGE :: _LOADED_IMAGE;
+PLOADED_IMAGE :: *_LOADED_IMAGE;
+
+_MODLOAD_DATA :: struct {
+    ssize: u32 #align 8;
+    ssig: u32;
+    data: PVOID;
+    size: u32;
+    flags: u32;
+}
+
+MODLOAD_DATA :: _MODLOAD_DATA;
+PMODLOAD_DATA :: *_MODLOAD_DATA;
+PFIND_DEBUG_FILE_CALLBACK :: #type (FileHandle: HANDLE, FileName: PCSTR, CallerData: PVOID) -> WINBOOL #c_call;
+PFIND_DEBUG_FILE_CALLBACKW :: #type (FileHandle: HANDLE, FileName: PCWSTR, CallerData: PVOID) -> WINBOOL #c_call;
+PFINDFILEINPATHCALLBACK :: #type (filename: PCSTR, _context: PVOID) -> WINBOOL #c_call;
+PFINDFILEINPATHCALLBACKW :: #type (filename: PCWSTR, _context: PVOID) -> WINBOOL #c_call;
+PFIND_EXE_FILE_CALLBACK :: #type (FileHandle: HANDLE, FileName: PCSTR, CallerData: PVOID) -> WINBOOL #c_call;
+PFIND_EXE_FILE_CALLBACKW :: #type (FileHandle: HANDLE, FileName: PCWSTR, CallerData: PVOID) -> WINBOOL #c_call;
+PSYMBOLSERVERPROC :: #type (unknown0: LPCSTR, unknown1: LPCSTR, unknown2: PVOID, unknown3: u32, unknown4: u32, unknown5: LPSTR) -> WINBOOL #c_call;
+PSYMBOLSERVEROPENPROC :: #type () -> WINBOOL #c_call;
+PSYMBOLSERVERCLOSEPROC :: #type () -> WINBOOL #c_call;
+PSYMBOLSERVERSETOPTIONSPROC :: #type (unknown0: u64, unknown1: u64) -> WINBOOL #c_call;
+PSYMBOLSERVERCALLBACKPROC :: #type (action: u64, data: u64, _context: u64) -> WINBOOL #c_call;
+PSYMBOLSERVERGETOPTIONSPROC :: #type (varargs_0: ..Any) -> u64 #c_call;
+PSYMBOLSERVERPINGPROC :: #type (unknown0: LPCSTR) -> WINBOOL #c_call;
+FindDebugInfoFile :: (FileName: PCSTR, SymbolPath: PCSTR, DebugFilePath: PSTR) -> HANDLE #c_call #foreign dbghelp;
+FindDebugInfoFileEx :: (FileName: PCSTR, SymbolPath: PCSTR, DebugFilePath: PSTR, Callback: PFIND_DEBUG_FILE_CALLBACK, CallerData: PVOID) -> HANDLE #c_call #foreign dbghelp;
+FindDebugInfoFileExW :: (FileName: PCWSTR, SymbolPath: PCWSTR, DebugFilePath: PWSTR, Callback: PFIND_DEBUG_FILE_CALLBACKW, CallerData: PVOID) -> HANDLE #c_call #foreign dbghelp;
+SymFindFileInPath :: (hprocess: HANDLE, SearchPathA: PCSTR, FileName: PCSTR, id: PVOID, two: u32, three: u32, flags: u32, FoundFile: LPSTR, callback: PFINDFILEINPATHCALLBACK, _context: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymFindFileInPathW :: (hprocess: HANDLE, SearchPathA: PCWSTR, FileName: PCWSTR, id: PVOID, two: u32, three: u32, flags: u32, FoundFile: LPSTR, callback: PFINDFILEINPATHCALLBACKW, _context: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+FindExecutableImage :: (FileName: PCSTR, SymbolPath: PCSTR, ImageFilePath: PSTR) -> HANDLE #c_call #foreign dbghelp;
+FindExecutableImageEx :: (FileName: PCSTR, SymbolPath: PCSTR, ImageFilePath: PSTR, Callback: PFIND_EXE_FILE_CALLBACK, CallerData: PVOID) -> HANDLE #c_call #foreign dbghelp;
+FindExecutableImageExW :: (FileName: PCWSTR, SymbolPath: PCWSTR, ImageFilePath: PWSTR, Callback: PFIND_EXE_FILE_CALLBACKW, CallerData: PVOID) -> HANDLE #c_call #foreign dbghelp;
+ImageNtHeader :: (Base: PVOID) -> PIMAGE_NT_HEADERS #c_call #foreign dbghelp;
+ImageDirectoryEntryToDataEx :: (Base: PVOID, MappedAsImage: BOOLEAN, DirectoryEntry: u16, Size: PULONG, FoundHeader: *PIMAGE_SECTION_HEADER) -> PVOID #c_call #foreign dbghelp;
+ImageDirectoryEntryToData :: (Base: PVOID, MappedAsImage: BOOLEAN, DirectoryEntry: u16, Size: PULONG) -> PVOID #c_call #foreign dbghelp;
+ImageRvaToSection :: (NtHeaders: PIMAGE_NT_HEADERS, Base: PVOID, Rva: u32) -> PIMAGE_SECTION_HEADER #c_call #foreign dbghelp;
+ImageRvaToVa :: (NtHeaders: PIMAGE_NT_HEADERS, Base: PVOID, Rva: u32, LastRvaSection: *PIMAGE_SECTION_HEADER) -> PVOID #c_call #foreign dbghelp;
+PENUMDIRTREE_CALLBACK :: #type (FilePath: LPCSTR, CallerData: PVOID) -> WINBOOL #c_call;
+SearchTreeForFile :: (RootPath: PSTR, InputPathName: PSTR, OutputPathBuffer: PSTR) -> WINBOOL #c_call #foreign dbghelp;
+SearchTreeForFileW :: (RootPath: PWSTR, InputPathName: PWSTR, OutputPathBuffer: PWSTR) -> WINBOOL #c_call #foreign dbghelp;
+EnumDirTree :: (hProcess: HANDLE, RootPath: PSTR, InputPathName: PSTR, OutputPathBuffer: PSTR, Callback: PENUMDIRTREE_CALLBACK, CallbackData: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+MakeSureDirectoryPathExists :: (DirPath: PCSTR) -> WINBOOL #c_call #foreign dbghelp;
+UnDecorateSymbolName :: (DecoratedName: PCSTR, UnDecoratedName: PSTR, UndecoratedLength: u32, Flags: u32) -> u32 #c_call #foreign dbghelp;
+UnDecorateSymbolNameW :: (DecoratedName: PCWSTR, UnDecoratedName: PWSTR, UndecoratedLength: u32, Flags: u32) -> u32 #c_call #foreign dbghelp;
+
+_MODLOAD_CVMISC :: struct {
+    oCV: u32 #align 8;
+    cCV: u64;
+    oMisc: u32;
+    cMisc: u64;
+    dtImage: u32;
+    cImage: u32;
+}
+
+MODLOAD_CVMISC :: _MODLOAD_CVMISC;
+PMODLOAD_CVMISC :: *_MODLOAD_CVMISC;
+
+using ADDRESS_MODE :: enum u32 {
+    AddrMode1616 :: cast(u32) (0);
+    AddrMode1632 :: cast(u32) (1);
+    AddrModeReal :: cast(u32) (2);
+    AddrModeFlat :: cast(u32) (3);
+}
+
+_tagADDRESS64 :: struct {
+    Offset: DWORD64 #align 8;
+    Segment: u16;
+    Mode: ADDRESS_MODE;
+}
+
+ADDRESS64 :: _tagADDRESS64;
+LPADDRESS64 :: *_tagADDRESS64;
+
+_KDHELP64 :: struct {
+    Thread: DWORD64 #align 8;
+    ThCallbackStack: u32;
+    ThCallbackBStore: u32;
+    NextCallback: u32;
+    FramePointer: u32;
+    KiCallUserMode: DWORD64;
+    KeUserCallbackDispatcher: DWORD64;
+    SystemRangeStart: DWORD64;
+    KiUserExceptionDispatcher: DWORD64;
+    StackBase: DWORD64;
+    StackLimit: DWORD64;
+    BuildVersion: u32;
+    RetpolineStubFunctionTableSize: u32;
+    RetpolineStubFunctionTable: DWORD64;
+    RetpolineStubOffset: u32;
+    RetpolineStubSize: u32;
+    Reserved0: [2] DWORD64;
+}
+
+KDHELP64 :: _KDHELP64;
+PKDHELP64 :: *_KDHELP64;
+
+_tagSTACKFRAME64 :: struct {
+    AddrPC: ADDRESS64 #align 8;
+    AddrReturn: ADDRESS64;
+    AddrFrame: ADDRESS64;
+    AddrStack: ADDRESS64;
+    AddrBStore: ADDRESS64;
+    FuncTableEntry: PVOID;
+    Params: [4] DWORD64;
+    Far: WINBOOL;
+    Virtual: WINBOOL;
+    Reserved: [3] DWORD64;
+    KdHelp: KDHELP64;
+}
+
+STACKFRAME64 :: _tagSTACKFRAME64;
+LPSTACKFRAME64 :: *_tagSTACKFRAME64;
+
+_tagSTACKFRAME_EX :: struct {
+    AddrPC: ADDRESS64 #align 8;
+    AddrReturn: ADDRESS64;
+    AddrFrame: ADDRESS64;
+    AddrStack: ADDRESS64;
+    AddrBStore: ADDRESS64;
+    FuncTableEntry: PVOID;
+    Params: [4] DWORD64;
+    Far: WINBOOL;
+    Virtual: WINBOOL;
+    Reserved: [3] DWORD64;
+    KdHelp: KDHELP64;
+    StackFrameSize: u32;
+    InlineFrameContext: u32;
+}
+
+STACKFRAME_EX :: _tagSTACKFRAME_EX;
+LPSTACKFRAME_EX :: *_tagSTACKFRAME_EX;
+PREAD_PROCESS_MEMORY_ROUTINE64 :: #type (hProcess: HANDLE, qwBaseAddress: DWORD64, lpBuffer: PVOID, nSize: u32, lpNumberOfBytesRead: LPDWORD) -> WINBOOL #c_call;
+PFUNCTION_TABLE_ACCESS_ROUTINE64 :: #type (hProcess: HANDLE, AddrBase: DWORD64) -> PVOID #c_call;
+PGET_MODULE_BASE_ROUTINE64 :: #type (hProcess: HANDLE, Address: DWORD64) -> DWORD64 #c_call;
+PTRANSLATE_ADDRESS_ROUTINE64 :: #type (hProcess: HANDLE, hThread: HANDLE, lpaddr: LPADDRESS64) -> DWORD64 #c_call;
+StackWalk64 :: (MachineType: u32, hProcess: HANDLE, hThread: HANDLE, StackFrame: LPSTACKFRAME64, ContextRecord: PVOID, ReadMemoryRoutine: PREAD_PROCESS_MEMORY_ROUTINE64, FunctionTableAccessRoutine: PFUNCTION_TABLE_ACCESS_ROUTINE64, GetModuleBaseRoutine: PGET_MODULE_BASE_ROUTINE64, TranslateAddress: PTRANSLATE_ADDRESS_ROUTINE64) -> WINBOOL #c_call #foreign dbghelp;
+
+API_VERSION :: struct {
+    MajorVersion: u16 #align 2;
+    MinorVersion: u16;
+    Revision: u16;
+    Reserved: u16;
+}
+
+LPAPI_VERSION :: *API_VERSION;
+ImagehlpApiVersion :: () -> LPAPI_VERSION #c_call #foreign dbghelp;
+ImagehlpApiVersionEx :: (AppVersion: LPAPI_VERSION) -> LPAPI_VERSION #c_call #foreign dbghelp;
+GetTimestampForLoadedLibrary :: (Module: HMODULE) -> u32 #c_call #foreign dbghelp;
+PSYM_ENUMMODULES_CALLBACK64 :: #type (ModuleName: PCSTR, BaseOfDll: DWORD64, UserContext: PVOID) -> WINBOOL #c_call;
+PSYM_ENUMMODULES_CALLBACKW64 :: #type (ModuleName: PCWSTR, BaseOfDll: DWORD64, UserContext: PVOID) -> WINBOOL #c_call;
+PSYM_ENUMSYMBOLS_CALLBACK64 :: #type (SymbolName: PCSTR, SymbolAddress: DWORD64, SymbolSize: u32, UserContext: PVOID) -> WINBOOL #c_call;
+PSYM_ENUMSYMBOLS_CALLBACK64W :: #type (SymbolName: PCWSTR, SymbolAddress: DWORD64, SymbolSize: u32, UserContext: PVOID) -> WINBOOL #c_call;
+PENUMLOADED_MODULES_CALLBACK64 :: #type (ModuleName: PCSTR, ModuleBase: DWORD64, ModuleSize: u32, UserContext: PVOID) -> WINBOOL #c_call;
+PENUMLOADED_MODULES_CALLBACKW64 :: #type (ModuleName: PCWSTR, ModuleBase: DWORD64, ModuleSize: u32, UserContext: PVOID) -> WINBOOL #c_call;
+PSYMBOL_REGISTERED_CALLBACK64 :: #type (hProcess: HANDLE, ActionCode: u32, CallbackData: u64, UserContext: u64) -> WINBOOL #c_call;
+PSYMBOL_FUNCENTRY_CALLBACK :: #type (hProcess: HANDLE, AddrBase: u32, UserContext: PVOID) -> PVOID #c_call;
+PSYMBOL_FUNCENTRY_CALLBACK64 :: #type (hProcess: HANDLE, AddrBase: u64, UserContext: u64) -> PVOID #c_call;
+
+using SYM_TYPE :: enum u32 {
+    SymNone :: cast(u32) (0);
+    SymCoff :: cast(u32) (1);
+    SymCv :: cast(u32) (2);
+    SymPdb :: cast(u32) (3);
+    SymExport :: cast(u32) (4);
+    SymDeferred :: cast(u32) (5);
+    SymSym :: cast(u32) (6);
+    SymDia :: cast(u32) (7);
+    SymVirtual :: cast(u32) (8);
+    NumSymTypes :: cast(u32) (9);
+}
+
+_IMAGEHLP_SYMBOL64 :: struct {
+    SizeOfStruct: u32 #align 8;
+    Address: DWORD64;
+    Size: u32;
+    Flags: u32;
+    MaxNameLength: u32;
+    Name: [1] u8;
+}
+
+IMAGEHLP_SYMBOL64 :: _IMAGEHLP_SYMBOL64;
+PIMAGEHLP_SYMBOL64 :: *_IMAGEHLP_SYMBOL64;
+
+_IMAGEHLP_SYMBOL64_PACKAGE :: struct {
+    sym: IMAGEHLP_SYMBOL64 #align 8;
+    name: [2001] u8;
+}
+
+IMAGEHLP_SYMBOL64_PACKAGE :: _IMAGEHLP_SYMBOL64_PACKAGE;
+PIMAGEHLP_SYMBOL64_PACKAGE :: *_IMAGEHLP_SYMBOL64_PACKAGE;
+
+_IMAGEHLP_MODULE64 :: struct {
+    SizeOfStruct: u32 #align 8;
+    BaseOfImage: DWORD64;
+    ImageSize: u32;
+    TimeDateStamp: u32;
+    CheckSum: u32;
+    NumSyms: u32;
+    SymType: SYM_TYPE;
+    ModuleName: [32] u8;
+    ImageName: [256] u8;
+    LoadedImageName: [256] u8;
+    LoadedPdbName: [256] u8;
+    CVSig: u32;
+    CVData: [780] u8;
+    PdbSig: u32;
+    PdbSig70: GUID;
+    PdbAge: u32;
+    PdbUnmatched: WINBOOL;
+    DbgUnmatched: WINBOOL;
+    LineNumbers: WINBOOL;
+    GlobalSymbols: WINBOOL;
+    TypeInfo: WINBOOL;
+    SourceIndexed: WINBOOL;
+    Publics: WINBOOL;
+    MachineType: u32;
+    Reserved: u32;
+}
+
+IMAGEHLP_MODULE64 :: _IMAGEHLP_MODULE64;
+PIMAGEHLP_MODULE64 :: *_IMAGEHLP_MODULE64;
+
+_IMAGEHLP_MODULE64_EX :: struct {
+    Module: IMAGEHLP_MODULE64 #align 8;
+    RegionFlags: u32;
+}
+
+IMAGEHLP_MODULE64_EX :: _IMAGEHLP_MODULE64_EX;
+PIMAGEHLP_MODULE64_EX :: *_IMAGEHLP_MODULE64_EX;
+
+_IMAGEHLP_MODULE64W :: struct {
+    SizeOfStruct: u32 #align 8;
+    BaseOfImage: DWORD64;
+    ImageSize: u32;
+    TimeDateStamp: u32;
+    CheckSum: u32;
+    NumSyms: u32;
+    SymType: SYM_TYPE;
+    ModuleName: [32] u16;
+    ImageName: [256] u16;
+    LoadedImageName: [256] u16;
+    LoadedPdbName: [256] u16;
+    CVSig: u32;
+    CVData: [780] u16;
+    PdbSig: u32;
+    PdbSig70: GUID;
+    PdbAge: u32;
+    PdbUnmatched: WINBOOL;
+    DbgUnmatched: WINBOOL;
+    LineNumbers: WINBOOL;
+    GlobalSymbols: WINBOOL;
+    TypeInfo: WINBOOL;
+    SourceIndexed: WINBOOL;
+    Publics: WINBOOL;
+    MachineType: u32;
+    Reserved: u32;
+}
+
+IMAGEHLP_MODULEW64 :: _IMAGEHLP_MODULE64W;
+PIMAGEHLP_MODULEW64 :: *_IMAGEHLP_MODULE64W;
+
+_IMAGEHLP_MODULEW64_EX :: struct {
+    Module: IMAGEHLP_MODULEW64 #align 8;
+    RegionFlags: u32;
+}
+
+IMAGEHLP_MODULEW64_EX :: _IMAGEHLP_MODULEW64_EX;
+PIMAGEHLP_MODULEW64_EX :: *_IMAGEHLP_MODULEW64_EX;
+
+_IMAGEHLP_LINE64 :: struct {
+    SizeOfStruct: u32 #align 8;
+    Key: PVOID;
+    LineNumber: u32;
+    FileName: PCHAR;
+    Address: DWORD64;
+}
+
+IMAGEHLP_LINE64 :: _IMAGEHLP_LINE64;
+PIMAGEHLP_LINE64 :: *_IMAGEHLP_LINE64;
+
+_IMAGEHLP_LINEW64 :: struct {
+    SizeOfStruct: u32 #align 8;
+    Key: PVOID;
+    LineNumber: u32;
+    FileName: PWSTR;
+    Address: DWORD64;
+}
+
+IMAGEHLP_LINEW64 :: _IMAGEHLP_LINEW64;
+PIMAGEHLP_LINEW64 :: *_IMAGEHLP_LINEW64;
+
+_SOURCEFILE :: struct {
+    ModBase: DWORD64 #align 8;
+    FileName: PCHAR;
+}
+
+SOURCEFILE :: _SOURCEFILE;
+PSOURCEFILE :: *_SOURCEFILE;
+
+_SOURCEFILEW :: struct {
+    ModBase: DWORD64 #align 8;
+    FileName: PWCHAR;
+}
+
+SOURCEFILEW :: _SOURCEFILEW;
+PSOURCEFILEW :: *_SOURCEFILEW;
+
+_IMAGEHLP_CBA_READ_MEMORY :: struct {
+    addr: DWORD64 #align 8;
+    buf: PVOID;
+    bytes: u32;
+    bytesread: *u32;
+}
+
+IMAGEHLP_CBA_READ_MEMORY :: _IMAGEHLP_CBA_READ_MEMORY;
+PIMAGEHLP_CBA_READ_MEMORY :: *_IMAGEHLP_CBA_READ_MEMORY;
+
+using anon_enum :: enum u32 {
+    sevInfo :: cast(u32) (0);
+    sevProblem :: cast(u32) (1);
+    sevAttn :: cast(u32) (2);
+    sevFatal :: cast(u32) (3);
+    sevMax :: cast(u32) (4);
+}
+
+_IMAGEHLP_CBA_EVENT :: struct {
+    severity: u32 #align 8;
+    code: u32;
+    desc: PCHAR;
+    object: PVOID;
+}
+
+IMAGEHLP_CBA_EVENT :: _IMAGEHLP_CBA_EVENT;
+PIMAGEHLP_CBA_EVENT :: *_IMAGEHLP_CBA_EVENT;
+
+_IMAGEHLP_DEFERRED_SYMBOL_LOAD64 :: struct {
+    SizeOfStruct: u32 #align 8;
+    BaseOfImage: DWORD64;
+    CheckSum: u32;
+    TimeDateStamp: u32;
+    FileName: [260] u8;
+    Reparse: BOOLEAN;
+    hFile: HANDLE;
+    Flags: u32;
+}
+
+IMAGEHLP_DEFERRED_SYMBOL_LOAD64 :: _IMAGEHLP_DEFERRED_SYMBOL_LOAD64;
+PIMAGEHLP_DEFERRED_SYMBOL_LOAD64 :: *_IMAGEHLP_DEFERRED_SYMBOL_LOAD64;
+
+_IMAGEHLP_DEFERRED_SYMBOL_LOADW64 :: struct {
+    SizeOfStruct: u32 #align 8;
+    BaseOfImage: DWORD64;
+    CheckSum: u32;
+    TimeDateStamp: u32;
+    FileName: [261] u16;
+    Reparse: BOOLEAN;
+    hFile: HANDLE;
+    Flags: u32;
+}
+
+IMAGEHLP_DEFERRED_SYMBOL_LOADW64 :: _IMAGEHLP_DEFERRED_SYMBOL_LOADW64;
+PIMAGEHLP_DEFERRED_SYMBOL_LOADW64 :: *_IMAGEHLP_DEFERRED_SYMBOL_LOADW64;
+
+_IMAGEHLP_DUPLICATE_SYMBOL64 :: struct {
+    SizeOfStruct: u32 #align 8;
+    NumberOfDups: u32;
+    Symbol: PIMAGEHLP_SYMBOL64;
+    SelectedSymbol: u32;
+}
+
+IMAGEHLP_DUPLICATE_SYMBOL64 :: _IMAGEHLP_DUPLICATE_SYMBOL64;
+PIMAGEHLP_DUPLICATE_SYMBOL64 :: *_IMAGEHLP_DUPLICATE_SYMBOL64;
+
+_SYMSRV_INDEX_INFO :: struct {
+    sizeofstruct: u32 #align 4;
+    file: [261] u8;
+    stripped: WINBOOL;
+    timestamp: u32;
+    size: u32;
+    dbgfile: [261] u8;
+    pdbfile: [261] u8;
+    guid: GUID;
+    sig: u32;
+    age: u32;
+}
+
+SYMSRV_INDEX_INFO :: _SYMSRV_INDEX_INFO;
+PSYMSRV_INDEX_INFO :: *_SYMSRV_INDEX_INFO;
+
+_SYMSRV_INDEX_INFOW :: struct {
+    sizeofstruct: u32 #align 4;
+    file: [261] u16;
+    stripped: WINBOOL;
+    timestamp: u32;
+    size: u32;
+    dbgfile: [261] u16;
+    pdbfile: [261] u16;
+    guid: GUID;
+    sig: u32;
+    age: u32;
+}
+
+SYMSRV_INDEX_INFOW :: _SYMSRV_INDEX_INFOW;
+PSYMSRV_INDEX_INFOW :: *_SYMSRV_INDEX_INFOW;
+SymSetParentWindow :: (hwnd: HWND) -> WINBOOL #c_call #foreign dbghelp;
+SymSetHomeDirectory :: (hProcess: HANDLE, dir: PCSTR) -> PCHAR #c_call #foreign dbghelp;
+SymSetHomeDirectoryW :: (hProcess: HANDLE, dir: PCWSTR) -> PCHAR #c_call #foreign dbghelp;
+SymGetHomeDirectory :: (type: u32, dir: PSTR, size: u64) -> PCHAR #c_call #foreign dbghelp;
+SymGetHomeDirectoryW :: (type: u32, dir: PWSTR, size: u64) -> PWCHAR #c_call #foreign dbghelp;
+SymSetOptions :: (SymOptions: u32) -> u32 #c_call #foreign dbghelp;
+SymGetOptions :: () -> u32 #c_call #foreign dbghelp;
+SymCleanup :: (hProcess: HANDLE) -> WINBOOL #c_call #foreign dbghelp;
+SymMatchString :: (_string: PCSTR, expression: PCSTR, fCase: WINBOOL) -> WINBOOL #c_call #foreign dbghelp;
+SymMatchStringW :: (_string: PCWSTR, expression: PCWSTR, fCase: WINBOOL) -> WINBOOL #c_call #foreign dbghelp;
+PSYM_ENUMSOURCEFILES_CALLBACK :: #type (pSourceFile: PSOURCEFILE, UserContext: PVOID) -> WINBOOL #c_call;
+PSYM_ENUMSOURCEFILES_CALLBACKW :: #type (pSourceFile: PSOURCEFILEW, UserContext: PVOID) -> WINBOOL #c_call;
+SymEnumSourceFiles :: (hProcess: HANDLE, ModBase: u64, Mask: PCSTR, cbSrcFiles: PSYM_ENUMSOURCEFILES_CALLBACK, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumSourceFilesW :: (hProcess: HANDLE, ModBase: u64, Mask: PCWSTR, cbSrcFiles: PSYM_ENUMSOURCEFILES_CALLBACKW, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumerateModules64 :: (hProcess: HANDLE, EnumModulesCallback: PSYM_ENUMMODULES_CALLBACK64, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumerateModulesW64 :: (hProcess: HANDLE, EnumModulesCallback: PSYM_ENUMMODULES_CALLBACKW64, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumerateSymbols64 :: (hProcess: HANDLE, BaseOfDll: DWORD64, EnumSymbolsCallback: PSYM_ENUMSYMBOLS_CALLBACK64, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumerateSymbolsW64 :: (hProcess: HANDLE, BaseOfDll: DWORD64, EnumSymbolsCallback: PSYM_ENUMSYMBOLS_CALLBACK64W, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+EnumerateLoadedModules64 :: (hProcess: HANDLE, EnumLoadedModulesCallback: PENUMLOADED_MODULES_CALLBACK64, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+EnumerateLoadedModulesW64 :: (hProcess: HANDLE, EnumLoadedModulesCallback: PENUMLOADED_MODULES_CALLBACKW64, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymFunctionTableAccess64 :: (hProcess: HANDLE, AddrBase: DWORD64) -> PVOID #c_call #foreign dbghelp;
+SymGetModuleInfo64 :: (hProcess: HANDLE, qwAddr: DWORD64, ModuleInfo: PIMAGEHLP_MODULE64) -> WINBOOL #c_call #foreign dbghelp;
+SymGetModuleInfoW64 :: (hProcess: HANDLE, qwAddr: DWORD64, ModuleInfo: PIMAGEHLP_MODULEW64) -> WINBOOL #c_call #foreign dbghelp;
+SymGetModuleBase64 :: (hProcess: HANDLE, qwAddr: DWORD64) -> DWORD64 #c_call #foreign dbghelp;
+SymGetSymNext64 :: (hProcess: HANDLE, Symbol: PIMAGEHLP_SYMBOL64) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSymPrev64 :: (hProcess: HANDLE, Symbol: PIMAGEHLP_SYMBOL64) -> WINBOOL #c_call #foreign dbghelp;
+
+_SRCCODEINFO :: struct {
+    SizeOfStruct: u32 #align 8;
+    Key: PVOID;
+    ModBase: DWORD64;
+    Obj: [261] u8;
+    FileName: [261] u8;
+    LineNumber: u32;
+    Address: DWORD64;
+}
+
+SRCCODEINFO :: _SRCCODEINFO;
+PSRCCODEINFO :: *_SRCCODEINFO;
+
+_SRCCODEINFOW :: struct {
+    SizeOfStruct: u32 #align 8;
+    Key: PVOID;
+    ModBase: DWORD64;
+    Obj: [261] u16;
+    FileName: [261] u16;
+    LineNumber: u32;
+    Address: DWORD64;
+}
+
+SRCCODEINFOW :: _SRCCODEINFOW;
+PSRCCODEINFOW :: *_SRCCODEINFOW;
+PSYM_ENUMLINES_CALLBACK :: #type (LineInfo: PSRCCODEINFO, UserContext: PVOID) -> WINBOOL #c_call;
+PSYM_ENUMLINES_CALLBACKW :: #type (LineInfo: PSRCCODEINFOW, UserContext: PVOID) -> WINBOOL #c_call;
+SymEnumLines :: (hProcess: HANDLE, Base: u64, Obj: PCSTR, File: PCSTR, EnumLinesCallback: PSYM_ENUMLINES_CALLBACK, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumLinesW :: (hProcess: HANDLE, Base: u64, Obj: PCWSTR, File: PCSTR, EnumLinesCallback: PSYM_ENUMLINES_CALLBACKW, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymGetLineFromAddr64 :: (hProcess: HANDLE, qwAddr: DWORD64, pdwDisplacement: PDWORD, Line64: PIMAGEHLP_LINE64) -> WINBOOL #c_call #foreign dbghelp;
+SymGetLineFromAddrW64 :: (hProcess: HANDLE, qwAddr: DWORD64, pdwDisplacement: PDWORD, Line64: PIMAGEHLP_LINEW64) -> WINBOOL #c_call #foreign dbghelp;
+SymGetLineFromName64 :: (hProcess: HANDLE, ModuleName: PCSTR, FileName: PCSTR, dwLineNumber: u32, plDisplacement: PLONG, Line: PIMAGEHLP_LINE64) -> WINBOOL #c_call #foreign dbghelp;
+SymGetLineFromNameW64 :: (hProcess: HANDLE, ModuleName: PCWSTR, FileName: PCWSTR, dwLineNumber: u32, plDisplacement: PLONG, Line: PIMAGEHLP_LINEW64) -> WINBOOL #c_call #foreign dbghelp;
+SymGetLineNext64 :: (hProcess: HANDLE, Line: PIMAGEHLP_LINE64) -> WINBOOL #c_call #foreign dbghelp;
+SymGetLineNextW64 :: (hProcess: HANDLE, Line: PIMAGEHLP_LINEW64) -> WINBOOL #c_call #foreign dbghelp;
+SymGetLinePrev64 :: (hProcess: HANDLE, Line: PIMAGEHLP_LINE64) -> WINBOOL #c_call #foreign dbghelp;
+SymGetLinePrevW64 :: (hProcess: HANDLE, Line: PIMAGEHLP_LINEW64) -> WINBOOL #c_call #foreign dbghelp;
+SymMatchFileName :: (FileName: PCSTR, Match: PCSTR, FileNameStop: *PSTR, MatchStop: *PSTR) -> WINBOOL #c_call #foreign dbghelp;
+SymMatchFileNameW :: (FileName: PCWSTR, Match: PCWSTR, FileNameStop: *PWSTR, MatchStop: *PWSTR) -> WINBOOL #c_call #foreign dbghelp;
+SymInitialize :: (hProcess: HANDLE, UserSearchPath: PCSTR, fInvadeProcess: WINBOOL) -> WINBOOL #c_call #foreign dbghelp;
+SymInitializeW :: (hProcess: HANDLE, UserSearchPath: PCWSTR, fInvadeProcess: WINBOOL) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSearchPath :: (hProcess: HANDLE, SearchPathA: PSTR, SearchPathLength: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSearchPathW :: (hProcess: HANDLE, SearchPathA: PWSTR, SearchPathLength: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymSetSearchPath :: (hProcess: HANDLE, SearchPathA: PCSTR) -> WINBOOL #c_call #foreign dbghelp;
+SymSetSearchPathW :: (hProcess: HANDLE, SearchPathA: PCWSTR) -> WINBOOL #c_call #foreign dbghelp;
+SymLoadModule64 :: (hProcess: HANDLE, hFile: HANDLE, ImageName: PCSTR, ModuleName: PCSTR, BaseOfDll: DWORD64, SizeOfDll: u32) -> DWORD64 #c_call #foreign dbghelp;
+SymLoadModuleEx :: (hProcess: HANDLE, hFile: HANDLE, ImageName: PCSTR, ModuleName: PCSTR, BaseOfDll: DWORD64, DllSize: u32, Data: PMODLOAD_DATA, Flags: u32) -> DWORD64 #c_call #foreign dbghelp;
+SymLoadModuleExW :: (hProcess: HANDLE, hFile: HANDLE, ImageName: PCWSTR, ModuleName: PCWSTR, BaseOfDll: DWORD64, DllSize: u32, Data: PMODLOAD_DATA, Flags: u32) -> DWORD64 #c_call #foreign dbghelp;
+SymUnloadModule64 :: (hProcess: HANDLE, BaseOfDll: DWORD64) -> WINBOOL #c_call #foreign dbghelp;
+SymUnDName64 :: (sym: PIMAGEHLP_SYMBOL64, UnDecName: PSTR, UnDecNameLength: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymRegisterCallback64 :: (hProcess: HANDLE, CallbackFunction: PSYMBOL_REGISTERED_CALLBACK64, UserContext: u64) -> WINBOOL #c_call #foreign dbghelp;
+SymRegisterCallbackW64 :: (hProcess: HANDLE, CallbackFunction: PSYMBOL_REGISTERED_CALLBACK64, UserContext: u64) -> WINBOOL #c_call #foreign dbghelp;
+SymRegisterFunctionEntryCallback64 :: (hProcess: HANDLE, CallbackFunction: PSYMBOL_FUNCENTRY_CALLBACK64, UserContext: u64) -> WINBOOL #c_call #foreign dbghelp;
+
+_IMAGEHLP_SYMBOL_SRC :: struct {
+    sizeofstruct: u32 #align 4;
+    type: u32;
+    file: [260] u8;
+}
+
+IMAGEHLP_SYMBOL_SRC :: _IMAGEHLP_SYMBOL_SRC;
+PIMAGEHLP_SYMBOL_SRC :: *_IMAGEHLP_SYMBOL_SRC;
+
+_MODULE_TYPE_INFO :: struct {
+    dataLength: u16 #align 2;
+    leaf: u16;
+    data: [1] u8;
+}
+
+MODULE_TYPE_INFO :: _MODULE_TYPE_INFO;
+PMODULE_TYPE_INFO :: *_MODULE_TYPE_INFO;
+
+_SYMBOL_INFO :: struct {
+    SizeOfStruct: u32 #align 8;
+    TypeIndex: u32;
+    Reserved: [2] u64;
+    info: u32;
+    Size: u32;
+    ModBase: u64;
+    Flags: u32;
+    Value: u64;
+    Address: u64;
+    Register: u32;
+    Scope: u32;
+    Tag: u32;
+    NameLen: u32;
+    MaxNameLen: u32;
+    Name: [1] u8;
+}
+
+SYMBOL_INFO :: _SYMBOL_INFO;
+PSYMBOL_INFO :: *_SYMBOL_INFO;
+
+_SYMBOL_INFOW :: struct {
+    SizeOfStruct: u32 #align 8;
+    TypeIndex: u32;
+    Reserved: [2] u64;
+    info: u32;
+    Size: u32;
+    ModBase: u64;
+    Flags: u32;
+    Value: u64;
+    Address: u64;
+    Register: u32;
+    Scope: u32;
+    Tag: u32;
+    NameLen: u32;
+    MaxNameLen: u32;
+    Name: [1] u16;
+}
+
+SYMBOL_INFOW :: _SYMBOL_INFOW;
+PSYMBOL_INFOW :: *_SYMBOL_INFOW;
+
+_SYMBOL_INFO_PACKAGE :: struct {
+    si: SYMBOL_INFO #align 8;
+    name: [2001] u8;
+}
+
+SYMBOL_INFO_PACKAGE :: _SYMBOL_INFO_PACKAGE;
+PSYMBOL_INFO_PACKAGE :: *_SYMBOL_INFO_PACKAGE;
+
+_IMAGEHLP_STACK_FRAME :: struct {
+    InstructionOffset: u64 #align 8;
+    ReturnOffset: u64;
+    FrameOffset: u64;
+    StackOffset: u64;
+    BackingStoreOffset: u64;
+    FuncTableEntry: u64;
+    Params: [4] u64;
+    Reserved: [5] u64;
+    Virtual: WINBOOL;
+    Reserved2: u32;
+}
+
+IMAGEHLP_STACK_FRAME :: _IMAGEHLP_STACK_FRAME;
+PIMAGEHLP_STACK_FRAME :: *_IMAGEHLP_STACK_FRAME;
+IMAGEHLP_CONTEXT :: void;
+PIMAGEHLP_CONTEXT :: *void;
+SymSetContext :: (hProcess: HANDLE, StackFrame: PIMAGEHLP_STACK_FRAME, Context: PIMAGEHLP_CONTEXT) -> WINBOOL #c_call #foreign dbghelp;
+SymFromAddr :: (hProcess: HANDLE, Address: DWORD64, Displacement: PDWORD64, Symbol: PSYMBOL_INFO) -> WINBOOL #c_call #foreign dbghelp;
+SymFromAddrW :: (hProcess: HANDLE, Address: DWORD64, Displacement: PDWORD64, Symbol: PSYMBOL_INFOW) -> WINBOOL #c_call #foreign dbghelp;
+SymFromToken :: (hProcess: HANDLE, Base: DWORD64, Token: u32, Symbol: PSYMBOL_INFO) -> WINBOOL #c_call #foreign dbghelp;
+SymFromTokenW :: (hProcess: HANDLE, Base: DWORD64, Token: u32, Symbol: PSYMBOL_INFOW) -> WINBOOL #c_call #foreign dbghelp;
+SymFromName :: (hProcess: HANDLE, Name: PCSTR, Symbol: PSYMBOL_INFO) -> WINBOOL #c_call #foreign dbghelp;
+SymFromNameW :: (hProcess: HANDLE, Name: PCWSTR, Symbol: PSYMBOL_INFOW) -> WINBOOL #c_call #foreign dbghelp;
+PSYM_ENUMERATESYMBOLS_CALLBACK :: #type (pSymInfo: PSYMBOL_INFO, SymbolSize: u32, UserContext: PVOID) -> WINBOOL #c_call;
+PSYM_ENUMERATESYMBOLS_CALLBACKW :: #type (pSymInfo: PSYMBOL_INFOW, SymbolSize: u32, UserContext: PVOID) -> WINBOOL #c_call;
+SymEnumSymbols :: (hProcess: HANDLE, BaseOfDll: u64, Mask: PCSTR, EnumSymbolsCallback: PSYM_ENUMERATESYMBOLS_CALLBACK, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumSymbolsW :: (hProcess: HANDLE, BaseOfDll: u64, Mask: PCWSTR, EnumSymbolsCallback: PSYM_ENUMERATESYMBOLS_CALLBACKW, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumSymbolsForAddr :: (hProcess: HANDLE, Address: DWORD64, EnumSymbolsCallback: PSYM_ENUMERATESYMBOLS_CALLBACK, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumSymbolsForAddrW :: (hProcess: HANDLE, Address: DWORD64, EnumSymbolsCallback: PSYM_ENUMERATESYMBOLS_CALLBACKW, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+
+using _IMAGEHLP_SYMBOL_TYPE_INFO :: enum u32 {
+    TI_GET_SYMTAG :: cast(u32) (0);
+    TI_GET_SYMNAME :: cast(u32) (1);
+    TI_GET_LENGTH :: cast(u32) (2);
+    TI_GET_TYPE :: cast(u32) (3);
+    TI_GET_TYPEID :: cast(u32) (4);
+    TI_GET_BASETYPE :: cast(u32) (5);
+    TI_GET_ARRAYINDEXTYPEID :: cast(u32) (6);
+    TI_FINDCHILDREN :: cast(u32) (7);
+    TI_GET_DATAKIND :: cast(u32) (8);
+    TI_GET_ADDRESSOFFSET :: cast(u32) (9);
+    TI_GET_OFFSET :: cast(u32) (10);
+    TI_GET_VALUE :: cast(u32) (11);
+    TI_GET_COUNT :: cast(u32) (12);
+    TI_GET_CHILDRENCOUNT :: cast(u32) (13);
+    TI_GET_BITPOSITION :: cast(u32) (14);
+    TI_GET_VIRTUALBASECLASS :: cast(u32) (15);
+    TI_GET_VIRTUALTABLESHAPEID :: cast(u32) (16);
+    TI_GET_VIRTUALBASEPOINTEROFFSET :: cast(u32) (17);
+    TI_GET_CLASSPARENTID :: cast(u32) (18);
+    TI_GET_NESTED :: cast(u32) (19);
+    TI_GET_SYMINDEX :: cast(u32) (20);
+    TI_GET_LEXICALPARENT :: cast(u32) (21);
+    TI_GET_ADDRESS :: cast(u32) (22);
+    TI_GET_THISADJUST :: cast(u32) (23);
+    TI_GET_UDTKIND :: cast(u32) (24);
+    TI_IS_EQUIV_TO :: cast(u32) (25);
+    TI_GET_CALLING_CONVENTION :: cast(u32) (26);
+}
+
+IMAGEHLP_SYMBOL_TYPE_INFO :: _IMAGEHLP_SYMBOL_TYPE_INFO;
+
+_TI_FINDCHILDREN_PARAMS :: struct {
+    Count: u32 #align 4;
+    Start: u32;
+    ChildId: [1] u32;
+}
+
+TI_FINDCHILDREN_PARAMS :: _TI_FINDCHILDREN_PARAMS;
+SymGetTypeInfo :: (hProcess: HANDLE, ModBase: DWORD64, TypeId: u32, GetType: IMAGEHLP_SYMBOL_TYPE_INFO, pInfo: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumTypes :: (hProcess: HANDLE, BaseOfDll: u64, EnumSymbolsCallback: PSYM_ENUMERATESYMBOLS_CALLBACK, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumTypesW :: (hProcess: HANDLE, BaseOfDll: u64, EnumSymbolsCallback: PSYM_ENUMERATESYMBOLS_CALLBACKW, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymGetTypeFromName :: (hProcess: HANDLE, BaseOfDll: u64, Name: PCSTR, Symbol: PSYMBOL_INFO) -> WINBOOL #c_call #foreign dbghelp;
+SymGetTypeFromNameW :: (hProcess: HANDLE, BaseOfDll: u64, Name: PCWSTR, Symbol: PSYMBOL_INFOW) -> WINBOOL #c_call #foreign dbghelp;
+SymAddSymbol :: (hProcess: HANDLE, BaseOfDll: u64, Name: PCSTR, Address: DWORD64, Size: u32, Flags: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymAddSymbolW :: (hProcess: HANDLE, BaseOfDll: u64, Name: PCWSTR, Address: DWORD64, Size: u32, Flags: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymDeleteSymbol :: (hProcess: HANDLE, BaseOfDll: u64, Name: PCSTR, Address: DWORD64, Flags: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymDeleteSymbolW :: (hProcess: HANDLE, BaseOfDll: u64, Name: PCWSTR, Address: DWORD64, Flags: u32) -> WINBOOL #c_call #foreign dbghelp;
+PDBGHELP_CREATE_USER_DUMP_CALLBACK :: #type (DataType: u32, Data: *PVOID, DataLength: LPDWORD, UserData: PVOID) -> WINBOOL #c_call;
+DbgHelpCreateUserDump :: (FileName: LPCSTR, Callback: PDBGHELP_CREATE_USER_DUMP_CALLBACK, UserData: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+DbgHelpCreateUserDumpW :: (FileName: LPCWSTR, Callback: PDBGHELP_CREATE_USER_DUMP_CALLBACK, UserData: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSymFromAddr64 :: (hProcess: HANDLE, qwAddr: DWORD64, pdwDisplacement: PDWORD64, Symbol: PIMAGEHLP_SYMBOL64) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSymFromName64 :: (hProcess: HANDLE, Name: PCSTR, Symbol: PIMAGEHLP_SYMBOL64) -> WINBOOL #c_call #foreign dbghelp;
+FindFileInPath :: (hprocess: HANDLE, SearchPathA: PCSTR, FileName: PCSTR, id: PVOID, two: u32, three: u32, flags: u32, FilePath: PSTR) -> WINBOOL #c_call #foreign dbghelp;
+FindFileInSearchPath :: (hprocess: HANDLE, SearchPathA: PCSTR, FileName: PCSTR, one: u32, two: u32, three: u32, FilePath: PSTR) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumSym :: (hProcess: HANDLE, BaseOfDll: u64, EnumSymbolsCallback: PSYM_ENUMERATESYMBOLS_CALLBACK, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+RVA :: u32;
+RVA64 :: u64;
+
+_MINIDUMP_LOCATION_DESCRIPTOR :: struct {
+    DataSize: ULONG32 #align 4;
+    Rva: RVA;
+}
+
+MINIDUMP_LOCATION_DESCRIPTOR :: _MINIDUMP_LOCATION_DESCRIPTOR;
+
+_MINIDUMP_LOCATION_DESCRIPTOR64 :: struct #no_padding {
+    DataSize: u64 #align 4;
+    Rva: RVA64 #align 4;
+}
+
+MINIDUMP_LOCATION_DESCRIPTOR64 :: _MINIDUMP_LOCATION_DESCRIPTOR64;
+
+_MINIDUMP_MEMORY_DESCRIPTOR :: struct #no_padding {
+    StartOfMemoryRange: u64 #align 4;
+    Memory: MINIDUMP_LOCATION_DESCRIPTOR;
+}
+
+MINIDUMP_MEMORY_DESCRIPTOR :: _MINIDUMP_MEMORY_DESCRIPTOR;
+PMINIDUMP_MEMORY_DESCRIPTOR :: *_MINIDUMP_MEMORY_DESCRIPTOR;
+
+_MINIDUMP_MEMORY_DESCRIPTOR64 :: struct #no_padding {
+    StartOfMemoryRange: u64 #align 4;
+    DataSize: u64 #align 4;
+}
+
+MINIDUMP_MEMORY_DESCRIPTOR64 :: _MINIDUMP_MEMORY_DESCRIPTOR64;
+PMINIDUMP_MEMORY_DESCRIPTOR64 :: *_MINIDUMP_MEMORY_DESCRIPTOR64;
+
+_MINIDUMP_HEADER :: struct {
+    Signature: ULONG32 #align 4;
+    Version: ULONG32;
+    NumberOfStreams: ULONG32;
+    StreamDirectoryRva: RVA;
+    CheckSum: ULONG32;
+    using anonymous_0: union {
+        Reserved: ULONG32 #align 4;
+        TimeDateStamp: ULONG32;
+    };
+    Flags: u64 #align 4;
+}
+
+MINIDUMP_HEADER :: _MINIDUMP_HEADER;
+PMINIDUMP_HEADER :: *_MINIDUMP_HEADER;
+
+_MINIDUMP_DIRECTORY :: struct {
+    StreamType: ULONG32 #align 4;
+    Location: MINIDUMP_LOCATION_DESCRIPTOR;
+}
+
+MINIDUMP_DIRECTORY :: _MINIDUMP_DIRECTORY;
+PMINIDUMP_DIRECTORY :: *_MINIDUMP_DIRECTORY;
+
+_MINIDUMP_STRING :: struct {
+    Length: ULONG32 #align 4;
+    Buffer: [0] u16;
+}
+
+MINIDUMP_STRING :: _MINIDUMP_STRING;
+PMINIDUMP_STRING :: *_MINIDUMP_STRING;
+
+using _MINIDUMP_STREAM_TYPE :: enum u32 {
+    UnusedStream :: cast(u32) (0);
+    ReservedStream0 :: cast(u32) (1);
+    ReservedStream1 :: cast(u32) (2);
+    ThreadListStream :: cast(u32) (3);
+    ModuleListStream :: cast(u32) (4);
+    MemoryListStream :: cast(u32) (5);
+    ExceptionStream :: cast(u32) (6);
+    SystemInfoStream :: cast(u32) (7);
+    ThreadExListStream :: cast(u32) (8);
+    Memory64ListStream :: cast(u32) (9);
+    CommentStreamA :: cast(u32) (10);
+    CommentStreamW :: cast(u32) (11);
+    HandleDataStream :: cast(u32) (12);
+    FunctionTableStream :: cast(u32) (13);
+    UnloadedModuleListStream :: cast(u32) (14);
+    MiscInfoStream :: cast(u32) (15);
+    MemoryInfoListStream :: cast(u32) (16);
+    ThreadInfoListStream :: cast(u32) (17);
+    HandleOperationListStream :: cast(u32) (18);
+    TokenStream :: cast(u32) (19);
+    JavaScriptDataStream :: cast(u32) (20);
+    SystemMemoryInfoStream :: cast(u32) (21);
+    ProcessVmCountersStream :: cast(u32) (22);
+    IptTraceStream :: cast(u32) (23);
+    ThreadNamesStream :: cast(u32) (24);
+    ceStreamNull :: cast(u32) (32768);
+    ceStreamSystemInfo :: cast(u32) (32769);
+    ceStreamException :: cast(u32) (32770);
+    ceStreamModuleList :: cast(u32) (32771);
+    ceStreamProcessList :: cast(u32) (32772);
+    ceStreamThreadList :: cast(u32) (32773);
+    ceStreamThreadContextList :: cast(u32) (32774);
+    ceStreamThreadCallStackList :: cast(u32) (32775);
+    ceStreamMemoryVirtualList :: cast(u32) (32776);
+    ceStreamMemoryPhysicalList :: cast(u32) (32777);
+    ceStreamBucketParameters :: cast(u32) (32778);
+    ceStreamProcessModuleMap :: cast(u32) (32779);
+    ceStreamDiagnosisList :: cast(u32) (32780);
+    LastReservedStream :: cast(u32) (65535);
+}
+
+MINIDUMP_STREAM_TYPE :: _MINIDUMP_STREAM_TYPE;
+
+_CPU_INFORMATION :: union {
+    X86CpuInfo: struct {
+        VendorId: [3] ULONG32 #align 4;
+        VersionInformation: ULONG32;
+        FeatureInformation: ULONG32;
+        AMDExtendedCpuFeatures: ULONG32;
+    } #align 4;
+    OtherCpuInfo: struct #no_padding {
+        ProcessorFeatures: [2] u64 #align 4;
+    };
+}
+
+CPU_INFORMATION :: _CPU_INFORMATION;
+PCPU_INFORMATION :: *_CPU_INFORMATION;
+
+_MINIDUMP_SYSTEM_INFO :: struct {
+    ProcessorArchitecture: u16 #align 4;
+    ProcessorLevel: u16;
+    ProcessorRevision: u16;
+    using anonymous_0: union {
+        Reserved0: u16 #align 2;
+        using anonymous_0_0: struct {
+            NumberOfProcessors: u8 #align 1;
+            ProductType: u8;
+        };
+    };
+    MajorVersion: ULONG32;
+    MinorVersion: ULONG32;
+    BuildNumber: ULONG32;
+    PlatformId: ULONG32;
+    CSDVersionRva: RVA;
+    using anonymous_1: union {
+        Reserved1: ULONG32 #align 4;
+        using anonymous_1_0: struct {
+            SuiteMask: u16 #align 2;
+            Reserved2: u16;
+        };
+    };
+    Cpu: CPU_INFORMATION;
+}
+
+MINIDUMP_SYSTEM_INFO :: _MINIDUMP_SYSTEM_INFO;
+PMINIDUMP_SYSTEM_INFO :: *_MINIDUMP_SYSTEM_INFO;
+
+_MINIDUMP_THREAD :: struct #no_padding {
+    ThreadId: ULONG32 #align 4;
+    SuspendCount: ULONG32;
+    PriorityClass: ULONG32;
+    Priority: ULONG32;
+    Teb: u64 #align 4;
+    Stack: MINIDUMP_MEMORY_DESCRIPTOR;
+    ThreadContext: MINIDUMP_LOCATION_DESCRIPTOR;
+}
+
+MINIDUMP_THREAD :: _MINIDUMP_THREAD;
+PMINIDUMP_THREAD :: *_MINIDUMP_THREAD;
+
+_MINIDUMP_THREAD_LIST :: struct {
+    NumberOfThreads: ULONG32 #align 4;
+    Threads: [0] MINIDUMP_THREAD;
+}
+
+MINIDUMP_THREAD_LIST :: _MINIDUMP_THREAD_LIST;
+PMINIDUMP_THREAD_LIST :: *_MINIDUMP_THREAD_LIST;
+
+_MINIDUMP_THREAD_EX :: struct #no_padding {
+    ThreadId: ULONG32 #align 4;
+    SuspendCount: ULONG32;
+    PriorityClass: ULONG32;
+    Priority: ULONG32;
+    Teb: u64 #align 4;
+    Stack: MINIDUMP_MEMORY_DESCRIPTOR;
+    ThreadContext: MINIDUMP_LOCATION_DESCRIPTOR;
+    BackingStore: MINIDUMP_MEMORY_DESCRIPTOR;
+}
+
+MINIDUMP_THREAD_EX :: _MINIDUMP_THREAD_EX;
+PMINIDUMP_THREAD_EX :: *_MINIDUMP_THREAD_EX;
+
+_MINIDUMP_THREAD_EX_LIST :: struct {
+    NumberOfThreads: ULONG32 #align 4;
+    Threads: [0] MINIDUMP_THREAD_EX;
+}
+
+MINIDUMP_THREAD_EX_LIST :: _MINIDUMP_THREAD_EX_LIST;
+PMINIDUMP_THREAD_EX_LIST :: *_MINIDUMP_THREAD_EX_LIST;
+
+_MINIDUMP_EXCEPTION :: struct #no_padding {
+    ExceptionCode: ULONG32 #align 4;
+    ExceptionFlags: ULONG32;
+    ExceptionRecord: u64 #align 4;
+    ExceptionAddress: u64 #align 4;
+    NumberParameters: ULONG32;
+    __unusedAlignment: ULONG32;
+    ExceptionInformation: [15] u64 #align 4;
+}
+
+MINIDUMP_EXCEPTION :: _MINIDUMP_EXCEPTION;
+PMINIDUMP_EXCEPTION :: *_MINIDUMP_EXCEPTION;
+
+MINIDUMP_EXCEPTION_STREAM :: struct {
+    ThreadId: ULONG32 #align 4;
+    __alignment: ULONG32;
+    ExceptionRecord: MINIDUMP_EXCEPTION;
+    ThreadContext: MINIDUMP_LOCATION_DESCRIPTOR;
+}
+
+PMINIDUMP_EXCEPTION_STREAM :: *MINIDUMP_EXCEPTION_STREAM;
+
+_MINIDUMP_MODULE :: struct #no_padding {
+    BaseOfImage: u64 #align 4;
+    SizeOfImage: ULONG32;
+    CheckSum: ULONG32;
+    TimeDateStamp: ULONG32;
+    ModuleNameRva: RVA;
+    VersionInfo: VS_FIXEDFILEINFO;
+    CvRecord: MINIDUMP_LOCATION_DESCRIPTOR;
+    MiscRecord: MINIDUMP_LOCATION_DESCRIPTOR;
+    Reserved0: u64 #align 4;
+    Reserved1: u64 #align 4;
+}
+
+MINIDUMP_MODULE :: _MINIDUMP_MODULE;
+PMINIDUMP_MODULE :: *_MINIDUMP_MODULE;
+
+_MINIDUMP_MODULE_LIST :: struct {
+    NumberOfModules: ULONG32 #align 4;
+    Modules: [0] MINIDUMP_MODULE;
+}
+
+MINIDUMP_MODULE_LIST :: _MINIDUMP_MODULE_LIST;
+PMINIDUMP_MODULE_LIST :: *_MINIDUMP_MODULE_LIST;
+
+_MINIDUMP_MEMORY_LIST :: struct {
+    NumberOfMemoryRanges: ULONG32 #align 4;
+    MemoryRanges: [0] MINIDUMP_MEMORY_DESCRIPTOR;
+}
+
+MINIDUMP_MEMORY_LIST :: _MINIDUMP_MEMORY_LIST;
+PMINIDUMP_MEMORY_LIST :: *_MINIDUMP_MEMORY_LIST;
+
+_MINIDUMP_MEMORY64_LIST :: struct #no_padding {
+    NumberOfMemoryRanges: u64 #align 4;
+    BaseRva: RVA64 #align 4;
+    MemoryRanges: [0] MINIDUMP_MEMORY_DESCRIPTOR64;
+}
+
+MINIDUMP_MEMORY64_LIST :: _MINIDUMP_MEMORY64_LIST;
+PMINIDUMP_MEMORY64_LIST :: *_MINIDUMP_MEMORY64_LIST;
+
+_MINIDUMP_EXCEPTION_INFORMATION :: struct #no_padding {
+    ThreadId: u32 #align 4;
+    ExceptionPointers: PEXCEPTION_POINTERS #align 4;
+    ClientPointers: WINBOOL;
+}
+
+MINIDUMP_EXCEPTION_INFORMATION :: _MINIDUMP_EXCEPTION_INFORMATION;
+PMINIDUMP_EXCEPTION_INFORMATION :: *_MINIDUMP_EXCEPTION_INFORMATION;
+
+_MINIDUMP_EXCEPTION_INFORMATION64 :: struct #no_padding {
+    ThreadId: u32 #align 4;
+    ExceptionRecord: u64 #align 4;
+    ContextRecord: u64 #align 4;
+    ClientPointers: WINBOOL;
+}
+
+MINIDUMP_EXCEPTION_INFORMATION64 :: _MINIDUMP_EXCEPTION_INFORMATION64;
+PMINIDUMP_EXCEPTION_INFORMATION64 :: *_MINIDUMP_EXCEPTION_INFORMATION64;
+
+using _MINIDUMP_HANDLE_OBJECT_INFORMATION_TYPE :: enum u32 {
+    MiniHandleObjectInformationNone :: cast(u32) (0);
+    MiniThreadInformation1 :: cast(u32) (1);
+    MiniMutantInformation1 :: cast(u32) (2);
+    MiniMutantInformation2 :: cast(u32) (3);
+    MiniProcessInformation1 :: cast(u32) (4);
+    MiniProcessInformation2 :: cast(u32) (5);
+    MiniEventInformation1 :: cast(u32) (6);
+    MiniSectionInformation1 :: cast(u32) (7);
+    MiniSemaphoreInformation1 :: cast(u32) (8);
+    MiniHandleObjectInformationTypeMax :: cast(u32) (9);
+}
+
+MINIDUMP_HANDLE_OBJECT_INFORMATION_TYPE :: _MINIDUMP_HANDLE_OBJECT_INFORMATION_TYPE;
+
+_MINIDUMP_HANDLE_OBJECT_INFORMATION :: struct {
+    NextInfoRva: RVA #align 4;
+    InfoType: ULONG32;
+    SizeOfInfo: ULONG32;
+}
+
+MINIDUMP_HANDLE_OBJECT_INFORMATION :: _MINIDUMP_HANDLE_OBJECT_INFORMATION;
+
+_MINIDUMP_HANDLE_DESCRIPTOR :: struct #no_padding {
+    Handle: u64 #align 4;
+    TypeNameRva: RVA;
+    ObjectNameRva: RVA;
+    Attributes: ULONG32;
+    GrantedAccess: ULONG32;
+    HandleCount: ULONG32;
+    PointerCount: ULONG32;
+}
+
+MINIDUMP_HANDLE_DESCRIPTOR :: _MINIDUMP_HANDLE_DESCRIPTOR;
+PMINIDUMP_HANDLE_DESCRIPTOR :: *_MINIDUMP_HANDLE_DESCRIPTOR;
+
+_MINIDUMP_HANDLE_DATA_STREAM :: struct {
+    SizeOfHeader: ULONG32 #align 4;
+    SizeOfDescriptor: ULONG32;
+    NumberOfDescriptors: ULONG32;
+    Reserved: ULONG32;
+}
+
+MINIDUMP_HANDLE_DATA_STREAM :: _MINIDUMP_HANDLE_DATA_STREAM;
+PMINIDUMP_HANDLE_DATA_STREAM :: *_MINIDUMP_HANDLE_DATA_STREAM;
+
+_MINIDUMP_FUNCTION_TABLE_DESCRIPTOR :: struct #no_padding {
+    MinimumAddress: u64 #align 4;
+    MaximumAddress: u64 #align 4;
+    BaseAddress: u64 #align 4;
+    EntryCount: ULONG32;
+    SizeOfAlignPad: ULONG32;
+}
+
+MINIDUMP_FUNCTION_TABLE_DESCRIPTOR :: _MINIDUMP_FUNCTION_TABLE_DESCRIPTOR;
+PMINIDUMP_FUNCTION_TABLE_DESCRIPTOR :: *_MINIDUMP_FUNCTION_TABLE_DESCRIPTOR;
+
+_MINIDUMP_FUNCTION_TABLE_STREAM :: struct {
+    SizeOfHeader: ULONG32 #align 4;
+    SizeOfDescriptor: ULONG32;
+    SizeOfNativeDescriptor: ULONG32;
+    SizeOfFunctionEntry: ULONG32;
+    NumberOfDescriptors: ULONG32;
+    SizeOfAlignPad: ULONG32;
+}
+
+MINIDUMP_FUNCTION_TABLE_STREAM :: _MINIDUMP_FUNCTION_TABLE_STREAM;
+PMINIDUMP_FUNCTION_TABLE_STREAM :: *_MINIDUMP_FUNCTION_TABLE_STREAM;
+
+_MINIDUMP_UNLOADED_MODULE :: struct #no_padding {
+    BaseOfImage: u64 #align 4;
+    SizeOfImage: ULONG32;
+    CheckSum: ULONG32;
+    TimeDateStamp: ULONG32;
+    ModuleNameRva: RVA;
+}
+
+MINIDUMP_UNLOADED_MODULE :: _MINIDUMP_UNLOADED_MODULE;
+PMINIDUMP_UNLOADED_MODULE :: *_MINIDUMP_UNLOADED_MODULE;
+
+_MINIDUMP_UNLOADED_MODULE_LIST :: struct {
+    SizeOfHeader: ULONG32 #align 4;
+    SizeOfEntry: ULONG32;
+    NumberOfEntries: ULONG32;
+}
+
+MINIDUMP_UNLOADED_MODULE_LIST :: _MINIDUMP_UNLOADED_MODULE_LIST;
+PMINIDUMP_UNLOADED_MODULE_LIST :: *_MINIDUMP_UNLOADED_MODULE_LIST;
+
+_MINIDUMP_MISC_INFO :: struct {
+    SizeOfInfo: ULONG32 #align 4;
+    Flags1: ULONG32;
+    ProcessId: ULONG32;
+    ProcessCreateTime: ULONG32;
+    ProcessUserTime: ULONG32;
+    ProcessKernelTime: ULONG32;
+}
+
+MINIDUMP_MISC_INFO :: _MINIDUMP_MISC_INFO;
+PMINIDUMP_MISC_INFO :: *_MINIDUMP_MISC_INFO;
+
+_MINIDUMP_USER_RECORD :: struct {
+    Type: ULONG32 #align 4;
+    Memory: MINIDUMP_LOCATION_DESCRIPTOR;
+}
+
+MINIDUMP_USER_RECORD :: _MINIDUMP_USER_RECORD;
+PMINIDUMP_USER_RECORD :: *_MINIDUMP_USER_RECORD;
+
+_MINIDUMP_USER_STREAM :: struct #no_padding {
+    Type: ULONG32 #align 4;
+    BufferSize: u32;
+    Buffer: PVOID #align 4;
+}
+
+MINIDUMP_USER_STREAM :: _MINIDUMP_USER_STREAM;
+PMINIDUMP_USER_STREAM :: *_MINIDUMP_USER_STREAM;
+
+_MINIDUMP_USER_STREAM_INFORMATION :: struct #no_padding {
+    UserStreamCount: u32 #align 4;
+    UserStreamArray: PMINIDUMP_USER_STREAM #align 4;
+}
+
+MINIDUMP_USER_STREAM_INFORMATION :: _MINIDUMP_USER_STREAM_INFORMATION;
+PMINIDUMP_USER_STREAM_INFORMATION :: *_MINIDUMP_USER_STREAM_INFORMATION;
+
+using _MINIDUMP_CALLBACK_TYPE :: enum u32 {
+    ModuleCallback :: cast(u32) (0);
+    ThreadCallback :: cast(u32) (1);
+    ThreadExCallback :: cast(u32) (2);
+    IncludeThreadCallback :: cast(u32) (3);
+    IncludeModuleCallback :: cast(u32) (4);
+    MemoryCallback :: cast(u32) (5);
+    CancelCallback :: cast(u32) (6);
+    WriteKernelMinidumpCallback :: cast(u32) (7);
+    KernelMinidumpStatusCallback :: cast(u32) (8);
+    RemoveMemoryCallback :: cast(u32) (9);
+    IncludeVmRegionCallback :: cast(u32) (10);
+    IoStartCallback :: cast(u32) (11);
+    IoWriteAllCallback :: cast(u32) (12);
+    IoFinishCallback :: cast(u32) (13);
+    ReadMemoryFailureCallback :: cast(u32) (14);
+    SecondaryFlagsCallback :: cast(u32) (15);
+    IsProcessSnapshotCallback :: cast(u32) (16);
+    VmStartCallback :: cast(u32) (17);
+    VmQueryCallback :: cast(u32) (18);
+    VmPreReadCallback :: cast(u32) (19);
+    VmPostReadCallback :: cast(u32) (20);
+}
+
+MINIDUMP_CALLBACK_TYPE :: _MINIDUMP_CALLBACK_TYPE;
+
+_MINIDUMP_THREAD_CALLBACK :: struct #no_padding {
+    ThreadId: u32 #align 4;
+    ThreadHandle: HANDLE #align 4;
+    Context: CONTEXT #align 4;
+    SizeOfContext: u32;
+    StackBase: u64 #align 4;
+    StackEnd: u64 #align 4;
+}
+
+MINIDUMP_THREAD_CALLBACK :: _MINIDUMP_THREAD_CALLBACK;
+PMINIDUMP_THREAD_CALLBACK :: *_MINIDUMP_THREAD_CALLBACK;
+
+_MINIDUMP_THREAD_EX_CALLBACK :: struct #no_padding {
+    ThreadId: u32 #align 4;
+    ThreadHandle: HANDLE #align 4;
+    Context: CONTEXT #align 4;
+    SizeOfContext: u32;
+    StackBase: u64 #align 4;
+    StackEnd: u64 #align 4;
+    BackingStoreBase: u64 #align 4;
+    BackingStoreEnd: u64 #align 4;
+}
+
+MINIDUMP_THREAD_EX_CALLBACK :: _MINIDUMP_THREAD_EX_CALLBACK;
+PMINIDUMP_THREAD_EX_CALLBACK :: *_MINIDUMP_THREAD_EX_CALLBACK;
+
+_MINIDUMP_INCLUDE_THREAD_CALLBACK :: struct {
+    ThreadId: u32 #align 4;
+}
+
+MINIDUMP_INCLUDE_THREAD_CALLBACK :: _MINIDUMP_INCLUDE_THREAD_CALLBACK;
+PMINIDUMP_INCLUDE_THREAD_CALLBACK :: *_MINIDUMP_INCLUDE_THREAD_CALLBACK;
+
+using _THREAD_WRITE_FLAGS :: enum u32 {
+    ThreadWriteThread :: cast(u32) (1);
+    ThreadWriteStack :: cast(u32) (2);
+    ThreadWriteContext :: cast(u32) (4);
+    ThreadWriteBackingStore :: cast(u32) (8);
+    ThreadWriteInstructionWindow :: cast(u32) (16);
+    ThreadWriteThreadData :: cast(u32) (32);
+    ThreadWriteThreadInfo :: cast(u32) (64);
+}
+
+THREAD_WRITE_FLAGS :: _THREAD_WRITE_FLAGS;
+
+_MINIDUMP_MODULE_CALLBACK :: struct #no_padding {
+    FullPath: PWCHAR #align 4;
+    BaseOfImage: u64 #align 4;
+    SizeOfImage: u32;
+    CheckSum: u32;
+    TimeDateStamp: u32;
+    VersionInfo: VS_FIXEDFILEINFO;
+    CvRecord: PVOID #align 4;
+    SizeOfCvRecord: u32;
+    MiscRecord: PVOID #align 4;
+    SizeOfMiscRecord: u32;
+}
+
+MINIDUMP_MODULE_CALLBACK :: _MINIDUMP_MODULE_CALLBACK;
+PMINIDUMP_MODULE_CALLBACK :: *_MINIDUMP_MODULE_CALLBACK;
+
+_MINIDUMP_INCLUDE_MODULE_CALLBACK :: struct #no_padding {
+    BaseOfImage: u64 #align 4;
+}
+
+MINIDUMP_INCLUDE_MODULE_CALLBACK :: _MINIDUMP_INCLUDE_MODULE_CALLBACK;
+PMINIDUMP_INCLUDE_MODULE_CALLBACK :: *_MINIDUMP_INCLUDE_MODULE_CALLBACK;
+
+using _MODULE_WRITE_FLAGS :: enum u32 {
+    ModuleWriteModule :: cast(u32) (1);
+    ModuleWriteDataSeg :: cast(u32) (2);
+    ModuleWriteMiscRecord :: cast(u32) (4);
+    ModuleWriteCvRecord :: cast(u32) (8);
+    ModuleReferencedByMemory :: cast(u32) (16);
+    ModuleWriteTlsData :: cast(u32) (32);
+    ModuleWriteCodeSegs :: cast(u32) (64);
+}
+
+MODULE_WRITE_FLAGS :: _MODULE_WRITE_FLAGS;
+
+using _MINIDUMP_SECONDARY_FLAGS :: enum u32 {
+    MiniSecondaryWithoutPowerInfo :: cast(u32) (1);
+}
+
+MINIDUMP_SECONDARY_FLAGS :: _MINIDUMP_SECONDARY_FLAGS;
+
+_MINIDUMP_CALLBACK_INPUT :: struct {
+    ProcessId: u32 #align 4;
+    ProcessHandle: HANDLE #align 4;
+    CallbackType: u32;
+    using anonymous_0: union {
+        Thread: MINIDUMP_THREAD_CALLBACK #align 4;
+        ThreadEx: MINIDUMP_THREAD_EX_CALLBACK;
+        Module: MINIDUMP_MODULE_CALLBACK;
+        IncludeThread: MINIDUMP_INCLUDE_THREAD_CALLBACK;
+        IncludeModule: MINIDUMP_INCLUDE_MODULE_CALLBACK;
+    };
+}
+
+MINIDUMP_CALLBACK_INPUT :: _MINIDUMP_CALLBACK_INPUT;
+PMINIDUMP_CALLBACK_INPUT :: *_MINIDUMP_CALLBACK_INPUT;
+
+_MINIDUMP_MEMORY_INFO :: struct #no_padding {
+    BaseAddress: u64 #align 4;
+    AllocationBase: u64 #align 4;
+    AllocationProtect: ULONG32;
+    __alignment1: ULONG32;
+    RegionSize: u64 #align 4;
+    State: ULONG32;
+    Protect: ULONG32;
+    Type: ULONG32;
+    __alignment2: ULONG32;
+}
+
+MINIDUMP_MEMORY_INFO :: _MINIDUMP_MEMORY_INFO;
+PMINIDUMP_MEMORY_INFO :: *_MINIDUMP_MEMORY_INFO;
+
+_MINIDUMP_MISC_INFO_2 :: struct {
+    SizeOfInfo: ULONG32 #align 4;
+    Flags1: ULONG32;
+    ProcessId: ULONG32;
+    ProcessCreateTime: ULONG32;
+    ProcessUserTime: ULONG32;
+    ProcessKernelTime: ULONG32;
+    ProcessorMaxMhz: ULONG32;
+    ProcessorCurrentMhz: ULONG32;
+    ProcessorMhzLimit: ULONG32;
+    ProcessorMaxIdleState: ULONG32;
+    ProcessorCurrentIdleState: ULONG32;
+}
+
+MINIDUMP_MISC_INFO_2 :: _MINIDUMP_MISC_INFO_2;
+PMINIDUMP_MISC_INFO_2 :: *_MINIDUMP_MISC_INFO_2;
+
+_MINIDUMP_MEMORY_INFO_LIST :: struct #no_padding {
+    SizeOfHeader: u32 #align 4;
+    SizeOfEntry: u32;
+    NumberOfEntries: u64 #align 4;
+}
+
+MINIDUMP_MEMORY_INFO_LIST :: _MINIDUMP_MEMORY_INFO_LIST;
+PMINIDUMP_MEMORY_INFO_LIST :: *_MINIDUMP_MEMORY_INFO_LIST;
+
+_MINIDUMP_CALLBACK_OUTPUT :: struct {
+    using anonymous_0: union {
+        ModuleWriteFlags: u32 #align 4;
+        ThreadWriteFlags: u32;
+        SecondaryFlags: u32;
+        using anonymous_0_0: struct #no_padding {
+            MemoryBase: u64 #align 4;
+            MemorySize: u32;
+        };
+        using anonymous_0_1: struct {
+            CheckCancel: WINBOOL #align 4;
+            Cancel: WINBOOL;
+        };
+        Handle: HANDLE #align 4;
+    };
+    using anonymous_1: struct {
+        VmRegion: MINIDUMP_MEMORY_INFO #align 4;
+        Continue: WINBOOL;
+    };
+    Status: HRESULT;
+}
+
+MINIDUMP_CALLBACK_OUTPUT :: _MINIDUMP_CALLBACK_OUTPUT;
+PMINIDUMP_CALLBACK_OUTPUT :: *_MINIDUMP_CALLBACK_OUTPUT;
+
+using _MINIDUMP_TYPE :: enum u32 {
+    MiniDumpNormal :: cast(u32) (0);
+    MiniDumpWithDataSegs :: cast(u32) (1);
+    MiniDumpWithFullMemory :: cast(u32) (2);
+    MiniDumpWithHandleData :: cast(u32) (4);
+    MiniDumpFilterMemory :: cast(u32) (8);
+    MiniDumpScanMemory :: cast(u32) (16);
+    MiniDumpWithUnloadedModules :: cast(u32) (32);
+    MiniDumpWithIndirectlyReferencedMemory :: cast(u32) (64);
+    MiniDumpFilterModulePaths :: cast(u32) (128);
+    MiniDumpWithProcessThreadData :: cast(u32) (256);
+    MiniDumpWithPrivateReadWriteMemory :: cast(u32) (512);
+    MiniDumpWithoutOptionalData :: cast(u32) (1024);
+    MiniDumpWithFullMemoryInfo :: cast(u32) (2048);
+    MiniDumpWithThreadInfo :: cast(u32) (4096);
+    MiniDumpWithCodeSegs :: cast(u32) (8192);
+    MiniDumpWithoutAuxiliaryState :: cast(u32) (16384);
+    MiniDumpWithFullAuxiliaryState :: cast(u32) (32768);
+    MiniDumpWithPrivateWriteCopyMemory :: cast(u32) (65536);
+    MiniDumpIgnoreInaccessibleMemory :: cast(u32) (131072);
+    MiniDumpWithTokenInformation :: cast(u32) (262144);
+    MiniDumpWithModuleHeaders :: cast(u32) (524288);
+    MiniDumpFilterTriage :: cast(u32) (1048576);
+    MiniDumpWithAvxXStateContext :: cast(u32) (2097152);
+    MiniDumpWithIptTrace :: cast(u32) (4194304);
+    MiniDumpScanInaccessiblePartialPages :: cast(u32) (8388608);
+    MiniDumpValidTypeFlags :: cast(u32) (16777215);
+}
+
+MINIDUMP_TYPE :: _MINIDUMP_TYPE;
+
+_MINIDUMP_THREAD_INFO :: struct #no_padding {
+    ThreadId: ULONG32 #align 4;
+    DumpFlags: ULONG32;
+    DumpError: ULONG32;
+    ExitStatus: ULONG32;
+    CreateTime: u64 #align 4;
+    ExitTime: u64 #align 4;
+    KernelTime: u64 #align 4;
+    UserTime: u64 #align 4;
+    StartAddress: u64 #align 4;
+    Affinity: u64 #align 4;
+}
+
+MINIDUMP_THREAD_INFO :: _MINIDUMP_THREAD_INFO;
+PMINIDUMP_THREAD_INFO :: *_MINIDUMP_THREAD_INFO;
+
+_MINIDUMP_THREAD_INFO_LIST :: struct {
+    SizeOfHeader: u32 #align 4;
+    SizeOfEntry: u32;
+    NumberOfEntries: u32;
+}
+
+MINIDUMP_THREAD_INFO_LIST :: _MINIDUMP_THREAD_INFO_LIST;
+PMINIDUMP_THREAD_INFO_LIST :: *_MINIDUMP_THREAD_INFO_LIST;
+
+_MINIDUMP_HANDLE_OPERATION_LIST :: struct {
+    SizeOfHeader: ULONG32 #align 4;
+    SizeOfEntry: ULONG32;
+    NumberOfEntries: ULONG32;
+    Reserved: ULONG32;
+}
+
+MINIDUMP_HANDLE_OPERATION_LIST :: _MINIDUMP_HANDLE_OPERATION_LIST;
+PMINIDUMP_HANDLE_OPERATION_LIST :: *_MINIDUMP_HANDLE_OPERATION_LIST;
+MINIDUMP_CALLBACK_ROUTINE :: #type (CallbackParam: PVOID, CallbackInput: PMINIDUMP_CALLBACK_INPUT, CallbackOutput: PMINIDUMP_CALLBACK_OUTPUT) -> WINBOOL #c_call;
+
+_MINIDUMP_CALLBACK_INFORMATION :: struct #no_padding {
+    CallbackRoutine: MINIDUMP_CALLBACK_ROUTINE #align 4;
+    CallbackParam: PVOID #align 4;
+}
+
+MINIDUMP_CALLBACK_INFORMATION :: _MINIDUMP_CALLBACK_INFORMATION;
+PMINIDUMP_CALLBACK_INFORMATION :: *_MINIDUMP_CALLBACK_INFORMATION;
+MiniDumpWriteDump :: (hProcess: HANDLE, ProcessId: u32, hFile: HANDLE, DumpType: MINIDUMP_TYPE, ExceptionParam: PMINIDUMP_EXCEPTION_INFORMATION, UserStreamParam: PMINIDUMP_USER_STREAM_INFORMATION, CallbackParam: PMINIDUMP_CALLBACK_INFORMATION) -> WINBOOL #c_call #foreign dbghelp;
+MiniDumpReadDumpStream :: (BaseOfDump: PVOID, StreamNumber: u32, Dir: *PMINIDUMP_DIRECTORY, StreamPointer: *PVOID, StreamSize: *u32) -> WINBOOL #c_call #foreign dbghelp;
+EnumerateLoadedModulesEx :: (hProcess: HANDLE, EnumLoadedModulesCallback: PENUMLOADED_MODULES_CALLBACK64, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+EnumerateLoadedModulesExW :: (hProcess: HANDLE, EnumLoadedModulesCallback: PENUMLOADED_MODULES_CALLBACKW64, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymAddSourceStream :: (hProcess: HANDLE, Base: u64, StreamFile: PCSTR, Buffer: PBYTE, Size: u64) -> WINBOOL #c_call #foreign dbghelp;
+SymAddSourceStreamW :: (hProcess: HANDLE, Base: u64, StreamFile: PCWSTR, Buffer: PBYTE, Size: u64) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumSourceLines :: (hProcess: HANDLE, Base: u64, Obj: PCSTR, File: PCSTR, Line: u32, Flags: u32, EnumLinesCallback: PSYM_ENUMLINES_CALLBACK, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumSourceLinesW :: (hProcess: HANDLE, Base: u64, Obj: PCWSTR, File: PCWSTR, Line: u32, Flags: u32, EnumLinesCallback: PSYM_ENUMLINES_CALLBACKW, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumTypesByName :: (hProcess: HANDLE, BaseOfDll: u64, mask: PCSTR, EnumSymbolsCallback: PSYM_ENUMERATESYMBOLS_CALLBACK, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymEnumTypesByNameW :: (hProcess: HANDLE, BaseOfDll: u64, mask: PCSTR, EnumSymbolsCallback: PSYM_ENUMERATESYMBOLS_CALLBACKW, UserContext: PVOID) -> WINBOOL #c_call #foreign dbghelp;
+SymFindDebugInfoFile :: (hProcess: HANDLE, FileName: PCSTR, DebugFilePath: PSTR, Callback: PFIND_DEBUG_FILE_CALLBACK, CallerData: PVOID) -> HANDLE #c_call #foreign dbghelp;
+SymFindDebugInfoFileW :: (hProcess: HANDLE, FileName: PCWSTR, DebugFilePath: PWSTR, Callback: PFIND_DEBUG_FILE_CALLBACKW, CallerData: PVOID) -> HANDLE #c_call #foreign dbghelp;
+SymFindExecutableImage :: (hProcess: HANDLE, FileName: PCSTR, ImageFilePath: PSTR, Callback: PFIND_EXE_FILE_CALLBACK, CallerData: PVOID) -> HANDLE #c_call #foreign dbghelp;
+SymFindExecutableImageW :: (hProcess: HANDLE, FileName: PCWSTR, ImageFilePath: PWSTR, Callback: PFIND_EXE_FILE_CALLBACKW, CallerData: PVOID) -> HANDLE #c_call #foreign dbghelp;
+SymFromIndex :: (hProcess: HANDLE, BaseOfDll: u64, Index: u32, Symbol: PSYMBOL_INFO) -> WINBOOL #c_call #foreign dbghelp;
+SymFromIndexW :: (hProcess: HANDLE, BaseOfDll: u64, Index: u32, Symbol: PSYMBOL_INFOW) -> WINBOOL #c_call #foreign dbghelp;
+SymGetScope :: (hProcess: HANDLE, BaseOfDll: u64, Index: u32, Symbol: PSYMBOL_INFO) -> WINBOOL #c_call #foreign dbghelp;
+SymGetScopeW :: (hProcess: HANDLE, BaseOfDll: u64, Index: u32, Symbol: PSYMBOL_INFOW) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSourceFileFromToken :: (hProcess: HANDLE, Token: PVOID, Params: PCSTR, FilePath: PSTR, Size: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSourceFileFromTokenW :: (hProcess: HANDLE, Token: PVOID, Params: PCWSTR, FilePath: PWSTR, Size: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSourceFileToken :: (hProcess: HANDLE, Base: u64, FileSpec: PCSTR, Token: *PVOID, Size: *u32) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSourceFileTokenW :: (hProcess: HANDLE, Base: u64, FileSpec: PCWSTR, Token: *PVOID, Size: *u32) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSourceFile :: (hProcess: HANDLE, Base: u64, Params: PCSTR, FileSpec: PCSTR, FilePath: PSTR, Size: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSourceFileW :: (hProcess: HANDLE, Base: u64, Params: PCWSTR, FileSpec: PCWSTR, FilePath: PWSTR, Size: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSourceVarFromToken :: (hProcess: HANDLE, Token: PVOID, Params: PCSTR, VarName: PCSTR, Value: PSTR, Size: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSourceVarFromTokenW :: (hProcess: HANDLE, Token: PVOID, Params: PCWSTR, VarName: PCWSTR, Value: PWSTR, Size: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSymbolFile :: (hProcess: HANDLE, SymPath: PCSTR, ImageFile: PCSTR, Type: u32, SymbolFile: PSTR, cSymbolFile: u64, DbgFile: PSTR, cDbgFile: u64) -> WINBOOL #c_call #foreign dbghelp;
+SymGetSymbolFileW :: (hProcess: HANDLE, SymPath: PCWSTR, ImageFile: PCWSTR, Type: u32, SymbolFile: PWSTR, cSymbolFile: u64, DbgFile: PWSTR, cDbgFile: u64) -> WINBOOL #c_call #foreign dbghelp;
+SymNext :: (hProcess: HANDLE, Symbol: PSYMBOL_INFO) -> WINBOOL #c_call #foreign dbghelp;
+SymNextW :: (hProcess: HANDLE, Symbol: PSYMBOL_INFOW) -> WINBOOL #c_call #foreign dbghelp;
+SymPrev :: (hProcess: HANDLE, Symbol: PSYMBOL_INFO) -> WINBOOL #c_call #foreign dbghelp;
+SymPrevW :: (hProcess: HANDLE, Symbol: PSYMBOL_INFOW) -> WINBOOL #c_call #foreign dbghelp;
+SymRefreshModuleList :: (hProcess: HANDLE) -> WINBOOL #c_call #foreign dbghelp;
+SymSearch :: (hProcess: HANDLE, BaseOfDll: u64, Index: u32, SymTag: u32, Mask: PCSTR, Address: DWORD64, EnumSymbolsCallback: PSYM_ENUMERATESYMBOLS_CALLBACK, UserContext: PVOID, Options: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymSearchW :: (hProcess: HANDLE, BaseOfDll: u64, Index: u32, SymTag: u32, Mask: PCWSTR, Address: DWORD64, EnumSymbolsCallback: PSYM_ENUMERATESYMBOLS_CALLBACKW, UserContext: PVOID, Options: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymSrvGetFileIndexString :: (hProcess: HANDLE, SrvPath: PCSTR, File: PCSTR, Index: PSTR, Size: u64, Flags: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymSrvGetFileIndexStringW :: (hProcess: HANDLE, SrvPath: PCWSTR, File: PCWSTR, Index: PWSTR, Size: u64, Flags: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymSrvGetFileIndexInfo :: (File: PCSTR, Info: PSYMSRV_INDEX_INFO, Flags: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymSrvGetFileIndexInfoW :: (File: PCWSTR, Info: PSYMSRV_INDEX_INFOW, Flags: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymSrvGetFileIndexes :: (File: PCTSTR, Id: *GUID, Val1: *u32, Val2: *u32, Flags: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymSrvGetFileIndexesW :: (File: PCWSTR, Id: *GUID, Val1: *u32, Val2: *u32, Flags: u32) -> WINBOOL #c_call #foreign dbghelp;
+SymSrvGetSupplement :: (hProcess: HANDLE, SymPath: PCSTR, Node: PCSTR, File: PCSTR) -> PCSTR #c_call #foreign dbghelp;
+SymSrvGetSupplementW :: (hProcess: HANDLE, SymPath: PCWSTR, Node: PCWSTR, File: PCWSTR) -> PCWSTR #c_call #foreign dbghelp;
+SymSrvIsStore :: (hProcess: HANDLE, path: PCSTR) -> WINBOOL #c_call #foreign dbghelp;
+SymSrvIsStoreW :: (hProcess: HANDLE, path: PCWSTR) -> WINBOOL #c_call #foreign dbghelp;
+SymSrvStoreFile :: (hProcess: HANDLE, SrvPath: PCSTR, File: PCSTR, Flags: u32) -> PCSTR #c_call #foreign dbghelp;
+SymSrvStoreFileW :: (hProcess: HANDLE, SrvPath: PCWSTR, File: PCWSTR, Flags: u32) -> PCWSTR #c_call #foreign dbghelp;
+SymSrvStoreSupplement :: (hProcess: HANDLE, SymPath: PCTSTR, Node: PCSTR, File: PCSTR, Flags: u32) -> PCSTR #c_call #foreign dbghelp;
+SymSrvStoreSupplementW :: (hProcess: HANDLE, SymPath: PCWSTR, Node: PCWSTR, File: PCWSTR, Flags: u32) -> PCWSTR #c_call #foreign dbghelp;
+SymSrvDeltaName :: (hProcess: HANDLE, SymPath: PCSTR, Type: PCSTR, File1: PCSTR, File2: PCSTR) -> PCSTR #c_call #foreign dbghelp;
+SymSrvDeltaNameW :: (hProcess: HANDLE, SymPath: PCWSTR, Type: PCWSTR, File1: PCWSTR, File2: PCWSTR) -> PCWSTR #c_call #foreign dbghelp;
+
 _SHITEMID :: struct #no_padding {
     cb: u16 #align 1;
     abID: [1] u8;
@@ -41302,7 +42846,7 @@ SHRegGetIntW :: (hk: HKEY, pwzKey: LPCWSTR, iDefault: s32) -> s32 #c_call #forei
 SHRegGetBoolUSValueA :: (pszSubKey: LPCSTR, pszValue: LPCSTR, fIgnoreHKCU: WINBOOL, fDefault: WINBOOL) -> WINBOOL #c_call #foreign shlwapi;
 SHRegGetBoolUSValueW :: (pszSubKey: LPCWSTR, pszValue: LPCWSTR, fIgnoreHKCU: WINBOOL, fDefault: WINBOOL) -> WINBOOL #c_call #foreign shlwapi;
 
-using anon_enum :: enum u32 {
+using anon_enum_1 :: enum u32 {
     ASSOCF_NONE :: cast(u32) (0);
     ASSOCF_INIT_NOREMAPCLSID :: cast(u32) (1);
     ASSOCF_INIT_BYEXENAME :: cast(u32) (2);
@@ -44134,7 +45678,7 @@ SHBrowseForFolderA :: (lpbi: LPBROWSEINFOA) -> LPITEMIDLIST #c_call #foreign she
 SHBrowseForFolderW :: (lpbi: LPBROWSEINFOW) -> LPITEMIDLIST #c_call #foreign shell32;
 SHLoadInProc :: (rclsid: *IID) -> HRESULT #c_call #foreign shell32;
 
-using anon_enum_1 :: enum u32 {
+using anon_enum_2 :: enum u32 {
     ISHCUTCMDID_DOWNLOADICON :: cast(u32) (0);
     ISHCUTCMDID_INTSHORTCUTCREATE :: cast(u32) (1);
     ISHCUTCMDID_COMMITHISTORY :: cast(u32) (2);
@@ -44272,7 +45816,7 @@ IShellFolderBandVtbl :: struct #no_padding {
     GetBandInfoSFB: (This: *IShellFolderBand, pbi: PBANDINFOSFB) -> HRESULT #c_call #align 1;
 }
 
-using anon_enum_2 :: enum u32 {
+using anon_enum_3 :: enum u32 {
     SFBID_PIDLCHANGED :: cast(u32) (0);
 }
 
@@ -44287,7 +45831,7 @@ IDeskBarClientVtbl :: struct #no_padding {
     GetSize: (This: *IDeskBarClient, dwWhich: u32, prc: LPRECT) -> HRESULT #c_call #align 1;
 }
 
-using anon_enum_3 :: enum u32 {
+using anon_enum_4 :: enum u32 {
     DBCID_EMPTY :: cast(u32) (0);
     DBCID_ONDRAG :: cast(u32) (1);
     DBCID_CLSIDOFBAR :: cast(u32) (2);
@@ -44884,7 +46428,7 @@ IInitializeObjectVtbl :: struct #no_padding {
     Initialize: (This: *IInitializeObject) -> HRESULT #c_call #align 1;
 }
 
-using anon_enum_4 :: enum u32 {
+using anon_enum_5 :: enum u32 {
     BMICON_LARGE :: cast(u32) (0);
     BMICON_SMALL :: cast(u32) (1);
 }
@@ -55348,6 +56892,629 @@ NET_ADDRESS_INFO_ :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(tagIMECHARPOSITION, "pt") == 8);
 #assert(offset_of(tagIMECHARPOSITION, "cLineHeight") == 16);
 #assert(offset_of(tagIMECHARPOSITION, "rcDocument") == 20);
+#assert(size_of(_LOADED_IMAGE) == 88);
+#assert(align_of(_LOADED_IMAGE) == 8);
+#assert(offset_of(_LOADED_IMAGE, "ModuleName") == 0);
+#assert(offset_of(_LOADED_IMAGE, "hFile") == 8);
+#assert(offset_of(_LOADED_IMAGE, "MappedAddress") == 16);
+#assert(offset_of(_LOADED_IMAGE, "FileHeader") == 24);
+#assert(offset_of(_LOADED_IMAGE, "LastRvaSection") == 32);
+#assert(offset_of(_LOADED_IMAGE, "NumberOfSections") == 40);
+#assert(offset_of(_LOADED_IMAGE, "Sections") == 48);
+#assert(offset_of(_LOADED_IMAGE, "Characteristics") == 56);
+#assert(offset_of(_LOADED_IMAGE, "fSystemImage") == 60);
+#assert(offset_of(_LOADED_IMAGE, "fDOSImage") == 61);
+#assert(offset_of(_LOADED_IMAGE, "fReadOnly") == 62);
+#assert(offset_of(_LOADED_IMAGE, "Version") == 63);
+#assert(offset_of(_LOADED_IMAGE, "Links") == 64);
+#assert(offset_of(_LOADED_IMAGE, "SizeOfImage") == 80);
+#assert(size_of(_MODLOAD_DATA) == 24);
+#assert(align_of(_MODLOAD_DATA) == 8);
+#assert(offset_of(_MODLOAD_DATA, "ssize") == 0);
+#assert(offset_of(_MODLOAD_DATA, "ssig") == 4);
+#assert(offset_of(_MODLOAD_DATA, "data") == 8);
+#assert(offset_of(_MODLOAD_DATA, "size") == 16);
+#assert(offset_of(_MODLOAD_DATA, "flags") == 20);
+#assert(size_of(_MODLOAD_CVMISC) == 40);
+#assert(align_of(_MODLOAD_CVMISC) == 8);
+#assert(offset_of(_MODLOAD_CVMISC, "oCV") == 0);
+#assert(offset_of(_MODLOAD_CVMISC, "cCV") == 8);
+#assert(offset_of(_MODLOAD_CVMISC, "oMisc") == 16);
+#assert(offset_of(_MODLOAD_CVMISC, "cMisc") == 24);
+#assert(offset_of(_MODLOAD_CVMISC, "dtImage") == 32);
+#assert(offset_of(_MODLOAD_CVMISC, "cImage") == 36);
+#assert(size_of(_tagADDRESS64) == 16);
+#assert(align_of(_tagADDRESS64) == 8);
+#assert(offset_of(_tagADDRESS64, "Offset") == 0);
+#assert(offset_of(_tagADDRESS64, "Segment") == 8);
+#assert(offset_of(_tagADDRESS64, "Mode") == 12);
+#assert(size_of(_KDHELP64) == 112);
+#assert(align_of(_KDHELP64) == 8);
+#assert(offset_of(_KDHELP64, "Thread") == 0);
+#assert(offset_of(_KDHELP64, "ThCallbackStack") == 8);
+#assert(offset_of(_KDHELP64, "ThCallbackBStore") == 12);
+#assert(offset_of(_KDHELP64, "NextCallback") == 16);
+#assert(offset_of(_KDHELP64, "FramePointer") == 20);
+#assert(offset_of(_KDHELP64, "KiCallUserMode") == 24);
+#assert(offset_of(_KDHELP64, "KeUserCallbackDispatcher") == 32);
+#assert(offset_of(_KDHELP64, "SystemRangeStart") == 40);
+#assert(offset_of(_KDHELP64, "KiUserExceptionDispatcher") == 48);
+#assert(offset_of(_KDHELP64, "StackBase") == 56);
+#assert(offset_of(_KDHELP64, "StackLimit") == 64);
+#assert(offset_of(_KDHELP64, "BuildVersion") == 72);
+#assert(offset_of(_KDHELP64, "RetpolineStubFunctionTableSize") == 76);
+#assert(offset_of(_KDHELP64, "RetpolineStubFunctionTable") == 80);
+#assert(offset_of(_KDHELP64, "RetpolineStubOffset") == 88);
+#assert(offset_of(_KDHELP64, "RetpolineStubSize") == 92);
+#assert(offset_of(_KDHELP64, "Reserved0") == 96);
+#assert(size_of(_tagSTACKFRAME64) == 264);
+#assert(align_of(_tagSTACKFRAME64) == 8);
+#assert(offset_of(_tagSTACKFRAME64, "AddrPC") == 0);
+#assert(offset_of(_tagSTACKFRAME64, "AddrReturn") == 16);
+#assert(offset_of(_tagSTACKFRAME64, "AddrFrame") == 32);
+#assert(offset_of(_tagSTACKFRAME64, "AddrStack") == 48);
+#assert(offset_of(_tagSTACKFRAME64, "AddrBStore") == 64);
+#assert(offset_of(_tagSTACKFRAME64, "FuncTableEntry") == 80);
+#assert(offset_of(_tagSTACKFRAME64, "Params") == 88);
+#assert(offset_of(_tagSTACKFRAME64, "Far") == 120);
+#assert(offset_of(_tagSTACKFRAME64, "Virtual") == 124);
+#assert(offset_of(_tagSTACKFRAME64, "Reserved") == 128);
+#assert(offset_of(_tagSTACKFRAME64, "KdHelp") == 152);
+#assert(size_of(_tagSTACKFRAME_EX) == 272);
+#assert(align_of(_tagSTACKFRAME_EX) == 8);
+#assert(offset_of(_tagSTACKFRAME_EX, "AddrPC") == 0);
+#assert(offset_of(_tagSTACKFRAME_EX, "AddrReturn") == 16);
+#assert(offset_of(_tagSTACKFRAME_EX, "AddrFrame") == 32);
+#assert(offset_of(_tagSTACKFRAME_EX, "AddrStack") == 48);
+#assert(offset_of(_tagSTACKFRAME_EX, "AddrBStore") == 64);
+#assert(offset_of(_tagSTACKFRAME_EX, "FuncTableEntry") == 80);
+#assert(offset_of(_tagSTACKFRAME_EX, "Params") == 88);
+#assert(offset_of(_tagSTACKFRAME_EX, "Far") == 120);
+#assert(offset_of(_tagSTACKFRAME_EX, "Virtual") == 124);
+#assert(offset_of(_tagSTACKFRAME_EX, "Reserved") == 128);
+#assert(offset_of(_tagSTACKFRAME_EX, "KdHelp") == 152);
+#assert(offset_of(_tagSTACKFRAME_EX, "StackFrameSize") == 264);
+#assert(offset_of(_tagSTACKFRAME_EX, "InlineFrameContext") == 268);
+#assert(size_of(API_VERSION) == 8);
+#assert(align_of(API_VERSION) == 2);
+#assert(offset_of(API_VERSION, "MajorVersion") == 0);
+#assert(offset_of(API_VERSION, "MinorVersion") == 2);
+#assert(offset_of(API_VERSION, "Revision") == 4);
+#assert(offset_of(API_VERSION, "Reserved") == 6);
+#assert(size_of(_IMAGEHLP_SYMBOL64) == 32);
+#assert(align_of(_IMAGEHLP_SYMBOL64) == 8);
+#assert(offset_of(_IMAGEHLP_SYMBOL64, "SizeOfStruct") == 0);
+#assert(offset_of(_IMAGEHLP_SYMBOL64, "Address") == 8);
+#assert(offset_of(_IMAGEHLP_SYMBOL64, "Size") == 16);
+#assert(offset_of(_IMAGEHLP_SYMBOL64, "Flags") == 20);
+#assert(offset_of(_IMAGEHLP_SYMBOL64, "MaxNameLength") == 24);
+#assert(offset_of(_IMAGEHLP_SYMBOL64, "Name") == 28);
+#assert(size_of(_IMAGEHLP_SYMBOL64_PACKAGE) == 2040);
+#assert(align_of(_IMAGEHLP_SYMBOL64_PACKAGE) == 8);
+#assert(offset_of(_IMAGEHLP_SYMBOL64_PACKAGE, "sym") == 0);
+#assert(offset_of(_IMAGEHLP_SYMBOL64_PACKAGE, "name") == 32);
+#assert(size_of(_IMAGEHLP_MODULE64) == 1680);
+#assert(align_of(_IMAGEHLP_MODULE64) == 8);
+#assert(offset_of(_IMAGEHLP_MODULE64, "SizeOfStruct") == 0);
+#assert(offset_of(_IMAGEHLP_MODULE64, "BaseOfImage") == 8);
+#assert(offset_of(_IMAGEHLP_MODULE64, "ImageSize") == 16);
+#assert(offset_of(_IMAGEHLP_MODULE64, "TimeDateStamp") == 20);
+#assert(offset_of(_IMAGEHLP_MODULE64, "CheckSum") == 24);
+#assert(offset_of(_IMAGEHLP_MODULE64, "NumSyms") == 28);
+#assert(offset_of(_IMAGEHLP_MODULE64, "SymType") == 32);
+#assert(offset_of(_IMAGEHLP_MODULE64, "ModuleName") == 36);
+#assert(offset_of(_IMAGEHLP_MODULE64, "ImageName") == 68);
+#assert(offset_of(_IMAGEHLP_MODULE64, "LoadedImageName") == 324);
+#assert(offset_of(_IMAGEHLP_MODULE64, "LoadedPdbName") == 580);
+#assert(offset_of(_IMAGEHLP_MODULE64, "CVSig") == 836);
+#assert(offset_of(_IMAGEHLP_MODULE64, "CVData") == 840);
+#assert(offset_of(_IMAGEHLP_MODULE64, "PdbSig") == 1620);
+#assert(offset_of(_IMAGEHLP_MODULE64, "PdbSig70") == 1624);
+#assert(offset_of(_IMAGEHLP_MODULE64, "PdbAge") == 1640);
+#assert(offset_of(_IMAGEHLP_MODULE64, "PdbUnmatched") == 1644);
+#assert(offset_of(_IMAGEHLP_MODULE64, "DbgUnmatched") == 1648);
+#assert(offset_of(_IMAGEHLP_MODULE64, "LineNumbers") == 1652);
+#assert(offset_of(_IMAGEHLP_MODULE64, "GlobalSymbols") == 1656);
+#assert(offset_of(_IMAGEHLP_MODULE64, "TypeInfo") == 1660);
+#assert(offset_of(_IMAGEHLP_MODULE64, "SourceIndexed") == 1664);
+#assert(offset_of(_IMAGEHLP_MODULE64, "Publics") == 1668);
+#assert(offset_of(_IMAGEHLP_MODULE64, "MachineType") == 1672);
+#assert(offset_of(_IMAGEHLP_MODULE64, "Reserved") == 1676);
+#assert(size_of(_IMAGEHLP_MODULE64_EX) == 1688);
+#assert(align_of(_IMAGEHLP_MODULE64_EX) == 8);
+#assert(offset_of(_IMAGEHLP_MODULE64_EX, "Module") == 0);
+#assert(offset_of(_IMAGEHLP_MODULE64_EX, "RegionFlags") == 1680);
+#assert(size_of(_IMAGEHLP_MODULE64W) == 3264);
+#assert(align_of(_IMAGEHLP_MODULE64W) == 8);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "SizeOfStruct") == 0);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "BaseOfImage") == 8);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "ImageSize") == 16);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "TimeDateStamp") == 20);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "CheckSum") == 24);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "NumSyms") == 28);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "SymType") == 32);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "ModuleName") == 36);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "ImageName") == 100);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "LoadedImageName") == 612);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "LoadedPdbName") == 1124);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "CVSig") == 1636);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "CVData") == 1640);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "PdbSig") == 3200);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "PdbSig70") == 3204);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "PdbAge") == 3220);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "PdbUnmatched") == 3224);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "DbgUnmatched") == 3228);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "LineNumbers") == 3232);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "GlobalSymbols") == 3236);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "TypeInfo") == 3240);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "SourceIndexed") == 3244);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "Publics") == 3248);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "MachineType") == 3252);
+#assert(offset_of(_IMAGEHLP_MODULE64W, "Reserved") == 3256);
+#assert(size_of(_IMAGEHLP_MODULEW64_EX) == 3272);
+#assert(align_of(_IMAGEHLP_MODULEW64_EX) == 8);
+#assert(offset_of(_IMAGEHLP_MODULEW64_EX, "Module") == 0);
+#assert(offset_of(_IMAGEHLP_MODULEW64_EX, "RegionFlags") == 3264);
+#assert(size_of(_IMAGEHLP_LINE64) == 40);
+#assert(align_of(_IMAGEHLP_LINE64) == 8);
+#assert(offset_of(_IMAGEHLP_LINE64, "SizeOfStruct") == 0);
+#assert(offset_of(_IMAGEHLP_LINE64, "Key") == 8);
+#assert(offset_of(_IMAGEHLP_LINE64, "LineNumber") == 16);
+#assert(offset_of(_IMAGEHLP_LINE64, "FileName") == 24);
+#assert(offset_of(_IMAGEHLP_LINE64, "Address") == 32);
+#assert(size_of(_IMAGEHLP_LINEW64) == 40);
+#assert(align_of(_IMAGEHLP_LINEW64) == 8);
+#assert(offset_of(_IMAGEHLP_LINEW64, "SizeOfStruct") == 0);
+#assert(offset_of(_IMAGEHLP_LINEW64, "Key") == 8);
+#assert(offset_of(_IMAGEHLP_LINEW64, "LineNumber") == 16);
+#assert(offset_of(_IMAGEHLP_LINEW64, "FileName") == 24);
+#assert(offset_of(_IMAGEHLP_LINEW64, "Address") == 32);
+#assert(size_of(_SOURCEFILE) == 16);
+#assert(align_of(_SOURCEFILE) == 8);
+#assert(offset_of(_SOURCEFILE, "ModBase") == 0);
+#assert(offset_of(_SOURCEFILE, "FileName") == 8);
+#assert(size_of(_SOURCEFILEW) == 16);
+#assert(align_of(_SOURCEFILEW) == 8);
+#assert(offset_of(_SOURCEFILEW, "ModBase") == 0);
+#assert(offset_of(_SOURCEFILEW, "FileName") == 8);
+#assert(size_of(_IMAGEHLP_CBA_READ_MEMORY) == 32);
+#assert(align_of(_IMAGEHLP_CBA_READ_MEMORY) == 8);
+#assert(offset_of(_IMAGEHLP_CBA_READ_MEMORY, "addr") == 0);
+#assert(offset_of(_IMAGEHLP_CBA_READ_MEMORY, "buf") == 8);
+#assert(offset_of(_IMAGEHLP_CBA_READ_MEMORY, "bytes") == 16);
+#assert(offset_of(_IMAGEHLP_CBA_READ_MEMORY, "bytesread") == 24);
+#assert(size_of(_IMAGEHLP_CBA_EVENT) == 24);
+#assert(align_of(_IMAGEHLP_CBA_EVENT) == 8);
+#assert(offset_of(_IMAGEHLP_CBA_EVENT, "severity") == 0);
+#assert(offset_of(_IMAGEHLP_CBA_EVENT, "code") == 4);
+#assert(offset_of(_IMAGEHLP_CBA_EVENT, "desc") == 8);
+#assert(offset_of(_IMAGEHLP_CBA_EVENT, "object") == 16);
+#assert(size_of(_IMAGEHLP_DEFERRED_SYMBOL_LOAD64) == 304);
+#assert(align_of(_IMAGEHLP_DEFERRED_SYMBOL_LOAD64) == 8);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOAD64, "SizeOfStruct") == 0);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOAD64, "BaseOfImage") == 8);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOAD64, "CheckSum") == 16);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOAD64, "TimeDateStamp") == 20);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOAD64, "FileName") == 24);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOAD64, "Reparse") == 284);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOAD64, "hFile") == 288);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOAD64, "Flags") == 296);
+#assert(size_of(_IMAGEHLP_DEFERRED_SYMBOL_LOADW64) == 568);
+#assert(align_of(_IMAGEHLP_DEFERRED_SYMBOL_LOADW64) == 8);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOADW64, "SizeOfStruct") == 0);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOADW64, "BaseOfImage") == 8);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOADW64, "CheckSum") == 16);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOADW64, "TimeDateStamp") == 20);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOADW64, "FileName") == 24);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOADW64, "Reparse") == 546);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOADW64, "hFile") == 552);
+#assert(offset_of(_IMAGEHLP_DEFERRED_SYMBOL_LOADW64, "Flags") == 560);
+#assert(size_of(_IMAGEHLP_DUPLICATE_SYMBOL64) == 24);
+#assert(align_of(_IMAGEHLP_DUPLICATE_SYMBOL64) == 8);
+#assert(offset_of(_IMAGEHLP_DUPLICATE_SYMBOL64, "SizeOfStruct") == 0);
+#assert(offset_of(_IMAGEHLP_DUPLICATE_SYMBOL64, "NumberOfDups") == 4);
+#assert(offset_of(_IMAGEHLP_DUPLICATE_SYMBOL64, "Symbol") == 8);
+#assert(offset_of(_IMAGEHLP_DUPLICATE_SYMBOL64, "SelectedSymbol") == 16);
+#assert(size_of(_SYMSRV_INDEX_INFO) == 828);
+#assert(align_of(_SYMSRV_INDEX_INFO) == 4);
+#assert(offset_of(_SYMSRV_INDEX_INFO, "sizeofstruct") == 0);
+#assert(offset_of(_SYMSRV_INDEX_INFO, "file") == 4);
+#assert(offset_of(_SYMSRV_INDEX_INFO, "stripped") == 268);
+#assert(offset_of(_SYMSRV_INDEX_INFO, "timestamp") == 272);
+#assert(offset_of(_SYMSRV_INDEX_INFO, "size") == 276);
+#assert(offset_of(_SYMSRV_INDEX_INFO, "dbgfile") == 280);
+#assert(offset_of(_SYMSRV_INDEX_INFO, "pdbfile") == 541);
+#assert(offset_of(_SYMSRV_INDEX_INFO, "guid") == 804);
+#assert(offset_of(_SYMSRV_INDEX_INFO, "sig") == 820);
+#assert(offset_of(_SYMSRV_INDEX_INFO, "age") == 824);
+#assert(size_of(_SYMSRV_INDEX_INFOW) == 1608);
+#assert(align_of(_SYMSRV_INDEX_INFOW) == 4);
+#assert(offset_of(_SYMSRV_INDEX_INFOW, "sizeofstruct") == 0);
+#assert(offset_of(_SYMSRV_INDEX_INFOW, "file") == 4);
+#assert(offset_of(_SYMSRV_INDEX_INFOW, "stripped") == 528);
+#assert(offset_of(_SYMSRV_INDEX_INFOW, "timestamp") == 532);
+#assert(offset_of(_SYMSRV_INDEX_INFOW, "size") == 536);
+#assert(offset_of(_SYMSRV_INDEX_INFOW, "dbgfile") == 540);
+#assert(offset_of(_SYMSRV_INDEX_INFOW, "pdbfile") == 1062);
+#assert(offset_of(_SYMSRV_INDEX_INFOW, "guid") == 1584);
+#assert(offset_of(_SYMSRV_INDEX_INFOW, "sig") == 1600);
+#assert(offset_of(_SYMSRV_INDEX_INFOW, "age") == 1604);
+#assert(size_of(_SRCCODEINFO) == 560);
+#assert(align_of(_SRCCODEINFO) == 8);
+#assert(offset_of(_SRCCODEINFO, "SizeOfStruct") == 0);
+#assert(offset_of(_SRCCODEINFO, "Key") == 8);
+#assert(offset_of(_SRCCODEINFO, "ModBase") == 16);
+#assert(offset_of(_SRCCODEINFO, "Obj") == 24);
+#assert(offset_of(_SRCCODEINFO, "FileName") == 285);
+#assert(offset_of(_SRCCODEINFO, "LineNumber") == 548);
+#assert(offset_of(_SRCCODEINFO, "Address") == 552);
+#assert(size_of(_SRCCODEINFOW) == 1080);
+#assert(align_of(_SRCCODEINFOW) == 8);
+#assert(offset_of(_SRCCODEINFOW, "SizeOfStruct") == 0);
+#assert(offset_of(_SRCCODEINFOW, "Key") == 8);
+#assert(offset_of(_SRCCODEINFOW, "ModBase") == 16);
+#assert(offset_of(_SRCCODEINFOW, "Obj") == 24);
+#assert(offset_of(_SRCCODEINFOW, "FileName") == 546);
+#assert(offset_of(_SRCCODEINFOW, "LineNumber") == 1068);
+#assert(offset_of(_SRCCODEINFOW, "Address") == 1072);
+#assert(size_of(_IMAGEHLP_SYMBOL_SRC) == 268);
+#assert(align_of(_IMAGEHLP_SYMBOL_SRC) == 4);
+#assert(offset_of(_IMAGEHLP_SYMBOL_SRC, "sizeofstruct") == 0);
+#assert(offset_of(_IMAGEHLP_SYMBOL_SRC, "type") == 4);
+#assert(offset_of(_IMAGEHLP_SYMBOL_SRC, "file") == 8);
+#assert(size_of(_MODULE_TYPE_INFO) == 6);
+#assert(align_of(_MODULE_TYPE_INFO) == 2);
+#assert(offset_of(_MODULE_TYPE_INFO, "dataLength") == 0);
+#assert(offset_of(_MODULE_TYPE_INFO, "leaf") == 2);
+#assert(offset_of(_MODULE_TYPE_INFO, "data") == 4);
+#assert(size_of(_SYMBOL_INFO) == 88);
+#assert(align_of(_SYMBOL_INFO) == 8);
+#assert(offset_of(_SYMBOL_INFO, "SizeOfStruct") == 0);
+#assert(offset_of(_SYMBOL_INFO, "TypeIndex") == 4);
+#assert(offset_of(_SYMBOL_INFO, "Reserved") == 8);
+#assert(offset_of(_SYMBOL_INFO, "info") == 24);
+#assert(offset_of(_SYMBOL_INFO, "Size") == 28);
+#assert(offset_of(_SYMBOL_INFO, "ModBase") == 32);
+#assert(offset_of(_SYMBOL_INFO, "Flags") == 40);
+#assert(offset_of(_SYMBOL_INFO, "Value") == 48);
+#assert(offset_of(_SYMBOL_INFO, "Address") == 56);
+#assert(offset_of(_SYMBOL_INFO, "Register") == 64);
+#assert(offset_of(_SYMBOL_INFO, "Scope") == 68);
+#assert(offset_of(_SYMBOL_INFO, "Tag") == 72);
+#assert(offset_of(_SYMBOL_INFO, "NameLen") == 76);
+#assert(offset_of(_SYMBOL_INFO, "MaxNameLen") == 80);
+#assert(offset_of(_SYMBOL_INFO, "Name") == 84);
+#assert(size_of(_SYMBOL_INFOW) == 88);
+#assert(align_of(_SYMBOL_INFOW) == 8);
+#assert(offset_of(_SYMBOL_INFOW, "SizeOfStruct") == 0);
+#assert(offset_of(_SYMBOL_INFOW, "TypeIndex") == 4);
+#assert(offset_of(_SYMBOL_INFOW, "Reserved") == 8);
+#assert(offset_of(_SYMBOL_INFOW, "info") == 24);
+#assert(offset_of(_SYMBOL_INFOW, "Size") == 28);
+#assert(offset_of(_SYMBOL_INFOW, "ModBase") == 32);
+#assert(offset_of(_SYMBOL_INFOW, "Flags") == 40);
+#assert(offset_of(_SYMBOL_INFOW, "Value") == 48);
+#assert(offset_of(_SYMBOL_INFOW, "Address") == 56);
+#assert(offset_of(_SYMBOL_INFOW, "Register") == 64);
+#assert(offset_of(_SYMBOL_INFOW, "Scope") == 68);
+#assert(offset_of(_SYMBOL_INFOW, "Tag") == 72);
+#assert(offset_of(_SYMBOL_INFOW, "NameLen") == 76);
+#assert(offset_of(_SYMBOL_INFOW, "MaxNameLen") == 80);
+#assert(offset_of(_SYMBOL_INFOW, "Name") == 84);
+#assert(size_of(_SYMBOL_INFO_PACKAGE) == 2096);
+#assert(align_of(_SYMBOL_INFO_PACKAGE) == 8);
+#assert(offset_of(_SYMBOL_INFO_PACKAGE, "si") == 0);
+#assert(offset_of(_SYMBOL_INFO_PACKAGE, "name") == 88);
+#assert(size_of(_IMAGEHLP_STACK_FRAME) == 128);
+#assert(align_of(_IMAGEHLP_STACK_FRAME) == 8);
+#assert(offset_of(_IMAGEHLP_STACK_FRAME, "InstructionOffset") == 0);
+#assert(offset_of(_IMAGEHLP_STACK_FRAME, "ReturnOffset") == 8);
+#assert(offset_of(_IMAGEHLP_STACK_FRAME, "FrameOffset") == 16);
+#assert(offset_of(_IMAGEHLP_STACK_FRAME, "StackOffset") == 24);
+#assert(offset_of(_IMAGEHLP_STACK_FRAME, "BackingStoreOffset") == 32);
+#assert(offset_of(_IMAGEHLP_STACK_FRAME, "FuncTableEntry") == 40);
+#assert(offset_of(_IMAGEHLP_STACK_FRAME, "Params") == 48);
+#assert(offset_of(_IMAGEHLP_STACK_FRAME, "Reserved") == 80);
+#assert(offset_of(_IMAGEHLP_STACK_FRAME, "Virtual") == 120);
+#assert(offset_of(_IMAGEHLP_STACK_FRAME, "Reserved2") == 124);
+#assert(size_of(_TI_FINDCHILDREN_PARAMS) == 12);
+#assert(align_of(_TI_FINDCHILDREN_PARAMS) == 4);
+#assert(offset_of(_TI_FINDCHILDREN_PARAMS, "Count") == 0);
+#assert(offset_of(_TI_FINDCHILDREN_PARAMS, "Start") == 4);
+#assert(offset_of(_TI_FINDCHILDREN_PARAMS, "ChildId") == 8);
+#assert(size_of(_MINIDUMP_LOCATION_DESCRIPTOR) == 8);
+#assert(align_of(_MINIDUMP_LOCATION_DESCRIPTOR) == 4);
+#assert(offset_of(_MINIDUMP_LOCATION_DESCRIPTOR, "DataSize") == 0);
+#assert(offset_of(_MINIDUMP_LOCATION_DESCRIPTOR, "Rva") == 4);
+#assert(size_of(_MINIDUMP_LOCATION_DESCRIPTOR64) == 16);
+#assert(align_of(_MINIDUMP_LOCATION_DESCRIPTOR64) == 4);
+#assert(offset_of(_MINIDUMP_LOCATION_DESCRIPTOR64, "DataSize") == 0);
+#assert(offset_of(_MINIDUMP_LOCATION_DESCRIPTOR64, "Rva") == 8);
+#assert(size_of(_MINIDUMP_MEMORY_DESCRIPTOR) == 16);
+#assert(align_of(_MINIDUMP_MEMORY_DESCRIPTOR) == 4);
+#assert(offset_of(_MINIDUMP_MEMORY_DESCRIPTOR, "StartOfMemoryRange") == 0);
+#assert(offset_of(_MINIDUMP_MEMORY_DESCRIPTOR, "Memory") == 8);
+#assert(size_of(_MINIDUMP_MEMORY_DESCRIPTOR64) == 16);
+#assert(align_of(_MINIDUMP_MEMORY_DESCRIPTOR64) == 4);
+#assert(offset_of(_MINIDUMP_MEMORY_DESCRIPTOR64, "StartOfMemoryRange") == 0);
+#assert(offset_of(_MINIDUMP_MEMORY_DESCRIPTOR64, "DataSize") == 8);
+#assert(size_of(_MINIDUMP_HEADER) == 32);
+#assert(align_of(_MINIDUMP_HEADER) == 4);
+#assert(offset_of(_MINIDUMP_HEADER, "Signature") == 0);
+#assert(offset_of(_MINIDUMP_HEADER, "Version") == 4);
+#assert(offset_of(_MINIDUMP_HEADER, "NumberOfStreams") == 8);
+#assert(offset_of(_MINIDUMP_HEADER, "StreamDirectoryRva") == 12);
+#assert(offset_of(_MINIDUMP_HEADER, "CheckSum") == 16);
+#assert(offset_of(_MINIDUMP_HEADER, "Flags") == 24);
+#assert(size_of(_MINIDUMP_DIRECTORY) == 12);
+#assert(align_of(_MINIDUMP_DIRECTORY) == 4);
+#assert(offset_of(_MINIDUMP_DIRECTORY, "StreamType") == 0);
+#assert(offset_of(_MINIDUMP_DIRECTORY, "Location") == 4);
+#assert(size_of(_MINIDUMP_STRING) == 4);
+#assert(align_of(_MINIDUMP_STRING) == 4);
+#assert(offset_of(_MINIDUMP_STRING, "Length") == 0);
+#assert(offset_of(_MINIDUMP_STRING, "Buffer") == 4);
+#assert(size_of(_CPU_INFORMATION) == 24);
+#assert(align_of(_CPU_INFORMATION) == 4);
+#assert(offset_of(_CPU_INFORMATION, "X86CpuInfo") == 0);
+#assert(offset_of(_CPU_INFORMATION, "OtherCpuInfo") == 0);
+#assert(size_of(_MINIDUMP_SYSTEM_INFO) == 56);
+#assert(align_of(_MINIDUMP_SYSTEM_INFO) == 4);
+#assert(offset_of(_MINIDUMP_SYSTEM_INFO, "ProcessorArchitecture") == 0);
+#assert(offset_of(_MINIDUMP_SYSTEM_INFO, "ProcessorLevel") == 2);
+#assert(offset_of(_MINIDUMP_SYSTEM_INFO, "ProcessorRevision") == 4);
+#assert(offset_of(_MINIDUMP_SYSTEM_INFO, "MajorVersion") == 8);
+#assert(offset_of(_MINIDUMP_SYSTEM_INFO, "MinorVersion") == 12);
+#assert(offset_of(_MINIDUMP_SYSTEM_INFO, "BuildNumber") == 16);
+#assert(offset_of(_MINIDUMP_SYSTEM_INFO, "PlatformId") == 20);
+#assert(offset_of(_MINIDUMP_SYSTEM_INFO, "CSDVersionRva") == 24);
+#assert(offset_of(_MINIDUMP_SYSTEM_INFO, "Cpu") == 32);
+#assert(size_of(_MINIDUMP_THREAD) == 48);
+#assert(align_of(_MINIDUMP_THREAD) == 4);
+#assert(offset_of(_MINIDUMP_THREAD, "ThreadId") == 0);
+#assert(offset_of(_MINIDUMP_THREAD, "SuspendCount") == 4);
+#assert(offset_of(_MINIDUMP_THREAD, "PriorityClass") == 8);
+#assert(offset_of(_MINIDUMP_THREAD, "Priority") == 12);
+#assert(offset_of(_MINIDUMP_THREAD, "Teb") == 16);
+#assert(offset_of(_MINIDUMP_THREAD, "Stack") == 24);
+#assert(offset_of(_MINIDUMP_THREAD, "ThreadContext") == 40);
+#assert(size_of(_MINIDUMP_THREAD_LIST) == 4);
+#assert(align_of(_MINIDUMP_THREAD_LIST) == 4);
+#assert(offset_of(_MINIDUMP_THREAD_LIST, "NumberOfThreads") == 0);
+#assert(offset_of(_MINIDUMP_THREAD_LIST, "Threads") == 4);
+#assert(size_of(_MINIDUMP_THREAD_EX) == 64);
+#assert(align_of(_MINIDUMP_THREAD_EX) == 4);
+#assert(offset_of(_MINIDUMP_THREAD_EX, "ThreadId") == 0);
+#assert(offset_of(_MINIDUMP_THREAD_EX, "SuspendCount") == 4);
+#assert(offset_of(_MINIDUMP_THREAD_EX, "PriorityClass") == 8);
+#assert(offset_of(_MINIDUMP_THREAD_EX, "Priority") == 12);
+#assert(offset_of(_MINIDUMP_THREAD_EX, "Teb") == 16);
+#assert(offset_of(_MINIDUMP_THREAD_EX, "Stack") == 24);
+#assert(offset_of(_MINIDUMP_THREAD_EX, "ThreadContext") == 40);
+#assert(offset_of(_MINIDUMP_THREAD_EX, "BackingStore") == 48);
+#assert(size_of(_MINIDUMP_THREAD_EX_LIST) == 4);
+#assert(align_of(_MINIDUMP_THREAD_EX_LIST) == 4);
+#assert(offset_of(_MINIDUMP_THREAD_EX_LIST, "NumberOfThreads") == 0);
+#assert(offset_of(_MINIDUMP_THREAD_EX_LIST, "Threads") == 4);
+#assert(size_of(_MINIDUMP_EXCEPTION) == 152);
+#assert(align_of(_MINIDUMP_EXCEPTION) == 4);
+#assert(offset_of(_MINIDUMP_EXCEPTION, "ExceptionCode") == 0);
+#assert(offset_of(_MINIDUMP_EXCEPTION, "ExceptionFlags") == 4);
+#assert(offset_of(_MINIDUMP_EXCEPTION, "ExceptionRecord") == 8);
+#assert(offset_of(_MINIDUMP_EXCEPTION, "ExceptionAddress") == 16);
+#assert(offset_of(_MINIDUMP_EXCEPTION, "NumberParameters") == 24);
+#assert(offset_of(_MINIDUMP_EXCEPTION, "__unusedAlignment") == 28);
+#assert(offset_of(_MINIDUMP_EXCEPTION, "ExceptionInformation") == 32);
+#assert(size_of(MINIDUMP_EXCEPTION_STREAM) == 168);
+#assert(align_of(MINIDUMP_EXCEPTION_STREAM) == 4);
+#assert(offset_of(MINIDUMP_EXCEPTION_STREAM, "ThreadId") == 0);
+#assert(offset_of(MINIDUMP_EXCEPTION_STREAM, "__alignment") == 4);
+#assert(offset_of(MINIDUMP_EXCEPTION_STREAM, "ExceptionRecord") == 8);
+#assert(offset_of(MINIDUMP_EXCEPTION_STREAM, "ThreadContext") == 160);
+#assert(size_of(_MINIDUMP_MODULE) == 108);
+#assert(align_of(_MINIDUMP_MODULE) == 4);
+#assert(offset_of(_MINIDUMP_MODULE, "BaseOfImage") == 0);
+#assert(offset_of(_MINIDUMP_MODULE, "SizeOfImage") == 8);
+#assert(offset_of(_MINIDUMP_MODULE, "CheckSum") == 12);
+#assert(offset_of(_MINIDUMP_MODULE, "TimeDateStamp") == 16);
+#assert(offset_of(_MINIDUMP_MODULE, "ModuleNameRva") == 20);
+#assert(offset_of(_MINIDUMP_MODULE, "VersionInfo") == 24);
+#assert(offset_of(_MINIDUMP_MODULE, "CvRecord") == 76);
+#assert(offset_of(_MINIDUMP_MODULE, "MiscRecord") == 84);
+#assert(offset_of(_MINIDUMP_MODULE, "Reserved0") == 92);
+#assert(offset_of(_MINIDUMP_MODULE, "Reserved1") == 100);
+#assert(size_of(_MINIDUMP_MODULE_LIST) == 4);
+#assert(align_of(_MINIDUMP_MODULE_LIST) == 4);
+#assert(offset_of(_MINIDUMP_MODULE_LIST, "NumberOfModules") == 0);
+#assert(offset_of(_MINIDUMP_MODULE_LIST, "Modules") == 4);
+#assert(size_of(_MINIDUMP_MEMORY_LIST) == 4);
+#assert(align_of(_MINIDUMP_MEMORY_LIST) == 4);
+#assert(offset_of(_MINIDUMP_MEMORY_LIST, "NumberOfMemoryRanges") == 0);
+#assert(offset_of(_MINIDUMP_MEMORY_LIST, "MemoryRanges") == 4);
+#assert(size_of(_MINIDUMP_MEMORY64_LIST) == 16);
+#assert(align_of(_MINIDUMP_MEMORY64_LIST) == 4);
+#assert(offset_of(_MINIDUMP_MEMORY64_LIST, "NumberOfMemoryRanges") == 0);
+#assert(offset_of(_MINIDUMP_MEMORY64_LIST, "BaseRva") == 8);
+#assert(offset_of(_MINIDUMP_MEMORY64_LIST, "MemoryRanges") == 16);
+#assert(size_of(_MINIDUMP_EXCEPTION_INFORMATION) == 16);
+#assert(align_of(_MINIDUMP_EXCEPTION_INFORMATION) == 4);
+#assert(offset_of(_MINIDUMP_EXCEPTION_INFORMATION, "ThreadId") == 0);
+#assert(offset_of(_MINIDUMP_EXCEPTION_INFORMATION, "ExceptionPointers") == 4);
+#assert(offset_of(_MINIDUMP_EXCEPTION_INFORMATION, "ClientPointers") == 12);
+#assert(size_of(_MINIDUMP_EXCEPTION_INFORMATION64) == 24);
+#assert(align_of(_MINIDUMP_EXCEPTION_INFORMATION64) == 4);
+#assert(offset_of(_MINIDUMP_EXCEPTION_INFORMATION64, "ThreadId") == 0);
+#assert(offset_of(_MINIDUMP_EXCEPTION_INFORMATION64, "ExceptionRecord") == 4);
+#assert(offset_of(_MINIDUMP_EXCEPTION_INFORMATION64, "ContextRecord") == 12);
+#assert(offset_of(_MINIDUMP_EXCEPTION_INFORMATION64, "ClientPointers") == 20);
+#assert(size_of(_MINIDUMP_HANDLE_OBJECT_INFORMATION) == 12);
+#assert(align_of(_MINIDUMP_HANDLE_OBJECT_INFORMATION) == 4);
+#assert(offset_of(_MINIDUMP_HANDLE_OBJECT_INFORMATION, "NextInfoRva") == 0);
+#assert(offset_of(_MINIDUMP_HANDLE_OBJECT_INFORMATION, "InfoType") == 4);
+#assert(offset_of(_MINIDUMP_HANDLE_OBJECT_INFORMATION, "SizeOfInfo") == 8);
+#assert(size_of(_MINIDUMP_HANDLE_DESCRIPTOR) == 32);
+#assert(align_of(_MINIDUMP_HANDLE_DESCRIPTOR) == 4);
+#assert(offset_of(_MINIDUMP_HANDLE_DESCRIPTOR, "Handle") == 0);
+#assert(offset_of(_MINIDUMP_HANDLE_DESCRIPTOR, "TypeNameRva") == 8);
+#assert(offset_of(_MINIDUMP_HANDLE_DESCRIPTOR, "ObjectNameRva") == 12);
+#assert(offset_of(_MINIDUMP_HANDLE_DESCRIPTOR, "Attributes") == 16);
+#assert(offset_of(_MINIDUMP_HANDLE_DESCRIPTOR, "GrantedAccess") == 20);
+#assert(offset_of(_MINIDUMP_HANDLE_DESCRIPTOR, "HandleCount") == 24);
+#assert(offset_of(_MINIDUMP_HANDLE_DESCRIPTOR, "PointerCount") == 28);
+#assert(size_of(_MINIDUMP_HANDLE_DATA_STREAM) == 16);
+#assert(align_of(_MINIDUMP_HANDLE_DATA_STREAM) == 4);
+#assert(offset_of(_MINIDUMP_HANDLE_DATA_STREAM, "SizeOfHeader") == 0);
+#assert(offset_of(_MINIDUMP_HANDLE_DATA_STREAM, "SizeOfDescriptor") == 4);
+#assert(offset_of(_MINIDUMP_HANDLE_DATA_STREAM, "NumberOfDescriptors") == 8);
+#assert(offset_of(_MINIDUMP_HANDLE_DATA_STREAM, "Reserved") == 12);
+#assert(size_of(_MINIDUMP_FUNCTION_TABLE_DESCRIPTOR) == 32);
+#assert(align_of(_MINIDUMP_FUNCTION_TABLE_DESCRIPTOR) == 4);
+#assert(offset_of(_MINIDUMP_FUNCTION_TABLE_DESCRIPTOR, "MinimumAddress") == 0);
+#assert(offset_of(_MINIDUMP_FUNCTION_TABLE_DESCRIPTOR, "MaximumAddress") == 8);
+#assert(offset_of(_MINIDUMP_FUNCTION_TABLE_DESCRIPTOR, "BaseAddress") == 16);
+#assert(offset_of(_MINIDUMP_FUNCTION_TABLE_DESCRIPTOR, "EntryCount") == 24);
+#assert(offset_of(_MINIDUMP_FUNCTION_TABLE_DESCRIPTOR, "SizeOfAlignPad") == 28);
+#assert(size_of(_MINIDUMP_FUNCTION_TABLE_STREAM) == 24);
+#assert(align_of(_MINIDUMP_FUNCTION_TABLE_STREAM) == 4);
+#assert(offset_of(_MINIDUMP_FUNCTION_TABLE_STREAM, "SizeOfHeader") == 0);
+#assert(offset_of(_MINIDUMP_FUNCTION_TABLE_STREAM, "SizeOfDescriptor") == 4);
+#assert(offset_of(_MINIDUMP_FUNCTION_TABLE_STREAM, "SizeOfNativeDescriptor") == 8);
+#assert(offset_of(_MINIDUMP_FUNCTION_TABLE_STREAM, "SizeOfFunctionEntry") == 12);
+#assert(offset_of(_MINIDUMP_FUNCTION_TABLE_STREAM, "NumberOfDescriptors") == 16);
+#assert(offset_of(_MINIDUMP_FUNCTION_TABLE_STREAM, "SizeOfAlignPad") == 20);
+#assert(size_of(_MINIDUMP_UNLOADED_MODULE) == 24);
+#assert(align_of(_MINIDUMP_UNLOADED_MODULE) == 4);
+#assert(offset_of(_MINIDUMP_UNLOADED_MODULE, "BaseOfImage") == 0);
+#assert(offset_of(_MINIDUMP_UNLOADED_MODULE, "SizeOfImage") == 8);
+#assert(offset_of(_MINIDUMP_UNLOADED_MODULE, "CheckSum") == 12);
+#assert(offset_of(_MINIDUMP_UNLOADED_MODULE, "TimeDateStamp") == 16);
+#assert(offset_of(_MINIDUMP_UNLOADED_MODULE, "ModuleNameRva") == 20);
+#assert(size_of(_MINIDUMP_UNLOADED_MODULE_LIST) == 12);
+#assert(align_of(_MINIDUMP_UNLOADED_MODULE_LIST) == 4);
+#assert(offset_of(_MINIDUMP_UNLOADED_MODULE_LIST, "SizeOfHeader") == 0);
+#assert(offset_of(_MINIDUMP_UNLOADED_MODULE_LIST, "SizeOfEntry") == 4);
+#assert(offset_of(_MINIDUMP_UNLOADED_MODULE_LIST, "NumberOfEntries") == 8);
+#assert(size_of(_MINIDUMP_MISC_INFO) == 24);
+#assert(align_of(_MINIDUMP_MISC_INFO) == 4);
+#assert(offset_of(_MINIDUMP_MISC_INFO, "SizeOfInfo") == 0);
+#assert(offset_of(_MINIDUMP_MISC_INFO, "Flags1") == 4);
+#assert(offset_of(_MINIDUMP_MISC_INFO, "ProcessId") == 8);
+#assert(offset_of(_MINIDUMP_MISC_INFO, "ProcessCreateTime") == 12);
+#assert(offset_of(_MINIDUMP_MISC_INFO, "ProcessUserTime") == 16);
+#assert(offset_of(_MINIDUMP_MISC_INFO, "ProcessKernelTime") == 20);
+#assert(size_of(_MINIDUMP_USER_RECORD) == 12);
+#assert(align_of(_MINIDUMP_USER_RECORD) == 4);
+#assert(offset_of(_MINIDUMP_USER_RECORD, "Type") == 0);
+#assert(offset_of(_MINIDUMP_USER_RECORD, "Memory") == 4);
+#assert(size_of(_MINIDUMP_USER_STREAM) == 16);
+#assert(align_of(_MINIDUMP_USER_STREAM) == 4);
+#assert(offset_of(_MINIDUMP_USER_STREAM, "Type") == 0);
+#assert(offset_of(_MINIDUMP_USER_STREAM, "BufferSize") == 4);
+#assert(offset_of(_MINIDUMP_USER_STREAM, "Buffer") == 8);
+#assert(size_of(_MINIDUMP_USER_STREAM_INFORMATION) == 12);
+#assert(align_of(_MINIDUMP_USER_STREAM_INFORMATION) == 4);
+#assert(offset_of(_MINIDUMP_USER_STREAM_INFORMATION, "UserStreamCount") == 0);
+#assert(offset_of(_MINIDUMP_USER_STREAM_INFORMATION, "UserStreamArray") == 4);
+#assert(size_of(_MINIDUMP_THREAD_CALLBACK) == 1264);
+#assert(align_of(_MINIDUMP_THREAD_CALLBACK) == 4);
+#assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "ThreadId") == 0);
+#assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "ThreadHandle") == 4);
+#assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "Context") == 12);
+#assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "SizeOfContext") == 1244);
+#assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "StackBase") == 1248);
+#assert(offset_of(_MINIDUMP_THREAD_CALLBACK, "StackEnd") == 1256);
+#assert(size_of(_MINIDUMP_THREAD_EX_CALLBACK) == 1280);
+#assert(align_of(_MINIDUMP_THREAD_EX_CALLBACK) == 4);
+#assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "ThreadId") == 0);
+#assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "ThreadHandle") == 4);
+#assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "Context") == 12);
+#assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "SizeOfContext") == 1244);
+#assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "StackBase") == 1248);
+#assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "StackEnd") == 1256);
+#assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "BackingStoreBase") == 1264);
+#assert(offset_of(_MINIDUMP_THREAD_EX_CALLBACK, "BackingStoreEnd") == 1272);
+#assert(size_of(_MINIDUMP_INCLUDE_THREAD_CALLBACK) == 4);
+#assert(align_of(_MINIDUMP_INCLUDE_THREAD_CALLBACK) == 4);
+#assert(offset_of(_MINIDUMP_INCLUDE_THREAD_CALLBACK, "ThreadId") == 0);
+#assert(size_of(_MINIDUMP_MODULE_CALLBACK) == 104);
+#assert(align_of(_MINIDUMP_MODULE_CALLBACK) == 4);
+#assert(offset_of(_MINIDUMP_MODULE_CALLBACK, "FullPath") == 0);
+#assert(offset_of(_MINIDUMP_MODULE_CALLBACK, "BaseOfImage") == 8);
+#assert(offset_of(_MINIDUMP_MODULE_CALLBACK, "SizeOfImage") == 16);
+#assert(offset_of(_MINIDUMP_MODULE_CALLBACK, "CheckSum") == 20);
+#assert(offset_of(_MINIDUMP_MODULE_CALLBACK, "TimeDateStamp") == 24);
+#assert(offset_of(_MINIDUMP_MODULE_CALLBACK, "VersionInfo") == 28);
+#assert(offset_of(_MINIDUMP_MODULE_CALLBACK, "CvRecord") == 80);
+#assert(offset_of(_MINIDUMP_MODULE_CALLBACK, "SizeOfCvRecord") == 88);
+#assert(offset_of(_MINIDUMP_MODULE_CALLBACK, "MiscRecord") == 92);
+#assert(offset_of(_MINIDUMP_MODULE_CALLBACK, "SizeOfMiscRecord") == 100);
+#assert(size_of(_MINIDUMP_INCLUDE_MODULE_CALLBACK) == 8);
+#assert(align_of(_MINIDUMP_INCLUDE_MODULE_CALLBACK) == 4);
+#assert(offset_of(_MINIDUMP_INCLUDE_MODULE_CALLBACK, "BaseOfImage") == 0);
+#assert(size_of(_MINIDUMP_CALLBACK_INPUT) == 1296);
+#assert(align_of(_MINIDUMP_CALLBACK_INPUT) == 4);
+#assert(offset_of(_MINIDUMP_CALLBACK_INPUT, "ProcessId") == 0);
+#assert(offset_of(_MINIDUMP_CALLBACK_INPUT, "ProcessHandle") == 4);
+#assert(offset_of(_MINIDUMP_CALLBACK_INPUT, "CallbackType") == 12);
+#assert(size_of(_MINIDUMP_MEMORY_INFO) == 48);
+#assert(align_of(_MINIDUMP_MEMORY_INFO) == 4);
+#assert(offset_of(_MINIDUMP_MEMORY_INFO, "BaseAddress") == 0);
+#assert(offset_of(_MINIDUMP_MEMORY_INFO, "AllocationBase") == 8);
+#assert(offset_of(_MINIDUMP_MEMORY_INFO, "AllocationProtect") == 16);
+#assert(offset_of(_MINIDUMP_MEMORY_INFO, "__alignment1") == 20);
+#assert(offset_of(_MINIDUMP_MEMORY_INFO, "RegionSize") == 24);
+#assert(offset_of(_MINIDUMP_MEMORY_INFO, "State") == 32);
+#assert(offset_of(_MINIDUMP_MEMORY_INFO, "Protect") == 36);
+#assert(offset_of(_MINIDUMP_MEMORY_INFO, "Type") == 40);
+#assert(offset_of(_MINIDUMP_MEMORY_INFO, "__alignment2") == 44);
+#assert(size_of(_MINIDUMP_MISC_INFO_2) == 44);
+#assert(align_of(_MINIDUMP_MISC_INFO_2) == 4);
+#assert(offset_of(_MINIDUMP_MISC_INFO_2, "SizeOfInfo") == 0);
+#assert(offset_of(_MINIDUMP_MISC_INFO_2, "Flags1") == 4);
+#assert(offset_of(_MINIDUMP_MISC_INFO_2, "ProcessId") == 8);
+#assert(offset_of(_MINIDUMP_MISC_INFO_2, "ProcessCreateTime") == 12);
+#assert(offset_of(_MINIDUMP_MISC_INFO_2, "ProcessUserTime") == 16);
+#assert(offset_of(_MINIDUMP_MISC_INFO_2, "ProcessKernelTime") == 20);
+#assert(offset_of(_MINIDUMP_MISC_INFO_2, "ProcessorMaxMhz") == 24);
+#assert(offset_of(_MINIDUMP_MISC_INFO_2, "ProcessorCurrentMhz") == 28);
+#assert(offset_of(_MINIDUMP_MISC_INFO_2, "ProcessorMhzLimit") == 32);
+#assert(offset_of(_MINIDUMP_MISC_INFO_2, "ProcessorMaxIdleState") == 36);
+#assert(offset_of(_MINIDUMP_MISC_INFO_2, "ProcessorCurrentIdleState") == 40);
+#assert(size_of(_MINIDUMP_MEMORY_INFO_LIST) == 16);
+#assert(align_of(_MINIDUMP_MEMORY_INFO_LIST) == 4);
+#assert(offset_of(_MINIDUMP_MEMORY_INFO_LIST, "SizeOfHeader") == 0);
+#assert(offset_of(_MINIDUMP_MEMORY_INFO_LIST, "SizeOfEntry") == 4);
+#assert(offset_of(_MINIDUMP_MEMORY_INFO_LIST, "NumberOfEntries") == 8);
+#assert(size_of(_MINIDUMP_CALLBACK_OUTPUT) == 68);
+#assert(align_of(_MINIDUMP_CALLBACK_OUTPUT) == 4);
+#assert(offset_of(_MINIDUMP_CALLBACK_OUTPUT, "Status") == 64);
+#assert(size_of(_MINIDUMP_THREAD_INFO) == 64);
+#assert(align_of(_MINIDUMP_THREAD_INFO) == 4);
+#assert(offset_of(_MINIDUMP_THREAD_INFO, "ThreadId") == 0);
+#assert(offset_of(_MINIDUMP_THREAD_INFO, "DumpFlags") == 4);
+#assert(offset_of(_MINIDUMP_THREAD_INFO, "DumpError") == 8);
+#assert(offset_of(_MINIDUMP_THREAD_INFO, "ExitStatus") == 12);
+#assert(offset_of(_MINIDUMP_THREAD_INFO, "CreateTime") == 16);
+#assert(offset_of(_MINIDUMP_THREAD_INFO, "ExitTime") == 24);
+#assert(offset_of(_MINIDUMP_THREAD_INFO, "KernelTime") == 32);
+#assert(offset_of(_MINIDUMP_THREAD_INFO, "UserTime") == 40);
+#assert(offset_of(_MINIDUMP_THREAD_INFO, "StartAddress") == 48);
+#assert(offset_of(_MINIDUMP_THREAD_INFO, "Affinity") == 56);
+#assert(size_of(_MINIDUMP_THREAD_INFO_LIST) == 12);
+#assert(align_of(_MINIDUMP_THREAD_INFO_LIST) == 4);
+#assert(offset_of(_MINIDUMP_THREAD_INFO_LIST, "SizeOfHeader") == 0);
+#assert(offset_of(_MINIDUMP_THREAD_INFO_LIST, "SizeOfEntry") == 4);
+#assert(offset_of(_MINIDUMP_THREAD_INFO_LIST, "NumberOfEntries") == 8);
+#assert(size_of(_MINIDUMP_HANDLE_OPERATION_LIST) == 16);
+#assert(align_of(_MINIDUMP_HANDLE_OPERATION_LIST) == 4);
+#assert(offset_of(_MINIDUMP_HANDLE_OPERATION_LIST, "SizeOfHeader") == 0);
+#assert(offset_of(_MINIDUMP_HANDLE_OPERATION_LIST, "SizeOfEntry") == 4);
+#assert(offset_of(_MINIDUMP_HANDLE_OPERATION_LIST, "NumberOfEntries") == 8);
+#assert(offset_of(_MINIDUMP_HANDLE_OPERATION_LIST, "Reserved") == 12);
+#assert(size_of(_MINIDUMP_CALLBACK_INFORMATION) == 16);
+#assert(align_of(_MINIDUMP_CALLBACK_INFORMATION) == 4);
+#assert(offset_of(_MINIDUMP_CALLBACK_INFORMATION, "CallbackRoutine") == 0);
+#assert(offset_of(_MINIDUMP_CALLBACK_INFORMATION, "CallbackParam") == 8);
 #assert(size_of(_SHITEMID) == 3);
 #assert(align_of(_SHITEMID) == 1);
 #assert(offset_of(_SHITEMID, "cb") == 0);
