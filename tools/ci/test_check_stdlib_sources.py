@@ -6,6 +6,23 @@ from ci import check_stdlib_sources as check
 from sources import citations as manifests
 
 
+class ReferenceTests(unittest.TestCase):
+    def test_a_cited_key_without_a_heading_is_reported_with_its_page_and_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            pages = root / "docs/language/reference"
+            pages.mkdir(parents=True)
+            (pages / "defer.md").write_text("# defer\n\nRuns at exit. [@a-2019-01-01-t, 0:01:02] [@b-2019-01-01-gone]\n")
+            problems = check.reference_problems(pages, {"a-2019-01-01-t"}, root)
+            self.assertEqual(problems, [f"{Path('docs/language/reference/defer.md')}:3: `b-2019-01-01-gone` has no heading in docs/sources"])
+
+    def test_a_page_whose_keys_all_have_headings_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            pages = Path(d)
+            (pages / "x.md").write_text("Rule. [@a-2019-01-01-t, 0:01:02]\n")
+            self.assertEqual(check.reference_problems(pages, {"a-2019-01-01-t"}, pages), [])
+
+
 class KeyTests(unittest.TestCase):
     def test_a_key_without_a_heading_is_reported_with_its_place(self):
         with tempfile.TemporaryDirectory() as d:

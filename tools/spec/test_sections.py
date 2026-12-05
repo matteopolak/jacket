@@ -6,7 +6,7 @@ from pathlib import Path
 from spec import sections
 
 
-def claim(subject, kind="semantics", confidence="high", text="A sentence.", cid="c1", key="jblow-talks-1", date=None,
+def claim(subject, kind="semantics", confidence="high", text="A sentence.", cid="c1", key="jblow-talk-2019-05-01-language-design", date=None,
           start="0:00:10", source_id="v1", code=None):
     return {"id": cid, "kind": kind, "subject": subject, "claim": text, "confidence": confidence, "quote": "q",
             "code": code, "source_key": key,
@@ -45,6 +45,13 @@ class AssignmentTests(unittest.TestCase):
         self.assertEqual([c["id"] for c in by_section["defer"]], ["a"])
         self.assertEqual({why: [c["id"] for c in rows] for why, rows in left_out.items()},
                          {"stdlib": ["b"], "low": ["c"], "duplicate": ["d"], "unassigned": ["e"]})
+
+    def test_a_claim_about_a_library_name_is_stdlib_but_a_language_word_is_not(self):
+        self.assertEqual(sections.usable(claim("array_add()")), "stdlib")
+        self.assertEqual(sections.usable(claim("Apollo_Time")), "stdlib")
+        self.assertIsNone(sections.usable(claim("defer")))
+        self.assertIsNone(sections.usable(claim("for_expansion")))
+        self.assertIsNone(sections.usable(claim("pointers")))
 
     def test_a_claim_taken_by_an_internal_section_is_left_out_as_implementation(self):
         internal = sections.Section("compiler", "Compiler", "Scope.", 9, True, (re.compile("backend"),))

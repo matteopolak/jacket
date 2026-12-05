@@ -11,24 +11,6 @@ https://github.com/yanchith/editor/commit/56877936ee3ff0e06c9481315d86ae18186e6c
 Date: 2026-12-01
 Author: yanchith
 
-## corpus-commits-2026-12-01-fixes-after-compiler-update-irvingwash-metal
-
-Fixes after the compiler update
-
-https://github.com/IrvingWash/metal/commit/17ee84fd82ecf3cb37632efe95d3aec0de08a6a8
-
-Date: 2026-12-01
-Author: Washington Irving
-
-## corpus-commits-2026-12-02-update-unicode-jai-ostef-ohmygui
-
-Update unicode.jai
-
-https://github.com/ostef/OhMyGUI/commit/72c3773317933bfcb12621a2d91642ed7921c850
-
-Date: 2026-12-02
-Author: Stefan
-
 ## corpus-commits-2026-12-02-validate-quick-lambda-stuart-mouse
 
 validate quick lambda
@@ -38,46 +20,11 @@ https://github.com/Stuart-Mouse/jai-code-format/commit/c3b14547474240e75eb4019c3
 Date: 2026-12-02
 Author: Noah Wilson
 
-## corpus-commits-2026-12-03-fix-simp-pass-newarrays-renamed-initialize-corruptmemory-jai
-
-fix(simp): pass NewArray's renamed initialize argument (Jai <version>)
-
-https://github.com/corruptmemory/jai-wayland/commit/3e7ac0c8c60ccfdfbf8b23f0ddc4ec090b491804
-
-Date: 2026-12-03
-Author: Jim Powers
-
-## corpus-commits-2026-12-03-replace-defer-defer-scope-version-rluba-hyperserve
-
-
-https://github.com/rluba/hyperserve/commit/91ad7651cabdc009a3b7aefb78cc79ca0db966d4
-
-Date: 2026-12-03
-Author: Raphael Luba
-
 ## corpus-commits-2026-12-03-updates-version-rluba-hyperserve
 
 Updates for beta <version>
 
 https://github.com/rluba/hyperserve/commit/f8a0a2e15950a05a7b1f890f100b9f260470c0b9
-
-Date: 2026-12-03
-Author: Raphael Luba
-
-## corpus-commits-2026-12-03-updates-version-rluba-jai
-
-Updates for beta <version>
-
-https://github.com/rluba/jai-postgres/commit/cb2102cf9aeaddc59c5da40b2954ac065164b6bc
-
-Date: 2026-12-03
-Author: Raphael Luba
-
-## corpus-commits-2026-12-03-updates-version-rluba-uniform
-
-Updates for beta <version>
-
-https://github.com/rluba/uniform/commit/9059cd1dd192158cb068cbf41b49c9a08c61ac7f
 
 Date: 2026-12-03
 Author: Raphael Luba
@@ -109,15 +56,6 @@ https://github.com/gabrielmfern/forbear/commit/e57de170ba320db34b6dc8979cf0fd52b
 Date: 2026-12-04
 Author: gabriel miranda
 
-## corpus-commits-2026-12-04-fix-compiler-warnings-focus-editor
-
-Fix compiler warnings
-
-https://github.com/focus-editor/focus/commit/4b5380e46ec5cd79cd603f18c9d5226bd04a0224
-
-Date: 2026-12-04
-Author: unknown
-
 ## corpus-commits-2026-12-04-fixes-jai-version-kevinw-sgpu
 
 fixes for jai beta <version>
@@ -126,14 +64,6 @@ https://github.com/kevinw/sgpu/commit/c01791b51fff6d7bdab65927f440cec5f871ed0d
 
 Date: 2026-12-04
 Author: Kevin Watters
-
-## corpus-commits-2026-12-04-new-fix-sogocze-jai
-
-
-https://github.com/SogoCZE/jai_yyjson/commit/eda53b712823fcdb6cf94fc8b52294996bf6422c
-
-Date: 2026-12-04
-Author: Patrik Smělý
 
 ## corpus-commits-2026-12-04-support-jai-version-first-class-scopes-hgranthorner-jails
 
@@ -1556,24 +1486,6 @@ https://x.com/Jonathan_Blow/status/1202264073359855616
 Date: 2019-12-04
 Author: Jonathan_Blow
 
-## x-2020-01-02-1212830217837797376
-
-Jonathan Blow posts 121283
-
-https://x.com/Jonathan_Blow/status/1212830217837797376
-
-Date: 2020-01-02
-Author: Jonathan_Blow
-
-## x-2020-03-04-1235035675973390337
-
-Jonathan Blow posts 123503
-
-https://x.com/Jonathan_Blow/status/1235035675973390337
-
-Date: 2020-03-04
-Author: Jonathan_Blow
-
 ## x-2020-03-04-1235036007092764672
 
 Jonathan Blow posts 123503
@@ -1601,24 +1513,6 @@ https://x.com/Jonathan_Blow/status/1235094153098170369
 Date: 2020-03-04
 Author: Jonathan_Blow
 
-## x-2020-03-04-1235233378972176386
-
-Jonathan Blow posts 123523
-
-https://x.com/Jonathan_Blow/status/1235233378972176386
-
-Date: 2020-03-04
-Author: Jonathan_Blow
-
-## x-2020-03-04-1235233557154590727
-
-Jonathan Blow posts 123523
-
-https://x.com/Jonathan_Blow/status/1235233557154590727
-
-Date: 2020-03-04
-Author: Jonathan_Blow
-
 ## x-2020-03-04-1235291894130905088
 
 Jonathan Blow posts 123529
@@ -1628,42 +1522,6 @@ https://x.com/Jonathan_Blow/status/1235291894130905088
 Date: 2020-03-04
 Author: Jonathan_Blow
 
-## x-2020-03-04-1235292130488315909
-
-Jonathan Blow posts 123529
-
-https://x.com/Jonathan_Blow/status/1235292130488315909
-
-Date: 2020-03-04
-Author: Jonathan_Blow
-
-## x-2020-03-04-1235293766686314498
-
-Jonathan Blow posts 123529
-
-https://x.com/Jonathan_Blow/status/1235293766686314498
-
-Date: 2020-03-04
-Author: Jonathan_Blow
-
-## x-2020-04-05-1246916655470395393
-
-Jonathan Blow posts 124691
-
-https://x.com/Jonathan_Blow/status/1246916655470395393
-
-Date: 2020-04-05
-Author: Jonathan_Blow
-
-## x-2020-05-07-1258439457872568320
-
-Jonathan Blow posts 125843
-
-https://x.com/Jonathan_Blow/status/1258439457872568320
-
-Date: 2020-05-07
-Author: Jonathan_Blow
-
 ## x-2020-10-21-1319002963801743360
 
 Jonathan Blow posts 131900
@@ -1671,51 +1529,6 @@ Jonathan Blow posts 131900
 https://x.com/Jonathan_Blow/status/1319002963801743360
 
 Date: 2020-10-21
-Author: Jonathan_Blow
-
-## x-2020-12-01-1333564936459436032
-
-Jonathan Blow posts 133356
-
-https://x.com/Jonathan_Blow/status/1333564936459436032
-
-Date: 2020-12-01
-Author: Jonathan_Blow
-
-## x-2020-12-01-1333574271587610624
-
-Jonathan Blow posts 133357
-
-https://x.com/Jonathan_Blow/status/1333574271587610624
-
-Date: 2020-12-01
-Author: Jonathan_Blow
-
-## x-2021-01-01-1345083953187672064
-
-Jonathan Blow posts 134508
-
-https://x.com/Jonathan_Blow/status/1345083953187672064
-
-Date: 2021-01-01
-Author: Jonathan_Blow
-
-## x-2021-01-02-1345159156613799936
-
-Jonathan Blow posts 134515
-
-https://x.com/Jonathan_Blow/status/1345159156613799936
-
-Date: 2021-01-02
-Author: Jonathan_Blow
-
-## x-2021-01-04-1346192819627544576
-
-Jonathan Blow posts 134619
-
-https://x.com/Jonathan_Blow/status/1346192819627544576
-
-Date: 2021-01-04
 Author: Jonathan_Blow
 
 ## x-2021-01-26-1353939518588502018
@@ -1734,15 +1547,6 @@ Jonathan Blow posts 136588
 https://x.com/Jonathan_Blow/status/1365884630411341827
 
 Date: 2021-02-28
-Author: Jonathan_Blow
-
-## x-2021-03-02-1366828148873072642
-
-Jonathan Blow posts 136682
-
-https://x.com/Jonathan_Blow/status/1366828148873072642
-
-Date: 2021-03-02
 Author: Jonathan_Blow
 
 ## x-2021-03-14-1370941278863519744

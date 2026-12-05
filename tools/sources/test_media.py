@@ -83,6 +83,15 @@ def keys_kind(key):
     return source_keys.kind_of(key)
 
 
+class CitedKeyTests(unittest.TestCase):
+    def test_the_keys_cited_in_pages_are_collected_once(self):
+        with tempfile.TemporaryDirectory() as d:
+            pages = Path(d)
+            (pages / "a.md").write_text("Rule. [@jblow-2019-06-12-color, 0:41:07] [@hn-2015-10-08-t-2]\n")
+            (pages / "b.md").write_text("Rule. [@jblow-2019-06-12-color, 0:50:00]\nPlain text.\n")
+            self.assertEqual(media.cited_keys(pages), {"jblow-2019-06-12-color", "hn-2015-10-08-t-2"})
+
+
 class LocatorTests(unittest.TestCase):
     def test_each_kind_takes_its_own_location(self):
         ok = [("tsoding/markut", "src/a.jai:12"), ("jblow-2019-06-12-color", "1:02:03"), ("valigo-2025-01-19-taskbar", "0:00:07"),

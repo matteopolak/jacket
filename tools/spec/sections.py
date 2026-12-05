@@ -11,13 +11,23 @@ import hashlib
 import json
 import re
 import tomllib
+from functools import lru_cache
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from toolkit.repo import ROOT
 
 MAP_PATH = Path(__file__).with_name("sections.toml")
 
 # claim kinds that feed the standard library's citations, not the language reference
 STDLIB_KINDS = {"module_api"}
+# names a claim's subject may carry that the language itself defines, though a library module declares them
+LANGUAGE_NAMES = frozenset({"Scope", "Type_Info", "Build_Options", "NewArray", "Code", "Context", "Allocator", "Any",
+                            "for_expansion", "or_else", "offset_of"})
+REJECTED_PATH = Path(__file__).with_name("rejected_claims.json")
+STDLIB_ROOT = ROOT / "stdlib"
+LIBRARY_DECLARATION = re.compile(r"^(\w+)\s*::\s*(?:\(|struct\b|enum\b|inline\b|#type\b|#bake\b|\w+\s*\()", re.M)
+IDENTIFIER_SUBJECT = re.compile(r"`?([A-Za-z]\w*)(?:\(\))?`?")
 CONFIDENCE_RANK = {"high": 0, "medium": 1, "low": 2}
 
 
@@ -58,15 +68,47 @@ def outline(sections: list[Section]) -> list[Section]:
     return sorted(sections, key=lambda s: s.order)
 
 
+@lru_cache(maxsize=None)
+def rejected_ids(path: Path = REJECTED_PATH) -> frozenset[str]:
+    """Ids of claims whose code was garbled in transcription, from `rejected_claims.json` (see `grammar.py`)."""
+    return frozenset(json.loads(path.read_text())) if path.exists() else frozenset()
+
+
+@lru_cache(maxsize=None)
+def library_names(root: Path = STDLIB_ROOT) -> frozenset[str]:
+    """Names the library modules declare (procedures, structs, enums, aliases), except the compiler-interface
+    module and the names the language defines. Example: `sin_or_cos`, `Lexer`, `array_add`."""
+    names: set[str] = set()
+    for path in root.glob("*/**/*.jai"):
+        if path.parts[len(root.parts)] in ("Compiler", "prelude"):
+            continue
+        names.update(LIBRARY_DECLARATION.findall(path.read_text(errors="ignore")))
+    return frozenset(names - LANGUAGE_NAMES)
+
+
+def names_library_api(subject: str) -> bool:
+    """Whether the subject is one identifier that a library module declares. Plain lowercase words (`pointers`)
+    never match, since a library may also name a variable that way. Example: `array_add()` yes, `defer` no."""
+    match = IDENTIFIER_SUBJECT.fullmatch(subject.strip())
+    if not match:
+        return False
+    name = match.group(1)
+    return (name[0].isupper() or "_" in name or subject.rstrip("`").endswith("()")) and name in library_names()
+
+
 def usable(claim: dict) -> str | None:
-    """None when the claim may feed the language reference, else why not: `stdlib` (a module API claim), `low`
-    (a low-confidence claim is never used on its own) or `unverified` (no quote)."""
-    if claim["kind"] in STDLIB_KINDS:
+    """None when the claim may feed the language reference, else why not: `stdlib` (a module API claim, or a claim
+    whose subject is a library name), `garbled` (code that parses only once its block brackets are read as braces,
+    see `grammar.py`), `low` (a low-confidence claim is never used on its own) or `on_screen` (a name read off a
+    screen, which states nothing and has no quote)."""
+    if claim["kind"] in STDLIB_KINDS or names_library_api(claim["subject"]):
         return "stdlib"
+    if claim["id"] in rejected_ids():
+        return "garbled"
     if claim["confidence"] == "low":
         return "low"
     if not claim.get("quote"):
-        return "unverified"
+        return "on_screen"
     return None
 
 
