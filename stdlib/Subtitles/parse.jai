@@ -1,16 +1,16 @@
 #scope_module
 // Frees the sections and tables, and the text itself when `load_subtitles_from_file` read it.
-release_subtitles :: (using subtitles: *Subtitles) {
-    H.deinit(*sections_by_name);
+release_subtitles :: (subtitles: *Subtitles) {
+    H.deinit(*subtitles.sections_by_name);
 
-    for *section: all_sections {
+    for *section: subtitles.all_sections {
         for *instant: section.instants array_free(instant.lines);
         array_free(section.instants);
         array_free(section.events);
     }
 
-    array_free(all_sections);
-    if data_owned && data.data != null Basic.free(data);
+    array_free(subtitles.all_sections);
+    if subtitles.data_owned && subtitles.data.data != null Basic.free(subtitles.data);
 
     subtitles.* = .{};
 }
