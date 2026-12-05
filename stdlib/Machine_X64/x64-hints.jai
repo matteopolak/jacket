@@ -16,17 +16,6 @@ prefetch :: (pointer: *void, $hint: Prefetch_Hint) #expand {
     }
 }
 
-// These are real architectural fences, with compiler memory effects supplied
-// by the general assembler lowering. No private C shim or timed delay is used.
-sfence :: () #expand {
-    #asm { sfence; }
-}
-
-// Executes `lfence`: no later instruction starts executing until all earlier loads have completed.
-lfence :: () #expand {
-    #asm { lfence; }
-}
-
 // Executes `mfence`: all earlier loads and stores become globally visible before any later load or store.
 // Sources: [@de-senk/multi_core_by_default, module.jai:574], [@dlandahl/theos-2, kernel/kernel.jai:2176]
 mfence :: () #expand {

@@ -29,7 +29,7 @@ x86_Feature_Leaf :: enum u16 {
 // Identifies one CPU feature bit.
 //
 // A member's value is `32 * leaf + bit`, where `leaf` is the [x86_Feature_Leaf] word index and `bit` the
-// position in that word. Pass it to [check_feature], [enable_feature] and [disable_feature].
+// position in that word. Pass it to [check_feature], [enable_feature].
 // Sources: [@ivo-balbaert/the_way_to_jai, examples/28/28.5_get_cpu_info_feature_flags.jai:8], [@danieltan1517/orange-xiangqi, build.jai:86], [@onelivesleft/jai-string, Strings/Strings.jai:91]
 x86_Feature_Flag :: enum u16 {
     // Feature group _01H_EDX.

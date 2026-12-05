@@ -58,15 +58,6 @@ enable_feature :: (leaves: *[Leaf.NUMBER] u32, flag: x86_Feature_Flag) {
     leaves.*[value / 32] |= cast(u32) 1 << (value % 32);
 }
 
-// Clears the bit for `flag` in `leaves`.
-//
-// Asserts that `flag` is a valid feature index.
-disable_feature :: (leaves: *[Leaf.NUMBER] u32, flag: x86_Feature_Flag) {
-    value := cast(u16) flag;
-    assert(value < 32 * cast(u16) Leaf.NUMBER, "invalid x64 feature index");
-    leaves.*[value / 32] &= ~(cast(u32) 1 << (value % 32));
-}
-
 // Queries the running CPU with `cpuid` and returns its vendor and feature words.
 //
 // The vendor is `.UNKNOWN` unless the CPU reports `GenuineIntel` or `AuthenticAMD`. Feature words for leaves

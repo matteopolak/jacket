@@ -2,6 +2,12 @@
 // Actual x64 interpreter test, without linter-sandbox native file operations.
 M :: #import "Machine_X64";
 
+// Clears the bit of `flag` in `leaves`.
+clear_feature :: (leaves: *[11] u32, flag: M.x86_Feature_Flag) {
+    position := cast(u16) flag;
+    leaves.*[position / 32] &= ~(cast(u32) 1 << (position % 32));
+}
+
 #assert #run verify();
 
 verify :: () -> bool {
@@ -23,7 +29,7 @@ verify :: () -> bool {
         M.enable_feature(*masks, flag);
         if !M.check_feature(masks, flag) return false;
 
-        M.disable_feature(*masks, flag);
+        clear_feature(*masks, flag);
         if M.check_feature(masks, flag) return false;
     }
 

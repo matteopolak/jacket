@@ -11,16 +11,16 @@ cpu_counter_lies_between_two_reads_of_the_clock :: () {
             expect(S.M64.check_feature(cpu.feature_leaves, .TSC));
 
             for 0..63 {
-                S.M64.lfence();
+                F.fence_loads();
                 before := S.M64.rdtsc();
 
-                S.M64.lfence();
+                F.fence_loads();
                 actual := S.read_cpu_counter();
 
-                S.M64.lfence();
+                F.fence_loads();
                 after := S.M64.rdtsc();
 
-                S.M64.lfence();
+                F.fence_loads();
                 expect(before > 0 && before <= actual && actual <= after);
             }
         } else {
@@ -55,5 +55,6 @@ cpu_counter_lies_between_two_reads_of_the_clock :: () {
 
 #if OS == .LINUX || OS == .MACOS {
     S :: #import "System";
+    #if CPU == .X64 F :: #import "internal/numerics/load-fence";
     #if CPU != .X64 P :: #import "POSIX";
 }
