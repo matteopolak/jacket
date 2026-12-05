@@ -179,18 +179,17 @@ find_index_from_right :: (s: string, byte: u8) -> s64 #no_abc {
     return scan_last(s, byte);
 } @UseResult
 
-// The index of the first byte of `s` at or after `start_index` that is in `bytes`, or -1 when there is none.
+// The index of the first byte of `s` that is in `bytes`, or -1 when there is none.
 //
-// A negative `start_index` starts at the beginning. An empty `bytes` never matches.
+// An empty `bytes` never matches.
 //
 // ```jai
 // assert(find_index_of_any_from_left("key=value;", "=;") == 3);
-// assert(find_index_of_any_from_left("key=value;", "=;", 4) == 9);
 // ```
 // Sources: [@jblow-stream-value, 1:15:01], [@creikey/fastcord, src/discord/account.jai:294], [@c4llv07e/jai_projects, ste.jai:306]
-find_index_of_any_from_left :: (s: string, bytes: string, start_index := 0) -> s64 #no_abc {
-    if s.count - start_index >= VECTOR_MIN return vector_find_any(s, bytes, start_index);
-    for i: max(start_index, 0)..s.count - 1 if is_any(s[i], bytes) return i;
+find_index_of_any_from_left :: (s: string, bytes: string) -> s64 #no_abc {
+    if s.count >= VECTOR_MIN return vector_find_any(s, bytes);
+    for byte, i: s if is_any(byte, bytes) return i;
     return -1;
 }
 
@@ -784,10 +783,10 @@ vector_find_last :: no_inline (s: string, byte: u8) -> s64 {
 }
 
 // Any number of bytes: up to three have a vector search, more are checked one by one.
-vector_find_any :: no_inline (s: string, bytes: string, start: s64) -> s64 {
-    if bytes.count <= 3 return Search.find_any(s, cast([] u8) bytes, start);
+vector_find_any :: no_inline (s: string, bytes: string) -> s64 {
+    if bytes.count <= 3 return Search.find_any(s, cast([] u8) bytes, 0);
 
-    for i: max(start, 0)..s.count - 1 if is_any(s[i], bytes) return i;
+    for byte, i: s if is_any(byte, bytes) return i;
 
     return -1;
 }

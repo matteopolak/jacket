@@ -119,7 +119,7 @@ scan_stops_at_the_first_mismatch :: () {
 wildcards_and_negative_start_offsets :: () {
     expect(S.wildcard_match("b5", "[a-c][0-9]") && !S.wildcard_match("d5", "[a-c][0-9]"));
     expect_equal(S.find_index_from_left("abc", cast(u8) 98, -5), 1);
-    expect(S.find_index_of_any_from_left("abc", "c", -5) == 2 && S.find_index_of_any_from_left("", "c", -1) == -1);
+    expect(S.find_index_of_any_from_left("abc", "c") == 2 && S.find_index_of_any_from_left("", "c") == -1);
 } @test
 
 #scope_file

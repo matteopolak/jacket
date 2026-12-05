@@ -16,12 +16,12 @@ searches_agree_with_plain_loops :: () {
             for start: s64.[-3, 0, 1, 40, 63, 64, 65, 200, size - 1, size, size + 5] {
                 what := tprint("size % round % start %", size, round, start);
                 expect(find_index_from_left(text, a, start) == naive_left(text, a, start), tprint("byte left %", what));
-                expect(find_index_of_any_from_left(text, set, start) == naive_any_left(text, set, start), tprint("any left %", what));
             }
 
             what := tprint("size % round %", size, round);
 
             expect(find_index_from_right(text, a) == naive_right(text, a), tprint("byte right %", what));
+            expect(find_index_of_any_from_left(text, set) == naive_any_left(text, set, 0), tprint("any left %", what));
             expect(find_index_of_any_from_right(text, set) == naive_any_right(text, set), tprint("any right %", what));
 
             for length: s64.[1, 2, 3, 5, 9] {
