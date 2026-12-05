@@ -2,6 +2,9 @@
 // Validate once, including bytes inside comments and keys. Never normalize ill-formed input.
 // Returns the offending byte and a static message; successful checks need no reader state.
 toml_utf8_error :: (text: string) -> int, string {
+    // Valid text, the usual case, is checked a word at a time; the loop below only locates a defect.
+    if Utf8.is_valid(text) return -1, "";
+
     i := 0;
     while i < text.count {
         first := text[i];
