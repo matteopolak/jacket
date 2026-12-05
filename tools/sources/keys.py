@@ -28,7 +28,6 @@ POST_SITES = {
     "x-posts": "x",
     "handmade-network": "handmade",
     "gists": "gist",
-    "x-posts": "x-posts",
     "corpus-commits": "corpus-commits",
 }
 # the first word of a post key, which is how `kind_of` tells a post from a video
