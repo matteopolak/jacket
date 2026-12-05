@@ -144,18 +144,18 @@ get_hash :: (s: string, h := HASH_INIT) -> u32 {
 // assert(get_hash(values) == get_hash(int.[1, 2, 3]));
 // ```
 // Sources: [@jblow-stream-2023-06-13-compiler-de-buge, 0:22:03], [@jblow-2023-05-15-treemap-viewer-part-4, 2:36:47], [@jblow-stream-2022-07-13-gnarly-hard-compiler-debugging, 1:41:55]
-get_hash :: (array: [] $T) -> u32 {
-    return sdbm_hash(array.data, array.count * size_of(T));
+get_hash :: (array: [] $T, h := HASH_INIT) -> u32 {
+    return sdbm_hash(array.data, array.count * size_of(T), h);
 }
 
-// A 32-bit hash of an integer, boolean, enum, pointer or float.
+// A 32-bit hash of an integer, boolean, enum, pointer or float. Pass a previous result as `h` to combine several values.
 //
 // ```jai
-// assert(get_hash(7) == get_hash(7));
-// assert(get_hash(7) != get_hash(8));
+// combined := get_hash(7, get_hash(42));
+// assert(combined == get_hash(7, get_hash(42)));
 // ```
 // Sources: [@jblow-stream-2023-06-13-compiler-de-buge, 0:22:03], [@jblow-2023-05-15-treemap-viewer-part-4, 2:36:47], [@jblow-stream-2022-07-13-gnarly-hard-compiler-debugging, 1:41:55]
-get_hash :: (x: $T) -> u32 #modify {
+get_hash :: (x: $T, h := HASH_INIT) -> u32 #modify {
     info := hash_scalar_base_info(type_info(T));
     return info.type == .FLOAT || info.type == .INTEGER || info.type == .BOOL || info.type == .ENUM || info.type == .POINTER, "get_hash requires an integer, boolean, enum, pointer, or float";
 } {
@@ -164,8 +164,8 @@ get_hash :: (x: $T) -> u32 #modify {
         key := x;
         if key == 0 key = 0;
 
-        return sdbm_hash(*key, size_of(T));
-    } else return cast(u32) (knuth_hash((cast,no_check(u64) x) ^ cast(u64) HASH_INIT) >> 32);
+        return sdbm_hash(*key, size_of(T), h);
+    } else return cast(u32) (knuth_hash((cast,no_check(u64) x) ^ cast(u64) h) >> 32);
 }
 
 #scope_file

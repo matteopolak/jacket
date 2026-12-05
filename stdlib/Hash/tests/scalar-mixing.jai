@@ -5,6 +5,10 @@ Fnv :: #import "internal/fnv";
 
 main :: () {
     value: u64 = 0x0123456789abcdef;
+    seed: u32 = 0x50607080;
+    mixed := Hash.knuth_hash(value ^ cast(u64) seed);
+
+    assert(Hash.get_hash(value, seed) == cast(u32) (mixed >> 32));
     mixed_default := Hash.knuth_hash(value ^ cast(u64) 5381);
 
     assert(Hash.get_hash(value) == cast(u32) (mixed_default >> 32));

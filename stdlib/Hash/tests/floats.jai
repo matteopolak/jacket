@@ -22,5 +22,6 @@ main :: () {
     wide_negative := -wide;
 
     assert(H.get_hash(wide_negative) == H.sdbm_hash(*wide_negative, 8));
+    assert(H.get_hash(wide, 7) == H.sdbm_hash(*wide, 8, 7));
     print("ok\n");
 }

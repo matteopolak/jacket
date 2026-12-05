@@ -21,6 +21,9 @@ main :: () {
     pointer := cast(*void) 0x1234;
 
     assert(H.get_hash(pointer) == H.get_hash(cast(u64) 0x1234));
+    assert(H.get_hash(cast(u64) 0, 0) == 0);
+    assert(H.get_hash(cast(u64) 1, 0) == 2654435769);
+    assert(H.get_hash(cast(u64) 42, 7) == 3485492635);
     table: HT.Table(s64, string);
 
     defer HT.table_reset(*table);
