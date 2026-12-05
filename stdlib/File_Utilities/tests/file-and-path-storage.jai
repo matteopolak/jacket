@@ -13,9 +13,10 @@ main :: () {
     assert(File.write_entire_file(scratch_name, *builder));
     assert(builder_string_length(*builder) == 0);
 
-    data, read_ok := File.read_entire_file(scratch_name);
+    data, read_ok := File.read_entire_file(scratch_name, zero_terminated = true);
 
     assert(read_ok && data == "first-second");
+    assert(data.data[data.count] == 0);
     free(data);
     assert(File.write_entire_file(scratch_name, "oak"));
     data, read_ok = File.read_entire_file(scratch_name);

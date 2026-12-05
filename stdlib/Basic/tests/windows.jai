@@ -19,7 +19,7 @@ main :: () {
 
     assert(!found && size == 0);
     assert(time.low == APOLLO_TIME_INVALID.low && time.high == APOLLO_TIME_INVALID.high);
-    assert(!U.copy_file("foundation-windows-missing/no-such-entry", "foundation-windows-copy"));
+    assert(!U.copy_file("foundation-windows-missing/no-such-entry", "foundation-windows-copy", silent = true));
     count: int;
     visitor :: (info: *U.File_Visit_Info, count: *int) {
         assert(!info.had_error && info.short_name.count > 0);
@@ -32,7 +32,7 @@ main :: () {
     for name: list free(name);
 
     array_free(list);
-    assert(!U.copy_directory("foundation-windows-missing/no-such-entry", "foundation-windows-copy"));
+    assert(!U.copy_directory("foundation-windows-missing/no-such-entry", "foundation-windows-copy", silent = true));
     print("ok\n");
     exit(0);
 }

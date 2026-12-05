@@ -4,7 +4,7 @@ U :: #import "File_Utilities";
 
 // These calls are meant to fail, so they ask for no log.
 copy_must_fail :: (source: string, dest: string) -> bool {
-    return U.copy_file(source, dest);
+    return U.copy_file(source, dest, silent = true);
 }
 
 main :: () {

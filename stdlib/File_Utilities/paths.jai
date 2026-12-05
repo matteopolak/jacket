@@ -23,7 +23,7 @@ Path :: struct {
     words: [..] string;
 }
 
-// Splits the text `_s` into a `Path` and tidies it with `reduce_path`.
+// Splits the text `_s` into a `Path`, and with `reduce` (the default) tidies it with `reduce_path`.
 //
 // ```jai
 // path := parse_path("..//orchard/./maple/../oak/");
@@ -34,14 +34,14 @@ Path :: struct {
 // assert(found && position == 1);
 // array_free(path.words);
 //
-// tidy := parse_path("a/./b");
-// assert(tidy.words.count == 2);
-// array_free(tidy.words);
+// raw := parse_path("a/./b", reduce = false);
+// assert(raw.words.count == 3);
+// array_free(raw.words);
 // ```
 //
 // The text is not checked against the file system, and an empty string gives a path with no words. See `Path` for who frees what.
 // Sources: [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:22:25], [@jblow-2022-01-18-game-engine-programming-simple-package-format, 3:20:55], [@breush/sloubi-chess, src/display/library.jai:380]
-parse_path :: (_s: string) -> Path {
+parse_path :: (_s: string, reduce := true) -> Path {
     path: Path;
     rest := _s;
 
@@ -66,11 +66,13 @@ parse_path :: (_s: string) -> Path {
         rest = tail;
     }
 
-    result := reduce_path(path);
+    if reduce {
+        result := reduce_path(path);
+        array_free(path.words);
+        return result;
+    }
 
-    array_free(path.words);
-
-    return result;
+    return path;
 }
 
 // A copy of `path` with the `.` words removed and each `..` cancelled against the word before it.
@@ -80,8 +82,7 @@ parse_path :: (_s: string) -> Path {
 // `words` array (free it with `array_free`) whose words are the input's slices; the input is not changed.
 //
 // ```jai
-// raw: Path;
-// for word: string.["a", ".", "b", "..", "c"] array_add(*raw.words, word);
+// raw := parse_path("a/./b/../c", reduce = false);
 // tidy := reduce_path(raw);
 // assert(tidy.words.count == 2 && tidy.words[0] == "a" && tidy.words[1] == "c");
 // array_free(raw.words);
