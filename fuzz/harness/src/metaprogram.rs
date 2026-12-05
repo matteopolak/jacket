@@ -6,8 +6,9 @@
 //! using a destroyed workspace, adding sources after the program is checked.
 //!
 //! The program runs like [`crate::interp`]: the playground sandbox and its block budget.
-use arbitrary::{Result, Unstructured};
 use std::fmt::Write as _;
+
+use arbitrary::{Result, Unstructured};
 
 /// Programs a workspace is given (`%` is replaced by a number from the input).
 const SOURCES: &[&str] = &[
