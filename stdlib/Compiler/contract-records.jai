@@ -359,7 +359,7 @@ Build_Options :: struct {
     user_data_u64: u64;
     // Text a metaprogram can keep with its options; the compiler does not read it.
     user_data_string: string;
-    // Bytes for the machine settings of the target CPU. See `Machine_Options_X86` in the Machine module.
+    // Bytes for the machine settings of the target CPU. See `get_machine_options_x86` in the Machine_X64 module.
     machine_options: [MACHINE_OPTIONS_SIZE] u8;
 
     temporary_storage_size: s32 = 32768;

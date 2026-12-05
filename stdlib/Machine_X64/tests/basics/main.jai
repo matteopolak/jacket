@@ -2,6 +2,7 @@
 // Reviewed Machine_X64 records/feature masks, plus official native C CPUID cross-check.
 #import "Basic";
 M :: #import "Machine_X64";
+Options :: #import "internal/machine-options";
 
 // Clears the bit of `flag` in `leaves`.
 clear_feature :: (leaves: *[11] u32, flag: M.x86_Feature_Flag) {
@@ -20,7 +21,7 @@ main :: () {
     #assert CPU == .X64;
     assert(type_info(M.Cpu_X86).name == "Cpu_X86");
     assert(type_info(M.x86_Feature_Flag).name == "x86_Feature_Flag");
-    assert(type_info(M.Machine_Options_X86).name == "Machine_Options_X86");
+    assert(type_info(Options.Words).name == "Words");
     #assert !#exists(M.query);
     #assert !#exists(M.Leaf);
     #assert size_of(M.x86_Vendor) == 1;
@@ -50,7 +51,7 @@ main :: () {
     M.enable_feature(*masks, .XFD);
     clear_feature(*masks, .HYPERVISOR);
     assert(M.check_feature(masks, .FPU) && M.check_feature(masks, .XFD));
-    options: M.Machine_Options_X86;
+    options: Options.Words;
     options.features.leaves = masks;
     assert(options.features.leaves[10] == 16);
 

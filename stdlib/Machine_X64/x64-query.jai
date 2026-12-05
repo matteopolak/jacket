@@ -5,35 +5,31 @@ Cpu_X86 :: struct {
     feature_leaves: [Leaf.NUMBER] u32;
 }
 
-// The x64 view of the `machine_options` bytes in a build-options struct, as returned by
-// [get_machine_options_x86].
-Machine_Options_X86 :: struct {
-    features: struct {
-        leaves: [Leaf.NUMBER] u32;
-    };
-}
+Options :: #import "internal/machine-options";
+
+#assert size_of(Options.Words) == 4 * cast(s64) x86_Feature_Leaf.NUMBER;
 
 // Returns the x64 machine options stored inside `build_options.machine_options`, so features can be edited
 // in place.
 //
 // The result points into `build_options`, not a copy. Asserts that `build_options` is non-null and that the
-// storage is aligned for [Machine_Options_X86]; it fails to compile when `machine_options` is too small to
+// storage is aligned for the feature words; it fails to compile when `machine_options` is too small to
 // hold one.
 // Sources: [@petengine/petengine, source/engine/first.jai:717]
-get_machine_options_x86 :: (build_options: *$T) -> *Machine_Options_X86 #modify {
+get_machine_options_x86 :: (build_options: *$T) -> *Options.Words #modify {
     info := cast(*Type_Info) T;
     return info.type == .STRUCT, "machine options require a build-options struct";
 } {
     #assert type_info(type_of(build_options.machine_options)).type == .ARRAY;
     #assert type_of(build_options.machine_options.data) == *u8;
-    #assert size_of(type_of(build_options.machine_options)) >= size_of(Machine_Options_X86);
-    #assert size_of(Machine_Options_X86) <= MACHINE_OPTIONS_SIZE;
+    #assert size_of(type_of(build_options.machine_options)) >= size_of(Options.Words);
+    #assert size_of(Options.Words) <= MACHINE_OPTIONS_SIZE;
     assert(build_options != null, "machine options require a live build-options pointer");
     memory := build_options.machine_options.data;
 
-    assert(cast(u64) memory % cast(u64) align_of(Machine_Options_X86) == 0, "machine-options storage is not aligned for x64 feature words");
+    assert(cast(u64) memory % cast(u64) align_of(Options.Words) == 0, "machine-options storage is not aligned for x64 feature words");
 
-    return cast(*Machine_Options_X86) memory;
+    return cast(*Options.Words) memory;
 }
 
 // Returns whether `flag` is set in `leaves`.
