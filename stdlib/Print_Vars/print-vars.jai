@@ -10,26 +10,26 @@ append_indented :: (builder: *String_Builder, field: string, indentation: Print_
 // Appends one output line for a variable to `builder`, laid out by `config`. The name and the value are padded
 // to `name_width` and `value_width`.
 // Sources: [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:51:36], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:19:40]
-print_helper :: (builder: *String_Builder, using config: Print_Vars_Config, name_width: s64, value_width: s64, name: string, value: string, type: Type) {
-    if control_flags & .PRINT_NAME {
-        append(builder, before_name);
-        append_indented(builder, name, name_indentation, max(cast(s64) 0, name_width - name.count));
-        append(builder, after_name);
+print_helper :: (builder: *String_Builder, config: Print_Vars_Config, name_width: s64, value_width: s64, name: string, value: string, type: Type) {
+    if config.control_flags & .PRINT_NAME {
+        append(builder, config.before_name);
+        append_indented(builder, name, config.name_indentation, max(cast(s64) 0, name_width - name.count));
+        append(builder, config.after_name);
     }
 
-    if control_flags & .PRINT_VALUE {
-        append(builder, before_value);
-        append_indented(builder, value, value_indentation, max(cast(s64) 0, value_width - value.count));
-        append(builder, after_value);
+    if config.control_flags & .PRINT_VALUE {
+        append(builder, config.before_value);
+        append_indented(builder, value, config.value_indentation, max(cast(s64) 0, value_width - value.count));
+        append(builder, config.after_value);
     }
 
-    if control_flags & .PRINT_TYPE {
-        append(builder, before_type);
+    if config.control_flags & .PRINT_TYPE {
+        append(builder, config.before_type);
         print_to_builder(builder, "%", type);
-        append(builder, after_type);
+        append(builder, config.after_type);
     }
 
-    append(builder, line_separator);
+    append(builder, config.line_separator);
 }
 
 // The source text of `code`, rendered at compile time.
