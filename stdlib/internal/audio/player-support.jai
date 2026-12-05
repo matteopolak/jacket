@@ -122,28 +122,28 @@ output_list_endpoints :: () -> [] Audio_Endpoint {
 
         if status == 0 break;
 
-        device: Audio_Endpoint;
         label := to_string(name);
+        kept := "";
 
-        for stored: device_names if stored == label {
-            device.name = stored;
+        // Names are kept once, so repeated queries hand out the same strings.
+        for known: device_names if known == label {
+            kept = known;
             break;
         }
 
-        if device.name.count == 0 {
-            device.name = copy_string(label);
-            array_add(*device_names, device.name);
+        if kept.count == 0 {
+            kept = copy_string(label);
+            array_add(*device_names, kept);
         }
 
-        device.device_index = index;
-        array_add(*candidates, device);
+        array_add(*candidates, .{ name = kept, device_index = index });
         index += 1;
     }
 
-    same := candidates.count == output_devices.count;
-    if same for i: 0..candidates.count - 1 if candidates[i].name != output_devices[i].name same = false;
+    unchanged := candidates.count == output_devices.count;
+    if unchanged for i: 0..candidates.count - 1 if candidates[i].name != output_devices[i].name unchanged = false;
 
-    if same {
+    if unchanged {
         array_free(candidates);
         return output_devices;
     }
@@ -321,11 +321,11 @@ plane_direction :: (stream: *Sound_Stream, position: Vector3) -> Vector2 {
     if !listener_ready || !(stream.user_flags & .SPATIALIZED) return .{ 1, 0 };
 
     local := rotate(position - listener_position, conjugate(listener_orientation));
-    magnitude := sqrt(local.x * local.x + local.y * local.y);
+    flat := Vector2.{ local.x, local.y };
 
-    if magnitude == 0 return .{ 0, 0 };
+    if length(flat) == 0 return .{ 0, 0 };
 
-    return .{ local.x / magnitude, local.y / magnitude };
+    return normalize(flat);
 }
 
 // Returns how near the stream is to the listener horizontally, from 0 to 1.
@@ -336,7 +336,7 @@ target_closeness :: (stream: *Sound_Stream) -> float {
     local := rotate(stream.position - listener_position, conjugate(listener_orientation));
     radius := min(VERY_CLOSE, stream.inner_radius * 0.75);
     if radius <= 0 return 0;
-    return clamp(1 - sqrt(local.x * local.x + local.y * local.y) / radius, 0.0, 1.0);
+    return clamp(1 - length(Vector2.{ local.x, local.y }) / radius, 0.0, 1.0);
 }
 
 // Writes the inverse of the 2x2 matrix `m` to `result`. Stops the program if the matrix is singular.
@@ -369,9 +369,11 @@ mix_frame_into_outputs :: (stream: *Sound_Stream, source: *Audio_Source_Sample, 
 // Converts a perceptual volume of 0 to 1 into a linear gain with `x` to the power 1 / (2 log10 2), about
 // 1.66, so a perceptual 0.5 gives a gain of about 0.32 (-10 dB).
 gain_from_perceptual :: (x: float) -> float {
-    exponent := cast(float) (1.0 / (2.0 * log(cast(float64) 2) / log(cast(float64) 10)));
-    return pow(x, exponent);
+    return pow(x, PERCEPTUAL_GAIN_EXPONENT);
 }
+
+// 1 / (2 log10 2): the power that turns a perceptual volume into a linear gain.
+PERCEPTUAL_GAIN_EXPONENT: float : 1.660964;
 
 // Decodes the blocks at `page.start_address` into `page`'s buffer and sets its end address and sample count.
 //
@@ -463,29 +465,27 @@ pan_multichannel_helper :: (stream: *Sound_Stream, gain_scale: float) {
         return;
     }
 
+    mono := stream.num_channels == 1;
+
+    // A mono stream favours the centre, a stereo one the front pair.
+    front_gain := ifx mono then 0.8 * gain_scale else gain_scale;
+    center_gain := ifx mono then gain_scale else 0.7 * gain_scale;
+    others_gain := 0.5 * gain_scale;
+
     for input: 0..stream.num_channels - 1 {
-        mapping := *stream.input_scale_mappings[input];
-        front := gain_scale;
-        center := 0.7 * gain_scale;
+        gains := *stream.input_scale_mappings[input].source_scale_for_this_output_index;
 
-        if stream.num_channels == 1 {
-            front = 0.8 * gain_scale;
-            center = gain_scale;
-        }
-
-        mapping.source_scale_for_this_output_index[2] += center;
-        mapping.source_scale_for_this_output_index[3] += center;
+        gains.*[2] += center_gain;
+        gains.*[3] += center_gain;
 
         for output: 0..channels - 1 {
             if output == 2 || output == 3 continue;
 
-            left := output % 2 == 0;
-            if stream.num_channels == 2 && ((input == 0) != left) continue;
+            // Even outputs are on the left. A stereo stream's second channel is its right.
+            on_left := output % 2 == 0;
+            if !mono && (input == 0) != on_left continue;
 
-            amount := 0.5 * gain_scale;
-            if output < 2 amount = front;
-
-            mapping.source_scale_for_this_output_index[output] += amount;
+            gains.*[output] += ifx output < 2 then front_gain else others_gain;
         }
     }
 }
@@ -499,25 +499,9 @@ vbap_speaker_axes: [OUTPUT_CHANNEL_CAP] Vector2;
 // How many frames each fill of the Windows output buffer holds.
 #if OS == .WINDOWS MIX_BLOCK_FRAMES :: 24000;
 
-#if OS == .WINDOWS {
-    // Returns the bytes queued in the output but not yet played, and the least that should stay queued.
-    //
-    // Both counts are in bytes of 16-bit interleaved samples. Returns 0 queued bytes when the device is lost.
-    output_buffered_bytes :: () -> (currently_buffered: s64, minimum_prebuffered: s64) {
-        return count_output_bytes();
-    }
-} else #if OS == .MACOS {
-    // Returns the bytes queued in the output but not yet played, and the least that should stay queued.
-    //
-    // Both counts are in bytes of 16-bit interleaved samples. Returns 0 queued bytes when the device is lost.
-    output_buffered_bytes :: () -> (currently_buffered: s64, minimum_prebuffered_bytes: s64) {
-        return count_output_bytes();
-    }
-} else #if OS == .LINUX {
-    // Returns the bytes queued in the output but not yet played, and the least that should stay queued.
-    //
-    // Both counts are in bytes of 16-bit interleaved samples. Returns 0 queued bytes when the device is lost.
-    output_buffered_bytes :: () -> (buffered_bytes: s64, minimum_prebuffered_bytes: s64) {
-        return count_output_bytes();
-    }
+// Returns the bytes queued in the output but not yet played, and the least that should stay queued.
+//
+// Both counts are in bytes of 16-bit interleaved samples. Returns 0 queued bytes when the device is lost.
+output_buffered_bytes :: () -> (buffered_bytes: s64, minimum_prebuffered_bytes: s64) {
+    return count_output_bytes();
 }
