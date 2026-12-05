@@ -88,21 +88,21 @@ Bucket_Locator :: struct {
 // bucket_array_reset(*array);
 // ```
 // Sources: [@rluba/uniform, nfa.jai:172], [@davidcolson/photon, source/document.jai:405], [@dlandahl/theos-2, userspace/modules/Operating_System.jai:30]
-find_and_occupy_empty_slot :: (using array: *Bucket_Array, $initialize := true) -> *array.type, Bucket_Locator {
-    if !allocator.proc allocator = context.allocator;
+find_and_occupy_empty_slot :: (array: *Bucket_Array, $initialize := true) -> *array.type, Bucket_Locator {
+    if !array.allocator.proc array.allocator = context.allocator;
 
     bucket: *array.My_Bucket;
-    if unfull_buckets.count > 0 bucket = peek(unfull_buckets);
+    if array.unfull_buckets.count > 0 bucket = peek(array.unfull_buckets);
     else {
-        bucket = cast(*array.My_Bucket) allocator.proc(.ALLOCATE, size_of(array.My_Bucket), 0, null, allocator.data);
+        bucket = cast(*array.My_Bucket) array.allocator.proc(.ALLOCATE, size_of(array.My_Bucket), 0, null, array.allocator.data);
         assert(bucket != null, "bucket allocation failed");
         memset(bucket, 0, size_of(array.My_Bucket));
-        bucket.bucket_index = cast(u32) all_buckets.count;
-        if !all_buckets.allocator.proc all_buckets.allocator = allocator;
-        if !unfull_buckets.allocator.proc unfull_buckets.allocator = allocator;
+        bucket.bucket_index = cast(u32) array.all_buckets.count;
+        if !array.all_buckets.allocator.proc array.all_buckets.allocator = array.allocator;
+        if !array.unfull_buckets.allocator.proc array.unfull_buckets.allocator = array.allocator;
 
-        array_add(*all_buckets, bucket);
-        array_add(*unfull_buckets, bucket);
+        array_add(*array.all_buckets, bucket);
+        array_add(*array.unfull_buckets, bucket);
     }
 
     index := bucket.lowest_maybe_not_occupied;
@@ -113,7 +113,7 @@ find_and_occupy_empty_slot :: (using array: *Bucket_Array, $initialize := true) 
     bucket.count += 1;
     array.count += 1;
     bucket.lowest_maybe_not_occupied = index + 1;
-    if bucket.count == array.items_per_bucket unfull_buckets.count -= 1;
+    if bucket.count == array.items_per_bucket array.unfull_buckets.count -= 1;
 
     pointer := bucket.data.data + index;
 
@@ -143,7 +143,7 @@ find_and_occupy_empty_slot :: (using array: *Bucket_Array, $initialize := true) 
 // bucket_array_reset(*array);
 // ```
 // Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:101], [@irvingwash/metal, source/asset_manager.jai:103], [@davidcolson/photon, source/project.jai:99]
-bucket_array_add :: (using array: *Bucket_Array, item: array.type) -> Bucket_Locator, pointer: *array.type {
+bucket_array_add :: (array: *Bucket_Array, item: array.type) -> Bucket_Locator, pointer: *array.type {
     pointer, locator := find_and_occupy_empty_slot(array, false);
     pointer.* = item;
     return locator, pointer;
@@ -159,9 +159,9 @@ bucket_array_add :: (using array: *Bucket_Array, item: array.type) -> Bucket_Loc
 // bucket_array_reset(*array);
 // ```
 // Sources: [@irvingwash/metal, source/asset_manager.jai:86], [@davidcolson/photon, source/main.jai:384], [@dbechrd/jai-simpler, render.jai:88]
-bucket_array_find_pointer :: (using array: *Bucket_Array, locator: Bucket_Locator) -> *array.type {
-    assert(locator.bucket_index < all_buckets.count);
-    bucket := all_buckets[locator.bucket_index];
+bucket_array_find_pointer :: (array: *Bucket_Array, locator: Bucket_Locator) -> *array.type {
+    assert(locator.bucket_index < array.all_buckets.count);
+    bucket := array.all_buckets[locator.bucket_index];
     assert(locator.slot_index >= 0 && locator.slot_index < array.items_per_bucket && bucket.occupied[locator.slot_index]);
     return bucket.data.data + locator.slot_index;
 } @BorrowsElement(0,1,0)
@@ -175,7 +175,7 @@ bucket_array_find_pointer :: (using array: *Bucket_Array, locator: Bucket_Locato
 // bucket_array_reset(*array);
 // ```
 // Sources: [@irvingwash/metal, source/asset_manager.jai:82], [@mintoya/open-jai, utils/stress.jai:3214]
-bucket_array_find :: (using array: *Bucket_Array, locator: Bucket_Locator) -> array.type {
+bucket_array_find :: (array: *Bucket_Array, locator: Bucket_Locator) -> array.type {
     return bucket_array_find_pointer(array, locator).*;
 }
 
@@ -195,11 +195,11 @@ bucket_array_find :: (using array: *Bucket_Array, locator: Bucket_Locator) -> ar
 // bucket_array_reset(*array);
 // ```
 // Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:104], [@irvingwash/metal, modules/Audio_Player/module.jai:52], [@davidcolson/photon, source/project.jai:82]
-bucket_array_remove :: (using array: *Bucket_Array, locator: Bucket_Locator) {
+bucket_array_remove :: (array: *Bucket_Array, locator: Bucket_Locator) {
     bucket_array_find_pointer(array, locator);
-    bucket := all_buckets[locator.bucket_index];
+    bucket := array.all_buckets[locator.bucket_index];
 
-    if bucket.count == array.items_per_bucket array_add(*unfull_buckets, bucket);
+    if bucket.count == array.items_per_bucket array_add(*array.unfull_buckets, bucket);
 
     bucket.occupied[locator.slot_index] = false;
     bucket.lowest_maybe_not_occupied = min(bucket.lowest_maybe_not_occupied, locator.slot_index);
@@ -219,11 +219,11 @@ bucket_array_remove :: (using array: *Bucket_Array, locator: Bucket_Locator) {
 // assert(array.count == 0);
 // ```
 // Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:109], [@ostef/ohmygui, module.jai:519], [@irvingwash/metal, source/asset_manager.jai:40]
-bucket_array_reset :: (using array: *Bucket_Array) {
-    for bucket: all_buckets allocator.proc(.FREE, 0, size_of(array.My_Bucket), bucket, allocator.data);
-    array_reset(*all_buckets);
-    array_reset(*unfull_buckets);
-    count = 0;
+bucket_array_reset :: (array: *Bucket_Array) {
+    for bucket: array.all_buckets array.allocator.proc(.FREE, 0, size_of(array.My_Bucket), bucket, array.allocator.data);
+    array_reset(*array.all_buckets);
+    array_reset(*array.unfull_buckets);
+    array.count = 0;
 }
 
 // Lets a `Bucket_Array` be used in a `for` loop over its live elements, in bucket and slot order; `it_index` numbers the elements visited, `0`, `1`, `2`, ... with free slots skipped.
