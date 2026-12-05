@@ -24,9 +24,7 @@ main :: () {
 
     assert(S.srgb_to_linear(c).w == c.w);
     assert(S.srgb_to_linear_fast(c).w == c.w);
-    assert(S.srgb_to_linear_pow2(c).w == c.w);
     assert(S.linear_to_srgb(c).w == c.w);
     assert(S.linear_to_srgb_fast(c).w == c.w);
-    assert(S.linear_to_srgb_sqrt(c).w == c.w);
     print("ok\n");
 }

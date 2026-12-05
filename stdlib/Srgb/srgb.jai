@@ -68,26 +68,6 @@ linear_to_srgb_fast :: inline (x: float) -> float {
     return (cast(float) low + fraction) / 64;
 }
 
-// A rough [srgb_to_linear] that squares each channel (gamma 2.0). Cheap, and close in the middle of the range, but off near black.
-//
-// ```jai
-// #import "Math";
-// assert(srgb_to_linear_pow2(xyz(0.5, 1, 0)) == xyz(0.25, 1, 0));
-// ```
-srgb_to_linear_pow2 :: inline (c: Vector3) -> Vector3 {
-    return .{ c.x * c.x, c.y * c.y, c.z * c.z };
-}
-
-// A rough [linear_to_srgb] that takes the square root of each channel, the inverse of [srgb_to_linear_pow2]. A negative channel gives NaN.
-//
-// ```jai
-// #import "Math";
-// assert(linear_to_srgb_sqrt(xyz(0.25, 1, 0)) == xyz(0.5, 1, 0));
-// ```
-linear_to_srgb_sqrt :: inline (c: Vector3) -> Vector3 {
-    return .{ sqrt(c.x), sqrt(c.y), sqrt(c.z) };
-}
-
 // Converts the red, green and blue channels of `c`.
 //
 // ```jai
@@ -132,26 +112,6 @@ srgb_to_linear_fast :: inline (c: Vector3) -> Vector3 {
 // ```
 linear_to_srgb_fast :: inline (c: Vector3) -> Vector3 {
     return .{ linear_to_srgb_fast(c.x), linear_to_srgb_fast(c.y), linear_to_srgb_fast(c.z) };
-}
-
-// Squares the red, green and blue channels and leaves alpha as it is.
-//
-// ```jai
-// #import "Math";
-// assert(srgb_to_linear_pow2(xyzw(0.5, 1, 0, 0.3)) == xyzw(0.25, 1, 0, 0.3));
-// ```
-srgb_to_linear_pow2 :: inline (c: Vector4) -> Vector4 {
-    return .{ c.x * c.x, c.y * c.y, c.z * c.z, c.w };
-}
-
-// Takes the square root of the red, green and blue channels and leaves alpha as it is.
-//
-// ```jai
-// #import "Math";
-// assert(linear_to_srgb_sqrt(xyzw(0.25, 1, 0, 0.3)) == xyzw(0.5, 1, 0, 0.3));
-// ```
-linear_to_srgb_sqrt :: inline (c: Vector4) -> Vector4 {
-    return .{ sqrt(c.x), sqrt(c.y), sqrt(c.z), c.w };
 }
 
 // Converts the red, green and blue channels of `c` and leaves alpha as it is.
