@@ -86,7 +86,6 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - `cast(float128) 0.1` holds the nearest float128 to the written number, not float64's.
 - A repeated `#add_context` member is reported at its later declaration.
 - A coloured error shows source lines inside a multi-line block comment as comments.
-- A procedure declaration with an unnamed parameter, such as `abs :: (s32) -> s32 #foreign libc;`, is an error (`parse-unnamed-parameter`).
 - An enum value indexes a struct body's default assignment, as in `cells[Register.NONE] = 10;`.
 - A constant array element is a valid `case` value.
 - An array literal argument picks the overload whose element type its values convert to, instead of reporting an ambiguity.

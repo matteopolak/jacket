@@ -292,16 +292,6 @@ impl Parser<'_> {
             || header.flags.elsewhere.is_some();
         let header = Arc::new(header);
 
-        if (has_external_body || (self.at(P::LBrace) && !in_return_type))
-            && let Some(error) = unnamed_parameter(&header)
-        {
-            let Some(errors) = self.recovery.as_mut() else {
-                return Err(error);
-            };
-
-            errors.push(error);
-        }
-
         if self.at(P::LBrace) && in_return_type {
             let error = Diagnostic::new(
                 Code::ParseProcedureTypeReturn,
@@ -855,16 +845,4 @@ impl Parser<'_> {
 
         Ok(())
     }
-}
-
-/// The error for the first parameter of a procedure declaration that has no name, as in
-/// `abs :: (s32) -> s32 #foreign libc;`.
-fn unnamed_parameter(header: &ProcHeader) -> Option<Diagnostic> {
-    let param = header.params.iter().find(|p| p.name.is_none())?;
-
-    Some(Diagnostic::new(
-        Code::ParseUnnamedParameter,
-        param.span,
-        "a procedure declaration names its parameters; only a procedure type may leave them out: write `name: Type`",
-    ))
 }
