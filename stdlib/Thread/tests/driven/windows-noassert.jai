@@ -110,7 +110,7 @@ main :: () {
     T.add_work(*group, *item);
     T.start(*group);
     // Graceful shutdown must drain queued work and reap the real worker.
-    if !T.shutdown(*group, 5000) exit(9);
+    if !T.shutdown(*group) exit(9);
     if item != 47 || group.initted || group.worker_info.count != 0 exit(10);
 
     print("ok\n");

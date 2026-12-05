@@ -80,7 +80,7 @@ main :: () {
         reset_temporary_storage();
     }
 
-    assert(T.shutdown(*group, 5000));
+    assert(T.shutdown(*group));
 
     // Every worker ran the start hook once, with its own index.
     assert(shared.starts == WORKERS && shared.started_mask == (1 << WORKERS) - 1);
@@ -99,7 +99,7 @@ main :: () {
         assert(W.wait_until_idle(*fresh));
         for 0..999 assert(shared.ran[it] == round);
 
-        assert(T.shutdown(*fresh, 5000));
+        assert(T.shutdown(*fresh));
     }
 
     // A timeout says so, and the wait still works once the jobs go through.
@@ -116,7 +116,7 @@ main :: () {
     for 0..3 T.signal(*shared.gate);
 
     assert(W.wait_until_idle(*blocked, 5000));
-    assert(T.shutdown(*blocked, 5000));
+    assert(T.shutdown(*blocked));
     T.destroy(*shared.gate);
 
     print("ok\n");

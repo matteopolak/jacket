@@ -46,7 +46,7 @@ main :: () {
     }
 
     assert(completed == items.count);
-    assert(T.shutdown(*group, 5000));
+    assert(T.shutdown(*group));
     assert(!group.initted && group.worker_info.count == 0);
     print("ok\n");
 }

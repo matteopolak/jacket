@@ -3,15 +3,13 @@
 //
 // - enable_work_stealing: lets an idle worker take work queued for another.
 // - temporary_storage_size: bytes of temporary storage for each worker.
-// - group_name: used in log messages.
 // Sources: [@mimhufford/adventofcode, 2017/14.jai:17], [@rluba/wait_group, module.jai:72], [@konnortimmons1297/code_searcher, code_search.jai:461]
-init :: (using group: *Thread_Group, num_threads: s32, group_proc: Thread_Group_Proc, enable_work_stealing := false, temporary_storage_size: s32 = 16384, group_name := "") {
+init :: (using group: *Thread_Group, num_threads: s32, group_proc: Thread_Group_Proc, enable_work_stealing := false, temporary_storage_size: s32 = 16384) {
     assert(!initted && num_threads > 0 && group_proc != null);
     if !allocator.proc allocator = context.allocator;
 
     push_allocator(allocator);
     proc = group_proc;
-    name = group_name;
     if !time_proc time_proc = clock_seconds;
 
     records, base := NewArray(num_threads, Thread_Group.Worker_Info, alignment = cast(s32) max(cast(s64) CACHE_LINE_SIZE, align_of(Thread_Group.Worker_Info)));
@@ -141,10 +139,10 @@ get_completed_work :: (group: *Thread_Group) -> [] *void {
     return result;
 }
 
-// Stops the workers after they finish what is queued and frees the group. Returns `false` if they did not all stop within
-// `timeout_milliseconds` (-1 waits as long as it takes).
+// Stops the workers after they finish what is queued and frees the group. Waits as long as the workers take; returns
+// `false` if a worker could not be joined.
 // Sources: [@danieltan1517/chess-jai, search.jai:11], [@ivo-balbaert/the_way_to_jai, examples/31/31.3_thread_groups.jai:20], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:132]
-shutdown :: (using group: *Thread_Group, timeout_milliseconds: s32 = -1) -> bool {
+shutdown :: (using group: *Thread_Group) -> bool {
     if !initted return true;
     if !started start(group);
 
@@ -153,24 +151,8 @@ shutdown :: (using group: *Thread_Group, timeout_milliseconds: s32 = -1) -> bool
 
     for *worker: worker_info signal(*worker.available.semaphore);
 
-    deadline: s64;
-
-    if timeout_milliseconds >= 0 {
-        now, ok := monotonic_milliseconds();
-        if !ok return false;
-        deadline = now + timeout_milliseconds;
-    }
-
     for *worker: worker_info {
-        wait_time := timeout_milliseconds;
-        if wait_time >= 0 {
-            now, ok := monotonic_milliseconds();
-            if !ok return false;
-            remaining := max(cast(s64) 0, deadline - now);
-            wait_time = cast(s32) min(remaining, cast(s64) 0x7fffffff);
-        }
-
-        if !thread_is_done(*worker.thread, wait_time) return false;
+        if !thread_is_done(*worker.thread, -1) return false;
     }
 
     push_allocator(allocator);
