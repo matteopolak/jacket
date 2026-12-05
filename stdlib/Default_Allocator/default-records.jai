@@ -15,14 +15,6 @@ Heap_Statistics :: struct {
     spancache: s64;
 }
 
-// The block size and count of one size class. Public for its layout only: this allocator doesn't
-// fill it in.
-Size_Class :: struct {
-    block_size: u32;
-    block_count: u16;
-    class_idx: u16;
-}
-
 // A heap's free list and spans for one size class. Public for its layout only, like [Span].
 Heap_Size_Class :: struct {
     free_list: *void;
