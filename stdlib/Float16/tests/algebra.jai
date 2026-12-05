@@ -123,7 +123,7 @@ main :: () {
     assert(transform_point(look, xyz(2, 0, 0)).x == 1);
     look = make_look_at_matrix(xyz(1, 0, 0), xyz(2, 0, 0), xyz(0, 0, 1), false);
     assert(transform_point(look, xyz(2, 0, 0)).z == -1);
-    ortho := orthographic_projection_matrix(-2, 2, -3, 3, 1, 11);
+    ortho := orthographic_projection_matrix(-2, 2, -3, 3, 1, 11, true);
     clip := multiply(ortho, xyzw(0, 0, -11, 1));
 
     assert(abs(clip.z - 1) < 0.00001);
