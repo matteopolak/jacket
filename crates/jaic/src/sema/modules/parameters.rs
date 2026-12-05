@@ -465,7 +465,10 @@ impl Compiler {
                 let scope = self.ns.modules[module.0 as usize].scope;
 
                 for (name, value, ty) in bindings {
-                    self.add_const(scope, name, pattern.span, value, ty);
+                    // The module's own code uses the type variable; importers do not see it.
+                    let id = self.add_const(scope, name, pattern.span, value, ty);
+
+                    self.entity_mut(id).exported = false;
                 }
 
                 Ok(())
