@@ -22,7 +22,7 @@ impl Compiler {
         }
     }
 
-    /// `#jaic_type name`: a type only jaic has (`docs/extensions/long-double.md`). `long_double` is
+    /// `#jaic_type name`: a type only jaic has. `long_double` is
     /// the target C compiler's `long double`: `float64` where the two are the same, `float128`
     /// where it is binary128, else the x87 format.
     pub(super) fn jaic_type(&mut self, operand: Option<&ast::Expr>, span: Span) -> Result<TypeId> {

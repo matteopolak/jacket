@@ -17,7 +17,7 @@ Generated from the code by `tools/generators/generate_reference_docs.py`: [tools
 
 ## Language
 
-The [language reference](language/index.md) describes the language one topic per page, and cites the public source of each rule. jaic's own additions are in [extensions](extensions/README.md), such as [`long double`](extensions/long-double.md), and the constructs jaic rejects are in [unsupported constructs](compiler/rejected-constructs.md).
+The [language reference](language/index.md) describes the language one topic per page, and cites the public source of each rule. jaic's own additions are in [extensions](extensions/README.md).
 
 ## Metaprogramming
 

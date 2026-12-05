@@ -1,7 +1,7 @@
 //! Three rejected forms, each with a code of its own:
 //! an `ifx` of integer constants narrowed without a cast, an overloaded procedure used as a value
 //! that two overloads fit, and a declaration named like a builtin type. They are errors in
-//! imported modules as well (`docs/compiler/rejected-constructs.md`).
+//! imported modules as well.
 
 use jaic::diagnostics::{Code, Diagnostic};
 use test_support::compiler::compile_with_modules as compile;

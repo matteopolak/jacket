@@ -1,5 +1,5 @@
-//! Each rejected construct is an error with a code of its own
-//! (`docs/compiler/rejected-constructs.md`), in the program and in an imported module alike.
+//! Each rejected construct is an error with a code of its own,
+//! in the program and in an imported module alike.
 use jaic::diagnostics::Code;
 use jaic::diagnostics::Diagnostic;
 use jaic::sema::Compiler;
