@@ -1,7 +1,6 @@
 // Adds a triangle to the batch, with a colour and texture coordinate for each corner.
 // Sources: [@jdiaz97/bombjai, src/gfx/camera3d.jai:206], [@thepauljones/number-bowl, main.jai:103], [@dgrisham/jai-simp, examples/render_to_texture.jai:156]
-immediate_triangle :: (p0: Vector3, p1: Vector3, p2: Vector3, c1: Vector4, c2: Vector4, c3: Vector4, uv0 := Vector2.{}, uv1 := Vector2.{}, uv2 := Vector2.{}) {
-    normal := Vector3.{ z = 1 };
+immediate_triangle :: (p0: Vector3, p1: Vector3, p2: Vector3, c1: Vector4, c2: Vector4, c3: Vector4, uv0 := Vector2.{}, uv1 := Vector2.{}, uv2 := Vector2.{}, normal := Vector3.{ z = 1 }) {
     immediate_vertex(p0, c1, uv0, normal);
     immediate_vertex(p1, c2, uv1, normal);
     immediate_vertex(p2, c3, uv2, normal);
