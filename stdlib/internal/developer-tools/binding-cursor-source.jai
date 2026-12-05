@@ -23,35 +23,20 @@ to_string :: (location: Location) -> string {
     return sprint("%:%:%", filename, location.line, location.column);
 }
 
-// Logs a message prefixed with the location of the cursor `cur`.
-log :: (cur: CXCursor, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
-    location: Location;
-    fill_location(*location, cur);
-    log(location, format_string, ..args, loc = loc, flags = flags, user_flags = user_flags);
-}
-
-// Logs an error message prefixed with the location of the cursor `cur`.
-log_error :: (cur: CXCursor, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
-    location: Location;
-    fill_location(*location, cur);
-    log(location, format_string, ..args, loc = loc, flags = flags | .ERROR, user_flags = user_flags);
-}
-
-// Logs a message prefixed with `location`. Asserts that a generator is active and `location` has a file.
-log :: (location: Location, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
-    prefix := to_string(location);
-    defer free(prefix);
-    body := tprint(format_string, ..args);
-    Binding_Diagnostic_Basic.log("%: %", prefix, body, loc = loc, flags = flags, user_flags = user_flags);
-}
-
-// Logs an error message prefixed with `location`. Asserts that a generator is active and `location` has a
-// file.
-log_error :: (location: Location, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
-    log(location, format_string, ..args, loc = loc, flags = flags | .ERROR, user_flags = user_flags);
-}
-
 #scope_module
+
+// Logs a message prefixed with the position of the cursor `cur`, written as `file:line:column`.
+log_at_cursor :: (cur: CXCursor, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
+    position: Location;
+
+    fill_location(*position, cur);
+
+    prefix := to_string(position);
+
+    defer free(prefix);
+
+    Binding_Diagnostic_Basic.log("%: %", prefix, tprint(format_string, ..args), loc = loc, flags = flags, user_flags = user_flags);
+}
 
 // Appends the template arguments of `ty` to `arguments`, and returns whether `ty` is a template
 // specialization and how many of `children` were used.

@@ -796,7 +796,7 @@ gr_toplevel :: (cur: CXCursor, parent: CXCursor) -> CXChildVisitResult {
         if declaration.kind == .MACRO_DEFINITION && existing.kind == .MACRO_DEFINITION {
             if macro_literals_are_equal(cast(*Literal) existing.expression, cast(*Literal) declaration.expression) return .Continue;
 
-            log(cur, "warning: macro % replaces a differing previous definition\n", declaration.name);
+            log_at_cursor(cur, "warning: macro % replaces a differing previous definition\n", declaration.name);
             generator.global_scope.members[index] = declaration;
             gr_mark_system(cur, declaration, options);
 
@@ -818,5 +818,5 @@ gr_mark_system :: (cur: CXCursor, declaration: *Declaration, options: *Generate_
     if !gr_system_ignored(cur, options) return;
     declaration.decl_flags |= .OMIT_FROM_OUTPUT | .FROM_SYSTEM_HEADER;
     gm_active_generator().counts.ignored_system_declarations += 1;
-    if options.log_ignored_system_declarations log(cur, "ignored system declaration %\n", declaration.name);
+    if options.log_ignored_system_declarations log_at_cursor(cur, "ignored system declaration %\n", declaration.name);
 }

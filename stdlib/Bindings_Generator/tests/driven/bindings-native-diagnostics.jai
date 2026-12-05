@@ -50,16 +50,14 @@ main :: () {
         caller := Source_Code_Location.{ fully_pathed_filename = "caller-owned.jai", line_number = 900, character_number = 13 };
 
         context.logger = capture;
-        B.log(location, "value %", 4, loc = caller, flags = .WARNING, user_flags = 77);
+        B.log_at_cursor(cursor, "value %", 4, loc = caller, flags = .WARNING, user_flags = 77);
         assert(contains(message, first) && contains(message, "value 4"));
         assert(info.location.line_number == 900 && info.location.fully_pathed_filename == "caller-owned.jai");
         assert(info.common_flags == .WARNING && info.user_flags == 77);
-        B.log_error(cursor, "failed %", 5, loc = caller, flags = .WARNING, user_flags = 88);
+        B.log_at_cursor(cursor, "failed %", 5, loc = caller, flags = .WARNING | .ERROR, user_flags = 88);
         assert(contains(message, "failed 5"));
         assert((info.common_flags & (.WARNING | .ERROR)) == (.WARNING | .ERROR));
         assert(info.user_flags == 88 && info.location.character_number == 13);
-        B.log(cursor, "cursor", loc = caller);
-        B.log_error(location, "location", loc = caller);
         B.deinit_generator(*generator);
         assert(name == "OriginalDiagnostic" && type == "int" && contains(first, "bindings-diagnostics-sdk.h"));
     }
