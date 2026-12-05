@@ -3,32 +3,32 @@
 // - `callback` is called by `process_changes` for each change, as `callback(watcher, change, user_data)`. It may not be `null`.
 // - `user_data` is passed on to the callback.
 // - `events_to_watch` selects the events worth reporting (default `.ALL_EVENTS`); others are dropped.
+// - `merge_window_seconds` (default `0.1`) is how long a path must be quiet before its changes are reported, so a burst of writes
+//   to one file gives one report. `0` reports at the next `process_changes`.
+// - `watch_recursively` (default `true`) includes the sub-folders of watched folders, also ones made later.
+// - `event_buffer_size` sizes the system's event buffer for each watched folder (default 8000); on Linux a burst of changes that
+//   overflows it is reported as `SCAN_CHILDREN`.
+// - `verbose` logs each change just before its callback, through `context.logger`: the path and the events.
 //
-// The fields `merge_window_seconds`, `watch_recursively` and `buffer_size` hold the settings; their defaults are
-// `0.1`, `true` and `8000`. Change them before `init`.
-//
-// It returns `false`, and leaves the watcher empty, for a `null` callback, a negative or non-finite `merge_window_seconds`, a
-// `buffer_size` of `0` or less, or when the system refuses. Calling it on a watcher that is already set up fails an assertion. Pair each successful call with `deinit`.
+// It returns `false`, and leaves the watcher empty, for a `null` callback, a negative or non-finite window, a buffer size of `0` or
+// less, or when the system refuses. Calling it on a watcher that is already set up fails an assertion. Pair each successful call with `deinit`.
 //
 // ```jai,skip_on(wasm)
 // on_change :: (watcher: *File_Watcher(void), change: *File_Change, data: *void) {}
 //
 // watcher: File_Watcher;
-// watcher.merge_window_seconds = -1;
-// assert(!init(*watcher, on_change));
-// watcher.merge_window_seconds = 0.1;
-// watcher.buffer_size = 0;
-// assert(!init(*watcher, on_change));
+// assert(!init(*watcher, on_change, merge_window_seconds = -1));
+// assert(!init(*watcher, on_change, event_buffer_size = 0));
 // deinit(*watcher); // nothing was set up, so nothing to release
 // ```
 // Sources: [@breush/lava-jai, modules/Magma/vulkan/engine.jai:97], [@stvff/miv, main.jai:113], [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:9]
-init :: (watcher: *$T/File_Watcher, callback: T.File_Watcher_Callback, user_data: *T.User_Data = null, events_to_watch: File_Change_Event = .ALL_EVENTS) -> success: bool {
+init :: (watcher: *$T/File_Watcher, callback: T.File_Watcher_Callback, user_data: *T.User_Data = null, events_to_watch: File_Change_Event = .ALL_EVENTS, merge_window_seconds: float = 0.1, watch_recursively := true, verbose := false, event_buffer_size: s32 = 8000) -> success: bool {
     if !watcher || watcher.pool {
         B.assert(false, "watcher is null or already initialized");
         return false;
     }
 
-    if !callback || !Math.is_finite(watcher.merge_window_seconds) || watcher.merge_window_seconds < 0 || watcher.buffer_size <= 0 return false;
+    if !callback || !Math.is_finite(merge_window_seconds) || merge_window_seconds < 0 || event_buffer_size <= 0 return false;
 
     state := B.New(State);
     if !state return false;
@@ -51,6 +51,10 @@ init :: (watcher: *$T/File_Watcher, callback: T.File_Watcher_Callback, user_data
     watcher.callback = callback;
     watcher.user_data = user_data;
     watcher.events_to_watch = events_to_watch;
+    watcher.merge_window_seconds = merge_window_seconds;
+    watcher.watch_recursively = watch_recursively;
+    watcher.verbose = verbose;
+    watcher.buffer_size = event_buffer_size;
     watcher.changes.allocator = state.owner;
     if !backend_init(watcher, state) {
         Pool.release(watcher.pool);
@@ -146,6 +150,8 @@ process_changes :: (watcher: *File_Watcher) -> changed: bool, needs_wait: bool, 
         event := *watcher.changes[index];
 
         if now >= state.deadlines[index] {
+            if watcher.verbose B.log("File_Watcher: % %", event.events, event.full_path);
+
             state.dispatch(state, event);
             B.assert(state.deadlines.count == watcher.changes.count, "callback changed watcher pending arrays");
             state.owner.proc(.FREE, 0, event.full_path.count, event.full_path.data, state.owner.data);

@@ -97,8 +97,7 @@ main :: () {
 
     push_context {
         context.allocator = owner;
-        watcher.merge_window_seconds = 0.02;
-        assert(W.init(*watcher, changed, *log));
+        assert(W.init(*watcher, changed, *log, merge_window_seconds = 0.02));
         assert(W.add_directories(*watcher, root));
         assert(W.add_directories(*watcher, root));
     }

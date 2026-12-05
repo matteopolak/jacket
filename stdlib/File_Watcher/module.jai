@@ -10,8 +10,7 @@
 // on_change :: (watcher: *File_Watcher(void), change: *File_Change, data: *void) {}
 //
 // watcher: File_Watcher;
-// watcher.merge_window_seconds = -1;
-// assert(!init(*watcher, on_change)); // refused, nothing to release
+// assert(!init(*watcher, on_change, merge_window_seconds = -1)); // refused, nothing to release
 // ```
 
 #if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "model.jai";

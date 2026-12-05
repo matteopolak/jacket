@@ -32,14 +32,10 @@ File_Watcher :: struct(User_Data := void) {
     callback: File_Watcher_Callback;
     user_data: *User_Data;
     events_to_watch: File_Change_Event;
-    // How long a path must be quiet before its changes are reported, so a burst of writes to one file gives one
-    // report. `0` reports at the next `process_changes`. Must be finite and not negative.
-    merge_window_seconds := 0.1;
-    // Whether the sub-folders of watched folders are watched too, also ones made later. Set it before `add_directories`.
-    watch_recursively := true;
-    // The size of the system's event buffer for each watched folder; on Linux a burst of changes that overflows it is
-    // reported as `SCAN_CHILDREN`. Set it before `init`; it must be positive.
-    buffer_size: s32 = 8000;
+    merge_window_seconds: float;
+    watch_recursively: bool;
+    verbose: bool;
+    buffer_size: s32;
 
     // Changes found but not yet delivered.
     changes: [..] File_Change;

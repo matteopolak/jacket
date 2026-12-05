@@ -176,8 +176,7 @@ on_asset_change :: (watcher: *File_Watcher(Assets), change: *File_Change, assets
 assets_watch :: (assets: *Assets) -> bool {
     if assets.packed || !assets.directory return false;
 
-    assets.watcher.merge_window_seconds = 0.15;
-    if !init(*assets.watcher, on_asset_change, assets) return false;
+    if !init(*assets.watcher, on_asset_change, assets, merge_window_seconds = 0.15) return false;
 
     if !add_directories(*assets.watcher, assets.directory) {
         deinit(*assets.watcher);
