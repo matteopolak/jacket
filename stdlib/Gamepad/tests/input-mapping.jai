@@ -15,7 +15,7 @@ main :: () {
     assert(map.mappings[0].target == .A && map.mappings[0].type == .BUTTON && map.mappings[0].index == 2);
     assert(map.mappings[1].type == .AXIS && map.mappings[1].index == 0);
     assert(map.mappings[2].type == .HAT && map.mappings[2].subindex == 1);
-    M.deinit(map);
+    M.release_mapping(map);
     malformed := string.[
         "", "guid-only", "guid,name,unknown:b1", "guid,name,a:b-1",
         "guid,name,a:b2147483648", "guid,name,a:h0", "guid,name,a:b1junk",

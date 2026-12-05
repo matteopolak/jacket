@@ -1,13 +1,12 @@
 // Parses SDL game controller mapping strings, the `guid,name,a:b0,leftx:a0,...` lines of the SDL
 // controller database.
 //
-// `parse_gamepad_mapping_string` turns one line into an `SDL_Gamepad_Mapping`; free it with `deinit`.
+// `parse_gamepad_mapping_string` turns one line into an `SDL_Gamepad_Mapping`.
 //
 // ```jai
 // mapping, ok := parse_gamepad_mapping_string("030000005e040000,Pad,a:b0,leftx:a0,dpup:h0.1,platform:Mac OS X");
 // assert(ok && mapping.name == "Pad" && mapping.mappings.count == 3);
 // assert(mapping.mappings[0].target == .A && mapping.mappings[0].type == .BUTTON);
-// deinit(mapping);
 // ```
 
 // The platform name that marks Windows mappings.

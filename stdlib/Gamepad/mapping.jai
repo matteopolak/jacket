@@ -13,14 +13,6 @@ input_name_to_input_target :: (name: string) -> SDL_Input_Target {
     return .UNINITIALIZED;
 }
 
-// Frees a mapping returned by `parse_gamepad_mapping_string`.
-deinit :: (map: SDL_Gamepad_Mapping) {
-    free(map.guid);
-    free(map.name);
-    free(map.platform);
-    array_free(map.mappings);
-}
-
 // Builds the 32-character SDL GUID for a device from its bus type, vendor, product and version. The
 // string lives in temporary storage.
 //
@@ -46,12 +38,11 @@ get_guid_string :: (bustype: s16, vendor: s16, product: s16, version: s16) -> te
 }
 
 // Parses one SDL mapping line. Returns the mapping and whether the line was valid. The caller owns
-// the result: free it with `deinit`.
+// the result: free its `guid`, `name` and `platform` strings and its `mappings` array.
 //
 // ```jai
 // mapping, ok := parse_gamepad_mapping_string("guid,Pad,a:b0,righttrigger:a5");
 // assert(ok && mapping.mappings[1].type == .AXIS && mapping.mappings[1].index == 5);
-// deinit(mapping);
 //
 // _, ok = parse_gamepad_mapping_string("guid,Pad,bogus:b0");
 // assert(!ok);
@@ -61,7 +52,7 @@ parse_gamepad_mapping_string :: (input: string) -> map: SDL_Gamepad_Mapping, suc
     result: SDL_Gamepad_Mapping;
     committed := false;
 
-    defer if !committed deinit(result);
+    defer if !committed release_mapping(result);
     cursor: int = 0;
     guid, has_name := take_field(input, *cursor);
 
@@ -132,6 +123,14 @@ parse_gamepad_mapping_string :: (input: string) -> map: SDL_Gamepad_Mapping, suc
 }
 
 #scope_module
+// Frees the strings and the entry list of a mapping.
+release_mapping :: (map: SDL_Gamepad_Mapping) {
+    free(map.guid);
+    free(map.name);
+    free(map.platform);
+    array_free(map.mappings);
+}
+
 input_names := string.[
     "leftx", "rightx", "lefty", "righty", "lefttrigger", "righttrigger",
     "dpleft", "dpright", "dpup", "dpdown", "back", "guide", "start",
