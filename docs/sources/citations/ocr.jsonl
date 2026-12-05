@@ -1924,7 +1924,6 @@
 {"declaration": "Runtime_Support_Crash_Handler.x64_exception_state64_t_STUB", "key": "valigo-2025-11-19-integrating-more-opengl-live-jai-programming", "locator": "0:15:16", "tier": "screen", "date": "2025-11-19"}
 {"declaration": "Runtime_Support_Crash_Handler.x64_float_state64_t_STUB", "key": "valigo-2025-11-19-integrating-more-opengl-live-jai-programming", "locator": "0:15:16", "tier": "screen", "date": "2025-11-19"}
 {"declaration": "Runtime_Support_Crash_Handler.x64_thread_state64_t_STUB", "key": "valigo-2025-11-19-integrating-more-opengl-live-jai-programming", "locator": "0:15:16", "tier": "screen", "date": "2025-11-19"}
-{"declaration": "SDL.SDL_SysWMinfo", "key": "jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe", "locator": "1:44:55", "tier": "screen", "date": "2019-01-29"}
 {"declaration": "Simp.Dynamic_Font", "key": "jblow-stream-2021-07-30-harvey-dent-can-we-trust-him", "locator": "2:05:25", "tier": "screen", "date": "2021-07-30"}
 {"declaration": "Simp.Dynamic_Font", "key": "jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og", "locator": "1:15:49", "tier": "screen", "date": "2021-07-31"}
 {"declaration": "Simp.Font_Coverage_Table", "key": "jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-ezgdjvmyeh0", "locator": "0:27:49", "tier": "screen", "date": "2021-07-29"}
