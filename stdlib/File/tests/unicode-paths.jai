@@ -60,9 +60,9 @@ main :: () {
     assert(F.file_write(*file, "Z"));
     assert(F.file_flush(file));
     assert(F.file_seek(file, 0, .START));
-    data, read_ok := F.read_entire_file(file);
+    data, read_ok := F.read_entire_file(file, true);
 
-    assert(read_ok && data == "a\0Z\r\nc");
+    assert(read_ok && data == "a\0Z\r\nc" && data.data[data.count] == 0);
     free(data);
     assert(!F.file_seek(file, -1, .START));
     F.file_close(*file);
@@ -95,8 +95,8 @@ main :: () {
     F.map_entire_file_end(*info);
 
     assert(F.write_entire_file(moved, ""));
-    data, read_ok = F.read_entire_file(moved);
-    assert(read_ok && data.count == 0);
+    data, read_ok = F.read_entire_file(moved, true);
+    assert(read_ok && data.count == 0 && data.data[0] == 0);
     free(data);
 
     #if OS == .WINDOWS {
