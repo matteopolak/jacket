@@ -63,10 +63,10 @@ main :: () {
     assert(S.get_character_width_in_pixels(font, "A".data, 0) == cast(u32) font.temporary_glyphs[0].advance);
     assert(S.is_latin(0x24f) && S.is_latin(0x2000) && !S.is_latin(0x250) && !S.is_latin(0x2190));
     assert(S.isdigit(#char "9") && !S.isdigit(#char ":"));
-    assert(S.isLegalUTF8("é".data, 2));
+    assert(S.is_whole_utf8_unit("é".data, 2));
     illegal := u8.[0xc0, 0xaf];
 
-    assert(!S.isLegalUTF8(illegal.data, 2));
+    assert(!S.is_whole_utf8_unit(illegal.data, 2));
     missing := S.prepare_text(font, "\U0010ffff");
 
     assert(font.glyph_conversion_failed && missing >= 0);

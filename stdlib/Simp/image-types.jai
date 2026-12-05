@@ -44,16 +44,6 @@ Texture_Format :: enum u32 {
     ETC_RGB_A1;
 }
 
-#scope_module
-// Properties of a [Bitmap].
-Bitmap_Flags :: enum_flags u32 {
-    // The bitmap owns `data`; `deinit` frees it.
-    FREE_DATA_ON_DEINIT;
-    // The color channels are sRGB-encoded.
-    IS_SRGB;
-}
-#scope_export
-
 // A decoded image in CPU memory. `data` holds `mipmap_count` levels, each half the size of the last, after the
 // first level; rows of the first level are `stride` bytes apart.
 // Sources: [@thegag96/raspberry-jai, src/main.jai:105], [@hfr4/jai_aseprite_file_loader, example/example.jai:127], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:15]
@@ -64,13 +54,7 @@ Bitmap :: struct {
     stride: s32;
     format := Texture_Format.RGBA8;
     mipmap_count: s32 = 1;
-    flags: Bitmap_Flags;
-}
-
-// How a texture is sampled when it is drawn at another size.
-Texture_Filter :: enum u32 {
-    NEAREST;
-    LINEAR;
+    flags: Bitmap_Traits;
 }
 
 // Properties of a [Texture]. Several are named as the callers spell them.

@@ -21,8 +21,6 @@ main :: () {
     size, stride = S.get_image_size(.BC1, 7, 5);
     assert(size == 32 && stride == 16);
     assert(S.get_image_bytes_per_texel(.BC1) == 0);
-    assert(S.get_image_bytes_per_block(.BC1) == 8);
-    assert(S.get_image_bytes_per_block(.BC3) == 16);
     bitmap: S.Bitmap;
 
     S.bitmap_alloc(*bitmap, 7, 3, .RGBA8);

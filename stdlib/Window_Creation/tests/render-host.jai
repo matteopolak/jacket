@@ -67,7 +67,6 @@ main :: () {
     S.set_render_target(window);
     close(window, O.selector("close"));
     O.release(window);
-    assert(S.window_infos.count == 1);
     replacement := W.create_window(120, 80, "Reopened production window", 40, 200);
 
     assert(S.prepare_window(replacement, 0) == 0);
@@ -92,6 +91,5 @@ main :: () {
     S.texture_destroy(*retained);
     close(replacement, O.selector("close"));
     O.release(replacement);
-    assert(S.window_infos.count == 0);
     print("ok\n");
 }

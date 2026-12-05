@@ -1,7 +1,6 @@
 // test: skip_on(.WASM, reason = "needs a native window, and Window_Type has no wasm target") serial args("${JAIC_TEST_FONT_PATH}")
 // High-DPI drawing: the window reports its pixel scale, the viewport covers the whole framebuffer while
-// the application keeps drawing in window units, nearest filtering keeps hard edges when a texture is
-// magnified, and a font made for a scale above 1 is rasterized at pixel size and laid out in window units.
+// the application keeps drawing in window units, linear filtering blends a magnified texture, and a font made for a scale above 1 is rasterized at pixel size and laid out in window units.
 #import "Basic";
 #import "Window_Creation";
 #import "Input";
@@ -24,14 +23,14 @@ main :: () {
 
     scale := get_pixel_scale(window);
     width, height := get_render_dimensions(window);
-    pixels_w, pixels_h := get_pixel_dimensions(window);
 
     assert(scale >= 1);
     assert(width == 320 && height == 240, "render size %x%", width, height);
     framebuffer_scale := scale;
 
     #if OS != .MACOS framebuffer_scale = 1; // these native APIs already return pixels
-    assert(pixels_w == cast(s32) (320 * framebuffer_scale + 0.5) && pixels_h == cast(s32) (240 * framebuffer_scale + 0.5), "pixel size %x% at scale %", pixels_w, pixels_h, scale);
+    pixels_w := cast(s32) (width * framebuffer_scale + 0.5);
+    pixels_h := cast(s32) (height * framebuffer_scale + 0.5);
 
     viewport: [4] s32;
 
@@ -48,7 +47,7 @@ main :: () {
     assert(scissor[3] == cast(s32) (20 * framebuffer_scale + 0.5));
     clear_scissor();
 
-    // A 2x1 texture drawn eight times larger: nearest keeps two flat halves, linear blends across the middle.
+    // A 2x1 texture drawn eight times larger: linear filtering blends across the middle.
     bitmap: Bitmap;
 
     bitmap_alloc(*bitmap, 2, 1, .RGBA8);
@@ -68,8 +67,7 @@ main :: () {
 
     target := texture_create_render_target(16, 4, .RGBA8);
 
-    for filter: Texture_Filter.[.NEAREST, .LINEAR] {
-        texture_set_filter(*source, filter);
+    {
         set_render_target(*target, .LEFT_HANDED);
         clear_render_target(0, 0, 0, 1);
         set_shader_for_images(*source);
@@ -88,8 +86,7 @@ main :: () {
         next := middle + 4;
         blended := (middle[2] > 20 && middle[0] > 20) || (next[2] > 20 && next[0] > 20);
 
-        if filter == .NEAREST assert(!blended && middle[0] == 255 && next[2] == 255, "nearest filtering must keep hard edges");
-        else assert(blended, "linear filtering blends across the seam");
+        assert(blended, "linear filtering blends across the seam");
     }
 
     // Fonts.

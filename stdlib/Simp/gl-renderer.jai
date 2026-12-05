@@ -17,7 +17,7 @@ shader_sprite_left_handed: Shader;
 // Prepares `window` for drawing, remembering it on first use, and returns the sample count it got.
 // Sources: [@irvingwash/pcompa, main.jai:300], [@carterhall/ender, main.jai:65], [@baileysostek/jaispritesheet, JaiSpritesheet/example/src/game.jai:29]
 prepare_window :: (window: Window_Type, wanted_msaa: int) -> chosen_msaa: s32 {
-    for *info: window_infos if info.window == window {
+    for *info: prepared_windows if info.window == window {
         backend_init(info);
         return info.msaa;
     }
@@ -26,9 +26,9 @@ prepare_window :: (window: Window_Type, wanted_msaa: int) -> chosen_msaa: s32 {
     info.window = window;
     info.wanted_msaa = cast(s32) wanted_msaa;
     backend_init(*info);
-    if !window_infos.allocator.proc window_infos.allocator = context.default_allocator;
+    if !prepared_windows.allocator.proc prepared_windows.allocator = context.default_allocator;
 
-    Basic.array_add(*window_infos, info);
+    Basic.array_add(*prepared_windows, info);
 
     return info.msaa;
 }
@@ -70,7 +70,7 @@ set_render_target :: (window: Window_Type, coords := Simp_Coordinate_System.RIGH
     prepare_window(window, 4);
     if !Contexts.make_current(window) return;
 
-    for info: window_infos if info.window == window {
+    for info: prepared_windows if info.window == window {
         immediate_state.current_window_info = info;
         break;
     }
@@ -140,7 +140,7 @@ backend_set_render_target :: (texture: *Texture) {
 // Tells Simp the window may have changed size or scale. Call it once per frame before drawing.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:561], [@irvingwash/pcompa, main.jai:213], [@arjenwitteveen/jai-midi, examples/keys.jai:89]
 update_window :: (window: Window_Type) {
-    for *info: window_infos if info.window == window {
+    for *info: prepared_windows if info.window == window {
         _, _, width, height, ok := Windows_API.get_dimensions(window, false);
 
         assert(ok);
@@ -169,32 +169,6 @@ get_render_dimensions :: (window: Window_Type) -> (width: s32, height: s32) {
     assert(ok, "native render dimension query failed");
     return width, height;
 }
-
-/// The size of the window's framebuffer in device pixels.
-//
-// ```jai,no_run,skip_on(wasm)
-// #import "Window_Creation";
-//
-// window := create_window(800, 600, "simp");
-// width, height := get_pixel_dimensions(window);
-// ```
-get_pixel_dimensions :: (window: Window_Type) -> (width: s32, height: s32) {
-    width, height := get_render_dimensions(window);
-    scale := framebuffer_scale(Windows_API.get_pixel_scale(window));
-    return cast(s32) (width * scale + 0.5), cast(s32) (height * scale + 0.5);
-}
-
-/// Desktop backing/DPI scale (2 on a Retina display or a 192 DPI desktop).
-// Cocoa dimensions are points; Win32/X11 dimensions already use pixels, so do not multiply them
-// by this value. Use `get_pixel_dimensions` to obtain the framebuffer size.
-//
-// ```jai,no_run,skip_on(wasm)
-// #import "Window_Creation";
-//
-// window := create_window(800, 600, "simp");
-// scale := get_pixel_scale(window); // 2 on a Retina display
-// ```
-get_pixel_scale :: Windows_API.get_pixel_scale;
 
 // Stops Simp from drawing to `window`. Calls that would draw to it do nothing until `enable_window`.
 // Sources: [@irvingwash/pcompa, main.jai:231]
@@ -663,8 +637,8 @@ retire_window_renderer :: (window: Window_Type, native: *void) {
         Basic.array_unordered_remove_by_index(*framebuffers, index);
     }
 
-    for info, position: window_infos if info.window == window {
-        Basic.array_unordered_remove_by_index(*window_infos, position);
+    for info, position: prepared_windows if info.window == window {
+        Basic.array_unordered_remove_by_index(*prepared_windows, position);
         break;
     }
 

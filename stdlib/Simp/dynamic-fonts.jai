@@ -16,15 +16,6 @@ is_latin :: (utf32: u32) -> bool {
     return utf32 <= 0x24f || (utf32 >= 0x2000 && utf32 <= 0x218f);
 }
 
-// Returns whether the first `length` bytes at `source` are one complete, valid UTF-8 character.
-//
-// A null `source` or a `length` outside 1 to 4 gives false.
-isLegalUTF8 :: (source: *u8, length: s64) -> bool {
-    if !source || length < 1 || length > 4 return false;
-    _, consumed, result := Unicode.character_utf8_to_utf32(source, length, true);
-    return result == .CONVERSION_OK && consumed == length;
-}
-
 // Loads a font file at a size, reusing the font if that file was loaded at that size before. Returns null if the file can't be read.
 //
 // Files are told apart by their `path` and `name` together, so two fonts with the same `name` in different folders are two fonts.
@@ -33,43 +24,14 @@ isLegalUTF8 :: (source: *u8, length: s64) -> bool {
 // device pixels and drawn at 1/`pixel_scale`, so text stays sharp.
 // Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 5:13:50], [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid-yejcsohslr0, 0:25:04], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:26:45]
 get_font_at_size :: (path: string, name: string, pixel_height: int, pixel_scale := 1.0) -> *Dynamic_Font {
-    device_height := device_font_height(pixel_height, pixel_scale);
-    filename := font_file_name(path, name);
+    device_height := scaled_font_height(pixel_height, pixel_scale);
+    filename := font_path_in(path, name);
 
     defer Basic.free(filename);
-    for entry: dynamic_fonts if entry.key == filename && entry.font.character_height == device_height && same_scale(entry.font.pixel_scale, pixel_scale) return entry.font;
+    for entry: dynamic_fonts if entry.key == filename && entry.font.character_height == device_height && scales_match(entry.font.pixel_scale, pixel_scale) return entry.font;
 
     return load_font(path, name, pixel_height, pixel_scale);
 }
-
-#scope_module
-// The path of a font file: `basename` in the folder `path`, or `basename` alone for an empty `path`. The caller frees it.
-font_file_name :: (path: string, basename: string) -> string {
-    if path.count == 0 return Basic.copy_string(basename);
-    return Basic.sprint("%/%", path, basename);
-}
-#scope_export
-
-#scope_module
-// How far apart two pixel scales may be and still count as the same.
-SCALE_TOLERANCE :: 0.001;
-#scope_export
-
-#scope_module
-// Returns whether two pixel scales differ by less than `SCALE_TOLERANCE`.
-same_scale :: (a: float, b: float) -> bool {
-    return a - b < SCALE_TOLERANCE && b - a < SCALE_TOLERANCE;
-}
-#scope_export
-
-#scope_module
-// Returns `pixel_height` times `pixel_scale` rounded to the nearest device pixel, at least 1.
-device_font_height :: (pixel_height: int, pixel_scale: float) -> int {
-    height := cast(int) (pixel_height * pixel_scale + 0.5);
-    if height < 1 height = 1;
-    return height;
-}
-#scope_export
 
 // Loads a font file at one size. Returns `null` when the file cannot be read.
 //
@@ -88,7 +50,7 @@ load_font :: (path: string, basename: string, pixel_height: int, pixel_scale := 
     persistent := font_context();
 
     push_context, defer_pop persistent;
-    filename := font_file_name(path, basename);
+    filename := font_path_in(path, basename);
 
     defer Basic.free(filename);
     loaded := make_loaded_font(filename);
@@ -96,7 +58,7 @@ load_font :: (path: string, basename: string, pixel_height: int, pixel_scale := 
 
     result := Basic.New(Dynamic_Font);
 
-    if !initialize_dynamic_font(result, loaded.*, device_font_height(pixel_height, pixel_scale)) {
+    if !initialize_dynamic_font(result, loaded.*, scaled_font_height(pixel_height, pixel_scale)) {
         Basic.free(result.name);
         Basic.free(result);
         return null;
@@ -111,10 +73,10 @@ load_font :: (path: string, basename: string, pixel_height: int, pixel_scale := 
 // Loads a font from the bytes of a font file at a size. Returns null if they aren't a usable font.
 // Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 5:13:50], [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid-yejcsohslr0, 0:25:04], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:26:45]
 get_font_at_size :: (memory: [] u8, pixel_height: int, pixel_scale := 1.0) -> *Dynamic_Font {
-    device_height := device_font_height(pixel_height, pixel_scale);
+    device_height := scaled_font_height(pixel_height, pixel_scale);
 
     for entry: dynamic_fonts {
-        if entry.loaded.data.data == memory.data && entry.loaded.data.count == memory.count && entry.font.character_height == device_height && same_scale(entry.font.pixel_scale, pixel_scale) return entry.font;
+        if entry.loaded.data.data == memory.data && entry.loaded.data.count == memory.count && entry.font.character_height == device_height && scales_match(entry.font.pixel_scale, pixel_scale) return entry.font;
     }
 
     persistent := font_context();
@@ -132,7 +94,7 @@ get_font_at_size :: (memory: [] u8, pixel_height: int, pixel_scale := 1.0) -> *D
 
     result := Basic.New(Dynamic_Font);
 
-    if !initialize_dynamic_font(result, loaded.*, device_font_height(pixel_height, pixel_scale)) {
+    if !initialize_dynamic_font(result, loaded.*, scaled_font_height(pixel_height, pixel_scale)) {
         Basic.free(result.name);
         Basic.free(result);
         return null;
@@ -294,7 +256,7 @@ append_prepare_text :: (using font: *Dynamic_Font, s: string, effect_flags: Font
 // baseline at `y = 0`. `draw_prepared_text` draws the same run wherever you like.
 // Sources: [@tsoding/voronoi-browser, voronoi.jai:337]
 end_prepare_text :: (font: *Dynamic_Font) {
-    lay_out_prepared_glyphs(font, 0, 0, 0, false);
+    place_prepared_glyphs(font, 0, 0, 0, false);
 }
 
 // Copies the glyph table entries of `source` into `dest`, replacing those with the same key.
@@ -321,57 +283,8 @@ accumulate_glyphs_from_font :: (source: *Dynamic_Font, dest: *Dynamic_Font) {
 // ```
 // Sources: [@hfr4/jai_onefile_applications, Draw.jai:410], [@de-senk/pimp, examples/src/draw_commands.jai:540], [@nick-celestin-zizic/joogle, codex_view/src/draw_live_allocations.jai:1170]
 generate_quads_for_prepared_text :: (font: *Dynamic_Font, x: s64, y: s64, effect_flags: Font_Effects) {
-    lay_out_prepared_glyphs(font, x, y, effect_flags, true);
+    place_prepared_glyphs(font, x, y, effect_flags, true);
 }
-
-#scope_module
-// `apply_effects` false lays out the glyphs as `prepare_text` and `append_prepare_text` made them.
-lay_out_prepared_glyphs :: (font: *Dynamic_Font, x: s64, y: s64, effect_flags: Font_Effects, apply_effects: bool) {
-    persistent := font_context();
-
-    push_context, defer_pop persistent;
-    Basic.array_reset_keeping_memory(*font.current_quads);
-    scale := font.pixel_scale;
-    inverse := 1.0 / scale;
-    pen := cast(s64) (x * scale + 0.5);
-    baseline := cast(s64) (y * scale + (ifx y < 0 then -0.5 else 0.5));
-
-    conversion_failed := font.glyph_conversion_failed;
-
-    for prepared: font.temporary_glyphs {
-        glyph := prepared;
-
-        if apply_effects {
-            resolved := font_glyph(font, prepared.utf32, effect_flags);
-            if resolved glyph = resolved;
-        }
-
-        x0 := cast(float) (pen + glyph.offset_x) * inverse;
-        y1 := cast(float) (baseline + glyph.offset_y) * inverse;
-        x1 := x0 + cast(float) glyph.width * inverse;
-        y0 := y1 - cast(float) glyph.height * inverse;
-        quad: Font_Quad;
-        quad.glyph = glyph;
-        quad.p0 = .{ x0, y0 };
-        quad.p1 = .{ x1, y0 };
-        quad.p2 = .{ x1, y1 };
-        quad.p3 = .{ x0, y1 };
-        quad.u0 = cast(float) glyph.x0 / cast(float) glyph.page.bitmap_data.width;
-        quad.u1 = cast(float) (cast(int) glyph.x0 + glyph.width) / cast(float) glyph.page.bitmap_data.width;
-        quad.v0 = cast(float) glyph.y0 / cast(float) glyph.page.bitmap_data.height;
-        quad.v1 = cast(float) (cast(int) glyph.y0 + glyph.height) / cast(float) glyph.page.bitmap_data.height;
-        quad.ul = quad.p0;
-        quad.lr = quad.p2;
-        quad.uv0 = .{ quad.u0, quad.v1 };
-        quad.uv1 = .{ quad.u1, quad.v0 };
-        quad.color = context.simp.text_color;
-        Basic.array_add(*font.current_quads, quad);
-        pen += glyph.advance;
-    }
-
-    font.glyph_conversion_failed = conversion_failed;
-}
-#scope_export
 
 #scope_module
 Dynamic_Storage :: struct {

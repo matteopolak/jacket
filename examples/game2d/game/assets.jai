@@ -110,7 +110,7 @@ read_pack_entry :: (pack: *Zip_Directory, name: string) -> [] u8, bool {
     return .[], false;
 }
 
-load_texture :: (assets: *Assets, texture: *Texture, name: string, filter := Texture_Filter.LINEAR) -> bool {
+load_texture :: (assets: *Assets, texture: *Texture, name: string, nearest := false) -> bool {
     bytes, ok := asset_bytes(assets, name);
 
     if !ok return false;
@@ -119,10 +119,20 @@ load_texture :: (assets: *Assets, texture: *Texture, name: string, filter := Tex
 
     if !texture_load_from_memory(texture, bytes) return false;
 
-    texture_set_filter(texture, filter);
+    if nearest sample_nearest(texture);
 
     return true;
 }
+
+// Draws the texture's pixels as hard squares when it is scaled, which pixel-art sheets and fonts need.
+sample_nearest :: (texture: *Texture) {
+    immediate_flush();
+    GLFilter.gl.glBindTexture(GLFilter.GL_TEXTURE_2D, texture.gl_handle);
+    GLFilter.gl.glTexParameteri(GLFilter.GL_TEXTURE_2D, GLFilter.GL_TEXTURE_MIN_FILTER, cast(s32) GLFilter.GL_NEAREST);
+    GLFilter.gl.glTexParameteri(GLFilter.GL_TEXTURE_2D, GLFilter.GL_TEXTURE_MAG_FILTER, cast(s32) GLFilter.GL_NEAREST);
+}
+
+GLFilter :: #import "GL";
 
 load_sound :: (assets: *Assets, id: Sound_Id) -> bool {
     name := SOUND_FILES[cast(s64) id];
@@ -208,7 +218,7 @@ assets_poll :: (assets: *Assets, renderer: *Renderer) -> [] string {
         } else if it == "font.png" {
             replacement: Texture;
 
-            ok = load_texture(assets, *replacement, it, .NEAREST);
+            ok = load_texture(assets, *replacement, it, true);
 
             if ok {
                 texture_destroy(*renderer.font);

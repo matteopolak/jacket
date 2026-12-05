@@ -230,13 +230,18 @@ smoke_render :: (smoke: *Smoke, cli: Cli, assets: *Assets) -> Renderer, bool {
     check(smoke, scale >= 1, "desktop scale must be at least 1: %", scale);
     if cli.expect_pixel_scale > 0 check(smoke, abs(scale - cli.expect_pixel_scale) < 0.01, "expected pixel scale %, got %", cli.expect_pixel_scale, scale);
 
-    pixel_w, pixel_h := get_pixel_dimensions(renderer.window);
+    render_w, render_h := get_render_dimensions(renderer.window);
+    framebuffer_scale := scale;
+
+    #if OS != .MACOS framebuffer_scale = 1; // the other desktops already report pixels
+    pixel_w := cast(s32) (render_w * framebuffer_scale + 0.5);
+    pixel_h := cast(s32) (render_h * framebuffer_scale + 0.5);
     viewport: [4] s32;
 
     GL.gl.glGetIntegerv(GL.GL_VIEWPORT, viewport.data);
     check(smoke, viewport[2] == pixel_w && viewport[3] == pixel_h, "window viewport % x % must match framebuffer % x %", viewport[2], viewport[3], pixel_w, pixel_h);
 
-    loaded := load_texture(assets, *renderer.sheet, "sprites.png") && load_texture(assets, *renderer.font, "font.png", .NEAREST);
+    loaded := load_texture(assets, *renderer.sheet, "sprites.png") && load_texture(assets, *renderer.font, "font.png", true);
 
     check(smoke, loaded, "the sprite sheets load into textures");
 

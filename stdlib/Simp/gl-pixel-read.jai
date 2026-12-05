@@ -14,7 +14,7 @@
 // bitmap := pixel_read_end(reader);
 // ```
 // Sources: [@thegag96/raspberry-jai, src/main.jai:99], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:90], [@dgrisham/jai-simp, examples/example.jai:87]
-pixel_read_begin :: (source: *Texture, dest_format: Texture_Format, width: s32 = -1, height: s32 = -1, srgb := false, flip := false) -> *Pixel_Read {
+pixel_read_begin :: (source: *Texture, dest_format: Texture_Format, width: s32 = -1, height: s32 = -1, srgb := false, flip := false) -> *Pending_Readback {
     immediate_flush();
     require_gl_texture_context();
     assert(source != null && source.gl_handle != 0 && source.width > 0 && source.height > 0);
@@ -28,7 +28,7 @@ pixel_read_begin :: (source: *Texture, dest_format: Texture_Format, width: s32 =
     previous := save_pixel_pack_state();
 
     defer restore_pixel_pack_state(previous);
-    reader := Basic.New(Pixel_Read);
+    reader := Basic.New(Pending_Readback);
     reader.dest_format = dest_format;
     reader.dest_srgb = srgb;
     reader.dest_width = width;
@@ -106,7 +106,7 @@ pixel_read_begin :: (source: *Texture, dest_format: Texture_Format, width: s32 =
 
 // Whether the pixels `pixel_read_begin` asked for have arrived.
 // Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:27], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:18:11]
-pixel_read_is_done :: (reader: *Pixel_Read) -> bool {
+pixel_read_is_done :: (reader: *Pending_Readback) -> bool {
     storage := find_pixel_reader(reader);
 
     require_reader_context(storage.selection.native);
@@ -119,7 +119,7 @@ pixel_read_is_done :: (reader: *Pixel_Read) -> bool {
 
 // Waits for the read to finish and returns the pixels as a `Bitmap`; free it with `deinit`.
 // Sources: [@thegag96/raspberry-jai, src/main.jai:100], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:91], [@dgrisham/jai-simp, examples/example.jai:88]
-pixel_read_end :: (reader: *Pixel_Read) -> Bitmap {
+pixel_read_end :: (reader: *Pending_Readback) -> Bitmap {
     result: Bitmap;
     pixel_read_end(reader, *result);
     return result;
@@ -127,7 +127,7 @@ pixel_read_end :: (reader: *Pixel_Read) -> Bitmap {
 
 // Waits for the read to finish and puts the pixels in `bitmap`.
 // Sources: [@thegag96/raspberry-jai, src/main.jai:100], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:91], [@dgrisham/jai-simp, examples/example.jai:88]
-pixel_read_end :: (reader: *Pixel_Read, bitmap: *Bitmap) {
+pixel_read_end :: (reader: *Pending_Readback, bitmap: *Bitmap) {
     stored := find_pixel_reader(reader).*;
 
     require_reader_context(stored.selection.native);
@@ -184,7 +184,7 @@ pixel_read_end :: (reader: *Pixel_Read, bitmap: *Bitmap) {
 
 #scope_module
 Reader_Storage :: struct {
-    reader: *Pixel_Read;
+    reader: *Pending_Readback;
     fence: GL.GLsync;
     selection: Contexts.Selection;
     allocator: Allocator;
@@ -212,7 +212,7 @@ Pixel_Pack_State :: struct {
     srgb: bool;
 }
 
-find_pixel_reader :: (reader: *Pixel_Read) -> *Reader_Storage {
+find_pixel_reader :: (reader: *Pending_Readback) -> *Reader_Storage {
     for *storage: pixel_readers if storage.reader == reader return storage;
     assert(false, "pixel reader is invalid or already consumed");
     return null;

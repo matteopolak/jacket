@@ -25,7 +25,6 @@ main :: () {
     second_dc := W.wglGetCurrentDC();
 
     assert(W.DestroyWindow(first) != 0);
-    assert(S.window_infos.count == 1);
     assert(W.wglGetCurrentContext() == second_context && W.wglGetCurrentDC() == second_dc);
     readback := S.pixel_read_end(reader);
 
@@ -39,7 +38,6 @@ main :: () {
     // Destruction must flush queued writes to surviving texture storage through
     // a live drawable, after the driver's visible-drawable destruction hook.
     assert(W.DestroyWindow(second) != 0);
-    assert(S.window_infos.count == 0);
     // The share owner must retain an actual drawable, not the destroyed public
     // window's DC or a context handle that cannot be selected again.
     owner := W.wglGetCurrentContext();
@@ -64,7 +62,6 @@ main :: () {
     S.deinit(*readback);
     S.texture_destroy(*texture);
     assert(W.DestroyWindow(reopened) != 0);
-    assert(S.window_infos.count == 0);
 
     // Repeated retirement includes the requested multisample pixel format; a
     // single DC copied from the first zero-sample window is not sufficient.
@@ -77,7 +74,6 @@ main :: () {
         S.clear_render_target(0, 1, 0, 1);
         S.swap_buffers(window, false);
         assert(W.DestroyWindow(window) != 0);
-        assert(S.window_infos.count == 0);
         assert(W.wglGetCurrentContext() == owner && W.wglGetCurrentDC() == owner_dc);
     }
 

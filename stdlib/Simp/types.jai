@@ -1,12 +1,4 @@
-#scope_module
-// Per-call state that Simp reads from `context.simp`.
-Simp_Context :: struct {
-    // The colour that text drawn from a prepared run is multiplied by.
-    text_color := Vector4.{ 1, 1, 1, 1 };
-}
-#scope_export
-
-#add_context simp: Simp_Context;
+#add_context simp: Simp_Settings;
 
 // Options for laying out and drawing text. `NO_KERNING` and `LEFT_JUSTIFIED` do not change the layout.
 // Sources: [@valignatev/hitboxer, main.jai:1722], [@nick-celestin-zizic/joogle, codex_view/src/main.jai:330], [@rezich/entity_storage, examples/game/main.jai:154]
@@ -22,7 +14,7 @@ Font_Effects :: enum_flags u32 {
 // A shader program and where its inputs are.
 // Sources: [@hn-2022-05-04-bunnymark-gl-jai-200k-sprites-200fps-31257944], [@yanchith/editor, src/renderer_simp.jai:296], [@dmoa/fishgame, source/main.jai:28]
 Shader :: struct {
-    using platform: Shader_Platform;
+    using platform: Shader_Backend;
     // Whether it draws with alpha blending.
     alpha_blend: bool;
     // Locations of the vertex attributes and of the texture uniform; -1 when the program has none.
@@ -34,15 +26,6 @@ Shader :: struct {
     uv_1_loc: s32 = -1;
     diffuse_texture_loc: s32 = -1;
 }
-
-#scope_module
-// The part of a [Shader] that belongs to the graphics API: `gl_handle` for OpenGL.
-Shader_Platform :: struct {
-    #if render_api == .OPENGL {
-        gl_handle: u32;
-    }
-}
-#scope_export
 
 // One corner of a queued triangle.
 // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:35:39], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:10:11], [@jblow-stream-2022-01-12-dangerous-nights-crew, 2:33:09]

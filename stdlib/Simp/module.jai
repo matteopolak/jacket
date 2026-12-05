@@ -57,6 +57,7 @@
 #load "image-codecs.jai";
 #load "loaded-fonts.jai";
 #load "../internal/rendering/glyph-atlas.jai";
+#load "../internal/rendering/simp-support.jai";
 #load "dynamic-fonts.jai";
 #load "font-features.jai";
 
@@ -67,11 +68,6 @@
     #load "immediate-geometry.jai";
     #load "gl-pixel-read.jai";
 }
-
-#scope_module
-// The windows that have been prepared for drawing.
-window_infos: [..] Window_Info;
-#scope_export
 
 #scope_module
 #import "Math";
