@@ -85,7 +85,7 @@ Table :: struct(Key_Type: Type, Value_Type: Type, given_hash_function: (Key_Type
 // Deprecated and not needed: a zero-initialized `Table` is ready to use. With `slots_to_allocate` greater than zero it
 // reserves that many slots (rounded up) through `expand`.
 // Sources: [@mimhufford/adventofcode, 2020/07.jai:4], [@kevinend/grassmann-calculator, src/test.jai:108], [@marvhus/at-notes, src/main.jai:25]
-init :: (using table: *Table, slots_to_allocate: s64 = 0) #deprecated "Not needed: a zero-initialized Table is ready to use." {
+init :: (table: *Table, slots_to_allocate: s64 = 0) #deprecated "Not needed: a zero-initialized Table is ready to use." {
     if slots_to_allocate > 0 expand(table, slots_to_allocate);
 }
 
@@ -159,16 +159,16 @@ expand :: (table: *Table, new_allocated := -1) {
 // deinit(*table);
 // ```
 // Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 2:02:14], [@yanchith/editor, src/editor/font.jai:264], [@dstasio/vulkan_sandbox, source/main.jai:164]
-table_ensure_space :: (using table: *Table, items: s64) {
+table_ensure_space :: (table: *Table, items: s64) {
     assert(items >= 0);
 
-    if allocated == 0 || (slots_filled + items) * 100 >= allocated * cast(s64) table.LOAD_FACTOR_PERCENT {
-        needed := (count + items) * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1;
+    if table.allocated == 0 || (table.slots_filled + items) * 100 >= table.allocated * cast(s64) table.LOAD_FACTOR_PERCENT {
+        needed := (table.count + items) * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1;
 
         // Removed entries still fill slots. When they outnumber the live ones, rehashing at
         // the size the live entries need reclaims them instead of doubling the table.
-        if slots_filled - count > count expand(table, needed);
-        else expand(table, max(allocated * 2, needed));
+        if table.slots_filled - table.count > table.count expand(table, needed);
+        else expand(table, max(table.allocated * 2, needed));
     }
 }
 
@@ -187,9 +187,9 @@ table_ensure_space :: (using table: *Table, items: s64) {
 // deinit(*table);
 // ```
 // Sources: [@jblow-stream-2026-06-19-compilerrrrr, 0:25:40], [@tsoding/markut, jai/modules/jaison/generic.jai:359], [@sjorsdonkers/toml-jai, src/parser.jai:421]
-table_resize :: (using table: *Table, expected_count: s64) {
+table_resize :: (table: *Table, expected_count: s64) {
     assert(expected_count >= 0);
-    expand(table, max(expected_count, count) * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1);
+    expand(table, max(expected_count, table.count) * 100 / cast(s64) table.LOAD_FACTOR_PERCENT + 1);
 }
 
 // Adds an entry, even when `key` is already present, and returns a pointer to the stored value.
@@ -421,10 +421,10 @@ find_or_add :: (table: *Table, key: table.Key_Type) -> (entry: *table.Value_Type
 // deinit(*table);
 // ```
 // Sources: [@jblow-stream-2026-06-19-compilerrrrr, 0:25:40], [@creikey/fastcord, src/app/view_chat.jai:138], [@spvky/room, src/collision.jai:129]
-table_reset_keeping_memory :: (using table: *Table) {
-    memset(entries.data, 0, entries.count * size_of(table.Entry));
-    count = 0;
-    slots_filled = 0;
+table_reset_keeping_memory :: (table: *Table) {
+    memset(table.entries.data, 0, table.entries.count * size_of(table.Entry));
+    table.count = 0;
+    table.slots_filled = 0;
 } @ResetsElements
 
 // Removes every entry and frees the slot array through the table's allocator. The table is usable again afterwards and
@@ -439,13 +439,13 @@ table_reset_keeping_memory :: (using table: *Table) {
 // assert(table.count == 0 && table.allocated == 0);
 // ```
 // Sources: [@jblow-stream-2026-06-19-compilerrrrr, 0:25:40], [@mimhufford/adventofcode, 2015/07.jai:98], [@rluba/uniform, compile.jai:475]
-table_reset :: (using table: *Table) {
-    if entries.data allocator.proc(.FREE, 0, entries.count * size_of(table.Entry), entries.data, allocator.data);
+table_reset :: (table: *Table) {
+    if table.entries.data table.allocator.proc(.FREE, 0, table.entries.count * size_of(table.Entry), table.entries.data, table.allocator.data);
 
-    entries = .{};
-    count = 0;
-    slots_filled = 0;
-    allocated = 0;
+    table.entries = .{};
+    table.count = 0;
+    table.slots_filled = 0;
+    table.allocated = 0;
 }
 
 // Frees the table's memory, as `table_reset` does. Call it when the table is no longer needed.
