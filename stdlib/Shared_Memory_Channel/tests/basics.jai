@@ -2,6 +2,7 @@
 #import "Basic";
 C :: #import "Shared_Memory_Channel";
 P :: #import "POSIX";
+Layout :: #import "internal/shared-memory";
 
 Tracking :: struct {
     base: Allocator;
@@ -64,7 +65,7 @@ main :: () {
     duplicate_writer := C.writer_connect(name);
 
     assert(!duplicate_reader && !duplicate_writer);
-    queue := C.get_message_queue_header(reader.header);
+    queue := Layout.ring_cursors(reader.header);
 
     assert(queue.read_cursor == 0 && queue.write_cursor == 0);
 

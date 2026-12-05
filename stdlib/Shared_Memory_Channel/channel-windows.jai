@@ -2,9 +2,9 @@
 // on Unix, a file mapping on Windows), maps it and writes the header. Call `reader_create_channel` instead.
 reader_create_channel_os_specific :: (name: string, bytes: s64) -> (success: bool, channel: Read_Channel) {
     reap_pending_cleanup();
-    #assert size_of(Header) <= OFFSET_TO_HEADER_OS_SPECIFIC;
-    #assert OFFSET_TO_MESSAGE_QUEUE_HEADER + size_of(Message_Queue_Header) <= OFFSET_TO_MESSAGE_DATA;
-    if bytes < OFFSET_TO_MESSAGE_DATA + 32 return false, .{};
+    #assert size_of(Region_Header) <= NATIVE_TAG_AT;
+    #assert CURSORS_AT + size_of(Ring_Cursors) <= RING_AT;
+    if bytes < RING_AT + 32 return false, .{};
 
     registration := allocate_registration(name);
     if !registration return false, .{};
@@ -14,7 +14,7 @@ reader_create_channel_os_specific :: (name: string, bytes: s64) -> (success: boo
     view: *void;
 
     defer if !complete {
-        registration.header = cast(*Header) view;
+        registration.header = cast(*Region_Header) view;
         registration.mapping = mapping;
         cleanup_failed_construction(registration);
     }
@@ -54,15 +54,15 @@ reader_create_channel_os_specific :: (name: string, bytes: s64) -> (success: boo
     }
 
     memset(view, 0, bytes);
-    header := cast(*Header) view;
-    header.version = PROTOCOL_VERSION;
+    header := cast(*Region_Header) view;
+    header.version = LAYOUT_REVISION;
     header.reader_status = .ACTIVELY_READING;
-    header.offset_to_os_specific_header = OFFSET_TO_HEADER_OS_SPECIFIC;
-    header.offset_to_message_queue_header = OFFSET_TO_MESSAGE_QUEUE_HEADER;
-    header.offset_to_message_data = OFFSET_TO_MESSAGE_DATA;
+    header.offset_to_os_specific_header = NATIVE_TAG_AT;
+    header.offset_to_message_queue_header = CURSORS_AT;
+    header.offset_to_message_data = RING_AT;
     header.full_memory_region_size_in_bytes = extent;
-    header.data_size_in_bytes = (bytes - OFFSET_TO_MESSAGE_DATA) & ~cast(s64) 7;
-    (cast(*Header_Os_Specific) (cast(*u8) view + OFFSET_TO_HEADER_OS_SPECIFIC)).magic = CHANNEL_WORD;
+    header.data_size_in_bytes = (bytes - RING_AT) & ~cast(s64) 7;
+    (cast(*Region_Native_Tag) (cast(*u8) view + NATIVE_TAG_AT)).magic = CHANNEL_WORD;
     registration.header = header;
     registration.mapping = mapping;
     registration.extent = extent;
@@ -112,7 +112,7 @@ writer_connect :: (name: string, name_not_found_is_quiet := false) -> (success: 
     view: *void;
 
     defer if !complete {
-        registration.header = cast(*Header) view;
+        registration.header = cast(*Region_Header) view;
         registration.mapping = mapping;
         cleanup_failed_construction(registration);
     }
@@ -134,7 +134,7 @@ writer_connect :: (name: string, name_not_found_is_quiet := false) -> (success: 
     if !view return false, .{};
 
     extent := mapped_extent(view);
-    header := cast(*Header) view;
+    header := cast(*Region_Header) view;
 
     if !valid_header(header, extent) || load_atomic(*header.reader_status) == .DISCONNECTED return false, .{};
     if !compare_and_swap(*header.writer_status, .DISCONNECTED, .ACTIVELY_WRITING) return false, .{};
@@ -224,7 +224,7 @@ publish_registration :: (record: *Registration) {
     unlock_registry();
 }
 
-release_windows_channel :: (header: **Header, mapping: *Windows_Api.HANDLE, reader: bool) -> bool {
+release_windows_channel :: (header: **Region_Header, mapping: *Windows_Api.HANDLE, reader: bool) -> bool {
     reap_pending_cleanup();
     if !header.* && !mapping.* return false;
 

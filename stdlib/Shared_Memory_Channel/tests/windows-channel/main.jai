@@ -6,8 +6,8 @@ main :: () {
     #if OS == .WINDOWS {
         #assert #exists(C.Registration);
         #assert !#exists(Registration);
-        #assert size_of(C.Read_Channel_Os_Specific) == size_of(W.HANDLE);
-        #assert size_of(C.Write_Channel_Os_Specific) == size_of(W.HANDLE);
+        #assert size_of(type_of(C.Read_Channel.os_specific)) == size_of(W.HANDLE);
+        #assert size_of(type_of(C.Write_Channel.os_specific)) == size_of(W.HANDLE);
         name := sprint("Local\\portable-channel-%", W.GetCurrentProcessId());
 
         defer free(name);

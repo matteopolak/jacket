@@ -1,9 +1,9 @@
 // The platform half of `reader_create_channel`, which calls it: creates the shared-memory object (`shm_open` with `O_EXCL`
 // on Unix, a file mapping on Windows), maps it and writes the header. Call `reader_create_channel` instead.
 reader_create_channel_os_specific :: (name: string, bytes: s64) -> (success: bool, channel: Read_Channel) {
-    #assert size_of(Header) <= OFFSET_TO_HEADER_OS_SPECIFIC;
-    #assert OFFSET_TO_MESSAGE_QUEUE_HEADER + size_of(Message_Queue_Header) <= OFFSET_TO_MESSAGE_DATA;
-    if bytes < OFFSET_TO_MESSAGE_DATA + 32 return false, .{ os_specific = .{ shm = -1 } };
+    #assert size_of(Region_Header) <= NATIVE_TAG_AT;
+    #assert CURSORS_AT + size_of(Ring_Cursors) <= RING_AT;
+    if bytes < RING_AT + 32 return false, .{ os_specific = .{ shm = -1 } };
 
     registration := allocate_registration(name);
     if !registration return false, .{ os_specific = .{ shm = -1 } };
@@ -53,15 +53,15 @@ reader_create_channel_os_specific :: (name: string, bytes: s64) -> (success: boo
     }
 
     memset(mapping, 0, bytes);
-    header := cast(*Header) mapping;
-    header.version = PROTOCOL_VERSION;
+    header := cast(*Region_Header) mapping;
+    header.version = LAYOUT_REVISION;
     header.reader_status = .ACTIVELY_READING;
-    header.offset_to_os_specific_header = OFFSET_TO_HEADER_OS_SPECIFIC;
-    header.offset_to_message_queue_header = OFFSET_TO_MESSAGE_QUEUE_HEADER;
-    header.offset_to_message_data = OFFSET_TO_MESSAGE_DATA;
+    header.offset_to_os_specific_header = NATIVE_TAG_AT;
+    header.offset_to_message_queue_header = CURSORS_AT;
+    header.offset_to_message_data = RING_AT;
     header.full_memory_region_size_in_bytes = extent;
-    header.data_size_in_bytes = (bytes - OFFSET_TO_MESSAGE_DATA) & ~cast(s64) 7;
-    (cast(*Header_Os_Specific) (cast(*u8) header + OFFSET_TO_HEADER_OS_SPECIFIC)).magic = CHANNEL_WORD;
+    header.data_size_in_bytes = (bytes - RING_AT) & ~cast(s64) 7;
+    (cast(*Region_Native_Tag) (cast(*u8) header + NATIVE_TAG_AT)).magic = CHANNEL_WORD;
     registration.header = header;
     registration.fd = fd;
     registration.extent = extent;
@@ -129,7 +129,7 @@ writer_connect :: (name: string, name_not_found_is_quiet := false) -> (success: 
     if Posix_Api.fstat(fd, *stat) != 0 return false, .{ os_specific = .{ shm = -1 } };
 
     extent = stat.st_size;
-    if extent < OFFSET_TO_MESSAGE_DATA + 32 return false, .{ os_specific = .{ shm = -1 } };
+    if extent < RING_AT + 32 return false, .{ os_specific = .{ shm = -1 } };
 
     mapping = Posix_Api.mmap(null, cast(Posix_Api.size_t) extent, Posix_Api.PROT_READ | Posix_Api.PROT_WRITE, Posix_Api.MAP_SHARED, fd, 0);
     if mapping == Posix_Api.MAP_FAILED {
@@ -137,7 +137,7 @@ writer_connect :: (name: string, name_not_found_is_quiet := false) -> (success: 
         return false, .{ os_specific = .{ shm = -1 } };
     }
 
-    header := cast(*Header) mapping;
+    header := cast(*Region_Header) mapping;
     if !valid_header(header, extent) return false, .{ os_specific = .{ shm = -1 } };
     if load_atomic(*header.reader_status) == .DISCONNECTED return false, .{ os_specific = .{ shm = -1 } };
 
