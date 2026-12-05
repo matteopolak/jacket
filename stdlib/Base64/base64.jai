@@ -1,4 +1,5 @@
 #import "Basic";
+#import "internal/codecs/base64-symbol-values";
 
 #scope_module
 // The 64 symbols of the standard alphabet in value order: `A-Z`, `a-z`, `0-9`, `+`, `/`.
@@ -7,23 +8,6 @@ BASE64_ENCODER_TABLE :: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
 // The 64 symbols of the URL-safe alphabet: the standard one with `-` and `_` in place of `+` and `/`.
 // Sources: [@creikey/fastcord, src/discord/remote_auth.jai:178]
 BASE64URL_ENCODER_TABLE :: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-// Maps each byte to what `base64_decode` does with it, for the standard alphabet.
-//
-// A value from 0 to 63 is a symbol. 64 means skip the byte (only a line feed), 65 is the padding `=`,
-// which ends the input, and 66 is invalid. Copy the table and change entries to accept other bytes:
-//
-// ```jai
-// table := BASE64_DECODER_TABLE;
-// table[#char " "] = 64;
-// decoded, ok := base64_decode("TW Fu", table);
-// defer free(decoded);
-// assert(ok && decoded == "Man");
-// ```
-BASE64_DECODER_TABLE :: #run decoder_table(BASE64_ENCODER_TABLE);
-#scope_module
-// The decoder table for the URL-safe alphabet. See `BASE64_DECODER_TABLE` for the values.
-BASE64URL_DECODER_TABLE :: #run decoder_table(BASE64URL_ENCODER_TABLE);
-#scope_export
 
 // The Base64 text of the bytes in `input`, using the 64 symbols in `table`.
 //
@@ -117,7 +101,7 @@ base64_encode :: (input: string, table: string = BASE64_ENCODER_TABLE, pad := tr
 // assert(!lone_ok);
 // ```
 // Sources: [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/middleware.jai:227], [@gufnz/jaimodules-jai_parser, examples/differential_runner.jai:1506], [@beattiecameron/gltf_parser, module.jai:646]
-base64_decode :: (input: string, table: [256] u8 = BASE64_DECODER_TABLE) -> string, success: bool {
+base64_decode :: (input: string, table: [256] u8 = STANDARD_SYMBOL_VALUES) -> string, success: bool {
     result := alloc_string((input.count / 4) * 3 + 3);
     count: s64;
     bits: u32;
@@ -186,23 +170,9 @@ base64url_encode :: (input: string) -> string {
 // ```
 // Sources: [@lucasmeijer/once-campfire-jai, tests/support/models_testing/testing.jai:122], [@mintoya/open-jai, utils/stress.jai:3034]
 base64url_decode :: (input: string) -> string, success: bool {
-    return base64_decode(input, BASE64URL_DECODER_TABLE);
+    return base64_decode(input, URL_SYMBOL_VALUES);
 }
 
 #scope_file
 
 BITS_PER_SYMBOL :: 6;
-SKIPPED_SYMBOL :: 64;
-PADDING_SYMBOL :: 65;
-INVALID_SYMBOL :: 66;
-
-decoder_table :: (alphabet: string) -> [256] u8 {
-    result: [256] u8;
-    for *byte: result byte.* = INVALID_SYMBOL;
-    for byte, i: alphabet result[byte] = cast(u8) i;
-
-    result[#char "\n"] = SKIPPED_SYMBOL;
-    result[#char "="] = PADDING_SYMBOL;
-
-    return result;
-}

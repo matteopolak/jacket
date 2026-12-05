@@ -1,6 +1,6 @@
 // test: compile_fail
-B :: #import "Base64";
+V :: #import "internal/codecs/base64-symbol-values";
 
 main :: () {
-    B.BASE64_DECODER_TABLE[0] = 0;
+    V.STANDARD_SYMBOL_VALUES[0] = 0;
 }

@@ -1,6 +1,7 @@
 // Reviewed constants/tails/XSH-RR/CRC polynomial; explicit checks survive assertions off.
 #import "Basic";
 B :: #import "Base64";
+V :: #import "internal/codecs/base64-symbol-values";
 C :: #import "Crc";
 P :: #import "PCG";
 
@@ -38,17 +39,17 @@ main :: () {
         if index == 47 standard = 63;
         if index == 45 url = 62;
         if index == 95 url = 63;
-        if B.BASE64_DECODER_TABLE[index] != standard || B.BASE64URL_DECODER_TABLE[index] != url exit(3);
+        if V.STANDARD_SYMBOL_VALUES[index] != standard || V.URL_SYMBOL_VALUES[index] != url exit(3);
     }
 
-    custom := B.BASE64_DECODER_TABLE;
+    custom := V.STANDARD_SYMBOL_VALUES;
     custom[46] = 0;
     custom[13] = 64;
     decoded, ok := B.base64_decode(".\r..", custom);
     if !ok || decoded != "\0\0" exit(4);
 
     free(decoded);
-    if B.BASE64_DECODER_TABLE[46] != 66 || B.BASE64_DECODER_TABLE[13] != 66 exit(5);
+    if V.STANDARD_SYMBOL_VALUES[46] != 66 || V.STANDARD_SYMBOL_VALUES[13] != 66 exit(5);
 
     reversed: [64] u8;
     for *byte, index: reversed byte.* = B.BASE64_ENCODER_TABLE[63 - index];

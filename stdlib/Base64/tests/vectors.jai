@@ -2,6 +2,7 @@
 #import "Basic";
 #import "Extensions/Testing";
 Base64 :: #import "Base64";
+Values :: #import "internal/codecs/base64-symbol-values";
 Crc :: #import "Crc";
 
 Encoding :: struct {
@@ -85,7 +86,7 @@ crc64_matches_the_published_check_values :: (input: string, want: u64) {
 } @test @cases(CHECKSUMS)
 
 decoder_table_marks_line_feed_padding_and_garbage :: () {
-    assert_that(Base64.BASE64_DECODER_TABLE[10], is(64));
-    assert_that(Base64.BASE64_DECODER_TABLE[61], is(65));
-    assert_that(Base64.BASE64_DECODER_TABLE[0], is(66));
+    assert_that(Values.STANDARD_SYMBOL_VALUES[10], is(64));
+    assert_that(Values.STANDARD_SYMBOL_VALUES[61], is(65));
+    assert_that(Values.STANDARD_SYMBOL_VALUES[0], is(66));
 } @test
