@@ -606,12 +606,15 @@ def cmd_test(args) -> int:
 
 
 def run_captured(cmd: list[str], cwd: Path = ROOT, stdin: str | None = None,
-                 env: dict[str, str] | None = None) -> tuple[int, str]:
-    """Run `cmd`, returning its exit status and its output (stdout and stderr together)."""
+                 env: dict[str, str] | None = None, timeout: float | None = None) -> tuple[int, str]:
+    """Run `cmd`, returning its exit status and its output (stdout and stderr together). A command still running
+    after `timeout` seconds is killed and reports status 124."""
     try:
-        done = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True, text=True, env=env)
+        done = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True, text=True, env=env, timeout=timeout)
     except OSError as error:
         return 127, f"{cmd[0]}: {error}\n"
+    except subprocess.TimeoutExpired:
+        return 124, f"{cmd[0]}: still running after {timeout:g} s, stopped\n"
     return done.returncode, done.stdout + done.stderr
 
 
@@ -713,7 +716,7 @@ class Hook:
         and other commits in the worktree are not blocked behind a long build elsewhere."""
         try:
             with build_slot.slot(wait=not build_slot.index_locked()):
-                return run_captured(command)
+                return run_captured(command, timeout=build_timeout())
         except build_slot.SlotBusy as busy:
             message = (f"pre-commit: {busy}; waiting would hold .git/index.lock and block other commits in this "
                        "worktree")
@@ -733,6 +736,17 @@ class Hook:
             sys.stderr.write(output if output.endswith("\n") else output + "\n")
         self.failed = True
         self.fixes.append(fix)
+
+
+def build_timeout() -> float:
+    """Seconds a hook's cargo build may run (`JACKET_HOOK_BUILD_TIMEOUT`, default 1800). A build that never
+    finishes is usually waiting for cargo's lock on a target directory another build holds, which prints
+    nothing while the hook captures its output."""
+    raw = os.environ.get("JACKET_HOOK_BUILD_TIMEOUT", "1800")
+    try:
+        return float(raw)
+    except ValueError:
+        raise SystemExit(f"JACKET_HOOK_BUILD_TIMEOUT must be a number of seconds, not {raw!r}")
 
 
 def hook_warn(message: str) -> None:
