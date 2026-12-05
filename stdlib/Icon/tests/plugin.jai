@@ -14,12 +14,12 @@ capture :: (message: string, data: *void, info: Log_Info) {
 main :: () {
     plugin := I.get_plugin();
 
-    assert(plugin != null && plugin.init == I.init && plugin.message == I.message);
-    assert(plugin.shutdown == I.shutdown && plugin.log_help == I.log_help);
-    defer I.shutdown(plugin);
+    assert(plugin != null && plugin.init != null && plugin.message == I.message);
+    assert(plugin.shutdown != null && plugin.log_help == I.log_help);
+    defer plugin.shutdown(plugin);
     no_options: [0] string;
 
-    assert(I.init(plugin, no_options));
+    assert(plugin.init(plugin, no_options));
     filename := copy_string("first.ico");
 
     defer free(filename);
@@ -34,7 +34,7 @@ main :: () {
     push_context {
         context.logger = capture;
         context.logger_data = null;
-        assert(I.init(plugin, no_options));
+        assert(plugin.init(plugin, no_options));
         after_write := C.Message_Phase.{};
         after_write.kind = .PHASE;
         after_write.phase = .POST_WRITE_EXECUTABLE;
@@ -42,8 +42,8 @@ main :: () {
         missing: [1] string = .["-icon"];
         unknown: [1] string = .["-unknown"];
 
-        assert(!I.init(plugin, missing));
-        assert(!I.init(plugin, unknown));
+        assert(!plugin.init(plugin, missing));
+        assert(!plugin.init(plugin, unknown));
         I.log_help(plugin);
     }
 

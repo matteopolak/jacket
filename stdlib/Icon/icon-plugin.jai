@@ -11,44 +11,12 @@ get_plugin :: () -> *C.Metaprogram_Plugin {
     state := B.New(Plugin_State);
     if !state return null;
 
-    state.api.init = init;
+    state.api.init = read_options;
     state.api.message = message;
-    state.api.shutdown = shutdown;
+    state.api.shutdown = release_plugin;
     state.api.log_help = log_help;
 
     return *state.api;
-}
-
-// Reads `-icon <filename>` from `options` and returns true. A repeated `-icon` replaces the earlier one.
-//
-// Returns false, after logging, for any other option or an `-icon` with no filename. The filename is not
-// copied, so `options` must outlive the build.
-init :: (p: *C.Metaprogram_Plugin, options: [] string) -> bool {
-    state := cast(*Plugin_State) p;
-    state.filename = "";
-    index: s64;
-    while index < options.count {
-        option := options[index];
-        if option != "-icon" {
-            B.log_error("Unknown Icon option '%'", option);
-            return false;
-        }
-
-        if index + 1 >= options.count {
-            B.log_error("Icon -icon requires a filename");
-            return false;
-        }
-
-        state.filename = options[index + 1];
-        index += 2;
-    }
-
-    return true;
-}
-
-// Frees the plugin.
-shutdown :: (p: *C.Metaprogram_Plugin) {
-    B.free(p);
 }
 
 // Logs [HELP_STRING].
@@ -93,4 +61,36 @@ C :: #import "Compiler";
 Plugin_State :: struct {
     api: C.Metaprogram_Plugin;
     filename: string;
+}
+
+// Reads `-icon <filename>` from `options` and returns true. A repeated `-icon` replaces the earlier one.
+//
+// Returns false, after logging, for any other option or an `-icon` with no filename. The filename is not
+// copied, so `options` must outlive the build.
+read_options :: (p: *C.Metaprogram_Plugin, options: [] string) -> bool {
+    state := cast(*Plugin_State) p;
+    state.filename = "";
+    index: s64;
+    while index < options.count {
+        option := options[index];
+        if option != "-icon" {
+            B.log_error("Unknown Icon option '%'", option);
+            return false;
+        }
+
+        if index + 1 >= options.count {
+            B.log_error("Icon -icon requires a filename");
+            return false;
+        }
+
+        state.filename = options[index + 1];
+        index += 2;
+    }
+
+    return true;
+}
+
+// Frees the plugin.
+release_plugin :: (p: *C.Metaprogram_Plugin) {
+    B.free(p);
 }

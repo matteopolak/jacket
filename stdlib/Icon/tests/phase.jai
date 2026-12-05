@@ -20,10 +20,10 @@ verify_phase :: () {
     plugin := I.get_plugin();
 
     assert(plugin != null);
-    defer I.shutdown(plugin);
+    defer plugin.shutdown(plugin);
     options: [2] string = .["-icon", "borrowed.ico"];
 
-    assert(I.init(plugin, options));
+    assert(plugin.init(plugin, options));
     counts: Capture;
 
     push_context {
