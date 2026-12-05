@@ -33,15 +33,15 @@ STRING_BUILDER_BUFFER_SIZE :: Builder_Types.STRING_BUILDER_BUFFER_SIZE;
 // assert(get_base_buffer(*builder).count == 3);
 // ```
 // Sources: [@petengine/petengine, source/common/debug.jai:429], [@dlandahl/theos-2, kernel/kernel.jai:393], [@rluba/jai-redis, module.jai:366]
-get_base_buffer :: inline (using builder: *String_Builder) -> *String_Builder.Buffer {
-    return cast(*String_Builder.Buffer) initial_bytes.data;
+get_base_buffer :: inline (builder: *String_Builder) -> *String_Builder.Buffer {
+    return cast(*String_Builder.Buffer) builder.initial_bytes.data;
 }
 
 // The buffer `builder` appends to now, the last of its chain. Prepares the builder first if needed.
 // Sources: [@onelivesleft/jai-string, Strings/Strings.jai:1885], [@n00bmind/json.jai, modules/unotest.jai:571], [@n00bmind/unotest, unotest.jai:614]
-get_current_buffer :: inline (using builder: *String_Builder) -> *String_Builder.Buffer {
-    if !initialized init_string_builder(builder);
-    return current_buffer;
+get_current_buffer :: inline (builder: *String_Builder) -> *String_Builder.Buffer {
+    if !builder.initialized init_string_builder(builder);
+    return builder.current_buffer;
 }
 
 // The first byte of `buffer`'s text, which follows its header. `buffer.count` bytes are in use.
@@ -53,7 +53,7 @@ get_current_buffer :: inline (using builder: *String_Builder) -> *String_Builder
 // assert(get_buffer_data(get_base_buffer(*builder))[1] == #char "i");
 // ```
 // Sources: [@petengine/petengine, source/common/debug.jai:431], [@rluba/jai-redis, module.jai:368], [@onelivesleft/jai-string, Strings/Strings.jai:1887]
-get_buffer_data :: inline (using buffer: *String_Builder.Buffer) -> *u8 {
+get_buffer_data :: inline (buffer: *String_Builder.Buffer) -> *u8 {
     return cast(*u8) buffer + size_of(String_Builder.Buffer);
 }
 
@@ -69,31 +69,31 @@ get_buffer_data :: inline (using buffer: *String_Builder.Buffer) -> *u8 {
 // assert(builder_string_length(*builder) == 5);
 // ```
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:519], [@exercism/jai, exercises/shared/generator/formatting.jai:3], [@weirdbirds/jay_ecs, world.jai:203]
-init_string_builder :: (using builder: *String_Builder, buffer_size := -1) {
-    if initialized return;
-    if !allocator.proc allocator = context.allocator;
+init_string_builder :: (builder: *String_Builder, buffer_size := -1) {
+    if builder.initialized return;
+    if !builder.allocator.proc builder.allocator = context.allocator;
 
-    subsequent_buffer_size = buffer_size;
-    if subsequent_buffer_size < 1 subsequent_buffer_size = STRING_BUILDER_BUFFER_SIZE;
+    builder.subsequent_buffer_size = buffer_size;
+    if builder.subsequent_buffer_size < 1 builder.subsequent_buffer_size = STRING_BUILDER_BUFFER_SIZE;
 
     base := get_base_buffer(builder);
     base.* = .{};
-    base.allocated = initial_bytes.count - size_of(String_Builder.Buffer);
-    current_buffer = base;
-    initialized = true;
+    base.allocated = builder.initial_bytes.count - size_of(String_Builder.Buffer);
+    builder.current_buffer = base;
+    builder.initialized = true;
 } @Opens
 
 // Returns a pointer to `bytes` of free space at the end of `builder`, or null if the builder failed. Write there, then call
 // `advance_through_ensured_space`. See `ensure_contiguous_space_and_return_available_range` for the slice form.
 // Sources: [@luisthiamnye/butterytaskbar2, main.jai:618], [@katajisto/trueno, modules/Simple_Package_Reader/module.jai:179], [@corruptmemory/jai-fun, modules/Linux_Display/ldw_display.jai:786]
-ensure_contiguous_space :: (using builder: *String_Builder, bytes: s64) -> pointer: *void {
+ensure_contiguous_space :: (builder: *String_Builder, bytes: s64) -> pointer: *void {
     assert(bytes >= 0);
-    if failed return null;
+    if builder.failed return null;
 
     buffer := get_current_buffer(builder);
     if bytes > buffer.allocated - buffer.count {
         if !grow_builder(builder, bytes) return null;
-        buffer = current_buffer;
+        buffer = builder.current_buffer;
     }
 
     #if ENABLE_ASSERT buffer.ensured_count = bytes;
@@ -117,13 +117,13 @@ ensure_contiguous_space :: (using builder: *String_Builder, bytes: s64) -> point
 // assert(text == "hi");
 // ```
 // Sources: [@jblow-stream-2022-11-01-delivering-value-people, 0:07:15], [@gmoshkin/dotfiles, jai/clipboard.jai:60], [@rluba/bureaucrat, module.jai:862]
-ensure_contiguous_space_and_return_available_range :: (using builder: *String_Builder, minimum_bytes := 1) -> [] u8 {
+ensure_contiguous_space_and_return_available_range :: (builder: *String_Builder, minimum_bytes := 1) -> [] u8 {
     memory := ensure_contiguous_space(builder, minimum_bytes);
     if !memory return .{};
 
-    available := current_buffer.allocated - current_buffer.count;
+    available := builder.current_buffer.allocated - builder.current_buffer.count;
 
-    #if ENABLE_ASSERT current_buffer.ensured_count = available;
+    #if ENABLE_ASSERT builder.current_buffer.ensured_count = available;
 
     return .{ available, cast(*u8) memory };
 }
@@ -132,8 +132,8 @@ ensure_contiguous_space_and_return_available_range :: (using builder: *String_Bu
 // `false`, and marks the builder failed, when the allocator returns null. `append` calls this
 // itself; call it only when writing into buffers by hand.
 // Sources: [@gmoshkin/dotfiles, jai/modules/My_File.jai:25]
-expand :: (using builder: *String_Builder) -> bool {
-    if !initialized init_string_builder(builder);
+expand :: (builder: *String_Builder) -> bool {
+    if !builder.initialized init_string_builder(builder);
     return grow_builder(builder, 1);
 }
 
@@ -196,15 +196,15 @@ append_and_steal_buffers :: (builder: *String_Builder, steal_from: *String_Build
 // Counts the first `bytes` of the space from `ensure_contiguous_space` as written. `bytes` must not be more than the space
 // that was ensured.
 // Sources: [@gmoshkin/dotfiles, jai/clipboard.jai:62], [@rluba/bureaucrat, module.jai:872], [@rluba/jai-redis, module.jai:70]
-advance_through_ensured_space :: (using builder: *String_Builder, bytes: s64) {
-    assert(initialized && bytes >= 0 && bytes <= current_buffer.allocated - current_buffer.count);
+advance_through_ensured_space :: (builder: *String_Builder, bytes: s64) {
+    assert(builder.initialized && bytes >= 0 && bytes <= builder.current_buffer.allocated - builder.current_buffer.count);
 
     #if ENABLE_ASSERT {
-        assert(bytes <= current_buffer.ensured_count);
-        current_buffer.ensured_count -= bytes;
+        assert(bytes <= builder.current_buffer.ensured_count);
+        builder.current_buffer.ensured_count -= bytes;
     }
 
-    current_buffer.count += bytes;
+    builder.current_buffer.count += bytes;
 }
 
 // Appends `length` bytes at `s` to `builder`. A negative `length` marks the builder as failed.
@@ -217,12 +217,12 @@ advance_through_ensured_space :: (using builder: *String_Builder, bytes: s64) {
 // assert(builder_string_length(*builder) == 3);
 // ```
 // Sources: [@jblow-stream-modern-c, 2:19:31], [@valigo-2026-05-19-world-not-ready-jai, 0:22:07], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:04]
-append :: (using builder: *String_Builder, s: *u8, length: s64) {
+append :: (builder: *String_Builder, s: *u8, length: s64) {
     // The common case: the text fits in the buffer being filled.
-    if initialized && !failed && length >= 0 && length <= current_buffer.allocated - current_buffer.count {
-        memcpy(get_buffer_data(current_buffer) + current_buffer.count, s, length);
-        current_buffer.count += length;
-        #if ENABLE_ASSERT current_buffer.ensured_count = 0;
+    if builder.initialized && !builder.failed && length >= 0 && length <= builder.current_buffer.allocated - builder.current_buffer.count {
+        memcpy(get_buffer_data(builder.current_buffer) + builder.current_buffer.count, s, length);
+        builder.current_buffer.count += length;
+        #if ENABLE_ASSERT builder.current_buffer.ensured_count = 0;
         return;
     }
 
@@ -261,11 +261,11 @@ append :: inline (builder: *String_Builder, s: string) {
 // assert(text == "AB");
 // ```
 // Sources: [@jblow-stream-modern-c, 2:19:31], [@valigo-2026-05-19-world-not-ready-jai, 0:22:07], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:04]
-append :: inline (using builder: *String_Builder, byte: u8) {
-    if initialized && !failed && current_buffer.allocated > current_buffer.count {
-        get_buffer_data(current_buffer)[current_buffer.count] = byte;
-        current_buffer.count += 1;
-        #if ENABLE_ASSERT current_buffer.ensured_count = 0;
+append :: inline (builder: *String_Builder, byte: u8) {
+    if builder.initialized && !builder.failed && builder.current_buffer.allocated > builder.current_buffer.count {
+        get_buffer_data(builder.current_buffer)[builder.current_buffer.count] = byte;
+        builder.current_buffer.count += 1;
+        #if ENABLE_ASSERT builder.current_buffer.ensured_count = 0;
     } else {
         append(builder, *byte, 1);
     }
@@ -294,7 +294,7 @@ append_by_pointer :: inline (builder: *String_Builder, pointer: *$T) {
 // assert(builder_string_length(*builder) == 2);
 // ```
 // Sources: [@katajisto/trueno, modules/Simple_Package_Reader/module.jai:183]
-simple_memcpy :: inline (using builder: *String_Builder, x: $T) {
+simple_memcpy :: inline (builder: *String_Builder, x: $T) {
     append_by_pointer(builder, *x);
 }
 
@@ -308,8 +308,8 @@ simple_memcpy :: inline (using builder: *String_Builder, x: $T) {
 // assert(builder_string_length(*builder) == 3);
 // ```
 // Sources: [@segcore/jai-protobuf, generator.jai:601], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:88], [@ivo-balbaert/the_way_to_jai, examples/19/19.3_string_builder.jai:16]
-builder_string_length :: (using builder: *String_Builder) -> int {
-    if !initialized return 0;
+builder_string_length :: (builder: *String_Builder) -> int {
+    if !builder.initialized return 0;
 
     buffer := get_base_buffer(builder);
     total: s64;
@@ -350,16 +350,16 @@ free_buffers :: (builder: *String_Builder) {
 // assert(text == "new");
 // ```
 // Sources: [@segcore/jai-protobuf, generator.jai:458], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:107], [@stvff/manyfold, modules/manyfold.jai:412]
-reset :: (using builder: *String_Builder) {
+reset :: (builder: *String_Builder) {
     #if ENABLE_ASSERT {
         // Space ensured in the inline buffer survives a reset, so code that ensures space, takes
         // the string and then advances over what it wrote is not rejected.
         ensured: s64;
-        if initialized ensured = get_base_buffer(builder).ensured_count;
+        if builder.initialized ensured = get_base_buffer(builder).ensured_count;
     }
 
     free_buffers(builder);
-    init_string_builder(builder, subsequent_buffer_size);
+    init_string_builder(builder, builder.subsequent_buffer_size);
 
     #if ENABLE_ASSERT get_base_buffer(builder).ensured_count = ensured;
 }
@@ -406,12 +406,12 @@ builder_to_string :: (builder: *String_Builder, do_reset := true) -> string {
 // assert(written == 15);
 // ```
 // Sources: [@creikey/fastcord, src/discord/testing.jai:73], [@weirdbirds/jay_logger, package.jai:30], [@fda0/mati-engine, uci.jai:95]
-write_builder :: (using builder: *String_Builder, to_standard_error := false) -> s64 {
-    if failed return 0;
+write_builder :: (builder: *String_Builder, to_standard_error := false) -> s64 {
+    if builder.failed return 0;
 
     total := builder_string_length(builder);
 
-    if initialized {
+    if builder.initialized {
         buffer := get_base_buffer(builder);
         while buffer {
             write_string(string.{ buffer.count, get_buffer_data(buffer) }, to_standard_error);
@@ -427,44 +427,44 @@ write_builder :: (using builder: *String_Builder, to_standard_error := false) ->
 #scope_module
 // Adds a buffer of at least `minimum_capacity` bytes after the current one and makes it current. Takes any builder
 // layout, so Basic can also fill the assert-enabled builder that print callbacks receive.
-grow_builder :: (using builder: *$B, minimum_capacity: s64) -> bool {
-    if failed return false;
+grow_builder :: (builder: *$B, minimum_capacity: s64) -> bool {
+    if builder.failed return false;
 
-    capacity := max(minimum_capacity, subsequent_buffer_size);
+    capacity := max(minimum_capacity, builder.subsequent_buffer_size);
     if capacity > 0x7fffffffffffffff - size_of(B.Buffer) {
-        failed = true;
+        builder.failed = true;
         return false;
     }
 
-    buffer := cast(*B.Buffer) allocator_call(allocator, .ALLOCATE, capacity + size_of(B.Buffer), 0, null);
+    buffer := cast(*B.Buffer) allocator_call(builder.allocator, .ALLOCATE, capacity + size_of(B.Buffer), 0, null);
     if !buffer {
-        failed = true;
+        builder.failed = true;
         return false;
     }
 
     buffer.* = .{};
     buffer.allocated = capacity;
-    current_buffer.next = buffer;
-    current_buffer = buffer;
+    builder.current_buffer.next = buffer;
+    builder.current_buffer = buffer;
 
     return true;
 }
 
 // Frees the buffers `builder` added and leaves it unprepared. Takes any builder layout, as `grow_builder` does.
-release_buffers :: (using builder: *$B) {
-    if !initialized return;
+release_buffers :: (builder: *$B) {
+    if !builder.initialized return;
 
-    base := cast(*B.Buffer) initial_bytes.data;
+    base := cast(*B.Buffer) builder.initial_bytes.data;
     buffer := base.next;
 
     while buffer {
         next := buffer.next;
-        allocator_call(allocator, .FREE, 0, buffer.allocated + size_of(B.Buffer), buffer);
+        allocator_call(builder.allocator, .FREE, 0, buffer.allocated + size_of(B.Buffer), buffer);
         buffer = next;
     }
 
     base.* = .{};
-    current_buffer = null;
-    initialized = false;
-    failed = false;
+    builder.current_buffer = null;
+    builder.initialized = false;
+    builder.failed = false;
 }
