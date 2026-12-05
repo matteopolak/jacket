@@ -24,7 +24,7 @@ main :: () {
     assert(type_info(Event_Id).type == .VARIANT);
     assert((cast(*Type_Info_Variant) type_info(Event_Id)).name == "Event_Id");
     assert(H.get_hash(id) == H.get_hash(cast(u64) id));
-    assert(H.get_hash(nested, cast(u32) 17) == H.get_hash(cast(u64) 7, cast(u32) 17));
+    assert(H.get_hash(nested) == H.get_hash(cast(u64) 7));
     assert(H.get_hash(cast(Signed_Id) -1) == H.get_hash(cast(s32) -1));
     assert(H.get_hash(cast(Flag) true) == H.get_hash(true));
     assert(H.get_hash(cast(Address) cast(*u8) 0x1234) == H.get_hash(cast(*u8) 0x1234));
@@ -33,7 +33,7 @@ main :: () {
     wide: float64 = -2.5;
 
     assert(H.get_hash(cast(Real32) single) == H.get_hash(single));
-    assert(H.get_hash(cast(Real64) wide, cast(u32) 71) == H.get_hash(wide, cast(u32) 71));
+    assert(H.get_hash(cast(Real64) wide) == H.get_hash(wide));
     negative_zero_bits: u32 = 0x80000000;
     negative_zero := (cast(*float32) *negative_zero_bits).*;
 

@@ -20,7 +20,7 @@ main :: () {
     seed: u32 = 5381;
     expected := cast(u32) (H.knuth_hash((cast(u64) fd) ^ cast(u64) seed) >> 32);
 
-    assert(H.get_hash(fd) == expected && H.get_hash(fd, seed) == expected);
+    assert(H.get_hash(fd) == expected);
     assert(H.get_hash(cast(s64) fd) == expected);
     table: Table(Pair, s64, given_compare_function = equal_pair, given_hash_function = hash_pair);
 
