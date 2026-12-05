@@ -56,14 +56,14 @@ Text_File_Handler :: struct {
 // assert(found && line == "name jai");
 // ```
 // Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_text_artifacts.jai:396], [@valignatev/hitboxer, main.jai:434], [@de-senk/pimp, examples/src/asset_manager.jai:87]
-start_from_memory :: (using handler: *Text_File_Handler, _short_name: string, _full_path: string, _file_data: string, loc := #caller_location) {
+start_from_memory :: (handler: *Text_File_Handler, _short_name: string, _full_path: string, _file_data: string, loc := #caller_location) {
     deinit(handler);
-    failed = false;
-    short_name = _short_name;
-    full_path = _full_path;
-    file_data = _file_data;
-    version = -1;
-    line_number = 0;
+    handler.failed = false;
+    handler.short_name = _short_name;
+    handler.full_path = _full_path;
+    handler.file_data = _file_data;
+    handler.version = -1;
+    handler.line_number = 0;
     read_version(handler, loc);
 }
 
@@ -96,10 +96,10 @@ start_file :: (handler: *Text_File_Handler, short_name: string, full_path: strin
 // Frees the file the handler read, if any, and empties it. Safe to call twice. Starting the handler
 // again does it too. Lines returned earlier are no longer valid.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:512], [@valignatev/hitboxer, main.jai:432], [@kevinw/peel, src/scene_file.jai:338]
-deinit :: (using x: *Text_File_Handler) {
-    if file_data_to_free.data free(file_data_to_free);
-    file_data_to_free = "";
-    file_data = "";
+deinit :: (x: *Text_File_Handler) {
+    if x.file_data_to_free.data free(x.file_data_to_free);
+    x.file_data_to_free = "";
+    x.file_data = "";
 }
 
 // Removes the first line from `sp` and returns it, and whether there was one. A line ends at `\n`, `\r` or
