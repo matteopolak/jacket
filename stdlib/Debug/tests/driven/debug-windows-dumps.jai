@@ -2,7 +2,6 @@
 #import "Basic";
 D :: #import "Debug";
 N :: #import "Debug"(USE_GRAPHICS = false);
-W :: #import "Windows";
 
 main :: () {
     #assert OS == .WINDOWS;
@@ -10,15 +9,7 @@ main :: () {
     #assert !#exists(N.interactive_assert);
     assert(*D.crash_handler == *N.crash_handler);
     assert(*D.ignored_asserts == *N.ignored_asserts);
-    mini := D.write_minidump(cast(*W.EXCEPTION_POINTERS) null, false);
-
-    assert(mini.count > 0);
-    defer free(mini.data);
-    full := N.write_minidump(cast(*void) null, true);
-
-    assert(full.count > 0 && full != mini);
-    defer free(full.data);
     if D.is_debugger_present() assert(D.attach_to_debugger());
 
-    print("%\n%\n", mini, full);
+    print("ok\n");
 }

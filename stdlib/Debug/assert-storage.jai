@@ -1,3 +1,5 @@
+// The assert locations the user chose to ignore in `interactive_assert`; a location in it does not ask again.
+// Sources: [@jblow-stream-2020-01-08-morning-movement-debugging, 1:30:26], [@jblow-2018-09-20-game-engine-programming-animation-graph-features, 2:25:31]
 ignored_asserts: Tables.Table(Source_Code_Location, bool, hash_scl, compare_scl);
 
 #scope_file

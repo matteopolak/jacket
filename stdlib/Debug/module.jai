@@ -4,7 +4,6 @@
 //   `USE_GRAPHICS`, asks in a dialog whether to retry, ignore or abort.
 // - [backtrace] returns the current stack, symbolized; free it with [free_backtrace].
 // - [is_debugger_present], [attach_to_debugger], [breakpoint] and [break_once] work with a debugger.
-// - [write_minidump] writes a crash dump on Windows; elsewhere it does nothing.
 //
 // ```jai,only(linux, macos, windows) no_run
 // init();
@@ -18,13 +17,12 @@
     USE_GRAPHICS := true
 );
 
-using,only(CRASH_HANDLER_USE_SEPARATE_THREAD, Crash_Handler, crash_handler, Assert_Response, Exit_Code, Minidump_State, ignored_asserts) #import,file "state.jai";
+using,only(CRASH_HANDLER_USE_SEPARATE_THREAD, crash_handler, Assert_Response, Exit_Code, Minidump_State, ignored_asserts) #import,file "state.jai";
 
 #load "debug-report-mode.jai";
 #if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "debug-native.jai";
 #if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "debug-lifecycle.jai";
 #if OS == .MACOS || OS == .LINUX || OS == .WINDOWS #load "debug-assertions.jai";
-#load "debug-dumps.jai";
 
 #if OS == .WINDOWS && CRASH_HANDLER_USE_SEPARATE_THREAD {
     // Does nothing: the crash handler runs on the crashing thread.
@@ -36,16 +34,17 @@ using,only(CRASH_HANDLER_USE_SEPARATE_THREAD, Crash_Handler, crash_handler, Asse
 
 #if OS == .ANDROID || OS == .WASM {
     // Returns false: there is no debugger to detect on this target.
-    os_is_debugger_present :: () -> bool {
-        return false;
-    }
-
-    // Returns false: there is no debugger to detect on this target.
     // Sources: [@rluba/cluster, examples/http_server.jai:13]
     is_debugger_present :: inline () -> bool {
-        return os_is_debugger_present();
+        return debugger_attached();
     }
 }
 
-#scope_file
-State :: #import,file "state.jai";
+#scope_module
+
+#if OS == .ANDROID || OS == .WASM {
+    // Returns false: there is no debugger to detect on this target.
+    debugger_attached :: () -> bool {
+        return false;
+    }
+}

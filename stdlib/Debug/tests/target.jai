@@ -10,7 +10,6 @@ main :: () {
     #assert !#exists(D.init_crash_handler_thread);
     #assert !#exists(N.init_crash_handler_thread);
     #assert !#exists(N.interactive_assert);
-    #assert !#exists(N.os_show_assert_dialog);
     assert(*D.crash_handler == *N.crash_handler);
     assert(*D.ignored_asserts == *N.ignored_asserts);
     assert(type_info(D.Exit_Code).runtime_size == size_of(s32));
@@ -20,13 +19,7 @@ main :: () {
     assert(cast(s32) D.Assert_Response.Abort == 2);
 
     #if OS == .ANDROID || OS == .WASM {
-        assert(!D.os_is_debugger_present() && !N.os_is_debugger_present());
         assert(!D.is_debugger_present() && !N.is_debugger_present());
-    }
-
-    #if OS != .WINDOWS {
-        assert(D.write_minidump(null).count == 0);
-        assert(N.write_minidump(null, large_dump = true).count == 0);
     }
 
     print("ok\n");

@@ -8,7 +8,6 @@ main :: () {
     attached := D.is_debugger_present();
 
     assert(D.attach_to_debugger() == attached);
-    assert(!D.os_attach_to_debugger());
 
     assert(D.break_once(first) == attached);
     assert(!D.break_once(first));

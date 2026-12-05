@@ -3,7 +3,7 @@
 D :: #import "Debug";
 
 // Library-owned private unit: retain actual shared state without exporting it.
-State :: #import,file "../state.jai";
+Reporting :: #import,file "../../internal/debug-state/reporting.jai";
 
 T :: #import "Hash_Table";
 
@@ -37,7 +37,7 @@ main :: () {
     push_context {
         context.allocator = .{ arena_allocator, *arena };
         T.table_set(*D.ignored_asserts, Source_Code_Location.{ "external-literal.jai", 1, 1 }, true);
-        State.remember_ignored_assert(location);
+        Reporting.remember_ignored_assert(location);
     }
 
     assert(D.ignored_asserts.allocator.proc != arena_allocator);

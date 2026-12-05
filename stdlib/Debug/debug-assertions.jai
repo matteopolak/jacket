@@ -3,14 +3,7 @@
 // Sources: [@kolin63/the_way_to_jai, exercises/20/debugging2.jai:9], [@ivo-balbaert/the_way_to_jai, exercises/20/debugging2.jai:9], [@nafonso/netrix, src/modules/Debug_Helper.jai:4]
 attach_to_debugger :: () -> bool {
     if is_debugger_present() return true;
-    return os_attach_to_debugger();
-}
-
-// Asks the system to attach a debugger to this process. Returns false when it can't, which is
-// always on systems other than Windows.
-os_attach_to_debugger :: () -> bool {
-    #if OS == .WINDOWS return attach_native(USE_GRAPHICS) != 0;
-    else return false;
+    return request_debugger();
 }
 
 // An assert handler that prints the failure and then attaches a debugger. [init] installs it
@@ -28,13 +21,13 @@ break_assert :: (loc: Source_Code_Location, message: string) -> bool {
     // Sources: [@jblow-stream-cutting-down-trees, 2:40:00], [@jblow-stream-2021-07-24-soko-ban, 1:45:52], [@jblow-stream-2021-03-24-weissman-zero, 5:08:10]
     interactive_assert :: (loc: Source_Code_Location, message: string) -> bool {
         print_assert(loc, message);
-        if !State.interactive_reporting return true;
+        if !Reporting.interactive_reporting return true;
         if Tables.table_contains(*ignored_asserts, loc) return false;
 
-        response := os_show_assert_dialog(loc, message);
+        response := ask_assert_response(loc, message);
         if response == .Ignore {
             // Preserve filename identity independently of the caller's storage.
-            State.remember_ignored_assert(loc);
+            Reporting.remember_ignored_assert(loc);
 
             return false;
         }
@@ -45,17 +38,28 @@ break_assert :: (loc: Source_Code_Location, message: string) -> bool {
 
         return false;
     }
+}
 
+#scope_module
+
+// Asks the system to attach a debugger to this process. Returns false when it can't, which is
+// always on systems other than Windows.
+request_debugger :: () -> bool {
+    #if OS == .WINDOWS return attach_native(USE_GRAPHICS) != 0;
+    else return false;
+}
+
+#if USE_GRAPHICS {
     #if OS == .MACOS {
         // Shows no dialog and returns `.Abort`.
-        os_show_assert_dialog :: (loc: Source_Code_Location, message: string) -> Assert_Response {
+        ask_assert_response :: (loc: Source_Code_Location, message: string) -> Assert_Response {
             return .Abort;
         }
     }
 
     #if OS == .WINDOWS {
         // Shows a dialog with the failure and returns the button the user pressed.
-        os_show_assert_dialog :: (loc: Source_Code_Location, message: string) -> Assert_Response {
+        ask_assert_response :: (loc: Source_Code_Location, message: string) -> Assert_Response {
             text := tprint("%:%:%: assertion failed: %", loc.fully_pathed_filename, loc.line_number, loc.character_number, message);
             return cast(Assert_Response) dialog_native(text.data, text.count);
         }
@@ -66,7 +70,7 @@ break_assert :: (loc: Source_Code_Location, message: string) -> bool {
 
 #scope_file
 #import "Basic";
-State :: #import,file "state.jai";
+Reporting :: #import,file "../internal/debug-state/reporting.jai";
 Tables :: #import "Hash_Table";
 
 #if OS == .WINDOWS {

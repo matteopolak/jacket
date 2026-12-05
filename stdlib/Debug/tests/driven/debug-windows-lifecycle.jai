@@ -29,15 +29,16 @@ main :: () {
     context.logger = R.runtime_support_default_logger;
     context.assertion_failed = R.runtime_support_assertion_failed;
     D.init();
-    assert(context.logger == D.os_logger);
+    assert(context.logger != R.runtime_support_default_logger);
     assert(context.assertion_failed != R.runtime_support_assertion_failed);
     installed := context.assertion_failed;
+    installed_logger := context.logger;
 
     D.init();
-    assert(context.logger == D.os_logger && context.assertion_failed == installed);
+    assert(context.logger == installed_logger && context.assertion_failed == installed);
     D.enable_signal_handler(interactive = true);
     D.set_report_mode(false);
     D.disable_signal_handler();
-    D.os_logger("original Windows logger\n", null, Log_Info.{ common_flags = .ERROR });
+    context.logger("original Windows logger\n", null, Log_Info.{ common_flags = .ERROR });
     print("ok\n");
 }
