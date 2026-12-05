@@ -52,11 +52,12 @@ add_manifest_to_executable :: (exe_filename: string, options: Manifest_Options, 
 
 // Makes the program being compiled a Windows GUI program that doesn't open a console.
 //
-// Adds `/SUBSYSTEM:windows` and `/ENTRY:mainCRTStartup` to the linker arguments of the current workspace. Call it from a `#run` while building. Without a console, standard
+// Adds `/SUBSYSTEM:windows` and `/ENTRY:mainCRTStartup` to the linker arguments of workspace `w`, where
+// -1 means the current workspace. Call it from a `#run` while building. Without a console, standard
 // output goes nowhere unless the program attaches to one.
 // Sources: [@jblow-stream-2022-01-01-making-value-people, 0:04:26], [@davidcolson/photon, source/platform_windows.jai:120], [@ivo-balbaert/the_way_to_jai, examples/33/33.2C_simp_window.jai:10]
-disable_runtime_console :: () {
-    options := C.get_build_options(-1);
+disable_runtime_console :: (w: Workspace = -1) {
+    options := C.get_build_options(w);
     arguments := ([] string).{ options.additional_linker_arguments.count + 2, cast(*string) B.alloc((options.additional_linker_arguments.count + 2) * size_of(string)) };
 
     B.assert(arguments.data != null, "linker argument allocation failed");
@@ -68,7 +69,7 @@ disable_runtime_console :: () {
     arguments[arguments.count - 2] = "/SUBSYSTEM:windows";
     arguments[arguments.count - 1] = "/ENTRY:mainCRTStartup";
     options.additional_linker_arguments = arguments;
-    C.set_build_options(options, -1);
+    C.set_build_options(options, w);
 }
 
 #scope_file
