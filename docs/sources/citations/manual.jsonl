@@ -2,3 +2,6 @@
 {"declaration": "Autorun.get_plugin", "key": "irvingwash/mechjet", "locator": "build.jai:1", "tier": "code", "date": "2026-10-15"}
 {"declaration": "Check.get_plugin", "key": "irvingwash/mechjet", "locator": "build.jai:11", "tier": "code", "date": "2026-10-15"}
 {"declaration": "Check.get_plugin", "key": "okmatija/prizm", "locator": "first.jai:137", "tier": "code", "date": "2025-09-06"}
+{"declaration": "dxc_compiler.DXC_Compile", "key": "fda0/treasure", "locator": "src/baker/baker_main.jai:140", "tier": "code", "date": "2026-01-13"}
+{"declaration": "dxc_compiler.Dxc_Shader_Compiler_Args", "key": "fda0/treasure", "locator": "src/baker/baker_main.jai:116", "tier": "code", "date": "2026-01-13"}
+{"declaration": "dxc_compiler.Shader_Type", "key": "fda0/treasure", "locator": "src/baker/baker_main.jai:116", "tier": "code", "date": "2026-01-13"}
