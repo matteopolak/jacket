@@ -2,10 +2,10 @@
 
 // `Soa(T, N)`: `N` values of the struct `T`, stored as one array per member ("structure of arrays") instead of one array of structs.
 //
-// The layout helps when a loop touches one member of many elements. Elements are read as whole `T` values
-// with `soa[i]` (a copy) and written with `soa[i] = value`; an index outside `0..N-1` fails an assert. The
-// extent is fixed at compile time, the storage lives in the value itself (no allocation) and starts zeroed.
-// Constant, imported and overlapping members of `T` are not stored: reading gives them their default value.
+// The layout helps when a loop touches one member of many elements. Each stored member is an ordinary array
+// named like the member (`soa.x[i]`), and `for` walks whole `T` values. The extent is fixed at compile time,
+// the storage lives in the value itself (no allocation) and starts zeroed. Constant, imported and overlapping
+// members of `T` are not stored.
 //
 // ```jai
 // Particle :: struct {
@@ -14,31 +14,19 @@
 // }
 //
 // particles: Soa(Particle, 3);
-// particles[1] = .{ 2, 5 };
-// assert(particles[1].y == 5 && particles[0].x == 0);
+// particles.x[1] = 2;
+// particles.y[1] = 5;
+// assert(particles.y[1] == 5 && particles.x[0] == 0);
 //
-// particles.x[2] = 9; // a member is an ordinary array
-// assert(particles[2].x == 9);
+// total := 0.0;
+// for particles total += it.x + it.y;
+// assert(total == 7);
 // ```
 // Sources: [@farzher/clipman, src/modules/my_lru_cache.jai:2]
 Soa :: struct(T: Type, N: s64) #modify {
     return (cast(*Type_Info) T).type == .STRUCT && N >= 0, "Soa requires a struct and nonnegative extent";
 } {
     #insert #run make_fields(T);
-}
-
-// Returns a copy of element `i`. Fails an assert when `i` is out of range.
-operator [] :: (soa: $S/Soa, i: int) -> S.T {
-    assert(i >= 0 && i < S.N);
-    result: S.T;
-    #insert #run make_access(S.T, false);
-    return result;
-}
-
-// Stores `value` as element `index`. Fails an assert when `index` is out of range.
-operator []= :: (array: *$S/Soa, index: int, value: S.T) {
-    assert(index >= 0 && index < S.N);
-    #insert #run make_access(S.T, true);
 }
 
 // Lets a `Soa` be used in a `for` loop over its `N` elements; `it` is a copy of the element and `it_index` its index.
@@ -64,12 +52,12 @@ for_expansion :: (array: *$S/Soa, body: Code, flags: For_Flags) #expand {
     assert((flags & ~For_Flags.POINTER) == 0, "reverse Soa iteration is unsupported");
 
     for index: 0..S.N - 1 {
-        value := array.*[index];
+        value := load(array.*, index);
 
         `it_index := index;
 
         #if (flags & .POINTER) != 0 {
-            defer array.*[index] = value;
+            defer store(array, index, value);
             `it := *value;
             #insert body;
         } else {
@@ -81,11 +69,18 @@ for_expansion :: (array: *$S/Soa, body: Code, flags: For_Flags) #expand {
 
 #scope_file
 
-EXPECTED_ITEM_SUM :: 51;
+// Returns a copy of element `i`. Fails an assert when `i` is out of range.
+load :: (soa: $S/Soa, i: int) -> S.T {
+    assert(i >= 0 && i < S.N);
+    result: S.T;
+    #insert #run make_access(S.T, false);
+    return result;
+}
 
-Example_Item :: struct {
-    x: int;
-    y: int;
+// Stores `value` as element `index`. Fails an assert when `index` is out of range.
+store :: (array: *$S/Soa, index: int, value: S.T) {
+    assert(index >= 0 && index < S.N);
+    #insert #run make_access(S.T, true);
 }
 
 stored :: (member: Type_Info_Struct_Member) -> bool {

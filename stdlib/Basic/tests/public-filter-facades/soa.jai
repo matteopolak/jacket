@@ -10,13 +10,16 @@ Item :: struct {
 
 main :: () {
     values: Soa(Item, 2);
-    values[0] = Item.{ 3, 5 };
-    values[1] = Item.{ 7, 11 };
-    first := values[0];
-    second := values[1];
+    values.x[0] = 3;
+    values.y[0] = 5;
+    values.x[1] = 7;
+    values.y[1] = 11;
 
-    assert(first.x == 3 && first.y == 5 && second.x == 7 && second.y == 11);
-    assert(values.x[0] == 3 && values.y[1] == 11);
+    for value, index: values {
+        if index == 0 assert(value.x == 3 && value.y == 5);
+        else assert(value.x == 7 && value.y == 11);
+    }
+
     assert(type_info(S.Soa(Item, 2)) == type_info(Again.Soa(Item, 2)));
     print("ok\n");
 }

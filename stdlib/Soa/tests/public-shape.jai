@@ -1,7 +1,6 @@
 #import "Basic";
 #import "Soa";
 S :: #import "Soa";
-Again :: #import "Soa";
 
 Nested :: struct {
     value: s64;
@@ -24,17 +23,16 @@ main :: () {
     #assert !#exists(Packed.constant);
     #assert !#exists(S.make_fields);
     #assert !#exists(S.make_access);
-    reader: (S.Soa(Item, 3), int) -> Item = S.operator [];
-    repeated: (Again.Soa(Item, 3), int) -> Item = Again.operator [];
-
-    if reader != repeated exit(10);
     if type_info(S.Soa(Item, 3)).name != "Soa" exit(2);
-    for index: 0..2 values[index] = Item.{ index + 10, cast(float) index + 0.5, .{ index + 100 } };
 
     for index: 0..2 {
-        value := values[index];
-        if value.x != index + 10 || value.weight != cast(float) index + 0.5 || value.nested.value != index + 100 exit(3);
-        if values.x[index] != value.x || values.weight[index] != value.weight || values.nested[index].value != value.nested.value exit(4);
+        values.x[index] = index + 10;
+        values.weight[index] = cast(float) index + 0.5;
+        values.nested[index] = .{ index + 100 };
+    }
+
+    for index: 0..2 {
+        if values.x[index] != index + 10 || values.weight[index] != cast(float) index + 0.5 || values.nested[index].value != index + 100 exit(3);
     }
 
     visited: s64;

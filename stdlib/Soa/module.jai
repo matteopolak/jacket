@@ -6,7 +6,8 @@
 //     y: float;
 // }
 // points: Soa(Point, 4);
-// points[0] = .{ 1, 2 };
+// points.x[0] = 1;
+// points.y[0] = 2;
 // assert(points.y[0] == 2);
 // ```
 

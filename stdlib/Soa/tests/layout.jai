@@ -27,11 +27,14 @@ main :: () {
     #assert type_of(points.x) == [4] s32;
     #assert type_of(points.y) == [4] float64;
     #assert type_of(points.label) == [4] string;
-    for i: 0..3 points[i] = Point.{ cast(s32) i, cast(float64) i + 0.5, "point" };
 
-    item := points[2];
+    for i: 0..3 {
+        points.x[i] = cast(s32) i;
+        points.y[i] = cast(float64) i + 0.5;
+        points.label[i] = "point";
+    }
 
-    assert(item.x == 2 && item.y == 2.5 && item.label == "point");
+    assert(points.x[2] == 2 && points.y[2] == 2.5 && points.label[2] == "point");
     count: s64;
 
     for points {
@@ -48,20 +51,21 @@ main :: () {
         if it_index == 2 break;
     }
 
-    assert(points[0].x == 10 && points[0].y == 1.5);
-    assert(points[1].x == 11 && points[1].y == 1.5);
-    assert(points[2].x == 12 && points[2].y == 3.5);
-    assert(points[3].x == 3 && points[3].y == 3.5);
+    assert(points.x[0] == 10 && points.y[0] == 1.5);
+    assert(points.x[1] == 11 && points.y[1] == 1.5);
+    assert(points.x[2] == 12 && points.y[2] == 3.5);
+    assert(points.x[3] == 3 && points.y[3] == 3.5);
     change_first(*points);
-    assert(points[0].x == 88);
-    assert(points[1].x == 11 && points[2].x == 12 && points[3].x == 3);
+    assert(points.x[0] == 88);
+    assert(points.x[1] == 11 && points.x[2] == 12 && points.x[3] == 3);
     overlay: S.Soa(With_Overlay, 2);
 
     assert(type_info(type_of(overlay)).members.count == 2);
-    overlay[0] = With_Overlay.{ first = 31, tail = 17 };
-    read := overlay[0];
+    overlay.first[0] = 31;
+    overlay.tail[0] = 17;
 
-    assert(read.alias == 31 && read.tail == 17);
+    for overlay if it_index == 0 assert(it.alias == 31 && it.tail == 17);
+
     empty: S.Soa(Point, 0);
     for empty assert(false, "zero-extent Soa must not iterate");
 
