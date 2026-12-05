@@ -29,9 +29,10 @@ main :: () {
     T.add_work(*group, *state);
     T.start(*group);
     assert(T.wait_for(*state.entered, 5000) == .SUCCESS);
+    assert(!T.shutdown(*group, 0));
     assert(group.initted && group.worker_info.count == 1);
     T.signal(*state.gate);
-    assert(T.shutdown(*group));
+    assert(T.shutdown(*group, 5000));
     assert(state.result == 1);
     T.destroy(*state.entered);
     T.destroy(*state.gate);

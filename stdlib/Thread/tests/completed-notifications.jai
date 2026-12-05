@@ -31,6 +31,6 @@ main :: () {
     assert(completed.count == items.count);
     for *worker: group.worker_info assert(worker.completed.count == 0);
 
-    assert(T.shutdown(*group));
+    assert(T.shutdown(*group, 5000));
     print("ok\n");
 }

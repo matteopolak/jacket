@@ -141,10 +141,10 @@ get_completed_work :: (group: *Thread_Group) -> [] *void {
     return result;
 }
 
-// Stops the workers after they finish what is queued and frees the group. Waits as long as the workers take; returns
-// `false` if a worker could not be joined.
+// Stops the workers after they finish what is queued and frees the group. Returns `false` if they did not all stop within
+// `timeout_milliseconds` (-1 waits as long as it takes).
 // Sources: [@danieltan1517/chess-jai, search.jai:11], [@ivo-balbaert/the_way_to_jai, examples/31/31.3_thread_groups.jai:20], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:132]
-shutdown :: (group: *Thread_Group) -> bool {
+shutdown :: (group: *Thread_Group, timeout_milliseconds: s32 = -1) -> bool {
     if !group.initted return true;
     if !group.started start(group);
 
@@ -153,8 +153,24 @@ shutdown :: (group: *Thread_Group) -> bool {
 
     for *worker: group.worker_info signal(*worker.available.semaphore);
 
+    deadline: s64;
+
+    if timeout_milliseconds >= 0 {
+        now, ok := monotonic_milliseconds();
+        if !ok return false;
+        deadline = now + timeout_milliseconds;
+    }
+
     for *worker: group.worker_info {
-        if !thread_is_done(*worker.thread, -1) return false;
+        wait_time := timeout_milliseconds;
+        if wait_time >= 0 {
+            now, ok := monotonic_milliseconds();
+            if !ok return false;
+            remaining := max(cast(s64) 0, deadline - now);
+            wait_time = cast(s32) min(remaining, cast(s64) 0x7fffffff);
+        }
+
+        if !thread_is_done(*worker.thread, wait_time) return false;
     }
 
     push_allocator(group.allocator);

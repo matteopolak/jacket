@@ -32,8 +32,7 @@ main :: () {
         group: T.Thread_Group;
         group.logging = false;
         group.data = *shared;
-        T.init(*group, 3, worker, enable_work_stealing = stealing);
-        group.name = "work 雪";
+        T.init(*group, 3, worker, enable_work_stealing = stealing, group_name = "work 雪");
         assert(group.worker_info.count == 3);
         assert(cast(u64) group.worker_info.data % 64 == 0);
 
@@ -75,9 +74,9 @@ main :: () {
         assert(completed == work.count);
         for flag: seen assert(flag);
 
-        assert(T.shutdown(*group));
+        assert(T.shutdown(*group, 5000));
         assert(!group.initted && group.worker_info.count == 0 && group.worker_info_data_to_free == null);
-        assert(T.shutdown(*group));
+        assert(T.shutdown(*group, 0));
         T.destroy(*shared.ready);
     }
 

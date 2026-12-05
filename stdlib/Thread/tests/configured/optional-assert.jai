@@ -91,7 +91,7 @@ main :: () {
         T.destroy(*semaphore);
     }
 
-    stopped := T.shutdown(*group);
+    stopped := T.shutdown(*group, 5000);
 
     assert(stopped && value == 91 && !group.initted);
     print("ok\n");

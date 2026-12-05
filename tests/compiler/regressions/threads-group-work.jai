@@ -1,10 +1,10 @@
 // Thread_Group with many work items: every item runs exactly once on one of the group's threads,
 // with and without work stealing; a worker that returns .STOP leaves its later work unprocessed;
-// shutdown waits for a busy worker; a group can be set up again after shutdown.
+// shutdown with a timeout gives up on a busy worker; a group can be set up again after shutdown.
 //
 // In the browser and `jaic -interp -os wasm` a worker parked with no work is abandoned rather than
 // resumed (docs/compiler/interpreter-threads.md), so all work is added before the first wait for
-// results, and the shutdown of a blocked worker only runs where threads are concurrent.
+// results, and the timed shutdown of a blocked worker only runs where threads are concurrent.
 #import "Basic";
 #import "Thread";
 #import "Atomics";
@@ -176,7 +176,7 @@ main :: () {
         assert(!group.initted);
     }
 
-    // shutdown finishes once a busy worker is released.
+    // shutdown with a timeout gives up while a worker is still busy; a later shutdown finishes.
     #if OS != .WASM {
         blocker: Blocker;
 
@@ -191,6 +191,13 @@ main :: () {
         add_work(*group, *dummy);
         while atomic_read(*blocker.entered) == 0 sleep_milliseconds(1);
 
+        start_time := monotonic_ns();
+
+        assert(!shutdown(*group, 20), "shutdown with a busy worker and a 20 ms timeout");
+        waited := (monotonic_ns() - start_time) / 1000000;
+
+        assert(waited >= 15 && waited < 5000, "timed shutdown took % ms", waited);
+        assert(group.initted, "a timed-out shutdown leaves the group set up");
         signal(*blocker.release);
         assert(shutdown(*group), "shutdown once the worker is released");
         destroy(*blocker.release);
@@ -211,4 +218,10 @@ main :: () {
     }
 
     print("ok\n");
+}
+
+monotonic_ns :: () -> s64 {
+    value, ok := to_nanoseconds(current_time_monotonic());
+    assert(ok);
+    return value;
 }
