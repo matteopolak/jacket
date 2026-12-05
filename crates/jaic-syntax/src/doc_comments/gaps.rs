@@ -63,15 +63,16 @@ fn kind_of(decl: &crate::ast::Decl) -> Option<&'static str> {
 }
 
 /// Whether the file declares a public procedure with no body at the top level (`#foreign`,
-/// `#intrinsic`, `#compiler` and the like). Private ones are helpers and say nothing about
-/// the rest of the file.
+/// `#compiler` and the like). An `#intrinsic` procedure is the module's own API, not a mirror of
+/// a native one. Private ones are helpers and say nothing about the rest of the file.
 fn declares_bodiless_procs(file: &crate::ast::File) -> bool {
     ide_facts::top_level(file).iter().any(|item| {
         item.visibility == Visibility::Export
             && matches!(item.kind, TopLevelKind::Decl(decl)
             if decl.kind == DeclKind::Const
                 && matches!(decl.value.as_ref().map(|v| &v.kind),
-                    Some(crate::ast::ExprKind::Proc(lit)) if !lit.has_body()))
+                    Some(crate::ast::ExprKind::Proc(lit))
+                        if !lit.has_body() && !lit.header.flags.intrinsic()))
     })
 }
 
@@ -450,6 +451,35 @@ mod tests {
         assert_eq!(
             rows(&found),
             [
+                ("module", "", true, false),
+                ("procedure", "wrapper", false, false)
+            ]
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn files_of_intrinsic_procedures_are_listed() {
+        let dir = library(
+            "intrinsic",
+            &[
+                (
+                    "module.jai",
+                    "// Math.\n\n#load \"intrinsics.jai\";\nwrapper :: () {}\n",
+                ),
+                (
+                    "intrinsics.jai",
+                    "// Rounds up.\nceil :: (x: float64) -> float64 #intrinsic;\nPoint :: struct { x: int; }\n",
+                ),
+            ],
+        );
+        let found = gaps(&dir, Path::new("/nowhere"), &[]);
+
+        assert_eq!(
+            rows(&found),
+            [
+                ("procedure", "ceil", true, false),
+                ("struct", "Point", false, false),
                 ("module", "", true, false),
                 ("procedure", "wrapper", false, false)
             ]
