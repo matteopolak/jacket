@@ -25,19 +25,15 @@ Unicode_Result :: enum {
 // U+FFFD, the code point that stands in for a character that could not be decoded or encoded.
 // Sources: [@gorevojd/my-jai-core, string_utils.jai:119]
 UNI_REPLACEMENT_CHAR :: 0x0000fffd;
+
 #scope_module
-// The highest code point Unicode defines, U+10FFFF. Strict decoding and encoding reject anything above it.
-UNI_MAX_UTF16 :: 0x0010ffff;
+Limits :: #import "internal/codecs/utf8-limits";
 #scope_export
+
 // The top bits of the first byte of a sequence, by sequence length. A table for hand-written encoders;
 // the procedures here do not need it.
 // Sources: [@davidcolson/photon, source/main.jai:1743], [@52gearsent-svg/focus, src/utils/unicode.jai:24], [@buzzwordchief/focus, src/utils/unicode.jai:24]
 firstByteMark: [7] u8 : .[0, 0, 0xc0, 0xe0, 0xf0, 0xf8, 0xfc];
-#scope_module
-// The bits of the first byte of a sequence that hold the code point, indexed by the number of continuation
-// bytes that follow (0 to 5).
-utf8_inital_byte_mask :: u8.[0x7f, 0x1f, 0x0f, 0x07, 0x03, 0x01];
-#scope_export
 // How many continuation bytes follow a first byte, for each byte value. It is 0 for ASCII and for continuation
 // bytes themselves, 1 to 3 for the lead bytes of valid sequences and 4 or 5 for the bytes of the old
 // five and six byte forms (`0xF8` and up).
@@ -61,7 +57,7 @@ trailingBytesForUTF8 :: #run trailing_table();
 // modes. They take the longest start of a well-formed character (at least one byte), so decoding resumes at
 // the first byte that broke it. This is the Unicode Standard's "maximal subpart" practice, which Rust's
 // `String::from_utf8_lossy`, Python and web browsers follow. Overlong forms, surrogates (`0xD800` to `0xDFFF`)
-// and values above `UNI_MAX_UTF16` fail at their second byte: `"\xe0\x80\x80"` is three replacements, not one.
+// and values above U+10FFFF fail at their second byte: `"\xe0\x80\x80"` is three replacements, not one.
 // `strict` is kept for callers that pass it; both modes decode the same way.
 //
 // ```jai
@@ -101,7 +97,7 @@ character_utf8_to_utf32 :: (s: *u8, source_length: s64, $strict := false) -> u32
     else if lead == 0xf0 low = 0x90;
     else if lead == 0xf4 high = 0x8f;
 
-    value := cast(u32) (lead & utf8_inital_byte_mask[length - 1]);
+    value := cast(u32) (lead & Limits.LEAD_BYTE_PAYLOAD_MASKS[length - 1]);
 
     for i: 1..length - 1 {
         if i == source_length return UNI_REPLACEMENT_CHAR, source_length, .SOURCE_EXHAUSTED;
@@ -158,7 +154,7 @@ unicode_next_character :: (s: *u8) -> *u8 {
 // number of bytes used (1 to 4). The buffer must have room for them, or an assert fails; four bytes always do.
 //
 // A value that is not a Unicode scalar value, which is a surrogate (U+D800 to U+DFFF) or anything above
-// `UNI_MAX_UTF16`, is written as `UNI_REPLACEMENT_CHAR` (three bytes), so the output is always valid UTF-8.
+// U+10FFFF, is written as `UNI_REPLACEMENT_CHAR` (three bytes), so the output is always valid UTF-8.
 //
 // ```jai
 // buffer: [4] u8;
@@ -178,7 +174,7 @@ character_utf32_to_utf8 :: (ch: u32, preallocated_string: *string) {
         return;
     }
 
-    if value > UNI_MAX_UTF16 || (value >= 0xd800 && value <= 0xdfff) value = UNI_REPLACEMENT_CHAR;
+    if value > Limits.MAX_CODE_POINT || (value >= 0xd800 && value <= 0xdfff) value = UNI_REPLACEMENT_CHAR;
 
     if value < 0x800 {
         assert(preallocated_string.count >= 2);

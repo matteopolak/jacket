@@ -1,5 +1,6 @@
 #import "Basic";
 U :: #import "Unicode";
+Limits :: #import "internal/codecs/utf8-limits";
 A :: #import "Adpcm";
 B :: #import "Bit_Array";
 #import "Bit_Array";
@@ -7,8 +8,8 @@ B :: #import "Bit_Array";
 #assert is_constant(A.step_table);
 
 main :: () {
-    #assert type_of(U.utf8_inital_byte_mask) == [6] u8;
-    assert(U.utf8_inital_byte_mask.count == 6 && U.utf8_inital_byte_mask[0] == 0x7f && U.utf8_inital_byte_mask[5] == 1);
+    #assert type_of(Limits.LEAD_BYTE_PAYLOAD_MASKS) == [6] u8;
+    assert(Limits.LEAD_BYTE_PAYLOAD_MASKS.count == 6 && Limits.LEAD_BYTE_PAYLOAD_MASKS[0] == 0x7f && Limits.LEAD_BYTE_PAYLOAD_MASKS[5] == 1);
     #assert !#exists(A.nChannels);
     #assert !#exists(A.nBlockAlign);
     #assert !#exists(A.wSamplesPerBlock);
