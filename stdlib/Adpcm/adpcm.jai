@@ -12,13 +12,11 @@ Adpcm_Info :: struct {
     wSamplesPerBlock: s32;
 }
 
-#scope_module
 // The decoder state of one channel: the last output sample and the index into [step_table].
 ADPCM_State :: struct {
     sample: s32;
     index: s8;
 }
-#scope_export
 
 // Decodes one 4-bit code with `state`, updates `state`, and returns the new sample.
 //
@@ -41,27 +39,6 @@ IMA_ADPCM_nibble :: inline (state: *ADPCM_State, nybble: u8) -> s32 {
 
     return state.sample;
 }
-
-#scope_module
-// Decodes the eight codes of `encoded` (low nibble of each byte first) for one channel of an interleaved
-// 16-bit output.
-//
-// Writes eight little-endian samples into `dest` starting at byte `dest_start_index + channel * 2`, each `2
-// * numchannels` bytes after the last. Updates `state`.
-Fill_IMA_ADPCM_block :: (dest: [] u8, dest_start_index: s32, encoded: [4] u8, channel: s32, numchannels: s32, state: *ADPCM_State) #no_alias {
-    offset := dest_start_index + channel * 2;
-
-    for byte: encoded {
-        sample := IMA_ADPCM_nibble(state, byte & 15);
-
-        store_sample(dest, offset, sample);
-        offset += 2 * numchannels;
-        sample = IMA_ADPCM_nibble(state, byte >> 4);
-        store_sample(dest, offset, sample);
-        offset += 2 * numchannels;
-    }
-}
-#scope_export
 
 // Decodes whole IMA ADPCM blocks from `input_block` into interleaved 16-bit little-endian PCM in
 // `dest_buffer`, and returns the number of bytes written.
@@ -101,9 +78,17 @@ IMA_ADPCM_decode :: (info: Adpcm_Info, input_block: [] u8, dest_buffer: [] u8) -
         while frame + 7 < info.wSamplesPerBlock && cursor + channels * 4 <= source + info.nBlockAlign {
             for c: 0..channels - 1 {
                 encoded: [4] u8;
+
                 memcpy(encoded.data, input_block.data + cursor, 4);
                 cursor += 4;
-                Fill_IMA_ADPCM_block(dest_buffer, written + frame * channels * 2, encoded, cast(s32) c, channels, *states[c]);
+                offset := written + frame * channels * 2 + cast(s32) c * 2;
+
+                for byte: encoded {
+                    store_sample(dest_buffer, offset, IMA_ADPCM_nibble(*states[c], byte & 15));
+                    offset += 2 * channels;
+                    store_sample(dest_buffer, offset, IMA_ADPCM_nibble(*states[c], byte >> 4));
+                    offset += 2 * channels;
+                }
             }
 
             frame += 8;
