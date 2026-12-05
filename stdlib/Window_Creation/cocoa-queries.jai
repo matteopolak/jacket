@@ -3,18 +3,24 @@
 // - width: in window units.
 // - height: in window units.
 // - window_name: the title.
-//
-// The window is placed centred on the screen.
+// - window_x: where the top left corner goes, in screen units (or inside `parent`). Leave it at -1 on
+//   macOS to centre the window and on Windows for the top left of the usable screen; Linux has no such
+//   default and starts at 0.
+// - window_y: the same for the vertical position.
+// - parent: a window to put this one in. Null makes a top-level window.
+// - background_color_rgb: red, green and blue from 0 to 1, shown before the first frame is drawn.
+// - wanted_msaa: samples per pixel for smoothing edges. The default is the module parameter
+//   `DEFAULT_MSAA`.
 //
 // ```jai,no_run
 // window := create_window(800, 600, "My game");
 // assert(window != WT.INVALID_WINDOW);
 // ```
 // Sources: [@tsoding-daily-2025-02-16-making-ui-jai, 0:03:14], [@konnortimmons1297/code_searcher, code_search.jai:539], [@irvingwash/pcompa, main.jai:299]
-create_window :: (width: int, height: int, window_name: string) -> *ObjC.NSWindow {
+create_window :: (width: int, height: int, window_name: string, window_x := -1, window_y := -1, parent: Window_Type = null, background_color_rgb := DEFAULT_WINDOW_CREATION_COLOR, wanted_msaa := DEFAULT_MSAA) -> *ObjC.NSWindow {
     init_mac_app();
-    window := cast(*ObjC.NSWindow) Cocoa.create_content_window(cast(s32) width, cast(s32) height, window_name, -1, -1);
-    if window ObjC.NSWindow.center(window);
+    window := cast(*ObjC.NSWindow) Cocoa.create_content_window(cast(s32) width, cast(s32) height, window_name, cast(s32) window_x, cast(s32) window_y);
+    if window && window_x == -1 && window_y == -1 ObjC.NSWindow.center(window);
     return window;
 }
 
@@ -72,15 +78,17 @@ get_mouse_pointer_position :: (window: *ObjC.NSWindow, right_handed: bool) -> x:
     return cast(int) point.x, cast(int) point.y, true;
 }
 
-// Where the mouse is on the screen, counting `y` down from the top: `x, y, success`.
+// Where the mouse is, in window coordinates: `x, y, success`.
+//
+// - right_handed: counts `y` up from the bottom of the window instead of down from the top.
 //
 // ```jai,no_run
 // x, y, ok := get_mouse_pointer_position();
 // ```
 // Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107]
-get_mouse_pointer_position :: inline () -> x: int, y: int, success: bool {
+get_mouse_pointer_position :: inline (right_handed := false) -> x: int, y: int, success: bool {
     point := Cocoa.mouse_location();
-    point.y = Cocoa.screen_top() - point.y;
+    if !right_handed point.y = Cocoa.screen_top() - point.y;
     return cast(int) point.x, cast(int) point.y, true;
 }
 

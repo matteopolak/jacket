@@ -3,15 +3,21 @@
 // - width: in window units.
 // - height: in window units.
 // - window_name: the title.
-//
-// The window is placed at the top left of the usable screen.
+// - window_x: where the top left corner goes, in screen units (or inside `parent`). Leave it at -1 on
+//   macOS to centre the window and on Windows for the top left of the usable screen; Linux has no such
+//   default and starts at 0.
+// - window_y: the same for the vertical position.
+// - parent: a window to put this one in. Null makes a top-level window.
+// - background_color_rgb: red, green and blue from 0 to 1, shown before the first frame is drawn.
+// - wanted_msaa: samples per pixel for smoothing edges. The default is the module parameter
+//   `DEFAULT_MSAA`.
 //
 // ```jai,no_run
 // window := create_window(800, 600, "My game");
 // assert(window != WT.INVALID_WINDOW);
 // ```
 // Sources: [@tsoding-daily-2025-02-16-making-ui-jai, 0:03:14], [@konnortimmons1297/code_searcher, code_search.jai:539], [@irvingwash/pcompa, main.jai:299]
-create_window :: (width: int, height: int, window_name: string) -> Windows.HWND {
+create_window :: (width: int, height: int, window_name: string, window_x := -1, window_y := -1, parent: Window_Type = null, background_color_rgb := DEFAULT_WINDOW_CREATION_COLOR, wanted_msaa := DEFAULT_MSAA) -> Windows.HWND {
     if width <= 0 || height <= 0 return null;
 
     // Must precede the first HWND. An embedding process may already own its DPI policy;
@@ -28,7 +34,7 @@ create_window :: (width: int, height: int, window_name: string) -> Windows.HWND 
         color: u32;
 
         for channel: 0..2 {
-            component := cast(u32) (DEFAULT_WINDOW_CREATION_COLOR[channel] * 255);
+            component := cast(u32) (background_color_rgb[channel] * 255);
             Basic.assert(component <= 255, "window background channels must lie in [0, 1]");
             color |= component << (channel * 8);
         }
@@ -61,21 +67,26 @@ create_window :: (width: int, height: int, window_name: string) -> Windows.HWND 
     }
 
     style := Styles.NORMAL_STYLE;
+    if parent style = SECONDARY_WINDOW_STYLE;
 
     rect: Windows.RECT;
     rect.right = cast(s32) width;
     rect.bottom = cast(s32) height;
     if Windows.AdjustWindowRectEx(*rect, style, 0, 0) == 0 return null;
 
-    work: Windows.RECT;
-    if Windows.SystemParametersInfoW(Windows.SPI_GETWORKAREA, 0, *work, 0) == 0 return null;
+    if window_x == -1 || window_y == -1 {
+        work: Windows.RECT;
+        if Windows.SystemParametersInfoW(Windows.SPI_GETWORKAREA, 0, *work, 0) == 0 return null;
+        if window_x == -1 window_x = work.left;
+        if window_y == -1 window_y = work.top;
+    }
 
     title := Text.to_utf16(window_name);
 
     defer Basic.free(title);
     if !title return null;
 
-    window := Windows.CreateWindowExW(0, window_class_name.data, title, style, work.left, work.top, rect.right - rect.left, rect.bottom - rect.top, null, null, instance, null);
+    window := Windows.CreateWindowExW(0, window_class_name.data, title, style, cast(s32) window_x, cast(s32) window_y, rect.right - rect.left, rect.bottom - rect.top, parent, null, instance, null);
     if !window return null;
 
     Windows.ShowWindow(window, Windows.SW_SHOW);

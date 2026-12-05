@@ -58,15 +58,18 @@ get_mouse_pointer_position :: (hwnd: Windows.HWND, right_handed: bool) -> (x: in
     return pointer.x, pointer.y, true;
 }
 
-// Where the mouse is on the screen, counting `y` down from the top: `x, y, success`.
+// Where the mouse is, in window coordinates: `x, y, success`.
+//
+// - right_handed: counts `y` up from the bottom of the window instead of down from the top.
 //
 // ```jai,no_run
 // x, y, ok := get_mouse_pointer_position();
 // ```
 // Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107]
-get_mouse_pointer_position :: inline () -> x: int, y: int, success: bool {
+get_mouse_pointer_position :: inline (right_handed := false) -> x: int, y: int, success: bool {
     pointer: Windows.POINT;
     if Windows.GetCursorPos(*pointer) == 0 return 0, 0, false;
+    if right_handed pointer.y = desktop_bottom() - 1 - pointer.y;
     return pointer.x, pointer.y, true;
 }
 

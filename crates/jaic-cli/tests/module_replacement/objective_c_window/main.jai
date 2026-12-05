@@ -8,7 +8,7 @@ Native :: #import "Objective_C";
 
 main :: () {
     rect: Native.NSRect;
-    window := create_window(640, 480, "replacement");
+    window := create_window(640, 480, "replacement", 0, 0);
 
     update_window_events();
     glFlush();
