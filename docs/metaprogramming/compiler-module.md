@@ -57,7 +57,7 @@
 ### Files, imports and typechecked declarations
 
 - `export_file_events` emits an IMPORT record per module before its first file {#records.1}, and a FILE record per file {#records.2}.
-- Module types: Preload is `PRELOAD`, Runtime_Support is `RUNTIME_SUPPORT`, the main module is `MAIN_PROGRAM`, and the rest are `UNINITIALIZED` {#records.3}.
+- Module types: Preload is `PRELOAD`, Runtime_Support is `RUNTIME_SUPPORT`, the main module is `MAIN_PROGRAM`, and the rest are `USER` {#records.3}.
 - `export_typechecked` resolves and exports every new top-level declaration of a user module with its type {#records.4}. User means not Preload or Runtime_Support, and not under the system module directory. Headers, bodies and struct literals go into `procedure_headers`, `procedure_bodies` and `structs`, and every node into `subexpressions`. Declarations that fail to resolve are skipped.
 - Declarations of file-level names carry `IS_GLOBAL`, and `SCOPE_FILE` below a `#scope_file` {#records.32}.
 - A top-level enum's `Code_Enum.external_type` is its `Type_Info_Enum` {#records.26}.
