@@ -746,11 +746,9 @@ make_frustum_matrix :: (l: float, r: float, b: float, t: float, n: float, f: flo
 // - aspect_ratio_horizontal_over_vertical: width divided by height.
 // - z_near: distance to the near plane.
 // - z_far: distance to the far plane.
-// - x_offset: shifts the view centre horizontally.
-// - y_offset: shifts the view centre vertically.
-// - depth_range_01: true maps depth to `0..1`, false to `-1..1`.
+// Clip depth runs from `-1` to `1`.
 
-// A symmetric perspective projection from a vertical field of view in radians, the aspect ratio (width over height), and the near and far distances. Right-handed, camera looks along -z, clip depth -1..1 (0..1 with `depth_range_01 = true`). `x_offset` and `y_offset` shear the frustum for jittering or off-center views. The field of view must be in (0, pi) and `z_near` and `z_far` positive and different.
+// A symmetric perspective projection from a vertical field of view in radians, the aspect ratio (width over height), and the near and far distances. Right-handed, camera looks along -z, clip depth -1..1. The field of view must be in (0, pi) and `z_near` and `z_far` positive and different.
 //
 // ```jai
 // m := make_projection_matrix(PI / 2, 1.0, 1, 100);
@@ -760,14 +758,11 @@ make_frustum_matrix :: (l: float, r: float, b: float, t: float, n: float, f: flo
 // assert(abs(p.x / p.w - 1) < 0.0001 && abs(p.y / p.w - 1) < 0.0001);
 // ```
 // Sources: [@jblow-stream-2025-03-28-late-night-overhead-map-club, 0:04:04], [@4iwen/voxerra, engine/renderer/camera.jai:46], [@carterhall/ender, main.jai:261]
-make_projection_matrix :: (fov_vertical: float, aspect_ratio_horizontal_over_vertical: float, z_near: float, z_far: float, x_offset := 0.0, y_offset := 0.0, depth_range_01 := false) -> Matrix4 {
+make_projection_matrix :: (fov_vertical: float, aspect_ratio_horizontal_over_vertical: float, z_near: float, z_far: float) -> Matrix4 {
     t := z_near * tan(fov_vertical / 2);
     r := t * aspect_ratio_horizontal_over_vertical;
-    m := make_frustum_matrix(-r, r, -t, t, z_near, z_far, depth_range_01);
-    m._13 += x_offset;
-    m._23 += y_offset;
 
-    return m;
+    return make_frustum_matrix(-r, r, -t, t, z_near, z_far);
 }
 
 // The linear interpolation `a + (b - a) * t`: `a` at `t = 0`, `b` at `t = 1`. `t` is not clamped, so values outside [0, 1] extrapolate. Works on `float`, `float64`, vectors, `Matrix3` (element by element) and quaternions (a plain component interpolation that is not normalized; see `nlerp` and `slerp`).
@@ -801,12 +796,11 @@ adjoint_transpose :: (m: Matrix3) -> Matrix3 {
 
 // The inverse, or false and the input back when there is none.
 //
-// - a: the matrix.
-// - epsilon: a determinant closer to 0 than this counts as having no inverse.
+// - a: the matrix. A determinant closer to 0 than 0.001 counts as having no inverse.
 
 // The inverse of a matrix, returned as `(success, result)`.
 //
-// - `Matrix3`: from the determinant. Fails when the determinant is within `epsilon` (default 0.001) of zero, which is an absolute limit, so a valid matrix with small entries can be reported as not invertible; lower `epsilon` for those. On failure `result` is the input.
+// - `Matrix3`: from the determinant. Fails when the determinant is within 0.001 of zero, which is an absolute limit, so a valid matrix with small entries can be reported as not invertible. On failure `result` is the input.
 // - `Matrix4`: by Gaussian elimination with row pivoting. Fails only when a pivot is exactly zero. On failure `result` is the identity.
 //
 // ```jai
@@ -817,7 +811,8 @@ adjoint_transpose :: (m: Matrix3) -> Matrix3 {
 // assert(!ok4 && inv4 == Matrix4_Identity);
 // ```
 // Sources: [@grouflon/yae-jai, camera.jai:58], [@superjustin5000/tools_jai, fbx.jai:968], [@carterhall/ender, main.jai:245]
-inverse :: (a: Matrix3, epsilon := 0.001) -> (success: bool, result: Matrix3) {
+inverse :: (a: Matrix3) -> (success: bool, result: Matrix3) {
+    epsilon :: 0.001;
     co := adjoint_transpose(a);
     d := dot(a.v[0], co.v[0]);
 
@@ -835,7 +830,7 @@ inverse :: (a: Matrix3, epsilon := 0.001) -> (success: bool, result: Matrix3) {
 
 // The inverse of a matrix, returned as `(success, result)`.
 //
-// - `Matrix3`: from the determinant. Fails when the determinant is within `epsilon` (default 0.001) of zero, which is an absolute limit, so a valid matrix with small entries can be reported as not invertible; lower `epsilon` for those. On failure `result` is the input.
+// - `Matrix3`: from the determinant. Fails when the determinant is within 0.001 of zero, which is an absolute limit, so a valid matrix with small entries can be reported as not invertible. On failure `result` is the input.
 // - `Matrix4`: by Gaussian elimination with row pivoting. Fails only when a pivot is exactly zero. On failure `result` is the identity.
 //
 // ```jai
