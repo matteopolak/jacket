@@ -8,44 +8,44 @@
 // assert(options.array_bounds_check == .ON);
 // ```
 // Sources: [@corruptmemory/jai-wayland, first.jai:257], [@orangelightning219/jai-format, first.jai:61], [@rubenbala/uppies, build.jai:102]
-set_optimization :: (using build_options: *C.Build_Options, type: C.Optimization_Type, preserve_debug_info := true) {
+set_optimization :: (build_options: *C.Build_Options, type: C.Optimization_Type, preserve_debug_info := true) {
     debug := type == .DEBUG || type == .VERY_DEBUG;
     if debug {
-        array_bounds_check = .ON;
-        cast_bounds_check = .FATAL;
-        null_pointer_check = .ON;
-        llvm_options.bitcode_optimization_setting = .O0;
-        llvm_options.machine_code_optimization_setting = .NONE;
+        build_options.array_bounds_check = .ON;
+        build_options.cast_bounds_check = .FATAL;
+        build_options.null_pointer_check = .ON;
+        build_options.llvm_options.bitcode_optimization_setting = .O0;
+        build_options.llvm_options.machine_code_optimization_setting = .NONE;
     } else {
-        array_bounds_check = .OFF;
-        cast_bounds_check = .OFF;
-        null_pointer_check = .OFF;
+        build_options.array_bounds_check = .OFF;
+        build_options.cast_bounds_check = .OFF;
+        build_options.null_pointer_check = .OFF;
 
         if type == .OPTIMIZED {
-            llvm_options.bitcode_optimization_setting = .O2;
-            llvm_options.machine_code_optimization_setting = .DEFAULT;
+            build_options.llvm_options.bitcode_optimization_setting = .O2;
+            build_options.llvm_options.machine_code_optimization_setting = .DEFAULT;
         } else if type == .VERY_OPTIMIZED {
-            llvm_options.bitcode_optimization_setting = .O3;
-            llvm_options.machine_code_optimization_setting = .AGGRESSIVE;
+            build_options.llvm_options.bitcode_optimization_setting = .O3;
+            build_options.llvm_options.machine_code_optimization_setting = .AGGRESSIVE;
         } else if type == .OPTIMIZED_SMALL {
-            llvm_options.bitcode_optimization_setting = .OS;
-            llvm_options.machine_code_optimization_setting = .DEFAULT;
+            build_options.llvm_options.bitcode_optimization_setting = .OS;
+            build_options.llvm_options.machine_code_optimization_setting = .DEFAULT;
         } else {
-            llvm_options.bitcode_optimization_setting = .OZ;
-            llvm_options.machine_code_optimization_setting = .AGGRESSIVE;
+            build_options.llvm_options.bitcode_optimization_setting = .OZ;
+            build_options.llvm_options.machine_code_optimization_setting = .AGGRESSIVE;
         }
     }
 
-    llvm_options.disable_inlining = debug;
-    llvm_options.enable_tail_calls = !debug;
-    llvm_options.enable_loop_unrolling = !debug;
-    llvm_options.enable_slp_vectorization = type == .VERY_OPTIMIZED;
-    llvm_options.enable_loop_vectorization = type == .VERY_OPTIMIZED;
-    llvm_options.enable_split_modules = debug;
-    x64_options.enable_unix_runtime_frame_information = debug;
-    enable_frame_pointers = os_target == .MACOS || debug || preserve_debug_info;
-    llvm_options.preserve_debug_info = preserve_debug_info;
-    if !preserve_debug_info emit_debug_info = .NONE;
+    build_options.llvm_options.disable_inlining = debug;
+    build_options.llvm_options.enable_tail_calls = !debug;
+    build_options.llvm_options.enable_loop_unrolling = !debug;
+    build_options.llvm_options.enable_slp_vectorization = type == .VERY_OPTIMIZED;
+    build_options.llvm_options.enable_loop_vectorization = type == .VERY_OPTIMIZED;
+    build_options.llvm_options.enable_split_modules = debug;
+    build_options.x64_options.enable_unix_runtime_frame_information = debug;
+    build_options.enable_frame_pointers = build_options.os_target == .MACOS || debug || preserve_debug_info;
+    build_options.llvm_options.preserve_debug_info = preserve_debug_info;
+    if !preserve_debug_info build_options.emit_debug_info = .NONE;
 }
 
 // Copies the options that a workspace passes on to the workspaces it creates (`Build_Options.Commonly_Propagated`) from `a` to `b`.
