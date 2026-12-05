@@ -198,6 +198,8 @@ fn tokens(
     // with, from the keyword before it.
     let mut bodies: Vec<Option<&'static str>> = Vec::new();
     let mut body: Option<&'static str> = None;
+    // The next brace opens an `#if` or `else` block, which declares what the brace around it does.
+    let mut conditional = false;
     let mut parens = 0usize;
     let mut out = String::with_capacity(code.len() * 2);
     let mut i = 0;
@@ -236,8 +238,13 @@ fn tokens(
                 match &code[start..end] {
                     "struct" | "union" => body = Some("p"),
                     "enum" | "enum_flags" => body = Some("e"),
+                    "else" => conditional = true,
                     _ => {}
                 }
+            } else if kind == Kind::Directive {
+                let text = &code[start..end];
+
+                conditional |= text.starts_with("#if") || text.starts_with("#else");
             }
 
             span(&mut out, class, &code[start..end]);
@@ -311,17 +318,23 @@ fn tokens(
             i = j;
         } else {
             match chars[i].1 {
-                // A brace with no keyword before it (`#if`'s, in a struct) declares what the
-                // brace around it does.
+                // The brace of an `#if` or `else` in a struct declares what the brace around it
+                // does; any other brace with no keyword before it (a procedure's body) declares
+                // no fields.
                 '{' => {
-                    let inner = body.take().or_else(|| bodies.last().copied().flatten());
+                    let outer = bodies.last().copied().flatten();
+                    let inner = body.take().or(outer.filter(|_| conditional));
 
+                    conditional = false;
                     bodies.push(inner);
                 }
                 '}' => {
                     bodies.pop();
                 }
-                ';' => body = None,
+                ';' => {
+                    body = None;
+                    conditional = false;
+                }
                 '(' => parens += 1,
                 ')' => parens = parens.saturating_sub(1),
                 _ => {}
@@ -461,6 +474,19 @@ mod tests {
             html.contains("<a href=\"/Status/\" class=\"t\">Status</a>;"),
             "{html}"
         );
+    }
+
+    #[test]
+    fn a_procedure_body_in_a_struct_declares_no_fields() {
+        let html = declaration(
+            "S :: struct {\n    a: int;\n    go :: (n: int) {\n        k: int = 1;\n    }\n    #if A {\n        b: int;\n    } else {\n        c: int;\n    }\n}",
+            &|_| None,
+        );
+
+        assert!(html.contains("<span class=\"p\">a</span>: "), "{html}");
+        assert!(!html.contains("<span class=\"p\">k</span>"), "{html}");
+        assert!(html.contains("<span class=\"p\">b</span>: "), "{html}");
+        assert!(html.contains("<span class=\"p\">c</span>: "), "{html}");
     }
 
     #[test]

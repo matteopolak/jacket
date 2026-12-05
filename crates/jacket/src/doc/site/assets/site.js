@@ -1198,6 +1198,8 @@
     /** @type {string[]} */
     var bodies = [];
     var body = '';
+    // The next brace opens an `#if` or `else` block, which declares what the brace around it does.
+    var conditional = false;
     var parens = 0;
     /** The class of a name the body around it declares. @param {number} at @param {string} m */
     var member = function (at, m) {
@@ -1212,11 +1214,15 @@
       var first = m.charAt(0);
       if (m === 'struct' || m === 'union') body = 'p';
       else if (m === 'enum' || m === 'enum_flags') body = 'e';
-      else if (m === '{') bodies.push(body || (bodies.length ? bodies[bodies.length - 1] : ''));
-      else if (m === '}') bodies.pop();
+      else if (m === 'else' || /^#(if|else)/.test(m)) conditional = true;
+      else if (m === '{') {
+        bodies.push(body || (conditional && bodies.length ? bodies[bodies.length - 1] : ''));
+        conditional = false;
+      } else if (m === '}') bodies.pop();
       else if (m === '(') parens++;
       else if (m === ')') parens = Math.max(0, parens - 1);
       if (m === '{' || m === ';') body = '';
+      if (m === ';') conditional = false;
       var cls =
         first === '/' && m.charAt(1) === '/'
           ? 'c'
