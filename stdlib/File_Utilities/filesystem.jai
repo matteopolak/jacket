@@ -38,35 +38,6 @@ is_directory :: (path: string) -> bool, success: bool {
     return Posix_Api.S_ISDIR(stat.st_mode), true;
 }
 
-// Fills in `modification_time` and `size` of `info` from `info.full_name` when the time is still `APOLLO_TIME_INVALID`.
-// Returns whether the details are known: `false`, with `had_error` set, when they cannot be read. A record that already has
-// a time is left alone and the answer is `!had_error`. `visit_files` fills these in itself on this target.
-//
-// ```jai
-// #import "Extensions/Environment";
-// #import "File";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
-// path := tprint("%/jai-doc-add-modtime.txt", base);
-// defer file_delete(path);
-// assert(write_entire_file(path, "four"));
-// info := File_Visit_Info.{ full_name = path, modification_time = APOLLO_TIME_INVALID };
-// assert(add_modtime_and_size_if_missing(*info));
-// assert(info.size == 4);
-// ```
-add_modtime_and_size_if_missing :: (info: *File_Visit_Info) -> bool {
-    if info.modification_time.low != APOLLO_TIME_INVALID.low || info.modification_time.high != APOLLO_TIME_INVALID.high return !info.had_error;
-
-    time, size, ok := file_modtime_and_size(info.full_name);
-
-    info.modification_time = time;
-    info.size = size;
-    info.had_error = !ok;
-
-    return ok;
-}
-
 // Calls `proc` with `user_data` for each entry of the directory `dir_name`, and returns `true` if every entry could be examined.
 // With `recursive` the walk goes into sub-directories too.
 //

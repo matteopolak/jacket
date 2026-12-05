@@ -259,20 +259,6 @@ write_entire_file :: (name: string, builder: *String_Builder, do_reset := true) 
     return file_write(*file, builder, do_reset) && file_flush(file);
 }
 
-// Wraps text you already own as a `Map_File_Info`, so it can go through code that expects one.
-//
-// On Windows `map_entire_file_end` leaves such a wrapper's text alone; elsewhere it frees `data`, so the text must then
-// have been allocated with `context.allocator`.
-//
-// ```jai
-// info := string_to_map_file_info(copy_string("abc"));
-// assert(info.data == "abc");
-// map_entire_file_end(*info);
-// ```
-string_to_map_file_info :: (data: string) -> Map_File_Info {
-    return .{ data = data };
-}
-
 // Gives a file's whole content as `Map_File_Info.data`; returns `ok` as `false` and empty data when the file cannot be read.
 //
 // The content is read-only and must be released with `map_entire_file_end`. On Windows it is mapped, so a large file costs
@@ -308,9 +294,8 @@ map_entire_file_start :: (name: string, log_errors := false) -> Map_File_Info, b
 // text elsewhere. Do not use the old `data` afterwards. A failure to unmap is logged and `data` keeps its value.
 //
 // ```jai
-// info := string_to_map_file_info(copy_string("abc"));
-// map_entire_file_end(*info);
-// assert(info.data.count == 0);
+// info, ok := map_entire_file_start("notes.txt");
+// if ok map_entire_file_end(*info);
 // ```
 map_entire_file_end :: (file_info: *Map_File_Info) {
     #if USE_MAP_FILE {

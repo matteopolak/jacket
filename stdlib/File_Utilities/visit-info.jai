@@ -1,4 +1,4 @@
-// What `visit_files` reports about one directory entry, and what `add_modtime_and_size_if_missing` fills in.
+// What `visit_files` reports about one directory entry,
 //
 // - `short_name` is the entry's name and `full_name` the directory given to `visit_files` joined with it (with `/`). Both are
 //   valid only during the callback; copy them to keep them.

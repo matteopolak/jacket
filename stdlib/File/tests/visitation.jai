@@ -41,11 +41,6 @@ main :: () {
     assert(U.visit_files("foundation-visit", true, *state, visitor, visit_files = false, visit_directories = true));
     assert(state.files == 0 && state.directories == 1);
     assert(!U.visit_files("foundation-visit/missing", false, *state, visitor));
-    info: U.File_Visit_Info;
-    info.full_name = "foundation-visit/top";
-    info.modification_time = APOLLO_TIME_INVALID;
-    assert(U.add_modtime_and_size_if_missing(*info));
-    assert(info.size == 3 && !info.had_error);
     assert(make_symlink("sub", "foundation-visit/link"));
     defer assert(F.file_delete("foundation-visit/link"));
     assert(make_symlink("..", "foundation-visit/sub/back"));

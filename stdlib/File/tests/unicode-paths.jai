@@ -94,15 +94,6 @@ main :: () {
     assert(map_ok && info.data == "a\0Z\r\nc");
     F.map_entire_file_end(*info);
 
-    #if OS == .WINDOWS {
-        original := copy_string("borrowed");
-        borrowed := F.string_to_map_file_info(original);
-
-        F.map_entire_file_end(*borrowed);
-        assert(original == "borrowed");
-        free(original);
-    }
-
     assert(F.write_entire_file(moved, ""));
     data, read_ok = F.read_entire_file(moved, true);
     assert(read_ok && data.count == 0 && data.data[0] == 0);
