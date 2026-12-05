@@ -15,7 +15,7 @@ def claim(cid, subject, start="0:10:00", text="Defer runs at scope exit.", confi
 
 
 SECTIONS = [sections.Section("defer", "defer", "The `defer` statement.", 1, subject=(re.compile(r"defer"),))]
-KEYS = {"youtube:v1": "jblow-talks-1", "youtube:v2": "jblow-talks-2"}
+KEYS = {"youtube:v1": "jblow-talk-2019-05-01-language-design", "youtube:v2": "jblow-talk-2019-06-02-metaprogramming"}
 
 
 class FakeModel:
@@ -31,7 +31,7 @@ class FakeModel:
         return self.answers.pop(0)
 
 
-GOOD = "## Order\n\n`defer` runs at scope exit. [@jblow-talks-1, 0:10:00]\n=== DROPPED ===\nb vague\n"
+GOOD = "## Order\n\n`defer` runs at scope exit. [@jblow-talk-2019-05-01-language-design, 0:10:00]\n=== DROPPED ===\nb vague\n"
 
 
 class RunTests(unittest.TestCase):
@@ -120,16 +120,16 @@ class PromptTests(unittest.TestCase):
         write_spec.attach_keys([old, new], KEYS)
         text = write_spec.format_claims(SECTIONS[0], [old, new])
         self.assertLess(text.index("id: b"), text.index("id: a"))
-        self.assertIn("cite: [@jblow-talks-1, 1:02:03]", text)
+        self.assertIn("cite: [@jblow-talk-2019-05-01-language-design, 1:02:03]", text)
         self.assertIn("date: 2020-01-01", text)
         self.assertIn("code:\n    defer x;\n    y;", text)
 
     def test_posts_cite_their_line_when_they_have_one(self):
         post = {**claim("a", "defer"), "category": "written"}
         post["cite"] = {"source": "hacker-news", "source_id": "hn:1", "date": "2015-10-08"}
-        self.assertEqual(write_spec.citation_of({**post, "source_key": "hn-1"}), "[@hn-1]")
+        self.assertEqual(write_spec.citation_of({**post, "source_key": "hn-2015-10-08-jai-primer-10352876"}), "[@hn-2015-10-08-jai-primer-10352876]")
         post["cite"]["line"] = 9
-        self.assertEqual(write_spec.citation_of({**post, "source_key": "hn-1"}), "[@hn-1, 9]")
+        self.assertEqual(write_spec.citation_of({**post, "source_key": "hn-2015-10-08-jai-primer-10352876"}), "[@hn-2015-10-08-jai-primer-10352876, 9]")
 
     def test_stamps_are_h_mm_ss(self):
         self.assertEqual(write_spec.stamp("0:27:08"), "0:27:08")
@@ -166,7 +166,7 @@ class MergeTests(unittest.TestCase):
     run_once = RunTests.run_once
 
     def test_a_draft_is_merged_once_and_the_merged_page_is_written(self):
-        merged = "## Order\n\n`defer` runs at scope exit. [@jblow-talks-1, 0:10:00]\n"
+        merged = "## Order\n\n`defer` runs at scope exit. [@jblow-talk-2019-05-01-language-design, 0:10:00]\n"
         with tempfile.TemporaryDirectory() as d:
             out = Path(d)
 

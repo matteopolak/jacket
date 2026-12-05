@@ -6,7 +6,7 @@ from pathlib import Path
 from spec import sections
 
 
-def claim(subject, kind="semantics", confidence="high", text="A sentence.", cid="c1", key="jblow-talks-1", date=None,
+def claim(subject, kind="semantics", confidence="high", text="A sentence.", cid="c1", key="jblow-talk-2019-05-01-language-design", date=None,
           start="0:00:10", source_id="v1", code=None):
     return {"id": cid, "kind": kind, "subject": subject, "claim": text, "confidence": confidence, "quote": "q",
             "code": code, "source_key": key,
