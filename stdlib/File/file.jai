@@ -119,8 +119,7 @@ file_write :: (file: *File, builder: *String_Builder, do_reset := true) -> bool 
 // Reads the rest of an open file, from its current position to its end, into a new string.
 //
 // Returns `("", false)` when the position or length cannot be read, the position is past the end, memory runs out,
-// or the read fails. With `zero_terminated`, one extra `0` byte follows the text and is not counted in `count`, so the
-// result can go to C. The string comes from `context.allocator` and the caller frees it; the file stays open, at its end.
+// or the read fails. The string comes from `context.allocator` and the caller frees it; the file stays open, at its end.
 //
 // ```jai
 // #import "Extensions/Environment";
@@ -136,12 +135,12 @@ file_write :: (file: *File, builder: *String_Builder, do_reset := true) -> bool 
 // defer file_close(*file);
 //
 // assert(file_set_position(file, 2));
-// rest, read_ok := read_entire_file(file, zero_terminated = true);
-// assert(read_ok && rest == "cdef" && rest.data[rest.count] == 0);
+// rest, read_ok := read_entire_file(file);
+// assert(read_ok && rest == "cdef");
 // free(rest);
 // ```
 // Sources: [@jblow-stream-2023-09-07-late-night-tired-sokoban-error-log, 0:15:22], [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 3:11:57], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:58:51]
-read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
+read_entire_file :: (f: File) -> string, bool {
     position, ok := file_current_position(f);
     if !ok return "", false;
 
@@ -149,15 +148,10 @@ read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
     if !valid || length < position return "", false;
 
     count := length - position;
-    allocated := count;
 
-    if zero_terminated {
-        if allocated == 0x7fffffffffffffff return "", false;
-        allocated += 1;
-    }
+    memory := cast(*u8) alloc(count);
 
-    memory := cast(*u8) alloc(allocated);
-    if !memory && allocated > 0 return "", false;
+    if !memory && count > 0 return "", false;
 
     result := string.{ count, memory };
 
@@ -171,8 +165,6 @@ read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
         result.count = total;
     }
 
-    if zero_terminated result.data[result.count] = 0;
-
     return result, true;
 }
 
@@ -180,8 +172,7 @@ read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
 //
 // The string comes from `context.allocator` and the caller frees it, also for an empty file, which gives an empty
 // string with `true`. The content is bytes: it may hold `0`, line endings are not translated, and it is not checked
-// for UTF-8. `zero_terminated` adds an uncounted `0` byte after the text. When the file cannot be opened,
-// Nothing is printed for a missing file: the result says so. `log_errors = true` reports it through `context.logger`.
+// for UTF-8. Nothing is printed for a missing file: the result says so. `log_errors = true` reports it through `context.logger`.
 //
 // ```jai
 // #import "Extensions/Environment";
@@ -200,11 +191,11 @@ read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
 // free(text);
 // ```
 // Sources: [@jblow-stream-2023-09-07-late-night-tired-sokoban-error-log, 0:15:22], [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 3:11:57], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:58:51]
-read_entire_file :: (name: string, zero_terminated := false, log_errors := false) -> string, bool {
+read_entire_file :: (name: string, log_errors := false) -> string, bool {
     file, ok := file_open(name, log_errors = log_errors);
     if !ok return "", false;
     defer file_close(*file);
-    return read_entire_file(file, zero_terminated);
+    return read_entire_file(file);
 }
 
 // Replaces the file `name` with `data`: it is created if missing and cut to nothing otherwise. Returns `false` when it cannot be

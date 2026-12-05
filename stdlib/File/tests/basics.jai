@@ -9,9 +9,9 @@ main :: () {
 
     assert(ok);
     assert(F.file_set_position(file, 2));
-    tail, read_ok := F.read_entire_file(file, true);
+    tail, read_ok := F.read_entire_file(file);
 
-    assert(read_ok && tail == "cdef" && tail.data[tail.count] == 0);
+    assert(read_ok && tail == "cdef");
     free(tail);
     byte: u8;
     success, count := F.file_read(file, *byte, 1);
