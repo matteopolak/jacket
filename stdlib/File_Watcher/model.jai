@@ -39,7 +39,7 @@ File_Watcher :: struct(User_Data := void) {
     watch_recursively := true;
     // The size of the system's event buffer for each watched folder; on Linux a burst of changes that overflows it is
     // reported as `SCAN_CHILDREN`. Set it before `init`; it must be positive.
-    buffer_size: s32 = DEFAULT_BUFFER_SIZE;
+    buffer_size: s32 = 8000;
 
     // Changes found but not yet delivered.
     changes: [..] File_Change;
@@ -60,11 +60,6 @@ File_Watcher :: struct(User_Data := void) {
         directories: [..] *Directory_Info;
     }
 }
-
-#scope_module
-// The size in bytes of the buffer that receives change events when none is given.
-DEFAULT_BUFFER_SIZE :: 8000;
-#scope_export
 
 #scope_file
 Memory_Pool :: #import "Pool";
