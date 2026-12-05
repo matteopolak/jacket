@@ -128,6 +128,17 @@ get_path_of_running_executable :: () -> string {
     return "";
 }
 
+// Returns the last error code the operating system set: `errno` on Unix, `GetLastError` on Windows. Read it right after the call that failed.
+//
+// ```jai
+// description := get_error_string(get_error_value());
+// assert(description.count >= 0);
+// ```
+// Sources: [@rluba/hyperserve, module.jai:1824], [@rluba/wait_group, module.jai:580], [@pursche/wait_group, module.jai:763]
+get_error_value :: inline () -> Windows_Api.OS_Error_Code #no_context {
+    return cast(Windows_Api.OS_Error_Code) Windows_Api.GetLastError();
+}
+
 // Returns the system's message for an error code, such as "No such file or directory".
 //
 // ```jai
