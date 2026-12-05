@@ -1,4 +1,4 @@
-// A procedure body reports `ALREADY_MODIFIED` once `compiler_modify_procedure` has replaced its
+// A procedure body reports the already-modified flag (bit 0 of `body_flags`) once `compiler_modify_procedure` has replaced its
 // statements, and not before; a body nothing modified never reports it.
 #import "Basic";
 #import "Compiler";
@@ -12,9 +12,10 @@
     add_build_string("touch :: (x: int) -> int { return x + 1; } other :: (x: int) -> int { return x + 2; } main :: () { assert(touch(8) == 9); assert(other(8) == 10); } #import \"Basic\";", w);
 
     touch_seen := false;
-    touch_before: Body_History;
-    touch_after: Body_History;
-    other_flags: Body_History;
+    touch_before: u32;
+    touch_after: u32;
+    other_flags: u32;
+    MODIFIED :: 1;
     modified := false;
 
     while true {
@@ -28,14 +29,14 @@
             if !body.enclosing_load || !body.enclosing_load.enclosing_import continue;
             if body.enclosing_load.enclosing_import.module_type != .MAIN_PROGRAM continue;
 
-            if body.header.name == "other" other_flags = body.body_flags;
+            if body.header.name == "other" other_flags = cast(u32) body.body_flags;
 
             if body.header.name == "touch" && !modified {
                 touch_seen = true;
-                touch_before = body.body_flags;
+                touch_before = cast(u32) body.body_flags;
                 compiler_modify_procedure(w, body);
                 modified = true;
-                touch_after = body.body_flags;
+                touch_after = cast(u32) body.body_flags;
             }
         }
 
@@ -48,9 +49,9 @@
     compiler_end_intercept(w);
     print("seen=% before=% after=% other=%\n", touch_seen, touch_before, touch_after, other_flags);
     assert(touch_seen);
-    assert(touch_before & .ALREADY_MODIFIED == 0);
-    assert(other_flags & .ALREADY_MODIFIED == 0);
-    assert(touch_after & .ALREADY_MODIFIED != 0);
+    assert(touch_before & MODIFIED == 0);
+    assert(other_flags & MODIFIED == 0);
+    assert(touch_after & MODIFIED != 0);
 }
 
 main :: () {}
