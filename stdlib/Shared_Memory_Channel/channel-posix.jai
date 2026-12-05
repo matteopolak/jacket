@@ -1,81 +1,3 @@
-// The platform half of `reader_create_channel`, which calls it: creates the shared-memory object (`shm_open` with `O_EXCL`
-// on Unix, a file mapping on Windows), maps it and writes the header. Call `reader_create_channel` instead.
-reader_create_channel_os_specific :: (name: string, bytes: s64) -> (success: bool, channel: Read_Channel) {
-    #assert size_of(Region_Header) <= NATIVE_TAG_AT;
-    #assert CURSORS_AT + size_of(Ring_Cursors) <= RING_AT;
-    if bytes < RING_AT + 32 return false, .{ os_specific = .{ shm = -1 } };
-
-    registration := allocate_registration(name);
-    if !registration return false, .{ os_specific = .{ shm = -1 } };
-
-    completed := false;
-    fd: s32 = -1;
-    mapping: *void;
-    extent := bytes;
-
-    defer if !completed {
-        if mapping && Posix_Api.munmap(mapping, cast(Posix_Api.size_t) extent) != 0 log_cleanup();
-
-        if fd >= 0 {
-            if Posix_Api.close(fd) != 0 log_cleanup();
-            if Posix_Api.shm_unlink(registration.name.data) != 0 log_cleanup();
-        }
-
-        release_registration(registration);
-    }
-
-    fd = Posix_Api.shm_open(registration.name.data, Posix_Api.O_RDWR | Posix_Api.O_CREAT | Posix_Api.O_EXCL, cast(Posix_Api.mode_t) 384);
-    if fd < 0 {
-        // A taken name is the caller's to handle; anything else is the system refusing.
-        if cast(s32) Posix_Api.errno() != Posix_Api.EEXIST log_create_failure("shm_open");
-        return false, .{ os_specific = .{ shm = -1 } };
-    }
-
-    if Posix_Api.ftruncate(fd, bytes) != 0 {
-        log_create_failure("ftruncate");
-        return false, .{ os_specific = .{ shm = -1 } };
-    }
-
-    stat: Posix_Api.stat_t;
-    if Posix_Api.fstat(fd, *stat) != 0 {
-        log_create_failure("fstat");
-        return false, .{ os_specific = .{ shm = -1 } };
-    }
-
-    if stat.st_size < bytes return false, .{ os_specific = .{ shm = -1 } };
-
-    extent = stat.st_size;
-    mapping = Posix_Api.mmap(null, cast(Posix_Api.size_t) extent, Posix_Api.PROT_READ | Posix_Api.PROT_WRITE, Posix_Api.MAP_SHARED, fd, 0);
-    if mapping == Posix_Api.MAP_FAILED {
-        log_create_failure("mmap");
-        mapping = null;
-        return false, .{ os_specific = .{ shm = -1 } };
-    }
-
-    memset(mapping, 0, bytes);
-    header := cast(*Region_Header) mapping;
-    header.version = LAYOUT_REVISION;
-    header.reader_status = .ACTIVELY_READING;
-    header.offset_to_os_specific_header = NATIVE_TAG_AT;
-    header.offset_to_message_queue_header = CURSORS_AT;
-    header.offset_to_message_data = RING_AT;
-    header.full_memory_region_size_in_bytes = extent;
-    header.data_size_in_bytes = (bytes - RING_AT) & ~cast(s64) 7;
-    (cast(*Region_Native_Tag) (cast(*u8) header + NATIVE_TAG_AT)).magic = CHANNEL_WORD;
-    registration.header = header;
-    registration.fd = fd;
-    registration.extent = extent;
-    registration.reader = true;
-    lock_registry();
-    registration.next = registrations;
-    registrations = registration;
-    unlock_registry();
-    store_atomic(*header.magic, cast(u32) CHANNEL_WORD);
-    completed = true;
-
-    return true, .{ header, .{ fd } };
-}
-
 // Connects to the channel called `name` as its writer and returns `(success, channel)`. Give the channel back with `writer_disconnect`.
 //
 // It fails when the channel does not exist yet, when it is not a valid channel, when its reader has gone, or when
@@ -205,7 +127,7 @@ reader_release_channel :: (channel: *Read_Channel) -> bool {
     return unlinked && unmapped && closed;
 }
 
-#scope_file
+#scope_module
 #import "Basic";
 Posix_Api :: #import "internal/bindings/posix-api";
 

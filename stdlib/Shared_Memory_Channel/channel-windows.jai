@@ -1,79 +1,3 @@
-// The platform half of `reader_create_channel`, which calls it: creates the shared-memory object (`shm_open` with `O_EXCL`
-// on Unix, a file mapping on Windows), maps it and writes the header. Call `reader_create_channel` instead.
-reader_create_channel_os_specific :: (name: string, bytes: s64) -> (success: bool, channel: Read_Channel) {
-    reap_pending_cleanup();
-    #assert size_of(Region_Header) <= NATIVE_TAG_AT;
-    #assert CURSORS_AT + size_of(Ring_Cursors) <= RING_AT;
-    if bytes < RING_AT + 32 return false, .{};
-
-    registration := allocate_registration(name);
-    if !registration return false, .{};
-
-    complete := false;
-    mapping: Windows_Api.HANDLE;
-    view: *void;
-
-    defer if !complete {
-        registration.header = cast(*Region_Header) view;
-        registration.mapping = mapping;
-        cleanup_failed_construction(registration);
-    }
-
-    wide, converted, _length := Utf8.utf8_to_wide(name);
-    if !converted {
-        log_create_failure("utf8_to_wide", 0);
-        return false, .{};
-    }
-
-    defer free(wide);
-    extent_bits := cast(u64) bytes;
-
-    clear_last_error(0);
-    mapping = Windows_Api.CreateFileMappingW(Windows_Api.INVALID_HANDLE_VALUE, null, Windows_Api.PAGE_READWRITE,
-                                  cast,trunc(u32) (extent_bits >> 32), cast,trunc(u32) extent_bits, wide);
-    code := cast(u32) Windows_Api.GetLastError();
-
-    // A taken name is the caller's to handle; anything else is the system refusing.
-    if !mapping {
-        log_create_failure("CreateFileMappingW", code);
-        return false, .{};
-    }
-
-    if code == Windows_Api.ERROR_ALREADY_EXISTS return false, .{};
-
-    view = Windows_Api.MapViewOfFile(mapping, Windows_Api.FILE_MAP_ALL_ACCESS, 0, 0, 0);
-    if !view {
-        log_create_failure("MapViewOfFile", cast(u32) Windows_Api.GetLastError());
-        return false, .{};
-    }
-
-    extent := mapped_extent(view);
-    if extent < bytes {
-        log_create_failure("VirtualQuery", cast(u32) Windows_Api.GetLastError());
-        return false, .{};
-    }
-
-    memset(view, 0, bytes);
-    header := cast(*Region_Header) view;
-    header.version = LAYOUT_REVISION;
-    header.reader_status = .ACTIVELY_READING;
-    header.offset_to_os_specific_header = NATIVE_TAG_AT;
-    header.offset_to_message_queue_header = CURSORS_AT;
-    header.offset_to_message_data = RING_AT;
-    header.full_memory_region_size_in_bytes = extent;
-    header.data_size_in_bytes = (bytes - RING_AT) & ~cast(s64) 7;
-    (cast(*Region_Native_Tag) (cast(*u8) view + NATIVE_TAG_AT)).magic = CHANNEL_WORD;
-    registration.header = header;
-    registration.mapping = mapping;
-    registration.extent = extent;
-    registration.reader = true;
-    publish_registration(registration);
-    store_atomic(*header.magic, cast(u32) CHANNEL_WORD);
-    complete = true;
-
-    return true, .{ header, .{ mapping } };
-}
-
 // Connects to the channel called `name` as its writer and returns `(success, channel)`. Give the channel back with `writer_disconnect`.
 //
 // It fails when the channel does not exist yet, when it is not a valid channel, when its reader has gone, or when
@@ -165,7 +89,7 @@ reader_release_channel :: (channel: *Read_Channel) -> bool {
     return release_windows_channel(*channel.header, *channel.os_specific.mapping, true);
 }
 
-#scope_file
+#scope_module
 #import "Basic";
 Windows_Api :: #import "internal/bindings/windows-api";
 Utf8 :: #import "Windows_Utf8";

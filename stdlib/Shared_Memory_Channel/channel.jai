@@ -26,7 +26,153 @@
 // ```
 // Sources: [@paylanon/bbfov, main.jai:41], [@nick-celestin-zizic/joogle, codex_view/src/live_allocations.jai:329]
 reader_create_channel :: (name: string, bytes: s64) -> (success: bool, channel: Read_Channel) {
-    return reader_create_channel_os_specific(name, bytes);
+    #if OS == .WINDOWS {
+        reap_pending_cleanup();
+        #assert size_of(Region_Header) <= NATIVE_TAG_AT;
+        #assert CURSORS_AT + size_of(Ring_Cursors) <= RING_AT;
+        if bytes < RING_AT + 32 return false, .{};
+
+        registration := allocate_registration(name);
+        if !registration return false, .{};
+
+        complete := false;
+        mapping: Windows_Api.HANDLE;
+        view: *void;
+
+        defer if !complete {
+            registration.header = cast(*Region_Header) view;
+            registration.mapping = mapping;
+            cleanup_failed_construction(registration);
+        }
+
+        wide, converted, _length := Utf8.utf8_to_wide(name);
+        if !converted {
+            log_create_failure("utf8_to_wide", 0);
+            return false, .{};
+        }
+
+        defer free(wide);
+        extent_bits := cast(u64) bytes;
+
+        clear_last_error(0);
+        mapping = Windows_Api.CreateFileMappingW(Windows_Api.INVALID_HANDLE_VALUE, null, Windows_Api.PAGE_READWRITE,
+                                      cast,trunc(u32) (extent_bits >> 32), cast,trunc(u32) extent_bits, wide);
+        code := cast(u32) Windows_Api.GetLastError();
+
+        // A taken name is the caller's to handle; anything else is the system refusing.
+        if !mapping {
+            log_create_failure("CreateFileMappingW", code);
+            return false, .{};
+        }
+
+        if code == Windows_Api.ERROR_ALREADY_EXISTS return false, .{};
+
+        view = Windows_Api.MapViewOfFile(mapping, Windows_Api.FILE_MAP_ALL_ACCESS, 0, 0, 0);
+        if !view {
+            log_create_failure("MapViewOfFile", cast(u32) Windows_Api.GetLastError());
+            return false, .{};
+        }
+
+        extent := mapped_extent(view);
+        if extent < bytes {
+            log_create_failure("VirtualQuery", cast(u32) Windows_Api.GetLastError());
+            return false, .{};
+        }
+
+        memset(view, 0, bytes);
+        header := cast(*Region_Header) view;
+        header.version = LAYOUT_REVISION;
+        header.reader_status = .ACTIVELY_READING;
+        header.offset_to_os_specific_header = NATIVE_TAG_AT;
+        header.offset_to_message_queue_header = CURSORS_AT;
+        header.offset_to_message_data = RING_AT;
+        header.full_memory_region_size_in_bytes = extent;
+        header.data_size_in_bytes = (bytes - RING_AT) & ~cast(s64) 7;
+        (cast(*Region_Native_Tag) (cast(*u8) view + NATIVE_TAG_AT)).magic = CHANNEL_WORD;
+        registration.header = header;
+        registration.mapping = mapping;
+        registration.extent = extent;
+        registration.reader = true;
+        publish_registration(registration);
+        store_atomic(*header.magic, cast(u32) CHANNEL_WORD);
+        complete = true;
+
+        return true, .{ header, .{ mapping } };
+    } else {
+        #assert size_of(Region_Header) <= NATIVE_TAG_AT;
+        #assert CURSORS_AT + size_of(Ring_Cursors) <= RING_AT;
+        if bytes < RING_AT + 32 return false, .{ os_specific = .{ shm = -1 } };
+
+        registration := allocate_registration(name);
+        if !registration return false, .{ os_specific = .{ shm = -1 } };
+
+        completed := false;
+        fd: s32 = -1;
+        mapping: *void;
+        extent := bytes;
+
+        defer if !completed {
+            if mapping && Posix_Api.munmap(mapping, cast(Posix_Api.size_t) extent) != 0 log_cleanup();
+
+            if fd >= 0 {
+                if Posix_Api.close(fd) != 0 log_cleanup();
+                if Posix_Api.shm_unlink(registration.name.data) != 0 log_cleanup();
+            }
+
+            release_registration(registration);
+        }
+
+        fd = Posix_Api.shm_open(registration.name.data, Posix_Api.O_RDWR | Posix_Api.O_CREAT | Posix_Api.O_EXCL, cast(Posix_Api.mode_t) 384);
+        if fd < 0 {
+            // A taken name is the caller's to handle; anything else is the system refusing.
+            if cast(s32) Posix_Api.errno() != Posix_Api.EEXIST log_create_failure("shm_open");
+            return false, .{ os_specific = .{ shm = -1 } };
+        }
+
+        if Posix_Api.ftruncate(fd, bytes) != 0 {
+            log_create_failure("ftruncate");
+            return false, .{ os_specific = .{ shm = -1 } };
+        }
+
+        stat: Posix_Api.stat_t;
+        if Posix_Api.fstat(fd, *stat) != 0 {
+            log_create_failure("fstat");
+            return false, .{ os_specific = .{ shm = -1 } };
+        }
+
+        if stat.st_size < bytes return false, .{ os_specific = .{ shm = -1 } };
+
+        extent = stat.st_size;
+        mapping = Posix_Api.mmap(null, cast(Posix_Api.size_t) extent, Posix_Api.PROT_READ | Posix_Api.PROT_WRITE, Posix_Api.MAP_SHARED, fd, 0);
+        if mapping == Posix_Api.MAP_FAILED {
+            log_create_failure("mmap");
+            mapping = null;
+            return false, .{ os_specific = .{ shm = -1 } };
+        }
+
+        memset(mapping, 0, bytes);
+        header := cast(*Region_Header) mapping;
+        header.version = LAYOUT_REVISION;
+        header.reader_status = .ACTIVELY_READING;
+        header.offset_to_os_specific_header = NATIVE_TAG_AT;
+        header.offset_to_message_queue_header = CURSORS_AT;
+        header.offset_to_message_data = RING_AT;
+        header.full_memory_region_size_in_bytes = extent;
+        header.data_size_in_bytes = (bytes - RING_AT) & ~cast(s64) 7;
+        (cast(*Region_Native_Tag) (cast(*u8) header + NATIVE_TAG_AT)).magic = CHANNEL_WORD;
+        registration.header = header;
+        registration.fd = fd;
+        registration.extent = extent;
+        registration.reader = true;
+        lock_registry();
+        registration.next = registrations;
+        registrations = registration;
+        unlock_registry();
+        store_atomic(*header.magic, cast(u32) CHANNEL_WORD);
+        completed = true;
+
+        return true, .{ header, .{ fd } };
+    }
 }
 
 // Claims room for a message of `data_bytes` bytes and returns `(success, reserved)`; write the payload into
