@@ -651,7 +651,9 @@ impl Compiler {
                 // converted, so `cast(float32) (0 - w)` subtracts in `w`'s type. Only literals that
                 // have no type of their own (`.NAME`, `.{...}`, `.[...]`) are matched against
                 // the target {#cast.29}.
-                let operand_expected = cast_operand_needs_target(value).then_some(target);
+                let operand_expected = (cast_operand_needs_target(value)
+                    || (self.ty.types.wide_float(target).is_some() && is_decimal_literal(value)))
+                .then_some(target);
                 let op = self.check_expr(f, scope, value, operand_expected)?;
 
                 if self.ed.is_live() {
@@ -1101,6 +1103,14 @@ impl Compiler {
             _ => unreachable!("dispatched only for this group's operations"),
         }
     }
+}
+
+/// A float literal written in decimal, which a wide float target reads again from its text.
+fn is_decimal_literal(e: &ast::Expr) -> bool {
+    matches!(
+        e.kind,
+        E::Float(_, _, ast::Spelling::Decimal | ast::Spelling::Fractional)
+    )
 }
 
 /// Whether a cast operand has no type without context: an inferred `.NAME`, an untyped `.{...}`

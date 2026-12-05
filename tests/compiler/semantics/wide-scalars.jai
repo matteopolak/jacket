@@ -161,6 +161,8 @@ TENTH: float128 : 0.1;
 #assert(quad_bits_high(RUN_THIRD) == 0x3ffd_5555_5555_5555 && quad_bits_low(RUN_THIRD) == 0x5555_5555_5555_5555);
 #assert(quad_bits_high(TENTH) == 0x3ffb_9999_9999_9999 && quad_bits_low(TENTH) == 0x9999_9999_9999_999a);
 #assert(cast(float64) TENTH == 0.1);
+// A decimal literal under a cast to a wide float holds that format's nearest value too.
+#assert(quad_bits_high(cast(float128) 0.1) == 0x3ffb_9999_9999_9999 && quad_bits_low(cast(float128) 0.1) == 0x9999_9999_9999_999a);
 RUN_HALF_THIRD :: #run half_div(1, 3);
 HALF_TIE: float16 : cast(float16) cast(float32) 1.00048828125;
 
