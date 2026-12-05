@@ -1,6 +1,7 @@
 // test: skip_on(.WASM, reason = "needs the Thread module, which has no wasm target (no OS threads)")
 // Real missing-tool failure of the private callback; not Windows public workflow proof.
 #load "../linux-link.jai";
+#import "internal/linux-build/link-plugin";
 
 run_missing_linker :: (output_directory: string) {
     assert(output_directory.count > 0);
