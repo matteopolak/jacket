@@ -184,12 +184,20 @@ impl Compiler {
             }
         }
 
+        let mut passed: Vec<String> = out
+            .iter()
+            .filter_map(|a| header.params.get(a.param)?.name.as_ref())
+            .map(|name| name.name.to_string())
+            .collect();
+
+        passed.dedup();
         out.sort_by_key(|a| a.span.start);
         self.ide_note_named_args(chosen, slots, args);
         let Some(ide) = self.ed.facts_mut() else {
             return;
         };
 
+        ide.note_passed(span, passed);
         ide.record_call(IdeCall {
             span,
             candidates: candidates.to_vec(),

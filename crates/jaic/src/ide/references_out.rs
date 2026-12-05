@@ -29,6 +29,26 @@ pub struct StdlibReference {
     pub declared: (String, u32),
     /// The use's file, line and column (both from 1).
     pub used: (PathBuf, u32, u32),
+    /// For a procedure called at the use: the parameters the call passed an argument for, in
+    /// order; the rest took their defaults. `None` for anything that is not a direct call.
+    pub passed: Option<Vec<String>>,
+}
+
+impl crate::ide::IdeFacts {
+    /// The parameters the call at `span` passed an argument for, when it was recorded.
+    pub fn passed_params(&self, span: Span) -> Option<&[String]> {
+        self.passed.contributions(&span).next().map(Vec::as_slice)
+    }
+
+    /// Every call span with its passed parameters recorded.
+    pub fn passed_sites(&self) -> impl Iterator<Item = Span> + '_ {
+        self.passed.keys().copied()
+    }
+
+    /// Records that the running owner's call at `span` passed arguments for `names`.
+    pub(crate) fn note_passed(&mut self, span: Span, names: Vec<String>) {
+        self.passed.record(self.owner, span, names, |_, _| {});
+    }
 }
 
 /// One declaration of a library file, for naming what a definition span belongs to.
@@ -73,6 +93,7 @@ impl Compiler {
             }
         }
 
+        let calls = self.passed_calls();
         let files: HashSet<FileId> = found.iter().map(|(_, d)| d.file).collect();
         let declared = self.stdlib_declarations(&files);
         let modules = self.stdlib_modules(&stdlib);
@@ -105,6 +126,11 @@ impl Compiler {
                 .unwrap_or_default();
             let line = self.src.sources.get(decl.file).line_col(decl.start).0;
             let (use_line, use_col) = self.src.sources.get(file).line_col(start);
+            let passed = if kind == "procedure" {
+                self.passed_at(&calls, file, start)
+            } else {
+                None
+            };
 
             out.push(StdlibReference {
                 module: module.clone(),
@@ -112,12 +138,52 @@ impl Compiler {
                 kind,
                 declared: (relative, line),
                 used: (used_path, use_line, use_col),
+                passed,
             });
         }
 
         out.sort();
         out.dedup();
         out
+    }
+
+    /// Every call with the parameters it passed, as (call span, names), sorted by start.
+    fn passed_calls(&self) -> Vec<(Span, Vec<String>)> {
+        let Some(ide) = self.ed.facts() else {
+            return Vec::new();
+        };
+        let mut calls: Vec<(Span, Vec<String>)> = ide
+            .passed_sites()
+            .filter_map(|s| ide.passed_params(s).map(|names| (s, names.to_vec())))
+            .collect();
+
+        calls.sort_by_key(|(s, _)| (s.file.0, s.start, s.end));
+        calls
+    }
+
+    /// The parameters passed by the innermost call whose callee is written at `start`: the call
+    /// begins there, or after a module path (`M.name(`).
+    fn passed_at(
+        &self,
+        calls: &[(Span, Vec<String>)],
+        file: FileId,
+        start: u32,
+    ) -> Option<Vec<String>> {
+        calls
+            .iter()
+            .filter(|(s, _)| s.file == file && s.start <= start && start < s.end)
+            .filter(|(s, _)| {
+                let before =
+                    self.src
+                        .sources
+                        .snippet(Span::new(file, s.start as usize, start as usize));
+
+                before
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || c == '_' || c == '.' || c.is_whitespace())
+            })
+            .min_by_key(|(s, _)| s.end - s.start)
+            .map(|(_, names)| names.clone())
     }
 
     fn in_stdlib(&self, file: FileId, stdlib: &Path) -> bool {
@@ -317,7 +383,7 @@ pub fn references_json_lines(references: &[StdlibReference]) -> String {
 
     for r in references {
         out.push_str(&format!(
-            "{{\"module\":{},\"name\":{},\"kind\":{},\"declared\":{{\"file\":{},\"line\":{}}},\"used\":{{\"file\":{},\"line\":{},\"column\":{}}}}}\n",
+            "{{\"module\":{},\"name\":{},\"kind\":{},\"declared\":{{\"file\":{},\"line\":{}}},\"used\":{{\"file\":{},\"line\":{},\"column\":{}}}{}}}\n",
             json_string(&r.module),
             json_string(&r.name),
             json_string(r.kind),
@@ -326,10 +392,22 @@ pub fn references_json_lines(references: &[StdlibReference]) -> String {
             json_string(&r.used.0.to_string_lossy()),
             r.used.1,
             r.used.2,
+            passed_json(r.passed.as_deref()),
         ));
     }
 
     out
+}
+
+fn passed_json(passed: Option<&[String]>) -> String {
+    match passed {
+        None => String::new(),
+        Some(names) => {
+            let list: Vec<String> = names.iter().map(|n| json_string(n)).collect();
+
+            format!(",\"passed\":[{}]", list.join(","))
+        }
+    }
 }
 
 fn json_string(text: &str) -> String {
