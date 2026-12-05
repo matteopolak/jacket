@@ -56,8 +56,6 @@ main :: () {
     assert(found && line == "beta");
     H.deinit(*handler);
     assert(handler.file_data_to_free.data == null && handler.file_data.count == 0);
-    H.start_file(*handler, "optional", "portable-missing-text-handler.tmp", optional = true);
-    assert(!handler.failed && handler.file_data.count == 0);
     H.warn(handler, "warning %", 7);
     H.error(handler, "error %", "message");
     assert(reports == 3);

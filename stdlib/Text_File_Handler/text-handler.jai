@@ -71,10 +71,9 @@ start_from_memory :: (using handler: *Text_File_Handler, _short_name: string, _f
 // freed by `deinit`.
 //
 // Anything the handler held before is released and `failed` is cleared. When the file cannot be read,
-// `failed` is set and an error is logged, unless `optional` is set: then the handler is simply empty and
-// does not fail. The version header is checked as in `start_from_memory`.
+// `failed` is set and an error is logged. The version header is checked as in `start_from_memory`.
 // Sources: [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 2:24:45], [@orangelightning219/jai-format, module.jai:297], [@davidcolson/photon, source/project.jai:140]
-start_file :: (handler: *Text_File_Handler, short_name: string, full_path: string, optional := false, loc := #caller_location) {
+start_file :: (handler: *Text_File_Handler, short_name: string, full_path: string, loc := #caller_location) {
     deinit(handler);
     handler.failed = false;
     handler.short_name = short_name;
@@ -83,10 +82,8 @@ start_file :: (handler: *Text_File_Handler, short_name: string, full_path: strin
     handler.line_number = 0;
     bytes, loaded := F.read_entire_file(full_path, log_errors = false);
     if !loaded {
-        if !optional {
-            handler.failed = true;
-            error(handler.*, "cannot read file", loc = loc);
-        }
+        handler.failed = true;
+        error(handler.*, "cannot read file", loc = loc);
 
         return;
     }
