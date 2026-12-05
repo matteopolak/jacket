@@ -21,6 +21,9 @@ main :: () {
     check(Link.session.display == display);
     check(Link.session.atoms.unrelated == X.XInternAtom(display, "JXSelectionWindowProperty", 1));
     check(Link.session.atoms.png == 0 && Link.session.atoms.jpeg == 0);
+    check(Link.session.dnd.aware == X.XInternAtom(display, "XdndAware", 1));
+    check(Link.session.dnd.type_list == X.XInternAtom(display, "XdndTypeList", 1));
+    check(Link.session.dnd.copy == X.XInternAtom(display, "XdndActionCopy", 1));
     parent := X.XCreateSimpleWindow(display, X.XDefaultRootWindow(display), 0, 0, 32, 32, 0, 0, 0);
     child := X.XCreateSimpleWindow(display, parent, 0, 0, 16, 16, 0, 0, 0);
 

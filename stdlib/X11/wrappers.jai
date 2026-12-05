@@ -21,17 +21,17 @@ init_global_display :: () {
     Link.session.atoms.atom = XInternAtom(display, "ATOM", 0);
     Link.session.atoms.unrelated = XInternAtom(display, "JXSelectionWindowProperty", 0);
     Link.session.atoms.bmp = XInternAtom(display, "image/bmp", 0);
-    Link.session.dnd.aware = XInternAtom(display, "Link.session.dnd.aware", 0);
-    Link.session.dnd.enter = XInternAtom(display, "Link.session.dnd.enter", 0);
-    Link.session.dnd.position = XInternAtom(display, "Link.session.dnd.position", 0);
-    Link.session.dnd.status = XInternAtom(display, "Link.session.dnd.status", 0);
-    Link.session.dnd.type_list = XInternAtom(display, "Link.session.dnd.type_list", 0);
-    Link.session.dnd.copy = XInternAtom(display, "Link.session.dnd.copy", 0);
-    Link.session.dnd.drop = XInternAtom(display, "Link.session.dnd.drop", 0);
-    Link.session.dnd.leave = XInternAtom(display, "Link.session.dnd.leave", 0);
-    Link.session.dnd.finished = XInternAtom(display, "Link.session.dnd.finished", 0);
-    Link.session.dnd.selection = XInternAtom(display, "Link.session.dnd.selection", 0);
-    Link.session.dnd.proxy = XInternAtom(display, "Link.session.dnd.proxy", 0);
+    Link.session.dnd.aware = XInternAtom(display, "XdndAware", 0);
+    Link.session.dnd.enter = XInternAtom(display, "XdndEnter", 0);
+    Link.session.dnd.position = XInternAtom(display, "XdndPosition", 0);
+    Link.session.dnd.status = XInternAtom(display, "XdndStatus", 0);
+    Link.session.dnd.type_list = XInternAtom(display, "XdndTypeList", 0);
+    Link.session.dnd.copy = XInternAtom(display, "XdndActionCopy", 0);
+    Link.session.dnd.drop = XInternAtom(display, "XdndDrop", 0);
+    Link.session.dnd.leave = XInternAtom(display, "XdndLeave", 0);
+    Link.session.dnd.finished = XInternAtom(display, "XdndFinished", 0);
+    Link.session.dnd.selection = XInternAtom(display, "XdndSelection", 0);
+    Link.session.dnd.proxy = XInternAtom(display, "XdndProxy", 0);
     XSetLocaleModifiers("");
     Link.session.input_method = XOpenIM(display, null, null, null);
     if Link.session.input_method {
@@ -55,7 +55,7 @@ init_global_display :: () {
 
 // Makes `window` and its ancestors accept drops of the data types named in `typelist`.
 //
-// Publishes the types as the window's `Link.session.dnd.type_list`, sets `Link.session.dnd.aware` on the window and every ancestor up
+// Publishes the types as the window's `XdndTypeList` property, sets `XdndAware` on the window and every ancestor up
 // to the root, and replaces the list kept by an earlier call. Aborts when [init_global_display] has not run
 // or `window` is 0.
 // Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:38:22], [@jblow-stream-2025-03-19-macrodata-refinement, 0:49:52], [@jblow-stream-2023-01-31-compilermans, 3:08:55]
