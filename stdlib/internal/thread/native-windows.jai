@@ -74,16 +74,6 @@ cvariable_wait :: (condition_variable: *Per_OS_Condition_Variable_Type, csection
     windows_thread_check(ok != 0 || Windows_Api.GetLastError() == WIN32_WAIT_TIMED_OUT, "condition variable wait failed");
 }
 
-// Wakes one waiter on a raw operating-system condition variable. Prefer `wake`.
-cvariable_wake :: (condition_variable: *Per_OS_Condition_Variable_Type) {
-    Windows_Api.WakeConditionVariable(condition_variable);
-}
-
-// Wakes every waiter on a raw operating-system condition variable. Prefer `wake_all`.
-cvariable_wake_all :: (condition_variable: *Per_OS_Condition_Variable_Type) {
-    Windows_Api.WakeAllConditionVariable(condition_variable);
-}
-
 // Waits on `c` until another thread calls `wake` or `wake_all`. It can return without either, so check the condition again afterwards.
 //
 // - m: the mutex the caller holds. It is released while waiting and held again when `wait` returns.
@@ -95,13 +85,13 @@ wait :: (c: *Condition_Variable, m: *Mutex) {
 // Wakes one thread waiting on `c`, if any. Change the shared state under the mutex first; see `wait` for an example.
 // Sources: [@lucasmeijer/once-campfire-jai, src/app/campfire/jobs.jai:77], [@valignatev/hitboxer, modules/Looger/module.jai:119], [@corruptmemory/jai-http, modules/channel/channel.jai:46]
 wake :: (c: *Condition_Variable) {
-    cvariable_wake(*c.condition_variable);
+    Windows_Api.WakeConditionVariable(*c.condition_variable);
 }
 
 // Wakes every thread waiting on `c`.
 // Sources: [@gufnz/jaimodules-jai_parser, service/coordinator.jai:733], [@corruptmemory/jai-http, modules/channel/channel.jai:40], [@blanktiger/thread_context, barrier.jai:73]
 wake_all :: (c: *Condition_Variable) {
-    cvariable_wake_all(*c.condition_variable);
+    Windows_Api.WakeAllConditionVariable(*c.condition_variable);
 }
 
 // Sets up a semaphore.

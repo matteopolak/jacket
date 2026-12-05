@@ -135,18 +135,6 @@ cvariable_wait :: (condition_variable: *Per_OS_Condition_Variable_Type, csection
     if result != Posix_Api.ETIMEDOUT sdk_ok(result, "pthread condition wait failed");
 }
 
-// Wakes one waiter on a raw operating-system condition variable. Prefer `wake`.
-cvariable_wake :: (condition_variable: *Per_OS_Condition_Variable_Type) {
-    result := Posix_Api.pthread_cond_signal(condition_variable);
-    sdk_ok(result, "pthread condition signal failed");
-}
-
-// Wakes every waiter on a raw operating-system condition variable. Prefer `wake_all`.
-cvariable_wake_all :: (condition_variable: *Per_OS_Condition_Variable_Type) {
-    result := Posix_Api.pthread_cond_broadcast(condition_variable);
-    sdk_ok(result, "pthread condition broadcast failed");
-}
-
 // Waits on `c` until another thread calls `wake` or `wake_all`. It can return without either, so check the condition again afterwards.
 //
 // ```jai
@@ -190,13 +178,15 @@ wait :: (c: *Condition_Variable, m: *Mutex) {
 // Wakes one thread waiting on `c`, if any. Change the shared state under the mutex first; see `wait` for an example.
 // Sources: [@lucasmeijer/once-campfire-jai, src/app/campfire/jobs.jai:77], [@valignatev/hitboxer, modules/Looger/module.jai:119], [@corruptmemory/jai-http, modules/channel/channel.jai:46]
 wake :: (c: *Condition_Variable) {
-    cvariable_wake(*c.condition_variable);
+    result := Posix_Api.pthread_cond_signal(*c.condition_variable);
+    sdk_ok(result, "pthread condition signal failed");
 }
 
 // Wakes every thread waiting on `c`.
 // Sources: [@gufnz/jaimodules-jai_parser, service/coordinator.jai:733], [@corruptmemory/jai-http, modules/channel/channel.jai:40], [@blanktiger/thread_context, barrier.jai:73]
 wake_all :: (c: *Condition_Variable) {
-    cvariable_wake_all(*c.condition_variable);
+    result := Posix_Api.pthread_cond_broadcast(*c.condition_variable);
+    sdk_ok(result, "pthread condition broadcast failed");
 }
 
 // Sets up a semaphore.

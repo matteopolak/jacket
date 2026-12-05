@@ -55,7 +55,7 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
             state.name_size = name.count + 1;
         }
 
-        #if SET_NAME_INSIDE_THREAD thread.c_name = state.name;
+        #if Naming.SELF_NAMED thread.c_name = state.name;
     }
 
     #if OS == .WINDOWS {
@@ -90,7 +90,7 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
         if name.count > 0 set_windows_thread_name(thread, name);
     }
 
-    #if OS != .WINDOWS && SET_THREAD_NAMES && !SET_NAME_INSIDE_THREAD {
+    #if OS != .WINDOWS && SET_THREAD_NAMES && !Naming.SELF_NAMED {
         if state.name && Posix_Api.pthread_setname_np(thread.thread_handle, state.name) != 0
             context.logger("thread name could not be set\n", context.logger_data, Log_Info.{ common_flags = .WARNING });
     }
@@ -168,17 +168,17 @@ thread_is_done :: (thread: *Thread, milliseconds: s32 = 0) -> bool {
     }
 } @CompletesBorrower(0)
 
-// What `thread_deinit` says when the thread is still running or was never started.
-DEINIT_UNFINISHED :: "thread_deinit needs a thread that has finished: wait for it first with thread_is_done(*thread, -1), which blocks until it ends";
-
 // Cleans up after a thread that has finished. Wait for it first with `thread_is_done(*thread, -1)`; after this the `Thread`
 // can be reused or dropped.
 // Sources: [@electro593/just-an-idea, server/src/modules/Json_Rpc.jai:64], [@arjenwitteveen/jai-midi, platforms/linux.jai:151], [@ivo-balbaert/the_way_to_jai, examples/31/31.1_basic_threads.jai:14]
 thread_deinit :: (thread: *Thread) {
+    // What is reported when the thread is still running or was never started.
+    UNFINISHED :: "thread_deinit needs a thread that has finished: wait for it first with thread_is_done(*thread, -1), which blocks until it ends";
+
     state := lookup_thread(thread);
 
     #if OS == .WINDOWS {
-        if !windows_thread_check(state != null && read_done(thread), DEINIT_UNFINISHED) return;
+        if !windows_thread_check(state != null && read_done(thread), UNFINISHED) return;
 
         closed := Windows_Api.CloseHandle(thread.windows_thread);
         if !windows_thread_check(closed != 0, "thread handle cleanup failed") return;
@@ -187,7 +187,7 @@ thread_deinit :: (thread: *Thread) {
         thread.windows_thread_id = 0;
     } else {
         if !state || (state.native_created && !read_done(thread)) {
-            sdk_ok(-1, DEINIT_UNFINISHED);
+            sdk_ok(-1, UNFINISHED);
             return;
         }
 
@@ -218,7 +218,7 @@ thread_deinit :: (thread: *Thread) {
     unlock_registry();
     release_thread_state(state);
     thread.index = 0;
-    #if SET_THREAD_NAMES && SET_NAME_INSIDE_THREAD thread.c_name = null;
+    #if SET_THREAD_NAMES && Naming.SELF_NAMED thread.c_name = null;
 } @EndsBorrower(0)
 
 #scope_module
@@ -328,7 +328,7 @@ release_thread_state :: (state: *Thread_State) {
     push_context thread.starting_context {
         status := wait_for(*thread.suspended_semaphore, -1);
         if status == .SUCCESS {
-            #if SET_THREAD_NAMES && SET_NAME_INSIDE_THREAD {
+            #if SET_THREAD_NAMES && Naming.SELF_NAMED {
                 if state.name && Posix_Api.pthread_setname_np(state.name) != 0
                     context.logger("thread name could not be set\n", context.logger_data, Log_Info.{ common_flags = .WARNING });
             }

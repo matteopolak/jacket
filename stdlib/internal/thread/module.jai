@@ -24,6 +24,7 @@ else Posix_Api :: #import "internal/bindings/posix-api";
 #if OS == .MACOS M :: #import "internal/thread/native-macos";
 
 Crash :: #import "internal/runtime/crash-report";
+Naming :: #import "internal/thread-naming";
 #if OS == .WINDOWS Windows_Stack :: #import "internal/runtime/windows-stack-guarantee";
 
 THREAD_DEBUG :: #exists(DEBUG) && DEBUG;
