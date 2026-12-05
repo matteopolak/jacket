@@ -9,7 +9,5 @@ main :: () {
 
     M.copy_1_u64(target.data, source.data, 160);
     assert(target[159] == 159);
-    M.has_avx = .NO;
-    assert(M.has_avx == .NO);
     print("ok\n");
 }

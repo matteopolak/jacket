@@ -43,15 +43,6 @@
     copy_5_asm_rep :: (destination: *void, source: *void, count: s64) {
         copy(destination, source, count);
     }
-
-    #scope_module
-    // Whether the CPU supports AVX. It is `UNDETERMINED` until the first check.
-    has_avx: enum {
-        UNDETERMINED :: -1;
-        NO;
-        YES;
-    } = .UNDETERMINED;
-    #scope_export
 }
 
 #if with_unwraps {
