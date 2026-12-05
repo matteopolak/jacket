@@ -1,11 +1,11 @@
 // Decoders that have left their streams and wait to be freed.
-// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:05], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:38]
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:54:45], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:05], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:38]
 retired_decoders: [..] *Cached_Decoder;
 // How many seconds ahead of the playing position Ogg audio is decoded.
-// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:41:25]
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:47:23], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:41:25]
 SECONDS_TO_FETCH_OGG :: 0.4;
 // How many seconds ahead of the playing position ADPCM audio is decoded.
-// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:39:54]
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:05:38], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:39:54]
 SECONDS_TO_FETCH_ADPCM :: 0.4;
 // Whether Ogg pages are decoded on a worker thread.
 // Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:24], [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:14:38], [@jblow-stream-2019-09-04-compiler-stuff, 2:00:09]
@@ -15,7 +15,7 @@ CACHED_OGG_DECODE_THREADED :: true;
 CACHED_OGG_DECODE_NUM_THREADS :: 1;
 
 // Returns how many decoders have been retired from streams but not yet freed.
-// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:28:05]
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:54:45], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:28:05]
 count_retired_decoders :: () -> s64 {
     lock_player();
     defer unlock_player();

@@ -1,11 +1,11 @@
 // The default `inner_radius` of a stream.
-// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:15:05], [@jblow-stream-2019-09-04-compiler-stuff, 2:00:09], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:54:08]
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:15:05], [@jblow-stream-2019-09-04-compiler-stuff, 2:00:09], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:05:32]
 SOUND_INNER_RADIUS_DEFAULT :: 10.0;
 // The default `outer_radius` of a stream.
-// Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:24], [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:14:38], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:54:08]
+// Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:24], [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:14:38], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:05:32]
 SOUND_OUTER_RADIUS_DEFAULT :: 150.0;
 // The distance within which a source counts as very close to the listener when panning.
-// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:39:54]
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:05:38], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:39:54]
 VERY_CLOSE :: 4.0;
 // The square root of 2 divided by 2.
 ROOT_2_OVER_2: float : 0.7071067;
@@ -37,7 +37,7 @@ perceptual_to_linear :: (x: float) -> float {
 }
 
 // Sets the target gain of input channel `index` to zero for every output channel.
-// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:05], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:28]
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:56:35], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:05], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:28]
 clear_scale_accumulation :: (stream: *Sound_Stream, index: s64) {
     assert(index >= 0 && index < MAX_CHANNELS_PER_SOUND);
     for *scale: stream.input_scale_mappings[index].source_scale_for_this_output_index scale.* = 0;
@@ -125,7 +125,7 @@ accum_scale_target_2_source_n :: (stream: *Sound_Stream, plane_dir: Vector2, n: 
 // amplitude panning), scaled to unit power then by `gain_scale`.
 //
 // Does nothing when the output has no arcs (stereo) or the direction matches none.
-// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16]
+// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:56:45]
 add_vbap_gain_for_direction :: (target: *Scale_Mapping, plane_dir: Vector2, gain_scale: float) {
     best_score := -FLOAT32_INFINITY;
     selected: *Vbap_Arc;
@@ -164,7 +164,7 @@ add_vbap_gain_for_direction :: (target: *Scale_Mapping, plane_dir: Vector2, gain
 }
 
 // Returns whether `stream` keeps `index` silent: footsteps do not play from the rear speakers.
-// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:16]
+// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:56:45], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:16]
 skip_this_output_channel :: (index: Audio_Channel, stream: *Sound_Stream) -> bool {
     return (stream.user_flags & .IS_FOOTSTEP) != 0 && (index == .REAR_LEFT || index == .REAR_RIGHT);
 }
@@ -174,7 +174,7 @@ skip_this_output_channel :: (index: Audio_Channel, stream: *Sound_Stream) -> boo
 // Stereo output uses [accum_scale_target_2_source_mono]. Otherwise the direction is panned between the
 // nearest speakers, and a stream near the listener spreads to all speakers but the subwoofer. The result
 // is scaled to unit power, then by `gain_scale`.
-// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:09]
+// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:56:45], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:09]
 accum_scale_target_all_source_mono :: (stream: *Sound_Stream, plane_dir: Vector2, gain_scale: float, target: *Scale_Mapping) {
     if output_channel_count() == 2 {
         accum_scale_target_2_source_mono(stream, plane_dir, gain_scale, target);
@@ -208,7 +208,7 @@ accum_scale_target_all_source_mono :: (stream: *Sound_Stream, plane_dir: Vector2
 
 // Adds gains for input channel `n` of a multichannel stream to every output channel, turning the
 // direction by that channel's source direction. Stops the program if `n` is not a channel of the stream.
-// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16]
+// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:47:46]
 accum_scale_target_all_source_n :: (stream: *Sound_Stream, plane_dir: Vector2, n: s64, gain_scale: float) {
     assert(n >= 0 && n < stream.num_channels);
     direction := channel_plane_direction(stream, plane_dir, n);
@@ -219,6 +219,7 @@ accum_scale_target_all_source_n :: (stream: *Sound_Stream, plane_dir: Vector2, n
 //
 // `.EXTEND_LEFT` and `.EXTEND_RIGHT` use the extra side speakers only on an 8-channel output, and the rear
 // speakers otherwise.
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:06:46]
 source_dir_to_target_dir :: (source_dir_index: Source_Direction) -> Audio_Channel, success := true {
     if source_dir_index == {
         case .MONO; return .CENTER, true;
@@ -290,6 +291,7 @@ update_panning_helper_for_many_channel_music :: (stream: *Sound_Stream, gain_sca
 //
 // On stereo output a mono stream is split evenly, a stereo stream passes through, and other layouts go
 // to the side their source direction points to.
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:06:53]
 update_panning_helper_for_locked_output :: (stream: *Sound_Stream, gain_scale: float) {
     channels := output_channel_count();
 
@@ -320,6 +322,7 @@ update_panning_helper_for_locked_output :: (stream: *Sound_Stream, gain_scale: f
 // Music on more than two speakers, and streams without a position (no listener, not `.SPATIALIZED`,
 // `.AMBIENT`, `.MUSIC` or the `.UI` category) get fixed gains. Others are panned by where they are
 // relative to the listener, which is stored in `stream.last_plane_dir`.
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:07:07]
 update_panning_helper :: (stream: *Sound_Stream, gain_scale: float) {
     if (stream.user_flags & .MUSIC) && output_channel_count() > 2 {
         update_panning_helper_for_many_channel_music(stream, gain_scale);

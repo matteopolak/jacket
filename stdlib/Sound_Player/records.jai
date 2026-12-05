@@ -16,11 +16,11 @@ Audio_Channel :: enum u16 {
 // The number of `Audio_Channel` values.
 ACHANNEL_MAX :: #run enum_highest_value(Audio_Channel) + 1;
 // The most channels the output can have: `ACHANNEL_MAX`.
-// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:35:28], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:16]
+// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:56:45], [@jblow-stream-2019-01-29-programming-slideshow-software-from-scratch-0qdfsluqkv0, 0:35:51]
 OUTPUT_CHANNELS_MAX :: ACHANNEL_MAX;
 
 // The most channels one sound can have.
-// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:10], [@jblow-stream-2019-01-29-compiler-programming-7, 0:26:34], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:32:42]
+// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:10], [@jblow-stream-2019-01-29-compiler-programming-7, 0:26:34], [@jblow-stream-2019-01-29-programming-slideshow-software-from-scratch-0qdfsluqkv0, 0:35:51]
 MAX_CHANNELS_PER_SOUND :: 8;
 
 // Groups of streams that share a mix level.
@@ -236,14 +236,14 @@ Fill_Region_Result :: struct {
 }
 
 // A span of frames of a sound that can be read from `memory`.
-// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:32], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 3:36:26]
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:47:41], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:32], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 3:36:26]
 Buffer_Bounds :: struct {
     start, end: s64;
     memory: *void;
 }
 
 // A speaker pair that a sound can be panned between, with the inverse of the matrix of their directions.
-// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:39:54]
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:54:45], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:39:54]
 Vbap_Arc :: struct {
     speaker1: Audio_Channel;
     speaker2: Audio_Channel;

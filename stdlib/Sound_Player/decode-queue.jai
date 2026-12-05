@@ -10,7 +10,7 @@
 decode_queue_initted := false;
 
 // The pages that wait to be decoded.
-// Sources: [@jblow-stream-2019-09-04-compiler-stuff, 2:00:41], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:57:49]
+// Sources: [@jblow-stream-2019-09-04-compiler-stuff, 2:00:41], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:05:44], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:57:49]
 decode_queue: [..] *Cached_Decoder_Page;
 // Signalled when a page is added to `decode_queue`.
 decode_queue_semaphore: Semaphore;
@@ -29,7 +29,7 @@ completed_queue_lock: Mutex;
 
 // Starts the decode worker. Does nothing when it is already running. If the thread cannot be created
 // `decode_queue_initted` stays false and decoders decode on the spot.
-// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:21:37], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:35:06]
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:21:37], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:59:01], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:35:06]
 init_sound_player_decode_queue :: () {
     if decode_queue_initted return;
 

@@ -157,6 +157,7 @@ accumulate_buffer_f :: (accumulator: *Audio_Dest_Sample, num_samples: s64, sourc
 // ```
 // if accumulate_stream(stream, accumulator, frames) stream.internal_flags |= .FADING_OUT;
 // ```
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:47:31]
 accumulate_stream :: (stream: *Sound_Stream, accumulator: [] Audio_Dest_Sample, num_samples: s64) -> bool {
     assert(num_samples >= 0 && num_samples <= accumulator.count);
     if !stream || !stream.sound_data return false;
