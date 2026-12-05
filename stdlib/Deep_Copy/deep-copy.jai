@@ -1,13 +1,6 @@
 #import "Basic";
 
-#scope_module
-// With `DC_DEBUG`, steps the visit printout back out one level.
-#if DC_DEBUG record_leave :: () {
-    lock_statistics();
-    defer unlock_statistics();
-    indent -= 1;
-}
-#scope_export
+Trace :: #import "internal/deep-copy-trace";
 
 #scope_export
 // Copies `value` and everything it points to, and returns the copy (null for null). Pointers that
@@ -79,7 +72,11 @@ copy_value :: (target: *void, source: *void, info: *Type_Info, map: *Pointer_Map
     depth := record_visit();
 
     defer {
-        #if DC_DEBUG record_leave();
+        #if DC_DEBUG {
+            lock_statistics();
+            defer unlock_statistics();
+            Trace.visit_depth -= 1;
+        }
     }
 
     #if DC_DEBUG && DEBUG_PRINT print("Deep_Copy depth % kind %\n", depth, cast(s64) info.type);
@@ -193,8 +190,8 @@ record_visit :: () -> int {
     helper_count += 1;
 
     #if DC_DEBUG {
-        indent += 1;
-        return indent;
+        Trace.visit_depth += 1;
+        return Trace.visit_depth;
     } else return 0;
 }
 

@@ -1,11 +1,5 @@
-#scope_module
-// The nesting depth of the helper that is running.
-#if DC_DEBUG indent := 0;
-#scope_export
-
 #import "Hash_Table";
 
-#scope_export
 // Options for `Deep_Copy`: a proc to rewrite every string it copies, and whether to follow
 // pointers to structs.
 // Sources: [@jblow-stream-2024-11-06-compiler-q-september-2024, 2:17:45]
