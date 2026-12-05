@@ -51,10 +51,8 @@ main :: () {
     P.add(*creator, "mid", mid_bytes);
 
     sorted_path := "simple-package-sorted.simp";
-    ordered_path := "simple-package-ordered.simp";
 
     assert(P.write(*creator, sorted_path));
-    assert(P.write(*creator, ordered_path, sort_contents = false));
 
     sorted_bytes, read_ok := F.read_entire_file(sorted_path);
 
@@ -82,21 +80,7 @@ main :: () {
     all_ok &= check_entries("file", *file_package);
     E.free_package(*file_package);
 
-    ordered_bytes, ordered_ok := F.read_entire_file(ordered_path);
-
-    assert(ordered_ok);
-    defer free(ordered_bytes);
-    // Add order is kept: the entries are zeta, alpha, mid.
-    ordered: P.Load_Package;
-
-    assert(P.init_from_memory(*ordered, .{ ordered_bytes.count, ordered_bytes.data }));
-    print("ordered names=%,%,%\n", ordered.entries[0].name, ordered.entries[1].name, ordered.entries[2].name);
-    assert(ordered.entries[0].name == "zeta" && ordered.entries[1].name == "alpha" && ordered.entries[2].name == "mid");
-    all_ok &= check_entries("ordered", *ordered);
-    release(*ordered);
-
     assert(F.file_delete(sorted_path));
-    assert(F.file_delete(ordered_path));
     assert(all_ok);
     print("ok\n");
 }

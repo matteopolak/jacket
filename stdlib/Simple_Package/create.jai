@@ -34,10 +34,10 @@ add :: (package: *Create_Package, entry_name: string, data: [] u8) {
 // Writes the package to `filename`. Returns false when sizes overflow or the file can't be
 // written.
 //
-// - sort_contents: store entries ordered by name, so the file doesn't depend on the order of
-//   [add] calls. Entries with equal names keep that order.
+// Entries are stored ordered by name, so the file doesn't depend on the order of [add] calls. Entries with
+// equal names keep that order.
 // Sources: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 0:28:44], [@demonkingswarn/josh, main.jai:766], [@arjenwitteveen/jai-midi, platforms/linux.jai:149]
-write :: (package: *Create_Package, filename: string, sort_contents := true) -> bool {
+write :: (package: *Create_Package, filename: string) -> bool {
     count := package.entries.count;
     if count < 0 || count > 0x7fffffffffffffff / size_of(*Entry_Info) return false;
 
@@ -46,7 +46,7 @@ write :: (package: *Create_Package, filename: string, sort_contents := true) -> 
 
     defer B.free(order.data);
     for *entry, index: package.entries order[index] = entry;
-    if sort_contents && !sort_entry_pointers(order) return false;
+    if !sort_entry_pointers(order) return false;
 
     toc_offset: s64 = 64;
     total: s64 = 128;

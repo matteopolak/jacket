@@ -73,12 +73,6 @@ main :: () {
     assert(loaded.entries[1].data[1] == 99);
     release_metadata(*loaded);
     free(owned);
-    assert(P.write(*creator, path, sort_contents = false));
-    assert(P.init_from_file(*loaded, path));
-    assert(loaded.entries[0].name == "zeta" && loaded.entries[1].name == "alpha");
-    owned = loaded.data.data;
-    release_metadata(*loaded);
-    free(owned);
 
     unicode_creator: P.Create_Package;
 
