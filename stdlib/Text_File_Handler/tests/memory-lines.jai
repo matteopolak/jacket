@@ -1,6 +1,5 @@
 // Lines read from in-memory text: version header, full-line and trailing comments, blank lines, and no final newline.
 #import "Basic";
-#import "Hash_Table";
 H :: #import "Text_File_Handler";
 
 main :: () {
@@ -49,13 +48,6 @@ main :: () {
     for owned: lines free(owned);
 
     array_free(lines);
-
-    // file_to_table with the same text keeps the same keys.
-    ok_table, table := H.file_to_table("memory", use_data_from_memory = true, data_from_memory = "x\n\ny\nx\n", do_version_number = false);
-
-    print("table ok=% count=%\n", ok_table, table.count);
-    assert(ok_table && table.count == 2);
-    for table free(it_index);
 
     print("ok\n");
 }

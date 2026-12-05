@@ -1,9 +1,6 @@
 #import "Basic";
 H :: #import "Text_File_Handler";
 F :: #import "File";
-T :: #import "Hash_Table";
-
-using T;
 
 reports: s64;
 
@@ -64,12 +61,6 @@ main :: () {
     H.warn(handler, "warning %", 7);
     H.error(handler, "error %", "message");
     assert(reports == 3);
-    table_ok, table := H.file_to_table("portable-text-handler.tmp");
-
-    assert(table_ok && table.count == 2 && T.table_contains(*table, "alpha") && T.table_contains(*table, "beta"));
-    for table free(it_index);
-
-    T.deinit(*table);
     assert(F.file_delete("portable-text-handler.tmp"));
     print("ok\n");
 }

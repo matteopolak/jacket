@@ -1,7 +1,7 @@
 // A line reader for simple text and configuration files.
 //
 // It skips blank lines and `#` comments, can read a `[version]` header, and reports problems with
-// the file and line number through the context logger. Use `file_to_array` or `file_to_table` to
+// the file and line number through the context logger. Use `file_to_array` to
 // load a whole file, or a `Text_File_Handler` to go line by line.
 //
 // ```jai

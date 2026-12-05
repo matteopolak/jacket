@@ -222,35 +222,9 @@ file_to_array :: (filename: string, do_trim := true, skip_blank_lines := true, d
     return true, result;
 }
 
-// Like `file_to_array`, but returns the lines as the keys of a table, so repeated lines are kept once. The
-// second result is the table. The caller frees each key and the table (`deinit` from Hash_Table). On a
-// failure it is `false` and an empty table.
-//
-// ```jai
-// ok, table := file_to_table("set.txt", use_data_from_memory = true, data_from_memory = "x\ny\nx\n");
-// assert(ok && table.count == 2);
-// ```
-file_to_table :: (filename: string, do_trim := true, skip_blank_lines := true, do_version_number := false, use_data_from_memory := false, data_from_memory := "", loc := #caller_location) -> (success: bool, table: T.Table(string, void)) {
-    success, lines := file_to_array(filename, do_trim, skip_blank_lines, do_version_number, use_data_from_memory, data_from_memory, loc);
-
-    defer array_free(lines);
-    table: T.Table(string, void);
-    if !success return false, table;
-
-    unit: void;
-
-    for line: lines {
-        if T.table_contains(*table, line) free(line);
-        else T.table_add(*table, line, unit);
-    }
-
-    return true, table;
-}
-
 #scope_file
 S :: #import "String";
 F :: #import "File";
-T :: #import "Hash_Table";
 
 space :: (byte: u8) -> bool {
     return byte == #char " " || byte == #char "\t" || byte == #char "\n" || byte == #char "\r";
