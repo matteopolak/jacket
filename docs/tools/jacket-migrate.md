@@ -29,10 +29,18 @@ The project's `jacket.toml` sets which files belong to the project, as for `jack
 | `ifx-semicolon-before-else` | `ifx c a; else b` | `ifx c a else b` |
 | `table-find-result-order` | `value, found := table_find(t, k);` | `found, value := table_find(t, k);` |
 | `place-directive` | `#place a;` before a struct member | `#overlay(a)` before it |
+| `backtick-return` | `` `return x; `` in a macro | `return,invoker x;` |
+| `backtick-defer` | `` `defer s; `` in a macro | `defer,scope(caller) s;` |
+| `backtick-push-context` | `` `push_context,defer_pop c; `` in a macro | `push_context,defer_pop(caller) c;` |
+| `backtick-name` | `` `name += 1; `` in a macro | `caller.name += 1;` |
+| `backtick-for-expansion` | a `for_expansion` with `` `it := x; `it_index := i; `` and `#insert body;` | locals, `#scope_bind(iterators)(it, it_index);` and `#insert,scope(body_scope) body;` |
 
 - `table-find-result-order` rewrites only after the checker reports a `bool` used where the first name's value is wanted (`return value;`, `for value`), or a non-`bool` used as the second name's condition. It then swaps every `a, b := table_find(...)` of that file, since a later declaration shows no error until an earlier one is fixed. A table whose values are `bool` type-checks in either order, so a file with no such error is left alone.
 - `ifx-semicolon-before-else` removes the `;` only when an `ifx` with no `else` of its own opens the same expression.
 - `place-directive` handles `#place name;` with a plain member name.
+- The `backtick-*` migrations add `caller := #scope_caller` as the last parameter of the macro, or reuse one it already has, and pick `caller_scope` (then `caller_scope_2`, ...) when the macro uses the name `caller`. All of them mean the same as the old forms, so every occurrence is rewritten.
+- A backtick that declares a name (`` `made := 3; ``) has no replacement and stays, apart from a `for_expansion`'s. A macro that ends in a variadic parameter cannot take the parameter, and a `for_expansion` is called with a fixed parameter list: each gets a note.
+- `backtick-for-expansion` needs every backtick-declared name to be declared once, in a block that holds every `#insert` of the body. A name declared in the branches of an `if`, or several names in one statement (`` `a, `b := f(); ``), get a note.
 
 ### Caveats
 
