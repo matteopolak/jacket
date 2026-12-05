@@ -38,7 +38,7 @@ MyWindowProc :: (hwnd: HWND, message: u32, wParam: WPARAM, lParam: LPARAM) -> s6
     }
 
     if message == WM_DEVICECHANGE {
-        if Devices.decode(wParam, cast(*DEV_BROADCAST_HDR) lParam, the_gamepad_handler) return 1;
+        if Devices.decode(wParam, cast(*DEV_BROADCAST_HDR) lParam, Devices.on_change) return 1;
     }
 
     if message == WM_MOUSEMOVE {

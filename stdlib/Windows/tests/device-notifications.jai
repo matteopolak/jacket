@@ -1,7 +1,7 @@
 // test: only(.WINDOWS)
 #import "Basic";
 W :: #import "Windows";
-I :: #import "Input";
+Devices :: #import "internal/input/windows-devices";
 WC :: #import "Window_Creation";
 
 user32 :: #library,system "user32";
@@ -42,8 +42,8 @@ main :: () {
 
     assert(window != null);
     defer assert(W.DestroyWindow(window) != 0);
-    I.the_gamepad_handler = changed;
-    defer I.the_gamepad_handler = null;
+    Devices.on_change = changed;
+    defer Devices.on_change = null;
     packet: Packet;
     packet.header.dbch_size = size_of(Packet);
     packet.header.dbch_devicetype = W.DBT_DEVTYP_DEVICEINTERFACE;

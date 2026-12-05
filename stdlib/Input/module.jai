@@ -73,9 +73,6 @@ mouse_delta_z: int;
     // Whether the window is minimized.
     // Sources: [@focus-editor/focus, src/draw.jai:15], [@qiekn/mewlife, modules/imgui_sgpu/input.jai:51], [@goldhorizon/focal, src/draw.jai:15]
     window_minimized := false;
-    // The procedure that is called when a gamepad connects or disconnects. Its arguments are the
-    // device path, whether it connected and whether it is an Xbox controller.
-    the_gamepad_handler: (wide_path: *u16, connect: bool, is_xbox: bool);
 }
 
 // The windows resized since the last `update_window_events`.

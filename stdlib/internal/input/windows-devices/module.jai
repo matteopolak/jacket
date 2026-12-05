@@ -1,5 +1,9 @@
 Change_Proc :: #type (wide_path: *u16, connect: bool, is_xbox: bool);
 
+// Called when a gamepad connects or disconnects, with the device path, whether it connected and whether it is an Xbox
+// controller. Nothing is called while it is `null`.
+on_change: Change_Proc;
+
 decode :: (kind: u64, payload: *Windows_Api.DEV_BROADCAST_HDR, proc: Change_Proc) -> bool {
     if !proc || !payload return false;
     if kind != Windows_Api.DBT_DEVICEARRIVAL && kind != Windows_Api.DBT_DEVICEREMOVECOMPLETE return false;

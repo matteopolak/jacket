@@ -3,13 +3,14 @@
 W :: #import "Window_Creation";
 N :: #import "Windows";
 I :: #import "Input";
+Scale :: #import "internal/window/pixel-scale";
 
 main :: () {
     window := W.create_window(320, 200, "DPI rectangle test");
 
     assert(window != null);
     defer N.DestroyWindow(window);
-    assert(W.get_pixel_scale(window) >= 1);
+    assert(Scale.get_pixel_scale(window) >= 1);
     I.update_window_events();
 
     suggested := N.RECT.{ 100, 120, 612, 520 };
