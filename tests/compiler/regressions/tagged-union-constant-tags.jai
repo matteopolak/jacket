@@ -1,4 +1,3 @@
-// rules: union.12 union.13 union.14 flow.26
 // A tagged union's members may be selected by integer or type constants, not only enum
 // members (sjorsdonkers/toml-jai): `4,, a: u8;`, `-12,, c: s16;`, `u16,, a: s8;`. The
 // type info lists each (constant, member index) pair.

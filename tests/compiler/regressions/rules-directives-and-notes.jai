@@ -1,5 +1,4 @@
-// Checks the claims of docs/language/directives-and-notes.md, one group per rule.
-// rules: note.1 note.2 note.11 note.12
+// Checks behaviour described in docs/language/directives.md.
 #import "Basic";
 #import "Compiler";
 

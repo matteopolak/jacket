@@ -2,7 +2,6 @@
 // every aggregation mode and polarity, implicit and explicit lengths, and the flags they set.
 // Each case's outputs are written as text and hashed (FNV-1a); the expected hash comes from the
 // same calls (the _mm_cmp[ie]str intrinsics) on x86-64 hardware.
-// rules: asm.30
 #import "Basic";
 
 DATA :: u8.[

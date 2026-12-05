@@ -43,7 +43,6 @@ fn multiple_values_and_mixed_declarations() {
     assert!(decl(&stmts[3]).existing().iter().all(|&e| !e));
 }
 
-// rules: decl.22
 #[test]
 fn mixed_declarations_assign_to_places() {
     let stmts = parse("ok:, t.str = f();\nt.items[i].*=, n := g();\na.b, c = h();");

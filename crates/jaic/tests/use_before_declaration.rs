@@ -1,5 +1,5 @@
 //! A constant, procedure or type of a body is visible only below the line that declares it
-//! (`docs/language/scoping.md`, rule scope.19).
+//! (`docs/language/scopes.md`, rule scope.19).
 
 use jaic::diagnostics::{Code, Diagnostic};
 use test_support::compiler::compile_with_modules as compile;
@@ -11,7 +11,6 @@ fn rejected(main: &str) -> Diagnostic {
     *d
 }
 
-// rules: scope.19
 #[test]
 fn a_procedure_called_above_its_declaration_is_an_error() {
     let d = rejected("main :: () { foo(); foo :: () { } }");

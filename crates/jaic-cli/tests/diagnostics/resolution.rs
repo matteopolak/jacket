@@ -255,7 +255,6 @@ fn modify_without_polymorph_variables_is_reported_at_the_block() {
     }
 }
 
-// rules: import.19
 /// jaic's own modules live in stdlib/Extensions and are imported by that path: a bare name
 /// (or the folder) says which import to write, and a removed `long double` module names the
 /// built-in types that replace it.

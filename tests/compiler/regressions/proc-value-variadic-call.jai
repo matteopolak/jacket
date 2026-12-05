@@ -1,6 +1,5 @@
 // A call through a procedure value packs variadic arguments like a direct call: the value keeps
 // the parameter names, defaults and `..` of the procedure or the type it comes from.
-// rules: proc.17
 #import "Basic";
 
 report :: (code: int, fmt: string, args: ..Any) -> string {

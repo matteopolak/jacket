@@ -1,6 +1,5 @@
 // Build_Options.arithmetic_overflow_check = .FATAL also checks the compound operators: `*=` that
 // does not fit its u8 operand stops the program run in the new workspace.
-// rules: overflow.1 overflow.3 overflow.4
 #import "Compiler";
 
 SOURCE :: #string JAI

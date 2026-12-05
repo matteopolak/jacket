@@ -1,7 +1,6 @@
 // Build_Options.cast_bounds_check = .OFF takes the cast check out of the program a workspace
 // writes: a cast that does not fit keeps the low bits silently. Compile-time code keeps the check
 // (crates/jaic-cli/tests/build_profile.rs), so the casts run in `main`.
-// rules: cast.32 cast.33 cast.34
 #import "Basic";
 #import "Compiler";
 

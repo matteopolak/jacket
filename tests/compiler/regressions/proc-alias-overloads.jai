@@ -2,7 +2,6 @@
 // of a same-named procedure in the importing module; an integer meeting a float in
 // arithmetic becomes that float, though comparing them needs a cast; String's replace
 // reports its occurrence count.
-// rules: proc.5
 #import "Basic";
 #import "String";
 

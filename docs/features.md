@@ -23,7 +23,7 @@ This page lists what jaic, its standard library and its tools support, and what 
 
 ## What is missing
 
-- C's 16-byte `long double` exists only as [`#jaic_type long_double`](language/long-double.md). C variadic calls cannot pass it. Under `-interp`, C cannot call back into Jai code that takes one.
+- C's 16-byte `long double` exists only as [`#jaic_type long_double`](extensions/long-double.md). C variadic calls cannot pass it. Under `-interp`, C cannot call back into Jai code that takes one.
 - WebAssembly builds run threads cooperatively and have no processes. They use only pre-opened sockets and directories. They call only the common part of libm (`sin`, `pow`, `fmod`, but not `sinh` or `cbrt`).
 
 Anything unsupported fails with a compile error. It is never silently accepted.

@@ -1,5 +1,4 @@
-// Checks the rules of docs/language/scoping.md (with modules/Rules_Scoping).
-// rules: scope.1 scope.2 scope.3 scope.4 scope.5 scope.6 scope.7 scope.10 scope.11 scope.12 scope.13 scope.14 scope.15 scope.16
+// Checks behaviour described in docs/language/scopes.md.
 #import "Basic";
 using RS :: #import "Rules_Scoping";
 

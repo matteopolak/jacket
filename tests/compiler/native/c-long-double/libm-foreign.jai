@@ -1,4 +1,3 @@
-// rules: ext.2
 // Long_Double passes to and returns from C functions declared with it (here libm's sqrtl),
 // whatever the host's C `long double` is.
 #import "Basic";

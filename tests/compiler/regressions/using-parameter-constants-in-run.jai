@@ -1,6 +1,5 @@
 // A `#run` inside a procedure can read the constants of a `using` parameter's struct type, its
 // struct parameters among them, as it can through `b.N`. Its fields stay out of reach.
-// rules: proc.18
 #import "Basic";
 
 Box :: struct(N: int, types: ..Type) {

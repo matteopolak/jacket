@@ -338,7 +338,7 @@ NARROW = {
 }
 
 # Prose no build or test reads. Jailint's rules test reads its doc, and the rule IDs in
-# docs/language and docs/metaprogramming are checked by the `docs` job, which always runs.
+# docs/metaprogramming are checked by the `docs` job, which always runs.
 PROSE = ["docs/**", "*.md", ".github/*.md"]
 READ_BY_TESTS = ["docs/tools/jailint.md"]
 

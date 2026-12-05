@@ -1,6 +1,5 @@
 // A struct literal's `null` replaces the bytes a union member's default put in the same
 // storage (sjorsdonkers/toml-jai's `Guy.{mytag = .BANANA, banana = null}`).
-// rules: struct.19
 #import "Basic";
 
 Plain :: struct {

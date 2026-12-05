@@ -1,4 +1,3 @@
-// rules: opov.1 opov.2 opov.3 opov.4 opov.5 opov.6 opov.7 opov.9 opov.10 opov.11
 // Self-checking program for the claims in docs/language/operator-overloading.md.
 #import "Basic";
 #import "Bit_Array";

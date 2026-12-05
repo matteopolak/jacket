@@ -21,7 +21,7 @@ How `jaic` passes C structs by value, variadic arguments and C++ method receiver
 
 ### `long double`
 
-C's `long double` ([`#jaic_type long_double`](../language/long-double.md)) and `float128` are 16-byte values with one `F80` (x87) or `F128` field. System V passes a lone `F80` in a 16-aligned stack slot and returns it in `st0`. AArch64 Linux treats `F128` as a float HFA member; MinGW x64 passes it by reference. `interp/native/wide.rs` uses inline-asm call blocks for these. Callbacks with these types are rejected, and variadic `long double` is a compile error.
+C's `long double` ([`#jaic_type long_double`](../extensions/long-double.md)) and `float128` are 16-byte values with one `F80` (x87) or `F128` field. System V passes a lone `F80` in a 16-aligned stack slot and returns it in `st0`. AArch64 Linux treats `F128` as a float HFA member; MinGW x64 passes it by reference. `interp/native/wide.rs` uses inline-asm call blocks for these. Callbacks with these types are rejected, and variadic `long double` is a compile error.
 
 ### C++ methods
 

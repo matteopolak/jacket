@@ -1,6 +1,5 @@
 // Reviewed Basic wide-integer helpers, through the public facade. Struct-wide
 // arithmetic operators from an old private file are not a reviewed public API.
-// rules: num.15
 #import "Basic";
 
 program_result :: () -> s64 {

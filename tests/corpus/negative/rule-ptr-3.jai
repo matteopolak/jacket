@@ -1,4 +1,3 @@
-// rules: ptr.3
 // `remove` outside a for loop over an array is rejected.
 main :: () {
     count := 3;

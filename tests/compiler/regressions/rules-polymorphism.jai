@@ -1,4 +1,3 @@
-// rules: poly.1 poly.2 poly.3 poly.4 poly.5 poly.6 poly.7 poly.8 poly.11 poly.12 poly.13 poly.14
 // Self-checking program for the claims in docs/language/polymorphism.md.
 #import "Basic";
 

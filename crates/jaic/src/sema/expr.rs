@@ -650,7 +650,7 @@ impl Compiler {
                 // Types flow up through a cast: the operand is typed on its own and then
                 // converted, so `cast(float32) (0 - w)` subtracts in `w`'s type. Only literals that
                 // have no type of their own (`.NAME`, `.{...}`, `.[...]`) are matched against
-                // the target {#cast.29}.
+                // the target.
                 let operand_expected = (cast_operand_needs_target(value)
                     || (self.ty.types.wide_float(target).is_some() && is_decimal_literal(value)))
                 .then_some(target);
@@ -1115,7 +1115,7 @@ fn is_decimal_literal(e: &ast::Expr) -> bool {
 
 /// Whether a cast operand has no type without context: an inferred `.NAME`, an untyped `.{...}`
 /// or `.[...]`, or operators and `ifx` built only from those (`cast(Flags) (.A | .B)`).
-/// Everything else is typed bottom-up before the cast converts it {#cast.29}.
+/// Everything else is typed bottom-up before the cast converts it.
 fn cast_operand_needs_target(e: &ast::Expr) -> bool {
     match &e.kind {
         _ if takes_context_type(e) => true,

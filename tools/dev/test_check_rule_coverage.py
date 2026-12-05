@@ -6,9 +6,8 @@ from check_rule_coverage import report
 
 class RuleCoverageTests(unittest.TestCase):
     def fixture(self, root, doc, tests):
-        (root / "docs/language").mkdir(parents=True)
         (root / "docs/metaprogramming").mkdir(parents=True)
-        (root / "docs/language/enums.md").write_text(doc)
+        (root / "docs/metaprogramming/enums.md").write_text(doc)
         (root / "tests/stdlib").mkdir(parents=True)
         for name, text in tests.items():
             (root / "tests/stdlib" / name).write_text(text)

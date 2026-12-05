@@ -108,7 +108,7 @@ jobs:
         run: python3 tools/ci/ci_changes.py
   docs:
     # Runs for every change, docs-only ones too: the rule IDs that tests cite must exist in the
-    # language docs. Also lists the doc rules no test cites (tools/dev/check_rule_coverage.py).
+    # metaprogramming docs. Also lists the doc rules no test cites (tools/dev/check_rule_coverage.py).
     if: contains(fromJSON(needs.changes.outputs.jobs), 'docs')
     name: rule coverage
     needs: changes

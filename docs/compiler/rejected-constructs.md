@@ -37,7 +37,7 @@ help: copy it first: `copy := x;` and take `*copy`
 | `note-with-spaces` | `@skip_on(.MACOS, reason = "x y")` (a warning) | a note without whitespace: `@range(1,64)` |
 | `deprecated-backtick` | `` `return ``, `` `defer ``, `` `push_context,defer_pop `` or `` `name `` in a macro (a warning, in the program's own files) | `return,invoker`, `defer,scope(caller)`, `push_context,defer_pop(caller)`, `caller.name`; `jacket migrate` rewrites them |
 
-`declaration-hides-import` is rejected whether or not the declaration is used. The check covers the program's own files only, because a library's clash with its own imports is its author's to resolve. A namespaced import never clashes. See [procedures](procedures.md) and [scoping](scoping.md).
+`declaration-hides-import` is rejected whether or not the declaration is used. The check covers the program's own files only, because a library's clash with its own imports is its author's to resolve. A namespaced import never clashes. See [procedures](../language/procedures.md) and [scoping](../language/scopes.md).
 
 ## How a construct is rejected
 
@@ -48,7 +48,7 @@ help: copy it first: `copy := x;` and take `*copy`
 - `note-with-spaces` is a warning in every module, and the note keeps its text.
 - `deprecated-backtick` is a warning for the program's own files and is silent in libraries, whose authors migrate them.
 - `#target_features` stays a warning for the program's own files and is silent in libraries. The standard library's SIMD dispatch uses it.
-- Other rejected forms are documented elsewhere: `implicit-narrowing` ([casts](casts-and-conversions.md)), `ambiguous-procedure-value` ([procedures](procedures.md)), `shadows-builtin-type` ([declarations](declarations-and-constants.md)), and the reserved words (`parse-keyword-declared`, [parser](../compiler/parser.md)).
+- Other rejected forms are documented elsewhere: `implicit-narrowing` ([casts](../language/casts.md)), `ambiguous-procedure-value` ([procedures](../language/procedures.md)), `shadows-builtin-type` ([declarations](../language/declarations.md)), and the reserved words (`parse-keyword-declared`, [parser](../compiler/parser.md)).
 
 ## Changing it
 

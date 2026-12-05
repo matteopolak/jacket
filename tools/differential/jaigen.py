@@ -8,7 +8,7 @@ folds its state into a 64-bit FNV-style checksum `H` as it goes, prints intermed
 floats, enums, structs, strings through Basic's formatting) and ends with the checksum. Every backend must
 print the same text; tools/differential/jaic_diff.py runs them (`gen:SEED:COUNT`).
 
-Only behaviour that docs/language/*.md defines is generated:
+Only behaviour that docs/language describes is generated:
 - integer + - * wrap at the type's width (numbers.md); shift and rotate amounts are masked below the width;
   division and remainder only by a divisor that is neither 0 nor -1 (truncating, numbers.md);
 - integer casts that may not fit are written `cast,trunc` or `cast,no_check` and wrap

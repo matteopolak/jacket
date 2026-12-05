@@ -1,5 +1,4 @@
 // A bare `xx` argument picks the overload that takes one item over the one that takes a slice.
-// rules: cast.37
 #import "Basic";
 
 Append :: inline (buf: *[] $T, item: T) {

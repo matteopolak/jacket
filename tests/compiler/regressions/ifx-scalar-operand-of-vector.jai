@@ -1,6 +1,5 @@
 // An `ifx` of untyped number constants that is an operand of a vector operator is a number, not
 // the vector on the other side.
-// rules: flow.32
 #import "Basic";
 #import "Math";
 

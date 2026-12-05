@@ -113,7 +113,6 @@ fn run_passes_program_arguments() {
 /// interpreter's soft-float runs x87 (`x86_64-linux-gnu`, `x86_64-apple-darwin`) and binary128
 /// (`aarch64-linux-gnu`, `wasm32`) arithmetic whatever the host. `#jaic_type` rejects names it
 /// does not know.
-// rules: ext.1 ext.3 ext.4 ext.8 ext.9 ext.17
 #[test]
 fn long_double_extension_on_wide_targets() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -768,7 +767,6 @@ fn unwritten_workspace_output_names_the_path_and_the_command() {
 
 /// `-no_dce` type-checks module bodies nothing calls; by default only the program's own
 /// unreferenced bodies are checked.
-// rules: dce.2 dce.6 dce.8
 #[test]
 fn dead_code_elimination_flag() {
     let dir = TempDir::new("cli-no-dce");
@@ -819,7 +817,6 @@ fn dead_code_elimination_flag() {
 
 /// A struct constant nothing uses is checked after its struct is laid out, so it can name the
 /// struct's members, also in a struct declared inside another struct.
-// rules: dce.13
 #[test]
 fn unreferenced_struct_constant_names_a_member() {
     let dir = TempDir::new("cli-struct-constant");

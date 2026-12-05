@@ -1,5 +1,4 @@
 // A procedure literal stored in a struct-literal field may return several values.
-// rules: proc.13
 #import "Basic";
 
 Pad :: struct {

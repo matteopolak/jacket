@@ -1,6 +1,5 @@
 // A mixed declare-and-assign list may assign to members, array elements and dereferences:
 // `ok:, t.str = f();` declares `ok` and stores the second result in `t.str`.
-// rules: decl.22
 #import "Basic";
 #import "String";
 

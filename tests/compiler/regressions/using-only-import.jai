@@ -1,6 +1,5 @@
 // Reviewed module filters expose only selected short names. The named module
 // remains available for explicit qualified access to its other public exports.
-// rules: import.17 import.18
 using,only(print, String_Builder) B :: #import "Basic";
 using,only(join) S :: #import "String";
 

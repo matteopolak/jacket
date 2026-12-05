@@ -1,51 +1,84 @@
-# The implicit context
+# The context
 
-Every ordinary procedure receives a hidden pointer to the context. The context holds the allocator, logger, temporary storage and thread index, plus any fields declared with `#add_context` {#ctx.1}. `context` is the active value, and `#Context` is its type. The compiler builds `#Context` for the whole program.
+The implicit `context`, `push_context` and `#add_context`.
 
-`push_context` swaps in a modified copy for a lexical scope {#ctx.2}.
+## The implicit context
+
+The context is passed to every procedure as a hidden argument, and it is the first parameter in the parameter list. A caller does not name the context when it calls a procedure. A procedure reached through a C call routine requires a context before it can execute. [@valentin-ignatev-2026-04-16-ai-jai-future-programming, 0:23:00] [@reddit-2025-10-16-do-you-know-how-implicit-context-njtvsry] [@jblow-stream-2020-07-23-compiler-lets-documenting, 0:21:54] [@gabriel-miranda-2026-11-02-making-ui-library-from-scratch-using, 0:41:53] [@gabriel-miranda-2026-11-02-making-ui-library-from-scratch-using, 0:36:49]
+
+Callers pass the context by reference, so its data is not copied at each call, and a change a callee makes to the context can be seen by the caller. A context may be stored at any location, and the code using it holds only a pointer. [@jblow-2015-05-21-q-implicit-context, 0:01:58] [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 1:20:09]
+
+A procedure changes the context by writing to one of its members or by pushing a new context. A member change is visible to procedures called afterward and persists after the procedure returns. A callee may place information in the context for its caller to read. [@jblow-stream-2020-07-23-compiler-lets-documenting, 0:27:14] [@jblow-stream-2020-07-23-compiler-lets-documenting, 0:42:36] [@gabriel-miranda-2026-11-02-making-ui-library-from-scratch-using, 0:37:21] [@jblow-stream-2019-01-29-libraries-discussion, 0:08:50]
+
+## Representation
+
+The context itself is a structure held in memory, and code handles it through a pointer. The compiler stores that pointer outside thread-local storage and does not reserve R15 to hold it. Which register carries the context pointer is implementation-defined and differs by architecture. [@reddit-2025-10-16-do-you-know-how-implicit-context-njruci1] [@jblow-stream-2023-06-28-programming-language-user-q, 1:51:22] [@jblow-stream-2019-01-29-compiler-programming-2, 1:54:51] [@jblow-stream-2019-01-29-compiler-programming-more-polymorphism-cleanup, 1:52:30] [@jblow-stream-2019-01-29-compiler-programming-more-polymorphism-cleanup, 1:51:46]
+
+## Context members
+
+The context begins with the members of `Context_Base`, and procedures may append further members to it. A custom context starts with the base context fields at its beginning. The compiler implements `context` itself, and the standard library does not. The base struct is available throughout the whole program. [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:44:30] [@valigo-2025-10-19-test-runner-from-scratch-advanced, 2:41:52] [@jblow-stream-2020-07-23-compiler-lets-documenting, 0:25:57] [@jblow-2017-06-05-demo-temporary-storage-expandable-context, 0:01:35]
+
+The base context holds a stack trace, a thread identifier, the allocation procedures, the logging and assertion procedures, and temporary storage. Some of these fields determine how allocation and logging behave. `Context_Base` holds a pointer to `Temporary_Storage`, and that pointer can be redirected to another storage object of the same kind. [@jblow-stream-2020-07-23-compiler-lets-documenting, 0:24:50] [@nuno-afonso-2020-01-29-joy-programming-jai-part-10-contexts, 0:00:32] [@jblow-stream-2020-07-23-compiler-lets-documenting, 0:38:03] [@reddit-2023-02-10-transcript-december-2022-qa-j7ycipk]
+
+Every function that accepts a context knows the context type at compile time. Two pushed contexts can hold different values in their fields while sharing one type and one set of fields. [@valigo-2025-10-19-test-runner-from-scratch-advanced, 2:39:43] [@valigo-2025-10-19-test-runner-from-scratch-advanced, 2:41:17]
+
+## Adding members with `#add_context`
+
+The directive takes a declaration, and that declaration enters the context unchanged. Arbitrary statements may also follow it. The following adds a member named `epic_fail` of type `Test_Report` to the context. [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:45:34] [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 2:29:16] [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 1:01:31]
 
 ```jai
-#add_context depth: int = 7;
-show :: () { print("depth=%\n", context.depth); }
-inner :: () {
-    new_context := context;
-    new_context.depth = 99;
-    push_context new_context { show(); }   // depth=99
-    show();                                // depth=7
-}
+#add_context epic_fail: Test_Report;
 ```
 
-The example prints `depth=99` inside the block and `depth=7` after it {#ctx.4}.
+A declaration that carries an initial value makes the member hold that value from the start. The following adds a member `value` initialized to 42. [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 2:27:25]
 
-## Passing and changing the context
+```jai
+#add_context value := 42;
+```
 
-- `context.depth += 1` writes through the active pointer, so callees see it {#ctx.5}.
-- `push_context` restores the previous context on any exit, including `return`, `break` and `continue` {#ctx.6}.
-- `push_context,defer_pop ctx;` keeps the context until the end of the enclosing block {#ctx.7}.
-- With no context given, `push_context { }` and `push_context,defer_pop;` push a copy of the current one, so the block's changes stay inside it. In a `#c_call` or `#no_context` procedure they push a default `#Context` {#ctx.14}.
-- `#c_call`, `#no_context` and `#intrinsic` procedures have no hidden parameter {#ctx.8}. Direct and indirect calls pass the active pointer {#ctx.13}.
-- Using `context` in a procedure without a hidden parameter is an error {#ctx.9}.
-- A `#c_call` body can make a context: `new_context: #Context; push_context new_context { ... }` {#ctx.10}.
+Declarations from `#add_context` are processed before any function is compiled. Once the compiler has settled what the context contains, the context is locked and no member can be inserted into it. If the context does not compile, the program cannot proceed. [@jblow-stream-2022-01-14-dangerous-threads-crew-starring-casey-white, 0:59:26] [@jblow-stream-2020-07-23-compiler-pro-gramming-pipeline-cleanup-stuff, 1:50:04]
 
-## Adding fields
+The main program and every module it uses may add members to the context. The compiler adds the base context as its first `add context` operation. [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:46:10] [@valigo-2025-10-19-test-runner-from-scratch-advanced, 2:43:50]
 
-Add context fields with `#add_context` in Jai, not in the compiler.
+## Initialization
 
-- `#add_context` is only legal at file scope {#ctx.11}.
-- All additions share one program `#Context`, so field names must be unique, even across differently parameterised imports. Declare a shared extension once in a common module.
-- `#add_context name :: value;` is a constant reachable as `context.name`, resolved in the declaring file {#ctx.12}. It shows up in `type_info(type_of(context)).members` with the `CONSTANT` flag.
-- Plain `#if` is expanded before the initial type is built, so conditional additions take part in that layout.
-- A file imported while compile-time code is running may append members. The compiler initializes their new storage with their defaults.
-- The live compile-time context reserves at least 4096 bytes, or the initial type's size if that is larger. Later additions must fit that reserved capacity.
+Code that the compiler runs when the program begins sets the context up. Setup of a context happens before the context is first used, and teardown happens after that use ends. Temporary storage for a new context is set up before `push_context` is called. [@jblow-stream-2019-01-29-compiler-work, 3:56:26] [@tsoding-daily-2021-02-19-simulating-computer-cellular-automata-day-4, 0:25:50] [@the-audio-programmer-2023-04-17-chowdsp-coding-livestream-9-jai-real, 2:01:13]
 
-## What decides the context's fields
+## The `context` keyword
 
-- The base members come from the selected prelude (`JAIC_PRELUDE` or the compiler's default), its `FIRST_ADD_CONTEXT` block, and the runtime's `Context_Base`.
-- The compiler evaluates `FIRST_ADD_CONTEXT`, then adds the program's `#add_context` fields with their defaults {#ctx.3}.
-- `Context_Base` supplies only the base members. It is not the completed program type and is not interchangeable with `#Context`.
-- Do not assume one fixed field layout across programs or preludes.
-- A user declaration named `Context` is an ordinary declaration with its own API page. It does not define `#Context`.
+`context` is a keyword that denotes the global data record and cannot be used as an ordinary identifier. The compiler rejects a struct literal that assigns a value to `context`. At global scope the keyword has no meaning. [@jblow-stream-2026-02-05-value, 0:43:30] [@jblow-stream-2025-07-24-maybe-few-chill-compiler-things-i, 0:25:02]
 
-## Changing it
+Using `context` in a construct that has no context is a compile error. Taking the address of something reached through `context` is an error in a scope where that operation is meaningless, such as global scope. [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 4:23:21] [@jblow-stream-2025-07-24-maybe-few-chill-compiler-things-i, 0:53:45]
 
-Code: `has_context` in `crates/jaic/src/sema/procs/signature.rs`, `context_type` in `crates/jaic/src/sema/structs/fields.rs`.
+## Pushing a context
+
+`push_context` makes the given context current. A context passed to it is taken by value. The pushed context is in effect inside the braces that follow, and when that scope closes, the prior context becomes current again. [@jblow-stream-2023-06-28-programming-language-user-q, 1:51:30] [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 1:18:43] [@tsoding-daily-2026-05-27-i-rewrote-my-entire-project-jai, 1:46:45]
+
+A `#context` scope makes the selected context the global context while the scope lasts, and it applies on that thread. A custom context may hold members that are set before it is pushed. Code in the pushed scope can read such a member through the context rather than through a global variable. The following sets `current_level_set` on `new_context` and then pushes it. [@jblow-2017-11-27-game-engine-programming-turn-based-game, 1:42:36] [@nwcpp-northwest-c-2024-10-22-productive-programming-jai-programming-language, 0:50:02]
+
+```jai
+new_context.current_level_set = editor_level_set
+push_context new_context
+```
+
+Copying the context, modifying the copy and then pushing the copy leaves subsequent code unaffected. A procedure may push a new context, and that context is popped automatically. [@context-free-2022-08-01-context-dynamic-scope-lisp-jai-odin, 0:10:43] [@context-free-2022-08-01-context-dynamic-scope-lisp-jai-odin, 0:10:32]
+
+`push_context` is permitted only with `defer pop` attached. Attaching `defer pop` to a `push_context` outside any block is a compile error. [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 3:49:00]
+
+## Allocators
+
+Procedures use `context.allocator` as their default allocator, and that allocator may be overridden while the program runs. The standard memory allocator obtains memory by calling `context.allocator`, and programs may request memory from `context.allocator` directly. [@jblow-stream-2021-03-21-lets-documenting-about-memory-management, 3:07:01] [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:21:19] [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:22:57]
+
+The compiler accepts `context.allocator` as the default value of a function argument, as a special case. Arrays whose size is dynamic draw their memory from `context.allocator`, and so do string allocations. The allocator field of the context determines which allocator external libraries employ for dynamic memory. [@jblow-stream-2023-05-13-highlight-compiler-q-plus-chai-ice, 0:47:34] [@jblow-2023-03-14-compiler-q-march-4-2023, 0:47:34] [@nwcpp-northwest-c-2024-10-22-productive-programming-jai-programming-language, 0:41:28] [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:56:04] [@the-audio-programmer-2023-04-17-chowdsp-coding-livestream-9-jai-real, 0:18:30]
+
+If no allocator is named explicitly, allocation uses the contextual allocator when one is set, and otherwise the system's default allocator is used. A thread that receives a logging context while its allocator is null allocates through the system allocator. [@jblow-2015-05-21-demo-implicit-context, 0:45:10] [@jblow-2015-05-21-q-implicit-context, 0:04:51]
+
+An allocator placed in the context reaches every procedure called beneath it, library code included. The allocator can be replaced by exchanging `context.allocator` for another. A context change can temporarily substitute an allocator or logger for a portion of the program. [@janpaul123-2021-02-10-jp-plays-jai-twitch-stream-2020, 1:27:55] [@jblow-2015-05-21-demo-implicit-context, 0:18:16] [@lambdaconf-2025-07-09-jonathan-blow-jai-demo-design-explanation, 1:06:55] [@jblow-stream-2025-03-17-documentholio, 2:52:51]
+
+Within the scope of a pushed context, default allocation uses the allocator held by that context. Custom procedures may be substituted for the procedure pointers held in the context, so code that never anticipated allocator substitution still receives the substituted allocator. Custom allocators may be placed into the context, and the temporary allocator may be changed. Wrapping a library call in a context that uses the temporary allocator sends its allocations to temporary storage. [@the-audio-programmer-2023-04-17-chowdsp-coding-livestream-9-jai-real, 1:05:32] [@jblow-2017-06-05-demo-temporary-storage-expandable-context, 0:01:56] [@jblow-2020-12-06-q-programming-language-users, 2:48:09] [@jblow-2017-06-05-q-temporary-storage-expandable-context, 0:26:55]
+
+## Threads
+
+Each thread owns a separate context, and a context is not designed to be shared between threads. A thread receives its context as a pointer. Reading context data is thread-safe. [@jblow-stream-2020-07-23-compiler-lets-documenting, 0:22:04] [@raphael-luba-2025-07-30-smashing-bugs-compiler, 0:12:05] [@valigo-2025-10-19-test-runner-from-scratch-advanced, 1:40:54] [@jblow-stream-2023-03-30-highlight-programming-language-q, 0:27:17] [@jblow-clips-2026-11-27-jonathan-blow-how-closures-should-work, 0:09:49]
+
+The context behaves as thread-local without using operating-system thread-local storage. The temporary allocator keeps its per-thread data in the context instead. [@valigo-2025-10-19-test-runner-from-scratch-advanced, 2:10:07] [@valigo-2025-11-13-opengl-bindings-from-scratch-jai, 1:11:22]

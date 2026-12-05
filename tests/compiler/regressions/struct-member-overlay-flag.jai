@@ -1,6 +1,5 @@
 // `#overlay(f)` members share `f`'s storage and carry `Type_Info_Struct_Member.Flags.OVERLAY`
 // (sjorsdonkers/toml-jai skips them when serializing).
-// rules: struct.18
 #import "Basic";
 
 Pixel :: struct {

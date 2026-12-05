@@ -28,7 +28,8 @@ Editors mark every place an error points to, docs code is coloured by what each 
 
 Language reference.
 
-- The language reference in `docs/language/reference` lists the public source of every rule, as a video time or a post.
+- The language reference in `docs/language` lists the public source of every rule, as a video time or a post.
+- It replaces the earlier hand-written language pages; `long double` moved to extensions, rejected forms to compiler docs.
 
 #### jacket test
 

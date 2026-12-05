@@ -1,5 +1,4 @@
-// Checks the rules of docs/language/using.md.
-// rules: using.1 using.2 using.3 using.5 using.6 using.7 using.8 using.9 using.10 using.11 using.12 using.13 using.14 using.15 using.16
+// Checks behaviour described in docs/language/using.md.
 #import "Basic";
 
 Inner :: struct {

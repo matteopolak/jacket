@@ -1,7 +1,6 @@
 // Where an expression is expected, `{...}` without a leading dot is a struct literal whose type
 // comes from the context, like `.{...}`: call arguments, typed declarations, assignments, return
 // values and fields of other literals. A `{` that starts with a statement or holds `;` is a block.
-// rules: struct.17
 #import "Basic";
 
 fail :: (code: int, what: string) {

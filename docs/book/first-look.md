@@ -67,7 +67,7 @@ A constant can also be computed by running code while compiling, which the calcu
 
 ## Numbers and conversions
 
-Integers are `s8` to `s64` and `u8` to `u64`; `int` is `s64`. Floats are `float32` and `float64`; `float` is `float32`. jaic also has `s128`, `u128` and `float128` ([128-bit numbers](../language/numbers.md#128-bit-numbers)) and the half-precision `float16` ([half-precision floats](../language/numbers.md#half-precision-floats)). `bool` is `true` or `false`.
+Integers are `s8` to `s64` and `u8` to `u64`; `int` is `s64`. Floats are `float32` and `float64`; `float` is `float32`. jaic also has `s128`, `u128` and `float128` ([128-bit numbers](../language/types.md)) and the half-precision `float16` ([half-precision floats](../language/types.md)). `bool` is `true` or `false`.
 
 Each character of the source is a `u8`, so `c - #char "0"` turns a digit into its value. Jai converts on its own only when nothing can be lost, such as `u8` to `int`. Anything else needs `cast`:
 
@@ -97,7 +97,7 @@ main :: () {
 }
 ```
 
-`xx` is a cast whose target comes from where the value goes, for when spelling the type out adds nothing. A narrowing `cast` or `xx` is checked at run time in a debug build, so `cast(u8) (total * 10)` stops the program instead of wrapping; `cast,trunc` asks for the low bits. The [casts reference](../language/casts-and-conversions.md) has every rule.
+`xx` is a cast whose target comes from where the value goes, for when spelling the type out adds nothing. A narrowing `cast` or `xx` is checked at run time in a debug build, so `cast(u8) (total * 10)` stops the program instead of wrapping; `cast,trunc` asks for the low bits. The [casts reference](../language/casts.md) has every rule.
 
 ## Conditions and loops
 
@@ -186,4 +186,4 @@ main :: () {
 
 `print` writes to standard output. `sprint` returns the text as a new string and `tprint` returns it in temporary memory; [The context and allocators](memory.md) explains the difference.
 
-The reference pages have the exact rules: [declarations and constants](../language/declarations-and-constants.md), [numbers](../language/numbers.md), [operators](../language/operators.md) and [control flow](../language/control-flow.md).
+The reference pages have the exact rules: [declarations and constants](../language/declarations.md), [numbers](../language/types.md), [operators](../language/operators.md) and [control flow](../language/control-flow.md).

@@ -431,7 +431,7 @@ Integers only, and only the literal `1`. The editor offers the strict comparison
 Operands are typed before the cast, so the integers divide first.
 
 ### jaic_numeric_type
-`s128`, `u128`, `float128` ([128-bit numbers](../language/numbers.md#128-bit-numbers)) and `float16` ([half-precision floats](../language/numbers.md#half-precision-floats)) are built into jaic. Other Jai compilers have none of them. The rule is off by default (`compatibility`). Turn it on for code that must build with other compilers.
+`s128`, `u128`, `float128` ([128-bit numbers](../language/types.md)) and `float16` ([half-precision floats](../language/types.md)) are built into jaic. Other Jai compilers have none of them. The rule is off by default (`compatibility`). Turn it on for code that must build with other compilers.
 
 ### large_stack_array
 Locals live on the stack. It is small (a thread's is often 1 MiB or less) and shared with deep recursion, so a local of a megabyte can overflow it with no message beyond a crash.

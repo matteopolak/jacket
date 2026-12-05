@@ -56,7 +56,6 @@ box_value :: (b: $B/Box) -> B.T {
     assert(box_value(*b) == 9);
 }
 
-// rules: using.18
 // A pointer to a struct passes as the value of its `#as` member, whatever the member's type: a
 // handle wrapper (`#as handle: VkDevice`, itself a pointer type) given as `*Wrapper`, and a scalar.
 Handle_Payload :: struct {

@@ -1,4 +1,3 @@
-// rules: lambda.1 lambda.2 lambda.3 lambda.6
 // Anonymous procedures and lambdas (more in lang-lambdas.jai).
 #import "Basic";
 

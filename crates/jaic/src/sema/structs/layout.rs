@@ -721,7 +721,7 @@ impl Compiler {
     }
 
     /// Two `using` members that bring in the same name are an error, as in Jai. A field of the
-    /// struct itself may repeat a promoted name (it shadows it, {#using.15}). Only field names
+    /// struct itself may repeat a promoted name (it shadows it). Only field names
     /// are compared; the constants and procedures declared in the members' bodies are not.
     fn check_using_clashes(&mut self, fields: &[Field], filters: &UsingFilters) -> Result<()> {
         if !fields.iter().any(|f| f.using) {

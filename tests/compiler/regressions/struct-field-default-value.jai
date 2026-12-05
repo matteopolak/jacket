@@ -1,4 +1,3 @@
-// rules: struct.23
 // `Struct.field` reads the field's default value where a value is expected, through nested
 // fields too, and still names the field's type where a type is wanted.
 #import "Basic";

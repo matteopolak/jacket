@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Rule-to-test traceability for the language docs.
 
-docs/language/*.md and docs/metaprogramming/*.md mark each normative claim with a stable rule ID,
-written `{#ops.3}` right after the claim. Tests name the rules they pin in a comment line
-`// rules: ops.3 ops.4` (commas allowed) anywhere in the file; corpus cases list them in the
+docs/metaprogramming/*.md marks each normative claim with a stable rule ID,
+written `{#ws.3}` right after the claim. Tests name the rules they pin in a comment line
+`// rules: ws.3 ws.4` (commas allowed) anywhere in the file; corpus cases list them in the
 `rules` field of their tests/corpus/manifest.json entry. This script lists:
 
 - rules no test cites (reported, not an error yet),
@@ -20,7 +20,7 @@ import re
 import sys
 from toolkit.repo import ROOT
 
-DOC_DIRS = ("docs/language", "docs/metaprogramming")
+DOC_DIRS = ("docs/metaprogramming",)
 # Where tests live: the sweep's sets (corpus, stdlib, the stdlib's own tests, examples) and the
 # Rust unit and integration tests.
 TEST_GLOBS = ("tests/**/*.jai", "stdlib/**/tests/**/*.jai", "crates/**/tests/**/*.rs",

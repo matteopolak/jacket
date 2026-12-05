@@ -1,4 +1,3 @@
-// rules: poly.21
 // `$T/Struct` nested in an array or slice element type does not require the argument to
 // derive from the struct.
 #import "Basic";

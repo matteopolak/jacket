@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/type-values-and-info.md.
+// Checks behaviour described in docs/language/type-info.md.
 // rules: typeval.1 typeval.2 typeval.3 typeval.4 typeval.5 typeval.6 typeval.7 typeval.9 typeval.10 typeval.11 typeval.12 typeval.13 typeval.14
 #import "Basic";
 

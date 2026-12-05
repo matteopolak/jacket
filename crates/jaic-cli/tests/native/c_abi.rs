@@ -822,7 +822,6 @@ fn cpp_non_pod_callback_results() {
 /// x86-64 code (Rosetta), the fixture is also built for x86_64-apple-darwin, where long double is
 /// the 80-bit x87 format, and the interpreter's soft-float arithmetic is compared bit for bit with
 /// the hardware's. Variadic `long double` arguments (`ld_vsum`, `ld_vmix`) ride the same checks. Skipped when no C compiler is installed; not run on Windows.
-// rules: ext.2 ext.16 ext.17
 #[test]
 fn c_long_double() {
     if cfg!(windows) {

@@ -141,7 +141,6 @@ fn crash_on_a_c_thread_is_not_blamed_on_another_call() {
     assert!(!err.contains("native code crashed"), "{err}");
 }
 
-// rules: cast.17 cast.20
 #[test]
 fn a_cast_check_on_a_shift_points_at_the_cast_precedence() {
     let dir = TempDir::new("cast-shift-check");
@@ -163,7 +162,6 @@ fn a_cast_check_on_a_shift_points_at_the_cast_precedence() {
     );
 }
 
-// rules: cast.2 flow.27
 #[test]
 fn cast_and_switch_checks_say_which_value() {
     let dir = TempDir::new("value-checks");

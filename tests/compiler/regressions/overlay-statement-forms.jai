@@ -1,6 +1,5 @@
 // `#overlay(f)` as a struct-body statement: inside `#if`, inside `#insert`ed members, in unions and
 // in nested anonymous structs, and pointing at a `using` member.
-// rules: struct.18 struct.22
 #import "Basic";
 
 Cfg :: struct($Wide: bool) {

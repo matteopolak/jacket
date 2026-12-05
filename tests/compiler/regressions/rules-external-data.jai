@@ -1,4 +1,3 @@
-// rules: extdata.1 extdata.2 extdata.3 extdata.4
 // `#elsewhere` variables: storage provided by a foreign library (or, for `__runtime_info`, by
 // the compiler), named after the variable unless a symbol string follows the library.
 #import "Basic";

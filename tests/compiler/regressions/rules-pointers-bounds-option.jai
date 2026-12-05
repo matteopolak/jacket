@@ -1,4 +1,3 @@
-// rules: ptr.15
 // Build_Options.array_bounds_check = .OFF turns the index check off for the program a workspace
 // writes: `main` reads past a view's count, which would stop it with the check on (see
 // tests/corpus/negative/rule-ptr-13.jai). Compile-time code keeps the check

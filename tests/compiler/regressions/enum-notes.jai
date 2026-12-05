@@ -1,4 +1,3 @@
-// rules: note.9
 // Notes on an enum declaration, before or after the base type and directives,
 // reach metaprograms as Code_Enum.notes.
 #import "Basic";

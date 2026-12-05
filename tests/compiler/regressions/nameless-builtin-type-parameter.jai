@@ -1,6 +1,5 @@
 // A builtin type name between parameters is a nameless parameter of that type, not a name that
 // shares the next parameter's type or default.
-// rules: proc.15
 #import "Basic";
 
 join :: (separator: string, string, _reversed := false) -> string {

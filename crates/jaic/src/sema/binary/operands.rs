@@ -66,7 +66,7 @@ impl Compiler {
             // `x: float32 = 0 - w`: the literal is matched with `w`, not with the declaration, so
             // the subtraction is in `u16` and only its result converts. It stays untyped here and
             // takes the right operand's type below; with an untyped right operand, both fold
-            // under the expected type as before {#num.16}.
+            // under the expected type as before.
             self.check_expr(f, scope, a, None)?
         } else {
             let own = is_complement_literal(a) && !is_shift && !is_cmp;

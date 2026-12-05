@@ -1,4 +1,3 @@
-// rules: proc.1 proc.2 proc.3 proc.4 proc.5 proc.6 proc.7 proc.8 proc.9 proc.10 proc.11
 // Self-checking program for the claims in docs/language/procedures.md.
 #import "Basic";
 #import "Compiler";

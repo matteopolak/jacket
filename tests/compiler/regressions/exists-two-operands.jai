@@ -1,4 +1,3 @@
-// rules: scope.17
 // `#exists(query, other)` is the answer for `query`; `other` is checked as an ordinary expression.
 #import "Basic";
 

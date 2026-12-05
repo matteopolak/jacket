@@ -23,7 +23,7 @@ Inside the SQL string, these are arguments:
 
 `%%` is a literal `%`. Quoted strings, quoted identifiers and comments are skipped, so `like '%@example.com'` needs no escape. A `%` followed by a space is plain, so `a % b` is modulo.
 
-The compiler's `@Interpolates("sql")` note does this, not Postgres code. The compiler parses each hole as an expression in the caller's scope, with spans pointing into the string, and rewrites the call to positional form. Type errors, hover, go to definition and rename then work on names inside the string. See [inline holes](../language/interpolates.md).
+The compiler's `@Interpolates("sql")` note does this, not Postgres code. The compiler parses each hole as an expression in the caller's scope, with spans pointing into the string, and rewrites the call to positional form. Type errors, hover, go to definition and rename then work on names inside the string. See [inline holes](../language/strings.md).
 
 ## Nullability
 

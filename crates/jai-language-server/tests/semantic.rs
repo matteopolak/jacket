@@ -379,7 +379,6 @@ fn import_completion_offers_the_extension_modules_by_their_path() {
 
 /// The type checker's error is published, also for a procedure nothing calls (the program's
 /// own code is checked whether or not it is used), at the offending code; fixed, it goes away.
-// rules: dce.2
 #[test]
 fn type_error_in_an_unused_procedure_is_published() {
     let text = "#import \"Basic\";\nunused :: () {\n    x: int = \"text\";\n}\nmain :: () {}\n";

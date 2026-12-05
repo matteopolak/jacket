@@ -1,6 +1,5 @@
 // Which integer constants fit a type without a cast, and the type of an operation whose
 // literal does not fit the other operand.
-// rules: num.20 num.21 cast.35
 #import "Basic";
 
 ALL_BITS :: 0xff;

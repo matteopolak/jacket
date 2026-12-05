@@ -184,4 +184,4 @@ The loop compiles to the `for` the macro wrote, with the body pasted in: there i
 
 `print_tree` still has a hand-written case for each kind, which shows the one member it picked and nothing else. A new node type needs a new case, and a new member is never shown until someone adds it. The next chapter has the compiler write the printer from the node types themselves.
 
-The [macros reference](../language/macros-and-custom-iteration.md) lists the remaining rules, such as the other directives that name scopes and how expansions forward to each other.
+The [macros reference](../language/macros.md) lists the remaining rules, such as the other directives that name scopes and how expansions forward to each other.

@@ -1,6 +1,4 @@
-// Checks the claims of docs/language/control-flow.md, one group per rule.
-// rules: flow.1 flow.2 flow.3 flow.4 flow.5 flow.6 flow.7 flow.8 flow.9 flow.10 flow.11 flow.12 flow.13 flow.14
-// rules: flow.16 flow.17 flow.18 flow.19 flow.20 flow.21 flow.22 flow.23 flow.24 flow.25 flow.33
+// Checks behaviour described in docs/language/control-flow.md.
 #import "Basic";
 
 Hue :: enum {

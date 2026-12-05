@@ -1,5 +1,4 @@
-// Checks the rules of docs/language/structs.md.
-// rules: struct.1 struct.2 struct.3 struct.4 struct.6 struct.7 struct.8 struct.9 struct.10 struct.11 struct.12 struct.13 struct.14 struct.15 struct.16
+// Checks behaviour described in docs/language/structs.md.
 #import "Basic";
 #import "String";
 

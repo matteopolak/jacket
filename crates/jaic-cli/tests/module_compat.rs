@@ -229,7 +229,6 @@ take :: () -> s32 {
     );
 }
 
-// rules: scope.18
 #[test]
 fn variable_a_module_declares_beats_a_procedure_its_file_imports() {
     accepted_with_modules(

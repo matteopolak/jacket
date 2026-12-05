@@ -1,6 +1,5 @@
 // `offset_of` gives a member's byte offset as a constant; `is_value_type` says whether a type's
 // bytes hold the whole value.
-// rules: struct.20 struct.21
 #import "Basic";
 
 Inner :: struct {

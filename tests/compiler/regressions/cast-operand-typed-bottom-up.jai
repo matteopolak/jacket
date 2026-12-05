@@ -1,4 +1,3 @@
-// rules: cast.29 cast.30 ops.17
 // A cast converts its operand after typing it on its own; it does not push the target type into
 // the operand's literals.
 #import "Basic";

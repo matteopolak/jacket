@@ -1,5 +1,4 @@
-// Checks the claims of docs/language/enums.md, one group per rule.
-// rules: enum.1 enum.2 enum.3 enum.4 enum.5 enum.6 enum.7 enum.8 enum.10 enum.11 enum.12 enum.13 enum.14 enum.15 enum.16
+// Checks behaviour described in docs/language/enums.md.
 #import "Basic";
 #import "String";
 

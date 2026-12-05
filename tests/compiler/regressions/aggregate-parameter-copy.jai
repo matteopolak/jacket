@@ -1,6 +1,5 @@
 // A procedure can change its own copy of a struct or string parameter, never the caller's
 // variable: it copies the parameter first, or passes its address on.
-// rules: proc.12
 #import "Basic";
 
 Pair :: struct {

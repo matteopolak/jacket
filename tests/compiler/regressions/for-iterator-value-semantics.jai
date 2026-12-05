@@ -1,7 +1,6 @@
 // A by-value `for` copies scalar elements into `it` (so `it` keeps the removed value after
 // `remove`) and names aggregate elements in place (so `*it` is the element and `it` shows the
 // element that moved in after `remove`).
-// rules: flow.29
 #import "Basic";
 
 Post :: struct {

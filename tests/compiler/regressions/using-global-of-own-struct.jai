@@ -1,7 +1,6 @@
 // `using g;` of a global pointer to a struct does not make the struct contain itself: names in
 // its field types (`s64`, `Inner`) are looked up while it is being laid out
 // (UnNabbo/no_api's `using gpu_context;`).
-// rules: using.17
 #import "Basic";
 
 Inner :: struct {

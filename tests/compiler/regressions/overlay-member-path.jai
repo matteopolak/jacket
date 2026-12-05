@@ -1,4 +1,3 @@
-// rules: struct.24
 // `#overlay(a.b)` anchors on a member reached through a field, here one inside
 // an embedded struct that is not at the start of the struct.
 #import "Basic";

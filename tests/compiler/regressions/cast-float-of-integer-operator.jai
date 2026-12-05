@@ -1,4 +1,3 @@
-// rules: cast.29 cast.31
 // The operands of `&`, `|`, `^` and `%` under a float cast keep their integer types and only the
 // result is converted (jaigen seeds 62030 and 62063 failed with "operator BitAnd is not defined
 // for float32"). The same holds when the float type comes from a declaration.

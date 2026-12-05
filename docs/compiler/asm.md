@@ -1,6 +1,6 @@
 # `#asm` blocks
 
-jaic never emits machine code for `#asm { ... }`. Each x64 instruction is parsed into an AST and lowered to ordinary IR operations on the Jai variables used as operands, so a block behaves the same in the interpreter, the browser and the LLVM backend on any host CPU. The user-facing summary is [SIMD and `#asm`](../language/simd-asm.md).
+jaic never emits machine code for `#asm { ... }`. Each x64 instruction is parsed into an AST and lowered to ordinary IR operations on the Jai variables used as operands, so a block behaves the same in the interpreter, the browser and the LLVM backend on any host CPU. The user-facing summary is [SIMD and `#asm`](../language/intrinsics.md).
 
 Supported: general-purpose, BMI/ADX, string, division, SSE through AVX2, FMA, AES/PCLMUL, SHA, F16C, GFNI and common AVX-512 with op-mask registers. Anything else is `` unsupported #asm instruction `x` ``.
 

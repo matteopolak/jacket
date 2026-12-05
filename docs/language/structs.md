@@ -1,84 +1,83 @@
-# Structs and aggregate literals
+# Structs
 
-This page covers struct declarations, defaults, literals, parameterized structs and layout.
+Struct declarations, members, nesting, pointers to structs and comparison.
 
-```jai
-Vec :: struct { x: float = 1; y: float = 2; z: float = 3; }
-w := Vec.{x=9};      // {9, 2, 3}
-u := Vec.{4,5,6};    // positional
-e: Extent = {1280, 720};   // dot optional when the type is known
+## Struct types
 
-Mix   :: struct { a: u8; b: s64; c: u16; }        // size_of == 24
-NoPad :: struct #no_padding { a: u8; b: s64; }    // 9
-Al    :: struct #align 16 { a: u8; b: s32; }      // 16
-Rgba  :: struct { union { using c: struct { r, g, b, a: u8; }; packed: u32; } }
-```
+A struct is a type made of named members. Structs are first-class values, and a struct value can exist without being attached to a declaration. Jai has no class construct separate from structs, and a struct determines how the memory of its values is arranged. [@jblow-stream-2021-07-21-discussion-about-notes, 0:48:40] [@jblow-2018-02-12-game-engine-programming-editor-ui-work, 1:51:08] [@jblow-stream-2020-06-22-compiler-lets-documenting, 0:36:43]
 
-## Literals
+## Declaration
 
-- Member defaults apply to `v: Vec;` {#struct.1} and to members that a literal omits {#struct.2}.
-- Positional literals fill members in declaration order {#struct.3}. `Vec.{}` is all defaults {#struct.4}.
-- Every member without an initializer needs a value (`not enough values in this struct literal`). Trailing members with initializers may be left out.
-- A literal's field values replace defaults wholly, `null` included. `U.{p = null}` clears the bytes that a union's `s: string = "default"` put there {#struct.19}.
-- Where the type is known, the dot may be left out: `gpu_init(1, {.GENERAL, 1})`, `return {w, h};`, `e = {width = 5};` {#struct.17}. A `{` is a block instead when it starts with a statement keyword or directive, declares a name, holds a `;`, or is a lambda body.
-- An overlay takes no positional value. `Rect.{0, 0, 640, 480}` fills `x`, `y`, `w`, `h` of a `Rect` that overlays `pos` on `x` and `size` on `w` {#struct.25}.
-- A constant view (`[] T`) given for a struct parameter declared `[$N] T` is taken as the fixed array of its elements, so `N` is its count. An example is `Wrapper(registry)` with `registry :: #run make_types();` {#struct.26}.
+A struct type is declared by writing a name, then `::`, then the keyword `struct`, followed by a brace-delimited body of members. The same pattern is used for enum declarations. A struct declaration does not require a semicolon, and a trailing semicolon has no effect. The identifier `struct` cannot be used as a variable name. [@jblow-stream-2024-10-05-vrholio, 0:25:04] [@cakez-2024-01-05-i-made-terraria-jai-programming-language, 0:02:41] [@jblow-stream-2026-07-08-mirror-beam-stream-maybe-pizza, 2:03:52] [@jblow-2018-12-21-game-engine-programming-foundation-new-mirror, 0:10:46] [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 0:06:06]
 
-## Default overrides
+## Members
 
-Assignments in a struct body replace subobjects of the default value. Targets can be direct or promoted fields, aliases, and nested fixed-array elements. Selected `#if` branches and expanded `#insert` text follow the same rules and assignment order.
+A member is declared in the form `name: Type;`, with a colon between the name and the type and a semicolon after the type. A member's type may be a pointer type, such as `*Slide`. The example below declares a struct whose single member has the type `[] *Slide`. [@jblow-2017-08-04-slideshow-program-part-2-input-handling, 0:03:17] [@jblow-stream-2026-07-08-mirror-beam-stream-maybe-pizza, 2:03:52]
 
 ```jai
-Grid :: struct {
-    rows: [2][3]int;
-    #insert "rows[1][2] = 17;";
-    rows[0][0], rows[0][1] = 3, 5;
+Slideshow :: struct {
+    slides: [] *Slide;
 }
-grid: Grid; // grid.rows[1][2] == 17
 ```
 
-- Indexes must be constant and within the fixed array.
-- Defaults cannot write through pointers or index views or dynamic arrays.
-- Invalid targets, incompatible values, compound operators and mismatched value counts are errors.
-- A single value broadcasts to several targets. Multiple results pair with targets in order.
-- Nested defaults and pointer relocations survive writes to other subobjects.
+Several members of the same type can be declared together, with their names separated by commas. The example below declares two `float` members in one declaration. [@jblow-2023-05-15-treemap-viewer-part-3, 3:33:00]
 
-## Layout
+```jai
+_11, _12 : float;
+```
 
-- Layout is lazy, but every top-level struct is laid out before compilation ends. A member of an undefined type is always an error {#struct.5}.
-- By-value recursion is caught.
-- The member defaults of every non-polymorphic top-level struct are evaluated too, so a default of the wrong type is an error even in an unused struct.
-- Fields are naturally aligned, and the size rounds up to the struct alignment {#struct.6}.
-- `#no_padding` packs members with no gaps {#struct.7}. `#align N` raises the alignment {#struct.8}.
-- `#place a; b: int;` overlays `b` on `a`'s offset {#struct.9}.
-- `#overlay(a) b: u32;` overlays only `b` and leaves following members where they were. `b` gets the `OVERLAY` flag in its `Type_Info_Struct_Member`, so serializers can skip it {#struct.18}.
-- `#overlay(a)` is allowed only in struct bodies, including `#if`, `#insert`ed members, unions and nested anonymous structs. Several may share a target, and the struct's size is the farthest member's end {#struct.22}. Elsewhere it is an error.
-- The target may be a path, as in `#overlay(base.table)`, which adds the inner member's offset {#struct.24}. `#place` takes a path too.
-- Members of an anonymous `union { }` or `struct { }` are reachable directly {#struct.10}, and through `c` with `using c:` {#struct.11}. They share storage as the example shows {#struct.12}.
-- `offset_of(T, "member")` or `offset_of(T.member)` is the byte offset as a constant `s64`. Dotted paths and members behind a `using` member work. A member behind a `using` pointer, or a missing one, is an error {#struct.20}.
-- `is_value_type(T)` is `true` when copying a `T`'s bytes copies all of it. That holds for numbers, `bool`, enums, distinct types, fixed arrays, and structs or unions of those. Pointers, `string`, views, resizable arrays, procedures, `Any`, `Type` and `Code` anywhere inside make it `false` {#struct.21}.
+A struct can have another struct as a member. A struct value converts implicitly to an anonymous member declared inside that struct. [@jblow-stream-2020-06-22-compiler-lets-documenting, 1:28:21] [@jblow-2015-01-21-data-oriented-demo-soa-composition, 0:33:19]
 
-## Parameterized structs and constants
+A struct holds data only and cannot contain procedure declarations. Struct data has no private or protected form in Jai. Members cannot be inserted into a struct that has already been declared. A declaration can belong to a struct or to a lambda, but not to both. [@the-audio-programmer-2023-03-01-chowdsp-coding-livestream-5-plugin-development, 0:08:38] [@nuno-afonso-2020-01-10-joy-programming-jai-part-6-complex, 0:04:07] [@jblow-stream-2020-07-23-compiler-pro-gramming-pipeline-cleanup-stuff, 1:40:27] [@jblow-stream-2019-01-29-night-time-compiler-improvement-stream, 0:20:20]
 
-- `struct(T: Type, N: int)` is instantiated per distinct argument values, so `Gen(int)` and `Gen(s64)` are one type {#struct.13}. Names print with parameter names: `Pair(T=s64, N=3)` {#struct.14}.
-- A body can hold constants, such as `K :: 3;`, read as `Plain.K` {#struct.15}. It can also hold default overrides like `kind = .B;` (see [using](using.md)) {#struct.16}.
-- `Plain.field` and `Plain.inner.field` name the field's type where only a type is wanted, as in `x: Plain.inner`.
-- Where a value of another type is expected, as in `color = Theme.button.surface_color;`, they read the field's default from a default-initialized temporary.
-- With no expected type, `v := Plain.count;` stays a type {#struct.23}.
+## Initialization
 
-## Changing it
+A member can have a default value. A member can also be declared with `:=`, which gives it an inferred initial value from its initializer. The example below declares such a member with the value `1.0`. [@jblow-stream-2020-06-22-compiler-lets-documenting, 1:28:24] [@jblow-stream-2025-03-05-finishing-reading-this-long-article-then, 0:50:09] [@jblow-2023-05-09-improving-invaders, 2:30:03] [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid-yejcsohslr0, 2:31:59]
 
-- New struct flags: parse them in `parser/aggregate.rs` next to `#no_padding` and `#align`, and apply them in `layout_struct_inner` (`sema/structs.rs`).
-- Literals: `check_struct_literal`. `offset_of` and `is_value_type` live in `check_builtin` (`sema/calls/builtins.rs`).
-- Default overrides: the compiler retains the assignments during `sema/structs/fields.rs` expansion and stores them with the completed layout. `defaults.rs` builds the shared image that variables, literals and `initializer_of` use. `using_members.rs` resolves targets with the ordinary filtered member resolver. Extend these paths together when adding a target form. There are no default-override flags or external dependencies.
+```jai
+magnitude := 1.0;
+```
 
-Layout has two steps:
+Running a struct's initializer also initializes its substructs. A struct value can be initialized with a dot-prefixed aggregate literal of positional values. The example below initializes a struct value from two positional values. [@jblow-stream-2019-01-29-demo-constructors-destructors, 1:11:55] [@jblow-2023-05-09-improving-invaders, 2:34:57] [@jblow-2014-12-11-demo-iteration-arrays-uninitialized-values-enums, 0:12:49]
 
-1. `struct_members` (`sema/structs/layout.rs`) collects a struct's members once, with `#if` and `#insert` expanded and declared types resolved. It caches them as `StructMembers` and keeps the field items for the storage step.
-2. `layout_struct_inner` takes those items and computes sizes and offsets, which can lay out the field types.
+```jai
+.{lerp(line.x0, line.x1, t), line.y}
+```
 
-Questions that need only members, not offsets, never start a layout. These are `type_has_member`, `declared_member_type` (`sema/structs/access.rs`) and the `using` part of `struct_constant_in`.
+## Anonymous structs
 
-That matters for `using g;` of a global of a struct type. A name looked up while laying out one of that struct's field types asks whether the struct has such a member. A layout at that point would need the field type again. While a struct's own members are being collected, the same queries see only what is declared so far (`field_declarations`).
+A struct type can be declared without a name. A variable can be declared with an anonymous struct type, and an anonymous struct type can be used as a value. When an anonymous struct occurs within another construct, the compiler produces an unnamed declaration for it. [@jblow-stream-2019-01-29-compiler-progress-report-demo, 0:54:03] [@jblow-2018-01-06-demo-enum-flags-unions-anonymous-structs, 0:15:39] [@valigo-2026-05-19-world-not-ready-jai, 0:33:37] [@jblow-stream-2019-01-29-compiler-debugging-maybe-optimization-2, 0:25:19]
 
-Add new member forms to `StructMembers::of` as well as to the layout solver. See [sema](../compiler/sema.md).
+When an anonymous struct sits within another scope, the names it contains are brought into that scope by `using`. Declaring a variable inside an anonymous struct makes it a member of that struct, and its name is linked into the enclosing struct. [@jblow-stream-2019-09-04-compiler-cleanups-restructurings-wmj36y8yuk, 0:05:35] [@wookash-podcast-2026-01-24-jonathan-blow-sips-golden-monkey-talks, 2:10:55]
+
+An error that involves an anonymous struct names the file and line where that struct type is defined. In one anonymous-struct case the compiler reports an error rather than producing incorrect code. [@jblow-stream-2021-11-13-late-night-compiler-fixprovements, 0:21:10] [@jblow-stream-2025-02-26-delivering-value-people, 2:25:26]
+
+## Struct bodies
+
+A struct declaration creates a scope for its data, and the struct owns that scope. The struct describes data that could exist, not data that already exists in the program. [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 2:11:51] [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 3:22:30]
+
+The contents of a struct body are unordered, so members can refer to one another in any order. A struct declaration may refer to an entity's names as though they were top-level declarations. [@jblow-stream-2019-01-29-compiler-bug-fixin-5b0q3yi2jzy, 1:18:44] [@jblow-2023-01-29-programming-language-q-january-2023, 0:16:25]
+
+A struct body may contain assignment statements such as `x = 5`, and `static if` is also allowed there as a statement. Within a struct body, a statement can refer to one of the struct's fields and set it. An `assert` can appear inside a struct. [@jblow-stream-2019-11-06-chillaxed-compiler-working-stream, 0:37:27] [@jblow-2018-01-13-constexpr-fix-assert-fix-if-fix, 1:05:32] [@tsoding-daily-2026-06-04-i-was-wrong-about-this-text, 0:45:45] [@jblow-stream-2019-01-29-compiler-programming-6, 1:30:40]
+
+A struct declaration can use an `if` branch to add or remove members under a condition. A struct declaration containing an assignment that refers to a non-constant identifier produces a parse error. [@hn-2023-09-03-focus-simple-fast-text-editor-written-37368898] [@jblow-stream-2019-01-29-night-time-compiler-crash-fixes, 0:19:07]
+
+## Type identity
+
+Every struct declaration creates a new struct type, so two declarations need not name the same type. A struct declared in a different module with the same name and members is still a separate type. [@jblow-stream-2019-01-29-compiler-progress-report-demo, 1:25:25] [@jblow-stream-2021-11-12-compiler-fixprovements, 2:34:56] [@jblow-stream-2021-07-21-discussion-about-notes, 1:49:47]
+
+A struct is a distinct type even when another struct has identical member types or a similar name. Struct types match only when they are exactly the same type. When a type mismatch involves same-named structs from different modules, the compiler reports their identities. [@jblow-stream-2021-11-22-if-jackass, 1:30:22] [@jblow-2018-05-29-scope-speedup-part-3, 0:26:43] [@jblow-stream-2021-03-21-morning-compiler-programming, 0:33:12] [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 0:33:33]
+
+Two anonymous struct descriptions are separate types by default, even when their members are identical. Separately written struct descriptions also differ in type by default, whether or not they look alike. [@jblow-stream-2019-01-29-compiler-progress-report-demo, 1:02:11] [@jblow-2018-01-06-demo-enum-flags-unions-anonymous-structs, 0:23:48]
+
+## Recursion and pointers
+
+A struct may contain a field whose type is a pointer to the struct's own type. Dereferencing a pointer to a struct produces the struct value that the pointer refers to. Recursion through a value field is not supported, because a value-recursive struct would have infinite size. For the same reason, a struct cannot be declared within its own body. Mutually recursive structs cannot currently be defined. [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 0:58:23] [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:22:37] [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 2:25:07] [@jblow-stream-2019-01-29-compiler-improvement-stream, 1:26:16] [@episode-7-unions-2026-11-24-learning-jai-programming, 0:07:01]
+
+## Empty and non-instantiable structs
+
+An empty struct declaration is accepted. A reference to an empty struct is not usable as an address for anything, and it cannot be dereferenced. A non-instantiable struct cannot be instantiated, and the compiler rejects an attempt to instantiate one. [@tsoding-daily-2025-02-14-what-if-web-was-just-simplier, 1:15:47] [@jblow-stream-2021-07-02-making-thing, 1:54:54] [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 1:34:41] [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 1:43:56]
+
+## Passing and comparing struct values
+
+A struct may be passed to a procedure by value. A struct passed this way cannot be modified in the procedure body. The compiler reports an error when `==` is used with struct or array types, so structs cannot be compared for equality with that operator. [@reddit-2022-05-23-some-questions-about-jai-i9os9wj] [@jblow-stream-2021-11-13-late-night-compiler-fixprovements, 1:45:39]

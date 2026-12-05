@@ -1,7 +1,6 @@
 // s128, u128, float128 and float16: folded constants, `#run` and compiled code agree. No stdlib imports
 // and no `main`: crates/jaic/tests/wide_scalars.rs checks it at compile time,
 // crates/jaic-cli/tests/native/wide_scalars.rs builds and runs it for every target.
-// rules: num.19 num.23 num.25 num.26 num.28
 add_s128 :: (a: s128, b: s128) -> s128 #no_context {
     return a + b;
 }
