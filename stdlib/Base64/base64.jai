@@ -1,10 +1,6 @@
 #import "Basic";
 #import "internal/codecs/base64-symbol-values";
 
-#scope_module
-// The 64 symbols of the standard alphabet in value order: `A-Z`, `a-z`, `0-9`, `+`, `/`.
-BASE64_ENCODER_TABLE :: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-#scope_export
 // The 64 symbols of the URL-safe alphabet: the standard one with `-` and `_` in place of `+` and `/`.
 // Sources: [@creikey/fastcord, src/discord/remote_auth.jai:178]
 BASE64URL_ENCODER_TABLE :: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -31,7 +27,7 @@ BASE64URL_ENCODER_TABLE :: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
 // assert(bare == "TWE");
 // ```
 // Sources: [@gufnz/jaimodules-jai_parser, examples/differential_test.jai:268], [@katajisto/trueno, src/trile.jai:322], [@0xab3/webrtc-jai, modules/ICE.jai:328]
-base64_encode :: (input: string, table: string = BASE64_ENCODER_TABLE, pad := true) -> string {
+base64_encode :: (input: string, table: string = STANDARD_SYMBOLS, pad := true) -> string {
     assert(table.count == 64);
     result := alloc_string(((input.count + 2) / 3) * 4);
     i: s64;

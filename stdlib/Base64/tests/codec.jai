@@ -52,7 +52,7 @@ main :: () {
     if V.STANDARD_SYMBOL_VALUES[46] != 66 || V.STANDARD_SYMBOL_VALUES[13] != 66 exit(5);
 
     reversed: [64] u8;
-    for *byte, index: reversed byte.* = B.BASE64_ENCODER_TABLE[63 - index];
+    for *byte, index: reversed byte.* = V.STANDARD_SYMBOLS[63 - index];
 
     encoded := B.base64_encode("\0", string.{ reversed.count, reversed.data });
     if encoded != "//==" exit(16);

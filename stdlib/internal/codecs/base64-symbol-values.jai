@@ -11,6 +11,9 @@ PADDING_SYMBOL :: 65;
 // Any other byte.
 INVALID_SYMBOL :: 66;
 
+// The 64 symbols of the standard alphabet in value order.
+STANDARD_SYMBOLS :: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
 // The table for the standard alphabet.
 STANDARD_SYMBOL_VALUES :: #run symbol_values("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/");
 
