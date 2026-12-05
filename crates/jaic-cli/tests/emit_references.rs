@@ -154,8 +154,8 @@ fn lists_the_operator_overload_an_operator_runs() {
         );
     };
 
-    has("Math operator + procedure used on line 5");
-    has("Math operator == procedure used on line 6");
+    has("Math operator+ procedure used on line 5");
+    has("Math operator== procedure used on line 6");
 }
 
 #[test]

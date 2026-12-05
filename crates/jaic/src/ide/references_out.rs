@@ -299,6 +299,13 @@ impl Compiler {
         };
         let mut parts: Vec<&str> = around.iter().map(|(_, name, _)| name.as_str()).collect();
 
+        // An operator is named as the library index names it: `operator+`, whatever blank was written.
+        let word: String = if word.starts_with("operator") {
+            word.chars().filter(|c| !c.is_whitespace()).collect()
+        } else {
+            word
+        };
+
         parts.push(&word);
         Some((parts.join("."), kind))
     }
