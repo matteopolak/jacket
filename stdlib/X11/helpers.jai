@@ -186,8 +186,10 @@ WhitePixel :: inline (display: *Display, screen: s32) -> u64 {
     return ScreenOfDisplay(display, screen).white_pixel;
 }
 
-// Xlib's function behind the `XDestroyImage` macro.
-XDestroyImage :: (image: *XImage) #foreign libX11;
+// Frees `image` through the function its record holds, as the `XDestroyImage` macro of Xutil.h does.
+XDestroyImage :: inline (image: *XImage) -> s32 {
+    return image.f.destroy_image(image);
+}
 
 // An `XColor` for an 8-bit-per-channel color, with all three channels marked as set.
 x_color_from_rgb :: (r: u8, g: u8, b: u8) -> XColor {
