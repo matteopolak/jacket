@@ -35,6 +35,11 @@ def llvm_prefix(prefix=None):
         raise RuntimeError(f"LLVM SDK folder not found: {sdk}")
     if not (sdk / "include/clang-c/Index.h").is_file():
         raise RuntimeError("official LLVM SDK lacks clang-c/Index.h: " + str(sdk))
+    # An older libclang drops the doc comments of macros, so the generated bindings would silently differ.
+    if not (sdk / "lib/clang" / llvm.major()).is_dir():
+        raise RuntimeError(f"{sdk} is not LLVM {llvm.major()}, the version Bindings_Generator is pinned to "
+                           "(docs/tools/llvm-setup.md); point DEVELOPER_TOOLS_LLVM_PREFIX at an LLVM "
+                           f"{llvm.major()} install")
     return sdk
 
 

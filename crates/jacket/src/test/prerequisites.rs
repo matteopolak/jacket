@@ -1008,7 +1008,14 @@ mod local_prerequisite_tests {
             "{error}"
         );
         assert!(error.contains("build_developer_debug.py"), "{error}");
-        assert!(error.contains("\nnote: install Python 3 "), "{error}");
+        // Windows points to the download page; the others to their package manager.
+        let advice = if cfg!(windows) {
+            "\nnote: download it from "
+        } else {
+            "\nnote: install Python 3 "
+        };
+
+        assert!(error.contains(advice), "{error}");
         #[cfg(unix)]
         {
             let error = prepare_with("false", &files, &stdlib).unwrap_err();

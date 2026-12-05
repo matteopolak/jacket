@@ -36,6 +36,7 @@ fn document(temp: &TempDir, files: &str) -> Option<Output> {
             .args(["doc", "--no-test-examples", "--out", "site"])
             .env("JAIC_STDLIB", stdlib)
             .env("XDG_CACHE_HOME", temp.join("cache"))
+            .env("LOCALAPPDATA", temp.join("cache"))
             .current_dir(temp)
             .output()
             .unwrap(),

@@ -462,10 +462,11 @@ mod tests {
             profile: &profile,
         };
 
+        // The tests spell paths with `/`; Windows joins with `\`.
         jaic_argv(check, &os(args), &ctx)
             .unwrap()
             .iter()
-            .map(|a| a.to_string_lossy().into_owned())
+            .map(|a| a.to_string_lossy().replace('\\', "/"))
             .collect()
     }
 
@@ -600,7 +601,7 @@ mod tests {
             let mut flags: Vec<String> = project_flags(&os(args), Some(&with), &debug)
                 .unwrap()
                 .iter()
-                .map(|a| a.to_string_lossy().into_owned())
+                .map(|a| a.to_string_lossy().replace('\\', "/"))
                 .collect();
 
             assert_eq!(flags[flags.len() - 2..], ["-build_settings", data.as_str()]);

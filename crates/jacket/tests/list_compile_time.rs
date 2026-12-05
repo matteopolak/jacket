@@ -69,7 +69,7 @@ fn list_deps_prints_the_files_the_test_program_reads() {
 
     assert!(out.status.success(), "{stdout}{stderr}");
     let files: Vec<&str> = stdout.lines().collect();
-    let has = |suffix: &str| files.iter().any(|f| f.ends_with(suffix));
+    let has = |suffix: &str| files.iter().any(|f| f.replace('\\', "/").ends_with(suffix));
 
     assert!(has("tests/ct.jai"), "{files:?}");
     assert!(has("Extensions/Testing/module.jai"), "{files:?}");

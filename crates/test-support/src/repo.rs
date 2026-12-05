@@ -2,15 +2,14 @@
 
 use std::path::{Path, PathBuf};
 
-/// The repository root, canonical.
+/// The repository root, canonical (without the verbatim prefix Windows gives, as the compiler
+/// names files).
 ///
 /// # Panics
 /// When the checkout is missing (the crate was built from a published archive).
 #[must_use]
 pub fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
+    jaic_syntax::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
         .expect("the repository root exists")
 }
 
@@ -22,7 +21,7 @@ pub fn root() -> PathBuf {
 pub fn path(relative: &str) -> PathBuf {
     let path = root().join(relative);
 
-    path.canonicalize()
+    jaic_syntax::canonicalize(&path)
         .unwrap_or_else(|error| panic!("{} does not exist: {error}", path.display()))
 }
 

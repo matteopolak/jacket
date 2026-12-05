@@ -38,7 +38,11 @@ fn input_file_problems() {
             &["-check", "proj"],
             &[
                 "error[cli-usage]: `proj` is a directory, not a .jai file",
-                "help: did you mean `proj/first.jai`?",
+                if cfg!(windows) {
+                    "help: did you mean `proj\\first.jai`?"
+                } else {
+                    "help: did you mean `proj/first.jai`?"
+                },
             ],
         ),
     ];
@@ -103,6 +107,11 @@ fn build_problems_say_what_to_change() {
     ];
 
     for (args, code, expected) in cases {
+        // A Windows program is written as `out.exe`, so `-exe out` does not meet the folder.
+        if cfg!(windows) && args.contains(&"out") {
+            continue;
+        }
+
         let output = jaic(&dir, args, &[]);
         let text = stderr(&output);
 

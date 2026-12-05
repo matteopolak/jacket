@@ -123,6 +123,9 @@ pub(super) enum Library {
     },
 }
 
+/// What [`open`] reports when no DLL or import archive of the library exists.
+pub(super) const NO_MATCH: &str = "no matching DLL or import archive found";
+
 /// Resolve real provider metadata using the same SDK LIB directories as linking.
 pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, String> {
     use super::windows_imports::{Candidate, archive, candidates};
@@ -159,7 +162,7 @@ pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, 
         }
     }
 
-    let mut failure = String::from("no matching DLL or import archive found");
+    let mut failure = String::from(NO_MATCH);
 
     'candidates: for candidate in
         candidates(name, system, base_dir, &dirs, cfg!(target_env = "gnu"))?
@@ -167,6 +170,10 @@ pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, 
         match candidate {
             Candidate::Dll(path) => match load_checked(&path.to_string_lossy()) {
                 Ok(handle) => return Ok(Library::Module(handle)),
+                // A DLL that is nowhere (`ERROR_MOD_NOT_FOUND` for a file that does not exist)
+                // is a library that is absent, as on other hosts; one that is there and fails
+                // to load names why.
+                Err(error) if error.raw_os_error() == Some(126) && !path.is_file() => {}
                 Err(error) => failure = format!("{}: {error}", path.display()),
             },
             Candidate::Archive(path) => {

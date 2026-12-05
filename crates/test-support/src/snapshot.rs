@@ -78,7 +78,7 @@ pub fn normalize_paths(text: &str, roots: &[(&str, &Path)]) -> String {
 
 /// The relative path (`../..`) that leads from `from` to its ancestor `to`.
 fn relative_up(from: &Path, to: &Path) -> Option<String> {
-    let from = from.canonicalize().ok()?;
+    let from = jaic_syntax::canonicalize(from).ok()?;
     let depth = from.strip_prefix(to).ok()?.components().count();
 
     (depth > 0).then(|| vec![".."; depth].join("/"))

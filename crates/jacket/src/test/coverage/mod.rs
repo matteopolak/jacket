@@ -683,7 +683,7 @@ impl Coverage {
 
     /// The file `path` names when it is code to report on.
     fn reported(&self, path: &str) -> Option<PathBuf> {
-        let file = Path::new(path).canonicalize().ok()?;
+        let file = jaic::canonicalize(path).ok()?;
         let inside = |folders: &[PathBuf]| folders.iter().any(|f| file.starts_with(f));
         // Tests and benchmarks are not the code under test.
         let in_tests = self
@@ -842,9 +842,12 @@ mod tests {
 
         std::fs::write(&a, "").unwrap();
         std::fs::write(&b, "").unwrap();
-        let (a, b) = (a.canonicalize().unwrap(), b.canonicalize().unwrap());
+        let (a, b) = (
+            jaic::canonicalize(&a).unwrap(),
+            jaic::canonicalize(&b).unwrap(),
+        );
         let coverage = Coverage {
-            include: vec![dir.canonicalize().unwrap()],
+            include: vec![jaic::canonicalize(&dir).unwrap()],
             ..coverage
         };
         // Three blocks that ran, holding a.jai:3, b.jai:7 and a.jai:3 again.
@@ -855,7 +858,7 @@ mod tests {
 0x0000000000001020      3      1      0   0             0       0  is_stmt\n\
 0x0000000000001024      4      1      0   0             0       0  is_stmt\n\
 0x0000000000001030      3      1      0   0             0       0  end_sequence\n",
-            d = dir.canonicalize().unwrap().display()
+            d = jaic::canonicalize(&dir).unwrap().display()
         );
         let rows = dwarf::parse_line_table(&table);
         // The table lists the blocks in the reverse of address order.
@@ -916,7 +919,7 @@ mod tests {
             std::fs::write(dir.join(name), "").unwrap();
         }
 
-        let include = dir.canonicalize().unwrap();
+        let include = jaic::canonicalize(&dir).unwrap();
         let coverage = Coverage {
             include: vec![include.clone()],
             ..coverage

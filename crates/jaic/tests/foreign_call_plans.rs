@@ -51,15 +51,15 @@ fn aggregate_results_come_back_through_the_plan() {
     check(
         r"
         Div_T :: struct { quot: s32; rem: s32; }
-        Ldiv_T :: struct { quot: s64; rem: s64; }
+        Lldiv_T :: struct { quot: s64; rem: s64; }
         div :: (a: s32, b: s32) -> Div_T #foreign;
-        ldiv :: (a: s64, b: s64) -> Ldiv_T #foreign;
+        lldiv :: (a: s64, b: s64) -> Lldiv_T #foreign;
 
         run :: () -> s64 {
             total: s64;
             for 1..100 {
                 d := div(cast(s32) (it * 7), 5);
-                l := ldiv(it * 1000, 7);
+                l := lldiv(it * 1000, 7);
                 total += d.quot + d.rem + l.quot + l.rem;
             }
             return total;

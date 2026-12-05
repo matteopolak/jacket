@@ -1,6 +1,6 @@
 //! Compile helpers over `jaic`, for tests that inspect what the compiler decided.
 //!
-//! Needs the `compiler` feature.
+//! Needs the `compiler` feature. Rendered errors spell paths with `/` on every host.
 
 use std::{path::Path, rc::Rc};
 
@@ -48,7 +48,7 @@ pub fn compile_for_cpu(cpu: TargetCpu, source: &str) -> (Compiler, jaic::sema::R
 pub fn compile_rendered(source: &str) -> Result<(), String> {
     let (compiler, result) = compile_source(source);
 
-    result.map_err(|error| error.render(&compiler.src.sources))
+    result.map_err(|error| error.render(&compiler.src.sources).replace('\\', "/"))
 }
 
 /// Compile `source` as `/main.jai`, with any error rendered against the sources.
@@ -66,7 +66,7 @@ pub fn compile_main_file(source: &str) -> Result<(), String> {
 
     compiler
         .compile_program(Path::new("/main.jai"))
-        .map_err(|error| error.render(&compiler.src.sources))
+        .map_err(|error| error.render(&compiler.src.sources).replace('\\', "/"))
 }
 
 /// Compile the program `main` from an in-memory file system holding `files` (path, text), with
@@ -104,7 +104,7 @@ pub fn compile_virtual_rendered(
 ) -> Result<(), String> {
     let (compiler, result) = compile_virtual(files, main, tweak);
 
-    result.map_err(|error| error.render(&compiler.src.sources))
+    result.map_err(|error| error.render(&compiler.src.sources).replace('\\', "/"))
 }
 
 /// Compile `/main.jai` against library modules `modules` (name, text), each at
@@ -164,5 +164,5 @@ pub fn compile_with_prelude(source: &str) -> Result<(), String> {
 
     compiler
         .compile_sources(&[ProgramSource::String(source.into())])
-        .map_err(|error| error.render(&compiler.src.sources))
+        .map_err(|error| error.render(&compiler.src.sources).replace('\\', "/"))
 }

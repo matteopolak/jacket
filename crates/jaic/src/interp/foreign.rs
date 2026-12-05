@@ -139,7 +139,13 @@ fn is_special(symbol: &str) -> bool {
     super::executable_path::handles(symbol)
         || super::threads_inline::ThreadFn::from_name(symbol).is_some()
         || win32_handles(symbol)
-        || matches!(symbol, "exit" | "_exit" | "abort" | COVERAGE_MARK)
+        || ends_process(symbol)
+        || matches!(symbol, "abort" | COVERAGE_MARK)
+}
+
+/// Does the call end the process normally: `exit` and `_exit`, or `ExitProcess` on Windows?
+fn ends_process(symbol: &str) -> bool {
+    matches!(symbol, "exit" | "_exit" | "ExitProcess")
 }
 
 /// What the test runner of a `-coverage` build calls where a test starts (`Extensions/Testing`);
@@ -298,6 +304,7 @@ impl Interp {
                                     &lib_info.base_dir,
                                 ) {
                                     Ok(library) => Some(library),
+                                    Err(error) if native::Library::is_absent(&error) => None,
                                     Err(error) => {
                                         failure = Some(error);
                                         None
@@ -325,12 +332,15 @@ impl Interp {
                         ));
                     }
 
+                    // A library that does not exist leaves the symbol unavailable, as on other
+                    // hosts; one that exists and fails to load says why.
                     #[cfg(windows)]
-                    if library.is_none() {
+                    if library.is_none()
+                        && let Some(failure) = failure
+                    {
                         return self.trap(format!(
-                            "native library `{}` could not be loaded: {}",
-                            lib_info.name,
-                            failure.unwrap_or_else(|| "an earlier load attempt failed".into())
+                            "native library `{}` could not be loaded: {failure}",
+                            lib_info.name
                         ));
                     }
 
@@ -483,7 +493,7 @@ impl Interp {
             }
 
             // The process ends in this call: what ran must be written before it does.
-            if matches!(symbol, "exit" | "_exit") && self.lines.is_some() {
+            if ends_process(symbol) && self.lines.is_some() {
                 self.flush_profile();
                 super::line_cover::write();
             }
@@ -500,7 +510,7 @@ impl Interp {
             if let Some(result) = sandbox::guest::with_memory(addresses, layout, || {
                 self.host.foreign(symbol, args, sig)
             }) {
-                let exits = matches!(symbol, "exit" | "_exit");
+                let exits = ends_process(symbol);
 
                 return result.map(Rets::from).map_err(|m| {
                     Trap::new(m).at(self.loc).of_kind(
@@ -1245,6 +1255,7 @@ mod tests {
             "nanosleep",
             "exit",
             "_exit",
+            "ExitProcess",
             "abort",
             "readlink",
             "_NSGetExecutablePath",

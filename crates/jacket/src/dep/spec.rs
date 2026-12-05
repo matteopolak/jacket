@@ -52,7 +52,10 @@ impl Source {
     /// submodule and against the current folder for everything else).
     #[must_use]
     pub fn resolved(&self, base: &std::path::Path) -> Self {
-        if self.0.starts_with("./") || self.0.starts_with("../") {
+        if self.0.starts_with("./")
+            || self.0.starts_with("../")
+            || (cfg!(windows) && (self.0.starts_with(".\\") || self.0.starts_with("..\\")))
+        {
             let mut path = base.to_path_buf();
 
             for part in std::path::Path::new(&self.0).components() {
@@ -73,8 +76,8 @@ impl Source {
 
     /// The folder-safe name a repository suggests: its last path segment without `.git`.
     pub fn name(&self) -> String {
-        let trimmed = self.0.trim_end_matches('/');
-        let last = trimmed.rsplit(['/', ':']).next().unwrap_or(trimmed);
+        let trimmed = self.0.trim_end_matches(['/', '\\']);
+        let last = trimmed.rsplit(['/', '\\', ':']).next().unwrap_or(trimmed);
 
         last.strip_suffix(".git").unwrap_or(last).to_string()
     }
@@ -109,6 +112,8 @@ impl RepoUrl {
         url.starts_with('/')
             || url.starts_with("./")
             || url.starts_with("../")
+            || url.starts_with(".\\")
+            || url.starts_with("..\\")
             || url.starts_with("file://")
             || (url.len() > 2
                 && url.as_bytes()[1] == b':'
@@ -245,13 +250,20 @@ mod tests {
     #[test]
     fn relative_local_paths_are_made_absolute_once() {
         let base = std::path::Path::new("/work/project");
-        let own = |text: &str| Source::parse(text).unwrap().resolved(base);
+        // Windows joins with `\`; the paths are compared as spelled with `/`.
+        let own = |text: &str| {
+            Source::parse(text)
+                .unwrap()
+                .resolved(base)
+                .to_string()
+                .replace('\\', "/")
+        };
 
-        assert_eq!(own("../lib").to_string(), "/work/lib");
-        assert_eq!(own("./lib").to_string(), "/work/project/lib");
+        assert_eq!(own("../lib"), "/work/lib");
+        assert_eq!(own("./lib"), "/work/project/lib");
 
         for same in ["/abs/lib", "a/b", "https://h/a/b", "git@h:a/b.git"] {
-            assert_eq!(own(same).to_string(), same);
+            assert_eq!(own(same), same);
         }
     }
 

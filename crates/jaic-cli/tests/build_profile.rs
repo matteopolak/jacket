@@ -3,6 +3,7 @@
 //! into the workspaces it creates with `apply_build_profile`, and a profile no output received is
 //! a warning (`docs/tools/build-profiles.md`).
 #![cfg(feature = "llvm")]
+use std::env::consts::EXE_SUFFIX;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -200,7 +201,7 @@ fn the_profile_fills_the_output_folder() {
 
     std::fs::write(dir.join("build.jai"), builder(&dir, true, "")).unwrap();
     succeeded(&jaic(&dir, &["build.jai", "-build_settings", &profile]));
-    assert!(folder.join("main").is_file());
+    assert!(folder.join(format!("main{EXE_SUFFIX}")).is_file());
 }
 
 /// Without `-build_settings` the settings are `debug`'s with jaic's flags in place, and no
@@ -264,7 +265,7 @@ main :: () {}
     let stdout = String::from_utf8_lossy(&output.stdout);
 
     assert!(stdout.trim_end().ends_with("out"), "{stdout}{stderr}");
-    assert!(dir.join("out/app").is_file());
+    assert!(dir.join(format!("out/app{EXE_SUFFIX}")).is_file());
 }
 
 /// Compile-time code keeps every runtime check; the settings turn them off in the written

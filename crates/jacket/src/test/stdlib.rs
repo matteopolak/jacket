@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 /// Every jaic that jacket starts runs in another folder, so each is handed this path.
 fn from_variable(value: &std::ffi::OsStr, cwd: &Path) -> PathBuf {
     let dir = cwd.join(value);
-    dir.canonicalize().unwrap_or(dir)
+    jaic::canonicalize(&dir).unwrap_or(dir)
 }
 
 /// The standard library the tests use, which `$STDLIB` stands for and which every jaic that
@@ -67,7 +67,7 @@ fn checked(dir: PathBuf, why: &str) -> Result<PathBuf, String> {
         ));
     }
 
-    dir.canonicalize()
+    jaic::canonicalize(&dir)
         .map_err(|e| format!("cannot open the standard library `{}`: {e}", dir.display()))
 }
 
@@ -88,7 +88,7 @@ mod tests {
         // The compiler path is never run: the project's library is found first.
         let found = stdlib_dir(Path::new("/no/such/jaic"), &project, &project).unwrap();
 
-        assert_eq!(found, project.join("stdlib").canonicalize().unwrap());
+        assert_eq!(found, jaic::canonicalize(project.join("stdlib")).unwrap());
         // Without one, the compiler is asked, and a missing compiler is an error.
         let bare = project.join("stdlib/prelude");
 
@@ -118,7 +118,7 @@ mod tests {
 
         assert_eq!(
             checked(stdlib.clone(), "-").unwrap(),
-            stdlib.canonicalize().unwrap()
+            jaic::canonicalize(&stdlib).unwrap()
         );
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -129,7 +129,7 @@ mod tests {
 
         std::fs::create_dir_all(root.join("lib")).unwrap();
         std::fs::create_dir_all(root.join("module")).unwrap();
-        let want = root.join("lib").canonicalize().unwrap();
+        let want = jaic::canonicalize(root.join("lib")).unwrap();
 
         // From the folder holding it, and from a folder beside it.
         assert_eq!(from_variable("lib".as_ref(), &root), want);

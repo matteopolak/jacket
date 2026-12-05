@@ -81,7 +81,7 @@ fn coverage(jaic: &Path, project: &Path, native: bool) -> Coverage {
             summary: None,
         },
         dir: project.join("runs"),
-        include: vec![project.canonicalize().unwrap().join("src")],
+        include: vec![jaic::canonicalize(project).unwrap().join("src")],
         exclude: Vec::new(),
         base: project.to_path_buf(),
         jaic: jaic.to_path_buf(),
@@ -97,7 +97,7 @@ fn coverage(jaic: &Path, project: &Path, native: bool) -> Coverage {
 fn run(jaic: &Path, project: &Path, file: &str, interp: bool, args: &[&str], run_dir: &Path) {
     let mut command = Command::new(jaic);
     // As jacket names them: the debug info then has absolute paths.
-    let source = project.canonicalize().unwrap().join("src").join(file);
+    let source = jaic::canonicalize(project).unwrap().join("src").join(file);
 
     command
         .current_dir(project)
@@ -154,7 +154,7 @@ fn run(jaic: &Path, project: &Path, file: &str, interp: bool, args: &[&str], run
 fn ran(coverage: &Coverage, project: &Path) -> BTreeMap<u32, Vec<String>> {
     coverage.read_programs().expect("read the programs");
     let (names, covered_by) = coverage.attributed();
-    let module = project.canonicalize().unwrap().join("src/module.jai");
+    let module = jaic::canonicalize(project).unwrap().join("src/module.jai");
     let lines = covered_by
         .get(&module)
         .unwrap_or_else(|| panic!("module.jai is reported: {:?} {names:?}", covered_by.keys()));
@@ -238,6 +238,11 @@ fn measure(interp: bool) {
 
 #[test]
 fn native_lines_say_which_tests_ran_them() {
+    if cfg!(windows) {
+        test_support::toolchain::skip("native coverage is supported on macOS and Linux hosts only");
+        return;
+    }
+
     measure(false);
 }
 

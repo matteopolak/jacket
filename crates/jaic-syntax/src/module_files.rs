@@ -238,5 +238,5 @@ fn facades_of(stdlib: &Path, name: &str) -> Vec<String> {
 }
 
 pub(crate) fn canonical(path: &Path) -> PathBuf {
-    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+    crate::paths::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }

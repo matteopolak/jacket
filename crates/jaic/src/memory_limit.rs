@@ -302,12 +302,15 @@ pub fn foreign_override(symbol: &str) -> Option<u64> {
     sys::foreign_override(symbol)
 }
 
-#[cfg(unix)]
-mod sys {
+/// The counting replacements for the C allocator functions every platform has. The platform
+/// module supplies the real functions and the size of a block.
+#[cfg(any(unix, windows))]
+mod counted {
     use std::ffi::c_void;
     use std::sync::atomic::AtomicIsize;
     use std::sync::atomic::Ordering::Relaxed;
 
+    use super::sys::{block_size, calloc, free, malloc, realloc};
     use super::{LIMIT, PROGRAM_LIMIT, TRIPPED, exceeded};
 
     /// Bytes the program's `malloc` family holds, counted only for [`PROGRAM_LIMIT`].
@@ -316,7 +319,7 @@ mod sys {
     /// Counts `size` bytes the program's `malloc` family hands out: against `JAIC_MEMORY_LIMIT` when
     /// it is set, else against [`PROGRAM_LIMIT`].
     #[inline]
-    fn charge(size: usize) {
+    pub(super) fn charge(size: usize) {
         if LIMIT.load(Relaxed) != 0 {
             return super::charge(size);
         }
@@ -335,7 +338,7 @@ mod sys {
     }
 
     #[inline]
-    fn refund(size: usize) {
+    pub(super) fn refund(size: usize) {
         if LIMIT.load(Relaxed) != 0 {
             super::refund(size);
         } else if PROGRAM_LIMIT.load(Relaxed) != 0 {
@@ -343,11 +346,95 @@ mod sys {
         }
     }
 
+    extern "C" fn counted_malloc(size: usize) -> *mut c_void {
+        charge(size);
+
+        // SAFETY: `malloc` accepts any size.
+        let p = unsafe { malloc(size) };
+
+        settle(size, p);
+        p
+    }
+
+    extern "C" fn counted_calloc(count: usize, size: usize) -> *mut c_void {
+        let Some(total) = count.checked_mul(size) else {
+            return std::ptr::null_mut();
+        };
+
+        charge(total);
+
+        // SAFETY: `calloc` accepts any counts; the product was checked not to overflow.
+        let p = unsafe { calloc(count, size) };
+
+        settle(total, p);
+        p
+    }
+
+    extern "C" fn counted_realloc(ptr: *mut c_void, size: usize) -> *mut c_void {
+        let old = block_size(ptr);
+
+        charge(size);
+
+        // SAFETY: the caller of this `realloc` replacement passes null or a live libc block.
+        let p = unsafe { realloc(ptr, size) };
+
+        if p.is_null() {
+            refund(size);
+        } else {
+            settle(size, p);
+            refund(old);
+        }
+
+        p
+    }
+
+    extern "C" fn counted_free(ptr: *mut c_void) {
+        refund(block_size(ptr));
+
+        // SAFETY: the caller of this `free` replacement passes null or a live libc block.
+        unsafe { free(ptr) }
+    }
+
+    /// Replaces the requested size charged up front (checked before the block exists) by the
+    /// size libc actually reserved, or refunds it when the allocation failed.
+    pub(super) fn settle(requested: usize, p: *mut c_void) {
+        if p.is_null() {
+            refund(requested);
+            return;
+        }
+
+        let actual = block_size(p);
+
+        if actual > requested {
+            charge(actual - requested);
+        } else {
+            refund(requested - actual);
+        }
+    }
+
+    pub(super) fn foreign_override(symbol: &str) -> Option<u64> {
+        let f = match symbol {
+            "malloc" => counted_malloc as *const () as usize,
+            "calloc" => counted_calloc as *const () as usize,
+            "realloc" => counted_realloc as *const () as usize,
+            "free" => counted_free as *const () as usize,
+            _ => return None,
+        };
+        Some(f as u64)
+    }
+}
+
+#[cfg(unix)]
+mod sys {
+    use std::ffi::c_void;
+
+    use super::counted::{charge, settle};
+
     unsafe extern "C" {
-        fn malloc(size: usize) -> *mut c_void;
-        fn calloc(count: usize, size: usize) -> *mut c_void;
-        fn realloc(ptr: *mut c_void, size: usize) -> *mut c_void;
-        fn free(ptr: *mut c_void);
+        pub(super) fn malloc(size: usize) -> *mut c_void;
+        pub(super) fn calloc(count: usize, size: usize) -> *mut c_void;
+        pub(super) fn realloc(ptr: *mut c_void, size: usize) -> *mut c_void;
+        pub(super) fn free(ptr: *mut c_void);
         fn posix_memalign(out: *mut *mut c_void, align: usize, size: usize) -> i32;
         fn write(fd: i32, buf: *const c_void, len: usize) -> isize;
         fn _exit(status: i32) -> !;
@@ -433,7 +520,7 @@ mod sys {
 
     /// Bytes libc reserved for `ptr`: what the counting wrappers charge and refund, so both
     /// sides agree whatever rounding the allocator applies.
-    fn block_size(ptr: *mut c_void) -> usize {
+    pub(super) fn block_size(ptr: *mut c_void) -> usize {
         if ptr.is_null() {
             return 0;
         }
@@ -449,55 +536,6 @@ mod sys {
         unsafe {
             malloc_usable_size(ptr)
         }
-    }
-
-    extern "C" fn counted_malloc(size: usize) -> *mut c_void {
-        charge(size);
-
-        // SAFETY: `malloc` accepts any size.
-        let p = unsafe { malloc(size) };
-
-        settle(size, p);
-        p
-    }
-
-    extern "C" fn counted_calloc(count: usize, size: usize) -> *mut c_void {
-        let Some(total) = count.checked_mul(size) else {
-            return std::ptr::null_mut();
-        };
-
-        charge(total);
-
-        // SAFETY: `calloc` accepts any counts; the product was checked not to overflow.
-        let p = unsafe { calloc(count, size) };
-
-        settle(total, p);
-        p
-    }
-
-    extern "C" fn counted_realloc(ptr: *mut c_void, size: usize) -> *mut c_void {
-        let old = block_size(ptr);
-
-        charge(size);
-
-        // SAFETY: the caller of this `realloc` replacement passes null or a live libc block.
-        let p = unsafe { realloc(ptr, size) };
-
-        if p.is_null() {
-            refund(size);
-        } else {
-            settle(size, p);
-            refund(old);
-        }
-
-        p
-    }
-
-    extern "C" fn counted_free(ptr: *mut c_void) {
-        refund(block_size(ptr));
-
-        // SAFETY: the caller of this `free` replacement passes null or a live libc block.
-        unsafe { free(ptr) }
     }
 
     extern "C" fn counted_posix_memalign(out: *mut *mut c_void, align: usize, size: usize) -> i32 {
@@ -527,38 +565,97 @@ mod sys {
         }
     }
 
-    /// Replaces the requested size charged up front (checked before the block exists) by the
-    /// size libc actually reserved, or refunds it when the allocation failed.
-    fn settle(requested: usize, p: *mut c_void) {
-        if p.is_null() {
-            refund(requested);
-            return;
-        }
-
-        let actual = block_size(p);
-
-        if actual > requested {
-            charge(actual - requested);
-        } else {
-            refund(requested - actual);
-        }
-    }
-
     pub(super) fn foreign_override(symbol: &str) -> Option<u64> {
         let f = match symbol {
-            "malloc" => counted_malloc as *const () as usize,
-            "calloc" => counted_calloc as *const () as usize,
-            "realloc" => counted_realloc as *const () as usize,
-            "free" => counted_free as *const () as usize,
             "posix_memalign" => counted_posix_memalign as *const () as usize,
             "aligned_alloc" => counted_aligned_alloc as *const () as usize,
-            _ => return None,
+            _ => return super::counted::foreign_override(symbol),
         };
         Some(f as u64)
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+mod sys {
+    use std::ffi::c_void;
+    use std::io::Write;
+
+    unsafe extern "C" {
+        pub(super) fn malloc(size: usize) -> *mut c_void;
+        pub(super) fn calloc(count: usize, size: usize) -> *mut c_void;
+        pub(super) fn realloc(ptr: *mut c_void, size: usize) -> *mut c_void;
+        pub(super) fn free(ptr: *mut c_void);
+        fn _msize(ptr: *mut c_void) -> usize;
+    }
+
+    /// `MEMORYSTATUSEX`.
+    #[repr(C)]
+    struct MemoryStatus {
+        length: u32,
+        load: u32,
+        total_physical: u64,
+        available_physical: u64,
+        total_page_file: u64,
+        available_page_file: u64,
+        total_virtual: u64,
+        available_virtual: u64,
+        available_extended: u64,
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GlobalMemoryStatusEx(status: *mut MemoryStatus) -> i32;
+    }
+
+    pub(super) fn write_stderr(bytes: &[u8]) {
+        let _ = std::io::stderr().write_all(bytes);
+    }
+
+    pub(super) fn exit_now(code: i32) -> ! {
+        std::process::exit(code)
+    }
+
+    /// Bytes of physical memory, or 0 when the system does not say.
+    pub(super) fn physical_memory() -> usize {
+        let mut status = MemoryStatus {
+            length: size_of::<MemoryStatus>() as u32,
+            load: 0,
+            total_physical: 0,
+            available_physical: 0,
+            total_page_file: 0,
+            available_page_file: 0,
+            total_virtual: 0,
+            available_virtual: 0,
+            available_extended: 0,
+        };
+
+        // SAFETY: `status` is a writable `MEMORYSTATUSEX` whose `length` is set, as the call needs.
+        if unsafe { GlobalMemoryStatusEx(&raw mut status) } == 0 {
+            0
+        } else {
+            status.total_physical as usize
+        }
+    }
+
+    /// Bytes the C runtime reserved for `ptr`: what the counting wrappers charge and refund.
+    pub(super) fn block_size(ptr: *mut c_void) -> usize {
+        if ptr.is_null() {
+            return 0;
+        }
+
+        // SAFETY: `ptr` is non-null and came from the C runtime's allocator (the counted wrappers
+        // and the program's own `malloc` family calls are the only sources).
+        unsafe { _msize(ptr) }
+    }
+
+    /// The program's `malloc` family is counted; other allocators (`HeapAlloc`,
+    /// `_aligned_malloc`) are not.
+    pub(super) fn foreign_override(symbol: &str) -> Option<u64> {
+        super::counted::foreign_override(symbol)
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
 mod sys {
     pub(super) fn write_stderr(bytes: &[u8]) {
         use std::io::Write;

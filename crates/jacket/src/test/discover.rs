@@ -91,8 +91,8 @@ fn jai_files(dir: &Path) -> Vec<PathBuf> {
 
 /// `dir`'s path below `stdlib`, with `/` separators, when it is there.
 fn module_name(dir: &Path, stdlib: &Path) -> Option<String> {
-    let dir = dir.canonicalize().ok()?;
-    let below = dir.strip_prefix(stdlib.canonicalize().ok()?).ok()?;
+    let dir = jaic::canonicalize(dir).ok()?;
+    let below = dir.strip_prefix(jaic::canonicalize(stdlib).ok()?).ok()?;
     let parts: Vec<String> = below
         .components()
         .map(|c| c.as_os_str().to_string_lossy().into_owned())

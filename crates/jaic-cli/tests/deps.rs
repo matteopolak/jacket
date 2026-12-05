@@ -17,7 +17,8 @@ fn lines(output: &Output) -> Vec<String> {
     String::from_utf8_lossy(&output.stdout)
         .lines()
         .filter(|line| !line.is_empty())
-        .map(str::to_string)
+        // Paths are compared with `/` separators on every host.
+        .map(|line| line.replace('\\', "/"))
         .collect()
 }
 
@@ -142,7 +143,7 @@ fn deps_file_matches_deps_in_check_mode() {
     let output = jaic(&main, &["-check", "-deps_file", list.to_str().unwrap()]);
 
     assert!(output.status.success());
-    let written = std::fs::read_to_string(&list).unwrap();
+    let written = std::fs::read_to_string(&list).unwrap().replace('\\', "/");
 
     assert_eq!(written.lines().collect::<Vec<_>>(), printed);
     assert!(output.stdout.is_empty(), "the list goes to the file only");
@@ -170,7 +171,7 @@ fn deps_file_is_written_by_a_build() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let written = std::fs::read_to_string(&list).unwrap();
+    let written = std::fs::read_to_string(&list).unwrap().replace('\\', "/");
 
     assert_eq!(written.lines().collect::<Vec<_>>(), printed);
 }
@@ -183,7 +184,7 @@ fn deps_file_is_written_by_interp() {
     let output = jaic(&main, &["-interp", "-deps_file", list.to_str().unwrap()]);
 
     assert!(output.status.success());
-    let written = std::fs::read_to_string(&list).unwrap();
+    let written = std::fs::read_to_string(&list).unwrap().replace('\\', "/");
 
     assert!(
         written.lines().any(|f| f.ends_with("part.jai")),

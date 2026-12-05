@@ -9,6 +9,13 @@ const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 #[test]
 #[cfg(feature = "llvm")]
 fn native_build_coverage_records_compile_time_execution() {
+    if cfg!(windows) {
+        test_support::toolchain::skip(
+            "native `-coverage` is supported on macOS and Linux hosts only",
+        );
+        return;
+    }
+
     let dir = TempDir::new("cli-native-compile-coverage");
     let source = dir.join("compile.jai");
 

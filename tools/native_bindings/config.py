@@ -20,7 +20,6 @@ IMPORTS = {
 NATIVE_ABI_ADAPTERS = {
     ('Android', 'android_app_pre_exec_cmd'): 'android_app_pre_exec_cmd',
     ('macOS', 'FSEventStreamCreate'): 'FSEventStreamCreate',
-    ('SDL', 'SDL_GetWindowWMInfo'): 'SDL_GetWindowWMInfo',
     ('SDL', 'SDL_LoadBMP_RW'): 'SDL_LoadBMP_RW',
 }
 # Public modules that only re-export a private copy the library's own code imports, so a project's

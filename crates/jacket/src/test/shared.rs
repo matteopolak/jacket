@@ -139,7 +139,9 @@ impl Shared {
                     std::fs::hard_link(exe, &linked)
                         .or_else(|_| std::fs::copy(exe, &linked).map(|_| ()))
                         .ok()?;
-                    // Libraries are found beside the program, so the link gets them too.
+                    // Libraries are found beside the program, so the link gets them too: the
+                    // ones the linker placed beside the program, and `JACKET_TEST_DLLS`.
+                    link_libraries_beside(exe, &folder);
                     super::build::stage_dlls(&linked).ok()?;
                 }
 
@@ -154,6 +156,32 @@ impl Shared {
             env,
             ..Invocation::default()
         })
+    }
+}
+
+/// Puts the `.dll` files that sit beside `exe` (the libraries the linker placed for it) into
+/// `folder`, hard-linked where the volume allows and copied otherwise, so a program linked into
+/// `folder` starts on Windows. A file that is already there stays.
+///
+/// ```ignore
+/// link_libraries_beside(Path::new("batch/golden-batch-1"), Path::new("batch/golden-batch-1.case-0"));
+/// ```
+fn link_libraries_beside(exe: &Path, folder: &Path) {
+    let Some(entries) = exe.parent().and_then(|dir| std::fs::read_dir(dir).ok()) else {
+        return;
+    };
+
+    for entry in entries.flatten() {
+        let from = entry.path();
+        let to = folder.join(entry.file_name());
+        let is_dll = from
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("dll"));
+
+        if is_dll && !to.exists() {
+            let _ =
+                std::fs::hard_link(&from, &to).or_else(|_| std::fs::copy(&from, &to).map(|_| ()));
+        }
     }
 }
 

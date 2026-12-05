@@ -58,6 +58,13 @@ fn an_unreachable_remote_names_the_address_and_changes_nothing() {
 
 #[test]
 fn a_release_age_policy_without_curl_stops_with_how_to_install_it() {
+    // The folder holding only git is made with a symbolic link, which Windows hosts do not
+    // create without a privilege.
+    if cfg!(windows) {
+        test_support::toolchain::skip("a folder holding only git needs symbolic links");
+        return;
+    }
+
     let project =
         Project::new("[project]\nentry = [\"main.jai\"]\n\n[resolver]\nmin-release-age = \"3d\"\n");
     let git = std::process::Command::new("sh")
@@ -242,7 +249,8 @@ fn a_relative_local_path_names_one_repository_for_every_command() {
     assert!(project.dir.join("modules/jaison/module.jai").is_file());
     let toml = project.toml();
 
-    assert!(toml.contains(&origin.url()), "{toml}");
+    // The manifest holds the path as the host spells it, escaped for TOML.
+    assert!(toml.replace("\\\\", "/").contains(&origin.url()), "{toml}");
     let run = project.jacket(&["dep", "check"]);
 
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);

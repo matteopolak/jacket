@@ -55,6 +55,12 @@ Errors in popovers and under examples.
 
 Constant addresses, values returned from macros, and pointers to returned procedures' locals.
 
+- On Windows, jacket shows paths without the `\\?\` prefix and accepts backslashes in dependency paths.
+- On Windows, interpreter coverage is written when a program calls `ExitProcess`.
+- On Windows, the memory limit counts the C runtime's allocations.
+- A missing Windows foreign library is reported as unavailable, not as a load error.
+- Windows programs find the DLLs they link beside the executable.
+- Stack traces name files the way `#file` spells them.
 - Macros take the caller's scope with `caller := #scope_caller`; `caller.name` resolves `name` there ([@x-2026-12-04-2128815100828217607]).
 - `#scope_current`, `#scope_ident(x)`, `#scope_parent(s)` and `#scope_make(s)` name scopes, `#scope_bind(s)(names)` adds names to one, and `#insert,scope(s)` checks code in one ([@hgranthorner/jails]).
 - `return,invoker` leaves the macro's caller; `defer,scope(s)` and `push_context,defer_pop(s)` end with scope `s` ([@kevinw/peel-c94c182cff8]).
@@ -89,6 +95,9 @@ Fuzzing and parser fixes.
 - `Linux` no longer redeclares what `POSIX` binds (`epoll_*`, `inotify_*`, `EPOLL*`, `IN_*`, `RWF_*`), so a program importing both can call `epoll_create1`.
 - A program importing `Socket` and `POSIX` sees one `sockaddr`, `sockaddr_in` and `in_addr` on Linux, macOS and Android.
 - Constants, variables and `#type` aliases get `Sources:` lines too.
+- `SDL_SysWMinfo` and `SDL_SysWMmsg` have the C members of each system, and `SDL_GetWindowWMInfo` calls SDL directly.
+- `freetype`, `SDL` and `X11` write the header's function-like macros (`FT_HAS_KERNING`, `SDL_BUTTON`, `DefaultScreen`) as procedures.
+- `Metal` has every `MTL*Make` function of its headers, such as `MTLRegionMake3D` and `MTLPackedFloat3Make`.
 - Every stdlib module is fuzzed nightly unless `tools/fuzz/targets.json` skips it, and stored cases replay in CI.
 - Hooks fuzz Json, Csv, Http, WebSocket, Tls certificates, Archive, Regex and Gltf with round trips and reader comparisons.
 - `Regex.group` and `Regex.span` return no group for a huge index instead of failing a bounds check.

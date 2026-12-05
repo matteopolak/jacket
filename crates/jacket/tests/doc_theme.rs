@@ -64,6 +64,7 @@ mod doc {
                 .arg(temp.join("site"))
                 .env("JAIC_STDLIB", repo().join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
+                .env("LOCALAPPDATA", temp.join("cache"))
                 .current_dir(&temp)
                 .output()
                 .unwrap()
@@ -205,6 +206,7 @@ mod doc {
                 .arg(temp.join("site"))
                 .env("JAIC_STDLIB", repo().join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
+                .env("LOCALAPPDATA", temp.join("cache"))
                 .current_dir(&temp)
                 .output()
                 .unwrap();
@@ -276,6 +278,7 @@ mod doc {
                 .current_dir(&temp)
                 .env("JAIC_STDLIB", repo.join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
+                .env("LOCALAPPDATA", temp.join("cache"))
                 .output()
                 .unwrap()
         };
@@ -414,6 +417,7 @@ mod doc {
                 .current_dir(&temp)
                 .env("JAIC_STDLIB", repo().join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
+                .env("LOCALAPPDATA", temp.join("cache"))
                 .output()
                 .unwrap();
 
@@ -428,6 +432,7 @@ mod doc {
                 .current_dir(&temp)
                 .env("JAIC_STDLIB", repo().join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
+                .env("LOCALAPPDATA", temp.join("cache"))
                 .output()
                 .unwrap();
 
@@ -487,6 +492,7 @@ mod doc {
                 .current_dir(&temp)
                 .env("JAIC_STDLIB", repo().join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
+                .env("LOCALAPPDATA", temp.join("cache"))
                 .output()
                 .unwrap();
 
@@ -554,6 +560,7 @@ mod doc {
             .current_dir(&temp)
             .env("JAIC_STDLIB", repo().join("stdlib"))
             .env("XDG_CACHE_HOME", temp.join("cache"))
+            .env("LOCALAPPDATA", temp.join("cache"))
             .output()
             .unwrap();
 
@@ -619,6 +626,7 @@ mod doc {
             .current_dir(&temp)
             .env("JAIC_STDLIB", repo().join("stdlib"))
             .env("XDG_CACHE_HOME", temp.join("cache"))
+            .env("LOCALAPPDATA", temp.join("cache"))
             .output()
             .unwrap();
         let stderr = String::from_utf8_lossy(&failed.stderr);
@@ -638,6 +646,7 @@ mod doc {
             .current_dir(&temp)
             .env("JAIC_STDLIB", repo().join("stdlib"))
             .env("XDG_CACHE_HOME", temp.join("cache"))
+            .env("LOCALAPPDATA", temp.join("cache"))
             .output()
             .unwrap();
         let stderr = String::from_utf8_lossy(&failed.stderr);

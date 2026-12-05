@@ -127,6 +127,12 @@ const FILE_CALLS: &str = r#"
 
 #[test]
 fn file_calls_of_another_c_library_are_answered_in_its_abi() {
+    if cfg!(windows) {
+        eprintln!("skipped: a Windows host has no Linux `syscall` to answer the stat family");
+
+        return;
+    }
+
     let cpus: &[Option<TargetCpu>] = if other_c_library() == TargetOs::Linux {
         // The stat family is a system call on both, with each CPU's own numbers.
         &[Some(TargetCpu::X64), Some(TargetCpu::Arm64)]
@@ -140,7 +146,10 @@ fn file_calls_of_another_c_library_are_answered_in_its_abi() {
             other_c_library(),
             cpu,
             FILE_CALLS,
-            &format!(r#"check_target_c_library("{}");"#, dir.display()),
+            &format!(
+                r#"check_target_c_library("{}");"#,
+                dir.display().to_string().replace('\\', "/")
+            ),
         );
         let _ = std::fs::remove_dir_all(&dir);
 

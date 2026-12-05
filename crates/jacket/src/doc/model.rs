@@ -386,7 +386,7 @@ type Flagged = (bool, Item);
 /// Inside `stdlib` both are the path below it; elsewhere a link names the folder alone, and an
 /// import is `id`, found through `-import_dir root`.
 fn identity(id: &str, root: &Path, stdlib: &Path) -> (String, String) {
-    let canonical = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let canonical = |p: &Path| jaic::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
     let dir = canonical(&root.join(id));
 
     match dir.strip_prefix(canonical(stdlib)) {

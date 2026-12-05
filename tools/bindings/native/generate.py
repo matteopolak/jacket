@@ -23,6 +23,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import function_macros
 import gl_procedures
 from native_bindings import rpmalloc_profiles
 from native.build_native_libs import fetch
@@ -54,6 +55,8 @@ MODULES = {
     'd3d11': [(SDK_HEADERS, 'mingw_w64')],
     'd3d12': [(SDK_HEADERS, 'mingw_w64')],
     'SDL': [(SDK_HEADERS, 'sdl2-runtime-headers')],
+    'SDL_syswm': [(SDK_HEADERS, 'sdl2-runtime-headers'), (SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto'),
+                  (SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'debian_sysroot')],
     'X11': [(SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto'), (SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
     'macOS': [],
     'Metal': [],
@@ -391,6 +394,12 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         folders.append('sdk=' + macos_sdk())
     if sdk:
         folders.append(f'sdk={sdk}')
+    if module == 'SDL_syswm':
+        # Alone in a folder, the header finds the others through the system folders, so only its declarations are bound.
+        staged = scratch / 'sdl_syswm'
+        staged.mkdir(exist_ok=True)
+        (staged / 'SDL_syswm.h').write_text((Path(folders[0].split('=', 1)[1]) / 'include/SDL2/SDL_syswm.h').read_text())
+        folders.append(f'sdl_syswm={staged}')
     if module == 'Windows':
         (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])))
     header = scratch / (module + '.header')
@@ -410,6 +419,11 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         text += '\n#scope_export\n' + dxc_identifiers(header_text)
     elif module in WINDOWS_ONLY:
         text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
+    if (module in function_macros.MACROS or module in function_macros.STATIC_INLINE) and not raw_only:
+        pinned = dict(entry.split('=', 1) for entry in folders)
+        text += '\n#scope_export\n' + function_macros.declarations(
+            module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace'),
+            lambda pin, folder: sorted(str(path.relative_to(pinned[pin])) for path in (Path(pinned[pin]) / folder).glob('*.h')))
     if raw_only:
         return text
     formatted = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
@@ -452,7 +466,7 @@ def main():
     jaifmt = require(args.formatter or jaifmt_path(), 'build it with `just fmt`')
     stale = []
     modules = args.module or [m for m in MODULES if m not in GL_PARTS]
-    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | {'GL'}).intersection(modules) else []
+    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | {'GL', 'SDL_syswm'}).intersection(modules) else []
     with tempfile.TemporaryDirectory() as scratch:
         for module in modules:
             if module == 'nvidia_aftermath' and not args.aftermath_sdk:
@@ -516,6 +530,22 @@ def main():
                     outputs.append((f'declarations/android-{cpu}.jai', 'Operating_System_Tag.LINUX',
                                     [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}']))
                     sysroots[f'declarations/android-{cpu}.jai'] = root
+            if module == 'SDL_syswm':
+                # SDL_SysWMinfo holds the handles of the windowing system the header is read for: a file per system.
+                folder = 'SDL'
+                source = pins_of(SDK_HEADERS)['debian_sysroot']
+                triple, multiarch, defines = LINUX_CPUS['x64']
+                root = debian_sysroot(source, 'x64', multiarch)
+                outputs = [('declarations/syswm-macos.jai', 'OS', ['--target=arm64-apple-macos', '-DSDL_VIDEO_DRIVER_COCOA']),
+                           ('declarations/syswm-linux.jai', 'Operating_System_Tag.LINUX',
+                            [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', '-DSDL_VIDEO_DRIVER_X11',
+                             # SDL_config.h would include the configure script's output, which a header pin lacks:
+                             # the C library headers SDL_stdinc.h needs are named here instead.
+                             '-DSDL_config_h_', '-DHAVE_STDINT_H=1', '-DHAVE_STDLIB_H=1', '-DHAVE_STDIO_H=1',
+                             '-DHAVE_STRING_H=1']),
+                           ('declarations/syswm-windows.jai', 'Operating_System_Tag.WINDOWS',
+                            [*windows, '-DSDL_VIDEO_DRIVER_WINDOWS'])]
+                sysroots['declarations/syswm-linux.jai'] = root
             if module == 'rpmalloc':
                 folder = 'internal/bindings/rpmalloc-sdk'
                 outputs = [('module.jai', 'OS', [])]
