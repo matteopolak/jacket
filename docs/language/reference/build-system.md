@@ -40,7 +40,7 @@ jai main.jai -output_path out
 
 ## Build options
 
-Compiler options are set in ordinary Jai code rather than as command-line arguments, through the `Build_Options` structure that the Compiler module defines. Each compilation option is a field of that structure, and a workspace lets those fields be adjusted. A `Build_Options` value is filled in field by field and passed to `set_build_options`, which applies it to a workspace. [@gist-jai-compile-run-md-7bfa11a287] [@jblow-stream-2019-01-29-compiler-demo-small-features-improvements, 0:21:52] [@jblow-stream-2019-01-29-programming-slideshow-software-from-scratch, 0:18:34] [@jblow-stream-2022-07-06-bananas-resurrections, 2:55:03] [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 2:02:53] [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:12:57]
+Compiler options are set in ordinary Jai code rather than as command-line arguments, through the `Build_Options` structure that the Compiler module defines. Each compilation option is a field of that structure, and a workspace lets those fields be adjusted. A `Build_Options` value is filled in field by field and passed to `set_build_options`, which applies it to a workspace. [@gist-jai-compile-run-md-7bfa11a287] [@jblow-stream-2019-01-29-compiler-demo-small-features-improvements, 0:21:52] [@jblow-stream-2019-01-29-programming-slideshow-software-from-scratch-0qdfsluqkv0, 0:18:34] [@jblow-stream-2022-07-06-bananas-resurrections, 2:55:03] [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 2:02:53] [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:12:57]
 
 ```jai
 build_options.output_type = .EXECUTABLE;

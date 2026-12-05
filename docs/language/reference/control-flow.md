@@ -34,7 +34,7 @@ The `ifx` form is an expression-level conditional with `then` and `else` clauses
 
 ### Branch values
 
-The branch expressions are required to have matching types, and needed casts are inserted implicitly. In block form, each `then` or `else` block yields the value of its final statement. An `ifx` with an `else` clause selects the `else` value when its condition is false, and the `then` value when its condition is true. The selected branch's value becomes the result of the expression. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:11:25] [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:13:37] [@jblow-stream-2023-02-03-chai-lattes-all-day-ehbtd82ak, 1:27:54] [@jblow-stream-2021-11-21-changing-laws-universe, 3:44:09] [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:07:20]
+The branch expressions are required to have matching types, and needed casts are inserted implicitly. In block form, each `then` or `else` block yields the value of its final statement. An `ifx` with an `else` clause selects the `else` value when its condition is false, and the `then` value when its condition is true. The selected branch's value becomes the result of the expression. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:11:25] [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:13:37] [@jblow-stream-2023-02-03-chai-lattes-all-day, 1:27:54] [@jblow-stream-2021-11-21-changing-laws-universe, 3:44:09] [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:07:20]
 
 ```jai
 dt_scale := ifx buffered > 0 then gameplay_settings.buffered_1_top_speed else 1;

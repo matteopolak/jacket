@@ -18,7 +18,7 @@ Declarations placed under `scope module` can be referenced only from inside that
 MY_MODULE_SCOPE :: #code {};
 ```
 
-Declarations placed after `scope export` are put in the application scope. Without it, a declaration stays hidden from other files. The spelling `#scope_export` lets other files see a declaration that was scoped to its own file. [@steven-mccauley-2026-11-22-learning-jai-programming-episode-5, 0:22:48] [@jblow-stream-2023-01-21-trying-push-keys-right-order-z1nmylmbbw8, 0:26:56] [@jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long, 3:23:17]
+Declarations placed after `scope export` are put in the application scope. Without it, a declaration stays hidden from other files. The spelling `#scope_export` lets other files see a declaration that was scoped to its own file. [@steven-mccauley-2026-11-22-learning-jai-programming-episode-5, 0:22:48] [@jblow-stream-2023-01-21-trying-push-keys-right-order, 0:26:56] [@jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long, 3:23:17]
 
 Each scope directive governs the code that follows it, until another scope directive takes over. Scope directives do not change an import, though a name bound to the import is affected by them. If an identifier is undeclared while a matching file-scope declaration exists that is hidden from it, the compiler suggests `#scope_export` for that declaration. [@reddit-2024-07-03-what-do-scope-module-scope-file-lbeg441] [@jblow-stream-2023-05-13-highlight-compiler-q-plus-chai-ice, 0:16:19] [@jblow-stream-2020-12-04-compiler-attacc-bacc-end-3, 4:09:11]
 

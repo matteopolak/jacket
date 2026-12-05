@@ -4,7 +4,7 @@ Struct declarations, members, nesting, pointers to structs and comparison.
 
 ## Struct types
 
-A struct is a type made of named members. Structs are first-class values, and a struct value can exist without being attached to a declaration. Jai has no class construct separate from structs, and a struct determines how the memory of its values is arranged. [@jblow-stream-2021-07-21-discussion-about-notes, 0:48:40] [@jblow-2018-02-12-game-engine-programming-editor-ui-work-vutim9k7clg, 1:51:08] [@jblow-stream-2020-06-22-compiler-lets-documenting, 0:36:43]
+A struct is a type made of named members. Structs are first-class values, and a struct value can exist without being attached to a declaration. Jai has no class construct separate from structs, and a struct determines how the memory of its values is arranged. [@jblow-stream-2021-07-21-discussion-about-notes, 0:48:40] [@jblow-2018-02-12-game-engine-programming-editor-ui-work, 1:51:08] [@jblow-stream-2020-06-22-compiler-lets-documenting, 0:36:43]
 
 ## Declaration
 

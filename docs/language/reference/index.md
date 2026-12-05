@@ -1,6 +1,6 @@
 # Language reference
 
-What the Jai language and its compiler do, one page per topic. Every rule ends with the public sources it comes from, as `[@key, h:mm:ss]`: the key names a video, post or repository in the [source catalogue](../../sources/README.md), and the time is the place in the video.
+What the Jai language and its compiler do, one page per topic. Every paragraph ends with the public sources it comes from. A citation is a key in square brackets after an at sign, with the time in the video after a comma; the key names a video, post or repository in the [source catalogue](../../sources/README.md).
 
 ## Sections
 

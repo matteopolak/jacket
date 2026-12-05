@@ -20,7 +20,7 @@ d[dp + 55] = d[dp + 41] = -t04;
 
 ### Copies and lvalues
 
-An assignment copies one block of memory into another. An array created locally can be copied into a destination with an automatic cast. Attempting to reassign a constant is reported as an error. The compiler reports an invalid lvalue on an assignment's left side, including a large lvalue. Elements of a compile-time global array can be assigned by ordinary code, with no directive needed. [@jblow-2016-08-23-demo-operator-overloading, 0:52:08] [@jblow-stream-2021-04-17-do-things-document-ship, 1:41:20] [@valigo-2026-05-19-world-not-ready-jai, 0:02:49] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays, 0:12:48] [@jblow-stream-2025-10-03-compiler-chill-gyms4nfzwxg, 2:37:52]
+An assignment copies one block of memory into another. An array created locally can be copied into a destination with an automatic cast. Attempting to reassign a constant is reported as an error. The compiler reports an invalid lvalue on an assignment's left side, including a large lvalue. Elements of a compile-time global array can be assigned by ordinary code, with no directive needed. [@jblow-2016-08-23-demo-operator-overloading, 0:52:08] [@jblow-stream-2021-04-17-do-things-document-ship, 1:41:20] [@valigo-2026-05-19-world-not-ready-jai, 0:02:49] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays, 0:12:48] [@jblow-stream-2025-10-03-compiler-chill, 2:37:52]
 
 ### Pointers
 

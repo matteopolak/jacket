@@ -24,7 +24,7 @@ Same-named functions imported from several modules form one overload group. Over
 
 When a call names a procedure that has overloads, the compiler starts with the declaration it has already found, which always lies in the nearest scope. It adds that declaration to the overload set, then looks upward through the enclosing scopes for other overloads. A declaration is the first entry of its own overload list. [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 0:57:09] [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 0:56:54] [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 0:57:18] [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 1:58:27]
 
-The search covers every scope that is visible from the current one. Overloads may exist in different mixtures across namespaces and work in every scope. [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 0:24:00] [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 1:47:28] [@jblow-stream-2019-01-29-compiler-refactor-optimization-scope-uoqc8hdpppk, 1:04:10]
+The search covers every scope that is visible from the current one. Overloads may exist in different mixtures across namespaces and work in every scope. [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 0:24:00] [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 1:47:28] [@jblow-stream-2019-01-29-compiler-refactor-optimization-scope, 1:04:10]
 
 ## Overload resolution
 
