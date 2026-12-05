@@ -29,9 +29,6 @@ UNI_REPLACEMENT_CHAR :: 0x0000fffd;
 // The highest code point Unicode defines, U+10FFFF. Strict decoding and encoding reject anything above it.
 UNI_MAX_UTF16 :: 0x0010ffff;
 #scope_export
-// For a sequence of n + 1 bytes, the amount that classic decoders subtract after adding up the bytes
-// shifted by six bits each. A table for hand-written decoders; the procedures here do not need it.
-offsetsFromUTF8: [6] u32 : .[0, 0x3080, 0xe2080, 0x3c82080, 0xfa082080, 0x82082080];
 // The top bits of the first byte of a sequence, by sequence length. A table for hand-written encoders;
 // the procedures here do not need it.
 // Sources: [@davidcolson/photon, source/main.jai:1743], [@52gearsent-svg/focus, src/utils/unicode.jai:24], [@buzzwordchief/focus, src/utils/unicode.jai:24]

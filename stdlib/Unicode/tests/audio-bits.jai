@@ -4,7 +4,6 @@ A :: #import "Adpcm";
 B :: #import "Bit_Array";
 #import "Bit_Array";
 
-#assert is_constant(U.offsetsFromUTF8);
 #assert is_constant(A.step_table);
 
 main :: () {

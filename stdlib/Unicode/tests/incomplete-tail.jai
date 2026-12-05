@@ -2,7 +2,6 @@
 #import "Basic";
 Unicode :: #import "Unicode";
 
-#assert(is_constant(Unicode.offsetsFromUTF8));
 #assert(is_constant(Unicode.firstByteMark));
 
 main :: () {
@@ -17,7 +16,6 @@ main :: () {
     assert(replacement == Unicode.UNI_REPLACEMENT_CHAR);
     assert(cursor.count == 0);
 
-    assert(Unicode.offsetsFromUTF8[0] == 0);
     assert(Unicode.firstByteMark[0] == 0);
     print("ok\n");
 }
