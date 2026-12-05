@@ -23,7 +23,7 @@ main :: () {
         observed: Observation;
         thread: T.Thread;
         thread.data = *observed;
-        assert(T.thread_init(*thread, worker, temporary_storage_size = 4096, name = "thread-identity"));
+        assert(T.thread_init(*thread, worker, name = "thread-identity"));
         #if OS == .MACOS assert(thread.thread_handle != null);
         else assert(thread.thread_handle != 0);
         assert(thread.index > 0);

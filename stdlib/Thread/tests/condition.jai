@@ -35,14 +35,9 @@ main :: () {
     T.lock(*state.mutex);
     T.unlock(*state.mutex);
     T.unlock(*state.mutex);
-    buffer: [64] u8;
-    storage: Temporary_Storage;
-    storage.data = buffer.data;
-    storage.size = buffer.count;
     thread: T.Thread;
     thread.data = *state;
-    assert(T.thread_init(*thread, worker, starting_storage = *storage));
-    storage.size = 0;
+    assert(T.thread_init(*thread, worker));
     T.thread_start(*thread);
     assert(T.wait_for(*state.ready, 5000) == .SUCCESS);
     T.lock(*state.mutex);
