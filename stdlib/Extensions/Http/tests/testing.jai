@@ -399,7 +399,7 @@ keep_alive_inside :: () {
     expect_equal(http_statistics().idle_connections, 1);
 
     // Connection: close ends it; the next request opens another.
-    closing := get(api, "/hello", .[.{ name = "Connection", value = "close" }]);
+    closing := send(api, .{ method = .GET, url = "/hello", headers = .[.{ name = "Connection", value = "close" }] });
 
     expect_header(closing, "Connection", "close");
     expect_equal(http_statistics().idle_connections, 0);
@@ -507,7 +507,7 @@ default_headers :: () {
     set_header(api, "x-token", "def");
 
     expect_text(get(api, "/token"), "def");
-    expect_text(get(api, "/token", .[.{ name = "X-Token", value = "mine" }]), "mine");
+    expect_text(send(api, .{ method = .GET, url = "/token", headers = .[.{ name = "X-Token", value = "mine" }] }), "mine");
 
     remove_header(api, "X-Token");
 

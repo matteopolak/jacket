@@ -661,15 +661,15 @@ send :: (client: *Client, request: Client_Request) -> Client_Response, Client_Er
 //     get(*app, "/hello", hello);
 //
 //     api := test_client(*app);
-//     response, error := get(api, "/hello", Header_Field.[.{ name = "Accept", value = "text/plain" }]);
+//     response, error := send(api, .{ method = .GET, url = "/hello", headers = Header_Field.[.{ name = "Accept", value = "text/plain" }] });
 //     assert(error.kind == .NONE);
 //     defer close(*response);
 //
 //     assert(response.status == 200);
 // }
 // ```
-get :: (client: *Client, url: string, headers: [] Header_Field = .[]) -> Client_Response, Client_Error {
-    return send(client, .{ method = .GET, url = url, headers = headers });
+get :: (client: *Client, url: string) -> Client_Response, Client_Error {
+    return send(client, .{ method = .GET, url = url });
 }
 
 // `HEAD`: the headers a `GET` would get, and no body. The response is returned as `get` does.
