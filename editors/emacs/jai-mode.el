@@ -131,6 +131,10 @@ terminating TAG."
 
 ;;;; Font lock
 
+(defface jai-escape-face '((t :inherit font-lock-constant-face))
+  "Face for escape sequences in strings."
+  :group 'jai)
+
 (defconst jai--identifier "[A-Za-z_][A-Za-z0-9_]*")
 
 (defconst jai--number-regexp
@@ -175,7 +179,7 @@ terminating TAG."
     (,jai--number-regexp . font-lock-constant-face)
     ;; Escapes inside strings.
     ("\\\\\\(?:[nrt0eabfv%\\\\\"']\\|x[0-9A-Fa-f]\\{2\\}\\|d[0-9]\\{3\\}\\|u[0-9A-Fa-f]\\{4\\}\\|U[0-9A-Fa-f]\\{8\\}\\)"
-     0 (when (nth 3 (syntax-ppss)) font-lock-escape-face) prepend))
+     0 (when (nth 3 (syntax-ppss)) 'jai-escape-face) prepend))
   "Font-lock keywords for `jai-mode'.")
 
 ;;;; Indentation
@@ -193,6 +197,7 @@ a line that starts with a closing bracket lines up with that line.  Strings
 and comments keep the indentation they have."
   (interactive)
   (let ((ppss (save-excursion (syntax-ppss (line-beginning-position))))
+        (closer (jai--line-starts-with-closer-p))
         (savep (> (current-column) (current-indentation)))
         indent)
     (if (or (nth 3 ppss) (nth 4 ppss))
@@ -203,7 +208,7 @@ and comments keep the indentation they have."
                 (save-excursion
                   (goto-char (nth 1 ppss))
                   (+ (current-indentation)
-                     (if (jai--line-starts-with-closer-p) 0 jai-indent-offset)))
+                     (if closer 0 jai-indent-offset)))
               0))
       (if savep
           (save-excursion (indent-line-to indent))

@@ -1059,7 +1059,7 @@ def main() -> int:
             p.add_argument("names", nargs="*", choices=list(REPO_CHECKS), help="default: all")
         if name == "precommit":
             p.add_argument("hook_args", nargs="*", help="what git passes the hook (unused)")
-        if name == "nvim":
+        if name in ("nvim", "emacs"):
             p.add_argument("--unit", action="store_true")
         if name == "vscode-try":
             p.add_argument("--debug", action="store_true")

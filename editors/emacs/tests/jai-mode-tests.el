@@ -66,7 +66,7 @@ With OCCURRENCE, use that match (1-based)."
     (should (eq (jai-tests--face-at "1.5e3") 'font-lock-constant-face))
     (should (eq (jai-tests--face-at "@note") 'font-lock-doc-markup-face))
     (should (eq (jai-tests--face-at "\"tab") 'font-lock-string-face))
-    (should (memq 'font-lock-escape-face (jai-tests--faces "\\t%")))))
+    (should (memq 'jai-escape-face (jai-tests--faces "\\t%")))))
 
 (ert-deftest jai-mode-here-string-is-a-string ()
   (with-current-buffer (jai-tests--sample)
@@ -110,7 +110,7 @@ With OCCURRENCE, use that match (1-based)."
 (ert-deftest jai-mode-finds-jacket-toml-project ()
   (let* ((dir (expand-file-name "fixtures/project/" jai-tests-dir))
          (project (jai-project-find dir)))
-    (should (equal (cdr project) dir))))
+    (should (equal (expand-file-name (cdr project)) dir))))
 
 (provide 'jai-mode-tests)
 ;;; jai-mode-tests.el ends here

@@ -10,6 +10,9 @@
 (require 'eglot)
 (require 'jai-mode)
 
+(defconst jai-eglot-tests--dir
+  (file-name-directory (or load-file-name buffer-file-name)))
+
 (defvar jai-eglot-tests--published nil
   "Diagnostics from the last textDocument/publishDiagnostics.")
 
@@ -29,9 +32,7 @@
   "Copy the fixture project to a temporary directory and open main.jai with Eglot."
   (let* ((jailsp (or (getenv "JAILSP")
                      (error "JAILSP is not set: build jailsp and point JAILSP at it")))
-         (source (expand-file-name
-                  "fixtures/project"
-                  (file-name-directory (or load-file-name buffer-file-name))))
+         (source (expand-file-name "fixtures/project" jai-eglot-tests--dir))
          (dir (make-temp-file "jai-eglot" t))
          (jai-server-program (expand-file-name jailsp))
          (eglot-sync-connect t)
@@ -63,8 +64,14 @@
         ;; `missing_name;' on line 10 is reported.
         (jai-eglot-tests--wait
          "diagnostics"
-         (lambda () (or (> (length jai-eglot-tests--published) 0)
-                        (flymake-diagnostics))))
+         (lambda ()
+           ;; Newer Eglot pulls diagnostics through Flymake; older Eglot receives a push.
+           (when (and (bound-and-true-p flymake-mode)
+                      (null (flymake-running-backends))
+                      (null (flymake-diagnostics)))
+             (flymake-start))
+           (or (> (length jai-eglot-tests--published) 0)
+               (flymake-diagnostics))))
         (should (cl-some #'jai-eglot-tests--on-line-10 (jai-eglot-tests--lines)))))))
 
 (defun jai-eglot-tests--lines ()
