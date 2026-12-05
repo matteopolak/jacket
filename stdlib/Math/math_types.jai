@@ -65,16 +65,6 @@ Quaternion :: struct {
     #overlay(x) component: [4] float;
 }
 
-// A complex number as a `Vector2` (`x` real, `y` imaginary), declared `#type,isa Vector2`: a distinct type that converts to `Vector2` where one is expected, so `length`, `dot` and the vector operators accept it. The module defines no complex multiplication or division of its own.
-//
-// ```jai
-// c: Complex;
-// c.x = 3;
-// c.y = 4;
-// assert(length(c) == 5);
-// ```
-Complex :: #type,isa Vector2;
-
 // A plane `a*x + b*y + c*z + d = 0` stored as `a, b, c, d`; `normal` is the `(a, b, c)` part and `vector4` the four coefficients. `plane_dot(plane, point)` is the signed distance from the point to the plane when `normal` has length 1, positive on the side the normal points to.
 //
 // ```jai
@@ -155,7 +145,7 @@ AnyMatrix3 :: struct {
 // A 3x4 affine transform, row-major: three rows of four (`_11` to `_34`), so there is no bottom row and the transform is a rotation or scale part in the left 3x3 and a translation in `_14`, `_24`, `_34`. Rows are `Vector4`, columns have three entries. `Matrix4x3 * Vector4` gives a `Vector3`, and `Matrix4x3 * Matrix4x3` composes two transforms.
 //
 // ```jai
-// m := Matrix4x3_Identity;
+// m := Matrix4x3.{ _11 = 1, _22 = 1, _33 = 1 };
 // m._14 = 7;
 // assert(m * xyzw(1, 2, 3, 1) == xyz(8, 2, 3)); // w = 1 picks up the translation
 // assert(m * xyzw(1, 2, 3, 0) == xyz(1, 2, 3)); // w = 0 is a direction
@@ -170,9 +160,6 @@ Matrix4x3 :: struct {
     Column_Type :: Vector3;
     IsMatrixFromMathModule :: true;
 }
-
-// The affine identity: ones on the diagonal and a zero translation.
-Matrix4x3_Identity :: Matrix4x3.{ _11 = 1, _22 = 1, _33 = 1 };
 
 // A plain struct of the twelve fields `_11` to `_34`, used as an interface type: `transform_point` accepts any struct with those fields, which includes `Matrix4`.
 // Sources: [@breush/lava-jai, modules/Chamber/linear-algebra/mat.jai:40]

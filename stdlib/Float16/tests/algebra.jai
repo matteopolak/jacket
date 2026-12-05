@@ -1,6 +1,5 @@
 #import "Basic";
 #import "Math";
-H :: #import "Float16";
 S :: #import "Sloppy_Math";
 
 main :: () {
@@ -13,7 +12,6 @@ main :: () {
     Clamp(*x, 20, 30);
     assert(x == 20);
     assert(frac(cast(float64) -1.25) == 0.75);
-    assert(reduc(cast(float64) -0.01) == -0.0625);
     assert(fmod_cycling(cast(float64) -1.25, cast(float64) 1) == 0.75);
     assert(isinf(fmod_cycling(cast(float64) 1, cast(float64) 0)));
     assert(abs(sin_or_cos(cast(float64) 0, true)) < 0.000001);
@@ -63,16 +61,14 @@ main :: () {
     assert(m3._12 == 4);
     transpose(*m3);
     assert(m3._12 == 2);
-    assert(norm_inf(m3) == 25 && norm_one(m3) == 19);
-    reflector := make_reflector(xyz(1, 2, 3));
     reflection := Matrix3_Identity;
 
-    reflect_cols(*reflection, reflector);
+    reflect_cols(*reflection, xyz(1, 1, 0));
     product3 := multiply(reflection, transpose(reflection));
     for i: 0..8 assert(abs(product3.floats[i] - Matrix3_Identity.floats[i]) < 0.000001);
 
     reflection = Matrix3_Identity;
-    reflect_rows(*reflection, reflector);
+    reflect_rows(*reflection, xyz(1, 1, 0));
     product3 = multiply(reflection, transpose(reflection));
     for i: 0..8 assert(abs(product3.floats[i] - Matrix3_Identity.floats[i]) < 0.000001);
 
@@ -88,7 +84,7 @@ main :: () {
 
     assert(ok3 && abs(inv3._33 + 1000) < 0.001);
     a4 := make_matrix4(copy3);
-    a43 := Matrix4x3_Identity;
+    a43 := Matrix4x3.{ _11 = 1, _22 = 1, _33 = 1 };
     a43._14 = 2;
     assert(make_matrix3(a4)._33 == 10 && transform_vector(a43, xyz(1, 2, 3)).x == 1);
     assert(multiply(a43, xyzw(1, 2, 3, 1)).x == 3);
@@ -110,14 +106,13 @@ main :: () {
     a4 = translate(a4, xyz(1));
     assert(a4._24 == 3);
     permutation := Matrix4.{ 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0 };
-    ok4, inv4 := inverse_gaussian_elimination(permutation);
+    ok4, inv4 := inverse(permutation);
 
     assert(ok4 && inv4._12 == 1 && inv4._34 == 1);
     tiny4 := Matrix4_Identity;
     tiny4._44 = 1.0e-20;
     ok4, inv4 = inverse(tiny4);
     assert(ok4 && abs(inv4._44 * 1.0e-20 - 1) < 0.000001);
-    assert(adjugate(Matrix4_Identity)._44 == 1 && adjugate_lengyel(Matrix4_Identity)._11 == 1);
     rows := make_matrix_from_rows(xyz(1, 2, 3), xyz(4, 5, 6), xyz(7, 8, 9), Matrix3);
     cols := make_matrix_from_columns(xyz(1, 2, 3), xyz(4, 5, 6), xyz(7, 8, 9));
 
@@ -156,13 +151,6 @@ main :: () {
     rotated_matrix := rotate(Matrix3_Identity, end);
 
     assert(abs(rotated_matrix._21 - 1) < 0.000001);
-    full_rotation := rotate(Matrix4_Identity, end);
-    rigid := multiply(make_translation_matrix4(xyz(1, 2, 3)), full_rotation);
-    inverse_rigid := isometry_inverse(rigid);
-    product4 := multiply(rigid, inverse_rigid);
-
-    for i: 0..15 assert(abs(product4.floats[i] - Matrix4_Identity.floats[i]) < 0.000001);
-
     y, z := make_an_orthonormal_basis(xyz(1, 0, 0));
 
     assert(abs(dot(y, z)) < 0.000001 && abs(length(y) - 1) < 0.000001);
@@ -178,21 +166,5 @@ main :: () {
     assert(p.vector4.w == 4 && p.normal.z == 3);
     p = make_plane(1, 2, 3, 4);
     assert(p.b == 2);
-    half := H.vector3_float16(xyz(1, 2, 3));
-
-    v = H.vector3_float32(half);
-    assert(v.z == 3);
-    half2 := H.vector2_float16(xy(1, 2));
-
-    assert(H.vector2_float32(half2).y == 2);
-    half4 := H.vector4_float16(xyzw(1, 2, 3, 4));
-
-    assert(cast,force(u16) half4.w == 0x4400);
-    assert(H.vector4_float32(half4) == xyzw(1, 2, 3, 4));
-    half_matrix := H.matrix3_float16(copy3);
-    back := H.matrix3_float32(half_matrix);
-
-    for i: 0..8 assert(back.floats[i] == copy3.floats[i]);
-
     print("algebra overloads ok\n");
 }

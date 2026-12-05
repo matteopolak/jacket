@@ -14,7 +14,7 @@ main :: () {
     assert(Math.is_finite(0.0) && Math.isinf(Math.FLOAT32_INFINITY));
     assert(Math.isnan(Math.FLOAT32_NAN) && !Math.is_finite(Math.FLOAT32_NAN));
 
-    matrix := Math.Matrix4x3_Identity;
+    matrix := Math.Matrix4x3.{ _11 = 1, _22 = 1, _33 = 1 };
     matrix._14 = 5.0;
     point := Math.transform_point(matrix, Math.xyz(1.0, 2.0, 3.0));
 
@@ -27,7 +27,6 @@ main :: () {
     invertible, inverse = Math.inverse(singular);
     assert(!invertible);
     assert(type_info(Math.Vector3).name == "Vector3");
-    assert(type_info(Float16.Vector3_Float16).name == "Vector3_Float16");
 
     one := Float16.float32_to_float16(1.0);
     negative_zero := Float16.float32_to_float16(-0.0);
@@ -40,10 +39,6 @@ main :: () {
     assert(cast,force(u16) largest_finite == 0x7bff);
     assert(cast,force(u16) overflow == 0x7c00);
     assert(cast,force(u16) tie_even == 0x3c00);
-    assert(Float16.float16_to_float32(one) == 1.0);
-
-    half_matrix: Float16.Matrix3_Float16;
-    half_matrix._12 = Float16.float32_to_float16(2.0);
-    assert(half_matrix.floats[1] == half_matrix._12);
+    assert(cast(float32) (one) == 1.0);
     print("ok\n");
 }

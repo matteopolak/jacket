@@ -420,15 +420,6 @@ square :: (a: $T) -> T {
 //
 // - x: the value.
 
-// Rounds `x` down to a multiple of 1/16: `floor(16 * x) / 16`. Only `float64`.
-//
-// ```jai
-// assert(reduc(cast(float64) 1.99) == 1.9375 && reduc(cast(float64) -0.01) == -0.0625);
-// ```
-reduc :: (x: float64) -> float64 {
-    return floor(16 * x) / 16;
-}
-
 // Linear blend from `a` to `b`. Not clamped, so `t` outside `0..1` extrapolates.
 //
 // - a: the result at `t` = 0.
@@ -988,39 +979,6 @@ cot :: (x: float64) -> float64 {
 // Converts a 16-bit half-precision float (given as its raw bits) to a `float`.
 //
 // - h: the bits of the half float.
-
-// Converts the 16 bits of an IEEE half-precision float to a `float`, exactly (subnormals, infinities and NaN included). The `Float16` module wraps this with typed halves and the opposite direction.
-//
-// ```jai
-// assert(half_to_float(0x3c00) == 1.0);
-// assert(half_to_float(0xc000) == -2.0);
-// assert(half_to_float(0x7bff) == 65504.0);
-// ```
-half_to_float :: (h: u16) -> float {
-    sign := (cast(u32) (h & 0x8000)) << 16;
-    e := cast(u32) ((h >> 10) & 31);
-    m := cast(u32) (h & 1023);
-    u: Bits32;
-
-    if e == 0 {
-        if m == 0 {
-            u.u = sign;
-            return u.f;
-        }
-
-        // 2^-24 is exactly representable in float32; this is intentional
-        // binary32 arithmetic for a half subnormal's integer significand.
-        f := cast(float) m * cast(float) 5.9604644775390625e-8;
-        if sign != 0 return -f;
-
-        return f;
-    }
-
-    if e == 31 u.u = sign | 0x7f800000 | (m << 13);
-    else u.u = sign | ((e + 112) << 23) | (m << 13);
-
-    return u.f;
-}
 
 #scope_file
 Bits32 :: union {

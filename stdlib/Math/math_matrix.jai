@@ -807,7 +807,7 @@ adjoint_transpose :: (m: Matrix3) -> Matrix3 {
 // The inverse of a matrix, returned as `(success, result)`.
 //
 // - `Matrix3`: from the determinant. Fails when the determinant is within `epsilon` (default 0.001) of zero, which is an absolute limit, so a valid matrix with small entries can be reported as not invertible; lower `epsilon` for those. On failure `result` is the input.
-// - `Matrix4`: by Gaussian elimination with row pivoting (`inverse_gaussian_elimination`). Fails only when a pivot is exactly zero. On failure `result` is the identity.
+// - `Matrix4`: by Gaussian elimination with row pivoting. Fails only when a pivot is exactly zero. On failure `result` is the identity.
 //
 // ```jai
 // ok, inv := inverse(Matrix3.{ 2, 0, 0, 0, 4, 0, 0, 0, 5 });
@@ -836,7 +836,7 @@ inverse :: (a: Matrix3, epsilon := 0.001) -> (success: bool, result: Matrix3) {
 // The inverse of a matrix, returned as `(success, result)`.
 //
 // - `Matrix3`: from the determinant. Fails when the determinant is within `epsilon` (default 0.001) of zero, which is an absolute limit, so a valid matrix with small entries can be reported as not invertible; lower `epsilon` for those. On failure `result` is the input.
-// - `Matrix4`: by Gaussian elimination with row pivoting (`inverse_gaussian_elimination`). Fails only when a pivot is exactly zero. On failure `result` is the identity.
+// - `Matrix4`: by Gaussian elimination with row pivoting. Fails only when a pivot is exactly zero. On failure `result` is the identity.
 //
 // ```jai
 // ok, inv := inverse(Matrix3.{ 2, 0, 0, 0, 4, 0, 0, 0, 5 });
@@ -847,85 +847,8 @@ inverse :: (a: Matrix3, epsilon := 0.001) -> (success: bool, result: Matrix3) {
 // ```
 // Sources: [@grouflon/yae-jai, camera.jai:58], [@superjustin5000/tools_jai, fbx.jai:968], [@carterhall/ender, main.jai:245]
 inverse :: (m: Matrix4) -> (success: bool, result: Matrix4) {
-    return inverse_gaussian_elimination(m);
+    return gauss_jordan_inverse4(m);
 }
-
-// The inverse by Gauss-Jordan elimination with row pivoting. False and the identity when there
-// is none.
-//
-// - m: the matrix.
-
-// Inverts a `Matrix4` by Gauss-Jordan elimination with partial pivoting, returning `(success, result)`. Fails only when a pivot is exactly zero (singular), giving the identity as `result`. Nearly singular matrices succeed with a large error.
-//
-// ```jai
-// t := make_translation_matrix4(xyz(1, 2, 3));
-// ok, inv := inverse_gaussian_elimination(t);
-// assert(ok && inv * t == Matrix4_Identity);
-// ```
-inverse_gaussian_elimination :: (m: Matrix4) -> (success: bool, result: Matrix4) {
-    a := m;
-    b := Matrix4_Identity;
-
-    for k: 0..3 {
-        pivot := k;
-        for i: k..3 if abs(a.coef[i][k]) > abs(a.coef[pivot][k]) pivot = i;
-        if a.coef[pivot][k] == 0 return false, Matrix4_Identity;
-
-        if pivot != k {
-            swap(*a.v[k], *a.v[pivot]);
-            swap(*b.v[k], *b.v[pivot]);
-        }
-
-        s := a.coef[k][k];
-
-        for j: 0..3 {
-            a.coef[k][j] /= s;
-            b.coef[k][j] /= s;
-        }
-
-        for i: 0..3 if i != k {
-            factor := a.coef[i][k];
-
-            for j: 0..3 {
-                a.coef[i][j] -= factor * a.coef[k][j];
-                b.coef[i][j] -= factor * b.coef[k][j];
-            }
-        }
-    }
-
-    return true, b;
-}
-
-// The adjugate (transposed cofactor matrix).
-//
-// - m: the matrix.
-
-// The adjugate (transposed cofactor matrix) of a `Matrix4`, so that `adjugate(m) * m` is the determinant times the identity. Also named `adjugate`.
-//
-// ```jai
-// m := make_scale_matrix4(xyz(2, 3, 4));
-// a := adjugate(m);
-// assert(a * m == Matrix4_Identity * determinant(m));
-// ```
-adjugate_lengyel :: (m: Matrix4) -> Matrix4 {
-    r: Matrix4;
-
-    for i: 0..3 for j : 0..3 {
-        s := minor4(m, j, i);
-        if ((i + j) & 1) != 0 s = -s;
-        r.coef[i][j] = s;
-    }
-
-    return r;
-}
-
-// The same procedure as `adjugate_lengyel`.
-//
-// ```jai
-// m := make_scale_matrix4(xyz(2, 2, 2));
-// assert(adjugate(m) == adjugate_lengyel(m));
-// ```
-adjugate :: adjugate_lengyel;
 
 // The determinant.
 //
@@ -967,116 +890,23 @@ inverse_lengyel :: (m: Matrix4, epsilon := 0.0001) -> (success: bool, result: Ma
     d := determinant(m);
     if abs(d) < epsilon return false, Matrix4_Identity;
 
-    r := adjugate(m);
+    r := cofactor_transpose4(m);
     for *x: r.floats x.* /= d;
 
     return true, r;
 }
 
-// The inverse of a matrix that is only a rotation and a translation.
-//
-// - m: the matrix. Anything else gives a wrong result.
-
-// The inverse of a `Matrix4` that is a rotation plus a translation only: transposes the 3x3 part and rotates the negated translation. Much cheaper than a general inverse, but wrong for any matrix with scale, shear or projection.
-//
-// ```jai
-// q: Quaternion;
-// set_from_axis_and_angle(*q, xyz(0, 0, 1), 0.7);
-// m := rotation_matrix(Matrix4, q);
-// m._14 = 3;
-// inv := isometry_inverse(m);
-// p := transform_point(inv, transform_point(m, xyz(1, 2, 3)));
-// assert(abs(p.x - 1) < 0.0001 && abs(p.y - 2) < 0.0001 && abs(p.z - 3) < 0.0001);
-// ```
-isometry_inverse :: (m: Matrix4) -> Matrix4 {
-    r := make_matrix4(transpose(make_matrix3(m)));
-    t := -multiply(r, xyz(m._14, m._24, m._34));
-
-    r._14 = t.x;
-    r._24 = t.y;
-    r._34 = t.z;
-
-    return r;
-}
-
-// The largest sum of absolute values over the rows, or over the columns.
-//
-// - M: the matrix.
-// - tpose: true sums down columns, false across rows.
-
-// The maximum absolute row sum of a `Matrix3` (the infinity norm), or with `tpose` true the maximum absolute column sum (the one norm). `norm_inf` and `norm_one` are the two fixed forms.
-//
-// ```jai
-// m := Matrix3.{ 1, -2, 0, 0, 1, 1, 4, 0, 0 };
-// assert(mat_norm(m, false) == 4 && mat_norm(m, true) == 5);
-// ```
-mat_norm :: (M: Matrix3, tpose: bool) -> float {
-    result: float = 0;
-
-    for i: 0..2 {
-        s: float = 0;
-
-        for j: 0..2 {
-            if tpose s += abs(M.coef[j][i]);
-            else s += abs(M.coef[i][j]);
-        }
-
-        result = max(result, s);
-    }
-
-    return result;
-}
-
-// The maximum absolute row sum of a `Matrix3`: `mat_norm(m, false)`.
-//
-// ```jai
-// m := Matrix3.{ 1, -2, 0, 0, 1, 1, 4, 0, 0 };
-// assert(norm_inf(m) == 4);
-// ```
-norm_inf :: #bake_arguments mat_norm(tpose = false);
-// The maximum absolute column sum of a `Matrix3`: `mat_norm(m, true)`.
-//
-// ```jai
-// m := Matrix3.{ 1, -2, 0, 0, 1, 1, 4, 0, 0 };
-// assert(norm_one(m) == 5);
-// ```
-norm_one :: #bake_arguments mat_norm(tpose = true);
-
-// A vector `u` for a reflection that sends `v` onto the z axis. Zero gives zero.
-//
-// - v: the vector to reflect.
-
-// Returns the vector `u` of the Householder reflection `I - u u^T` that maps `v` onto the z axis (to minus its own length along z when `v.z` is not negative). `u` has length square root of 2, which is what makes `I - u u^T` a reflection; `reflect_cols` and `reflect_rows` apply it. A zero `v` gives the zero vector.
-//
-// ```jai
-// v := xyz(1, 2, 2);
-// h := Matrix3_Identity;
-// reflect_cols(*h, make_reflector(v));
-// r := h * v;
-// assert(abs(r.x) < 0.0001 && abs(r.y) < 0.0001 && abs(r.z + 3) < 0.0001);
-// ```
-make_reflector :: (v: Vector3) -> (u: Vector3) {
-    u := v;
-    n := length(v);
-
-    if n == 0 return .{};
-    if v.z >= 0 u.z += n;
-    else u.z -= n;
-
-    return normalize(u) * cast(float) SQRT2;
-}
-
 // Reflects each of the matrix's row vectors `M.v[i]` in place.
 //
 // - M: the matrix to change.
-// - u: the reflector, from `make_reflector`.
+// - u: the reflector: a vector of length square root of 2.
 
-// Multiplies the matrix pointed to by the reflection `I - u u^T` from the right, in place: every row vector `v[i]` becomes `v[i] - u * dot(v[i], u)`. `u` should come from `make_reflector` (length square root of 2).
+// Multiplies the matrix pointed to by the reflection `I - u u^T` from the right, in place: every row vector `v[i]` becomes `v[i] - u * dot(v[i], u)`. `u` should have length square root of 2.
 //
 // ```jai
 // m := Matrix3_Identity;
-// reflect_cols(*m, make_reflector(xyz(0, 3, 4)));
-// assert(abs((m * xyz(0, 3, 4)).z + 5) < 0.0001);
+// reflect_cols(*m, xyz(1, 1, 0));
+// assert(m * xyz(1, 0, 0) == xyz(0, -1, 0));
 // ```
 // Sources: [@jblow-stream-2021-07-02-making-thing, 0:58:18]
 reflect_cols :: (M: *Matrix3, u: Vector3) {
@@ -1086,14 +916,14 @@ reflect_cols :: (M: *Matrix3, u: Vector3) {
 // Reflects each column of the matrix in place.
 //
 // - M: the matrix to change.
-// - u: the reflector, from `make_reflector`.
+// - u: the reflector: a vector of length square root of 2.
 
 // Multiplies the matrix pointed to by the reflection `I - u u^T` from the left, in place: the same reflection as `reflect_cols` applied to the columns instead of the rows (it transposes, reflects and transposes back).
 //
 // ```jai
 // m := Matrix3_Identity;
-// reflect_rows(*m, make_reflector(xyz(0, 3, 4)));
-// assert(abs((m * xyz(0, 3, 4)).z + 5) < 0.0001);
+// reflect_rows(*m, xyz(1, 1, 0));
+// assert(m * xyz(1, 0, 0) == xyz(0, -1, 0));
 // ```
 // Sources: [@jblow-stream-2021-07-02-making-thing, 0:58:02]
 reflect_rows :: (M: *Matrix3, u: Vector3) {
@@ -1278,6 +1108,57 @@ make_affine4 :: (m: Matrix4x3) -> Matrix4 {
     r._34 = m._34;
 
     return r;
+}
+
+// The cofactors of `m` transposed: entry `(i, j)` is the minor that leaves out row `j` and column `i`, negated when
+// `i + j` is odd.
+cofactor_transpose4 :: (m: Matrix4) -> Matrix4 {
+    r: Matrix4;
+
+    for i: 0..3 for j : 0..3 {
+        cofactor := minor4(m, j, i);
+
+        r.coef[i][j] = ifx ((i + j) & 1) != 0 then -cofactor else cofactor;
+    }
+
+    return r;
+}
+
+// The inverse by Gauss-Jordan elimination with partial pivoting; `false` and the identity when a pivot is zero.
+gauss_jordan_inverse4 :: (m: Matrix4) -> (success: bool, result: Matrix4) {
+    left := m;
+    right := Matrix4_Identity;
+
+    for column: 0..3 {
+        best := column;
+
+        for row: column..3 if abs(left.coef[row][column]) > abs(left.coef[best][column]) best = row;
+
+        if left.coef[best][column] == 0 return false, Matrix4_Identity;
+
+        if best != column {
+            swap(*left.v[column], *left.v[best]);
+            swap(*right.v[column], *right.v[best]);
+        }
+
+        pivot := left.coef[column][column];
+
+        for k: 0..3 {
+            left.coef[column][k] /= pivot;
+            right.coef[column][k] /= pivot;
+        }
+
+        for row: 0..3 if row != column {
+            factor := left.coef[row][column];
+
+            for k: 0..3 {
+                left.coef[row][k] -= factor * left.coef[column][k];
+                right.coef[row][k] -= factor * right.coef[column][k];
+            }
+        }
+    }
+
+    return true, right;
 }
 
 minor4 :: (m: Matrix4, row: int, col: int) -> float {
