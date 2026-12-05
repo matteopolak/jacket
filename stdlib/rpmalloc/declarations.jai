@@ -1,5 +1,6 @@
-// Not generated from the library's published headers yet: tools/bindings/native/generate.py does not
-// cover this module (docs/tools/native-bindings.md).
+// The C declarations of rpmalloc.h are generated into `internal/bindings/rpmalloc-sdk` by
+// tools/bindings/native/generate.py (docs/tools/native-bindings.md). This file holds the public records and
+// aliases over them: Jai-typed in the default build, the C types with `USE_RAW`.
 
 #scope_file
 
