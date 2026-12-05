@@ -101,7 +101,7 @@ parse_enum :: (line: *string, $T: Type, delimiters := DEFAULT_DELIMITERS, spaces
 }
 
 // Reads the next token as a whole number of type `T` (`int` by default). Only space and tab are skipped
-// in front of it unless you pass `spaces`.
+// in front of it.
 //
 // The second result is `false` when the token is not entirely a number, or there is none, or the
 // number does not fit `T` (including a minus sign for an unsigned `T`). The value is then `0`.
@@ -116,8 +116,8 @@ parse_enum :: (line: *string, $T: Type, delimiters := DEFAULT_DELIMITERS, spaces
 // assert(!small_ok && small == 0);
 // ```
 // Sources: [@weirdbirds/jay_ecs, system.jai:92], [@ivo-balbaert/the_way_to_jai, examples/19/19.4_string_operations.jai:22], [@superjustin5000/tools_jai, animation_graph.jai:62]
-parse_int :: (line: *string, $T: Type = int, spaces := " \t", delimiters := DEFAULT_DELIMITERS) -> value: T, success: bool {
-    token, ok := parse_token(line, delimiters, spaces);
+parse_int :: (line: *string, $T: Type = int, delimiters := DEFAULT_DELIMITERS) -> value: T, success: bool {
+    token, ok := parse_token(line, delimiters, " \t");
     if !ok return cast(T) 0, false;
 
     value, valid, rest := string_to_int(token, 10, T);
@@ -135,8 +135,8 @@ parse_int :: (line: *string, $T: Type = int, spaces := " \t", delimiters := DEFA
 // assert(ok && value == 2.5);
 // ```
 // Sources: [@giopat/kiwix-syncher, modules/config_parser/ast.jai:50], [@superjustin5000/tools_jai, animation_graph.jai:101], [@blanktiger/obj, module.jai:71]
-parse_float :: (line: *string, delimiters := DEFAULT_DELIMITERS, spaces := DEFAULT_SPACES) -> value: float, success: bool {
-    token, ok := parse_token(line, delimiters, spaces);
+parse_float :: (line: *string) -> value: float, success: bool {
+    token, ok := parse_token(line);
     if !ok return 0, false;
     value, valid, rest := string_to_float(token);
     return value, valid && rest.count == 0;
