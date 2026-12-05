@@ -4,6 +4,8 @@ use jaic::lexer::{P, Tok, Token};
 
 use super::{Answer, CompileError, Detect, Migration, Source};
 
+mod backticks;
+
 /// Every migration, in the order the language changed.
 pub static MIGRATIONS: &[Migration] = &[
     CONTEXT_TYPE_DIRECTIVE,
@@ -20,6 +22,11 @@ pub static MIGRATIONS: &[Migration] = &[
     IFX_SEMICOLON_BEFORE_ELSE,
     TABLE_FIND_RESULT_ORDER,
     PLACE_DIRECTIVE,
+    backticks::BACKTICK_RETURN,
+    backticks::BACKTICK_DEFER,
+    backticks::BACKTICK_PUSH_CONTEXT,
+    backticks::BACKTICK_NAME,
+    backticks::BACKTICK_FOR_EXPANSION,
 ];
 
 /// `Context` as a type became `#Context`.

@@ -570,3 +570,405 @@ main :: () {
 "#,
     );
 }
+
+#[test]
+fn a_backtick_return_leaves_the_invoker() {
+    assert_migrates(
+        "migrate-backtick-return",
+        r#"#import "Basic";
+require :: (ok: bool) #expand {
+    if !ok `return false;
+}
+fail :: () #expand { `return; }
+positive :: (x: int) -> bool {
+    require(x > 0);
+    return true;
+}
+stop :: () { fail(); }
+main :: () {
+    stop();
+    print("%\n", positive(3));
+}
+"#,
+        r#"#import "Basic";
+require :: (ok: bool) #expand {
+    if !ok return,invoker false;
+}
+fail :: () #expand { return,invoker; }
+positive :: (x: int) -> bool {
+    require(x > 0);
+    return true;
+}
+stop :: () { fail(); }
+main :: () {
+    stop();
+    print("%\n", positive(3));
+}
+"#,
+    );
+}
+
+#[test]
+fn a_backtick_defer_belongs_to_the_callers_scope() {
+    assert_migrates(
+        "migrate-backtick-defer",
+        r#"#import "Basic";
+depth := 0;
+enter :: () #expand {
+    depth += 1;
+    `defer depth -= 1;
+}
+leave_note :: (label: string) #expand {
+    `defer { print("leaving %\n", label); }
+}
+main :: () {
+    {
+        enter();
+        leave_note("block");
+        print("%\n", depth);
+    }
+    print("%\n", depth);
+}
+"#,
+        r#"#import "Basic";
+depth := 0;
+enter :: (caller := #scope_caller) #expand {
+    depth += 1;
+    defer,scope(caller) depth -= 1;
+}
+leave_note :: (label: string, caller := #scope_caller) #expand {
+    defer,scope(caller) { print("leaving %\n", label); }
+}
+main :: () {
+    {
+        enter();
+        leave_note("block");
+        print("%\n", depth);
+    }
+    print("%\n", depth);
+}
+"#,
+    );
+}
+
+#[test]
+fn a_backtick_push_context_belongs_to_the_callers_scope() {
+    assert_migrates(
+        "migrate-backtick-push-context",
+        r#"#import "Basic";
+quiet :: () #expand {
+    next := context;
+    `push_context,defer_pop next;
+}
+same :: () #expand {
+    `push_context,defer_pop;
+}
+main :: () {
+    {
+        quiet();
+        same();
+        print("%\n", 7);
+    }
+}
+"#,
+        r#"#import "Basic";
+quiet :: (caller := #scope_caller) #expand {
+    next := context;
+    push_context,defer_pop(caller) next;
+}
+same :: (caller := #scope_caller) #expand {
+    push_context,defer_pop(caller) context;
+}
+main :: () {
+    {
+        quiet();
+        same();
+        print("%\n", 7);
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn a_backtick_name_is_read_through_the_callers_scope() {
+    assert_migrates(
+        "migrate-backtick-name",
+        r#"#import "Basic";
+bump :: (by: int) #expand {
+    `counter += by;
+    `log(`counter);
+}
+log :: (n: int) { print("%\n", n); }
+main :: () {
+    counter := 1;
+    bump(2);
+}
+"#,
+        r#"#import "Basic";
+bump :: (by: int, caller := #scope_caller) #expand {
+    caller.counter += by;
+    caller.log(caller.counter);
+}
+log :: (n: int) { print("%\n", n); }
+main :: () {
+    counter := 1;
+    bump(2);
+}
+"#,
+    );
+}
+
+#[test]
+fn backtick_forms_in_one_macro_share_one_scope_parameter() {
+    assert_migrates(
+        "migrate-backtick-shared-parameter",
+        r#"#import "Basic";
+count_calls :: () #expand {
+    `calls += 1;
+    `defer `calls -= 1;
+    if `calls > 3 `return;
+}
+mine :: (caller: int, other := #scope_caller) #expand {
+    `calls += caller;
+}
+main :: () {
+    calls := 0;
+    count_calls();
+    mine(1);
+}
+"#,
+        r#"#import "Basic";
+count_calls :: (caller := #scope_caller) #expand {
+    caller.calls += 1;
+    defer,scope(caller) caller.calls -= 1;
+    if caller.calls > 3 return,invoker;
+}
+mine :: (caller: int, other := #scope_caller) #expand {
+    other.calls += caller;
+}
+main :: () {
+    calls := 0;
+    count_calls();
+    mine(1);
+}
+"#,
+    );
+}
+
+#[test]
+fn backtick_declarations_are_left_alone() {
+    // They declare names in the caller; a `Scope` cannot declare, so nothing replaces them.
+    let old = r#"#import "Basic";
+declare :: () #expand {
+    `made := 3;
+    `again: int = 4;
+}
+main :: () {
+    declare();
+    print("%\n", made + again);
+}
+"#;
+    let (after, shown) = migrated("migrate-backtick-declarations", old);
+
+    assert_eq!(after, old, "{shown}");
+}
+
+#[test]
+fn a_backtick_defer_in_a_for_expansion_gets_a_note() {
+    // The compiler calls `for_expansion` with a fixed parameter list.
+    let old = r#"#import "Basic";
+Bag :: struct { n: int; }
+for_expansion :: (bag: *Bag, body: Code, flags: For_Flags) #expand {
+    `defer print("done\n");
+    for i: 0..bag.n-1 {
+        `it := i;
+        #insert body;
+    }
+}
+main :: () {
+    bag := Bag.{2};
+    for bag print("%\n", it);
+}
+"#;
+    let (after, shown) = migrated("migrate-backtick-for-expansion", old);
+
+    assert!(after.contains("`defer print(\"done\\n\");"), "{after}");
+    assert!(shown.contains("note:"), "{shown}");
+    assert!(shown.contains("for_expansion"), "{shown}");
+}
+
+#[test]
+fn the_scope_parameter_takes_a_name_the_macro_does_not_use() {
+    assert_migrates(
+        "migrate-backtick-parameter-name",
+        r#"#import "Basic";
+add :: (caller: int,) #expand {
+    `total += caller;
+}
+main :: () {
+    total := 0;
+    add(2);
+    print("%\n", total);
+}
+"#,
+        r#"#import "Basic";
+add :: (caller: int, caller_scope := #scope_caller) #expand {
+    caller_scope.total += caller;
+}
+main :: () {
+    total := 0;
+    add(2);
+    print("%\n", total);
+}
+"#,
+    );
+}
+
+#[test]
+fn a_backtick_name_after_a_condition_is_not_taken_for_a_declaration() {
+    assert_migrates(
+        "migrate-backtick-name-in-condition",
+        r#"#import "Basic";
+check :: (flag: bool) -> bool { return flag; }
+probe :: () #expand {
+    if check(`flag) for 0..1 { `hits += 1; }
+}
+main :: () {
+    flag := true;
+    hits := 0;
+    probe();
+    print("%\n", hits);
+}
+"#,
+        r#"#import "Basic";
+check :: (flag: bool) -> bool { return flag; }
+probe :: (caller := #scope_caller) #expand {
+    if check(caller.flag) for 0..1 { caller.hits += 1; }
+}
+main :: () {
+    flag := true;
+    hits := 0;
+    probe();
+    print("%\n", hits);
+}
+"#,
+    );
+}
+
+#[test]
+fn a_for_expansion_binds_its_names_instead_of_declaring_them_in_the_caller() {
+    assert_migrates(
+        "migrate-backtick-for-expansion-names",
+        r#"#import "Basic";
+Ring :: struct { values: [4] int; }
+for_expansion :: (ring: *Ring, body: Code, flags: For_Flags) #expand {
+    `it_index := 0;
+    for 0..3 {
+        `it := ring.values[`it_index];
+        #insert body;
+        `it_index += 1;
+    }
+}
+main :: () {
+    ring := Ring.{ values = .[1, 2, 3, 4] };
+    for ring print("% % ", it_index, it);
+    print("\n");
+}
+"#,
+        r#"#import "Basic";
+Ring :: struct { values: [4] int; }
+for_expansion :: (ring: *Ring, body: Code, flags: For_Flags, iterators: Scope, body_scope: Scope) #expand {
+    it_index := 0;
+    for 0..3 {
+        it := ring.values[it_index];
+        #scope_bind(iterators)(it_index, it);
+        #insert,scope(body_scope) body;
+        it_index += 1;
+    }
+}
+main :: () {
+    ring := Ring.{ values = .[1, 2, 3, 4] };
+    for ring print("% % ", it_index, it);
+    print("\n");
+}
+"#,
+    );
+}
+
+#[test]
+fn a_for_expansion_that_declares_its_name_in_branches_gets_a_note() {
+    // One `it` per branch has no single declaration to bind.
+    let old = r#"#import "Basic";
+Bag :: struct { n: int; }
+for_expansion :: (bag: *Bag, body: Code, flags: For_Flags) #expand {
+    for i: 0..bag.n-1 {
+        if i > 1 {
+            `it := i * 2;
+        } else {
+            `it := i;
+        }
+        #insert body;
+    }
+}
+main :: () {
+    bag := Bag.{3};
+    for bag print("%\n", it);
+}
+"#;
+    let (after, shown) = migrated("migrate-for-expansion-branches", old);
+
+    assert_eq!(after, old, "{shown}");
+    assert!(shown.contains("note:"), "{shown}");
+    assert!(shown.contains("`it`"), "{shown}");
+}
+
+#[test]
+fn a_macro_with_a_modify_block_is_still_a_macro() {
+    assert_migrates(
+        "migrate-backtick-modify",
+        r#"#import "Basic";
+bump :: (n: int) #expand
+#modify { return true; }
+{
+    `total += n;
+}
+main :: () {
+    total := 0;
+    bump(2);
+    print("%\n", total);
+}
+"#,
+        r#"#import "Basic";
+bump :: (n: int, caller := #scope_caller) #expand
+#modify { return true; }
+{
+    caller.total += n;
+}
+main :: () {
+    total := 0;
+    bump(2);
+    print("%\n", total);
+}
+"#,
+    );
+}
+
+#[test]
+fn a_for_expansion_that_declares_several_names_at_once_gets_a_note() {
+    let old = r#"#import "Basic";
+Pair :: struct { a: int; b: int; }
+for_expansion :: (p: Pair, body: Code, flags: For_Flags) #expand {
+    `it_index := 0;
+    `it, `other := p.a, p.b;
+    #insert body;
+}
+main :: () {
+    for Pair.{1, 2} print("% %\n", it, other);
+}
+"#;
+    let (after, shown) = migrated("migrate-for-expansion-several", old);
+
+    assert_eq!(after, old, "{shown}");
+    assert!(shown.contains("several names"), "{shown}");
+}
