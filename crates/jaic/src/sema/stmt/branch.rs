@@ -240,7 +240,20 @@ impl Compiler {
             for cv in &case.values {
                 let mark = f.b.mark();
                 let raw = self.check_expr(f, scope, cv, Some(vty))?;
-                let c = self.convert(f, raw.clone(), vty, cv)?;
+                let mut c = self.convert(f, raw.clone(), vty, cv)?;
+
+                // An element of a constant array picked by a constant index is a constant.
+                if c.const_value().is_none()
+                    && raw.const_value().is_none()
+                    && matches!(cv.kind, ast::ExprKind::Index(..))
+                    && let Ok(
+                        folded @ Operand::Const {
+                            ..
+                        },
+                    ) = self.eval_const(scope, cv, Some(vty))
+                {
+                    c = self.convert(f, folded, vty, cv)?;
+                }
 
                 Self::check_case_value(f, mark, &raw, &c, cv.span, &mut seen)?;
 
