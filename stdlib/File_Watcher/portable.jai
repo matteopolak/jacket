@@ -82,7 +82,7 @@ init :: (watcher: *$T/File_Watcher, callback: T.File_Watcher_Callback, user_data
 // With `watch_recursively` the sub-folders are watched too. Changes made before the call are not reported. Paths are as the
 // file procedures take them; relative ones are resolved when added. Fails an assertion on a watcher that was not set up.
 // Sources: [@breush/lava-jai, modules/Magma/vulkan/engine.jai:212], [@davidcolson/photon, source/watcher.jai:149], [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:16]
-add_directories :: (using watcher: *$T/File_Watcher, dir_paths: ..string) -> bool {
+add_directories :: (watcher: *$T/File_Watcher, dir_paths: ..string) -> bool {
     state := find_state(watcher.pool);
     if !state || state.watcher != watcher || state.closing || state.failed {
         B.assert(false, "uninitialized, relocated or failed watcher");
@@ -106,7 +106,7 @@ add_directories :: (using watcher: *$T/File_Watcher, dir_paths: ..string) -> boo
 // the callback is valid only during the call. The callback must not call `process_changes` or `deinit` on the same watcher.
 // Fails an assertion on a watcher that was not set up, moved, or is being polled recursively.
 // Sources: [@breush/lava-jai, modules/Magma/common/engine.jai:118], [@davidcolson/photon, source/watcher.jai:37], [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:22]
-process_changes :: (using watcher: *File_Watcher) -> changed: bool, needs_wait: bool, wait_seconds: float64 {
+process_changes :: (watcher: *File_Watcher) -> changed: bool, needs_wait: bool, wait_seconds: float64 {
     state := find_state(watcher.pool);
     if !state || state.watcher != watcher || state.closing || state.delivering || state.failed {
         B.assert(false, "uninitialized, relocated, recursively polled or failed watcher");
@@ -180,7 +180,7 @@ deinit :: (watcher: *$T/File_Watcher) {
 // as `deinit(watcher)` without a `*`, so the caller's own watcher still points at what was freed and must not be used again.
 // Prefer the pointer form.
 // Sources: [@qiekn/ootss-cmd, src/platform/windows/hotloader.jai:48], [@breush/lava-jai, modules/Magma/vulkan/engine.jai:104], [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:14]
-deinit :: (using watcher: $T/File_Watcher) {
+deinit :: (watcher: $T/File_Watcher) {
     if !watcher.pool return;
 
     state := find_state(watcher.pool);
