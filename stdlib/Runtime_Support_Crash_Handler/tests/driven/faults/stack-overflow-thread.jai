@@ -1,6 +1,6 @@
 #import "Basic";
 T :: #import "Thread";
-C :: #import "Runtime_Support_Crash_Handler";
+R :: #import "internal/runtime/crash-report";
 
 depth :: (n: s64, pad: *s64) -> s64 {
     buffer: [64] s64;
@@ -15,7 +15,7 @@ worker :: (thread: *T.Thread) -> s64 {
 }
 
 main :: () {
-    C.init();
+    R.install_crash_report();
     thread: T.Thread;
 
     assert(T.thread_init(*thread, worker));

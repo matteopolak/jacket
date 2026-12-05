@@ -54,5 +54,15 @@
   "root": "sdk",
   "file": "usr/include/mach-o/x86_64/reloc.h",
   "modules": ["executable_formats"]
+ },
+ "spec-opengroup-posix-signal-h": {
+  "title": "signal.h",
+  "publisher": "The Open Group, POSIX.1",
+  "url": "https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/signal.h.html"
+ },
+ "spec-microsoft-winnt-h": {
+  "title": "winnt.h",
+  "publisher": "Microsoft, Windows SDK",
+  "url": "https://learn.microsoft.com/en-us/windows/win32/api/winnt/"
  }
 }

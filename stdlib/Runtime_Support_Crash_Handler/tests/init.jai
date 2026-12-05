@@ -1,6 +1,7 @@
 // test: only(.LINUX,.MACOS)
 #import "Basic";
 C :: #import "Runtime_Support_Crash_Handler";
+R :: #import "internal/runtime/crash-report";
 P :: #import "POSIX";
 T :: #import "Thread";
 
@@ -13,8 +14,8 @@ State :: struct {
 worker :: (thread: *T.Thread) -> s64 {
     state := cast(*State) thread.data;
 
-    C.init();
-    C.init();
+    R.install_crash_report();
+    R.install_crash_report();
     current: P.stack_t;
 
     assert(P.sigaltstack(null, *current) == 0 && current.ss_sp != null && current.ss_size >= 65536);
@@ -27,8 +28,8 @@ worker :: (thread: *T.Thread) -> s64 {
 
 main :: () {
     #assert !#exists(C.c_malloc);
-    C.init();
-    C.init();
+    R.install_crash_report();
+    R.install_crash_report();
     current: P.stack_t;
 
     assert(P.sigaltstack(null, *current) == 0 && current.ss_sp != null && current.ss_size >= 65536);

@@ -173,7 +173,7 @@ windows_thread_entry :: (data: *void) -> u32 #c_call {
     thread := state.thread;
 
     Windows_Stack.reserve();
-    Crash.attach_thread();
+    Crash.attach_crash_stack();
 
     push_context thread.starting_context {
         if state.handler_address && state.handler_address.* state.handler_address.*(thread);

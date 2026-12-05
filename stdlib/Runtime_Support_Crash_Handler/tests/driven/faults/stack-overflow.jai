@@ -1,5 +1,5 @@
 #import "Basic";
-C :: #import "Runtime_Support_Crash_Handler";
+R :: #import "internal/runtime/crash-report";
 
 depth :: (n: s64, pad: *s64) -> s64 {
     buffer: [64] s64;
@@ -9,7 +9,7 @@ depth :: (n: s64, pad: *s64) -> s64 {
 }
 
 main :: () {
-    C.init();
+    R.install_crash_report();
     pad: s64;
     print("%\n", depth(0, *pad));
 }

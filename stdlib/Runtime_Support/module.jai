@@ -142,7 +142,7 @@ program_entry :: () -> s32 #entry_point;
 #if OS == .WINDOWS Windows_Stack :: #import "internal/runtime/windows-stack-guarantee";
 
 #if DEFINE_SYSTEM_ENTRY_POINT && ENABLE_BACKTRACE_ON_CRASH {
-    Crash :: #import "Runtime_Support_Crash_Handler";
+    Crash :: #import "internal/runtime/crash-report";
     #if OS == .WINDOWS Crash_Cleanup :: #import "internal/runtime/windows-crash-cleanup";
 }
 
@@ -168,7 +168,7 @@ program_entry :: () -> s32 #entry_point;
             defer free_runtime_context(ctx);
 
             push_context ctx.* {
-                #if ENABLE_BACKTRACE_ON_CRASH Crash.init();
+                #if ENABLE_BACKTRACE_ON_CRASH Crash.install_crash_report();
                 #if ENABLE_BACKTRACE_ON_CRASH defer Crash_Cleanup.fini();
                 __instrumentation_first();
                 __instrumentation_second();
@@ -186,7 +186,7 @@ program_entry :: () -> s32 #entry_point;
             defer free_runtime_context(ctx);
 
             push_context ctx.* {
-                #if ENABLE_BACKTRACE_ON_CRASH Crash.init();
+                #if ENABLE_BACKTRACE_ON_CRASH Crash.install_crash_report();
                 __instrumentation_first();
                 __instrumentation_second();
                 return program_entry();

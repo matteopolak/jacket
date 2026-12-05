@@ -1,15 +1,6 @@
 // Windows records used by the crash handler: the thread context, the exception records the system
 // passes to the filter, and the DbgHelp stack frame. Layouts follow `winnt.h` and `dbghelp.h`.
 
-// The context saved at the last exception, filled by `handle_exception`.
-windows_context: CONTEXT #align 32;
-
-// Whether the symbol handler has been initialized.
-symbols_initialized := false;
-
-// The pseudo-handle `GetCurrentProcess` returns.
-CurrentProcess := cast(*void) -1;
-
 #if CPU == .ARM64 {
     // The ARM64 context (912 bytes, 16-byte aligned) of `winnt.h`'s `ARM64_NT_CONTEXT`. Only the
     // registers the handler reads are named; the vector registers and debug state are padding.

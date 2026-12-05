@@ -23,7 +23,7 @@ else #load "synchronization.jai";
 else Posix_Api :: #import "internal/bindings/posix-api";
 #if OS == .MACOS M :: #import "internal/thread/native-macos";
 
-Crash :: #import "Runtime_Support_Crash_Handler";
+Crash :: #import "internal/runtime/crash-report";
 #if OS == .WINDOWS Windows_Stack :: #import "internal/runtime/windows-stack-guarantee";
 
 THREAD_DEBUG :: #exists(DEBUG) && DEBUG;

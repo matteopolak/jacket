@@ -329,7 +329,7 @@ release_thread_state :: (state: *Thread_State) {
     state := cast(*Thread_State) data;
     thread := state.thread;
 
-    Crash.attach_thread();
+    Crash.attach_crash_stack();
 
     push_context thread.starting_context {
         status := wait_for(*thread.suspended_semaphore, -1);

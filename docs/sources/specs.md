@@ -43,3 +43,15 @@ https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o
 mach-o/x86_64/reloc.h, Apple, macOS SDK
 
 https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/x86_64/reloc.h
+
+## spec-microsoft-winnt-h
+
+winnt.h, Microsoft, Windows SDK
+
+https://learn.microsoft.com/en-us/windows/win32/api/winnt/
+
+## spec-opengroup-posix-signal-h
+
+signal.h, The Open Group, POSIX.1
+
+https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/signal.h.html

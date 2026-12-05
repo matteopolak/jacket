@@ -5,8 +5,6 @@
 // The C `size_t`.
 // Sources: [@arjenwitteveen/jai-midi, platforms/bindings/linux.jai:1359]
 size_t :: u64;
-// The C `clock_t`.
-clock_t :: s64;
 
 libc :: #system_library "libc";
 // The library that provides `backtrace`, which is part of libc.

@@ -178,6 +178,9 @@ portable = ["stdlib/**"]
 "stdlib/nvidia_aftermath/**" = ["windows", "linux"]
 "stdlib/internal/bindings/dxc-compile/**" = ["windows"]
 "stdlib/internal/runtime/windows-crash-cleanup/**" = ["windows"]
+"stdlib/internal/runtime/crash-state/**" = ["windows"]
+"stdlib/internal/runtime/crash-report/windows.jai" = ["windows"]
+"stdlib/internal/runtime/crash-report/posix.jai" = ["linux", "macos"]
 
 [format]
 # jaifmt settings for this repository; see docs/tools/jaifmt.md.
