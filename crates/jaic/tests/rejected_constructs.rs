@@ -858,3 +858,55 @@ fn procedure_types_with_type_or_in_other_positions_are_accepted() {
 
     assert!(found.is_empty(), "{found:?}");
 }
+
+/// The sorted messages of the `deprecated-backtick` warnings of a compile that must succeed.
+fn backtick_warnings(main: &str, modules: &[(&str, &str)]) -> Vec<String> {
+    let (result, compiler) = compile(main, modules);
+
+    result.expect("a warning does not stop the compile");
+    let mut found: Vec<String> = compiler
+        .diag
+        .warnings
+        .iter()
+        .filter(|w| w.code == Code::DeprecatedBacktick)
+        .map(|w| w.message.clone())
+        .collect();
+
+    found.sort();
+    found
+}
+
+#[test]
+fn backtick_forms_with_a_replacement_warn_in_the_program() {
+    let found = backtick_warnings(
+        "total := 0;
+        bump :: () #expand { `total += 1; `defer total -= 1; }
+        leave :: (ok: bool) #expand { if !ok `return; }
+        quiet :: () #expand { next := context; `push_context,defer_pop next; }
+        main :: () { bump(); leave(true); quiet(); }",
+        &[],
+    );
+
+    assert_eq!(
+        found,
+        [
+            "`` `defer `` is deprecated",
+            "`` `push_context,defer_pop `` is deprecated",
+            "`` `return `` is deprecated",
+            "`` `total `` is deprecated",
+        ]
+    );
+}
+
+#[test]
+fn backtick_declarations_and_imported_modules_do_not_warn() {
+    // A declaration in the caller has no replacement; an imported module is its author's.
+    let found = backtick_warnings(
+        "#import \"older\";
+        declare :: () #expand { `made := 3; }
+        main :: () { declare(); older_leave(); }",
+        &[("older", "older_leave :: () #expand { `return; }")],
+    );
+
+    assert!(found.is_empty(), "{found:?}");
+}

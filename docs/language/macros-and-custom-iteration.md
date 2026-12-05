@@ -21,7 +21,7 @@ with_code(print("inserted\n"));
 - `defer,scope(s) statement` runs the statement when the scope `s` ends instead of the current block. With `s` from `#scope_caller` it runs at the end of the caller's block. It runs once, if the `defer` was reached, in reverse order with that scope's other cleanup {#macro.5}.
 - `push_context,defer_pop(s) ctx;` pushes `ctx` until the scope `s` ends.
 - The scope must be open where the statement runs: a block of the same procedure around it, or a block around the macro's call (`scope-not-open`).
-- The older backtick forms still work and mean the same: `` `return `` is `return,invoker`, a backtick `defer` or `push_context,defer_pop` belongs to the caller's block. They are deprecated, without a warning.
+- The older backtick forms still work and mean the same: `` `return `` is `return,invoker`, a backtick `defer` or `push_context,defer_pop` belongs to the caller's block. They are deprecated: the program's own files warn (`deprecated-backtick`), and `jacket migrate` rewrites them. A backtick that declares a name has no replacement and does not warn.
 - A backtick declaration, such as `` `thing := New(int); ``, is visible to the caller afterward {#macro.6}.
 - Backticks apply per name. `` status, `it := next(); `` declares `it` in the caller and `status` in the macro {#macro.13}.
 - `` #if #exists(`name) `` asks the caller's scope. A macro called twice can declare a caller variable once and assign it after {#macro.14}.

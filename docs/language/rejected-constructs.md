@@ -35,6 +35,7 @@ help: copy it first: `copy := x;` and take `*copy`
 | `positional-literal-defaults` | `.{1, 2}` for a struct whose trailing members have defaults | `.{1, 2, 7}` or `.{a = 1, b = 2}` |
 | `bare-procedure-type` | `Callback :: (s32) -> s32;`, a procedure type as a constant's value; parameter, field and return types, casts and `#type` aliases are unaffected, and so is a bodyless `#entry_point` declaration | `Callback :: #type (s32) -> s32;` |
 | `note-with-spaces` | `@skip_on(.MACOS, reason = "x y")` (a warning) | a note without whitespace: `@range(1,64)` |
+| `deprecated-backtick` | `` `return ``, `` `defer ``, `` `push_context,defer_pop `` or `` `name `` in a macro (a warning, in the program's own files) | `return,invoker`, `defer,scope(caller)`, `push_context,defer_pop(caller)`, `caller.name`; `jacket migrate` rewrites them |
 
 `declaration-hides-import` is rejected whether or not the declaration is used. The check covers the program's own files only, because a library's clash with its own imports is its author's to resolve. A namespaced import never clashes. See [procedures](procedures.md) and [scoping](scoping.md).
 
@@ -45,6 +46,7 @@ help: copy it first: `copy := x;` and take `*copy`
 - `Compiler::reject` records the error without stopping the pass, so one run reports every occurrence. `finish_program` then fails with the first one.
 - A rejection recorded in speculation that is rolled back, such as an overload that did not fit, is dropped with it.
 - `note-with-spaces` is a warning in every module, and the note keeps its text.
+- `deprecated-backtick` is a warning for the program's own files and is silent in libraries, whose authors migrate them.
 - `#target_features` stays a warning for the program's own files and is silent in libraries. The standard library's SIMD dispatch uses it.
 - Other rejected forms are documented elsewhere: `implicit-narrowing` ([casts](casts-and-conversions.md)), `ambiguous-procedure-value` ([procedures](procedures.md)), `shadows-builtin-type` ([declarations](declarations-and-constants.md)), and the reserved words (`parse-keyword-declared`, [parser](../compiler/parser.md)).
 

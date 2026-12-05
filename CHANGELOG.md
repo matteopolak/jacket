@@ -73,6 +73,8 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - TYPECHECKED gives a type to assignments, struct literal fields, module-qualified callees and `size_of` arguments.
 - TYPECHECKED no longer lists the untaken branch of an `#if` among a body's subexpressions.
 - A `for` loop that names an `it` or `it_index` its custom iterator does not declare is reported at the name.
+- A macro's `` `return ``, `` `defer ``, `` `push_context,defer_pop `` and `` `name `` warn (`deprecated-backtick`).
+- `jacket migrate` rewrites those backtick forms and a `for_expansion`'s `` `it := x `` to `#scope_bind`.
 
 #### Standard library
 

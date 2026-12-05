@@ -251,6 +251,16 @@ impl Compiler {
                     Some("write the note without spaces, such as `@range(1,64)`".to_string()),
                     None,
                 ),
+                Code::DeprecatedBacktick => {
+                    let (message, help, fix) = deprecated_backtick(&text);
+
+                    (
+                        message,
+                        "reaches into the procedure that called the macro",
+                        Some(help),
+                        fix,
+                    )
+                }
                 _ => continue,
             };
             let mut d = Diagnostic::new(found.kind, found.span, message);
@@ -279,6 +289,15 @@ impl Compiler {
 
             if found.kind == Code::NoteWithSpaces {
                 self.warn(d);
+                continue;
+            }
+
+            // A module the program imports may keep the older form; its author migrates it.
+            if found.kind == Code::DeprecatedBacktick {
+                if Some(module) == self.ns.main_module {
+                    self.warn(d);
+                }
+
                 continue;
             }
 
@@ -592,5 +611,42 @@ impl Compiler {
         }
 
         d
+    }
+}
+
+/// The message, help and fix for a deprecated backtick form, from the source `text` of the
+/// backtick and the word after it. Only `` `return `` has a fix that needs no other edit.
+fn deprecated_backtick(text: &str) -> (String, String, Option<(String, Applicability)>) {
+    let word = text.trim_start_matches('`').trim_start();
+    let migrate = "`jacket migrate` rewrites it";
+    let parameter = "with a parameter `caller := #scope_caller` on the macro";
+
+    if word.starts_with("return") {
+        (
+            "`` `return `` is deprecated".to_string(),
+            format!("write `return,invoker`; {migrate}"),
+            Some((
+                "return,invoker".to_string(),
+                Applicability::MachineApplicable,
+            )),
+        )
+    } else if word.starts_with("defer") {
+        (
+            "`` `defer `` is deprecated".to_string(),
+            format!("write `defer,scope(caller)`, {parameter}; {migrate}"),
+            None,
+        )
+    } else if word.starts_with("push_context") {
+        (
+            "`` `push_context,defer_pop `` is deprecated".to_string(),
+            format!("write `push_context,defer_pop(caller)`, {parameter}; {migrate}"),
+            None,
+        )
+    } else {
+        (
+            format!("`` `{word} `` is deprecated"),
+            format!("write `caller.{word}`, {parameter}; {migrate}"),
+            None,
+        )
     }
 }

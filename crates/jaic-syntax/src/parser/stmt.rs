@@ -161,6 +161,16 @@ impl Parser<'_> {
             Tok::Punct(P::Backtick)
                 if matches!(self.kw_at(1), Some("return" | "defer" | "push_context")) =>
             {
+                // `` `push_context `` has a replacement only with `,defer_pop`.
+                let replaced = self.kw_at(1) != Some("push_context")
+                    || (self.at_n(2, P::Comma) && self.kw_at(3) == Some("defer_pop"));
+
+                if replaced {
+                    let span = self.span().to(self.token_at(1).span);
+
+                    self.note_deprecated_backtick(span);
+                }
+
                 self.bump();
                 self.parse_keyword_stmt(true)
             }

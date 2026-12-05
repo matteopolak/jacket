@@ -349,6 +349,14 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Note a backtick form that has a replacement. Only files the program supplies are noted:
+    /// the standard library's are parsed for a target and are not warned about.
+    fn note_deprecated_backtick(&mut self, span: Span) {
+        if self.platform.is_none() {
+            self.note_lenient(crate::diagnostics::Code::DeprecatedBacktick, span);
+        }
+    }
+
     /// Run `f` one nesting level deeper, failing past `MAX_NESTING`.
     fn nested<T>(&mut self, f: impl FnOnce(&mut Self) -> PResult<T>) -> PResult<T> {
         self.deepen()?;
