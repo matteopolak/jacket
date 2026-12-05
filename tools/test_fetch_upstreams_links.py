@@ -40,5 +40,22 @@ class UpstreamRootTests(unittest.TestCase):
             self.assertEqual(fetch_upstreams.upstream_root(), fetch_upstreams.DEFAULT_UPSTREAM_ROOT)
 
 
+class CloneTests(unittest.TestCase):
+    def test_a_stalled_clone_leaves_no_cache_behind(self):
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as folder:
+            cache = Path(folder) / 'owner--repo.git'
+
+            def stall(command, **options):
+                self.assertEqual(options['timeout'], fetch_upstreams.CLONE_TIMEOUT)
+                Path(command[-1]).mkdir()
+                raise subprocess.TimeoutExpired(command, options['timeout'])
+
+            with mock.patch.object(subprocess, 'run', stall), self.assertRaises(subprocess.TimeoutExpired):
+                fetch_upstreams.clone_bare('owner/repo', cache)
+            self.assertFalse(cache.exists())
+
+
 if __name__ == '__main__':
     unittest.main()
