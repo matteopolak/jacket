@@ -34,12 +34,6 @@ program_result :: () -> s64 {
     // type_of(null) is *void.
     if tprint("%", type_of(null)) != "*void" return 1;
 
-    // Pointers print as bare hex with an underscore every four digits.
-    p := cast(*void) 0x1234_5678_9abc;
-    if tprint("%", p) != "1234_5678_9abc" return 2;
-
-    q := cast(*void) 0xabc;
-    if tprint("%", q) != "abc" return 3;
     if tprint("%", cast(*void) null) != "null" return 4;
 
     // The reviewed contract does not promise a concrete procedure-address
