@@ -1,4 +1,3 @@
-// rules: asm.26
 // F16C, SHA and GFNI #asm instructions against answers that do not come from the
 // implementation: FIPS 180-4 digests computed with the SHA message and round
 // instructions, GF(2^8) products and affine maps against plain Jai arithmetic and

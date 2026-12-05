@@ -1,0 +1,41 @@
+# Type inference
+
+How the compiler infers the type of a declaration or expression.
+
+## Declarations
+
+A declaration that gives no explicit type has its type inferred by the compiler. If the type of a declaration cannot be inferred, the compiler reports an error. [@valigo-2026-06-16-power-simplicity-jai, 0:15:49] [@jblow-stream-2020-01-08-programming-compiler-stuff, 1:34:30]
+
+### Variables and constants
+
+The statement `foo := 5` declares a variable and gives it an integer type that the compiler infers. The example below shows a variable declaration whose type is inferred as integer. [@reddit-2020-05-01-jai-faq-gbp7bv]
+
+```jai
+foo := 5      // is inferred as an integer
+```
+
+Writing `foo :: 5` creates a constant, and the compiler infers that constant's type as integer. The example below shows a constant declaration whose type is inferred as integer. [@reddit-2020-05-01-jai-faq-gbp7bv]
+
+```jai
+foo :: 5      // is a constant inferred as an integer
+```
+
+### Comma-separated declarations
+
+A comma-separated declaration without explicit types is split into separate declarations at the syntax level. Each variable receives its own inferred type, taken from the return value that corresponds to it. [@jblow-2015-03-10-arguments-return-values, 0:40:15]
+
+## Inference phase
+
+The inference phase type-checks code, triggers specialization of polymorphic procedures, and resolves overloads. If an expression's type depends on an identifier that is still being resolved, inference of that expression pauses until the identifier is resolved and then continues. [@jblow-2017-02-04-livestream-compiler-debugging, 0:01:07] [@jblow-2017-01-22-pre-stream-q-before-demo-renamers, 0:11:58]
+
+## Integer and numeric values
+
+An integer value that has no further type constraints is eventually cast to the default integer type, which is a signed 64-bit integer. The type of a numeric constant is inferred from the type that a call argument expects. [@jblow-2015-08-05-demo-bounds-check-here-strings-overloading, 1:21:32] [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 2:19:41]
+
+## Expressions
+
+Downward inference applies to struct array literals but not to binary OR expressions. A value on one branch of a hierarchy, such as `mask`, imposes no cast on the expression `1 << bit`. [@jblow-stream-2023-02-18-compiler-q-people, 2:48:38] [@reddit-2023-02-10-transcript-december-2022-qa-10yion6-l1, 96]
+
+## Procedures
+
+Procedure return types are not inferred from procedure bodies. Inference of procedure types follows from procedure substitution and is not applied in every direction. [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 2:03:33] [@jblow-stream-2019-01-29-robustness-weird-polymorphism-cases, 0:48:21]

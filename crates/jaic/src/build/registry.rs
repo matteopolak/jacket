@@ -597,7 +597,7 @@ pub(super) fn new_compiler(shared: &SharedWorkspaces, id: i64) -> Result<Box<Com
     }
 
     if let Some(on) = settings.backtrace_on_crash {
-        // WebAssembly has no signals to catch (`docs/metaprogramming/build-options.md`).
+        // WebAssembly has no signals to catch (`docs/language/build-system.md`).
         options.backtrace_on_crash = on && options.os != TargetOs::Wasm;
     }
 

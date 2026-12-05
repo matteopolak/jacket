@@ -1,4 +1,3 @@
-// rules: opov.12
 // `g[i] = .{...}` builds the literal as the `operator []=` value parameter.
 #import "Basic";
 

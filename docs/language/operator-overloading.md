@@ -1,38 +1,34 @@
 # Operator overloading
 
-Declare `operator +`, `==`, `[]`, `*[]`, `[]=` and the rest as procedures on your own types. Binary, unary and index operators dispatch through ordinary overload resolution {#opov.1}.
+Defining operators for your own types.
+
+## Declaring an overload
+
+An overload begins with `operator`, followed by the operator's name; the rest is written like a procedure. The header then gives its parameters and its result type. Each operator is represented by an identifier; `+` is represented by `plus`. Quoting a procedure's name lets the procedure act as a unary operator or a binary operator. [@jblow-2016-08-23-demo-operator-overloading, 0:03:08] [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:15:27] [@jblow-2020-03-30-discussion-making-programming-language-parsers, 2:02:03] [@jblow-stream-2021-11-27-compiler-enhancement-short-morning-stream, 1:07:30] [@jblow-stream-2019-09-04-compiler-progress-report, 0:40:52]
+
+## Overloadable operators
+
+An overload is possible only for an operator the language already provides, and overloading does not alter parsing. Every such operator may be overloaded except a small set that is excluded. Some overloads are also restricted in the values they may return. [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 1:19:19] [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 1:19:01] [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4, 0:36:22] [@valentin-ignatev-2026-04-16-ai-jai-future-programming, 0:36:44]
+
+The subscript operator can be overloaded. Its argument is limited to integers, and no other argument type is accepted. [@jblow-clips-2026-10-20-jonathan-blow-why-jai-avoids-fixed, 0:15:47]
+
+## Operand types
+
+User-defined struct types support operator overloading, and overload lookup happens only if one of the operands is a struct. A built-in type such as an integer or a string cannot have operators overloaded for it, and `+` cannot be overloaded for integers. A `+` whose operands have the types `Position3` and `Velocity3` resolves to the `+` of `Vector3`, because both types cast down to `Vector3`. [@jblow-stream-2019-01-29-game-engine-programming-undo-system-rewrite, 0:23:32] [@jblow-stream-2022-01-22-hoax-compiler-ez-sadge, 0:54:00] [@jblow-stream-2019-01-29-game-engine-programming-undo-system-rewrite, 0:23:39] [@jblow-stream-2022-01-22-hoax-compiler-ez-sadge, 0:54:10] [@jblow-stream-2021-11-27-blast-processing, 0:02:02]
 
 ```jai
-Vec :: struct { x, y: float; }
-operator +  :: (a: Vec, b: Vec) -> Vec { return .{a.x+b.x, a.y+b.y}; }
-operator == :: (a: Vec, b: Vec) -> bool { return a.x==b.x && a.y==b.y; }
-operator [] :: (v: Vec, i: int) -> float { if i == 0 return v.x; return v.y; }
+p := pa + pb;
+v := va + vb;
 ```
 
-With these, `a + b` {#opov.3}, `a == b` {#opov.4} and `v[0]` {#opov.5} call the overloads.
+## Overload selection
 
-## How operators resolve
+When an operator is used, the compiler first checks for one of the two operators and, if no overload is found, checks the other. If `operator plus equals` and `operator plus` both exist, the more specific of the two is selected. Declaring `operator ==` at global scope does not make it visible to other code automatically. [@jblow-stream-2019-11-06-chillaxed-compiler-working-stream, 0:47:34] [@jblow-stream-2021-11-27-compiler-enhancement-short-morning-stream, 1:07:35] [@jblow-stream-2023-05-03-compiler-q-plus-chai-ice-cream, 1:13:34]
 
-- The candidates for `a op b` are the overloads of `operator<text>` visible where the expression is written, plus those declared beside the struct type of each operand {#opov.2}. For an instance of a polymorphic struct, that is where the polymorphic struct is declared. They form one overload set, ranked as for a call.
-- The overloads beside a type are those its own module declares and exports. One under `#scope_file` or `#scope_module` stays private, and one the module imports from elsewhere doesn't count. A struct declared inside a procedure also finds the overloads declared there.
-- A named call such as `operator +(a, b)` sees only the visible overloads. Filtered re-exports and type aliases limit names, so they do not hide a type's operators from operator syntax.
-- `a != b` becomes `!(a == b)` when no `operator !=` matches {#opov.6}.
-- `x[i]` uses `operator []` if one matches. Otherwise it dereferences `operator *[]` {#opov.7}, which also makes it assignable {#opov.8}.
-- `g[i] = v` calls `operator []=` {#opov.9}.
-- A value with no type of its own, such as `g[i] = .{1, 2};` or `g[i] = .NAME;`, is built as the setter's value parameter. That parameter may name the container's own parameters, as in `value: S.T` {#opov.12}.
-- Only structs, arrays, pointers, enums and distinct types can be overloaded. Numbers and bools always use builtins.
-- `enum_flags` values have builtin `&`, `|` and `~` that keep the enum type {#opov.10}. They compare with a literal zero {#opov.11}.
-- An untyped `.{...}` as one operand is typed by the chosen overload, like a literal call argument. Examples are `.{6.0, 6.0} * f`, `v += .{1, 2}` and `v == .{1, 2}`.
-- Two equally good overloads are an ambiguity error. With no overload of that name, the literal still needs `Type.{...}`.
+## Evaluation
 
-## Operators in generic code
+Procedure-call rules govern an overloaded operator, because overloads are implemented as procedure calls. Polymorphic matching for overloaded operators is handled the same way as for ordinary procedure calls. Overloading `&&` does not, by default, give short-circuit evaluation. [@jblow-2018-05-29-wrong-turn-part-1, 0:31:53] [@jblow-stream-2019-01-29-compiler-profilin, 0:43:05] [@jblow-2016-08-23-q-operator-overloading, 0:48:07]
 
-Because a type's operators come with it, generic code works for any type that declares them. `u + v` on `Math.Vector2` behind `Math :: #import "Math"` calls Math's `operator +`. `interpolate :: (a: $T, b: T, t: float32) -> T { return a + (b - a) * t; }` in one module works for a vector type from another module, or from the program, without importing it. Macros and `#insert,scope()` code behave the same way.
+## Equality
 
-Other Jai compilers find only the operators visible where the expression is written, so such code does not build there. The `operator_from_type_module` lint (off by default, `compatibility`) flags each use. Import the module without a name or `using` it, or call `Math.operator +(u, v)`.
-
-When no overload matches, the error points at a namespaced alias that has one, else at a stdlib module that declares it.
-
-## Changing it
-
-For a new operator token, make the parser accept `operator <tok>`, then add dispatch beside the `try_*_operator_overload` functions in `sema/calls/operators.rs`. `operator_candidates` does the lookup. Tests: `tests/compiler/regressions/operator-ne-from-eq.jai`, `index-operator-fallback.jai`, `operator-overloads-of-the-operand-type.jai`, `crates/jaic/tests/operator_home_module.rs`.
+Overloads of `==` do not call constructors or destructors. Overloading `==` on struct types is not currently supported. [@jblow-stream-2019-01-29-demo-constructors-destructors, 1:27:08] [@jblow-stream-2023-07-13-treemap-viewer-part-5-short-stream, 0:05:32]

@@ -1,4 +1,3 @@
-// rules: ops.18
 // A procedure name compares with `null` as the procedure's own address, so a foreign or local
 // procedure is never null.
 #import "Basic";

@@ -1,5 +1,4 @@
-// rules: ctdata.1 ctdata.2 ctdata.3 ctdata.4 ctdata.6 ctdata.7 ctdata.8 ctdata.9 ctdata.11 ctdata.12 ctdata.13 ctdata.14
-// Pins the claims of docs/metaprogramming/compile-time-data-and-state.md.
+// Pins the claims of docs/language/compile-time-execution.md.
 #import "Basic";
 #import "Compiler";
 

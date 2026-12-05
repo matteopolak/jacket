@@ -1,5 +1,4 @@
-// Checks the claims of docs/language/context.md, one group per rule.
-// rules: ctx.1 ctx.2 ctx.3 ctx.4 ctx.5 ctx.6 ctx.7 ctx.10 ctx.13
+// Checks behaviour described in docs/language/context.md.
 #import "Basic";
 
 #add_context depth: int = 7;

@@ -1,5 +1,4 @@
 // A constant view given for a `[$N] T` struct parameter binds `N` to the view's count.
-// rules: struct.26
 #import "Basic";
 
 make_types :: () -> [] Type {

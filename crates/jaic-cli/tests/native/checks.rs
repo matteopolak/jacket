@@ -142,7 +142,6 @@ END
 
 /// A failed check in a built executable says what failed and where (through `Runtime_Support`'s
 /// `runtime_support_check_failed`), with the interpreter's wording, before it stops.
-// rules: ptr.18 cast.33 flow.27
 #[test]
 fn failed_checks_say_what_and_where() {
     let dir = TempDir::new("native-checks");

@@ -1,6 +1,5 @@
 // A `float32` operand meeting a float literal that needs `float64` widens the operation to `float64`,
 // for variables and for constants alike.
-// rules: num.22
 #import "Basic";
 #import "Math";
 

@@ -1,4 +1,3 @@
-// rules: num.16 num.17
 // An untyped literal operand takes the other operand's type, not the type of the context around
 // the operator.
 #import "Basic";

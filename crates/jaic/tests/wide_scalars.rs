@@ -1,6 +1,5 @@
 //! `s128`, `u128`, `float128` and `float16`: folded constants, `#run` and interpreted code agree
 //! (`tests/compiler/semantics/wide-scalars.jai`).
-// rules: num.24 num.27 num.29 num.30
 use jaic::sema::ProgramSource;
 use test_support::compiler::bare_compiler as compiler;
 

@@ -1,5 +1,4 @@
 // `#code return` with no value, as an argument, is the code of a bare `return`.
-// rules: macro.16
 #import "Basic";
 
 or_return :: (ok: bool, handler: Code) #expand {

@@ -1,6 +1,5 @@
 // A `name:` destination of a vector instruction whose result is a general-purpose value
 // (sign masks, lane extracts, float-to-integer conversions) declares a general-purpose register.
-// rules: asm.27
 #import "Basic";
 
 fail :: (code: int, what: string) {

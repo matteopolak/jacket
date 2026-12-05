@@ -3,317 +3,317 @@ source: crates/jaic/tests/ide_facts_golden.rs
 ---
 ## errors (0)
 ## refs (67)
-tests/compiler/regressions/auto-bake-omitted-default.jai:197..203 Entity(E(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:197)) (compile-time entity) decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:225..228 Type(T(s64)) Type decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:233..237 Entity(E(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:233)) (compile-time entity) decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:249..250 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:249)) *Parser decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:249..250 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:249)) *T decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:254..255 Entity(E(T@tests/compiler/regressions/auto-bake-omitted-default.jai:254)) Type decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:254..255 Entity(E(T@tests/compiler/regressions/auto-bake-omitted-default.jai:254)) Type decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:256..262 Entity(E(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:197)) Type decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:256..262 Type(T(Parser)) Type decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:266..270 Entity(E(must@tests/compiler/regressions/auto-bake-omitted-default.jai:264)) bool decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:266..270 Entity(E(must@tests/compiler/regressions/auto-bake-omitted-default.jai:266)) bool decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:272..276 Entity(E(bool@-)) Type decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:272..276 Type(T(bool)) Type decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:289..292 Entity(E(int@-)) Type decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:289..292 Type(T(s64)) Type decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:303..307 Entity(E(must@tests/compiler/regressions/auto-bake-omitted-default.jai:264)) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:303..307 Entity(E(must@tests/compiler/regressions/auto-bake-omitted-default.jai:266)) bool decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:340..344 Entity(E(step@tests/compiler/regressions/auto-bake-omitted-default.jai:340)) (compile-time entity) decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:349..350 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:349)) *Parser decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:349..350 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:349)) *T decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:354..355 Entity(E(T@tests/compiler/regressions/auto-bake-omitted-default.jai:354)) Type decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:354..355 Entity(E(T@tests/compiler/regressions/auto-bake-omitted-default.jai:354)) Type decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:359..361 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:357)) s64 decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:359..361 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:359)) s64 decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:371..374 Entity(E(int@-)) Type decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:371..374 Type(T(s64)) Type decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:385..387 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:357)) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:385..387 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:359)) s64 decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:403..404 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:349)) *Parser decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:403..404 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:349)) *T decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:405..408 Member(`pos`) T.pos decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:405..408 Member(`pos`) s64 decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:437..438 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:349)) *Parser decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:437..438 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:349)) *T decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:439..442 Member(`pos`) T.pos decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:439..442 Member(`pos`) s64 decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:446..448 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:357)) s64 decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:446..448 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:359)) s64 decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:472..483 Entity(E(is_constant@-)) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:484..486 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:357)) s64 decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:484..486 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:359)) s64 decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:506..510 Entity(E(main@tests/compiler/regressions/auto-bake-omitted-default.jai:506)) (compile-time entity) decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:523..524 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:523)) Parser decl=true
-tests/compiler/regressions/auto-bake-omitted-default.jai:526..532 Type(T(Parser)) Type decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:539..545 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:546..550 Procs([P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248)]) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:552..553 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:523)) Parser decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:566..572 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:573..577 Procs([P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248)]) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:579..580 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:523)) Parser decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:599..605 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:606..610 Procs([P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248)]) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:612..613 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:523)) Parser decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:615..619 Member(`must`) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:641..647 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:648..652 Procs([P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:348)]) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:654..655 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:523)) Parser decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:668..674 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:675..676 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:523)) Parser decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:677..680 Member(`pos`) s64 decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:693..699 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:700..704 Procs([P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:348)]) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:706..707 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:523)) Parser decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:723..729 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:730..731 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:523)) Parser decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:732..735 Member(`pos`) s64 decl=false
-tests/compiler/regressions/auto-bake-omitted-default.jai:748..753 Procs([P(print@stdlib/Basic/scalar.jai#1), P(print@stdlib/Basic/scalar.jai#2), P(print_to_builder@stdlib/Basic/format.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:179..185 Entity(E(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:179)) (compile-time entity) decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:207..210 Type(T(s64)) Type decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:215..219 Entity(E(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:215)) (compile-time entity) decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:231..232 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:231)) *Parser decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:231..232 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:231)) *T decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:236..237 Entity(E(T@tests/compiler/regressions/auto-bake-omitted-default.jai:236)) Type decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:236..237 Entity(E(T@tests/compiler/regressions/auto-bake-omitted-default.jai:236)) Type decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:238..244 Entity(E(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:179)) Type decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:238..244 Type(T(Parser)) Type decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:248..252 Entity(E(must@tests/compiler/regressions/auto-bake-omitted-default.jai:246)) bool decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:248..252 Entity(E(must@tests/compiler/regressions/auto-bake-omitted-default.jai:248)) bool decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:254..258 Entity(E(bool@-)) Type decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:254..258 Type(T(bool)) Type decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:271..274 Entity(E(int@-)) Type decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:271..274 Type(T(s64)) Type decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:285..289 Entity(E(must@tests/compiler/regressions/auto-bake-omitted-default.jai:246)) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:285..289 Entity(E(must@tests/compiler/regressions/auto-bake-omitted-default.jai:248)) bool decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:322..326 Entity(E(step@tests/compiler/regressions/auto-bake-omitted-default.jai:322)) (compile-time entity) decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:331..332 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:331)) *Parser decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:331..332 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:331)) *T decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:336..337 Entity(E(T@tests/compiler/regressions/auto-bake-omitted-default.jai:336)) Type decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:336..337 Entity(E(T@tests/compiler/regressions/auto-bake-omitted-default.jai:336)) Type decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:341..343 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:339)) s64 decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:341..343 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:341)) s64 decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:353..356 Entity(E(int@-)) Type decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:353..356 Type(T(s64)) Type decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:367..369 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:339)) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:367..369 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:341)) s64 decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:385..386 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:331)) *Parser decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:385..386 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:331)) *T decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:387..390 Member(`pos`) T.pos decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:387..390 Member(`pos`) s64 decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:419..420 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:331)) *Parser decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:419..420 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:331)) *T decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:421..424 Member(`pos`) T.pos decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:421..424 Member(`pos`) s64 decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:428..430 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:339)) s64 decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:428..430 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:341)) s64 decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:454..465 Entity(E(is_constant@-)) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:466..468 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:339)) s64 decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:466..468 Entity(E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:341)) s64 decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:488..492 Entity(E(main@tests/compiler/regressions/auto-bake-omitted-default.jai:488)) (compile-time entity) decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:505..506 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:505)) Parser decl=true
+tests/compiler/regressions/auto-bake-omitted-default.jai:508..514 Type(T(Parser)) Type decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:521..527 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:528..532 Procs([P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230)]) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:534..535 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:505)) Parser decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:548..554 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:555..559 Procs([P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230)]) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:561..562 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:505)) Parser decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:581..587 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:588..592 Procs([P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230)]) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:594..595 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:505)) Parser decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:597..601 Member(`must`) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:623..629 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:630..634 Procs([P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:330)]) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:636..637 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:505)) Parser decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:650..656 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:657..658 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:505)) Parser decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:659..662 Member(`pos`) s64 decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:675..681 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:682..686 Procs([P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:330)]) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:688..689 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:505)) Parser decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:705..711 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:712..713 Entity(E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:505)) Parser decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:714..717 Member(`pos`) s64 decl=false
+tests/compiler/regressions/auto-bake-omitted-default.jai:730..735 Procs([P(print@stdlib/Basic/scalar.jai#1), P(print@stdlib/Basic/scalar.jai#2), P(print_to_builder@stdlib/Basic/format.jai)]) (compile-time entity) decl=false
 ## scopes (3)
-tests/compiler/regressions/auto-bake-omitted-default.jai:293..338 S(tests/compiler/regressions/auto-bake-omitted-default.jai:293..338)
-tests/compiler/regressions/auto-bake-omitted-default.jai:375..504 S(tests/compiler/regressions/auto-bake-omitted-default.jai:375..504)
-tests/compiler/regressions/auto-bake-omitted-default.jai:517..764 S(tests/compiler/regressions/auto-bake-omitted-default.jai:517..764)
+tests/compiler/regressions/auto-bake-omitted-default.jai:275..320 S(tests/compiler/regressions/auto-bake-omitted-default.jai:275..320)
+tests/compiler/regressions/auto-bake-omitted-default.jai:357..486 S(tests/compiler/regressions/auto-bake-omitted-default.jai:357..486)
+tests/compiler/regressions/auto-bake-omitted-default.jai:499..746 S(tests/compiler/regressions/auto-bake-omitted-default.jai:499..746)
 ## calls (13)
-IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 539, end: 560 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 546, end: 559 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 546, end: 554 }, candidates: [P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248)], chosen: P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 551, end: 553 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*Parser)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 566, end: 593 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 573, end: 592 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 573, end: 587 }, candidates: [P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248)], chosen: P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 578, end: 580 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*Parser)) }, IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 582, end: 586 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 599, end: 634 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 606, end: 633 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 606, end: 628 }, candidates: [P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248)], chosen: P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 611, end: 613 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*Parser)) }, IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 622, end: 627 }, param: 1, named: true, variadic: false, spread: false, ty: Some(T(bool)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 641, end: 662 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 648, end: 661 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 648, end: 656 }, candidates: [P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:348)], chosen: P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:348), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 653, end: 655 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*Parser)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 668, end: 687 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 675, end: 686 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 693, end: 717 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 700, end: 716 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 700, end: 711 }, candidates: [P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:348)], chosen: P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:348), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 705, end: 707 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*Parser)) }, IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 709, end: 710 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 723, end: 742 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 730, end: 741 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 748, end: 761 }, candidates: [P(print@stdlib/Basic/scalar.jai#1), P(print@stdlib/Basic/scalar.jai#2), P(print_to_builder@stdlib/Basic/format.jai)], chosen: P(print@stdlib/Basic/scalar.jai#2), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 754, end: 760 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(string)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 521, end: 542 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 528, end: 541 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 528, end: 536 }, candidates: [P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230)], chosen: P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 533, end: 535 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*Parser)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 548, end: 575 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 555, end: 574 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 555, end: 569 }, candidates: [P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230)], chosen: P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 560, end: 562 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*Parser)) }, IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 564, end: 568 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 581, end: 616 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 588, end: 615 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 588, end: 610 }, candidates: [P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230)], chosen: P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 593, end: 595 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*Parser)) }, IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 604, end: 609 }, param: 1, named: true, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 623, end: 644 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 630, end: 643 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 630, end: 638 }, candidates: [P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:330)], chosen: P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:330), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 635, end: 637 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*Parser)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 650, end: 669 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 657, end: 668 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 675, end: 699 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 682, end: 698 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 682, end: 693 }, candidates: [P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:330)], chosen: P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:330), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 687, end: 689 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(*Parser)) }, IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 691, end: 692 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 705, end: 724 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 712, end: 723 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 730, end: 743 }, candidates: [P(print@stdlib/Basic/scalar.jai#1), P(print@stdlib/Basic/scalar.jai#2), P(print_to_builder@stdlib/Basic/format.jai)], chosen: P(print@stdlib/Basic/scalar.jai#2), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 736, end: 742 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(string)) }] }
 ## expansions (9)
-IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 299, end: 307 }, kind: If, texts: ["true", "false"], detail: "", output: "", literal: None }
-IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 381, end: 392 }, kind: If, texts: ["false", "true"], detail: "", output: "", literal: None }
-IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 539, end: 560 }, kind: Macro, texts: ["if !(skip(*p) == 2) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
-IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 566, end: 593 }, kind: Macro, texts: ["if !(skip(*p, true) == 1) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
-IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 599, end: 634 }, kind: Macro, texts: ["if !(skip(*p, must = false) == 2) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
-IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 641, end: 662 }, kind: Macro, texts: ["if !(step(*p) == 1) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
-IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 668, end: 687 }, kind: Macro, texts: ["if !(p.pos == 40) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
-IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 693, end: 717 }, kind: Macro, texts: ["if !(step(*p, 2) == 1) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
-IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 723, end: 742 }, kind: Macro, texts: ["if !(p.pos == 42) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
+IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 281, end: 289 }, kind: If, texts: ["true", "false"], detail: "", output: "", literal: None }
+IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 363, end: 374 }, kind: If, texts: ["false", "true"], detail: "", output: "", literal: None }
+IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 521, end: 542 }, kind: Macro, texts: ["if !(skip(*p) == 2) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
+IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 548, end: 575 }, kind: Macro, texts: ["if !(skip(*p, true) == 1) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
+IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 581, end: 616 }, kind: Macro, texts: ["if !(skip(*p, must = false) == 2) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
+IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 623, end: 644 }, kind: Macro, texts: ["if !(step(*p) == 1) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
+IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 650, end: 669 }, kind: Macro, texts: ["if !(p.pos == 40) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
+IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 675, end: 699 }, kind: Macro, texts: ["if !(step(*p, 2) == 1) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
+IdeExpansion { span: Span { file: tests/compiler/regressions/auto-bake-omitted-default.jai, start: 705, end: 724 }, kind: Macro, texts: ["if !(p.pos == 42) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
 ## skipped (0)
 ## static_branches (6)
-tests/compiler/regressions/auto-bake-omitted-default.jai:299..317 true
-tests/compiler/regressions/auto-bake-omitted-default.jai:322..336 true
-tests/compiler/regressions/auto-bake-omitted-default.jai:381..421 true
-tests/compiler/regressions/auto-bake-omitted-default.jai:422..455 true
-tests/compiler/regressions/auto-bake-omitted-default.jai:493..494 true
-tests/compiler/regressions/auto-bake-omitted-default.jai:500..501 false
+tests/compiler/regressions/auto-bake-omitted-default.jai:281..299 true
+tests/compiler/regressions/auto-bake-omitted-default.jai:304..318 true
+tests/compiler/regressions/auto-bake-omitted-default.jai:363..403 true
+tests/compiler/regressions/auto-bake-omitted-default.jai:404..437 true
+tests/compiler/regressions/auto-bake-omitted-default.jai:475..476 true
+tests/compiler/regressions/auto-bake-omitted-default.jai:482..483 false
 ## body_evals (3)
-tests/compiler/regressions/auto-bake-omitted-default.jai:293..338 2
-tests/compiler/regressions/auto-bake-omitted-default.jai:375..504 2
-tests/compiler/regressions/auto-bake-omitted-default.jai:517..764 1
+tests/compiler/regressions/auto-bake-omitted-default.jai:275..320 2
+tests/compiler/regressions/auto-bake-omitted-default.jai:357..486 2
+tests/compiler/regressions/auto-bake-omitted-default.jai:499..746 1
 ## dead_runs (0)
 ## exprs (92)
-tests/compiler/regressions/auto-bake-omitted-default.jai:225..228 Type false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:252..262 Type false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:253..262 Type false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:256..262 Type false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:272..276 Type false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:279..284 bool true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:289..292 Type false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:303..307 bool true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:315..316 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:334..335 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:352..355 Type false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:353..355 Type false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:365..366 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:371..374 Type false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:385..387 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:385..392 bool true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:391..392 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:403..403 *s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:403..404 *Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:403..408 s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:403..414 s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:412..414 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:437..437 *s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:437..438 *Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:437..442 s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:437..448 s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:446..448 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:468..501 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:472..483 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:472..487 bool true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:484..486 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:493..494 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:500..501 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:526..532 Type false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:539..545 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:539..560 void false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:546..550 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:546..554 s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:546..559 bool false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:551..553 *Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:552..553 Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:558..559 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:566..572 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:566..593 void false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:573..577 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:573..587 s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:573..592 bool false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:578..580 *Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:579..580 Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:582..586 bool true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:591..592 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:599..605 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:599..634 void false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:606..610 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:606..628 s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:606..633 bool false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:611..613 *Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:612..613 Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:622..627 bool true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:632..633 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:641..647 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:641..662 void false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:648..652 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:648..656 s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:648..661 bool false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:653..655 *Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:654..655 Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:660..661 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:668..674 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:668..687 void false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:675..676 Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:675..680 s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:675..686 bool false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:684..686 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:693..699 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:693..717 void false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:700..704 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:700..711 s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:700..716 bool false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:705..707 *Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:706..707 Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:709..710 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:715..716 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:723..729 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:723..742 void false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:730..731 Parser false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:730..735 s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:730..741 bool false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:739..741 s64 true false
-tests/compiler/regressions/auto-bake-omitted-default.jai:748..753 (compile-time entity) false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:748..761 s64 false false
-tests/compiler/regressions/auto-bake-omitted-default.jai:754..760 string true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:207..210 Type false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:234..244 Type false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:235..244 Type false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:238..244 Type false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:254..258 Type false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:261..266 bool true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:271..274 Type false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:285..289 bool true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:297..298 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:316..317 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:334..337 Type false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:335..337 Type false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:347..348 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:353..356 Type false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:367..369 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:367..374 bool true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:373..374 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:385..385 *s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:385..386 *Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:385..390 s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:385..396 s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:394..396 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:419..419 *s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:419..420 *Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:419..424 s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:419..430 s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:428..430 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:450..483 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:454..465 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:454..469 bool true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:466..468 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:475..476 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:482..483 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:508..514 Type false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:521..527 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:521..542 void false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:528..532 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:528..536 s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:528..541 bool false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:533..535 *Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:534..535 Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:540..541 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:548..554 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:548..575 void false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:555..559 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:555..569 s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:555..574 bool false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:560..562 *Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:561..562 Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:564..568 bool true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:573..574 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:581..587 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:581..616 void false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:588..592 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:588..610 s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:588..615 bool false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:593..595 *Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:594..595 Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:604..609 bool true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:614..615 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:623..629 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:623..644 void false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:630..634 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:630..638 s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:630..643 bool false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:635..637 *Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:636..637 Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:642..643 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:650..656 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:650..669 void false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:657..658 Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:657..662 s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:657..668 bool false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:666..668 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:675..681 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:675..699 void false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:682..686 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:682..693 s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:682..698 bool false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:687..689 *Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:688..689 Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:691..692 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:697..698 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:705..711 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:705..724 void false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:712..713 Parser false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:712..717 s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:712..723 bool false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:721..723 s64 true false
+tests/compiler/regressions/auto-bake-omitted-default.jai:730..735 (compile-time entity) false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:730..743 s64 false false
+tests/compiler/regressions/auto-bake-omitted-default.jai:736..742 string true false
 ## casts (0)
 ## used (9)
-E(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:197)
-E(T@tests/compiler/regressions/auto-bake-omitted-default.jai:254)
-E(T@tests/compiler/regressions/auto-bake-omitted-default.jai:354)
-E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:359)
-E(must@tests/compiler/regressions/auto-bake-omitted-default.jai:266)
-E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:349)
-E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:523)
-E(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:233)
-E(step@tests/compiler/regressions/auto-bake-omitted-default.jai:340)
+E(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:179)
+E(T@tests/compiler/regressions/auto-bake-omitted-default.jai:236)
+E(T@tests/compiler/regressions/auto-bake-omitted-default.jai:336)
+E(by@tests/compiler/regressions/auto-bake-omitted-default.jai:341)
+E(must@tests/compiler/regressions/auto-bake-omitted-default.jai:248)
+E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:331)
+E(p@tests/compiler/regressions/auto-bake-omitted-default.jai:505)
+E(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:215)
+E(step@tests/compiler/regressions/auto-bake-omitted-default.jai:322)
 ## used_imports (3)
 (S(File), 0)
 (S(Module), 0)
 (S(Module), 1)
 ## receivers (4)
-tests/compiler/regressions/auto-bake-omitted-default.jai:405..408 -
-tests/compiler/regressions/auto-bake-omitted-default.jai:439..442 -
-tests/compiler/regressions/auto-bake-omitted-default.jai:677..680 Parser
-tests/compiler/regressions/auto-bake-omitted-default.jai:732..735 Parser
+tests/compiler/regressions/auto-bake-omitted-default.jai:387..390 -
+tests/compiler/regressions/auto-bake-omitted-default.jai:421..424 -
+tests/compiler/regressions/auto-bake-omitted-default.jai:659..662 Parser
+tests/compiler/regressions/auto-bake-omitted-default.jai:714..717 Parser
 ## instances (0)
 ## fields (1)
-tests/compiler/regressions/auto-bake-omitted-default.jai:220..223 Some(IdeFieldSite { owner: St(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:207), declaring: St(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:207), field: 0, offset: 0 })
+tests/compiler/regressions/auto-bake-omitted-default.jai:202..205 Some(IdeFieldSite { owner: St(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:189), declaring: St(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:189), field: 0, offset: 0 })
 ## member_uses (6)
-tests/compiler/regressions/auto-bake-omitted-default.jai:220..223 tests/compiler/regressions/auto-bake-omitted-default.jai:220..223
-tests/compiler/regressions/auto-bake-omitted-default.jai:405..408 tests/compiler/regressions/auto-bake-omitted-default.jai:220..223
-tests/compiler/regressions/auto-bake-omitted-default.jai:439..442 tests/compiler/regressions/auto-bake-omitted-default.jai:220..223
-tests/compiler/regressions/auto-bake-omitted-default.jai:615..619 tests/compiler/regressions/auto-bake-omitted-default.jai:266..270
-tests/compiler/regressions/auto-bake-omitted-default.jai:677..680 tests/compiler/regressions/auto-bake-omitted-default.jai:220..223
-tests/compiler/regressions/auto-bake-omitted-default.jai:732..735 tests/compiler/regressions/auto-bake-omitted-default.jai:220..223
+tests/compiler/regressions/auto-bake-omitted-default.jai:202..205 tests/compiler/regressions/auto-bake-omitted-default.jai:202..205
+tests/compiler/regressions/auto-bake-omitted-default.jai:387..390 tests/compiler/regressions/auto-bake-omitted-default.jai:202..205
+tests/compiler/regressions/auto-bake-omitted-default.jai:421..424 tests/compiler/regressions/auto-bake-omitted-default.jai:202..205
+tests/compiler/regressions/auto-bake-omitted-default.jai:597..601 tests/compiler/regressions/auto-bake-omitted-default.jai:248..252
+tests/compiler/regressions/auto-bake-omitted-default.jai:659..662 tests/compiler/regressions/auto-bake-omitted-default.jai:202..205
+tests/compiler/regressions/auto-bake-omitted-default.jai:714..717 tests/compiler/regressions/auto-bake-omitted-default.jai:202..205
 ## refused (0)
 ## receiver_sets (4)
-tests/compiler/regressions/auto-bake-omitted-default.jai:405..408 [Value(T(*Parser)), Value(T(*T))]
-tests/compiler/regressions/auto-bake-omitted-default.jai:439..442 [Value(T(*Parser)), Value(T(*T))]
-tests/compiler/regressions/auto-bake-omitted-default.jai:677..680 [Value(T(Parser))]
-tests/compiler/regressions/auto-bake-omitted-default.jai:732..735 [Value(T(Parser))]
+tests/compiler/regressions/auto-bake-omitted-default.jai:387..390 [Value(T(*Parser)), Value(T(*T))]
+tests/compiler/regressions/auto-bake-omitted-default.jai:421..424 [Value(T(*Parser)), Value(T(*T))]
+tests/compiler/regressions/auto-bake-omitted-default.jai:659..662 [Value(T(Parser))]
+tests/compiler/regressions/auto-bake-omitted-default.jai:714..717 [Value(T(Parser))]
 ## callees (13)
-tests/compiler/regressions/auto-bake-omitted-default.jai:539..560 Some(P(assert@stdlib/Basic/scalar.jai))
-tests/compiler/regressions/auto-bake-omitted-default.jai:546..554 Some(P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248))
-tests/compiler/regressions/auto-bake-omitted-default.jai:566..593 Some(P(assert@stdlib/Basic/scalar.jai))
-tests/compiler/regressions/auto-bake-omitted-default.jai:573..587 Some(P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248))
-tests/compiler/regressions/auto-bake-omitted-default.jai:599..634 Some(P(assert@stdlib/Basic/scalar.jai))
-tests/compiler/regressions/auto-bake-omitted-default.jai:606..628 Some(P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248))
-tests/compiler/regressions/auto-bake-omitted-default.jai:641..662 Some(P(assert@stdlib/Basic/scalar.jai))
-tests/compiler/regressions/auto-bake-omitted-default.jai:648..656 Some(P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:348))
-tests/compiler/regressions/auto-bake-omitted-default.jai:668..687 Some(P(assert@stdlib/Basic/scalar.jai))
-tests/compiler/regressions/auto-bake-omitted-default.jai:693..717 Some(P(assert@stdlib/Basic/scalar.jai))
-tests/compiler/regressions/auto-bake-omitted-default.jai:700..711 Some(P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:348))
-tests/compiler/regressions/auto-bake-omitted-default.jai:723..742 Some(P(assert@stdlib/Basic/scalar.jai))
-tests/compiler/regressions/auto-bake-omitted-default.jai:748..761 Some(P(print@stdlib/Basic/scalar.jai#2))
+tests/compiler/regressions/auto-bake-omitted-default.jai:521..542 Some(P(assert@stdlib/Basic/scalar.jai))
+tests/compiler/regressions/auto-bake-omitted-default.jai:528..536 Some(P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230))
+tests/compiler/regressions/auto-bake-omitted-default.jai:548..575 Some(P(assert@stdlib/Basic/scalar.jai))
+tests/compiler/regressions/auto-bake-omitted-default.jai:555..569 Some(P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230))
+tests/compiler/regressions/auto-bake-omitted-default.jai:581..616 Some(P(assert@stdlib/Basic/scalar.jai))
+tests/compiler/regressions/auto-bake-omitted-default.jai:588..610 Some(P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230))
+tests/compiler/regressions/auto-bake-omitted-default.jai:623..644 Some(P(assert@stdlib/Basic/scalar.jai))
+tests/compiler/regressions/auto-bake-omitted-default.jai:630..638 Some(P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:330))
+tests/compiler/regressions/auto-bake-omitted-default.jai:650..669 Some(P(assert@stdlib/Basic/scalar.jai))
+tests/compiler/regressions/auto-bake-omitted-default.jai:675..699 Some(P(assert@stdlib/Basic/scalar.jai))
+tests/compiler/regressions/auto-bake-omitted-default.jai:682..693 Some(P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:330))
+tests/compiler/regressions/auto-bake-omitted-default.jai:705..724 Some(P(assert@stdlib/Basic/scalar.jai))
+tests/compiler/regressions/auto-bake-omitted-default.jai:730..743 Some(P(print@stdlib/Basic/scalar.jai#2))
 ## for_expansions (0)
 ## loop_hints (0)
 ## ainfo (44)
-tests/compiler/regressions/auto-bake-omitted-default.jai:279..284 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:303..307 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:315..316 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:334..335 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:365..366 AInfo { iv: Interval { lo: 4, hi: 4 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:385..387 AInfo { iv: Interval { lo: 4, hi: 4 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:385..392 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:391..392 AInfo { iv: Interval { lo: 4, hi: 4 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:403..408 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:403..414 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:412..414 AInfo { iv: Interval { lo: 40, hi: 40 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:437..442 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:437..448 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:446..448 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:468..501 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:472..487 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:484..486 AInfo { iv: Interval { lo: 4, hi: 4 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:493..494 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:500..501 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:546..554 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:546..559 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:558..559 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:573..587 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:573..592 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:582..586 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:591..592 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:606..628 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:606..633 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:622..627 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:632..633 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:648..656 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:648..661 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:660..661 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:675..680 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:675..686 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:684..686 AInfo { iv: Interval { lo: 40, hi: 40 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:700..711 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:700..716 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:709..710 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:715..716 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:730..735 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:730..741 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:739..741 AInfo { iv: Interval { lo: 42, hi: 42 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:748..761 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:261..266 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:285..289 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:297..298 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:316..317 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:347..348 AInfo { iv: Interval { lo: 4, hi: 4 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:367..369 AInfo { iv: Interval { lo: 4, hi: 4 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:367..374 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:373..374 AInfo { iv: Interval { lo: 4, hi: 4 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:385..390 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:385..396 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:394..396 AInfo { iv: Interval { lo: 40, hi: 40 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:419..424 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:419..430 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:428..430 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:450..483 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:454..469 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:466..468 AInfo { iv: Interval { lo: 4, hi: 4 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:475..476 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:482..483 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:528..536 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:528..541 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:540..541 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:555..569 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:555..574 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:564..568 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:573..574 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:588..610 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:588..615 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:604..609 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:614..615 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:630..638 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:630..643 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:642..643 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:657..662 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:657..668 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:666..668 AInfo { iv: Interval { lo: 40, hi: 40 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:682..693 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:682..698 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:691..692 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:697..698 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:712..717 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:712..723 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:721..723 AInfo { iv: Interval { lo: 42, hi: 42 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/auto-bake-omitted-default.jai:730..743 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
 ## expanded_macros (0)
 ## macro_returners (0)
 ## selected_polymorphs (2)
-P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248)
-P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:348)
+P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230)
+P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:330)
 ## assigned (0)
 ## type_names (6)
-tests/compiler/regressions/auto-bake-omitted-default.jai:225..228 E(int@-)
-tests/compiler/regressions/auto-bake-omitted-default.jai:256..262 E(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:197)
-tests/compiler/regressions/auto-bake-omitted-default.jai:272..276 E(bool@-)
-tests/compiler/regressions/auto-bake-omitted-default.jai:289..292 E(int@-)
-tests/compiler/regressions/auto-bake-omitted-default.jai:371..374 E(int@-)
-tests/compiler/regressions/auto-bake-omitted-default.jai:526..532 E(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:197)
+tests/compiler/regressions/auto-bake-omitted-default.jai:207..210 E(int@-)
+tests/compiler/regressions/auto-bake-omitted-default.jai:238..244 E(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:179)
+tests/compiler/regressions/auto-bake-omitted-default.jai:254..258 E(bool@-)
+tests/compiler/regressions/auto-bake-omitted-default.jai:271..274 E(int@-)
+tests/compiler/regressions/auto-bake-omitted-default.jai:353..356 E(int@-)
+tests/compiler/regressions/auto-bake-omitted-default.jai:508..514 E(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:179)
 ## param_names (0)
 ## failed_runs (0)
 ## insert_sources (0)
@@ -326,7 +326,7 @@ T pos T.pos
 ## interpolations (0)
 ## note_readers (0)
 ## lifetime_bodies (3)
-P(main@tests/compiler/regressions/auto-bake-omitted-default.jai:514) blocks=22 places=65 aliases=0 ranges=21 comparisons=7 casts=0 globals=7 owners=7 context=0
-P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:248) blocks=1 places=1 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
-P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:348) blocks=1 places=2 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
+P(main@tests/compiler/regressions/auto-bake-omitted-default.jai:496) blocks=22 places=65 aliases=0 ranges=21 comparisons=7 casts=0 globals=7 owners=7 context=0
+P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230) blocks=1 places=1 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
+P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:330) blocks=1 places=2 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
 ## addr_taken (0)

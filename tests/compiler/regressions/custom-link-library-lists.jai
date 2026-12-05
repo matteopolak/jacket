@@ -3,7 +3,6 @@
 // program with several of each used to see them misfiled (the list was picked by the position
 // inside the list being read, not by which list it was), and a build with five or more
 // libraries stopped on an index error. forbear's build.jai links its playground this way.
-// rules: compiler.17
 #import "Basic";
 #import "Compiler";
 

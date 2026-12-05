@@ -4,289 +4,289 @@ source: crates/jaic/tests/ide_facts_golden.rs
 ## errors (1)
 error during compile-time execution: this build has no compiler workspaces (Compiler module)
 ## refs (67)
-tests/compiler/regressions/dead-code-elimination.jai:1112..1123 Entity(E(UNUSED_BODY@tests/compiler/regressions/dead-code-elimination.jai:1112)) (compile-time entity) decl=true
-tests/compiler/regressions/dead-code-elimination.jai:1193..1197 Entity(E(Mode@tests/compiler/regressions/dead-code-elimination.jai:1193)) (compile-time entity) decl=true
-tests/compiler/regressions/dead-code-elimination.jai:1201..1208 Entity(E(type_of@-)) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1209..1222 Type(T(Build_Options)) Type decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1338..1346 Entity(E(compiles@tests/compiler/regressions/dead-code-elimination.jai:1338)) (compile-time entity) decl=true
-tests/compiler/regressions/dead-code-elimination.jai:1351..1357 Entity(E(source@tests/compiler/regressions/dead-code-elimination.jai:1351)) string decl=true
-tests/compiler/regressions/dead-code-elimination.jai:1359..1365 Type(T(string)) Type decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1367..1371 Entity(E(mode@tests/compiler/regressions/dead-code-elimination.jai:1367)) enum decl=true
-tests/compiler/regressions/dead-code-elimination.jai:1373..1377 Type(T(enum)) Type decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1382..1386 Type(T(bool)) Type decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1393..1394 Entity(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) s64 decl=true
-tests/compiler/regressions/dead-code-elimination.jai:1398..1423 Procs([P(compiler_create_workspace@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1436..1443 Entity(E(options@tests/compiler/regressions/dead-code-elimination.jai:1436)) Build_Options decl=true
-tests/compiler/regressions/dead-code-elimination.jai:1447..1464 Procs([P(get_build_options@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1465..1466 Entity(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) s64 decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1473..1480 Entity(E(options@tests/compiler/regressions/dead-code-elimination.jai:1436)) Build_Options decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1481..1492 Member(`output_type`) Output_Type decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1496..1505 Member(`NO_OUTPUT`) Output_Type decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1511..1518 Entity(E(options@tests/compiler/regressions/dead-code-elimination.jai:1436)) Build_Options decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1519..1540 Member(`dead_code_elimination`) enum decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1543..1547 Entity(E(mode@tests/compiler/regressions/dead-code-elimination.jai:1367)) enum decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1553..1570 Procs([P(set_build_options@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1571..1578 Entity(E(options@tests/compiler/regressions/dead-code-elimination.jai:1436)) Build_Options decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1580..1581 Entity(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) s64 decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1588..1612 Procs([P(compiler_begin_intercept@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1613..1614 Entity(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) s64 decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1621..1637 Procs([P(add_build_string@stdlib/Compiler/workspace.jai#1), P(add_build_string@stdlib/Compiler/workspace.jai#2)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1638..1644 Entity(E(source@tests/compiler/regressions/dead-code-elimination.jai:1351)) string decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1646..1647 Entity(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) s64 decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1654..1656 Entity(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1654)) bool decl=true
-tests/compiler/regressions/dead-code-elimination.jai:1693..1700 Entity(E(message@tests/compiler/regressions/dead-code-elimination.jai:1693)) *Message decl=true
-tests/compiler/regressions/dead-code-elimination.jai:1704..1729 Procs([P(compiler_wait_for_message@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1744..1751 Entity(E(message@tests/compiler/regressions/dead-code-elimination.jai:1693)) *Message decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1752..1756 Member(`kind`) Kind decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1761..1769 Member(`COMPLETE`) Kind decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1784..1786 Entity(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1654)) bool decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1796..1812 Type(T(Message_Complete)) Type decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1814..1821 Entity(E(message@tests/compiler/regressions/dead-code-elimination.jai:1693)) *Message decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1823..1833 Member(`error_code`) enum decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1838..1842 Member(`NONE`) enum decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1884..1906 Procs([P(compiler_end_intercept@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1907..1908 Entity(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) s64 decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1923..1925 Entity(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1654)) bool decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1941..1947 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1948..1965 Procs([P(get_build_options@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1968..1989 Member(`dead_code_elimination`) enum decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1994..2006 Member(`MODULES_ONLY`) enum decl=false
-tests/compiler/regressions/dead-code-elimination.jai:2071..2077 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:2078..2086 Procs([P(compiles@tests/compiler/regressions/dead-code-elimination.jai:1350)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:2087..2098 Entity(E(UNUSED_BODY@tests/compiler/regressions/dead-code-elimination.jai:1112)) string decl=false
-tests/compiler/regressions/dead-code-elimination.jai:2101..2104 Member(`ALL`) enum decl=false
-tests/compiler/regressions/dead-code-elimination.jai:2111..2115 Entity(E(main@tests/compiler/regressions/dead-code-elimination.jai:2111)) (compile-time entity) decl=true
-tests/compiler/regressions/dead-code-elimination.jai:2128..2134 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:2135..2140 Procs([P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:2157..2162 Procs([P(print@stdlib/Basic/scalar.jai#1), P(print@stdlib/Basic/scalar.jai#2), P(print_to_builder@stdlib/Basic/format.jai)]) (compile-time entity) decl=false
-tests/compiler/regressions/dead-code-elimination.jai:685..699 Entity(E(generic_unused@tests/compiler/regressions/dead-code-elimination.jai:685)) (compile-time entity) decl=true
-tests/compiler/regressions/dead-code-elimination.jai:704..705 Entity(E(x@tests/compiler/regressions/dead-code-elimination.jai:704)) T decl=true
-tests/compiler/regressions/dead-code-elimination.jai:708..709 Entity(E(T@tests/compiler/regressions/dead-code-elimination.jai:708)) Type decl=false
-tests/compiler/regressions/dead-code-elimination.jai:708..709 Entity(E(T@tests/compiler/regressions/dead-code-elimination.jai:708)) Type decl=true
-tests/compiler/regressions/dead-code-elimination.jai:714..715 Entity(E(T@tests/compiler/regressions/dead-code-elimination.jai:708)) Type decl=false
-tests/compiler/regressions/dead-code-elimination.jai:714..715 Type(T(T)) Type decl=false
-tests/compiler/regressions/dead-code-elimination.jai:722..727 Entity(E(wrong@tests/compiler/regressions/dead-code-elimination.jai:722)) s64 decl=true
-tests/compiler/regressions/dead-code-elimination.jai:729..732 Type(T(s64)) Type decl=false
-tests/compiler/regressions/dead-code-elimination.jai:792..793 Entity(E(x@tests/compiler/regressions/dead-code-elimination.jai:704)) T decl=false
-tests/compiler/regressions/dead-code-elimination.jai:798..811 Entity(E(expand_unused@tests/compiler/regressions/dead-code-elimination.jai:798)) (compile-time entity) decl=true
-tests/compiler/regressions/dead-code-elimination.jai:832..837 Entity(E(wrong@tests/compiler/regressions/dead-code-elimination.jai:832)) s64 decl=true
-tests/compiler/regressions/dead-code-elimination.jai:839..842 Type(T(s64)) Type decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1072..1083 Entity(E(UNUSED_BODY@tests/compiler/regressions/dead-code-elimination.jai:1072)) (compile-time entity) decl=true
+tests/compiler/regressions/dead-code-elimination.jai:1153..1157 Entity(E(Mode@tests/compiler/regressions/dead-code-elimination.jai:1153)) (compile-time entity) decl=true
+tests/compiler/regressions/dead-code-elimination.jai:1161..1168 Entity(E(type_of@-)) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1169..1182 Type(T(Build_Options)) Type decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1298..1306 Entity(E(compiles@tests/compiler/regressions/dead-code-elimination.jai:1298)) (compile-time entity) decl=true
+tests/compiler/regressions/dead-code-elimination.jai:1311..1317 Entity(E(source@tests/compiler/regressions/dead-code-elimination.jai:1311)) string decl=true
+tests/compiler/regressions/dead-code-elimination.jai:1319..1325 Type(T(string)) Type decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1327..1331 Entity(E(mode@tests/compiler/regressions/dead-code-elimination.jai:1327)) enum decl=true
+tests/compiler/regressions/dead-code-elimination.jai:1333..1337 Type(T(enum)) Type decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1342..1346 Type(T(bool)) Type decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1353..1354 Entity(E(w@tests/compiler/regressions/dead-code-elimination.jai:1353)) s64 decl=true
+tests/compiler/regressions/dead-code-elimination.jai:1358..1383 Procs([P(compiler_create_workspace@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1396..1403 Entity(E(options@tests/compiler/regressions/dead-code-elimination.jai:1396)) Build_Options decl=true
+tests/compiler/regressions/dead-code-elimination.jai:1407..1424 Procs([P(get_build_options@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1425..1426 Entity(E(w@tests/compiler/regressions/dead-code-elimination.jai:1353)) s64 decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1433..1440 Entity(E(options@tests/compiler/regressions/dead-code-elimination.jai:1396)) Build_Options decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1441..1452 Member(`output_type`) Output_Type decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1456..1465 Member(`NO_OUTPUT`) Output_Type decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1471..1478 Entity(E(options@tests/compiler/regressions/dead-code-elimination.jai:1396)) Build_Options decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1479..1500 Member(`dead_code_elimination`) enum decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1503..1507 Entity(E(mode@tests/compiler/regressions/dead-code-elimination.jai:1327)) enum decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1513..1530 Procs([P(set_build_options@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1531..1538 Entity(E(options@tests/compiler/regressions/dead-code-elimination.jai:1396)) Build_Options decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1540..1541 Entity(E(w@tests/compiler/regressions/dead-code-elimination.jai:1353)) s64 decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1548..1572 Procs([P(compiler_begin_intercept@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1573..1574 Entity(E(w@tests/compiler/regressions/dead-code-elimination.jai:1353)) s64 decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1581..1597 Procs([P(add_build_string@stdlib/Compiler/workspace.jai#1), P(add_build_string@stdlib/Compiler/workspace.jai#2)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1598..1604 Entity(E(source@tests/compiler/regressions/dead-code-elimination.jai:1311)) string decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1606..1607 Entity(E(w@tests/compiler/regressions/dead-code-elimination.jai:1353)) s64 decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1614..1616 Entity(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1614)) bool decl=true
+tests/compiler/regressions/dead-code-elimination.jai:1653..1660 Entity(E(message@tests/compiler/regressions/dead-code-elimination.jai:1653)) *Message decl=true
+tests/compiler/regressions/dead-code-elimination.jai:1664..1689 Procs([P(compiler_wait_for_message@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1704..1711 Entity(E(message@tests/compiler/regressions/dead-code-elimination.jai:1653)) *Message decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1712..1716 Member(`kind`) Kind decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1721..1729 Member(`COMPLETE`) Kind decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1744..1746 Entity(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1614)) bool decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1756..1772 Type(T(Message_Complete)) Type decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1774..1781 Entity(E(message@tests/compiler/regressions/dead-code-elimination.jai:1653)) *Message decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1783..1793 Member(`error_code`) enum decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1798..1802 Member(`NONE`) enum decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1844..1866 Procs([P(compiler_end_intercept@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1867..1868 Entity(E(w@tests/compiler/regressions/dead-code-elimination.jai:1353)) s64 decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1883..1885 Entity(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1614)) bool decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1901..1907 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1908..1925 Procs([P(get_build_options@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1928..1949 Member(`dead_code_elimination`) enum decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1954..1966 Member(`MODULES_ONLY`) enum decl=false
+tests/compiler/regressions/dead-code-elimination.jai:2031..2037 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:2038..2046 Procs([P(compiles@tests/compiler/regressions/dead-code-elimination.jai:1310)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:2047..2058 Entity(E(UNUSED_BODY@tests/compiler/regressions/dead-code-elimination.jai:1072)) string decl=false
+tests/compiler/regressions/dead-code-elimination.jai:2061..2064 Member(`ALL`) enum decl=false
+tests/compiler/regressions/dead-code-elimination.jai:2071..2075 Entity(E(main@tests/compiler/regressions/dead-code-elimination.jai:2071)) (compile-time entity) decl=true
+tests/compiler/regressions/dead-code-elimination.jai:2088..2094 Procs([P(assert@stdlib/Basic/scalar.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:2095..2100 Procs([P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:2117..2122 Procs([P(print@stdlib/Basic/scalar.jai#1), P(print@stdlib/Basic/scalar.jai#2), P(print_to_builder@stdlib/Basic/format.jai)]) (compile-time entity) decl=false
+tests/compiler/regressions/dead-code-elimination.jai:645..659 Entity(E(generic_unused@tests/compiler/regressions/dead-code-elimination.jai:645)) (compile-time entity) decl=true
+tests/compiler/regressions/dead-code-elimination.jai:664..665 Entity(E(x@tests/compiler/regressions/dead-code-elimination.jai:664)) T decl=true
+tests/compiler/regressions/dead-code-elimination.jai:668..669 Entity(E(T@tests/compiler/regressions/dead-code-elimination.jai:668)) Type decl=false
+tests/compiler/regressions/dead-code-elimination.jai:668..669 Entity(E(T@tests/compiler/regressions/dead-code-elimination.jai:668)) Type decl=true
+tests/compiler/regressions/dead-code-elimination.jai:674..675 Entity(E(T@tests/compiler/regressions/dead-code-elimination.jai:668)) Type decl=false
+tests/compiler/regressions/dead-code-elimination.jai:674..675 Type(T(T)) Type decl=false
+tests/compiler/regressions/dead-code-elimination.jai:682..687 Entity(E(wrong@tests/compiler/regressions/dead-code-elimination.jai:682)) s64 decl=true
+tests/compiler/regressions/dead-code-elimination.jai:689..692 Type(T(s64)) Type decl=false
+tests/compiler/regressions/dead-code-elimination.jai:752..753 Entity(E(x@tests/compiler/regressions/dead-code-elimination.jai:664)) T decl=false
+tests/compiler/regressions/dead-code-elimination.jai:758..771 Entity(E(expand_unused@tests/compiler/regressions/dead-code-elimination.jai:758)) (compile-time entity) decl=true
+tests/compiler/regressions/dead-code-elimination.jai:792..797 Entity(E(wrong@tests/compiler/regressions/dead-code-elimination.jai:792)) s64 decl=true
+tests/compiler/regressions/dead-code-elimination.jai:799..802 Type(T(s64)) Type decl=false
 ## scopes (7)
-tests/compiler/regressions/dead-code-elimination.jai:1387..1928 S(tests/compiler/regressions/dead-code-elimination.jai:1387..1928)
-tests/compiler/regressions/dead-code-elimination.jai:1683..1878 S(tests/compiler/regressions/dead-code-elimination.jai:1683..1878)
-tests/compiler/regressions/dead-code-elimination.jai:1770..1872 S(tests/compiler/regressions/dead-code-elimination.jai:1770..1872)
-tests/compiler/regressions/dead-code-elimination.jai:1935..2109 S(tests/compiler/regressions/dead-code-elimination.jai:1935..2109)
-tests/compiler/regressions/dead-code-elimination.jai:2122..2173 S(tests/compiler/regressions/dead-code-elimination.jai:2122..2173)
-tests/compiler/regressions/dead-code-elimination.jai:716..796 S(tests/compiler/regressions/dead-code-elimination.jai:716..796)
-tests/compiler/regressions/dead-code-elimination.jai:826..887 S(tests/compiler/regressions/dead-code-elimination.jai:826..887)
+tests/compiler/regressions/dead-code-elimination.jai:1347..1888 S(tests/compiler/regressions/dead-code-elimination.jai:1347..1888)
+tests/compiler/regressions/dead-code-elimination.jai:1643..1838 S(tests/compiler/regressions/dead-code-elimination.jai:1643..1838)
+tests/compiler/regressions/dead-code-elimination.jai:1730..1832 S(tests/compiler/regressions/dead-code-elimination.jai:1730..1832)
+tests/compiler/regressions/dead-code-elimination.jai:1895..2069 S(tests/compiler/regressions/dead-code-elimination.jai:1895..2069)
+tests/compiler/regressions/dead-code-elimination.jai:2082..2133 S(tests/compiler/regressions/dead-code-elimination.jai:2082..2133)
+tests/compiler/regressions/dead-code-elimination.jai:676..756 S(tests/compiler/regressions/dead-code-elimination.jai:676..756)
+tests/compiler/regressions/dead-code-elimination.jai:786..847 S(tests/compiler/regressions/dead-code-elimination.jai:786..847)
 ## calls (14)
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1398, end: 1430 }, candidates: [P(compiler_create_workspace@stdlib/Compiler/workspace.jai)], chosen: P(compiler_create_workspace@stdlib/Compiler/workspace.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1424, end: 1429 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(string)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1447, end: 1467 }, candidates: [P(get_build_options@stdlib/Compiler/workspace.jai)], chosen: P(get_build_options@stdlib/Compiler/workspace.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1465, end: 1466 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1553, end: 1582 }, candidates: [P(set_build_options@stdlib/Compiler/workspace.jai)], chosen: P(set_build_options@stdlib/Compiler/workspace.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1571, end: 1578 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(Build_Options)) }, IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1580, end: 1581 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1588, end: 1615 }, candidates: [P(compiler_begin_intercept@stdlib/Compiler/workspace.jai)], chosen: P(compiler_begin_intercept@stdlib/Compiler/workspace.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1613, end: 1614 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1621, end: 1648 }, candidates: [P(add_build_string@stdlib/Compiler/workspace.jai#1), P(add_build_string@stdlib/Compiler/workspace.jai#2)], chosen: P(add_build_string@stdlib/Compiler/workspace.jai#1), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1638, end: 1644 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(string)) }, IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1646, end: 1647 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1704, end: 1731 }, candidates: [P(compiler_wait_for_message@stdlib/Compiler/workspace.jai)], chosen: P(compiler_wait_for_message@stdlib/Compiler/workspace.jai), ambiguous: false, args: [] }
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1884, end: 1909 }, candidates: [P(compiler_end_intercept@stdlib/Compiler/workspace.jai)], chosen: P(compiler_end_intercept@stdlib/Compiler/workspace.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1907, end: 1908 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1941, end: 2007 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1948, end: 2006 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1948, end: 1967 }, candidates: [P(get_build_options@stdlib/Compiler/workspace.jai)], chosen: P(get_build_options@stdlib/Compiler/workspace.jai), ambiguous: false, args: [] }
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2071, end: 2106 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2078, end: 2105 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2078, end: 2105 }, candidates: [P(compiles@tests/compiler/regressions/dead-code-elimination.jai:1350)], chosen: P(compiles@tests/compiler/regressions/dead-code-elimination.jai:1350), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2087, end: 2098 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(string)) }, IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2100, end: 2104 }, param: 1, named: false, variadic: false, spread: false, ty: None }] }
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2128, end: 2151 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2135, end: 2150 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2135, end: 2144 }, candidates: [P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242)], chosen: P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2141, end: 2143 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
-IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2157, end: 2170 }, candidates: [P(print@stdlib/Basic/scalar.jai#1), P(print@stdlib/Basic/scalar.jai#2), P(print_to_builder@stdlib/Basic/format.jai)], chosen: P(print@stdlib/Basic/scalar.jai#2), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2163, end: 2169 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(string)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1358, end: 1390 }, candidates: [P(compiler_create_workspace@stdlib/Compiler/workspace.jai)], chosen: P(compiler_create_workspace@stdlib/Compiler/workspace.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1384, end: 1389 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(string)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1407, end: 1427 }, candidates: [P(get_build_options@stdlib/Compiler/workspace.jai)], chosen: P(get_build_options@stdlib/Compiler/workspace.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1425, end: 1426 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1513, end: 1542 }, candidates: [P(set_build_options@stdlib/Compiler/workspace.jai)], chosen: P(set_build_options@stdlib/Compiler/workspace.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1531, end: 1538 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(Build_Options)) }, IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1540, end: 1541 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1548, end: 1575 }, candidates: [P(compiler_begin_intercept@stdlib/Compiler/workspace.jai)], chosen: P(compiler_begin_intercept@stdlib/Compiler/workspace.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1573, end: 1574 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1581, end: 1608 }, candidates: [P(add_build_string@stdlib/Compiler/workspace.jai#1), P(add_build_string@stdlib/Compiler/workspace.jai#2)], chosen: P(add_build_string@stdlib/Compiler/workspace.jai#1), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1598, end: 1604 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(string)) }, IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1606, end: 1607 }, param: 1, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1664, end: 1691 }, candidates: [P(compiler_wait_for_message@stdlib/Compiler/workspace.jai)], chosen: P(compiler_wait_for_message@stdlib/Compiler/workspace.jai), ambiguous: false, args: [] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1844, end: 1869 }, candidates: [P(compiler_end_intercept@stdlib/Compiler/workspace.jai)], chosen: P(compiler_end_intercept@stdlib/Compiler/workspace.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1867, end: 1868 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1901, end: 1967 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1908, end: 1966 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1908, end: 1927 }, candidates: [P(get_build_options@stdlib/Compiler/workspace.jai)], chosen: P(get_build_options@stdlib/Compiler/workspace.jai), ambiguous: false, args: [] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2031, end: 2066 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2038, end: 2065 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2038, end: 2065 }, candidates: [P(compiles@tests/compiler/regressions/dead-code-elimination.jai:1310)], chosen: P(compiles@tests/compiler/regressions/dead-code-elimination.jai:1310), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2047, end: 2058 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(string)) }, IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2060, end: 2064 }, param: 1, named: false, variadic: false, spread: false, ty: None }] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2088, end: 2111 }, candidates: [P(assert@stdlib/Basic/scalar.jai)], chosen: P(assert@stdlib/Basic/scalar.jai), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2095, end: 2110 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(bool)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2095, end: 2104 }, candidates: [P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242)], chosen: P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2101, end: 2103 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(s64)) }] }
+IdeCall { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2117, end: 2130 }, candidates: [P(print@stdlib/Basic/scalar.jai#1), P(print@stdlib/Basic/scalar.jai#2), P(print_to_builder@stdlib/Basic/format.jai)], chosen: P(print@stdlib/Basic/scalar.jai#2), ambiguous: false, args: [IdeArg { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2123, end: 2129 }, param: 0, named: false, variadic: false, spread: false, ty: Some(T(string)) }] }
 ## expansions (4)
-IdeExpansion { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1941, end: 2007 }, kind: Macro, texts: ["if !(get_build_options().dead_code_elimination == .MODULES_ONLY) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
-IdeExpansion { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2071, end: 2106 }, kind: Macro, texts: ["if !compiles(UNUSED_BODY, .ALL) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
-IdeExpansion { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2128, end: 2151 }, kind: Macro, texts: ["if !(twice(21) == 42) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
-IdeExpansion { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 948, end: 957 }, kind: If, texts: ["false"], detail: "", output: "", literal: None }
+IdeExpansion { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 1901, end: 1967 }, kind: Macro, texts: ["if !(get_build_options().dead_code_elimination == .MODULES_ONLY) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
+IdeExpansion { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2031, end: 2066 }, kind: Macro, texts: ["if !compiles(UNUSED_BODY, .ALL) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
+IdeExpansion { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 2088, end: 2111 }, kind: Macro, texts: ["if !(twice(21) == 42) assert_helper(\"\", ..args, (#caller_location) = (#caller_location));"], detail: "assert", output: "", literal: None }
+IdeExpansion { span: Span { file: tests/compiler/regressions/dead-code-elimination.jai, start: 908, end: 917 }, kind: If, texts: ["false"], detail: "", output: "", literal: None }
 ## skipped (0)
 ## static_branches (1)
-tests/compiler/regressions/dead-code-elimination.jai:948..1048 false
+tests/compiler/regressions/dead-code-elimination.jai:908..1008 false
 ## body_evals (2)
-tests/compiler/regressions/dead-code-elimination.jai:1387..1928 1
-tests/compiler/regressions/dead-code-elimination.jai:2122..2173 1
+tests/compiler/regressions/dead-code-elimination.jai:1347..1888 1
+tests/compiler/regressions/dead-code-elimination.jai:2082..2133 1
 ## dead_runs (0)
 ## exprs (74)
-tests/compiler/regressions/dead-code-elimination.jai:1127..1191 string true false
-tests/compiler/regressions/dead-code-elimination.jai:1201..1208 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:1201..1245 Type false false
-tests/compiler/regressions/dead-code-elimination.jai:1209..1222 Type false false
-tests/compiler/regressions/dead-code-elimination.jai:1359..1365 Type false false
-tests/compiler/regressions/dead-code-elimination.jai:1373..1377 Type false false
-tests/compiler/regressions/dead-code-elimination.jai:1382..1386 Type false false
-tests/compiler/regressions/dead-code-elimination.jai:1398..1423 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:1398..1430 s64 false false
-tests/compiler/regressions/dead-code-elimination.jai:1424..1429 string true false
-tests/compiler/regressions/dead-code-elimination.jai:1447..1464 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:1447..1467 Build_Options false false
-tests/compiler/regressions/dead-code-elimination.jai:1465..1466 s64 false false
-tests/compiler/regressions/dead-code-elimination.jai:1473..1480 Build_Options false false
-tests/compiler/regressions/dead-code-elimination.jai:1473..1492 Output_Type false false
-tests/compiler/regressions/dead-code-elimination.jai:1495..1505 Output_Type true false
-tests/compiler/regressions/dead-code-elimination.jai:1511..1518 Build_Options false false
-tests/compiler/regressions/dead-code-elimination.jai:1511..1540 enum false false
-tests/compiler/regressions/dead-code-elimination.jai:1543..1547 enum false false
-tests/compiler/regressions/dead-code-elimination.jai:1553..1570 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:1553..1582 void false false
-tests/compiler/regressions/dead-code-elimination.jai:1571..1578 Build_Options false false
-tests/compiler/regressions/dead-code-elimination.jai:1580..1581 s64 false false
-tests/compiler/regressions/dead-code-elimination.jai:1588..1612 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:1588..1615 void false false
-tests/compiler/regressions/dead-code-elimination.jai:1613..1614 s64 false false
-tests/compiler/regressions/dead-code-elimination.jai:1621..1637 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:1621..1648 void false false
-tests/compiler/regressions/dead-code-elimination.jai:1638..1644 string false false
-tests/compiler/regressions/dead-code-elimination.jai:1646..1647 s64 false false
-tests/compiler/regressions/dead-code-elimination.jai:1660..1665 bool true false
-tests/compiler/regressions/dead-code-elimination.jai:1678..1682 bool true false
-tests/compiler/regressions/dead-code-elimination.jai:1704..1729 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:1704..1731 *Message false false
-tests/compiler/regressions/dead-code-elimination.jai:1744..1751 *Message false false
-tests/compiler/regressions/dead-code-elimination.jai:1744..1756 Kind false false
-tests/compiler/regressions/dead-code-elimination.jai:1744..1769 bool false false
-tests/compiler/regressions/dead-code-elimination.jai:1760..1769 Kind true false
-tests/compiler/regressions/dead-code-elimination.jai:1784..1786 bool false false
-tests/compiler/regressions/dead-code-elimination.jai:1790..1821 *Message_Complete false false
-tests/compiler/regressions/dead-code-elimination.jai:1790..1833 enum false false
-tests/compiler/regressions/dead-code-elimination.jai:1790..1842 bool false false
-tests/compiler/regressions/dead-code-elimination.jai:1795..1812 Type false false
-tests/compiler/regressions/dead-code-elimination.jai:1796..1812 Type false false
-tests/compiler/regressions/dead-code-elimination.jai:1814..1821 *Message false false
-tests/compiler/regressions/dead-code-elimination.jai:1837..1842 enum true false
-tests/compiler/regressions/dead-code-elimination.jai:1884..1906 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:1884..1909 void false false
-tests/compiler/regressions/dead-code-elimination.jai:1907..1908 s64 false false
-tests/compiler/regressions/dead-code-elimination.jai:1923..1925 bool false false
-tests/compiler/regressions/dead-code-elimination.jai:1941..1947 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:1941..2007 void false false
-tests/compiler/regressions/dead-code-elimination.jai:1948..1965 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:1948..1967 Build_Options false false
-tests/compiler/regressions/dead-code-elimination.jai:1948..1989 enum false false
-tests/compiler/regressions/dead-code-elimination.jai:1948..2006 bool false false
-tests/compiler/regressions/dead-code-elimination.jai:1993..2006 enum true false
-tests/compiler/regressions/dead-code-elimination.jai:2071..2077 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:2071..2106 void false false
-tests/compiler/regressions/dead-code-elimination.jai:2078..2086 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:2078..2105 bool false false
-tests/compiler/regressions/dead-code-elimination.jai:2087..2098 string true false
-tests/compiler/regressions/dead-code-elimination.jai:2100..2104 enum true false
-tests/compiler/regressions/dead-code-elimination.jai:2128..2134 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:2128..2151 void false false
-tests/compiler/regressions/dead-code-elimination.jai:2135..2140 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:2135..2144 s64 false false
-tests/compiler/regressions/dead-code-elimination.jai:2135..2150 bool false false
-tests/compiler/regressions/dead-code-elimination.jai:2141..2143 s64 true false
-tests/compiler/regressions/dead-code-elimination.jai:2148..2150 s64 true false
-tests/compiler/regressions/dead-code-elimination.jai:2157..2162 (compile-time entity) false false
-tests/compiler/regressions/dead-code-elimination.jai:2157..2170 s64 false false
-tests/compiler/regressions/dead-code-elimination.jai:2163..2169 string true false
-tests/compiler/regressions/dead-code-elimination.jai:952..957 bool true false
+tests/compiler/regressions/dead-code-elimination.jai:1087..1151 string true false
+tests/compiler/regressions/dead-code-elimination.jai:1161..1168 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:1161..1205 Type false false
+tests/compiler/regressions/dead-code-elimination.jai:1169..1182 Type false false
+tests/compiler/regressions/dead-code-elimination.jai:1319..1325 Type false false
+tests/compiler/regressions/dead-code-elimination.jai:1333..1337 Type false false
+tests/compiler/regressions/dead-code-elimination.jai:1342..1346 Type false false
+tests/compiler/regressions/dead-code-elimination.jai:1358..1383 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:1358..1390 s64 false false
+tests/compiler/regressions/dead-code-elimination.jai:1384..1389 string true false
+tests/compiler/regressions/dead-code-elimination.jai:1407..1424 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:1407..1427 Build_Options false false
+tests/compiler/regressions/dead-code-elimination.jai:1425..1426 s64 false false
+tests/compiler/regressions/dead-code-elimination.jai:1433..1440 Build_Options false false
+tests/compiler/regressions/dead-code-elimination.jai:1433..1452 Output_Type false false
+tests/compiler/regressions/dead-code-elimination.jai:1455..1465 Output_Type true false
+tests/compiler/regressions/dead-code-elimination.jai:1471..1478 Build_Options false false
+tests/compiler/regressions/dead-code-elimination.jai:1471..1500 enum false false
+tests/compiler/regressions/dead-code-elimination.jai:1503..1507 enum false false
+tests/compiler/regressions/dead-code-elimination.jai:1513..1530 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:1513..1542 void false false
+tests/compiler/regressions/dead-code-elimination.jai:1531..1538 Build_Options false false
+tests/compiler/regressions/dead-code-elimination.jai:1540..1541 s64 false false
+tests/compiler/regressions/dead-code-elimination.jai:1548..1572 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:1548..1575 void false false
+tests/compiler/regressions/dead-code-elimination.jai:1573..1574 s64 false false
+tests/compiler/regressions/dead-code-elimination.jai:1581..1597 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:1581..1608 void false false
+tests/compiler/regressions/dead-code-elimination.jai:1598..1604 string false false
+tests/compiler/regressions/dead-code-elimination.jai:1606..1607 s64 false false
+tests/compiler/regressions/dead-code-elimination.jai:1620..1625 bool true false
+tests/compiler/regressions/dead-code-elimination.jai:1638..1642 bool true false
+tests/compiler/regressions/dead-code-elimination.jai:1664..1689 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:1664..1691 *Message false false
+tests/compiler/regressions/dead-code-elimination.jai:1704..1711 *Message false false
+tests/compiler/regressions/dead-code-elimination.jai:1704..1716 Kind false false
+tests/compiler/regressions/dead-code-elimination.jai:1704..1729 bool false false
+tests/compiler/regressions/dead-code-elimination.jai:1720..1729 Kind true false
+tests/compiler/regressions/dead-code-elimination.jai:1744..1746 bool false false
+tests/compiler/regressions/dead-code-elimination.jai:1750..1781 *Message_Complete false false
+tests/compiler/regressions/dead-code-elimination.jai:1750..1793 enum false false
+tests/compiler/regressions/dead-code-elimination.jai:1750..1802 bool false false
+tests/compiler/regressions/dead-code-elimination.jai:1755..1772 Type false false
+tests/compiler/regressions/dead-code-elimination.jai:1756..1772 Type false false
+tests/compiler/regressions/dead-code-elimination.jai:1774..1781 *Message false false
+tests/compiler/regressions/dead-code-elimination.jai:1797..1802 enum true false
+tests/compiler/regressions/dead-code-elimination.jai:1844..1866 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:1844..1869 void false false
+tests/compiler/regressions/dead-code-elimination.jai:1867..1868 s64 false false
+tests/compiler/regressions/dead-code-elimination.jai:1883..1885 bool false false
+tests/compiler/regressions/dead-code-elimination.jai:1901..1907 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:1901..1967 void false false
+tests/compiler/regressions/dead-code-elimination.jai:1908..1925 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:1908..1927 Build_Options false false
+tests/compiler/regressions/dead-code-elimination.jai:1908..1949 enum false false
+tests/compiler/regressions/dead-code-elimination.jai:1908..1966 bool false false
+tests/compiler/regressions/dead-code-elimination.jai:1953..1966 enum true false
+tests/compiler/regressions/dead-code-elimination.jai:2031..2037 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:2031..2066 void false false
+tests/compiler/regressions/dead-code-elimination.jai:2038..2046 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:2038..2065 bool false false
+tests/compiler/regressions/dead-code-elimination.jai:2047..2058 string true false
+tests/compiler/regressions/dead-code-elimination.jai:2060..2064 enum true false
+tests/compiler/regressions/dead-code-elimination.jai:2088..2094 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:2088..2111 void false false
+tests/compiler/regressions/dead-code-elimination.jai:2095..2100 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:2095..2104 s64 false false
+tests/compiler/regressions/dead-code-elimination.jai:2095..2110 bool false false
+tests/compiler/regressions/dead-code-elimination.jai:2101..2103 s64 true false
+tests/compiler/regressions/dead-code-elimination.jai:2108..2110 s64 true false
+tests/compiler/regressions/dead-code-elimination.jai:2117..2122 (compile-time entity) false false
+tests/compiler/regressions/dead-code-elimination.jai:2117..2130 s64 false false
+tests/compiler/regressions/dead-code-elimination.jai:2123..2129 string true false
+tests/compiler/regressions/dead-code-elimination.jai:912..917 bool true false
 ## casts (1)
-tests/compiler/regressions/dead-code-elimination.jai:1790..1821 *Message_Complete *Message false false
+tests/compiler/regressions/dead-code-elimination.jai:1750..1781 *Message_Complete *Message false false
 ## used (9)
-E(Mode@tests/compiler/regressions/dead-code-elimination.jai:1193)
-E(UNUSED_BODY@tests/compiler/regressions/dead-code-elimination.jai:1112)
-E(compiles@tests/compiler/regressions/dead-code-elimination.jai:1338)
-E(message@tests/compiler/regressions/dead-code-elimination.jai:1693)
-E(mode@tests/compiler/regressions/dead-code-elimination.jai:1367)
-E(ok@tests/compiler/regressions/dead-code-elimination.jai:1654)
-E(options@tests/compiler/regressions/dead-code-elimination.jai:1436)
-E(source@tests/compiler/regressions/dead-code-elimination.jai:1351)
-E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)
+E(Mode@tests/compiler/regressions/dead-code-elimination.jai:1153)
+E(UNUSED_BODY@tests/compiler/regressions/dead-code-elimination.jai:1072)
+E(compiles@tests/compiler/regressions/dead-code-elimination.jai:1298)
+E(message@tests/compiler/regressions/dead-code-elimination.jai:1653)
+E(mode@tests/compiler/regressions/dead-code-elimination.jai:1327)
+E(ok@tests/compiler/regressions/dead-code-elimination.jai:1614)
+E(options@tests/compiler/regressions/dead-code-elimination.jai:1396)
+E(source@tests/compiler/regressions/dead-code-elimination.jai:1311)
+E(w@tests/compiler/regressions/dead-code-elimination.jai:1353)
 ## used_imports (4)
 (S(File), 0)
 (S(Module), 0)
 (S(Module), 1)
 (S(Module), 2)
 ## receivers (5)
-tests/compiler/regressions/dead-code-elimination.jai:1481..1492 Build_Options
-tests/compiler/regressions/dead-code-elimination.jai:1519..1540 Build_Options
-tests/compiler/regressions/dead-code-elimination.jai:1752..1756 *Message
-tests/compiler/regressions/dead-code-elimination.jai:1823..1833 *Message_Complete
-tests/compiler/regressions/dead-code-elimination.jai:1968..1989 Build_Options
+tests/compiler/regressions/dead-code-elimination.jai:1441..1452 Build_Options
+tests/compiler/regressions/dead-code-elimination.jai:1479..1500 Build_Options
+tests/compiler/regressions/dead-code-elimination.jai:1712..1716 *Message
+tests/compiler/regressions/dead-code-elimination.jai:1783..1793 *Message_Complete
+tests/compiler/regressions/dead-code-elimination.jai:1928..1949 Build_Options
 ## instances (0)
 ## fields (0)
 ## member_uses (10)
-tests/compiler/regressions/dead-code-elimination.jai:1481..1492 stdlib/Compiler/contract-records.jai
-tests/compiler/regressions/dead-code-elimination.jai:1496..1505 stdlib/Compiler/contract-records.jai
-tests/compiler/regressions/dead-code-elimination.jai:1519..1540 stdlib/Compiler/contract-records.jai
-tests/compiler/regressions/dead-code-elimination.jai:1752..1756 stdlib/Compiler/contract-records.jai
-tests/compiler/regressions/dead-code-elimination.jai:1761..1769 stdlib/Compiler/contract-records.jai
-tests/compiler/regressions/dead-code-elimination.jai:1823..1833 stdlib/Compiler/contract-records.jai
-tests/compiler/regressions/dead-code-elimination.jai:1838..1842 stdlib/Compiler/contract-records.jai
-tests/compiler/regressions/dead-code-elimination.jai:1968..1989 stdlib/Compiler/contract-records.jai
-tests/compiler/regressions/dead-code-elimination.jai:1994..2006 stdlib/Compiler/contract-records.jai
-tests/compiler/regressions/dead-code-elimination.jai:2101..2104 stdlib/Compiler/contract-records.jai
+tests/compiler/regressions/dead-code-elimination.jai:1441..1452 stdlib/Compiler/contract-records.jai
+tests/compiler/regressions/dead-code-elimination.jai:1456..1465 stdlib/Compiler/contract-records.jai
+tests/compiler/regressions/dead-code-elimination.jai:1479..1500 stdlib/Compiler/contract-records.jai
+tests/compiler/regressions/dead-code-elimination.jai:1712..1716 stdlib/Compiler/contract-records.jai
+tests/compiler/regressions/dead-code-elimination.jai:1721..1729 stdlib/Compiler/contract-records.jai
+tests/compiler/regressions/dead-code-elimination.jai:1783..1793 stdlib/Compiler/contract-records.jai
+tests/compiler/regressions/dead-code-elimination.jai:1798..1802 stdlib/Compiler/contract-records.jai
+tests/compiler/regressions/dead-code-elimination.jai:1928..1949 stdlib/Compiler/contract-records.jai
+tests/compiler/regressions/dead-code-elimination.jai:1954..1966 stdlib/Compiler/contract-records.jai
+tests/compiler/regressions/dead-code-elimination.jai:2061..2064 stdlib/Compiler/contract-records.jai
 ## refused (0)
 ## receiver_sets (5)
-tests/compiler/regressions/dead-code-elimination.jai:1481..1492 [Value(T(Build_Options))]
-tests/compiler/regressions/dead-code-elimination.jai:1519..1540 [Value(T(Build_Options))]
-tests/compiler/regressions/dead-code-elimination.jai:1752..1756 [Value(T(*Message))]
-tests/compiler/regressions/dead-code-elimination.jai:1823..1833 [Value(T(*Message_Complete))]
-tests/compiler/regressions/dead-code-elimination.jai:1968..1989 [Value(T(Build_Options))]
+tests/compiler/regressions/dead-code-elimination.jai:1441..1452 [Value(T(Build_Options))]
+tests/compiler/regressions/dead-code-elimination.jai:1479..1500 [Value(T(Build_Options))]
+tests/compiler/regressions/dead-code-elimination.jai:1712..1716 [Value(T(*Message))]
+tests/compiler/regressions/dead-code-elimination.jai:1783..1793 [Value(T(*Message_Complete))]
+tests/compiler/regressions/dead-code-elimination.jai:1928..1949 [Value(T(Build_Options))]
 ## callees (14)
-tests/compiler/regressions/dead-code-elimination.jai:1398..1430 Some(P(compiler_create_workspace@stdlib/Compiler/workspace.jai))
-tests/compiler/regressions/dead-code-elimination.jai:1447..1467 Some(P(get_build_options@stdlib/Compiler/workspace.jai))
-tests/compiler/regressions/dead-code-elimination.jai:1553..1582 Some(P(set_build_options@stdlib/Compiler/workspace.jai))
-tests/compiler/regressions/dead-code-elimination.jai:1588..1615 Some(P(compiler_begin_intercept@stdlib/Compiler/workspace.jai))
-tests/compiler/regressions/dead-code-elimination.jai:1621..1648 Some(P(add_build_string@stdlib/Compiler/workspace.jai#1))
-tests/compiler/regressions/dead-code-elimination.jai:1704..1731 Some(P(compiler_wait_for_message@stdlib/Compiler/workspace.jai))
-tests/compiler/regressions/dead-code-elimination.jai:1884..1909 Some(P(compiler_end_intercept@stdlib/Compiler/workspace.jai))
-tests/compiler/regressions/dead-code-elimination.jai:1941..2007 Some(P(assert@stdlib/Basic/scalar.jai))
-tests/compiler/regressions/dead-code-elimination.jai:1948..1967 Some(P(get_build_options@stdlib/Compiler/workspace.jai))
-tests/compiler/regressions/dead-code-elimination.jai:2071..2106 Some(P(assert@stdlib/Basic/scalar.jai))
-tests/compiler/regressions/dead-code-elimination.jai:2078..2105 Some(P(compiles@tests/compiler/regressions/dead-code-elimination.jai:1350))
-tests/compiler/regressions/dead-code-elimination.jai:2128..2151 Some(P(assert@stdlib/Basic/scalar.jai))
-tests/compiler/regressions/dead-code-elimination.jai:2135..2144 Some(P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242))
-tests/compiler/regressions/dead-code-elimination.jai:2157..2170 Some(P(print@stdlib/Basic/scalar.jai#2))
+tests/compiler/regressions/dead-code-elimination.jai:1358..1390 Some(P(compiler_create_workspace@stdlib/Compiler/workspace.jai))
+tests/compiler/regressions/dead-code-elimination.jai:1407..1427 Some(P(get_build_options@stdlib/Compiler/workspace.jai))
+tests/compiler/regressions/dead-code-elimination.jai:1513..1542 Some(P(set_build_options@stdlib/Compiler/workspace.jai))
+tests/compiler/regressions/dead-code-elimination.jai:1548..1575 Some(P(compiler_begin_intercept@stdlib/Compiler/workspace.jai))
+tests/compiler/regressions/dead-code-elimination.jai:1581..1608 Some(P(add_build_string@stdlib/Compiler/workspace.jai#1))
+tests/compiler/regressions/dead-code-elimination.jai:1664..1691 Some(P(compiler_wait_for_message@stdlib/Compiler/workspace.jai))
+tests/compiler/regressions/dead-code-elimination.jai:1844..1869 Some(P(compiler_end_intercept@stdlib/Compiler/workspace.jai))
+tests/compiler/regressions/dead-code-elimination.jai:1901..1967 Some(P(assert@stdlib/Basic/scalar.jai))
+tests/compiler/regressions/dead-code-elimination.jai:1908..1927 Some(P(get_build_options@stdlib/Compiler/workspace.jai))
+tests/compiler/regressions/dead-code-elimination.jai:2031..2066 Some(P(assert@stdlib/Basic/scalar.jai))
+tests/compiler/regressions/dead-code-elimination.jai:2038..2065 Some(P(compiles@tests/compiler/regressions/dead-code-elimination.jai:1310))
+tests/compiler/regressions/dead-code-elimination.jai:2088..2111 Some(P(assert@stdlib/Basic/scalar.jai))
+tests/compiler/regressions/dead-code-elimination.jai:2095..2104 Some(P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242))
+tests/compiler/regressions/dead-code-elimination.jai:2117..2130 Some(P(print@stdlib/Basic/scalar.jai#2))
 ## for_expansions (0)
 ## loop_hints (0)
 ## ainfo (31)
-tests/compiler/regressions/dead-code-elimination.jai:1398..1430 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1465..1466 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) }
-tests/compiler/regressions/dead-code-elimination.jai:1473..1492 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1495..1505 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1511..1540 AInfo { iv: Interval { lo: 0, hi: 255 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1543..1547 AInfo { iv: Interval { lo: 0, hi: 255 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: Some(E(mode@tests/compiler/regressions/dead-code-elimination.jai:1367)) }
-tests/compiler/regressions/dead-code-elimination.jai:1580..1581 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) }
-tests/compiler/regressions/dead-code-elimination.jai:1613..1614 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) }
-tests/compiler/regressions/dead-code-elimination.jai:1646..1647 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) }
-tests/compiler/regressions/dead-code-elimination.jai:1660..1665 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1678..1682 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1744..1756 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1744..1769 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1760..1769 AInfo { iv: Interval { lo: 6, hi: 6 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1784..1786 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: Some(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1654)) }
-tests/compiler/regressions/dead-code-elimination.jai:1790..1833 AInfo { iv: Interval { lo: 0, hi: 255 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1790..1842 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1837..1842 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1907..1908 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(w@tests/compiler/regressions/dead-code-elimination.jai:1393)) }
-tests/compiler/regressions/dead-code-elimination.jai:1923..1925 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: Some(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1654)) }
-tests/compiler/regressions/dead-code-elimination.jai:1948..1989 AInfo { iv: Interval { lo: 0, hi: 255 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1948..2006 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:1993..2006 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:2078..2105 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:2100..2104 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:2135..2144 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:2135..2150 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:2141..2143 AInfo { iv: Interval { lo: 21, hi: 21 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:2148..2150 AInfo { iv: Interval { lo: 42, hi: 42 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:2157..2170 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/dead-code-elimination.jai:952..957 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1358..1390 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1425..1426 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(w@tests/compiler/regressions/dead-code-elimination.jai:1353)) }
+tests/compiler/regressions/dead-code-elimination.jai:1433..1452 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1455..1465 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1471..1500 AInfo { iv: Interval { lo: 0, hi: 255 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1503..1507 AInfo { iv: Interval { lo: 0, hi: 255 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: Some(E(mode@tests/compiler/regressions/dead-code-elimination.jai:1327)) }
+tests/compiler/regressions/dead-code-elimination.jai:1540..1541 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(w@tests/compiler/regressions/dead-code-elimination.jai:1353)) }
+tests/compiler/regressions/dead-code-elimination.jai:1573..1574 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(w@tests/compiler/regressions/dead-code-elimination.jai:1353)) }
+tests/compiler/regressions/dead-code-elimination.jai:1606..1607 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(w@tests/compiler/regressions/dead-code-elimination.jai:1353)) }
+tests/compiler/regressions/dead-code-elimination.jai:1620..1625 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1638..1642 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1704..1716 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1704..1729 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1720..1729 AInfo { iv: Interval { lo: 6, hi: 6 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1744..1746 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: Some(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1614)) }
+tests/compiler/regressions/dead-code-elimination.jai:1750..1793 AInfo { iv: Interval { lo: 0, hi: 255 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1750..1802 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1797..1802 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1867..1868 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(w@tests/compiler/regressions/dead-code-elimination.jai:1353)) }
+tests/compiler/regressions/dead-code-elimination.jai:1883..1885 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: Some(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1614)) }
+tests/compiler/regressions/dead-code-elimination.jai:1908..1949 AInfo { iv: Interval { lo: 0, hi: 255 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1908..1966 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:1953..1966 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:2038..2065 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:2060..2064 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 255 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:2095..2104 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:2095..2110 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:2101..2103 AInfo { iv: Interval { lo: 21, hi: 21 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:2108..2110 AInfo { iv: Interval { lo: 42, hi: 42 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:2117..2130 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
+tests/compiler/regressions/dead-code-elimination.jai:912..917 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
 ## expanded_macros (0)
 ## macro_returners (0)
 ## selected_polymorphs (0)
 ## assigned (1)
-E(ok@tests/compiler/regressions/dead-code-elimination.jai:1654) tests/compiler/regressions/dead-code-elimination.jai:1784..1842
+E(ok@tests/compiler/regressions/dead-code-elimination.jai:1614) tests/compiler/regressions/dead-code-elimination.jai:1744..1802
 ## type_names (8)
-tests/compiler/regressions/dead-code-elimination.jai:1209..1222 E(Build_Options@stdlib/Compiler/contract-records.jai)
-tests/compiler/regressions/dead-code-elimination.jai:1359..1365 E(string@-)
-tests/compiler/regressions/dead-code-elimination.jai:1373..1377 E(Mode@tests/compiler/regressions/dead-code-elimination.jai:1193)
-tests/compiler/regressions/dead-code-elimination.jai:1382..1386 E(bool@-)
-tests/compiler/regressions/dead-code-elimination.jai:1796..1812 E(Message_Complete@stdlib/Compiler/contract-records.jai)
-tests/compiler/regressions/dead-code-elimination.jai:714..715 E(T@tests/compiler/regressions/dead-code-elimination.jai:708)
-tests/compiler/regressions/dead-code-elimination.jai:729..732 E(int@-)
-tests/compiler/regressions/dead-code-elimination.jai:839..842 E(int@-)
+tests/compiler/regressions/dead-code-elimination.jai:1169..1182 E(Build_Options@stdlib/Compiler/contract-records.jai)
+tests/compiler/regressions/dead-code-elimination.jai:1319..1325 E(string@-)
+tests/compiler/regressions/dead-code-elimination.jai:1333..1337 E(Mode@tests/compiler/regressions/dead-code-elimination.jai:1153)
+tests/compiler/regressions/dead-code-elimination.jai:1342..1346 E(bool@-)
+tests/compiler/regressions/dead-code-elimination.jai:1756..1772 E(Message_Complete@stdlib/Compiler/contract-records.jai)
+tests/compiler/regressions/dead-code-elimination.jai:674..675 E(T@tests/compiler/regressions/dead-code-elimination.jai:668)
+tests/compiler/regressions/dead-code-elimination.jai:689..692 E(int@-)
+tests/compiler/regressions/dead-code-elimination.jai:799..802 E(int@-)
 ## param_names (0)
 ## failed_runs (0)
 ## insert_sources (0)
@@ -297,7 +297,7 @@ T
 ## interpolations (0)
 ## note_readers (0)
 ## lifetime_bodies (3)
-P(compiles@tests/compiler/regressions/dead-code-elimination.jai:1350) blocks=6 places=15 aliases=0 ranges=0 comparisons=2 casts=0 globals=3 owners=0 context=0
-P(main@tests/compiler/regressions/dead-code-elimination.jai:2119) blocks=4 places=10 aliases=0 ranges=3 comparisons=1 casts=0 globals=1 owners=1 context=0
+P(compiles@tests/compiler/regressions/dead-code-elimination.jai:1310) blocks=6 places=15 aliases=0 ranges=0 comparisons=2 casts=0 globals=3 owners=0 context=0
+P(main@tests/compiler/regressions/dead-code-elimination.jai:2079) blocks=4 places=10 aliases=0 ranges=3 comparisons=1 casts=0 globals=1 owners=1 context=0
 P(twice@tests/compiler/regressions/modules/Dce_Unreferenced/module.jai:242) blocks=1 places=1 aliases=0 ranges=0 comparisons=0 casts=0 globals=0 owners=0 context=0
 ## addr_taken (0)

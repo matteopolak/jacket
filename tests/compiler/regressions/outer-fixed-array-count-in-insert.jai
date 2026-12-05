@@ -1,6 +1,5 @@
 // A block nested in a procedure, such as the `#insert -> string` below, can ask for the `.count`
 // of an enclosing procedure's fixed array: the count is part of the type, so no value is read.
-// rules: proc.16
 #import "Basic";
 #import "String";
 

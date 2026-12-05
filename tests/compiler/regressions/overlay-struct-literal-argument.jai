@@ -1,6 +1,5 @@
 // Overlay members take no positional value, so a `.{...}` argument fills the members that own
 // storage and the positions after an overlay do not shift.
-// rules: struct.25
 #import "Basic";
 #import "Math";
 

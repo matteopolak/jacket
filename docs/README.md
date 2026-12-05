@@ -17,15 +17,11 @@ Generated from the code by `tools/generators/generate_reference_docs.py`: [tools
 
 ## Language
 
-The [language reference](language/reference/index.md) states each rule with the public source it comes from. One page per topic in [language/](language/), describing what jaic does: [modules](language/modules-and-imports.md), [module parameters](language/module-parameters.md), [scoping](language/scoping.md), [`using`](language/using.md), [declarations](language/declarations-and-constants.md), [procedures](language/procedures.md), [polymorphism](language/polymorphism.md), [macros](language/macros-and-custom-iteration.md), [inline holes](language/interpolates.md), [numbers](language/numbers.md), [strings](language/strings-and-literals.md), [pointers and arrays](language/pointers-and-arrays.md), [casts](language/casts-and-conversions.md), [operators](language/operators.md), [operator overloading](language/operator-overloading.md), [enums](language/enums.md), [structs](language/structs.md), [unions](language/unions.md), [control flow](language/control-flow.md), [directives and notes](language/directives-and-notes.md), [intrinsics](language/intrinsics.md), [SIMD and `#asm`](language/simd-asm.md), [`long double`](language/long-double.md), [context](language/context.md), [dead-code elimination](language/dead-code-elimination.md), and [unsupported constructs](language/rejected-constructs.md) (what jaic rejects).
+The [language reference](language/index.md) describes the language one topic per page, and cites the public source of each rule. jaic's own additions are in [extensions](extensions/README.md).
 
 ## Metaprogramming
 
-- [Compile-time execution, `#code` and `#insert`](metaprogramming/compile-time-execution.md)
-- [Compiler module and checked AST types](metaprogramming/compiler-module.md)
-- [Workspaces and plugins](metaprogramming/workspaces.md)
-- [Build options](metaprogramming/build-options.md), [build profiles in a metaprogram](extensions/build-profile.md)
-- [Reflection and type info](metaprogramming/reflection-and-type-info.md)
+The [language reference](language/index.md) covers compile-time execution, the compiler interface, workspaces and type info. See also [build profiles in a metaprogram](extensions/build-profile.md).
 
 ## Compiler
 

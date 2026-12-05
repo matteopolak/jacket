@@ -1,6 +1,5 @@
 // `#file`, `#filepath` and locations use `/` on every platform, so a metaprogram can splice them into a
 // string literal (`#load "<dir>/module.jai"`) without escaping Windows backslashes.
-// rules: proc.7
 #import "Basic";
 
 main :: () {

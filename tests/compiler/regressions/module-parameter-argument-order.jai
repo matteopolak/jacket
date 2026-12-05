@@ -1,4 +1,3 @@
-// rules: modparam.3
 // Module-parameter argument lists preserve written order in Jai. Equal values
 // supplied in a different order create distinct instances.
 #import "Basic";

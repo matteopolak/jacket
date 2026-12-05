@@ -1,6 +1,5 @@
-// Checks the claims of docs/language/arithmetic-overflow-checks.md not already pinned by
+// Checks behaviour described in docs/language/operators.md.
 // arithmetic-overflow-check.jai: what the check leaves alone, and the compound operators.
-// rules: overflow.1 overflow.7 overflow.8
 #import "Basic";
 #import "Compiler";
 

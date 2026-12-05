@@ -3,7 +3,6 @@
 // and continues with the low bits. `trunc` and `no_check` skip the check, and so does a cast to a
 // type that holds every value. .OFF, which takes the check out of the written program only, is in
 // cast-bounds-check-off.jai. Programs that must fail are in tests/corpus/negative/cast-check-*.jai.
-// rules: cast.2 cast.32 cast.33 cast.34
 #import "Basic";
 #import "Compiler";
 

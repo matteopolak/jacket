@@ -1,4 +1,3 @@
-// rules: compiler.23 compiler.24
 // remap_import redirects an import; provide_import answers a FAILED_IMPORT message with a
 // module name, a file, a directory or the module's text, and the workspace then compiles.
 #import "Basic";

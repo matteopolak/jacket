@@ -1,5 +1,4 @@
 // `push_context,defer_pop ctx;` holds the context for the rest of the block.
-// rules: ctx.7 flow.21
 #import "Basic";
 
 main :: () {
@@ -19,7 +18,6 @@ main :: () {
     print("ok\n");
 }
 
-// rules: ctx.14
 // Without a context, both forms push a copy of the current one: the block's changes stay inside it.
 bare_forms :: () {
     before := context.thread_index;

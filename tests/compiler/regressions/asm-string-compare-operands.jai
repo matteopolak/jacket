@@ -1,6 +1,5 @@
 // SSE4.2 string compares with memory operands, and the index, mask and flag results of the
 // common search modes, each checked against a value worked out from the instruction's definition.
-// rules: asm.30
 #import "Basic";
 
 failures := 0;

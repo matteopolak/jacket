@@ -1,4 +1,3 @@
-// rules: poly.15 poly.16
 // A parameter typed with a bare polymorphic struct accepts any instance, and a struct that has
 // an instance as an `#as` member keeps its own type in the body.
 #import "Basic";

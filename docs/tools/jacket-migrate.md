@@ -97,7 +97,7 @@ If the code is in a git repository but `git` isn't installed, the command fails 
 
 ## Changing it
 
-Migrations are written from what changed, not from another compiler's sources. Never name a language version in a migration's name or text.
+Migrations are written from what changed in jaic. Never name a language version in a migration's name or text.
 
 The planner is `jailint::migrate::plan`. It uses `jailint::driver` to compile roots and collect compile errors, with an in-memory overlay (`driver::Options::overlay`) for the edited text. `similar` prints the diffs.
 

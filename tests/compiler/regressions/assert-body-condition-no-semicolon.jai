@@ -1,5 +1,4 @@
 // A `#assert` whose condition holds a braced body needs no `;` after it or its message.
-// rules: note.13
 #import "Basic";
 
 round_down :: (n: s64, $base: s64) -> s64 {

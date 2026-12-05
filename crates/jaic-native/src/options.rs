@@ -69,7 +69,7 @@ pub struct Options {
 }
 
 /// Code generation choices from `Build_Options` and its `llvm_options`
-/// (`docs/metaprogramming/build-options.md`). Every `None` keeps jaic's default.
+/// (`docs/language/build-system.md`). Every `None` keeps jaic's default.
 #[derive(Clone, Debug, Default)]
 pub struct Codegen {
     /// `machine_code_optimization_setting`: the target machine's level, apart from the IR's.

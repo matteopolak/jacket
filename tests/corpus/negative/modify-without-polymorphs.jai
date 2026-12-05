@@ -1,4 +1,3 @@
-// rules: poly.19
 // A `#modify` block on a procedure with no `$` parameters never ran and was not even checked
 // (`print` is not imported); it is now an error at the block.
 main :: () {

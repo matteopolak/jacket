@@ -23,7 +23,6 @@ main :: () {
     (dir, source)
 }
 
-// rules: plugin.10
 #[test]
 fn the_program_runs_with_what_the_plugins_added_and_reports_its_status() {
     let (_dir, source) = program("cli-plugin-interp");

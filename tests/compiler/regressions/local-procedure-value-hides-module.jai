@@ -1,6 +1,5 @@
 // A procedure declared inside a procedure hides the module-level procedures of its name, also
 // when it is used as a value.
-// rules: scope.20
 #import "Basic";
 #import "Math";
 

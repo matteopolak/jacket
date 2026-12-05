@@ -1,6 +1,5 @@
 // An array literal of names, where the element type is `Code`, holds the code of each name:
 // as a declaration's value, an argument, or a polymorphic struct argument that binds the length.
-// rules: macro.17
 #import "Basic";
 #import "Compiler";
 

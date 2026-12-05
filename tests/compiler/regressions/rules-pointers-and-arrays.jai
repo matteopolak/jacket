@@ -1,5 +1,4 @@
-// rules: ptr.1 ptr.4 ptr.5 ptr.6 ptr.7 ptr.8 ptr.9 ptr.10 ptr.11 ptr.12 ptr.14 ptr.16 ptr.17
-// Self-checking program for the claims in docs/language/pointers-and-arrays.md.
+// Self-checking program for the claims in docs/language/arrays.md.
 #import "Basic";
 
 first_of :: (p: *int) -> int {

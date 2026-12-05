@@ -334,7 +334,6 @@ fn struct_literal_versus_block() {
     );
 }
 
-// rules: struct.17
 #[test]
 fn struct_literal_without_dot() {
     let is_literal = |e: &Expr| {
@@ -416,7 +415,6 @@ fn struct_body_forms() {
     assert!(matches!(&lit.body[8].kind, StmtKind::Decl(d) if d.align().is_some()));
 }
 
-// rules: enum.17
 #[test]
 fn enum_forms() {
     let ExprKind::Enum(lit) =

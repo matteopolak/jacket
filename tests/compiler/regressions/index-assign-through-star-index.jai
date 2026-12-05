@@ -1,4 +1,3 @@
-// rules: opov.8
 // `s[i] = v` on a type with only `operator *[]` assigns through the returned pointer, even
 // when an `operator []=` for another type is in scope.
 #import "Basic";

@@ -149,7 +149,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `build_pgo.py` | Build jaic, jailsp and jailint with profile-guided optimisation, and optionally BOLT. | CI |
 | `build_slot.py` | A machine-wide build slot: at most N heavy cargo jobs run at once, across every checkout and session. | tools |
-| `check_rule_coverage.py` | Rule-to-test traceability for the language docs. | CI |
 | `check_rust_format.py` | Check Cargo-managed authored Rust sources and present standalone packages. | tools |
 | `dev.py` | Developer commands behind the Justfile: build, format, lint and test the repository. | CI, just, hook, tools |
 | `doc_diff.py` | Compare built documentation sites byte for byte, grouping differences by page kind. | - |
@@ -358,7 +357,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `stats.py` | Print how the claims fall into the sections of the map, to tune `sections.toml`. | - |
-| `write_spec.py` | Write the language reference (docs/language/reference) from the extracted, cited claims. | - |
+| `write_spec.py` | Write the language reference (docs/language) from the extracted, cited claims. | - |
 
 ## `stdlib/`
 

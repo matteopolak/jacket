@@ -1,4 +1,3 @@
-// rules: macro.1 macro.2 macro.3 macro.4 macro.8 macro.9
 // `#expand` macros: inline expansion, backtick access to the caller, Code arguments, and
 // `for` over user types through for_expansion.
 #import "Basic";

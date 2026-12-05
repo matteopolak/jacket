@@ -1,4 +1,3 @@
-// rules: compiler.17
 // An API call jaic cannot carry out reports a fatal error once it is actually made.
 #import "Compiler";
 

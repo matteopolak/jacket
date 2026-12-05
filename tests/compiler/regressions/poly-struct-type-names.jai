@@ -1,6 +1,5 @@
 // The reviewed contract preserves reflected canonical names and parameter
 // identity, without promising a verbose parameterized pretty-name spelling.
-// rules: struct.14
 #import "Basic";
 #import "String";
 

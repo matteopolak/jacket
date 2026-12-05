@@ -1,5 +1,4 @@
-// Checks the claims of docs/language/declarations-and-constants.md, one group per rule.
-// rules: decl.23 decl.1 decl.3 decl.4 decl.5 decl.6 decl.7 decl.8 decl.9 decl.11 decl.13 decl.15 decl.16 decl.17 decl.18 decl.20
+// Checks behaviour described in docs/language/declarations.md.
 #import "Basic";
 
 // decl.1: file-level names may be used before their declaration.

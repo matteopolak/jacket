@@ -1,4 +1,3 @@
-// rules: poly.18 poly.20
 // `#modify` on the procedures that have polymorph variables: a `$R` only in the return type
 // that the block binds, a baked `$n`, and `$$` parameters (the block runs for calls that bake).
 #import "Basic";

@@ -1,5 +1,4 @@
 // A by-value `it` over an array of aggregates is the element itself: `*it` points into the array.
-// rules: flow.28
 #import "Basic";
 
 Entry :: struct {

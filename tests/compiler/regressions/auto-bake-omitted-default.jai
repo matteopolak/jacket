@@ -1,6 +1,5 @@
 // A `$$` parameter whose argument is omitted takes its constant default baked, so the body
 // can test it with `#if` (smari/jai-xml's `lexer_skip_whitespace`).
-// rules: poly.17
 #import "Basic";
 
 Parser :: struct {

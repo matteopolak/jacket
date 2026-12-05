@@ -1,6 +1,5 @@
 // A float literal takes the float type it is declared with or cast to, rounding to it; a literal
 // outside the float32 range stays float64 when nothing asks for float32. Explicit casts permit rounding.
-// rules: num.3 num.18
 #import "Basic";
 
 PI_LONG :: 3.14159265358979;

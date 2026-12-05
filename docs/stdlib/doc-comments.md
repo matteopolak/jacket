@@ -69,7 +69,7 @@ Mark what callers should stop using with the note `@deprecated` and keep it work
 NewArray :: (count: s64, $T: Type, $initialize := true, $initialized := true @deprecated ) -> [] T { ... }
 ```
 
-A deprecated parameter goes last so positional calls never fill it, and the body honours both (`initialize && initialized`). `jacket migrate` rewrites a renamed argument from the warning. See [directives and notes](../language/directives-and-notes.md).
+A deprecated parameter goes last so positional calls never fill it, and the body honours both (`initialize && initialized`). `jacket migrate` rewrites a renamed argument from the warning. See [directives and notes](../language/directives.md).
 
 ## Sources line
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the language reference (docs/language/reference) from the extracted, cited claims.
+"""Write the language reference (docs/language) from the extracted, cited claims.
 
     PYTHONPATH=tools python3 tools/spec/write_spec.py [--claims DIR] [--sources DIR] [--only ID,ID] [--force] [--dry-run]
 
@@ -45,7 +45,7 @@ HERE = Path(__file__).parent
 STATE_PATH = HERE / "state.json"
 PROMPT_PATH = HERE / "prompt.md"
 MERGE_PROMPT_PATH = HERE / "merge_prompt.md"
-OUT = ROOT / "docs/language/reference"
+OUT = ROOT / "docs/language"
 MAX_CLAIMS = 200
 
 
@@ -338,7 +338,7 @@ def main() -> int:
     if call is not None:
         save_state(args.state, state)
     if call is not None:
-        media.catalogue_cited(claims, args.sources, catalogue_dir, ROOT / "docs/language/reference")
+        media.catalogue_cited(claims, args.sources, catalogue_dir, ROOT / "docs/language")
         print(f"model usage: {json.dumps(call.usage)}", file=sys.stderr)
     print(json.dumps(totals(state), indent=1, sort_keys=True))
     return 1 if totals(state)["failed"] else 0

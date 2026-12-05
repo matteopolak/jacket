@@ -1,6 +1,5 @@
 // A `(.*)` that follows a parenthesized condition is a prefix dereference starting the branch,
 // not an argument list calling the condition.
-// rules: ptr.22
 #import "Basic";
 
 main :: () {

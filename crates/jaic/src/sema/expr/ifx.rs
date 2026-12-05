@@ -86,7 +86,7 @@ impl Compiler {
     /// An `ifx` whose arms are both untyped integer constants is an `s64`: it does not become a
     /// narrower signed integer by fitting, so `x: s32 = ifx c then -1 else 1` needs a cast.
     /// An operand of a binary operator is compared as it is, and unsigned and float targets
-    /// keep taking the constants (see `docs/language/casts-and-conversions.md`).
+    /// keep taking the constants (see `docs/language/casts.md`).
     fn reject_narrowed_constant_ifx(
         &mut self,
         (then_op, else_op): (&Operand, &Operand),

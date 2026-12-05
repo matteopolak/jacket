@@ -1,6 +1,5 @@
 // A struct's type info lists every procedure constant, used or not, with the CONSTANT flag and an
 // offset_in_bytes of -1 (a constant takes no space in an instance).
-// rules: decl.23
 #import "Basic";
 
 Hooks :: struct {

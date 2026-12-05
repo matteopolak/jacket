@@ -1,6 +1,5 @@
-// Checks the rules of docs/language/simd-asm.md. Arithmetic lowers to portable IR;
+// Checks behaviour described in docs/language/intrinsics.md.
 // real CPUID/XGETBV operations require an actual x86-64 host/target.
-// rules: asm.1 asm.2 asm.3 asm.4 asm.5 asm.6 asm.7 asm.8 asm.9 asm.10 asm.11 asm.12 asm.13 asm.15 asm.16 asm.17 asm.18 asm.19 asm.20 asm.21 asm.24 asm.25
 #import "Basic";
 
 main :: () {

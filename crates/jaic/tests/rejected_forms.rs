@@ -1,8 +1,7 @@
 //! Three rejected forms, each with a code of its own:
 //! an `ifx` of integer constants narrowed without a cast, an overloaded procedure used as a value
 //! that two overloads fit, and a declaration named like a builtin type. They are errors in
-//! imported modules as well (`docs/language/casts-and-conversions.md`, `procedures.md` and
-//! `declarations-and-constants.md`).
+//! imported modules as well.
 
 use jaic::diagnostics::{Code, Diagnostic};
 use test_support::compiler::compile_with_modules as compile;
@@ -23,7 +22,6 @@ fn rejected(code: Code, main: &str, in_module: &str) -> Diagnostic {
     *d
 }
 
-// rules: cast.36
 #[test]
 fn an_ifx_of_constants_does_not_narrow_to_a_signed_type_without_a_cast() {
     let d = rejected(
@@ -57,7 +55,6 @@ fn an_ifx_of_constants_still_fits_with_a_cast_or_a_wide_enough_type() {
     }
 }
 
-// rules: proc.14
 #[test]
 fn an_overloaded_procedure_used_as_a_value_is_ambiguous() {
     let d = rejected(
@@ -99,7 +96,6 @@ fn an_overload_chosen_by_the_target_type_is_not_ambiguous() {
     .unwrap_or_else(|d| panic!("{d:?}"));
 }
 
-// rules: decl.25
 #[test]
 fn a_declaration_named_like_a_builtin_type_is_an_error() {
     let d = rejected(
@@ -142,7 +138,6 @@ fn every_builtin_type_name_is_rejected_and_other_names_are_not() {
     .unwrap_or_else(|d| panic!("{d:?}"));
 }
 
-// rules: decl.25
 #[test]
 fn a_declaration_of_a_wide_scalar_name_shadows_the_builtin() {
     for name in ["s128", "u128", "float16", "float128"] {

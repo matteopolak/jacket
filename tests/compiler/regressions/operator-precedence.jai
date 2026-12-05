@@ -2,7 +2,6 @@
 // operators share one level that binds tighter than `*`, and `%` binds looser than `*`
 // and `/` but tighter than `+` and `-`. Checks marked `C:` give that value with C's
 // grouping. The first block repeats results from open-jai's `utils/stress.jai`.
-// rules: ops.1 ops.3 ops.4 ops.6 ops.7 ops.8 ops.10 ops.12 ops.15
 // jailint: allow-file(bitwise_precedence) -- this test pins down how Jai groups operators.
 #import "Basic";
 

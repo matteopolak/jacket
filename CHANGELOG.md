@@ -23,12 +23,14 @@ Editors mark every place an error points to, docs code is coloured by what each 
 #### jailint
 
 - `union_read` accepts unions in memory a `#c_call` procedure receives by pointer, like a signal handler's `siginfo_t`.
+- The `compatibility` category and its ten rules are removed.
 
 #### Docs
 
 Language reference.
 
-- The language reference in `docs/language/reference` lists the public source of every rule, as a video time or a post.
+- The language reference in `docs/language` lists the public source of every rule, as a video time or a post.
+- It replaces the earlier hand-written language and metaprogramming pages.
 
 #### jacket test
 

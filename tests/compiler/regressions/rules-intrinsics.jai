@@ -1,4 +1,3 @@
-// rules: intrin.1 intrin.3 intrin.4 intrin.5 intrin.6
 // `#intrinsic` procedures: declared without a body, lowered by name to a compiler operation.
 #import "Basic";
 

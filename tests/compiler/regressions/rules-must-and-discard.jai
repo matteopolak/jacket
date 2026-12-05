@@ -1,4 +1,3 @@
-// rules: must.3 must.4 must.5 must.9 must.10 must.12
 // `#must` results and `#discard` parameters (see also must-return-values.jai,
 // discard-parameters.jai and tests/corpus/negative/must-*.jai, discard-*.jai).
 #import "Basic"()(ENABLE_ASSERT = false);

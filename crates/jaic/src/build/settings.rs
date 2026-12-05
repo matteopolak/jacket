@@ -62,7 +62,7 @@ pub struct BuildSettings {
     /// `minimum_os_version` as `major.minor`, for macOS targets; empty: jaic's default.
     pub minimum_os_version: String,
     /// `enable_frame_pointers`, `disable_redzone` and the `llvm_options` switches, each
-    /// `None` until a metaprogram changes it (`docs/metaprogramming/build-options.md`).
+    /// `None` until a metaprogram changes it (`docs/language/build-system.md`).
     pub frame_pointers: Option<bool>,
     pub disable_redzone: bool,
     pub machine_code_optimization: MachineCodeOptimization,

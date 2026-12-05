@@ -19,7 +19,7 @@ Lookahead decisions:
 - `.{` is one token, so `T.{..}` is always a literal. A bare `{1, .A}` in expression position is a literal (`brace_is_struct_literal`) unless it has a `;`, starts with a statement keyword or declaration, or follows `=>`.
 - `if x == {` is a switch: `peek_binary_op` refuses `==` before `{`.
 - `a=, b := f()` is one `Decl` with `existing` set per name.
-- `cast(T)` / `xx` reach is `parse_cast_value` ([casts](../language/casts-and-conversions.md#reach-of-a-prefix-cast)).
+- `cast(T)` / `xx` reach is `parse_cast_value` ([casts](../language/casts.md)).
 
 ## Deferred bodies
 

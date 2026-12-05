@@ -1,7 +1,6 @@
 // A TYPECHECKED message reports the body of every ordinary procedure, also one nothing calls,
 // and marks file-level declarations IS_GLOBAL (SCOPE_FILE below #scope_file) so a metaprogram can
 // tell them from locals.
-// rules: records.6 records.32
 #import "Basic";
 #import "Compiler";
 

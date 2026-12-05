@@ -1,4 +1,3 @@
-// rules: ctexec.7
 // A trap inside #run (here an out-of-range array index) is reported as a compile-time
 // execution error.
 values: [3] int;

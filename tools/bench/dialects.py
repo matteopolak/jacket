@@ -3,7 +3,7 @@
 Two dialects, chosen by probing the binary's `-help` (`detect_dialect`), never by its file name:
 
 - `jaic`: a binary with jaic's own mode and reporting flags (`-check`, `-interp`, `-timings`, `-profile`).
-- `plain`: any other binary. It gets only the portable command line every Jai compiler takes (the file,
+- `plain`: any other binary. It gets only the portable command line (the file,
   `-o`, `-exe`, `-output_path`, `-import_dir`, `-no_color`). Check and interpreter modes compile the
   program from a wrapper file whose build options turn output off (plus `#run main();` for the
   interpreter), so they measure the front end and compile-time execution of the real program. It is

@@ -1,7 +1,6 @@
 // An aggregate parameter is the caller's value, read in place: a pointer to one of its members
 // points into the caller's variable. Only `*p` of the whole parameter gives the procedure its
 // own copy (aggregate-parameter-copy.jai).
-// rules: proc.19
 #import "Basic";
 
 Tagged :: struct {

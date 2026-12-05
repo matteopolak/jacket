@@ -118,7 +118,6 @@ const CATEGORIES: Record<string, [string, string]> = {
   perf: ["warn", "code that could be faster"],
   pedantic: ["allow", "stricter checks with more false positives"],
   restriction: ["allow", "checks that forbid things a project may choose to avoid"],
-  compatibility: ["allow", "code that other Jai compilers read differently or reject"],
 };
 
 const rulesDir = join(repository, "crates/jailint/src/rules");

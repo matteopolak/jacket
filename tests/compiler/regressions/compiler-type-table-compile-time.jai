@@ -1,4 +1,3 @@
-// rules: compiler.29
 // At compile time `get_type_table()` lists every type declared so far, used or not, with
 // descriptors that can be walked; in the running program it keeps listing what the program reaches.
 #import "Basic";

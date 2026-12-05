@@ -1,6 +1,5 @@
 // `x := call();` of a procedure that returns nothing makes the call and declares `x` as a `void`
 // variable, which takes no space.
-// rules: decl.26
 #import "Basic";
 
 calls := 0;

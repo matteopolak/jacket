@@ -1,7 +1,6 @@
 // Which unreferenced code is type-checked under `Build_Options.dead_code_elimination`. The modes
 // that reject a program are negative corpus cases (tests/corpus/negative/rule-dce-*.jai): a
 // workspace that fails makes the whole compile fail.
-// rules: dce.4 dce.5 dce.6 dce.7 dce.9
 #import "Basic";
 #import "Compiler";
 // Its bodies that nothing calls have type errors and a failing #run, one of them in a file the

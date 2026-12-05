@@ -1,5 +1,4 @@
-// Checks the rules of docs/language/strings-and-literals.md.
-// rules: str.1 str.2 str.3 str.4 str.6 str.7 str.8 str.9 str.10 str.11 str.12 str.13 str.14 str.15 str.17 str.18
+// Checks behaviour described in docs/language/strings.md.
 #import "Basic";
 
 bytes_are :: (s: string, expected: [] u8) -> bool {

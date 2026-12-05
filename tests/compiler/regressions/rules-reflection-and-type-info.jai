@@ -1,5 +1,4 @@
-// rules: reflect.1 reflect.2 reflect.3 reflect.4 reflect.5 reflect.6 reflect.7 reflect.8 reflect.10 reflect.11
-// Claims of docs/metaprogramming/reflection-and-type-info.md, one group per rule.
+// Claims of docs/language/type-info.md, one group per rule.
 #import "Basic";
 #import "Compiler";
 

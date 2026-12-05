@@ -1,5 +1,4 @@
-// Checks the rules of docs/language/unions.md.
-// rules: union.1 union.2 union.3 union.4 union.5 union.6 union.7 union.8 union.9 union.10 union.11 union.12
+// Checks behaviour described in docs/language/unions.md.
 #import "Basic";
 
 Bits :: union {

@@ -1,84 +1,69 @@
-# Procedures, calls and lambdas
+# Procedures
 
-This page covers procedure declarations, calls, overloads, default and named arguments, multiple returns, variadics, lambdas and header directives (`#caller_location`, `#deprecated`, `#no_debug`).
+Procedure declarations, types, calls, inlining and notes.
+
+## Terminology
+
+Jai code typically says procedure rather than function, except for a pure function. In the pure sense, a function has no side effects and matches the mathematical notion of one. [@unofficial-abner-coimbre-2019-01-11-1-jai-wednesday-language-basics, 0:03:56] [@jblow-2015-10-15-demo-self-browsing-code-compiler-message, 0:54:16]
+
+## Procedure values
+
+A procedure is a value, more precisely an r-value. Every procedure is a lambda, and an ordinary function declaration associates a name with a lambda. A procedure may be given as an argument to a function, or stored in a variable. Where a procedure is expected, any expression that yields a procedure of the matching type is accepted. [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 0:17:37] [@jblow-2017-07-28-checking-print-calls, 2:10:01] [@valigo-2026-05-19-world-not-ready-jai, 0:05:52] [@jblow-2017-01-22-demo-renamers-static-if, 0:51:16] [@jblow-stream-2023-05-13-highlight-compiler-q-plus-chai-ice, 1:52:18]
+
+## Declaration
+
+A procedure declaration writes `::` after the name, which makes the name a constant that cannot be reassigned. The example declares `glInit` with an empty parameter list. [@cakez-2023-11-27-i-tried-jai-can-it-replace, 0:09:12]
 
 ```jai
-named :: (a: int, b := 7, c := "z") -> int { return a*100 + b; }
-pair  :: () -> int, string { return 4, "four"; }
-sum   :: (args: ..int) -> int { t := 0; for args t += it; return t; }
-
-named(1, c = "q")        // 107
-named(b = 1, a = 2)      // 201
-i, s := pair();          // 4 four
-sum(1, 2, 3)             // 6
-
-h :: f;  h :: g;         // aliases join one overload set
+glInit :: () -> ...
 ```
 
-The calls give the commented results. They show defaults and named arguments {#proc.1}, multiple returns {#proc.2} and a variadic `..int` {#proc.3}.
-
-## Overloads
-
-- Overloads are procedures sharing a name. The call picks by argument types {#proc.4}.
-- A constant alias to a procedure joins the overload set {#proc.5}. Modules use this to re-export one name for several implementations.
-- Two non-polymorphic procedures in a scope with identical parameter types are an error even if never called. Aliases of the same procedure count as one.
-
-How a candidate is chosen:
-
-- A candidate is ranked by the conversion cost of its arguments, then by how well its parameters fit untyped literals (see [casts](casts-and-conversions.md)).
-- For struct parameters, a named member the type lacks, too many positional values, or too few for members without initializers rule a candidate out.
-- A tie is `Procedure call matches N possible overloads.`. `.{}`, `null`, `.[..]` and two equally polymorphic headers have no better reading.
-- An untyped number fits every numeric parameter alike, so the first declared wins.
-- Among equal candidates, fixed arity beats variadic, and an inner scope beats an outer one.
-- A procedure that the calling module declares itself beats an imported one that fits equally well. The exception is a `using` at or around the call that brings the import in, because that `using` is nearer.
-- Two imported modules that each declare a procedure fitting a call equally well make the call ambiguous, in whatever order they are imported. A procedure both reach through a re-export or an alias is one candidate.
-- In the program's own files the pair is accepted: the program's own procedure is the one a call that fits both uses.
-- An overloaded name used as a value, as in `v := over;`, is ``error: ambiguous overloaded procedure used as a value``. When a type is wanted, it is ``N overloads fit procedure type ..`` (`ambiguous-procedure-value`, in modules too) {#proc.14}. A target type that only one overload fits picks it.
+Each procedure consists of a header and a body, and either part may depend on other declarations, including the other part. A parameter that is not polymorphic must be given a type in a procedure declaration. Declaring a procedure within an enum is not permitted. [@jblow-stream-2019-01-29-happy-fun-compiler-bug-time, 0:23:24] [@jblow-stream-2019-09-04-compiler-cleanup-patrol, 0:38:25] [@jblow-stream-2023-02-20-golden-monkeyfest-22, 3:14:08]
 
 ## Parameters
 
-- `#caller_location` as a default is evaluated at the call site and gives a `Source_Code_Location` {#proc.6}.
-- `#location()`, `#file` and `#line` give the directive's own position {#proc.7}. `#file` and `#filepath` use `/` on Windows too.
-- A `Code` parameter on a plain procedure takes any expression as code, like a macro. `convert(1 + 2 * 3)` receives the code of `1 + 2 * 3` {#proc.8}.
-- An argument that already is `Code` passes its value {#proc.9}. A baked `$args: ..Code` quotes each argument.
-- A scalar parameter is a mutable local.
-- An aggregate parameter (struct, string, fixed array, view) is read-only.
-  - `p.x = 1`, `s = "zz"` and `a[0] = 5` on a fixed array are errors: `Can't assign to an immutable argument.`
-  - Writing through a pointer inside it, taking its address, and writing an element of a view or string stay legal.
-  - Copy first to change it: `s := s;`.
-  - A member brought in by `using o: Outer` counts as part of `o`.
-  - A `#compile_time` procedure is exempt {#proc.12}.
-- An aggregate parameter is the caller's value, read in place. `cast(*T) p.bytes.data`, `*p.field` and `for *p.items` point into the caller's variable, and a write to it through another pointer shows in `p`. Taking `*p` of the whole parameter gives the procedure its own copy, made on entry {#proc.19}.
-- A bare builtin type name followed by a comma in a parameter list is a nameless parameter. In `(sep: string, string, reversed := false)` the second is an unnamed `string` {#proc.15}. Followed by `:` it is a parameter named like a builtin type, which is rejected (decl.25).
-- A procedure value keeps the names, defaults and variadic `..` of the procedure or procedure type it comes from. So `g := f; g(1, 2, 3)` packs `2, 3` as a direct call would. A variable declared `(a: int, rest: ..int)` makes a procedure taking `[] int` callable that way {#proc.17}.
-- A block nested in a procedure, such as `#insert -> string { ... }`, may take the `.count` of an enclosing procedure's fixed array via `result.words.count`, because the count is part of the type. Any other use of an enclosing local is an error {#proc.16}.
-- Constants of an enclosing local's struct type, including its struct parameters, are readable as `b.N` or, through `using b`, as `N` {#proc.18}.
+Arguments to a procedure may be known at compile time or supplied at runtime. In a procedure prototype, an argument may omit its identifier and consist of just a type. Every procedure is given a `context` parameter automatically. [@jblow-stream-2021-06-07-editing-text-files-2, 0:51:51] [@jblow-stream-2023-07-21-quality-craftsmanship, 1:42:06] [@context-free-2022-08-01-context-dynamic-scope-lisp-jai-odin, 0:10:13]
 
-## Headers
+## Caller location
 
-- `#deprecated "msg"` is parsed and exported to metaprograms {#proc.10}. Calls compile and run {#proc.11} with no warning.
-- `#no_debug` is a header flag.
-- A procedure type bound to a constant needs `#type`: `Callback :: #type (s32) -> s32;`. The bare `Callback :: (s32) -> s32;` is `bare-procedure-type` ([rejected constructs](rejected-constructs.md)). Parameter, field and return types, casts and `#type` aliases take the type as written.
-- A returned procedure type without parentheses can't be followed by a body. `f :: () -> (A, B) -> C { ... }` is a parse error. Write `-> ((A, B) -> C) { ... }`.
-- In an argument or field list, a comma normally ends a return type. When the tokens after the comma run up to a `{` before any `,`, `;` or closing bracket, they are another return type and the `{` starts a body. So `proc = (data: *u8) -> bool, Pad { ... }` parses {#proc.13}.
-
-## Lambdas
-
-`(x) => expr`, `(x) => { ... }` and `x => expr` are procedure literals {#lambda.1}. A lambda takes its types from the expected procedure type {#lambda.2}. It is polymorphic when bound with `::` {#lambda.3}.
+The `#caller_location` directive yields where the caller is located in the source. It can serve as the default value of a procedure parameter, and the example gives the parameter `loc` the caller location as its default. [@valigo-2026-05-19-world-not-ready-jai, 0:25:06] [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 2:55:06]
 
 ```jai
-add   :: (a, b) => a + b;                // add(1.5, 2.0) == 3.5
-add10 :: #bake_arguments add(a = 10);
-apply(5, x => x + 1)                     // 6
+loc := #caller_location
 ```
 
-- A lambda lowers to an ordinary literal, is checked against the expected type, and is instantiated per use. Its result types are inferred, including a callee's `$R` {#lambda.4}.
-- The commented results are what jaic computes {#lambda.5}. The block-bodied `twice` call runs its body three times {#lambda.6}.
-- Lambdas don't capture locals: ``error: cannot access local `n` of an enclosing procedure`` {#lambda.7}. Pass state through parameters, pointers or globals.
+## Body
 
-## Changing it
+A procedure may return before the end of its body. A value residing on another procedure's stack may not be used, and doing so is an error. [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 0:32:53] [@jblow-stream-2021-11-14-pre-dinner-compiler-fixing, 0:20:12]
 
-- New header directive: add it to the table in `parser/procedure.rs` and the flags in `ast.rs`, then read it in `sema/procs.rs`.
-- Overload ranking is `arg_cost` in `sema/calls/mod.rs`. Changing it affects every call, so run the full sweep.
-- Lambdas are in `sema/lambda.rs`. Inference bugs are usually on the callee side, in `infer_lambda_bindings`.
-- `#must` and `#discard` are in [directives and notes](directives-and-notes.md).
+## Calls
+
+A procedure may be referred to before its declaration within an imperative scope. A type given to a function as an argument is treated as a value belonging to that type. A basic operation is meant to resolve its procedure at compile time. The `procedure_of_call` directive reports the target of a call expression without performing the call. [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 4:13:41] [@kevin-finn-2021-07-26-investigating-reporting-some-surprising-jai, 0:46:18] [@jblow-stream-2019-01-29-libraries-discussion, 1:24:18] [@jblow-stream-2021-11-30-documentapalooza-day-2, 2:00:10]
+
+## Procedures in structs
+
+A procedure declared in a struct uses that struct only as a namespace; it is not a member of the struct, and the language has no member functions. Code in such a procedure can refer to the struct's member variables, but it cannot treat them as instance members for storing or changing values. A const procedure declared in a struct takes no room in instances of that struct and is absent at run time. [@episode-7-unions-2026-11-24-learning-jai-programming, 0:22:57] [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:52:14] [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 2:12:54] [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:42:43]
+
+## Procedure types
+
+Arrays may hold procedures as their elements. Matching procedure types within a struct literal is not supported. Types are not inferred in every direction; for a procedure, inference comes from substituting arguments. Serializing procedures is not supported by the compiler. [@jblow-stream-2021-12-10-documenting-continued, 1:59:32] [@jblow-stream-2021-03-21-compiler-programming, 3:09:50] [@jblow-2018-05-29-robustness-advanced-polymorphism-cases, 0:43:46] [@jblow-stream-2019-01-29-have-cake-will-program-animation-features, 2:23:47]
+
+## Calling convention
+
+The compiler accepts a procedure declared with `#c_call` whose parameters are `s32`, `WPARAM`, and `LPARAM` and whose return type is `s64`. The example shows such a declaration with three parameters. [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 0:26:25]
+
+```jai
+low_level_keyboard_proc :: (n_code: s32, wparam: WPARAM, lparam: LPARAM) -> s64 #c_call
+```
+
+## Naked procedures
+
+A naked procedure has no compiler-generated code. The programmer therefore writes nearly all of its body as inline assembly. [@valigo-2025-12-08-rewriting-sleep-from-scratch-no-libraries, 0:15:49]
+
+## Dead code elimination
+
+An import inside a procedure is carried out only when the procedure survives dead code elimination. Taking a procedure's address counts as a use of it, so dead code elimination is meant to keep it. [@jblow-2024-09-16-compiler-q-september-2024, 1:29:23] [@tsoding-daily-2022-02-11-automatically-removing-unused-code, 0:42:43]
+
+## Notes and metaprogramming
+
+A metaprogram can read procedure notes at compile time. By default, a metaprogram inspects every procedure, and a flag limits this to procedures that carry notes. Once a procedure has been type checked, its syntax tree may be altered, and the procedure may then be compiled again. [@jblow-stream-2021-07-21-discussion-about-notes, 0:29:54] [@jblow-stream-2026-06-15-game-graphics, 0:09:04] [@absolute-bajoding-2026-11-03-meta-programming-actually-useful, 0:01:06]

@@ -1,4 +1,3 @@
-// rules: decl.17
 // `x, y, z := #run f();` keeps every value of f, as the constant form does.
 #import "Basic";
 

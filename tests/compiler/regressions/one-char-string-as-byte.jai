@@ -1,6 +1,5 @@
 // A one-character string constant converts to u8: comparisons and switch cases on bytes,
 // arithmetic next to a byte, `u8` arguments and casts (sjorsdonkers/toml-jai's parser).
-// rules: str.19
 #import "Basic";
 
 split_at :: (s: string, separator: u8) -> string {

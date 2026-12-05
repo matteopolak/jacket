@@ -883,10 +883,7 @@
       "negative": {
         "check": "`value` is a #discard parameter",
         "code": "discard-parameter"
-      },
-      "rules": [
-        "must.2"
-      ]
+      }
     },
     {
       "id": "discard-macro-parameter-reference",
@@ -900,10 +897,7 @@
       "negative": {
         "check": "`value` is a #discard parameter",
         "code": "discard-parameter"
-      },
-      "rules": [
-        "must.2"
-      ]
+      }
     },
     {
       "id": "must-discarded-call",
@@ -917,11 +911,7 @@
       "negative": {
         "check": "the result of `only` is marked #must",
         "code": "call-result-marked"
-      },
-      "rules": [
-        "must.1",
-        "note.6"
-      ]
+      }
     },
     {
       "id": "must-partial-results",
@@ -935,11 +925,7 @@
       "negative": {
         "check": "the result of `two` is marked #must",
         "code": "call-result-marked"
-      },
-      "rules": [
-        "must.7",
-        "note.6"
-      ]
+      }
     },
     {
       "id": "must-discarded-macro",
@@ -953,10 +939,7 @@
       "negative": {
         "check": "the result of `m` is marked #must",
         "code": "call-result-marked"
-      },
-      "rules": [
-        "must.1"
-      ]
+      }
     },
     {
       "id": "aoc-fatal-add",
@@ -969,12 +952,7 @@
       "dependencies": [],
       "negative": {
         "check": "arithmetic overflow computing 250 + 10 as u8"
-      },
-      "rules": [
-        "overflow.1",
-        "overflow.3",
-        "overflow.4"
-      ]
+      }
     },
     {
       "id": "aoc-fatal-sub",
@@ -987,12 +965,7 @@
       "dependencies": [],
       "negative": {
         "check": "arithmetic overflow computing -120 - 20 as s8"
-      },
-      "rules": [
-        "overflow.1",
-        "overflow.3",
-        "overflow.4"
-      ]
+      }
     },
     {
       "id": "aoc-fatal-cast-operand",
@@ -1005,12 +978,7 @@
       "dependencies": [],
       "negative": {
         "check": "arithmetic overflow computing 0 - 15 as u16"
-      },
-      "rules": [
-        "cast.29",
-        "num.16",
-        "overflow.1"
-      ]
+      }
     },
     {
       "id": "aoc-fatal-mul",
@@ -1023,12 +991,7 @@
       "dependencies": [],
       "negative": {
         "check": "arithmetic overflow computing 100000 * 100000 as s32"
-      },
-      "rules": [
-        "overflow.1",
-        "overflow.3",
-        "overflow.4"
-      ]
+      }
     },
     {
       "id": "aoc-fatal-after-no-aoc",
@@ -1041,11 +1004,7 @@
       "dependencies": [],
       "negative": {
         "check": "arithmetic overflow computing 251 + 10 as u8"
-      },
-      "rules": [
-        "overflow.4",
-        "overflow.6"
-      ]
+      }
     },
     {
       "id": "failing-body-with-nested-procs",
@@ -1073,10 +1032,7 @@
       "negative": {
         "check": "#complete switch on Color has no case for .BLUE",
         "code": "incomplete-switch"
-      },
-      "rules": [
-        "flow.15"
-      ]
+      }
     },
     {
       "id": "undefined-member-type",
@@ -1554,10 +1510,7 @@
         "exit_code": 0,
         "stdout": "0\n4\n1\n5\nspecified\n",
         "stderr": ""
-      },
-      "rules": [
-        "enum.11"
-      ]
+      }
     },
     {
       "id": "print-null-type",
@@ -1588,12 +1541,7 @@
       "runtime": {
         "error": "cannot format an Any without payload storage",
         "stdout": "7\ntrue\n"
-      },
-      "rules": [
-        "ptr.19",
-        "ptr.20",
-        "ptr.21"
-      ]
+      }
     },
     {
       "id": "null-deref-any-member",
@@ -1608,10 +1556,7 @@
       "runtime": {
         "exit_code": 0,
         "stdout": "2\n0\ndone\n"
-      },
-      "rules": [
-        "ptr.19"
-      ]
+      }
     },
     {
       "id": "rule-overflow-1",
@@ -2308,10 +2253,7 @@
       "negative": {
         "check": "assertion failed: deliberately false",
         "code": "runtime-trap"
-      },
-      "rules": [
-        "ctexec.9"
-      ]
+      }
     },
     {
       "id": "assert-format-arguments",
@@ -2325,10 +2267,7 @@
       "negative": {
         "check": "type Unsupported (size 8) is not supported",
         "code": "static-assert"
-      },
-      "rules": [
-        "note.2"
-      ]
+      }
     },
     {
       "id": "rule-import-16",
@@ -2342,10 +2281,7 @@
       "negative": {
         "check": "unknown identifier `other`",
         "code": "unknown-identifier"
-      },
-      "rules": [
-        "import.16"
-      ]
+      }
     },
     {
       "id": "using-only-module-in-body",
@@ -2359,10 +2295,7 @@
       "negative": {
         "check": "unknown identifier `other`",
         "code": "unknown-identifier"
-      },
-      "rules": [
-        "import.16"
-      ]
+      }
     },
     {
       "id": "unary-operator-on-type",
@@ -2404,10 +2337,7 @@
       "negative": {
         "check": "type mismatch: expected `s64`, found `string`",
         "code": "type-mismatch"
-      },
-      "rules": [
-        "dce.1"
-      ]
+      }
     },
     {
       "id": "dce-unused-constant",
@@ -2421,10 +2351,7 @@
       "negative": {
         "check": "unknown identifier `missing_constant_value`",
         "code": "unknown-identifier"
-      },
-      "rules": [
-        "dce.1"
-      ]
+      }
     },
     {
       "id": "rule-dce-2",
@@ -2438,10 +2365,7 @@
       "negative": {
         "check": "unknown identifier `missing_in_unused_body`",
         "code": "unknown-identifier"
-      },
-      "rules": [
-        "dce.2"
-      ]
+      }
     },
     {
       "id": "dce-unused-struct-proc",
@@ -2455,10 +2379,7 @@
       "negative": {
         "check": "unknown identifier `missing_in_struct_proc`",
         "code": "unknown-identifier"
-      },
-      "rules": [
-        "dce.2"
-      ]
+      }
     },
     {
       "id": "dce-unused-nested-proc",
@@ -2472,10 +2393,7 @@
       "negative": {
         "check": "unknown identifier `missing_in_nested_proc`",
         "code": "unknown-identifier"
-      },
-      "rules": [
-        "dce.2"
-      ]
+      }
     },
     {
       "id": "rule-dce-3",
@@ -2491,10 +2409,7 @@
       "negative": {
         "check": "unknown identifier `missing_in_called_module_body`",
         "code": "unknown-identifier"
-      },
-      "rules": [
-        "dce.3"
-      ]
+      }
     },
     {
       "id": "rule-dce-8",
@@ -2510,10 +2425,7 @@
       "negative": {
         "check": "unknown identifier `missing_in_called_module_body`",
         "code": "unknown-identifier"
-      },
-      "rules": [
-        "dce.8"
-      ]
+      }
     },
     {
       "id": "rule-dce-10",
@@ -2527,10 +2439,7 @@
       "negative": {
         "check": "unknown identifier `Missing_Member_Type`",
         "code": "unknown-identifier"
-      },
-      "rules": [
-        "dce.10"
-      ]
+      }
     },
     {
       "id": "rule-dce-11",
@@ -2544,10 +2453,7 @@
       "negative": {
         "check": "the #run of an unreferenced body ran",
         "code": "runtime-trap"
-      },
-      "rules": [
-        "dce.11"
-      ]
+      }
     },
     {
       "id": "cast-check-fatal",
@@ -2561,11 +2467,7 @@
       "negative": {
         "check": "cast of 300 to `u8` overflows",
         "code": "runtime-trap"
-      },
-      "rules": [
-        "cast.2",
-        "cast.33"
-      ]
+      }
     },
     {
       "id": "cast-check-negative-to-unsigned",
@@ -2579,10 +2481,7 @@
       "negative": {
         "check": "cast of -1 to `u16` overflows",
         "code": "runtime-trap"
-      },
-      "rules": [
-        "cast.2"
-      ]
+      }
     },
     {
       "id": "cast-check-autocast",
@@ -2596,10 +2495,7 @@
       "negative": {
         "check": "cast of 70000 to `s16` overflows",
         "code": "runtime-trap"
-      },
-      "rules": [
-        "cast.34"
-      ]
+      }
     },
     {
       "id": "complete-switch-unmatched-value",
@@ -2613,10 +2509,7 @@
       "negative": {
         "check": "no case of the `#complete` switch matches its value, 7",
         "code": "runtime-trap"
-      },
-      "rules": [
-        "flow.27"
-      ]
+      }
     },
     {
       "id": "modify-without-polymorphs",
@@ -2630,10 +2523,7 @@
       "negative": {
         "check": "`#modify` needs polymorph variables to modify, but `foo` has none",
         "code": "modify-without-polymorphs"
-      },
-      "rules": [
-        "poly.19"
-      ]
+      }
     },
     {
       "id": "modify-without-polymorphs-struct",
@@ -2647,10 +2537,7 @@
       "negative": {
         "check": "`#modify` needs polymorph variables to modify, but `Foo` has none",
         "code": "modify-without-polymorphs"
-      },
-      "rules": [
-        "poly.19"
-      ]
+      }
     },
     {
       "id": "int-constant-negative-unsigned",
@@ -3267,10 +3154,7 @@
       "runtime": {
         "error": "null pointer dereference: read through a null pointer",
         "stdout": "7\n"
-      },
-      "rules": [
-        "ptr.19"
-      ]
+      }
     },
     {
       "id": "message-failed-import-and-error",
@@ -3297,10 +3181,7 @@
       "negative": {
         "check": "`Limit` is already declared in this scope",
         "code": "already-declared-scope"
-      },
-      "rules": [
-        "decl.24"
-      ]
+      }
     },
     {
       "id": "redeclared-parameter",
@@ -3314,10 +3195,7 @@
       "negative": {
         "check": "`value` is already declared in this scope",
         "code": "call-mismatch"
-      },
-      "rules": [
-        "decl.24"
-      ]
+      }
     },
     {
       "id": "module-argument-unknown",
@@ -3331,10 +3209,7 @@
       "negative": {
         "check": "is not a parameter of this module",
         "code": "module-parameter-invalid"
-      },
-      "rules": [
-        "modparam.11"
-      ]
+      }
     },
     {
       "id": "module-argument-type",
@@ -3348,10 +3223,7 @@
       "negative": {
         "check": "expects bool, but the import gives integer",
         "code": "module-parameter-invalid"
-      },
-      "rules": [
-        "modparam.11"
-      ]
+      }
     },
     {
       "id": "struct-insert-constants",

@@ -1,6 +1,5 @@
 // A statement starting with `ifx` is an `if`: it may switch on a value, and its assigning
 // branches may be parenthesized.
-// rules: flow.30 flow.31
 #import "Basic";
 
 Mode :: enum {

@@ -1,6 +1,5 @@
 // A `#compile_time` procedure may assign to its aggregate arguments (n00bmind's reflector
 // fills in a defaulted `Source_Code_Location` that way).
-// rules: proc.12
 #import "Basic";
 
 fill :: (st: int, loc: Source_Code_Location = .{}) -> bool #compile_time {

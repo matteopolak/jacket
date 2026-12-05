@@ -1,6 +1,5 @@
 // A metaprogram that only follows the phases still gets TYPECHECKED messages, and
-// TYPECHECKED_ALL_WE_CAN, without reading what they hold (docs/metaprogramming/compiler-module.md).
-// rules: compiler.15 records.4 ws.8
+// TYPECHECKED_ALL_WE_CAN, without reading what they hold (docs/language/compiler-interface.md).
 #import "Basic";
 #import "Compiler";
 

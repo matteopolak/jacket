@@ -32,7 +32,7 @@ Arguments between `-` and `--` go to a metaprogram. The program runs in the main
 ### Traps and limits
 
 - `debug_break()` stops the program with a runtime error, so a failed `assert` ends it.
-- Bounds checks are the `BoundsCheck` intrinsic ([pointers and arrays](../language/pointers-and-arrays.md#bounds-checks)); pointer indexing is never checked.
+- Bounds checks are the `BoundsCheck` intrinsic ([pointers and arrays](../language/arrays.md)); pointer indexing is never checked.
 - `step_budget` counts steps: loop back-edges, calls and `switch` jumps and traps with `execution budget exhausted`. The language server, jailint and the playground set it; `jaic` does too unless `-run_budget 0` ([limits](compile-time-limits.md)).
 - String literals and other `read_only` globals live in one page-protected region, so a write traps instead of changing every equal literal.
 - A load, store or copy through a pointer into the stack above the running frame traps with `use of stack memory after its procedure returned: read at 0x...`. That memory belongs to procedures that have returned. The check is one comparison per access, so a pointer to a dead frame that a later call has reused is not caught.

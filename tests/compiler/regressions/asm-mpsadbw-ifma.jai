@@ -2,7 +2,6 @@
 // pmadd52luq / pmadd52huq. The 128-bit mpsadbw results come from x86-64 hardware (the
 // _mm_mpsadbw_epu8 intrinsic); the 256-bit form and IFMA, which that machine lacks, from the
 // documented definitions.
-// rules: asm.31
 #import "Basic";
 
 failures := 0;

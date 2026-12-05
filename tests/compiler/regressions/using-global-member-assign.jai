@@ -1,7 +1,6 @@
 // Writing a member of a global struct through `using` is not writing an argument: the global's
 // address is never compared with the argument slots (focus's color picker, whose struct has a
 // `#type` field with parameter names that repeat the members).
-// rules: proc.12
 #import "Basic";
 #import "Math";
 

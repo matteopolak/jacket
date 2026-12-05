@@ -5,7 +5,7 @@ Usage: tools/ci/check_stdlib_sources.py [--require-sources]
 
 - Fails when a `[@key, ...]` in a `// Sources:` comment line names a key with no `## key` heading in
   `docs/sources/*.md`.
-- Fails when a `[@key` in a page under `docs/language/reference` names a key with no heading there.
+- Fails when a `[@key` in a page under `docs/language` names a key with no heading there.
 - Fails when the `Sources:` lines of `stdlib/` differ from what `tools/sources/generate_sources.py` writes from the
   manifests in `docs/sources/citations/`, or when a manifest has a row that is not sorted, names a declaration that
   is not public, a key with no heading or a location that does not fit the key. Run the generator to fix the files.
@@ -35,7 +35,7 @@ from toolkit.repo import ROOT
 
 STDLIB = ROOT / "stdlib"
 CATALOGUE = ROOT / "docs/sources"
-REFERENCE = ROOT / "docs/language/reference"
+REFERENCE = ROOT / "docs/language"
 CITATION = re.compile(r"\[@([^\s,\]]+)(?:,\s*([^\]]*?))?\s*\]")
 HEADING = re.compile(r"^## (\S+)\s*$", re.M)
 FORMAT_SOURCES = re.compile(r"^//\s*Format sources:\s*(.*)$")

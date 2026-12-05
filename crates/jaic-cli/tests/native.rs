@@ -221,7 +221,6 @@ fn hello_world_builds_and_prints() {
 
 /// The program's own unreferenced procedures are type-checked but not compiled in, nor what
 /// only they (or an unreferenced global's initializer) call.
-// rules: dce.12
 #[test]
 fn unreferenced_code_is_not_compiled() {
     let dir = TempDir::new("native-unreferenced");

@@ -1,5 +1,4 @@
 // `if #complete` on an enum must name every member in some case, even with a default label.
-// rules: flow.15
 Dir :: enum { NORTH; EAST; SOUTH; WEST; }
 
 main :: () {
