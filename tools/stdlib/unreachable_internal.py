@@ -83,7 +83,13 @@ def unreachable(os_name: str, cpu: str, scratch: Path) -> set[tuple[str, int, st
         env=dict(os.environ, JAIC_STDLIB=str(ROOT / "stdlib")),
     )
 
-    return {(m.group(2), int(m.group(3)), m.group(1)) for m in FINDING.finditer(run.stdout + run.stderr)}
+    # Findings exit non-zero; only a run that printed no finding and still failed is a failure.
+    found = {(m.group(2), int(m.group(3)), m.group(1)) for m in FINDING.finditer(run.stdout + run.stderr)}
+
+    if run.returncode != 0 and not found:
+        raise SystemExit(f"jailint failed for {os_name}-{cpu} (exit {run.returncode}):\n{run.stderr or run.stdout}")
+
+    return found
 
 
 def main() -> int:

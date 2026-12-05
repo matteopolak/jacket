@@ -1,5 +1,6 @@
 """The pre-commit hook lints with this checkout's jailint or not at all."""
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -37,6 +38,11 @@ class HookJailintTests(unittest.TestCase):
             self.assertEqual(self.pick(builds=False, existing=False), (None, False))
             self.assertEqual(self.pick(builds=False, fresh=False), (None, False))
             self.assertEqual(self.pick(builds=False, fresh=True), ("ours", False))
+
+    def test_a_build_that_never_finishes_fails_instead_of_hanging(self):
+        status, output = dev.run_captured([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.2)
+        self.assertEqual(status, 124)
+        self.assertIn("still running", output)
 
 
 if __name__ == "__main__":
