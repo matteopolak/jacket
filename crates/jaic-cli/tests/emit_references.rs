@@ -172,3 +172,45 @@ fn only_a_check_writes_the_list() {
     assert!(output.status.success());
     assert!(!list.exists());
 }
+
+#[test]
+fn lists_unary_and_index_operator_overloads() {
+    let source = "#import \"Basic\";\n#import \"Math\";\n#import \"Bit_Array\";\nmain :: () {\n    q: Quaternion;\n    n := -q;\n    bits := make_bit_array(8);\n    bits[2] = true;\n    print(\"%\\n\", bits[2]);\n}\n";
+    let (_dir, found) = checked("emit-references-unary-index", source);
+    let has = |entry: &str| {
+        assert!(
+            found.iter().any(|f| f == entry),
+            "{entry}\n{}",
+            found.join("\n")
+        );
+    };
+
+    has("Math operator- procedure used on line 6");
+    has("Bit_Array operator[]= procedure used on line 8");
+    has("Bit_Array operator[] procedure used on line 9");
+}
+
+#[test]
+fn lists_the_parameters_a_call_passes() {
+    let source = "#import \"Basic\";\nmain :: () {\n    a: [..] s32;\n    array_reserve(*a, 4);\n    print(\"%\\n\", a.count);\n}\n";
+    let dir = TempDir::new("emit-references-passed");
+
+    std::fs::write(dir.join("main.jai"), source).unwrap();
+    let list = dir.join("refs.jsonl");
+    let output = jaic(
+        &dir.join("main.jai"),
+        &["-check", "-emit_references", list.to_str().unwrap()],
+    );
+
+    assert!(output.status.success());
+    let text = std::fs::read_to_string(&list).unwrap();
+    let row = text
+        .lines()
+        .find(|l| l.contains("\"name\":\"array_reserve\""))
+        .unwrap_or_else(|| panic!("{text}"));
+
+    assert!(
+        row.contains("\"passed\":[\"array\",\"desired_items\"]"),
+        "{row}"
+    );
+}

@@ -155,6 +155,13 @@ impl Compiler {
         let args = vec![arg(ptr_op), arg(index_op), value_arg];
 
         self.call_operator_procs(f, scope, &setters, args, span)?;
+
+        if target.span.end > target.span.start {
+            let end = target.span.end as usize;
+
+            self.ide_note_called_operator(f, Span::new(target.span.file, end - 1, end));
+        }
+
         Ok(true)
     }
 

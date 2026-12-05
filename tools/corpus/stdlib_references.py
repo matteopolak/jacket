@@ -21,7 +21,8 @@ covers it.
 Outputs in `--out`:
   units.jsonl       one row per checked entry: repo, entry, status (ok, failed, timeout), seconds, error.
   references.jsonl  one row per use: repo, url, commit, file (relative to the repo), line, column, and
-                    the declaration (module, name, kind, declared file and line). A use in a
+                    the declaration (module, name, kind, declared file and line) and, for a call, the parameters it
+                    passed an argument for (`passed`). A use in a
                     dependency linked into a project counts for the dependency's own repo.
 """
 import argparse
@@ -208,6 +209,7 @@ def attribute(found: list[dict], roots: list[tuple[str, Repo]]) -> list[dict]:
                     "file": used[len(prefix):], "line": ref["used"]["line"], "column": ref["used"]["column"],
                     "module": ref["module"], "name": ref["name"], "kind": ref["kind"],
                     "declared_file": ref["declared"]["file"], "declared_line": ref["declared"]["line"],
+                    **({"passed": ref["passed"]} if "passed" in ref else {}),
                 })
                 break
     return rows

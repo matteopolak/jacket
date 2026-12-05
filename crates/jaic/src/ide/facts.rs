@@ -134,6 +134,8 @@ pub struct IdeFacts {
     /// The procedure each direct call expression resolved to, in any file (`None`: checks of it
     /// disagreed, as instances of a polymorphic procedure can). See `never_returns.rs`.
     pub(crate) callees: Contributions<Span, Option<ProcId>>,
+    /// The parameters each call passed an argument for, by call span (see `references_out.rs`).
+    pub(crate) passed: Contributions<Span, Vec<String>>,
     /// Actual selections, before per-site merging or display limits discard instances.
     pub(crate) selected_polymorphs: OwnedSet<ProcId>,
     pub(crate) polymorph_summaries: Option<Vec<super::IdePolymorph>>,
@@ -864,6 +866,7 @@ impl IdeFacts {
         self.receivers.retract(owner);
         self.fields.retract(owner);
         self.callees.retract(owner);
+        self.passed.retract(owner);
         self.ainfo_notes.retract(owner);
         self.assigned.retract(owner);
         self.addr_taken.retract(owner);
@@ -973,6 +976,7 @@ impl IdeFacts {
         log(&mut self.interpolation_notes, r);
         log(&mut self.note_reader_notes, r);
         by_span(&mut self.callees, r);
+        by_span(&mut self.passed, r);
         self.polymorph_summaries.respan(r);
         by_span(&mut self.for_expansions, r);
         by_span(&mut self.loop_hints, r);

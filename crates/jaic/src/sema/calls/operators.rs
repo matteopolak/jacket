@@ -157,6 +157,14 @@ impl Compiler {
         }
     }
 
+    /// The operator written at `at` ran the overload that `f` called last (the unary and index
+    /// operators, which go through an ordinary call).
+    pub(in crate::sema) fn ide_note_called_operator(&mut self, f: &FnCtx, at: Span) {
+        if let Some(proc) = f.last_called {
+            self.ide_note_operator_use(at, proc);
+        }
+    }
+
     /// Lint mode: the operator syntax at `span` in `scope` chose the overload `chosen`. When no
     /// `operator` of that name visible from `scope` is that overload, it was found only beside an
     /// operand's type, which other Jai compilers do not do.
@@ -789,8 +797,13 @@ impl Compiler {
             scope,
         }];
 
-        self.call_operator_procs(f, scope, &procs, args, span)
-            .map(Some)
+        let r = self.call_operator_procs(f, scope, &procs, args, span)?;
+        let before = Span::new(span.file, span.start as usize, operand_span.start as usize);
+        let end = span.start as usize + self.src.sources.snippet(before).trim_end().len();
+
+        self.ide_note_called_operator(f, Span::new(span.file, span.start as usize, end));
+
+        Ok(Some(r))
     }
 
     /// Calls the `text` operator overload of the struct `base`, or of the struct it points to, with `index`. Returns `Ok(None)` when `base` is not a struct or no overload takes it as its first parameter, so that built-in indexing applies.
@@ -840,6 +853,14 @@ impl Compiler {
             },
         ];
         let r = self.call_operator_procs(f, scope, &procs, args, span)?;
+
+        // The closing bracket stands for the operator: no other use starts there.
+        if span.end > span.start {
+            self.ide_note_called_operator(
+                f,
+                Span::new(span.file, span.end as usize - 1, span.end as usize),
+            );
+        }
 
         // `operator []` returning a pointer is an lvalue.
         Ok(Some(match r {
