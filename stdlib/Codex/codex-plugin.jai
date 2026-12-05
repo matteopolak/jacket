@@ -142,6 +142,7 @@ shutdown :: (p: *Metaprogram_Plugin) {
 #import "Compiler";
 #import "File";
 Relative :: #import "Relative_Pointers";
+Offsets :: #import "internal/containers/offset-slots";
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID Codex_POSIX :: #import "internal/bindings/posix-api";
 #if OS == .WINDOWS Codex_Windows :: #import "internal/bindings/windows-api";
 
@@ -316,7 +317,7 @@ codex_encode :: (state: *Codex_State) -> string, bool {
         }
 
         field.count = fix.count;
-        Relative.write_relative_pointer(s16, *field.data, result.data + fix.target);
+        Offsets.write_slot(s16, *field.data, *field.data, result.data + fix.target);
     }
 
     return result, true;

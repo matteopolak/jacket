@@ -1,5 +1,6 @@
 #import "Basic";
 R :: #import "Relative_Pointers";
+O :: #import "internal/containers/offset-slots";
 
 Bundle :: struct(Word: Type) {
     pointer: R.Relative_Pointer(Word, u8);
@@ -23,43 +24,43 @@ exercise :: ($Word: Type) {
 
     for offset: s64.[-127, -1, 0, 1, 127] {
         target := base + offset;
-        R.write_relative_pointer(Word, *storage, base, target);
-        decoded, reported := R.decode_relative_pointer(cast(s32) size_of(Word), *storage, base);
+        O.write_slot(Word, *storage, base, target);
+        decoded, reported := O.read_slot(cast(s32) size_of(Word), *storage, base);
         if decoded != target || reported != offset exit(4);
     }
 
-    R.write_relative_pointer(Word, *storage, base, null);
-    decoded, reported := R.decode_relative_pointer(cast(s32) size_of(Word), *storage, base);
+    O.write_slot(Word, *storage, base, null);
+    decoded, reported := O.read_slot(cast(s32) size_of(Word), *storage, base);
     if storage != 0 || decoded != null || reported != 0 exit(5);
 
-    R.write_relative_pointer(Word, *storage, *storage);
-    decoded, reported = R.decode_relative_pointer(cast(s32) size_of(Word), *storage);
+    O.write_slot(Word, *storage, *storage, *storage);
+    decoded, reported = O.read_slot(cast(s32) size_of(Word), *storage, *storage);
     if storage == 0 || decoded != *storage || reported != 0 exit(6);
 
-    decoded, reported = R.decode_relative_pointer(cast(s32) size_of(Word), *storage);
+    decoded, reported = O.read_slot(cast(s32) size_of(Word), *storage, *storage);
     if decoded != *storage exit(7);
 
-    R.write_relative_pointer(Word, *storage, null);
-    decoded, reported = R.decode_relative_pointer(cast(s32) size_of(Word), *storage);
+    O.write_slot(Word, *storage, *storage, null);
+    decoded, reported = O.read_slot(cast(s32) size_of(Word), *storage, *storage);
     if decoded != null exit(8);
 
     bundle: Bundle(Word);
     bundle.target[7] = 93;
-    R.encode(*bundle.pointer, bundle.target.data + 7);
+    O.write_slot(type_of(bundle.pointer.value), *bundle.pointer.value, *bundle.pointer.value, bundle.target.data + 7);
     if R.decode(*bundle.pointer) != bundle.target.data + 7 || R.decode(*bundle.pointer).* != 93 exit(9);
 
     relocated := bundle;
     if R.decode(*relocated.pointer) != relocated.target.data + 7 || R.decode(*relocated.pointer).* != 93 exit(10);
     if R.decode(*relocated.pointer) == R.decode(*bundle.pointer) exit(11);
 
-    R.encode(*bundle.pointer, null);
+    O.write_slot(type_of(bundle.pointer.value), *bundle.pointer.value, *bundle.pointer.value, null);
     if R.decode(*bundle.pointer) != null || bundle.pointer.value != 0 exit(12);
 
     blob: Text_Blob(Word);
     for byte, index: "abcdef" blob.bytes[index] = byte;
 
     blob.text.count = 3;
-    R.write_relative_pointer(Word, *blob.text.data, blob.bytes.data + 1);
+    O.write_slot(Word, *blob.text.data, *blob.text.data, blob.bytes.data + 1);
     view := R.decode(*blob.text);
     if view != "bcd" || view.data != blob.bytes.data + 1 exit(13);
 

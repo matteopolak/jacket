@@ -1,6 +1,7 @@
 // Stored values of 8-bit relative pointers (sign bit flipped) and a block of pointers copied to a new address.
 #import "Basic";
 R :: #import "Relative_Pointers";
+O :: #import "internal/containers/offset-slots";
 
 Frame8 :: struct {
     target: R.Relative_Pointer(s8, u8);
@@ -25,25 +26,25 @@ main :: () {
     // The target sits 4 bytes after the pointer: stored as 4 XOR 0x80.
     frame: Frame8;
 
-    R.encode(*frame.target, *frame.data[3]);
+    O.write_slot(type_of(frame.target.value), *frame.target.value, *frame.target.value, *frame.data[3]);
     print("forward raw=% decoded_offset=%\n", cast(s64) frame.target.value, cast(s64) (cast(*u8) R.decode(*frame.target) - cast(*u8) *frame.target));
     assert(frame.target.value == -124);
     assert(R.decode(*frame.target) == *frame.data[3]);
 
     // A target at the pointer's own address: stored as 0 XOR 0x80.
-    R.write_relative_pointer(s8, *frame.target.value, *frame.target.value);
+    O.write_slot(s8, *frame.target.value, *frame.target.value, *frame.target.value);
     print("self raw=%\n", cast(s64) frame.target.value);
     assert(frame.target.value == -128);
 
     // A null target: stored as 0.
-    R.encode(*frame.target, null);
+    O.write_slot(type_of(frame.target.value), *frame.target.value, *frame.target.value, null);
     print("null raw=%\n", cast(s64) frame.target.value);
     assert(frame.target.value == 0 && R.decode(*frame.target) == null);
 
     // A target 6 bytes before the pointer: -6 XOR 0x80 is 0x7A.
     back: Back8;
 
-    R.encode(*back.target, *back.data[2]);
+    O.write_slot(type_of(back.target.value), *back.target.value, *back.target.value, *back.data[2]);
     print("backward raw=% decoded=%\n", cast(s64) back.target.value, R.decode(*back.target) == *back.data[2]);
     assert(back.target.value == 122);
     assert(R.decode(*back.target) == *back.data[2]);
@@ -51,9 +52,9 @@ main :: () {
     // Pointers into a block still resolve after the block is copied; the copy's pointers point into the copy.
     block: Block;
     for 0..3 block.values[it] = cast(s32) (10 * (it + 1));
-    for 0..2 R.encode(*block.refs[it].target, *block.values[it]);
+    for 0..2 O.write_slot(type_of(block.refs[it].target.value), *block.refs[it].target.value, *block.refs[it].target.value, *block.values[it]);
 
-    R.encode(*block.refs[3].target, null);
+    O.write_slot(type_of(block.refs[3].target.value), *block.refs[3].target.value, *block.refs[3].target.value, null);
 
     moved := block;
     moved.values[0] = 99;
