@@ -7,19 +7,19 @@ peek_next_character :: (lexer: *J.Lexer) -> s16 {
 
 // Consumes one input byte and moves the line and column on. Does nothing at the end of the input.
 // Sources: [@jblow-stream-2019-01-29-compiler-work, 4:13:14], [@jblow-stream-2019-01-29-compiler-work-improving-recent-error-message, 2:19:15]
-eat_character :: (using lexer: *J.Lexer) {
-    if input_cursor >= input.count return;
+eat_character :: (lexer: *J.Lexer) {
+    if lexer.input_cursor >= lexer.input.count return;
 
-    c := input[input_cursor];
+    c := lexer.input[lexer.input_cursor];
 
-    input_cursor += 1;
+    lexer.input_cursor += 1;
 
     if c == 10 {
-        current_line_number += 1;
-        current_external_file_error_report_line_number = current_line_number;
-        current_character_index = 1;
-        total_lines_processed += 1;
-    } else current_character_index += 1;
+        lexer.current_line_number += 1;
+        lexer.current_external_file_error_report_line_number = lexer.current_line_number;
+        lexer.current_character_index = 1;
+        lexer.total_lines_processed += 1;
+    } else lexer.current_character_index += 1;
 }
 
 // Prints an error at the lexer's current position, formatted like `print`, and marks the lexer as having reported one.
