@@ -115,12 +115,12 @@ release_font :: (font: *Dynamic_Font) {
 
 // Picks the character drawn for code points the font lacks. Returns false if the font doesn't have `utf32`.
 // Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 0:50:04], [@jblow-stream-2022-01-12-dangerous-nights-crew, 2:58:22], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:43:12]
-set_unknown_character :: (using font: *Dynamic_Font, utf32: u32) -> bool {
-    index := FT_Get_Char_Index(private1, utf32);
+set_unknown_character :: (font: *Dynamic_Font, utf32: u32) -> bool {
+    index := FT_Get_Char_Index(font.private1, utf32);
     if index == 0 return false;
 
-    glyph_index_for_unknown_character = index;
-    utf32_for_unknown_character = utf32;
+    font.glyph_index_for_unknown_character = index;
+    font.utf32_for_unknown_character = utf32;
 
     return true;
 }
@@ -147,7 +147,7 @@ get_glyph_width_in_pixels :: (glyph: *Glyph_Data) -> s64 {
 // width := get_character_width_in_pixels(font, "W".data, 0);
 // ```
 // Sources: [@jakubmatyszczak/itor, src/main.jai:99]
-get_character_width_in_pixels :: (using font: *Dynamic_Font, utf8: *u8, effect_flags: Font_Effects) -> u32 {
+get_character_width_in_pixels :: (font: *Dynamic_Font, utf8: *u8, effect_flags: Font_Effects) -> u32 {
     if !utf8 || utf8[0] == 0 return 0;
 
     count: s64 = 1;
@@ -161,7 +161,7 @@ get_character_width_in_pixels :: (using font: *Dynamic_Font, utf8: *u8, effect_f
     }
 
     code, _, status := Unicode.character_utf8_to_utf32(utf8, count, true);
-    if status != .CONVERSION_OK code = cast(u32) utf32_for_unknown_character;
+    if status != .CONVERSION_OK code = cast(u32) font.utf32_for_unknown_character;
 
     glyph := font_glyph(font, code, effect_flags);
     if !glyph return 0;
@@ -188,7 +188,7 @@ prepare_text :: (font: *Dynamic_Font, text: string, effect_flags: Font_Effects =
 
 // Replaces the font's prepared run with the glyphs of `s`.
 // Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 2:23:08], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:37:20], [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 1:25:27]
-convert_to_temporary_glyphs :: (using font: *Dynamic_Font, s: string, effect_flags: Font_Effects) {
+convert_to_temporary_glyphs :: (font: *Dynamic_Font, s: string, effect_flags: Font_Effects) {
     begin_prepare_text(font);
     append_prepare_text(font, s, effect_flags);
 }
@@ -196,15 +196,15 @@ convert_to_temporary_glyphs :: (using font: *Dynamic_Font, s: string, effect_fla
 // Starts a run of text for `append_prepare_text`. Use it, with `end_prepare_text`, to join pieces that
 // `prepare_text` can't take in one string.
 // Sources: [@tsoding/voronoi-browser, voronoi.jai:330]
-begin_prepare_text :: (using font: *Dynamic_Font) {
+begin_prepare_text :: (font: *Dynamic_Font) {
     persistent := font_context();
 
     push_context, defer_pop persistent;
-    Basic.array_reset_keeping_memory(*temporary_glyphs);
-    Basic.array_reset_keeping_memory(*temporary_glyphs_byte_offsets);
-    temporary_glyphs_width_in_pixels = 0;
-    glyph_conversion_failed = false;
-    Basic.array_reset_keeping_memory(*current_quads);
+    Basic.array_reset_keeping_memory(*font.temporary_glyphs);
+    Basic.array_reset_keeping_memory(*font.temporary_glyphs_byte_offsets);
+    font.temporary_glyphs_width_in_pixels = 0;
+    font.glyph_conversion_failed = false;
+    Basic.array_reset_keeping_memory(*font.current_quads);
 }
 
 // Adds the glyphs of `s` to the run; byte offsets count from the start of this piece.
@@ -217,7 +217,7 @@ begin_prepare_text :: (using font: *Dynamic_Font) {
 // end_prepare_text(font);
 // ```
 // Sources: [@tsoding/voronoi-browser, voronoi.jai:334]
-append_prepare_text :: (using font: *Dynamic_Font, s: string, effect_flags: Font_Effects = 0) {
+append_prepare_text :: (font: *Dynamic_Font, s: string, effect_flags: Font_Effects = 0) {
     persistent := font_context();
 
     push_context, defer_pop persistent;
@@ -225,24 +225,24 @@ append_prepare_text :: (using font: *Dynamic_Font, s: string, effect_flags: Font
     while offset < s.count {
         code, count, status := Unicode.character_utf8_to_utf32(s.data + offset, s.count - offset, true);
         if status != .CONVERSION_OK {
-            glyph_conversion_failed = true;
-            code = cast(u32) utf32_for_unknown_character;
+            font.glyph_conversion_failed = true;
+            code = cast(u32) font.utf32_for_unknown_character;
             count = 1;
         }
 
         glyph := font_glyph(font, code, effect_flags);
         if !glyph {
-            Basic.array_reset_keeping_memory(*temporary_glyphs);
-            Basic.array_reset_keeping_memory(*temporary_glyphs_byte_offsets);
-            temporary_glyphs_width_in_pixels = 0;
-            glyph_conversion_failed = true;
+            Basic.array_reset_keeping_memory(*font.temporary_glyphs);
+            Basic.array_reset_keeping_memory(*font.temporary_glyphs_byte_offsets);
+            font.temporary_glyphs_width_in_pixels = 0;
+            font.glyph_conversion_failed = true;
 
             return;
         }
 
-        Basic.array_add(*temporary_glyphs, glyph);
-        Basic.array_add(*temporary_glyphs_byte_offsets, offset);
-        temporary_glyphs_width_in_pixels += glyph.advance;
+        Basic.array_add(*font.temporary_glyphs, glyph);
+        Basic.array_add(*font.temporary_glyphs_byte_offsets, offset);
+        font.temporary_glyphs_width_in_pixels += glyph.advance;
         offset += count;
     }
 }

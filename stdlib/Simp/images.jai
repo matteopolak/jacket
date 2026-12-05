@@ -46,7 +46,7 @@ get_image_size :: (tf: Texture_Format, w: int, h: int) -> int, stride: int {
 // assert(bitmap.data.count == 64);
 // ```
 // Sources: [@hfr4/jai_aseprite_file_loader, example/example.jai:129], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:82], [@yasinkaraaslan/6502-jai, examples/01_loading_a_binary/main.jai:50]
-bitmap_alloc :: (using bitmap: *Bitmap, w: s32, h: s32, _format: Texture_Format) {
+bitmap_alloc :: (bitmap: *Bitmap, w: s32, h: s32, _format: Texture_Format) {
     assert(w >= 0 && h >= 0);
     deinit(bitmap);
     size, row_bytes := get_image_size(_format, w, h);
@@ -55,12 +55,12 @@ bitmap_alloc :: (using bitmap: *Bitmap, w: s32, h: s32, _format: Texture_Format)
     memory := cast(*u8) Basic.alloc(size);
 
     assert(memory != null || size == 0, "bitmap allocation failed");
-    width = w;
-    height = h;
-    stride = cast(s32) row_bytes;
-    format = _format;
-    data = .{ size, memory };
-    flags = .FREE_DATA_ON_DEINIT;
+    bitmap.width = w;
+    bitmap.height = h;
+    bitmap.stride = cast(s32) row_bytes;
+    bitmap.format = _format;
+    bitmap.data = .{ size, memory };
+    bitmap.flags = .FREE_DATA_ON_DEINIT;
 }
 
 // Frees the bitmap's pixels if it owns them, and empties it.

@@ -11,7 +11,7 @@
 // assert(texture_load_from_bitmap(*texture, *bitmap));
 // ```
 // Sources: [@hfr4/jai_aseprite_file_loader, example/example.jai:182], [@yasinkaraaslan/6502-jai, examples/01_loading_a_binary/main.jai:112], [@james-oswald/jai-simp-and-embed, main1.jai:28]
-texture_load_from_bitmap :: (using texture: *Texture, bitmap: *Bitmap) -> bool {
+texture_load_from_bitmap :: (texture: *Texture, bitmap: *Bitmap) -> bool {
     return upload_bitmap(texture, bitmap);
 }
 
