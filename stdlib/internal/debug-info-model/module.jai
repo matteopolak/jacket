@@ -1,4 +1,4 @@
-// The records and helpers that the public queries of Debug_Info need.
+// Record types and helpers behind the Debug_Info queries.
 
 #load "codeview-model.jai";
 #load "codeview-symbol-model.jai";

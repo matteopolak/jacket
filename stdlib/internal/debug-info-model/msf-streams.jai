@@ -3,9 +3,8 @@
 #import "Basic";
 #scope_export
 
-// A bit map of the pages of an MSF file; a set bit means the page is free.
-//
-// `rgw` holds 64 pages per word and `iwMac` is its length. Only 4096-byte pages are supported.
+// Bit map over the pages of an MSF file; a set bit marks a free page.
+// `rgw` stores 64 pages per word and `iwMac` is its length. Only 4096-byte pages are supported.
 Free_Page_Map :: struct {
     BPW :: 8 * size_of(u64);
     iwMac: u32;
@@ -16,7 +15,7 @@ Free_Page_Map :: struct {
     wFill: s64;
 }
 
-// A parsed MSF container, the file format PDB files are stored in: a set of numbered streams over fixed-size pages.
+// A parsed MSF container, the file format that holds a PDB: numbered streams stored in fixed-size pages.
 Dbg_Msf :: struct {
     header: *Msf_Header_Big;
     parms: Msf_Parms;

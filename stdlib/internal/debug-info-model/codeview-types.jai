@@ -3,19 +3,19 @@
 #import "Basic";
 #scope_export
 
-// One [Codeview_Builtin] per index below `0x1000`, shared by every [get_type] call.
-Dbg_builtin_types := #run make_builtin_types();
+// Builtin type records for the ids below 0x1000, indexed by id.
+Dbg_builtin_types := #run build_builtin_table();
 
-// Returns a newly allocated name for a builtin `type_id`, such as `unsigned int`, or an empty string if it is not a builtin the module knows.
-//
-// A pointer mode in bits 8-11 is appended as `*[mode=N]`; modes above 7 give an empty string.
+// Returns a newly allocated display name for a builtin type id, for example `unsigned int`.
+// Returns an empty string for ids of 0x1000 or more and for unknown builtins.
+// A pointer mode in bits 8-11 is appended as ` *[mode=N]`; modes above 7 give an empty string.
 Dbg_describe_builtin :: (type_id: Dbg_Type_Id) -> string {
-    id := cast(u32) type_id;
-    if id >= 0x1000 return "";
+    raw := cast(u32) type_id;
+    if raw >= 0x1000 return "";
 
     name: string;
 
-    if id & 0xff == {
+    if raw & 0xff == {
         case 0x00; name = "no type";
         case 0x02; name = "absolute";
         case 0x03; name = "void";
@@ -50,7 +50,7 @@ Dbg_describe_builtin :: (type_id: Dbg_Type_Id) -> string {
         case; return "";
     }
 
-    mode := (id >> 8) & 15;
+    mode := (raw >> 8) & 15;
     if mode == 0 return copy_string(name);
     if mode > 7 return "";
 
@@ -58,10 +58,10 @@ Dbg_describe_builtin :: (type_id: Dbg_Type_Id) -> string {
 }
 
 #scope_module
-make_builtin_types :: () -> [0x1000] Codeview_Builtin {
-    result: [0x1000] Codeview_Builtin;
+build_builtin_table :: () -> [0x1000] Codeview_Builtin {
+    table: [0x1000] Codeview_Builtin;
 
-    for 0..0xfff result[it].id = cast(Dbg_Type_Id) it;
+    for 0..0xfff table[it].id = cast(Dbg_Type_Id) it;
 
-    return result;
+    return table;
 }

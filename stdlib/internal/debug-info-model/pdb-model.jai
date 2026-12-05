@@ -2,7 +2,7 @@
 #import "Debug_Info";
 #scope_export
 
-// A set of small non-negative integers stored as 32-bit words, as the PDB hash table stores its present and deleted bit vectors.
+// A set of small non-negative integers kept as 32-bit words, the layout of the present and deleted bit vectors in the PDB hash table.
 Dbg_Int_Set :: struct {
     BPW :: 32;
 

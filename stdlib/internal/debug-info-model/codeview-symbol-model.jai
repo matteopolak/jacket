@@ -2,7 +2,7 @@
 #import "Debug_Info";
 #scope_export
 
-// One decoded annotation: an opcode and up to two operands.
+// A decoded binary annotation: an opcode with up to two operands.
 Dbg_Codeview_Binary_Annotation :: struct {
     opcode: Codeview_Binary_Annotation_Opcode;
     operand1: Operand;

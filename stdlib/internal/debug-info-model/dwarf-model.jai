@@ -3,8 +3,7 @@
 #import "Bucket_Array";
 #scope_export
 
-// One compilation unit: the producer, source language and name, the range of code it covers, and
-// what it declares.
+// A compilation unit: producer, language and name, the code range it covers, and its declarations.
 Dbg_Compilation_Unit :: struct {
     producer: string;
     language: Dwarf_Language;
@@ -18,7 +17,7 @@ Dbg_Compilation_Unit :: struct {
     globals: [..] Dbg_Declaration;
 }
 
-// A type entry of a compilation unit; `offset` is its position in the unit, which other entries use to refer to it.
+// A type entry of a compilation unit. Other entries refer to it by `offset`, its position in the unit.
 Dbg_Debug_Type :: struct {
     offset: s64;
     tag: Dwarf_Tag;
@@ -27,8 +26,7 @@ Dbg_Debug_Type :: struct {
     base_type: Dwarf_Base_Type;
 }
 
-// A procedure: its name and linkage name, where it is declared, its type and the range of code it
-// covers.
+// A procedure: names, declaration site, type and code range.
 Subprogram :: struct {
     name: string;
     linkage_name: string;
@@ -44,7 +42,7 @@ Subprogram :: struct {
     root_block: *Lexical_Block;
 }
 
-// A parameter or variable.
+// A parameter or a variable.
 Dbg_Declaration :: struct {
     tag: Dwarf_Tag;
     name: string;
@@ -60,26 +58,26 @@ Dbg_Declaration :: struct {
 // Index into the file table of a line number program.
 Dbg_Dwarf_File_Id :: #type,isa u32;
 
-// An entry of the file table of a line number program: the `path` and the index of its directory.
+// A file table entry of a line number program: `path` and the index of its directory.
 Dbg_File_Info :: struct {
     dir_id: u64;
     path: string;
 }
 
-// A run of rows: `addresses[i]` is the address of `mappings[i]`.
+// One sequence of line rows; `addresses[i]` is the address of `mappings[i]`.
 Line_Info_Sequence :: struct {
     addresses: [..] u64;
     mappings: [..] Line_Mapping;
 }
 
-// A line number program: the directories and files it names, and the sequences of line rows.
+// A line number program: its directory and file tables and its row sequences.
 Dbg_Line_Info :: struct {
     dirs: [..] string;
     files: [..] Dbg_File_Info;
     sequences: [..] Line_Info_Sequence;
 }
 
-// A call frame instruction with its decoded operands.
+// A decoded call frame instruction.
 Dbg_Call_Frame_Address_Instruction :: struct {
     type: Call_Frame_Address_Instruction_Type;
     arg1: Argument;
