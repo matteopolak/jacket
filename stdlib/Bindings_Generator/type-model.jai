@@ -1,4 +1,3 @@
-#scope_module
 // The documentation comment of a declaration.
 //
 // `location` is set when the comment stands on lines of its own before the declaration.
@@ -6,7 +5,6 @@ Comment :: struct {
     text: string;
     location: Location;
 }
-#scope_export
 
 // A C or C++ type.
 //
