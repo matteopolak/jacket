@@ -13,7 +13,7 @@
 // - desired_name: a label for the mutex. Only kept in builds with `DEBUG` set.
 // - desired_order: a rank for the mutex. Only kept in builds with `DEBUG` set; nothing acts on it yet. -1 for none.
 // Sources: [@mimhufford/adventofcode, 2017/14.jai:17], [@rluba/wait_group, module.jai:72], [@konnortimmons1297/code_searcher, code_search.jai:461]
-init :: (using m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
+init :: (m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
     attr: Posix_Api.pthread_mutexattr_t;
 
     result := Posix_Api.pthread_mutexattr_init(*attr);
@@ -34,7 +34,7 @@ init :: (using m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
         return;
     }
 
-    result = Posix_Api.pthread_mutex_init(*csection, *attr);
+    result = Posix_Api.pthread_mutex_init(*m.csection, *attr);
     destroyed := Posix_Api.pthread_mutexattr_destroy(*attr);
 
     sdk_ok(destroyed, "pthread mutex attribute destruction failed");
@@ -49,8 +49,8 @@ init :: (using m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
 
 // Releases the resources of a mutex. It must be unlocked.
 // Sources: [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125], [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78]
-destroy :: (using m: *Mutex) {
-    result := Posix_Api.pthread_mutex_destroy(*csection);
+destroy :: (m: *Mutex) {
+    result := Posix_Api.pthread_mutex_destroy(*m.csection);
     if !sdk_ok(result, "pthread mutex destruction failed") return;
     #if THREAD_DEBUG initialized = false;
 }
@@ -66,15 +66,15 @@ destroy :: (using m: *Mutex) {
 // defer unlock(*mutex);
 // ```
 // Sources: [@rluba/wait_group, module.jai:287], [@konnortimmons1297/code_searcher, code_search.jai:38], [@gorevojd/my-jai-name, module.jai:74]
-lock :: (using m: *Mutex) {
-    result := Posix_Api.pthread_mutex_lock(*csection);
+lock :: (m: *Mutex) {
+    result := Posix_Api.pthread_mutex_lock(*m.csection);
     sdk_ok(result, "pthread mutex lock failed");
 } @Locks
 
 // Gives the mutex back. Call it from the thread that locked it.
 // Sources: [@rluba/wait_group, module.jai:288], [@konnortimmons1297/code_searcher, code_search.jai:40], [@gorevojd/my-jai-name, module.jai:75]
-unlock :: (using m: *Mutex) {
-    result := Posix_Api.pthread_mutex_unlock(*csection);
+unlock :: (m: *Mutex) {
+    result := Posix_Api.pthread_mutex_unlock(*m.csection);
     sdk_ok(result, "pthread mutex unlock failed");
 } @Unlocks
 
@@ -88,8 +88,8 @@ unlock :: (using m: *Mutex) {
 //
 // - desired_name: a label for the condition variable. Only kept in builds with `DEBUG` set.
 // Sources: [@mimhufford/adventofcode, 2017/14.jai:17], [@rluba/wait_group, module.jai:72], [@konnortimmons1297/code_searcher, code_search.jai:461]
-init :: (using cv: *Condition_Variable, desired_name := "") {
-    result := Posix_Api.pthread_cond_init(*condition_variable, null);
+init :: (cv: *Condition_Variable, desired_name := "") {
+    result := Posix_Api.pthread_cond_init(*cv.condition_variable, null);
     if !sdk_ok(result, "pthread condition initialization failed") return;
 
     #if THREAD_DEBUG {
@@ -100,8 +100,8 @@ init :: (using cv: *Condition_Variable, desired_name := "") {
 
 // Releases the resources of a condition variable. No thread may be waiting on it.
 // Sources: [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125], [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78]
-destroy :: (using cv: *Condition_Variable) {
-    result := Posix_Api.pthread_cond_destroy(*condition_variable);
+destroy :: (cv: *Condition_Variable) {
+    result := Posix_Api.pthread_cond_destroy(*cv.condition_variable);
     if !sdk_ok(result, "pthread condition destruction failed") return;
     #if THREAD_DEBUG initialized = false;
 }

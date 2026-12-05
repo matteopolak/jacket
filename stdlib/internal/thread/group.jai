@@ -4,25 +4,25 @@
 // - enable_work_stealing: lets an idle worker take work queued for another.
 // - temporary_storage_size: bytes of temporary storage for each worker.
 // Sources: [@mimhufford/adventofcode, 2017/14.jai:17], [@rluba/wait_group, module.jai:72], [@konnortimmons1297/code_searcher, code_search.jai:461]
-init :: (using group: *Thread_Group, num_threads: s32, group_proc: Thread_Group_Proc, enable_work_stealing := false, temporary_storage_size: s32 = 16384) {
-    assert(!initted && num_threads > 0 && group_proc != null);
-    if !allocator.proc allocator = context.allocator;
+init :: (group: *Thread_Group, num_threads: s32, group_proc: Thread_Group_Proc, enable_work_stealing := false, temporary_storage_size: s32 = 16384) {
+    assert(!group.initted && num_threads > 0 && group_proc != null);
+    if !group.allocator.proc group.allocator = context.allocator;
 
-    push_allocator(allocator);
-    proc = group_proc;
-    if !time_proc time_proc = clock_seconds;
+    push_allocator(group.allocator);
+    group.proc = group_proc;
+    if !group.time_proc group.time_proc = clock_seconds;
 
     records, base := NewArray(num_threads, Thread_Group.Worker_Info, alignment = cast(s32) max(cast(s64) CACHE_LINE_SIZE, align_of(Thread_Group.Worker_Info)));
 
-    worker_info = records;
-    worker_info_data_to_free = base;
-    next_worker_index = 0;
-    should_exit = false;
-    outstanding = 0;
-    init(*idle_mutex);
-    init(*idle_changed);
+    group.worker_info = records;
+    group.worker_info_data_to_free = base;
+    group.next_worker_index = 0;
+    group.should_exit = false;
+    group.outstanding = 0;
+    init(*group.idle_mutex);
+    init(*group.idle_changed);
 
-    for *worker, i: worker_info {
+    for *worker, i: group.worker_info {
         worker.group = group;
         worker.worker_index = cast(s32) i;
         init_work_list(*worker.available);
@@ -55,7 +55,7 @@ init :: (using group: *Thread_Group, num_threads: s32, group_proc: Thread_Group_
 
     }
 
-    initted = true;
+    group.initted = true;
 }
 
 // Starts the workers of `group`. Work added before this waits in the queues. Calling it again does nothing.
@@ -142,42 +142,42 @@ get_completed_work :: (group: *Thread_Group) -> [] *void {
 // Stops the workers after they finish what is queued and frees the group. Waits as long as the workers take; returns
 // `false` if a worker could not be joined.
 // Sources: [@danieltan1517/chess-jai, search.jai:11], [@ivo-balbaert/the_way_to_jai, examples/31/31.3_thread_groups.jai:20], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:132]
-shutdown :: (using group: *Thread_Group) -> bool {
-    if !initted return true;
-    if !started start(group);
+shutdown :: (group: *Thread_Group) -> bool {
+    if !group.initted return true;
+    if !group.started start(group);
 
     // Setting the stop flag is idempotent; an already true value is success.
-    compare_and_swap(*should_exit, false, true);
+    compare_and_swap(*group.should_exit, false, true);
 
-    for *worker: worker_info signal(*worker.available.semaphore);
+    for *worker: group.worker_info signal(*worker.available.semaphore);
 
-    for *worker: worker_info {
+    for *worker: group.worker_info {
         if !thread_is_done(*worker.thread, -1) return false;
     }
 
-    push_allocator(allocator);
+    push_allocator(group.allocator);
 
-    for *worker: worker_info {
+    for *worker: group.worker_info {
         if worker.thread.index == 0 continue;
         thread_deinit(*worker.thread);
         // A failed join retains the native thread and all storage it can access.
         if worker.thread.index != 0 return false;
     }
 
-    for *worker: worker_info {
-        free_work_list(*worker.available, allocator);
-        free_work_list(*worker.completed, allocator);
+    for *worker: group.worker_info {
+        free_work_list(*worker.available, group.allocator);
+        free_work_list(*worker.completed, group.allocator);
         free(worker.work_steal_indices.data);
     }
 
-    destroy(*idle_changed);
-    destroy(*idle_mutex);
-    free(worker_info_data_to_free);
-    worker_info = .{};
-    worker_info_data_to_free = null;
-    initted = false;
-    started = false;
-    if logging context.logger("thread group stopped\n", context.logger_data, Log_Info.{});
+    destroy(*group.idle_changed);
+    destroy(*group.idle_mutex);
+    free(group.worker_info_data_to_free);
+    group.worker_info = .{};
+    group.worker_info_data_to_free = null;
+    group.initted = false;
+    group.started = false;
+    if group.logging context.logger("thread group stopped\n", context.logger_data, Log_Info.{});
 
     return true;
 }

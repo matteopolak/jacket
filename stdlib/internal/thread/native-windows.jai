@@ -3,8 +3,8 @@
 // - desired_name: a label for the mutex. Only kept in builds with `DEBUG` set.
 // - desired_order: a rank for the mutex. Only kept in builds with `DEBUG` set; nothing acts on it yet. -1 for none.
 // Sources: [@mimhufford/adventofcode, 2017/14.jai:17], [@rluba/wait_group, module.jai:72], [@konnortimmons1297/code_searcher, code_search.jai:461]
-init :: (using m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
-    initialized_ok := InitializeCriticalSectionEx(*csection, 0, 0);
+init :: (m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
+    initialized_ok := InitializeCriticalSectionEx(*m.csection, 0, 0);
     if !windows_thread_check(initialized_ok != 0, "critical section initialization failed") return;
 
     #if THREAD_DEBUG {
@@ -16,20 +16,20 @@ init :: (using m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
 
 // Releases the resources of a mutex. It must be unlocked.
 // Sources: [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125], [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78]
-destroy :: (using m: *Mutex) {
-    Windows_Api.DeleteCriticalSection(*csection);
+destroy :: (m: *Mutex) {
+    Windows_Api.DeleteCriticalSection(*m.csection);
 }
 
 // Takes the mutex, waiting until no other thread holds it. Pair every `lock` with an `unlock`.
 // Sources: [@rluba/wait_group, module.jai:287], [@konnortimmons1297/code_searcher, code_search.jai:38], [@gorevojd/my-jai-name, module.jai:74]
-lock :: (using m: *Mutex) {
-    Windows_Api.EnterCriticalSection(*csection);
+lock :: (m: *Mutex) {
+    Windows_Api.EnterCriticalSection(*m.csection);
 } @Locks
 
 // Gives the mutex back. Call it from the thread that locked it.
 // Sources: [@rluba/wait_group, module.jai:288], [@konnortimmons1297/code_searcher, code_search.jai:40], [@gorevojd/my-jai-name, module.jai:75]
-unlock :: (using m: *Mutex) {
-    Windows_Api.LeaveCriticalSection(*csection);
+unlock :: (m: *Mutex) {
+    Windows_Api.LeaveCriticalSection(*m.csection);
 } @Unlocks
 
 #scope_module
@@ -48,8 +48,8 @@ leave_critical_section :: (csection: *Per_OS_Critical_Section_Type) #expand {
 //
 // - desired_name: a label for the condition variable. Only kept in builds with `DEBUG` set.
 // Sources: [@mimhufford/adventofcode, 2017/14.jai:17], [@rluba/wait_group, module.jai:72], [@konnortimmons1297/code_searcher, code_search.jai:461]
-init :: (using cv: *Condition_Variable, desired_name := "") {
-    Windows_Api.InitializeConditionVariable(*condition_variable);
+init :: (cv: *Condition_Variable, desired_name := "") {
+    Windows_Api.InitializeConditionVariable(*cv.condition_variable);
 
     #if THREAD_DEBUG {
         initialized = true;
@@ -59,9 +59,9 @@ init :: (using cv: *Condition_Variable, desired_name := "") {
 
 // Releases the resources of a condition variable. No thread may be waiting on it.
 // Sources: [@gufnz/jaimodules-jai_parser, examples/service_worker_test.jai:125], [@arjenwitteveen/jai-midi, queue.jai:19], [@neichler-digital/1brc-ai-results, projects/jai/performance-aware/main.jai:78]
-destroy :: (using cv: *Condition_Variable) {
+destroy :: (cv: *Condition_Variable) {
     // Win32 condition variables have no destruction API or allocated resource.
-    condition_variable = .{};
+    cv.condition_variable = .{};
 }
 
 // Waits on a raw operating-system condition variable, giving up after `wait_time_ms` (never, when negative). Prefer
