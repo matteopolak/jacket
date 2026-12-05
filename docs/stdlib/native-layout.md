@@ -4,7 +4,7 @@ The platform-specific parts of `Socket`, `rpmalloc` and the shared C-library dec
 
 ## Where the platform code lives
 
-- **Socket.** `Socket/module.jai` loads `internal/net/socket.jai`. That file `#load`s a generated ABI file per OS (`socket-abi-{macos,linux,android,windows}.jai`), the shared `socket-posix.jai` and `socket-cmsg.jai`, and per-OS `socket-fields-*.jai`.
+- **Socket.** `Socket/module.jai` loads `internal/net/socket.jai`. That file `#load`s a generated ABI file per OS (`socket-abi-{macos,linux,android,windows}.jai`), the shared `socket-posix.jai` and `socket-cmsg.jai`.
 - **rpmalloc.** `internal/bindings/rpmalloc-{heaps,sdk,callbacks}` have one `#if` block per (OS, CPU, profile). Library and symbol names must be string literals, so they cannot be computed. Unsupported combinations hit `#assert false`.
 - **libc.** `internal/libc` declares `c_malloc`, `c_realloc`, `c_free`, `c_abort`, `c_exit`, `c_strerror` and `c_getenv` once. Declare a further C call there, not in the file that needs it.
 - **Other shared files.** `internal/files/windows-text.jai` holds UTF-8 and UTF-16 conversions. `internal/numerics/ui_types.jai` serves `GetRect` and `GetRect_LeftHanded`.

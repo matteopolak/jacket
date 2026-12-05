@@ -23,8 +23,6 @@ SOCKET_ERROR :: -1;
 
 // The error `get_last_socket_error()` reports when a non-blocking call has nothing to do yet.
 SOCKET_WOULDBLOCK :: cast(Wasi.OS_Error_Code) 11;
-// The error for a non-blocking `connect` under way. WASI cannot connect, so nothing reports it.
-SOCKET_WOULDBLOCK_CONNECT :: cast(Wasi.OS_Error_Code) 115;
 // The error every call that cannot exist on WASI reports.
 SOCKET_UNSUPPORTED :: cast(Wasi.OS_Error_Code) Wasi.ENOSYS;
 
@@ -231,17 +229,9 @@ close_and_reset :: (s: *Socket, loc := #caller_location) {
     }
 }
 
-FD_BITS_ELEMENT_TYPE :: type_of(fd_set.fds_bits[0]);
-
-BITS_PER_FD_SET_MASK :: size_of(FD_BITS_ELEMENT_TYPE) * 8;
-
-check_fd_set :: (fd: s32, set: *fd_set) -> bool {
-    return set != null && fd >= 0 && fd < size_of(fd_set) * 8;
-}
-
 // Whether descriptor `fd` is in `set`; 0 for a null set and for a descriptor outside the set.
 FD_ISSET :: (fd: s32, set: *fd_set) -> s32 {
-    if !check_fd_set(fd, set) return 0;
+    if !fits_set(fd, set) return 0;
     bits := cast(*u8) set;
     if (bits[fd / 8] & ((cast(u8) 1) << (fd % 8))) != 0 return 1;
     return 0;
@@ -250,14 +240,14 @@ FD_ISSET :: (fd: s32, set: *fd_set) -> s32 {
 // Adds descriptor `fd` to `set`; one past the set's capacity is ignored.
 FD_SET :: (fd: s32, set: *fd_set) {
     if fd >= size_of(fd_set) * 8 return;
-    assert(check_fd_set(fd, set));
+    assert(fits_set(fd, set));
     (cast(*u8) set)[fd / 8] |= (cast(u8) 1) << (fd % 8);
 }
 
 // Removes descriptor `fd` from `set`.
 FD_CLR :: (fd: s32, set: *fd_set) {
     if fd >= size_of(fd_set) * 8 return;
-    assert(check_fd_set(fd, set));
+    assert(fits_set(fd, set));
     (cast(*u8) set)[fd / 8] &= ~((cast(u8) 1) << (fd % 8));
 }
 
@@ -271,6 +261,7 @@ refuse_address :: () -> s32 {
 
 #scope_file
 Wasi :: #import "internal/files/wasi-libc";
+#import "internal/descriptor-set";
 #import "Basic";
 
 libc :: #system_library "libc"; @native(external)

@@ -17,7 +17,7 @@ main :: () {
     check_ipv6_formatting();
     check_fd_set();
     #if OS != .WINDOWS check_control_message_macros();
-    #if OS == .WINDOWS assert(IOW(#char "f", 126, u32) == FIONBIO, "IOW('f', 126, u32) is FIONBIO");
+    #if OS == .WINDOWS assert(cast,no_check(u32) FIONBIO == 0x8004667e, "FIONBIO is IOW('f', 126, u32)");
     check_tcp();
     check_refused_connection();
     check_closed_peer();

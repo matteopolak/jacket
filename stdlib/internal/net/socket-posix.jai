@@ -17,9 +17,6 @@ SOCKET_ERROR :: -1;
 // macOS and Android `EAGAIN` has the same value for the sockets here.
 // Sources: [@dbechrd/jai-netcode, module.jai:1258], [@pursche/hyperserve, module.jai:800], [@candtechsoftware/jainet, src/modules.jai:95]
 SOCKET_WOULDBLOCK :: cast(Posix_Api.OS_Error_Code) Posix_Api.EWOULDBLOCK;
-// The error `get_last_socket_error()` reports when a non-blocking `connect` has started and is still in progress
-// (`EINPROGRESS` on Unix). Wait for the socket to become writable, then read `SO_ERROR` to learn the outcome.
-SOCKET_WOULDBLOCK_CONNECT :: cast(Posix_Api.OS_Error_Code) Posix_Api.EINPROGRESS;
 
 // Prepares the socket layer and returns whether it is ready.
 //
@@ -37,8 +34,8 @@ socket_init :: inline () -> bool {
 
 // The error code of the last failed socket call on this thread: `errno` on Unix, `WSAGetLastError` on Windows.
 //
-// Read it straight after the call that failed, before any other call can replace it. Compare it with `SOCKET_WOULDBLOCK`,
-// `SOCKET_WOULDBLOCK_CONNECT` or the platform's own error constants.
+// Read it straight after the call that failed, before any other call can replace it. Compare it with `SOCKET_WOULDBLOCK`
+// or the platform's own error constants.
 //
 // ```jai,skip_on(wasm)
 // assert(socket_init());
@@ -66,7 +63,7 @@ get_last_socket_error :: inline () -> Posix_Api.OS_Error_Code {
 // Switches `s` between blocking and non-blocking mode and returns whether it worked.
 //
 // In non-blocking mode `recv`, `send`, `accept` and `connect` return -1 (or `INVALID_SOCKET`) instead of waiting, and
-// `get_last_socket_error()` is `SOCKET_WOULDBLOCK` (or `SOCKET_WOULDBLOCK_CONNECT` for a connect under way). Reads and
+// `get_last_socket_error()` is `SOCKET_WOULDBLOCK` (or `EINPROGRESS` for a connect under way). Reads and
 // writes can then move fewer bytes than asked for. A failure is logged through `context.logger`, and the mode is left as it
 // was. New sockets start in blocking mode.
 //
@@ -179,17 +176,6 @@ close_and_reset :: (s: *Socket, loc := #caller_location) {
     }
 }
 
-// The type of one element of an `fd_set`.
-FD_BITS_ELEMENT_TYPE :: type_of(fd_set.fds_bits[0]);
-
-// How many descriptors one element of an `fd_set` holds.
-BITS_PER_FD_SET_MASK :: size_of(FD_BITS_ELEMENT_TYPE) * 8;
-
-// Whether `fd` can be an index into `set`: the set is not null and `fd` lies in `0 ..< size_of(fd_set) * 8`.
-check_fd_set :: (fd: s32, set: *fd_set) -> bool {
-    return set != null && fd >= 0 && fd < size_of(fd_set) * 8;
-}
-
 // Returns 1 when descriptor `fd` is in `set` and 0 when it is not. A null set, a negative descriptor and one past the
 // set's capacity (usually 1024) count as not in the set. After `select` returns, use it to ask which descriptors are ready.
 //
@@ -203,7 +189,7 @@ check_fd_set :: (fd: s32, set: *fd_set) -> bool {
 // ```
 // Sources: [@dirthutgames/emberborn-voxel, modules/enet/module.jai:1324], [@dbechrd/dlb_001, enet/enet.jai:370], [@rytc/enet-jai, enet.jai:1322]
 FD_ISSET :: (fd: s32, set: *fd_set) -> s32 {
-    if !check_fd_set(fd, set) return 0;
+    if !fits_set(fd, set) return 0;
     bits := cast(*u8) set;
     if (bits[descriptor_byte(fd)] & ((cast(u8) 1) << (fd % 8))) != 0 return 1;
     return 0;
@@ -224,7 +210,7 @@ FD_ISSET :: (fd: s32, set: *fd_set) -> s32 {
 // Sources: [@dirthutgames/emberborn-voxel, modules/enet/module.jai:1314], [@dbechrd/dlb_001, enet/enet.jai:368], [@rytc/enet-jai, enet.jai:1312]
 FD_SET :: (fd: s32, set: *fd_set) {
     if fd >= size_of(fd_set) * 8 return;
-    assert(check_fd_set(fd, set));
+    assert(fits_set(fd, set));
     (cast(*u8) set)[descriptor_byte(fd)] |= (cast(u8) 1) << (fd % 8);
 }
 
@@ -243,7 +229,7 @@ FD_SET :: (fd: s32, set: *fd_set) {
 // Sources: [@dbechrd/dlb_001, enet/enet.jai:369]
 FD_CLR :: (fd: s32, set: *fd_set) {
     if fd >= size_of(fd_set) * 8 return;
-    assert(check_fd_set(fd, set));
+    assert(fits_set(fd, set));
     (cast(*u8) set)[descriptor_byte(fd)] &= ~((cast(u8) 1) << (fd % 8));
 }
 
@@ -271,4 +257,5 @@ refuse_address :: () -> s32 {
 
 #scope_file
 #import "Basic";
+#import "internal/descriptor-set";
 Posix_Api :: #import "internal/bindings/posix-api";

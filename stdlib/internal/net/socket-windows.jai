@@ -28,16 +28,10 @@ SOCKET_ERROR :: -1;
 // ```
 // Sources: [@dbechrd/jai-netcode, module.jai:1258], [@pursche/hyperserve, module.jai:800], [@candtechsoftware/jainet, src/modules.jai:95]
 SOCKET_WOULDBLOCK :: WSAEWOULDBLOCK;
-// The error a non-blocking `connect` leaves while the connection is still being made. On Windows it
-// is the same as `SOCKET_WOULDBLOCK`; on Unix it differs.
-SOCKET_WOULDBLOCK_CONNECT :: SOCKET_WOULDBLOCK;
-
-// Builds a Winsock `ioctlsocket` control code from a group character, a command number and the type of its argument.
-IOW :: Control.IOW;
 
 // Official Winsock2 FIONBIO encoding; the character literal form is incomplete.
 // Sources: [@dirthutgames/emberborn-voxel, modules/enet/module.jai:1254], [@rytc/enet-jai, enet.jai:1252]
-FIONBIO :: #run IOW(102, 126, u32);
+FIONBIO :: #run Control.IOW(102, 126, u32);
 
 // Starts Winsock 2.2 and returns whether it is ready.
 //
@@ -64,7 +58,7 @@ socket_init :: () -> bool {
 
 // The error code of the last failed socket call on this thread: `WSAGetLastError` on Windows, `errno` on Unix.
 //
-// Read it straight after the call that failed. Compare it with `SOCKET_WOULDBLOCK`, `SOCKET_WOULDBLOCK_CONNECT` or the
+// Read it straight after the call that failed. Compare it with `SOCKET_WOULDBLOCK` or the
 // `WSAE...` constants.
 //
 // ```jai,skip_on(wasm)

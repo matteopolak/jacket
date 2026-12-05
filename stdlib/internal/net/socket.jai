@@ -3,7 +3,6 @@
 #if OS == .WINDOWS {
     #load "socket-abi-windows.jai";
     #load "socket-windows.jai";
-    #load "socket-fields-windows.jai";
 } else #if OS == .WASM {
     #load "socket-wasm.jai";
 } else {
@@ -13,17 +12,14 @@
 
 #if OS == .MACOS {
     #load "socket-abi-macos.jai";
-    #load "socket-fields-macos.jai";
 }
 
 #if OS == .LINUX {
     #load "socket-abi-linux.jai";
-    #load "socket-fields-tcp-unix.jai";
 }
 
 #if OS == .ANDROID {
     #load "socket-abi-android.jai";
-    #load "socket-fields-tcp-unix.jai";
 }
 
 // Appends an IPv4 address to `builder` as dotted decimal, such as `127.0.0.1`.
