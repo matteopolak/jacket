@@ -26,7 +26,7 @@ EXPECT_PIXEL_SCALE=2 FRAME=/absolute/frame.png bash examples/game2d/tools/smoke_
 Window_Creation chooses per-monitor v2 awareness before creating the first Win32 window,
 queries `GetDpiForWindow`, and Input applies `WM_DPICHANGED`'s suggested outer rectangle.
 An embedding process that already selected DPI awareness keeps its policy. On X11,
-`get_pixel_scale` reads `Xft.dpi` from the current root `RESOURCE_MANAGER` property. Without
+`Extensions/Desktop`'s `get_pixel_scale` reads `Xft.dpi` from the current root `RESOURCE_MANAGER` property. Without
 a valid setting it estimates DPI from the window's screen width in pixels and millimetres.
 Explicit DPI keeps fractional scales (120 → 1.25, 144 → 1.5, 192 → 2); physical estimates
 round to the nearest integer, ties up. Values outside 48–768 DPI fall back to 1; scales

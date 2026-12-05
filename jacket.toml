@@ -156,6 +156,7 @@ portable = ["stdlib/**"]
 "stdlib/File/native-windows.jai" = ["windows"]
 "stdlib/File_Utilities/windows-abi.jai" = ["windows"]
 "stdlib/internal/files/windows-text.jai" = ["windows"]
+"stdlib/internal/files/windows-view.jai" = ["windows"]
 "stdlib/BuildCpp/cpp-windows.jai" = ["windows"]
 "stdlib/Process/windows.jai" = ["windows"]
 "stdlib/Process/windows-types.jai" = ["windows"]
@@ -313,7 +314,7 @@ modules = [
     "stdlib/File", "stdlib/File_Utilities", "stdlib/File_Watcher", "stdlib/Process",
     "stdlib/System", "stdlib/Clipboard", "stdlib/Command_Line", "stdlib/Simple_Package",
     "stdlib/Extensions/Args", "stdlib/Extensions/Environment", "stdlib/Extensions/Assets", "stdlib/Extensions/Pty",
-    "stdlib/Extensions/Simple_Package",
+    "stdlib/Extensions/Simple_Package", "stdlib/Extensions/File_Map",
 ]
 
 [[doc.group]]

@@ -183,6 +183,8 @@ Fuzzing and parser fixes.
 - `Check` exports `do_error_checking` on every OS, and `Curl` takes `LINUX_USE_SYSTEM_LIBRARY`.
 - `System.read_cpu_counter` counts whole seconds on macOS, Linux and other non-x64 targets, so it no longer wraps every second.
 - `X11` `enable_drag_and_drop` registers the window under the standard XDND atom names, so drag sources find it.
+- `Extensions/File_Map` has `unmap_entire_file` for a file read with `map_entire_file_start`; it replaces `map_entire_file_end`.
+- `Extensions/Desktop` has `get_pixel_scale`, which `Window_Creation` no longer exports.
 
 #### Language server
 

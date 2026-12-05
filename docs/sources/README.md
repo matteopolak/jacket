@@ -18,7 +18,7 @@ A key says what the source is, so a citation can be read without the catalogue. 
 - Specs: `spec-<publisher>-<document>`, as in `spec-macos-sdk-mach-o-loader-h`: a published header or format document that defines the name. [`specs.md`](specs.md) has one `## key` entry per spec with its title, publisher and URL, and `specs.json` says where each header is read from; the location is the name as the document defines it.
 - When two sources would get the same key, the later one gets a short suffix from its id.
 - `keys.json` maps each code source (`<repository URL>@<commit>`) to its key and `media-keys.json` maps each video and post (`youtube:<video id>`, `hn:<item id>`, ...) to its key. They only grow: a source keeps its key, new sources get theirs, nothing is renamed or removed.
-- A key cited in a comment must have a `## key` heading in this folder. `tools/ci/check_stdlib_sources.py` checks that, checks the lines against the [manifests](#manifests), and reports the public declarations that have no `Sources:` line; `--require-sources` makes a public name without one an error.
+- A key cited in a comment must have a `## key` heading in this folder. `tools/ci/check_stdlib_sources.py` checks that, checks the lines against the [manifests](#manifests), and fails on any public declaration that has no `Sources:` line.
 
 ## Modules that follow a format
 

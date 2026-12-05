@@ -27,6 +27,10 @@ while running {
 
 Apps on [UI](ui.md) do not call this directly. Set `App_Options.menus` and the app loop creates the menu, pumps events and positions the IME.
 
+## Pixel scale
+
+`get_pixel_scale(window)` returns the desktop scale of a window as a multiple of 96 DPI: 2 on a Retina display, 1.25 at 120 DPI. Window sizes and input coordinates keep the window system's units; use the scale for fonts and UI. It works on macOS, Windows and Linux.
+
 ## Menus
 
 `Menu_Item` is a flat entry:
