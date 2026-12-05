@@ -7,7 +7,7 @@ backtrace :: (ctx: *CONTEXT, skips: s32) #no_context {
 // The exception filter the runtime installs: prints the report, then lets the exception end the
 // program.
 // Sources: [@yasinkaraaslan/gaco, Gaco/backends/d3d11.jai:1540]
-handle_exception :: (using pExceptionInfo: *EXCEPTION_POINTERS) -> s32 #c_call {
+handle_exception :: (pExceptionInfo: *EXCEPTION_POINTERS) -> s32 #c_call {
     return native_handle(pExceptionInfo, *State.saved_context, State.own_process);
 }
 
