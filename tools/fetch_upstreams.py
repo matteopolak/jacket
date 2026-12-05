@@ -1055,23 +1055,36 @@ def cache_dir(repo: str) -> Path:
     return shared_output_dir("cache", "upstream") / f"{repo.replace('/', '--')}.git"
 
 
+CLONE_TIMEOUT = 900
+
+
+def clone_bare(repo: str, cache: Path) -> None:
+    """Clone `repo` as the bare `cache`. A clone that stalls (a slow network) is stopped after
+    CLONE_TIMEOUT seconds, and a partial clone never takes the place of the cache."""
+    partial = cache.with_suffix(".partial")
+    shutil.rmtree(partial, ignore_errors=True)
+    subprocess.run(
+        [
+            "git",
+            "clone",
+            "--bare",
+            "--filter=blob:none",
+            "--depth=128",
+            f"https://github.com/{repo}.git",
+            str(partial),
+        ],
+        check=True,
+        timeout=CLONE_TIMEOUT,
+    )
+    partial.rename(cache)
+
+
 def fetch(repo: str, since: datetime, pinned: dict | None = None) -> dict:
     key = repo.replace("/", "--")
     cache = cache_dir(repo)
     cache.parent.mkdir(parents=True, exist_ok=True)
     if not cache.exists():
-        subprocess.run(
-            [
-                "git",
-                "clone",
-                "--bare",
-                "--filter=blob:none",
-                "--depth=128",
-                f"https://github.com/{repo}.git",
-                str(cache),
-            ],
-            check=True,
-        )
+        clone_bare(repo, cache)
     # Existing manifest pins win even on a machine with no cache.
     revision = (
         pinned["revision"]
