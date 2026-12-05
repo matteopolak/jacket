@@ -5,6 +5,7 @@ Usage: tools/ci/check_stdlib_sources.py [--require-sources]
 
 - Fails when a `[@key, ...]` in a `// Sources:` comment line names a key with no `## key` heading in
   `docs/sources/*.md`.
+- Fails when a `[@key` in a page under `docs/language/reference` names a key with no heading there.
 - Fails when the `Sources:` lines of `stdlib/` differ from what `tools/sources/generate_sources.py` writes from the
   manifests in `docs/sources/citations/`, or when a manifest has a row that is not sorted, names a declaration that
   is not public, a key with no heading or a location that does not fit the key. Run the generator to fix the files.
@@ -24,6 +25,7 @@ from collections import Counter
 from pathlib import Path
 
 from sources import citations as manifests
+from sources import media
 from sources import declarations, generate_sources
 from sources.generate_sources import SOURCES
 from sources.media import locator_problem
@@ -31,6 +33,7 @@ from toolkit.repo import ROOT
 
 STDLIB = ROOT / "stdlib"
 CATALOGUE = ROOT / "docs/sources"
+REFERENCE = ROOT / "docs/language/reference"
 CITATION = re.compile(r"\[@([^\s,\]]+)(?:,\s*([^\]]*?))?\s*\]")
 HEADING = re.compile(r"^## (\S+)\s*$", re.M)
 
@@ -52,6 +55,16 @@ def unknown_keys(files: dict[Path, str], known: set[str], root: Path = ROOT) -> 
                     problems.append(f"{where}: `{key}` has no heading in docs/sources")
                 elif (why := locator_problem(key, locator)):
                     problems.append(f"{where}: `[@{key}, {locator}]`: {why}")
+    return problems
+
+
+def reference_problems(pages: Path, known: set[str], root: Path = ROOT) -> list[str]:
+    """`page:line: key` for each citation in a page of the language reference that names a key with no heading."""
+    problems = []
+    for page in sorted(pages.rglob("*.md")):
+        for number, line in enumerate(page.read_text().splitlines(), 1):
+            problems += [f"{page.relative_to(root)}:{number}: `{key}` has no heading in docs/sources"
+                         for key in dict.fromkeys(media.CITED.findall(line)) if key not in known]
     return problems
 
 
@@ -117,7 +130,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--require-sources", action="store_true", help="fail when a public name has no Sources line")
     args = parser.parse_args()
-    problems = unknown_keys(stdlib_files(), known_keys())
+    problems = unknown_keys(stdlib_files(), known_keys()) + reference_problems(REFERENCE, known_keys())
     rows = declarations.public_declarations()
     problems += manifest_problems(rows) + stale_problems(rows, manifests.load())
     for problem in problems:
