@@ -1,0 +1,986 @@
+feature	kind	impl	evidence	corpus_files	corpus_example	claims	claim_example	ocr	ocr_example	citations	citation_example	note
+if	keyword	crates/jaic-syntax/src/parser/stmt.rs:38	corpus+claims	5842	0xab3--jai-libav/generate.jai:51	507	claim:3537e12f0648 jblow-talks/DN6kY5iH8ys@4:44:47	0		0		
+ifx	keyword	crates/jaic-syntax/src/parser/stmt.rs:39	corpus+claims	2090	44434241--editool/window_ext.jai:159	21	claim:02a2fbd51dd4 stream-archives/6n5OiGuBm2U@3:47:17	0		0		
+then	keyword	crates/jaic-syntax/src/parser/stmt.rs:424	corpus+claims	3143	44434241--editool/window_ext.jai:159	152	claim:48661c358f4c stream-archives/9nx08aBjG5s@3:21:15	0		0		
+else	keyword	crates/jaic-syntax/src/parser/stmt.rs:426	corpus+claims	4412	44434241--editool/window_ext.jai:145	64	claim:73cc042a8cfa stream-archives/KR8ugIMaGUc@2:33:00	0		0		
+case	keyword	crates/jaic-syntax/src/parser/stmt.rs:49	corpus+claims	2810	44434241--editool/main.jai:472	104	claim:7f2d8904e5b8 stream-archives/kAOYy-AaYHQ@2:43:07	0		0		
+for	keyword	crates/jaic-syntax/src/parser/stmt.rs:41	corpus+claims	4503	44434241--editool/window_ext.jai:106	1797	claim:31eb6742a93e stream-archives/l0ayvWL3Gog@2:30:26	0		0		
+while	keyword	crates/jaic-syntax/src/parser/stmt.rs:40	corpus+claims	2996	44434241--editool/window_ext.jai:141	288	claim:50fa82fae9f5 stream-archives/_gjMXkO3v40@0:06:50	0		0		
+break	keyword	crates/jaic-syntax/src/parser/stmt.rs:42	corpus+claims	2313	44434241--editool/window_ext.jai:181	53	claim:5ab02be7398f stream-archives/16F0PAWNVxo@3:58:07	0		0		
+continue	keyword	crates/jaic-syntax/src/parser/stmt.rs:43	corpus+claims	2107	44434241--editool/main.jai:379	48	claim:679ec88cba6b jblow-streams/_XH4JW5k3cI@0:18:11	0		0		
+return	keyword	crates/jaic-syntax/src/parser/stmt.rs:45	corpus+claims	6684	0xab3--jai-libav/generate.jai:24	466	claim:1079b774b735 stream-archives/dZ61jRlGSNU@0:51:05	0		0		
+remove	keyword	crates/jaic-syntax/src/parser/stmt.rs:44	corpus+claims	379	44434241--editool/buffer.jai:610	42	claim:5ab02be7398f stream-archives/16F0PAWNVxo@3:58:07	0		0		
+defer	keyword	crates/jaic-syntax/src/parser/stmt.rs:46	corpus+claims	2062	44434241--editool/window_ext.jai:210	178	claim:6db42f11ecf2 collected-youtube/-8p-Jd9n-_I@0:45:20	0		0		
+push_context	keyword	crates/jaic-syntax/src/parser/stmt.rs:48	corpus+claims	278	44434241--editool/fzf.jai:78	15	claim:d215e5032da9 collected-youtube/Vv6_FgeoGOk@1:49:58	0		0		
+using	keyword	crates/jaic-syntax/src/parser/stmt.rs:47	corpus+claims	2808	0xab3--jai-libav/generate.jai:18	553	claim:0ad540a4f217 stream-archives/3GxLxfmMOc0@0:34:52	0		0		
+struct	keyword	crates/jaic-syntax/src/parser/expr.rs:682	corpus+claims	5374	44434241--editool/window_ext.jai:10	1068	claim:4aac62cb9db4 jblow-streams/_tMb7OS2TOU@2:18:50	0		0		
+union	keyword	crates/jaic-syntax/src/parser/aggregate.rs:16	corpus+claims	941	4iwen--jai-imgui/unix.jai:3279	40	claim:4bb0c43c20d5 stream-archives/ivB54Rvio1s@0:13:50	0		0		
+enum	keyword	crates/jaic-syntax/src/parser/expr.rs:683	corpus+claims	1955	44434241--editool/main.jai:155	321	claim:2d2b4572d9ff jblow-streams/_tMb7OS2TOU@2:19:19	0		0		
+enum_flags	keyword	crates/jaic-syntax/src/parser/aggregate.rs:134	corpus+claims	505	44434241--editool/main.jai:163	21	claim:b81b4b180e38 jblow-streams/_tMb7OS2TOU@2:18:50	0		0		
+operator	keyword	crates/jaic-syntax/src/parser/expr.rs:861	corpus+claims	224	44434241--editool/window_ext.jai:22	274	claim:8ce728facd97 stream-archives/2wBWC1FsueQ@1:17:10	0		0		
+inline	keyword	crates/jaic-syntax/src/parser/expr.rs:317	corpus+claims	2142	44434241--editool/main.jai:106	97	claim:a8d248b1c2ef jblow-streams/4nXew3l2sfg@0:52:28	0		0		
+no_inline	keyword	crates/jaic-syntax/src/parser/expr.rs:165	corpus+claims	13	Arkaen--ButteryTaskbar2/main.jai:191	2	claim:aa30f137b95b written/gist:850acd3a5417d09108300de0ff3cba16/osor_jai.sublime-syntax	0		0		
+interface	keyword	crates/jaic-syntax/src/parser/expr.rs:1026	corpus+claims	96	BerkUnver--StealthSokoban/source/editor.jai:87	37	claim:181069e0bba2 stream-archives/un9RUfItj9M@2:54:15	0		0		
+cast	keyword	crates/jaic-syntax/src/parser/expr.rs:163	corpus+claims	4779	44434241--editool/window_ext.jai:387	166	claim:3b9231eb7443 stream-archives/2jKN7SZDR6U@0:23:00	0		0		
+xx	keyword	crates/jaic-syntax/src/parser/expr.rs:164	corpus+claims	2493	44434241--editool/main.jai:470	25	claim:5bb638c5e21b community-videos/6NlSkpkCct0@4:22:08	0		0		
+true	literal	crates/jaic-syntax/src/parser/expr.rs:670	corpus+claims	4535	0xab3--jai-libav/generate.jai:8	111	claim:32f9081ddc10 stream-archives/1vzyU37VKFc@0:28:04	0		0		
+false	literal	crates/jaic-syntax/src/parser/expr.rs:670	corpus+claims	4678	0xab3--jai-libav/generate.jai:6	165	claim:193731ab5d34 stream-archives/x7bFnakoE5A@4:27:11	0		0		
+null	literal	crates/jaic-syntax/src/parser/expr.rs:674	corpus+claims	3111	44434241--editool/window_ext.jai:393	129	claim:4804489a0056 stream-archives/CfjvpKKMarI@0:12:34	0		0		
+it	implicit-name	crates/jaic/src/sema/code_export/stmt.rs:275	corpus+claims	3317	44434241--editool/window_ext.jai:107	1401	claim:a7a0dc47d22a jblow-streams/N2UdveBwWY4@2:17:31	0		0		
+it_index	implicit-name	crates/jaic/src/sema/code_export/stmt.rs:275	corpus+claims	1276	44434241--editool/main.jai:353	19	claim:7f4537a674f3 stream-archives/4MBXWFfGYpo@1:20:42	0		0		
+context	implicit-name	crates/jaic-syntax/src/parser/expr.rs:678	corpus+claims	933	44434241--editool/window_ext.jai:79	333	claim:d2a301e63abb community-videos/WptjbQ0kf1k@2:39:27	0		0		
+size_of	builtin-procedure	crates/jaic/src/sema/scope/builtins.rs:54	corpus+claims	1862	44434241--editool/utils.jai:13	13	claim:606b15dc00d2 stream-archives/RF06v-7h9PQ@2:25:36	0		0		
+type_of	builtin-procedure	crates/jaic/src/sema/scope/builtins.rs:55	corpus+claims	550	44434241--editool/exec.jai:79	8	claim:e7da028eb4bd jblow-streams/8fl8Xo7AGG4@0:05:30	0		0		
+code_of	builtin-procedure	crates/jaic/src/sema/scope/builtins.rs:56	corpus+claims	2	Stuart-Mouse--jai-code-format/examples/test.jai:39	3	claim:53921a5590ce community-videos/7Uf4fnu6qyM@0:58:06	0		0		
+type_info	builtin-procedure	crates/jaic/src/sema/scope/builtins.rs:57	corpus+claims	399	44434241--editool/exec.jai:1264	30	claim:e48a5b638b95 jblow-streams/pgiVrhsGkKY@0:12:45	0		0		
+initializer_of	builtin-procedure	crates/jaic/src/sema/scope/builtins.rs:58	corpus+claims	32	52gearsent-svg--focus/src/utils/array.jai:105	2	claim:d366275e06d0 collected-youtube/9f_BjCwY-WY@2:14:26	0		0		
+is_constant	builtin-procedure	crates/jaic/src/sema/scope/builtins.rs:59	corpus+claims	39	IrvingWash--meshuggah/modules/GLFW/module.jai:185	6	claim:e0db6224036f jblow-streams/b5ATngfKQP4@0:05:16	0		0		
+align_of	builtin-procedure	crates/jaic/src/sema/scope/builtins.rs:60	corpus	3	judah-caruso--jai-hot-reload/source/util.jai:82	0		0		0		
+offset_of	builtin-procedure	crates/jaic/src/sema/scope/builtins.rs:61	corpus+claims	26	DavidColson--VulkanRenderer/src/imgui_backend.jai:1011	1	claim:fc38a0cab6dc collected-youtube/SmGTKcTzP_w@1:37:08	0		0		
+is_value_type	builtin-procedure	crates/jaic/src/sema/scope/builtins.rs:62	none	0		0		0		0		not in the lexicon table
+bool	builtin-type	crates/jaic/src/sema/scope/builtins.rs:17	corpus+claims	4081	0xab3--jai-libav/generate.jai:27	158	claim:22e26bdafe28 stream-archives/d3AqE1Z49o4@2:43:30	0		0		
+int	builtin-type	crates/jaic/src/sema/scope/builtins.rs:22	corpus+claims	2302	44434241--editool/window_ext.jai:11	85	claim:42672e1e66e1 stream-archives/ShNFl0cVY4c@0:04:48	0		0		
+float	builtin-type	crates/jaic/src/sema/scope/builtins.rs:29	corpus+claims	1934	44434241--editool/exec.jai:980	125	claim:88dc79830980 stream-archives/0CU_f43ETD8@0:22:56	0		0		
+float16	builtin-type	crates/jaic/src/sema/scope/builtins.rs:30	corpus	23	Grouflon--raylib-jai/wasm.jai:1438	0		0		0		
+float32	builtin-type	crates/jaic/src/sema/scope/builtins.rs:31	corpus+claims	484	AmitPress--jpm/src/platform/linux.jai:263	12	claim:1cc040c93168 stream-archives/EmulLcXt9hE@2:31:01	0		0		
+float64	builtin-type	crates/jaic/src/sema/scope/builtins.rs:32	corpus+claims	1037	4iwen--jai-imgui/unix.jai:985	44	claim:22e26bdafe28 stream-archives/d3AqE1Z49o4@2:43:30	0		0		
+float128	builtin-type	crates/jaic/src/sema/scope/builtins.rs:33	none	0		0		0		0		
+string	builtin-type	crates/jaic/src/sema/scope/builtins.rs:34	corpus+claims	4125	0xab3--jai-libav/generate.jai:17	467	claim:0d0fb28fbc98 stream-archives/rJ_8Kj_VcqE@2:58:15	0		0		
+void	builtin-type	crates/jaic/src/sema/scope/builtins.rs:16	corpus+claims	2593	44434241--editool/ask.jai:5	62	claim:a4085d93be5e stream-archives/ik9WZhKK8nE@1:41:04	0		0		
+s8	builtin-type	crates/jaic/src/sema/scope/builtins.rs:18	corpus+claims	401	44434241--editool/main.jai:551	5	claim:3dbc26441eaa stream-archives/SVYTvxGA1Yo@0:45:04	0		0		
+s16	builtin-type	crates/jaic/src/sema/scope/builtins.rs:19	corpus+claims	656	44434241--editool/main.jai:812	1	claim:877c01c4d640 stream-archives/Hc54pB7IXak@2:00:30	0		0		
+s32	builtin-type	crates/jaic/src/sema/scope/builtins.rs:20	corpus+claims	3706	44434241--editool/window_ext.jai:105	66	claim:3d7ea6632b5f stream-archives/hx8laU_uyB4@2:44:13	0		0		
+s64	builtin-type	crates/jaic/src/sema/scope/builtins.rs:21	corpus+claims	2506	44434241--editool/fzf.jai:201	60	claim:eb9e69cd49ec community-videos/GOVgPaLyHE0@5:30:16	0		0		
+s128	builtin-type	crates/jaic/src/sema/scope/builtins.rs:27	none	0		0		0		0		
+u8	builtin-type	crates/jaic/src/sema/scope/builtins.rs:23	corpus+claims	3487	44434241--editool/window_ext.jai:65	53	claim:3b9231eb7443 stream-archives/2jKN7SZDR6U@0:23:00	0		0		
+u16	builtin-type	crates/jaic/src/sema/scope/builtins.rs:24	corpus+claims	1076	44434241--editool/exec.jai:636	13	claim:51be0fb9e82f stream-archives/0CU_f43ETD8@0:58:34	0		0		
+u32	builtin-type	crates/jaic/src/sema/scope/builtins.rs:25	corpus+claims	3167	44434241--editool/main.jai:255	43	claim:c900caacf1e0 written/gist:a8f24da9e5d63180cbb65e598316874c/Bitfields.jai	0		0		
+u64	builtin-type	crates/jaic/src/sema/scope/builtins.rs:26	corpus+claims	1900	4iwen--jai-imgui/unix.jai:40	30	claim:c1bb5e3730ff stream-archives/uxOpCSx9t6A@2:05:00	0		0		
+u128	builtin-type	crates/jaic/src/sema/scope/builtins.rs:28	corpus	13	oh-facts--game_engine/code/main.jai:103	0		0		0		
+Type	builtin-type	crates/jaic/src/sema/scope/builtins.rs:35	corpus+claims	811	44434241--editool/exec.jai:1230	96	claim:6b2e739086b9 stream-archives/73IWI0nSYUk@5:31:39	0		0		
+Any	builtin-type	crates/jaic/src/sema/scope/builtins.rs:36	corpus+claims	478	44434241--editool/main.jai:274	20	claim:83b15c8e73a8 stream-archives/ShNFl0cVY4c@0:03:17	0		0		
+Code	builtin-type	crates/jaic/src/sema/scope/builtins.rs:37	corpus+claims	386	44434241--editool/buffer.jai:602	85	claim:5df04b688d4a stream-archives/2jKN7SZDR6U@0:23:00	0		0		
+Scope	builtin-type	crates/jaic/src/sema/scope/builtins.rs:38	corpus+claims	3	BerkUnver--StealthSokoban/source/windows_winapi.jai:3736	27	claim:3b3254bd4a4b written/x:2128815100828217607@2026-12-04	0		0		
+__reg	builtin-type	crates/jaic/src/sema/scope/builtins.rs:40	corpus	3	Kolin63--The_Way_to_Jai/examples/28/28.7_asm_and_macros.jai:3	0		0		0		
+long_double	builtin-type	crates/jaic/src/sema/expr/idents.rs:41	none	0		0		0		0		
+OS	builtin-constant	crates/jaic/src/sema/decls.rs:190	corpus+claims	1145	0xab3--jai-libav/generate.jai:19	21	claim:424f82363010 stream-archives/FduMy4UB9yA@2:05:39	0		0		
+CPU	builtin-constant	crates/jaic/src/sema/decls.rs:195	corpus+claims	268	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:181	20	claim:2263846afeb4 jblow-talks/LPdMNsL5MgI@0:05:34	0		0		
+BUILD_OS	builtin-constant	crates/jaic/src/sema/decls.rs:194	none	0		0		0		0		
+BUILD_CPU	builtin-constant	crates/jaic/src/sema/decls.rs:196	none	0		0		0		0		
+ARCHITECTURE	builtin-constant	crates/jaic/src/sema/decls.rs:197	corpus	3	52Hells--D3D12-Jai/d3d12_bindings.jai:2784	0		0		0		
+IS_CROSS_COMPILING	builtin-constant	crates/jaic/src/sema/decls.rs:204	corpus	2	bricebrosig--jaiguitar/modules/GetRect/module.jai:837	0		0		0		
+MACHINE_OPTIONS_SIZE	builtin-constant	crates/jaic/src/sema/decls.rs:226	none	0		0		0		0		
+_STACK_TRACE	builtin-constant	crates/jaic/src/sema/decls.rs:212	none	0		0		0		0		
+_JAIC_COVERAGE	builtin-constant	crates/jaic/src/sema/decls.rs:220	none	0		0		0		0		
+TEMPORARY_STORAGE_SIZE	builtin-constant	crates/jaic/src/sema/decls.rs:232	corpus	21	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:403	0		0		0		
+LANGUAGE_VERSION_MAJOR	builtin-constant	crates/jaic/src/sema/decls.rs:240	none	0		0		0		0		
+LANGUAGE_VERSION_MINOR	builtin-constant	crates/jaic/src/sema/decls.rs:246	none	0		0		0		0		
+#add_context	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:60	corpus+claims	142	44434241--editool/main.jai:288	5	claim:4b61f4198b4c stream-archives/jo6gAwy4xcE@0:45:34	0		0		
+#align	directive	crates/jaic-syntax/src/parser/decl.rs:516	corpus+claims	156	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:403	3	claim:7e46312d9132 stream-archives/shLeQC6KCnI@4:11:41	0		0		lexicon table only; no parser handling by name
+#as	directive	crates/jaic-syntax/src/parser/decl.rs:117	corpus+claims	1550	44434241--editool/search.jai:25	6	claim:478feb7b71aa stream-archives/Dqb2nOGsljw@0:50:04	0		0		
+#asm	directive	crates/jaic-syntax/src/parser/directive.rs:50	corpus+claims	123	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:182	16	claim:43ac6f3c60f9 stream-archives/6n5OiGuBm2U@3:47:17	0		0		
+#assert	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:59	corpus+claims	994	44434241--editool/motions.jai:163	28	claim:6bfde9223f0b jblow-streams/kHmbabcL-is@0:51:08	0		0		
+#bake_arguments	directive	crates/jaic-syntax/src/parser/directive.rs:44	corpus+claims	113	44434241--editool/motions.jai:478	5	claim:240bcdc7749a stream-archives/hx8laU_uyB4@2:56:53	0		0		
+#bake_constants	directive	crates/jaic-syntax/src/parser/directive.rs:45	corpus	6	Kolin63--The_Way_to_Jai/examples/23/23.7_bake_constants.jai:10	0		0		0		
+#bytes	directive	crates/jaic-syntax/src/parser/directive.rs:47	corpus+claims	2	gmoshkin--dotfiles/jai/modules/Coroutine.jai:263	2	claim:4df57761405a written/comment:j7yhgr7@2023-02-10	0		0		
+#c_call	directive	crates/jaic-syntax/src/parser/procedure.rs:19	corpus+claims	1446	44434241--editool/modules/ncurses/generated.jai:246	17	claim:eb9e69cd49ec community-videos/GOVgPaLyHE0@5:30:16	0		0		
+#caller_code	directive	crates/jaic-syntax/src/parser/directive.rs:24	corpus+claims	70	CyanMARgh--clay-jai/clay_macros.jai:1	2	claim:ddd1346a92b8 community-videos/Y_FArSsm5OU@1:01:31	0		0		
+#caller_location	directive	crates/jaic-syntax/src/parser/directive.rs:23	corpus+claims	297	52gearsent-svg--focus/src/main.jai:739	25	claim:b5f71995bfa1 stream-archives/EmulLcXt9hE@2:55:06	0		0		
+#char	directive	crates/jaic-syntax/src/parser/expr.rs:813	corpus+claims	1888	44434241--editool/window_ext.jai:407	12	claim:f5561c8037fc jblow-streams/N2UdveBwWY4@0:36:49	0		0		
+#code	directive	crates/jaic-syntax/src/parser/directive.rs:36	corpus+claims	133	52gearsent-svg--focus/modules/File_Async/io_uring.jai:130	34	claim:3d7ea6632b5f stream-archives/hx8laU_uyB4@2:44:13	0		0		
+#compile_time	directive	crates/jaic-syntax/src/parser/procedure.rs:41	corpus+claims	91	44434241--editool/syntax.jai:302	1	claim:3537e12f0648 jblow-talks/DN6kY5iH8ys@4:44:47	0		0		
+#compiler	directive	crates/jaic-syntax/src/parser/procedure.rs:22	corpus+claims	10	MichaelSDavid--Cupcake-Compiler/modules-source/Math.jai:4	14	claim:0d0fb28fbc98 stream-archives/rJ_8Kj_VcqE@2:58:15	0		0		
+#complete	directive	crates/jaic-syntax/src/parser/stmt.rs:409	corpus+claims	552	52gearsent-svg--focus/modules/File_Async/io_uring.jai:268	6	claim:c0f6a2e839a7 stream-archives/6n5OiGuBm2U@1:16:26	0		0		lexicon table only; no parser handling by name
+#cpp_method	directive	crates/jaic-syntax/src/parser/procedure.rs:27	corpus+claims	61	4iwen--jai-imgui/unix.jai:2994	1	claim:d32ae1c9ddb6 stream-archives/30z_kF-sCP8@0:52:01	0		0		
+#cpp_return_type_is_non_pod	directive	crates/jaic-syntax/src/parser/procedure.rs:28	corpus	8	52Hells--Streamline-Jai/windows.jai:728	0		0		0		
+#deprecated	directive	crates/jaic-syntax/src/parser/decl.rs:27	corpus+claims	8	DanielDK05--raster/modules/My_Math/module.jai:3195	2	claim:bc253320cc05 stream-archives/TtweEVjCAZA@1:15:04	0		0		
+#discard	directive	crates/jaic-syntax/src/parser/procedure.rs:203	corpus	7	Arkaen--ButteryTaskbar2/main.jai:9	0		0		0		lexicon table only; no parser handling by name
+#distinct	directive	crates/jaic-syntax/src/parser/directive.rs:212	none	0		0		0		0		lexicon table only; no parser handling by name
+#dump	directive	crates/jaic-syntax/src/parser/procedure.rs:38	corpus	4	Kolin63--The_Way_to_Jai/examples/20/20.6_dump.jai:3	0		0		0		
+#else	directive	crates/jaic-syntax/src/parser/stmt.rs:426	none	0		0		0		0		lexicon table only; no parser handling by name
+#elsewhere	directive	crates/jaic-syntax/src/parser/decl.rs:26	corpus	44	44434241--editool/modules/ncurses/generated.jai:223	0		0		0		
+#endif	directive	none found (lexicon table only)	corpus	1	dbechrd--dlb_001/enet/enet.jai:570	0		0		0		lexicon table only; no parser handling by name
+#entry_point	directive	crates/jaic-syntax/src/parser/decl.rs:486	corpus	4	Mulej--jai_pico/src/modules/Runtime_Support.jai:287	0		0		0		
+#exists	directive	crates/jaic-syntax/src/parser/directive.rs:48	corpus+claims	33	DaseinPhaos--Rematch/modules/TM_JSON.jai:438	5	claim:389a49974f68 stream-archives/2wBWC1FsueQ@0:09:02	0		0		
+#expand	directive	crates/jaic-syntax/src/parser/procedure.rs:21	corpus+claims	925	44434241--editool/motions.jai:225	52	claim:1079b774b735 stream-archives/dZ61jRlGSNU@0:51:05	0		0		
+#file	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:272	corpus	40	BlankTiger--Jails/server/main.jai:213	0		0		0		
+#filepath	directive	crates/jaic-syntax/src/parser/directive.rs:32	corpus	215	AutoLS--TR_BingoOptimizer/build.jai:21	0		0		0		
+#foreign	directive	crates/jaic-syntax/src/parser/procedure.rs:25	corpus+claims	732	44434241--editool/main.jai:862	17	claim:a4085d93be5e stream-archives/ik9WZhKK8nE@1:41:04	0		0		
+#foreign_library	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:20	corpus+claims	7	Kolin63--The_Way_to_Jai/examples/35/raylib/module.jai:1202	2	claim:40c60d32de8a stream-archives/6caP-hXX0tU@2:33:43	0		0		
+#foreign_system_library	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:21	corpus+claims	6	AmitPress--jpm/src/platform/windows.jai:10	7	claim:0771e540898f stream-archives/rtzoDHc3PWw@2:07:25	0		0		
+#if	directive	crates/jaic-syntax/src/parser/stmt.rs:38	corpus+claims	1813	0xab3--jai-libav/generate.jai:19	40	claim:dd253c1734aa jblow-streams/8WRXIveOQm4@2:57:04	0		0		
+#ifdef	directive	none found (lexicon table only)	claims	0		1	claim:00bc243ba843 community-videos/6NlSkpkCct0@3:18:47	0		0		lexicon table only; no parser handling by name
+#ifx	directive	crates/jaic-syntax/src/parser/stmt.rs:39	corpus+claims	47	44434241--editool/main.jai:119	2	claim:fe860911b5ed stream-archives/6n5OiGuBm2U@3:47:17	0		0		
+#import	directive	crates/jaic-syntax/src/parser/stmt.rs:1079	corpus+claims	4030	0xab3--jai-libav/generate.jai:98	55	claim:dd253c1734aa jblow-streams/8WRXIveOQm4@2:57:04	0		0		
+#insert	directive	crates/jaic-syntax/src/parser/aggregate.rs:193	corpus+claims	900	44434241--editool/buffer.jai:610	61	claim:00dc0bcda8be stream-archives/CHm6BnaKc2E@3:39:08	0		0		
+#intrinsic	directive	crates/jaic-syntax/src/parser/procedure.rs:23	corpus+claims	3	MicheDev3--webassembly_threads_proposal_overview_example/jai/modules/Atomics/module.jai:19	30	claim:42c8401997d9 community-videos/kXGIcqVy5y0@2:55:37	0		0		
+#isa	directive	crates/jaic-syntax/src/parser/directive.rs:212	none	0		0		0		0		lexicon table only; no parser handling by name
+#library	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:18	corpus	345	44434241--editool/main.jai:860	0		0		0		
+#line	directive	crates/jaic-syntax/src/parser/directive.rs:31	corpus	8	Kolin63--The_Way_to_Jai/examples/30/30.2_location.jai:11	0		0		0		
+#load	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:53	corpus+claims	1038	0xab3--jai-libav/module.jai:1	17	claim:126d8c6a164a stream-archives/uc-P30LS1e8@2:00:16	0		0		
+#location	directive	crates/jaic-syntax/src/parser/directive.rs:42	corpus	43	52gearsent-svg--focus/src/draw.jai:4454	0		0		0		
+#modify	directive	crates/jaic-syntax/src/parser/aggregate.rs:120	corpus+claims	93	44434241--editool/utils.jai:68	18	claim:70f1ca191b7f jblow-talks/BwqeFrlSpuI@0:43:21	0		0		
+#module_parameters	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:61	corpus+claims	165	4iwen--jai-imgui/module.jai:1	7	claim:193731ab5d34 stream-archives/x7bFnakoE5A@4:27:11	0		0		
+#must	directive	crates/jaic-syntax/src/parser/procedure.rs:693	corpus+claims	48	52Hells--Vulkan-Jai/generated_prototypes.jai:544	15	claim:5c2022bfe179 stream-archives/KY8v1dtzImA@3:30:14	0		0		lexicon table only; no parser handling by name
+#no_abc	directive	crates/jaic-syntax/src/parser/stmt.rs:888	corpus+claims	32	BerkUnver--StealthSokoban/source/table.jai:30	2	claim:b0b8151aeb03 stream-archives/issJVPi2rUs@0:51:17	0		0		
+#no_alias	directive	crates/jaic-syntax/src/parser/procedure.rs:40	corpus	1	gorevojd--my-jai-math/matrix.jai:185	0		0		0		
+#no_aoc	directive	crates/jaic-syntax/src/parser/stmt.rs:888	corpus	34	44434241--editool/modules/ncurses/module.jai:11	0		0		0		
+#no_call	directive	crates/jaic-syntax/src/parser/procedure.rs:37	corpus	1	gmoshkin--dotfiles/jai/modules/Coroutine.jai:262	0		0		0		
+#no_context	directive	crates/jaic-syntax/src/parser/procedure.rs:20	corpus+claims	69	4iwen--jai-imgui/unix.jai:576	5	claim:0d0fb28fbc98 stream-archives/rJ_8Kj_VcqE@2:58:15	0		0		
+#no_debug	directive	crates/jaic-syntax/src/parser/procedure.rs:30	corpus	40	52gearsent-svg--focus/modules/Linux_Display/linux_display.jai:428	0		0		0		
+#no_padding	directive	crates/jaic-syntax/src/ast/flags.rs:186	corpus	67	BerkUnver--StealthSokoban/source/draw.jai:180	0		0		0		lexicon table only; no parser handling by name
+#no_reset	directive	crates/jaic-syntax/src/parser/decl.rs:25	corpus+claims	25	52gearsent-svg--focus/src/colors.jai:76	1	claim:da66b2b0d8a8 stream-archives/fkVtnk9Zg88@0:02:06	0		0		lexicon table only; no parser handling by name
+#overlay	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:65	corpus+claims	88	44434241--editool/window_ext.jai:19	3	claim:99608abba271 stream-archives/hktA9XENKYc@1:20:08	0		0		
+#place	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:64	corpus+claims	72	AutoLS--LostArkHelper/src/math.jai:8	7	claim:419d1e39f55d written/comment:kcdcdrs@2023-12-07	0		0		
+#placeholder	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:62	corpus+claims	14	IrvingWash--meshuggah/src/main.jai:1	11	claim:2615a2d63e64 stream-archives/HkVSTjWZXIU@3:25:30	0		0		
+#poke_name	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:23	corpus+claims	51	52gearsent-svg--focus/src/actions.jai:359	1	claim:95b364bd4ef6 written/post:10yion6#L1-336@2023-02-10	0		0		lexicon table only; no parser handling by name
+#procedure_name	directive	crates/jaic-syntax/src/parser/directive.rs:43	corpus	67	4iwen--jai-imgui/generate.jai:101	0		0		0		
+#procedure_of_call	directive	crates/jaic-syntax/src/parser/directive.rs:46	corpus	16	Kolin63--The_Way_to_Jai/examples/22/22.2_polyproc2.jai:12	0		0		0		
+#program_export	directive	crates/jaic-syntax/src/parser/decl.rs:28	corpus+claims	49	52gearsent-svg--focus/src/main.jai:1216	1	claim:bf21ad4f54cf stream-archives/y5FLGBioDGw@0:12:02	0		0		
+#run	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:57	corpus+claims	2075	0xab3--jai-libav/generate.jai:1	204	claim:52762b4df06c jblow-streams/Sbaml-WZhcg@0:34:17	0		0		
+#runtime_support	directive	crates/jaic-syntax/src/parser/procedure.rs:29	claims	0		2	claim:d0f2441b0ecf stream-archives/clSaRCBnAfs@0:29:41	0		0		
+#scope_bind	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:63	claims	0		5	claim:73f117fb5a30 written/rezich/Enumerated_Array@a45ae6114f84a4fc1b7930d834c7acadcdfa56ae@2026-12-04	0		0		
+#scope_caller	directive	crates/jaic-syntax/src/parser/directive.rs:25	claims	0		16	claim:1f63d82b5815 written/lungsin/advent-of-code@17174cd79829c3dcef002cc36d655e11eda7354d@2026-12-04	0		0		
+#scope_current	directive	crates/jaic-syntax/src/parser/directive.rs:26	claims	0		1	claim:6b2402860bd6 written/focus-editor/focus@c6cf21a8304a0fae5a7d37f0e56964e39dcd26ea@2026-12-04	0		0		
+#scope_export	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:55	corpus+claims	731	52gearsent-svg--focus/src/keymap.jai:185	8	claim:3856fefedbf5 stream-archives/eiS_I_uVxm8@3:22:07	0		0		
+#scope_file	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:54	corpus+claims	3433	0xab3--jai-libav/generate.jai:96	7	claim:a15a98143e63 stream-archives/gn9cj9LxasU@0:17:21	0		0		
+#scope_ident	directive	crates/jaic-syntax/src/parser/directive.rs:27	claims	0		2	claim:6d08c9f0a1a4 written/hgranthorner/Jails@9968fed5c737ce85edf5bc36a1f3899e6bf3b1f0@2026-12-04	0		0		
+#scope_make	directive	crates/jaic-syntax/src/parser/directive.rs:29	claims	0		4	claim:ee0ba01ad6e5 written/hgranthorner/Jails@9968fed5c737ce85edf5bc36a1f3899e6bf3b1f0@2026-12-04	0		0		
+#scope_module	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:56	corpus+claims	1393	4iwen--jai-imgui/module.jai:15	5	claim:11f8d1eae5c1 stream-archives/2wBWC1FsueQ@1:17:10	0		0		
+#scope_parent	directive	crates/jaic-syntax/src/parser/directive.rs:28	claims	0		3	claim:118de61d7f79 written/focus-editor/focus@c6cf21a8304a0fae5a7d37f0e56964e39dcd26ea@2026-12-04	0		0		
+#specified	directive	crates/jaic-syntax/src/parser/aggregate.rs:153	corpus	40	52gearsent-svg--focus/modules/File_Async/io_uring.jai:62	0		0		0		lexicon table only; no parser handling by name
+#string	directive	crates/jaic-syntax/src/parser/mod.rs:755	corpus+claims	529	4iwen--jai-imgui/generate.jai:136	4	claim:622aaa5533de jblow-talks/59lKAlb6cRg@0:25:35	0		0		
+#symmetric	directive	crates/jaic-syntax/src/parser/procedure.rs:26	corpus+claims	22	44434241--editool/window_ext.jai:30	2	claim:b8ea154e85ec stream-archives/ok-4_Ybu150@0:02:02	0		0		
+#system_library	directive	crates/jaic-syntax/src/parser/directive_stmt.rs:19	corpus+claims	194	52gearsent-svg--focus/src/main.jai:1203	1	claim:069c1ab608ff stream-archives/0CU_f43ETD8@1:01:06	0		0		
+#target_features	directive	crates/jaic-syntax/src/parser/procedure.rs:42	none	0		0		0		0		
+#this	directive	crates/jaic-syntax/src/parser/directive.rs:33	corpus	41	52gearsent-svg--focus/modules/File_Async/io_uring.jai:418	0		0		0		
+#through	directive	crates/jaic-syntax/src/parser/stmt.rs:672	corpus+claims	1009	44434241--editool/main.jai:472	1	claim:0b3b7ec9acf5 jblow-streams/TwqXTf7VfZk@1:01:06	0		0		
+#type	directive	crates/jaic-syntax/src/parser/directive.rs:39	corpus+claims	986	44434241--editool/string_commands.jai:23	18	claim:3dbc26441eaa stream-archives/SVYTvxGA1Yo@0:45:04	0		0		
+#type_info_no_size_complaint	directive	crates/jaic-syntax/src/ast/flags.rs:188	corpus+claims	94	52gearsent-svg--focus/modules/Linux_Display/xcb_xkb_fp.jai:2758	9	claim:261692d892c4 stream-archives/QIaVIYaxTbA@0:50:34	0		0		lexicon table only; no parser handling by name
+#type_info_none	directive	crates/jaic-syntax/src/parser/decl.rs:29	corpus+claims	85	BerkUnver--StealthSokoban/source/windows_winapi.jai:3616	5	claim:f7e6f46283da stream-archives/iKFXywDL5og@0:04:48	0		0		
+#type_info_procedures_are_void_pointers	directive	crates/jaic-syntax/src/ast/flags.rs:189	corpus+claims	107	52gearsent-svg--focus/modules/Linux_Display/xcb_xkb_fp.jai:2758	1	claim:57887b9a4812 stream-archives/iKFXywDL5og@1:15:22	0		0		lexicon table only; no parser handling by name
+#import,file	directive-flag	crates/jaic-syntax/src/parser/directive_stmt.rs:272	corpus+claims	284	4iwen--jai-imgui/tests/test.jai:6	1	claim:ffb4cdb97d45 stream-archives/t9XQ-d3chmo@1:51:14	0		0		
+#import,dir	directive-flag	crates/jaic-syntax/src/parser/directive_stmt.rs:272	corpus	99	BeattieCameron--gltf_parser/module.jai:1735	0		0		0		
+#import,string	directive-flag	crates/jaic-syntax/src/parser/mod.rs:755	corpus	1	RobotPajamas--tree-sitter-jai/test/highlight/imports.jai:26	0		0		0		
+#load,file|dir|string	directive-flag	crates/jaic-syntax/src/parser/directive_stmt.rs:272	none	0		0		0		0		
+#insert,scope(expr)	directive-flag	crates/jaic-syntax/src/parser/stmt.rs:967	corpus+claims	14	CyanMARgh--clay-jai/clay_macros.jai:4	5	claim:7d0169785c2c written/rezich/Enumerated_Array@a45ae6114f84a4fc1b7930d834c7acadcdfa56ae@2026-12-04	0		0		
+#run,stallable	directive-flag	crates/jaic-syntax/src/parser/directive_stmt.rs:393	corpus+claims	157	4iwen--jai-imgui/generate.jai:23	6	claim:0ac70f73bcc2 stream-archives/2jKN7SZDR6U@4:35:01	0		0		
+#type,distinct	directive-flag	crates/jaic-syntax/src/parser/directive.rs:464	corpus+claims	94	44434241--editool/main.jai:175	1	claim:cc9228f61f17 stream-archives/TtweEVjCAZA@2:05:34	0		0		
+#type,isa	directive-flag	crates/jaic-syntax/src/parser/directive.rs:465	corpus+claims	16	BerkUnver--StealthSokoban/source/windows_winapi.jai:4150	2	claim:11826a1fdec8 stream-archives/1glMjUtXd78@0:30:54	0		0		
+#code,null	directive-flag	crates/jaic-syntax/src/parser/directive.rs:276	corpus+claims	5	Stuart-Mouse--jai-code-format/utils.jai:108	3	claim:e1fb646466b1 stream-archives/nB-V4GaxPMc@1:15:34	0		0		
+#no_abc / #no_aoc before a block, loop or if	directive-flag	crates/jaic-syntax/src/parser/stmt.rs:1166	corpus	54	44434241--editool/modules/ncurses/module.jai:11	0		0		0		
+#library,link_always	directive-flag	crates/jaic/src/sema/decls.rs:1180	corpus	15	GufNZ--jai_parser/tests/library_directive.jai:1	0		0		0		
+#library,no_dll	directive-flag	crates/jaic/src/sema/decls.rs:1181	corpus	108	4iwen--jai-imgui/unix.jai:4433	0		0		0		
+#library,system	directive-flag	crates/jaic/src/sema/calls/lenient.rs:150	corpus	182	44434241--editool/main.jai:860	0		0		0		
+return,invoker	statement-flag	crates/jaic-syntax/src/parser/stmt.rs:918	claims	0		8	claim:8b852ff35d27 written/rluba/hyperserve@f8a0a2e15950a05a7b1f890f100b9f260470c0b9@2026-12-03	0		0		
+defer,scope(expr)	statement-flag	crates/jaic-syntax/src/parser/stmt.rs:967	claims	0		7	claim:3949386ae600 written/rluba/hyperserve@91ad7651cabdc009a3b7aefb78cc79ca0db966d4@2026-12-03	0		0		
+push_context,defer_pop	statement-flag	crates/jaic-syntax/src/parser/stmt.rs:166	corpus+claims	29	44434241--editool/fzf.jai:78	1	claim:be7af40724dc written/kevinw/peel@c94c182cff8c36f127ec5371050f993b85e91075@2026-12-04	0		0		
+inline call `inline f(x)`	expression-flag	crates/jaic-syntax/src/parser/expr.rs:165	corpus	145	52gearsent-svg--focus/src/buffer.jai:458	0		0		0		
+no_inline call `no_inline f(x)`	expression-flag	crates/jaic-syntax/src/parser/expr.rs:165	corpus	7	Kolin63--The_Way_to_Jai/exercises/17/inlining_ex.jai:14	0		0		0		
+procedure header directives after `)`	declaration-form	crates/jaic-syntax/src/parser/procedure.rs:18	corpus	2629	44434241--editool/main.jai:862	0		0		0		
+cast,no_check	cast-flag	crates/jaic-syntax/src/parser/expr.rs:304	corpus+claims	754	44434241--editool/exec.jai:801	4	claim:002d46432c1a stream-archives/1_xdU-aa8m4@1:05:00	0		0		
+cast,trunc	cast-flag	crates/jaic-syntax/src/parser/expr.rs:4	corpus	754	44434241--editool/exec.jai:801	0		0		0		
+cast,truncate	cast-flag	crates/jaic-syntax/src/parser/expr.rs:4	corpus	754	44434241--editool/exec.jai:801	0		0		0		
+cast,force	cast-flag	crates/jaic-syntax/src/parser/expr.rs:305	corpus	754	44434241--editool/exec.jai:801	0		0		0		
+using,only	using-filter	crates/jaic-syntax/src/parser/stmt.rs:1113	corpus+claims	108	44434241--editool/string_commands.jai:29	4	claim:0dd00bd8f523 stream-archives/0CU_f43ETD8@0:54:10	0		0		
+using,except	using-filter	crates/jaic-syntax/src/parser/stmt.rs:1114	corpus+claims	108	44434241--editool/string_commands.jai:29	1	claim:335bc87116de stream-archives/t9XQ-d3chmo@1:53:27	0		0		
+using,map	using-filter	crates/jaic-syntax/src/parser/stmt.rs:1115	corpus+claims	108	44434241--editool/string_commands.jai:29	3	claim:1fe2d7bafb1b stream-archives/3GxLxfmMOc0@0:07:15	0		0		
+@Section	note	crates/jaic/src/sema/procs/lowering.rs:12	none	0		0		0		0		read by the compiler
+@Module_Asm	note	crates/jaic/src/sema/modules/declare.rs:7	none	0		0		0		0		read by the compiler
+@Interrupt	note	crates/jaic/src/sema/procs/lowering.rs:12	none	0		0		0		0		read by the compiler
+@Cold	note	crates/jaic/src/sema/procs/lowering.rs:193	none	0		0		0		0		read by the compiler
+@GrowsArray	note	crates/jailint/src/rules/lifetime_summary/contracts.rs:105	none	0		0		0		0		read by the compiler
+@PrintLike	note	crates/jaic/src/format_string.rs:10	corpus+claims	138	44434241--editool/main.jai:276	1	claim:83b15c8e73a8 stream-archives/ShNFl0cVY4c@0:03:17	0		0		compile-time format argument count check
+@Interpolates	note	crates/jaic/src/interpolate.rs:42	none	0		0		0		0		string interpolation holes
+@deprecated	note	crates/jaic/src/sema/deprecated.rs:15	corpus	1	joeriedel--claude-skills/skills/jai-language/compendium/09_special_syntax.jai:19	0		0		0		warns at uses
+@note notes in general (`@name`, `@"text"`)	note	crates/jaic-syntax/src/parser/expr.rs:645	corpus+claims	93	52gearsent-svg--focus/src/platform/macos.jai:248	69	claim:803134d96870 jblow-talks/JoNkttD_MUs@0:55:55	0		0		
+<<<=	operator	crates/jaic-syntax/src/parser/stmt.rs:81	none	0		0		0		0		
+>>>=	operator	crates/jaic-syntax/src/parser/stmt.rs:82	none	0		0		0		0		
+---	operator	crates/jaic-syntax/src/parser/expr.rs:788	corpus	1092	44434241--editool/window_ext.jai:259	0		0		0		uninitialised
+&&=	operator	crates/jaic-syntax/src/parser/stmt.rs:83	corpus	67	44434241--editool/commands.jai:178	0		0		0		
+||=	operator	crates/jaic-syntax/src/parser/stmt.rs:84	corpus	40	44434241--editool/main.jai:684	0		0		0		
+<<=	operator	crates/jaic-syntax/src/parser/stmt.rs:79	corpus	58	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:210	0		0		0		
+>>=	operator	crates/jaic-syntax/src/parser/stmt.rs:80	corpus	55	52gearsent-svg--focus/src/buffer.jai:442	0		0		0		
+<<<	operator	crates/jaic-syntax/src/parser/expr.rs:42	corpus	4	666rayen999--xxh3/xxh3.jai:11	0		0		0		rotate left
+>>>	operator	crates/jaic-syntax/src/parser/expr.rs:43	corpus	17	52gearsent-svg--focus/src/editors.jai:4572	0		0		0		rotate right
+::	punctuation	crates/jaic-syntax/src/parser/expr.rs:276	corpus	8795	0xab3--jai-libav/generate.jai:3	0		0		0		constant declaration
+:=	punctuation	crates/jaic-syntax/src/parser/stmt.rs:705	corpus	7012	0xab3--jai-libav/generate.jai:8	0		0		0		inferred declaration
+->	operator	crates/jaic-syntax/src/parser/expr.rs:323	corpus	6858	0xab3--jai-libav/generate.jai:17	0		0		0		return type
+=>	operator	crates/jaic-syntax/src/parser/expr.rs:689	corpus	220	52gearsent-svg--focus/src/build_system.jai:488	0		0		0		lambda
+..	punctuation	crates/jaic-syntax/src/parser/stmt.rs:800	corpus	4038	44434241--editool/window_ext.jai:498	0		0		0		range / spread
+.{	punctuation	crates/jaic-syntax/src/parser/expr.rs:428	corpus	4612	0xab3--jai-libav/generate.jai:6	0		0		0		struct literal
+.[	punctuation	crates/jaic-syntax/src/parser/stmt.rs:373	corpus	3260	44434241--editool/window_ext.jai:22	0		0		0		array literal
+.*	punctuation	crates/jaic-syntax/src/parser/expr.rs:156	corpus	2352	44434241--editool/window_ext.jai:121	0		0		0		dereference suffix
+<<	operator	crates/jaic-syntax/src/parser/expr.rs:40	corpus	1355	44434241--editool/main.jai:164	0		0		0		dereference / shift left
+>>	operator	crates/jaic-syntax/src/parser/expr.rs:41	corpus	777	44434241--editool/exec.jai:777	0		0		0		shift right
+<=	operator	crates/jaic-syntax/src/parser/stmt.rs:771	corpus	2153	44434241--editool/window_ext.jai:42	0		0		0		
+>=	operator	crates/jaic-syntax/src/parser/expr.rs:31	corpus	2725	44434241--editool/window_ext.jai:46	0		0		0		
+==	operator	crates/jaic-syntax/src/parser/stmt.rs:417	corpus	6074	44434241--editool/window_ext.jai:34	0		0		0		
+!=	operator	crates/jaic-syntax/src/parser/expr.rs:27	corpus	3769	0xab3--jai-libav/generate.jai:19	0		0		0		
+&&	operator	crates/jaic-syntax/src/parser/expr.rs:25	corpus	3544	44434241--editool/window_ext.jai:35	0		0		0		
+||	operator	crates/jaic-syntax/src/parser/expr.rs:24	corpus	3038	44434241--editool/window_ext.jai:39	0		0		0		
++=	operator	crates/jaic-syntax/src/parser/stmt.rs:71	corpus	3459	44434241--editool/window_ext.jai:157	0		0		0		
+-=	operator	crates/jaic-syntax/src/parser/stmt.rs:72	corpus	1698	44434241--editool/window_ext.jai:148	0		0		0		
+*=	operator	crates/jaic-syntax/src/parser/stmt.rs:73	corpus	377	44434241--editool/command_mode.jai:128	0		0		0		
+/=	operator	crates/jaic-syntax/src/parser/stmt.rs:74	corpus	200	52gearsent-svg--focus/src/utils/utils.jai:602	0		0		0		
+%=	operator	crates/jaic-syntax/src/parser/stmt.rs:75	corpus	26	AutoLS--HellClownG2MazeSim/game.jai:430	0		0		0		
+&=	operator	crates/jaic-syntax/src/parser/stmt.rs:76	corpus	331	44434241--editool/syntax.jai:678	0		0		0		
+|=	operator	crates/jaic-syntax/src/parser/stmt.rs:77	corpus	759	44434241--editool/string_commands.jai:181	0		0		0		
+^=	operator	crates/jaic-syntax/src/parser/stmt.rs:78	corpus	74	44434241--editool/main.jai:418	0		0		0		
+$$	punctuation	crates/jaic-syntax/src/parser/expr.rs:792	corpus	49	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:624	0		0		0		baked parameter
+{	punctuation	crates/jaic-syntax/src/parser/stmt.rs:91	corpus	8807	0xab3--jai-libav/generate.jai:5	0		0		0		
+}	punctuation	crates/jaic-syntax/src/parser/stmt.rs:112	corpus	8819	0xab3--jai-libav/generate.jai:6	0		0		0		
+[	punctuation	crates/jaic-syntax/src/parser/stmt.rs:373	corpus	6047	44434241--editool/window_ext.jai:177	0		0		0		
+]	punctuation	crates/jaic-syntax/src/parser/stmt.rs:220	corpus	6300	44434241--editool/window_ext.jai:22	0		0		0		
+(	punctuation	crates/jaic-syntax/src/parser/stmt.rs:373	corpus	8768	0xab3--jai-libav/generate.jai:1	0		0		0		
+)	punctuation	crates/jaic-syntax/src/parser/stmt.rs:220	corpus	8767	0xab3--jai-libav/generate.jai:1	0		0		0		
+;	punctuation	crates/jaic-syntax/src/parser/stmt.rs:151	corpus	9034	0xab3--jai-libav/generate.jai:1	0		0		0		
+,	punctuation	crates/jaic-syntax/src/parser/stmt.rs:166	corpus	8498	0xab3--jai-libav/generate.jai:8	0		0		0		
+:	punctuation	crates/jaic-syntax/src/parser/stmt.rs:378	corpus	8114	0xab3--jai-libav/generate.jai:17	0		0		0		
+.	punctuation	crates/jaic-syntax/src/parser/stmt.rs:846	corpus	7690	0xab3--jai-libav/generate.jai:19	0		0		0		
+$	punctuation	crates/jaic-syntax/src/parser/expr.rs:792	corpus	1348	44434241--editool/window_ext.jai:22	0		0		0		polymorphic variable
++	operator	crates/jaic-syntax/src/parser/expr.rs:32	corpus	4547	44434241--editool/window_ext.jai:22	0		0		0		
+-	operator	crates/jaic-syntax/src/parser/expr.rs:33	corpus	4826	44434241--editool/window_ext.jai:26	0		0		0		
+*	operator	crates/jaic-syntax/src/parser/stmt.rs:762	corpus	7414	0xab3--jai-libav/generate.jai:17	0		0		0		
+/	operator	crates/jaic-syntax/src/parser/expr.rs:36	corpus	2099	44434241--editool/window_ext.jai:22	0		0		0		
+%	operator	crates/jaic-syntax/src/parser/expr.rs:34	corpus	902	44434241--editool/main.jai:552	0		0		0		
+=	operator	crates/jaic-syntax/src/parser/stmt.rs:70	corpus	7193	0xab3--jai-libav/generate.jai:6	0		0		0		
+!	operator	crates/jaic-syntax/src/parser/expr.rs:151	corpus	4256	0xab3--jai-libav/generate.jai:51	0		0		0		
+<	operator	crates/jaic-syntax/src/parser/stmt.rs:761	corpus	3429	44434241--editool/window_ext.jai:38	0		0		0		
+>	operator	crates/jaic-syntax/src/parser/expr.rs:30	corpus	3281	44434241--editool/window_ext.jai:141	0		0		0		
+|	operator	crates/jaic-syntax/src/parser/expr.rs:38	corpus	1605	44434241--editool/string_commands.jai:42	0		0		0		
+&	operator	crates/jaic-syntax/src/parser/expr.rs:37	corpus	1781	44434241--editool/window_ext.jai:287	0		0		0		
+^	operator	crates/jaic-syntax/src/parser/expr.rs:39	corpus	243	666rayen999--xxh3/xxh3.jai:15	0		0		0		bit xor / pointer
+~	operator	crates/jaic-syntax/src/parser/expr.rs:152	corpus	609	44434241--editool/syntax.jai:678	0		0		0		bitwise not
+?	punctuation	crates/jaic-syntax/src/parser/asm.rs:168	corpus	5	MicheDev3--webassembly_threads_proposal_overview_example/jai/modules/Atomics/module.jai:133	0		0		0		unknown
+binary operator precedence (`||` < `&&` < `==` < `<` < `+ -` < `%` < `* /` < bitwise)	operator-rule	crates/jaic-syntax/src/parser/expr.rs:24	claims	0		4	claim:1c88d7c7efde jblow-talks/Q2O7UckAv0k@0:29:41	0		0		
+unary `-` `+` `!` `~` `*` `<<` `.*`	operator	crates/jaic-syntax/src/parser/expr.rs:149	claims	0		42	claim:fb0a16955dad jblow-streams/ndRrSGttlus@4:02:02	0		0		
+compound assignment (`+=` `-=` ... `<<<=`)	operator	crates/jaic-syntax/src/parser/stmt.rs:68	corpus	3459	44434241--editool/window_ext.jai:157	0		0		0		
+labelled break/continue	statement-form	crates/jaic-syntax/src/parser/stmt.rs:901	corpus+claims	324	44434241--editool/commands.jai:220	2	claim:ef4ff65b34b1 written/hn:24115622@2020-08-10	0		0		
+for loop over range `a..b`	statement-form	crates/jaic-syntax/src/parser/stmt.rs:801	corpus	2444	44434241--editool/window_ext.jai:498	0		0		0		
+for loop with named iterator and index `for x, i: xs`	statement-form	crates/jaic-syntax/src/parser/stmt.rs:736	corpus	3115	44434241--editool/main.jai:624	0		0		0		
+for < xs (reverse iteration)	statement-form	crates/jaic-syntax/src/parser/stmt.rs:761	corpus	302	44434241--editool/buffer.jai:984	0		0		0		
+for * xs (iterate by pointer)	statement-form	crates/jaic-syntax/src/parser/stmt.rs:762	corpus+claims	1141	44434241--editool/window_ext.jai:119	5	claim:2d50552c38a7 stream-archives/ymR8w4PehTw@0:50:04	0		0		
+for <=cond / *=cond (direction chosen by a condition)	statement-form	crates/jaic-syntax/src/parser/stmt.rs:773	corpus	22	BlankTiger--enum_array/module.jai:13	0		0		0		
+for: path xs (custom iterator modifier)	statement-form	crates/jaic-syntax/src/parser/stmt.rs:738	corpus	29	BerkUnver--StealthSokoban/source/draw.jai:324	0		0		0		
+remove in a for loop	statement-form	crates/jaic-syntax/src/parser/stmt.rs:44	corpus+claims	286	52gearsent-svg--focus/src/actions.jai:289	105	claim:ded440b70bea jblow-talks/OAIqCpqszVw@1:33:23	0		0		
+if x == { case ... } (switch)	statement-form	crates/jaic-syntax/src/parser/stmt.rs:601	corpus	2918	44434241--editool/main.jai:471	0		0		0		
+#if x == { case ... } (static switch)	statement-form	crates/jaic-syntax/src/parser/directive_stmt.rs:112	none	0		0		0		0		
+while loop	statement-form	crates/jaic-syntax/src/parser/stmt.rs:725	claims	0		291	claim:a33af5842c4d stream-archives/DAZ2naafvB4@0:29:24	0		0		
+defer statement	statement-form	crates/jaic-syntax/src/parser/stmt.rs:986	corpus+claims	2062	44434241--editool/window_ext.jai:210	202	claim:18899de77e0c stream-archives/Wv1e3Q-q4ng@2:52:16	0		0		
+using statement and using members	statement-form	crates/jaic-syntax/src/parser/stmt.rs:1097	corpus+claims	2660	0xab3--jai-libav/generate.jai:18	609	claim:212f637265b4 jblow-talks/CttIYXCUeVY@1:00:38	0		0		
+using on struct members `using v: Vector3;`	declaration-form	crates/jaic-syntax/src/parser/aggregate.rs:196	corpus+claims	924	44434241--editool/window_ext.jai:52	609	claim:212f637265b4 jblow-talks/CttIYXCUeVY@1:00:38	0		0		
+push_context block	statement-form	crates/jaic-syntax/src/parser/stmt.rs:1004	corpus+claims	278	44434241--editool/fzf.jai:78	16	claim:be7af40724dc written/kevinw/peel@c94c182cff8c36f127ec5371050f993b85e91075@2026-12-04	0		0		
+multiple assignment `a, b = b, a`	statement-form	crates/jaic-syntax/src/parser/stmt.rs:6	corpus+claims	3247	44434241--editool/window_ext.jai:290	150	claim:f50b2b22edea stream-archives/6n5OiGuBm2U@1:41:41	0		0		
+ifx expression	expression-form	crates/jaic-syntax/src/parser/expr.rs:1093	corpus	2113	44434241--editool/window_ext.jai:159	0		0		0		
+if cond then stmt	statement-form	crates/jaic-syntax/src/parser/stmt.rs:424	corpus	1990	44434241--editool/motions.jai:124	0		0		0		
+struct literal `T.{..}`	expression-form	crates/jaic-syntax/src/parser/expr.rs:209	corpus+claims	2454	44434241--editool/window_ext.jai:23	1841	claim:eb7a8eeb3b86 jblow-streams/TwqXTf7VfZk@0:13:59	0		0		
+inferred struct literal `.{..}`	expression-form	crates/jaic-syntax/src/parser/expr.rs:428	corpus+claims	4612	0xab3--jai-libav/generate.jai:6	56	claim:81639db99eb8 stream-archives/HiXWDFa8oM8@2:07:42	0		0		
+array literal `T.[..]`	expression-form	crates/jaic-syntax/src/parser/expr.rs:181	corpus+claims	1729	44434241--editool/exec.jai:700	554	claim:ba80f2f17e52 jblow-talks/4h-0Sc2jK88@0:06:07	0		0		
+inferred member `.name`	expression-form	crates/jaic-syntax/src/parser/expr.rs:755	corpus+claims	5431	0xab3--jai-libav/generate.jai:19	56	claim:81639db99eb8 stream-archives/HiXWDFa8oM8@2:07:42	0		0		
+lambda `x => expr`	expression-form	crates/jaic-syntax/src/parser/procedure.rs:116	corpus+claims	220	52gearsent-svg--focus/src/build_system.jai:488	106	claim:92d3661bb31b jblow-streams/izptPXizzmk@1:09:20	0		0		
+named call arguments	expression-form	crates/jaic-syntax/src/parser/expr.rs:26	corpus+claims	3614	0xab3--jai-libav/generate.jai:8	178	claim:b12674b903a8 jblow-talks/BwqeFrlSpuI@0:40:22	0		0		
+default parameter values	declaration-form	crates/jaic-syntax/src/parser/procedure.rs:69	corpus+claims	273	44434241--editool/main.jai:428	412	claim:d1a935b93505 stream-archives/2TR3N6KxurQ@2:30:02	0		0		
+context argument `f(x,, allocator = a)`	expression-form	crates/jaic-syntax/src/parser/expr.rs:498	corpus+claims	415	44434241--editool/window_ext.jai:82	369	claim:ed88a7318e4d jblow-talks/SSVHWrYG974@0:37:01	0		0		
+spread argument `f(..xs)`	expression-form	crates/jaic-syntax/src/parser/expr.rs:534	corpus+claims	793	44434241--editool/main.jai:275	7	claim:355713b68dd0 written/IrvingWash/metal@c6f004e90ffc860c6a91cbec36c4d7804e47f0f0@2026-12-04	0		0		
+multiple return values	declaration-form	crates/jaic-syntax/src/parser/procedure.rs:599	corpus+claims	1761	44434241--editool/window_ext.jai:105	150	claim:f50b2b22edea stream-archives/6n5OiGuBm2U@1:41:41	0		0		
+polymorphic parameter `$T`	declaration-form	crates/jaic-syntax/src/parser/expr.rs:1045	corpus+claims	1352	44434241--editool/window_ext.jai:22	541	claim:7b685575e938 jblow-streams/pgiVrhsGkKY@1:07:54	0		0		
+baked parameter `$$x`	declaration-form	crates/jaic-syntax/src/parser/expr.rs:1018	corpus+claims	49	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:624	32	claim:30bd5d960f9a stream-archives/EJXXbgNfsc0@1:54:34	0		0		
+restricted polymorph `$T/Interface`	declaration-form	crates/jaic-syntax/src/parser/expr.rs:1035	corpus+claims	164	52gearsent-svg--focus/modules/Wayland/module.jai:37	5	claim:c00aadeb8193 written/hn:33724966@2022-11-23	0		0		
+polymorphic struct `struct($T)`	declaration-form	crates/jaic-syntax/src/parser/aggregate.rs:23	corpus+claims	61	52gearsent-svg--focus/src/utils/utils.jai:805	541	claim:7b685575e938 jblow-streams/pgiVrhsGkKY@1:07:54	0		0		
+operator overload `operator +`	declaration-form	crates/jaic-syntax/src/parser/decl.rs:44	corpus+claims	223	44434241--editool/window_ext.jai:22	344	claim:147c1ff50341 jblow-talks/Q2O7UckAv0k@0:07:15	0		0		
+operator [] overload	declaration-form	crates/jaic-syntax/src/parser/decl.rs:44	corpus+claims	22	52gearsent-svg--focus/src/utils/array.jai:22	344	claim:147c1ff50341 jblow-talks/Q2O7UckAv0k@0:07:15	0		0		
+operator *[] overload	declaration-form	crates/jaic-syntax/src/parser/decl.rs:44	corpus+claims	42	52gearsent-svg--focus/src/utils/array.jai:28	344	claim:147c1ff50341 jblow-talks/Q2O7UckAv0k@0:07:15	0		0		
+for_expansion overload	declaration-form	crates/jaic/src/sema/stmt/loops.rs:545	corpus+claims	151	44434241--editool/buffer.jai:602	16	claim:6fe38142e29c stream-archives/Gb_jDNZNidQ@2:30:06	0		0		
+uninitialised `x: T = ---`	expression-form	crates/jaic-syntax/src/parser/expr.rs:790	corpus	1092	44434241--editool/window_ext.jai:259	0		0		0		
+dot cast `x.(T)`	expression-form	crates/jaic-syntax/src/parser/expr.rs:376	corpus	376	44434241--editool/string_commands.jai:216	0		0		0		
+cast(T) x	expression-form	crates/jaic-syntax/src/parser/expr.rs:246	corpus	4779	44434241--editool/window_ext.jai:387	0		0		0		
+xx auto-cast	expression-form	crates/jaic-syntax/src/parser/expr.rs:164	corpus	2493	44434241--editool/main.jai:470	0		0		0		
+anonymous struct type	declaration-form	crates/jaic-syntax/src/parser/aggregate.rs:19	corpus+claims	5133	44434241--editool/window_ext.jai:10	67	claim:9290c69bf0cc stream-archives/Gb_jDNZNidQ@1:48:01	0		0		
+union	declaration-form	crates/jaic-syntax/src/parser/aggregate.rs:16	corpus+claims	922	4iwen--jai-imgui/unix.jai:3279	58	claim:af4efb4c2562 stream-archives/DAZ2naafvB4@2:03:36	0		0		
+enum with a backing type `enum u8 { }`	declaration-form	crates/jaic-syntax/src/parser/aggregate.rs:7	corpus	1108	44434241--editool/main.jai:155	0		0		0		
+enum_flags	declaration-form	crates/jaic-syntax/src/parser/aggregate.rs:134	corpus+claims	505	44434241--editool/main.jai:163	21	claim:b81b4b180e38 jblow-streams/_tMb7OS2TOU@2:18:50	0		0		
+#type alias / procedure type	declaration-form	crates/jaic-syntax/src/parser/directive.rs:479	corpus+claims	986	44434241--editool/string_commands.jai:23	42	claim:261692d892c4 stream-archives/QIaVIYaxTbA@0:50:34	0		0		
+dynamic array type `[..] T`	type-form	none found (lexicon table only)	corpus+claims	2663	44434241--editool/string_commands.jai:19	88	claim:98496208ae5a jblow-streams/_tMb7OS2TOU@2:18:50	0		0		
+slice type `[] T`	type-form	none found (lexicon table only)	corpus+claims	3297	44434241--editool/window_ext.jai:387	18	claim:6e52d1e4ba83 jblow-streams/DTU8jtgUq3Y@2:09:49	0		0		
+fixed array type `[N] T`	type-form	crates/jaic-syntax/src/parser/expr.rs:985	corpus+claims	2846	44434241--editool/main.jai:1002	96	claim:d7e111d2d5d1 written/comment:j7ycx8x@2023-02-10	0		0		
+pointer type `*T`	type-form	crates/jaic-syntax/src/parser/expr.rs:153	corpus+claims	5893	0xab3--jai-libav/generate.jai:17	613	claim:501164bbd6ff jblow-streams/aWHjd-nHDL8@0:03:20	0		0		
+#scope_file / #scope_export / #scope_module	declaration-form	crates/jaic-syntax/src/parser/directive_stmt.rs:54	corpus+claims	3970	0xab3--jai-libav/generate.jai:96	7	claim:a15a98143e63 stream-archives/gn9cj9LxasU@0:17:21	0		0		
+#string here-string	literal-form	crates/jaic-syntax/src/lexer/here.rs:3	corpus+claims	529	4iwen--jai-imgui/generate.jai:136	4	claim:19b2d798bfb4 stream-archives/pQSgbvlC0KY@3:23:00	0		0		
+#string,<language> here-string tag	literal-form	crates/jaic-syntax/src/lexer/here.rs:10	corpus	51	52gearsent-svg--focus/first.jai:107	0		0		0		
+#char literal	literal-form	crates/jaic-syntax/src/parser/directive.rs:513	corpus+claims	1888	44434241--editool/window_ext.jai:407	12	claim:f5561c8037fc jblow-streams/N2UdveBwWY4@0:36:49	0		0		
+#expand macro	declaration-form	crates/jaic-syntax/src/parser/procedure.rs:21	corpus+claims	924	44434241--editool/motions.jai:225	52	claim:9dad62881436 stream-archives/-SWtkNCsm4A@1:15:08	0		0		
+block comments (nested)	lexical-form	crates/jaic-syntax/src/lexer/here.rs:86	claims	0		262	claim:7b685575e938 jblow-streams/pgiVrhsGkKY@1:07:54	0		0		
+note with arguments `@name(args)`	note-form	crates/jaic-syntax/src/ast.rs:87	corpus	93	52gearsent-svg--focus/src/platform/macos.jai:248	0		0		0		
+struct member `#align`	declaration-form	crates/jaic-syntax/src/parser/aggregate.rs:110	corpus+claims	150	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:403	1841	claim:eb7a8eeb3b86 jblow-streams/TwqXTf7VfZk@0:13:59	0		0		
+hex float literal `0h..`	literal-form	crates/jaic-syntax/src/lexer/floats.rs:29	corpus+claims	14	BeattieCameron--gltf_parser/modules/jaison/module.jai:271	3	claim:1488f049cd36 stream-archives/LwXqaiSI-1Y@0:49:26	0		0		
+hex literal `0x`	literal-form	crates/jaic-syntax/src/lexer/floats.rs:23	corpus+claims	1747	44434241--editool/main.jai:298	17	claim:582ba05698d7 stream-archives/US8eya3XYiQ@1:54:20	0		0		
+binary literal `0b`	literal-form	crates/jaic-syntax/src/lexer/scan.rs:675	corpus+claims	72	52gearsent-svg--focus/src/utils/unicode.jai:114	3	claim:6468e97667c3 stream-archives/SVYTvxGA1Yo@2:37:04	0		0		
+digit separators `_`	literal-form	crates/jaic-syntax/src/lexer/scan.rs:81	corpus+claims	115	Ali5937--bunny_mark_simp/main.jai:14	2	claim:ee2b39d0bb3c stream-archives/16F0PAWNVxo@0:15:30	0		0		
+string escapes	literal-form	crates/jaic-syntax/src/lexer/here.rs:53	claims	0		1	claim:388066c19f4c stream-archives/pYqbb3Urs3U@2:23:18	0		0		
+module prelude	implicit-lookup	crates/jaic/src/sema/driver.rs:52	corpus+ocr	2	St0wy--vulkan-2026/modules/Jolk/generator/modules/JXML/parsing.jai:29	0		17	ocr:claim:ocr-AtR48jdAATE-2897817-prelude.Struct_Status_Flags stream-archives/AtR48jdAATE@0:48:17	0		compiler loads or consults it by name
+module Preload	implicit-lookup	crates/jaic/src/sema/modules/filesystem.rs:21	claims	0		12	claim:3413813676bc stream-archives/2a0LbqdZzd4@0:27:43	0		0		compiler loads or consults it by name
+module Runtime_Support	implicit-lookup	crates/jaic-syntax/src/parser/procedure.rs:772	claims+ocr	0		3	claim:4dfb1ce8472d community-videos/vN7Y_kReLcc@1:57:23	43	ocr:claim:ocr-DN6kY5iH8ys-16416817-Runtime_Support.compile_time_debug_break jblow-talks/DN6kY5iH8ys@4:33:36	0		compiler loads or consults it by name
+module Temporary_Storage	implicit-lookup	crates/jaic/src/sema/consteval.rs:380	corpus+claims	51	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:402	5	claim:c7718d33e844 stream-archives/LSN9QSaKg34@1:20:23	0		0		compiler loads or consults it by name
+record field __address	implicit-lookup	crates/jaic/src/sema/code_export.rs:238	none	0		0		0		0		jaic's own descriptor field
+record field __builtin	implicit-lookup	crates/jaic/src/sema/code_export/type_records.rs:127	none	0		0		0		0		jaic's own descriptor field
+prelude type Allocator	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+claims+citation	279	44434241--editool/fzf.jai:44	6	claim:eae1d787d39b collected-youtube/DMuahT5Ae08@1:35:12	0		3	cite:code prelude.Allocator [gorevojd/my-jai-hash-set, module.jai:29]	
+prelude type For_Flags	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+claims+citation	159	44434241--editool/buffer.jai:602	5	claim:94b67d8dfb65 stream-archives/0JNYCWXvl3Y@2:55:03	0		3	cite:code prelude.For_Flags [mimhufford/adventofcode, 2015/13.jai:34]	
+prelude type __reg	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus	3	Kolin63--The_Way_to_Jai/examples/28/28.7_asm_and_macros.jai:3	0		0		0		
+prelude type Source_Code_Location	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+claims+citation	61	44434241--editool/main.jai:561	1	claim:89dbc6891f04 community-videos/V5M9tVMfOUE@0:28:55	0		3	cite:code prelude.Source_Code_Location [dinkelspiel/lavender, tests/run.jai:18]	
+prelude type Stack_Trace_Node	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+claims+citation	12	Kolin63--The_Way_to_Jai/examples/25/25.2_stack_trace.jai:3	4	claim:32f58d2e85c4 stream-archives/BdpCscUNxo4@3:10:40	0		4	cite:claims prelude.Stack_Trace_Node [jblow-stream-2020-06-22-programming-discussion-making-programming, 3:18:26]	
+prelude type Stack_Trace_Procedure_Info	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	citation	0		0		0		3	cite:code prelude.Stack_Trace_Procedure_Info [ivo-balbaert/the_way_to_jai, examples/25/25.2_stack_trace.jai:7]	
+prelude type Type_Info	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+claims+citation	184	52gearsent-svg--focus/modules/Wayland/list.jai:44	47	claim:8178e32c596b stream-archives/Eq3PZi-12oE@1:40:00	0		7	cite:claims prelude.Type_Info [jblow-2015-02-12-demo-run-time-compile-time-type, 0:03:39]	
+prelude type Type_Info_Array	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+citation	79	44434241--editool/modules/fson.jai:199	0		0		3	cite:code prelude.Type_Info_Array [kujukuju/contiguousjsonjai, reader.jai:1167]	
+prelude type Type_Info_Enum	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+claims+citation	88	52gearsent-svg--focus/src/config.jai:856	3	claim:0e038baeab19 written/comment:ov6z6jl@2026-07-02	0		4	cite:claims prelude.Type_Info_Enum [jblow-2017-10-04-compiler-debugging, 0:54:06]	
+prelude type Type_Info_Float	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+citation	18	BerkUnver--StealthSokoban/source/helpers.jai:252	0		0		3	cite:code prelude.Type_Info_Float [breush/sloubi-chess, src/config.jai:137]	
+prelude type Type_Info_Integer	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+claims+citation	65	AutoLS--AutoCheat/src/imgui_inspector.jai:24	2	claim:0f265cdde585 community-videos/vBa6wKvzsYo@3:33:56	0		3	cite:code prelude.Type_Info_Integer [rluba/jai-postgres, module.jai:83]	
+prelude type Type_Info_Pointer	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+claims+citation	47	BeattieCameron--gltf_parser/modules/jaison/typed.jai:122	2	claim:a90741483dde stream-archives/p5AN1_v3FcE@1:24:36	0		3	cite:code prelude.Type_Info_Pointer [kujukuju/contiguousjsonjai, reader.jai:1192]	
+prelude type Type_Info_Procedure	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+citation	99	52gearsent-svg--focus/modules/Wayland/module.jai:63	0		0		4	cite:claims prelude.Type_Info_Procedure [jblow-2017-01-31-game-engine-programming-console-commands-cool, 1:43:39]	
+prelude type Type_Info_String	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+citation	4	Stuart-Mouse--jai-data-packer/module.jai:498	0		0		3	cite:code prelude.Type_Info_String [kujukuju/kodaserializer, module.jai:358]	
+prelude type Type_Info_Struct	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+claims+citation	247	44434241--editool/modules/fson.jai:69	7	claim:d123e0642ddd stream-archives/FduMy4UB9yA@2:33:36	0		4	cite:claims prelude.Type_Info_Struct [jblow-2015-02-12-demo-run-time-compile-time-type, 0:40:36]	
+prelude type Type_Info_Struct_Member	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+claims+citation	79	44434241--editool/modules/fson.jai:67	4	claim:1267ae7c6ef0 stream-archives/Eq3PZi-12oE@1:23:06	0		5	cite:claims prelude.Type_Info_Struct_Member [jblow-2015-02-12-demo-run-time-compile-time-type, 0:40:42]	
+prelude type Type_Info_Tagged_Union_Binding	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	citation	0		0		0		2	cite:code prelude.Type_Info_Tagged_Union_Binding [sjorsdonkers/toml-jai, src/deserialize.jai:163]	
+prelude type Type_Info_Variant	implicit-lookup	crates/jaic/src/sema/asm/operands.rs:18	corpus+citation	25	AutoLS--AutoCheat/src/imgui_inspector.jai:111	0		0		3	cite:code prelude.Type_Info_Variant [ivo-balbaert/the_way_to_jai, examples/26/26.21_type_variants.jai:20]	
+Preload.FIRST_ADD_CONTEXT (base context members)	implicit-lookup	crates/jaic/src/sema/structs/fields.rs:292	ocr	0		0		3	ocr:claim:ocr-7Uf4fnu6qyM-4125733-prelude.FIRST_ADD_CONTEXT community-videos/7Uf4fnu6qyM@1:08:45	0		jaic's own
+Context struct synthesised from #add_context	implicit-lookup	crates/jaic/src/sema/structs/fields.rs:283	corpus+claims	142	44434241--editool/main.jai:288	5	claim:4b61f4198b4c stream-archives/jo6gAwy4xcE@0:45:34	0		0		
+Context.temporary_storage (compile-time temporary storage)	implicit-lookup	crates/jaic/src/sema/consteval.rs:446	corpus+claims	57	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:103	2	claim:1c0b22712f6a stream-archives/LSN9QSaKg34@0:51:35	0		0		
+Temporary_Storage.data	implicit-lookup	crates/jaic/src/sema/consteval.rs:404	corpus+claims	4186	44434241--editool/window_ext.jai:581	442	claim:534dd9bb606a stream-archives/uc-P30LS1e8@0:25:04	0		0		
+Temporary_Storage.original_data	implicit-lookup	crates/jaic/src/sema/consteval.rs:405	corpus	4	Mulej--jai_pico/src/modules/Runtime_Support.jai:358	0		0		0		
+Temporary_Storage.size	implicit-lookup	crates/jaic/src/sema/consteval.rs:406	corpus+claims	1756	44434241--editool/window_ext.jai:168	215	claim:124b4489f229 jblow-streams/As5XL0C4rR4@2:59:06	0		0		
+Temporary_Storage.original_size	implicit-lookup	crates/jaic/src/sema/consteval.rs:407	corpus	5	Jai-Ports--enet/src/protocol.jai:244	0		0		0		
+Runtime_Support module parameter DEFINE_SYSTEM_ENTRY_POINT	implicit-lookup	crates/jaic/src/sema/driver.rs:67	corpus	4	Mulej--jai_pico/src/modules/Runtime_Support.jai:7	0		0		0		jaic's own parameter names
+Runtime_Support module parameter DEFINE_INITIALIZATION	implicit-lookup	crates/jaic/src/sema/driver.rs:72	corpus	4	Mulej--jai_pico/src/modules/Runtime_Support.jai:7	0		0		0		jaic's own parameter names
+Runtime_Support module parameter ENABLE_BACKTRACE_ON_CRASH	implicit-lookup	crates/jaic/src/sema/driver.rs:77	corpus	4	Mulej--jai_pico/src/modules/Runtime_Support.jai:7	0		0		0		jaic's own parameter names
+main (entry point procedure)	implicit-lookup	crates/jaic/src/sema/mod.rs:521	corpus+claims	1767	44434241--editool/main.jai:851	91	claim:9579429c2ba4 community-videos/IAf5csr5Oj0@1:25:51	0		0		
+entry_point_name (Build_Options)	implicit-lookup	crates/jaic/src/build/public_api/options.rs:93	corpus	8	TristanWellman--TOE/build.jai:40	0		0		0		
+for_expansion (looked up for `for x`)	implicit-lookup	crates/jaic/src/sema/stmt/loops.rs:992	corpus+claims+ocr	154	44434241--editool/buffer.jai:602	16	claim:6fe38142e29c stream-archives/Gb_jDNZNidQ@2:30:06	12	ocr:claim:ocr-16F0PAWNVxo-907117-Bucket_Array.for_expansion stream-archives/16F0PAWNVxo@0:15:07	0		
+it / it_index loop variables	implicit-lookup	crates/jaic/src/sema/code_export/stmt.rs:275	corpus+claims	1276	44434241--editool/main.jai:353	19	claim:7f4537a674f3 stream-archives/4MBXWFfGYpo@1:20:42	0		0		
+initializer (Type_Info member)	implicit-lookup	crates/jaic/src/sema/typeinfo/build.rs:432	corpus+claims	24	44434241--editool/modules/fson.jai:218	36	claim:0201b712ed9f stream-archives/DAZ2naafvB4@1:17:35	0		0		
+polymorph_source_struct (Type_Info member)	implicit-lookup	crates/jaic/src/sema/code_export/type_records.rs:72	corpus	12	Electro593--jai-json/modules/Cast_JSON.jai:839	0		0		0		
+Type_Info member lookups by name (typeinfo/views.rs)	implicit-lookup	crates/jaic/src/sema/typeinfo/views.rs:38	none	0		0		0		0		fields are set by name when building descriptors
+__jaic_check_failed	implicit-lookup	crates/jaic/src/sema/expr/unary.rs:620	none	0		0		0		0		jaic's own private name; not Jai surface
+__jaic_interpreter_assertion	implicit-lookup	crates/jaic/src/sema/private_names.rs:11	none	0		0		0		0		jaic's own private name; not Jai surface
+__jaic_build_directory	implicit-lookup	crates/jaic/src/sema/decls.rs:739	none	0		0		0		0		jaic's own private name; not Jai surface
+__jaic_runtime_temporary_storage_size	implicit-lookup	crates/jaic/src/sema/calls/intrinsics.rs:22	none	0		0		0		0		jaic's own private name; not Jai surface
+__jaic_asm_cmpxchg_lock	implicit-lookup	crates/jaic/src/sema/asm/scalar.rs:619	none	0		0		0		0		jaic's own private name; not Jai surface
+__jaic_asm_aes_sbox	implicit-lookup	crates/jaic/src/sema/asm/simd/convert.rs:352	none	0		0		0		0		jaic's own private name; not Jai surface
+__arithmetic_overflow (Runtime_Support handler)	implicit-lookup	crates/jaic/src/sema/binary/emit.rs:439	corpus+ocr	4	Mulej--jai_pico/src/modules/Runtime_Support.jai:165	0		1	ocr:claim:ocr-7Uf4fnu6qyM-4154100-Runtime_Support.__arithmetic_overflow community-videos/7Uf4fnu6qyM@1:09:14	0		
+__runtime_info	implicit-lookup	crates/jaic/src/sema/runtime_info.rs:41	none	0		0		0		0		
+#asm instruction set (x64 / arm64 catalog)	directive-body	crates/jaic/src/sema/asm/catalog/forms.rs	corpus+claims	123	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:182	16	claim:43ac6f3c60f9 stream-archives/6n5OiGuBm2U@3:47:17	0		0		mnemonic-level catalog not enumerated row by row
+memcpy	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:45	corpus+claims	567	52gearsent-svg--focus/src/main.jai:1211	7	claim:f59d1ce047e7 jblow-talks/pg_Wk2GBZDw@0:10:18	0		0		
+memset	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:46	corpus+claims	707	44434241--editool/modules/fson.jai:222	7	claim:9d20efd4341c stream-archives/vP-LLj8Q6xA@2:18:10	0		0		
+memcmp	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:47	corpus+claims	175	52gearsent-svg--focus/modules/File_Async/examples/count_lines_in_tree.jai:283	1	claim:0eebe92b40ce stream-archives/vP-LLj8Q6xA@2:18:23	0		0		
+compare_and_swap	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:48	corpus+claims	232	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:195	14	claim:8e9a2e2809e6 community-videos/kXGIcqVy5y0@4:54:15	0		0		
+atomic_load	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:49	corpus+claims	209	Jai-Ports--enet/src/protocol.jai:1969	1	claim:4cde709d8335 community-videos/vN7Y_kReLcc@0:12:00	0		0		
+atomic_store	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:50	corpus	198	Jai-Ports--enet/src/protocol.jai:1993	0		0		0		
+volatile_load	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:51	none	0		0		0		0		
+volatile_store	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:52	none	0		0		0		0		
+atomic_exchange	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:53	corpus	7	Jai-Ports--libvpx/src/cpp_transpiler_runtime.jai:1310	0		0		0		
+debug_break	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:66	corpus+claims+ocr+citation	36	BeattieCameron--sgpu/module.jai:659	6	claim:469f19754b10 stream-archives/URmcUFvQE7c@3:31:00	5	ocr:claim:ocr-DN6kY5iH8ys-16416817-Runtime_Support.debug_break jblow-talks/DN6kY5iH8ys@4:33:36	7	cite:ocr Runtime_Support.debug_break [jblow-2023-05-15-treemap-viewer-part-3, 4:33:36]	
+sqrt	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:67	corpus+claims	145	52gearsent-svg--focus/src/platform/macos.jai:102	1	claim:a4931f5b9da3 stream-archives/aOemlL7eL-I@1:31:42	0		0		
+sin	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:68	corpus+claims	194	Ali5937--bunny_mark_simp/main.jai:106	16	claim:88dc79830980 stream-archives/0CU_f43ETD8@0:22:56	0		0		
+cos	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:69	corpus+claims	183	Ali5937--bunny_mark_simp/main.jai:105	10	claim:c47bc075c012 stream-archives/yEJCsOHsLr0@3:25:42	0		0		
+floor	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:70	corpus+claims	271	44434241--editool/utils.jai:93	11	claim:f11228168626 stream-archives/5vf5z51xWPI@0:11:17	0		0		
+ceil	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:71	corpus	68	Arkaen--ButteryTaskbar2/config.jai:263	0		0		0		
+round	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:72	corpus+claims	43	666rayen999--xxh3/xxh3.jai:11	3	claim:7be5ed67be2b collected-youtube/S7FvdaMUTdc@2:16:25	0		0		
+trunc	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:73	corpus+claims	168	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:414	1	claim:3b9231eb7443 stream-archives/2jKN7SZDR6U@0:23:00	0		0		
+abs	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:74	corpus+claims+citation	306	44434241--editool/commands.jai:195	6	claim:f11228168626 stream-archives/5vf5z51xWPI@0:11:17	0		3	cite:code Math.abs [dinkelspiel/lavender, src/compositor/anim.jai:26]	
+fabs	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:74	corpus+claims	4	BlankTiger--jai-sdl3/linux/linux.jai:4738	1	claim:a2bd0e028a03 stream-archives/aOemlL7eL-I@1:31:42	0		0		
+rdtsc	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:75	corpus+citation	12	Jai-Ports--libvpx/src/cpp_transpiler_runtime.jai:621	0		0		3	cite:code Machine_X64.rdtsc [cakez77/terraria_clone, terraria_clone.jai:276]	
+get_cpu_cycle_count	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:88	none	0		0		0		0		
+pause	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:99	corpus+claims+citation	41	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:209	5	claim:0f7c8b25e930 community-videos/vN7Y_kReLcc@0:20:43	0		2	cite:code Machine_X64.pause [dlandahl/theos-2, kernel/nvme.jai:570]	
+mm_pause	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:99	none	0		0		0		0		
+fiber_init	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:100	none	0		0		0		0		
+fiber_switch	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:101	none	0		0		0		0		
+fiber_free	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:102	none	0		0		0		0		
+byte_lookup	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:103	none	0		0		0		0		
+sign_mask	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:103	none	0		0		0		0		
+atomic_load_order	intrinsic	crates/jaic/src/sema/calls/mod.rs:220	none	0		0		0		0		
+atomic_store_order	intrinsic	crates/jaic/src/sema/calls/mod.rs:221	none	0		0		0		0		
+atomic_exchange_order	intrinsic	crates/jaic/src/sema/calls/mod.rs:222	none	0		0		0		0		
+atomic_fetch_add_order	intrinsic	crates/jaic/src/sema/calls/mod.rs:223	none	0		0		0		0		
+atomic_fetch_sub_order	intrinsic	crates/jaic/src/sema/calls/mod.rs:224	none	0		0		0		0		
+atomic_fetch_and_order	intrinsic	crates/jaic/src/sema/calls/mod.rs:225	none	0		0		0		0		
+atomic_fetch_or_order	intrinsic	crates/jaic/src/sema/calls/mod.rs:226	none	0		0		0		0		
+atomic_fetch_xor_order	intrinsic	crates/jaic/src/sema/calls/mod.rs:227	none	0		0		0		0		
+atomic_compare_exchange_order	intrinsic	crates/jaic/src/sema/calls/mod.rs:228	none	0		0		0		0		
+black_box	intrinsic	crates/jaic/src/sema/calls/intrinsics.rs:40	none	0		0		0		0		jaic's own
+Compiler.compiler_create_workspace	compiler-api	crates/jaic/src/build/public_api/mod.rs:18	corpus+claims	345	44434241--editool/first.jai:12	9	claim:d79fd364569c stream-archives/2a0LbqdZzd4@1:47:01	0		0		
+Compiler.compiler_destroy_workspace	compiler-api	crates/jaic/src/build/public_api/mod.rs:19	corpus	3	WZ-Wahffle--gba/first.jai:11	0		0		0		
+Compiler.get_current_workspace	compiler-api	crates/jaic/src/build/public_api/mod.rs:20	corpus+claims	23	44434241--editool/first.jai:13	1	claim:1351931578be community-videos/vN7Y_kReLcc@4:47:17	0		0		
+Compiler.get_name	compiler-api	crates/jaic/src/build/public_api/mod.rs:21	corpus+claims	2	Losy001--nickel/main.jai:1335	2	claim:434aa6fc78ef stream-archives/XJpDfu7zjYY@1:40:21	0		0		
+Compiler.get_build_options	compiler-api	crates/jaic/src/build/public_api/binding.rs:70	corpus+claims	486	44434241--editool/first.jai:13	6	claim:270b060111fa stream-archives/jH8kYe96sYo@0:00:00	0		0		
+Compiler.set_build_options	compiler-api	crates/jaic/src/build/public_api/options.rs:125	corpus+claims	352	44434241--editool/first.jai:29	8	claim:3a07f15da6bc community-videos/vN7Y_kReLcc@4:47:26	0		0		
+Compiler.set_build_options_dc	compiler-api	crates/jaic/src/build/public_api/binding.rs:71	corpus+claims	531	0xab3--jai-libav/generate.jai:6	4	claim:67335c4f3353 stream-archives/BdpCscUNxo4@0:04:26	0		0		
+Compiler.add_build_file	compiler-api	crates/jaic/src/build/public_api/mod.rs:25	corpus+claims	321	44434241--editool/first.jai:31	4	claim:c74a8053cb3c stream-archives/52Tp3wuAuOw@0:52:50	0		0		
+Compiler.add_build_string_scoped_by_code	compiler-api	crates/jaic/src/build/public_api/mod.rs:26	none	0		0		0		0		
+Compiler.add_build_string	compiler-api	crates/jaic/src/sema/suggestions.rs:49	corpus+claims	128	Arkaen--ButteryTaskbar2/first.jai:48	9	claim:a54d1f02471e stream-archives/KY8v1dtzImA@2:37:22	0		0		
+Compiler.add_build_string_scoped_by_message	compiler-api	crates/jaic/src/build/public_api/mod.rs:27	none	0		0		0		0		
+Compiler.compiler_report	compiler-api	crates/jaic/src/build/public_api/mod.rs:28	corpus+claims	134	52gearsent-svg--focus/src/config.jai:857	10	claim:d32ae1c9ddb6 stream-archives/30z_kF-sCP8@0:52:01	0		0		
+Compiler.compiler_get_version_info	compiler-api	crates/jaic/src/build/public_api/mod.rs:29	corpus	20	52gearsent-svg--focus/first.jai:218	0		0		0		
+Compiler.get_toplevel_command_line	compiler-api	crates/jaic/src/build/public_api/mod.rs:30	corpus	11	AutoLS--TR_BingoOptimizer/build.jai:5	0		0		0		
+Compiler.compiler_get_base_path	compiler-api	crates/jaic/src/build/public_api/mod.rs:31	corpus	11	Grouflon--cosmopatate/build.jai:67	0		0		0		
+Compiler.compiler_add_library_search_directory	compiler-api	crates/jaic/src/build/public_api/mod.rs:32	corpus	20	BeattieCameron--sgpu/examples/build.jai:28	0		0		0		
+Compiler.compiler_set_type_info_flags	compiler-api	crates/jaic/src/sema/host_twin.rs:36	claims	0		2	claim:078e22ba61c5 stream-archives/iKFXywDL5og@1:15:22	0		0		
+Compiler.compiler_get_struct_location	compiler-api	crates/jaic/src/build/public_api/mod.rs:34	corpus	1	dmitrii-konarev--Vk-Engine/Source/Core/Graphics/API/gfx.jai:205	0		0		0		
+Compiler.remap_import	compiler-api	crates/jaic/src/build/public_api/mod.rs:35	corpus	15	AutoLS--TR_BingoOptimizer/build.jai:42	0		0		0		
+Compiler.provide_import	compiler-api	crates/jaic/src/build/public_api/mod.rs:36	corpus	1	Electro593--JAMM/client/modules/JAMM/plugin.jai:186	0		0		0		
+Compiler.compiler_get_nodes	compiler-api	crates/jaic/src/build/public_api/mod.rs:37	corpus+claims	131	52gearsent-svg--focus/src/utils/utils.jai:571	16	claim:8ab4cfbac309 stream-archives/b42YANnRsns@2:15:01	0		0		
+Compiler.compiler_get_code	compiler-api	crates/jaic/src/build/public_api/mod.rs:38	corpus+claims	11	Kolin63--The_Way_to_Jai/examples/26/26.36_changing_ast.jai:31	4	claim:be64f9368792 stream-archives/WLLei-YAJ68@0:04:21	0		0		
+Compiler.get_root_type	compiler-api	crates/jaic/src/build/public_api/mod.rs:39	claims	0		5	claim:91d68a2b86d4 stream-archives/iQNB3-vFjU4@0:39:33	0		0		
+Compiler.get_type	compiler-api	crates/jaic/src/build/public_api/mod.rs:40	corpus+claims+ocr+citation	22	AutoLS--LostArkHelper/src/util.jai:66	1	claim:86d831fc623b community-videos/7Uf4fnu6qyM@2:55:08	2	ocr:claim:ocr-7Uf4fnu6qyM-8595600-Debug_Info.get_type community-videos/7Uf4fnu6qyM@2:23:15	3	cite:ocr Debug_Info.get_type [valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:23:15]	
+Compiler.get_type_table	compiler-api	crates/jaic/src/sema/host_twin.rs:40	corpus+claims	23	52gearsent-svg--focus/modules/Linux_Display/GL.jai:15	1	claim:c33bb3127a27 stream-archives/6n5OiGuBm2U@3:47:17	0		0		
+Compiler.compiler_make_procedure_live	compiler-api	crates/jaic/src/build/public_api/mod.rs:42	corpus+claims	3	Arkaen--ButteryTaskbar2/first.jai:128	1	claim:17065b6f5ea6 stream-archives/tP3T5cJ8Jo4@1:00:10	0		0		
+Compiler.compiler_modify_procedure	compiler-api	crates/jaic/src/build/public_api/mod.rs:43	corpus+claims	16	Arkaen--ButteryTaskbar2/first.jai:130	5	claim:04e071176962 jblow-streams/UN87eFGPODE@3:31:59	0		0		
+Compiler.compiler_begin_intercept	compiler-api	crates/jaic/src/build/public_api/mod.rs:44	corpus+claims	246	44434241--editool/first.jai:30	7	claim:3fe676048ce0 stream-archives/4MBXWFfGYpo@0:13:41	0		0		
+Compiler.compiler_end_intercept	compiler-api	crates/jaic/src/build/public_api/mod.rs:45	corpus+claims	243	44434241--editool/first.jai:33	3	claim:679e546cd1ec stream-archives/EWSdHR2Ft24@1:09:02	0		0		
+Compiler.compiler_wait_for_message	compiler-api	crates/jaic/src/build/public_api/mod.rs:46	corpus+claims	216	44434241--editool/first.jai:5	13	claim:6a2e10d8ee3f stream-archives/m5GhHQ8WLEc@0:50:52	0		0		
+Compiler.compiler_set_workspace_status	compiler-api	crates/jaic/src/build/public_api/mod.rs:47	corpus	108	4iwen--jai-imgui/generate.jai:32	0		0		0		
+Compiler.compiler_custom_link_command_is_complete	compiler-api	crates/jaic/src/build/public_api/messages.rs:12	corpus+claims	27	52gearsent-svg--focus/first.jai:155	1	claim:a062ace8272d jblow-streams/AdoShhhnsQA@1:04:35	0		0		
+Compiler.add_data_segment	compiler-api	crates/jaic/src/sema/host_twin.rs:37	claims	0		4	claim:790249ea77ca stream-archives/SVYTvxGA1Yo@0:50:02	0		0		
+Compiler.add_global_data	compiler-api	crates/jaic/src/sema/host_twin.rs:38	corpus+claims	6	Kolin63--The_Way_to_Jai/examples/30/30.15_global_data.jai:7	2	claim:63ca273f7fcf stream-archives/SVYTvxGA1Yo@2:05:34	0		0		
+Compiler.get_runtime_info	compiler-api	crates/jaic/src/sema/host_twin.rs:39	none	0		0		0		0		
+Compiler.compiler_set_memory_breakpoint	compiler-api	crates/jaic/src/build/public_api/mod.rs:52	none	0		0		0		0		
+Compiler.developer_debug	compiler-api	crates/jaic/src/build/public_api/mod.rs:53	none	0		0		0		0		jaic's own
+Compiler.jaic_build_settings	compiler-api	crates/jaic/src/build/public_api/mod.rs:54	none	0		0		0		0		jaic's own
+Compiler.jaic_build_settings_applied	compiler-api	crates/jaic/src/build/public_api/mod.rs:55	none	0		0		0		0		jaic's own
+__jaic_syntax_int	compiler-api	crates/jaic/src/build/meta_op.rs:9	none	0		0		0		0		jaic's own #compiler primitive
+__jaic_syntax_string	compiler-api	crates/jaic/src/build/meta_op.rs:10	none	0		0		0		0		jaic's own #compiler primitive
+__jaic_syntax_child	compiler-api	crates/jaic/src/build/meta_op.rs:11	none	0		0		0		0		jaic's own #compiler primitive
+Build_Options.output_type	build-option	crates/jaic/src/build/public_api/options.rs:18	corpus+claims	190	44434241--editool/first.jai:28	9	claim:adddf4d289fb jblow-streams/8WRXIveOQm4@2:57:39	0		0		
+Build_Options.os_target	build-option	crates/jaic/src/build/public_api/options.rs:19	corpus	69	BlankTiger--Jails/build.jai:104	0		0		0		
+Build_Options.cpu_target	build-option	crates/jaic/src/build/public_api/options.rs:20	corpus+claims	61	BlankTiger--Jails/build.jai:33	1	claim:9ca5b41f3342 community-videos/kXGIcqVy5y0@0:51:39	0		0		
+Build_Options.temporary_storage_size	build-option	crates/jaic/src/build/public_api/options.rs:21	corpus	21	52gearsent-svg--focus/first.jai:25	0		0		0		
+Build_Options.array_bounds_check	build-option	crates/jaic/src/build/public_api/options.rs:22	corpus	36	Arkaen--ButteryTaskbar2/first.jai:31	0		0		0		
+Build_Options.cast_bounds_check	build-option	crates/jaic/src/build/public_api/options.rs:23	corpus	15	Arkaen--ButteryTaskbar2/first.jai:32	0		0		0		
+Build_Options.null_pointer_check	build-option	crates/jaic/src/build/public_api/options.rs:24	corpus	32	Arkaen--ButteryTaskbar2/first.jai:34	0		0		0		
+Build_Options.arithmetic_overflow_check	build-option	crates/jaic/src/build/public_api/options.rs:25	corpus+claims	23	Arkaen--ButteryTaskbar2/first.jai:33	1	claim:b5ebc12d9efa stream-archives/5Z4tsESuURo@0:31:14	0		0		
+Build_Options.dead_code_elimination	build-option	crates/jaic/src/build/public_api/options.rs:26	corpus	11	Arkaen--ButteryTaskbar2/first.jai:36	0		0		0		
+Build_Options.runtime_support_definitions	build-option	crates/jaic/src/build/public_api/options.rs:29	corpus	4	DemonKingSwarn--optimized_plugin/Optimize.jai:73	0		0		0		
+Build_Options.backtrace_on_crash	build-option	crates/jaic/src/build/public_api/options.rs:31	corpus	25	Arkaen--ButteryTaskbar2/first.jai:35	0		0		0		
+Build_Options.emit_debug_info	build-option	crates/jaic/src/build/public_api/options.rs:32	corpus	19	DavidColson--VulkanRenderer/build.jai:109	0		0		0		
+Build_Options.llvm_options.bitcode_optimization_setting	build-option	crates/jaic/src/build/public_api/options.rs:35	corpus	3	DemonKingSwarn--optimized_plugin/Optimize.jai:58	0		0		0		
+Build_Options.llvm_options.machine_code_optimization_setting	build-option	crates/jaic/src/build/public_api/options.rs:39	corpus	2	DemonKingSwarn--optimized_plugin/Optimize.jai:59	0		0		0		
+Build_Options.stack_trace	build-option	crates/jaic/src/build/public_api/options.rs:44	corpus+claims	66	44434241--editool/search.jai:421	1	claim:d215e5032da9 collected-youtube/Vv6_FgeoGOk@1:49:58	0		0		
+Build_Options.disable_redzone	build-option	crates/jaic/src/build/public_api/options.rs:45	none	0		0		0		0		
+Build_Options.enable_frame_pointers	build-option	crates/jaic/src/build/public_api/options.rs:46	corpus	3	DemonKingSwarn--optimized_plugin/Optimize.jai:89	0		0		0		
+Build_Options.append_executable_filename_extension	build-option	crates/jaic/src/build/public_api/options.rs:49	none	0		0		0		0		
+Build_Options.use_custom_link_command	build-option	crates/jaic/src/build/public_api/options.rs:51	corpus+claims	30	52gearsent-svg--focus/first.jai:75	2	claim:add77471b780 stream-archives/8C7zHWchkxo@1:16:21	0		0		
+Build_Options.llvm_options.enable_tail_calls	build-option	crates/jaic/src/build/public_api/options.rs:52	corpus	1	DemonKingSwarn--optimized_plugin/Optimize.jai:76	0		0		0		
+Build_Options.llvm_options.enable_loop_unrolling	build-option	crates/jaic/src/build/public_api/options.rs:55	corpus	1	DemonKingSwarn--optimized_plugin/Optimize.jai:77	0		0		0		
+Build_Options.llvm_options.enable_slp_vectorization	build-option	crates/jaic/src/build/public_api/options.rs:59	corpus	1	DemonKingSwarn--optimized_plugin/Optimize.jai:78	0		0		0		
+Build_Options.llvm_options.enable_loop_vectorization	build-option	crates/jaic/src/build/public_api/options.rs:63	corpus	1	DemonKingSwarn--optimized_plugin/Optimize.jai:79	0		0		0		
+Build_Options.llvm_options.preserve_debug_info	build-option	crates/jaic/src/build/public_api/options.rs:67	corpus+claims	15	AutoLS--TR_BingoOptimizer/build.jai:32	2	claim:16f45d490888 stream-archives/dOOSZt8gU9k@1:11:31	0		0		
+Build_Options.llvm_options.merge_functions	build-option	crates/jaic/src/build/public_api/options.rs:69	corpus	1	DemonKingSwarn--optimized_plugin/Optimize.jai:82	0		0		0		
+Build_Options.llvm_options.disable_inlining	build-option	crates/jaic/src/build/public_api/options.rs:70	corpus	2	DemonKingSwarn--optimized_plugin/Optimize.jai:83	0		0		0		
+Build_Options.llvm_options.disable_mem2reg	build-option	crates/jaic/src/build/public_api/options.rs:71	none	0		0		0		0		
+Build_Options.llvm_options.enable_split_modules	build-option	crates/jaic/src/build/public_api/options.rs:74	corpus+claims	32	52gearsent-svg--focus/first.jai:55	2	claim:20c1379da1df stream-archives/dOOSZt8gU9k@0:21:30	0		0		
+Build_Options.llvm_options.function_sections	build-option	crates/jaic/src/build/public_api/options.rs:76	corpus	13	DemonKingSwarn--optimized_plugin/Optimize.jai:75	0		0		0		
+Build_Options.llvm_options.output_bitcode	build-option	crates/jaic/src/build/public_api/options.rs:77	corpus	4	Kolin63--The_Way_to_Jai/examples/30/30.10_generate_llvm_bitcode.jai:14	0		0		0		
+Build_Options.llvm_options.output_llvm_ir	build-option	crates/jaic/src/build/public_api/options.rs:78	corpus	2	Mulej--jai_pico/build.jai:86	0		0		0		
+Build_Options.llvm_options.output_bitcode_before_optimizations	build-option	crates/jaic/src/build/public_api/options.rs:81	none	0		0		0		0		
+Build_Options.llvm_options.output_llvm_ir_before_optimizations	build-option	crates/jaic/src/build/public_api/options.rs:85	none	0		0		0		0		
+Build_Options.output_executable_name	build-option	crates/jaic/src/build/public_api/options.rs:90	corpus+claims	320	44434241--editool/first.jai:18	3	claim:326263793114 stream-archives/rJ_8Kj_VcqE@0:52:25	0		0		
+Build_Options.output_path	build-option	crates/jaic/src/build/public_api/options.rs:91	corpus+claims	321	Alf-Grindel--shytan/first.jai:14	5	claim:f1b7ea626b1c stream-archives/rJ_8Kj_VcqE@1:20:08	0		0		
+Build_Options.intermediate_path	build-option	crates/jaic/src/build/public_api/options.rs:92	corpus	70	BlankTiger--Jails/metaprogram/jails_diagnostics.jai:30	0		0		0		
+Build_Options.entry_point_name	build-option	crates/jaic/src/build/public_api/options.rs:93	corpus	8	TristanWellman--TOE/build.jai:40	0		0		0		
+Build_Options.llvm_options.target_system_triple	build-option	crates/jaic/src/build/public_api/options.rs:96	corpus	4	Stvff--Unfurl/first.jai:20	0		0		0		
+Build_Options.llvm_options.target_system_cpu	build-option	crates/jaic/src/build/public_api/options.rs:98	none	0		0		0		0		
+Build_Options.llvm_options.target_system_features	build-option	crates/jaic/src/build/public_api/options.rs:101	corpus	38	Eugnee--jai-import-linker-maybe-bug/first.jai:31	0		0		0		
+Build_Options.write_added_strings	build-option	crates/jaic/src/build/public_api/options.rs:107	corpus	31	Electro593--JAMM/client/modules/JAMM/plugin.jai:59	0		0		0		
+Build_Options.interactive_bytecode_debugger	build-option	crates/jaic/src/build/public_api/options.rs:109	corpus	2	candtechsoftware--jainet/build.jai:25	0		0		0		
+Build_Options.compile_time_command_line	build-option	crates/jaic/src/build/public_api/options.rs:124	corpus	254	44434241--editool/first.jai:13	0		0		0		
+Build_Options.llvm_options.command_line	build-option	crates/jaic/src/build/public_api/options.rs:132	corpus	11	Jai-Ports--generator/src/generator/cli.jai:32	0		0		0		
+Build_Options.minimum_os_version.major	build-option	crates/jaic/src/build/public_api/options.rs:133	corpus+claims	203	52gearsent-svg--focus/modules/Wayland/protocols/core/wayland.jai:1431	6	claim:bcedd7f2ba00 jblow-streams/4q0cgjXhhTo@1:32:03	0		0		
+Build_Options.minimum_os_version.minor	build-option	crates/jaic/src/build/public_api/options.rs:134	corpus+claims	173	52gearsent-svg--focus/modules/Wayland/protocols/core/wayland.jai:1432	2	claim:74056a22aba7 stream-archives/-U76rEVymZE@1:10:07	0		0		
+Build_Options.import_path	build-option	crates/jaic/src/build/public_api/options.rs:135	corpus+claims	131	AmitPress--jpm/build.jai:28	2	claim:dd155169b772 stream-archives/_D1YlyKDC4o@1:40:26	0		0		
+Build_Options.additional_linker_arguments	build-option	crates/jaic/src/build/public_api/options.rs:136	corpus+claims	51	AmitPress--jpm/build.jai:36	1	claim:7664c1372758 stream-archives/6n5OiGuBm2U@3:47:17	0		0		
+Build_Options.append_linker_arguments	build-option	crates/jaic/src/build/public_api/options.rs:155	corpus+claims	19	Arkaen--ButteryTaskbar2/first.jai:70	1	claim:67335c4f3353 stream-archives/BdpCscUNxo4@0:04:26	0		0		
+Build_Options.do_output	build-option	crates/jaic/src/build/public_api/options.rs:156	corpus+claims	523	0xab3--jai-libav/generate.jai:6	3	claim:0224cd544341 stream-archives/6n5OiGuBm2U@3:47:17	0		0		
+Build_Options enum Output_Type.NO_OUTPUT	build-option-value	crates/jaic/src/builtin_keys.rs:15	corpus+claims	67	BlankTiger--Jails/metaprogram/jails_diagnostics.jai:25	3	claim:80dbf084ed79 stream-archives/m5GhHQ8WLEc@0:50:52	0		0		
+Build_Options enum Output_Type.EXECUTABLE	build-option-value	crates/jaic/src/builtin_keys.rs:16	corpus+claims	140	44434241--editool/first.jai:28	3	claim:adddf4d289fb jblow-streams/8WRXIveOQm4@2:57:39	0		0		
+Build_Options enum Output_Type.DYNAMIC_LIBRARY	build-option-value	crates/jaic/src/builtin_keys.rs:17	corpus	27	BerkUnver--StealthSokoban/source/build.jai:42	0		0		0		
+Build_Options enum Output_Type.STATIC_LIBRARY	build-option-value	crates/jaic/src/builtin_keys.rs:18	corpus+claims	2	JassielL--raylib-for-jai/generate.jai:20	2	claim:7bbfefb9cb09 stream-archives/0dnr6IbeGZE@2:05:25	0		0		
+Build_Options enum Output_Type.OBJECT_FILE	build-option-value	crates/jaic/src/builtin_keys.rs:19	corpus+claims	4	PiggybankStudios--JaiCore/build.jai:37	2	claim:254f7821ad3a stream-archives/0dnr6IbeGZE@2:05:25	0		0		
+Build_Options enum Operating_System_Tag.NONE	build-option-value	crates/jaic/src/builtin_keys.rs:26	corpus+claims	601	44434241--editool/main.jai:156	12	claim:598c17c0d64e stream-archives/2wBWC1FsueQ@1:16:50	0		0		
+Build_Options enum Operating_System_Tag.WINDOWS	build-option-value	crates/jaic/src/builtin_keys.rs:27	corpus+claims	870	4iwen--jai-imgui/generate.jai:57	9	claim:424f82363010 stream-archives/FduMy4UB9yA@2:05:39	0		0		
+Build_Options enum Operating_System_Tag.LINUX	build-option-value	crates/jaic/src/builtin_keys.rs:28	corpus+claims	632	0xab3--jai-libav/generate.jai:19	2	claim:a43dd76d29f8 stream-archives/rau24i4w0V4@1:05:36	0		0		
+Build_Options enum Operating_System_Tag.ANDROID	build-option-value	crates/jaic/src/builtin_keys.rs:29	corpus	75	52gearsent-svg--focus/src/build_system_unix.jai:8	0		0		0		
+Build_Options enum Operating_System_Tag.MACOS	build-option-value	crates/jaic/src/builtin_keys.rs:30	corpus+claims	632	4iwen--jai-imgui/generate.jai:72	4	claim:f5c25c248caa community-videos/vN7Y_kReLcc@5:00:29	0		0		
+Build_Options enum Operating_System_Tag.WASM	build-option-value	crates/jaic/src/builtin_keys.rs:31	corpus+claims	26	Grouflon--cosmopatate/build.jai:22	15	claim:1de4fe7276d0 community-videos/vN7Y_kReLcc@2:16:04	0		0		
+Build_Options enum CPU_Tag.CUSTOM	build-option-value	crates/jaic/src/builtin_keys.rs:38	corpus+claims	64	44434241--editool/buffer.jai:108	1	claim:9ca5b41f3342 community-videos/kXGIcqVy5y0@0:51:39	0		0		
+Build_Options enum CPU_Tag.X64	build-option-value	crates/jaic/src/builtin_keys.rs:39	corpus+claims	251	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:181	27	claim:270b060111fa stream-archives/jH8kYe96sYo@0:00:00	0		0		
+Build_Options enum CPU_Tag.ARM64	build-option-value	crates/jaic/src/builtin_keys.rs:40	corpus	101	52gearsent-svg--focus/src/main.jai:1214	0		0		0		
+Build_Options enum Array_Bounds_Check.OFF	build-option-value	crates/jaic/src/builtin_keys.rs:47	corpus	94	Arkaen--ButteryTaskbar2/first.jai:31	0		0		0		
+Build_Options enum Array_Bounds_Check.ON	build-option-value	crates/jaic/src/builtin_keys.rs:48	corpus	58	AutoLS--TR_BingoOptimizer/build.jai:26	0		0		0		
+Build_Options enum Array_Bounds_Check.ALWAYS	build-option-value	crates/jaic/src/builtin_keys.rs:49	corpus	117	AmitPress--jpm/src/shared/config.jai:175	0		0		0		
+Build_Options enum Check_Level (cast_bounds_check, arithmetic_overflow_check).OFF	build-option-value	crates/jaic/src/builtin_keys.rs:47	corpus	94	Arkaen--ButteryTaskbar2/first.jai:31	0		0		0		
+Build_Options enum Check_Level (cast_bounds_check, arithmetic_overflow_check).NON_FATAL	build-option-value	crates/jaic/src/builtin_keys.rs:57	none	0		0		0		0		
+Build_Options enum Check_Level (cast_bounds_check, arithmetic_overflow_check).FATAL	build-option-value	crates/jaic/src/builtin_keys.rs:58	corpus+claims	63	AutoLS--TR_BingoOptimizer/build.jai:27	2	claim:b5ebc12d9efa stream-archives/5Z4tsESuURo@0:31:14	0		0		
+Build_Options enum Runtime_Support_Definitions.AUTO	build-option-value	crates/jaic/src/builtin_keys.rs:73	corpus	61	52Hells--VulkanMemoryAllocator-Jai/windows.jai:102	0		0		0		
+Build_Options enum Runtime_Support_Definitions.ENTRY_POINT_AND_INIT	build-option-value	crates/jaic/src/builtin_keys.rs:74	corpus	1	DemonKingSwarn--optimized_plugin/Optimize.jai:73	0		0		0		
+Build_Options enum Runtime_Support_Definitions.ONLY_INIT	build-option-value	crates/jaic/src/builtin_keys.rs:75	none	0		0		0		0		
+Build_Options enum Runtime_Support_Definitions.OMIT	build-option-value	crates/jaic/src/builtin_keys.rs:76	corpus	3	JamesMDunn--godot-jai-bindings/example/build.jai:12	0		0		0		
+Build_Options enum Dead_Code_Elimination.NONE	build-option-value	crates/jaic/src/builtin_keys.rs:26	corpus+claims	601	44434241--editool/main.jai:156	12	claim:598c17c0d64e stream-archives/2wBWC1FsueQ@1:16:50	0		0		
+Build_Options enum Dead_Code_Elimination.ALL	build-option-value	crates/jaic/src/builtin_keys.rs:84	corpus+claims	216	44434241--editool/exec.jai:403	1	claim:001e5ed19f10 stream-archives/Z8sU0J5AHZM@2:10:34	0		0		
+Build_Options enum Dead_Code_Elimination.MODULES_ONLY	build-option-value	crates/jaic/src/builtin_keys.rs:85	none	0		0		0		0		
+Build_Options enum Debug_Info.NONE	build-option-value	crates/jaic/src/builtin_keys.rs:26	corpus+claims	601	44434241--editool/main.jai:156	12	claim:598c17c0d64e stream-archives/2wBWC1FsueQ@1:16:50	0		0		
+Build_Options enum Debug_Info.DWARF	build-option-value	crates/jaic/src/builtin_keys.rs:93	corpus+claims	36	BeattieCameron--sgpu/modules/slang/linux.jai:520	8	claim:140ee31aa899 stream-archives/7kprB4ZkP84@3:37:05	0		0		
+Build_Options enum Debug_Info.CODEVIEW	build-option-value	crates/jaic/src/builtin_keys.rs:94	corpus	1	de-senk--msf_gif/first.jai:42	0		0		0		
+Build_Options enum Debug_Info.DEFAULT	build-option-value	crates/jaic/src/builtin_keys.rs:95	corpus	213	44434241--editool/syntax.jai:6	0		0		0		
+Build_Options enum Llvm_Bitcode_Optimization_Setting.UNSET	build-option-value	crates/jaic/src/builtin_keys.rs:102	corpus	6	caztanj--WebJai/css/align_items.jai:23	0		0		0		
+Build_Options enum Llvm_Bitcode_Optimization_Setting.O0	build-option-value	crates/jaic/src/builtin_keys.rs:103	corpus+claims	2	de-senk--msf_gif/module.jai:20	1	claim:a517dc274c7b written/x:1943483143765528598@2025-07-11	0		0		
+Build_Options enum Llvm_Bitcode_Optimization_Setting.O1	build-option-value	crates/jaic/src/builtin_keys.rs:104	none	0		0		0		0		
+Build_Options enum Llvm_Bitcode_Optimization_Setting.O2	build-option-value	crates/jaic/src/builtin_keys.rs:105	none	0		0		0		0		
+Build_Options enum Llvm_Bitcode_Optimization_Setting.O3	build-option-value	crates/jaic/src/builtin_keys.rs:106	corpus	1	DemonKingSwarn--optimized_plugin/Optimize.jai:58	0		0		0		
+Build_Options enum Llvm_Bitcode_Optimization_Setting.OS	build-option-value	crates/jaic/src/builtin_keys.rs:107	corpus+claims	1145	0xab3--jai-libav/generate.jai:19	21	claim:424f82363010 stream-archives/FduMy4UB9yA@2:05:39	0		0		
+Build_Options enum Llvm_Bitcode_Optimization_Setting.OZ	build-option-value	crates/jaic/src/builtin_keys.rs:108	none	0		0		0		0		
+Build_Options enum Llvm_Machine_Code_Optimization_Setting.UNSET	build-option-value	crates/jaic/src/builtin_keys.rs:102	corpus	6	caztanj--WebJai/css/align_items.jai:23	0		0		0		
+Build_Options enum Llvm_Machine_Code_Optimization_Setting.NONE	build-option-value	crates/jaic/src/builtin_keys.rs:26	corpus+claims	601	44434241--editool/main.jai:156	12	claim:598c17c0d64e stream-archives/2wBWC1FsueQ@1:16:50	0		0		
+Build_Options enum Llvm_Machine_Code_Optimization_Setting.LESS	build-option-value	crates/jaic/src/builtin_keys.rs:117	corpus	113	BeattieCameron--sgpu/module.jai:53	0		0		0		
+Build_Options enum Llvm_Machine_Code_Optimization_Setting.DEFAULT	build-option-value	crates/jaic/src/builtin_keys.rs:95	corpus	213	44434241--editool/syntax.jai:6	0		0		0		
+Build_Options enum Llvm_Machine_Code_Optimization_Setting.AGGRESSIVE	build-option-value	crates/jaic/src/builtin_keys.rs:119	corpus	3	DemonKingSwarn--optimized_plugin/Optimize.jai:59	0		0		0		
+compiler message Message_File	compiler-api	crates/jaic/src/build/drive.rs:6	corpus+citation	15	Electro593--JAMM/client/modules/JAMM/plugin.jai:195	0		0		3	cite:code Compiler.Message_File [irvingwash/mechjet, build.jai:220]	
+compiler message Message_Import	compiler-api	crates/jaic/src/build/drive.rs:6	corpus+claims+citation	18	Electro593--JAMM/client/modules/JAMM/plugin.jai:19	1	claim:bd3b80f015b0 community-videos/vN7Y_kReLcc@3:13:06	0		4	cite:ocr Compiler.Message_Import [raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 3:13:06]	
+compiler message Message_Typechecked	compiler-api	crates/jaic/src/build/drive.rs:7	corpus+claims+citation	91	Arkaen--ButteryTaskbar2/first.jai:56	3	claim:6796a2fe3152 stream-archives/tP3T5cJ8Jo4@0:29:03	0		3	cite:code Compiler.Message_Typechecked [irvingwash/mechjet, build.jai:237]	
+compiler message Message_Failed_Import	compiler-api	crates/jaic/src/build/drive.rs:6	corpus+citation	1	Electro593--JAMM/client/modules/JAMM/plugin.jai:182	0		0		3	cite:code Compiler.Message_Failed_Import [electro593/jamm, client/modules/JAMM/plugin.jai:182]	
+compiler message Message_Phase	compiler-api	crates/jaic/src/build/output.rs:10	corpus+citation	93	Arkaen--ButteryTaskbar2/first.jai:135	0		0		3	cite:code Compiler.Message_Phase [gabrielmfern/forbear, build.jai:468]	
+compiler message Message_Complete	compiler-api	crates/jaic/src/build/drive.rs:6	corpus+citation	74	Arkaen--ButteryTaskbar2/first.jai:103	0		0		3	cite:code Compiler.Message_Complete [corruptmemory/jai-wayland, first.jai:295]	
+compiler message Message	compiler-api	crates/jaic/src/build/drive.rs:6	corpus+claims+citation	70	BeattieCameron--gltf_parser/modules/jaison/tests.jai:52	3	claim:2fc801b0d8b5 stream-archives/jatkiFy_HMQ@1:45:02	0		3	cite:code Compiler.Message [corruptmemory/jai-wayland, first.jai:293]	
+compiler message Message_Debug_Dump	compiler-api	crates/jaic/src/build/drive.rs:6	corpus+citation	2	Kolin63--The_Way_to_Jai/examples/30/30.5_compiler_intercept.jai:68	0		0		3	cite:code Compiler.Message_Debug_Dump [acoto87/jai-modules, meta/module.jai:100]	
+compiler message Message_Performance_Report	compiler-api	crates/jaic/src/build/drive.rs:7	ocr+citation	0		0		4	ocr:claim:ocr-frO6C_91tJc-537083-Compiler.Message_Performance_Report stream-archives/frO6C_91tJc@0:08:57	4	cite:ocr Compiler.Message_Performance_Report [jblow-stream-2023-08-24-chaice-cream-plus-compiler, 0:08:57]	
+Message_Typechecked.all.declarations (intercept flags)	compiler-api	crates/jaic/src/build/public_api/messages.rs:197	corpus+claims	68	BlankTiger--Jails/server/program.jai:12	499	claim:37080c6a8713 jblow-streams/nnkpwHSVKaw@0:04:50	0		0		
+Message_Typechecked.all.procedure_headers (intercept flags)	compiler-api	crates/jaic/src/build/public_api/messages.rs:198	corpus	16	IrvingWash--meshuggah/build.jai:233	0		0		0		
+Message_Typechecked.all.procedure_bodies (intercept flags)	compiler-api	crates/jaic/src/build/public_api/messages.rs:199	corpus	25	Arkaen--ButteryTaskbar2/first.jai:57	0		0		0		
+Message_Typechecked.all.structs (intercept flags)	compiler-api	crates/jaic/src/build/public_api/messages.rs:200	corpus+claims	27	52gearsent-svg--focus/first.jai:133	298	claim:00c3e66251fc stream-archives/aHyxcGo-Ipw@2:03:52	0		0		
+Message_Typechecked.all.others (intercept flags)	compiler-api	crates/jaic/src/build/public_api/messages.rs:201	corpus+claims	30	FranciscoZacarias--imgui-jai-presentation/Source/Presentation.jai:822	8	claim:4e76f9de0deb stream-archives/lR1g2Q98zrU@0:52:32	0		0		
+Message_Phase.phase values (3 pre-link, 4 post-link, 5 linking)	compiler-api	crates/jaic/src/build/public_api/messages.rs:111	corpus+claims	120	Arkaen--ButteryTaskbar2/first.jai:135	30	claim:e5f9db942e6d community-videos/vN7Y_kReLcc@3:13:10	0		0		
+compiler_report / message_loop semantics (wait_for_message)	compiler-api	crates/jaic/src/build/public_api/mod.rs:46	corpus+claims	216	44434241--editool/first.jai:5	13	claim:6a2e10d8ee3f stream-archives/m5GhHQ8WLEc@0:50:52	0		0		
+[unknown-identifier]	diagnostic	crates/jaic/src/sema/asm/operands.rs:91	n/a	0		0		0		0		Error; area=names
+[unknown-module-member]	diagnostic	crates/jaic/src/sema/namespace_hints.rs:220	n/a	0		0		0		0		Error; area=names
+[use-before-declaration]	diagnostic	crates/jaic/src/sema/calls/lenient.rs:407	n/a	0		0		0		0		Error; area=names
+[shadows-builtin-type]	diagnostic	crates/jaic-syntax/src/parser/mod.rs:563	n/a	0		0		0		0		Warning; area=names
+[unknown-library]	diagnostic	crates/jaic/src/sema/procs/func.rs:396	n/a	0		0		0		0		Error; area=names
+[missing-file]	diagnostic	crates/jaic/src/sema/modules/not_found.rs:239	n/a	0		0		0		0		Error; area=names
+[type-mismatch]	diagnostic	crates/jaic/src/sema/calls/macro_expand.rs:315	n/a	0		0		0		0		Error; area=types
+[call-mismatch]	diagnostic	crates/jaic/src/sema/calls/matching.rs:51	n/a	0		0		0		0		Error; area=types
+[argument-count]	diagnostic	crates/jaic/src/sema/calls/count_hints.rs:80	n/a	0		0		0		0		Error; area=types
+[ambiguous-procedure-value]	diagnostic	crates/jaic/src/sema/lower.rs:821	n/a	0		0		0		0		Error; area=types
+[interface-constraint]	diagnostic	crates/jaic/src/sema/calls/infer.rs:522	n/a	0		0		0		0		Error; area=types
+[modify-without-polymorphs]	diagnostic	crates/jaic/src/sema/calls/mod.rs:685	n/a	0		0		0		0		Error; area=types
+[unbound-generic-parameter]	diagnostic	crates/jaic/src/sema/decls.rs:116	n/a	0		0		0		0		Error; area=types
+[implicit-narrowing]	diagnostic	crates/jaic/src/sema/expr/ifx.rs:132	n/a	0		0		0		0		Error; area=types
+[incomplete-switch]	diagnostic	crates/jaic/src/sema/stmt/branch.rs:584	n/a	0		0		0		0		Error; area=types
+[static-assert]	diagnostic	crates/jaic/src/sema/suggestions.rs:468	n/a	0		0		0		0		Error; area=types
+[runtime-error]	diagnostic	crates/jaic/src/sema/driver.rs:1104	n/a	0		0		0		0		Error; area=types
+[execution-budget-exhausted]	diagnostic	crates/jaic/src/sema/trap_report.rs:240	n/a	0		0		0		0		Error; area=types
+[checking-time-limit]	diagnostic	crates/jaic/src/sema/mod.rs:167	n/a	0		0		0		0		Warning; area=types
+[unavailable]	diagnostic	crates/jaic/src/sema/trap_report.rs:31	n/a	0		0		0		0		Error; area=types
+[untrusted]	diagnostic	crates/jaic/src/sema/consteval.rs:149	n/a	0		0		0		0		Error; area=types
+[unknown-result]	diagnostic	crates/jaic/src/sema/trap_report.rs:24	n/a	0		0		0		0		Error; area=types
+[nesting-limit]	diagnostic	crates/jaic-syntax/src/parser/mod.rs:374	n/a	0		0		0		0		Error; area=parser
+[declaration-hides-import]	rejection	crates/jaic/src/sema/hidden_imports.rs:152	none-uses-rejected-form	0		0		0		0		Error; area=leniencies; rejects a construct; no spelling search
+[namespaced-for-expansion]	rejection	crates/jaic/src/sema/calls/lenient.rs:459	none-uses-rejected-form	0		0		0		0		Error; area=leniencies; rejects a construct; no spelling search
+[place-directive]	rejection	crates/jaic-syntax/src/parser/directive_stmt.rs:562	corpus-uses-rejected-form	72	AutoLS--LostArkHelper/src/math.jai:8	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 72
+[loose-enum]	rejection	crates/jaic/src/sema/calls/lenient.rs:312	corpus-uses-rejected-form	4	Kolin63--The_Way_to_Jai/examples/13/13.2_enums.jai:55	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 4
+[foreign-library-directive]	rejection	crates/jaic-syntax/src/parser/directive_stmt.rs:623	corpus-uses-rejected-form	11	AmitPress--jpm/src/platform/windows.jai:10	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 11
+[unnamed-library-directive]	rejection	crates/jaic-syntax/src/parser/directive_stmt.rs:627	corpus-uses-rejected-form	24	4iwen--jai-imgui/module.jai:22	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 24
+[ifx-then-semicolon]	rejection	crates/jaic-syntax/src/parser/expr.rs:1082	corpus-uses-rejected-form	3	Kolin63--The_Way_to_Jai/examples/26/26.5_if.jai:48	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 3
+[address-of-struct-literal]	rejection	crates/jaic-syntax/src/parser/expr.rs:215	corpus-uses-rejected-form	43	BerkUnver--StealthSokoban/source/editor.jai:639	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 43
+[float-exponent-without-fraction]	rejection	crates/jaic-syntax/src/parser/expr.rs:632	corpus-uses-rejected-form	1	easierbycode--jai-sandbox/src/physics.jai:104	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 1
+[struct-align-directive]	rejection	crates/jaic-syntax/src/parser/decl.rs:524	none-uses-rejected-form	0		0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 0
+[for-over-array-literal]	rejection	crates/jaic-syntax/src/parser/stmt.rs:810	none-uses-rejected-form	0		0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 0
+[struct-literal-as-dynamic-array]	rejection	crates/jaic/src/sema/calls/lenient_forms.rs:112	none-uses-rejected-form	0		0		0		0		Error; area=leniencies; rejects a construct; no spelling search
+[target-features-directive]	rejection	crates/jaic-syntax/src/parser/procedure.rs:795	none-uses-rejected-form	0		0		0		0		Warning; area=leniencies; rejects a construct; corpus files using the rejected spelling: 0
+[push-context-without-block]	rejection	crates/jaic-syntax/src/parser/stmt.rs:1053	none-uses-rejected-form	0		0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 0
+[main-returns-value]	rejection	crates/jaic/src/sema/calls/lenient.rs:103	corpus-uses-rejected-form	1	jackson-bourne--jai/examples/extern_raylib.jai:13	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 1
+[caller-location-outside-default]	rejection	crates/jaic/src/sema/calls/lenient_forms.rs:14	corpus-uses-rejected-form	297	52gearsent-svg--focus/src/main.jai:739	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 297
+[multi-value-in-code-argument]	rejection	crates/jaic-syntax/src/parser/stmt.rs:327	none-uses-rejected-form	0		0		0		0		Error; area=leniencies; rejects a construct; no spelling search
+[spread-with-other-varargs]	rejection	crates/jaic/src/sema/calls/lenient_forms.rs:30	corpus-uses-rejected-form	245	44434241--editool/main.jai:275	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 245
+[exists-on-expression]	rejection	crates/jaic-syntax/src/parser/directive.rs:565	corpus-uses-rejected-form	33	DaseinPhaos--Rematch/modules/TM_JSON.jai:438	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 33
+[procedure-cast-to-integer]	rejection	crates/jaic/src/sema/calls/lenient_forms.rs:47	corpus-uses-rejected-form	108	52gearsent-svg--focus/modules/File_Async/thread_pool.jai:637	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 108
+[address-of-macro-constant]	rejection	crates/jaic/src/sema/calls/lenient_forms.rs:91	none-uses-rejected-form	0		0		0		0		Error; area=leniencies; rejects a construct; no spelling search
+[positional-literal-defaults]	rejection	crates/jaic/src/sema/calls/lenient_forms.rs:69	none-uses-rejected-form	0		0		0		0		Error; area=leniencies; rejects a construct; no spelling search
+[bare-procedure-type]	rejection	crates/jaic-syntax/src/parser/decl.rs:488	corpus-uses-rejected-form	708	44434241--editool/main.jai:862	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 708
+[note-with-spaces]	rejection	crates/jaic-syntax/src/parser/mod.rs:627	corpus-uses-rejected-form	7	AutoLS--LostArkHelper/src/itemAPI.jai:33	0		0		0		Warning; area=leniencies; rejects a construct; corpus files using the rejected spelling: 7
+[deprecated-backtick]	rejection	crates/jaic-syntax/src/parser/mod.rs:356	corpus-uses-rejected-form	543	44434241--editool/exec.jai:670	0		0		0		Warning; area=leniencies; rejects a construct; corpus files using the rejected spelling: 543
+[lex-integer-too-big]	diagnostic-rule	crates/jaic-syntax/src/lexer/scan.rs:819	see-feature	0		0		0		0		Error; area=checks
+[parse-expected-token]	diagnostic-rule	crates/jaic-syntax/src/parser/mod.rs:727	see-feature	0		0		0		0		Error; area=checks
+[compile-time-trap]	diagnostic-rule	crates/jaic/src/sema/calls/baking.rs:233	see-feature	0		0		0		0		Error; area=checks
+[call-intrinsic-width]	diagnostic-rule	crates/jaic/src/sema/calls/intrinsics.rs:484	see-feature	0		0		0		0		Error; area=checks
+[local-not-accessible]	diagnostic-rule	crates/jaic/src/sema/expr/idents.rs:571	see-feature	0		0		0		0		Error; area=checks
+[too-many-instances]	diagnostic-rule	crates/jaic/src/sema/procs/lowering.rs:676	see-feature	0		0		0		0		Error; area=checks
+[deprecated-use]	diagnostic-rule	crates/jaic/src/sema/deprecated.rs:38	see-feature	0		0		0		0		Warning; area=checks
+[cast-shift-precedence]	diagnostic-rule	crates/jaic/src/sema/cast_shift.rs:57	see-feature	0		0		0		0		Warning; area=checks
+[format-missing-argument]	diagnostic-rule	crates/jaic/src/sema/format_check.rs:174	see-feature	0		0		0		0		Warning; area=checks
+[format-extra-argument]	diagnostic-rule	crates/jaic/src/sema/format_check.rs:178	see-feature	0		0		0		0		Warning; area=checks
+[assign-target-invalid]	diagnostic-rule	crates/jaic/src/sema/stmt/assign_hints.rs:61	see-feature	0		0		0		0		Error; area=checks
+[remove-unsupported]	diagnostic-rule	crates/jaic/src/sema/stmt/loops.rs:185	see-feature	0		0		0		0		Error; area=checks
+[metaprogram-report]	diagnostic-rule	crates/jaic/src/sema/trap_report.rs:135	see-feature	0		0		0		0		Error; area=checks
+[host-import-unsupported]	diagnostic-rule	crates/jaic/src/sema/host_import.rs:72	see-feature	0		0		0		0		Error; area=checks
+[parse-keyword-declared]	diagnostic-rule	crates/jaic-syntax/src/parser/mod.rs:596	see-feature	0		0		0		0		Error; area=checks
+[cli-usage]	diagnostic	outside crates/jaic and crates/jaic-syntax (tool crates)	n/a	0		0		0		0		Error; area=tools
+[cli-failure]	diagnostic	outside crates/jaic and crates/jaic-syntax (tool crates)	n/a	0		0		0		0		Error; area=tools
+[memory-limit]	diagnostic	outside crates/jaic and crates/jaic-syntax (tool crates)	n/a	0		0		0		0		Error; area=tools
+[lint-finding]	diagnostic	outside crates/jaic and crates/jaic-syntax (tool crates)	n/a	0		0		0		0		Warning; area=tools
+[lint-test-note]	diagnostic	outside crates/jaic and crates/jaic-syntax (tool crates)	n/a	0		0		0		0		Warning; area=tools
+[lint-incomplete]	diagnostic	outside crates/jaic and crates/jaic-syntax (tool crates)	n/a	0		0		0		0		Warning; area=tools
+[internal-error]	diagnostic	crates/jaic/src/sema/lower.rs:1193	n/a	0		0		0		0		Error; area=tools
+[playground-input]	diagnostic	outside crates/jaic and crates/jaic-syntax (tool crates)	n/a	0		0		0		0		Error; area=playground
+[unapplied-build-profile]	diagnostic	crates/jaic/src/build/profile.rs:84	n/a	0		0		0		0		Warning; area=build
+[api-compiler-operation]	diagnostic	crates/jaic/src/build/public_api/binding.rs:246	n/a	0		0		0		0		Error; area=build
+[api-compiler-operation-finds]	diagnostic	crates/jaic/src/build/public_api/binding.rs:257	n/a	0		0		0		0		Error; area=build
+[api-incompatible-signature-compiler]	diagnostic	crates/jaic/src/build/public_api/binding.rs:565	n/a	0		0		0		0		Error; area=build
+[api-incompatible-records-compiler]	diagnostic	crates/jaic/src/build/public_api/binding.rs:613	n/a	0		0		0		0		Error; area=build
+[lex-unterminated-note]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:363	n/a	0		0		0		0		Error; area=lexer
+[lex-unexpected-character]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:377	n/a	0		0		0		0		Error; area=lexer
+[lex-unterminated-block-comment]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:733	n/a	0		0		0		0		Error; area=lexer
+[lex-expected-digits]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:827	n/a	0		0		0		0		Error; area=lexer
+[lex-hex-float-bit]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:845	n/a	0		0		0		0		Error; area=lexer
+[lex-invalid-float-literal]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:900	n/a	0		0		0		0		Error; area=lexer
+[lex-unterminated-string-literal]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:935	n/a	0		0		0		0		Error; area=lexer
+[lex-expected-three-decimal]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:1004	n/a	0		0		0		0		Error; area=lexer
+[lex-invalid-unicode-escape]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:1025	n/a	0		0		0		0		Error; area=lexer
+[lex-unknown-escape-sequence]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:1044	n/a	0		0		0		0		Error; area=lexer
+[lex-expected-hex-digits]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:1079	n/a	0		0		0		0		Error; area=lexer
+[lex-expected-string-terminator]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:1100	n/a	0		0		0		0		Error; area=lexer
+[lex-text-after-string-terminator]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:1121	n/a	0		0		0		0		Error; area=lexer
+[lex-unterminated-string]	diagnostic	crates/jaic-syntax/src/lexer/scan.rs:1198	n/a	0		0		0		0		Error; area=lexer
+[parse-unterminated-asm-block]	diagnostic	crates/jaic-syntax/src/parser/asm.rs:55	n/a	0		0		0		0		Error; area=parser
+[parse-expected-name-variables]	diagnostic	crates/jaic-syntax/src/parser/decl.rs:364	n/a	0		0		0		0		Error; area=parser
+[parse-only-name-declared]	diagnostic	crates/jaic-syntax/src/parser/decl.rs:436	n/a	0		0		0		0		Error; area=parser
+[parse-char-needs-string]	diagnostic	crates/jaic-syntax/src/parser/directive.rs:495	n/a	0		0		0		0		Error; area=parser
+[parse-expected-call]	diagnostic	crates/jaic-syntax/src/parser/directive.rs:594	n/a	0		0		0		0		Error; area=parser
+[parse-expected-declaration]	diagnostic	crates/jaic-syntax/src/parser/directive_stmt.rs:478	n/a	0		0		0		0		Error; area=parser
+[parse-expected-statement-body]	diagnostic	outside crates/jaic and crates/jaic-syntax (tool crates)	n/a	0		0		0		0		Error; area=parser
+[parse-procedure-type-return]	diagnostic	crates/jaic-syntax/src/parser/procedure.rs:297	n/a	0		0		0		0		Error; area=parser
+[parse-case-outside-switch]	diagnostic	crates/jaic-syntax/src/parser/stmt.rs:197	n/a	0		0		0		0		Error; area=parser
+[parse-expected-expression-assignment]	diagnostic	crates/jaic-syntax/src/parser/stmt.rs:492	n/a	0		0		0		0		Error; area=parser
+[parse-defer-needs-statement]	diagnostic	crates/jaic-syntax/src/parser/stmt.rs:977	n/a	0		0		0		0		Error; area=parser
+[asm-unsupported]	diagnostic	crates/jaic/src/sema/asm.rs:76	n/a	0		0		0		0		Error; area=checker
+[call-bake-arguments]	diagnostic	crates/jaic/src/sema/bake.rs:151	n/a	0		0		0		0		Error; area=checker
+[types-only-compared]	diagnostic	crates/jaic/src/sema/binary.rs:78	n/a	0		0		0		0		Error; area=checker
+[contextual-type-inference]	diagnostic	crates/jaic/src/sema/consteval.rs:139	n/a	0		0		0		0		Error; area=checker
+[declaration-not-found]	diagnostic	crates/jaic/src/sema/consteval.rs:495	n/a	0		0		0		0		Error; area=checker
+[not-type]	diagnostic	crates/jaic/src/sema/consteval.rs:506	n/a	0		0		0		0		Error; area=checker
+[not-valid-code]	diagnostic	crates/jaic/src/sema/consteval.rs:753	n/a	0		0		0		0		Error; area=checker
+[compile-time-value-unreadable]	diagnostic	crates/jaic/src/sema/consteval.rs:859	n/a	0		0		0		0		Error; area=checker
+[insert-strings-nested]	diagnostic	crates/jaic/src/sema/consteval.rs:916	n/a	0		0		0		0		Error; area=checker
+[declaration-count-mismatch]	diagnostic	crates/jaic/src/sema/decl_count_hints.rs:34	n/a	0		0		0		0		Error; area=checker
+[multiple-placeholder-definitions]	diagnostic	crates/jaic/src/sema/decls.rs:55	n/a	0		0		0		0		Error; area=checker
+[circular-dependency]	diagnostic	crates/jaic/src/sema/decls.rs:74	n/a	0		0		0		0		Error; area=checker
+[internal-local-resolved]	diagnostic	crates/jaic/src/sema/decls.rs:142	n/a	0		0		0		0		Error; area=checker
+[placeholder-never-defined]	diagnostic	crates/jaic/src/sema/decls.rs:156	n/a	0		0		0		0		Error; area=checker
+[builtin-procedure-without]	diagnostic	crates/jaic/src/sema/decls.rs:172	n/a	0		0		0		0		Error; area=checker
+[preload-missing-declaration]	diagnostic	crates/jaic/src/sema/decls.rs:256	n/a	0		0		0		0		Error; area=checker
+[enum-lookup-failed]	diagnostic	crates/jaic/src/sema/decls.rs:275	n/a	0		0		0		0		Error; area=checker
+[constant-declaration]	diagnostic	crates/jaic/src/sema/decls.rs:336	n/a	0		0		0		0		Error; area=checker
+[expected-procedure-type]	diagnostic	crates/jaic/src/sema/decls.rs:387	n/a	0		0		0		0		Error; area=checker
+[run-returns]	diagnostic	crates/jaic/src/sema/decls.rs:573	n/a	0		0		0		0		Error; area=checker
+[expression-no-value]	diagnostic	crates/jaic/src/sema/decls.rs:578	n/a	0		0		0		0		Error; area=checker
+[constant-declaration-requires-compile]	diagnostic	crates/jaic/src/sema/decls.rs:583	n/a	0		0		0		0		Error; area=checker
+[global-needs-type]	diagnostic	crates/jaic/src/sema/decls.rs:648	n/a	0		0		0		0		Error; area=checker
+[expected-type]	diagnostic	crates/jaic/src/sema/decls.rs:808	n/a	0		0		0		0		Error; area=checker
+[expected-constant-integer]	diagnostic	crates/jaic/src/sema/decls.rs:859	n/a	0		0		0		0		Error; area=checker
+[expected-constant]	diagnostic	crates/jaic/src/sema/decls.rs:903	n/a	0		0		0		0		Error; area=checker
+[condition-must-compile]	diagnostic	crates/jaic/src/sema/decls.rs:984	n/a	0		0		0		0		Error; area=checker
+[library-directive]	diagnostic	crates/jaic/src/sema/decls.rs:1163	n/a	0		0		0		0		Error; area=checker
+[library-name]	diagnostic	crates/jaic/src/sema/decls.rs:1172	n/a	0		0		0		0		Error; area=checker
+[compile-time-dependency]	diagnostic	crates/jaic/src/sema/dependencies.rs:136	n/a	0		0		0		0		Error; area=checker
+[cyclic-compile-time]	diagnostic	crates/jaic/src/sema/dependencies.rs:151	n/a	0		0		0		0		Error; area=checker
+[compile-time-dependency-deadlock]	diagnostic	crates/jaic/src/sema/dependencies.rs:231	n/a	0		0		0		0		Error; area=checker
+[runtime-configuration-invalid]	diagnostic	crates/jaic/src/sema/binary/emit.rs:444	n/a	0		0		0		0		Error; area=checker
+[build-no-main-module]	diagnostic	crates/jaic/src/sema/driver.rs:205	n/a	0		0		0		0		Error; area=checker
+[build-string-scope-invalid]	diagnostic	crates/jaic/src/sema/driver.rs:232	n/a	0		0		0		0		Error; area=checker
+[program-no-procedure]	diagnostic	crates/jaic/src/sema/driver.rs:477	n/a	0		0		0		0		Error; area=checker
+[enum-value-out]	diagnostic	crates/jaic/src/sema/enum_hints.rs:46	n/a	0		0		0		0		Error; area=checker
+[enum-member-declared]	diagnostic	crates/jaic/src/sema/enum_hints.rs:98	n/a	0		0		0		0		Error; area=checker
+[enum-body-invalid]	diagnostic	crates/jaic/src/sema/enums.rs:260	n/a	0		0		0		0		Error; area=checker
+[enum-value]	diagnostic	crates/jaic/src/sema/enums.rs:346	n/a	0		0		0		0		Error; area=checker
+[enum-declaration-order]	diagnostic	crates/jaic/src/sema/enums.rs:396	n/a	0		0		0		0		Error; area=checker
+[only-allowed-declaration]	diagnostic	crates/jaic/src/sema/expr.rs:333	n/a	0		0		0		0		Error; area=checker
+[context-not-available]	diagnostic	crates/jaic/src/sema/expr.rs:341	n/a	0		0		0		0		Error; area=checker
+[array-size]	diagnostic	crates/jaic/src/sema/expr.rs:765	n/a	0		0		0		0		Error; area=checker
+[insert-scope]	diagnostic	crates/jaic/src/sema/expr.rs:909	n/a	0		0		0		0		Error; area=checker
+[backtick-names]	diagnostic	crates/jaic/src/sema/expr.rs:1053	n/a	0		0		0		0		Error; area=checker
+[caller-code]	diagnostic	crates/jaic/src/sema/expr.rs:1070	n/a	0		0		0		0		Error; area=checker
+[scope-caller]	diagnostic	crates/jaic/src/sema/expr/scopes.rs:22	n/a	0		0		0		0		Error; area=checker
+[scope-member-unknown]	diagnostic	crates/jaic/src/sema/expr/idents.rs:213	n/a	0		0		0		0		Error; area=checker
+[scope-parameter-not-macro]	diagnostic	crates/jaic/src/sema/procs/signature.rs:608	n/a	0		0		0		0		Error; area=checker
+[scope-at-runtime]	diagnostic	crates/jaic/src/sema/lower.rs:1316	n/a	0		0		0		0		Error; area=checker
+[scope-expected]	diagnostic	crates/jaic/src/sema/expr/scopes.rs:44	n/a	0		0		0		0		Error; area=checker
+[scope-not-open]	diagnostic	crates/jaic/src/sema/stmt/block.rs:148	n/a	0		0		0		0		Error; area=checker
+[directive-not-supported]	diagnostic	crates/jaic/src/sema/expr.rs:1093	n/a	0		0		0		0		Error; area=checker
+[run-host-unsupported]	diagnostic	crates/jaic/src/sema/host_run.rs:47	n/a	0		0		0		0		Error; area=checker
+[isolated-run-host]	diagnostic	crates/jaic/src/sema/host_run.rs:83	n/a	0		0		0		0		Error; area=checker
+[insert-needs-string]	diagnostic	crates/jaic/src/sema/insert_eval.rs:68	n/a	0		0		0		0		Error; area=checker
+[insert-statement-expression]	diagnostic	crates/jaic/src/sema/insert_eval.rs:117	n/a	0		0		0		0		Error; area=checker
+[insert-statement-block]	diagnostic	crates/jaic/src/sema/insert_eval.rs:129	n/a	0		0		0		0		Error; area=checker
+[could-not-parse]	diagnostic	crates/jaic/src/sema/insert_eval.rs:150	n/a	0		0		0		0		Error; area=checker
+[interface-restriction]	diagnostic	crates/jaic/src/sema/interfaces.rs:24	n/a	0		0		0		0		Error; area=checker
+[mix-inline-holes]	diagnostic	crates/jaic/src/sema/interpolate.rs:145	n/a	0		0		0		0		Error; area=checker
+[inline-hole]	diagnostic	crates/jaic/src/sema/interpolate.rs:197	n/a	0		0		0		0		Error; area=checker
+[inline-hole-empty]	diagnostic	crates/jaic/src/sema/interpolate.rs:205	n/a	0		0		0		0		Error; area=checker
+[lambda-signature-mismatch]	diagnostic	crates/jaic/src/sema/lambda.rs:263	n/a	0		0		0		0		Error; area=checker
+[array-type-too]	diagnostic	crates/jaic/src/sema/lower.rs:721	n/a	0		0		0		0		Error; area=checker
+[simd-register-operand]	diagnostic	crates/jaic/src/sema/lower.rs:745	n/a	0		0		0		0		Error; area=checker
+[expression-no-value-2]	diagnostic	crates/jaic/src/sema/lower.rs:834	n/a	0		0		0		0		Error; area=checker
+[module-not-value]	diagnostic	crates/jaic/src/sema/lower.rs:835	n/a	0		0		0		0		Error; area=checker
+[builtin-procedure]	diagnostic	crates/jaic/src/sema/lower.rs:843	n/a	0		0		0		0		Error; area=checker
+[library-not-value]	diagnostic	crates/jaic/src/sema/lower.rs:847	n/a	0		0		0		0		Error; area=checker
+[polymorphic-type-pattern]	diagnostic	crates/jaic/src/sema/lower.rs:855	n/a	0		0		0		0		Error; area=checker
+[constant-out-of-range]	diagnostic	crates/jaic/src/sema/calls/cost.rs:608	n/a	0		0		0		0		Error; area=checker
+[void-value]	diagnostic	crates/jaic/src/sema/lower.rs:1013	n/a	0		0		0		0		Error; area=checker
+[modify-rejected-arguments]	diagnostic	crates/jaic/src/sema/calls/operators.rs:549	n/a	0		0		0		0		Error; area=checker
+[unreachable-statements]	diagnostic	crates/jaic/src/sema/reachability.rs:157	n/a	0		0		0		0		Warning; area=checker
+[type-no-member]	diagnostic	crates/jaic/src/sema/suggestions.rs:573	n/a	0		0		0		0		Error; area=checker
+[no-member]	diagnostic	crates/jaic/src/sema/suggestions.rs:587	n/a	0		0		0		0		Error; area=checker
+[runtime-trap]	diagnostic	crates/jaic/src/sema/driver.rs:1103	n/a	0		0		0		0		Error; area=checker
+[using-map]	diagnostic	crates/jaic/src/sema/using.rs:71	n/a	0		0		0		0		Error; area=checker
+[using-filter-invalid]	diagnostic	crates/jaic/src/sema/structs/access.rs:298	n/a	0		0		0		0		Error; area=checker
+[ambiguous-more-one]	diagnostic	crates/jaic/src/sema/using.rs:620	n/a	0		0		0		0		Error; area=checker
+[asm-requires-x86-64]	diagnostic	crates/jaic/src/sema/asm/inst.rs:126	n/a	0		0		0		0		Error; area=checker
+[asm-register-size]	diagnostic	crates/jaic/src/sema/asm/inst.rs:174	n/a	0		0		0		0		Error; area=checker
+[asm-syscall-argument-operand]	diagnostic	crates/jaic/src/sema/asm/inst.rs:306	n/a	0		0		0		0		Error; area=checker
+[asm-lea-source]	diagnostic	crates/jaic/src/sema/asm/inst.rs:393	n/a	0		0		0		0		Error; area=checker
+[asm-invalid-operand-sizes]	diagnostic	crates/jaic/src/sema/asm/inst.rs:749	n/a	0		0		0		0		Error; area=checker
+[asm-needs-source-destination]	diagnostic	crates/jaic/src/sema/asm/inst.rs:755	n/a	0		0		0		0		Error; area=checker
+[asm-vector-operand]	diagnostic	crates/jaic/src/sema/asm/inst.rs:781	n/a	0		0		0		0		Error; area=checker
+[asm-size-suffix]	diagnostic	crates/jaic/src/sema/asm/inst.rs:798	n/a	0		0		0		0		Error; area=checker
+[asm-no-instruction-form]	diagnostic	crates/jaic/src/sema/asm/inst.rs:811	n/a	0		0		0		0		Error; area=checker
+[asm-operand-count]	diagnostic	crates/jaic/src/sema/asm/mask.rs:103	n/a	0		0		0		0		Error; area=checker
+[asm-mask-operand]	diagnostic	crates/jaic/src/sema/asm/mask.rs:115	n/a	0		0		0		0		Error; area=checker
+[asm-operand-form]	diagnostic	crates/jaic/src/sema/asm/mask.rs:199	n/a	0		0		0		0		Error; area=checker
+[asm-bootstrap-reg]	diagnostic	crates/jaic/src/sema/asm/operands.rs:29	n/a	0		0		0		0		Error; area=checker
+[asm-simd-register-operand]	diagnostic	crates/jaic/src/sema/asm/operands.rs:45	n/a	0		0		0		0		Error; area=checker
+[asm-unknown-register-class]	diagnostic	crates/jaic/src/sema/asm/operands.rs:113	n/a	0		0		0		0		Error; area=checker
+[asm-register-pin]	diagnostic	crates/jaic/src/sema/asm/operands.rs:205	n/a	0		0		0		0		Error; area=checker
+[asm-register-argument-nested]	diagnostic	crates/jaic/src/sema/asm/operands.rs:245	n/a	0		0		0		0		Error; area=checker
+[asm-operand-must-variable]	diagnostic	crates/jaic/src/sema/asm/operands.rs:257	n/a	0		0		0		0		Error; area=checker
+[asm-unsupported-constant-operand]	diagnostic	crates/jaic/src/sema/asm/operands.rs:271	n/a	0		0		0		0		Error; area=checker
+[asm-operand-must-variable-constant]	diagnostic	crates/jaic/src/sema/asm/operands.rs:287	n/a	0		0		0		0		Error; area=checker
+[asm-operand-type]	diagnostic	crates/jaic/src/sema/asm/operands.rs:313	n/a	0		0		0		0		Error; area=checker
+[asm-scale-memory-operand]	diagnostic	crates/jaic/src/sema/asm/operands.rs:343	n/a	0		0		0		0		Error; area=checker
+[asm-memory-operand-term]	diagnostic	crates/jaic/src/sema/asm/operands.rs:380	n/a	0		0		0		0		Error; area=checker
+[asm-immediate]	diagnostic	crates/jaic/src/sema/asm/operands.rs:418	n/a	0		0		0		0		Error; area=checker
+[asm-cannot-take-lock]	diagnostic	crates/jaic/src/sema/asm/scalar.rs:279	n/a	0		0		0		0		Error; area=checker
+[asm-needs-element-size]	diagnostic	crates/jaic/src/sema/asm/scalar.rs:729	n/a	0		0		0		0		Error; area=checker
+[asm-cache-operation]	diagnostic	crates/jaic/src/sema/asm/scalar/groups.rs:444	n/a	0		0		0		0		Error; area=checker
+[asm-only-int-3]	diagnostic	crates/jaic/src/sema/asm/scalar/groups.rs:490	n/a	0		0		0		0		Error; area=checker
+[asm-needs-8-bit]	diagnostic	crates/jaic/src/sema/asm/simd/pcmpstr.rs:40	n/a	0		0		0		0		Error; area=checker
+[asm-expected-general-purpose]	diagnostic	crates/jaic/src/sema/asm/vec.rs:878	n/a	0		0		0		0		Error; area=checker
+[asm-expected-general-purpose-register]	diagnostic	crates/jaic/src/sema/asm/vec.rs:902	n/a	0		0		0		0		Error; area=checker
+[binary-signedness-mismatch-constant]	diagnostic	crates/jaic/src/sema/binary/emit.rs:125	n/a	0		0		0		0		Error; area=checker
+[binary-operator-not-defined]	diagnostic	crates/jaic/src/sema/binary/emit.rs:145	n/a	0		0		0		0		Error; area=checker
+[binary-operator-not-defined-2]	diagnostic	crates/jaic/src/sema/binary/emit.rs:264	n/a	0		0		0		0		Error; area=checker
+[binary-arithmetic-operator]	diagnostic	crates/jaic/src/sema/binary/emit.rs:303	n/a	0		0		0		0		Error; area=checker
+[binary-arithmetic-overflow]	diagnostic	crates/jaic/src/sema/binary/emit.rs:459	n/a	0		0		0		0		Error; area=checker
+[binary-arithmetic-overflow-must-defined]	diagnostic	crates/jaic/src/sema/binary/emit.rs:466	n/a	0		0		0		0		Error; area=checker
+[binary-negative-shift-amount]	diagnostic	crates/jaic/src/sema/binary/fold.rs:133	n/a	0		0		0		0		Error; area=checker
+[binary-division-zero-constant]	diagnostic	crates/jaic/src/sema/binary/fold.rs:153	n/a	0		0		0		0		Error; area=checker
+[binary-floating-literal]	diagnostic	crates/jaic/src/sema/binary/fold.rs:177	n/a	0		0		0		0		Error; area=checker
+[binary-strings-only-compared]	diagnostic	crates/jaic/src/sema/binary/logical.rs:103	n/a	0		0		0		0		Error; area=checker
+[binary-arrays-cannot-compared]	diagnostic	crates/jaic/src/sema/binary/operands.rs:235	n/a	0		0		0		0		Error; area=checker
+[binary-type-mismatch]	diagnostic	crates/jaic/src/sema/binary/typing.rs:142	n/a	0		0		0		0		Error; area=checker
+[call-missing-value]	diagnostic	crates/jaic/src/sema/calls/baking.rs:137	n/a	0		0		0		0		Error; area=checker
+[call-baked-variadic-pack]	diagnostic	crates/jaic/src/sema/calls/baking.rs:175	n/a	0		0		0		0		Error; area=checker
+[call-baked-spread-pointer]	diagnostic	crates/jaic/src/sema/calls/baking.rs:268	n/a	0		0		0		0		Error; area=checker
+[call-builtin-needs-argument]	diagnostic	crates/jaic/src/sema/calls/builtins.rs:23	n/a	0		0		0		0		Error; area=checker
+[call-needs-constant-type]	diagnostic	crates/jaic/src/sema/calls/builtins.rs:80	n/a	0		0		0		0		Error; area=checker
+[call-member-name-offset]	diagnostic	crates/jaic/src/sema/calls/builtins.rs:307	n/a	0		0		0		0		Error; area=checker
+[call-offset-takes-type]	diagnostic	crates/jaic/src/sema/calls/builtins.rs:318	n/a	0		0		0		0		Error; area=checker
+[call-no-member-fixed]	diagnostic	crates/jaic/src/sema/calls/builtins.rs:338	n/a	0		0		0		0		Error; area=checker
+[call-procedure-needs-expression]	diagnostic	crates/jaic/src/sema/calls/builtins.rs:695	n/a	0		0		0		0		Error; area=checker
+[call-procedure-needs-procedure]	diagnostic	crates/jaic/src/sema/calls/builtins.rs:703	n/a	0		0		0		0		Error; area=checker
+[call-no-procedure-matches]	diagnostic	crates/jaic/src/sema/calls/builtins.rs:719	n/a	0		0		0		0		Error; area=checker
+[call-argument-type]	diagnostic	crates/jaic/src/sema/calls/cost.rs:296	n/a	0		0		0		0		Error; area=checker
+[call-register-operands]	diagnostic	crates/jaic/src/sema/calls/cost.rs:375	n/a	0		0		0		0		Error; area=checker
+[call-expected-asm-register]	diagnostic	crates/jaic/src/sema/calls/cost.rs:388	n/a	0		0		0		0		Error; area=checker
+[call-lambda-cannot-passed]	diagnostic	crates/jaic/src/sema/calls/cost.rs:411	n/a	0		0		0		0		Error; area=checker
+[call-cannot-infer]	diagnostic	crates/jaic/src/sema/calls/cost.rs:508	n/a	0		0		0		0		Error; area=checker
+[call-argument-no-value]	diagnostic	crates/jaic/src/sema/calls/cost.rs:540	n/a	0		0		0		0		Error; area=checker
+[call-procedure-not-match]	diagnostic	crates/jaic/src/sema/calls/cost.rs:579	n/a	0		0		0		0		Error; area=checker
+[call-cannot-without-context]	diagnostic	crates/jaic/src/sema/calls/emit.rs:179	n/a	0		0		0		0		Error; area=checker
+[call-no-parameter-named]	diagnostic	crates/jaic/src/sema/calls/slots.rs:224	n/a	0		0		0		0		Error; area=checker
+[call-cannot-value-type]	diagnostic	crates/jaic/src/sema/calls/emit.rs:680	n/a	0		0		0		0		Error; area=checker
+[call-named-arguments]	diagnostic	crates/jaic/src/sema/calls/emit.rs:693	n/a	0		0		0		0		Error; area=checker
+[call-jai-variadic-pack]	diagnostic	crates/jaic/src/sema/calls/emit.rs:892	n/a	0		0		0		0		Error; area=checker
+[call-result-marked]	diagnostic	crates/jaic/src/sema/calls/emit.rs:918	n/a	0		0		0		0		Error; area=checker
+[call-must-given-type]	diagnostic	crates/jaic/src/sema/calls/infer.rs:107	n/a	0		0		0		0		Error; area=checker
+[call-missing-argument-baked]	diagnostic	crates/jaic/src/sema/calls/infer.rs:183	n/a	0		0		0		0		Error; area=checker
+[call-argument-must-compile]	diagnostic	crates/jaic/src/sema/calls/infer.rs:338	n/a	0		0		0		0		Error; area=checker
+[call-cannot-infer-parameter]	diagnostic	crates/jaic/src/sema/calls/infer.rs:714	n/a	0		0		0		0		Error; area=checker
+[call-no-overload-matches]	diagnostic	crates/jaic/src/sema/calls/infer.rs:734	n/a	0		0		0		0		Error; area=checker
+[call-unequal-array-lengths]	diagnostic	crates/jaic/src/sema/calls/infer.rs:842	n/a	0		0		0		0		Error; area=checker
+[call-could-not-infer]	diagnostic	crates/jaic/src/sema/calls/infer.rs:879	n/a	0		0		0		0		Error; area=checker
+[call-not-instance]	diagnostic	crates/jaic/src/sema/calls/infer.rs:940	n/a	0		0		0		0		Error; area=checker
+[call-unknown-polymorphic-struct]	diagnostic	crates/jaic/src/sema/calls/infer.rs:976	n/a	0		0		0		0		Error; area=checker
+[call-missing-polymorphic-struct]	diagnostic	crates/jaic/src/sema/calls/infer.rs:983	n/a	0		0		0		0		Error; area=checker
+[call-interface-constraint]	diagnostic	crates/jaic/src/sema/calls/infer.rs:1083	n/a	0		0		0		0		Error; area=checker
+[call-not-satisfy-restriction]	diagnostic	crates/jaic/src/sema/calls/infer.rs:1133	n/a	0		0		0		0		Error; area=checker
+[call-not-one-types]	diagnostic	crates/jaic/src/sema/calls/infer.rs:1149	n/a	0		0		0		0		Error; area=checker
+[call-expected-pointer]	diagnostic	crates/jaic/src/sema/calls/infer.rs:1170	n/a	0		0		0		0		Error; area=checker
+[call-expected-array]	diagnostic	crates/jaic/src/sema/calls/infer.rs:1185	n/a	0		0		0		0		Error; area=checker
+[call-array-kind-mismatch]	diagnostic	crates/jaic/src/sema/calls/infer.rs:1211	n/a	0		0		0		0		Error; area=checker
+[call-expected-procedure]	diagnostic	crates/jaic/src/sema/calls/infer.rs:1232	n/a	0		0		0		0		Error; area=checker
+[call-conflicting-bindings]	diagnostic	crates/jaic/src/sema/calls/infer.rs:1274	n/a	0		0		0		0		Error; area=checker
+[call-no-architectural-cycle]	diagnostic	crates/jaic/src/sema/calls/intrinsics.rs:91	n/a	0		0		0		0		Error; area=checker
+[call-unknown-intrinsic]	diagnostic	crates/jaic/src/sema/calls/intrinsics.rs:117	n/a	0		0		0		0		Error; area=checker
+[call-floating-intrinsic-signature]	diagnostic	crates/jaic/src/sema/calls/intrinsics.rs:147	n/a	0		0		0		0		Error; area=checker
+[call-requires-no-arguments]	diagnostic	crates/jaic/src/sema/calls/intrinsics.rs:159	n/a	0		0		0		0		Error; area=checker
+[call-atomic-operation]	diagnostic	crates/jaic/src/sema/calls/intrinsics.rs:186	n/a	0		0		0		0		Error; area=checker
+[interrupt-signature]	diagnostic	crates/jaic/src/sema/procs/lowering.rs:783	n/a	0		0		0		0		Error; area=checker
+[module-asm-not-string]	diagnostic	crates/jaic/src/sema/driver.rs:1269	n/a	0		0		0		0		Error; area=checker
+[call-black-box]	diagnostic	crates/jaic/src/sema/calls/intrinsics.rs:297	n/a	0		0		0		0		Error; area=checker
+[call-no-operator]	diagnostic	crates/jaic/src/sema/calls/lenient.rs:507	n/a	0		0		0		0		Error; area=checker
+[call-register-operands-need-explicit]	diagnostic	crates/jaic/src/sema/calls/macro_expand.rs:81	n/a	0		0		0		0		Error; area=checker
+[call-register-operands-need-caller]	diagnostic	crates/jaic/src/sema/calls/macro_expand.rs:88	n/a	0		0		0		0		Error; area=checker
+[call-expected-asm-register-operand]	diagnostic	crates/jaic/src/sema/calls/macro_expand.rs:95	n/a	0		0		0		0		Error; area=checker
+[call-code-parameter]	diagnostic	crates/jaic/src/sema/calls/macro_expand.rs:154	n/a	0		0		0		0		Error; area=checker
+[call-caller-code]	diagnostic	crates/jaic/src/sema/calls/macro_expand.rs:224	n/a	0		0		0		0		Error; area=checker
+[call-code-parameter-needs-argument]	diagnostic	crates/jaic/src/sema/calls/macro_expand.rs:233	n/a	0		0		0		0		Error; area=checker
+[call-macro-no-body]	diagnostic	crates/jaic/src/sema/calls/macro_expand.rs:549	n/a	0		0		0		0		Error; area=checker
+[call-macro-expansion-too]	diagnostic	crates/jaic/src/sema/calls/macro_expand.rs:557	n/a	0		0		0		0		Error; area=checker
+[call-failed]	diagnostic	crates/jaic/src/sema/calls/matching.rs:24	n/a	0		0		0		0		Error; area=checker
+[call-internal-signature-parameter]	diagnostic	crates/jaic/src/sema/calls/matching.rs:156	n/a	0		0		0		0		Error; area=checker
+[call-runtime-spread]	diagnostic	crates/jaic/src/sema/calls/matching.rs:178	n/a	0		0		0		0		Error; area=checker
+[call-cannot-type]	diagnostic	crates/jaic/src/sema/calls/mod.rs:321	n/a	0		0		0		0		Error; area=checker
+[call-procedure-matches-possible]	diagnostic	crates/jaic/src/sema/calls/mod.rs:451	n/a	0		0		0		0		Error; area=checker
+[call-no-overload-matches-arguments]	diagnostic	crates/jaic/src/sema/calls/mod.rs:726	n/a	0		0		0		0		Error; area=checker
+[call-type-cannot-operand]	diagnostic	crates/jaic/src/sema/calls/operators.rs:374	n/a	0		0		0		0		Error; area=checker
+[unsupported-operation]	diagnostic	crates/jaic/src/sema/calls/operators.rs:708	n/a	0		0		0		0		Error; area=checker
+[call-context-arguments]	diagnostic	crates/jaic/src/sema/calls/precheck.rs:20	n/a	0		0		0		0		Error; area=checker
+[call-context-no-member]	diagnostic	crates/jaic/src/sema/calls/precheck.rs:32	n/a	0		0		0		0		Error; area=checker
+[call-parameter-given-twice]	diagnostic	crates/jaic/src/sema/calls/slots.rs:270	n/a	0		0		0		0		Error; area=checker
+[call-variadic-parameter-already]	diagnostic	crates/jaic/src/sema/calls/slots.rs:333	n/a	0		0		0		0		Error; area=checker
+[code-export-modify-procedure-invalid]	diagnostic	crates/jaic/src/sema/code_export/modify.rs:47	n/a	0		0		0		0		Error; area=checker
+[convert-cannot-cast]	diagnostic	outside crates/jaic and crates/jaic-syntax (tool crates)	n/a	0		0		0		0		Error; area=checker
+[convert-cannot-to]	diagnostic	outside crates/jaic and crates/jaic-syntax (tool crates)	n/a	0		0		0		0		Error; area=checker
+[convert-no-overload-matches]	diagnostic	outside crates/jaic and crates/jaic-syntax (tool crates)	n/a	0		0		0		0		Error; area=checker
+[convert-literal-float32]	diagnostic	outside crates/jaic and crates/jaic-syntax (tool crates)	n/a	0		0		0		0		Warning; area=checker
+[jaic-type-expects]	diagnostic	crates/jaic/src/sema/expr/idents.rs:33	n/a	0		0		0		0		Error; area=checker
+[unknown-jaic-extension]	diagnostic	crates/jaic/src/sema/expr/idents.rs:43	n/a	0		0		0		0		Error; area=checker
+[block-used-value]	diagnostic	crates/jaic/src/sema/expr/idents.rs:68	n/a	0		0		0		0		Error; area=checker
+[type-must-known]	diagnostic	crates/jaic/src/sema/expr/idents.rs:167	n/a	0		0		0		0		Error; area=checker
+[declared-more-once]	diagnostic	crates/jaic/src/sema/expr/idents.rs:481	n/a	0		0		0		0		Error; area=checker
+[discard-parameter]	diagnostic	crates/jaic/src/sema/expr/idents.rs:518	n/a	0		0		0		0		Error; area=checker
+[expected-constant-found-variable]	diagnostic	crates/jaic/src/sema/expr/idents.rs:626	n/a	0		0		0		0		Error; area=checker
+[cannot-infer-type]	diagnostic	crates/jaic/src/sema/expr/idents.rs:660	n/a	0		0		0		0		Error; area=checker
+[cannot-infer-type-2]	diagnostic	crates/jaic/src/sema/expr/idents.rs:688	n/a	0		0		0		0		Error; area=checker
+[used-outside-struct]	diagnostic	crates/jaic/src/sema/expr/idents.rs:866	n/a	0		0		0		0		Error; area=checker
+[procedure-type-parameter]	diagnostic	crates/jaic/src/sema/expr/idents.rs:895	n/a	0		0		0		0		Error; area=checker
+[procedure-type-result]	diagnostic	crates/jaic/src/sema/expr/idents.rs:926	n/a	0		0		0		0		Error; area=checker
+[branches-ifx-different]	diagnostic	crates/jaic/src/sema/expr/ifx.rs:206	n/a	0		0		0		0		Error; area=checker
+[operator-must-return]	diagnostic	crates/jaic/src/sema/expr/indexing.rs:65	n/a	0		0		0		0		Error; area=checker
+[array-index]	diagnostic	crates/jaic/src/sema/expr/indexing.rs:384	n/a	0		0		0		0		Error; area=checker
+[cannot-index-value]	diagnostic	crates/jaic/src/sema/expr/indexing.rs:462	n/a	0		0		0		0		Error; area=checker
+[cannot-dereference-value]	diagnostic	crates/jaic/src/sema/expr/unary.rs:16	n/a	0		0		0		0		Error; area=checker
+[cannot-take-address]	diagnostic	crates/jaic/src/sema/expr/unary.rs:183	n/a	0		0		0		0		Error; area=checker
+[cannot-negate]	diagnostic	crates/jaic/src/sema/expr/unary.rs:435	n/a	0		0		0		0		Error; area=checker
+[cannot-negate-unsigned]	diagnostic	crates/jaic/src/sema/expr/unary.rs:333	n/a	0		0		0		0		Error; area=checker
+[cannot-bit-complement]	diagnostic	crates/jaic/src/sema/expr/unary.rs:454	n/a	0		0		0		0		Error; area=checker
+[value-type]	diagnostic	crates/jaic/src/sema/expr/unary.rs:562	n/a	0		0		0		0		Error; area=checker
+[module-statement-not-allowed]	diagnostic	crates/jaic/src/sema/modules/declare.rs:106	n/a	0		0		0		0		Error; area=checker
+[module-already-loaded]	diagnostic	crates/jaic/src/sema/modules/declare.rs:403	n/a	0		0		0		0		Error; area=checker
+[module-parameters]	diagnostic	crates/jaic/src/sema/modules/declare.rs:425	n/a	0		0		0		0		Error; area=checker
+[module-missing-argument-parameter]	diagnostic	crates/jaic/src/sema/modules/declare.rs:463	n/a	0		0		0		0		Error; area=checker
+[module-poke-name]	diagnostic	crates/jaic/src/sema/modules/declare.rs:620	n/a	0		0		0		0		Error; area=checker
+[module-poke-name-2]	diagnostic	crates/jaic/src/sema/modules/declare.rs:665	n/a	0		0		0		0		Error; area=checker
+[module-parameter-invalid]	diagnostic	crates/jaic/src/sema/modules/imports.rs:191	n/a	0		0		0		0		Error; area=checker
+[module-program-parameters]	diagnostic	crates/jaic/src/sema/modules/imports.rs:294	n/a	0		0		0		0		Error; area=checker
+[module-too-many-parameters]	diagnostic	crates/jaic/src/sema/modules/imports.rs:343	n/a	0		0		0		0		Error; area=checker
+[module-standard-library-internal]	diagnostic	crates/jaic/src/sema/modules/loading.rs:78	n/a	0		0		0		0		Error; area=checker
+[module-not]	diagnostic	crates/jaic/src/sema/modules/not_found.rs:98	n/a	0		0		0		0		Error; area=checker
+[module-directory-not-file]	diagnostic	crates/jaic/src/sema/modules/not_found.rs:246	n/a	0		0		0		0		Error; area=checker
+[module-parameter-must-bind]	diagnostic	crates/jaic/src/sema/modules/parameters.rs:447	n/a	0		0		0		0		Error; area=checker
+[proc-not-procedure-type]	diagnostic	crates/jaic/src/sema/procs/abi.rs:12	n/a	0		0		0		0		Error; area=checker
+[proc-macro]	diagnostic	crates/jaic/src/sema/procs/func.rs:43	n/a	0		0		0		0		Error; area=checker
+[proc-must]	diagnostic	crates/jaic/src/sema/procs/func.rs:295	n/a	0		0		0		0		Error; area=checker
+[proc-must-body]	diagnostic	crates/jaic/src/sema/procs/func.rs:320	n/a	0		0		0		0		Error; area=checker
+[proc-not-library]	diagnostic	crates/jaic/src/sema/procs/func.rs:408	n/a	0		0		0		0		Error; area=checker
+[proc-not-all-control]	diagnostic	crates/jaic/src/sema/procs/lowering.rs:444	n/a	0		0		0		0		Warning; area=checker
+[proc-c-variadic-parameter]	diagnostic	crates/jaic/src/sema/procs/model.rs:63	n/a	0		0		0		0		Error; area=checker
+[proc-polymorphic-procedure]	diagnostic	crates/jaic/src/sema/procs/signature.rs:227	n/a	0		0		0		0		Error; area=checker
+[proc-signature-depends-itself]	diagnostic	crates/jaic/src/sema/procs/signature.rs:241	n/a	0		0		0		0		Error; area=checker
+[proc-already-declared-scope]	diagnostic	crates/jaic/src/sema/procs/signature.rs:256	n/a	0		0		0		0		Error; area=checker
+[proc-parameter-needs-type]	diagnostic	crates/jaic/src/sema/procs/signature.rs:489	n/a	0		0		0		0		Error; area=checker
+[proc-result-needs-type]	diagnostic	crates/jaic/src/sema/procs/signature.rs:571	n/a	0		0		0		0		Error; area=checker
+[proc-two-procedures-name]	diagnostic	crates/jaic/src/sema/procs/signature.rs:721	n/a	0		0		0		0		Error; area=checker
+[scope-file-name]	diagnostic	crates/jaic/src/sema/suggestions.rs:102	n/a	0		0		0		0		Error; area=checker
+[already-declared-scope]	diagnostic	crates/jaic/src/sema/scope/bindings.rs:309	n/a	0		0		0		0		Error; area=checker
+[cannot-assign-constant]	diagnostic	crates/jaic/src/sema/stmt/assign.rs:348	n/a	0		0		0		0		Error; area=checker
+[cant-assign-large]	diagnostic	crates/jaic/src/sema/stmt/assign.rs:388	n/a	0		0		0		0		Error; area=checker
+[compound-assignment]	diagnostic	crates/jaic/src/sema/stmt/assign.rs:538	n/a	0		0		0		0		Error; area=checker
+[names-but-values]	diagnostic	crates/jaic/src/sema/stmt/assign.rs:699	n/a	0		0		0		0		Error; area=checker
+[expected-values]	diagnostic	crates/jaic/src/sema/stmt/assign.rs:800	n/a	0		0		0		0		Error; area=checker
+[cannot-assign-constant-2]	diagnostic	crates/jaic/src/sema/stmt/assign_hints.rs:31	n/a	0		0		0		0		Error; area=checker
+[cant-assign-immutable]	diagnostic	crates/jaic/src/sema/stmt/assign_hints.rs:136	n/a	0		0		0		0		Error; area=checker
+[push-context]	diagnostic	crates/jaic/src/sema/stmt/block.rs:314	n/a	0		0		0		0		Error; area=checker
+[overlay-only-allowed]	diagnostic	crates/jaic/src/sema/stmt/block.rs:515	n/a	0		0		0		0		Error; area=checker
+[add-context]	diagnostic	crates/jaic/src/sema/stmt/block.rs:616	n/a	0		0		0		0		Error; area=checker
+[module-parameters-only-allowed]	diagnostic	crates/jaic/src/sema/stmt/block.rs:621	n/a	0		0		0		0		Error; area=checker
+[statements-not-support]	diagnostic	crates/jaic/src/sema/stmt/branch.rs:220	n/a	0		0		0		0		Error; area=checker
+[conditions-listed-case]	diagnostic	crates/jaic/src/sema/stmt/branch.rs:324	n/a	0		0		0		0		Error; area=checker
+[duplicate-case]	diagnostic	crates/jaic/src/sema/stmt/branch.rs:334	n/a	0		0		0		0		Error; area=checker
+[complete-only-applies]	diagnostic	crates/jaic/src/sema/stmt/branch.rs:561	n/a	0		0		0		0		Error; area=checker
+[assignment-needs-value]	diagnostic	crates/jaic/src/sema/stmt/locals.rs:67	n/a	0		0		0		0		Error; area=checker
+[declaration-needs-type]	diagnostic	crates/jaic/src/sema/stmt/locals.rs:148	n/a	0		0		0		0		Error; area=checker
+[names-but-call]	diagnostic	crates/jaic/src/sema/stmt/locals.rs:493	n/a	0		0		0		0		Error; area=checker
+[cannot-use-using]	diagnostic	crates/jaic/src/sema/stmt/locals.rs:658	n/a	0		0		0		0		Error; area=checker
+[using-needs-struct]	diagnostic	crates/jaic/src/sema/stmt/locals.rs:686	n/a	0		0		0		0		Error; area=checker
+[no-enclosing-loop]	diagnostic	crates/jaic/src/sema/stmt/loops.rs:140	n/a	0		0		0		0		Error; area=checker
+[outside-loop]	diagnostic	crates/jaic/src/sema/stmt/loops.rs:144	n/a	0		0		0		0		Error; area=checker
+[remove-no-enclosing]	diagnostic	crates/jaic/src/sema/stmt/loops.rs:170	n/a	0		0		0		0		Error; area=checker
+[remove-outside-loop]	diagnostic	crates/jaic/src/sema/stmt/loops.rs:175	n/a	0		0		0		0		Error; area=checker
+[remove-needs-addressable]	diagnostic	crates/jaic/src/sema/stmt/loops.rs:194	n/a	0		0		0		0		Error; area=checker
+[loops-value-index]	diagnostic	crates/jaic/src/sema/stmt/loops.rs:319	n/a	0		0		0		0		Error; area=checker
+[needs-name-expansion]	diagnostic	crates/jaic/src/sema/stmt/loops.rs:980	n/a	0		0		0		0		Error; area=checker
+[no-visible-iterating]	diagnostic	crates/jaic/src/sema/stmt/loops.rs:1267	n/a	0		0		0		0		Error; area=checker
+[cannot-iterate-over]	diagnostic	crates/jaic/src/sema/stmt/loops.rs:1108	n/a	0		0		0		0		Error; area=checker
+[named-return-values]	diagnostic	crates/jaic/src/sema/stmt/returns.rs:93	n/a	0		0		0		0		Error; area=checker
+[no-return-value]	diagnostic	crates/jaic/src/sema/stmt/returns.rs:109	n/a	0		0		0		0		Error; area=checker
+[too-many-return]	diagnostic	crates/jaic/src/sema/stmt/returns.rs:119	n/a	0		0		0		0		Error; area=checker
+[return-value]	diagnostic	crates/jaic/src/sema/stmt/returns.rs:123	n/a	0		0		0		0		Error; area=checker
+[too-many-return-values]	diagnostic	crates/jaic/src/sema/stmt/returns.rs:155	n/a	0		0		0		0		Error; area=checker
+[missing-return-value]	diagnostic	crates/jaic/src/sema/calls/macro_expand.rs:523	n/a	0		0		0		0		Error; area=checker
+[missing-return-value-2]	diagnostic	crates/jaic/src/sema/calls/macro_expand.rs:523	n/a	0		0		0		0		Error; area=checker
+[struct-only-code-expression]	diagnostic	crates/jaic/src/sema/structs/access.rs:121	n/a	0		0		0		0		Error; area=checker
+[struct-fixed-array]	diagnostic	crates/jaic/src/sema/structs/access.rs:198	n/a	0		0		0		0		Error; area=checker
+[struct-type-no-constant]	diagnostic	crates/jaic/src/sema/structs/access.rs:623	n/a	0		0		0		0		Error; area=checker
+[struct-place-needs-field]	diagnostic	crates/jaic/src/sema/structs/fields.rs:86	n/a	0		0		0		0		Error; area=checker
+[struct-overlay-needs-field]	diagnostic	crates/jaic/src/sema/structs/fields.rs:97	n/a	0		0		0		0		Error; area=checker
+[struct-unexpected-expression-body]	diagnostic	crates/jaic/src/sema/structs/fields.rs:132	n/a	0		0		0		0		Error; area=checker
+[struct-cycle-field-types]	diagnostic	crates/jaic/src/sema/structs/fields.rs:201	n/a	0		0		0		0		Error; area=checker
+[struct-field-needs-type]	diagnostic	crates/jaic/src/sema/structs/fields.rs:243	n/a	0		0		0		0		Error; area=checker
+[struct-context-gotten-bigger]	diagnostic	crates/jaic/src/sema/structs/fields.rs:409	n/a	0		0		0		0		Error; area=checker
+[struct-cycle-field-layout]	diagnostic	crates/jaic/src/sema/structs/layout.rs:38	n/a	0		0		0		0		Error; area=checker
+[struct-too-large-limit]	diagnostic	crates/jaic/src/sema/structs/layout.rs:57	n/a	0		0		0		0		Error; area=checker
+[struct-contains-itself-use]	diagnostic	crates/jaic/src/sema/structs/layout.rs:124	n/a	0		0		0		0		Error; area=checker
+[struct-union-tag]	diagnostic	crates/jaic/src/sema/structs/layout.rs:221	n/a	0		0		0		0		Error; area=checker
+[struct-member-declared]	diagnostic	crates/jaic/src/sema/structs/layout.rs:371	n/a	0		0		0		0		Error; area=checker
+[struct-overlay-needs-following]	diagnostic	crates/jaic/src/sema/structs/layout.rs:534	n/a	0		0		0		0		Error; area=checker
+[struct-no-member-named]	diagnostic	crates/jaic/src/sema/structs/layout.rs:628	n/a	0		0		0		0		Error; area=checker
+[struct-no-field-named]	diagnostic	crates/jaic/src/sema/structs/layout.rs:684	n/a	0		0		0		0		Error; area=checker
+[struct-overlay-target-offset]	diagnostic	crates/jaic/src/sema/structs/layout.rs:702	n/a	0		0		0		0		Error; area=checker
+[struct-behind-using-pointer]	diagnostic	crates/jaic/src/sema/structs/layout.rs:710	n/a	0		0		0		0		Error; area=checker
+[struct-name-brought-twice]	diagnostic	crates/jaic/src/sema/structs/layout.rs:752	n/a	0		0		0		0		Error; area=checker
+[struct-alignment-out-range]	diagnostic	crates/jaic/src/sema/structs/layout.rs:843	n/a	0		0		0		0		Error; area=checker
+[struct-not-enough-values]	diagnostic	crates/jaic/src/sema/structs/literal_hints.rs:71	n/a	0		0		0		0		Error; area=checker
+[struct-too-many-values]	diagnostic	crates/jaic/src/sema/structs/literal_hints.rs:166	n/a	0		0		0		0		Error; area=checker
+[struct-cannot-infer-type]	diagnostic	crates/jaic/src/sema/structs/literals.rs:95	n/a	0		0		0		0		Error; area=checker
+[struct-cannot-use-literal]	diagnostic	crates/jaic/src/sema/structs/literals.rs:127	n/a	0		0		0		0		Error; area=checker
+[struct-field-target]	diagnostic	crates/jaic/src/sema/structs/literals.rs:281	n/a	0		0		0		0		Error; area=checker
+[struct-literal-field-target]	diagnostic	crates/jaic/src/sema/structs/literals.rs:339	n/a	0		0		0		0		Error; area=checker
+[struct-cannot-infer-element]	diagnostic	crates/jaic/src/sema/structs/literals.rs:417	n/a	0		0		0		0		Error; area=checker
+[struct-string-constant]	diagnostic	crates/jaic/src/sema/structs/literals.rs:527	n/a	0		0		0		0		Error; area=checker
+[struct-preloads-source-code]	diagnostic	crates/jaic/src/sema/structs/members.rs:165	n/a	0		0		0		0		Error; area=checker
+[struct-not-member]	diagnostic	crates/jaic/src/sema/structs/members.rs:249	n/a	0		0		0		0		Error; area=checker
+[struct-no-parameter]	diagnostic	crates/jaic/src/sema/structs/poly.rs:358	n/a	0		0		0		0		Error; area=checker
+[struct-too-many-arguments]	diagnostic	crates/jaic/src/sema/structs/poly.rs:372	n/a	0		0		0		0		Error; area=checker
+[struct-missing-argument-parameter]	diagnostic	crates/jaic/src/sema/structs/poly.rs:493	n/a	0		0		0		0		Error; area=checker
+[struct-invalid-using-target]	diagnostic	crates/jaic/src/sema/structs/using_members.rs:62	n/a	0		0		0		0		Error; area=checker
+[type-info-type-info-struct]	diagnostic	crates/jaic/src/sema/typeinfo/build.rs:435	n/a	0		0		0		0		Error; area=checker
+[type-info-generic-declaration-metadata]	diagnostic	crates/jaic/src/sema/typeinfo/generic.rs:56	n/a	0		0		0		0		Error; area=checker
+[type-info-generic-instance-declaration]	diagnostic	crates/jaic/src/sema/typeinfo/generic.rs:364	n/a	0		0		0		0		Error; area=checker
+[type-info-no-field]	diagnostic	crates/jaic/src/sema/typeinfo/views.rs:40	n/a	0		0		0		0		Error; area=checker
