@@ -27,20 +27,20 @@ RadixSort :: struct {
 
 // Frees the rank tables and clears the ranks. The sorter can be used again afterwards, allocating anew.
 // Sources: [@mintoya/open-jai, utils/stress.jai:3169]
-free_resources :: (using radix: *RadixSort) {
-    if ranks.data free_rank_buffer(ranks, allocator);
-    if ranks2.data free_rank_buffer(ranks2, allocator);
+free_resources :: (radix: *RadixSort) {
+    if radix.ranks.data free_rank_buffer(radix.ranks, radix.allocator);
+    if radix.ranks2.data free_rank_buffer(radix.ranks2, radix.allocator);
 
-    ranks = .{};
-    ranks2 = .{};
-    valid_ranks = false;
+    radix.ranks = .{};
+    radix.ranks2 = .{};
+    radix.valid_ranks = false;
 }
 
 // The index in the sorted input of the `i`-th smallest element. Fails an assert when no sort has produced valid ranks or `i` is out of range.
 // Sources: [@mintoya/open-jai, utils/stress.jai:3174]
-rank :: (using radix: *RadixSort, i: int) -> u32 {
-    assert(valid_ranks && i >= 0 && i < ranks.count);
-    return ranks[i];
+rank :: (radix: *RadixSort, i: int) -> u32 {
+    assert(radix.valid_ranks && i >= 0 && i < radix.ranks.count);
+    return radix.ranks[i];
 }
 
 // Ranks `count` numbers at `input` from smallest to largest, or all of an array view; supports `u32`, `u64` and `float`.
@@ -61,7 +61,7 @@ rank :: (using radix: *RadixSort, i: int) -> u32 {
 // free_resources(*sorter);
 // ```
 // Sources: [@mintoya/open-jai, utils/stress.jai:3171]
-sort :: (using radix: *RadixSort, input: *u32, count: u32) {
+sort :: (radix: *RadixSort, input: *u32, count: u32) {
     sort_ranks(radix, input, count);
 }
 
@@ -83,7 +83,7 @@ sort :: (using radix: *RadixSort, input: *u32, count: u32) {
 // free_resources(*sorter);
 // ```
 // Sources: [@mintoya/open-jai, utils/stress.jai:3171]
-sort :: (using radix: *RadixSort, input: *u64, count: u32) {
+sort :: (radix: *RadixSort, input: *u64, count: u32) {
     sort_ranks(radix, input, count);
 }
 
@@ -105,7 +105,7 @@ sort :: (using radix: *RadixSort, input: *u64, count: u32) {
 // free_resources(*sorter);
 // ```
 // Sources: [@mintoya/open-jai, utils/stress.jai:3171]
-sort :: (using radix: *RadixSort, input: *float, count: u32) {
+sort :: (radix: *RadixSort, input: *float, count: u32) {
     sort_ranks(radix, input, count);
 }
 
@@ -127,7 +127,7 @@ sort :: (using radix: *RadixSort, input: *float, count: u32) {
 // free_resources(*sorter);
 // ```
 // Sources: [@mintoya/open-jai, utils/stress.jai:3171]
-sort :: (using radix: *RadixSort, input: [] u32) {
+sort :: (radix: *RadixSort, input: [] u32) {
     sort(radix, input.data, cast(u32) input.count);
 }
 
@@ -149,7 +149,7 @@ sort :: (using radix: *RadixSort, input: [] u32) {
 // free_resources(*sorter);
 // ```
 // Sources: [@mintoya/open-jai, utils/stress.jai:3171]
-sort :: (using radix: *RadixSort, input: [] u64) {
+sort :: (radix: *RadixSort, input: [] u64) {
     sort(radix, input.data, cast(u32) input.count);
 }
 
@@ -171,20 +171,20 @@ sort :: (using radix: *RadixSort, input: [] u64) {
 // free_resources(*sorter);
 // ```
 // Sources: [@mintoya/open-jai, utils/stress.jai:3171]
-sort :: (using radix: *RadixSort, input: [] float) {
+sort :: (radix: *RadixSort, input: [] float) {
     sort(radix, input.data, cast(u32) input.count);
 }
 
 #scope_file
 
 // Makes the rank tables hold `new_size` entries, allocating if they must grow, and marks the ranks as stale.
-size_tables :: (using radix: *RadixSort, new_size: u32) {
-    if ranks.count == new_size return;
-    if !allocator.proc allocator = context.allocator;
+size_tables :: (radix: *RadixSort, new_size: u32) {
+    if radix.ranks.count == new_size return;
+    if !radix.allocator.proc radix.allocator = context.allocator;
 
-    resize_rank_buffer(*ranks, new_size, allocator);
-    resize_rank_buffer(*ranks2, new_size, allocator);
-    valid_ranks = false;
+    resize_rank_buffer(*radix.ranks, new_size, radix.allocator);
+    resize_rank_buffer(*radix.ranks2, new_size, radix.allocator);
+    radix.valid_ranks = false;
 }
 
 resize_rank_buffer :: (buffer: *[] u32, size: u32, allocator: Allocator) {
