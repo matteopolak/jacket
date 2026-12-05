@@ -9,7 +9,7 @@ Overwriting_Allocator :: struct {
     mutex: Lock;
 }
 
-// Returns an allocator that wraps `base_allocator` (the current allocator when unset) and fills memory with `overwrite_byte` when it is allocated and again when it is freed, so reads of uninitialized or freed memory show an obvious pattern. Freeing a pointer it did not hand out, or twice, is reported. Free it with [deinit_overwriting_allocator].
+// Returns an allocator that wraps `base_allocator` (the current allocator when unset) and fills memory with `overwrite_byte` when it is allocated and again when it is freed, so reads of uninitialized or freed memory show an obvious pattern. Freeing a pointer it did not hand out, or twice, is reported. The allocator and its records stay allocated until the program ends.
 //
 // ```jai
 // allocator := get_overwriting_allocator();
@@ -17,7 +17,6 @@ Overwriting_Allocator :: struct {
 // assert(memory[0] == 0xcd);
 // memory[0] = 1;
 // allocator.proc(.FREE, 0, 4, memory, allocator.data);
-// deinit_overwriting_allocator(allocator);
 // ```
 // Sources: [@onelivesleft/magispell, spellcheck.jai:88]
 get_overwriting_allocator :: (base_allocator: Allocator = .{}, overwrite_byte: u8 = 0xcd) -> Allocator {
@@ -35,24 +34,6 @@ get_overwriting_allocator :: (base_allocator: Allocator = .{}, overwrite_byte: u
     lock_init(*wrapper.mutex);
 
     return .{ overwriting_allocator_proc, wrapper };
-}
-
-// Frees an allocator made by [get_overwriting_allocator], along with its records. Memory still allocated from it is not freed.
-deinit_overwriting_allocator :: (a: Allocator) {
-    assert(a.proc == overwriting_allocator_proc && a.data != null);
-    wrapper := cast(*Overwriting_Allocator) a.data;
-    base := wrapper.base_allocator;
-
-    deinit(wrapper);
-    base.proc(.FREE, 0, size_of(Overwriting_Allocator), wrapper, base.data);
-}
-
-// Releases the bookkeeping of an [Overwriting_Allocator] that was set up by hand. [deinit_overwriting_allocator] does this and frees the allocator.
-deinit :: (ua: *Overwriting_Allocator) {
-    lock_acquire(*ua.mutex);
-    H.deinit(*ua.table);
-    lock_release(*ua.mutex);
-    lock_destroy(*ua.mutex);
 }
 
 #scope_module

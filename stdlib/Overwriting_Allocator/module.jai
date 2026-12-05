@@ -10,7 +10,6 @@
 //     assert(bytes[0] == 0xcd);
 //     free(bytes);
 // }
-// deinit_overwriting_allocator(allocator);
 // ```
 
 #scope_file

@@ -1,4 +1,4 @@
-// The overwrite allocator poisons fresh bytes and is torn down after its clients.
+// The overwrite allocator poisons fresh bytes and keeps the bytes a resize copies.
 #import "Basic";
 Overwriting_Allocator :: #import "Overwriting_Allocator";
 
@@ -26,6 +26,5 @@ main :: () {
         free(resized);
     }
 
-    Overwriting_Allocator.deinit_overwriting_allocator(tracked);
     print("ok\n");
 }

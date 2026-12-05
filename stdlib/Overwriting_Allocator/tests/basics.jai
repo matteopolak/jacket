@@ -73,13 +73,11 @@ main :: () {
     }
 
     assert(wrapper.table.count == 0);
-    O.deinit_overwriting_allocator(allocator);
     captured := O.get_overwriting_allocator();
     data := cast(*u8) captured.proc(.ALLOCATE, 1, 0, null, captured.data);
 
     assert(data != null && data.* == 0xcd);
     captured.proc(.FREE, 0, 0, data, captured.data);
-    O.deinit_overwriting_allocator(captured);
     print("ok\n");
 }
 
