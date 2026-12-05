@@ -416,6 +416,7 @@
 {"declaration": "Basic.operator-", "key": "mimhufford/adventofcode", "locator": "2015/2015.jai:10", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Basic.operator-", "key": "qiekn/enigmash", "locator": "src/main.jai:35", "tier": "code", "date": "2026-10-10"}
 {"declaration": "Basic.operator<", "key": "dsvdiniz/habit-tracker", "locator": "habit-tracker.jai:223", "tier": "code", "date": "2025-10-15"}
+{"declaration": "Basic.operator<=", "key": "creikey/fastcord", "locator": "build.jai:823", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Basic.operator==", "key": "ahmedqarmout2/raylib-jai", "locator": "examples/shaders/shaders_hot_reloading.jai:64", "tier": "code", "date": "2026-12-01"}
 {"declaration": "Basic.operator==", "key": "judah-caruso/jai-hot-reload", "locator": "source/host.jai:59", "tier": "code", "date": "2025-05-08"}
 {"declaration": "Basic.operator>", "key": "dsvdiniz/habit-tracker", "locator": "habit-tracker.jai:215", "tier": "code", "date": "2025-10-15"}
@@ -754,6 +755,7 @@
 {"declaration": "BuildCpp.build_universal_macos_binary", "key": "orangelightning219/jai-modules", "locator": "stb_truetype/generate.jai:36", "tier": "code", "date": "2026-10-25"}
 {"declaration": "Check.do_error_checking", "key": "ivo-balbaert/the_way_to_jai", "locator": "examples/30/cpp_library/first.jai:36", "tier": "code", "date": "2026-06-11"}
 {"declaration": "Check.do_error_checking", "key": "kevinw/jai-imgui", "locator": "build_examples.jai:31", "tier": "code", "date": "2021-12-01"}
+{"declaration": "Check.do_error_checking", "key": "lucasmeijer/once-campfire-jai", "locator": "build.jai:135", "tier": "code", "date": "2026-10-21"}
 {"declaration": "Check.do_error_checking", "key": "petengine/petengine", "locator": "build/build.jai:189", "tier": "code", "date": "2026-11-07"}
 {"declaration": "Clipboard.os_clipboard_get_text", "key": "breush/lava-jai", "locator": "modules/Crater/dwm.jai:101", "tier": "code", "date": "2026-11-27"}
 {"declaration": "Clipboard.os_clipboard_get_text", "key": "gmoshkin/dotfiles", "locator": "jai/clipboard.jai:48", "tier": "code", "date": "2026-10-26"}
@@ -786,6 +788,7 @@
 {"declaration": "Compiler.Build_Options", "key": "corruptmemory/jai-wayland", "locator": "first.jai:14", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Compiler.Build_Options", "key": "gabrielmfern/forbear", "locator": "build.jai:321", "tier": "code", "date": "2026-12-01"}
 {"declaration": "Compiler.Build_Options", "key": "rluba/uniform", "locator": "first.jai:5", "tier": "code", "date": "2026-12-03"}
+{"declaration": "Compiler.Build_Options", "key": "stvff/miv", "locator": "first.jai:22", "tier": "code", "date": "2026-10-25"}
 {"declaration": "Compiler.Build_Options_During_Compile", "key": "corruptmemory/jai-wayland", "locator": "first.jai:39", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Compiler.Build_Options_During_Compile", "key": "gabrielmfern/forbear", "locator": "build.jai:324", "tier": "code", "date": "2026-12-01"}
 {"declaration": "Compiler.Build_Options_During_Compile", "key": "rluba/uniform", "locator": "first.jai:26", "tier": "code", "date": "2026-12-03"}
@@ -1004,6 +1007,7 @@
 {"declaration": "Compiler.Message_Import", "key": "n00bmind/json.jai", "locator": "modules/unotest.jai:340", "tier": "code", "date": "2025-03-23"}
 {"declaration": "Compiler.Message_Import", "key": "n00bmind/unotest", "locator": "unotest.jai:383", "tier": "code", "date": "2025-03-15"}
 {"declaration": "Compiler.Message_Phase", "key": "gabrielmfern/forbear", "locator": "build.jai:468", "tier": "code", "date": "2026-12-01"}
+{"declaration": "Compiler.Message_Phase", "key": "onelivesleft/magispell", "locator": "build.jai:64", "tier": "code", "date": "2025-11-07"}
 {"declaration": "Compiler.Message_Phase", "key": "orangelightning219/jai-format", "locator": "tests/tests.jai:87", "tier": "code", "date": "2026-11-26"}
 {"declaration": "Compiler.Message_Phase", "key": "rubenbala/uppies", "locator": "build.jai:125", "tier": "code", "date": "2026-10-20"}
 {"declaration": "Compiler.Message_Typechecked", "key": "evocn/graphics", "locator": "modules/ctags/module.jai:46", "tier": "code", "date": "2026-11-24"}

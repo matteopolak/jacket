@@ -96,7 +96,6 @@
 "Basic::apollo-comparisons/word-boundary-expected": 1.74,
 "Basic::array-aliasing": 1.652,
 "Basic::array-context/basic-array-find": 1.543,
-"Basic::array-context/basic-explicit-comparator": 1.774,
 "Basic::array-context/basic-primitive-enum": 1.519,
 "Basic::array-context/configuration": 1.879,
 "Basic::array-context/debugger-default": 1.81,
