@@ -875,7 +875,7 @@ fn completion_on_an_alias_carries_the_docs_of_its_target() {
 fn a_module_alias_in_a_skipped_branch_keeps_its_summary_after_an_edit() {
     let text = "A :: #import \"Android/Toolchain\";\nmain :: () {\n    #if #exists(no_such_name) {\n        A.__no_gradle_build_be_verbose = true;\n    }\n}\n";
     let mut s = open_with(text);
-    let summary = "Builds Android apps";
+    let summary = "Builds and signs Android apps";
     let before = plain_hover(&s, after(text, "A.__", 0, 4));
 
     assert!(before.contains(summary), "{before}");
