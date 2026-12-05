@@ -10,10 +10,8 @@ Thread_Proc :: #type (*Thread) -> s64;
 // Whether threads are POSIX threads on this system.
 // Sources: [@dlandahl/theos-2, tools/ring_buffer_perf_test.jai:2]
 POSIX_THREADS :: OS == .LINUX || OS == .MACOS || OS == .IOS || OS == .ANDROID;
-#scope_module
 // Whether a thread names itself from inside, as it must on macOS and iOS.
 SET_NAME_INSIDE_THREAD :: OS == .MACOS || OS == .IOS;
-#scope_export
 
 #if OS == .WINDOWS {
     // The system lock inside a [Mutex].

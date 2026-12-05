@@ -1,5 +1,5 @@
 #scope_module
-prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s32, starting_storage: *Temporary_Storage, name: string, handler_address: *Init_Handler) -> bool {
+prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s32, starting_storage: *Temporary_Storage, name: string) -> bool {
     if temporary_storage_size < 0 || !proc return false;
 
     state := cast(*Thread_State) context.allocator.proc(.ALLOCATE, size_of(Thread_State), 0, null, context.allocator.data);
@@ -8,7 +8,6 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
     state.* = .{};
     state.allocator = context.allocator;
     state.thread = thread;
-    state.handler_address = handler_address;
     thread.proc = proc;
     thread.starting_context = context;
     thread.starting_context.context_info = type_info(#Context);
@@ -169,10 +168,8 @@ thread_is_done :: (thread: *Thread, milliseconds: s32 = 0) -> bool {
     }
 } @CompletesBorrower(0)
 
-#scope_module
 // What `thread_deinit` says when the thread is still running or was never started.
 DEINIT_UNFINISHED :: "thread_deinit needs a thread that has finished: wait for it first with thread_is_done(*thread, -1), which blocks until it ends";
-#scope_export
 
 // Cleans up after a thread that has finished. Wait for it first with `thread_is_done(*thread, -1)`; after this the `Thread`
 // can be reused or dropped.
@@ -225,8 +222,6 @@ thread_deinit :: (thread: *Thread) {
 } @EndsBorrower(0)
 
 #scope_module
-Init_Handler :: #type (thread: *Thread);
-
 read_done :: (thread: *Thread) -> bool {
     #if OS == .WINDOWS return Windows_Api.WaitForSingleObject(thread.windows_thread, 0) == 0;
     else {
@@ -241,7 +236,6 @@ Thread_State :: struct {
     thread: *Thread;
     allocator: Allocator;
     initial_mark: Temporary_Storage_State;
-    handler_address: *Init_Handler;
     started: bool;
     native_created: bool;
     joined: bool;
@@ -338,8 +332,6 @@ release_thread_state :: (state: *Thread_State) {
                 if state.name && Posix_Api.pthread_setname_np(state.name) != 0
                     context.logger("thread name could not be set\n", context.logger_data, Log_Info.{ common_flags = .WARNING });
             }
-
-            if state.handler_address && state.handler_address.* state.handler_address.*(thread);
 
             result := thread.proc(thread);
             completed := compare_and_swap(*thread.is_done, false, true);

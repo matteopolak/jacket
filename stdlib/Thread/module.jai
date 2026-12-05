@@ -41,11 +41,6 @@
 
 #load "../internal/thread/module.jai";
 
-#scope_module
-// Set this to a procedure that runs on every new thread, with the thread as its argument, before the thread's own procedure.
-thread_init_handler: #type (thread: *Thread);
-#scope_export
-
 // Prepares `thread` to run `proc`. Start it with `thread_start`. Returns `false` when `proc` is null or an allocation fails.
 //
 // ```jai
@@ -64,5 +59,5 @@ thread_init_handler: #type (thread: *Thread);
 // - name: for debuggers and tools that list threads.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:530], [@arjenwitteveen/jai-midi, platforms/linux.jai:117], [@kujukuju/jaiparallel, module.jai:20]
 thread_init :: (thread: *Thread, proc: Thread_Proc, name := "") -> bool {
-    return prepare_thread(thread, proc, 16384, null, name, *thread_init_handler);
+    return prepare_thread(thread, proc, 16384, null, name);
 } @RegistersBorrower(0,1,0)

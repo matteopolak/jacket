@@ -43,7 +43,7 @@ init :: (group: *Thread_Group, num_threads: s32, group_proc: Thread_Group_Proc, 
         }
 
         worker.thread.worker_info = worker;
-        created := prepare_thread(*worker.thread, group_worker, temporary_storage_size, null, "", *thread_init_handler);
+        created := prepare_thread(*worker.thread, group_worker, temporary_storage_size, null, "");
 
         #if OS == .WINDOWS {
             if !windows_thread_check(created, "worker thread creation failed") exit(1);
