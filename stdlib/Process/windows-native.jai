@@ -2,7 +2,7 @@
 // handles in the `Process` records directly.
 #scope_module
 
-native_launch :: (child: *Process, arguments: [] string, working_directory := "", capture := false, kill_on_parent_exit := true) -> bool {
+native_launch :: (child: *Process, arguments: [] string, working_directory := "", capture := false, kill_on_parent_exit := true, quote_arguments := true) -> bool {
     if child.info.hProcess || valid_handle(child.job_handle) || valid_handle(child.input.handle) || valid_handle(child.output.handle) || valid_handle(child.error.handle) return false;
     if arguments.count == 0 || arguments[0].count == 0 return false;
 
@@ -12,7 +12,8 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
 
     for argument, i: arguments {
         if i > 0 append(*command_builder, cast(u8) 32);
-        append_quoted(*command_builder, argument);
+        if quote_arguments append_quoted(*command_builder, argument);
+        else append(*command_builder, argument);
     }
 
     if command_builder.failed return false;

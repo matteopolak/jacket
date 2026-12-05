@@ -1,3 +1,21 @@
+// Whether `create_process` and `run_command` put quotes around the arguments they are given.
+//
+// `QUOTE_IF_NEEDED` (the default) quotes an argument that has spaces, tabs, quotes or is empty, so each argument arrives as one
+// piece. `NEVER_QUOTE` passes the text as it is, for a caller who has built the command line. Only Windows builds a command line
+// and so only Windows reads this; on Unix targets the arguments are handed to the program one by one and nothing is quoted.
+//
+// ```jai,only(linux, macos)
+// result, out, err, timed_out := run_command("/bin/echo", "a b", capture_and_return_output = true, arg_quoting = .NEVER_QUOTE, timeout_ms = 5000);
+// assert(!timed_out && result.type == .EXITED && out == "a b\n");
+// free(out);
+// free(err);
+// ```
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 1:48:33], [@jblow-stream-2022-11-01-delivering-value-people, 0:51:30], [@n00bmind/dumpty, src/app.jai:1745]
+Process_Argument_Quoting :: enum {
+    QUOTE_IF_NEEDED :: 0;
+    NEVER_QUOTE :: 1;
+}
+
 // How far a process has got, as `Process_Result.type`.
 //
 // - `UNSTARTED`: no process was created for this record (or it was released with `deinit`).

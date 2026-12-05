@@ -10,6 +10,7 @@
 //   shares this program's own. Its input is always a pipe.
 // - With `kill_process_if_parent_exits` (the default) the child is killed if this program ends without calling `deinit`; turn it
 //   off for a child that should live on.
+// - `arg_quoting` matters only on Windows, see `Process_Argument_Quoting`.
 //
 // A child that fills an output pipe nobody reads blocks until someone does, so read with `read_from_process` while it runs.
 //
@@ -27,7 +28,7 @@
 // assert(finished && result.type == .EXITED && result.exit_code == 0);
 // ```
 // Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:11:26], [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:44:23], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:57:49]
-create_process :: (process: *Process, args: ..string, working_directory := "", capture_and_return_output := false, kill_process_if_parent_exits := true) -> success: bool {
+create_process :: (process: *Process, args: ..string, working_directory := "", capture_and_return_output := false, arg_quoting := Process_Argument_Quoting.QUOTE_IF_NEEDED, kill_process_if_parent_exits := true) -> success: bool {
     if args.count == 0 || args[0].count == 0 || process.pid != 0 return false;
 
     handles: Launch_Handles;
