@@ -1,5 +1,5 @@
 // test: only(.LINUX,.MACOS)
-// Reviewed system.md: CPU selection precedes OS; Unix fallback is raw tv_nsec.
+// Reviewed system.md: CPU selection precedes OS; Unix fallback is raw monotonic nanoseconds.
 #import "Extensions/Testing";
 
 cpu_counter_lies_between_two_reads_of_the_clock :: () {
@@ -36,12 +36,13 @@ cpu_counter_lies_between_two_reads_of_the_clock :: () {
                 actual := S.read_cpu_counter();
 
                 status = P.clock_gettime(.MONOTONIC_RAW, *after);
-                expect(status == 0 && actual < 1000000000);
+                expect(status == 0);
 
-                if before.tv_sec == after.tv_sec {
-                    expect(cast(u64) before.tv_nsec <= actual && actual <= cast(u64) after.tv_nsec);
-                    bracketed += 1;
-                }
+                low := cast(u64) before.tv_sec * 1000000000 + cast(u64) before.tv_nsec;
+                high := cast(u64) after.tv_sec * 1000000000 + cast(u64) after.tv_nsec;
+
+                expect(low <= actual && actual <= high);
+                bracketed += 1;
             }
 
             expect(bracketed > 0);

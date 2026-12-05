@@ -20,7 +20,7 @@ Processors :: #import "internal/system-info/processors";
         return M64.rdtsc();
     }
 } else {
-    // Reads the nanosecond field of the raw monotonic clock. Fails an assert when the clock cannot be read.
+    // Reads the raw monotonic clock as nanoseconds. Fails an assert when the clock cannot be read.
     // Sources: [@yanchith/editor, modules/Profiler/runtime.jai:51], [@yanchith/jai-profiler, Profiler/runtime.jai:51]
     read_cpu_counter :: inline () -> u64 {
         sampled: Posix_Api.timespec;
@@ -32,7 +32,7 @@ Processors :: #import "internal/system-info/processors";
             return 0;
         }
 
-        return cast(u64) sampled.tv_nsec;
+        return cast(u64) sampled.tv_sec * 1000000000 + cast(u64) sampled.tv_nsec;
     }
 }
 
