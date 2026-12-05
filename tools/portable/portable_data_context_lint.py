@@ -103,6 +103,25 @@ def require_coverage(owned, covered):
         )
 
 
+def why_incomplete(exit_code, report):
+    """What kept a lint run from passing: its exit status, or what its manifest says is missing."""
+    if exit_code != 0:
+        return f"  jailint exited {exit_code}"
+    if report is None:
+        return "  jailint wrote no manifest"
+    reasons = []
+    if report["incomplete"]:
+        reasons.append("the manifest is marked incomplete")
+    if report["unvisited_files"]:
+        reasons.append("files not visited: " + ", ".join(map(str, report["unvisited_files"])))
+    if not report["contexts"]:
+        reasons.append("no context program was checked")
+    for context in report["contexts"]:
+        if not context["complete"]:
+            reasons.append("an incomplete context: " + json.dumps(context))
+    return "  " + ("; ".join(reasons) or "it printed output")
+
+
 def lint_owned(linter, stdlib, output, roots):
     if stdlib.resolve(strict=True) != (ROOT / "stdlib").resolve():
         raise ValueError("lint the library owning this runner; selected stdlib differs")
@@ -186,6 +205,7 @@ def lint_owned(linter, stdlib, output, roots):
             print(label, name, "PASS" if passed else "FAIL", flush=True)
             if not passed:
                 print(result.stdout + result.stderr, end="", flush=True)
+                print(why_incomplete(result.returncode, report), flush=True)
             (output / "commands.json").write_text(json.dumps(commands, indent=2) + "\n")
         argv = [*prefix, "--context", str(negative), str(negative)]
         result = subprocess.run(

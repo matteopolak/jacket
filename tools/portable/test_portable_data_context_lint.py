@@ -7,6 +7,14 @@ import portable_data_context_lint as lint
 
 
 class PortableDataContexts(unittest.TestCase):
+    def test_a_failed_run_says_what_kept_it_from_passing(self):
+        self.assertIn("exited 2", lint.why_incomplete(2, None))
+        self.assertIn("no manifest", lint.why_incomplete(0, None))
+        report = {"incomplete": True, "unvisited_files": ["a.jai"], "contexts": []}
+        said = lint.why_incomplete(0, report)
+        for part in ("incomplete", "a.jai", "no context"):
+            self.assertIn(part, said)
+
     def test_public_context_never_imports_internal_modules(self):
         source = lint.public_context_source()
         self.assertNotIn("internal/", source)
