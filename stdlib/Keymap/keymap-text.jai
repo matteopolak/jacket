@@ -4,20 +4,20 @@
 // `add_proc`, or `:` followed by a command string passed to `command_string_proc`. A `N-` prefix flips whether the binding respects the keymap's `ignore_modifier_keys`. `#` starts a comment, and
 // `[name]` selects the keymap the following lines go to.
 // Returns false when
-// the file cannot be read or has an invalid line.
+// the file cannot be read or has an invalid line. With `optional`, a missing file is not an error.
 //
 // ```jai,no_run
 // map: Keymap;
 // add_proc(*map, "jump", () {
 //     /* ... */
 // });
-// load_from_file(*map, "keys", "keys.txt");
+// load_from_file(*map, "keys", "keys.txt", optional = true);
 // array_free(map.procs);
 // ```
 // Sources: [@dbechrd/jai-simpler, module.jai:161]
-load_from_file :: (set: *Keymap_Set, short_name: string, filename: string) -> bool {
+load_from_file :: (set: *Keymap_Set, short_name: string, filename: string, optional := false) -> bool {
     handler: Text_File_Handler;
-    TH.start_file(*handler, short_name, filename);
+    TH.start_file(*handler, short_name, filename, optional);
     defer TH.deinit(*handler);
     return load_from_handler(set, null, *handler);
 }
@@ -26,7 +26,7 @@ load_from_file :: (set: *Keymap_Set, short_name: string, filename: string) -> bo
 // Sources: [@dbechrd/jai-simpler, module.jai:161]
 load_from_file :: (keymap: *Keymap, short_name: string, full_path: string) -> bool {
     handler: Text_File_Handler;
-    TH.start_file(*handler, short_name, full_path);
+    TH.start_file(*handler, short_name, full_path, false);
     defer TH.deinit(*handler);
     return load_from_handler(null, keymap, *handler);
 }

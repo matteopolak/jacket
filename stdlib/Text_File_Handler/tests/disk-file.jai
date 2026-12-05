@@ -1,4 +1,4 @@
-// Files read from disk: CRLF endings, a version header, and a missing required file reported through the logger.
+// Files read from disk: CRLF endings, a version header, a missing optional file, and a missing required file reported through the logger.
 #import "Basic";
 H :: #import "Text_File_Handler";
 F :: #import "File";
@@ -34,6 +34,14 @@ main :: () {
     assert(count == 3);
     H.deinit(*handler);
     assert(handler.file_data.count == 0);
+
+    // An optional missing file is quiet and gives no lines.
+    H.start_file(*handler, "optional", "text-handler-missing.txt", optional = true);
+    _, found := H.consume_next_line(*handler);
+
+    print("optional failed=% found=% reports=%\n", handler.failed, found, reports);
+    assert(!handler.failed && !found && reports == 0);
+    H.deinit(*handler);
 
     // A required missing file fails and is reported once.
     previous := context.logger;
