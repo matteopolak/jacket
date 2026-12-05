@@ -391,6 +391,46 @@ impl Compiler {
         )
     }
 
+    /// Whether the values of the array literal `elems` can be elements of `param`, when `param` is an
+    /// array or slice. A value with no type of its own, or one that cannot be checked yet, fits.
+    fn array_lit_elements_fit(
+        &mut self,
+        arg: &CallArg,
+        elems: &[ast::Expr],
+        param: TypeId,
+        macro_call: bool,
+    ) -> bool {
+        let TypeKind::Array {
+            elem, ..
+        } = *self.ty.types.kind(self.ty.types.repr(param))
+        else {
+            return true;
+        };
+
+        // Any expression is a `Code` element, and its value need not check on its own.
+        if elem == TypeId::CODE {
+            return true;
+        }
+
+        elems.iter().all(|value| {
+            if is_deferred(value) {
+                return true;
+            }
+
+            let Ok(op) = self.check_expr_no_emit(arg.scope, value) else {
+                return true;
+            };
+            let probe = CallArg {
+                op: Some(op),
+                expr: Some(value.clone()),
+                span: value.span,
+                ..arg.clone()
+            };
+
+            self.arg_cost(&probe, elem, macro_call).is_ok()
+        })
+    }
+
     /// The cost of an argument that is not checked yet (a lambda, `.{...}`, `ifx`, a `Code`
     /// argument): whether it fits at all, and how closely.
     fn deferred_arg_cost(&mut self, arg: &CallArg, param: TypeId, macro_call: bool) -> Result<u32> {
@@ -488,6 +528,10 @@ impl Compiler {
                     false
                 }
             }
+            Some(E::ArrayLit {
+                ty: None,
+                elems,
+            }) => !scalar && self.array_lit_elements_fit(arg, elems, param, macro_call),
             Some(E::ArrayLit {
                 ..
             }) => !scalar,

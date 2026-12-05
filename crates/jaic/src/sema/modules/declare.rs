@@ -7,6 +7,43 @@ use crate::sema::{Arc, Compiler, EntityId, Result, ScopeId, Sym, ast, err, lower
 use crate::sema::{MODULE_ASM_NOTE, SECTION_NOTE};
 
 impl Compiler {
+    /// An error for an `#add_context` that declares a member an earlier one already declared,
+    /// at the later declaration with a note at the first.
+    fn reject_repeated_context_member(&self, decl: &ast::Decl) -> Result<()> {
+        if decl.kind == ast::DeclKind::Const {
+            return Ok(());
+        }
+
+        for name in &decl.names {
+            if name.name.as_str() == "_" {
+                continue;
+            }
+
+            let first = self.ns.add_contexts.iter().find_map(|(earlier, _)| {
+                (earlier.kind != ast::DeclKind::Const)
+                    .then(|| earlier.names.iter().find(|n| n.name == name.name))
+                    .flatten()
+            });
+
+            if let Some(first) = first {
+                return Err(Box::new(
+                    crate::sema::Diagnostic::new(
+                        Code::StructMemberDeclared,
+                        name.span,
+                        format!("member `{}` is declared more than once", name.name),
+                    )
+                    .with_label("declared again here")
+                    .with_note(
+                        first.span,
+                        format!("`{}` is first declared here", name.name),
+                    ),
+                ));
+            }
+        }
+
+        Ok(())
+    }
+
     /// Declare top-level statements. Returns the visibility state at the end.
     pub fn declare_stmts(
         &mut self,
@@ -578,6 +615,7 @@ impl Compiler {
                     .push((cond.clone(), message.clone(), args.clone(), file_scope));
             }
             ast::StmtKind::AddContext(decl) => {
+                self.reject_repeated_context_member(decl)?;
                 self.ns.add_contexts.push((decl.clone(), file_scope));
 
                 // Context already made (a `#run` needed it): extend it while its layout

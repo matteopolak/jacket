@@ -3,7 +3,8 @@
 //! both colour code from these pieces, each with its own palette.
 //!
 //! It reads one token at a time with no state between them, so it suits a line or a short
-//! example: a block comment that began on an earlier line is not known to a later one.
+//! example. A line that follows others in a file asks [`open_comment_depth`] how many block
+//! comments are open at its start and reads its pieces with [`pieces_in_comment`].
 use crate::lexicon::{Lexeme, classify};
 
 /// What a piece of source is to a reader.
@@ -162,6 +163,62 @@ pub fn pieces(code: &str) -> Vec<(usize, usize, Kind)> {
 
         out.push((at, end, kind));
         at = end;
+    }
+
+    out
+}
+
+/// How many block comments are still open at byte `at` of `text`, where a line starts.
+///
+/// ```
+/// use jaic_syntax::highlight::open_comment_depth;
+///
+/// assert_eq!(open_comment_depth("a /* b\nc", 7), 1);
+/// assert_eq!(open_comment_depth("a /* b */\nc", 10), 0);
+/// ```
+pub fn open_comment_depth(text: &str, at: usize) -> usize {
+    let before = &text[..at];
+
+    if !before.contains("/*") {
+        return 0;
+    }
+
+    match pieces(before).last() {
+        Some(&(from, to, Kind::Comment)) if before[from..to].starts_with("/*") => {
+            let piece = &before[from..to];
+
+            (piece.matches("/*").count()).saturating_sub(piece.matches("*/").count())
+        }
+        _ => 0,
+    }
+}
+
+/// `pieces` of a line that starts inside `depth` open block comments.
+///
+/// ```
+/// use jaic_syntax::highlight::{Kind, pieces_in_comment};
+///
+/// let kinds: Vec<Kind> = pieces_in_comment("while */ x", 1)
+///     .into_iter()
+///     .map(|p| p.2)
+///     .collect();
+///
+/// assert_eq!(kinds[0], Kind::Comment);
+/// assert_eq!(*kinds.last().unwrap(), Kind::Word);
+/// ```
+pub fn pieces_in_comment(code: &str, depth: usize) -> Vec<(usize, usize, Kind)> {
+    if depth == 0 {
+        return pieces(code);
+    }
+
+    let lead = "/*".repeat(depth);
+    let joined = format!("{lead}{code}");
+    let mut out = Vec::new();
+
+    for (a, b, kind) in pieces(&joined) {
+        if b > lead.len() {
+            out.push((a.max(lead.len()) - lead.len(), b - lead.len(), kind));
+        }
     }
 
     out

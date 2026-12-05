@@ -910,3 +910,21 @@ fn backtick_declarations_and_imported_modules_do_not_warn() {
 
     assert!(found.is_empty(), "{found:?}");
 }
+
+#[test]
+fn a_repeated_add_context_member_is_reported_at_the_later_declaration() {
+    let first = "#add_context shared: int;";
+    let second = "#add_context shared: float;";
+    let main = "#import \"First\"; #import \"Second\"; main :: () {}";
+    let (result, compiler) = compile(main, &[("First", first), ("Second", second)]);
+    let error = result.expect_err("two modules declare the member `shared`");
+    let text = error.render(&compiler.src.sources);
+
+    assert_eq!(error.code, Code::StructMemberDeclared, "{text}");
+    assert!(
+        text.contains("member `shared` is declared more than once"),
+        "{text}"
+    );
+    assert!(!text.contains("in call to"), "{text}");
+    assert!(text.contains("`shared` is first declared here"), "{text}");
+}

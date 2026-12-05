@@ -526,13 +526,18 @@ impl Paint {
     /// `code` (a line of Jai source) with its tokens coloured. The colours are plain ANSI
     /// foregrounds that leave the severity and label colours, drawn on other lines, readable.
     fn code(self, code: &str) -> String {
+        self.code_in(code, 0)
+    }
+
+    /// `code`, a line that starts inside `depth` open block comments.
+    fn code_in(self, code: &str, depth: usize) -> String {
         if !self.0 {
             return code.to_string();
         }
 
         let mut out = String::with_capacity(code.len() * 2);
 
-        for (a, b, kind) in highlight::pieces(code) {
+        for (a, b, kind) in highlight::pieces_in_comment(code, depth) {
             let color = match kind {
                 Kind::Keyword | Kind::Directive => "35",
                 Kind::Type => "36",
@@ -968,7 +973,11 @@ impl Renderer {
                 None => String::new(),
             };
             let number = self.paint.on(GUTTER, &format!("{n:>width$}"));
-            let line = format!("{number} {bar} {connector}{}", self.paint.code(&shown_text));
+            let line = format!(
+                "{number} {bar} {connector}{}",
+                self.paint
+                    .code_in(&shown_text, highlight::open_comment_depth(text, start))
+            );
 
             self.line(line.trim_end());
             // Primary label first, then the others left to right.

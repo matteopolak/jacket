@@ -227,10 +227,26 @@ impl Compiler {
                         "a struct default can index only an inline fixed array",
                     );
                 };
-                let crate::sema::Value::Int(index_value) =
-                    self.const_value_of_type(scope, index, TypeId::S64)?
-                else {
-                    unreachable!("an s64 constant is an integer");
+                // An enum value indexes by its number, as it does in a procedure.
+                let (index_const, index_ty) = self.eval_const_typed(scope, index)?;
+                let index_value = match index_const {
+                    crate::sema::Value::Int(number)
+                        if matches!(
+                            self.ty.types.kind(index_ty),
+                            crate::types::TypeKind::Enum(_)
+                        ) =>
+                    {
+                        number
+                    }
+                    _ => {
+                        let crate::sema::Value::Int(number) =
+                            self.const_value_of_type(scope, index, TypeId::S64)?
+                        else {
+                            unreachable!("an s64 constant is an integer");
+                        };
+
+                        number
+                    }
                 };
 
                 if index_value < 0 || index_value >= i128::from(count) {

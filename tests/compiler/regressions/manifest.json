@@ -596,6 +596,11 @@
     "diagnostic_contains": "the iterator declares no `it` for `x` to name"
   },
   {
+    "name": "negative/foreign-unnamed-parameter",
+    "mode": "check-fail",
+    "diagnostic_contains": "a procedure declaration names its parameters"
+  },
+  {
     "name": "negative/for-index-without-it-index",
     "mode": "check-fail",
     "diagnostic_contains": "the iterator declares no `it_index` for `k` to name"

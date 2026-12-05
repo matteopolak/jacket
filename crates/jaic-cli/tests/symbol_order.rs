@@ -88,3 +88,47 @@ fn procedure_messages_dumps_and_reports_read_the_same_under_every_seed() {
         "{stdout}"
     );
 }
+
+/// The names of the `twice` instances in the LLVM IR of `instance-names.jai`, built with
+/// `JAIC_PROC_SCRAMBLE=seed`.
+fn instance_symbols(seed: &str) -> Vec<String> {
+    let dir =
+        std::env::temp_dir().join(format!("jaic-instance-names-{}-{seed}", std::process::id()));
+    let ir = dir.join("out.ll");
+
+    std::fs::create_dir_all(&dir).unwrap();
+    let output = std::process::Command::new(jaic())
+        .arg(fixture("instance-names.jai"))
+        .args(["-serial_parse", "-backend", "llvm", "-output_path"])
+        .arg(&dir)
+        .arg("-emit_ir")
+        .arg(&ir)
+        .env("JAIC_PROC_SCRAMBLE", seed)
+        .output()
+        .unwrap();
+
+    assert!(output.status.success(), "{output:?}");
+    let text = std::fs::read_to_string(&ir).unwrap();
+    let mut names: Vec<String> = text
+        .split('"')
+        .filter(|name| name.starts_with("twice#"))
+        .map(str::to_string)
+        .collect();
+
+    names.sort();
+    names.dedup();
+    std::fs::remove_dir_all(&dir).unwrap();
+    names
+}
+
+#[test]
+fn polymorph_instances_are_numbered_within_their_procedure_under_every_seed() {
+    let base = instance_symbols("0");
+
+    assert_eq!(base.len(), 2, "{base:?}");
+    assert!(
+        base[0].starts_with("twice#0.") && base[1].starts_with("twice#1."),
+        "{base:?}"
+    );
+    assert_eq!(instance_symbols("7"), base);
+}

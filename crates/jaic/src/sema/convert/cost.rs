@@ -77,11 +77,11 @@ impl Compiler {
             }
 
             // Between float overloads a literal prefers float32 (`log(2)` is `log(float32)`).
-            let float_cost = |c: &Self| {
+            let float_cost = |c: &Self, base: u32| {
                 if c.ty.types.repr(to) == TypeId::F64 {
-                    LITERAL + 1
+                    base + 1
                 } else {
-                    LITERAL
+                    base
                 }
             };
 
@@ -90,15 +90,20 @@ impl Compiler {
                     return Some(LITERAL);
                 }
 
+                // An integer literal is closer to an integer parameter than to a float one.
                 if self.ty.types.is_float(to) {
-                    return Some(float_cost(self));
+                    return Some(float_cost(self, WIDEN));
                 }
 
                 return None;
             }
 
             if self.ty.types.is_float(from) {
-                return self.ty.types.is_float(to).then(|| float_cost(self));
+                return self
+                    .ty
+                    .types
+                    .is_float(to)
+                    .then(|| float_cost(self, LITERAL));
             }
         }
 
