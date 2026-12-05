@@ -118,9 +118,7 @@ rules! {
     bool_to_int_with_if,
     pub(crate) broken_doc_link,
     cognitive_complexity,
-    constant_cast_range,
     constant_condition,
-    constant_fold,
     defer_frees_returned,
     defer_in_loop,
     detached_doc_comment,
@@ -137,21 +135,17 @@ rules! {
     exit_in_module,
     format_push_string,
     float_equality,
-    float_literal_digits,
     freestanding,
     identical_branches,
     identical_case_bodies,
     identical_operands,
-    ifx_untyped_unsigned,
     identity_op,
     if_not_else,
     incomplete_enum_switch,
     impossible_comparison,
     index_only_loop,
     infinite_loop,
-    int_float_comparison,
     int_plus_one,
-    jaic_numeric_type,
     large_stack_array,
     integer_division_in_float,
     leaked_allocation,
@@ -175,14 +169,11 @@ rules! {
     needless_continue,
     neg_multiply,
     no_effect,
-    operator_from_type_module,
     pub(crate) platform_leak,
     pointer_into_resizable,
     pointer_lifetime,
-    pointer_overload_ambiguity,
     print_in_module,
     push_in_static_if,
-    range_it_index,
     range_past_count,
     redundant_alias,
     redundant_deref,
@@ -221,7 +212,6 @@ rules! {
     useless_resizable,
     use_after_free,
     using_pollution,
-    variadic_type_recursion,
     wrapping_constant,
     zero_ptr,
 }
@@ -416,27 +406,6 @@ pub(crate) fn walk_code<'a>(cx: &Cx<'a>, visit: &mut dyn FnMut(Node<'a>, &[Node<
     });
 
     for p in cx.checked_procs().filter(|p| !p.is_macro) {
-        jaic::ast::walk::walk(&p.body.stmts, &mut |n, up| {
-            visit(n, up);
-            true
-        });
-    }
-}
-
-/// Visit the file's top-level statements and the bodies of procedures whose type facts are
-/// reliable (see `ProcSite::typed`), for rules that read checked types. Generated files are left
-/// out.
-pub(crate) fn walk_typed<'a>(cx: &Cx<'a>, visit: &mut dyn FnMut(Node<'a>, &[Node<'a>])) {
-    if cx.generated() {
-        return;
-    }
-
-    jaic::ast::walk::walk(cx.stmts, &mut |n, up| {
-        visit(n, up);
-        true
-    });
-
-    for p in cx.checked_procs().filter(|p| p.typed()) {
         jaic::ast::walk::walk(&p.body.stmts, &mut |n, up| {
             visit(n, up);
             true

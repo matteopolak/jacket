@@ -242,7 +242,7 @@ Each rule has a category that sets its default level:
 
 - `correctness` denies.
 - `suspicious`, `complexity`, `style` and `perf` warn.
-- `pedantic`, `restriction` and `compatibility` are off.
+- `pedantic` and `restriction` are off.
 
 A category name works wherever a rule name does (`-W pedantic`, `[lint.rules] pedantic = "warn"`). A rule's own entry beats its category, and later flags beat earlier ones.
 
@@ -297,20 +297,8 @@ A bare `[name]` is also accepted when a module the documented file imports expor
 ### cognitive_complexity
 Off by default. Scores how hard a procedure is to follow.
 
-### constant_cast_range
-`cast,trunc` and `cast,no_check` of a negative constant to an unsigned type keep the low bits in jaic. Other Jai compilers range-check a constant operand there, so they reject it. They also reject `cast(s64) (-9223372036854775808)`, which jaic accepts. Off by default (`compatibility`).
-
 ### constant_condition
 Reports the condition behind a branch that never runs, such as `if count < 5` inside `if count > 10`, or an `else` after a test that always holds. It reads the compiler's reachability facts (`jaic::sema::reachability` and `jaic::ide::values`, the code the editor fades).
-
-### constant_fold
-Constant expressions that other Jai compilers fold differently or reject:
-
-- `cast(float64) cast(float32) <constant>`: they drop the `float32` rounding.
-- A narrow signed constant (`s8`, `s16`, `s32`) compared with a negative number: they evaluate it as false.
-- The negation of a shift or rotation of a signed constant: they reject it.
-
-Off by default (`compatibility`).
 
 ### defer_frees_returned
 The `defer` must be a single call that frees its first argument, a local.
@@ -353,9 +341,6 @@ The fields not named in the literal keep their defaults, as in the declaration. 
 
 ### float_equality
 Off by default: exact comparison is often deliberate.
-
-### float_literal_digits
-A float literal that `float32` cannot hold to the digits written, used as a `float32`: `f: float32 = 724.301127;` or `x := 123456789.0;`. Other Jai compilers reject the first as having more digits than `float32` holds and make the second a `float64`. Off by default (`compatibility`).
 
 ### float_loop_counter
 Adding `0.1` ten times does not give `1.0`. Whether the loop runs ten or eleven times depends on rounding error, which grows with the iteration count.
@@ -406,9 +391,6 @@ Float `==`, `!=` and `-` are left alone (NaN tests), as are operator procedures.
 ### if_not_else
 Off by default, since putting the exceptional or shorter branch first is often right.
 
-### ifx_untyped_unsigned
-`ifx c 1 else 0` with two integer literals takes the type of an unsigned target in jaic. Other Jai compilers type the literals as `s64` and reject the conversion. Cast an arm to the target type. Off by default (`compatibility`).
-
 ### impossible_comparison
 Only integer expressions compared with integer literals, within one run of `&&` or `||`.
 
@@ -421,17 +403,11 @@ Becomes `for xs` (or `for *xs` when elements are written). Other uses of `i` bec
 ### infinite_loop
 The condition reads only locals, parameters and literals. Bodies with `break`, `return`, `#insert`, `#asm`, `using`, macro calls or taken addresses are skipped.
 
-### int_float_comparison
-A comparison of an integer-typed value with a float-typed value: jaic converts the integer to float, other Jai compilers reject it. Literals and named constants are not looked at. Off by default (`compatibility`).
-
 ### int_plus_one
 Integers only, and only the literal `1`. The editor offers the strict comparison. `--fix` leaves it, since where `y + 1` wraps (the top of the type) the two forms differ.
 
 ### integer_division_in_float
 Operands are typed before the cast, so the integers divide first.
-
-### jaic_numeric_type
-`s128`, `u128`, `float128` ([128-bit numbers](../language/types.md)) and `float16` ([half-precision floats](../language/types.md)) are built into jaic. Other Jai compilers have none of them. The rule is off by default (`compatibility`). Turn it on for code that must build with other compilers.
 
 ### large_stack_array
 Locals live on the stack. It is small (a thread's is often 1 MiB or less) and shared with deep recursion, so a local of a megabyte can overflow it with no message beyond a crash.
@@ -504,9 +480,6 @@ Signed integers and floats only, and only the literals `-1` and `-1.0`.
 
 ### no_effect
 An expression statement containing no call. The editor offers the likely intent: `==` becomes `=`, `x + 1;` becomes `x += 1;`, a procedure name gets `()`, and any other statement is removed.
-
-### operator_from_type_module
-An operator that calls an overload visible only through its operand's type. jaic also looks beside each operand's type, so `u + v` on `Math.Vector2` works behind `Math :: #import "Math";`, and a generic procedure can apply the operators of a type its module does not import. Other Jai compilers look only at what is visible where the expression is written. Import the module without a name or `using` it, or call `Math.operator +(u, v)`. Reported once at the operator in a generic body. Off by default (`compatibility`).
 
 ### platform_leak
 Code meant to build everywhere that imports a module asserting an operating system it is not built for (`#assert OS == .LINUX || OS == .MACOS` in `POSIX`). The problem shows up only when someone builds for that system.
@@ -583,17 +556,11 @@ No `@RegistersBorrower` note is needed for this. The note still names the worker
 
 **Threads.** A worker given data with `thread_init`-style calls keeps it until it completes or is deinitialized. Freeing that data first, or letting it go out of scope, is a finding. Races are out of scope.
 
-### pointer_overload_ambiguity
-Two top-level overloads of one name that differ only in `*$T` against `$T`. jaic prefers the `*$T` overload for a pointer argument. Other Jai compilers call the call ambiguous. Off by default (`compatibility`).
-
 ### print_in_module
 A file belongs to a module when it or a directory above it holds a `module.jai`, with no `tests` or `test` folder in between (those hold programs that use the module).
 
 ### push_in_static_if
 `#if` adds no scope, so `push_allocator(a);` directly in an `#if` or `#else` arm lasts to the end of the enclosing block or procedure, not the arm.
-
-### range_it_index
-A range loop binds `it_index`, counting from 0, and accepts an index name (`for v, i: 0..9`). Other Jai compilers bind no index in a range loop, so there `it_index` is an enclosing loop's index or unknown, and the index name is an error. Off by default (`compatibility`). Turn it on for code that must build the same way with other compilers.
 
 ### range_past_count
 Ranges include their end. Quiet when the body mentions `xs.count` (it may guard the index).
@@ -731,9 +698,6 @@ A resizable array allocates and has to be freed. A handful of elements known up 
 
 ### using_pollution
 A `using x;` statement, `using x: T;` declaration or `using` parameter whose struct has a member with the same name as something already in scope: a parameter, a visible variable, a top-level non-procedure non-type declaration of the file, or a member from an earlier `using` in the procedure. The struct's members are its own and those of the structs it `using`s, through a pointer too. `using,only(...)` and `using,except(...)` lists narrow them. The other filter forms are skipped. A member named `_` or with no name is ignored, as are macros (`#expand`). No fix. Off by default: structs often share common member names like `x` or `name` with variables around them, and the program is fine.
-
-### variadic_type_recursion
-A struct made with a variadic `..Type` parameter (`Tree :: Box(Leaf, Branch);`) whose argument refers back to it through a pointer. jaic sizes it. Other Jai compilers report a circular dependency. Fixed type parameters are not affected. Off by default (`compatibility`).
 
 ### wrapping_constant
 A constant takes the other operand's type, so the first divides `-41` by `h`.

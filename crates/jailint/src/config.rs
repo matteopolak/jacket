@@ -43,12 +43,11 @@ pub enum Category {
     Perf,
     Pedantic,
     Restriction,
-    Compatibility,
 }
 
 impl Category {
-    /// Every category, from `correctness` to `compatibility`.
-    pub const ALL: [Category; 8] = [
+    /// Every category, from `correctness` to `restriction`.
+    pub const ALL: [Category; 7] = [
         Category::Correctness,
         Category::Suspicious,
         Category::Complexity,
@@ -56,7 +55,6 @@ impl Category {
         Category::Perf,
         Category::Pedantic,
         Category::Restriction,
-        Category::Compatibility,
     ];
 
     /// The name settings and command-line flags use for the category.
@@ -69,7 +67,6 @@ impl Category {
             Category::Perf => "perf",
             Category::Pedantic => "pedantic",
             Category::Restriction => "restriction",
-            Category::Compatibility => "compatibility",
         }
     }
 
@@ -83,7 +80,6 @@ impl Category {
             Category::Perf => "code that could be faster",
             Category::Pedantic => "stricter checks with more false positives",
             Category::Restriction => "checks that forbid things a project may choose to avoid",
-            Category::Compatibility => "code that other Jai compilers read differently or reject",
         }
     }
 
@@ -99,7 +95,7 @@ impl Category {
             Category::Suspicious | Category::Complexity | Category::Style | Category::Perf => {
                 Level::Warn
             }
-            Category::Pedantic | Category::Restriction | Category::Compatibility => Level::Allow,
+            Category::Pedantic | Category::Restriction => Level::Allow,
         }
     }
 }
