@@ -1,0 +1,81 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from sources import exclusions, merge
+
+DECLARATIONS = {("Math", "sqrt")}
+
+
+def info(url):
+    return (False, "2026-01-01")
+
+
+class ExclusionTests(unittest.TestCase):
+    def setUp(self):
+        self.excluded = exclusions.Exclusions(
+            {"ctzcs": "used jacket"}, extra={"https://github.com/o/with-toml"}
+        )
+
+    def test_an_owner_on_the_list_excludes_every_repository_of_theirs(self):
+        self.assertIn("https://github.com/CtzCS/JaiLib", self.excluded)
+        self.assertIn("https://github.com/ctzcs/other.git", self.excluded)
+        self.assertNotIn("https://github.com/someone/JaiLib", self.excluded)
+
+    def test_an_excluded_repository_yields_no_citations(self):
+        compiler = [
+            {
+                "url": "https://github.com/ctzcs/JaiLib",
+                "commit": "c",
+                "file": "a.jai",
+                "line": 2,
+                "module": "Math",
+                "name": "sqrt",
+                "kind": "procedure",
+            }
+        ]
+        tokens = [
+            {
+                "module": "Math",
+                "name": "sqrt",
+                "citations": [
+                    {
+                        "repo": "https://github.com/o/with-toml",
+                        "commit": "c",
+                        "path": "b.jai",
+                        "line": 4,
+                    }
+                ],
+            }
+        ]
+        self.assertEqual(
+            merge.merge(DECLARATIONS, compiler, tokens, info, self.excluded), {}
+        )
+        kept = dict(tokens[0]["citations"][0], repo="https://github.com/free/lib")
+        chosen = merge.merge(
+            DECLARATIONS,
+            compiler,
+            [{"module": "Math", "name": "sqrt", "citations": [kept]}],
+            info,
+            self.excluded,
+        )
+        self.assertEqual(
+            [c.url for c in chosen[("Math", "sqrt")]], ["https://github.com/free/lib"]
+        )
+
+    def test_a_repository_with_a_jacket_toml_is_found(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "a--b").mkdir()
+            (root / "a--b/jacket.toml").write_text("")
+            (root / "c--d/src").mkdir(parents=True)
+            self.assertEqual(
+                exclusions.with_jacket_toml(root), ["https://github.com/a/b"]
+            )
+
+    def test_the_list_in_the_repository_loads(self):
+        self.assertIn("max3a3", exclusions.load_owners())
+
+
+if __name__ == "__main__":
+    unittest.main()
