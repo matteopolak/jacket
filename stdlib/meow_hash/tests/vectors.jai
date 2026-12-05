@@ -1,5 +1,6 @@
 #import "Basic";
 M :: #import "meow_hash";
+L :: #import "internal/hash/meow-lanes";
 F :: #import "File";
 S :: #import "String";
 
@@ -37,13 +38,13 @@ main :: () {
     for 0..8191 input[it] = cast,trunc(u8) (it * 73 + 19);
 
     saved_seed := M.MeowDefaultSeed[0];
-    saved_mask := M.MeowMaskLen[13];
-    saved_shift := M.MeowShiftAdjust[0];
+    saved_mask := L.mask_lengths[13];
+    saved_shift := L.shift_adjustments[0];
 
     defer {
         M.MeowDefaultSeed[0] = saved_seed;
-        M.MeowMaskLen[13] = saved_mask;
-        M.MeowShiftAdjust[0] = saved_shift;
+        L.mask_lengths[13] = saved_mask;
+        L.shift_adjustments[0] = saved_shift;
     }
 
     for record: 0..316 {
@@ -54,11 +55,11 @@ main :: () {
 
         assert(length <= 4097 && offset <= 15 && mode <= 4);
         M.MeowDefaultSeed[0] = saved_seed;
-        M.MeowMaskLen[13] = saved_mask;
-        M.MeowShiftAdjust[0] = saved_shift;
+        L.mask_lengths[13] = saved_mask;
+        L.shift_adjustments[0] = saved_shift;
         if mode == 1 M.MeowDefaultSeed[0] ^= 0x5a;
-        if mode == 2 M.MeowMaskLen[13] = 0;
-        if mode == 3 M.MeowShiftAdjust[0] = 1;
+        if mode == 2 L.mask_lengths[13] = 0;
+        if mode == 3 L.shift_adjustments[0] = 1;
 
         seed := M.MeowDefaultSeed;
         if mode == 4 seed = expanded;
@@ -100,7 +101,7 @@ main :: () {
         M.MeowBegin(seed, h0, h1, h2, h3, h4, h5, h6, h7);
         blocks := length >> 8;
 
-        M.MeowAbsorbBlocks(blocks, source, h0, h1, h2, h3, h4, h5, h6, h7);
+        L.absorb_blocks(blocks, source, h0, h1, h2, h3, h4, h5, h6, h7);
         direct_out: [128] u8;
 
         M.MeowEnd(length, source + (blocks << 8), r1, r3, h0, h1, h2, h3, h4, h5, h6, h7, direct_out.data);

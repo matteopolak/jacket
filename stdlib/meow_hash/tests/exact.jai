@@ -1,5 +1,6 @@
 #import "Basic";
 M :: #import "meow_hash";
+L :: #import "internal/hash/meow-lanes";
 P :: #import "Extensions/Meow_Portable";
 
 #if CPU == .X64 {
@@ -41,7 +42,7 @@ P :: #import "Extensions/Meow_Portable";
         }
 
         M.MeowBegin(seed, h0, h1, h2, h3, h4, h5, h6, h7);
-        M.MeowAbsorbBlocks(cast(u64) (count >> 8), source, h0, h1, h2, h3, h4, h5, h6, h7);
+        L.absorb_blocks(cast(u64) (count >> 8), source, h0, h1, h2, h3, h4, h5, h6, h7);
         M.MeowEnd(cast(u64) count, residual, r1, r3, h0, h1, h2, h3, h4, h5, h6, h7, null);
         assert(M.MeowU64From(h0, 0) == expected[0] && M.MeowU64From(h0, 1) == expected[1]);
 
@@ -86,15 +87,15 @@ P :: #import "Extensions/Meow_Portable";
 
         defer exact_free(source);
         source[0] = 42;
-        saved := M.MeowShiftAdjust[0];
+        saved := L.shift_adjustments[0];
 
-        M.MeowShiftAdjust[0] = 15;
+        L.shift_adjustments[0] = 15;
         #asm { pxor hash:, hash; }
         M.MeowHash(M.MeowDefaultSeed, 1, source, hash);
         low := M.MeowU64From(hash, 0);
         high := M.MeowU64From(hash, 1);
 
-        M.MeowShiftAdjust[0] = saved;
+        L.shift_adjustments[0] = saved;
         zero: [1] u8;
         expected := P.hash_bytes(zero);
 

@@ -1,16 +1,11 @@
 #import "Basic";
 M :: #import "meow_hash";
+L :: #import "internal/hash/meow-lanes";
 Again :: #import "meow_hash";
 
 main :: () {
-    #assert M.MEOW_HASH_VERSION == 5;
-    #assert M.MEOW_HASH_VERSION_NAME == "0.5/calico";
-    #assert M.MEOW_PAGESIZE == 4096;
-    #assert M.MEOW_PREFETCH == 4096;
-    #assert M.MEOW_PREFETCH_LIMIT == 0x3ff;
-    assert(type_info(M.reg) == type_info(__reg));
-    assert(*M.MeowMaskLen == *Again.MeowMaskLen);
-    assert(*M.MeowShiftAdjust == *Again.MeowShiftAdjust);
+    #assert L.PAGE_SIZE == 4096 && L.PREFETCH_DISTANCE == 4096 && L.PREFETCH_THRESHOLD == 0x3ff;
+    assert(type_info(L.Lane) == type_info(__reg));
     assert(*M.MeowDefaultSeed == *Again.MeowDefaultSeed);
     data := cast(*u8) alloc(64);
 
@@ -26,7 +21,6 @@ main :: () {
 
     // Independent licensed C source build on this host, not a supplied binary.
     assert(lo == 0x19f773ec430acc3b && hi == 0x5f6d236b424c9ab4);
-    assert(M.MeowU32From(hash, 0) == 0x430acc3b && M.MeowU32From(hash, 3) == 0x5f6d236b);
     M.MeowHash(M.MeowDefaultSeed, 0, null, hash);
     assert(M.MeowU64From(hash, 0) == 0x657ca02a5859c045 && M.MeowU64From(hash, 1) == 0x75a7b5550383265e);
     state: M.meow_state;
@@ -44,16 +38,16 @@ main :: () {
     M.MeowHash(M.MeowDefaultSeed, 3, data, hash);
     assert(M.MeowU64From(hash, 0) != lo || M.MeowU64From(hash, 1) != hi);
     M.MeowDefaultSeed[0] ^= 1;
-    original := M.MeowMaskLen[13];
+    original := L.mask_lengths[13];
 
-    M.MeowMaskLen[13] = 0;
+    L.mask_lengths[13] = 0;
     M.MeowHash(M.MeowDefaultSeed, 3, data, hash);
     assert(M.MeowU64From(hash, 0) != lo || M.MeowU64From(hash, 1) != hi);
-    M.MeowMaskLen[13] = original;
-    M.MeowShiftAdjust[0] = 1;
+    L.mask_lengths[13] = original;
+    L.shift_adjustments[0] = 1;
     M.MeowHash(M.MeowDefaultSeed, 3, data, hash);
     assert(M.MeowU64From(hash, 0) != lo || M.MeowU64From(hash, 1) != hi);
-    M.MeowShiftAdjust[0] = 0;
+    L.shift_adjustments[0] = 0;
     M.MeowHash(M.MeowDefaultSeed, 3, data, hash);
     assert(M.MeowU64From(hash, 0) == lo && M.MeowU64From(hash, 1) == hi);
     print("ok\n");

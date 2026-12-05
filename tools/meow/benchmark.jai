@@ -6,7 +6,7 @@ M :: #import "meow_hash";
 black_box :: (value: $T) -> T #intrinsic;
 
 // Hash an input in chunks, writing the digest to the caller's register.
-stream_hash :: (seed: [128] u8, source: *u8, length: s64, chunk: s64, hash: M.reg) #expand {
+stream_hash :: (seed: [128] u8, source: *u8, length: s64, chunk: s64, hash: __reg) #expand {
     state: M.meow_state;
 
     M.MeowBegin(*state, seed);

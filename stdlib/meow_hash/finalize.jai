@@ -6,14 +6,14 @@
 // Finishes a hash from the state registers and exactly `Len & 255` readable bytes at `Source`; the
 // result is left in `h0`. `r1` and `r3` are scratch registers.
 // Sources: [@gufnz/jaimodules-jai_parser, service/digest.jai:59], [@gmoshkin/dotfiles, jai/pageview.jai:8927], [@fda0/treasure, src/shared/base_hash.jai:31]
-MeowEnd :: (Len: u64, Source: *void, r1: reg, r3: reg, h0: reg, h1: reg, h2: reg, h3: reg, h4: reg, h5: reg, h6: reg, h7: reg, Store128: *void) #expand {
+MeowEnd :: (Len: u64, Source: *void, r1: Lanes.Lane, r3: Lanes.Lane, h0: Lanes.Lane, h1: Lanes.Lane, h2: Lanes.Lane, h3: Lanes.Lane, h4: Lanes.Lane, h5: Lanes.Lane, h6: Lanes.Lane, h7: Lanes.Lane, Store128: *void) #expand {
     finish(Len, Source, r1, r3, h0, h1, h2, h3, h4, h5, h6, h7, Store128, false);
 }
 
 // Finishes a streamed hash and leaves the 128-bit result in `h0`. When `Store128` is set, the final
 // 128 bytes of internal state are written there too.
 // Sources: [@gufnz/jaimodules-jai_parser, service/digest.jai:59], [@gmoshkin/dotfiles, jai/pageview.jai:8927], [@fda0/treasure, src/shared/base_hash.jai:31]
-MeowEnd :: (State: *meow_state, h0: reg, Store128: *void = null) #expand {
+MeowEnd :: (State: *meow_state, h0: Lanes.Lane, Store128: *void = null) #expand {
     B.assert(State != null && State.BufferLen == (State.TotalLengthInBytes & 255));
     registers := State.RegisterFile.data;
 
@@ -39,7 +39,7 @@ B :: #import "Basic";
 // `pshufb` controls that move a loaded vector down by 0..15 bytes and zero the rest.
 MeowTailShift: [32] u8 = u8.[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80];
 
-finish :: (Len: u64, Source: *void, r1: reg, r3: reg, h0: reg, h1: reg, h2: reg, h3: reg, h4: reg, h5: reg, h6: reg, h7: reg, Store128: *void, $PADDED: bool) #expand {
+finish :: (Len: u64, Source: *void, r1: Lanes.Lane, r3: Lanes.Lane, h0: Lanes.Lane, h1: Lanes.Lane, h2: Lanes.Lane, h3: Lanes.Lane, h4: Lanes.Lane, h5: Lanes.Lane, h6: Lanes.Lane, h7: Lanes.Lane, Store128: *void, $PADDED: bool) #expand {
     tail := Len & 255;
 
     B.assert(tail == 0 || Source != null);
@@ -59,19 +59,19 @@ finish :: (Len: u64, Source: *void, r1: reg, r3: reg, h0: reg, h1: reg, h2: reg,
     }
 
     if count != 0 {
-        mask := MeowMaskLen.data + (16 - count);
+        mask := Lanes.mask_lengths.data + (16 - count);
 
         #asm { movdqu.x a, [mask]; }
 
         #if PADDED {
             #asm { movdqu.x r1, [last]; }
         } else {
-            last_ok := ((cast(u64) source + tail - 1) | (MEOW_PAGESIZE - 1)) - 16;
+            last_ok := ((cast(u64) source + tail - 1) | (Lanes.PAGE_SIZE - 1)) - 16;
             alignment: u64;
 
             if cast(u64) last > last_ok alignment = cast(u64) last & 15;
 
-            adjustment := MeowShiftAdjust.data + alignment;
+            adjustment := Lanes.shift_adjustments.data + alignment;
             // The shuffle window is the 16 bytes at `start`, zero outside the residual object:
             // neither the first block nor allocator or page padding belongs to it.
             start := cast(s64) (tail & 0xf0) - cast(s64) alignment;
@@ -133,29 +133,29 @@ finish :: (Len: u64, Source: *void, r1: reg, r3: reg, h0: reg, h1: reg, h2: reg,
         palignr l2, l3, 1;
     }
 
-    MEOW_MIX_REG(h0, h4, h6, h1, h2, a, r1, c, r3);
-    MEOW_MIX_REG(h1, h5, h7, h2, h3, l0, l1, l2, l3);
+    Lanes.mix_lanes(h0, h4, h6, h1, h2, a, r1, c, r3);
+    Lanes.mix_lanes(h1, h5, h7, h2, h3, l0, l1, l2, l3);
     lanes := tail >> 5;
-    if lanes > 0 MEOW_MIX(h2, h6, h0, h3, h4, source, 0x00);
-    if lanes > 1 MEOW_MIX(h3, h7, h1, h4, h5, source, 0x20);
-    if lanes > 2 MEOW_MIX(h4, h0, h2, h5, h6, source, 0x40);
-    if lanes > 3 MEOW_MIX(h5, h1, h3, h6, h7, source, 0x60);
-    if lanes > 4 MEOW_MIX(h6, h2, h4, h7, h0, source, 0x80);
-    if lanes > 5 MEOW_MIX(h7, h3, h5, h0, h1, source, 0xa0);
-    if lanes > 6 MEOW_MIX(h0, h4, h6, h1, h2, source, 0xc0);
+    if lanes > 0 Lanes.mix_block(h2, h6, h0, h3, h4, source, 0x00);
+    if lanes > 1 Lanes.mix_block(h3, h7, h1, h4, h5, source, 0x20);
+    if lanes > 2 Lanes.mix_block(h4, h0, h2, h5, h6, source, 0x40);
+    if lanes > 3 Lanes.mix_block(h5, h1, h3, h6, h7, source, 0x60);
+    if lanes > 4 Lanes.mix_block(h6, h2, h4, h7, h0, source, 0x80);
+    if lanes > 5 Lanes.mix_block(h7, h3, h5, h0, h1, source, 0xa0);
+    if lanes > 6 Lanes.mix_block(h0, h4, h6, h1, h2, source, 0xc0);
 
-    MEOW_SHUFFLE(h0, h1, h2, h4, h5, h6);
-    MEOW_SHUFFLE(h1, h2, h3, h5, h6, h7);
-    MEOW_SHUFFLE(h2, h3, h4, h6, h7, h0);
-    MEOW_SHUFFLE(h3, h4, h5, h7, h0, h1);
-    MEOW_SHUFFLE(h4, h5, h6, h0, h1, h2);
-    MEOW_SHUFFLE(h5, h6, h7, h1, h2, h3);
-    MEOW_SHUFFLE(h6, h7, h0, h2, h3, h4);
-    MEOW_SHUFFLE(h7, h0, h1, h3, h4, h5);
-    MEOW_SHUFFLE(h0, h1, h2, h4, h5, h6);
-    MEOW_SHUFFLE(h1, h2, h3, h5, h6, h7);
-    MEOW_SHUFFLE(h2, h3, h4, h6, h7, h0);
-    MEOW_SHUFFLE(h3, h4, h5, h7, h0, h1);
+    Lanes.shuffle_lanes(h0, h1, h2, h4, h5, h6);
+    Lanes.shuffle_lanes(h1, h2, h3, h5, h6, h7);
+    Lanes.shuffle_lanes(h2, h3, h4, h6, h7, h0);
+    Lanes.shuffle_lanes(h3, h4, h5, h7, h0, h1);
+    Lanes.shuffle_lanes(h4, h5, h6, h0, h1, h2);
+    Lanes.shuffle_lanes(h5, h6, h7, h1, h2, h3);
+    Lanes.shuffle_lanes(h6, h7, h0, h2, h3, h4);
+    Lanes.shuffle_lanes(h7, h0, h1, h3, h4, h5);
+    Lanes.shuffle_lanes(h0, h1, h2, h4, h5, h6);
+    Lanes.shuffle_lanes(h1, h2, h3, h5, h6, h7);
+    Lanes.shuffle_lanes(h2, h3, h4, h6, h7, h0);
+    Lanes.shuffle_lanes(h3, h4, h5, h7, h0, h1);
 
     if Store128 {
         output := cast(*u8) Store128;

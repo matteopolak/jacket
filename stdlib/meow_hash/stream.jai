@@ -43,7 +43,7 @@ MeowAbsorb :: (State: *meow_state, Len: u64, Source: *void) {
 }
 
 // Hashes `Len` bytes at `Source` with `Seed` in one call, leaving the 128-bit result in the
-// register `h0`. Exactly `Len` readable bytes suffice, at any alignment. Read it with `MeowU64From` or `MeowU32From`. Needs an x64 CPU with AES-NI.
+// register `h0`. Exactly `Len` readable bytes suffice, at any alignment. Read it with `MeowU64From`. Needs an x64 CPU with AES-NI.
 //
 // ```jai,ignore
 // data := "meow";
@@ -52,7 +52,7 @@ MeowAbsorb :: (State: *meow_state, Len: u64, Source: *void) {
 // low := MeowU64From(hash, 0);
 // ```
 // Sources: [@gufnz/jaimodules-jai_parser, service/digest.jai:41], [@fda0/treasure, src/shared/base_hash.jai:8]
-MeowHash :: (Seed: [128] u8, Len: u64, Source: *void, h0: reg) #expand {
+MeowHash :: (Seed: [128] u8, Len: u64, Source: *void, h0: Lanes.Lane) #expand {
     B.assert(Len <= 0x7fffffffffffffff && (Len == 0 || Source != null), "MeowHash invalid source/length");
 
     #asm {
@@ -70,7 +70,7 @@ MeowHash :: (Seed: [128] u8, Len: u64, Source: *void, h0: reg) #expand {
     MeowBegin(Seed, h0, h1, h2, h3, h4, h5, h6, h7);
     blocks := Len >> 8;
 
-    MeowAbsorbBlocks(blocks, Source, h0, h1, h2, h3, h4, h5, h6, h7);
+    Lanes.absorb_blocks(blocks, Source, h0, h1, h2, h3, h4, h5, h6, h7);
     tail := cast(*u8) Source + (blocks << 8);
 
     MeowEnd(Len, tail, r1, r3, h0, h1, h2, h3, h4, h5, h6, h7, null);
@@ -99,7 +99,7 @@ absorb_state_blocks :: (State: *meow_state, count: u64, source: *void) {
         movdqu.x h7:, [registers + 112];
     }
 
-    MeowAbsorbBlocks(count, source, h0, h1, h2, h3, h4, h5, h6, h7);
+    Lanes.absorb_blocks(count, source, h0, h1, h2, h3, h4, h5, h6, h7);
 
     #asm {
         movdqu.x [registers], h0;
