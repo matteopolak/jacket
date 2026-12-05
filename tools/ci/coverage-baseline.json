@@ -93,7 +93,6 @@
     "stdlib/internal/basic": {"hit":2978,"total":3766},
     "stdlib/internal/basic-context": {"hit":27,"total":27},
     "stdlib/internal/basic-interface": {"hit":0,"total":4},
-    "stdlib/internal/bindings/android-commands": {"hit":0,"total":44},
     "stdlib/internal/bindings/android-log": {"hit":7,"total":7},
     "stdlib/internal/bindings/android-policy": {"hit":7,"total":15},
     "stdlib/internal/bindings/apple-toolchain": {"hit":0,"total":54},

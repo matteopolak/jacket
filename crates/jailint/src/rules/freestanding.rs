@@ -125,8 +125,12 @@ impl Kind {
             | ("Runtime_Support", "write_string" | "write_strings") => Kind::Output,
             (
                 "thread",
-                "lock" | "unlock" | "lock_registry" | "unlock_registry" | "csection_lock"
-                | "csection_unlock",
+                "lock"
+                | "unlock"
+                | "lock_registry"
+                | "unlock_registry"
+                | "enter_critical_section"
+                | "leave_critical_section",
             ) => Kind::Lock,
             ("thread", "wait" | "wait_for" | "cvariable_wait")
             | ("Basic", "sleep_milliseconds") => Kind::Block,

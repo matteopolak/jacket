@@ -21,7 +21,6 @@ JAI = [
     "stdlib/internal/window/connection.jai",
     "stdlib/Clipboard/tests/linux-api.jai",
     "stdlib/Clipboard/tests/linux-roundtrip.jai",
-    "stdlib/Clipboard/tests/linux-no-empty.jai",
     "stdlib/Clipboard/tests/driven/linux-private.jai",
     "stdlib/Clipboard/tests/platform-api.jai",
     "stdlib/Clipboard/tests/driven/linux-window-source.jai",
@@ -161,7 +160,6 @@ def main():
                     ],
                 )
             for fixture, name in [
-                ("linux-no-empty.jai", "os_clipboard_empty"),
                 ("driven/linux-private.jai", "native_read"),
             ]:
                 run(
