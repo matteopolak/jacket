@@ -1,0 +1,4 @@
+{"declaration": "Autorun.get_plugin", "key": "alecgoncharow/tinyrenderer-jai", "locator": "build.jai:493", "tier": "code", "date": "2026-07-21"}
+{"declaration": "Autorun.get_plugin", "key": "irvingwash/mechjet", "locator": "build.jai:1", "tier": "code", "date": "2026-10-15"}
+{"declaration": "Check.get_plugin", "key": "irvingwash/mechjet", "locator": "build.jai:11", "tier": "code", "date": "2026-10-15"}
+{"declaration": "Check.get_plugin", "key": "okmatija/prizm", "locator": "first.jai:137", "tier": "code", "date": "2025-09-06"}

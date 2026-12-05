@@ -19,6 +19,7 @@ run_build_result_of_workspace :: (w: Workspace, args: [] string = .[]) {
 }
 
 // Returns the plugin. Every call returns the same object; nothing is allocated.
+// Sources: [@irvingwash/mechjet, build.jai:1], [@alecgoncharow/tinyrenderer-jai, build.jai:493]
 get_plugin :: () -> *Plugin {
     return *singleton;
 }

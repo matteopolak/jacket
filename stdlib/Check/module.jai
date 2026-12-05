@@ -18,6 +18,7 @@
 // plugin := get_plugin();
 // assert(plugin == get_plugin());
 // ```
+// Sources: [@irvingwash/mechjet, build.jai:11], [@okmatija/prizm, first.jai:137]
 get_plugin :: () -> *Metaprogram_Plugin {
     #if OS == .WINDOWS plugin.message = do_error_checking;
     else plugin.message = Engine.do_error_checking;
