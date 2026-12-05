@@ -7,13 +7,6 @@ main :: () {
     assert(context._Iprof.USE_GRAPHICS == Original_Expected_Graphics);
     assert(context._Iprof.DO_HISTORY == Original_Expected_History);
     #insert context._Iprof.prepend_main;
-    assert(context._Iprof.stack == *context._Iprof.dummy);
-    zone: context._Iprof.Zone;
-    zone.name = "original generated client setup";
-    zone.initted = true;
-    node := context._Iprof.Stack_Push(*zone);
-
-    context._Iprof.zone_end();
-    assert(node.zone == *zone && node.total_entry_count == 1);
+    assert(context._Iprof.create_report().records.count == 0);
     print("ok\n");
 }

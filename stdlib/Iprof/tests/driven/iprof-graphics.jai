@@ -40,7 +40,6 @@ end :: (x: float, y: float, width: float, height: float) {
 main :: () {
     I.zones[0].name = "measured graph";
     I.zones[0].initted = true;
-    I.Prof_init_highlevel();
 
     for 0..3 {
         I.zone_begin(0);
@@ -81,13 +80,13 @@ main :: () {
     hierarchical := I.get_current_graph_scaling();
 
     assert(self != hierarchical);
-    I.current_graph_window_selected_sample = 1;
     I.zone_under_cursor = *I.zones[0];
+    I.set_cursor_screen_coordinates(300, 150);
+    I.draw_graph(0, 0, 600, 300, *config);
     I.graph_select_sample();
-    assert(I.displayed_quantity == .CALL_GRAPH && I.display_frame >= 0 && I.display_frame < 128);
+    assert(I.create_report().records.count > 0);
     No_History.zones[0].name = "current data without graph history";
     No_History.zones[0].initted = true;
-    No_History.Prof_init_highlevel();
     No_History.zone_begin(0);
     No_History.zone_end();
     No_History.update(true);

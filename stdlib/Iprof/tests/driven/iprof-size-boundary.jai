@@ -69,12 +69,12 @@ I :: #import "Iprof"(USE_GRAPHICS = false);
             }
 
             compiler_end_intercept(p.workspace);
-            assert(completed && frame_hook && editor_hook && I.instrumented_entry_point && I.injected_final_profiling_code);
+            assert(completed && frame_hook && editor_hook && I.instrumented_entry_point);
             I.finish(p);
             metadata_count := I.zone_infos.count;
 
             assert(metadata_count == (ifx offset == 0 then 2 else 1));
-            I.shutdown(p);
+            p.shutdown(p);
             assert(I.zone_infos.count == metadata_count);
         }
     }

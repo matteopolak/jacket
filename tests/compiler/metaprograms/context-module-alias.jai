@@ -9,9 +9,11 @@ main :: () {
     context._OriginalTools.zones[0].name = "original context alias";
     context._OriginalTools.zones[0].initted = true;
     context._OriginalTools.zone_begin(0);
-    node := context._OriginalTools.stack;
-
     context._OriginalTools.zone_end();
-    assert(node.total_entry_count == 1 && node.zone == *context._OriginalTools.zones[0]);
+    context._OriginalTools.update(true);
+    report := context._OriginalTools.create_report();
+
+    assert(report.records.count == 1 && report.records[0].calls == 1);
+    assert(report.records[0].zone == *context._OriginalTools.zones[0]);
     print("ok\n");
 }

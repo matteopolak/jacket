@@ -5,7 +5,6 @@
 // #import "Iprof"(IMPORT_MODE = .CLIENT, MANUAL_MODE = true, USE_GRAPHICS = false, DO_HISTORY = false);
 //
 // main :: () {
-//     Prof_init_highlevel();
 //     zones[0].name = "work";
 //     zones[0].initted = true;
 //     zone_begin(0);
@@ -59,7 +58,6 @@ log_text_report :: (report: *Report) {
 // #import "Iprof"(IMPORT_MODE = .CLIENT, MANUAL_MODE = true, USE_GRAPHICS = false, DO_HISTORY = false);
 //
 // main :: () {
-//     Prof_init_highlevel();
 //     zones[0].name = "work";
 //     zones[0].initted = true;
 //     zone_begin(0);
@@ -104,7 +102,7 @@ save_csv_report :: (report: *Report, filename: string) {
 #import "Basic";
 #import "File";
 
-report_row_visible :: (row: Report_Row) -> bool {
+report_row_visible :: (row: Report_Line) -> bool {
     if row.calls == 0 return false;
 
     #if MANUAL_MODE {

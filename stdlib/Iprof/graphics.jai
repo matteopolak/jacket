@@ -43,21 +43,21 @@ set_cursor_screen_coordinates :: (x: s32, y: s32) {
 
 // The graph scale in use for the current report mode.
 // Sources: [@jblow-2016-03-04-demo-code-modification, 1:26:24]
-get_current_graph_scaling :: () -> *Graph_Scaling {
-    if displayed_quantity == .SELF_TIME return *profile_self_scaling;
+get_current_graph_scaling :: () -> *Graph_Zoom {
+    if shown_quantity == .SELF_TIME return *profile_self_scaling;
     return *profile_hier_scaling;
 }
 
 // Shows the frame the mouse is over in the graph.
 // Sources: [@c4llv07e/jai_projects, graph.jai:323]
 graph_select_sample :: () {
-    if current_graph_window_selected_sample < 0 || current_graph_window_selected_sample >= NUM_FRAME_SLOTS return;
+    if hovered_graph_sample < 0 || hovered_graph_sample >= HISTORY_FRAMES return;
 
-    offset := history_index - 1 - current_graph_window_selected_sample;
-    if offset < 0 offset += NUM_FRAME_SLOTS;
+    offset := write_index - 1 - hovered_graph_sample;
+    if offset < 0 offset += HISTORY_FRAMES;
 
-    set_frame(offset);
-    if zone_under_cursor displayed_quantity = .CALL_GRAPH;
+    show_frames_back(offset);
+    if zone_under_cursor shown_quantity = .CALL_GRAPH;
 }
 
 // Draws the report as an overlay with its top left corner at `x, y`, using the callbacks in `config`.
@@ -126,7 +126,7 @@ draw :: (x: float, y: float, full_width: float, requested_height: float, config:
         for value, j: values config.draw_text(columns[j + 1], row_y + cast(float) config.text_y_offset, value, color);
 
         if profile_mouse_valid && mouse_x >= x && mouse_x <= x + full_width && mouse_y >= row_y && mouse_y < row_y + step {
-            next_zone_under_cursor = row.zone;
+            pending_cursor_zone = row.zone;
             set_cursor(i);
         }
     }
@@ -142,7 +142,7 @@ draw_graph :: (sx: float, sy: float, requested_width: float, requested_height: f
     assert(config != null && requested_width >= 0 && requested_height >= 0);
     mouse_x, mouse_y := cast(float) profile_mouse_x, cast(float) profile_mouse_y;
 
-    Prof_init_highlevel();
+    prepare_frame_state();
     now := profile_now();
     dt := ifx profile_graph_last_tick > 0 then cast(float64) (now - profile_graph_last_tick) * profile_nominal_seconds else 0.0;
 
@@ -152,7 +152,7 @@ draw_graph :: (sx: float, sy: float, requested_width: float, requested_height: f
     profile_advance_scale(scale, dt);
     size_step := cast(float) min(cast(float64) 1, dt * 5);
 
-    profile_graph_size += (graph_bigness_t_target - profile_graph_size) * size_step;
+    profile_graph_size += (graph_size_target - profile_graph_size) * size_step;
     width := requested_width * max(cast(float) 0, 1 + profile_graph_size);
     height := requested_height * max(cast(float) 0, 1 + profile_graph_size);
 
@@ -160,12 +160,12 @@ draw_graph :: (sx: float, sy: float, requested_width: float, requested_height: f
     defer config.graph_end(sx, sy, width, height);
 
     #if DO_HISTORY {
-        samples := min(update_index, cast(s64) NUM_FRAME_SLOTS);
+        samples := min(update_count, cast(s64) HISTORY_FRAMES);
         if samples < 1 || width <= 0 || height <= 0 return;
 
         best_distance: float = 1.0e30;
 
-        current_graph_window_selected_sample = -1;
+        hovered_graph_sample = -1;
         prior_zone_under_cursor := zone_under_cursor;
 
         zone_under_cursor = null;
@@ -174,7 +174,7 @@ draw_graph :: (sx: float, sy: float, requested_width: float, requested_height: f
         if profile_mouse_valid && mouse_x >= sx && mouse_x <= sx + width && mouse_y >= sy && mouse_y <= sy + height {
             mouse_sample = cast(s64) ((mouse_x - sx) / width * cast(float) max(cast(s64) 1, samples - 1));
             mouse_sample = min(mouse_sample, samples - 1);
-            current_graph_window_selected_sample = (history_index + NUM_FRAME_SLOTS - samples + mouse_sample) % NUM_FRAME_SLOTS;
+            hovered_graph_sample = (write_index + HISTORY_FRAMES - samples + mouse_sample) % HISTORY_FRAMES;
         }
 
         for node, n: zone_hash if node && node.zone && node.zone.initted {
@@ -195,8 +195,8 @@ draw_graph :: (sx: float, sy: float, requested_width: float, requested_height: f
             previous: Vector2;
 
             for i: 0..samples - 1 {
-                position := (history_index + NUM_FRAME_SLOTS - samples + i) % NUM_FRAME_SLOTS;
-                value := ifx displayed_quantity == .SELF_TIME then zone.history_self.values[position] else zone.history_hier.values[position];
+                position := (write_index + HISTORY_FRAMES - samples + i) % HISTORY_FRAMES;
+                value := ifx shown_quantity == .SELF_TIME then zone.history_self.values[position] else zone.history_hier.values[position];
                 point := Vector2.{ sx + width * cast(float) i / cast(float) max(cast(s64) 1, samples - 1),
                     sy + height - min(height, max(cast(float) 0, value * 1000 * cast(float) scale.output_factor)) };
 
@@ -217,16 +217,16 @@ draw_graph :: (sx: float, sy: float, requested_width: float, requested_height: f
         previous_frame: Vector2;
 
         for i: 0..samples - 1 {
-            position := (history_index + NUM_FRAME_SLOTS - samples + i) % NUM_FRAME_SLOTS;
+            position := (write_index + HISTORY_FRAMES - samples + i) % HISTORY_FRAMES;
             point := Vector2.{ sx + width * cast(float) i / cast(float) max(cast(s64) 1, samples - 1),
-                sy + height - min(height, max(cast(float) 0, frame_time.history[position] * 1000 * cast(float) scale.output_factor)) };
+                sy + height - min(height, max(cast(float) 0, frame_seconds.history[position] * 1000 * cast(float) scale.output_factor)) };
 
             if i > 0 config.draw_line(previous_frame, previous_frame, point, point, config.graph_current_time_history_color);
 
             previous_frame = point;
         }
 
-        marker_x := sx + width * cast(float) max(cast(s64) 0, samples - 1 - display_frame) / cast(float) max(cast(s64) 1, samples - 1);
+        marker_x := sx + width * cast(float) max(cast(s64) 0, samples - 1 - frames_back) / cast(float) max(cast(s64) 1, samples - 1);
         a := Vector2.{ marker_x, sy };
         b := Vector2.{ marker_x, sy + height };
 
@@ -252,15 +252,15 @@ Graph_Math :: #import "Math";
 
 Vector2 :: Graph_Math.Vector2;
 Vector4 :: Graph_Math.Vector4;
-profile_self_scaling: Graph_Scaling;
-profile_hier_scaling: Graph_Scaling;
+profile_self_scaling: Graph_Zoom;
+profile_hier_scaling: Graph_Zoom;
 profile_mouse_x, profile_mouse_y: s32;
 profile_mouse_valid: bool;
 profile_graph_last_tick: s64;
 profile_graph_size: float;
 
-profile_advance_scale :: (scale: *Graph_Scaling, dt: float64) {
-    target := cast(float) clamp(scale.target, cast(s64) 0, cast(s64) Graph_Scaling.SCALE_MAX);
+profile_advance_scale :: (scale: *Graph_Zoom, dt: float64) {
+    target := cast(float) clamp(scale.target, cast(s64) 0, cast(s64) Graph_Zoom.SCALE_MAX);
     gap := target - scale.current;
 
     if gap == 0 scale.ease = 0;

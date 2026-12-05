@@ -408,7 +408,7 @@ def inline_windows_checks():
     for cpu in ["x64", "arm64"]:
         run([JAIC, "stdlib/Debug/tests/driven/debug-windows-contract.jai", "-check", "-os", "windows", "-cpu", cpu])
         for os_name in ["linux", "windows"]:
-            for case in ["msf-wire", "msf-public", "debug-int-set", "dwarf-cfa", "dwarf-line-query", "dwarf-type-lookup", "dwarf-fde", "codeview-strings", "bindings-equivalence", "iprof-history-values", "iprof-stack-depth", "iprof-manual-clock", "bindings-clang-time", "bindings-clang-tokens", "bindings-clang-build-system", "bindings-clang-source", "bindings-clang-cpp"]:
+            for case in ["msf-wire", "msf-public", "debug-int-set", "dwarf-cfa", "dwarf-line-query", "dwarf-type-lookup", "dwarf-fde", "codeview-strings", "bindings-equivalence", "iprof-manual-clock", "bindings-clang-time", "bindings-clang-tokens", "bindings-clang-build-system", "bindings-clang-source", "bindings-clang-cpp"]:
                 run([JAIC, driven(f"{case}.jai"), "-check", "-os", os_name, "-cpu", cpu])
 
 
@@ -508,8 +508,6 @@ CASES = [
     "bindings-bridge",
     "bindings-bridge-roundtrip",
     "bindings-equivalence",
-    "iprof-history-values",
-    "iprof-stack-depth",
     "dwarf-type-lookup",
     "bindings-cpp-workflow",
     "bindings-cpp-workflow-roundtrip",

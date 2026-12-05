@@ -3021,7 +3021,6 @@
 "doc: Input.input_per_frame_event_and_flag_update#1": 0.693,
 "doc: IntroSort#1": 1.88,
 "doc: Iprof#1": 0.622,
-"doc: Iprof.Prof_init_highlevel#1": 0.428,
 "doc: Iprof.create_report#1": 0.493,
 "doc: Iprof.draw#1": 0.648,
 "doc: Iprof.log_text_report#1": 0.565,

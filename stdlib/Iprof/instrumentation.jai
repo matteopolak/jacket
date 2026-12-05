@@ -1,8 +1,3 @@
-#scope_module
-// The text the plugin prints for its command-line options.
-HELP_STRING :: "Iprof: -csv <filename>, -min_size <integer> (default 30), -modules\n";
-#scope_export
-
 // Creates the metaprogram plugin that `+Iprof` loads.
 // Sources: [@katajisto/trueno, first.jai:158], [@tracemyers/vai, build.jai:39], [@kevinw/peel, build.jai:493]
 get_plugin :: () -> *Metaprogram_Plugin {
@@ -13,8 +8,8 @@ get_plugin :: () -> *Metaprogram_Plugin {
     state.base.add_source = add_source;
     state.base.message = message;
     state.base.finish = finish;
-    state.base.shutdown = shutdown;
-    state.base.log_help = log_help;
+    state.base.shutdown = plugin_shutdown;
+    state.base.log_help = plugin_print_options;
 
     return *state.base;
 }
@@ -70,7 +65,7 @@ init :: (p: *Metaprogram_Plugin, options: [] string) -> bool {
     profile_plugin_in_use = true;
     state.active = true;
     instrumented_entry_point = false;
-    injected_final_profiling_code = false;
+    report_code_added = false;
 
     if profile_zone_infos_owned && zone_infos.data {
         push_allocator(profile_zone_infos_owner);
@@ -136,7 +131,7 @@ message :: (p: *Metaprogram_Plugin, message: *Message) {
             name := body.header.name;
             if name == "__independent_profile_initialize" state.initializer = body;
 
-            if name == "__independent_profile_setup_zones" && !injected_final_profiling_code {
+            if name == "__independent_profile_setup_zones" && !report_code_added {
                 assert(state.initializer != null);
                 prefix := compiler_get_nodes(#code {
                     init_runtime();
@@ -144,7 +139,7 @@ message :: (p: *Metaprogram_Plugin, message: *Message) {
 
                 profile_rename_calls(state, prefix, .["__independent_profile_setup_zones"]);
                 profile_prepend(state, state.initializer, cast(*Code_Block) prefix);
-                injected_final_profiling_code = true;
+                report_code_added = true;
             }
 
             if !profile_eligible(state, body, tc.subexpressions.count) continue;
@@ -152,7 +147,7 @@ message :: (p: *Metaprogram_Plugin, message: *Message) {
             entry := profile_is_entry(state, body);
             index := zone_infos.count;
 
-            array_add(*zone_infos, Zone_Info.{ name, body.enclosing_load, body.l0 });
+            array_add(*zone_infos, Instrumented_Zone.{ name, body.enclosing_load, body.l0 });
             prefix: *Code_Node;
             if entry prefix = compiler_get_nodes(#code {
                 init_runtime();
@@ -160,13 +155,13 @@ message :: (p: *Metaprogram_Plugin, message: *Message) {
                 __independent_profile_guard_snapshot := context._independent_iprof_runtime_active;
 
                 context._independent_iprof_runtime_active = __independent_profile_guard_snapshot || !context._independent_iprof_program_running;
-                set_smoothing(0);
+                choose_smoothing(0);
                 context._independent_iprof_runtime_active = __independent_profile_guard_snapshot;
             });
             else prefix = compiler_get_nodes(#code {
                 __independent_profile_guard_snapshot := context._independent_iprof_runtime_active;
                 context._independent_iprof_runtime_active = __independent_profile_guard_snapshot || !context._independent_iprof_program_running;
-                set_smoothing(0);
+                choose_smoothing(0);
                 context._independent_iprof_runtime_active = __independent_profile_guard_snapshot;
             });
             if entry profile_rename_calls(state, prefix, .["__independent_profile_initialize", "__independent_profile_final", "__independent_profile_zone"]);
@@ -198,7 +193,7 @@ message :: (p: *Metaprogram_Plugin, message: *Message) {
             state.source_added = true;
         }
     } else if message.kind == .COMPLETE && (cast(*Message_Complete) message).error_code == .NONE {
-        if instrumented_entry_point assert(injected_final_profiling_code, "Iprof: zone setup was not integrated");
+        if instrumented_entry_point assert(report_code_added, "Iprof: zone setup was not integrated");
     }
 }
 
@@ -233,58 +228,15 @@ add_hook :: (w: Workspace, iprof_hook_name: string, iprof_hook_args: string, use
     add_build_string(source, w, message = cast(*Message) null);
 }
 
-// Does nothing; the work happens in `message` and `shutdown`.
+// Does nothing; the work happens in `message` and when the plugin shuts down.
 // Sources: [@tracemyers/vai, build.jai:42]
 finish :: (p: *Metaprogram_Plugin) {}
-
-// Adds the final report code to the program once the compile is over.
-shutdown :: (p: *Metaprogram_Plugin) {
-    state := cast(*Profile_Plugin_State) p;
-
-    push_allocator(state.owner);
-    for statements: state.owned_statements free(statements.data);
-    for node: state.owned_nodes free(node);
-
-    if state.owned_nodes.data array_free(state.owned_nodes);
-
-    if state.owned_statements.data array_free(state.owned_statements);
-    if state.csv.data free(state.csv);
-
-    if state.active {
-        // Public module metadata outlives the private plugin instance.
-        profile_plugin_in_use = false;
-    }
-
-    free(state);
-}
-
-#scope_module
-// Prints the plugin's options.
-log_help :: (p: *Metaprogram_Plugin) {
-    log("%", HELP_STRING);
-}
-#scope_export
 
 #scope_file
 #import "Basic";
 #import "Compiler";
 Visit :: #import "Code_Visit";
 
-Profile_Plugin_State :: struct {
-    base: Metaprogram_Plugin;
-    owner: Allocator;
-    csv: string;
-    csv_requested: bool;
-    minimum: s64 = 30;
-    modules: bool;
-    active: bool;
-    source_added: bool;
-    initializer: *Code_Procedure_Body;
-    owned_statements: [..][] *Code_Node;
-    owned_nodes: [..] *Code_Node;
-}
-
-profile_plugin_in_use: bool;
 profile_zone_infos_owner: Allocator;
 profile_zone_infos_owned: bool;
 
@@ -385,7 +337,7 @@ profile_add_zone_setup :: (state: *Profile_Plugin_State) {
     defer free_buffers(*builder);
     append(*builder, "#scope_file\n__Independent_Profile_Basic :: #import \"Basic\";\n#scope_export\n");
     append(*builder, "__independent_profile_setup_zones :: () { prior := context._independent_iprof_runtime_active; context._independent_iprof_runtime_active = true; defer context._independent_iprof_runtime_active = prior;\n");
-    #if MANUAL_MODE assert(zone_infos.count <= MAX_PROFILING_ZONES_FOR_MANUAL_MODE);
+    #if MANUAL_MODE assert(zone_infos.count <= MANUAL_ZONE_LIMIT);
     else print_to_builder(*builder, "context._Iprof.zones = __Independent_Profile_Basic.NewArray(%, context._Iprof.Zone);\n", zone_infos.count);
 
     for zone, index: zone_infos {

@@ -14,8 +14,6 @@ main :: () {
     cli, _ := Args.parse(Cli, HELP);
     r: Trace.Recorder;
 
-    I.Prof_init_highlevel();
-
     for name, i: string.["frame", "work", "leaf"] {
         I.zones[i].name = name;
         I.zones[i].initted = true;

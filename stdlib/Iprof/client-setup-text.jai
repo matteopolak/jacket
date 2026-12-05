@@ -79,12 +79,3 @@ Independent_Profile_Client :: #import "Iprof"(IMPORT_MODE = .CLIENT, MANUAL_MODE
 #add_context _Iprof :: Independent_Profile_Client;
 PROFILE_CLIENT_SETUP
 }
-
-#scope_export
-#scope_export
-#scope_export
-#scope_export
-#scope_export
-#scope_export
-#scope_export
-#scope_export
