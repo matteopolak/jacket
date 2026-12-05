@@ -167,6 +167,16 @@ fn every_example_program_checks_on_its_oses() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// Whether git ignores `path` (false when git is not available).
+fn git_ignores(path: &Path) -> bool {
+    Command::new("git")
+        .args(["check-ignore", "-q"])
+        .arg(path)
+        .current_dir(examples_dir())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
 /// Every folder of `examples/` is one workspace with a case of the same name in the corpus, which
 /// the sweep runs and (with `bundle`) the browser bundle lists.
 #[test]
@@ -182,9 +192,14 @@ fn every_example_folder_has_a_corpus_case() {
         let path = entry.unwrap().path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
 
-        // Hidden folders (editor and agent state) and jacket's output folder (marked with a
-        // `CACHEDIR.TAG`, left by `jacket test` in `examples/`) are not examples.
-        if path.is_dir() && !name.starts_with('.') && !path.join("CACHEDIR.TAG").exists() {
+        // Hidden folders (editor and agent state), jacket's output folder (marked with a
+        // `CACHEDIR.TAG`, left by `jacket test` in `examples/`) and folders git ignores (build
+        // output) are not examples.
+        if path.is_dir()
+            && !name.starts_with('.')
+            && !path.join("CACHEDIR.TAG").exists()
+            && !git_ignores(&path)
+        {
             folders.push(name);
         }
     }
