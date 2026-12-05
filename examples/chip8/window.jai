@@ -104,7 +104,7 @@ run_window :: (m: *Machine, rom: string, cli: Cli) -> s32 {
         }
 
         if stream stream.user_volume_scale = ifx !paused && m.sound > 0 then 1.0 else 0.0;
-        if audio SP.update();
+        if audio SP.update(cast(float) elapsed);
 
         update_window(window);
         clear_render_target(background.x, background.y, background.z, 1);

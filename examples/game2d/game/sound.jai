@@ -94,8 +94,8 @@ audio_events :: (audio: *Audio, assets: *Assets, world: *World, time: float) {
     }
 }
 
-audio_update :: (audio: *Audio, assets: *Assets) {
+audio_update :: (audio: *Audio, assets: *Assets, dt: float) {
     if audio.ready && audio.music_wanted && !audio.music audio_start_music(audio, assets);
 
-    if audio.ready SP.update();
+    if audio.ready SP.update(dt);
 }

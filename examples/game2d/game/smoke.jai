@@ -370,7 +370,7 @@ smoke_audio :: (smoke: *Smoke, assets: *Assets) {
 
         audio_play(*audio, assets, .EXPLODE);
 
-        for 1..5 audio_update(*audio, assets);
+        for 1..5 audio_update(*audio, assets, 0.016);
 
         check(smoke, audio.played == 2, "two sounds were started silently");
 
