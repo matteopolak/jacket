@@ -35,6 +35,12 @@ MACROS = {
     ]),
 }
 
+# Modules whose headers define `static inline` functions, as {module: (pin, folder of the headers, the specifier the
+# headers write them with)}: each one is written as an `inline` procedure, its types and body read from the header.
+STATIC_INLINE = {
+    'Metal': ('sdk', 'System/Library/Frameworks/Metal.framework/Headers', 'MTL_INLINE'),
+}
+
 # Object-like macros that are another name for a C type, as {module: [(name, header)]}: written `name :: <that type>;`.
 TYPE_ALIASES = {
     'X11': [('Bool', 'include/X11/Xlib.h'), ('Status', 'include/X11/Xlib.h')],
@@ -133,6 +139,14 @@ class Parser:
             inner = self.expression()
             self.expect(')')
             return inner
+        if value == '{':
+            items = []
+            while self.peek()[1] != '}':
+                items.append(self.expression())
+                if self.peek()[1] == ',':
+                    self.take()
+            self.take()
+            return ('init', items)
         raise ValueError(f'unexpected {value!r} in a C macro body')
 
     def postfix(self, base):
@@ -174,6 +188,8 @@ def jai(node, nested=False):
         return node[1]
     if kind == 'str':
         return node[1]
+    if kind == 'init':
+        return '.{ ' + ', '.join(jai(item) for item in node[1]) + ' }'
     if kind == 'member':
         return f'{jai(node[1], True)}.{node[2]}'
     if kind == 'index':
@@ -249,6 +265,8 @@ def rename(node, names):
         return ('id', names.get(node[1], node[1]))
     if node[0] in ('num', 'str'):
         return node
+    if node[0] == 'init':
+        return ('init', [rename(item, names) for item in node[1]])
     if node[0] == 'call':
         return ('call', rename(node[1], names), [rename(arg, names) for arg in node[2]])
     if node[0] == 'bin':
@@ -270,7 +288,77 @@ def alias(header, name):
     return f'// The C macro `{name}`, another name for `{found.group(1)}`.\n{name} :: {jai_type(found.group(1))};\n'
 
 
-def declarations(module, read):
+FUNDAMENTAL = {'double': 'float64', 'float': 'float32', 'uint8_t': 'u8', 'uint16_t': 'u16', 'uint32_t': 'u32',
+               'uint64_t': 'u64', 'int8_t': 's8', 'int16_t': 's16', 'int32_t': 's32', 'int64_t': 's64', 'int': 's32',
+               'unsigned int': 'u32', 'unsigned': 'u32', 'long': 's64', 'unsigned long': 'u64', 'short': 's16',
+               'unsigned short': 'u16', 'char': 'u8', 'unsigned char': 'u8', 'BOOL': 'bool', 'bool': 'bool',
+               'size_t': 'u64'}
+
+
+def c_type(text):
+    """The Jai type of a C type as a function writes it: `double`, `NSUInteger`, `const char *`."""
+    text = re.sub(r'\bconst\b|\bstruct\b|\b__unsafe_unretained\b', ' ', text)
+    pointers = text.count('*')
+    name = ' '.join(text.replace('*', ' ').split())
+    return '*' * pointers + FUNDAMENTAL.get(name, name)
+
+
+def split_top(text, separator):
+    """`text` split at `separator`, outside any braces and parentheses."""
+    parts, depth, start = [], 0, 0
+    for at, char in enumerate(text):
+        if char in '{(':
+            depth += 1
+        elif char in '})':
+            depth -= 1
+        elif char == separator and depth == 0:
+            parts.append(text[start:at])
+            start = at + 1
+    parts.append(text[start:])
+    return [part.strip() for part in parts if part.strip()]
+
+
+def statement(text, parameters):
+    """One statement of a function body as Jai: a declaration, an assignment or a return."""
+    names = set(parameters)
+    if text.startswith('return'):
+        return f'return {jai(Parser(text[len("return"):], names).expression())};'
+    declaration = re.match(r'^((?:const\s+)?[A-Za-z_][\w\s\*]*?[\s\*])([A-Za-z_]\w*)\s*(?:=\s*(.*))?$', text, re.S)
+    if declaration and not re.match(r'^[A-Za-z_][\w.\[\]>-]*\s*=', text):
+        kind, name, initial = declaration.group(1), declaration.group(2), declaration.group(3)
+        names.add(name)
+        value = f' = {jai(Parser(initial, names).expression())}' if initial else ''
+        return f'{name}: {c_type(kind)}{value};'
+    parser = Parser(text, names)
+    target = parser.expression()
+    if parser.take()[1] != '=':
+        raise ValueError(f'a statement is not a declaration, an assignment or a return: {text}')
+    return f'{jai(target)} = {jai(parser.expression())};'
+
+
+def static_inline(header, specifier):
+    """The `inline` procedures for the functions `header` writes with `specifier`."""
+    parts = []
+    pattern = r'^' + re.escape(specifier) + r'[ \t]+([^\n(]*?)[ \t]*\b(\w+)[ \t]*\(([^)]*)\)[^{;]*\{'
+    for found in re.finditer(pattern, header, re.M):
+        depth, at = 1, found.end()
+        while depth and at < len(header):
+            depth += {'{': 1, '}': -1}.get(header[at], 0)
+            at += 1
+        body = re.sub(r'//[^\n]*|/\*.*?\*/', ' ', header[found.end():at - 1], flags=re.S)
+        parameters = []
+        for parameter in split_top(found.group(3), ','):
+            kind, name = re.match(r'^(.*?)(\w+)$', parameter, re.S).groups()
+            parameters.append((name, c_type(kind)))
+        lines = [statement(text, [n for n, _ in parameters]) for text in split_top(body, ';')]
+        signature = ', '.join(f'{name}: {kind}' for name, kind in parameters)
+        parts.append(f'// The C function `{found.group(2)}`, which the header defines.\n'
+                     f'{found.group(2)} :: inline ({signature}) -> {c_type(found.group(1))} {{\n'
+                     + ''.join(f'    {line}\n' for line in lines) + '}\n')
+    return parts
+
+
+def declarations(module, read, headers=lambda pin, folder: []):
     """The text to append to the module's declarations: `read(pin, header)` is the text of a header of a pin."""
     pin, macros = MACROS.get(module, (None, []))
     parts = []
@@ -278,4 +366,8 @@ def declarations(module, read):
         parts.append(alias(read(pin or module.lower(), header), name))
     for name, header, parameters, result in macros:
         parts.append(procedure(read(pin, header), name, parameters, result))
+    if module in STATIC_INLINE:
+        inline_pin, folder, specifier = STATIC_INLINE[module]
+        for header in headers(inline_pin, folder):
+            parts += static_inline(read(inline_pin, header), specifier)
     return '\n'.join(parts)

@@ -97,6 +97,7 @@ Fuzzing and parser fixes.
 - Constants, variables and `#type` aliases get `Sources:` lines too.
 - `SDL_SysWMinfo` and `SDL_SysWMmsg` have the C members of each system, and `SDL_GetWindowWMInfo` calls SDL directly.
 - `freetype`, `SDL` and `X11` write the header's function-like macros (`FT_HAS_KERNING`, `SDL_BUTTON`, `DefaultScreen`) as procedures.
+- `Metal` has every `MTL*Make` function of its headers, such as `MTLRegionMake3D` and `MTLPackedFloat3Make`.
 - Every stdlib module is fuzzed nightly unless `tools/fuzz/targets.json` skips it, and stored cases replay in CI.
 - Hooks fuzz Json, Csv, Http, WebSocket, Tls certificates, Archive, Regex and Gltf with round trips and reader comparisons.
 - `Regex.group` and `Regex.span` return no group for a huge index instead of failing a bounds check.

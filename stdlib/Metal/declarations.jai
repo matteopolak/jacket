@@ -23433,3 +23433,124 @@ CAMetalLayer :: struct {
 #assert(offset_of(MTLIntersectionFunctionBufferArguments, "intersectionFunctionBuffer") == 0);
 #assert(offset_of(MTLIntersectionFunctionBufferArguments, "intersectionFunctionBufferSize") == 8);
 #assert(offset_of(MTLIntersectionFunctionBufferArguments, "intersectionFunctionStride") == 16);
+
+#scope_export
+// The C function `MTL4BufferRangeMake`, which the header defines.
+MTL4BufferRangeMake :: inline (bufferAddress: MTLGPUAddress, length: u64) -> MTL4BufferRange {
+    range: MTL4BufferRange;
+    range.bufferAddress = bufferAddress;
+    range.length = length;
+    return range;
+}
+
+// The C function `MTLPackedFloat3Make`, which the header defines.
+MTLPackedFloat3Make :: inline (x: float32, y: float32, z: float32) -> MTLPackedFloat3 {
+    packedFloat3: MTLPackedFloat3;
+    packedFloat3.x = x;
+    packedFloat3.y = y;
+    packedFloat3.z = z;
+
+    return packedFloat3;
+}
+
+// The C function `MTLPackedFloatQuaternionMake`, which the header defines.
+MTLPackedFloatQuaternionMake :: inline (x: float32, y: float32, z: float32, w: float32) -> MTLPackedFloatQuaternion {
+    packedQuaternion: MTLPackedFloatQuaternion;
+    packedQuaternion.x = x;
+    packedQuaternion.y = y;
+    packedQuaternion.z = z;
+    packedQuaternion.w = w;
+
+    return packedQuaternion;
+}
+
+// The C function `MTLIndirectCommandBufferExecutionRangeMake`, which the header defines.
+MTLIndirectCommandBufferExecutionRangeMake :: inline (location: u32, length: u32) -> MTLIndirectCommandBufferExecutionRange {
+    icbRange: MTLIndirectCommandBufferExecutionRange = .{ location, length };
+    return icbRange;
+}
+
+// The C function `MTLClearColorMake`, which the header defines.
+MTLClearColorMake :: inline (red: float64, green: float64, blue: float64, alpha: float64) -> MTLClearColor {
+    result: MTLClearColor;
+    result.red = red;
+    result.green = green;
+    result.blue = blue;
+    result.alpha = alpha;
+
+    return result;
+}
+
+// The C function `MTLTextureSwizzleChannelsMake`, which the header defines.
+MTLTextureSwizzleChannelsMake :: inline (r: MTLTextureSwizzle, g: MTLTextureSwizzle, b: MTLTextureSwizzle, a: MTLTextureSwizzle) -> MTLTextureSwizzleChannels {
+    swizzle: MTLTextureSwizzleChannels;
+    swizzle.red = r;
+    swizzle.green = g;
+    swizzle.blue = b;
+    swizzle.alpha = a;
+
+    return swizzle;
+}
+
+// The C function `MTLOriginMake`, which the header defines.
+MTLOriginMake :: inline (x: NSUInteger, y: NSUInteger, z: NSUInteger) -> MTLOrigin {
+    origin: MTLOrigin = .{ x, y, z };
+    return origin;
+}
+
+// The C function `MTLSizeMake`, which the header defines.
+MTLSizeMake :: inline (width: NSUInteger, height: NSUInteger, depth: NSUInteger) -> MTLSize {
+    size: MTLSize = .{ width, height, depth };
+    return size;
+}
+
+// The C function `MTLRegionMake1D`, which the header defines.
+MTLRegionMake1D :: inline (x: NSUInteger, width: NSUInteger) -> MTLRegion {
+    region: MTLRegion;
+    region.origin.x = x;
+    region.origin.y = 0;
+    region.origin.z = 0;
+    region.size.width = width;
+    region.size.height = 1;
+    region.size.depth = 1;
+
+    return region;
+}
+
+// The C function `MTLRegionMake2D`, which the header defines.
+MTLRegionMake2D :: inline (x: NSUInteger, y: NSUInteger, width: NSUInteger, height: NSUInteger) -> MTLRegion {
+    region: MTLRegion;
+    region.origin.x = x;
+    region.origin.y = y;
+    region.origin.z = 0;
+    region.size.width = width;
+    region.size.height = height;
+    region.size.depth = 1;
+
+    return region;
+}
+
+// The C function `MTLRegionMake3D`, which the header defines.
+MTLRegionMake3D :: inline (x: NSUInteger, y: NSUInteger, z: NSUInteger, width: NSUInteger, height: NSUInteger, depth: NSUInteger) -> MTLRegion {
+    region: MTLRegion;
+    region.origin.x = x;
+    region.origin.y = y;
+    region.origin.z = z;
+    region.size.width = width;
+    region.size.height = height;
+    region.size.depth = depth;
+
+    return region;
+}
+
+// The C function `MTLSamplePositionMake`, which the header defines.
+MTLSamplePositionMake :: inline (x: float32, y: float32) -> MTLSamplePosition {
+    position: MTLSamplePosition = .{ x, y };
+    return position;
+}
+
+// The C function `MTLCoordinate2DMake`, which the header defines.
+MTLCoordinate2DMake :: inline (x: float32, y: float32) -> MTLCoordinate2D {
+    result: MTLCoordinate2D = .{ x, y };
+    return result;
+}

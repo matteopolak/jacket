@@ -419,10 +419,11 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         text += '\n#scope_export\n' + dxc_identifiers(header_text)
     elif module in WINDOWS_ONLY:
         text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
-    if module in function_macros.MACROS and not raw_only:
+    if (module in function_macros.MACROS or module in function_macros.STATIC_INLINE) and not raw_only:
         pinned = dict(entry.split('=', 1) for entry in folders)
         text += '\n#scope_export\n' + function_macros.declarations(
-            module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace'))
+            module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace'),
+            lambda pin, folder: sorted(str(path.relative_to(pinned[pin])) for path in (Path(pinned[pin]) / folder).glob('*.h')))
     if raw_only:
         return text
     formatted = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
