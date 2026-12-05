@@ -24,7 +24,7 @@ The allocation wrappers tell the debugger when an allocator hands out or release
 
 ### Allocators that free everything at once
 
-An allocator that ignores `.FREE` and gives everything back at once (`Pool`, `Flat_Pool`) reports that with `release_all_allocations(Allocator.{ proc, data })` from its reset and fini. Every live range the allocator owns stops being live, and ranges handed out afterwards are tracked as new.
+An allocator that ignores `.FREE` and gives everything back at once (`Pool`, `Flat_Pool`) reports that to the debugger from its reset and fini (`allocator_released_everything` in `internal/basic-context`). Every live range the allocator owns stops being live, and ranges handed out afterwards are tracked as new.
 
 - The call costs the number of ranges that allocator owns. The debugger keeps a list per owner, keyed by the allocator's data pointer, and `destroy_heap` uses the same lists.
 - The allocator must have instance data.
@@ -39,7 +39,7 @@ Code that holds the debugger's lock and uses a `Pool` must set `context.inside_m
 
 A `Flat_Pool` reports its committed pages as one block, under the pool's own allocator. The block grows as `get` commits pages: the old record is released and a larger one recorded. The block goes away in `fini`. `reset` forgets the ranges and keeps the block.
 
-Blocks have their own record kind and index, separate from ranges, because a block can start at the address of the first range inside it. Blocks are not on an owner's list, so `release_all_allocations` never clears them.
+Blocks have their own record kind and index, separate from ranges, because a block can start at the address of the first range inside it. Blocks are not on an owner's list, so a release of everything never clears them.
 
 ## Leak reports
 

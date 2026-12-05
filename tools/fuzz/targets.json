@@ -32,11 +32,6 @@
     "known": {}
   },
   "Base64": {
-    "deny": {
-      "test_base64": "the module's own self-test: no parameters to generate, and it only repeats the unit tests",
-      "test_base64_url": "the module's own self-test: no parameters to generate, and it only repeats the unit tests",
-      "test_base64_module": "the module's own self-test: no parameters to generate, and it only repeats the unit tests"
-    },
     "arity": {
       "base64_encode": 1,
       "base64_decode": 1
