@@ -66,12 +66,12 @@
             file, opened = File.file_open(path);
             if !opened return "", false;
 
-            canonical := File.file_get_canonical_path(file);
+            canonical := Files.final_path_of_handle(file.handle);
 
             defer free(canonical);
 
             // Compare final paths on both sides: the asset folder may be a link, a short name or spelled with other separators.
-            root := File.file_get_canonical_path(base);
+            root := Files.final_path_of(base);
 
             defer free(root);
             contained := false;
@@ -150,6 +150,7 @@
 #scope_module
 #if OS != .WASM {
     File :: #import "File";
+    #if OS == .WINDOWS Files :: #import "internal/files/windows-view";
     #if OS != .WINDOWS Posix_Api :: #import "internal/bindings/posix-api";
 
     hex_digit :: (c: u8) -> s64 {

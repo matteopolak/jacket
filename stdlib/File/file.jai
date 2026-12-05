@@ -15,14 +15,14 @@ STORE_MAPPED_FILENAMES :: false;
 // Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:04:00], [@gmoshkin/dotfiles, jai/modules/My_File.jai:125]
 #if OS_IS_UNIX DUMB_LINUX_FAILURE_NUMBER :: 0x7fffffffffffffff;
 
-// A whole file's bytes, as `map_entire_file_start` returns them: `data` is the content, and the record must go back to `map_entire_file_end`.
+// A whole file's bytes, as `map_entire_file_start` returns them: `data` is the content, and the record must go back to `unmap_entire_file` of `Extensions/File_Map`.
 //
 // On Windows the bytes are a read-only view of the file (`map_info` holds the mapping) and writing to them faults;
 // elsewhere they are a copy in memory from `context.allocator`. Code should treat `data` as read-only on both.
 // Sources: [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:09:11], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27]
 Map_File_Info :: struct {
     data: string;
-    #if USE_MAP_FILE map_info: File_Map_Info;
+    #if USE_MAP_FILE map_info: View.File_View;
 }
 
 // The current position of `file` as `(success, position)`.
@@ -261,12 +261,13 @@ write_entire_file :: (name: string, builder: *String_Builder, do_reset := true) 
 
 // Gives a file's whole content as `Map_File_Info.data`; returns `ok` as `false` and empty data when the file cannot be read.
 //
-// The content is read-only and must be released with `map_entire_file_end`. On Windows it is mapped, so a large file costs
+// The content is read-only and must be released with `unmap_entire_file` of `Extensions/File_Map`. On Windows it is mapped, so a large file costs
 // no copy and the file stays open until the end call; elsewhere it is read into memory, as `read_entire_file` does.
 // `log_errors = true` reports an open failure through `context.logger`.
 //
 // ```jai
 // #import "Extensions/Environment";
+// #import "Extensions/File_Map";
 // base := environment_variable("TMPDIR");
 // if base == "" base = environment_variable("TEMP");
 // if base == "" base = "/tmp";
@@ -276,7 +277,7 @@ write_entire_file :: (name: string, builder: *String_Builder, do_reset := true) 
 // assert(write_entire_file(path, "mapped text"));
 // info, ok := map_entire_file_start(path);
 // assert(ok && info.data == "mapped text");
-// map_entire_file_end(*info);
+// unmap_entire_file(*info);
 // assert(info.data.count == 0);
 // ```
 // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:47]
@@ -290,24 +291,6 @@ map_entire_file_start :: (name: string, log_errors := false) -> Map_File_Info, b
     }
 }
 
-// Releases what `map_entire_file_start` returned and leaves `data` empty: it unmaps the view on Windows and frees the
-// text elsewhere. Do not use the old `data` afterwards. A failure to unmap is logged and `data` keeps its value.
-//
-// ```jai
-// info, ok := map_entire_file_start("notes.txt");
-// if ok map_entire_file_end(*info);
-// ```
-map_entire_file_end :: (file_info: *Map_File_Info) {
-    #if USE_MAP_FILE {
-        if !munmap_file(*file_info.map_info) {
-            context.logger("map_entire_file_end failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
-            return;
-        }
-    } else free(file_info.data);
-
-    file_info.data = "";
-}
-
 #scope_module
 Seek_Type :: enum {
     START :: 0;
@@ -316,4 +299,5 @@ Seek_Type :: enum {
 }
 
 Strings :: #import "String";
+#if OS == .WINDOWS View :: #import "internal/files/windows-view";
 Native_Path :: #import "internal/native-path";

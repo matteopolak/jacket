@@ -43,6 +43,7 @@ fn windows_target_run_reads_and_walks_real_host_files() {
         r#"
         #import "Basic";
         #import "File";
+        View :: #import "internal/files/windows-view";
         #import "File_Utilities";
         #import "Compiler";
         #run {{
@@ -62,7 +63,7 @@ fn windows_target_run_reads_and_walks_real_host_files() {
             tail, read_ok := read_entire_file(file);
             assert(read_ok && tail == "bytes: café 😀");
             free(tail);
-            assert(file_get_canonical_path(file) != "");
+            assert(View.final_path_of_handle(file.handle) != "");
             file_close(*file);
             time, size, found := file_modtime_and_size("{input}");
             assert(found && size == 22);
@@ -71,8 +72,8 @@ fn windows_target_run_reads_and_walks_real_host_files() {
             assert(count == {entry_count});
             mapped, mapped_ok := map_file("{input}");
             assert(mapped_ok && mapped.data == "host bytes: café 😀");
-            assert(munmap_file(*mapped));
-            assert(munmap_file(*mapped));
+            assert(View.release_view(*mapped));
+            assert(View.release_view(*mapped));
             assert(compare_apollo_times(current_time_monotonic(), APOLLO_TIME_INVALID) != 0);
             assert(current_time_consensus().low != 0);
             _, missing := file_open("{dir}/missing.txt");

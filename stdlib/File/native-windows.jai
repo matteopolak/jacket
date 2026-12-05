@@ -1,5 +1,4 @@
 #assert size_of(File) == 8;
-#assert size_of(File_Map_Info) == 32;
 
 // An open file. It holds the operating system's `HANDLE` and nothing else, so a copy of a `File` is the same open file, not
 // a second one. Get one from `file_open`, and give it back with `file_close` exactly once.
@@ -547,14 +546,6 @@ get_absolute_path :: inline (relative_path: string) -> string, success: bool {
 
 #scope_export
 
-// A read-only view of a whole file, from `map_file`: `data` is its content, `mapping` the mapping object and `file` the open file.
-// Give it back to `munmap_file`. Writing to `data` faults.
-File_Map_Info :: struct {
-    file: File = .{ Windows_Api.INVALID_HANDLE_VALUE };
-    mapping: Windows_Api.HANDLE = null;
-    data: string;
-}
-
 // The legacy folder id of the roaming application data folder, for Windows APIs that take one. Windows only.
 // Sources: [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:20:00], [@jblow-stream-2021-03-22-sidney-coleman-tuesdays, 1:49:10], [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 1:54:05]
 CSIDL_APPDATA :: 0x001a;
@@ -565,61 +556,21 @@ KF_FLAG_CREATE :: 0x00008000;
 // Sources: [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:20:00], [@jblow-stream-2021-03-22-sidney-coleman-tuesdays, 1:49:10]
 FOLDERID_SavedGames_uid_string :: "4C5C32FF-BB9D-43b0-B5B4-2D72E54EAAA4";
 
-// The final path of an open file, with links followed, in a new string that the caller frees; `""` when `file` is closed or
-// the system cannot say. Windows spells it with the `\\?\` prefix and `\` separators.
-file_get_canonical_path :: (file: File) -> string {
-    if !is_valid(file) return "";
-
-    capacity := Windows_Api.GetFinalPathNameByHandleW(file.handle, null, 0, 0);
-    while capacity > 0 {
-        buffer := cast(*u16) alloc(cast(s64) capacity * 2);
-
-        defer free(buffer);
-        count := Windows_Api.GetFinalPathNameByHandleW(file.handle, buffer, capacity, 0);
-        if count == 0 return "";
-
-        if count < capacity {
-            result, ok := Text.utf8_text(buffer, count);
-            if !ok return "";
-            return result;
-        }
-
-        capacity = count;
-    }
-
-    return "";
-}
-
-// The final path of the file or directory `filepath`, with links followed; `""` when it does not exist. See the overload for an open file.
-file_get_canonical_path :: (filepath: string) -> string {
-    path := Text.utf16_path(filepath);
-
-    defer free(path);
-    if !path return "";
-
-    file := File.{ Windows_Api.CreateFileW(path, 0, Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE,
-                                null, Windows_Api.OPEN_EXISTING, Windows_Api.FILE_FLAG_BACKUP_SEMANTICS, null) };
-    if !is_valid(file) return "";
-
-    defer file_close(*file);
-
-    return file_get_canonical_path(file);
-}
-
 // Maps the whole file `name` for reading and returns `ok`; an empty file succeeds with empty `data`. Give the result to
-// `munmap_file`. A failure is logged through `context.logger` when `log_errors` is `true`, and nothing needs releasing then.
+// `release_view`. A failure is logged through `context.logger` when `log_errors` is `true`, and nothing needs releasing then.
 // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:47]
-map_file :: (name: string, log_errors := false) -> File_Map_Info, bool {
-    result: File_Map_Info;
-    opened: bool;
-    result.file, opened = file_open(name, log_errors = log_errors);
+map_file :: (name: string, log_errors := false) -> View.File_View, bool {
+    result: View.File_View;
+    file, opened := file_open(name, log_errors = log_errors);
+
     if !opened return result, false;
 
-    length, sized := file_length(result.file);
+    result.file_handle = file.handle;
+    length, sized := file_length(file);
     if sized && length == 0 return result, true;
 
     if sized && length > 0 {
-        result.mapping = Windows_Api.CreateFileMappingW(result.file.handle, null, Windows_Api.PAGE_READONLY, 0, 0, null);
+        result.mapping = Windows_Api.CreateFileMappingW(file.handle, null, Windows_Api.PAGE_READONLY, 0, 0, null);
         if result.mapping {
             data := Windows_Api.MapViewOfFile(result.mapping, Windows_Api.FILE_MAP_READ, 0, 0, 0);
             if data {
@@ -631,31 +582,10 @@ map_file :: (name: string, log_errors := false) -> File_Map_Info, bool {
 
     if log_errors context.logger("map_file failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
 
-    cleaned := munmap_file(*result);
+    cleaned := View.release_view(*result);
     if !cleaned context.logger("map_file cleanup failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
 
     return result, false;
-}
-
-// Releases a `File_Map_Info`: unmaps the view, closes the mapping and the file. Safe to call again on the same record;
-// returns `false` if the system refuses.
-munmap_file :: (file_map: *File_Map_Info) -> bool {
-    if file_map.data.data {
-        if Windows_Api.UnmapViewOfFile(file_map.data.data) == 0 return false;
-        file_map.data = "";
-    }
-
-    if file_map.mapping {
-        if Windows_Api.CloseHandle(file_map.mapping) == 0 return false;
-        file_map.mapping = null;
-    }
-
-    if is_valid(file_map.file) {
-        if Windows_Api.CloseHandle(file_map.file.handle) == 0 return false;
-        file_map.file.handle = Windows_Api.INVALID_HANDLE_VALUE;
-    }
-
-    return true;
 }
 
 // The path of the machine-wide application data folder (`ProgramData`), created if missing, in a new UTF-8 string the caller frees; `""` on failure.

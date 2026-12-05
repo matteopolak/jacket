@@ -1,5 +1,11 @@
 #import "Basic";
 F :: #import "File";
+M :: #import "Extensions/File_Map";
+
+#if OS == .WINDOWS {
+    View :: #import "internal/files/windows-view";
+    Windows_Api :: #import "internal/bindings/windows-api";
+}
 
 deny_allocations :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     return null;
@@ -78,21 +84,21 @@ main :: () {
     assert(!F.delete_directory(root));
 
     #if OS == .WINDOWS {
-        canonical := F.file_get_canonical_path(moved);
+        canonical := View.final_path_of(moved);
 
         assert(canonical.count > moved.count);
         free(canonical);
         mapping, mapped := F.map_file(moved);
 
         assert(mapped && mapping.data == "a\0Z\r\nc");
-        assert(F.munmap_file(*mapping));
-        assert(!F.is_valid(mapping.file) && mapping.mapping == null && mapping.data.count == 0);
+        assert(View.release_view(*mapping));
+        assert(mapping.file_handle == Windows_Api.INVALID_HANDLE_VALUE && mapping.mapping == null && mapping.data.count == 0);
     }
 
     info, map_ok := F.map_entire_file_start(moved);
 
     assert(map_ok && info.data == "a\0Z\r\nc");
-    F.map_entire_file_end(*info);
+    M.unmap_entire_file(*info);
 
     assert(F.write_entire_file(moved, ""));
     data, read_ok = F.read_entire_file(moved, true);
@@ -102,8 +108,8 @@ main :: () {
     #if OS == .WINDOWS {
         empty_mapping, empty_mapped := F.map_file(moved);
         assert(empty_mapped && empty_mapping.data.count == 0);
-        assert(F.munmap_file(*empty_mapping));
-        assert(F.munmap_file(*empty_mapping));
+        assert(View.release_view(*empty_mapping));
+        assert(View.release_view(*empty_mapping));
     }
 
     assert(F.file_delete(moved));
