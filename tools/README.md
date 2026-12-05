@@ -168,16 +168,11 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `build_developer_check.py` | Source-build the owned Check demangler adapter against configured official LLVM. | tools |
 | `build_developer_debug.py` | Build only this worker's independent native Debug helper in this worktree. | CI, tools |
 | `build_generator_platform.py` | Build the independently authored generator host operations from this checkout. | CI, tools |
-| `check_android_apk_signing.py` | Run the Android APK signing tests against OpenSSL's libcrypto, with keys made by `openssl`. | tools |
-| `check_android_apk_signing_driven.py` | Run the APK signing tests in `stdlib/Android/tests/driven/apk-signing/` on fixtures made without the Jai code. | tools |
-| `check_android_jks.py` | Run the Android JKS generation tests against a real JDK's `keytool`, with OpenSSL as the signature verifier. | tools |
-| `check_android_wire_vectors.py` | Write the Android wire vectors from Python's own integer, hashlib and zlib code, then run the tests that read them. | tools |
 | `check_developer_anonymous_types.py` | Reviewed anonymous typedef normalization and real C ABI consumers. | tools |
 | `check_developer_bindings.py` | Build and validate the private, staged libclang C binding pipeline. | tools |
 | `check_developer_bitfield_layout.py` | Generated bitfield storage and accessors against the C compiler's layout of the same header. | tools |
 | `check_developer_check.py` | SDK-derived mangled signatures through staged Windows-only Check on the Mac host. | tools |
 | `check_developer_check_plugin.py` | Real persistent Check factory and compiler-message callback effects. | tools |
-| `check_developer_codeview_strings.py` | Original native C13 strings/checksums with independent official SDK file-ID cross-checks. | tools |
 | `check_developer_cpp_custom.py` | Targeted original C++ customization and C-model regression effects on the host. | tools |
 | `check_developer_cpp_scopes.py` | Canonical C++ scopes, explicit callback flattening and real native adapters. | tools |
 | `check_developer_cpp_wrappers.py` | Generated wrappers for C++ virtual methods, called against objects built by a C++ library. | tools |
@@ -185,13 +180,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_developer_debug_windows.py` | Cross-build owned Windows Debug code; never claim Windows execution on macOS. | tools |
 | `check_developer_declaration_visitors.py` | Public callable omission visitor over real canonical model/closure storage. | tools |
 | `check_developer_doc_comments.py` | Check header comment emission and the same parameter doc model used by hover. | tools |
-| `check_developer_dwarf_frames.py` | Produce original DWARF4 debug_frame bytes and native SDK FDE range cross-checks. | tools |
-| `check_developer_dwarf_line_wire.py` | Stage the owned DWARF line decoder and compare native bytes with existing SDK row cross-checks. | tools |
-| `check_developer_dwarf_lines.py` | Original native DWARF4 line fixtures and independently decoded SDK row cross-checks. | tools |
-| `check_developer_dwarf_types.py` | Original C DWARF type metadata drives public lookup; no Jai byte parser claim. | tools |
-| `check_developer_eh_frames.py` | Link original C objects with official LLD to obtain relocated eh_frame data. | tools |
 | `check_developer_integer_range.py` | Public signed-range checks against an original native Clang integer cross-check. | tools |
-| `check_developer_msf.py` | Produce original MSF fixtures and independent official-tool stream cross-checks. | tools |
 | `check_developer_multi_input.py` | Public multiple-header bindings and C++ bridges with actual native calls. | tools |
 | `check_developer_native_abi.py` | Compare the generated libclang layouts and enum values with the official public C headers. | tools |
 | `check_developer_native_package.py` | Actual relocated Mac native package loading, independent of SDK load paths. | tools |

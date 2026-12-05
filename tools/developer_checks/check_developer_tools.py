@@ -3,7 +3,7 @@
 
     python3 tools/developer_checks/check_developer_tools.py                        # everything this host can run
     python3 tools/developer_checks/check_developer_tools.py ManifestChecks.test_check_developer_vtables
-    python3 tools/developer_checks/check_developer_tools.py -k dwarf -v
+    python3 tools/developer_checks/check_developer_tools.py -k bindings -v
 
 Three test classes: `ManifestChecks` runs the `main()` of each `check_developer_*` / `build_developer_*`
 module in CHECKS (those with hosts are skipped elsewhere, never passed), `DrivenCases` runs each driven
@@ -27,7 +27,7 @@ import unittest
 from unittest import mock
 
 from developer_checks import build_developer_bindings
-from developer_checks.dev_common import ENV, JAIC, JAIFMT, ROOT, run_checked, sha256_file, cargo_binary, output_dir, WINDOWS_ARCHES, TRIPLES
+from developer_checks.dev_common import ENV, JAIC, JAIFMT, ROOT, run_checked, sha256_file, cargo_binary, output_dir, TRIPLES
 from developer_checks.driven_sources import driven, driven_matching
 
 PART_ENV = "JACKET_TOOLING_PART"
@@ -52,11 +52,7 @@ CHECKS = [
     ("check_developer_string_macros", ()),
     ("check_developer_declaration_visitors", ()),
     ("check_developer_integer_range", ()),
-    ("check_android_wire_vectors", ()),
     # These need a JDK and OpenSSL 3 with headers, which the Linux and macOS runners have.
-    ("check_android_jks", ("Darwin", "Linux")),
-    ("check_android_apk_signing", ("Darwin", "Linux")),
-    ("check_android_apk_signing_driven", ("Darwin", "Linux")),
     ("check_developer_cpp_scopes", ()),
     ("check_developer_anonymous_types", ()),
     ("check_developer_bitfield_layout", ()),
@@ -67,14 +63,7 @@ CHECKS = [
     ("build_developer_debug", ()),
     ("check_developer_debug_lifecycle", ()),
     ("check_developer_debug_windows", ("Darwin",)),
-    ("check_developer_msf", ()),
     ("check_developer_native_abi", ()),
-    ("check_developer_dwarf_lines", ()),
-    ("check_developer_dwarf_line_wire", ()),
-    ("check_developer_dwarf_frames", ()),
-    ("check_developer_eh_frames", ()),
-    ("check_developer_dwarf_types", ()),
-    ("check_developer_codeview_strings", ()),
     ("check_developer_profiler_windows", ("Darwin",)),
 ]
 
@@ -224,21 +213,6 @@ def inline_setup():
     (framework / "Headers").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-module-header.h", framework / "Headers/OriginalNative.h")
     prepare_clang_time_inputs()
-    run([prefix / "bin/clang", "-target", TRIPLES["linux-x64"], "-g", "-fno-omit-frame-pointer",
-         "-c", "stdlib/Debug_Info/tests/driven/dwarf-native.c", "-o", output_dir("developer-tools-dwarf.o")])
-    run([prefix / "bin/llvm-objcopy", "--dump-section", f".eh_frame={output_dir('developer-tools-eh-frame.bin')}",
-         output_dir("developer-tools-dwarf.o")])
-    for architecture, triple in WINDOWS_ARCHES:
-        object_path = output_dir(f"developer-tools-codeview-{architecture}.obj")
-        data_path = output_dir(f"developer-tools-codeview-{architecture}.bin")
-        run([prefix / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-target", triple,
-             "-c", "stdlib/Debug_Info/tests/driven/codeview-lines.c", "-o", object_path])
-        run([prefix / "bin/llvm-objcopy", "--dump-section", f".data={data_path}", object_path])
-        register_object = output_dir(f"developer-tools-codeview-register-{architecture}.obj")
-        register_data = output_dir(f"developer-tools-codeview-register-{architecture}.bin")
-        run([prefix / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-target", triple,
-             "-c", "stdlib/Debug_Info/tests/driven/codeview-register.c", "-o", register_object])
-        run([prefix / "bin/llvm-objcopy", "--dump-section", f".data={register_data}", register_object])
     run([prefix / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", prefix / "include",
          "stdlib/Bindings_Generator/tests/driven/bindings-sdk-layout.c", "-o", output_dir("developer-tools-sdk-layout")])
     run([output_dir("developer-tools-sdk-layout")], output="CXString=16 CXCursor=32 CXType=24 CXUnsavedFile=24\nCXIndexOptions=24 PreambleStoragePath=8 InvocationEmissionPath=16\nCXToken=24 ptr_data=16 CXTokenKind=4\n")
@@ -356,14 +330,7 @@ def inline_lint():
              *sorted((ROOT / "stdlib/Bindings_Generator").glob("*.jai")),
              *sorted((ROOT / "stdlib/internal/developer-tools").rglob("*.jai")),
              *driven_matching("*.jai"),
-             output_dir("developer-tools-native-abi.jai"), VISITOR_EXPECTED,
-             output_dir("developer-tools-dwarf-line-expected.jai"),
-             output_dir("developer-tools-dwarf-frame-expected.jai"),
-             output_dir("developer-tools-eh-frame-expected.jai"),
-             output_dir("developer-tools-dwarf-type-expected.jai"),
-             output_dir("developer-tools-codeview-string-expected.jai"),
-             output_dir("developer-tools-dwarf-line-wire.jai"),
-             output_dir("developer-tools-dwarf-line-wire-expected.jai")]
+             output_dir("developer-tools-native-abi.jai"), VISITOR_EXPECTED]
     format_paths = [*paths, *sorted((ROOT / "tests/compiler/rejections").glob("*.jai")),
                     *sorted((ROOT / "tests/compiler/metaprograms").glob("*.jai")),
                     ROOT / "stdlib/Iprof/tests/driven/iprof-client-input.jai.inc"]
@@ -408,7 +375,7 @@ def inline_windows_checks():
     for cpu in ["x64", "arm64"]:
         run([JAIC, "stdlib/Debug/tests/driven/debug-windows-contract.jai", "-check", "-os", "windows", "-cpu", cpu])
         for os_name in ["linux", "windows"]:
-            for case in ["msf-wire", "msf-public", "debug-int-set", "dwarf-cfa", "dwarf-line-query", "dwarf-type-lookup", "dwarf-fde", "codeview-strings", "bindings-equivalence", "iprof-history-values", "iprof-stack-depth", "iprof-manual-clock", "bindings-clang-time", "bindings-clang-tokens", "bindings-clang-build-system", "bindings-clang-source", "bindings-clang-cpp"]:
+            for case in ["debug-int-set", "bindings-equivalence", "iprof-history-values", "iprof-stack-depth", "iprof-manual-clock", "bindings-clang-time", "bindings-clang-tokens", "bindings-clang-build-system", "bindings-clang-source", "bindings-clang-cpp"]:
                 run([JAIC, driven(f"{case}.jai"), "-check", "-os", os_name, "-cpu", cpu])
 
 
@@ -423,10 +390,6 @@ def inline_check_rejections():
                                   cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60)
     if private_time.returncode != 1 or "no exported member `time_t`" not in private_time.stderr:
         raise RuntimeError("Bindings_Generator must not export its private native time_t alias")
-    private_page = subprocess.run([str(JAIC), "tests/compiler/rejections/msf-private-page.jai", "-check"],
-                                  cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60)
-    if private_page.returncode != 1 or "no exported member `UPN`" not in private_page.stderr:
-        raise RuntimeError("Debug_Info must not add an export for the contextual page-number alias")
     private_profile = subprocess.run([str(JAIC), "tests/compiler/rejections/iprof-private-runtime.jai", "-check"],
                                      cwd=ROOT, env=ENV, text=True, capture_output=True, timeout=60)
     if private_profile.returncode != 1 or "unknown identifier `profile_owner`" not in private_profile.stderr:
@@ -435,8 +398,7 @@ def inline_check_rejections():
 
 def inline_iprof_rejections():
     for case, diagnostic in [("iprof-unbalanced", "Iprof: zone_end without an active zone"),
-                              ("iprof-depth", "Iprof: maximum profiling depth exceeded"),
-                              ("msf-page-bounds", "Debug_Info: page outside initialized free-page map")]:
+                              ("iprof-depth", "Iprof: maximum profiling depth exceeded")]:
         fixture = ROOT / f"tests/compiler/rejections/{case}.jai"
         for mode in ["interp", "0", "2"]:
             executable = output_dir(f"developer-tools-{case}-o{mode}")
@@ -469,7 +431,6 @@ CASES = [
     "bindings-sdk-roundtrip",
     "bindings-clang-api",
     "print-vars",
-    "dwarf-cfa",
     "debug-native",
     "iprof-report",
     "codex-inspection",
@@ -480,8 +441,6 @@ CASES = [
     "bindings-clang-options",
     "bindings-macros",
     "bindings-macros-roundtrip",
-    "codeview-lines",
-    "codeview-register",
     "bindings-macro-custom",
     "bindings-macro-custom-roundtrip",
     "bindings-macro-enums",
@@ -491,8 +450,6 @@ CASES = [
     "bindings-cpp-fragments",
     "bindings-model-properties",
     "bindings-model-properties-roundtrip",
-    "msf-wire",
-    "msf-public",
     "debug-int-set",
     "bindings-clang-tokens",
     "print-vars-expressions",
@@ -500,25 +457,17 @@ CASES = [
     "bindings-native-abi",
     "bindings-clang-source",
     "bindings-clang-cpp",
-    "dwarf-line-query",
-    "dwarf-line-wire",
-    "dwarf-fde",
     "bindings-clang-time",
-    "dwarf-eh-frame",
     "bindings-bridge",
     "bindings-bridge-roundtrip",
     "bindings-equivalence",
-    "dwarf-type-lookup",
     "bindings-cpp-workflow",
     "bindings-cpp-workflow-roundtrip",
-    "codeview-strings",
-    "codeview-sentinels",
     "iprof-history-values",
     "iprof-stack-depth",
     "iprof-manual-clock",
     "iprof-client-setup",
     "codex-metrics",
-    "msf-page-bits",
 ]
 
 
@@ -536,22 +485,8 @@ def case_groups():
 # What a test reads that a manifest check leaves under target/ (fixture binaries, expected-value fragments the check
 # generates and a case #loads, evidence JSON). Everything else comes from `inline_setup`.
 NEEDS = {
-    "check_developer_dwarf_line_wire": ["check_developer_dwarf_lines"],
     "bindings-native-abi": ["check_developer_native_abi"],
-    "dwarf-line-query": ["check_developer_dwarf_lines"],
-    "dwarf-line-wire": ["check_developer_dwarf_lines", "check_developer_dwarf_line_wire"],
-    "dwarf-fde": ["check_developer_dwarf_frames"],
-    "dwarf-eh-frame": ["check_developer_eh_frames"],
-    "dwarf-type-lookup": ["check_developer_dwarf_types"],
-    "codeview-strings": ["check_developer_codeview_strings"],
-    "msf-wire": ["check_developer_msf"],
-    "msf-public": ["check_developer_msf"],
-    "msf-page-bits": ["check_developer_msf"],
-    "windows_checks": ["check_developer_dwarf_lines", "check_developer_dwarf_frames", "check_developer_dwarf_types",
-                       "check_developer_codeview_strings", "check_developer_msf"],
-    "lint": ["check_developer_native_abi", "check_developer_dwarf_lines", "check_developer_dwarf_line_wire",
-             "check_developer_dwarf_frames", "check_developer_eh_frames", "check_developer_dwarf_types",
-             "check_developer_codeview_strings", "check_developer_msf"],
+    "lint": ["check_developer_native_abi"],
 }
 
 

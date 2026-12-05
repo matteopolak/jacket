@@ -750,51 +750,6 @@ def main():
             "public Windows Process",
             "native execution" if os.name == "nt" else "source/cross-build only",
         )
-    native_sections = (
-        ROOT / "stdlib/Runtime_Support_Crash_Handler/tests/windows-native-sections.jai"
-    )
-    if args.cross_check:
-        for target_cpu in ["x64", "arm64"]:
-            attempt(
-                [
-                    compiler,
-                    native_sections,
-                    "-os",
-                    "windows",
-                    "-cpu",
-                    target_cpu,
-                    "-check",
-                    "-no_dce",
-                ],
-                env,
-            )
-    if (os.name == "nt" and (args.native or args.windows_crash)) or args.windows_build:
-        before = len(failures)
-        target = [] if os.name == "nt" else ["-os", "windows", "-cpu", cpu]
-        for optimization in ["-O0", "-O2"]:
-            executable = output / (
-                "windows-crash-native-sections" + optimization + ".exe"
-            )
-            if (
-                attempt(
-                    [
-                        compiler,
-                        native_sections,
-                        *target,
-                        optimization,
-                        "-exe",
-                        executable,
-                    ],
-                    env,
-                )
-                and os.name == "nt"
-            ):
-                attempt([executable], env, "ok\n")
-        report(
-            before,
-            "native compiled-symbol PE sections",
-            "execution" if os.name == "nt" else "cross-build only",
-        )
     if args.windows_crash:
         if os.name == "nt":
             # Native SDK lifecycle assertions execute only on an actual ARM64 OS.

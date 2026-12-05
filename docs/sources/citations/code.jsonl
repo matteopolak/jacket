@@ -28,9 +28,6 @@
 {"declaration": "Android/Toolchain.get_ndk_paths", "key": "apilatosba/nvidia_sadeg", "locator": "modules/Vulkan_Memory_Allocator/generate.jai:52", "tier": "code", "date": "2026-08-29"}
 {"declaration": "Android/Toolchain.get_ndk_paths", "key": "gufnz/jai", "locator": "oldModules/BuildCpp.jai:223", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Android/Toolchain.get_ndk_paths", "key": "orangelightning219/jai-modules", "locator": "extended_freetype/generate.jai:218", "tier": "code", "date": "2026-10-25"}
-{"declaration": "Android/Toolchain.read", "key": "arjenwitteveen/jai-midi", "locator": "platforms/linux.jai:410", "tier": "code", "date": "2026-10-19"}
-{"declaration": "Android/Toolchain.read", "key": "demonkingswarn/josh", "locator": "main.jai:745", "tier": "code", "date": "2026-11-15"}
-{"declaration": "Android/Toolchain.read", "key": "fda0/mati-engine", "locator": "uci.jai:16", "tier": "code", "date": "2026-08-17"}
 {"declaration": "Android/Toolchain.run_android_link_command", "key": "creikey/fastcord", "locator": "build.jai:292", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Android/Toolchain.run_android_link_command", "key": "dstasio/vulkan_sandbox", "locator": "build.jai:172", "tier": "code", "date": "2026-05-18"}
 {"declaration": "Android/Toolchain.run_android_link_command", "key": "lalishansh/gpu-rhi", "locator": "build.jai:518", "tier": "code", "date": "2026-11-10"}
@@ -2388,6 +2385,7 @@
 {"declaration": "Runtime_Support_Crash_Handler.EXCEPTION_POINTERS", "key": "yasinkaraaslan/gaco", "locator": "Gaco/backends/d3d11.jai:1533", "tier": "code", "date": "2026-12-02"}
 {"declaration": "Runtime_Support_Crash_Handler.handle_exception", "key": "yasinkaraaslan/gaco", "locator": "Gaco/backends/d3d11.jai:1540", "tier": "code", "date": "2026-12-02"}
 {"declaration": "Runtime_Support_Crash_Handler.handle_signal", "key": "gmoshkin/dotfiles", "locator": "jai/modules/My_Crash_Handler/macos.jai:19", "tier": "code", "date": "2026-10-26"}
+{"declaration": "Runtime_Support_Crash_Handler.init", "key": "focus-editor/focus", "locator": "modules/Runtime_Support.jai:444", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Runtime_Support_Crash_Handler.size_t", "key": "arjenwitteveen/jai-midi", "locator": "platforms/bindings/linux.jai:1359", "tier": "code", "date": "2026-10-19"}
 {"declaration": "Shared_Memory_Channel.Read_Channel", "key": "nick-celestin-zizic/joogle", "locator": "codex_view/src/live_allocations.jai:369", "tier": "code", "date": "2025-03-18"}
 {"declaration": "Shared_Memory_Channel.Read_Channel", "key": "paylanon/bbfov", "locator": "common.jai:19", "tier": "code", "date": "2026-08-22"}
@@ -3137,7 +3135,6 @@
 {"declaration": "Xar.xar_add", "key": "fda0/treasure", "locator": "src/modules/tr_box_layout.jai:670", "tier": "code", "date": "2026-01-13"}
 {"declaration": "Xar.xar_add", "key": "tackwin/iceescape", "locator": "src/Instance.jai:322", "tier": "code", "date": "2026-11-07"}
 {"declaration": "Xar.xar_reset", "key": "tackwin/iceescape", "locator": "src/Instance.jai:193", "tier": "code", "date": "2026-11-07"}
-{"declaration": "executable_formats.Coff", "key": "nohenry/jai_os", "locator": "modules/Kernel/module.jai:249", "tier": "code", "date": "2026-05-16"}
 {"declaration": "executable_formats.Coff_Data_Directory_Index", "key": "nohenry/jai_os", "locator": "modules/Kernel/module.jai:378", "tier": "code", "date": "2026-05-16"}
 {"declaration": "executable_formats.Elf_Abi", "key": "segcore/elf", "locator": "elf.jai:18", "tier": "code", "date": "2026-02-05"}
 {"declaration": "executable_formats.Elf_Class", "key": "segcore/elf", "locator": "elf.jai:15", "tier": "code", "date": "2026-02-05"}
@@ -3147,17 +3144,7 @@
 {"declaration": "executable_formats.Elf_Relocation_Type", "key": "segcore/elf", "locator": "elf.jai:100", "tier": "code", "date": "2026-02-05"}
 {"declaration": "executable_formats.Elf_Section_Header", "key": "segcore/elf", "locator": "readelf.jai:50", "tier": "code", "date": "2026-02-05"}
 {"declaration": "executable_formats.Elf_Symbol", "key": "segcore/elf", "locator": "readelf.jai:111", "tier": "code", "date": "2026-02-05"}
-{"declaration": "executable_formats.Elf_Symbol_Id", "key": "segcore/elf", "locator": "elf.jai:101", "tier": "code", "date": "2026-02-05"}
 {"declaration": "executable_formats.Elf_Type", "key": "segcore/elf", "locator": "elf.jai:23", "tier": "code", "date": "2026-02-05"}
-{"declaration": "executable_formats.apply_relocations", "key": "gmoshkin/dotfiles", "locator": "jai/stuff.jai:697", "tier": "code", "date": "2026-10-26"}
-{"declaration": "executable_formats.get_binding", "key": "segcore/elf", "locator": "readelf.jai:125", "tier": "code", "date": "2026-02-05"}
-{"declaration": "executable_formats.get_section_data", "key": "gmoshkin/dotfiles", "locator": "jai/stuff.jai:696", "tier": "code", "date": "2026-10-26"}
-{"declaration": "executable_formats.get_section_data", "key": "nohenry/jai_os", "locator": "boot/main.jai:188", "tier": "code", "date": "2026-05-16"}
-{"declaration": "executable_formats.get_section_name", "key": "nohenry/jai_os", "locator": "modules/Kernel/module.jai:363", "tier": "code", "date": "2026-05-16"}
-{"declaration": "executable_formats.get_type", "key": "segcore/elf", "locator": "readelf.jai:124", "tier": "code", "date": "2026-02-05"}
-{"declaration": "executable_formats.get_visibility", "key": "segcore/elf", "locator": "readelf.jai:126", "tier": "code", "date": "2026-02-05"}
-{"declaration": "executable_formats.parse_elf", "key": "nohenry/jai_os", "locator": "boot/main.jai:148", "tier": "code", "date": "2026-05-16"}
-{"declaration": "executable_formats.parse_pe", "key": "nohenry/jai_os", "locator": "boot/main.jai:178", "tier": "code", "date": "2026-05-16"}
 {"declaration": "executable_formats.section", "key": "alourencodev/logssaurus", "locator": "module.jai:63", "tier": "code", "date": "2025-03-22"}
 {"declaration": "md5.md5", "key": "mimhufford/adventofcode", "locator": "2016/05.jai:20", "tier": "code", "date": "2026-12-03"}
 {"declaration": "md5.md5", "key": "notstrahinja/file_hasher", "locator": "main.jai:30", "tier": "code", "date": "2026-07-08"}
