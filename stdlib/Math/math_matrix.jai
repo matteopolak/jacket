@@ -520,7 +520,7 @@ make_translation_matrix4 :: (v: Vector3) -> Matrix4 {
 // assert(transform_point(moved, xyz(1, 1, 1)) == xyz(7, 2, 2));
 // ```
 // Sources: [@grouflon/yae-jai, camera.jai:56], [@autols/autolib, physics.jai:628], [@sehgel/jai_snake, main.jai:1182]
-translate :: (using m: Matrix4, t: Vector3) -> Matrix4 {
+translate :: (m: Matrix4, t: Vector3) -> Matrix4 {
     r := m;
     r._14 += t.x;
     r._24 += t.y;
@@ -542,7 +542,7 @@ translate :: (using m: Matrix4, t: Vector3) -> Matrix4 {
 // assert(transform_point(moved, xyz(1, 1, 1)) == xyz(7, 2, 2));
 // ```
 // Sources: [@grouflon/yae-jai, camera.jai:56], [@autols/autolib, physics.jai:628], [@sehgel/jai_snake, main.jai:1182]
-translate :: (using m: *Matrix4, t: Vector3) {
+translate :: (m: *Matrix4, t: Vector3) {
     m.* = translate(m.*, t);
 }
 

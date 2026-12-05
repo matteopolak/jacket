@@ -113,10 +113,10 @@ get_normal :: (p: Plane3) -> Vector3 {
 // assert(w == xy(1, 0));
 // ```
 // Sources: [@jblow-stream-2025-02-24-christmas-compiler-cleanup-club, 1:02:03], [@jblow-stream-2023-12-18-game-n-compiler, 2:33:56], [@4iwen/raytracing, main.jai:23]
-normalize :: (using p: Plane3) -> Plane3 {
-    n := length(normal);
+normalize :: (p: Plane3) -> Plane3 {
+    n := length(p.normal);
     if n == 0 return p;
-    return .{ a / n, b / n, c / n, d / n };
+    return .{ p.a / n, p.b / n, p.c / n, p.d / n };
 } @UseResult
 
 // The plane through three points, with a unit normal.

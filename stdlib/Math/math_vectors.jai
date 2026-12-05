@@ -55,7 +55,7 @@ length :: (a: Vector2) -> float {
 // assert(abs(xyz(-1, 2, -3)) == xyz(1, 2, 3));
 // ```
 // Sources: [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 1:31:42], [@dinkelspiel/lavender, src/compositor/anim.jai:26], [@mimhufford/adventofcode, 2017/03.jai:19]
-abs :: inline (using v: Vector2) -> Vector2 {
+abs :: inline (v: Vector2) -> Vector2 {
     return .{ abs(v.x), abs(v.y) };
 } @UseResult
 
@@ -328,7 +328,7 @@ length :: (a: Vector3) -> float {
 // assert(abs(xyz(-1, 2, -3)) == xyz(1, 2, 3));
 // ```
 // Sources: [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 1:31:42], [@dinkelspiel/lavender, src/compositor/anim.jai:26], [@mimhufford/adventofcode, 2017/03.jai:19]
-abs :: inline (using v: Vector3) -> Vector3 {
+abs :: inline (v: Vector3) -> Vector3 {
     return .{ abs(v.x), abs(v.y), abs(v.z) };
 } @UseResult
 
@@ -623,7 +623,7 @@ length :: (a: Vector4) -> float {
 // assert(abs(xyz(-1, 2, -3)) == xyz(1, 2, 3));
 // ```
 // Sources: [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 1:31:42], [@dinkelspiel/lavender, src/compositor/anim.jai:26], [@mimhufford/adventofcode, 2017/03.jai:19]
-abs :: inline (using v: Vector4) -> Vector4 {
+abs :: inline (v: Vector4) -> Vector4 {
     return .{ abs(v.x), abs(v.y), abs(v.z), abs(v.w) };
 } @UseResult
 
@@ -953,8 +953,8 @@ make_vector3 :: (c: [3] float) -> Vector3 {
 // assert(make_vector3(xy(1, 2), 3) == xyz(1, 2, 3));
 // ```
 // Sources: [@beattiecameron/gltf_parser, example.jai:63], [@bsalmon842/bs_modules, gltf_parser/module.jai:1357], [@sjbarras/gltf_parser, example.jai:63]
-make_vector3 :: (using v: Vector2, z: float) -> Vector3 {
-    return .{ x, y, z };
+make_vector3 :: (v: Vector2, z: float) -> Vector3 {
+    return .{ v.x, v.y, z };
 }
 
 // A vector from an array of x, y, z.
@@ -984,7 +984,7 @@ xyz :: (c: [3] float) -> Vector3 {
 // assert(xyz(xy(1, 2), 3) == xyz(1, 2, 3));
 // ```
 // Sources: [@kujukuju/kodajai, src/2d/Camera2.jai:13], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225], [@de-senk/pimp, examples/main.jai:62]
-xyz :: (using v: Vector2, z: float) -> Vector3 {
+xyz :: (v: Vector2, z: float) -> Vector3 {
     return make_vector3(v, z);
 }
 
@@ -1001,8 +1001,8 @@ xyz :: (using v: Vector2, z: float) -> Vector3 {
 // assert(make_vector4(xyz(1, 2, 3), 1) == xyzw(1, 2, 3, 1));
 // ```
 // Sources: [@jblow-2017-08-04-slideshow-program-part-2-input-handling, 0:07:17], [@irvingwash/metal, source/developer/debug_drawing.jai:169], [@ivo-balbaert/the_way_to_jai, examples/33/33.2B_bouncing_square.jai:60]
-make_vector4 :: (using v: Vector2, z: float, w: float) -> Vector4 {
-    return .{ x, y, z, w };
+make_vector4 :: (v: Vector2, z: float, w: float) -> Vector4 {
+    return .{ v.x, v.y, z, w };
 }
 
 // Extends a `Vector3` with a w component.
@@ -1017,8 +1017,8 @@ make_vector4 :: (using v: Vector2, z: float, w: float) -> Vector4 {
 // assert(make_vector4(xyz(1, 2, 3), 1) == xyzw(1, 2, 3, 1));
 // ```
 // Sources: [@jblow-2017-08-04-slideshow-program-part-2-input-handling, 0:07:17], [@irvingwash/metal, source/developer/debug_drawing.jai:169], [@ivo-balbaert/the_way_to_jai, examples/33/33.2B_bouncing_square.jai:60]
-make_vector4 :: (using v: Vector3, w: float) -> Vector4 {
-    return .{ x, y, z, w };
+make_vector4 :: (v: Vector3, w: float) -> Vector4 {
+    return .{ v.x, v.y, v.z, w };
 }
 
 // Extends a `Vector2` with z and w components.
@@ -1034,7 +1034,7 @@ make_vector4 :: (using v: Vector3, w: float) -> Vector4 {
 // assert(xyzw(xy(1, 2), 3, 4) == xyzw(1, 2, 3, 4));
 // ```
 // Sources: [@kooparse/ui_builder, demo/demo.jai:652], [@kooparse/pixel_maker, demo/demo.jai:122], [@de-senk/pimp, examples/src/draw_commands.jai:824]
-xyzw :: (using v: Vector2, z: float, w: float) -> Vector4 {
+xyzw :: (v: Vector2, z: float, w: float) -> Vector4 {
     return make_vector4(v, z, w);
 }
 
@@ -1050,7 +1050,7 @@ xyzw :: (using v: Vector2, z: float, w: float) -> Vector4 {
 // assert(xyzw(xy(1, 2), 3, 4) == xyzw(1, 2, 3, 4));
 // ```
 // Sources: [@kooparse/ui_builder, demo/demo.jai:652], [@kooparse/pixel_maker, demo/demo.jai:122], [@de-senk/pimp, examples/src/draw_commands.jai:824]
-xyzw :: (using v: Vector3, w: float) -> Vector4 {
+xyzw :: (v: Vector3, w: float) -> Vector4 {
     return make_vector4(v, w);
 }
 

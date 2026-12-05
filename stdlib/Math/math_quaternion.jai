@@ -76,7 +76,7 @@ length :: (a: Quaternion) -> float {
 // assert(z == Quaternion.{});
 // ```
 // Sources: [@irvingwash/metal, modules/More_Math/module.jai:37], [@4iwen/voxerra, engine/ui/widgets.jai:117], [@carterhall/ender, main.jai:227]
-normalize_or_identity :: (using q: *Quaternion) -> float {
+normalize_or_identity :: (q: *Quaternion) -> float {
     wide := length_wide(q.*);
     n := cast(float) wide;
 
@@ -179,13 +179,13 @@ slerp :: (start: Quaternion, end: Quaternion, t: float) -> Quaternion {
 // assert(q == Quaternion.{});
 // ```
 // Sources: [@autols/autolib, physics.jai:262], [@alecgoncharow/tinyrenderer-jai, src/main.jai:53], [@carterhall/ender, main.jai:223]
-set_from_axis_and_angle :: (using q: *Quaternion, v: Vector3, theta: float) {
+set_from_axis_and_angle :: (q: *Quaternion, v: Vector3, theta: float) {
     s := sin(theta / 2);
 
-    x = v.x * s;
-    y = v.y * s;
-    z = v.z * s;
-    w = cos(theta / 2);
+    q.x = v.x * s;
+    q.y = v.y * s;
+    q.z = v.z * s;
+    q.w = cos(theta / 2);
 }
 
 // Sets `*q` to a rotation about an axis. The axis is not normalized, so pass a unit vector.
@@ -224,7 +224,7 @@ set_from_axis_and_angle :: inline (q: *Quaternion, x: float, y: float, z: float,
 // assert(abs(y - 1) < 0.0001 && abs(x) < 0.0001 && abs(z) < 0.0001 && abs(theta - 1) < 0.0001);
 // ```
 // Sources: [@autols/autolib, physics.jai:610], [@mintoya/open-jai, utils/stress.jai:2838]
-get_axis_and_angle :: (using q: Quaternion) -> x: float64, y: float64, z: float64, theta: float64 {
+get_axis_and_angle :: (q: Quaternion) -> x: float64, y: float64, z: float64, theta: float64 {
     s := sqrt(cast(float64) (q.x * q.x + q.y * q.y + q.z * q.z));
     if s == 0 return 1, 0, 0, 0;
     return q.x / s, q.y / s, q.z / s, 2 * atan2(s, cast(float64) q.w);
@@ -243,8 +243,8 @@ get_axis_and_angle :: (using q: Quaternion) -> x: float64, y: float64, z: float6
 // assert(abs(p.w - 1) < 0.0001 && abs(p.z) < 0.0001);
 // ```
 // Sources: [@tracemyers/ack, entity/component.jai:199], [@breush/lava-jai, modules/Chamber/linear-algebra/mat.jai:97], [@dirthutgames/emberborn-voxel, src/math/math.jai:97]
-conjugate :: (using q: Quaternion) -> Quaternion {
-    return .{ -x, -y, -z, w };
+conjugate :: (q: Quaternion) -> Quaternion {
+    return .{ -q.x, -q.y, -q.z, q.w };
 }
 
 // Rotates a vector or a matrix.
@@ -305,21 +305,21 @@ rotate :: (v: *Vector3, q: Quaternion) {
 // assert(abs(v.x) < 0.0001 && abs(v.y - 1) < 0.0001);
 // ```
 // Sources: [@yasinkaraaslan/gaco, examples/screenshot/camera.jai:38], [@bhattaraiashish/pixl, source/scene.jai:717]
-set_rotation :: (using m: *$T/interface AnyMatrix3, q: Quaternion) {
+set_rotation :: (m: *$T/interface AnyMatrix3, q: Quaternion) {
     x := q.x;
     y := q.y;
     z := q.z;
     w := q.w;
 
-    _11 = 1 - 2 * (y * y + z * z);
-    _12 = 2 * (x * y - z * w);
-    _13 = 2 * (x * z + y * w);
-    _21 = 2 * (x * y + z * w);
-    _22 = 1 - 2 * (x * x + z * z);
-    _23 = 2 * (y * z - x * w);
-    _31 = 2 * (x * z - y * w);
-    _32 = 2 * (y * z + x * w);
-    _33 = 1 - 2 * (x * x + y * y);
+    m._11 = 1 - 2 * (y * y + z * z);
+    m._12 = 2 * (x * y - z * w);
+    m._13 = 2 * (x * z + y * w);
+    m._21 = 2 * (x * y + z * w);
+    m._22 = 1 - 2 * (x * x + z * z);
+    m._23 = 2 * (y * z - x * w);
+    m._31 = 2 * (x * z - y * w);
+    m._32 = 2 * (y * z + x * w);
+    m._33 = 1 - 2 * (x * x + y * y);
 }
 
 // A rotation matrix of type `T`: the identity with the rotation written in.
@@ -357,38 +357,38 @@ rotation_matrix :: ($T: Type, q: Quaternion) -> T {
 // assert(abs(dot_product(q, back)) > 0.9999);
 // ```
 // Sources: [@irvingwash/metal, modules/More_Math/module.jai:226], [@breush/lava-jai, modules/Chamber/linear-algebra/mat.jai:51], [@4iwen/voxerra, engine/math/transform.jai:90]
-get_rotation :: (using m: $T/interface AnyMatrix3) -> Quaternion {
+get_rotation :: (m: $T/interface AnyMatrix3) -> Quaternion {
     q: Quaternion;
-    tr := _11 + _22 + _33;
+    tr := m._11 + m._22 + m._33;
 
     if tr > 0 {
         s := 2 * sqrt(tr + 1);
 
         q.w = s / 4;
-        q.x = (_32 - _23) / s;
-        q.y = (_13 - _31) / s;
-        q.z = (_21 - _12) / s;
-    } else if _11 > _22 && _11 > _33 {
-        s := 2 * sqrt(1 + _11 - _22 - _33);
+        q.x = (m._32 - m._23) / s;
+        q.y = (m._13 - m._31) / s;
+        q.z = (m._21 - m._12) / s;
+    } else if m._11 > m._22 && m._11 > m._33 {
+        s := 2 * sqrt(1 + m._11 - m._22 - m._33);
 
         q.x = s / 4;
-        q.y = (_12 + _21) / s;
-        q.z = (_13 + _31) / s;
-        q.w = (_32 - _23) / s;
-    } else if _22 > _33 {
-        s := 2 * sqrt(1 + _22 - _11 - _33);
+        q.y = (m._12 + m._21) / s;
+        q.z = (m._13 + m._31) / s;
+        q.w = (m._32 - m._23) / s;
+    } else if m._22 > m._33 {
+        s := 2 * sqrt(1 + m._22 - m._11 - m._33);
 
         q.y = s / 4;
-        q.x = (_12 + _21) / s;
-        q.z = (_23 + _32) / s;
-        q.w = (_13 - _31) / s;
+        q.x = (m._12 + m._21) / s;
+        q.z = (m._23 + m._32) / s;
+        q.w = (m._13 - m._31) / s;
     } else {
-        s := 2 * sqrt(1 + _33 - _11 - _22);
+        s := 2 * sqrt(1 + m._33 - m._11 - m._22);
 
         q.z = s / 4;
-        q.x = (_13 + _31) / s;
-        q.y = (_23 + _32) / s;
-        q.w = (_21 - _12) / s;
+        q.x = (m._13 + m._31) / s;
+        q.y = (m._23 + m._32) / s;
+        q.w = (m._21 - m._12) / s;
     }
 
     return q;
