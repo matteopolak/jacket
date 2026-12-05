@@ -46,31 +46,11 @@ main :: () {
     assert(contains(captured, "quoted") && !contains(captured, "zero calls"));
     assert(contains(captured, "250 | 500 | 3"));
 
-    push_context {
-        context.logger = capture;
-        I.log_text_report(*report, min_self_time = 300);
-    }
-
-    assert(!contains(captured, "quoted"));
-
-    push_context {
-        context.logger = capture;
-        I.log_text_report(*report, min_hier_time = 600);
-    }
-
-    assert(!contains(captured, "quoted"));
-
-    push_context {
-        context.logger = capture;
-        I.log_text_report(*report, min_self_time = 250, min_hier_time = 500);
-    }
-
-    assert(contains(captured, "quoted"));
     array_add(*report.records, I.Report_Row.{ name = "negative measurement", self_time = -1, hier_time = -2, calls = 1 });
 
     push_context {
         context.logger = capture;
-        I.log_text_report(*report, min_self_time = -0.1, min_hier_time = -0.1);
+        I.log_text_report(*report);
     }
 
     assert(contains(captured, "negative measurement"));

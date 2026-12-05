@@ -1,6 +1,5 @@
 // Logs a report as text: a title line, a header, then one line per zone with its self time and
-// hierarchical time in milliseconds, its call count and its heat. Rows below `min_self_time`
-// or `min_hier_time` (milliseconds, 0 for all) are skipped.
+// hierarchical time in milliseconds, its call count and its heat.
 //
 // ```jai,skip_on(wasm)
 // #import "Iprof"(IMPORT_MODE = .CLIENT, MANUAL_MODE = true, USE_GRAPHICS = false, DO_HISTORY = false);
@@ -16,7 +15,7 @@
 // }
 // ```
 // Sources: [@c4llv07e/jai_projects, graph.jai:370]
-log_text_report :: (report: *Report, min_self_time := 0., min_hier_time := 0.) {
+log_text_report :: (report: *Report) {
     prior_runtime_guard := Iprof_Context.set_active(true);
 
     defer Iprof_Context.set_active(prior_runtime_guard);
@@ -36,7 +35,7 @@ log_text_report :: (report: *Report, min_self_time := 0., min_hier_time := 0.) {
     append(*builder, "\n");
 
     for row: report.records {
-        if !report_row_visible(row) || (min_self_time > 0 && row.self_time < min_self_time) || (min_hier_time > 0 && row.hier_time < min_hier_time) continue;
+        if !report_row_visible(row) continue;
         for 0..max(cast(s64) 0, row.indent) - 1 append(*builder, "  ");
         if row.prefix append(*builder, string.{ 1, *row.prefix });
         print_to_builder(*builder, "% | % | % | % | %\n", row.name, row.self_time, row.hier_time, row.calls, row.heat);
