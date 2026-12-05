@@ -25,6 +25,7 @@
 // ```
 
 #load "contract-records.jai";
+#import "internal/compiler-api/record-enums";
 #load "helpers.jai";
 #load "workspace.jai";
 

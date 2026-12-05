@@ -48,7 +48,7 @@ pub struct ExportState {
     /// Modified procedures to lower again (`relower_modified`).
     pub(super) relower: Vec<ProcId>,
     /// Procedures `compiler_modify_procedure` gave new statements; their bodies export with
-    /// `ALREADY_MODIFIED` set in `body_flags`.
+    /// `REWRITTEN` set in `body_flags`.
     pub(super) modified: HashSet<ProcId>,
     /// The header record of each procedure (shared by `resolved_procedure_expression` and
     /// reported headers), by procedure and whether it is for this compiler's own

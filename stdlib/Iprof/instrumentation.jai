@@ -286,7 +286,7 @@ profile_parse_size :: (text: string) -> s64, bool {
 
 profile_eligible :: (state: *Profile_Plugin_State, body: *Code_Procedure_Body, expression_count: s64) -> bool {
     header := body.header;
-    if !body.block || profile_helper(header.name) || (body.body_flags & .ALREADY_MODIFIED) != 0 return false;
+    if !body.block || profile_helper(header.name) || (body.body_flags & .REWRITTEN) != 0 return false;
 
     flags := header.procedure_flags;
     if flags & (.POLYMORPHIC | .MACRO | .SYNTACTICALLY_MARKED_AS_NO_CONTEXT | .C_CALL | .NO_CALL | .INTRINSIC) return false;

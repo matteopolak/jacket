@@ -328,7 +328,6 @@ record_tags! {
     CodeLiteral = "Code_Literal",
     CodeLoopControl = "Code_Loop_Control",
     CodeNode = "Code_Node",
-    CodeNodes = "Code_Nodes",
     CodeNote = "Code_Note",
     CodePointerLiteralInfo = "Code_Pointer_Literal_Info",
     CodeProcedureBody = "Code_Procedure_Body",
@@ -704,10 +703,6 @@ mod tests {
         let structs = stdlib_struct_names(TAG_SOURCES);
 
         for tag in RecordTag::ALL {
-            if *tag == RecordTag::CodeNodes {
-                continue;
-            } // Internal multi-result envelope.
-
             assert!(
                 structs.contains(tag.name()),
                 "{tag} is not a struct in the stdlib"

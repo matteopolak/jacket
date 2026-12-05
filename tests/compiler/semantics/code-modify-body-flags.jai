@@ -1,4 +1,4 @@
-// A procedure body reports `ALREADY_MODIFIED` once `compiler_modify_procedure` has replaced its
+// A procedure body reports `REWRITTEN` once `compiler_modify_procedure` has replaced its
 // statements, and not before; a body nothing modified never reports it.
 #import "Basic";
 #import "Compiler";
@@ -12,9 +12,9 @@
     add_build_string("touch :: (x: int) -> int { return x + 1; } other :: (x: int) -> int { return x + 2; } main :: () { assert(touch(8) == 9); assert(other(8) == 10); } #import \"Basic\";", w);
 
     touch_seen := false;
-    touch_before: Procedure_Body_Flags;
-    touch_after: Procedure_Body_Flags;
-    other_flags: Procedure_Body_Flags;
+    touch_before: Body_History;
+    touch_after: Body_History;
+    other_flags: Body_History;
     modified := false;
 
     while true {
@@ -48,9 +48,9 @@
     compiler_end_intercept(w);
     print("seen=% before=% after=% other=%\n", touch_seen, touch_before, touch_after, other_flags);
     assert(touch_seen);
-    assert(touch_before & .ALREADY_MODIFIED == 0);
-    assert(other_flags & .ALREADY_MODIFIED == 0);
-    assert(touch_after & .ALREADY_MODIFIED != 0);
+    assert(touch_before & .REWRITTEN == 0);
+    assert(other_flags & .REWRITTEN == 0);
+    assert(touch_after & .REWRITTEN != 0);
 }
 
 main :: () {}

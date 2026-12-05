@@ -315,18 +315,10 @@ Data_Segment_Characteristics :: enum_flags u32 {
     ZEROED :: 0x8;
 }
 
-// The segment a `Global_Data_Segment_Info` describes.
-Global_Data_Segment_Tag :: enum u16 {
-    BSS :: 0;
-    DATA :: 1;
-    RDATA :: 2;
-    USER :: 5;
-}
-
 // One block of the program's global data.
 // Sources: [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 2:02:02], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:42], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:17:18]
 Global_Data_Segment_Info :: struct {
-    segment_tag: Global_Data_Segment_Tag;
+    segment_tag: Data_Segment_Kind;
     data: [] u8;
 }
 
@@ -1126,13 +1118,7 @@ Code_Procedure_Body :: struct {
     using #as base: Code_Node = .{ kind = .PROCEDURE_BODY };
     header: *Code_Procedure_Header;
     block: *Code_Block;
-    body_flags: Procedure_Body_Flags;
-}
-
-// Properties of a procedure body.
-Procedure_Body_Flags :: enum_flags u32 {
-    // `compiler_modify_procedure` has already replaced the statements of this body.
-    ALREADY_MODIFIED :: 0x1;
+    body_flags: Body_History;
 }
 
 // A struct. `block` holds the members, `arguments_block` the parameters of a polymorphic struct,
@@ -1418,9 +1404,4 @@ Code_Scope_Entry :: struct {
 Code_Type_Definition :: struct {
     using #as base: Code_Node;
     type_expression: *Code_Node;
-}
-
-// Several results of one operation, used inside the compiler.
-Code_Nodes :: struct {
-    nodes: [] *Code_Node;
 }
