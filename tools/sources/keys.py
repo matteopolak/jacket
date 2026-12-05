@@ -28,8 +28,11 @@ POST_SITES = {
     "x-posts": "x",
     "handmade-network": "handmade",
     "gists": "gist",
+    "x-posts": "x-posts",
+    "corpus-commits": "corpus-commits",
 }
-SITE_PREFIXES = frozenset(POST_SITES.values())
+# the first word of a post key, which is how `kind_of` tells a post from a video
+SITE_PREFIXES = frozenset(site.split("-")[0] for site in POST_SITES.values())
 # Keys of published headers and format documents (`specs.py`): `spec-macos-sdk-mach-o-loader-h`.
 SPEC_PREFIX = "spec-"
 
