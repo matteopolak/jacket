@@ -1,5 +1,5 @@
 // test: only(.WINDOWS)
-// Reviewed windows-registry.md; official SDK private test setup/cleanup only.
+// Reviewed windows-registry.md; private test setup and cleanup only.
 #import "Basic";
 R :: #import "Windows_Registry";
 W :: #import "Windows";
