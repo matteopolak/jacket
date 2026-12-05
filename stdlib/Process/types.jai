@@ -1,11 +1,11 @@
-// Whether `create_process` and `run_command` put quotes around the arguments they are given.
+// Whether `create_process` puts quotes around the arguments they are given.
 //
 // `QUOTE_IF_NEEDED` (the default) quotes an argument that has spaces, tabs, quotes or is empty, so each argument arrives as one
 // piece. `NEVER_QUOTE` passes the text as it is, for a caller who has built the command line. Only Windows builds a command line
 // and so only Windows reads this; on Unix targets the arguments are handed to the program one by one and nothing is quoted.
 //
 // ```jai,only(linux, macos)
-// result, out, err, timed_out := run_command("/bin/echo", "a b", capture_and_return_output = true, arg_quoting = .NEVER_QUOTE, timeout_ms = 5000);
+// result, out, err, timed_out := run_command("/bin/echo", "a b", capture_and_return_output = true, timeout_ms = 5000);
 // assert(!timed_out && result.type == .EXITED && out == "a b\n");
 // free(out);
 // free(err);

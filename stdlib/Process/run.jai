@@ -13,8 +13,6 @@
 //   result then says how the kill ended it (`SIGNALED` with `9` on Unix targets). `-1` waits for ever.
 // - Output is read while the program runs, so a program that writes more than a pipe holds does not block.
 //
-// `arg_quoting` is for Windows, see `Process_Argument_Quoting`.
-//
 // ```jai,only(linux, macos)
 // result, out, err, timed_out := run_command("/bin/sh", "-c", "printf copper; printf blue >&2; exit 7", capture_and_return_output = true, timeout_ms = 5000);
 // assert(!timed_out && result.type == .EXITED && result.exit_code == 7);
@@ -29,9 +27,9 @@
 // assert(result.type == .FAILED_TO_LAUNCH);
 // ```
 // Sources: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him-xjpdfu7zjyy, 1:40:21], [@corruptmemory/jai-wayland, first.jai:355], [@gabrielmfern/forbear, build.jai:480]
-run_command :: (args: ..string, working_directory := "", capture_and_return_output := false, print_captured_output := false, timeout_ms := -1, arg_quoting := Process_Argument_Quoting.QUOTE_IF_NEEDED) -> (process_result: Process_Result, output_string := "", error_string := "", timeout_reached := false) {
+run_command :: (args: ..string, working_directory := "", capture_and_return_output := false, print_captured_output := false, timeout_ms := -1) -> (process_result: Process_Result, output_string := "", error_string := "", timeout_reached := false) {
     process: Process;
-    if !create_process(*process, ..args, working_directory = working_directory, capture_and_return_output = capture_and_return_output, arg_quoting = arg_quoting)
+    if !create_process(*process, ..args, working_directory = working_directory, capture_and_return_output = capture_and_return_output)
         return Process_Result.{ type = .FAILED_TO_LAUNCH }, "", "", false;
 
     defer deinit(*process);
