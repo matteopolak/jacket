@@ -1,17 +1,17 @@
 // Clears `package` and sets it up to take entries.
 // Sources: [@katajisto/trueno, src/pack_hotreload.jai:22], [@jai-toolbox/assets, module.jai:269], [@qiekn/enigmash, first.jai:52]
-init :: (using package: *Create_Package) {
+init :: (package: *Create_Package) {
     package.* = .{};
-    Pools.set_allocators(*pool);
-    B.init_string_builder(*data);
+    Pools.set_allocators(*package.pool);
+    B.init_string_builder(*package.data);
 }
 
 // Frees what `package` allocated, including its copies of entry names, and clears it.
 // Sources: [@qiekn/enigmash, first.jai:51], [@cuppajoeman/interactive_toolbox_website, build.jai:91]
-deinit :: (using package: *Create_Package) {
-    B.free_buffers(*data);
-    B.array_free(entries);
-    Pools.release(*pool);
+deinit :: (package: *Create_Package) {
+    B.free_buffers(*package.data);
+    B.array_free(package.entries);
+    Pools.release(*package.pool);
     package.* = .{};
 }
 
