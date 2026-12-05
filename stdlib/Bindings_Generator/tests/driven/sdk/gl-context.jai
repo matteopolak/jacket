@@ -101,7 +101,7 @@ main :: () {
     G._glGetActiveUniform(program, 0, cast(G.GLsizei) bytes.count, *length, *size, *type, buffer);
     name.count = length;
     check(name == "projection" && size == 1 && type == G.GL_FLOAT_MAT4);
-    check(G._glGetUniformLocation(program, "projection") >= 0);
+    check(G.gl.glGetUniformLocation(program, "projection".data) >= 0);
     check(G._glGetAttribLocation(program, "position") >= 0);
     extensions: G.GLint;
 

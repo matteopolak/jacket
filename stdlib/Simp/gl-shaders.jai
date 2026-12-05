@@ -47,7 +47,7 @@ backend_update_shader_parameter_locations :: (s: *Shader) {
     s.tangent_loc = GL._glGetAttribLocation(s.gl_handle, "tangent");
     s.uv_0_loc = GL._glGetAttribLocation(s.gl_handle, "uv_0");
     s.uv_1_loc = GL._glGetAttribLocation(s.gl_handle, "uv_1");
-    s.diffuse_texture_loc = GL._glGetUniformLocation(s.gl_handle, "diffuse_texture");
+    s.diffuse_texture_loc = GL.gl.glGetUniformLocation(s.gl_handle, "diffuse_texture".data);
 }
 
 // Sets a matrix uniform of a shader by name.

@@ -128,15 +128,6 @@ _glShaderSource :: (shader: GLuint, sources: [] string) {
     gl.glShaderSource(shader, cast(GLsizei) sources.count, data, lengths);
 }
 
-#scope_module
-// Returns the location of the uniform `name` in `program`, or -1 if there is none.
-_glGetUniformLocation :: inline (program: u32, $$name: string) -> s32 {
-    text := Native_Memory.terminated_copy(name);
-    defer Native_Memory.release(text);
-    return gl.glGetUniformLocation(program, text);
-}
-#scope_export
-
 // Returns the location of the vertex attribute `name` in `program`, or -1 if there is none.
 // Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 4:11:08]
 _glGetAttribLocation :: (program: GLuint, $$name: string) -> GLint {
