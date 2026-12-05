@@ -7983,3 +7983,55 @@ GLXEvent :: __GLXEvent;
 #assert(offset_of(__GLXEvent, "glxpbufferclobber") == 0);
 #assert(offset_of(__GLXEvent, "glxbufferswapcomplete") == 0);
 #assert(offset_of(__GLXEvent, "pad") == 0);
+
+#scope_export
+// The C macro `Bool`, another name for `int`.
+Bool :: s32;
+
+// The C macro `Status`, another name for `int`.
+Status :: s32;
+
+// The C macro `ScreenOfDisplay(dpy, scr)`, as a procedure.
+ScreenOfDisplay :: inline (dpy: *Display, scr: s32) -> *Screen {
+    return *(cast(_XPrivDisplay) dpy).screens[scr];
+}
+
+// The C macro `DefaultScreen(dpy)`, as a procedure.
+DefaultScreen :: inline (dpy: *Display) -> s32 {
+    return (cast(_XPrivDisplay) dpy).default_screen;
+}
+
+// The C macro `DefaultScreenOfDisplay(dpy)`, as a procedure.
+DefaultScreenOfDisplay :: inline (dpy: *Display) -> *Screen {
+    return ScreenOfDisplay(dpy, DefaultScreen(dpy));
+}
+
+// The C macro `DefaultRootWindow(dpy)`, as a procedure.
+DefaultRootWindow :: inline (dpy: *Display) -> Window {
+    return ScreenOfDisplay(dpy, DefaultScreen(dpy)).root;
+}
+
+// The C macro `DefaultGC(dpy, scr)`, as a procedure.
+DefaultGC :: inline (dpy: *Display, scr: s32) -> GC {
+    return ScreenOfDisplay(dpy, scr).default_gc;
+}
+
+// The C macro `DefaultVisual(dpy, scr)`, as a procedure.
+DefaultVisual :: inline (dpy: *Display, scr: s32) -> *Visual {
+    return ScreenOfDisplay(dpy, scr).root_visual;
+}
+
+// The C macro `BlackPixel(dpy, scr)`, as a procedure.
+BlackPixel :: inline (dpy: *Display, scr: s32) -> u64 {
+    return ScreenOfDisplay(dpy, scr).black_pixel;
+}
+
+// The C macro `WhitePixel(dpy, scr)`, as a procedure.
+WhitePixel :: inline (dpy: *Display, scr: s32) -> u64 {
+    return ScreenOfDisplay(dpy, scr).white_pixel;
+}
+
+// The C macro `XDestroyImage(ximage)`, as a procedure.
+XDestroyImage :: inline (ximage: *XImage) -> s32 {
+    return ximage.f.destroy_image(ximage);
+}

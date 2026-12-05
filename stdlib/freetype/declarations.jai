@@ -7840,3 +7840,14 @@ FT_Get_CMap_Format :: (charmap: FT_CharMap) -> FT_Long #c_call #foreign libfreet
 #assert(offset_of(TT_MaxProfile_, "maxSizeOfInstructions") == 30);
 #assert(offset_of(TT_MaxProfile_, "maxComponentElements") == 32);
 #assert(offset_of(TT_MaxProfile_, "maxComponentDepth") == 34);
+
+#scope_export
+// The C macro `FT_HAS_KERNING(face)`, as a procedure.
+FT_HAS_KERNING :: inline (face: FT_Face) -> bool {
+    return (face.face_flags & FT_FACE_FLAG_KERNING) != 0;
+}
+
+// The C macro `FT_HAS_COLOR(face)`, as a procedure.
+FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
+    return (face.face_flags & FT_FACE_FLAG_COLOR) != 0;
+}

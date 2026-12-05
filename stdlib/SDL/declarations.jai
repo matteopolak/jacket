@@ -18451,3 +18451,21 @@ SDL_Quit :: () -> void #c_call #foreign SDL2;
 #assert(align_of(SDL_Locale) == 8);
 #assert(offset_of(SDL_Locale, "language") == 0);
 #assert(offset_of(SDL_Locale, "country") == 8);
+
+#scope_export
+// The C macro `SDL_BUTTON(X)`, as a procedure.
+SDL_BUTTON :: inline (x: s32) -> u32 {
+    return cast(u32) (1 << (x - 1));
+}
+
+// The C macro `SDL_VERSION(x)`, as a procedure.
+SDL_VERSION :: inline (x: *SDL_version) {
+    x.major = SDL_MAJOR_VERSION;
+    x.minor = SDL_MINOR_VERSION;
+    x.patch = SDL_PATCHLEVEL;
+}
+
+// The C macro `SDL_LoadBMP(file)`, as a procedure.
+SDL_LoadBMP :: inline (file: *u8) -> *SDL_Surface {
+    return SDL_LoadBMP_RW(SDL_RWFromFile(file, "rb"), 1);
+}

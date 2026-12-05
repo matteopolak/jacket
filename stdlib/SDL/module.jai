@@ -17,5 +17,3 @@
 } else {
     #load "declarations/syswm-macos.jai";
 }
-
-#load "wrappers.jai";

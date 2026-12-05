@@ -23,6 +23,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import function_macros
 import gl_procedures
 from native_bindings import rpmalloc_profiles
 from native.build_native_libs import fetch
@@ -418,6 +419,10 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         text += '\n#scope_export\n' + dxc_identifiers(header_text)
     elif module in WINDOWS_ONLY:
         text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
+    if module in function_macros.MACROS and not raw_only:
+        pinned = dict(entry.split('=', 1) for entry in folders)
+        text += '\n#scope_export\n' + function_macros.declarations(
+            module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace'))
     if raw_only:
         return text
     formatted = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],

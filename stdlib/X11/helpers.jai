@@ -1,16 +1,9 @@
-// What the X11 wrappers share, and the Xlib macros that the headers define in terms of the display's own fields.
-//
-// The macros follow Xlib.h: `DefaultScreen` reads the display record, `ScreenOfDisplay` indexes its screens, and the
-// rest read the screen. The drag and drop atoms and the protocol version come from the XDND specification
+// What the X11 wrappers share. The drag and drop atoms and the protocol version come from the XDND specification
 // (freedesktop.org), the window state values from the EWMH specification.
 
 #scope_file
 libX11 :: #library,system "X11"; @native(external)
 #scope_export
-
-Bool :: s32;
-
-Status :: s32;
 
 // `_NET_WM_STATE` client message actions, as the EWMH specification numbers them.
 NET_WM_STATE_REMOVE :: 0;
@@ -152,44 +145,6 @@ X_Connection :: struct {
 }
 
 x_connection: X_Connection;
-
-// The screen of `display` that it opens by default, as the macro of Xlib.h reads it from the display record.
-DefaultScreen :: inline (display: *Display) -> s32 {
-    return (cast(_XPrivDisplay) display).default_screen;
-}
-
-ScreenOfDisplay :: inline (display: *Display, screen: s32) -> *Screen {
-    return *(cast(_XPrivDisplay) display).screens[screen];
-}
-
-DefaultScreenOfDisplay :: inline (display: *Display) -> *Screen {
-    return ScreenOfDisplay(display, DefaultScreen(display));
-}
-
-DefaultRootWindow :: inline (display: *Display) -> Window {
-    return DefaultScreenOfDisplay(display).root;
-}
-
-DefaultGC :: inline (display: *Display, screen: s32) -> GC {
-    return ScreenOfDisplay(display, screen).default_gc;
-}
-
-DefaultVisual :: inline (display: *Display, screen: s32) -> *Visual {
-    return ScreenOfDisplay(display, screen).root_visual;
-}
-
-BlackPixel :: inline (display: *Display, screen: s32) -> u64 {
-    return ScreenOfDisplay(display, screen).black_pixel;
-}
-
-WhitePixel :: inline (display: *Display, screen: s32) -> u64 {
-    return ScreenOfDisplay(display, screen).white_pixel;
-}
-
-// Frees `image` through the function its record holds, as the `XDestroyImage` macro of Xutil.h does.
-XDestroyImage :: inline (image: *XImage) -> s32 {
-    return image.f.destroy_image(image);
-}
 
 // An `XColor` for an 8-bit-per-channel color, with all three channels marked as set.
 x_color_from_rgb :: (r: u8, g: u8, b: u8) -> XColor {
