@@ -992,14 +992,26 @@ mod tests {
 
     #[test]
     fn import_folders_are_numbered_in_flag_order() {
+        // A path needs a drive to be absolute on Windows, which the import folders must be.
+        let libs = if cfg!(windows) {
+            "C:/libs"
+        } else {
+            "/libs"
+        };
         let dir = Path::new("/r/tests/compile_fail");
-        let imports = [PathBuf::from("/libs/a"), PathBuf::from("/libs/b")];
-        let text =
-            "/libs/b/x.jai:1:1: error: x\n/libs/a/y/z.jai:2:2: note\n/libs/ab/q.jai:3:3: e\n";
+        let imports = [
+            PathBuf::from(format!("{libs}/a")),
+            PathBuf::from(format!("{libs}/b")),
+        ];
+        let text = format!(
+            "{libs}/b/x.jai:1:1: error: x\n{libs}/a/y/z.jai:2:2: note\n{libs}/ab/q.jai:3:3: e\n"
+        );
 
         assert_eq!(
-            normalize_paths(text, dir, Path::new("/s"), Path::new("/r"), &imports),
-            "$IMPORT2/x.jai:1:1: error: x\n$IMPORT1/y/z.jai:2:2: note\n/libs/ab/q.jai:3:3: e\n"
+            normalize_paths(&text, dir, Path::new("/s"), Path::new("/r"), &imports),
+            format!(
+                "$IMPORT2/x.jai:1:1: error: x\n$IMPORT1/y/z.jai:2:2: note\n{libs}/ab/q.jai:3:3: e\n"
+            )
         );
     }
 
