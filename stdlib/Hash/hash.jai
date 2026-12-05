@@ -1,7 +1,5 @@
-#scope_module
-// The 64-bit FNV prime and offset basis that `fnv1a_hash` starts from.
-FNV_64_PRIME: u64 : 0x100000001b3;
-#scope_export
+Fnv :: #import "internal/fnv";
+
 // The starting value of a 64-bit FNV-1a hash.
 // Sources: [@creikey/fastcord, src/ui/core.jai:526], [@rexarx/jecs, src/component/archetype_id.jai:114], [@fda0/treasure, src/modules/tr_box_layout.jai:29]
 FNV_64_OFFSET_BIAS: u64 : 0xcbf29ce484222325;
@@ -99,7 +97,7 @@ djb2_hash :: (s: string) -> u32 #no_aoc {
 // ```
 // Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 2:51:00], [@gufnz/jaimodules-jai_parser, examples/experiment_snapshot_codec.jai:457], [@davidcolson/photon, source/document.jai:2228]
 fnv1a_hash :: inline (val: u64, h := FNV_64_OFFSET_BIAS) -> u64 #no_aoc {
-    return (val ^ h) * FNV_64_PRIME;
+    return (val ^ h) * Fnv.FNV_ROUND_MULTIPLIER;
 }
 
 // A 64-bit FNV-1a hash of `size` bytes at `data`. Pass a previous result as `h` to continue it.

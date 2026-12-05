@@ -1,6 +1,7 @@
 // Scalar hashing follows the reviewed one-value mixing contract.
 #import "Basic";
 Hash :: #import "Hash";
+Fnv :: #import "internal/fnv";
 
 main :: () {
     value: u64 = 0x0123456789abcdef;
@@ -11,7 +12,7 @@ main :: () {
     fnv_seed: u64 = 0x1020304050607080;
     scalar_fnv := Hash.fnv1a_hash(value, fnv_seed);
 
-    assert(scalar_fnv == (value ^ fnv_seed) * Hash.FNV_64_PRIME);
-    assert(Hash.fnv1a_hash(value) == (value ^ Hash.FNV_64_OFFSET_BIAS) * Hash.FNV_64_PRIME);
+    assert(scalar_fnv == (value ^ fnv_seed) * Fnv.FNV_ROUND_MULTIPLIER);
+    assert(Hash.fnv1a_hash(value) == (value ^ Hash.FNV_64_OFFSET_BIAS) * Fnv.FNV_ROUND_MULTIPLIER);
     print("ok\n");
 }
