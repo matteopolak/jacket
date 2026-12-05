@@ -1,13 +1,3 @@
-// Binary layouts and constants of the three executable formats the readers in this module handle:
-// Mach-O (with the universal wrapper), PE/COFF and ELF, plus the token and record types of the
-// `.tbd` text reader.
-//
-// Names and field order follow the published definitions: Apple's `<mach-o/loader.h>`, `nlist.h`,
-// `fat.h`, `reloc.h` and `<mach/machine.h>`; Microsoft's PE Format document and `winnt.h`; and the
-// System V gABI with the x86-64 and AArch64 psABI supplements. Records read straight from file bytes
-// match the on-disk layout; the `Mach_O`, `Elf` and `Coff` results and the `Mach_*` records are
-// views built by the parsers.
-
 //
 // Mach-O: scalar types, machine identifiers
 //
@@ -1221,47 +1211,10 @@ N_ALT_ENTRY :: 0x0200;
 N_COLD_FUNC :: 0x0400;
 
 //
-// Mach-O: parsed file
+// Mach-O: header flags, platforms and load command records
 //
 
-// One architecture slice of a universal binary.
-Arch_File :: struct {
-    cpu_type: Cpu_Type;
-    cpu_subtype: Cpu_Subtype;
-    data: [] u8;
-}
-
-// A universal (fat) binary. Each slice in `files` points into `content`.
-Apple_Universal_Binary :: struct {
-    content: string;
-    files: [] Arch_File;
-}
-
-// A parsed Mach-O file. `content` is the whole file; the pointers point into it.
-Mach_O :: struct {
-    header: *Mach_Header;
-    load_commands: [] *Load_Command;
-    sections: [..] *Section_64;
-    symbols: [..] Mach_Symbol;
-    debug_info_section: *Section_64;
-    debug_abbrev_section: *Section_64;
-    debug_str_section: *Section_64;
-    debug_line_section: *Section_64;
-    content: string;
-}
-
-// The common start of the 32-bit and 64-bit headers, with typed fields.
-Mach_Header :: struct {
-    magic: u32;
-    cputype: Cpu_Type;
-    cpusubtype: Cpu_Subtype;
-    filetype: u32;
-    ncmds: u32;
-    sizeofcmds: u32;
-    flags: Mach_Header_Flags;
-}
-
-// The `flags` of [Mach_Header].
+// The `flags` of a Mach-O header.
 Mach_Header_Flags :: enum_flags u32 {
     NOUNDEFS :: 0x1;
     INCRLINK :: 0x2;
@@ -1379,58 +1332,6 @@ Build_Version_Command :: struct {
     minos: u32;
     sdk: u32;
     ntools: u32;
-}
-
-// A symbol table entry with its name resolved. `type` is read as `symbolic_type` for debugging (stab) entries and as `type` otherwise.
-Mach_Symbol :: struct {
-    name: string;
-    type: union {
-        symbolic_type: Mach_Symbolic_Symbol_Type;
-        type: Mach_Symbol_Type;
-    };
-    flags: Mach_Symbol_Flags;
-    description: u16;
-    value: u64;
-    section: u8;
-}
-
-// The kind of an ordinary symbol: `n_type & N_TYPE`.
-Mach_Symbol_Type :: enum u8 {
-    UNDEFINED :: N_UNDF;
-    ABSOLUTE :: N_ABS;
-    SECTION :: N_SECT;
-    PREBOUND :: N_PBUD;
-    INDIRECT :: N_INDR;
-}
-
-// The kind of a debugging (stab) symbol: the whole `n_type`.
-Mach_Symbolic_Symbol_Type :: enum u8 {
-    GLOBAL :: N_GSYM;
-    F77_NAME :: N_FNAME;
-    PROC_NAME :: N_FUN;
-    DATA_VAR :: N_STSYM;
-    BSS_VAR :: N_LCSYM;
-    BEGIN_NSECT :: N_BNSYM;
-    AST :: N_AST;
-    GCC_OPT :: N_OPT;
-    REGISTER :: N_RSYM;
-    SRC_LINE :: N_SLINE;
-    END_NSECT :: N_ENSYM;
-    STRUCT :: N_SSYM;
-    SOURCE_FILE :: N_SO;
-    OBJECT_FILE :: N_OSO;
-    LOCAL :: N_LSYM;
-    BEGIN_COMMON :: N_BCOMM;
-    END_COMMON :: N_ECOMM;
-    END_COMMON_LOCAL :: N_ECOML;
-    LENGTH :: N_LENG;
-}
-
-// Properties of a symbol: external (`N_EXT`), private external (`N_PEXT`) or a debugging entry.
-Mach_Symbol_Flags :: enum_flags u8 {
-    EXTERNAL;
-    PRIVATE_EXTERNAL;
-    SYMBOLIC;
 }
 
 //
@@ -2117,16 +2018,6 @@ Elf_Special_Section_Indices :: enum u16 {
     XINDEX :: 0xffff;
 }
 
-// A relocation with an explicit addend (`Elf64_Rela`); `type` and `symbol_id` are the low and high halves of `r_info`.
-Elf_Relocation :: struct {
-    address: u64;
-    type: Elf_Relocation_Type;
-    symbol_id: Elf_Symbol_Id;
-    addend: s64;
-}
-
-Elf_Symbol_Id :: #type,isa u32;
-
 // Relocation types of x86-64 and AArch64, under distinct prefixes.
 // Sources: [@segcore/elf, elf.jai:100]
 Elf_Relocation_Type :: enum u32 {
@@ -2216,111 +2107,4 @@ Elf_Dynamic_Flags :: enum_flags u64 {
     TEXTREL :: 0x00000004;
     BIND_NOW :: 0x00000008;
     STATIC_TLS :: 0x00000010;
-}
-
-// A parsed 64-bit ELF file. `content` is the whole file; the pointers and slices point into it.
-Elf :: struct {
-    header: *Elf_Header_64;
-    program_header_table: [] Elf_Program_Header_64;
-    sections: [] Elf_Section_Header;
-    section_names: string;
-    text_section: *Elf_Section_Header;
-    debug_info_section_index: int;
-    debug_line_section_index: int;
-    debug_info_section: *Elf_Section_Header;
-    debug_abbrev_section: *Elf_Section_Header;
-    debug_str_section: *Elf_Section_Header;
-    debug_line_section: *Elf_Section_Header;
-    debug_loc_section: *Elf_Section_Header;
-    debug_ranges_section: *Elf_Section_Header;
-    text: [] u8;
-    symbols: [] Elf_Symbol;
-    symbol_names: string;
-    dynamic_symbols: [] Elf_Symbol;
-    dynamic_symbol_names: string;
-    content: string;
-}
-
-//
-// Text lexer and `.tbd` records
-//
-
-MAX_IDENTIFIER_LENGTH :: 512;
-MAX_CONCURRENT_TOKENS :: 8;
-
-// The kind of a token. Single characters are their own token type (their code).
-// Sources: [@jblow-stream-2023-07-27-weekend-project-lexer, 2:34:30], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 1:55:44], [@jblow-stream-2021-03-22-compiler-fixins, 2:05:09]
-Token_Type :: enum s16 {
-    IDENT :: 256;
-    STRING :: 258;
-    TRIPLE_MINUS;
-    TRIPLE_DOT;
-    END_OF_INPUT;
-    ERROR;
-}
-
-// Properties of a number or string token.
-Value_Flags :: enum_flags u32 {
-    HERE_STRING :: 0x1;
-    NUMBER :: 0x2;
-    HEX :: 0x4;
-    BINARY :: 0x8;
-    FLOAT :: 0x10;
-    REQUIRES_FLOAT64 :: 0x10_0000;
-    DEFAULTS_TO_FLOAT64 :: 0x20_0000;
-    REQUIRES_FLOAT64_DUE_TO_SIGNIFICANT_DIGITS :: 0x40_0000;
-    OVERFLOWED :: 0x1000_0000;
-}
-
-// A token, with its start (`l0`, `c0`) and end (`l1`, `c1`) line and column.
-Token :: struct {
-    type: Token_Type = .ERROR;
-    l0, c0: s32;
-    l1, c1: s32 = -1;
-    string_value: string;
-    value_flags: Value_Flags;
-    preceeding_whitespace: s32;
-}
-
-// The state of the lexer: a ring of lookahead tokens over `input`.
-Lexer :: struct {
-    current_line_number: s32;
-    current_external_file_error_report_line_number: s32;
-    current_character_index: s32;
-    tokens: [MAX_CONCURRENT_TOKENS] Token;
-    token_array_cursor: s32;
-    num_incoming_tokens: s32;
-    input: string;
-    input_cursor: s64;
-    should_free_input := false;
-    total_lines_processed: s64;
-    nonblank_lines_processed: s64;
-    preceeding_whitespace: s32;
-    previous_token_line_number: s64;
-    eof_token: Token;
-    user_data: *void;
-    scratch_buffer: [MAX_IDENTIFIER_LENGTH] u8;
-    reported_error := false;
-}
-
-// The width of the digits of a `\x`, `\u` or `\U` escape.
-Hex_Digit_Type :: enum u8 {
-    ASCII_8_BIT :: 0;
-    UNICODE_16 :: 1;
-    UNICODE_32 :: 2;
-}
-
-// One document of a `.tbd` file.
-Text_Based_Dylib :: struct {
-    tbd_version: int;
-    targets: [] string;
-    install_name: string;
-    exports: [] Target_Exports;
-}
-
-// The symbols exported to, or re-exported for, a set of targets.
-Target_Exports :: struct {
-    targets: [] string;
-    symbols: [] string;
-    re_exports: [] string;
 }

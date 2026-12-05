@@ -62,14 +62,32 @@ cvinfo.h, Microsoft, microsoft-pdb
 
 https://github.com/microsoft/microsoft-pdb/blob/master/include/cvinfo.h
 
+## spec-microsoft-pe-format
+
+PE Format, Microsoft
+
+https://learn.microsoft.com/en-us/windows/win32/debug/pe-format
+
 ## spec-microsoft-winnt-h
 
 winnt.h, Microsoft, Windows SDK
 
 https://learn.microsoft.com/en-us/windows/win32/api/winnt/
 
+## spec-microsoft-x64-unwind
+
+x64 exception handling, Microsoft
+
+https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64
+
 ## spec-opengroup-posix-signal-h
 
 signal.h, The Open Group, POSIX.1
 
 https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/signal.h.html
+
+## spec-sysv-gabi-elf
+
+System V Application Binary Interface: ELF, SCO, System V ABI
+
+https://www.sco.com/developers/gabi/latest/contents.html

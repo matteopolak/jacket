@@ -1,20 +1,10 @@
-// Readers for executable, object and library files: ELF, Mach-O, PE/COFF, Apple universal binaries,
-// `ar` archives and text-based dylib stubs (`.tbd`), plus the format constants and header structs.
+// The binary layouts and constants of the executable formats Mach-O, PE/COFF and ELF: header and record structs
+// whose fields follow the on-disk bytes, and the enums and constants that name their values.
 //
-// Each format has an `is_` check on the file's bytes, a `parse_` procedure for bytes already in
-// memory and a `parse_..._file` procedure that reads a path first, such as [is_elf], [parse_elf] and
-// [parse_elf_file]. The parse procedures return false on malformed input. Except for `.tbd`, the
-// parsed result points into the bytes it was given (its `content`), so keep them alive while it is
-// in use; on success, the bytes read by a `_file` procedure stay allocated for the result.
+// Format sources: [@spec-macos-sdk-mach-o-loader-h], [@spec-macos-sdk-mach-o-nlist-h], [@spec-macos-sdk-mach-o-stab-h], [@spec-macos-sdk-mach-o-reloc-h], [@spec-macos-sdk-mach-machine-h], [@spec-macos-sdk-mach-o-arm64-reloc-h], [@spec-macos-sdk-mach-o-x86-64-reloc-h], [@spec-microsoft-pe-format], [@spec-microsoft-x64-unwind], [@spec-sysv-gabi-elf]
+//
+// ```jai
+// assert(size_of(mach_header_64) == 32);
+// ```
 
 #load "abi.jai";
-#load "bitfields.jai";
-#load "macho.jai";
-#load "coff.jai";
-#load "codeview.jai";
-#load "elf.jai";
-#load "universal.jai";
-#load "relocations.jai";
-#load "lexer.jai";
-#load "tbd.jai";
-#load "archive.jai";

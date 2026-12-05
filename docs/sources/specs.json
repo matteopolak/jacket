@@ -79,5 +79,20 @@
   "title": "The PDB File Format",
   "publisher": "LLVM project",
   "url": "https://llvm.org/docs/PDB/index.html"
+ },
+ "spec-sysv-gabi-elf": {
+  "title": "System V Application Binary Interface: ELF",
+  "publisher": "SCO, System V ABI",
+  "url": "https://www.sco.com/developers/gabi/latest/contents.html"
+ },
+ "spec-microsoft-pe-format": {
+  "title": "PE Format",
+  "publisher": "Microsoft",
+  "url": "https://learn.microsoft.com/en-us/windows/win32/debug/pe-format"
+ },
+ "spec-microsoft-x64-unwind": {
+  "title": "x64 exception handling",
+  "publisher": "Microsoft",
+  "url": "https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64"
  }
 }

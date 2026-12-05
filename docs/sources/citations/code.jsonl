@@ -3137,7 +3137,6 @@
 {"declaration": "Xar.xar_add", "key": "fda0/treasure", "locator": "src/modules/tr_box_layout.jai:670", "tier": "code", "date": "2026-01-13"}
 {"declaration": "Xar.xar_add", "key": "tackwin/iceescape", "locator": "src/Instance.jai:322", "tier": "code", "date": "2026-11-07"}
 {"declaration": "Xar.xar_reset", "key": "tackwin/iceescape", "locator": "src/Instance.jai:193", "tier": "code", "date": "2026-11-07"}
-{"declaration": "executable_formats.Coff", "key": "nohenry/jai_os", "locator": "modules/Kernel/module.jai:249", "tier": "code", "date": "2026-05-16"}
 {"declaration": "executable_formats.Coff_Data_Directory_Index", "key": "nohenry/jai_os", "locator": "modules/Kernel/module.jai:378", "tier": "code", "date": "2026-05-16"}
 {"declaration": "executable_formats.Elf_Abi", "key": "segcore/elf", "locator": "elf.jai:18", "tier": "code", "date": "2026-02-05"}
 {"declaration": "executable_formats.Elf_Class", "key": "segcore/elf", "locator": "elf.jai:15", "tier": "code", "date": "2026-02-05"}
@@ -3147,17 +3146,7 @@
 {"declaration": "executable_formats.Elf_Relocation_Type", "key": "segcore/elf", "locator": "elf.jai:100", "tier": "code", "date": "2026-02-05"}
 {"declaration": "executable_formats.Elf_Section_Header", "key": "segcore/elf", "locator": "readelf.jai:50", "tier": "code", "date": "2026-02-05"}
 {"declaration": "executable_formats.Elf_Symbol", "key": "segcore/elf", "locator": "readelf.jai:111", "tier": "code", "date": "2026-02-05"}
-{"declaration": "executable_formats.Elf_Symbol_Id", "key": "segcore/elf", "locator": "elf.jai:101", "tier": "code", "date": "2026-02-05"}
 {"declaration": "executable_formats.Elf_Type", "key": "segcore/elf", "locator": "elf.jai:23", "tier": "code", "date": "2026-02-05"}
-{"declaration": "executable_formats.apply_relocations", "key": "gmoshkin/dotfiles", "locator": "jai/stuff.jai:697", "tier": "code", "date": "2026-10-26"}
-{"declaration": "executable_formats.get_binding", "key": "segcore/elf", "locator": "readelf.jai:125", "tier": "code", "date": "2026-02-05"}
-{"declaration": "executable_formats.get_section_data", "key": "gmoshkin/dotfiles", "locator": "jai/stuff.jai:696", "tier": "code", "date": "2026-10-26"}
-{"declaration": "executable_formats.get_section_data", "key": "nohenry/jai_os", "locator": "boot/main.jai:188", "tier": "code", "date": "2026-05-16"}
-{"declaration": "executable_formats.get_section_name", "key": "nohenry/jai_os", "locator": "modules/Kernel/module.jai:363", "tier": "code", "date": "2026-05-16"}
-{"declaration": "executable_formats.get_type", "key": "segcore/elf", "locator": "readelf.jai:124", "tier": "code", "date": "2026-02-05"}
-{"declaration": "executable_formats.get_visibility", "key": "segcore/elf", "locator": "readelf.jai:126", "tier": "code", "date": "2026-02-05"}
-{"declaration": "executable_formats.parse_elf", "key": "nohenry/jai_os", "locator": "boot/main.jai:148", "tier": "code", "date": "2026-05-16"}
-{"declaration": "executable_formats.parse_pe", "key": "nohenry/jai_os", "locator": "boot/main.jai:178", "tier": "code", "date": "2026-05-16"}
 {"declaration": "executable_formats.section", "key": "alourencodev/logssaurus", "locator": "module.jai:63", "tier": "code", "date": "2025-03-22"}
 {"declaration": "md5.md5", "key": "mimhufford/adventofcode", "locator": "2016/05.jai:20", "tier": "code", "date": "2026-12-03"}
 {"declaration": "md5.md5", "key": "notstrahinja/file_hasher", "locator": "main.jai:30", "tier": "code", "date": "2026-07-08"}
