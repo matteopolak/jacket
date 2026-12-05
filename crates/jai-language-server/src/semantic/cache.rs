@@ -273,6 +273,10 @@ impl Cache {
     pub(crate) fn forget_lints(&mut self) {
         for entry in &mut self.entries {
             entry.lints.clear();
+
+            for other in &mut entry.others {
+                other.lints.clear();
+            }
         }
     }
 

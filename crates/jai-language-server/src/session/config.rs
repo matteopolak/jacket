@@ -308,9 +308,6 @@ impl Session {
     }
 
     fn inputs_changed(&mut self, path: &Path, created_or_deleted: bool, disk: bool) {
-        self.workspace_diagnostics
-            .borrow_mut()
-            .invalidate(path, created_or_deleted);
         self.touch();
 
         if created_or_deleted {
@@ -323,6 +320,11 @@ impl Session {
             |env| self.key(env, path),
         );
         let path = path.as_path();
+
+        // The reads it checks are recorded under canonical keys.
+        self.workspace_diagnostics
+            .borrow_mut()
+            .invalidate(path, created_or_deleted);
 
         if disk {
             self.semantic
