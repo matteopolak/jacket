@@ -4,21 +4,21 @@
 #scope_export
 
 // A compilation unit: producer, language and name, the code range it covers, and its declarations.
-Dbg_Compilation_Unit :: struct {
+Dwarf_Unit :: struct {
     producer: string;
     language: Dwarf_Language;
     name: string;
     statement_list: u64;
     low_pc: u64;
     high_pc: u64;
-    types: [..] Dbg_Debug_Type;
-    line_info: Dbg_Line_Info;
+    types: [..] Dwarf_Type_Entry;
+    line_info: Dwarf_Line_Table;
     subprograms: Bucket_Array(Subprogram, 32);
-    globals: [..] Dbg_Declaration;
+    globals: [..] Dwarf_Symbol_Entry;
 }
 
 // A type entry of a compilation unit. Other entries refer to it by `offset`, its position in the unit.
-Dbg_Debug_Type :: struct {
+Dwarf_Type_Entry :: struct {
     offset: s64;
     tag: Dwarf_Tag;
     name: string;
@@ -31,7 +31,7 @@ Subprogram :: struct {
     name: string;
     linkage_name: string;
     external: bool;
-    decl_file_id: Dbg_Dwarf_File_Id;
+    decl_file_id: Dwarf_File_Ref;
     decl_line: u32;
     type_id: u32;
     is_main: bool;
@@ -43,10 +43,10 @@ Subprogram :: struct {
 }
 
 // A parameter or a variable.
-Dbg_Declaration :: struct {
+Dwarf_Symbol_Entry :: struct {
     tag: Dwarf_Tag;
     name: string;
-    decl_file_id: Dbg_Dwarf_File_Id;
+    decl_file_id: Dwarf_File_Ref;
     decl_line: u32;
     type_id: u32;
     kind: enum {
@@ -56,10 +56,10 @@ Dbg_Declaration :: struct {
 }
 
 // Index into the file table of a line number program.
-Dbg_Dwarf_File_Id :: #type,isa u32;
+Dwarf_File_Ref :: #type,isa u32;
 
 // A file table entry of a line number program: `path` and the index of its directory.
-Dbg_File_Info :: struct {
+Dwarf_File_Table :: struct {
     dir_id: u64;
     path: string;
 }
@@ -71,14 +71,14 @@ Line_Info_Sequence :: struct {
 }
 
 // A line number program: its directory and file tables and its row sequences.
-Dbg_Line_Info :: struct {
+Dwarf_Line_Table :: struct {
     dirs: [..] string;
-    files: [..] Dbg_File_Info;
+    files: [..] Dwarf_File_Table;
     sequences: [..] Line_Info_Sequence;
 }
 
 // A decoded call frame instruction.
-Dbg_Call_Frame_Address_Instruction :: struct {
+Dwarf_Cfa_Op :: struct {
     type: Call_Frame_Address_Instruction_Type;
     arg1: Argument;
     arg2: Argument;

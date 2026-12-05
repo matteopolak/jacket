@@ -10,16 +10,16 @@ u32_at :: (s: string, at: s64) -> u32 {
 }
 
 main :: () {
-    assert(T.zip_checksum("123456789") == 0xcbf43926);
-    assert(T.zip_checksum("") == 0);
+    assert(T.archive_crc32("123456789") == 0xcbf43926);
+    assert(T.archive_crc32("") == 0);
 
-    writer: T.Zip_Writer;
+    writer: T.Archive_Builder;
 
-    T.zip_init_writer(*writer, 16);
-    assert(T.zip_add_file_from_memory(*writer, "123456789", "a.txt"));
-    assert(T.zip_add_file_from_memory(*writer, "aligned", "b.bin", alignment = 16));
-    assert(T.zip_add_file_from_memory(*writer, "squeeze squeeze squeeze squeeze", "c.txt", .DEFLATE));
-    T.zip_write_central_directory(*writer);
+    T.archive_builder_open(*writer, 16);
+    assert(T.archive_add_bytes(*writer, "123456789", "a.txt"));
+    assert(T.archive_add_bytes(*writer, "aligned", "b.bin", alignment = 16));
+    assert(T.archive_add_bytes(*writer, "squeeze squeeze squeeze squeeze", "c.txt", .DEFLATE));
+    T.archive_finish(*writer);
 
     bytes := builder_to_string(*writer.builder);
 
@@ -36,13 +36,13 @@ main :: () {
     assert(data_at % 16 == 0 && bytes[data_at] == #char "a");
     assert(writer.entries[2].compressed_size < writer.entries[2].uncompressed_size);
 
-    end := string.{ T.ZIP_END_OF_CENTRAL_DIRECTORY_RECORD_SIZE, bytes.data + bytes.count - T.ZIP_END_OF_CENTRAL_DIRECTORY_RECORD_SIZE };
-    start := T.zip_eocd_get_start_of_central_directory_offset(end);
+    end := string.{ T.END_RECORD_BYTES, bytes.data + bytes.count - T.END_RECORD_BYTES };
+    start := T.end_record_get_directory_offset(end);
 
     assert(u32_at(bytes, start) == T.Central_Entry_Header.MAGIC);
     assert(u32_at(end, 0) == T.End_Record.MAGIC);
 
-    T.zip_eocd_set_start_of_central_directory_offset(end, 0x01020304);
-    assert(T.zip_eocd_get_start_of_central_directory_offset(end) == 0x01020304);
+    T.end_record_set_directory_offset(end, 0x01020304);
+    assert(T.end_record_get_directory_offset(end) == 0x01020304);
     print("ok\n");
 }

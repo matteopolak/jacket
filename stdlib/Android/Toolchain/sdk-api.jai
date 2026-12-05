@@ -12,7 +12,7 @@ android_find_ndk_path :: (log_errors := false) -> bool, string {
         free(path);
     }
 
-    sdk_found, sdk := Tc_android_find_sdk_path();
+    sdk_found, sdk := locate_sdk_directory();
 
     defer free(sdk);
 
@@ -55,7 +55,7 @@ get_android_target_triple :: (cpu: CPU_Tag) -> triple: string, triple_with_sdk: 
 //
 // All three are empty when no usable NDK is found. They are allocated; the caller frees them.
 // Sources: [@gufnz/jai, oldModules/BuildCpp.jai:223], [@orangelightning219/jai-modules, extended_freetype/generate.jai:218], [@apilatosba/nvidia_sadeg, modules/Vulkan_Memory_Allocator/generate.jai:52]
-get_ndk_paths :: () -> Tc_NDK_Paths {
+get_ndk_paths :: () -> Ndk_Directories {
     found, root := android_find_ndk_path();
     if !found return .{};
 

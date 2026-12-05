@@ -11,18 +11,18 @@
 // the content, where an unsigned APK's directory starts, and restored afterward; digesting one APK from two
 // threads at once is therefore not allowed. Only `.SHA256` is implemented and the APK must be fully loaded.
 // Other arguments fail an assertion and return zeros.
-apk_content_digest :: (apk: Android_Apk, algorithm: Content_Hash) -> [SHA256_BYTES] u8 {
+compute_content_digest :: (apk: Apk_Image, algorithm: Content_Hash) -> [SHA256_BYTES] u8 {
     assert(algorithm == .SHA256, "APK digest supports SHA256 only");
     assert(apk.entire_apk_is_loaded, "APK digest requires the entire APK");
     assert(apk.content.count >= 0 && apk.content.count <= 0xffffffff, "APK content exceeds ZIP32 offset range");
     assert(apk.central_directory.count >= 0, "APK central directory has invalid length");
-    assert(apk.end_of_central_directory.count >= ZIP_END_OF_CENTRAL_DIRECTORY_RECORD_SIZE, "APK end record is truncated");
+    assert(apk.end_of_central_directory.count >= END_RECORD_BYTES, "APK end record is truncated");
     if algorithm != .SHA256 || !apk.entire_apk_is_loaded return .{};
 
-    stored_offset := zip_eocd_get_start_of_central_directory_offset(apk.end_of_central_directory);
+    stored_offset := end_record_get_directory_offset(apk.end_of_central_directory);
 
-    zip_eocd_set_start_of_central_directory_offset(apk.end_of_central_directory, cast(u32) apk.content.count);
-    defer zip_eocd_set_start_of_central_directory_offset(apk.end_of_central_directory, stored_offset);
+    end_record_set_directory_offset(apk.end_of_central_directory, cast(u32) apk.content.count);
+    defer end_record_set_directory_offset(apk.end_of_central_directory, stored_offset);
 
     regions := string.[apk.content, apk.central_directory, apk.end_of_central_directory];
     total_chunks: u64;

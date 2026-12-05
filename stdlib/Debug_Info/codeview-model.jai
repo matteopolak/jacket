@@ -2,8 +2,8 @@
 
 // A file named in the file checksum subsection.
 Codeview_File_Checksum :: struct {
-    id: Dbg_Codeview_File_Checksum_Id;
-    filename_id: Dbg_Codeview_String_Table_Id;
+    id: Cv_Checksum_Ref;
+    filename_id: Cv_String_Ref;
     checksum_type: Checksum_Type;
     checksum: [] u8;
 
@@ -23,15 +23,15 @@ Codeview_Line_Info :: struct {
 
 // Lines of one source file inside a line sequence.
 Codeview_Lines_File_Block :: struct {
-    file_id: Dbg_Codeview_File_Checksum_Id;
+    file_id: Cv_Checksum_Ref;
     lines: [] Codeview_Line_Info;
-    columns: [] Dbg_Codeview_Column_Type;
+    columns: [] Cv_Column_Number;
 }
 
 // Source position of an inlined function's body, from the inlinee lines subsection.
 Codeview_Inlinee_Line_Info :: struct {
-    inlinee: Dbg_Type_Id;
-    file_id: Dbg_Codeview_File_Checksum_Id;
+    inlinee: Cv_Type_Ref;
+    file_id: Cv_Checksum_Ref;
     source_line: u32;
     extra_files: [] u32;
 }

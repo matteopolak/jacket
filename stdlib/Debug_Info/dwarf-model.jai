@@ -3,7 +3,7 @@
 // The debug information of a program in DWARF form: its compilation units.
 // Sources: [@jblow-stream-2021-03-24-making-gains-2, 4:57:25], [@jblow-2020-11-30-making-big-change-without-breaking-program, 0:16:04]
 Debug_Info :: struct {
-    compilation_units: [..] Dbg_Compilation_Unit;
+    compilation_units: [..] Dwarf_Unit;
 }
 
 // A lexical block: a range of code with the declarations made in it and the blocks nested in it.
@@ -11,14 +11,14 @@ Debug_Info :: struct {
 Lexical_Block :: struct {
     low_pc: u64;
     high_pc: u64;
-    declarations: [..] Dbg_Declaration;
+    declarations: [..] Dwarf_Symbol_Entry;
     children: [..] *Lexical_Block;
 }
 
 // One row of the line number matrix.
 // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:08:51]
 Line_Mapping :: struct {
-    file_id: Dbg_Dwarf_File_Id;
+    file_id: Dwarf_File_Ref;
     line: u32;
     column: u32;
     is_end: bool;
@@ -43,7 +43,7 @@ Frame_Common_Information_Entry :: struct {
     data_alignment_factor: s64;
     return_address_register: u64;
     augmentation_data: [] u8;
-    initial_instructions: [] Dbg_Call_Frame_Address_Instruction;
+    initial_instructions: [] Dwarf_Cfa_Op;
     offset: u64;
 }
 
@@ -54,7 +54,7 @@ Frame_Description_Entry :: struct {
     pc_begin: u64;
     pc_range: u64;
     augmentation_data: [] u8;
-    instructions: [] Dbg_Call_Frame_Address_Instruction;
+    instructions: [] Dwarf_Cfa_Op;
 }
 
 #scope_file

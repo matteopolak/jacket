@@ -11,7 +11,7 @@
 // When `options.output_path` is set the file is copied there as `options.output_apk_name` (`.apk` added if
 // missing, no folder part allowed) and that path is returned; otherwise the path inside the project is
 // returned. Returns `false` and an empty string on any failure, including a missing APK.
-Tc_android_generate_apk_gradle :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
+assemble_with_gradle :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
     return build_via_gradle(options, config);
 }
 
@@ -27,7 +27,7 @@ Tc_android_generate_apk_gradle :: (options: Android_Build_Options, config: Andro
 // passwords reach `keytool` and `apksigner` through the environment variable `JACKET_ANDROID_KEYSTORE_PASSWORD`,
 // never their command lines. Returns `false` and an empty string when a tool is missing or
 // fails.
-Tc_android_generate_apk_command_line_tools :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
+assemble_with_command_line_tools :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
     return build_via_sdk_tools(options, config);
 }
 
@@ -35,13 +35,13 @@ Tc_android_generate_apk_command_line_tools :: (options: Android_Build_Options, c
 //
 // Writes the binary manifest from `config`, packs it with `options.shared_library_path` and `options.assets_path`
 // into `handmade-unsigned.apk` under `options.intermediate_path`, signs that into `handmade-signed.apk` with
-// [apk_sign] or [apk_sign2], and checks the result with [apk_verify]. The key comes from
+// [sign_with_keystore] or [sign_with_key_and_certificate], and checks the result with [check_apk_signature]. The key comes from
 // `options.signing_key_source` as in [android_generate_apk_command_line_tools], except that `.AUTO_GENERATE`
 // makes `generated-signing-key.certificate.der` and `generated-signing-key.private-key.der` with `openssl` on
 // first use, unless `options.use_jks_keystore_in_handmade_mode` asks for the same `keytool` keystore as the
 // command-line mode. The signer takes ECDSA keys only, and a JKS store must hold exactly one key. Signing loads
 // OpenSSL 3's libcrypto at run time; when it is missing this logs an install hint and fails. Returns `true`
 // and the APK's path as [android_generate_apk_gradle] does, or `false` and an empty string on any failure.
-Tc_android_generate_apk_handmade :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
+assemble_by_hand :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
     return build_without_sdk_tools(options, config);
 }

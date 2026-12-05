@@ -28,7 +28,7 @@ Adb_Device :: struct {
 }
 
 // Values of the `-z` compression option of `adb push` and `adb pull`. `.UNSPECIFIED` passes no option.
-Tc_Adb_Compression_Algorithm :: enum {
+Adb_Compression :: enum {
     UNSPECIFIED :: 0;
     ANY :: 1;
     NONE :: 2;
@@ -38,10 +38,10 @@ Tc_Adb_Compression_Algorithm :: enum {
 }
 
 // Path of the `adb` executable, shared by every operation.
-Tc___adb_path: string;
+adb_binary_path: string;
 
 // Serial of the device that `adb` commands target. When empty, `adb` uses the only connected device.
-Tc_adb_device_serial: string;
+selected_adb_serial: string;
 
 // Set to echo each `adb` command before it runs.
-Tc_adb_be_verbose := !true;
+adb_verbose_output := !true;

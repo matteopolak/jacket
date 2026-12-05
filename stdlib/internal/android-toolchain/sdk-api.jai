@@ -5,7 +5,7 @@
 #scope_export
 
 // Folders of an NDK install: all three are empty when no NDK was found.
-Tc_NDK_Paths :: struct {
+Ndk_Directories :: struct {
     root: string;
     toolchain: string;
     sysroot: string;

@@ -8,7 +8,7 @@
 // `name` is not copied: it points at the string the caller passed in.
 Written_Entry :: struct {
     name: string;
-    method: Zip_Method;
+    method: Entry_Method;
     flags: u16;
     crc: u32;
     compressed_size: u32;
@@ -20,10 +20,10 @@ Written_Entry :: struct {
 // carry the fixed timestamp 1980-01-01, so the output is reproducible. An entry's data can be aligned to a
 // power-of-two boundary. The file and each entry must stay under 4 GiB, with at most 65535 entries.
 //
-// Add entries with [zip_add_file] and [zip_add_file_from_memory], call [zip_write_central_directory], then take
+// Add entries with [archive_add_disk_file] and [archive_add_bytes], call [archive_finish], then take
 // the bytes from `builder` and free it. Entry names are borrowed and must stay alive until the central
 // directory is written.
-Zip_Writer :: struct {
+Archive_Builder :: struct {
     // The CRC recorded for every entry when checksums are switched off.
     SKIPPED_CRC: u32 : 0;
 
@@ -32,15 +32,15 @@ Zip_Writer :: struct {
     // Whether entries get their real CRC-32.
     compute_crcs := true;
     // Zeros used to pad an entry to its alignment; alignment `n` needs `n - 1` of them. Empty until
-    // [zip_init_writer] runs. [zip_write_central_directory] frees it.
+    // [archive_builder_open] runs. [archive_finish] frees it.
     zeros: [] u8;
 }
 
 // Prepares `writer` for entries aligned up to `max_alignment` bytes. With `do_crcs` false the CRC-32 values are
 // not computed and the archive fails verification. Fails an assertion when `max_alignment` is below 1.
-zip_init_writer :: (writer: *Zip_Writer, max_alignment := 4096, do_crcs := true) {
+archive_builder_open :: (writer: *Archive_Builder, max_alignment := 4096, do_crcs := true) {
     if max_alignment < 1 {
-        zip_fail("zip alignment limit must be at least 1");
+        archive_fail("zip alignment limit must be at least 1");
         return;
     }
 
@@ -51,16 +51,16 @@ zip_init_writer :: (writer: *Zip_Writer, max_alignment := 4096, do_crcs := true)
 }
 
 // Adds `data` as an entry called `name`. When `alignment` is above 1 the entry's data starts at a multiple of it.
-// Returns false when something is wrong: an alignment beyond the limit given to [zip_init_writer], bad or
+// Returns false when something is wrong: an alignment beyond the limit given to [archive_builder_open], bad or
 // oversized data or name, or a full writer each fail an assertion; an unsupported method only logs an error.
-zip_add_file_from_memory :: (writer: *Zip_Writer, data: string, name: string, method := Zip_Method.NONE, alignment := 1) -> bool {
+archive_add_bytes :: (writer: *Archive_Builder, data: string, name: string, method := Entry_Method.NONE, alignment := 1) -> bool {
     if method != .NONE && method != .DEFLATE {
         log_error("zip: unsupported compression method\n");
         return false;
     }
 
     if alignment < 1 || alignment - 1 > writer.zeros.count {
-        zip_fail("zip alignment is larger than the writer allows");
+        archive_fail("zip alignment is larger than the writer allows");
         return false;
     }
 
@@ -68,11 +68,11 @@ zip_add_file_from_memory :: (writer: *Zip_Writer, data: string, name: string, me
     name_unusable := name.count < 0 || name.count > 0xffff;
 
     if data_unusable || name_unusable || writer.entries.count >= 0xffff {
-        zip_fail("zip entry data, name or count is invalid");
+        archive_fail("zip entry data, name or count is invalid");
         return false;
     }
 
-    crc := Zip_Writer.SKIPPED_CRC;
+    crc := Archive_Builder.SKIPPED_CRC;
     if writer.compute_crcs crc = Deflate.crc32(cast([] u8) data);
 
     payload := data;
@@ -95,7 +95,7 @@ zip_add_file_from_memory :: (writer: *Zip_Writer, data: string, name: string, me
     for byte: name if byte >= 0x80 flags = 0x800;
 
     header: Local_Entry_Header;
-    header.version_needed = ZIP_VERSION_2_0;
+    header.version_needed = ARCHIVE_VERSION_20;
     header.flags = flags;
     header.method = method;
     header.mod_time = FIXED_DOS_TIME;
@@ -124,26 +124,26 @@ zip_add_file_from_memory :: (writer: *Zip_Writer, data: string, name: string, me
     return !writer.builder.failed;
 }
 
-// Reads the file at `path` and adds it as an entry called `name`, as [zip_add_file_from_memory] does.
+// Reads the file at `path` and adds it as an entry called `name`, as [archive_add_bytes] does.
 // Returns false when the file cannot be read.
-zip_add_file :: (writer: *Zip_Writer, path: string, name: string, method := Zip_Method.NONE, alignment := 1) -> bool {
+archive_add_disk_file :: (writer: *Archive_Builder, path: string, name: string, method := Entry_Method.NONE, alignment := 1) -> bool {
     contents, read := read_entire_file(path);
     if !read return false;
 
     defer free(contents);
 
-    return zip_add_file_from_memory(writer, contents, name, method, alignment);
+    return archive_add_bytes(writer, contents, name, method, alignment);
 }
 
 // Appends the central directory and the end record after the last entry, which completes the file in
 // `writer.builder`, then frees the padding zeros. Entry names may be released afterwards.
-zip_write_central_directory :: (writer: *Zip_Writer) {
+archive_finish :: (writer: *Archive_Builder) {
     directory_start := builder_string_length(*writer.builder);
 
     for entry: writer.entries {
         header: Central_Entry_Header;
-        header.version_made_by = ZIP_VERSION_2_0;
-        header.version_needed = ZIP_VERSION_2_0;
+        header.version_made_by = ARCHIVE_VERSION_20;
+        header.version_needed = ARCHIVE_VERSION_20;
         header.flags = entry.flags;
         header.method = entry.method;
         header.mod_time = FIXED_DOS_TIME;

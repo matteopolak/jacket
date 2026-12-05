@@ -4,7 +4,7 @@
 #scope_export
 
 // Compression method codes as ZIP numbers them.
-Zip_Method :: enum u16 {
+Entry_Method :: enum u16 {
     NONE :: 0;
     SHRUNK :: 1;
     REDUCED_1 :: 2;
@@ -20,7 +20,7 @@ Zip_Method :: enum u16 {
 }
 
 // Version number 2.0, enough to extract stored and deflated entries.
-ZIP_VERSION_2_0 :: 20;
+ARCHIVE_VERSION_20 :: 20;
 
 // Size in bytes of a [Local_Entry_Header].
 LOCAL_ENTRY_HEADER_SIZE :: 30;
@@ -32,7 +32,7 @@ Local_Entry_Header :: struct #no_padding {
     magic: u32 = MAGIC;
     version_needed: u16;
     flags: u16;
-    method: Zip_Method;
+    method: Entry_Method;
     mod_time: u16;
     mod_date: u16;
     crc: u32;
@@ -50,7 +50,7 @@ Central_Entry_Header :: struct #no_padding {
     version_made_by: u16;
     version_needed: u16;
     flags: u16;
-    method: Zip_Method;
+    method: Entry_Method;
     mod_time: u16;
     mod_date: u16;
     crc: u32;

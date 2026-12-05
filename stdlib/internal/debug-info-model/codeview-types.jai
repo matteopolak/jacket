@@ -4,12 +4,12 @@
 #scope_export
 
 // Builtin type records for the ids below 0x1000, indexed by id.
-Dbg_builtin_types := #run build_builtin_table();
+cv_builtin_records := #run build_builtin_table();
 
 // Returns a newly allocated display name for a builtin type id, for example `unsigned int`.
 // Returns an empty string for ids of 0x1000 or more and for unknown builtins.
 // A pointer mode in bits 8-11 is appended as ` *[mode=N]`; modes above 7 give an empty string.
-Dbg_describe_builtin :: (type_id: Dbg_Type_Id) -> string {
+cv_builtin_type_for :: (type_id: Cv_Type_Ref) -> string {
     raw := cast(u32) type_id;
     if raw >= 0x1000 return "";
 
@@ -61,7 +61,7 @@ Dbg_describe_builtin :: (type_id: Dbg_Type_Id) -> string {
 build_builtin_table :: () -> [0x1000] Codeview_Builtin {
     table: [0x1000] Codeview_Builtin;
 
-    for 0..0xfff table[it].id = cast(Dbg_Type_Id) it;
+    for 0..0xfff table[it].id = cast(Cv_Type_Ref) it;
 
     return table;
 }

@@ -12,7 +12,7 @@
 // (2048 bits); `key_size` has no effect. `key_name` must be non-empty and free of slashes, backslashes and NUL.
 // Returns `true` and a key whose paths name the files. Returns `false` and an empty key for a rejected
 // argument, a failing `openssl`, or a host other than macOS, Linux or Android, and deletes whatever it created.
-android_generate_signing_key_direct :: (out_path: string, key_name: string, algorithm := Generated_Key_Algorithm.EC, key_size := 0, common_name := "Jai Android", organization_name := "Jai", country_code := "US") -> bool, Tc_Android_Signing_Key {
+create_signing_key_files :: (out_path: string, key_name: string, algorithm := Generated_Key_Algorithm.EC, key_size := 0, common_name := "Jai Android", organization_name := "Jai", country_code := "US") -> bool, Custom_Signing_Key {
     if algorithm != .EC && algorithm != .RSA return false, .{};
     if key_name.count == 0 return false, .{};
     for byte: key_name if byte == 0 || byte == #char "/" || byte == #char "\\" return false, .{};
@@ -69,7 +69,7 @@ android_generate_signing_key_direct :: (out_path: string, key_name: string, algo
         cleaned := delete_existing_files(string.[openssl_config, certificate_pem, key_pem]);
 
         if generated && cleaned {
-            key: Tc_Android_Signing_Key;
+            key: Custom_Signing_Key;
             key.kind = .ASN1_CERTIFICATE_AND_PRIVATE_KEY;
             key.direct.certificate_path = certificate;
             key.direct.private_key_path = private_key;

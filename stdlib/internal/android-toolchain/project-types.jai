@@ -5,7 +5,7 @@
 
 // Value for the activity's `android:screenOrientation`. Each member is the attribute's number plus one;
 // zero means unspecified.
-Tc_Android_Screen_Orientation :: enum s32 {
+Screen_Orientation_Kind :: enum s32 {
     UNSPECIFIED :: 0;
     LANDSCAPE :: 1;
     PORTRAIT :: 2;

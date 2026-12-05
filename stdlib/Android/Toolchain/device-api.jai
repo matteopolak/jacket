@@ -6,13 +6,13 @@
 // stored in `adb_device_serial`. `required_reason` completes the error messages.
 // Sources: [@lalishansh/gpu-rhi, build.jai:433]
 android_check_for_adb_and_select_device :: (required_reason := "by metaprogram", preferred_model_name := "") #compile_time {
-    installed := Tc_is_adb_installed();
+    installed := locate_adb();
     if !installed {
         log_error("ADB is required % but was not found\n", required_reason);
         return;
     }
 
-    success, devices := Tc_adb_devices(true);
+    success, devices := list_adb_devices(true);
     if !success || devices.count == 0 {
         log_error("No ready Android device is available %\n", required_reason);
         return;
@@ -21,7 +21,7 @@ android_check_for_adb_and_select_device :: (required_reason := "by metaprogram",
     selected := -1;
 
     for device, index: devices {
-        if Tc_adb_device_serial.count > 0 && device.serial == Tc_adb_device_serial {
+        if selected_adb_serial.count > 0 && device.serial == selected_adb_serial {
             selected = index;
             break;
         }
@@ -66,12 +66,12 @@ adb_install :: (apk_path: string, reinstall_keeping_data := false, allow_test_ap
     if success return true;
     if !uninstall_and_retry_on_key_mismatch || (!Android_Device_Strings.contains(output, "INSTALL_FAILED_UPDATE_INCOMPATIBLE") && !Android_Device_Strings.contains(errors, "INSTALL_FAILED_UPDATE_INCOMPATIBLE")) return false;
 
-    read_ok, manifest := Tc_read_binary_manifest_from_apk(apk_path);
+    read_ok, manifest := binary_manifest_from_apk(apk_path);
     if !read_ok return false;
 
-    defer Tc_deinit(*manifest);
+    defer binary_manifest_release(*manifest);
     package := android_device_manifest_package(manifest);
-    if package.count == 0 || !Tc_adb_uninstall(package) return false;
+    if package.count == 0 || !adb_remove_package(package) return false;
 
     retried, retry_output, retry_errors := adb(..arguments, log_adb_command_errors = log_errors);
 

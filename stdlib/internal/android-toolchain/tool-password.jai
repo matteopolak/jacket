@@ -14,7 +14,7 @@ ANDROID_KEYSTORE_PASSWORD_VARIABLE :: "JACKET_ANDROID_KEYSTORE_PASSWORD";
 // command lines and cannot read this process's environment. The result is `run_command`'s, with output
 // captured (and printed too when `verbose` is set). The variable lives in the environment of the whole process,
 // so two tools started at once with different passwords race.
-android_run_with_password :: (arguments: [] string, password: string, verbose := false) -> Env_Process.Process_Result, output: string, errors: string, timed_out: bool {
+run_with_keystore_password :: (arguments: [] string, password: string, verbose := false) -> Env_Process.Process_Result, output: string, errors: string, timed_out: bool {
     name := to_c_string(ANDROID_KEYSTORE_PASSWORD_VARIABLE);
     value := to_c_string(password);
 

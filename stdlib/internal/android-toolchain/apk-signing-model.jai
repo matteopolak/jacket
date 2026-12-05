@@ -23,7 +23,7 @@ Sig_Algorithm :: enum u32 {
     DSA_SHA256 :: 0x0301;
 }
 
-// Hashes that [apk_content_digest] takes as an argument. Only `SHA256` is implemented.
+// Hashes that [compute_content_digest] takes as an argument. Only `SHA256` is implemented.
 Content_Hash :: enum {
     SHA256;
     SHA512;

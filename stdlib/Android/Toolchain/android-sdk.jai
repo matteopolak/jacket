@@ -70,7 +70,7 @@ android_select_ndk :: (info: *Android_Ndk_Files.File_Visit_Info, selected: *Andr
     }
 }
 
-android_release_ndk :: (paths: Tc_NDK_Paths) {
+android_release_ndk :: (paths: Ndk_Directories) {
     free(paths.root);
     free(paths.toolchain);
     free(paths.sysroot);

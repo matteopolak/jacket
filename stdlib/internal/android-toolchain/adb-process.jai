@@ -8,7 +8,7 @@
 // With `return_only_ready_devices`, devices that are not in the `.READY` state are skipped. The returned
 // array and its strings live in temporary storage. Returns `false` and an empty array when `adb` fails; a
 // malformed listing also fails an assertion.
-Tc_adb_devices :: (return_only_ready_devices := false) -> bool, [] Adb_Device {
+list_adb_devices :: (return_only_ready_devices := false) -> bool, [] Adb_Device {
     success, output, errors := adb("devices", "-l");
 
     defer free(output);

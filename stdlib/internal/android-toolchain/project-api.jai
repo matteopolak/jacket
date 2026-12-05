@@ -5,7 +5,7 @@
 
 // Returns the platform style resource for `theme`, for example `@android:style/Theme.Black`.
 // Returns an empty string for a value that is not an [Android_Default_Theme] member.
-Tc_android_theme_to_string :: (theme: Android_Default_Theme) -> string {
+theme_attribute_text :: (theme: Android_Default_Theme) -> string {
     if theme == .Theme return "@android:style/Theme";
     if theme == .Theme_NoTitleBar return "@android:style/Theme.NoTitleBar";
     if theme == .Theme_NoTitleBar_Fullscreen return "@android:style/Theme.NoTitleBar.Fullscreen";

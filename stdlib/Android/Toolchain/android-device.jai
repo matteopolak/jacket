@@ -12,7 +12,7 @@ android_device_retain_serial :: (serial: string) {
         android_device_serial_storage = copy_string(serial);
     }
 
-    Tc_adb_device_serial = android_device_serial_storage;
+    selected_adb_serial = android_device_serial_storage;
 }
 
 android_device_package_valid :: (package: string) -> bool {
@@ -38,7 +38,7 @@ android_device_package_valid :: (package: string) -> bool {
     return !component_start;
 }
 
-android_device_manifest_package :: (manifest: Tc_Android_Manifest_Binary) -> string {
+android_device_manifest_package :: (manifest: Binary_Manifest) -> string {
     for element: manifest.elements {
         if element.kind != .START || element.name != "manifest" continue;
 

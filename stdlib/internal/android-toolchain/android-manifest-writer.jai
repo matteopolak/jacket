@@ -12,10 +12,10 @@ encode_binary_manifest :: (out: *String_Builder, c: Android_Project_Config) -> b
     if c.app_id.count == 0 || c.version_code < 0 || c.min_sdk_level < 1 || c.target_sdk_level < c.min_sdk_level return false;
 
     if c.android_manifest.count > 0 {
-        ok, manifest := read_binary_manifest_from_memory(c.android_manifest);
+        ok, manifest := binary_manifest_from_bytes(c.android_manifest);
         if !ok return false;
 
-        defer Tc_deinit(*manifest);
+        defer binary_manifest_release(*manifest);
         append(out, c.android_manifest);
 
         return !out.failed;

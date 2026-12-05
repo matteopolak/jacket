@@ -35,7 +35,7 @@ Android_Build_Options :: struct {
         CUSTOM;
         SDK_DEFAULT_DEBUG;
     } = .AUTO_GENERATE;
-    custom_signing_key: Tc_Android_Signing_Key; // Used when `signing_key_source` is `.CUSTOM`.
+    custom_signing_key: Custom_Signing_Key; // Used when `signing_key_source` is `.CUSTOM`.
 }
 
 #scope_file

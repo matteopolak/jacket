@@ -3,26 +3,26 @@
 #scope_export
 
 // Index into a PDB type stream. Values below 0x1000 are builtin types.
-Dbg_Type_Id :: #type,distinct u32;
+Cv_Type_Ref :: #type,distinct u32;
 
 // Index into the ID stream, which holds function ids, string ids and build info.
-Dbg_Item_Id :: #type,isa Dbg_Type_Id;
+Cv_Id_Ref :: #type,isa Cv_Type_Ref;
 
 // Byte offset of an entry in the file checksum subsection.
-Dbg_Codeview_File_Checksum_Id :: #type,isa u32;
+Cv_Checksum_Ref :: #type,isa u32;
 
 // Byte offset of a string in the string table subsection.
-Dbg_Codeview_String_Table_Id :: #type,isa u32;
+Cv_String_Ref :: #type,isa u32;
 
 // Storage type of a column number in a line record.
-Dbg_Codeview_Column_Type :: u16;
+Cv_Column_Number :: u16;
 
 // Header shared by every type, id and leaf record. Concrete records embed it as their first member, so a pointer to one converts to `*Codeview_Type`.
-Dbg_Codeview_Type :: struct {
+Cv_Type_Record :: struct {
     kind: Codeview_Leaf_Type;
 }
 
 // Header shared by every symbol record. Concrete records embed it as their first member.
-Dbg_Codeview_Symbol :: struct {
+Cv_Symbol_Record :: struct {
     symbol_type: Codeview_Symbol_Type;
 }

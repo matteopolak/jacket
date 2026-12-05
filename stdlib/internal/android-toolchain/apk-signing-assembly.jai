@@ -9,7 +9,7 @@
 // Layout, all little-endian: [4: digests size] [4: digest record size] [4: algorithm id] [4: digest length]
 // [32: digest] [4: certificates size] [4: certificate length] [certificate] [4: attributes size, zero]. The
 // result is 60 bytes plus the certificate. The caller frees it.
-apk_encode_signed_data :: (digest: string, certificate: string) -> string {
+encode_signed_data_section :: (digest: string, certificate: string) -> string {
     assert(digest.count == 32, "APK v2 requires a SHA256 digest");
     assert(certificate.count > 0 && certificate.count <= 0xffffffff - 60, "APK certificate length exceeds framing limits");
     out := alloc_string(60 + certificate.count);
@@ -33,10 +33,10 @@ apk_encode_signed_data :: (digest: string, certificate: string) -> string {
 // [4: signer sequence size] [4: signer size] [signed data, length-prefixed] [signature sequence: size, one
 // signature of size, algorithm id, length, bytes] [4: public key length] [public key] [8: block size again]
 // [16: magic]. The caller frees the result.
-apk_build_signing_block :: (digest: string, certificate: string, signature: string, spki: string) -> string {
+assemble_signing_block :: (digest: string, certificate: string, signature: string, spki: string) -> string {
     assert(signature.count > 0 && signature.count <= 0xffffffff - 16, "APK signature length exceeds framing limits");
     assert(spki.count > 0 && spki.count <= 0xffffffff, "APK public key length exceeds framing limits");
-    signed_data := apk_encode_signed_data(digest, certificate);
+    signed_data := encode_signed_data_section(digest, certificate);
 
     defer free(signed_data);
     signer_size := 24 + signed_data.count + signature.count + spki.count;
@@ -62,7 +62,7 @@ apk_build_signing_block :: (digest: string, certificate: string, signature: stri
     put_le32(at + 16 + signature.count, cast(u32) spki.count);
     memcpy(at + 20 + signature.count, spki.data, spki.count);
     put_le64(out.data + block_size - 24, cast(u64) (block_size - 8));
-    memcpy(out.data + block_size - 16, ANDROID_APK_SIGNING_BLOCK_MAGIC.data, 16);
+    memcpy(out.data + block_size - 16, SIGNING_BLOCK_TRAILER_MAGIC.data, 16);
 
     return out;
 }
@@ -70,7 +70,7 @@ apk_build_signing_block :: (digest: string, certificate: string, signature: stri
 // Joins the content, the signing block, the central directory and the end record into a signed APK, and points
 // the end record at the central directory's new position. `apk` must be a fully loaded, unsigned APK. The caller
 // frees the result.
-apk_splice_block :: (apk: Android_Apk, block: string) -> string {
+splice_signing_block :: (apk: Apk_Image, block: string) -> string {
     assert(apk.entire_apk_is_loaded && !apk.is_signed, "APK assembly requires a fully loaded unsigned APK");
     assert(apk.content.count >= 0 && block.count >= 32, "APK assembly requires content and a complete signing block");
     assert(apk.content.count + block.count <= 0xffffffff, "Signed central directory offset exceeds ZIP32");
@@ -87,7 +87,7 @@ apk_splice_block :: (apk: Android_Apk, block: string) -> string {
 
     end_record := string.{ apk.end_of_central_directory.count, out.data + total_size - apk.end_of_central_directory.count };
 
-    zip_eocd_set_start_of_central_directory_offset(end_record, cast(u32) (apk.content.count + block.count));
+    end_record_set_directory_offset(end_record, cast(u32) (apk.content.count + block.count));
 
     return out;
 }

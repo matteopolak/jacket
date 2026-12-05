@@ -3,7 +3,7 @@
 // `only_update_newer_files` passes `--sync`, and `dry_run` passes `-n`. A compression algorithm, or
 // `disable_compression`, but not both, can be chosen; combining them fails an assertion.
 // Sources: [@spanzeri/jai-slang-bindings, test/build_android.jai:212]
-adb_push :: (local_source: string, remote_destination: string, only_update_newer_files := false, dry_run := false, compression_algorithm := Tc_Adb_Compression_Algorithm.UNSPECIFIED, disable_compression := false) -> bool {
+adb_push :: (local_source: string, remote_destination: string, only_update_newer_files := false, dry_run := false, compression_algorithm := Adb_Compression.UNSPECIFIED, disable_compression := false) -> bool {
     arguments: [..] string;
 
     defer array_free(arguments);
@@ -29,7 +29,7 @@ discard_capture :: (arguments: [] string) -> bool {
     return success;
 }
 
-compression_arguments :: (arguments: *[..] string, algorithm: Tc_Adb_Compression_Algorithm, disabled: bool) -> bool {
+compression_arguments :: (arguments: *[..] string, algorithm: Adb_Compression, disabled: bool) -> bool {
     if disabled {
         if algorithm != .UNSPECIFIED {
             adb_failure("ADB compression algorithm conflicts with disabled compression");

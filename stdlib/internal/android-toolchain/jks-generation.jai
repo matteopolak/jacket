@@ -5,14 +5,14 @@
 
 #scope_export
 // Runs the `keytool` at `executable` to create the JKS store `keystore_path` with one key. `password` protects
-// both the store and the key and travels through the environment (see [android_run_with_password]), never the
+// both the store and the key and travels through the environment (see [run_with_keystore_password]), never the
 // command line. `bits` is not used for `EC`, which always gets P-256. Returns `false` after a logged error
 // when `keytool` fails.
-jks_run_keytool :: (executable: string, keystore_path: string, alias: string, password: string, algorithm_name: string, bits: int, subject: string, validity_days: int) -> bool {
+run_keytool_genkeypair :: (executable: string, keystore_path: string, alias: string, password: string, algorithm_name: string, bits: int, subject: string, validity_days: int) -> bool {
     arguments := keytool_genkeypair_arguments(executable, keystore_path, alias, algorithm_name, bits, subject, validity_days);
 
     defer array_free(arguments);
-    result, output, errors, timed_out := android_run_with_password(arguments, password);
+    result, output, errors, timed_out := run_with_keystore_password(arguments, password);
 
     defer free(output);
     defer free(errors);
@@ -25,7 +25,7 @@ jks_run_keytool :: (executable: string, keystore_path: string, alias: string, pa
     return true;
 }
 
-// Builds the `keytool -genkeypair` command line that [jks_run_keytool] runs. The strings are borrowed, except
+// Builds the `keytool -genkeypair` command line that [run_keytool_genkeypair] runs. The strings are borrowed, except
 // the numbers, which live in temporary storage.
 keytool_genkeypair_arguments :: (executable: string, keystore_path: string, alias: string, algorithm_name: string, bits: int, subject: string, validity_days: int) -> [..] string {
     arguments: [..] string;
@@ -47,7 +47,7 @@ DEFAULT_KEYSTORE_ALIAS :: "jaiiskewl";
 DEFAULT_KEYSTORE_PASSWORD :: "password";
 
 // Builds the `-dname` value for a key. Each value is quoted, with quotes and backslashes escaped.
-jks_distinguished_name :: (common_name: string, organization_name: string, country_code: string) -> string {
+keystore_subject_name :: (common_name: string, organization_name: string, country_code: string) -> string {
     builder: String_Builder;
 
     defer free_buffers(*builder);

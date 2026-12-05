@@ -6,8 +6,8 @@
 #scope_export
 // Parses the binary XML in `m.raw_data` into `m`. Returns false for malformed input and for features the reader
 // does not support (styled strings, more than one root element, unknown chunk types). On failure `m` may be
-// half filled; the caller frees it with [Tc_deinit].
-parse_binary_manifest :: (m: *Tc_Android_Manifest_Binary) -> bool {
+// half filled; the caller frees it with [binary_manifest_release].
+parse_binary_manifest :: (m: *Binary_Manifest) -> bool {
     bytes := m.raw_data;
     if bytes.count < 8 || !bytes.data return false;
     if xml_u16(bytes.data) != CHUNK_DOCUMENT || xml_u16(bytes.data + 2) != 8 || xml_u32(bytes.data + 4) != bytes.count return false;
@@ -133,12 +133,12 @@ xml_u32 :: (p: *u8) -> u32 {
 }
 
 // True when `index` names a string in the pool, or equals NO_STRING and `optional` is set.
-pool_ref_ok :: (m: *Tc_Android_Manifest_Binary, index: u32, optional := false) -> bool {
+pool_ref_ok :: (m: *Binary_Manifest, index: u32, optional := false) -> bool {
     return (optional && index == NO_STRING) || index < m.string_pool.count;
 }
 
 // Reads the string pool chunk at `chunk` (`header_size` bytes of header, `size` bytes in all) into `m.string_pool`.
-parse_string_pool :: (m: *Tc_Android_Manifest_Binary, chunk: *u8, header_size: s64, size: s64) -> bool {
+parse_string_pool :: (m: *Binary_Manifest, chunk: *u8, header_size: s64, size: s64) -> bool {
     count := cast(s64) xml_u32(chunk + 8);
     style_count := cast(s64) xml_u32(chunk + 12);
     strings_start := cast(s64) xml_u32(chunk + 20);
@@ -276,7 +276,7 @@ append_utf8 :: (text: *String_Builder, code: u32) {
 }
 
 // Handles a namespace start or end chunk whose body is `body`.
-parse_namespace_chunk :: (m: *Tc_Android_Manifest_Binary, walk: *Manifest_Walk, kind: u16, body: *u8, body_size: s64) -> bool {
+parse_namespace_chunk :: (m: *Binary_Manifest, walk: *Manifest_Walk, kind: u16, body: *u8, body_size: s64) -> bool {
     if body_size < 8 || !pool_ref_ok(m, xml_u32(body)) || !pool_ref_ok(m, xml_u32(body + 4)) return false;
 
     key := (cast(u64) xml_u32(body)) | ((cast(u64) xml_u32(body + 4)) << 32);
@@ -296,12 +296,12 @@ parse_namespace_chunk :: (m: *Tc_Android_Manifest_Binary, walk: *Manifest_Walk, 
 }
 
 // Handles an element start or end chunk whose body is `body`, and appends the element to `m.elements`.
-parse_element_chunk :: (m: *Tc_Android_Manifest_Binary, walk: *Manifest_Walk, kind: u16, body: *u8, body_size: s64) -> bool {
+parse_element_chunk :: (m: *Binary_Manifest, walk: *Manifest_Walk, kind: u16, body: *u8, body_size: s64) -> bool {
     if body_size < 8 || !pool_ref_ok(m, xml_u32(body), true) || !pool_ref_ok(m, xml_u32(body + 4)) return false;
 
     name := xml_u32(body + 4);
     key := (cast(u64) name) | ((cast(u64) xml_u32(body)) << 32);
-    element: Tc_Android_Manifest_Binary.Xml_Element;
+    element: Binary_Manifest.Xml_Element;
     element.name = m.string_pool[name];
 
     if kind == CHUNK_ELEMENT_START {

@@ -49,7 +49,7 @@ Android_Project_Config :: struct {
     application_meta_data: [] Meta_Data_Item;
 
     theme := Android_Default_Theme.Theme_Black_NoTitleBar;
-    screen_orientation := Tc_Android_Screen_Orientation.UNSPECIFIED;
+    screen_orientation := Screen_Orientation_Kind.UNSPECIFIED;
     // Marks the app as VR-only.
     vr: bool;
     quest_enable_passthrough_splash: bool;

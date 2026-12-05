@@ -8,7 +8,7 @@
 // The first folder that exists wins, in this order: `~/Android/Sdk` (`~/AppData/Local/Android/Sdk` on
 // Windows), `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_SDK_HOME`. A set environment variable that does not
 // name a folder logs a warning. Returns `false` and an empty string when no folder exists.
-Tc_android_find_sdk_path :: () -> bool, string {
+locate_sdk_directory :: () -> bool, string {
     S :: #import "System";
     home, have_home := S.get_home_directory();
     default_dir: string;
@@ -32,9 +32,9 @@ Tc_android_find_sdk_path :: () -> bool, string {
 
 // Locates `platform-tools/adb` in the SDK.
 // Returns `true` and the path in temporary storage, or `false` and an empty string when the SDK or the file is missing.
-Tc_is_adb_installed :: () -> bool, string {
+locate_adb :: () -> bool, string {
     F :: #import "File_Utilities";
-    found, sdk := Tc_android_find_sdk_path();
+    found, sdk := locate_sdk_directory();
 
     defer free(sdk);
     if !found return false, "";

@@ -15,8 +15,8 @@ adb :: (command_args: ..string, device_serial := "", log_adb_command_errors := f
         return false, "", "", 0;
     }
 
-    if Tc___adb_path.count == 0 {
-        found, path := Tc_is_adb_installed();
+    if adb_binary_path.count == 0 {
+        found, path := locate_adb();
         if !found {
             context.logger("Android SDK ADB executable was not found\n", context.logger_data, Log_Info.{ common_flags = .ERROR, location = loc });
             return false, "", "", 0;
@@ -26,7 +26,7 @@ adb :: (command_args: ..string, device_serial := "", log_adb_command_errors := f
     }
 
     // Startup is an essential operation, never an optional assertion argument.
-    startup, startup_output, startup_errors, startup_timeout := C.run_command(Tc___adb_path, "start-server", capture_and_return_output = true);
+    startup, startup_output, startup_errors, startup_timeout := C.run_command(adb_binary_path, "start-server", capture_and_return_output = true);
 
     free(startup_output);
     free(startup_errors);
@@ -46,8 +46,8 @@ adb :: (command_args: ..string, device_serial := "", log_adb_command_errors := f
         array_free(escaped);
     }
 
-    array_add(*arguments, Tc___adb_path);
-    serial := ifx device_serial.count > 0 then device_serial else Tc_adb_device_serial;
+    array_add(*arguments, adb_binary_path);
+    serial := ifx device_serial.count > 0 then device_serial else selected_adb_serial;
     if serial.count > 0 {
         array_add(*arguments, "-s");
         array_add(*arguments, serial);
@@ -64,7 +64,7 @@ adb :: (command_args: ..string, device_serial := "", log_adb_command_errors := f
     }
 
     result, output, errors, timed_out := C.run_command(..arguments, capture_and_return_output = true,
-        print_captured_output = print_captured_output || Tc_adb_be_verbose);
+        print_captured_output = print_captured_output || adb_verbose_output);
     success := result.type == .EXITED && result.exit_code == 0 && !timed_out;
     code := ifx result.type == .EXITED then result.exit_code else 0;
 
@@ -112,7 +112,7 @@ retain_adb_path :: (path: string) -> bool {
 
     cached_adb_path = copy;
     cached_adb_allocator = allocator;
-    Tc___adb_path = copy;
+    adb_binary_path = copy;
 
     return true;
 }

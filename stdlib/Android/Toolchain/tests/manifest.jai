@@ -8,15 +8,15 @@ main :: () {
     config.app_id = "org.example.probe";
     config.permissions = .["android.permission.INTERNET"];
 
-    ok, bytes := T.write_binary_app_manifest_to_memory(config);
+    ok, bytes := T.app_manifest_to_binary(config);
 
     assert(ok);
     defer free(bytes);
 
-    read_ok, manifest := T.read_binary_manifest_from_memory(bytes);
+    read_ok, manifest := T.binary_manifest_from_bytes(bytes);
 
     assert(read_ok);
-    defer T.Tc_deinit(*manifest);
+    defer T.binary_manifest_release(*manifest);
 
     print("elements %, namespace %\n", manifest.elements.count, manifest.android_namespace.uri);
     assert(manifest.android_namespace.uri == T.ANDROID_NAMESPACE_URI);

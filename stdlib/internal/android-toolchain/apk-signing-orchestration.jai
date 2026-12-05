@@ -6,11 +6,11 @@
 // Signs an unsigned APK with the one key in a JKS keystore. Returns `true` and the signed file's bytes.
 //
 // Reads `keystore_filepath`, checks the JKS magic and the store's integrity digest against `keystore_password`,
-// unwraps the private key with the same password, and signs the way [apk_sign2] does, using the last
+// unwraps the private key with the same password, and signs the way [sign_with_key_and_certificate] does, using the last
 // certificate of the chain. The store must hold exactly one private-key entry; its alias is ignored. Nothing is
 // written; the caller writes and frees the returned bytes. An unreadable store or a wrong password returns
 // `false` and an empty string, and a JKS parse error also fails an assertion.
-apk_sign :: (unsigned_apk_filepath: string, keystore_filepath: string, keystore_password := "password") -> bool, string {
+sign_with_keystore :: (unsigned_apk_filepath: string, keystore_filepath: string, keystore_password := "password") -> bool, string {
     store_bytes, loaded := Signing_Io.read_entire_file(keystore_filepath);
     if !loaded return false, "";
 
@@ -29,7 +29,7 @@ apk_sign :: (unsigned_apk_filepath: string, keystore_filepath: string, keystore_
         free(private_key);
     }
 
-    return apk_sign2(unsigned_apk_filepath, private_key, certificate);
+    return sign_with_key_and_certificate(unsigned_apk_filepath, private_key, certificate);
 }
 
 // Signs the unsigned APK `unsigned_apk_filepath` with a v2 signing block.
@@ -40,10 +40,10 @@ apk_sign :: (unsigned_apk_filepath: string, keystore_filepath: string, keystore_
 // file's bytes, which the caller frees. Returns `false` and an empty string for an APK that is already signed,
 // a key that is not ECDSA, or a key that does not match the certificate; the last two also log an error and
 // fail an assertion. Certificate dates and chain are not checked and no file is written.
-apk_sign2 :: (unsigned_apk_filepath: string, private_key_info: string, certificate: string) -> bool, string {
-    apk := apk_load(unsigned_apk_filepath);
+sign_with_key_and_certificate :: (unsigned_apk_filepath: string, private_key_info: string, certificate: string) -> bool, string {
+    apk := read_apk_image(unsigned_apk_filepath);
 
-    defer apk_deinit(*apk);
+    defer release_apk_image(*apk);
     if apk.is_signed return false, "";
 
     private_key := crypto_parse_private_key(private_key_info);
@@ -60,9 +60,9 @@ apk_sign2 :: (unsigned_apk_filepath: string, private_key_info: string, certifica
     defer native_key_free(public_key);
     if !require_ec_key(public_key) return false, "";
 
-    content_hash := apk_content_digest(apk, .SHA256);
+    content_hash := compute_content_digest(apk, .SHA256);
     digest := string.{ SHA256_BYTES, content_hash.data };
-    signed_data := apk_encode_signed_data(digest, certificate);
+    signed_data := encode_signed_data_section(digest, certificate);
 
     defer free(signed_data);
     sign_ok, signature := crypto_sign_sha256(private_key_info, signed_data);
@@ -75,18 +75,18 @@ apk_sign2 :: (unsigned_apk_filepath: string, private_key_info: string, certifica
         return false, "";
     }
 
-    block := apk_build_signing_block(digest, certificate, signature, spki.encoded);
+    block := assemble_signing_block(digest, certificate, signature, spki.encoded);
 
     defer free(block);
 
-    return true, apk_splice_block(apk, block);
+    return true, splice_signing_block(apk, block);
 }
 
-// Verifies the v2 signature of the APK file `filepath`; see the overload that takes a loaded [Android_Apk].
-apk_verify :: (filepath: string, verbose := false) -> bool {
-    apk := apk_load(filepath);
-    defer apk_deinit(*apk);
-    return apk_verify(apk, verbose);
+// Verifies the v2 signature of the APK file `filepath`; see the overload that takes a loaded [Apk_Image].
+check_apk_signature :: (filepath: string, verbose := false) -> bool {
+    apk := read_apk_image(filepath);
+    defer release_apk_image(*apk);
+    return check_apk_signature(apk, verbose);
 }
 
 // Checks the v2 signing block of `apk`. Returns `true` only when every signer passes.
@@ -96,7 +96,7 @@ apk_verify :: (filepath: string, verbose := false) -> bool {
 // certificate must be well-formed X.509, and that certificate's public key must equal the signer's. A
 // malformed block or certificate logs an error and fails an assertion; a failed check only logs an error. The
 // certificate's own signature, dates and chain are not checked. `verbose` prints a line per verified signer.
-apk_verify :: (apk: Android_Apk, verbose := false) -> bool {
+check_apk_signature :: (apk: Apk_Image, verbose := false) -> bool {
     if !apk.is_signed return false;
 
     if !apk.entire_apk_is_loaded {
@@ -104,14 +104,14 @@ apk_verify :: (apk: Android_Apk, verbose := false) -> bool {
         return false;
     }
 
-    valid, signers := apk_parse_signing_block(apk.signing_block, verify_structure = true);
+    valid, signers := parse_signing_block(apk.signing_block, verify_structure = true);
     if !valid {
         signing_fail("Unsupported or malformed APK signing block structure");
         return false;
     }
 
-    defer apk_signers_release(*signers);
-    computed := apk_content_digest(apk, .SHA256);
+    defer release_signer_list(*signers);
+    computed := compute_content_digest(apk, .SHA256);
     content_digest := string.{ SHA256_BYTES, computed.data };
 
     for signers {
@@ -125,7 +125,7 @@ apk_verify :: (apk: Android_Apk, verbose := false) -> bool {
 #scope_export
 Signing_Io :: #import "File";
 
-// Runs every check [apk_verify] makes on one signer, against the APK's `content_digest`.
+// Runs every check [check_apk_signature] makes on one signer, against the APK's `content_digest`.
 check_signer :: (signer: Parsed_Signer, content_digest: string) -> bool {
     public_key := crypto_parse_public_key(signer.subject_public_key_info);
     if !public_key return false;

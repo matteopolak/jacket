@@ -53,9 +53,9 @@ Xml_Attribute :: struct {
     typedValue: Typed_Value;
 }
 
-// A binary `AndroidManifest.xml` after parsing. `read_binary_manifest_from_memory` and the other readers
-// fill it in and [Tc_deinit] frees it.
-Tc_Android_Manifest_Binary :: struct {
+// A binary `AndroidManifest.xml` after parsing. `binary_manifest_from_bytes` and the other readers
+// fill it in and [binary_manifest_release] frees it.
+Binary_Manifest :: struct {
     // A start or an end tag.
     Xml_Element :: struct {
         kind: enum {
@@ -67,7 +67,7 @@ Tc_Android_Manifest_Binary :: struct {
         attributes: [] Xml_Attribute;
     }
 
-    // The bytes the manifest was parsed from. [Tc_deinit] frees them only when `free_data_on_deinit` is set.
+    // The bytes the manifest was parsed from. [binary_manifest_release] frees them only when `free_data_on_deinit` is set.
     raw_data: string;
     free_data_on_deinit: bool;
     string_pool: [] string;

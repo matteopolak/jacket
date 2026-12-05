@@ -4,7 +4,7 @@
 
 ## Keystore passwords
 
-Passwords never go on a command line, where every user of the machine can read them. `Tc_android_run_with_password` sets `JACKET_ANDROID_KEYSTORE_PASSWORD` in this process's environment, runs the tool, and removes the variable. The tools are told where to look:
+Passwords never go on a command line, where every user of the machine can read them. `run_with_keystore_password` sets `JACKET_ANDROID_KEYSTORE_PASSWORD` in this process's environment, runs the tool, and removes the variable. The tools are told where to look:
 
 ```text
 keytool -genkeypair ... -storepass:env JACKET_ANDROID_KEYSTORE_PASSWORD -keypass:env JACKET_ANDROID_KEYSTORE_PASSWORD

@@ -4,8 +4,8 @@
 #scope_export
 
 #scope_export
-// Releases the signers [apk_parse_signing_block] returned, and the array that held them.
-apk_signers_release :: (signers: *[..] Parsed_Signer) {
+// Releases the signers [parse_signing_block] returned, and the array that held them.
+release_signer_list :: (signers: *[..] Parsed_Signer) {
     for *signers.* signer_release(it);
     array_free(signers.*);
     signers.* = [..] Parsed_Signer.{};
@@ -22,7 +22,7 @@ signing_fail :: (message: string) {
 // The block must have a matching size at both ends, the magic at the end, and exactly one v2 pair. With
 // `verify_structure` a v3 pair is refused, a padding pair must be all zeros, and any other pair id logs a
 // notice and is skipped.
-apk_parse_signing_block :: (input: string, verify_structure := false) -> bool, [..] Parsed_Signer {
+parse_signing_block :: (input: string, verify_structure := false) -> bool, [..] Parsed_Signer {
     none: [..] Parsed_Signer;
     if input.count < 32 || !input.data return false, none;
 
@@ -31,7 +31,7 @@ apk_parse_signing_block :: (input: string, verify_structure := false) -> bool, [
     if get_le64(input.data + input.count - 24) != size_field return false, none;
 
     magic := string.{ 16, input.data + input.count - 16 };
-    if magic != ANDROID_APK_SIGNING_BLOCK_MAGIC return false, none;
+    if magic != SIGNING_BLOCK_TRAILER_MAGIC return false, none;
 
     pairs := string.{ input.count - 32, input.data + 8 };
     v2_payload: string;
@@ -77,7 +77,7 @@ parse_signer_sequence :: (input: string) -> bool, [..] Parsed_Signer {
     parsed: [..] Parsed_Signer;
     all_read := false;
 
-    defer if !all_read apk_signers_release(*parsed);
+    defer if !all_read release_signer_list(*parsed);
 
     cursor := input;
     sequence_ok, sequence := frame_take_prefixed(*cursor);
