@@ -24,7 +24,7 @@ load_from_file :: (set: *Keymap_Set, short_name: string, filename: string) -> bo
 
 // Reads bindings from a file into one keymap, ignoring `[section]` lines.
 // Sources: [@dbechrd/jai-simpler, module.jai:161]
-load_from_file :: (using keymap: *Keymap, short_name: string, full_path: string) -> bool {
+load_from_file :: (keymap: *Keymap, short_name: string, full_path: string) -> bool {
     handler: Text_File_Handler;
     TH.start_file(*handler, short_name, full_path);
     defer TH.deinit(*handler);
