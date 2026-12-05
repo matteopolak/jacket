@@ -34,7 +34,6 @@ File_Watcher :: struct(User_Data := void) {
     events_to_watch: File_Change_Event;
     merge_window_seconds: float;
     watch_recursively: bool;
-    verbose: bool;
     buffer_size: s32;
 
     // Changes found but not yet delivered.

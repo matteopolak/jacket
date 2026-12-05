@@ -8,7 +8,6 @@
 // - `watch_recursively` (default `true`) includes the sub-folders of watched folders, also ones made later.
 // - `event_buffer_size` sizes the system's event buffer for each watched folder (default 8000); on Linux a burst of changes that
 //   overflows it is reported as `SCAN_CHILDREN`.
-// - `verbose` logs each change just before its callback, through `context.logger`: the path and the events.
 //
 // It returns `false`, and leaves the watcher empty, for a `null` callback, a negative or non-finite window, a buffer size of `0` or
 // less, or when the system refuses. Calling it on a watcher that is already set up fails an assertion. Pair each successful call with `deinit`.
@@ -22,7 +21,7 @@
 // deinit(*watcher); // nothing was set up, so nothing to release
 // ```
 // Sources: [@breush/lava-jai, modules/Magma/vulkan/engine.jai:97], [@stvff/miv, main.jai:113], [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:9]
-init :: (watcher: *$T/File_Watcher, callback: T.File_Watcher_Callback, user_data: *T.User_Data = null, events_to_watch: File_Change_Event = .ALL_EVENTS, merge_window_seconds: float = 0.1, watch_recursively := true, verbose := false, event_buffer_size: s32 = DEFAULT_BUFFER_SIZE) -> success: bool {
+init :: (watcher: *$T/File_Watcher, callback: T.File_Watcher_Callback, user_data: *T.User_Data = null, events_to_watch: File_Change_Event = .ALL_EVENTS, merge_window_seconds: float = 0.1, watch_recursively := true, event_buffer_size: s32 = DEFAULT_BUFFER_SIZE) -> success: bool {
     if watcher == null || watcher.pool != null {
         B.assert(false, "watcher is null or already initialized");
         return false;
@@ -46,7 +45,6 @@ init :: (watcher: *$T/File_Watcher, callback: T.File_Watcher_Callback, user_data
     watcher.events_to_watch = events_to_watch;
     watcher.merge_window_seconds = merge_window_seconds;
     watcher.watch_recursively = watch_recursively;
-    watcher.verbose = verbose;
     watcher.buffer_size = event_buffer_size;
     watcher.changes.allocator = state.owner;
     watcher.event_streams.allocator = state.owner;
@@ -184,8 +182,6 @@ process_changes :: (using watcher: *File_Watcher) -> changed: bool, needs_wait: 
         event := *watcher.changes[index];
 
         if now >= state.deadlines[index] {
-            if watcher.verbose B.log("File_Watcher: % %", event.events, event.full_path);
-
             state.dispatch(state, event);
             B.assert(state.deadlines.count == watcher.changes.count, "callback changed watcher pending arrays");
             state.owner.proc(.FREE, 0, event.full_path.count, event.full_path.data, state.owner.data);
