@@ -32,7 +32,6 @@
         }
     }
 
-    #scope_module
     // Fills `buf` with the status of the file at `path`; when `path` is a symbolic link, describes the link
     // itself.
     //
@@ -55,9 +54,7 @@
             return syscall(SYS_lstat, path, buf);
         }
     }
-    #scope_export
 
-    #scope_module
     // Fills `buf` with the status of the open file `fd`.
     //
     // Returns 0 on success and a nonzero value on failure, with the cause in `errno`.
@@ -79,7 +76,6 @@
             return syscall(SYS_fstat, fd, buf);
         }
     }
-    #scope_export
 }
 
 #scope_file
