@@ -17,13 +17,13 @@ main :: () {
         u: u32;
     };
 
-    raw.f = H.float16_to_float32(half(0x8000));
+    raw.f = cast(float32) (half(0x8000));
     print("decoded negative zero bits %\n", raw.u);
     print("encoded literal negative zero %\n", bits(H.float32_to_float16(-0.0)));
     print("sqrt64 equals3 %, sqrt32 equals3 %\n", M.sqrt(cast(float64) 9) == 3, M.sqrt(cast(float32) 9) == 3);
 
     for i: 0..65535 {
-        f := H.float16_to_float32(half(i));
+        f := cast(float32) (half(i));
         h := H.float32_to_float16(f);
 
         if (i & 0x7c00) == 0x7c00 && (i & 0x3ff) != 0 continue;

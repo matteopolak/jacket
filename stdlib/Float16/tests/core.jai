@@ -37,7 +37,7 @@ main :: () {
 
     for i: 0..65535 {
         h := half(i);
-        f := H.float16_to_float32(h);
+        f := cast(float32) (h);
         back := H.float32_to_float16(f);
 
         if (i & 0x7c00) == 0x7c00 && (i & 0x3ff) != 0 {
@@ -48,8 +48,8 @@ main :: () {
     }
 
     for i: 0..0x7bfe {
-        low := H.float16_to_float32(half(i));
-        high := H.float16_to_float32(half(i + 1));
+        low := cast(float32) (half(i));
+        high := cast(float32) (half(i + 1));
         midpoint := (low + high) / 2;
         expected := i + (i & 1);
 

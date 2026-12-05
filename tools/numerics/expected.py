@@ -64,7 +64,7 @@ for e in range(-25, 16):
     for sign in [-1, 1]:
         f = sign * math.ldexp(1, e)
         check(
-            f"cast(float64) H.float16_to_float32(H.float32_to_float16(cast(float32) {f!r}))",
+            f"cast(float64) cast(float32) (H.float32_to_float16(cast(float32) {f!r}))",
             struct.unpack("<e", struct.pack("<e", f))[0],
             0,
             0,

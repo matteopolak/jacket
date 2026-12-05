@@ -1,10 +1,11 @@
-// Half-precision vectors and matrices for the built-in `float16`, with conversions to and from the `Math` types.
+// Conversion to the built-in `float16`.
 //
-// `Float16` is `float16`, the IEEE half-precision type: `cast(float16) x` rounds to the nearest half and a half widens to `float32` without a cast. The procedures here are those casts under their usual names. Halves have about three decimal digits and top out at 65504.
+// `Float16` is `float16`, the IEEE half-precision type: `cast(float16) x` rounds to the nearest half and a half widens to `float32` without a cast. [float32_to_float16] is that cast under its usual name. Halves have about three decimal digits and top out at 65504.
 //
 // ```jai
 // half := float32_to_float16(1.5);
-// assert(float16_to_float32(half) == 1.5);
+// back: float32 = half;
+// assert(back == 1.5);
 // ```
 
 #module_parameters(
