@@ -1,5 +1,6 @@
+#scope_module
 // Frees the sections and tables, and the text itself when `load_subtitles_from_file` read it.
-free :: (using subtitles: *Subtitles) {
+release_subtitles :: (using subtitles: *Subtitles) {
     H.deinit(*sections_by_name);
 
     for *section: all_sections {
@@ -14,14 +15,15 @@ free :: (using subtitles: *Subtitles) {
     subtitles.* = .{};
 }
 
+#scope_export
 // Reads and parses a subtitle file. Returns false when it cannot be read or is malformed; the
-// problem is reported through the log. Free the result with `free`.
+// problem is reported through the log. Its sections, tables and, when `data_owned`, `data` belong to the caller.
 // Sources: [@jblow-stream-2024-10-06-vr-christian-stream, 0:09:07]
 load_subtitles_from_file :: (path: string) -> bool, Subtitles {
     bytes, read_ok := F.read_entire_file(path);
     if !read_ok return false, .{};
 
-    ok, subtitles := load_subtitles_from_memory(bytes, path);
+    ok, subtitles := parse_subtitles(bytes, path);
     if !ok {
         Basic.free(bytes);
         return false, .{};
@@ -32,21 +34,12 @@ load_subtitles_from_file :: (path: string) -> bool, Subtitles {
     return true, subtitles;
 }
 
+#scope_module
 // Parses subtitle text, which opens with a `[1]` version line. `:name` starts a section (`::name` marks it finalized), `=speaker 1.5`
 // starts a timed instant, the lines after it are speech, `++ text` is a stage direction, and
 // `+name parameter begin end` adds an event. The sections point into `data`, which must outlive
 // them. `short_name` names the source in error messages.
-//
-// ```jai
-// text := "[1]\n:intro\n=guard 1.5\nHalt!\n++ raises a hand\n";
-// ok, subtitles := load_subtitles_from_memory(text, "intro");
-// assert(ok);
-// section := subtitles.all_sections[0];
-// assert(section.name == "intro" && section.instants[0].speaker == "guard");
-// assert(section.instants[0].lines.count == 2);
-// free(*subtitles);
-// ```
-load_subtitles_from_memory :: (data: string, short_name: string) -> bool, Subtitles {
+parse_subtitles :: (data: string, short_name: string) -> bool, Subtitles {
     handler: T.Text_File_Handler;
 
     T.start_from_memory(*handler, short_name, short_name, data);
@@ -151,26 +144,6 @@ load_subtitles_from_memory :: (data: string, short_name: string) -> bool, Subtit
     return true, subtitles;
 }
 
-// The sections in which any of the named characters speak.
-get_sections_for_characters :: (subtitles: Subtitles, names: ..string) -> [..] *Subtitles_Section {
-    selected: [..] *Subtitles_Section;
-
-    for *section: subtitles.all_sections {
-        matches := false;
-
-        for instant: section.instants {
-            if Basic.array_find(names, instant.speaker) {
-                matches = true;
-                break;
-            }
-        }
-
-        if matches array_add(*selected, section);
-    }
-
-    return selected;
-}
-
 #scope_file
 Basic :: #import "Basic";
 
@@ -181,6 +154,6 @@ parse_time :: (token: string) -> float64, bool {
 
 parse_failed :: (subtitles: *Subtitles, handler: T.Text_File_Handler, message: string) -> bool, Subtitles {
     T.error(handler, "%", message);
-    free(subtitles);
+    release_subtitles(subtitles);
     return false, .{};
 }
