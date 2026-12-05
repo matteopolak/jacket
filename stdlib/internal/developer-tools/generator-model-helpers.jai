@@ -89,7 +89,7 @@ gm_assignment :: (name: string) -> bool {
     return false;
 }
 
-gm_prefix_comment :: (comment: Comment) -> bool {
+gm_prefix_comment :: (comment: Notes.Note) -> bool {
     if comment.location.line != 0 return true;
     for character: comment.text if character == #char "\n" return true;
     return false;
@@ -340,7 +340,7 @@ gm_name_clash :: (existing: [] *Declaration, decl: *Declaration, overloads: bool
     return false, null;
 }
 
-gm_declaration :: (name: string, type: *CType, location: Location, comment: Comment) -> *Declaration {
+gm_declaration :: (name: string, type: *CType, location: Location, comment: Notes.Note) -> *Declaration {
     result := New(Declaration);
     result.kind = .DECLARATION;
     result.name = copy_string(name);

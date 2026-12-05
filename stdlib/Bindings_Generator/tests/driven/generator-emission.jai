@@ -1,5 +1,6 @@
 #import "Basic";
 B :: #import "Bindings_Generator";
+Notes :: #import "internal/bindings-comment";
 Other :: #import "Bindings_Generator"(TARGET_OS = .LINUX);
 
 extract :: (builder: *String_Builder) -> string {
@@ -11,7 +12,7 @@ decl_from_field :: (field: *B.Declaration) -> *B.Declaration {
 }
 
 main :: () {
-    comment: B.Comment;
+    comment: Notes.Note;
     comment.text = "// old";
     comment.location.line = 17;
     B.prepend_comment(*comment, "// first");
@@ -21,7 +22,7 @@ main :: () {
     B.prepend_comment(*comment, "");
     assert(comment.text.data == allocation.data);
     free(allocation);
-    standalone: B.Comment;
+    standalone: Notes.Note;
     supplied := "// borrowed standalone";
 
     B.prepend_comment(*standalone, supplied);

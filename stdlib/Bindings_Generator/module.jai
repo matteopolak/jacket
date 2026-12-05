@@ -20,6 +20,8 @@
 
 #scope_module
 
+Notes :: #import "internal/bindings-comment";
+
 #load "../internal/developer-tools/generator-active-state.jai";
 
 #load "active-context.jai";

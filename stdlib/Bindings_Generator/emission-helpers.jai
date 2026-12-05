@@ -3,7 +3,7 @@
 // Puts `text` in front of the text of `comment`, separated by a space.
 //
 // Does nothing when `text` is empty. Asserts that `comment` is not null.
-prepend_comment :: (comment: *Comment, text: string) {
+prepend_comment :: (comment: *Notes.Note, text: string) {
     ge_prepend_comment(comment, text);
 }
 
@@ -14,7 +14,7 @@ prepend_comment :: (comment: *Comment, text: string) {
 // indentation follows each line. Writes nothing when `try_to_preserve_comments` is off, when the text is
 // empty, or when `comment` is a trailing comment (see [append_postfix_comment]). Sets `builder.failed` when
 // the formatter configuration cannot be read.
-append_prefix_comment :: (builder: *String_Builder, comment: Comment, indent: bool) {
+append_prefix_comment :: (builder: *String_Builder, comment: Notes.Note, indent: bool) {
     ge_prefix_comment(builder, comment, indent);
 }
 
@@ -23,7 +23,7 @@ append_prefix_comment :: (builder: *String_Builder, comment: Comment, indent: bo
 // Line breaks in the text become spaces. Writes nothing when `try_to_preserve_comments` is off, when the text
 // is empty, or when `comment` is a header comment: one that has a source line or spans several lines, unless
 // it starts with `///<` or `//!<`. Sets `builder.failed` when the formatter configuration cannot be read.
-append_postfix_comment :: (builder: *String_Builder, comment: Comment) {
+append_postfix_comment :: (builder: *String_Builder, comment: Notes.Note) {
     ge_postfix_comment(builder, comment);
 }
 
@@ -90,7 +90,7 @@ maybe_add_spacing :: (builder: *String_Builder, last_location: *Location, locati
 //
 // Leaves `comment` unchanged when the cursor has no comment. The text is a copy. Its `location` is set only
 // when the comment starts on a line before `location`.
-fill_comment :: (comment: *Comment, cur: CXCursor, location: Location) {
+fill_comment :: (comment: *Notes.Note, cur: CXCursor, location: Location) {
     ge_fill_comment(comment, cur, location);
 }
 
@@ -98,7 +98,7 @@ fill_comment :: (comment: *Comment, cur: CXCursor, location: Location) {
 //
 // A declaration that is not a definition does not overwrite a location already taken from an earlier one.
 // Asserts that neither pointer is null.
-fill_location_and_comment_if_needed :: (location: *Location, comment: *Comment, cur: CXCursor) {
+fill_location_and_comment_if_needed :: (location: *Location, comment: *Notes.Note, cur: CXCursor) {
     assert(location != null && comment != null, "Bindings_Generator: null source metadata destination");
 
     if !location.file || clang_equalCursors(cur, clang_getCursorDefinition(cur)) != 0 {

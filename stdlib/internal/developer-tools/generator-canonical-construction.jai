@@ -46,7 +46,7 @@ gm_comment_source_location :: (cur: CXCursor, declaration: Location) -> Location
     return result;
 }
 
-gm_fill_native_comment :: (comment: *Comment, cur: CXCursor, location: Location) {
+gm_fill_native_comment :: (comment: *Notes.Note, cur: CXCursor, location: Location) {
     native := clang_Cursor_getRawCommentText(cur);
 
     defer clang_disposeString(native);

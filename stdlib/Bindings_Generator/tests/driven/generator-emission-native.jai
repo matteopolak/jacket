@@ -1,6 +1,7 @@
 #import "Basic";
 #import "String";
 B :: #import "Bindings_Generator";
+Notes :: #import "internal/bindings-comment";
 
 Debug_Probe :: struct {
     descendants: int;
@@ -70,7 +71,7 @@ inspect :: (cur: B.CXCursor, _parent: B.CXCursor, data: *void) -> B.CXChildVisit
         print("definition=% canonical=% self_definition=%\n", B.clang_isCursorDefinition(cur),
               B.clang_equalCursors(cur, B.clang_getCanonicalCursor(cur)),
               B.clang_equalCursors(cur, B.clang_getCursorDefinition(cur)));
-        existing: B.Comment = .{ text = "retained", location = .{ line = 99 } };
+        existing: Notes.Note = .{ text = "retained", location = .{ line = 99 } };
 
         B.fill_comment(*existing, cur, location);
 
@@ -83,7 +84,7 @@ inspect :: (cur: B.CXCursor, _parent: B.CXCursor, data: *void) -> B.CXChildVisit
         }
 
         refreshed: B.Location;
-        fresh_comment: B.Comment = .{ text = "retained" };
+        fresh_comment: Notes.Note = .{ text = "retained" };
 
         B.fill_location_and_comment_if_needed(*refreshed, *fresh_comment, cur);
         assert(refreshed.file == location.file && refreshed.line == location.line);
@@ -104,7 +105,7 @@ inspect :: (cur: B.CXCursor, _parent: B.CXCursor, data: *void) -> B.CXChildVisit
             else assert(fresh_comment.text == "preserve" && fresh_comment.location.line == 77);
         } else assert(refreshed.line == 888 && fresh_comment.text == "preserve" && fresh_comment.location.line == 77);
 
-        before: B.Comment;
+        before: Notes.Note;
 
         B.fill_comment(*before, cur, .{ line = 0 });
         assert(before.location.line == 0);

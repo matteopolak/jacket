@@ -10,7 +10,7 @@ Declaration :: struct {
     output_name: string;
     parent: *Declaration;
     location: Location;
-    comment: Comment;
+    comment: Notes.Note;
     decl_flags: Declaration_Flags;
 
     type: *CType;

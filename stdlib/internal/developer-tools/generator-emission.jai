@@ -6,7 +6,7 @@ GE_Format :: #import "Extensions/Jai_Format";
 GE_File :: #import "File";
 GE_Pool :: #import "Pool";
 
-ge_prepend_comment :: (comment: *Comment, text: string) {
+ge_prepend_comment :: (comment: *Notes.Note, text: string) {
     assert(comment != null, "Bindings_Generator: null comment destination");
     if !text.count return;
 
@@ -28,7 +28,7 @@ ge_prepend_comment :: (comment: *Comment, text: string) {
     comment.text = builder_to_string(*builder);
 }
 
-ge_is_prefix :: (comment: Comment) -> bool {
+ge_is_prefix :: (comment: Notes.Note) -> bool {
     text := trim_left(comment.text);
     if begins_with(text, "///<") || begins_with(text, "//!<") return false;
     return comment.location.line != 0 || contains(comment.text, "\n");
@@ -289,7 +289,7 @@ ge_comment_width :: () -> int {
     return config.max_width;
 }
 
-ge_prefix_comment :: (builder: *String_Builder, comment: Comment, indent: bool) {
+ge_prefix_comment :: (builder: *String_Builder, comment: Notes.Note, indent: bool) {
     if !ge_comments_enabled() || !ge_is_prefix(comment) || !comment.text.count return;
 
     width := ge_comment_width();
@@ -320,7 +320,7 @@ ge_prefix_comment :: (builder: *String_Builder, comment: Comment, indent: bool) 
     }
 }
 
-ge_postfix_comment :: (builder: *String_Builder, comment: Comment) {
+ge_postfix_comment :: (builder: *String_Builder, comment: Notes.Note) {
     if !ge_comments_enabled() || !comment.text.count || ge_is_prefix(comment) return;
 
     width := ge_comment_width();
@@ -388,7 +388,7 @@ ge_spacing :: (builder: *String_Builder, last: *Location, location: Location, fl
     if mimic && previous.file && (previous.file != location.file || separated) append(builder, "\n");
 }
 
-ge_fill_comment :: (comment: *Comment, cur: CXCursor, location: Location) {
+ge_fill_comment :: (comment: *Notes.Note, cur: CXCursor, location: Location) {
     assert(comment != null, "Bindings_Generator: null comment destination");
     native := clang_Cursor_getRawCommentText(cur);
 

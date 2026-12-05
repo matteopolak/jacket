@@ -1,11 +1,3 @@
-// The documentation comment of a declaration.
-//
-// `location` is set when the comment stands on lines of its own before the declaration.
-Comment :: struct {
-    text: string;
-    location: Location;
-}
-
 // A C or C++ type.
 //
 // Exactly one of `pointer_to`, `array_element_type`, `type_of_function`, `type_of_struct`, `type_of_enum`,
@@ -69,11 +61,7 @@ Function_Type :: struct {
 #scope_module
 
 // A position in a header file.
-Location :: struct {
-    file: CXFile;
-    line: u32;
-    column: u32;
-}
+Location :: Notes.Position;
 
 // The tokens of a macro's replacement text.
 Macro_Value :: struct {

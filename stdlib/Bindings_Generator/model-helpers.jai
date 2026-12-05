@@ -380,7 +380,7 @@ is_targeting_apple_os :: () -> bool {
 }
 
 // Returns whether `comment` was found on lines before its declaration, or spans more than one line.
-is_prefix_comment :: (comment: Comment) -> bool {
+is_prefix_comment :: (comment: Notes.Note) -> bool {
     return gm_prefix_comment(comment);
 }
 
@@ -435,7 +435,7 @@ find_name_clash :: (existing_declarations: [] *Declaration, decl: *Declaration, 
 }
 
 // Creates a plain declaration named `name` of type `type`. The name and comment text are copied.
-_create_declaration :: (name: string, type: *CType, location: Location = .{}, comment: Comment = .{}) -> *Declaration {
+_create_declaration :: (name: string, type: *CType, location: Location = .{}, comment: Notes.Note = .{}) -> *Declaration {
     return gm_declaration(name, type, location, comment);
 }
 
@@ -447,7 +447,7 @@ _create_declaration :: (name: string, type: *CType, cur: CXCursor) -> *Declarati
     native := clang_Cursor_getRawCommentText(cur);
 
     defer clang_disposeString(native);
-    comment: Comment;
+    comment: Notes.Note;
     comment.location = gm_comment_source_location(cur, location);
     comment.text = trim(to_string(clang_getCString(native)));
 

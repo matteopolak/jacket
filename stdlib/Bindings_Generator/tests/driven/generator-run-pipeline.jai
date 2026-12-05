@@ -1,5 +1,6 @@
 #import "Basic";
 B :: #import "Bindings_Generator";
+Notes :: #import "internal/bindings-comment";
 
 expected: *B.Generator;
 data_calls, plain_calls: s64;
@@ -7,7 +8,7 @@ plain_started: bool;
 saw_value, saw_group: bool;
 original_expression: *B.Expression;
 original_location: B.Location;
-original_comment: B.Comment;
+original_comment: Notes.Note;
 existing_type: *B.CType;
 
 find :: (members: [] *B.Declaration, name: string) -> *B.Declaration {

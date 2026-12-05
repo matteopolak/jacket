@@ -1,5 +1,6 @@
 #import "Basic";
 B :: #import "Bindings_Generator";
+Notes :: #import "internal/bindings-comment";
 BW :: #import "Bindings_Generator"(TARGET_OS = .WINDOWS);
 BI :: #import "Bindings_Generator"(TARGET_OS = .IOS);
 BL :: #import "Bindings_Generator"(TARGET_OS = .LINUX);
@@ -150,7 +151,7 @@ main :: () {
     first.name = "operator+";
     assert(B.is_operator(cast(*B.Declaration) *first));
     assert(!B.is_operator(null));
-    comment: B.Comment;
+    comment: Notes.Note;
     comment.text = "/// before";
     assert(!B.is_prefix_comment(comment));
     comment.location.line = 3;
