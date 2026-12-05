@@ -1,4 +1,4 @@
-// How `set_console_color` draws the text: `.NORMAL`, `.BOLD` or `.UNDERLINE`.
+// How `apply_color` draws the text: `.NORMAL`, `.BOLD` or `.UNDERLINE`.
 // Sources: [@nulldonut/tm, modules/task/module.jai:161], [@nulldonut/mewip, main.jai:159], [@alourencodev/logssaurus, module.jai:144]
 Console_Style :: enum {
     NORMAL :: 0;
@@ -73,8 +73,9 @@ Console_Backend :: struct {
 }
 #scope_export
 
+#scope_module
 // Uses `backend` instead of the system console, and forgets any colors already pushed.
-set_console_backend :: (backend: Console_Backend) {
+install_backend :: (backend: Console_Backend) {
     native_lock();
     defer native_unlock();
     native_backend = backend;
@@ -83,7 +84,7 @@ set_console_backend :: (backend: Console_Backend) {
 }
 
 // How many colors are active on a standard stream: pushed and not yet popped.
-console_color_depth :: (to_standard_error := false) -> s64 {
+color_depth :: (to_standard_error := false) -> s64 {
     native_lock();
     defer native_unlock();
     return native_streams[ifx to_standard_error then 1 else 0].depth;
@@ -91,7 +92,7 @@ console_color_depth :: (to_standard_error := false) -> s64 {
 
 // The Windows console attribute word that shows `color` and `style` on top of `current`. A foreground color changes only the
 // foreground and a background color only the background.
-console_attributes_for :: (current: u16, color: Console_Color, style: Console_Style = .NORMAL) -> u16 {
+attributes_with_color :: (current: u16, color: Console_Color, style: Console_Style = .NORMAL) -> u16 {
     result := current;
     code := cast(s64) color;
     foreground := code >= ANSI_FOREGROUND_FIRST && code <= ANSI_FOREGROUND_LAST || code >= ANSI_BRIGHT_FOREGROUND_FIRST && code <= ANSI_BRIGHT_FOREGROUND_LAST;
@@ -124,7 +125,7 @@ console_attributes_for :: (current: u16, color: Console_Color, style: Console_St
 
 // Shows `color` on a standard stream and remembers what was there. Every push needs a pop; they nest, and each pop restores
 // the enclosing color. A stream that is not a console is not touched, but the push still counts so the pops stay balanced.
-push_console_color :: (color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false) {
+push_color :: (color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false) {
     native_lock();
     defer native_unlock();
 
@@ -151,11 +152,11 @@ push_console_color :: (color: Console_Color, style: Console_Style = .NORMAL, to_
         stream.has_baseline = true;
     }
 
-    backend.apply(to_standard_error, console_attributes_for(attributes, color, style));
+    backend.apply(to_standard_error, attributes_with_color(attributes, color, style));
 }
 
-// Undoes the latest `push_console_color` on a stream.
-pop_console_color :: (to_standard_error := false) {
+// Undoes the latest `push_color` on a stream.
+pop_color :: (to_standard_error := false) {
     native_lock();
     defer native_unlock();
 
@@ -185,14 +186,8 @@ pop_console_color :: (to_standard_error := false) {
 
 #if OS != .WINDOWS || USE_ANSI_CODES_ON_WINDOWS {
     // Switches the text color on standard output, or on standard error with `to_standard_error`. Everything printed afterwards
-    // has it until `reset_console_color`. Prefer `print_color` or `with_console_color`, which can't forget to reset.
-    //
-    // ```jai
-    // set_console_color(.GREEN);
-    // print("ok\n");
-    // reset_console_color();
-    // ```
-    set_console_color :: (color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false) {
+    // has it until `restore_color`.
+    apply_color :: (color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false) {
         write_string("\e[", to_standard_error);
         write_number(cast(s64) style, to_standard_error = to_standard_error);
         write_string(";", to_standard_error);
@@ -200,23 +195,25 @@ pop_console_color :: (to_standard_error := false) {
         write_string("m", to_standard_error);
     }
 
-    // Puts the console back to its normal colors after `set_console_color`.
-    reset_console_color :: (to_standard_error := false) {
+    // Puts the console back to its normal colors after `apply_color`.
+    restore_color :: (to_standard_error := false) {
         write_string("\e[0m", to_standard_error);
     }
 } else {
     // Switches the console text color on standard output, or on standard error with
-    // `to_standard_error`, until `reset_console_color`. Does nothing when the stream isn't a
+    // `to_standard_error`, until `restore_color`. Does nothing when the stream isn't a
     // console.
-    set_console_color :: (color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false) {
-        push_console_color(color, style, to_standard_error);
+    apply_color :: (color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false) {
+        push_color(color, style, to_standard_error);
     }
 
-    // Puts the console back to the colors it had before the matching `set_console_color`.
-    reset_console_color :: (to_standard_error := false) {
-        pop_console_color(to_standard_error);
+    // Puts the console back to the colors it had before the matching `apply_color`.
+    restore_color :: (to_standard_error := false) {
+        pop_color(to_standard_error);
     }
 }
+
+#scope_export
 
 // Runs `code` with the console set to `color`, and resets it afterwards.
 //
@@ -225,8 +222,8 @@ pop_console_color :: (to_standard_error := false) {
 // ```
 // Sources: [@orangelightning219/jai-format, main.jai:277], [@zexyp/ruckus, src/utils.jai:13], [@4iwen/voxerra, engine/core/logging.jai:170]
 with_console_color :: (color: Console_Color, code: Code, style: Console_Style = .NORMAL, to_standard_error := false) #expand {
-    set_console_color(color, style, to_standard_error);
-    defer reset_console_color(to_standard_error);
+    apply_color(color, style, to_standard_error);
+    defer restore_color(to_standard_error);
     #insert code;
 }
 
@@ -238,8 +235,8 @@ with_console_color :: (color: Console_Color, code: Code, style: Console_Style = 
 // ```
 // Sources: [@nulldonut/tm, modules/task/module.jai:161], [@nulldonut/mewip, main.jai:159], [@arnaudvalensi/squirrel-whisperer, src/tests.jai:21]
 print_color :: (format_string: string, args: ..Any, color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false) {
-    set_console_color(color, style, to_standard_error);
-    defer reset_console_color(to_standard_error);
+    apply_color(color, style, to_standard_error);
+    defer restore_color(to_standard_error);
     B.print(format_string, ..args, to_standard_error = to_standard_error);
 } @PrintLike
 

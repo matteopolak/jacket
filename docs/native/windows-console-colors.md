@@ -4,10 +4,10 @@
 
 ## How colors are applied
 
-The engine is in `stdlib/Print_Color/print-color.jai`. `set_console_color` pushes onto a per-stream stack (stdout and stderr separately) and `reset_console_color` pops. `with_console_color` and `print_color` pop with `defer`, so `return`, `break` and `continue` restore the console.
+The engine is in `stdlib/Print_Color/print-color.jai`. `apply_color` pushes onto a per-stream stack (stdout and stderr separately) and `restore_color` pops. `with_console_color` and `print_color` pop with `defer`, so `return`, `break` and `continue` restore the console.
 
 - Push reads the stream's attributes with `GetConsoleScreenBufferInfo`, remembers them, and applies the new word. Pop restores them.
-- `console_attributes_for` maps colors: a foreground color replaces only foreground bits, a background only background bits, so `.BG_BLUE` inside `.RED` keeps red text. ANSI red/green/blue swap bit order for Windows. `HI_*` adds intensity, `.BOLD` brightens, `.UNDERLINE` sets `COMMON_LVB_UNDERSCORE`.
+- `attributes_with_color` maps colors: a foreground color replaces only foreground bits, a background only background bits, so `.BG_BLUE` inside `.RED` keeps red text. ANSI red/green/blue swap bit order for Windows. `HI_*` adds intensity, `.BOLD` brightens, `.UNDERLINE` sets `COMMON_LVB_UNDERSCORE`.
 
 | Case | Behaviour |
 | --- | --- |
@@ -22,8 +22,8 @@ A process that dies inside a block cannot restore the console. Threads printing 
 
 ## Changing it
 
-- The console is reached through `Console_Backend { query, apply }`; `set_console_backend` swaps it, `reset_console_backend` restores it. Tests install a fake.
-- A new style bit goes in `console_attributes_for` and the fake test.
+- The console is reached through `Console_Backend { query, apply }`; `install_backend` swaps it, `reset_console_backend` restores it. Tests install a fake.
+- A new style bit goes in `attributes_with_color` and the fake test.
 - Parameters live in `stdlib/Print_Color/module.jai`. `SAVE_RESTORE_ON_WINDOWS` is per import. `USE_ANSI_CODES_ON_WINDOWS` is a program parameter (`#import "Print_Color"()(USE_ANSI_CODES_ON_WINDOWS = true)`), shared by all imports.
 
 ## Tests

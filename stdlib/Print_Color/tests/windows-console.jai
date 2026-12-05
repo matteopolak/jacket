@@ -43,7 +43,7 @@
         Keep.with_console_color(.RED, #code {
             write_string("plain text");
         }, .BOLD);
-        assert(Keep.console_color_depth() == 0);
+        assert(Keep.color_depth() == 0);
         SetStdHandle(W.STD_OUTPUT_HANDLE, original);
         W.CloseHandle(redirected);
 
@@ -60,13 +60,13 @@
         SetStdHandle(W.STD_OUTPUT_HANDLE, console);
 
         W.SetConsoleTextAttribute(console, 0x07);
-        Keep.push_console_color(.RED);
+        Keep.push_color(.RED);
         assert(attributes_of(console) == 0x04, "red: %", attributes_of(console));
-        Keep.push_console_color(.BG_BLUE);
+        Keep.push_color(.BG_BLUE);
         assert(attributes_of(console) == 0x14, "nested: %", attributes_of(console));
-        Keep.pop_console_color();
+        Keep.pop_color();
         assert(attributes_of(console) == 0x04, "inner pop restores the enclosing block");
-        Keep.pop_console_color();
+        Keep.pop_color();
         assert(attributes_of(console) == 0x07, "outer pop restores the default");
 
         assert(early_return(console) == 0x02, "inside the block");
@@ -74,19 +74,19 @@
 
         // The two outermost-pop policies differ once the program changed the console itself.
         W.SetConsoleTextAttribute(console, 0x07);
-        Save.push_console_color(.RED);
-        Save.pop_console_color();
+        Save.push_color(.RED);
+        Save.pop_color();
         W.SetConsoleTextAttribute(console, 0x1e);
-        Save.push_console_color(.GREEN);
-        Save.pop_console_color();
+        Save.push_color(.GREEN);
+        Save.pop_color();
         assert(attributes_of(console) == 0x1e, "save/restore: %", attributes_of(console));
 
         W.SetConsoleTextAttribute(console, 0x07);
-        Keep.push_console_color(.RED);
-        Keep.pop_console_color();
+        Keep.push_color(.RED);
+        Keep.pop_color();
         W.SetConsoleTextAttribute(console, 0x1e);
-        Keep.push_console_color(.GREEN);
-        Keep.pop_console_color();
+        Keep.push_color(.GREEN);
+        Keep.pop_color();
         assert(attributes_of(console) == 0x07, "default policy: %", attributes_of(console));
 
         W.SetConsoleTextAttribute(console, 0x07);

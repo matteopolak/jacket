@@ -1,6 +1,5 @@
-// Colored text on the console. `print_color` prints with a color, `with_console_color` colors a block of code, and
-// `set_console_color` with `reset_console_color` do it by hand. Colors are ANSI codes, which Windows terminals understand
-// too; its older console is driven through the console API instead.
+// Colored text on the console. `print_color` prints with a color and `with_console_color` colors a block of code. Colors are
+// ANSI codes, which Windows terminals understand too; its older console is driven through the console API instead.
 //
 // ```jai
 // print_color("all good\n", color = .GREEN);
