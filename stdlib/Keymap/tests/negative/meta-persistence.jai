@@ -9,7 +9,7 @@ main :: () {
     map: K.Keymap;
 
     K.add_proc(*map, "press", press);
-    success, error := K.add_mapping(*map, .F1, .{ cmd_meta_pressed = true }, true, "press", true);
+    success, error := K.bind_chord(*map, .F1, .{ cmd_meta_pressed = true }, true, "press", true);
 
     assert(success && error == .NO_ERROR);
     builder: String_Builder;

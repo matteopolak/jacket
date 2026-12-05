@@ -1,18 +1,16 @@
 // Keyboard and mouse bindings that call procedures or pass command strings to a handler.
 //
-// A [Keymap_Set] holds named [Keymap]s. Register procedures with [add_proc], bind keys with [add_mapping] or
-// [load_from_memory] and [load_from_file], and pass input events to [handle_event].
+// A [Keymap_Set] holds named [Keymap]s. Register procedures with [add_proc], bind keys with [load_from_file], and pass input events to
+// [handle_event].
 
 // test: skip_on(.WASM, reason = "needs the native SDL library, which has no wasm build")
 
 #import "Basic";
 #import "Input";
 #import "Bucket_Array";
-Gamepad :: #import "Gamepad";
-File :: #import "File";
 TH :: #import "Text_File_Handler";
 #import "Text_File_Handler";
-U :: #import "Unicode";
+Names :: #import "internal/input/key-names";
 
 // Called when a bound key is pressed.
 // Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:14:44], [@jblow-stream-2022-03-18-undo-situation, 3:32:10], [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:31:47]
@@ -23,7 +21,7 @@ Key_Press_Proc :: #type ();
 Key_Hold_Proc :: #type (down: bool);
 
 #scope_module
-// Why [add_mapping] refused a binding.
+// Why [bind_chord] refused a binding.
 Add_Mapping_Error_Type :: enum {
     NO_ERROR;
     NONSENSICAL_MODIFIERS;
