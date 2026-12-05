@@ -5,7 +5,6 @@
 #import "Basic";
 #import "Math";
 G :: #import "GetRect";
-Colors :: #import "Color_Interpolation";
 
 position := Vector2.{ 10, 510 };
 drawn: [..] string;
@@ -17,7 +16,6 @@ main :: () {
     dropdown_lists();
     appended_text();
     tab_cycling();
-    wrapped_keyframe();
     print("ui behaviours ok\n");
 }
 
@@ -127,32 +125,6 @@ tab_cycling :: () {
     G.set_input(*state, "b");
     G.press_tab(*state);
     assert(state.text == "banana", "a new prefix completed to '%'", state.text);
-}
-
-wrapped_keyframe :: () {
-    state: G.Color_Animation_Editor_State;
-
-    defer array_free(state.color_keyframes);
-    frames := Colors.Color_Keyframe.[
-        .{ .{ 1, 0, 0, 1 }, 0.2 },
-        .{ .{ 0, 0, 1, 1 }, 0.8 },
-        .{ .{ 0, 0, 0, 1 }, 0.9 },
-    ];
-
-    G.set_keyframes(*state, frames);
-    G.set_interpolation(*state, .{ color_space = .RGB, geometry = .LINEAR, wrapping = true });
-    G.init_color_by_interpolation(*state, 2);
-
-    color := state.color_keyframes[2].color_rgb;
-
-    // After the last key the gradient wraps back toward the first, so the new key is a mix, not the last key's color.
-    assert(color.x > 0.3 && color.z > 0.3, "the keyframe at 0.9 got % instead of a blend of the last and first", color);
-
-    G.set_interpolation(*state, .{ color_space = .RGB, geometry = .LINEAR, wrapping = false });
-    G.init_color_by_interpolation(*state, 2);
-    color = state.color_keyframes[2].color_rgb;
-
-    assert(color.x < 0.01 && color.z > 0.99, "without wrapping the keyframe holds the last color: %", color);
 }
 
 mouse :: (window: type_of(G.Button_State.widget.window), right_handed: bool) -> (x: int, y: int, success: bool) {

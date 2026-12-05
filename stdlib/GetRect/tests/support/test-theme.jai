@@ -12,11 +12,6 @@ install_test_baselines :: () {
     test_button_baseline(*t.slider_theme.text_input_theme.button_theme);
     test_button_baseline(*t.text_input_theme.button_theme);
     test_picker_baseline(*t.color_picker_theme);
-    test_button_baseline(*t.color_animation_editor_theme.button_theme);
-    test_dropdown_baseline(*t.color_animation_editor_theme.dropdown_theme);
-    test_picker_baseline(*t.color_animation_editor_theme.color_picker_theme);
-    test_window_baseline(*t.color_animation_editor_theme.color_picker_subwindow_theme);
-    test_window_baseline(*t.color_animation_editor_theme.time_view_subwindow_theme);
     test_window_baseline(*t.subwindow_theme);
 }
 

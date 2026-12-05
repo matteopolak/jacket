@@ -18,6 +18,7 @@
 
 #load "../internal/numerics/ui_types.jai";
 #load "../internal/numerics/ui_context.jai";
+#load "../internal/numerics/ui_support.jai";
 #load "../internal/numerics/ui_geometry.jai";
 #load "../internal/numerics/ui_core.jai";
 #load "../internal/numerics/ui_widgets.jai";

@@ -4,12 +4,6 @@ default_overall_theme: Overall_Theme;
 // The procedures the widgets draw with.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:753]
 draw_procs: Draw_Procs;
-#scope_module
-#scope_module
-// The widget that is being drawn as an occluder.
-occluder_being_drawn: *Active_Widget;
-#scope_export
-#scope_export
 // The areas that hide widgets in the frame being built.
 // Sources: [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:00:57], [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:00:57], [@jblow-stream-2022-01-28-getrect, 1:27:12]
 occlusions_current_frame: [..] Occlusion_Record;
@@ -33,15 +27,9 @@ state_table: Table(u64, *Active_Widget);
 // How many default themes there are.
 // Sources: [@segcore/jai-protobuf, tools/protobuf-explorer.jai:21]
 THEME_COUNT :: 7;
-#scope_module
-#scope_module
-// A procedure that makes an `Overall_Theme`.
-Theme_Proc :: #type () -> Overall_Theme;
-#scope_export
-#scope_export
 // The procedures that make the default themes.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:591], [@qiekn/enigmash, src/editor/editor_ui.jai:46], [@loochio/jeng1, source/editor.jai:19]
-default_theme_procs: [THEME_COUNT] Theme_Proc = .[theme_default, theme_grayscale, theme_bentonite, theme_nimbus, theme_blood, theme_freddie, theme_contrast];
+default_theme_procs: [THEME_COUNT] Theme_Maker = .[theme_default, theme_grayscale, theme_bentonite, theme_nimbus, theme_blood, theme_freddie, theme_contrast];
 
 // Sets the corner radius, in pixels, used by shapes whose roundedness type is `.ABSOLUTE_FROM_GLOBAL`.
 //
@@ -169,7 +157,7 @@ ui_per_frame_update :: (window: Window_Type, _render_target_width: s32, _render_
     active_tooltip = .{};
     click_consumed = false;
     windows_per_frame_update();
-    active_widgets_per_frame_update();
+    drop_stale_active_widgets();
     occlusion_per_frame_update();
 
     return switch_window(window, _render_target_width, _render_target_height);
@@ -184,9 +172,9 @@ ui_per_frame_update :: (window: Window_Type, _render_target_width: s32, _render_
 //
 // - widget_if_querying_outside_of_render_time: the widget asking, so that its own occluder does not hide it.
 //   Pass null while drawing; the widget being drawn is used.
-// - ignore: [Status_Flags_Ignore] bits to skip the scissor check or the left click.
+// - ignore: [Hit_Test_Skips] bits to skip the scissor check or the left click.
 // Sources: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 0:26:08], [@valignatev/hitboxer, ui.jai:422], [@segcore/jai-protobuf, tools/protobuf-explorer.jai:315]
-get_status_flags :: (r: Rect, widget_if_querying_outside_of_render_time: *Active_Widget = null, ignore := Status_Flags_Ignore.NOTHING) -> Status_Flags {
+get_status_flags :: (r: Rect, widget_if_querying_outside_of_render_time: *Active_Widget = null, ignore := Hit_Test_Skips.NOTHING) -> Status_Flags {
     result: Status_Flags;
     if !mouse_valid || !is_inside(mouse_position.x, mouse_position.y, r) return result;
     if (ignore & .SCISSOR) == 0 && !is_visible_in_scissor(mouse_position.x, mouse_position.y) return result;
@@ -313,24 +301,6 @@ active_widget_deactivate_all :: (except: *Active_Widget = null) {
     }
 }
 
-#scope_module
-#scope_module
-// Removes active widgets that were not called during the previous frame, running their deactivate callbacks.
-//
-// Called by [ui_per_frame_update].
-active_widgets_per_frame_update :: () {
-    i := 0;
-    while i < active_widgets.count {
-        w := active_widgets[i];
-        if w.last_getrect_frame + 1 < frame_number {
-            active_widget_remove(w);
-            if w.deactivate_proc != null w.deactivate_proc(w);
-        } else i += 1;
-    }
-}
-#scope_export
-#scope_export
-
 // Returns true while any active widget has grabbed the pointer, for example a slider being dragged.
 // Sources: [@katajisto/trueno, src/ui/ui.jai:302], [@nick-celestin-zizic/rodoslov, main.jai:386]
 is_grabbing :: () -> bool {
@@ -345,7 +315,7 @@ is_grabbing :: () -> bool {
 occlusion_per_frame_update :: () {
     swap(*occlusions_current_frame, *occlusions_next_frame);
     occlusions_next_frame.count = 0;
-    occluder_being_drawn = null;
+    occluder_in_progress = null;
 }
 
 // Sets the current window for occlusion testing.
@@ -362,9 +332,9 @@ occlusion_per_window_update :: (window: Window_Type) {
 // everything else under `rect` is hidden from the pointer on the next frame. Calls nest.
 // Sources: [@valignatev/hitboxer, ui.jai:277]
 occluder_start :: (widget: *Active_Widget, rect: Rect) {
-    array_add(*occluder_stack, occluder_being_drawn);
-    if widget != null widget.exists_on_occluder = occluder_being_drawn;
-    occluder_being_drawn = widget;
+    array_add(*occluder_stack, occluder_in_progress);
+    if widget != null widget.exists_on_occluder = occluder_in_progress;
+    occluder_in_progress = widget;
     array_add(*occlusions_next_frame, .{ cast(s32) occlusions_next_frame.count, rect, widget });
 }
 
@@ -376,13 +346,13 @@ occluder_start :: (widget: *Active_Widget, rect: Rect) {
 // Asserts if the calls are not balanced.
 // Sources: [@valignatev/hitboxer, ui.jai:328]
 occluder_finish :: (widget: *Active_Widget, rect := Rect.{}) {
-    assert(occluder_being_drawn == widget && occluder_stack.count > 0, "unbalanced occluder stack");
+    assert(occluder_in_progress == widget && occluder_stack.count > 0, "unbalanced occluder stack");
 
     if rect.w != 0 || rect.h != 0 {
         for *o: occlusions_next_frame if o.widget == widget o.rect = rect;
     }
 
-    occluder_being_drawn = occluder_stack[occluder_stack.count - 1];
+    occluder_in_progress = occluder_stack[occluder_stack.count - 1];
     occluder_stack.count -= 1;
 }
 
@@ -396,7 +366,7 @@ occluder_finish :: (widget: *Active_Widget, rect := Rect.{}) {
 // Sources: [@valignatev/hitboxer, ui.jai:465], [@nick-celestin-zizic/joogle, codex_view/src/recording.jai:78]
 events_occluded :: (widget_if_querying_outside_of_render_time: *Active_Widget = null) -> bool {
     w := widget_if_querying_outside_of_render_time;
-    if w == null w = occluder_being_drawn;
+    if w == null w = occluder_in_progress;
 
     i := occlusions_current_frame.count;
     while i > 0 {
@@ -564,21 +534,6 @@ set_theme_from_base_colors :: (theme: *Overall_Theme, main_surface_color: Vector
 }
 
 #scope_module
-#scope_module
-// Replaces the surface, frame and text colors of `button_theme` with their RGB inverses.
-//
-// Alpha and the hover and pressed text colors are not changed.
-invert_button_theme :: (button_theme: *Button_Theme) {
-    button_theme.surface_color = invert_rgb(button_theme.surface_color);
-    button_theme.surface_color_over = invert_rgb(button_theme.surface_color_over);
-    button_theme.surface_color_down = invert_rgb(button_theme.surface_color_down);
-    button_theme.frame_color = invert_rgb(button_theme.frame_color);
-    button_theme.text_color = invert_rgb(button_theme.text_color);
-}
-#scope_export
-#scope_export
-
-#scope_module
 Native_Cursors :: #import "internal/numerics/platform_cursors";
 #if OS == .MACOS || OS == .WINDOWS || OS == .LINUX Canonical_Clipboard :: #import "Clipboard";
 
@@ -680,7 +635,7 @@ theme_bentonite :: () -> Overall_Theme {
 
 theme_nimbus :: () -> Overall_Theme {
     t := theme_grayscale();
-    invert_button_theme(*t.button_theme);
+    swap_button_tones(*t.button_theme);
     t.background_color = .{ .9, .9, .95, 1 };
     return t;
 }

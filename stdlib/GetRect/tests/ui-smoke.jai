@@ -32,11 +32,6 @@ main :: () {
         assert(picker.current_rgb_color.x == 1);
     }
 
-    editor := G.color_animation_editor(.{ 250, 0, 300, 150 }, identifier = 200);
-
-    assert(editor.color_samples.count > 0);
-    G.open_time_view(editor.theme, editor, .{ 300, 300, 100, 100 });
-    G.draw_time_view(editor.theme, editor);
     G.draw_popups();
     theme: G.Slider_Theme;
     theme = G.default_overall_theme.slider_theme;
@@ -83,7 +78,7 @@ main :: () {
     G.press_enter(input);
     assert((input.pending_result_actions & .ENTERED) != 0);
     f: G.Slider_State;
-    formatted := G.slider_format_text_float_default("", "", 1.25, *theme, *f, .DISPLAY);
+    formatted := theme.format_text_float("", "", 1.25, *theme, *f, .DISPLAY);
 
     assert(formatted == "1.25");
     free(formatted);

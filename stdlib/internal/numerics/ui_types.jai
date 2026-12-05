@@ -44,18 +44,6 @@ Rect :: struct {
     w, h: float;
 }
 
-#scope_module
-#scope_module
-// Checks `get_status_flags` can skip.
-Status_Flags_Ignore :: enum_flags u8 {
-    NOTHING :: 0;
-    LEFT_CLICK :: 0x1;
-    TOOLTIP :: 0x2;
-    SCISSOR :: 0x4;
-}
-#scope_export
-#scope_export
-
 // Anything with `x`, `y` and `z` floats; the constraint of `darken`, `whiten` and `brighten`.
 // Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:42:36]
 VBase3 :: struct {
@@ -165,7 +153,6 @@ Overall_Theme :: struct {
     slider_theme: Slider_Theme;
     subwindow_theme: Subwindow_Theme;
     text_input_theme: Text_Input_Theme;
-    color_animation_editor_theme: Color_Animation_Editor_Theme;
     font: *Font;
     background_color := Vector4.{ .10, .10, .10, 1.0 };
     background_color_bright := Vector4.{ .15, .15, .15, 1.0 };
@@ -260,76 +247,6 @@ Checkbox_State :: struct {
     base: Button_State;
     selected_t := 0.0;
 }
-
-#scope_module
-#scope_module
-// Layout, colors and defaults of the color animation editor.
-Color_Animation_Editor_Theme :: struct {
-    horizontal_padding := .015;
-    vertical_padding := .015;
-    keyframe_color_inactive := Vector4.{ .35, .35, .35, 1 };
-    keyframe_color_active := Vector4.{ .94, .94, .94, 1 };
-    keyframe_color_picking := Vector4.{ .87, .87, .87, 1 };
-    keyframe_color_backing := Vector4.{ .05, .05, .05, 1 };
-    keyframe_width_relative_to_bar_height_nondragging := 0.10;
-    keyframe_scale_when_dragging := 1.5;
-    keyframe_scale_when_color_picking := 1.3;
-    keyframe_selection_size_relative_to_visual_size := 1.4;
-    keyframe_inset_ratio := 0.8;
-    keyframe_backing_ratio := 0.24;
-    background: Background_Theme;
-    color_picker_theme: Color_Picker_Theme;
-    color_picker_subwindow_theme: Subwindow_Theme;
-    time_view_subwindow_theme: Subwindow_Theme;
-    button_theme: Button_Theme;
-    label_theme: Label_Theme;
-    dropdown_theme: Dropdown_Theme;
-    checkbox_theme: Checkbox_Theme;
-    default_interpolation := Interpolation.{ .OKLAB, .HERMITE, false };
-    default_num_clipboard_samples: s32 = 16;
-    default_keyframes: [] Color_Keyframe = .[.{ .{ 0.926563, 0.832695, 0.841836, 1 }, 0.505263 }, .{ .{ 0.828598, 0.029386, 0.579748, 1 }, 0.997368 }, .{ .{ 1, 0.33835, 0, 1 }, 0.003289 },];
-    default_time_view_period := 3.0;
-    Draw_Subwidgets_Flags :: enum_flags u8 {
-        INTERPOLATION_CONTROLS :: 0x01;
-        TIME_VIEW :: 0x02;
-        SAMPLING_CONTROLS :: 0x04;
-        COPY_TO_CLIPBOARD :: 0x08;
-    };
-    DRAW_ALL_SUBWIDGETS :: Draw_Subwidgets_Flags.INTERPOLATION_CONTROLS | .TIME_VIEW | .SAMPLING_CONTROLS | .COPY_TO_CLIPBOARD;
-    draw_subwidgets_flags := DRAW_ALL_SUBWIDGETS;
-}
-#scope_export
-#scope_export
-
-#scope_module
-#scope_module
-// The color animation editor's state, kept between frames.
-Color_Animation_Editor_State :: struct {
-    #as using widget: Active_Widget;
-    ring_point := Vector2.{ 1, 0 };
-    disc_point := Vector2.{ 1, 0 };
-    dragging_in_strip: bool;
-    dragging_keyframe_index: int;
-    color_picker_keyframe_index: int;
-    color_picker_subwindow_info := Subwindow_Info.{ open = false };
-    time_view_subwindow_info := Subwindow_Info.{ open = false };
-    color_picker_editing_color_applied: Vector3;
-    color_picker_subwindow_rect_initialized := false;
-    theme: *Color_Animation_Editor_Theme;
-    last_color_picker_state: *Color_Picker_State;
-    color_samples: [..] Vector4;
-    num_clipboard_samples: s32;
-    interpolation_color_space_s32: s32;
-    interpolation_geometry_s32: s32;
-    interpolation_wrapping := false;
-    output_type_s32: s32 = xx Output_Type.RESAMPLED_ARRAY;
-    time_view_period: float;
-    time_view_playing := true;
-    time_view_current_time: float64;
-    color_keyframes: [..] Augmented_Keyframe;
-}
-#scope_export
-#scope_export
 
 // Which control the color picker shows.
 // Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:17], [@jblow-stream-2022-03-12-ui-situation, 1:55:17], [@jblow-stream-2022-01-28-getrect, 0:14:45]
@@ -430,20 +347,10 @@ Number_Input_State :: struct {
     inputting_text := false;
 }
 
-#scope_module
-#scope_module
-// The directions a region scrolls in.
-Scrollable_Region_Flags :: enum_flags {
-    VERTICAL :: 1;
-    HORIZONTAL :: 2;
-}
-#scope_export
-#scope_export
-
 // Margins, scrollbar and backgrounds of a scrollable region.
 // Sources: [@jblow-stream-2021-08-18-chaos-can-we-trust-him, 0:52:42], [@jblow-stream-chaos-can-we-kill-him, 1:24:26], [@konnortimmons1297/code_searcher, code_search.jai:337]
 Scrollable_Region_Theme :: struct {
-    direction := Scrollable_Region_Flags.VERTICAL;
+    direction := Scroll_Axes.VERTICAL;
     horizontal_margin_size := 0.005;
     vertical_margin_size := 0.005;
     margin_flags := Margin.Horizontal | .Vertical;
@@ -530,12 +437,12 @@ Slider_Theme :: struct {
     nub_thickness_type := Size_Computation.RELATIVE_TO_HEIGHT;
     nub_thickness := 1.2;
     spinbox_theme: Button_Theme;
-    draw_background := slider_draw_background_default;
-    draw_foreground := slider_draw_foreground_default;
-    format_text_float := slider_format_text_float_default;
-    format_text_int := slider_format_text_int_default;
-    parse_text_float := slider_parse_text_float_default;
-    parse_text_int := slider_parse_text_int_default;
+    draw_background := slider_paint_track;
+    draw_foreground := slider_paint_fill;
+    format_text_float := slider_float_label;
+    format_text_int := slider_int_label;
+    parse_text_float := slider_read_float;
+    parse_text_int := slider_read_int;
 }
 
 // A slider's state, kept between frames.
@@ -557,18 +464,6 @@ Slider_State :: struct {
     current_slide_setting: float;
     changed_this_frame: bool;
 }
-
-#scope_module
-#scope_module
-// The parts of a subwindow that are drawn.
-Subwindow_Flags :: enum_flags {
-    TITLE_BAR :: 0x1;
-    CLOSE_BUTTON :: 0x2;
-    FRINGE :: 0x4;
-    VISIBLE_RESIZE_CORNER :: 0x8;
-}
-#scope_export
-#scope_export
 
 // The edges and corners a subwindow can be resized by, and how resizing snaps.
 // Sources: [@valignatev/hitboxer, ui.jai:462]
@@ -604,7 +499,7 @@ Subwindow_Theme :: struct {
     region_background: Background_Theme;
     horizontal_margin_size := 0.005;
     vertical_margin_size := 0.005;
-    subwindow_flags := Subwindow_Flags.TITLE_BAR | .FRINGE | .CLOSE_BUTTON | .VISIBLE_RESIZE_CORNER;
+    subwindow_flags := Subwindow_Parts.TITLE_BAR | .FRINGE | .CLOSE_BUTTON | .VISIBLE_RESIZE_CORNER;
     fringe_color := Vector4.{ 0, 0, 0, .2 };
     fringe_thickness := 0.004;
     resize_corner_line_thickness := 0.025;

@@ -70,8 +70,8 @@ main :: () {
     free_buffers(*b);
     theme: G.Slider_Theme;
     state: G.Slider_State;
-    text := G.slider_format_text_float_default("", "", 1.0e100, *theme, *state, .DISPLAY);
-    ok, value := G.slider_parse_text_float_default(text, *theme, *state);
+    text := theme.format_text_float("", "", 1.0e100, *theme, *state, .DISPLAY);
+    ok, value := theme.parse_text_float(text, *theme, *state);
 
     assert(ok && M.abs((value - cast(float64) 1.0e100) / cast(float64) 1.0e100) < cast(float64) 1.0e-12);
     free(text);

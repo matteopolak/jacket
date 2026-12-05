@@ -1,7 +1,6 @@
 // test: skip_on(.WASM, reason = "needs a native window, and Window_Type has no wasm target")
 #import "Basic";
 #import "Math";
-C :: #import "Color_Interpolation";
 S :: #import "Sloppy_Math";
 G :: #import "GetRect";
 
@@ -48,30 +47,6 @@ main :: () {
     plane := normalized_plane_from_points(xyz(0), xyz(1, 0, 0), xyz(0, 1, 0));
 
     assert(abs(plane_dot(plane, xyz(0, 0, 2)) - 2) < 0.00001);
-    k0 := C.Color_Keyframe.{ .{ 0, 0, 0, 0 }, 0 };
-    k1 := C.Color_Keyframe.{ .{ 1, 1, 1, 1 }, 1 };
-    keys: [2] *C.Color_Keyframe = .[*k0, *k1];
-    samples: [3] Vector4;
-
-    C.generate_color_samples(keys, .{ .RGB, .LINEAR, false }, samples);
-    assert(samples[0].x == 0 && samples[2].x == 1 && abs(cast(float64) samples[1].x - 0.7297400528) < 0.000001 && samples[1].w == 0.5);
-    k0.color_rgb = xyzw(C.hsv_to_rgb(xyz(350, 1, 1)), 1);
-    k1.color_rgb = xyzw(C.hsv_to_rgb(xyz(10, 1, 1)), 1);
-    C.generate_color_samples(keys, .{ .HSV, .LINEAR, false }, samples);
-    assert(abs(samples[1].x - 1) < 0.000001 && samples[1].y < 0.000001 && samples[1].z < 0.000001);
-    k0.t = 0.25;
-    k1.t = 0.75;
-    C.generate_color_samples(keys, .{ .HSV, .LINEAR, true }, samples);
-    assert(abs(samples[0].x - 1) < 0.000001 && samples[0].y < 0.000001);
-    empty: [] *C.Color_Keyframe;
-    before := samples[0];
-
-    C.generate_color_samples(empty, .{}, samples);
-    assert(samples[0].x == before.x);
-    one: [1] Vector4;
-
-    C.generate_color_samples(keys, .{}, one);
-    assert(one[0].x == k0.color_rgb.x && one[0].w == k0.color_rgb.w);
     t: G.Text_Input_State;
 
     G.set_input(*t, "héllo world");
@@ -90,23 +65,5 @@ main :: () {
     G.move_cursor_to_end(*t);
     G.backspace_from_cursor(*t);
     assert(t.text == "h");
-    st: G.Color_Picker_State;
-
-    G.set_current_color_hsv(*st, xyz(120, 1, 1));
-    assert(st.current_rgb_color.y == 1);
-    editor: G.Color_Animation_Editor_State;
-    frames: [2] C.Color_Keyframe = .[k1, k0];
-
-    G.set_keyframes(*editor, frames);
-    sorted := G.get_sorted_keyframes(*editor);
-
-    assert(sorted[0].t == k0.t && sorted[1].t == k1.t);
-    array_free(sorted);
-    interp := C.Interpolation.{ .HSV, .HERMITE, true };
-
-    G.set_interpolation(*editor, interp);
-    back := G.get_interpolation(*editor);
-
-    assert(back.color_space == interp.color_space && back.wrapping);
     print("extended numerics ok\n");
 }

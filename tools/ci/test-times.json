@@ -470,7 +470,7 @@
 "Gamepad::virtual": 0.492,
 "GetRect::clipboard-text-actions-linux": 0.621,
 "GetRect::clipboard-unavailable": 1.642,
-"GetRect::color-policy-hash": 0.694,
+"GetRect::widget-hash": 0.694,
 "GetRect::cursor-callbacks": 0.511,
 "GetRect::cursors-unavailable": 1.7,
 "GetRect::custom-indicator-target": 0.611,

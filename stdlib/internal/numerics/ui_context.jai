@@ -12,18 +12,6 @@ Active_Widget :: struct {
     exists_on_occluder: *Active_Widget;
 }
 
-Augmented_Keyframe :: struct {
-    using base: Color_Keyframe;
-    active: bool;
-    active_t: float;
-    pos_x: float;
-}
-
-Output_Type :: enum {
-    RESAMPLED_ARRAY :: 0;
-    SOURCE_KEYFRAMES :: 1;
-}
-
 NUM_POINTERS :: 8;
 
 #if Type_Indicator == void {

@@ -362,19 +362,6 @@ activate :: (using state: *Text_Input_State) {
     active_widget_add(*widget);
 }
 
-#scope_module
-#scope_module
-// Records a copy of `text` as the inert text that [text_input] last saw.
-//
-// [text_input] compares the text it is given with this to notice that the program changed it while the input
-// was inactive.
-set_last_inert_text :: (state: *Text_Input_State, text: string) {
-    free(state.last_inert_text);
-    state.last_inert_text = copy_string(text);
-}
-#scope_export
-#scope_export
-
 // Starts a selection at the cursor if there is none.
 //
 // The new selection is empty, with both ends at the cursor's byte offset. Does nothing when a selection is
@@ -515,21 +502,11 @@ navigate_history_forward :: (using state: *Text_Input_State) {
     backspace_from_cursor :: (using state: *Text_Input_State, by_word := false) {
         delete_left(state, by_word);
     }
-
-    // Deletes the selection, or the character after the cursor, or the word after it when `by_word` is true.
-    delete_from_cursor :: (using state: *Text_Input_State, by_word := false) {
-        delete_right(state, by_word);
-    }
 } else {
     // Deletes the selection, or the character before the cursor.
     // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:19:22]
     backspace_from_cursor :: (using state: *Text_Input_State) {
         delete_left(state, false);
-    }
-
-    // Deletes the selection, or the character after the cursor.
-    delete_from_cursor :: (using state: *Text_Input_State) {
-        delete_right(state, false);
     }
 }
 
@@ -602,27 +579,6 @@ text_input_deactivate :: (widget: *Active_Widget) {
     state := cast(*Text_Input_State) widget;
     state.active = false;
 }
-
-#scope_module
-#scope_module
-// Returns whether `event` is a left mouse button press while the pointer is over the input's rectangle;
-// stored as the state's `check_for_activation_proc`.
-text_input_check_for_activation :: (widget: *Active_Widget, event: Event) -> bool {
-    state := cast(*Text_Input_State) widget;
-    return event.type == .KEYBOARD && event.key_code == .MOUSE_BUTTON_LEFT && event.key_pressed != 0 && has_focus(state.rect);
-}
-#scope_export
-#scope_export
-
-#scope_module
-#scope_module
-// Passes each of `events` to [handle_event] in order; stored as the state's `serial_events_proc`.
-text_input_serial_events :: (widget: *Active_Widget, events: [] Event) {
-    state := cast(*Text_Input_State) widget;
-    for event: events handle_event(state, event);
-}
-#scope_export
-#scope_export
 
 // Applies one input event to `state`; ignored while the input is inactive or disabled.
 //
@@ -700,11 +656,11 @@ text_input :: (_r: Rect, inert_text: string, theme: *Text_Input_Theme, identifie
     state.rect = _r;
     state.auto_complete = auto_complete;
     state.deactivate_proc = text_input_deactivate;
-    state.serial_events_proc = text_input_serial_events;
-    state.check_for_activation_proc = text_input_check_for_activation;
+    state.serial_events_proc = text_field_consume_events;
+    state.check_for_activation_proc = text_field_claims_event;
     if created || (!state.active && state.last_inert_text != inert_text) {
         set_input(state, inert_text);
-        set_last_inert_text(state, inert_text);
+        remember_inert_text(state, inert_text);
     }
 
     if (input_action & .ACTIVATE) != 0 || (get_status_flags(_r, *state.widget) & .PRESSED) != 0 {
