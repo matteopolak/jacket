@@ -124,7 +124,7 @@ JAI
             typechecked := cast(*Message_Typechecked) message;
             for typechecked.procedure_bodies {
                 body := it.expression;
-                if body.header.name != "value" || body.body_flags & .ALREADY_MODIFIED continue;
+                if body.header.name != "value" || body.body_flags & .REWRITTEN continue;
 
                 // Edit the call inside the compound declaration in place: pair(1) -> pair(42).
                 compound := cast(*Code_Compound_Declaration) body.block.statements[0];
