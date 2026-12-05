@@ -71,29 +71,12 @@ SDL_GetWindowWMInfo :: (window: *SDL_Window, info: *SDL_SysWMinfo) -> SDL_bool #
     return result;
 }
 
-// SDK-owned native pointer remains unchanged. Public int is 64-bit, while C
-// int is 32-bit; normalize the specified nonzero close flag before the C call.
-SDL_LoadBMP_RW :: (src: *SDL_RWops, freesrc: int) -> *SDL_Surface #c_call {
-    return cast(*SDL_Surface) NativeSDL.load_bmp_rw(cast(*NativeSDL.RWops) src,
-                                                  cast(s32) ifx freesrc == 0 then 0 else 1);
-}
-
 // The function-like macros of the SDL headers, which have no symbol in the library.
 
 // Loads the BMP file at `file`: `SDL_LoadBMP_RW` on `SDL_RWFromFile(file, "rb")`, closing the stream.
 // Sources: [@mimhufford/jaidoku, jaidoku.jai:157]
 SDL_LoadBMP :: (file: *u8) -> *SDL_Surface {
     return SDL_LoadBMP_RW(SDL_RWFromFile(file, "rb"), 1);
-}
-
-// Saves `surface` as the BMP file at `file`, closing the stream.
-SDL_SaveBMP :: (surface: *SDL_Surface, file: *u8) -> s32 {
-    return SDL_SaveBMP_RW(surface, SDL_RWFromFile(file, "wb"), 1);
-}
-
-// Loads the WAV file at `file`, closing the stream.
-SDL_LoadWAV :: (file: *u8, spec: *SDL_AudioSpec, audio_buf: **u8, audio_len: *u32) -> *SDL_AudioSpec {
-    return SDL_LoadWAV_RW(SDL_RWFromFile(file, "rb"), 1, spec, audio_buf, audio_len);
 }
 
 // Fills `version` with the version of the headers the bindings were made from.
@@ -103,25 +86,9 @@ SDL_VERSION :: (version: *SDL_version) {
     version.patch = SDL_PATCHLEVEL;
 }
 
-// Whether the headers' version is at least `major.minor.patch`.
-SDL_VERSION_ATLEAST :: (major: s32, minor: s32, patch: s32) -> bool {
-    return SDL_MAJOR_VERSION > major
-        || (SDL_MAJOR_VERSION == major && (SDL_MINOR_VERSION > minor || (SDL_MINOR_VERSION == minor && SDL_PATCHLEVEL >= patch)));
-}
-
 // The mask of mouse button `x`, counting from 1.
 SDL_BUTTON :: (x: s32) -> u32 {
     return cast(u32) (1 << (x - 1));
-}
-
-// A window position that leaves `display` undefined or centers on it.
-SDL_WINDOWPOS_UNDEFINED_DISPLAY :: (display: s32) -> s32 {
-    return cast(s32) (SDL_WINDOWPOS_UNDEFINED_MASK | display);
-}
-
-// Returns the window position that centers a window on the display with index `display`.
-SDL_WINDOWPOS_CENTERED_DISPLAY :: (display: s32) -> s32 {
-    return cast(s32) (SDL_WINDOWPOS_CENTERED_MASK | display);
 }
 
 #scope_file

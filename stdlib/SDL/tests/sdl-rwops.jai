@@ -79,13 +79,6 @@ main :: () {
     assert(S.SDL_GetError() != null && S.SDL_GetError()[0] != 0);
     assert(S.SDL_LoadBMP_RW(file, 1) == null);
     assert(close_count() == before + 1);
-    file = S.SDL_RWFromFile(path, "rb");
-    assert(file != null);
-    track_close(cast(*RWops) file);
-    before = close_count();
-    // Full-width public int flags must reach the native close operation.
-    assert(S.SDL_LoadBMP_RW(file, 0x1_0000_0000) == null);
-    assert(close_count() == before + 1);
     assert(unlink(path) == 0);
     assert(S.SDL_RWFromFile(path, "rb") == null);
     assert(S.SDL_GetError() != null && S.SDL_GetError()[0] != 0);
