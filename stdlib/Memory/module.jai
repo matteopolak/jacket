@@ -57,21 +57,6 @@
 #if with_unwraps {
     #if CPU == .X64 {}
 
-    // Copies 16 bytes from `source` to `destination`; the ranges may overlap.
-    copy_128 :: inline (destination: *void, source: *void) {
-        copy(destination, source, 16);
-    }
-
-    // Copies 32 bytes from `source` to `destination`; the ranges may overlap.
-    copy_256 :: inline (destination: *void, source: *void) {
-        copy(destination, source, 32);
-    }
-
-    // Copies 128 bytes from `source` to `destination`; the ranges may overlap.
-    sse_copy_1024 :: inline (destination: *void, source: *void) {
-        copy(destination, source, 128);
-    }
-
 }
 
 #scope_file
