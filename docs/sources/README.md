@@ -20,6 +20,16 @@ A key says what the source is, so a citation can be read without the catalogue. 
 - `keys.json` maps each code source (`<repository URL>@<commit>`) to its key and `media-keys.json` maps each video and post (`youtube:<video id>`, `hn:<item id>`, ...) to its key. They only grow: a source keeps its key, new sources get theirs, nothing is renamed or removed.
 - A key cited in a comment must have a `## key` heading in this folder. `tools/ci/check_stdlib_sources.py` checks that, checks the lines against the [manifests](#manifests), and reports the public declarations that have no `Sources:` line; `--require-sources` makes a public name without one an error.
 
+## Modules that follow a format
+
+A module whose constants and types come from a published header or format document names that document once, in the comment block at the top of its `module.jai`:
+
+```jai
+// Format sources: [@spec-sysv-gabi-elf], [@spec-microsoft-pe-format]
+```
+
+Each key has a `## key` heading in [`specs.md`](specs.md) (`specs.json` lists the documents). The line covers the module's constants, structs, enums and aliases; the checker counts them as sourced without a `Sources:` line each. Procedures and variables still need their own citation. The line is read only inside the first comment block of the file, and a declaration the document does not define does not belong in such a module.
+
 ## Manifests
 
 The `Sources:` lines are generated, never written by hand. `docs/sources/citations/` holds the stored sources: one manifest per origin, each line a citation of one declaration, sorted:
