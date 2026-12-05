@@ -1,13 +1,8 @@
 // Tells the library whether the program manages the mouse cursor itself.
 // Sources: [@valignatev/hitboxer, ui.jai:733], [@qiekn/mewlife, modules/imgui_sgpu/input.jai:129], [@52gearsent-svg/focus, src/pointer_image.jai:136]
 set_custom_cursor_handling :: (is_custom: bool) {
-    custom_cursor = is_custom;
+    Cursor.custom_cursor = is_custom;
 }
-
-// A program that handles the cursor itself keeps whatever cursor it set on a window. Otherwise
-// the window's cursor goes back to the default as the pointer moves over it, as on the other
-// platforms.
-custom_cursor := false;
 
 // Collects the events of all windows into `events_this_frame` and the button states. Call once per frame.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:558], [@irvingwash/pcompa, main.jai:210], [@arjenwitteveen/jai-midi, examples/keys.jai:86]
@@ -43,6 +38,7 @@ update_window_events :: () {
 #scope_module
 #import "X11";
 Link :: #import "internal/window/x11-link";
+Cursor :: #import "internal/input/cursor-mode";
 Connection :: #import "internal/window/connection";
 
 x11_handle_key :: (display: *Display, window: Window, native: *XEvent) {
@@ -120,7 +116,7 @@ x11_wheel :: (window: Window, button: u32, flags: Event.Modifier_Flags) {
 x11_handle_motion :: (display: *Display, window: Window, native: *XEvent) {
     Basic.assert(native.type == MotionNotify);
 
-    if !custom_cursor XUndefineCursor(display, window);
+    if !Cursor.custom_cursor XUndefineCursor(display, window);
 
     dx, dy := Connection.pointer_motion(window, native.xmotion.x, native.xmotion.y);
 
