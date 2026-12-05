@@ -17,7 +17,7 @@
         fixed.type = type_info([] u8);
         assert(!C.is_of_fixed_array_type(*fixed));
         module: Message_Import;
-        module.module_type = .FILE;
+        module.module_type = .USER;
         file: Message_File;
         file.enclosing_import = *module;
         fixed.enclosing_load = *file;
