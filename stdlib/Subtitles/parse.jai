@@ -67,7 +67,7 @@ parse_subtitles :: (data: string, short_name: string) -> bool, Subtitles {
             if name.count == 0 || extra.count != 0 return parse_failed(*subtitles, handler, "invalid section declaration");
             for section: subtitles.all_sections if section.name == name return parse_failed(*subtitles, handler, "duplicate section name");
 
-            section := Subtitles_Section.{ name = name, embed = embed };
+            section := Records.Scene.{ name = name, embed = embed };
             if finalized section.flags = .FINALIZED;
 
             array_add(*subtitles.all_sections, section);
@@ -86,7 +86,7 @@ parse_subtitles :: (data: string, short_name: string) -> bool, Subtitles {
 
             if speaker.count == 0 || extra.count != 0 return parse_failed(*subtitles, handler, "invalid instant");
 
-            instant := Subtitles_Instant.{ speaker = speaker };
+            instant := Records.Utterance.{ speaker = speaker };
             if speaker == "_" instant.speaker = "";
 
             if time_token.count > 0 {
@@ -107,7 +107,7 @@ parse_subtitles :: (data: string, short_name: string) -> bool, Subtitles {
 
             if name.count == 0 || extra.count > 0 return parse_failed(*subtitles, handler, "invalid event");
 
-            event := Subtitles_Event.{ name = name, parameter = parameter, instant_index = cast(s32) instant_index };
+            event := Records.Cue.{ name = name, parameter = parameter, instant_index = cast(s32) instant_index };
 
             if begin_token.count > 0 {
                 value, valid := parse_time(begin_token);
@@ -128,7 +128,7 @@ parse_subtitles :: (data: string, short_name: string) -> bool, Subtitles {
         } else {
             if instant_index < 0 return parse_failed(*subtitles, handler, "line requires an instant");
 
-            spoken := Subtitles_Line.{ type = .SPOKEN, text = line };
+            spoken := Records.Dialogue_Line.{ type = .SPOKEN, text = line };
 
             if line.count >= 2 && line[0] == #char "+" && line[1] == #char "+" {
                 spoken.type = .DIRECTION;
