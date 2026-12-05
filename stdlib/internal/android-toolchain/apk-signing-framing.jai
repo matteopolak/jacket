@@ -3,7 +3,7 @@
 #import "Basic";
 #scope_export
 
-#scope_module
+#scope_export
 // Frees the signer records [apk_v2_read_payload] returned, and the array.
 apk_signers_free :: (signers: *[..] Apk_Signing_Block_V2) {
     for *signers.* apk_v2_free_arrays(it);

@@ -127,7 +127,7 @@ decrypt_private_key :: (encrypted_private_key_info: string, password: string) ->
     return jdk_decrypt_private_key(payload.content, password);
 }
 
-#scope_module
+#scope_export
 jks_der_tag :: (value: ASN1_Value, number: u8, form: ASN1_Tag_Length_Value) -> bool {
     return value.class == .UNIVERSAL && value.number == number && value.length_value == form;
 }

@@ -3,7 +3,7 @@
 #import "Basic";
 #scope_export
 
-#scope_module
+#scope_export
 // Runs `keytool` at `executable` to create the JKS store `keystore_path` holding one key, with `password` for
 // both the store and the key. The password goes through the environment, never the command line; see
 // [android_run_with_password]. `bits` is ignored for `EC`, which uses P-256. Logs an error and returns `false`

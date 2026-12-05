@@ -3,7 +3,7 @@
 #import "Basic";
 #scope_export
 
-#scope_module
+#scope_export
 am_write :: (out: *String_Builder, c: Android_Project_Config) -> bool {
     if c.app_id.count == 0 || c.version_code < 0 || c.min_sdk_level < 1 || c.target_sdk_level < c.min_sdk_level return false;
 

@@ -3,7 +3,7 @@
 #import "Basic";
 #scope_export
 
-#scope_module
+#scope_export
 am_inflate :: (compressed: string, expected: u32) -> bool, string {
     if compressed.count > 0xffffffff || expected == 0 return false, "";
 

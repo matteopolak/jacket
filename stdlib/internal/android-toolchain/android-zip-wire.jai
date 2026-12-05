@@ -41,7 +41,7 @@ zip_crc32 :: (s: string) -> u32 {
     return Deflate.crc32(cast([] u8) s);
 }
 
-#scope_module
+#scope_export
 Deflate :: #import "Extensions/Deflate";
 
 zip_eocd_valid :: (eocd: string) -> bool {

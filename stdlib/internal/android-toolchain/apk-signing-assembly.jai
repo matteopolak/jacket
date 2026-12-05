@@ -3,7 +3,7 @@
 #import "Basic";
 #scope_export
 
-#scope_module
+#scope_export
 apk_v2_encode_signed_data :: (digest: string, certificate: string) -> string {
     assert(digest.count == 32, "APK v2 requires a SHA256 digest");
     assert(certificate.count > 0 && certificate.count <= 0xffffffff - 60, "APK certificate length exceeds framing limits");

@@ -3,7 +3,7 @@
 #import "Basic";
 #scope_export
 
-#scope_module
+#scope_export
 am_read :: (m: *Tc_Android_Manifest_Binary) -> bool { // jailint: allow(cognitive_complexity)
     s := m.raw_data;
     if s.count < 8 || !s.data || am16(s.data) != 3 || am16(s.data + 2) != 8 || am32(s.data + 4) != s.count return false;

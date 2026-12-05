@@ -61,7 +61,7 @@ ASN1_Tag :: struct {
     class: ASN1_Tag_Class;
 }
 
-#scope_module
+#scope_export
 parse_wire_tag :: (s: *string) -> bool, ASN1_Tag {
     result: ASN1_Tag;
 

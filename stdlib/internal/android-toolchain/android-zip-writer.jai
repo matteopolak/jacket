@@ -169,7 +169,7 @@ zip_write_central_directory :: (writer: *Zip_Writer) {
     writer.dumb_padding_memory = .[];
 }
 
-#scope_module
+#scope_export
 Zip_File :: #import "File";
 
 // 1980-01-01 00:00:00 in the MS-DOS time and date fields.

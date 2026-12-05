@@ -102,7 +102,7 @@ jks_read :: (data: string, password: string) -> bool, certificate: string, encry
     return true, last_certificate, encrypted;
 }
 
-#scope_module
+#scope_export
 jks_failure :: (message: string) {
     context.logger(message, context.logger_data, Log_Info.{ common_flags = .ERROR });
     assert(false, message);

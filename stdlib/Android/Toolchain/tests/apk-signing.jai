@@ -1,0 +1,49 @@
+// The v2 signing block follows the layout of the APK Signature Scheme v2 document: a size, id-value pairs, the size
+// again and the 16-byte magic. A block that the writer side builds must read back to the same digest, certificate,
+// signature and public key, and a block with a changed size must be refused.
+#import "Basic";
+T :: #import "internal/android-toolchain";
+
+main :: () {
+    digest := "0123456789abcdef0123456789abcdef";
+    certificate := "certificate-bytes";
+    signature := "signature-bytes";
+    key := "public-key-bytes";
+
+    block := T.apk_v2_serialize_block(digest, certificate, signature, key);
+
+    defer free(block);
+
+    print("block size %\n", block.count);
+    assert(block.count == 76 + 60 + certificate.count + signature.count + key.count);
+    assert(string.{ 16, block.data + block.count - 16 } == T.ANDROID_APK_SIGNING_BLOCK_MAGIC);
+
+    ok, signers := T.apk_v2_read_container(block);
+
+    assert(ok && signers.count == 1);
+    defer T.apk_signers_free(*signers);
+
+    signer := signers[0];
+
+    print("signer: % digest, % certificate, algorithm %\n", signer.digests.count, signer.certificates.count, signer.signatures[0].algorithm_id);
+    assert(signer.digests[0].data == digest);
+    assert(signer.certificates.count == 1 && signer.certificates[0].data == certificate);
+    assert(signer.signatures[0].data == signature && signer.signatures[0].algorithm_id == .ECDSA_SHA256);
+    assert(signer.subject_public_key_info == key);
+
+    // The signed data is what the signature covers: the framing of one digest and one certificate.
+    signed := T.apk_v2_encode_signed_data(digest, certificate);
+
+    defer free(signed);
+    assert(signer.signed_data == signed);
+
+    // A block whose leading size is wrong is not a block.
+    damaged := copy_string(block);
+
+    defer free(damaged);
+    damaged.data[0] += 1;
+    bad_ok, _ := T.apk_v2_read_container(damaged);
+
+    assert(!bad_ok);
+    print("ok\n");
+}

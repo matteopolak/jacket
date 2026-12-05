@@ -123,7 +123,7 @@ apk_verify :: (apk: Android_Apk, verbose := false) -> bool {
     return true;
 }
 
-#scope_module
+#scope_export
 Apk_Signing_File :: #import "File";
 
 apk_v2_verify_signer :: (signer: Apk_Signing_Block_V2, content_digest: string) -> bool {

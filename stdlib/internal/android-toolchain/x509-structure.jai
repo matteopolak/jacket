@@ -36,7 +36,7 @@ x509_get_subject_public_key_info :: (certificate_data: string) -> ASN1_Value {
     return key;
 }
 
-#scope_module
+#scope_export
 // Checks that `certificate_data` is exactly one DER X.509 certificate, as an APK signer's certificate must be.
 //
 // The certificate must be a SEQUENCE of the to-be-signed part, a signature algorithm and a BIT STRING, with

@@ -64,7 +64,7 @@ apk_compute_digest_libressl :: (apk: Android_Apk, algorithm: Digest_Hash_Algorit
     return sha256(root);
 }
 
-#scope_module
+#scope_export
 SHA256_DIGEST_LENGTH :: 32;
 
 APK_V2_CHUNK_SIZE :: 1048576;

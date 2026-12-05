@@ -12,7 +12,7 @@ ASN1_Value :: struct {
     value_data: string;
 }
 
-#scope_module
+#scope_export
 parse_wire_value :: (s: *string) -> bool, ASN1_Value {
     start := s.*;
     valid_tag, tag := parse_wire_tag(s);
