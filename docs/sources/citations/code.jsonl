@@ -689,6 +689,10 @@
 {"declaration": "Bit_Array.make_bit_array", "key": "exercism/jai", "locator": "exercises/practice/sieve/.meta/example.jai:4", "tier": "code", "date": "2026-11-07"}
 {"declaration": "Bit_Array.make_bit_array", "key": "mimhufford/adventofcode", "locator": "2015/18.jai:3", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Bit_Array.make_bit_array", "key": "tracemyers/ack", "locator": "mesh/convex.jai:27", "tier": "code", "date": "2026-12-01"}
+{"declaration": "Bit_Array.operator[]", "key": "clorl/chai-8", "locator": "main.jai:307", "tier": "code", "date": "2026-04-12"}
+{"declaration": "Bit_Array.operator[]", "key": "mimhufford/adventofcode", "locator": "2015/18.jai:11", "tier": "code", "date": "2026-12-03"}
+{"declaration": "Bit_Array.operator[]", "key": "rluba/uniform", "locator": "program.jai:565", "tier": "code", "date": "2026-12-03"}
+{"declaration": "Bit_Array.operator[]=", "key": "clorl/chai-8", "locator": "main.jai:55", "tier": "code", "date": "2026-04-12"}
 {"declaration": "Bit_Array.set_all_bits", "key": "exercism/jai", "locator": "exercises/practice/sieve/.meta/example.jai:5", "tier": "code", "date": "2026-11-07"}
 {"declaration": "Bit_Array.set_bit", "key": "mimhufford/adventofcode", "locator": "2015/18.jai:10", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Bit_Array.set_bit", "key": "rluba/uniform", "locator": "program.jai:524", "tier": "code", "date": "2026-12-03"}

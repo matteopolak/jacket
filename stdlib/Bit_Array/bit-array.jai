@@ -237,11 +237,13 @@ only_set :: #bake_arguments only_set_or_unset(target_value = true);
 only_unset :: #bake_arguments only_set_or_unset(target_value = false);
 
 // Returns bit `i`. Fails an assert when `i` is out of range.
+// Sources: [@mimhufford/adventofcode, 2015/18.jai:11], [@rluba/uniform, program.jai:565], [@clorl/chai-8, main.jai:307]
 operator [] :: (array: Bit_Array, i: int) -> bool {
     return read_bit(*array, i);
 }
 
 // Sets bit `i` to `value`. Fails an assert when `i` is out of range.
+// Sources: [@clorl/chai-8, main.jai:55]
 operator []= :: (array: *Bit_Array, i: int, value: bool) {
     set_bit_to(array, i, value);
 }
