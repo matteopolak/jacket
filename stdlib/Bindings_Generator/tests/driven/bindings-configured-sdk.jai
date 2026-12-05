@@ -15,6 +15,6 @@ main :: () {
     defer array_free(options.libraries);
     array_add(*options.library_search_paths, output_directory());
     defer array_free(options.library_search_paths);
-    assert(B.generate_bindings(options, output_path("developer-tools-configured-generated.jai")));
+    assert(B.generate_bindings(options, output_path("developer-tools-configured-generated.jai"), log_results = false));
     print("ok\n");
 }

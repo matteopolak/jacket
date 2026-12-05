@@ -35,14 +35,14 @@ main :: () {
     defer array_free(options.libraries);
     array_add(*options.library_search_paths, output_directory());
     defer array_free(options.library_search_paths);
-    assert(B.generate_bindings(options, output_path("developer-tools-string-macros-generated.jai")));
+    assert(B.generate_bindings(options, output_path("developer-tools-string-macros-generated.jai"), log_results = false));
     options.visitor = customize;
-    assert(B.generate_bindings(options, output_path("developer-tools-string-macros-custom.jai")));
+    assert(B.generate_bindings(options, output_path("developer-tools-string-macros-custom.jai"), log_results = false));
     assert(strings == 6);
 
     options.visitor = null;
     options.source_files[0] = tprint("%bindings-macro-string.h", #filepath);
-    assert(B.generate_bindings(options, output_path("developer-tools-original-string-generated.jai")));
+    assert(B.generate_bindings(options, output_path("developer-tools-original-string-generated.jai"), log_results = false));
 
     // The public generator drops byte-string macros it cannot represent
     // instead of failing the run: wide strings never reach the visitor.
@@ -55,7 +55,7 @@ main :: () {
 
         push_context {
             context.logger = capture_error;
-            assert(B.generate_bindings(options, unsupported));
+            assert(B.generate_bindings(options, unsupported, log_results = false));
         }
 
         bytes, ok := read_entire_file(unsupported);

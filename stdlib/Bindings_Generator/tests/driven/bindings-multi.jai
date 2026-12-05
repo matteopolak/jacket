@@ -38,16 +38,16 @@ main :: () {
     normalized, ok := B.normalize_options(options);
 
     assert(ok && normalized.source_files.count == 3);
-    assert(B.generate_bindings(options, output_path("developer-tools-multi-generated.jai")));
+    assert(B.generate_bindings(options, output_path("developer-tools-multi-generated.jai"), log_results = false));
     options.visitor = customize;
-    assert(B.generate_bindings(options, output_path("developer-tools-multi-custom.jai")));
+    assert(B.generate_bindings(options, output_path("developer-tools-multi-custom.jai"), log_results = false));
     assert(record_visits == 1 && sum_visits == 1);
 
     options.visitor = null;
     options.libraries[0].filename = "developer_tools_multi_cpp";
     array_add(*options.extra_clang_arguments, "-x", "c++", "-std=c++17");
     defer array_free(options.extra_clang_arguments);
-    assert(B.generate_bindings(options, output_path("developer-tools-multi-cpp-generated.jai")));
+    assert(B.generate_bindings(options, output_path("developer-tools-multi-cpp-generated.jai"), log_results = false));
     options.header = tprint("#include \"%bindings-multi-base.h\"\n#include \"%bindings-multi-extra.h\"\n", #filepath, #filepath);
     assert(B.generate_bridge(options, output_path("developer-tools-multi-cpp-bridge.cpp")));
     options.header = "";
@@ -60,7 +60,7 @@ main :: () {
 
     push_context {
         context.logger = capture_error;
-        assert(!B.generate_bindings(options, path));
+        assert(!B.generate_bindings(options, path, log_results = false));
     }
 
     assert(errors > 0);

@@ -19,7 +19,7 @@ main :: () {
     defer array_free(options.extra_clang_arguments);
     options.add_generator_command = false;
     options.log_stripped_declarations = false;
-    assert(B.generate_bindings(options, output_path("developer-tools-cpp-workflow-generated.jai")));
+    assert(B.generate_bindings(options, output_path("developer-tools-cpp-workflow-generated.jai"), log_results = false));
 
     assert(generate_linux());
     assert(generate_windows());
@@ -30,7 +30,7 @@ main :: () {
 
     options.source_files[0] = tprint("%bindings-cpp-nonpod.h", #filepath);
     options.header = "";
-    assert(B.generate_bindings(options, nonpod_path));
+    assert(B.generate_bindings(options, nonpod_path, log_results = false));
 
     nonpod, nonpod_ok := read_entire_file(nonpod_path);
 
@@ -55,7 +55,7 @@ generate_linux :: () -> bool {
     options.log_stripped_declarations = false;
     options.cpu = .X64;
 
-    return BL.generate_bindings(options, output_path("developer-tools-cpp-workflow-linux.jai"));
+    return BL.generate_bindings(options, output_path("developer-tools-cpp-workflow-linux.jai"), log_results = false);
 }
 
 generate_windows :: () -> bool {
@@ -75,7 +75,7 @@ generate_windows :: () -> bool {
     options.strip_flags = .FUNCTIONS_WITH_VALIST;
     options.visitor = bind_windows_library;
 
-    return BW.generate_bindings(options, output_path("developer-tools-cpp-workflow-windows.jai"));
+    return BW.generate_bindings(options, output_path("developer-tools-cpp-workflow-windows.jai"), log_results = false);
 }
 
 // The host library cannot resolve Microsoft-mangled names, so bind each function to the configured library directly.

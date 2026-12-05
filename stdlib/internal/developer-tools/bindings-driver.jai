@@ -1,10 +1,11 @@
 // Generates the Jai bindings for `options` and returns them in a `String_Builder`, and whether that worked.
 //
 // Normalizes the options first. Options without `source_files` give output without declarations and succeed.
-// On failure `success` is false, with errors logged, and the builder holds no output. The caller frees the builder with `free_buffers`.
+// On failure `success` is false, with errors logged, and the builder holds no output. With `log_results`, the
+// size of the output is logged. The caller frees the builder with `free_buffers`.
 // Sources: [@gabrielmfern/forbear, build.jai:351], [@orangelightning219/jai-modules, assimp/generate.jai:72], [@lainlayer/xchatger, first.jai:30]
-generate_bindings :: (_options: Generate_Bindings_Options) -> generated_result: String_Builder, success: bool {
-    return binding_output(_options, false, false);
+generate_bindings :: (_options: Generate_Bindings_Options, log_results := false) -> generated_result: String_Builder, success: bool {
+    return binding_output(_options, log_results, false);
 }
 
 #scope_module
@@ -76,11 +77,11 @@ binding_output :: (_options: Generate_Bindings_Options, log_results: bool, bridg
 #scope_export
 // Generates the Jai bindings for `options` and writes them to the file `filename`.
 //
-// Returns false, with an error logged, when generation fails or the file cannot be written. The size
-// of the output is logged.
+// Returns false, with an error logged, when generation fails or the file cannot be written. With
+// `log_results`, the size of the output is logged.
 // Sources: [@gabrielmfern/forbear, build.jai:351], [@orangelightning219/jai-modules, assimp/generate.jai:72], [@lainlayer/xchatger, first.jai:30]
-generate_bindings :: (options: Generate_Bindings_Options, filename: string) -> success: bool {
-    result, ok := binding_output(options, true, false);
+generate_bindings :: (options: Generate_Bindings_Options, filename: string, log_results := true) -> success: bool {
+    result, ok := generate_bindings(options, log_results = log_results);
 
     defer free_buffers(*result);
     if !ok return false;
@@ -93,17 +94,17 @@ generate_bindings :: (options: Generate_Bindings_Options, filename: string) -> s
     return true;
 }
 
-// Returns the directories that the C compiler searches for system headers when it targets the current `OS` and `CPU`.
+// Returns the directories that the C compiler searches for system headers when it targets `os` and `cpu`.
 //
 // Asks the compiler, so it must be installed. Framework directories are left out. Returns an empty slice,
 // with an error logged, when there is no default target or the compiler is missing or fails. The strings and
 // the array are copies that the caller frees.
 // Sources: [@gabrielmfern/forbear, build.jai:343], [@bsalmon842/bs_modules, ktx/generate.jai:55], [@apilatosba/nvidia_sadeg, modules/Vulkan_Memory_Allocator/generate.jai:102]
-get_default_system_include_paths :: () -> [] string {
-    triple := binding_target_triple(OS, CPU);
+get_default_system_include_paths :: (os := OS, cpu := CPU) -> [] string {
+    triple := binding_target_triple(os, cpu);
 
     if !triple {
-        log_error("Bindings_Generator: no default target for OS % CPU %; pass a triple to binding_probe_include_paths\n", OS, CPU);
+        log_error("Bindings_Generator: no default target for OS % CPU %; pass a triple to binding_probe_include_paths\n", os, cpu);
         return .{};
     }
 

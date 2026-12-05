@@ -31,7 +31,7 @@ main :: () {
     options.add_generator_command = false;
     path := output_path("developer-tools-macros-custom-generated.jai");
 
-    assert(B.generate_bindings(options, path));
+    assert(B.generate_bindings(options, path, log_results = false));
     assert(macros == 6);
     text, ok := read_entire_file(path);
 

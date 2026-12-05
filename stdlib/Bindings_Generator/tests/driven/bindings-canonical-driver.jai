@@ -54,7 +54,7 @@ main :: () {
     assert(write_entire_file(tprint("%/developer-tools-driver-generated.jai", args[1]), text));
     filename := tprint("%/driver-file-overload.jai", args[1]);
 
-    assert(B.generate_bindings(options, filename) && will_print_count == 2);
+    assert(B.generate_bindings(options, filename, log_results = false) && will_print_count == 2);
     file_text, read := read_entire_file(filename);
 
     defer free(file_text);
@@ -108,7 +108,7 @@ main :: () {
 
     push_context {
         context.logger = capture_error;
-        assert(!B.generate_bindings(options, missing_path));
+        assert(!B.generate_bindings(options, missing_path, log_results = false));
         assert(!B.generate_bridge(options, missing_path));
     }
 

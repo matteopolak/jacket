@@ -66,7 +66,7 @@ main :: () {
     options.visitor = visit;
     options.convert_macro_value_to_enum_callback = choose_enum;
     options.add_generator_command = false;
-    assert(B.generate_bindings(options, output_path("developer-tools-macro-enums-generated.jai")));
+    assert(B.generate_bindings(options, output_path("developer-tools-macro-enums-generated.jai"), log_results = false));
     assert(enum_selections == 4);
     mixed := output_path("developer-tools-macro-mixed-generated.jai");
 
@@ -76,7 +76,7 @@ main :: () {
 
     push_context {
         context.logger = capture_error;
-        assert(B.generate_bindings(options, mixed));
+        assert(B.generate_bindings(options, mixed, log_results = false));
     }
 
     text, ok := read_entire_file(mixed);

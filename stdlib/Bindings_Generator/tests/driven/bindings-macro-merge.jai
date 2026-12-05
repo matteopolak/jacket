@@ -29,6 +29,6 @@ main :: () {
     options.convert_macro_value_to_enum_callback = choose_enum;
     options.visitor = visit;
     options.add_generator_command = false;
-    assert(B.generate_bindings(options, output_path("developer-tools-macro-merge-generated.jai")));
+    assert(B.generate_bindings(options, output_path("developer-tools-macro-merge-generated.jai"), log_results = false));
     print("ok\n");
 }
