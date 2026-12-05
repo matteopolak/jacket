@@ -48,7 +48,7 @@ backend_init :: (info: *Window_Info) {
     assert(ok, "native render window dimension query failed");
     info.window_width = width;
     info.window_height = height;
-    info.pixel_scale = Windows_API.get_pixel_scale(info.window);
+    info.pixel_scale = Scale.get_pixel_scale(info.window);
     info.backend_initted_for_this_window = true;
 }
 
@@ -146,7 +146,7 @@ update_window :: (window: Window_Type) {
         assert(ok);
         info.window_width = width;
         info.window_height = height;
-        info.pixel_scale = Windows_API.get_pixel_scale(window);
+        info.pixel_scale = Scale.get_pixel_scale(window);
         Contexts.update(window);
 
         if immediate_state.texture_render_target == null && immediate_state.current_window_info.window == window {
@@ -565,6 +565,7 @@ draw_generated_quads :: (font: *Dynamic_Font, color := Vector4.{ 1, 1, 1, 1 }) {
 
 #scope_module
 Windows_API :: #import "Window_Creation";
+Scale :: #import "internal/window/pixel-scale";
 Contexts :: #import "internal/rendering/window-contexts";
 
 immediate_state: Immediate_State;

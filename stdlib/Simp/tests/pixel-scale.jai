@@ -6,6 +6,7 @@
 #import "Input";
 #import "Simp";
 GL :: #import "GL";
+Scale :: #import "internal/window/pixel-scale";
 
 main :: () {
     window := create_window(320, 240, "jaic pixel scale test");
@@ -20,7 +21,7 @@ main :: () {
     prepare_window(window, 0);
     set_render_target(window, .LEFT_HANDED);
 
-    scale := get_pixel_scale(window);
+    scale := Scale.get_pixel_scale(window);
     width, height := get_render_dimensions(window);
 
     assert(scale >= 1);

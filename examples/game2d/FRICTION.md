@@ -4,7 +4,7 @@ Rough edges hit while writing game2d. Fixed ones name the commit subject; open o
 
 ## Fixed in the stdlib
 
-- Text was blurry on macOS: the GL surface had no Retina backing and fonts were rasterized at logical size. Fixed by "draw at the window's pixel scale": `get_pixel_scale`, pixel-sized viewport/scissor with logical coordinates, `get_font_at_size(.., pixel_scale)`.
+- Text was blurry on macOS: the GL surface had no Retina backing and fonts were rasterized at logical size. Fixed by "draw at the window's pixel scale": `get_pixel_scale` (now in `Extensions/Desktop`), pixel-sized viewport/scissor with logical coordinates, `get_font_at_size(.., pixel_scale)`.
 - Holding a key beeped on macOS: key events were forwarded to `[NSApp sendEvent:]` with nobody to take them. Fixed by "stop key events from beeping on macOS"; Cmd chords still reach the menu. No NSBeep-count test: existing event tests pass, but the absence of the beep was not machine-verified (listen for it).
 
 - Windows and Linux always reported desktop scale 1. Fixed by "fix(window): query desktop DPI and handle Windows DPI changes": per-monitor v2, window DPI queries, the suggested resize rectangle, Xft.dpi parsing and physical-screen fallback. Tests cover fractional scale/rounding and parser failures, plus the Windows rectangle message.

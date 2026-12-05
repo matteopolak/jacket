@@ -7,6 +7,7 @@
 
 #import "Basic";
 WT :: #import "Window_Type";
+Scale :: #import "internal/window/pixel-scale";
 
 // A flat native menu entry. `menu` groups entries into top-level menus; `action` must be unique
 // and nonzero. `key` is an uppercase ASCII letter (0: none), with Cmd on macOS or Ctrl on Windows.
@@ -103,6 +104,21 @@ poll_native_menu :: (menu: *Native_Menu) -> u16 {
 }
 
 #load "events.jai";
+
+// The desktop pixel scale of a window, as a multiple of 96 DPI (2 on a Retina display, 1.25 at 120 DPI). Window sizes
+// and input coordinates stay in the units the window system uses; use the scale to size fonts and UI.
+//
+// - Windows: the DPI of the monitor the window is on.
+// - Linux: `Xft.dpi` of the root `RESOURCE_MANAGER` property, else an estimate from the screen's pixels and millimetres.
+// - macOS: the backing scale factor of the window.
+//
+// ```jai,no_run
+// #import "Window_Creation";
+// window := create_window(800, 600, "scale");
+// scale := get_pixel_scale(window);
+// assert(scale >= 1);
+// ```
+get_pixel_scale :: Scale.get_pixel_scale;
 
 #scope_module
 menus: [..] *Native_Menu;

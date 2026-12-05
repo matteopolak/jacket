@@ -51,17 +51,6 @@ get_dimensions :: (window: *ObjC.NSWindow, right_handed: bool) -> (x: s32, y: s3
     return cast(s32) rect.origin.x, cast(s32) y, cast(s32) rect.size.width, cast(s32) rect.size.height, true;
 }
 
-/// Device pixels per window coordinate unit: 2 on a Retina display, 1 elsewhere.
-//
-// ```jai,no_run
-// window := create_window(800, 600, "scale");
-// pixels := cast(int) (800 * get_pixel_scale(window));
-// ```
-get_pixel_scale :: (window: *ObjC.NSWindow) -> float {
-    if !window return 1;
-    return Cocoa.backing_scale(window);
-}
-
 // Where the mouse is, in window coordinates: `x, y, success`.
 //
 // - right_handed: counts `y` up from the bottom of the window instead of down from the top.

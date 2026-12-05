@@ -7,6 +7,7 @@
 
 GL :: #import "GL";
 Image_IO :: #import "Extensions/Image";
+Desktop :: #import "Extensions/Desktop";
 
 Smoke :: struct {
     checks: s64;
@@ -224,7 +225,7 @@ smoke_render :: (smoke: *Smoke, cli: Cli, assets: *Assets) -> Renderer, bool {
         return renderer, false;
     }
 
-    scale := get_pixel_scale(renderer.window);
+    scale := Desktop.get_pixel_scale(renderer.window);
 
     print("pixel_scale: %\n", scale);
     check(smoke, scale >= 1, "desktop scale must be at least 1: %", scale);
