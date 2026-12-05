@@ -42,6 +42,13 @@ get_plugin :: () -> *Metaprogram_Plugin {
     #load "check-bindings.jai";
 }
 
+#if OS != .WINDOWS {
+    // The plugin's `message` callback, as [get_plugin] sets it: it checks the messages of the plugin's own workspace
+    // (every message when `p` is null) as the Windows build of this module does.
+    // Sources: [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:34:01], [@petengine/petengine, build/build.jai:189], [@lucasmeijer/once-campfire-jai, build.jai:135]
+    do_error_checking :: Engine.do_error_checking;
+}
+
 #scope_file
 #import "Compiler";
 

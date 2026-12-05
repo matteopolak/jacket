@@ -86,6 +86,9 @@ Message_Phase :: struct {
     executable_name: string;
     // Set at `POST_WRITE_EXECUTABLE`.
     executable_write_failed: bool;
+    // Set at `TYPECHECKED_ALL_WE_CAN`: the declarations still waiting to be type checked, which is none once everything the
+    // program reaches is checked.
+    num_items_waiting_to_typecheck: s64;
     // Set at `POST_WRITE_EXECUTABLE`; at `READY_FOR_CUSTOM_LINK_COMMAND` the metaprogram sets it to the exit code of its own
     // link command and then calls `compiler_custom_link_command_is_complete`.
     linker_exit_code: s32;
@@ -429,7 +432,7 @@ Build_Options :: struct {
             ON :: 1;
         } = .ON;
 
-        text_output_flags: Text_Output_Flags = .ERRORS | .WARNINGS | .LOGS;
+        text_output_flags: Text_Output_Flags = .OUTPUT_LINK_LINE | .OUTPUT_TIMING_INFO;
         use_ansi_color := true;
         use_visual_studio_message_format := false;
         use_natvis_compatible_types := false;
@@ -455,9 +458,8 @@ Build_Options :: struct {
     }
 
     Text_Output_Flags :: enum_flags u32 {
-        ERRORS :: 0x1;
-        WARNINGS :: 0x2;
-        LOGS :: 0x4;
+        OUTPUT_LINK_LINE :: 0x1;
+        OUTPUT_TIMING_INFO :: 0x2;
     }
 }
 

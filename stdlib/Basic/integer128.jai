@@ -29,6 +29,13 @@ operator < :: (a: S128, b: S128) -> bool {
     return a.low < b.low;
 }
 
+// Returns whether `a` is less than or equal to `b`, comparing as signed values.
+// Sources: [@creikey/fastcord, build.jai:823]
+operator <= :: (a: S128, b: S128) -> bool {
+    if a.high != b.high return a.high < b.high;
+    return a.low <= b.low;
+}
+
 // Returns whether `a` is greater than `b`, comparing as signed values.
 // Sources: [@qiekn/enigmash, src/game/session.jai:292], [@dsvdiniz/habit-tracker, habit-tracker.jai:215], [@lunatoid/rematch, modules/Rematch/match.jai:569]
 operator > :: (a: S128, b: S128) -> bool {
