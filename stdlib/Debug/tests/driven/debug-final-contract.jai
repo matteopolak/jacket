@@ -25,10 +25,8 @@ main :: () {
     defer T.table_reset(*N.ignored_asserts);
     D.set_report_mode(true);
     assert(!D.interactive_assert(location, "original ignored assertion"));
-    D.set_minidump_state(.Full);
     assert(D.write_minidump(null).count == 0);
     assert(N.write_minidump(null, true).count == 0);
-    assert(D.get_written_minidump_filename().count == 0);
     old := context.assertion_failed;
 
     defer context.assertion_failed = old;

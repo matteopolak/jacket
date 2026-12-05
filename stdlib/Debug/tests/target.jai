@@ -27,8 +27,6 @@ main :: () {
     #if OS != .WINDOWS {
         assert(D.write_minidump(null).count == 0);
         assert(N.write_minidump(null, large_dump = true).count == 0);
-        assert(D.get_written_minidump_filename().count == 0);
-        assert(N.get_written_minidump_filename().count == 0);
     }
 
     print("ok\n");

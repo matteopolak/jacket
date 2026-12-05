@@ -10,7 +10,6 @@
 
         assert(presence != null && capture != null && symbols != null && probe != null);
         assert(D.backtrace_symbols == D.os_backtrace_symbols);
-        assert(D.translate_symbols == D.backtrace_symbols);
         initialize: #type () = D.init;
         enable: #type () = D.os_enable_signal_handler;
         disable: #type () = D.os_disable_signal_handler;

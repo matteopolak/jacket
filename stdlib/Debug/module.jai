@@ -4,7 +4,7 @@
 //   `USE_GRAPHICS`, asks in a dialog whether to retry, ignore or abort.
 // - [backtrace] returns the current stack, symbolized; free it with [free_backtrace].
 // - [is_debugger_present], [attach_to_debugger], [breakpoint] and [break_once] work with a debugger.
-// - [write_minidump] and [set_minidump_state] write crash dumps on Windows; elsewhere they do nothing.
+// - [write_minidump] writes a crash dump on Windows; elsewhere it does nothing.
 //
 // ```jai,only(linux, macos, windows) no_run
 // init();

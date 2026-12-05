@@ -7,7 +7,6 @@ main :: () {
     assert(D.is_valid_pointer(*value));
     assert(!D.is_valid_pointer(null));
     assert(!D.is_valid_pointer(cast(*void) 1));
-    assert(D.translate_symbols == D.backtrace_symbols);
     addresses: [128] *void;
     count := D.backtrace(addresses);
 

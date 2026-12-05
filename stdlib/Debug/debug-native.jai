@@ -24,9 +24,6 @@ free_backtrace :: (trace_symbols: [] string) {
 // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:15:55], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:44:23]
 backtrace_symbols :: os_backtrace_symbols;
 
-// [os_backtrace_symbols].
-translate_symbols :: backtrace_symbols;
-
 // Fills at most `maxcount` entries of `trace` with return addresses, as [backtrace] does.
 os_backtrace :: (trace: [] *void, maxcount: int, skip := 0) -> int {
     assert(skip >= 0 && maxcount >= 0, "Debug backtrace counts must be non-negative");
