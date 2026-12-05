@@ -6,13 +6,14 @@ A manifest is a JSON-lines file, one citation per line, sorted:
 
   declaration  `Module.symbol` of a public standard-library declaration
   key          the source: a heading of the catalogue in `docs/sources`
-  locator      `path:line` in a code source, `h:mm:ss` in a video, a line number or nothing in a post
+  locator      `path:line` in a code source, `h:mm:ss` in a video, a line number or nothing in a post, the defined name in a spec
   tier         how much the source says, most important first: `spoken` (Jonathan Blow's own talks, streams and
                posts stating the behaviour), `screen` (the name on screen in his streams), `public` (other public
-               videos and posts), `code` (public repositories that use it)
+               videos and posts), `spec` (a published header or format document that defines the name), `code` (public
+               repositories that use it)
   date         `YYYY-MM-DD` of the source (of a repository: its last push), or empty when unknown
 
-There is one manifest per origin (`code.jsonl`, `claims.jsonl`, `ocr.jsonl`, `manual.jsonl`). They are the stored
+There is one manifest per origin (`code.jsonl`, `claims.jsonl`, `ocr.jsonl`, `specs.jsonl`, `manual.jsonl`). They are the stored
 sources of every `Sources:` line: `generate_sources.py` writes the lines from their union and nothing else.
 
 A line lists at most `LIMIT` citations. Within a tier the newest source comes first, then the key, then the locator.
@@ -29,7 +30,7 @@ from toolkit.repo import ROOT
 
 DIRECTORY = ROOT / "docs/sources/citations"
 LIMIT = 3
-TIERS = ("spoken", "screen", "public", "code")
+TIERS = ("spoken", "screen", "public", "spec", "code")
 FIELDS = ("declaration", "key", "locator", "tier", "date")
 
 

@@ -1,0 +1,58 @@
+{
+ "spec-macos-sdk-mach-o-loader-h": {
+  "title": "mach-o/loader.h",
+  "publisher": "Apple, macOS SDK",
+  "url": "https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/loader.h",
+  "root": "sdk",
+  "file": "usr/include/mach-o/loader.h",
+  "modules": ["executable_formats"]
+ },
+ "spec-macos-sdk-mach-o-nlist-h": {
+  "title": "mach-o/nlist.h",
+  "publisher": "Apple, macOS SDK",
+  "url": "https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/nlist.h",
+  "root": "sdk",
+  "file": "usr/include/mach-o/nlist.h",
+  "modules": ["executable_formats"]
+ },
+ "spec-macos-sdk-mach-o-stab-h": {
+  "title": "mach-o/stab.h",
+  "publisher": "Apple, macOS SDK",
+  "url": "https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/stab.h",
+  "root": "sdk",
+  "file": "usr/include/mach-o/stab.h",
+  "modules": ["executable_formats"]
+ },
+ "spec-macos-sdk-mach-o-reloc-h": {
+  "title": "mach-o/reloc.h",
+  "publisher": "Apple, macOS SDK",
+  "url": "https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/reloc.h",
+  "root": "sdk",
+  "file": "usr/include/mach-o/reloc.h",
+  "modules": ["executable_formats"]
+ },
+ "spec-macos-sdk-mach-machine-h": {
+  "title": "mach/machine.h",
+  "publisher": "Apple, macOS SDK",
+  "url": "https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/mach/machine.h",
+  "root": "sdk",
+  "file": "usr/include/mach/machine.h",
+  "modules": ["executable_formats"]
+ },
+ "spec-macos-sdk-mach-o-arm64-reloc-h": {
+  "title": "mach-o/arm64/reloc.h",
+  "publisher": "Apple, macOS SDK",
+  "url": "https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/arm64/reloc.h",
+  "root": "sdk",
+  "file": "usr/include/mach-o/arm64/reloc.h",
+  "modules": ["executable_formats"]
+ },
+ "spec-macos-sdk-mach-o-x86-64-reloc-h": {
+  "title": "mach-o/x86_64/reloc.h",
+  "publisher": "Apple, macOS SDK",
+  "url": "https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/x86_64/reloc.h",
+  "root": "sdk",
+  "file": "usr/include/mach-o/x86_64/reloc.h",
+  "modules": ["executable_formats"]
+ }
+}

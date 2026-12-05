@@ -250,13 +250,21 @@ impl Compiler {
 
         let own = in_file.and_then(|all| {
             all.iter().find(|d| {
-                d.name == word
+                let operator = d.name.starts_with("operator")
+                    && d.name
+                        == word
+                            .chars()
+                            .filter(|c| !c.is_whitespace())
+                            .collect::<String>();
+
+                (d.name == word || operator)
                     && d.span.start <= decl.start
                     && decl.end <= d.span.end
-                    && self
-                        .ide_narrow_decls(vec![(d.span, d.name.clone())])
-                        .first()
-                        .is_some_and(|narrowed| *narrowed == decl)
+                    && (operator
+                        || self
+                            .ide_narrow_decls(vec![(d.span, d.name.clone())])
+                            .first()
+                            .is_some_and(|narrowed| *narrowed == decl))
             })
         });
         let types = &self.ty.types;
@@ -290,6 +298,13 @@ impl Compiler {
             None => "field",
         };
         let mut parts: Vec<&str> = around.iter().map(|(_, name, _)| name.as_str()).collect();
+
+        // An operator is named as the library index names it: `operator+`, whatever blank was written.
+        let word: String = if word.starts_with("operator") {
+            word.chars().filter(|c| !c.is_whitespace()).collect()
+        } else {
+            word
+        };
 
         parts.push(&word);
         Some((parts.join("."), kind))

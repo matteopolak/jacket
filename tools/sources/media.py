@@ -50,12 +50,15 @@ def key_prefix(claim: dict) -> str:
 
 TIMESTAMP = re.compile(r"\d+:[0-5]\d:[0-5]\d")
 CODE_LOCATION = re.compile(r"\S+:\d+")
+SPEC_LOCATION = re.compile(r"[^\s,\]]+")
 
 
 def locator_problem(key: str, locator: str) -> str | None:
     """Why `locator` is not valid for `key`, or None. Code takes `path:line`, a video `h:mm:ss`, a post nothing
-    or a line number."""
+    or a line number, a spec the name it defines."""
     kind = source_keys.kind_of(key)
+    if kind == "spec":
+        return None if SPEC_LOCATION.fullmatch(locator) else "a spec needs the name it defines"
     if kind == "code":
         return None if CODE_LOCATION.fullmatch(locator) else "a code source needs `path:line`"
     if kind == "post":
