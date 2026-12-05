@@ -29,21 +29,21 @@ Xar :: struct(Element_Type: Type, first_chunk_size_shift: u8, max_chunks: int) {
 // xar_reset(*array);
 // ```
 // Sources: [@tackwin/iceescape, src/Instance.jai:322], [@fda0/treasure, src/modules/tr_box_layout.jai:670]
-xar_add :: (using array: *Xar, el: array.Element_Type) -> *array.Element_Type {
-    chunk, offset, cap := location(array.*, count);
-    if !chunks[chunk] {
-        if !allocator.proc allocator = context.allocator;
+xar_add :: (array: *Xar, el: array.Element_Type) -> *array.Element_Type {
+    chunk, offset, cap := location(array.*, array.count);
+    if !array.chunks[chunk] {
+        if !array.allocator.proc array.allocator = context.allocator;
 
-        #if size_of(Element_Type) > 0 assert(cap <= 0x7fffffffffffffff / size_of(Element_Type));
-        memory := allocator.proc(.ALLOCATE, cap * size_of(Element_Type), 0, null, allocator.data);
+        #if size_of(array.Element_Type) > 0 assert(cap <= 0x7fffffffffffffff / size_of(array.Element_Type));
+        memory := array.allocator.proc(.ALLOCATE, cap * size_of(array.Element_Type), 0, null, array.allocator.data);
         if !memory return null;
 
-        chunks[chunk] = cast(*Element_Type) memory;
+        array.chunks[chunk] = cast(*array.Element_Type) memory;
     }
 
-    result := chunks[chunk] + offset;
+    result := array.chunks[chunk] + offset;
     result.* = el;
-    count += 1;
+    array.count += 1;
 
     return result;
 }
@@ -57,16 +57,16 @@ xar_add :: (using array: *Xar, el: array.Element_Type) -> *array.Element_Type {
 // assert(array.count == 0);
 // ```
 // Sources: [@tackwin/iceescape, src/Instance.jai:193]
-xar_reset :: (using array: *Xar) {
-    cap := (cast(s64) 1) << first_chunk_size_shift;
+xar_reset :: (array: *Xar) {
+    cap := (cast(s64) 1) << array.first_chunk_size_shift;
 
-    for i: 0..max_chunks - 1 {
-        if chunks[i] allocator.proc(.FREE, 0, cap * size_of(Element_Type), chunks[i], allocator.data);
-        chunks[i] = null;
+    for i: 0..array.max_chunks - 1 {
+        if array.chunks[i] array.allocator.proc(.FREE, 0, cap * size_of(array.Element_Type), array.chunks[i], array.allocator.data);
+        array.chunks[i] = null;
         if i > 0 cap *= 2;
     }
 
-    count = 0;
+    array.count = 0;
 }
 
 // Makes a `Xar` work in a `for` loop: `it` is the element (a pointer with `for *`) and `it_index` its index. Do not add during the loop. Reverse loops are a compile error.
@@ -80,10 +80,10 @@ xar_reset :: (using array: *Xar) {
 // xar_reset(*array);
 // ```
 // Sources: [@jblow-stream-2020-06-22-programming-compiler-stuff, 2:37:44]
-for_expansion :: (using array: *$T/Xar, body: Code, flags: For_Flags) #expand {
+for_expansion :: (array: *$T/Xar, body: Code, flags: For_Flags) #expand {
     #assert (flags & .REVERSE) == 0, "reverse Xar iteration is unsupported";
 
-    for index: 0..count - 1 {
+    for index: 0..array.count - 1 {
         pointer := element_pointer(array.*, index);
 
         `it_index := index;
