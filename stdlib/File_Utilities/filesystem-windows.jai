@@ -73,10 +73,9 @@ file_modtime :: (file_path: string) -> (modtime: Apollo_Time, success: bool) {
 // Copies the file `source` to `dest`, replacing `dest` if it exists. Returns whether it worked.
 //
 // The system's copy is used, so the attributes of the file come along with the content. It fails when `source` is missing or
-// is a directory, when the parent folder of `dest` is missing, or when `dest` is read-only. A failure is logged through
-// `context.logger` when `silent` is `false`.
+// is a directory, when the parent folder of `dest` is missing, or when `dest` is read-only.
 // Sources: [@jblow-stream-2025-04-24-late-night-codeimprovementing, 0:00:00], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:36:09], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:13:52]
-copy_file :: (source: string, dest: string, silent := true) -> bool {
+copy_file :: (source: string, dest: string) -> bool {
     from := Text.to_utf16(source);
     if !from return false;
 
@@ -85,10 +84,8 @@ copy_file :: (source: string, dest: string, silent := true) -> bool {
     if !to return false;
 
     defer free(to);
-    success := Windows_Api.CopyFileW(from, to, 0) != 0;
-    if !success && !silent context.logger("CopyFileW failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
 
-    return success;
+    return Windows_Api.CopyFileW(from, to, 0) != 0;
 }
 
 // Moves `old_filename` to `new_filename`, replacing a file already there. Returns whether it worked.
