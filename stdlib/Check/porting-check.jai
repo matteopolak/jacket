@@ -1,18 +1,11 @@
-// Selects which porting checks [check_c_porting] runs. `skip_modules` skips code that comes from imported
-// modules instead of the main program.
-C_Porting_Check_Settings :: struct {
-    skip_modules := false;
-    check_treatment_of_arrays_as_pointers_in_procedure_calls := true;
-    check_treatment_of_arrays_as_pointers_in_assignments := true;
-    check_intermediate_cast_to_int_when_adding_small_integers := true;
-}
+#import "internal/developer-tools/porting-check-options";
 
 // Returns whether the checks skip `node`: always for a null node, and for code from an imported module
-// when `settings.skip_modules` is set.
+// when `options.skip_imports` is set.
 // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:37:03], [@jblow-stream-delivering-value-people, 1:21:52], [@jblow-stream-2020-12-03-programming-compiler-bugs-then-maybe-game, 3:45:09]
-should_skip :: (node: *Code_Node, settings: C_Porting_Check_Settings) -> bool {
+should_skip :: (node: *Code_Node, options: Porting_Check_Options) -> bool {
     if !node return true;
-    if !settings.skip_modules || !node.enclosing_load || !node.enclosing_load.enclosing_import return false;
+    if !options.skip_imports || !node.enclosing_load || !node.enclosing_load.enclosing_import return false;
     return node.enclosing_load.enclosing_import.module_type != .MAIN_PROGRAM;
 }
 
@@ -26,28 +19,28 @@ is_of_fixed_array_type :: (node: *Code_Node) -> bool {
 
 // Reports porting mistakes in the procedure bodies of a `.TYPECHECKED` message: a fixed array used as a
 // pointer in an assignment or a call, and two small integers added without an intermediate cast.
-// `settings` turns each check on or off.
+// `options` turns each check on or off.
 //
 // Other message kinds are ignored. A second overload checks one typechecked procedure body.
 // Sources: [@jblow-stream-2021-03-22-metaprogram-stuff, 0:22:06], [@jblow-stream-delivering-value-people, 1:27:33], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 0:41:43]
-check_c_porting :: (message: *Message, settings: C_Porting_Check_Settings) {
+check_c_porting :: (message: *Message, options: Porting_Check_Options) {
     if !message || message.kind != .TYPECHECKED return;
-    for tc: (cast(*Message_Typechecked) message).procedure_bodies check_c_porting(tc, settings);
+    for tc: (cast(*Message_Typechecked) message).procedure_bodies check_c_porting(tc, options);
 }
 
-// Checks one typechecked procedure body with `settings`.
+// Checks one typechecked procedure body with `options`.
 // Sources: [@jblow-stream-2021-03-22-metaprogram-stuff, 0:22:06], [@jblow-stream-delivering-value-people, 1:27:33], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 0:41:43]
-check_c_porting :: (tc: Typechecked(Code_Procedure_Body), settings: C_Porting_Check_Settings) {
+check_c_porting :: (tc: Typechecked(Code_Procedure_Body), options: Porting_Check_Options) {
     for node: tc.subexpressions {
-        if should_skip(node, settings) continue;
+        if should_skip(node, options) continue;
 
         if node.kind == .BINARY_OPERATOR {
             binary := cast(*Code_Binary_Operator) node;
-            if settings.check_treatment_of_arrays_as_pointers_in_assignments && binary.operator_type == cast(Operator_Type) #char "=" {
+            if options.arrays_in_assignments && binary.operator_type == cast(Operator_Type) #char "=" {
                 if porting_pointer(binary.left) && porting_implicit_array(binary.right) porting_error(node, "fixed array used as a pointer in assignment");
             }
 
-            if settings.check_intermediate_cast_to_int_when_adding_small_integers && binary.operator_type == cast(Operator_Type) #char "+" {
+            if options.small_integer_sums && binary.operator_type == cast(Operator_Type) #char "+" {
                 // Inspect operand types: an explicit intermediate cast widens an
                 // operand before addition. The result node need not be typed to
                 // recognize an addition that still has two small operands.
@@ -56,7 +49,7 @@ check_c_porting :: (tc: Typechecked(Code_Procedure_Body), settings: C_Porting_Ch
             }
         }
 
-        if settings.check_treatment_of_arrays_as_pointers_in_procedure_calls && node.kind == .PROCEDURE_CALL {
+        if options.arrays_in_calls && node.kind == .PROCEDURE_CALL {
             call := cast(*Code_Procedure_Call) node;
             if !call.resolved_procedure_expression continue;
 
@@ -76,13 +69,13 @@ check_c_porting :: (tc: Typechecked(Code_Procedure_Body), settings: C_Porting_Ch
 }
 
 // The plugin's `message` callback. For messages of the plugin's own workspace it runs [check_c_porting]
-// with the default settings and, when `CHECK_BINDINGS` is on, [verify_elsewhere_binding] on every
+// with the default options and, when `CHECK_BINDINGS` is on, [verify_elsewhere_binding] on every
 // procedure header of a `.TYPECHECKED` message.
 // Sources: [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:34:01], [@petengine/petengine, build/build.jai:189], [@ivo-balbaert/the_way_to_jai, examples/30/cpp_library/first.jai:36]
 do_error_checking :: (p: *Metaprogram_Plugin, message: *Message) {
     if p && message && message.workspace != p.workspace return;
 
-    check_c_porting(message, C_Porting_Check_Settings.{});
+    check_c_porting(message, Porting_Check_Options.{});
 
     #if CHECK_BINDINGS {
         if !message || message.kind != .TYPECHECKED return;
