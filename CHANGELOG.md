@@ -178,6 +178,8 @@ Fuzzing and parser fixes.
 - `Bindings_Generator` binds a pointer to a function type named by a typedef as that procedure type.
 - `Apollo_Time` has `<=`, `Build_Options.text_output_flags` takes `.OUTPUT_LINK_LINE` and `.OUTPUT_TIMING_INFO`, and `Message_Phase` has `num_items_waiting_to_typecheck`.
 - `Check` exports `do_error_checking` on every OS, and `Curl` takes `LINUX_USE_SYSTEM_LIBRARY`.
+- `System.read_cpu_counter` counts whole seconds on macOS, Linux and other non-x64 targets, so it no longer wraps every second.
+- `X11` `enable_drag_and_drop` registers the window under the standard XDND atom names, so drag sources find it.
 
 #### Language server
 
