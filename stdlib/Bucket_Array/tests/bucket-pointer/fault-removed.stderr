@@ -6,7 +6,7 @@ fault-removed.jai:15:9: note: while running compile-time code started here
             ^^^^^^^^^^^^^^
 note: call stack (innermost first):
     `bucket_array_find_pointer` at ../../bucket-array.jai:177
-    `bucket_array_find` at ../../bucket-array.jai:204
+    `bucket_array_find` at ../../bucket-array.jai:207
     `removed_find` at fault-removed.jai:12
     a constant's compile-time initializer
 

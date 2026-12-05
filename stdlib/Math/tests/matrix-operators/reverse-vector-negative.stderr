@@ -1,76 +1,76 @@
 reverse-vector-negative.jai:5:15: error[call-no-operator]: no `operator *` for `Vector2` and `Matrix2`
         result := Vector2.{ 3, 5 } * Matrix2_Identity;
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_vectors.jai:127:15: note: `operator *` is declared here
+../../math_vectors.jai:131:15: note: `operator *` is declared here
     operator * :: (a: Vector2, k: float) -> Vector2 #symmetric {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_vectors.jai:135:15: note: `operator *` is declared here
+../../math_vectors.jai:141:15: note: `operator *` is declared here
     operator * :: (a: Vector2, b: Vector2) -> Vector2 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_vectors.jai:382:15: note: `operator *` is declared here
+../../math_vectors.jai:395:15: note: `operator *` is declared here
     operator * :: (a: Vector3, b: float) -> Vector3 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_vectors.jai:390:15: note: `operator *` is declared here
+../../math_vectors.jai:405:15: note: `operator *` is declared here
     operator * :: (a: Vector3, b: Vector3) -> Vector3 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_vectors.jai:406:15: note: `operator *` is declared here
+../../math_vectors.jai:425:15: note: `operator *` is declared here
     operator * :: (b: float, a: Vector3) -> Vector3 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_vectors.jai:411:15: note: `operator *` is declared here
+../../math_vectors.jai:430:15: note: `operator *` is declared here
     operator * :: (a: Vector3, k: float64) -> Vector3 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_vectors.jai:415:15: note: `operator *` is declared here
+../../math_vectors.jai:435:15: note: `operator *` is declared here
     operator * :: (k: float64, a: Vector3) -> Vector3 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_vectors.jai:654:15: note: `operator *` is declared here
+../../math_vectors.jai:678:15: note: `operator *` is declared here
     operator * :: (a: Vector4, b: float) -> Vector4 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_vectors.jai:662:15: note: `operator *` is declared here
+../../math_vectors.jai:688:15: note: `operator *` is declared here
     operator * :: (a: Vector4, b: Vector4) -> Vector4 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_vectors.jai:678:15: note: `operator *` is declared here
+../../math_vectors.jai:708:15: note: `operator *` is declared here
     operator * :: (b: float, a: Vector4) -> Vector4 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_quaternion.jai:19:15: note: `operator *` is declared here
+../../math_quaternion.jai:24:15: note: `operator *` is declared here
     operator * :: (a: Quaternion, k: float) -> Quaternion #symmetric {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_quaternion.jai:24:15: note: `operator *` is declared here
+../../math_quaternion.jai:29:15: note: `operator *` is declared here
     operator * :: (a: Quaternion, b: Quaternion) -> Quaternion {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_matrix.jai:83:15: note: `operator *` is declared here
+../../math_matrix.jai:87:15: note: `operator *` is declared here
     operator * :: (a: Matrix2, b: Vector2) -> Vector2 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_matrix.jai:1177:15: note: `operator *` is declared here
+../../math_matrix.jai:1185:15: note: `operator *` is declared here
     operator * :: (m: Matrix4, v: Vector4) -> Vector4 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_matrix.jai:1181:15: note: `operator *` is declared here
+../../math_matrix.jai:1190:15: note: `operator *` is declared here
     operator * :: (m: Matrix4x3, v: Vector4) -> Vector3 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_matrix.jai:1185:15: note: `operator *` is declared here
+../../math_matrix.jai:1195:15: note: `operator *` is declared here
     operator * :: (m: Matrix3, v: Vector3) -> Vector3 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_matrix.jai:1189:15: note: `operator *` is declared here
+../../math_matrix.jai:1200:15: note: `operator *` is declared here
     operator * :: (a: Matrix4, b: Matrix4) -> Matrix4 #no_alias {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_matrix.jai:1193:15: note: `operator *` is declared here
+../../math_matrix.jai:1205:15: note: `operator *` is declared here
     operator * :: (a: Matrix4x3, b: Matrix4x3) -> Matrix4x3 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_matrix.jai:1197:15: note: `operator *` is declared here
+../../math_matrix.jai:1210:15: note: `operator *` is declared here
     operator * :: (a: Matrix4, b: Matrix4x3) -> Matrix4 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_matrix.jai:1201:15: note: `operator *` is declared here
+../../math_matrix.jai:1215:15: note: `operator *` is declared here
     operator * :: (a: Matrix4x3, b: Matrix4) -> Matrix4 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_matrix.jai:1205:15: note: `operator *` is declared here
+../../math_matrix.jai:1220:15: note: `operator *` is declared here
     operator * :: (a: Matrix4, b: Matrix3) -> Matrix4 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_matrix.jai:1209:15: note: `operator *` is declared here
+../../math_matrix.jai:1225:15: note: `operator *` is declared here
     operator * :: (a: Matrix3, b: Matrix3) -> Matrix3 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_matrix.jai:1213:15: note: `operator *` is declared here
+../../math_matrix.jai:1230:15: note: `operator *` is declared here
     operator * :: (a: Matrix2, b: Matrix2) -> Matrix2 {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../math_matrix.jai:1217:15: note: `operator *` is declared here
+../../math_matrix.jai:1235:15: note: `operator *` is declared here
     operator * :: (a: $T/interface AnyMatrix, t: float) -> T #symmetric {
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

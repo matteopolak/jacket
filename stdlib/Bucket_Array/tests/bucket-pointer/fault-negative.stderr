@@ -1,11 +1,11 @@
-../../bucket-array.jai:182:5: error[runtime-trap]: error during compile-time execution: assertion failed: `index >= 0` is false
+../../bucket-array.jai:185:5: error[runtime-trap]: error during compile-time execution: assertion failed: `index >= 0` is false
         assert(index >= 0);
         ^^^^^^^^^^^^^^^^^^
 fault-negative.jai:5:9: note: while running compile-time code started here
     #assert invalid_index(-1, true, true);
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: call stack (innermost first):
-    `operator*[]` at ../../bucket-array.jai:182
+    `operator*[]` at ../../bucket-array.jai:185
     `invalid_index` at fault-setup.jai:18
     a constant's compile-time initializer
 
