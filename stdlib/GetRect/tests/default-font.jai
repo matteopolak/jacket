@@ -1,6 +1,6 @@
 // test: skip_on(.WASM, reason = "needs a native window, and Window_Type has no wasm target")
-// Text whose theme names no font uses the default font: the bundled one when `ui_init` gets
-// none, loaded once per pixel height, which follows the rectangle's height.
+// Text whose theme names no font uses the bundled default font, loaded once per pixel height,
+// which follows the rectangle's height.
 #import "Basic";
 #import "Math";
 G :: #import "GetRect";
@@ -31,7 +31,8 @@ main :: () {
         return *fonts[requests.count - 1];
     };
 
-    G.ui_init(procs = *procs);
+    G.ui_init();
+    G.draw_procs = procs;
 
     theme: G.Label_Theme;
     theme.alignment = .Center;
@@ -48,14 +49,9 @@ main :: () {
     assert(requests[0].pixel_height == 36 && requests[1].pixel_height == 12);
     assert(drawn_with == *fonts[1]);
 
-    // A font given to `ui_init` replaces the bundled one.
-    G.ui_init("not a real font", *procs);
-    G.label(.{ 0, 0, 200, 60 }, "given", *theme);
-    assert(requests.count == 3 && requests[2].bytes == "not a real font".count);
-
     // A theme's own font wins.
     theme.font = *fonts[3];
     G.label(.{ 0, 0, 200, 60 }, "own", *theme);
-    assert(requests.count == 3 && drawn_with == *fonts[3]);
+    assert(requests.count == 2 && drawn_with == *fonts[3]);
     print("default font ok\n");
 }

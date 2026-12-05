@@ -127,11 +127,10 @@ core_draw_button :: (r: Rect, text: string, state: *Button_State, status: Status
 //
 // - theme: null uses the default theme's button theme. With `.TOGGLE` in its properties a press flips
 //   `state.pressed` instead of holding it only while the mouse is down.
-// - texture: an image drawn over the button.
 //
 // A press takes the click for the frame, so widgets drawn later do not also see it.
 // Sources: [@jblow-stream-2022-03-13-ui-situation, 4:16:17], [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 0:20:06], [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 0:13:25]
-button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 = 0, loc := #caller_location, texture: *Texture = null) -> (was_just_pressed: bool, state: *Button_State, was_just_released: bool) {
+button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 = 0, loc := #caller_location) -> (was_just_pressed: bool, state: *Button_State, was_just_released: bool) {
     if theme == null theme = *default_overall_theme.button_theme;
 
     hash := get_hash(loc, identifier);
@@ -161,7 +160,7 @@ button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 =
     state.status = status;
     update_over_state(state, theme, status, state.cosmetic_dt);
     update_action_durations(state, theme, was_just_pressed, state.cosmetic_dt);
-    core_draw_button(r, text, state, status, theme, texture);
+    core_draw_button(r, text, state, status, theme, null);
 
     return was_just_pressed, state, was_just_released;
 }
@@ -241,25 +240,25 @@ checkbox_flags :: (r: Rect, current_value: *$Enum, button_value: Enum, theme: *C
 // resulting `changed` is returned by the next call of this dropdown. Also returns a copy of the widget's
 // state.
 //
-// - z: orders open lists that overlap: a list with a higher `z` is drawn over one with a lower `z`.
+// Open lists that overlap are drawn in the order they were opened.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:27:01], [@jblow-stream-2021-08-18-chaos-can-we-trust-him, 0:31:50], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:26:45]
-dropdown :: (r: Rect, choices: [] string, current_value_pointer: *s32, identifier: s64 = 0, z: s32 = 100, loc := #caller_location) -> changed: bool, Dropdown_State {
+dropdown :: (r: Rect, choices: [] string, current_value_pointer: *s32, loc := #caller_location) -> changed: bool, Dropdown_State {
     theme := *default_overall_theme.dropdown_theme;
 
-    hash := get_hash(loc, identifier);
+    hash := get_hash(loc, 0);
     state := find_or_create_state(Dropdown_State, combine_hashes(hash, 1));
     state.hash = hash;
     state.base_rect = r;
     state.choices = choices;
     state.theme = theme.*;
     state.loc = loc;
-    state.z = z;
+    state.z = 100;
     state.current_value_pointer = current_value_pointer;
     state.deactivate_proc = dropdown_deactivate;
     text := "";
     if current_value_pointer.* >= 0 && current_value_pointer.* < choices.count text = choices[current_value_pointer.*];
 
-    pressed, base, _ := button(r, text, *theme.theme_for_current_value, identifier, loc);
+    pressed, base, _ := button(r, text, *theme.theme_for_current_value, 0, loc);
 
     state.current_value_state = base;
 
@@ -361,13 +360,13 @@ draw_popups :: () {
 // Draws the region background and pushes a scissor; content drawn until [end_scrollable_region] is clipped to
 // `inside`. `inside` is `r` less the theme's margins and the scrollbar, which is cut from the right edge for
 // vertical scrolling or the bottom for horizontal. A null theme uses the default scrollable region theme.
-// Identity follows [button]: `loc` and `identifier`.
+// Identity follows [button]: `loc`.
 // Sources: [@jblow-stream-2021-08-26-juicing-2, 1:40:00], [@jblow-stream-chaos-can-we-kill-him, 0:27:12], [@konnortimmons1297/code_searcher, code_search.jai:338]
-begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, identifier: s64 = 0, loc := #caller_location) -> (state: *Scrollable_Region_State, inside: Rect) {
+begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, loc := #caller_location) -> (state: *Scrollable_Region_State, inside: Rect) {
     if theme == null theme = *default_overall_theme.scrollable_region_theme;
 
     created: bool;
-    state, created = find_or_create_state(Scrollable_Region_State, get_hash(loc, identifier));
+    state, created = find_or_create_state(Scrollable_Region_State, get_hash(loc, 0));
     state.outer_rect = r;
     state.theme = theme.*;
     inside = r;
@@ -423,14 +422,14 @@ begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, ide
 // divider rectangle. The first pane is drawn with its background and has the scissor set to it; call
 // [switch_to_second_rect] to move to the other pane and [finish] when done. The divider position is kept in
 // the state as a fraction of the region, starts from the theme's initial position, and follows the pointer
-// while dragged. Identity follows [button]: `loc` and `identifier`; a null theme uses the default slidable
+// while dragged. Identity follows [button]: `loc`; a null theme uses the default slidable
 // region theme.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:720], [@dlandahl/theos-2, tools/tracer/tracer.jai:506]
-slidable_region :: (r: Rect, theme: *Slidable_Region_Theme = null, identifier: s64 = 0, loc := #caller_location) -> (state: *Slidable_Region_State, left_or_top_rect: Rect, right_or_bottom_rect: Rect, divider_rect: Rect) {
+slidable_region :: (r: Rect, theme: *Slidable_Region_Theme = null, loc := #caller_location) -> (state: *Slidable_Region_State, left_or_top_rect: Rect, right_or_bottom_rect: Rect, divider_rect: Rect) {
     if theme == null theme = *default_overall_theme.slidable_region_theme;
 
     created: bool;
-    state, created = find_or_create_state(Slidable_Region_State, get_hash(loc, identifier));
+    state, created = find_or_create_state(Slidable_Region_State, get_hash(loc, 0));
     state.theme = theme;
 
     if created {
@@ -452,7 +451,7 @@ slidable_region :: (r: Rect, theme: *Slidable_Region_Theme = null, identifier: s
         divider_rect = .{ r.x, min(left_or_top_rect.y + left_or_top_rect.h, right_or_bottom_rect.y + right_or_bottom_rect.h), r.w, thick };
     }
 
-    pressed, b, released := button(divider_rect, "", *theme.divider_theme, child_id(loc, identifier, 1), loc);
+    pressed, b, released := button(divider_rect, "", *theme.divider_theme, child_id(loc, 0, 1), loc);
 
     state.divider_state = b.*;
     if pressed state.dragging = true;

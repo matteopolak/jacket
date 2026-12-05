@@ -16,7 +16,8 @@ main :: () {
 
     procs: G.Draw_Procs;
 
-    G.ui_init(procs = *procs);
+    G.ui_init();
+    G.draw_procs = procs;
     assert(G.draw_procs.immediate_quad == null);
     print("default draw procs ok\n");
 }

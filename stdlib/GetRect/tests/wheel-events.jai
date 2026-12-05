@@ -7,7 +7,8 @@ main :: () {
     p: G.Draw_Procs;
     p.immediate_quad = quad;
     p.get_mouse_pointer_position = mouse;
-    G.ui_init(procs = *p);
+    G.ui_init();
+    G.draw_procs = p;
     window: type_of(G.Button_State.widget.window);
 
     G.ui_per_frame_update(window, 100, 100, 1);
@@ -45,7 +46,7 @@ main :: () {
 }
 
 scroll :: (theme: *G.Scrollable_Region_Theme, value: *float) {
-    state, inside := G.begin_scrollable_region(.{ 0, 0, 100, 100 }, theme, identifier = 1);
+    state, inside := G.begin_scrollable_region(.{ 0, 0, 100, 100 }, theme);
     assert(inside.h > 0);
     G.end_scrollable_region(state, 100, -200, value);
 }

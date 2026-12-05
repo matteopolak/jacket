@@ -68,10 +68,9 @@ label_from_prepared_text :: (r: Rect, font: *Font, theme: *Label_Theme, do_sciss
 // Draws `text` inside `r` using `theme` and returns the width in pixels the text needs.
 //
 // Draws nothing and returns 0 for empty text. The font is `theme.font`, else the default theme's font, else a
-// bundled font sized to the height of `r`. The text is aligned by [text_origin] and clipped to `r` unless
-// `do_scissor` is false.
+// bundled font sized to the height of `r`. The text is aligned by [text_origin] and clipped to `r`.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:354], [@luisthiamnye/butterytaskbar2, config.jai:271], [@arjenwitteveen/jai-midi, examples/keys.jai:173]
-label :: (r: Rect, text: string, theme: *Label_Theme, do_scissor := true) -> desired_width: float {
+label :: (r: Rect, text: string, theme: *Label_Theme) -> desired_width: float {
     if text.count == 0 return 0;
 
     assert(draw_procs.prepare_text != null && draw_procs.draw_prepared_text != null, "text callbacks required");
@@ -82,10 +81,10 @@ label :: (r: Rect, text: string, theme: *Label_Theme, do_scissor := true) -> des
     desired_width = cast(float) draw_procs.prepare_text(font, text, theme.effects);
     x, y := text_origin(theme, font, r, desired_width);
 
-    if do_scissor push_scissor(r);
+    push_scissor(r);
 
     draw_procs.draw_prepared_text(font, cast(s64) pixel(x), cast(s64) pixel(y), theme.text_color, theme.effects);
-    if do_scissor pop_scissor();
+    pop_scissor();
 
     return desired_width;
 }
@@ -648,13 +647,12 @@ handle_event :: (state: *Text_Input_State, event: Event) {
 //   changes.
 // - state: the input's state.
 // Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 0:23:19], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 0:52:34], [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:45:43]
-text_input :: (_r: Rect, inert_text: string, theme: *Text_Input_Theme, identifier: s64 = 0, loc := #caller_location,input_action: Text_Input_Action = 0, auto_complete: Auto_Complete = .{}) -> (result_action: Text_Result_Action, new_string: string, state: *Text_Input_State) {
+text_input :: (_r: Rect, inert_text: string, theme: *Text_Input_Theme, identifier: s64 = 0, loc := #caller_location, input_action: Text_Input_Action = 0) -> (result_action: Text_Result_Action, new_string: string, state: *Text_Input_State) {
     if theme == null theme = *default_overall_theme.text_input_theme;
 
     created: bool;
     state, created = find_or_create_state(Text_Input_State, get_hash(loc, identifier));
     state.rect = _r;
-    state.auto_complete = auto_complete;
     state.deactivate_proc = text_input_deactivate;
     state.serial_events_proc = text_field_consume_events;
     state.check_for_activation_proc = text_field_claims_event;
@@ -818,8 +816,7 @@ encode_utf8 :: (cp: u32, buffer: *[4] u8) -> int {
 
 #scope_module
 
-// Text whose theme names no font is drawn with the `default_font` given to `ui_init`, or with
-// Noto Sans when none was given, at a pixel height that follows the rectangle it is drawn in.
+// Text whose theme names no font is drawn with Noto Sans at a pixel height that follows the rectangle it is drawn in.
 DEFAULT_FONT_HEIGHT_FRACTION :: 0.6;
 
 // The font file shipped beside the standard library (`internal/fonts`, under its own OFL licence).

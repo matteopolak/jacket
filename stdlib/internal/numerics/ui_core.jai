@@ -78,21 +78,16 @@ set_default_theme :: (theme: Overall_Theme) {
     default_overall_theme = theme;
 }
 
-// Initializes the library with a draw procedure table and a default font.
+// Initializes the library: selects the `Simp` drawing procedures when the module is imported with the default
+// `Type_Indicator`, and the bundled default font.
 //
-// - default_font: the font data to use; empty selects the bundled font.
-// - procs: the drawing callbacks to copy. With null, `Simp` drawing is used when the module is imported with
-//   the default `Type_Indicator`; otherwise `draw_procs` is left as it was.
-//
-// Call once before the first [ui_per_frame_update].
+// With any other `Type_Indicator`, assign `draw_procs` after this call. Call once before the first
+// [ui_per_frame_update].
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:544], [@arjenwitteveen/jai-midi, examples/keys.jai:75], [@qiekn/enigmash, src/main.jai:96]
-ui_init :: (default_font := "", procs: *Draw_Procs = null) {
-    if procs != null draw_procs = procs.*;
-    else {
-        #if Type_Indicator == void draw_procs = simp_draw_procs();
-    }
+ui_init :: () {
+    #if Type_Indicator == void draw_procs = simp_draw_procs();
 
-    default_font_data = ifx default_font.count > 0 then default_font else BUNDLED_FONT;
+    default_font_data = BUNDLED_FONT;
     array_reset(*default_fonts);
 }
 
@@ -694,8 +689,8 @@ theme_contrast :: () -> Overall_Theme {
         procs.get_font_at_size = (memory: [] u8, pixel_height: int) -> *Font {
             return Simp.get_font_at_size(memory, pixel_height);
         };
-        procs.immediate_triangle = (p0: Vector3, p1: Vector3, p2: Vector3, c0 := Vector4.{ 1, 1, 1, 1 }, c1 := Vector4.{ 1, 1, 1, 1 }, c2 := Vector4.{ 1, 1, 1, 1 }, uv0 := Vector2.{}, uv1 := Vector2.{}, uv2 := Vector2.{}, normal := Vector3.{ z = 1 }) {
-            Simp.immediate_triangle(p0, p1, p2, c0, c1, c2, uv0, uv1, uv2, normal);
+        procs.immediate_triangle = (p0: Vector3, p1: Vector3, p2: Vector3, c0 := Vector4.{ 1, 1, 1, 1 }, c1 := Vector4.{ 1, 1, 1, 1 }, c2 := Vector4.{ 1, 1, 1, 1 }, uv0 := Vector2.{}, uv1 := Vector2.{}, uv2 := Vector2.{}) {
+            Simp.immediate_triangle(p0, p1, p2, c0, c1, c2, uv0, uv1, uv2);
         };
         procs.immediate_quad = (p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, color := Vector4.{ 1, 1, 1, 1 }, uv0 := Vector2.{ 0, 0 }, uv1 := Vector2.{ 1, 0 }, uv2 := Vector2.{ 1, 1 }, uv3 := Vector2.{ 0, 1 }) {
             Simp.immediate_quad(p0, p1, p2, p3, color, uv0, uv1, uv2, uv3);

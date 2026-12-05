@@ -22,7 +22,8 @@ main :: () {
     procs: G.Draw_Procs;
     procs.immediate_quad = quad;
     procs.get_mouse_pointer_position = mouse;
-    G.ui_init(procs = *procs);
+    G.ui_init();
+    G.draw_procs = procs;
     window: type_of(G.Button_State.widget.window);
 
     G.ui_per_frame_update(window, 100, 100, 1);
