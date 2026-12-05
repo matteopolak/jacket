@@ -39,8 +39,8 @@ main :: () {
         log("");
         log_error("");
         log(*section, "section %", true, loc = explicit, flags = .WARNING, user_flags = 0xa5);
-        log_error("failure %", 9, loc = explicit);
-        log_error(*section, "section failure");
+        log_error("failure %", 9, loc = explicit, flags = .CONTENT, user_flags = 3, section = *section);
+        log_error(*section, "section failure", flags = .WARNING);
 
         push_context {
             context.log_source_identifier = 42;
@@ -64,9 +64,9 @@ main :: () {
     assert(state.infos[1].location.fully_pathed_filename == explicit.fully_pathed_filename);
     assert(state.infos[1].location.line_number == 123 && state.infos[1].location.character_number == 7);
     assert(state.infos[1].common_flags == .WARNING && state.infos[1].user_flags == 0xa5);
-    assert(state.infos[2].common_flags == .ERROR && state.infos[2].user_flags == 0 && state.infos[2].section == null);
-    assert(state.infos[3].common_flags == .ERROR);
-    for index: 1..4 if index != 2 assert(state.infos[index].section == *section);
+    assert(state.infos[2].common_flags == (.ERROR | .CONTENT) && state.infos[2].user_flags == 3);
+    assert(state.infos[3].common_flags == (.ERROR | .WARNING));
+    for index: 1..4 assert(state.infos[index].section == *section);
     for index: 0..3 assert(state.infos[index].source_identifier == 0x123456789abcdef0);
 
     assert(state.infos[4].source_identifier == 42 && state.infos[5].source_identifier == 0x123456789abcdef0);
