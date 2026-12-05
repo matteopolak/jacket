@@ -1,4 +1,5 @@
 #import "Basic";
+State :: #import "internal/adpcm-state";
 
 // The most channels [IMA_ADPCM_decode] accepts.
 // Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 1:59:16]
@@ -12,17 +13,11 @@ Adpcm_Info :: struct {
     wSamplesPerBlock: s32;
 }
 
-// The decoder state of one channel: the last output sample and the index into [step_table].
-ADPCM_State :: struct {
-    sample: s32;
-    index: s8;
-}
-
 // Decodes one 4-bit code with `state`, updates `state`, and returns the new sample.
 //
 // The sample is clamped to the 16-bit range. Asserts that `nybble` is below 16.
 // Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 1:57:05]
-IMA_ADPCM_nibble :: inline (state: *ADPCM_State, nybble: u8) -> s32 {
+IMA_ADPCM_nibble :: inline (state: *State.Channel, nybble: u8) -> s32 {
     assert(nybble < 16);
     state.index = clamp(state.index, cast(s8) 0, cast(s8) 88);
     step := step_table[state.index];
@@ -61,7 +56,7 @@ IMA_ADPCM_decode :: (info: Adpcm_Info, input_block: [] u8, dest_buffer: [] u8) -
     block_bytes := info.wSamplesPerBlock * channels * 2;
 
     while source + info.nBlockAlign <= input_block.count && written + block_bytes <= dest_buffer.count {
-        states: [ADPCM_CHANNELS_MAX] ADPCM_State;
+        states: [ADPCM_CHANNELS_MAX] State.Channel;
 
         for c: 0..channels - 1 {
             offset := source + c * 4;
