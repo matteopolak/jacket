@@ -84,6 +84,7 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - A macro's `` `return ``, `` `defer ``, `` `push_context,defer_pop `` and `` `name `` warn (`deprecated-backtick`).
 - `jacket migrate` rewrites those backtick forms and a `for_expansion`'s `` `it := x `` to `#scope_bind`.
 - `cast(float128) 0.1` holds the nearest float128 to the written number, not float64's.
+- A repeated `#add_context` member is reported at its later declaration.
 - A coloured error shows source lines inside a multi-line block comment as comments.
 - A procedure declaration with an unnamed parameter, such as `abs :: (s32) -> s32 #foreign libc;`, is an error (`parse-unnamed-parameter`).
 
