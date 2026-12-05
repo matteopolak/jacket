@@ -830,6 +830,12 @@ https://github.com/filippocrocchini/harfbuzz
 
 Commit: fe303a7928a34fc48074997c435ad34696ac23c6
 
+## focus-editor/focus
+
+https://github.com/focus-editor/focus
+
+Commit: c6b3ead7d4174527d0138e8a31f7c3c5663badec
+
 ## forrestthewoods/aoc2022
 
 https://github.com/forrestthewoods/aoc2022

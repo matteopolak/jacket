@@ -3,6 +3,10 @@
 // with the C types and constants they use. The runtime installs them when `ENABLE_BACKTRACE_ON_CRASH` is set.
 //
 // Format sources: [@spec-opengroup-posix-signal-h], [@spec-microsoft-winnt-h]
+//
+// ```jai
+// init();
+// ```
 
 #if OS == .WINDOWS {
     #assert CPU == .X64 || CPU == .ARM64, "the Windows crash handler requires x64 or ARM64";
@@ -18,3 +22,14 @@
     #load "crash-types.jai";
     #load "crash-handler.jai";
 }
+
+// Installs the crash handlers in this process, as the runtime does at start-up when
+// `ENABLE_BACKTRACE_ON_CRASH` is set. Calling it again leaves the handlers in place. Does nothing on Android, whose own
+// crash dumper reports the crash.
+// Sources: [@focus-editor/focus, modules/Runtime_Support.jai:444]
+init :: () {
+    #if OS != .ANDROID Crash.install_crash_report();
+}
+
+#scope_file
+Crash :: #import "internal/runtime/crash-report";

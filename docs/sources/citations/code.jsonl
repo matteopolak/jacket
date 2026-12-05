@@ -2385,6 +2385,7 @@
 {"declaration": "Runtime_Support_Crash_Handler.EXCEPTION_POINTERS", "key": "yasinkaraaslan/gaco", "locator": "Gaco/backends/d3d11.jai:1533", "tier": "code", "date": "2026-12-02"}
 {"declaration": "Runtime_Support_Crash_Handler.handle_exception", "key": "yasinkaraaslan/gaco", "locator": "Gaco/backends/d3d11.jai:1540", "tier": "code", "date": "2026-12-02"}
 {"declaration": "Runtime_Support_Crash_Handler.handle_signal", "key": "gmoshkin/dotfiles", "locator": "jai/modules/My_Crash_Handler/macos.jai:19", "tier": "code", "date": "2026-10-26"}
+{"declaration": "Runtime_Support_Crash_Handler.init", "key": "focus-editor/focus", "locator": "modules/Runtime_Support.jai:444", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Runtime_Support_Crash_Handler.size_t", "key": "arjenwitteveen/jai-midi", "locator": "platforms/bindings/linux.jai:1359", "tier": "code", "date": "2026-10-19"}
 {"declaration": "Shared_Memory_Channel.Read_Channel", "key": "nick-celestin-zizic/joogle", "locator": "codex_view/src/live_allocations.jai:369", "tier": "code", "date": "2025-03-18"}
 {"declaration": "Shared_Memory_Channel.Read_Channel", "key": "paylanon/bbfov", "locator": "common.jai:19", "tier": "code", "date": "2026-08-22"}
