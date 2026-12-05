@@ -99,8 +99,8 @@ pub(super) fn get_code(cx: &Call, interp: &mut Interp) -> R<Rets> {
     Ok(Rets::one(id as u64))
 }
 
-/// `Body_History.REWRITTEN`.
-const REWRITTEN: u64 = 1;
+/// `Body_History.ALREADY_MODIFIED`.
+const ALREADY_MODIFIED: u64 = 1;
 
 pub(super) fn modify(cx: &Call, interp: &mut Interp) -> R<Rets> {
     let body = records::record_id(cx, interp, cx.arg(1))?;
@@ -122,7 +122,7 @@ pub(super) fn modify(cx: &Call, interp: &mut Interp) -> R<Rets> {
     let flags = cx.number(interp, ty, cx.arg(1), "body_flags")?;
 
     cx.schema()
-        .write_number(interp, flags_ty, flags_at, flags | REWRITTEN)?;
+        .write_number(interp, flags_ty, flags_at, flags | ALREADY_MODIFIED)?;
 
     cx.shared
         .borrow_mut()
