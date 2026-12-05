@@ -1,13 +1,7 @@
 #import "Basic";
 
 #scope_module
-// Which processors [get_number_of_processors] counts: physical cores or logical threads, all of them or only the performance ones on hybrid chips.
-Processor_Query_Type :: enum u8 {
-    ALL_PHYSICAL :: 0;
-    ALL_LOGICAL :: 1;
-    PERFORMANCE_PHYSICAL :: 2;
-    PERFORMANCE_LOGICAL :: 3;
-}
+Processors :: #import "internal/system-info/processors";
 #scope_export
 
 // Returns the name of the current user and whether the lookup worked.
@@ -196,7 +190,7 @@ read_cpu_counter :: inline () -> u64 {
 // assert(logical >= get_number_of_processors(.ALL_PHYSICAL) && logical > 0);
 // ```
 // Sources: [@davidcolson/photon, source/async.jai:228], [@kujukuju/jaiparallel, module.jai:10], [@ivo-balbaert/the_way_to_jai, examples/31/31.5_num_threads.jai:5]
-get_number_of_processors :: ($type: Processor_Query_Type = .PERFORMANCE_LOGICAL) -> count: s32 {
+get_number_of_processors :: ($type: Processors.Processor_Kind = .PERFORMANCE_LOGICAL) -> count: s32 {
     bytes: u32;
     queried := Windows_Api.GetLogicalProcessorInformationEx(.RelationProcessorCore, null, *bytes);
 
