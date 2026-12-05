@@ -41,7 +41,7 @@ add_proc :: (keymap: *Keymap, name: string, proc: Key_Hold_Proc) {
 // Binds `key` with the given modifiers to a registered procedure (`is_proc`) or a command string, replacing any binding of the same key and modifiers.
 //
 // Returns whether it worked and, if not, why. `respect_ignore_modifier_keys` false makes the binding ignore the keymap's `ignore_modifier_keys` setting.
-bind_chord :: (keymap: *Keymap, key: Key_Code, modifier_flags: Event.Modifier_Flags, respect_ignore_modifier_keys: bool, command: string, is_proc: bool) -> (success: bool, error_type: Add_Mapping_Error_Type) {
+bind_chord :: (keymap: *Keymap, key: Key_Code, modifier_flags: Event.Modifier_Flags, respect_ignore_modifier_keys: bool, command: string, is_proc: bool) -> (success: bool, error_type: Text.Refusal) {
     if (key == .SHIFT && modifier_flags.shift_pressed) || (key == .CTRL && modifier_flags.ctrl_pressed) || (key == .ALT && modifier_flags.alt_pressed) || (key == .CMD && modifier_flags.cmd_meta_pressed) return false, .NONSENSICAL_MODIFIERS;
 
     mapping: Single_Key_Mapping;

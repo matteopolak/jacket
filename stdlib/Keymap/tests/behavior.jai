@@ -5,7 +5,6 @@ K :: #import "Keymap";
 I :: #import "Input";
 #import "Bucket_Array";
 Bucket :: #import "Bucket_Array";
-TH :: #import "Text_File_Handler";
 F :: #import "File";
 Names :: #import "internal/input/key-names";
 
@@ -49,10 +48,13 @@ copy_procs :: (source: *K.Keymap, dest: *K.Keymap) {
 }
 
 load_text :: (set: *K.Keymap_Set, keymap: *K.Keymap, text: string, name := "memory") -> bool {
-    handler: TH.Text_File_Handler;
-    TH.start_from_memory(*handler, name, "(no path)", text);
-    defer TH.deinit(*handler);
-    return K.load_from_handler(set, keymap, *handler);
+    path := sprint("%/keymap-load-%.txt", Env_Output.output_directory(), name);
+
+    defer free(path);
+    assert(F.write_entire_file(path, text));
+    if set return K.load_from_file(set, name, path);
+
+    return K.load_from_file(keymap, name, path);
 }
 
 main :: () {

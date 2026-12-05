@@ -11,6 +11,7 @@
 TH :: #import "Text_File_Handler";
 #import "Text_File_Handler";
 Names :: #import "internal/input/key-names";
+Text :: #import "internal/keymap-text";
 
 // Called when a bound key is pressed.
 // Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:14:44], [@jblow-stream-2022-03-18-undo-situation, 3:32:10], [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:31:47]
@@ -19,13 +20,6 @@ Key_Press_Proc :: #type ();
 // Called with `true` when a bound key goes down and `false` when it is released.
 // Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:14:44], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:50:02]
 Key_Hold_Proc :: #type (down: bool);
-
-// Why [bind_chord] refused a binding.
-Add_Mapping_Error_Type :: enum {
-    NO_ERROR;
-    NONSENSICAL_MODIFIERS;
-    UNKNOWN_COMMAND;
-}
 
 // One key with its modifiers, bound either to a registered procedure or to a command string.
 // Sources: [@jblow-stream-2022-03-18-undo-situation, 3:24:58], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:27:12], [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:31:37]

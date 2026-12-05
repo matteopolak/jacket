@@ -17,46 +17,30 @@
 // Sources: [@dbechrd/jai-simpler, module.jai:161]
 load_from_file :: (set: *Keymap_Set, short_name: string, filename: string, optional := false) -> bool {
     handler: Text_File_Handler;
+
     TH.start_file(*handler, short_name, filename, optional);
     defer TH.deinit(*handler);
-    return load_from_handler(set, null, *handler);
-}
-
-// Reads bindings from a file into one keymap, ignoring `[section]` lines.
-// Sources: [@dbechrd/jai-simpler, module.jai:161]
-load_from_file :: (keymap: *Keymap, short_name: string, full_path: string, optional := false) -> bool {
-    handler: Text_File_Handler;
-    TH.start_file(*handler, short_name, full_path, optional);
-    defer TH.deinit(*handler);
-    return load_from_handler(null, keymap, *handler);
-}
-
-// Parses bindings from an open `Text_File_Handler`. The `load_from_` procedures call it.
-load_from_handler :: (set: *Keymap_Set, keymap: *Keymap, handler: *Text_File_Handler) -> bool {
     if handler.failed return false;
 
-    current := keymap;
-    if set && !current current = set.default_keymap;
+    current := set.default_keymap;
 
     success := true;
 
     while true {
-        line, found := TH.consume_next_line(handler);
+        line, found := TH.consume_next_line(*handler);
         if !found break;
 
         if line.count >= 2 && line[0] == #char "[" && line[line.count - 1] == #char "]" {
             current = null;
 
-            if set {
-                section: string = .{ line.count - 2, line.data + 1 };
-                for map: set.keymaps if map.section_name == section {
-                    current = map;
-                    break;
-                }
+            section: string = .{ line.count - 2, line.data + 1 };
+            for map: set.keymaps if map.section_name == section {
+                current = map;
+                break;
             }
 
             if !current {
-                TH.error(handler.*, "unknown or unexpected keymap section");
+                TH.error(handler, "unknown or unexpected keymap section");
                 success = false;
             }
 
@@ -64,7 +48,7 @@ load_from_handler :: (set: *Keymap_Set, keymap: *Keymap, handler: *Text_File_Han
         }
 
         if !current {
-            TH.error(handler.*, "binding has no selected keymap");
+            TH.error(handler, "binding has no selected keymap");
             success = false;
             continue;
         }
@@ -90,7 +74,7 @@ load_from_handler :: (set: *Keymap_Set, keymap: *Keymap, handler: *Text_File_Han
 
         known, key := Names.key_for_name(chord);
         if !valid || !known || action.count == 0 {
-            TH.error(handler.*, "invalid key binding");
+            TH.error(handler, "invalid key binding");
             success = false;
             continue;
         }
@@ -100,12 +84,20 @@ load_from_handler :: (set: *Keymap_Set, keymap: *Keymap, handler: *Text_File_Han
 
         added, reason := bind_chord(current, key, flags, respect, action, is_proc);
         if !added {
-            TH.error(handler.*, "invalid binding action or modifiers (%)", reason);
+            TH.error(handler, "invalid binding action or modifiers (%)", reason);
             success = false;
         }
     }
 
     return success && !handler.failed;
+}
+
+// Reads bindings from a file into one keymap. A `[section]` line is an invalid line, since there is no set to pick a keymap from.
+// Sources: [@dbechrd/jai-simpler, module.jai:161]
+load_from_file :: (keymap: *Keymap, short_name: string, full_path: string, optional := false) -> bool {
+    set: Keymap_Set;
+    set.default_keymap = keymap;
+    return load_from_file(*set, short_name, full_path, optional);
 }
 
 // Writes the bindings of every keymap in the set in the format `load_from_file` reads.
@@ -126,7 +118,7 @@ print_to_builder :: (builder: *String_Builder, set: *Keymap_Set) {
         append(builder, "[");
         append(builder, map.section_name);
         append(builder, "]\n");
-        print_keymap_mappings_to_builder(builder, map);
+        Text.write_mappings(builder, map);
     }
 }
 
@@ -134,30 +126,5 @@ print_to_builder :: (builder: *String_Builder, set: *Keymap_Set) {
 // Sources: [@jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long, 0:34:34], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 1:52:16], [@jblow-stream-2021-07-21-discussion-about-notes, 0:35:44]
 print_to_builder :: (builder: *String_Builder, keymap: *Keymap) {
     append(builder, "[1]\n");
-    print_keymap_mappings_to_builder(builder, keymap);
-}
-
-// Writes only the binding lines of a keymap, without its `[section]` header.
-print_keymap_mappings_to_builder :: (builder: *String_Builder, keymap: *Keymap) {
-    for mapping: keymap.mappings {
-        assert(!mapping.modifier_flags.cmd_meta_pressed, "keymap persistence grammar has no Meta modifier prefix");
-        if mapping.modifier_flags.shift_pressed append(builder, "S-");
-        if mapping.modifier_flags.ctrl_pressed append(builder, "C-");
-        if mapping.modifier_flags.alt_pressed append(builder, "A-");
-        if !mapping.respect_ignore_modifier_keys append(builder, "N-");
-
-        name, owned := Names.name_for_key(cast(Key_Code) mapping.utf32);
-
-        append(builder, name);
-        if owned free(name);
-
-        append(builder, " ");
-
-        if mapping.proc_index < 0 {
-            append(builder, ":");
-            append(builder, mapping.command_string);
-        } else append(builder, keymap.procs[mapping.proc_index].name);
-
-        append(builder, "\n");
-    }
+    Text.write_mappings(builder, keymap);
 }
