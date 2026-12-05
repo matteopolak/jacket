@@ -127,9 +127,8 @@ array_add :: (array: *[..] $T, to_append: ..T) {
 
 // Searches for `item`; returns whether it was found and the index of its first occurrence, or `-1`.
 //
-// Elements are compared with `==`, or with `compare(element, item)` when a comparator is given. Searching is
-// linear and the empty array finds nothing. Long arrays of integers, enums and pointers are searched with
-// vector instructions, which does not change the result. A given `compare` always takes the plain loop.
+// Elements are compared with `==`. Searching is linear and the empty array finds nothing. Long arrays of
+// integers, enums and pointers are searched with vector instructions, which does not change the result.
 //
 // ```jai
 // values := int.[5, 8, 5, 13];
@@ -138,19 +137,11 @@ array_add :: (array: *[..] $T, to_append: ..T) {
 //
 // found, index = array_find(values, 6);
 // assert(!found && index == -1);
-//
-// same_half :: (a: int, b: int) -> bool {
-//     return a / 2 == b / 2;
-// }
-// found, index = array_find(values, 9, same_half); // 8 and 9 share a half
-// assert(found && index == 1);
 // ```
-//
-// - compare: decides whether two elements are equal. `==` when not given.
 // Sources: [@mimhufford/adventofcode, 2015/09.jai:41], [@gabrielmfern/forbear, build.jai:340], [@konnortimmons1297/code_searcher, code_search.jai:656]
-array_find :: (array: [] $T, item: T, $compare: (T, T) -> bool = null) -> bool, s64 {
+array_find :: (array: [] $T, item: T) -> bool, s64 {
     // A long array of integers, enums or pointers is searched a vector at a time.
-    #if !compare && ArrayScan.is_scannable(T) {
+    #if ArrayScan.is_scannable(T) {
         if array.count >= ARRAY_SCAN_MIN {
             index := ArrayScan.find(array.data, array.count, item);
             return index >= 0, index;
@@ -158,11 +149,7 @@ array_find :: (array: [] $T, item: T, $compare: (T, T) -> bool = null) -> bool, 
     }
 
     for value, i: array {
-        #if compare {
-            if compare(value, item) return true, i;
-        } else {
-            if value == item return true, i;
-        }
+        if value == item return true, i;
     }
 
     return false, -1;
@@ -171,7 +158,7 @@ array_find :: (array: [] $T, item: T, $compare: (T, T) -> bool = null) -> bool, 
 // Appends `item` unless the array already holds an equal element.
 //
 // Returns whether it was appended and its index: the new last index, or the index of the equal element that
-// was already there. Equality is `==`, or `compare` when given, as for `array_find`. Costs a linear
+// was already there. Equality is `==`, as for `array_find`. Costs a linear
 // search, so it suits small sets; keep a `Table` for large ones.
 //
 // ```jai
@@ -186,8 +173,8 @@ array_find :: (array: [] $T, item: T, $compare: (T, T) -> bool = null) -> bool, 
 // array_free(values);
 // ```
 // Sources: [@mimhufford/adventofcode, 2015/07.jai:89], [@irvingwash/mechjet, build.jai:65], [@weirdbirds/jay_ecs, system.jai:375]
-array_add_if_unique :: (array: *[..] $T, item: T, $compare: (T, T) -> bool = null) -> bool, s64 {
-    found, index := array_find(array.*, item, compare);
+array_add_if_unique :: (array: *[..] $T, item: T) -> bool, s64 {
+    found, index := array_find(array.*, item);
     if found return false, index;
     array_add(array, item);
     return true, array.count - 1;
@@ -324,7 +311,7 @@ array_ordered_remove_by_value :: inline (array_pointer: *[] $T, item: T) -> bool
 
 // Removes every element equal to `item`, each by moving the last element into its place; returns how many were removed.
 //
-// With `$stop_after_first` set it removes at most one. Equality is `==`, or `compare` when given. The order of
+// With `$stop_after_first` set it removes at most one. Equality is `==`. The order of
 // the survivors is not kept. Each removal searches from the start again, so removing many matches from a long
 // array is quadratic.
 //
@@ -340,13 +327,12 @@ array_ordered_remove_by_value :: inline (array_pointer: *[] $T, item: T) -> bool
 // ```
 //
 // - stop_after_first: removes only the first match.
-// - compare: decides whether two elements are equal. `==` when not given.
 // Sources: [@mimhufford/adventofcode, 2018/07.jai:17], [@breush/lava-jai, modules/Sill/entity.jai:64], [@chowdhury-dsp/wdf_compiler, compiler/modules/netlist_converter.jai:378]
-array_unordered_remove_by_value :: inline (array: *[] $T, item: T, $stop_after_first := false, $compare: (T, T) -> bool = null) -> s64 {
+array_unordered_remove_by_value :: inline (array: *[] $T, item: T, $stop_after_first := false) -> s64 {
     removed: s64;
 
     while true {
-        found, index := array_find(array.*, item, compare);
+        found, index := array_find(array.*, item);
         if !found break;
 
         array_unordered_remove_by_index(array, index);

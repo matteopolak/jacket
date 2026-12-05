@@ -16,10 +16,10 @@ Dependent :: struct(first: int = 3, second: int = first + 1) {
     value: int;
 }
 
-describe :: (info: *Type_Info, all := false) -> string {
+describe :: (info: *Type_Info) -> string {
     builder: String_Builder;
     defer free_buffers(*builder);
-    print_type_to_builder(*builder, info, all);
+    print_type_to_builder(*builder, info);
     return builder_to_string(*builder);
 }
 
@@ -28,10 +28,6 @@ main :: () {
 
     defer free(first);
     assert(first == "Box()");
-    all := describe(type_info(Box(int, 3)), true);
-
-    defer free(all);
-    assert(all == "Box(T=s64, amount=3)");
     required := describe(type_info(Required(int, 3)));
 
     defer free(required);

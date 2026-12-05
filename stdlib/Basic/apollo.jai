@@ -158,26 +158,26 @@ to_milliseconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, succ
     return ConvertFromApollo(t, 1000000000000, DO_ROUNDING);
 }
 
-// `t` in whole microseconds; see `to_seconds` for the rounding and the success flag.
+// `t` in whole microseconds, truncated toward zero; see `to_seconds` for the success flag.
 //
 // ```jai
 // us, ok := to_microseconds(milliseconds_to_apollo(1));
 // assert(ok && us == 1000);
 // ```
 // Sources: [@mimhufford/adventofcode, 2015/2015.jai:14], [@jai-toolbox/time, module.jai:34], [@clorl/chai-8, main.jai:407]
-to_microseconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, success: bool) {
-    return ConvertFromApollo(t, 1000000000, DO_ROUNDING);
+to_microseconds :: (t: Apollo_Time) -> (result: s64, success: bool) {
+    return ConvertFromApollo(t, 1000000000, false);
 }
 
-// `t` in whole nanoseconds; see `to_seconds` for the rounding and the success flag.
+// `t` in whole nanoseconds, truncated toward zero; see `to_seconds` for the success flag.
 //
 // ```jai
 // ns, ok := to_nanoseconds(microseconds_to_apollo(1));
 // assert(ok && ns == 1000);
 // ```
 // Sources: [@gufnz/jaimodules-jai_parser, examples/lex_all_files.jai:206], [@isomorphic-tech/fuzzy-match-jai, Fuzzy_Match/fuzzy_match.jai:90], [@engharat/abyss_descent, main.jai:32]
-to_nanoseconds :: (t: Apollo_Time, $DO_ROUNDING := false) -> (result: s64, success: bool) {
-    return ConvertFromApollo(t, 1000000, DO_ROUNDING);
+to_nanoseconds :: (t: Apollo_Time) -> (result: s64, success: bool) {
+    return ConvertFromApollo(t, 1000000, false);
 }
 
 // Returns -1, 0 or 1 when `a` is before, equal to or after `b`.

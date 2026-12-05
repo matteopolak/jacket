@@ -15,11 +15,6 @@ Color :: enum u16 {
     BLUE :: 300;
 }
 
-// True for the item that is 14 less than the negation of the one asked for: -7 asks for 7.
-negated_plus_fourteen :: (value: s32, item: s32) -> bool {
-    return value == -item;
-}
-
 naive :: (array: [] $T, item: T) -> bool, s64 {
     for array if it == item return true, it_index;
     return false, -1;
@@ -71,13 +66,6 @@ main :: () {
     found, index := array_find(pointers, null);
 
     check(!found, "null pointer is absent");
-
-    // A custom comparison is used, whatever the length.
-    values: [..] s32;
-    for 0..999 array_add(*values, cast(s32) it);
-
-    found, index = array_find(values, -7, negated_plus_fourteen);
-    check(found && index == 7, tprint("custom comparison found % at %", found, index));
 
     // Floats compare as numbers, not bits: -0 equals 0, so they take the item-by-item path.
     floats: [..] float32;

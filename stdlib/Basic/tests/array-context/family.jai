@@ -10,10 +10,6 @@ operator == :: (a: Parcel, b: Parcel) -> bool {
 
 #poke_name B operator==;
 
-exact :: (a: Parcel, b: Parcel) -> bool {
-    return a.value == b.value;
-}
-
 Kind :: enum {
     FIRST;
     SECOND;
@@ -107,10 +103,6 @@ main :: () {
         B.assert(added && index == 4 && values.count == 5);
         found, at := B.array_find(values, Parcel.{ 13 });
 
-        B.assert(found && at == 2);
-        found, at = B.array_find(values, Parcel.{ 3 }, compare = exact);
-        B.assert(!found && at == -1);
-        found, at = B.array_find(values, Parcel.{ 23 }, compare = exact);
         B.assert(found && at == 2);
 
         view: [] Parcel = .{ values.count, values.data };

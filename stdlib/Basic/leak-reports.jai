@@ -183,8 +183,8 @@ log_leak_report :: (report: Leak_Report, options: Leak_Report_Options = .{}) {
 // }
 // ```
 // Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 0:22:06], [@jblow-stream-2022-01-01-making-value-people, 0:30:38], [@tsoding/markut, jai/modules/jaison/tests.jai:141]
-report_memory_leaks :: (options: Leak_Report_Options = .{}) {
-    report := make_leak_report(options);
+report_memory_leaks :: () {
+    report := make_leak_report();
     defer deinit(*report);
-    log_leak_report(report, options);
+    log_leak_report(report);
 }

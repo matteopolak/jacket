@@ -95,7 +95,7 @@ render_struct :: (builder: *String_Builder, info: *Type_Info_Struct, base: *void
     long_form := format.use_long_form_if_more_than_this_many_members < 0 || count > format.use_long_form_if_more_than_this_many_members;
     lines := long_form && format.use_newlines_if_long_form && count > 0;
 
-    if format.draw_type_name render_type(builder, info, false, style);
+    if format.draw_type_name render_type(builder, info, style);
 
     append(builder, format.begin_string);
     old_depth := style.indentation_depth;

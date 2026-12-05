@@ -365,8 +365,7 @@ reset :: (using builder: *String_Builder) {
 }
 
 // The text in `builder` as a new string, allocated with the context allocator (not the builder's). You free it. The builder
-// is emptied afterwards unless `do_reset` is `false`. `extra_bytes_to_prepend` leaves that many unwritten bytes in front of
-// the text. A failed builder gives an empty string.
+// is emptied afterwards unless `do_reset` is `false`. A failed builder gives an empty string.
 //
 // ```jai
 // builder: String_Builder;
@@ -377,12 +376,11 @@ reset :: (using builder: *String_Builder) {
 // assert(text == "total: 42");
 // ```
 // Sources: [@jblow-stream-2025-03-17-documentholio, 1:35:50], [@jblow-stream-2022-06-02-magical-soda-incantation-cam-pwning-boxes, 2:05:39], [@corruptmemory/jai-wayland, src/xml.jai:265]
-builder_to_string :: (builder: *String_Builder, extra_bytes_to_prepend := 0, do_reset := true) -> string {
-    assert(extra_bytes_to_prepend >= 0);
+builder_to_string :: (builder: *String_Builder, do_reset := true) -> string {
     if builder.failed return "";
 
-    result := alloc_string(builder_string_length(builder) + extra_bytes_to_prepend);
-    cursor := extra_bytes_to_prepend;
+    result := alloc_string(builder_string_length(builder));
+    cursor := 0;
 
     if builder.initialized {
         buffer := get_base_buffer(builder);
@@ -399,7 +397,7 @@ builder_to_string :: (builder: *String_Builder, extra_bytes_to_prepend := 0, do_
 }
 
 // Writes the text in `builder` to standard output, or standard error with `to_standard_error`, and returns the byte count.
-// The builder is emptied afterwards unless `do_reset` is `false`.
+// The builder is emptied afterwards.
 //
 // ```jai
 // builder: String_Builder;
@@ -408,7 +406,7 @@ builder_to_string :: (builder: *String_Builder, extra_bytes_to_prepend := 0, do_
 // assert(written == 15);
 // ```
 // Sources: [@creikey/fastcord, src/discord/testing.jai:73], [@weirdbirds/jay_logger, package.jai:30], [@fda0/mati-engine, uci.jai:95]
-write_builder :: (using builder: *String_Builder, do_reset := true, to_standard_error := false) -> s64 {
+write_builder :: (using builder: *String_Builder, to_standard_error := false) -> s64 {
     if failed return 0;
 
     total := builder_string_length(builder);
@@ -421,7 +419,7 @@ write_builder :: (using builder: *String_Builder, do_reset := true, to_standard_
         }
     }
 
-    if do_reset reset(builder);
+    reset(builder);
 
     return total;
 }

@@ -34,8 +34,8 @@ get_s64_from_void_pointer :: (pointer: *void, size_in_bytes: int) -> s64 {
 // assert(text == "12");
 // ```
 // Sources: [@tsoding/markut, jai/modules/jaison/generic.jai:163], [@sjorsdonkers/toml-jai, src/serialize.jai:210], [@rluba/jaison, generic.jai:163]
-print_item_to_builder :: (builder: *String_Builder, item: Any, inside_struct_or_array := true, may_be_uninitialized := false) {
-    render_item(builder, item, inside_struct_or_array, may_be_uninitialized, formatter_style());
+print_item_to_builder :: (builder: *String_Builder, item: Any, inside_struct_or_array := true) {
+    render_item(builder, item, inside_struct_or_array, false, formatter_style());
 }
 
 #scope_module
@@ -196,7 +196,7 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
     if info.type == .TYPE {
         named := (cast(**Type_Info) item.value_pointer).*;
         if !named append(builder, "void");
-        else render_type(builder, named, false, style);
+        else render_type(builder, named, style);
         return;
     }
 
