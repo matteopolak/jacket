@@ -42,8 +42,8 @@ main :: () {
 
     check(F.FT_New_Face(lib, font_path, 0, *face) == 0);
     defer check(F.FT_Done_Face(face) == 0);
-    check(F.FT_IS_SCALABLE(face));
-    check(F.FT_HAS_HORIZONTAL(face));
+    check((face.face_flags & F.FT_FACE_FLAG_SCALABLE) != 0);
+    check((face.face_flags & F.FT_FACE_FLAG_HORIZONTAL) != 0);
     check(F.FT_Set_Pixel_Sizes(face, 0, 24) == 0);
     check(F.FT_Load_Char(face, 65, F.FT_LOAD_RENDER) == 0);
     check(face.glyph != null && face.glyph.bitmap.width > 0 && face.glyph.bitmap.rows > 0);
