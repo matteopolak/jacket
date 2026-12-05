@@ -3,11 +3,15 @@
 #import "Basic";
 M :: #import "macOS";
 
+make_cfstring :: (text: string) -> M.CFStringRef {
+    return M.CFStringCreateWithBytes(null, text.data, text.count, M.kCFStringEncodingUTF8, 0);
+}
+
 main :: () {
     text: [6] u8 = .[#char "a", 0, #char "b", #char " ", 0xC3, 0xA9];
     input := string.{ 6, *text[0] };
 
-    cf := M.cfstring_from_string(input);
+    cf := make_cfstring(input);
 
     assert(cf != null);
     print("length: %\n", M.CFStringGetLength(cf));
@@ -20,7 +24,7 @@ main :: () {
     free(out.data);
     M.CFRelease(cf);
 
-    empty := M.cfstring_from_string("");
+    empty := make_cfstring("");
 
     print("empty length: %\n", M.CFStringGetLength(empty));
     empty_text := M.to_string(empty);

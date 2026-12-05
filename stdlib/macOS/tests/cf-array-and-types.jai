@@ -3,11 +3,15 @@
 #import "Basic";
 M :: #import "macOS";
 
+make_cfstring :: (text: string) -> M.CFStringRef {
+    return M.CFStringCreateWithBytes(null, text.data, text.count, M.kCFStringEncodingUTF8, 0);
+}
+
 main :: () {
     values: [3] *void;
-    values[0] = M.cfstring_from_string("one");
-    values[1] = M.cfstring_from_string("two");
-    values[2] = M.cfstring_from_string("three");
+    values[0] = make_cfstring("one");
+    values[1] = make_cfstring("two");
+    values[2] = make_cfstring("three");
 
     array := M.CFArrayCreate(null, *values[0], 3, *M.kCFTypeArrayCallBacks);
 

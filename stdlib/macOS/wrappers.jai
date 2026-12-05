@@ -1,12 +1,3 @@
-// CF Create-rule results belong to the caller. Converted Jai bytes use the
-// current context allocator and preserve embedded NULs.
-// Returns a new `CFStringRef` holding the UTF-8 bytes of `str`.
-//
-// The caller owns the result and releases it with `CFRelease`.
-cfstring_from_string :: (str: string) -> CFStringRef {
-    return CFStringCreateWithBytes(null, str.data, str.count, kCFStringEncodingUTF8, 0);
-}
-
 // Returns the UTF-8 bytes of `cfstring` as a string.
 //
 // The bytes are allocated with `context.allocator`, and the caller frees them. An empty `cfstring` gives
