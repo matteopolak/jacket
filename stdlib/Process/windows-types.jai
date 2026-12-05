@@ -1,33 +1,3 @@
-#scope_module
-// The system part of a `Process.Pipe`: the pipe handle (`INVALID_HANDLE_VALUE` when there is none) and the overlapped record its
-// reads and writes use. Read it, but let the procedures of this module do the closing.
-//
-// ```jai,only(windows)
-// process: Process;
-// ok, result := get_process_result(*process, 0);
-// assert(ok && result.type == .UNSTARTED);
-// ```
-Pipe_Platform :: struct {
-    handle: Windows_Api.HANDLE = Windows_Api.INVALID_HANDLE_VALUE;
-    overlapped: *Windows_Api.OVERLAPPED;
-}
-#scope_export
-
-#scope_module
-// The system part of a `Process`: the job object that holds the child (so it can be killed with its descendants), and the
-// `PROCESS_INFORMATION` with its handles and ids.
-//
-// ```jai,only(windows)
-// process: Process;
-// ok, result := get_process_result(*process, 0);
-// assert(ok && result.type == .UNSTARTED);
-// ```
-Process_Platform :: struct {
-    job_handle: Windows_Api.HANDLE = Windows_Api.INVALID_HANDLE_VALUE;
-    info: Windows_Api.PROCESS_INFORMATION;
-}
-#scope_export
-
 // A child process and its pipes. Make an empty one (`process: Process;`), start it with `create_process`, and release it with `deinit`.
 //
 // - `input` is a pipe to the child's standard input, written with `write_to_process`. It is always there.
@@ -47,9 +17,15 @@ Process :: struct {
     input: Pipe;
     output: Pipe;
     error: Pipe;
-    using platform_specific: Process_Platform;
+    // The job object that holds the child, so it can be killed with its descendants.
+    job_handle: Windows_Api.HANDLE = Windows_Api.INVALID_HANDLE_VALUE;
+    // The `PROCESS_INFORMATION` with the child's handles and ids.
+    info: Windows_Api.PROCESS_INFORMATION;
     Pipe :: struct {
-        using platform_specific: Pipe_Platform;
+        // The pipe handle, `INVALID_HANDLE_VALUE` when there is none, and the overlapped record its reads and writes use. Read
+        // them, but let the procedures of this module do the closing.
+        handle: Windows_Api.HANDLE = Windows_Api.INVALID_HANDLE_VALUE;
+        overlapped: *Windows_Api.OVERLAPPED;
         eof: bool;
     }
 }
