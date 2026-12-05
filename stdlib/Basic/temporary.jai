@@ -36,14 +36,6 @@ Overflow_Page :: struct {
 // `TEMP_ALLOCATOR_OVERWRITE_MEMORY` parameter is on, so a stale pointer reads garbage.
 // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:31:26], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:47:15], [@jblow-stream-2023-09-12-super-morning-o-bros, 0:04:48]
 SET_STORAGE_MARK_STAMP :: 0xda;
-#scope_module
-// The byte [reset_temporary_storage] fills the first page with when `TEMP_ALLOCATOR_OVERWRITE_MEMORY` is on.
-RESET_STORAGE_STAMP :: 0xdb;
-#scope_export
-#scope_module
-// The byte an overflow page is filled with before it is freed, when `TEMP_ALLOCATOR_OVERWRITE_MEMORY` is on.
-FREE_PAGE_STAMP :: 0xdc;
-#scope_export
 // The temporary allocator: a scratch heap that is never freed piece by piece. Everything in it goes away together when
 // `reset_temporary_storage` runs, which a program typically does once per frame or request. Use it for short-lived results
 // so there is nothing to track or free. Set `context.allocator = temp` or use `push_allocator(temp)` to send allocations
@@ -246,7 +238,7 @@ free_pages_down_to :: (ts: *Temporary_Storage_Paged_Alloc, page: *Overflow_Page)
         ts.overflow_pages = top.next;
         allocator := top.allocator;
 
-        #if TEMP_ALLOCATOR_OVERWRITE_MEMORY memset(cast(*u8) top + align_forward(size_of(Overflow_Page), 32), FREE_PAGE_STAMP, top.size);
+        #if TEMP_ALLOCATOR_OVERWRITE_MEMORY memset(cast(*u8) top + align_forward(size_of(Overflow_Page), 32), Fill.OVERFLOW_FREE_FILL_BYTE, top.size);
         allocator_call(allocator, .FREE, 0, get_size_including_overflow_page_header(top.size), top);
     }
 
@@ -330,7 +322,7 @@ reset_temporary_storage :: (_ts: *Temporary_Storage) {
         end := ifx ts.overflow_pages == null then ts.current_page_bytes_occupied else -1;
         free_pages_down_to(ts, null);
         if end < 0 end = ts.size;
-        memset(ts.data, RESET_STORAGE_STAMP, end);
+        memset(ts.data, Fill.RESET_FILL_BYTE, end);
     } else {
         free_pages_down_to(ts, null);
     }
@@ -354,4 +346,6 @@ reset_temporary_storage :: () {
 } @ResetsTemporaryStorage
 
 #scope_file
+Fill :: #import "internal/temporary-fill";
+
 TEMPORARY_ALIGNMENT :: 8;

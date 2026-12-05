@@ -1,3 +1,4 @@
+Fill :: #import "internal/temporary-fill";
 B :: #import "Basic"()(MEMORY_DEBUGGER = true, ENABLE_ASSERT = false, TEMP_ALLOCATOR_OVERWRITE_MEMORY = true, VISUALIZE_MEMORY_DEBUGGER = false);
 
 check :: (condition: bool, loc := #caller_location) {
@@ -35,6 +36,6 @@ check_combined_configuration :: () {
         retained := cast(*u8) B.talloc(16);
         retained[0] = 42;
         B.reset_temporary_storage();
-        check(retained[0] == B.RESET_STORAGE_STAMP);
+        check(retained[0] == Fill.RESET_FILL_BYTE);
     }
 }

@@ -3,6 +3,8 @@ B :: #import "Basic"()(TEMP_ALLOCATOR_OVERWRITE_MEMORY = true);
 
 Stamped :: B;
 
+Fill :: #import "internal/temporary-fill";
+
 main :: () {
     initial: [256] u8;
     storage: Stamped.Temporary_Storage_Paged_Alloc;
@@ -31,7 +33,7 @@ main :: () {
         for i: 0..15 first[i] = 2;
 
         Stamped.reset_temporary_storage();
-        for i: 0..15 B.assert(first[i] == Stamped.RESET_STORAGE_STAMP);
+        for i: 0..15 B.assert(first[i] == Fill.RESET_FILL_BYTE);
 
         B.assert(storage.current_page_bytes_occupied == 0);
     }
@@ -50,7 +52,7 @@ capture_free :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_m
     if mode == .FREE {
         header := B.align_forward(size_of(Stamped.Overflow_Page), 32);
         data := cast(*u8) old_memory + header;
-        for i: 0..old_size - header - 1 B.assert(data[i] == Stamped.FREE_PAGE_STAMP);
+        for i: 0..old_size - header - 1 B.assert(data[i] == Fill.OVERFLOW_FREE_FILL_BYTE);
         tracker.freed += 1;
     }
 
