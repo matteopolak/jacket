@@ -1,54 +1,51 @@
 #import "Basic";
 
-// True when `f0` and `f1` differ by at most `epsilon` (`0.0001` unless given). The test is absolute, not relative, and the bound is inclusive.
+// True when `f0` and `f1` differ by at most `0.0001`. The test is absolute, not relative, and the bound is inclusive.
 //
-// The `Vector2` and `Vector3` overloads compare every component with the same `epsilon`. Any NaN component makes the answer false, and two infinities of the same sign are not close (their difference is NaN).
+// The `Vector2` and `Vector3` overloads compare every component with the same bound. Any NaN component makes the answer false, and two infinities of the same sign are not close (their difference is NaN).
 //
 // ```jai
 // #import "Math";
 // assert(values_are_close(1.0, 1.00005));
 // assert(!values_are_close(1.0, 1.01));
-// assert(values_are_close(1.0, 1.01, 0.1));
 // assert(values_are_close(xyz(1, 2, 3), xyz(1, 2, 3.00001)));
 // assert(!values_are_close(xy(1, 2), xy(1, 3)));
 // ```
 // Sources: [@murky15/codebase, code/archive/bean_game/main.jai:742], [@beattiecameron/gltf_parser, example.jai:178], [@sjbarras/gltf_parser, example.jai:178]
-values_are_close :: (f0: float, f1: float, epsilon := DEFAULT_EPSILON) -> bool {
-    return Math.abs(f0 - f1) <= epsilon;
+values_are_close :: (f0: float, f1: float) -> bool {
+    return Math.abs(f0 - f1) <= DEFAULT_EPSILON;
 }
 
-// True when `f0` and `f1` differ by at most `epsilon` (`0.0001` unless given). The test is absolute, not relative, and the bound is inclusive.
+// True when `f0` and `f1` differ by at most `0.0001`. The test is absolute, not relative, and the bound is inclusive.
 //
-// The `Vector2` and `Vector3` overloads compare every component with the same `epsilon`. Any NaN component makes the answer false, and two infinities of the same sign are not close (their difference is NaN).
+// The `Vector2` and `Vector3` overloads compare every component with the same bound. Any NaN component makes the answer false, and two infinities of the same sign are not close (their difference is NaN).
 //
 // ```jai
 // #import "Math";
 // assert(values_are_close(1.0, 1.00005));
 // assert(!values_are_close(1.0, 1.01));
-// assert(values_are_close(1.0, 1.01, 0.1));
 // assert(values_are_close(xyz(1, 2, 3), xyz(1, 2, 3.00001)));
 // assert(!values_are_close(xy(1, 2), xy(1, 3)));
 // ```
 // Sources: [@murky15/codebase, code/archive/bean_game/main.jai:742], [@beattiecameron/gltf_parser, example.jai:178], [@sjbarras/gltf_parser, example.jai:178]
-values_are_close :: (a: Math.Vector2, b: Math.Vector2, epsilon := DEFAULT_EPSILON) -> bool {
-    return values_are_close(a.x, b.x, epsilon) && values_are_close(a.y, b.y, epsilon);
+values_are_close :: (a: Math.Vector2, b: Math.Vector2) -> bool {
+    return values_are_close(a.x, b.x) && values_are_close(a.y, b.y);
 }
 
-// True when `f0` and `f1` differ by at most `epsilon` (`0.0001` unless given). The test is absolute, not relative, and the bound is inclusive.
+// True when `f0` and `f1` differ by at most `0.0001`. The test is absolute, not relative, and the bound is inclusive.
 //
-// The `Vector2` and `Vector3` overloads compare every component with the same `epsilon`. Any NaN component makes the answer false, and two infinities of the same sign are not close (their difference is NaN).
+// The `Vector2` and `Vector3` overloads compare every component with the same bound. Any NaN component makes the answer false, and two infinities of the same sign are not close (their difference is NaN).
 //
 // ```jai
 // #import "Math";
 // assert(values_are_close(1.0, 1.00005));
 // assert(!values_are_close(1.0, 1.01));
-// assert(values_are_close(1.0, 1.01, 0.1));
 // assert(values_are_close(xyz(1, 2, 3), xyz(1, 2, 3.00001)));
 // assert(!values_are_close(xy(1, 2), xy(1, 3)));
 // ```
 // Sources: [@murky15/codebase, code/archive/bean_game/main.jai:742], [@beattiecameron/gltf_parser, example.jai:178], [@sjbarras/gltf_parser, example.jai:178]
-values_are_close :: (a: Math.Vector3, b: Math.Vector3, epsilon := DEFAULT_EPSILON) -> bool {
-    return values_are_close(a.x, b.x, epsilon) && values_are_close(a.y, b.y, epsilon) && values_are_close(a.z, b.z, epsilon);
+values_are_close :: (a: Math.Vector3, b: Math.Vector3) -> bool {
+    return values_are_close(a.x, b.x) && values_are_close(a.y, b.y) && values_are_close(a.z, b.z);
 }
 
 // The largest finite value of the numeric type `T`: `255` for `u8`, `Math.FLOAT32_MAX` for `float32`. Any non-numeric type fails an assert.

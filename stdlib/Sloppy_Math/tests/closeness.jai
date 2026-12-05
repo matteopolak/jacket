@@ -9,13 +9,9 @@ main :: () {
     inf: float = 1;
     inf /= zero;
 
-    // Close values, absolute difference, inclusive bound.
+    // Close values, absolute difference.
     assert(S.values_are_close(1.0, 1.00005));
     assert(!S.values_are_close(1.0, 1.01));
-    assert(S.values_are_close(1.0, 1.01, 0.1));
-    assert(S.values_are_close(1.0, 1.5, 0.5)); // difference exactly equal to the bound
-    assert(!S.values_are_close(1.0, 1.625, 0.5));
-    assert(S.values_are_close(-3.0, -2.5, 0.5));
     assert(!S.values_are_close(nan, nan));
     assert(!S.values_are_close(nan, 0.0));
     assert(!S.values_are_close(inf, inf)); // the difference of two equal infinities is NaN
@@ -29,8 +25,6 @@ main :: () {
     // Vector3
     assert(S.values_are_close(M.Vector3.{ 1.0, 2.0, 3.0 }, M.Vector3.{ 1.0, 2.0, 3.00005 }));
     assert(!S.values_are_close(M.Vector3.{ 1.0, 2.0, 3.0 }, M.Vector3.{ 1.0, 2.0, 3.5 }));
-    assert(S.values_are_close(M.Vector3.{ 1.0, 2.0, 3.0 }, M.Vector3.{ 1.5, 2.5, 3.5 }, 0.5));
-    assert(!S.values_are_close(M.Vector3.{ 1.0, 2.0, 3.0 }, M.Vector3.{ 1.5, 2.5, 3.5 }, 0.4));
 
     print("ok\n");
 }
