@@ -6,7 +6,7 @@ Doc comments of the standard library and the [language reference](../language/re
 // Sources: [@tsoding/markut, src/main.jai:40], [@jblow-stream-2019-06-12-color-animation-editor, 1:02:03]
 ```
 
-Each `[@key, location]` is a key from this folder and a place inside that source. At most three are listed. Code citations prefer repositories that are not forks, the most recently pushed, and different repositories. The language reference puts the same citations at the end of each rule.
+Each `[@key, location]` is a key from this folder and a place inside that source. At most three are listed, most important first (see [Manifests](#manifests)). The language reference puts the same citations at the end of each rule.
 
 ## Keys
 
@@ -18,17 +18,48 @@ A key says what the source is, so a citation can be read without the catalogue. 
 - When two sources would get the same key, the later one gets a short suffix from its id.
 - `keys.json` maps each code source (`<repository URL>@<commit>`) to its key and `media-keys.json` maps each video and post (`youtube:<video id>`, `hn:<item id>`, ...) to its key. They only grow: a source keeps its key, new sources get theirs, nothing is renamed or removed.
 - [`renamed-keys.json`](renamed-keys.json) maps the numbered keys used earlier (`code-112`, `jblow-streams-41`, `gist-1`) to the current ones.
-- A key cited in a comment must have a `## key` heading in this folder. `tools/ci/check_stdlib_sources.py` checks that and reports the public declarations that have no `Sources:` line; `--require-sources` makes a public name without one an error.
+- A key cited in a comment must have a `## key` heading in this folder. `tools/ci/check_stdlib_sources.py` checks that, checks the lines against the [manifests](#manifests), and reports the public declarations that have no `Sources:` line; `--require-sources` makes a public name without one an error.
+
+## Manifests
+
+The `Sources:` lines are generated, never written by hand. `docs/sources/citations/` holds the stored sources: one manifest per origin, each line a citation of one declaration, sorted:
+
+```json
+{"declaration": "Basic.print", "key": "jblow-2015-05-08-replacing-printf-part-3", "locator": "1:55:48", "tier": "spoken", "date": "2015-05-08"}
+```
+
+- `code.jsonl`: public repositories that use the declaration (`tools/sources/catalogue.py`). The locator is `path:line`, the date the last push of the repository.
+- `claims.jsonl`: verified claim pairs of videos and posts (`tools/sources/pair_manifest.py`). The locator is `h:mm:ss`, or a line of a post.
+- `ocr.jsonl`: names read on screen in streams (`tools/sources/pair_manifest.py`). The locator is `h:mm:ss`.
+- `manual.jsonl`: a citation nobody extracts. None exist today; any other `*.jsonl` file in the folder is read the same way.
+
+`tools/sources/generate_sources.py` writes every `Sources:` line of `stdlib/` from the union of the manifests and nothing else. A comment's line is built from the citations of all declarations that share the comment: the best three, in this order.
+
+1. `spoken`: Jonathan Blow's own talks, streams and posts that state the behaviour.
+2. `screen`: the name on screen in his streams.
+3. `public`: other public videos and posts.
+4. `code`: public repositories that use the declaration.
+
+Inside a tier the newest source comes first, then the key, then the location. A source is listed once before any source is listed twice, so a line shows as many different sources as it can.
+
+The result depends only on the manifests: the same manifests give the same files, in whatever order they are read and however often the generator runs. To take a source away, delete its row (or a whole manifest) and run the generator again: exactly its citations go, and a comment left with none loses its `Sources:` line. A `Sources:` line that no manifest produces is removed. `tools/ci/check_stdlib_sources.py` fails when a file differs from what the manifests generate, when a row is out of order, names a declaration that is not public, a key without a heading here, or a location that does not fit its key.
+
+```sh
+PYTHONPATH=tools python3 tools/sources/generate_sources.py            # write the lines
+PYTHONPATH=tools python3 tools/sources/generate_sources.py --check    # list the files that would change
+```
+
+The manifests are rebuilt from raw inputs that are not in the repository; the inputs only regenerate them.
 
 ## How citations are made
 
    A repository marked `text-only` in `inventory/high-risk-review.tsv` of the sources folder (its static scan found build or generator code that would matter only if run) is never checked: the text audit reads its `.jai` files as text. A repository marked `excluded` there (it copies modules that ship with another compiler, or looks non-public) is kept out of `repos/github` and cited nowhere. Compiler output folders named `.build` are skipped.
-2. `tools/sources/catalogue.py` merges both: compiler-resolved uses first, the text audit for the rest. Repositories that vendor standard-library modules are left out. It writes `keys.json`, `code.md` and `citations.json` (the chosen citations per declaration).
-3. `tools/sources/write_sources.py` copies `citations.json` into the doc comments. Run twice, it changes nothing. It edits only `Sources:` lines and leaves a declaration without a doc comment alone.
+2. `tools/sources/catalogue.py` merges both: compiler-resolved uses first, the text audit for the rest. Repositories that vendor standard-library modules are left out. It writes `keys.json`, `code.md` and `citations/code.jsonl` (up to three uses per declaration: non-forks, the most recently pushed, different repositories).
+3. `tools/sources/generate_sources.py` writes the doc comment lines from the manifests.
 
 ```sh
 PYTHONPATH=tools python3 tools/sources/catalogue.py --references refs --audit audit --sources "$JACKET_SOURCES"
-PYTHONPATH=tools python3 tools/sources/write_sources.py
+PYTHONPATH=tools python3 tools/sources/generate_sources.py
 ```
 
 ## Videos and posts
@@ -51,9 +82,10 @@ PYTHONPATH=tools python3 tools/spec/stats.py --claims "$JACKET_SOURCES/claims" -
 
 ## Citing videos from claim pairs
 
-`tools/sources/apply_pairs.py` adds a `Sources:` line to each public declaration that has none, from claims that were paired with it and checked (`pairing/out/verified.jsonl` in the sources folder: one `{claim, declaration, keep, why}` per line; only `keep: true` is used). Per declaration it lists up to three sources, different sources first and the newest first, each with the time of its claim. Videos and posts it cites that are not in the catalogue yet are added to it. Running it again changes nothing, and `--dry-run` only prints what it would do.
+`tools/sources/pair_manifest.py` writes `claims.jsonl` and `ocr.jsonl` from claims that were paired with a declaration and checked (`pairing/out/verified.jsonl` in the sources folder: one `{claim, declaration, keep, why}` per line; only `keep: true` is used) and from names read on screen (`pairing/out/ocr-pairs.jsonl`, which `ocr_cite_adapt.py` turns into claims). A hit flagged in `pairing/out/ocr-flags.json` never counts, and a hit whose language check reads `cpp?` counts only when its pane scores more Jai than C++. A claim whose source is `ocr` goes to `ocr.jsonl`; the rest go to `claims.jsonl`, as `spoken` when the claim comes from his own talks, streams (the stream archive included) or posts and as `public` otherwise. Videos and posts it cites that are not in the catalogue yet are added to it. Running it again changes nothing, and `--dry-run` only prints what it would do.
 
 ```sh
-PYTHONPATH=tools python3 tools/sources/apply_pairs.py --sources "$JACKET_SOURCES" --dry-run
-PYTHONPATH=tools python3 tools/sources/apply_pairs.py --sources "$JACKET_SOURCES"
+PYTHONPATH=tools python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES" --dry-run
+PYTHONPATH=tools python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES"
+PYTHONPATH=tools python3 tools/sources/generate_sources.py
 ```

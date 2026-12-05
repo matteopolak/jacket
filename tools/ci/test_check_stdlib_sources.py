@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from ci import check_stdlib_sources as check
+from sources import citations as manifests
 
 
 class KeyTests(unittest.TestCase):
@@ -34,6 +35,45 @@ class KeyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "code.md").write_text("# Code\n\n## o/r\n\nurl\n\n## o/s\n")
             self.assertEqual(check.known_keys(Path(d)), {"o/r", "o/s"})
+
+
+class GeneratedTests(unittest.TestCase):
+    ROWS = [{"module": "M", "symbol": "f", "documented": True, "docs_file": "stdlib/M/module.jai", "docs_line": 3}]
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.root = Path(d.name)
+        (self.root / "stdlib/M").mkdir(parents=True)
+        self.source = self.root / "stdlib/M/module.jai"
+        self.dir = self.root / "citations"
+        self.dir.mkdir()
+
+    def manifest(self, *cites):
+        manifests.write(self.dir / "code.jsonl", cites)
+
+    def test_a_file_that_matches_the_manifests_has_no_problems(self):
+        cite = manifests.Cite("M.f", "o/r", "a.jai:1", "code", "")
+        self.manifest(cite)
+        self.source.write_text("// Doc.\n// Sources: [@o/r, a.jai:1]\nf :: () {}\n")
+        self.assertEqual(check.stale_problems(self.ROWS, [cite], self.root), [])
+        self.assertEqual(check.manifest_problems(self.ROWS, self.dir, {"o/r"}), [])
+
+    def test_a_file_that_differs_from_the_manifests_is_reported(self):
+        cite = manifests.Cite("M.f", "o/r", "a.jai:1", "code", "")
+        self.source.write_text("// Doc.\n// Sources: [@o/r, a.jai:2]\nf :: () {}\n")
+        problems = check.stale_problems(self.ROWS, [cite], self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("stdlib/M/module.jai", problems[0])
+
+    def test_a_manifest_row_with_an_unknown_key_or_declaration_is_reported(self):
+        self.manifest(manifests.Cite("M.f", "o/gone", "a.jai:1", "code", ""), manifests.Cite("M.g", "o/r", "a.jai:1", "code", ""))
+        problems = check.manifest_problems(self.ROWS, self.dir, {"o/r"})
+        self.assertEqual(sorted(p.split(":")[0] for p in problems), ["M.f", "M.g"])
+
+    def test_a_manifest_that_is_not_sorted_or_not_json_is_reported(self):
+        (self.dir / "code.jsonl").write_text("not json\n")
+        self.assertEqual(len(check.manifest_problems(self.ROWS, self.dir, set())), 1)
 
 
 class CoverageTests(unittest.TestCase):

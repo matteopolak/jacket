@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from sources import catalogue, merge
+from sources.citations import Cite
 
 
 def cite(repo, commit="c1", path="a.jai", line=3, via="compiler"):
@@ -41,16 +42,17 @@ class RenderTests(unittest.TestCase):
 
 
 class BuildTests(unittest.TestCase):
-    def test_citations_name_the_key_path_line_and_source(self):
+    def test_citations_name_the_declaration_key_place_and_date(self):
         with tempfile.TemporaryDirectory() as d:
             keys_path = Path(d) / "keys.json"
             keys_path.write_text(json.dumps({"https://github.com/o/r@c1": "o/r"}))
             selection = {("Math", "sqrt"): [cite("o/r", line=7), cite("o/t", commit="c2", via="token")]}
-            keys, citations = catalogue.build(selection, keys_path)
+            pushed = {"https://github.com/o/r": (False, "2024-05-06T07:08:09Z"), "https://github.com/o/t": (True, "")}
+            keys, cites = catalogue.build(selection, keys_path, lambda url: pushed[url])
             self.assertEqual(keys["https://github.com/o/t@c2"], "o/t")
-            self.assertEqual(citations["Math:sqrt"], [
-                {"key": "o/r", "path": "a.jai", "line": 7, "via": "compiler"},
-                {"key": "o/t", "path": "a.jai", "line": 3, "via": "token"},
+            self.assertEqual(cites, [
+                Cite("Math.sqrt", "o/r", "a.jai:7", "code", "2024-05-06"),
+                Cite("Math.sqrt", "o/t", "a.jai:3", "code", ""),
             ])
 
 

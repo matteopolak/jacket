@@ -13,9 +13,10 @@ Writes, in `--out` (default `docs/sources`):
   keys.json       source id (`<repository URL>@<commit>`) to key (`owner/repo`, tools/sources/keys.py).
                   Append-only: an id keeps its key for good, nothing is renamed or removed.
   code.md         one `## owner/repo` entry per key, with the repository URL and the commit.
-  citations.json  per declaration (`Module:name`), up to three `{key, path, line, via}`, where `path:line`
-                  is a use inside that repository at that commit and `via` is `compiler` or `token`
-                  (tools/sources/merge.py). `write_sources.py` copies them into the stdlib's doc comments.
+  citations/code.jsonl  the manifest of code citations (tools/sources/citations.py): per declaration
+                  (`Module.symbol`) up to three uses, each `path:line` inside that repository at that commit,
+                  with the repository's last push as its date. `generate_sources.py` writes the doc comment lines
+                  from the manifests.
 
 Running it again with the same inputs changes nothing.
 """
@@ -23,9 +24,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
+from sources import citations as manifests
 from sources import declarations, keys as source_keys, merge
 from toolkit.repo import ROOT
 
@@ -68,16 +71,21 @@ def repository_info(sources: Path, root: Path):
     return lambda url: table.get(merge.normalize_url(url), (False, ""))
 
 
-def build(selection: dict[tuple[str, str], list[merge.Cite]], keys_path: Path) -> tuple[dict[str, str], dict[str, list[dict]]]:
-    """The keys (existing ones kept) and the citations by `Module:name`."""
+def push_date(pushed: str) -> str:
+    """`YYYY-MM-DD` of a push time, or nothing when it is not known."""
+    return pushed[:10] if re.fullmatch(r"\d{4}-\d{2}-\d{2}.*", pushed or "") else ""
+
+
+def build(selection: dict[tuple[str, str], list[merge.Cite]], keys_path: Path, info) -> tuple[dict[str, str], list[manifests.Cite]]:
+    """The keys (existing ones kept) and the code citations of the manifest. `info(url)` is (is a fork, last push)."""
     existing = json.loads(keys_path.read_text()) if keys_path.exists() else {}
     cites = [c for chosen in selection.values() for c in chosen]
     keys = assign_keys(existing, (source_id(c.url, c.commit) for c in cites))
-    citations = {
-        f"{module}:{name}": [{"key": keys[source_id(c.url, c.commit)], "path": c.path, "line": c.line, "via": c.via} for c in chosen]
-        for (module, name), chosen in sorted(selection.items())
-    }
-    return keys, citations
+    rows = [
+        manifests.Cite(f"{module}.{name}", keys[source_id(c.url, c.commit)], f"{c.path}:{c.line}", "code", push_date(info(c.url)[1]))
+        for (module, name), chosen in sorted(selection.items()) for c in chosen
+    ]
+    return keys, rows
 
 
 def write_json(path: Path, data) -> None:
@@ -94,18 +102,19 @@ def main() -> int:
     rows = declarations.public_declarations()
     universe = {(r["module"], r["symbol"]) for r in rows}
     vendored = {merge.normalize_url(v["url"]) for v in json.loads((args.audit / "vendored-repos.json").read_text()).values()}
+    info = repository_info(args.sources, ROOT)
     selection = merge.merge(
         universe,
         load_jsonl(args.references / "references.jsonl"),
         load_jsonl(args.audit / "stdlib-corpus.jsonl"),
-        repository_info(args.sources, ROOT),
+        info,
         vendored,
     )
     args.out.mkdir(parents=True, exist_ok=True)
-    keys, citations = build(selection, args.out / "keys.json")
+    keys, cites = build(selection, args.out / "keys.json", info)
     ordered = dict(sorted(keys.items(), key=lambda kv: kv[1]))
     write_json(args.out / "keys.json", ordered)
-    write_json(args.out / "citations.json", citations)
+    manifests.write(args.out / "citations/code.jsonl", cites)
     (args.out / "code.md").write_text(render_code_md(keys))
     compiler = sum(1 for chosen in selection.values() if any(c.via == "compiler" for c in chosen))
     print(f"{len(universe)} public declarations, {len(selection)} cited ({compiler} with a compiler-resolved use, "
