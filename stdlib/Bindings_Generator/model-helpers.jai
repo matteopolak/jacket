@@ -482,7 +482,7 @@ count_namespace_refs :: (children: [] CXCursor) -> int {
 
 #scope_module
 // Prepares `generator` for the options in `options`; deinitialise it with [deinit_generator].
-init_generator :: (using generator: *Generator, options: Generate_Bindings_Options) {
+init_generator :: (generator: *Generator, options: Generate_Bindings_Options) {
     gm_init_generator(generator, options);
 }
 

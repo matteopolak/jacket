@@ -7,16 +7,16 @@
 // Returns the new [Bitfield] when `decl` starts a group, and null when it joined the open group or has zero
 // width. On Windows a member whose type differs from that of the group's first member starts a new group.
 // Asserts that options are active and `status.parent` is set.
-maybe_add_to_bitfield :: (using status: *Bitfield_Status, decl: *Declaration) -> *Declaration {
+maybe_add_to_bitfield :: (status: *Bitfield_Status, decl: *Declaration) -> *Declaration {
     assert(status != null && decl != null);
     storage := strip_type(decl.type, typedefs = true, enums = true);
     primitive := storage && (storage.number_flags != 0 || (storage.flags & .BOOL) != 0) && !(storage.number_flags & .FLOAT);
     eligible := primitive && (storage.size == 1 || storage.size == 2 || storage.size == 4 || storage.size == 8);
 
     if decl.bitfield_width < 0 || !eligible {
-        if bitfield finish_bitfield(bitfield, 0);
-        bitfield = null;
-        first_decl = null;
+        if status.bitfield finish_bitfield(status.bitfield, 0);
+        status.bitfield = null;
+        status.first_decl = null;
         return decl;
     }
 
@@ -24,36 +24,36 @@ maybe_add_to_bitfield :: (using status: *Bitfield_Status, decl: *Declaration) ->
 
     options := gp_current_options();
 
-    assert(options != null && parent != null, "Bindings_Generator: bitfield grouping requires active options/parent");
+    assert(options != null && status.parent != null, "Bindings_Generator: bitfield grouping requires active options/parent");
 
-    if bitfield && options.os == .WINDOWS && !is_same_type(first_decl.type, decl.type) {
-        finish_bitfield(bitfield, 0);
-        bitfield = null;
-        first_decl = null;
+    if status.bitfield && options.os == .WINDOWS && !is_same_type(status.first_decl.type, decl.type) {
+        finish_bitfield(status.bitfield, 0);
+        status.bitfield = null;
+        status.first_decl = null;
     }
 
-    first := bitfield == null;
+    first := status.bitfield == null;
     if first {
         session := context._bindings_generator_session;
-        if session bitfield = Generator_Session.new_owned(session, Bitfield);
-        else bitfield = New(Bitfield);
+        if session status.bitfield = Generator_Session.new_owned(session, Bitfield);
+        else status.bitfield = New(Bitfield);
 
-        bitfield.kind = .BITFIELD;
-        bitfield.name = decl.name;
-        bitfield.output_name = "__bitfield";
-        bitfield.location = decl.location;
-        bitfield.parent = cast(*Declaration) parent;
-        bitfield.bit_offset_in_parent = decl.bit_offset_in_parent;
-        bitfield.type = decl.type;
-        if options.generate_bitfield_helpers bitfield.flags |= .GENERATE_HELPERS;
+        status.bitfield.kind = .BITFIELD;
+        status.bitfield.name = decl.name;
+        status.bitfield.output_name = "__bitfield";
+        status.bitfield.location = decl.location;
+        status.bitfield.parent = cast(*Declaration) status.parent;
+        status.bitfield.bit_offset_in_parent = decl.bit_offset_in_parent;
+        status.bitfield.type = decl.type;
+        if options.generate_bitfield_helpers status.bitfield.flags |= .GENERATE_HELPERS;
 
-        first_decl = decl;
+        status.first_decl = decl;
     }
 
     session := context._bindings_generator_session;
-    if session Generator_Session.append_owned(session, *bitfield.members, decl);
-    else array_add(*bitfield.members, decl);
-    if first return cast(*Declaration) bitfield;
+    if session Generator_Session.append_owned(session, *status.bitfield.members, decl);
+    else array_add(*status.bitfield.members, decl);
+    if first return cast(*Declaration) status.bitfield;
 
     return null;
 }
@@ -64,23 +64,23 @@ maybe_add_to_bitfield :: (using status: *Bitfield_Status, decl: *Declaration) ->
 // unsigned integer that fits (except on Windows); when they use more, it becomes an array of bytes.
 // `alignment_type` is set to the widest member's type when the chosen type is less aligned than it. Asserts
 // that the group has valid members.
-finish_bitfield :: (using bitfield: *Bitfield, index: int) {
-    assert(bitfield != null && members.count > 0 && bit_offset_in_parent >= 0);
+finish_bitfield :: (bitfield: *Bitfield, index: int) {
+    assert(bitfield != null && bitfield.members.count > 0 && bitfield.bit_offset_in_parent >= 0);
     largest: *CType;
-    last_end := bit_offset_in_parent;
+    last_end := bitfield.bit_offset_in_parent;
 
-    for member: members {
+    for member: bitfield.members {
         assert(member != null && member.bitfield_width > 0 && member.bitfield_width <= 64);
         storage := strip_type(member.type, typedefs = true, enums = true);
 
         assert(storage != null && storage.size > 0 && storage.size <= 8);
         if !largest || storage.size > largest.size largest = storage;
 
-        assert(member.bit_offset_in_parent >= bit_offset_in_parent && member.bit_offset_in_parent <= 0x7fffffffffffffff - member.bitfield_width);
+        assert(member.bit_offset_in_parent >= bitfield.bit_offset_in_parent && member.bit_offset_in_parent <= 0x7fffffffffffffff - member.bitfield_width);
         last_end = max(last_end, member.bit_offset_in_parent + member.bitfield_width);
     }
 
-    span_bits := last_end - bit_offset_in_parent;
+    span_bits := last_end - bitfield.bit_offset_in_parent;
 
     assert(span_bits > 0 && span_bits <= 0x7fffffffffffffff - 7);
     bytes := (span_bits + 7) / 8;
@@ -88,25 +88,25 @@ finish_bitfield :: (using bitfield: *Bitfield, index: int) {
     generator := gp_current_generator();
 
     assert(options != null && generator != null);
-    type = largest;
+    bitfield.type = largest;
 
     if bytes <= largest.size {
         if options.os != .WINDOWS && bytes < largest.size {
-            if bytes <= 1 type = generator.type_def_u8;
-            else if bytes <= 2 type = generator.type_def_u16;
-            else if bytes <= 4 type = generator.type_def_u32;
-            else type = generator.type_def_u64;
+            if bytes <= 1 bitfield.type = generator.type_def_u8;
+            else if bytes <= 2 bitfield.type = generator.type_def_u16;
+            else if bytes <= 4 bitfield.type = generator.type_def_u32;
+            else bitfield.type = generator.type_def_u64;
         }
     } else {
-        type = binding_new_type();
-        type.array_element_type = generator.type_def_u8;
-        type.array_element_count = bytes;
-        type.size = bytes;
-        type.alignment = 1;
+        bitfield.type = binding_new_type();
+        bitfield.type.array_element_type = generator.type_def_u8;
+        bitfield.type.array_element_count = bytes;
+        bitfield.type.size = bytes;
+        bitfield.type.alignment = 1;
     }
 
-    assert(type != null);
-    alignment_type = ifx type.alignment < largest.alignment then largest else null;
+    assert(bitfield.type != null);
+    bitfield.alignment_type = ifx bitfield.type.alignment < largest.alignment then largest else null;
 }
 
 // Returns the only member of the bitfield group `decl`, or `decl` itself.
