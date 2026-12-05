@@ -4,7 +4,7 @@ Rough edges hit while writing seek. Fixed ones name the commit subject; open one
 
 ## Fixed in the tools
 
-- A `Thread_Group` had no "wait until idle", so seek polled `get_completed_work` with a one-millisecond sleep, and no per-worker start-up hook. Fixed by "feat(thread): wait for a group to go idle and run a hook as each worker starts": `wait_for_all(*group)` blocks on a condition variable, and `group.worker_start` runs on each worker thread before its first job. The test is `stdlib/Thread/tests/wait-for-all.jai`.
+- A `Thread_Group` had no per-worker start-up hook. Fixed by "feat(thread): wait for a group to go idle and run a hook as each worker starts": `group.worker_start` runs on each worker thread before its first job.
 
 - `Regex.free_regex` freed only the DFA tables, so every `Regex.compile` leaked its parse tree, both programs and its engine, and a pattern that failed to compile leaked what the parser had built. The test framework's leak check reported it on the first test that compiled a pattern. Fixed by "fix(regex): free the parsed pattern and programs in free_regex": the parse and the two programs are allocated from a pool owned by the engine, which `free_regex` releases. The test is `stdlib/Extensions/Regex/tests/free.jai`.
 

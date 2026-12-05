@@ -370,7 +370,6 @@ run_server :: (options: Server_Options) {
 
     Io.wait(*server.group);
     send_digests(*server);
-    wait_for_all(*server.mail_group);
     shutdown(*server.mail_group);
 
     for server.users {

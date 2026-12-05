@@ -177,8 +177,12 @@ Thread_Continue_Status :: enum {
     // }
     // start(*group);
     //
-    // assert(wait_for_all(*group));
-    // assert(get_completed_work(*group).count == items.count);
+    // finished := 0;
+    // while finished < items.count {
+    //     finished += get_completed_work(*group).count;
+    //     sleep_milliseconds(1);
+    // }
+    //
     // assert(shutdown(*group));
     // assert(items[3].result == 16);
     // ```
@@ -196,7 +200,7 @@ Thread_Continue_Status :: enum {
         worker_info: [] Worker_Info;
         worker_info_data_to_free: *void;
         next_worker_index: s32;
-        // Work added and not yet finished, and what `wait_for_all` sleeps on.
+        // Work added and not yet finished, and what the group wakes when it runs out.
         outstanding: s64 #align 8;
         idle_mutex: Mutex;
         idle_changed: Condition_Variable;

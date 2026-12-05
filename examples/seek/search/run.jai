@@ -115,7 +115,6 @@ scan_all :: (options: Options, jobs: [] Job, template: *Matcher) -> [] Worker {
 
     for *jobs add_work(*group, it);
 
-    wait_for_all(*group);
     shutdown(*group);
 
     return shared.workers;

@@ -2,6 +2,7 @@
 #import "Basic";
 #import "Atomics";
 T :: #import "Thread";
+W :: #import "internal/thread/group-wait";
 
 JOBS :: 10000;
 WORKERS :: 8;
@@ -70,12 +71,12 @@ main :: () {
     for round: 1..ROUNDS {
         for 0..JOBS - 1 T.add_work(*group, *shared.ran[it]);
 
-        assert(T.wait_for_all(*group));
+        assert(W.wait_until_idle(*group));
 
         for shared.ran assert(it == round, "round %: job % ran % times", round, it_index, it);
 
         assert(T.get_completed_work(*group).count == JOBS);
-        assert(T.wait_for_all(*group), "an idle group waits for nothing");
+        assert(W.wait_until_idle(*group), "an idle group waits for nothing");
         reset_temporary_storage();
     }
 
@@ -95,7 +96,7 @@ main :: () {
         T.start(*fresh);
         for 0..999 T.add_work(*fresh, *shared.ran[it]);
 
-        assert(T.wait_for_all(*fresh));
+        assert(W.wait_until_idle(*fresh));
         for 0..999 assert(shared.ran[it] == round);
 
         assert(T.shutdown(*fresh, 5000));
@@ -111,10 +112,10 @@ main :: () {
     T.start(*blocked);
     for 0..3 T.add_work(*blocked, null);
 
-    assert(!T.wait_for_all(*blocked, 30));
+    assert(!W.wait_until_idle(*blocked, 30));
     for 0..3 T.signal(*shared.gate);
 
-    assert(T.wait_for_all(*blocked, 5000));
+    assert(W.wait_until_idle(*blocked, 5000));
     assert(T.shutdown(*blocked, 5000));
     T.destroy(*shared.gate);
 

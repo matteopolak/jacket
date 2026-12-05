@@ -1,6 +1,7 @@
 // test: skip_on(.WASM, reason = "requires native threads")
 #import "Basic";
 T :: #import "Thread";
+W :: #import "internal/thread/group-wait";
 
 work :: (group: *T.Thread_Group, thread: *T.Thread, item: *void) -> T.Thread_Continue_Status {
     value := cast(*s64) item;
@@ -16,7 +17,7 @@ main :: () {
     items: [32] s64;
     for *item: items T.add_work(*group, item);
 
-    assert(T.wait_for_all(*group, 5000));
+    assert(W.wait_until_idle(*group, 5000));
     for items assert(it == 1);
 
     // Completed queues are polled by get_completed_work; no worker waits on their semaphore.
