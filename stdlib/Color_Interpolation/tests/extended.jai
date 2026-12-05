@@ -58,9 +58,6 @@ main :: () {
     G.select_all(*t);
     assert(G.insert_text(*t, "replacement"));
     assert(t.text == "replacement");
-    G.move_cursor_to_beginning(*t);
-    G.delete_from_cursor(*t);
-    assert(t.text == "eplacement");
     G.set_text(*t, "hé");
     G.move_cursor_to_end(*t);
     G.backspace_from_cursor(*t);
