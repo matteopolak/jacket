@@ -311,10 +311,77 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
     let out = out.map_err(|e| linker_not_run(&linker_found, &e))?;
 
     if out.status.success() {
+        if !dynamic_library && (linker == Linker::Msvc || linker == Linker::MinGw) {
+            stage_import_dlls(&seen.concat(), output)?;
+        }
+
         Ok(())
     } else {
         Err(link_failure(&linker_found.program, &out))
     }
+}
+
+/// Puts the DLL of every shared library `args` link by path next to `output`, the Windows
+/// counterpart of the rpath other platforms record: Windows looks for a DLL in the program's
+/// folder first, so the program starts wherever it is run from. A library is shared when its
+/// import library (`name.lib`) has a `name.dll` beside it, or when the DLL itself is linked. A
+/// DLL that is already there with the same size stays.
+///
+/// ```ignore
+/// // `vendor/lib.lib` and `vendor/lib.dll` linked into `out/program.exe` give `out/lib.dll`.
+/// stage_import_dlls(&[LinkArg::File("vendor/lib.lib".into())], Path::new("out/program.exe"))?;
+/// ```
+fn stage_import_dlls(args: &[LinkArg], output: &Path) -> Result<(), String> {
+    let Some(target) = output.parent() else {
+        return Ok(());
+    };
+
+    for arg in args {
+        let LinkArg::File(file) = arg else {
+            continue;
+        };
+
+        let file = Path::new(file);
+        let is = |extension: &str| {
+            file.extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case(extension))
+        };
+        let dll = if is("dll") {
+            file.to_path_buf()
+        } else if is("lib") {
+            file.with_extension("dll")
+        } else {
+            continue;
+        };
+        let Some(name) = dll.file_name() else {
+            continue;
+        };
+        let to = target.join(name);
+        let Ok(length) = std::fs::metadata(&dll).map(|m| m.len()) else {
+            continue;
+        };
+
+        if to == dll || std::fs::metadata(&to).is_ok_and(|m| m.len() == length) {
+            continue;
+        }
+
+        let _ = std::fs::remove_file(&to);
+        let placed =
+            std::fs::hard_link(&dll, &to).or_else(|_| std::fs::copy(&dll, &to).map(|_| ()));
+
+        // Another link into the same folder may have put it there meanwhile.
+        if let Err(error) = placed
+            && !to.exists()
+        {
+            return Err(format!(
+                "could not place {} next to {}: {error}",
+                dll.display(),
+                output.display()
+            ));
+        }
+    }
+
+    Ok(())
 }
 
 /// The natvis file every PDB carries (`editors/debugger/jai.natvis`).
@@ -417,5 +484,38 @@ fn fuzzer_runtime(driver: &Path) -> Result<PathBuf, String> {
         Err(format!(
             "`-sanitize fuzzer` needs {name} from the LLVM that built jaic (`{shown}` did not find it)\nhelp: install compiler-rt (Homebrew `llvm`, or `libclang-rt-23-dev` from apt.llvm.org) so that `clang` finds it"
         ))
+    }
+}
+
+#[cfg(test)]
+mod dll_staging_tests {
+    use super::*;
+
+    #[test]
+    fn a_linked_import_library_brings_its_dll_next_to_the_program() {
+        let root = std::env::temp_dir().join(format!("jaic-dll-staging-{}", std::process::id()));
+        let (vendor, out) = (root.join("vendor"), root.join("out"));
+
+        std::fs::create_dir_all(&vendor).unwrap();
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(vendor.join("shared.lib"), "import").unwrap();
+        std::fs::write(vendor.join("shared.dll"), "dll").unwrap();
+        std::fs::write(vendor.join("static.lib"), "archive").unwrap();
+
+        let args = [
+            LinkArg::File(vendor.join("shared.lib").display().to_string()),
+            LinkArg::File(vendor.join("static.lib").display().to_string()),
+            LinkArg::Lib("m".into()),
+        ];
+
+        stage_import_dlls(&args, &out.join("program.exe")).unwrap();
+        stage_import_dlls(&args, &out.join("program.exe")).unwrap();
+
+        assert_eq!(
+            std::fs::read_to_string(out.join("shared.dll")).unwrap(),
+            "dll"
+        );
+        assert!(!out.join("static.dll").exists());
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

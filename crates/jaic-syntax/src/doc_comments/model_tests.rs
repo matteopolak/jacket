@@ -12,7 +12,7 @@ fn library(tag: &str, files: &[(&str, &str)]) -> PathBuf {
         std::fs::write(path, text).unwrap();
     }
 
-    dir.canonicalize().unwrap()
+    crate::paths::canonicalize(&dir).unwrap()
 }
 
 #[test]

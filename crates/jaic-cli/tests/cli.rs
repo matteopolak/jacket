@@ -90,7 +90,15 @@ fn run_passes_program_arguments() {
         String::from_utf8_lossy(&output.stdout).into_owned()
     };
 
-    assert_eq!(run(&[]), "0\n");
+    // A Windows program always has its own name as the first argument.
+    assert_eq!(
+        run(&[]),
+        if cfg!(windows) {
+            "1\n"
+        } else {
+            "0\n"
+        }
+    );
     assert_eq!(run(&["--", "a", "b c"]), "[a][b c]3\n");
     assert_eq!(run(&["-", "meta", "--", "x"]), "[x]2\n");
     // Windows programs read their arguments again from the command line; they must still see

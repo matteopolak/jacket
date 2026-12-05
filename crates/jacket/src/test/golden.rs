@@ -693,7 +693,7 @@ pub(super) fn normalize_paths(
     for (path, name) in named {
         let name = name.as_str();
         // The compiler prints resolved paths, so `a/../stdlib` must match its canonical form too.
-        let real = path.canonicalize().ok();
+        let real = jaic::canonicalize(path).ok();
 
         for path in [Some(path), real.as_deref()].into_iter().flatten() {
             let plain = path.to_string_lossy().into_owned();

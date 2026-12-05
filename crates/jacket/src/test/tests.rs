@@ -70,10 +70,18 @@ fn paths_among_the_flags_are_resolved_from_the_current_directory() {
     };
     let resolved = resolve_paths(&args, Path::new("/w"));
 
-    assert_eq!(resolved.path, [PathBuf::from("/w/lib")]);
-    assert_eq!(resolved.junit, Some(PathBuf::from("/w/out.xml")));
+    // Windows joins with `\`.
+    let cwd = Path::new("/w");
+    let slashes: Vec<String> = resolved
+        .jaic_args
+        .iter()
+        .map(|a| a.replace('\\', "/"))
+        .collect();
+
+    assert_eq!(resolved.path, [cwd.join("lib")]);
+    assert_eq!(resolved.junit, Some(cwd.join("out.xml")));
     assert_eq!(
-        resolved.jaic_args,
+        slashes,
         [
             "-O2",
             "-import_dir",

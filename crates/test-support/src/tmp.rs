@@ -21,8 +21,8 @@ impl TempDir {
     /// A new directory whose name starts with `name`, under [`std::env::temp_dir`] (or under
     /// `JAIC_TEST_TMPDIR` when that names a directory). The process id and a counter make the
     /// name unique, and a name already taken (left by an earlier run) is skipped, so tests never
-    /// share a directory and a stale one is never reused. The path is canonical, so it compares
-    /// equal to what the compiler prints.
+    /// share a directory and a stale one is never reused. The path is canonical (without the verbatim
+    /// prefix on Windows), so it compares equal to what the compiler prints.
     #[must_use]
     pub fn new(name: &str) -> Self {
         let base = jacket_config::env::TEST_TMPDIR
@@ -56,7 +56,8 @@ impl TempDir {
                 Err(error) => panic!("cannot create {}: {error}", path.display()),
             }
         };
-        let path = path.canonicalize().unwrap_or(path);
+        // Without Windows' verbatim `\\?\` prefix, which git and most programs reject.
+        let path = jaic_syntax::canonicalize(&path).unwrap_or(path);
 
         TempDir {
             path,

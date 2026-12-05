@@ -257,7 +257,14 @@ fn relative_from(base: &std::path::Path, path: &std::path::Path) -> Option<Strin
                 shown.push("..");
             }
 
-            return Some(shown.join(relative).display().to_string());
+            let shown = shown.join(relative).display().to_string();
+
+            // Relative paths read the same on every system; an absolute path keeps its own form.
+            return Some(if cfg!(windows) {
+                shown.replace('\\', "/")
+            } else {
+                shown
+            });
         }
     }
 
@@ -514,7 +521,9 @@ mod tests {
             Path::new("/lib"),
             &["prelude/module.jai", "Base.jai"],
             Some(Path::new("missing.jai")),
-        );
+        )
+        // Windows joins with `\`.
+        .replace('\\', "/");
 
         for path in [
             "/lib/prelude/module.jai",

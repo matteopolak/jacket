@@ -256,7 +256,12 @@ mod tests {
         };
 
         assert_eq!(flag, "-funwind-tables");
-        assert!(source.ends_with("crash-native/runtime.c"), "{source}");
+        assert!(
+            source
+                .replace('\\', "/")
+                .ends_with("crash-native/runtime.c"),
+            "{source}"
+        );
     }
 
     #[test]

@@ -5,6 +5,11 @@ use crate::installed;
 
 #[test]
 fn unit_test_coverage_includes_compile_time_generators() {
+    if cfg!(windows) {
+        test_support::toolchain::skip("native coverage is supported on macOS and Linux hosts only");
+        return;
+    }
+
     if test_support::toolchain::require("llvm-dwarfdump").is_none() {
         return;
     }

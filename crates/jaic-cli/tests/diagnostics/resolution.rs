@@ -336,8 +336,16 @@ fn missing_module_lists_where_it_looked_and_a_close_name() {
         &[
             "m.jai:1:1: error[module-not]: module `Basik` not found",
             "note: looked for `Basik.jai` and `Basik/module.jai` in:",
-            "/modules",
-            "/stdlib",
+            if cfg!(windows) {
+                "\\modules"
+            } else {
+                "/modules"
+            },
+            if cfg!(windows) {
+                "\\stdlib"
+            } else {
+                "/stdlib"
+            },
             "help: a module with a similar name exists: `Basic`",
         ],
     );

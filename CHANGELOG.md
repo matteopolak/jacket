@@ -55,6 +55,12 @@ Errors in popovers and under examples.
 
 Constant addresses, values returned from macros, and pointers to returned procedures' locals.
 
+- On Windows, jacket shows paths without the `\\?\` prefix and accepts backslashes in dependency paths.
+- On Windows, interpreter coverage is written when a program calls `ExitProcess`.
+- On Windows, the memory limit counts the C runtime's allocations.
+- A missing Windows foreign library is reported as unavailable, not as a load error.
+- Windows programs find the DLLs they link beside the executable.
+- Stack traces name files the way `#file` spells them.
 - Macros take the caller's scope with `caller := #scope_caller`; `caller.name` resolves `name` there ([@x-2026-12-04-2128815100828217607]).
 - `#scope_current`, `#scope_ident(x)`, `#scope_parent(s)` and `#scope_make(s)` name scopes, `#scope_bind(s)(names)` adds names to one, and `#insert,scope(s)` checks code in one ([@hgranthorner/jails]).
 - `return,invoker` leaves the macro's caller; `defer,scope(s)` and `push_context,defer_pop(s)` end with scope `s` ([@kevinw/peel-c94c182cff8]).

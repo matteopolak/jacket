@@ -44,7 +44,7 @@ fn captured_file_entry_is_canonical_and_reading_it_does_not_settle_sources() {
 
     assert_eq!(
         compiler.ed.selected_entry(),
-        Some(path.canonicalize().unwrap().as_path())
+        Some(jaic::canonicalize(&path).unwrap().as_path())
     );
     assert_eq!(
         before,

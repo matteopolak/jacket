@@ -97,6 +97,9 @@ fn insertion_scope_runs_native_o0_o2_and_wasi() {
         }
     }
 
+    // The WebAssembly leg needs node; without it the native runs still happen.
+    let node_available = toolchain::require("node").is_some();
+
     for &(name, expected) in POSITIVE {
         for opt in ["-O0", "-O2"] {
             let executable = dir.join(format!("{name}{opt}"));
@@ -111,6 +114,11 @@ fn insertion_scope_runs_native_o0_o2_and_wasi() {
                 "",
             );
             success(Command::new(executable).output().unwrap(), expected);
+
+            if !node_available {
+                continue;
+            }
+
             let module = dir.join(format!("{name}{opt}.wasm"));
 
             success(

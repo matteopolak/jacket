@@ -428,6 +428,13 @@ impl Library {
             })
     }
 
+    /// Whether `error` from [`Library::open_checked`] says the library does not exist, as opposed
+    /// to one that exists and cannot be loaded.
+    #[cfg(all(windows, any(target_arch = "x86_64", target_arch = "aarch64")))]
+    pub(super) fn is_absent(error: &str) -> bool {
+        error == windows::NO_MATCH
+    }
+
     /// Preserve concrete Windows import-provider errors for required-library diagnostics.
     pub(super) fn open_checked(
         name: &str,

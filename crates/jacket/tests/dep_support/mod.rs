@@ -107,8 +107,10 @@ impl Origin {
         );
     }
 
+    /// Where the repository is cloned from, spelled with `/` so a manifest can hold it in a TOML
+    /// string on every host.
     pub(crate) fn url(&self) -> String {
-        self.bare.to_string_lossy().into_owned()
+        self.bare.to_string_lossy().replace('\\', "/")
     }
 
     /// Makes `inner` a submodule of this repository at `modules/<name>`, checked out at `at`
@@ -231,6 +233,7 @@ pub(crate) fn run_in(dir: &Path, root: &Path, args: &[&str], env: &[(&str, &str)
         .args(args)
         .env("HOME", root.join("home"))
         .env("XDG_CACHE_HOME", root.join("cache"))
+        .env("LOCALAPPDATA", root.join("cache"))
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_SYSTEM", "/dev/null")
         .env("GIT_TERMINAL_PROMPT", "0")

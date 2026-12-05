@@ -333,7 +333,8 @@ fn build_file_paths_preserve_caller_location_and_explicit_absolute_controls() {
             .unwrap();
 
         assert_eq!(rejected.status.code(), Some(1));
-        let error = String::from_utf8_lossy(&rejected.stderr);
+        // The path joined in Jai code ends in the host's separator.
+        let error = String::from_utf8_lossy(&rejected.stderr).replace('\\', "/");
 
         assert!(
             error.contains("helpers/nested/child.jai") && error.contains("does not exist"),
@@ -392,7 +393,8 @@ fn exact_independent_portable_projection_and_relative_controls() {
             .unwrap();
 
         assert_eq!(helper.status.code(), Some(1));
-        let error = String::from_utf8_lossy(&helper.stderr);
+        // The path joined in Jai code ends in the host's separator.
+        let error = String::from_utf8_lossy(&helper.stderr).replace('\\', "/");
 
         assert!(
             error.contains("helper/child.jai") && error.contains("does not exist"),

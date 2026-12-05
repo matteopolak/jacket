@@ -5,8 +5,10 @@ use test_support::TempDir;
 
 use super::*;
 
-/// A browser bundle whose compiler spins for a few seconds on `spin` and fails on `fail`.
-fn runtime() -> TempDir {
+/// A browser bundle whose compiler spins for a few seconds on `spin` and fails on `fail`. `None`
+/// (the test is skipped, with a note) when this host has no Node.
+fn runtime() -> Option<TempDir> {
+    test_support::toolchain::optional("node")?;
     let version = Command::new("node")
         .arg("--version")
         .output()
@@ -82,7 +84,7 @@ fn runtime() -> TempDir {
 }",
     )
     .unwrap();
-    dir
+    Some(dir)
 }
 
 fn program(label: &str, text: &str, timeout: Option<u64>) -> Program {
@@ -109,7 +111,9 @@ fn run_in(runtime: &TempDir, programs: &[Program]) -> Vec<Failure> {
 
 #[test]
 fn an_example_in_the_browser_is_stopped_at_its_own_timeout() {
-    let runtime = runtime();
+    let Some(runtime) = runtime() else {
+        return;
+    };
     let programs = [
         program("spins", "spin", Some(1)),
         program("after", "fail", Some(30)),
@@ -133,7 +137,9 @@ impl Drop for LocalDir {
 
 #[test]
 fn a_relative_runtime_folder_is_found_from_the_working_directory() {
-    let bundle = runtime();
+    let Some(bundle) = runtime() else {
+        return;
+    };
     let relative = std::path::PathBuf::from(format!("doc-runtime-test-{}", std::process::id()));
     let _local = LocalDir(relative.clone());
 
@@ -158,7 +164,9 @@ fn a_relative_runtime_folder_is_found_from_the_working_directory() {
 
 #[test]
 fn the_modules_of_a_library_are_supplied_to_the_browser_compiler() {
-    let runtime = runtime();
+    let Some(runtime) = runtime() else {
+        return;
+    };
     let library = TempDir::new("doc-example-library");
 
     std::fs::create_dir_all(library.join("Util")).unwrap();
@@ -203,7 +211,9 @@ fn module_files_are_the_jai_sources_below_a_library_without_hidden_folders() {
 
 #[test]
 fn an_example_without_a_timeout_gets_the_default() {
-    let runtime = runtime();
+    let Some(runtime) = runtime() else {
+        return;
+    };
 
     assert!(run_in(&runtime, &[program("slow", "spin", None)]).is_empty());
 }
@@ -213,7 +223,9 @@ fn an_example_without_a_timeout_gets_the_default() {
 fn a_shard_that_hangs_outside_its_programs_is_stopped() {
     use std::os::unix::fs::PermissionsExt;
 
-    let runtime = runtime();
+    let Some(runtime) = runtime() else {
+        return;
+    };
     let work = TempDir::new("doc-example-work");
     // A `node` that never answers: the bound is the programs' limits and one second.
     let node = work.join("node");
@@ -237,7 +249,9 @@ fn a_shard_that_hangs_outside_its_programs_is_stopped() {
 
 #[test]
 fn a_run_keeps_what_each_program_printed_and_a_failure_meant_to_happen_passes() {
-    let runtime = runtime();
+    let Some(runtime) = runtime() else {
+        return;
+    };
     let engine = Engine::Browser {
         node: "node".into(),
         runtime: &runtime,
@@ -291,7 +305,9 @@ fn a_shard_may_take_its_programs_limits_and_the_startup() {
 
 #[test]
 fn a_run_keeps_what_the_language_server_says_about_each_program() {
-    let runtime = runtime();
+    let Some(runtime) = runtime() else {
+        return;
+    };
     let engine = Engine::Browser {
         node: "node".into(),
         runtime: &runtime,
@@ -336,7 +352,9 @@ fn a_run_keeps_what_the_language_server_says_about_each_program() {
 
 #[test]
 fn a_run_keeps_the_hints_names_and_hovers_of_a_program_the_page_edits() {
-    let runtime = runtime();
+    let Some(runtime) = runtime() else {
+        return;
+    };
     let engine = Engine::Browser {
         node: "node".into(),
         runtime: &runtime,
@@ -362,7 +380,9 @@ fn a_run_keeps_the_hints_names_and_hovers_of_a_program_the_page_edits() {
 
 #[test]
 fn a_library_site_has_no_marks_because_the_server_would_not_see_its_modules() {
-    let runtime = runtime();
+    let Some(runtime) = runtime() else {
+        return;
+    };
     let library = TempDir::new("doc-example-marks-library");
 
     std::fs::create_dir_all(library.join("Util")).unwrap();

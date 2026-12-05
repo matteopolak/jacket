@@ -78,8 +78,12 @@ fn a_pipe_gets_no_status() {
 #[test]
 fn plain_lines_have_no_control_codes() {
     let dir = scratch("plain", HELLO);
-    // Windows builds are LLVM's ([Cranelift backend](docs/native/cranelift-backend.md)).
-    let debug = if cfg!(windows) {
+    // Cranelift writes unoptimized builds except on arm64 Windows and MinGW
+    // ([Cranelift backend](docs/native/cranelift-backend.md)).
+    let debug = if cfg!(all(
+        windows,
+        any(target_arch = "aarch64", target_env = "gnu")
+    )) {
         "   Compiling hello (hello.jai)\nBackend llvm\n    Finished debug [unoptimized] in <t>"
     } else {
         "   Compiling hello (hello.jai)\nBackend cranelift\n    Finished debug [unoptimized] in <t>"

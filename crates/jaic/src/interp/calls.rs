@@ -558,10 +558,12 @@ impl Interp {
             return addr;
         }
 
+        // The spelling `#file` has, so a frame's file compares equal to it.
         let path = program
             .file_paths
             .get(info.file as usize)
-            .map_or("", String::as_str);
+            .map(|path| crate::paths::program_path(path))
+            .unwrap_or_default();
         let Some(layout) = &program.stack_trace else {
             return 0;
         };

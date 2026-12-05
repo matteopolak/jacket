@@ -52,7 +52,7 @@ fn generated_declarations_are_items_marked_generated_with_the_insert_as_origin()
     assert_eq!(find("move")["generated"], true);
     assert!(find("Local").get("generated").is_none());
     let file = point["file"].as_str().unwrap();
-    let origin = dir.path().join("Gen/module.jai");
+    let origin = dir.path().join("Gen").join("module.jai");
 
     assert_eq!(
         file,
@@ -119,7 +119,7 @@ fn an_insert_in_generated_text_is_followed_with_the_outer_insert_as_origin() {
 
     assert_eq!(inner["generated"], true);
     assert_eq!(inner["docs"], "Inner.");
-    let origin = dir.path().join("Gen/module.jai");
+    let origin = dir.path().join("Gen").join("module.jai");
 
     assert!(
         inner["file"]

@@ -45,6 +45,7 @@ fn run(jacket: &Path, temp: &TempDir, extra: &[&str]) -> Output {
         .args(extra)
         .env("JAIC_STDLIB", repo().join("stdlib"))
         .env("XDG_CACHE_HOME", temp.join("cache"))
+        .env("LOCALAPPDATA", temp.join("cache"))
         .current_dir(temp)
         .output()
         .unwrap()

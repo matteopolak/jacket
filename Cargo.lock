@@ -1169,6 +1169,7 @@ dependencies = [
  "jai-language-server",
  "jaic",
  "jaic-llvm",
+ "jaic-syntax",
  "jaic-toolchain",
 ]
 

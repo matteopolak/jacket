@@ -45,6 +45,12 @@ fn depends_on_host(key: &str, error: &str) -> bool {
     error.contains("is not available here") && target.split('-').next() != Some(host)
 }
 
+/// Whether a listed error comes from a host other than this one: a foreign procedure that is
+/// not available there, or a module that only builds on a Windows host (`linux_build`).
+fn listed_for_another_host(error: &str) -> bool {
+    error.contains("is not available here") || error.contains("`WINDOWS_HOST` is false")
+}
+
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -306,6 +312,7 @@ fn every_stdlib_module_checks_for_every_target() {
         match expected.get(key) {
             None if depends_on_host(key, error) => {}
             None => problems.push(format!("new failure: {key}: {error}")),
+            Some(want) if listed_for_another_host(want) => {}
             Some(want) if want != error => {
                 problems.push(format!("{key} now fails with `{error}` (listed: `{want}`)"));
             }
@@ -314,10 +321,7 @@ fn every_stdlib_module_checks_for_every_target() {
     }
 
     for (key, error) in &expected {
-        // Listed from another host, where the foreign procedure is not available.
-        let listed_for_another_host = error.contains("is not available here");
-
-        if checked.contains(key) && !actual.contains_key(key) && !listed_for_another_host {
+        if checked.contains(key) && !actual.contains_key(key) && !listed_for_another_host(error) {
             problems.push(format!(
                 "{key} passes now: remove it from tests/compiler/stdlib-targets.txt"
             ));

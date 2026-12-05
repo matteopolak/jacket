@@ -22,7 +22,7 @@ pub(crate) fn run() -> ExitCode {
 /// install has them).
 fn folder() -> Result<PathBuf, String> {
     let exe = std::env::current_exe()
-        .and_then(std::fs::canonicalize)
+        .and_then(jaic::canonicalize)
         .map_err(|e| format!("cannot find the running jacket: {e}"))?;
     let dir = exe
         .parent()
@@ -75,7 +75,8 @@ mod tests {
 
     #[test]
     fn instructions_name_each_file() {
-        let text = instructions(Path::new("/opt/jacket/debugger"));
+        // Windows joins with `\`.
+        let text = instructions(Path::new("/opt/jacket/debugger")).replace('\\', "/");
 
         assert!(text.contains("command script import /opt/jacket/debugger/jai_lldb.py"));
         assert!(text.contains("source /opt/jacket/debugger/jai_gdb.py"));

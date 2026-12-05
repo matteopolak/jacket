@@ -129,7 +129,7 @@ pub fn library_procedures(dirs: &[PathBuf], os: TargetOs, cpu: TargetCpu) -> Vec
         let Ok(text) = std::fs::read_to_string(&file) else {
             continue;
         };
-        let file = file.canonicalize().unwrap_or(file);
+        let file = crate::paths::canonicalize(&file).unwrap_or(file);
         let parsed = parse_file_ide(FileId(0), &text);
         let lines = Lines::new(&text);
 

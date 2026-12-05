@@ -477,8 +477,7 @@ fn library(path: &Path) -> Result<Library, String> {
 }
 
 fn canonical(path: &Path) -> Result<PathBuf, String> {
-    path.canonicalize()
-        .map_err(|e| format!("cannot read {}: {e}", path.display()))
+    jaic::canonicalize(path).map_err(|e| format!("cannot read {}: {e}", path.display()))
 }
 
 /// The folder to document and the `[doc]` settings for it, with the folder of their
@@ -535,7 +534,9 @@ fn target(
             stdlib.to_path_buf(),
             project,
         )),
-        (Some(_), Some((lib, doc, dir))) if lib.canonicalize().ok().as_ref() == Some(&start) => {
+        (Some(_), Some((lib, doc, dir)))
+            if jaic::canonicalize(&lib).ok().as_ref() == Some(&start) =>
+        {
             Ok((start, doc, dir, project))
         }
         (Some(_), _) => Ok((start.clone(), Doc::default(), start, project)),

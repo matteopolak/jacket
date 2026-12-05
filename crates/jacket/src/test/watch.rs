@@ -62,7 +62,7 @@ impl Watched {
 
 /// `path` with links resolved, so the files a scan finds are the files tests are in.
 pub(super) fn canonical(path: &Path) -> PathBuf {
-    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+    jaic::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
 /// What a scan knows of a file.

@@ -27,6 +27,7 @@ fn imported_as(name: &str, args: &[&str]) -> Option<String> {
         .arg(temp.join("input"))
         .env("JAIC_STDLIB", repo().join("stdlib"))
         .env("XDG_CACHE_HOME", temp.join("cache"))
+        .env("LOCALAPPDATA", temp.join("cache"))
         .current_dir(&temp)
         .output()
         .unwrap();

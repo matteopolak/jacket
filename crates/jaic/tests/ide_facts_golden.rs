@@ -70,7 +70,14 @@ fn dump(c: &Compiler, errors: Vec<String>) -> String {
         lines.retain(|line| !in_library(line));
     }
 
-    digest.render()
+    let text = digest.render();
+
+    // Snapshots spell paths with `/`.
+    if cfg!(windows) {
+        text.replace('\\', "/")
+    } else {
+        text
+    }
 }
 
 /// Whether a digest line is about something in the library: its first word, the place or the
@@ -82,6 +89,13 @@ fn in_library(line: &str) -> bool {
 }
 
 fn check(name: &str, entry: &str, root: &str) {
+    // The snapshots name the Unix standard-library files (`Basic/filesystem.jai`).
+    if cfg!(windows) {
+        eprintln!("skipped {name}: the snapshot is recorded on a Unix host");
+
+        return;
+    }
+
     let repo = repo();
     let actual = facts(&repo.join(entry), &repo.join(root));
 

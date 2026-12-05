@@ -259,7 +259,14 @@ impl World {
 
                 if path.file_name().is_some_and(|n| n == name) && path.join("module.jai").is_file()
                 {
-                    out.push(path.strip_prefix(root).unwrap().display().to_string());
+                    // Listed with `/` on every host.
+                    out.push(
+                        path.strip_prefix(root)
+                            .unwrap()
+                            .display()
+                            .to_string()
+                            .replace('\\', "/"),
+                    );
                 }
 
                 walk(&path, root, name, out);

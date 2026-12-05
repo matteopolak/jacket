@@ -359,7 +359,7 @@ impl<'a> Scratch<'a> {
 
         std::fs::create_dir_all(&dir)?;
         // The compiler names files by their real path.
-        let dir = dir.canonicalize()?;
+        let dir = jaic::canonicalize(&dir)?;
         let mut scratch = Scratch {
             dir,
             files: Vec::new(),

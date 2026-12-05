@@ -327,7 +327,11 @@ fn check(output: &std::process::Output, dir: &Path, what: &str) -> Result<(), St
         Err(format!(
             "git {what} in {}: {}",
             dir.display(),
-            String::from_utf8_lossy(&output.stderr).trim()
+            // `git commit` says "nothing to commit" on stdout.
+            [&output.stderr, &output.stdout]
+                .map(|text| String::from_utf8_lossy(text).trim().to_owned())
+                .join(" ")
+                .trim()
         ))
     }
 }
@@ -391,8 +395,13 @@ fn copy(from: &Path, to: &Path) -> Result<(), String> {
         if entry.path().is_dir() {
             copy(&entry.path(), &target)?;
         } else {
-            std::fs::copy(entry.path(), &target)
-                .map_err(|e| format!("cannot copy {}: {e}", entry.path().display()))?;
+            // Not `fs::copy`: on Windows it keeps the source's modification time, and git then takes
+            // a file of the same size as unchanged when a later release replaces its content.
+            let bytes = std::fs::read(entry.path())
+                .map_err(|e| format!("cannot read {}: {e}", entry.path().display()))?;
+
+            std::fs::write(&target, bytes)
+                .map_err(|e| format!("cannot write {}: {e}", target.display()))?;
         }
     }
 
