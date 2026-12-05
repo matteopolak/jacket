@@ -167,7 +167,7 @@ impl Compiler {
 
     /// Lint mode: the operator syntax at `span` in `scope` chose the overload `chosen`. When no
     /// `operator` of that name visible from `scope` is that overload, it was found only beside an
-    /// operand's type, which other Jai compilers do not do.
+    /// operand's type.
     pub(in crate::sema) fn ide_note_operator_home(
         &mut self,
         scope: ScopeId,

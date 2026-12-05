@@ -4,7 +4,7 @@
 Reads every `.jai` file of the reference repositories (never compiles them), blanks comments
 and string literals, and records for each token the number of files that use it and a few
 places. Repositories by people who opened issues on the project, repositories that vendor
-other compilers' modules and the `excluded` folder are skipped. Writes one JSON file.
+copies of modules and the `excluded` folder are skipped. Writes one JSON file.
 
     JACKET_SOURCES=<sources folder> python3 -I tools/audit/corpus_index.py OUT.json [REPO_ROOT]
 """

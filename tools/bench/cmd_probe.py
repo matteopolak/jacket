@@ -1,4 +1,4 @@
-"""`probe`: run Jai files under jaic and under another compiler, side by side, and diff what they do."""
+"""`probe`: run Jai files under jaic and under a second compiler binary, side by side, and diff what they do."""
 from __future__ import annotations
 
 import argparse
@@ -18,7 +18,7 @@ from bench.measure import run_measured
 from bench.results import ROOT
 from bench.sandbox import Sandbox, environment, scratch_folder
 
-# The other compiler cannot link on every machine, so a program runs at compile time: the wrapper loads the
+# The second compiler may be unable to link on a machine, so a program runs at compile time: the wrapper loads the
 # file, turns output off and (in the run phase) runs `main`. Both sides get the same wrappers and the same
 # command line. The check phase leaves `main` alone, so "compiled" is the compiler's own verdict on the
 # program, apart from what `main` does.
@@ -66,7 +66,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('files', nargs='+', type=Path, metavar='FILE.jai')
     parser.add_argument('--jaic', type=Path, default=None, help='the jaic binary (default: the release build)')
     parser.add_argument('--other', type=Path, default=None, metavar='PATH',
-                        help=f'the other compiler binary (default: ${OTHER_ENV})')
+                        help=f'the second compiler binary (default: ${OTHER_ENV})')
     parser.add_argument('--x64', action='store_true', help='run both compilers under Rosetta (`arch -x86_64`)')
     parser.add_argument('--json', action='store_true', help='print machine-readable results instead of a report')
     parser.add_argument('--timeout', type=float, default=120, help='seconds before a compile-and-run is killed')
@@ -165,7 +165,7 @@ def render(probes: list[Probe], show: bool) -> str:
 def other_path(args: argparse.Namespace) -> Path:
     given = args.other or (Path(os.environ[OTHER_ENV]) if os.environ.get(OTHER_ENV) else None)
     if not given:
-        sys.exit(f'no other compiler: pass --other PATH or set {OTHER_ENV}')
+        sys.exit(f'no second compiler: pass --other PATH or set {OTHER_ENV}')
     return Path(given).expanduser().resolve()
 
 

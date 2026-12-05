@@ -1,4 +1,4 @@
-//! Programs shaped like the code that modules written for other Jai installs contain: each is
+//! Programs shaped like the code that modules written for other installs contain: each is
 //! type-checked with `-check`, with and without `-no_dce`, and must be accepted.
 use std::process::Command;
 

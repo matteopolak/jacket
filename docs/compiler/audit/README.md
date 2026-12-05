@@ -16,7 +16,7 @@
 
 ## Sources
 
-- The corpus is every `.jai` file in the reference repositories, with comments and strings blanked. Repositories by people who opened issues on the project, repositories that vendor other compilers' modules, and the `excluded` folder are left out.
+- The corpus is every `.jai` file in the reference repositories, with comments and strings blanked. Repositories by people who opened issues on the project, repositories that vendor copies of modules, and the `excluded` folder are left out.
 - The claims are the claim files of public videos and posts. A claim counts when its code, subject or text names the item.
 - A corpus or claim hit shows the item is used or discussed in public. It does not show the behaviour jaic gives it matches.
 

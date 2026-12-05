@@ -159,8 +159,8 @@ class Gen:
         # Typed, so that folding a constant subexpression wraps at the width instead of failing to fit;
         # parenthesised, because a prefix cast absorbs a following shift, rotate, `&` or `|`
         # (operators.md, ops.5) and would apply that operator to the untyped literal first.
-        # The most negative s64 is written `(-max - 1)`: compilers disagree on whether the cast checks
-        # the literal before or after its minus sign.
+        # The most negative s64 is written `(-max - 1)`, so the cast sees the value after its
+        # minus sign.
         if v == -(1 << 63):
             text = f"({v + 1} - 1)"
         else:
@@ -1117,8 +1117,8 @@ class Gen:
             )
         if self.structs and self.chance(0.3):
             fields.append(("inner", ("struct", self.pick(self.structs)), None))
-        # `using inner` only when it brings in no name the struct has itself: compilers disagree on
-        # whether the struct's own field shadows it or the two clash.
+        # `using inner` only when it brings in no name the struct has itself: so no struct field
+        # has to shadow it.
         if (fields[-1][0] == "inner" and self.chance(0.5)
                 and not {f for f, *_ in self.structs[fields[-1][1][1]]} & {f for f, *_ in fields[:-1]}):
             self.using_member[name] = "inner"
@@ -1499,7 +1499,7 @@ class Gen:
         o.append("mix :: (v: u64) { H = (H ^ v) * 0x100000001b3; }")
         o.append("mix_float :: (v: float64) {")
         o.append("    if v != v { mix(0x7ff8); return; }")
-        # Read the bits through a pointer: compilers disagree on what `cast,force` does to a float.
+        # Read the bits through a pointer: `cast,force` of a float is not generated.
         o.append("    bits := v;")
         o.append("    mix((cast(*u64) *bits).*);")
         o.append("}")
