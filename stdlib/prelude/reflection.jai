@@ -232,18 +232,12 @@ Type_Info_Tagged_Union_Binding :: struct {
     member_index: s64;
 }
 
-// Flags of a type variant. `DISTINCT` marks a `#type,distinct` and `ISA` a `#type,isa`.
-Type_Info_Variant_Flags :: enum_flags u32 {
-    DISTINCT :: 0x1;
-    // Declared with `#type,isa`: a value of the type may be used where the base type is expected.
-    ISA :: 0x2;
-}
-
 // A type made with `#type,distinct` or `#type,isa`.
 // Sources: [@weirdbirds/jay_ecs, system.jai:181], [@ostef/linalg, utils.jai:134], [@ivo-balbaert/the_way_to_jai, examples/26/26.21_type_variants.jai:20]
 Type_Info_Variant :: struct {
     using #as info: Type_Info;
     name: string;
     variant_of: *Type_Info;
-    variant_flags: Type_Info_Variant_Flags;
+    // Bit 0x1 is set for a `#type,distinct`, bit 0x2 for a `#type,isa`: a value of that type may be used where the base type is expected.
+    variant_flags: u32;
 }
