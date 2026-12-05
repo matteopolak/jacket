@@ -10,7 +10,7 @@ main :: () {
     signature := "signature-bytes";
     key := "public-key-bytes";
 
-    block := T.apk_v2_serialize_block(digest, certificate, signature, key);
+    block := T.apk_build_signing_block(digest, certificate, signature, key);
 
     defer free(block);
 
@@ -18,10 +18,10 @@ main :: () {
     assert(block.count == 76 + 60 + certificate.count + signature.count + key.count);
     assert(string.{ 16, block.data + block.count - 16 } == T.ANDROID_APK_SIGNING_BLOCK_MAGIC);
 
-    ok, signers := T.apk_v2_read_container(block);
+    ok, signers := T.apk_parse_signing_block(block);
 
     assert(ok && signers.count == 1);
-    defer T.apk_signers_free(*signers);
+    defer T.apk_signers_release(*signers);
 
     signer := signers[0];
 
@@ -32,7 +32,7 @@ main :: () {
     assert(signer.subject_public_key_info == key);
 
     // The signed data is what the signature covers: the framing of one digest and one certificate.
-    signed := T.apk_v2_encode_signed_data(digest, certificate);
+    signed := T.apk_encode_signed_data(digest, certificate);
 
     defer free(signed);
     assert(signer.signed_data == signed);
@@ -42,7 +42,7 @@ main :: () {
 
     defer free(damaged);
     damaged.data[0] += 1;
-    bad_ok, _ := T.apk_v2_read_container(damaged);
+    bad_ok, _ := T.apk_parse_signing_block(damaged);
 
     assert(!bad_ok);
     print("ok\n");

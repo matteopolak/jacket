@@ -57,7 +57,7 @@ main :: () {
 
     print("store bytes %\n", store.count);
 
-    ok, certificate, key := T.jks_read(store, "changeit");
+    ok, certificate, key := T.keystore_parse(store, "changeit");
 
     assert(ok);
     assert(certificate == "certificate-der" && key == "encrypted-key-info");

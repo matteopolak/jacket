@@ -4,21 +4,21 @@
 #scope_export
 
 #scope_module
-// Names the environment variable a keystore password reaches `keytool` (`-storepass:env`) and `apksigner`
-// (`--ks-pass env:`) through.
+// The environment variable that carries the keystore password to `keytool` (`-storepass:env`) and to
+// `apksigner` (`--ks-pass env:`).
 ANDROID_KEYSTORE_PASSWORD_VARIABLE :: "JACKET_ANDROID_KEYSTORE_PASSWORD";
 
-// Runs `arguments` with `password` in [ANDROID_KEYSTORE_PASSWORD_VARIABLE], and removes the variable again.
+// Runs `arguments` with `password` stored in [ANDROID_KEYSTORE_PASSWORD_VARIABLE], then removes the variable.
 //
-// The arguments name the variable instead of the password, because a command line is visible to every user
-// of the machine and an environment is not. Returns what `run_command` returns, with the output captured;
-// `verbose` also prints it. The variable is set in this process's environment, which its threads share, so
-// two tools started at once with different passwords race.
-android_run_with_password :: (arguments: [] string, password: string, verbose := false) -> Password_Process.Process_Result, output: string, errors: string, timed_out: bool {
+// The command line names the variable and never holds the password, because other users of the machine can read
+// command lines and cannot read this process's environment. The result is `run_command`'s, with output
+// captured (and printed too when `verbose` is set). The variable lives in the environment of the whole process,
+// so two tools started at once with different passwords race.
+android_run_with_password :: (arguments: [] string, password: string, verbose := false) -> Env_Process.Process_Result, output: string, errors: string, timed_out: bool {
     name := to_c_string(ANDROID_KEYSTORE_PASSWORD_VARIABLE);
     value := to_c_string(password);
 
-    // Not `""`: the caller frees the captured strings, also on failure.
+    // Empty strings stay unallocated: the caller frees the captured output even when this fails.
     none: string;
 
     defer free(name);
@@ -28,32 +28,32 @@ android_run_with_password :: (arguments: [] string, password: string, verbose :=
         free(value);
     }
 
-    if !password_set(name, value) return .{ type = .FAILED_TO_LAUNCH }, none, none, false;
+    if !set_env_var(name, value) return .{ type = .FAILED_TO_LAUNCH }, none, none, false;
 
-    defer password_set(name, null);
+    defer set_env_var(name, null);
 
-    result, output, errors, timed_out := Password_Process.run_command(..arguments, capture_and_return_output = true, print_captured_output = verbose);
+    result, output, errors, timed_out := Env_Process.run_command(..arguments, capture_and_return_output = true, print_captured_output = verbose);
 
     return result, output, errors, timed_out;
 }
 
-Password_Process :: #import "Process";
+Env_Process :: #import "Process";
 
-// Sets the variable `name` to `value`, or removes it when `value` is null.
-password_set :: (name: *u8, value: *u8) -> bool {
+// Sets the environment variable `name` to `value`, or removes it when `value` is null.
+set_env_var :: (name: *u8, value: *u8) -> bool {
     #if OS == .WINDOWS return SetEnvironmentVariableA(name, value) != 0;
     else {
-        if value return password_setenv(name, value, 1) == 0;
-        return password_unsetenv(name) == 0;
+        if value return c_setenv(name, value, 1) == 0;
+        return c_unsetenv(name) == 0;
     }
 }
 
 #scope_file
 #if OS == .WINDOWS {
-    password_kernel32 :: #system_library "kernel32"; @native(external)
-    SetEnvironmentVariableA :: (name: *u8, value: *u8) -> s32 #foreign password_kernel32;
+    env_kernel32 :: #system_library "kernel32"; @native(external)
+    SetEnvironmentVariableA :: (name: *u8, value: *u8) -> s32 #foreign env_kernel32;
 } else {
-    password_libc :: #system_library "libc"; @native(external)
-    password_setenv :: (name: *u8, value: *u8, overwrite: s32) -> s32 #foreign password_libc "setenv";
-    password_unsetenv :: (name: *u8) -> s32 #foreign password_libc "unsetenv";
+    env_libc :: #system_library "libc"; @native(external)
+    c_setenv :: (name: *u8, value: *u8, overwrite: s32) -> s32 #foreign env_libc "setenv";
+    c_unsetenv :: (name: *u8) -> s32 #foreign env_libc "unsetenv";
 }

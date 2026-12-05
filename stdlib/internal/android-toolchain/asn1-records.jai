@@ -3,36 +3,40 @@
 #import "Basic";
 #scope_export
 
-// Is one parsed DER value: its tag, the content bytes, and the whole encoding including tag and length.
+// One DER element. `content` is the payload and `encoded` the whole element, header included.
 //
-// The strings point into the parsed data.
-ASN1_Value :: struct {
-    using tag: ASN1_Tag;
+// Both strings point into the input that was read.
+Asn_Element :: struct {
+    using tag: Asn_Tag;
     content: string;
-    value_data: string;
+    encoded: string;
 }
 
 #scope_export
-parse_wire_value :: (s: *string) -> bool, ASN1_Value {
+// Reads one element from the front of `s` and advances `s` past it.
+//
+// Fails, with a logged error and a failed assertion, on a bad tag, a bad length, or a length longer than the
+// input that is left.
+der_read_element :: (s: *string) -> bool, Asn_Element {
     start := s.*;
-    valid_tag, tag := parse_wire_tag(s);
+    tag_ok, tag := der_read_tag(s);
 
-    if !valid_tag return false, .{};
+    if !tag_ok return false, .{};
 
-    valid_length, length := parse_wire_length(s);
-    if !valid_length return false, .{};
+    length_ok, length := der_read_length(s);
+    if !length_ok return false, .{};
 
     if length > cast(u64) s.count {
-        wire_failure("ASN.1 value content exceeds input");
+        der_fail("ASN.1 value content exceeds input");
         return false, .{};
     }
 
-    value: ASN1_Value;
-    value.tag = tag;
-    value.content = .{ cast(s64) length, s.data };
+    element: Asn_Element;
+    element.tag = tag;
+    element.content = .{ cast(s64) length, s.data };
     s.data += length;
     s.count -= cast(s64) length;
-    value.value_data = .{ start.count - s.count, start.data };
+    element.encoded = .{ start.count - s.count, start.data };
 
-    return true, value;
+    return true, element;
 }

@@ -3,301 +3,302 @@
 #import "Basic";
 #scope_export
 
-// Parses a DER SubjectPublicKeyInfo into a native key, or returns null.
+// Parses a DER SubjectPublicKeyInfo into a native key. Returns null on failure.
 //
-// The data must be consumed completely. The caller frees the key with `EVP_PKEY_free`. Failure logs the native
-// error and fails an assertion. When libcrypto is missing it logs an install hint and returns null.
-libressl_get_public_key :: (subject_public_key_info: string) -> *evp_pkey_st {
-    if !android_crypto_load() return null;
-    if !crypto_der_length(subject_public_key_info) return null;
+// All of the input must be used. The caller frees the key with [native_key_free]. A parse failure logs the
+// native error and fails an assertion; a missing libcrypto logs an install hint.
+crypto_parse_public_key :: (subject_public_key_info: string) -> *Native_Key {
+    if !libcrypto_load() return null;
+    if !require_der_length(subject_public_key_info) return null;
 
     cursor := subject_public_key_info.data;
-    key := crypto.d2i_PUBKEY(null, *cursor, cast(Crypto_Long) subject_public_key_info.count);
+    key := native_lib.d2i_PUBKEY(null, *cursor, cast(C_Long) subject_public_key_info.count);
 
-    if !crypto_check(cast(s32) ifx key != null then 1 else 0, #location()) return null;
+    if !native_check(cast(s32) ifx key != null then 1 else 0, #location()) return null;
 
     if cursor != subject_public_key_info.data + subject_public_key_info.count {
-        EVP_PKEY_free(key);
-        crypto_check(0, #location());
+        native_key_free(key);
+        native_check(0, #location());
         return null;
     }
 
     return key;
 }
 
-// Parses a DER private key (PKCS#8 or the algorithm's own format) into a native key, or returns null.
+// Parses a DER private key (PKCS#8 or the algorithm's own layout) into a native key. Returns null on failure.
 //
-// The data must be consumed completely. The caller frees the key with `EVP_PKEY_free`. Failure logs the native
-// error and fails an assertion. When libcrypto is missing it logs an install hint and returns null.
-libressl_get_private_key :: (private_key_info: string) -> *evp_pkey_st {
-    if !android_crypto_load() return null;
-    if !crypto_der_length(private_key_info) return null;
+// All of the input must be used. The caller frees the key with [native_key_free]. A parse failure logs the
+// native error and fails an assertion; a missing libcrypto logs an install hint.
+crypto_parse_private_key :: (private_key_info: string) -> *Native_Key {
+    if !libcrypto_load() return null;
+    if !require_der_length(private_key_info) return null;
 
     cursor := private_key_info.data;
-    key := crypto.d2i_AutoPrivateKey(null, *cursor, cast(Crypto_Long) private_key_info.count);
+    key := native_lib.d2i_AutoPrivateKey(null, *cursor, cast(C_Long) private_key_info.count);
 
-    if !crypto_check(cast(s32) ifx key != null then 1 else 0, #location()) return null;
+    if !native_check(cast(s32) ifx key != null then 1 else 0, #location()) return null;
 
     if cursor != private_key_info.data + private_key_info.count {
-        EVP_PKEY_free(key);
-        crypto_check(0, #location());
+        native_key_free(key);
+        native_check(0, #location());
         return null;
     }
 
     return key;
 }
 
-// Logs the native error queue and fails an assertion when `result` is not 1.
-CheckSSL :: (result: s32, loc := #caller_location) #expand {
-    crypto_check(result, loc);
+// Checks a native call's `result`; anything but 1 logs the native error queue and fails an assertion.
+crypto_expect_ok :: (result: s32, loc := #caller_location) #expand {
+    native_check(result, loc);
 }
 
-// Is the callback that forwards native error text to `context.logger`; `u` is a pointer to the `#Context` to
-// use.
-libressl_error_callback :: (str: *u8, len: u64, u: *void) -> s32 #c_call {
-    // ERR_print_errors_cb invokes synchronously; userdata outlives the drain.
-    supplied_context := cast(*#Context) u;
-    push_context supplied_context.* {
+// The error-queue callback: logs each native error line through the logger of the `#Context` that `u` points to.
+crypto_error_sink :: (str: *u8, len: u64, u: *void) -> s32 #c_call {
+    // The native call runs this synchronously, so the context behind `u` is still alive.
+    caller_context := cast(*#Context) u;
+    push_context caller_context.* {
         context.logger(.{ cast(s64) len, str }, context.logger_data, Log_Info.{ common_flags = .ERROR });
     }
 
     return 1;
 }
 
-// Signs `message` with SHA-256 using the DER private key `private_key_info`.
+// Signs `message` with SHA-256 under the DER private key `private_key_info`.
 //
-// Returns `true` and the signature, which the caller frees, or `false` and an empty string. For an ECDSA key
-// the signature is DER-encoded. A native failure logs an error and fails an assertion.
-sign_data :: (private_key_info: string, message: string) -> bool, string {
-    key := libressl_get_private_key(private_key_info);
+// Returns `true` and the signature, which the caller frees, or `false` and an empty string. ECDSA signatures
+// are DER-encoded. A native failure also logs an error and fails an assertion.
+crypto_sign_sha256 :: (private_key_info: string, message: string) -> bool, string {
+    key := crypto_parse_private_key(private_key_info);
     if !key return false, "";
 
-    defer EVP_PKEY_free(key);
-    digest_context := EVP_MD_CTX_new();
-    if !crypto_check(cast(s32) ifx digest_context != null then 1 else 0, #location()) return false, "";
+    defer native_key_free(key);
+    signer_state := digest_state_new();
+    if !native_check(cast(s32) ifx signer_state != null then 1 else 0, #location()) return false, "";
 
-    defer EVP_MD_CTX_free(digest_context);
+    defer digest_state_free(signer_state);
 
-    if !crypto_check(crypto.EVP_DigestSignInit(digest_context, null, EVP_sha256(), null, key), #location()) return false, "";
+    if !native_check(native_lib.EVP_DigestSignInit(signer_state, null, digest_sha256(), null, key), #location()) return false, "";
 
     if message.count < 0 {
-        crypto_check(0, #location());
+        native_check(0, #location());
         return false, "";
     }
 
-    if !crypto_check(crypto.EVP_DigestSignUpdate(digest_context, message.data, cast(u64) message.count), #location()) return false, "";
+    if !native_check(native_lib.EVP_DigestSignUpdate(signer_state, message.data, cast(u64) message.count), #location()) return false, "";
 
-    count: u64;
-    if !crypto_check(crypto.EVP_DigestSignFinal(digest_context, null, *count), #location()) return false, "";
+    needed: u64;
+    if !native_check(native_lib.EVP_DigestSignFinal(signer_state, null, *needed), #location()) return false, "";
 
-    if count == 0 || count > 0x7fffffffffffffff {
-        crypto_check(0, #location());
+    if needed == 0 || needed > 0x7fffffffffffffff {
+        native_check(0, #location());
         return false, "";
     }
 
-    signature := alloc_string(cast(s64) count);
-    capacity := count;
+    signature := alloc_string(cast(s64) needed);
+    capacity := needed;
 
-    if !crypto_check(crypto.EVP_DigestSignFinal(digest_context, signature.data, *count), #location()) {
+    if !native_check(native_lib.EVP_DigestSignFinal(signer_state, signature.data, *needed), #location()) {
         free(signature);
         return false, "";
     }
 
-    if count > capacity {
+    if needed > capacity {
         free(signature);
-        crypto_check(0, #location());
+        native_check(0, #location());
         return false, "";
     }
 
-    signature.count = cast(s64) count;
+    signature.count = cast(s64) needed;
 
     return true, signature;
 }
 
 #scope_module
-evp_pkey_st :: struct {}
+Native_Key :: struct {}
 
-EVP_MD_CTX :: struct {}
+Digest_State :: struct {}
 
-EVP_PKEY_CTX :: struct {}
+Native_Key_Context :: struct {}
 
-EVP_MD :: struct {}
+Digest_Algorithm :: struct {}
 
-ENGINE :: struct {}
+Native_Engine :: struct {}
 
-// The EVP calls go through OpenSSL 3's libcrypto, which `android_crypto_load` opens at run time, so only a program
-// that signs or verifies an APK needs it. Each call needs a key from `libressl_get_public_key` or
-// `libressl_get_private_key`, which load the library first.
-EVP_PKEY_free :: (key: *evp_pkey_st) {
-    crypto.EVP_PKEY_free(key);
+// Thin wrappers over the libcrypto table. Nothing is loaded until [libcrypto_load] runs, which
+// [crypto_parse_public_key] and [crypto_parse_private_key] do first, so these calls are safe on any key from them.
+native_key_free :: (key: *Native_Key) {
+    native_lib.EVP_PKEY_free(key);
 }
 
-EVP_PKEY_is_a :: (key: *evp_pkey_st, name: *u8) -> s32 {
-    return crypto.EVP_PKEY_is_a(key, name);
+native_key_is_a :: (key: *Native_Key, name: *u8) -> s32 {
+    return native_lib.EVP_PKEY_is_a(key, name);
 }
 
-EVP_MD_CTX_new :: () -> *EVP_MD_CTX {
-    return crypto.EVP_MD_CTX_new();
+digest_state_new :: () -> *Digest_State {
+    return native_lib.EVP_MD_CTX_new();
 }
 
-EVP_MD_CTX_free :: (ctx: *EVP_MD_CTX) {
-    crypto.EVP_MD_CTX_free(ctx);
+digest_state_free :: (ctx: *Digest_State) {
+    native_lib.EVP_MD_CTX_free(ctx);
 }
 
-EVP_sha256 :: () -> *EVP_MD {
-    return crypto.EVP_sha256();
+digest_sha256 :: () -> *Digest_Algorithm {
+    return native_lib.EVP_sha256();
 }
 
-EVP_DigestVerifyInit :: (ctx: *EVP_MD_CTX, key_context: **EVP_PKEY_CTX, digest: *EVP_MD, engine: *ENGINE, key: *evp_pkey_st) -> s32 {
-    return crypto.EVP_DigestVerifyInit(ctx, key_context, digest, engine, key);
+verify_begin :: (ctx: *Digest_State, key_context: **Native_Key_Context, digest: *Digest_Algorithm, engine: *Native_Engine, key: *Native_Key) -> s32 {
+    return native_lib.EVP_DigestVerifyInit(ctx, key_context, digest, engine, key);
 }
 
-EVP_DigestVerifyUpdate :: (ctx: *EVP_MD_CTX, bytes: *void, count: u64) -> s32 {
-    return crypto.EVP_DigestVerifyUpdate(ctx, bytes, count);
+verify_feed :: (ctx: *Digest_State, bytes: *void, count: u64) -> s32 {
+    return native_lib.EVP_DigestVerifyUpdate(ctx, bytes, count);
 }
 
-EVP_DigestVerifyFinal :: (ctx: *EVP_MD_CTX, signature: *u8, count: u64) -> s32 {
-    return crypto.EVP_DigestVerifyFinal(ctx, signature, count);
+verify_finish :: (ctx: *Digest_State, signature: *u8, count: u64) -> s32 {
+    return native_lib.EVP_DigestVerifyFinal(ctx, signature, count);
 }
 
-// Opens OpenSSL 3's libcrypto and binds the calls the signer uses, once per process.
+// Opens OpenSSL 3's libcrypto and binds the calls the signer needs. It does this once per process.
 //
-// The library is found by the system loader's search (`DYLD_FALLBACK_LIBRARY_PATH` on macOS, `LD_LIBRARY_PATH` on
-// Linux, `PATH` on Windows). When it or one of its calls is missing, this logs an error with an install hint and
-// returns `false`. Two threads loading at once both open the library; the loader counts the references.
+// The system loader finds the library through `DYLD_FALLBACK_LIBRARY_PATH` on macOS, `LD_LIBRARY_PATH` on Linux
+// and `PATH` on Windows. If the library or one of its calls is missing, it logs an error with an install hint and
+// returns `false`. Two threads loading at once each open the library; the loader counts the references.
 //
 // ```
-// if !android_crypto_load() return false;
+// if !libcrypto_load() return false;
 // ```
-android_crypto_load :: () -> bool {
-    if crypto.loaded return true;
+libcrypto_load :: () -> bool {
+    if native_lib.loaded return true;
 
-    handle := crypto_open(ANDROID_CRYPTO_LIBRARY);
+    handle := libcrypto_open(LIBCRYPTO_FILE);
 
     if !handle {
-        log_error("Signing an APK needs OpenSSL 3's %, which the system loader did not find. %", ANDROID_CRYPTO_LIBRARY, ANDROID_CRYPTO_HINT);
+        log_error("Signing an APK needs OpenSSL 3's %, which the system loader did not find. %", LIBCRYPTO_FILE, LIBCRYPTO_INSTALL_HINT);
         return false;
     }
 
-    loaded := crypto_bind(handle, *crypto.EVP_PKEY_free, "EVP_PKEY_free")
-        && crypto_bind(handle, *crypto.EVP_PKEY_is_a, "EVP_PKEY_is_a")
-        && crypto_bind(handle, *crypto.EVP_MD_CTX_new, "EVP_MD_CTX_new")
-        && crypto_bind(handle, *crypto.EVP_MD_CTX_free, "EVP_MD_CTX_free")
-        && crypto_bind(handle, *crypto.EVP_sha256, "EVP_sha256")
-        && crypto_bind(handle, *crypto.EVP_DigestVerifyInit, "EVP_DigestVerifyInit")
-        && crypto_bind(handle, *crypto.EVP_DigestVerifyUpdate, "EVP_DigestVerifyUpdate")
-        && crypto_bind(handle, *crypto.EVP_DigestVerifyFinal, "EVP_DigestVerifyFinal")
-        && crypto_bind(handle, *crypto.EVP_DigestSignInit, "EVP_DigestSignInit")
-        && crypto_bind(handle, *crypto.EVP_DigestSignUpdate, "EVP_DigestSignUpdate")
-        && crypto_bind(handle, *crypto.EVP_DigestSignFinal, "EVP_DigestSignFinal")
-        && crypto_bind(handle, *crypto.ERR_print_errors_cb, "ERR_print_errors_cb")
-        && crypto_bind(handle, *crypto.d2i_PUBKEY, "d2i_PUBKEY")
-        && crypto_bind(handle, *crypto.d2i_AutoPrivateKey, "d2i_AutoPrivateKey");
+    loaded := libcrypto_bind(handle, *native_lib.EVP_PKEY_free, "EVP_PKEY_free")
+        && libcrypto_bind(handle, *native_lib.EVP_PKEY_is_a, "EVP_PKEY_is_a")
+        && libcrypto_bind(handle, *native_lib.EVP_MD_CTX_new, "EVP_MD_CTX_new")
+        && libcrypto_bind(handle, *native_lib.EVP_MD_CTX_free, "EVP_MD_CTX_free")
+        && libcrypto_bind(handle, *native_lib.EVP_sha256, "EVP_sha256")
+        && libcrypto_bind(handle, *native_lib.EVP_DigestVerifyInit, "EVP_DigestVerifyInit")
+        && libcrypto_bind(handle, *native_lib.EVP_DigestVerifyUpdate, "EVP_DigestVerifyUpdate")
+        && libcrypto_bind(handle, *native_lib.EVP_DigestVerifyFinal, "EVP_DigestVerifyFinal")
+        && libcrypto_bind(handle, *native_lib.EVP_DigestSignInit, "EVP_DigestSignInit")
+        && libcrypto_bind(handle, *native_lib.EVP_DigestSignUpdate, "EVP_DigestSignUpdate")
+        && libcrypto_bind(handle, *native_lib.EVP_DigestSignFinal, "EVP_DigestSignFinal")
+        && libcrypto_bind(handle, *native_lib.ERR_print_errors_cb, "ERR_print_errors_cb")
+        && libcrypto_bind(handle, *native_lib.d2i_PUBKEY, "d2i_PUBKEY")
+        && libcrypto_bind(handle, *native_lib.d2i_AutoPrivateKey, "d2i_AutoPrivateKey");
 
     if !loaded {
-        log_error("% is not OpenSSL 3's libcrypto: it lacks a call the APK signer uses. %", ANDROID_CRYPTO_LIBRARY, ANDROID_CRYPTO_HINT);
+        log_error("% is not OpenSSL 3's libcrypto: it lacks a call the APK signer uses. %", LIBCRYPTO_FILE, LIBCRYPTO_INSTALL_HINT);
         return false;
     }
 
-    crypto.loaded = true;
+    native_lib.loaded = true;
 
     return true;
 }
 
-Crypto_Error_Callback :: #type (str: *u8, len: u64, u: *void) -> s32 #c_call;
+Error_Sink_Proc :: #type (str: *u8, len: u64, u: *void) -> s32 #c_call;
 
-// The bound libcrypto calls; `loaded` is set once all are bound.
-Crypto_Library :: struct {
+// The libcrypto entry points, named after their symbols. `loaded` is set once every one is bound.
+Libcrypto_Table :: struct {
     loaded: bool;
-    EVP_PKEY_free: (key: *evp_pkey_st) #c_call;
-    EVP_PKEY_is_a: (key: *evp_pkey_st, name: *u8) -> s32 #c_call;
-    EVP_MD_CTX_new: () -> *EVP_MD_CTX #c_call;
-    EVP_MD_CTX_free: (ctx: *EVP_MD_CTX) #c_call;
-    EVP_sha256: () -> *EVP_MD #c_call;
-    EVP_DigestVerifyInit: (ctx: *EVP_MD_CTX, key_context: **EVP_PKEY_CTX, digest: *EVP_MD, engine: *ENGINE, key: *evp_pkey_st) -> s32 #c_call;
-    EVP_DigestVerifyUpdate: (ctx: *EVP_MD_CTX, bytes: *void, count: u64) -> s32 #c_call;
-    EVP_DigestVerifyFinal: (ctx: *EVP_MD_CTX, signature: *u8, count: u64) -> s32 #c_call;
-    EVP_DigestSignInit: (ctx: *EVP_MD_CTX, key_context: **EVP_PKEY_CTX, digest: *EVP_MD, engine: *ENGINE, key: *evp_pkey_st) -> s32 #c_call;
-    EVP_DigestSignUpdate: (ctx: *EVP_MD_CTX, bytes: *void, count: u64) -> s32 #c_call;
-    EVP_DigestSignFinal: (ctx: *EVP_MD_CTX, signature: *u8, count: *u64) -> s32 #c_call;
-    ERR_print_errors_cb: (callback: Crypto_Error_Callback, user: *void) #c_call;
-    d2i_PUBKEY: (key: **evp_pkey_st, cursor: **u8, count: Crypto_Long) -> *evp_pkey_st #c_call;
-    d2i_AutoPrivateKey: (key: **evp_pkey_st, cursor: **u8, count: Crypto_Long) -> *evp_pkey_st #c_call;
+    EVP_PKEY_free: (key: *Native_Key) #c_call;
+    EVP_PKEY_is_a: (key: *Native_Key, name: *u8) -> s32 #c_call;
+    EVP_MD_CTX_new: () -> *Digest_State #c_call;
+    EVP_MD_CTX_free: (ctx: *Digest_State) #c_call;
+    EVP_sha256: () -> *Digest_Algorithm #c_call;
+    EVP_DigestVerifyInit: (ctx: *Digest_State, key_context: **Native_Key_Context, digest: *Digest_Algorithm, engine: *Native_Engine, key: *Native_Key) -> s32 #c_call;
+    EVP_DigestVerifyUpdate: (ctx: *Digest_State, bytes: *void, count: u64) -> s32 #c_call;
+    EVP_DigestVerifyFinal: (ctx: *Digest_State, signature: *u8, count: u64) -> s32 #c_call;
+    EVP_DigestSignInit: (ctx: *Digest_State, key_context: **Native_Key_Context, digest: *Digest_Algorithm, engine: *Native_Engine, key: *Native_Key) -> s32 #c_call;
+    EVP_DigestSignUpdate: (ctx: *Digest_State, bytes: *void, count: u64) -> s32 #c_call;
+    EVP_DigestSignFinal: (ctx: *Digest_State, signature: *u8, count: *u64) -> s32 #c_call;
+    ERR_print_errors_cb: (callback: Error_Sink_Proc, user: *void) #c_call;
+    d2i_PUBKEY: (key: **Native_Key, cursor: **u8, count: C_Long) -> *Native_Key #c_call;
+    d2i_AutoPrivateKey: (key: **Native_Key, cursor: **u8, count: C_Long) -> *Native_Key #c_call;
 }
 
-crypto: Crypto_Library;
+native_lib: Libcrypto_Table;
 
-crypto_bind :: (handle: *void, slot: *$T, name: string) -> bool {
-    address := crypto_symbol(handle, temp_c_string(name));
+// Looks up `name` in the library and stores it in `slot`. Returns false when the symbol is missing.
+libcrypto_bind :: (handle: *void, slot: *$T, name: string) -> bool {
+    address := libcrypto_symbol(handle, temp_c_string(name));
 
     slot.* = cast(T) address;
     return address != null;
 }
 
-crypto_der_length :: (data: string) -> bool {
+// Checks that `data` is non-empty and short enough for the native `long` length. Failure counts as a native error.
+require_der_length :: (data: string) -> bool {
     maximum: s64 = 0x7fffffffffffffff;
 
     #if OS == .WINDOWS maximum = 0x7fffffff;
 
     if data.count <= 0 || data.count > maximum || data.data == null {
-        crypto_check(0, #location());
+        native_check(0, #location());
         return false;
     }
 
     return true;
 }
 
-crypto_check :: (result: s32, loc: Source_Code_Location) -> bool {
+// Returns true when `result` is 1. Otherwise logs the native error queue, fails an assertion and returns false.
+native_check :: (result: s32, loc: Source_Code_Location) -> bool {
     if result == 1 return true;
 
     context.logger("Native crypto operation failed\n", context.logger_data,
                    Log_Info.{ common_flags = .ERROR, location = loc });
-    crypto.ERR_print_errors_cb(libressl_error_callback, *context);
+    native_lib.ERR_print_errors_cb(crypto_error_sink, *context);
     assert(false, "Native crypto operation failed");
 
     return false;
 }
 
 #scope_file
-#if OS == .WINDOWS Crypto_Long :: s32;
-else Crypto_Long :: s64;
+#if OS == .WINDOWS C_Long :: s32;
+else C_Long :: s64;
 
 #if OS == .WINDOWS {
-    #if CPU == .ARM64 ANDROID_CRYPTO_LIBRARY :: "libcrypto-3-arm64.dll";
-    else ANDROID_CRYPTO_LIBRARY :: "libcrypto-3-x64.dll";
-    ANDROID_CRYPTO_HINT :: "Install OpenSSL 3 and add the folder that holds it to PATH.";
+    #if CPU == .ARM64 LIBCRYPTO_FILE :: "libcrypto-3-arm64.dll";
+    else LIBCRYPTO_FILE :: "libcrypto-3-x64.dll";
+    LIBCRYPTO_INSTALL_HINT :: "Install OpenSSL 3 and add the folder that holds it to PATH.";
 
-    crypto_kernel32 :: #system_library "kernel32"; @native(external)
-    crypto_load_library :: (name: *u8) -> *void #foreign crypto_kernel32 "LoadLibraryA";
-    crypto_procedure :: (module: *void, name: *u8) -> *void #foreign crypto_kernel32 "GetProcAddress";
+    win_kernel32 :: #system_library "kernel32"; @native(external)
+    win_load_library :: (name: *u8) -> *void #foreign win_kernel32 "LoadLibraryA";
+    win_get_proc :: (module: *void, name: *u8) -> *void #foreign win_kernel32 "GetProcAddress";
 
-    crypto_open :: (name: string) -> *void {
-        return crypto_load_library(temp_c_string(name));
+    libcrypto_open :: (name: string) -> *void {
+        return win_load_library(temp_c_string(name));
     }
 
-    crypto_symbol :: (handle: *void, name: *u8) -> *void {
-        return crypto_procedure(handle, name);
+    libcrypto_symbol :: (handle: *void, name: *u8) -> *void {
+        return win_get_proc(handle, name);
     }
 } else {
     #if OS == .MACOS {
-        ANDROID_CRYPTO_LIBRARY :: "libcrypto.3.dylib";
-        ANDROID_CRYPTO_HINT :: "Install OpenSSL 3 (`brew install openssl@3`) and add its `lib` folder to DYLD_FALLBACK_LIBRARY_PATH.";
-        crypto_loader :: #system_library "libc"; @native(external)
+        LIBCRYPTO_FILE :: "libcrypto.3.dylib";
+        LIBCRYPTO_INSTALL_HINT :: "Install OpenSSL 3 (`brew install openssl@3`) and add its `lib` folder to DYLD_FALLBACK_LIBRARY_PATH.";
+        dl_library :: #system_library "libc"; @native(external)
     } else {
-        ANDROID_CRYPTO_LIBRARY :: "libcrypto.so.3";
-        ANDROID_CRYPTO_HINT :: "Install OpenSSL 3 (for example `apt install libssl3`) or add the folder that holds it to LD_LIBRARY_PATH.";
-        crypto_loader :: #system_library "libdl"; @native(external)
+        LIBCRYPTO_FILE :: "libcrypto.so.3";
+        LIBCRYPTO_INSTALL_HINT :: "Install OpenSSL 3 (for example `apt install libssl3`) or add the folder that holds it to LD_LIBRARY_PATH.";
+        dl_library :: #system_library "libdl"; @native(external)
     }
 
-    CRYPTO_RTLD_NOW :: 2;
-    crypto_dlopen :: (path: *u8, mode: s32) -> *void #foreign crypto_loader "dlopen";
-    crypto_dlsym :: (handle: *void, name: *u8) -> *void #foreign crypto_loader "dlsym";
+    DL_NOW :: 2;
+    c_dlopen :: (path: *u8, mode: s32) -> *void #foreign dl_library "dlopen";
+    c_dlsym :: (handle: *void, name: *u8) -> *void #foreign dl_library "dlsym";
 
-    crypto_open :: (name: string) -> *void {
-        return crypto_dlopen(temp_c_string(name), CRYPTO_RTLD_NOW);
+    libcrypto_open :: (name: string) -> *void {
+        return c_dlopen(temp_c_string(name), DL_NOW);
     }
 
-    crypto_symbol :: (handle: *void, name: *u8) -> *void {
-        return crypto_dlsym(handle, name);
+    libcrypto_symbol :: (handle: *void, name: *u8) -> *void {
+        return c_dlsym(handle, name);
     }
 }

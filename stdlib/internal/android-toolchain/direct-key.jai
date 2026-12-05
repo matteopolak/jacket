@@ -3,78 +3,70 @@
 #import "Basic";
 #scope_export
 
-// Generates a self-signed certificate and private key as two DER files, by running `openssl`.
+// Generates a self-signed certificate and a private key with the `openssl` found on `PATH`, and stores them
+// as two DER files.
 //
-// Creates a folder `<key_name>-XXXXXX` below `out_path` and writes `<key_name>.certificate.der` and
-// `<key_name>.private-key.der` (PKCS#8, unencrypted, mode 0600) into it; the temporary PEM files are removed.
-// The certificate is valid for 365 days and signed with SHA-256. `algorithm` may be `.EC` (P-256) or `.RSA`
-// (2048 bits); `key_size` is ignored. Returns `true` and a key whose paths point at the files, or `false` and
-// an empty key when an argument is rejected, `openssl` fails, or the host is not macOS, Linux or Android; on
-// failure it removes what it made. `key_name` may not contain a slash, backslash or NUL. Runs `openssl` from
-// the `PATH`.
-android_generate_signing_key_direct :: (out_path: string, key_name: string, algorithm := Android_Signing_Key_Signature_Algorithm.EC, key_size := 0, common_name := "Jai Android", organization_name := "Jai", country_code := "US") -> bool, Tc_Android_Signing_Key {
-    // The generator ignores key_size; actual EC/RSA sizes are fixed.
+// A new folder `<key_name>-XXXXXX` is made below `out_path`. It receives `<key_name>.certificate.der` and
+// `<key_name>.private-key.der` (unencrypted PKCS#8, mode 0600); the intermediate PEM and config files are
+// deleted. The certificate is valid for 365 days and signed with SHA-256. `algorithm` is `.EC` (P-256) or `.RSA`
+// (2048 bits); `key_size` has no effect. `key_name` must be non-empty and free of slashes, backslashes and NUL.
+// Returns `true` and a key whose paths name the files. Returns `false` and an empty key for a rejected
+// argument, a failing `openssl`, or a host other than macOS, Linux or Android, and deletes whatever it created.
+android_generate_signing_key_direct :: (out_path: string, key_name: string, algorithm := Generated_Key_Algorithm.EC, key_size := 0, common_name := "Jai Android", organization_name := "Jai", country_code := "US") -> bool, Tc_Android_Signing_Key {
     if algorithm != .EC && algorithm != .RSA return false, .{};
     if key_name.count == 0 return false, .{};
     for byte: key_name if byte == 0 || byte == #char "/" || byte == #char "\\" return false, .{};
 
     #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
-        if !Key_File.make_directory_if_it_does_not_exist(out_path, recursive = true) return false, .{};
+        if !Keygen_File.make_directory_if_it_does_not_exist(out_path, recursive = true) return false, .{};
 
-        template := Key_String.join(out_path, "/", key_name, "-XXXXXX");
+        folder_template := Keygen_Str.join(out_path, "/", key_name, "-XXXXXX");
 
-        defer free(template);
-        writable := to_c_string(template);
+        defer free(folder_template);
+        template_c := to_c_string(folder_template);
 
-        defer free(writable);
-        if !key_mkdtemp(writable) return false, .{};
+        defer free(template_c);
+        if !c_mkdtemp(template_c) return false, .{};
 
-        directory := copy_string(.{ count = template.count, data = writable });
+        directory := copy_string(.{ count = folder_template.count, data = template_c });
 
         defer free(directory);
-        certificate := Key_String.join(directory, "/", key_name, ".certificate.der");
-        private_key := Key_String.join(directory, "/", key_name, ".private-key.der");
-        configuration := Key_String.join(directory, "/openssl.cnf");
-        certificate_pem := Key_String.join(directory, "/certificate.pem");
-        key_pem := Key_String.join(directory, "/private-key.pem");
+        certificate := Keygen_Str.join(directory, "/", key_name, ".certificate.der");
+        private_key := Keygen_Str.join(directory, "/", key_name, ".private-key.der");
+        openssl_config := Keygen_Str.join(directory, "/openssl.cnf");
+        certificate_pem := Keygen_Str.join(directory, "/certificate.pem");
+        key_pem := Keygen_Str.join(directory, "/private-key.pem");
 
-        defer free(configuration);
+        defer free(openssl_config);
         defer free(certificate_pem);
         defer free(key_pem);
-        subject := direct_key_subject(common_name, organization_name, country_code);
+        subject := openssl_subject(common_name, organization_name, country_code);
 
         defer free(subject);
-        generated := Key_File.write_entire_file(configuration, "[req]\ndistinguished_name=subject\n[subject]\n");
+        generated := Keygen_File.write_entire_file(openssl_config, "[req]\ndistinguished_name=subject\n[subject]\n");
         if generated {
             arguments: [..] string;
 
             defer array_free(arguments);
-            for word: string.["openssl", "req", "-new", "-x509", "-nodes", "-utf8", "-sha256", "-days", "365", "-config", configuration, "-subj", subject, "-keyout", key_pem, "-out", certificate_pem, "-newkey"] array_add(*arguments, word);
+            for word: string.["openssl", "req", "-new", "-x509", "-nodes", "-utf8", "-sha256", "-days", "365", "-config", openssl_config, "-subj", subject, "-keyout", key_pem, "-out", certificate_pem, "-newkey"] array_add(*arguments, word);
 
             if algorithm == .EC {
                 for word: string.["ec", "-pkeyopt", "ec_paramgen_curve:prime256v1"] array_add(*arguments, word);
             } else array_add(*arguments, "rsa:2048");
 
-            generated = direct_key_command(arguments);
+            generated = run_openssl(arguments);
         }
 
-        if generated generated = direct_key_command(string.["openssl", "pkcs8", "-topk8", "-nocrypt", "-in", key_pem, "-outform", "DER", "-out", private_key]);
-        if generated generated = direct_key_command(string.["openssl", "x509", "-in", certificate_pem, "-outform", "DER", "-out", certificate]);
+        if generated generated = run_openssl(string.["openssl", "pkcs8", "-topk8", "-nocrypt", "-in", key_pem, "-outform", "DER", "-out", private_key]);
+        if generated generated = run_openssl(string.["openssl", "x509", "-in", certificate_pem, "-outform", "DER", "-out", certificate]);
 
         if generated {
             private_c := to_c_string(private_key);
-            generated = key_chmod(private_c, 0x180) == 0;
+            generated = c_chmod(private_c, 0x180) == 0;
             free(private_c);
         }
 
-        cleaned := true;
-
-        for path: string.[configuration, certificate_pem, key_pem] {
-            if Key_Utilities.file_exists(path) {
-                removed := Key_File.file_delete(path);
-                if !removed cleaned = false;
-            }
-        }
+        cleaned := delete_existing_files(string.[openssl_config, certificate_pem, key_pem]);
 
         if generated && cleaned {
             key: Tc_Android_Signing_Key;
@@ -85,15 +77,11 @@ android_generate_signing_key_direct :: (out_path: string, key_name: string, algo
             return true, key;
         }
 
-        for path: string.[certificate, private_key] {
-            if Key_Utilities.file_exists(path) {
-                removed := Key_File.file_delete(path);
-                if !removed cleaned = false;
-            }
-        }
+        outputs_removed := delete_existing_files(string.[certificate, private_key]);
+        if !outputs_removed cleaned = false;
 
-        removed_directory := Key_File.delete_directory(directory);
-        if !removed_directory cleaned = false;
+        directory_removed := Keygen_File.delete_directory(directory);
+        if !directory_removed cleaned = false;
         if !cleaned context.logger("Direct signing-key cleanup failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
 
         free(certificate);
@@ -107,22 +95,23 @@ android_generate_signing_key_direct :: (out_path: string, key_name: string, algo
 }
 
 #scope_module
-Key_File :: #import "File";
+Keygen_File :: #import "File";
 
-Key_Utilities :: #import "File_Utilities";
+Keygen_Util :: #import "File_Utilities";
 
-Key_String :: #import "String";
+Keygen_Str :: #import "String";
 
-Key_Process :: #import "Process";
+Keygen_Proc :: #import "Process";
 
-direct_key_subject :: (common_name: string, organization_name: string, country_code: string) -> string {
+// Builds the `-subj` value, `/CN=.../O=.../C=...`, escaping slashes and backslashes in each value.
+openssl_subject :: (common_name: string, organization_name: string, country_code: string) -> string {
     builder: String_Builder;
 
     defer free_buffers(*builder);
-    labels: [3] string = .["/CN=", "/O=", "/C="];
+    prefixes: [3] string = .["/CN=", "/O=", "/C="];
 
     for value, i: string.[common_name, organization_name, country_code] {
-        append(*builder, labels[i]);
+        append(*builder, prefixes[i]);
 
         for byte: value {
             if byte == #char "/" || byte == #char "\\" append(*builder, "\\");
@@ -133,8 +122,24 @@ direct_key_subject :: (common_name: string, organization_name: string, country_c
     return builder_to_string(*builder);
 }
 
-direct_key_command :: (arguments: [] string) -> bool {
-    result, output, errors, timed_out := Key_Process.run_command(..arguments, capture_and_return_output = true);
+// Deletes each of `paths` that exists. Returns false when any deletion fails; the rest are still tried.
+delete_existing_files :: (paths: [] string) -> bool {
+    all_removed := true;
+
+    for path: paths {
+        if !Keygen_Util.file_exists(path) continue;
+
+        removed := Keygen_File.file_delete(path);
+        if !removed all_removed = false;
+    }
+
+    return all_removed;
+}
+
+// Runs `openssl` with `arguments` and captures its output. Returns false, after logging the error text, unless
+// it exits with status 0 within the time limit.
+run_openssl :: (arguments: [] string) -> bool {
+    result, output, errors, timed_out := Keygen_Proc.run_command(..arguments, capture_and_return_output = true);
 
     defer free(output);
     defer free(errors);
@@ -150,9 +155,9 @@ direct_key_command :: (arguments: [] string) -> bool {
 using #import "Basic";
 
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
-    key_libc :: #system_library "libc"; @native(external)
-    key_mkdtemp :: (template: *u8) -> *u8 #foreign key_libc "mkdtemp";
-    #if OS == .MACOS Key_Mode :: u16;
-    else Key_Mode :: u32;
-    key_chmod :: (path: *u8, mode: Key_Mode) -> s32 #foreign key_libc "chmod";
+    keygen_libc :: #system_library "libc"; @native(external)
+    c_mkdtemp :: (template: *u8) -> *u8 #foreign keygen_libc "mkdtemp";
+    #if OS == .MACOS Chmod_Mode :: u16;
+    else Chmod_Mode :: u32;
+    c_chmod :: (path: *u8, mode: Chmod_Mode) -> s32 #foreign keygen_libc "chmod";
 }

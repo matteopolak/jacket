@@ -4,210 +4,224 @@
 #scope_export
 
 #scope_export
-// Frees the signer records [apk_v2_read_payload] returned, and the array.
-apk_signers_free :: (signers: *[..] Apk_Signing_Block_V2) {
-    for *signers.* apk_v2_free_arrays(it);
+// Releases the signers [apk_parse_signing_block] returned, and the array that held them.
+apk_signers_release :: (signers: *[..] Parsed_Signer) {
+    for *signers.* signer_release(it);
     array_free(signers.*);
-    signers.* = [..] Apk_Signing_Block_V2.{};
+    signers.* = [..] Parsed_Signer.{};
 }
 
-apk_v2_failure :: (message: string) {
+// Logs `message` as an error and fails an assertion.
+signing_fail :: (message: string) {
     context.logger(message, context.logger_data, Log_Info.{ common_flags = .ERROR });
     assert(false, message);
 }
 
-// Reads the v2 signature pair of the APK signing block `input` and its signers; see [apk_v2_read_payload].
-apk_v2_read_container :: (input: string, verify_structure := false) -> bool, [..] Apk_Signing_Block_V2 {
-    none: [..] Apk_Signing_Block_V2;
+// Reads the signing block `input` and returns its signers; see [parse_signer_sequence].
+//
+// The block must have a matching size at both ends, the magic at the end, and exactly one v2 pair. With
+// `verify_structure` a v3 pair is refused, a padding pair must be all zeros, and any other pair id logs a
+// notice and is skipped.
+apk_parse_signing_block :: (input: string, verify_structure := false) -> bool, [..] Parsed_Signer {
+    none: [..] Parsed_Signer;
     if input.count < 32 || !input.data return false, none;
 
-    size := apk_v2_u64(input.data);
-    if size != cast(u64) (input.count - 8) return false, none;
-    if apk_v2_u64(input.data + input.count - 24) != size return false, none;
+    size_field := get_le64(input.data);
+    if size_field != cast(u64) (input.count - 8) return false, none;
+    if get_le64(input.data + input.count - 24) != size_field return false, none;
 
     magic := string.{ 16, input.data + input.count - 16 };
     if magic != ANDROID_APK_SIGNING_BLOCK_MAGIC return false, none;
 
     pairs := string.{ input.count - 32, input.data + 8 };
-    payload: string;
-    found := false;
+    v2_payload: string;
+    seen_v2 := false;
 
     while pairs.count > 0 {
-        length_ok, length_bytes := apk_v2_take(*pairs, 8);
-        if !length_ok return false, none;
+        size_ok, size_bytes := frame_take(*pairs, 8);
+        if !size_ok return false, none;
 
-        length := apk_v2_u64(length_bytes.data);
-        if length < 4 || length > cast(u64) pairs.count return false, none;
+        pair_size := get_le64(size_bytes.data);
+        if pair_size < 4 || pair_size > cast(u64) pairs.count return false, none;
 
-        pair_ok, pair := apk_v2_take(*pairs, cast(s64) length);
+        pair_ok, pair := frame_take(*pairs, cast(s64) pair_size);
         if !pair_ok return false, none;
 
-        identifier := apk_v2_u32(pair.data);
-        if identifier == SIGNING_BLOCK_ID_V2_SIGNATURE {
-            if found return false, none;
-            found = true;
-            payload = .{ pair.count - 4, pair.data + 4 };
+        pair_id := get_le32(pair.data);
+        if pair_id == BLOCK_ID_V2 {
+            if seen_v2 return false, none;
+            seen_v2 = true;
+            v2_payload = .{ pair.count - 4, pair.data + 4 };
         } else if verify_structure {
-            if identifier == SIGNING_BLOCK_ID_V3_SIGNATURE return false, none;
+            if pair_id == BLOCK_ID_V3 return false, none;
 
-            if identifier == SIGNING_BLOCK_ID_VERITY_PADDING {
-                padding := string.{ pair.count - 4, pair.data + 4 };
-                for byte: padding if byte != 0 return false, none;
+            if pair_id == BLOCK_ID_PADDING {
+                filler := string.{ pair.count - 4, pair.data + 4 };
+                for byte: filler if byte != 0 return false, none;
             } else {
-                // V3.1 follows the unknown-ID path, unlike v3.
                 context.logger("Unknown APK signing block ID\n", context.logger_data, .{});
             }
         }
     }
 
-    if !found return false, none;
+    if !seen_v2 return false, none;
 
-    return apk_v2_read_payload(payload);
+    return parse_signer_sequence(v2_payload);
 }
 
-// Reads a length-prefixed sequence of one or more signers. Returns `false` and no records when any signer is
-// malformed or uses an algorithm other than ECDSA with SHA-256.
-apk_v2_read_payload :: (input: string) -> bool, [..] Apk_Signing_Block_V2 {
-    none: [..] Apk_Signing_Block_V2;
-    result: [..] Apk_Signing_Block_V2;
-    complete := false;
+// Reads a length-prefixed sequence of length-prefixed signers, at least one.
+//
+// Returns `false` and no signers when any signer is malformed or uses an algorithm other than ECDSA with SHA-256.
+parse_signer_sequence :: (input: string) -> bool, [..] Parsed_Signer {
+    none: [..] Parsed_Signer;
+    parsed: [..] Parsed_Signer;
+    all_read := false;
 
-    defer if !complete apk_signers_free(*result);
+    defer if !all_read apk_signers_release(*parsed);
 
     cursor := input;
-    signers_ok, signers := apk_v2_take_length32(*cursor);
+    sequence_ok, sequence := frame_take_prefixed(*cursor);
 
-    if !signers_ok || cursor.count != 0 || signers.count == 0 return false, none;
+    if !sequence_ok || cursor.count != 0 || sequence.count == 0 return false, none;
 
-    while signers.count > 0 {
-        signer_ok, signer := apk_v2_take_length32(*signers);
+    while sequence.count > 0 {
+        signer_ok, signer_bytes := frame_take_prefixed(*sequence);
         if !signer_ok return false, none;
 
-        valid, record := apk_v2_read_signer(signer);
+        valid, signer := parse_one_signer(signer_bytes);
         if !valid return false, none;
 
-        array_add(*result, record);
+        array_add(*parsed, signer);
     }
 
-    complete = true;
+    all_read = true;
 
-    return true, result;
+    return true, parsed;
 }
 
-// Reads one signer: its signed data (one digest, one or more certificates, no attributes), one signature and
-// its public key. The first certificate is the signer's own; the others are its chain.
-apk_v2_read_signer :: (input: string) -> bool, Apk_Signing_Block_V2 {
-    result: Apk_Signing_Block_V2;
+// Reads one signer: signed data, then signatures, then the public key. The signed data holds exactly one
+// digest, one or more certificates (the first is the signer's, the others its chain) and no attributes.
+// There is exactly one signature.
+parse_one_signer :: (input: string) -> bool, Parsed_Signer {
+    signer: Parsed_Signer;
     complete := false;
 
-    defer if !complete apk_v2_free_arrays(*result);
+    defer if !complete signer_release(*signer);
 
-    signer := input;
-    data_ok, signed_data := apk_v2_take_length32(*signer);
+    cursor := input;
+    data_ok, signed_data := frame_take_prefixed(*cursor);
 
     if !data_ok return false, .{};
 
-    signatures_ok, signatures := apk_v2_take_length32(*signer);
+    signatures_ok, signatures := frame_take_prefixed(*cursor);
     if !signatures_ok return false, .{};
 
-    spki_ok, spki := apk_v2_take_length32(*signer);
-    if !spki_ok || spki.count == 0 || signer.count != 0 return false, .{};
+    key_ok, public_key := frame_take_prefixed(*cursor);
+    if !key_ok || public_key.count == 0 || cursor.count != 0 return false, .{};
 
-    cursor := signed_data;
-    digests_ok, digests := apk_v2_take_length32(*cursor);
+    inside := signed_data;
+    digests_ok, digests := frame_take_prefixed(*inside);
 
     if !digests_ok return false, .{};
 
-    certificates_ok, certificates := apk_v2_take_length32(*cursor);
+    certificates_ok, certificates := frame_take_prefixed(*inside);
     if !certificates_ok || certificates.count == 0 return false, .{};
 
-    attributes_ok, attributes := apk_v2_take_length32(*cursor);
-    if !attributes_ok || attributes.count != 0 || cursor.count != 0 return false, .{};
+    attributes_ok, attributes := frame_take_prefixed(*inside);
+    if !attributes_ok || attributes.count != 0 || inside.count != 0 return false, .{};
 
-    digest_record_ok, digest_record := apk_v2_take_length32(*digests);
-    if !digest_record_ok || digests.count != 0 return false, .{};
+    digest_entry_ok, digest_entry := frame_take_prefixed(*digests);
+    if !digest_entry_ok || digests.count != 0 return false, .{};
 
-    digest_id_ok, digest_id := apk_v2_take(*digest_record, 4);
-    if !digest_id_ok || apk_v2_u32(digest_id.data) != cast(u32) Algorithm_Id.ECDSA_SHA256 return false, .{};
+    digest_algorithm_ok, digest_algorithm := frame_take(*digest_entry, 4);
+    if !digest_algorithm_ok || get_le32(digest_algorithm.data) != cast(u32) Sig_Algorithm.ECDSA_SHA256 return false, .{};
 
-    digest_ok, digest := apk_v2_take_length32(*digest_record);
-    if !digest_ok || digest.count != 32 || digest_record.count != 0 return false, .{};
+    digest_ok, digest := frame_take_prefixed(*digest_entry);
+    if !digest_ok || digest.count != 32 || digest_entry.count != 0 return false, .{};
 
-    signature_record_ok, signature_record := apk_v2_take_length32(*signatures);
-    if !signature_record_ok || signatures.count != 0 return false, .{};
+    signature_entry_ok, signature_entry := frame_take_prefixed(*signatures);
+    if !signature_entry_ok || signatures.count != 0 return false, .{};
 
-    signature_id_ok, signature_id := apk_v2_take(*signature_record, 4);
-    if !signature_id_ok || apk_v2_u32(signature_id.data) != cast(u32) Algorithm_Id.ECDSA_SHA256 return false, .{};
+    signature_algorithm_ok, signature_algorithm := frame_take(*signature_entry, 4);
+    if !signature_algorithm_ok || get_le32(signature_algorithm.data) != cast(u32) Sig_Algorithm.ECDSA_SHA256 return false, .{};
 
-    signature_ok, signature := apk_v2_take_length32(*signature_record);
-    if !signature_ok || signature.count == 0 || signature_record.count != 0 return false, .{};
+    signature_ok, signature := frame_take_prefixed(*signature_entry);
+    if !signature_ok || signature.count == 0 || signature_entry.count != 0 return false, .{};
 
     while certificates.count > 0 {
-        certificate_ok, certificate := apk_v2_take_length32(*certificates);
+        certificate_ok, certificate := frame_take_prefixed(*certificates);
         if !certificate_ok || certificate.count == 0 return false, .{};
 
-        array_add(*result.certificates, .{ certificate });
+        array_add(*signer.certificates, .{ certificate });
     }
 
-    array_add(*result.digests, .{ .ECDSA_SHA256, digest });
-    array_add(*result.signatures, .{ .ECDSA_SHA256, signature });
-    result.signed_data = signed_data;
-    result.subject_public_key_info = spki;
+    array_add(*signer.digests, .{ .ECDSA_SHA256, digest });
+    array_add(*signer.signatures, .{ .ECDSA_SHA256, signature });
+    signer.signed_data = signed_data;
+    signer.subject_public_key_info = public_key;
     complete = true;
 
-    return true, result;
+    return true, signer;
 }
 
-apk_v2_free_arrays :: (block: *Apk_Signing_Block_V2) {
-    array_free(block.digests);
-    array_free(block.signatures);
-    array_free(block.certificates);
-    block.* = .{};
+// Frees the arrays of `signer` and clears it.
+signer_release :: (signer: *Parsed_Signer) {
+    array_free(signer.digests);
+    array_free(signer.signatures);
+    array_free(signer.certificates);
+    signer.* = .{};
 }
 
-apk_v2_take :: (cursor: *string, length: s64) -> bool, string {
+// Splits `length` bytes off the front of `cursor`. Returns false, without changing `cursor`, when fewer remain.
+frame_take :: (cursor: *string, length: s64) -> bool, string {
     if cursor.count < 0 || length < 0 || length > cursor.count return false, "";
     if length > 0 && !cursor.data return false, "";
 
-    value := string.{ length, cursor.data };
+    head := string.{ length, cursor.data };
 
     if length > 0 cursor.data += length;
 
     cursor.count -= length;
 
-    return true, value;
+    return true, head;
 }
 
-apk_v2_take_length32 :: (cursor: *string) -> bool, string {
+// Splits a field with a 4-byte little-endian length off the front of `cursor`. `cursor` moves only when the
+// length and the whole field are present.
+frame_take_prefixed :: (cursor: *string) -> bool, string {
     remaining := cursor.*;
-    ok, bytes := apk_v2_take(*remaining, 4);
+    length_ok, length_bytes := frame_take(*remaining, 4);
 
-    if !ok return false, "";
+    if !length_ok return false, "";
 
-    length := apk_v2_u32(bytes.data);
-    value_ok, value := apk_v2_take(*remaining, cast(s64) length);
+    field_length := get_le32(length_bytes.data);
+    field_ok, field := frame_take(*remaining, cast(s64) field_length);
 
-    if !value_ok return false, "";
+    if !field_ok return false, "";
 
     cursor.* = remaining;
 
-    return true, value;
+    return true, field;
 }
 
-apk_v2_u32 :: (bytes: *u8) -> u32 {
+// Reads a little-endian u32.
+get_le32 :: (bytes: *u8) -> u32 {
     value: u32;
     for index: 0..3 value |= (cast(u32) bytes[index]) << (8 * index);
     return value;
 }
 
-apk_v2_write_u32 :: (bytes: *u8, value: u32) {
+// Writes `value` as a little-endian u32.
+put_le32 :: (bytes: *u8, value: u32) {
     for index: 0..3 bytes[index] = cast(u8) ((value >> (8 * index)) & 255);
 }
 
-apk_v2_write_u64 :: (bytes: *u8, value: u64) {
+// Writes `value` as a little-endian u64.
+put_le64 :: (bytes: *u8, value: u64) {
     for index: 0..7 bytes[index] = cast(u8) ((value >> (8 * index)) & 255);
 }
 
-apk_v2_u64 :: (bytes: *u8) -> u64 {
-    return (cast(u64) apk_v2_u32(bytes)) | ((cast(u64) apk_v2_u32(bytes + 4)) << 32);
+// Reads a little-endian u64.
+get_le64 :: (bytes: *u8) -> u64 {
+    return (cast(u64) get_le32(bytes)) | ((cast(u64) get_le32(bytes + 4)) << 32);
 }

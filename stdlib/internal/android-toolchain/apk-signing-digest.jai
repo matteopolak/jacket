@@ -3,14 +3,15 @@
 #import "Basic";
 #scope_export
 
-// Returns the APK signature scheme v2 content digest of `apk`.
+// Computes the v2 content digest of `apk`.
 //
-// Hashes the ZIP content, the central directory and the end record in 1 MiB chunks, then hashes the chunk
-// digests together. While it runs, the end record's directory offset in `apk` is set to the end of the content
-// (where an unsigned APK's directory starts) and restored afterward, so do not digest one APK from two
-// threads. Only `.SHA256` is supported and the APK must be fully loaded; other arguments fail an assertion and
-// return zeros.
-apk_compute_digest_libressl :: (apk: Android_Apk, algorithm: Digest_Hash_Algorithm) -> [SHA256_DIGEST_LENGTH] u8 {
+// The ZIP content, the central directory and the end record are cut into 1 MiB chunks. Each chunk is hashed
+// with a 0xa5 marker byte and its length in front, and the chunk hashes are hashed again with a 0x5a marker, the
+// chunk count and the hashes. While this runs, the end record's central directory offset is set to the end of
+// the content, where an unsigned APK's directory starts, and restored afterward; digesting one APK from two
+// threads at once is therefore not allowed. Only `.SHA256` is implemented and the APK must be fully loaded.
+// Other arguments fail an assertion and return zeros.
+apk_content_digest :: (apk: Android_Apk, algorithm: Content_Hash) -> [SHA256_BYTES] u8 {
     assert(algorithm == .SHA256, "APK digest supports SHA256 only");
     assert(apk.entire_apk_is_loaded, "APK digest requires the entire APK");
     assert(apk.content.count >= 0 && apk.content.count <= 0xffffffff, "APK content exceeds ZIP32 offset range");
@@ -18,53 +19,54 @@ apk_compute_digest_libressl :: (apk: Android_Apk, algorithm: Digest_Hash_Algorit
     assert(apk.end_of_central_directory.count >= ZIP_END_OF_CENTRAL_DIRECTORY_RECORD_SIZE, "APK end record is truncated");
     if algorithm != .SHA256 || !apk.entire_apk_is_loaded return .{};
 
-    original := zip_eocd_get_start_of_central_directory_offset(apk.end_of_central_directory);
+    stored_offset := zip_eocd_get_start_of_central_directory_offset(apk.end_of_central_directory);
 
     zip_eocd_set_start_of_central_directory_offset(apk.end_of_central_directory, cast(u32) apk.content.count);
-    defer zip_eocd_set_start_of_central_directory_offset(apk.end_of_central_directory, original);
+    defer zip_eocd_set_start_of_central_directory_offset(apk.end_of_central_directory, stored_offset);
 
-    sections := string.[apk.content, apk.central_directory, apk.end_of_central_directory];
-    chunk_count: u64;
+    regions := string.[apk.content, apk.central_directory, apk.end_of_central_directory];
+    total_chunks: u64;
 
-    for section: sections {
-        assert(section.count >= 0 && (section.count == 0 || section.data != null), "APK digest requires readable section storage");
-        chunk_count += cast(u64) (section.count / APK_V2_CHUNK_SIZE);
-        if section.count % APK_V2_CHUNK_SIZE != 0 chunk_count += 1;
+    for region: regions {
+        assert(region.count >= 0 && (region.count == 0 || region.data != null), "APK digest requires readable section storage");
+        total_chunks += cast(u64) (region.count / DIGEST_CHUNK_BYTES);
+        if region.count % DIGEST_CHUNK_BYTES != 0 total_chunks += 1;
     }
 
-    assert(chunk_count <= 0xffffffff, "APK chunk count exceeds uint32");
+    assert(total_chunks <= 0xffffffff, "APK chunk count exceeds uint32");
 
-    root := alloc_string(5 + cast(s64) chunk_count * SHA256_DIGEST_LENGTH);
+    top_input := alloc_string(5 + cast(s64) total_chunks * SHA256_BYTES);
 
-    defer free(root);
-    root.data[0] = 0x5a;
-    apk_v2_write_u32(root.data + 1, cast(u32) chunk_count);
-    // One reusable heap buffer avoids a megabyte on the stack for each chunk.
-    leaf := alloc_string(5 + APK_V2_CHUNK_SIZE);
+    defer free(top_input);
+    top_input.data[0] = 0x5a;
+    put_le32(top_input.data + 1, cast(u32) total_chunks);
 
-    defer free(leaf);
-    leaf.data[0] = 0xa5;
-    output_offset := 5;
+    // One heap buffer serves every chunk, so no megabyte lives on the stack.
+    chunk_input := alloc_string(5 + DIGEST_CHUNK_BYTES);
 
-    for section: sections {
-        position: s64;
-        while position < section.count {
-            count := min(APK_V2_CHUNK_SIZE, section.count - position);
+    defer free(chunk_input);
+    chunk_input.data[0] = 0xa5;
+    write_at := 5;
 
-            apk_v2_write_u32(leaf.data + 1, cast(u32) count);
-            memcpy(leaf.data + 5, section.data + position, count);
-            hash := sha256(string.{ count + 5, leaf.data });
+    for region: regions {
+        offset: s64;
+        while offset < region.count {
+            length := min(DIGEST_CHUNK_BYTES, region.count - offset);
 
-            memcpy(root.data + output_offset, hash.data, SHA256_DIGEST_LENGTH);
-            output_offset += SHA256_DIGEST_LENGTH;
-            position += count;
+            put_le32(chunk_input.data + 1, cast(u32) length);
+            memcpy(chunk_input.data + 5, region.data + offset, length);
+            chunk_hash := sha256(string.{ length + 5, chunk_input.data });
+
+            memcpy(top_input.data + write_at, chunk_hash.data, SHA256_BYTES);
+            write_at += SHA256_BYTES;
+            offset += length;
         }
     }
 
-    return sha256(root);
+    return sha256(top_input);
 }
 
 #scope_export
-SHA256_DIGEST_LENGTH :: 32;
+SHA256_BYTES :: 32;
 
-APK_V2_CHUNK_SIZE :: 1048576;
+DIGEST_CHUNK_BYTES :: 1048576;

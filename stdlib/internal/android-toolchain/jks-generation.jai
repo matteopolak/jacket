@@ -4,12 +4,12 @@
 #scope_export
 
 #scope_export
-// Runs `keytool` at `executable` to create the JKS store `keystore_path` holding one key, with `password` for
-// both the store and the key. The password goes through the environment, never the command line; see
-// [android_run_with_password]. `bits` is ignored for `EC`, which uses P-256. Logs an error and returns `false`
+// Runs the `keytool` at `executable` to create the JKS store `keystore_path` with one key. `password` protects
+// both the store and the key and travels through the environment (see [android_run_with_password]), never the
+// command line. `bits` is not used for `EC`, which always gets P-256. Returns `false` after a logged error
 // when `keytool` fails.
 jks_run_keytool :: (executable: string, keystore_path: string, alias: string, password: string, algorithm_name: string, bits: int, subject: string, validity_days: int) -> bool {
-    arguments := jks_keytool_arguments(executable, keystore_path, alias, algorithm_name, bits, subject, validity_days);
+    arguments := keytool_genkeypair_arguments(executable, keystore_path, alias, algorithm_name, bits, subject, validity_days);
 
     defer array_free(arguments);
     result, output, errors, timed_out := android_run_with_password(arguments, password);
@@ -25,9 +25,9 @@ jks_run_keytool :: (executable: string, keystore_path: string, alias: string, pa
     return true;
 }
 
-// Returns the `keytool -genkeypair` command line for [jks_run_keytool]. The strings are borrowed, except the
-// numbers, which are in temporary storage.
-jks_keytool_arguments :: (executable: string, keystore_path: string, alias: string, algorithm_name: string, bits: int, subject: string, validity_days: int) -> [..] string {
+// Builds the `keytool -genkeypair` command line that [jks_run_keytool] runs. The strings are borrowed, except
+// the numbers, which live in temporary storage.
+keytool_genkeypair_arguments :: (executable: string, keystore_path: string, alias: string, algorithm_name: string, bits: int, subject: string, validity_days: int) -> [..] string {
     arguments: [..] string;
 
     for word: string.[executable, "-genkeypair", "-noprompt", "-storetype", "JKS", "-keystore", keystore_path, "-alias", alias, "-storepass:env", ANDROID_KEYSTORE_PASSWORD_VARIABLE, "-keypass:env", ANDROID_KEYSTORE_PASSWORD_VARIABLE, "-dname", subject, "-validity", tprint("%", validity_days), "-keyalg", algorithm_name] array_add(*arguments, word);
@@ -46,15 +46,15 @@ DEFAULT_KEYSTORE_ALIAS :: "jaiiskewl";
 
 DEFAULT_KEYSTORE_PASSWORD :: "password";
 
-// Returns the `-dname` text for a key: each value quoted, with quotes and backslashes escaped.
+// Builds the `-dname` value for a key. Each value is quoted, with quotes and backslashes escaped.
 jks_distinguished_name :: (common_name: string, organization_name: string, country_code: string) -> string {
     builder: String_Builder;
 
     defer free_buffers(*builder);
-    labels: [3] string = .["CN=", ",O=", ",C="];
+    prefixes: [3] string = .["CN=", ",O=", ",C="];
 
     for value, i: string.[common_name, organization_name, country_code] {
-        append(*builder, labels[i]);
+        append(*builder, prefixes[i]);
         append(*builder, "\"");
 
         for byte: value {

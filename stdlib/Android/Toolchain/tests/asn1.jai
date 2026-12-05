@@ -7,13 +7,13 @@ main :: () {
     // Short and long length forms.
     for input: string.["\x05", "\x81\x80", "\x82\x01\x00"] {
         cursor := input;
-        ok, length := T.parse_wire_length(*cursor);
+        ok, length := T.der_read_length(*cursor);
         print("length from % bytes: %\n", input.count, length);
         assert(ok && cursor.count == 0);
     }
 
     cursor := "\x82\x01\x00";
-    _, length := T.parse_wire_length(*cursor);
+    _, length := T.der_read_length(*cursor);
 
     assert(length == 256);
 
@@ -21,23 +21,23 @@ main :: () {
     der := "\x30\x06\x02\x01\x05\x02\x01\x07\xff";
 
     cursor = der;
-    ok, value := T.parse_wire_value(*cursor);
+    ok, value := T.der_read_element(*cursor);
 
-    print("sequence: content %, whole %, left %\n", value.content.count, value.value_data.count, cursor.count);
+    print("sequence: content %, whole %, left %\n", value.content.count, value.encoded.count, cursor.count);
     assert(ok);
-    assert(value.universal_type == .SEQUENCE && value.length_value == .CONSTRUCTED && value.class == .UNIVERSAL);
-    assert(value.content.count == 6 && value.value_data.count == 8 && cursor.count == 1);
+    assert(value.universal_type == .SEQUENCE && value.form == .CONSTRUCTED && value.class == .UNIVERSAL);
+    assert(value.content.count == 6 && value.encoded.count == 8 && cursor.count == 1);
 
     inner := value.content;
-    first_ok, first := T.parse_wire_value(*inner);
+    first_ok, first := T.der_read_element(*inner);
 
     assert(first_ok && first.universal_type == .INTEGER && first.content == "\x05");
-    second_ok, second := T.parse_wire_value(*inner);
+    second_ok, second := T.der_read_element(*inner);
 
     assert(second_ok && second.content == "\x07" && inner.count == 0);
 
     // 1.2.840.113549.1.1.11
-    oid := T.asn1_decode_object_identifier("\x2a\x86\x48\x86\xf7\x0d\x01\x01\x0b");
+    oid := T.der_decode_oid("\x2a\x86\x48\x86\xf7\x0d\x01\x01\x0b");
 
     print("oid arcs: %\n", oid.parts_count);
     assert(oid.parts_count == 7);

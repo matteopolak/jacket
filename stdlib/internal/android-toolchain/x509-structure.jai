@@ -3,165 +3,165 @@
 #import "Basic";
 #scope_export
 
-// Returns the SubjectPublicKeyInfo SEQUENCE of a DER X.509 certificate.
+// Returns the SubjectPublicKeyInfo element of a DER X.509 certificate.
 //
-// Walks the certificate structure to the key field without decoding other fields. The certificate version,
-// when present, must be 1, 2 or 3. Returns an empty value, after logging an error that also fails an
-// assertion, when the structure is not as expected. The signature, validity dates and extensions are not
-// checked.
-x509_get_subject_public_key_info :: (certificate_data: string) -> ASN1_Value {
-    encoded := certificate_data;
-    valid, certificate := x509_field(*encoded, .SEQUENCE);
+// Only the structure up to the key is walked; serial numbers are skipped, never decoded, since they can exceed
+// 64 bits. A version, when present, must be 1, 2 or 3. When the structure is not as expected the result is
+// empty, after a logged error and a failed assertion.
+x509_public_key_info :: (certificate_data: string) -> Asn_Element {
+    rest := certificate_data;
+    cert_ok, certificate := x509_expect(*rest, .SEQUENCE);
 
-    if !valid return .{};
+    if !cert_ok return .{};
 
-    fields := certificate.content;
-    valid_body, body := x509_field(*fields, .SEQUENCE);
+    certificate_fields := certificate.content;
+    tbs_ok, tbs := x509_expect(*certificate_fields, .SEQUENCE);
 
-    if !valid_body return .{};
+    if !tbs_ok return .{};
 
-    fields = body.content;
-    if !x509_skip_version(*fields) return .{};
+    fields := tbs.content;
+    if !x509_skip_optional_version(*fields) return .{};
 
-    // Skip serial, signature algorithm, issuer, validity and subject structurally.
-    // Serials can exceed s64; extracting the key must not decode them as integers.
-    for expected: ASN1_Universal_Type.[.INTEGER, .SEQUENCE, .SEQUENCE, .SEQUENCE, .SEQUENCE] {
-        valid_field := x509_field(*fields, expected);
-        if !valid_field return .{};
+    // serial, signature algorithm, issuer, validity, subject
+    for expected: Asn_Universal.[.INTEGER, .SEQUENCE, .SEQUENCE, .SEQUENCE, .SEQUENCE] {
+        field_ok := x509_expect(*fields, expected);
+        if !field_ok return .{};
     }
 
-    valid_key, key := x509_field(*fields, .SEQUENCE);
-    if !valid_key return .{};
+    key_ok, key := x509_expect(*fields, .SEQUENCE);
+    if !key_ok return .{};
 
     return key;
 }
 
 #scope_export
-// Checks that `certificate_data` is exactly one DER X.509 certificate, as an APK signer's certificate must be.
+// Checks that `certificate_data` is exactly one DER X.509 certificate of the shape an APK signer needs.
 //
-// The certificate must be a SEQUENCE of the to-be-signed part, a signature algorithm and a BIT STRING, with
-// nothing after it. The to-be-signed part must hold, in order, an optional version (1, 2 or 3), the serial,
-// the same signature algorithm as the outer one, the issuer, a validity of two times, the subject and the
-// public key, then only the optional `[1]`, `[2]` and `[3]` fields in that order. Returns `false` after
-// logging an error that also fails an assertion otherwise. The signature, the dates and the extensions'
-// contents are not checked: an APK signer's certificate may be self-signed and expired.
-x509_check_certificate :: (certificate_data: string) -> bool {
-    encoded := certificate_data;
-    valid, certificate := x509_field(*encoded, .SEQUENCE);
+// The outer SEQUENCE holds the to-be-signed part, a signature algorithm and a BIT STRING, with nothing after
+// it. The to-be-signed part holds, in order: an optional version (1, 2 or 3), the serial, the same algorithm
+// as the outer one, the issuer, a validity of two times, the subject and the public key. Only the optional
+// fields `[1]`, `[2]` and `[3]` may follow, in that order and at most once each. A violation returns `false`
+// after a logged error and a failed assertion. The signature, the dates and the extension contents are not
+// checked, so self-signed and expired certificates pass.
+x509_validate_signer_certificate :: (certificate_data: string) -> bool {
+    rest := certificate_data;
+    cert_ok, certificate := x509_expect(*rest, .SEQUENCE);
 
-    if !valid return false;
+    if !cert_ok return false;
 
-    if encoded.count != 0 {
-        wire_failure("unexpected bytes after the X.509 certificate");
+    if rest.count != 0 {
+        der_fail("unexpected bytes after the X.509 certificate");
         return false;
     }
 
-    parts := certificate.content;
-    valid_body, body := x509_field(*parts, .SEQUENCE);
+    outer := certificate.content;
+    tbs_ok, tbs := x509_expect(*outer, .SEQUENCE);
 
-    if !valid_body return false;
+    if !tbs_ok return false;
 
-    valid_algorithm, algorithm := x509_field(*parts, .SEQUENCE);
-    if !valid_algorithm return false;
+    outer_algorithm_ok, outer_algorithm := x509_expect(*outer, .SEQUENCE);
+    if !outer_algorithm_ok return false;
 
-    valid_signature := x509_field(*parts, .BIT_STRING);
-    if !valid_signature return false;
+    signature_ok := x509_expect(*outer, .BIT_STRING);
+    if !signature_ok return false;
 
-    if parts.count != 0 {
-        wire_failure("unexpected field after the X.509 certificate signature");
+    if outer.count != 0 {
+        der_fail("unexpected field after the X.509 certificate signature");
         return false;
     }
 
-    fields := body.content;
-    if !x509_skip_version(*fields) return false;
+    fields := tbs.content;
+    if !x509_skip_optional_version(*fields) return false;
 
-    valid_serial := x509_field(*fields, .INTEGER);
-    if !valid_serial return false;
+    serial_ok := x509_expect(*fields, .INTEGER);
+    if !serial_ok return false;
 
-    valid_inner, inner := x509_field(*fields, .SEQUENCE);
-    if !valid_inner return false;
+    inner_algorithm_ok, inner_algorithm := x509_expect(*fields, .SEQUENCE);
+    if !inner_algorithm_ok return false;
 
-    if inner.value_data != algorithm.value_data {
-        wire_failure("X.509 certificate names two signature algorithms");
+    if inner_algorithm.encoded != outer_algorithm.encoded {
+        der_fail("X.509 certificate names two signature algorithms");
         return false;
     }
 
-    valid_issuer := x509_field(*fields, .SEQUENCE);
-    if !valid_issuer return false;
+    issuer_ok := x509_expect(*fields, .SEQUENCE);
+    if !issuer_ok return false;
 
-    valid_validity, validity := x509_field(*fields, .SEQUENCE);
-    if !valid_validity return false;
+    validity_ok, validity := x509_expect(*fields, .SEQUENCE);
+    if !validity_ok return false;
 
     times := validity.content;
 
     for 1..2 {
-        valid_time, time := parse_wire_value(*times);
-        if !valid_time return false;
+        time_ok, time := der_read_element(*times);
+        if !time_ok return false;
 
         if time.class != .UNIVERSAL || (time.universal_type != .UTC_TIME && time.universal_type != .GENERALIZED_TIME) {
-            wire_failure("unexpected X.509 certificate validity time");
+            der_fail("unexpected X.509 certificate validity time");
             return false;
         }
     }
 
     if times.count != 0 {
-        wire_failure("unexpected X.509 certificate validity field");
+        der_fail("unexpected X.509 certificate validity field");
         return false;
     }
 
-    for expected: ASN1_Universal_Type.[.SEQUENCE, .SEQUENCE] {
-        valid_field := x509_field(*fields, expected);
-        if !valid_field return false;
+    // subject and public key
+    for expected: Asn_Universal.[.SEQUENCE, .SEQUENCE] {
+        field_ok := x509_expect(*fields, expected);
+        if !field_ok return false;
     }
 
-    // issuerUniqueID [1], subjectUniqueID [2] and extensions [3], each at most once and in that order.
-    last: u8;
+    // issuerUniqueID [1], subjectUniqueID [2], extensions [3]
+    previous_number: u8;
 
     while fields.count > 0 {
-        valid_extra, extra := parse_wire_value(*fields);
-        if !valid_extra return false;
+        trailer_ok, trailer := der_read_element(*fields);
+        if !trailer_ok return false;
 
-        if extra.class != .CONTEXT_SPECIFIC || extra.number < 1 || extra.number > 3 || extra.number <= last {
-            wire_failure("unexpected X.509 certificate field after the public key");
+        if trailer.class != .CONTEXT_SPECIFIC || trailer.number < 1 || trailer.number > 3 || trailer.number <= previous_number {
+            der_fail("unexpected X.509 certificate field after the public key");
             return false;
         }
 
-        last = extra.number;
+        previous_number = trailer.number;
     }
 
     return true;
 }
 
-// Skips the version at the front of the to-be-signed fields, which is `[0] EXPLICIT` with a default, unlike the
-// mandatory serial field after it. Only versions 1, 2 and 3 are accepted.
-x509_skip_version :: (fields: *string) -> bool {
+// Skips the optional `[0]` version element at the front of `fields`. Versions 1, 2 and 3 are accepted.
+x509_skip_optional_version :: (fields: *string) -> bool {
     if fields.count == 0 || fields.data[0] != 0xa0 return true;
 
-    valid_version, version := parse_wire_value(fields);
-    if !valid_version return false;
+    wrapper_ok, wrapper := der_read_element(fields);
+    if !wrapper_ok return false;
 
-    version_content := version.content;
-    valid_number, number := x509_field(*version_content, .INTEGER);
+    inside := wrapper.content;
+    number_ok, number := x509_expect(*inside, .INTEGER);
 
-    if !valid_number return false;
+    if !number_ok return false;
 
-    if version_content.count != 0 || number.content.count != 1 || number.content[0] > 2 {
-        wire_failure("unsupported X.509 certificate version");
+    if inside.count != 0 || number.content.count != 1 || number.content[0] > 2 {
+        der_fail("unsupported X.509 certificate version");
         return false;
     }
 
     return true;
 }
 
-x509_field :: (cursor: *string, expected: ASN1_Universal_Type) -> bool, ASN1_Value {
-    valid, value := parse_wire_value(cursor);
-    if !valid return false, .{};
+// Reads one element from `cursor` and checks that it is a universal element of type `expected`. A SEQUENCE
+// must also be constructed.
+x509_expect :: (cursor: *string, expected: Asn_Universal) -> bool, Asn_Element {
+    ok, element := der_read_element(cursor);
+    if !ok return false, .{};
 
-    if value.class != .UNIVERSAL || value.universal_type != expected ||
-       (expected == .SEQUENCE && value.length_value != .CONSTRUCTED) {
-        wire_failure("unexpected X.509 certificate field");
+    if element.class != .UNIVERSAL || element.universal_type != expected ||
+       (expected == .SEQUENCE && element.form != .CONSTRUCTED) {
+        der_fail("unexpected X.509 certificate field");
         return false, .{};
     }
 
-    return true, value;
+    return true, element;
 }
