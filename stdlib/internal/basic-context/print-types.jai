@@ -5,7 +5,7 @@ Formatter :: struct {
 }
 
 // Print settings for one float. Build one with `formatFloat` and pass it to `print` or `tprint` in place of the number.
-// Sources: [@mimhufford/adventofcode, 2015/2015.jai:14], [@arjenwitteveen/jai-midi, module.jai:159], [@chowdhury-dsp/wdf_compiler, tests/analog_eq/analog_eq_test.jai:49]
+// Sources: [@jblow-stream-2022-01-23-chadly-sector, 2:30:34], [@mimhufford/adventofcode, 2015/2015.jai:14], [@arjenwitteveen/jai-midi, module.jai:159]
 FormatFloat :: struct {
     #as using formatter: Formatter;
     width := -1;
@@ -36,7 +36,7 @@ FormatFloat :: struct {
 
 // Print settings for one struct: the brackets, the separators, when to switch to the long form. Build one with
 // `formatStruct`.
-// Sources: [@weirdbirds/jay_ecs, archetype.jai:199], [@ivo-balbaert/the_way_to_jai, examples/30/30.4_build_options.jai:37], [@marvhus/lang, src/lexer.jai:72]
+// Sources: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 2:20:32], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 0:01:47], [@weirdbirds/jay_ecs, archetype.jai:199]
 FormatStruct :: struct {
     #as using formatter: Formatter;
     draw_type_name := false;
@@ -58,7 +58,7 @@ FormatStruct :: struct {
 // format := FormatArray.{ value = numbers, separator = " | ", begin_string = "<", end_string = ">" };
 // assert(tprint("%", format) == "<1 | 2 | 3>");
 // ```
-// Sources: [@jblow-stream-2020-12-04-compiler-attacc-bacc-end-3, 4:09:11], [@rluba/jai-postgres, examples/Jaipgvector.jai:62], [@tracemyers/ack, log.jai:151]
+// Sources: [@jblow-stream-2022-01-23-chadly-sector, 2:30:40], [@jblow-stream-2020-12-04-compiler-attacc-bacc-end-3, 4:09:11], [@rluba/jai-postgres, examples/Jaipgvector.jai:62]
 FormatArray :: struct {
     #as using formatter: Formatter;
     separator := ", ";
@@ -79,7 +79,7 @@ FormatArray :: struct {
 // assert(tprint("%", 3.14159) == "3.14");
 // context.print_style.default_format_float.trailing_width = old;
 // ```
-// Sources: [@jblow-stream-2024-11-06-compiler-q-september-2024, 1:27:19], [@chowdhury-dsp/wdf_compiler, tests/analog_eq/analog_eq_test.jai:49], [@segcore/jai-protobuf, tests/test.jai:17]
+// Sources: [@jblow-stream-2024-11-06-compiler-q-september-2024, 1:27:19], [@jblow-stream-2021-07-21-discussion-about-notes, 2:30:02], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 0:01:47]
 Print_Style :: struct {
     default_format_int: FormatInt;
     default_format_float: FormatFloat;

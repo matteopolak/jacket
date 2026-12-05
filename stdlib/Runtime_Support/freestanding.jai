@@ -11,13 +11,13 @@ write_string_unsynchronized :: (s: string, to_standard_error := false) #no_conte
 
 // Passes `s` to the console hook, or drops it when there is none. There are no threads, so
 // there is no lock to take.
-// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:25:11], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:23], [@jblow-stream-2021-03-21-compiler-attacc-bacc-end-2, 0:50:00]
+// Sources: [@jblow-stream-2021-04-16-default-metaparty, 2:45:01], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:25:11], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:23]
 write_string :: (s: string, to_standard_error := false) #no_context #compiler {
     write_string_unsynchronized(s, to_standard_error);
 }
 
 // Writes each string as [write_string] does.
-// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:22], [@jblow-stream-2023-09-01-morning-compiler, 1:55:23], [@jblow-2023-05-15-treemap-viewer-part-3, 4:33:36]
+// Sources: [@jblow-stream-2025-03-17-documentholio, 1:36:33], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:22], [@jblow-stream-2023-09-01-morning-compiler, 1:55:23]
 write_strings :: (strings: ..string, to_standard_error := false) #no_context #compiler {
     for s: strings write_string_unsynchronized(s, to_standard_error);
 }

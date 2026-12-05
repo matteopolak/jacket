@@ -208,7 +208,7 @@ process_changes :: (using watcher: *File_Watcher) -> changed: bool, needs_wait: 
 // Stops watching and frees everything the watcher holds, including changes that were found but not yet delivered, and
 // leaves `watcher` empty: it can be set up again with `init`, and a second `deinit` does nothing. Call it once for each
 // successful `init`. It is safe on a watcher that was never set up.
-// Sources: [@qiekn/ootss-cmd, src/platform/windows/hotloader.jai:48], [@breush/lava-jai, modules/Magma/vulkan/engine.jai:104]
+// Sources: [@qiekn/ootss-cmd, src/platform/windows/hotloader.jai:48], [@breush/lava-jai, modules/Magma/vulkan/engine.jai:104], [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:14]
 deinit :: (watcher: *$T/File_Watcher) {
     if !watcher return;
 
@@ -219,7 +219,7 @@ deinit :: (watcher: *$T/File_Watcher) {
 // Stops watching and frees everything the watcher holds, like `deinit(*watcher)`, but from a copy: it takes the watcher by value,
 // as `deinit(watcher)` without a `*`, so the caller's own watcher still points at what was freed and must not be used again.
 // Prefer the pointer form.
-// Sources: [@qiekn/ootss-cmd, src/platform/windows/hotloader.jai:48], [@breush/lava-jai, modules/Magma/vulkan/engine.jai:104]
+// Sources: [@qiekn/ootss-cmd, src/platform/windows/hotloader.jai:48], [@breush/lava-jai, modules/Magma/vulkan/engine.jai:104], [@eliancordoba/jai-raylib-hot-module-reload, watcher.jai:14]
 deinit :: (using watcher: $T/File_Watcher) {
     if !watcher.pool return;
 

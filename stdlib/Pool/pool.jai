@@ -1,7 +1,8 @@
 // The size in bytes of the blocks a pool allocates when none is given.
+// Sources: [@jblow-stream-2025-03-17-documentholio, 2:12:45]
 POOL_BUCKET_SIZE_DEFAULT :: 65536;
 // The size from which an allocation gets a block of its own, when none is given.
-// Sources: [@jblow-stream-cutting-down-trees, 0:59:17]
+// Sources: [@jblow-stream-2025-03-17-documentholio, 2:10:58], [@jblow-stream-cutting-down-trees, 0:59:17]
 POOL_OVERSIZED_SIZE_DEFAULT :: 6554;
 
 // A bump allocator that hands out memory from large blocks and frees it all at once.
@@ -40,7 +41,7 @@ POOL_OVERSIZED_SIZE_DEFAULT :: 6554;
 //
 // reset(*pool); // everything above is gone
 // ```
-// Sources: [@rluba/jai-postgres, module.jai:69], [@rluba/uniform, nfa.jai:11], [@ivo-balbaert/the_way_to_jai, examples/34/34.3_pool.jai:5]
+// Sources: [@tsoding-daily-2023-06-27-do-we-even-need-garbage-collector, 0:34:06], [@rluba/jai-postgres, module.jai:69], [@rluba/uniform, nfa.jai:11]
 Pool :: struct {
     memblock_size: s64 = POOL_BUCKET_SIZE_DEFAULT;
     oversized_size: s64 = POOL_OVERSIZED_SIZE_DEFAULT;
@@ -74,7 +75,7 @@ Pool :: struct {
 // defer release(*pool);
 // assert(get(*pool, 8) != null);
 // ```
-// Sources: [@jblow-2015-05-21-demo-implicit-context, 0:04:54], [@rluba/jai-postgres, module.jai:70], [@rluba/uniform, nfa.jai:13]
+// Sources: [@jblow-2015-05-21-demo-implicit-context, 0:04:54], [@jblow-stream-cutting-down-trees, 1:15:01], [@rluba/jai-postgres, module.jai:70]
 set_allocators :: (pool: *Pool, block_allocator: Allocator = .{}) {
     if pool.block_allocator.proc {
         context.logger("Pool allocator is already selected\n", context.logger_data, Log_Info.{ common_flags = .ERROR });

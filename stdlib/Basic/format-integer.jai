@@ -1,6 +1,6 @@
 // Print settings for one integer: base, minimum digits, padding and digit separators. Build one
 // with `formatInt`.
-// Sources: [@gufnz/jai, inlineBug.jai:1], [@gabrielmfern/count-lines, count-lines.jai:140], [@arjenwitteveen/jai-midi, module.jai:146]
+// Sources: [@jblow-stream-2026-03-21-compiler-bit-then-game-debugging, 1:15:09], [@gufnz/jai, inlineBug.jai:1], [@gabrielmfern/count-lines, count-lines.jai:140]
 FormatInt :: Shared_Print.FormatInt;
 
 // Wraps an integer for `print` so it comes out in another base, padded, or grouped.
@@ -17,7 +17,7 @@ FormatInt :: Shared_Print.FormatInt;
 // - digits_per_comma: puts `comma_string` between groups of this many digits, counted from the right.
 //   0 for no groups.
 // - comma_string: what goes between the groups, for example `","`.
-// Sources: [@mimhufford/adventofcode, 2015/2015.jai:7], [@rluba/jai-postgres, module.jai:571], [@tsoding/markut, jai/modules/jaison/module.jai:122]
+// Sources: [@jblow-stream-2025-03-17-documentholio, 0:55:19], [@jblow-stream-2021-07-21-discussion-about-notes, 2:22:18], [@mimhufford/adventofcode, 2015/2015.jai:7]
 formatInt :: (value: Any, base := 10, minimum_digits := 1, padding: u8 = #char "0", digits_per_comma: u16 = 0, comma_string := "") -> FormatInt {
     result: FormatInt;
     result.value = value;

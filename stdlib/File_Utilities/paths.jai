@@ -40,7 +40,7 @@ Path :: struct {
 // ```
 //
 // The text is not checked against the file system, and an empty string gives a path with no words. See `Path` for who frees what.
-// Sources: [@breush/sloubi-chess, src/display/library.jai:380], [@gmoshkin/dotfiles, jai/aliases.jai:38], [@mulej/jai_pico, build.jai:118]
+// Sources: [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:22:25], [@jblow-2022-01-18-game-engine-programming-simple-package-format, 3:20:55], [@breush/sloubi-chess, src/display/library.jai:380]
 parse_path :: (_s: string, reduce := true) -> Path {
     path: Path;
     rest := _s;
@@ -155,7 +155,7 @@ path_contains :: (path: Path, words: [] string) -> (contains: bool, position: s3
 // else assert(parent == "/usr/local");
 // free(parent);
 // ```
-// Sources: [@gufnz/jaimodules-jai_parser, examples/lex_all_files.jai:57], [@breush/sloubi-chess, src/display/library.jai:396], [@mulej/jai_pico, build.jai:124]
+// Sources: [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:22:25], [@gufnz/jaimodules-jai_parser, examples/lex_all_files.jai:57], [@breush/sloubi-chess, src/display/library.jai:396]
 path_to_string :: (path: Path, max_words := -1) -> string {
     builder: String_Builder;
 

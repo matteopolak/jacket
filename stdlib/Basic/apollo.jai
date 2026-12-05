@@ -86,7 +86,7 @@ milliseconds_to_apollo :: (m: s64) -> Apollo_Time {
 // ```jai
 // assert(to_nanoseconds(microseconds_to_apollo(5)) == 5000);
 // ```
-// Sources: [@mintoya/open-jai, utils/stress.jai:4511], [@dlandahl/theos-2, userspace/priority_test.jai:64]
+// Sources: [@jblow-stream-2022-05-05-late-night-apollo-time, 1:15:04], [@mintoya/open-jai, utils/stress.jai:4511], [@dlandahl/theos-2, userspace/priority_test.jai:64]
 microseconds_to_apollo :: (m: s64) -> Apollo_Time {
     return scale_duration(m, 1000000000);
 }
@@ -102,7 +102,7 @@ nanoseconds_to_apollo :: (m: s64) -> Apollo_Time {
 }
 
 // Divides `t` by `divisor` femtoseconds. The building block of the `to_seconds` family.
-// Sources: [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 0:16:06], [@jblow-stream-2023-08-24-chaice-cream-plus-compiler, 1:21:35], [@jblow-stream-2022-05-07-late-night-apollo-time, 0:22:32]
+// Sources: [@jblow-stream-2025-08-01-vibe-coding, 0:46:51], [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 0:16:06], [@jblow-stream-2023-08-24-chaice-cream-plus-compiler, 1:21:35]
 ConvertFromApollo :: inline (t: Apollo_Time, divisor: u64, $DO_ROUNDING: bool) -> (result: s64, success: bool) #no_aoc {
     value := U128.{ t.low, cast,no_check(u64) t.high };
     negative := t.high < 0;

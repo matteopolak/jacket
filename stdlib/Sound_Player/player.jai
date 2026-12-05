@@ -296,7 +296,7 @@ stop_all_sounds_abruptly :: (manager_id: s64) {
 }
 
 // Works out how fast a stream plays from its sound's sampling rate, the output rate and `rate_scale`.
-// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:07:26]
+// Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:46:05], [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:22:02], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:07:26]
 update_desired_rate :: (stream: *Sound_Stream) {
     lock_player();
     defer unlock_player();
@@ -382,7 +382,7 @@ post_entity_update :: (dt: float) {
 //     // ... draw and handle input ...
 // }
 // ```
-// Sources: [@qiekn/enigmash, src/core/audio.jai:8], [@jdiaz97/bombjai, src/core/main.jai:134], [@mohankumargupta/shortcuts, shortcuts.jai:211]
+// Sources: [@jblow-2015-09-23-adding-sound-sample-game, 0:30:26], [@qiekn/enigmash, src/core/audio.jai:8], [@jdiaz97/bombjai, src/core/main.jai:134]
 update :: (dt := FLOAT32_INFINITY) {
     lock_player();
     now := audio_wall_time();

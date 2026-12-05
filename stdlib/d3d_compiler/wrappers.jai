@@ -1,6 +1,6 @@
 // Reviewed string overloads deliberately ignore define slices. Native blob
 // ownership differs between the copied-memory and direct file interfaces.
-// Sources: [@jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe, 1:47:23], [@jblow-stream-modern-c, 6:01:00]
+// Sources: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 0:03:34], [@jblow-stream-modern-c, 6:01:00], [@jblow-stream-2019-01-29-compiler-bug-fixin-yo6vytkxboe, 1:47:23]
 D3DCompile :: (shader: string, source_name: string, pDefines: [] string, pInclude: *ID3DInclude, entry_point: string, target: string, Flags1: u32, Flags2: u32) -> bytecode: string, errors: string, HRESULT {
     source := Native_Memory.terminated_copy(source_name);
 

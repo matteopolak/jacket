@@ -1,6 +1,8 @@
 // The size of a [Package_Header] in the file, in bytes.
+// Sources: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 1:11:58]
 KNOWN_HEADER_SIZE :: 64;
 // The size of a [Table_Of_Contents] in the file, before the entry records, in bytes.
+// Sources: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 1:40:16]
 KNOWN_TABLE_OF_CONTENTS_SIZE :: 64;
 
 // One entry of a package. When read, `name` and `data` point into the package's bytes.
@@ -22,6 +24,7 @@ Create_Package :: struct {
 }
 
 // The first [KNOWN_HEADER_SIZE] bytes of a package file.
+// Sources: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 1:15:31]
 Package_Header :: struct {
     magic: u32;
     version: u32; // 1; readers reject later versions.
@@ -32,6 +35,7 @@ Package_Header :: struct {
 }
 
 // The start of a package's table of contents, before its entry records.
+// Sources: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 1:37:15], [@jblow-2022-01-18-game-engine-programming-simple-package-format, 1:38:28]
 Table_Of_Contents :: struct {
     table_of_contents_magic: u32;
     reserved0: u32;

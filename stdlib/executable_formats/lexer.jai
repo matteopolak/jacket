@@ -31,6 +31,7 @@ set_input_from_string :: (lexer: *Lexer, input: string) {
 // Reads the file at `file_path` into `lexer` and makes the lexer own the content.
 //
 // Returns `false` if `lexer` is null or the file cannot be read.
+// Sources: [@jblow-stream-2019-09-04-microservices-blockchain-coffeescript-git-rerere, 0:27:01]
 set_input_from_file :: (lexer: *Lexer, file_path: string) -> bool {
     if !lexer return false;
 

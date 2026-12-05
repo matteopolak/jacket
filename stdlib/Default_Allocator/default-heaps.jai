@@ -80,7 +80,7 @@ usable_size :: inline (ptr: *void) -> s64 {
 // assert(is_this_yours(allocator_default_heap, memory));
 // allocator_proc(.FREE, 0, 10, memory, null);
 // ```
-// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:22:55]
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:22:55], [@jblow-stream-2023-09-12-super-morning-o-bros, 0:32:50]
 is_this_yours :: (heap: *Heap, memory: *void) -> bool {
     acquire();
     defer unlock();

@@ -5,7 +5,7 @@
 // ok, help, error := make_help(memory);
 // assert(!ok && error.count > 0);
 // ```
-// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 0:56:32], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:46:26]
+// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 0:56:32], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 2:46:26], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 0:56:54]
 make_help :: (memory: [] u8) -> (success: bool, help: Codex_Help, error_string: string) {
     if memory.count < size_of(Header_Record) return false, .{}, "Codex: short header";
 
@@ -93,6 +93,7 @@ make_help :: (memory: [] u8) -> (success: bool, help: Codex_Help, error_string: 
 // ```jai,skip_on(wasm)
 // assert(!dump_file("no/such/file.codex"));
 // ```
+// Sources: [@jblow-stream-2022-07-06-bananas-resurrections, 0:34:01]
 dump_file :: (name: string) -> bool {
     memory, read_ok := read_entire_file(name);
     if !read_ok return false;

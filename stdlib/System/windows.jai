@@ -38,7 +38,7 @@ get_username :: () -> string, success: bool {
 // home, ok := get_home_directory();
 // assert(!ok || home.count > 0);
 // ```
-// Sources: [@davidcolson/photon, source/font.jai:85], [@davidcolson/ui, font.jai:85], [@tsoding/ditch, ditch.jai:297]
+// Sources: [@jblow-stream-2024-10-04-delivering-value-people, 0:43:49], [@davidcolson/photon, source/font.jai:85], [@davidcolson/ui, font.jai:85]
 get_home_directory :: (username := "") -> string, success: bool {
     if username.count > 0 return account_profile(username);
 
@@ -144,7 +144,7 @@ get_error_value :: inline () -> Windows_Api.OS_Error_Code #no_context {
 // ```jai
 // assert(get_error_string(get_error_value()).count >= 0);
 // ```
-// Sources: [@rluba/wait_group, module.jai:586], [@rluba/bureaucrat, example/example.jai:24], [@rluba/jai-redis, module.jai:374]
+// Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 0:25:04], [@rluba/wait_group, module.jai:586], [@rluba/bureaucrat, example/example.jai:24]
 get_error_string :: (error_code: Windows_Api.OS_Error_Code) -> string {
     buffer: *u16;
     count := Windows_Api.FormatMessageW(0x100 | 0x1000 | 0x200, null, error_code, 0, cast(*u16) *buffer, 0, null);
@@ -164,7 +164,7 @@ get_error_string :: (error_code: Windows_Api.OS_Error_Code) -> string {
 // code, message := get_error_value_and_string();
 // assert(message.count >= 0);
 // ```
-// Sources: [@rluba/wait_group, module.jai:78], [@gmoshkin/dotfiles, jai/aliases.jai:78], [@rluba/bureaucrat, example/example.jai:15]
+// Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 2:05:34], [@rluba/wait_group, module.jai:78], [@gmoshkin/dotfiles, jai/aliases.jai:78]
 get_error_value_and_string :: () -> (error_code: Windows_Api.OS_Error_Code, description: string) {
     code := cast(Windows_Api.OS_Error_Code) Windows_Api.GetLastError();
     return code, get_error_string(code);

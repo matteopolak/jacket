@@ -24,13 +24,13 @@ log :: (section: *Log_Section, format_string: string, args: ..Any, loc := #calle
 // ```jai
 // log_error("could not open %", "config.txt");
 // ```
-// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:37:18], [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:06:43], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 3:04:49]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:37:18], [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:06:43], [@jblow-stream-2025-07-28-sometimes-you-just-got-set-up-m2hnmg30jhi, 0:57:45]
 log_error :: (format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0, section: *Log_Section = null) {
     dispatch_log(format_string, args, loc, flags | .ERROR, user_flags, section);
 } @PrintLike
 
 // Like the first overload, with the `Log_Section` `section` before the message.
-// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:37:18], [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:06:43], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 3:04:49]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:37:18], [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:06:43], [@jblow-stream-2025-07-28-sometimes-you-just-got-set-up-m2hnmg30jhi, 0:57:45]
 log_error :: (section: *Log_Section, format_string: string, args: ..Any, loc := #caller_location, flags := Log_Flags.NONE, user_flags: u32 = 0) {
     dispatch_log(format_string, args, loc, flags | .ERROR, user_flags, section);
 } @PrintLike

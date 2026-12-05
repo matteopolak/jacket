@@ -16,13 +16,13 @@ assert_helper :: (message := "", args: ..Any, loc := #caller_location) -> bool #
     // count := 3;
     // assert(count > 0, "count must be positive, got %", count);
     // ```
-    // Sources: [@jblow-stream-2023-07-20-compiler-situation, 1:56:37], [@jblow-stream-2020-07-23-compiler-pro-gramming-pipeline-cleanup-stuff, 3:07:18], [@jblow-2019-08-18-compiler-q-macros-iteration, 0:48:52]
+    // Sources: [@jblow-stream-2023-07-20-compiler-situation, 1:56:37], [@jblow-2022-01-20-game-engine-programming-animation-file-format, 0:55:05], [@jblow-stream-2021-07-02-making-thing, 0:36:28]
     assert :: (arg: bool, message := "", args: ..Any, loc := #caller_location) #no_debug #expand {
         if !arg assert_helper(message, ..args, loc = loc);
     } @AssertsArgument
 } else {
     // Does nothing: asserts are compiled out, and the arguments are not evaluated.
-    // Sources: [@jblow-stream-2023-07-20-compiler-situation, 1:56:37], [@jblow-stream-2020-07-23-compiler-pro-gramming-pipeline-cleanup-stuff, 3:07:18], [@jblow-2019-08-18-compiler-q-macros-iteration, 0:48:52]
+    // Sources: [@jblow-stream-2023-07-20-compiler-situation, 1:56:37], [@jblow-2022-01-20-game-engine-programming-animation-file-format, 0:55:05], [@jblow-stream-2021-07-02-making-thing, 0:36:28]
     assert :: (#discard arg: bool, #discard message := "", #discard args: ..Any, #discard loc := #caller_location) #expand {} @AssertsArgument
 }
 
@@ -37,7 +37,7 @@ assert_helper :: (message := "", args: ..Any, loc := #caller_location) -> bool #
 // - format_string: the text and insertion markers
 // - args: the values to print, in order
 // - to_standard_error: select standard error instead of standard output
-// Sources: [@jblow-stream-2022-02-24-compilermas, 0:14:31], [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 3:54:42], [@jblow-stream-2019-01-29-compiler-demo, 1:05:40]
+// Sources: [@jblow-stream-2025-03-17-documentholio, 0:24:18], [@jblow-stream-2022-02-24-compilermas, 0:14:31], [@jblow-stream-2021-07-21-discussion-about-notes, 1:24:13]
 print :: (format_string: string, args: ..Any, to_standard_error := false) -> bytes_printed: s64 {
     builder: String_Builder;
     defer free_buffers(*builder);
@@ -52,7 +52,7 @@ print :: (format_string: string, args: ..Any, to_standard_error := false) -> byt
 // ```
 // print("done\n");
 // ```
-// Sources: [@jblow-stream-2022-02-24-compilermas, 0:14:31], [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 3:54:42], [@jblow-stream-2019-01-29-compiler-demo, 1:05:40]
+// Sources: [@jblow-stream-2025-03-17-documentholio, 0:24:18], [@jblow-stream-2022-02-24-compilermas, 0:14:31], [@jblow-stream-2021-07-21-discussion-about-notes, 1:24:13]
 print :: ($format_string: string, to_standard_error := false) -> bytes_printed: s64 #modify {
     for 0..format_string.count - 1 {
         if format_string[it] == #char "%" || format_string[it] == 31 return false;
@@ -137,7 +137,7 @@ max :: inline (a: $T, x: ..T) -> T #modify {
 // assert(clamp(-5, 0, 10) == 0);
 // assert(clamp(4, 0, 10) == 4);
 // ```
-// Sources: [@dinkelspiel/lavender, src/compositor/config.jai:150], [@frading/jai-2-029-nan-handling, repro_full.jai:64], [@jai-toolbox/math, module.jai:48]
+// Sources: [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 0:49:40], [@dinkelspiel/lavender, src/compositor/config.jai:150], [@frading/jai-2-029-nan-handling, repro_full.jai:64]
 clamp :: (x: $T, a: T, b: T) -> T #modify {
     return IsScalar(T), "clamp requires a scalar type";
 } {

@@ -5,7 +5,7 @@
 // trace := pack_stack_trace();
 // defer free(trace.data);
 // ```
-// Sources: [@jblow-stream-2022-01-01-making-value-people, 0:24:05], [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:42:18], [@jblow-stream-2021-03-21-compiler-programming-polymorphisthmus-2, 2:03:48]
+// Sources: [@jblow-stream-2022-02-18-i-took-today-off-do-something, 1:15:33], [@jblow-stream-2022-01-01-making-value-people, 0:24:05], [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:42:18]
 pack_stack_trace :: () -> [] Stack_Trace_Node {
     if !context.stack_trace return .{};
     head := context.stack_trace.*;
@@ -15,7 +15,7 @@ pack_stack_trace :: () -> [] Stack_Trace_Node {
 // Copies the stack trace that starts at `node` into a slice that stays valid after the call returns.
 //
 // Free the slice's `data` when you are done with it.
-// Sources: [@jblow-stream-2022-01-01-making-value-people, 0:24:05], [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:42:18], [@jblow-stream-2021-03-21-compiler-programming-polymorphisthmus-2, 2:03:48]
+// Sources: [@jblow-stream-2022-02-18-i-took-today-off-do-something, 1:15:33], [@jblow-stream-2022-01-01-making-value-people, 0:24:05], [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:42:18]
 pack_stack_trace :: (node: *Stack_Trace_Node) -> [] Stack_Trace_Node {
     validate_trace(node);
     count: s64;

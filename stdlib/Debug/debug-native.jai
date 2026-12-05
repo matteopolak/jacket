@@ -1,13 +1,13 @@
 // Fills `trace` with the return addresses on the current stack, innermost first, skipping the
 // first `skip` frames. Returns how many it wrote.
-// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:13:58], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:03:07], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:13:58], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:03:07], [@jblow-stream-cutting-down-trees, 2:40:00]
 backtrace :: (trace: [] *void, skip := 0) -> int {
     return os_backtrace(trace, trace.count, skip);
 }
 
 // Returns up to 256 frames of the current stack as symbolized lines, innermost first, skipping
 // the first `skip`. Free the result with [free_backtrace]. Empty when symbolizing fails.
-// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:13:58], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:03:07], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:13:58], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:03:07], [@jblow-stream-cutting-down-trees, 2:40:00]
 backtrace :: (skip := 0) -> [] string {
     addresses: [256] *void;
     count := backtrace(addresses, skip);
@@ -15,7 +15,7 @@ backtrace :: (skip := 0) -> [] string {
 }
 
 // Frees what [backtrace] or [backtrace_symbols] returned.
-// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:13:58], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:20:03], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:13:58], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:20:03], [@jblow-stream-cutting-down-trees, 2:40:00]
 free_backtrace :: (trace_symbols: [] string) {
     native_free_symbols(trace_symbols.data);
 }
@@ -67,7 +67,7 @@ is_debugger_present :: inline () -> bool {
 }
 
 // Returns whether the memory `ptr` points at can be read, without crashing when it can't.
-// Sources: [@jblow-stream-2019-01-29-short-pre-workday-livestream-custom-link, 1:09:41], [@jblow-2018-07-29-game-engine-programming-undo-system-improvements, 0:06:34], [@jblow-2018-05-29-scope-speedup-part-3, 2:24:02]
+// Sources: [@jblow-stream-2022-04-29-hash-science, 0:00:26], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-ezgdjvmyeh0, 1:49:36], [@jblow-stream-2019-01-29-short-pre-workday-livestream-custom-link, 1:09:41]
 is_valid_pointer :: (ptr: *void) -> bool {
     return native_readable(ptr) != 0;
 }
@@ -79,7 +79,7 @@ output :: (text: string) {
 }
 
 // Ends the program at once with `exit_code`.
-// Sources: [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59], [@jblow-2018-09-20-game-engine-programming-animation-graph-features, 2:25:31], [@jblow-2018-07-29-game-engine-programming-undo-system-improvements, 1:07:35]
+// Sources: [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 5:08:35], [@jblow-stream-2020-01-08-morning-movement-debugging, 1:30:26], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
 abort :: (exit_code := Exit_Code.Abort) {
     os_abort(exit_code);
 }
@@ -96,6 +96,7 @@ breakpoint :: () -> bool #expand #no_debug {
 }
 
 // [breakpoint], but only the first time this call site is reached. Returns whether it stopped.
+// Sources: [@jblow-stream-2021-05-04-editing-text-files-3, 2:03:17]
 break_once :: inline (loc := #caller_location) -> bool {
     result := native_break_once(loc.fully_pathed_filename.data, loc.fully_pathed_filename.count, loc.line_number, loc.character_number);
     if result < 0 log_error("Debug: could not retain breakpoint location\n");

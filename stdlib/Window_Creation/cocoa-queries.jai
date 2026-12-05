@@ -16,7 +16,7 @@
 // window := create_window(800, 600, "My game");
 // assert(window != WT.INVALID_WINDOW);
 // ```
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:539], [@irvingwash/pcompa, main.jai:299], [@arjenwitteveen/jai-midi, examples/keys.jai:73]
+// Sources: [@tsoding-daily-2025-02-16-making-ui-jai, 0:03:14], [@konnortimmons1297/code_searcher, code_search.jai:539], [@irvingwash/pcompa, main.jai:299]
 create_window :: (width: int, height: int, window_name: string, window_x := -1, window_y := -1, parent: Window_Type = null, background_color_rgb := DEFAULT_WINDOW_CREATION_COLOR, wanted_msaa := DEFAULT_MSAA) -> *ObjC.NSWindow {
     init_mac_app();
     window := cast(*ObjC.NSWindow) Cocoa.create_content_window(cast(s32) width, cast(s32) height, window_name, cast(s32) window_x, cast(s32) window_y);
@@ -75,7 +75,7 @@ get_pixel_scale :: (window: *ObjC.NSWindow) -> float {
 // window := create_window(800, 600, "pointer");
 // x, y, ok := get_mouse_pointer_position(window, false);
 // ```
-// Sources: [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:329]
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107]
 get_mouse_pointer_position :: (window: *ObjC.NSWindow, right_handed: bool) -> x: int, y: int, success: bool {
     if !window return 0, 0, false;
     point := Cocoa.local_mouse_location(window);
@@ -90,7 +90,7 @@ get_mouse_pointer_position :: (window: *ObjC.NSWindow, right_handed: bool) -> x:
 // ```jai,no_run
 // x, y, ok := get_mouse_pointer_position();
 // ```
-// Sources: [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:329]
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107]
 get_mouse_pointer_position :: inline (right_handed := false) -> x: int, y: int, success: bool {
     point := Cocoa.mouse_location();
     if !right_handed point.y = Cocoa.screen_top() - point.y;

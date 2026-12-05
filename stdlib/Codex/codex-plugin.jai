@@ -1,5 +1,5 @@
 // The help text of the plugin.
-// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 1:24:32], [@jblow-stream-2025-07-14-compiler-game-programming, 1:24:42], [@jblow-stream-2022-07-11-bananas-resurrection, 1:21:34]
+// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 1:24:32], [@jblow-stream-2022-07-11-bananas-resurrection, 1:21:34], [@jblow-stream-2022-07-06-bananas-resurrections, 0:06:40]
 HELP_STRING :: "Codex: -export_file <path> (default exported.codex)\n";
 
 // Returns the plugin that records the build. Add it to a workspace and forward its messages; when the build finishes it writes the `.codex` file. The `-export_file <path>` option picks the path, and the plugin also accepts the `project_name`, `comment` and `url_or_generation_command` keys over the communication channel.
@@ -25,6 +25,7 @@ get_plugin :: () -> *Metaprogram_Plugin {
 // Reads the plugin options. `-export_file <path>` sets the output file, and replaces an earlier one.
 //
 // Logs an error and returns false for any other option or a missing path.
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 1:26:08]
 init :: (p: *Metaprogram_Plugin, options: [] string) -> bool {
     state := cast(*Codex_State) p;
 

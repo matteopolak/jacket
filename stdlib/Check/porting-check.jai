@@ -9,7 +9,7 @@ C_Porting_Check_Settings :: struct {
 
 // Returns whether the checks skip `node`: always for a null node, and for code from an imported module
 // when `settings.skip_modules` is set.
-// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:37:03], [@jblow-stream-2020-12-03-programming-compiler-bugs-then-maybe-game, 3:45:09], [@jblow-stream-2020-12-03-programming-compiler-improvementing-also-chai, 3:42:38]
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:37:03], [@jblow-stream-delivering-value-people, 1:21:52], [@jblow-stream-2020-12-03-programming-compiler-bugs-then-maybe-game, 3:45:09]
 should_skip :: (node: *Code_Node, settings: C_Porting_Check_Settings) -> bool {
     if !node return true;
     if !settings.skip_modules || !node.enclosing_load || !node.enclosing_load.enclosing_import return false;
@@ -29,14 +29,14 @@ is_of_fixed_array_type :: (node: *Code_Node) -> bool {
 // `settings` turns each check on or off.
 //
 // Other message kinds are ignored. A second overload checks one typechecked procedure body.
-// Sources: [@jblow-stream-2021-03-22-metaprogram-stuff, 0:22:06], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 0:41:43], [@jblow-stream-delivering-value-people, 1:27:33]
+// Sources: [@jblow-stream-2021-03-22-metaprogram-stuff, 0:22:06], [@jblow-stream-delivering-value-people, 1:27:33], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 0:41:43]
 check_c_porting :: (message: *Message, settings: C_Porting_Check_Settings) {
     if !message || message.kind != .TYPECHECKED return;
     for tc: (cast(*Message_Typechecked) message).procedure_bodies check_c_porting(tc, settings);
 }
 
 // Checks one typechecked procedure body with `settings`.
-// Sources: [@jblow-stream-2021-03-22-metaprogram-stuff, 0:22:06], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 0:41:43], [@jblow-stream-delivering-value-people, 1:27:33]
+// Sources: [@jblow-stream-2021-03-22-metaprogram-stuff, 0:22:06], [@jblow-stream-delivering-value-people, 1:27:33], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 0:41:43]
 check_c_porting :: (tc: Typechecked(Code_Procedure_Body), settings: C_Porting_Check_Settings) {
     for node: tc.subexpressions {
         if should_skip(node, settings) continue;
@@ -78,7 +78,7 @@ check_c_porting :: (tc: Typechecked(Code_Procedure_Body), settings: C_Porting_Ch
 // The plugin's `message` callback. For messages of the plugin's own workspace it runs [check_c_porting]
 // with the default settings and, when `CHECK_BINDINGS` is on, [verify_elsewhere_binding] on every
 // procedure header of a `.TYPECHECKED` message.
-// Sources: [@petengine/petengine, build/build.jai:189], [@ivo-balbaert/the_way_to_jai, examples/30/cpp_library/first.jai:36], [@kevinw/jai-imgui, build_examples.jai:31]
+// Sources: [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:34:01], [@petengine/petengine, build/build.jai:189], [@ivo-balbaert/the_way_to_jai, examples/30/cpp_library/first.jai:36]
 do_error_checking :: (p: *Metaprogram_Plugin, message: *Message) {
     if p && message && message.workspace != p.workspace return;
 

@@ -1,9 +1,12 @@
 // The most a stream's current rate moves toward its desired rate for each mixed frame.
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:26:30]
 DELTA_RATE_MAX :: 18.0 * (1.0 / 40000.0);
 // The most a stream's current rate falls toward its desired rate for each mixed frame.
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:26:30]
 DELTA_RATE_MIN :: -DELTA_RATE_MAX;
 
 // Returns the bytes taken by `num_samples` frames of `stream`'s 16-bit interleaved audio.
+// Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:48:32]
 samples_to_bytes :: (stream: *Sound_Stream, num_samples: s64) -> s64 {
     assert(stream && stream.num_channels > 0 && stream.num_channels <= MAX_CHANNELS_PER_SOUND);
     assert(num_samples >= 0 && num_samples <= 0x7fffffffffffffff / (stream.num_channels * 2));

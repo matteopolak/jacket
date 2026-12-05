@@ -1,6 +1,6 @@
 // Called by bounds-checked code when `index` is outside an array of `limit` elements. Prints the
 // location and both numbers to standard error and aborts.
-// Sources: [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 0:23:54]
+// Sources: [@jblow-stream-2021-03-24-making-gains-2, 1:28:10], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 0:23:54]
 __array_bounds_check_fail :: (index: s64, limit: s64, line_number: s64, filename: *u8) #no_context {
     report_location(filename, line_number);
     write_string("array index out of bounds: ", true);

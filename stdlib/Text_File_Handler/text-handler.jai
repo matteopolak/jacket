@@ -24,7 +24,7 @@
 // line, found = consume_next_line(*handler);
 // assert(!found);
 // ```
-// Sources: [@reddit-2026-11-17-sell-me-jai-19ssg4niezzr7], [@davidcolson/photon, source/project.jai:128], [@konnortimmons1297/code_searcher, code_search.jai:471]
+// Sources: [@jblow-2017-08-04-slideshow-program-part-2-input-handling, 1:00:43], [@reddit-2026-11-17-sell-me-jai-19ssg4niezzr7], [@davidcolson/photon, source/project.jai:128]
 Text_File_Handler :: struct {
     short_name: string;
     full_path: string;
@@ -73,7 +73,7 @@ start_from_memory :: (using handler: *Text_File_Handler, _short_name: string, _f
 // Anything the handler held before is released and `failed` is cleared. When the file cannot be read,
 // `failed` is set and an error is logged, unless `optional` is set: then the handler is simply empty and
 // does not fail. The version header is checked as in `start_from_memory`.
-// Sources: [@orangelightning219/jai-format, module.jai:297], [@davidcolson/photon, source/project.jai:140], [@konnortimmons1297/code_searcher, code_search.jai:472]
+// Sources: [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 2:24:45], [@orangelightning219/jai-format, module.jai:297], [@davidcolson/photon, source/project.jai:140]
 start_file :: (handler: *Text_File_Handler, short_name: string, full_path: string, optional := false, loc := #caller_location) {
     deinit(handler);
     handler.failed = false;
@@ -98,7 +98,7 @@ start_file :: (handler: *Text_File_Handler, short_name: string, full_path: strin
 
 // Frees the file the handler read, if any, and empties it. Safe to call twice. Starting the handler
 // again does it too. Lines returned earlier are no longer valid.
-// Sources: [@valignatev/hitboxer, main.jai:432], [@kevinw/peel, src/scene_file.jai:338]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:512], [@valignatev/hitboxer, main.jai:432], [@kevinw/peel, src/scene_file.jai:338]
 deinit :: (using x: *Text_File_Handler) {
     if file_data_to_free.data free(file_data_to_free);
     file_data_to_free = "";
@@ -201,6 +201,7 @@ warn :: (handler: Text_File_Handler, format: string, args: ..Any, flags := Log_F
 // for line: lines free(line);
 // array_free(lines);
 // ```
+// Sources: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 2:01:20]
 file_to_array :: (filename: string, do_trim := true, skip_blank_lines := true, do_version_number := false, use_data_from_memory := false, data_from_memory := "", loc := #caller_location) -> (success: bool, array: [..] string) {
     handler: Text_File_Handler;
     handler.do_version_number = do_version_number;

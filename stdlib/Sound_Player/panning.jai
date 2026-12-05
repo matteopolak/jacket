@@ -2,7 +2,7 @@
 // Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:15:05], [@jblow-stream-2019-09-04-compiler-stuff, 2:00:09], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:54:08]
 SOUND_INNER_RADIUS_DEFAULT :: 10.0;
 // The default `outer_radius` of a stream.
-// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:14:38], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:54:08]
+// Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:24], [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:14:38], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:54:08]
 SOUND_OUTER_RADIUS_DEFAULT :: 150.0;
 // The distance within which a source counts as very close to the listener when panning.
 // Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:39:54]
@@ -125,6 +125,7 @@ accum_scale_target_2_source_n :: (stream: *Sound_Stream, plane_dir: Vector2, n: 
 // amplitude panning), scaled to unit power then by `gain_scale`.
 //
 // Does nothing when the output has no arcs (stereo) or the direction matches none.
+// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16]
 add_vbap_gain_for_direction :: (target: *Scale_Mapping, plane_dir: Vector2, gain_scale: float) {
     best_score := -FLOAT32_INFINITY;
     selected: *Vbap_Arc;
@@ -163,7 +164,7 @@ add_vbap_gain_for_direction :: (target: *Scale_Mapping, plane_dir: Vector2, gain
 }
 
 // Returns whether `stream` keeps `index` silent: footsteps do not play from the rear speakers.
-// Sources: [@jblow-2015-09-23-adding-sound-sample-game, 0:06:16]
+// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:16]
 skip_this_output_channel :: (index: Audio_Channel, stream: *Sound_Stream) -> bool {
     return (stream.user_flags & .IS_FOOTSTEP) != 0 && (index == .REAR_LEFT || index == .REAR_RIGHT);
 }
@@ -173,7 +174,7 @@ skip_this_output_channel :: (index: Audio_Channel, stream: *Sound_Stream) -> boo
 // Stereo output uses [accum_scale_target_2_source_mono]. Otherwise the direction is panned between the
 // nearest speakers, and a stream near the listener spreads to all speakers but the subwoofer. The result
 // is scaled to unit power, then by `gain_scale`.
-// Sources: [@jblow-2015-09-23-adding-sound-sample-game, 0:06:09]
+// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:09]
 accum_scale_target_all_source_mono :: (stream: *Sound_Stream, plane_dir: Vector2, gain_scale: float, target: *Scale_Mapping) {
     if output_channel_count() == 2 {
         accum_scale_target_2_source_mono(stream, plane_dir, gain_scale, target);
@@ -207,6 +208,7 @@ accum_scale_target_all_source_mono :: (stream: *Sound_Stream, plane_dir: Vector2
 
 // Adds gains for input channel `n` of a multichannel stream to every output channel, turning the
 // direction by that channel's source direction. Stops the program if `n` is not a channel of the stream.
+// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16]
 accum_scale_target_all_source_n :: (stream: *Sound_Stream, plane_dir: Vector2, n: s64, gain_scale: float) {
     assert(n >= 0 && n < stream.num_channels);
     direction := channel_plane_direction(stream, plane_dir, n);
@@ -371,7 +373,7 @@ set_master_volume :: (value: float) {
 // Sets `max_gain`, `inaudible` and `debug_display_volume`, rebuilds the target gains, and sets how fast
 // each current gain ramps toward its target: the whole range in 1/30 s, a gain being a factor of 0 to 1.
 // The first update after the stream starts jumps to the target. Needs an initialized backend.
-// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:06:23], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:28]
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:22:02], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:06:23], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:28]
 update_panning :: (stream: *Sound_Stream) {
     lock_player();
     defer unlock_player();

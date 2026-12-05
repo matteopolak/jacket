@@ -173,14 +173,14 @@ set_enum_value :: (data: *void, info: *Type_Info_Enum, value: s64) {
 // assert(count == 200);
 // assert(!set_value_from_string(count, "300"));
 // ```
-// Sources: [@jblow-stream-2019-01-29-big-compiler-refactor, 2:44:46], [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 3:35:56], [@jblow-stream-value, 0:04:00]
+// Sources: [@jblow-stream-value, 0:04:00], [@jblow-stream-2019-01-29-big-compiler-refactor, 2:44:46], [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 3:35:56]
 set_value_from_string :: (any: Any, text: string) -> bool {
     cursor := text;
     return set_value_from_string(any, *cursor);
 }
 
 // Like the string form, and moves `text` past what it read so the next value can follow.
-// Sources: [@jblow-stream-2019-01-29-big-compiler-refactor, 2:44:46], [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 3:35:56], [@jblow-stream-value, 0:04:00]
+// Sources: [@jblow-stream-value, 0:04:00], [@jblow-stream-2019-01-29-big-compiler-refactor, 2:44:46], [@jblow-stream-2019-01-29-compiler-work-using-improvements-fc8hxrfms2i, 3:35:56]
 set_value_from_string :: (any: Any, text: *string) -> bool {
     info := any.type;
     pointer := any.value_pointer;

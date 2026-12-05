@@ -43,7 +43,7 @@ get_dimensions :: (hwnd: Windows.HWND, right_handed: bool) -> (x: s32, y: s32, w
 // window := create_window(800, 600, "pointer");
 // x, y, ok := get_mouse_pointer_position(window, false);
 // ```
-// Sources: [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:329]
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107]
 get_mouse_pointer_position :: (hwnd: Windows.HWND, right_handed: bool) -> (x: int, y: int, success: bool) {
     pointer: Windows.POINT;
     if Windows.GetCursorPos(*pointer) == 0 return 0, 0, false;
@@ -65,7 +65,7 @@ get_mouse_pointer_position :: (hwnd: Windows.HWND, right_handed: bool) -> (x: in
 // ```jai,no_run
 // x, y, ok := get_mouse_pointer_position();
 // ```
-// Sources: [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:329]
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107]
 get_mouse_pointer_position :: inline (right_handed := false) -> x: int, y: int, success: bool {
     pointer: Windows.POINT;
     if Windows.GetCursorPos(*pointer) == 0 return 0, 0, false;

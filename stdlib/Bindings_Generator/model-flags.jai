@@ -37,7 +37,7 @@ Declaration_Visit_Result :: enum u8 {
 }
 
 // Declarations that are left out of the output.
-// Sources: [@sogocze/jai_yyjson, generate.jai:38], [@orangelightning219/jai-modules, assimp/generate.jai:66], [@sogocze/jai_wgpu_native, wgpu/generate.jai:236]
+// Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 2:05:34], [@sogocze/jai_yyjson, generate.jai:38], [@orangelightning219/jai-modules, assimp/generate.jai:66]
 Strip_Flags :: enum_flags u32 {
     FUNCTIONS_WITH_VALIST;
     SYMBOLS_WITH_UNKNOWN_FOREIGN_LIBS;

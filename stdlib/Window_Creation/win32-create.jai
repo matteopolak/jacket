@@ -16,7 +16,7 @@
 // window := create_window(800, 600, "My game");
 // assert(window != WT.INVALID_WINDOW);
 // ```
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:539], [@irvingwash/pcompa, main.jai:299], [@arjenwitteveen/jai-midi, examples/keys.jai:73]
+// Sources: [@tsoding-daily-2025-02-16-making-ui-jai, 0:03:14], [@konnortimmons1297/code_searcher, code_search.jai:539], [@irvingwash/pcompa, main.jai:299]
 create_window :: (width: int, height: int, window_name: string, window_x := -1, window_y := -1, parent: Window_Type = null, background_color_rgb := DEFAULT_WINDOW_CREATION_COLOR, wanted_msaa := DEFAULT_MSAA) -> Windows.HWND {
     if width <= 0 || height <= 0 return null;
 

@@ -7,7 +7,7 @@ init :: (using package: *Create_Package) {
 }
 
 // Frees what `package` allocated, including its copies of entry names, and clears it.
-// Sources: [@cuppajoeman/interactive_toolbox_website, build.jai:91]
+// Sources: [@qiekn/enigmash, first.jai:51], [@cuppajoeman/interactive_toolbox_website, build.jai:91]
 deinit :: (using package: *Create_Package) {
     B.free_buffers(*data);
     B.array_free(entries);
@@ -16,7 +16,7 @@ deinit :: (using package: *Create_Package) {
 }
 
 // Adds an entry. The name is copied; `data` is not, so it must stay valid until [write].
-// Sources: [@katajisto/trueno, modules/Simple_Package_Reader/examples/example.jai:21], [@jai-toolbox/assets, module.jai:289], [@qiekn/enigmash, first.jai:68]
+// Sources: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 0:28:38], [@katajisto/trueno, modules/Simple_Package_Reader/examples/example.jai:21], [@jai-toolbox/assets, module.jai:289]
 add :: (package: *Create_Package, entry_name: string, data: [] u8) {
     B.assert(entry_name.count >= 0 && entry_name.count <= 0xffffffff);
     B.assert(data.count >= 0 && (data.count == 0 || data.data != null));
@@ -36,7 +36,7 @@ add :: (package: *Create_Package, entry_name: string, data: [] u8) {
 //
 // - sort_contents: store entries ordered by name, so the file doesn't depend on the order of
 //   [add] calls. Entries with equal names keep that order.
-// Sources: [@demonkingswarn/josh, main.jai:766], [@arjenwitteveen/jai-midi, platforms/linux.jai:149], [@jai-toolbox/assets, module.jai:296]
+// Sources: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 0:28:44], [@demonkingswarn/josh, main.jai:766], [@arjenwitteveen/jai-midi, platforms/linux.jai:149]
 write :: (package: *Create_Package, filename: string, sort_contents := true) -> bool {
     count := package.entries.count;
     if count < 0 || count > 0x7fffffffffffffff / size_of(*Entry_Info) return false;

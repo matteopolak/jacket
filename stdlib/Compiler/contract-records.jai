@@ -8,7 +8,7 @@
 // Messages
 
 // What the compiler tells a metaprogram. `kind` says which of the `Message_*` records below it is.
-// Sources: [@corruptmemory/jai-wayland, first.jai:293], [@gabrielmfern/forbear, build.jai:465], [@orangelightning219/jai-format, tests/tests.jai:67]
+// Sources: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 0:50:52], [@jblow-stream-2019-09-04-prematurely-optimizing-left-pad-js, 0:33:31], [@corruptmemory/jai-wayland, first.jai:293]
 Message :: struct {
     kind: Kind;
     workspace: Workspace;
@@ -39,7 +39,7 @@ Message_File :: struct {
 }
 
 // A module was imported.
-// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 3:13:06], [@ivo-balbaert/the_way_to_jai, examples/30/30.5_compiler_intercept.jai:36], [@n00bmind/json.jai, modules/unotest.jai:340]
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 3:13:06], [@jblow-stream-2019-09-04-prematurely-optimizing-left-pad-js, 0:33:31], [@ivo-balbaert/the_way_to_jai, examples/30/30.5_compiler_intercept.jai:36]
 Message_Import :: struct {
     using #as base: Message;
     module_name: string;
@@ -101,7 +101,7 @@ Message_Phase :: struct {
 }
 
 // Part of a program was type checked. Each list holds the new items of that kind; `all` holds every one of them.
-// Sources: [@orangelightning219/jai-format, tests/tests.jai:74], [@irvingwash/mechjet, build.jai:237], [@rluba/stubborn, run.jai:108]
+// Sources: [@jblow-stream-2021-09-16-value, 0:29:03], [@wookash-podcast-2026-04-22-valigos-cursed-jai-macros, 0:11:06], [@orangelightning219/jai-format, tests/tests.jai:74]
 Message_Typechecked :: struct {
     using #as base: Message;
     declarations: [] Typechecked(Code_Declaration);
@@ -113,7 +113,7 @@ Message_Typechecked :: struct {
 }
 
 // A type checked item and the nodes inside it.
-// Sources: [@orangelightning219/jai-format, tests/tests.jai:77], [@irvingwash/mechjet, build.jai:239], [@rluba/stubborn, run.jai:110]
+// Sources: [@tsoding-daily-2026-06-13-ctags-vs-etags, 0:10:05], [@orangelightning219/jai-format, tests/tests.jai:77], [@evocn/graphics, modules/ctags/module.jai:49]
 Typechecked :: struct(T: Type) {
     expression: *T;
     subexpressions: [] *Code_Node;
@@ -214,7 +214,7 @@ Workspace_Status :: enum u32 {
 
 // How `compiler_report` treats a problem. `ERROR` stops the code that reported it, `ERROR_CONTINUABLE` lets it go on while
 // the build still fails, `WARNING` and `INFO` only print.
-// Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:24:18], [@kujukuju/metathreadsafe, module.jai:737], [@danieltan1517/orange-xiangqi, build.jai:206]
+// Sources: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 0:02:03], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 0:01:47], [@valigo-2026-06-16-power-simplicity-jai, 0:24:18]
 Report :: enum u32 {
     ERROR :: 0;
     ERROR_CONTINUABLE :: 1;
@@ -242,7 +242,7 @@ Get_Root_Type_Status :: enum u32 {
 }
 
 // What to leave out of the `TYPECHECKED` messages, and which reports to send. Pass it to `compiler_begin_intercept`.
-// Sources: [@irvingwash/mechjet, build.jai:154], [@sogocze/jails, build.jai:55], [@xthuby/xthuby-aoc-2025, day1/first.jai:90]
+// Sources: [@jblow-stream-2021-03-25-shipping-bugsnax-may-be-involved, 0:59:22], [@irvingwash/mechjet, build.jai:154], [@sogocze/jails, build.jai:55]
 Intercept_Flags :: enum_flags u32 {
     // Keep only declarations, headers, bodies and structs that have a note.
     SKIP_EXPRESSIONS_WITHOUT_NOTES :: 0x1;
@@ -257,7 +257,7 @@ Intercept_Flags :: enum_flags u32 {
 }
 
 // What `compiler_set_type_info_flags` changes about a struct's `Type_Info`.
-// Sources: [@acoto87/jai-modules, meta/module.jai:163]
+// Sources: [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 1:15:22], [@acoto87/jai-modules, meta/module.jai:163]
 Type_Info_Flags :: enum_flags u32 {
     // Leave the members out.
     NO_TYPE_INFO :: 0x1;
@@ -331,7 +331,7 @@ Global_Data_Segment_Info :: struct {
 }
 
 // The global data of a program: a version stamp and the description of each data segment.
-// Sources: [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 2:01:57], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:18:39]
+// Sources: [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 2:01:57], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:18:39], [@jblow-stream-2023-09-12-super-morning-o-bros, 0:37:04]
 Global_Data_Info :: struct {
     version_stamp: u64;
     segment_info: [] Global_Data_Segment_Info;
@@ -351,7 +351,7 @@ Runtime_Info :: struct {
 //
 // The settings under `Commonly_Propagated` are the ones `copy_commonly_propagated_fields` copies from one options value to
 // another.
-// Sources: [@unofficial-abner-coimbre-2019-01-11-4-jai-wednesday-tagging-your-code, 0:10:52], [@gist-jai-compile-run-md-7bfa11a287], [@corruptmemory/jai-wayland, first.jai:14]
+// Sources: [@jblow-stream-2021-04-17-do-things-document-ship, 0:19:52], [@jblow-stream-2021-11-21-changing-laws-universe, 3:47:17], [@unofficial-abner-coimbre-2019-01-11-4-jai-wednesday-tagging-your-code, 0:10:52]
 Build_Options :: struct {
     output_type: Output_Type = .EXECUTABLE;
     output_executable_name: string;
@@ -530,7 +530,7 @@ X64_Options :: struct {
 }
 
 // The options `set_build_options_dc` can change while a build runs.
-// Sources: [@corruptmemory/jai-wayland, first.jai:39], [@rluba/uniform, first.jai:26], [@gabrielmfern/forbear, build.jai:324]
+// Sources: [@jblow-stream-2021-11-21-changing-laws-universe, 3:47:17], [@corruptmemory/jai-wayland, first.jai:39], [@rluba/uniform, first.jai:26]
 Build_Options_During_Compile :: struct {
     write_added_strings: bool;
     append_executable_filename_extension: bool;
@@ -547,7 +547,7 @@ Build_Options_During_Compile :: struct {
 
 // A piece of a metaprogram that watches a build. The default metaprogram creates the plugins named by `+Name` arguments,
 // calls their hooks and passes them every message. A plugin type starts with `using base: Metaprogram_Plugin`.
-// Sources: [@jblow-stream-2023-06-28-programming-language-user-q, 1:14:24], [@jblow-stream-2025-07-14-compiler-game-programming, 1:22:41], [@irvingwash/mechjet, build.jai:145]
+// Sources: [@jblow-stream-2023-06-28-programming-language-user-q, 1:14:24], [@jblow-stream-2025-07-14-compiler-game-programming, 1:22:41], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 2:08:11]
 Metaprogram_Plugin :: struct {
     // The workspace the plugin watches.
     workspace: Workspace;
@@ -604,7 +604,7 @@ Operator_Type :: enum u32 {
 }
 
 // The first part of every syntax node. Cast a `*Code_Node` to the struct that `kind` names.
-// Sources: [@orangelightning219/jai-format, tests/tests.jai:82], [@rluba/stubborn, run.jai:115], [@weirdbirds/jay_ecs, system.jai:198]
+// Sources: [@orangelightning219/jai-format, tests/tests.jai:82], [@evocn/graphics, modules/ctags/module.jai:66], [@rluba/stubborn, run.jai:115]
 Code_Node :: struct {
     kind: Kind;
     // The file the node was read from.
@@ -718,7 +718,7 @@ Code_Context :: struct {
 
 // A number, string, boolean, array, struct or pointer written in the code. A number is in `_s64`, `_u64` or `_float64`
 // (the same eight bytes); `value_flags` says which.
-// Sources: [@ivo-balbaert/the_way_to_jai, examples/26/26.36_changing_ast.jai:19], [@kevinw/peel, src/ui/persist_controls.jai:281], [@kevinw/jai-gpu, ir_pipeline/ir_lowering.jai:1369]
+// Sources: [@jblow-stream-2022-03-10-twitch-partner-swag-unboxing, 1:27:31], [@ivo-balbaert/the_way_to_jai, examples/26/26.36_changing_ast.jai:19], [@kevinw/peel, src/ui/persist_controls.jai:281]
 Code_Literal :: struct {
     using #as base: Code_Node = .{ kind = .LITERAL };
     value_type: Value_Type;
@@ -856,7 +856,7 @@ Code_Cast :: struct {
 }
 
 // Statements between braces. `members` are the declarations among them.
-// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:80], [@jai-toolbox/find_definition, module.jai:177], [@jai-toolbox/rename, module.jai:35]
+// Sources: [@evocn/graphics, modules/ctags/module.jai:65], [@jai-toolbox/find_definition, module.jai:177], [@jai-toolbox/rename, module.jai:35]
 Code_Block :: struct {
     using #as base: Code_Node;
     block_type: Block_Type;
@@ -1011,7 +1011,7 @@ Code_Push_Context :: struct {
 }
 
 // A name declaration or an `a: T = value` declaration, as a variable, a constant or a parameter.
-// Sources: [@weirdbirds/jay_ecs, system.jai:206], [@ntaulbut/npp_jai_completion, module.jai:94], [@jai-toolbox/rename, module.jai:26]
+// Sources: [@evocn/graphics, modules/ctags/module.jai:67], [@weirdbirds/jay_ecs, system.jai:206], [@ntaulbut/npp_jai_completion, module.jai:94]
 Code_Declaration :: struct {
     using #as base: Code_Node;
     name: string;
@@ -1103,7 +1103,7 @@ Code_Type_Instantiation :: struct {
 }
 
 // A procedure's signature. `body_or_null` is null for a declaration without a body.
-// Sources: [@orangelightning219/jai-format, tests/tests.jai:83], [@irvingwash/mechjet, build.jai:27], [@rluba/stubborn, run.jai:116]
+// Sources: [@jblow-stream-2022-11-01-delivering-value-people, 0:07:15], [@jblow-stream-2021-09-16-value, 1:50:13], [@orangelightning219/jai-format, tests/tests.jai:83]
 Code_Procedure_Header :: struct {
     using #as base: Code_Node;
     name: string;
@@ -1121,7 +1121,7 @@ Code_Procedure_Header :: struct {
 }
 
 // The body of a procedure: its `header` and the `block` that runs.
-// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:121], [@gufnz/jaimodules-ast_utils, module.jai:24], [@jai-toolbox/rename, module.jai:266]
+// Sources: [@jblow-stream-2021-09-16-value, 1:50:18], [@evocn/graphics, modules/ctags/module.jai:65], [@jai-toolbox/rename, module.jai:266]
 Code_Procedure_Body :: struct {
     using #as base: Code_Node = .{ kind = .PROCEDURE_BODY };
     header: *Code_Procedure_Header;
@@ -1137,7 +1137,7 @@ Procedure_Body_Flags :: enum_flags u32 {
 
 // A struct. `block` holds the members, `arguments_block` the parameters of a polymorphic struct,
 // `constants_block` its constants and `notes` the notes on it.
-// Sources: [@weirdbirds/jay_ecs, system.jai:220], [@jai-toolbox/find_definition, module.jai:176], [@jai-toolbox/rename, module.jai:249]
+// Sources: [@evocn/graphics, modules/ctags/module.jai:208], [@weirdbirds/jay_ecs, system.jai:220], [@jai-toolbox/rename, module.jai:249]
 Code_Struct :: struct {
     using #as base: Code_Node;
     block: *Code_Block;
@@ -1154,7 +1154,7 @@ Code_Struct :: struct {
 
 // An enum. `block` holds the members, `internal_type_inst` the type of its values, `notes` the
 // notes on it, and `marked_as_complete` and `marked_as_specified` whether it was marked so.
-// Sources: [@gorevojd/my-jai-reflection, module.jai:825], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:200], [@acoto87/jai-modules, meta/module.jai:114]
+// Sources: [@evocn/graphics, modules/ctags/module.jai:224], [@evocn/eon, modules/ctags/module.jai:224], [@rluba/jai-ctags, module.jai:224]
 Code_Enum :: struct {
     using #as base: Code_Node;
     block: *Code_Block;

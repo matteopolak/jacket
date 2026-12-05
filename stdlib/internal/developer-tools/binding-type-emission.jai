@@ -43,7 +43,7 @@ print_type_to_builder :: (builder: *String_Builder, ty: *CType, current_scope: *
 //
 // Returns an empty string when the type cannot be written, after logging an error. The caller frees the
 // result.
-// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:55:55], [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:42:28], [@jblow-stream-delivering-value-people, 1:16:32]
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:55:55], [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:42:28], [@jblow-stream-2022-01-12-dangerous-nights-crew, 1:57:01]
 type_to_string :: (ty: *CType, current_scope: *Declaration, flags: Print_Decl_Flags = 0) -> string {
     builder: String_Builder;
 

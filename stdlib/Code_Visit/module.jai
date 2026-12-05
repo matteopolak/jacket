@@ -19,7 +19,7 @@
 // ```
 
 // One step of a [get_values] walk: the node, and whether the walk is entering it (`preorder`) or leaving it.
-// Sources: [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 1:42:31], [@jblow-stream-2022-07-11-bananas-resurrection, 3:27:18]
+// Sources: [@jblow-stream-2025-03-17-documentholio, 0:17:34], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 1:42:31], [@jblow-stream-2022-07-11-bananas-resurrection, 3:27:18]
 Dumb_Value :: struct {
     node: *C.Code_Node;
     preorder := false;

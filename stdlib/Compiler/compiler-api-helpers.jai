@@ -49,7 +49,7 @@ set_optimization :: (using build_options: *C.Build_Options, type: C.Optimization
 }
 
 // Copies the options that a workspace passes on to the workspaces it creates (`Build_Options.Commonly_Propagated`) from `a` to `b`.
-// Sources: [@rubenbala/uppies, build.jai:98], [@corruptmemory/understanding-graphics-apis, first.jai:184], [@irvingwash/mechjet, build.jai:108]
+// Sources: [@evocn/graphics, modules/ctags/module.jai:136], [@rubenbala/uppies, build.jai:98], [@corruptmemory/understanding-graphics-apis, first.jai:184]
 copy_commonly_propagated_fields :: (a: C.Build_Options, b: *C.Build_Options) {
     b.Commonly_Propagated = a.Commonly_Propagated;
 }
@@ -89,14 +89,14 @@ make_string_literal :: (s: string) -> *C.Code_Literal {
 }
 
 // Returns the file, line and column where `c` was written, as a `Source_Code_Location`.
-// Sources: [@grouflon/yae-jai, compile_time.jai:581], [@breush/lava-jai, modules/Sill/plugin.jai:215], [@dbechrd/jai-trivial, module.jai:291]
+// Sources: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 0:02:03], [@grouflon/yae-jai, compile_time.jai:581], [@breush/lava-jai, modules/Sill/plugin.jai:215]
 make_location :: (c: *C.Code_Node) -> Source_Code_Location {
     if !c return .{};
     return .{ get_filename(c), c.l0, c.c0 };
 }
 
 // Returns the full path of the file `node` was loaded from, or an empty string.
-// Sources: [@tracemyers/ack, testing.jai:203], [@orangelightning219/jai-format, tests/tests.jai:81], [@rluba/stubborn, run.jai:114]
+// Sources: [@jblow-stream-delivering-value-people, 1:15:54], [@orangelightning219/jai-format, tests/tests.jai:81], [@evocn/graphics, modules/ctags/module.jai:56]
 get_filename :: (node: *C.Code_Node) -> string {
     if !node || !node.enclosing_load return "";
     return node.enclosing_load.fully_pathed_filename;
@@ -108,7 +108,7 @@ get_filename :: (node: *C.Code_Node) -> string {
 // name, folder := get_basename_and_path("src/lib/parser.jai");
 // assert(name == "parser" && folder == "src/lib/");
 // ```
-// Sources: [@breush/lava-jai, modules/Chamber/file-formats/spirv.jai:374], [@n00bmind/reflector, build.jai:123], [@alecgoncharow/tinyrenderer-jai, build.jai:291]
+// Sources: [@jblow-stream-2021-04-16-default-metaparty, 2:28:59], [@breush/lava-jai, modules/Chamber/file-formats/spirv.jai:374], [@n00bmind/reflector, build.jai:123]
 get_basename_and_path :: (input_name: string) -> (basename: string, path: string) {
     split: s64 = -1;
     for c, i: input_name if c == #char "/" || c == #char "\\" split = i;

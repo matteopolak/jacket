@@ -21,7 +21,7 @@ Print_Style :: Shared_Print.Print_Style;
 // - zero_removal: whether zeros at the end of the fraction are dropped: `.YES` drops them all,
 //   `.ONE_ZERO_AFTER_DECIMAL` keeps one, `.NO` keeps them. With `trailing_width` set, dropped zeros
 //   leave spaces so columns still line up.
-// Sources: [@mimhufford/adventofcode, 2015/2015.jai:14], [@arjenwitteveen/jai-midi, module.jai:159], [@qiekn/enigmash, src/editor/editor_ui.jai:474]
+// Sources: [@jblow-stream-2026-03-21-compiler-bit-then-game-debugging, 1:15:09], [@jblow-stream-2021-07-21-discussion-about-notes, 2:22:18], [@mimhufford/adventofcode, 2015/2015.jai:14]
 formatFloat :: (value: Any, width := -1, trailing_width := -1, mode := FormatFloat.Mode.DECIMAL, zero_removal := FormatFloat.Zero_Removal.YES) -> FormatFloat {
     result: FormatFloat;
     result.value = value;
@@ -48,7 +48,7 @@ formatFloat :: (value: Any, width := -1, trailing_width := -1, mode := FormatFlo
 // - use_long_form_if_more_than_this_many_members: structs with more members than this print as `name = value; ...`,
 //   shorter ones as `{a, b}`.
 // - use_newlines_if_long_form: put each member of a long form on its own line.
-// Sources: [@ivo-balbaert/the_way_to_jai, examples/12/12.1_struct_declarations.jai:69], [@acgollapalli/kingdom-core, client.jai:58], [@acoto87/jai-modules, utils/module.jai:102]
+// Sources: [@jblow-stream-2021-07-21-discussion-about-notes, 2:30:02], [@valigo-2025-02-22-jai-enterprise-opengl-can-we-actually, 2:12:21], [@ivo-balbaert/the_way_to_jai, examples/12/12.1_struct_declarations.jai:69]
 formatStruct :: (value: Any, use_long_form_if_more_than_this_many_members := 5, use_newlines_if_long_form := false) -> FormatStruct {
     result: FormatStruct;
     result.value = value;

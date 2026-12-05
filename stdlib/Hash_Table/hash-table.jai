@@ -4,7 +4,7 @@
 );
 
 // The hash of an entry that has never held a value.
-// Sources: [@jblow-stream-2021-07-02-making-thing, 1:36:53], [@jblow-stream-2021-03-22-compiler-fixnado, 3:54:00]
+// Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 1:43:01], [@jblow-stream-2022-04-29-hash-science, 2:16:58], [@jblow-stream-2021-11-28-delivering-bitter-herb-people, 2:41:46]
 NEVER_OCCUPIED_HASH :: 0;
 // The hash of an entry whose value was removed.
 // Sources: [@stuart-mouse/jai-any-hash-table, module.jai:254], [@drshapeless/json-parser, Dumb_Table.jai:87]
@@ -48,7 +48,7 @@ FIRST_VALID_HASH :: 2;
 //
 // deinit(*table);
 // ```
-// Sources: [@jblow-stream-2023-12-18-game-n-compiler, 0:42:08], [@jblow-stream-2021-03-21-compiler-programming, 0:49:17], [@jblow-stream-2020-06-22-programming-compiler-stuff, 3:20:01]
+// Sources: [@jblow-stream-2025-12-06-editor-functionalityholio, 2:22:55], [@jblow-stream-2022-04-29-hash-science, 1:07:52], [@jblow-stream-2022-01-28-getrect, 0:37:50]
 Table :: struct(Key_Type: Type, Value_Type: Type, given_hash_function: (Key_Type) -> u32 = null, given_compare_function: (Key_Type, Key_Type) -> bool = null, LOAD_FACTOR_PERCENT: u32 = 70, REFILL_REMOVED := true) {
     count: int;
     allocated: int;
@@ -122,7 +122,7 @@ next_power_of_two :: inline (x: int) -> int {
 // assert(table.allocated > before && table.count == 1);
 // deinit(*table);
 // ```
-// Sources: [@jblow-stream-2021-07-02-making-thing, 1:36:53], [@jblow-stream-2021-03-22-compiler-fixnado, 3:54:00]
+// Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 1:43:01], [@jblow-stream-2022-04-29-hash-science, 3:04:21], [@jblow-stream-2021-11-28-delivering-bitter-herb-people, 2:41:46]
 expand :: (table: *Table, new_allocated := -1) {
     size := new_allocated;
     if size < 0 size = max(table.SIZE_MIN, table.allocated * 2);
@@ -158,7 +158,7 @@ expand :: (table: *Table, new_allocated := -1) {
 // assert(table.allocated == slots);
 // deinit(*table);
 // ```
-// Sources: [@yanchith/editor, src/editor/font.jai:264], [@dstasio/vulkan_sandbox, source/main.jai:164], [@sjorsdonkers/toml-jai, examples/custom_handlers.jai:416]
+// Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 2:02:14], [@yanchith/editor, src/editor/font.jai:264], [@dstasio/vulkan_sandbox, source/main.jai:164]
 table_ensure_space :: (using table: *Table, items: s64) {
     assert(items >= 0);
 
@@ -206,7 +206,7 @@ table_resize :: (using table: *Table, expected_count: s64) {
 // assert(found && value == "uno");
 // deinit(*table);
 // ```
-// Sources: [@jblow-stream-2021-03-21-compiler-programming, 0:48:44], [@lambdaconf-2025-07-09-jonathan-blow-jai-demo-design-explanation, 0:26:20], [@demonkingswarn/dix, module.jai:207]
+// Sources: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:28:25], [@jblow-stream-2019-09-04-game-pro-gramming, 1:08:30], [@jblow-stream-2022-04-29-hash-science, 2:55:01]
 table_add :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *table.Value_Type {
     table_ensure_space(table, 1);
     return insert_entry(table, key, value, valid_hash(table, key));
@@ -225,7 +225,7 @@ table_add :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *t
 // assert(found && value == 2 && table.count == 1);
 // deinit(*table);
 // ```
-// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 1:23:28], [@mimhufford/adventofcode, 2015/03.jai:38], [@tsoding/markut, jai/modules/jaison/generic.jai:215]
+// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 1:23:28], [@jblow-stream-2022-04-29-hash-science, 0:31:12], [@jblow-stream-2022-03-13-ui-situation, 2:33:57]
 table_set :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *table.Value_Type {
     // One hash serves both the lookup and the insert.
     hash := valid_hash(table, key);
@@ -255,7 +255,7 @@ table_set :: (table: *Table, key: table.Key_Type, value: table.Value_Type) -> *t
 // assert(table_find_pointer(*counts, "b") == null);
 // deinit(*counts);
 // ```
-// Sources: [@mimhufford/adventofcode, 2015/07.jai:97], [@rluba/uniform, compile.jai:499], [@tsoding/markut, jai/modules/jaison/generic.jai:369]
+// Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 2:22:37], [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 5:32:07], [@jblow-stream-2022-03-13-ui-situation, 2:33:57]
 table_find_pointer :: (table: *Table, key: table.Key_Type) -> *table.Value_Type {
     entry := find_entry(table, key);
     if !entry return null;
@@ -283,7 +283,7 @@ table_contains :: (table: *Table, key: table.Key_Type) -> bool {
 // assert(!found && value == 0);
 // deinit(*table);
 // ```
-// Sources: [@demonkingswarn/dix, module.jai:27], [@mimhufford/adventofcode, 2021/21.jai:54], [@tsoding/markut, jai/modules/jaison/generic.jai:199]
+// Sources: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:28:25], [@jblow-2017-07-20-animation-control-1, 0:30:53], [@jblow-stream-2022-06-02-magical-soda-incantation-cam-pwning-boxes, 1:52:23]
 table_find :: (table: *Table, key: table.Key_Type) -> (success: bool, table.Value_Type) {
     pointer := table_find_pointer(table, key);
     value: table.Value_Type;
@@ -480,7 +480,7 @@ table_reset :: (using table: *Table) {
 // table_add(*table, 1, "one");
 // deinit(*table);
 // ```
-// Sources: [@ahmedqarmout2/raylib-jai, src/binding_generator.jai:64], [@jai-toolbox/assets, module.jai:48], [@jai-toolbox/configuration, module.jai:95]
+// Sources: [@tsoding/markut, jai/modules/jaison/generic.jai:49], [@gorevojd/my-jai-name, module.jai:189], [@jai-toolbox/serialize, testing.jai:140]
 deinit :: (table: *Table) {
     table_reset(table);
 }

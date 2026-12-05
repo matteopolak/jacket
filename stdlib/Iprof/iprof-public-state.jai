@@ -44,7 +44,7 @@ instrumented_entry_point := false;
 // The clock reading at the latest update, in integer timestamps.
 last_integer_timestamp: s64;
 // The time of the latest update, in seconds.
-// Sources: [@jblow-stream-2022-03-13-ui-situation, 0:08:58], [@jblow-stream-2022-03-12-ui-situation, 1:06:24]
+// Sources: [@jblow-stream-2023-01-31-double-tap-ez-clap, 2:48:28], [@jblow-stream-2022-03-14-ui-situation, 1:27:44], [@jblow-stream-2022-03-13-ui-situation, 0:08:58]
 last_update_time: float64;
 // The zone under the cursor once the report is rebuilt. `zone_under_cursor` takes it over.
 next_zone_under_cursor: *Zone;
@@ -61,6 +61,7 @@ speedstep_warning: bool;
 // How many seconds each smoothing speed takes to reach 90 percent of a new value.
 times_to_reach_90_percent: [NUM_SMOOTHING_SLOTS] float64;
 // Whether the report is to move the cursor to `next_zone_under_cursor`.
+// Sources: [@jblow-stream-2022-01-12-dangerous-nights-crew, 2:26:42]
 update_cursor := false;
 // How many updates have run.
 update_index: s64;
@@ -81,7 +82,7 @@ zone_under_cursor: *Zone;
 //     assert(displayed_quantity == .HIERARCHICAL_TIME);
 // }
 // ```
-// Sources: [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
+// Sources: [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 5:08:35], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
 set_report_mode :: (desired: Report_Mode) {
     displayed_quantity = desired;
 }

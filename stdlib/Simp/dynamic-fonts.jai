@@ -5,6 +5,7 @@ glyph_id_to_hash_key :: (x: u32) -> int {
 }
 
 // Returns whether `utf32` is an ASCII digit, `0` to `9`.
+// Sources: [@jblow-stream-2022-01-12-dangerous-nights-crew, 2:58:21], [@jblow-stream-2021-08-02-harvey-dent-can-we-trust-him, 0:34:40], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:54:45]
 isdigit :: (utf32: u32) -> bool {
     return utf32 >= #char "0" && utf32 <= #char "9";
 }
@@ -30,7 +31,7 @@ isLegalUTF8 :: (source: *u8, length: s64) -> bool {
 //
 // Sizes are in drawing units. With `pixel_scale` above 1 (a Retina window) the glyphs are made at `pixel_height * pixel_scale`
 // device pixels and drawn at 1/`pixel_scale`, so text stays sharp.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:29], [@irvingwash/pcompa, main.jai:315], [@qiekn/enigmash, src/core/fonts.jai:14]
+// Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 5:13:50], [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid-yejcsohslr0, 0:25:04], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:26:45]
 get_font_at_size :: (path: string, name: string, pixel_height: int, pixel_scale := 1.0) -> *Dynamic_Font {
     device_height := device_font_height(pixel_height, pixel_scale);
     filename := font_file_name(path, name);
@@ -100,7 +101,7 @@ load_font :: (path: string, basename: string, pixel_height: int, pixel_scale := 
 }
 
 // Loads a font from the bytes of a font file at a size. Returns null if they aren't a usable font.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:29], [@irvingwash/pcompa, main.jai:315], [@qiekn/enigmash, src/core/fonts.jai:14]
+// Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 5:13:50], [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid-yejcsohslr0, 0:25:04], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:26:45]
 get_font_at_size :: (memory: [] u8, pixel_height: int, pixel_scale := 1.0) -> *Dynamic_Font {
     device_height := device_font_height(pixel_height, pixel_scale);
 
@@ -136,19 +137,19 @@ get_font_at_size :: (memory: [] u8, pixel_height: int, pixel_scale := 1.0) -> *D
 }
 
 // Initializes `result` as `loaded_font` at `pixel_height` device pixels.
-// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 2:23:08], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:37:20]
+// Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 2:23:08], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:37:20], [@jblow-stream-2022-03-14-ui-situation, 1:31:01]
 load_font_part_2 :: (result: *Dynamic_Font, loaded_font: Loaded_Font, pixel_height: int) {
     if !initialize_dynamic_font(result, loaded_font, pixel_height) return;
 }
 
 // Lets go of a font. Fonts and their glyph atlases are kept for reuse, so this is cheap.
-// Sources: [@dlandahl/theos-2, tools/tracer/tracer.jai:926], [@tsoding/jaibreak, src/simp_platform.jai:155]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-ezgdjvmyeh0, 2:55:01], [@dlandahl/theos-2, tools/tracer/tracer.jai:926], [@tsoding/jaibreak, src/simp_platform.jai:155]
 release_font :: (font: *Dynamic_Font) {
     // Reviewed API retains dynamic fonts/faces/atlas pools in module registries.
 }
 
 // Picks the character drawn for code points the font lacks. Returns false if the font doesn't have `utf32`.
-// Sources: [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 1:28:19], [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 1:43:52]
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 0:50:04], [@jblow-stream-2022-01-12-dangerous-nights-crew, 2:58:22], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:43:12]
 set_unknown_character :: (using font: *Dynamic_Font, utf32: u32) -> bool {
     index := FT_Get_Char_Index(private1, utf32);
     if index == 0 return false;
@@ -160,13 +161,13 @@ set_unknown_character :: (using font: *Dynamic_Font, utf32: u32) -> bool {
 }
 
 // The distance from the top of a line to its baseline, in pixels.
-// Sources: [@tracemyers/vai, src/editor_view.jai:635]
+// Sources: [@jblow-stream-2021-08-02-harvey-dent-can-we-trust-him, 0:02:50], [@tracemyers/vai, src/editor_view.jai:635]
 get_baseline_height :: (font: *Dynamic_Font) -> s64 {
     return cast(s64) (cast(float) font.typical_ascender / font.pixel_scale + 0.5);
 }
 
 // How far the pen moves after `glyph`, in pixels.
-// Sources: [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 1:43:52]
+// Sources: [@jblow-stream-2022-01-12-dangerous-nights-crew, 2:58:22], [@jblow-stream-2021-11-24-make-bananas-run-again-sorry-fake, 0:08:10], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:43:06]
 get_glyph_width_in_pixels :: (glyph: *Glyph_Data) -> s64 {
     return glyph.advance;
 }
@@ -214,7 +215,7 @@ get_character_width_in_pixels :: (using font: *Dynamic_Font, utf8: *u8, effect_f
 // width := prepare_text(font, "Game over");
 // draw_prepared_text(font, (800 - width) / 2, 300); // centred
 // ```
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:603], [@irvingwash/pcompa, main.jai:95], [@qiekn/enigmash, src/editor/editor.jai:1036]
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 0:50:44], [@jblow-stream-2022-01-12-dangerous-nights-crew, 2:59:16], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 1:09:07]
 prepare_text :: (font: *Dynamic_Font, text: string, effect_flags: Font_Effects = 0) -> (width: s64) {
     convert_to_temporary_glyphs(font, text, effect_flags);
     return cast(s64) (cast(float) font.temporary_glyphs_width_in_pixels / font.pixel_scale + 0.5);
@@ -289,6 +290,7 @@ end_prepare_text :: (font: *Dynamic_Font) {
 }
 
 // Copies the glyph table entries of `source` into `dest`, replacing those with the same key.
+// Sources: [@jblow-stream-2022-03-14-ui-situation, 0:34:50], [@jblow-stream-2022-01-12-dangerous-nights-crew, 3:01:08], [@jblow-stream-2021-08-02-harvey-dent-can-we-trust-him, 0:47:01]
 accumulate_glyphs_from_font :: (source: *Dynamic_Font, dest: *Dynamic_Font) {
     persistent := font_context();
     push_context, defer_pop persistent;

@@ -20,7 +20,7 @@ Builder_Types :: #import "internal/basic-builder-types"(ENABLE_ASSERT = ENABLE_A
 // defer free(text);
 // assert(text == "ab3");
 // ```
-// Sources: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:29], [@valigo-2026-05-19-world-not-ready-jai, 0:16:44], [@corruptmemory/jai-wayland, src/xml.jai:245]
+// Sources: [@jblow-stream-2025-08-01-vibe-coding, 0:16:15], [@jblow-stream-2020-07-23-lets-see-if-new-microphone-makes, 0:29:51], [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:29]
 String_Builder :: Builder_Types.String_Builder;
 STRING_BUILDER_BUFFER_SIZE :: Builder_Types.STRING_BUILDER_BUFFER_SIZE;
 
@@ -68,7 +68,7 @@ get_buffer_data :: inline (using buffer: *String_Builder.Buffer) -> *u8 {
 // append(*builder, "ready");
 // assert(builder_string_length(*builder) == 5);
 // ```
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:519], [@exercism/jai, exercises/shared/generator/formatting.jai:3], [@weirdbirds/jay_ecs, world.jai:203]
+// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:111], [@konnortimmons1297/code_searcher, code_search.jai:519], [@exercism/jai, exercises/shared/generator/formatting.jai:3]
 init_string_builder :: (using builder: *String_Builder, buffer_size := -1) {
     if initialized return;
     if !allocator.proc allocator = context.allocator;
@@ -116,7 +116,7 @@ ensure_contiguous_space :: (using builder: *String_Builder, bytes: s64) -> point
 // defer free(text);
 // assert(text == "hi");
 // ```
-// Sources: [@gmoshkin/dotfiles, jai/clipboard.jai:60], [@rluba/bureaucrat, module.jai:862], [@rluba/jai-redis, module.jai:49]
+// Sources: [@jblow-stream-2022-11-01-delivering-value-people, 0:07:15], [@gmoshkin/dotfiles, jai/clipboard.jai:60], [@rluba/bureaucrat, module.jai:862]
 ensure_contiguous_space_and_return_available_range :: (using builder: *String_Builder, minimum_bytes := 1) -> [] u8 {
     memory := ensure_contiguous_space(builder, minimum_bytes);
     if !memory return .{};
@@ -216,7 +216,7 @@ advance_through_ensured_space :: (using builder: *String_Builder, bytes: s64) {
 // append(*builder, data.data, 3);
 // assert(builder_string_length(*builder) == 3);
 // ```
-// Sources: [@valigo-2026-05-19-world-not-ready-jai, 0:22:07], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:04], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:47:19]
+// Sources: [@jblow-stream-modern-c, 2:19:31], [@valigo-2026-05-19-world-not-ready-jai, 0:22:07], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:04]
 append :: (using builder: *String_Builder, s: *u8, length: s64) {
     // The common case: the text fits in the buffer being filled.
     if initialized && !failed && length >= 0 && length <= current_buffer.allocated - current_buffer.count {
@@ -244,7 +244,7 @@ append :: (using builder: *String_Builder, s: *u8, length: s64) {
 // defer free(text);
 // assert(text == "hello, world");
 // ```
-// Sources: [@valigo-2026-05-19-world-not-ready-jai, 0:22:07], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:04], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:47:19]
+// Sources: [@jblow-stream-modern-c, 2:19:31], [@valigo-2026-05-19-world-not-ready-jai, 0:22:07], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:04]
 append :: inline (builder: *String_Builder, s: string) {
     append(builder, s.data, s.count);
 } @AppendsString @Opens
@@ -260,7 +260,7 @@ append :: inline (builder: *String_Builder, s: string) {
 // defer free(text);
 // assert(text == "AB");
 // ```
-// Sources: [@valigo-2026-05-19-world-not-ready-jai, 0:22:07], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:04], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:47:19]
+// Sources: [@jblow-stream-modern-c, 2:19:31], [@valigo-2026-05-19-world-not-ready-jai, 0:22:07], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:04]
 append :: inline (using builder: *String_Builder, byte: u8) {
     if initialized && !failed && current_buffer.allocated > current_buffer.count {
         get_buffer_data(current_buffer)[current_buffer.count] = byte;
@@ -332,7 +332,7 @@ builder_string_length :: (using builder: *String_Builder) -> int {
 // free_buffers(*builder);
 // assert(builder_string_length(*builder) == 0);
 // ```
-// Sources: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:44], [@rluba/jai-postgres, module.jai:550], [@rluba/uniform, rune.jai:149]
+// Sources: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 0:07:44], [@jblow-stream-2022-07-11-bananas-resurrection, 2:55:28], [@rluba/jai-postgres, module.jai:550]
 free_buffers :: (builder: *String_Builder) {
     release_buffers(builder);
 }
@@ -349,7 +349,7 @@ free_buffers :: (builder: *String_Builder) {
 // defer free(text);
 // assert(text == "new");
 // ```
-// Sources: [@dinkelspiel/lavender, src/compositor/config.jai:244], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:107], [@superjustin5000/tools_jai, asset_builder.jai:1245]
+// Sources: [@segcore/jai-protobuf, generator.jai:458], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:107], [@stvff/manyfold, modules/manyfold.jai:412]
 reset :: (using builder: *String_Builder) {
     #if ENABLE_ASSERT {
         // Space ensured in the inline buffer survives a reset, so code that ensures space, takes
@@ -376,7 +376,7 @@ reset :: (using builder: *String_Builder) {
 // defer free(text);
 // assert(text == "total: 42");
 // ```
-// Sources: [@corruptmemory/jai-wayland, src/xml.jai:265], [@dinkelspiel/lavender, src/common/ini.jai:54], [@mimhufford/adventofcode, 2015/2015.jai:95]
+// Sources: [@jblow-stream-2025-03-17-documentholio, 1:35:50], [@jblow-stream-2022-06-02-magical-soda-incantation-cam-pwning-boxes, 2:05:39], [@corruptmemory/jai-wayland, src/xml.jai:265]
 builder_to_string :: (builder: *String_Builder, extra_bytes_to_prepend := 0, do_reset := true) -> string {
     assert(extra_bytes_to_prepend >= 0);
     if builder.failed return "";

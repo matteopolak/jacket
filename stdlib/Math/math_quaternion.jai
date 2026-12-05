@@ -1,31 +1,37 @@
 #import "Basic";
 
 // Returns whether every component of `a` equals the matching component of `b`.
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:130], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:349], [@beattiecameron/gltf_parser, example.jai:63]
 operator == :: (a: Quaternion, b: Quaternion) -> bool {
     return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
 }
 
 // Adds `a` and `b` component by component.
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:207], [@4iwen/raytracing, main.jai:24], [@jai-toolbox/math, axis_aligned_bounding_box.jai:121]
 operator + :: (a: Quaternion, b: Quaternion) -> Quaternion {
     return .{ a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w };
 }
 
 // Subtracts `b` from `a` component by component.
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:124], [@4iwen/raytracing, main.jai:7], [@jai-toolbox/math, axis_aligned_bounding_box.jai:29]
 operator - :: (a: Quaternion, b: Quaternion) -> Quaternion {
     return .{ a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w };
 }
 
 // Negates every component of `a`.
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:124], [@4iwen/raytracing, main.jai:7], [@jai-toolbox/math, axis_aligned_bounding_box.jai:29]
 operator - :: (a: Quaternion) -> Quaternion {
     return .{ -a.x, -a.y, -a.z, -a.w };
 }
 
 // Multiplies every component of `a` by `k`. The factor can come first.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (a: Quaternion, k: float) -> Quaternion #symmetric {
     return .{ a.x * k, a.y * k, a.z * k, a.w * k };
 }
 
 // The Hamilton product: `a * b` applies `b`'s rotation first, then `a`'s.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (a: Quaternion, b: Quaternion) -> Quaternion {
     vector := a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz);
     return .{ vector.x, vector.y, vector.z, a.w * b.w - dot_product(a.xyz, b.xyz) };
@@ -37,7 +43,7 @@ operator * :: (a: Quaternion, b: Quaternion) -> Quaternion {
 // assert(dot_product(xyz(1, 2, 3), xyz(4, 5, 6)) == 32);
 // assert(dot(xy(1, 0), xy(0, 1)) == 0);
 // ```
-// Sources: [@tracemyers/ack, math/vector.jai:22], [@jdiaz97/bombjai, src/gfx/camera3d.jai:20], [@carterhall/ender, main.jai:351]
+// Sources: [@jblow-stream-2025-09-28-kick-out-jams, 1:18:06], [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:467], [@jdiaz97/bombjai, src/gfx/camera3d.jai:20]
 dot_product :: (a: Quaternion, b: Quaternion) -> float {
     return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
 } @UseResult
@@ -172,7 +178,7 @@ slerp :: (start: Quaternion, end: Quaternion, t: float) -> Quaternion {
 // set_from_axis_and_angle(*q, 1, 0, 0, 0);
 // assert(q == Quaternion.{});
 // ```
-// Sources: [@autols/autolib, physics.jai:262], [@alecgoncharow/tinyrenderer-jai, src/main.jai:53], [@carterhall/ender, main.jai:223]
+// Sources: [@autols/autolib, physics.jai:262], [@max3a3/sdl3_jacket_jai, src/sdl-examples/textured_animated_quad.jai:22], [@carterhall/ender, main.jai:223]
 set_from_axis_and_angle :: (using q: *Quaternion, v: Vector3, theta: float) {
     s := sin(theta / 2);
 
@@ -199,7 +205,7 @@ set_from_axis_and_angle :: (using q: *Quaternion, v: Vector3, theta: float) {
 // set_from_axis_and_angle(*q, 1, 0, 0, 0);
 // assert(q == Quaternion.{});
 // ```
-// Sources: [@autols/autolib, physics.jai:262], [@alecgoncharow/tinyrenderer-jai, src/main.jai:53], [@carterhall/ender, main.jai:223]
+// Sources: [@autols/autolib, physics.jai:262], [@max3a3/sdl3_jacket_jai, src/sdl-examples/textured_animated_quad.jai:22], [@carterhall/ender, main.jai:223]
 set_from_axis_and_angle :: inline (q: *Quaternion, x: float, y: float, z: float, theta: float) {
     set_from_axis_and_angle(q, .{ x, y, z }, theta);
 }
@@ -256,7 +262,7 @@ conjugate :: (using q: Quaternion) -> Quaternion {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@carterhall/ender, main.jai:241], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183], [@dgrisham/jai-simp, examples/render_to_texture.jai:183]
+// Sources: [@jblow-stream-2022-08-29-river-diversion-stuff-hope-i-dont, 1:15:04], [@carterhall/ender, main.jai:241], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
 rotate :: (v: Vector3, q: Quaternion) -> Vector3 {
     u := q.xyz;
     t := 2 * cross(u, v);
@@ -278,7 +284,7 @@ rotate :: (v: Vector3, q: Quaternion) -> Vector3 {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@carterhall/ender, main.jai:241], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183], [@dgrisham/jai-simp, examples/render_to_texture.jai:183]
+// Sources: [@jblow-stream-2022-08-29-river-diversion-stuff-hope-i-dont, 1:15:04], [@carterhall/ender, main.jai:241], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
 rotate :: (v: *Vector3, q: Quaternion) {
     v.* = rotate(v.*, q);
 }
@@ -330,7 +336,7 @@ set_rotation :: (using m: *$T/interface AnyMatrix3, q: Quaternion) {
 // assert(m._44 == 1 && m._14 == 0);
 // assert(abs((m * xyzw(1, 0, 0, 1)).y - 1) < 0.0001);
 // ```
-// Sources: [@beattiecameron/gltf_parser, module.jai:1461], [@superjustin5000/tools_jai, asset_details.jai:130], [@carterhall/ender, main.jai:244]
+// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/textured_animated_quad.jai:23], [@beattiecameron/gltf_parser, module.jai:1461], [@carterhall/ender, main.jai:244]
 rotation_matrix :: ($T: Type, q: Quaternion) -> T {
     m := identity_of(T);
     set_rotation(*m, q);

@@ -15,6 +15,7 @@ decode_queue: [..] *Cached_Decoder_Page;
 // Signalled when a page is added to `decode_queue`.
 decode_queue_semaphore: Semaphore;
 // Guards `decode_queue`.
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:21:57]
 decode_queue_lock: Mutex;
 // The decode worker.
 decode_queue_thread: Thread;
@@ -23,11 +24,12 @@ decode_queue_thread: Thread;
 // Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:58:31]
 completed_queue: [..] *Cached_Decoder_Page;
 // Also guards every decoder's `issued_start_addresses`.
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:21:57]
 completed_queue_lock: Mutex;
 
 // Starts the decode worker. Does nothing when it is already running. If the thread cannot be created
 // `decode_queue_initted` stays false and decoders decode on the spot.
-// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:35:06]
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:21:37], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:35:06]
 init_sound_player_decode_queue :: () {
     if decode_queue_initted return;
 
@@ -49,7 +51,7 @@ init_sound_player_decode_queue :: () {
 
 // Decodes `page` with its owner's `recompute_page` and makes it available to
 // `get_next_completed_decode_queue_item`. Runs on the worker thread.
-// Sources: [@jblow-stream-2019-09-04-compiler-stuff, 2:00:29], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:53:58]
+// Sources: [@jblow-stream-2019-09-04-compiler-stuff, 2:00:29], [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:22:02], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:53:58]
 process_one_page :: (page: *Cached_Decoder_Page) {
     push_allocator(context.default_allocator);
     owner := page.owner;
@@ -62,7 +64,7 @@ process_one_page :: (page: *Cached_Decoder_Page) {
 }
 
 // Queues `page` for the worker. The page's `owner` must be set.
-// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:06:23]
+// Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:49:49], [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:22:02], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:06:23]
 add_decode_queue_item :: (page: *Cached_Decoder_Page) {
     push_allocator(context.default_allocator);
     assert(decode_queue_initted && page.owner != null);
@@ -80,7 +82,7 @@ add_decode_queue_item :: (page: *Cached_Decoder_Page) {
 
 // Returns the oldest decoded page that has not been collected, or null. After this call the page is no
 // longer issued and its data may be read.
-// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:16], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:59:31]
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:22:12], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:16], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:59:31]
 get_next_completed_decode_queue_item :: () -> *Cached_Decoder_Page {
     if !decode_queue_initted return null;
 

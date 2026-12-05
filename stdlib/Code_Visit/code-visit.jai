@@ -15,7 +15,7 @@
 // get_subexpressions(*sum, *children);
 // assert(children.count == 2 && children[0] == cast(*Compiler.Code_Node) left);
 // ```
-// Sources: [@kujukuju/metathreadsafe, module.jai:235]
+// Sources: [@jblow-stream-2022-07-11-bananas-resurrection, 0:26:25], [@kujukuju/metathreadsafe, module.jai:235]
 get_subexpressions :: (node: *C.Code_Node, pointers: *[..] *C.Code_Node) {
     if !node return;
 
@@ -199,7 +199,7 @@ get_subexpressions :: (node: *C.Code_Node, pointers: *[..] *C.Code_Node) {
 // get_recursive_nodes_breadth_first(cast(*Compiler.Code_Node) n, *all);
 // assert(all.count == 1);
 // ```
-// Sources: [@onelivesleft/magispell, build.jai:88], [@sjorsdonkers/yield-jai, src/yield.jai:768], [@sjorsdonkers/match-jai, src/match.jai:71]
+// Sources: [@jblow-stream-2022-07-11-bananas-resurrection, 0:25:09], [@onelivesleft/magispell, build.jai:88], [@sjorsdonkers/yield-jai, src/yield.jai:768]
 get_recursive_nodes_breadth_first :: (node: *C.Code_Node, pointers: *[..] *C.Code_Node) {
     queue: [..] *C.Code_Node;
 
@@ -227,7 +227,7 @@ get_recursive_nodes_breadth_first :: (node: *C.Code_Node, pointers: *[..] *C.Cod
 // get_recursive_nodes_depth_first(cast(*Compiler.Code_Node) n, *all);
 // assert(all.count == 1);
 // ```
-// Sources: [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 1:42:31], [@jblow-stream-2022-07-11-bananas-resurrection, 0:19:45]
+// Sources: [@jblow-stream-2025-03-17-documentholio, 0:17:34], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 1:42:31], [@jblow-stream-2022-07-11-bananas-resurrection, 0:19:45]
 get_recursive_nodes_depth_first :: (node: *C.Code_Node, pointers: *[..] *C.Code_Node) {
     stack: [..] *C.Code_Node;
     children: [..] *C.Code_Node;
@@ -259,7 +259,7 @@ get_recursive_nodes_depth_first :: (node: *C.Code_Node, pointers: *[..] *C.Code_
 // get_values(cast(*Compiler.Code_Node) n, *events);
 // assert(events.count == 2 && events[0].preorder && !events[1].preorder);
 // ```
-// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:42:50], [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:17:56], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 1:42:31]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:42:50], [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:17:56], [@jblow-stream-2025-03-17-documentholio, 0:17:34]
 get_values :: (node: *C.Code_Node, values: *[..] V.Dumb_Value) {
     stack: [..] V.Dumb_Value;
     seen: [..] *C.Code_Node;

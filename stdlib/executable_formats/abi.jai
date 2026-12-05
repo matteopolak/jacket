@@ -15,10 +15,13 @@
 // Protection bits, CPU type, CPU subtype and thread type, as in `<mach/vm_prot.h>` and `<mach/machine.h>`.
 vm_prot_t :: s32;
 // A Mach-O CPU type.
+// Sources: [@spec-macos-sdk-mach-machine-h, cpu_type_t]
 cpu_type_t :: s32;
 // A Mach-O CPU subtype.
+// Sources: [@spec-macos-sdk-mach-machine-h, cpu_subtype_t]
 cpu_subtype_t :: s32;
 // A Mach-O CPU thread type.
+// Sources: [@spec-macos-sdk-mach-machine-h, cpu_threadtype_t]
 cpu_threadtype_t :: s32;
 
 CPU_THREADTYPE_NONE :: cast(cpu_threadtype_t) 0;
@@ -216,12 +219,14 @@ CPUSUBFAMILY :: enum {
 //
 
 // Magic numbers, as read in the host byte order; the `CIGAM` forms are the byte-swapped files.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, MH_MAGIC]
 MH_MAGIC :: 0xfeedface;
 MH_CIGAM :: 0xcefaedfe;
 MH_MAGIC_64 :: 0xfeedfacf;
 MH_CIGAM_64 :: 0xcffaedfe;
 
 // File types, for the `filetype` field.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, MH_OBJECT]
 MH_OBJECT :: 0x1;
 MH_EXECUTE :: 0x2;
 MH_FVMLIB :: 0x3;
@@ -238,6 +243,7 @@ MH_GPU_EXECUTE :: 0xd;
 MH_GPU_DYLIB :: 0xe;
 
 // Header flag bits (the same values as [Mach_Header_Flags]).
+// Sources: [@spec-macos-sdk-mach-o-loader-h, MH_NOUNDEFS]
 MH_NOUNDEFS :: 0x1;
 MH_INCRLINK :: 0x2;
 MH_DYLDLINK :: 0x4;
@@ -270,6 +276,7 @@ MH_IMPLICIT_PAGEZERO :: 0x10000000;
 MH_DYLIB_IN_CACHE :: 0x80000000;
 
 // The header of a 32-bit Mach-O file.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, mach_header]
 mach_header :: struct {
     magic: u32;
     cputype: s32;
@@ -281,6 +288,7 @@ mach_header :: struct {
 }
 
 // The header of a 64-bit Mach-O file; `reserved` is padding that keeps the load commands 8-byte aligned.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, mach_header_64]
 mach_header_64 :: struct {
     magic: u32;
     cputype: s32;
@@ -360,12 +368,14 @@ Load_Command_Type :: enum u32 {
 }
 
 // The two words every load command starts with; `cmdsize` includes them and is a multiple of the pointer size.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, load_command]
 load_command :: struct {
     cmd: u32;
     cmdsize: u32;
 }
 
 // A string stored inside a load command: `offset` counts bytes from the start of the command.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, lc_str]
 lc_str :: struct {
     offset: u32;
 }
@@ -383,6 +393,7 @@ Segment_Flags :: enum_flags u32 {
 
 // The Mach-O load command for a 32-bit segment: its name, where it sits in memory and in the file,
 // its protections and its sections.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, segment_command]
 segment_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -399,6 +410,7 @@ segment_command :: struct {
 
 // The Mach-O load command for a 64-bit segment: its name, where it sits in memory and in the file,
 // its protections and its sections.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, segment_command_64]
 segment_command_64 :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -456,7 +468,7 @@ SECTION_ATTRIBUTES_USR :: 0xff000000;
 SECTION_ATTRIBUTES_SYS :: 0x00ffff00;
 
 // A section of a 32-bit Mach-O segment.
-// Sources: [@alourencodev/logssaurus, module.jai:63]
+// Sources: [@spec-macos-sdk-mach-o-loader-h, section], [@alourencodev/logssaurus, module.jai:63]
 section :: struct {
     sectname: [16] u8;
     segname: [16] u8;
@@ -470,6 +482,7 @@ section :: struct {
 }
 
 // A section of a 64-bit Mach-O segment.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, section_64]
 section_64 :: struct {
     sectname: [16] u8;
     segname: [16] u8;
@@ -483,6 +496,7 @@ section_64 :: struct {
 }
 
 // Conventional segment and section names.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, SEG_PAGEZERO]
 SEG_PAGEZERO :: "__PAGEZERO";
 SEG_TEXT :: "__TEXT";
 SECT_TEXT :: "__text";
@@ -505,6 +519,7 @@ SEG_UNIXSTACK :: "__UNIXSTACK";
 SEG_IMPORT :: "__IMPORT";
 
 // A fixed VM shared library: its name, minor version and header address.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, fvmlib]
 fvmlib :: struct {
     name: lc_str;
     minor_version: u32;
@@ -512,6 +527,7 @@ fvmlib :: struct {
 }
 
 // The Mach-O load command that names a fixed VM shared library.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, fvmlib_command]
 fvmlib_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -521,6 +537,7 @@ fvmlib_command :: struct {
 // Dynamic libraries.
 
 // The name, timestamp and versions of a Mach-O dynamic library.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, dylib]
 dylib :: struct {
     name: lc_str;
     timestamp: u32;
@@ -529,6 +546,7 @@ dylib :: struct {
 }
 
 // The Mach-O load command that names a dynamic library the file uses.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, dylib_command]
 dylib_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -536,6 +554,7 @@ dylib_command :: struct {
 }
 
 // The newer form of a dylib load command, with the flags in `DYLIB_USE_*`.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, dylib_use_command]
 dylib_use_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -553,6 +572,7 @@ DYLIB_USE_DELAYED_INIT :: 0x08;
 DYLIB_USE_MARKER :: 0x1a741800;
 
 // The Mach-O load command that names the umbrella framework this file is a sub-framework of.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, sub_framework_command]
 sub_framework_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -560,6 +580,7 @@ sub_framework_command :: struct {
 }
 
 // The Mach-O load command that names a client allowed to link this sub-library.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, sub_client_command]
 sub_client_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -567,6 +588,7 @@ sub_client_command :: struct {
 }
 
 // The Mach-O load command that names the umbrella framework of this file.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, sub_umbrella_command]
 sub_umbrella_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -574,6 +596,7 @@ sub_umbrella_command :: struct {
 }
 
 // The Mach-O load command that names the umbrella library of this file.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, sub_library_command]
 sub_library_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -581,6 +604,7 @@ sub_library_command :: struct {
 }
 
 // The Mach-O load command that names a dynamic library the file is prebound to.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, prebound_dylib_command]
 prebound_dylib_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -590,6 +614,7 @@ prebound_dylib_command :: struct {
 }
 
 // The Mach-O load command that names the dynamic linker.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, dylinker_command]
 dylinker_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -597,12 +622,14 @@ dylinker_command :: struct {
 }
 
 // Followed by the thread state: a flavor word and a count, then the registers.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, thread_command]
 thread_command :: struct {
     cmd: u32;
     cmdsize: u32;
 }
 
 // The Mach-O load command for the 32-bit initialization routine of a shared library.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, routines_command]
 routines_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -611,6 +638,7 @@ routines_command :: struct {
 }
 
 // The Mach-O load command for the 64-bit initialization routine of a shared library.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, routines_command_64]
 routines_command_64 :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -622,6 +650,7 @@ routines_command_64 :: struct {
 
 // The Mach-O load command for the symbol table: where the symbols and their strings are in the
 // file.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, symtab_command]
 symtab_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -633,6 +662,7 @@ symtab_command :: struct {
 
 // The Mach-O load command for the dynamic symbol table: the ranges of local, external and undefined
 // symbols and the tables that point at them.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, dysymtab_command]
 dysymtab_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -660,6 +690,7 @@ INDIRECT_SYMBOL_LOCAL :: 0x80000000;
 INDIRECT_SYMBOL_ABS :: 0x40000000;
 
 // An entry of the table of contents of a dynamic library: which module defines a symbol.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, dylib_table_of_contents]
 dylib_table_of_contents :: struct {
     symbol_index: u32;
     module_index: u32;
@@ -667,6 +698,7 @@ dylib_table_of_contents :: struct {
 
 // A 32-bit module of a dynamic library: where its names, symbols, references and initialization
 // routines are.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, dylib_module]
 dylib_module :: struct {
     module_name: u32;
     iextdefsym: u32;
@@ -685,6 +717,7 @@ dylib_module :: struct {
 
 // A 64-bit module of a dynamic library: where its names, symbols, references and initialization
 // routines are.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, dylib_module_64]
 dylib_module_64 :: struct {
     module_name: u32;
     iextdefsym: u32;
@@ -702,11 +735,13 @@ dylib_module_64 :: struct {
 }
 
 // The 24-bit symbol index and 8 flag bits are packed in `__bitfield`; see `get_isym` and `get_flags`.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, dylib_reference]
 dylib_reference :: struct {
     __bitfield: u32;
 }
 
 // The Mach-O load command for the two-level namespace hints table.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, twolevel_hints_command]
 twolevel_hints_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -715,11 +750,13 @@ twolevel_hints_command :: struct {
 }
 
 // The 8-bit sub-image index and 24-bit table-of-contents index are packed in `__bitfield`.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, twolevel_hint]
 twolevel_hint :: struct {
     __bitfield: u32;
 }
 
 // The Mach-O load command that holds the checksum of a prebound file.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, prebind_cksum_command]
 prebind_cksum_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -729,6 +766,7 @@ prebind_cksum_command :: struct {
 // Identity, linking and signing.
 
 // LC_UUID: the 128-bit UUID that identifies this image.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, uuid_command]
 uuid_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -736,6 +774,7 @@ uuid_command :: struct {
 }
 
 // The Mach-O load command that adds a path to the run-time search path.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, rpath_command]
 rpath_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -743,6 +782,7 @@ rpath_command :: struct {
 }
 
 // The Mach-O load command that holds the target triple the file was built for.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, target_triple_command]
 target_triple_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -751,6 +791,7 @@ target_triple_command :: struct {
 
 // The Mach-O load command for a blob in the link-edit segment, such as a code signature or a
 // function starts table.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, linkedit_data_command]
 linkedit_data_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -759,6 +800,7 @@ linkedit_data_command :: struct {
 }
 
 // The Mach-O load command for the encrypted range of a 32-bit file.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, encryption_info_command]
 encryption_info_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -768,6 +810,7 @@ encryption_info_command :: struct {
 }
 
 // The Mach-O load command for the encrypted range of a 64-bit file.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, encryption_info_command_64]
 encryption_info_command_64 :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -777,6 +820,7 @@ encryption_info_command_64 :: struct {
 }
 
 // The Mach-O load command that holds the minimum OS version and the SDK version.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, version_min_command]
 version_min_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -785,6 +829,7 @@ version_min_command :: struct {
 }
 
 // Platforms and the tools that built the file, for `build_version_command`.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, PLATFORM_UNKNOWN]
 PLATFORM_UNKNOWN :: 0;
 PLATFORM_ANY :: 0xFFFFFFFF;
 PLATFORM_MACOS :: 1;
@@ -826,6 +871,7 @@ TOOL_METAL_FRAMEWORK :: 1032;
 
 // The Mach-O load command that holds the platform, the minimum OS version, the SDK version and the
 // tools that built the file.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, build_version_command]
 build_version_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -836,12 +882,14 @@ build_version_command :: struct {
 }
 
 // A tool that built a Mach-O file, with its version.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, build_tool_version]
 build_tool_version :: struct {
     tool: u32;
     version: u32;
 }
 
 // Locations of the dyld rebase, bind, weak-bind, lazy-bind and export streams, which use the opcodes below.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, dyld_info_command]
 dyld_info_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -858,6 +906,7 @@ dyld_info_command :: struct {
 }
 
 // Rebase opcodes.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, REBASE_TYPE_POINTER]
 REBASE_TYPE_POINTER :: 1;
 REBASE_TYPE_TEXT_ABSOLUTE32 :: 2;
 REBASE_TYPE_TEXT_PCREL32 :: 3;
@@ -874,6 +923,7 @@ REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB :: 0x70;
 REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB :: 0x80;
 
 // Bind opcodes.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, BIND_TYPE_POINTER]
 BIND_TYPE_POINTER :: 1;
 BIND_TYPE_TEXT_ABSOLUTE32 :: 2;
 BIND_TYPE_TEXT_PCREL32 :: 3;
@@ -903,6 +953,7 @@ BIND_SUBOPCODE_THREADED_SET_BIND_ORDINAL_TABLE_SIZE_ULEB :: 0x00;
 BIND_SUBOPCODE_THREADED_APPLY :: 0x01;
 
 // Export trie flags.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, EXPORT_SYMBOL_FLAGS_KIND_MASK]
 EXPORT_SYMBOL_FLAGS_KIND_MASK :: 0x03;
 EXPORT_SYMBOL_FLAGS_KIND_REGULAR :: 0x00;
 EXPORT_SYMBOL_FLAGS_KIND_THREAD_LOCAL :: 0x01;
@@ -913,6 +964,7 @@ EXPORT_SYMBOL_FLAGS_STUB_AND_RESOLVER :: 0x10;
 EXPORT_SYMBOL_FLAGS_STATIC_RESOLVER :: 0x20;
 
 // The Mach-O load command that holds linker options, which follow it as strings.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, linker_option_command]
 linker_option_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -920,6 +972,7 @@ linker_option_command :: struct {
 }
 
 // The Mach-O load command for a symbol segment.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, symseg_command]
 symseg_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -928,12 +981,14 @@ symseg_command :: struct {
 }
 
 // The Mach-O load command for an identification string.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, ident_command]
 ident_command :: struct {
     cmd: u32;
     cmdsize: u32;
 }
 
 // The Mach-O load command that names a file of a fixed VM shared library.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, fvmfile_command]
 fvmfile_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -942,6 +997,7 @@ fvmfile_command :: struct {
 }
 
 // The Mach-O load command that holds where execution starts and the stack size.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, entry_point_command]
 entry_point_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -950,6 +1006,7 @@ entry_point_command :: struct {
 }
 
 // The Mach-O load command that holds the version of the sources the file was built from.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, source_version_command]
 source_version_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -958,6 +1015,7 @@ source_version_command :: struct {
 
 // An entry of the Mach-O table of data inside code: where it starts, how long it is and what kind
 // it is.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, data_in_code_entry]
 data_in_code_entry :: struct {
     offset: u32;
     length: u16;
@@ -971,6 +1029,7 @@ DICE_KIND_JUMP_TABLE32 :: 0x0004;
 DICE_KIND_ABS_JUMP_TABLE32 :: 0x0005;
 
 // A thread-local variable descriptor: the thunk that finds the variable, its key and its offset.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, tlv_descriptor]
 tlv_descriptor :: struct {
     thunk: (descriptor: *tlv_descriptor) -> *void #c_call;
     key: u64;
@@ -978,6 +1037,7 @@ tlv_descriptor :: struct {
 }
 
 // The Mach-O load command for a note: its owner and where its data is in the file.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, note_command]
 note_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -987,6 +1047,7 @@ note_command :: struct {
 }
 
 // The Mach-O load command for one member of a file set: its address, its file offset and its name.
+// Sources: [@spec-macos-sdk-mach-o-loader-h, fileset_entry_command]
 fileset_entry_command :: struct {
     cmd: u32;
     cmdsize: u32;
@@ -1001,6 +1062,7 @@ fileset_entry_command :: struct {
 
 // Relocation entries (`<mach-o/reloc.h>`). The fields after the address are bit-packed into `__bitfield`;
 // the accessors are `get_r_symbolnum`, `get_r_pcrel`, `get_r_length`, `get_r_extern` and `get_r_type`.
+// Sources: [@spec-macos-sdk-mach-o-reloc-h, relocation_info]
 relocation_info :: struct {
     r_address: s32;
     __bitfield: u32;
@@ -1008,6 +1070,7 @@ relocation_info :: struct {
 
 // The form of an entry whose `R_SCATTERED` bit is set, with the accessors `get_r_address`, `get_r_type`,
 // `get_r_length`, `get_r_pcrel` and `get_r_scattered`.
+// Sources: [@spec-macos-sdk-mach-o-reloc-h, scattered_relocation_info]
 scattered_relocation_info :: struct {
     __bitfield: u32;
     r_value: s32;
@@ -1017,6 +1080,7 @@ R_ABS :: 0;
 R_SCATTERED :: 0x80000000;
 
 // Relocation types of the i386 and generic ABI.
+// Sources: [@spec-macos-sdk-mach-o-reloc-h, reloc_type_generic]
 reloc_type_generic :: enum u32 {
     VANILLA :: 0;
     PAIR :: 1;
@@ -1027,6 +1091,7 @@ reloc_type_generic :: enum u32 {
 }
 
 // Relocation types of x86-64.
+// Sources: [@spec-macos-sdk-mach-o-x86-64-reloc-h, reloc_type_x86_64]
 reloc_type_x86_64 :: enum u32 {
     UNSIGNED :: 0;
     SIGNED :: 1;
@@ -1041,6 +1106,7 @@ reloc_type_x86_64 :: enum u32 {
 }
 
 // Relocation types of arm64.
+// Sources: [@spec-macos-sdk-mach-o-arm64-reloc-h, reloc_type_arm64]
 reloc_type_arm64 :: enum u32 {
     UNSIGNED :: 0;
     SUBTRACTOR :: 1;
@@ -1057,6 +1123,7 @@ reloc_type_arm64 :: enum u32 {
 }
 
 // A 32-bit symbol table entry.
+// Sources: [@spec-macos-sdk-mach-o-nlist-h, nlist]
 nlist :: struct {
     n_un: struct {
         n_strx: u32;
@@ -1068,6 +1135,7 @@ nlist :: struct {
 }
 
 // A 64-bit symbol table entry.
+// Sources: [@spec-macos-sdk-mach-o-nlist-h, nlist_64]
 nlist_64 :: struct {
     n_un: struct {
         n_strx: u32;
@@ -1079,6 +1147,7 @@ nlist_64 :: struct {
 }
 
 // `n_type` bits and values (`<mach-o/nlist.h>`, `<mach-o/stab.h>`): the debugging (stab) entries, then the masks and kinds of ordinary symbols.
+// Sources: [@spec-macos-sdk-mach-o-stab-h, N_GSYM]
 N_GSYM :: 0x20;
 N_FNAME :: 0x22;
 N_FUN :: 0x24;
@@ -1123,6 +1192,7 @@ N_PBUD :: 0xc;
 N_INDR :: 0xa;
 
 // Section numbers, library ordinals and `n_desc` bits.
+// Sources: [@spec-macos-sdk-mach-o-nlist-h, NO_SECT]
 NO_SECT :: 0;
 MAX_SECT :: 255;
 
@@ -2179,7 +2249,7 @@ MAX_IDENTIFIER_LENGTH :: 512;
 MAX_CONCURRENT_TOKENS :: 8;
 
 // The kind of a token. Single characters are their own token type (their code).
-// Sources: [@jblow-stream-2023-07-27-weekend-project-lexer, 2:34:30], [@jblow-stream-2021-03-22-compiler-fixins, 2:05:09]
+// Sources: [@jblow-stream-2023-07-27-weekend-project-lexer, 2:34:30], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 1:55:44], [@jblow-stream-2021-03-22-compiler-fixins, 2:05:09]
 Token_Type :: enum s16 {
     IDENT :: 256;
     STRING :: 258;

@@ -45,7 +45,7 @@ byte_swap_in_place :: (input: *$T) #expand {
 // assert(bit_scan_forward(cast(u8) 0b1010_0000) == 6);
 // assert(bit_scan_forward(cast(u32) 0) == 0);
 // ```
-// Sources: [@mimhufford/adventofcode, 2022/03.jai:14], [@rluba/uniform, program.jai:547], [@weirdbirds/jay_ecs, signature.jai:37]
+// Sources: [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 0:53:58], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 0:02:03], [@mimhufford/adventofcode, 2022/03.jai:14]
 bit_scan_forward :: (input: $T) -> s32 #expand {
     copy := input;
     value := get_u64_from_void_pointer(*copy, size_of(T));
@@ -73,7 +73,7 @@ bit_scan_forward :: (input: $T) -> s32 #expand {
 // assert(bit_scan_reverse(cast(s16) -1) == 16);
 // assert(bit_scan_reverse(cast(u32) 0) == 0);
 // ```
-// Sources: [@gufnz/jai, oldModules/File_Async/thread_pool.jai:548], [@mimhufford/adventofcode, 2016/19.jai:7], [@dirthutgames/emberborn-voxel, src/containers/xar.jai:271]
+// Sources: [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 0:53:21], [@gufnz/jai, oldModules/File_Async/thread_pool.jai:548], [@mimhufford/adventofcode, 2016/19.jai:7]
 bit_scan_reverse :: (input: $T) -> s32 #expand {
     copy := input;
     value := get_u64_from_void_pointer(*copy, size_of(T));
@@ -95,7 +95,7 @@ bit_scan_reverse :: (input: $T) -> s32 #expand {
 // assert(popcount(cast(s8) -1) == 8);
 // assert(popcount(cast(u64) 0xFFFF_FFFF_FFFF_FFFF) == 64);
 // ```
-// Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature-bumxq9akfg, 0:57:34], [@jblow-stream-2023-12-18-game-n-compiler, 1:24:46], [@gufnz/jai, oldModules/File_Async/thread_pool.jai:556]
+// Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature-bumxq9akfg, 0:57:34], [@jblow-stream-2023-12-18-game-n-compiler, 1:24:46], [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 0:51:34]
 popcount :: (value: $T) -> s32 #expand {
     copy := value;
     bits := get_u64_from_void_pointer(*copy, size_of(T));

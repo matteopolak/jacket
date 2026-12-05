@@ -1,5 +1,5 @@
 // Measures a typechecked procedure body: branch and loop depth, calls, allocations and global accesses.
-// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:32:14], [@jblow-stream-2022-07-11-bananas-resurrection, 0:22:27]
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:32:14], [@jblow-stream-2022-07-11-bananas-resurrection, 0:22:27], [@jblow-stream-2022-07-11-bananas-resurrection, 3:45:02]
 collect_metrics :: (tc: Typechecked(Code_Procedure_Body)) -> (metrics: Metrics) {
     if !tc.expression return metrics;
 

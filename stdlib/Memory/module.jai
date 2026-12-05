@@ -64,7 +64,7 @@
     }
 
     // Copies `count` bytes as [copy] does; the ranges may overlap.
-    // Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 4:30:01]
+    // Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 4:30:01], [@raphael-luba-2026-06-17-jai-compiler-bug-smashing-party, 2:09:38]
     copy_5_asm_rep :: (destination: *void, source: *void, count: s64) {
         copy(destination, source, count);
     }

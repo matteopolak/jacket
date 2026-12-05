@@ -3,7 +3,7 @@
 // base (`Active_Widget`) are declared in the files that load this one.
 
 // The drawing and input procedures the UI calls. Set them with `ui_init`; the defaults draw with `Simp`.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:753], [@katajisto/trueno, src/ui/ui.jai:269], [@valignatev/hitboxer, main.jai:740]
+// Sources: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 0:46:38], [@jblow-stream-2022-02-11-dangerous-nights-crew-florida-edition, 0:13:41], [@konnortimmons1297/code_searcher, code_search.jai:753]
 Draw_Procs :: struct {
     texture_load_from_memory: (texture: *Texture, memory: [] u8, srgb: bool, build_mipmaps: bool) -> bool;
     set_scissor: (x0: s32, y0: s32, x1: s32, y1: s32);
@@ -21,7 +21,7 @@ Draw_Procs :: struct {
 }
 
 // What a widget's rectangle is doing this frame.
-// Sources: [@mohankumargupta/shortcuts, drawing.jai:117]
+// Sources: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 0:25:57], [@mohankumargupta/shortcuts, drawing.jai:117]
 Status_Flags :: enum_flags {
     OVER :: 0x01;
     FOCUS :: 0x02;
@@ -30,7 +30,7 @@ Status_Flags :: enum_flags {
 }
 
 // Where a label sits inside its rectangle.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:595], [@arjenwitteveen/jai-midi, examples/keys.jai:152], [@qiekn/enigmash, src/editor/editor_ui.jai:54]
+// Sources: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 0:26:08], [@konnortimmons1297/code_searcher, code_search.jai:595], [@arjenwitteveen/jai-midi, examples/keys.jai:152]
 Text_Alignment :: enum {
     Left :: 0;
     Center :: 1;
@@ -38,7 +38,7 @@ Text_Alignment :: enum {
 }
 
 // An axis-aligned rectangle: `x` and `y` are one corner, `w` and `h` the size.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:329], [@arjenwitteveen/jai-midi, examples/keys.jai:146], [@qiekn/enigmash, src/editor/editor_ui.jai:18]
+// Sources: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 0:26:08], [@konnortimmons1297/code_searcher, code_search.jai:329], [@arjenwitteveen/jai-midi, examples/keys.jai:146]
 Rect :: struct {
     x, y: float;
     w, h: float;
@@ -53,11 +53,13 @@ Status_Flags_Ignore :: enum_flags u8 {
 }
 
 // Anything with `x`, `y` and `z` floats; the constraint of `darken`, `whiten` and `brighten`.
+// Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:42:36]
 VBase3 :: struct {
     x, y, z: float;
 }
 
 // A rectangle that blocks input to widgets drawn under it, and the widget that owns it.
+// Sources: [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:00:57], [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:00:57]
 Occlusion_Record :: struct {
     serial: s32;
     rect: Rect;
@@ -78,7 +80,7 @@ Pointer_Image :: enum u16 {
 }
 
 // How a theme size is turned into pixels.
-// Sources: [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 0:29:13], [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 0:29:13], [@jblow-stream-2022-03-13-ui-situation, 1:23:06]
+// Sources: [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 0:29:13], [@jblow-stream-2022-03-14-ui-situation, 2:22:24], [@jblow-stream-2022-03-13-ui-situation, 1:23:06]
 Size_Computation :: enum {
     RELATIVE_TO_HEIGHT :: 0;
     RELATIVE_TO_WIDTH :: 1;
@@ -99,7 +101,7 @@ Default_Themes :: enum {
 }
 
 // Corner rounding and frame thickness of a drawn rectangle.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:337], [@katajisto/trueno, src/ui/voxel_theme.jai:18], [@valignatev/hitboxer, ui.jai:111]
+// Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 2:17:52], [@jblow-stream-2022-03-12-ui-situation, 0:25:04], [@jblow-stream-2021-08-26-juicing-2, 0:02:34]
 Rectangle_Shape :: struct {
     roundedness_type: Size_Computation;
     roundedness := .18;
@@ -121,7 +123,7 @@ Rectangle_Shape :: struct {
 }
 
 // How text inside a widget is drawn.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:594], [@arjenwitteveen/jai-midi, examples/keys.jai:151], [@qiekn/enigmash, src/editor/editor_ui.jai:10]
+// Sources: [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 1:43:28], [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 4:10:56], [@konnortimmons1297/code_searcher, code_search.jai:594]
 Label_Theme :: struct {
     font: *Font;
     effects: Font_Effects;
@@ -140,7 +142,7 @@ Background_Theme :: struct {
 }
 
 // Which axes a margin applies to.
-// Sources: [@jblow-stream-2022-03-13-ui-situation, 1:23:12]
+// Sources: [@jblow-stream-2022-03-14-ui-situation, 2:22:24], [@jblow-stream-2022-03-13-ui-situation, 1:23:12], [@jblow-stream-2022-01-28-getrect, 1:29:36]
 Margin :: enum_flags {
     Horizontal :: 0x1;
     Vertical :: 0x2;
@@ -175,6 +177,7 @@ Overall_Theme :: struct {
 }
 
 // The tooltip requested this frame.
+// Sources: [@jblow-stream-2022-03-14-ui-situation, 2:47:12]
 Tooltip :: struct {
     text: string;
     pointer_data: *void;
@@ -182,7 +185,7 @@ Tooltip :: struct {
 }
 
 // Colors, sizes and animation speeds of a button. Text input, checkbox and slider themes build on it.
-// Sources: [@katajisto/trueno, src/ui/component_themes.jai:13], [@qiekn/enigmash, src/editor/editor_ui.jai:8], [@mohankumargupta/shortcuts, drawing.jai:59]
+// Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 0:46:27], [@jblow-stream-2022-03-12-ui-situation, 1:37:38], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 1:42:25]
 Button_Theme :: struct {
     using label_theme: Label_Theme;
     rectangle_shape: Rectangle_Shape;
@@ -219,7 +222,7 @@ Button_Theme :: struct {
 }
 
 // A button's state, kept between frames.
-// Sources: [@valignatev/hitboxer, ui.jai:6], [@mohankumargupta/shortcuts, drawing.jai:117]
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 4:16:39], [@jblow-stream-chaos-can-we-kill-him, 0:53:52], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 0:51:01]
 Button_State :: struct {
     #as using widget: Active_Widget;
     hash: u64;
@@ -317,7 +320,7 @@ Color_Animation_Editor_State :: struct {
 }
 
 // Which control the color picker shows.
-// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:17], [@jblow-stream-2022-03-12-ui-situation, 1:55:17]
+// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:17], [@jblow-stream-2022-03-12-ui-situation, 1:55:17], [@jblow-stream-2022-01-28-getrect, 0:14:45]
 Color_Pick_Mode :: enum {
     HSV_CIRCLE :: 0;
     HSV_SLIDERS :: 1;
@@ -326,7 +329,7 @@ Color_Pick_Mode :: enum {
 }
 
 // Layout, colors and stashed colors of the color picker.
-// Sources: [@jblow-stream-2021-08-26-juicing-2, 1:43:22], [@jblow-stream-2021-08-26-juicing-2, 1:43:22]
+// Sources: [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 3:21:54], [@jblow-stream-2022-01-28-getrect, 1:26:56], [@jblow-stream-2021-08-26-juicing-2, 1:43:22]
 Color_Picker_Theme :: struct {
     horizontal_padding := .06;
     vertical_padding := .06;
@@ -352,6 +355,7 @@ Color_Picker_Theme :: struct {
 }
 
 // The color picker's state, kept between frames.
+// Sources: [@jblow-stream-2022-01-28-getrect, 1:22:24], [@jblow-stream-2022-01-28-getrect, 1:22:24]
 Color_Picker_State :: struct {
     #as using widget: Active_Widget;
     ring_point := Vector2.{ 1, 0 };
@@ -372,7 +376,7 @@ Color_Picker_State :: struct {
 }
 
 // Themes of a dropdown's current value and of its choices.
-// Sources: [@valignatev/hitboxer, ui.jai:22], [@jai-toolbox/tbx_foundry, src/hud.jai:606], [@clibc/jaigameoflife, gameoflife.jai:352]
+// Sources: [@jblow-stream-2021-08-18-chaos-can-we-trust-him, 0:44:55], [@valignatev/hitboxer, ui.jai:22], [@jai-toolbox/tbx_foundry, src/hud.jai:606]
 Dropdown_Theme :: struct {
     theme_for_current_value: Button_Theme;
     theme_for_each_choice: Button_Theme;
@@ -408,6 +412,7 @@ Number_Input_Theme :: struct {
 }
 
 // A number input's state, kept between frames.
+// Sources: [@jblow-stream-2022-01-28-getrect, 1:22:50], [@jblow-stream-2022-01-28-getrect, 1:22:50]
 Number_Input_State :: struct {
     #as using widget: Active_Widget;
     inputting_text := false;
@@ -420,7 +425,7 @@ Scrollable_Region_Flags :: enum_flags {
 }
 
 // Margins, scrollbar and backgrounds of a scrollable region.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:337], [@qiekn/enigmash, src/editor/editor_ui.jai:16], [@nick-celestin-zizic/joogle, codex_view/src/graphs.jai:467]
+// Sources: [@jblow-stream-2021-08-18-chaos-can-we-trust-him, 0:52:42], [@jblow-stream-chaos-can-we-kill-him, 1:24:26], [@konnortimmons1297/code_searcher, code_search.jai:337]
 Scrollable_Region_Theme :: struct {
     direction := Scrollable_Region_Flags.VERTICAL;
     horizontal_margin_size := 0.005;
@@ -436,7 +441,7 @@ Scrollable_Region_Theme :: struct {
 }
 
 // A scrollable region's state, kept between frames.
-// Sources: [@valignatev/hitboxer, main.jai:1641], [@danieltan1517/orange-xiangqi, ui.jai:607]
+// Sources: [@jblow-stream-chaos-can-we-kill-him, 0:54:08], [@valignatev/hitboxer, main.jai:1641], [@danieltan1517/orange-xiangqi, ui.jai:607]
 Scrollable_Region_State :: struct {
     #as using widget: Active_Widget;
     nib_state: Button_State;
@@ -465,7 +470,7 @@ Slidable_Region_Theme :: struct {
 }
 
 // A slidable region's state, kept between frames.
-// Sources: [@jblow-stream-2022-03-13-ui-situation, 3:20:37]
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 3:20:37], [@jblow-stream-2022-01-28-getrect, 1:06:34], [@jblow-stream-2022-01-28-getrect, 1:06:34]
 Slidable_Region_State :: struct {
     #as using widget: Active_Widget;
     divider_state: Button_State;
@@ -485,7 +490,7 @@ Slider_Format_Text_Mode :: enum {
 }
 
 // Look, input behavior and text formatting of a slider.
-// Sources: [@katajisto/trueno, src/settings_menu.jai:259], [@clorl/graph.jai, ui.jai:56], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:345]
+// Sources: [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 2:55:44], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 1:40:00], [@katajisto/trueno, src/settings_menu.jai:259]
 Slider_Theme :: struct {
     foreground: Button_Theme;
     decimals: s32 = 2;
@@ -567,6 +572,7 @@ Resize_Controls :: enum_flags {
 }
 
 // Title bar, border, resize handles and margins of a subwindow.
+// Sources: [@jblow-stream-2022-02-12-getrect, 0:23:38], [@jblow-stream-2022-02-12-getrect, 0:23:38], [@jblow-stream-2022-01-28-getrect, 1:36:10]
 Subwindow_Theme :: struct {
     title_bar_size := 0.03;
     title_bar: Button_Theme;
@@ -636,14 +642,14 @@ Subwindow_State :: struct {
 }
 
 // What a text input can be asked to do to its activation.
-// Sources: [@katajisto/trueno, src/editor/level_editor.jai:956], [@valignatev/hitboxer, main.jai:1381], [@qiekn/enigmash, src/editor/editor_ui.jai:448]
+// Sources: [@jblow-stream-2023-01-31-double-tap-ez-clap, 1:25:47], [@katajisto/trueno, src/editor/level_editor.jai:956], [@valignatev/hitboxer, main.jai:1381]
 Text_Input_Action :: enum_flags {
     ACTIVATE :: 0x1;
     DEACTIVATE :: 0x2;
 }
 
 // What happened to a text input this frame.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:615], [@qiekn/enigmash, src/editor/editor_ui.jai:196], [@loochio/jeng1, source/editor.jai:75]
+// Sources: [@jblow-stream-2023-01-31-double-tap-ez-clap, 1:25:47], [@konnortimmons1297/code_searcher, code_search.jai:615], [@qiekn/enigmash, src/editor/editor_ui.jai:196]
 Text_Result_Action :: enum_flags {
     ENTERED :: 0x1;
     ESCAPED :: 0x2;
@@ -651,6 +657,7 @@ Text_Result_Action :: enum_flags {
 }
 
 // A text selection, as line and character positions. A line of -1 means none.
+// Sources: [@jblow-stream-2022-03-14-ui-situation, 0:25:04], [@jblow-stream-2021-08-04-harvey-dent-can-we-trust-him, 0:54:48]
 Selection :: struct {
     start_line := -1;
     start_character: int;
@@ -660,14 +667,14 @@ Selection :: struct {
 }
 
 // A completion procedure for a text input and the data it receives.
-// Sources: [@loochio/ez, src/engine.jai:986], [@loochio/jeng5, src/engine.jai:923], [@loochio/jeng6, src/engine.jai:950]
+// Sources: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 2:03:59], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 0:01:27], [@loochio/ez, src/engine.jai:986]
 Auto_Complete :: struct {
     proc: (str: string, data: *void) -> (results: [] string, longest_match_length: int);
     data: *void;
 }
 
 // A button theme plus the colors and metrics of text editing.
-// Sources: [@qiekn/enigmash, src/editor/editor_ui.jai:15], [@danieltan1517/chess-jai, ui.jai:204], [@dlandahl/theos-2, tools/tracer/tracer.jai:949]
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 0:50:02], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 1:48:42], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-yhlocm7h0ny, 0:53:04]
 Text_Input_Theme :: struct {
     using button_theme: Button_Theme;
     text_color_autocomplete := Vector4.{ .30, .99, .30, 0.9 };
@@ -684,7 +691,7 @@ Text_Input_Theme :: struct {
 }
 
 // A text input's editing state, kept between frames. `text` points into `input_buffer`.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:617], [@valignatev/hitboxer, main.jai:86], [@qiekn/enigmash, src/editor/editor_ui.jai:197]
+// Sources: [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:15:05], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-yhlocm7h0ny, 2:22:50], [@konnortimmons1297/code_searcher, code_search.jai:617]
 Text_Input_State :: struct {
     #as using widget: Active_Widget;
     base: Button_State;

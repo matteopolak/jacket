@@ -29,14 +29,14 @@ init :: () {
 
 // Installs the handler that prints a stack trace, or calls `crash_handler`, when the program
 // crashes. `interactive` is ignored; use [set_report_mode].
-// Sources: [@jblow-stream-2021-03-25-compiler-stuff, 3:54:24], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
+// Sources: [@jblow-stream-2021-03-25-compiler-stuff, 3:54:24], [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 5:08:35], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
 enable_signal_handler :: (interactive := false) {
     // This argument deliberately does not change the separate report mode.
     os_enable_signal_handler();
 }
 
 // Puts back the crash handling that was there before [enable_signal_handler].
-// Sources: [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
+// Sources: [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 5:08:41], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
 disable_signal_handler :: () {
     os_disable_signal_handler();
 }
@@ -60,13 +60,13 @@ os_disable_signal_handler :: () {
 }
 
 // An assert handler that does nothing, so failed asserts are ignored.
-// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:06:11], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:26:33], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:06:11], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:26:33], [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 5:08:35]
 no_assert :: (loc: Source_Code_Location, message: string) {
     // Explicitly selected assertion suppression callback.
 }
 
 // An assert handler that prints `file:line:character: assertion failed: message` and returns.
-// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:06:11], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:26:33], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:37:59]
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:06:11], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:26:33], [@jblow-stream-cutting-down-trees, 2:40:00]
 print_assert :: (loc: Source_Code_Location, message: string) {
     output(tprint("%:%:%: assertion failed: %\n", loc.fully_pathed_filename, loc.line_number, loc.character_number, message));
 }

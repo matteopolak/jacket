@@ -5,7 +5,7 @@
     // Converts UTF-8 to a null-terminated UTF-16 string allocated with `context.allocator`.
     // `result_length_in_bytes` leaves out the terminator. An empty string gives null and success;
     // invalid input or a failed allocation gives null and failure.
-    // Sources: [@cooldove/jl, src/credential.jai:9], [@breush/lava-jai, modules/Crater/dwm.jai:18], [@davidcolson/photon, source/platform_windows.jai:24]
+    // Sources: [@jblow-stream-modern-c, 6:00:20], [@cooldove/jl, src/credential.jai:9], [@breush/lava-jai, modules/Crater/dwm.jai:18]
     utf8_to_wide :: (utf8: string) -> (result_data: *u16, success: bool, result_length_in_bytes: s32) {
         if utf8.count == 0 return null, true, 0;
         if utf8.count < 0 || utf8.count > 2147483647 || !utf8.data return null, false, 0;
@@ -54,7 +54,7 @@
     // its last character. Fails on null, empty or invalid input.
     //
     // - length: the number of `u16` units, or -1 to stop at the null terminator.
-    // Sources: [@gufnz/jai, oldModules/File_Async/examples/count_lines_in_tree.jai:253], [@gufnz/jaimodules-jai_parser, examples/differential_runner.jai:514], [@davidcolson/photon, source/platform_windows.jai:11]
+    // Sources: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 1:42:29], [@jblow-stream-2025-03-19-macrodata-refinement, 1:40:30], [@gufnz/jai, oldModules/File_Async/examples/count_lines_in_tree.jai:253]
     wide_to_utf8 :: (data: *u16, length: s32 = -1) -> (result: string, success: bool) {
         if !data || length == 0 || length < -1 return .{}, false;
 

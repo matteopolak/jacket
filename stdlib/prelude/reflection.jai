@@ -49,13 +49,13 @@ Type_Info_Float :: struct {
 }
 
 // Type information for the `string` type.
-// Sources: [@kujukuju/kodaserializer, module.jai:358], [@ostef/jai-fmt, any.jai:366], [@rluba/smash, network_messages.jai:95]
+// Sources: [@valigo-2025-11-07-jai-you-dont-need-python, 0:28:11], [@kujukuju/kodaserializer, module.jai:358], [@ostef/jai-fmt, any.jai:366]
 Type_Info_String :: struct {
     using #as info: Type_Info;
 }
 
 // A pointer type. `null`'s type points to `void`.
-// Sources: [@tsoding/markut, jai/modules/jaison/typed.jai:122], [@kujukuju/contiguousjsonjai, reader.jai:1192], [@weirdbirds/jay_ecs, system.jai:511]
+// Sources: [@jblow-stream-2019-09-04-learning-design-patterns-webscale-big-data, 1:24:36], [@tsoding/markut, jai/modules/jaison/typed.jai:122], [@kujukuju/contiguousjsonjai, reader.jai:1192]
 Type_Info_Pointer :: struct {
     using #as info: Type_Info;
     pointer_to: *Type_Info;
@@ -122,7 +122,7 @@ Type_Info_Procedure :: struct {
 }
 
 // Flags of an enum type. `FLAGS` marks an `enum_flags`.
-// Sources: [@tsoding/markut, jai/modules/jaison/typed.jai:411], [@rluba/jaison, typed.jai:411], [@rezich/enumerated_array, module.jai:185]
+// Sources: [@tsoding/markut, jai/modules/jaison/typed.jai:411], [@ivo-balbaert/the_way_to_jai, examples/16/16.3_enum_specified.jai:21], [@rluba/jaison, typed.jai:411]
 Enum_Type_Flags :: enum_flags u16 {
     // The members are bit flags (`enum_flags`).
     FLAGS :: 0x1;
@@ -133,7 +133,7 @@ Enum_Type_Flags :: enum_flags u16 {
 }
 
 // An enum type. `names[i]` has the value `values[i]`.
-// Sources: [@jblow-2017-10-04-compiler-debugging, 0:54:06], [@rluba/jai-postgres, module.jai:485], [@tsoding/markut, jai/modules/jaison/typed.jai:189]
+// Sources: [@jblow-stream-2025-03-25-working-packaging-errors-gamepad-playability, 0:35:01], [@jblow-2017-10-04-compiler-debugging, 0:54:06], [@rluba/jai-postgres, module.jai:485]
 Type_Info_Enum :: struct {
     using #as info: Type_Info;
     name: string;
@@ -156,7 +156,7 @@ Struct_Textual_Flags :: enum_flags u32 {
 }
 
 // Properties of a struct the compiler works out.
-// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:08:42]
+// Sources: [@jblow-stream-2026-02-07-slow-day-lets-get-it-done, 0:55:54], [@jblow-stream-2025-03-17-documentholio, 1:36:38], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:08:42]
 Struct_Nontextual_Flags :: enum_flags u32 {
     // Every member is initialized with `---`.
     ALL_MEMBERS_UNINITIALIZED :: 0x40;
@@ -166,14 +166,14 @@ Struct_Nontextual_Flags :: enum_flags u32 {
 
 // Flags of a struct type. `LOCAL` marks a struct declared inside a procedure, a block or another
 // struct.
-// Sources: [@jblow-stream-2026-03-21-compiler-bit-then-game-debugging, 0:48:17], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 2:00:00]
+// Sources: [@jblow-stream-2026-03-21-compiler-bit-then-game-debugging, 0:48:17], [@jblow-stream-2026-02-07-slow-day-lets-get-it-done, 0:55:54], [@jblow-stream-2025-03-17-documentholio, 1:36:38]
 Struct_Status_Flags :: enum_flags u32 {
     // Declared inside a procedure, a block or another struct.
     LOCAL :: 0x4;
 }
 
 // A struct or union type. `members` holds the fields and the constants declared in the body, in declaration order.
-// Sources: [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:40:36], [@demonkingswarn/dix, stb_c_lexer/macos.jai:130], [@rluba/jai-postgres, module.jai:236]
+// Sources: [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:40:36], [@tsoding-daily-2026-01-20-type-reflections-jai, 0:40:44], [@demonkingswarn/dix, stb_c_lexer/macos.jai:130]
 Type_Info_Struct :: struct {
     using #as info: Type_Info;
     name: string;
@@ -202,7 +202,7 @@ Type_Info_Struct :: struct {
 }
 
 // One field, or one constant, of a struct.
-// Sources: [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:40:42], [@valigo-2026-05-19-world-not-ready-jai, 0:21:06], [@demonkingswarn/dix, stb_c_lexer/macos.jai:131]
+// Sources: [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:40:42], [@jblow-stream-2021-07-21-discussion-about-notes, 1:23:06], [@valigo-2026-05-19-world-not-ready-jai, 0:21:06]
 Type_Info_Struct_Member :: struct {
     name: string;
     type: *Type_Info;

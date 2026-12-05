@@ -106,7 +106,7 @@ append_address :: (builder: *String_Builder, address: [16] u8) {
 //
 // assert(zero == "0.0.0.0:0");
 // ```
-// Sources: [@rluba/jai-redis, module.jai:418], [@dirthutgames/emberborn-voxel, modules/enet/examples/example.jai:149], [@rytc/enet-jai, examples/example.jai:149]
+// Sources: [@dinkelspiel/prairie, prairie.jai:125], [@rluba/jai-redis, module.jai:418], [@tsoding/voronoi-browser, voronoi.jai:95]
 to_string :: (addr: sockaddr_in) -> string {
     builder: String_Builder;
 
@@ -147,7 +147,7 @@ to_string :: (addr: sockaddr_in) -> string {
 //
 // assert(zero == "[::]:0");
 // ```
-// Sources: [@rluba/jai-redis, module.jai:418], [@dirthutgames/emberborn-voxel, modules/enet/examples/example.jai:149], [@rytc/enet-jai, examples/example.jai:149]
+// Sources: [@dinkelspiel/prairie, prairie.jai:125], [@rluba/jai-redis, module.jai:418], [@tsoding/voronoi-browser, voronoi.jai:95]
 to_string :: (addr: sockaddr_in6) -> string {
     builder: String_Builder;
 

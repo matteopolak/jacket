@@ -35,7 +35,7 @@ find_windows_kit_root :: () -> (root: string, windows_version: s32) {
 //
 // - library_path: the directory that holds `vcruntime.lib`.
 // - linker_path: the directory that holds the linker.
-// Sources: [@gufnz/jai, oldModules/BuildCpp.jai:45], [@davidcolson/photon, source/language.jai:939], [@666rayen999/optimized_plugin, Optimize.jai:91]
+// Sources: [@jblow-stream-2019-01-29-compiler-programming-finishing-visual-studio, 0:22:59], [@gufnz/jai, oldModules/BuildCpp.jai:45], [@davidcolson/photon, source/language.jai:939]
 find_visual_studio_in_a_ridiculous_garbage_way :: () -> (library_path := "", linker_path := "") {
     library, linker := discover_setup_instances();
     if library.count > 0 return library, linker;

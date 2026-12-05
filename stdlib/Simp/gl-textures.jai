@@ -27,7 +27,7 @@ texture_load_from_bitmap :: (using texture: *Texture, bitmap: *Bitmap) -> bool {
 // texture: Texture;
 // if !texture_load_from_file(*texture, "sprite.png", srgb = true, build_mipmaps = true) return;
 // ```
-// Sources: [@irvingwash/pcompa, main.jai:176], [@thegag96/raspberry-jai, src/main.jai:45], [@loochio/jeng1, source/main.jai:86]
+// Sources: [@jblow-stream-2022-01-12-dangerous-nights-crew, 2:58:49], [@irvingwash/pcompa, main.jai:176], [@thegag96/raspberry-jai, src/main.jai:45]
 texture_load_from_file :: (map: *Texture, filename: string, srgb := false, build_mipmaps := false) -> bool {
     bitmap: Bitmap;
     if !bitmap_load(*bitmap, filename) return false;

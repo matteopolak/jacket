@@ -28,7 +28,7 @@ SDL_HAT_DOWN_BIT :: 0x04;
 SDL_HAT_LEFT_BIT :: 0x08;
 
 // Whether a mapped input is a button, an axis or a hat (d-pad) direction.
-// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:31:25], [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 0:11:39]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:31:25], [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 0:11:39], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:29:52]
 SDL_Input_Type :: enum {
     UNINITIALIZED :: 0;
     BUTTON :: 1;
@@ -37,7 +37,7 @@ SDL_Input_Type :: enum {
 }
 
 // The part of a standard controller an input is mapped onto.
-// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:31:25], [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:40]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 2:31:25], [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:40], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:29:46]
 SDL_Input_Target :: enum {
     UNINITIALIZED :: 0;
     LEFTX :: 1;

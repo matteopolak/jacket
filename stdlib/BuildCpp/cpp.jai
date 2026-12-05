@@ -169,7 +169,7 @@ perform_build :: (output_basename: string, files: ..string, type: Build_Type, de
 // On failure the messages are reported as a compile error at `loc`, no output is replaced and the result is
 // false. That also happens for empty `files` or `output_basename`, a NUL byte in any path or argument, or an
 // `.OBJ_FILE` build of more than one source.
-// Sources: [@demonkingswarn/dix, stb_c_lexer/generate.jai:24], [@demonkingswarn/josh, modules/dix/stb_c_lexer/generate.jai:24], [@filippocrocchini/harfbuzz, build.jai:97]
+// Sources: [@jblow-stream-2022-11-01-delivering-value-people, 0:34:57], [@demonkingswarn/dix, stb_c_lexer/generate.jai:24], [@demonkingswarn/josh, modules/dix/stb_c_lexer/generate.jai:24]
 build_cpp :: (output_basename: string, files: ..string, type: Build_Type, debug := false, extra: [] string = .[], library_files: [] string = .[], target := OS, compiler_executable_path := "", ar_executable_path := "", working_directory := "", loc := #caller_location) -> bool #compile_time {
     failure: string;
     success := perform_build(output_basename, ..files, type = type, debug = debug, extra = extra, library_files = library_files, target = target, compiler_executable_path = compiler_executable_path, ar_executable_path = ar_executable_path, working_directory = working_directory, failure = *failure);

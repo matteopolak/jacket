@@ -28,7 +28,7 @@ build_cpp_static_lib :: #bake_arguments build_cpp(type = .STATIC_LIBRARY);
 // Sources: [@gufnz/jai, oldModules/Thekla_Atlas/generate.jai:126], [@davidcolson/photon, modules/treesitter/generate.jai:57], [@blanktiger/jai-stb_truetype, generate.jai:93]
 build_cpp_dynamic_lib :: #bake_arguments build_cpp(type = .DYNAMIC_LIBRARY);
 // Calls [build_cpp] with `type` set to `.EXECUTABLE`.
-// Sources: [@spanzeri/jai-slang-bindings, test/build_android.jai:182]
+// Sources: [@jblow-stream-2022-11-01-delivering-value-people, 0:34:52], [@spanzeri/jai-slang-bindings, test/build_android.jai:182]
 build_cpp_executable :: #bake_arguments build_cpp(type = .EXECUTABLE);
 
 #load "cpp.jai";

@@ -7,7 +7,7 @@ ADPCM_BLOCKS_PER_PAGE :: 3;
 // Returns null when `data` is null, is not `.ADPCM_COMPRESSED`, or fails the block checks (channel count,
 // block size, step indexes, payload length). A page covers `ADPCM_BLOCKS_PER_PAGE` blocks. The decoder
 // points into `data`, which must outlive it; the caller frees it with [deinit].
-// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 2:00:18]
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:21:42], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 2:00:18]
 create_adpcm_decoder :: (data: *Sound_Data) -> *Adpcm_Decoder {
     push_allocator(context.default_allocator);
     if !valid_adpcm(data) return null;

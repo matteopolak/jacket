@@ -16,6 +16,7 @@ free :: (using subtitles: *Subtitles) {
 
 // Reads and parses a subtitle file. Returns false when it cannot be read or is malformed; the
 // problem is reported through the log. Free the result with `free`.
+// Sources: [@jblow-stream-2024-10-06-vr-christian-stream, 0:09:07]
 load_subtitles_from_file :: (path: string) -> bool, Subtitles {
     bytes, read_ok := F.read_entire_file(path);
     if !read_ok return false, .{};

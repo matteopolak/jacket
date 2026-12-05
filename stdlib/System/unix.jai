@@ -59,7 +59,7 @@ get_username :: () -> string, success: bool {
 // home, ok := get_home_directory();
 // assert(!ok || home.count > 0);
 // ```
-// Sources: [@davidcolson/photon, source/font.jai:85], [@davidcolson/ui, font.jai:85], [@tsoding/ditch, ditch.jai:297]
+// Sources: [@jblow-stream-2024-10-04-delivering-value-people, 0:43:49], [@davidcolson/photon, source/font.jai:85], [@davidcolson/ui, font.jai:85]
 get_home_directory :: (username := "") -> string, success: bool {
     success, account := get_passwd_for_user(username);
     if !success || !account.pw_dir return "", false;
@@ -204,7 +204,7 @@ get_number_of_processors :: ($type: Processor_Query_Type = .PERFORMANCE_LOGICAL)
 // ```jai
 // assert(get_error_string(get_error_value()).count >= 0);
 // ```
-// Sources: [@rluba/wait_group, module.jai:586], [@rluba/bureaucrat, example/example.jai:24], [@rluba/jai-redis, module.jai:374]
+// Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 0:25:04], [@rluba/wait_group, module.jai:586], [@rluba/bureaucrat, example/example.jai:24]
 get_error_string :: (error_code: Posix_Api.OS_Error_Code) -> string {
     description := c_strerror(cast(s32) error_code);
     if !description return "";
@@ -217,7 +217,7 @@ get_error_string :: (error_code: Posix_Api.OS_Error_Code) -> string {
 // code, message := get_error_value_and_string();
 // assert(message.count >= 0);
 // ```
-// Sources: [@rluba/wait_group, module.jai:78], [@gmoshkin/dotfiles, jai/aliases.jai:78], [@rluba/bureaucrat, example/example.jai:15]
+// Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 2:05:34], [@rluba/wait_group, module.jai:78], [@gmoshkin/dotfiles, jai/aliases.jai:78]
 get_error_value_and_string :: () -> (error_code: Posix_Api.OS_Error_Code, description: string) {
     code := Posix_Api.errno();
     return code, get_error_string(code);

@@ -44,7 +44,7 @@ Map_File_Info :: struct {
 // success, position := file_tell(file);
 // assert(success && position == 0);
 // ```
-// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:04:00], [@jblow-stream-rescuing-sidney-coleman-from-purgatory-3, 4:04:58]
+// Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:04:00], [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:20:05], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 0:02:03]
 file_tell :: (file: File) -> (success: bool, position: s64) {
     position, ok := file_current_position(file);
     return ok, position;
@@ -140,7 +140,7 @@ file_write :: (file: *File, builder: *String_Builder, do_reset := true) -> bool 
 // assert(read_ok && rest == "cdef" && rest.data[rest.count] == 0);
 // free(rest);
 // ```
-// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 3:11:57], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:58:51], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:30]
+// Sources: [@jblow-stream-2023-09-07-late-night-tired-sokoban-error-log, 0:15:22], [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 3:11:57], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:58:51]
 read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
     position, ok := file_current_position(f);
     if !ok return "", false;
@@ -199,7 +199,7 @@ read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
 // assert(ok && text.count == 9 && text[8] == 0);
 // free(text);
 // ```
-// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 3:11:57], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:58:51], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:30]
+// Sources: [@jblow-stream-2023-09-07-late-night-tired-sokoban-error-log, 0:15:22], [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 3:11:57], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:58:51]
 read_entire_file :: (name: string, zero_terminated := false, log_errors := false) -> string, bool {
     file, ok := file_open(name, log_errors = log_errors);
     if !ok return "", false;
@@ -228,14 +228,14 @@ read_entire_file :: (name: string, zero_terminated := false, log_errors := false
 // free(text);
 // assert(!write_entire_file(tprint("%/jai-doc-no-such-dir/file", base), "x"));
 // ```
-// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:39], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:45:46]
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27], [@jblow-stream-2022-07-06-bananas-resurrections, 0:31:14], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:39]
 write_entire_file :: inline (name: string, data: string) -> bool {
     return write_entire_file(name, data.data, data.count);
 }
 
 // Replaces the file `name` with `count` bytes at `data`, as the string form does. A `count` of `0` empties the file;
 // `data` may then be `null`. A negative `count`, or `null` data with a positive count, fails without writing.
-// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:39], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:45:46]
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27], [@jblow-stream-2022-07-06-bananas-resurrections, 0:31:14], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:39]
 write_entire_file :: (name: string, data: *void, count: int) -> bool {
     file, ok := file_open(name, true);
     if !ok return false;
@@ -246,7 +246,7 @@ write_entire_file :: (name: string, data: *void, count: int) -> bool {
 // Replaces the file `name` with the content of `builder`, then resets the builder unless `do_reset` is `false`.
 //
 // The builder is reset even when the file cannot be opened or written, so the text is gone after a failure.
-// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:39], [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 2:45:46]
+// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:27], [@jblow-stream-2022-07-06-bananas-resurrections, 0:31:14], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 0:51:39]
 write_entire_file :: (name: string, builder: *String_Builder, do_reset := true) -> bool {
     file, ok := file_open(name, true);
     if !ok {

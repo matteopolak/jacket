@@ -1,6 +1,7 @@
 #import "Basic";
 
 // The state of an unmapping allocator: a record of live allocations and a lock.
+// Sources: [@jblow-stream-2022-08-03-counter-strike-watch-party, 0:06:50]
 Unmapping_Allocator :: struct {
     table: H.Table(*void, u64);
     mutex: T.Mutex;

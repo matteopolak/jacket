@@ -5,20 +5,20 @@
 // ```jai
 // assert(abs(TAU - 2 * PI) < 0.0001);
 // ```
-// Sources: [@colinbellino/sokol-jai, examples/math.jai:80], [@jai-toolbox/turns, module.jai:62], [@thegag96/raspberry-jai, src/main.jai:130]
+// Sources: [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 1:31:54], [@colinbellino/sokol-jai, examples/math.jai:80], [@jai-toolbox/turns, module.jai:62]
 TAU :: cast(float32) 6.28318530717958647692;
 // The circle constant 2*PI at `float64` precision.
-// Sources: [@awayofmusic/awayofmusic, thegame_audio.jai:943], [@tackwin/iceescape, src/GUI2.jai:1566], [@acoto87/jai-modules, math-jai/math.jai:48]
+// Sources: [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 1:31:54], [@awayofmusic/awayofmusic, thegame_audio.jai:943], [@tackwin/iceescape, src/GUI2.jai:1566]
 TAU64 :: 6.28318530717958648;
 // Pi as a `float` (3.1415927). Use `PI64` for double precision.
 //
 // ```jai
 // assert(abs(PI - 3.14159) < 0.0001);
 // ```
-// Sources: [@ninadsachania/elementary-cellular-automaton, modules/raylib/raymath.jai:8], [@ninadsachania/snowflake-recursion, main.jai:11], [@wz-wahffle/n64, modules/Raylib/raymath.jai:8]
+// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:329], [@ninadsachania/elementary-cellular-automaton, modules/raylib/raymath.jai:8], [@ninadsachania/snowflake-recursion, main.jai:11]
 PI :: cast(float32) 3.1415927;
 // Pi as a `float64` (3.141592653589793).
-// Sources: [@jblow-stream-2020-12-04-compiler-lets-do-math-functions-then, 1:15:27], [@ctzcs/jailib, kit/world/camera3d.jai:44], [@michaelsmiller/jai-chem, test/test_suite/math.jai:77]
+// Sources: [@jblow-stream-2020-12-04-compiler-lets-do-math-functions-then, 1:15:27], [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 1:31:54], [@ctzcs/jailib, kit/world/camera3d.jai:44]
 PI64 :: 3.141592653589793;
 // The square root of 2 as an untyped floating constant (about 1.41421356).
 // Sources: [@dmoa/fishgame, source/player.jai:59]
@@ -114,7 +114,7 @@ U64_MAX: u64 : 0xffff_ffff_ffff_ffff;
 // ```jai
 // assert(sin_or_cos(0.0, true) == 0 && sin_or_cos(0.0, false) == 1);
 // ```
-// Sources: [@jblow-stream-2020-12-04-compiler-lets-do-math-functions-then, 2:43:24], [@awayofmusic/awayofmusic, thegame_audio.jai:1145]
+// Sources: [@jblow-stream-2020-12-04-compiler-lets-do-math-functions-then, 2:43:24], [@jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math, 0:39:20], [@awayofmusic/awayofmusic, thegame_audio.jai:1145]
 sin_or_cos :: (x: float64, $IS_SIN: bool) -> float64 {
     #if IS_SIN return sin(x);
     else return cos(x);
@@ -133,7 +133,7 @@ sin_or_cos :: (x: float64, $IS_SIN: bool) -> float64 {
 // Clamp(*x, 0, 10);
 // assert(x == 10);
 // ```
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:83], [@thegag96/raspberry-jai, src/main.jai:158], [@mohankumargupta/shortcuts, shortcuts.jai:113]
+// Sources: [@jblow-stream-2025-04-19-ball-passing, 0:50:28], [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid-rdtnbpnvatm, 0:01:04]
 Clamp :: inline (pointer: *$T, low: T, high: T) {
     if pointer.* < low pointer.* = low;
     if pointer.* > high pointer.* = high;
@@ -150,7 +150,7 @@ Clamp :: inline (pointer: *$T, low: T, high: T) {
 // assert(abs(-2.5) == 2.5);
 // assert(abs(xyz(-1, 2, -3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@dinkelspiel/lavender, src/compositor/anim.jai:26], [@mimhufford/adventofcode, 2017/03.jai:19], [@frading/jai-2-029-nan-handling, repro_full.jai:56]
+// Sources: [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 1:31:42], [@dinkelspiel/lavender, src/compositor/anim.jai:26], [@mimhufford/adventofcode, 2017/03.jai:19]
 abs :: inline (x: $T/ .[s64, s32, s16, s8]) -> T {
     if x >= 0 return x;
     assert(x != cast,trunc(T) ((cast(u64) 1) << (size_of(T) * 8 - 1)));
@@ -168,7 +168,7 @@ abs :: inline (x: $T/ .[s64, s32, s16, s8]) -> T {
 // assert(abs(-2.5) == 2.5);
 // assert(abs(xyz(-1, 2, -3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@dinkelspiel/lavender, src/compositor/anim.jai:26], [@mimhufford/adventofcode, 2017/03.jai:19], [@frading/jai-2-029-nan-handling, repro_full.jai:56]
+// Sources: [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 1:31:42], [@dinkelspiel/lavender, src/compositor/anim.jai:26], [@mimhufford/adventofcode, 2017/03.jai:19]
 abs :: inline (x: float64) -> float64 {
     u: Bits64;
     u.f = x;
@@ -187,7 +187,7 @@ abs :: inline (x: float64) -> float64 {
 // assert(abs(-2.5) == 2.5);
 // assert(abs(xyz(-1, 2, -3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@dinkelspiel/lavender, src/compositor/anim.jai:26], [@mimhufford/adventofcode, 2017/03.jai:19], [@frading/jai-2-029-nan-handling, repro_full.jai:56]
+// Sources: [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 1:31:42], [@dinkelspiel/lavender, src/compositor/anim.jai:26], [@mimhufford/adventofcode, 2017/03.jai:19]
 abs :: inline (x: float32) -> float32 {
     u: Bits32;
     u.f = x;
@@ -586,7 +586,7 @@ ldexp :: (x: float64, pw2: s32) -> float64 {
 // assert(abs(log(cast(float64) 2.718281828459045) - 1) < 0.0000001);
 // assert(log(cast(float64) 0) == -FLOAT64_INFINITY && isnan(log(cast(float64) -1)));
 // ```
-// Sources: [@isomorphic-tech/fuzzy-match-jai, Fuzzy_Match/fuzzy_match.jai:71], [@isomorphic-tech/jai-sqlite, module.jai:235], [@historybeginsatsumer/jai-numerics, numerics/stats/random.jai:30]
+// Sources: [@ahmedqarmout2/raylib-jai, examples/audio/audio_spectrum_visualizer.jai:247], [@jai-toolbox/math, module.jai:52], [@historybeginsatsumer/jai-numerics, numerics/stats/random.jai:30]
 log :: (x: float64) -> float64 {
     if isnan(x) || x < 0 return FLOAT64_NAN;
     if x == 0 return -FLOAT64_INFINITY;
@@ -622,7 +622,7 @@ log :: (x: float64) -> float64 {
 // assert(abs(log(cast(float64) 2.718281828459045) - 1) < 0.0000001);
 // assert(log(cast(float64) 0) == -FLOAT64_INFINITY && isnan(log(cast(float64) -1)));
 // ```
-// Sources: [@isomorphic-tech/fuzzy-match-jai, Fuzzy_Match/fuzzy_match.jai:71], [@isomorphic-tech/jai-sqlite, module.jai:235], [@historybeginsatsumer/jai-numerics, numerics/stats/random.jai:30]
+// Sources: [@ahmedqarmout2/raylib-jai, examples/audio/audio_spectrum_visualizer.jai:247], [@jai-toolbox/math, module.jai:52], [@historybeginsatsumer/jai-numerics, numerics/stats/random.jai:30]
 log :: inline (x: float) -> float {
     return cast(float) log(cast(float64) x);
 }
@@ -687,7 +687,7 @@ exp :: inline (x: float) -> float {
 // assert(isnan(pow(cast(float64) -8, 0.5)));
 // assert(pow(FLOAT64_NAN, 0) == 1);
 // ```
-// Sources: [@mimhufford/adventofcode, 2021/23.jai:85], [@asu4net/stb_image_jai, modules/stb_image_jai/module.jai:331], [@ninadsachania/snowflake-recursion, modules/raylib/reasings.jai:125]
+// Sources: [@mimhufford/adventofcode, 2021/23.jai:85], [@asu4net/stb_image_jai, modules/stb_image_jai/module.jai:331], [@jai-toolbox/math, module.jai:54]
 pow :: (x: float64, y: float64) -> float64 {
     if y == 0 || x == 1 return 1;
     if isnan(x) || isnan(y) return FLOAT64_NAN;
@@ -752,7 +752,7 @@ pow :: (x: float64, y: float64) -> float64 {
 // assert(isnan(pow(cast(float64) -8, 0.5)));
 // assert(pow(FLOAT64_NAN, 0) == 1);
 // ```
-// Sources: [@mimhufford/adventofcode, 2021/23.jai:85], [@asu4net/stb_image_jai, modules/stb_image_jai/module.jai:331], [@ninadsachania/snowflake-recursion, modules/raylib/reasings.jai:125]
+// Sources: [@mimhufford/adventofcode, 2021/23.jai:85], [@asu4net/stb_image_jai, modules/stb_image_jai/module.jai:331], [@jai-toolbox/math, module.jai:54]
 pow :: inline (x: float, power: float) -> float {
     return cast(float) pow(cast(float64) x, cast(float64) power);
 }
@@ -826,7 +826,7 @@ atan :: inline (y: float32) -> float32 {
 // assert(abs(atan2(cast(float64) 1, cast(float64) -1) - 3 * PI64 / 4) < 0.000001);
 // assert(abs(atan2(cast(float64) -1, cast(float64) 0) + PI64 / 2) < 0.000001);
 // ```
-// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:25:25], [@ahmedqarmout2/raylib-jai, examples/shapes/shapes_ellipse_collision.jai:105], [@tackwin/ground, Algebra.jai:306]
+// Sources: [@jblow-stream-2021-07-04-aggro-situation, 1:23:17], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:25:25], [@ahmedqarmout2/raylib-jai, examples/shapes/shapes_ellipse_collision.jai:105]
 atan2 :: (y: float64, x: float64) -> float64 {
     if isnan(x) || isnan(y) return FLOAT64_NAN;
 
@@ -874,7 +874,7 @@ atan2 :: (y: float64, x: float64) -> float64 {
 // assert(abs(atan2(cast(float64) 1, cast(float64) -1) - 3 * PI64 / 4) < 0.000001);
 // assert(abs(atan2(cast(float64) -1, cast(float64) 0) + PI64 / 2) < 0.000001);
 // ```
-// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:25:25], [@ahmedqarmout2/raylib-jai, examples/shapes/shapes_ellipse_collision.jai:105], [@tackwin/ground, Algebra.jai:306]
+// Sources: [@jblow-stream-2021-07-04-aggro-situation, 1:23:17], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:25:25], [@ahmedqarmout2/raylib-jai, examples/shapes/shapes_ellipse_collision.jai:105]
 atan2 :: (y: float, x: float) -> float {
     return cast(float) atan2(cast(float64) y, cast(float64) x);
 }
@@ -953,7 +953,7 @@ acos :: inline (theta: float) -> float {
 // assert(tan(0.0) == 0);
 // assert(abs(tan(PI / 4) - 1) < 0.0001);
 // ```
-// Sources: [@colinbellino/sokol-jai, examples/math.jai:7], [@jai-toolbox/turns, module.jai:69], [@qiekn/jai-software-raytracer, src/camera.jai:60]
+// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:443], [@colinbellino/sokol-jai, examples/math.jai:7], [@jai-toolbox/turns, module.jai:69]
 tan :: (x: float64) -> float64 {
     return sin(x) / cos(x);
 } @UseResult
@@ -968,7 +968,7 @@ tan :: (x: float64) -> float64 {
 // assert(tan(0.0) == 0);
 // assert(abs(tan(PI / 4) - 1) < 0.0001);
 // ```
-// Sources: [@colinbellino/sokol-jai, examples/math.jai:7], [@jai-toolbox/turns, module.jai:69], [@qiekn/jai-software-raytracer, src/camera.jai:60]
+// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:443], [@colinbellino/sokol-jai, examples/math.jai:7], [@jai-toolbox/turns, module.jai:69]
 tan :: inline (theta: float) -> float {
     return sin(theta) / cos(theta);
 } @UseResult

@@ -19,7 +19,7 @@ reset_keymaps :: (set: *Keymap_Set) {
 }
 
 // Clears the bindings of one keymap and frees them. Keeps the registered procedures.
-// Sources: [@jblow-stream-2021-07-21-discussion-about-notes, 0:36:05], [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:30:27], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:10:34]
+// Sources: [@jblow-stream-2024-10-06-vr-christian-stream, 0:37:44], [@jblow-stream-2021-07-21-discussion-about-notes, 0:36:05], [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:30:27]
 reset_keymap :: (keymap: *Keymap) {
     for mapping: keymap.mappings if mapping.proc_index < 0 free(mapping.command_string);
     array_reset(*keymap.mappings);
@@ -51,7 +51,7 @@ enable :: (set: *Keymap_Set, keymap: *Keymap, value: bool) {
 // });
 // assert(map.procs.count == 2);
 // ```
-// Sources: [@dbechrd/jai-simpler, input.jai:16]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:43:36], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 1:52:36], [@dbechrd/jai-simpler, input.jai:16]
 add_proc :: (keymap: *Keymap, name: string, proc: Key_Press_Proc) {
     info: Keymap.Proc_Info;
     info.name = name;
@@ -61,7 +61,7 @@ add_proc :: (keymap: *Keymap, name: string, proc: Key_Press_Proc) {
 
 // Registers a procedure under `name` so bindings can refer to it. Pass a plain procedure for a press,
 // or one that takes a `bool` for a key that is held.
-// Sources: [@dbechrd/jai-simpler, input.jai:16]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:43:36], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 1:52:36], [@dbechrd/jai-simpler, input.jai:16]
 add_proc :: (keymap: *Keymap, name: string, proc: Key_Hold_Proc) {
     info: Keymap.Proc_Info;
     info.name = name;
@@ -129,7 +129,7 @@ handle_event :: (set: *Keymap_Set, event: Event) -> bool {
 }
 
 // Like `handle_event`, but for a single keymap.
-// Sources: [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 1:07:33], [@jblow-stream-2022-03-13-ui-situation, 0:18:45], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:10:45]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:46:07], [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 1:07:33], [@jblow-stream-2022-03-14-ui-situation, 1:00:16]
 keymap_handle_event :: (keymap: Keymap, e: Event) -> bool {
     if e.type != .KEYBOARD && e.type != .MOUSE_WHEEL return false;
 

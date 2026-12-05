@@ -35,7 +35,7 @@ is_directory :: (path: string) -> bool, success: bool {
 // When the file was last written, how many bytes it holds, and whether it exists: `(modtime, size, file_exists)`.
 // For a missing file or an invalid path it returns `APOLLO_TIME_INVALID`, `0` and `false`. The time has the file system's
 // resolution (100 ns ticks); compare two with `compare_apollo_times`.
-// Sources: [@jblow-stream-2025-04-06-delivering-value-playtesters, 0:15:36], [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11], [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 1:24:44]
+// Sources: [@jblow-stream-2025-04-06-delivering-value-playtesters, 0:15:36], [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11], [@jblow-stream-2022-03-18-undo-situation, 2:27:12]
 file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64, success: bool) {
     name := Text.to_utf16(file_path);
     if !name return APOLLO_TIME_INVALID, 0, false;
@@ -64,7 +64,7 @@ file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64
 // time, found := file_modtime(path);
 // assert(found && compare_apollo_times(time, APOLLO_TIME_INVALID) != 0);
 // ```
-// Sources: [@jblow-stream-2021-03-21-programming-smaller-compiler-fixes-just-hanging, 1:14:36], [@jblow-stream-2020-06-22-programming-compiler-stuff, 2:43:00], [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 1:24:31]
+// Sources: [@jblow-stream-2021-03-24-winning-weissman-trophy, 0:36:00], [@jblow-stream-2021-03-21-programming-smaller-compiler-fixes-just-hanging, 1:14:36], [@jblow-stream-2020-06-22-programming-compiler-stuff, 2:43:00]
 file_modtime :: (file_path: string) -> (modtime: Apollo_Time, success: bool) {
     time, _, success := file_modtime_and_size(file_path);
     return time, success;
@@ -104,7 +104,7 @@ add_modtime_and_size_if_missing :: inline (info: *File_Visit_Info) -> bool {
 // The system's copy is used, so the attributes of the file come along with the content. It fails when `source` is missing or
 // is a directory, when the parent folder of `dest` is missing, or when `dest` is read-only. A failure is logged through
 // `context.logger` when `silent` is `false`.
-// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:36:09], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:13:52], [@rubenbala/uppies, build.jai:409]
+// Sources: [@jblow-stream-2025-04-24-late-night-codeimprovementing, 0:00:00], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:36:09], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:13:52]
 copy_file :: (source: string, dest: string, silent := true) -> bool {
     from := Text.to_utf16(source);
     if !from return false;
@@ -123,7 +123,7 @@ copy_file :: (source: string, dest: string, silent := true) -> bool {
 // Moves `old_filename` to `new_filename`, replacing a file already there. Returns whether it worked.
 // It is a replacing move, so a reader sees the old file or the new one. To change a file safely, write the new content
 // to a second file in the same folder and move it over the old one.
-// Sources: [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11], [@creikey/fastcord, src/discord/cookies.jai:243], [@maojiaxing/juice, src/resolution_state.jai:316]
+// Sources: [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11], [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:20:21], [@creikey/fastcord, src/discord/cookies.jai:243]
 atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_filename: string, new_filename: string) -> bool {
     from := Text.to_utf16(old_filename);
     if !from return false;
@@ -151,7 +151,7 @@ atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_fi
 //
 // A missing or unreadable `dir_name` returns `false` without calling `proc`. An entry whose details cannot be read is reported
 // with `had_error` set and makes the result `false`, but the walk goes on.
-// Sources: [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:59:46], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:17], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 1:03:35]
+// Sources: [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:17:57], [@jblow-stream-2025-04-06-delivering-value-playtesters, 0:12:34], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:59:46]
 visit_files :: (dir_name: string, recursive: bool, user_data: $T, proc: (info: *File_Visit_Info, user_data: T), visit_files := true, visit_directories := false, visit_symlinks := true, follow_directory_symlinks := true) -> bool {
     ancestors: [..] File_Identity;
     defer array_free(ancestors);

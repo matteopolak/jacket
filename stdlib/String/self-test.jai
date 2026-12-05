@@ -1,5 +1,5 @@
 // Runs a few checks of the module with asserts. A smoke test; the real tests are in the module's test folder.
-// Sources: [@jblow-stream-2021-11-22-if-jackass, 1:36:21], [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 4:01:41], [@jblow-stream-2020-01-07-metaprogramming-stuff-2, 2:42:25]
+// Sources: [@jblow-stream-2021-11-22-if-jackass, 1:36:21], [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 4:01:41], [@jblow-stream-value, 0:41:14]
 string_tests :: () {
     assert(compare("a", "b") < 0 && compare("b", "a") > 0);
     assert(compare("ab", "ab") == 0 && compare("a", "ab") < 0);

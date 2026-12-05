@@ -69,7 +69,7 @@ get_dimensions :: (win: Window, right_handed: bool) -> (x: s32, y: s32, width: s
 // Where the mouse is, in window coordinates: `x, y, success`.
 //
 // - right_handed: counts `y` up from the bottom of the window instead of down from the top.
-// Sources: [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:329]
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107]
 get_mouse_pointer_position :: (dpy: *Display, win: Window, right_handed: bool) -> x: int, y: int, success: bool {
     if !dpy || win == None return 0, 0, false;
 
@@ -96,7 +96,7 @@ get_mouse_pointer_position :: (dpy: *Display, win: Window, right_handed: bool) -
 // window := create_window(800, 600, "pointer");
 // x, y, ok := get_mouse_pointer_position(window, false);
 // ```
-// Sources: [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:329]
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107]
 get_mouse_pointer_position :: (win: Window, right_handed: bool) -> x: int, y: int, success: bool {
     if win == None return 0, 0, false;
     return get_mouse_pointer_position(Connection.get_display(), win, right_handed);
@@ -109,7 +109,7 @@ get_mouse_pointer_position :: (win: Window, right_handed: bool) -> x: int, y: in
 // ```jai,no_run
 // x, y, ok := get_mouse_pointer_position();
 // ```
-// Sources: [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:329]
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107]
 get_mouse_pointer_position :: inline (right_handed := false) -> x: int, y: int, success: bool {
     dpy := Connection.get_display();
     if !dpy return 0, 0, false;

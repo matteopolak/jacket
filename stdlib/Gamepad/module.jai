@@ -25,7 +25,7 @@
 // assert(Gamepad_Code.A == .FACE_DOWN);
 // assert(cast(int) Gamepad_Code.DPAD_UP == 0);
 // ```
-// Sources: [@grouflon/yae-jai, input.jai:74], [@tracemyers/ack, input/input_binding.jai:66], [@dgrisham/jai-input, windows.jai:672]
+// Sources: [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 1:06:57], [@grouflon/yae-jai, input.jai:74], [@tracemyers/ack, input/input_binding.jai:66]
 Gamepad_Code :: enum {
     DPAD_UP :: 0;
     DPAD_DOWN :: 1;

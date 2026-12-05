@@ -12,7 +12,7 @@
 // assert(path_filename("dir/name.ext") == "name.ext");
 // assert(path_filename("dir/") == "");
 // ```
-// Sources: [@orangelightning219/jai-format, tests/tests.jai:81], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:16], [@rubenbala/uppies, build.jai:326]
+// Sources: [@jblow-stream-value, 2:05:04], [@orangelightning219/jai-format, tests/tests.jai:81], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:16]
 path_filename :: (path: string) -> string {
     i := scan_last_any(path, "/\\");
     return slice(path, i + 1, path.count);
@@ -25,7 +25,7 @@ path_filename :: (path: string) -> string {
 // assert(path_strip_filename("dir/name.ext") == "dir/");
 // assert(path_strip_filename("name.ext") == "");
 // ```
-// Sources: [@rluba/uniform, first.jai:13], [@orangelightning219/jai-format, tests/tests.jai:10], [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:484]
+// Sources: [@jblow-stream-value, 2:05:04], [@rluba/uniform, first.jai:13], [@orangelightning219/jai-format, tests/tests.jai:10]
 path_strip_filename :: (path: string) -> string {
     i := scan_last_any(path, "/\\");
     return slice(path, 0, i + 1);
@@ -43,7 +43,7 @@ path_strip_filename :: (path: string) -> string {
 // _, hidden := path_extension("dir/.hidden");
 // assert(!hidden);
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:5], [@lunatoid/rematch, src/main.jai:60], [@mulej/jai_pico, build.jai:152]
+// Sources: [@jblow-stream-2022-03-16-packaging-situation-plus-tea, 1:28:32], [@jblow-stream-value, 2:05:04], [@evocn/graphics, modules/ctags/module.jai:201]
 path_extension :: (path: string) -> (extension: string, found_extension: bool) {
     file := path_filename(path);
     dot := scan_last(file, cast(u8) 46);
@@ -58,7 +58,7 @@ path_extension :: (path: string) -> (extension: string, found_extension: bool) {
 // assert(path_strip_extension("dir/name.ext") == "dir/name");
 // assert(path_strip_extension("dir.d/name") == "dir.d/name");
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:16], [@gmoshkin/dotfiles, jai/aliases.jai:41], [@mulej/jai_pico, build.jai:153]
+// Sources: [@jblow-stream-value, 2:05:04], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:16], [@gmoshkin/dotfiles, jai/aliases.jai:41]
 path_strip_extension :: (path: string) -> string {
     file := path_filename(path);
     dot := scan_last(file, cast(u8) 46);
@@ -74,7 +74,7 @@ path_strip_extension :: (path: string) -> string {
 // dir, base, ext, file := path_decomp("src/main.jai");
 // assert(dir == "src/" && base == "main" && ext == "jai" && file == "main.jai");
 // ```
-// Sources: [@beattiecameron/gltf_parser, module.jai:601], [@cbouwense/buckley, buckley.jai:41], [@dsvdiniz/habit-tracker, habit-tracker.jai:28]
+// Sources: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 3:21:29], [@jblow-stream-value, 1:40:37], [@beattiecameron/gltf_parser, module.jai:601]
 path_decomp :: (name: string) -> (path: string, basename: string, extension: string, basename_with_extension: string) {
     directory := path_strip_filename(name);
     file := path_filename(name);
@@ -106,7 +106,7 @@ basename :: (s: string) -> string {
 // path_overwrite_separators(path, #char "/");
 // assert(path == "a/b/c");
 // ```
-// Sources: [@gufnz/jai, updateIncludeVersions.jai:16], [@ahmedqarmout2/raylib-jai, src/lib_builder.jai:135], [@mulej/jai_pico, build.jai:116]
+// Sources: [@jblow-stream-value, 2:22:56], [@gufnz/jai, updateIncludeVersions.jai:16], [@ahmedqarmout2/raylib-jai, src/lib_builder.jai:135]
 path_overwrite_separators :: (path: string, separator: u8 = PATH_SEPARATOR) {
     replace_chars(path, "/\\", separator);
 }
@@ -140,7 +140,7 @@ path_ensure_extension :: (path: string, extension: string) -> string {
     // #if OS == .WINDOWS assert(is_absolute_path("C:\\dir"));
     // else assert(is_absolute_path("/dir") && !is_absolute_path("dir"));
     // ```
-    // Sources: [@davidcolson/photon, source/watcher.jai:132], [@davidcolson/ui, font.jai:79], [@jai-toolbox/assets, module.jai:122]
+    // Sources: [@jblow-stream-value, 2:10:30], [@davidcolson/photon, source/watcher.jai:132], [@davidcolson/ui, font.jai:79]
     is_absolute_path :: (path: string) -> bool {
         #if OS == .WINDOWS return path.count >= 3 && is_alpha(path[0]) && path[1] == #char ":" && is_any(path[2], "/\\");
         else return path.count > 0 && path[0] == #char "/";

@@ -1,7 +1,7 @@
 // Types shared by the player, the mixer and the decoders.
 
 // Output speakers, in the order of the mixer's output frame.
-// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:14:18], [@jblow-stream-2019-01-29-compiler-programming-7, 0:26:34]
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:14:18], [@jblow-stream-2021-03-24-making-gains, 3:44:10], [@jblow-stream-2019-01-29-compiler-programming-7, 0:26:34]
 Audio_Channel :: enum u16 {
     FRONT_LEFT :: 0;
     FRONT_RIGHT :: 1;
@@ -16,11 +16,11 @@ Audio_Channel :: enum u16 {
 // The number of `Audio_Channel` values.
 ACHANNEL_MAX :: #run enum_highest_value(Audio_Channel) + 1;
 // The most channels the output can have: `ACHANNEL_MAX`.
-// Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:35:28], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:16]
+// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:35:28], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:16]
 OUTPUT_CHANNELS_MAX :: ACHANNEL_MAX;
 
 // The most channels one sound can have.
-// Sources: [@jblow-stream-2019-01-29-compiler-programming-7, 0:26:34], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:32:42], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:06:45]
+// Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:10], [@jblow-stream-2019-01-29-compiler-programming-7, 0:26:34], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:32:42]
 MAX_CHANNELS_PER_SOUND :: 8;
 
 // Groups of streams that share a mix level.
@@ -34,7 +34,7 @@ Sound_Category :: enum u32 {
 }
 
 // Where one channel of a sound sits relative to the listener.
-// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:15:05], [@jblow-stream-2019-01-29-compiler-programming-7, 0:26:34]
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:15:05], [@jblow-stream-2021-03-24-making-gains, 3:45:14], [@jblow-stream-2019-01-29-compiler-programming-7, 0:26:34]
 Source_Direction :: enum u16 {
     MONO :: 0;
     LEFT :: 1;
@@ -55,7 +55,7 @@ NUM_SOURCE_DIRECTIONS :: #run enum_highest_value(Source_Direction) + 1;
 
 // Gain of each output channel for one input channel: the target, the value reached so far while
 // ramping, and the per-sample step.
-// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:15:14], [@jblow-stream-2019-09-04-compiler-stuff, 2:00:09], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:54:08]
+// Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:24], [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:15:14], [@jblow-stream-2019-09-04-compiler-stuff, 2:00:09]
 Scale_Mapping :: struct {
     source_scale_for_this_output_index: [OUTPUT_CHANNELS_MAX] float;
     interpolated_source_scale_for_this_output_index: [OUTPUT_CHANNELS_MAX] float;
@@ -68,11 +68,13 @@ Audio_Sample_Base :: struct {
 }
 
 // One frame of audio read from a source: a sample for each channel.
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:26:30]
 Audio_Source_Sample :: struct {
     using base: Audio_Sample_Base;
 }
 
 // One frame of audio being mixed for the output: a sample for each channel.
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:26:30]
 Audio_Dest_Sample :: struct {
     using base: Audio_Sample_Base;
 }
@@ -118,7 +120,7 @@ Sound_Data :: struct {
 }
 
 // A sound being played. Set the public fields before `start_playing`.
-// Sources: [@tackwin/iceescape, src/win32_wgpu_platform.jai:295], [@qiekn/enigmash, src/core/audio.jai:25], [@jdiaz97/bombjai, src/core/assets.jai:138]
+// Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:24], [@tackwin/iceescape, src/win32_wgpu_platform.jai:295], [@qiekn/enigmash, src/core/audio.jai:25]
 Sound_Stream :: struct {
     user_data_u64: u64;
     user_data_pointer: *void;
@@ -250,14 +252,14 @@ Vbap_Arc :: struct {
 }
 
 // How a cached sound is compressed: `OGG` or `ADPCM`.
-// Sources: [@jblow-2016-03-04-demo-code-modification, 0:55:31], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:16:03]
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:26:15], [@jblow-2016-03-04-demo-code-modification, 0:55:31], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:16:03]
 Decoder_Type :: enum {
     OGG :: 0;
     ADPCM :: 1;
 }
 
 // A run of decoded frames. Addresses are frame indexes and `end_address` is exclusive.
-// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:16:03]
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:22:12], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:16:03]
 Cached_Decoder_Page :: struct {
     type: Decoder_Type;
     owner: *Cached_Decoder;
@@ -306,6 +308,7 @@ Cached_Decoder :: struct {
 
 // A cached decoder for Ogg Vorbis or Opus data. `vorbis_file` is the open stream, and `seek_base`
 // and `opus_pre_skip` place frames in it.
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:26:25]
 Cached_Ogg_Decoder :: struct {
     using base: Cached_Decoder;
 

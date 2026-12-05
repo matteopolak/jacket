@@ -25,7 +25,7 @@ break_assert :: (loc: Source_Code_Location, message: string) -> bool {
     // An assert handler that prints the failure and asks in a dialog what to do: Retry attaches a
     // debugger, Ignore skips this assert from now on, Abort exits with `Exit_Code.Assert`. With
     // [set_report_mode] off it only prints. [init] installs it when `USE_GRAPHICS` is true.
-    // Sources: [@jblow-stream-2020-06-22-programming-compiler-stuff, 3:06:15], [@jblow-stream-2019-09-04-4th-compily-compiler-programming-xkf9n3f5lby, 1:31:16], [@jblow-stream-cutting-down-trees, 2:40:00]
+    // Sources: [@jblow-stream-cutting-down-trees, 2:40:00], [@jblow-stream-2021-07-24-soko-ban, 1:45:52], [@jblow-stream-2021-03-24-weissman-zero, 5:08:10]
     interactive_assert :: (loc: Source_Code_Location, message: string) -> bool {
         print_assert(loc, message);
         if !State.interactive_reporting return true;

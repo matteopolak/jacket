@@ -1,6 +1,6 @@
 // The member of the struct `info` that is a [Formatter] included with `#as using`, or null. Such a
 // struct is printed by that formatter's settings.
-// Sources: [@jblow-stream-2019-09-04-compiler-programming-intrinsics-memcpy-memset, 0:26:20], [@jblow-stream-2019-01-29-happy-fun-compiler-bug-time, 0:06:55], [@jblow-2018-02-05-compiler-debugging-february-3, 0:05:07]
+// Sources: [@jblow-stream-2022-03-10-twitch-partner-swag-unboxing, 1:13:20], [@jblow-stream-2019-09-04-compiler-programming-intrinsics-memcpy-memset, 0:26:20], [@jblow-stream-2019-09-04-prematurely-optimizing-left-pad-js-l9xuwmbffim, 2:43:34]
 isFormatter :: (info: *Type_Info_Struct) -> *Type_Info_Struct_Member {
     for *member: info.members {
         if member.type == type_info(Formatter) && (member.flags & .AS) != 0 return member;
@@ -44,7 +44,7 @@ append_struct_info :: (builder: *String_Builder, info: *Type_Info_Struct, base_p
 // Prints the array in `any`, of type `info_array`, to `builder` with `format`, as `print` does.
 //
 // - may_be_uninitialized: print an array whose data pointer may be garbage as its count alone.
-// Sources: [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 2:38:13], [@jblow-stream-2022-09-11-compiler-ez-claps, 0:49:10], [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 1:32:18]
+// Sources: [@jblow-stream-2025-03-17-documentholio, 1:44:02], [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 2:38:13], [@jblow-stream-2022-09-11-compiler-ez-claps, 0:49:10]
 print_array :: (builder: *String_Builder, any: Any, info_array: *Type_Info_Array, format: FormatArray, may_be_uninitialized := false) {
     render_array(builder, any, info_array, format, may_be_uninitialized, formatter_style());
 }

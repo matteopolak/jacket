@@ -44,7 +44,7 @@ Process_Result_Type :: enum s32 {
 // result: Process_Result;
 // assert(result.type == .UNSTARTED && result.exit_code == -1 && result.signal == 0);
 // ```
-// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 1:48:00], [@jblow-stream-2022-11-01-delivering-value-people, 0:45:30], [@corruptmemory/jai-wayland, first.jai:361]
+// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 1:48:00], [@jblow-stream-2022-11-01-delivering-value-people, 0:45:30], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 1:18:58]
 Process_Result :: struct {
     type: Process_Result_Type;
     exit_code: s32 = -1;

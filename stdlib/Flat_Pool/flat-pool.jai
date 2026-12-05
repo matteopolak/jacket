@@ -36,7 +36,7 @@ CAPS_VERSION_STRING :: "modules/Flat_Pool";
 // reset(*pool);
 // assert(get(*pool, size_of(int)) == first); // the same memory comes back
 // ```
-// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:52:51], [@dinkelspiel/lavender, src/compositor/config.jai:239], [@segcore/jai-protobuf, examples/04-memory-allocation.jai:77]
+// Sources: [@jblow-stream-2022-11-01-delivering-value-people, 0:07:15], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:52:51], [@dinkelspiel/lavender, src/compositor/config.jai:239]
 Flat_Pool :: struct {
     alignment: s32 = 8;
     current_point: *u8;
@@ -138,7 +138,7 @@ Flat_Pool :: struct {
     // reset(*pool);
     // assert(get(*pool, 32) == first);
     // ```
-    // Sources: [@chimeces-2026-09-17-learning-from-jonathan-blows-flat-pool, 0:17:21], [@irvingwash/mechjet, modules/GLTF/src/gltf_converter.jai:32], [@segcore/jai-protobuf, examples/04-memory-allocation.jai:90]
+    // Sources: [@chimeces-2026-09-17-learning-from-jonathan-blows-flat-pool, 0:17:21], [@dinkelspiel/lavender, src/compositor/config.jai:244], [@segcore/jai-protobuf, examples/04-memory-allocation.jai:90]
     reset :: (using pool: *Flat_Pool, overwrite_memory := false) {
         if !memory_base return;
 

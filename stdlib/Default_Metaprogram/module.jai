@@ -48,7 +48,7 @@ is_absolute_path :: (path: string) -> bool {
 //
 // Prints help or version information and returns when `-help` or `-version` is given without sources. An
 // invalid option exits with status 1; a plugin that fails to start exits with status 0 after logging.
-// Sources: [@valigo-2025-10-22-advanced-jai-metaprogramming, 1:09:22]
+// Sources: [@valigo-2025-10-22-advanced-jai-metaprogramming, 1:09:22], [@janpaul123-2021-02-10-jp-plays-jai-twitch-stream-2020-bhybmcchhm, 0:11:18]
 build :: () {
     execute_default_build();
 }

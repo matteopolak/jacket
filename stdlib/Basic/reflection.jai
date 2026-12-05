@@ -45,7 +45,7 @@ get_integer_range :: ($T: Type) -> (low: T, high: T) {
 // assert(clamp_to_another_integer_type(-5, u8) == 0);
 // assert(clamp_to_another_integer_type(100, u8) == 100);
 // ```
-// Sources: [@jblow-stream-2021-08-26-juicing-2, 2:56:21]
+// Sources: [@jblow-stream-2022-01-28-getrect, 2:04:16], [@jblow-stream-2021-08-26-juicing-2, 2:56:21]
 clamp_to_another_integer_type :: (value: $SourceType, $TargetType: Type) -> TargetType {
     source := type_info(SourceType);
     target := type_info(TargetType);
@@ -136,7 +136,7 @@ enum_values_as_enum :: ($T: Type) -> [] T {
 // member, offset := get_field(info, "y");
 // assert(member != null && offset == 8);
 // ```
-// Sources: [@jblow-2015-05-08-replacing-printf-part-2, 0:18:54], [@rluba/jai-postgres, module.jai:255], [@ivo-balbaert/the_way_to_jai, examples/15/15.7_struct_members.jai:27]
+// Sources: [@jblow-2015-05-08-replacing-printf-part-2, 0:18:54], [@jblow-stream-2022-11-01-delivering-value-people, 0:50:34], [@rluba/jai-postgres, module.jai:255]
 get_field :: (info: *Type_Info_Struct, name: string) -> *Type_Info_Struct_Member, offset_in_bytes: s64 {
     assert(info != null);
     for *member: info.members if member.name == name return member, member.offset_in_bytes;
@@ -151,7 +151,7 @@ get_field :: (info: *Type_Info_Struct, name: string) -> *Type_Info_Struct_Member
 }
 
 // Like `enum_range`, for an enum whose `Type_Info_Enum` you already hold. An enum with no members gives `0, 0`.
-// Sources: [@yasinkaraaslan/gaco, Gaco/module.jai:905]
+// Sources: [@jblow-stream-2021-05-04-editing-text-files-3, 2:00:58], [@yasinkaraaslan/gaco, Gaco/module.jai:905]
 enum_range_given_info :: (info: *Type_Info_Enum) -> (low: s64, high: s64) {
     assert(info != null);
     if info.values.count == 0 return 0, 0;
@@ -178,7 +178,7 @@ enum_range_given_info :: (info: *Type_Info_Enum) -> (low: s64, high: s64) {
 // low, high := enum_range(Level);
 // assert(low == 1 && high == 9);
 // ```
-// Sources: [@jblow-stream-2019-01-29-compiler-programming-3, 1:00:00], [@jblow-2017-10-04-compiler-debugging, 0:55:40], [@episode-7-unions-2026-11-24-learning-jai-programming, 0:42:07]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-zv5ws7uzja, 5:15:13], [@jblow-stream-2019-01-29-compiler-programming-3, 1:00:00], [@jblow-2018-07-26-game-engine-programming-sound-system, 1:13:01]
 enum_range :: ($t: Type) -> (low: s64, high: s64) {
     return enum_range_given_info(enum_info(t));
 }
@@ -193,7 +193,7 @@ enum_range :: ($t: Type) -> (low: s64, high: s64) {
 // }
 // assert(enum_highest_value(Level) == 9);
 // ```
-// Sources: [@rluba/jai-postgres, module.jai:466], [@rluba/uniform, program.jai:186], [@qiekn/enigmash, src/game/sprites.jai:177]
+// Sources: [@jblow-stream-2021-03-29-consolation-prize, 1:40:00], [@rluba/jai-postgres, module.jai:466], [@rluba/uniform, program.jai:186]
 enum_highest_value :: ($t: Type) -> s64 {
     low, high := enum_range(t);
     return high;

@@ -6,7 +6,7 @@
 // assert(length(v) == 5);
 // assert(v * 2 == xy(6, 8));
 // ```
-// Sources: [@jblow-2023-05-15-treemap-viewer-part-3, 1:32:11], [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 0:41:02], [@mimhufford/adventofcode, 2015/03.jai:2]
+// Sources: [@jblow-stream-2025-04-19-ball-passing, 0:17:38], [@jblow-2023-05-15-treemap-viewer-part-3, 1:32:11], [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 0:41:02]
 Vector2 :: struct {
     x, y: float;
     #overlay(x) component: [2] float;
@@ -131,7 +131,7 @@ AnyMatrix2 :: struct {
 // assert(m.v[0] == xyz(1, 0, 5) && m.coef[0][2] == 5 && m.floats[2] == 5);
 // assert(m * xyz(1, 1, 1) == xyz(6, 1, 1));
 // ```
-// Sources: [@reddit-2023-12-13-im-porting-piece-code-that-was-kd7mqds], [@ostef/linalg, matrix.jai:68], [@superjustin5000/tools_jai, mathh.jai:259]
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 3:34:29], [@reddit-2023-12-13-im-porting-piece-code-that-was-kd7mqds], [@ostef/linalg, matrix.jai:68]
 Matrix3 :: struct {
     _11, _12, _13, _21, _22, _23, _31, _32, _33: float;
     #overlay(_11) v: [3] Vector3;
@@ -191,7 +191,7 @@ AnyMatrix4x3 :: struct {
 // assert(m * xyzw(1, 1, 1, 1) == xyzw(3, 4, 5, 1));
 // assert(m.v[0] == xyzw(2, 0, 0, 1));
 // ```
-// Sources: [@ninadsachania/elementary-cellular-automaton, modules/raylib/raylib.jai:295], [@ninadsachania/snowflake-recursion, modules/raylib/raylib.jai:295], [@wz-wahffle/n64, modules/Raylib/raylib.jai:295]
+// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:413], [@ninadsachania/elementary-cellular-automaton, modules/raylib/raylib.jai:295], [@ninadsachania/snowflake-recursion, modules/raylib/raylib.jai:295]
 Matrix4 :: struct {
     _11, _12, _13, _14, _21, _22, _23, _24, _31, _32, _33, _34, _41, _42, _43, _44: float;
     #overlay(_11) v: [4] Vector4;
@@ -209,7 +209,7 @@ Matrix4 :: struct {
 // v := xyz(1, 2, 3);
 // assert(transform_point(Matrix4_Identity, v) == v);
 // ```
-// Sources: [@beattiecameron/gltf_parser, module.jai:879], [@max3a3/jai-shooter, test-polymorphism.jai:14], [@colinbellino/sokol-jai, examples/math.jai:6]
+// Sources: [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:43:51], [@beattiecameron/gltf_parser, module.jai:879], [@max3a3/jai-shooter, test-polymorphism.jai:14]
 Matrix4_Identity :: Matrix4.{ _11 = 1, _22 = 1, _33 = 1, _44 = 1 };
 
 // A marker struct that matches every matrix type of this module (`Matrix2`, `Matrix3`, `Matrix4x3`, `Matrix4`); use it as `$T/interface AnyMatrix` to write one procedure for all of them, which can then rely on `floats` and `coef`.

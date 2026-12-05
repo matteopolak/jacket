@@ -72,7 +72,7 @@ Texture_Filter :: enum u32 {
 }
 
 // Properties of a [Texture]. Several are named as the callers spell them.
-// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 0:38:05], [@jblow-stream-2021-03-29-compiler-thread-stuff, 0:31:40]
+// Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 0:38:05], [@jblow-stream-2022-01-12-dangerous-nights-crew, 2:20:37], [@jblow-stream-2021-05-04-editing-text-files-3, 2:50:50]
 Texture_Flags :: enum_flags u32 {
     // The color is sRGB-encoded and converted to linear when sampled.
     sRGB;

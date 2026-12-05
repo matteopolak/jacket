@@ -28,7 +28,7 @@ deinit :: (map: SDL_Gamepad_Mapping) {
 // guid := get_guid_string(3, 0x45e, 0x28e, 0x110);
 // assert(guid.count == 32);
 // ```
-// Sources: [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 0:00:50], [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:36]
+// Sources: [@jblow-stream-2025-03-26-you-are-educated-stupid-cannot-understand, 0:00:50], [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 4:30:36], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:29:57]
 get_guid_string :: (bustype: s16, vendor: s16, product: s16, version: s16) -> temp_string: string {
     result := talloc_string(32);
     for i: 0..31 result[i] = #char "0";

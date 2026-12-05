@@ -1,6 +1,6 @@
 // What an [Allocator] procedure is asked to do. `size`, `old_size` and `old_memory` carry the
 // request; modes an allocator doesn't support return null.
-// Sources: [@gabrielmfern/count-lines, count-lines.jai:22], [@yanchith/jai-walloc, Walloc.jai:18], [@segcore/jai-lua, examples/main.jai:34]
+// Sources: [@tsoding-daily-2025-01-18-jai-situation-insane, 1:13:54], [@gabrielmfern/count-lines, count-lines.jai:22], [@yanchith/jai-walloc, Walloc.jai:18]
 Allocator_Mode :: enum {
     ALLOCATE :: 0; // Returns `size` new bytes.
     RESIZE :: 1; // Returns `size` bytes holding the first `old_size` bytes of `old_memory`, which may move.
@@ -41,7 +41,7 @@ Allocator_Proc :: #type (mode: Allocator_Mode, size: s64, old_size: s64, old_mem
 
 // A procedure and the state it works on. `context.allocator` is the one `alloc`, `free` and
 // `New` use when none is passed.
-// Sources: [@rluba/uniform, parse.jai:167], [@gorevojd/my-jai-hash-set, module.jai:29], [@gorevojd/my-jai-name, module.jai:155]
+// Sources: [@jblow-clips-2026-02-08-jonathan-blow-solving-dependency-hell-jai, 0:13:34], [@rluba/uniform, parse.jai:167], [@gorevojd/my-jai-hash-set, module.jai:29]
 Allocator :: struct {
     proc: Allocator_Proc;
     data: *void; // Passed as `allocator_data` on every call.

@@ -18,7 +18,7 @@
 // percent_ok, percent_values := scan("%d%%", "50%");
 // assert(percent_ok && percent_values.count == 1);
 // ```
-// Sources: [@dsvdiniz/habit-tracker, habit-tracker.jai:202], [@cyanmargh/jaigl, load_obj.jai:149], [@forrestthewoods/aoc2022, jai/main.jai:446]
+// Sources: [@jblow-stream-value, 0:04:32], [@dsvdiniz/habit-tracker, habit-tracker.jai:202], [@cyanmargh/jaigl, load_obj.jai:149]
 scan :: (format: string, text: string) -> bool, [] Any {
     push_allocator(temp);
     values: [..] Any;

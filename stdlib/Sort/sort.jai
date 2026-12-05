@@ -48,7 +48,7 @@ insertion_sort :: Intro.insertion_sort;
 // });
 // assert(sorted[0] == 1 && sorted[2] == 3 && sorted.data == numbers.data);
 // ```
-// Sources: [@mimhufford/adventofcode, 2016/20.jai:13], [@jai-toolbox/math, triangle_bounding_volume_hierarchy.jai:81], [@konnortimmons1297/code_searcher, code_search.jai:124]
+// Sources: [@jblow-stream-2022-06-01-elven-ring-got-be-one-these, 0:02:32], [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:51:28], [@mimhufford/adventofcode, 2016/20.jai:13]
 quick_sort :: (array: [] $T, f: (T, T) -> $R) -> [] T {
     intro_sort(array, f);
     return array;
@@ -96,7 +96,7 @@ quick_sort :: (array: [] $T, f: (T, T) -> $R) -> [] T {
 // });
 // assert(sorted[0] == 1 && sorted[2] == 3 && sorted.data == numbers.data);
 // ```
-// Sources: [@mimhufford/adventofcode, 2016/20.jai:13], [@jai-toolbox/math, triangle_bounding_volume_hierarchy.jai:81], [@konnortimmons1297/code_searcher, code_search.jai:124]
+// Sources: [@jblow-stream-2022-06-01-elven-ring-got-be-one-these, 0:02:32], [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:51:28], [@mimhufford/adventofcode, 2016/20.jai:13]
 quick_sort :: (array: [] $T, f: (T) -> $R) -> [] T {
     sort_by_key(array, f);
     return array;
@@ -139,7 +139,7 @@ compare_floats :: (a: float, b: float) -> s64 {
 // quick_sort(names, compare_strings);
 // assert(names[0] == "Apple" && names[1] == "fig" && names[2] == "figs" && names[3] == "pear");
 // ```
-// Sources: [@jblow-stream-2023-12-18-game-n-compiler, 0:42:08], [@grouflon/yae-jai, editor/resource_browser.jai:39], [@mimhufford/adventofcode, 2020/21.jai:54]
+// Sources: [@jblow-stream-2023-12-18-game-n-compiler, 0:42:08], [@jblow-stream-2022-06-01-elven-ring-got-be-one-these, 0:02:32], [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:51:28]
 compare_strings :: (a: string, b: string) -> s64 {
     return Strings.compare(a, b);
 }

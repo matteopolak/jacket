@@ -18,7 +18,7 @@ update_action_durations :: (state: *Button_State, theme: *Button_Theme, begin: b
 //
 // Fade speeds come from the theme's `over_fade_in_speed`, `over_fade_out_speed`, `down_fade_in_speed` and
 // `down_fade_out_speed`. Also tracks how long the pointer has been over and down.
-// Sources: [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 1:05:36], [@jblow-stream-2022-03-12-ui-situation, 3:01:41], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 0:14:13]
+// Sources: [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 1:05:36], [@jblow-stream-2022-03-14-ui-situation, 2:17:41], [@jblow-stream-2022-03-12-ui-situation, 3:01:41]
 update_over_state :: (state: *Button_State, theme: *Button_Theme, status: Status_Flags, dt: float) {
     over := (status & .OVER) != 0;
     down := (status & .DOWN) != 0;
@@ -91,7 +91,7 @@ core_draw_button_label :: (r: Rect, text: string, state: *Button_State, theme: *
 // instead of the default drawing. A non-null `texture` is drawn over the rectangle, tinted by the surface
 // color, and needs the `set_shader_for_images` and `immediate_quad` callbacks. Stores the drawn frame
 // thickness in `state.frame_pixels`.
-// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:16:58], [@jblow-stream-2021-08-26-juicing-2, 1:22:56], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 0:16:00]
+// Sources: [@jblow-stream-2022-03-14-ui-situation, 2:17:41], [@jblow-stream-2022-03-12-ui-situation, 1:16:58], [@jblow-stream-2021-08-26-juicing-2, 1:22:56]
 core_draw_button :: (r: Rect, text: string, state: *Button_State, status: Status_Flags, theme: *Button_Theme, texture: *Texture) {
     if (theme.properties & .DO_NOT_DRAW) != 0 return;
 
@@ -132,7 +132,7 @@ core_draw_button :: (r: Rect, text: string, state: *Button_State, status: Status
 // - disable_press: ignores presses and holding.
 //
 // A press takes the click for the frame, so widgets drawn later do not also see it.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:363], [@qiekn/enigmash, src/editor/editor_ui.jai:184], [@mohankumargupta/shortcuts, drawing.jai:115]
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 4:16:17], [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 0:20:06], [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 0:13:25]
 button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 = 0, loc := #caller_location,texture: *Texture = null, disable_over := false, disable_press := false) -> (was_just_pressed: bool, state: *Button_State, was_just_released: bool) {
     if theme == null theme = *default_overall_theme.button_theme;
 
@@ -175,7 +175,7 @@ button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 =
 // Returns `changed`, true on the frame the button was pressed, and the checkbox state. It does not store
 // `selected`; the caller flips its own value, as [radio_button] and [checkbox_flags] do. A null theme uses
 // the default checkbox theme. Identity follows [button]: `loc` and `identifier`.
-// Sources: [@luisthiamnye/butterytaskbar2, config.jai:309], [@katajisto/trueno, src/editor/trile_editor.jai:464], [@valignatev/hitboxer, ui.jai:132]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-zv5ws7uzja, 4:36:37], [@luisthiamnye/butterytaskbar2, config.jai:309], [@katajisto/trueno, src/editor/trile_editor.jai:464]
 base_checkbox :: (_r: Rect, text: string, selected: bool, theme: *Checkbox_Theme = null, identifier: s64 = 0, loc := #caller_location) -> changed: bool, checkbox_state: Checkbox_State {
     if theme == null theme = *default_overall_theme.checkbox_theme;
 
@@ -201,7 +201,7 @@ base_checkbox :: (_r: Rect, text: string, selected: bool, theme: *Checkbox_Theme
 // Returns `changed`, true only when the click changed `current_value`; clicking the already selected button
 // returns false. The button shows as selected while `current_value` equals `button_value`. See [button] for
 // how `identifier` and `loc` identify the widget.
-// Sources: [@yasinkaraaslan/gaco, examples/get_rect/main.jai:74], [@qiekn/enigmash, src/editor/editor_ui.jai:205]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-zv5ws7uzja, 4:55:32], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 3:21:54], [@yasinkaraaslan/gaco, examples/get_rect/main.jai:74]
 radio_button :: (r: Rect, text: string, current_value: *$Enum, button_value: Enum, theme: *Checkbox_Theme = null, identifier: s64 = 0, loc := #caller_location) -> changed: bool, checkbox_state: Checkbox_State {
     clicked, state := base_checkbox(r, text, current_value.* == button_value, theme, identifier, loc);
     changed = clicked && current_value.* != button_value;
@@ -212,7 +212,7 @@ radio_button :: (r: Rect, text: string, current_value: *$Enum, button_value: Enu
 // Draws a radio button without a label.
 //
 // Same as the labeled overload with empty text.
-// Sources: [@yasinkaraaslan/gaco, examples/get_rect/main.jai:74], [@qiekn/enigmash, src/editor/editor_ui.jai:205]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-zv5ws7uzja, 4:55:32], [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 3:21:54], [@yasinkaraaslan/gaco, examples/get_rect/main.jai:74]
 radio_button :: (r: Rect, current_value: *$Enum, button_value: Enum, theme: *Checkbox_Theme = null, identifier: s64 = 0, loc := #caller_location) -> changed: bool, checkbox_state: Checkbox_State {
     return radio_button(r, "", current_value, button_value, theme, identifier, loc);
 }
@@ -222,7 +222,7 @@ radio_button :: (r: Rect, current_value: *$Enum, button_value: Enum, theme: *Che
 // Clicking toggles those bits with xor. The box shows as selected when any of the bits is set. Returns
 // `changed`, true on the frame it was clicked. See [button] for how `identifier` and `loc` identify the
 // widget.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:704]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-zv5ws7uzja, 5:15:13], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-zv5ws7uzja, 5:15:13], [@konnortimmons1297/code_searcher, code_search.jai:704]
 checkbox_flags :: (r: Rect, text: string, current_value: *$Enum, button_value: Enum, theme: *Checkbox_Theme = null, identifier: s64 = 0, loc := #caller_location) -> changed: bool, checkbox_state: Checkbox_State {
     clicked, state := base_checkbox(r, text, (current_value.* & button_value) != 0, theme, identifier, loc);
     if clicked current_value.* ^= button_value;
@@ -232,7 +232,7 @@ checkbox_flags :: (r: Rect, text: string, current_value: *$Enum, button_value: E
 // Draws a checkbox without a label.
 //
 // Same as the labeled overload with empty text.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:704]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-zv5ws7uzja, 5:15:13], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-zv5ws7uzja, 5:15:13], [@konnortimmons1297/code_searcher, code_search.jai:704]
 checkbox_flags :: (r: Rect, current_value: *$Enum, button_value: Enum, theme: *Checkbox_Theme = null, identifier: s64 = 0, loc := #caller_location) -> changed: bool, checkbox_state: Checkbox_State {
     return checkbox_flags(r, "", current_value, button_value, theme, identifier, loc);
 }
@@ -247,7 +247,7 @@ checkbox_flags :: (r: Rect, current_value: *$Enum, button_value: Enum, theme: *C
 //
 // - theme: null uses the default theme's dropdown theme.
 // - z: orders open lists that overlap: a list with a higher `z` is drawn over one with a lower `z`.
-// Sources: [@arjenwitteveen/jai-midi, examples/keys.jai:147], [@segcore/jai-protobuf, tools/protobuf-explorer.jai:194], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:279]
+// Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:27:01], [@jblow-stream-2021-08-18-chaos-can-we-trust-him, 0:31:50], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:26:45]
 dropdown :: (r: Rect, choices: [] string, current_value_pointer: *s32, theme: *Dropdown_Theme = null, identifier: s64 = 0, z: s32 = 100, loc := #caller_location) -> changed: bool, Dropdown_State {
     if theme == null theme = *default_overall_theme.dropdown_theme;
 
@@ -292,6 +292,7 @@ dropdown :: (r: Rect, choices: [] string, current_value_pointer: *s32, theme: *D
 // Called by [draw_popups]. The entries are laid out one row of the base rectangle's height apart, stepping
 // down the screen from the base: toward lower y by default and toward higher y when built with `LEFT_HANDED`.
 // The list is an occluder, so widgets under it do not get hover or clicks.
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 2:45:30]
 draw_dropdown_popup :: (_state: *void) {
     state := cast(*Dropdown_State) _state;
     if !state.open return;
@@ -331,7 +332,7 @@ draw_dropdown_popup :: (_state: *void) {
 // Closes the dropdown that `widget` belongs to.
 //
 // Installed as the dropdown's deactivate callback.
-// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 2:34:22]
+// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 2:34:22], [@jblow-stream-2022-01-28-getrect, 0:56:53]
 dropdown_deactivate :: (widget: *Active_Widget) {
     state := cast(*Dropdown_State) widget;
     state.open = false;
@@ -340,7 +341,7 @@ dropdown_deactivate :: (widget: *Active_Widget) {
 // Draws every popup requested this frame, dropdown lists first and then subwindows, and clears the requests.
 //
 // Call once at the end of the frame, after all other widgets, so that popups appear on top.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:812], [@katajisto/trueno, src/editor/editor.jai:88], [@arjenwitteveen/jai-midi, examples/keys.jai:182]
+// Sources: [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:27:44], [@konnortimmons1297/code_searcher, code_search.jai:812], [@katajisto/trueno, src/editor/editor.jai:88]
 draw_popups :: () {
     // Lists with a higher `z` are drawn later, so over the others; equal ones stay in the order they were opened.
     for i: 1..dropdown_popups.count - 1 {
@@ -366,7 +367,7 @@ draw_popups :: () {
 // `inside`. `inside` is `r` less the theme's margins and the scrollbar, which is cut from the right edge for
 // vertical scrolling or the bottom for horizontal. A null theme uses the default scrollable region theme.
 // Identity follows [button]: `loc` and `identifier`.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:338], [@katajisto/trueno, src/ui/autoedit.jai:151], [@valignatev/hitboxer, main.jai:929]
+// Sources: [@jblow-stream-2021-08-26-juicing-2, 1:40:00], [@jblow-stream-chaos-can-we-kill-him, 0:27:12], [@konnortimmons1297/code_searcher, code_search.jai:338]
 begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, identifier: s64 = 0, loc := #caller_location) -> (state: *Scrollable_Region_State, inside: Rect) {
     if theme == null theme = *default_overall_theme.scrollable_region_theme;
 
@@ -403,7 +404,7 @@ begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, ide
     //   region.
     // - scroll_value: the scroll offset in pixels, clamped to the scrollable range. The mouse wheel changes
     //   it while the pointer is over the region, and dragging or clicking the scrollbar sets it.
-    // Sources: [@konnortimmons1297/code_searcher, code_search.jai:378], [@katajisto/trueno, src/ui/autoedit.jai:170], [@valignatev/hitboxer, main.jai:1577]
+    // Sources: [@jblow-stream-2021-08-26-juicing-2, 1:40:00], [@jblow-stream-chaos-can-we-kill-him, 1:22:40], [@konnortimmons1297/code_searcher, code_search.jai:378]
     end_scrollable_region :: (state: *Scrollable_Region_State, max_x: float, max_y: float, scroll_value: *float) {
         finish_scroll(state, max_x, max_y - state.inner_rect.y, scroll_value);
     }
@@ -415,7 +416,7 @@ begin_scrollable_region :: (r: Rect, theme: *Scrollable_Region_Theme = null, ide
     //   region.
     // - scroll_value: the scroll offset in pixels, clamped to the scrollable range. The mouse wheel changes
     //   it while the pointer is over the region, and dragging or clicking the scrollbar sets it.
-    // Sources: [@konnortimmons1297/code_searcher, code_search.jai:378], [@katajisto/trueno, src/ui/autoedit.jai:170], [@valignatev/hitboxer, main.jai:1577]
+    // Sources: [@jblow-stream-2021-08-26-juicing-2, 1:40:00], [@jblow-stream-chaos-can-we-kill-him, 1:22:40], [@konnortimmons1297/code_searcher, code_search.jai:378]
     end_scrollable_region :: (state: *Scrollable_Region_State, max_x: float, min_y: float, scroll_value: *float) {
         finish_scroll(state, max_x, state.inner_rect.y + state.inner_rect.h - min_y, scroll_value);
     }
@@ -494,7 +495,7 @@ switch_to_first_rect :: (state: *Slidable_Region_State) {
 }
 
 // Alias of [switch_to_second_rect], for a region with `.VERTICAL` orientation.
-// Sources: [@jblow-stream-2022-03-13-ui-situation, 3:19:22], [@jblow-stream-2022-03-13-ui-situation, 3:19:22]
+// Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:25:47], [@jblow-stream-2022-03-13-ui-situation, 3:19:22], [@jblow-stream-2022-02-11-dangerous-nights-crew-florida-edition, 1:00:32]
 switch_to_bottom_rect :: switch_to_second_rect;
 // Alias of [switch_to_second_rect], for a region with `.HORIZONTAL` orientation.
 // Sources: [@dlandahl/theos-2, tools/tracer/tracer.jai:659]
@@ -513,7 +514,7 @@ finish :: (state: *Slidable_Region_State) {
 // Records `value` in `state` as the value the slider had when the drag began.
 //
 // Stored as float, double or integer according to `T`.
-// Sources: [@jblow-stream-2021-08-26-juicing-2, 1:16:37], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 1:30:18], [@jblow-stream-chaos-can-we-kill-him, 0:04:48]
+// Sources: [@jblow-stream-2021-08-26-juicing-2, 1:16:37], [@jblow-stream-chaos-can-we-kill-him, 0:04:48], [@jblow-stream-2021-08-04-harvey-dent-can-we-trust-him, 0:01:09]
 set_initial_value :: (state: *Slider_State, value: $T) {
     #if T == float32 state.initial_value_float32 = value;
     else #if T == float64 state.initial_value_float64 = value;
@@ -521,7 +522,7 @@ set_initial_value :: (state: *Slider_State, value: $T) {
 }
 
 // Returns the value recorded by [set_initial_value], converted to `T`.
-// Sources: [@jblow-stream-2021-08-26-juicing-2, 1:30:56], [@jblow-stream-2021-08-26-juicing-2, 1:30:56], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 1:38:40]
+// Sources: [@jblow-stream-2021-08-26-juicing-2, 1:30:56], [@jblow-stream-2021-08-04-harvey-dent-can-we-trust-him, 0:03:44], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 1:38:40]
 get_initial_value :: (state: *Slider_State, $T: Type) -> T {
     #if T == float32 return state.initial_value_float32;
     else #if T == float64 return state.initial_value_float64;
@@ -533,7 +534,7 @@ get_initial_value :: (state: *Slider_State, $T: Type) -> T {
 //
 // - clamp_low: store `min_value` when `new_value` is at or below it.
 // - clamp_high: store `max_value` when `new_value` is at or above it.
-// Sources: [@jblow-stream-2021-08-26-juicing-2, 1:16:37], [@jblow-stream-2021-08-26-juicing-2, 1:16:37], [@jblow-stream-chaos-can-we-kill-him, 0:05:25]
+// Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 1:24:57], [@jblow-stream-2022-01-28-getrect, 0:59:38], [@jblow-stream-2021-08-26-juicing-2, 1:16:37]
 set_and_maybe_clamp :: (new_value: $ValueType, pointer: *$T, min_value: T, max_value: T, clamp_low: bool, clamp_high: bool) {
     if clamp_low && new_value <= cast(ValueType) min_value {
         pointer.* = min_value;
@@ -562,7 +563,7 @@ set_and_maybe_clamp :: (new_value: $ValueType, pointer: *$T, min_value: T, max_v
 //
 // The label is `prefix`, the value and `suffix`. Identity follows [button]: `loc` and `identifier`; a null
 // theme uses the default slider theme.
-// Sources: [@katajisto/trueno, src/settings_menu.jai:441], [@paylanon/bbfov, injector.jai:306], [@clorl/graph.jai, ui.jai:58]
+// Sources: [@jblow-stream-2021-08-04-harvey-dent-can-we-trust-him, 2:13:35], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 1:43:05], [@jblow-stream-chaos-can-we-kill-him, 0:03:49]
 slider :: (_r: Rect, value: *$T, min_value: T, max_value: T, spinbox_step: T, theme: *Slider_Theme, prefix := "", suffix := "", identifier: s64 = 0, loc := #caller_location) -> changed: bool, entered: bool {
     if theme == null theme = *default_overall_theme.slider_theme;
 
@@ -767,7 +768,7 @@ slider_parse_text_int_default :: (text: string, theme: *Slider_Theme, state: *Sl
 //
 // Identity follows [button]: `loc` and `identifier`. A null theme uses a default-initialized
 // `Number_Input_Theme`.
-// Sources: [@katajisto/trueno, src/editor/particle_editor.jai:37], [@nick-celestin-zizic/joogle, codex_view/src/draw_metrics.jai:223], [@colinbellino/chess-jai, src/chess.jai:568]
+// Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 1:43:01], [@katajisto/trueno, src/editor/particle_editor.jai:37], [@nick-celestin-zizic/joogle, codex_view/src/draw_metrics.jai:223]
 number_input :: (_r: Rect, text: string, value: *$T, min_value: T, max_value: T, theme: *Number_Input_Theme, identifier: s64 = 0, loc := #caller_location,parse_proc: (string) -> (T, bool) = null) -> bool {
     if theme == null theme = *number_default;
 

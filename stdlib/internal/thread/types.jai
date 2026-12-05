@@ -1,11 +1,11 @@
 // A rank for a mutex, kept in debug builds.
-// Sources: [@jblow-stream-2021-07-02-making-thing, 2:47:54]
+// Sources: [@jblow-stream-2021-07-02-making-thing, 2:50:47], [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 1:06:18], [@jblow-stream-2021-07-02-making-thing, 2:47:54]
 Mutex_Order :: s32;
 // The number of a thread, as in `context.thread_index`.
-// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 4:27:11], [@jblow-stream-2019-09-04-super-jetlagged-compiler-programming-intrinsic, 0:08:15]
+// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 4:27:11], [@jblow-stream-2020-12-04-debug-then-maybe-lets-documenting-then, 0:15:38], [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 2:07:50]
 Thread_Index :: s64;
 // The procedure a thread runs. It returns the thread's exit code.
-// Sources: [@creikey/fastcord, src/video/capture_nv12.jai:109], [@bhattaraiashish/pixl, source/async.jai:19], [@blanktiger/thread_context, threads.jai:2]
+// Sources: [@new-game-2026-02-12-livecoding-jai, 1:21:48], [@creikey/fastcord, src/video/capture_nv12.jai:109], [@bhattaraiashish/pixl, source/async.jai:19]
 Thread_Proc :: #type (*Thread) -> s64;
 // Whether threads are POSIX threads on this system.
 // Sources: [@dlandahl/theos-2, tools/ring_buffer_perf_test.jai:2]
@@ -39,7 +39,7 @@ Wait_For_Result :: enum {
 
 // A lock that lets one thread at a time into a piece of code. Set it up with `init`, take it with `lock`, give it back with
 // `unlock`. It can be locked again by the thread that already holds it.
-// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 4:27:06], [@rluba/wait_group, module.jai:705], [@konnortimmons1297/code_searcher, code_search.jai:229]
+// Sources: [@jblow-stream-2021-07-02-making-thing, 3:52:21], [@jblow-stream-2021-03-29-compiler-thread-stuff, 4:27:06], [@rluba/wait_group, module.jai:705]
 Mutex :: struct {
     csection: Per_OS_Critical_Section_Type;
     #if THREAD_DEBUG {
@@ -68,7 +68,7 @@ Condition_Variable :: struct {
 #if THREAD_DEBUG {
     // The current mutex order of a thread in debug builds: the order, name and lock of the mutex
     // that set it, and where.
-    // Sources: [@jblow-stream-2021-07-02-making-thing, 2:47:54]
+    // Sources: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 1:06:18], [@jblow-stream-2021-07-02-making-thing, 2:47:54]
     Mutex_Tracking :: struct {
         current_order: Mutex_Order = -1;
         current_order_set_by: Source_Code_Location;

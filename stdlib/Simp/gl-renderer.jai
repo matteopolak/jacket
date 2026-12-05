@@ -64,7 +64,7 @@ backend_init :: (info: *Window_Info) {
 // window := create_window(800, 600, "simp");
 // set_render_target(window, .LEFT_HANDED);
 // ```
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:541], [@irvingwash/pcompa, main.jai:310], [@arjenwitteveen/jai-midi, examples/keys.jai:74]
+// Sources: [@jblow-stream-2022-02-11-dangerous-nights-crew-florida-edition, 1:58:45], [@konnortimmons1297/code_searcher, code_search.jai:541], [@irvingwash/pcompa, main.jai:310]
 set_render_target :: (window: Window_Type, coords := Simp_Coordinate_System.RIGHT_HANDED) {
     immediate_flush();
     prepare_window(window, 4);
@@ -92,7 +92,7 @@ set_render_target :: (window: Window_Type, coords := Simp_Coordinate_System.RIGH
 // set_render_target(*target);
 // clear_render_target(0, 0, 0, 0);
 // ```
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:541], [@irvingwash/pcompa, main.jai:310], [@arjenwitteveen/jai-midi, examples/keys.jai:74]
+// Sources: [@jblow-stream-2022-02-11-dangerous-nights-crew-florida-edition, 1:58:45], [@konnortimmons1297/code_searcher, code_search.jai:541], [@irvingwash/pcompa, main.jai:310]
 set_render_target :: (texture: *Texture, coords := Simp_Coordinate_System.RIGHT_HANDED) {
     immediate_flush();
     assert(texture != null && (texture.flags & .Render_Target) != 0);
@@ -163,7 +163,7 @@ update_window :: (window: Window_Type) {
 }
 
 // The size of the window's drawing area in window units.
-// Sources: [@irvingwash/pcompa, main.jai:301], [@thegag96/raspberry-jai, src/main.jai:35], [@danieltan1517/game_of_life_hashlife, hashlife_ui.jai:183]
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@irvingwash/pcompa, main.jai:301], [@thegag96/raspberry-jai, src/main.jai:35]
 get_render_dimensions :: (window: Window_Type) -> (width: s32, height: s32) {
     _, _, width, height, ok := Windows_API.get_dimensions(window, false);
     assert(ok, "native render dimension query failed");
@@ -224,7 +224,7 @@ enable_window :: (window: Window_Type) {
 // clear_render_target(0, 0, 0, 1);
 // swap_buffers(window);
 // ```
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:814], [@irvingwash/pcompa, main.jai:171], [@arjenwitteveen/jai-midi, examples/keys.jai:184]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-ezgdjvmyeh0, 0:04:42], [@konnortimmons1297/code_searcher, code_search.jai:814], [@irvingwash/pcompa, main.jai:171]
 swap_buffers :: (window: Window_Type, vsync := true) {
     immediate_flush();
     for item: disabled_windows if item == window return;
@@ -277,7 +277,7 @@ clear_render_target :: (r: float, g: float, b: float, a: float) {
 // // ... draw: only this box shows ...
 // clear_scissor();
 // ```
-// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 3:17:58], [@awayofmusic/awayofmusic, thegame_renderer.jai:352], [@samueldeboni/microui-jai, examples/example.jai:171]
+// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 3:17:58], [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 4:37:25], [@awayofmusic/awayofmusic, thegame_renderer.jai:352]
 set_scissor :: (p0: Vector2, p1: Vector2) {
     set_scissor(cast(s32) p0.x, cast(s32) p0.y, cast(s32) p1.x, cast(s32) p1.y);
 }
@@ -293,7 +293,7 @@ set_scissor :: (p0: Vector2, p1: Vector2) {
 // set_scissor(10, 10, 110, 60);
 // clear_scissor();
 // ```
-// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 3:17:58], [@awayofmusic/awayofmusic, thegame_renderer.jai:352], [@samueldeboni/microui-jai, examples/example.jai:171]
+// Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 3:17:58], [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 4:37:25], [@awayofmusic/awayofmusic, thegame_renderer.jai:352]
 set_scissor :: (x0: s32, y0: s32, x1: s32, y1: s32) {
     immediate_flush();
     assert(x1 >= x0 && y1 >= y0);
@@ -331,7 +331,7 @@ set_scissor :: (x0: s32, y0: s32, x1: s32, y1: s32) {
 // set_scissor(0, 0, 100, 100);
 // clear_scissor();
 // ```
-// Sources: [@awayofmusic/awayofmusic, thegame_renderer.jai:441], [@samueldeboni/microui-jai, examples/example.jai:168], [@jakenicolaides/jelly, modules/jelly.jai:170]
+// Sources: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 4:36:26], [@awayofmusic/awayofmusic, thegame_renderer.jai:441], [@samueldeboni/microui-jai, examples/example.jai:168]
 clear_scissor :: () {
     immediate_flush();
     GL.gl.glDisable(GL.GL_SCISSOR_TEST);
@@ -350,7 +350,7 @@ immediate_begin :: () {
 }
 
 // Draws the batch now. Switching shader or texture, `swap_buffers` and a full batch do this on their own.
-// Sources: [@irvingwash/pcompa, main.jai:169], [@qiekn/enigmash, src/core/graphics.jai:27], [@thegag96/raspberry-jai, src/main.jai:192]
+// Sources: [@jblow-2018-01-16-game-engine-programming-room-highlighting, 0:40:24], [@irvingwash/pcompa, main.jai:169], [@qiekn/enigmash, src/core/graphics.jai:27]
 immediate_flush :: () {
     if immediate_state.num_vertices == 0 return;
     backend_draw_immediate_vertices(immediate_state.num_vertices);
@@ -440,7 +440,7 @@ set_projection :: () {
 // set_shader_for_color(enable_blend = true);
 // immediate_quad(10, 10, 110, 60, .{ 0, 0.5, 1, 0.5 });
 // ```
-// Sources: [@irvingwash/pcompa, main.jai:99], [@arjenwitteveen/jai-midi, examples/keys.jai:198], [@qiekn/enigmash, src/core/graphics.jai:5]
+// Sources: [@jblow-stream-2022-07-18-line-must-be-drawn-here, 1:34:42], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 2:05:25], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-ezgdjvmyeh0, 1:15:01]
 set_shader_for_color :: (enable_blend := false) {
     ensure_renderer();
     immediate_set_texture(null);
@@ -466,7 +466,7 @@ set_shader_for_text :: () {
 // set_shader_for_images(*texture);
 // immediate_quad(.{ 10, 10 }, .{ 138, 10 }, .{ 138, 138 }, .{ 10, 138 });
 // ```
-// Sources: [@irvingwash/pcompa, main.jai:66], [@qiekn/enigmash, src/core/graphics.jai:17], [@thegag96/raspberry-jai, src/main.jai:185]
+// Sources: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 3:05:50], [@irvingwash/pcompa, main.jai:66], [@qiekn/enigmash, src/core/graphics.jai:17]
 set_shader_for_images :: (texture: *Texture) {
     ensure_renderer();
     immediate_set_texture(texture);
@@ -526,7 +526,7 @@ backend_draw_immediate_vertices :: (num_vertices: int) {
 // font := load_font("", "Roboto-Regular.ttf", 24);
 // width := draw_text(font, 20, 40, "Score: 120", .{ 1, 1, 0, 1 });
 // ```
-// Sources: [@qiekn/enigmash, src/core/fonts.jai:21], [@carterhall/ender, renderer.jai:106], [@yasinkaraaslan/6502-jai, examples/01_loading_a_binary/main.jai:141]
+// Sources: [@jblow-stream-2022-01-12-dangerous-nights-crew, 3:03:00], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 1:04:24], [@jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long, 7:31:12]
 draw_text :: (font: *Dynamic_Font, x: s64, y: s64, text: string, color := Vector4.{ 1, 1, 1, 1 }, effects: Font_Effects = 0) -> width: s64 {
     width := prepare_text(font, text, effects);
     draw_prepared_text(font, x, y, color, effects);
@@ -547,7 +547,7 @@ draw_text :: (font: *Dynamic_Font, x: s64, y: s64, text: string, color := Vector
 // draw_prepared_text(font, 20, 40);
 // draw_prepared_text(font, 20, 80, .{ 1, 0.5, 0.5, 1 });
 // ```
-// Sources: [@irvingwash/pcompa, main.jai:108], [@qiekn/enigmash, src/editor/editor.jai:1038], [@thegag96/raspberry-jai, src/main.jai:178]
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 0:50:46], [@jblow-stream-2022-01-12-dangerous-nights-crew, 3:01:32], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 1:09:40]
 draw_prepared_text :: (font: *Dynamic_Font, x: s64, y: s64, color := Vector4.{ 1, 1, 1, 1 }, effects: Font_Effects = 0) {
     baseline := y;
     if immediate_state.coordinate_system == .LEFT_HANDED baseline = -baseline;

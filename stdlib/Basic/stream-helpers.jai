@@ -32,7 +32,7 @@ print_bytes :: (a: *void, length: int, format_string := "% ") {
 // assert(consume_u8_and_length(*input, bytes.data, 3) && input == "def" && bytes[2] == #char "c");
 // assert(!consume_u8_and_length(*input, bytes.data, 4));
 // ```
-// Sources: [@loochio/jeng7, src/game.jai:1224], [@loochio/jeng5, src/level.jai:51], [@loochio/jeng6, src/game.jai:626]
+// Sources: [@jblow-stream-2019-09-04-prematurely-optimizing-left-pad-js, 2:00:04], [@loochio/jeng7, src/game.jai:1224], [@loochio/jeng5, src/level.jai:51]
 consume_u8_and_length :: (input: *string, s: *u8, length: s64) -> bool {
     assert(input != null);
     if length < 0 || length > input.count return false;

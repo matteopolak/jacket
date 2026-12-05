@@ -8,9 +8,10 @@ SECONDS_TO_FETCH_OGG :: 0.4;
 // Sources: [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:39:54]
 SECONDS_TO_FETCH_ADPCM :: 0.4;
 // Whether Ogg pages are decoded on a worker thread.
-// Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:14:38], [@jblow-stream-2019-09-04-compiler-stuff, 2:00:09], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:54:08]
+// Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:24], [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:14:38], [@jblow-stream-2019-09-04-compiler-stuff, 2:00:09]
 CACHED_OGG_DECODE_THREADED :: true;
 // How many worker threads decode Ogg pages.
+// Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:26:20]
 CACHED_OGG_DECODE_NUM_THREADS :: 1;
 
 // Returns how many decoders have been retired from streams but not yet freed.
@@ -38,7 +39,7 @@ unmark_all_pages :: (using decoder: *Cached_Decoder) {
 //
 // Both are frame indexes; the range is clipped to `0` and the sound's length. A new page is queued for the
 // decode thread when the decoder queues work, and decoded on the spot otherwise.
-// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:03:34]
+// Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:17], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:03:34]
 mark_relevant_pages :: (using decoder: *Cached_Decoder, start: s64, end: s64) {
     push_allocator(context.default_allocator);
     assert(page_size_in_samples > 0 && make_page && recompute_page);
@@ -69,6 +70,7 @@ mark_relevant_pages :: (using decoder: *Cached_Decoder, start: s64, end: s64) {
 }
 
 // Frees every page that is not marked and has no decode work pending, waiting for work in progress on it.
+// Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:17]
 free_unmarked_pages :: (using decoder: *Cached_Decoder) {
     push_allocator(context.default_allocator);
     index: s64;
@@ -110,6 +112,7 @@ find_page_containing_cursor :: (using decoder: *Cached_Decoder, play_cursor: s64
 }
 
 // Frees the decoder, its pages and its codec state. A null decoder is ignored.
+// Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:48:32]
 deinit :: (using decoder: *Cached_Decoder) {
     push_allocator(context.default_allocator);
     if !decoder return;

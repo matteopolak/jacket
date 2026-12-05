@@ -15,7 +15,7 @@ Deep_Copy_Config :: struct {
 
 // Remembers which source pointers were already copied, so shared and cyclic data is copied once.
 // Pass one to several `Deep_Copy` calls to keep that sharing across them.
-// Sources: [@jblow-stream-2020-01-08-programming-compiler-stuff, 1:42:20], [@jblow-2018-05-29-scope-speedup-part-3, 2:24:16]
+// Sources: [@jblow-stream-2020-01-08-programming-compiler-stuff, 1:42:20], [@jblow-stream-2019-09-04-learning-design-patterns-webscale-big-data, 1:01:58], [@jblow-2018-05-29-scope-speedup-part-3, 2:24:16]
 Pointer_Map :: struct {
     table: Table(*void, *void);
 }

@@ -25,7 +25,7 @@ write_string_unsynchronized :: (s: string, to_standard_error := false) #no_conte
 
 // Writes `s` to standard output, or standard error with `to_standard_error`, holding a lock so
 // lines from different threads don't mix. Unbuffered; text a stream won't take is dropped.
-// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:25:11], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:23], [@jblow-stream-2021-03-21-compiler-attacc-bacc-end-2, 0:50:00]
+// Sources: [@jblow-stream-2021-04-16-default-metaparty, 2:45:01], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:25:11], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:23:23]
 write_string :: (s: string, to_standard_error := false) #no_context #compiler {
     acquire_output_lock();
     defer release_output_lock();
@@ -33,7 +33,7 @@ write_string :: (s: string, to_standard_error := false) #no_context #compiler {
 }
 
 // Writes each string as [write_string] does, all under one lock.
-// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:22], [@jblow-stream-2023-09-01-morning-compiler, 1:55:23], [@jblow-2023-05-15-treemap-viewer-part-3, 4:33:36]
+// Sources: [@jblow-stream-2025-03-17-documentholio, 1:36:33], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:22], [@jblow-stream-2023-09-01-morning-compiler, 1:55:23]
 write_strings :: (strings: ..string, to_standard_error := false) #no_context #compiler {
     acquire_output_lock();
     defer release_output_lock();

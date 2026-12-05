@@ -110,6 +110,12 @@ https://github.com/alourencodev/logssaurus
 
 Commit: ad6cb4326848e41ca53bc88b6916f111effd6316
 
+## anna-cherno/raylib-platformer
+
+https://github.com/anna-cherno/raylib-platformer
+
+Commit: 44087509206a725f86d501b4dae1908a6da9bdf2
+
 ## apilatosba/jai_to_spirv_compiler
 
 https://github.com/apilatosba/jai_to_spirv_compiler
@@ -1196,6 +1202,12 @@ https://github.com/jai-toolbox/tbx_foundry
 
 Commit: ad46b9da61d90003e91d681805530bf8430964b8
 
+## jai-toolbox/tbx_light_baker
+
+https://github.com/jai-toolbox/tbx_light_baker
+
+Commit: 221f21c91b53761ae388d6169e5b7ba67c75d10a
+
 ## jai-toolbox/text
 
 https://github.com/jai-toolbox/text
@@ -1261,6 +1273,12 @@ Commit: 10d2ee6f7eccae2175ba25102c52b61499ece5f4
 https://github.com/joaobzrr/jot_core
 
 Commit: c731cdc9afae8babc542050f99cbdb8dfebb288b
+
+## jordandiazdiaz/collision3d_project
+
+https://github.com/jordandiazdiaz/collision3d_project
+
+Commit: 18acd8ba45026e5e75254a51e400dbf5b9082f88
 
 ## judah-caruso/base.jai
 
@@ -2090,6 +2108,12 @@ https://github.com/rluba/jai-csv
 
 Commit: df76cdc354c8c216c866ad52999877011876dad2
 
+## rluba/jai-ctags
+
+https://github.com/rluba/jai-ctags
+
+Commit: ba97e53df74c47ccca14d83211b1dc2dacc57037
+
 ## rluba/jai-date
 
 https://github.com/rluba/jai-date
@@ -2413,6 +2437,12 @@ Commit: dede2c77967739910dbf5b1a920e180ce2cadfd4
 https://github.com/stuart-mouse/lead-sheets
 
 Commit: 71c853348a427334c61e3b4da2d405f643ddb09f
+
+## stvff/manyfold
+
+https://github.com/stvff/manyfold
+
+Commit: 13a555aa6e75953724a6db8fd5a6271351514c93
 
 ## stvff/miv
 

@@ -3,7 +3,7 @@
 // (zero-terminated, reached through relative pointers).
 
 // The version control system the build came from.
-// Sources: [@jblow-stream-2022-07-13-gnarly-hard-compiler-debugging, 0:13:27], [@jblow-stream-2022-07-11-bananas-resurrection, 0:22:07]
+// Sources: [@jblow-stream-2022-07-13-gnarly-hard-compiler-debugging, 0:13:27], [@jblow-stream-2022-07-11-bananas-resurrection, 0:22:07], [@jblow-stream-2022-07-07-bananas-resurrections, 1:30:01]
 Revision_Control_Type :: enum u32 {
     UNKNOWN :: 0;
     NONE :: 1;
@@ -14,6 +14,7 @@ Revision_Control_Type :: enum u32 {
 }
 
 // Start of the file: describes the build and counts the records that follow.
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 1:33:23], [@jblow-stream-2022-07-06-bananas-resurrections, 0:32:20]
 Header_Record :: struct #no_padding {
     magic: u32;
     version: s32;
@@ -39,7 +40,7 @@ Header_Record :: struct #no_padding {
 }
 
 // A module the build imported.
-// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 0:56:14]
+// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 0:56:14], [@jblow-stream-2022-07-07-bananas-resurrections, 1:30:01], [@jblow-stream-2022-07-06-bananas-resurrections, 0:06:50]
 Module_Record :: struct #no_padding {
     module_type: type_of(Message_Import.module_type);
     module_name: Relative_String(s16);
@@ -47,7 +48,7 @@ Module_Record :: struct #no_padding {
 }
 
 // A source file the build loaded, with the index of the module it belongs to.
-// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 0:56:21], [@jblow-stream-2022-07-11-bananas-resurrection, 0:22:07]
+// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 0:56:21], [@jblow-stream-2022-07-11-bananas-resurrection, 0:22:07], [@jblow-stream-2022-07-07-bananas-resurrections, 1:25:17]
 File_Record :: struct #no_padding {
     fully_pathed_filename: Relative_String(s16);
     module_index: s32;
@@ -55,7 +56,7 @@ File_Record :: struct #no_padding {
 }
 
 // A typechecked procedure body: where it is, how large it is and its [Metrics].
-// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 0:56:21], [@jblow-stream-2022-07-11-bananas-resurrection, 0:22:07]
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 2:40:13], [@jblow-2023-05-15-treemap-viewer-part-4, 0:56:21], [@jblow-stream-2022-07-11-bananas-resurrection, 0:22:07]
 Procedure_Record :: struct #no_padding {
     file_index: s32;
     l0: s32;

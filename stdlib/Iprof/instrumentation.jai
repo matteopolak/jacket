@@ -18,7 +18,7 @@ get_plugin :: () -> *Metaprogram_Plugin {
 }
 
 // Reads the plugin options (`-csv`, `-min_size`, `-modules`) and prepares the plugin.
-// Sources: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 1:40:24]
+// Sources: [@jblow-2022-01-18-game-engine-programming-simple-package-format, 3:07:51], [@jblow-stream-2021-03-24-bugsnax, 1:09:20], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 1:40:24]
 init :: (p: *Metaprogram_Plugin, options: [] string) -> bool {
     state := cast(*Profile_Plugin_State) p;
 

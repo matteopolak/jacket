@@ -3,7 +3,7 @@
 // The Linux output's sampling rate, in frames per second.
 #if OS == .LINUX MY_SAMPLING_RATE :: 48000;
 // The output's sampling rate on macOS and Windows, in frames per second.
-// Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 2:25:52]
+// Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:46:21], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 2:25:52]
 #if OS == .MACOS || OS == .WINDOWS OUTPUT_SAMPLING_RATE :: 44100;
 // How many frames each fill of the macOS output buffer holds: half a second.
 #if OS == .MACOS FILL_BUFFER_SIZE_IN_SAMPLES :: OUTPUT_SAMPLING_RATE / 2;
@@ -74,6 +74,7 @@ backend_get_devices :: () -> [] Output_Device {
 // device prefers a channel count other than 2, 6 or 8, or the device cannot be opened. Calling it again
 // while a device is open returns the current properties, with `initted` false if the device was lost.
 // `config.seconds_to_fill_ahead` (seconds) sets the least audio kept queued, in whole frames.
+// Sources: [@jblow-stream-2021-11-24-make-bananas-run-again-sorry-fake, 0:23:54]
 backend_init :: (config: Sound_Player_Config) -> Backend_Properties {
     lock_producer();
     defer finish_backend_call();

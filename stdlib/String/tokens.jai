@@ -15,7 +15,7 @@
 //
 // - delimiters: bytes that end a token. One that starts a token is a token by itself.
 // - spaces: bytes that are skipped in front of a token and that end one. They never appear in a token.
-// Sources: [@churchianity/jaini, module.jai:370], [@0xab3/webrtc-jai, modules/ICE.jai:97], [@cyanmargh/jaigl, load_obj.jai:140]
+// Sources: [@jblow-stream-2022-02-18-i-took-today-off-do-something, 2:06:36], [@churchianity/jaini, module.jai:370], [@0xab3/webrtc-jai, modules/ICE.jai:97]
 parse_token :: (line: *string, delimiters := DEFAULT_DELIMITERS, spaces := DEFAULT_SPACES) -> value: string, success: bool {
     rest := trim_left(line.*, spaces);
     if rest.count == 0 return "", false;

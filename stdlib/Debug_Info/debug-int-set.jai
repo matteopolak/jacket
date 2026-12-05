@@ -14,7 +14,7 @@ cardinality :: (set: Int_Set) -> u64 {
 }
 
 // Returns whether `i` is a member of `set`; a negative or out-of-range `i` gives `false`.
-// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 3:19:12], [@jblow-stream-2020-12-03-programming-compiler-bugs-then-maybe-game, 3:45:04], [@jblow-stream-2020-12-03-programming-compiler-improvementing-also-chai, 3:42:42]
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 3:19:12], [@jblow-stream-rescuing-sidney-coleman-from-purgatory-3, 0:21:50], [@jblow-stream-2020-12-03-programming-compiler-bugs-then-maybe-game, 3:45:04]
 is_set :: (set: Int_Set, i: int) -> bool {
     if i < 0 || i / Int_Set.BPW >= set.words.count return false;
     return (set.words[i / Int_Set.BPW] & ((cast(u32) 1) << (i % Int_Set.BPW))) != 0;

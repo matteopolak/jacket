@@ -99,7 +99,7 @@ random_get_zero_to_one :: (state: *u64) -> float {
 // }
 // assert(random_get_within_range(*state, 5.0, 5.0) == 5);
 // ```
-// Sources: [@murky15/codebase, code/archive/bean_game/main.jai:1023], [@dbechrd/jai-simpler, audio.jai:60]
+// Sources: [@jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math, 2:02:26], [@murky15/codebase, code/archive/bean_game/main.jai:1023], [@dbechrd/jai-simpler, audio.jai:60]
 random_get_within_range :: (state: *u64, min: float, max: float) -> float {
     value := min + (max - min) * random_get_zero_to_one(state);
 
@@ -191,7 +191,7 @@ random_get_zero_to_one :: () -> float {
 // }
 // assert(random_get_within_range(*state, 5.0, 5.0) == 5);
 // ```
-// Sources: [@murky15/codebase, code/archive/bean_game/main.jai:1023], [@dbechrd/jai-simpler, audio.jai:60]
+// Sources: [@jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math, 2:02:26], [@murky15/codebase, code/archive/bean_game/main.jai:1023], [@dbechrd/jai-simpler, audio.jai:60]
 random_get_within_range :: (min: float, max: float) -> float {
     return random_get_within_range(*global_state, min, max);
 }

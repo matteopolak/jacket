@@ -38,7 +38,7 @@ column :: (m: Matrix4, i: int) -> Vector4 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
 multiply :: (m: Matrix4, v: Vector4) -> Vector4 {
     return .{ dot(m.v[0], v), dot(m.v[1], v), dot(m.v[2], v), dot(m.v[3], v) };
 }
@@ -49,7 +49,7 @@ multiply :: (m: Matrix4, v: Vector4) -> Vector4 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
 multiply :: (m: Matrix4x3, v: Vector4) -> Vector3 {
     return .{ dot(m.v[0], v), dot(m.v[1], v), dot(m.v[2], v) };
 }
@@ -60,30 +60,34 @@ multiply :: (m: Matrix4x3, v: Vector4) -> Vector3 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
 multiply :: (m: Matrix2, v: Vector2) -> Vector2 {
     return .{ dot(m.v[0], v), dot(m.v[1], v) };
 }
 
 // Returns whether every element of `a` equals the matching element of `b`.
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:130], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:349], [@beattiecameron/gltf_parser, example.jai:63]
 operator == :: (a: Matrix2, b: Matrix2) -> bool {
     for 0..3 if a.floats[it] != b.floats[it] return false;
     return true;
 }
 
 // Returns whether every element of `a` equals the matching element of `b`.
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:130], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:349], [@beattiecameron/gltf_parser, example.jai:63]
 operator == :: (a: Matrix3, b: Matrix3) -> bool {
     for 0..8 if a.floats[it] != b.floats[it] return false;
     return true;
 }
 
 // Returns whether every element of `a` equals the matching element of `b`.
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:130], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:349], [@beattiecameron/gltf_parser, example.jai:63]
 operator == :: (a: Matrix4, b: Matrix4) -> bool {
     for 0..15 if a.floats[it] != b.floats[it] return false;
     return true;
 }
 
 // The same as [multiply]: applies `a` to the column vector `b`.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (a: Matrix2, b: Vector2) -> Vector2 {
     return multiply(a, b);
 }
@@ -94,7 +98,7 @@ operator * :: (a: Matrix2, b: Vector2) -> Vector2 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
 multiply :: (m: $T/interface AnyMatrix3, v: Vector3) -> Vector3 {
     return .{ m._11 * v.x + m._12 * v.y + m._13 * v.z, m._21 * v.x + m._22 * v.y + m._23 * v.z, m._31 * v.x + m._32 * v.y + m._33 * v.z };
 }
@@ -138,7 +142,7 @@ transform_point :: (m: $T/interface AnyMatrix4x3, v: Vector3) -> Vector3 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
 multiply :: (m: Matrix2, n: Matrix2) -> Matrix2 {
     r: Matrix2;
     for i: 0..1 for j : 0..1 for k : 0..1 r.coef[i][j] += m.coef[i][k] * n.coef[k][j];
@@ -151,7 +155,7 @@ multiply :: (m: Matrix2, n: Matrix2) -> Matrix2 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
 multiply :: (m: Matrix3, n: Matrix3) -> Matrix3 {
     r: Matrix3;
     for i: 0..2 for j : 0..2 for k : 0..2 r.coef[i][j] += m.coef[i][k] * n.coef[k][j];
@@ -164,7 +168,7 @@ multiply :: (m: Matrix3, n: Matrix3) -> Matrix3 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
 multiply :: (m: Matrix4, n: Matrix4) -> Matrix4 #no_alias {
     r: Matrix4;
     for i: 0..3 for j : 0..3 for k : 0..3 r.coef[i][j] += m.coef[i][k] * n.coef[k][j];
@@ -177,7 +181,7 @@ multiply :: (m: Matrix4, n: Matrix4) -> Matrix4 #no_alias {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
 multiply :: (m: Matrix4, n: Matrix3) -> Matrix4 {
     return multiply(m, make_matrix4(n));
 }
@@ -188,7 +192,7 @@ multiply :: (m: Matrix4, n: Matrix3) -> Matrix4 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
 multiply :: (m: Matrix4, n: Matrix4x3) -> Matrix4 {
     r := make_matrix4(n);
     r._14 = n._14;
@@ -204,7 +208,7 @@ multiply :: (m: Matrix4, n: Matrix4x3) -> Matrix4 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
 multiply :: (m: Matrix4x3, n: Matrix4) -> Matrix4 {
     r := make_matrix4(m);
     r._14 = m._14;
@@ -220,7 +224,7 @@ multiply :: (m: Matrix4x3, n: Matrix4) -> Matrix4 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
 multiply :: (m: Matrix4x3, n: Matrix4x3) -> Matrix4x3 {
     r := multiply(m, make_affine4(n));
     return r.mat4x3;
@@ -493,7 +497,7 @@ scale :: (m: *$T/interface AnyMatrix3, v: Vector3) {
 // assert(m._14 == 1 && m._24 == 2 && m._34 == 3);
 // assert(m * xyzw(0, 0, 0, 1) == xyzw(1, 2, 3, 1));
 // ```
-// Sources: [@beattiecameron/gltf_parser, module.jai:1461], [@carterhall/ender, main.jai:244], [@sjbarras/gltf_parser, module.jai:1552]
+// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/textured_animated_quad.jai:33], [@beattiecameron/gltf_parser, module.jai:1461], [@carterhall/ender, main.jai:244]
 make_translation_matrix4 :: (v: Vector3) -> Matrix4 {
     r := Matrix4_Identity;
     r._14 = v.x;
@@ -557,7 +561,7 @@ translate :: (using m: *Matrix4, t: Vector3) {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@carterhall/ender, main.jai:241], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183], [@dgrisham/jai-simp, examples/render_to_texture.jai:183]
+// Sources: [@jblow-stream-2022-08-29-river-diversion-stuff-hope-i-dont, 1:15:04], [@carterhall/ender, main.jai:241], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
 rotate :: (m: Matrix3, q: Quaternion) -> Matrix3 {
     return multiply(m, rotation_matrix(Matrix3, q));
 }
@@ -577,7 +581,7 @@ rotate :: (m: Matrix3, q: Quaternion) -> Matrix3 {
 // w := rotate(xyz(1, 0, 0), q);
 // assert(abs(w.x + 1) < 0.0001 && abs(w.y) < 0.0001);
 // ```
-// Sources: [@carterhall/ender, main.jai:241], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183], [@dgrisham/jai-simp, examples/render_to_texture.jai:183]
+// Sources: [@jblow-stream-2022-08-29-river-diversion-stuff-hope-i-dont, 1:15:04], [@carterhall/ender, main.jai:241], [@ksnnacar/enet-jai, examples/render_to_texture.jai:183]
 rotate :: (m: Matrix4, q: Quaternion) -> Matrix4 {
     return multiply(m, rotation_matrix(Matrix4, q));
 }
@@ -755,7 +759,7 @@ make_frustum_matrix :: (l: float, r: float, b: float, t: float, n: float, f: flo
 // p = m * xyzw(1, 1, -1, 1); // a point at 45 degrees lands at the edge of clip space
 // assert(abs(p.x / p.w - 1) < 0.0001 && abs(p.y / p.w - 1) < 0.0001);
 // ```
-// Sources: [@4iwen/voxerra, engine/renderer/camera.jai:46], [@carterhall/ender, main.jai:261], [@dirthutgames/emberborn-voxel, src/rendering/debug_lines.jai:88]
+// Sources: [@jblow-stream-2025-03-28-late-night-overhead-map-club, 0:04:04], [@4iwen/voxerra, engine/renderer/camera.jai:46], [@carterhall/ender, main.jai:261]
 make_projection_matrix :: (fov_vertical: float, aspect_ratio_horizontal_over_vertical: float, z_near: float, z_far: float, x_offset := 0.0, y_offset := 0.0, depth_range_01 := false) -> Matrix4 {
     t := z_near * tan(fov_vertical / 2);
     r := t * aspect_ratio_horizontal_over_vertical;
@@ -1112,7 +1116,7 @@ reflect_rows :: (M: *Matrix3, u: Vector3) {
 // back := q * s;
 // for 0..8 assert(abs(back.floats[it] - m.floats[it]) < 0.0001);
 // ```
-// Sources: [@jblow-stream-2020-12-03-programming-compiler-improvementing-also-chai, 3:39:08], [@ostef/linalg, matrix.jai:987], [@ostef/gizmo, math.jai:486]
+// Sources: [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:45:50], [@jblow-stream-2020-12-03-programming-compiler-improvementing-also-chai, 3:39:08], [@ostef/linalg, matrix.jai:987]
 polar_decomp :: (M: Matrix3) -> (Q: Matrix3, S: Matrix3, det: float) {
     // Jacobi eigensystem of M^T M: singular values, then an orthogonal completion.
     OFF_DIAGONAL_EPSILON :: 0.00000001;
@@ -1182,56 +1186,67 @@ polar_decomp :: (M: Matrix3) -> (Q: Matrix3, S: Matrix3, det: float) {
 }
 
 // The same as [multiply]: applies `m` to the column vector `v`.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (m: Matrix4, v: Vector4) -> Vector4 {
     return multiply(m, v);
 }
 
 // The same as [multiply]: applies `m` to the column vector `v`.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (m: Matrix4x3, v: Vector4) -> Vector3 {
     return multiply(m, v);
 }
 
 // The same as [multiply]: applies `m` to the column vector `v`.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (m: Matrix3, v: Vector3) -> Vector3 {
     return multiply(m, v);
 }
 
 // The same as [multiply]: the matrix product, where `b` applies first.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (a: Matrix4, b: Matrix4) -> Matrix4 #no_alias {
     return multiply(a, b);
 }
 
 // The same as [multiply]: the matrix product, where `b` applies first.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (a: Matrix4x3, b: Matrix4x3) -> Matrix4x3 {
     return multiply(a, b);
 }
 
 // The same as [multiply]: the matrix product, where `b` applies first.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (a: Matrix4, b: Matrix4x3) -> Matrix4 {
     return multiply(a, b);
 }
 
 // The same as [multiply]: the matrix product, where `b` applies first.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (a: Matrix4x3, b: Matrix4) -> Matrix4 {
     return multiply(a, b);
 }
 
 // The same as [multiply]: the matrix product, where `b` applies first.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (a: Matrix4, b: Matrix3) -> Matrix4 {
     return multiply(a, b);
 }
 
 // The same as [multiply]: the matrix product, where `b` applies first.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (a: Matrix3, b: Matrix3) -> Matrix3 {
     return multiply(a, b);
 }
 
 // The same as [multiply]: the matrix product, where `b` applies first.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (a: Matrix2, b: Matrix2) -> Matrix2 {
     return multiply(a, b);
 }
 
 // Multiplies every element of `a` by `t`. The factor can come first.
+// Sources: [@mimhufford/adventofcode, 2025/08.jai:30], [@4iwen/raytracing, main.jai:78], [@jai-toolbox/math, axis_aligned_bounding_box.jai:103]
 operator * :: (a: $T/interface AnyMatrix, t: float) -> T #symmetric {
     result := a;
     for *value: result.floats value.* *= t;
@@ -1239,6 +1254,7 @@ operator * :: (a: $T/interface AnyMatrix, t: float) -> T #symmetric {
 }
 
 // Adds `a` and `b` element by element.
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:207], [@4iwen/raytracing, main.jai:24], [@jai-toolbox/math, axis_aligned_bounding_box.jai:121]
 operator + :: (a: $T/interface AnyMatrix, b: T) -> T {
     result := a;
     for *value, index: result.floats value.* += b.floats[index];
@@ -1246,6 +1262,7 @@ operator + :: (a: $T/interface AnyMatrix, b: T) -> T {
 }
 
 // Subtracts `b` from `a` element by element.
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:124], [@4iwen/raytracing, main.jai:7], [@jai-toolbox/math, axis_aligned_bounding_box.jai:29]
 operator - :: (a: $T/interface AnyMatrix, b: T) -> T {
     result := a;
     for *value, index: result.floats value.* -= b.floats[index];

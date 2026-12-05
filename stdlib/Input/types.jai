@@ -106,7 +106,7 @@ Window_Resize_Record :: struct {
 }
 
 // A window's new position, from `get_window_moves`.
-// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:30:03], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:13:54]
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:30:03], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:13:54], [@jblow-stream-2022-07-07-bananas-resurrections, 2:17:58]
 Window_Move_Record :: struct {
     window: Window_Type;
     x: s32;

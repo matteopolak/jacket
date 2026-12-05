@@ -19,7 +19,7 @@
 // small, small_ok, _ := string_to_int("300", 10, u8);
 // assert(!small_ok);
 // ```
-// Sources: [@corruptmemory/jai-wayland, src/protocol.jai:244], [@dinkelspiel/lavender, src/compositor/config.jai:213], [@mimhufford/adventofcode, 2015/06.jai:59]
+// Sources: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 1:11:33], [@corruptmemory/jai-wayland, src/protocol.jai:244], [@dinkelspiel/lavender, src/compositor/config.jai:213]
 string_to_int :: (t: string, base := 10, $T := int) -> result: T, success: bool, remainder: string #no_aoc {
     MAX_BASE :: 36;
     info := cast(*Type_Info_Integer) type_info(T);
@@ -117,7 +117,7 @@ string_to_float64 :: (_s: string) -> (result: float64, success: bool, remainder:
 // value, ok, rest := string_to_float("1.25");
 // assert(ok && value == 1.25 && rest.count == 0);
 // ```
-// Sources: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 2:22:48], [@qiekn/jai, file/parse.jai:28], [@jai-toolbox/serialize, string.jai:259]
+// Sources: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 2:22:48], [@jblow-2017-07-27-animation-control-6, 0:24:53], [@qiekn/jai, file/parse.jai:28]
 string_to_float :: (arg: string) -> (result: float, success: bool, remainder: string) {
     return parse_float_number(arg, float32);
 } @UseResult

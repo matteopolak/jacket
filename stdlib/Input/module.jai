@@ -85,7 +85,7 @@ touch_pointers_active := 0;
 // for get_window_resizes() print("% x %\n", it.width, it.height);
 // assert(get_window_resizes().count == 0);
 // ```
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:560], [@irvingwash/pcompa, main.jai:212], [@arjenwitteveen/jai-midi, examples/keys.jai:88]
+// Sources: [@jblow-stream-2021-08-02-harvey-dent-can-we-trust-him, 1:21:36], [@konnortimmons1297/code_searcher, code_search.jai:560], [@irvingwash/pcompa, main.jai:212]
 get_window_resizes :: () -> [] Window_Resize_Record {
     return resize_records;
 }
@@ -95,7 +95,7 @@ get_window_resizes :: () -> [] Window_Resize_Record {
 // ```jai
 // assert(get_window_moves().count == 0);
 // ```
-// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:30:03], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:34:15]
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:30:03], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:34:15], [@jblow-stream-2021-08-04-harvey-dent-can-we-trust-him, 2:09:20]
 get_window_moves :: () -> [] Window_Move_Record {
     return move_records;
 }

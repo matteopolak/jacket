@@ -58,14 +58,14 @@ Iprof_Context :: #import "internal/iprof-context";
 
 // How the module is imported. `METAPROGRAM` makes it a plugin that instruments your code; `CLIENT`
 // pulls the profiling runtime into the program.
-// Sources: [@jblow-stream-2023-10-22-delivering-value-people, 0:24:19]
+// Sources: [@jblow-stream-2025-04-24-late-night-codeimprovementing, 0:00:24], [@jblow-stream-2023-10-22-delivering-value-people, 0:24:19]
 Import_Mode :: enum u8 {
     METAPROGRAM :: 0;
     CLIENT :: 1;
 }
 
 // How many value columns a report row has.
-// Sources: [@jblow-2016-03-04-demo-code-modification, 1:20:18]
+// Sources: [@jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long, 3:07:28], [@jblow-2016-03-04-demo-code-modification, 1:20:18]
 NUM_VALUES :: 4;
 // How many title strings a report has.
 NUM_TITLE :: 2;

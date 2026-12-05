@@ -230,7 +230,7 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
 // defer free(result);
 // assert(result == "1 + 2 = 3");
 // ```
-// Sources: [@jblow-stream-2022-02-24-compilermas, 0:14:31], [@jblow-stream-2019-01-29-compiler-debugging-simplification-programming, 3:54:42], [@jblow-stream-2019-01-29-compiler-demo, 1:05:40]
+// Sources: [@jblow-stream-2025-03-17-documentholio, 0:24:18], [@jblow-stream-2022-02-24-compilermas, 0:14:31], [@jblow-stream-2021-07-21-discussion-about-notes, 1:24:13]
 print_to_builder :: (builder: *String_Builder, format_string: string, args: ..Any) -> bool {
     arg: s64;
     cursor: s64;
@@ -324,7 +324,7 @@ parse_number :: (s: string, cursor: s64) -> (end_cursor: s64, sum: s64) {
 // defer free(s);
 // assert(s == "x is 5");
 // ```
-// Sources: [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 0:30:32], [@dinkelspiel/lavender, src/compositor/config.jai:92], [@gufnz/jaimodules-jai_parser, examples/cache_acceptance.jai:55]
+// Sources: [@jblow-2017-01-31-game-engine-programming-console-commands-cool, 0:30:32], [@jblow-stream-2025-03-19-macrodata-refinement, 0:02:32], [@jblow-stream-2025-03-17-documentholio, 1:24:30]
 sprint :: (format_string: string, args: ..Any) -> string {
     builder: String_Builder;
     defer free_buffers(*builder);
@@ -341,7 +341,7 @@ print :: print_to_builder;
 // assert(tprint("%-%", 1, 2) == "1-2");
 // reset_temporary_storage();
 // ```
-// Sources: [@jblow-stream-2019-01-29-compiler-programming-game-code-cleanup-no, 0:49:55], [@jblow-2018-02-05-super-stream-sunday-launcher-box-2, 2:05:30], [@jblow-2017-06-05-demo-temporary-storage-expandable-context, 0:12:36]
+// Sources: [@jblow-stream-2019-01-29-compiler-programming-game-code-cleanup-no, 0:49:55], [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 2:08:33], [@jblow-2018-02-05-super-stream-sunday-launcher-box-2, 2:05:30]
 tprint :: (format_string: string, args: ..Any) -> string {
     builder: String_Builder;
 

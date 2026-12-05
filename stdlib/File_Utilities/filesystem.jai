@@ -122,7 +122,7 @@ add_modtime_and_size_if_missing :: (info: *File_Visit_Info) -> bool {
 // assert(count.files == 1);
 // assert(!visit_files(tprint("%/missing", root), false, *count, tally));
 // ```
-// Sources: [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:59:46], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:17], [@jblow-stream-2020-12-04-programming-getting-compiler-ready-next, 1:03:35]
+// Sources: [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:17:57], [@jblow-stream-2025-04-06-delivering-value-playtesters, 0:12:34], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 2:59:46]
 visit_files :: (dir_name: string, recursive: bool, user_data: $T, proc: (info: *File_Visit_Info, user_data: T), visit_files := true, visit_directories := false, visit_symlinks := true, follow_directory_symlinks := true) -> bool {
     ancestors: [..] Directory_Identity;
     defer array_free(ancestors);
@@ -181,7 +181,7 @@ file_exists :: (path: string) -> bool {
 // _, _, found = file_modtime_and_size(tprint("%-missing", path));
 // assert(!found);
 // ```
-// Sources: [@jblow-stream-2025-04-06-delivering-value-playtesters, 0:15:36], [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11], [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 1:24:44]
+// Sources: [@jblow-stream-2025-04-06-delivering-value-playtesters, 0:15:36], [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11], [@jblow-stream-2022-03-18-undo-situation, 2:27:12]
 file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64, file_exists: bool) {
     if !Native_Path.is_valid(file_path) return APOLLO_TIME_INVALID, 0, false;
 
@@ -208,7 +208,7 @@ file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64
 // time, found := file_modtime(path);
 // assert(found && compare_apollo_times(time, APOLLO_TIME_INVALID) != 0);
 // ```
-// Sources: [@jblow-stream-2021-03-21-programming-smaller-compiler-fixes-just-hanging, 1:14:36], [@jblow-stream-2020-06-22-programming-compiler-stuff, 2:43:00], [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 1:24:31]
+// Sources: [@jblow-stream-2021-03-24-winning-weissman-trophy, 0:36:00], [@jblow-stream-2021-03-21-programming-smaller-compiler-fixes-just-hanging, 1:14:36], [@jblow-stream-2020-06-22-programming-compiler-stuff, 2:43:00]
 file_modtime :: (file_path: string) -> (modtime: Apollo_Time, file_exists: bool) {
     time, _, ok := file_modtime_and_size(file_path);
     return time, ok;
@@ -244,7 +244,7 @@ file_modtime :: (file_path: string) -> (modtime: Apollo_Time, file_exists: bool)
 // assert(!copy_file(source, source, silent = true)); // onto itself
 // assert(!copy_file(tprint("%-missing", source), dest, silent = true));
 // ```
-// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:36:09], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:13:52], [@rubenbala/uppies, build.jai:409]
+// Sources: [@jblow-stream-2025-04-24-late-night-codeimprovementing, 0:00:00], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:36:09], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:13:52]
 copy_file :: (source: string, dest: string, silent := true) -> bool {
     if !Native_Path.is_valid(source) || !Native_Path.is_valid(dest) return false;
 
@@ -308,7 +308,7 @@ copy_file :: (source: string, dest: string, silent := true) -> bool {
 // assert(ok && text == "new");
 // free(text);
 // ```
-// Sources: [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11], [@creikey/fastcord, src/discord/cookies.jai:243], [@maojiaxing/juice, src/resolution_state.jai:316]
+// Sources: [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:00:11], [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:20:21], [@creikey/fastcord, src/discord/cookies.jai:243]
 atomic_file_replace_or_just_rename_if_destination_file_does_not_exist :: (old_filename: string, new_filename: string) -> bool {
     if !Native_Path.is_valid(old_filename) || !Native_Path.is_valid(new_filename) return false;
     return F.file_move(old_filename, new_filename);

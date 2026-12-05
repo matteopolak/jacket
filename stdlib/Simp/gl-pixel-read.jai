@@ -105,7 +105,7 @@ pixel_read_begin :: (source: *Texture, dest_format: Texture_Format, width: s32 =
 }
 
 // Whether the pixels `pixel_read_begin` asked for have arrived.
-// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:27]
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:27], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:18:11]
 pixel_read_is_done :: (reader: *Pixel_Read) -> bool {
     storage := find_pixel_reader(reader);
 

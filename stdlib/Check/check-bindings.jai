@@ -63,7 +63,7 @@ print_binding_check_memory_stats :: () {
 
 // Prints the statistics of [print_binding_check_memory_stats] when the module is built with
 // [DEBUG_BINDINGS]; otherwise does nothing.
-// Sources: [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:39:56], [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 3:49:21], [@jblow-stream-delivering-value-people, 1:27:33]
+// Sources: [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:39:56], [@jblow-stream-2021-09-16-value, 0:31:38], [@jblow-stream-delivering-value-people, 1:27:33]
 finish_error_checking :: () {
     #if DEBUG_BINDINGS print_binding_check_memory_stats();
 }

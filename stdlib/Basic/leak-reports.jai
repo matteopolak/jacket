@@ -13,7 +13,7 @@
 //     assert(report.sorted_summaries.count == 0);
 // }
 // ```
-// Sources: [@dstasio/vulkan_sandbox, source/main.jai:196]
+// Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 2:50:34], [@dstasio/vulkan_sandbox, source/main.jai:196]
 allocations_before_this_call_will_not_be_considered_leaks :: () {
     #if MEMORY_DEBUGGER {
         debug_acquire();
@@ -72,7 +72,7 @@ allocations_before_this_call_will_not_be_considered_leaks :: () {
 
 // Records a new allocation with the memory debugger. Allocators that bypass `allocator_call` use
 // it; most code never calls it.
-// Sources: [@jblow-stream-2023-09-01-morning-compiler, 0:59:15], [@jblow-stream-2022-01-01-making-value-people, 0:22:18]
+// Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 0:04:18], [@jblow-stream-2023-09-01-morning-compiler, 0:59:15], [@jblow-stream-2022-01-01-making-value-people, 0:22:18]
 add_allocation_to_table :: (memory: *void, size: s64, allocator: Allocator, trace: *Stack_Trace_Node) {
     assert(memory != null && size >= 0);
     debug_record(allocator, memory, size, false, trace);
@@ -102,7 +102,7 @@ add_allocation_to_table :: (memory: *void, size: s64, allocator: Allocator, trac
 //     D.free(lost);
 // }
 // ```
-// Sources: [@aceinetx/jaixpr, main.jai:181], [@ivo-balbaert/the_way_to_jai, examples/21/21.2_leak_detect.jai:8], [@superjustin5000/tools_jai, asset_file.jai:823]
+// Sources: [@jblow-stream-2022-01-01-making-value-people, 2:08:26], [@aceinetx/jaixpr, main.jai:181], [@ivo-balbaert/the_way_to_jai, examples/21/21.2_leak_detect.jai:8]
 make_leak_report :: (options: Leak_Report_Options = .{}, for_visualizer := false) -> Leak_Report {
     #if MEMORY_DEBUGGER {
         debug_acquire();
@@ -120,7 +120,7 @@ RT :: #import "Hash_Table";
 
 #scope_export
 // Frees what [make_leak_report] allocated for `report` and clears it.
-// Sources: [@tsoding/markut, jai/modules/jaison/generic.jai:49], [@konnortimmons1297/code_searcher, code_search.jai:512], [@gorevojd/my-jai-name, module.jai:189]
+// Sources: [@anna-cherno/raylib-platformer, tests/memory.jai:82], [@jai-toolbox/tbx_light_baker, src/main.jai:102], [@jordandiazdiaz/collision3d_project, src/broadphase/collision_3d_broadphase.jai:345]
 deinit :: (report: *Leak_Report) {
     table_pool := ifx report.leak_combiner_table.allocator.proc == RP.pool_allocator_proc then cast(*RP.Pool) report.leak_combiner_table.allocator.data else null;
 
@@ -133,7 +133,7 @@ deinit :: (report: *Leak_Report) {
 
 // Logs each summary of `report` with its trace, then the totals, through `context.logger`. Pass the
 // `options` the report was made with so traces are trimmed the same way.
-// Sources: [@aceinetx/jaixpr, main.jai:182], [@ivo-balbaert/the_way_to_jai, examples/21/21.2_leak_detect.jai:11], [@superjustin5000/tools_jai, asset_file.jai:825]
+// Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 2:50:34], [@aceinetx/jaixpr, main.jai:182], [@ivo-balbaert/the_way_to_jai, examples/21/21.2_leak_detect.jai:11]
 log_leak_report :: (report: Leak_Report, options: Leak_Report_Options = .{}) {
     count: s64;
     bytes: s64;
@@ -182,7 +182,7 @@ log_leak_report :: (report: Leak_Report, options: Leak_Report_Options = .{}) {
 //     D.report_memory_leaks(); // "Memory leaks: 0 allocations / 0 bytes"
 // }
 // ```
-// Sources: [@tsoding/markut, jai/modules/jaison/tests.jai:141], [@arnaudvalensi/squirrel-whisperer, src/tests.jai:27], [@rluba/jaison, tests.jai:141]
+// Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 0:22:06], [@jblow-stream-2022-01-01-making-value-people, 0:30:38], [@tsoding/markut, jai/modules/jaison/tests.jai:141]
 report_memory_leaks :: (options: Leak_Report_Options = .{}) {
     report := make_leak_report(options);
     defer deinit(*report);

@@ -41,7 +41,7 @@ Shader_Platform :: struct {
 }
 
 // One corner of a queued triangle.
-// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:35:39], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:10:11]
+// Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:35:39], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:10:11], [@jblow-stream-2022-01-12-dangerous-nights-crew, 2:33:09]
 Immediate_Vertex :: struct {
     position: Vector3;
     color_scale: Vector4;
@@ -52,7 +52,7 @@ Immediate_Vertex :: struct {
 }
 
 // The triangles queued by the `immediate_` procedures and the drawing target they go to.
-// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:10:11]
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:10:11], [@jblow-stream-2022-01-12-dangerous-nights-crew, 2:33:09], [@jblow-stream-2021-11-24-make-bananas-run-again-sorry-fake, 0:28:05]
 Immediate_State :: struct {
     MAX_VERTICES :: 2400;
 
@@ -85,7 +85,7 @@ Glyph_Data :: struct {
 }
 
 // A row of a [Font_Page] that glyphs of similar height are packed into.
-// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:38:16], [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2, 1:47:01], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:20:21]
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:38:16], [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 3:44:37], [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2, 1:47:01]
 Font_Line :: struct {
     page: *Font_Page;
     // Where the next glyph goes in this row.
@@ -95,7 +95,7 @@ Font_Line :: struct {
 }
 
 // A bitmap that glyphs are drawn into, and its copy on the graphics card.
-// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:38:16], [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2, 1:47:01], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:20:21]
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:38:16], [@jblow-stream-2022-01-12-dangerous-nights-crew, 3:01:07], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-ezgdjvmyeh0, 0:27:44]
 Font_Page :: struct {
     bitmap_data: *Bitmap;
     texture: Texture;
@@ -126,6 +126,7 @@ Font_Quad :: struct {
 }
 
 // Which glyph ids a lookup applies to: a list (format 1) or ranges of ids (format 2).
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 0:48:58], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:47:22], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-ezgdjvmyeh0, 0:27:49]
 Font_Coverage_Table :: struct {
     format: u16;
     glyphs: [] u16;
@@ -133,7 +134,7 @@ Font_Coverage_Table :: struct {
 }
 
 // A range of glyph ids covered by a lookup, and the coverage index of its first id.
-// Sources: [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 1:44:01]
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 0:48:58], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:47:22], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-ezgdjvmyeh0, 0:27:44]
 Font_Range_Record :: struct {
     start: u16;
     end: u16;
@@ -141,11 +142,13 @@ Font_Range_Record :: struct {
 }
 
 // The glyphs one input glyph can be replaced by.
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 0:48:58], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:47:22], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-ezgdjvmyeh0, 0:27:49]
 Font_Sequence_Table_Entry :: struct {
     glyphs: [] u16;
 }
 
 // One substitution subtable: a constant `delta_glyph_id`, a list of `glyphs`, or a `sequence_table`, by `format`.
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 0:48:58], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:47:22], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-ezgdjvmyeh0, 0:27:49]
 Font_Lookup_Subtable :: struct {
     format: u16;
     coverage_table: *Font_Coverage_Table;
@@ -155,6 +158,7 @@ Font_Lookup_Subtable :: struct {
 }
 
 // A set of substitution subtables.
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 0:48:58], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-ezgdjvmyeh0, 0:27:49]
 Font_Lookup_Table :: struct {
     lookup_type: s32;
     lookup_flags: u16;
@@ -163,7 +167,7 @@ Font_Lookup_Table :: struct {
 
 // An OpenType substitution feature: `lookup_lists` are indices read straight from the font; `lookup_tables`
 // are filled in the first time the feature is used (`expanded`).
-// Sources: [@jblow-stream-2020-07-23-compiler-pro-gramming-various-operator-stuff, 2:32:32], [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2, 1:48:27], [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 1:45:21]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-ezgdjvmyeh0, 0:27:49], [@jblow-stream-2020-07-23-compiler-pro-gramming-various-operator-stuff, 2:32:32], [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2, 1:48:27]
 Font_Feature :: struct {
     feature_tag: u32;
     // The feature's bytes inside the font's retained table.
@@ -174,7 +178,7 @@ Font_Feature :: struct {
 }
 
 // A font at one size: its metrics, its glyphs and the run of text last prepared with it. Make one with `load_font`.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:23], [@irvingwash/pcompa, main.jai:26], [@qiekn/enigmash, src/core/fonts.jai:1]
+// Sources: [@jblow-stream-2019-01-29-programming-slideshow-software-from-scratch, 1:14:18], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 1:15:49], [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him, 2:05:25]
 Dynamic_Font :: struct {
     name: string;
     // The FreeType face, shared by every size of the same file.

@@ -1524,7 +1524,7 @@ Author: Jonathan_Blow
 
 ## x-2026-12-04-2128815100828217607
 
-valigo post on code scopes and macros
+valigo post on the new Jai beta (code scopes and macros)
 
 https://x.com/valigo/status/2128815100828217607
 

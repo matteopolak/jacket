@@ -34,7 +34,7 @@ Overflow_Page :: struct {
 
 // The byte freed temporary storage is filled with by [set_temporary_storage_mark] when Basic's
 // `TEMP_ALLOCATOR_OVERWRITE_MEMORY` parameter is on, so a stale pointer reads garbage.
-// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:31:26], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:47:15]
+// Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:31:26], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:47:15], [@jblow-stream-2023-09-12-super-morning-o-bros, 0:04:48]
 SET_STORAGE_MARK_STAMP :: 0xda;
 // The byte [reset_temporary_storage] fills the first page with when `TEMP_ALLOCATOR_OVERWRITE_MEMORY` is on.
 RESET_STORAGE_STAMP :: 0xdb;
@@ -50,10 +50,10 @@ FREE_PAGE_STAMP :: 0xdc;
 // assert(text == "1, 2");
 // reset_temporary_storage();
 // ```
-// Sources: [@nwcpp-northwest-c-2024-10-22-productive-programming-jai-programming-language, 0:43:07], [@dinkelspiel/lavender, src/common/ini.jai:6], [@mimhufford/adventofcode, 2015/04.jai:14]
+// Sources: [@jblow-stream-2022-07-11-bananas-resurrection, 0:51:35], [@nwcpp-northwest-c-2024-10-22-productive-programming-jai-programming-language, 0:43:07], [@dinkelspiel/lavender, src/common/ini.jai:6]
 temp :: Allocator.{ temporary_allocator_proc, null };
 // Another name for [temp].
-// Sources: [@jblow-stream-2020-12-04-fix-game-improve-compiler-libraries, 1:41:54], [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 3:13:31], [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 0:29:48]
+// Sources: [@jblow-stream-2022-01-28-getrect, 0:49:37], [@jblow-stream-2020-12-04-fix-game-improve-compiler-libraries, 1:41:54], [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 3:13:31]
 temporary_allocator :: temp;
 
 // Allocates `size` bytes in temporary storage. They are not cleared, must not be freed, and last until the temporary
@@ -70,7 +70,7 @@ talloc :: inline (size: s64) -> *void {
 }
 
 // Another name for [talloc].
-// Sources: [@gufnz/jaimodules-jai_parser, examples/differential_runner.jai:1139], [@apilatosba/vulkan_jai, vulkan.jai:3166], [@apilatosba/nvidia_sadeg, modules/VulkanJai.jai:2403]
+// Sources: [@jblow-stream-2021-05-04-editing-text-files-3, 2:01:14], [@gufnz/jaimodules-jai_parser, examples/differential_runner.jai:1139], [@apilatosba/vulkan_jai, vulkan.jai:3166]
 temporary_alloc :: inline (size: s64) -> *void {
     return talloc(size);
 }
@@ -99,7 +99,7 @@ talloc_string :: (count: int) -> string {
 // assert(copy == "scratch");
 // reset_temporary_storage();
 // ```
-// Sources: [@jai-toolbox/text, module.jai:37], [@arjenwitteveen/jai-midi, platforms/linux.jai:469], [@jai-toolbox/assets, module.jai:93]
+// Sources: [@jblow-stream-2022-02-18-i-took-today-off-do-something, 1:15:38], [@jai-toolbox/text, module.jai:37], [@arjenwitteveen/jai-midi, platforms/linux.jai:469]
 copy_temporary_string :: inline (s: string) -> string {
     result := talloc_string(s.count);
     memcpy(result.data, s.data, s.count);
@@ -134,7 +134,7 @@ temp_c_string :: (s: string) -> *u8 {
 // assert(bytes != null);
 // reset_temporary_storage();
 // ```
-// Sources: [@gmoshkin/dotfiles, jai/stuff.jai:218], [@chowdhury-dsp/wdf_compiler, compiler/modules/scratch.jai:52], [@sjorsdonkers/toml-jai, src/deserialize.jai:275]
+// Sources: [@jblow-stream-2022-07-11-bananas-resurrection, 0:51:35], [@gmoshkin/dotfiles, jai/stuff.jai:218], [@chowdhury-dsp/wdf_compiler, compiler/modules/scratch.jai:52]
 temporary_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .CAPS {
         if old_memory {
@@ -316,7 +316,7 @@ auto_release_temp :: (loc := #caller_location) #expand {
 // Frees everything in the temporary storage `_ts`: its overflow pages are released and its first
 // page is empty again. A null `_ts` does nothing. [reset_temporary_storage] with no argument does
 // this to `context.temporary_storage`.
-// Sources: [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 2:54:16], [@jblow-2017-06-05-demo-temporary-storage-expandable-context, 0:04:53], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:01:37]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-zv5ws7uzja, 5:11:37], [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 2:54:16], [@jblow-2017-06-05-demo-temporary-storage-expandable-context, 0:04:53]
 reset_temporary_storage :: (_ts: *Temporary_Storage) {
     if !_ts return;
 
@@ -344,7 +344,7 @@ reset_temporary_storage :: (_ts: *Temporary_Storage) {
 // assert(a == "one" && b == "two");
 // reset_temporary_storage();
 // ```
-// Sources: [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 2:54:16], [@jblow-2017-06-05-demo-temporary-storage-expandable-context, 0:04:53], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 3:01:37]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him-zv5ws7uzja, 5:11:37], [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 2:54:16], [@jblow-2017-06-05-demo-temporary-storage-expandable-context, 0:04:53]
 reset_temporary_storage :: () {
     reset_temporary_storage(context.temporary_storage);
 } @ResetsTemporaryStorage

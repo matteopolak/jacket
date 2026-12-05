@@ -15,10 +15,11 @@ TH :: #import "Text_File_Handler";
 U :: #import "Unicode";
 
 // Called when a bound key is pressed.
-// Sources: [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:31:47]
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:14:44], [@jblow-stream-2022-03-18-undo-situation, 3:32:10], [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:31:47]
 Key_Press_Proc :: #type ();
 
 // Called with `true` when a bound key goes down and `false` when it is released.
+// Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:14:44], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:50:02]
 Key_Hold_Proc :: #type (down: bool);
 
 // Why [add_mapping] refused a binding.
@@ -29,7 +30,7 @@ Add_Mapping_Error_Type :: enum {
 }
 
 // One key with its modifiers, bound either to a registered procedure or to a command string.
-// Sources: [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:31:37]
+// Sources: [@jblow-stream-2022-03-18-undo-situation, 3:24:58], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:27:12], [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:31:37]
 Single_Key_Mapping :: struct {
     utf32: u32;
     modifier_flags: Event.Modifier_Flags;
@@ -43,7 +44,7 @@ Single_Key_Mapping :: struct {
 }
 
 // A list of bindings and the procedures they can call.
-// Sources: [@dbechrd/jai-simpler, input.jai:15]
+// Sources: [@jblow-stream-2022-03-18-undo-situation, 3:20:10], [@dbechrd/jai-simpler, input.jai:15]
 Keymap :: struct {
     // A registered procedure: `press_proc` runs on press, `toggle_proc` on press and release.
     Proc_Info :: struct {

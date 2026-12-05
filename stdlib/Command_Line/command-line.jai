@@ -48,7 +48,7 @@ Is_Set :: struct(T: Type) {
 // - flags: see `Argument_Flags`.
 // - help_triggers: the option names that ask for help.
 // - args: the arguments to read, without the program name. The program's own command line when not given.
-// Sources: [@jblow-stream-2020-01-07-metaprogramming-stuff-2, 1:17:51], [@nulldonut/mewip, main.jai:42], [@notstrahinja/file_hasher, main.jai:79]
+// Sources: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 0:53:38], [@jblow-stream-2020-01-07-metaprogramming-stuff-2, 1:17:51], [@nulldonut/mewip, main.jai:42]
 parse_arguments :: ($T: Type, flags := Default_Argument_Flags, help_triggers: [] string = .["help", "HELP", "?"], args: [] string = .{ count = -1 }) -> (success: bool, result: T, is_set: Is_Set(T), free_arguments: [..] string) {
     info := cast(*Type_Info_Struct) type_info(T);
 

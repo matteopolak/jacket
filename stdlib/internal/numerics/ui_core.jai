@@ -1,5 +1,5 @@
 // The theme the widgets use when none is given.
-// Sources: [@mohankumargupta/shortcuts, drawing.jai:43]
+// Sources: [@jblow-stream-2022-03-14-ui-situation, 2:11:28], [@mohankumargupta/shortcuts, drawing.jai:43]
 default_overall_theme: Overall_Theme;
 // The procedures the widgets draw with.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:753]
@@ -7,19 +7,22 @@ draw_procs: Draw_Procs;
 // The widget that is being drawn as an occluder.
 occluder_being_drawn: *Active_Widget;
 // The areas that hide widgets in the frame being built.
+// Sources: [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:00:57], [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:00:57], [@jblow-stream-2022-01-28-getrect, 1:27:12]
 occlusions_current_frame: [..] Occlusion_Record;
 // The areas that hide widgets in the next frame.
+// Sources: [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:00:57], [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:00:57], [@jblow-stream-2022-01-28-getrect, 1:27:06]
 occlusions_next_frame: [..] Occlusion_Record;
 // The state of the widgets that persist between frames, by widget ID.
+// Sources: [@jblow-stream-2023-01-31-double-tap-ez-clap, 2:41:17], [@jblow-stream-2023-01-31-double-tap-ez-clap, 2:41:17], [@jblow-stream-2022-01-28-getrect, 1:00:53]
 state_table: Table(u64, *Active_Widget);
 
 #if OS == .WINDOWS {
     // The mouse cursors of the Windows build, by cursor kind.
-    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:53:07], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:51:04]
+    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:53:07], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:51:04], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:39:43]
     pointers: [NUM_POINTERS] Windows.HCURSOR;
 } else {
     // The mouse cursors of the macOS build, by cursor kind.
-    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:53:07], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:51:04]
+    // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:53:07], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:51:04], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:39:43]
     pointers: [NUM_POINTERS] *NSCursor;
 }
 
@@ -50,7 +53,7 @@ set_global_frame_thickness_in_pixels :: (value: float) {
 
 // Sets the divider thickness, in pixels, used by [slidable_region] themes whose divider thickness type is
 // `.ABSOLUTE_FROM_GLOBAL`.
-// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 2:55:14], [@jblow-2023-05-15-treemap-viewer-part-4, 2:55:14]
+// Sources: [@jblow-2023-05-15-treemap-viewer-part-4, 2:55:14], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:39:33], [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 1:18:56]
 set_global_divider_thickness_in_pixels :: (value: float) {
     divider_pixels = value;
 }
@@ -59,7 +62,7 @@ set_global_divider_thickness_in_pixels :: (value: float) {
 // initial position type is `.ABSOLUTE_FROM_GLOBAL`.
 //
 // Only read when the region's state is first created.
-// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:53:42], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:53:42]
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:53:42], [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:03:19], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:39:33]
 set_global_initial_divider_position_in_pixels :: (value: float) {
     divider_initial_pixels = value;
 }
@@ -126,7 +129,7 @@ windows_per_frame_update :: () {
 // the y axis flipped unless built with `LEFT_HANDED`; without that callback the mouse is treated as invalid
 // and widgets see no hover. Returns `background_occluded`, which is true when the mouse is over a widget that
 // blocks input (see [occluder_start]), and `is_active`, which is true while any widget is active.
-// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:52:13], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:53:11], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:53:11]
+// Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:52:13], [@jblow-stream-2024-10-05-vrholio, 1:23:36], [@jblow-stream-2023-01-31-double-tap-ez-clap, 2:40:06]
 switch_window :: (window: Window_Type, _render_target_width: s32, _render_target_height: s32) -> (background_occluded: bool, is_active: bool) {
     current_window = window;
     render_width = _render_target_width;
@@ -150,7 +153,7 @@ switch_window :: (window: Window_Type, _render_target_width: s32, _render_target
 // `_current_time` (in seconds; never negative), clears the tooltip and the click-consumed flag, and drops
 // widgets that were not called during the previous frame, running their deactivate callbacks. To draw into
 // more than one window in a frame, call [switch_window] for each additional window.
-// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 0:40:49], [@konnortimmons1297/code_searcher, code_search.jai:589], [@arjenwitteveen/jai-midi, examples/keys.jai:143]
+// Sources: [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 0:40:49], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:26:34], [@konnortimmons1297/code_searcher, code_search.jai:589]
 ui_per_frame_update :: (window: Window_Type, _render_target_width: s32, _render_target_height: s32, _current_time: float64) -> (background_occluded: bool, is_active: bool) {
     frame_number += 1;
     dt = cast(float) max(_current_time - current_time, 0.0);
@@ -174,7 +177,7 @@ ui_per_frame_update :: (window: Window_Type, _render_target_width: s32, _render_
 // - widget_if_querying_outside_of_render_time: the widget asking, so that its own occluder does not hide it.
 //   Pass null while drawing; the widget being drawn is used.
 // - ignore: [Status_Flags_Ignore] bits to skip the scissor check or the left click.
-// Sources: [@valignatev/hitboxer, ui.jai:422], [@segcore/jai-protobuf, tools/protobuf-explorer.jai:315], [@bit69tream/nbtex, gui.jai:535]
+// Sources: [@jblow-stream-2021-07-30-harvey-dent-can-we-trust-him-envti7swcmu, 0:26:08], [@valignatev/hitboxer, ui.jai:422], [@segcore/jai-protobuf, tools/protobuf-explorer.jai:315]
 get_status_flags :: (r: Rect, widget_if_querying_outside_of_render_time: *Active_Widget = null, ignore := Status_Flags_Ignore.NOTHING) -> Status_Flags {
     result: Status_Flags;
     if !mouse_valid || !is_inside(mouse_position.x, mouse_position.y, r) return result;
@@ -203,7 +206,7 @@ has_focus :: (rect: Rect) -> bool {
 // Call it for every input event. Events for a window other than the current one are ignored. Records key and
 // mouse button transitions and wheel notches, treats touches as the left mouse button at the touch position,
 // and forwards the event to the active widgets of that window.
-// Sources: [@konnortimmons1297/code_searcher, code_search.jai:584], [@arjenwitteveen/jai-midi, examples/keys.jai:99], [@qiekn/enigmash, src/main.jai:130]
+// Sources: [@jblow-stream-2022-03-13-ui-situation, 0:25:46], [@konnortimmons1297/code_searcher, code_search.jai:584], [@arjenwitteveen/jai-midi, examples/keys.jai:99]
 getrect_handle_event :: (event: Event) {
     if event.window != current_window return;
 
@@ -326,6 +329,7 @@ is_grabbing :: () -> bool {
 //
 // Occluders are therefore one frame late: a widget is hidden by what was drawn over it in the previous frame.
 // Called by [ui_per_frame_update].
+// Sources: [@jblow-stream-2023-01-31-double-tap-ez-clap, 2:40:06], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:41:40], [@jblow-stream-2022-02-12-getrect, 1:26:50]
 occlusion_per_frame_update :: () {
     swap(*occlusions_current_frame, *occlusions_next_frame);
     occlusions_next_frame.count = 0;
@@ -335,6 +339,7 @@ occlusion_per_frame_update :: () {
 // Sets the current window for occlusion testing.
 //
 // Called by [switch_window].
+// Sources: [@jblow-stream-2023-01-31-double-tap-ez-clap, 2:50:34], [@jblow-stream-2023-01-31-double-tap-ez-clap, 2:50:34]
 occlusion_per_window_update :: (window: Window_Type) {
     current_window = window;
 }
@@ -440,13 +445,13 @@ find_or_create_state :: ($T: Type, hash: u64, start_using := true) -> (*T, creat
 //
 // The text and data are kept until the next [ui_per_frame_update] and read back with [get_active_tooltip].
 // `text` is not copied, so it must outlive the frame.
-// Sources: [@segcore/jai-protobuf, tools/protobuf-explorer.jai:314]
+// Sources: [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 3:21:54], [@segcore/jai-protobuf, tools/protobuf-explorer.jai:314]
 tooltip :: (text := "", pointer_data: *void = null, int_data := 0) {
     active_tooltip = .{ text, pointer_data, int_data };
 }
 
 // Returns the tooltip set by [tooltip] this frame, or an empty one if none was set.
-// Sources: [@segcore/jai-protobuf, tools/protobuf-explorer.jai:243]
+// Sources: [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 3:21:54], [@segcore/jai-protobuf, tools/protobuf-explorer.jai:243]
 get_active_tooltip :: () -> Tooltip {
     return active_tooltip;
 }
@@ -456,7 +461,7 @@ get_active_tooltip :: () -> Tooltip {
 // Uses the `set_pointer_image` callback in `draw_procs` when there is one; otherwise sets the platform's
 // native cursor, creating the native cursors on first use. If the native cursor can't be created or set, prints
 // the reason to standard error and traps.
-// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:41:01], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:41:01], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:51:09]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:41:01], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:51:09], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:24:36]
 getrect_set_pointer_image :: (image: Pointer_Image, widget: *Active_Widget) {
     if draw_procs.set_pointer_image != null {
         draw_procs.set_pointer_image(image, widget);
@@ -476,7 +481,7 @@ getrect_set_pointer_image :: (image: Pointer_Image, widget: *Active_Widget) {
 //
 // Called automatically on first use. If the cursors can't be created, prints the reason to standard error and
 // traps.
-// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:41:01], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:41:01], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:51:04]
+// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 0:41:01], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 2:51:04], [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:24:36]
 init_pointers :: () {
     if native_pointers_initialized {
         Native_Cursors.destroy(native_pointer_ownership);

@@ -17,7 +17,7 @@ c_style_strlen :: (str: *u8) -> s64 #no_context {
 
 // Returns a string viewing the zero-terminated bytes at `c_string`, without copying. Null gives an
 // empty string.
-// Sources: [@ahmedqarmout2/raylib-jai, src/lib_builder.jai:279], [@c4llv07e/jai_projects, sdl3.jai:355]
+// Sources: [@corruptmemory/jai-wayland, first.jai:146], [@demonkingswarn/dix, module.jai:145], [@rluba/jai-postgres, module.jai:199]
 to_string :: (c_string: *u8) -> string #no_context {
     return .{ c_style_strlen(c_string), c_string };
 }

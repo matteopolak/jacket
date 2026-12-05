@@ -34,7 +34,7 @@ get_plugin :: () -> *Metaprogram_Plugin {
 
 #if OS == .WINDOWS {
     // Set to print debugging information while checking.
-    // Sources: [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 2:37:25], [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:39:56]
+    // Sources: [@jblow-stream-2026-02-07-slow-day-lets-get-it-done, 1:19:22], [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 2:37:25], [@jblow-stream-2022-07-18-line-must-be-drawn-here, 0:39:56]
     DEBUG_BINDINGS :: false;
 
     #load "porting-check.jai";

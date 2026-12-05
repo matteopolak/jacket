@@ -30,7 +30,7 @@ Stack_Trace_Procedure_Info :: struct {
 
 // One call on the stack, newest first: `context.stack_trace` is the innermost call and `next` is
 // its caller. Null in builds without stack traces.
-// Sources: [@jblow-stream-2020-06-22-programming-discussion-making-programming, 3:18:26], [@rluba/stubborn, module.jai:34], [@ivo-balbaert/the_way_to_jai, examples/25/25.2_stack_trace.jai:3]
+// Sources: [@jblow-stream-2020-06-22-game-programming-animation-related-stuff-7, 0:28:17], [@jblow-stream-2020-06-22-programming-discussion-making-programming, 3:18:26], [@rluba/stubborn, module.jai:34]
 Stack_Trace_Node :: struct {
     next: *Stack_Trace_Node;
     info: *Stack_Trace_Procedure_Info;
@@ -70,7 +70,7 @@ Log_Section :: struct {
 }
 
 // What a [Logger] gets with each message.
-// Sources: [@nulldonut/mewip, main.jai:12], [@rluba/stubborn, module.jai:47], [@segcore/jai-protobuf, generator.jai:218]
+// Sources: [@jblow-stream-2022-01-23-chadly-sector, 2:30:13], [@nulldonut/mewip, main.jai:12], [@rluba/stubborn, module.jai:47]
 Log_Info :: struct {
     source_identifier: u64; // `context.log_source_identifier` when the message was logged.
     location: Source_Code_Location; // Where `log` was called.

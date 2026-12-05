@@ -1,7 +1,7 @@
 #if REPLACEMENT_INTERFACE == Own_Debugger_Interface {
     // The hooks the allocation calls go through when Basic's `MEMORY_DEBUGGER` parameter is on: Basic's
     // own, or the `REPLACEMENT_INTERFACE` passed to Basic.
-    // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:31:00], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:32:12], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:12:42]
+    // Sources: [@jblow-stream-2022-01-01-making-value-people, 2:12:38], [@jblow-stream-value, 1:04:42], [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:31:00]
     Memory_Debugger :: struct {
         check_alloc :: _check_alloc;
         check_free :: _check_free;
@@ -10,7 +10,7 @@
     }
 } else {
     // The hooks of the `REPLACEMENT_INTERFACE` that was passed to Basic.
-    // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:31:00], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:32:12], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:12:42]
+    // Sources: [@jblow-stream-2022-01-01-making-value-people, 2:12:38], [@jblow-stream-value, 1:04:42], [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:31:00]
     Memory_Debugger :: REPLACEMENT_INTERFACE;
 }
 

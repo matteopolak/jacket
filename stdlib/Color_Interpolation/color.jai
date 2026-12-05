@@ -76,7 +76,7 @@ easeInOutQuad :: inline (t: float) -> float {
 // assert(r == 0.25 && g == 0.25 && b == 0.25);
 // assert(hsv_to_rgb(xyz(-60, 1, 1)) == hsv_to_rgb(xyz(300, 1, 1)));
 // ```
-// Sources: [@gmoshkin/dotfiles, jai/fluid.jai:265]
+// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:18], [@jblow-stream-2022-03-12-ui-situation, 2:07:38], [@gmoshkin/dotfiles, jai/fluid.jai:265]
 hsv_to_rgb :: (hsv: Vector3) -> Vector3 {
     r, g, b := hsv_to_rgb(hsv.x, hsv.y, hsv.z);
     return .{ r, g, b };
@@ -91,7 +91,7 @@ hsv_to_rgb :: (hsv: Vector3) -> Vector3 {
 // assert(r == 0.25 && g == 0.25 && b == 0.25);
 // assert(hsv_to_rgb(xyz(-60, 1, 1)) == hsv_to_rgb(xyz(300, 1, 1)));
 // ```
-// Sources: [@gmoshkin/dotfiles, jai/fluid.jai:265]
+// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:18], [@jblow-stream-2022-03-12-ui-situation, 2:07:38], [@gmoshkin/dotfiles, jai/fluid.jai:265]
 hsv_to_rgb :: (cx: float, cy: float, cz: float) -> (r: float, g: float, b: float) {
     h := fmod_cycling(cx, 360.0) / 60;
     c := cz * cy;
@@ -116,6 +116,7 @@ hsv_to_rgb :: (cx: float, cy: float, cz: float) -> (r: float, g: float, b: float
 // assert(h == 240 && s == 1 && v == 0.5);
 // assert(rgb_to_hsv(xyz(0.5, 0.5, 0.5)) == xyz(0, 0, 0.5));
 // ```
+// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:18]
 rgb_to_hsv :: (rgb: Vector3) -> Vector3 {
     h, s, v := rgb_to_hsv(rgb.x, rgb.y, rgb.z);
     return .{ h, s, v };
@@ -130,6 +131,7 @@ rgb_to_hsv :: (rgb: Vector3) -> Vector3 {
 // assert(h == 240 && s == 1 && v == 0.5);
 // assert(rgb_to_hsv(xyz(0.5, 0.5, 0.5)) == xyz(0, 0, 0.5));
 // ```
+// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:18]
 rgb_to_hsv :: (r: float, g: float, b: float) -> (h: float, s: float, v: float) {
     v = max(r, max(g, b));
     low := min(r, min(g, b));

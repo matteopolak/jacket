@@ -165,7 +165,7 @@ kill_process :: (process: *Process) -> bool {
 // It first waits for the child to finish, without limit, so a child that is still running holds the caller here: call
 // `kill_process` first for one that should stop. Always call it once per successful `create_process`, or the descriptors and
 // the bookkeeping leak. It is safe on a record that never started.
-// Sources: [@ctzcs/jailibsample, src/tween_preview/reload.jai:44], [@rubenbala/uppies, src/platform/platform_linux.jai:514], [@nick-celestin-zizic/joogle, codex_view/src/draw_metrics.jai:562]
+// Sources: [@ctzcs/jailibsample, src/tween_preview/reload.jai:44], [@rubenbala/uppies, src/platform/platform_linux.jai:514], [@danieltan1517/orange-xiangqi, build.jai:225]
 deinit :: (process: *Process) {
     close_pipe(*process.input);
     state := find_state(process);
@@ -227,7 +227,7 @@ deinit :: (process: *Process) {
 //
 // assert(total == 2 && process.output.eof);
 // ```
-// Sources: [@ctzcs/jailibsample, src/tween_preview/reload.jai:44], [@rubenbala/uppies, src/platform/platform_linux.jai:514], [@nick-celestin-zizic/joogle, codex_view/src/draw_metrics.jai:562]
+// Sources: [@ctzcs/jailibsample, src/tween_preview/reload.jai:44], [@rubenbala/uppies, src/platform/platform_linux.jai:514], [@danieltan1517/orange-xiangqi, build.jai:225]
 deinit :: (pipe: *Process.Pipe) {
     close_pipe(pipe);
 }

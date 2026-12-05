@@ -95,7 +95,7 @@ djb2_hash :: (s: string) -> u32 #no_aoc {
 // assert(h != fnv1a_hash(2));
 // assert(fnv1a_hash(2, h) != h);
 // ```
-// Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_snapshot_codec.jai:457], [@davidcolson/photon, source/document.jai:2228], [@stuart-mouse/jai-any-hash-table, module.jai:180]
+// Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 2:51:00], [@gufnz/jaimodules-jai_parser, examples/experiment_snapshot_codec.jai:457], [@davidcolson/photon, source/document.jai:2228]
 fnv1a_hash :: inline (val: u64, h := FNV_64_OFFSET_BIAS) -> u64 #no_aoc {
     return (val ^ h) * FNV_64_PRIME;
 }
@@ -106,7 +106,7 @@ fnv1a_hash :: inline (val: u64, h := FNV_64_OFFSET_BIAS) -> u64 #no_aoc {
 // text := "jacket";
 // assert(fnv1a_hash(text.data, text.count) == fnv1a_hash(text.data, text.count));
 // ```
-// Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_snapshot_codec.jai:457], [@davidcolson/photon, source/document.jai:2228], [@stuart-mouse/jai-any-hash-table, module.jai:180]
+// Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 2:51:00], [@gufnz/jaimodules-jai_parser, examples/experiment_snapshot_codec.jai:457], [@davidcolson/photon, source/document.jai:2228]
 fnv1a_hash :: (data: *void, size: int, h := FNV_64_OFFSET_BIAS) -> u64 #no_aoc {
     value := h;
     bytes := cast(*u8) data;

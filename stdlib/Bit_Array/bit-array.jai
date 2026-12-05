@@ -24,7 +24,7 @@
 // assert(set == 1);
 // deinit(*bits);
 // ```
-// Sources: [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 2:12:08], [@reddit-2026-03-27-does-jai-have-anything-like-bit-ocqdrpa], [@mimhufford/adventofcode, 2021/16.jai:3]
+// Sources: [@jblow-stream-2021-03-21-lets-program-video-game-also-snacks, 0:38:43], [@jblow-stream-2021-03-21-lets-essaying-prepare-expand-more-private, 0:21:36], [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 2:12:08]
 Bit_Array :: struct {
     slots: [] s64;
     count: int;
@@ -167,7 +167,7 @@ clear_all_bits :: (using array: *Bit_Array) {
 // for bits assert(it);
 // deinit(*bits);
 // ```
-// Sources: [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:55:14], [@exercism/jai, exercises/practice/sieve/.meta/example.jai:5]
+// Sources: [@jblow-stream-2021-03-24-how-score, 1:57:09], [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:55:14], [@exercism/jai, exercises/practice/sieve/.meta/example.jai:5]
 set_all_bits :: (using array: *Bit_Array) {
     memset(slots.data, 255, slots.count * 8);
 }
@@ -197,7 +197,7 @@ toggle_all_bits :: (using array: *Bit_Array) {
 //
 // Pointer and reverse loops (`for *`, `for <`) are not supported and fail an assert. See `only_set` and `only_unset` to
 // skip the others.
-// Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 0:09:45], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 4:41:16], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:11:17]
+// Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 0:09:45], [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid, 2:35:02], [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 5:45:58]
 for_expansion :: (array: *Bit_Array, body: Code, flags: For_Flags) #expand {
     assert(flags == 0);
 
@@ -221,7 +221,7 @@ for_expansion :: (array: *Bit_Array, body: Code, flags: For_Flags) #expand {
 // array_free(positions);
 // deinit(*bits);
 // ```
-// Sources: [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 4:41:16], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:11:17], [@jblow-stream-value, 2:22:13]
+// Sources: [@jblow-stream-value, 2:22:13], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 4:41:16], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:11:17]
 only_set :: #bake_arguments only_set_or_unset(target_value = true);
 // Like `only_set`, but visits the cleared bits.
 //
@@ -233,7 +233,7 @@ only_set :: #bake_arguments only_set_or_unset(target_value = true);
 // assert(cleared == 3);
 // deinit(*bits);
 // ```
-// Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 0:09:45], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:11:45]
+// Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 0:09:45], [@jblow-stream-2021-03-22-crank-session-implementing-bit-intrinsics, 5:45:58], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:11:45]
 only_unset :: #bake_arguments only_set_or_unset(target_value = false);
 
 // Returns bit `i`. Fails an assert when `i` is out of range.

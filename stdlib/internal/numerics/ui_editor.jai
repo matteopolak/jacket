@@ -41,7 +41,7 @@ set_original_and_current_color_rgb :: (state: *Color_Picker_State, rgb: Vector3)
 // With `update_hsv` the HSV color is recomputed from `rgb` through [set_current_color_hsv], using
 // `maintain_h` as the hue when it is finite. With `update_disc_point` false the disc position stays where it
 // was.
-// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:33], [@jblow-stream-2022-03-12-ui-situation, 1:55:33], [@jblow-stream-2021-08-26-juicing-2, 1:22:56]
+// Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:33], [@jblow-stream-2022-01-28-getrect, 2:04:16], [@jblow-stream-2021-08-26-juicing-2, 1:22:56]
 set_current_color_rgb :: (state: *Color_Picker_State, theme: *Color_Picker_Theme, rgb: Vector3, update_hsv := true, maintain_h := FLOAT32_INFINITY, update_disc_point := true) {
     state.current_rgb_color = rgb;
 
@@ -59,6 +59,7 @@ set_current_color_rgb :: (state: *Color_Picker_State, theme: *Color_Picker_Theme
 // Returns the position in the picker's disc that stands for `rgb`.
 //
 // See [backsolve_disc_point_from_hsv].
+// Sources: [@jblow-stream-2022-01-28-getrect, 2:04:16], [@jblow-stream-2022-01-28-getrect, 2:04:16]
 backsolve_disc_point_from_rgb :: (state: *Color_Picker_State, rgb: Vector3) -> Vector2 {
     hsv := rgb_to_hsv(rgb);
     return backsolve_disc_point_from_hsv(state, hsv.x, hsv.y, hsv.z);

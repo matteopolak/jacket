@@ -6,7 +6,7 @@ Procedure_To_Elide :: struct {
 }
 
 // The leaks whose trace passes through one of [Leak_Report_Options.group_by_these_calls].
-// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 3:16:15], [@jblow-stream-2023-09-01-morning-compiler, 0:59:00], [@jblow-stream-2022-01-01-making-value-people, 0:21:09]
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 3:16:15], [@jblow-stream-2023-09-12-super-morning-o-bros, 0:06:04], [@jblow-stream-2023-09-01-morning-compiler, 0:59:00]
 Group_Info :: struct {
     procedure: Procedure_To_Elide;
     sub_summaries: [] *Leak_Summary;
@@ -16,7 +16,7 @@ Group_Info :: struct {
 
 // The leaked allocations made from one place: the same stack trace, after [Leak_Report_Options]
 // trims it.
-// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 3:16:15], [@jblow-stream-2023-09-01-morning-compiler, 0:59:00], [@jblow-stream-2022-01-01-making-value-people, 0:21:09]
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 3:16:15], [@jblow-stream-2023-09-12-super-morning-o-bros, 0:02:37], [@jblow-stream-2023-09-01-morning-compiler, 0:59:00]
 Leak_Summary :: struct {
     count: s64; // leaked allocations
     bytes: s64; // their total size
@@ -47,7 +47,7 @@ Leak_Report_Options :: struct {
 // The leaks the memory debugger found, from [make_leak_report]. Free it with [deinit].
 //
 // With Basic's `MEMORY_DEBUGGER` parameter off nothing is tracked and the report is empty.
-// Sources: [@ivo-balbaert/the_way_to_jai, examples/21/21.2_leak_detect.jai:9], [@superjustin5000/tools_jai, asset_file.jai:824]
+// Sources: [@jblow-stream-2023-09-12-super-morning-o-bros, 0:02:52], [@jblow-stream-2022-01-01-making-value-people, 2:08:26], [@ivo-balbaert/the_way_to_jai, examples/21/21.2_leak_detect.jai:9]
 Leak_Report :: struct {
     // Allocations marked with [this_allocation_is_not_a_leak] or made before
     // [allocations_before_this_call_will_not_be_considered_leaks].

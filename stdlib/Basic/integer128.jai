@@ -19,6 +19,7 @@ U128_ERROR :: U128.{ 0xffffffffffffffff, 0xffffffffffffffff };
 S128_ERROR :: S128.{ 0xffffffffffffffff, -1 };
 
 // Returns whether `a` and `b` are the same 128-bit value.
+// Sources: [@valigo-2025-02-28-bootstrapping-my-jai-opengl-loader, 1:04:23], [@ahmedqarmout2/raylib-jai, examples/shaders/shaders_hot_reloading.jai:64], [@judah-caruso/jai-hot-reload, source/host.jai:59]
 operator == :: inline (a: S128, b: S128) -> bool {
     return a.low == b.low && a.high == b.high;
 }
@@ -29,6 +30,7 @@ operator ! :: inline (a: S128) -> bool {
 }
 
 // Returns whether `a` is less than `b`, comparing as signed values.
+// Sources: [@dsvdiniz/habit-tracker, habit-tracker.jai:223]
 operator < :: (a: S128, b: S128) -> bool {
     if a.high != b.high return a.high < b.high;
     return a.low < b.low;
@@ -41,18 +43,21 @@ operator <= :: (a: S128, b: S128) -> bool {
 }
 
 // Returns whether `a` is greater than `b`, comparing as signed values.
+// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:22], [@qiekn/enigmash, src/game/session.jai:292], [@dsvdiniz/habit-tracker, habit-tracker.jai:215]
 operator > :: (a: S128, b: S128) -> bool {
     if a.high != b.high return a.high > b.high;
     return a.low > b.low;
 }
 
 // Returns whether `a` is greater than or equal to `b`, comparing as signed values.
+// Sources: [@clorl/chai-8, main.jai:69]
 operator >= :: (a: S128, b: S128) -> bool {
     if a.high != b.high return a.high > b.high;
     return a.low >= b.low;
 }
 
 // Adds `a` and `b`. The sum wraps around on overflow.
+// Sources: [@mimhufford/adventofcode, 2015/2015.jai:11], [@rluba/jai-postgres, module.jai:406], [@arjenwitteveen/jai-midi, platforms/linux.jai:400]
 operator + :: (a: S128, b: S128) -> S128 #no_aoc {
     low := a.low + b.low;
     carry: s64 = ifx low < a.low then 1 else 0;
@@ -60,12 +65,14 @@ operator + :: (a: S128, b: S128) -> S128 #no_aoc {
 }
 
 // Subtracts `b` from `a`. The difference wraps around on overflow.
+// Sources: [@mimhufford/adventofcode, 2015/2015.jai:10], [@konnortimmons1297/code_searcher, code_search.jai:820], [@qiekn/enigmash, src/main.jai:35]
 operator - :: (a: S128, b: S128) -> S128 #no_aoc {
     borrow: s64 = ifx a.low < b.low then 1 else 0;
     return .{ a.low - b.low, a.high - b.high - borrow };
 }
 
 // Subtracts `b` from `a`. The difference wraps around on underflow.
+// Sources: [@mimhufford/adventofcode, 2015/2015.jai:10], [@konnortimmons1297/code_searcher, code_search.jai:820], [@qiekn/enigmash, src/main.jai:35]
 operator - :: (a: U128, b: U128) -> U128 #no_aoc {
     borrow: u64 = ifx a.low < b.low then cast(u64) 1 else 0;
     return .{ a.low - b.low, a.high - b.high - borrow };

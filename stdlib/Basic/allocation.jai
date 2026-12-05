@@ -7,7 +7,7 @@
 // memory[0] = 7;
 // assert(memory[0] == 7);
 // ```
-// Sources: [@jblow-2020-12-06-q-programming-language-users, 0:30:02], [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 0:25:38], [@mimhufford/adventofcode, 2015/04.jai:65]
+// Sources: [@jblow-2020-12-06-q-programming-language-users, 0:30:02], [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 0:25:38], [@jblow-clips-2026-09-10-jonathan-blow-solving-dependency-hell-memory, 0:13:03]
 alloc :: (size: s64) -> *void {
     assert(size >= 0);
     return allocator_call(context.allocator, .ALLOCATE, size, 0, null);
@@ -28,7 +28,7 @@ get_capabilities :: (b: Allocator) -> (caps: Allocator_Caps, name: string) {
 // number := New(int);
 // free(number);
 // ```
-// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 1:26:45], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 3:04:49], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:17]
+// Sources: [@jblow-stream-2019-09-04-game-pro-gramming, 1:55:50], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 1:26:45], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 3:04:49]
 free :: (memory: *void) {
     allocator_call(context.allocator, .FREE, 0, 0, memory);
 }
@@ -58,7 +58,7 @@ realloc :: (memory: *void, size: s64, old_size: s64) -> *void {
 // assert(s == "1-2");
 // free(s);
 // ```
-// Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 1:26:45], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 3:04:49], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:51:17]
+// Sources: [@jblow-stream-2019-09-04-game-pro-gramming, 1:55:50], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 1:26:45], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 3:04:49]
 free :: inline (s: string) {
     free(s.data);
 }
@@ -89,7 +89,7 @@ alloc_string :: (count: int) -> string {
 // defer free(copy);
 // assert(copy == original && copy.data != original.data);
 // ```
-// Sources: [@demonkingswarn/dix, module.jai:145], [@dinkelspiel/lavender, src/compositor/config.jai:92], [@mimhufford/adventofcode, 2017/04.jai:16]
+// Sources: [@jblow-2017-07-21-animation-control-3, 1:54:07], [@jblow-2017-08-04-slideshow-program-part-2-input-handling, 0:07:06], [@demonkingswarn/dix, module.jai:145]
 copy_string :: (s: string) -> string {
     result := alloc_string(s.count);
     memcpy(result.data, s.data, s.count);
@@ -104,7 +104,7 @@ copy_string :: (s: string) -> string {
 // view := to_string(bytes, 4);
 // assert(view == "hell");
 // ```
-// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:07], [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:08:19], [@jblow-stream-2019-09-04-4th-compily-compiler-programming, 3:04:32]
+// Sources: [@jblow-stream-2025-02-24-christmas-compiler-cleanup-club, 1:02:03], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:07], [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:08:19]
 to_string :: inline (s: *u8, length: s64) -> string {
     return .{ length, s };
 }
@@ -118,7 +118,7 @@ to_string :: inline (s: *u8, length: s64) -> string {
 // buffer[1] = #char "i";
 // assert(to_string(buffer) == "hi");
 // ```
-// Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:07], [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:08:19], [@jblow-stream-2019-09-04-4th-compily-compiler-programming, 3:04:32]
+// Sources: [@jblow-stream-2025-02-24-christmas-compiler-cleanup-club, 1:02:03], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:07], [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:08:19]
 to_string :: (c_string: [] u8) -> string {
     i: s64 = 0;
     while i < c_string.count && c_string[i] != 0 i += 1;

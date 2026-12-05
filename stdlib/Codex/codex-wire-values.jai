@@ -1,4 +1,5 @@
 // Appends the raw bytes of the scalar `x` (integer, float, bool or enum) to `builder`.
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-undo-optimization-saving, 1:40:36], [@valigo-2025-11-07-jai-you-dont-need-python, 0:27:50]
 put :: (builder: *String_Builder, x: $T) #modify {
     k := type_info(T).type;
     return k == .INTEGER || k == .FLOAT || k == .BOOL || k == .ENUM, "Codex put requires a scalar";
@@ -8,6 +9,7 @@ put :: (builder: *String_Builder, x: $T) #modify {
 
 // Reads a scalar from the front of `s` into `x` and advances `s` past it. Asserts that `s` holds at least
 // `size_of(T)` bytes.
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 2:10:43]
 get :: (s: *string, x: *$T) #modify {
     k := type_info(T).type;
     return k == .INTEGER || k == .FLOAT || k == .BOOL || k == .ENUM, "Codex get requires a scalar";
@@ -19,6 +21,7 @@ get :: (s: *string, x: *$T) #modify {
 }
 
 // Appends the length of `x` as an `s64`, then its bytes.
+// Sources: [@jblow-stream-2019-01-29-game-engine-programming-undo-optimization-saving, 1:40:36], [@valigo-2025-11-07-jai-you-dont-need-python, 0:27:50]
 put :: (builder: *String_Builder, x: string) {
     put(builder, x.count);
     append(builder, x);
@@ -29,6 +32,7 @@ put :: (builder: *String_Builder, x: string) {
 //
 // Sets `error` and leaves `result` untouched when `s` is too short, the length is negative or past the end
 // of `s`, or allocation fails.
+// Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 2:10:43]
 get :: (s: *string, result: *string, error: *bool) {
     assert(s != null && result != null && error != null);
     count: s64;
