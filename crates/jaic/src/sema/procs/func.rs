@@ -377,7 +377,7 @@ impl Compiler {
         let p = self.proc(id);
 
         if p.bindings.is_some() {
-            format!("{}#{}", p.name, id.0)
+            format!("{}#{}", p.name, p.instance_number)
         } else {
             p.name.to_string()
         }

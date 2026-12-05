@@ -734,6 +734,7 @@ impl Compiler {
 
         let p = self.proc(id);
         let (name, pspan, is_macro) = (p.name, p.span, p.is_macro);
+        let instance_number = u32::try_from(p.instances.len()).unwrap_or(u32::MAX);
 
         self.pr.add(
             inst,
@@ -741,6 +742,7 @@ impl Compiler {
                 is_macro,
                 bindings: Some(scope),
                 instantiated_at: span,
+                instance_number,
                 ..ProcInfo::new(name, lit, parent, pspan)
             },
         );
