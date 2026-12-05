@@ -70,19 +70,14 @@ decode_relative_pointer :: (relative_pointer_size: s32, pointer_address: *void, 
     return cast(*void) (cast(s64) base_address + offset), offset;
 }
 
-// Reads the relative pointer at `address`, taking its size from the integer type `type`.
-decode_relative_pointer_static :: ($type: Type, address: *void) -> (pointer: *void) {
-    pointer := decode_relative_pointer(cast(s32) size_of(type), address);
-    return pointer;
-}
-
 // Stores a relative pointer of integer type `type` at `pointer_address` that leads to `target_address`; null clears it.
 //
 // ```jai
 // slot: s16;
 // value: u8;
 // write_relative_pointer(s16, *slot, *value);
-// assert(decode_relative_pointer_static(s16, *slot) == *value);
+// target, _ := decode_relative_pointer(cast(s32) size_of(s16), *slot);
+// assert(target == *value);
 // ```
 write_relative_pointer :: ($type: Type, pointer_address: *void, target_address: *void) {
     write_relative_pointer(type, pointer_address, pointer_address, target_address);

@@ -34,7 +34,6 @@ main :: () {
     R.write_relative_pointer(s8, *frame.target.value, *frame.target.value);
     print("self raw=%\n", cast(s64) frame.target.value);
     assert(frame.target.value == -128);
-    assert(R.decode_relative_pointer_static(s8, *frame.target.value) == *frame.target.value);
 
     // A null target: stored as 0.
     R.encode(*frame.target, null);

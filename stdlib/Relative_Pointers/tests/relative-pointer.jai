@@ -35,10 +35,13 @@ exercise :: ($Word: Type) {
     R.write_relative_pointer(Word, *storage, *storage);
     decoded, reported = R.decode_relative_pointer(cast(s32) size_of(Word), *storage);
     if storage == 0 || decoded != *storage || reported != 0 exit(6);
-    if R.decode_relative_pointer_static(Word, *storage) != *storage exit(7);
+
+    decoded, reported = R.decode_relative_pointer(cast(s32) size_of(Word), *storage);
+    if decoded != *storage exit(7);
 
     R.write_relative_pointer(Word, *storage, null);
-    if R.decode_relative_pointer_static(Word, *storage) != null exit(8);
+    decoded, reported = R.decode_relative_pointer(cast(s32) size_of(Word), *storage);
+    if decoded != null exit(8);
 
     bundle: Bundle(Word);
     bundle.target[7] = 93;
