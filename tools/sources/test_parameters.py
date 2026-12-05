@@ -53,5 +53,48 @@ class CollectTests(unittest.TestCase):
             self.assertEqual(ps.unused(table[0]), ["label"])
 
 
+class ScanTests(unittest.TestCase):
+    def test_comments_and_strings_do_not_count(self):
+        text = 'a :: 1; // read(x = 1)\n/* nested /* read(y = 2) */ read(z = 3) */\ns := "read(w = 4)";\n'
+        self.assertEqual(ps.call_arguments(text, {"read"}), [])
+
+    def test_here_strings_are_blanked(self):
+        text = "t :: #string END\nread(q = 1)\nEND\nread(r = 2);\n"
+        self.assertEqual(ps.call_arguments(text, {"read"}), [("read", ["r = 2"])])
+
+    def test_nested_calls_and_commas_in_arguments(self):
+        text = 'read(path, make(a, b = 2), "x, y", zero_terminated = true);\n'
+        calls = ps.call_arguments(text, {"read", "make"})
+        self.assertEqual(calls[0], ("read", ["path", " make(a, b = 2)", ' "    "', " zero_terminated = true"]))
+        self.assertEqual(calls[1], ("make", ["a", " b = 2"]))
+
+    def test_a_declaration_is_not_a_call(self):
+        self.assertEqual(ps.call_arguments("read :: (a: int) {}\n", {"read"}), [])
+
+    def test_comparison_is_not_a_named_argument(self):
+        parameters = ps.header_parameters(SOURCE, 2)
+        passes = ps.textual_passes(parameters, [["a == b", "c"]])
+        self.assertEqual(dict(passes), {"from": 1, "count": 1})
+
+    def test_named_and_positional_uses(self):
+        parameters = ps.header_parameters(SOURCE, 2)
+        passes = ps.textual_passes(parameters, [["p", "n", "label = \"y\""], ["p", "n", "false"]])
+        self.assertEqual(dict(passes), {"from": 2, "count": 2, "zero": 1, "label": 1})
+
+    def test_collect_counts_corpus_calls_that_do_not_compile(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "M").mkdir()
+            (root / "M" / "m.jai").write_text(SOURCE)
+            (root / "code").mkdir()
+            (root / "code" / "a.jai").write_text("main :: () { copy_bytes(p, 1, label = \"z\"); }\n")
+            row = {"module": "M", "name": "copy_bytes", "kind": "procedure", "declared_file": "M/m.jai", "declared_line": 2, "passed": ["from", "count"]}
+            references = root / "references.jsonl"
+            references.write_text(json.dumps(row) + "\n")
+
+            self.assertEqual(ps.unused(ps.collect(references, root)[0]), ["zero", "label"])
+            self.assertEqual(ps.unused(ps.collect(references, root, root / "code")[0]), ["zero"])
+
+
 if __name__ == "__main__":
     unittest.main()
