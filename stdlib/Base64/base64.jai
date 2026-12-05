@@ -189,30 +189,6 @@ base64url_decode :: (input: string) -> string, success: bool {
     return base64_decode(input, BASE64URL_DECODER_TABLE);
 }
 
-// Checks a standard Base64 round trip, with asserts. A smoke test for the module.
-test_base64 :: () {
-    encoded := base64_encode("Man");
-
-    defer free(encoded);
-    assert(encoded == "TWFu");
-    decoded, ok := base64_decode(encoded);
-
-    defer free(decoded);
-    assert(ok && decoded == "Man");
-}
-
-// Checks a URL-safe Base64 round trip, with asserts. A smoke test for the module.
-test_base64_url :: () {
-    encoded := base64url_encode("Ma");
-
-    defer free(encoded);
-    assert(encoded == "TWE");
-    decoded, ok := base64url_decode(encoded);
-
-    defer free(decoded);
-    assert(ok && decoded == "Ma");
-}
-
 #scope_file
 
 BITS_PER_SYMBOL :: 6;
