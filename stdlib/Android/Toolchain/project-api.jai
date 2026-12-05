@@ -7,7 +7,7 @@
 // `app/build.gradle` already exists. Also returns `false` when `project_path` is empty or a file cannot be
 // written.
 // Sources: [@lalishansh/gpu-rhi, build.jai:450], [@dstasio/vulkan_sandbox, build.jai:77]
-generate_android_project :: (using config: Android_Project_Config, recreate_existing_files := true) -> bool {
+generate_android_project :: (config: Android_Project_Config, recreate_existing_files := true) -> bool {
     return android_project_generate(config, recreate_existing_files);
 }
 

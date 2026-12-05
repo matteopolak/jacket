@@ -6,15 +6,15 @@
 // Frees everything `manifest` owns, then zeroes it.
 //
 // That is the pool strings, the arrays filled while parsing, and `raw_data` when `free_data_on_deinit` is set.
-binary_manifest_release :: (using manifest: *Binary_Manifest) {
-    for s: string_pool free(s);
+binary_manifest_release :: (manifest: *Binary_Manifest) {
+    for s: manifest.string_pool free(s);
 
-    free(string_pool.data);
-    free(resource_ids.data);
-    for e: elements free(e.attributes.data);
+    free(manifest.string_pool.data);
+    free(manifest.resource_ids.data);
+    for e: manifest.elements free(e.attributes.data);
 
-    array_free(elements);
-    if free_data_on_deinit free(raw_data);
+    array_free(manifest.elements);
+    if manifest.free_data_on_deinit free(manifest.raw_data);
 
     memset(manifest, 0, size_of(Binary_Manifest));
 }
