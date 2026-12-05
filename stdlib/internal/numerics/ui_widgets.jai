@@ -128,12 +128,10 @@ core_draw_button :: (r: Rect, text: string, state: *Button_State, status: Status
 // - theme: null uses the default theme's button theme. With `.TOGGLE` in its properties a press flips
 //   `state.pressed` instead of holding it only while the mouse is down.
 // - texture: an image drawn over the button.
-// - disable_over: ignores hover.
-// - disable_press: ignores presses and holding.
 //
 // A press takes the click for the frame, so widgets drawn later do not also see it.
 // Sources: [@jblow-stream-2022-03-13-ui-situation, 4:16:17], [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 0:20:06], [@jblow-stream-2022-07-16-late-night-hotep-jesus-fan-club, 0:13:25]
-button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 = 0, loc := #caller_location,texture: *Texture = null, disable_over := false, disable_press := false) -> (was_just_pressed: bool, state: *Button_State, was_just_released: bool) {
+button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 = 0, loc := #caller_location, texture: *Texture = null) -> (was_just_pressed: bool, state: *Button_State, was_just_released: bool) {
     if theme == null theme = *default_overall_theme.button_theme;
 
     hash := get_hash(loc, identifier);
@@ -142,8 +140,6 @@ button :: (r: Rect, text: string, theme: *Button_Theme = null, identifier: s64 =
     state.hash = hash;
     state.rect = r;
     status := get_status_flags(r, *state.widget);
-    if disable_over status &= ~ .OVER;
-    if disable_press status &= ~(.PRESSED | .DOWN);
 
     was_just_pressed = (status & .PRESSED) != 0;
     was_just_released = state.is_on_state_stack && (ui_get_button_state(.MOUSE_BUTTON_LEFT) & .END) != 0;
@@ -245,11 +241,10 @@ checkbox_flags :: (r: Rect, current_value: *$Enum, button_value: Enum, theme: *C
 // resulting `changed` is returned by the next call of this dropdown. Also returns a copy of the widget's
 // state.
 //
-// - theme: null uses the default theme's dropdown theme.
 // - z: orders open lists that overlap: a list with a higher `z` is drawn over one with a lower `z`.
 // Sources: [@jblow-stream-2025-03-19-macrodata-refinement, 1:27:01], [@jblow-stream-2021-08-18-chaos-can-we-trust-him, 0:31:50], [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:26:45]
-dropdown :: (r: Rect, choices: [] string, current_value_pointer: *s32, theme: *Dropdown_Theme = null, identifier: s64 = 0, z: s32 = 100, loc := #caller_location) -> changed: bool, Dropdown_State {
-    if theme == null theme = *default_overall_theme.dropdown_theme;
+dropdown :: (r: Rect, choices: [] string, current_value_pointer: *s32, identifier: s64 = 0, z: s32 = 100, loc := #caller_location) -> changed: bool, Dropdown_State {
+    theme := *default_overall_theme.dropdown_theme;
 
     hash := get_hash(loc, identifier);
     state := find_or_create_state(Dropdown_State, combine_hashes(hash, 1));
