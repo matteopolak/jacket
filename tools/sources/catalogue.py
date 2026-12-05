@@ -6,7 +6,10 @@
 
   refs     the output of tools/corpus/stdlib_references.py (`references.jsonl`);
   audit    the text audit (`stdlib-corpus.jsonl`, `vendored-repos.json`);
-  sources  the folder with `inventory/inventory-repos.jsonl` (forks, last push).
+  sources  the folder with `inventory/inventory-repos.jsonl` (forks, last push) and `repos/github`.
+
+Repositories listed in `docs/sources/excluded-owners.tsv` (tools/sources/exclusions.py) and repositories that hold a
+`jacket.toml` are never cited.
 
 Writes, in `--out` (default `docs/sources`):
 
@@ -29,7 +32,7 @@ import sys
 from pathlib import Path
 
 from sources import citations as manifests
-from sources import declarations, keys as source_keys, merge
+from sources import declarations, exclusions, keys as source_keys, merge
 from toolkit.repo import ROOT
 
 
@@ -102,6 +105,9 @@ def main() -> int:
     rows = declarations.public_declarations()
     universe = {(r["module"], r["symbol"]) for r in rows}
     vendored = {merge.normalize_url(v["url"]) for v in json.loads((args.audit / "vendored-repos.json").read_text()).values()}
+    repos = args.sources / "repos/github"
+    toml = exclusions.with_jacket_toml(repos) if repos.exists() else []
+    vendored = exclusions.Exclusions(exclusions.load_owners(), vendored | {merge.normalize_url(u) for u in toml})
     info = repository_info(args.sources, ROOT)
     selection = merge.merge(
         universe,
