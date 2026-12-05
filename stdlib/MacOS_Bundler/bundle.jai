@@ -1,27 +1,3 @@
-#scope_module
-// Creates `Contents/MacOS` and `Contents/Resources` inside `app_bundle_name`, with any missing parent folders,
-// and returns both paths.
-//
-// Returns two empty strings if the folders can't be created; the failure is logged. On success the caller
-// frees both strings.
-make_app_bundle_subdirectories :: (app_bundle_name: string) -> macos_folder_path: string, resources_path: string {
-    #if OS == .MACOS {
-        macos := B.sprint("%/Contents/MacOS", app_bundle_name);
-        resources := B.sprint("%/Contents/Resources", app_bundle_name);
-
-        if execute(string.["/bin/mkdir", "-p", macos, resources]) return macos, resources;
-
-        B.free(macos);
-        B.free(resources);
-
-        return "", "";
-    } else {
-        B.assert(false, "MacOS bundle filesystem operations require macOS");
-        return "", "";
-    }
-}
-#scope_export
-
 // Builds the bundle for the executable at `app_exe_path` and returns the bundle folder and its
 // `Contents/Resources` folder.
 //
@@ -47,7 +23,8 @@ create_app_bundle :: (app_name: string, app_exe_path: string, icon_file_path: st
         if S.ends_with(app_name, ".app") bundle = B.copy_string(app_name);
         else bundle = B.sprint("%.app", app_name);
 
-        macos, resources := make_app_bundle_subdirectories(bundle);
+        macos := B.sprint("%/Contents/MacOS", bundle);
+        resources := B.sprint("%/Contents/Resources", bundle);
         complete := false;
 
         defer B.free(macos);
@@ -59,7 +36,7 @@ create_app_bundle :: (app_name: string, app_exe_path: string, icon_file_path: st
             }
         }
 
-        if macos.count == 0 return "", "";
+        if !execute(string.["/bin/mkdir", "-p", macos, resources]) return "", "";
 
         executable := tool_path(app_exe_path);
 
