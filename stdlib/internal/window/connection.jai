@@ -1,11 +1,11 @@
 get_display :: () -> *X11.Display {
-    if !X11.x_connection.display {
+    if !Link.session.display {
         // Xlib requires this before the first display, including when Clipboard
         // later starts its independent selection-service connection/thread.
         initialized := X11.XInitThreads();
         if initialized == 0 return null;
 
-        X11.x_connection.display = X11.XOpenDisplay(null);
+        Link.session.display = X11.XOpenDisplay(null);
 
         // An X server under load, such as a shared Xvfb with many clients connecting at once,
         // sometimes refuses a connection that succeeds a moment later. Only the first attempt in
@@ -17,15 +17,15 @@ get_display :: () -> *X11.Display {
         delay: s32 = CONNECT_RETRY_FIRST_MILLISECONDS;
 
         for 1..retries {
-            if X11.x_connection.display break;
+            if Link.session.display break;
 
             Basic.sleep_milliseconds(delay);
             delay *= 2;
-            X11.x_connection.display = X11.XOpenDisplay(null);
+            Link.session.display = X11.XOpenDisplay(null);
         }
     }
 
-    return X11.x_connection.display;
+    return Link.session.display;
 }
 
 register_window :: (window: X11.Window, colormap: X11.Colormap) {
@@ -34,13 +34,13 @@ register_window :: (window: X11.Window, colormap: X11.Colormap) {
 
 release_window :: (window: X11.Window) {
     for resource, index: resources if resource.window == window {
-        if resource.colormap != 0 X11.XFreeColormap(X11.x_connection.display, resource.colormap);
+        if resource.colormap != 0 X11.XFreeColormap(Link.session.display, resource.colormap);
         Basic.array_unordered_remove_by_index(*resources, index);
         break;
     }
 
-    for item, index: X11.x_connection.windows if item == window {
-        Basic.array_unordered_remove_by_index(*X11.x_connection.windows, index);
+    for item, index: Link.session.windows if item == window {
+        Basic.array_unordered_remove_by_index(*Link.session.windows, index);
         break;
     }
 }
@@ -70,6 +70,7 @@ CONNECT_RETRIES :: 6;
 CONNECT_RETRY_FIRST_MILLISECONDS :: 10;
 
 X11 :: #import "X11";
+Link :: #import "internal/window/x11-link";
 Basic :: #import "Basic";
 
 Resource :: struct {

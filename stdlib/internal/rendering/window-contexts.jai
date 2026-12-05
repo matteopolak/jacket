@@ -41,8 +41,8 @@ prepare :: (window: WT.Window_Type, wanted_msaa: s32) -> s32 {
             Basic.assert(create != null, "native GLX shared-context entry point is unavailable");
             attributes := s32.[0x2091, 3, 0x2092, 3, 0x9126, 1, 0];
 
-            value.native = create(X.x_connection.display, config, contexts[0].native, 1, attributes.data);
-            X.glXDestroyContext(X.x_connection.display, created);
+            value.native = create(Link.session.display, config, contexts[0].native, 1, attributes.data);
+            X.glXDestroyContext(Link.session.display, created);
             Basic.assert(value.native != null, "native shared GLX context creation failed");
         }
     } else #if OS == .WINDOWS {
@@ -107,7 +107,7 @@ make_current :: (window: WT.Window_Type) -> bool {
     }
 
     #if OS == .MACOS Cocoa.void_message(found.native, "makeCurrentContext");
-    else #if OS == .LINUX Basic.assert(X.glXMakeCurrent(X.x_connection.display, window, found.native) != 0, "GLX context selection failed");
+    else #if OS == .LINUX Basic.assert(X.glXMakeCurrent(Link.session.display, window, found.native) != 0, "GLX context selection failed");
     else #if OS == .WINDOWS {
         dc := found.aux;
         if found.retiring dc = found.retirement_dc;
@@ -145,8 +145,8 @@ swap :: (window: WT.Window_Type, vsync: bool) {
     } else #if OS == .LINUX {
         Swap_Interval :: #type (display: *X.Display, window: X.GLXDrawable, interval: s32) #c_call;
         interval := cast(Swap_Interval) X.glXGetProcAddress("glXSwapIntervalEXT");
-        if interval interval(X.x_connection.display, window, cast(s32) vsync);
-        X.glXSwapBuffers(X.x_connection.display, window);
+        if interval interval(Link.session.display, window, cast(s32) vsync);
+        X.glXSwapBuffers(Link.session.display, window);
     } else #if OS == .WINDOWS {
         // The canonical loader rejects WGL's non-null failure sentinels. It runs once per context,
         // since resolving the whole table every frame costs more than the frame.
@@ -248,6 +248,7 @@ Lifecycle :: #import "internal/window/lifecycle";
 
 #if OS == .LINUX {
     X :: #import "X11";
+    Link :: #import "internal/window/x11-link";
 
     native_glx :: #library,system "GLX"; @native(external)
     current_display :: () -> *X.Display #foreign native_glx "glXGetCurrentDisplay";

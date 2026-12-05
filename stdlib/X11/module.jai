@@ -9,3 +9,6 @@
 #load "declarations.jai";
 #load "helpers.jai";
 #load "wrappers.jai";
+
+#scope_module
+Link :: #import "internal/window/x11-link";

@@ -332,7 +332,7 @@ gl_create_context :: (win: $Window, major_version: s32 = 0, minor_version: s32 =
 
         // Explicit behavior: this void wrapper does not check or
         // expose glXMakeCurrent's result. Native lifetime remains caller-owned.
-        X.glXMakeCurrent(X.x_connection.display, win, created);
+        X.glXMakeCurrent(Link.session.display, win, created);
     } else #if OS == .MACOS {
         if !win {
             binding_context_failure();
@@ -373,7 +373,7 @@ gl_create_context :: (win: $Window, major_version: s32 = 0, minor_version: s32 =
     // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:14:02], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:42:09]
     glx_create_context :: (window: Window_Type, major_version: s32 = 0, minor_version: s32 = 0,
                           compatibility := false, debug := false) -> GLXContext, GLXFBConfig, chosen_msaa: s32 {
-        display := X.x_connection.display;
+        display := Link.session.display;
         if !display || window == 0 || major_version < 0 || minor_version < 0 return null, null, 0;
 
         server_major, server_minor: s32;
@@ -483,6 +483,7 @@ binding_context_failure :: () {
 
 #if OS == .LINUX {
     X :: #import "X11";
+    Link :: #import "internal/window/x11-link";
     WT :: #import "Window_Type";
 
     Window_Type :: WT.Window_Type;

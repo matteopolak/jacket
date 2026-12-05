@@ -356,44 +356,45 @@ main :: () {
     }
 } else #if OS == .LINUX {
     #import "X11";
+    Link :: #import "internal/window/x11-link";
 
     INVALID_WINDOW_HANDLE :: cast(Window) 0;
 
     post_key :: (window: Window, down: bool) {
         event: XEvent;
         event.xkey.type = cast(s32) ifx down then KeyPress else KeyRelease;
-        event.xkey.display = x_connection.display;
+        event.xkey.display = Link.session.display;
         event.xkey.window = window;
-        event.xkey.root = XDefaultRootWindow(x_connection.display);
-        event.xkey.keycode = XKeysymToKeycode(x_connection.display, 0x61); // XK_a
+        event.xkey.root = XDefaultRootWindow(Link.session.display);
+        event.xkey.keycode = XKeysymToKeycode(Link.session.display, 0x61); // XK_a
         event.xkey.same_screen = True;
         event.xkey.x = 10;
         event.xkey.y = 10;
-        sent := XSendEvent(x_connection.display, window, True, ifx down then KeyPressMask else KeyReleaseMask, *event);
+        sent := XSendEvent(Link.session.display, window, True, ifx down then KeyPressMask else KeyReleaseMask, *event);
 
         assert(sent != 0, "XSendEvent key");
-        XFlush(x_connection.display);
+        XFlush(Link.session.display);
     }
 
     post_click :: (window: Window, down: bool) {
         event: XEvent;
         event.xbutton.type = cast(s32) ifx down then ButtonPress else ButtonRelease;
-        event.xbutton.display = x_connection.display;
+        event.xbutton.display = Link.session.display;
         event.xbutton.window = window;
-        event.xbutton.root = XDefaultRootWindow(x_connection.display);
+        event.xbutton.root = XDefaultRootWindow(Link.session.display);
         event.xbutton.button = 1;
         event.xbutton.same_screen = True;
         event.xbutton.x = 40;
         event.xbutton.y = 40;
-        sent := XSendEvent(x_connection.display, window, True, ifx down then ButtonPressMask else ButtonReleaseMask, *event);
+        sent := XSendEvent(Link.session.display, window, True, ifx down then ButtonPressMask else ButtonReleaseMask, *event);
 
         assert(sent != 0, "XSendEvent click");
-        XFlush(x_connection.display);
+        XFlush(Link.session.display);
     }
 
     resize_native :: (window: Window, width: float64, height: float64) {
-        XResizeWindow(x_connection.display, window, cast(u32) width, cast(u32) height);
-        XFlush(x_connection.display);
+        XResizeWindow(Link.session.display, window, cast(u32) width, cast(u32) height);
+        XFlush(Link.session.display);
     }
 
     close_like_the_user :: (window: Window) {
@@ -402,14 +403,14 @@ main :: () {
         event.xclient.type = ClientMessage;
         event.xclient.window = window;
         // The window system's own connection does not fill the shared atom globals, so ask for them.
-        event.xclient.message_type = XInternAtom(x_connection.display, "WM_PROTOCOLS", 0);
+        event.xclient.message_type = XInternAtom(Link.session.display, "WM_PROTOCOLS", 0);
         event.xclient.format = 32;
-        event.xclient.data.l[0] = cast(s64) XInternAtom(x_connection.display, "WM_DELETE_WINDOW", 0);
+        event.xclient.data.l[0] = cast(s64) XInternAtom(Link.session.display, "WM_DELETE_WINDOW", 0);
         event.xclient.data.l[1] = CurrentTime;
-        sent := XSendEvent(x_connection.display, window, False, NoEventMask, *event);
+        sent := XSendEvent(Link.session.display, window, False, NoEventMask, *event);
 
         assert(sent != 0, "XSendEvent close");
-        XFlush(x_connection.display);
+        XFlush(Link.session.display);
     }
 
     // The cursor the server shows, through XFixes: each cursor has its own serial number.
@@ -434,8 +435,8 @@ main :: () {
     hand_serial_shown: u64;
 
     shown_serial :: () -> u64 {
-        XSync(x_connection.display, False);
-        image := XFixesGetCursorImage(x_connection.display);
+        XSync(Link.session.display, False);
+        image := XFixesGetCursorImage(Link.session.display);
 
         assert(image != null, "XFixesGetCursorImage");
         serial := image.cursor_serial;
@@ -448,13 +449,13 @@ main :: () {
     show_hand :: (window: Window) {
         before := shown_serial();
 
-        if !hand_cursor hand_cursor = XCreateFontCursor(x_connection.display, 60); // hand2
+        if !hand_cursor hand_cursor = XCreateFontCursor(Link.session.display, 60); // hand2
 
         // Without a window manager the later window sits on top: the pointer has to be over this
         // one for the server to show its cursor.
-        XRaiseWindow(x_connection.display, window);
-        XDefineCursor(x_connection.display, window, hand_cursor);
-        XWarpPointer(x_connection.display, 0, window, 0, 0, 0, 0, 20, 20);
+        XRaiseWindow(Link.session.display, window);
+        XDefineCursor(Link.session.display, window, hand_cursor);
+        XWarpPointer(Link.session.display, 0, window, 0, 0, 0, 0, 20, 20);
         // The server may show the new cursor a moment later; wait for it to change.
         hand_serial = shown_serial();
 
@@ -475,8 +476,8 @@ main :: () {
 
     move_pointer :: (window: Window) {
         pointer_x = ifx pointer_x == 30 then cast(s32) 40 else cast(s32) 30;
-        XWarpPointer(x_connection.display, 0, window, 0, 0, 0, 0, pointer_x, pointer_x);
-        XFlush(x_connection.display);
+        XWarpPointer(Link.session.display, 0, window, 0, 0, 0, 0, pointer_x, pointer_x);
+        XFlush(Link.session.display);
     }
 
     hand_shown :: (window: Window) -> bool {

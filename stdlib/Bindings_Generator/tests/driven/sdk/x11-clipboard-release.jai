@@ -2,23 +2,24 @@
 // Display locking. Native execution requires an actual X server.
 #import "Basic";
 X :: #import "X11";
+Link :: #import "internal/window/x11-link";
 
 main :: () {
     display := X.XOpenDisplay(null);
 
     assert(display != null);
-    X.x_connection.display = display;
-    X.x_connection.clipboard.text = alloc_string(17);
-    X.x_connection.clipboard.pixels = cast(*u8) alloc(24);
-    X.x_connection.clipboard.width = 3;
-    X.x_connection.clipboard.height = 2;
-    X.x_connection.clipboard.pitch = 12;
+    Link.session.display = display;
+    Link.session.clipboard.text = alloc_string(17);
+    Link.session.clipboard.pixels = cast(*u8) alloc(24);
+    Link.session.clipboard.width = 3;
+    Link.session.clipboard.height = 2;
+    Link.session.clipboard.pitch = 12;
     X.x_release_clipboard_data();
-    assert(X.x_connection.clipboard.text.data == null);
-    assert(X.x_connection.clipboard.text.count == 0);
-    assert(X.x_connection.clipboard.pixels == null);
-    assert(X.x_connection.clipboard.width == 0 && X.x_connection.clipboard.height == 0 && X.x_connection.clipboard.pitch == 0);
+    assert(Link.session.clipboard.text.data == null);
+    assert(Link.session.clipboard.text.count == 0);
+    assert(Link.session.clipboard.pixels == null);
+    assert(Link.session.clipboard.width == 0 && Link.session.clipboard.height == 0 && Link.session.clipboard.pitch == 0);
     X.x_release_clipboard_data();
-    X.x_connection.display = null;
+    Link.session.display = null;
     X.XCloseDisplay(display);
 }

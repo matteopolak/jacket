@@ -23,7 +23,7 @@ update_window_events :: () {
 
         XNextEvent(display, *native);
         window := native.xany.window;
-        if !x_window_is_ours(display, window) continue;
+        if !Link.window_is_ours(display, window) continue;
 
         if native.type == KeyPress || native.type == KeyRelease {
             x11_handle_key(display, window, *native);
@@ -44,6 +44,7 @@ update_window_events :: () {
 
 #scope_module
 #import "X11";
+Link :: #import "internal/window/x11-link";
 Connection :: #import "internal/window/connection";
 
 x11_handle_key :: (display: *Display, window: Window, native: *XEvent) {

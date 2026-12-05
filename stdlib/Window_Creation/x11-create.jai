@@ -87,7 +87,7 @@ create_window :: (width: int, height: int, window_name: string, window_x := 0, w
         return None;
     }
 
-    Basic.array_add(*x_connection.windows, window);
+    Basic.array_add(*Link.session.windows, window);
     Connection.register_window(window, colormap);
     XMapWindow(display, window);
     XFlush(display);
@@ -100,6 +100,7 @@ create_window :: (width: int, height: int, window_name: string, window_x := 0, w
 CWBackPixel :: cast(u64) 1 << 1;
 
 Basic :: #import "Basic";
+Link :: #import "internal/window/x11-link";
 
 glx_native :: #library,system "GLX"; @native(external)
 visual_for_config :: (display: *Display, config: GLXFBConfig) -> *XVisualInfo #foreign glx_native "glXGetVisualFromFBConfig";
