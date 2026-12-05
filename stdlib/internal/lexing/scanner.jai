@@ -51,8 +51,7 @@ scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
         }
 
         if c == #char "/" && look(lexer, 1) == #char "*" {
-            eat_character(lexer);
-            eat_character(lexer);
+            eat_characters(lexer, 2);
             skip_block_comment(lexer);
             continue;
         }
@@ -102,7 +101,7 @@ scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
         line := lexer.current_line_number;
         column := lexer.current_character_index;
 
-        for 0..6 eat_character(lexer);
+        eat_characters(lexer, 7);
 
         token := scan_heredoc(lexer);
         if token {
@@ -117,11 +116,22 @@ scan_next_token :: (lexer: *J.Lexer) -> *J.Token {
     token_type, width := punctuation(lexer);
     result := claim_token_slot(lexer);
     result.type = token_type;
-    for 0..width - 1 eat_character(lexer);
+    eat_characters(lexer, width);
 
     close_token_span(lexer, result);
 
     return result;
+}
+
+// Consumes `count` characters.
+eat_characters :: (lexer: *J.Lexer, count: s64) {
+    for 1..count eat_character(lexer);
+}
+
+// Returns whether the input is at `0` followed by `letter` in either case, as in `0x`.
+has_radix_prefix :: (lexer: *J.Lexer, letter: u8) -> bool {
+    next := look(lexer, 1);
+    return look(lexer, 0) == #char "0" && (next == letter || next == letter - 32);
 }
 
 // Returns whether `c` can continue an identifier: a letter, digit or `_`.
@@ -144,12 +154,10 @@ skip_block_comment :: (lexer: *J.Lexer) {
 
     while lexer.input_cursor < lexer.input.count {
         if look(lexer, 0) == #char "/" && look(lexer, 1) == #char "*" {
-            eat_character(lexer);
-            eat_character(lexer);
+            eat_characters(lexer, 2);
             depth += 1;
         } else if look(lexer, 0) == #char "*" && look(lexer, 1) == #char "/" {
-            eat_character(lexer);
-            eat_character(lexer);
+            eat_characters(lexer, 2);
             depth -= 1;
             if depth == 0 return;
         } else eat_character(lexer);
@@ -225,10 +233,7 @@ exponent_overflows_float32 :: inline (value: float64) -> bool {
 // Lexes a `0h` float given by its bits: up to 8 hex digits are read as `float32` bits, more as
 // `float64` bits. A count other than 4, 8 or 16 is a parse error.
 scan_hex_float :: (lexer: *J.Lexer, result: *J.Token) -> *J.Token #no_aoc {
-    if look(lexer, 0) == #char "0" && (look(lexer, 1) == #char "h" || look(lexer, 1) == #char "H") {
-        eat_character(lexer);
-        eat_character(lexer);
-    }
+    if has_radix_prefix(lexer, #char "h") eat_characters(lexer, 2);
 
     bits: u64;
     count: s64 = 0;
@@ -292,20 +297,18 @@ scan_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
     result.value_flags = .NUMBER;
     start := lexer.input_cursor;
 
-    if look(lexer, 0) == #char "0" && (look(lexer, 1) == #char "h" || look(lexer, 1) == #char "H") return scan_hex_float(lexer, result);
+    if has_radix_prefix(lexer, #char "h") return scan_hex_float(lexer, result);
 
     base: u64 = 10;
 
-    if look(lexer, 0) == #char "0" && (look(lexer, 1) == #char "x" || look(lexer, 1) == #char "X") {
+    if has_radix_prefix(lexer, #char "x") {
         base = 16;
         result.value_flags |= .HEX;
-        eat_character(lexer);
-        eat_character(lexer);
-    } else if look(lexer, 0) == #char "0" && (look(lexer, 1) == #char "b" || look(lexer, 1) == #char "B") {
+        eat_characters(lexer, 2);
+    } else if has_radix_prefix(lexer, #char "b") {
         base = 2;
         result.value_flags |= .BINARY;
-        eat_character(lexer);
-        eat_character(lexer);
+        eat_characters(lexer, 2);
     }
 
     if base != 10 {
