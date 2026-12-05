@@ -673,9 +673,10 @@ make_look_at_matrix :: (viewpoint: Vector3, look_at: Vector3, reference_up_vecto
 // - top: the top plane.
 // - near: distance to the near plane.
 // - far: distance to the far plane.
-// - depth_range_01: true maps depth to `0..1`, false to `-1..1`.
+//
+// Clip depth runs from `-1` to `1`.
 
-// An orthographic projection of the box `left..right`, `bottom..top`, `near..far` (distances in front of the camera, which looks along -z) into clip space. The depth range maps to -1..1, or 0..1 with `depth_range_01 = true`. Right-handed; no divide by zero check, so equal bounds give infinities.
+// An orthographic projection of the box `left..right`, `bottom..top`, `near..far` (distances in front of the camera, which looks along -z) into clip space. The depth range maps to -1..1. Right-handed; no divide by zero check, so equal bounds give infinities.
 //
 // ```jai
 // m := orthographic_projection_matrix(-2, 2, -1, 1, 1, 11);
@@ -683,20 +684,15 @@ make_look_at_matrix :: (viewpoint: Vector3, look_at: Vector3, reference_up_vecto
 // assert(abs(p.x - 1) < 0.0001 && abs(p.y - 1) < 0.0001 && abs(p.z + 1) < 0.0001);
 // ```
 // Sources: [@grouflon/yae-jai, camera.jai:37], [@autols/autolib, imgui_sdl_gl.jai:84], [@xyaman/breakout, modules/UI/renderer.jai:131]
-orthographic_projection_matrix :: (left: float, right: float, bottom: float, top: float, near: float, far: float, depth_range_01 := false) -> Matrix4 {
+orthographic_projection_matrix :: (left: float, right: float, bottom: float, top: float, near: float, far: float) -> Matrix4 {
     r := Matrix4_Identity;
     r._11 = 2 / (right - left);
     r._22 = 2 / (top - bottom);
     r._14 = -(right + left) / (right - left);
     r._24 = -(top + bottom) / (top - bottom);
 
-    if depth_range_01 {
-        r._33 = -1 / (far - near);
-        r._34 = -near / (far - near);
-    } else {
-        r._33 = -2 / (far - near);
-        r._34 = -(far + near) / (far - near);
-    }
+    r._33 = -2 / (far - near);
+    r._34 = -(far + near) / (far - near);
 
     return r;
 }
@@ -746,6 +742,7 @@ make_frustum_matrix :: (l: float, r: float, b: float, t: float, n: float, f: flo
 // - aspect_ratio_horizontal_over_vertical: width divided by height.
 // - z_near: distance to the near plane.
 // - z_far: distance to the far plane.
+//
 // Clip depth runs from `-1` to `1`.
 
 // A symmetric perspective projection from a vertical field of view in radians, the aspect ratio (width over height), and the near and far distances. Right-handed, camera looks along -z, clip depth -1..1. The field of view must be in (0, pi) and `z_near` and `z_far` positive and different.
