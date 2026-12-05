@@ -2,21 +2,21 @@ radix-signed-input.jai:7:5: error[call-no-overload-matches-arguments]: no overlo
         R.sort(*sorter, input);
         ^^^^^^^^^^^^^^^^^^^^^^
 ../../radixsort.jai:64:9: note: argument of type `[2] s32` does not match parameter type `*u32`
-    sort :: (using radix: *RadixSort, input: *u32, count: u32) {
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    sort :: (radix: *RadixSort, input: *u32, count: u32) {
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ../../radixsort.jai:86:9: note: argument of type `[2] s32` does not match parameter type `*u64`
-    sort :: (using radix: *RadixSort, input: *u64, count: u32) {
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    sort :: (radix: *RadixSort, input: *u64, count: u32) {
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ../../radixsort.jai:108:9: note: argument of type `[2] s32` does not match parameter type `*float32`
-    sort :: (using radix: *RadixSort, input: *float, count: u32) {
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    sort :: (radix: *RadixSort, input: *float, count: u32) {
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ../../radixsort.jai:130:9: note: argument of type `[2] s32` does not match parameter type `[] u32`
-    sort :: (using radix: *RadixSort, input: [] u32) {
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    sort :: (radix: *RadixSort, input: [] u32) {
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ../../radixsort.jai:152:9: note: argument of type `[2] s32` does not match parameter type `[] u64`
-    sort :: (using radix: *RadixSort, input: [] u64) {
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    sort :: (radix: *RadixSort, input: [] u64) {
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ../../radixsort.jai:174:9: note: argument of type `[2] s32` does not match parameter type `[] float32`
-    sort :: (using radix: *RadixSort, input: [] float) {
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    sort :: (radix: *RadixSort, input: [] float) {
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
