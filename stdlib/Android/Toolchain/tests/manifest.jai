@@ -19,7 +19,7 @@ main :: () {
     defer T.Tc_deinit(*manifest);
 
     print("elements %, namespace %\n", manifest.elements.count, manifest.android_namespace.uri);
-    assert(manifest.android_namespace.uri == T.ANDROID_XML_SCHEMA);
+    assert(manifest.android_namespace.uri == T.ANDROID_NAMESPACE_URI);
 
     found_manifest, found_permission, found_activity: bool;
 

@@ -3,68 +3,69 @@
 #import "Basic";
 #scope_export
 
-// The signature that starts a central directory file header.
-ZIP_CENTRAL_DIRECTORY_FILE_HEADER_SIGNATURE: u32 : 0x02014b50;
-
-// The signature that starts the end of central directory record.
-ZIP_END_OF_CENTRAL_DIRECTORY_RECORD_SIGNATURE: u32 : 0x06054b50;
-
-// The size in bytes of an end of central directory record without a comment.
+// Size of an end record that has no trailing comment.
 ZIP_END_OF_CENTRAL_DIRECTORY_RECORD_SIZE :: 22;
 
-// Where in the end record the offset of the central directory is stored.
-ZIP_EOCD_OFFSET_FIELD_OFFSET :: 16;
+// Position inside the end record of the field that holds the central directory offset.
+END_RECORD_DIR_OFFSET_AT :: 16;
 
-// Returns the offset of the central directory stored in the end record `eocd`.
-//
-// Returns 0 when `eocd` is not a complete end record; that also logs an error and fails an assertion.
-zip_eocd_get_start_of_central_directory_offset :: (eocd: string) -> u32 {
-    if !zip_eocd_valid(eocd) return 0;
-    return zip_wire_u32(eocd.data + ZIP_EOCD_OFFSET_FIELD_OFFSET);
+// Reads the central directory offset out of the end record `record`.
+// Returns 0 when `record` is not a whole end record; that case also logs an error and fails an assertion.
+zip_eocd_get_start_of_central_directory_offset :: (record: string) -> u32 {
+    if !end_record_is_sound(record) return 0;
+    return zip_le32(record.data + END_RECORD_DIR_OFFSET_AT);
 }
 
-// Overwrites the central directory offset inside the end record `eocd`, in place, with `new_offset`.
-//
-// Changes nothing when `eocd` is not a complete end record; that also logs an error and fails an assertion.
-zip_eocd_set_start_of_central_directory_offset :: (eocd: string, new_offset: u32) {
-    if !zip_eocd_valid(eocd) return;
-    for index: 0..3 eocd.data[ZIP_EOCD_OFFSET_FIELD_OFFSET + index] = cast(u8) ((new_offset >> (index * 8)) & 255);
+// Replaces the central directory offset in the end record `record`, in place.
+// Does nothing when `record` is not a whole end record; that case also logs an error and fails an assertion.
+zip_eocd_set_start_of_central_directory_offset :: (record: string, offset: u32) {
+    if !end_record_is_sound(record) return;
+    for i: 0..3 record.data[END_RECORD_DIR_OFFSET_AT + i] = cast(u8) ((offset >> (i * 8)) & 255);
 }
 
-// Returns the CRC-32 of `s`, as ZIP stores it.
-zip_crc32 :: (s: string) -> u32 {
-    if s.count < 0 || (s.count > 0 && !s.data) {
-        zip_wire_failure("ZIP CRC requires readable string storage");
+// Returns the CRC-32 of `bytes`, the checksum that ZIP stores per entry.
+zip_checksum :: (bytes: string) -> u32 {
+    if bytes.count < 0 || (bytes.count > 0 && !bytes.data) {
+        zip_fail("ZIP checksum input is not readable");
         return 0;
     }
 
-    return Deflate.crc32(cast([] u8) s);
+    return Deflate.crc32(cast([] u8) bytes);
 }
 
 #scope_export
 Deflate :: #import "Extensions/Deflate";
 
-zip_eocd_valid :: (eocd: string) -> bool {
-    if eocd.count < ZIP_END_OF_CENTRAL_DIRECTORY_RECORD_SIZE || !eocd.data {
-        zip_wire_failure("ZIP end record is truncated");
+end_record_is_sound :: (record: string) -> bool {
+    if record.count < ZIP_END_OF_CENTRAL_DIRECTORY_RECORD_SIZE || !record.data {
+        zip_fail("ZIP end record is truncated");
         return false;
     }
 
-    if zip_wire_u32(eocd.data) != ZIP_END_OF_CENTRAL_DIRECTORY_RECORD_SIGNATURE {
-        zip_wire_failure("ZIP end record has invalid signature");
+    if zip_le32(record.data) != End_Record.MAGIC {
+        zip_fail("ZIP end record has the wrong magic number");
         return false;
     }
 
     return true;
 }
 
-zip_wire_u32 :: (data: *u8) -> u32 {
-    result: u32;
-    for index: 0..3 result |= (cast(u32) data[index]) << (index * 8);
-    return result;
+zip_le16 :: (p: *u8) -> u16 {
+    return (cast(u16) p[0]) | ((cast(u16) p[1]) << 8);
 }
 
-zip_wire_failure :: (message: string) {
+zip_le32 :: (p: *u8) -> u32 {
+    value: u32;
+    for i: 0..3 value |= (cast(u32) p[i]) << (i * 8);
+    return value;
+}
+
+zip_le64 :: (p: *u8) -> u64 {
+    return (cast(u64) zip_le32(p)) | ((cast(u64) zip_le32(p + 4)) << 32);
+}
+
+// Logs `message` as an error, then fails an assertion with it.
+zip_fail :: (message: string) {
     context.logger(message, context.logger_data, Log_Info.{ common_flags = .ERROR });
     assert(false, message);
 }

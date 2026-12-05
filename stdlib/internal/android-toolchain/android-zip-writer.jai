@@ -4,75 +4,76 @@
 #import "File";
 #scope_export
 
-// What the writer remembers about each entry it has written, to emit the central directory.
-//
-// `filename` points at the name passed to [zip_add_file] or [zip_add_file_from_memory]: it is not copied.
-Zip_File_Info :: struct {
-    filename: string;
-    compression_method: Zip_Compression_Method;
-    general_purpose_bit_flag: u16;
+// What the writer keeps about an entry it has written, so the central directory can be emitted later.
+// `name` is not copied: it points at the string the caller passed in.
+Written_Entry :: struct {
+    name: string;
+    method: Zip_Method;
+    flags: u16;
     crc: u32;
     compressed_size: u32;
     uncompressed_size: u32;
     offset: u32;
 }
 
-// Builds a classic (non-zip64) zip file in memory, for packaging an APK. Entries are stored or deflated, get the
-// fixed timestamp 1980-01-01 so that output is reproducible, and may be aligned to a power-of-two boundary.
-// Limits: 65535 entries, and the file and every entry under 4 GiB.
+// Assembles a classic (non-zip64) zip file in memory, for packaging an APK. Entries are stored or deflated and
+// carry the fixed timestamp 1980-01-01, so the output is reproducible. An entry's data can be aligned to a
+// power-of-two boundary. The file and each entry must stay under 4 GiB, with at most 65535 entries.
 //
-// Add entries with [zip_add_file] and [zip_add_file_from_memory], finish with [zip_write_central_directory], then
-// take the bytes from `builder` and free it. Entry names are borrowed: keep them alive until the central
+// Add entries with [zip_add_file] and [zip_add_file_from_memory], call [zip_write_central_directory], then take
+// the bytes from `builder` and free it. Entry names are borrowed and must stay alive until the central
 // directory is written.
 Zip_Writer :: struct {
-    // Stands in for every CRC when the writer was set up with `do_crcs = false`.
-    DUMMY_CRC: u32 : 0;
+    // The CRC recorded for every entry when checksums are switched off.
+    SKIPPED_CRC: u32 : 0;
 
     builder: String_Builder;
-    zip_file_infos: [..] Zip_File_Info;
+    entries: [..] Written_Entry;
     // Whether entries get their real CRC-32.
-    write_crcs := true;
-    // Zero bytes that pad an entry up to its alignment: an alignment of `n` needs `n - 1` of them. Empty until
-    // [zip_init_writer], which allows only alignment 1. Freed by [zip_write_central_directory].
-    dumb_padding_memory: [] u8;
+    compute_crcs := true;
+    // Zeros used to pad an entry to its alignment; alignment `n` needs `n - 1` of them. Empty until
+    // [zip_init_writer] runs. [zip_write_central_directory] frees it.
+    zeros: [] u8;
 }
 
-// Prepares `writer` for entries aligned up to `max_alignment` bytes. `do_crcs` false skips computing CRC-32
-// values, which leaves an archive that cannot pass verification. Without it, a writer takes entries without
-// alignment. Fails an assertion for a `max_alignment` below 1.
+// Prepares `writer` for entries aligned up to `max_alignment` bytes. With `do_crcs` false the CRC-32 values are
+// not computed and the archive fails verification. Fails an assertion when `max_alignment` is below 1.
 zip_init_writer :: (writer: *Zip_Writer, max_alignment := 4096, do_crcs := true) {
     if max_alignment < 1 {
-        zip_wire_failure("zip alignment limit must be at least 1");
+        zip_fail("zip alignment limit must be at least 1");
         return;
     }
 
-    free(writer.dumb_padding_memory.data);
+    free(writer.zeros.data);
 
-    writer.write_crcs = do_crcs;
-    writer.dumb_padding_memory = NewArray(max_alignment, u8);
+    writer.compute_crcs = do_crcs;
+    writer.zeros = NewArray(max_alignment, u8);
 }
 
-// Adds the bytes `data` as an entry named `name`. With `alignment` above 1, the entry's data starts at a multiple
-// of it. Returns false, and fails an assertion, when the alignment is beyond what [zip_init_writer] allowed, the
-// data or name is invalid or too large, or the writer is full. An unsupported method returns false and logs an error.
-zip_add_file_from_memory :: (writer: *Zip_Writer, data: string, name: string, method := Zip_Compression_Method.NONE, alignment := 1) -> bool {
+// Adds `data` as an entry called `name`. When `alignment` is above 1 the entry's data starts at a multiple of it.
+// Returns false when something is wrong: an alignment beyond the limit given to [zip_init_writer], bad or
+// oversized data or name, or a full writer each fail an assertion; an unsupported method only logs an error.
+zip_add_file_from_memory :: (writer: *Zip_Writer, data: string, name: string, method := Zip_Method.NONE, alignment := 1) -> bool {
     if method != .NONE && method != .DEFLATE {
         log_error("zip: unsupported compression method\n");
         return false;
     }
 
-    if alignment < 1 || alignment - 1 > writer.dumb_padding_memory.count {
-        zip_wire_failure("zip alignment exceeds the writer's padding memory");
+    if alignment < 1 || alignment - 1 > writer.zeros.count {
+        zip_fail("zip alignment is larger than the writer allows");
         return false;
     }
 
-    if data.count < 0 || (data.count > 0 && !data.data) || data.count > 0xffffffff || name.count < 0 || name.count > 0xffff || writer.zip_file_infos.count >= 0xffff {
-        zip_wire_failure("zip entry data, name or count is invalid");
+    data_unusable := data.count < 0 || (data.count > 0 && !data.data) || data.count > 0xffffffff;
+    name_unusable := name.count < 0 || name.count > 0xffff;
+
+    if data_unusable || name_unusable || writer.entries.count >= 0xffff {
+        zip_fail("zip entry data, name or count is invalid");
         return false;
     }
 
-    crc := Zip_Writer.DUMMY_CRC;
-    if writer.write_crcs crc = Deflate.crc32(cast([] u8) data);
+    crc := Zip_Writer.SKIPPED_CRC;
+    if writer.compute_crcs crc = Deflate.crc32(cast([] u8) data);
 
     payload := data;
 
@@ -84,95 +85,97 @@ zip_add_file_from_memory :: (writer: *Zip_Writer, data: string, name: string, me
     defer if method == .DEFLATE free(payload.data);
 
     offset := builder_string_length(*writer.builder);
-    data_start := offset + ZIP_LOCAL_HEADER_SIZE + name.count;
+    data_start := offset + LOCAL_ENTRY_HEADER_SIZE + name.count;
     padding := (alignment - data_start % alignment) % alignment;
 
     if payload.count > 0xffffffff || data_start + padding + payload.count > 0xffffffff return false;
 
+    // Bit 11 marks a name that is UTF-8 rather than ASCII.
     flags: u16;
     for byte: name if byte >= 0x80 flags = 0x800;
 
-    header: Zip_Local_File_Header;
-    header.version_needed_to_extract = ZIP_VERSION_DEFAULT;
-    header.general_purpose_bit_flag = flags;
-    header.compression_method = method;
-    header.last_mod_file_time = DOS_TIME;
-    header.last_mod_file_date = DOS_DATE;
-    header.crc_32 = crc;
+    header: Local_Entry_Header;
+    header.version_needed = ZIP_VERSION_2_0;
+    header.flags = flags;
+    header.method = method;
+    header.mod_time = FIXED_DOS_TIME;
+    header.mod_date = FIXED_DOS_DATE;
+    header.crc = crc;
     header.compressed_size = cast(u32) payload.count;
     header.uncompressed_size = cast(u32) data.count;
-    header.file_name_length = cast(u16) name.count;
-    header.extra_field_length = cast(u16) padding;
+    header.name_length = cast(u16) name.count;
+    header.extra_length = cast(u16) padding;
 
-    append(*writer.builder, cast(*u8) *header, size_of(Zip_Local_File_Header));
+    append(*writer.builder, cast(*u8) *header, size_of(Local_Entry_Header));
     append(*writer.builder, name);
-    append(*writer.builder, writer.dumb_padding_memory.data, padding);
+    append(*writer.builder, writer.zeros.data, padding);
     append(*writer.builder, payload);
 
-    info: Zip_File_Info;
-    info.filename = name;
-    info.compression_method = method;
-    info.general_purpose_bit_flag = flags;
-    info.crc = crc;
-    info.compressed_size = header.compressed_size;
-    info.uncompressed_size = header.uncompressed_size;
-    info.offset = cast(u32) offset;
-    array_add(*writer.zip_file_infos, info);
+    written: Written_Entry;
+    written.name = name;
+    written.method = method;
+    written.flags = flags;
+    written.crc = crc;
+    written.compressed_size = header.compressed_size;
+    written.uncompressed_size = header.uncompressed_size;
+    written.offset = cast(u32) offset;
+    array_add(*writer.entries, written);
 
     return !writer.builder.failed;
 }
 
-// Reads the file `path` and adds it as an entry named `name`, as [zip_add_file_from_memory] does. Returns false
-// when the file cannot be read.
-zip_add_file :: (writer: *Zip_Writer, path: string, name: string, method := Zip_Compression_Method.NONE, alignment := 1) -> bool {
-    data, read := read_entire_file(path);
+// Reads the file at `path` and adds it as an entry called `name`, as [zip_add_file_from_memory] does.
+// Returns false when the file cannot be read.
+zip_add_file :: (writer: *Zip_Writer, path: string, name: string, method := Zip_Method.NONE, alignment := 1) -> bool {
+    contents, read := read_entire_file(path);
     if !read return false;
 
-    defer free(data);
+    defer free(contents);
 
-    return zip_add_file_from_memory(writer, data, name, method, alignment);
+    return zip_add_file_from_memory(writer, contents, name, method, alignment);
 }
 
-// Writes the central directory and the end record after the last entry, completing the file in
-// `writer.builder`, and frees the padding memory. Entry names are no longer needed afterwards.
+// Appends the central directory and the end record after the last entry, which completes the file in
+// `writer.builder`, then frees the padding zeros. Entry names may be released afterwards.
 zip_write_central_directory :: (writer: *Zip_Writer) {
-    start := builder_string_length(*writer.builder);
+    directory_start := builder_string_length(*writer.builder);
 
-    for info: writer.zip_file_infos {
-        header: Zip_Central_Directory_Header;
-        header.version_made_by = ZIP_VERSION_DEFAULT;
-        header.version_needed_to_extract = ZIP_VERSION_DEFAULT;
-        header.general_purpose_bit_flag = info.general_purpose_bit_flag;
-        header.compression_method = info.compression_method;
-        header.last_mod_file_time = DOS_TIME;
-        header.last_mod_file_date = DOS_DATE;
-        header.crc_32 = info.crc;
-        header.compressed_size = info.compressed_size;
-        header.uncompressed_size = info.uncompressed_size;
-        header.file_name_length = cast(u16) info.filename.count;
-        header.relative_offset_of_local_header = info.offset;
+    for entry: writer.entries {
+        header: Central_Entry_Header;
+        header.version_made_by = ZIP_VERSION_2_0;
+        header.version_needed = ZIP_VERSION_2_0;
+        header.flags = entry.flags;
+        header.method = entry.method;
+        header.mod_time = FIXED_DOS_TIME;
+        header.mod_date = FIXED_DOS_DATE;
+        header.crc = entry.crc;
+        header.compressed_size = entry.compressed_size;
+        header.uncompressed_size = entry.uncompressed_size;
+        header.name_length = cast(u16) entry.name.count;
+        header.local_header_offset = entry.offset;
 
-        append(*writer.builder, cast(*u8) *header, size_of(Zip_Central_Directory_Header));
-        append(*writer.builder, info.filename);
+        append(*writer.builder, cast(*u8) *header, size_of(Central_Entry_Header));
+        append(*writer.builder, entry.name);
     }
 
-    count := cast(u16) writer.zip_file_infos.count;
-    end: Zip_End_Of_Central_Directory_Record;
-    end.total_number_of_entries_in_the_central_directory_on_this_disk = count;
-    end.total_number_of_entries_in_the_central_directory = count;
-    end.size_of_the_central_directory = cast(u32) (builder_string_length(*writer.builder) - start);
-    end.offset_of_start_of_central_directory_with_respect_to_the_starting_disk_number = cast(u32) start;
+    entry_count := cast(u16) writer.entries.count;
+    record: End_Record;
+    record.entries_on_disk = entry_count;
+    record.entries_total = entry_count;
+    record.directory_size = cast(u32) (builder_string_length(*writer.builder) - directory_start);
+    record.directory_offset = cast(u32) directory_start;
 
-    append(*writer.builder, cast(*u8) *end, size_of(Zip_End_Of_Central_Directory_Record));
+    append(*writer.builder, cast(*u8) *record, size_of(End_Record));
 
-    free(writer.dumb_padding_memory.data);
-    writer.dumb_padding_memory = .[];
+    free(writer.zeros.data);
+    writer.zeros = .[];
 }
 
+#scope_module
+Files :: #import "File";
+
 #scope_export
-Zip_File :: #import "File";
 
-// 1980-01-01 00:00:00 in the MS-DOS time and date fields.
-DOS_TIME: u16 : 0;
-
-DOS_DATE: u16 : 0x21;
+// 1980-01-01 00:00:00 as MS-DOS time and date fields.
+FIXED_DOS_TIME: u16 : 0;
+FIXED_DOS_DATE: u16 : 0x21;
