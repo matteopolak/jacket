@@ -5,7 +5,7 @@ main :: () {
     lexer: L.Lexer;
 
     L.set_input_from_string(*lexer, "g");
-    digit, success := L.get_hex_digit(*lexer, .ASCII_8_BIT);
+    digit, success := L.read_hex_escape(*lexer, .ASCII_8_BIT);
 
     assert(!success && digit == 0 && lexer.reported_error && lexer.input_cursor == 0);
     assert(L.peek_next_character(*lexer) == #char "g");
@@ -32,8 +32,8 @@ main :: () {
     L.set_input_from_string(*lexer, "0h123");
     token = L.peek_next_token(*lexer);
     assert(lexer.reported_error);
-    assert(!L.has_a_big_exponent(0h0000000000000001));
-    assert(!L.has_a_big_exponent(0h7ff0000000000000));
-    assert(!L.has_a_big_exponent(0h7ff8000000000000));
+    assert(!L.exponent_overflows_float32(0h0000000000000001));
+    assert(!L.exponent_overflows_float32(0h7ff0000000000000));
+    assert(!L.exponent_overflows_float32(0h7ff8000000000000));
     print("ok\n");
 }

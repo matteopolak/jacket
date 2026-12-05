@@ -1,7 +1,7 @@
 // A lexer for Jai source text: the tokens a metaprogram can read, one at a time, with a few tokens of lookahead.
 //
 // Point a [Lexer] at text with [set_input_from_string] or [set_input_from_file], look at the next token with
-// [peek_next_token] or [peek_token], and move on with [eat_token]. A problem in the text is printed to standard error and
+// [peek_next_token] or [token_ahead], and move on with [eat_token]. A problem in the text is printed to standard error and
 // sets `reported_error`; lexing carries on.
 //
 // ```jai
@@ -11,21 +11,6 @@
 // eat_token(*lexer);
 // assert(peek_next_token(*lexer).type == .PLUS_EQUALS);
 // ```
-
-#scope_module
-// The number of tokens a lexer can hold at once, which bounds how far ahead [peek_token] can look.
-MAX_CONCURRENT_TOKENS :: 8;
-#scope_export
-
-#scope_module
-// The longest identifier, in bytes.
-MAX_IDENTIFIER_LENGTH :: 255;
-#scope_export
-
-#scope_module
-// A string that lives in a lexer's pool of identifier names, and so lasts as long as the lexer's input is kept.
-Table_String :: #type,isa string;
-#scope_export
 
 // The kind of a token. A one-byte punctuation token such as `+` has its character code as its type
 // (`cast(Token_Type) #char "+"`); every other kind is a named member from 256 up.
@@ -103,7 +88,7 @@ Token_Type :: enum u32 {
     KEYWORD_CONTEXT;
 }
 
-// What kind of escape sequence [get_hex_digit] is reading, which selects its error message.
+// What kind of escape sequence [read_hex_escape] is reading, which selects its error message.
 // Sources: [@lunatoid/rematch, modules/TM_JSON.jai:656], [@daseinphaos/rematch, modules/TM_JSON.jai:656]
 Hex_Digit_Type :: enum u8 {
     ASCII_8_BIT :: 0;
@@ -148,7 +133,7 @@ Token :: struct {
 
     // The name of an `IDENT` or keyword token.
     ident_value: struct {
-        name: Table_String;
+        name: Pooled_String;
         hash: u32;
     };
     // Whether the identifier was written with a leading backtick.
@@ -174,7 +159,7 @@ Lexer :: struct {
     current_character_index: s32 = 1;
     current_external_file_error_report_line_number: s32 = 1;
 
-    tokens: [MAX_CONCURRENT_TOKENS] Token;
+    tokens: [TOKEN_WINDOW] Token;
     token_array_cursor: s32;
     num_incoming_tokens: s32;
     eof_token: Token;
@@ -191,4 +176,5 @@ Lexer :: struct {
 
 #scope_file
 #load "jai-lexer.jai";
+#load "../internal/lexing/scanner.jai";
 Pool :: #import "Pool";

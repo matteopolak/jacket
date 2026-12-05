@@ -5,11 +5,11 @@ main :: () {
     lexer: L.Lexer;
 
     L.set_input_from_string(*lexer, "\n \torchid + 23");
-    first := L.peek_token(*lexer, 0);
+    first := L.token_ahead(*lexer, 0);
 
     assert(first.type == .IDENT && first.ident_value.name == "orchid");
     assert(first.l0 == 2 && first.c0 == 3 && first.l1 == 2 && first.c1 == 9);
-    assert(L.peek_token(*lexer, 2).integer_value == 23);
+    assert(L.token_ahead(*lexer, 2).integer_value == 23);
     L.eat_token(*lexer);
     assert(L.get_last_token(*lexer).ident_value.name == "orchid");
     assert(L.peek_next_token(*lexer).type == cast(L.Token_Type) #char "+");
@@ -45,8 +45,8 @@ main :: () {
     L.eat_token(*lexer);
     token = L.peek_next_token(*lexer);
     assert(token.float64_value == 1.0);
-    assert(!L.has_a_big_exponent(0.0) && !L.has_a_big_exponent(1.0));
-    assert(L.has_a_big_exponent(1.0e39) && L.has_a_big_exponent(1.0e-40));
+    assert(!L.exponent_overflows_float32(0.0) && !L.exponent_overflows_float32(1.0));
+    assert(L.exponent_overflows_float32(1.0e39) && L.exponent_overflows_float32(1.0e-40));
 
     L.set_input_from_string(*lexer, "\"a\\n\\x42\\u03bb\\d067\"");
     assert(L.peek_next_token(*lexer).string_value == "a\nBλC");
@@ -55,14 +55,14 @@ main :: () {
     L.set_input_from_string(*lexer, "#string , cr END\n a\n  END_SUFFIX\n END\n");
     token = L.peek_next_token(*lexer);
     assert(token.type == .STRING && token.string_value == " a\r\n  END_SUFFIX\r\n");
-    assert(L.count_herestring_lines(*lexer, token) == 2);
+    assert(L.heredoc_line_count(*lexer, token) == 2);
     assert(!lexer.reported_error);
 
     L.set_input_from_string(*lexer, "a #string END\nbody\nEND\nb");
-    token = L.peek_token(*lexer, 1);
+    token = L.token_ahead(*lexer, 1);
     assert(token.type == .STRING && token.string_value == "body\n");
-    assert(L.peek_token(*lexer, 2).ident_value.name == "b");
-    assert(L.peek_token(*lexer, 0).ident_value.name == "a");
+    assert(L.token_ahead(*lexer, 2).ident_value.name == "b");
+    assert(L.token_ahead(*lexer, 0).ident_value.name == "a");
     assert(!lexer.reported_error);
     print("ok\n");
 }

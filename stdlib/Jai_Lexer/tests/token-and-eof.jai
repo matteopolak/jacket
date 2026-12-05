@@ -18,8 +18,8 @@ main :: () {
 
     token = Jai_Lexer.peek_next_token(*lexer);
     assert(token.type == .END_OF_INPUT);
-    assert(Jai_Lexer.starts_identifier(cast(u8) #char "Q"));
-    assert(!Jai_Lexer.starts_identifier(cast(u8) #char "7"));
+    assert(Jai_Lexer.opens_identifier(cast(u8) #char "Q"));
+    assert(!Jai_Lexer.opens_identifier(cast(u8) #char "7"));
 
     Jai_Lexer.set_input_from_string(*lexer, "8 <<< 3");
     token = Jai_Lexer.peek_next_token(*lexer);
