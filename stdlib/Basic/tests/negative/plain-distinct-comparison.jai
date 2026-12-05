@@ -1,4 +1,4 @@
-// Root-only official source/build probe. Its accepted/rejected status is unspecified.
+// A plain type alias compared with its base type; whether this is accepted is not settled.
 Base :: struct {
     value: s64;
 }

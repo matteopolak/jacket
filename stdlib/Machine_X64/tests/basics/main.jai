@@ -1,5 +1,5 @@
 // test: only(.LINUX,.MACOS,.X64)
-// Reviewed Machine_X64 records/feature masks, plus official native C CPUID cross-check.
+// Reviewed Machine_X64 records/feature masks, plus a CPUID cross-check against the C compiler intrinsics.
 #import "Basic";
 M :: #import "Machine_X64";
 Options :: #import "internal/machine-options";

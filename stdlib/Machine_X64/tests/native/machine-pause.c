@@ -1,4 +1,4 @@
-/* Actual official native compiler C intrinsic, not a Jai/library implementation. */
+/* The C compiler intrinsic, used as an independent reference. */
 #include <emmintrin.h>
 
 int main(void) {

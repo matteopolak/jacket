@@ -22,7 +22,7 @@ main :: () {
     #if CPU == .X64 && OS != .IOS {
         if (caps & .CREATE_HEAP) == 0 || raw == null finish(1);
     } else {
-        // Mac ARM64's official negative capability remains a real control.
+        // On macOS arm64 the heap cannot be created, so a missing capability is checked too.
         #if OS == .MACOS {
             if (caps & .CREATE_HEAP) != 0 || raw != null finish(2);
         }

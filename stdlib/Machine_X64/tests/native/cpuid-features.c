@@ -1,4 +1,4 @@
-/* Independent official-native-header cross-check; no Jai implementation input. */
+/* Cross-check against the C compiler cpuid header. */
 #include <cpuid.h>
 #include <stdint.h>
 #include <stdio.h>
