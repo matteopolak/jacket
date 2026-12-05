@@ -580,3 +580,26 @@ fn colour_highlights_the_code_lines() {
     assert!(!plain.contains('\x1b'));
     assert!(plain.contains("│     n: int = 1; // count\n"), "{plain}");
 }
+
+/// A line inside a block comment that began on an earlier line is coloured as a comment.
+#[test]
+fn colour_continues_a_block_comment_from_an_earlier_line() {
+    let source = "main :: () {\n    /* start\n       while x := 1;\n    end */ n := nn;\n}\n";
+    let primary = label(source, "while", Some("here"));
+    let mut report = Report::new(Code::UnknownIdentifier, "unknown identifier");
+
+    report.primary = Some(Label {
+        end: primary.start + 5,
+        ..primary
+    });
+    let text = report.render_with(Style {
+        layout: Layout::Unicode,
+        color: true,
+    });
+
+    assert!(
+        text.contains("\x1b[90m       while x := 1;\x1b[0m"),
+        "{text}"
+    );
+    assert!(!text.contains("\x1b[35mwhile"), "{text}");
+}
