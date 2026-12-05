@@ -17,10 +17,10 @@ capture :: (text: string, data: *void, info: Log_Info) {
         bad := C.get_plugin();
 
         assert(!C.init(bad, .["-unknown"]));
-        C.shutdown(bad);
+        bad.shutdown(bad);
         bad = C.get_plugin();
         assert(!C.init(bad, .["-export_file"]));
-        C.shutdown(bad);
+        bad.shutdown(bad);
     }
 
     assert(diagnostics == 2);
@@ -52,10 +52,10 @@ capture :: (text: string, data: *void, info: Log_Info) {
         event := compiler_wait_for_message();
         if !event break;
 
-        C.message(p, event);
+        p.message(p, event);
 
         if event.kind == .TYPECHECKED {
-            C.message(p, event);
+            p.message(p, event);
 
             for tc: (cast(*Message_Typechecked) event).procedure_bodies {
                 seen := false;
@@ -74,13 +74,13 @@ capture :: (text: string, data: *void, info: Log_Info) {
 
     compiler_end_intercept(p.workspace);
     assert(completed);
-    C.finish(p);
+    p.finish(p);
 
     push_context {
         context.logger = capture;
         missing := tprint("%/profiler-codex-absent-parent/export.codex", Env_Output.output_directory());
         assert(C.init(p, .["-export_file", missing]));
-        C.finish(p);
+        p.finish(p);
     }
 
     assert(diagnostics > 2);
@@ -89,11 +89,11 @@ capture :: (text: string, data: *void, info: Log_Info) {
     push_context {
         context.logger = capture;
         assert(C.init(p, .["-export_file", ""]));
-        C.finish(p);
+        p.finish(p);
     }
 
     assert(diagnostics > prior_diagnostics);
-    C.shutdown(p);
+    p.shutdown(p);
     memory, read_ok := read_entire_file(destination);
 
     assert(read_ok);

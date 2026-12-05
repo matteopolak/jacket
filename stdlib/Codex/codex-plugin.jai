@@ -13,9 +13,9 @@ get_plugin :: () -> *Metaprogram_Plugin {
     state := New(Codex_State);
     state.owner = context.allocator;
     state.base.init = init;
-    state.base.message = message;
-    state.base.finish = finish;
-    state.base.shutdown = shutdown;
+    state.base.message = record_message;
+    state.base.finish = write_export;
+    state.base.shutdown = release_state;
     state.base.communication_proc = communication_proc;
     state.base.log_help = log_help;
 
@@ -69,72 +69,10 @@ communication_proc :: (_p: *Metaprogram_Plugin, key: string, value: string) -> b
     return true;
 }
 
-// Records the modules, files and typechecked procedure bodies that the compiler reports, to write when the
-// build finishes. A procedure reported again replaces its earlier entry.
-message :: (p: *Metaprogram_Plugin, message: *Message) {
-    state := cast(*Codex_State) p;
-
-    push_allocator(state.owner);
-
-    if message.kind == .IMPORT array_add(*state.modules, cast(*Message_Import) message);
-    else if message.kind == .FILE array_add(*state.files, cast(*Message_File) message);
-    else if message.kind == .TYPECHECKED {
-        for tc: (cast(*Message_Typechecked) message).procedure_bodies {
-            replaced := false;
-
-            for *old: state.bodies if old.expression == tc.expression {
-                old.* = tc;
-                replaced = true;
-                break;
-            }
-
-            if !replaced array_add(*state.bodies, tc);
-        }
-    }
-}
-
 // Logs the plugin's command-line option.
 // Sources: [@jblow-stream-2022-07-11-bananas-resurrection, 1:26:08]
 log_help :: (p: *Metaprogram_Plugin) {
     log("%", HELP_STRING);
-}
-
-// Encodes the recorded build and writes it to the export file, which is `exported.codex` unless
-// `-export_file` was given.
-//
-// Logs an error and writes nothing when the data cannot be encoded or the file cannot be written.
-finish :: (p: *Metaprogram_Plugin) {
-    state := cast(*Codex_State) p;
-
-    push_allocator(state.owner);
-    encoded, ok := codex_encode(state);
-
-    defer free(encoded);
-
-    if !ok {
-        log_error("Codex: could not encode metadata\n");
-        return;
-    }
-
-    name := ifx state.export_file_supplied then state.export_file else "exported.codex";
-    if !write_entire_file(name, encoded) log_error("Codex: could not write %\n", name);
-}
-
-// Frees everything the plugin recorded, and the plugin itself.
-shutdown :: (p: *Metaprogram_Plugin) {
-    state := cast(*Codex_State) p;
-
-    push_allocator(state.owner);
-    free_buffers(*state.builder);
-    if state.modules.data array_free(state.modules);
-    if state.files.data array_free(state.files);
-    if state.bodies.data array_free(state.bodies);
-    if state.export_file.data free(state.export_file);
-    if state.project.data free(state.project);
-    if state.comment.data free(state.comment);
-    if state.url.data free(state.url);
-
-    free(state);
 }
 
 #scope_file
@@ -321,4 +259,66 @@ codex_encode :: (state: *Codex_State) -> string, bool {
     }
 
     return result, true;
+}
+
+// Records the modules, files and typechecked procedure bodies that the compiler reports, to write when the
+// build finishes. A procedure reported again replaces its earlier entry.
+record_message :: (p: *Metaprogram_Plugin, message: *Message) {
+    state := cast(*Codex_State) p;
+
+    push_allocator(state.owner);
+
+    if message.kind == .IMPORT array_add(*state.modules, cast(*Message_Import) message);
+    else if message.kind == .FILE array_add(*state.files, cast(*Message_File) message);
+    else if message.kind == .TYPECHECKED {
+        for tc: (cast(*Message_Typechecked) message).procedure_bodies {
+            replaced := false;
+
+            for *old: state.bodies if old.expression == tc.expression {
+                old.* = tc;
+                replaced = true;
+                break;
+            }
+
+            if !replaced array_add(*state.bodies, tc);
+        }
+    }
+}
+
+// Encodes the recorded build and writes it to the export file, which is `exported.codex` unless
+// `-export_file` was given.
+//
+// Logs an error and writes nothing when the data cannot be encoded or the file cannot be written.
+write_export :: (p: *Metaprogram_Plugin) {
+    state := cast(*Codex_State) p;
+
+    push_allocator(state.owner);
+    encoded, ok := codex_encode(state);
+
+    defer free(encoded);
+
+    if !ok {
+        log_error("Codex: could not encode metadata\n");
+        return;
+    }
+
+    name := ifx state.export_file_supplied then state.export_file else "exported.codex";
+    if !write_entire_file(name, encoded) log_error("Codex: could not write %\n", name);
+}
+
+// Frees everything the plugin recorded, and the plugin itself.
+release_state :: (p: *Metaprogram_Plugin) {
+    state := cast(*Codex_State) p;
+
+    push_allocator(state.owner);
+    free_buffers(*state.builder);
+    if state.modules.data array_free(state.modules);
+    if state.files.data array_free(state.files);
+    if state.bodies.data array_free(state.bodies);
+    if state.export_file.data free(state.export_file);
+    if state.project.data free(state.project);
+    if state.comment.data free(state.comment);
+    if state.url.data free(state.url);
+
+    free(state);
 }
