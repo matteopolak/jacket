@@ -387,7 +387,7 @@ font_glyph :: (font: *Dynamic_Font, utf32: u32, effects: Font_Effects) -> *Glyph
         return glyph;
     }
 
-    page := atlas_create_page(FONT_PAGE_WIDTH, FONT_PAGE_HEIGHT);
+    page := atlas_create_page(font_page_width, font_page_height);
     glyph, error, native_error := atlas_rasterize(page, font.private1, index, utf32);
 
     if error != .NONE || native_error != 0 {

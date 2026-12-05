@@ -1,6 +1,12 @@
-// Starts FreeType. Fonts start it on first use.
+// Starts FreeType and optionally sets the size of the glyph atlas pages (at least 64 by 64). Fonts start it on first use.
 // Sources: [@qiekn/enigmash, src/main.jai:90], [@farzher/clipman, src/stuff.jai:272]
-init_fonts :: () {
+init_fonts :: (_page_size_x: s32 = -1, _page_size_y: s32 = -1) {
+    if _page_size_x >= 0 || _page_size_y >= 0 {
+        assert(_page_size_x >= 64 && _page_size_y >= 64);
+        font_page_width = _page_size_x;
+        font_page_height = _page_size_y;
+    }
+
     if font_library return;
 
     status := FT_Init_FreeType(*font_library);
@@ -90,8 +96,8 @@ destroy :: (font: *Loaded_Font) {
 #scope_module
 font_library: FT_Library;
 
-FONT_PAGE_WIDTH :: 2048;
-FONT_PAGE_HEIGHT :: 1024;
+font_page_width: s32 = 2048;
+font_page_height: s32 = 1024;
 
 Font_Storage :: struct {
     font: *Loaded_Font;

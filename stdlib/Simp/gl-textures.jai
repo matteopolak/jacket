@@ -183,6 +183,7 @@ backend_update_texture :: (texture: *Texture, bitmap: *Bitmap) {
 // - width: in pixels.
 // - height: in pixels.
 // - format: how a pixel is stored, for instance `.RGBA8`.
+// - flags: extra `Texture_Flags`, such as `.sRGB`. `.Render_Target` is always added.
 //
 // ```jai,no_run,skip_on(wasm)
 // #import "Window_Creation";
@@ -195,12 +196,12 @@ backend_update_texture :: (texture: *Texture, bitmap: *Bitmap) {
 // // now draw `target` like any texture
 // ```
 // Sources: [@spvky/room, src/render.jai:81], [@ksnnacar/enet-jai, examples/render_to_texture.jai:32], [@dgrisham/jai-simp, examples/render_to_texture.jai:32]
-texture_create_render_target :: (width: s32, height: s32, format: Texture_Format) -> Texture {
+texture_create_render_target :: (width: s32, height: s32, format: Texture_Format, flags: Texture_Flags = 0) -> Texture {
     result: Texture;
     result.width = width;
     result.height = height;
     result.format = format;
-    result.flags = .Render_Target;
+    result.flags = flags | .Render_Target;
     backend_create_render_target(*result);
 
     return result;
