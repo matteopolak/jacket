@@ -61,11 +61,17 @@ main :: () {
     seen := Seen.{ forbidden = nested };
     watcher: W.File_Watcher(Seen);
 
-    assert(!W.init(*watcher, notice, *seen, event_buffer_size = 0));
+    watcher.buffer_size = 0;
+    assert(!W.init(*watcher, notice, *seen));
     assert(watcher.pool == null);
-    assert(!W.init(*watcher, notice, *seen, merge_window_seconds = -1));
+    watcher = .{};
+    watcher.merge_window_seconds = -1;
+    assert(!W.init(*watcher, notice, *seen));
     assert(watcher.pool == null);
-    assert(W.init(*watcher, notice, *seen, merge_window_seconds = 0, watch_recursively = false));
+    watcher = .{};
+    watcher.merge_window_seconds = 0;
+    watcher.watch_recursively = false;
+    assert(W.init(*watcher, notice, *seen));
     // A failed registration must preserve existing watches and allow retry.
     assert(!W.add_directories(*watcher, absent));
     assert(W.add_directories(*watcher, watched));
@@ -79,7 +85,8 @@ main :: () {
     W.deinit(watcher);
     watcher = .{};
     seen = .{ forbidden = relocated };
-    assert(W.init(*watcher, notice, *seen, merge_window_seconds = 0));
+    watcher.merge_window_seconds = 0;
+    assert(W.init(*watcher, notice, *seen));
     assert(W.add_directories(*watcher, watched));
     #if OS == .LINUX assert(watcher.watch_paths.count == 2);
     assert(F.file_move(child, moved));
@@ -95,7 +102,8 @@ main :: () {
     assert(F.file_delete(direct));
     watcher = .{};
     seen = .{};
-    assert(W.init(*watcher, notice, *seen, events_to_watch = .ADDED | .MODIFIED, merge_window_seconds = 0.2));
+    watcher.merge_window_seconds = 0.2;
+    assert(W.init(*watcher, notice, *seen, events_to_watch = .ADDED | .MODIFIED));
     assert(W.add_directories(*watcher, watched));
     assert(F.write_entire_file(direct, "one"));
     assert(F.write_entire_file(direct, "two"));

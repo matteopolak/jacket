@@ -92,13 +92,18 @@ run_cases :: () {
     #assert !#exists(W.c_pop);
     invalid: W.File_Watcher;
 
-    assert(!W.init(*invalid, changed, merge_window_seconds = -1));
-    assert(!W.init(*invalid, changed, event_buffer_size = 0));
+    invalid.merge_window_seconds = -1;
+    assert(!W.init(*invalid, changed));
+    invalid = .{};
+    invalid.buffer_size = 0;
+    assert(!W.init(*invalid, changed));
+    invalid = .{};
     nonfinite_bits: u32 = 0x7f800000;
     nonfinite: float;
 
     memcpy(*nonfinite, *nonfinite_bits, 4);
-    assert(!W.init(*invalid, changed, merge_window_seconds = nonfinite));
+    invalid.merge_window_seconds = nonfinite;
+    assert(!W.init(*invalid, changed));
     assert(invalid.pool == null && invalid.callback == null);
     W.deinit(invalid);
     root := output_path("portable-tests/watch fixtures");
@@ -120,7 +125,8 @@ run_cases :: () {
     defer free(normalized);
     watcher: W.File_Watcher;
 
-    assert(W.init(*watcher, changed, merge_window_seconds = 0.03));
+    watcher.merge_window_seconds = 0.03;
+    assert(W.init(*watcher, changed));
     assert(W.add_directories(*watcher, normalized));
     assert(watcher.event_streams.count == 1 && watcher.event_streams[0] != null);
     expected = sprint("%/original.txt", normalized);
@@ -140,7 +146,8 @@ run_cases :: () {
     defer free(tracker.path);
     typed: W.File_Watcher(Tracker);
 
-    assert(W.init(*typed, typed_changed, *tracker, merge_window_seconds = 10));
+    typed.merge_window_seconds = 10;
+    assert(W.init(*typed, typed_changed, *tracker));
     polling_context := context;
     polling_context.allocator = (cast(*Allocations) context.allocator.data).base;
     push_context polling_context {
@@ -192,8 +199,11 @@ run_cases :: () {
     shallow: W.File_Watcher(Tracker);
     recursive: W.File_Watcher(Tracker);
 
-    assert(W.init(*shallow, typed_changed, *excluded, watch_recursively = false, merge_window_seconds = 0));
-    assert(W.init(*recursive, typed_changed, *included, merge_window_seconds = 0));
+    shallow.watch_recursively = false;
+    shallow.merge_window_seconds = 0;
+    recursive.merge_window_seconds = 0;
+    assert(W.init(*shallow, typed_changed, *excluded));
+    assert(W.init(*recursive, typed_changed, *included));
     assert(W.add_directories(*shallow, normalized));
     assert(W.add_directories(*recursive, normalized));
     assert(F.write_entire_file(deep, "nested file"));
@@ -245,7 +255,9 @@ run_cases :: () {
     overflow_tracker := Tracker.{ path = normalized };
     overflow: W.File_Watcher(Tracker);
 
-    assert(W.init(*overflow, typed_changed, *overflow_tracker, merge_window_seconds = 0, event_buffer_size = 1));
+    overflow.merge_window_seconds = 0;
+    overflow.buffer_size = 1;
+    assert(W.init(*overflow, typed_changed, *overflow_tracker));
     assert(W.add_directories(*overflow, normalized));
     assert(F.write_entire_file(renamed, "overflow event"));
 
