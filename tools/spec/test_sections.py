@@ -46,6 +46,13 @@ class AssignmentTests(unittest.TestCase):
         self.assertEqual({why: [c["id"] for c in rows] for why, rows in left_out.items()},
                          {"stdlib": ["b"], "low": ["c"], "duplicate": ["d"], "unassigned": ["e"]})
 
+    def test_a_claim_about_a_library_name_is_stdlib_but_a_language_word_is_not(self):
+        self.assertEqual(sections.usable(claim("array_add()")), "stdlib")
+        self.assertEqual(sections.usable(claim("Apollo_Time")), "stdlib")
+        self.assertIsNone(sections.usable(claim("defer")))
+        self.assertIsNone(sections.usable(claim("for_expansion")))
+        self.assertIsNone(sections.usable(claim("pointers")))
+
     def test_a_claim_taken_by_an_internal_section_is_left_out_as_implementation(self):
         internal = sections.Section("compiler", "Compiler", "Scope.", 9, True, (re.compile("backend"),))
         by_section, left_out = sections.assign([claim("LLVM backend", cid="x"), claim("defer", cid="y", text="Other.")], smap() + [internal])

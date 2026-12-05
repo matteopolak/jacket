@@ -10,7 +10,7 @@
 
 [[section]]
 id = "backends"
-order = 78
+order = 79
 internal = true
 title = "Back ends, bytecode and the debugger"
 scope = "The compiler's code generators (LLVM and x64), the bytecode and its interpreter, the optimiser and the built-in debugger."
@@ -18,7 +18,7 @@ subject = ['backend', 'back end', 'bytecode', 'x64', '\bllvm', 'lvm backend', 'o
 
 [[section]]
 id = "compiler"
-order = 79
+order = 80
 internal = true
 title = "The compiler"
 scope = "How the compiler front end works and is used: parsing, preprocessing, dependency resolution, threads, tools and speed."
@@ -502,14 +502,21 @@ subject = ['declaration', 'variable', 'global', 'local', 'forward', 'redeclar', 
 
 [[section]]
 id = "targets"
-order = 77
+order = 78
 title = "Targets and platforms"
 scope = "Targets, cross-compilation and platform selection."
 subject = ['target', 'cross', 'wasm', '\bios\b', 'platform', '\bos\b', 'linux', 'windows', '\bcpu\b']
 
 [[section]]
-id = "build-system"
+id = "linking"
 order = 76
+title = "Linking and libraries"
+scope = "Linking, static and dynamic libraries and the C runtime."
+subject = ['link', 'dll', 'libraries and dll', 'dynamic librar', 'sdl distribution', 'crt ', 'static executable', 'unshared']
+
+[[section]]
+id = "build-system"
+order = 77
 title = "The build system"
 scope = "Build options, targets, cross-compilation, linking, output files and compiler command-line options."
 subject = ['build', 'option', 'target', 'cross', 'link', 'output', 'wasm', '\bios\b', 'command[- ]line', 'platform', '\bos\b', 'linux', 'windows', 'cpu', '-debug', 'release', 'debug and', 'import_dir', 'libraries and dll', 'sdl distribution', 'crt ', 'working directory', 'imported files', 'program ordering', 'dynamic librar', 'unshared', 'static executable', 'dll']
