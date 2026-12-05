@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use super::{error, parse, proc_of, value};
 use crate::ast::*;
+use crate::parser::parse_file;
 use crate::source::FileId;
 
 // -- diagnostics ----------------------------------------------------------------
@@ -403,4 +404,18 @@ fn a_statement_ending_in_an_unclosed_block_covers_the_block() {
         assert!(decl.span.end >= value.span.end, "{text:?}");
         assert!(first.span.end >= decl.span.end, "{text:?}");
     }
+}
+
+#[test]
+fn a_procedure_declaration_must_name_its_parameters() {
+    let diagnostic = parse_file(FileId(0), "abs :: (s32) -> s32 #foreign libc;").unwrap_err();
+
+    assert_eq!(
+        diagnostic.code,
+        crate::diagnostics::Code::ParseUnnamedParameter
+    );
+    assert!(error("f :: (s32) -> s32 { return 1; }").contains("names its parameters"));
+    // A procedure type has no parameter names to write.
+    parse("g: (s32) -> s32;");
+    parse("h :: (a: s32) -> s32 #foreign libc;");
 }

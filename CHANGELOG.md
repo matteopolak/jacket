@@ -83,6 +83,7 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - A `for` loop that names an `it` or `it_index` its custom iterator does not declare is reported at the name.
 - A macro's `` `return ``, `` `defer ``, `` `push_context,defer_pop `` and `` `name `` warn (`deprecated-backtick`).
 - `jacket migrate` rewrites those backtick forms and a `for_expansion`'s `` `it := x `` to `#scope_bind`.
+- A procedure declaration with an unnamed parameter, such as `abs :: (s32) -> s32 #foreign libc;`, is an error (`parse-unnamed-parameter`).
 
 #### Standard library
 
