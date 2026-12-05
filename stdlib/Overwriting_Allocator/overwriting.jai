@@ -36,7 +36,6 @@ get_overwriting_allocator :: (base_allocator: Allocator = .{}, overwrite_byte: u
     return .{ overwriting_allocator_proc, wrapper };
 }
 
-#scope_module
 // The allocator procedure; use it through the `Allocator` from [get_overwriting_allocator].
 overwriting_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .CAPS {
@@ -88,7 +87,6 @@ overwriting_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_si
 
     return null;
 }
-#scope_export
 
 #scope_file
 H :: #import "Hash_Table";
