@@ -1,4 +1,4 @@
-//! Real allocation through the canonical runtime, or an explicit isolated candidate.
+//! Real allocation through the runtime the standard library ships.
 use std::{path::PathBuf, process::Command};
 
 use test_support::TempDir;
@@ -26,21 +26,8 @@ fn finalized_workspace_sizes_allocate_real_runtime_storage() {
         .join("../..")
         .canonicalize()
         .unwrap();
-    // Isolate fixture staging while checking the production library when available.
     let dir = TempDir::new("runtime-configuration-cli");
-    let library = if root.join("stdlib/prelude/module.jai").is_file() {
-        root.join("stdlib")
-    } else {
-        let library = dir.join("stdlib");
-
-        checked(
-            Command::new("python3")
-                .arg(root.join("tests/compiler/semantics/runtime-configuration/stage-candidate.py"))
-                .arg("--destination")
-                .arg(&library),
-        );
-        library
-    };
+    let library = root.join("stdlib");
     let source = root.join("tests/compiler/semantics/runtime-configuration/allocation.jai");
     let interpreted = checked(
         Command::new(env!("CARGO_BIN_EXE_jaic"))
