@@ -22,7 +22,7 @@ A process that dies inside a block cannot restore the console. Threads printing 
 
 ## Changing it
 
-- The console is reached through `Console_Backend { query, apply }`; `install_backend` swaps it, `reset_console_backend` restores it. Tests install a fake.
+- The console is reached through `Console_Hooks { query, apply }`; `install_backend` swaps it. Tests install a fake.
 - A new style bit goes in `attributes_with_color` and the fake test.
 - Parameters live in `stdlib/Print_Color/module.jai`. `SAVE_RESTORE_ON_WINDOWS` is per import. `USE_ANSI_CODES_ON_WINDOWS` is a program parameter (`#import "Print_Color"()(USE_ANSI_CODES_ON_WINDOWS = true)`), shared by all imports.
 

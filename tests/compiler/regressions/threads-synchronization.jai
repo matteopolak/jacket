@@ -310,6 +310,32 @@ main :: () {
         assert(context.thread_index == 0);
     }
 
+    // A thread can use storage the caller hands it for temporary storage.
+    {
+        storage: Temporary_Storage;
+
+        storage.data = cast(*u8) alloc(4096);
+        assert(storage.data != null);
+        storage.size = 4096;
+        defer free(storage.data);
+        observed: Observed;
+        thread: Thread;
+        thread.data = *observed;
+        scoped := context;
+
+        push_context, defer_pop scoped;
+        context.logger = capture_logger;
+        context.logger_data = *observed;
+        assert(thread_init(*thread, look_at_context, 0, *storage));
+        assert(thread.starting_temporary_storage.data == storage.data);
+        assert(thread.starting_temporary_storage.size == storage.size);
+        thread_start(*thread);
+        assert(thread_is_done(*thread, -1));
+        thread_deinit(*thread);
+        assert(observed.temporary_is_own, "talloc used the caller's storage");
+        assert(storage.data != null && storage.size == 4096);
+    }
+
     print("ok\n");
 }
 

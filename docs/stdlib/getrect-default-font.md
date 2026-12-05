@@ -1,11 +1,14 @@
 # GetRect default font
 
-GetRect draws text with Noto Sans when the widget's theme names no font, so a UI works without loading any font first.
+GetRect draws text with Noto Sans when neither the widget's theme nor `ui_init` names a font, so a UI works without loading any font first.
 
 ```jai
-ui_init();               // text in Noto Sans
-theme.font = my_font;    // this theme always uses my_font
+ui_init();                                   // text in Noto Sans
+ui_init(#run read_entire_file("my.ttf"));   // text in my.ttf, sized the same way
+theme.font = my_font;                        // this theme always uses my_font
 ```
+
+`ui_init`'s `default_font` replaces the bundled font.
 
 ## Font selection
 
@@ -15,7 +18,7 @@ theme.font = my_font;    // this theme always uses my_font
 2. `default_overall_theme.font`.
 3. The default font, at a size that follows the rectangle.
 
-The default font's bytes are `stdlib/internal/fonts/NotoSans-Regular.ttf`. GetRect reads that file at compile time and embeds it in the program.
+The default font's bytes are the `default_font` given to `ui_init`, or `stdlib/internal/fonts/NotoSans-Regular.ttf`. GetRect reads that file at compile time and embeds it in the program.
 
 The pixel height is `0.6 * rect height`, rounded, so a 60-pixel button gets 36-pixel text. That follows the official GetRect, whose text also scales with the button. Each size is loaded once through `Draw_Procs.get_font_at_size` and kept until the next `ui_init`. The cache grows by one font per distinct rectangle height, so a UI that animates heights loads many sizes.
 

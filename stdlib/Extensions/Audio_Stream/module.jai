@@ -9,6 +9,7 @@
 W :: #import "Wav_File";
 A :: #import "Adpcm";
 V :: #import "stb_vorbis";
+Extras :: #import "internal/audio/wav-extras";
 #scope_export
 
 // An open decoder. Keep it on one thread, close it before reuse, and do not copy it.
@@ -25,7 +26,7 @@ Reader :: struct {
     album: string;
     title: string;
     format: W.Waveformatex;
-    extra: W.Wave_Extra_Info;
+    extra: Extras.Wav_Extras;
     offset: s64;
     block: [] u8;
     decoded: [] s16;

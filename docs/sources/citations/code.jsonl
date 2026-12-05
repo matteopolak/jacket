@@ -739,6 +739,7 @@
 {"declaration": "Bucket_Array.find_and_occupy_empty_slot", "key": "davidcolson/photon", "locator": "source/document.jai:405", "tier": "code", "date": "2026-11-19"}
 {"declaration": "Bucket_Array.find_and_occupy_empty_slot", "key": "dlandahl/theos-2", "locator": "userspace/modules/Operating_System.jai:30", "tier": "code", "date": "2026-04-21"}
 {"declaration": "Bucket_Array.find_and_occupy_empty_slot", "key": "rluba/uniform", "locator": "nfa.jai:172", "tier": "code", "date": "2026-12-03"}
+{"declaration": "Bucket_Array.operator*[]", "key": "n00bmind/reflector", "locator": "src/reflect_binary_fb.jai:43", "tier": "code", "date": "2026-12-05"}
 {"declaration": "BuildCpp.Build_Type", "key": "kevinw/peel", "locator": "modules/CMake_Module/module.jai:57", "tier": "code", "date": "2026-05-08"}
 {"declaration": "BuildCpp.build_cpp", "key": "demonkingswarn/dix", "locator": "stb_c_lexer/generate.jai:24", "tier": "code", "date": "2026-12-03"}
 {"declaration": "BuildCpp.build_cpp", "key": "demonkingswarn/josh", "locator": "modules/dix/stb_c_lexer/generate.jai:24", "tier": "code", "date": "2026-11-15"}
