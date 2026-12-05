@@ -206,10 +206,10 @@ copy_to_permanent :: (path: Path) -> Path {
 // free_permanent(permanent);
 // ```
 // Sources: [@breush/lava-jai, modules/Chamber/logger.jai:24], [@c4llv07e/jai_projects, file_browser.jai:235]
-free_permanent :: (using path: Path) {
-    free(header_string);
-    for word: words free(word);
-    array_free(words);
+free_permanent :: (path: Path) {
+    free(path.header_string);
+    for word: path.words free(word);
+    array_free(path.words);
 }
 
 #scope_file
