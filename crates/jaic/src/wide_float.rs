@@ -911,6 +911,12 @@ mod tests {
         u128::from_le_bytes(b)
     }
 
+    /// 2^`exponent` for a normal exponent, built from its bits: `powi` may differ in the last place
+    /// between runs under Miri.
+    fn pow2(exponent: i32) -> f64 {
+        f64::from_bits(u64::try_from(1023 + exponent).unwrap() << 52)
+    }
+
     #[test]
     fn known_encodings() {
         // 1.0 and 1/3 as x87 and binary128 bit patterns.
@@ -949,14 +955,14 @@ mod tests {
 
         assert_eq!(half(1.0), 0x3c00);
         // Halfway cases go to the even neighbour; just past halfway rounds up.
-        assert_eq!(half(1.0 + 2f64.powi(-11)), 0x3c00);
-        assert_eq!(half(1.0 + 3.0 * 2f64.powi(-11)), 0x3c02);
-        assert_eq!(half(1.0 + 2f64.powi(-11) + 2f64.powi(-40)), 0x3c01);
+        assert_eq!(half(1.0 + pow2(-11)), 0x3c00);
+        assert_eq!(half(1.0 + 3.0 * pow2(-11)), 0x3c02);
+        assert_eq!(half(1.0 + pow2(-11) + pow2(-40)), 0x3c01);
         assert_eq!(half(65504.0), 0x7bff);
         assert_eq!(half(65519.0), 0x7bff);
         assert_eq!(half(65520.0), 0x7c00);
-        assert_eq!(half(2f64.powi(-25)), 0);
-        assert_eq!(half(1.5 * 2f64.powi(-24)), 2);
+        assert_eq!(half(pow2(-25)), 0);
+        assert_eq!(half(1.5 * pow2(-24)), 2);
         assert_eq!(half(-0.0), 0x8000);
         assert_eq!(half(f64::NEG_INFINITY), 0xfc00);
         assert_eq!(to_f64(h, &from_f64(h, 0.1)), 0.099_975_585_937_5);
@@ -1090,13 +1096,13 @@ mod tests {
         for fmt in ALL {
             // 1 + 2^-60 is exact in both formats, not in f64.
             let one = from_f64(fmt, 1.0);
-            let tiny = from_f64(fmt, 2f64.powi(-60));
+            let tiny = from_f64(fmt, pow2(-60));
             let sum = arith(fmt, Arith::Add, &one, &tiny);
 
             assert_eq!(compare(fmt, &sum, &one), Some(Ordering::Greater));
             let back = arith(fmt, Arith::Sub, &sum, &one);
 
-            assert_eq!(to_f64(fmt, &back), 2f64.powi(-60));
+            assert_eq!(to_f64(fmt, &back), pow2(-60));
             assert_eq!(to_f64(fmt, &sum), 1.0);
         }
     }
