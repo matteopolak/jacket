@@ -10,7 +10,7 @@
 
 [[section]]
 id = "backends"
-order = 61
+order = 78
 internal = true
 title = "Back ends, bytecode and the debugger"
 scope = "The compiler's code generators (LLVM and x64), the bytecode and its interpreter, the optimiser and the built-in debugger."
@@ -18,309 +18,393 @@ subject = ['backend', 'back end', 'bytecode', 'x64', '\bllvm', 'lvm backend', 'o
 
 [[section]]
 id = "compiler"
-order = 62
+order = 79
 internal = true
 title = "The compiler"
 scope = "How the compiler front end works and is used: parsing, preprocessing, dependency resolution, threads, tools and speed."
 subject = ['parser', 'preprocessor', 'jailsp', 'jailint', 'sokubon', 'test suite', 'thread', 'dependenc', 'binary cache', '^jai compiler', '^jaic$', '^jai$', '^compiler$', '^preload', 'lexer', 'lexing', 'profil', 'jai (headers|templates|syntax|game engine|application)', 'type checking', 'type system', 'compiler (front|pipeline|stage|pass|perform|speed|parallel|implementation|architecture|fuzz|test|bug|telemetry|memory|job|distribution|book|beta|benchmark|startup|timing|maintain|restructur|self|bootstrap|commit|conversation|correct|lock|representation|size|toolkit|pump|pipe|script|system|change|workflow|execution|parsing|progress|extension|debug)', 'bootstrap', 'self-host', 'native compiler', 'command[- ]line argument', 'plugin argument', 'linker argument', 'workspace argument', 'jai (lsp|editors|distribution|grammar|web|how-to|tests|changes|source)', 'yielding', 'recursive descent', 'tree-sitter', 'parse tree', 'front-end', 'job system', 'incremental', 'parallel lexing', 'state-machine scanner', 'visual studio', 'lld', '^mod3', '^entities$', 'entity storage', '^atom', 'hash tables? for', '^(print|sprint)$', 'compile speed', 'compile-time (sanitizers|crash|networking)']
 
 [[section]]
+id = "for-expansion"
+order = 56
+title = "for_expansion and iterator macros"
+scope = "`for_expansion` macros, iterator names and loop controls."
+subject = ['for_expansion', 'for[- ]?(loop )?(expansion|macro)', 'for expansion', 'iterator (block|declaration|names?|system|initialization|remove|loop)', 'iterator_next', 'for macro', 'for-loop (expansion|iterator|extensions|visit)', 'custom (iterators|`for`)']
+
+[[section]]
 id = "for-loops"
-order = 43
+order = 55
 title = "for loops and for_expansion"
 scope = "The `for` statement over ranges, arrays and custom iterators, and the `for_expansion` macros that define how a type is iterated."
-subject = ['\bfor\b', 'iterator', 'iteration']
+subject = ['^for\b', '\bfor[- ](loops?|statement|range|in|macro|expansion|/while)', 'iterator', 'iteration', 'for_expansion', 'for expansion']
 
 [[section]]
 id = "defer"
-order = 44
+order = 57
 title = "defer"
 scope = "The `defer` statement and when deferred code runs."
 subject = ['\bdefer', 'resource cleanup']
 
 [[section]]
 id = "using"
-order = 45
+order = 58
 title = "using"
 scope = "The `using` keyword on declarations, parameters, struct members and imports."
 subject = ['\busing\b', 'usings']
 
 [[section]]
 id = "errors"
-order = 46
+order = 59
 title = "Errors and diagnostics"
 scope = "What the compiler reports as an error, how programs report errors, and the error-return idiom."
 subject = ['\berrors?\b', 'undeclared', 'compiler_report', 'diagnostic', 'error return', '\bwarnings?\b', 'silent check', 'division by zero']
 
 [[section]]
 id = "compile-time-execution"
-order = 54
+order = 67
 title = "Compile-time execution"
 scope = "Running code at compile time: what can run, what it can touch and what it returns."
 subject = ['compile[- ]time (code )?(execution|evaluation|function|procedure|call|program|value|result)', '^compile[- ]time$', 'running at compile time', 'compile-time and runtime', 'compile-time (check|dispatch|specializ|operations|metacode|template|text|serial)']
 
 [[section]]
 id = "or-operators"
-order = 41
+order = 53
 title = "or_else and or_return"
 scope = "The `or_else` and `or_return` macros for handling failure values."
 subject = ['or_else', 'or_return', 'or else', 'or return']
 
 [[section]]
 id = "backticks"
-order = 39
+order = 51
 title = "Backticks"
 scope = "The backtick in macros, which names or acts in the caller's scope."
 subject = ['backtick']
 
 [[section]]
 id = "code-values"
-order = 40
+order = 52
 title = "Code values and #code"
 scope = "`#code` values, code parameters, `code_of` and inserting code into a macro."
 subject = ['#code', '\bcode\b', 'code_of', 'unquote', 'code nodes?']
 
 [[section]]
+id = "scope-values"
+order = 50
+title = "Scope values and #scope_* directives"
+scope = "The `Scope` type, `#scope_caller`, `#scope_bind`, `#scope_make`, `#insert,scope` and member lookup on a scope value."
+subject = ['#scope_(caller|bind|make|ident|\*)', 'scope_caller', 'insert,scope', '(?-i:^Scope$)']
+
+[[section]]
 id = "macro-scope"
-order = 38
+order = 49
 title = "Macro expansion and scope"
 scope = "How a macro call is expanded, where its names resolve and what it can see or export."
 subject = ['hygien', 'expansion', 'macro.*(scope|export|visib|insert|context|namespace|identifier|substitut|instantiat|lexical|term)', 'scope macro', 'scope close macro']
 
 [[section]]
+id = "macro-calls"
+order = 48
+title = "Macro declarations, parameters and calls"
+scope = "Declaring a macro, its parameters and arguments, calls and return."
+subject = ['macro (arguments?|parameters?|varargs|calls?|declarations?|form|return|overload|code arg|call)', 'anonymous macro', '(return|must) in (a )?macros?', 'return inside a macro', '^macros? (and|with|in)', 'attach macro', 'assert\w* macro', 'loop macro', 'x macros', 'normal macro', 'special macro']
+
+[[section]]
 id = "macros"
-order = 37
+order = 47
 title = "Macros"
 scope = "Macros and `#expand`: declarations, parameters, arguments and return."
 subject = ['macro', '#expand']
 
 [[section]]
 id = "modify"
-order = 34
+order = 44
 title = "#modify"
 scope = "The `#modify` directive on procedures and structs."
 subject = ['#modify', '\bmodify\b', 'compiler_modify', 'modify (proc|direct)']
 
 [[section]]
 id = "baking"
-order = 35
+order = 45
 title = "Baking arguments"
 scope = "`#bake_arguments`, `#bake_values` and baked constants."
 subject = ['\bbake', '#bake', 'autobake', 'auto-value bake', 'value bake']
 
 [[section]]
 id = "operator-overloading"
-order = 14
+order = 17
 title = "Operator overloading"
 scope = "Defining operators for your own types."
 subject = ['operator (overload|equal|call|resolution)', 'overload.*operator', 'custom operator', 'operators? overload', 'operator.*overload']
 
 [[section]]
 id = "overloading"
-order = 36
+order = 46
 title = "Procedure overloading"
 scope = "Overloaded procedures, overload sets and how a call picks one."
 subject = ['overload', '^generic resolution']
 
 [[section]]
 id = "polymorphic-structs"
-order = 32
+order = 42
 title = "Polymorphic structs"
 scope = "Structs with `$` parameters and how they are instantiated."
 subject = ['polymorphic struct', 'struct polymorph', 'generic struct', 'structs? polymorph', 'polymorph(ing)? (a )?struct', 'polymorphic structures', 'non-polymorphic structs', 'polyuse']
 
 [[section]]
 id = "polymorph-solving"
-order = 33
+order = 43
 title = "How polymorphic calls are matched"
 scope = "How a polymorphic call is matched, instantiated, shared and reused."
 subject = ['polymorph (match|solver|resolution|stealing|proposal|steal|clones|report|flags|location|copying|source)', 'polymorphism (steal|report|depth)', 'polymorphic (procedure )?(matching|instantiation|deduplication|detection|inference|evaluation|generation|specializ|solving|recompilation|compilation|overload|copies|call matching|resolution|type resolution)', 'polymorph_match', 'do polymorph', 'find matching', 'respecializ', 'dynamic (re)?special', 'polyproposal', 'uninstantiated', 'instantiation']
 
 [[section]]
 id = "polymorphic-types"
-order = 29
+order = 38
 title = "Polymorphic types and variables"
 scope = "Polymorphic type parameters, `$` variables, autopoly and size polymorphism."
 subject = ['polymorphic (types?|variables?|values?|data|objects|sizes|type)', 'polymorph variable', '\$t', '\$ type', 'autopoly', 'auto-poly', 'force infer', 'size polymorphism', 'potential polymorph']
 
 [[section]]
 id = "polymorphic-parameters"
-order = 30
+order = 39
 title = "Polymorphic parameters"
 scope = "`$` parameters, polymorphic arguments and return types of polymorphic procedures."
 subject = ['polymorphic (procedure |function )?(arguments?|parameters?|return)', '^\$', 'polymorphic .*(signature|headers?)', 'polymorph procedure headers', 'return-type']
 
 [[section]]
+id = "polymorphic-functions"
+order = 40
+title = "Polymorphic functions"
+scope = "Declaring and calling polymorphic functions and routines."
+subject = ['polymorphic (functions?|routines?)', 'recursive polymorphic', 'generic', 'non-polymorphic functions', 'compile-time polymorphism', '^polymorphism (cleanup|documentation|system)']
+
+[[section]]
 id = "polymorphism"
-order = 31
+order = 41
 title = "Polymorphic procedures"
 scope = "Polymorphic procedures: `$` parameters, polymorphic types and values, return types."
 subject = ['polymorph', '\$', 'generic', 'return-type', '\[\.\.\]', 'autopoly', 'auto-poly', 'force infer']
 
 [[section]]
 id = "intrinsics"
-order = 59
+order = 75
 title = "Intrinsics, atomics and assembly"
 scope = "Compiler intrinsics, atomic operations, SIMD and inline `#asm`."
 subject = ['intrinsic', 'atomic', 'compare_and_swap', 'compare_exchange', 'cmpxchg', 'simd', '#asm', '\basm\b', 'assembl', 'inline asm', 'rdrand', 'rdseed', '\bswap\b', 'byte_swap', 'popcount', 'rdpmc', 'mem(set|copy|cmp|comp)', 'memcpy', 'imem']
 
 [[section]]
 id = "lambdas"
-order = 27
+order = 36
 title = "Lambdas and nested procedures"
 scope = "Anonymous procedures, quick lambdas, nested and local procedures and captures."
 subject = ['lambda', 'closure', 'anonymous procedure', 'nested procedure', 'local procedure', 'quick procedure', 'quicklambda']
 
 [[section]]
 id = "foreign"
-order = 28
+order = 37
 title = "Foreign procedures and C calls"
 scope = "`#foreign` procedures, `#c_call` and calling conventions."
 subject = ['#c_call', 'c[- ]call', '#foreign', 'foreign', 'calling convention', 'c (functions|varargs|procedure)', 'jai calling']
 
 [[section]]
 id = "returns"
-order = 26
+order = 35
 title = "Return values"
 scope = "Return values, multiple returns, named returns and `#must`."
 subject = ['\breturn', '#must', '\bmust\b', 'overreturn']
 
 [[section]]
+id = "varargs"
+order = 32
+title = "Variadic arguments"
+scope = "Variadic parameters, spreading arrays into arguments and `..`."
+subject = ['vararg', 'verarg', 'variadic', 'spread']
+
+[[section]]
+id = "default-arguments"
+order = 33
+title = "Default, named and optional arguments"
+scope = "Default values, named arguments and optional arguments."
+subject = ['default (arg|param)', 'named (arg|param)', 'optional arg', 'default struct arg', 'procedure default', '^default parameters?', 'specified param', 'explicit param']
+
+[[section]]
 id = "arguments"
-order = 25
+order = 34
 title = "Parameters and arguments"
 scope = "Parameters, default and named arguments, varargs and how arguments are passed."
 subject = ['argument', 'parameter', 'vararg', 'verarg', 'variadic', 'spread', '^out\b', 'immutable']
 
 [[section]]
 id = "entry-point"
-order = 23
+order = 30
 title = "The program entry point"
 scope = "`main` and how the compiler picks the entry point."
 subject = ['entry point', '^main', 'main (function|procedure)']
 
 [[section]]
 id = "inlining"
-order = 24
+order = 31
 title = "Inlining"
 scope = "`inline` procedures and calls."
 subject = ['inlin']
 
 [[section]]
 id = "procedure-types"
-order = 22
+order = 29
 title = "Procedure types and values"
 scope = "Procedure types, pointers and values."
 subject = ['(function|procedure) (types?|pointers?|values?|references?|header type|signatures?)', '^#type', '#type ']
 
 [[section]]
+id = "compile-time-procedures"
+order = 28
+title = "Compile-time procedures"
+scope = "Procedures that run at compile time and compiler-provided procedures."
+subject = ['compile[- ]time[- ](only )?(procedure|function)s?', 'compiler (procedure|function)s?', 'compile-time-only', 'generated (functions?|procedures?)', 'function purity', 'deprecated procedure', 'compiled procedures']
+
+[[section]]
+id = "procedure-calls"
+order = 26
+title = "Procedure calls"
+scope = "Calling procedures: call syntax, resolution and evaluation."
+subject = ['(procedure|function)s? calls?', '^procedure calls?', '\bcalls?\b', 'procedure call', 'procedure-call', 'call-site']
+
+[[section]]
+id = "procedure-declarations"
+order = 27
+title = "Procedure declarations and bodies"
+scope = "Declaring procedures: headers, bodies, signatures and notes."
+subject = ['(procedure|function)s? (bod|header|declar|definit|signature|name|note|scope|flag|compil|parsing)', 'function (bod|signature|declar)', 'procedure-body', 'procedure body']
+
+[[section]]
 id = "procedures"
-order = 21
+order = 25
 title = "Procedures"
 scope = "Procedure declarations, types, calls, inlining and notes."
 subject = ['procedure', 'function', '\bcalls?\b', 'caller_location', '#caller', '^main$', '#type', '^inline$', 'program entry', 'entry point', '^inlin']
 
 [[section]]
 id = "directives-run"
-order = 50
+order = 63
 title = "#run"
 scope = "The `#run` directive and `#run_and_insert`."
 subject = ['#run', '^run\b', '\brun\b', 'run[- ]', '#attempt_run', 'stallable', 'auto run']
 
 [[section]]
 id = "directives-insert"
-order = 51
+order = 64
 title = "#insert and body text"
 scope = "`#insert`, `#body_text` and here strings."
 subject = ['#insert', '^insert', 'insert directive', 'inserted', '\binserter', 'body[_ ]text', 'scope insertion', 'insert scope', 'here string', '#string', '#placeholder']
 
 [[section]]
 id = "static-if"
-order = 52
+order = 65
 title = "Static if"
 scope = "Compile-time `#if`."
 subject = ['#if', 'static if', 'compile-time if']
 
 [[section]]
 id = "imports"
-order = 53
+order = 66
 title = "Imports, loads and file scopes"
 scope = "`#import`, `#load`, module lookup and the file, module and export scopes."
 subject = ['#(import|load|scope|exists|filepath|foreign_system_library|foreign_library)', '\bimports?\b', '^modules?$', '\bmodules\b', '\bload\b', 'module (loading|lookup|namespace)', 'namespac', 'scope (export|file|module|directive)', 'local modules', 'multi-file', 'single-file']
 
 [[section]]
 id = "directives"
-order = 49
+order = 62
 title = "Directives and notes"
 scope = "Other `#` directives and `@` notes."
 subject = ['#(assert|compile_time|body_text|dump|poke_name|complete|debug|program_export|no_reset|no_padding|align|elsewhere|as|overlay|constructor|destructor|bytes|char|depends)', 'directive', '\bnotes?\b', 'annotation', '^@', 'poke name', 'no_reset', 'overlay']
 
 [[section]]
 id = "enums"
-order = 18
+order = 22
 title = "Enums"
 scope = "Enum declarations, values, flags and `is_set`."
 subject = ['\benum', 'enumeration', 'is_?set', 'flag enums', 'enum_flags']
 
 [[section]]
 id = "unions"
-order = 19
+order = 23
 title = "Unions and tagged unions"
 scope = "Union and tagged-union declarations and use."
 subject = ['\bunion', 'tagged', 'discriminated', 'algebraic', 'sum types?']
 
 [[section]]
 id = "constructors"
-order = 20
+order = 24
 title = "Constructors and destructors"
 scope = "Struct constructors and destructors and when they run."
 subject = ['constructor', 'destructor', 'construct', 'destruct', '^delete$', '^new$', '`new`']
 
 [[section]]
 id = "struct-layout"
-order = 17
+order = 21
 title = "Struct layout and data layout"
 scope = "Alignment, padding, packing, size, placement, SOA and bitfields."
 subject = ['alignment', 'padding', 'packing', 'struct (size|sizing|layout|offsets|placement|member layout|packing)', '#place', 'bitfield', 'bit field', '\bsoa', 'aosoa', 'struct of arrays', 'array of structs', 'layout', '#align', '16-byte structs']
 
 [[section]]
 id = "struct-initialization"
-order = 16
+order = 20
 title = "Struct literals and initialization"
 scope = "Struct and array literals, initializers and default values."
 subject = ['(struct|structure|array|anonymous struct|tagged union) (literals?|initiali)', 'struct(ure)? (literals?|initiali|default)', 'struct.*initiali', 'initializers?$', 'default values? in structs', 'struct default', 'zero-initialized struct', 'uninitialized struct']
 
 [[section]]
+id = "struct-members"
+order = 19
+title = "Struct members and access"
+scope = "Members, fields, member access and dereferencing struct pointers."
+subject = ['struct (members?|fields?|member|dereference|pointers?|subscripts?)', '\bmember', '\.members', 'struct.*(dereference|pointer)']
+
+[[section]]
 id = "structs"
-order = 15
+order = 18
 title = "Structs"
 scope = "Struct declarations, members, nesting, pointers to structs and comparison."
 subject = ['\bstruct', '\bmember', '\.members']
 
 [[section]]
 id = "context"
-order = 47
+order = 60
 title = "The context"
 scope = "The implicit `context`, `push_context` and `#add_context`."
 subject = ['context']
 
 [[section]]
 id = "allocators"
-order = 48
+order = 61
 title = "Allocators and temporary storage"
 scope = "Allocators, `new`, `alloc`, heap and temporary storage."
 subject = ['allocat', 'temporary storage', 'temp(orary)? ', '^alloc', 'heap', 'memory management', 'pool']
 
 [[section]]
 id = "control-flow"
-order = 42
+order = 54
 title = "Control flow"
 scope = "`if`, `ifx`, `switch`, `while`, `goto`, `break`, `continue` and `assert`."
 subject = ['\bif\b', '\bifx\b', 'switch', 'while', 'goto', 'break', 'continue', 'loop', '\bcase', 'assert', 'conditional', 'pattern matching', '\bpause\b', 'blocks?$', 'zero-length statements', 'short form', '^then$', '^statements?$']
 
 [[section]]
+id = "bit-operators"
+order = 16
+title = "Bitwise operators and shifts"
+scope = "Bitwise operators, shifts and swizzling."
+subject = ['shift', 'bitwise', 'swizzl', 'logical xor', 'non-checked']
+
+[[section]]
+id = "comparison"
+order = 15
+title = "Comparison and assignment"
+scope = "Comparison, equality and assignment operators."
+subject = ['comparison', '\bequal', 'assignment', 'compar']
+
+[[section]]
 id = "operators"
-order = 13
+order = 14
 title = "Operators and expressions"
 scope = "Operators, precedence and the conditional expression `ifx`."
 subject = ['operator', 'shift', 'bitwise', 'arithmetic', 'assignment', 'question mark', 'expression', 'comparison', 'precedence', 'parenthes', 'swizzl', 'non-checked', 'logical xor', '^(addition|division|equal|sum|round)$']
@@ -334,52 +418,59 @@ subject = ['lexical', 'token', 'comment', 'keyword', 'tokeniz', 'semicolon', '(s
 
 [[section]]
 id = "type-info"
-order = 12
+order = 13
 title = "Type information and reflection"
 scope = "`Type_Info`, `type_of`, runtime type information and reflection."
 subject = ['type[ _]info', 'type_info', 'reflection', 'introspection', 'runtime type', 'type table', 'type of', 'type_of', 'type reflection']
 
 [[section]]
 id = "type-inference"
-order = 11
+order = 12
 title = "Type inference"
 scope = "How the compiler infers the type of a declaration or expression."
 subject = ['inference', 'infer']
 
 [[section]]
 id = "casts"
-order = 10
+order = 11
 title = "Casts and conversions"
 scope = "Explicit casts, `xx`, implicit conversions and numeric conversions."
 subject = ['\bcasts?\b', 'casting', 'autocast', '\bacast', 'conversion', '^cast']
 
 [[section]]
 id = "pointers"
-order = 7
+order = 8
 title = "Pointers"
 scope = "Pointers, dereferencing, relative pointers and null."
 subject = ['pointer', 'dereference', '\bnull\b', 'null checks', 'relative (strings?|sized)', 'ownership']
 
 [[section]]
 id = "arrays"
-order = 8
+order = 9
 title = "Arrays and slices"
 scope = "Fixed, resizable and dynamic arrays, slices, bucket arrays and bounds checking."
 subject = ['array', 'slice', 'bounds', 'bucket']
 
 [[section]]
 id = "strings"
-order = 9
+order = 10
 title = "Strings"
 scope = "The `string` type: data, comparison and conversion."
 subject = ['\bstrings?\b', 'string ']
 
 [[section]]
 id = "types"
-order = 6
+order = 7
 title = "Types"
 scope = "Built-in and user-defined types: integers, floats, bool, `any`, optional, aliases and `size_of`."
 subject = ['\btypes?\b', 'type ', 'bool', '\boptional', 'distinct', 'size_of', 'alias', 'integer', 'float', 'vector', 'matrix', 'static typing', '^any$', 'overflow', 'literals?$', 'byte', '^int$', 'nominal typing']
+
+[[section]]
+id = "scope-export"
+order = 6
+title = "Scope export and visibility"
+scope = "Exporting declarations from a scope and what is visible where."
+subject = ['export', 'public', 'visib']
 
 [[section]]
 id = "scopes"
@@ -410,36 +501,64 @@ scope = "Variable declarations, compound declarations, order and globals."
 subject = ['declaration', 'variable', 'global', 'local', 'forward', 'redeclar', ':=', '^default$']
 
 [[section]]
+id = "targets"
+order = 77
+title = "Targets and platforms"
+scope = "Targets, cross-compilation and platform selection."
+subject = ['target', 'cross', 'wasm', '\bios\b', 'platform', '\bos\b', 'linux', 'windows', '\bcpu\b']
+
+[[section]]
 id = "build-system"
-order = 60
+order = 76
 title = "The build system"
 scope = "Build options, targets, cross-compilation, linking, output files and compiler command-line options."
 subject = ['build', 'option', 'target', 'cross', 'link', 'output', 'wasm', '\bios\b', 'command[- ]line', 'platform', '\bos\b', 'linux', 'windows', 'cpu', '-debug', 'release', 'debug and', 'import_dir', 'libraries and dll', 'sdl distribution', 'crt ', 'working directory', 'imported files', 'program ordering', 'dynamic librar', 'unshared', 'static executable', 'dll']
 
 [[section]]
 id = "messages"
-order = 56
+order = 72
 title = "The compiler message loop"
 scope = "`compiler_wait_for_message`, message kinds and intercepting a build."
 subject = ['message', 'intercept', 'compiler_wait', 'typechecked_all_we_can', 'type_checked', 'compiler (pump|events?)']
 
 [[section]]
 id = "workspaces"
-order = 57
+order = 73
 title = "Workspaces"
 scope = "Creating, configuring and compiling workspaces."
 subject = ['workspace']
 
 [[section]]
 id = "syntax-trees"
-order = 58
+order = 74
 title = "Syntax trees and code nodes"
 scope = "The `Code_*` node types, getting nodes and modifying syntax trees."
 subject = ['syntax[- ]tree', '\bast\b', 'abstract syntax', 'code node', 'nodes?$', 'compiler_get_nodes', 'entities', 'entity', 'programmatic']
 
 [[section]]
+id = "plugins"
+order = 71
+title = "Plugins and test runners"
+scope = "Metaprogram plugins and test runners."
+subject = ['plugin', 'test runner', 'test discovery', 'metaprogram_plugins']
+
+[[section]]
+id = "compiler-interface"
+order = 70
+title = "The Compiler module interface"
+scope = "Procedures and types of the `Compiler` module available to a metaprogram."
+subject = ['compiler[_.]', 'compiler (library|modules?|report|settings|flags|as a library|extension|plugins?)', 'compiler\.']
+
+[[section]]
+id = "compilation-model"
+order = 69
+title = "Compilation model and the default metaprogram"
+scope = "Compilation order, units, phases and the default metaprogram."
+subject = ['compilation', 'default[_ ]metaprogram', 'compile-time (stack trace|file processing)', 'compiler (hash|crash|development|fixes|throughput|installation|gpu)', 'generated (bindings|jai|test)', 'instrumentation']
+
+[[section]]
 id = "metaprogram"
-order = 55
+order = 68
 title = "The metaprogram"
 scope = "Metaprograms, plugins, the `Compiler` module interface and test runners."
 subject = ['metaprogram', 'compile[- ]time', 'compile time', 'compiler[_. ]', 'instrument', 'compiler loop', 'compile event', 'plugin', 'test runner', 'test discovery', 'compilation', 'generated', 'typechecked', 'compiler']

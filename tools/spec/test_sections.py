@@ -74,7 +74,7 @@ class AssignmentTests(unittest.TestCase):
 
     def test_the_shipped_map_places_the_core_subjects(self):
         loaded = sections.load_map()
-        expected = {"defer": "defer", "for expansion": "for-loops", "using": "using", "#run": "directives-run",
+        expected = {"defer": "defer", "for expansion": "for-expansion", "using": "using", "#run": "directives-run",
                     "#insert": "directives-insert", "#if": "static-if", "#import": "imports", "#modify": "modify",
                     "polymorphic procedures": "polymorphism", "push_context": "context",
                     "struct literals": "struct-initialization", "workspaces": "workspaces",
