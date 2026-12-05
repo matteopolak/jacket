@@ -36,5 +36,15 @@
     "required_os": [
       "linux"
     ]
+  },
+  {
+    "name": "mono-pan-behind-listener",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "native Thread public module guard and synchronization"
+    ]
   }
 ]

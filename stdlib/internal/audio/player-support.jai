@@ -39,16 +39,18 @@ HALF_SQRT_2: float : 0.7071067;
 
 // Adds stereo gains for a source heard from `plane_dir` to outputs 0 (left) and 1 (right) of `target`.
 //
-// The pair is scaled to unit power, then multiplied by `gain_scale`. A `.SPATIALIZED` stream close to the
-// listener spreads toward both speakers.
+// `plane_dir.y` is the side (positive is left). A source behind the listener pans to the same side as
+// its mirror image in front. The pair is scaled to unit power, then multiplied by `gain_scale`. A
+// `.SPATIALIZED` stream close to the listener spreads toward both speakers.
 blend_target_from_mono :: (stream: *Sound_Stream, plane_dir: Vector2, gain_scale: float, target: *Scale_Mapping) {
-    left := max(plane_dir.x * HALF_SQRT_2 + plane_dir.y * HALF_SQRT_2, 0.0);
-    right := max(plane_dir.x * HALF_SQRT_2 - plane_dir.y * HALF_SQRT_2, 0.0);
+    ahead := abs(plane_dir.x) * HALF_SQRT_2;
+    aside := plane_dir.y * HALF_SQRT_2;
+    left := max(ahead + aside, 0.0);
+    right := max(ahead - aside, 0.0);
 
     if stream.user_flags & .SPATIALIZED bias_stereo_dots_by_proximity(*left, *right, target_closeness(stream));
 
-    // The shared base keeps uncovered directions audible; its private magnitude
-    // is independently selected pending a numeric refinement.
+    // A base level keeps directions that neither ear covers audible.
     left += 0.5;
     right += 0.5;
     magnitude := sqrt(left * left + right * right);
