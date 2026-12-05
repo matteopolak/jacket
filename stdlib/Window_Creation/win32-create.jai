@@ -60,7 +60,7 @@ create_window :: (width: int, height: int, window_name: string) -> Windows.HWND 
         window_class_registered = true;
     }
 
-    style := WINDOWED_STYLE;
+    style := Styles.NORMAL_STYLE;
 
     rect: Windows.RECT;
     rect.right = cast(s32) width;
@@ -120,7 +120,7 @@ toggle_fullscreen :: (hwnd: Windows.HWND, desire_fullscreen: bool, saved: *Saved
             if !monitor || Windows.GetMonitorInfoW(monitor, *info) == 0 return false, 0, 0;
 
             rect = info.rcMonitor;
-            style = cast,force(s32) FULLSCREEN_STYLE;
+            style = cast,force(s32) Styles.FULL_SCREEN_STYLE;
         } else {
             rect = saved.rect;
             style = saved.style;
