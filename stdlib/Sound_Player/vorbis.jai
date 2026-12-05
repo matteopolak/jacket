@@ -1,19 +1,19 @@
 // Opens the decoder's Vorbis stream if it is not open. Returns false when it cannot be opened or its
 // channel count or rate differs from the decoder's.
 // Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:26:15], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:16:25]
-start_vorbis_file :: (using decoder: *Cached_Ogg_Decoder) -> bool {
-    if vorbis_file return true;
-    if !sound_data || sound_data.buffer.count > 0x7fffffff || sound_data.buffer.count < 4 return false;
+start_vorbis_file :: (decoder: *Cached_Ogg_Decoder) -> bool {
+    if decoder.vorbis_file return true;
+    if !decoder.sound_data || decoder.sound_data.buffer.count > 0x7fffffff || decoder.sound_data.buffer.count < 4 return false;
 
     error: s32;
 
-    vorbis_file = V.stb_vorbis_open_memory(sound_data.buffer.data, cast(s32) sound_data.buffer.count, *error, null);
-    if !vorbis_file return false;
+    decoder.vorbis_file = V.stb_vorbis_open_memory(decoder.sound_data.buffer.data, cast(s32) decoder.sound_data.buffer.count, *error, null);
+    if !decoder.vorbis_file return false;
 
-    info := V.stb_vorbis_get_info(vorbis_file);
-    if info.channels != num_channels || info.sample_rate != sampling_rate {
-        V.stb_vorbis_close(vorbis_file);
-        vorbis_file = null;
+    info := V.stb_vorbis_get_info(decoder.vorbis_file);
+    if info.channels != decoder.num_channels || info.sample_rate != decoder.sampling_rate {
+        V.stb_vorbis_close(decoder.vorbis_file);
+        decoder.vorbis_file = null;
         return false;
     }
 
@@ -67,12 +67,12 @@ create_ogg_decoder :: (data: *Sound_Data, _page_size_in_samples: s64) -> *Cached
 // Allocates an empty page for the decoder: a buffer for one page of 16-bit interleaved samples. Allocates
 // with the default allocator.
 // Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:53:29]
-make_page_ogg :: (using decoder: *Cached_Decoder) -> *Cached_Decoder_Page {
+make_page_ogg :: (decoder: *Cached_Decoder) -> *Cached_Decoder_Page {
     push_allocator(context.default_allocator);
     page := New(Cached_Decoder_Page);
     page.type = .OGG;
     page.owner = decoder;
-    page.buffer_length_in_bytes = page_size_in_samples * num_channels * 2;
+    page.buffer_length_in_bytes = decoder.page_size_in_samples * decoder.num_channels * 2;
     page.data = alloc(page.buffer_length_in_bytes);
     assert(page.data != null);
 

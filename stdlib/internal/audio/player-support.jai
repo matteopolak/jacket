@@ -253,8 +253,8 @@ free_vorbis_state :: (decoder: *Cached_Decoder) {
 //
 // Returns `found`, the page's first frame, the frame after its last decoded one, and its sample data
 // (16-bit interleaved). Pages still waiting to be decoded are skipped.
-page_holding_cursor :: (using decoder: *Cached_Decoder, play_cursor: s64) -> (found: bool, start_address: s64, end_address: s64, data: *void) {
-    for page: pages {
+page_holding_cursor :: (decoder: *Cached_Decoder, play_cursor: s64) -> (found: bool, start_address: s64, end_address: s64, data: *void) {
+    for page: decoder.pages {
         if page_work_pending(page) continue;
         if play_cursor >= page.start_address && play_cursor < page.start_address + page.num_samples_contained && page.data
             return true, page.start_address, page.start_address + page.num_samples_contained, page.data;
@@ -340,13 +340,13 @@ target_closeness :: (stream: *Sound_Stream) -> float {
 }
 
 // Writes the inverse of the 2x2 matrix `m` to `result`. Stops the program if the matrix is singular.
-invert_matrix2 :: (using m: *Matrix2, result: *Matrix2) {
-    determinant := cast(float64) _11 * _22 - cast(float64) _12 * _21;
+invert_matrix2 :: (m: *Matrix2, result: *Matrix2) {
+    determinant := cast(float64) m._11 * m._22 - cast(float64) m._12 * m._21;
 
     assert(determinant != 0, "singular audio panning matrix");
     inverse: Matrix2 = .{
-        cast(float) (_22 / determinant), cast(float) (-_12 / determinant),
-        cast(float) (-_21 / determinant), cast(float) (_11 / determinant)
+        cast(float) (m._22 / determinant), cast(float) (-m._12 / determinant),
+        cast(float) (-m._21 / determinant), cast(float) (m._11 / determinant)
     };
 
     result.* = inverse;
@@ -380,25 +380,25 @@ PERCEPTUAL_GAIN_EXPONENT: float : 1.660964;
 // `page.start_address` is a frame index and must be a multiple of the sound's samples per block. The count
 // is clipped to the end of the sound. Stops the program if the page lies outside whole compressed blocks
 // or the decoder makes no progress.
-refresh_adpcm_page :: (using decoder: *Cached_Decoder, page: *Cached_Decoder_Page) {
+refresh_adpcm_page :: (decoder: *Cached_Decoder, page: *Cached_Decoder_Page) {
     // Factory validation already checked every block header. Borrowed source
     // bytes must stay stable; per-page work validates only this page's bounds.
-    assert(sound_data && sound_data.nBlockAlign > 0 && sound_data.wSamplesPerBlock > 0);
-    assert(page.owner == decoder && page.start_address >= 0 && page.start_address < uncompressed_length_in_samples && page.start_address % sound_data.wSamplesPerBlock == 0);
-    offset := page.start_address / sound_data.wSamplesPerBlock * sound_data.nBlockAlign;
-    payload := adpcm_payload(sound_data);
-    bytes := min(payload.count - offset, cast(s64) sound_data.nBlockAlign * ADPCM_BLOCKS_PER_PAGE);
+    assert(decoder.sound_data && decoder.sound_data.nBlockAlign > 0 && decoder.sound_data.wSamplesPerBlock > 0);
+    assert(page.owner == decoder && page.start_address >= 0 && page.start_address < decoder.uncompressed_length_in_samples && page.start_address % decoder.sound_data.wSamplesPerBlock == 0);
+    offset := page.start_address / decoder.sound_data.wSamplesPerBlock * decoder.sound_data.nBlockAlign;
+    payload := adpcm_payload(decoder.sound_data);
+    bytes := min(payload.count - offset, cast(s64) decoder.sound_data.nBlockAlign * ADPCM_BLOCKS_PER_PAGE);
 
-    if offset < 0 || bytes <= 0 || bytes % sound_data.nBlockAlign != 0 audio_fatal("ADPCM page lies outside complete compressed blocks");
+    if offset < 0 || bytes <= 0 || bytes % decoder.sound_data.nBlockAlign != 0 audio_fatal("ADPCM page lies outside complete compressed blocks");
 
     input: [] u8 = .{ bytes, payload.data + offset };
     output: [] u8 = .{ page.buffer_length_in_bytes, cast(*u8) page.data };
-    info: A.Adpcm_Info = .{ cast(s32) num_channels, sound_data.nBlockAlign, sound_data.wSamplesPerBlock };
+    info: A.Adpcm_Info = .{ cast(s32) decoder.num_channels, decoder.sound_data.nBlockAlign, decoder.sound_data.wSamplesPerBlock };
     decoded := A.IMA_ADPCM_decode(info, input, output);
 
     if decoded <= 0 audio_fatal("ADPCM page decoder made no progress");
 
-    page.num_samples_contained = min(cast(s64) decoded / (num_channels * 2), uncompressed_length_in_samples - page.start_address);
+    page.num_samples_contained = min(cast(s64) decoded / (decoder.num_channels * 2), decoder.uncompressed_length_in_samples - page.start_address);
     page.end_address = page.start_address + page.num_samples_contained;
 }
 
@@ -406,10 +406,10 @@ refresh_adpcm_page :: (using decoder: *Cached_Decoder, page: *Cached_Decoder_Pag
 //
 // The page is clipped to the end of the sound. Stops the program if the stream cannot be opened or
 // sought, or ends before its declared length.
-refresh_vorbis_page :: (using decoder: *Cached_Decoder, _page: *Cached_Decoder_Page) {
+refresh_vorbis_page :: (decoder: *Cached_Decoder, _page: *Cached_Decoder_Page) {
     ogg := cast(*Cached_Ogg_Decoder) decoder;
 
-    assert(_page.owner == decoder && _page.start_address >= 0 && _page.start_address < uncompressed_length_in_samples);
+    assert(_page.owner == decoder && _page.start_address >= 0 && _page.start_address < decoder.uncompressed_length_in_samples);
     opened := start_vorbis_file(ogg);
     if !opened audio_fatal("Vorbis decoder could not open its stream");
 
@@ -417,11 +417,11 @@ refresh_vorbis_page :: (using decoder: *Cached_Decoder, _page: *Cached_Decoder_P
     sought := V.stb_vorbis_seek(ogg.vorbis_file, cast(u32) _page.start_address);
     if sought == 0 audio_fatal("Vorbis page seek failed");
 
-    frames := min(page_size_in_samples, uncompressed_length_in_samples - _page.start_address);
+    frames := min(decoder.page_size_in_samples, decoder.uncompressed_length_in_samples - _page.start_address);
     decoded: s64;
 
     while decoded < frames {
-        count := V.stb_vorbis_get_samples_short_interleaved(ogg.vorbis_file, cast(s32) num_channels, (cast(*s16) _page.data) + decoded * num_channels, cast(s32) ((frames - decoded) * num_channels));
+        count := V.stb_vorbis_get_samples_short_interleaved(ogg.vorbis_file, cast(s32) decoder.num_channels, (cast(*s16) _page.data) + decoded * decoder.num_channels, cast(s32) ((frames - decoded) * decoder.num_channels));
         if count <= 0 audio_fatal("Vorbis page ended before its declared sample length");
         decoded += count;
     }

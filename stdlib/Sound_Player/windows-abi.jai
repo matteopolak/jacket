@@ -97,14 +97,14 @@ DSBUFFERCAPS :: struct {
 // Fills `format` for 16-bit PCM at the output rate with `nchannels` channels as an extensible format.
 // Set `dwChannelMask` and the sub-format separately.
 // Sources: [@nahuakang/handmade, src/win32_handmade.jai:446]
-init_wave_format :: (using w: *Wav.Waveformatex, nchannels: s16) {
-    wFormatTag = WAVE_FORMAT_EXTENSIBLE;
-    nChannels = nchannels;
-    nSamplesPerSec = OUTPUT_SAMPLING_RATE;
-    wBitsPerSample = 16;
-    nBlockAlign = nchannels * wBitsPerSample / 8;
-    nAvgBytesPerSec = nSamplesPerSec * nBlockAlign;
-    cbSize = 22;
+init_wave_format :: (w: *Wav.Waveformatex, nchannels: s16) {
+    w.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
+    w.nChannels = nchannels;
+    w.nSamplesPerSec = OUTPUT_SAMPLING_RATE;
+    w.wBitsPerSample = 16;
+    w.nBlockAlign = nchannels * w.wBitsPerSample / 8;
+    w.nAvgBytesPerSec = w.nSamplesPerSec * w.nBlockAlign;
+    w.cbSize = 22;
 }
 
 // Sets `dest` to KSDATAFORMAT_SUBTYPE_PCM, {00000001-0000-0010-8000-00AA00389B71}.

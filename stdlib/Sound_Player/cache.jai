@@ -31,8 +31,8 @@ get_base_address :: (decoder: *Cached_Decoder, play_cursor: s64) -> s64 {
 
 // Clears the keep mark on every page of the decoder, before [mark_relevant_pages] marks the ones still needed.
 // Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:19:53]
-unmark_all_pages :: (using decoder: *Cached_Decoder) {
-    for page: pages page.marked = false;
+unmark_all_pages :: (decoder: *Cached_Decoder) {
+    for page: decoder.pages page.marked = false;
 }
 
 // Marks the pages covering frames `start` up to `end` to keep, creating and decoding the missing ones.
@@ -40,11 +40,11 @@ unmark_all_pages :: (using decoder: *Cached_Decoder) {
 // Both are frame indexes; the range is clipped to `0` and the sound's length. A new page is queued for the
 // decode thread when the decoder queues work, and decoded on the spot otherwise.
 // Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:17], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:03:34]
-mark_relevant_pages :: (using decoder: *Cached_Decoder, start: s64, end: s64) {
+mark_relevant_pages :: (decoder: *Cached_Decoder, start: s64, end: s64) {
     push_allocator(context.default_allocator);
-    assert(page_size_in_samples > 0 && make_page && recompute_page);
+    assert(decoder.page_size_in_samples > 0 && decoder.make_page && decoder.recompute_page);
     first := max(cast(s64) 0, start);
-    limit := min(end, uncompressed_length_in_samples);
+    limit := min(end, decoder.uncompressed_length_in_samples);
 
     if limit <= first return;
 
@@ -52,30 +52,30 @@ mark_relevant_pages :: (using decoder: *Cached_Decoder, start: s64, end: s64) {
     while address < limit {
         page := find_page_by_base_address(decoder, address);
         if !page {
-            page = make_page(decoder);
+            page = decoder.make_page(decoder);
             assert(page != null, "audio page allocation failed");
             page.owner = decoder;
-            page.type = type;
+            page.type = decoder.type;
             page.start_address = address;
-            page.end_address = min(address + page_size_in_samples, uncompressed_length_in_samples);
-            page.page_index = address / page_size_in_samples;
-            array_add(*pages, page);
+            page.end_address = min(address + decoder.page_size_in_samples, decoder.uncompressed_length_in_samples);
+            page.page_index = address / decoder.page_size_in_samples;
+            array_add(*decoder.pages, page);
             page.marked = true;
-            if !do_not_queue && add_decode_queue_item add_decode_queue_item(page);
-            else recompute_page(decoder, page);
+            if !decoder.do_not_queue && decoder.add_decode_queue_item decoder.add_decode_queue_item(page);
+            else decoder.recompute_page(decoder, page);
         } else page.marked = true;
 
-        address += page_size_in_samples;
+        address += decoder.page_size_in_samples;
     }
 }
 
 // Frees every page that is not marked and has no decode work pending, waiting for work in progress on it.
 // Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:17]
-free_unmarked_pages :: (using decoder: *Cached_Decoder) {
+free_unmarked_pages :: (decoder: *Cached_Decoder) {
     push_allocator(context.default_allocator);
     index: s64;
-    while index < pages.count {
-        page := pages[index];
+    while index < decoder.pages.count {
+        page := decoder.pages[index];
         if page.marked || page_work_pending(page) {
             index += 1;
             continue;
@@ -84,22 +84,22 @@ free_unmarked_pages :: (using decoder: *Cached_Decoder) {
         forget_page_work(page);
         free(page.data);
         free(page);
-        for i: index..pages.count - 2 pages[i] = pages[i + 1];
+        for i: index..decoder.pages.count - 2 decoder.pages[i] = decoder.pages[i + 1];
 
-        pages.count -= 1;
+        decoder.pages.count -= 1;
     }
 }
 
 // Returns the page whose first frame is `start_address`, or null when the decoder has none.
 // Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:57:41]
-find_page_by_base_address :: (using decoder: *Cached_Decoder, start_address: s64) -> *Cached_Decoder_Page {
-    for page: pages if page.start_address == start_address return page;
+find_page_by_base_address :: (decoder: *Cached_Decoder, start_address: s64) -> *Cached_Decoder_Page {
+    for page: decoder.pages if page.start_address == start_address return page;
     return null;
 }
 
 // Frees the decoder, its pages and its codec state. A null decoder is ignored.
 // Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:48:32]
-deinit :: (using decoder: *Cached_Decoder) {
+deinit :: (decoder: *Cached_Decoder) {
     push_allocator(context.default_allocator);
     if !decoder return;
     dispose_decoder_resources(decoder);
@@ -107,18 +107,18 @@ deinit :: (using decoder: *Cached_Decoder) {
 }
 
 #scope_module
-dispose_decoder_resources :: (using decoder: *Cached_Decoder) {
+dispose_decoder_resources :: (decoder: *Cached_Decoder) {
     push_allocator(context.default_allocator);
-    for page: pages forget_page_work(page);
-    if deinit_proc deinit_proc(decoder);
+    for page: decoder.pages forget_page_work(page);
+    if decoder.deinit_proc decoder.deinit_proc(decoder);
 
-    for page: pages {
+    for page: decoder.pages {
         free(page.data);
         free(page);
     }
 
-    array_free(pages);
-    array_free(issued_start_addresses);
-    pages = type_of(pages).{};
-    issued_start_addresses = type_of(issued_start_addresses).{};
+    array_free(decoder.pages);
+    array_free(decoder.issued_start_addresses);
+    decoder.pages = type_of(decoder.pages).{};
+    decoder.issued_start_addresses = type_of(decoder.issued_start_addresses).{};
 }

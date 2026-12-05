@@ -29,12 +29,12 @@ create_adpcm_decoder :: (data: *Sound_Data) -> *Adpcm_Decoder {
 //
 // The page's contents are filled in later by [refresh_adpcm_page]. Allocates with the default allocator.
 // Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 3:26:26]
-make_page_adpcm :: (using decoder: *Cached_Decoder) -> *Cached_Decoder_Page {
+make_page_adpcm :: (decoder: *Cached_Decoder) -> *Cached_Decoder_Page {
     push_allocator(context.default_allocator);
     page := New(Cached_Decoder_Page);
     page.owner = decoder;
     page.type = .ADPCM;
-    page.buffer_length_in_bytes = page_size_in_samples * num_channels * 2;
+    page.buffer_length_in_bytes = decoder.page_size_in_samples * decoder.num_channels * 2;
     page.data = alloc(page.buffer_length_in_bytes);
     assert(page.data != null);
 
