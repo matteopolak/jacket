@@ -1,6 +1,6 @@
 // test: skip_on(.WASM, reason = "needs Window_Creation, which has no wasm target") serial
 // Window_Creation against the real window system: a window goes fullscreen and back with
-// toggle_fullscreen, reporting its client size each time. On macOS swap_view_buffers
+// toggle_fullscreen, reporting its client size each time. On macOS Simp.swap_buffers
 // presents a real Simp render target. On Linux the request goes to the window
 // manager, which may not exist (CI runs Xvfb bare), so only the request and the measured size are
 // checked there. The wasm targets have no window system.
@@ -44,7 +44,7 @@ main :: () {
         // Establish a real renderer context through the reviewed public API.
         S.set_render_target(window);
         S.clear_render_target(0.25, 0.5, 0.75, 1);
-        swap_view_buffers(window);
+        S.swap_buffers(window, false);
     }
 
     saved: Saved_Window_Info;

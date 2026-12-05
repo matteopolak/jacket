@@ -69,9 +69,7 @@ main :: () {
     immediate_quad(0, 0, 10, 10, .{ 1, 1, 0, 1 });
     swap_buffers(window);
 
-    #if OS == .MACOS {
-        swap_view_buffers(window); // The view presents the same context's back buffer.
-    }
+    #if OS == .MACOS {}
 
     target := texture_create_render_target(SIZE, SIZE, .RGBA8);
 

@@ -25,7 +25,7 @@ main :: () {
             G.gl.glReadPixels(1, 1, 1, 1, G.GL_RGBA, G.GL_UNSIGNED_BYTE, pixel.data);
             assert(pixel[0] == 255 && pixel[1] == 0 && pixel[2] == 255);
             assert(G.gl.glGetError() == G.GL_NO_ERROR);
-            W.swap_view_buffers(window);
+            S.swap_buffers(window, false);
             Call :: #type (receiver: *void, selector: O.Selector) #c_call;
             call := cast(Call) O.objc_msgSend;
 

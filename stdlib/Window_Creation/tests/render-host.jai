@@ -28,7 +28,6 @@ main :: () {
     GL.gl.glReadPixels(4, 4, 1, 1, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, pixel.data);
     assert(pixel[0] == 0 && pixel[1] == 255 && pixel[2] == 0 && pixel[3] == 255);
     S.swap_buffers(window, false);
-    W.swap_view_buffers(window);
     second := W.create_window(160, 100, "Second production render window", 380, 200);
 
     assert(second != W.WT.INVALID_WINDOW);
@@ -51,7 +50,7 @@ main :: () {
         GL.gl.glReadPixels(4, 4, 1, 1, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, pixel.data);
         assert(pixel[0] == 0 && pixel[1] == 255 && pixel[2] == 0);
         S.set_render_target(second);
-        W.swap_view_buffers(window);
+        S.swap_buffers(window, false);
         assert(GL.gl.glGetString(GL.GL_VERSION) != null);
     }
 

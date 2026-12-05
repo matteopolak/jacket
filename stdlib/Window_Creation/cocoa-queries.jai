@@ -30,11 +30,6 @@ init_mac_app :: () {
     application_initialized = Cocoa.initialize_application();
 }
 
-// Shows what was drawn: swaps the window's front and back buffers.
-swap_view_buffers :: (win: *ObjC.NSWindow) {
-    Cocoa.swap_window_buffers(win);
-}
-
 // Where the window's drawing area is on the screen and how big it is: `x, y, width, height, success`.
 //
 // - right_handed: counts `y` up from the bottom of the screen instead of down from the top.
