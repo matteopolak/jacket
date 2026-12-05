@@ -69,7 +69,6 @@ Procedure_Record :: struct #no_padding {
     name: Relative_String(s16);
 }
 
-#scope_module
 // A `.codex` file's bytes with its records indexed. `memory` and `header` borrow the file bytes;
 // the index arrays belong to the helper (see `deinit`).
 Codex_Help :: struct {
@@ -79,7 +78,6 @@ Codex_Help :: struct {
     files: [] *File_Record;
     procedures: [] *Procedure_Record;
 }
-#scope_export
 
 #scope_file
 #import "Basic";
