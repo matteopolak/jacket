@@ -11,11 +11,15 @@ Steps, each on what the previous one left:
    repeats are left out.
 3. Hash each section's claim set. A section is written again only when its hash differs from the one in
    `state.json` (or with `--force`).
-4. Ask the model (the extractor's Codex helper, at most two calls at once) to write the section from its claims
+4. Ask Haiku (through the `claude` client, at most two calls at once) to write the section from its claims
    alone, following `prompt.md`.
 5. Check the answer (`check.py`). A section that fails is asked again with the problems listed, up to
    `--attempts` times; one that still fails keeps its old page and its old hash, so the next run tries it again.
-6. Write one page per section and `index.md`, and save the state.
+6. Ask Haiku again to merge the draft (`merge_prompt.md`): sentences that state one rule become one, usage trivia
+   goes, rules are ordered from form to errors. The merged page goes through the same checks and must keep a quarter
+   of the rules. A merge that fails keeps the draft and is tried again next run. A merged section is not merged
+   again until `merge_prompt.md` changes, so a changed prompt re-merges the existing pages without rewriting them.
+7. Write one page per section and `index.md`, and save the state.
 
 `--sources` and `--claims` default to `$JACKET_SOURCES` and its `claims` folder. `--dry-run` assigns and prints
 what would be written without calling the model.
@@ -23,6 +27,7 @@ what would be written without calling the model.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -39,6 +44,7 @@ from toolkit.repo import ROOT
 HERE = Path(__file__).parent
 STATE_PATH = HERE / "state.json"
 PROMPT_PATH = HERE / "prompt.md"
+MERGE_PROMPT_PATH = HERE / "merge_prompt.md"
 OUT = ROOT / "docs/language/reference"
 MAX_CLAIMS = 200
 
@@ -112,6 +118,37 @@ def ask(section: sections.Section, claims: list[dict], call: Callable[[str, str]
                 "Write the whole section again, fixing every problem and keeping everything else that was fine. "
                 "Same output format.")
     return outcome
+
+
+MERGE_KEEP = 0.25
+
+
+def merge(claims: list[dict], body: str, call: Callable[[str, str], str], system: str, attempts: int) -> Outcome:
+    """Second step: combine sentences that state one rule, drop trivia and order the rules. The answer goes through
+    the same checks as a first draft, and must keep at least `MERGE_KEEP` of the rules. `problems` is not empty when
+    every attempt failed; the draft is then kept."""
+    outcome = Outcome(body=body)
+    original = check.check_page(body, claims).rules
+    user = body
+    for attempt in range(1, attempts + 1):
+        outcome.attempts = attempt
+        merged, _ = check.split_output(call(system, user))
+        outcome.result = check.check_page(merged, claims)
+        outcome.problems = list(outcome.result.problems)
+        if not outcome.problems and outcome.result.rules < original * MERGE_KEEP:
+            outcome.problems = [f"too much was removed: {outcome.result.rules} rules left of {original}"]
+        if not outcome.problems:
+            outcome.body = merged
+            return outcome
+        listing = "\n".join(f"- {p}" for p in outcome.problems[:30])
+        user = (f"{body}\n\nYour previous answer had these problems:\n{listing}\n\nYour previous answer:\n{merged}\n\n"
+                "Write the whole page again, fixing every problem. Same output format.")
+    return outcome
+
+
+def body_of(text: str) -> str:
+    """The body of a written page: what follows the title and the scope line."""
+    return text.split("\n\n", 2)[2] if text.count("\n\n") >= 2 else text
 
 
 def page(section: sections.Section, body: str) -> str:
@@ -192,29 +229,63 @@ def run(claims: list[dict], keys: dict[str, str], smap: list[sections.Section], 
     for sid in todo:
         if len(by_section[sid]) > MAX_CLAIMS:
             raise SystemExit(f"section {sid} has {len(by_section[sid])} claims (limit {MAX_CLAIMS}): split it in sections.toml")
+    merge_system = MERGE_PROMPT_PATH.read_text()
+    merge_id = hashlib.sha256(merge_system.encode()).hexdigest()[:16]
+    todo_set = set(todo)
+    merge_only = [sid for sid, rows in by_section.items()
+                  if rows and sid not in todo_set and (not only or sid in only) and (out / f"{sid}.md").exists()
+                  and state["sections"].get(sid, {}).get("hash") == sections.section_hash(rows)
+                  and state["sections"][sid].get("merge") != merge_id]
     log(f"{len(todo)} of {len(smap)} sections to write: {', '.join(todo) or 'none'}")
-    if call is not None and todo:
-        system = PROMPT_PATH.read_text()
+    log(f"{len(merge_only)} sections to merge: {', '.join(merge_only) or 'none'}")
+
+    def job(sid: str) -> tuple[Outcome, Outcome | None]:
+        """(first draft or the page on disk, merge result); the draft is None-merged when the draft failed."""
+        if sid in todo_set:
+            draft = ask(by_id[sid], by_section[sid], call, PROMPT_PATH.read_text(), attempts)
+            if draft.problems:
+                return draft, None
+        else:
+            draft = Outcome(body=body_of((out / f"{sid}.md").read_text()))
+            draft.result = check.check_page(draft.body, by_section[sid])
+            draft.dropped = {}
+        if not draft.result or not draft.result.rules:
+            return draft, Outcome(body=draft.body, dropped=draft.dropped, result=draft.result)
+        merged = merge(by_section[sid], draft.body, call, merge_system, attempts)
+        merged.dropped = draft.dropped
+        return draft, merged
+
+    if call is not None and (todo or merge_only):
         out.mkdir(parents=True, exist_ok=True)
         with ThreadPoolExecutor(max_workers=max(1, min(workers, model.MAX_CONCURRENT))) as pool:
-            futures = {sid: pool.submit(ask, by_id[sid], by_section[sid], call, system, attempts) for sid in todo}
+            futures = {sid: pool.submit(job, sid) for sid in [*todo, *merge_only]}
             for sid, future in futures.items():
-                outcome = future.result()
-                if outcome.problems:
-                    previous = state["sections"].get(sid, {})
-                    state["sections"][sid] = {**previous, "failed": outcome.problems[:8]}
-                    log(f"{sid}: rejected after {outcome.attempts} attempts: {outcome.problems[0]}")
+                draft, merged = future.result()
+                previous = state["sections"].get(sid, {})
+                if merged is None:
+                    state["sections"][sid] = {**previous, "failed": draft.problems[:8]}
+                    log(f"{sid}: rejected after {draft.attempts} attempts: {draft.problems[0]}")
                     save(state)
                     continue
-                entry = {"hash": sections.section_hash(by_section[sid]), **summarize(by_section[sid], outcome)}
+                final = merged if not merged.problems else draft
+                entry = {"hash": sections.section_hash(by_section[sid]), **summarize(by_section[sid], final),
+                         "rules_draft": draft.result.rules if draft.result else 0}
+                if sid not in todo_set:
+                    entry["dropped"] = previous.get("dropped", {})
+                if merged.problems:
+                    entry["merge_failed"] = merged.problems[:4]
+                else:
+                    entry["merge"] = merge_id
                 state["sections"][sid] = entry
                 target = out / f"{sid}.md"
                 if entry["rules"]:
-                    target.write_text(page(by_id[sid], outcome.body))
+                    target.write_text(page(by_id[sid], final.body))
                 elif target.exists():
                     target.unlink()
                 save(state)
-                log(f"{sid}: {entry['rules']} rules, {entry['citations']} citations, {entry['used']} of {entry['claims']} claims used")
+                note = f" (merge failed: {merged.problems[0]})" if merged.problems else ""
+                log(f"{sid}: {entry['rules_draft']} -> {entry['rules']} rules, {entry['citations']} citations, "
+                    f"{entry['used']} of {entry['claims']} claims used{note}")
     if call is not None:
         out.mkdir(parents=True, exist_ok=True)
         (out / "index.md").write_text(index(sections.outline(smap), state["sections"], out))
@@ -257,13 +328,15 @@ def main() -> int:
     claims_dir = args.claims or args.sources / "claims"
     claims = claim_files.load_claims(claims_dir, claim_files.load_dates(args.sources))
     keys = media.catalogue(claims, args.sources, ROOT / "docs/sources")
-    call = None if args.dry_run else model.codex_call(args.sources)
+    call = None if args.dry_run else model.haiku()
     state = run(claims, keys, sections.load_map(), call, load_state(args.state), args.out,
                 only=set(args.only.split(",")) if args.only else None, force=args.force, workers=args.workers,
                 attempts=args.attempts, log=lambda m: print(m, file=sys.stderr, flush=True),
                 save=lambda s: save_state(args.state, s) if call is not None else None)
     if call is not None:
         save_state(args.state, state)
+    if call is not None:
+        print(f"model usage: {json.dumps(call.usage)}", file=sys.stderr)
     print(json.dumps(totals(state), indent=1, sort_keys=True))
     return 1 if totals(state)["failed"] else 0
 

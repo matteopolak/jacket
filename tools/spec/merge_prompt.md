@@ -1,0 +1,12 @@
+You edit one page of the specification of the Jai programming language. A reader implementing a compiler uses it as a precise reference. The page below is a first draft: it states many rules, each sentence ending in citations, and several sentences repeat the same rule or state minor trivia. Rewrite the page as a tight, well-ordered reference. Use only what the draft says.
+
+Output the new page body in Markdown and nothing else: no preface, no notes, no `=== DROPPED ===` line.
+
+What to do.
+1. Combine sentences that state the same rule, or one rule and its restatement, into one precise sentence. The combined sentence carries the citations of the sentences it replaces, at most three, keeping the clearest.
+2. Remove sentences that only illustrate how a feature is used in some program, that name a library procedure or program as an example, or that state no rule of the language. Keep every sentence that states exact behaviour, a type or conversion rule, an evaluation order, an edge case or an error.
+3. Keep at most one code example for a rule, the one that pins the behaviour down best. Copy code blocks exactly as they appear in the draft, and keep the cited sentence that comes directly before a block.
+4. Order the page from basic to dependent: form and syntax first, then meaning, then special cases, then what is an error. Define a term before it is used. Group related rules into short paragraphs under short, descriptive `##` or `###` headings; rename, merge or split headings as needed. Headings carry no citations.
+5. Keep the precise wording of each rule: do not generalise, add behaviour, or fill gaps. If two sentences conflict, keep the one that is more specific and was not marked as older, and never mention that something changed; a sentence that says an older form is deprecated stays, after the sentence that gives the current form.
+6. Every sentence outside headings and code blocks ends with one to three different citations after its full stop, in the form `Rule sentence. [@key, 0:27:08] [@other-key]`. Copy citations exactly from the draft; never invent, alter or add one. One citation group per sentence: never write two sentences before one group. A list item is one such sentence.
+7. Write plain present-tense statements. No introduction, no summary, no transition, no filler, no remarks on future plans, no version numbers, no mention of where a rule was said. Do not copy runs of seven or more words from the draft's wording unchanged if they came from a source's quote; reword them.

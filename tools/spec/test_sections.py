@@ -74,12 +74,13 @@ class AssignmentTests(unittest.TestCase):
 
     def test_the_shipped_map_places_the_core_subjects(self):
         loaded = sections.load_map()
-        expected = {"defer": "defer", "for expansion": "for-loops", "using": "using", "#run": "directives",
-                    "#insert": "directives", "#if": "directives", "#import": "directives", "#modify": "polymorphism",
-                    "polymorphic procedures": "polymorphism", "push_context": "context", "struct literals": "structs",
-                    "workspaces": "metaprogram", "build options": "build-system", "macros": "macros",
-                    "multiple return values": "procedures", "operator overloading": "operators",
-                    "LLVM backend": "backends", "compare_and_swap": "intrinsics"}
+        expected = {"defer": "defer", "for expansion": "for-expansion", "using": "using", "#run": "directives-run",
+                    "#insert": "directives-insert", "#if": "static-if", "#import": "imports", "#modify": "modify",
+                    "polymorphic procedures": "polymorphism", "push_context": "context",
+                    "struct literals": "struct-initialization", "workspaces": "workspaces",
+                    "build options": "build-system", "macros": "macros", "multiple return values": "returns",
+                    "operator overloading": "operator-overloading", "LLVM backend": "backends",
+                    "compare_and_swap": "intrinsics", "backtick": "backticks", "string literals": "lexical"}
         for subject, section in expected.items():
             self.assertEqual(sections.section_of(claim(subject), loaded), section, subject)
 

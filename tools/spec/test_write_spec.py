@@ -24,6 +24,9 @@ class FakeModel:
         self.calls = []
 
     def __call__(self, system, user):
+        if system.startswith("You edit one page"):
+            self.merges = getattr(self, "merges", []) + [user]
+            return user.split("\n\nYour previous answer")[0]
         self.calls.append(user)
         return self.answers.pop(0)
 
@@ -155,3 +158,49 @@ class StateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MergeTests(unittest.TestCase):
+    """The merge step runs after a draft that passes, and again only when the merge prompt changes."""
+
+    run_once = RunTests.run_once
+
+    def test_a_draft_is_merged_once_and_the_merged_page_is_written(self):
+        merged = "## Order\n\n`defer` runs at scope exit. [@jblow-talks-1, 0:10:00]\n"
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+
+            class Merging(FakeModel):
+                def __call__(self, system, user):
+                    if system.startswith("You edit one page"):
+                        self.merges = getattr(self, "merges", []) + [user]
+                        return merged
+                    return super().__call__(system, user)
+
+            model = Merging([GOOD.replace("runs at", "runs when it reaches the")])
+            state = self.run_once([claim("a", "defer")], model, {}, out)
+            self.assertEqual(len(model.merges), 1)
+            self.assertIn("scope exit.", (out / "defer.md").read_text())
+            self.assertTrue(state["sections"]["defer"]["merge"])
+            again = Merging([])
+            self.run_once([claim("a", "defer")], again, state, out)
+            self.assertEqual((again.calls, getattr(again, "merges", [])), ([], []))
+
+    def test_a_failed_merge_keeps_the_draft_and_is_retried(self):
+        class Breaking(FakeModel):
+            def __call__(self, system, user):
+                if system.startswith("You edit one page"):
+                    return "no citation\n"
+                return super().__call__(system, user)
+
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            state = self.run_once([claim("a", "defer")], Breaking([GOOD]), {}, out, attempts=2)
+            self.assertIn("runs at scope exit", (out / "defer.md").read_text())
+            entry = state["sections"]["defer"]
+            self.assertTrue(entry["merge_failed"])
+            self.assertNotIn("merge", entry)
+            retry = FakeModel([])
+            state = self.run_once([claim("a", "defer")], retry, state, out)
+            self.assertEqual(len(retry.merges), 1)
+            self.assertTrue(state["sections"]["defer"]["merge"])
