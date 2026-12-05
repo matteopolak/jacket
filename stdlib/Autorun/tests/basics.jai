@@ -1,6 +1,7 @@
 // test: only(.LINUX,.MACOS,.WINDOWS) skip_on(mode = .CHECK, reason = "its #run runs the program it builds")
 #import "Basic";
 A :: #import "Autorun";
+Launcher :: #import "internal/developer-tools/launch-program";
 C :: #import "Compiler";
 F :: #import "File";
 S :: #import "String";
@@ -99,7 +100,7 @@ JAI
         executable := sprint("%/%", output, executable_name);
 
         defer free(executable);
-        A.run_native(S.path_strip_extension(executable), arguments);
+        Launcher.launch_program(S.path_strip_extension(executable), arguments);
         content, loaded = F.read_entire_file(marker);
         assert(loaded && content == "forwarded bytes");
         free(content);
@@ -123,10 +124,10 @@ main :: () {
     scoped := context;
     scoped.logger = capture;
     push_context scoped {
-        A.run_native("/does-not-exist-portable-autorun", .[]);
+        Launcher.launch_program("/does-not-exist-portable-autorun", .[]);
 
         child := output_path(tprint("portable-tests/autorun build/%", CHILD_NAME));
-        A.run_native(child, string.["--fail"]);
+        Launcher.launch_program(child, string.["--fail"]);
     }
 
     assert(errors == 2);

@@ -1,47 +1,3 @@
-// Runs the program at `executable_path_without_extension` with `args` and logs an error if it can't be started
-// or does not exit successfully.
-//
-// The path is made absolute first. On Windows, `.exe` is added when the exact path does not exist and has no
-// such ending.
-run_native :: (executable_path_without_extension: string, args: [] string) {
-    path := copy_string(executable_path_without_extension);
-
-    defer free(path);
-
-    #if OS == .WINDOWS {
-        if !Files.file_exists(path) && !Text.ends_with(path, ".exe") {
-            free(path);
-            path = sprint("%.exe", executable_path_without_extension);
-        }
-    }
-
-    absolute, resolved := File.get_absolute_path(path);
-
-    defer free(absolute);
-
-    if !resolved {
-        context.logger("Autorun executable path cannot be resolved\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
-        return;
-    }
-
-    words: [..] string;
-
-    defer array_free(words);
-    array_add(*words, absolute);
-    array_add(*words, ..args);
-
-    result, output, errors, timed := Process.run_command(..words);
-
-    defer free(output);
-    defer free(errors);
-    if result.type == .EXITED && result.exit_code == 0 && !timed return;
-
-    diagnostic := sprint("Autorun process failed: type %, exit %, signal %\n", cast(s64) result.type, result.exit_code, result.signal);
-
-    defer free(diagnostic);
-    context.logger(diagnostic, context.logger_data, Log_Info.{ common_flags = .ERROR });
-}
-
 // Runs the executable built by workspace `w` with `args`.
 //
 // The path is `output_path/output_executable_name`, or just the name when that is absolute. A workspace whose
@@ -59,7 +15,7 @@ run_build_result_of_workspace :: (w: Workspace, args: [] string = .[]) {
     else executable = sprint("%/%", #ifx options.output_path.count > 0 then options.output_path else ".", options.output_executable_name);
 
     defer free(executable);
-    run_native(executable, args);
+    Launcher.launch_program(executable, args);
 }
 
 // Returns the plugin. Every call returns the same object; nothing is allocated.
@@ -70,7 +26,6 @@ get_plugin :: () -> *Plugin {
 #scope_file
 #import "Basic";
 C :: #import "Compiler";
-Process :: #import "Process";
 
 Plugin :: struct {
     #as using base: C.Metaprogram_Plugin;
@@ -112,6 +67,5 @@ shut_down_plugin :: (p: *C.Metaprogram_Plugin) {
     plugin.arguments.allocator = .{};
 }
 
-File :: #import "File";
-Files :: #import "File_Utilities";
+Launcher :: #import "internal/developer-tools/launch-program";
 Text :: #import "String";
