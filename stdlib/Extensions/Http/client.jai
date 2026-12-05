@@ -553,8 +553,7 @@ bytes_of :: (text: string) -> [] u8 {
 // Releases a response: its connection and its memory. If the body was read to the end the
 // connection is already back in the pool. Otherwise a short rest of the body is read and thrown
 // away so the connection can serve the next request, and a connection with more left, or one that
-// fails while draining, is closed. With `now = true` nothing is drained: the connection is closed
-// at once, for code that cannot wait. Safe to call at any time and more than once (it leaves
+// fails while draining, is closed. Safe to call at any time and more than once (it leaves
 // `response` empty), so `defer close(*response)` is always right. After it the body cannot be read.
 //
 // ```jai,skip_on(wasm)
@@ -576,10 +575,8 @@ bytes_of :: (text: string) -> [] u8 {
 //     assert(response.status == 0);
 // }
 // ```
-close :: (response: *Client_Response, now := false) {
+close :: (response: *Client_Response) {
     if response.source {
-        if now drop_connection(response.source);
-
         release_source(response.source);
         discard_source(response.source);
     }
@@ -664,15 +661,15 @@ send :: (client: *Client, request: Client_Request) -> Client_Response, Client_Er
 //     get(*app, "/hello", hello);
 //
 //     api := test_client(*app);
-//     response, error := get(api, "/hello", Header_Field.[.{ name = "Accept", value = "text/plain" }]);
+//     response, error := send(api, .{ method = .GET, url = "/hello", headers = Header_Field.[.{ name = "Accept", value = "text/plain" }] });
 //     assert(error.kind == .NONE);
 //     defer close(*response);
 //
 //     assert(response.status == 200);
 // }
 // ```
-get :: (client: *Client, url: string, headers: [] Header_Field = .[]) -> Client_Response, Client_Error {
-    return send(client, .{ method = .GET, url = url, headers = headers });
+get :: (client: *Client, url: string) -> Client_Response, Client_Error {
+    return send(client, .{ method = .GET, url = url });
 }
 
 // `HEAD`: the headers a `GET` would get, and no body. The response is returned as `get` does.

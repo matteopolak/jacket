@@ -279,7 +279,7 @@ Group :: struct(PREFIX: string) {
 //     close(*refused);
 //
 //     token := Header_Field.[.{ name = "Authorization", value = "secret" }];
-//     allowed, _ := get(api, "/admin/stats", token);
+//     allowed, _ := send(api, .{ method = .GET, url = "/admin/stats", headers = token });
 //     assert(allowed.status == 200);
 //     close(*allowed);
 // }

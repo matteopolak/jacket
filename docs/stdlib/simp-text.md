@@ -20,7 +20,7 @@ The code is in `stdlib/Simp/dynamic-fonts.jai`.
 
 ## Font cache
 
-`get_font_at_size(path, name, ...)` reuses a font when the same file (`path` and `name` together) was loaded at the same size and scale. The byte-slice overload matches on the memory.
+`get_font_at_size(path, name, ...)` reuses a font when the same file (`path` and `name` together) was loaded at the same size. The byte-slice overload matches on the memory.
 
 ## What it relies on
 

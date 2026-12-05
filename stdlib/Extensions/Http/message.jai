@@ -80,7 +80,7 @@ Middleware :: #type (request: *Request, next: Next) -> Response;
 //     get(*app, "/greet", greet);
 //
 //     api := test_client(*app);
-//     response, _ := get(api, "/greet", Header_Field.[.{ name = "X-Name", value = "Ada" }]);
+//     response, _ := send(api, .{ method = .GET, url = "/greet", headers = Header_Field.[.{ name = "X-Name", value = "Ada" }] });
 //     defer close(*response);
 //
 //     text, _ := read_text(*response);

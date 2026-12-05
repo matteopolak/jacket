@@ -238,7 +238,7 @@ Form :: struct(T: Type) {
 //
 //     api := test_client(*app);
 //
-//     response, _ := get(api, "/next", Header_Field.[.{ name = "X-Count", value = "41" }]);
+//     response, _ := send(api, .{ method = .GET, url = "/next", headers = Header_Field.[.{ name = "X-Count", value = "41" }] });
 //     defer close(*response);
 //
 //     text, _ := read_text(*response);
@@ -278,7 +278,7 @@ Header :: struct(NAME: string, T: Type) {
 //     defer free(text);
 //     assert(text == "none");
 //
-//     with, _ := get(api, "/trace", Header_Field.[.{ name = "X-Trace", value = "abc" }]);
+//     with, _ := send(api, .{ method = .GET, url = "/trace", headers = Header_Field.[.{ name = "X-Trace", value = "abc" }] });
 //     defer close(*with);
 //
 //     text2, _ := read_text(*with);

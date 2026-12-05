@@ -77,7 +77,7 @@ renderer_end :: (r: *Renderer) {
 renderer_read :: (r: *Renderer) -> Bitmap {
     immediate_flush();
 
-    reader := pixel_read_begin(*r.target, .RGBA8, -1, -1, false, true);
+    reader := pixel_read_begin(*r.target, .RGBA8);
 
     for 1..2000 {
         if pixel_read_is_done(reader) break;
@@ -85,7 +85,23 @@ renderer_read :: (r: *Renderer) -> Bitmap {
         sleep_milliseconds(1);
     }
 
-    return pixel_read_end(reader);
+    bitmap := pixel_read_end(reader);
+
+    // OpenGL stores the bottom row first.
+    for top: 0..bitmap.height / 2 - 1 {
+        if bitmap.height < 2 break;
+
+        bottom := bitmap.height - 1 - top;
+
+        for column: 0..bitmap.stride - 1 {
+            a := *bitmap.data[top * bitmap.stride + column];
+            b := *bitmap.data[bottom * bitmap.stride + column];
+
+            a.*, b.* = b.*, a.*;
+        }
+    }
+
+    return bitmap;
 }
 
 // Half a texel in from each side, so a cell never samples its neighbour.
