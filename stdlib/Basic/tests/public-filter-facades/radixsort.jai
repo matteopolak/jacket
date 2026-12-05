@@ -9,10 +9,7 @@ main :: () {
 
     defer free_resources(*sorter);
     sort(*sorter, input);
-    assert(sorter[0] == 1 && sorter[1] == 2 && sorter[2] == 0);
-    first: (RadixSort, int) -> u32 = R.operator [];
-    second: (Again.RadixSort, int) -> u32 = Again.operator [];
-
-    assert(first == second && first(sorter, 1) == rank(*sorter, 1));
+    assert(rank(*sorter, 0) == 1 && rank(*sorter, 1) == 2 && rank(*sorter, 2) == 0);
+    assert(type_info(R.RadixSort) == type_info(Again.RadixSort));
     print("ok\n");
 }

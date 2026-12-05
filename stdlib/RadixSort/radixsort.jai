@@ -2,9 +2,8 @@
 
 // Scratch state for radix sorting, which orders the numbers in an array by their bytes rather than by comparing them.
 //
-// `sort` does not move the input. It fills a table of ranks: after sorting, `rank(*sorter, i)` (also
-// `sorter[i]`) is the index in the input of the element that belongs at position `i`. Use the ranks to read
-// the input in order, or `reorder` to rearrange a dynamic array to match. The sort is stable, linear in the
+// `sort` does not move the input. It fills a table of ranks: after sorting, `rank(*sorter, i)` is the
+// index in the input of the element that belongs at position `i`. Use the ranks to read the input in order. The sort is stable, linear in the
 // input size and needs one pass per byte of the element type, so it beats comparison sorts on large arrays
 // of `u32`, `u64` and `float`. Signed integers are not supported: convert them first.
 //
@@ -15,7 +14,7 @@
 // sorter: RadixSort;
 // values := u32.[40, 7, 19];
 // sort(*sorter, values);
-// assert(sorter[0] == 1 && sorter[1] == 2 && sorter[2] == 0); // 7, 19, 40
+// assert(rank(*sorter, 0) == 1 && rank(*sorter, 1) == 2 && rank(*sorter, 2) == 0); // 7, 19, 40
 // free_resources(*sorter);
 // ```
 // Sources: [@mintoya/open-jai, utils/stress.jai:3168]
@@ -24,21 +23,6 @@ RadixSort :: struct {
     ranks2: [] u32;
     valid_ranks: bool;
     allocator: Allocator;
-}
-
-// Marks the ranks as stale, so `rank` and `reorder` refuse to use them until the next `sort`. The tables are kept.
-reset :: (using radix: *RadixSort) {
-    valid_ranks = false;
-}
-
-// Makes the rank tables hold `new_size` entries, allocating if they must grow, and marks the ranks as stale. `sort` calls this for you; call it first to allocate ahead of time.
-resize :: (using radix: *RadixSort, new_size: u32) {
-    if ranks.count == new_size return;
-    if !allocator.proc allocator = context.allocator;
-
-    resize_rank_buffer(*ranks, new_size, allocator);
-    resize_rank_buffer(*ranks2, new_size, allocator);
-    valid_ranks = false;
 }
 
 // Frees the rank tables and clears the ranks. The sorter can be used again afterwards, allocating anew.
@@ -57,11 +41,6 @@ free_resources :: (using radix: *RadixSort) {
 rank :: (using radix: *RadixSort, i: int) -> u32 {
     assert(valid_ranks && i >= 0 && i < ranks.count);
     return ranks[i];
-}
-
-// The same as [rank]: the index in the sorted input of the `i`-th smallest element.
-operator [] :: (using radix: RadixSort, i: int) -> u32 {
-    return rank(*radix, i);
 }
 
 // Ranks `count` numbers at `input` from smallest to largest, or all of an array view; supports `u32`, `u64` and `float`.
@@ -196,36 +175,17 @@ sort :: (using radix: *RadixSort, input: [] float) {
     sort(radix, input.data, cast(u32) input.count);
 }
 
-// Rearranges a dynamic array into sorted order, using the ranks of the last `sort` of that array.
-//
-// A new array is built with the same allocator, the old storage is freed and `input` points to the new one,
-// so earlier pointers into it are stale. The array must be the one that was sorted: a different count, or
-// ranks that are not valid, fail an assert.
-//
-// ```jai
-// values: [..] u64;
-// array_add(*values, 30, 10, 20);
-//
-// sorter: RadixSort;
-// sort(*sorter, values);
-// reorder(*values, sorter);
-// assert(values[0] == 10 && values[1] == 20 && values[2] == 30);
-//
-// free_resources(*sorter);
-// array_free(values);
-// ```
-reorder :: (input: *[..] $T, radix: RadixSort) {
-    assert(radix.valid_ranks && radix.ranks.count == input.count);
-    result: [..] T;
-    result.allocator = input.allocator;
-    array_resize(*result, input.count, false);
-    for index, i: radix.ranks result[i] = input.data[index];
-
-    array_free(input.*);
-    input.* = result;
-}
-
 #scope_file
+
+// Makes the rank tables hold `new_size` entries, allocating if they must grow, and marks the ranks as stale.
+size_tables :: (using radix: *RadixSort, new_size: u32) {
+    if ranks.count == new_size return;
+    if !allocator.proc allocator = context.allocator;
+
+    resize_rank_buffer(*ranks, new_size, allocator);
+    resize_rank_buffer(*ranks2, new_size, allocator);
+    valid_ranks = false;
+}
 
 resize_rank_buffer :: (buffer: *[] u32, size: u32, allocator: Allocator) {
     capacity: s64;
@@ -257,12 +217,12 @@ free_rank_buffer :: (buffer: [] u32, allocator: Allocator) {
 sort_ranks :: (radix: *RadixSort, input: *$T, count: u32) {
     if !input || count == 0 {
         // Nothing to rank: the result is a valid, empty ordering, never the ranks of an earlier sort.
-        resize(radix, 0);
+        size_tables(radix, 0);
         radix.valid_ranks = true;
         return;
     }
 
-    resize(radix, count);
+    size_tables(radix, count);
     for i: 0..cast(s64) count - 1 radix.ranks[i] = cast(u32) i;
 
     for pass: 0..size_of(T) - 1 {

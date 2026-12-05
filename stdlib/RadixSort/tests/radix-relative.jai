@@ -1,6 +1,7 @@
 #import "Basic";
 using R :: #import "RadixSort";
 P :: #import "Relative_Pointers";
+O :: #import "internal/containers/offset-slots";
 
 main :: () {
     sorter: R.RadixSort;
@@ -13,14 +14,10 @@ main :: () {
     R.sort(*sorter, cast(*u64) null, 0);
     assert(sorter.valid_ranks && sorter.ranks.count == 0);
 
-    empty: [..] u64;
-
-    R.reorder(*empty, sorter);
-    assert(empty.count == 0);
     floats: [4] float = .[2, -3, 0, 1];
 
     R.sort(*sorter, floats);
-    assert(sorter[0] == 1 && sorter[3] == 0);
+    assert(R.rank(*sorter, 0) == 1 && R.rank(*sorter, 3) == 0);
     R.free_resources(*sorter);
 
     Pair :: struct {
@@ -30,16 +27,16 @@ main :: () {
 
     pair: Pair;
 
-    P.encode(*pair.p, *pair.target);
+    O.write_slot(type_of(pair.p.value), *pair.p.value, *pair.p.value, *pair.target);
     assert(P.decode(*pair.p) == *pair.target);
     copy := pair;
 
     assert(P.decode(*copy.p) == *copy.target && P.decode(*copy.p).* == 91);
-    P.encode(*pair.p, null);
+    O.write_slot(type_of(pair.p.value), *pair.p.value, *pair.p.value, null);
     assert(P.decode(*pair.p) == null);
     self: P.Relative_Pointer(s64, u8);
 
-    P.encode(*self, cast(*u8) *self);
+    O.write_slot(type_of(self.value), *self.value, *self.value, cast(*u8) *self);
     assert(P.decode(*self) == cast(*u8) *self);
     print("ok\n");
 }
