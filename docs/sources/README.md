@@ -59,6 +59,8 @@ The manifests are rebuilt from raw inputs that are not in the repository; the in
 2. `tools/sources/catalogue.py` merges both: compiler-resolved uses first, the text audit for the rest. Repositories that vendor standard-library modules are left out. It writes `keys.json`, `code.md` and `citations/code.jsonl` (up to three uses per declaration: non-forks, the most recently pushed, different repositories).
 3. `tools/sources/generate_sources.py` writes the doc comment lines from the manifests.
 
+Repositories owned by anyone who opened an issue or pull request on the jacket repository, and repositories with a `jacket.toml`, are never cited. The owners are listed in `excluded-owners.tsv`; `python3 tools/sources/exclusions.py --refresh` rebuilds the list from the issue tracker. `tools/sources/exclusions.py` applies both rules in `catalogue.py`.
+
 ```sh
 PYTHONPATH=tools python3 tools/sources/catalogue.py --references refs --audit audit --sources "$JACKET_SOURCES"
 PYTHONPATH=tools python3 tools/sources/generate_sources.py

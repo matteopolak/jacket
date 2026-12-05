@@ -19,6 +19,7 @@ I :: #import "Iprof"(USE_GRAPHICS = false);
     I.add_source(p);
     add_build_file(tprint("%../../../stdlib/Iprof/tests/driven/iprof-modules-input.jai", #filepath), p.workspace);
     run_added, completed: bool;
+    setup_seen: bool;
 
     while true {
         event := compiler_wait_for_message();
@@ -26,7 +27,14 @@ I :: #import "Iprof"(USE_GRAPHICS = false);
 
         I.message(p, event);
 
-        if event.kind == .PHASE && (cast(*Message_Phase) event).phase == .TYPECHECKED_ALL_WE_CAN && I.injected_final_profiling_code && !run_added {
+        if event.kind == .TYPECHECKED {
+            for tc: (cast(*Message_Typechecked) event).procedure_bodies {
+                if tc.expression && tc.expression.header && tc.expression.header.name == "__independent_profile_setup_zones" setup_seen = true;
+            }
+        }
+
+        // `main` can run once the plugin's zone setup is part of the program.
+        if event.kind == .PHASE && (cast(*Message_Phase) event).phase == .TYPECHECKED_ALL_WE_CAN && setup_seen && !run_added {
             add_build_string("#run main();", p.workspace);
             run_added = true;
         }
@@ -40,7 +48,7 @@ I :: #import "Iprof"(USE_GRAPHICS = false);
 
     compiler_end_intercept(p.workspace);
     I.finish(p);
-    I.shutdown(p);
+    p.shutdown(p);
     assert(completed && run_added);
 }
 

@@ -794,6 +794,15 @@ https://www.youtube.com/watch?v=LPN1uQoyNFU
 Date: 2019-01-29
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2019-01-29-game-engine-programming-sound-system
+
+Game Engine Programming Sound System Improvements
+
+https://www.youtube.com/watch?v=-SWTRoDq2SI
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2019-01-29-game-engine-programming-undo-optimization-saving
 
 Game Engine Programming Undo Optimization, Saving Undo Into Savegames
@@ -826,6 +835,15 @@ Author: UNOFFICIAL Jonathan Blow stream archive
 Programming: Slideshow software, from scratch #programming (5)
 
 https://www.youtube.com/watch?v=YAbhlB3LDkw
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2019-01-29-programming-slideshow-software-from-scratch-0qdfsluqkv0
+
+Programming: Slideshow software, from scratch #programming (1)
+
+https://www.youtube.com/watch?v=0QdFSLUqKv0
 
 Date: 2019-01-29
 Author: UNOFFICIAL Jonathan Blow stream archive

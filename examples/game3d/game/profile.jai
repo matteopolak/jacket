@@ -15,8 +15,6 @@ Zone :: enum s64 {
 zone_names :: string.["frame", "input", "update", "cull", "pack", "draw", "present"];
 
 profile_init :: () {
-    I.Prof_init_highlevel();
-
     for name: zone_names {
         I.zones[it_index].name = name;
         I.zones[it_index].hash = cast(u64) (it_index * 7919 + 13);
