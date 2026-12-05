@@ -346,8 +346,6 @@ catalog! {
             "expected a declaration after `#add_context`";
         ParseExpectedStatementBody = "parse-expected-statement-body", Error,
             "expected a statement body before the next sibling declaration";
-        ParseUnnamedParameter = "parse-unnamed-parameter", Error,
-            "a procedure declaration names its parameters; only a procedure type may leave them out";
         ParseProcedureTypeReturn = "parse-procedure-type-return", Error,
             "a procedure type in a return type must be parenthesised before the body: write `-> ((A, B) -> C) {`";
         ParseCaseOutsideSwitch = "parse-case-outside-switch", Error,
