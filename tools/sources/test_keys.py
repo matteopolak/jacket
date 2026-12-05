@@ -50,6 +50,7 @@ class FormTests(unittest.TestCase):
         self.assertEqual(keys.kind_of("hn-2015-10-08-jai-primer-10352876"), "post")
         self.assertEqual(keys.kind_of("jblow-stream-2019-06-12-color"), "video")
         self.assertEqual(keys.kind_of("jblow-1"), "video")
+        self.assertEqual(keys.kind_of("corpus-commits-2026-12-04-use-new-macro-stuff-irvingwash-metal"), "post")
 
 
 class AssignTests(unittest.TestCase):

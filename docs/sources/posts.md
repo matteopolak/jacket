@@ -2,6 +2,202 @@
 
 Public posts, threads, gists and written text, cited as `[@key]` or `[@key, line]`: the line number counts from the first line of the text at the URL below.
 
+## corpus-commits-2026-12-01-array-syntax-yanchith-editor
+
+Array syntax
+
+https://github.com/yanchith/editor/commit/56877936ee3ff0e06c9481315d86ae18186e6c8a
+
+Date: 2026-12-01
+Author: yanchith
+
+## corpus-commits-2026-12-01-fixes-after-compiler-update-irvingwash-metal
+
+Fixes after the compiler update
+
+https://github.com/IrvingWash/metal/commit/17ee84fd82ecf3cb37632efe95d3aec0de08a6a8
+
+Date: 2026-12-01
+Author: Washington Irving
+
+## corpus-commits-2026-12-02-update-unicode-jai-ostef-ohmygui
+
+Update unicode.jai
+
+https://github.com/ostef/OhMyGUI/commit/72c3773317933bfcb12621a2d91642ed7921c850
+
+Date: 2026-12-02
+Author: Stefan
+
+## corpus-commits-2026-12-02-validate-quick-lambda-stuart-mouse
+
+validate quick lambda
+
+https://github.com/Stuart-Mouse/jai-code-format/commit/c3b14547474240e75eb4019c3258f6d72158a59a
+
+Date: 2026-12-02
+Author: Noah Wilson
+
+## corpus-commits-2026-12-03-fix-simp-pass-newarrays-renamed-initialize-corruptmemory-jai
+
+fix(simp): pass NewArray's renamed initialize argument (Jai <version>)
+
+https://github.com/corruptmemory/jai-wayland/commit/3e7ac0c8c60ccfdfbf8b23f0ddc4ec090b491804
+
+Date: 2026-12-03
+Author: Jim Powers
+
+## corpus-commits-2026-12-03-replace-defer-defer-scope-version-rluba-hyperserve
+
+
+https://github.com/rluba/hyperserve/commit/91ad7651cabdc009a3b7aefb78cc79ca0db966d4
+
+Date: 2026-12-03
+Author: Raphael Luba
+
+## corpus-commits-2026-12-03-updates-version-rluba-hyperserve
+
+Updates for beta <version>
+
+https://github.com/rluba/hyperserve/commit/f8a0a2e15950a05a7b1f890f100b9f260470c0b9
+
+Date: 2026-12-03
+Author: Raphael Luba
+
+## corpus-commits-2026-12-03-updates-version-rluba-jai
+
+Updates for beta <version>
+
+https://github.com/rluba/jai-postgres/commit/cb2102cf9aeaddc59c5da40b2954ac065164b6bc
+
+Date: 2026-12-03
+Author: Raphael Luba
+
+## corpus-commits-2026-12-03-updates-version-rluba-uniform
+
+Updates for beta <version>
+
+https://github.com/rluba/uniform/commit/9059cd1dd192158cb068cbf41b49c9a08c61ac7f
+
+Date: 2026-12-03
+Author: Raphael Luba
+
+## corpus-commits-2026-12-04-2026-day-3-lungsin-advent
+
+2026 day 3
+
+https://github.com/lungsin/advent-of-code/commit/17174cd79829c3dcef002cc36d655e11eda7354d
+
+Date: 2026-12-04
+Author: Kwee Lung Sin
+
+## corpus-commits-2026-12-04-3-remove-extra-dot-syntax-dbechrd-jai
+
+beta 3 and remove extra dot syntax
+
+https://github.com/dbechrd/jai-3d/commit/07d0c92655b3402727c5d78b7bbf9c75eb4744be
+
+Date: 2026-12-04
+Author: Dan Bechard
+
+## corpus-commits-2026-12-04-basic-clipping-through-glscissor-gabrielmfern-forbear
+
+basic clipping through glScissor
+
+https://github.com/gabrielmfern/forbear/commit/e57de170ba320db34b6dc8979cf0fd52b6ec80ec
+
+Date: 2026-12-04
+Author: gabriel miranda
+
+## corpus-commits-2026-12-04-fix-compiler-warnings-focus-editor
+
+Fix compiler warnings
+
+https://github.com/focus-editor/focus/commit/4b5380e46ec5cd79cd603f18c9d5226bd04a0224
+
+Date: 2026-12-04
+Author: unknown
+
+## corpus-commits-2026-12-04-fixes-jai-version-kevinw-sgpu
+
+fixes for jai beta <version>
+
+https://github.com/kevinw/sgpu/commit/c01791b51fff6d7bdab65927f440cec5f871ed0d
+
+Date: 2026-12-04
+Author: Kevin Watters
+
+## corpus-commits-2026-12-04-new-fix-sogocze-jai
+
+
+https://github.com/SogoCZE/jai_yyjson/commit/eda53b712823fcdb6cf94fc8b52294996bf6422c
+
+Date: 2026-12-04
+Author: Patrik Smělý
+
+## corpus-commits-2026-12-04-support-jai-version-first-class-scopes-hgranthorner-jails
+
+Support Jai <version> first-class scopes
+
+https://github.com/hgranthorner/Jails/commit/9968fed5c737ce85edf5bc36a1f3899e6bf3b1f0
+
+Date: 2026-12-04
+Author: Grant Horner
+
+## corpus-commits-2026-12-04-update-big-jai-version-kevinw-peel
+
+update for big jai beta <version>
+
+https://github.com/kevinw/peel/commit/c94c182cff8c36f127ec5371050f993b85e91075
+
+Date: 2026-12-04
+Author: Kevin Watters
+
+## corpus-commits-2026-12-04-update-jai-compiler-version-kevinw-jai
+
+Update for jai compiler beta <version>
+
+https://github.com/kevinw/jai-gpu/commit/c946c8030449f62adf74638873a2da30dad0e5a4
+
+Date: 2026-12-04
+Author: Kevin Watters
+
+## corpus-commits-2026-12-04-update-jai-parser-jai-version-hgranthorner-jails
+
+Update jai_parser for Jai beta <version>
+
+https://github.com/hgranthorner/Jails/commit/5bfe4d58fe07bef5d2ecbc1bd9a6daf336cefcec
+
+Date: 2026-12-04
+Author: Grant Horner
+
+## corpus-commits-2026-12-04-update-jai-syntax-highlighting-version-version-focus-editor
+
+Update jai syntax highlighting for version <version>
+
+https://github.com/focus-editor/focus/commit/c6cf21a8304a0fae5a7d37f0e56964e39dcd26ea
+
+Date: 2026-12-04
+Author: unknown
+
+## corpus-commits-2026-12-04-use-jai-version-iterator-scopes-order-rezich-enumerated
+
+Use Jai <version> iterator scopes and order sparse enum keys correctly
+
+https://github.com/rezich/Enumerated_Array/commit/a45ae6114f84a4fc1b7930d834c7acadcdfa56ae
+
+Date: 2026-12-04
+Author: Adam Rezich
+
+## corpus-commits-2026-12-04-use-new-macro-stuff-irvingwash-metal
+
+Use new macro stuff
+
+https://github.com/IrvingWash/metal/commit/c6f004e90ffc860c6a91cbec36c4d7804e47f0f0
+
+Date: 2026-12-04
+Author: Washington Irving
+
 ## gist-bitfields-jai-a8f24da9e5
 
 Gist a8f24da9e5d63180cbb65e598316874c
@@ -1360,6 +1556,168 @@ https://x.com/Jonathan_Blow/status/1202264073359855616
 Date: 2019-12-04
 Author: Jonathan_Blow
 
+## x-2020-01-02-1212830217837797376
+
+Jonathan Blow posts 121283
+
+https://x.com/Jonathan_Blow/status/1212830217837797376
+
+Date: 2020-01-02
+Author: Jonathan_Blow
+
+## x-2020-03-04-1235035675973390337
+
+Jonathan Blow posts 123503
+
+https://x.com/Jonathan_Blow/status/1235035675973390337
+
+Date: 2020-03-04
+Author: Jonathan_Blow
+
+## x-2020-03-04-1235036007092764672
+
+Jonathan Blow posts 123503
+
+https://x.com/Jonathan_Blow/status/1235036007092764672
+
+Date: 2020-03-04
+Author: Jonathan_Blow
+
+## x-2020-03-04-1235092405017137152
+
+Jonathan Blow posts 123509
+
+https://x.com/Jonathan_Blow/status/1235092405017137152
+
+Date: 2020-03-04
+Author: Jonathan_Blow
+
+## x-2020-03-04-1235094153098170369
+
+Jonathan Blow posts 123509
+
+https://x.com/Jonathan_Blow/status/1235094153098170369
+
+Date: 2020-03-04
+Author: Jonathan_Blow
+
+## x-2020-03-04-1235233378972176386
+
+Jonathan Blow posts 123523
+
+https://x.com/Jonathan_Blow/status/1235233378972176386
+
+Date: 2020-03-04
+Author: Jonathan_Blow
+
+## x-2020-03-04-1235233557154590727
+
+Jonathan Blow posts 123523
+
+https://x.com/Jonathan_Blow/status/1235233557154590727
+
+Date: 2020-03-04
+Author: Jonathan_Blow
+
+## x-2020-03-04-1235291894130905088
+
+Jonathan Blow posts 123529
+
+https://x.com/Jonathan_Blow/status/1235291894130905088
+
+Date: 2020-03-04
+Author: Jonathan_Blow
+
+## x-2020-03-04-1235292130488315909
+
+Jonathan Blow posts 123529
+
+https://x.com/Jonathan_Blow/status/1235292130488315909
+
+Date: 2020-03-04
+Author: Jonathan_Blow
+
+## x-2020-03-04-1235293766686314498
+
+Jonathan Blow posts 123529
+
+https://x.com/Jonathan_Blow/status/1235293766686314498
+
+Date: 2020-03-04
+Author: Jonathan_Blow
+
+## x-2020-04-05-1246916655470395393
+
+Jonathan Blow posts 124691
+
+https://x.com/Jonathan_Blow/status/1246916655470395393
+
+Date: 2020-04-05
+Author: Jonathan_Blow
+
+## x-2020-05-07-1258439457872568320
+
+Jonathan Blow posts 125843
+
+https://x.com/Jonathan_Blow/status/1258439457872568320
+
+Date: 2020-05-07
+Author: Jonathan_Blow
+
+## x-2020-10-21-1319002963801743360
+
+Jonathan Blow posts 131900
+
+https://x.com/Jonathan_Blow/status/1319002963801743360
+
+Date: 2020-10-21
+Author: Jonathan_Blow
+
+## x-2020-12-01-1333564936459436032
+
+Jonathan Blow posts 133356
+
+https://x.com/Jonathan_Blow/status/1333564936459436032
+
+Date: 2020-12-01
+Author: Jonathan_Blow
+
+## x-2020-12-01-1333574271587610624
+
+Jonathan Blow posts 133357
+
+https://x.com/Jonathan_Blow/status/1333574271587610624
+
+Date: 2020-12-01
+Author: Jonathan_Blow
+
+## x-2021-01-01-1345083953187672064
+
+Jonathan Blow posts 134508
+
+https://x.com/Jonathan_Blow/status/1345083953187672064
+
+Date: 2021-01-01
+Author: Jonathan_Blow
+
+## x-2021-01-02-1345159156613799936
+
+Jonathan Blow posts 134515
+
+https://x.com/Jonathan_Blow/status/1345159156613799936
+
+Date: 2021-01-02
+Author: Jonathan_Blow
+
+## x-2021-01-04-1346192819627544576
+
+Jonathan Blow posts 134619
+
+https://x.com/Jonathan_Blow/status/1346192819627544576
+
+Date: 2021-01-04
+Author: Jonathan_Blow
+
 ## x-2021-01-26-1353939518588502018
 
 Jonathan Blow posts 135393
@@ -1376,6 +1734,15 @@ Jonathan Blow posts 136588
 https://x.com/Jonathan_Blow/status/1365884630411341827
 
 Date: 2021-02-28
+Author: Jonathan_Blow
+
+## x-2021-03-02-1366828148873072642
+
+Jonathan Blow posts 136682
+
+https://x.com/Jonathan_Blow/status/1366828148873072642
+
+Date: 2021-03-02
 Author: Jonathan_Blow
 
 ## x-2021-03-14-1370941278863519744
