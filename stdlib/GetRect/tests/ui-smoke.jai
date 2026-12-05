@@ -17,8 +17,7 @@ main :: () {
     procs.get_mouse_pointer_position = mouse;
     procs.set_scissor = scissor;
     procs.clear_scissor = clear;
-    G.ui_init();
-    G.draw_procs = procs;
+    G.ui_init(procs = *procs);
     window: type_of(G.Button_State.widget.window);
 
     G.ui_per_frame_update(window, 800, 600, 1);
@@ -49,18 +48,18 @@ main :: () {
     G.number_input(.{ 0, 310, 200, 20 }, "", *integer, 0, 10, *theme2, identifier = 302);
     choices: [2] string = .["zero", "one"];
     selected: s32;
-    dropdown_changed, dropdown := G.dropdown(.{ 0, 340, 100, 20 }, choices, *selected);
+    dropdown_changed, dropdown := G.dropdown(.{ 0, 340, 100, 20 }, choices, *selected, identifier = 400);
 
     assert(!dropdown_changed && !dropdown.open && selected == 0);
 
     G.draw_popups();
-    scroll, inside := G.begin_scrollable_region(.{ 0, 380, 200, 100 });
+    scroll, inside := G.begin_scrollable_region(.{ 0, 380, 200, 100 }, identifier = 500);
 
     assert(inside.x == scroll.inner_rect.x && inside.w == scroll.inner_rect.w);
     scroll_value: float;
 
     G.end_scrollable_region(scroll, 200, -200, *scroll_value);
-    split, a, b, divider := G.slidable_region(.{ 250, 200, 200, 100 });
+    split, a, b, divider := G.slidable_region(.{ 250, 200, 200, 100 }, identifier = 600);
 
     assert(a.w + b.w + divider.w == 200 && a.h == 100 && b.h == 100);
 

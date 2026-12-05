@@ -1,5 +1,5 @@
 // test: skip_on(.WASM, reason = "needs a native window, and Window_Type has no wasm target")
-// Behaviours of widgets that the other tests do not reach: dropdown lists stay drawn while open in the order they were opened,
+// Behaviours of widgets that the other tests do not reach: dropdown lists stay drawn while open and follow `z`,
 // `append_text` never replaces a selection, repeated Tab cycles the completions of the typed text, and a keyframe
 // added to a wrapping color animation gets the color the wrapped gradient has there.
 #import "Basic";
@@ -29,15 +29,14 @@ index_of :: (name: string) -> int {
     return -1;
 }
 
-// An open list is drawn every frame, and the list opened first is drawn first.
+// An open list is drawn every frame, and the list with the higher `z` is drawn after (over) the other.
 dropdown_lists :: () {
     procs: G.Draw_Procs;
     procs.get_mouse_pointer_position = mouse;
     procs.immediate_quad = quad;
     procs.prepare_text = prepare;
     procs.draw_prepared_text = draw_text;
-    G.ui_init();
-    G.draw_procs = procs;
+    G.ui_init(procs = *procs);
     window: type_of(G.Button_State.widget.window);
     high := Source_Code_Location.{ "high", 1, 1 };
     low := Source_Code_Location.{ "low", 2, 1 };
@@ -50,16 +49,16 @@ dropdown_lists :: () {
     position = .{ 10, 510 };
     G.ui_per_frame_update(window, 800, 600, 1);
     press(window, true);
-    G.dropdown(.{ 0, 500, 100, 20 }, high_choices, *high_value, loc = high);
-    G.dropdown(.{ 0, 100, 100, 20 }, low_choices, *low_value, loc = low);
+    G.dropdown(.{ 0, 500, 100, 20 }, high_choices, *high_value, identifier = 1, z = 200, loc = high);
+    G.dropdown(.{ 0, 100, 100, 20 }, low_choices, *low_value, identifier = 2, z = 100, loc = low);
     G.draw_popups();
     press(window, false);
 
     position = .{ 10, 110 };
     G.ui_per_frame_update(window, 800, 600, 2);
     press(window, true);
-    G.dropdown(.{ 0, 500, 100, 20 }, high_choices, *high_value, loc = high);
-    _, low_state := G.dropdown(.{ 0, 100, 100, 20 }, low_choices, *low_value, loc = low);
+    G.dropdown(.{ 0, 500, 100, 20 }, high_choices, *high_value, identifier = 1, z = 200, loc = high);
+    _, low_state := G.dropdown(.{ 0, 100, 100, 20 }, low_choices, *low_value, identifier = 2, z = 100, loc = low);
 
     assert(low_state.open);
     G.draw_popups();
@@ -67,14 +66,14 @@ dropdown_lists :: () {
 
     position = .{ 400, 300 };
     G.ui_per_frame_update(window, 800, 600, 3);
-    G.dropdown(.{ 0, 500, 100, 20 }, high_choices, *high_value, loc = high);
-    G.dropdown(.{ 0, 100, 100, 20 }, low_choices, *low_value, loc = low);
+    G.dropdown(.{ 0, 500, 100, 20 }, high_choices, *high_value, identifier = 1, z = 200, loc = high);
+    G.dropdown(.{ 0, 100, 100, 20 }, low_choices, *low_value, identifier = 2, z = 100, loc = low);
     drawn.count = 0;
     G.draw_popups();
 
     for name: string.["high0", "high1", "low0", "low1"] assert(index_of(name) >= 0, "the open list holding % is not drawn on the third frame", name);
 
-    assert(index_of("high0") < index_of("low0"), "the list opened first is drawn first");
+    assert(index_of("low0") < index_of("high0"), "the list with z 200 is drawn over the list with z 100");
 }
 
 appended_text :: () {

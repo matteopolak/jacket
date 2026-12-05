@@ -14,8 +14,7 @@ main :: () {
     procs.immediate_quad = quad;
     procs.prepare_text = prepare;
     procs.draw_prepared_text = draw_text;
-    G.ui_init();
-    G.draw_procs = procs;
+    G.ui_init(procs = *procs);
     window: type_of(G.Button_State.widget.window);
     loc := Source_Code_Location.{ "interaction", 1, 1 };
     choices: [2] string = .["zero", "one"];
