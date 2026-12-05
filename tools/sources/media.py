@@ -14,7 +14,8 @@ Writes, in `--out` (default `docs/sources`):
 Source ids are `youtube:<video id>` for videos and the extractor's own id for the rest (`hn:10352876`,
 `comment:gclktwv`, `x:1180143117489410050`, `gist:<id>/README.md`, `hmn:hmn-01`).
 
-Only sources that have claims are listed. Running it again with the same inputs changes nothing, except that
+Only sources that have claims are listed. With `--cited-in DIR` the sources listed are the ones already in
+`media-keys.json` plus those cited as `[@key` in the pages under `DIR`. Running it again with the same inputs changes nothing, except that
 dates and titles fill in as they become known (a key never changes when they do).
 """
 from __future__ import annotations
@@ -163,15 +164,41 @@ def plan_catalogue(claims: list[dict], sources: Path, existing: dict[str, str], 
     return found, dict(sorted(keys.items(), key=lambda kv: kv[1]))
 
 
-def catalogue(claims: list[dict], sources: Path, out: Path, only: set[str] | None = None) -> dict[str, str]:
+def catalogue(claims: list[dict], sources: Path, out: Path, only: set[str] | None = None,
+              pinned: dict[str, str] | None = None) -> dict[str, str]:
     """Write `media-keys.json`, `videos.md` and `posts.md` for the sources of `claims`; return the key of each
-    source id. Existing keys are read from `out` and kept; `only` limits the sources added (see `plan_catalogue`)."""
+    source id. Existing keys are read from `out` and kept, with those of `pinned` added to them; `only` limits the
+    sources added (see `plan_catalogue`)."""
     keys_path = out / "media-keys.json"
-    existing = json.loads(keys_path.read_text()) if keys_path.exists() else {}
+    existing = {**(json.loads(keys_path.read_text()) if keys_path.exists() else {}), **(pinned or {})}
     found, ordered = plan_catalogue(claims, sources, existing, only)
     keys_path.write_text(json.dumps(ordered, indent=1, ensure_ascii=False) + "\n")
     write_pages(found, ordered, out)
     return ordered
+
+
+CITED = re.compile(r"\[@([^\s,\]]+)")
+
+
+def cited_keys(pages: Path) -> set[str]:
+    """The keys cited as `[@key` in the Markdown pages under `pages` (the language reference)."""
+    return {key for page in sorted(pages.rglob("*.md")) for key in CITED.findall(page.read_text())}
+
+
+def catalogue_cited(claims: list[dict], sources: Path, out: Path, pages: Path) -> dict[str, str]:
+    """`catalogue` with every source that the pages under `pages` cite added to the ones already listed, so each
+    cited key has a heading. A key the pages cite that no claim has is an error. Example: after the spec is written,
+    `catalogue_cited(claims, sources, ROOT / "docs/sources", ROOT / "docs/language/reference")`."""
+    keys_path = out / "media-keys.json"
+    existing = json.loads(keys_path.read_text()) if keys_path.exists() else {}
+    _, planned = plan_catalogue(claims, sources, existing)
+    by_key = {key: sid for sid, key in planned.items()}
+    cited = cited_keys(pages)
+    unknown = sorted(cited - set(by_key) - {k for k in cited if source_keys.kind_of(k) == "code"})
+    if unknown:
+        raise SystemExit(f"{pages}: cited keys that no claim or catalogue entry has: {', '.join(unknown[:5])}")
+    ids = {by_key[k] for k in cited if k in by_key}
+    return catalogue(claims, sources, out, only=ids, pinned={sid: planned[sid] for sid in ids})
 
 
 def main() -> int:
@@ -179,9 +206,10 @@ def main() -> int:
     ap.add_argument("--claims", type=Path, required=True)
     ap.add_argument("--sources", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=ROOT / "docs/sources")
+    ap.add_argument("--cited-in", type=Path, help="also list every source the pages under this folder cite")
     args = ap.parse_args()
     claims = claim_files.load_claims(args.claims, claim_files.load_dates(args.sources))
-    keys = catalogue(claims, args.sources, args.out)
+    keys = catalogue_cited(claims, args.sources, args.out, args.cited_in) if args.cited_in else catalogue(claims, args.sources, args.out)
     print(f"{len(keys)} keys", file=sys.stderr)
     return 0
 

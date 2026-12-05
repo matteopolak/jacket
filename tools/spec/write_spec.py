@@ -5,8 +5,8 @@
 
 Steps, each on what the previous one left:
 
-1. Load the claims (tools/sources/claims.py) with dates filled in, and refresh the video and post catalogue in
-   docs/sources (tools/sources/media.py) so every claim has a key.
+1. Load the claims (tools/sources/claims.py) with dates filled in, and give every claim a key (tools/sources/media.py).
+   After the pages are written, docs/sources lists every source they cite, in addition to the ones it lists already.
 2. Give each claim a section by the map in `sections.toml`. Module API claims, low-confidence claims and exact
    repeats are left out.
 3. Hash each section's claim set. A section is written again only when its hash differs from the one in
@@ -159,9 +159,9 @@ def index(outline: list[sections.Section], state: dict[str, dict], out: Path) ->
     lines = [
         "# Language reference",
         "",
-        "What the Jai language and its compiler do, one page per topic. Every rule ends with the public sources it "
-        "comes from, as `[@key, h:mm:ss]`: the key names a video, post or repository in the [source "
-        "catalogue](../../sources/README.md), and the time is the place in the video.",
+        "What the Jai language and its compiler do, one page per topic. Every paragraph ends with the public sources it "
+        "comes from. A citation is a key in square brackets after an at sign, with the time in the video after a comma; "
+        "the key names a video, post or repository in the [source catalogue](../../sources/README.md).",
         "",
         "## Sections",
         "",
@@ -327,7 +327,9 @@ def main() -> int:
         ap.error("--sources or JACKET_SOURCES is required")
     claims_dir = args.claims or args.sources / "claims"
     claims = claim_files.load_claims(claims_dir, claim_files.load_dates(args.sources))
-    keys = media.catalogue(claims, args.sources, ROOT / "docs/sources")
+    catalogue_dir = ROOT / "docs/sources"
+    keys_path = catalogue_dir / "media-keys.json"
+    _, keys = media.plan_catalogue(claims, args.sources, json.loads(keys_path.read_text()) if keys_path.exists() else {})
     call = None if args.dry_run else model.haiku()
     state = run(claims, keys, sections.load_map(), call, load_state(args.state), args.out,
                 only=set(args.only.split(",")) if args.only else None, force=args.force, workers=args.workers,
@@ -336,6 +338,7 @@ def main() -> int:
     if call is not None:
         save_state(args.state, state)
     if call is not None:
+        media.catalogue_cited(claims, args.sources, catalogue_dir, ROOT / "docs/language/reference")
         print(f"model usage: {json.dumps(call.usage)}", file=sys.stderr)
     print(json.dumps(totals(state), indent=1, sort_keys=True))
     return 1 if totals(state)["failed"] else 0
