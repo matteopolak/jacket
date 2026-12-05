@@ -106,27 +106,27 @@ set_allocators :: (pool: *Pool, block_allocator: Allocator = .{}) {
 // assert(a.* == 1 && b.* == 2);
 // ```
 // Sources: [@gufnz/jaimodules-jai_parser, examples/experiment_allocation_eviction.jai:88], [@ivo-balbaert/the_way_to_jai, examples/34/34.3_pool.jai:6], [@drshapeless/json-parser, module.jai:1095]
-get :: (using pool: *Pool, nbytes: s64) -> *void {
-    assert(nbytes >= 0 && alignment > 0 && (alignment & (alignment - 1)) == 0);
+get :: (pool: *Pool, nbytes: s64) -> *void {
+    assert(nbytes >= 0 && pool.alignment > 0 && (pool.alignment & (pool.alignment - 1)) == 0);
     // Include both public linked headers and the private backing-size word.
     // An unrepresentable extent cannot be passed to a signed-size allocator.
-    if nbytes > 0x7fffffffffffffff - alignment - HEADER_SIZE - 8 return null;
-    if !block_allocator.proc set_allocators(pool);
+    if nbytes > 0x7fffffffffffffff - pool.alignment - HEADER_SIZE - 8 return null;
+    if !pool.block_allocator.proc set_allocators(pool);
 
-    if nbytes >= oversized_size || nbytes + alignment + HEADER_SIZE > memblock_size {
-        block := allocate_block(pool, nbytes + alignment + HEADER_SIZE);
+    if nbytes >= pool.oversized_size || nbytes + pool.alignment + HEADER_SIZE > pool.memblock_size {
+        block := allocate_block(pool, nbytes + pool.alignment + HEADER_SIZE);
         if !block return null;
 
-        block.next = out_of_band_allocations;
-        out_of_band_allocations = block;
+        block.next = pool.out_of_band_allocations;
+        pool.out_of_band_allocations = block;
 
-        if logging_options != 0 {
+        if pool.logging_options != 0 {
             flags := Log_Flags.NONE;
-            if (logging_options & .LOG_OVERSIZED_ALLOCATIONS_AS_ERRORS) != 0 flags = .ERROR;
+            if (pool.logging_options & .LOG_OVERSIZED_ALLOCATIONS_AS_ERRORS) != 0 flags = .ERROR;
 
             context.logger("Pool oversized allocation\n", context.logger_data, Log_Info.{ common_flags = flags });
 
-            if (logging_options & .LOG_OVERSIZED_ALLOCATIONS_STACK_TRACE) != 0 {
+            if (pool.logging_options & .LOG_OVERSIZED_ALLOCATIONS_STACK_TRACE) != 0 {
                 node := context.stack_trace;
                 while node {
                     if node.info write_strings("  ", node.info.name, "\n", to_standard_error = true);
@@ -135,33 +135,33 @@ get :: (using pool: *Pool, nbytes: s64) -> *void {
             }
         }
 
-        return cast(*void) align_forward(cast(s64) block + HEADER_SIZE, alignment);
+        return cast(*void) align_forward(cast(s64) block + HEADER_SIZE, pool.alignment);
     }
 
-    aligned := align_forward(cast(s64) current_pos, alignment);
-    skipped := aligned - cast(s64) current_pos;
+    aligned := align_forward(cast(s64) pool.current_pos, pool.alignment);
+    skipped := aligned - cast(s64) pool.current_pos;
 
-    if !current_memblock || skipped + nbytes > bytes_left {
-        block := unused_memblocks;
-        if block unused_memblocks = block.next;
-        else block = allocate_block(pool, memblock_size);
+    if !pool.current_memblock || skipped + nbytes > pool.bytes_left {
+        block := pool.unused_memblocks;
+        if block pool.unused_memblocks = block.next;
+        else block = allocate_block(pool, pool.memblock_size);
         if !block return null;
 
-        block.next = used_memblocks;
-        used_memblocks = block;
-        if !first_used_memblock first_used_memblock = block;
+        block.next = pool.used_memblocks;
+        pool.used_memblocks = block;
+        if !pool.first_used_memblock pool.first_used_memblock = block;
 
-        current_memblock = block;
-        current_pos = cast(*u8) block + HEADER_SIZE;
-        bytes_left = memblock_size - HEADER_SIZE;
-        aligned = align_forward(cast(s64) current_pos, alignment);
-        skipped = aligned - cast(s64) current_pos;
+        pool.current_memblock = block;
+        pool.current_pos = cast(*u8) block + HEADER_SIZE;
+        pool.bytes_left = pool.memblock_size - HEADER_SIZE;
+        aligned = align_forward(cast(s64) pool.current_pos, pool.alignment);
+        skipped = aligned - cast(s64) pool.current_pos;
     }
 
     result := cast(*u8) aligned;
 
-    bytes_left -= skipped + nbytes;
-    current_pos = result + nbytes;
+    pool.bytes_left -= skipped + nbytes;
+    pool.current_pos = result + nbytes;
 
     return result;
 } @BorrowsElement(0,unknown,0)
@@ -181,36 +181,36 @@ get :: (using pool: *Pool, nbytes: s64) -> *void {
 // assert(bytes == 0 && oversized == 0);
 // ```
 // Sources: [@breush/lava-jai, modules/Sill/managers/message.jai:40], [@katajisto/trueno, src/world.jai:237], [@corruptmemory/jai-http, modules/http_server/server.jai:493]
-reset :: (using pool: *Pool) {
+reset :: (pool: *Pool) {
     Debug_Context.allocator_released_everything(Allocator.{ pool_allocator_proc, pool });
-    block := out_of_band_allocations;
+    block := pool.out_of_band_allocations;
     while block {
         next := block.next;
         free_block(pool, block);
         block = next;
     }
 
-    out_of_band_allocations = null;
-    block = used_memblocks;
+    pool.out_of_band_allocations = null;
+    block = pool.used_memblocks;
     while block {
         next := block.next;
 
-        if overwrite_memory memset(cast(*u8) block + HEADER_SIZE, STAMP, memblock_size - HEADER_SIZE);
+        if pool.overwrite_memory memset(cast(*u8) block + HEADER_SIZE, STAMP, pool.memblock_size - HEADER_SIZE);
 
-        if free_memblocks_on_reset free_block(pool, block);
+        if pool.free_memblocks_on_reset free_block(pool, block);
         else {
-            block.next = unused_memblocks;
-            unused_memblocks = block;
+            block.next = pool.unused_memblocks;
+            pool.unused_memblocks = block;
         }
 
         block = next;
     }
 
-    used_memblocks = null;
-    first_used_memblock = null;
-    current_memblock = null;
-    current_pos = null;
-    bytes_left = 0;
+    pool.used_memblocks = null;
+    pool.first_used_memblock = null;
+    pool.current_memblock = null;
+    pool.current_pos = null;
+    pool.bytes_left = 0;
 } @ResetsElements
 
 // Resets the pool and frees all its blocks through `block_allocator`. The pool can be used again; it takes new blocks on the next `get`.
@@ -221,16 +221,16 @@ reset :: (using pool: *Pool) {
 // release(*pool);
 // ```
 // Sources: [@rluba/jai-postgres, module.jai:71], [@rluba/uniform, nfa.jai:12], [@jai-toolbox/assets, module.jai:266]
-release :: (using pool: *Pool) {
+release :: (pool: *Pool) {
     reset(pool);
-    block := unused_memblocks;
+    block := pool.unused_memblocks;
     while block {
         next := block.next;
         free_block(pool, block);
         block = next;
     }
 
-    unused_memblocks = null;
+    pool.unused_memblocks = null;
 } @ResetsElements
 
 // How much the pool has handed out: the bytes used in ordinary blocks (including their headers and alignment padding) and the number of oversized blocks.
@@ -246,16 +246,16 @@ release :: (using pool: *Pool) {
 // assert(oversized == 1);
 // ```
 // Sources: [@rluba/tidy, example/example.jai:101]
-calculate_used_memory :: (using pool: Pool) -> inband_size: s64, outband_count: s64 {
-    block := used_memblocks;
+calculate_used_memory :: (pool: Pool) -> inband_size: s64, outband_count: s64 {
+    block := pool.used_memblocks;
     bytes: s64;
 
     while block {
-        bytes += memblock_size;
+        bytes += pool.memblock_size;
         block = block.next;
     }
 
-    block = out_of_band_allocations;
+    block = pool.out_of_band_allocations;
     count: s64;
 
     while block {
@@ -263,7 +263,7 @@ calculate_used_memory :: (using pool: Pool) -> inband_size: s64, outband_count: 
         block = block.next;
     }
 
-    return bytes - bytes_left, count;
+    return bytes - pool.bytes_left, count;
 }
 
 // The `Allocator_Proc` for a pool: use it as `Allocator.{ pool_allocator_proc, *pool }`.
