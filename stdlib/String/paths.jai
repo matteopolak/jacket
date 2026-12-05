@@ -1,9 +1,6 @@
 // The separator a path joined on this platform uses: `\` on Windows and `/` elsewhere.
-#if OS == .WINDOWS {
-    PATH_SEPARATOR :: #char "\\";
-} else {
-    PATH_SEPARATOR :: #char "/";
-}
+// Sources: [@jblow-stream-2023-07-12-fix-compiler-bug-then-ship, 2:02:29], [@jblow-stream-2022-02-18-i-took-today-off-do-something, 2:03:01], [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:49:08]
+PATH_SEPARATOR :: #run ifx OS == .WINDOWS then cast(u8) #char "\\" else cast(u8) #char "/";
 
 // The last component of `path`: everything after the last `/` or `\`. Both separators count on every
 // platform. The result points into `path`.

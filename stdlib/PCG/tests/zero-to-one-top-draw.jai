@@ -1,6 +1,7 @@
 // The largest possible draw must stay below 1, and reversed range bounds must stay inside the range.
 #import "Basic";
 PCG :: #import "PCG";
+Unit :: #import "internal/numerics/unit-draw";
 
 main :: () {
     // The first draw from this state is 0xffffffff.
@@ -9,14 +10,14 @@ main :: () {
 
     assert(PCG.random_get(*copy) == 0xffffffff);
 
-    value := PCG.random_get_zero_to_one(*state);
+    value := Unit.below_one(PCG.random_get(*state));
 
     assert(value < 1 && value > 0.99999);
 
     PCG.random_seed(*state, 11);
 
     for 0..9999 {
-        value = PCG.random_get_zero_to_one(*state);
+        value = Unit.below_one(PCG.random_get(*state));
         assert(value >= 0 && value < 1);
     }
 

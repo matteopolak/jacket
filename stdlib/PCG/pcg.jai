@@ -59,27 +59,7 @@ random_seed :: (state: *u64, new_seed: u32) #no_aoc {
     state.* = cast(u64) new_seed * 6364136223846793005 + 1442695040888963407;
 }
 
-// A `float` in `[0, 1)` made by dividing a 32-bit draw by `2^32`.
-//
-// A float has only 24 bits of precision, so a draw within 128 of the top would round up to `1.0`; those draws give the largest float below 1 instead, so `1` never occurs.
-//
-// ```jai
-// state: u64;
-// random_seed(*state, 3);
-// for 1..1000 {
-//     r := random_get_zero_to_one(*state);
-//     assert(r >= 0 && r < 1);
-// }
-// ```
-random_get_zero_to_one :: (state: *u64) -> float {
-    // Draws within 128 of the top round up to exactly 1.0 in single precision; keep the result below 1.
-    value := cast(float) random_get(state) / 4294967296;
-    if value >= 1 return 0.99999994;
-
-    return value;
-}
-
-// A `float` between `min` and `max`, interpolated from `random_get_zero_to_one`. The result is clamped into the range (so `max` itself can occur); equal bounds give that value.
+// A `float` between `min` and `max`, interpolated from a random draw. The result is clamped into the range (so `max` itself can occur); equal bounds give that value.
 //
 // The bounds can be given in either order: with `min > max` the result lies between `max` and `min`.
 //
@@ -96,7 +76,7 @@ random_get_zero_to_one :: (state: *u64) -> float {
 // ```
 // Sources: [@jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math, 2:02:26], [@murky15/codebase, code/archive/bean_game/main.jai:1023], [@dbechrd/jai-simpler, audio.jai:60]
 random_get_within_range :: (state: *u64, min: float, max: float) -> float {
-    value := min + (max - min) * random_get_zero_to_one(state);
+    value := min + (max - min) * Unit.below_one(random_get(state));
 
     // Rounding can land a hair outside the range; the bounds can be given in either order.
     low := ifx min <= max then min else max;
@@ -155,23 +135,7 @@ random_seed :: (new_seed: u32) {
     random_seed(*global_state, new_seed);
 }
 
-// A `float` in `[0, 1)` made by dividing a 32-bit draw by `2^32`.
-//
-// A float has only 24 bits of precision, so a draw within 128 of the top would round up to `1.0`; those draws give the largest float below 1 instead, so `1` never occurs.
-//
-// ```jai
-// state: u64;
-// random_seed(*state, 3);
-// for 1..1000 {
-//     r := random_get_zero_to_one(*state);
-//     assert(r >= 0 && r < 1);
-// }
-// ```
-random_get_zero_to_one :: () -> float {
-    return random_get_zero_to_one(*global_state);
-}
-
-// A `float` between `min` and `max`, interpolated from `random_get_zero_to_one`. The result is clamped into the range (so `max` itself can occur); equal bounds give that value.
+// A `float` between `min` and `max`, interpolated from a random draw. The result is clamped into the range (so `max` itself can occur); equal bounds give that value.
 //
 // The bounds can be given in either order: with `min > max` the result lies between `max` and `min`.
 //
@@ -192,5 +156,7 @@ random_get_within_range :: (min: float, max: float) -> float {
 }
 
 #scope_file
+
+Unit :: #import "internal/numerics/unit-draw";
 
 global_state: u64 = 1442695040888963407;

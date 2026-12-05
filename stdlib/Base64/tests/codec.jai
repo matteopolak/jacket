@@ -104,8 +104,8 @@ main :: () {
     for 0..99 {
         if P.random_get_within_bound(97) >= 97 exit(14);
 
-        a := P.random_get_zero_to_one(*state);
-        b := P.random_get_zero_to_one();
+        a := P.random_get_within_range(*state, 0, 1);
+        b := P.random_get_within_range(0, 1);
         c := P.random_get_within_range(*state, -3, 7);
         d := P.random_get_within_range(-3, 7);
 
