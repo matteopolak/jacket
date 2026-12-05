@@ -63,6 +63,7 @@ load_from_file :: (using keymap: *Keymap, short_name: string, full_path: string,
     return load_from_handler(null, keymap, *handler);
 }
 
+#scope_module
 // Parses bindings from an open `Text_File_Handler`. The `load_from_` procedures call it.
 load_from_handler :: (set: *Keymap_Set, keymap: *Keymap, handler: *Text_File_Handler) -> bool {
     if handler.failed return false;
@@ -139,6 +140,7 @@ load_from_handler :: (set: *Keymap_Set, keymap: *Keymap, handler: *Text_File_Han
 
     return success && !handler.failed;
 }
+#scope_export
 
 // Turns a key name or a single character into a `Key_Code`. Returns false for a name it does not know.
 //
@@ -209,6 +211,7 @@ print_to_builder :: (builder: *String_Builder, keymap: *Keymap) {
     print_keymap_mappings_to_builder(builder, keymap);
 }
 
+#scope_module
 // Writes only the binding lines of a keymap, without its `[section]` header.
 print_keymap_mappings_to_builder :: (builder: *String_Builder, keymap: *Keymap) {
     for mapping: keymap.mappings {
@@ -241,6 +244,7 @@ print_keymap_mappings_to_builder :: (builder: *String_Builder, keymap: *Keymap) 
         append(builder, "\n");
     }
 }
+#scope_export
 
 // Writes the bindings of the set to a file, so `load_from_file` can read them back.
 save_to_file :: (set: *Keymap_Set, filename: string) {

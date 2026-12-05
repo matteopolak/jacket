@@ -42,26 +42,34 @@ get_font_at_size :: (path: string, name: string, pixel_height: int, pixel_scale 
     return load_font(path, name, pixel_height, pixel_scale);
 }
 
+#scope_module
 // The path of a font file: `basename` in the folder `path`, or `basename` alone for an empty `path`. The caller frees it.
 font_file_name :: (path: string, basename: string) -> string {
     if path.count == 0 return Basic.copy_string(basename);
     return Basic.sprint("%/%", path, basename);
 }
+#scope_export
 
+#scope_module
 // How far apart two pixel scales may be and still count as the same.
 SCALE_TOLERANCE :: 0.001;
+#scope_export
 
+#scope_module
 // Returns whether two pixel scales differ by less than `SCALE_TOLERANCE`.
 same_scale :: (a: float, b: float) -> bool {
     return a - b < SCALE_TOLERANCE && b - a < SCALE_TOLERANCE;
 }
+#scope_export
 
+#scope_module
 // Returns `pixel_height` times `pixel_scale` rounded to the nearest device pixel, at least 1.
 device_font_height :: (pixel_height: int, pixel_scale: float) -> int {
     height := cast(int) (pixel_height * pixel_scale + 0.5);
     if height < 1 height = 1;
     return height;
 }
+#scope_export
 
 // Loads a font file at one size. Returns `null` when the file cannot be read.
 //
@@ -316,6 +324,7 @@ generate_quads_for_prepared_text :: (font: *Dynamic_Font, x: s64, y: s64, effect
     lay_out_prepared_glyphs(font, x, y, effect_flags, true);
 }
 
+#scope_module
 // `apply_effects` false lays out the glyphs as `prepare_text` and `append_prepare_text` made them.
 lay_out_prepared_glyphs :: (font: *Dynamic_Font, x: s64, y: s64, effect_flags: Font_Effects, apply_effects: bool) {
     persistent := font_context();
@@ -362,6 +371,7 @@ lay_out_prepared_glyphs :: (font: *Dynamic_Font, x: s64, y: s64, effect_flags: F
 
     font.glyph_conversion_failed = conversion_failed;
 }
+#scope_export
 
 #scope_module
 Dynamic_Storage :: struct {

@@ -1,7 +1,9 @@
 #import "Basic";
 
+#scope_module
 // The 64 symbols of the standard alphabet in value order: `A-Z`, `a-z`, `0-9`, `+`, `/`.
 BASE64_ENCODER_TABLE :: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+#scope_export
 // The 64 symbols of the URL-safe alphabet: the standard one with `-` and `_` in place of `+` and `/`.
 // Sources: [@creikey/fastcord, src/discord/remote_auth.jai:178]
 BASE64URL_ENCODER_TABLE :: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -18,8 +20,10 @@ BASE64URL_ENCODER_TABLE :: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
 // assert(ok && decoded == "Man");
 // ```
 BASE64_DECODER_TABLE :: #run decoder_table(BASE64_ENCODER_TABLE);
+#scope_module
 // The decoder table for the URL-safe alphabet. See `BASE64_DECODER_TABLE` for the values.
 BASE64URL_DECODER_TABLE :: #run decoder_table(BASE64URL_ENCODER_TABLE);
+#scope_export
 
 // The Base64 text of the bytes in `input`, using the 64 symbols in `table`.
 //

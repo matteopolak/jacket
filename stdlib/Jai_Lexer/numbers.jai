@@ -7,6 +7,7 @@ has_a_big_exponent :: inline (value: float64) -> bool {
     return exponent > FLOAT32_MAX_EXPONENT || exponent < FLOAT32_MIN_EXPONENT;
 }
 
+#scope_module
 // Lexes a `0h` float given by its bits: up to 8 hex digits are read as `float32` bits, more as
 // `float64` bits. A count other than 4, 8 or 16 is a parse error.
 make_hexfloat :: (lexer: *J.Lexer, result: *J.Token) -> *J.Token #no_aoc {
@@ -47,7 +48,9 @@ make_hexfloat :: (lexer: *J.Lexer, result: *J.Token) -> *J.Token #no_aoc {
 
     return result;
 }
+#scope_export
 
+#scope_module
 // Lexes a decimal, `0x` hexadecimal, `0b` binary or `0h` float literal.
 make_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
     result := get_unused_token(lexer);
@@ -193,6 +196,7 @@ make_number :: (lexer: *J.Lexer) -> *J.Token #no_aoc {
 
     return result;
 }
+#scope_export
 
 #scope_module
 hex_value :: (c: s32) -> s32 {

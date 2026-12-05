@@ -51,6 +51,7 @@ Process_Result :: struct {
     signal: s32;
 }
 
+#scope_module
 // The system part of a `Process.Pipe`: the file descriptor of a pipe to or from the child, `-1` when there is none. Read it,
 // but let the procedures of this module do the closing.
 //
@@ -61,7 +62,9 @@ Process_Result :: struct {
 Pipe_Platform :: struct {
     handle: s32 = -1;
 }
+#scope_export
 
+#scope_module
 // The system part of a `Process`: the child's process id in `pid` (`0` before `create_process`), and on macOS a descriptor used
 // for waiting that the module keeps.
 //
@@ -75,6 +78,7 @@ Process_Platform :: struct {
     pid: Posix_Api.pid_t;
     #if OS == .MACOS kevent_queue: s32 = -1;
 }
+#scope_export
 
 // A child process and its pipes. Make an empty one (`process: Process;`), start it with `create_process`, and release it with `deinit`.
 //

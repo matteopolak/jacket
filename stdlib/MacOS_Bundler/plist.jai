@@ -21,6 +21,7 @@ plist_write_key :: (builder: *B.String_Builder, key: string) {
     checked_append(builder, "</key>\n");
 }
 
+#scope_module
 // Appends a `<string>` element holding `str`, XML-escaped.
 //
 // Asserts if `str` is not valid XML text, under the same rules as [plist_write_key].
@@ -30,6 +31,7 @@ plist_write_string :: (builder: *B.String_Builder, str: string) {
     escaped(builder, str);
     checked_append(builder, "</string>\n");
 }
+#scope_export
 
 // Appends `<true/>` or `<false/>` for `value`.
 plist_write_bool :: (builder: *B.String_Builder, value: bool) {

@@ -12,8 +12,10 @@ U128 :: struct {
     high: u64;
 }
 
+#scope_module
 // What a failed [U128] operation returns: every bit set.
 U128_ERROR :: U128.{ 0xffffffffffffffff, 0xffffffffffffffff };
+#scope_export
 // What a failed [S128] operation returns, such as a division by zero: every bit set, which is -1.
 // Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 1:49:05]
 S128_ERROR :: S128.{ 0xffffffffffffffff, -1 };
@@ -123,24 +125,6 @@ to_s128 :: (a: $T) -> S128 #modify {
     return .{ cast,no_check(u64) a, (cast,no_check(s64) a) >> 63 };
 }
 
-// Shifts the bits of `a` right by `x`, filling with zeros rather than the sign bit. A shift of 128
-// or more gives zero.
-//
-// ```jai
-// minus_one := S128.{ 0xffffffffffffffff, -1 };
-// shifted := logical_shift_right(minus_one, 64);
-// assert(shifted.low == 0xffffffffffffffff && shifted.high == 0);
-// ```
-logical_shift_right :: (a: S128, $$x: u8) -> S128 {
-    if x == 0 return a;
-    if x >= 128 return .{};
-
-    high := cast,no_check(u64) a.high;
-    if x >= 64 return .{ high >> (x - 64), 0 };
-
-    return .{ (a.low >> x) | (high << (64 - x)), cast(s64) (high >> x) };
-}
-
 // Divides `u` by `v`. The third result is `true` when `v` is zero, and the others are then `U128_ERROR`.
 //
 // ```jai
@@ -197,46 +181,9 @@ signed_divide_with_remainder :: inline (dividend: S128, divisor: S128) -> quotie
     return S128.{ q.low, cast,no_check(s64) q.high }, S128.{ r.low, cast,no_check(s64) r.high }, false;
 }
 
-#if CPU == .X64 {
-    // Checks 128-bit unsigned division against known cases and, with `random_iterations`, against
-    // random ones from `random_get`. A wrong result fails an assert. X64 only.
-    test_unsigned_division :: (random_iterations := 0, random_get: () -> u64 = null) {
-        exercise_unsigned_division(0, 0, 1);
-        exercise_unsigned_division(0xffffffffffffffff, 0, 1);
-        exercise_unsigned_division(0, 1, 3);
-        exercise_unsigned_division(0xffffffffffffffff, 1, 2);
-        exercise_unsigned_division(0xffffffffffffffff, 0xfffffffffffffffe, 0xffffffffffffffff);
-
-        if random_iterations > 0 assert(random_get != null);
-
-        iteration: int;
-        while iteration < random_iterations {
-            divisor := random_get();
-
-            assert(divisor != 0);
-            high := random_get() % divisor;
-            low := random_get();
-
-            exercise_unsigned_division(low, high, divisor);
-            iteration += 1;
-        }
-    }
-}
+#if CPU == .X64 {}
 
 #scope_file
-exercise_unsigned_division :: (low: u64, high: u64, divisor: u64) #no_aoc {
-    quotient, remainder, error := unsigned_divide_with_remainder(.{ low, high }, .{ divisor, 0 });
-
-    print("%:% / % = % remainder %\n", high, low, divisor, quotient.low, remainder.low);
-    assert(!error && quotient.high == 0 && remainder.high == 0 && remainder.low < divisor);
-    product_high, product_low := multiply_64bits_with_overflow(quotient.low, divisor);
-    reconstructed_low := product_low + remainder.low;
-    carry: u64;
-
-    if reconstructed_low < product_low carry = 1;
-
-    assert(reconstructed_low == low && product_high + carry == high);
-}
 
 negate_wide :: (v: U128) -> U128 #no_aoc {
     low := 0 - v.low;

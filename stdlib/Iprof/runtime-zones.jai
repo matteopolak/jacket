@@ -1,12 +1,18 @@
 // The deepest nesting of zones that is tracked.
 // Sources: [@jblow-2016-03-04-demo-code-modification, 1:19:35]
 MAX_DEPTH :: 100;
+#scope_module
 // The most entries the zone hash table grows to.
 MAX_HASH_SIZE :: 65536;
+#scope_export
+#scope_module
 // How many entries the zone hash table starts with.
 INIT_HASH_SIZE :: 256;
+#scope_export
+#scope_module
 // How many zones manual mode can profile.
 MAX_PROFILING_ZONES_FOR_MANUAL_MODE :: 2048;
+#scope_export
 
 // The zones of the program in manual mode, where there is a fixed number of them.
 // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:57:49], [@jblow-stream-2021-11-21-changing-laws-universe, 1:01:57], [@jblow-stream-cutting-down-trees, 0:27:38]
@@ -14,25 +20,41 @@ MAX_PROFILING_ZONES_FOR_MANUAL_MODE :: 2048;
 // The zones of the program when they are instrumented by the plugin.
 // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:57:49], [@jblow-stream-2021-11-21-changing-laws-universe, 1:01:57], [@jblow-stream-cutting-down-trees, 0:27:38]
 else zones: [] Zone;
+#scope_module
 // The profiling data of each zone, by zone index.
 caches: [] *Zone_Profiling_Data;
+#scope_export
+#scope_module
 // Scratch profiling data that is cleared and reused.
 dummy: Zone_Profiling_Data;
+#scope_export
+#scope_module
 // A second scratch profiling data that is cleared and reused.
 dummy2: Zone_Profiling_Data;
+#scope_export
+#scope_module
 // The profiling data of the zone that is running now.
 stack: *Zone_Profiling_Data;
+#scope_export
 // A hash table from a zone to its profiling data.
 // Sources: [@jblow-2016-03-04-demo-code-modification, 1:19:35]
 zone_hash: [..] *Zone_Profiling_Data;
+#scope_module
 // How many entries `zone_hash` holds.
 zone_hash_count: s64 = 0;
+#scope_export
+#scope_module
 // The mask that turns a zone's hash into a slot of `zone_hash`.
 zone_hash_mask: u64 = 0;
+#scope_export
+#scope_module
 // The seconds one clock tick takes.
 timestamps_to_seconds: float64;
+#scope_export
+#scope_module
 // The smoothed clock rate, in ticks per second.
 integer_timestamps_per_second: History_Scalar;
+#scope_export
 
 // Starts the clock and the zone tables. Everything that needs them calls it first, so calling it yourself is optional.
 // Sources: [@c4llv07e/jai_projects, graph.jai:275]

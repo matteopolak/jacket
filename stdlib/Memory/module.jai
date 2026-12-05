@@ -15,21 +15,6 @@
     }
 
     // Copies `count` bytes as [copy] does; the ranges may overlap.
-    copy_10_sse_128 :: (destination: *void, source: *void, count: s64) {
-        copy(destination, source, count);
-    }
-
-    // Copies `count` bytes as [copy] does; the ranges may overlap.
-    copy_11_sse_256 :: (destination: *void, source: *void, count: s64) {
-        copy(destination, source, count);
-    }
-
-    // Copies `count` bytes as [copy] does; the ranges may overlap.
-    copy_12_sse_512 :: (destination: *void, source: *void, count: s64) {
-        copy(destination, source, count);
-    }
-
-    // Copies `count` bytes as [copy] does; the ranges may overlap.
     // Sources: [@raphael-luba-2026-06-17-jai-compiler-bug-smashing-party, 2:49:15]
     copy_13_sse_1024 :: (destination: *void, source: *void, count: s64) {
         copy(destination, source, count);
@@ -48,18 +33,8 @@
     }
 
     // Copies `count` bytes as [copy] does; the ranges may overlap.
-    copy_2_u64_128 :: (destination: *void, source: *void, count: s64) {
-        copy(destination, source, count);
-    }
-
-    // Copies `count` bytes as [copy] does; the ranges may overlap.
     // Sources: [@raphael-luba-2026-06-17-jai-compiler-bug-smashing-party, 2:40:16], [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 4:30:01]
     copy_3_u64_256 :: (destination: *void, source: *void, count: s64) {
-        copy(destination, source, count);
-    }
-
-    // Copies `count` bytes as [copy] does; the ranges may overlap.
-    copy_4_u64_256_asm :: (destination: *void, source: *void, count: s64) {
         copy(destination, source, count);
     }
 
@@ -69,26 +44,18 @@
         copy(destination, source, count);
     }
 
-    // Copies `count` bytes as [copy] does; the ranges may overlap.
-    copy_6_asm_rep_bytes :: (destination: *void, source: *void, count: s64) {
-        copy(destination, source, count);
-    }
-
+    #scope_module
     // Whether the CPU supports AVX. It is `UNDETERMINED` until the first check.
     has_avx: enum {
         UNDETERMINED :: -1;
         NO;
         YES;
     } = .UNDETERMINED;
+    #scope_export
 }
 
 #if with_unwraps {
-    #if CPU == .X64 {
-        // Copies 32 bytes from `source` to `destination`; the ranges may overlap.
-        avx_copy_256 :: inline (destination: *void, source: *void) {
-            copy(destination, source, 32);
-        }
-    }
+    #if CPU == .X64 {}
 
     // Copies 16 bytes from `source` to `destination`; the ranges may overlap.
     copy_128 :: inline (destination: *void, source: *void) {
@@ -100,86 +67,11 @@
         copy(destination, source, 32);
     }
 
-    // Copies 32 bytes from `source` to `destination`; the ranges may overlap.
-    copy_256_expand_array :: (destination: *void, source: *void) #expand {
-        copy(destination, source, 32);
-    }
-
-    // Copies 32 bytes from `source` to `destination`; the ranges may overlap.
-    copy_256_expand_assign :: (destination: *void, source: *void) #expand {
-        copy(destination, source, 32);
-    }
-
-    // Copies 32 bytes from `source` to `destination`; the ranges may overlap.
-    copy_256_expand_index :: (destination: *void, source: *void) #expand {
-        copy(destination, source, 32);
-    }
-
-    // Copies 32 bytes from `source` to `destination`; the ranges may overlap.
-    copy_256_inline_array :: inline (destination: *void, source: *void) {
-        copy(destination, source, 32);
-    }
-
-    // Copies 32 bytes from `source` to `destination`; the ranges may overlap.
-    copy_256_inline_assign :: inline (destination: *void, source: *void) {
-        copy(destination, source, 32);
-    }
-
-    // Copies 32 bytes from `source` to `destination`; the ranges may overlap.
-    copy_256_inline_index :: inline (destination: *void, source: *void) {
-        copy(destination, source, 32);
-    }
-
-    // Copies `count` bytes in 32-byte blocks with `call`, then the rest with [copy].
-    copy_u64_unwrap :: (destination: *void, source: *void, count: s64, $call: type_of(copy_256)) {
-        offset: s64;
-        while offset + 32 <= count {
-            call(cast(*u8) destination + offset, cast(*u8) source + offset);
-            offset += 32;
-        }
-
-        copy(cast(*u8) destination + offset, cast(*u8) source + offset, count - offset);
-    }
-
-    // Copies `count` bytes as [copy] does; the ranges may overlap.
-    copy_u64_unwrap_nocall_array :: (destination: *void, source: *void, count: s64) {
-        copy(destination, source, count);
-    }
-
-    // Copies `count` bytes as [copy] does; the ranges may overlap.
-    copy_u64_unwrap_nocall_asm :: (destination: *void, source: *void, count: s64) {
-        copy(destination, source, count);
-    }
-
-    // Copies `count` bytes as [copy] does; the ranges may overlap.
-    copy_u64_unwrap_nocall_assign :: (destination: *void, source: *void, count: s64) {
-        copy(destination, source, count);
-    }
-
-    // Copies `count` bytes as [copy] does; the ranges may overlap.
-    copy_u64_unwrap_nocall_index :: (destination: *void, source: *void, count: s64) {
-        copy(destination, source, count);
-    }
-
     // Copies 128 bytes from `source` to `destination`; the ranges may overlap.
     sse_copy_1024 :: inline (destination: *void, source: *void) {
         copy(destination, source, 128);
     }
 
-    // Copies 16 bytes from `source` to `destination`; the ranges may overlap.
-    sse_copy_128 :: inline (destination: *void, source: *void) {
-        copy(destination, source, 16);
-    }
-
-    // Copies 32 bytes from `source` to `destination`; the ranges may overlap.
-    sse_copy_256 :: inline (destination: *void, source: *void) {
-        copy(destination, source, 32);
-    }
-
-    // Copies 64 bytes from `source` to `destination`; the ranges may overlap.
-    sse_copy_512 :: inline (destination: *void, source: *void) {
-        copy(destination, source, 64);
-    }
 }
 
 #scope_file

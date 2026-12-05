@@ -14,6 +14,7 @@ compute_heat :: (variance: float64, value: float64) -> float64 {
     return min(cast(float64) 1, ratio);
 }
 
+#scope_module
 // Orders two rows by one of the report's columns, largest first, then by name.
 report_compare_slot :: (p: Report_Row, q: Report_Row, slot: s64) -> s64 {
     assert(slot >= 0 && slot < NUM_VALUES);
@@ -32,7 +33,9 @@ report_compare_slot :: (p: Report_Row, q: Report_Row, slot: s64) -> s64 {
 
     return 0;
 }
+#scope_export
 
+#scope_module
 // Orders rows of the expanded call graph view.
 report_expand_compare :: (a: Report_Row, b: Report_Row) -> s64 {
     a_group := profile_row_group(a);
@@ -46,7 +49,9 @@ report_expand_compare :: (a: Report_Row, b: Report_Row) -> s64 {
 
     return ifx a.hier_time > b.hier_time then -1 else 1;
 }
+#scope_export
 
+#scope_module
 // Adds a node's figures into its zone's row of the report.
 propagate_to_zone :: (c: *Zone_Profiling_Data) {
     assert(c != null && c.zone != null);
@@ -59,12 +64,15 @@ propagate_to_zone :: (c: *Zone_Profiling_Data) {
     row.calls += profile_history_value(*tracker.entry_count);
     row.heat = max(row.heat, compute_heat(tracker.self_time.variances[clamp(slot, cast(s64) 0, cast(s64) NUM_SMOOTHING_SLOTS - 1)], get_value(*tracker.self_time)));
 }
+#scope_export
 
+#scope_module
 // Adds a node's figures into the rows of the expanded call graph view.
 propagate_expanded :: (c: *Zone_Profiling_Data) {
     assert(c != null);
     profile_add_graph(c);
 }
+#scope_export
 
 // Builds a report of the frames recorded by `update`: one row per zone, in the current
 // `Report_Mode`. The report lives in temporary storage, so print or save it before the next
@@ -211,13 +219,6 @@ move_cursor :: (num: s64) {
 // Shows the frame `num` frames back in the history, clamped to the history's length.
 set_frame :: (num: s64) {
     display_frame = clamp(num, cast(s64) 0, cast(s64) NUM_FRAME_SLOTS - 1);
-}
-
-// Steps the shown frame by `delta`: positive goes forward in time, negative back.
-move_frame :: (delta: s64) {
-    if delta < -NUM_FRAME_SLOTS set_frame(NUM_FRAME_SLOTS - 1);
-    else if delta > NUM_FRAME_SLOTS set_frame(0);
-    else set_frame(display_frame - delta);
 }
 
 // Opens the call graph of the zone under the cursor.

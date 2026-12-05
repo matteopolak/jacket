@@ -44,6 +44,7 @@ Texture_Format :: enum u32 {
     ETC_RGB_A1;
 }
 
+#scope_module
 // Properties of a [Bitmap].
 Bitmap_Flags :: enum_flags u32 {
     // The bitmap owns `data`; `deinit` frees it.
@@ -51,6 +52,7 @@ Bitmap_Flags :: enum_flags u32 {
     // The color channels are sRGB-encoded.
     IS_SRGB;
 }
+#scope_export
 
 // A decoded image in CPU memory. `data` holds `mipmap_count` levels, each half the size of the last, after the
 // first level; rows of the first level are `stride` bytes apart.

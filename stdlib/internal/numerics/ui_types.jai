@@ -44,6 +44,8 @@ Rect :: struct {
     w, h: float;
 }
 
+#scope_module
+#scope_module
 // Checks `get_status_flags` can skip.
 Status_Flags_Ignore :: enum_flags u8 {
     NOTHING :: 0;
@@ -51,6 +53,8 @@ Status_Flags_Ignore :: enum_flags u8 {
     TOOLTIP :: 0x2;
     SCISSOR :: 0x4;
 }
+#scope_export
+#scope_export
 
 // Anything with `x`, `y` and `z` floats; the constraint of `darken`, `whiten` and `brighten`.
 // Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:42:36]
@@ -257,6 +261,8 @@ Checkbox_State :: struct {
     selected_t := 0.0;
 }
 
+#scope_module
+#scope_module
 // Layout, colors and defaults of the color animation editor.
 Color_Animation_Editor_Theme :: struct {
     horizontal_padding := .015;
@@ -292,7 +298,11 @@ Color_Animation_Editor_Theme :: struct {
     DRAW_ALL_SUBWIDGETS :: Draw_Subwidgets_Flags.INTERPOLATION_CONTROLS | .TIME_VIEW | .SAMPLING_CONTROLS | .COPY_TO_CLIPBOARD;
     draw_subwidgets_flags := DRAW_ALL_SUBWIDGETS;
 }
+#scope_export
+#scope_export
 
+#scope_module
+#scope_module
 // The color animation editor's state, kept between frames.
 Color_Animation_Editor_State :: struct {
     #as using widget: Active_Widget;
@@ -318,6 +328,8 @@ Color_Animation_Editor_State :: struct {
     time_view_current_time: float64;
     color_keyframes: [..] Augmented_Keyframe;
 }
+#scope_export
+#scope_export
 
 // Which control the color picker shows.
 // Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:17], [@jblow-stream-2022-03-12-ui-situation, 1:55:17], [@jblow-stream-2022-01-28-getrect, 0:14:45]
@@ -418,11 +430,15 @@ Number_Input_State :: struct {
     inputting_text := false;
 }
 
+#scope_module
+#scope_module
 // The directions a region scrolls in.
 Scrollable_Region_Flags :: enum_flags {
     VERTICAL :: 1;
     HORIZONTAL :: 2;
 }
+#scope_export
+#scope_export
 
 // Margins, scrollbar and backgrounds of a scrollable region.
 // Sources: [@jblow-stream-2021-08-18-chaos-can-we-trust-him, 0:52:42], [@jblow-stream-chaos-can-we-kill-him, 1:24:26], [@konnortimmons1297/code_searcher, code_search.jai:337]
@@ -542,6 +558,8 @@ Slider_State :: struct {
     changed_this_frame: bool;
 }
 
+#scope_module
+#scope_module
 // The parts of a subwindow that are drawn.
 Subwindow_Flags :: enum_flags {
     TITLE_BAR :: 0x1;
@@ -549,6 +567,8 @@ Subwindow_Flags :: enum_flags {
     FRINGE :: 0x4;
     VISIBLE_RESIZE_CORNER :: 0x8;
 }
+#scope_export
+#scope_export
 
 // The edges and corners a subwindow can be resized by, and how resizing snaps.
 // Sources: [@valignatev/hitboxer, ui.jai:462]

@@ -488,22 +488,12 @@ switch_to_second_rect :: (state: *Slidable_Region_State) {
     push_scissor(state.right_or_bottom_rect);
 }
 
-// Returns drawing to the first pane of a [slidable_region] after [switch_to_second_rect].
-switch_to_first_rect :: (state: *Slidable_Region_State) {
-    pop_scissor();
-    push_scissor(state.left_or_top_rect);
-}
-
 // Alias of [switch_to_second_rect], for a region with `.VERTICAL` orientation.
 // Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors-rau24i4w0v4, 1:25:47], [@jblow-stream-2022-03-13-ui-situation, 3:19:22], [@jblow-stream-2022-02-11-dangerous-nights-crew-florida-edition, 1:00:32]
 switch_to_bottom_rect :: switch_to_second_rect;
 // Alias of [switch_to_second_rect], for a region with `.HORIZONTAL` orientation.
 // Sources: [@dlandahl/theos-2, tools/tracer/tracer.jai:659]
 switch_to_right_rect :: switch_to_second_rect;
-// Alias of [switch_to_first_rect], for a region with `.VERTICAL` orientation.
-switch_to_top_rect :: switch_to_first_rect;
-// Alias of [switch_to_first_rect], for a region with `.HORIZONTAL` orientation.
-switch_to_left_rect :: switch_to_first_rect;
 
 // Ends a [slidable_region] by popping the scissor of the pane being drawn.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:798], [@dlandahl/theos-2, tools/tracer/tracer.jai:748]
@@ -704,20 +694,29 @@ draw_arrow :: (state: *Button_State, p4: Vector3, p5: Vector3, p6: Vector3, them
     emit_triangle(p4, p5, p6, theme.text_color);
 }
 
+#scope_module
+#scope_module
 // Draws a slider's track as a button using the theme's background button theme.
 //
 // The default for `Slider_Theme.draw_background`.
 slider_draw_background_default :: (r: Rect, theme: *Slider_Theme, state: *Slider_State) {
     core_draw_button(r, "", *state.background, state.background.status, *theme.background, null);
 }
+#scope_export
+#scope_export
 
+#scope_module
+#scope_module
 // Draws a slider's filled part, or its nub, as a button using the theme's foreground button theme.
 //
 // The default for `Slider_Theme.draw_foreground`.
 slider_draw_foreground_default :: (r_background: Rect, r_foreground: Rect, theme: *Slider_Theme, state: *Slider_State) {
     core_draw_button(r_foreground, "", *state.foreground, state.foreground.status, *theme.foreground, null);
 }
+#scope_export
+#scope_export
 
+#scope_module
 // Formats a float slider value as `prefix`, the value with `theme.decimals` decimals, and `suffix`.
 //
 // Returns a new string that the caller frees. The default for `Slider_Theme.format_text_float`; `mode` is not
@@ -732,7 +731,10 @@ slider_format_text_float_default :: (prefix: string, suffix: string, value: floa
 
     return builder_to_string(*builder);
 }
+#scope_export
 
+#scope_module
+#scope_module
 // Formats an integer slider value as `prefix`, the value, and `suffix`.
 //
 // Returns a new string that the caller frees. The default for `Slider_Theme.format_text_int`; `mode` is not
@@ -740,14 +742,20 @@ slider_format_text_float_default :: (prefix: string, suffix: string, value: floa
 slider_format_text_int_default :: (prefix: string, suffix: string, value: s64, theme: *Slider_Theme, state: *Slider_State, mode: Slider_Format_Text_Mode) -> string {
     return sprint("%%%", prefix, value, suffix);
 }
+#scope_export
+#scope_export
 
+#scope_module
 // Parses typed slider text as a decimal number.
 //
 // The default for `Slider_Theme.parse_text_float`.
 slider_parse_text_float_default :: (text: string, theme: *Slider_Theme, state: *Slider_State) -> (success: bool, value: float64) {
     return parse_decimal(text);
 }
+#scope_export
 
+#scope_module
+#scope_module
 // Parses typed slider text as an integer, allowing trailing spaces.
 //
 // Returns `success` false when other characters follow the number. The default for
@@ -756,6 +764,8 @@ slider_parse_text_int_default :: (text: string, theme: *Slider_Theme, state: *Sl
     v, ok, rest := string_to_int(text);
     return ok && eat_spaces(rest).count == 0, v;
 }
+#scope_export
+#scope_export
 
 // Draws a text field showing `value` and updates it when a number is entered.
 //

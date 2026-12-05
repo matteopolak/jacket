@@ -1,15 +1,21 @@
+#scope_module
 // How many smoothing speeds a `History_Scalar` keeps.
 NUM_SMOOTHING_SLOTS :: 3;
+#scope_export
 
+#scope_module
 // A smoothed value with its variance and a short history. It holds the same measure at several smoothing speeds.
 History_Scalar :: struct {
     values: [NUM_SMOOTHING_SLOTS] float64;
     variances: [NUM_SMOOTHING_SLOTS] float64;
     history: [NUM_FRAME_SLOTS] float;
 }
+#scope_export
 
+#scope_module
 // The smoothing speed `get_value` reads. `set_smoothing` changes it.
 slot: s64 = 1;
+#scope_export
 
 // Chooses which smoothing speed `get_value` reads: 0 reacts fastest, higher numbers average over more frames.
 set_smoothing :: (x: s64) {

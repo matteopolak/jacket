@@ -1,6 +1,4 @@
-// The format version `serialize` writes in its `[1]` header line.
-SECTION_VERSION_NUMBER :: 1;
-
+#scope_module
 // One line of a section: something a character says, or a stage direction.
 Subtitles_Line :: struct {
     type: enum u8 {
@@ -10,7 +8,9 @@ Subtitles_Line :: struct {
     }
     text: string;
 }
+#scope_export
 
+#scope_module
 // A named cue (an animation or sound, say) with an optional parameter, tied to an instant or to
 // explicit start and end times. A time of -1 is unset.
 Subtitles_Event :: struct {
@@ -20,7 +20,9 @@ Subtitles_Event :: struct {
     time_begin: float64 = -1;
     time_end: float64 = -1;
 }
+#scope_export
 
+#scope_module
 // A moment of dialogue: one speaker, the lines they say, and when (-1 when untimed). A speaker of
 // `_` in the source reads back as an empty `speaker`.
 Subtitles_Instant :: struct {
@@ -28,7 +30,9 @@ Subtitles_Instant :: struct {
     speaker: string;
     time: float64 = -1;
 }
+#scope_export
 
+#scope_module
 // A named scene or conversation: its instants and events in order.
 Subtitles_Section :: struct {
     name: string;
@@ -39,6 +43,7 @@ Subtitles_Section :: struct {
         FINALIZED :: 1;
     }
 }
+#scope_export
 
 // A parsed subtitle file. Free it with `free`.
 // Sources: [@jblow-stream-2025-07-28-sometimes-you-just-got-set-up, 0:00:00]

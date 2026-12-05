@@ -38,8 +38,6 @@ DP3 :: 2.69515142907905952645E-15;
 // An angle magnitude of about 1.07e9 (2^30) beyond which a trigonometric function written with `DP1` to `DP3` reduction has lost every significant digit. `sin` and `cos` here do not consult it; it is kept for code that does.
 // Sources: [@rainbowism/simple_framework, math/cephes.jai:173]
 LOSSTH: float64 : 1.073741824e9;
-// `1.000001`: how far outside [-1, 1] an `asin` or `acos` argument could be before older code reported an error. `asin` and `acos` here return NaN for any argument beyond +/-1 and do not use it.
-ASIN_AND_ACOS_ERROR_REPORTING_LIMIT :: 1.000001;
 // The largest finite half-precision value, 65504, as a `float`.
 // Sources: [@qiekn/jai-software-rasterizer, 051_MVP.jai:71]
 FLOAT16_MAX: float : 65504.0;

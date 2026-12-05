@@ -43,23 +43,35 @@ Console_Color :: enum_flags u16 {
     BG_HI_WHITE :: 107;
 }
 
+#scope_module
 // Foreground and background of a console, plus the two modifiers it can show.
 CONSOLE_FOREGROUND_MASK :: 0x000f;
+#scope_export
+#scope_module
 // The bits of a Windows console attribute that hold the background color.
 CONSOLE_BACKGROUND_MASK :: 0x00f0;
+#scope_export
+#scope_module
 // The bit of a Windows console attribute that makes the foreground bright.
 CONSOLE_FOREGROUND_BRIGHT :: 0x0008;
+#scope_export
+#scope_module
 // The bit of a Windows console attribute that makes the background bright.
 CONSOLE_BACKGROUND_BRIGHT :: 0x0080;
+#scope_export
+#scope_module
 // The bit of a Windows console attribute that underlines the text.
 CONSOLE_UNDERLINE :: 0x8000;
+#scope_export
 
+#scope_module
 // The console API the colors go through on Windows, or a stand-in for tests: `query` reads a stream's attributes and says
 // whether it is a console, `apply` sets them. A stream that is redirected to a file is left alone.
 Console_Backend :: struct {
     query: (to_standard_error: bool) -> (u16, bool);
     apply: (to_standard_error: bool, attributes: u16);
 }
+#scope_export
 
 // Uses `backend` instead of the system console, and forgets any colors already pushed.
 set_console_backend :: (backend: Console_Backend) {
@@ -68,11 +80,6 @@ set_console_backend :: (backend: Console_Backend) {
     native_backend = backend;
     native_backend_chosen = true;
     native_streams = .[.{}, .{}];
-}
-
-// Goes back to the system console.
-reset_console_backend :: () {
-    set_console_backend(default_console_backend());
 }
 
 // How many colors are active on a standard stream: pushed and not yet popped.

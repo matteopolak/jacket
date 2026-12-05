@@ -35,15 +35,23 @@ expand :: (rect: Rect, amount: float) -> Rect {
     return .{ rect.x - amount, rect.y - amount, rect.w + 2 * amount, rect.h + 2 * amount };
 }
 
+#scope_module
+#scope_module
 // Returns `rect` grown by `amount` pixels on its left and right sides.
 expand_x :: (rect: Rect, amount: float) -> Rect {
     return .{ rect.x - amount, rect.y, rect.w + 2 * amount, rect.h };
 }
+#scope_export
+#scope_export
 
+#scope_module
+#scope_module
 // Returns `rect` grown by `amount` pixels on its low-y and high-y sides.
 expand_y :: (rect: Rect, amount: float) -> Rect {
     return .{ rect.x, rect.y - amount, rect.w, rect.h + 2 * amount };
 }
+#scope_export
+#scope_export
 
 // Returns `rect` reduced by `amount` pixels on all four sides, the inverse of [expand].
 // Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 0:31:54], [@qiekn/enigmash, src/editor/editor_ui.jai:180], [@dlandahl/theos-2, tools/tracer/tracer.jai:412]

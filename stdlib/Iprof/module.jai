@@ -67,13 +67,13 @@ Import_Mode :: enum u8 {
 // How many value columns a report row has.
 // Sources: [@jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long, 3:07:28], [@jblow-2016-03-04-demo-code-modification, 1:20:18]
 NUM_VALUES :: 4;
-// How many title strings a report has.
-NUM_TITLE :: 2;
 // How many header cells a report has: a name column and the `NUM_VALUES` value columns.
 // Sources: [@jblow-2016-03-04-demo-code-modification, 1:20:27]
 NUM_HEADER :: NUM_VALUES + 1;
+#scope_module
 // How many frames of history are kept.
 NUM_FRAME_SLOTS :: 128;
+#scope_export
 
 // What a report shows for each zone: time spent in the zone itself, time including its callees, call
 // counts, or the call graph.
@@ -96,6 +96,7 @@ Report :: struct {
     hilight: s64;
 }
 
+#scope_module
 // One zone's line in a report: its name, self and hierarchical time in seconds, and its call count.
 Report_Row :: struct {
     indent: s64;
@@ -110,18 +111,23 @@ Report_Row :: struct {
     heat: float64;
     zone: *Zone;
 }
+#scope_export
 
+#scope_module
 // Where a zone came from in the source, as the plugin records it.
 Zone_Info :: struct {
     name: string;
     load: *Iprof_Compiler.Message_File;
     line: s64;
 }
+#scope_export
 
+#scope_module
 // The last `NUM_FRAME_SLOTS` values of one zone quantity, for the overlay's graph.
 #if DO_HISTORY Zone_History :: struct {
     values: [NUM_FRAME_SLOTS] float32;
 }
+#scope_export
 
 // A named piece of code to time. In manual mode, fill `name` and set `initted` in a slot of `zones`.
 // Sources: [@jblow-stream-2023-07-21-quality-craftsmanship, 2:00:04]

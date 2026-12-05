@@ -36,10 +36,14 @@ Overflow_Page :: struct {
 // `TEMP_ALLOCATOR_OVERWRITE_MEMORY` parameter is on, so a stale pointer reads garbage.
 // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:31:26], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:47:15], [@jblow-stream-2023-09-12-super-morning-o-bros, 0:04:48]
 SET_STORAGE_MARK_STAMP :: 0xda;
+#scope_module
 // The byte [reset_temporary_storage] fills the first page with when `TEMP_ALLOCATOR_OVERWRITE_MEMORY` is on.
 RESET_STORAGE_STAMP :: 0xdb;
+#scope_export
+#scope_module
 // The byte an overflow page is filled with before it is freed, when `TEMP_ALLOCATOR_OVERWRITE_MEMORY` is on.
 FREE_PAGE_STAMP :: 0xdc;
+#scope_export
 // The temporary allocator: a scratch heap that is never freed piece by piece. Everything in it goes away together when
 // `reset_temporary_storage` runs, which a program typically does once per frame or request. Use it for short-lived results
 // so there is nothing to track or free. Set `context.allocator = temp` or use `push_allocator(temp)` to send allocations

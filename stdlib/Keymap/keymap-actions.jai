@@ -198,24 +198,6 @@ keymap_copy_procs :: (source: *Keymap, dest: *Keymap) {
     for info: source.procs array_add(*dest.procs, info);
 }
 
-// Makes `dest` a copy of `source`: its bindings, procedures and settings. Command strings are copied.
-keymap_copy :: (source: *Keymap, dest: *Keymap) {
-    if source == dest return;
-
-    reset_keymap(dest);
-    keymap_copy_procs(source, dest);
-    dest.section_name = source.section_name;
-    dest.enabled = source.enabled;
-    dest.command_string_proc = source.command_string_proc;
-    dest.ignore_modifier_keys = source.ignore_modifier_keys;
-
-    for item: source.mappings {
-        copied := item;
-        if copied.proc_index < 0 copied.command_string = copy_string(item.command_string);
-        array_add(*dest.mappings, copied);
-    }
-}
-
 #scope_module
 mapping_modifiers_match :: (keymap: Keymap, mapping: Single_Key_Mapping, flags: Event.Modifier_Flags) -> bool {
     ignore := keymap.ignore_modifier_keys;

@@ -1,3 +1,4 @@
+#scope_module
 // Canonical hyphenated GUID strings are the supported input contract here.
 uid :: (str: string) -> GUID {
     if str.count != 36 guid_invalid();
@@ -24,6 +25,7 @@ uid :: (str: string) -> GUID {
 
     return result;
 }
+#scope_export
 
 #scope_file
 libc :: #library,system "c"; @native(external)

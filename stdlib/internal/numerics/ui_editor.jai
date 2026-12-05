@@ -5,16 +5,8 @@ MAX_STASHED_COLORS :: 10;
 // Sources: [@loochio/jeng7, src/engine.jai:423], [@loochio/ez, src/engine.jai:608]
 EPSILON :: 0.0001;
 
-// Returns the width divided by the height that a color picker is meant to have, which is 1.
-get_desired_aspect_ratio :: (theme: *Color_Picker_Theme) -> float {
-    return 1;
-}
-
-// Returns the width divided by the height that a color animation editor is meant to have, which is 2.
-get_desired_aspect_ratio :: (theme: *Color_Animation_Editor_Theme) -> float {
-    return 2;
-}
-
+#scope_module
+#scope_module
 // Makes `hsv` the current color of `state`, with the hue in degrees.
 //
 // Updates the RGB color and the positions of the hue ring and the saturation-value disc to match. When
@@ -28,6 +20,8 @@ set_current_color_hsv :: (state: *Color_Picker_State, hsv: Vector3, update_zoom_
     state.disc_point = backsolve_disc_point_from_hsv(state, hsv.x, hsv.y, hsv.z);
     if update_zoom_hue state.zoom_hue_center = hsv.x;
 }
+#scope_export
+#scope_export
 
 // Sets both the color that Revert restores and the current color of `state` to `rgb`.
 // Sources: [@katajisto/trueno, src/ui/autoedit.jai:163]
@@ -65,6 +59,8 @@ backsolve_disc_point_from_rgb :: (state: *Color_Picker_State, rgb: Vector3) -> V
     return backsolve_disc_point_from_hsv(state, hsv.x, hsv.y, hsv.z);
 }
 
+#scope_module
+#scope_module
 // Returns the disc position for a hue `h` in degrees, a saturation `s` and a value `v`, in the warped layout.
 //
 // The angle is the hue and the radius is `s` times `v`, with both clamped to 0 through 1.
@@ -73,7 +69,11 @@ backsolve_disc_point_from_hsv_warp :: (h: float, s: float, v: float) -> Vector2 
     radius := saturate(s) * saturate(v);
     return .{ radius * cos(a), radius * sin(a) };
 }
+#scope_export
+#scope_export
 
+#scope_module
+#scope_module
 // Returns the disc position for a hue `h` in degrees, a saturation `s` and a value `v`.
 //
 // In warped mode this is [backsolve_disc_point_from_hsv_warp]. Otherwise the disc is a square with
@@ -83,6 +83,8 @@ backsolve_disc_point_from_hsv :: (state: *Color_Picker_State, h: float, s: float
     if state.circle_picker_in_warped_mode return backsolve_disc_point_from_hsv_warp(h, s, v);
     return .{ 2 * s - 1, 2 * v - 1 };
 }
+#scope_export
+#scope_export
 
 // Returns `hsv` as an opaque RGBA color, with the hue in degrees.
 // Sources: [@jblow-stream-2022-03-12-ui-situation, 1:55:33], [@jblow-stream-2022-03-12-ui-situation, 1:55:33]
@@ -275,15 +277,8 @@ set_keyframes :: (state: *Color_Animation_Editor_State, frames: [] Color_Keyfram
     }
 }
 
-// Returns the keyframes of `state` in the order the editor holds them, which is not sorted by time.
-//
-// The array is a new allocation from the context allocator and the caller frees its `data`.
-get_keyframes :: (state: *Color_Animation_Editor_State) -> [] Color_Keyframe {
-    frames: [] Color_Keyframe = .{ state.color_keyframes.count, cast(*Color_Keyframe) alloc(state.color_keyframes.count * size_of(Color_Keyframe)) };
-    for key, i: state.color_keyframes frames[i] = key.base;
-    return frames;
-}
-
+#scope_module
+#scope_module
 // Returns the color space, geometry and wrapping that `state`'s controls currently select.
 get_interpolation :: (state: *Color_Animation_Editor_State) -> Interpolation {
     interp: Interpolation;
@@ -293,6 +288,8 @@ get_interpolation :: (state: *Color_Animation_Editor_State) -> Interpolation {
 
     return interp;
 }
+#scope_export
+#scope_export
 
 // Sets the color space, geometry and wrapping of `state` from `interp`.
 set_interpolation :: (using state: *Color_Animation_Editor_State, interp: Interpolation) {
@@ -301,6 +298,8 @@ set_interpolation :: (using state: *Color_Animation_Editor_State, interp: Interp
     interpolation_wrapping = interp.wrapping;
 }
 
+#scope_module
+#scope_module
 // Returns pointers to the keyframes of `state` in order of increasing time, skipping the one at
 // `index_to_ignore`.
 //
@@ -320,15 +319,8 @@ get_sorted_keyframes :: (state: *Color_Animation_Editor_State, index_to_ignore :
 
     return .{ keys.count, keys.data };
 }
-
-// Returns the index in `sorted` of the last keyframe whose time is at most `t`, or 0 when there is none.
-//
-// `sorted` must be in order of increasing time, as [get_sorted_keyframes] returns it.
-find_index_of_t :: (sorted: [] *Augmented_Keyframe, t: float) -> (index: int) {
-    index = 0;
-    while index + 1 < sorted.count && sorted[index + 1].t <= t index += 1;
-    return index;
-}
+#scope_export
+#scope_export
 
 // Draws a color animation editor in `r` and returns its state.
 //
@@ -519,15 +511,6 @@ draw_color_keyframe :: (index: int, rect: Rect, theme: *Color_Animation_Editor_T
     rounded_rectangle(.{ key.pos_x - width / 2, rect.y, width, rect.h }, shape, key.color_rgb, theme.keyframe_color_backing);
 }
 
-// Draws a slider in `rect` for the alpha of the keyframe being dragged and returns whether it changed.
-//
-// Returns false and draws nothing when no keyframe is being dragged.
-my_color_slider :: (rect: Rect, alpha: float, theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State) -> (changed: bool) {
-    if state.dragging_keyframe_index < 0 || state.dragging_keyframe_index >= state.color_keyframes.count return false;
-    color := *state.color_keyframes[state.dragging_keyframe_index].color_rgb;
-    return slider(rect, *color.w, 0.0, 1.0, 0.01, *default_overall_theme.slider_theme);
-}
-
 // Sets the color of the keyframe at `keyframe_index` to the color the other keyframes give at its time.
 //
 // Leaves the color alone when it is the only keyframe. Asserts that the index is valid.
@@ -556,21 +539,6 @@ init_color_by_interpolation :: (state: *Color_Animation_Editor_State, keyframe_i
     state.color_keyframes[keyframe_index].color_rgb = interpolate_one_sample(index, t, interp, pointers, colors);
 }
 
-// Opens the color picker subwindow for the keyframe at `keyframe_index`.
-//
-// The window starts at the top-left of `bar_rect` and is half its width square. The keyframe's RGB color
-// becomes the picker's color. Asserts that the index is valid.
-open_color_picker :: (theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State, keyframe_index: int, bar_rect: Rect) {
-    assert(keyframe_index >= 0 && keyframe_index < state.color_keyframes.count);
-    state.color_picker_keyframe_index = keyframe_index;
-    info := *state.color_picker_subwindow_info;
-    info.open = true;
-    info.rect = .{ bar_rect.x, bar_rect.y, bar_rect.w / 2, bar_rect.w / 2 };
-    info.user_data = state;
-    info.draw = draw_callback_color_picker;
-    state.color_picker_editing_color_applied = state.color_keyframes[keyframe_index].color_rgb.xyz;
-}
-
 // Opens the preview subwindow over `bar_rect`.
 open_time_view :: (theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State, bar_rect: Rect) {
     info := *state.time_view_subwindow_info;
@@ -588,16 +556,6 @@ draw_color_picker :: (theme: *Color_Animation_Editor_Theme, state: *Color_Animat
 // Registers the preview subwindow of `state` for this frame with [add_subwindow].
 draw_time_view :: (theme: *Color_Animation_Editor_Theme, state: *Color_Animation_Editor_State) {
     add_subwindow(*state.time_view_subwindow_info, *theme.time_view_subwindow_theme, cast(s64) state + 1);
-}
-
-// Draws the content of the color picker subwindow; `data` is the [Color_Animation_Editor_State].
-//
-// Applying a color in the picker copies it into the keyframe being edited.
-draw_callback_color_picker :: (state: *Subwindow_State, r: Rect, data: *void) {
-    editor := cast(*Color_Animation_Editor_State) data;
-    applied, _, picker := color_picker(r, *editor.color_picker_editing_color_applied, *editor.theme.color_picker_theme, cast(s64) editor);
-    editor.last_color_picker_state = picker;
-    if applied update_keyframe_color_due_to_open_color_picker(editor);
 }
 
 // Copies the picker's color into the red, green and blue of the keyframe being edited, and keeps its alpha.
@@ -879,14 +837,7 @@ draw_resize_corner :: (theme: *Subwindow_Theme, state: *Subwindow_State, r: Rect
     if draw_procs.immediate_triangle != null emit_triangle(.{ corner.x + corner.w, corner.y, 0 }, .{ corner.x + corner.w, corner.y + corner.h, 0 }, .{ corner.x, corner.y, 0 }, theme.resize_corner_color);
 }
 
-#if !LEFT_HANDED {
-    // Ends the content rectangle of the subwindow at `new_y1` and records that its draw procedure adjusted it.
-    draw_proc_adjust_y1 :: (state: *Subwindow_State, new_y1: float) {
-        state.draw_proc_adjusted_y = true;
-        state.draw_proc_new_y1 = new_y1;
-        state.content_rect.h = new_y1 - state.content_rect.y;
-    }
-}
+#if !LEFT_HANDED {}
 
 #scope_module
 sample_editor :: (state: *Color_Animation_Editor_State, samples: [] Vector4) {

@@ -3,10 +3,14 @@
 // turn sections into a reading page (`format_sections_as_html`) or a recording sheet
 // (`format_sections_as_csv`).
 
+#scope_module
 // The number of the CSV line being read.
 csv_line_number: int;
+#scope_export
+#scope_module
 // The index of the CSV line being read within its section.
 csv_line_index_within_section: int;
+#scope_export
 
 // Appends a recording script as CSV: a header row, then one row per speaker turn with its
 // dialogue, directions and the wav file names to record into.

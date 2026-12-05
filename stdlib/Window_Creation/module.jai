@@ -46,16 +46,22 @@ Window_Type :: WT.Window_Type;
     // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.
     // Sources: [@qiekn/enigmash, src/main.jai:11], [@jdiaz97/bombjai, src/core/types.jai:235], [@thepauljones/number-bowl, main.jai:82]
     Saved_Window_Info :: struct {}
+    #scope_module
     // Whether the window is minimized.
     window_minimized := false;
+    #scope_export
 
     #load "x11-queries.jai";
     #load "x11-create.jai";
 } else #if OS == .WINDOWS {
+    #scope_module
     // The Win32 window style of a normal window.
     WINDOWED_STYLE: u32 : Windows.WS_OVERLAPPEDWINDOW;
+    #scope_export
+    #scope_module
     // The Win32 window style of a window in full screen.
     FULLSCREEN_STYLE: u32 : Windows.WS_VISIBLE | Windows.WS_POPUP;
+    #scope_export
     // The Win32 window style of a window other than the main one.
     // Sources: [@paylanon/bbfov, common.jai:104]
     SECONDARY_WINDOW_STYLE: u32 : Windows.WS_OVERLAPPED | Windows.WS_CAPTION | Windows.WS_SYSMENU | Windows.WS_THICKFRAME;

@@ -1,5 +1,7 @@
+#scope_module
 // The text the plugin prints for its command-line options.
 HELP_STRING :: "Iprof: -csv <filename>, -min_size <integer> (default 30), -modules\n";
+#scope_export
 
 // Creates the metaprogram plugin that `+Iprof` loads.
 // Sources: [@katajisto/trueno, first.jai:158], [@tracemyers/vai, build.jai:39], [@kevinw/peel, build.jai:493]
@@ -256,10 +258,12 @@ shutdown :: (p: *Metaprogram_Plugin) {
     free(state);
 }
 
+#scope_module
 // Prints the plugin's options.
 log_help :: (p: *Metaprogram_Plugin) {
     log("%", HELP_STRING);
 }
+#scope_export
 
 #scope_file
 #import "Basic";

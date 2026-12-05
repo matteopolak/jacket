@@ -5,8 +5,10 @@
     OVERWRITE_ALL_POOLS_ON_RESET := false
 );
 
+#scope_module
 // The name the module reports for its allocator.
 CAPS_VERSION_STRING :: "modules/Flat_Pool";
+#scope_export
 
 // A bump allocator over one contiguous range of reserved address space, committed page by page as it is used.
 //

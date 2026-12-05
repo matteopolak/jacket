@@ -128,19 +128,14 @@ _glShaderSource :: (shader: GLuint, sources: [] string) {
     gl.glShaderSource(shader, cast(GLsizei) sources.count, data, lengths);
 }
 
+#scope_module
 // Returns the location of the uniform `name` in `program`, or -1 if there is none.
 _glGetUniformLocation :: inline (program: u32, $$name: string) -> s32 {
     text := Native_Memory.terminated_copy(name);
     defer Native_Memory.release(text);
     return gl.glGetUniformLocation(program, text);
 }
-
-// Binds the vertex attribute `name` in `program` to `index`. Takes effect at the next link.
-_glBindAttribLocation :: inline (program: u32, index: u32, $$name: string) {
-    text := Native_Memory.terminated_copy(name);
-    defer Native_Memory.release(text);
-    gl.glBindAttribLocation(program, index, text);
-}
+#scope_export
 
 // Returns the location of the vertex attribute `name` in `program`, or -1 if there is none.
 // Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 4:11:08]
@@ -162,15 +157,7 @@ gl_label_object :: (identifier: GLenum, name: GLuint, label: string) {
     gl.glObjectLabel(identifier, name, cast(GLsizei) label.count, label.data);
 }
 
-// Reads the name, size and type of active attribute `index` of `program`. `name` is the caller's buffer
-// the driver writes into, at most `bufSize` bytes; aborts if `bufSize` is larger than `name`.
-_glGetActiveAttrib :: (program: GLuint, index: GLuint, bufSize: GLsizei,
-                      length: *GLsizei, size: *GLint, type: *GLenum, $$name: string) {
-    if bufSize > name.count binding_abort();
-    gl.glGetActiveAttrib(program, index, bufSize, length, size, type, name.data);
-}
-
-// Reads the name, size and type of active uniform `index` of `program`, like [_glGetActiveAttrib].
+// Reads the name, size and type of active uniform `index` of `program`, like `glGetActiveAttrib`.
 // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:37:53]
 _glGetActiveUniform :: (program: GLuint, index: GLuint, bufSize: GLsizei,
                        length: *GLsizei, size: *GLint, type: *GLenum, $$name: string) {

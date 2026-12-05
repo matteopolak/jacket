@@ -12,12 +12,14 @@ Waveformatex :: struct #no_padding {
     cbSize: s16;
 }
 
+#scope_module
 // Extra facts a WAV file can carry for ADPCM data: samples per block, and the sample count the
 // `fact` chunk claims.
 Wave_Extra_Info :: struct {
     wSamplesPerBlock: s32;
     wSamplesAccordingToFactChunk: s32;
 }
+#scope_export
 
 // `Waveformatex.wFormatTag` value for uncompressed PCM data, which `get_wav_header` accepts.
 // Sources: [@ivo-balbaert/the_way_to_jai, examples/33/33.10_play_sound.jai:52], [@cakez77/terraria_clone, terraria_clone.jai:193], [@daafu/sokoban, src/audio.jai:112]

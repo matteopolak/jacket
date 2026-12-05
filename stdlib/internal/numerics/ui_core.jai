@@ -4,8 +4,12 @@ default_overall_theme: Overall_Theme;
 // The procedures the widgets draw with.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:753]
 draw_procs: Draw_Procs;
+#scope_module
+#scope_module
 // The widget that is being drawn as an occluder.
 occluder_being_drawn: *Active_Widget;
+#scope_export
+#scope_export
 // The areas that hide widgets in the frame being built.
 // Sources: [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:00:57], [@jblow-stream-2023-01-31-double-tap-ez-clap, 3:00:57], [@jblow-stream-2022-01-28-getrect, 1:27:12]
 occlusions_current_frame: [..] Occlusion_Record;
@@ -29,8 +33,12 @@ state_table: Table(u64, *Active_Widget);
 // How many default themes there are.
 // Sources: [@segcore/jai-protobuf, tools/protobuf-explorer.jai:21]
 THEME_COUNT :: 7;
+#scope_module
+#scope_module
 // A procedure that makes an `Overall_Theme`.
 Theme_Proc :: #type () -> Overall_Theme;
+#scope_export
+#scope_export
 // The procedures that make the default themes.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:591], [@qiekn/enigmash, src/editor/editor_ui.jai:46], [@loochio/jeng1, source/editor.jai:19]
 default_theme_procs: [THEME_COUNT] Theme_Proc = .[theme_default, theme_grayscale, theme_bentonite, theme_nimbus, theme_blood, theme_freddie, theme_contrast];
@@ -305,6 +313,8 @@ active_widget_deactivate_all :: (except: *Active_Widget = null) {
     }
 }
 
+#scope_module
+#scope_module
 // Removes active widgets that were not called during the previous frame, running their deactivate callbacks.
 //
 // Called by [ui_per_frame_update].
@@ -318,6 +328,8 @@ active_widgets_per_frame_update :: () {
         } else i += 1;
     }
 }
+#scope_export
+#scope_export
 
 // Returns true while any active widget has grabbed the pointer, for example a slider being dragged.
 // Sources: [@katajisto/trueno, src/ui/ui.jai:302], [@nick-celestin-zizic/rodoslov, main.jai:386]
@@ -523,11 +535,6 @@ require_texture :: (data: string, loc := #caller_location) -> *Texture {
     return texture;
 }
 
-// No embedded asset payloads are supplied; all nine resource slots are empty.
-get_rect_get_global_data :: () -> string, string, string, string, string, string, string, string, string {
-    return "", "", "", "", "", "", "", "", "";
-}
-
 // Fills the main color fields of `theme` from five base colors.
 //
 // - main_surface_color: backgrounds and button surfaces.
@@ -556,6 +563,8 @@ set_theme_from_base_colors :: (theme: *Overall_Theme, main_surface_color: Vector
     theme.dropdown_theme.theme_for_current_value = theme.button_theme;
 }
 
+#scope_module
+#scope_module
 // Replaces the surface, frame and text colors of `button_theme` with their RGB inverses.
 //
 // Alpha and the hover and pressed text colors are not changed.
@@ -566,14 +575,8 @@ invert_button_theme :: (button_theme: *Button_Theme) {
     button_theme.frame_color = invert_rgb(button_theme.frame_color);
     button_theme.text_color = invert_rgb(button_theme.text_color);
 }
-
-// Inverts the colors of a scrollable region theme: the scrollbar nib's button colors, the scrollbar
-// background and the region background.
-invert_scrollbar :: (using scrollable_region_theme: *Scrollable_Region_Theme) {
-    invert_button_theme(*scrollbar_nib_theme);
-    scrollbar_background.color = invert_rgb(scrollbar_background.color);
-    region_background.color = invert_rgb(region_background.color);
-}
+#scope_export
+#scope_export
 
 #scope_module
 Native_Cursors :: #import "internal/numerics/platform_cursors";

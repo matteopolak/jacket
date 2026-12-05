@@ -12,14 +12,20 @@
 // assert(peek_next_token(*lexer).type == .PLUS_EQUALS);
 // ```
 
+#scope_module
 // The number of tokens a lexer can hold at once, which bounds how far ahead [peek_token] can look.
 MAX_CONCURRENT_TOKENS :: 8;
+#scope_export
 
+#scope_module
 // The longest identifier, in bytes.
 MAX_IDENTIFIER_LENGTH :: 255;
+#scope_export
 
+#scope_module
 // A string that lives in a lexer's pool of identifier names, and so lasts as long as the lexer's input is kept.
 Table_String :: #type,isa string;
+#scope_export
 
 // The kind of a token. A one-byte punctuation token such as `+` has its character code as its type
 // (`cast(Token_Type) #char "+"`); every other kind is a named member from 256 up.

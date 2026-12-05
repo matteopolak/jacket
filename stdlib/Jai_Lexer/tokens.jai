@@ -43,6 +43,7 @@ set_input_from_file :: (lexer: *J.Lexer, file_path: string) -> bool {
     return true;
 }
 
+#scope_module
 // Takes the next free slot in the lexer's ring of tokens, cleared and starting at the current
 // position. Fails an `assert` when `MAX_CONCURRENT_TOKENS` tokens are already queued.
 get_unused_token :: (lexer: *J.Lexer) -> *J.Token {
@@ -56,6 +57,7 @@ get_unused_token :: (lexer: *J.Lexer) -> *J.Token {
 
     return token;
 }
+#scope_export
 
 // Returns the token `lookahead_index` places ahead without consuming it; 0 is the next token. The index must be below `MAX_CONCURRENT_TOKENS`, and the pointer stays valid until you eat past it.
 //
@@ -98,6 +100,7 @@ get_last_token :: (lexer: *J.Lexer) -> J.Token {
     return lexer.tokens[(lexer.token_array_cursor + J.MAX_CONCURRENT_TOKENS - 1) % J.MAX_CONCURRENT_TOKENS];
 }
 
+#scope_module
 // Consumes an identifier, stores its name in `result` and returns the name, which lives in the
 // lexer's atom pool. Reports a parse error when it is longer than `MAX_IDENTIFIER_LENGTH`.
 parse_ident :: (lexer: *J.Lexer, result: *J.Token) -> string {
@@ -114,7 +117,9 @@ parse_ident :: (lexer: *J.Lexer, result: *J.Token) -> string {
 
     return name;
 }
+#scope_export
 
+#scope_module
 // Lexes an identifier, giving keywords their own token type.
 make_ident_or_keyword :: (lexer: *J.Lexer) -> *J.Token {
     result := get_unused_token(lexer);
@@ -124,7 +129,9 @@ make_ident_or_keyword :: (lexer: *J.Lexer) -> *J.Token {
 
     return result;
 }
+#scope_export
 
+#scope_module
 // Consumes input up to the next space or control byte and returns a copy of it, allocated with
 // `context.allocator`.
 parse_note :: (lexer: *J.Lexer) -> string {
@@ -132,7 +139,9 @@ parse_note :: (lexer: *J.Lexer) -> string {
     while look(lexer, 0) > 32 eat_character(lexer);
     return Basic.copy_string(.{ lexer.input_cursor - start, lexer.input.data + start });
 }
+#scope_export
 
+#scope_module
 // Lexes a note such as `@Cold`; the token's `string_value` holds the text after `@`.
 make_note :: (lexer: *J.Lexer) -> *J.Token {
     result := get_unused_token(lexer);
@@ -144,6 +153,7 @@ make_note :: (lexer: *J.Lexer) -> *J.Token {
 
     return result;
 }
+#scope_export
 
 // Consumes one byte and returns a token of type `c` for it.
 // Sources: [@jblow-stream-2019-01-29-compiler-work, 4:13:14]
@@ -176,6 +186,7 @@ check_for_equals :: (lexer: *J.Lexer, c: J.Token_Type, augmented: J.Token_Type, 
     return result;
 }
 
+#scope_module
 // Skips spaces, control bytes and comments, then lexes the next token. At the end of the input it
 // returns an `.END_OF_INPUT` token.
 compose_new_token :: (lexer: *J.Lexer) -> *J.Token {
@@ -264,6 +275,7 @@ compose_new_token :: (lexer: *J.Lexer) -> *J.Token {
 
     return result;
 }
+#scope_export
 
 #scope_module
 matches_text :: (lexer: *J.Lexer, text: string) -> bool {

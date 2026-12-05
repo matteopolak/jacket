@@ -25,13 +25,10 @@ Unicode_Result :: enum {
 // U+FFFD, the code point that stands in for a character that could not be decoded or encoded.
 // Sources: [@gorevojd/my-jai-core, string_utils.jai:119]
 UNI_REPLACEMENT_CHAR :: 0x0000fffd;
-// The highest code point of the Basic Multilingual Plane, U+FFFF.
-UNI_MAX_BMP :: 0x0000ffff;
+#scope_module
 // The highest code point Unicode defines, U+10FFFF. Strict decoding and encoding reject anything above it.
 UNI_MAX_UTF16 :: 0x0010ffff;
-// The highest value the six byte form of UTF-8 can carry, 0x7FFFFFFF. No decoder here returns a value above
-// `UNI_MAX_UTF16`; the longer forms decode as `UNI_REPLACEMENT_CHAR`.
-UNI_MAX_UTF32 :: 0x7fffffff;
+#scope_export
 // For a sequence of n + 1 bytes, the amount that classic decoders subtract after adding up the bytes
 // shifted by six bits each. A table for hand-written decoders; the procedures here do not need it.
 offsetsFromUTF8: [6] u32 : .[0, 0x3080, 0xe2080, 0x3c82080, 0xfa082080, 0x82082080];
@@ -39,9 +36,11 @@ offsetsFromUTF8: [6] u32 : .[0, 0x3080, 0xe2080, 0x3c82080, 0xfa082080, 0x820820
 // the procedures here do not need it.
 // Sources: [@davidcolson/photon, source/main.jai:1743], [@52gearsent-svg/focus, src/utils/unicode.jai:24], [@buzzwordchief/focus, src/utils/unicode.jai:24]
 firstByteMark: [7] u8 : .[0, 0, 0xc0, 0xe0, 0xf0, 0xf8, 0xfc];
+#scope_module
 // The bits of the first byte of a sequence that hold the code point, indexed by the number of continuation
 // bytes that follow (0 to 5).
 utf8_inital_byte_mask :: u8.[0x7f, 0x1f, 0x0f, 0x07, 0x03, 0x01];
+#scope_export
 // How many continuation bytes follow a first byte, for each byte value. It is 0 for ASCII and for continuation
 // bytes themselves, 1 to 3 for the lead bytes of valid sequences and 4 or 5 for the bytes of the old
 // five and six byte forms (`0xF8` and up).

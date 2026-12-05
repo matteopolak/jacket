@@ -12,11 +12,13 @@ Adpcm_Info :: struct {
     wSamplesPerBlock: s32;
 }
 
+#scope_module
 // The decoder state of one channel: the last output sample and the index into [step_table].
 ADPCM_State :: struct {
     sample: s32;
     index: s8;
 }
+#scope_export
 
 // Decodes one 4-bit code with `state`, updates `state`, and returns the new sample.
 //
@@ -40,6 +42,7 @@ IMA_ADPCM_nibble :: inline (state: *ADPCM_State, nybble: u8) -> s32 {
     return state.sample;
 }
 
+#scope_module
 // Decodes the eight codes of `encoded` (low nibble of each byte first) for one channel of an interleaved
 // 16-bit output.
 //
@@ -58,6 +61,7 @@ Fill_IMA_ADPCM_block :: (dest: [] u8, dest_start_index: s32, encoded: [4] u8, ch
         offset += 2 * numchannels;
     }
 }
+#scope_export
 
 // Decodes whole IMA ADPCM blocks from `input_block` into interleaved 16-bit little-endian PCM in
 // `dest_buffer`, and returns the number of bytes written.

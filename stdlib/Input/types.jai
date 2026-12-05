@@ -40,8 +40,6 @@ Key_Current_State :: enum_flags u32 {
 // The most buttons a gamepad has.
 // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 3:12:38], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:26:08], [@jblow-stream-2025-03-30-fighting-microsoft-so-i-can-tell, 2:06:29]
 GAMEPAD_BUTTON_COUNT :: 32;
-// The most touch pointers that are tracked at once.
-TOUCH_POINTERS_COUNT :: 10;
 // How many entries the button state table needs: one for each `Key_Code`, up to `TOUCH`.
 // Sources: [@franciscozacarias/imgui-jai-presentation, Source/Engine/Input.jai:3], [@awayofmusic/awayofmusic, thegame_input.jai:297], [@corruptmemory/jai-fun, modules/Linux_Display/linux_display.jai:368]
 NUM_BUTTON_STATES :: cast(int) Key_Code.TOUCH + 1;
@@ -90,12 +88,14 @@ Event :: struct {
     window: Window_Type;
 }
 
+#scope_module
 // The state and position of one finger on a touch screen.
 Touch_Pointer_Info :: struct {
     state: Key_Current_State;
     window_position_x: float;
     window_position_y: float;
 }
+#scope_export
 
 // A window's new size, from `get_window_resizes`.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:561], [@irvingwash/pcompa, main.jai:213], [@arjenwitteveen/jai-midi, examples/keys.jai:89]

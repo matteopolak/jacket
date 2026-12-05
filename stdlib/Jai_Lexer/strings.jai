@@ -1,3 +1,4 @@
+#scope_module
 // Lexes a `"..."` string literal and stores its value, escapes decoded, in `string_value`,
 // allocated with `context.allocator`. Reports a parse error when it isn't closed.
 make_string_constant :: (lexer: *J.Lexer) -> *J.Token {
@@ -95,7 +96,9 @@ make_string_constant :: (lexer: *J.Lexer) -> *J.Token {
 
     return result;
 }
+#scope_export
 
+#scope_module
 // Reads the flags (`,cr`, `,\%`) and the terminator name, which may sit on later lines after
 // comments, then the body up to the first line that starts with the name. Text may follow the name
 // on that line; it is left for the next token.
@@ -201,6 +204,7 @@ parse_here_string :: (lexer: *J.Lexer) -> *J.Token {
 
     return null;
 }
+#scope_export
 
 // Returns the number of newlines in a string token's value, or 0 for a token that isn't a string.
 count_herestring_lines :: (lexer: *J.Lexer, token: *J.Token) -> s64 {

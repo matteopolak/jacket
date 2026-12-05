@@ -68,8 +68,10 @@
     #load "gl-pixel-read.jai";
 }
 
+#scope_module
 // The windows that have been prepared for drawing.
 window_infos: [..] Window_Info;
+#scope_export
 
 #scope_module
 #import "Math";

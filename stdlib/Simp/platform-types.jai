@@ -20,6 +20,7 @@ Simp_Coordinate_System :: enum u32 {
     LEFT_HANDED;
 }
 
+#scope_module
 // A pending copy of a render target's pixels to the CPU, started by `pixel_read_begin`.
 Pixel_Read :: struct {
     dest_format: Texture_Format;
@@ -34,6 +35,7 @@ Pixel_Read :: struct {
     intermediate_texture: Texture;
     using platform: Pixel_Read_Platform;
 }
+#scope_export
 
 // The part of a [Pixel_Read] that belongs to the graphics API: the two framebuffers and the pixel buffer.
 // Sources: [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:11:24]

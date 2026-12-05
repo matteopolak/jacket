@@ -16,6 +16,7 @@ get_image_bytes_per_texel :: (tf: Texture_Format) -> int {
     return 0;
 }
 
+#scope_module
 // The size of a 4 by 4 block of a compressed format in bytes. Asserts for formats that aren't block compressed.
 get_image_bytes_per_block :: (tf: Texture_Format) -> int {
     if tf == .BC1 || tf == .BC4 || tf == .ETC_RGB || tf == .ETC_R || tf == .ETC_RGB_A1 return 8;
@@ -23,6 +24,7 @@ get_image_bytes_per_block :: (tf: Texture_Format) -> int {
     assert(false, "texture format has no block representation");
     return 0;
 }
+#scope_export
 
 // The bytes an image of this format and size takes, and the bytes in one row (or one row of blocks).
 //

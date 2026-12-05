@@ -1,5 +1,7 @@
+#scope_module
 // The 64-bit FNV prime and offset basis that `fnv1a_hash` starts from.
 FNV_64_PRIME: u64 : 0x100000001b3;
+#scope_export
 // The starting value of a 64-bit FNV-1a hash.
 // Sources: [@creikey/fastcord, src/ui/core.jai:526], [@rexarx/jecs, src/component/archetype_id.jai:114], [@fda0/treasure, src/modules/tr_box_layout.jai:29]
 FNV_64_OFFSET_BIAS: u64 : 0xcbf29ce484222325;

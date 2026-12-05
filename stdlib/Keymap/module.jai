@@ -22,12 +22,14 @@ Key_Press_Proc :: #type ();
 // Sources: [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:14:44], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:50:02]
 Key_Hold_Proc :: #type (down: bool);
 
+#scope_module
 // Why [add_mapping] refused a binding.
 Add_Mapping_Error_Type :: enum {
     NO_ERROR;
     NONSENSICAL_MODIFIERS;
     UNKNOWN_COMMAND;
 }
+#scope_export
 
 // One key with its modifiers, bound either to a registered procedure or to a command string.
 // Sources: [@jblow-stream-2022-03-18-undo-situation, 3:24:58], [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 0:27:12], [@jblow-stream-2020-07-23-programming-compiler-module-code-documenting, 0:31:37]

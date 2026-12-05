@@ -1,11 +1,13 @@
 #import "Basic";
 
+#scope_module
 // With `DC_DEBUG`, steps the visit printout back out one level.
 #if DC_DEBUG record_leave :: () {
     lock_statistics();
     defer unlock_statistics();
     indent -= 1;
 }
+#scope_export
 
 #scope_export
 // Copies `value` and everything it points to, and returns the copy (null for null). Pointers that

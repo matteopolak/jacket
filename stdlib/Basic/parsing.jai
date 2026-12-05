@@ -133,14 +133,3 @@ string_to_float64_new :: (_s: string) -> (success: bool, result: float64, remain
     value, ok, rest := string_to_float64(_s);
     return ok, value, rest;
 }
-
-// Like `string_to_float`, with the success flag first.
-//
-// ```jai
-// ok, value, rest := string_to_float_new("2.5");
-// assert(ok && value == 2.5 && rest.count == 0);
-// ```
-string_to_float_new :: (arg: string) -> (success: bool, result: float, remainder: string) {
-    value, ok, rest := string_to_float(arg);
-    return ok, value, rest;
-}

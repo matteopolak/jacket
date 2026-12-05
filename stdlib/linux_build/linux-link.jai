@@ -47,6 +47,7 @@ shutdown :: (p: *C.Metaprogram_Plugin) {
     free(state);
 }
 
+#scope_module
 // Prints the executable name at `PRE_WRITE_EXECUTABLE`. At `READY_FOR_CUSTOM_LINK_COMMAND` it links the
 // executable at `<output_path>/<output_executable_name>` with the toolchain's linker and signals that the
 // custom link is complete.
@@ -103,6 +104,7 @@ message :: (p: *C.Metaprogram_Plugin, message: *C.Message) {
     phase.executable_name = state.output;
     C.compiler_custom_link_command_is_complete(p.workspace);
 }
+#scope_export
 
 #scope_module
 C :: #import "Compiler";

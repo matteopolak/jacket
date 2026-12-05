@@ -72,15 +72,19 @@ cvariable_wait :: (condition_variable: *Per_OS_Condition_Variable_Type, csection
     windows_thread_check(ok != 0 || Windows_Api.GetLastError() == WIN32_WAIT_TIMED_OUT, "condition variable wait failed");
 }
 
+#scope_module
 // Wakes one waiter on a raw operating-system condition variable. Prefer `wake`.
 cvariable_wake :: (condition_variable: *Per_OS_Condition_Variable_Type) {
     Windows_Api.WakeConditionVariable(condition_variable);
 }
+#scope_export
 
+#scope_module
 // Wakes every waiter on a raw operating-system condition variable. Prefer `wake_all`.
 cvariable_wake_all :: (condition_variable: *Per_OS_Condition_Variable_Type) {
     Windows_Api.WakeAllConditionVariable(condition_variable);
 }
+#scope_export
 
 // Waits on `c` until another thread calls `wake` or `wake_all`. It can return without either, so check the condition again afterwards.
 //

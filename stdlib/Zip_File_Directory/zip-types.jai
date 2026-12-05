@@ -1,3 +1,4 @@
+#scope_module
 // One entry of a zip file's central directory. The size fields keep the central directory's names: `compressed_len`
 // is the compressed size and `chunk_len` the uncompressed size. `filename` points into the directory's
 // `memory_block`.
@@ -19,7 +20,9 @@ Zip_Entry :: struct {
     chunk_offset: u32;
     filename: string;
 }
+#scope_export
 
+#scope_module
 // The table of contents of a zip file, read by [load_zip_directory].
 Zip_Directory :: struct {
     // The file, still open when `load_zip_directory` was asked to keep it.
@@ -29,6 +32,7 @@ Zip_Directory :: struct {
     // The central directory bytes that every entry's `filename` points into.
     memory_block: string;
 }
+#scope_export
 
 #scope_file
 #import "File";

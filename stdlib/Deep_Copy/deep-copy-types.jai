@@ -1,5 +1,7 @@
+#scope_module
 // The nesting depth of the helper that is running.
 #if DC_DEBUG indent := 0;
+#scope_export
 
 #import "Hash_Table";
 

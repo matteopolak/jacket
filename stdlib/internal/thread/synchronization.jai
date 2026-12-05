@@ -133,17 +133,21 @@ cvariable_wait :: (condition_variable: *Per_OS_Condition_Variable_Type, csection
     if result != Posix_Api.ETIMEDOUT sdk_ok(result, "pthread condition wait failed");
 }
 
+#scope_module
 // Wakes one waiter on a raw operating-system condition variable. Prefer `wake`.
 cvariable_wake :: (condition_variable: *Per_OS_Condition_Variable_Type) {
     result := Posix_Api.pthread_cond_signal(condition_variable);
     sdk_ok(result, "pthread condition signal failed");
 }
+#scope_export
 
+#scope_module
 // Wakes every waiter on a raw operating-system condition variable. Prefer `wake_all`.
 cvariable_wake_all :: (condition_variable: *Per_OS_Condition_Variable_Type) {
     result := Posix_Api.pthread_cond_broadcast(condition_variable);
     sdk_ok(result, "pthread condition broadcast failed");
 }
+#scope_export
 
 // Waits on `c` until another thread calls `wake` or `wake_all`. It can return without either, so check the condition again afterwards.
 //

@@ -2,6 +2,7 @@
 
 #import "internal/libc";
 
+#scope_module
 // Which processors [get_number_of_processors] counts: physical cores or logical threads, all of them or only the performance ones on hybrid chips.
 Processor_Query_Type :: enum u8 {
     ALL_PHYSICAL :: 0;
@@ -9,6 +10,7 @@ Processor_Query_Type :: enum u8 {
     PERFORMANCE_PHYSICAL :: 2;
     PERFORMANCE_LOGICAL :: 3;
 }
+#scope_export
 
 // Returns a fast, monotonic tick count for timing short spans. Ticks are not seconds and the rate varies by machine, so compare readings only with each other.
 //

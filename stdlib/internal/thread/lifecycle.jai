@@ -169,8 +169,10 @@ thread_is_done :: (thread: *Thread, milliseconds: s32 = 0) -> bool {
     }
 } @CompletesBorrower(0)
 
+#scope_module
 // What `thread_deinit` says when the thread is still running or was never started.
 DEINIT_UNFINISHED :: "thread_deinit needs a thread that has finished: wait for it first with thread_is_done(*thread, -1), which blocks until it ends";
+#scope_export
 
 // Cleans up after a thread that has finished. Wait for it first with `thread_is_done(*thread, -1)`; after this the `Thread`
 // can be reused or dropped.

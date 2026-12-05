@@ -26,8 +26,10 @@ Memory_Debugger_Version_Info :: struct {
     default_allocator_proc: Allocator_Proc;
 }
 
+#scope_module
 // Identifies a string previously defined with [String_Info]; indices are assigned by the sender.
 String_Index :: #type,isa s32;
+#scope_export
 
 // Defines the string `index`. The `count` bytes of text follow the record in the same message.
 // Sources: [@nick-celestin-zizic/joogle, codex_view/src/live_allocations.jai:118]

@@ -1,6 +1,8 @@
+#scope_module
 // How far the clock rate may vary between updates, as a fraction, before `speedstep_warning` is
 // set.
 SPEEDSTEP_DETECTION_RATIO: float64 = 0.08;
+#scope_export
 
 // Sets up the frame history and the report state. Call it once before the first `update`.
 // `update` and `create_report` call it too, so calling it twice is fine.
@@ -50,6 +52,7 @@ eternity_set :: (using s: *History_Scalar, new_value: float64) {
     #if DO_HISTORY s.history[history_index] = cast(float) new_value;
 }
 
+#scope_module
 // Zeroes a node's totals for the next frame.
 clear_stack :: (using c: *Zone_Profiling_Data) {
     assert(c != null);
@@ -57,12 +60,15 @@ clear_stack :: (using c: *Zone_Profiling_Data) {
     c.total_hier_ticks = 0;
     c.total_entry_count = 0;
 }
+#scope_export
 
+#scope_module
 // Adds a node's self time to the frame total.
 sum_times :: (c: *Zone_Profiling_Data) {
     assert(c != null && c.total_self_ticks >= 0);
     prof_sum += c.total_self_ticks;
 }
+#scope_export
 
 // Files a node's totals for the frame into its smoothed history.
 // Sources: [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid, 0:54:02], [@jblow-2023-05-09-improving-invaders, 0:04:23], [@jblow-stream-2021-11-24-make-bananas-run-again-sorry-fake, 0:18:40]
@@ -91,6 +97,7 @@ update_history :: (c: *Zone_Profiling_Data) {
     tracker.max_recursion = max(tracker.max_recursion, cast(s64) c.recursion_depth);
 }
 
+#scope_module
 // Adds a node's self time to the hierarchical time of each ancestor, counting a recursive zone once.
 propagate_stack :: (c: *Zone_Profiling_Data) {
     assert(c != null);
@@ -113,6 +120,7 @@ propagate_stack :: (c: *Zone_Profiling_Data) {
         ancestor = ancestor.parent;
     }
 }
+#scope_export
 
 // Ends the current frame. Call it once per frame, outside every zone you opened with `zone_begin`.
 // The frame's times are filed in the history and the counters start again at zero, so the

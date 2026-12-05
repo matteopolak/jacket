@@ -41,8 +41,10 @@
 
 #load "../internal/thread/module.jai";
 
+#scope_module
 // Set this to a procedure that runs on every new thread, with the thread as its argument, before the thread's own procedure.
 thread_init_handler: #type (thread: *Thread);
+#scope_export
 
 // Prepares `thread` to run `proc`. Start it with `thread_start`. Returns `false` when `proc` is null, the storage size is
 // negative or an allocation fails.

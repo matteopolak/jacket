@@ -1,3 +1,4 @@
+#scope_module
 // The system part of a `Process.Pipe`: the pipe handle (`INVALID_HANDLE_VALUE` when there is none) and the overlapped record its
 // reads and writes use. Read it, but let the procedures of this module do the closing.
 //
@@ -10,7 +11,9 @@ Pipe_Platform :: struct {
     handle: Windows_Api.HANDLE = Windows_Api.INVALID_HANDLE_VALUE;
     overlapped: *Windows_Api.OVERLAPPED;
 }
+#scope_export
 
+#scope_module
 // The system part of a `Process`: the job object that holds the child (so it can be killed with its descendants), and the
 // `PROCESS_INFORMATION` with its handles and ids.
 //
@@ -23,6 +26,7 @@ Process_Platform :: struct {
     job_handle: Windows_Api.HANDLE = Windows_Api.INVALID_HANDLE_VALUE;
     info: Windows_Api.PROCESS_INFORMATION;
 }
+#scope_export
 
 // A child process and its pipes. Make an empty one (`process: Process;`), start it with `create_process`, and release it with `deinit`.
 //

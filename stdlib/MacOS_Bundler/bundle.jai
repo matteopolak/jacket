@@ -1,3 +1,4 @@
+#scope_module
 // Creates `Contents/MacOS` and `Contents/Resources` inside `app_bundle_name`, with any missing parent folders,
 // and returns both paths.
 //
@@ -19,6 +20,7 @@ make_app_bundle_subdirectories :: (app_bundle_name: string) -> macos_folder_path
         return "", "";
     }
 }
+#scope_export
 
 // Builds the bundle for the executable at `app_exe_path` and returns the bundle folder and its
 // `Contents/Resources` folder.

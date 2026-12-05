@@ -1,8 +1,10 @@
+#scope_module
 // Per-call state that Simp reads from `context.simp`.
 Simp_Context :: struct {
     // The colour that text drawn from a prepared run is multiplied by.
     text_color := Vector4.{ 1, 1, 1, 1 };
 }
+#scope_export
 
 #add_context simp: Simp_Context;
 
@@ -33,12 +35,14 @@ Shader :: struct {
     diffuse_texture_loc: s32 = -1;
 }
 
+#scope_module
 // The part of a [Shader] that belongs to the graphics API: `gl_handle` for OpenGL.
 Shader_Platform :: struct {
     #if render_api == .OPENGL {
         gl_handle: u32;
     }
 }
+#scope_export
 
 // One corner of a queued triangle.
 // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:35:39], [@valigo-2025-10-25-native-desktop-programming-immediate-mode-ui, 0:10:11], [@jblow-stream-2022-01-12-dangerous-nights-crew, 2:33:09]
