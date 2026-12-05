@@ -2,6 +2,7 @@
 RETRY_INTERVAL :: 500_000_000;
 
 Visualization_Protocol :: #import "Protocol_For_Memory_Visualization";
+Protocol_Ids :: #import "internal/memory-viewer/string-ids";
 
 Visualization_String :: struct {
     value: string;
@@ -11,8 +12,8 @@ Visualization_String :: struct {
 
 Visualization_Procedure :: struct {
     info: *Stack_Trace_Procedure_Info;
-    name: Visualization_Protocol.String_Index;
-    filename: Visualization_Protocol.String_Index;
+    name: Protocol_Ids.String_Id;
+    filename: Protocol_Ids.String_Id;
     sent: bool;
 }
 
@@ -220,8 +221,8 @@ visualization_send_packet_locked :: (prefix: *void, prefix_size: s64, payload: *
     } else return false;
 }
 
-visualization_intern_string :: (value: string) -> Visualization_Protocol.String_Index {
-    for entry, index: visualization_strings if entry.value == value return cast(Visualization_Protocol.String_Index) index;
+visualization_intern_string :: (value: string) -> Protocol_Ids.String_Id {
+    for entry, index: visualization_strings if entry.value == value return cast(Protocol_Ids.String_Id) index;
 
     assert(visualization_strings.count <= 0x7fffffff);
     allocator := context.default_allocator;
@@ -229,7 +230,7 @@ visualization_intern_string :: (value: string) -> Visualization_Protocol.String_
 
     visualization_array_add(*visualization_strings, Visualization_String.{ visualization_copy_string(value, allocator), allocator, false });
 
-    return cast(Visualization_Protocol.String_Index) index;
+    return cast(Protocol_Ids.String_Id) index;
 }
 
 visualization_intern_procedure :: (info: *Stack_Trace_Procedure_Info) {

@@ -27,25 +27,24 @@ Memory_Debugger_Version_Info :: struct {
 }
 
 #scope_module
-// Identifies a string previously defined with [String_Info]; indices are assigned by the sender.
-String_Index :: #type,isa s32;
+Ids :: #import "internal/memory-viewer/string-ids";
 #scope_export
 
 // Defines the string `index`. The `count` bytes of text follow the record in the same message.
 // Sources: [@nick-celestin-zizic/joogle, codex_view/src/live_allocations.jai:118]
 String_Info :: struct {
     tag: Vis_Protocol_Tag;
-    index: String_Index;
+    index: Ids.String_Id;
     count: s32;
 }
 
-// Describes a procedure that appears in stack traces: its name and file (as [String_Index] values), source
+// Describes a procedure that appears in stack traces: its name and file (as `String_Id` values), source
 // position and address in the sending program.
 // Sources: [@nick-celestin-zizic/joogle, codex_view/src/draw_live_allocations.jai:824]
 Packed_Stack_Trace_Procedure_Info :: struct {
     tag: Vis_Protocol_Tag;
-    name: String_Index;
-    filename: String_Index;
+    name: Ids.String_Id;
+    filename: Ids.String_Id;
     line_number: s32;
     character_number: s32;
     remote_address: *void;

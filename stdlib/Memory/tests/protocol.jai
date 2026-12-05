@@ -1,9 +1,10 @@
 #import "Basic";
 P :: #import "Protocol_For_Memory_Visualization";
+Ids :: #import "internal/memory-viewer/string-ids";
 
 #assert P.VIS_PROTOCOL_VERSION == 2;
 #assert P.MEMORY_VISUALIZATION_CHANNEL_NAME == "Jai Memory Visualization";
-#assert size_of(P.String_Index) == 4;
+#assert size_of(Ids.String_Id) == 4;
 #assert size_of(P.Summary_Info) == 16;
 #assert size_of(P.String_Info) == 12;
 #assert size_of(P.Single_Stack_Trace_Info) == 24;
@@ -31,9 +32,9 @@ main :: () {
     summary.count = 3;
     summary.bytes = 17;
     assert(summary.common.count == 3 && summary.common.bytes == 17);
-    index_info := cast(*Type_Info_Variant) type_info(P.String_Index);
+    index_info := cast(*Type_Info_Variant) type_info(Ids.String_Id);
 
-    assert(index_info.name == "String_Index");
+    assert(index_info.name == "String_Id");
     packed: P.Packed_Stack_Trace_Procedure_Info;
 
     assert(cast(s64) *packed.remote_address - cast(s64) *packed == (20 + size_of(*void) - 1) / size_of(*void) * size_of(*void)); // five 4-byte fields, then the address

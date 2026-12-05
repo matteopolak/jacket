@@ -12,7 +12,7 @@ visualization_send_definitions_locked :: () -> bool {
 
         memset(*packet, 0, size_of(packet));
         packet.tag = .ADD_STRING;
-        packet.index = cast(Visualization_Protocol.String_Index) index;
+        packet.index = cast(Protocol_Ids.String_Id) index;
         packet.count = cast(s32) entry.value.count;
         if !visualization_send_packet_locked(*packet, size_of(packet), entry.value.data, entry.value.count) return false;
 
