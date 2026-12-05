@@ -8,7 +8,7 @@ Android_Build_Options :: struct {
     mode: enum {
         GRADLE;
         COMMAND_LINE_TOOLS;
-        // Packs and signs the APK in this program; see [android_generate_apk_handmade].
+        // Packs and signs the APK in this program.
         ILL_WRITE_IT_AND_WELL_DO_IT_LIVE_FUCKING_THING_SUCKS;
     } = .GRADLE;
     sdk_path: string; // Android SDK folder; empty means look it up.
@@ -35,8 +35,11 @@ Android_Build_Options :: struct {
         CUSTOM;
         SDK_DEFAULT_DEBUG;
     } = .AUTO_GENERATE;
-    custom_signing_key: Android_Signing_Key; // Used when `signing_key_source` is `.CUSTOM`.
+    custom_signing_key: Tc_Android_Signing_Key; // Used when `signing_key_source` is `.CUSTOM`.
 }
 
 #scope_file
 #import "Compiler";
+
+#scope_file
+#import "internal/android-toolchain";

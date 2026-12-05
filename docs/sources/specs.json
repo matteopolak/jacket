@@ -94,5 +94,10 @@
   "title": "x64 exception handling",
   "publisher": "Microsoft",
   "url": "https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64"
+ },
+ "spec-android-r-style": {
+  "title": "android.R.style",
+  "publisher": "Android Open Source Project",
+  "url": "https://developer.android.com/reference/android/R.style"
  }
 }

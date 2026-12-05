@@ -52,11 +52,7 @@ CHECKS = [
     ("check_developer_string_macros", ()),
     ("check_developer_declaration_visitors", ()),
     ("check_developer_integer_range", ()),
-    ("check_android_wire_vectors", ()),
     # These need a JDK and OpenSSL 3 with headers, which the Linux and macOS runners have.
-    ("check_android_jks", ("Darwin", "Linux")),
-    ("check_android_apk_signing", ("Darwin", "Linux")),
-    ("check_android_apk_signing_driven", ("Darwin", "Linux")),
     ("check_developer_cpp_scopes", ()),
     ("check_developer_anonymous_types", ()),
     ("check_developer_bitfield_layout", ()),

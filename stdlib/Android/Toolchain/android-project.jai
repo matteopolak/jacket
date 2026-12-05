@@ -95,7 +95,7 @@ android_project_escape :: (text: string, xml := true) -> string {
     return builder_to_string(*b);
 }
 
-android_project_orientation :: (orientation: Android_Screen_Orientation) -> string {
+android_project_orientation :: (orientation: Tc_Android_Screen_Orientation) -> string {
     values := string.["unspecified", "landscape", "portrait", "user", "behind", "sensor", "nosensor", "sensorLandscape", "sensorPortrait", "reverseLandscape", "reversePortrait", "fullSensor", "userLandscape", "userPortrait", "fullUser", "locked"];
     index := cast(int) orientation;
     if index < 0 || index >= values.count return "unspecified";
@@ -134,7 +134,7 @@ android_project_manifest :: (config: Android_Project_Config) -> string {
         free(escaped);
     }
 
-    print_to_builder(*b, "  <application android:label=\"%\" android:hasCode=\"false\" android:theme=\"%\">\n", name, android_theme_to_string(config.theme));
+    print_to_builder(*b, "  <application android:label=\"%\" android:hasCode=\"false\" android:theme=\"%\">\n", name, Tc_android_theme_to_string(config.theme));
 
     for item: config.application_meta_data {
         key := android_project_escape(item.name);
@@ -166,3 +166,6 @@ android_project_write :: (root: string, relative: string, builder: *String_Build
     defer free(path);
     return Project_File.write_entire_file(path, builder, false);
 }
+
+#scope_file
+#import "internal/android-toolchain";

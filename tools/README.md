@@ -168,10 +168,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `build_developer_check.py` | Source-build the owned Check demangler adapter against configured official LLVM. | tools |
 | `build_developer_debug.py` | Build only this worker's independent native Debug helper in this worktree. | CI, tools |
 | `build_generator_platform.py` | Build the independently authored generator host operations from this checkout. | CI, tools |
-| `check_android_apk_signing.py` | Run the Android APK signing tests against OpenSSL's libcrypto, with keys made by `openssl`. | tools |
-| `check_android_apk_signing_driven.py` | Run the APK signing tests in `stdlib/Android/tests/driven/apk-signing/` on fixtures made without the Jai code. | tools |
-| `check_android_jks.py` | Run the Android JKS generation tests against a real JDK's `keytool`, with OpenSSL as the signature verifier. | tools |
-| `check_android_wire_vectors.py` | Write the Android wire vectors from Python's own integer, hashlib and zlib code, then run the tests that read them. | tools |
 | `check_developer_anonymous_types.py` | Reviewed anonymous typedef normalization and real C ABI consumers. | tools |
 | `check_developer_bindings.py` | Build and validate the private, staged libclang C binding pipeline. | tools |
 | `check_developer_bitfield_layout.py` | Generated bitfield storage and accessors against the C compiler's layout of the same header. | tools |

@@ -1,10 +1,3 @@
-// Holds the folders of an NDK install; all three are empty when none was found.
-NDK_Paths :: struct {
-    root: string;
-    toolchain: string;
-    sysroot: string;
-}
-
 // Finds the Android NDK and returns `true` and its root folder, which the caller frees.
 //
 // Looks at `ANDROID_NDK_HOME`, `ANDROID_NDK_ROOT`, `NDK_HOME` and `NDK_ROOT` in that order, then the newest
@@ -19,7 +12,7 @@ android_find_ndk_path :: (log_errors := false) -> bool, string {
         free(path);
     }
 
-    sdk_found, sdk := android_find_sdk_path();
+    sdk_found, sdk := Tc_android_find_sdk_path();
 
     defer free(sdk);
 
@@ -62,7 +55,7 @@ get_android_target_triple :: (cpu: CPU_Tag) -> triple: string, triple_with_sdk: 
 //
 // All three are empty when no usable NDK is found. They are allocated; the caller frees them.
 // Sources: [@gufnz/jai, oldModules/BuildCpp.jai:223], [@orangelightning219/jai-modules, extended_freetype/generate.jai:218], [@apilatosba/nvidia_sadeg, modules/Vulkan_Memory_Allocator/generate.jai:52]
-get_ndk_paths :: () -> NDK_Paths {
+get_ndk_paths :: () -> Tc_NDK_Paths {
     found, root := android_find_ndk_path();
     if !found return .{};
 
@@ -79,42 +72,6 @@ get_ndk_paths :: () -> NDK_Paths {
     }
 
     return .{ root, toolchain, tool_path_join(toolchain, "sysroot") };
-}
-
-// Returns the NDK's C include folder and its target-specific subfolder for `cpu`.
-//
-// Both are empty when no NDK is found or `cpu` has no Android triple. The caller frees them.
-get_ndk_libc_paths :: (cpu: CPU_Tag) -> libc_path: string, libc_platform_path: string {
-    paths := get_ndk_paths();
-
-    defer android_release_ndk(paths);
-    triple := get_android_target_triple(cpu);
-    if paths.root.count == 0 || triple.count == 0 return "", "";
-
-    include := tool_path_join(paths.sysroot, "usr/include");
-
-    return include, tool_path_join(include, triple);
-}
-
-// Returns the paths of the `libclang` library files that exist in the NDK toolchain.
-//
-// Checks the Linux, macOS and Windows names. The result is empty when no NDK is found; the caller frees the
-// array and its strings.
-get_ndk_libclang_paths :: () -> [] string {
-    paths := get_ndk_paths();
-
-    defer android_release_ndk(paths);
-    if paths.root.count == 0 return .{};
-
-    result: [..] string;
-
-    for suffix: string.["lib64/libclang.so", "lib/libclang.so", "lib64/libclang.dylib", "lib/libclang.dylib", "bin/libclang.dll"] {
-        path := tool_path_join(paths.toolchain, suffix);
-        if Android_Sdk_Files.file_exists(path) array_add(*result, path);
-        else free(path);
-    }
-
-    return result;
 }
 
 // Copies the NDK's `libc++_shared.so` for `cpu_target` into `output_dir`, creating the folder.
@@ -206,3 +163,6 @@ Android_Sdk_Files :: #import "File_Utilities";
 Android_Sdk_File :: #import "File";
 Android_Sdk_Process :: #import "Process";
 #load "android-sdk.jai";
+
+#scope_file
+#import "internal/android-toolchain";

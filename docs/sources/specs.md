@@ -2,6 +2,12 @@
 
 Published headers and format documents whose names the standard library repeats, cited from doc comments as `[@spec-key, name]`: `name` is the identifier as the header defines it.
 
+## spec-android-r-style
+
+android.R.style, Android Open Source Project
+
+https://developer.android.com/reference/android/R.style
+
 ## spec-dwarfstd-dwarf5
 
 DWARF Debugging Information Format, Version 5, DWARF Debugging Information Format Committee

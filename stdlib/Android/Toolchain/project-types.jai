@@ -16,27 +16,6 @@ Android_Default_Theme :: enum u16 {
     Theme_Translucent_NoTitleBar_Fullscreen :: 0x0011;
 }
 
-// The `android:screenOrientation` of the activity. Each value is the attribute's own number plus one, so
-// that zero means unspecified.
-Android_Screen_Orientation :: enum s32 {
-    UNSPECIFIED :: 0;
-    LANDSCAPE :: 1;
-    PORTRAIT :: 2;
-    USER :: 3;
-    BEHIND :: 4;
-    SENSOR :: 5;
-    NOSENSOR :: 6;
-    SENSOR_LANDSCAPE :: 7;
-    SENSOR_PORTRAIT :: 8;
-    REVERSE_LANDSCAPE :: 9;
-    REVERSE_PORTRAIT :: 10;
-    FULL_SENSOR :: 11;
-    USER_LANDSCAPE :: 12;
-    USER_PORTRAIT :: 13;
-    FULL_USER :: 14;
-    LOCKED :: 15;
-}
-
 // The settings of an app, used to write its Gradle project and its manifest.
 // Sources: [@creikey/fastcord, build.jai:322], [@lalishansh/gpu-rhi, build.jai:443], [@dstasio/vulkan_sandbox, build.jai:70]
 Android_Project_Config :: struct {
@@ -70,7 +49,7 @@ Android_Project_Config :: struct {
     application_meta_data: [] Meta_Data_Item;
 
     theme := Android_Default_Theme.Theme_Black_NoTitleBar;
-    screen_orientation := Android_Screen_Orientation.UNSPECIFIED;
+    screen_orientation := Tc_Android_Screen_Orientation.UNSPECIFIED;
     // Marks the app as VR-only.
     vr: bool;
     quest_enable_passthrough_splash: bool;
@@ -81,3 +60,6 @@ Android_Project_Config :: struct {
     android_gradle_plugin_version := "8.2.0";
     gradle_version := "8.2";
 }
+
+#scope_file
+#import "internal/android-toolchain";

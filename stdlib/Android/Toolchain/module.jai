@@ -1,12 +1,11 @@
-// Builds Android apps, installs them on a device and inspects or signs APK files.
+// Builds and signs Android apps and installs them on a device.
 //
-// - Projects: [generate_android_project] writes a Gradle project and [write_binary_app_manifest_to_file]
-//   writes the binary manifest, both from an [Android_Project_Config].
+// - Projects: [generate_android_project] writes a Gradle project from an [Android_Project_Config].
 // - Builds: [android_generate_apk] makes an APK with Gradle or the SDK command-line tools, as chosen by
 //   [Android_Build_Options]. The NDK is located with [android_find_ndk_path].
-// - Devices: [adb], [adb_install], [adb_push] and [android_copy_file_to_device] run `adb` from the SDK found by
-//   [is_adb_installed]; `adb_device_serial` selects the device.
-// - Files: [read_binary_manifest_from_apk] reads a manifest out of an APK.
+// - Devices: [adb], [adb_install] and [adb_push] run `adb` from the SDK.
+//
+// Format sources: [@spec-android-r-style]
 //
 // Module parameters: `SDK_LEVEL` (default 34) is the default target API level and `ENABLE_ARM_LSE` (default
 // true) lets the compiler assume the ARM LSE atomics.
@@ -28,56 +27,18 @@ ANDROID_SDK_LEVEL :: SDK_LEVEL;
 
 #load "project-types.jai";
 #load "project-api.jai";
-#load "manifest-types.jai";
-#load "manifest-api.jai";
 #load "sdk-api.jai";
-#load "helper-api.jai";
 #load "device-api.jai";
 #load "gradle-api.jai";
 #load "project-build-types.jai";
 #load "build-api.jai";
-#load "loader-api.jai";
 
 #load "abi-names.jai";
 
-// Returns the 20-byte SHA-1 digest of a string.
-sha1 :: (s: string) -> [20] u8 {
-    return Digests.sha1(s);
-}
-
-// Returns the 32-byte SHA-256 digest of a string.
-sha256 :: (s: string) -> [32] u8 {
-    return Digests.sha256(s);
-}
-
-#load "signing-model.jai";
-#load "direct-key.jai";
-#load "tool-password.jai";
-#load "jks-generation.jai";
-#load "format-helpers.jai";
-
-#load "asn1-extension.jai";
-#load "adb-types.jai";
 #load "adb-process.jai";
 #load "adb-transfer.jai";
-#load "adb-apps.jai";
 #load "java-discovery.jai";
 #load "sdk-discovery.jai";
-#load "config-flags.jai";
-#load "x509-structure.jai";
 #load "android-zip-wire.jai";
-#load "android-zip-records.jai";
-#load "android-zip-writer.jai";
-#load "android-apk.jai";
-
-#load "crypto-provider.jai";
-#load "jks-reader.jai";
-#load "jks-decryption.jai";
-#load "apk-signing-model.jai";
-#load "apk-signing-framing.jai";
-#load "apk-signing-digest.jai";
-#load "apk-signing-assembly.jai";
-#load "apk-signing-orchestration.jai";
 
 #scope_file
-Digests :: #import "internal/crypto/sha";

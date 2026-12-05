@@ -15,8 +15,8 @@ adb :: (command_args: ..string, device_serial := "", log_adb_command_errors := f
         return false, "", "", 0;
     }
 
-    if __adb_path.count == 0 {
-        found, path := is_adb_installed();
+    if Tc___adb_path.count == 0 {
+        found, path := Tc_is_adb_installed();
         if !found {
             context.logger("Android SDK ADB executable was not found\n", context.logger_data, Log_Info.{ common_flags = .ERROR, location = loc });
             return false, "", "", 0;
@@ -26,7 +26,7 @@ adb :: (command_args: ..string, device_serial := "", log_adb_command_errors := f
     }
 
     // Startup is an essential operation, never an optional assertion argument.
-    startup, startup_output, startup_errors, startup_timeout := C.run_command(__adb_path, "start-server", capture_and_return_output = true);
+    startup, startup_output, startup_errors, startup_timeout := C.run_command(Tc___adb_path, "start-server", capture_and_return_output = true);
 
     free(startup_output);
     free(startup_errors);
@@ -46,8 +46,8 @@ adb :: (command_args: ..string, device_serial := "", log_adb_command_errors := f
         array_free(escaped);
     }
 
-    array_add(*arguments, __adb_path);
-    serial := ifx device_serial.count > 0 then device_serial else adb_device_serial;
+    array_add(*arguments, Tc___adb_path);
+    serial := ifx device_serial.count > 0 then device_serial else Tc_adb_device_serial;
     if serial.count > 0 {
         array_add(*arguments, "-s");
         array_add(*arguments, serial);
@@ -64,7 +64,7 @@ adb :: (command_args: ..string, device_serial := "", log_adb_command_errors := f
     }
 
     result, output, errors, timed_out := C.run_command(..arguments, capture_and_return_output = true,
-        print_captured_output = print_captured_output || adb_be_verbose);
+        print_captured_output = print_captured_output || Tc_adb_be_verbose);
     success := result.type == .EXITED && result.exit_code == 0 && !timed_out;
     code := ifx result.type == .EXITED then result.exit_code else 0;
 
@@ -76,164 +76,12 @@ adb :: (command_args: ..string, device_serial := "", log_adb_command_errors := f
     return success, output, errors, code;
 }
 
-// Returns the version information printed by `adb version`, and whether it could be read.
-//
-// The strings point into temporary storage. Returns `false` when `adb` fails or the output has an unexpected
-// shape.
-adb_version :: () -> Adb_Version_Info, bool {
-    success, output, errors := adb("version");
-
-    defer free(output);
-    defer free(errors);
-    info: Adb_Version_Info;
-    if !success return info, false;
-
-    remaining := copy_temporary_string(output);
-    protocol := take_line(*remaining);
-    tool := take_line(*remaining);
-    path := take_line(*remaining);
-
-    if remaining.count != 0 || !starts(protocol, "Android Debug Bridge version ") ||
-       !starts(tool, "Version ") || !starts(path, "Installed as ") return info, false;
-
-    info.protocol_version = after_prefix(protocol, "Android Debug Bridge version ");
-    info.tool_version = after_prefix(tool, "Version ");
-    info.exe_path = after_prefix(path, "Installed as ");
-
-    return info, true;
-}
-
-// Returns the devices listed by `adb devices -l`.
-//
-// With `return_only_ready_devices` only devices in the `.READY` state are kept. The array and its strings are
-// in temporary storage. Returns `false` and an empty array when `adb` fails; a malformed list also fails an
-// assertion.
-adb_devices :: (return_only_ready_devices := false) -> bool, [] Adb_Device {
-    success, output, errors := adb("devices", "-l");
-
-    defer free(output);
-    defer free(errors);
-    devices: [..] Adb_Device;
-
-    defer array_free(devices);
-
-    if !success return false, .{};
-
-    remaining := copy_temporary_string(output);
-    if take_line(*remaining) != "List of devices attached" {
-        adb_failure("invalid ADB device list heading");
-        return false, .{};
-    }
-
-    while remaining.count > 0 {
-        line := take_line(*remaining);
-        if line.count == 0 continue;
-
-        serial := take_word(*line);
-        state := take_word(*line);
-
-        if serial.count == 0 || state.count == 0 {
-            adb_failure("ADB device row requires serial and state");
-            return false, .{};
-        }
-
-        device: Adb_Device;
-        device.connection_state = parse_state(state);
-        if return_only_ready_devices && device.connection_state != .READY continue;
-
-        device.serial = serial;
-
-        while line.count > 0 {
-            item := take_word(*line);
-            if starts(item, "product:") {
-                device.product_name = after_prefix(item, "product:");
-            } else if starts(item, "model:") {
-                device.model_name = after_prefix(item, "model:");
-            } else if starts(item, "device:") {
-                device.device_name = after_prefix(item, "device:");
-            } else if starts(item, "transport_id:") {
-                number, valid, tail := to_integer(after_prefix(item, "transport_id:"));
-                if !valid || tail.count != 0 || number < 0 {
-                    adb_failure("invalid ADB device transport ID");
-                    return false, .{};
-                }
-
-                device.transport_id = number;
-            }
-        }
-
-        array_add(*devices, device);
-    }
-
-    if devices.count == 0 return true, .{};
-
-    storage := cast(*Adb_Device) temporary_alloc(devices.count * size_of(Adb_Device));
-    if !storage return false, .{};
-
-    memcpy(storage, devices.data, devices.count * size_of(Adb_Device));
-
-    return true, .{ devices.count, storage };
-}
-
 #scope_module
 #import "Basic";
-
-starts :: (text: string, prefix: string) -> bool {
-    if text.count < prefix.count return false;
-    for index: 0..prefix.count - 1 if text[index] != prefix[index] return false;
-    return true;
-}
-
-take_line :: (remaining: *string) -> string {
-    length: s64;
-    while length < remaining.count && remaining.data[length] != 10 length += 1;
-
-    result := string.{ length, remaining.data };
-    consumed := min(length + 1, remaining.count);
-
-    remaining.data += consumed;
-    remaining.count -= consumed;
-    if result.count > 0 && result[result.count - 1] == #char "\r" result.count -= 1;
-
-    return result;
-}
-
-take_word :: (remaining: *string) -> string {
-    while remaining.count > 0 && (remaining.data[0] == 32 || remaining.data[0] == 9 || remaining.data[0] == 13 || remaining.data[0] == 10) {
-        remaining.data += 1;
-        remaining.count -= 1;
-    }
-
-    length: s64;
-    while length < remaining.count && remaining.data[length] != 32 && remaining.data[length] != 9 && remaining.data[length] != 13 && remaining.data[length] != 10 length += 1;
-
-    result := string.{ length, remaining.data };
-
-    remaining.data += length;
-    remaining.count -= length;
-
-    return result;
-}
 
 adb_failure :: (message: string) {
     context.logger(message, context.logger_data, Log_Info.{ common_flags = .ERROR });
     assert(false, message);
-}
-
-quote_remote :: (text: string) -> string {
-    builder: String_Builder;
-
-    defer free_buffers(*builder);
-    append(*builder, "'");
-
-    for byte: text {
-        if byte == #char "'" append(*builder, "'\"'\"'");
-        else append(*builder, *byte, 1);
-    }
-
-    append(*builder, "'");
-
-    return builder_to_string(*builder);
 }
 
 #scope_file
@@ -264,28 +112,9 @@ retain_adb_path :: (path: string) -> bool {
 
     cached_adb_path = copy;
     cached_adb_allocator = allocator;
-    __adb_path = copy;
+    Tc___adb_path = copy;
 
     return true;
-}
-
-after_prefix :: (text: string, prefix: string) -> string {
-    return .{ text.count - prefix.count, text.data + prefix.count };
-}
-
-parse_state :: (word: string) -> Adb_Device.Connection_State {
-    if word == "device" return .DEVICE;
-    if word == "offline" return .OFFLINE;
-    if word == "unauthorized" return .UNAUTHORIZED;
-    if word == "authorizing" return .AUTHORIZING;
-    if word == "connecting" return .CONNECTING;
-    if word == "no" || word == "noperm" return .NOPERM;
-    if word == "bootloader" return .BOOTLOADER;
-    if word == "host" return .HOST;
-    if word == "recovery" return .RECOVERY;
-    if word == "sideload" return .SIDELOAD;
-
-    return .UNKNOWN;
 }
 
 escape_spaces :: (text: string) -> string {
@@ -308,3 +137,6 @@ escape_spaces :: (text: string) -> string {
 
     return result;
 }
+
+#scope_file
+#import "internal/android-toolchain";

@@ -12,7 +12,7 @@ android_device_retain_serial :: (serial: string) {
         android_device_serial_storage = copy_string(serial);
     }
 
-    adb_device_serial = android_device_serial_storage;
+    Tc_adb_device_serial = android_device_serial_storage;
 }
 
 android_device_package_valid :: (package: string) -> bool {
@@ -38,28 +38,7 @@ android_device_package_valid :: (package: string) -> bool {
     return !component_start;
 }
 
-android_device_relative_valid :: (path: string) -> bool {
-    if path.count == 0 return true;
-    if path[0] == #char "/" || path[0] == #char "\\" return false;
-
-    cursor := 0;
-
-    for end: 0..path.count {
-        if end < path.count && path[end] != #char "/" && path[end] != #char "\\" {
-            if path[end] == 0 || path[end] == #char ":" return false;
-            continue;
-        }
-
-        component := string.{ end - cursor, path.data + cursor };
-        if component == ".." return false;
-
-        cursor = end + 1;
-    }
-
-    return true;
-}
-
-android_device_manifest_package :: (manifest: Android_Manifest_Binary) -> string {
+android_device_manifest_package :: (manifest: Tc_Android_Manifest_Binary) -> string {
     for element: manifest.elements {
         if element.kind != .START || element.name != "manifest" continue;
 
@@ -85,3 +64,6 @@ android_device_manifest_package :: (manifest: Android_Manifest_Binary) -> string
 
 android_device_serial_storage: string;
 android_device_serial_allocator: Allocator;
+
+#scope_file
+#import "internal/android-toolchain";

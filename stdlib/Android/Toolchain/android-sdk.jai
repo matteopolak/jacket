@@ -70,7 +70,7 @@ android_select_ndk :: (info: *Android_Ndk_Files.File_Visit_Info, selected: *Andr
     }
 }
 
-android_release_ndk :: (paths: NDK_Paths) {
+android_release_ndk :: (paths: Tc_NDK_Paths) {
     free(paths.root);
     free(paths.toolchain);
     free(paths.sysroot);
@@ -79,3 +79,6 @@ android_release_ndk :: (paths: NDK_Paths) {
 #scope_file
 #import "Basic";
 Android_Ndk_Files :: #import "File_Utilities";
+
+#scope_file
+#import "internal/android-toolchain";

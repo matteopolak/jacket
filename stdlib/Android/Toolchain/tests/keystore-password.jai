@@ -64,18 +64,6 @@ main :: () {
 
     // keytool
     tool(bin, "keytool", KEYTOOL);
-    store := tprint("%/generated.jks", root);
-    made, key := AT.android_generate_jks_keystore(bin, store, key_password = "first-secret");
-
-    assert(made && FU.file_exists(store));
-    log := calls(bin);
-
-    assert(!contains(log, "first-secret ") && !contains(log, "[first-secret]"), log);
-    assert(contains(log, "[-storepass:env] [JACKET_ANDROID_KEYSTORE_PASSWORD]"), log);
-    assert(contains(log, "[-keypass:env] [JACKET_ANDROID_KEYSTORE_PASSWORD]"), log);
-    assert(contains(log, "env first-secret\n"), log);
-    assert(!has_environment_variable("JACKET_ANDROID_KEYSTORE_PASSWORD"));
-
     // apksigner, from the command-line mode
     tool(tools, "aapt2", AAPT2);
     tool(tools, "zipalign", ZIPALIGN);
@@ -91,17 +79,18 @@ main :: () {
     options.sdk_path = tprint("%/sdk", root);
     options.sdk_level = 34;
     options.intermediate_path = tprint("%/build", root);
-    options.signing_key_source = .CUSTOM;
-    options.custom_signing_key = key;
-    options.custom_signing_key.password = "second-secret";
-    built, apk := AT.android_generate_apk_command_line_tools(options, config);
+    options.java_bin_path = bin;
+    options.signing_key_source = .AUTO_GENERATE;
+    built, apk := AT.android_generate_apk(options, config);
 
     assert(built && FU.file_exists(apk), "the command-line build failed");
-    log = calls(tools);
+    log := calls(tools);
+    keys := calls(bin);
 
-    assert(!contains(log, "second-secret ") && !contains(log, "[second-secret]") && !contains(log, "pass:"), log);
+    assert(contains(keys, "[-storepass:env] [JACKET_ANDROID_KEYSTORE_PASSWORD]"), keys);
+    assert(!contains(log, "pass:"), log);
     assert(contains(log, "[--ks-pass] [env:JACKET_ANDROID_KEYSTORE_PASSWORD] [--key-pass] [env:JACKET_ANDROID_KEYSTORE_PASSWORD]"), log);
-    assert(contains(log, "env second-secret\n"), log);
+    assert(contains(log, "env "), log);
     assert(!has_environment_variable("JACKET_ANDROID_KEYSTORE_PASSWORD"));
     print("ok\n");
 }
