@@ -356,7 +356,7 @@ pub(super) fn apply_codegen_attributes(
     let elf = !apple && !target.is_windows() && !target.is_wasm();
     let frame_pointer = match codegen.frame_pointers {
         Some(true) => Some("all"),
-        // Apple's ABIs require frame records (`docs/metaprogramming/build-options.md`).
+        // Apple's ABIs require frame records (`docs/language/build-system.md`).
         Some(false) if !apple => Some("none"),
         _ => None,
     };

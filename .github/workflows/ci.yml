@@ -107,17 +107,15 @@ jobs:
           TIER: ${{ inputs.tier }}
         run: python3 tools/ci/ci_changes.py
   docs:
-    # Runs for every change, docs-only ones too: the rule IDs that tests cite must exist in the
-    # metaprogramming docs. Also lists the doc rules no test cites (tools/dev/check_rule_coverage.py).
+    # Runs for every change, docs-only ones too.
     if: contains(fromJSON(needs.changes.outputs.jobs), 'docs')
-    name: rule coverage
+    name: docs and tooling checks
     needs: changes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - run: python3 tools/dev/check_rule_coverage.py --list-uncovered
       # Every skip and deny in the stdlib fuzz targets has a reason and names something that exists.
       - name: Stdlib fuzz targets
         run: PYTHONPATH=tools python3 tools/fuzz/check_targets.py

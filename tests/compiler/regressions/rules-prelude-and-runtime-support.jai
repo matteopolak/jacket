@@ -1,4 +1,3 @@
-// rules: prelude.1 prelude.2 prelude.3 prelude.4 prelude.5
 // Pins the prelude and runtime-support rules listed above. No module is
 // imported before the prelude.1 checks: Preload and Runtime_Support are there implicitly.
 

@@ -2253,10 +2253,7 @@
       "negative": {
         "check": "assertion failed: deliberately false",
         "code": "runtime-trap"
-      },
-      "rules": [
-        "ctexec.9"
-      ]
+      }
     },
     {
       "id": "assert-format-arguments",

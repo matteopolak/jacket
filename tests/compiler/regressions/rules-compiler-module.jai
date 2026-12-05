@@ -1,5 +1,4 @@
-// rules: compiler.1 compiler.2 compiler.3 compiler.4 compiler.5 compiler.6 compiler.7 compiler.8 compiler.9 compiler.11 compiler.13 compiler.14 compiler.18 compiler.19
-// Claims of docs/metaprogramming/compiler-module.md, checked from compile-time code.
+// Claims of docs/language/compiler-interface.md, checked from compile-time code.
 #import "Basic";
 #import "Compiler";
 #import "String";

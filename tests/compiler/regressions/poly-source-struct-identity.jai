@@ -1,4 +1,3 @@
-// rules: reflect.8
 // Every instance of a polymorphic struct points at the same generic descriptor.
 #import "Basic";
 

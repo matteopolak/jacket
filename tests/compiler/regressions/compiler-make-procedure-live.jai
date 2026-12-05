@@ -1,4 +1,3 @@
-// rules: compiler.25
 // compiler_make_procedure_live keeps a procedure nothing calls: with dead_code_elimination = .ALL
 // the workspace lowers only what the program reaches, so the body of `spare` shows up in a
 // TYPECHECKED message only when the metaprogram asked for it.

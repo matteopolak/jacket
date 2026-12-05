@@ -1,4 +1,3 @@
-// rules: compiler.23 compiler.24
 // A FAILED_IMPORT answered with a file that does not exist cannot be satisfied: the workspace
 // must end with an error instead of asking again for ever.
 #import "Basic";

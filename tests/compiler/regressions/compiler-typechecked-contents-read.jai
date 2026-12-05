@@ -1,6 +1,5 @@
 // A metaprogram that reads TYPECHECKED contents gets them in full
-// (docs/metaprogramming/compiler-module.md).
-// rules: compiler.15 records.4 records.8 ws.8
+// (docs/language/compiler-interface.md).
 #import "Basic";
 #import "Compiler";
 

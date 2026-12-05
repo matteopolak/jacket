@@ -1,4 +1,3 @@
-// rules: compiler.12
 // Marking a healthy workspace FAILED makes the compile fail.
 #import "Compiler";
 

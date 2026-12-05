@@ -21,11 +21,7 @@ The [language reference](language/index.md) describes the language one topic per
 
 ## Metaprogramming
 
-- [Compile-time execution, `#code` and `#insert`](metaprogramming/compile-time-execution.md)
-- [Compiler module and checked AST types](metaprogramming/compiler-module.md)
-- [Workspaces and plugins](metaprogramming/workspaces.md)
-- [Build options](metaprogramming/build-options.md), [build profiles in a metaprogram](extensions/build-profile.md)
-- [Reflection and type info](metaprogramming/reflection-and-type-info.md)
+The [language reference](language/index.md) covers compile-time execution, the compiler interface, workspaces and type info. See also [build profiles in a metaprogram](extensions/build-profile.md).
 
 ## Compiler
 

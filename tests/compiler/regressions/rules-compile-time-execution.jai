@@ -1,5 +1,4 @@
-// rules: ctexec.1 ctexec.2 ctexec.3 ctexec.4 ctexec.5 ctexec.11 ctexec.12 ctexec.13
-// Pins the claims of docs/metaprogramming/compile-time-execution.md.
+// Pins the claims of docs/language/compile-time-execution.md.
 #import "Basic";
 #import "Compiler";
 #import "File";

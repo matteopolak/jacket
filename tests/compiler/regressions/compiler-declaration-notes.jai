@@ -1,6 +1,5 @@
 // A procedure's notes follow its body (`f :: () {} @a:b`). The declaration an identifier
 // resolves to carries them, as does the procedure header.
-// rules: compiler.15 records.10
 #import "Basic";
 #import "Compiler";
 

@@ -1,5 +1,3 @@
-// rules: ctdata.8 ctdata.9
-
 // Global state changed by compile-time code does not reach the running program,
 // unless the variable is declared #no_reset.
 

@@ -1,5 +1,4 @@
-// rules: code.1 code.2 code.3 code.4 code.6 code.8 code.9 code.10 code.11 code.13
-// Pins the claims of docs/metaprogramming/code-values-and-insertion.md.
+// Pins the claims of docs/language/code-values.md.
 #import "Basic";
 #import "Compiler";
 

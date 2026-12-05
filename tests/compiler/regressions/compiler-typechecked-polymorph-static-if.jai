@@ -1,6 +1,5 @@
 // A call to a polymorphic procedure resolves to the instance it made, whose reported body knows
 // which `#if` branch and static switch case it took (MetaThreadSafe follows only those).
-// rules: records.30 records.31
 #import "Basic";
 #import "Compiler";
 

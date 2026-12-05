@@ -1,5 +1,5 @@
 // Language and Compiler-module features newer metaprogramming libraries rely on
-// (match-jai, yield-jai, epic-fail): see docs/metaprogramming/compiler-records.md.
+// (match-jai, yield-jai, epic-fail): see docs/language/compiler-interface.md.
 #import "Basic";
 #import "Compiler";
 #import "Program_Print";

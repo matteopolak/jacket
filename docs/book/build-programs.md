@@ -212,6 +212,6 @@ The `build.jai` that `jacket new` writes calls `apply_build_profile` too. The mo
 
 `POST_WRITE_EXECUTABLE` is one of the phases a build passes through. Before it comes `PRE_WRITE_EXECUTABLE`, and after the program is written a build program can do anything a program can: copy data files next to the executable, sign it, or run it. `Message_Phase` carries the executable's name and the object files and libraries it was linked from.
 
-The fields of `Build_Options` cover the rest: `output_path` and `output_executable_name` as above, `import_path`, the target `os_target` and `cpu_target`, and the backend's optimization settings. [Build options](../metaprogramming/build-options.md) describes each one and when it may still change, and [Workspaces and plugins](../metaprogramming/workspaces.md) lists every message.
+The fields of `Build_Options` cover the rest: `output_path` and `output_executable_name` as above, `import_path`, the target `os_target` and `cpu_target`, and the backend's optimization settings. [Build options](../language/build-system.md) describes each one and when it may still change, and [Workspaces and plugins](../language/workspaces.md) lists every message.
 
 That completes the calculator: a module-sized evaluator that checks its own answers while compiling, finds its builtins with a metaprogram and builds with options from the command line.

@@ -246,7 +246,6 @@ fn long_double_extension_on_wide_targets() {
 
 /// `+Name` compiles the program in a workspace with the plugin's hooks; the arguments after it
 /// go to the plugin (`-interp` is in `plugin_interp.rs`).
-// rules: plugin.1 plugin.2 plugin.7 plugin.9 plugin.10
 #[test]
 fn plug_hooks_a_plugin_into_check() {
     let dir = TempDir::new("cli-plug");
@@ -539,7 +538,6 @@ get_plugin :: () -> *Metaprogram_Plugin {
 
 /// Hook order, repeated `+Name` plugins with module parameters and each its own options, jaic's
 /// own options before the first plugin, and a failing program under a plugin.
-// rules: plugin.3 plugin.4 plugin.5 plugin.6 plugin.8
 #[test]
 fn plug_hook_order_parameters_and_failures() {
     let dir = TempDir::new("cli-plug-order");
@@ -615,7 +613,6 @@ fn plug_hook_order_parameters_and_failures() {
 
 /// `print` inside `#run` writes to stdout during compilation, before anything `main` prints,
 /// even when the `#run` is written after `main`.
-// rules: ctexec.6
 #[test]
 fn compile_time_print_precedes_program_output() {
     let dir = TempDir::new("cli-compile-time-print");
@@ -649,7 +646,6 @@ fn compile_time_print_precedes_program_output() {
 /// and gets a warning that points to `jaic`. `jaic -interp -no_workspace_output` skips the
 /// output quietly. (`jaic` and plain `jaic -interp` write it:
 /// `run_writes_workspace_output` in native.rs.)
-// rules: ws.15 ws.17
 #[test]
 fn check_writes_no_workspace_output() {
     let dir = TempDir::new("cli-workspace-no-output");
@@ -710,7 +706,6 @@ const WORKSPACE_ASKING_FOR_OUTPUT: &str = r##"#import "Basic";
 
 /// The output path in the `-check` warning is shown relative to where jaic was started, and the
 /// help names the main file as it was typed.
-// rules: ws.17
 #[test]
 fn unwritten_workspace_output_names_the_path_and_the_command() {
     let dir = TempDir::new("cli-workspace-direct-run");
@@ -850,7 +845,6 @@ fn unreferenced_struct_constant_names_a_member() {
 
 /// SKIP_ intercept flags leave those kinds out of TYPECHECKED messages; `ERROR_CONTINUABLE` lets
 /// the metaprogram go on but fails the build.
-// rules: bo.1 bo.2 bo.3 bo.4
 #[test]
 fn intercept_flags_and_continuable_reports_are_preserved() {
     let dir = TempDir::new("cli-build-options-reported");
@@ -933,7 +927,6 @@ fn intercept_flags_and_continuable_reports_are_preserved() {
 }
 
 /// What jaic cannot do stops the metaprogram with an error instead of building something else.
-// rules: bo.5
 #[test]
 fn unsupported_compiler_requests_are_errors() {
     let dir = TempDir::new("cli-compiler-unsupported");

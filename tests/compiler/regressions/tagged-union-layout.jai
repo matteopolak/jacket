@@ -1,6 +1,5 @@
 // A tagged union (`union kind: T { .A ,, a: X; }`) is a struct: the tag field, then an
 // anonymous union of the members, all reachable directly.
-// rules: reflect.9
 #import "Basic";
 
 Kind :: enum u8 {

@@ -9,7 +9,6 @@ use super::{build_and_run, corpus_cases, exe_path, jaic, matches, repo_root};
 
 /// `jaic file.jai +Name` writes the program the plugin's workspace compiled, to `-exe` or,
 /// without it, next to the source under the source's name.
-// rules: plugin.1 plugin.11
 #[test]
 fn plug_builds_the_plugin_workspace() {
     let dir = TempDir::new("native-plug");
@@ -278,7 +277,6 @@ fn backtrace_sees_compiled_callers() {
 
 /// `jaic -interp` writes what a metaprogram's workspace asks for, as `jaic` does: only the
 /// top-level program is interpreted instead of compiled.
-// rules: ws.15
 #[test]
 fn run_writes_workspace_output() {
     let dir = TempDir::new("native-run-workspace-output");
@@ -382,7 +380,6 @@ END
 /// `intermediate_path`, with the LLVM IR asked for) and says how its link went; a metaprogram
 /// that never says, or whose linker fails, fails the build. The program starts in the procedure
 /// `entry_point_name` names.
-// rules: bo.6 bo.7 bo.8 bo.9 bo.12
 #[cfg(unix)]
 #[test]
 fn custom_link_command() {
@@ -463,7 +460,6 @@ fn build_custom_link(
 /// A program divided into several codegen units (`-codegen_units 3`) hands the metaprogram
 /// every object, which it links into a program that runs; the IR it asked for is written once per
 /// unit, each file defining its own part.
-// rules: bo.6 bo.7 bo.8
 #[cfg(unix)]
 #[test]
 fn custom_link_command_with_several_codegen_units() {
@@ -497,7 +493,6 @@ fn custom_link_command_with_several_codegen_units() {
 
 /// `backtrace_on_crash` decides whether the program installs the crash handler, and
 /// `minimum_os_version` is the oldest macOS the program says it runs on.
-// rules: bo.10 bo.11
 #[cfg(unix)]
 #[test]
 fn backtrace_on_crash_and_minimum_os_version() {
@@ -564,7 +559,6 @@ fn backtrace_on_crash_and_minimum_os_version() {
 
 /// `compiler_add_library_search_directory` makes a `#library` in an unlisted directory load, for
 /// compile-time calls and in `jaic -interp`. Unix only: the fixture is a shared library built with `cc`.
-// rules: compiler.28
 #[cfg(unix)]
 #[test]
 fn library_search_directory_added_by_a_metaprogram() {

@@ -1,7 +1,6 @@
 // A `#run` that asks for typed nodes is run again from the start; `compiler_get_code` on the
 // same tree must give the same code in each run, so rendering compiler_get_code(root)
 // inside one expression finishes instead of asking for new nodes forever.
-// rules: records.29
 #import "Basic";
 #import "Compiler";
 #import "Program_Print";

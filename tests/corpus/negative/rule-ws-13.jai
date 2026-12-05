@@ -1,4 +1,3 @@
-// rules: ws.13
 // A workspace that fails to compile completes with error code COMPILATION_FAILED (1),
 // and the failure fails the whole compile.
 #import "Compiler";

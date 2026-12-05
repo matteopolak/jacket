@@ -1,4 +1,3 @@
-// rules: prelude.3
 Runtime :: #import "Runtime_Support";
 
 probe :: () -> bool {

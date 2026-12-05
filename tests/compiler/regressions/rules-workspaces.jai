@@ -1,5 +1,4 @@
-// rules: ws.6 ws.7 ws.9 ws.10 ws.11 ws.12 ws.13
-// Claims of docs/metaprogramming/workspaces.md: event order of an intercepted workspace,
+// Claims of docs/language/workspaces.md: event order of an intercepted workspace,
 // failure codes, nested metaprograms and sources a #run adds to its own workspace.
 #import "Basic";
 #import "Compiler";

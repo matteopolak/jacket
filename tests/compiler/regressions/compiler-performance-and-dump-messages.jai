@@ -1,7 +1,6 @@
 // PERFORMANCE_REPORT arrives once, right before COMPLETE, only when the metaprogram asked for it
 // with DO_PERFORMANCE_REPORT_RUNS and/or _POLYMORPHS (the section it did not ask for is left
 // empty); DEBUG_DUMP arrives for a procedure declared #dump, without any flag.
-// rules: bo.14 bo.15
 #import "Basic";
 #import "Compiler";
 #import "String";

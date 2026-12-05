@@ -1,7 +1,6 @@
 // Names in TYPECHECKED bodies that are not names of the enclosing scope: a member after `.`,
 // a named argument and a loop's `it` must not resolve to a global that happens to share the
 // name, and a local that shadows a global resolves to the local.
-// rules: compiler.15 records.10
 #import "Basic";
 #import "Compiler";
 

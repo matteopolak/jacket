@@ -1,5 +1,4 @@
-// rules: records.1 records.2 records.5 records.13 records.14 records.15 records.16 records.17
-// Claims of docs/metaprogramming/compiler-records.md: messages of an intercepted workspace
+// Claims of docs/language/compiler-interface.md: messages of an intercepted workspace
 // and node trees from compiler_get_nodes.
 #import "Basic";
 #import "Compiler";

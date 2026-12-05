@@ -28,7 +28,7 @@ build :: () {
 #run build();
 ```
 
-`jacket build` compiles `build.jai`. Its `#run build()` creates a second workspace for the real program, gives it the build profile's settings, sets the executable's name and adds `main.jai`. `set_build_options_dc` with `do_output = false` stops the compiler from also writing `build.jai` out as a program. The `Build_Options` a metaprogram can set include the optimization level, the output folder, the import path and the target. [Build options](../metaprogramming/build-options.md) lists them.
+`jacket build` compiles `build.jai`. Its `#run build()` creates a second workspace for the real program, gives it the build profile's settings, sets the executable's name and adds `main.jai`. `set_build_options_dc` with `do_output = false` stops the compiler from also writing `build.jai` out as a program. The `Build_Options` a metaprogram can set include the optimization level, the output folder, the import path and the target. [Build options](../language/build-system.md) lists them.
 
 ## Reading the program as it compiles
 
@@ -205,6 +205,6 @@ The message points at `double` in `main.jai`, with a note at the `compiler_repor
 
 A metaprogram written for one project can't be reused easily. A plugin is a module that hooks into a build the same way, written once and switched on from the command line. `jaic main.jai +Name` compiles `main.jai` with the plugin `Name` intercepting it, with no `build.jai` at all. The boards in [Other targets](other-targets.md) are plugins: `--target Mps2_An386` adds `+Extensions/Embedded/Boards/Mps2_An386`, which sets the CPU, the linker script and the start-up code.
 
-[Workspaces and plugins](../metaprogramming/workspaces.md) describes every message, the plugin hooks and how options reach a plugin, and the [Compiler module](../metaprogramming/compiler-module.md) describes the checked syntax tree that messages carry.
+[Workspaces and plugins](../language/workspaces.md) describes every message, the plugin hooks and how options reach a plugin, and the [Compiler module](../language/compiler-interface.md) describes the checked syntax tree that messages carry.
 
 The executable above landed in the project folder, not under `target/out/` with the profile's name, because the metaprogram chose its own name and place. [Build programs](build-programs.md) shows how a metaprogram keeps the profile's settings and Jacket's output folder.

@@ -1,4 +1,3 @@
-// rules: ctexec.9
 // A failing `assert` inside #run prints its message and stops the compilation.
 #import "Basic";
 
