@@ -47,23 +47,27 @@ binary_manifest_from_apk :: (apk_filename: string) -> bool, Binary_Manifest {
 
     defer release_apk_image(*apk);
 
-    for entry: apk {
-        if entry.filename != "AndroidManifest.xml" continue;
+    for *apk.zip_dir.entries {
+        if it.filename != "AndroidManifest.xml" continue;
+
+        found, entry := apk_entry_at(apk, it_index);
+        if !found return false, .{};
+
         if entry.offset > apk.data.count || entry.compressed_size > apk.data.count - entry.offset return false, .{};
 
         stored := string.{ entry.compressed_size, apk.data.data + entry.offset };
         contents: string;
 
-        if entry.compression_method == .NONE {
+        if entry.method == .NONE {
             if entry.compressed_size != entry.uncompressed_size return false, .{};
             contents = copy_string(stored);
-        } else if entry.compression_method == .DEFLATE {
+        } else if entry.method == .DEFLATE {
             inflated: bool;
             inflated, contents = inflate_exactly(stored, entry.uncompressed_size);
             if !inflated return false, .{};
         } else return false, .{};
 
-        if archive_crc32(contents) != apk.zip_dir.entries[it_index].crc {
+        if archive_crc32(contents) != it.crc {
             free(contents);
             return false, .{};
         }

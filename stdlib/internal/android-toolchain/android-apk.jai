@@ -20,6 +20,39 @@ Apk_Image :: struct {
     is_signed := false;
 }
 
+// Where one entry of an APK keeps its data.
+//
+// `offset` is where the stored or deflated bytes start in the file, `compressed_size` and `uncompressed_size`
+// their sizes.
+Apk_Entry :: struct {
+    filename: string;
+    method: Entry_Method;
+    compressed_size: u32;
+    uncompressed_size: u32;
+    offset: u32;
+}
+
+// Locates the data of entry `index` of the ZIP directory of `apk`, reading its local header.
+//
+// Returns false when the local header is truncated, has the wrong signature, or the data lies outside the
+// content region. The sizes are the central directory's: a local header may leave them to a data descriptor.
+apk_entry_at :: (apk: Apk_Image, index: s64) -> bool, Apk_Entry {
+    source := apk.zip_dir.entries[index];
+    at := cast(s64) source.chunk_offset;
+
+    if at > apk.content.count - LOCAL_ENTRY_HEADER_SIZE return false, .{};
+
+    header := apk.content.data + at;
+    if wire_u32(header) != Local_Entry_Header.MAGIC return false, .{};
+
+    payload := at + LOCAL_ENTRY_HEADER_SIZE + wire_u16(header + 26) + wire_u16(header + 28);
+    compressed := source.compressed_len;
+
+    if payload > apk.content.count || compressed > cast(u64) (apk.content.count - payload) || payload > 0xffffffff return false, .{};
+
+    return true, .{ source.filename, cast(Entry_Method) wire_u16(header + 8), compressed, source.chunk_len, cast(u32) payload };
+}
+
 // The 16 bytes that close an APK signing block, just before the central directory.
 SIGNING_BLOCK_TRAILER_MAGIC :: "APK Sig Block 42";
 
