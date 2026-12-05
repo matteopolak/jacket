@@ -67,35 +67,6 @@ get_plugin :: () -> *Plugin {
     return *singleton;
 }
 
-// Starts the plugin with a copy of `options` as the arguments for the program, replacing any earlier ones, and
-// returns true.
-init :: (_p: *Plugin, options: [] string) -> bool {
-    shutdown(_p);
-    _p.allocator = context.allocator;
-    for option: options array_add(*_p.arguments, copy_string(option));
-    return true;
-}
-
-// Runs the executable when `message` reports that the plugin's workspace completed without error. Other
-// messages are ignored.
-message :: (_p: *Plugin, message: *C.Message) {
-    if message.kind != .COMPLETE || message.workspace != _p.base.workspace return;
-    completed := cast(*C.Message_Complete) message;
-    if completed.error_code != .NONE return;
-    run_build_result_of_workspace(message.workspace, _p.arguments);
-}
-
-// Frees the stored arguments so the plugin can be started again.
-shutdown :: (_p: *Plugin) {
-    for argument: _p.arguments _p.allocator.proc(.FREE, 0, argument.count, argument.data, _p.allocator.data);
-
-    array_free(_p.arguments);
-    _p.arguments.count = 0;
-    _p.arguments.allocated = 0;
-    _p.arguments.data = null;
-    _p.arguments.allocator = .{};
-}
-
 #scope_file
 #import "Basic";
 C :: #import "Compiler";
@@ -109,16 +80,36 @@ Plugin :: struct {
 
 singleton: Plugin = .{ base = .{ init = initialize_plugin, message = receive_message, shutdown = shut_down_plugin } };
 
+// Starts the plugin with a copy of `options` as the arguments for the program, replacing any earlier ones, and
+// returns true.
 initialize_plugin :: (p: *C.Metaprogram_Plugin, options: [] string) -> bool {
-    return init(cast(*Plugin) p, options);
+    shut_down_plugin(p);
+    plugin := cast(*Plugin) p;
+    plugin.allocator = context.allocator;
+    for option: options array_add(*plugin.arguments, copy_string(option));
+
+    return true;
 }
 
+// Runs the executable when the event reports that the plugin's workspace completed without error. Other events
+// are ignored.
 receive_message :: (p: *C.Metaprogram_Plugin, event: *C.Message) {
-    message(cast(*Plugin) p, event);
+    if event.kind != .COMPLETE || event.workspace != p.workspace return;
+    completed := cast(*C.Message_Complete) event;
+    if completed.error_code != .NONE return;
+    run_build_result_of_workspace(event.workspace, (cast(*Plugin) p).arguments);
 }
 
+// Frees the stored arguments so the plugin can be started again.
 shut_down_plugin :: (p: *C.Metaprogram_Plugin) {
-    shutdown(cast(*Plugin) p);
+    plugin := cast(*Plugin) p;
+    for argument: plugin.arguments plugin.allocator.proc(.FREE, 0, argument.count, argument.data, plugin.allocator.data);
+
+    array_free(plugin.arguments);
+    plugin.arguments.count = 0;
+    plugin.arguments.allocated = 0;
+    plugin.arguments.data = null;
+    plugin.arguments.allocator = .{};
 }
 
 File :: #import "File";
