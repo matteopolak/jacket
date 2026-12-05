@@ -5,7 +5,7 @@ Which one to run:
 - `jaic_sweep` for any compiler change.
 - `jaic_diff` after touching the interpreter, constant folding, lowering or the LLVM backend.
 - [`jacket test`](jacket-test.md) for stdlib module behaviour.
-- `stdlib_runtime.py` for the compiler regressions and divergences.
+- `stdlib_runtime.py` for the compiler regressions.
 - The `jaic-cli` target and selector checks run in `cargo test`.
 - Fuzzing is mostly nightly CI.
 
@@ -19,7 +19,7 @@ Rust test helpers and the snapshot workflow (`INSTA_UPDATE=always`) are in [the 
 |---|---|
 | `corpus` | `tests/corpus/manifest.json` cases with a `runtime` record |
 | `negative` | `kind: negative` manifest cases: check mode, non-zero exit, recorded text in stderr |
-| `regressions` | `tests/compiler/regressions/*.jai` and `tests/compiler/divergences/*.jai`, each refined by its folder's `manifest.json` |
+| `regressions` | `tests/compiler/regressions/*.jai`, refined by the folder's `manifest.json` |
 | `examples` | `tests/corpus/examples.json`, one folder per example in `examples/` |
 | `upstream` | `tools/upstream-cases.json` ([upstream corpus](upstream-corpus.md)) |
 | a path | that file |
@@ -41,7 +41,6 @@ Adding cases:
 
 - Must be rejected: `tests/corpus/negative/` plus a `kind: negative` manifest entry with `sha256` and a `negative.check` string found in the diagnostic.
 - Regression: a self-checking `tests/compiler/regressions/<name>.jai` (assert or return non-zero).
-- Divergence: behaviour that looks wrong, where jaic does what is correct instead: a self-checking `tests/compiler/divergences/<name>.jai` ([below](#divergences)).
 - Must stop with a runtime error: `tests/corpus/positive/` with `"runtime": {"error": "<message>", "stdout": "<output before the error>"}`.
 - Upstream entry point: `tools/upstream-cases.json`. A case may list `setup`, `copy`, `link`, `run_after`, `files` and an `expect` record (values from the project, never from jaic's output).
 
@@ -109,7 +108,7 @@ Error text is compared only for clustering, never for the class. A runtime failu
 
 `program` is a glob over program names or a list of globs (`["gen_31", "gen_124"]`), `message` an optional regex over the rejecting side's first error, and `reason` says why the difference is kept.
 
-When a side is a launcher from [`tools/lockdown`](lockdown.md), `--out` must be a folder every account can open, such as one under `/private/tmp`. `just compare SET...` does this setup for a locked compiler: A is the locked compiler, B a fresh release jaic, sandboxed, with `tests/compiler/divergences/expected.json` when it exists ([recipes](lockdown.md#recipes)).
+When a side is a launcher from [`tools/lockdown`](lockdown.md), `--out` must be a folder every account can open, such as one under `/private/tmp`. `just compare SET...` does this setup for a locked compiler: A is the locked compiler, B a fresh release jaic, sandboxed, with the local `bugs/expected.json` when it exists ([recipes](lockdown.md#recipes)).
 
 ## Fuzzing
 
@@ -145,7 +144,7 @@ To add a target: `pub fn <name>(data: &[u8])` in `harness/src/lib.rs`, a file in
 
 Stdlib tests run under [`jacket test`](jacket-test.md) (every folder under `[test] paths` in `jacket.toml`): natively, interpreted, at `-O2`, as WebAssembly on Linux x64 (`tools/ci/stdlib_jacket_test.sh`) and under sanitizers (`stdlib_jacket_sanitize.sh`). Put a module's tests in its `tests/` directory.
 
-`tools/stdlib/stdlib_runtime.py` runs the compiler regressions in `tests/compiler/regressions/` and the [divergences](#divergences) in `tests/compiler/divergences/` in modes `interp`, `native`, `wasm-interp`, `wasm-native` and `check`. Each top-level `*.jai` is a case that must build and exit 0. The folder's `manifest.json` refines cases (expected output, platform, unsupported modes); `interpreter_only: true` marks a metaprogram that works at compile time. The `check` mode runs `-check -no_dce`, checking code nothing calls; `uses_dead_code_elimination: true` drops `-no_dce` for a case that leaves uncalled code broken on purpose. The checked-operand metadata regression is also covered by `crates/jaic-cli/tests/code_roundtrips.rs`, which compiles and runs it at native O0/O2.
+`tools/stdlib/stdlib_runtime.py` runs the compiler regressions in `tests/compiler/regressions/` in modes `interp`, `native`, `wasm-interp`, `wasm-native` and `check`. Each top-level `*.jai` is a case that must build and exit 0. The folder's `manifest.json` refines cases (expected output, platform, unsupported modes); `interpreter_only: true` marks a metaprogram that works at compile time. The `check` mode runs `-check -no_dce`, checking code nothing calls; `uses_dead_code_elimination: true` drops `-no_dce` for a case that leaves uncalled code broken on purpose. The checked-operand metadata regression is also covered by `crates/jaic-cli/tests/code_roundtrips.rs`, which compiles and runs it at native O0/O2.
 
 ```sh
 PYTHONPATH=tools python3 tools/native/build_native_libs.py
@@ -169,22 +168,6 @@ PYTHONPATH=tools python3 tools/stdlib/profile_tests.py --path stdlib/Extensions/
 
 Arguments the tool does not know go to `jacket test`. A full run uses every core, so its case times include waiting for a CPU. `--split N` builds the N slowest golden and compile-fail cases one at a time with `jaic -timings` and runs them, giving front end, codegen, link and run seconds and the function the backend took longest on (`jaic-slow-function:`). A case whose time is mostly codegen, with one function of tens of thousands of instructions, is a generated function that has grown too large: split it into procedures. Use release builds and keep cargo builds off the machine while it runs.
 
-## Divergences
-
-`tests/compiler/divergences/` holds one program for each place where expected behaviour looks wrong (a wrong rounding, a crash, a check that never fails) and jaic does what is correct instead. Each program states the correct behaviour in its top comment, prints every value it checks with the value it wants, then asserts. Where the correct behaviour is an error, its `manifest.json` row has `"mode": "check-fail"` and the `diagnostic_contains` text, as in `compile-time-cast-checked.jai`. Its case ID is `compiler/divergences/<name>`.
-
-The folder is part of the `regressions` catalogue: `stdlib_runtime.py` and `jaic_sweep.py ... regressions` run it with the regressions, so CI checks that every program behaves as its row says on jaic. A `manifest.json` row takes the same keys as in `tests/compiler/regressions/` (for example `unsupported_modes` for a program that needs threads).
-
-Adding one:
-
-- Write the program first and check that it fails without the fix.
-- The comment says what is correct and what the program checks, e.g. "`float32_to_float16` rounds to nearest, ties to even". It doesn't describe other implementations.
-- A program that writes a file deletes it (`defer file_delete(path)`).
-- `just compare tests/compiler/divergences/NAME.jai` ([locked folders](lockdown.md#recipes)) shows the spec's behaviour beside jaic's.
-
-A difference that a program can't assert (which stream an error line goes to, how a console shows text) has no program.
-
-`expected.json` in the same folder is a local file, not tracked: the differences the generated and grid programs of `compare_compilers.py` are known to show. `just compare` passes it as `--expected` when it exists.
 
 ## Stdlib target check
 

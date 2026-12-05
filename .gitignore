@@ -32,6 +32,6 @@ node_modules/
 /AGENTS.md
 /TODO.md
 /BUGS.md
-/tests/compiler/divergences/expected.json
+/bugs/
 /CLEANROOM.md
 /playground/

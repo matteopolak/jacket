@@ -1,8 +1,7 @@
 """Discovery and per-case metadata for the compiler regression tests the Python runner executes.
 
 The stdlib modules' tests run under `jacket test` (`[test] paths` in jacket.toml, see
-docs/tools/jacket-test.md), not here. What is left is `tests/compiler/regressions/` and
-`tests/compiler/divergences/` (programs whose checked behaviour the spec records differently).
+docs/tools/jacket-test.md), not here. What is left is `tests/compiler/regressions/`.
 Every top-level `*.jai` file of a test directory is a case that must build and exit 0 in each
 mode; sub-directories hold helpers and fixtures and are never discovered.
 
@@ -23,9 +22,8 @@ from stdlib.case_capabilities import user_deferred_reason
 from toolkit.repo import ROOT
 
 COMPILER_REGRESSIONS = "tests/compiler/regressions"
-COMPILER_DIVERGENCES = "tests/compiler/divergences"
 # Test directory -> the prefix of its case IDs.
-COMPILER_DIRECTORIES = {COMPILER_REGRESSIONS: "compiler/", COMPILER_DIVERGENCES: "compiler/divergences/"}
+COMPILER_DIRECTORIES = {COMPILER_REGRESSIONS: "compiler/"}
 
 ROW_KEYS = frozenset(
     {
@@ -81,7 +79,7 @@ def visible(path):
 
 
 def test_directories(root=ROOT):
-    """The test directories this catalogue covers: the compiler regressions and divergences."""
+    """The test directories this catalogue covers: the compiler regressions."""
     for directory in COMPILER_DIRECTORIES:
         yield root / directory
 

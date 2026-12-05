@@ -21,7 +21,7 @@ just compare SET... [--mode run] [--b BIN] [--out DIR] [--jobs N]
 - `compare` runs [`compare_compilers.py`](testing.md#comparing-two-compilers) with these settings:
   - A is the locked compiler. B is `target/release/jaic`, built first. `--b` names another.
   - `--sandbox`.
-  - `--expected tests/compiler/divergences/expected.json` when that file exists ([divergences](testing.md#divergences)).
+  - `--expected bugs/expected.json` when that local, untracked file exists.
   - `--out` under the shared temporary folder (default `compare-$USER`).
   - When B is that jaic, it gets `JAIC_STDLIB` set to the checkout's `stdlib/`.
 

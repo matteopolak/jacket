@@ -197,7 +197,7 @@ def compare(args: argparse.Namespace) -> int:
             run_file(files[0], [], [], binary, args.timeout, args.mode, label)
             print()
     # The differences the generated and grid programs are known to show; a local file, not tracked.
-    expected = ROOT / 'tests' / 'compiler' / 'divergences' / 'expected.json'
+    expected = ROOT / 'bugs' / 'expected.json'
     out = Path(args.out) if args.out else default_out()
     status = compare_compilers.main(compare_arguments(args.sets, compiler, jaic, out, args.mode, args.jobs, args.timeout,
                                                       expected))
