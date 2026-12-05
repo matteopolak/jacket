@@ -44,12 +44,6 @@ main :: () {
     assert(bitmap.data[4 * bitmap.stride + 4 * 4] == 255);
     assert(bitmap.data[48 * bitmap.stride + 48 * 4] == 0);
     S.deinit(*bitmap);
-    reader = S.pixel_read_begin(*target, .RGBA8, 32, 32, false, true);
-    bitmap = S.pixel_read_end(reader);
-    assert(bitmap.width == 32 && bitmap.height == 32);
-    assert(bitmap.data[29 * bitmap.stride + 2 * 4] == 255);
-    assert(bitmap.data[2 * bitmap.stride + 2 * 4] == 0);
-    S.deinit(*bitmap);
     font := S.load_font("", args[1], 24);
 
     assert(font != null);

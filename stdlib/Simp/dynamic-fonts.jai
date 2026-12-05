@@ -20,17 +20,16 @@ is_latin :: (utf32: u32) -> bool {
 //
 // Files are told apart by their `path` and `name` together, so two fonts with the same `name` in different folders are two fonts.
 //
-// Sizes are in drawing units. With `pixel_scale` above 1 (a Retina window) the glyphs are made at `pixel_height * pixel_scale`
-// device pixels and drawn at 1/`pixel_scale`, so text stays sharp.
+// Sizes are in pixels.
 // Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 5:13:50], [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid-yejcsohslr0, 0:25:04], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:26:45]
-get_font_at_size :: (path: string, name: string, pixel_height: int, pixel_scale := 1.0) -> *Dynamic_Font {
-    device_height := scaled_font_height(pixel_height, pixel_scale);
+get_font_at_size :: (path: string, name: string, pixel_height: int) -> *Dynamic_Font {
+    device_height := Basic.max(pixel_height, 1);
     filename := font_path_in(path, name);
 
     defer Basic.free(filename);
-    for entry: dynamic_fonts if entry.key == filename && entry.font.character_height == device_height && scales_match(entry.font.pixel_scale, pixel_scale) return entry.font;
+    for entry: dynamic_fonts if entry.key == filename && entry.font.character_height == device_height return entry.font;
 
-    return load_font(path, name, pixel_height, pixel_scale);
+    return load_font(path, name, pixel_height);
 }
 
 // Loads a font file at one size. Returns `null` when the file cannot be read.
@@ -38,15 +37,13 @@ get_font_at_size :: (path: string, name: string, pixel_height: int, pixel_scale 
 // - path: the folder the font file is in. Empty means `basename` is the whole path.
 // - basename: the font file, for instance a `.ttf`.
 // - pixel_height: how tall the text is in pixels.
-// - pixel_scale: device pixels per pixel, for sharp text on a high-density display. Glyphs are made at
-//   `pixel_height * pixel_scale` and measured back in `pixel_height` units.
 //
 // ```jai,no_run,skip_on(wasm)
 // font := load_font("fonts", "Roboto-Regular.ttf", 24);
 // if !font return;
 // ```
 // Sources: [@qiekn/ootss-cmd, src/ui/fonts.jai:33], [@yasinkaraaslan/6502-jai, examples/01_loading_a_binary/main.jai:46], [@kevinw/jaitro, src/main.jai:369]
-load_font :: (path: string, basename: string, pixel_height: int, pixel_scale := 1.0) -> font: *Dynamic_Font {
+load_font :: (path: string, basename: string, pixel_height: int) -> font: *Dynamic_Font {
     persistent := font_context();
 
     push_context, defer_pop persistent;
@@ -58,13 +55,12 @@ load_font :: (path: string, basename: string, pixel_height: int, pixel_scale := 
 
     result := Basic.New(Dynamic_Font);
 
-    if !initialize_dynamic_font(result, loaded.*, scaled_font_height(pixel_height, pixel_scale)) {
+    if !initialize_dynamic_font(result, loaded.*, Basic.max(pixel_height, 1)) {
         Basic.free(result.name);
         Basic.free(result);
         return null;
     }
 
-    result.pixel_scale = pixel_scale;
     Basic.array_add(*dynamic_fonts, Dynamic_Storage.{ result, loaded, Basic.copy_string(filename) });
 
     return result;
@@ -72,11 +68,11 @@ load_font :: (path: string, basename: string, pixel_height: int, pixel_scale := 
 
 // Loads a font from the bytes of a font file at a size. Returns null if they aren't a usable font.
 // Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 5:13:50], [@jblow-stream-2023-07-06-blowing-off-steam-by-working-stupid-yejcsohslr0, 0:25:04], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 0:26:45]
-get_font_at_size :: (memory: [] u8, pixel_height: int, pixel_scale := 1.0) -> *Dynamic_Font {
-    device_height := scaled_font_height(pixel_height, pixel_scale);
+get_font_at_size :: (memory: [] u8, pixel_height: int) -> *Dynamic_Font {
+    device_height := Basic.max(pixel_height, 1);
 
     for entry: dynamic_fonts {
-        if entry.loaded.data.data == memory.data && entry.loaded.data.count == memory.count && entry.font.character_height == device_height && scales_match(entry.font.pixel_scale, pixel_scale) return entry.font;
+        if entry.loaded.data.data == memory.data && entry.loaded.data.count == memory.count && entry.font.character_height == device_height return entry.font;
     }
 
     persistent := font_context();
@@ -94,13 +90,12 @@ get_font_at_size :: (memory: [] u8, pixel_height: int, pixel_scale := 1.0) -> *D
 
     result := Basic.New(Dynamic_Font);
 
-    if !initialize_dynamic_font(result, loaded.*, scaled_font_height(pixel_height, pixel_scale)) {
+    if !initialize_dynamic_font(result, loaded.*, Basic.max(pixel_height, 1)) {
         Basic.free(result.name);
         Basic.free(result);
         return null;
     }
 
-    result.pixel_scale = pixel_scale;
     Basic.array_add(*dynamic_fonts, Dynamic_Storage.{ result, loaded, "" });
 
     return result;
@@ -133,7 +128,7 @@ set_unknown_character :: (using font: *Dynamic_Font, utf32: u32) -> bool {
 // The distance from the top of a line to its baseline, in pixels.
 // Sources: [@jblow-stream-2021-08-02-harvey-dent-can-we-trust-him, 0:02:50], [@tracemyers/vai, src/editor_view.jai:635]
 get_baseline_height :: (font: *Dynamic_Font) -> s64 {
-    return cast(s64) (cast(float) font.typical_ascender / font.pixel_scale + 0.5);
+    return font.typical_ascender;
 }
 
 // How far the pen moves after `glyph`, in pixels.
@@ -171,7 +166,7 @@ get_character_width_in_pixels :: (using font: *Dynamic_Font, utf8: *u8, effect_f
     glyph := font_glyph(font, code, effect_flags);
     if !glyph return 0;
 
-    return cast(u32) (cast(float) glyph.advance / font.pixel_scale + 0.5);
+    return cast(u32) glyph.advance;
 }
 
 // Lays `text` out and returns its width in pixels. `draw_prepared_text` then draws it.
@@ -188,7 +183,7 @@ get_character_width_in_pixels :: (using font: *Dynamic_Font, utf8: *u8, effect_f
 // Sources: [@jblow-stream-2022-07-07-bananas-resurrections, 0:50:44], [@jblow-stream-2022-01-12-dangerous-nights-crew, 2:59:16], [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him-ikfxywdl5og, 1:09:07]
 prepare_text :: (font: *Dynamic_Font, text: string, effect_flags: Font_Effects = 0) -> (width: s64) {
     convert_to_temporary_glyphs(font, text, effect_flags);
-    return cast(s64) (cast(float) font.temporary_glyphs_width_in_pixels / font.pixel_scale + 0.5);
+    return font.temporary_glyphs_width_in_pixels;
 }
 
 // Replaces the font's prepared run with the glyphs of `s`.
@@ -392,7 +387,7 @@ font_glyph :: (font: *Dynamic_Font, utf32: u32, effects: Font_Effects) -> *Glyph
         return glyph;
     }
 
-    page := atlas_create_page(font_page_width, font_page_height);
+    page := atlas_create_page(FONT_PAGE_WIDTH, FONT_PAGE_HEIGHT);
     glyph, error, native_error := atlas_rasterize(page, font.private1, index, utf32);
 
     if error != .NONE || native_error != 0 {

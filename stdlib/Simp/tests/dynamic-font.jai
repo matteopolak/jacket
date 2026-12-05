@@ -13,7 +13,7 @@ main :: () {
 
     assert(ok);
     defer free(bytes);
-    S.init_fonts(128, 128);
+    S.init_fonts();
     font := S.get_font_at_size(.{ bytes.count, bytes.data }, 24);
 
     assert(font != null && font.private1 != null);

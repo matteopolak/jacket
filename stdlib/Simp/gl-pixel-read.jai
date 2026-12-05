@@ -2,27 +2,23 @@
 //
 // - source: the render target to read.
 // - dest_format: the format of the pixels you get back.
-// - width: size of the result in pixels; `source` is scaled to fit. -1 keeps the size of `source`.
-// - height: size of the result in pixels. -1 keeps the size of `source`.
-// - srgb: treats the result as sRGB-encoded.
-// - flip: reverses the order of the rows, so the top row comes first.
 //
 // ```jai,no_run,skip_on(wasm)
 // target := texture_create_render_target(256, 256, .RGBA8);
-// reader := pixel_read_begin(*target, .RGBA8, flip = true);
+// reader := pixel_read_begin(*target, .RGBA8);
 // while !pixel_read_is_done(reader) {}
 // bitmap := pixel_read_end(reader);
 // ```
 // Sources: [@thegag96/raspberry-jai, src/main.jai:99], [@baileysostek/jaispritesheet, JaiSpritesheet/module.jai:90], [@dgrisham/jai-simp, examples/example.jai:87]
-pixel_read_begin :: (source: *Texture, dest_format: Texture_Format, width: s32 = -1, height: s32 = -1, srgb := false, flip := false) -> *Pending_Readback {
+pixel_read_begin :: (source: *Texture, dest_format: Texture_Format) -> *Pending_Readback {
     immediate_flush();
     require_gl_texture_context();
     assert(source != null && source.gl_handle != 0 && source.width > 0 && source.height > 0);
-    if width == -1 width = source.width;
-    if height == -1 height = source.height;
+    width := source.width;
+    height := source.height;
 
     assert(width > 0 && height > 0);
-    description, known := describe_gl_format(dest_format, srgb);
+    description, known := describe_gl_format(dest_format, false);
 
     assert(known && !description.compressed && get_image_bytes_per_texel(dest_format) > 0);
     previous := save_pixel_pack_state();
@@ -30,15 +26,10 @@ pixel_read_begin :: (source: *Texture, dest_format: Texture_Format, width: s32 =
     defer restore_pixel_pack_state(previous);
     reader := Basic.New(Pending_Readback);
     reader.dest_format = dest_format;
-    reader.dest_srgb = srgb;
     reader.dest_width = width;
     reader.dest_height = height;
-    reader.flip = flip;
     reader.dest_size = cast(int) width * height * get_image_bytes_per_texel(dest_format);
-    flags: Texture_Flags;
-    if srgb flags |= .sRGB;
-
-    reader.intermediate_texture = texture_create_render_target(width, height, dest_format, flags);
+    reader.intermediate_texture = texture_create_render_target(width, height, dest_format);
 
     if reader.intermediate_texture.gl_handle == 0 {
         Basic.free(reader);
@@ -53,8 +44,7 @@ pixel_read_begin :: (source: *Texture, dest_format: Texture_Format, width: s32 =
     GL.gl.glBindFramebuffer(GL.GL_DRAW_FRAMEBUFFER, reader.dest_fbo_handle);
     attach_texture_framebuffer(GL.GL_DRAW_FRAMEBUFFER, *reader.intermediate_texture);
     assert(GL.gl.glCheckFramebufferStatus(GL.GL_DRAW_FRAMEBUFFER) == GL.GL_FRAMEBUFFER_COMPLETE);
-    if srgb GL.gl.glEnable(GL.GL_FRAMEBUFFER_SRGB);
-    else GL.gl.glDisable(GL.GL_FRAMEBUFFER_SRGB);
+    GL.gl.glDisable(GL.GL_FRAMEBUFFER_SRGB);
 
     filter := GL.GL_LINEAR;
     if description.integer filter = GL.GL_NEAREST;
@@ -142,12 +132,9 @@ pixel_read_end :: (reader: *Pending_Readback, bitmap: *Bitmap) {
 
     assert(source != null, "native pixel buffer mapping failed");
     bitmap_alloc(bitmap, reader.dest_width, reader.dest_height, reader.dest_format);
-    if reader.dest_srgb bitmap.flags |= .IS_SRGB;
 
     for row: 0..reader.dest_height - 1 {
-        native_row := row;
-        if reader.flip native_row = reader.dest_height - 1 - row;
-        memcpy(bitmap.data.data + row * bitmap.stride, source + native_row * bitmap.stride, bitmap.stride);
+        memcpy(bitmap.data.data + row * bitmap.stride, source + row * bitmap.stride, bitmap.stride);
     }
 
     unmapped := GL.gl.glUnmapBuffer(GL.GL_PIXEL_PACK_BUFFER);

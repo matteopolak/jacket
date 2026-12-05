@@ -170,9 +170,8 @@ Dynamic_Font :: struct {
     name: string;
     // The FreeType face, shared by every size of the same file.
     private1: FT_Face;
-    // Height in device pixels, and device pixels per drawing unit.
+    // Height in pixels.
     character_height: int;
-    pixel_scale: float = 1;
 
     default_line_spacing: s64;
     typical_ascender: s64;

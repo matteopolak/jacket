@@ -22,12 +22,12 @@ main :: () {
         GL.gl.glClearDepth(0.25);
         GL.gl.glClearStencil(73);
         S.clear_render_target(0, 0, 0, 0);
-        reader := S.pixel_read_begin(*texture, format, 3, 2, false, true);
+        reader := S.pixel_read_begin(*texture, format);
         bitmap := S.pixel_read_end(reader);
 
-        assert(bitmap.width == 3 && bitmap.height == 2 && bitmap.format == format);
+        assert(bitmap.width == 7 && bitmap.height == 5 && bitmap.format == format);
 
-        for pixel: 0..5 {
+        for pixel: 0..34 {
             if format == .D16 {
                 value := (cast(*u16) bitmap.data.data)[pixel];
                 assert(value >= 16383 && value <= 16385);

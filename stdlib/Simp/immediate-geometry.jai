@@ -1,6 +1,7 @@
 // Adds a triangle to the batch, with a colour and texture coordinate for each corner.
 // Sources: [@jdiaz97/bombjai, src/gfx/camera3d.jai:206], [@thepauljones/number-bowl, main.jai:103], [@dgrisham/jai-simp, examples/render_to_texture.jai:156]
-immediate_triangle :: (p0: Vector3, p1: Vector3, p2: Vector3, c1: Vector4, c2: Vector4, c3: Vector4, uv0 := Vector2.{}, uv1 := Vector2.{}, uv2 := Vector2.{}, normal := Vector3.{ z = 1 }) {
+immediate_triangle :: (p0: Vector3, p1: Vector3, p2: Vector3, c1: Vector4, c2: Vector4, c3: Vector4, uv0 := Vector2.{}, uv1 := Vector2.{}, uv2 := Vector2.{}) {
+    normal := Vector3.{ z = 1 };
     immediate_vertex(p0, c1, uv0, normal);
     immediate_vertex(p1, c2, uv1, normal);
     immediate_vertex(p2, c3, uv2, normal);
@@ -35,11 +36,11 @@ immediate_quad :: (p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, c0: Vecto
     immediate_triangle(a, c, d, c0, c2, c3, uv0, uv2, uv3);
 }
 
-// Adds a quad in 3D from four corners in order, in one colour, with a normal for lighting.
+// Adds a quad in 3D from four corners in order, in one colour. The texture coordinates cover the whole texture.
 // Sources: [@jblow-stream-2021-07-28-harvey-dent-can-we-trust-him, 4:51:24], [@jblow-stream-2019-01-29-programming-slideshow-software-from-scratch, 2:14:05], [@jblow-2018-01-16-game-engine-programming-room-highlighting, 0:40:34]
-immediate_quad :: (p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, color: Vector4, uv0 := Vector2.{ 0, 0 }, uv1 := Vector2.{ 1, 0 }, uv2 := Vector2.{ 1, 1 }, uv3 := Vector2.{ 0, 1 }, normal := Vector3.{ z = 1 }) {
-    immediate_triangle(p0, p1, p2, color, color, color, uv0, uv1, uv2, normal);
-    immediate_triangle(p0, p2, p3, color, color, color, uv0, uv2, uv3, normal);
+immediate_quad :: (p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, color: Vector4) {
+    immediate_triangle(p0, p1, p2, color, color, color, .{ 0, 0 }, .{ 1, 0 }, .{ 1, 1 });
+    immediate_triangle(p0, p2, p3, color, color, color, .{ 0, 0 }, .{ 1, 1 }, .{ 0, 1 });
 }
 
 // Adds a quad in 3D with a second set of texture coordinates, a normal and a tangent, for lit and normal-mapped surfaces.

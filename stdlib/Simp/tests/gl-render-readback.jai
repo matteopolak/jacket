@@ -14,10 +14,26 @@
 
 SIZE :: 32;
 
+// OpenGL stores the bottom row first; this puts the top row first.
+flip_rows :: (bitmap: *Bitmap) {
+    for top: 0..bitmap.height / 2 - 1 {
+        if bitmap.height < 2 break;
+
+        bottom := bitmap.height - 1 - top;
+
+        for column: 0..bitmap.stride - 1 {
+            a := *bitmap.data[top * bitmap.stride + column];
+            b := *bitmap.data[bottom * bitmap.stride + column];
+
+            a.*, b.* = b.*, a.*;
+        }
+    }
+}
+
 // Reads the target back as RGBA8, top row first, once the pending geometry is drawn.
 read_target :: (target: *Texture) -> Bitmap {
     immediate_flush();
-    reader := pixel_read_begin(target, .RGBA8, -1, -1, false, true);
+    reader := pixel_read_begin(target, .RGBA8);
 
     assert(reader != null, "pixel_read_begin failed");
 
@@ -26,7 +42,11 @@ read_target :: (target: *Texture) -> Bitmap {
         sleep_milliseconds(1);
     }
 
-    return pixel_read_end(reader);
+    bitmap := pixel_read_end(reader);
+
+    flip_rows(*bitmap);
+
+    return bitmap;
 }
 
 pixel :: (bitmap: *Bitmap, x: int, y: int) -> [4] u8 {
