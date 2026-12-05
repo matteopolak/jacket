@@ -6,7 +6,6 @@ many_duplicates_are_found_copied_set_and_removed :: () {
     table: H.Table(s64, s64, collision_hash);
     table.allocator = .{ tracked, *probe };
     expect_equal(H.table_find_multiple(*table, 42).count, 0);
-    expect_equal(H.table_remove_multiple(*table, 42), 0);
 
     for i: 0..127 {
         H.table_add(*table, 42, i);
@@ -36,7 +35,8 @@ many_duplicates_are_found_copied_set_and_removed :: () {
     H.table_ensure_space(*table, 2048);
     expect_equal(H.table_find_multiple(*table, 42).count, 128);
     expect_equal(copies[0], -777);
-    expect_equal(H.table_remove_multiple(*table, 42), 128);
+    for 0..127 H.table_remove(*table, 42);
+
     expect(!H.table_contains(*table, 42) && H.table_find_multiple(*table, 42).count == 0);
 
     for i: 0..127 {
@@ -62,7 +62,7 @@ collisions_are_counted_when_removed_slots_are_not_refilled :: () {
     no_refill: Counted.Table(s64, s64, collision_hash, REFILL_REMOVED = false);
     for i: 0..19 Counted.table_add(*no_refill, i, i);
 
-    expect_equal(Counted.table_remove_multiple(*no_refill, 0), 1);
+    Counted.table_remove(*no_refill, 0);
     slots := no_refill.slots_filled;
 
     Counted.table_add(*no_refill, 100, 100);

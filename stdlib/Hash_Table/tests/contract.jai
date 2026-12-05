@@ -162,7 +162,7 @@ exercise :: ($T: Type) {
     expect(!found);
     missing_removed := H.table_remove(*table, 4);
 
-    expect(!missing_removed && H.table_remove_multiple(*table, 4) == 0);
+    expect(!missing_removed);
     expect(H.table_find_multiple(*table, 4).count == 0);
     first := H.table_add(*table, 4, 11);
     second := H.table_add(*table, 4, 22);
@@ -186,7 +186,9 @@ exercise :: ($T: Type) {
 
     expect(removed && old == 90 && table.count == 2);
     expect(H.table_contains(*table, 4));
-    expect(H.table_remove_multiple(*table, 4) == 2 && table.count == 0);
+    H.table_remove(*table, 4);
+    H.table_remove(*table, 4);
+    expect(table.count == 0);
     expect(!H.table_contains(*table, 4));
     slot, added := H.find_or_add(*table, 5);
 

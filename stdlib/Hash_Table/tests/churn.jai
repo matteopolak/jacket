@@ -43,7 +43,8 @@ find_multiple_sees_duplicates_among_removed_entries :: () {
 
     H.table_remove(*dupes, 3);
     expect_equal(H.table_find_multiple(*dupes, 3).count, 4);
-    expect_equal(H.table_remove_multiple(*dupes, 3), 4);
+    for 0..3 H.table_remove(*dupes, 3);
+
     expect_equal(H.table_find_multiple(*dupes, 3).count, 0);
     expect_equal(H.table_find_multiple(*dupes, 7).count, 5);
     expect_equal(H.table_find_multiple(*dupes, 99).count, 0);

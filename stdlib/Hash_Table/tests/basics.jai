@@ -22,7 +22,6 @@ a_table_with_every_key_colliding_stays_correct :: () {
 
     expect_equal(table.count, 100);
     H.table_add(*table, 90, 999);
-    expect_equal(H.table_remove_multiple(*table, 90), 2);
     H.table_reset_keeping_memory(*table);
     expect(table.count == 0 && table.allocated >= 100);
 } @test

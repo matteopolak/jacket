@@ -354,7 +354,7 @@ table_find_multiple :: (table: *Table, key: table.Key_Type) -> [] table.Value_Ty
 
 // Removes one entry with this key; returns whether there was one and its value.
 //
-// With duplicate keys it removes the first match only; see `table_remove_multiple`. The slot keeps a marker
+// With duplicate keys it removes the first match only. The slot keeps a marker
 // until it is reused or the table is rebuilt, so removing does not shrink the table or move other entries.
 //
 // ```jai
@@ -379,31 +379,6 @@ table_remove :: (table: *Table, key: table.Key_Type) -> (success: bool, value: t
     table.count -= 1;
 
     return true, value;
-} @RemovesElement(1)
-
-// Removes every entry with this key and returns how many there were.
-//
-// ```jai
-// table: Table(int, int);
-// table_add(*table, 1, 10);
-// table_add(*table, 1, 11);
-// table_add(*table, 2, 20);
-// assert(table_remove_multiple(*table, 1) == 2 && table.count == 1);
-// deinit(*table);
-// ```
-table_remove_multiple :: (table: *Table, key: table.Key_Type) -> (num_removed: s64) {
-    count: s64;
-
-    while true {
-        entry := find_entry(table, key);
-        if !entry break;
-
-        entry.hash = REMOVED_HASH;
-        table.count -= 1;
-        count += 1;
-    }
-
-    return count;
 } @RemovesElement(1)
 
 // Finds the value for `key`, adding a zero-initialized one if there is none. Returns a pointer to it and whether it was just added.
