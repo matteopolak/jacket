@@ -556,7 +556,10 @@ check_ipv6_loopback :: () {
 
     defer close_and_reset(*listener);
 
-    if bind(listener, "::1", 0, AF_INET6) != 0 {
+    loopback: [16] u8;
+    loopback[15] = 1;
+
+    if bind(listener, loopback, 0) != 0 {
         print("socket-loopback: ::1 is not available here (error %), skipping the IPv6 checks\n", get_last_socket_error());
         return;
     }
@@ -574,9 +577,7 @@ check_ipv6_loopback :: () {
     client := socket(AF_INET6, .SOCK_STREAM, .TCP);
 
     defer close_and_reset(*client);
-    // Bind the client to ::1 with the [16] u8 overload so its address is known.
-    loopback: [16] u8;
-    loopback[15] = 1;
+    // Bind the client to ::1 so its address is known.
     assert(bind(client, loopback, 0) == 0, "bind [16] u8: error %", get_last_socket_error());
     target := listening;
 
@@ -600,11 +601,6 @@ check_bad_arguments :: () {
     else invalid :: EINVAL;
 
     assert(bind(s, "not an address", 0) == -1, "an unparseable address");
-    assert(get_last_socket_error() == invalid, "its error is invalid argument");
-    #if OS == .WINDOWS WSASetLastError(0);
-    else set_errno(0);
-
-    assert(bind(s, "127.0.0.1", 0, 77) == -1, "an unknown family");
     assert(get_last_socket_error() == invalid, "its error is invalid argument");
     #if OS == .WINDOWS WSASetLastError(0);
     else set_errno(0);

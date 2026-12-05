@@ -215,7 +215,10 @@ accept :: (s: Socket) -> Socket, sockaddr_in {
 // if listener != INVALID_SOCKET {
 //     defer close_and_reset(*listener);
 //
-//     if bind(listener, "::1", 0, AF_INET6) == 0 {
+//     loopback: [16] u8;
+//     loopback[15] = 1;
+//
+//     if bind(listener, loopback, 0) == 0 {
 //         assert(listen(listener, 4) == 0);
 //
 //         local: sockaddr_in6;
@@ -244,11 +247,10 @@ accept_v6 :: (s: Socket) -> Socket, sockaddr_in6 {
 
 // Binds `s` to a numeric address written as text and a port, and returns 0 on success.
 //
-// `family` is `AF_INET` (the default) or `AF_INET6` and must match the socket. `address` is parsed as numbers only, such
-// as `127.0.0.1` or `::1`; a host name is never resolved. `port` is in host order, and 0 lets the OS pick a free port
-// that `getsockname` then reports. An address that does not parse, one of the other family, and a `family` that is
-// neither all return -1 without touching the socket, and `get_last_socket_error()` then says invalid argument (`EINVAL`,
-// `WSAEINVAL`). A failure of the bind itself returns the native error value, and `get_last_socket_error()` says why
+// `address` is an IPv4 address parsed as numbers only, such as `127.0.0.1`; a host name is never resolved. For an IPv6
+// socket use the overload that takes the 16 bytes. `port` is in host order, and 0 lets the OS pick a free port
+// that `getsockname` then reports. An address that does not parse as IPv4 returns -1 without touching the socket, and
+// `get_last_socket_error()` then says invalid argument (`EINVAL`, `WSAEINVAL`). A failure of the bind itself returns the native error value, and `get_last_socket_error()` says why
 // (`EADDRINUSE` for a taken port).
 //
 // ```jai,skip_on(wasm)
@@ -262,24 +264,15 @@ accept_v6 :: (s: Socket) -> Socket, sockaddr_in6 {
 // assert(bind(s, "::1", 0) == -1);
 // ```
 // Sources: [@dinkelspiel/prairie, prairie.jai:80], [@rytc/enet-jai, enet.jai:1286]
-bind :: (s: Socket, address: string, port: u16, family: type_of(sockaddr_in.sin_family) = AF_INET) -> s32 {
+bind :: (s: Socket, address: string, port: u16) -> s32 {
     cname := to_c_string(address);
 
     defer free(cname);
 
-    if family == AF_INET {
-        addr: sockaddr_in;
-        if inet_pton(AF_INET, cname, *addr.sin_addr) != 1 return refuse_address();
-        return bind(s, read_ipv4(*addr.sin_addr), port);
-    }
+    addr: sockaddr_in;
+    if inet_pton(AF_INET, cname, *addr.sin_addr) != 1 return refuse_address();
 
-    if family == AF_INET6 {
-        bytes: [16] u8;
-        if inet_pton(AF_INET6, cname, bytes.data) != 1 return refuse_address();
-        return bind(s, bytes, port);
-    }
-
-    return refuse_address();
+    return bind(s, read_ipv4(*addr.sin_addr), port);
 }
 
 // Binds `s` to an IPv4 address and a port, and returns 0 on success or the native error value.
