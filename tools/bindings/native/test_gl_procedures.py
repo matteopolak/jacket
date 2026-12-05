@@ -6,6 +6,10 @@ GL_H = """#ifndef GL_VERSION_1_2
 #define GL_VERSION_1_2 1
 GLAPI void APIENTRY glDrawRangeElements (GLenum mode);
 #endif /* GL_VERSION_1_2 */
+#ifndef GL_VERSION_1_3
+#define GL_VERSION_1_3 1
+GLAPI void GLAPIENTRY glClientActiveTexture( GLenum texture );
+#endif /* GL_VERSION_1_3 */
 """
 
 GLEXT_H = """#ifndef GL_KHR_debug
@@ -35,10 +39,12 @@ void glXSwapIntervalEXT (int interval);
 """
 
 RAW = """GL_VERSION_1_2 :: 1;
+GL_VERSION_1_3 :: 1;
 GL_KHR_debug :: 1;
 GL_TRUE :: 1;
 PFNGLDRAWRANGEELEMENTSPROC :: #type (mode: GLenum) #c_call;
 glClear :: (mask: GLbitfield) -> void #c_call #foreign gl_lib;
+glClientActiveTexture :: (texture: GLenum) -> void #c_call #foreign gl_lib;
 glDrawRangeElements :: (mode: GLenum) -> void #c_call #foreign gl_lib;
 glPushDebugGroup :: (source: GLenum) -> void #c_call #foreign gl_lib;
 glOtherNV :: (x: GLenum) -> void #c_call #foreign gl_lib;"""
@@ -64,6 +70,12 @@ class Declarations(unittest.TestCase):
     def test_a_procedure_with_a_type_is_loaded_and_one_without_is_linked(self):
         self.assertIn('glDrawRangeElements: (mode: GLenum) -> void #c_call;', self.core)
         self.assertIn('glClear :: (mask: GLbitfield) -> void #c_call #foreign gl_lib;', self.core)
+
+    def test_a_procedure_of_a_header_section_is_loaded_even_when_the_header_gives_it_no_type(self):
+        # Windows' opengl32 exports only OpenGL 1.1; libglvnd's gl.h still declares the 1.2 and 1.3
+        # compatibility procedures as plain prototypes.
+        self.assertIn('glClientActiveTexture: (texture: GLenum) -> void #c_call;', self.core)
+        self.assertNotIn('glClientActiveTexture :: ', self.text)
 
     def test_default_struct_leaves_out_other_extensions(self):
         self.assertIn('glPushDebugGroup', self.core)
