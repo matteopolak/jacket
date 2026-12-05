@@ -58,8 +58,8 @@ Flat_Pool :: struct {
     // assert(get(*pool, 16) != null);
     // ```
     // Sources: [@awayofmusic/awayofmusic, thegame_shared_library.jai:4430], [@franciscozacarias/jai_lexer, module.jai:154], [@lmariscal/jai_ply, ply.jai:450]
-    init :: (using pool: *Flat_Pool, reserve := DEFAULT_VIRTUAL_MEMORY_RESERVE) {
-        assert(memory_base == null, "flat pool must be finalized before initialization");
+    init :: (pool: *Flat_Pool, reserve := DEFAULT_VIRTUAL_MEMORY_RESERVE) {
+        assert(pool.memory_base == null, "flat pool must be finalized before initialization");
         assert(reserve > 0, "flat-pool reservation must be positive");
         page := Virtual_Memory.page_size();
 
@@ -73,10 +73,10 @@ Flat_Pool :: struct {
 
         base := cast(*u8) memory;
 
-        memory_base = base;
-        current_point = base;
-        first_uncommitted_page = base;
-        address_limit = base + extent;
+        pool.memory_base = base;
+        pool.current_point = base;
+        pool.first_uncommitted_page = base;
+        pool.address_limit = base + extent;
     }
 
     // Returns `nbytes` bytes from the pool, aligned to its alignment. The memory is not cleared. Running out of the reserved
@@ -90,23 +90,23 @@ Flat_Pool :: struct {
     // assert(a.* == 3);
     // ```
     // Sources: [@davidcolson/ui, ui.jai:532], [@stuart-mouse/lead-sheets, module.jai:83], [@ivo-balbaert/the_way_to_jai, examples/34/34.6_flat_pool.jai:12]
-    get :: (using pool: *Flat_Pool, nbytes: s64) -> *void {
-        assert(nbytes >= 0 && alignment > 0 && (alignment & (alignment - 1)) == 0, "invalid flat-pool request/alignment");
-        if !memory_base init(pool);
+    get :: (pool: *Flat_Pool, nbytes: s64) -> *void {
+        assert(nbytes >= 0 && pool.alignment > 0 && (pool.alignment & (pool.alignment - 1)) == 0, "invalid flat-pool request/alignment");
+        if !pool.memory_base init(pool);
 
-        assert(memory_base != null && current_point >= memory_base && current_point <= address_limit, "uninitialized or invalid flat pool");
-        cursor := cast(u64) current_point;
-        mask := cast(u64) alignment - 1;
+        assert(pool.memory_base != null && pool.current_point >= pool.memory_base && pool.current_point <= pool.address_limit, "uninitialized or invalid flat pool");
+        cursor := cast(u64) pool.current_point;
+        mask := cast(u64) pool.alignment - 1;
 
         assert(cursor <= 0xffffffffffffffff - mask, "flat-pool alignment overflow");
         aligned := (cursor + mask) & ~mask;
-        limit := cast(u64) address_limit;
+        limit := cast(u64) pool.address_limit;
 
         assert(aligned <= limit && cast(u64) nbytes <= limit - aligned, "flat-pool reservation exhausted");
         end := aligned + cast(u64) nbytes;
-        committed := cast(u64) first_uncommitted_page;
+        committed := cast(u64) pool.first_uncommitted_page;
 
-        assert(committed >= cast(u64) memory_base && committed <= limit, "invalid flat-pool committed extent");
+        assert(committed >= cast(u64) pool.memory_base && committed <= limit, "invalid flat-pool committed extent");
 
         if end > committed {
             page := Virtual_Memory.page_size();
@@ -118,15 +118,15 @@ Flat_Pool :: struct {
             commit_end := ((end + page_size - 1) / page_size) * page_size;
 
             assert(commit_end <= limit, "flat-pool reservation must end on a page boundary");
-            if !Virtual_Memory.commit(first_uncommitted_page, commit_end - committed) return null;
+            if !Virtual_Memory.commit(pool.first_uncommitted_page, commit_end - committed) return null;
 
-            if first_uncommitted_page > memory_base Debug_Context.allocator_released(Allocator.{ flat_pool_allocator_proc, pool }, memory_base);
+            if pool.first_uncommitted_page > pool.memory_base Debug_Context.allocator_released(Allocator.{ flat_pool_allocator_proc, pool }, pool.memory_base);
 
-            first_uncommitted_page = cast(*u8) commit_end;
-            Debug_Context.allocator_acquired(Allocator.{ flat_pool_allocator_proc, pool }, memory_base, first_uncommitted_page - memory_base);
+            pool.first_uncommitted_page = cast(*u8) commit_end;
+            Debug_Context.allocator_acquired(Allocator.{ flat_pool_allocator_proc, pool }, pool.memory_base, pool.first_uncommitted_page - pool.memory_base);
         }
 
-        current_point = cast(*u8) end;
+        pool.current_point = cast(*u8) end;
 
         return cast(*void) aligned;
     } @BorrowsElement(0,unknown,0)
@@ -141,36 +141,36 @@ Flat_Pool :: struct {
     // assert(get(*pool, 32) == first);
     // ```
     // Sources: [@chimeces-2026-09-17-learning-from-jonathan-blows-flat-pool, 0:17:21], [@dinkelspiel/lavender, src/compositor/config.jai:244], [@segcore/jai-protobuf, examples/04-memory-allocation.jai:90]
-    reset :: (using pool: *Flat_Pool, overwrite_memory := false) {
-        if !memory_base return;
+    reset :: (pool: *Flat_Pool, overwrite_memory := false) {
+        if !pool.memory_base return;
 
-        assert(current_point >= memory_base && current_point <= first_uncommitted_page, "invalid flat-pool allocated extent");
+        assert(pool.current_point >= pool.memory_base && pool.current_point <= pool.first_uncommitted_page, "invalid flat-pool allocated extent");
         Debug_Context.allocator_released_everything(Allocator.{ flat_pool_allocator_proc, pool });
-        if overwrite_memory || OVERWRITE_ALL_POOLS_ON_RESET memset(memory_base, 0xcc, current_point - memory_base);
+        if overwrite_memory || OVERWRITE_ALL_POOLS_ON_RESET memset(pool.memory_base, 0xcc, pool.current_point - pool.memory_base);
 
-        current_point = memory_base;
+        pool.current_point = pool.memory_base;
     } @ResetsElements
 
     // Gives the pool's whole address range back to the system.
     // Sources: [@davidcolson/photon, source/command_system.jai:274], [@davidcolson/ui, ui.jai:976], [@lmariscal/jai_ply, ply.jai:618]
-    fini :: (using pool: *Flat_Pool) {
-        if !memory_base return;
+    fini :: (pool: *Flat_Pool) {
+        if !pool.memory_base return;
 
-        assert(address_limit > memory_base, "invalid flat-pool reservation extent");
+        assert(pool.address_limit > pool.memory_base, "invalid flat-pool reservation extent");
         Debug_Context.allocator_released_everything(Allocator.{ flat_pool_allocator_proc, pool });
-        if first_uncommitted_page > memory_base Debug_Context.allocator_released(Allocator.{ flat_pool_allocator_proc, pool }, memory_base);
+        if pool.first_uncommitted_page > pool.memory_base Debug_Context.allocator_released(Allocator.{ flat_pool_allocator_proc, pool }, pool.memory_base);
 
-        released := Virtual_Memory.release(memory_base, cast(u64) (address_limit - memory_base));
+        released := Virtual_Memory.release(pool.memory_base, cast(u64) (pool.address_limit - pool.memory_base));
         if !released {
             context.logger("flat-pool reservation release failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
             assert(false, "flat-pool reservation release failed");
             return;
         }
 
-        current_point = null;
-        memory_base = null;
-        first_uncommitted_page = null;
-        address_limit = null;
+        pool.current_point = null;
+        pool.memory_base = null;
+        pool.first_uncommitted_page = null;
+        pool.address_limit = null;
     }
 
     // The `Allocator_Proc` for a flat pool: use it as `Allocator.{ flat_pool_allocator_proc, *pool }`. Allocate and resize take
