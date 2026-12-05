@@ -34,7 +34,7 @@ their path, so the import says the code is jaic-only:
 | `#import "Extensions/Tlsf";` | A constant-time two-level segregated fit allocator over memory you provide ([docs](../../docs/extensions/tlsf.md)) |
 | `#import "Extensions/Frame_Arena";` | Fixed-capacity per-frame arenas, including a double-frame pair ([docs](../../docs/extensions/frame-arena.md)) |
 | `#import "Extensions/Stack_Allocator";` | A last-in, first-out allocator with `mark` and `rewind` ([docs](../../docs/extensions/stack-allocator.md)) |
-| `#import "Extensions/Simple_Package";` | `free_package`, which releases a `Simple_Package` `Load_Package` after `init_from_file` or `load_table_of_contents_only` ([docs](../../docs/extensions/simple-package.md)) |
+| `#import "Extensions/Simple_Package";` | `free_package`, which releases a `Simple_Package` `Load_Package` after `init_from_file` ([docs](../../docs/extensions/simple-package.md)) |
 | `#import "Extensions/Hash_Map";` | An opt-in hash map that stores each key once and probes sixteen slots per step (`Map.insert`, `find`, `get`, `entry`, `delete`) |
 | `#import "Extensions/Jai_Format";` | The Jai source formatter behind `jaifmt` (text in, text out) |
 | `#import "Extensions/Web";` | Compile-time HTML components, reusable page buffers, concurrent static-site writing and internal-link checks |

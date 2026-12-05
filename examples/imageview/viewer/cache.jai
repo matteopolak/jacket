@@ -95,7 +95,6 @@ load_thumbnails :: (cache: *Cache, first: s64, count: s64) {
     start(*group);
     for *jobs add_work(*group, it);
 
-    wait_for_all(*group);
     shutdown(*group);
 
     for *jobs {

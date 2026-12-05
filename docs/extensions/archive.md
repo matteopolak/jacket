@@ -17,19 +17,6 @@ assert(entry_error.kind == .NONE);
 defer free_archive(*entry);
 ```
 
-## Compared with Zip_File_Directory
-
-The standard library's `Zip_File_Directory` lists the central directory of a classic ZIP file and nothing else. Archive covers the same ground and more.
-
-| Feature | Zip_File_Directory | Extensions/Archive |
-| --- | --- | --- |
-| Formats | classic ZIP | ZIP, ZIP64, TAR and gzip TAR |
-| Input | a file path | a byte view or a seekable source |
-| Entry contents | not read | `read_entry` and `copy_entry` decode stored and DEFLATE entries and check the CRC |
-| Writing and extracting | no | `encode_archive`, `write_archive` and `extract` |
-| Hostile input | the directory is bounds-checked | the same, plus `Archive_Limits` on sizes and compression ratio |
-| Failure | `false` | an error with a kind and a message |
-
 ## Reading an archive
 
 `read_archive` takes a byte view or an `Archive_Source`, a read-at callback over a seekable source of known size. Short reads are supported.

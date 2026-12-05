@@ -54,7 +54,7 @@ A module that exists only on Windows, such as the Direct3D ones, gets one `decla
 
 `Gamepad`'s `evdev.jai` is generated from `libevdev.h` and `libevdev-uinput.h` of the `libevdev` pin (the release archive of libevdev 1.13.4), read against the same Linux headers. It imports `Linux` for `input_event` and `input_absinfo`. The enums keep their C names and the names without the `LIBEVDEV_` prefix.
 
-`dxc_compiler` is generated from `dxcapi.h` of the `dxc-sdk` pin, read as C++ for Windows against the MinGW-w64 headers. `generate.py` adds what the generator does not read: the `<interface>_UID` constant of each `CROSS_PLATFORM_UUIDOF` and the `CLSID_` constants, as `GUID` values. `Dxc_Shader_Compiler_Args` and `Shader_Type` are in `wrappers.jai`.
+`dxc_compiler` is generated from `dxcapi.h` of the `dxc-sdk` pin, read as C++ for Windows against the MinGW-w64 headers. `generate.py` adds what the generator does not read: the `<interface>_UID` constant of each `CROSS_PLATFORM_UUIDOF` and the `CLSID_` constants, as `GUID` values. `DXC_Compile`, `Dxc_Shader_Compiler_Args` and `Shader_Type` are in `wrappers.jai`.
 
 `Metal` is read as Objective-C (`objective_c`). Each class and protocol is a struct holding its methods, with a superclass or protocol first as `using #as`. An instance method takes the receiver as `self`; a class method is sent to the class named by its struct. Each method sends its selector through the runtime, which it registers on the call, and is named by its selector with `_` for each `:`, as in `newBufferWithLength_options`. `wrappers.jai` holds `init_metal` and the `MTL*Make` constructors; the Foundation types are in `Objective_C`.
 

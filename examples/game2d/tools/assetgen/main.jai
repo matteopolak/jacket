@@ -85,7 +85,7 @@ Pack_File :: struct {
     bytes: [] u8;
 }
 
-// A zip with deflated entries, as `Zip_File_Directory` reads it: no data descriptors, no zip64.
+// A zip with deflated entries, with no data descriptors and no zip64.
 write_zip :: (path: string, files: [] Pack_File) -> bool {
     out: String_Builder;
 

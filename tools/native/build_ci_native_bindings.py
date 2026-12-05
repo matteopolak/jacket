@@ -31,7 +31,7 @@ def selected_libraries():
         )
     selected = {name for name in INPUTS if not name.startswith("binding_rpmalloc_")}
     if platform.system() != "Darwin":
-        selected.difference_update({"fsevents_context_probe", "objc_runtime_probe"})
+        selected.difference_update({"fsevents_context_probe"})
     for name in names:
         selected.update([name, profiles[name]["callbacks"]])
     return sorted(selected), [profiles[name] for name in names], manifest["native_abi"]

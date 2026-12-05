@@ -1,5 +1,5 @@
 // game2d: a small arena shooter built on the standard library only (Simp, Window_Creation, Input,
-// Gamepad, Sound_Player, File_Watcher, Zip_File_Directory, lz4, xxHash, PCG, Bucket_Array, Pool),
+// Gamepad, Sound_Player, File_Watcher, Extensions/Archive, lz4, xxHash, PCG, Bucket_Array, Pool),
 // with the Http client for its online leaderboard.
 //
 //     jaic examples/game2d/game/main.jai -exe game2d
@@ -29,10 +29,9 @@
 #import "Simp";
 #import "Gamepad";
 #import "File_Watcher";
-#import "Zip_File_Directory";
+Zip :: #import "Extensions/Archive";
 #import "lz4";
 #import "xxHash";
-#import "Extensions/Deflate";
 #import "Extensions/Environment";
 Args :: #import "Extensions/Args";
 SP :: #import "Sound_Player";

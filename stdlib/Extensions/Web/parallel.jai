@@ -51,9 +51,10 @@ render_parallel :: (jobs: [] $T, render: (out: *Out, job: *T, data: *$D), data: 
     Threads.start(*group);
     for *jobs Threads.add_work(*group, it);
 
-    assert(Threads.wait_for_all(*group));
+    assert(Waiting.wait_until_idle(*group));
     assert(Threads.shutdown(*group));
 }
 
 #scope_module
 System :: #import "System";
+Waiting :: #import "internal/thread/group-wait";

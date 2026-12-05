@@ -53,7 +53,6 @@ format_batch :: (outcomes: [] Outcome, workers: int) {
 
     for *outcomes Thread.add_work(*group, it);
 
-    Thread.wait_for_all(*group);
     Thread.shutdown(*group);
 }
 
