@@ -2,15 +2,67 @@
 
 The `for` statement over ranges, arrays and custom iterators, and the `for_expansion` macros that define how a type is iterated.
 
-## Array iteration
+## Loop header
 
-Use `for item: collection` to iterate over a collection. [@jblow-2023-05-15-treemap-viewer-part-3, 1:32:29]
+The header of a `for` loop does not need parentheses around it. [@jblow-stream-2021-08-26-juicing-2, 3:39:12]
 
-A named iterator can also be written as `for foo: VALUES { ... }`. [@hn-2023-09-03-focus-simple-fast-text-editor-written-37369114]
+A header gives one or more binding names, a colon, and the value to iterate over. [@jblow-2023-05-15-treemap-viewer-part-3, 1:32:29]
 
-In `for val, i : my_list`, `val` is a copy of the array element, so update the array through `my_list[i]`. [@reddit-2024-06-24-how-square-every-item-array-1dna3bz]
+A `for` loop has no step clause, and it does not accept arbitrary loop clauses in the way C `for` loops do. [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 2:53:25] [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 2:40:43]
 
-Use `for *element : my_list` to get a pointer to each array element and update it by dereferencing the pointer. [@reddit-2024-06-24-how-square-every-item-array-1dna3bz]
+## Range iteration
+
+A numeric range written with `..` can serve as the iterated value. [@jblow-stream-2025-04-19-ball-passing, 0:17:21]
+
+```jai
+for i: 0..num_segments-1 {
+```
+
+The right-hand side of a numeric range is evaluated a single time, ahead of the first iteration. [@jblow-stream-2021-03-22-rescuing-sidney-coleman-from-purgatory-3, 4:35:01]
+
+A numeric range does not loop forever when an endpoint holds the highest or lowest value of the iterator type. [@jblow-stream-2021-03-22-rescuing-sidney-coleman-from-purgatory-3, 4:14:41]
+
+Range endpoints can be names, as in `ACHIEVEMENT_FIRST..ACHIEVEMENT_LAST`. [@jblow-stream-2025-10-30-late-night-small-amount-programming, 1:15:44]
+
+## Collection iteration
+
+A `for` loop written as `for item: collection` visits the elements of a collection in turn. [@jblow-2023-05-15-treemap-viewer-part-3, 1:32:29]
+
+The same form visits the elements of an array-like collection. [@jblow-stream-2026-06-25-delivering-value-people, 1:16:15]
+
+An `if` condition can follow the collection in the header. [@jblow-stream-2023-09-07-late-night-tired-sokoban-error-log, 1:15:19]
+
+```jai
+for name: current_set.level_names if name == level {
+```
+
+Iteration over arrays is handled by the language itself rather than by iterator procedures. [@jblow-2014-12-11-demo-iteration-arrays-uninitialized-values-enums, 0:44:38]
+
+## Bindings
+
+In `for child, child_index: root.children`, each child is bound to `child`, and its position to `child_index`. [@jblow-stream-2023-07-12-treemap-viewer-part-3, 0:25:20]
+
+A two-name header such as `for value, key: collection` binds a value and a key. [@jblow-stream-2025-10-30-late-night-small-amount-programming, 0:35:17]
+
+A loop over a hash table can bind only the value, leaving out the key. [@jblow-stream-2020-06-22-programming-compiler-stuff, 3:20:51]
+
+In the loop below, `val` is a copy of each element, and the array is changed by assigning to `my_list[i]`. [@reddit-2024-06-24-how-square-every-item-array-1dna3bz]
+
+```jai
+for val, i : my_list {
+    my_list[i] = val * val;
+}
+```
+
+In an unoptimized build, iterating by value copies each element out of the array. [@jblow-2014-12-11-q-iteration-arrays-uninitialized-values-enums, 0:04:50]
+
+The variable bound by a `for` loop cannot be changed inside the loop, because it is constant. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 3:18:35]
+
+## Pointer iteration
+
+A `*` placed before the binding name makes a loop over an array iterate by pointer. [@valigo-2025-11-10-opengl-bindings-from-scratch-jai, 3:24:38]
+
+The loop below squares each element through a pointer. [@reddit-2024-06-24-how-square-every-item-array-1dna3bz]
 
 ```jai
 for *element : my_list {
@@ -19,20 +71,70 @@ for *element : my_list {
 }
 ```
 
-## Custom iterators
+After an element is removed, a pointer taken during iteration may refer to the wrong element. [@jblow-2014-12-11-q-iteration-arrays-uninitialized-values-enums, 0:05:08]
 
-A `for` loop over a struct uses that struct’s custom iterator preamble, which supplies setup and validity-check code. [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 0:29:34] [@jblow-stream-2019-09-04-working-that-compiler-stuff-3, 0:25:28]
+## Scope
 
-The iterator determines the traversal order. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 2:37:19]
+The body of a `for` loop forms its own scope, with or without braces. [@jblow-stream-2019-09-04-compiler-cleanups-restructurings-d3gieebkau, 0:37:09]
 
-In nested loops, inner loop variables shadow same-named outer variables. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 1:54:40]
+A variable declared in an inner `for` loop shadows a same-named variable of an enclosing loop, as an ordinary declaration does. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 1:54:40]
 
-## For-expansion macros
+An iterator of an enclosing loop can be used inside a nested loop unless the nested loop shadows its name. [@jblow-2014-12-11-q-iteration-arrays-uninitialized-values-enums, 0:26:41]
 
-For-expansions let a type define iteration without conventional iterator code. [@reddit-2023-02-10-transcript-december-2022-qa-j7yc84z]
+## Iterator names
 
-A for-expansion macro receives the iterated type as its first parameter by value. [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:29:06]
+An iterator can supply the names that a `for` statement specifies, and declarations generated by the statement are remapped to those names. [@jblow-stream-2019-09-04-compiler-pro-gramming, 2:40:06] [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 3:09:10]
 
-The compiler can find for-expansion macros by pointer and automatically dereference the value when needed. [@valigo-2025-10-22-automatic-error-handling-crazy-jai, 0:29:12]
+Inside the body of a loop over `manager.by_type._Camera_Marker`, `it` refers to each marker in turn. [@jblow-stream-2024-09-30-overhead-mappy, 0:25:04]
 
-For-expansion macros can provide iteration over a hash table. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 1:24:40]
+```jai
+for manager.by_type._Camera_Marker (
+    if it.overhead_map_type == .FAST_TRAVEL {
+        return it;
+    }
+)
+```
+
+## Break and continue
+
+In an iterator body, `continue` and `break` can operate on enclosing scopes. [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:12:15]
+
+A `for` loop accepts `continue`, which skips ahead to the following iteration. [@jblow-2018-06-06-game-engine-programming-settable-starting-level, 0:18:11]
+
+## Modification during iteration
+
+Adding an entry to a hash table during iteration can reallocate the table, which alters the sequence in which entries are visited. [@jblow-2020-04-06-programming-discussion-speed-w-special-guest, 3:30:41]
+
+Removing an item from a hash table inside a loop over that table works in the simple case, whereas removal performed in a function called from the loop may fail. [@jblow-2020-04-06-programming-discussion-speed-w-special-guest, 3:30:19]
+
+The order in which a hash table is iterated is arbitrary. [@jblow-stream-2026-06-24-delivering-value-people, 0:16:34]
+
+## Custom iteration
+
+A loop over a non-primitive type runs the default iterator of that type unless a custom iterator replaces it. [@jblow-stream-2020-07-23-programming-ocean-antics, 0:15:35]
+
+A type can provide several iterators for `for` loops, and the user selects which one applies. [@jblow-stream-2020-07-23-programming-ocean-antics, 0:15:51]
+
+Iterating over a custom type goes through one macro, not through separate procedures that create the iterator, read its value and advance it. [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 1:03:53]
+
+Iterator bodies are expanded by a macro, since a plain function would require a closure capturing the body; the language currently lacks closures. [@jblow-stream-2019-10-01-compiler-demo-macros-iteration, 1:54:00]
+
+A `for` loop is a macro, and its body is inserted into the loop expansion. [@judah-2023-04-14-jai-w-judah-001-insert-run, 0:10:03]
+
+```jai
+insert body
+```
+
+A custom iterator decides the behaviour of loops that count downward. [@jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs, 2:37:19]
+
+The expansion for a bucket array does not currently support iterating in reverse, so reverse traversal is written manually. [@jblow-2023-05-13-treemap-viewer-part-1, 1:34:10]
+
+## Enum ranges
+
+A loop from the lowest enum value to the highest assumes every value between them is in use. [@jblow-stream-2021-07-29-harvey-dent-can-we-trust-him, 5:20:06]
+
+## Errors
+
+Assigning to an iterator whose value is large is reported as a compiler error. [@valigo-2025-02-28-bootstrapping-my-jai-opengl-loader, 1:42:51]
+
+An insert inside an iterator requires the programmer to state the behaviour of `break` and `continue`, and the compiler may report a compile-time error when this is omitted. [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 7:36:15] [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 7:36:01]

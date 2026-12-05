@@ -1,95 +1,97 @@
 # Procedures
 
-Procedure declarations, parameters, return values, calls and procedure notes.
+Procedure declarations, types, calls, inlining and notes.
 
-## Declarations and calls
+## Terminology
 
-A procedure definition uses the same declaration rule as a variable or constant, with `::` separating the name from its definition. [@valigo-2026-05-19-world-not-ready-jai, 0:03:55]
+The term procedure is used in Jai for what many other languages call a function. [@writing-my-first-2026-11-18-learning-jai-programming-episode-1, 1:26:22]
 
-A call uses the procedure name followed by parentheses, as in `my_func()`. [@reddit-2026-11-11-sell-me-jai-19shfl0t9dx36]
+Every procedure is a lambda. [@jblow-2017-07-28-checking-print-calls, 2:10:01]
 
-A procedure call can resolve to a procedure, a macro, or a struct instantiation with arguments. [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 1:27:34]
+A plain procedure declaration associates a name with the lambda it defines. [@jblow-2017-07-28-checking-print-calls, 2:10:01]
 
-Procedure calls resolve among overloads with the same name that are in scope. [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 2:17:07]
+A procedure counts as a value, and it is an r-value. [@jblow-2017-01-25-livestream-compiler-refactoring-cleanup, 0:17:37]
 
-A regular overloaded call does not require type annotations. [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 2:28:46]
+## Declaration
 
-Procedures can be passed as arguments to other procedures and assigned to variables. [@valigo-2026-05-19-world-not-ready-jai, 0:05:52]
+A procedure consists of a header and a body, and either part may depend on other declarations, including other procedures. [@jblow-stream-2019-01-29-happy-fun-compiler-bug-time, 0:23:24]
 
-A procedure may be declared inside another procedure and used only within it. [@jblow-stream-2020-06-22-programming-discussion-making-programming, 2:33:06]
+Arguments in a prototype may consist of a type alone, with no identifier. [@jblow-stream-2023-07-21-quality-craftsmanship, 1:42:06]
 
-## Parameters
+Parameters that are not polymorphic must be given types in a procedure declaration. [@jblow-stream-2019-09-04-compiler-cleanup-patrol, 0:38:25]
 
-A procedure can accept default parameter values. [@valigo-2026-05-19-world-not-ready-jai, 0:25:02]
+Within an imperative scope, a procedure can be referenced before its declaration appears. [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 4:13:41]
 
-A procedure can take an array as an argument. [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 1:44:51]
+### Structs and enums
 
-When a parameter has an enum type, a dot-prefixed argument such as `.A` can infer the enum value. [@reddit-2025-05-16-why-dont-jai-users-share-their-msn1uew]
+A procedure declared inside a struct uses that struct as a namespace, and since the language has no member functions, it does not belong to an instance as a member. [@episode-7-unions-2026-11-24-learning-jai-programming, 0:22:57] [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:52:14]
 
-Named arguments must match parameter names; a call with an unknown named argument is rejected. [@valigo-2025-02-03-jai-programming-hunting-bugs-my-gaming, 2:33:39]
+Inside such a procedure, code can refer to the struct's member variables, but it cannot store values in them or treat them as per-instance data. [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 2:12:54]
 
-Named arguments can follow varargs arguments. [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:20:48]
+A const procedure declared inside a struct takes no space in instances of that struct and exists in no runtime form. [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:42:43]
 
-When a procedure call uses named arguments, the compiler sorts the arguments. [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 1:33:15]
+An enum body does not accept procedure declarations. [@jblow-stream-2023-02-20-golden-monkeyfest-22, 3:14:08]
 
-When type checking a call to a varargs procedure, the compiler sorts arguments into their parameter positions and identifies those for the varargs list. [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:24:14]
+## Arguments and context
 
-A varargs array includes a length that the compiler determines at compile time. [@jblow-stream-2019-09-04-compiler-pro-gramming-bwmv4sox3re, 1:24:27]
+A context parameter is supplied to each procedure automatically. [@context-free-2022-08-01-context-dynamic-scope-lisp-jai-odin, 0:10:13]
 
-## Return values
+A procedure accepts arguments that are known at compile time or only at runtime. [@jblow-stream-2021-06-07-editing-text-files-2, 0:51:51]
 
-A procedure declares its return type at the end of its declaration using `->`. [@reddit-2020-04-25-syntax-fokyb1v]
+Supplying a type as an argument makes the argument count as a value of the type given. [@kevin-finn-2021-07-26-investigating-reporting-some-surprising-jai, 0:46:18]
 
-Procedure return types must be declared. [@reddit-2024-07-05-does-jai-support-return-type-inference-lbqw915]
+A parameter can default to `#caller_location`, which is the location in the source where the call is made, as the declaration below shows. [@jblow-stream-2021-03-29-compiler-thread-stuff, 4:27:15] [@jblow-stream-2021-07-31-harvey-dent-can-we-trust-him, 2:55:06] [@valigo-2026-05-19-world-not-ready-jai, 0:25:06]
 
-A procedure can return multiple values. [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 2:37:35]
+```jai
+lock :: (using m: *Mutex, loc := #caller location)
+```
 
-A procedure can declare multiple return types separated by commas. [@reddit-2020-08-26-nonnull-pointers-g2wkok6]
+## Procedure values
 
-A procedure can name its return variables and assign to those names. [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:03:17]
+A procedure can be passed to other procedures and assigned to variables. [@valigo-2026-05-19-world-not-ready-jai, 0:05:52]
 
-A procedure with multiple return values requires all of them to be named to use a bare `return`. [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 0:13:30]
+Where a procedure is required, an expression yielding a procedure of compatible type is accepted. [@jblow-2017-01-22-demo-renamers-static-if, 0:51:16]
 
-A caller can use only the first return value of a procedure that returns multiple values. [@reddit-2023-02-10-transcript-december-2022-qa-j7ybd7v]
+Saved data can name a procedure with a string in place of the procedure's pointer. [@jblow-stream-2019-01-29-game-engine-programming-making-undo-data, 0:12:24]
 
-A multiple-value call cannot be used to expand arguments in another procedure call. [@reddit-2023-02-10-transcript-december-2022-qa-j7ybd7v]
+An array may hold procedures as its elements. [@jblow-stream-2021-12-10-documenting-continued, 1:59:32]
 
-Jai permits omitted return values when those return values have default values. [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 1:46:23]
+## Calls
 
-## Procedure types
+The `procedure_of_call` directive reports the procedure a call expression would invoke, and it does not perform the call. [@jblow-stream-2021-11-30-documentapalooza-day-2, 2:00:10]
 
-A procedure type can specify named arguments and an explicit return type. [@jblow-2014-11-22-working-dependency-stuff, 0:01:42]
+## Type information and inference
 
-An empty return list can be omitted from a procedure type. [@reddit-2022-05-23-some-questions-about-jai-i9os9wj]
+The directive `#type_info_procedures_are_void` shrinks the Type_Info data kept for procedures when their exact types are not required, and it still records each procedure's name and location. [@jblow-stream-2021-08-17-chaos-can-we-kill-him, 1:42:23]
 
-Procedure types include the types of all arguments and return values. [@jblow-stream-2020-06-22-programming-discussion-making-programming, 2:29:30]
+Procedure types are inferred from substitution, and inference does not run in every direction. [@jblow-2018-05-29-robustness-advanced-polymorphism-cases, 0:43:46]
 
-## Procedure notes and modifiers
+## Calling convention
 
-A flag set on a procedure declaration is the default at the call site unless overridden there. [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party-angqmk0i3im, 2:55:02]
+A procedure declared with `#c_call` may return `s64` and accept arguments of types `s32`, `WPARAM`, and `LPARAM`, as the declaration below shows. [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 0:26:25]
 
-Procedure declaration notes attach only to declarations. [@jblow-2020-12-06-q-programming-language-users, 1:36:42]
+```jai
+low_level_keyboard_proc :: (n_code: s32, wparam: WPARAM, lparam: LPARAM) -> s64 #c_call
+```
 
-A procedure call can be marked for inlining by writing `inline` before the call. [@reddit-2026-07-17-can-i-inline-function-callsite-instead-oy3k3as]
+## Dead code elimination
 
-A procedure declared with `#must` can be supplied as a function argument through a compile-time constant parameter. [@reddit-2022-08-20-some-new-questions-about-jai-il2z0dj]
+Obtaining a procedure's address counts as a use of it, and dead code elimination is expected to retain the procedure. [@tsoding-daily-2022-02-11-automatically-removing-unused-code, 0:42:43]
 
-## Lambdas
+An import written inside a procedure takes effect only when dead code elimination leaves that procedure in place. [@jblow-2024-09-16-compiler-q-september-2024, 1:29:23]
 
-A lambda cannot capture a variable. [@reddit-2023-02-10-transcript-december-2022-qa-j7ycska]
+## Notes
 
-A lambda cannot currently be passed a following block as its body. [@reddit-2023-02-10-transcript-december-2022-qa-j7ycska]
+During compilation, a metaprogram can examine procedure notes and register matching procedures with the console command system or as key-map handlers. [@jblow-stream-2021-07-21-discussion-about-notes, 0:29:54]
 
-## Entry point
+A metaprogram inspects every procedure by default, and a flag can limit inspection to procedures carrying notes. [@jblow-stream-2026-06-15-game-graphics, 0:09:04]
 
-The `main` entry point takes no arguments and returns no values. [@valigo-2026-05-19-world-not-ready-jai, 0:04:17]
+### Key-map handlers
 
-## Foreign procedures
+A key-map handler may be a procedure without arguments, which handles presses, or a procedure with one bool parameter, which controls key-toggle behavior. [@jblow-stream-2021-07-21-discussion-about-notes, 0:36:04]
 
-A foreign declaration can bind a procedure to a library, as in the shown `foreign "user32"` declaration. [@valigo-2025-01-18-jai-game-tools-programming-windows-edition, 3:44:06]
+## Errors
 
-Using `foreign` disables context passing. [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:31:41]
+Using a value that lives on another procedure's stack is an error. [@jblow-stream-2021-11-14-pre-dinner-compiler-fixing, 0:20:12]
 
-Foreign procedures cannot be polymorphic. [@jblow-stream-2019-01-29-compiler-programming-better-procedure-calls, 0:38:32]
-
-Foreign procedures cannot return multiple values. [@jblow-2018-05-27-serious-lambda-refactor-part-2, 1:14:02]
+Registering a procedure with any other signature through the key-map registration overloads is a compile-time error. [@jblow-stream-2021-07-21-discussion-about-notes, 0:36:10]
