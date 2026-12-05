@@ -222,6 +222,9 @@ impl Parser<'_> {
         let start = self.bump();
         let inner = self.parse_primary()?;
         let span = start.to(inner.span);
+
+        self.note_deprecated_backtick(span);
+
         let expr = mk(ExprKind::Backtick(Box::new(inner)), span);
 
         self.postfix_loop(expr, true)
