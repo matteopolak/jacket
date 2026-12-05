@@ -1619,7 +1619,6 @@
 "doc: Basic.print_to_builder#1": 1.655,
 "doc: Basic.push_allocator#1": 2.101,
 "doc: Basic.realloc#1": 1.847,
-"doc: Basic.release_all_allocations#1": 1.906,
 "doc: Basic.reset#1": 1.849,
 "doc: Basic.reset_temporary_storage#1": 1.716,
 "doc: Basic.seconds_since_init#1": 2.247,

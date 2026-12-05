@@ -12,10 +12,6 @@ U128 :: struct {
     high: u64;
 }
 
-#scope_module
-// What a failed [U128] operation returns: every bit set.
-U128_ERROR :: U128.{ 0xffffffffffffffff, 0xffffffffffffffff };
-#scope_export
 // What a failed [S128] operation returns, such as a division by zero: every bit set, which is -1.
 // Sources: [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature, 1:49:05]
 S128_ERROR :: S128.{ 0xffffffffffffffff, -1 };
@@ -125,44 +121,8 @@ to_s128 :: (a: $T) -> S128 #modify {
     return .{ cast,no_check(u64) a, (cast,no_check(s64) a) >> 63 };
 }
 
-// Divides `u` by `v`. The third result is `true` when `v` is zero, and the others are then `U128_ERROR`.
-//
-// ```jai
-// q, r, error := unsigned_divide_with_remainder(to_u128(cast(u64) 100), to_u128(cast(u64) 7));
-// assert(!error && q.low == 14 && r.low == 2);
-// ```
-unsigned_divide_with_remainder :: (u: U128, v: U128) -> quotient: U128, remainder: U128, overflow_or_divide_by_zero: bool #no_aoc {
-    if v.low == 0 && v.high == 0 return U128_ERROR, U128_ERROR, true;
-
-    q: U128;
-    r: U128;
-    bit: s64 = 127;
-
-    while bit >= 0 {
-        carry := r.high >> 63;
-
-        r.high = (r.high << 1) | (r.low >> 63);
-        r.low <<= 1;
-        if bit >= 64 r.low |= (u.high >> (bit - 64)) & 1;
-        else r.low |= (u.low >> bit) & 1;
-
-        if carry != 0 || r.high > v.high || (r.high == v.high && r.low >= v.low) {
-            borrow: u64;
-            if r.low < v.low borrow = 1;
-
-            r.low -= v.low;
-            r.high -= v.high + borrow;
-            if bit >= 64 q.high |= (cast(u64) 1) << (bit - 64);
-            else q.low |= (cast(u64) 1) << bit;
-        }
-
-        bit -= 1;
-    }
-
-    return q, r, false;
-}
-
-// Like `unsigned_divide_with_remainder`, for `S128`. The quotient rounds toward zero.
+// Divides `dividend` by `divisor`, rounding the quotient toward zero. The third result is `true` for a zero divisor and
+// for the one overflowing case, the smallest value divided by -1; the others are then `S128_ERROR`.
 // Sources: [@dlandahl/theos-2, kernel/time.jai:933]
 signed_divide_with_remainder :: inline (dividend: S128, divisor: S128) -> quotient: S128, remainder: S128, overflow_or_divide_by_zero: bool #no_aoc {
     if dividend.low == 0 && dividend.high == -9223372036854775808 && divisor.low == 0xffffffffffffffff && divisor.high == -1 return S128_ERROR, S128_ERROR, true;
@@ -173,8 +133,9 @@ signed_divide_with_remainder :: inline (dividend: S128, divisor: S128) -> quotie
     if dividend.high < 0 a = negate_wide(a);
     if divisor.high < 0 b = negate_wide(b);
 
-    q, r, error := unsigned_divide_with_remainder(a, b);
-    if error return S128_ERROR, S128_ERROR, true;
+    if b.low == 0 && b.high == 0 return S128_ERROR, S128_ERROR, true;
+
+    q, r := divide_magnitudes(a, b);
     if (dividend.high < 0) != (divisor.high < 0) q = negate_wide(q);
     if dividend.high < 0 r = negate_wide(r);
 
@@ -184,6 +145,40 @@ signed_divide_with_remainder :: inline (dividend: S128, divisor: S128) -> quotie
 #if CPU == .X64 {}
 
 #scope_file
+
+// The quotient and remainder of two unsigned values, `b` not zero: the divisor is shifted up under the dividend and
+// taken off at each place it fits.
+divide_magnitudes :: (a: U128, b: U128) -> quotient: U128, remainder: U128 #no_aoc {
+    q: U128;
+    r := a;
+    shift := 0;
+    d := b;
+
+    while (d.high >> 63) == 0 {
+        next := U128.{ d.low << 1, (d.high << 1) | (d.low >> 63) };
+
+        if next.high > r.high || (next.high == r.high && next.low > r.low) break;
+
+        d = next;
+        shift += 1;
+    }
+
+    while shift >= 0 {
+        if r.high > d.high || (r.high == d.high && r.low >= d.low) {
+            borrow: u64 = ifx r.low < d.low then cast(u64) 1 else 0;
+
+            r = .{ r.low - d.low, r.high - d.high - borrow };
+
+            if shift >= 64 q.high |= (cast(u64) 1) << (shift - 64);
+            else q.low |= (cast(u64) 1) << shift;
+        }
+
+        d = .{ (d.low >> 1) | (d.high << 63), d.high >> 1 };
+        shift -= 1;
+    }
+
+    return q, r;
+}
 
 negate_wide :: (v: U128) -> U128 #no_aoc {
     low := 0 - v.low;

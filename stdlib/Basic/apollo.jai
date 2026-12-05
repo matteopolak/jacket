@@ -23,8 +23,6 @@ APOLLO_TIME_INVALID :: Apollo_Time.{ 0, 0x8000000000000000 };
 // ```
 // Sources: [@creikey/fastcord, src/tool_capture/supervise.jai:128], [@rluba/jai-postgres, module.jai:406], [@smari/jai-postgres, module.jai:691]
 APOLLO_TIME_FOR_JAN_1_1970 :: Apollo_Time.{ low = 0xdbd87f0edb7c8000, high = 0x300 };
-// Femtoseconds in a second.
-FEMTOSECONDS :: 1000000000000000;
 
 // Which clock `to_calendar` uses: `.UTC`, or `.LOCAL` for the computer's own time zone.
 // Sources: [@qiekn/jai-software-raytracer, src/utils.jai:9], [@ivo-balbaert/the_way_to_jai, examples/06/6B/6B.1_Apollo_time.jai:8], [@jai-toolbox/time, module.jai:32]
@@ -113,11 +111,15 @@ ConvertFromApollo :: inline (t: Apollo_Time, divisor: u64, $DO_ROUNDING: bool) -
         if value.low == 0 value.high += 1;
     }
 
-    quotient, remainder, error := unsigned_divide_with_remainder(value, U128.{ divisor, 0 });
-    if error return 0, false;
+    if divisor == 0 return 0, false;
+
+    quotient: U128;
+    remainder: u64;
+
+    quotient.low, quotient.high, remainder = Wide.divide_wide_by_word(value.high, value.low, divisor);
 
     #if DO_ROUNDING {
-        if remainder.low >= divisor / 2 + divisor % 2 {
+        if remainder >= divisor / 2 + divisor % 2 {
             quotient.low += 1;
             if quotient.low == 0 quotient.high += 1;
         }
@@ -226,7 +228,7 @@ to_apollo :: (seconds: float64) -> Apollo_Time #no_aoc {
     if encoded_exponent == 0 return .{};
 
     significand := (bits & 0xfffffffffffff) | 0x10000000000000;
-    high, low := multiply_64bits_with_overflow(significand, FEMTOSECONDS);
+    high, low := multiply_64bits_with_overflow(significand, FEMTOSECONDS_PER_SECOND);
     MANTISSA_BITS :: 52;
     shift := cast(s64) encoded_exponent - 1023 - MANTISSA_BITS;
 
@@ -255,16 +257,20 @@ to_apollo :: (seconds: float64) -> Apollo_Time #no_aoc {
 }
 
 #scope_file
+Wide :: #import "internal/time/wide-division";
+
+FEMTOSECONDS_PER_SECOND :: 1000000000000000;
+
 seconds_with_fraction :: (input: Apollo_Time, whole: s64) -> float64 #no_aoc {
     integral := seconds_to_apollo(whole);
-    // The signed residual has magnitude below FEMTOSECONDS. Its low word
+    // The signed residual has magnitude below FEMTOSECONDS_PER_SECOND. Its low word
     // suffices after the checked whole-second conversion above.
     residual := input.low - integral.low;
     negative := input.high < 0;
 
     if negative residual = 0 - residual;
 
-    fraction := cast(float64) residual / cast(float64) FEMTOSECONDS;
+    fraction := cast(float64) residual / cast(float64) FEMTOSECONDS_PER_SECOND;
     if negative return cast(float64) whole - fraction;
 
     return cast(float64) whole + fraction;

@@ -84,21 +84,6 @@ create_heap :: (a: Allocator) -> Allocator {
     return result;
 }
 
-// Tells the memory debugger that `a` has given back everything it handed out at once, as a bump allocator does when it
-// resets or is finalized: every range it owns stops being live, and later ones are tracked as new. Does nothing when the
-// debugger is off. Call it from the reset and fini of an allocator that ignores `.FREE`.
-//
-// ```jai
-// arena: int;
-// arena_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, data: *void) -> *void {
-//     return null;
-// }
-// release_all_allocations(Allocator.{ arena_proc, *arena }); // call this from the arena's reset
-// ```
-release_all_allocations :: (a: Allocator) {
-    Debug_Context.allocator_released_everything(a);
-}
-
 #scope_module
 // Starts the debugger if it is not running yet, so it already hears of what an allocator does on its own, such as a pool
 // taking its first block, while the call that led to it is still going. Does nothing when called from the debugger.

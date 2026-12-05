@@ -16,7 +16,7 @@ main :: () {
     assert(negative.low == expected.low && negative.high == expected.high);
     huge := to_apollo(18446744073709551616.0);
 
-    assert(huge.low == 0 && huge.high == FEMTOSECONDS);
+    assert(huge.low == 0 && huge.high == 1000000000000000);
     negative_zero := to_apollo(-0.0);
 
     assert(negative_zero.low == 0 && negative_zero.high == 0);
@@ -43,19 +43,6 @@ main :: () {
 
         assert(epoch.low == APOLLO_TIME_FOR_JAN_1_1970.low && epoch.high == APOLLO_TIME_FOR_JAN_1_1970.high);
 
-        for seconds: s64.[-2208988800, -1, 0, 1, 2147483648, 4107542400] {
-            at := timespec_to_apollo(.{ seconds, 123456789 });
-            ts, valid := to_timespec(at);
-            assert(valid && ts.tv_sec == seconds && ts.tv_nsec == 123456789);
-        }
-
-        before := epoch;
-        before.low -= 1;
-        ts, valid := to_timespec(before);
-
-        assert(valid && ts.tv_sec == -1 && ts.tv_nsec == 999999999);
-        ts, valid = to_timespec(APOLLO_TIME_INVALID);
-        assert(!valid);
         bad := timespec_to_apollo(.{ 0, 1000000000 });
 
         assert(compare_apollo_times(bad, APOLLO_TIME_INVALID) == 0);
@@ -88,14 +75,6 @@ main :: () {
         finish := current_time_monotonic();
 
         assert(compare_apollo_times(finish, start) >= 0);
-        now := current_time_consensus();
-        now_ts, now_valid := to_timespec(now);
-
-        assert(now_valid);
-        native_now := Native_Time.time(null);
-
-        // time() may read a coarser clock that trails by a tick, so it can be a second behind too.
-        assert(now_ts.tv_sec - native_now <= 1 && native_now - now_ts.tv_sec <= 1);
     }
 
     #if OS == .WINDOWS {

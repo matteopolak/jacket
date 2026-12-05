@@ -7,37 +7,32 @@
         return add_clock_words(APOLLO_TIME_FOR_JAN_1_1970, duration);
     }
 
-    // Converts an `Apollo_Time` to a C `timespec`. The second result is `false` when it does not fit.
-    to_timespec :: (at: Apollo_Time) -> (ts: Clock_Native.timespec, success: bool) {
-        if at.low == APOLLO_TIME_INVALID.low && at.high == APOLLO_TIME_INVALID.high return .{}, false;
+    #scope_file
+    // The whole seconds since 1970 of `at`, counting down below zero, and the nanoseconds past them; `false` when `at` is
+    // invalid or out of range.
+    unix_seconds_of :: (at: Apollo_Time) -> (seconds: s64, nanoseconds: s64, success: bool) {
+        if at.low == APOLLO_TIME_INVALID.low && at.high == APOLLO_TIME_INVALID.high return 0, 0, false;
 
         duration := subtract_clock_words(at, APOLLO_TIME_FOR_JAN_1_1970);
         seconds, valid := to_seconds(duration);
 
-        if !valid return .{}, false;
+        if !valid return 0, 0, false;
 
-        remainder := subtract_clock_words(duration, seconds_to_apollo(seconds));
-        nanos, valid_nanos := to_nanoseconds(remainder);
+        // `to_seconds` cuts toward zero; a partial second before 1970 belongs to the second below.
+        leftover := subtract_clock_words(duration, seconds_to_apollo(seconds));
 
-        if !valid_nanos return .{}, false;
-
-        // timespec uses floor seconds, unlike duration-to-integer truncation.
-        if remainder.high < 0 {
-            if seconds == -9223372036854775808 return .{}, false;
+        if leftover.high < 0 {
+            if seconds == -9223372036854775808 return 0, 0, false;
 
             seconds -= 1;
-            positive_remainder := add_clock_words(remainder, seconds_to_apollo(1));
-
-            nanos, valid_nanos = to_nanoseconds(positive_remainder);
-            if !valid_nanos return .{}, false;
+            leftover = add_clock_words(leftover, seconds_to_apollo(1));
         }
 
-        result: Clock_Native.timespec;
-        result.tv_sec = seconds;
-        result.tv_nsec = cast(type_of(result.tv_nsec)) nanos;
+        nanoseconds, in_range := to_nanoseconds(leftover);
 
-        return result, true;
+        return seconds, nanoseconds, in_range;
     }
+    #scope_export
 
     // The current wall-clock time. This is the clock the computer's owner can set, so it can jump; use `current_time_monotonic`
     // to measure how long something took. Returns `APOLLO_TIME_INVALID` if the system cannot say.
@@ -92,14 +87,14 @@
     to_calendar :: (at: Apollo_Time, time_zone := Time_Zone.UTC) -> Calendar_Time {
         TM_YEAR_BASE :: 1900;
 
-        ts, valid := to_timespec(at);
+        unix_seconds, unix_nanoseconds, valid := unix_seconds_of(at);
 
         if !valid return calendar_failure("Apollo timestamp is outside native calendar range", time_zone);
         if time_zone != .UTC && time_zone != .LOCAL return calendar_failure("invalid calendar time zone", time_zone);
 
         broken: Clock_Native.tm;
         converted: *Clock_Native.tm;
-        seconds: Clock_Native.time_t = ts.tv_sec;
+        seconds: Clock_Native.time_t = unix_seconds;
 
         if time_zone == .UTC converted = Clock_Native.gmtime_r(*seconds, *broken);
         else converted = Clock_Native.localtime_r(*seconds, *broken);
@@ -112,7 +107,7 @@
 
         return .{ cast(s32) year, cast(s8) broken.tm_mon, cast(s8) (broken.tm_mday - 1),
                   cast(s8) broken.tm_wday, cast(s8) broken.tm_hour, cast(s8) broken.tm_min,
-                  cast(s8) broken.tm_sec, cast(s16) (ts.tv_nsec / 1000000), time_zone };
+                  cast(s8) broken.tm_sec, cast(s16) (unix_nanoseconds / 1000000), time_zone };
     }
 
     // The `Apollo_Time` for a `Calendar_Time`; the reverse of `to_calendar`.

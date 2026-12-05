@@ -14,13 +14,11 @@ main :: () {
         B.maybe_add_string("disabled");
         B.vis_update();
         B.vis_update_if_it_has_been_long_enough();
-        B.vis_fini();
         Quiet.vis_init();
         Quiet.maybe_add_string("quiet");
         Quiet.vis_update();
         Quiet.vis_update_if_it_has_been_long_enough();
         Quiet.memory_visualizer_per_frame_update();
-        Quiet.vis_fini();
     }
 
     B.assert(calls == 0);

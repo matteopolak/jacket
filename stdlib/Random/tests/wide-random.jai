@@ -5,9 +5,6 @@ main :: () {
     high, low := multiply_64bits_with_overflow(0xffffffffffffffff, 0xffffffffffffffff);
 
     assert(high == 0xfffffffffffffffe && low == 1);
-    q, r, error := unsigned_divide_with_remainder(U128.{ 0, 1 }, U128.{ 3, 0 });
-
-    assert(!error && q.high == 0 && q.low == 6148914691236517205 && r.low == 1 && r.high == 0);
     state: R.Random_State;
 
     R.random_seed(*state, cast(u64) 0);

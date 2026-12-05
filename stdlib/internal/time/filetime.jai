@@ -18,14 +18,15 @@ words_to_ticks :: (input_low: u64, input_high: s64) -> (ticks: u64, success: boo
 
     if input_low < epoch_low high -= 1;
 
-    quotient, _remainder, error := B.unsigned_divide_with_remainder(B.U128.{ low, high }, B.U128.{ 100000000, 0 });
-    if error || quotient.high != 0 return 0, false;
+    quotient_low, quotient_high, _ := Wide.divide_wide_by_word(high, low, 100000000);
+    if quotient_high != 0 return 0, false;
 
-    return quotient.low, true;
+    return quotient_low, true;
 }
 
 #scope_file
 B :: #import "Basic";
+Wide :: #import "internal/time/wide-division";
 
 filetime_epoch :: () -> (low: u64, high: s64) #no_aoc {
     // Gregorian UTC elapsed seconds between 1601-01-01 and 1970-01-01.

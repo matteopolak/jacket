@@ -182,7 +182,7 @@ get :: (using pool: *Pool, nbytes: s64) -> *void {
 // ```
 // Sources: [@breush/lava-jai, modules/Sill/managers/message.jai:40], [@katajisto/trueno, src/world.jai:237], [@corruptmemory/jai-http, modules/http_server/server.jai:493]
 reset :: (using pool: *Pool) {
-    release_all_allocations(Allocator.{ pool_allocator_proc, pool });
+    Debug_Context.allocator_released_everything(Allocator.{ pool_allocator_proc, pool });
     block := out_of_band_allocations;
     while block {
         next := block.next;

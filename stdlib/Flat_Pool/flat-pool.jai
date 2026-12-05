@@ -145,7 +145,7 @@ Flat_Pool :: struct {
         if !memory_base return;
 
         assert(current_point >= memory_base && current_point <= first_uncommitted_page, "invalid flat-pool allocated extent");
-        release_all_allocations(Allocator.{ flat_pool_allocator_proc, pool });
+        Debug_Context.allocator_released_everything(Allocator.{ flat_pool_allocator_proc, pool });
         if overwrite_memory || OVERWRITE_ALL_POOLS_ON_RESET memset(memory_base, 0xcc, current_point - memory_base);
 
         current_point = memory_base;
@@ -157,7 +157,7 @@ Flat_Pool :: struct {
         if !memory_base return;
 
         assert(address_limit > memory_base, "invalid flat-pool reservation extent");
-        release_all_allocations(Allocator.{ flat_pool_allocator_proc, pool });
+        Debug_Context.allocator_released_everything(Allocator.{ flat_pool_allocator_proc, pool });
         if first_uncommitted_page > memory_base Debug_Context.allocator_released(Allocator.{ flat_pool_allocator_proc, pool }, memory_base);
 
         released := Virtual_Memory.release(memory_base, cast(u64) (address_limit - memory_base));

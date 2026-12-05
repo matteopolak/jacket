@@ -66,50 +66,6 @@ vis_update_if_it_has_been_long_enough :: () {
     }
 }
 
-// Disconnects from the memory viewer.
-vis_fini :: () {
-    #if VISUALIZATION_ENABLED {
-        while !visualization_try_lock() {}
-
-        defer visualization_finish();
-
-        #if VISUALIZATION_NATIVE {
-            if atomic_load(*visualization_connected) != 0 {
-                success: bool;
-
-                push_context {
-                    context.logger = visualization_capture_log;
-                    success = Visualization_Channel.writer_disconnect(*visualization_channel);
-                }
-
-                if !success {
-                    visualization_queue_log("Memory visualization disconnect failed", .{ common_flags = .ERROR });
-                    return;
-                }
-            }
-        }
-
-        atomic_store(*visualization_connected, cast(u32) 0);
-        debug_acquire();
-        events := visualization_events;
-
-        visualization_events = null;
-        visualization_events_tail = null;
-        debug_unlock();
-        visualization_free_events(events);
-        for entry: visualization_strings entry.allocator.proc(.FREE, 0, entry.value.count, entry.value.data, entry.allocator.data);
-        for entry: visualization_traces raw_trace_free(entry.allocator, entry.trace);
-
-        visualization_array_free(*visualization_strings);
-        visualization_array_free(*visualization_procedures);
-        visualization_array_free(*visualization_traces);
-        visualization_handshake = false;
-        visualization_has_attempt = false;
-        visualization_has_update = false;
-        visualization_failure_logged = false;
-    }
-}
-
 #scope_module
 UPDATE_INTERVAL :: 250_000_000;
 VISUALIZATION_NATIVE :: OS == .MACOS || OS == .LINUX;
