@@ -4,6 +4,7 @@
 #import "Basic";
 DXGI :: #import "dxgi";
 W :: #import "Windows";
+Guid :: #import "internal/windows-guid";
 
 #assert size_of(DXGI.DXGI_ADAPTER_DESC1) == 312;
 #assert size_of(DXGI.DXGI_SAMPLE_DESC) == 8;
@@ -23,7 +24,7 @@ check :: (condition: bool, what: string) {
 
 main :: () {
     factory: *DXGI.IDXGIFactory1;
-    factory_iid := W.uid(DXGI.IDXGIFactory1_UUID);
+    factory_iid := Guid.guid_from_text(DXGI.IDXGIFactory1_UUID);
 
     check(DXGI.CreateDXGIFactory1(factory_iid, cast(**void) *factory) >= 0, "CreateDXGIFactory1");
     check(factory != null, "factory is not null");
@@ -51,11 +52,11 @@ main :: () {
 
     // The WARP adapter is always present and identifies as the Microsoft software renderer.
     factory4: *DXGI.IDXGIFactory4;
-    iid4 := W.uid(DXGI.IDXGIFactory4_UUID);
+    iid4 := Guid.guid_from_text(DXGI.IDXGIFactory4_UUID);
 
     check(W.IUnknown_QueryInterface(cast(*W.IUnknown) factory, *iid4, cast(**void) *factory4) >= 0, "QueryInterface to IDXGIFactory4");
     warp: *DXGI.IDXGIAdapter1;
-    adapter_iid := W.uid(DXGI.IDXGIAdapter1_UUID);
+    adapter_iid := Guid.guid_from_text(DXGI.IDXGIAdapter1_UUID);
 
     check(DXGI.IDXGIFactory4_EnumWarpAdapter(factory4, *adapter_iid, cast(**void) *warp) >= 0, "EnumWarpAdapter");
     desc: DXGI.DXGI_ADAPTER_DESC1;

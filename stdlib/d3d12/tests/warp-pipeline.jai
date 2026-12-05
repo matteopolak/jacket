@@ -5,6 +5,7 @@
 D3D12 :: #import "d3d12";
 DXGI :: #import "dxgi";
 W :: #import "Windows";
+Guid :: #import "internal/windows-guid";
 
 check :: (condition: bool, what: string) {
     if !condition {
@@ -26,17 +27,17 @@ release :: (object: *void) {
 
 main :: () {
     factory: *DXGI.IDXGIFactory4;
-    factory_iid := W.uid(DXGI.IDXGIFactory4_UUID);
+    factory_iid := Guid.guid_from_text(DXGI.IDXGIFactory4_UUID);
 
     succeeded(DXGI.CreateDXGIFactory2(0, factory_iid, cast(**void) *factory), "CreateDXGIFactory2");
 
     adapter: *DXGI.IDXGIAdapter1;
-    adapter_iid := W.uid(DXGI.IDXGIAdapter1_UUID);
+    adapter_iid := Guid.guid_from_text(DXGI.IDXGIAdapter1_UUID);
 
     succeeded(DXGI.IDXGIFactory4_EnumWarpAdapter(factory, *adapter_iid, cast(**void) *adapter), "EnumWarpAdapter");
 
     device: *D3D12.ID3D12Device;
-    device_iid := W.uid(D3D12.ID3D12Device_UUID);
+    device_iid := Guid.guid_from_text(D3D12.ID3D12Device_UUID);
 
     succeeded(D3D12.D3D12CreateDevice(cast(*W.IUnknown) adapter, D3D12.D3D_FEATURE_LEVEL._11_0, device_iid, cast(**void) *device), "D3D12CreateDevice");
     check(device != null, "device is not null");
@@ -49,7 +50,7 @@ main :: () {
     heap_desc.Flags = .NONE;
 
     heap: *D3D12.ID3D12DescriptorHeap;
-    heap_iid := W.uid(D3D12.ID3D12DescriptorHeap_UUID);
+    heap_iid := Guid.guid_from_text(D3D12.ID3D12DescriptorHeap_UUID);
 
     succeeded(D3D12.ID3D12Device_CreateDescriptorHeap(device, *heap_desc, *heap_iid, cast(**void) *heap), "CreateDescriptorHeap");
 
@@ -85,7 +86,7 @@ main :: () {
     clear_value.Color = .[0.0, 0.0, 0.0, 1.0];
 
     texture: *D3D12.ID3D12Resource;
-    resource_iid := W.uid(D3D12.ID3D12Resource_UUID);
+    resource_iid := Guid.guid_from_text(D3D12.ID3D12Resource_UUID);
 
     succeeded(D3D12.ID3D12Device_CreateCommittedResource(device, *default_props, .NONE, *texture_desc,
         .RENDER_TARGET, *clear_value, *resource_iid, cast(**void) *texture), "CreateCommittedResource (texture)");
@@ -106,22 +107,22 @@ main :: () {
     queue_desc: D3D12.D3D12_COMMAND_QUEUE_DESC;
     queue_desc.Type = .DIRECT;
     queue: *D3D12.ID3D12CommandQueue;
-    queue_iid := W.uid(D3D12.ID3D12CommandQueue_UUID);
+    queue_iid := Guid.guid_from_text(D3D12.ID3D12CommandQueue_UUID);
 
     succeeded(D3D12.ID3D12Device_CreateCommandQueue(device, *queue_desc, *queue_iid, cast(**void) *queue), "CreateCommandQueue");
 
     allocator: *D3D12.ID3D12CommandAllocator;
-    allocator_iid := W.uid(D3D12.ID3D12CommandAllocator_UUID);
+    allocator_iid := Guid.guid_from_text(D3D12.ID3D12CommandAllocator_UUID);
 
     succeeded(D3D12.ID3D12Device_CreateCommandAllocator(device, .DIRECT, *allocator_iid, cast(**void) *allocator), "CreateCommandAllocator");
 
     list: *D3D12.ID3D12GraphicsCommandList;
-    list_iid := W.uid(D3D12.ID3D12GraphicsCommandList_UUID);
+    list_iid := Guid.guid_from_text(D3D12.ID3D12GraphicsCommandList_UUID);
 
     succeeded(D3D12.ID3D12Device_CreateCommandList(device, 0, .DIRECT, allocator, null, *list_iid, cast(**void) *list), "CreateCommandList");
 
     fence: *D3D12.ID3D12Fence;
-    fence_iid := W.uid(D3D12.ID3D12Fence_UUID);
+    fence_iid := Guid.guid_from_text(D3D12.ID3D12Fence_UUID);
 
     succeeded(D3D12.ID3D12Device_CreateFence(device, 0, .NONE, *fence_iid, cast(**void) *fence), "CreateFence");
     check(D3D12.ID3D12Fence_GetCompletedValue(fence) == 0, "fence starts at 0");
