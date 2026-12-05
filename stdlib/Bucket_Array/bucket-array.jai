@@ -14,7 +14,7 @@
 //
 // **Looping.** `for value: array` visits the live elements. A second name, as in `for value, index: array`, is the *index*:
 // how many elements were visited before this one (`0`, `1`, `2`, ...), free slots skipped. It is not a `Bucket_Locator`
-// and not a slot number, so do not hand it to `array[n]` or `bucket_array_find` once anything has been removed; keep the
+// and not a slot number, so do not hand it to `bucket_array_find` once anything has been removed; keep the
 // locator that `bucket_array_add` returned for that. To delete the element you are on, write `remove value;` (the name of
 // the loop variable, `it` when you gave none) inside the loop. The loop carries on with the next element, and it needs no
 // locator.
@@ -32,9 +32,6 @@
 // for value, index: array assert(value == 10 + 2 * index); // 10, 12, 14: numbered afresh
 // bucket_array_reset(*array);
 // ```
-//
-// `array[n]` is the element in the slot numbered `n` (`*array[n]` is its address), counted as
-// `bucket * items_per_bucket + slot`; it fails an assert on a free slot, so after removals it is not the n-th live element.
 //
 // A `Bucket_Array` that is never reset leaks its buckets: call `bucket_array_reset` to free them.
 //
@@ -54,19 +51,10 @@
 Bucket_Array :: struct(type: Type, items_per_bucket: int, always_iterate_by_pointer := false) {
     count: s64;
     allocator: Allocator;
-    My_Bucket :: Bucket(type, items_per_bucket);
+    My_Bucket :: Storage.Slots(type, items_per_bucket);
     all_buckets: [..] *My_Bucket;
     unfull_buckets: [..] *My_Bucket;
     #assert items_per_bucket > 0;
-}
-
-// One bucket of a `Bucket_Array`: an occupancy flag and storage for each of `items_per_bucket` slots. Reachable through `all_buckets`; it is not meant to be created directly.
-Bucket :: struct(type: Type, items_per_bucket: int) {
-    occupied: [items_per_bucket] bool;
-    data: [items_per_bucket] type = ---;
-    lowest_maybe_not_occupied: s32;
-    bucket_index: u32;
-    count := 0;
 }
 
 // Where an element lives: the number of its bucket and its slot in that bucket.
@@ -178,22 +166,6 @@ bucket_array_find_pointer :: (using array: *Bucket_Array, locator: Bucket_Locato
     return bucket.data.data + locator.slot_index;
 } @BorrowsElement(0,1,0)
 
-// Returns a pointer to element `index`, counting across all buckets.
-//
-// Fails an assert when `index` is negative or has no element.
-operator *[] :: (using array: Bucket_Array, index: int) -> *array.type {
-    assert(index >= 0);
-    bucket_index := index / array.items_per_bucket;
-    slot_index := index % array.items_per_bucket;
-
-    assert(bucket_index < all_buckets.count);
-    bucket := all_buckets[bucket_index];
-
-    assert(bucket.occupied[slot_index]);
-
-    return bucket.data.data + slot_index;
-}
-
 // The element at `locator`, by value. Fails an assert when the locator is out of range or names a free slot.
 //
 // ```jai
@@ -257,7 +229,7 @@ bucket_array_reset :: (using array: *Bucket_Array) {
 // Lets a `Bucket_Array` be used in a `for` loop over its live elements, in bucket and slot order; `it_index` numbers the elements visited, `0`, `1`, `2`, ... with free slots skipped.
 //
 // `it_index`, the second name in `for value, index: array`, is a visit count, not a slot number and not a
-// `Bucket_Locator`: after a removal it no longer matches what `array[n]` accepts. Keep the `Bucket_Locator` from
+// `Bucket_Locator`: after a removal it is no longer a slot number. Keep the `Bucket_Locator` from
 // `bucket_array_add` when you need to address an element.
 //
 // `for *` gives pointers, `for <` goes backwards, and `remove value;` (with `value` the loop's variable, `it` by default)
@@ -328,3 +300,6 @@ for_expansion :: (array: *$T/Bucket_Array, body: Code, flags: For_Flags) #expand
         }
     }
 }
+
+#scope_file
+Storage :: #import "internal/containers/bucket-slots";

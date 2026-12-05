@@ -161,7 +161,7 @@ always_pointer :: ($reverse: bool) {
 
 main :: () {
     if type_info(B.Bucket_Array(s64, 3)).name != "Bucket_Array" exit(21);
-    if type_info(B.Bucket(s64, 3)).name != "Bucket" || type_info(B.Bucket_Locator).name != "Bucket_Locator" exit(22);
+    if type_info(B.Bucket_Locator).name != "Bucket_Locator" exit(22);
 
     initialized: B.Bucket_Array(Initialized, 2);
     first, first_locator := B.find_and_occupy_empty_slot(*initialized);
