@@ -1,19 +1,5 @@
 #import "Basic";
 
-// True when `abs(f)` is at most `epsilon`, which is `0.0001` unless given. The bound is inclusive, and a NaN is never approximately zero.
-//
-// The default is an absolute tolerance chosen for values near 1; it is far too large for values measured in micro-units and too small for large ones.
-//
-// ```jai
-// assert(is_approximately_zero(0.00005));
-// assert(is_approximately_zero(-0.00005));
-// assert(!is_approximately_zero(0.01));
-// assert(is_approximately_zero(0.01, 0.1));
-// ```
-is_approximately_zero :: (f: float, epsilon := DEFAULT_EPSILON) -> bool {
-    return Math.abs(f) <= epsilon;
-}
-
 // True when `f0` and `f1` differ by at most `epsilon` (`0.0001` unless given). The test is absolute, not relative, and the bound is inclusive.
 //
 // The `Vector2` and `Vector3` overloads compare every component with the same `epsilon`. Any NaN component makes the answer false, and two infinities of the same sign are not close (their difference is NaN).
