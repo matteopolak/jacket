@@ -18,14 +18,14 @@ main :: () {
     array_add(*options.library_search_paths, output_directory());
     defer array_free(options.library_search_paths);
     options.add_generator_command = false;
-    assert(B.generate_bindings(options, output_path("developer-tools-macros-generated.jai"), log_results = false));
+    assert(B.generate_bindings(options, output_path("developer-tools-macros-generated.jai")));
     path := output_path("developer-tools-macros-unsupported.jai");
 
     options.visitor = visit;
     // Wide strings are not representable byte-string constants: the macro is
     // dropped from the output rather than failing the whole run.
     options.source_files[0] = tprint("%bindings-macro-wide-string.h", #filepath);
-    assert(B.generate_bindings(options, path, log_results = false));
+    assert(B.generate_bindings(options, path));
     text, ok := read_entire_file(path);
 
     defer free(text);

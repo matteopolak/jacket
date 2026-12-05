@@ -246,7 +246,7 @@ check_by_value_bindings :: () {
 
         push_context {
             context.logger = capture_error;
-            assert(!B.generate_bindings(options, path, log_results = false));
+            assert(!B.generate_bindings(options, path));
         }
 
         text := builder_to_string(*diagnostics);
@@ -319,7 +319,7 @@ main :: () {
     options.add_generator_command = false;
     check_invalid_metadata(options);
     check_canonical_print(options);
-    assert(B.generate_bindings(options, output_path("generator-opaque-generated.jai"), log_results = false));
+    assert(B.generate_bindings(options, output_path("generator-opaque-generated.jai")));
     check_by_value_bindings();
     print("ok\n");
 }

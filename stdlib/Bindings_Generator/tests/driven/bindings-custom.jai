@@ -83,12 +83,12 @@ main :: () {
     defer free(text);
     assert(contains(text, "call_callback ::") && contains(text, "Sample_Record :: struct"));
     assert(contains(text, "#foreign native \"callback_apply\""));
-    assert(B.generate_bindings(options, output_path("developer-tools-custom-generated.jai"), log_results = false));
+    assert(B.generate_bindings(options, output_path("developer-tools-custom-generated.jai")));
     options.source_files[0] = tprint("%bindings-model-input.h", #filepath);
     options.visitor = null;
     options.log_stripped_declarations = false;
     options.get_func_args_for_printing = B._default_get_func_args_for_printing;
-    assert(B.generate_bindings(options, output_path("developer-tools-model-generated.jai"), log_results = false));
+    assert(B.generate_bindings(options, output_path("developer-tools-model-generated.jai")));
     options.source_files[0] = tprint("%bindings-input.h", #filepath);
     path := output_path("developer-tools-custom-rejected.jai");
 
@@ -98,7 +98,7 @@ main :: () {
 
     push_context {
         context.logger = capture_error;
-        assert(!B.generate_bindings(options, path, log_results = false));
+        assert(!B.generate_bindings(options, path));
     }
 
     preserved, preserved_ok := read_entire_file(path);
@@ -112,7 +112,7 @@ main :: () {
 
     push_context {
         context.logger = capture_error;
-        assert(B.generate_bindings(options, variadic_path, log_results = false));
+        assert(B.generate_bindings(options, variadic_path));
     }
 
     variadic, variadic_ok := read_entire_file(variadic_path);

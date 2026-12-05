@@ -92,7 +92,7 @@ main :: () {
     defer array_free(options.library_search_paths);
     options.visitor = inspect;
     options.add_generator_command = false;
-    assert(B.generate_bindings(options, output_path("developer-tools-properties-generated.jai"), log_results = false));
+    assert(B.generate_bindings(options, output_path("developer-tools-properties-generated.jai")));
     assert(inspected);
     print("ok\n");
 }

@@ -269,7 +269,7 @@ BUILD = """main :: () {
     array_add(*options.libraries, .{ filename = "libadd" });
     array_add(*options.library_search_paths, #filepath);
     EXTRA
-    ok := B.generate_bindings(options, "add.jai", log_results = true);
+    ok := B.generate_bindings(options, "add.jai");
     if !ok exit(1);
 }
 

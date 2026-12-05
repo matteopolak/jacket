@@ -76,11 +76,11 @@ binding_output :: (_options: Generate_Bindings_Options, log_results: bool, bridg
 #scope_export
 // Generates the Jai bindings for `options` and writes them to the file `filename`.
 //
-// Returns false, with an error logged, when generation fails or the file cannot be written. With
-// `log_results`, the size of the output is logged.
+// Returns false, with an error logged, when generation fails or the file cannot be written. The size
+// of the output is logged.
 // Sources: [@gabrielmfern/forbear, build.jai:351], [@orangelightning219/jai-modules, assimp/generate.jai:72], [@lainlayer/xchatger, first.jai:30]
-generate_bindings :: (options: Generate_Bindings_Options, filename: string, log_results := true) -> success: bool {
-    result, ok := binding_output(options, log_results, false);
+generate_bindings :: (options: Generate_Bindings_Options, filename: string) -> success: bool {
+    result, ok := binding_output(options, true, false);
 
     defer free_buffers(*result);
     if !ok return false;

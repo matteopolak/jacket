@@ -43,7 +43,7 @@ main :: () {
     assert(contains(text, "Original SDK-style record documentation."));
     assert(contains(text, "ADD :: cast(u32) (3)"));
     assert(contains(text, "MODE_ADD :: ADD"));
-    assert(B.generate_bindings(options, output_path("developer-tools-public-generated.jai"), log_results = false));
+    assert(B.generate_bindings(options, output_path("developer-tools-public-generated.jai")));
     assert(callbacks == 2);
     path := output_path("developer-tools-public-reject.jai");
 
@@ -52,7 +52,7 @@ main :: () {
 
     push_context {
         context.logger = capture_error;
-        assert(!B.generate_bindings(options, path, log_results = false));
+        assert(!B.generate_bindings(options, path));
     }
 
     assert(errors > 0 && callbacks == 2);

@@ -28,9 +28,9 @@ main :: () {
     defer array_free(options.library_search_paths);
     options.generate_printf_wrappers = false;
     options.add_generator_command = false;
-    assert(B.generate_bindings(options, output_path("developer-tools-variadic-default.jai"), log_results = false));
+    assert(B.generate_bindings(options, output_path("developer-tools-variadic-default.jai")));
     options.visitor = inspect;
-    assert(B.generate_bindings(options, output_path("developer-tools-variadic-generated.jai"), log_results = false));
+    assert(B.generate_bindings(options, output_path("developer-tools-variadic-generated.jai")));
     integer: B.CType;
     integer.number_flags = .SIGNED | ._32BIT;
     integer.size = 4;

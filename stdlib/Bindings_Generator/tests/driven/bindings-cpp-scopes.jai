@@ -94,7 +94,7 @@ main :: () {
     defer array_free(options.library_search_paths);
     defer array_free(options.extra_clang_arguments);
     options.visitor = customize;
-    assert(B.generate_bindings(options, output_path("developer-tools-cpp-scopes-generated.jai"), log_results = false));
+    assert(B.generate_bindings(options, output_path("developer-tools-cpp-scopes-generated.jai")));
     options.header = tprint("#include \"%bindings-cpp-scopes.h\"\n", #filepath);
     assert(B.generate_bridge(options, output_path("developer-tools-cpp-scopes-bridge.cpp")));
     assert(namespaces == 6 && records == 4 && functions == 16);

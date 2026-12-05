@@ -87,7 +87,7 @@ generate_callback_control :: () {
     outer_before := outer_prints;
     inner_before := inner_prints;
 
-    assert(B.generate_bindings(options, output_path("developer-tools-cpp-callback-generated.jai"), log_results = false));
+    assert(B.generate_bindings(options, output_path("developer-tools-cpp-callback-generated.jai")));
     // One real pointer-to-value wrapper needs each of the three argument views.
     assert(foreign_prints == foreign_before + 1);
     assert(outer_prints == outer_before + 1 && inner_prints == inner_before + 1);
@@ -109,7 +109,7 @@ main :: () {
     options.visitor_with_data = visit_data;
     options.visitor_data = *visits;
     options.get_func_args_for_printing = arguments;
-    assert(B.generate_bindings(options, output_path("developer-tools-cpp-custom-generated.jai"), log_results = false));
+    assert(B.generate_bindings(options, output_path("developer-tools-cpp-custom-generated.jai")));
     // Four visible non-wrapper functions, including both overloads; the
     // omitted declaration and repeated integer declaration add no callbacks.
     assert(visits > 0 && ordinary_functions == 4);
@@ -146,7 +146,7 @@ END
 
     push_context {
         context.logger = capture;
-        assert(!B.generate_bindings(options, path, log_results = false));
+        assert(!B.generate_bindings(options, path));
         assert(!B.generate_bridge(options, path));
     }
 

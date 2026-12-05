@@ -47,9 +47,9 @@ main :: () {
     options.visitor = inspect;
     options.strip_enum_prefixes = false;
     options.add_generator_command = false;
-    assert(B.generate_bindings(options, output_path("developer-tools-anonymous-generated.jai"), log_results = false));
+    assert(B.generate_bindings(options, output_path("developer-tools-anonymous-generated.jai")));
     assert(records == 3 && enums == 1 && omitted_aliases == 3);
     options.visitor = null;
-    assert(B.generate_bindings(options, output_path("developer-tools-anonymous-default.jai"), log_results = false));
+    assert(B.generate_bindings(options, output_path("developer-tools-anonymous-default.jai")));
     print("ok\n");
 }
