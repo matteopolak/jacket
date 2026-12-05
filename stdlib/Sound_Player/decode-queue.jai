@@ -6,20 +6,12 @@
 // stays in the owner's `issued_start_addresses` for that time. Decoders are never freed while any of
 // their pages is issued.
 
-// Whether the decode worker is running.
-decode_queue_initted := false;
-
 // The pages that wait to be decoded.
 // Sources: [@jblow-stream-2019-09-04-compiler-stuff, 2:00:41], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:05:44], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:57:49]
 decode_queue: [..] *Cached_Decoder_Page;
-// Signalled when a page is added to `decode_queue`.
-decode_queue_semaphore: Semaphore;
 // Guards `decode_queue`.
 // Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:21:57]
 decode_queue_lock: Mutex;
-// The decode worker.
-decode_queue_thread: Thread;
-
 // The pages the worker has decoded and the player has not taken yet.
 // Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:58:31]
 completed_queue: [..] *Cached_Decoder_Page;
@@ -28,25 +20,25 @@ completed_queue: [..] *Cached_Decoder_Page;
 completed_queue_lock: Mutex;
 
 // Starts the decode worker. Does nothing when it is already running. If the thread cannot be created
-// `decode_queue_initted` stays false and decoders decode on the spot.
+// `decoder_ready` stays false and decoders decode on the spot.
 // Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:21:37], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:59:01], [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:35:06]
 init_sound_player_decode_queue :: () {
-    if decode_queue_initted return;
+    if decoder_ready return;
 
     init(*decode_queue_lock);
     init(*completed_queue_lock);
-    init(*decode_queue_semaphore);
+    init(*decoder_wakeup);
     worker_should_exit = false;
 
-    if !thread_init(*decode_queue_thread, decode_worker, name = "audio decode") {
+    if !thread_init(*decoder_worker, decode_worker, name = "audio decode") {
         destroy(*decode_queue_lock);
         destroy(*completed_queue_lock);
-        destroy(*decode_queue_semaphore);
+        destroy(*decoder_wakeup);
         return;
     }
 
-    thread_start(*decode_queue_thread);
-    decode_queue_initted = true;
+    thread_start(*decoder_worker);
+    decoder_ready = true;
 }
 
 // Decodes `page` with its owner's `recompute_page` and makes it available to
@@ -67,7 +59,7 @@ process_one_page :: (page: *Cached_Decoder_Page) {
 // Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:49:49], [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:22:02], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:06:23]
 add_decode_queue_item :: (page: *Cached_Decoder_Page) {
     push_allocator(context.default_allocator);
-    assert(decode_queue_initted && page.owner != null);
+    assert(decoder_ready && page.owner != null);
 
     lock(*completed_queue_lock);
     array_add(*page.owner.issued_start_addresses, page.start_address);
@@ -77,14 +69,14 @@ add_decode_queue_item :: (page: *Cached_Decoder_Page) {
     array_add(*decode_queue, page);
     unlock(*decode_queue_lock);
 
-    signal(*decode_queue_semaphore);
+    signal(*decoder_wakeup);
 }
 
 // Returns the oldest decoded page that has not been collected, or null. After this call the page is no
 // longer issued and its data may be read.
 // Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:22:12], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:16], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:59:31]
 get_next_completed_decode_queue_item :: () -> *Cached_Decoder_Page {
-    if !decode_queue_initted return null;
+    if !decoder_ready return null;
 
     lock(*completed_queue_lock);
     defer unlock(*completed_queue_lock);
@@ -103,7 +95,7 @@ get_next_completed_decode_queue_item :: () -> *Cached_Decoder_Page {
 
 // Returns true while `page` is queued, being decoded, or decoded but not yet collected.
 page_work_pending :: (page: *Cached_Decoder_Page) -> bool {
-    if !decode_queue_initted || !page.owner return false;
+    if !decoder_ready || !page.owner return false;
 
     lock(*completed_queue_lock);
     defer unlock(*completed_queue_lock);
@@ -116,7 +108,7 @@ page_work_pending :: (page: *Cached_Decoder_Page) -> bool {
 // Waits until the worker is done with `page`, then drops the page from the completed list and from its
 // owner's issued addresses. Call it before freeing a page.
 forget_page_work :: (page: *Cached_Decoder_Page) {
-    if !decode_queue_initted || !page.owner return;
+    if !decoder_ready || !page.owner return;
 
     while worker_holds(page) sleep_milliseconds(1);
 
@@ -134,20 +126,20 @@ forget_page_work :: (page: *Cached_Decoder_Page) {
 // Lets the worker finish the queued pages, stops it and releases the queue. Pages that were decoded but
 // not collected are dropped.
 shutdown_decode_queue :: () {
-    if !decode_queue_initted return;
+    if !decoder_ready return;
 
     lock(*decode_queue_lock);
     worker_should_exit = true;
     unlock(*decode_queue_lock);
 
-    signal(*decode_queue_semaphore);
-    thread_is_done(*decode_queue_thread, -1);
-    thread_deinit(*decode_queue_thread);
+    signal(*decoder_wakeup);
+    thread_is_done(*decoder_worker, -1);
+    thread_deinit(*decoder_worker);
 
     // The worker finished everything that was queued; the results are dropped.
     for page: completed_queue forget_issued_address(page.owner, page.start_address);
 
-    destroy(*decode_queue_semaphore);
+    destroy(*decoder_wakeup);
     destroy(*decode_queue_lock);
     destroy(*completed_queue_lock);
 
@@ -155,7 +147,7 @@ shutdown_decode_queue :: () {
     array_free(completed_queue);
     decode_queue = type_of(decode_queue).{};
     completed_queue = type_of(completed_queue).{};
-    decode_queue_initted = false;
+    decoder_ready = false;
 }
 
 #scope_file
@@ -165,7 +157,7 @@ page_in_progress: *Cached_Decoder_Page;
 
 decode_worker :: (thread: *Thread) -> s64 {
     while true {
-        wait_for(*decode_queue_semaphore);
+        wait_for(*decoder_wakeup);
 
         lock(*decode_queue_lock);
 

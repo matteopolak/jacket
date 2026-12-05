@@ -1,24 +1,3 @@
-// Reads the length in frames, channel count and sampling rate (Hz) of an Ogg Vorbis file in memory.
-//
-// Returns zeros when the data is too short or large, will not open, or has more than
-// `MAX_CHANNELS_PER_SOUND` channels or a zero rate.
-get_compressed_rate_channels_and_size :: (s: string) -> (num_samples: s64, num_channels: s64, sampling_rate: s64) {
-    if s.count < 4 || s.count > 0x7fffffff return 0, 0, 0;
-
-    error: s32;
-    file := V.stb_vorbis_open_memory(s.data, cast(s32) s.count, *error, null);
-
-    if !file return 0, 0, 0;
-
-    defer V.stb_vorbis_close(file);
-    info := V.stb_vorbis_get_info(file);
-    if info.channels <= 0 || info.channels > MAX_CHANNELS_PER_SOUND || info.sample_rate == 0 return 0, 0, 0;
-
-    length := V.stb_vorbis_stream_length_in_samples(file);
-
-    return length, info.channels, info.sample_rate;
-}
-
 // Opens the decoder's Vorbis stream if it is not open. Returns false when it cannot be opened or its
 // channel count or rate differs from the decoder's.
 // Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:26:15], [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:16:25]
@@ -52,7 +31,7 @@ create_ogg_decoder :: (data: *Sound_Data, _page_size_in_samples: s64) -> *Cached
     push_allocator(context.default_allocator);
     if !data || data.type != .OGG_COMPRESSED || _page_size_in_samples <= 0 return null;
 
-    frames, channels, rate := get_compressed_rate_channels_and_size(data.buffer);
+    frames, channels, rate := probe_compressed_format(data.buffer);
     if frames <= 0 || channels <= 0 || channels > MAX_CHANNELS_PER_SOUND || rate <= 0 return null;
     if _page_size_in_samples > 0x7fffffff / (channels * 2) return null;
 
@@ -66,8 +45,8 @@ create_ogg_decoder :: (data: *Sound_Data, _page_size_in_samples: s64) -> *Cached
     decoder.bytes_per_mono_sample = 2;
     decoder.uncompressed_length_in_bytes = frames * channels * 2;
     decoder.make_page = make_page_ogg;
-    decoder.recompute_page = recompute_page_ogg;
-    decoder.deinit_proc = deinit_proc_ogg;
+    decoder.recompute_page = refresh_vorbis_page;
+    decoder.deinit_proc = free_vorbis_state;
     if !start_vorbis_file(decoder) {
         free(decoder);
         return null;
@@ -85,15 +64,6 @@ create_ogg_decoder :: (data: *Sound_Data, _page_size_in_samples: s64) -> *Cached
     return *decoder.base;
 }
 
-// Closes the decoder's Vorbis stream.
-deinit_proc_ogg :: (decoder: *Cached_Decoder) {
-    ogg := cast(*Cached_Ogg_Decoder) decoder;
-    if ogg.vorbis_file {
-        V.stb_vorbis_close(ogg.vorbis_file);
-        ogg.vorbis_file = null;
-    }
-}
-
 // Allocates an empty page for the decoder: a buffer for one page of 16-bit interleaved samples. Allocates
 // with the default allocator.
 // Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 0:53:29]
@@ -107,32 +77,4 @@ make_page_ogg :: (using decoder: *Cached_Decoder) -> *Cached_Decoder_Page {
     assert(page.data != null);
 
     return page;
-}
-
-// Seeks to `_page.start_address` (a frame) and decodes one page of 16-bit samples into it.
-//
-// The page is clipped to the end of the sound. Stops the program if the stream cannot be opened or
-// sought, or ends before its declared length.
-recompute_page_ogg :: (using decoder: *Cached_Decoder, _page: *Cached_Decoder_Page) {
-    ogg := cast(*Cached_Ogg_Decoder) decoder;
-
-    assert(_page.owner == decoder && _page.start_address >= 0 && _page.start_address < uncompressed_length_in_samples);
-    opened := start_vorbis_file(ogg);
-    if !opened audio_fatal("Vorbis decoder could not open its stream");
-
-    assert(_page.start_address <= 0xffffffff);
-    sought := V.stb_vorbis_seek(ogg.vorbis_file, cast(u32) _page.start_address);
-    if sought == 0 audio_fatal("Vorbis page seek failed");
-
-    frames := min(page_size_in_samples, uncompressed_length_in_samples - _page.start_address);
-    decoded: s64;
-
-    while decoded < frames {
-        count := V.stb_vorbis_get_samples_short_interleaved(ogg.vorbis_file, cast(s32) num_channels, (cast(*s16) _page.data) + decoded * num_channels, cast(s32) ((frames - decoded) * num_channels));
-        if count <= 0 audio_fatal("Vorbis page ended before its declared sample length");
-        decoded += count;
-    }
-
-    _page.num_samples_contained = decoded;
-    _page.end_address = _page.start_address + decoded;
 }

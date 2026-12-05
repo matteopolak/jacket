@@ -97,20 +97,6 @@ find_page_by_base_address :: (using decoder: *Cached_Decoder, start_address: s64
     return null;
 }
 
-// Looks for a decoded page that holds frame `play_cursor`.
-//
-// Returns `found`, the page's first frame, the frame after its last decoded one, and its sample data
-// (16-bit interleaved). Pages still waiting to be decoded are skipped.
-find_page_containing_cursor :: (using decoder: *Cached_Decoder, play_cursor: s64) -> (found: bool, start_address: s64, end_address: s64, data: *void) {
-    for page: pages {
-        if page_work_pending(page) continue;
-        if play_cursor >= page.start_address && play_cursor < page.start_address + page.num_samples_contained && page.data
-            return true, page.start_address, page.start_address + page.num_samples_contained, page.data;
-    }
-
-    return false, 0, 0, null;
-}
-
 // Frees the decoder, its pages and its codec state. A null decoder is ignored.
 // Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:48:32]
 deinit :: (using decoder: *Cached_Decoder) {

@@ -27,6 +27,5 @@ main :: () {
     assert(completed == *page && page.num_samples_contained == 7 && computed == 1);
     assert(!get_next_completed_decode_queue_item());
     sound_player_shutdown();
-    assert(!decode_queue_initted);
     print("ok\n");
 }

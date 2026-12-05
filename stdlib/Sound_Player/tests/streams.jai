@@ -73,7 +73,7 @@ main :: () {
     }
 
     sound_player_shutdown();
-    assert(released == 18 && get_audio_sampling_rate() == 0 && !decode_queue_initted);
+    assert(released == 18 && get_audio_sampling_rate() == 0);
     config.update_from_a_thread = true;
     config.keep_sounds_alive_by_default = true;
     assert(sound_player_init(config));

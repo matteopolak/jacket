@@ -4,10 +4,10 @@
 // for get_devices() print("%\n", it.name);
 // ```
 // Sources: [@dbechrd/jai-simpler, audio.jai:9], [@kyn21kx/total-chaos-remastered, multi_sound.jai:22], [@bsalmon842/bs_modules, Sound_Player_bs842/examples/audio_without_window.jai:15]
-get_devices :: () -> [] Output_Device {
+get_devices :: () -> [] Audio_Endpoint {
     lock_producer();
     defer finish_backend_call();
-    return backend_get_devices();
+    return output_list_endpoints();
 }
 
 // The sampling rate of the output in hertz, or 0 before `sound_player_init`.
@@ -200,7 +200,7 @@ make_stream :: (data: *Sound_Data, category := Sound_Category.GENERAL_SFX) -> *S
     if stream.decoder {
         stream.decoder.stream = stream;
         stream.decoder.add_decode_queue_item = add_decode_queue_item;
-        stream.decoder.do_not_queue = stream.decoder.type == .ADPCM || !decode_queue_initted;
+        stream.decoder.do_not_queue = stream.decoder.type == .ADPCM || !decoder_ready;
         stream.internal_flags |= .WAITING_FOR_INITIAL_DECODER_PAGES;
         stream.samples_needed_to_start_playing = min(stream.decoder.page_size_in_samples, stream.decoder.uncompressed_length_in_samples);
     }
@@ -368,7 +368,7 @@ post_entity_update :: (dt: float) {
 
     unlock_player();
     while get_next_completed_decode_queue_item() {}
-    if player_initted && (!player_config.update_from_a_thread || backend_needs_async_update_from_main_thread()) update_from_async_thread(false);
+    if player_initted && (!player_config.update_from_a_thread || output_wants_main_thread_pump()) update_from_async_thread(false);
 
     release_retired_streams();
 }
@@ -416,16 +416,16 @@ fill_sample_buffer :: (buffer: string) {
         assert(buffer.count % frame_bytes == 0);
         frames := min(cast(s64) 256, (buffer.count - offset) / frame_bytes);
 
-        memset(the_accumulator.data, 0, frames * size_of(Audio_Dest_Sample));
+        memset(mix_sum_buffer.data, 0, frames * size_of(Audio_Dest_Sample));
 
         for stream: active_streams {
             prepare_decoder_pages(stream);
-            accumulate_stream(stream, the_accumulator, frames);
+            accumulate_stream(stream, mix_sum_buffer, frames);
         }
 
         for frame: 0..frames - 1 {
             for channel: 0..channels - 1 {
-                value := the_accumulator[frame].channels[channel];
+                value := mix_sum_buffer[frame].channels[channel];
 
                 assert(is_finite(value), "nonfinite mixed audio sample");
                 record_history_sample(channel, value);
@@ -462,7 +462,7 @@ update_from_async_thread :: (actually_async: bool) {
     unlock_player();
     if !running return;
 
-    buffered, minimum := backend_count_buffered_bytes();
+    buffered, minimum := output_buffered_bytes();
 
     // Only the producer owns native regions. Native polling/copy/commit do not
     // hold the stream lock; rendering acquires it for each bounded chunk.
@@ -476,13 +476,13 @@ update_from_async_thread :: (actually_async: bool) {
         bytes -= bytes % alignment;
         if bytes == 0 return;
 
-        regions, success := backend_lock_fill_regions(bytes);
+        regions, success := output_open_fill_regions(bytes);
 
         assert(success, "audio output buffer unavailable");
         fill_sample_buffer(regions.buffer0);
         if regions.buffer1.count > 0 fill_sample_buffer(regions.buffer1);
 
-        backend_release_fill_regions(regions);
+        output_close_fill_regions(regions);
         buffered += bytes;
     }
 }

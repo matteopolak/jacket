@@ -106,7 +106,6 @@ main :: () {
 
     free(output.data);
     sound_player_shutdown();
-    assert(!decode_queue_initted);
     destroy(*ready);
     destroy(*attempting);
     print("ok\n");

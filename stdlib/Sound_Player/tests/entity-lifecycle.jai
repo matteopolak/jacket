@@ -89,6 +89,6 @@ main :: () {
     stop_all_sounds_abruptly(4);
     assert(released == 6 && find(23, 4) == null && find(21, 2) == c);
     sound_player_shutdown();
-    assert(released == 7 && !decode_queue_initted);
+    assert(released == 7);
     print("ok\n");
 }

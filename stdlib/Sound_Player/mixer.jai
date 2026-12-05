@@ -30,7 +30,7 @@ get_buffer_bounds :: (stream: *Sound_Stream, data: *Sound_Data, index: s64, resu
     if data.type != .LINEAR_SAMPLE_ARRAY {
         if !stream.decoder return false, false;
 
-        found, start, end, memory := find_page_containing_cursor(stream.decoder, index);
+        found, start, end, memory := page_holding_cursor(stream.decoder, index);
         if !found return false, false;
 
         result.start = start;
@@ -47,39 +47,6 @@ get_buffer_bounds :: (stream: *Sound_Stream, data: *Sound_Data, index: s64, resu
     result.memory = data.samples;
 
     return true, true;
-}
-
-// Reads the frame at `source_cursor` from `samples` into `samples_return`, one float per channel in -1 to 1.
-//
-// Interpolates linearly between the frame at the cursor and the next one. `samples` holds the page that
-// begins at frame `page_start`; the cursor must lie in `page_start` up to `page_end` (frames).
-sample_n_channels :: (stream: *Sound_Stream, samples: *s16, page_start: s64, page_end: s64, source_cursor: float64, samples_return: [] float, no_overflow: bool) #no_abc {
-    assert(stream && samples && page_end > page_start);
-    assert(samples_return.count >= stream.num_channels);
-    index, remainder := get_icursor_and_remainder(source_cursor);
-
-    assert(index >= page_start && index < page_end);
-    next := min(index + 1, page_end - 1);
-
-    for channel: 0..stream.num_channels - 1 {
-        a := cast(float) read_pcm_sample(samples, (index - page_start) * stream.num_channels + channel) / 32768.0;
-        b := cast(float) read_pcm_sample(samples, (next - page_start) * stream.num_channels + channel) / 32768.0;
-        samples_return[channel] = a + (b - a) * cast(float) remainder;
-    }
-}
-
-// Adds one source frame to the output frame `dest`, scaling each input channel by its current gain for
-// every output channel. Clears `stream.silent_this_frame` when a contribution is non-zero.
-mix_sample_into_output_streams :: (stream: *Sound_Stream, source: *Audio_Source_Sample, dest: *Audio_Dest_Sample) #no_abc {
-    assert(stream.num_channels > 0 && stream.num_channels <= MAX_CHANNELS_PER_SOUND);
-
-    for input: 0..stream.num_channels - 1 {
-        for output: 0..OUTPUT_CHANNELS_MAX - 1 {
-            contribution := source.channels[input] * stream.input_scale_mappings[input].interpolated_source_scale_for_this_output_index[output];
-            dest.channels[output] += contribution;
-            if contribution != 0 stream.silent_this_frame = false;
-        }
-    }
 }
 
 // Moves a repeating stream's play cursor back into its loop once it has passed the loop's end.
@@ -102,22 +69,6 @@ maybe_wrap_play_cursor :: (stream: *Sound_Stream) {
     stream.play_cursor = start + fmod(stream.play_cursor - start, cast(float64) (end - start));
 }
 
-// Moves every channel gain of `stream` one sample toward its target, by at most `dvolume_dsample`.
-catch_up_volumes :: (stream: *Sound_Stream) {
-    for *mapping: stream.input_scale_mappings {
-        for output: 0..OUTPUT_CHANNELS_MAX - 1 {
-            desired := mapping.source_scale_for_this_output_index[output];
-            current := mapping.interpolated_source_scale_for_this_output_index[output];
-            step := abs(mapping.dvolume_dsample[output]);
-
-            if current < desired current = min(desired, current + step);
-            else current = max(desired, current - step);
-
-            mapping.interpolated_source_scale_for_this_output_index[output] = current;
-        }
-    }
-}
-
 // Mixes frames of one decoded page into `accumulator`, advancing the cursor by the stream's rate each frame.
 //
 // Stops after `num_samples` frames or when the cursor leaves `page_start` up to `page_end` (frames).
@@ -132,9 +83,9 @@ accumulate_buffer_f :: (accumulator: *Audio_Dest_Sample, num_samples: s64, sourc
     while written < num_samples && cursor >= cast(float64) page_start && cursor < cast(float64) page_end {
         sample: Audio_Source_Sample;
 
-        sample_n_channels(stream, cast(*s16) page, page_start, page_end, cursor, sample.channels, no_overflow);
-        catch_up_volumes(stream);
-        mix_sample_into_output_streams(stream, *sample, accumulator + written);
+        frame_channel_count(stream, cast(*s16) page, page_start, page_end, cursor, sample.channels, no_overflow);
+        settle_gains(stream);
+        mix_frame_into_outputs(stream, *sample, accumulator + written);
         stream.current_rate += clamp(stream.desired_rate - stream.current_rate, DELTA_RATE_MIN, DELTA_RATE_MAX);
         assert(is_finite(stream.current_rate));
         cursor += stream.current_rate;
@@ -198,7 +149,7 @@ accumulate_stream :: (stream: *Sound_Stream, accumulator: [] Audio_Dest_Sample, 
         maybe_wrap_play_cursor(stream);
 
         if missing_page || stream.play_cursor < 0 || stream.play_cursor >= cast(float64) end {
-            catch_up_volumes(stream);
+            settle_gains(stream);
             stream.current_rate += clamp(stream.desired_rate - stream.current_rate, DELTA_RATE_MIN, DELTA_RATE_MAX);
             stream.play_cursor += stream.current_rate;
             stream.samples_streamed_since_entity_update += 1;
@@ -227,7 +178,7 @@ accumulate_stream :: (stream: *Sound_Stream, accumulator: [] Audio_Dest_Sample, 
     return stream_played_out(stream, end);
 }
 
-#scope_file
+#scope_module
 stream_played_out :: (stream: *Sound_Stream, end: s64) -> bool {
     if stream.user_flags & .REPEATING return false;
     if stream.current_rate < 0 return stream.play_cursor < 0;

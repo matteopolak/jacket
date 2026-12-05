@@ -20,14 +20,14 @@ create_adpcm_decoder :: (data: *Sound_Data) -> *Adpcm_Decoder {
     decoder.uncompressed_length_in_samples = data.nsamples_times_nchannels / data.nchannels;
     decoder.page_size_in_samples = data.wSamplesPerBlock * ADPCM_BLOCKS_PER_PAGE;
     decoder.make_page = make_page_adpcm;
-    decoder.recompute_page = recompute_page_adpcm;
+    decoder.recompute_page = refresh_adpcm_page;
 
     return decoder;
 }
 
 // Allocates an empty page for the decoder: a buffer for one page of 16-bit interleaved samples.
 //
-// The page's contents are filled in later by [recompute_page_adpcm]. Allocates with the default allocator.
+// The page's contents are filled in later by [refresh_adpcm_page]. Allocates with the default allocator.
 // Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 3:26:26]
 make_page_adpcm :: (using decoder: *Cached_Decoder) -> *Cached_Decoder_Page {
     push_allocator(context.default_allocator);
@@ -39,33 +39,6 @@ make_page_adpcm :: (using decoder: *Cached_Decoder) -> *Cached_Decoder_Page {
     assert(page.data != null);
 
     return page;
-}
-
-// Decodes the blocks at `page.start_address` into `page`'s buffer and sets its end address and sample count.
-//
-// `page.start_address` is a frame index and must be a multiple of the sound's samples per block. The count
-// is clipped to the end of the sound. Stops the program if the page lies outside whole compressed blocks
-// or the decoder makes no progress.
-recompute_page_adpcm :: (using decoder: *Cached_Decoder, page: *Cached_Decoder_Page) {
-    // Factory validation already checked every block header. Borrowed source
-    // bytes must stay stable; per-page work validates only this page's bounds.
-    assert(sound_data && sound_data.nBlockAlign > 0 && sound_data.wSamplesPerBlock > 0);
-    assert(page.owner == decoder && page.start_address >= 0 && page.start_address < uncompressed_length_in_samples && page.start_address % sound_data.wSamplesPerBlock == 0);
-    offset := page.start_address / sound_data.wSamplesPerBlock * sound_data.nBlockAlign;
-    payload := adpcm_payload(sound_data);
-    bytes := min(payload.count - offset, cast(s64) sound_data.nBlockAlign * ADPCM_BLOCKS_PER_PAGE);
-
-    if offset < 0 || bytes <= 0 || bytes % sound_data.nBlockAlign != 0 audio_fatal("ADPCM page lies outside complete compressed blocks");
-
-    input: [] u8 = .{ bytes, payload.data + offset };
-    output: [] u8 = .{ page.buffer_length_in_bytes, cast(*u8) page.data };
-    info: A.Adpcm_Info = .{ cast(s32) num_channels, sound_data.nBlockAlign, sound_data.wSamplesPerBlock };
-    decoded := A.IMA_ADPCM_decode(info, input, output);
-
-    if decoded <= 0 audio_fatal("ADPCM page decoder made no progress");
-
-    page.num_samples_contained = min(cast(s64) decoded / (num_channels * 2), uncompressed_length_in_samples - page.start_address);
-    page.end_address = page.start_address + page.num_samples_contained;
 }
 
 #scope_module

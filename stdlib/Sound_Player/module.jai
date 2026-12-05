@@ -24,17 +24,14 @@
 
 #module_parameters (
     // How many categories streams can be sorted into.
-    MAX_SOUND_CATEGORIES := DEFAULT_MAX_SOUND_CATEGORIES,
+    MAX_SOUND_CATEGORIES := 64,
     // Logs when the audio output cannot be opened or started.
     VERBOSE := false
-) {
-    // How many sound categories there are unless `MAX_SOUND_CATEGORIES` says otherwise.
-    DEFAULT_MAX_SOUND_CATEGORIES :: 64;
-}
+);
 
+#load "../internal/audio/player-support.jai";
 #load "records.jai";
 #load "samples.jai";
-#load "topology.jai";
 
 #load "mixer.jai";
 #load "panning.jai";
@@ -46,7 +43,11 @@
 #load "backend.jai";
 #load "history.jai";
 #load "player.jai";
-#if OS == .WINDOWS #load "windows-abi.jai";
+
+#if OS == .WINDOWS {
+    #load "windows-abi.jai";
+    #load "../internal/audio/directsound-support.jai";
+}
 
 #scope_module
 #import "Basic";

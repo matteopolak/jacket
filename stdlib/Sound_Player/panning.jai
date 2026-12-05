@@ -7,34 +7,6 @@ SOUND_OUTER_RADIUS_DEFAULT :: 150.0;
 // The distance within which a source counts as very close to the listener when panning.
 // Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:05:38], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:39:54]
 VERY_CLOSE :: 4.0;
-// The square root of 2 divided by 2.
-ROOT_2_OVER_2: float : 0.7071067;
-
-// The direction of each output channel's speaker.
-vbap_speaker_directions: [ACHANNEL_MAX] Vector2;
-
-// The direction of each `Source_Direction`.
-vbap_source_directions: [NUM_SOURCE_DIRECTIONS] Vector2;
-
-// Writes the inverse of the 2x2 matrix `m` to `result`. Stops the program if the matrix is singular.
-invert :: (using m: *Matrix2, result: *Matrix2) {
-    determinant := cast(float64) _11 * _22 - cast(float64) _12 * _21;
-
-    assert(determinant != 0, "singular audio panning matrix");
-    inverse: Matrix2 = .{
-        cast(float) (_22 / determinant), cast(float) (-_12 / determinant),
-        cast(float) (-_21 / determinant), cast(float) (_11 / determinant)
-    };
-
-    result.* = inverse;
-}
-
-// Converts a perceptual volume of 0 to 1 into a linear gain with `x` to the power 1 / (2 log10 2), about
-// 1.66, so a perceptual 0.5 gives a gain of about 0.32 (-10 dB).
-perceptual_to_linear :: (x: float) -> float {
-    exponent := cast(float) (1.0 / (2.0 * log(cast(float64) 2) / log(cast(float64) 10)));
-    return pow(x, exponent);
-}
 
 // Sets the target gain of input channel `index` to zero for every output channel.
 // Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:56:35], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:05], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:28]
@@ -60,67 +32,6 @@ update_listener :: (camera_position: Vector3, camera_orientation: Quaternion) {
     listener_ready = true;
 }
 
-// Returns the unit direction of `position` in the listener's horizontal plane: x ahead, y to the left.
-//
-// Returns (1, 0), straight ahead, when no listener is set or the stream is not `.SPATIALIZED`. A position
-// directly above or below the listener has no horizontal direction and gives (0, 0), which pans to the center.
-get_plane_dir :: (stream: *Sound_Stream, position: Vector3) -> Vector2 {
-    if !listener_ready || !(stream.user_flags & .SPATIALIZED) return .{ 1, 0 };
-
-    local := rotate(position - listener_position, conjugate(listener_orientation));
-    magnitude := sqrt(local.x * local.x + local.y * local.y);
-
-    if magnitude == 0 return .{ 0, 0 };
-
-    return .{ local.x / magnitude, local.y / magnitude };
-}
-
-// Returns how near the stream is to the listener horizontally, from 0 to 1.
-//
-// It is 1 on top of the listener and falls to 0 at the smaller of `VERY_CLOSE` and three quarters of
-// `inner_radius` (world units).
-get_target_2_closeness :: (stream: *Sound_Stream) -> float {
-    local := rotate(stream.position - listener_position, conjugate(listener_orientation));
-    radius := min(VERY_CLOSE, stream.inner_radius * 0.75);
-    if radius <= 0 return 0;
-    return clamp(1 - sqrt(local.x * local.x + local.y * local.y) / radius, 0.0, 1.0);
-}
-
-// Moves both values toward 1 by the fraction `closeness`, which is clamped to 0 to 1.
-adjust_stereo_dots_by_closeness :: (dot_left: *float, dot_right: *float, closeness: float) {
-    amount := clamp(closeness, 0.0, 1.0);
-    dot_left.* += (1 - dot_left.*) * amount;
-    dot_right.* += (1 - dot_right.*) * amount;
-}
-
-// Adds stereo gains for a source heard from `plane_dir` to outputs 0 (left) and 1 (right) of `target`.
-//
-// The pair is scaled to unit power, then multiplied by `gain_scale`. A `.SPATIALIZED` stream close to the
-// listener spreads toward both speakers.
-accum_scale_target_2_source_mono :: (stream: *Sound_Stream, plane_dir: Vector2, gain_scale: float, target: *Scale_Mapping) {
-    left := max(plane_dir.x * ROOT_2_OVER_2 + plane_dir.y * ROOT_2_OVER_2, 0.0);
-    right := max(plane_dir.x * ROOT_2_OVER_2 - plane_dir.y * ROOT_2_OVER_2, 0.0);
-
-    if stream.user_flags & .SPATIALIZED adjust_stereo_dots_by_closeness(*left, *right, get_target_2_closeness(stream));
-
-    // The shared base keeps uncovered directions audible; its private magnitude
-    // is independently selected pending a numeric refinement.
-    left += 0.5;
-    right += 0.5;
-    magnitude := sqrt(left * left + right * right);
-
-    target.source_scale_for_this_output_index[0] += left * gain_scale / magnitude;
-    target.source_scale_for_this_output_index[1] += right * gain_scale / magnitude;
-}
-
-// Adds stereo gains for input channel `n` of a multichannel stream, turning the direction by that
-// channel's source direction. Stops the program if `n` is not a channel of the stream.
-accum_scale_target_2_source_n :: (stream: *Sound_Stream, plane_dir: Vector2, n: s64, gain_scale: float) {
-    assert(n >= 0 && n < stream.num_channels);
-    direction := channel_plane_direction(stream, plane_dir, n);
-    accum_scale_target_2_source_mono(stream, direction, gain_scale, *stream.input_scale_mappings[n]);
-}
-
 // Adds gains for `plane_dir` to the two speakers of the output arc that fits it best (vector base
 // amplitude panning), scaled to unit power then by `gain_scale`.
 //
@@ -132,13 +43,13 @@ add_vbap_gain_for_direction :: (target: *Scale_Mapping, plane_dir: Vector2, gain
     selected_a: float;
     selected_b: float;
 
-    for *arc: arcs {
+    for *arc: active_vbap_arcs {
         assert(cast(s64) arc.speaker1 < OUTPUT_CHANNELS_MAX && cast(s64) arc.speaker2 < OUTPUT_CHANNELS_MAX);
-        first := vbap_speaker_directions[cast(s64) arc.speaker1];
-        second := vbap_speaker_directions[cast(s64) arc.speaker2];
+        first := vbap_speaker_axes[cast(s64) arc.speaker1];
+        second := vbap_speaker_axes[cast(s64) arc.speaker2];
         matrix: Matrix2 = .{ first.x, second.x, first.y, second.y };
 
-        invert(*matrix, *arc.l_inverse);
+        invert_matrix2(*matrix, *arc.l_inverse);
         a := arc.l_inverse._11 * plane_dir.x + arc.l_inverse._12 * plane_dir.y;
         b := arc.l_inverse._21 * plane_dir.x + arc.l_inverse._22 * plane_dir.y;
         score := min(a, b);
@@ -171,20 +82,20 @@ skip_this_output_channel :: (index: Audio_Channel, stream: *Sound_Stream) -> boo
 
 // Adds gains for a mono source heard from `plane_dir` to every output channel of `target`.
 //
-// Stereo output uses [accum_scale_target_2_source_mono]. Otherwise the direction is panned between the
+// Stereo output uses [blend_target_from_mono]. Otherwise the direction is panned between the
 // nearest speakers, and a stream near the listener spreads to all speakers but the subwoofer. The result
 // is scaled to unit power, then by `gain_scale`.
 // Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:56:45], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:09]
 accum_scale_target_all_source_mono :: (stream: *Sound_Stream, plane_dir: Vector2, gain_scale: float, target: *Scale_Mapping) {
     if output_channel_count() == 2 {
-        accum_scale_target_2_source_mono(stream, plane_dir, gain_scale, target);
+        blend_target_from_mono(stream, plane_dir, gain_scale, target);
         return;
     }
 
     coefficients: Scale_Mapping;
 
     add_vbap_gain_for_direction(*coefficients, plane_dir, 1);
-    closeness := get_target_2_closeness(stream);
+    closeness := target_closeness(stream);
     power: float;
 
     for output: 0..output_channel_count() - 1 {
@@ -246,46 +157,6 @@ source_dir_to_target_dir :: (source_dir_index: Source_Direction) -> Audio_Channe
     return .CENTER, false;
 }
 
-// Adds gains for a music stream of one or two channels on an output of more than two: front speakers,
-// centre and subwoofer carry it, and the other speakers get half of `gain_scale`.
-//
-// A stereo stream's channels stay on their own side. Stereo output uses
-// [update_panning_helper_for_locked_output].
-update_panning_helper_for_many_channel_music :: (stream: *Sound_Stream, gain_scale: float) {
-    assert(stream.num_channels == 1 || stream.num_channels == 2);
-    channels := output_channel_count();
-    if channels == 2 {
-        update_panning_helper_for_locked_output(stream, gain_scale);
-        return;
-    }
-
-    for input: 0..stream.num_channels - 1 {
-        mapping := *stream.input_scale_mappings[input];
-        front := gain_scale;
-        center := 0.7 * gain_scale;
-
-        if stream.num_channels == 1 {
-            front = 0.8 * gain_scale;
-            center = gain_scale;
-        }
-
-        mapping.source_scale_for_this_output_index[2] += center;
-        mapping.source_scale_for_this_output_index[3] += center;
-
-        for output: 0..channels - 1 {
-            if output == 2 || output == 3 continue;
-
-            left := output % 2 == 0;
-            if stream.num_channels == 2 && ((input == 0) != left) continue;
-
-            amount := 0.5 * gain_scale;
-            if output < 2 amount = front;
-
-            mapping.source_scale_for_this_output_index[output] += amount;
-        }
-    }
-}
-
 // Adds gains that do not depend on the listener: each input channel goes to the speaker its source
 // direction names.
 //
@@ -305,7 +176,7 @@ update_panning_helper_for_locked_output :: (stream: *Sound_Stream, gain_scale: f
             } else if stream.num_channels == 2 {
                 mapping.source_scale_for_this_output_index[input] += gain_scale;
             } else {
-                direction := vbap_source_directions[cast(s64) stream.sound_data.source_directions[input]];
+                direction := vbap_source_axes[cast(s64) stream.sound_data.source_directions[input]];
                 output := 0;
                 if direction.y < 0 output = 1;
                 mapping.source_scale_for_this_output_index[output] += gain_scale;
@@ -325,7 +196,7 @@ update_panning_helper_for_locked_output :: (stream: *Sound_Stream, gain_scale: f
 // Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:07:07]
 update_panning_helper :: (stream: *Sound_Stream, gain_scale: float) {
     if (stream.user_flags & .MUSIC) && output_channel_count() > 2 {
-        update_panning_helper_for_many_channel_music(stream, gain_scale);
+        pan_multichannel_helper(stream, gain_scale);
         return;
     }
 
@@ -336,31 +207,15 @@ update_panning_helper :: (stream: *Sound_Stream, gain_scale: float) {
         return;
     }
 
-    plane := get_plane_dir(stream, stream.position);
+    plane := plane_direction(stream, stream.position);
 
     stream.last_plane_dir = plane;
     if stream.num_channels == 1 {
         accum_scale_target_all_source_mono(stream, plane, gain_scale, *stream.input_scale_mappings[0]);
     } else for input: 0..stream.num_channels - 1 {
-        if output_channel_count() == 2 accum_scale_target_2_source_n(stream, plane, input, gain_scale);
+        if output_channel_count() == 2 blend_target_from_multichannel(stream, plane, input, gain_scale);
         else accum_scale_target_all_source_n(stream, plane, input, gain_scale);
     }
-}
-
-// The loudness a stream should have for the listener's position, from the master volume, the stream's own scales and distance.
-get_desired_volume_perceptual :: (stream: *Sound_Stream, position: Vector3) -> float {
-    if !stream || !stream.sound_data return 0;
-
-    volume := master_volume * stream.universe_volume_scale * stream.user_volume_scale * stream.sound_data.volume_scale;
-
-    if stream.user_flags & .SPATIALIZED {
-        distance := length(stream.position - position);
-        if distance >= stream.outer_radius return 0;
-        if distance > stream.inner_radius && stream.outer_radius > stream.inner_radius
-            volume *= (stream.outer_radius - distance) / (stream.outer_radius - stream.inner_radius);
-    }
-
-    return volume;
 }
 
 // Sets the volume of everything the player plays, as a factor of the original: 1 is unchanged, 0 is silent.
@@ -382,10 +237,10 @@ update_panning :: (stream: *Sound_Stream) {
     defer unlock_player();
     for i: 0..MAX_CHANNELS_PER_SOUND - 1 clear_scale_accumulation(stream, i);
 
-    volume := get_desired_volume_perceptual(stream, listener_position);
+    volume := wanted_gain_perceptual(stream, listener_position);
 
     stream.debug_display_volume = volume;
-    stream.max_gain = perceptual_to_linear(volume);
+    stream.max_gain = gain_from_perceptual(volume);
     stream.inaudible = volume <= 0;
     update_panning_helper(stream, stream.max_gain);
     first := (stream.internal_flags & .FIRST_VOLUME_UPDATE) != 0;
@@ -408,23 +263,23 @@ update_panning :: (stream: *Sound_Stream) {
 
 #scope_module
 initialize_panning_vectors :: () {
-    vbap_speaker_directions = .[
-    .{ ROOT_2_OVER_2, ROOT_2_OVER_2 }, .{ ROOT_2_OVER_2, -ROOT_2_OVER_2 },
-    .{ 1, 0 }, .{ 0, 0 }, .{ -ROOT_2_OVER_2, ROOT_2_OVER_2 },
-    .{ -ROOT_2_OVER_2, -ROOT_2_OVER_2 }, .{ -0.9659258, 0.2588190 },
+    vbap_speaker_axes = .[
+    .{ HALF_SQRT_2, HALF_SQRT_2 }, .{ HALF_SQRT_2, -HALF_SQRT_2 },
+    .{ 1, 0 }, .{ 0, 0 }, .{ -HALF_SQRT_2, HALF_SQRT_2 },
+    .{ -HALF_SQRT_2, -HALF_SQRT_2 }, .{ -0.9659258, 0.2588190 },
     .{ -0.9659258, -0.2588190 }
 ];
-    vbap_source_directions = .[
+    vbap_source_axes = .[
     .{ 1, 0 }, .{ 0, 1 }, .{ 0, -1 },
-    .{ ROOT_2_OVER_2, ROOT_2_OVER_2 }, .{ ROOT_2_OVER_2, -ROOT_2_OVER_2 },
-    .{ -ROOT_2_OVER_2, ROOT_2_OVER_2 }, .{ -ROOT_2_OVER_2, -ROOT_2_OVER_2 },
+    .{ HALF_SQRT_2, HALF_SQRT_2 }, .{ HALF_SQRT_2, -HALF_SQRT_2 },
+    .{ -HALF_SQRT_2, HALF_SQRT_2 }, .{ -HALF_SQRT_2, -HALF_SQRT_2 },
     .{ 1, 0 }, .{ 1, 0 }, .{ -0.9659258, 0.2588190 }, .{ -0.9659258, -0.2588190 }
 ];
 }
 
-#scope_file
+#scope_module
 channel_plane_direction :: (stream: *Sound_Stream, plane: Vector2, input: s64) -> Vector2 {
-    source := vbap_source_directions[cast(s64) stream.sound_data.source_directions[input]];
+    source := vbap_source_axes[cast(s64) stream.sound_data.source_directions[input]];
     return .{ plane.x * source.x - plane.y * source.y, plane.y * source.x + plane.x * source.y };
 }
 

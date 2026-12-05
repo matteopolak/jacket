@@ -13,11 +13,9 @@ Audio_Channel :: enum u16 {
     EXTEND_RIGHT :: 7;
 }
 
-// The number of `Audio_Channel` values.
-ACHANNEL_MAX :: #run enum_highest_value(Audio_Channel) + 1;
-// The most channels the output can have: `ACHANNEL_MAX`.
+// The most channels the output can have: `OUTPUT_CHANNEL_CAP`.
 // Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:16], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:56:45], [@jblow-stream-2019-01-29-programming-slideshow-software-from-scratch-0qdfsluqkv0, 0:35:51]
-OUTPUT_CHANNELS_MAX :: ACHANNEL_MAX;
+OUTPUT_CHANNELS_MAX :: OUTPUT_CHANNEL_CAP;
 
 // The most channels one sound can have.
 // Sources: [@jblow-stream-2021-03-24-making-gains, 3:44:10], [@jblow-stream-2019-01-29-compiler-programming-7, 0:26:34], [@jblow-stream-2019-01-29-programming-slideshow-software-from-scratch-0qdfsluqkv0, 0:35:51]
@@ -62,21 +60,16 @@ Scale_Mapping :: struct {
     dvolume_dsample: [OUTPUT_CHANNELS_MAX] float;
 }
 
-// One frame of float samples, one per channel.
-Audio_Sample_Base :: struct {
-    channels: [MAX_CHANNELS_PER_SOUND] float;
-}
-
 // One frame of audio read from a source: a sample for each channel.
 // Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:26:30]
 Audio_Source_Sample :: struct {
-    using base: Audio_Sample_Base;
+    using base: Sample_Frame;
 }
 
 // One frame of audio being mixed for the output: a sample for each channel.
 // Sources: [@jblow-stream-2019-09-04-lets-try-make-lockfree-data-structures, 0:26:30]
 Audio_Dest_Sample :: struct {
-    using base: Audio_Sample_Base;
+    using base: Sample_Frame;
 }
 
 // A loaded sound: raw 16-bit samples, or compressed data that is decoded while it plays.
@@ -191,24 +184,6 @@ Sound_Stream :: struct {
 
     initial_samples_fetched: s64;
     samples_needed_to_start_playing: s64;
-}
-
-// What a backend reports about the output it opened.
-Backend_Properties :: struct {
-    initted := false;
-
-    num_channels: s32;
-    channel_names: [] string;
-
-    output_sampling_rate: s32;
-}
-
-// An audio output the system offers: its `name`, the `hints` the backend gives for it and its
-// `device_index`.
-Output_Device :: struct {
-    name: string;
-    hints: [] string;
-    device_index: s64;
 }
 
 // The settings of the sound player.
