@@ -1,5 +1,5 @@
 #import "Basic";
-Z :: #import "Zip_File_Directory";
+Z :: #import "internal/archives/central-directory";
 F :: #import "File";
 #import "Extensions/Environment";
 
@@ -37,7 +37,7 @@ run_cases :: () {
     filename := sprint("%valid.zip", fixture_root);
 
     defer free(filename);
-    ok, directory := Z.load_zip_directory(filename);
+    ok, directory := Z.read_central_directory(filename);
 
     assert(ok && !F.is_valid(directory.file));
     assert(directory.name == filename && directory.entries.count == 2);
@@ -49,13 +49,13 @@ run_cases :: () {
     assert(second.chunk_len == 3 && second.chunk_offset > first.chunk_offset);
     assert(first.filename.data >= directory.memory_block.data);
     assert(first.filename.data + first.filename.count <= directory.memory_block.data + directory.memory_block.count);
-    Z.deinit(*directory);
+    Z.release_central_directory(*directory);
     assert(directory.entries.count == 0 && directory.memory_block.count == 0 && directory.name.count == 0);
-    ok, directory = Z.load_zip_directory(filename, false);
+    ok, directory = Z.read_central_directory(filename, false);
     assert(ok && F.is_valid(directory.file));
     retained := directory.file;
 
-    Z.deinit(*directory);
+    Z.release_central_directory(*directory);
     assert(F.is_valid(retained));
     assert(F.file_set_position(retained, 0));
     header: [4] u8;
@@ -66,23 +66,23 @@ run_cases :: () {
     empty_name := sprint("%empty.zip", fixture_root);
 
     defer free(empty_name);
-    ok, directory = Z.load_zip_directory(empty_name);
+    ok, directory = Z.read_central_directory(empty_name);
     assert(ok && directory.entries.count == 0);
-    Z.deinit(*directory);
+    Z.release_central_directory(*directory);
 
     // Flag bit 3 (a trailing data descriptor) changes nothing the central directory says.
     descriptor_name := sprint("%descriptor.zip", fixture_root);
 
     defer free(descriptor_name);
-    ok, directory = Z.load_zip_directory(descriptor_name);
+    ok, directory = Z.read_central_directory(descriptor_name);
     assert(ok && directory.entries.count == 2 && directory.entries[0].bit_flag & 8 != 0);
     assert(directory.entries[0].filename == "first.txt" && directory.entries[0].compressed_len == 5);
-    Z.deinit(*directory);
+    Z.release_central_directory(*directory);
 
     for path: string.["truncated", "bounds", "zip64", "multidisk", "count", "late-name", "signature"] {
         name := sprint("%%.zip", fixture_root, path);
         defer free(name);
-        ok, directory = Z.load_zip_directory(name);
+        ok, directory = Z.read_central_directory(name);
         assert(!ok && directory.entries.count == 0 && !F.is_valid(directory.file));
     }
 

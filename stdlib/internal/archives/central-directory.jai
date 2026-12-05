@@ -1,9 +1,44 @@
+#import "Basic";
+#import "File";
+
+// One entry of a zip file's central directory. The size fields keep the central directory's names: `compressed_len`
+// is the compressed size and `chunk_len` the uncompressed size. `filename` points into the directory's
+// `memory_block`.
+Zip_Entry :: struct {
+    // Where this entry's central directory record starts in the file.
+    position_in_file: s64;
+    version_made_by: u16;
+    version_needed_to_extract: u16;
+    bit_flag: u16;
+    crc: u32;
+    compressed_len: u32;
+    chunk_len: u32;
+    name_len: u16;
+    extra_field_len: u16;
+    file_comment_len: u16;
+    internal_attributes: u16;
+    external_attributes: u32;
+    // Offset of the entry's local file header.
+    chunk_offset: u32;
+    filename: string;
+}
+
+// The table of contents of a zip file, read by [read_central_directory].
+Zip_Directory :: struct {
+    // The file, still open when `read_central_directory` was asked to keep it.
+    file: File;
+    name: string;
+    entries: [..] Zip_Entry;
+    // The central directory bytes that every entry's `filename` points into.
+    memory_block: string;
+}
+
 // Frees the directory's name, entries and memory (not the file, if one is still open).
-deinit :: (dir: *Zip_Directory) {
+release_central_directory :: (dir: *Zip_Directory) {
     free(dir.name);
     array_free(dir.entries);
     free(dir.memory_block);
-    // The public contract deliberately leaves any retained file to its caller.
+    // A retained file is left to the caller.
     retained := dir.file;
 
     dir.* = .{};
@@ -12,17 +47,9 @@ deinit :: (dir: *Zip_Directory) {
 
 // Reads the central directory of a zip file. Returns false when the file cannot be opened or is not
 // a classic zip (zip64 archives are refused). An entry with a trailing data descriptor (flag bit 3)
-// is read like any other: its CRC and sizes are in the central directory. Call `deinit` on the
+// is read like any other: its CRC and sizes are in the central directory. Call `release_central_directory` on the
 // result. The file is closed afterwards unless `close_file` is false.
-//
-// ```jai,no_run
-// ok, dir := load_zip_directory("assets.zip");
-// if ok {
-//     defer deinit(*dir);
-//     for dir.entries print("%\n", it.filename);
-// }
-// ```
-load_zip_directory :: (zip_filename: string, close_file := true) -> (success: bool, dir: Zip_Directory) {
+read_central_directory :: (zip_filename: string, close_file := true) -> (success: bool, dir: Zip_Directory) {
     file, opened := file_open(zip_filename, log_errors = false);
     if !opened return false, .{};
 
@@ -32,7 +59,7 @@ load_zip_directory :: (zip_filename: string, close_file := true) -> (success: bo
 
     defer {
         if !completed {
-            deinit(*result);
+            release_central_directory(*result);
             file_close(*file);
         }
     }
@@ -135,8 +162,6 @@ load_zip_directory :: (zip_filename: string, close_file := true) -> (success: bo
 }
 
 #scope_file
-#import "Basic";
-#import "File";
 
 // Fixed parts of the end-of-central-directory record and of a central directory entry.
 END_RECORD_SIZE :: 22;

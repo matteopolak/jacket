@@ -24,7 +24,7 @@ Rough edges hit while writing game2d. Fixed ones name the commit subject; open o
 - Input has no scale-change event. Scale is queried each frame; the existing resize records cover Windows suggested-rectangle resizing. Live mixed-DPI Windows monitor moves and X11 resource changes still need desktop validation.
 
 - Diagnostics: `cast(u16) x << 8` parses as the cast of the shifted value; the jailint shift-overflow lint caught it, the compiler did not warn.
-- Compile time: the game (about all of Simp, Sound_Player, Zip, Deflate) takes noticeably longer than the server; no incremental build.
+- Compile time: the game (about all of Simp, Sound_Player, Archive) takes noticeably longer than the server; no incremental build.
 - IDE: no cross-module rename across `#import,dir` project boundaries was tried; not evaluated.
 
 ## Coverage
@@ -33,6 +33,6 @@ Rough edges hit while writing game2d. Fixed ones name the commit subject; open o
 |---|---|---|
 | Window/render | Simp, Window_Creation, Input, Gamepad | SDL3, WebGPU (by design) |
 | Audio | Sound_Player, stb_vorbis, Wav_File | |
-| Files | File_Watcher, Zip_File_Directory, lz4, xxHash, Deflate | |
+| Files | File_Watcher, Archive, lz4, xxHash | |
 | Data | PCG, Bucket_Array, Pool | |
 | Server | Http, Postgres, Tls, Io, Json, Args | HTTP/2 |

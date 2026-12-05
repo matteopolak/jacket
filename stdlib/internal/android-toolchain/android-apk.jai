@@ -32,7 +32,7 @@ read_apk_image :: (filepath: string) -> Apk_Image {
     apk: Apk_Image;
     apk.filepath = filepath;
     directory_ok: bool;
-    directory_ok, apk.zip_dir = Archive_Directory.load_zip_directory(filepath);
+    directory_ok, apk.zip_dir = Archive_Directory.read_central_directory(filepath);
     if !directory_ok {
         archive_fail("APK ZIP directory could not be loaded");
         return .{};
@@ -57,13 +57,13 @@ read_apk_image :: (filepath: string) -> Apk_Image {
 
 // Frees what [read_apk_image] allocated and zeroes `apk`.
 release_apk_image :: (apk: *Apk_Image) {
-    Archive_Directory.deinit(*apk.zip_dir);
+    Archive_Directory.release_central_directory(*apk.zip_dir);
     free(apk.data);
     memset(apk, 0, size_of(Apk_Image));
 }
 
 #scope_module
-Archive_Directory :: #import "Zip_File_Directory";
+Archive_Directory :: #import "internal/archives/central-directory";
 
 // Finds the end record, then the central directory and the optional signing block before it, and stores views
 // of each region in `apk`. Returns false when the layout is inconsistent.

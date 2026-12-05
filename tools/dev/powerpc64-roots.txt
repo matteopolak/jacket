@@ -90,7 +90,6 @@ Window_Type
 Windows_Registry
 Windows_Resources
 Xar
-Zip_File_Directory
 executable_formats
 linux_build
 md5

@@ -944,7 +944,7 @@ OFFICIAL_MODULE_NAMES = frozenset(
     Text_File_Handler Wav_File Sound_Player Debug Check Clipboard Curl Deep_Copy Gamepad GetRect
     Jai_Lexer Keymap Machine_X64 POSIX Windows Linux X11 SDL freetype stb_image stb_image_write
     stb_image_resize stb_vorbis Vulkan ImGui Metal Objective_C MacOS_Bundler Base64 Crc md5 xxHash
-    meow_hash lz4 Zip_File_Directory Program_Print Iprof Treemap IntroSort RadixSort Relative_Pointers
+    meow_hash lz4 Program_Print Iprof Treemap IntroSort RadixSort Relative_Pointers
     Remap_Context Soa SIMD Srgb Subtitles Tracy PCG Float16 Code_Visit Color_Interpolation
     Default_Metaprogram Minimal_Metaprogram Metaprogram_Plugins Bindings_Generator Generate_C_Header
     Project_Generator Windows_Registry Windows_Resources Windows_Utf8 Autorun BuildCpp Icon Ico_File
