@@ -10,8 +10,9 @@
 //! Safety of the interpreted program matters here (the interpreter uses real memory): nothing
 //! generated forms a pointer from an integer, leaves a pointer uninitialized with `---`, or keeps a
 //! pointer past its scope. Pointers only come from `*local`, and null dereferences trap.
-use arbitrary::{Result, Unstructured};
 use std::fmt::Write as _;
+
+use arbitrary::{Result, Unstructured};
 
 /// The value types the generator can produce expressions for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

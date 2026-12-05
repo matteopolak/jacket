@@ -7,7 +7,7 @@ Disabled :: #import "Check"(CHECK_BINDINGS = false);
     workspace := compiler_create_workspace("Original configured binding check");
     header: Code_Procedure_Header;
     header.name = "original_jai_name";
-    header.foreign_function_name = "invalid_foreign_name";
+    header.foreign_function_name = "_Z!invalid_foreign_name";
     header.type = type_info(#type () -> s32 #c_call);
     header.procedure_flags = .ELSEWHERE;
     typed := Typechecked(Code_Procedure_Header).{ expression = *header };

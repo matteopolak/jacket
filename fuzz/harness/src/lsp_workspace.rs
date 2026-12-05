@@ -9,11 +9,12 @@
 //!
 //! The input is up to three NUL-separated files, then optionally a NUL and the script's bytes;
 //! without the script (a plain seed) it comes from a hash of the files. A failed check panics.
-use crate::jailint_fix::{apply, offset};
 use arbitrary::{Result, Unstructured};
 use jai_language_server::{
     Diagnostic, DiagnosticCode, DiagnosticSeverity, DocumentUri, Limits, Range, Session, TextChange,
 };
+
+use crate::jailint_fix::{apply, offset};
 
 const NAMES: [&str; 3] = ["main.jai", "a.jai", "b.jai"];
 /// Edits, renames and checks per input; each request compiles the workspace again.

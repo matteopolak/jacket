@@ -9,9 +9,10 @@
 //! The checks that need an edit mapped through the text (`Config::outside`) are off here: they
 //! have known cases (code another target compiles, compile-time code reading its own text) that
 //! a fuzzer would only rediscover.
+use std::time::Duration;
+
 use arbitrary::Unstructured;
 use jai_language_server::DocumentUri;
-use std::time::Duration;
 
 #[path = "../../../crates/jai-language-server/examples/support/typing_session.rs"]
 #[allow(dead_code, clippy::pedantic)]

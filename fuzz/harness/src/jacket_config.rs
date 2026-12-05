@@ -3,8 +3,9 @@
 //! The input is the text of a `jacket.toml`. Every input must load without panicking (a bad file
 //! is an error), loading agrees with parsing, and settings serialize and read back to the same
 //! settings.
-use jacket_config::{Config, Files, load, parse};
 use std::path::Path;
+
+use jacket_config::{Config, Files, load, parse};
 
 /// One `/p/jacket.toml` in memory.
 struct One(String);

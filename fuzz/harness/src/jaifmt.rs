@@ -13,9 +13,10 @@
 //! - the formatter ran out of its (generous) interpreter budget: it is linear in the input.
 //!
 //! Input the formatter refuses (text that does not lex, unbalanced brackets) is fine.
+use std::collections::BTreeMap;
+
 use jai_wasm::play::{PlayOptions, run_with};
 use jaic::source::FileId;
-use std::collections::BTreeMap;
 
 /// The driver: format `/workspace/input.jai` with the config in `/workspace/jacket.toml`, twice.
 /// Exit codes: 0 formatted (stdout holds the text), 1 refused, 2 internal check failed,
@@ -73,7 +74,12 @@ fn tokens(text: &str) -> Option<Vec<String>> {
 fn syntax(text: &str) -> Option<String> {
     // Spans, ids and the offset an `#import` expression's hidden name is numbered by all move
     // when only the layout does.
-    const BLANKED: [&str; 4] = ["start: ", "end: ", "AstId(", jaic::ast::EXPRESSION_IMPORT_PREFIX];
+    const BLANKED: [&str; 4] = [
+        "start: ",
+        "end: ",
+        "AstId(",
+        jaic::ast::EXPRESSION_IMPORT_PREFIX,
+    ];
     let file = jaic::parser::parse_file(FileId(0), text).ok()?;
     let tree = format!("{:?}", file.stmts);
     let mut out = String::with_capacity(tree.len());

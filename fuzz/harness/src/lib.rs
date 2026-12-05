@@ -37,16 +37,16 @@ pub use windows_imports::windows_imports;
 pub fn verbose() -> bool {
     ::jacket_config::env::FUZZ_VERBOSE.is_set()
 }
+use std::collections::BTreeMap;
+
+use jai_language_server::{DocumentUri, Limits, Position, Session, TextChange};
+use jai_wasm::play::{PlayOptions, run_with};
+use jaic::source::FileId;
 pub use jaifmt::jaifmt;
 pub use jailint_fix::jailint_fix;
 pub use lsp_edits::lsp_edits;
 pub use lsp_typing::lsp_typing;
 pub use lsp_workspace::lsp_workspace;
-
-use jai_language_server::{DocumentUri, Limits, Position, Session, TextChange};
-use jai_wasm::play::{PlayOptions, run_with};
-use jaic::source::FileId;
-use std::collections::BTreeMap;
 
 /// Interpreter steps one input may execute (compile time and `main` together). Importing
 /// `Basic` and printing costs well under a tenth of this.

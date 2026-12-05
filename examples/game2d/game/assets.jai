@@ -131,8 +131,8 @@ load_sound :: (assets: *Assets, id: Sound_Id) -> bool {
     if !ok return false;
 
     // The sound's bytes stay in `buffer` for as long as the sound lives. A reload decodes into the same
-    // `Sound_Data` so pointers to it stay good: `replace_sound_data` ends the streams that play the old
-    // one and frees its bytes.
+    // `Sound_Data` so pointers to it stay good: the streams that play the old one end first, then its
+    // bytes are freed.
     decoded := SP.load_audio_data(name, cast(string) bytes);
 
     if !decoded.loaded {
@@ -143,7 +143,13 @@ load_sound :: (assets: *Assets, id: Sound_Id) -> bool {
 
     existing := assets.sounds[cast(s64) id];
 
-    if existing return SP.replace_sound_data(existing, decoded);
+    if existing {
+        SP.stop_stream_abruptly(existing);
+        free(existing.buffer.data);
+        existing.* = decoded;
+
+        return true;
+    }
 
     data := New(SP.Sound_Data);
 
