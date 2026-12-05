@@ -34,7 +34,7 @@ main :: () {
 
     #if OS == .MACOS || OS == .LINUX {
         name = "";
-        flags = cast(Allocator_Caps) cast(u64) O.overwriting_allocator_proc(.CAPS, 0, 0, *name, null);
+        flags = cast(Allocator_Caps) cast(u64) O.fill_allocator_proc(.CAPS, 0, 0, *name, null);
         assert(name.count > 0 && flags == (.MULTIPLE_THREADS | .FREE | .HINT_I_AM_A_DEBUG_ALLOCATOR));
         saved = name;
         name = "";
@@ -54,7 +54,7 @@ main :: () {
 
 #scope_file
 #if OS == .MACOS || OS == .LINUX {
-    O :: #import "Overwriting_Allocator";
+    O :: #import "internal/overwriting-allocator";
     U :: #import "Unmapping_Allocator";
 }
 
