@@ -84,24 +84,5 @@ Process_Result :: struct {
     signal: s32;
 }
 
-// Whether `create_process` and `run_command` put quotes around the arguments they are given. Windows starts a program from one
-// command-line string, so the arguments are joined into it.
-//
-// `QUOTE_IF_NEEDED` (the default) quotes an argument that has spaces, tabs, quotes or is empty, with the escaping that most programs
-// (those using the C runtime's rules) undo. `NEVER_QUOTE` joins the arguments with spaces as they are, for a caller who has
-// built the command line, or whose program has its own rules.
-//
-// ```jai,only(windows)
-// result, out, err, timed_out := run_command("cmd.exe", "/c", "echo", "a", capture_and_return_output = true, timeout_ms = 5000);
-// assert(!timed_out && result.type == .EXITED);
-// free(out);
-// free(err);
-// ```
-// Sources: [@valigo-2025-10-15-test-runner-from-scratch-advanced, 1:48:33], [@jblow-stream-2022-11-01-delivering-value-people, 0:51:30], [@n00bmind/dumpty, src/app.jai:1745]
-Process_Argument_Quoting :: enum {
-    QUOTE_IF_NEEDED :: 0;
-    NEVER_QUOTE :: 1;
-}
-
 #scope_file
 Windows_Api :: #import "internal/bindings/windows-api";

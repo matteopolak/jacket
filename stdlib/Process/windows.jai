@@ -16,7 +16,7 @@ init_named_pipe_pair :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, 
 // Starts the program `args[0]` with the arguments `args[1..]` and returns `true` once it is running; the result comes later from
 // `get_process_result`. `process` must be a fresh `Process`.
 //
-// The arguments become one command line, quoted as `arg_quoting` says, with a limit of 32766 UTF-16 units. It returns `false`
+// The arguments become one command line, quoted so each argument arrives as one piece (an argument with spaces, tabs or quotes, or an empty one, is wrapped in quotes), with a limit of 32766 UTF-16 units. It returns `false`
 // when there is no program name, when `process` is in use, when the command line is too long or the program cannot be started.
 // The program is searched for the way `CreateProcess` does, so give a full path or a name with `.exe`.
 //
@@ -37,8 +37,8 @@ init_named_pipe_pair :: (pipe: *Process.Pipe, is_input: bool) -> success: bool, 
 // assert(finished && result.type == .EXITED && result.exit_code == 0);
 // ```
 // Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:11:26], [@valigo-2025-10-15-test-runner-from-scratch-advanced, 0:44:23], [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 3:57:49]
-create_process :: (process: *Process, args: ..string, working_directory := "", capture_and_return_output := false, arg_quoting := Process_Argument_Quoting.QUOTE_IF_NEEDED, kill_process_if_parent_exits := true) -> success: bool {
-    return native_launch(process, args, working_directory, capture_and_return_output, kill_process_if_parent_exits, arg_quoting != .NEVER_QUOTE);
+create_process :: (process: *Process, args: ..string, working_directory := "", capture_and_return_output := false, kill_process_if_parent_exits := true) -> success: bool {
+    return native_launch(process, args, working_directory, capture_and_return_output, kill_process_if_parent_exits);
 }
 
 // Releases a `Process`: closes its pipes and handles and leaves it as a fresh record. Unlike on Unix it does not wait for the
