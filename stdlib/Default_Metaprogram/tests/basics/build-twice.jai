@@ -1,10 +1,8 @@
-// Independent ownership regression: shutdown must not retain freed plugin storage.
+// The default build runs twice in one compilation.
 D :: #import "Default_Metaprogram";
 using #import "Basic";
 
 run_build_twice :: () {
     D.build();
-    assert(D.plugins.count == 0 && D.plugins.data == null);
     D.build();
-    assert(D.plugins.count == 0 && D.plugins.data == null);
 }

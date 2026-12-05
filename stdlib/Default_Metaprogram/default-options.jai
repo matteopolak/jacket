@@ -80,7 +80,7 @@ parse_build_arguments :: (arguments: [] string, options: C.Build_Options, apply_
             case "-help"; #through;
             case "-?"; request.help = true;
             case "-version"; request.version = true;
-            case "-verbose"; if apply_actions verbose = true;
+            case "-verbose"; if apply_actions verbose_build = true;
             // The Check plugin runs only when `+Check` asks for it; these are accepted and do nothing.
             case "-no_check"; #through;
             case "-check_bindings"; #through;

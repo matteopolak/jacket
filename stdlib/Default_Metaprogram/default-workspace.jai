@@ -1,8 +1,8 @@
 #scope_module
 
 shutdown_plugins :: () {
-    for p: plugins if p.shutdown p.shutdown(p);
-    array_reset(*plugins);
+    for p: loaded_plugins if p.shutdown p.shutdown(p);
+    array_reset(*loaded_plugins);
 }
 
 execute_default_build :: () {
@@ -32,7 +32,7 @@ execute_default_build :: () {
 
     if request.help {
         write_string(HELP_STRING);
-        for p: plugins if p.log_help p.log_help(p);
+        for p: loaded_plugins if p.log_help p.log_help(p);
     }
 
     if request.version print("%\n", C.compiler_get_version_info(null));
@@ -93,14 +93,14 @@ execute_default_build :: () {
         configure_parent_output(true);
     }
 
-    if verbose {
+    if verbose_build {
         print("Default build arguments: %\n", arguments);
         print("Working directory: %\nOutput: %/%\n", directory, request.options.output_path, request.options.output_executable_name);
     }
 
     C.set_build_options(request.options, w);
     flags: C.Intercept_Flags;
-    for p: plugins if p.before_intercept p.before_intercept(p, *flags);
+    for p: loaded_plugins if p.before_intercept p.before_intercept(p, *flags);
 
     C.compiler_begin_intercept(w, flags);
 
@@ -117,7 +117,7 @@ execute_default_build :: () {
     }
 
     for code: request.snippets C.add_build_string(code, w);
-    for p: plugins if p.add_source p.add_source(p);
+    for p: loaded_plugins if p.add_source p.add_source(p);
 
     message_loop(w);
 }

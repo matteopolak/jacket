@@ -5,13 +5,7 @@
 // to the next `+Name` or a lone `-`. A lone `-` ends plugin and option parsing; the arguments after it go to
 // the program as its compile-time command line.
 //
-// Invalid options exit with status 1. The plugins in [plugins] receive every compiler message until the build
-// completes.
-
-// The plugins that were added to the build.
-plugins: [..] *C.Metaprogram_Plugin;
-// Set to print what the build does.
-verbose := false;
+// Invalid options exit with status 1. The plugins receive every compiler message until the build completes.
 
 // The help text of the default build.
 // Sources: [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:37:00], [@jblow-stream-2025-07-14-compiler-game-programming, 2:38:54], [@jblow-stream-2022-07-11-bananas-resurrection, 2:59:46]
@@ -71,7 +65,7 @@ message_loop :: (w: Workspace) {
             return;
         }
 
-        for p: plugins if p.message p.message(p, message);
+        for p: loaded_plugins if p.message p.message(p, message);
 
         if message.workspace == w && message.kind == .COMPLETE {
             complete := cast(*C.Message_Complete) message;
@@ -81,7 +75,7 @@ message_loop :: (w: Workspace) {
     }
 
     C.compiler_end_intercept(w);
-    for p: plugins if p.finish p.finish(p);
+    for p: loaded_plugins if p.finish p.finish(p);
 
     shutdown_plugins();
     if failed C.compiler_set_workspace_status(.FAILED, w);
@@ -93,6 +87,12 @@ C :: #import "Compiler";
 S :: #import "String";
 F :: #import "File";
 P :: #import "Extensions/Build_Profile";
+
+// The plugins that were added to the build.
+loaded_plugins: [..] *C.Metaprogram_Plugin;
+// Set by `-verbose` to print what the build does.
+verbose_build := false;
+
 #load "default-options.jai";
 #load "default-workspace.jai";
 #load "default-plugins.jai";

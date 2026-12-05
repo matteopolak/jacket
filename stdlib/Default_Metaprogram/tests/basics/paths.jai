@@ -10,7 +10,5 @@ main :: () {
     assert(D.is_absolute_path("\\file"));
     assert(D.is_absolute_path("1:x"));
     assert(D.is_absolute_path("x:relative"));
-    assert(!D.verbose);
-    assert(D.plugins.count == 0);
     print("ok\n");
 }

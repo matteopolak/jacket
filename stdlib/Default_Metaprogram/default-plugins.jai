@@ -13,5 +13,5 @@ initialize_plugins :: (w: Workspace, request: *Build_Request) -> bool {
         array_add(*requested, entry);
     }
 
-    return M.init_plugins(requested, *plugins, w);
+    return M.init_plugins(requested, *loaded_plugins, w);
 }
