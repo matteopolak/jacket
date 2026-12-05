@@ -5,14 +5,12 @@ S :: #import "Simp";
 main :: () {
     I.input_button_states[8] = .DOWN | .START;
     I.input_button_states[9] = .END;
-    I.touch_pointers[0].state = .DOWN | .START;
     I.mouse_delta_x = 12;
     I.add_resize_record(0, 320, 200);
     assert(I.get_window_resizes().count == 1);
     I.input_per_frame_event_and_flag_update();
     assert(I.input_button_states[8] == .DOWN);
     assert(I.input_button_states[9] == .NONE);
-    assert(I.touch_pointers[0].state == .DOWN);
     assert(I.mouse_delta_x == 0);
     assert(I.get_window_resizes().count == 0);
     size, stride := S.get_image_size(.RGBA8, 7, 3);

@@ -4,12 +4,10 @@ set_custom_cursor_handling :: (is_custom: bool) {
     custom_cursor = is_custom;
 }
 
-#scope_module
 // A program that handles the cursor itself keeps whatever cursor it set on a window. Otherwise
 // the window's cursor goes back to the default as the pointer moves over it, as on the other
 // platforms.
 custom_cursor := false;
-#scope_export
 
 // Collects the events of all windows into `events_this_frame` and the button states. Call once per frame.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:558], [@irvingwash/pcompa, main.jai:210], [@arjenwitteveen/jai-midi, examples/keys.jai:86]

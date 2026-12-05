@@ -88,15 +88,6 @@ Event :: struct {
     window: Window_Type;
 }
 
-#scope_module
-// The state and position of one finger on a touch screen.
-Touch_Pointer_Info :: struct {
-    state: Key_Current_State;
-    window_position_x: float;
-    window_position_y: float;
-}
-#scope_export
-
 // A window's new size, from `get_window_resizes`.
 // Sources: [@konnortimmons1297/code_searcher, code_search.jai:561], [@irvingwash/pcompa, main.jai:213], [@arjenwitteveen/jai-midi, examples/keys.jai:89]
 Window_Resize_Record :: struct {

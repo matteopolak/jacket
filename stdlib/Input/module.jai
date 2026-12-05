@@ -55,20 +55,12 @@ mouse_delta_y: int;
 // How far the mouse wheel turned since the last `update_window_events`.
 // Sources: [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 1:42:36], [@jblow-stream-2021-08-26-juicing-2, 1:33:57], [@jblow-stream-chaos-can-we-kill-him, 0:48:53]
 mouse_delta_z: int;
-#scope_module
-// The state of each touch pointer.
-touch_pointers: [10] Touch_Pointer_Info;
 
-#scope_export
 #if OS == .MACOS {
-    #scope_module
     // Whether the window is minimized.
     window_minimized := false;
-    #scope_export
-    #scope_module
     // Events that the program or a library made up, to be handed out with the real ones.
     osx_externally_generated_events: [..] Event;
-    #scope_export
 
     #load "cocoa-events.jai";
 }
@@ -76,15 +68,11 @@ touch_pointers: [10] Touch_Pointer_Info;
 #if OS == .WINDOWS {
     Gamepad_Lib :: #import "Gamepad";
 
-    #scope_module
     // Whether the window is minimized.
     window_minimized := false;
-    #scope_export
-    #scope_module
     // The procedure that is called when a gamepad connects or disconnects. Its arguments are the
     // device path, whether it connected and whether it is an Xbox controller.
     the_gamepad_handler: (wide_path: *u16, connect: bool, is_xbox: bool);
-    #scope_export
 }
 
 // The windows resized since the last `update_window_events`.
@@ -126,7 +114,6 @@ add_resize_record :: (hwnd: Window_Type, width: s32, height: s32) {
 input_per_frame_event_and_flag_update :: () {
     // A new frame retains held buttons and discards transition flags.
     for *state: input_button_states state.* &= .DOWN;
-    for *pointer: touch_pointers pointer.state &= .DOWN;
     for *event: events_this_frame Basic.array_free(event.files);
 
     Basic.array_reset_keeping_memory(*events_this_frame);
