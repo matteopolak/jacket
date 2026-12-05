@@ -22,39 +22,36 @@ Zone_Timing_Record :: struct {
     max_recursion: s64;
 }
 
-// How many times `zone` already appears on the open-zone stack above `top`.
+// How many times `zone` is already open above `top`, or -1 (with an error logged) if the parent chain
+// loops or the count would overflow.
 open_copies_of :: (top: *Call_Node, zone: *Zone) -> s32 {
     if !zone return 0;
 
-    slow := top;
-    fast := top;
+    copies: s32;
+    walker := top;
+    runner := top;
 
-    while fast && fast.parent {
-        slow = slow.parent;
-        fast = fast.parent.parent;
-        if slow == fast {
+    // The runner moves two parents for every one of the walker's, so they meet only on a loop.
+    while walker {
+        if walker.zone == zone {
+            if copies == 0x7fffffff {
+                log_error("Iprof: recursion depth is not representable\n");
+                return -1;
+            }
+
+            copies += 1;
+        }
+
+        walker = walker.parent;
+        runner = ifx runner && runner.parent then runner.parent.parent else null;
+
+        if walker && walker == runner {
             log_error("Iprof: cyclic profiling parent chain\n");
             return -1;
         }
     }
 
-    result: s32;
-    node := top;
-
-    while node {
-        if node.zone == zone {
-            if result == 0x7fffffff {
-                log_error("Iprof: recursion depth is not representable\n");
-                return -1;
-            }
-
-            result += 1;
-        }
-
-        node = node.parent;
-    }
-
-    return result;
+    return copies;
 }
 
 // The most entries the zone hash table grows to.
@@ -93,7 +90,7 @@ node_key :: (z: *Zone, s: *Call_Node) -> u64 #no_aoc {
     return z.hash + cast(u64) s;
 }
 
-// Makes a call tree node for `zone` under `parent`.
+// Allocates a call tree node for `zone` opened under `parent`.
 make_call_node :: (zone: *Zone, parent: *Call_Node) -> *Call_Node {
     prior_runtime_guard := Iprof_Context.set_active(true);
 
@@ -102,19 +99,16 @@ make_call_node :: (zone: *Zone, parent: *Call_Node) -> *Call_Node {
     if !profile_ready init_runtime();
 
     assert(zone != null);
-    depth := open_copies_of(parent, zone);
+    copies := open_copies_of(parent, zone);
 
-    assert(depth >= 0, "Iprof: invalid profiling parent chain");
+    assert(copies >= 0, "Iprof: invalid profiling parent chain");
     push_allocator(profile_owner);
-    node := cast(*Call_Node) Profile_Pool.get(*profile_pool, size_of(Call_Node));
+    fresh := cast(*Call_Node) Profile_Pool.get(*profile_pool, size_of(Call_Node));
 
-    assert(node != null, "Iprof: profiling pool allocation failed");
-    node.* = .{};
-    node.zone = zone;
-    node.parent = parent;
-    node.recursion_depth = depth;
+    assert(fresh != null, "Iprof: profiling pool allocation failed");
+    fresh.* = .{ zone = zone, parent = parent, recursion_depth = copies };
 
-    return node;
+    return fresh;
 }
 
 // Adds a node to the zone hash table, growing the table when it is half full.
@@ -130,22 +124,22 @@ add_node_to_table :: (q: *Call_Node) #no_aoc {
     profile_insert_slot(q);
 }
 
-// Calls `func` on every node of the call tree.
-each_node :: (func: (z: *Call_Node)) {
+// Calls `visit` on every node of the call tree. The nodes are collected first, so a visit may open
+// zones and grow the table.
+each_node :: (visit: (node: *Call_Node)) {
     prior_runtime_guard := Iprof_Context.set_active(true);
 
     defer Iprof_Context.set_active(prior_runtime_guard);
 
-    assert(func != null, "Iprof: traversal requires a callback");
+    assert(visit != null, "Iprof: traversal requires a callback");
     if !profile_ready return;
 
-    // Nodes are persistent; table storage may be replaced during callbacks.
     push_allocator(profile_owner);
-    snapshot: [..] *Call_Node;
+    nodes: [..] *Call_Node;
 
-    defer array_free(snapshot);
-    for node: zone_hash if node array_add(*snapshot, node);
-    for node: snapshot func(node);
+    defer array_free(nodes);
+    for entry: zone_hash if entry array_add(*nodes, entry);
+    for nodes visit(it);
 }
 
 #scope_file

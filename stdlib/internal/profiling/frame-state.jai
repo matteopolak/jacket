@@ -157,25 +157,26 @@ spread_ratio :: (variance: float64, value: float64) -> float64 {
     return min(cast(float64) 1, ratio);
 }
 
-// Adds a node's self time to the hierarchical time of each ancestor, counting a recursive zone once.
-add_to_ancestors :: (c: *Call_Node) {
-    assert(c != null);
-    ancestor := c;
+// Whether the zone of `ancestor` is open again between `node` and `ancestor` (`ancestor` itself not counted).
+open_between :: (node: *Call_Node, ancestor: *Call_Node) -> bool {
+    probe := node;
+
+    while probe != ancestor {
+        if probe.zone == ancestor.zone return true;
+        probe = probe.parent;
+    }
+
+    return false;
+}
+
+// Adds a node's self time to the hierarchical time of each ancestor. A zone that is open several
+// times in a row is only credited once.
+add_to_ancestors :: (node: *Call_Node) {
+    assert(node != null);
+    ancestor := node;
+
     while ancestor && ancestor.zone {
-        probe := c;
-        duplicate := false;
-
-        while probe != ancestor {
-            if probe.zone == ancestor.zone {
-                duplicate = true;
-                break;
-            }
-
-            probe = probe.parent;
-        }
-
-        if !duplicate ancestor.total_hier_ticks += c.total_self_ticks;
-
+        if !open_between(node, ancestor) ancestor.total_hier_ticks += node.total_self_ticks;
         ancestor = ancestor.parent;
     }
 }
@@ -199,20 +200,24 @@ add_graph_figures :: (c: *Call_Node) {
     profile_add_graph(c);
 }
 
-// Orders two rows by one of the report's columns, largest first, then by name.
-compare_by_column :: (p: Report_Line, q: Report_Line, column: s64) -> s64 {
+// The figure a report column sorts by: the three times and counts, then the heat.
+column_value :: (row: Report_Line, column: s64) -> float64 {
     assert(column >= 0 && column < NUM_VALUES);
-    a := ifx column == 3 then p.heat else p.array_aliased_values[column];
-    b := ifx column == 3 then q.heat else q.array_aliased_values[column];
+    return ifx column == 3 then row.heat else row.array_aliased_values[column];
+}
 
-    if a > b return -1;
-    if a < b return 1;
-    if p.name.count < q.name.count return -1;
-    if p.name.count > q.name.count return 1;
+// Orders two rows by a report column, largest first. Equal figures go by shorter name, then by bytes.
+compare_by_column :: (p: Report_Line, q: Report_Line, column: s64) -> s64 {
+    first := column_value(p, column);
+    second := column_value(q, column);
 
-    for i: 0..p.name.count - 1 {
-        if p.name[i] < q.name[i] return -1;
-        if p.name[i] > q.name[i] return 1;
+    if first > second return -1;
+    if first < second return 1;
+    if p.name.count != q.name.count return ifx p.name.count < q.name.count then -1 else 1;
+
+    for 0..p.name.count - 1 {
+        if it >= p.name.count break;
+        if p.name[it] != q.name[it] return ifx p.name[it] < q.name[it] then -1 else 1;
     }
 
     return 0;
