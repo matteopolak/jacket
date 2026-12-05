@@ -31,7 +31,7 @@ main :: () {
     C.os_clipboard_set_bitmap(2, 2, rgb.data, 3);
     #if OS == .MACOS assert(inspect_bitmap(1) == 0, "native clipboard RGB samples differ");
 
-    C.os_clipboard_empty();
+    C.os_clipboard_set_text("");
     print("ok\n");
 }
 

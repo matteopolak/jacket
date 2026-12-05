@@ -70,13 +70,6 @@ os_clipboard_set_text :: (text: string) {
     transferred = true;
 }
 
-// Clears the clipboard.
-os_clipboard_empty :: () {
-    open_clipboard();
-    defer close_clipboard();
-    assert(EmptyClipboard() != 0, "native clipboard clear failed");
-}
-
 // Replaces the clipboard's contents with an image of `width` by `height` pixels, `channels` bytes
 // each (3 for RGB, 4 for RGBA), rows top first; `flip` takes the rows bottom first.
 // Sources: [@kevinw/jai-shooter, src/main.jai:1140]

@@ -1,7 +1,6 @@
 // Reads and writes the system clipboard: text with [os_clipboard_get_text] and
 // [os_clipboard_set_text], images with [os_clipboard_set_bitmap]. On Linux it uses X11, and each
-// procedure has an overload that takes the X11 window to act for. `os_clipboard_empty` is
-// missing there.
+// procedure has an overload that takes the X11 window to act for.
 //
 // A failure the system reports fails an `assert`.
 //

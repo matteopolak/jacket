@@ -48,17 +48,6 @@ os_clipboard_set_text :: (text: string) {
     if !check_native(ok != 0, "native clipboard text write failed") return;
 }
 
-// Clears the clipboard.
-os_clipboard_empty :: () {
-    pool := new_object("NSAutoreleasePool");
-    if !pool return;
-
-    defer release_object(pool);
-    pb := pasteboard();
-    if !pb return;
-    if !clear_contents(pb) return;
-}
-
 // Replaces the clipboard's contents with an image of `width` by `height` pixels, `channels` bytes
 // each (3 for RGB, 4 for RGBA), rows top first; `flip` takes the rows bottom first.
 // Sources: [@kevinw/jai-shooter, src/main.jai:1140]

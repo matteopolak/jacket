@@ -73,10 +73,9 @@ main :: () {
 }
 
 #scope_file
-// The Linux clipboard has no separate empty operation: storing empty text clears it.
+// Storing empty text clears the clipboard.
 empty_clipboard :: () {
-    #if OS == .LINUX os_clipboard_set_text("");
-    else os_clipboard_empty();
+    os_clipboard_set_text("");
 }
 
 #if OS == .MACOS {
