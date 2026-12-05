@@ -183,7 +183,7 @@ SDL_ICONV_E2BIG :: cast(u64) (0xfffffffffffffffe);
 SDL_ICONV_EILSEQ :: cast(u64) (0xfffffffffffffffd);
 SDL_ICONV_EINVAL :: cast(u64) (0xfffffffffffffffc);
 SDL_ASSERT_LEVEL :: 2;
-SDL_LINE :: 179;
+SDL_LINE :: 411;
 SDL_NULL_WHILE_LOOP_CONDITION :: 0x0;
 // name The two types of endianness
 //
@@ -2703,7 +2703,6 @@ SDL_INIT_EVENTS :: 0x00004000;
 SDL_INIT_SENSOR :: 0x00008000;
 SDL_INIT_NOPARACHUTE :: 0x00100000;
 SDL_INIT_EVERYTHING :: 62001;
-SDL_METALVIEW_TAG :: 255;
 // Get the name of the platform.
 //
 // Here are the names returned for some (but not all) supported platforms:
@@ -17837,42 +17836,6 @@ SDL_WasInit :: (flags: Uint32) -> Uint32 #c_call #foreign SDL2;
 //
 // See also: SDL_QuitSubSystem
 SDL_Quit :: () -> void #c_call #foreign SDL2;
-_NSWindow :: struct {} // Native incomplete type; pointers only.
-NSWindow :: _NSWindow;
-// These are the various supported windowing subsystems
-SDL_SYSWM_TYPE :: u32;
-SDL_SYSWM_UNKNOWN :: 0;
-SDL_SYSWM_WINDOWS :: 1;
-SDL_SYSWM_X11 :: 2;
-SDL_SYSWM_DIRECTFB :: 3;
-SDL_SYSWM_COCOA :: 4;
-SDL_SYSWM_UIKIT :: 5;
-SDL_SYSWM_WAYLAND :: 6;
-SDL_SYSWM_MIR :: 7; // no longer available, left for API/ABI compatibility. Remove in 2.1!
-SDL_SYSWM_WINRT :: 8;
-SDL_SYSWM_ANDROID :: 9;
-SDL_SYSWM_VIVANTE :: 10;
-SDL_SYSWM_OS2 :: 11;
-SDL_SYSWM_HAIKU :: 12;
-SDL_SYSWM_KMSDRM :: 13;
-SDL_SYSWM_RISCOS :: 14;
-// Get driver-specific information about a window.
-//
-// You must include SDL_syswm.h for the declaration of SDL_SysWMinfo.
-//
-// The caller must initialize the `info` structure's version by using `SDL_VERSION(&info.version)`,
-// and then this function will fill in the rest of the structure with information about the given
-// window.
-//
-// - window: the window about which information is being requested.
-// - info: an SDL_SysWMinfo structure filled in with window information.
-//
-// Returns SDL_TRUE if the function is implemented and the `version` member
-//          of the `info` struct is valid, or SDL_FALSE if the information
-//          could not be retrieved; call SDL_GetError() for more information.
-//
-// since This function is available since SDL 2.0.0.
-SDL_GetWindowWMInfo :: (window: *SDL_Window, info: *SDL_SysWMinfo) -> SDL_bool #c_call #foreign SDL2;
 
 #scope_file
 #import "Basic";

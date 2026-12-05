@@ -226,11 +226,22 @@ MODULES :: Module.[
         name = "SDL",
         c_enums = true,
         folder = "sdl2-runtime-headers/include/SDL2",
-        headers = .["SDL.h", "SDL_syswm.h"],
-        // Their members depend on the windowing system the headers are read for; `wrappers.jai` declares them for each.
+        headers = .["SDL.h"],
+        // Their members depend on the windowing system: `SDL_syswm` declares them for each.
         omit = .["SDL_SysWMinfo", "SDL_SysWMmsg"],
         library = "SDL2",
         preamble = "#if OS == .WINDOWS {\n    FILE :: struct {}\n} else {\n    #import \"POSIX\";\n}\nSDL2 :: #library,system \"SDL2\";",
+    },
+    .{
+        // The window handles of `SDL_GetWindowWMInfo`, read once per windowing system (`declarations/syswm-<os>.jai`).
+        name = "SDL_syswm",
+        c_enums = true,
+        folder = "sdl2-runtime-headers/include/SDL2",
+        // The header alone is staged in a folder of its own (`generate.py`), so that the SDL headers it includes are system headers and stay unbound.
+        headers = .["@sdl_syswm/SDL_syswm.h"],
+        system_includes = .["sdl2-runtime-headers/include/SDL2", "x11/include", "xorgproto/include", "mingw_w64/mingw-w64-headers/include"],
+        library = "SDL2",
+        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n} else #if OS == .LINUX {\n    #import \"X11\";\n}\nSDL2 :: #library,system \"SDL2\";",
     },
     .{
         name = "X11",

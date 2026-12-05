@@ -8,4 +8,14 @@
 #assert OS == .WINDOWS || OS == .LINUX || OS == .MACOS, "SDL requires its documented native platform";
 
 #load "declarations.jai";
+
+// The window handles of SDL_GetWindowWMInfo are those of the windowing system the program runs on.
+#if OS == .WINDOWS {
+    #load "declarations/syswm-windows.jai";
+} else #if OS == .LINUX {
+    #load "declarations/syswm-linux.jai";
+} else {
+    #load "declarations/syswm-macos.jai";
+}
+
 #load "wrappers.jai";

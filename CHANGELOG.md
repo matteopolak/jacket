@@ -95,6 +95,7 @@ Fuzzing and parser fixes.
 - `Linux` no longer redeclares what `POSIX` binds (`epoll_*`, `inotify_*`, `EPOLL*`, `IN_*`, `RWF_*`), so a program importing both can call `epoll_create1`.
 - A program importing `Socket` and `POSIX` sees one `sockaddr`, `sockaddr_in` and `in_addr` on Linux, macOS and Android.
 - Constants, variables and `#type` aliases get `Sources:` lines too.
+- `SDL_SysWMinfo` and `SDL_SysWMmsg` have the C members of each system, and `SDL_GetWindowWMInfo` calls SDL directly.
 - Every stdlib module is fuzzed nightly unless `tools/fuzz/targets.json` skips it, and stored cases replay in CI.
 - Hooks fuzz Json, Csv, Http, WebSocket, Tls certificates, Archive, Regex and Gltf with round trips and reader comparisons.
 - `Regex.group` and `Regex.span` return no group for a huge index instead of failing a bounds check.

@@ -1,7 +1,6 @@
 // test: only(.LINUX,.MACOS) needs(.DISPLAY)
 S :: #import "SDL";
 #import "Basic";
-#load "../../internal/bindings/sdl-native/module.jai";
 
 probe :: #library "sdl_runtime_abi_probe";
 native_size :: () -> u64 #foreign probe "binding_runtime_wm_size";
@@ -13,10 +12,10 @@ check :: (value: bool, loc := #caller_location) {
 }
 
 main :: () {
-    // Independent native header assertions for the complete private storage.
-    native: WM_Info;
+    // Independent native header assertions for the record.
+    native: S.SDL_SysWMinfo;
 
-    check(native_size() == size_of(WM_Info));
+    check(native_size() == size_of(S.SDL_SysWMinfo));
     check(native_offset() == (cast(u64) *native.info) - (cast(u64) *native));
     check(native_union_size() == size_of(type_of(native.info)));
 
