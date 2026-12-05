@@ -2,20 +2,20 @@
 
 // A type below 0x1000: the index itself says what it is.
 Codeview_Builtin :: struct {
-    using #as base: Codeview_Type = .{ kind = .BUILTIN };
+    using #as base: Dbg_Codeview_Type = .{ kind = .BUILTIN };
 
-    id: Type_Id;
+    id: Dbg_Type_Id;
 }
 
 // A struct, class or union type: how many fields it has, its properties, the list of fields and its
 // size and name.
 Codeview_Struct :: struct {
-    using #as base: Codeview_Type = .{ kind = .STRUCTURE };
+    using #as base: Dbg_Codeview_Type = .{ kind = .STRUCTURE };
 
     num_fields: u16;
     properties: Struct_Properties;
-    field_list: Type_Id;
-    derived: Type_Id;
+    field_list: Dbg_Type_Id;
+    derived: Dbg_Type_Id;
     vshape: u32;
     size: u64;
     name: string;
@@ -25,64 +25,64 @@ Codeview_Struct :: struct {
 // An enum type: how many members it has, its properties, its underlying `type`, the list of members
 // and its name.
 Codeview_Enum :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
     num_fields: u16;
     properties: Struct_Properties;
-    type: Type_Id;
-    field_list: Type_Id;
+    type: Dbg_Type_Id;
+    field_list: Dbg_Type_Id;
     name: string;
     unique_name: string;
 }
 
 // An array type of `element_type`, indexed by `index_type`, with its size in bytes and name.
 Codeview_Array :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
-    element_type: Type_Id;
-    index_type: Type_Id;
+    element_type: Dbg_Type_Id;
+    index_type: Dbg_Type_Id;
     size: u64;
     name: string;
 }
 
 // A pointer to `type`. `flags` describe the kind of pointer.
 Codeview_Pointer :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
-    type: Type_Id;
+    type: Dbg_Type_Id;
     flags: u32;
 }
 
 // A procedure type: its return type, calling convention, attributes and the list of its argument
 // types.
 Codeview_Procedure :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
-    return_type: Type_Id;
+    return_type: Dbg_Type_Id;
     calling_convention: u8;
     attributes: u8;
     num_arguments: u16;
-    arguments: Type_Id;
+    arguments: Dbg_Type_Id;
 }
 
 // The type of a member function: like a procedure type, with the class and the type of `this`.
 Codeview_Method_Function :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
-    return_type: Type_Id;
-    class_type: Type_Id;
-    this_type: Type_Id;
+    return_type: Dbg_Type_Id;
+    class_type: Dbg_Type_Id;
+    this_type: Dbg_Type_Id;
     calling_convention: u8;
     attributes: u8;
     num_arguments: u16;
-    arguments: Type_Id;
+    arguments: Dbg_Type_Id;
     this_adjuster: s32;
 }
 
 // A set of member functions that share a name: how many, the list that holds them and the name.
 Codeview_Overloaded_Method :: struct {
     count: u16;
-    list_type: Type_Id;
+    list_type: Dbg_Type_Id;
     name: string;
 }
 
@@ -90,14 +90,14 @@ Codeview_Overloaded_Method :: struct {
 // its name.
 Codeview_Method :: struct {
     attributes: u16;
-    procedure_type: Type_Id;
+    procedure_type: Dbg_Type_Id;
     base_offset: u32;
     name: string;
 }
 
 // A list of member functions.
 Codeview_Method_List :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
     elements: [..] Codeview_Method;
 }
@@ -105,7 +105,7 @@ Codeview_Method_List :: struct {
 // A data member of a struct or class: its access, `type`, `offset` and `name`.
 Codeview_Member :: struct {
     access: u16;
-    type: Type_Id;
+    type: Dbg_Type_Id;
     offset: u64;
     name: string;
 }
@@ -119,15 +119,15 @@ Codeview_Enumerate :: struct {
 
 // A type declared inside another: its `type` and `name`.
 Codeview_Nested_Type :: struct {
-    type: Type_Id;
+    type: Dbg_Type_Id;
     name: string;
 }
 
 // One field-list record. A long list continues in the record `previous` names.
 Codeview_List :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
-    previous: Type_Id;
+    previous: Dbg_Type_Id;
     members: [..] Codeview_Member;
     overloaded_methods: [..] Codeview_Overloaded_Method;
     methods: [..] Codeview_Method;
@@ -137,14 +137,14 @@ Codeview_List :: struct {
 
 // The argument types of a procedure type.
 Codeview_Arguments :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
-    arguments: [] Type_Id;
+    arguments: [] Dbg_Type_Id;
 }
 
 // A string in the ID stream: its `id` and the text.
 Codeview_String_Id :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
     id: u32;
     name: string;
@@ -152,28 +152,28 @@ Codeview_String_Id :: struct {
 
 // The source file and line where a type is declared.
 Codeview_Udt_Source_Line :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
-    type: Type_Id;
-    src: Type_Id;
+    type: Dbg_Type_Id;
+    src: Dbg_Type_Id;
     line: u32;
 }
 
 // A function ID: the `scope` it is declared in, its `type` and `name`.
 Codeview_Function_Id :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
-    scope: Type_Id;
-    type: Type_Id;
+    scope: Dbg_Type_Id;
+    type: Dbg_Type_Id;
     name: string;
     undocumented: u64;
 }
 
 // A name for another type.
 Codeview_Alias :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
-    type: Type_Id;
+    type: Dbg_Type_Id;
     name: string;
 }
 
@@ -187,7 +187,7 @@ Guid :: struct {
 
 // A reference to the type server that holds the types: its signature, age and name.
 Codeview_Typeserver2 :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
     sig70: Guid;
     age: u32;
@@ -196,9 +196,9 @@ Codeview_Typeserver2 :: struct {
 
 // A type with modifiers such as `const` applied to `type`.
 Codeview_Modifier :: struct {
-    using #as base: Codeview_Type;
+    using #as base: Dbg_Codeview_Type;
 
-    type: Type_Id;
+    type: Dbg_Type_Id;
     modifier: Modifier_Type;
 
     Modifier_Type :: enum_flags u16 {
@@ -295,3 +295,6 @@ Codeview_Pointer_Type :: enum u8 {
     FAR32 :: 0x0b;
     _64 :: 0x0c;
 }
+
+#scope_file
+#import "internal/debug-info-model";

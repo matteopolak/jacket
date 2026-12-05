@@ -8,45 +8,6 @@ GUID :: struct {
     Data4: [8] u8;
 }
 
-// A set of small non-negative integers stored as 32-bit words, as the PDB hash table stores its present and deleted bit vectors.
-Int_Set :: struct {
-    BPW :: 32;
-
-    words: [] u32;
-}
-
-// An offset into the name table of a PDB.
-String_Offset :: u32;
-// An index of a name in the name table of a PDB.
-Name_Index :: u32;
-
-// The PDB hash table: entry `i` of `keys` maps to entry `i` of `values`. `present` and `deleted` are the on-disk bit vectors.
-Pdb_Map :: struct($Key: Type, $Value: Type) {
-    keys: [..] Key;
-    values: [..] Value;
-    present: Int_Set;
-    deleted: Int_Set;
-}
-
-// The named-stream table of the PDB info stream: names live in `buffer` as NUL-terminated strings, and the map takes a name's offset to its stream index.
-Name_Table :: struct {
-    buffer: [] u8;
-    string_to_name_map: Pdb_Map(String_Offset, Name_Index);
-}
-
-// A PDB file: its header, signature, name table and the types, symbols and streams read from it.
-Pdb :: struct {
-    header: Pdb_Header;
-    signature: GUID;
-    name_table: Name_Table;
-    contains_id_stream: bool;
-    no_type_merge: bool;
-    minimal_debug_info: bool;
-    tpi: [] *Codeview_Type;
-    ipi: [] *Codeview_Type;
-    msf: Msf;
-}
-
 // First fields of the PDB info stream.
 Pdb_Header :: struct {
     version: Pdb_Version;

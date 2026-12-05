@@ -52,8 +52,8 @@ class Listing(unittest.TestCase):
         calls = []
         with mock.patch.object(suite, "_done", set()), mock.patch.object(suite.importlib, "import_module") as load:
             load.return_value.main = lambda: calls.append(1)
-            suite.run_check("check_developer_msf")
-            suite.run_check("check_developer_msf")
+            suite.run_check("check_developer_native_abi")
+            suite.run_check("check_developer_native_abi")
         self.assertEqual(calls, [1])
 
 

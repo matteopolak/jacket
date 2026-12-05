@@ -3,61 +3,7 @@
 // The debug information of a program in DWARF form: its compilation units.
 // Sources: [@jblow-stream-2021-03-24-making-gains-2, 4:57:25], [@jblow-2020-11-30-making-big-change-without-breaking-program, 0:16:04]
 Debug_Info :: struct {
-    compilation_units: [..] Compilation_Unit;
-}
-
-// One compilation unit: the producer, source language and name, the range of code it covers, and
-// what it declares.
-Compilation_Unit :: struct {
-    producer: string;
-    language: Dwarf_Language;
-    name: string;
-    statement_list: u64;
-    low_pc: u64;
-    high_pc: u64;
-    types: [..] Debug_Type;
-    line_info: Line_Info;
-    subprograms: Bucket_Array(Subprogram, 32);
-    globals: [..] Declaration;
-}
-
-// A type entry of a compilation unit; `offset` is its position in the unit, which other entries use to refer to it.
-Debug_Type :: struct {
-    offset: s64;
-    tag: Dwarf_Tag;
-    name: string;
-    size: u64;
-    base_type: Dwarf_Base_Type;
-}
-
-// A procedure: its name and linkage name, where it is declared, its type and the range of code it
-// covers.
-Subprogram :: struct {
-    name: string;
-    linkage_name: string;
-    external: bool;
-    decl_file_id: Dwarf_File_Id;
-    decl_line: u32;
-    type_id: u32;
-    is_main: bool;
-    calling_convention: u8;
-    low_pc: u64;
-    high_pc: u64;
-    all_blocks: Bucket_Array(Lexical_Block, 8);
-    root_block: *Lexical_Block;
-}
-
-// A parameter or variable.
-Declaration :: struct {
-    tag: Dwarf_Tag;
-    name: string;
-    decl_file_id: Dwarf_File_Id;
-    decl_line: u32;
-    type_id: u32;
-    kind: enum {
-        PARAMETER;
-        VARIABLE;
-    };
+    compilation_units: [..] Dbg_Compilation_Unit;
 }
 
 // A lexical block: a range of code with the declarations made in it and the blocks nested in it.
@@ -65,23 +11,14 @@ Declaration :: struct {
 Lexical_Block :: struct {
     low_pc: u64;
     high_pc: u64;
-    declarations: [..] Declaration;
+    declarations: [..] Dbg_Declaration;
     children: [..] *Lexical_Block;
-}
-
-// Index into the file table of a line number program.
-Dwarf_File_Id :: #type,isa u32;
-
-// An entry of the file table of a line number program: the `path` and the index of its directory.
-File_Info :: struct {
-    dir_id: u64;
-    path: string;
 }
 
 // One row of the line number matrix.
 // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:08:51]
 Line_Mapping :: struct {
-    file_id: Dwarf_File_Id;
+    file_id: Dbg_Dwarf_File_Id;
     line: u32;
     column: u32;
     is_end: bool;
@@ -92,31 +29,6 @@ Line_Mapping :: struct {
         BASIC_BLOCK;
         PROLOGUE_END;
         EPILOGUE_BEGIN;
-    }
-}
-
-// A run of rows: `addresses[i]` is the address of `mappings[i]`.
-Line_Info_Sequence :: struct {
-    addresses: [..] u64;
-    mappings: [..] Line_Mapping;
-}
-
-// A line number program: the directories and files it names, and the sequences of line rows.
-Line_Info :: struct {
-    dirs: [..] string;
-    files: [..] File_Info;
-    sequences: [..] Line_Info_Sequence;
-}
-
-// A call frame instruction with its decoded operands.
-Call_Frame_Address_Instruction :: struct {
-    type: Call_Frame_Address_Instruction_Type;
-    arg1: Argument;
-    arg2: Argument;
-
-    Argument :: union {
-        uvalue: u64;
-        svalue: s64;
     }
 }
 
@@ -131,7 +43,7 @@ Frame_Common_Information_Entry :: struct {
     data_alignment_factor: s64;
     return_address_register: u64;
     augmentation_data: [] u8;
-    initial_instructions: [] Call_Frame_Address_Instruction;
+    initial_instructions: [] Dbg_Call_Frame_Address_Instruction;
     offset: u64;
 }
 
@@ -142,7 +54,7 @@ Frame_Description_Entry :: struct {
     pc_begin: u64;
     pc_range: u64;
     augmentation_data: [] u8;
-    instructions: [] Call_Frame_Address_Instruction;
+    instructions: [] Dbg_Call_Frame_Address_Instruction;
 }
 
 #scope_file
@@ -470,3 +382,6 @@ Dwarf_Registers_x64 :: enum u8 {
     XMM14 :: 31;
     XMM15 :: 32;
 }
+
+#scope_file
+#import "internal/debug-info-model";

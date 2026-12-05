@@ -64,5 +64,20 @@
   "title": "winnt.h",
   "publisher": "Microsoft, Windows SDK",
   "url": "https://learn.microsoft.com/en-us/windows/win32/api/winnt/"
+ },
+ "spec-dwarfstd-dwarf5": {
+  "title": "DWARF Debugging Information Format, Version 5",
+  "publisher": "DWARF Debugging Information Format Committee",
+  "url": "https://dwarfstd.org/doc/DWARF5.pdf"
+ },
+ "spec-microsoft-pdb-cvinfo-h": {
+  "title": "cvinfo.h",
+  "publisher": "Microsoft, microsoft-pdb",
+  "url": "https://github.com/microsoft/microsoft-pdb/blob/master/include/cvinfo.h"
+ },
+ "spec-llvm-pdb-format": {
+  "title": "The PDB File Format",
+  "publisher": "LLVM project",
+  "url": "https://llvm.org/docs/PDB/index.html"
  }
 }

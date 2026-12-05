@@ -2,6 +2,18 @@
 
 Published headers and format documents whose names the standard library repeats, cited from doc comments as `[@spec-key, name]`: `name` is the identifier as the header defines it.
 
+## spec-dwarfstd-dwarf5
+
+DWARF Debugging Information Format, Version 5, DWARF Debugging Information Format Committee
+
+https://dwarfstd.org/doc/DWARF5.pdf
+
+## spec-llvm-pdb-format
+
+The PDB File Format, LLVM project
+
+https://llvm.org/docs/PDB/index.html
+
 ## spec-macos-sdk-mach-machine-h
 
 mach/machine.h, Apple, macOS SDK
@@ -43,6 +55,12 @@ https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o
 mach-o/x86_64/reloc.h, Apple, macOS SDK
 
 https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/x86_64/reloc.h
+
+## spec-microsoft-pdb-cvinfo-h
+
+cvinfo.h, Microsoft, microsoft-pdb
+
+https://github.com/microsoft/microsoft-pdb/blob/master/include/cvinfo.h
 
 ## spec-microsoft-winnt-h
 

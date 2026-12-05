@@ -1,0 +1,67 @@
+#scope_file
+#import "Debug_Info";
+#import "Basic";
+#scope_export
+
+// One [Codeview_Builtin] per index below `0x1000`, shared by every [get_type] call.
+Dbg_builtin_types := #run make_builtin_types();
+
+// Returns a newly allocated name for a builtin `type_id`, such as `unsigned int`, or an empty string if it is not a builtin the module knows.
+//
+// A pointer mode in bits 8-11 is appended as `*[mode=N]`; modes above 7 give an empty string.
+Dbg_describe_builtin :: (type_id: Dbg_Type_Id) -> string {
+    id := cast(u32) type_id;
+    if id >= 0x1000 return "";
+
+    name: string;
+
+    if id & 0xff == {
+        case 0x00; name = "no type";
+        case 0x02; name = "absolute";
+        case 0x03; name = "void";
+        case 0x08; name = "HRESULT";
+        case 0x10; name = "char";
+        case 0x11; name = "short";
+        case 0x12; name = "long";
+        case 0x13; name = "long long";
+        case 0x20; name = "unsigned char";
+        case 0x21; name = "unsigned short";
+        case 0x22; name = "unsigned long";
+        case 0x23; name = "unsigned long long";
+        case 0x30; name = "bool8";
+        case 0x31; name = "bool16";
+        case 0x32; name = "bool32";
+        case 0x33; name = "bool64";
+        case 0x40; name = "float";
+        case 0x41; name = "double";
+        case 0x46; name = "float16";
+        case 0x68; name = "s8";
+        case 0x69; name = "u8";
+        case 0x70; name = "char";
+        case 0x71; name = "wchar_t";
+        case 0x72; name = "s16";
+        case 0x73; name = "u16";
+        case 0x74; name = "int";
+        case 0x75; name = "unsigned int";
+        case 0x76; name = "s64";
+        case 0x77; name = "u64";
+        case 0x7a; name = "char16_t";
+        case 0x7b; name = "char32_t";
+        case; return "";
+    }
+
+    mode := (id >> 8) & 15;
+    if mode == 0 return copy_string(name);
+    if mode > 7 return "";
+
+    return sprint("% *[mode=%]", name, mode);
+}
+
+#scope_module
+make_builtin_types :: () -> [0x1000] Codeview_Builtin {
+    result: [0x1000] Codeview_Builtin;
+
+    for 0..0xfff result[it].id = cast(Dbg_Type_Id) it;
+
+    return result;
+}

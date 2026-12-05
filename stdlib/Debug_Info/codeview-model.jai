@@ -1,34 +1,9 @@
 // CodeView records shared by the type, symbol and line parsers.
 
-// Index into a PDB type stream. Values below 0x1000 name built-in types.
-Type_Id :: #type,distinct u32;
-
-// Index into the ID stream (function IDs, string IDs, build info).
-Item_Id :: #type,isa Type_Id;
-
-// Offset of an entry in the file checksum subsection.
-Codeview_File_Checksum_Id :: #type,isa u32;
-
-// Offset of a string in the string table subsection.
-Codeview_String_Table_Id :: #type,isa u32;
-
-// The type of a column number in a CodeView line record.
-Codeview_Column_Type :: u16;
-
-// Common header of every type, ID and leaf record. Concrete records embed it first, so a pointer to a record converts to `*Codeview_Type`.
-Codeview_Type :: struct {
-    kind: Codeview_Leaf_Type;
-}
-
-// Common header of every symbol record. Concrete records embed it first.
-Codeview_Symbol :: struct {
-    symbol_type: Codeview_Symbol_Type;
-}
-
 // A file named in the file checksum subsection.
 Codeview_File_Checksum :: struct {
-    id: Codeview_File_Checksum_Id;
-    filename_id: Codeview_String_Table_Id;
+    id: Dbg_Codeview_File_Checksum_Id;
+    filename_id: Dbg_Codeview_String_Table_Id;
     checksum_type: Checksum_Type;
     checksum: [] u8;
 
@@ -48,41 +23,17 @@ Codeview_Line_Info :: struct {
 
 // Lines of one source file inside a line sequence.
 Codeview_Lines_File_Block :: struct {
-    file_id: Codeview_File_Checksum_Id;
+    file_id: Dbg_Codeview_File_Checksum_Id;
     lines: [] Codeview_Line_Info;
-    columns: [] Codeview_Column_Type;
-}
-
-// The lines of one contiguous code range.
-Codeview_Line_Info_Sequence :: struct {
-    text_offset: u32;
-    segment_index: u16;
-    flags: Flags;
-    length_in_bytes: u32;
-    file_blocks: [..] Codeview_Lines_File_Block;
-
-    Flags :: enum u16 {
-        HAS_COLUMNS :: 0x0001;
-    }
+    columns: [] Dbg_Codeview_Column_Type;
 }
 
 // Source position of an inlined function's body, from the inlinee lines subsection.
 Codeview_Inlinee_Line_Info :: struct {
-    inlinee: Type_Id;
-    file_id: Codeview_File_Checksum_Id;
+    inlinee: Dbg_Type_Id;
+    file_id: Dbg_Codeview_File_Checksum_Id;
     source_line: u32;
     extra_files: [] u32;
-}
-
-// Everything read from the C13 subsections of one module, plus the type and ID records of the PDB it belongs to.
-Codeview_Debug_Info :: struct {
-    types: [] *Codeview_Type;
-    ids: [] *Codeview_Type;
-    symbols: [..] *Codeview_Symbol;
-    string_table: [] u8;
-    file_checksums: [..] Codeview_File_Checksum;
-    line_info: [..] Codeview_Line_Info_Sequence;
-    inlinee_line_info: [..] Codeview_Inlinee_Line_Info;
 }
 
 // Subsection kinds of the C13 debug-symbol stream (cvinfo.h, DEBUG_S_SUBSECTION_TYPE).
@@ -108,3 +59,6 @@ Codeview_Inlinee_Source_Variant :: enum u32 {
     NORMAL :: 0;
     EX :: 1;
 }
+
+#scope_file
+#import "internal/debug-info-model";
