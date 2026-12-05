@@ -1123,6 +1123,12 @@ Code_Procedure_Body :: struct {
     body_flags: Body_History;
 }
 
+// What has happened to a procedure body since the compiler produced it.
+Body_History :: enum_flags u32 {
+    // `compiler_modify_procedure` has replaced the statements of the body.
+    ALREADY_MODIFIED :: 0x1;
+}
+
 // A struct. `block` holds the members, `arguments_block` the parameters of a polymorphic struct,
 // `constants_block` its constants and `notes` the notes on it.
 // Sources: [@evocn/graphics, modules/ctags/module.jai:208], [@weirdbirds/jay_ecs, system.jai:220], [@jai-toolbox/rename, module.jai:249]
