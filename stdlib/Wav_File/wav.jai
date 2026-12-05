@@ -13,12 +13,7 @@ Waveformatex :: struct #no_padding {
 }
 
 #scope_module
-// Extra facts a WAV file can carry for ADPCM data: samples per block, and the sample count the
-// `fact` chunk claims.
-Wave_Extra_Info :: struct {
-    wSamplesPerBlock: s32;
-    wSamplesAccordingToFactChunk: s32;
-}
+Extras :: #import "internal/audio/wav-extras";
 #scope_export
 
 // `Waveformatex.wFormatTag` value for uncompressed PCM data, which `get_wav_header` accepts.
@@ -44,9 +39,9 @@ WAVE_FORMAT_DVI_ADPCM :: 0x0011;
 // assert(ok && format.nChannels == 1 && format.nSamplesPerSec == 8000 && samples.count == 4);
 // ```
 // Sources: [@arnaudvalensi/squirrel-whisperer, src/tests.jai:59], [@ivo-balbaert/the_way_to_jai, examples/33/33.10_play_sound.jai:46], [@cakez77/terraria_clone, terraria_clone.jai:186]
-get_wav_header :: (file_data: string) -> (format: Waveformatex, samples: string, success: bool = false, extra: Wave_Extra_Info) {
+get_wav_header :: (file_data: string) -> (format: Waveformatex, samples: string, success: bool = false, extra: Extras.Wav_Extras) {
     result: Waveformatex;
-    details: Wave_Extra_Info;
+    details: Extras.Wav_Extras;
     data: string;
 
     if file_data.count < 12 return result, data, false, details;
