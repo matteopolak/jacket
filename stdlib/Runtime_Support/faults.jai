@@ -11,22 +11,6 @@ __array_bounds_check_fail :: (index: s64, limit: s64, line_number: s64, filename
     abort_program();
 }
 
-// Called by checked casts when the value doesn't fit the target type. Prints the location to
-// standard error and aborts when `fatal` is set; otherwise the program goes on.
-__cast_bounds_check_fail :: (pre_value: s64, pre_flags: u32, post_value: s64, post_flags: u32, fatal: u8, line_number: s64, filename: *u8) #no_context {
-    report_location(filename, line_number);
-    write_string("cast out of bounds\n", true);
-    if fatal != 0 abort_program();
-}
-
-// Called by null-checked code when it dereferences a null pointer. Prints the location to
-// standard error and aborts.
-__null_pointer_check_fail :: (index: s64, line_number: s64, filename: *u8) #no_context {
-    report_location(filename, line_number);
-    write_string("null pointer access\n", true);
-    abort_program();
-}
-
 // Called by overflow-checked code when `left` and `right` overflow their type. Prints the location
 // and the operation to standard error, and aborts when bit `0x8000` of `type_code` is set.
 // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 1:09:14], [@jblow-stream-2023-09-01-morning-compiler, 2:33:14]

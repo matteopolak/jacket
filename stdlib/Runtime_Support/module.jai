@@ -43,8 +43,6 @@ Temporary_Storage :: struct {
     implementation_data: [256] u8;
 }
 
-// Set once the runtime has set up its synchronization.
-synch_initted: s32 = 0;
 // Runs before `main`; empty.
 // Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:13:50]
 __instrumentation_first :: () {}

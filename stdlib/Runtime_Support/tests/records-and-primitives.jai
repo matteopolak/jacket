@@ -1,16 +1,9 @@
 // Reviewed Runtime_Support records/storage and actual primitive behavior.
 #import "Basic";
 R :: #import "Runtime_Support";
-Again :: #import "Runtime_Support";
 
 main :: () {
     #assert R.OS_IS_UNIX == (OS == .MACOS || OS == .LINUX || OS == .PS5 || OS == .IOS || OS == .ANDROID);
-    assert(*R.synch_initted == *Again.synch_initted);
-    assert(R.synch_initted == 0);
-    R.synch_initted = 17;
-    assert(Again.synch_initted == 17);
-    R.synch_initted = 0;
-
     bytes: [32] u8;
     for *byte: bytes byte.* = 0xa5;
 
