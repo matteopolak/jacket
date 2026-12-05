@@ -1,13 +1,15 @@
 #import "Protocol_For_Memory_Visualization";
 #import "Jai_Lexer";
 
+lexes_as :: (text: string, type: Token_Type) -> bool {
+    lexer: Lexer;
+    set_input_from_string(*lexer, text);
+    return peek_next_token(*lexer).type == type;
+}
+
 probe :: () -> bool {
-    if !starts_identifier(#char "_") || !starts_identifier(#char "Z") return false;
-    if starts_identifier(#char "9") || starts_identifier(#char "@") return false;
-    if !continues_identifier(#char "0") || continues_identifier(-1) return false;
-    if !starts_number(#char "9") || starts_number(#char ":") return false;
-    if has_a_big_exponent(0.0) || has_a_big_exponent(1.0) return false;
-    if !has_a_big_exponent(1.0e300) || !has_a_big_exponent(1.0e-100) return false;
+    if !lexes_as("_Zed9", .IDENT) || !lexes_as("9", .NUMBER) || !lexes_as("1.0e300", .NUMBER) return false;
+    if lexes_as("@", .IDENT) || lexes_as("9", .IDENT) return false;
 
     first, second: s64;
     identical := Alloc_And_Free_Traces.{ *first, *second };

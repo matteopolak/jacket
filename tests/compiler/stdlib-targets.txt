@@ -33,7 +33,7 @@ Android/EGL macos-x64: Android/EGL/module.jai: #assert failed: Android/EGL requi
 Android/EGL wasm: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
 Android/EGL windows-arm64: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
 Android/EGL windows-x64: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
-Android/Toolchain wasm: System/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
+Android/Toolchain wasm: Process/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
 Autorun android-arm64: Autorun/module.jai: #assert failed: Autorun requires a native Process backend
 Autorun android-x64: Autorun/module.jai: #assert failed: Autorun requires a native Process backend
 Autorun wasm: Autorun/module.jai: #assert failed: Autorun requires a native Process backend

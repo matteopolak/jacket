@@ -115,7 +115,6 @@ main :: () {
         assert(it.temporary_ok, "thread % saw its temporary storage change", it_index);
     }
 
-    deinit_overwriting_allocator(shared_debug_allocator);
     print("ok\n");
 }
 
