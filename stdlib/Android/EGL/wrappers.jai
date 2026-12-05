@@ -117,11 +117,6 @@ egl_error_to_string :: (error: EGLint) -> error: string, description: string {
     return "EGL_UNKNOWN_ERROR", "The native EGL implementation returned an unknown error.";
 }
 
-// Returns the name and description of the calling thread's last EGL error, as [egl_error_to_string] does.
-egl_get_error_string :: () -> string, string #expand {
-    return egl_error_to_string(eglGetError());
-}
-
 #scope_file
 #import "Android";
 

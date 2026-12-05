@@ -52,92 +52,8 @@
     }
 }
 
-// Returns whether the app's package holds an asset file called `name`.
-//
-// A leading `./` in `name` is ignored. Aborts when no Android app is running, which includes importing the
-// module without `DEFINE_ANDROID_MAIN_AND_CALL_THIS`.
-android_file_exists_in_package :: (name: string) -> bool {
-    app := binding_app();
-    terminated := Native_Memory.terminated_copy(Policy.package_name(name));
-
-    defer Native_Memory.release(terminated);
-    asset := AAssetManager_open(app.activity.assetManager, terminated, cast(s32) AASSET_MODE.UNKNOWN);
-    if !asset return false;
-
-    AAsset_close(asset);
-
-    return true;
-}
-
-// Returns whether the app's package holds an asset directory called `name` with at least one entry.
-//
-// An empty directory reports false. Aborts when no Android app is running, as
-// [android_file_exists_in_package] does.
-android_directory_exists_in_package :: (name: string) -> bool {
-    app := binding_app();
-    terminated := Native_Memory.terminated_copy(name);
-
-    defer Native_Memory.release(terminated);
-    directory := AAssetManager_openDir(app.activity.assetManager, terminated);
-    if !directory return false;
-
-    defer AAssetDir_close(directory);
-
-    return AAssetDir_getNextFileName(directory) != null;
-}
-
-// Finishes the activity and ends the process with exit code `status`.
-//
-// Before the app has received a window, it asks the activity to finish and keeps processing events until
-// the system requests destruction. After a window has been received it exits at once with code 0 and
-// ignores `status`.
-android_finish_activity_and_exit :: (status := cast(s32) 0) {
-    app := binding_app();
-    if binding_received_window || app.window {
-        binding_exit(0);
-        binding_abort();
-    }
-
-    ANativeActivity_finish(app.activity);
-
-    while app.destroyRequested == 0 {
-        source: *Android_Poll_Source;
-        events: s32;
-        result := ALooper_pollAll(-1, null, *events, cast(**void) *source);
-
-        if result == -4 binding_abort();
-        if source source.process(app, source);
-    }
-
-    binding_exit(status);
-    binding_abort();
-}
-
-// Writes `message` to the Android log; assign it to `context.logger` to send Jai logging there.
-//
-// The priority follows the message's flags: error and warning map to their Android priorities, verbose-only
-// to debug, very-verbose-only to verbose, and everything else to info. The tag is the log section's name,
-// or `Jai` without one.
-android_logger :: (message: string, #discard data: *void, info: Log_Info) {
-    Log.write(message, info, binding_log_sink);
-}
-
 #scope_file
 Commands :: #import "internal/bindings/android-commands";
-Policy :: #import "internal/bindings/android-policy";
-Native_Memory :: #import "internal/bindings/native";
-Basic :: #import "Basic";
-
-#if OS == .ANDROID {
-    Log :: #import "internal/bindings/android-log";
-}
-
-libc :: #library,system "c"; @native(external)
-binding_exit :: (status: s32) #foreign libc "exit"; @Exits
-
-#import "internal/libc";
-
-binding_abort :: c_abort;
 
 #if !USE_GLUE_NATIVE_PORT {
     binding_glue :: #library,system "android_native_app_glue"; @native(external)
@@ -145,20 +61,3 @@ binding_abort :: c_abort;
 }
 
 binding_received_window: bool;
-
-binding_log_sink :: (priority: s32, tag: *u8, message: *u8) -> s32 #c_call {
-    return __android_log_write(priority, tag, message);
-}
-
-binding_app :: () -> *Android_App {
-    app: *Android_App;
-
-    #if DEFINE_ANDROID_MAIN_AND_CALL_THIS {
-        app = android_app;
-    }
-
-    Basic.assert(app != null && app.activity != null, "Android app/activity is not initialized");
-    if !app || !app.activity binding_abort();
-
-    return app;
-}
