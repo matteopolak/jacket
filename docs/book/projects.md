@@ -127,6 +127,6 @@ A `deny` finding fails `jacket lint`, which makes it a gate in CI. The [lint rul
 
 ## In the editor
 
-The language server, `jacket lsp`, gives an editor completion, go to definition, hover documentation, the compiler's errors and the linter's findings as you type, all from the same `jacket.toml`. Install the [VS Code extension](../tools/vscode-extension.md) or the [Neovim plugin](../tools/neovim-plugin.md); both start it for you. The editor also checks `jacket.toml` itself, with hovers for every key ([`jacket.toml` in the editor](../tools/jacket-toml-in-the-editor.md)).
+The language server, `jacket lsp`, gives an editor completion, go to definition, hover documentation, the compiler's errors and the linter's findings as you type, all from the same `jacket.toml`. Install the [VS Code extension](../tools/vscode-extension.md) the [Neovim plugin](../tools/neovim-plugin.md) or the [Emacs package](../tools/emacs.md); each starts it for you. The editor also checks `jacket.toml` itself, with hovers for every key ([`jacket.toml` in the editor](../tools/jacket-toml-in-the-editor.md)).
 
 Every command `jacket` has, and every key of `jacket.toml`, is in the [jacket reference](../tools/jacket.md).
