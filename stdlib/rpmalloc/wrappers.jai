@@ -792,6 +792,7 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     }
 
     // Frees the block at `ptr`, which an allocation procedure of this module returned. Does nothing when `ptr` is null.
+    // Sources: [@petengine/petengine, source/common/arena.jai:44], [@petengine/petengine, source/common/thread.jai:190]
     rpfree :: inline (ptr: *void) {
         boundary_rpfree(ptr);
     }
@@ -804,6 +805,7 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     // Returns a block of at least `size` bytes aligned to `alignment`, or null when the request is invalid or fails.
     //
     // `alignment` must be a power of two smaller than the span size reported by [config]; `0`, a negative value or any other value returns null. Free the block with [rpfree].
+    // Sources: [@petengine/petengine, source/common/arena.jai:20], [@petengine/petengine, source/common/thread.jai:187]
     rpaligned_alloc :: (alignment: s64, size: s64) -> *void {
         return boundary_rpaligned_alloc(alignment, size);
     }
@@ -1071,6 +1073,7 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     }
 
     // Frees the block at `ptr`, which an allocation procedure of this module returned. Does nothing when `ptr` is null.
+    // Sources: [@petengine/petengine, source/common/arena.jai:44], [@petengine/petengine, source/common/thread.jai:190]
     rpfree :: inline (ptr: *void) {
         boundary_rpfree(ptr);
     }
@@ -1083,6 +1086,7 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     // Returns a block of at least `size` bytes aligned to `alignment`, or null when the request is invalid or fails.
     //
     // `alignment` must be a power of two smaller than the span size reported by [config]; `0`, a negative value or any other value returns null. Free the block with [rpfree].
+    // Sources: [@petengine/petengine, source/common/arena.jai:20], [@petengine/petengine, source/common/thread.jai:187]
     rpaligned_alloc :: (alignment: size_t, size: size_t) -> *void {
         return boundary_rpaligned_alloc(alignment, size);
     }
