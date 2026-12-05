@@ -30,7 +30,7 @@ post_key :: (window: *void, down: bool, characters: string, repeat := false) {
 
 main :: () {
     WC.init_mac_app();
-    window := WC.create_window(320, 200, "Clean-room native event test", 40, 200);
+    window := WC.create_window(320, 200, "Clean-room native event test");
 
     assert(window != null);
 

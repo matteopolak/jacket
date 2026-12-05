@@ -3,19 +3,15 @@
 // - width: in window units.
 // - height: in window units.
 // - window_name: the title.
-// - window_x: where the top left corner goes, in screen units. Leave it at -1 on
-//   macOS to centre the window and on Windows for the top left of the usable screen; Linux has no such
-//   default and starts at 0.
-// - window_y: the same for the vertical position.
-// - wanted_msaa: samples per pixel for smoothing edges. The default is the module parameter
-//   `DEFAULT_MSAA`.
+//
+// The window is placed at the top left of the usable screen.
 //
 // ```jai,no_run
 // window := create_window(800, 600, "My game");
 // assert(window != WT.INVALID_WINDOW);
 // ```
 // Sources: [@tsoding-daily-2025-02-16-making-ui-jai, 0:03:14], [@konnortimmons1297/code_searcher, code_search.jai:539], [@irvingwash/pcompa, main.jai:299]
-create_window :: (width: int, height: int, window_name: string, window_x := -1, window_y := -1, wanted_msaa := DEFAULT_MSAA) -> Windows.HWND {
+create_window :: (width: int, height: int, window_name: string) -> Windows.HWND {
     if width <= 0 || height <= 0 return null;
 
     // Must precede the first HWND. An embedding process may already own its DPI policy;
@@ -71,19 +67,15 @@ create_window :: (width: int, height: int, window_name: string, window_x := -1, 
     rect.bottom = cast(s32) height;
     if Windows.AdjustWindowRectEx(*rect, style, 0, 0) == 0 return null;
 
-    if window_x == -1 || window_y == -1 {
-        work: Windows.RECT;
-        if Windows.SystemParametersInfoW(Windows.SPI_GETWORKAREA, 0, *work, 0) == 0 return null;
-        if window_x == -1 window_x = work.left;
-        if window_y == -1 window_y = work.top;
-    }
+    work: Windows.RECT;
+    if Windows.SystemParametersInfoW(Windows.SPI_GETWORKAREA, 0, *work, 0) == 0 return null;
 
     title := Text.to_utf16(window_name);
 
     defer Basic.free(title);
     if !title return null;
 
-    window := Windows.CreateWindowExW(0, window_class_name.data, title, style, cast(s32) window_x, cast(s32) window_y, rect.right - rect.left, rect.bottom - rect.top, null, null, instance, null);
+    window := Windows.CreateWindowExW(0, window_class_name.data, title, style, work.left, work.top, rect.right - rect.left, rect.bottom - rect.top, null, null, instance, null);
     if !window return null;
 
     Windows.ShowWindow(window, Windows.SW_SHOW);

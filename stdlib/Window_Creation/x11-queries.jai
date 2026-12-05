@@ -102,18 +102,16 @@ get_mouse_pointer_position :: (win: Window, right_handed: bool) -> x: int, y: in
     return get_mouse_pointer_position(Connection.get_display(), win, right_handed);
 }
 
-// Where the mouse is, in window coordinates: `x, y, success`.
-//
-// - right_handed: counts `y` up from the bottom of the window instead of down from the top.
+// Where the mouse is on the screen, counting `y` down from the top: `x, y, success`.
 //
 // ```jai,no_run
 // x, y, ok := get_mouse_pointer_position();
 // ```
 // Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107]
-get_mouse_pointer_position :: inline (right_handed := false) -> x: int, y: int, success: bool {
+get_mouse_pointer_position :: inline () -> x: int, y: int, success: bool {
     dpy := Connection.get_display();
     if !dpy return 0, 0, false;
-    return get_mouse_pointer_position(dpy, XDefaultRootWindow(dpy), right_handed);
+    return get_mouse_pointer_position(dpy, XDefaultRootWindow(dpy), false);
 }
 
 // Switches the window between full screen and its normal size. Returns whether it worked and the new size.

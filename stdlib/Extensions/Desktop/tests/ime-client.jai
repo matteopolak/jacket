@@ -4,7 +4,7 @@ WC :: #import "Window_Creation";
 
 main :: () {
     begin_desktop_events();
-    window := WC.create_window(320, 200, "IME extension test", 50, 100);
+    window := WC.create_window(320, 200, "IME extension test");
 
     assert(window != null);
     defer close_window(window);

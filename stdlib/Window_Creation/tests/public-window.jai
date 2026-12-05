@@ -4,7 +4,7 @@ W :: #import "Window_Creation";
 I :: #import "Input";
 
 main :: () {
-    window := W.create_window(320, 200, "Public native window", 40, 200);
+    window := W.create_window(320, 200, "Public native window");
 
     assert(window != W.WT.INVALID_WINDOW);
     _, _, width, height, ok := W.get_dimensions(window, true);

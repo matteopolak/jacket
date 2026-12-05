@@ -7,7 +7,7 @@ GL :: #import "GL";
 O :: #import "Objective_C";
 
 main :: () {
-    window := W.create_window(320, 200, "Production public render test", 40, 200);
+    window := W.create_window(320, 200, "Production public render test");
 
     assert(window != W.WT.INVALID_WINDOW);
     I.update_window_events();
@@ -28,7 +28,7 @@ main :: () {
     GL.gl.glReadPixels(4, 4, 1, 1, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, pixel.data);
     assert(pixel[0] == 0 && pixel[1] == 255 && pixel[2] == 0 && pixel[3] == 255);
     S.swap_buffers(window, false);
-    second := W.create_window(160, 100, "Second production render window", 380, 200);
+    second := W.create_window(160, 100, "Second production render window");
 
     assert(second != W.WT.INVALID_WINDOW);
     assert(S.prepare_window(second, 0) == 0);
@@ -66,7 +66,7 @@ main :: () {
     S.set_render_target(window);
     close(window, O.selector("close"));
     O.release(window);
-    replacement := W.create_window(120, 80, "Reopened production window", 40, 200);
+    replacement := W.create_window(120, 80, "Reopened production window");
 
     assert(S.prepare_window(replacement, 0) == 0);
     S.set_render_target(replacement);
