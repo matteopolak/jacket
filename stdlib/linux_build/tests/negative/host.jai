@@ -4,5 +4,5 @@ L :: #import "linux_build";
 
 main :: () {
     p := L.get_plugin();
-    if p L.shutdown(p);
+    if p p.shutdown(p);
 }

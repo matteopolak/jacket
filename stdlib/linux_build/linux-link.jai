@@ -1,7 +1,7 @@
 #import "Basic";
 
 // Allocates the plugin and returns it, or null if allocation fails. It sets `before_intercept`, `add_source`,
-// `message`, `finish` and `shutdown`, and no `init`.
+// `message` and `shutdown`, and no `init` or `finish`.
 // Sources: [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:01:40], [@jblow-stream-2025-07-14-compiler-game-programming, 1:04:05], [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 2:37:15]
 get_plugin :: () -> *C.Metaprogram_Plugin {
     state := New(Link_Plugin);
@@ -14,8 +14,7 @@ get_plugin :: () -> *C.Metaprogram_Plugin {
     state.base.before_intercept = before_intercept;
     state.base.add_source = add_source;
     state.base.message = message;
-    state.base.finish = finish;
-    state.base.shutdown = shutdown;
+    state.base.shutdown = release_plugin;
 
     return *state.base;
 }
@@ -34,11 +33,10 @@ before_intercept :: (p: *C.Metaprogram_Plugin, flags: *C.Intercept_Flags) {
 // Does nothing.
 // Sources: [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 0:35:08], [@jblow-stream-2025-07-14-compiler-game-programming, 1:30:48], [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 2:53:00]
 add_source :: (p: *C.Metaprogram_Plugin) {}
-// Does nothing.
-finish :: (p: *C.Metaprogram_Plugin) {}
 
+#scope_module
 // Frees the plugin.
-shutdown :: (p: *C.Metaprogram_Plugin) {
+release_plugin :: (p: *C.Metaprogram_Plugin) {
     state := cast(*Link_Plugin) p;
     owner := state.owner;
 
@@ -47,7 +45,6 @@ shutdown :: (p: *C.Metaprogram_Plugin) {
     free(state);
 }
 
-#scope_module
 // Prints the executable name at `PRE_WRITE_EXECUTABLE`. At `READY_FOR_CUSTOM_LINK_COMMAND` it links the
 // executable at `<output_path>/<output_executable_name>` with the toolchain's linker and signals that the
 // custom link is complete.

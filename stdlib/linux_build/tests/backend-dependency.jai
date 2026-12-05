@@ -10,7 +10,7 @@ run_backend_dependency :: () {
 
     assert(p != null);
     p.workspace = w;
-    defer shutdown(p);
+    defer p.shutdown(p);
     flags: C.Intercept_Flags;
 
     before_intercept(p, *flags);

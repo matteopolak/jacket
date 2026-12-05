@@ -48,10 +48,9 @@ main :: () {
     p := get_plugin();
 
     assert(p != null);
-    assert(!p.init && p.before_intercept && p.add_source && p.message && p.finish && p.shutdown);
+    assert(!p.init && p.before_intercept && p.add_source && p.message && !p.finish && p.shutdown);
     assert(!p.log_help && !p.communication_proc);
     add_source(p);
-    finish(p);
     ignored: C.Message;
     ignored.kind = .FILE;
     message(p, *ignored);
@@ -59,6 +58,6 @@ main :: () {
     phase.phase = .PRE_WRITE_EXECUTABLE;
     phase.executable_name = "target";
     message(p, *phase);
-    shutdown(p);
+    p.shutdown(p);
     write_string("ok\n");
 }

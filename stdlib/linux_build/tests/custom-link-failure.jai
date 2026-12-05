@@ -22,7 +22,7 @@ run_missing_linker :: (output_directory: string) {
 
     assert(p != null);
     p.workspace = w;
-    defer shutdown(p);
+    defer p.shutdown(p);
     C.add_build_string("main :: () {}", w);
     seen_link := false;
 
