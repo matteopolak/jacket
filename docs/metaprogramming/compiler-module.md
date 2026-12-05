@@ -13,7 +13,7 @@
 - Destroying a workspace releases its engine state. Empty declaration defaults do not replace engine-derived output names and search defaults {#compiler.7}.
 - `compiler_set_workspace_status(.FAILED, w)` makes the build exit nonzero {#compiler.12}. `.OK` on a workspace that did not fail changes nothing {#compiler.13} and cannot clear a failure.
 - `get_name(w)` uses names remembered by `compiler_create_workspace` {#compiler.18}.
-- `compiler_get_version_info` returns the version text and fills `major`, `minor` and `micro` from `LANGUAGE_VERSION` {#compiler.14}.
+- `compiler_get_version_info` returns the version text and fills `major`, `minor` and `micro` from the placeholder language version 99.99.0, which `LANGUAGE_VERSION_MAJOR` and `LANGUAGE_VERSION_MINOR` also give {#compiler.14}.
 
 ### Messages and reports
 

@@ -15,9 +15,9 @@ pub enum MetaOp by name {
 /// Id of the program being compiled by the command line (workspace 1 is reserved, as in `jai`).
 pub const TOP_LEVEL_WORKSPACE: i64 = 2;
 
-/// Jai language version reported to programs, as major / minor / micro. Build scripts check it
-/// against a supported range, so it stays in the 0.2 line and comes first in the version text.
-pub const LANGUAGE_VERSION: (u32, u32, u32) = (0, 2, 99);
+/// Language version reported to programs, as major / minor / micro. It is a placeholder that
+/// tracks no real release; it comes first in the version text.
+pub const LANGUAGE_VERSION: (u32, u32, u32) = (99, 99, 0);
 
 /// Version text returned by `compiler_get_version_info`: the language version, whose three
 /// integers fill `Version_Info`, then the Jacket product version.

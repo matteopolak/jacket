@@ -17,6 +17,7 @@ Editors mark every place an error points to, docs code is coloured by what each 
 
 #### Compile-time code
 
+- `compiler_get_version_info`, `LANGUAGE_VERSION_MAJOR` and `LANGUAGE_VERSION_MINOR` report the placeholder language version 99.99.0.
 - Metaprograms see `QUICK`, `IS_ITERATOR`, `IS_IMPORTED`, `Code_For.ident_decl` and `index_decl`.
 
 #### jailint

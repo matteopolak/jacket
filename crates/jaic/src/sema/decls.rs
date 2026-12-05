@@ -239,13 +239,13 @@ impl Compiler {
             }
             "LANGUAGE_VERSION_MAJOR" => {
                 return Ok(Resolved::Const {
-                    value: Value::Int(0),
+                    value: Value::Int(crate::build::LANGUAGE_VERSION.0.into()),
                     ty: TypeId::S64,
                 });
             }
             "LANGUAGE_VERSION_MINOR" => {
                 return Ok(Resolved::Const {
-                    value: Value::Int(2),
+                    value: Value::Int(crate::build::LANGUAGE_VERSION.1.into()),
                     ty: TypeId::S64,
                 });
             }
