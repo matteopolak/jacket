@@ -6,7 +6,7 @@
                                                                                     # hn-2015-10-08-jai-primer-programming-language-10352876
 
 A key is the form of a source: `owner/repo` for code (the `/` is what marks it), `<channel>-<date>-<title>` for
-a video, `<site>-<date>-<title>-<id>` for a post. The date is the original one (`YYYY-MM-DD`) and is left out only
+a video, `<site>-<date>-<title>-<id>` for a post, `spec-<publisher>-<document>` for a header or format document. The date is the original one (`YYYY-MM-DD`) and is left out only
 when none is known. Keys use `a-z`, `0-9`, `-`, `_`, `.` and, in code keys, one `/`; they never hold a space, a comma or a bracket,
 so `[@key, location]` stays easy to parse.
 
@@ -30,6 +30,8 @@ POST_SITES = {
     "gists": "gist",
 }
 SITE_PREFIXES = frozenset(POST_SITES.values())
+# Keys of published headers and format documents (`specs.py`): `spec-macos-sdk-mach-o-loader-h`.
+SPEC_PREFIX = "spec-"
 
 CHANNELS = {
     "unofficial jonathan blow stream archive": "jblow-stream",
@@ -128,7 +130,9 @@ def assign(existing: dict[str, str], wanted: dict[str, str]) -> dict[str, str]:
 
 
 def kind_of(key: str) -> str:
-    """`code`, `post` or `video`, from the form of the key."""
+    """`spec`, `code`, `post` or `video`, from the form of the key."""
+    if key.startswith(SPEC_PREFIX):
+        return "spec"
     if "/" in key:
         return "code"
     return "post" if key.split("-", 1)[0] in SITE_PREFIXES else "video"

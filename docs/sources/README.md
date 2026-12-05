@@ -15,6 +15,7 @@ A key says what the source is, so a citation can be read without the catalogue. 
 - Code: `owner/repo`, lowercase, as in `tsoding/markut`. [`code.md`](code.md) has a `## owner/repo` entry with the repository URL and the commit; the location is `path:line` in that repository at that commit. A second commit of the same repository would get the first 11 characters of its commit as a suffix.
 - Videos: `<channel>-<date>-<title>`, as in `jblow-stream-2019-06-12-color-animation-editor`. The channel is a short name (`jblow` for Jonathan Blow's own channel, `jblow-stream` for the unofficial stream archive, else the first words of the channel name), the date is the original one (`YYYY-MM-DD`, left out when unknown) and the title is up to six words of the video title. [`videos.md`](videos.md) has one `## key` entry per video with its URL, title and date; the location is a time (`h:mm:ss`) or range in it.
 - Posts: `<site>-<date>-<title>-<id>` with the site `reddit`, `hn`, `x`, `handmade` or `gist`, as in `hn-2015-10-08-jai-primer-programming-language-games-10352876`. The id is the site's own item or comment id. [`posts.md`](posts.md) has one `## key` entry per post.
+- Specs: `spec-<publisher>-<document>`, as in `spec-macos-sdk-mach-o-loader-h`: a published header or format document that defines the name. [`specs.md`](specs.md) has one `## key` entry per spec with its title, publisher and URL, and `specs.json` says where each header is read from; the location is the name as the document defines it.
 - When two sources would get the same key, the later one gets a short suffix from its id.
 - `keys.json` maps each code source (`<repository URL>@<commit>`) to its key and `media-keys.json` maps each video and post (`youtube:<video id>`, `hn:<item id>`, ...) to its key. They only grow: a source keeps its key, new sources get theirs, nothing is renamed or removed.
 - A key cited in a comment must have a `## key` heading in this folder. `tools/ci/check_stdlib_sources.py` checks that, checks the lines against the [manifests](#manifests), and reports the public declarations that have no `Sources:` line; `--require-sources` makes a public name without one an error.
@@ -30,6 +31,7 @@ The `Sources:` lines are generated, never written by hand. `docs/sources/citatio
 - `code.jsonl`: public repositories that use the declaration (`tools/sources/catalogue.py`). The locator is `path:line`, the date the last push of the repository.
 - `claims.jsonl`: verified claim pairs of videos and posts (`tools/sources/pair_manifest.py`). The locator is `h:mm:ss`, or a line of a post.
 - `ocr.jsonl`: names read on screen in streams (`tools/sources/pair_manifest.py`). The locator is `h:mm:ss`.
+- `specs.jsonl`: names that a published header or format document defines (`tools/sources/specs.py`). The locator is the name.
 - `manual.jsonl`: a citation nobody extracts. None exist today; any other `*.jsonl` file in the folder is read the same way.
 
 `tools/sources/generate_sources.py` writes every `Sources:` line of `stdlib/` from the union of the manifests and nothing else. A comment's line is built from the citations of all declarations that share the comment: the best three, in this order.
@@ -37,7 +39,8 @@ The `Sources:` lines are generated, never written by hand. `docs/sources/citatio
 1. `spoken`: Jonathan Blow's own talks, streams and posts that state the behaviour.
 2. `screen`: the name on screen in his streams.
 3. `public`: other public videos and posts.
-4. `code`: public repositories that use the declaration.
+4. `spec`: a published header or format document that defines the name.
+5. `code`: public repositories that use the declaration.
 
 Inside a tier the newest source comes first, then the key, then the location. A source is listed once before any source is listed twice, so a line shows as many different sources as it can.
 
@@ -78,6 +81,14 @@ PYTHONPATH=tools python3 tools/sources/media.py --claims "$JACKET_SOURCES/claims
 JACKET_SOURCES=/path/to/sources PYTHONPATH=tools python3 tools/spec/write_spec.py   # changed sections only
 PYTHONPATH=tools python3 tools/spec/write_spec.py --only defer,using --force        # chosen sections
 PYTHONPATH=tools python3 tools/spec/stats.py --claims "$JACKET_SOURCES/claims" --sources "$JACKET_SOURCES"   # claims per section
+```
+
+## Headers and format documents
+
+`tools/sources/specs.py` cites a declaration that a published header defines under the same name: for each declaration of the modules `specs.json` lists, the first header that holds the name outside comments gives one row of `specs.jsonl`. Only headers whose text can be read are used (the macOS SDK; `--sdk` names it), so a row means the name was found there. A name no header defines is not cited.
+
+```sh
+PYTHONPATH=tools python3 tools/sources/specs.py --sdk "$(xcrun --show-sdk-path)"
 ```
 
 ## Citing videos from claim pairs
