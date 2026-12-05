@@ -194,30 +194,6 @@ build_universal_macos_binary :: (lib_path: string, files: ..string, type: Build_
     return success;
 }
 
-// Returns the C and C++ source files under `path`, found by their extensions (`.c`, `.cpp`, `.cc`, `.cxx`,
-// `.c++` and `.C`). With `recursive` it also searches subfolders.
-//
-// Each returned path is a copy; release the list with [free_cpp_files].
-enum_cpp_files :: (path: string, recursive := false) -> [..] string {
-    listed := U.file_list(path, recursive);
-
-    defer {
-        for file: listed free(file);
-        array_free(listed);
-    }
-
-    result: [..] string;
-    for file: listed if is_cpp(file) || S.ends_with(file, ".c") array_add(*result, copy_string(file));
-
-    return result;
-}
-
-// Frees every path in `files` and the array holding them, as returned by [enum_cpp_files].
-free_cpp_files :: (files: [] string) {
-    for file: files free(file);
-    array_free(files);
-}
-
 #scope_file
 perform_universal :: (lib_path: string, files: ..string, type: Build_Type, debug := false, extra: [] string = .[], failure: *string) -> bool {
     #if OS != .MACOS return remember_failure("universal macOS builds require a macOS host", failure);

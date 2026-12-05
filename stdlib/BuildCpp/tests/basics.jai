@@ -80,10 +80,6 @@ Answer :: #type () -> s32 #c_call;
 
     defer free(object_file);
     assert(U.file_exists(object_file));
-    files := B.enum_cpp_files(root);
-
-    assert(files.count == 3);
-    B.free_cpp_files(files);
 
     #if OS == .MACOS {
         universal := sprint("%/universal.dylib", root);

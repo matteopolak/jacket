@@ -2,8 +2,7 @@
 // the host's native toolchain.
 //
 // [build_cpp] is the general entry point; [build_cpp_static_lib], [build_cpp_dynamic_lib] and
-// [build_cpp_executable] fix the output kind. [enum_cpp_files] lists the sources in a folder and
-// [free_cpp_files] releases that list. [build_universal_macos_binary] builds for arm64 and x86_64 and merges
+// [build_cpp_executable] fix the output kind. [build_universal_macos_binary] builds for arm64 and x86_64 and merges
 // the results.
 //
 // Each build reports failure as a compile error at the caller and returns false. Only the host's own operating
