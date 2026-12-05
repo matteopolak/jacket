@@ -143,6 +143,22 @@ fn a_failed_compile_writes_nothing() {
 }
 
 #[test]
+fn lists_the_operator_overload_an_operator_runs() {
+    let source = "#import \"Basic\";\n#import \"Math\";\nmain :: () {\n    a := Vector3.{1, 2, 3};\n    b := a + a;\n    print(\"%\\n\", b == a);\n}\n";
+    let (_dir, found) = checked("emit-references-operators", source);
+    let has = |entry: &str| {
+        assert!(
+            found.iter().any(|f| f == entry),
+            "{entry}\n{}",
+            found.join("\n")
+        );
+    };
+
+    has("Math operator + procedure used on line 5");
+    has("Math operator == procedure used on line 6");
+}
+
+#[test]
 fn only_a_check_writes_the_list() {
     let dir = TempDir::new("emit-references-interp");
 

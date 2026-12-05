@@ -103,6 +103,60 @@ impl Compiler {
         Ok(procs)
     }
 
+    /// The operator written between the operands of `node`, without the blanks around it.
+    fn operator_token(&self, node: Binary<'_>) -> Span {
+        let (a, b) = (node.a.span, node.b.span);
+
+        if a.end > b.start {
+            return a;
+        }
+
+        let between = Span::new(a.file, a.end as usize, b.start as usize);
+        let text = self.src.sources.snippet(between);
+        let lead = text.len() - text.trim_start().len();
+        let trail = text.len() - text.trim_end().len();
+
+        Span::new(
+            a.file,
+            a.end as usize + lead,
+            (b.start as usize)
+                .saturating_sub(trail)
+                .max(a.end as usize + lead),
+        )
+    }
+
+    /// The operator written at `at` ran the overload `chosen`: remember that use of its declaration, so that
+    /// `-emit_references` lists operator overloads by the code that reaches them as `a + b`.
+    pub(in crate::sema) fn ide_note_operator_use(&mut self, at: Span, chosen: ProcId) {
+        if self.ed.sketching() || at.end <= at.start || !self.ide_wants_pub(at.file) {
+            return;
+        }
+
+        let (proc_span, proc_scope, name) = {
+            let p = self.proc(chosen);
+
+            (p.span, p.scope, p.name)
+        };
+        let Ok(ids) = self.lookup(proc_scope, name) else {
+            return;
+        };
+        // The declaration of this overload is the last one of the set that starts before its body.
+        let Some(decl) = ids
+            .iter()
+            .map(|&id| self.entity(id).span)
+            .filter(|s| s.file == proc_span.file && s.start <= proc_span.start && s.end > s.start)
+            .max_by_key(|s| s.start)
+        else {
+            return;
+        };
+
+        if let Some(ide) = self.ed.facts_mut() {
+            let owner = ide.owner;
+
+            ide.member_uses.insert(owner, (at, decl));
+        }
+    }
+
     /// Lint mode: the operator syntax at `span` in `scope` chose the overload `chosen`. When no
     /// `operator` of that name visible from `scope` is that overload, it was found only beside an
     /// operand's type, which other Jai compilers do not do.
@@ -563,6 +617,7 @@ impl Compiler {
             };
 
             self.ide_note_operator_home(scope, span, proc);
+            self.ide_note_operator_use(self.operator_token(node), proc);
 
             if !attempt.negate {
                 return Ok(Some(r));
