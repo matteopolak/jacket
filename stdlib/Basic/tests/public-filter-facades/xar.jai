@@ -10,12 +10,10 @@ main :: () {
     pointer := xar_add(*values, cast(s64) 17);
 
     xar_add(*values, cast(s64) 23);
-    assert(values[0] == 17 && values[1] == 23);
-    address := *values[0];
-
-    assert(address == pointer);
+    assert(values.count == 2 && values.chunks[0] == pointer && pointer.* == 17);
     assert(type_info(X.Xar(s64, 1, 4)) == type_info(Again.Xar(s64, 1, 4)));
-    values[1] = 31;
-    assert(values[1] == 31);
+    for *value, index: values if index == 1 value.* = 31;
+    for value, index: values if index == 1 assert(value == 31);
+
     print("ok\n");
 }

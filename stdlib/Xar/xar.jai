@@ -8,7 +8,7 @@
 // array: Xar(string, 3, 4); // chunks of 8, 8, 16, 32
 // xar_add(*array, "a");
 // xar_add(*array, "b");
-// assert(array.count == 2 && array[1] == "b");
+// assert(array.count == 2);
 // xar_reset(*array);
 // ```
 // Sources: [@tackwin/iceescape, src/Store.jai:53], [@fda0/treasure, src/modules/tr_box_layout.jai:1743]
@@ -16,12 +16,6 @@ Xar :: struct(Element_Type: Type, first_chunk_size_shift: u8, max_chunks: int) {
     count: s64;
     chunks: [max_chunks] *Element_Type;
     allocator: Allocator;
-    Iterator :: struct {
-        it_index: int;
-        index_in_chunk: int;
-        chunk_cap: int;
-        chunk_pointer: **Element_Type;
-    }
     #assert max_chunks > 0 && cast(s64) first_chunk_size_shift + max_chunks - 1 < 63;
 }
 
@@ -31,7 +25,7 @@ Xar :: struct(Element_Type: Type, first_chunk_size_shift: u8, max_chunks: int) {
 // array: Xar(int, 2, 4);
 // slot := xar_add(*array, 7);
 // slot.* += 1;
-// assert(array[0] == 8);
+// assert(slot.* == 8);
 // xar_reset(*array);
 // ```
 // Sources: [@tackwin/iceescape, src/Instance.jai:322], [@fda0/treasure, src/modules/tr_box_layout.jai:670]
@@ -75,87 +69,6 @@ xar_reset :: (using array: *Xar) {
     count = 0;
 }
 
-// Removes element `index` by copying the last element over it. The order changes and no memory is freed.
-//
-// ```jai
-// array: Xar(int, 2, 4);
-// for 1..4 xar_add(*array, it);
-// xar_unordered_remove(*array, 0);
-// assert(array.count == 3 && array[0] == 4);
-// xar_reset(*array);
-// ```
-xar_unordered_remove :: (using array: *Xar, index: int) {
-    assert(index >= 0 && index < count);
-    destination := element_pointer(array.*, index);
-    last := element_pointer(array.*, count - 1);
-
-    destination.* = last.*;
-    count -= 1;
-}
-
-// Returns a pointer to element `index`.
-operator *[] :: inline (using array: Xar, index: int) -> *array.Element_Type {
-    return element_pointer(array, index);
-}
-
-// Returns an iterator at element `index`, for walking with [xar_get], [xar_next] and [xar_prev]. Cheaper than indexing at every step.
-//
-// ```jai
-// array: Xar(int, 2, 4);
-// for 1..3 xar_add(*array, it);
-// iterator := xar_iterator(*array, 1);
-// assert(xar_get(*array, iterator).* == 2);
-// xar_reset(*array);
-// ```
-xar_iterator :: inline (using array: *Xar, index: int) -> array.Iterator {
-    chunk, offset, cap := location(array.*, index);
-    return .{ it_index = index, index_in_chunk = offset, chunk_cap = cap, chunk_pointer = *chunks[chunk] };
-}
-
-// Returns a pointer to the element the iterator is at. Fails an assert when the iterator is past the end.
-xar_get :: inline (using array: *Xar, iterator: array.Iterator) -> *array.Element_Type {
-    assert(iterator.it_index >= 0 && iterator.it_index < count && iterator.chunk_pointer != null);
-    return iterator.chunk_pointer.* + iterator.index_in_chunk;
-}
-
-// Moves the iterator to the next element and returns a pointer to it, or `null` at the end (the iterator then stays put).
-//
-// ```jai
-// array: Xar(int, 1, 4);
-// for 1..5 xar_add(*array, it);
-//
-// iterator := xar_iterator(*array, 0);
-// sum := xar_get(*array, iterator).*;
-// while true {
-//     element := xar_next(*array, *iterator);
-//     if !element break;
-//     sum += element.*;
-// }
-//
-// assert(sum == 15);
-// xar_reset(*array);
-// ```
-xar_next :: (using array: *Xar, iterator: *array.Iterator) -> *array.Element_Type {
-    if iterator.it_index + 1 >= count return null;
-    iterator.* = xar_iterator(array, iterator.it_index + 1);
-    return xar_get(array, iterator.*);
-}
-
-// Moves the iterator to the previous element and returns a pointer to it, or `null` at the start (the iterator then stays put).
-//
-// ```jai
-// array: Xar(int, 2, 4);
-// for 1..3 xar_add(*array, it);
-// iterator := xar_iterator(*array, 2);
-// assert(xar_prev(*array, *iterator).* == 2);
-// xar_reset(*array);
-// ```
-xar_prev :: (using array: *Xar, iterator: *array.Iterator) -> *array.Element_Type {
-    if iterator.it_index <= 0 return null;
-    iterator.* = xar_iterator(array, iterator.it_index - 1);
-    return xar_get(array, iterator.*);
-}
-
 // Makes a `Xar` work in a `for` loop: `it` is the element (a pointer with `for *`) and `it_index` its index. Do not add during the loop. Reverse loops are a compile error.
 //
 // ```jai
@@ -185,13 +98,6 @@ for_expansion :: (using array: *$T/Xar, body: Code, flags: For_Flags) #expand {
     }
 }
 
-// All three public names are this one heap sort.
-
-// The same sort as [quick_sort] under another name, so code written for either works.
-quick_sort_iter :: (array: $T/Xar, f: (T.Element_Type, T.Element_Type) -> $R) {
-    sort_in_place(array, f);
-}
-
 // Sorts in place with a three-way comparator (negative, zero or positive). Despite the name it is an unstable heap sort, `O(n log n)`; it returns nothing and has no key form.
 //
 // ```jai
@@ -200,23 +106,17 @@ quick_sort_iter :: (array: $T/Xar, f: (T.Element_Type, T.Element_Type) -> $R) {
 // quick_sort(array, (a: int, b: int) -> int {
 //     return a - b;
 // });
-// assert(array[0] == 1 && array[2] == 3);
+// first := true;
+// for array if first {
+//     assert(it == 1);
+//     first = false;
+// }
 // xar_reset(*array);
 // ```
 // Sources: [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 0:42:31], [@jblow-stream-2020-07-23-compiler-pro-gramming-pipeline-cleanup-stuff, 2:39:55], [@jblow-stream-2019-09-04-compiler-cleanup-patrol, 2:12:37]
-quick_sort :: quick_sort_iter;
-// The same sort as [quick_sort] under another name, so code written for either works.
-//
-// ```jai
-// array: Xar(int, 2, 4);
-// for value: int.[2, 1] xar_add(*array, value);
-// quick_sort_simple(array, (a: int, b: int) -> int {
-//     return a - b;
-// });
-// assert(array[0] == 1);
-// xar_reset(*array);
-// ```
-quick_sort_simple :: quick_sort_iter;
+quick_sort :: (array: $T/Xar, f: (T.Element_Type, T.Element_Type) -> $R) {
+    sort_in_place(array, f);
+}
 
 #scope_file
 
