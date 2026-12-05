@@ -78,11 +78,11 @@ make_bit_array :: (count: int) -> Bit_Array {
 // assert(bits.count == 0);
 // ```
 // Sources: [@jblow-stream-2025-02-07-drilling-holes-ocean, 1:14:13], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:22:53]
-deinit :: (using array: *Bit_Array) {
-    if slots.data allocator.proc(.FREE, 0, slots.count * 8, slots.data, allocator.data);
-    slots.data = null;
-    slots.count = 0;
-    count = 0;
+deinit :: (array: *Bit_Array) {
+    if array.slots.data array.allocator.proc(.FREE, 0, array.slots.count * 8, array.slots.data, array.allocator.data);
+    array.slots.data = null;
+    array.slots.count = 0;
+    array.count = 0;
 }
 
 // Sets bit `i`; `bits[i]` reads it back.
@@ -93,9 +93,9 @@ deinit :: (using array: *Bit_Array) {
 // assert(bits[3] && !bits[2]);
 // ```
 // Sources: [@mimhufford/adventofcode, 2015/18.jai:10], [@rluba/uniform, program.jai:524], [@tracemyers/ack, containers/pool.jai:74]
-set_bit :: (using array: *Bit_Array, i: int) {
-    assert(i >= 0 && i < count);
-    slots[i / 64] |= (cast(s64) 1) << (i % 64);
+set_bit :: (array: *Bit_Array, i: int) {
+    assert(i >= 0 && i < array.count);
+    array.slots[i / 64] |= (cast(s64) 1) << (i % 64);
 }
 
 // Clears bit `i`. An index outside `0..count-1` fails an assert.
@@ -108,9 +108,9 @@ set_bit :: (using array: *Bit_Array, i: int) {
 // deinit(*bits);
 // ```
 // Sources: [@tracemyers/ack, containers/pool.jai:110], [@mintoya/open-jai, utils/stress.jai:1809]
-clear_bit :: (using array: *Bit_Array, i: int) {
-    assert(i >= 0 && i < count);
-    slots[i / 64] &= ~((cast(s64) 1) << (i % 64));
+clear_bit :: (array: *Bit_Array, i: int) {
+    assert(i >= 0 && i < array.count);
+    array.slots[i / 64] &= ~((cast(s64) 1) << (i % 64));
 }
 
 // Flips bit `i`. An index outside `0..count-1` fails an assert.
@@ -124,9 +124,9 @@ clear_bit :: (using array: *Bit_Array, i: int) {
 // deinit(*bits);
 // ```
 // Sources: [@mintoya/open-jai, utils/stress.jai:1814]
-toggle_bit :: (using array: *Bit_Array, i: int) {
-    assert(i >= 0 && i < count);
-    slots[i / 64] ^= (cast(s64) 1) << (i % 64);
+toggle_bit :: (array: *Bit_Array, i: int) {
+    assert(i >= 0 && i < array.count);
+    array.slots[i / 64] ^= (cast(s64) 1) << (i % 64);
 }
 
 // Sets bit `i` when `value` is `true` and clears it otherwise; this is what `bits[i] = value` does.
@@ -140,7 +140,7 @@ toggle_bit :: (using array: *Bit_Array, i: int) {
 // deinit(*bits);
 // ```
 // Sources: [@mintoya/open-jai, utils/stress.jai:13928], [@clorl/chai-8, main.jai:308]
-set_bit_to :: (using array: *Bit_Array, i: int, value: bool) {
+set_bit_to :: (array: *Bit_Array, i: int, value: bool) {
     if value set_bit(array, i);
     else clear_bit(array, i);
 }
@@ -155,8 +155,8 @@ set_bit_to :: (using array: *Bit_Array, i: int, value: bool) {
 // deinit(*bits);
 // ```
 // Sources: [@mimhufford/adventofcode, 2015/18.jai:9], [@rluba/uniform, program.jai:980], [@clorl/chai-8, main.jai:189]
-clear_all_bits :: (using array: *Bit_Array) {
-    memset(slots.data, 0, slots.count * 8);
+clear_all_bits :: (array: *Bit_Array) {
+    memset(array.slots.data, 0, array.slots.count * 8);
 }
 
 // Sets every bit, including the padding bits of the last word, so `slots` holds all ones.
@@ -168,8 +168,8 @@ clear_all_bits :: (using array: *Bit_Array) {
 // deinit(*bits);
 // ```
 // Sources: [@jblow-stream-2021-03-24-how-score, 1:57:09], [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by, 1:55:14], [@exercism/jai, exercises/practice/sieve/.meta/example.jai:5]
-set_all_bits :: (using array: *Bit_Array) {
-    memset(slots.data, 255, slots.count * 8);
+set_all_bits :: (array: *Bit_Array) {
+    memset(array.slots.data, 255, array.slots.count * 8);
 }
 
 // Flips every bit, including the padding bits of the last word.
@@ -182,8 +182,8 @@ set_all_bits :: (using array: *Bit_Array) {
 // deinit(*bits);
 // ```
 // Sources: [@jblow-stream-2019-10-01-compiler-programming-better-error-messages, 2:44:00], [@jblow-stream-2019-10-01-compiler-programming-better-error-messages-amqgfrx98go, 1:10:08]
-toggle_all_bits :: (using array: *Bit_Array) {
-    for *word: slots word.* = ~word.*;
+toggle_all_bits :: (array: *Bit_Array) {
+    for *word: array.slots word.* = ~word.*;
 }
 
 // Lets a `Bit_Array` be used in a `for` loop over all its bits, in order: `it` is the bit and `it_index` its position.
