@@ -1,7 +1,7 @@
 // Appends the name of `info` to `builder`, as `type_to_string` writes it.
 // Sources: [@tsoding/markut, jai/modules/jaison/typed.jai:199], [@weirdbirds/jay_ecs, archetype.jai:202], [@rluba/jaison, typed.jai:199]
-print_type_to_builder :: (builder: *String_Builder, info: *Type_Info) {
-    render_type(builder, info, formatter_style());
+print_type_to_builder :: (builder: *String_Builder, info: *Type_Info, print_parameters_matching_defaults := false) {
+    render_type(builder, info, print_parameters_matching_defaults, formatter_style());
 }
 
 // The name of a type as source code spells it, in temporary storage.
@@ -22,7 +22,7 @@ type_to_string :: (info: *Type_Info) -> string {
 }
 
 #scope_module
-render_type :: (builder: *String_Builder, info: *Type_Info, style: *Print_Style) {
+render_type :: (builder: *String_Builder, info: *Type_Info, print_defaults: bool, style: *Print_Style) {
     assert(info != null, "a null type descriptor has no type name");
 
     if info.type == .INTEGER {
@@ -48,13 +48,15 @@ render_type :: (builder: *String_Builder, info: *Type_Info, style: *Print_Style)
                 item := Any.{ parameter.type, record.constant_storage.data + parameter.offset_into_constant_storage };
                 matches := false;
 
-                assert(record.parameters.count > 0, "compiler must reflect declared generic parameters and defaults");
+                if !print_defaults {
+                    assert(record.parameters.count > 0, "compiler must reflect declared generic parameters and defaults");
 
-                for declared: record.parameters {
-                    if declared.name != parameter.name || declared.offset_into_constant_storage < 0 continue;
-                    default := Any.{ declared.type, record.constant_storage.data + declared.offset_into_constant_storage };
-                    matches = parameter_equal(item, default);
-                    break;
+                    for declared: record.parameters {
+                        if declared.name != parameter.name || declared.offset_into_constant_storage < 0 continue;
+                        default := Any.{ declared.type, record.constant_storage.data + declared.offset_into_constant_storage };
+                        matches = parameter_equal(item, default);
+                        break;
+                    }
                 }
 
                 if matches continue;
@@ -78,7 +80,7 @@ render_type :: (builder: *String_Builder, info: *Type_Info, style: *Print_Style)
         }
 
         append(builder, cast(u8) 42);
-        render_type(builder, target, style);
+        render_type(builder, target, print_defaults, style);
     } else if info.type == .ARRAY {
         array := cast(*Type_Info_Array) info;
 
@@ -87,7 +89,7 @@ render_type :: (builder: *String_Builder, info: *Type_Info, style: *Print_Style)
         else if array.array_type == .FIXED print_u64_base_n(builder, cast(u64) array.array_count, FormatInt.{});
 
         append(builder, "] ");
-        render_type(builder, array.element_type, style);
+        render_type(builder, array.element_type, print_defaults, style);
     } else if info.type == .PROCEDURE {
         procedure := cast(*Type_Info_Procedure) info;
 
@@ -96,7 +98,7 @@ render_type :: (builder: *String_Builder, info: *Type_Info, style: *Print_Style)
 
         for argument, index: procedure.argument_types {
             if index > 0 append(builder, ", ");
-            render_type(builder, argument, style);
+            render_type(builder, argument, print_defaults, style);
         }
 
         append(builder, cast(u8) 41);
@@ -106,7 +108,7 @@ render_type :: (builder: *String_Builder, info: *Type_Info, style: *Print_Style)
 
             for result, index: procedure.return_types {
                 if index > 0 append(builder, ", ");
-                render_type(builder, result, style);
+                render_type(builder, result, print_defaults, style);
             }
         }
 

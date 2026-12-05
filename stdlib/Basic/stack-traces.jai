@@ -66,18 +66,19 @@ get_stack_trace_strings :: (node: *Stack_Trace_Node = null) -> [..] string #no_d
     return result;
 }
 
-// Prints each frame of the trace at `node` on its own line, to standard error unless `to_standard_error` is `false`.
+// Prints each frame of the trace at `node` on its own line, after `prefix`, to standard error unless `to_standard_error`
+// is `false`.
 //
 // ```jai,no_run
-// print_stack_trace(context.stack_trace);
+// print_stack_trace(context.stack_trace, "  at ");
 // ```
 // Sources: [@rluba/stubborn, module.jai:74], [@stratis-technologies/stubborn, module.jai:74], [@alourencodev/logssaurus, module.jai:109]
-print_stack_trace :: (node: *Stack_Trace_Node, to_standard_error := true) {
+print_stack_trace :: (node: *Stack_Trace_Node, prefix: string = "", to_standard_error := true) {
     validate_trace(node);
     current := node;
     while current {
         if current.info {
-            write_strings("'", current.info.name, "' at ", current.info.location.fully_pathed_filename, ":", to_standard_error = to_standard_error);
+            write_strings(prefix, "'", current.info.name, "' at ", current.info.location.fully_pathed_filename, ":", to_standard_error = to_standard_error);
             write_number(cast(s64) current.line_number, to_standard_error = to_standard_error);
             write_string("\n", to_standard_error = to_standard_error);
         }

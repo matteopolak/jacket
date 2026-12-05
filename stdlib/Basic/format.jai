@@ -196,7 +196,7 @@ render_item :: (builder: *String_Builder, item: Any, inside: bool, may_be_uninit
     if info.type == .TYPE {
         named := (cast(**Type_Info) item.value_pointer).*;
         if !named append(builder, "void");
-        else render_type(builder, named, style);
+        else render_type(builder, named, false, style);
         return;
     }
 
