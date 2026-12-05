@@ -3284,6 +3284,3 @@
 {"declaration": "prelude.Type_Info_Variant", "key": "weirdbirds/jay_ecs", "locator": "system.jai:181", "tier": "code", "date": "2026-09-21"}
 {"declaration": "prelude.__command_line_arguments", "key": "lainlayer/xchatger", "locator": "modules/XForms/module.jai:23", "tier": "code", "date": "2025-05-06"}
 {"declaration": "prelude.__command_line_arguments", "key": "mulej/jai_pico", "locator": "src/modules/Runtime_Support.jai:260", "tier": "code", "date": "2025-05-31"}
-{"declaration": "rpmalloc.errno", "key": "corruptmemory/jai-wayland", "locator": "first.jai:408", "tier": "code", "date": "2026-12-03"}
-{"declaration": "rpmalloc.errno", "key": "demonkingswarn/josh", "locator": "main.jai:665", "tier": "code", "date": "2026-11-15"}
-{"declaration": "rpmalloc.errno", "key": "rluba/wait_group", "locator": "examples/example.jai:131", "tier": "code", "date": "2026-11-19"}

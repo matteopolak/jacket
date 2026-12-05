@@ -373,13 +373,3 @@ RPMALLOC_CONFIGURABLE :: CONFIGURABLE;
     // Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:33:55]
     usable_size :: rpmalloc_usable_size;
 }
-
-// Native storage
-
-// The error numbers the allocator reports.
-// Sources: [@corruptmemory/jai-wayland, first.jai:408], [@rluba/wait_group, examples/example.jai:131], [@demonkingswarn/josh, main.jai:665]
-errno: enum s32 {
-    SUCCESS :: 0;
-    ENOMEM :: 12;
-    EINVAL :: 22;
-}
