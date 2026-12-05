@@ -1,5 +1,4 @@
-// `free_package` releases everything a reader allocated, for a package read from a file and for
-// one that holds only its table of contents.
+// `free_package` releases everything a reader allocated for a package read from a file.
 B :: #import "Basic";
 F :: #import "File";
 D :: #import "Basic"()(MEMORY_DEBUGGER = true, VISUALIZE_MEMORY_DEBUGGER = false);
@@ -26,11 +25,6 @@ main :: () {
     B.assert(whole.entries.count == 2);
     E.free_package(*whole);
     B.assert(whole.entries.count == 0);
-
-    ok, table := P.load_table_of_contents_only(path);
-
-    B.assert(ok && table.entries.count == 2);
-    E.free_package(*table);
 
     F.file_delete(path);
 

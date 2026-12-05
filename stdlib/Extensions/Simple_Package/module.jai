@@ -11,7 +11,7 @@
 // ```
 
 // Frees what reading `package` allocated: its entries, its lookup table and, for a package read by
-// [init_from_file] or [load_table_of_contents_only], the bytes in `package.data`. Bytes passed to
+// [init_from_file], the bytes in `package.data`. Bytes passed to
 // [init_from_memory] stay the caller's. The entries, names and payload views dangle afterwards;
 // the package is empty.
 free_package :: (package: *Load_Package) {

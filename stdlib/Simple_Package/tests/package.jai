@@ -56,13 +56,13 @@ main :: () {
 
     release_metadata(*loaded);
     loaded.header = header_for_direct;
-    assert(P.load_table_of_contents(*loaded, .{ bytes.count - 67, bytes.data + 67 }, bytes.data, "direct", 67));
+    assert(P.read_table_entries(*loaded, .{ bytes.count - 67, bytes.data + 67 }, bytes.data, "direct", 67));
     assert(loaded.entries[1].data.data == bytes.data + 64 && loaded.entries[1].data[1] == 99);
     release_metadata(*loaded);
     toc_copy := copy_string(.{ bytes.count - 67, bytes.data + 67 });
 
     loaded.header = header_for_direct;
-    assert(P.load_table_of_contents(*loaded, .{ toc_copy.count, toc_copy.data }, bytes.data, "separate", 999));
+    assert(P.read_table_entries(*loaded, .{ toc_copy.count, toc_copy.data }, bytes.data, "separate", 999));
     assert(loaded.entries[1].name.data >= toc_copy.data && loaded.entries[1].name.data < toc_copy.data + toc_copy.count);
     assert(loaded.entries[1].data.data == bytes.data + 64);
     release_metadata(*loaded);
@@ -72,13 +72,6 @@ main :: () {
 
     assert(loaded.entries[1].data[1] == 99);
     release_metadata(*loaded);
-    free(owned);
-    toc_ok, toc := P.load_table_of_contents_only(path);
-
-    assert(toc_ok && toc.entries.count == 2 && toc.entries[1].name == "zeta");
-    assert(toc.entries[1].data.count == 0 && toc.entries[1].data.data == null);
-    owned = toc.data.data;
-    release_metadata(*toc);
     free(owned);
     assert(P.write(*creator, path, sort_contents = false));
     assert(P.init_from_file(*loaded, path));
@@ -147,12 +140,6 @@ main :: () {
         context.logger = capture;
         context.logger_data = null;
 
-        missing := sprint("%/absent-package.simp", args[1]);
-        optional_ok, optional := P.load_table_of_contents_only(missing, okay_if_it_does_not_exist = true);
-
-        free(missing);
-        assert(!optional_ok && optional.data.data == null && errors == 0);
-
         for prefix: 0..bytes.count - 1 {
             assert(!P.init_from_memory(*loaded, .{ prefix, bytes.data }));
             assert(loaded.entries.count == 0 && loaded.data.data == null);
@@ -175,13 +162,6 @@ main :: () {
 
         bytes.data[67 + 64 + 18] = 68;
         assert(!P.init_from_memory(*loaded, .{ bytes.count, bytes.data }));
-        malformed_path := sprint("%/overlap.simp", args[1]);
-
-        assert(F.write_entire_file(malformed_path, bytes));
-        toc_bad, rejected := P.load_table_of_contents_only(malformed_path);
-
-        free(malformed_path);
-        assert(!toc_bad && rejected.entries.count == 0);
         bytes.data[67 + 64 + 18] = original_offset;
         // alpha's size follows u32 name length, 5 name bytes and NUL.
         for index: 0..7 bytes.data[67 + 64 + 10 + index] = 255;
@@ -197,7 +177,7 @@ main :: () {
         assert(loaded.entries.count == 0 && loaded.lookup.count == 0 && loaded.data.count == 0);
     }
 
-    assert(errors == bytes.count + 8);
+    assert(errors == bytes.count + 7);
     assert(size_of(P.Package_Header) == 64 && size_of(P.Table_Of_Contents) == 64);
     assert(type_info(P.Entry_Info).name == "Entry_Info");
     print("ok\n");

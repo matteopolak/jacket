@@ -15,7 +15,7 @@ init_from_memory :: (package: *Load_Package, data: [] u8, name_for_debugging := 
 
     package.header = header;
     package.data = data;
-    if !load_table_of_contents(package, .{ data.count - offset, data.data + offset }, data.data, name_for_debugging, offset) {
+    if !read_table_entries(package, .{ data.count - offset, data.data + offset }, data.data, name_for_debugging, offset) {
         package.* = .{};
         return false;
     }
@@ -40,54 +40,11 @@ init_from_file :: (package: *Load_Package, filename: string) -> bool {
     return true;
 }
 
-// Reads only the header and table of contents of a file: entry names, sizes and offsets, without
-// their data.
-//
-// - okay_if_it_does_not_exist: don't log an error when the file can't be opened.
-load_table_of_contents_only :: (filename: string, okay_if_it_does_not_exist := false) -> (success: bool, package: Load_Package) {
-    package: Load_Package;
-    file, opened := Files.file_open(filename, log_errors = !okay_if_it_does_not_exist);
-
-    if !opened return false, package;
-
-    defer Files.file_close(*file);
-    length, length_ok := Files.file_length(file);
-    if !length_ok || length < 64 return fail(filename, 0, "package header is truncated"), package;
-
-    header_bytes: [64] u8;
-    read_ok, amount := Files.file_read(file, header_bytes.data, 64);
-
-    if !read_ok || amount != 64 return fail(filename, 0, "unable to read header"), package;
-
-    valid, header := read_header(.{ 64, header_bytes.data }, filename);
-    if !valid return false, package;
-
-    offset := header.table_of_contents_offset;
-    if offset < 64 || offset > length || length - offset <= 64 return fail(filename, offset, "invalid table-of-contents offset"), package;
-    if !Files.file_set_position(file, offset) return fail(filename, offset, "unable to seek to table"), package;
-
-    bytes, bytes_ok := Files.read_entire_file(file);
-    if !bytes_ok || bytes.count != length - offset {
-        B.free(bytes);
-        return fail(filename, offset, "unable to read complete table"), package;
-    }
-
-    package.header = header;
-    package.data = .{ bytes.count, bytes.data };
-    if !load_table_of_contents(*package, package.data, null, filename, offset) {
-        B.free(bytes);
-        return false, .{};
-    }
-
-    package.owns_data = true;
-
-    return true, package;
-}
-
+#scope_module
 // Reads the table of contents in `data` into `package.entries` and `package.lookup`. With
 // `base_file_data_if_file_is_loaded`, each entry's `data` is set to point into that copy of the
-// file. Used by the other readers; call it directly to read a table kept apart from the file.
-load_table_of_contents :: (package: *Load_Package, data: [] u8, base_file_data_if_file_is_loaded: *u8, name_for_debugging: string, offset_for_debugging: s64) -> bool {
+// file.
+read_table_entries :: (package: *Load_Package, data: [] u8, base_file_data_if_file_is_loaded: *u8, name_for_debugging: string, offset_for_debugging: s64) -> bool {
     release_metadata(package);
     bytes := string.{ data.count, data.data };
     if !Wire_Integers.contains_extent(bytes, 0, 64) || Wire_Integers.load_u32(bytes, 0) != TOC_MAGIC return fail(name_for_debugging, offset_for_debugging, "invalid or truncated table");
@@ -143,8 +100,6 @@ load_table_of_contents :: (package: *Load_Package, data: [] u8, base_file_data_i
 
     return true;
 }
-
-#scope_module
 
 TABLE_ENTRY_FIXED_SIZE :: 21;
 

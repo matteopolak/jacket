@@ -9,7 +9,7 @@ KNOWN_TABLE_OF_CONTENTS_SIZE :: 64;
 // Sources: [@jai-toolbox/assets, module.jai:138], [@qiekn/enigmash, src/core/package.jai:37]
 Entry_Info :: struct {
     name: string;
-    data: [] u8; // Empty after [load_table_of_contents_only], which reads no entry data.
+    data: [] u8;
     offset_from_start_of_file: s64;
     size_of_entry: s64;
 }
@@ -48,7 +48,7 @@ Table_Of_Contents :: struct {
 // Sources: [@katajisto/trueno, modules/Simple_Package_Reader/examples/example.jai:33], [@jai-toolbox/assets, module.jai:41], [@qiekn/enigmash, src/core/package.jai:16]
 Load_Package :: struct {
     header: Package_Header;
-    data: [] u8; // The file's bytes, or only the table of contents after [load_table_of_contents_only].
+    data: [] u8; // The file's bytes.
     table_of_contents: Table_Of_Contents;
     entries: [] Entry_Info;
     lookup: HT.Table(string, *Entry_Info);

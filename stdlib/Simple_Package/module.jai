@@ -1,8 +1,7 @@
 // Packs named blobs into one file and reads them back: a simple archive for game assets.
 //
 // - To write, [init] a [Create_Package], [add] each entry and [write] the file.
-// - To read, [init_from_file] a [Load_Package] and look entries up by name in its `lookup` table,
-//   or read only the names, sizes and offsets with [load_table_of_contents_only].
+// - To read, [init_from_file] a [Load_Package] and look entries up by name in its `lookup` table.
 //
 // ```jai,no_run
 // #import "Hash_Table";
