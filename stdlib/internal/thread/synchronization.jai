@@ -106,17 +106,19 @@ destroy :: (using cv: *Condition_Variable) {
     #if THREAD_DEBUG initialized = false;
 }
 
+#scope_module
 // Locks the raw operating-system critical section behind a `Mutex`. Prefer `lock`.
-csection_lock :: (csection: *Per_OS_Critical_Section_Type) #expand {
+enter_critical_section :: (csection: *Per_OS_Critical_Section_Type) #expand {
     result := Posix_Api.pthread_mutex_lock(csection);
     sdk_ok(result, "pthread critical section lock failed");
 }
 
-// Unlocks a critical section locked with `csection_lock`.
-csection_unlock :: (csection: *Per_OS_Critical_Section_Type) #expand {
+// Unlocks a critical section locked with `enter_critical_section`.
+leave_critical_section :: (csection: *Per_OS_Critical_Section_Type) #expand {
     result := Posix_Api.pthread_mutex_unlock(csection);
     sdk_ok(result, "pthread critical section unlock failed");
 }
+#scope_export
 
 // Waits on a raw operating-system condition variable, giving up after `wait_time_ms` (never, when negative). Prefer
 // `wait`.

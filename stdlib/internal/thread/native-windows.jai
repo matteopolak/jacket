@@ -32,15 +32,17 @@ unlock :: (using m: *Mutex) {
     Windows_Api.LeaveCriticalSection(*csection);
 } @Unlocks
 
+#scope_module
 // Locks the raw operating-system critical section behind a `Mutex`. Prefer `lock`.
-csection_lock :: (csection: *Per_OS_Critical_Section_Type) #expand {
+enter_critical_section :: (csection: *Per_OS_Critical_Section_Type) #expand {
     Windows_Api.EnterCriticalSection(csection);
 }
 
-// Unlocks a critical section locked with `csection_lock`.
-csection_unlock :: (csection: *Per_OS_Critical_Section_Type) #expand {
+// Unlocks a critical section locked with `enter_critical_section`.
+leave_critical_section :: (csection: *Per_OS_Critical_Section_Type) #expand {
     Windows_Api.LeaveCriticalSection(csection);
 }
+#scope_export
 
 // Sets up a condition variable.
 //

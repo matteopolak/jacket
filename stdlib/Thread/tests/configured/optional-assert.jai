@@ -15,12 +15,12 @@ State :: struct {
 worker :: (thread: *T.Thread) -> s64 {
     state := cast(*State) thread.data;
 
-    T.csection_lock(*state.mutex.csection);
+    T.lock(*state.mutex);
     T.signal(*state.ready);
     while !state.go T.wait(*state.cv, *state.mutex);
 
     state.result = 17;
-    T.csection_unlock(*state.mutex.csection);
+    T.unlock(*state.mutex);
 
     return 0;
 }
