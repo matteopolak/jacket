@@ -40,16 +40,11 @@ deinit_unmapping_allocator :: (a: Allocator) {
     allocation := cast(*Wrapper_Allocation) (cast(*u8) wrapper - offset);
     owner := allocation.owner;
 
-    deinit(wrapper);
+    T.lock(*wrapper.mutex);
+    H.deinit(*wrapper.table);
+    T.unlock(*wrapper.mutex);
+    T.destroy(*wrapper.mutex);
     owner.proc(.FREE, 0, size_of(Wrapper_Allocation), allocation, owner.data);
-}
-
-// Releases the bookkeeping of an [Unmapping_Allocator] that was set up by hand. [deinit_unmapping_allocator] does this and frees the allocator.
-deinit :: (ua: *Unmapping_Allocator) {
-    T.lock(*ua.mutex);
-    H.deinit(*ua.table);
-    T.unlock(*ua.mutex);
-    T.destroy(*ua.mutex);
 }
 
 // The allocator procedure; use it through the `Allocator` from [get_unmapping_allocator].
