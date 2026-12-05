@@ -129,8 +129,7 @@ get_basename_and_path :: (input_name: string) -> (basename: string, path: string
 
 // True if the struct `info` is, or starts with a `#as using` member that is, a struct called `base_name`.
 // Sources: [@hasexd/jai-test, src/ECS.jai:4], [@irvingwash/metal, build.jai:300], [@ivo-balbaert/the_way_to_jai, examples/16/16.5_is_subclass_of.jai:33]
-is_subclass_of :: (info: *Type_Info, base_name: string, first_call := true) -> bool {
-    Basic.assert(first_call, "is_subclass_of(first_call=false) requires a behavioral contract");
+is_subclass_of :: (info: *Type_Info, base_name: string) -> bool {
     return has_base_type(info, base_name);
 }
 
