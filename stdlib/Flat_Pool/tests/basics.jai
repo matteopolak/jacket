@@ -68,7 +68,7 @@ main :: () {
         name: string;
         flags := cast(Allocator_Caps) cast(u64) F.flat_pool_allocator_proc(.CAPS, 0, 0, *name, null);
 
-        assert(name == F.CAPS_VERSION_STRING && flags == (.IS_THIS_YOURS | .HINT_I_AM_A_FAST_BUMP_ALLOCATOR));
+        assert(name == "modules/Flat_Pool" && flags == (.IS_THIS_YOURS | .HINT_I_AM_A_FAST_BUMP_ALLOCATOR));
 
         #if OS != .WINDOWS {
             // A real failed mprotect must leave the bump and commit metadata intact.

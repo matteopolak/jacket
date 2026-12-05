@@ -63,7 +63,7 @@ main :: () {
 
         #if OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS {
             caps, name := B.get_capabilities(.{ Flat_Pools.flat_pool_allocator_proc, null });
-            B.assert((caps & .HINT_I_AM_A_FAST_BUMP_ALLOCATOR) != 0 && name == Flat_Pools.CAPS_VERSION_STRING);
+            B.assert((caps & .HINT_I_AM_A_FAST_BUMP_ALLOCATOR) != 0 && name == "modules/Flat_Pool");
             bookkeep(.{ Flat_Pools.flat_pool_allocator_proc, null });
             B.assert(calls == before + 2 * calls_per_bookkeep);
         }

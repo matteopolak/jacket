@@ -5,11 +5,6 @@
     OVERWRITE_ALL_POOLS_ON_RESET := false
 );
 
-#scope_module
-// The name the module reports for its allocator.
-CAPS_VERSION_STRING :: "modules/Flat_Pool";
-#scope_export
-
 // A bump allocator over one contiguous range of reserved address space, committed page by page as it is used.
 //
 // `init` reserves `reserve` bytes of address space (256 MiB by default, rounded up to whole pages) without
@@ -187,7 +182,7 @@ Flat_Pool :: struct {
     flat_pool_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
         if mode == .CAPS {
             if old_memory {
-                (cast(*string) old_memory).* = CAPS_VERSION_STRING;
+                (cast(*string) old_memory).* = "modules/Flat_Pool";
             }
 
             return cast(*void) cast(u64) (Allocator_Caps.IS_THIS_YOURS | .HINT_I_AM_A_FAST_BUMP_ALLOCATOR);
