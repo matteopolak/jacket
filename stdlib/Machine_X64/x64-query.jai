@@ -5,7 +5,6 @@ Cpu_X86 :: struct {
     feature_leaves: [Leaf.NUMBER] u32;
 }
 
-#scope_module
 // The x64 view of the `machine_options` bytes in a build-options struct, as returned by
 // [get_machine_options_x86].
 Machine_Options_X86 :: struct {
@@ -13,7 +12,6 @@ Machine_Options_X86 :: struct {
         leaves: [Leaf.NUMBER] u32;
     };
 }
-#scope_export
 
 // Returns the x64 machine options stored inside `build_options.machine_options`, so features can be edited
 // in place.
