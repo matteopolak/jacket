@@ -545,7 +545,6 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     // Returns a new heap, or null when the allocator is not initialized or no heap can be created.
     //
     // Free it with [heap_release]. A heap must not be used from two threads at once or from inside one of its own operations; either aborts the program.
-    // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:09:33]
     heap_acquire :: inline () -> *Heap {
         if !initialized return null;
 
@@ -564,7 +563,6 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     // Releases `heap`, which [heap_acquire] returned. The handle must not be used afterwards.
     //
     // A null `heap` is ignored. A handle that is invalid or already released aborts the program.
-    // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:09:33]
     heap_release :: inline (heap: *Heap) {
         previous := NativeContext.enter(cast(*void) *context);
 
@@ -580,7 +578,6 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     // Returns a block of at least `size` bytes from `heap`, or null when `heap` is null, `size` is negative or too large, or the allocation fails.
     //
     // A handle that is invalid or released aborts the program.
-    // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:12:08]
     heap_alloc :: inline (heap: *Heap, size: s64) -> *void {
         if size < 0 return null;
 
@@ -651,7 +648,6 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     }
 
     // Frees the block at `ptr`. `heap` is only checked to be a live handle (or null): the block returns to the heap it came from. Does nothing when `ptr` is null.
-    // Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:58:21]
     heap_free :: inline (heap: *Heap, ptr: *void) {
         previous := NativeContext.enter(cast(*void) *context);
 
@@ -665,7 +661,6 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     }
 
     // Frees every block allocated from `heap`.
-    // Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:33:52]
     heap_free_all :: inline (heap: *Heap) {
         previous := NativeContext.enter(cast(*void) *context);
 
@@ -696,7 +691,6 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     // Returns whether `memory` lies in a span of `heap`'s current size-class lists or its large-block list. Returns false when `heap` is null.
     //
     // It is a range check: it does not show that `memory` starts a live block, and memory held in caches or reserves is not reported.
-    // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:13:09]
     heap_is_this_yours :: (heap: *Heap, memory: *void) -> bool {
         if !heap return false;
 
@@ -713,7 +707,6 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     }
 
     // Returns whether `memory` lies within `span`. Returns false when `span` is null.
-    // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:09:33], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:33:52]
     is_in_span :: inline (memory: *void, span: *Span) -> bool {
         if !span return false;
 
@@ -792,7 +785,6 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     }
 
     // Frees the block at `ptr`, which an allocation procedure of this module returned. Does nothing when `ptr` is null.
-    // Sources: [@petengine/petengine, source/common/arena.jai:44], [@petengine/petengine, source/common/thread.jai:190]
     rpfree :: inline (ptr: *void) {
         boundary_rpfree(ptr);
     }
@@ -805,7 +797,6 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     // Returns a block of at least `size` bytes aligned to `alignment`, or null when the request is invalid or fails.
     //
     // `alignment` must be a power of two smaller than the span size reported by [config]; `0`, a negative value or any other value returns null. Free the block with [rpfree].
-    // Sources: [@petengine/petengine, source/common/arena.jai:20], [@petengine/petengine, source/common/thread.jai:187]
     rpaligned_alloc :: (alignment: s64, size: s64) -> *void {
         return boundary_rpaligned_alloc(alignment, size);
     }
@@ -818,7 +809,6 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     }
 
     // Returns the usable size in bytes of the block at `ptr`.
-    // Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:33:55]
     usable_size :: inline (ptr: *void) -> s64 {
         return boundary_usable_size(ptr);
     }
@@ -970,7 +960,6 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
         }
 
         // Frees the block at `ptr`. `heap` is only checked to be a live handle (or null): the block returns to the heap it came from. Does nothing when `ptr` is null.
-        // Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:58:21]
         rpmalloc_heap_free :: inline (heap: *rpmalloc_heap_t, ptr: *void) {
             previous := NativeContext.enter(cast(*void) *context);
 
@@ -1073,7 +1062,6 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     }
 
     // Frees the block at `ptr`, which an allocation procedure of this module returned. Does nothing when `ptr` is null.
-    // Sources: [@petengine/petengine, source/common/arena.jai:44], [@petengine/petengine, source/common/thread.jai:190]
     rpfree :: inline (ptr: *void) {
         boundary_rpfree(ptr);
     }
@@ -1086,7 +1074,6 @@ callback_name :: (huge: s32, bytes: **u8, length: *u64) #c_call {
     // Returns a block of at least `size` bytes aligned to `alignment`, or null when the request is invalid or fails.
     //
     // `alignment` must be a power of two smaller than the span size reported by [config]; `0`, a negative value or any other value returns null. Free the block with [rpfree].
-    // Sources: [@petengine/petengine, source/common/arena.jai:20], [@petengine/petengine, source/common/thread.jai:187]
     rpaligned_alloc :: (alignment: size_t, size: size_t) -> *void {
         return boundary_rpaligned_alloc(alignment, size);
     }

@@ -5,8 +5,8 @@ Context :: #import "internal/bindings/callback-context";
 // Reviewed live configuration fields, copied input and canonical storage.
 #add_context live_marker: s64;
 
-RPM :: #import "rpmalloc"(CONFIGURABLE = true);
-Same :: #import "rpmalloc"(CONFIGURABLE = true);
+RPM :: #import "internal/rpmalloc-engine"(CONFIGURABLE = true);
+Same :: #import "internal/rpmalloc-engine"(CONFIGURABLE = true);
 
 probe :: #library,system "rpmalloc_live_config_probe";
 native_name_raw :: (huge: u32, expected: *u8, length: u64) -> s32 #foreign probe "native_name";

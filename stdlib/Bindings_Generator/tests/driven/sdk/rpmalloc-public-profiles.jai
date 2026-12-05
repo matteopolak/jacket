@@ -1,9 +1,9 @@
 // Reviewed rpmalloc.md option profiles and independent allocator ownership.
 // Statistics-disabled behavior comes from a real separately compiled C SDK.
 #import "Basic";
-Default :: #import "rpmalloc";
-Rewrite :: #import "rpmalloc"(ENABLE_STATISTICS = false);
-Raw :: #import "rpmalloc"(USE_RAW = true, ENABLE_STATISTICS = false);
+Default :: #import "internal/rpmalloc-engine";
+Rewrite :: #import "internal/rpmalloc-engine"(ENABLE_STATISTICS = false);
+Raw :: #import "internal/rpmalloc-engine"(USE_RAW = true, ENABLE_STATISTICS = false);
 
 denied_maps: s64;
 denied_unmaps: s64;

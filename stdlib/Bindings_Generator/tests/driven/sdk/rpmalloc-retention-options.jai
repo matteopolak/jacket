@@ -1,7 +1,7 @@
-Limited :: #import "rpmalloc"(GLOBAL_CACHE_MULTIPLIER = 1);
-Unlimited :: #import "rpmalloc"(GLOBAL_CACHE_MULTIPLIER = 1, ENABLE_UNLIMITED_CACHE = true);
-Retained :: #import "rpmalloc"(GLOBAL_CACHE_MULTIPLIER = 1, ENABLE_UNLIMITED_CACHE = true, DISABLE_UNMAP = true);
-HugeOption :: #import "rpmalloc"(LINUX_HUGE_PAGES = true);
+Limited :: #import "internal/rpmalloc-engine"(GLOBAL_CACHE_MULTIPLIER = 1);
+Unlimited :: #import "internal/rpmalloc-engine"(GLOBAL_CACHE_MULTIPLIER = 1, ENABLE_UNLIMITED_CACHE = true);
+Retained :: #import "internal/rpmalloc-engine"(GLOBAL_CACHE_MULTIPLIER = 1, ENABLE_UNLIMITED_CACHE = true, DISABLE_UNMAP = true);
+HugeOption :: #import "internal/rpmalloc-engine"(LINUX_HUGE_PAGES = true);
 
 libc :: #library,system "c";
 

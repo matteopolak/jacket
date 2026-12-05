@@ -1,9 +1,9 @@
 // Reviewed rpmalloc.md raw first-class heap profile. This program requires the
 // explicitly selected private build profile, not a new public import option.
 #import "Basic";
-Raw :: #import "rpmalloc"(USE_RAW = true);
-Small :: #import "rpmalloc"(USE_RAW = true, ENABLE_STATISTICS = false);
-Rewrite :: #import "rpmalloc";
+Raw :: #import "internal/rpmalloc-engine"(USE_RAW = true);
+Small :: #import "internal/rpmalloc-engine"(USE_RAW = true, ENABLE_STATISTICS = false);
+Rewrite :: #import "internal/rpmalloc-engine";
 
 main :: () {
     #assert Raw.Heap == Raw.rpmalloc_heap_t;

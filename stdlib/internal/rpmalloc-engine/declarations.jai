@@ -248,7 +248,6 @@ ENABLE_OVERRIDE :: false;
 
 #if USE_RAW {
     // The allocator's heap record. Heap procedures take and return `*Heap` handles; the fields are allocator state and are not meant to be written.
-    // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:09:33]
     Heap :: heap_t;
 }
 
@@ -256,7 +255,6 @@ ENABLE_OVERRIDE :: false;
     // Returns a new heap, or null when the allocator is not initialized or no heap can be created.
     //
     // Free it with [heap_release]. A heap must not be used from two threads at once or from inside one of its own operations; either aborts the program.
-    // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:09:33]
     heap_acquire :: rpmalloc_heap_acquire;
 }
 
@@ -278,19 +276,16 @@ ENABLE_OVERRIDE :: false;
     // Returns a block of at least `size` bytes from `heap`, or null when `heap` is null, `size` is negative or too large, or the allocation fails.
     //
     // A handle that is invalid or released aborts the program.
-    // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:12:08]
     heap_alloc :: rpmalloc_heap_alloc;
 }
 
 #if USE_RAW && (RPMALLOC_FIRST_CLASS_HEAPS) {
     // Frees the block at `ptr`. `heap` is only checked to be a live handle (or null): the block returns to the heap it came from. Does nothing when `ptr` is null.
-    // Sources: [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:58:21]
     heap_free :: rpmalloc_heap_free;
 }
 
 #if USE_RAW && (RPMALLOC_FIRST_CLASS_HEAPS) {
     // Frees every block allocated from `heap`.
-    // Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:33:52]
     heap_free_all :: rpmalloc_heap_free_all;
 }
 
@@ -305,7 +300,6 @@ ENABLE_OVERRIDE :: false;
     // Releases `heap`, which [heap_acquire] returned. The handle must not be used afterwards.
     //
     // A null `heap` is ignored. A handle that is invalid or already released aborts the program.
-    // Sources: [@jblow-stream-2023-12-18-game-n-compiler, 1:09:33]
     heap_release :: rpmalloc_heap_release;
 }
 
@@ -370,6 +364,5 @@ RPMALLOC_CONFIGURABLE :: CONFIGURABLE;
 
 #if USE_RAW {
     // Returns the usable size in bytes of the block at `ptr`.
-    // Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:33:55]
     usable_size :: rpmalloc_usable_size;
 }

@@ -1,9 +1,9 @@
 // Reviewed rpmalloc.md: existing diagnostic options, allocation ownership,
 // paired callback failure and independent import-instance lifetime.
-Default :: #import "rpmalloc";
-NoAssertions :: #import "rpmalloc"(ENABLE_ASSERTS = false);
-NoValidation :: #import "rpmalloc"(ENABLE_VALIDATE_ARGS = false);
-Neither :: #import "rpmalloc"(ENABLE_ASSERTS = false, ENABLE_VALIDATE_ARGS = false);
+Default :: #import "internal/rpmalloc-engine";
+NoAssertions :: #import "internal/rpmalloc-engine"(ENABLE_ASSERTS = false);
+NoValidation :: #import "internal/rpmalloc-engine"(ENABLE_VALIDATE_ARGS = false);
+Neither :: #import "internal/rpmalloc-engine"(ENABLE_ASSERTS = false, ENABLE_VALIDATE_ARGS = false);
 
 libc :: #library,system "c";
 

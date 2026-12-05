@@ -1,8 +1,8 @@
 // Reviewed positive numeric policies; no assumptions about inactive metadata.
-Small :: #import "rpmalloc"(HEAP_ARRAY_SIZE = 17, DEFAULT_SPAN_MAP_COUNT = 3, GLOBAL_CACHE_MULTIPLIER = 2);
-Large :: #import "rpmalloc"(HEAP_ARRAY_SIZE = 53, DEFAULT_SPAN_MAP_COUNT = 96, GLOBAL_CACHE_MULTIPLIER = 3);
-TooLarge :: #import "rpmalloc"(HEAP_ARRAY_SIZE = 0x7fff_ffff_ffff_ffff);
-TooManySpans :: #import "rpmalloc"(DEFAULT_SPAN_MAP_COUNT = 0x1_0000_0000);
+Small :: #import "internal/rpmalloc-engine"(HEAP_ARRAY_SIZE = 17, DEFAULT_SPAN_MAP_COUNT = 3, GLOBAL_CACHE_MULTIPLIER = 2);
+Large :: #import "internal/rpmalloc-engine"(HEAP_ARRAY_SIZE = 53, DEFAULT_SPAN_MAP_COUNT = 96, GLOBAL_CACHE_MULTIPLIER = 3);
+TooLarge :: #import "internal/rpmalloc-engine"(HEAP_ARRAY_SIZE = 0x7fff_ffff_ffff_ffff);
+TooManySpans :: #import "internal/rpmalloc-engine"(DEFAULT_SPAN_MAP_COUNT = 0x1_0000_0000);
 
 libc :: #library,system "c";
 

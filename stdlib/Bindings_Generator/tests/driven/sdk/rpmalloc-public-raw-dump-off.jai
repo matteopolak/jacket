@@ -1,7 +1,7 @@
 // Explicit private PRETTY_PRINT=false source package. Raw output is gated by
 // both reviewed conditions; the ordinary true package has separate output tests.
 #import "Basic";
-Raw :: #import "rpmalloc"(USE_RAW = true);
+Raw :: #import "internal/rpmalloc-engine"(USE_RAW = true);
 
 probe :: #library,system "rpmalloc_callback_probe";
 file_open :: () -> *void #foreign probe "binding_rpmalloc_statistics_file";

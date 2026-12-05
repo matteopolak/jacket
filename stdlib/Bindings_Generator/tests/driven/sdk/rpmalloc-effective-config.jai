@@ -1,4 +1,4 @@
-RPM :: #import "rpmalloc";
+RPM :: #import "internal/rpmalloc-engine";
 
 libc :: #library,system "c";
 

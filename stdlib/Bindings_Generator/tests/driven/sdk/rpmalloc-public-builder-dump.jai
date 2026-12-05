@@ -1,8 +1,8 @@
 // Reviewed rewrite dump appends diagnostic counters; disabled form has no side
 // effect. Formatting itself is not a stable serialization contract.
 #import "Basic";
-RPM :: #import "rpmalloc";
-Small :: #import "rpmalloc"(ENABLE_STATISTICS = false);
+RPM :: #import "internal/rpmalloc-engine";
+Small :: #import "internal/rpmalloc-engine"(ENABLE_STATISTICS = false);
 
 main :: () {
     assert(RPM.initialize() == 0);

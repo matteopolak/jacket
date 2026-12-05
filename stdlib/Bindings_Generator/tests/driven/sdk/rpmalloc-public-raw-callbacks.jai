@@ -1,6 +1,6 @@
 // Reviewed rpmalloc.md raw config callback signatures and shallow string copy.
 #import "Basic";
-RPM :: #import "rpmalloc"(USE_RAW = true);
+RPM :: #import "internal/rpmalloc-engine"(USE_RAW = true);
 
 #add_context raw_callback_marker: s64;
 probe :: #library,system "rpmalloc_callback_probe";

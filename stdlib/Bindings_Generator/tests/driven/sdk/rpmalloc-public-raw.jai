@@ -1,7 +1,7 @@
 // Reviewed rpmalloc.md raw profile: canonical aliases, owned config copy,
 // unsigned sizes, matching allocation family and complete statistics output.
 #import "Basic";
-RPM :: #import "rpmalloc"(USE_RAW = true);
+RPM :: #import "internal/rpmalloc-engine"(USE_RAW = true);
 
 probe :: #library,system "rpmalloc_callback_probe";
 statistics_file :: () -> *void #foreign probe "binding_rpmalloc_statistics_file";

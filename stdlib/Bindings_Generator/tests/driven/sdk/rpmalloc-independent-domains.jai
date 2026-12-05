@@ -1,12 +1,12 @@
 #add_context domain_marker: s64;
 
-Small :: #import "rpmalloc"(HEAP_ARRAY_SIZE = 17, DEFAULT_SPAN_MAP_COUNT = 3, GLOBAL_CACHE_MULTIPLIER = 2);
-Same :: #import "rpmalloc"(HEAP_ARRAY_SIZE = 17, DEFAULT_SPAN_MAP_COUNT = 3, GLOBAL_CACHE_MULTIPLIER = 2);
-Large :: #import "rpmalloc"(HEAP_ARRAY_SIZE = 53, DEFAULT_SPAN_MAP_COUNT = 96, GLOBAL_CACHE_MULTIPLIER = 3);
-Default :: #import "rpmalloc";
-ExplicitDefault :: #import "rpmalloc"(HEAP_ARRAY_SIZE = 47);
-RawSmall :: #import "rpmalloc"(USE_RAW = true, HEAP_ARRAY_SIZE = 17, DEFAULT_SPAN_MAP_COUNT = 3);
-RawLarge :: #import "rpmalloc"(USE_RAW = true, HEAP_ARRAY_SIZE = 53, DEFAULT_SPAN_MAP_COUNT = 96);
+Small :: #import "internal/rpmalloc-engine"(HEAP_ARRAY_SIZE = 17, DEFAULT_SPAN_MAP_COUNT = 3, GLOBAL_CACHE_MULTIPLIER = 2);
+Same :: #import "internal/rpmalloc-engine"(HEAP_ARRAY_SIZE = 17, DEFAULT_SPAN_MAP_COUNT = 3, GLOBAL_CACHE_MULTIPLIER = 2);
+Large :: #import "internal/rpmalloc-engine"(HEAP_ARRAY_SIZE = 53, DEFAULT_SPAN_MAP_COUNT = 96, GLOBAL_CACHE_MULTIPLIER = 3);
+Default :: #import "internal/rpmalloc-engine";
+ExplicitDefault :: #import "internal/rpmalloc-engine"(HEAP_ARRAY_SIZE = 47);
+RawSmall :: #import "internal/rpmalloc-engine"(USE_RAW = true, HEAP_ARRAY_SIZE = 17, DEFAULT_SPAN_MAP_COUNT = 3);
+RawLarge :: #import "internal/rpmalloc-engine"(USE_RAW = true, HEAP_ARRAY_SIZE = 53, DEFAULT_SPAN_MAP_COUNT = 96);
 
 libc :: #library,system "c";
 

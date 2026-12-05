@@ -1,5 +1,5 @@
 // Reviewed enabled builder form rejects a different pointee type at compile time.
-RPM :: #import "rpmalloc";
+RPM :: #import "internal/rpmalloc-engine";
 
 main :: () {
     wrong: s64;

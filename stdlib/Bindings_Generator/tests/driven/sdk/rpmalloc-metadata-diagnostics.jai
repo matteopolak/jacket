@@ -1,6 +1,6 @@
 // Real capture OOM and recursive formatting after releasing its native scope.
 B :: #import "Basic";
-RPM :: #import "rpmalloc";
+RPM :: #import "internal/rpmalloc-engine";
 
 probe :: #library,system "rpmalloc_metadata_fault";
 metadata_fail_begin :: (ordinal: u32) #foreign probe;

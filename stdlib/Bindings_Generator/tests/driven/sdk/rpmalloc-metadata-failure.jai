@@ -1,5 +1,5 @@
 // Public API behavior under actual native metadata allocation rejection.
-RPM :: #import "rpmalloc";
+RPM :: #import "internal/rpmalloc-engine";
 
 probe :: #library,system "rpmalloc_metadata_fault";
 metadata_fail_begin :: (ordinal: u32) #foreign probe;

@@ -1,7 +1,7 @@
 // Reviewed builder operation + independent failure propagation. Allocation
 // pressure from diagnostic text must preserve existing bytes and failed state.
 #import "Basic";
-RPM :: #import "rpmalloc";
+RPM :: #import "internal/rpmalloc-engine";
 
 deny :: (mode: Allocator_Mode, size: s64, old_size: s64, memory: *void, data: *void) -> *void {
     return null;

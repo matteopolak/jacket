@@ -1,6 +1,6 @@
 // Reviewed public heap/config callbacks; independent cross-thread/free safety.
 #import "Basic";
-RPM :: #import "rpmalloc"(USE_RAW = true);
+RPM :: #import "internal/rpmalloc-engine"(USE_RAW = true);
 
 #add_context raw_heap_callback_marker: s64;
 storage :: #library,system "rpmalloc_storage_probe";

@@ -1,7 +1,7 @@
 // test: only(.LINUX,.MACOS)
 #add_context raw_live_marker: s64;
 
-RPM :: #import "rpmalloc"(USE_RAW = true);
+RPM :: #import "internal/rpmalloc-engine"(USE_RAW = true);
 Domain :: #import "internal/bindings/rpmalloc-domain"(Owner = RPM.rpmalloc_config_t, STATISTICS = true, RAW = true, PUBLIC_HEAPS = false, GLOBAL_CACHE = true, THREAD_CACHE = true, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = false);
 Context :: #import "internal/bindings/callback-context";
 

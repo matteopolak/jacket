@@ -1,11 +1,11 @@
 // Reviewed rpmalloc.md ENABLE_GLOBAL_CACHE option, allocator protocol and
 // ownership lifetimes. Independent official C cache probes run separately.
 #import "Basic";
-Default :: #import "rpmalloc";
-CachedOff :: #import "rpmalloc"(ENABLE_GLOBAL_CACHE = false);
-CachedOffSmall :: #import "rpmalloc"(ENABLE_GLOBAL_CACHE = false, ENABLE_STATISTICS = false);
-RawOff :: #import "rpmalloc"(USE_RAW = true, ENABLE_GLOBAL_CACHE = false);
-RawOffSmall :: #import "rpmalloc"(USE_RAW = true, ENABLE_GLOBAL_CACHE = false, ENABLE_STATISTICS = false);
+Default :: #import "internal/rpmalloc-engine";
+CachedOff :: #import "internal/rpmalloc-engine"(ENABLE_GLOBAL_CACHE = false);
+CachedOffSmall :: #import "internal/rpmalloc-engine"(ENABLE_GLOBAL_CACHE = false, ENABLE_STATISTICS = false);
+RawOff :: #import "internal/rpmalloc-engine"(USE_RAW = true, ENABLE_GLOBAL_CACHE = false);
+RawOffSmall :: #import "internal/rpmalloc-engine"(USE_RAW = true, ENABLE_GLOBAL_CACHE = false, ENABLE_STATISTICS = false);
 
 #add_context cache_callback_marker: s64;
 denied: s64;

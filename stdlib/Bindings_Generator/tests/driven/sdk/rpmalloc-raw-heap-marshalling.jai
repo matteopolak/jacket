@@ -1,8 +1,8 @@
 // Private ABI evidence from reviewed raw records and independent pinned SDK
 // atomic probes. Public pointers are compared with, never cast into, SDK heaps.
 #import "Basic";
-Raw :: #import "rpmalloc"(USE_RAW = true);
-Small :: #import "rpmalloc"(USE_RAW = true, ENABLE_STATISTICS = false);
+Raw :: #import "internal/rpmalloc-engine"(USE_RAW = true);
+Small :: #import "internal/rpmalloc-engine"(USE_RAW = true, ENABLE_STATISTICS = false);
 Rpmalloc_Heaps_Raw :: #import "internal/bindings/rpmalloc-heaps"(RAW = true);
 Rpmalloc_Heaps_Raw_No_Statistics :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = false, RAW = true);
 Rpmalloc_Sdk :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = true, RAW = true, PUBLIC_HEAPS = true, GLOBAL_CACHE = true, THREAD_CACHE = true);

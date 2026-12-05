@@ -1,7 +1,7 @@
 // SDK integration evidence: choose the actual private native domain and drive
 // its configured C error thunk. Public callback tests keep public operations.
 #import "Basic";
-RPM :: #import "rpmalloc"(USE_RAW = true);
+RPM :: #import "internal/rpmalloc-engine"(USE_RAW = true);
 Settings :: #import "internal/bindings/rpmalloc-build";
 Rpmalloc_Sdk :: #import "internal/bindings/rpmalloc-sdk"(STATISTICS = true, RAW = true, PUBLIC_HEAPS = Settings.FIRST_CLASS_HEAPS, GLOBAL_CACHE = true, THREAD_CACHE = true);
 Frames :: #import "internal/bindings/callback-context";

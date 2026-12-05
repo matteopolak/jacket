@@ -1,8 +1,8 @@
 // test: only(.LINUX,.MACOS)
 // Reviewed conditional public fields and actual private native accounting.
-RPM :: #import "rpmalloc"(ENABLE_STATISTICS = false, ENABLE_ADAPTIVE_THREAD_CACHE = true);
-Stats :: #import "rpmalloc"(ENABLE_ADAPTIVE_THREAD_CACHE = true);
-Raw :: #import "rpmalloc"(USE_RAW = true, ENABLE_STATISTICS = false, ENABLE_ADAPTIVE_THREAD_CACHE = true);
+RPM :: #import "internal/rpmalloc-engine"(ENABLE_STATISTICS = false, ENABLE_ADAPTIVE_THREAD_CACHE = true);
+Stats :: #import "internal/rpmalloc-engine"(ENABLE_ADAPTIVE_THREAD_CACHE = true);
+Raw :: #import "internal/rpmalloc-engine"(USE_RAW = true, ENABLE_STATISTICS = false, ENABLE_ADAPTIVE_THREAD_CACHE = true);
 Rpmalloc_Heaps :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = false, ADAPTIVE = true);
 Domain :: #import "internal/bindings/rpmalloc-domain"(Owner = RPM.rpmalloc_config_t, STATISTICS = false, RAW = false, PUBLIC_HEAPS = true, GLOBAL_CACHE = true, THREAD_CACHE = true, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = true);
 

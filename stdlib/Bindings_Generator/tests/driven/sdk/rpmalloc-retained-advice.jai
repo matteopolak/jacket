@@ -1,6 +1,6 @@
 // Reviewed exact POSIX retained-span advice; actual kernel syscall observation.
-RPM :: #import "rpmalloc"(ENABLE_GLOBAL_CACHE = false);
-Free :: #import "rpmalloc"(ENABLE_GLOBAL_CACHE = false, LINUX_FREE_ADVICE = .FREE);
+RPM :: #import "internal/rpmalloc-engine"(ENABLE_GLOBAL_CACHE = false);
+Free :: #import "internal/rpmalloc-engine"(ENABLE_GLOBAL_CACHE = false, LINUX_FREE_ADVICE = .FREE);
 
 libc :: #library,system "c";
 

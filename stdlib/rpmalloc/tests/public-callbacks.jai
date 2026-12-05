@@ -7,7 +7,7 @@
 #add_context callback_calls: s64;
 #add_context callback_thread: u64;
 
-RPM :: #import "rpmalloc";
+RPM :: #import "internal/rpmalloc-engine";
 Domain :: #import "internal/bindings/rpmalloc-domain"(Owner = RPM.rpmalloc_config_t, STATISTICS = true, RAW = false, PUBLIC_HEAPS = true, GLOBAL_CACHE = true, THREAD_CACHE = true, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = false);
 
 probe :: #library,system "rpmalloc_callback_probe";

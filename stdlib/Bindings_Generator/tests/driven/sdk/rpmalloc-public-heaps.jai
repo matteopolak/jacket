@@ -1,8 +1,8 @@
 // Public cross-check: reviewed rpmalloc.md heap signatures/contextual records.
 // Behavioral assertions cover ownership and real allocation, not SDK internals.
 #import "Basic";
-RPM :: #import "rpmalloc";
-Small :: #import "rpmalloc"(ENABLE_STATISTICS = false);
+RPM :: #import "internal/rpmalloc-engine";
+Small :: #import "internal/rpmalloc-engine"(ENABLE_STATISTICS = false);
 
 check_links :: (head: *$T) -> s64 {
     if !head return 0;

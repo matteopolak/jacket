@@ -1,10 +1,10 @@
 // Reviewed rpmalloc generic mode table. The canonical bootstrap Allocator_Proc
 // and Allocator records are used directly; no binding-specific replacement.
 #import "Basic";
-RPM :: #import "rpmalloc";
-Small :: #import "rpmalloc"(ENABLE_STATISTICS = false);
-Raw :: #import "rpmalloc"(USE_RAW = true);
-RawSmall :: #import "rpmalloc"(USE_RAW = true, ENABLE_STATISTICS = false);
+RPM :: #import "internal/rpmalloc-engine";
+Small :: #import "internal/rpmalloc-engine"(ENABLE_STATISTICS = false);
+Raw :: #import "internal/rpmalloc-engine"(USE_RAW = true);
+RawSmall :: #import "internal/rpmalloc-engine"(USE_RAW = true, ENABLE_STATISTICS = false);
 
 probe :: #library,system "rpmalloc_callback_probe";
 parallel :: (worker: #type () #c_call) -> s32 #foreign probe "binding_rpmalloc_parallel";

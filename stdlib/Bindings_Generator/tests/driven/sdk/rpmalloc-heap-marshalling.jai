@@ -1,8 +1,8 @@
 // Private integration evidence: reviewed public record/C mirror layouts and
 // independently compiled pinned SDK storage/atomic counter probes.
 #import "Basic";
-RPM :: #import "rpmalloc";
-Small :: #import "rpmalloc"(ENABLE_STATISTICS = false);
+RPM :: #import "internal/rpmalloc-engine";
+Small :: #import "internal/rpmalloc-engine"(ENABLE_STATISTICS = false);
 Rpmalloc_Heaps :: #import "internal/bindings/rpmalloc-heaps";
 Rpmalloc_Heaps_No_Statistics :: #import "internal/bindings/rpmalloc-heaps"(STATISTICS = false);
 Domain :: #import "internal/bindings/rpmalloc-domain"(Owner = RPM.rpmalloc_config_t, STATISTICS = true, RAW = false, PUBLIC_HEAPS = true, GLOBAL_CACHE = true, THREAD_CACHE = true, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = false);

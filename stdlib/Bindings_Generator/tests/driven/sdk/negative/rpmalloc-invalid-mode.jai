@@ -1,5 +1,5 @@
 // Reviewed generic callback: invalid mode reports through active assertions.
-RPM :: #import "rpmalloc";
+RPM :: #import "internal/rpmalloc-engine";
 
 main :: () {
     invalid: s32 = 999;

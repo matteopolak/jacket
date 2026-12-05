@@ -1,9 +1,9 @@
 // test: only(.LINUX,.MACOS)
 // Reviewed rpmalloc.md CONFIGURABLE initialization and invalid size contracts.
 #import "Basic";
-RPM :: #import "rpmalloc"(CONFIGURABLE = true);
+RPM :: #import "internal/rpmalloc-engine"(CONFIGURABLE = true);
 Domain :: #import "internal/bindings/rpmalloc-domain"(Owner = RPM.rpmalloc_config_t, STATISTICS = true, RAW = false, PUBLIC_HEAPS = true, GLOBAL_CACHE = true, THREAD_CACHE = true, ASSERTS = true, VALIDATE_ARGS = true, ADAPTIVE = false);
-Default :: #import "rpmalloc";
+Default :: #import "internal/rpmalloc-engine";
 
 probe :: #library,system "rpmalloc_callback_probe";
 config_value_raw :: (index: u32) -> u64 #foreign probe "binding_rpmalloc_test_config";

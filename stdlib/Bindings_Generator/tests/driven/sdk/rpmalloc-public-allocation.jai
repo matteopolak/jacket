@@ -1,7 +1,7 @@
 // Cross-check: the allocation ownership contract of the rpmalloc module.
 // Independently authored public lifecycle, allocation and statistics tests.
 #import "Basic";
-RPM :: #import "rpmalloc";
+RPM :: #import "internal/rpmalloc-engine";
 
 main :: () {
     assert(!RPM.is_initialized());
