@@ -4,7 +4,7 @@
 #import "Compiler";
 #scope_export
 
-// Holds the folders of an NDK install; all three are empty when none was found.
+// Folders of an NDK install: all three are empty when no NDK was found.
 Tc_NDK_Paths :: struct {
     root: string;
     toolchain: string;

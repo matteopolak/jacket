@@ -3,7 +3,7 @@
 #import "Basic";
 #scope_export
 
-// Uninstalls `package_name` from the device, deleting its data; returns `true` when `adb` succeeds.
+// Removes `package_name` and its data from the device. Returns `true` when `adb` succeeds.
 Tc_adb_uninstall :: (package_name: string) -> bool {
     success, output, errors := adb("uninstall", package_name);
     defer free(output);

@@ -3,8 +3,8 @@
 #import "Basic";
 #scope_export
 
-// The `android:screenOrientation` of the activity. Each value is the attribute's own number plus one, so
-// that zero means unspecified.
+// Value for the activity's `android:screenOrientation`. Each member is the attribute's number plus one;
+// zero means unspecified.
 Tc_Android_Screen_Orientation :: enum s32 {
     UNSPECIFIED :: 0;
     LANDSCAPE :: 1;

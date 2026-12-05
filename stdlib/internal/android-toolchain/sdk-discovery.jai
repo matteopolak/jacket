@@ -3,37 +3,35 @@
 #import "Basic";
 #scope_export
 
-// Finds the Android SDK folder and returns `true` and a copy of its path.
+// Locates the Android SDK folder; returns `true` and a copy of its path, which the caller frees.
 //
-// Takes the first existing folder among `~/Android/Sdk` (`~/AppData/Local/Android/Sdk` on Windows),
-// `ANDROID_HOME`, `ANDROID_SDK_ROOT` and `ANDROID_SDK_HOME`, in that order. An environment path that is not a
-// folder logs a warning. Returns `false` and an empty string when none exists; the caller frees the path.
+// The first folder that exists wins, in this order: `~/Android/Sdk` (`~/AppData/Local/Android/Sdk` on
+// Windows), `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_SDK_HOME`. A set environment variable that does not
+// name a folder logs a warning. Returns `false` and an empty string when no folder exists.
 Tc_android_find_sdk_path :: () -> bool, string {
     S :: #import "System";
     home, have_home := S.get_home_directory();
-    conventional: string;
+    default_dir: string;
 
     if have_home {
-        #if OS == .WINDOWS conventional = tool_path_join(home, "AppData/Local/Android/Sdk");
-        else conventional = tool_path_join(home, "Android/Sdk");
+        #if OS == .WINDOWS default_dir = join_dir(home, "AppData/Local/Android/Sdk");
+        else default_dir = join_dir(home, "Android/Sdk");
     }
 
-    defer free(conventional);
-    primary := tool_environment("ANDROID_HOME");
-    legacy_root := tool_environment("ANDROID_SDK_ROOT");
-    legacy_home := tool_environment("ANDROID_SDK_HOME");
+    defer free(default_dir);
+    primary := env_value("ANDROID_HOME");
+    legacy_root := env_value("ANDROID_SDK_ROOT");
+    legacy_home := env_value("ANDROID_SDK_HOME");
 
     defer free(primary);
     defer free(legacy_root);
     defer free(legacy_home);
 
-    return select_sdk_directory(string.[conventional, primary, legacy_root, legacy_home]);
+    return first_existing_directory(string.[default_dir, primary, legacy_root, legacy_home]);
 }
 
-// Finds the SDK's `platform-tools/adb` executable.
-//
-// Returns `true` and the path, in temporary storage, or `false` and an empty string when the SDK or the file
-// is missing.
+// Locates `platform-tools/adb` in the SDK.
+// Returns `true` and the path in temporary storage, or `false` and an empty string when the SDK or the file is missing.
 Tc_is_adb_installed :: () -> bool, string {
     F :: #import "File_Utilities";
     found, sdk := Tc_android_find_sdk_path();
@@ -41,8 +39,8 @@ Tc_is_adb_installed :: () -> bool, string {
     defer free(sdk);
     if !found return false, "";
 
-    #if OS == .WINDOWS path := tool_path_join(sdk, "platform-tools/adb.exe");
-    else path := tool_path_join(sdk, "platform-tools/adb");
+    #if OS == .WINDOWS path := join_dir(sdk, "platform-tools/adb.exe");
+    else path := join_dir(sdk, "platform-tools/adb");
     defer free(path);
     if !F.file_exists(path) return false, "";
 
@@ -50,25 +48,27 @@ Tc_is_adb_installed :: () -> bool, string {
 }
 
 #scope_module
-tool_path_join :: (root: string, suffix: string) -> string {
-    root := root;
-    while root.count > 1 && (root[root.count - 1] == #char "/" || root[root.count - 1] == #char "\\") root.count -= 1;
+// Joins `suffix` onto `root` with exactly one `/`; trailing separators of `root` are dropped.
+join_dir :: (root: string, suffix: string) -> string {
+    base := root;
+    while base.count > 1 && (base[base.count - 1] == #char "/" || base[base.count - 1] == #char "\\") base.count -= 1;
 
     builder: String_Builder;
 
     defer free_buffers(*builder);
-    append(*builder, root);
-    if root.count > 0 && root[root.count - 1] != #char "/" && root[root.count - 1] != #char "\\" append(*builder, "/");
+    append(*builder, base);
+    if base.count > 0 && base[base.count - 1] != #char "/" && base[base.count - 1] != #char "\\" append(*builder, "/");
 
     append(*builder, suffix);
 
     return builder_to_string(*builder);
 }
 
-select_sdk_directory :: (paths: [] string) -> bool, string {
+// Returns a copy of the first entry of `candidates` that is a folder; later entries that are set but not folders are warned about when reached.
+first_existing_directory :: (candidates: [] string) -> bool, string {
     F :: #import "File_Utilities";
 
-    for path, index: paths {
+    for path, index: candidates {
         if path.count == 0 continue;
         directory, valid := F.is_directory(path);
         if directory && valid return true, copy_string(path);

@@ -12,7 +12,7 @@
 // missing, no folder part allowed) and that path is returned; otherwise the path inside the project is
 // returned. Returns `false` and an empty string on any failure, including a missing APK.
 Tc_android_generate_apk_gradle :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
-    return android_build_gradle(options, config);
+    return build_via_gradle(options, config);
 }
 
 // Builds an APK with the SDK's `aapt2`, `zipalign` and `apksigner` instead of Gradle.
@@ -28,7 +28,7 @@ Tc_android_generate_apk_gradle :: (options: Android_Build_Options, config: Andro
 // never their command lines. Returns `false` and an empty string when a tool is missing or
 // fails.
 Tc_android_generate_apk_command_line_tools :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
-    return android_build_command_line(options, config);
+    return build_via_sdk_tools(options, config);
 }
 
 // Builds an APK without the SDK's build tools, and signs it with this module's own APK v2 signer.
@@ -43,5 +43,5 @@ Tc_android_generate_apk_command_line_tools :: (options: Android_Build_Options, c
 // OpenSSL 3's libcrypto at run time; when it is missing this logs an install hint and fails. Returns `true`
 // and the APK's path as [android_generate_apk_gradle] does, or `false` and an empty string on any failure.
 Tc_android_generate_apk_handmade :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
-    return android_build_handmade(options, config);
+    return build_without_sdk_tools(options, config);
 }

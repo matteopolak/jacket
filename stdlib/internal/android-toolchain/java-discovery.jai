@@ -4,7 +4,8 @@
 #scope_export
 
 #scope_module
-tool_environment :: (variable: string) -> string {
+// Returns a copy of environment variable `variable`, or an empty string when it is unset or unreadable.
+env_value :: (variable: string) -> string {
     #if OS == .WINDOWS {
         W :: #import "Windows_Utf8";
         name, converted := W.utf8_to_wide(variable);
@@ -12,15 +13,15 @@ tool_environment :: (variable: string) -> string {
         defer free(name);
         if !converted return "";
 
-        capacity := java_get_environment(name, null, 0);
+        capacity := os_getenv(name, null, 0);
         if capacity == 0 || capacity > 2147483647 return "";
 
         buffer := cast(*u16) alloc(cast(s64) capacity * 2);
         if !buffer return "";
 
         defer free(buffer);
-        count := java_get_environment(name, buffer, capacity);
-        // Environment mutation during the query must not expose partial output.
+        count := os_getenv(name, buffer, capacity);
+        // The variable changed between the two calls; drop the partial result.
         if count == 0 || count >= capacity return "";
 
         value, valid := W.wide_to_utf8(buffer, cast(s32) count);
@@ -33,7 +34,7 @@ tool_environment :: (variable: string) -> string {
         name := to_c_string(variable);
 
         defer free(name);
-        value := java_get_environment(name);
+        value := os_getenv(name);
         if !value return "";
 
         count: s64;
@@ -45,9 +46,9 @@ tool_environment :: (variable: string) -> string {
 
 #scope_file
 #if OS == .WINDOWS {
-    java_environment_library :: #system_library "kernel32"; @native(external)
-    java_get_environment :: (lpName: *u16, lpBuffer: *u16, nSize: u32) -> u32 #foreign java_environment_library "GetEnvironmentVariableW";
+    env_library :: #system_library "kernel32"; @native(external)
+    os_getenv :: (lpName: *u16, lpBuffer: *u16, nSize: u32) -> u32 #foreign env_library "GetEnvironmentVariableW";
 } else {
-    java_environment_library :: #system_library "libc"; @native(external)
-    java_get_environment :: (name: *u8) -> *u8 #foreign java_environment_library "getenv";
+    env_library :: #system_library "libc"; @native(external)
+    os_getenv :: (name: *u8) -> *u8 #foreign env_library "getenv";
 }

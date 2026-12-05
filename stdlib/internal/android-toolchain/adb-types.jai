@@ -3,9 +3,7 @@
 #import "Basic";
 #scope_export
 
-// Describes one device from `adb devices -l`.
-//
-// The strings are empty when `adb` did not report them.
+// One device row of `adb devices -l`. A string is empty when `adb` did not report it.
 Adb_Device :: struct {
     Connection_State :: enum {
         CONNECTING :: 0;
@@ -29,9 +27,7 @@ Adb_Device :: struct {
     transport_id: int;
 }
 
-// Lists the values of the `-z` compression option of `adb push` and `adb pull`.
-//
-// `.UNSPECIFIED` passes no option.
+// Values of the `-z` compression option of `adb push` and `adb pull`. `.UNSPECIFIED` passes no option.
 Tc_Adb_Compression_Algorithm :: enum {
     UNSPECIFIED :: 0;
     ANY :: 1;
@@ -41,12 +37,11 @@ Tc_Adb_Compression_Algorithm :: enum {
     ZSTD :: 5;
 }
 
-// Stored in this single public module instance, used directly by all operations.
+// Path of the `adb` executable, shared by every operation.
 Tc___adb_path: string;
 
-// The serial number of the device `adb` commands are sent to. When it is empty, `adb` picks the
-// only device.
+// Serial of the device that `adb` commands target. When empty, `adb` uses the only connected device.
 Tc_adb_device_serial: string;
 
-// Set to print each `adb` command before it runs.
+// Set to echo each `adb` command before it runs.
 Tc_adb_be_verbose := !true;

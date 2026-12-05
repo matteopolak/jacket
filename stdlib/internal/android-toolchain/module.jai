@@ -1,4 +1,4 @@
-// The parts of Android/Toolchain that its public names need: records of the parsed data and the helpers behind them.
+// Parsers, writers, signers and process helpers behind the public Android/Toolchain procedures.
 
 #load "adb-process.jai";
 #load "adb-transfer.jai";

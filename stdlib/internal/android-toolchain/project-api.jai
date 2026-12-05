@@ -3,9 +3,8 @@
 #import "Basic";
 #scope_export
 
-// Returns the platform style resource name for `theme`, such as `@android:style/Theme.Black`.
-//
-// Returns an empty string for a value that is not one of the [Android_Default_Theme] members.
+// Returns the platform style resource for `theme`, for example `@android:style/Theme.Black`.
+// Returns an empty string for a value that is not an [Android_Default_Theme] member.
 Tc_android_theme_to_string :: (theme: Android_Default_Theme) -> string {
     if theme == .Theme return "@android:style/Theme";
     if theme == .Theme_NoTitleBar return "@android:style/Theme.NoTitleBar";

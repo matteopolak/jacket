@@ -3,11 +3,11 @@
 #import "Basic";
 #scope_export
 
-// Returns the devices listed by `adb devices -l`.
+// Lists the devices reported by `adb devices -l`.
 //
-// With `return_only_ready_devices` only devices in the `.READY` state are kept. The array and its strings are
-// in temporary storage. Returns `false` and an empty array when `adb` fails; a malformed list also fails an
-// assertion.
+// With `return_only_ready_devices`, devices that are not in the `.READY` state are skipped. The returned
+// array and its strings live in temporary storage. Returns `false` and an empty array when `adb` fails; a
+// malformed listing also fails an assertion.
 Tc_adb_devices :: (return_only_ready_devices := false) -> bool, [] Adb_Device {
     success, output, errors := adb("devices", "-l");
 
@@ -19,42 +19,42 @@ Tc_adb_devices :: (return_only_ready_devices := false) -> bool, [] Adb_Device {
 
     if !success return false, .{};
 
-    remaining := copy_temporary_string(output);
-    if take_line(*remaining) != "List of devices attached" {
-        adb_failure("invalid ADB device list heading");
+    rest := copy_temporary_string(output);
+    if pop_line(*rest) != "List of devices attached" {
+        report_adb_fault("invalid ADB device list heading");
         return false, .{};
     }
 
-    while remaining.count > 0 {
-        line := take_line(*remaining);
+    while rest.count > 0 {
+        line := pop_line(*rest);
         if line.count == 0 continue;
 
-        serial := take_word(*line);
-        state := take_word(*line);
+        serial := pop_word(*line);
+        state := pop_word(*line);
 
         if serial.count == 0 || state.count == 0 {
-            adb_failure("ADB device row requires serial and state");
+            report_adb_fault("ADB device row requires serial and state");
             return false, .{};
         }
 
         device: Adb_Device;
-        device.connection_state = parse_state(state);
+        device.connection_state = connection_state_from(state);
         if return_only_ready_devices && device.connection_state != .READY continue;
 
         device.serial = serial;
 
         while line.count > 0 {
-            item := take_word(*line);
-            if starts(item, "product:") {
-                device.product_name = after_prefix(item, "product:");
-            } else if starts(item, "model:") {
-                device.model_name = after_prefix(item, "model:");
-            } else if starts(item, "device:") {
-                device.device_name = after_prefix(item, "device:");
-            } else if starts(item, "transport_id:") {
-                number, valid, tail := to_integer(after_prefix(item, "transport_id:"));
+            item := pop_word(*line);
+            if has_prefix(item, "product:") {
+                device.product_name = strip_prefix(item, "product:");
+            } else if has_prefix(item, "model:") {
+                device.model_name = strip_prefix(item, "model:");
+            } else if has_prefix(item, "device:") {
+                device.device_name = strip_prefix(item, "device:");
+            } else if has_prefix(item, "transport_id:") {
+                number, valid, tail := to_integer(strip_prefix(item, "transport_id:"));
                 if !valid || tail.count != 0 || number < 0 {
-                    adb_failure("invalid ADB device transport ID");
+                    report_adb_fault("invalid ADB device transport ID");
                     return false, .{};
                 }
 
@@ -76,53 +76,55 @@ Tc_adb_devices :: (return_only_ready_devices := false) -> bool, [] Adb_Device {
 }
 
 #scope_module
-starts :: (text: string, prefix: string) -> bool {
+has_prefix :: (text: string, prefix: string) -> bool {
     if text.count < prefix.count return false;
-    for index: 0..prefix.count - 1 if text[index] != prefix[index] return false;
+    for pos: 0..prefix.count - 1 if text[pos] != prefix[pos] return false;
     return true;
 }
 
-take_line :: (remaining: *string) -> string {
+// Removes the first line from `rest` and returns it without its line ending.
+pop_line :: (rest: *string) -> string {
     length: s64;
-    while length < remaining.count && remaining.data[length] != 10 length += 1;
+    while length < rest.count && rest.data[length] != 10 length += 1;
 
-    result := string.{ length, remaining.data };
-    consumed := min(length + 1, remaining.count);
+    line := string.{ length, rest.data };
+    consumed := min(length + 1, rest.count);
 
-    remaining.data += consumed;
-    remaining.count -= consumed;
-    if result.count > 0 && result[result.count - 1] == #char "\r" result.count -= 1;
+    rest.data += consumed;
+    rest.count -= consumed;
+    if line.count > 0 && line[line.count - 1] == #char "\r" line.count -= 1;
 
-    return result;
+    return line;
 }
 
-take_word :: (remaining: *string) -> string {
-    while remaining.count > 0 && (remaining.data[0] == 32 || remaining.data[0] == 9 || remaining.data[0] == 13 || remaining.data[0] == 10) {
-        remaining.data += 1;
-        remaining.count -= 1;
+// Skips leading blanks in `rest`, then removes and returns the next blank-separated word.
+pop_word :: (rest: *string) -> string {
+    while rest.count > 0 && (rest.data[0] == 32 || rest.data[0] == 9 || rest.data[0] == 13 || rest.data[0] == 10) {
+        rest.data += 1;
+        rest.count -= 1;
     }
 
     length: s64;
-    while length < remaining.count && remaining.data[length] != 32 && remaining.data[length] != 9 && remaining.data[length] != 13 && remaining.data[length] != 10 length += 1;
+    while length < rest.count && rest.data[length] != 32 && rest.data[length] != 9 && rest.data[length] != 13 && rest.data[length] != 10 length += 1;
 
-    result := string.{ length, remaining.data };
+    word := string.{ length, rest.data };
 
-    remaining.data += length;
-    remaining.count -= length;
+    rest.data += length;
+    rest.count -= length;
 
-    return result;
+    return word;
 }
 
-adb_failure :: (message: string) {
+report_adb_fault :: (message: string) {
     context.logger(message, context.logger_data, Log_Info.{ common_flags = .ERROR });
     assert(false, message);
 }
 
-after_prefix :: (text: string, prefix: string) -> string {
+strip_prefix :: (text: string, prefix: string) -> string {
     return .{ text.count - prefix.count, text.data + prefix.count };
 }
 
-parse_state :: (word: string) -> Adb_Device.Connection_State {
+connection_state_from :: (word: string) -> Adb_Device.Connection_State {
     if word == "device" return .DEVICE;
     if word == "offline" return .OFFLINE;
     if word == "unauthorized" return .UNAUTHORIZED;

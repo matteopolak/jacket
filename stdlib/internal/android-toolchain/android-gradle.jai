@@ -4,22 +4,23 @@
 #scope_export
 
 #scope_module
-android_gradle_task :: (project_path: string, task: string, print_output: bool) -> bool {
+// Runs `task` through the project's wrapper script, or `gradle` when there is none. Returns `true` on a clean exit.
+run_gradle_in :: (project_path: string, task: string, print_output: bool) -> bool {
     if task.count == 0 return false;
 
-    directory, valid := Gradle_File.is_directory(project_path);
+    directory, valid := GFiles.is_directory(project_path);
     if !valid || !directory return false;
 
     #if OS == .WINDOWS wrapper_name := "gradlew.bat";
     else wrapper_name := "gradlew";
-    wrapper := Gradle_String.path_join(project_path, wrapper_name);
+    wrapper_path := GText.path_join(project_path, wrapper_name);
 
-    defer free(wrapper);
+    defer free(wrapper_path);
     arguments: [..] string;
 
     defer array_free(arguments);
 
-    if Gradle_File.file_exists(wrapper) {
+    if GFiles.file_exists(wrapper_path) {
         #if OS == .WINDOWS {
             array_add(*arguments, "cmd.exe");
             array_add(*arguments, "/c");
@@ -32,7 +33,7 @@ android_gradle_task :: (project_path: string, task: string, print_output: bool) 
 
     array_add(*arguments, task);
     array_add(*arguments, "--no-daemon");
-    result, output, errors, timed_out := Gradle_Process.run_command(..arguments,
+    result, output, errors, timed_out := GProc.run_command(..arguments,
         working_directory = project_path, capture_and_return_output = true, print_captured_output = print_output);
 
     defer free(output);
@@ -41,8 +42,8 @@ android_gradle_task :: (project_path: string, task: string, print_output: bool) 
     return result.type == .EXITED && result.exit_code == 0 && !timed_out;
 }
 
-Gradle_File :: #import "File_Utilities";
+GFiles :: #import "File_Utilities";
 
-Gradle_String :: #import "String";
+GText :: #import "String";
 
-Gradle_Process :: #import "Process";
+GProc :: #import "Process";

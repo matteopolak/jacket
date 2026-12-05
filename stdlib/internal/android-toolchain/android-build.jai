@@ -4,16 +4,16 @@
 #scope_export
 
 #scope_module
-Build_File :: #import "File";
+Io :: #import "File";
 
-Build_Files :: #import "File_Utilities";
+Fs :: #import "File_Utilities";
 
-Build_String :: #import "String";
+Str :: #import "String";
 
-Build_Process :: #import "Process";
+Proc :: #import "Process";
 
-android_build_process :: (arguments: [] string, directory := "", verbose := false) -> bool {
-    result, output, errors, timed_out := Build_Process.run_command(..arguments,
+run_succeeds :: (arguments: [] string, directory := "", verbose := false) -> bool {
+    result, output, errors, timed_out := Proc.run_command(..arguments,
         working_directory = directory, capture_and_return_output = true, print_captured_output = verbose);
 
     defer free(output);
@@ -22,23 +22,23 @@ android_build_process :: (arguments: [] string, directory := "", verbose := fals
     return result.type == .EXITED && result.exit_code == 0 && !timed_out;
 }
 
-android_build_output :: (options: Android_Build_Options, source: string) -> bool, string {
-    if !Build_Files.file_exists(source) return false, "";
+deliver_apk :: (options: Android_Build_Options, source: string) -> bool, string {
+    if !Fs.file_exists(source) return false, "";
     if options.output_path.count == 0 return true, copy_string(source);
-    if options.output_apk_name.count == 0 || Build_String.path_filename(options.output_apk_name) != options.output_apk_name return false, "";
-    if !Build_File.make_directory_if_it_does_not_exist(options.output_path, true) return false, "";
+    if options.output_apk_name.count == 0 || Str.path_filename(options.output_apk_name) != options.output_apk_name return false, "";
+    if !Io.make_directory_if_it_does_not_exist(options.output_path, true) return false, "";
 
     name := options.output_apk_name;
     owned_name: string;
 
-    if !Build_String.ends_with(name, ".apk") {
-        owned_name = Build_String.join(name, ".apk");
+    if !Str.ends_with(name, ".apk") {
+        owned_name = Str.join(name, ".apk");
         name = owned_name;
     }
 
     defer free(owned_name);
-    destination := Build_String.path_join(options.output_path, name);
-    if source != destination && !Build_Files.copy_file(source, destination) {
+    destination := Str.path_join(options.output_path, name);
+    if source != destination && !Fs.copy_file(source, destination) {
         free(destination);
         return false, "";
     }
@@ -46,70 +46,70 @@ android_build_output :: (options: Android_Build_Options, source: string) -> bool
     return true, destination;
 }
 
-android_build_gradle :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
+build_via_gradle :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
     release := options.build_type == .RELEASE;
 
     if options.shared_library_path.count > 0 {
-        if !android_build_valid_cpu(options.cpu_target) return false, "";
+        if !supported_cpu(options.cpu_target) return false, "";
 
         suffix := tprint("app/src/main/jniLibs/%", get_android_project_jni_architecture_name(options.cpu_target));
-        library_dir := Build_String.path_join(config.project_path, suffix);
+        library_dir := Str.path_join(config.project_path, suffix);
 
         defer free(library_dir);
-        if !Build_File.make_directory_if_it_does_not_exist(library_dir, true) return false, "";
+        if !Io.make_directory_if_it_does_not_exist(library_dir, true) return false, "";
 
-        library := Build_String.path_join(library_dir, tprint("lib%.so", config.lib_name));
+        library := Str.path_join(library_dir, tprint("lib%.so", config.lib_name));
 
         defer free(library);
-        if !Build_Files.copy_file(options.shared_library_path, library) return false, "";
+        if !Fs.copy_file(options.shared_library_path, library) return false, "";
     }
 
     if options.assets_path.count > 0 {
-        assets := Build_String.path_join(config.project_path, "app/src/main/assets");
+        assets := Str.path_join(config.project_path, "app/src/main/assets");
 
         defer free(assets);
         target := assets;
         owned_target: string;
 
         if options.assets_path_type == .SINGLE_DIRECTORY {
-            owned_target = Build_String.path_join(assets, Build_String.path_filename(Build_String.trim_right(options.assets_path, "/\\")));
+            owned_target = Str.path_join(assets, Str.path_filename(Str.trim_right(options.assets_path, "/\\")));
             target = owned_target;
         }
 
         defer free(owned_target);
-        if !Build_Files.copy_directory(options.assets_path, target) return false, "";
+        if !Fs.copy_directory(options.assets_path, target) return false, "";
     }
 
     if !Tc_run_gradle_task(config.project_path, ifx release then "assembleRelease" else "assembleDebug") return false, "";
 
-    path := Build_String.path_join(config.project_path, ifx release then "app/build/outputs/apk/release/app-release.apk" else "app/build/outputs/apk/debug/app-debug.apk");
+    path := Str.path_join(config.project_path, ifx release then "app/build/outputs/apk/release/app-release.apk" else "app/build/outputs/apk/debug/app-debug.apk");
 
     defer free(path);
 
-    // Unsigned release artifacts are never reported as completed APKs.
-    return android_build_output(options, path);
+    // Gradle writes the APK to a fixed path per build type; deliver_apk checks it exists and copies it if an output path is set.
+    return deliver_apk(options, path);
 }
 
-android_build_valid_cpu :: (cpu: CPU_Tag) -> bool {
+supported_cpu :: (cpu: CPU_Tag) -> bool {
     return cpu == .X64 || cpu == .ARM64;
 }
 
-android_build_tool_directory :: (sdk: string) -> string {
-    root := Build_String.path_join(sdk, "build-tools");
+newest_build_tools :: (sdk: string) -> string {
+    root := Str.path_join(sdk, "build-tools");
 
     defer free(root);
     best: string;
-    select :: (info: *Build_Files.File_Visit_Info, best: *string) {
+    select :: (info: *Fs.File_Visit_Info, best: *string) {
         if !info.is_directory || info.had_error return;
 
-        // Numeric dotted versions are compared component by component.
-        if best.count == 0 || android_build_newer_version(info.short_name, Build_String.path_filename(best.*)) {
+        // Versions compare numerically, one dotted component at a time.
+        if best.count == 0 || version_is_newer(info.short_name, Str.path_filename(best.*)) {
             free(best.*);
             best.* = copy_string(info.full_name);
         }
     }
 
-    if !Build_Files.visit_files(root, false, *best, select, visit_files = false, visit_directories = true, follow_directory_symlinks = false) {
+    if !Fs.visit_files(root, false, *best, select, visit_files = false, visit_directories = true, follow_directory_symlinks = false) {
         free(best);
         return "";
     }
@@ -117,45 +117,46 @@ android_build_tool_directory :: (sdk: string) -> string {
     return best;
 }
 
-android_build_newer_version :: (a: string, b: string) -> bool {
-    ai: s64;
-    bi: s64;
+// True when version string `left` is newer than `right`.
+version_is_newer :: (left: string, right: string) -> bool {
+    lpos: s64;
+    rpos: s64;
 
-    while ai < a.count || bi < b.count {
-        av: s64;
-        bv: s64;
+    while lpos < left.count || rpos < right.count {
+        lnum: s64;
+        rnum: s64;
 
-        while ai < a.count && a[ai] >= 48 && a[ai] <= 57 {
-            if av > 1000000 return false;
-            av = av * 10 + cast(s64) a[ai] - 48;
-            ai += 1;
+        while lpos < left.count && left[lpos] >= 48 && left[lpos] <= 57 {
+            if lnum > 1000000 return false;
+            lnum = lnum * 10 + cast(s64) left[lpos] - 48;
+            lpos += 1;
         }
 
-        while bi < b.count && b[bi] >= 48 && b[bi] <= 57 {
-            if bv > 1000000 return true;
-            bv = bv * 10 + cast(s64) b[bi] - 48;
-            bi += 1;
+        while rpos < right.count && right[rpos] >= 48 && right[rpos] <= 57 {
+            if rnum > 1000000 return true;
+            rnum = rnum * 10 + cast(s64) right[rpos] - 48;
+            rpos += 1;
         }
 
-        if av != bv return av > bv;
-        if ai < a.count && a[ai] != 46 return false;
-        if bi < b.count && b[bi] != 46 return true;
-        if ai < a.count ai += 1;
-        if bi < b.count bi += 1;
+        if lnum != rnum return lnum > rnum;
+        if lpos < left.count && left[lpos] != 46 return false;
+        if rpos < right.count && right[rpos] != 46 return true;
+        if lpos < left.count lpos += 1;
+        if rpos < right.count rpos += 1;
     }
 
     return false;
 }
 
-android_build_tool :: (directory: string, name: string) -> string {
+tool_file :: (directory: string, name: string) -> string {
     #if OS == .WINDOWS {
-        if name == "apksigner" return Build_String.path_join(directory, "apksigner.bat");
-        return Build_String.path_join(directory, tprint("%.exe", name));
-    } else return Build_String.path_join(directory, name);
+        if name == "apksigner" return Str.path_join(directory, "apksigner.bat");
+        return Str.path_join(directory, tprint("%.exe", name));
+    } else return Str.path_join(directory, name);
 }
 
-android_build_add_tree :: (writer: *Zip_Writer, source: string, prefix: string) -> bool {
-    root, valid := Build_File.get_absolute_path(source);
+zip_directory_tree :: (writer: *Zip_Writer, source: string, prefix: string) -> bool {
+    root, valid := Io.get_absolute_path(source);
     if !valid return false;
 
     defer free(root);
@@ -169,7 +170,7 @@ android_build_add_tree :: (writer: *Zip_Writer, source: string, prefix: string) 
 
     state := State.{ writer = writer, root = root, prefix = prefix };
 
-    add :: (info: *Build_Files.File_Visit_Info, state: *State) {
+    add :: (info: *Fs.File_Visit_Info, state: *State) {
         if info.had_error {
             state.success = false;
             return;
@@ -178,33 +179,33 @@ android_build_add_tree :: (writer: *Zip_Writer, source: string, prefix: string) 
         if !state.success || info.is_directory return;
 
         relative := string.{ info.full_name.count - state.root.count - 1, info.full_name.data + state.root.count + 1 };
-        name := Build_String.path_join(state.prefix, relative);
+        name := Str.path_join(state.prefix, relative);
 
         defer free(name);
         for *byte: name if byte.* == 92 byte.* = 47;
 
-        // The writer borrows names through central-directory emission.
+        // The zip writer keeps this pointer until the central directory is written, so the name must outlive `name`.
         retained_name := copy_temporary_string(name);
         if !zip_add_file(state.writer, info.full_name, retained_name) state.success = false;
     }
 
-    visited := Build_Files.visit_files(root, true, *state, add, follow_directory_symlinks = false);
+    visited := Fs.visit_files(root, true, *state, add, follow_directory_symlinks = false);
 
     return visited && state.success;
 }
 
-android_build_package :: (options: Android_Build_Options, config: Android_Project_Config, resource_directory: string, manifest: string, unsigned_path: string) -> bool {
+pack_unsigned_apk :: (options: Android_Build_Options, config: Android_Project_Config, resource_directory: string, manifest: string, unsigned_path: string) -> bool {
     writer: Zip_Writer;
 
     zip_init_writer(*writer, max_alignment = 4096);
     defer free_buffers(*writer.builder);
 
     if resource_directory.count > 0 {
-        if !android_build_add_tree(*writer, resource_directory, "") return false;
+        if !zip_directory_tree(*writer, resource_directory, "") return false;
     } else if !zip_add_file_from_memory(*writer, manifest, "AndroidManifest.xml") return false;
 
     if options.shared_library_path.count > 0 {
-        if !android_build_valid_cpu(options.cpu_target) || !Build_Files.file_exists(options.shared_library_path) return false;
+        if !supported_cpu(options.cpu_target) || !Fs.file_exists(options.shared_library_path) return false;
         name := tprint("lib/%/lib%.so", get_android_project_jni_architecture_name(options.cpu_target), config.lib_name);
         if !zip_add_file(*writer, options.shared_library_path, name, alignment = 4096) return false;
     }
@@ -214,12 +215,12 @@ android_build_package :: (options: Android_Build_Options, config: Android_Projec
         owned_prefix: string;
 
         if options.assets_path_type == .SINGLE_DIRECTORY {
-            owned_prefix = Build_String.path_join(prefix, Build_String.path_filename(Build_String.trim_right(options.assets_path, "/\\")));
+            owned_prefix = Str.path_join(prefix, Str.path_filename(Str.trim_right(options.assets_path, "/\\")));
             prefix = owned_prefix;
         }
 
         defer free(owned_prefix);
-        if !android_build_add_tree(*writer, options.assets_path, prefix) return false;
+        if !zip_directory_tree(*writer, options.assets_path, prefix) return false;
     }
 
     zip_write_central_directory(*writer);
@@ -228,72 +229,72 @@ android_build_package :: (options: Android_Build_Options, config: Android_Projec
     defer free(bytes);
     if writer.builder.failed return false;
 
-    return Build_File.write_entire_file(unsigned_path, bytes);
+    return Io.write_entire_file(unsigned_path, bytes);
 }
 
-android_build_remove_tree :: (path: string) -> bool {
+remove_directory_tree :: (path: string) -> bool {
     success := true;
-    delete_entry :: (info: *Build_Files.File_Visit_Info, success: *bool) {
+    delete_entry :: (info: *Fs.File_Visit_Info, success: *bool) {
         if info.had_error {
             success.* = false;
             return;
         }
 
         if info.is_directory && !info.is_symlink {
-            if !android_build_remove_tree(info.full_name) success.* = false;
-        } else if !Build_File.file_delete(info.full_name) success.* = false;
+            if !remove_directory_tree(info.full_name) success.* = false;
+        } else if !Io.file_delete(info.full_name) success.* = false;
     }
 
-    visited := Build_Files.visit_files(path, false, *success, delete_entry, visit_directories = true, follow_directory_symlinks = false);
+    visited := Fs.visit_files(path, false, *success, delete_entry, visit_directories = true, follow_directory_symlinks = false);
 
     if !visited || !success return false;
 
-    return Build_File.delete_directory(path);
+    return Io.delete_directory(path);
 }
 
-android_build_handmade :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
-    if !Build_File.make_directory_if_it_does_not_exist(options.intermediate_path, true) return false, "";
+build_without_sdk_tools :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
+    if !Io.make_directory_if_it_does_not_exist(options.intermediate_path, true) return false, "";
 
     ok, manifest := write_binary_app_manifest_to_memory(config);
     if !ok return false, "";
 
     defer free(manifest);
-    unsigned := Build_String.path_join(options.intermediate_path, "handmade-unsigned.apk");
-    signed := Build_String.path_join(options.intermediate_path, "handmade-signed.apk");
+    unsigned := Str.path_join(options.intermediate_path, "handmade-unsigned.apk");
+    signed := Str.path_join(options.intermediate_path, "handmade-signed.apk");
 
     defer free(unsigned);
     defer free(signed);
-    if !android_build_package(options, config, "", manifest, unsigned) return false, "";
+    if !pack_unsigned_apk(options, config, "", manifest, unsigned) return false, "";
 
-    key: Android_Build_Key;
+    key: Signing_Material;
 
-    defer android_build_key_free(*key);
+    defer release_signing_material(*key);
 
     if options.signing_key_source == .AUTO_GENERATE && !options.use_jks_keystore_in_handmade_mode {
-        if !android_build_generated_direct_key(options, *key) return false, "";
-    } else if !android_build_signing_key(options, *key) return false, "";
+        if !resolve_generated_der_key(options, *key) return false, "";
+    } else if !resolve_keytool_key(options, *key) return false, "";
 
-    signed_ok, bytes := android_build_sign_in_process(key.key, unsigned);
+    signed_ok, bytes := sign_with_own_signer(key.key, unsigned);
     if !signed_ok return false, "";
 
     defer free(bytes);
-    if !Build_File.write_entire_file(signed, bytes) || !apk_verify(signed) return false, "";
+    if !Io.write_entire_file(signed, bytes) || !apk_verify(signed) return false, "";
 
-    return android_build_output(options, signed);
+    return deliver_apk(options, signed);
 }
 
-// Signs `unsigned` with `key` by this module's own v2 signer, and returns the signed file's bytes.
-android_build_sign_in_process :: (key: Tc_Android_Signing_Key, unsigned: string) -> bool, string {
+// Signs `unsigned` with the built-in v2 signer and returns the signed bytes.
+sign_with_own_signer :: (key: Tc_Android_Signing_Key, unsigned: string) -> bool, string {
     if key.kind == .JKS {
-        if !Build_Files.file_exists(key.jks.keystore_path) return false, "";
+        if !Fs.file_exists(key.jks.keystore_path) return false, "";
         return apk_sign(unsigned, key.jks.keystore_path, key.jks.password);
     }
 
-    certificate, certificate_ok := Build_File.read_entire_file(key.direct.certificate_path);
+    certificate, certificate_ok := Io.read_entire_file(key.direct.certificate_path);
     if !certificate_ok return false, "";
 
     defer free(certificate);
-    private_key, private_key_ok := Build_File.read_entire_file(key.direct.private_key_path);
+    private_key, private_key_ok := Io.read_entire_file(key.direct.private_key_path);
     if !private_key_ok return false, "";
 
     defer {
@@ -304,31 +305,30 @@ android_build_sign_in_process :: (key: Tc_Android_Signing_Key, unsigned: string)
     return apk_sign2(unsigned, private_key, certificate);
 }
 
-// Is the key a build signs with, and the paths this build made for it, which it frees.
-Android_Build_Key :: struct {
+// The key a build signs with, plus the path strings allocated for it, which release_signing_material frees.
+Signing_Material :: struct {
     key: Tc_Android_Signing_Key;
     owned: [2] string;
 }
 
-android_build_key_free :: (key: *Android_Build_Key) {
+release_signing_material :: (key: *Signing_Material) {
     for key.owned free(it);
     key.* = .{};
 }
 
-// The SDK's debug key, the generated JKS keystore, or the custom key, as `options.signing_key_source` says.
-// The SDK debug keystore is looked up in `~/.android`, then in the SDK `options.sdk_path` or the one found by
-// the environment.
-android_build_signing_key :: (options: Android_Build_Options, key: *Android_Build_Key) -> bool {
+// Picks the key named by `options.signing_key_source`: the custom key, the SDK debug keystore, or a generated JKS keystore.
+// The debug keystore is `~/.android/debug.keystore`, else `debug.keystore` in `options.sdk_path` (or the SDK found from the environment).
+resolve_keytool_key :: (options: Android_Build_Options, key: *Signing_Material) -> bool {
     key.key = options.custom_signing_key;
 
     if options.signing_key_source == .SDK_DEFAULT_DEBUG {
-        Build_System :: #import "System";
-        home, found_home := Build_System.get_home_directory();
+        Sys :: #import "System";
+        home, found_home := Sys.get_home_directory();
         path: string;
 
-        if found_home path = Build_String.path_join(home, ".android/debug.keystore");
+        if found_home path = Str.path_join(home, ".android/debug.keystore");
 
-        if path.count == 0 || !Build_Files.file_exists(path) {
+        if path.count == 0 || !Fs.file_exists(path) {
             free(path);
             sdk := copy_string(options.sdk_path);
 
@@ -340,7 +340,7 @@ android_build_signing_key :: (options: Android_Build_Options, key: *Android_Buil
             }
 
             defer free(sdk);
-            path = Build_String.path_join(sdk, "debug.keystore");
+            path = Str.path_join(sdk, "debug.keystore");
         }
 
         key.owned[0] = path;
@@ -349,7 +349,7 @@ android_build_signing_key :: (options: Android_Build_Options, key: *Android_Buil
         key.key.jks.alias = "androiddebugkey";
         key.key.jks.password = "android";
     } else if options.signing_key_source == .AUTO_GENERATE {
-        path := Build_String.path_join(options.intermediate_path, "generated-signing-key.jks");
+        path := Str.path_join(options.intermediate_path, "generated-signing-key.jks");
 
         key.owned[0] = path;
         key.key.kind = .JKS;
@@ -357,30 +357,30 @@ android_build_signing_key :: (options: Android_Build_Options, key: *Android_Buil
         key.key.jks.alias = DEFAULT_KEYSTORE_ALIAS;
         key.key.jks.password = DEFAULT_KEYSTORE_PASSWORD;
 
-        if !Build_Files.file_exists(path) {
+        if !Fs.file_exists(path) {
             tool: string = "keytool";
 
             if options.java_bin_path.count > 0 {
-                #if OS == .WINDOWS key.owned[1] = Build_String.path_join(options.java_bin_path, "keytool.exe");
-                else key.owned[1] = Build_String.path_join(options.java_bin_path, "keytool");
+                #if OS == .WINDOWS key.owned[1] = Str.path_join(options.java_bin_path, "keytool.exe");
+                else key.owned[1] = Str.path_join(options.java_bin_path, "keytool");
                 tool = key.owned[1];
             }
 
             subject := jks_distinguished_name("Jai Android", "Jai", "US");
 
             defer free(subject);
-            if !jks_run_keytool(tool, path, key.key.jks.alias, key.key.jks.password, "EC", 0, subject, validity_days = 10000) || !Build_Files.file_exists(path) return false;
+            if !jks_run_keytool(tool, path, key.key.jks.alias, key.key.jks.password, "EC", 0, subject, validity_days = 10000) || !Fs.file_exists(path) return false;
         }
     }
 
     return true;
 }
 
-// The certificate and private key DER files `generated-signing-key.certificate.der` and
-// `generated-signing-key.private-key.der` in `options.intermediate_path`, made with `openssl` on first use.
-android_build_generated_direct_key :: (options: Android_Build_Options, key: *Android_Build_Key) -> bool {
-    certificate := Build_String.path_join(options.intermediate_path, "generated-signing-key.certificate.der");
-    private_key := Build_String.path_join(options.intermediate_path, "generated-signing-key.private-key.der");
+// Uses `generated-signing-key.certificate.der` and `generated-signing-key.private-key.der` in `options.intermediate_path`,
+// creating them with `openssl` when either is missing.
+resolve_generated_der_key :: (options: Android_Build_Options, key: *Signing_Material) -> bool {
+    certificate := Str.path_join(options.intermediate_path, "generated-signing-key.certificate.der");
+    private_key := Str.path_join(options.intermediate_path, "generated-signing-key.private-key.der");
 
     key.owned[0] = certificate;
     key.owned[1] = private_key;
@@ -388,22 +388,22 @@ android_build_generated_direct_key :: (options: Android_Build_Options, key: *And
     key.key.direct.certificate_path = certificate;
     key.key.direct.private_key_path = private_key;
 
-    if Build_Files.file_exists(certificate) && Build_Files.file_exists(private_key) return true;
+    if Fs.file_exists(certificate) && Fs.file_exists(private_key) return true;
 
     generated_ok, generated := android_generate_signing_key_direct(options.intermediate_path, "generated-signing-key");
     if !generated_ok return false;
 
-    folder := Build_String.path_strip_filename(generated.direct.certificate_path);
-    moved := Build_File.file_move(generated.direct.certificate_path, certificate) && Build_File.file_move(generated.direct.private_key_path, private_key);
+    folder := Str.path_strip_filename(generated.direct.certificate_path);
+    moved := Io.file_move(generated.direct.certificate_path, certificate) && Io.file_move(generated.direct.private_key_path, private_key);
 
     free(generated.direct.certificate_path);
     free(generated.direct.private_key_path);
-    Build_File.delete_directory(folder);
+    Io.delete_directory(folder);
 
     return moved;
 }
 
-android_build_command_line :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
+build_via_sdk_tools :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
     sdk := copy_string(options.sdk_path);
     if sdk.count == 0 {
         free(sdk);
@@ -413,89 +413,89 @@ android_build_command_line :: (options: Android_Build_Options, config: Android_P
     }
 
     defer free(sdk);
-    tools := android_build_tool_directory(sdk);
+    tools := newest_build_tools(sdk);
 
     defer free(tools);
     if tools.count == 0 return false, "";
 
-    aapt := android_build_tool(tools, "aapt2");
-    align := android_build_tool(tools, "zipalign");
-    signer := android_build_tool(tools, "apksigner");
+    aapt := tool_file(tools, "aapt2");
+    align := tool_file(tools, "zipalign");
+    signer := tool_file(tools, "apksigner");
 
     defer free(aapt);
     defer free(align);
     defer free(signer);
-    if !Build_Files.file_exists(aapt) || !Build_Files.file_exists(align) || !Build_Files.file_exists(signer) return false, "";
+    if !Fs.file_exists(aapt) || !Fs.file_exists(align) || !Fs.file_exists(signer) return false, "";
 
-    platform := Build_String.path_join(sdk, tprint("platforms/android-%/android.jar", options.sdk_level));
+    platform := Str.path_join(sdk, tprint("platforms/android-%/android.jar", options.sdk_level));
 
     defer free(platform);
-    if !Build_Files.file_exists(platform) || !Build_File.make_directory_if_it_does_not_exist(options.intermediate_path, true) return false, "";
+    if !Fs.file_exists(platform) || !Io.make_directory_if_it_does_not_exist(options.intermediate_path, true) return false, "";
 
-    manifest_path := Build_String.path_join(config.project_path, "app/src/main/AndroidManifest.xml");
+    manifest_path := Str.path_join(config.project_path, "app/src/main/AndroidManifest.xml");
 
     defer free(manifest_path);
 
-    if !Build_Files.file_exists(manifest_path) {
+    if !Fs.file_exists(manifest_path) {
         if !generate_android_project(config) return false, "";
     }
 
-    resources := Build_String.path_join(options.intermediate_path, "linked-resources");
+    resources := Str.path_join(options.intermediate_path, "linked-resources");
 
     defer free(resources);
-    // Remove previous resources before linking so a successful build cannot retain stale entries.
-    if Build_Files.file_exists(resources) && !android_build_remove_tree(resources) return false, "";
-    if !Build_File.make_directory_if_it_does_not_exist(resources, true) return false, "";
-    if !android_build_process(string.[aapt, "link", "--manifest", manifest_path, "-I", platform, "--min-sdk-version", tprint("%", config.min_sdk_level), "--target-sdk-version", tprint("%", config.target_sdk_level), "--output-to-dir", "-o", resources], verbose = __no_gradle_build_be_verbose) return false, "";
+    // Clear the output folder first so entries from an earlier link cannot survive.
+    if Fs.file_exists(resources) && !remove_directory_tree(resources) return false, "";
+    if !Io.make_directory_if_it_does_not_exist(resources, true) return false, "";
+    if !run_succeeds(string.[aapt, "link", "--manifest", manifest_path, "-I", platform, "--min-sdk-version", tprint("%", config.min_sdk_level), "--target-sdk-version", tprint("%", config.target_sdk_level), "--output-to-dir", "-o", resources], verbose = __no_gradle_build_be_verbose) return false, "";
 
-    binary_manifest := Build_String.path_join(resources, "AndroidManifest.xml");
+    binary_manifest := Str.path_join(resources, "AndroidManifest.xml");
 
     defer free(binary_manifest);
-    if !Build_Files.file_exists(binary_manifest) return false, "";
+    if !Fs.file_exists(binary_manifest) return false, "";
 
-    unsigned := Build_String.path_join(options.intermediate_path, "command-line-unsigned.apk");
-    aligned := Build_String.path_join(options.intermediate_path, "command-line-aligned.apk");
-    signed := Build_String.path_join(options.intermediate_path, "command-line-signed.apk");
+    unsigned := Str.path_join(options.intermediate_path, "command-line-unsigned.apk");
+    aligned := Str.path_join(options.intermediate_path, "command-line-aligned.apk");
+    signed := Str.path_join(options.intermediate_path, "command-line-signed.apk");
 
     defer free(unsigned);
     defer free(aligned);
     defer free(signed);
-    if !android_build_package(options, config, resources, "", unsigned) return false, "";
-    if Build_Files.file_exists(aligned) && !Build_File.file_delete(aligned) return false, "";
-    if !android_build_process(string.[align, "-f", "-p", "4", unsigned, aligned], verbose = __no_gradle_build_be_verbose) || !Build_Files.file_exists(aligned) return false, "";
-    if !android_build_sign_external(options, signer, aligned, signed) return false, "";
+    if !pack_unsigned_apk(options, config, resources, "", unsigned) return false, "";
+    if Fs.file_exists(aligned) && !Io.file_delete(aligned) return false, "";
+    if !run_succeeds(string.[align, "-f", "-p", "4", unsigned, aligned], verbose = __no_gradle_build_be_verbose) || !Fs.file_exists(aligned) return false, "";
+    if !sign_with_apksigner(options, signer, aligned, signed) return false, "";
 
-    return android_build_output(options, signed);
+    return deliver_apk(options, signed);
 }
 
-android_build_sign_external :: (options: Android_Build_Options, signer: string, aligned: string, signed: string) -> bool {
-    key: Android_Build_Key;
+sign_with_apksigner :: (options: Android_Build_Options, signer: string, aligned: string, signed: string) -> bool {
+    key: Signing_Material;
 
-    defer android_build_key_free(*key);
+    defer release_signing_material(*key);
 
-    if !android_build_signing_key(options, *key) return false;
-    if Build_Files.file_exists(signed) && !Build_File.file_delete(signed) return false;
+    if !resolve_keytool_key(options, *key) return false;
+    if Fs.file_exists(signed) && !Io.file_delete(signed) return false;
 
     if key.key.kind == .JKS {
-        if !Build_Files.file_exists(key.key.jks.keystore_path) return false;
-    } else if !Build_Files.file_exists(key.key.direct.private_key_path) || !Build_Files.file_exists(key.key.direct.certificate_path) return false;
+        if !Fs.file_exists(key.key.jks.keystore_path) return false;
+    } else if !Fs.file_exists(key.key.direct.private_key_path) || !Fs.file_exists(key.key.direct.certificate_path) return false;
 
-    arguments := android_build_signer_arguments(signer, key.key, aligned, signed);
+    arguments := apksigner_arguments(signer, key.key, aligned, signed);
 
     defer array_free(arguments);
     result, output, errors, timed_out := android_run_with_password(arguments, ifx key.key.kind == .JKS then key.key.jks.password else "", verbose = __no_gradle_build_be_verbose);
 
     defer free(output);
     defer free(errors);
-    if result.type != .EXITED || result.exit_code != 0 || timed_out || !Build_Files.file_exists(signed) return false;
+    if result.type != .EXITED || result.exit_code != 0 || timed_out || !Fs.file_exists(signed) return false;
 
-    #if OS == .WINDOWS return android_build_process(string.["cmd.exe", "/c", signer, "verify", signed], verbose = __no_gradle_build_be_verbose);
-    else return android_build_process(string.[signer, "verify", signed], verbose = __no_gradle_build_be_verbose);
+    #if OS == .WINDOWS return run_succeeds(string.["cmd.exe", "/c", signer, "verify", signed], verbose = __no_gradle_build_be_verbose);
+    else return run_succeeds(string.[signer, "verify", signed], verbose = __no_gradle_build_be_verbose);
 }
 
-// Returns the `apksigner sign` command line for `key`. A keystore password is named as
-// `env:<ANDROID_KEYSTORE_PASSWORD_VARIABLE>` rather than written out; see [android_run_with_password].
-android_build_signer_arguments :: (signer: string, key: Tc_Android_Signing_Key, aligned: string, signed: string) -> [..] string {
+// Builds the `apksigner sign` command line for `key`. A keystore password is passed as
+// `env:<ANDROID_KEYSTORE_PASSWORD_VARIABLE>`, never as text; see [android_run_with_password].
+apksigner_arguments :: (signer: string, key: Tc_Android_Signing_Key, aligned: string, signed: string) -> [..] string {
     arguments: [..] string;
 
     #if OS == .WINDOWS {
