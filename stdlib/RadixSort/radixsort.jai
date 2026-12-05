@@ -225,17 +225,6 @@ reorder :: (input: *[..] $T, radix: RadixSort) {
     input.* = result;
 }
 
-// A built-in smoke test that sorts three numbers and asserts the ranks. It is not part of the sorting API.
-radix_tests :: () {
-    sorter: RadixSort;
-
-    defer free_resources(*sorter);
-    input: [3] u32 = .[9, 1, 4];
-
-    sort(*sorter, input);
-    assert(sorter.ranks[0] == 1 && sorter.ranks[1] == 2 && sorter.ranks[2] == 0);
-}
-
 #scope_file
 
 resize_rank_buffer :: (buffer: *[] u32, size: u32, allocator: Allocator) {

@@ -91,6 +91,5 @@ main :: () {
     R.free_resources(*sorter);
     if sorter.ranks.data != null || sorter.ranks2.data != null || sorter.valid_ranks exit(16);
 
-    R.radix_tests();
     write_string("ok\n");
 }

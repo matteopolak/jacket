@@ -1,22 +1,22 @@
 radix-signed-input.jai:7:5: error[call-no-overload-matches-arguments]: no overload of `sort` matches these arguments
         R.sort(*sorter, input);
         ^^^^^^^^^^^^^^^^^^^^^^
-../../radixsort.jai:84:9: note: argument of type `[2] s32` does not match parameter type `*u32`
+../../radixsort.jai:85:9: note: argument of type `[2] s32` does not match parameter type `*u32`
     sort :: (using radix: *RadixSort, input: *u32, count: u32) {
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../radixsort.jai:106:9: note: argument of type `[2] s32` does not match parameter type `*u64`
+../../radixsort.jai:107:9: note: argument of type `[2] s32` does not match parameter type `*u64`
     sort :: (using radix: *RadixSort, input: *u64, count: u32) {
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../radixsort.jai:128:9: note: argument of type `[2] s32` does not match parameter type `*float32`
+../../radixsort.jai:129:9: note: argument of type `[2] s32` does not match parameter type `*float32`
     sort :: (using radix: *RadixSort, input: *float, count: u32) {
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../radixsort.jai:150:9: note: argument of type `[2] s32` does not match parameter type `[] u32`
+../../radixsort.jai:151:9: note: argument of type `[2] s32` does not match parameter type `[] u32`
     sort :: (using radix: *RadixSort, input: [] u32) {
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../radixsort.jai:172:9: note: argument of type `[2] s32` does not match parameter type `[] u64`
+../../radixsort.jai:173:9: note: argument of type `[2] s32` does not match parameter type `[] u64`
     sort :: (using radix: *RadixSort, input: [] u64) {
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-../../radixsort.jai:194:9: note: argument of type `[2] s32` does not match parameter type `[] float32`
+../../radixsort.jai:195:9: note: argument of type `[2] s32` does not match parameter type `[] float32`
     sort :: (using radix: *RadixSort, input: [] float) {
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
