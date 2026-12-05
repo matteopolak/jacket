@@ -44,11 +44,6 @@ random_get_within_bound :: (state: *u64, range: u32) -> u32 #no_aoc {
     return value % range;
 }
 
-// The same as `random_get_within_bound`, kept as a second name for programs that call it.
-random_get_within_bound2 :: (state: *u64, range: u32) -> u32 {
-    return random_get_within_bound(state, range);
-}
-
 // Starts the generator from `new_seed`: the state becomes `seed * 6364136223846793005 + 1442695040888963407` (wrapping), so the first draw comes from that value. Equal seeds give equal sequences.
 //
 // Without a state it seeds the shared global. Writing a different `u64` straight into your own state is also valid; seeding only spreads small seeds over the 64 bits.

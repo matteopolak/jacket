@@ -213,12 +213,6 @@ test_base64_url :: () {
     assert(ok && decoded == "Ma");
 }
 
-// Runs the module's smoke tests, `test_base64` and `test_base64_url`.
-test_base64_module :: () {
-    test_base64();
-    test_base64_url();
-}
-
 #scope_file
 
 BITS_PER_SYMBOL :: 6;

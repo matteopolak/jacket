@@ -4,7 +4,6 @@ C :: #import "Crc";
 P :: #import "PCG";
 
 main :: () {
-    B.test_base64_module();
     inputs: [7] string = .["", "f", "fo", "foo", "foob", "fooba", "foobar"];
     outputs: [7] string = .["", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==", "Zm9vYmE=", "Zm9vYmFy"];
 

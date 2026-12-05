@@ -98,7 +98,6 @@ main :: () {
     for bound: u32.[1, 2, 97, 0xffffffff] {
         for 0..99 {
             if P.random_get_within_bound(*state, bound) >= bound exit(12);
-            if P.random_get_within_bound2(*state, bound) >= bound exit(13);
         }
     }
 
