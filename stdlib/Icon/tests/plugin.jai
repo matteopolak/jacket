@@ -15,7 +15,7 @@ main :: () {
     plugin := I.get_plugin();
 
     assert(plugin != null && plugin.init != null && plugin.message == I.message);
-    assert(plugin.shutdown != null && plugin.log_help == I.log_help);
+    assert(plugin.shutdown != null && plugin.log_help != null);
     defer plugin.shutdown(plugin);
     no_options: [0] string;
 
@@ -44,7 +44,7 @@ main :: () {
 
         assert(!plugin.init(plugin, missing));
         assert(!plugin.init(plugin, unknown));
-        I.log_help(plugin);
+        plugin.log_help(plugin);
     }
 
     assert(errors == 2 && messages == 4 && I.HELP_STRING.count > 0);

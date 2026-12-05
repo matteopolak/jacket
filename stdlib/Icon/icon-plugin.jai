@@ -1,11 +1,11 @@
 #if OS == .WINDOWS Resources :: #import "Windows_Resources";
 
-// The text [log_help] prints.
+// The text the plugin prints as its help.
 // Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 1:24:42]
 HELP_STRING :: "Icon: -icon <filename> attaches an ICO file after the executable is written.\n";
 
 // Allocates the plugin and returns it, or null if allocation fails. It sets `init`, `message`, `shutdown` and
-// `log_help`.
+// `log_help`, which logs [HELP_STRING].
 // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:54:38], [@jblow-stream-2025-07-14-compiler-game-programming, 1:25:23], [@jblow-stream-2025-07-14-compiler-game-programming, 1:32:05]
 get_plugin :: () -> *C.Metaprogram_Plugin {
     state := B.New(Plugin_State);
@@ -14,14 +14,11 @@ get_plugin :: () -> *C.Metaprogram_Plugin {
     state.api.init = read_options;
     state.api.message = message;
     state.api.shutdown = release_plugin;
-    state.api.log_help = log_help;
+    state.api.log_help = (p: *C.Metaprogram_Plugin) {
+        B.log("%", HELP_STRING);
+    };
 
     return *state.api;
-}
-
-// Logs [HELP_STRING].
-log_help :: (p: *C.Metaprogram_Plugin) {
-    B.log("%", HELP_STRING);
 }
 
 // After the executable is written (`POST_WRITE_EXECUTABLE`), sets its icon to the file given by `-icon`. Logs
