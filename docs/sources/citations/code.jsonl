@@ -3277,3 +3277,4 @@
 {"declaration": "rpmalloc.errno", "key": "corruptmemory/jai-wayland", "locator": "first.jai:408", "tier": "code", "date": "2026-12-03"}
 {"declaration": "rpmalloc.errno", "key": "demonkingswarn/josh", "locator": "main.jai:665", "tier": "code", "date": "2026-11-15"}
 {"declaration": "rpmalloc.errno", "key": "rluba/wait_group", "locator": "examples/example.jai:131", "tier": "code", "date": "2026-11-19"}
+{"declaration": "Bucket_Array.operator*[]", "key": "n00bmind/reflector", "locator": "src/reflect_binary_fb.jai:43", "tier": "code", "date": "2026-12-05"}

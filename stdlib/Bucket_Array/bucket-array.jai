@@ -166,6 +166,23 @@ bucket_array_find_pointer :: (array: *Bucket_Array, locator: Bucket_Locator) -> 
     return bucket.data.data + locator.slot_index;
 } @BorrowsElement(0,1,0)
 
+// Returns a pointer to element `index`, counting across all buckets as `bucket * items_per_bucket + slot`.
+//
+// Fails an assert when `index` is negative or has no element, so after removals it is not the n-th live element.
+// Sources: [@n00bmind/reflector, src/reflect_binary_fb.jai:43]
+operator *[] :: (array: Bucket_Array, index: int) -> *array.type {
+    assert(index >= 0);
+    bucket_index := index / array.items_per_bucket;
+    slot_index := index % array.items_per_bucket;
+
+    assert(bucket_index < array.all_buckets.count);
+    bucket := array.all_buckets[bucket_index];
+
+    assert(bucket.occupied[slot_index]);
+
+    return bucket.data.data + slot_index;
+}
+
 // The element at `locator`, by value. Fails an assert when the locator is out of range or names a free slot.
 //
 // ```jai
