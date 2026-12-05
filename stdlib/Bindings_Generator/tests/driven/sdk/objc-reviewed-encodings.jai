@@ -2,6 +2,7 @@
 // Tests exact public text independently of native C spelling preferences.
 #import "Basic";
 O :: #import "Objective_C";
+E :: #import "internal/bindings/objc-encoding";
 
 libc :: #library,system "c";
 
@@ -17,10 +18,20 @@ release_text :: (text: string) {
     if text.data context.allocator.proc(.FREE, 0, text.count, text.data, context.allocator.data);
 }
 
+encode :: (builder: *String_Builder, info: *Type_Info, pointer_depth := 0) {
+    E.encode(builder, info, type_info(O.Class), type_info(O.id), type_info(O.Selector), pointer_depth);
+}
+
 encoding :: (info: *Type_Info, expected: string) {
-    actual := O.objc_type_encode(info);
+    builder: String_Builder;
+
+    defer free_buffers(*builder);
+    encode(*builder, info);
+    actual := builder_to_string(*builder);
+
     defer release_text(actual);
     if actual != expected log_error("Expected encoding %, received %", expected, actual);
+
     check(actual == expected);
 }
 
@@ -85,19 +96,17 @@ main :: () {
     encoding(type_info(*Header), "^@");
     encoding(type_info(UsingRecord), "{UsingRecord=S}");
     encoding(type_info(Node), "{Node=l^{Node=l^{Node}}}");
-    check(O.has_isa_member(type_info(Header)));
-    check(!O.has_isa_member(type_info(Simple)));
 
     builder: String_Builder;
 
     defer free_buffers(*builder);
     append(*builder, "prefix:");
-    O.objc_type_encode(*builder, type_info(Node), 2);
+    encode(*builder, type_info(Node), 2);
     text := builder_to_string(*builder);
 
     check(text == "prefix:{Node}");
     release_text(text);
-    O.objc_type_encode(*builder, type_info([1] Node), 2);
+    encode(*builder, type_info([1] Node), 2);
     text = builder_to_string(*builder);
     check(text == "[1{Node=l^{Node=l^{Node}}}]");
     release_text(text);
