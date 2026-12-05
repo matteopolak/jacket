@@ -44,38 +44,12 @@ Console_Color :: enum_flags u16 {
 }
 
 #scope_module
-// Foreground and background of a console, plus the two modifiers it can show.
-CONSOLE_FOREGROUND_MASK :: 0x000f;
-#scope_export
-#scope_module
-// The bits of a Windows console attribute that hold the background color.
-CONSOLE_BACKGROUND_MASK :: 0x00f0;
-#scope_export
-#scope_module
-// The bit of a Windows console attribute that makes the foreground bright.
-CONSOLE_FOREGROUND_BRIGHT :: 0x0008;
-#scope_export
-#scope_module
-// The bit of a Windows console attribute that makes the background bright.
-CONSOLE_BACKGROUND_BRIGHT :: 0x0080;
-#scope_export
-#scope_module
-// The bit of a Windows console attribute that underlines the text.
-CONSOLE_UNDERLINE :: 0x8000;
-#scope_export
-
-#scope_module
-// The console API the colors go through on Windows, or a stand-in for tests: `query` reads a stream's attributes and says
-// whether it is a console, `apply` sets them. A stream that is redirected to a file is left alone.
-Console_Backend :: struct {
-    query: (to_standard_error: bool) -> (u16, bool);
-    apply: (to_standard_error: bool, attributes: u16);
-}
+Hooks :: #import "internal/console-attributes";
 #scope_export
 
 #scope_module
 // Uses `backend` instead of the system console, and forgets any colors already pushed.
-install_backend :: (backend: Console_Backend) {
+install_backend :: (backend: Hooks.Console_Hooks) {
     native_lock();
     defer native_unlock();
     native_backend = backend;
@@ -107,18 +81,18 @@ attributes_with_color :: (current: u16, color: Console_Color, style: Console_Sty
         if index & 4 bits |= 0x1;
 
         if foreground {
-            if code >= ANSI_BRIGHT_FOREGROUND_FIRST bits |= CONSOLE_FOREGROUND_BRIGHT;
-            result = (result & ~cast(u16) CONSOLE_FOREGROUND_MASK) | bits;
+            if code >= ANSI_BRIGHT_FOREGROUND_FIRST bits |= Hooks.FOREGROUND_INTENSE_BIT;
+            result = (result & ~cast(u16) Hooks.FOREGROUND_COLOR_BITS) | bits;
         } else {
             bits <<= 4;
-            if code >= 100 bits |= CONSOLE_BACKGROUND_BRIGHT;
-            result = (result & ~cast(u16) CONSOLE_BACKGROUND_MASK) | bits;
+            if code >= 100 bits |= Hooks.BACKGROUND_INTENSE_BIT;
+            result = (result & ~cast(u16) Hooks.BACKGROUND_COLOR_BITS) | bits;
         }
     }
 
-    result &= ~cast(u16) CONSOLE_UNDERLINE;
-    if style == .BOLD result |= CONSOLE_FOREGROUND_BRIGHT;
-    if style == .UNDERLINE result |= CONSOLE_UNDERLINE;
+    result &= ~cast(u16) Hooks.UNDERLINE_BIT;
+    if style == .BOLD result |= Hooks.FOREGROUND_INTENSE_BIT;
+    if style == .UNDERLINE result |= Hooks.UNDERLINE_BIT;
 
     return result;
 }
@@ -267,11 +241,11 @@ Native_Stream :: struct {
 }
 
 native_streams: [2] Native_Stream;
-native_backend: Console_Backend;
+native_backend: Hooks.Console_Hooks;
 native_backend_chosen: bool;
 native_lock_state: s32;
 
-current_backend :: () -> Console_Backend {
+current_backend :: () -> Hooks.Console_Hooks {
     if !native_backend_chosen {
         native_backend = default_console_backend();
         native_backend_chosen = true;
@@ -292,7 +266,7 @@ native_unlock :: () {
 #if OS == .WINDOWS {
     Windows_Api :: #import "internal/bindings/windows-api";
 
-    default_console_backend :: () -> Console_Backend {
+    default_console_backend :: () -> Hooks.Console_Hooks {
         return .{ windows_query, windows_apply };
     }
 
@@ -317,7 +291,7 @@ native_unlock :: () {
         if handle Windows_Api.SetConsoleTextAttribute(handle, attributes);
     }
 } else {
-    default_console_backend :: () -> Console_Backend {
+    default_console_backend :: () -> Hooks.Console_Hooks {
         return .{};
     }
 }
