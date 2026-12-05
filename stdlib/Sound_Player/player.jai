@@ -373,8 +373,7 @@ post_entity_update :: (dt: float) {
     release_retired_streams();
 }
 
-// Advances the player by one frame. Call it once per frame. `dt` is the seconds since the last
-// call; leave it out to have the player measure it.
+// Advances the player by one frame. Call it once per frame; the player measures the seconds since the last call.
 //
 // ```jai,no_run,skip_on(wasm)
 // while true {
@@ -383,12 +382,10 @@ post_entity_update :: (dt: float) {
 // }
 // ```
 // Sources: [@jblow-2015-09-23-adding-sound-sample-game, 0:30:26], [@qiekn/enigmash, src/core/audio.jai:8], [@jdiaz97/bombjai, src/core/main.jai:134]
-update :: (dt := FLOAT32_INFINITY) {
+update :: () {
     lock_player();
     now := audio_wall_time();
-    elapsed := dt;
-
-    if dt == FLOAT32_INFINITY elapsed = cast(float) max(cast(float64) 0, now - last_entity_time);
+    elapsed := cast(float) max(cast(float64) 0, now - last_entity_time);
 
     last_entity_time = now;
     unlock_player();
