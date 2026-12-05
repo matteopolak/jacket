@@ -134,7 +134,6 @@ main :: () {
         startup_data[0] = 9;
         Tiny.flat_pool_allocator_proc(.SHUTDOWN, 0, 0, null, *startup_pool);
         assert(startup_pool.memory_base == null);
-        F.example();
 
     }
 

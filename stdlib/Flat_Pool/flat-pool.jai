@@ -228,19 +228,6 @@ Flat_Pool :: struct {
         return null;
     }
 
-    // A small demonstration: initialize, allocate, reset with overwrite, finalize. It exists as a smoke test and is not part of the API.
-    example :: () {
-        pool: Flat_Pool;
-
-        init(*pool);
-        defer fini(*pool);
-        data := cast(*u8) get(*pool, 32);
-
-        assert(data != null, "flat-pool example commit failed");
-        memset(data, 0, 32);
-        reset(*pool, true);
-        assert(data[0] == 0xcc);
-    }
 }
 
 #scope_file

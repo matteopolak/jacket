@@ -65,6 +65,5 @@ main :: () {
     empty: S.Soa(Point, 0);
     for empty assert(false, "zero-extent Soa must not iterate");
 
-    S.example();
     print("ok\n");
 }

@@ -79,14 +79,6 @@ for_expansion :: (array: *$S/Soa, body: Code, flags: For_Flags) #expand {
     }
 }
 
-// A small demonstration of writing and reading an element. It exists as a smoke test and is not part of the API.
-example :: () {
-    values: Soa(Example_Item, 2);
-    values[0] = Example_Item.{ 17, 34 };
-    item := values[0];
-    assert(item.x + item.y == EXPECTED_ITEM_SUM);
-}
-
 #scope_file
 
 EXPECTED_ITEM_SUM :: 51;

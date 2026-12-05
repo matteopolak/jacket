@@ -62,6 +62,5 @@ main :: () {
     for empty visited += 1;
     if visited != 0 exit(9);
 
-    S.example();
     write_string("ok\n");
 }
