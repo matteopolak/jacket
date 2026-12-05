@@ -44,7 +44,7 @@ on_start :: (group: *T.Thread_Group, thread: *T.Thread, worker_index: s32) {
 
 main :: () {
     #if OS == .WINDOWS {
-        W :: #import "Windows";
+        Win :: #import "Windows";
         mutex: T.Mutex;
         changed: T.Condition_Variable;
 
@@ -54,7 +54,7 @@ main :: () {
         set_error(1234);
         // An immediate timeout must replace the previous foreign call's error even in --interp.
         T.cvariable_wait(*changed.condition_variable, *mutex.csection, 0);
-        assert(W.GetLastError() == 1460);
+        assert(Win.GetLastError() == 1460);
         T.unlock(*mutex);
         T.destroy(*changed);
         T.destroy(*mutex);
