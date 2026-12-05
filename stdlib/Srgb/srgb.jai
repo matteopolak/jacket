@@ -24,50 +24,6 @@ linear_to_srgb :: (x: float) -> float {
     return SRGB_SCALE * pow(x, 1.0 / SRGB_GAMMA) - SRGB_OFFSET;
 }
 
-// A faster [srgb_to_linear] for values in [0, 1], using a lookup table instead of `pow`. Off by less than 0.002.
-//
-// ```jai
-// #import "Math";
-// assert(abs(srgb_to_linear_fast(0.5) - srgb_to_linear(0.5)) < 0.002);
-// ```
-srgb_to_linear_fast :: inline (x: float) -> float {
-    if x <= SRGB_LINEAR_LIMIT return x / SRGB_LINEAR_SLOPE;
-    if x >= 1 return srgb_to_linear(x);
-
-    index := cast(int) (x * 64);
-    lo := cast(float) index / 64;
-    a := srgb_samples[index];
-    b := srgb_samples[index + 1];
-
-    return a + (b - a) * (x - lo) * 64;
-}
-
-// A faster [linear_to_srgb] for values in [0, 1], using a lookup table instead of `pow`. Off by less than 0.003.
-//
-// ```jai
-// #import "Math";
-// assert(abs(linear_to_srgb_fast(0.5) - linear_to_srgb(0.5)) < 0.003);
-// ```
-linear_to_srgb_fast :: inline (x: float) -> float {
-    if x <= LINEAR_SRGB_LIMIT return x * SRGB_LINEAR_SLOPE;
-    if x >= 1 return linear_to_srgb(x);
-
-    // Binary search avoids evaluating a transcendental operation at runtime once
-    // the transfer table is initialized by compile-time execution.
-    low: int = 0;
-    high: int = 64;
-
-    while high - low > 1 {
-        mid := (low + high) / 2;
-        if x < srgb_samples[mid] high = mid;
-        else low = mid;
-    }
-
-    fraction := (x - srgb_samples[low]) / (srgb_samples[high] - srgb_samples[low]);
-
-    return (cast(float) low + fraction) / 64;
-}
-
 // Converts the red, green and blue channels of `c`.
 //
 // ```jai
@@ -90,28 +46,6 @@ srgb_to_linear :: inline (c: Vector3) -> Vector3 {
 // Sources: [@bhattaraiashish/pixl, source/scene.jai:1802], [@tsoding/jaibreak, src/game.jai:464]
 linear_to_srgb :: inline (c: Vector3) -> Vector3 {
     return .{ linear_to_srgb(c.x), linear_to_srgb(c.y), linear_to_srgb(c.z) };
-}
-
-// Converts the red, green and blue channels of `c`.
-//
-// ```jai
-// #import "Math";
-// linear := srgb_to_linear_fast(xyz(0.5, 0, 1));
-// assert(abs(linear.x - 0.214) < 0.002);
-// ```
-srgb_to_linear_fast :: inline (c: Vector3) -> Vector3 {
-    return .{ srgb_to_linear_fast(c.x), srgb_to_linear_fast(c.y), srgb_to_linear_fast(c.z) };
-}
-
-// Converts the red, green and blue channels of `c`.
-//
-// ```jai
-// #import "Math";
-// encoded := linear_to_srgb_fast(xyz(0.214, 0, 1));
-// assert(abs(encoded.x - 0.5) < 0.003);
-// ```
-linear_to_srgb_fast :: inline (c: Vector3) -> Vector3 {
-    return .{ linear_to_srgb_fast(c.x), linear_to_srgb_fast(c.y), linear_to_srgb_fast(c.z) };
 }
 
 // Converts the red, green and blue channels of `c` and leaves alpha as it is.
@@ -137,37 +71,6 @@ srgb_to_linear :: inline (c: Vector4) -> Vector4 {
 linear_to_srgb :: inline (c: Vector4) -> Vector4 {
     return .{ linear_to_srgb(c.x), linear_to_srgb(c.y), linear_to_srgb(c.z), c.w };
 }
-
-// Converts the red, green and blue channels of `c` and leaves alpha as it is.
-//
-// ```jai
-// #import "Math";
-// linear := srgb_to_linear_fast(xyzw(0.5, 0, 1, 0.3));
-// assert(abs(linear.x - 0.214) < 0.002 && linear.w == 0.3);
-// ```
-srgb_to_linear_fast :: inline (c: Vector4) -> Vector4 {
-    return .{ srgb_to_linear_fast(c.x), srgb_to_linear_fast(c.y), srgb_to_linear_fast(c.z), c.w };
-}
-
-// Converts the red, green and blue channels of `c` and leaves alpha as it is.
-//
-// ```jai
-// #import "Math";
-// encoded := linear_to_srgb_fast(xyzw(0.214, 0, 1, 0.3));
-// assert(abs(encoded.x - 0.5) < 0.003 && encoded.w == 0.3);
-// ```
-linear_to_srgb_fast :: inline (c: Vector4) -> Vector4 {
-    return .{ linear_to_srgb_fast(c.x), linear_to_srgb_fast(c.y), linear_to_srgb_fast(c.z), c.w };
-}
-
-#scope_module
-make_srgb_samples :: () -> [65] float {
-    result: [65] float;
-    for i: 0..64 result[i] = srgb_to_linear(cast(float) i / 64);
-    return result;
-}
-
-srgb_samples :: #run make_srgb_samples();
 
 #scope_file
 
