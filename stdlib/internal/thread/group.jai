@@ -3,13 +3,15 @@
 //
 // - enable_work_stealing: lets an idle worker take work queued for another.
 // - temporary_storage_size: bytes of temporary storage for each worker.
+// - group_name: used in log messages.
 // Sources: [@mimhufford/adventofcode, 2017/14.jai:17], [@rluba/wait_group, module.jai:72], [@konnortimmons1297/code_searcher, code_search.jai:461]
-init :: (group: *Thread_Group, num_threads: s32, group_proc: Thread_Group_Proc, enable_work_stealing := false, temporary_storage_size: s32 = 16384) {
+init :: (group: *Thread_Group, num_threads: s32, group_proc: Thread_Group_Proc, enable_work_stealing := false, temporary_storage_size: s32 = 16384, group_name := "") {
     assert(!group.initted && num_threads > 0 && group_proc != null);
     if !group.allocator.proc group.allocator = context.allocator;
 
     push_allocator(group.allocator);
     group.proc = group_proc;
+    group.name = group_name;
     if !group.time_proc group.time_proc = clock_seconds;
 
     records, base := NewArray(num_threads, Thread_Group.Worker_Info, alignment = cast(s32) max(cast(s64) CACHE_LINE_SIZE, align_of(Thread_Group.Worker_Info)));
