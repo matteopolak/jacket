@@ -36,6 +36,7 @@
     // itself.
     //
     // Returns 0 on success and a nonzero value on failure, with the cause in `errno`.
+    // Sources: [@yasinkaraaslan/focus, src/file_filters.jai:446]
     lstat :: (path: *u8, buf: *stat_t) -> s64 {
         #if CPU == .ARM64 {
             if !buf return Kernel.read_path(path, null, true);
@@ -58,6 +59,7 @@
     // Fills `buf` with the status of the open file `fd`.
     //
     // Returns 0 on success and a nonzero value on failure, with the cause in `errno`.
+    // Sources: [@goldhorizon/focal, modules/File_Async/thread_pool.jai:494]
     fstat :: (fd: s32, buf: *stat_t) -> s64 {
         #if CPU == .ARM64 {
             if !buf return Kernel.read_fd(fd, null);

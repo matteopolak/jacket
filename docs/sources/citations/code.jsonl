@@ -770,6 +770,7 @@
 {"declaration": "Code_Visit.get_recursive_nodes_breadth_first", "key": "sjorsdonkers/yield-jai", "locator": "src/yield.jai:768", "tier": "code", "date": "2025-05-04"}
 {"declaration": "Code_Visit.get_subexpressions", "key": "kujukuju/metathreadsafe", "locator": "module.jai:235", "tier": "code", "date": "2026-08-09"}
 {"declaration": "Code_Visit.maybe_array_add", "key": "kujukuju/metathreadsafe", "locator": "module.jai:218", "tier": "code", "date": "2026-08-09"}
+{"declaration": "Codex.Codex_Help", "key": "nick-celestin-zizic/joogle", "locator": "codex_view/src/main.jai:77", "tier": "code", "date": "2025-03-18"}
 {"declaration": "Codex.get_plugin", "key": "kevinw/peel", "locator": "build.jai:489", "tier": "code", "date": "2026-05-08"}
 {"declaration": "Color_Interpolation.hsv_to_rgb", "key": "gmoshkin/dotfiles", "locator": "jai/fluid.jai:265", "tier": "code", "date": "2026-10-26"}
 {"declaration": "Command_Line.Argument_Flags", "key": "jai-toolbox/mwe_periodic_loop", "locator": "src/main.jai:29", "tier": "code", "date": "2026-06-22"}
@@ -1714,12 +1715,18 @@
 {"declaration": "Input.mouse_delta_x", "key": "irvingwash/pcompa", "locator": "main.jai:288", "tier": "code", "date": "2026-11-14"}
 {"declaration": "Input.mouse_delta_y", "key": "carterhall/ender", "locator": "main.jai:216", "tier": "code", "date": "2026-02-24"}
 {"declaration": "Input.mouse_delta_y", "key": "irvingwash/pcompa", "locator": "main.jai:289", "tier": "code", "date": "2026-11-14"}
+{"declaration": "Input.osx_externally_generated_events", "key": "kevinw/jai-shooter", "locator": "src/macosx.jai:471", "tier": "code", "date": "2020-11-05"}
+{"declaration": "Input.osx_externally_generated_events", "key": "kevinw/jaitro", "locator": "src/macosx.jai:471", "tier": "code", "date": "2025-03-12"}
+{"declaration": "Input.osx_externally_generated_events", "key": "max3a3/jai-shooter", "locator": "src/macosx.jai:471", "tier": "code", "date": "2026-11-12"}
 {"declaration": "Input.set_custom_cursor_handling", "key": "52gearsent-svg/focus", "locator": "src/pointer_image.jai:136", "tier": "code", "date": "2026-07-02"}
 {"declaration": "Input.set_custom_cursor_handling", "key": "qiekn/mewlife", "locator": "modules/imgui_sgpu/input.jai:129", "tier": "code", "date": "2026-09-24"}
 {"declaration": "Input.set_custom_cursor_handling", "key": "valignatev/hitboxer", "locator": "ui.jai:733", "tier": "code", "date": "2026-10-16"}
 {"declaration": "Input.update_window_events", "key": "arjenwitteveen/jai-midi", "locator": "examples/keys.jai:86", "tier": "code", "date": "2026-10-19"}
 {"declaration": "Input.update_window_events", "key": "irvingwash/pcompa", "locator": "main.jai:210", "tier": "code", "date": "2026-11-14"}
 {"declaration": "Input.update_window_events", "key": "konnortimmons1297/code_searcher", "locator": "code_search.jai:558", "tier": "code", "date": "2026-11-15"}
+{"declaration": "Input.window_minimized", "key": "focus-editor/focus", "locator": "src/draw.jai:15", "tier": "code", "date": "2026-11-29"}
+{"declaration": "Input.window_minimized", "key": "goldhorizon/focal", "locator": "src/draw.jai:15", "tier": "code", "date": "2026-08-30"}
+{"declaration": "Input.window_minimized", "key": "qiekn/mewlife", "locator": "modules/imgui_sgpu/input.jai:51", "tier": "code", "date": "2026-09-24"}
 {"declaration": "IntroSort.insertion_sort", "key": "daseinphaos/rematch", "locator": "modules/Rematch/compile.jai:73", "tier": "code", "date": "2025-06-06"}
 {"declaration": "IntroSort.insertion_sort", "key": "hadopire/adventofcode_2025", "locator": "d09.jai:65", "tier": "code", "date": "2025-12-13"}
 {"declaration": "IntroSort.insertion_sort", "key": "lunatoid/rematch", "locator": "modules/Rematch/compile.jai:73", "tier": "code", "date": "2025-06-15"}
@@ -2196,6 +2203,8 @@
 {"declaration": "PCG.random_get_within_range", "key": "murky15/codebase", "locator": "code/archive/bean_game/main.jai:1023", "tier": "code", "date": "2026-12-02"}
 {"declaration": "PCG.random_seed", "key": "murky15/codebase", "locator": "code/archive/bean_game/main.jai:1175", "tier": "code", "date": "2026-12-02"}
 {"declaration": "POSIX.MAP_FAILED", "key": "lucidvisionsnet/wayland-xkb-bindings-jai", "locator": "example.jai:61", "tier": "code", "date": "2026-06-15"}
+{"declaration": "POSIX.fstat", "key": "goldhorizon/focal", "locator": "modules/File_Async/thread_pool.jai:494", "tier": "code", "date": "2026-08-30"}
+{"declaration": "POSIX.lstat", "key": "yasinkaraaslan/focus", "locator": "src/file_filters.jai:446", "tier": "code", "date": "2026-11-28"}
 {"declaration": "POSIX.stat", "key": "gmoshkin/dotfiles", "locator": "jai/aliases.jai:95", "tier": "code", "date": "2026-10-26"}
 {"declaration": "Pool.Pool", "key": "ivo-balbaert/the_way_to_jai", "locator": "examples/34/34.3_pool.jai:5", "tier": "code", "date": "2026-06-11"}
 {"declaration": "Pool.Pool", "key": "rluba/jai-postgres", "locator": "module.jai:69", "tier": "code", "date": "2026-12-03"}

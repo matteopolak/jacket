@@ -71,6 +71,7 @@ Procedure_Record :: struct #no_padding {
 
 // A `.codex` file's bytes with its records indexed. `memory` and `header` borrow the file bytes;
 // the index arrays belong to the helper (see `deinit`).
+// Sources: [@nick-celestin-zizic/joogle, codex_view/src/main.jai:77]
 Codex_Help :: struct {
     memory: [] u8;
     header: *Header_Record;
