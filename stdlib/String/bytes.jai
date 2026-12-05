@@ -114,7 +114,7 @@ begins_with :: (s: string, prefix: string) -> bool {
 // assert(ends_with("filename.txt", ".txt"));
 // assert(!ends_with("txt", "name.txt"));
 // ```
-// Sources: [@corruptmemory/jai-wayland, src/main.jai:76], [@orangelightning219/jai-format, tests/tests.jai:35], [@max3a3/sdl3_jacket_jai, build-asset.jai:13]
+// Sources: [@corruptmemory/jai-wayland, src/main.jai:76], [@orangelightning219/jai-format, tests/tests.jai:35], [@konnortimmons1297/code_searcher, code_search.jai:256]
 ends_with :: (s: string, suffix: string) -> bool {
     return s.count >= suffix.count && slice(s, s.count - suffix.count, suffix.count) == suffix;
 } @UseResult

@@ -35,7 +35,7 @@ Vector3 :: struct {
 // assert(v.xyz == xyz(1, 2, 3) && v.zw == xy(3, 4));
 // assert(dot(v, v) == 30);
 // ```
-// Sources: [@jai-toolbox/math, module.jai:352], [@max3a3/sdl3_jacket_jai, src/engine/model.jai:48], [@ninadsachania/snowflake-recursion, modules/raylib/raylib.jai:1364]
+// Sources: [@jai-toolbox/math, module.jai:352], [@ninadsachania/elementary-cellular-automaton, modules/raylib/raylib.jai:1364], [@ninadsachania/snowflake-recursion, modules/raylib/raylib.jai:1364]
 Vector4 :: struct {
     x, y, z, w: float;
     #overlay(x) component: [4] float;
@@ -191,7 +191,7 @@ AnyMatrix4x3 :: struct {
 // assert(m * xyzw(1, 1, 1, 1) == xyzw(3, 4, 5, 1));
 // assert(m.v[0] == xyzw(2, 0, 0, 1));
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:413], [@ninadsachania/elementary-cellular-automaton, modules/raylib/raylib.jai:295], [@ninadsachania/snowflake-recursion, modules/raylib/raylib.jai:295]
+// Sources: [@ninadsachania/elementary-cellular-automaton, modules/raylib/raylib.jai:295], [@ninadsachania/snowflake-recursion, modules/raylib/raylib.jai:295], [@wz-wahffle/n64, modules/Raylib/raylib.jai:295]
 Matrix4 :: struct {
     _11, _12, _13, _14, _21, _22, _23, _24, _31, _32, _33, _34, _41, _42, _43, _44: float;
     #overlay(_11) v: [4] Vector4;
@@ -209,7 +209,7 @@ Matrix4 :: struct {
 // v := xyz(1, 2, 3);
 // assert(transform_point(Matrix4_Identity, v) == v);
 // ```
-// Sources: [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:43:51], [@beattiecameron/gltf_parser, module.jai:879], [@max3a3/jai-shooter, test-polymorphism.jai:14]
+// Sources: [@jblow-stream-2022-07-31-value-go-brrrrrrr, 0:43:51], [@beattiecameron/gltf_parser, module.jai:879], [@colinbellino/sokol-jai, examples/math.jai:6]
 Matrix4_Identity :: Matrix4.{ _11 = 1, _22 = 1, _33 = 1, _44 = 1 };
 
 // A marker struct that matches every matrix type of this module (`Matrix2`, `Matrix3`, `Matrix4x3`, `Matrix4`); use it as `$T/interface AnyMatrix` to write one procedure for all of them, which can then rely on `floats` and `coef`.

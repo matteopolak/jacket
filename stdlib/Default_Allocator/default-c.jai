@@ -5,7 +5,7 @@
 // memory[0] = 1;
 // allocator_proc(.FREE, 0, 8, memory, null);
 // ```
-// Sources: [@ctzcs/jailib, kit/app/cli_console.jai:105], [@gmoshkin/log_viewer, main.jai:5380], [@mulej/jai_pico, src/modules/Runtime_Support.jai:297]
+// Sources: [@gmoshkin/log_viewer, main.jai:5380], [@mulej/jai_pico, src/modules/Runtime_Support.jai:297]
 allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .ALLOCATE {
         return tagged(obtain_contents(size, PREFIX), size);

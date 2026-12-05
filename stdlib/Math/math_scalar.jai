@@ -15,10 +15,10 @@ TAU64 :: 6.28318530717958648;
 // ```jai
 // assert(abs(PI - 3.14159) < 0.0001);
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:329], [@ninadsachania/elementary-cellular-automaton, modules/raylib/raymath.jai:8], [@ninadsachania/snowflake-recursion, main.jai:11]
+// Sources: [@ninadsachania/elementary-cellular-automaton, modules/raylib/raymath.jai:8], [@ninadsachania/snowflake-recursion, main.jai:11], [@wz-wahffle/n64, modules/Raylib/raymath.jai:8]
 PI :: cast(float32) 3.1415927;
 // Pi as a `float64` (3.141592653589793).
-// Sources: [@jblow-stream-2020-12-04-compiler-lets-do-math-functions-then, 1:15:27], [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 1:31:54], [@ctzcs/jailib, kit/world/camera3d.jai:44]
+// Sources: [@jblow-stream-2020-12-04-compiler-lets-do-math-functions-then, 1:15:27], [@jblow-stream-2019-01-29-compiler-programming-reducing-dependencies, 1:31:54], [@michaelsmiller/jai-chem, test/test_suite/math.jai:77]
 PI64 :: 3.141592653589793;
 // The square root of 2 as an untyped floating constant (about 1.41421356).
 // Sources: [@dmoa/fishgame, source/player.jai:59]
@@ -953,7 +953,7 @@ acos :: inline (theta: float) -> float {
 // assert(tan(0.0) == 0);
 // assert(abs(tan(PI / 4) - 1) < 0.0001);
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:443], [@colinbellino/sokol-jai, examples/math.jai:7], [@jai-toolbox/turns, module.jai:69]
+// Sources: [@colinbellino/sokol-jai, examples/math.jai:7], [@jai-toolbox/turns, module.jai:69], [@qiekn/jai-software-raytracer, src/camera.jai:60]
 tan :: (x: float64) -> float64 {
     return sin(x) / cos(x);
 } @UseResult
@@ -968,7 +968,7 @@ tan :: (x: float64) -> float64 {
 // assert(tan(0.0) == 0);
 // assert(abs(tan(PI / 4) - 1) < 0.0001);
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:443], [@colinbellino/sokol-jai, examples/math.jai:7], [@jai-toolbox/turns, module.jai:69]
+// Sources: [@colinbellino/sokol-jai, examples/math.jai:7], [@jai-toolbox/turns, module.jai:69], [@qiekn/jai-software-raytracer, src/camera.jai:60]
 tan :: inline (theta: float) -> float {
     return sin(theta) / cos(theta);
 } @UseResult

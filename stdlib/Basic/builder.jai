@@ -68,7 +68,7 @@ get_buffer_data :: inline (using buffer: *String_Builder.Buffer) -> *u8 {
 // append(*builder, "ready");
 // assert(builder_string_length(*builder) == 5);
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:111], [@konnortimmons1297/code_searcher, code_search.jai:519], [@exercism/jai, exercises/shared/generator/formatting.jai:3]
+// Sources: [@konnortimmons1297/code_searcher, code_search.jai:519], [@exercism/jai, exercises/shared/generator/formatting.jai:3], [@weirdbirds/jay_ecs, world.jai:203]
 init_string_builder :: (using builder: *String_Builder, buffer_size := -1) {
     if initialized return;
     if !allocator.proc allocator = context.allocator;

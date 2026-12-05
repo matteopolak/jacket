@@ -43,7 +43,7 @@ operator <= :: (a: S128, b: S128) -> bool {
 }
 
 // Returns whether `a` is greater than `b`, comparing as signed values.
-// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:22], [@qiekn/enigmash, src/game/session.jai:292], [@dsvdiniz/habit-tracker, habit-tracker.jai:215]
+// Sources: [@qiekn/enigmash, src/game/session.jai:292], [@dsvdiniz/habit-tracker, habit-tracker.jai:215], [@lunatoid/rematch, modules/Rematch/match.jai:569]
 operator > :: (a: S128, b: S128) -> bool {
     if a.high != b.high return a.high > b.high;
     return a.low > b.low;

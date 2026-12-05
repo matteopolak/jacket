@@ -320,7 +320,7 @@ file_flush :: (file: File) -> bool {
 // assert(read_ok && text.count == 3 && text[2] == 3);
 // free(text);
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:49], [@chowdhury-dsp/wdf_compiler, compiler/netlist_converter_standalone.jai:69], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:9]
+// Sources: [@chowdhury-dsp/wdf_compiler, compiler/netlist_converter_standalone.jai:69], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:9], [@ivo-balbaert/the_way_to_jai, examples/27/27.1_working_with_files.jai:53]
 file_write :: (file: *File, data: *void, length: s64) -> bool {
     if !file.handle || length < 0 || (!data && length > 0) return false;
     if length == 0 return true;

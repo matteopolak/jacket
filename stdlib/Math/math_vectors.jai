@@ -10,7 +10,7 @@
 // assert(dot_product(xyz(1, 2, 3), xyz(4, 5, 6)) == 32);
 // assert(dot(xy(1, 0), xy(0, 1)) == 0);
 // ```
-// Sources: [@jblow-stream-2025-09-28-kick-out-jams, 1:18:06], [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:467], [@jdiaz97/bombjai, src/gfx/camera3d.jai:20]
+// Sources: [@jblow-stream-2025-09-28-kick-out-jams, 1:18:06], [@tracemyers/ack, math/vector.jai:22], [@jdiaz97/bombjai, src/gfx/camera3d.jai:20]
 dot_product :: (a: Vector2, b: Vector2) -> float {
     return a.x * b.x + a.y * b.y;
 } @UseResult
@@ -113,7 +113,7 @@ max :: inline (v1: Vector2, v2: Vector2) -> Vector2 {
 } @UseResult
 
 // Returns whether every component of `a` equals the matching component of `b`.
-// Sources: [@mimhufford/adventofcode, 2021/19.jai:130], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:349], [@beattiecameron/gltf_parser, example.jai:63]
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:130], [@beattiecameron/gltf_parser, example.jai:63], [@sjbarras/gltf_parser, example.jai:63]
 operator == :: (a: Vector2, b: Vector2) -> bool {
     return a.x == b.x && a.y == b.y;
 }
@@ -220,7 +220,7 @@ xy :: (x: float) -> Vector2 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (v: Vector2, f: float) -> Vector2 {
     return v * f;
 }
@@ -283,7 +283,7 @@ distance :: (a: Vector2, b: Vector2) -> float {
 // assert(dot_product(xyz(1, 2, 3), xyz(4, 5, 6)) == 32);
 // assert(dot(xy(1, 0), xy(0, 1)) == 0);
 // ```
-// Sources: [@jblow-stream-2025-09-28-kick-out-jams, 1:18:06], [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:467], [@jdiaz97/bombjai, src/gfx/camera3d.jai:20]
+// Sources: [@jblow-stream-2025-09-28-kick-out-jams, 1:18:06], [@tracemyers/ack, math/vector.jai:22], [@jdiaz97/bombjai, src/gfx/camera3d.jai:20]
 dot_product :: (a: Vector3, b: Vector3) -> float {
     return a.x * b.x + a.y * b.y + a.z * b.z;
 } @UseResult
@@ -386,7 +386,7 @@ max :: inline (v1: Vector3, v2: Vector3) -> Vector3 {
 } @UseResult
 
 // Returns whether every component of `a` equals the matching component of `b`.
-// Sources: [@mimhufford/adventofcode, 2021/19.jai:130], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:349], [@beattiecameron/gltf_parser, example.jai:63]
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:130], [@beattiecameron/gltf_parser, example.jai:63], [@sjbarras/gltf_parser, example.jai:63]
 operator == :: (a: Vector3, b: Vector3) -> bool {
     return a.x == b.x && a.y == b.y && a.z == b.z;
 }
@@ -484,7 +484,7 @@ make_vector3 :: (x: float) -> Vector3 {
 // assert(xyz(1, 2, 3) == Vector3.{ 1, 2, 3 } && xyz(4) == xyz(4, 4, 4));
 // assert(xyz(xy(1, 2), 3) == xyz(1, 2, 3));
 // ```
-// Sources: [@kujukuju/kodajai, src/2d/Camera2.jai:13], [@max3a3/sdl3_jacket_jai, src/sdl-examples/textured_animated_quad.jai:22], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225]
+// Sources: [@kujukuju/kodajai, src/2d/Camera2.jai:13], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225], [@de-senk/pimp, examples/main.jai:62]
 xyz :: (x: float, y: float, z: float) -> Vector3 {
     return .{ x, y, z };
 }
@@ -499,7 +499,7 @@ xyz :: (x: float, y: float, z: float) -> Vector3 {
 // assert(xyz(1, 2, 3) == Vector3.{ 1, 2, 3 } && xyz(4) == xyz(4, 4, 4));
 // assert(xyz(xy(1, 2), 3) == xyz(1, 2, 3));
 // ```
-// Sources: [@kujukuju/kodajai, src/2d/Camera2.jai:13], [@max3a3/sdl3_jacket_jai, src/sdl-examples/textured_animated_quad.jai:22], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225]
+// Sources: [@kujukuju/kodajai, src/2d/Camera2.jai:13], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225], [@de-senk/pimp, examples/main.jai:62]
 xyz :: (x: float) -> Vector3 {
     return make_vector3(x);
 }
@@ -515,7 +515,7 @@ xyz :: (x: float) -> Vector3 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (v: Vector3, f: float) -> Vector3 {
     return v * f;
 }
@@ -578,7 +578,7 @@ distance :: (a: Vector3, b: Vector3) -> float {
 // assert(dot_product(xyz(1, 2, 3), xyz(4, 5, 6)) == 32);
 // assert(dot(xy(1, 0), xy(0, 1)) == 0);
 // ```
-// Sources: [@jblow-stream-2025-09-28-kick-out-jams, 1:18:06], [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:467], [@jdiaz97/bombjai, src/gfx/camera3d.jai:20]
+// Sources: [@jblow-stream-2025-09-28-kick-out-jams, 1:18:06], [@tracemyers/ack, math/vector.jai:22], [@jdiaz97/bombjai, src/gfx/camera3d.jai:20]
 dot_product :: (a: Vector4, b: Vector4) -> float {
     return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
 } @UseResult
@@ -681,7 +681,7 @@ max :: inline (v1: Vector4, v2: Vector4) -> Vector4 {
 } @UseResult
 
 // Returns whether every component of `a` equals the matching component of `b`.
-// Sources: [@mimhufford/adventofcode, 2021/19.jai:130], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:349], [@beattiecameron/gltf_parser, example.jai:63]
+// Sources: [@mimhufford/adventofcode, 2021/19.jai:130], [@beattiecameron/gltf_parser, example.jai:63], [@sjbarras/gltf_parser, example.jai:63]
 operator == :: (a: Vector4, b: Vector4) -> bool {
     return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
 }
@@ -799,7 +799,7 @@ xyzw :: (x: float) -> Vector4 {
 // assert(multiply(xyz(1, 2, 3), 2) == xyz(2, 4, 6));
 // assert(multiply(Matrix3_Identity, xyz(1, 2, 3)) == xyz(1, 2, 3));
 // ```
-// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@max3a3/sdl3_jacket_jai, src/sdl-examples/depth_array.jai:344], [@bsalmon842/bs_modules, Matrices/module.jai:39]
+// Sources: [@gufnz/jai, pokeNameBug.jai:19], [@bsalmon842/bs_modules, Matrices/module.jai:39], [@alecgoncharow/tinyrenderer-jai, src/draw.jai:119]
 multiply :: (v: Vector4, f: float) -> Vector4 {
     return v * f;
 }
@@ -967,7 +967,7 @@ make_vector3 :: (using v: Vector2, z: float) -> Vector3 {
 // assert(xyz(1, 2, 3) == Vector3.{ 1, 2, 3 } && xyz(4) == xyz(4, 4, 4));
 // assert(xyz(xy(1, 2), 3) == xyz(1, 2, 3));
 // ```
-// Sources: [@kujukuju/kodajai, src/2d/Camera2.jai:13], [@max3a3/sdl3_jacket_jai, src/sdl-examples/textured_animated_quad.jai:22], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225]
+// Sources: [@kujukuju/kodajai, src/2d/Camera2.jai:13], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225], [@de-senk/pimp, examples/main.jai:62]
 xyz :: (c: [3] float) -> Vector3 {
     return make_vector3(c);
 }
@@ -983,7 +983,7 @@ xyz :: (c: [3] float) -> Vector3 {
 // assert(xyz(1, 2, 3) == Vector3.{ 1, 2, 3 } && xyz(4) == xyz(4, 4, 4));
 // assert(xyz(xy(1, 2), 3) == xyz(1, 2, 3));
 // ```
-// Sources: [@kujukuju/kodajai, src/2d/Camera2.jai:13], [@max3a3/sdl3_jacket_jai, src/sdl-examples/textured_animated_quad.jai:22], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225]
+// Sources: [@kujukuju/kodajai, src/2d/Camera2.jai:13], [@apilatosba/nvidia_sadeg, modules/osor_vulkan/example/src/main.jai:225], [@de-senk/pimp, examples/main.jai:62]
 xyz :: (using v: Vector2, z: float) -> Vector3 {
     return make_vector3(v, z);
 }
@@ -1059,7 +1059,7 @@ xyzw :: (using v: Vector3, w: float) -> Vector4 {
 // ```jai
 // assert(cross(xyz(0, 0, 1), xyz(1, 0, 0)) == xyz(0, 1, 0));
 // ```
-// Sources: [@jai-toolbox/math, module.jai:180], [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:460], [@colinbellino/sokol-jai, examples/math.jai:19]
+// Sources: [@jai-toolbox/math, module.jai:180], [@colinbellino/sokol-jai, examples/math.jai:19], [@qiekn/jai-software-raytracer, src/camera.jai:66]
 cross :: cross_product;
 
 // The cross product of `a` and `b`, perpendicular to both. Also available as `cross`.

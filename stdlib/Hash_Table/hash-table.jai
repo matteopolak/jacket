@@ -419,7 +419,7 @@ table_remove_multiple :: (table: *Table, key: table.Key_Type) -> (num_removed: s
 // assert(table_find_pointer(*counts, "a").* == 2 && counts.count == 2);
 // deinit(*counts);
 // ```
-// Sources: [@mimhufford/adventofcode, 2017/04.jai:14], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:259], [@sjorsdonkers/toml-jai, src/modify_type_info.jai:4]
+// Sources: [@mimhufford/adventofcode, 2017/04.jai:14], [@sjorsdonkers/toml-jai, src/modify_type_info.jai:4], [@mimhufford/flipflop, 03.jai:15]
 find_or_add :: (table: *Table, key: table.Key_Type) -> (entry: *table.Value_Type, newly_added: bool) {
     hash := valid_hash(table, key);
     entry := find_entry(table, key, hash);

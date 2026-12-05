@@ -56,7 +56,7 @@
     // assert(!file_exists(root));
     // assert(!delete_directory_tree(root)); // already gone
     // ```
-    // Sources: [@nulldonut/tm, modules/task/module.jai:125], [@ctzcs/jailib, tests/core/devbuild/devbuild_test.jai:95]
+    // Sources: [@nulldonut/tm, modules/task/module.jai:125]
     delete_directory_tree :: (path: string) -> bool {
         trimmed := path;
         while trimmed.count > 1 && (trimmed[trimmed.count - 1] == #char "/" || trimmed[trimmed.count - 1] == #char "\\") trimmed.count -= 1;

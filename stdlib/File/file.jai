@@ -70,7 +70,7 @@ file_tell :: (file: File) -> (success: bool, position: s64) {
 // assert(read_ok && text == "hello world");
 // free(text);
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:49], [@chowdhury-dsp/wdf_compiler, compiler/netlist_converter_standalone.jai:69], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:9]
+// Sources: [@chowdhury-dsp/wdf_compiler, compiler/netlist_converter_standalone.jai:69], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:9], [@ivo-balbaert/the_way_to_jai, examples/27/27.1_working_with_files.jai:53]
 file_write :: inline (file: *File, data: string) -> bool {
     return file_write(file, data.data, data.count);
 }
@@ -98,7 +98,7 @@ file_write :: inline (file: *File, data: string) -> bool {
 // assert(read_ok && text == "1-2");
 // free(text);
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:49], [@chowdhury-dsp/wdf_compiler, compiler/netlist_converter_standalone.jai:69], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:9]
+// Sources: [@chowdhury-dsp/wdf_compiler, compiler/netlist_converter_standalone.jai:69], [@demonkingswarn/stream-timer, modules/Qrencode/module.jai:9], [@ivo-balbaert/the_way_to_jai, examples/27/27.1_working_with_files.jai:53]
 file_write :: (file: *File, builder: *String_Builder, do_reset := true) -> bool {
     defer {
         if do_reset reset(builder);

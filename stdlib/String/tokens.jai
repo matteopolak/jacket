@@ -115,7 +115,7 @@ parse_enum :: (line: *string, $T: Type, delimiters := DEFAULT_DELIMITERS, spaces
 // small, small_ok := parse_int(*big, u8);
 // assert(!small_ok && small == 0);
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:220], [@weirdbirds/jay_ecs, system.jai:92], [@ivo-balbaert/the_way_to_jai, examples/19/19.4_string_operations.jai:22]
+// Sources: [@weirdbirds/jay_ecs, system.jai:92], [@ivo-balbaert/the_way_to_jai, examples/19/19.4_string_operations.jai:22], [@superjustin5000/tools_jai, animation_graph.jai:62]
 parse_int :: (line: *string, $T: Type = int, spaces := " \t", delimiters := DEFAULT_DELIMITERS) -> value: T, success: bool {
     token, ok := parse_token(line, delimiters, spaces);
     if !ok return cast(T) 0, false;
@@ -134,7 +134,7 @@ parse_int :: (line: *string, $T: Type = int, spaces := " \t", delimiters := DEFA
 // value, ok := parse_float(*line);
 // assert(ok && value == 2.5);
 // ```
-// Sources: [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:197], [@giopat/kiwix-syncher, modules/config_parser/ast.jai:50], [@superjustin5000/tools_jai, animation_graph.jai:101]
+// Sources: [@giopat/kiwix-syncher, modules/config_parser/ast.jai:50], [@superjustin5000/tools_jai, animation_graph.jai:101], [@blanktiger/obj, module.jai:71]
 parse_float :: (line: *string, delimiters := DEFAULT_DELIMITERS, spaces := DEFAULT_SPACES) -> value: float, success: bool {
     token, ok := parse_token(line, delimiters, spaces);
     if !ok return 0, false;

@@ -93,7 +93,7 @@ Generate_Bindings_Options :: struct #type_info_none {
 //
 // `filename` is the path or name that [os_load_library] searches for. `identifier` is the name of the
 // `#library` constant in the output; when empty it is derived from the file name.
-// Sources: [@gabrielmfern/forbear, build.jai:359], [@irvingwash/metal, modules/Mini_Audio/generate.jai:45], [@hkmori15/stb_image_jai, generate.jai:21]
+// Sources: [@gabrielmfern/forbear, build.jai:359], [@irvingwash/metal, modules/Mini_Audio/generate.jai:45], [@kevinw/peel, modules/CMake_Module/module.jai:286]
 Library :: struct {
     filename: string;
     identifier: string;

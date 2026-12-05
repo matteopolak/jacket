@@ -224,6 +224,12 @@ https://github.com/blanktiger/jai-stb_truetype
 
 Commit: 66b148cfbcf88fc3c14ee9256616ab7a418c276f
 
+## blanktiger/obj
+
+https://github.com/blanktiger/obj
+
+Commit: 163c5cc9ab54db163fbf39fd9bca026d3138dd88
+
 ## blanktiger/thread_context
 
 https://github.com/blanktiger/thread_context

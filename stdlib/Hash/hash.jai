@@ -13,7 +13,7 @@ FNV_64_OFFSET_BIAS: u64 : 0xcbf29ce484222325;
 // two := sdbm_hash(whole.data + 5, whole.count - 5, part);
 // assert(one == two);
 // ```
-// Sources: [@mimhufford/adventofcode, 2023/14.jai:44], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:345], [@dbechrd/jai-trivial, module.jai:35]
+// Sources: [@mimhufford/adventofcode, 2023/14.jai:44], [@dbechrd/jai-trivial, module.jai:35], [@stuart-mouse/jai-any-hash-table, module.jai:176]
 sdbm_hash :: (data: *void, size: int, h := HASH_INIT) -> u32 #no_aoc {
     // Each step is value * 65599 + byte. Wrapping arithmetic lets four steps fold into one sum of
     // independent products, which takes fewer instructions than four dependent steps.

@@ -128,7 +128,7 @@ heap_statistics :: (heap: *Heap) -> Heap_Statistics {
 // assert(grown[7] == 7);
 // allocator_proc(.FREE, 0, 64, grown, null);
 // ```
-// Sources: [@ctzcs/jailib, kit/app/cli_console.jai:105], [@gmoshkin/log_viewer, main.jai:5380], [@lmariscal/jai_ply, ply.jai:36]
+// Sources: [@gmoshkin/log_viewer, main.jai:5380], [@lmariscal/jai_ply, ply.jai:36], [@mulej/jai_pico, src/modules/Runtime_Support.jai:297]
 allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     if mode == .CAPS {
         if old_memory {

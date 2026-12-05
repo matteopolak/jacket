@@ -19,13 +19,13 @@ Processor_Query_Type :: enum u8 {
 // ```
 #if CPU == .X64 {
     // Reads the x64 time-stamp counter.
-    // Sources: [@yanchith/editor, modules/Profiler/runtime.jai:51], [@ctzcs/jailib, core/devbuild/test_workspace.jai:1045], [@yanchith/jai-profiler, Profiler/runtime.jai:51]
+    // Sources: [@yanchith/editor, modules/Profiler/runtime.jai:51], [@yanchith/jai-profiler, Profiler/runtime.jai:51]
     read_cpu_counter :: inline () -> u64 {
         return M64.rdtsc();
     }
 } else {
     // Reads the nanosecond field of the raw monotonic clock. Fails an assert when the clock cannot be read.
-    // Sources: [@yanchith/editor, modules/Profiler/runtime.jai:51], [@ctzcs/jailib, core/devbuild/test_workspace.jai:1045], [@yanchith/jai-profiler, Profiler/runtime.jai:51]
+    // Sources: [@yanchith/editor, modules/Profiler/runtime.jai:51], [@yanchith/jai-profiler, Profiler/runtime.jai:51]
     read_cpu_counter :: inline () -> u64 {
         sampled: Posix_Api.timespec;
         result := Posix_Api.clock_gettime(cast(Posix_Api.clockid_t) Posix_Api.CLOCK_MONOTONIC_RAW, *sampled);
@@ -107,7 +107,7 @@ get_machinename :: () -> string {
 // ```jai
 // assert(get_path_of_running_executable().count > 0);
 // ```
-// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:18:32], [@max3a3/sdl3_jacket_jai, src/sdl-examples/example_common.jai:484], [@konnortimmons1297/code_searcher, code_search.jai:465]
+// Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:18:32], [@konnortimmons1297/code_searcher, code_search.jai:465], [@orangelightning219/jai-modules, assimp/generate.jai:22]
 get_path_of_running_executable :: () -> string {
     #if OS == .MACOS {
         required: u32 = 1;

@@ -12,7 +12,7 @@
 // assert(path_filename("dir/name.ext") == "name.ext");
 // assert(path_filename("dir/") == "");
 // ```
-// Sources: [@jblow-stream-value, 2:05:04], [@orangelightning219/jai-format, tests/tests.jai:81], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:16]
+// Sources: [@jblow-stream-value, 2:05:04], [@orangelightning219/jai-format, tests/tests.jai:81], [@rubenbala/uppies, build.jai:326]
 path_filename :: (path: string) -> string {
     i := scan_last_any(path, "/\\");
     return slice(path, i + 1, path.count);
@@ -58,7 +58,7 @@ path_extension :: (path: string) -> (extension: string, found_extension: bool) {
 // assert(path_strip_extension("dir/name.ext") == "dir/name");
 // assert(path_strip_extension("dir.d/name") == "dir.d/name");
 // ```
-// Sources: [@jblow-stream-value, 2:05:04], [@max3a3/sdl3_jacket_jai, src/engine/asset_baker.jai:16], [@gmoshkin/dotfiles, jai/aliases.jai:41]
+// Sources: [@jblow-stream-value, 2:05:04], [@ahmedqarmout2/raylib-jai, src/lib_builder.jai:174], [@gmoshkin/dotfiles, jai/aliases.jai:41]
 path_strip_extension :: (path: string) -> string {
     file := path_filename(path);
     dot := scan_last(file, cast(u8) 46);
@@ -159,7 +159,7 @@ path_ensure_extension :: (path: string, extension: string) -> string {
 // ```
 //
 // - separator: goes between the components; the platform's by default.
-// Sources: [@max3a3/sdl3_jacket_jai, build-asset.jai:7], [@exercism/jai, exercises/shared/generator/canonical_data.jai:23], [@irvingwash/mechjet, build.jai:15]
+// Sources: [@exercism/jai, exercises/shared/generator/canonical_data.jai:23], [@irvingwash/mechjet, build.jai:15], [@4iwen/voxerra, engine/ui/asset_browser.jai:427]
 path_join :: (components: ..string, separator: u8 = PATH_SEPARATOR) -> string {
     builder: String_Builder;
 

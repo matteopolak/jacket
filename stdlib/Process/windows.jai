@@ -52,7 +52,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
 // ok, result := get_process_result(*process, 0);
 // assert(ok && result.type == .UNSTARTED);
 // ```
-// Sources: [@ctzcs/jailibsample, src/tween_preview/reload.jai:44], [@rubenbala/uppies, src/platform/platform_linux.jai:514], [@danieltan1517/orange-xiangqi, build.jai:225]
+// Sources: [@rubenbala/uppies, src/platform/platform_linux.jai:514], [@danieltan1517/orange-xiangqi, build.jai:225], [@nick-celestin-zizic/joogle, codex_view/src/draw_metrics.jai:562]
 deinit :: (process: *Process) {
     native_destroy(process);
 }
@@ -67,7 +67,7 @@ deinit :: (process: *Process) {
 // deinit(*process.input);
 // assert(process.input.eof);
 // ```
-// Sources: [@ctzcs/jailibsample, src/tween_preview/reload.jai:44], [@rubenbala/uppies, src/platform/platform_linux.jai:514], [@danieltan1517/orange-xiangqi, build.jai:225]
+// Sources: [@rubenbala/uppies, src/platform/platform_linux.jai:514], [@danieltan1517/orange-xiangqi, build.jai:225], [@nick-celestin-zizic/joogle, codex_view/src/draw_metrics.jai:562]
 deinit :: (pipe: *Process.Pipe) {
     native_destroy_pipe(pipe);
 }
