@@ -32,13 +32,14 @@ main :: () {
     p.prepare_text = prepare;
     p.draw_prepared_text = draw;
     p.texture_load_from_memory = load;
-    G.ui_init(procs = *p);
+    G.ui_init();
+    G.draw_procs = p;
     width, height := G.text_size(*test_font, "Wi");
 
     assert(width == 19 && height == 20);
     theme: G.Label_Theme;
     theme.font = *test_font;
-    width = G.label(.{ 10, 20, 100, 40 }, "Wi", *theme, false);
+    width = G.label(.{ 10, 20, 100, 40 }, "Wi", *theme);
     assert(width == 19 && drawn == 1 && prepared == 2);
     t := G.require_texture("pixels");
 
