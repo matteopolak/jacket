@@ -29,7 +29,7 @@ make_app_bundle_subdirectories :: (app_bundle_name: string) -> macos_folder_path
 // `Contents/MacOS`. A non-empty `resource_directory_to_copy` is copied into `Contents/Resources`: with
 // `only_copy_subdirectories_and_files` its contents are copied directly, otherwise the folder itself is copied
 // in. A non-empty `icon_file_path` becomes `Resources/Icon.icns`; an `.icns` file is copied as is and any
-// other image goes through [convert_image_to_icns]. With `write_plist`, `Contents/Info.plist` gets the keys
+// other image goes through [make_icns]. With `write_plist`, `Contents/Info.plist` gets the keys
 // `CFBundleExecutable`, `CFBundleName`, `CFBundlePackageType` and, when there is an icon, `CFBundleIconFile`.
 //
 // Relative paths are taken from the current directory. Returns two empty strings, after logging the failing
@@ -87,20 +87,20 @@ create_app_bundle :: (app_name: string, app_exe_path: string, icon_file_path: st
                 source := tool_path(icon_file_path);
                 defer B.free(source);
                 if !execute(string.["/bin/cp", "-p", source, target]) return "", "";
-            } else if !convert_image_to_icns(icon_file_path, target) return "", "";
+            } else if !make_icns(icon_file_path, target) return "", "";
         }
 
         if write_plist {
             builder: B.String_Builder;
 
             defer B.free_buffers(*builder);
-            plist_start(*builder);
-            if !plist_write_key_value(*builder, "CFBundleExecutable", S.path_filename(app_exe_path)) return "", "";
-            if !plist_write_key_value(*builder, "CFBundleName", S.path_filename(app_name)) return "", "";
-            if !plist_write_key_value(*builder, "CFBundlePackageType", "APPL") return "", "";
-            if icon_file_path.count > 0 && !plist_write_key_value(*builder, "CFBundleIconFile", "Icon.icns") return "", "";
+            List.open_document(*builder);
+            if !List.write_entry(*builder, "CFBundleExecutable", S.path_filename(app_exe_path)) return "", "";
+            if !List.write_entry(*builder, "CFBundleName", S.path_filename(app_name)) return "", "";
+            if !List.write_entry(*builder, "CFBundlePackageType", "APPL") return "", "";
+            if icon_file_path.count > 0 && !List.write_entry(*builder, "CFBundleIconFile", "Icon.icns") return "", "";
 
-            plist_end(*builder);
+            List.close_document(*builder);
             data := B.builder_to_string(*builder);
 
             defer B.free(data);
@@ -123,12 +123,13 @@ create_app_bundle :: (app_name: string, app_exe_path: string, icon_file_path: st
     }
 }
 
+#scope_module
 // Converts the image at `input_path` into an `.icns` file at `output_path` and returns whether it succeeded.
 //
 // Renders the image at 16, 32, 128, 256 and 512 points, each at 1x and 2x, with `sips`, then packs them with
 // `iconutil`. The work happens in a temporary folder beside `output_path`; if removing it fails the result is
 // false even though the output was written. Failures are logged.
-convert_image_to_icns :: (input_path: string, output_path: string) -> bool {
+make_icns :: (input_path: string, output_path: string) -> bool {
     #if OS == .MACOS {
         pattern := B.sprint("%.work-XXXXXX", output_path);
 
@@ -154,9 +155,11 @@ convert_image_to_icns :: (input_path: string, output_path: string) -> bool {
         return false;
     }
 }
+#scope_export
 
 #scope_file
 B :: #import "Basic";
+List :: #import "internal/macos-bundler/property-list";
 
 #if OS == .MACOS {
     S :: #import "String";

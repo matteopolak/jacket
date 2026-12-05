@@ -1,5 +1,5 @@
 // test: only(.MACOS) args("$DIR/fixtures/icon.png")
-// convert_image_to_icns makes an .icns that iconutil reads back and fails on a file that is not an image; create_app_bundle
+// make_icns makes an .icns that iconutil reads back and fails on a file that is not an image; create_app_bundle
 // copies a runnable executable and hidden resources, logs an error for an empty name or a missing executable, and
 // writes no Info.plist when asked not to.
 #import "Basic";
@@ -43,7 +43,7 @@ main :: () {
     icon := sprint("%/Converted.icns", root);
 
     defer free(icon);
-    assert(M.convert_image_to_icns(image, icon));
+    assert(M.make_icns(image, icon));
     roundtrip := sprint("%/roundtrip.iconset", root);
 
     defer free(roundtrip);
@@ -53,7 +53,7 @@ main :: () {
     scoped.logger = capture_error;
     scoped.logger_data = *errors;
     push_context scoped {
-        assert(!M.convert_image_to_icns(hidden, icon));
+        assert(!M.make_icns(hidden, icon));
         failed, failed_resources := M.create_app_bundle("", executable, "", source, true, false);
 
         assert(failed.count == 0 && failed_resources.count == 0);
