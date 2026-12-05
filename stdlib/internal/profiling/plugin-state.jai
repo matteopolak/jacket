@@ -32,23 +32,22 @@ profile_plugin_in_use: bool;
 // Whether the code that finishes profiling has been added to the program.
 report_code_added := false;
 
-// Adds the final report code to the program once the compile is over.
+// Releases everything the plugin allocated, and marks the plugin as no longer in use.
 plugin_shutdown :: (p: *Metaprogram_Plugin) {
     state := cast(*Profile_Plugin_State) p;
 
     push_allocator(state.owner);
-    for statements: state.owned_statements free(statements.data);
-    for node: state.owned_nodes free(node);
 
+    for state.owned_statements free(it.data);
+    for state.owned_nodes free(it);
+
+    // Arrays and strings that were never filled own no memory.
     if state.owned_nodes.data array_free(state.owned_nodes);
-
     if state.owned_statements.data array_free(state.owned_statements);
     if state.csv.data free(state.csv);
 
-    if state.active {
-        // Public module metadata outlives the private plugin instance.
-        profile_plugin_in_use = false;
-    }
+    // The module's own flag outlives this plugin instance.
+    if state.active profile_plugin_in_use = false;
 
     free(state);
 }
