@@ -67,6 +67,24 @@ pub(super) fn plain(html: &str) -> String {
     decoded
 }
 
+/// `text` as HTML text: `&`, `<`, `>`, `"` and `'` written as entities.
+fn escape_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            c => out.push(c),
+        }
+    }
+
+    out
+}
+
 fn level(shift: usize, base: HeadingLevel) -> HeadingLevel {
     let n = (base as usize + shift).min(6);
 
@@ -280,7 +298,11 @@ pub(super) fn segments(md: &str, settings: &Settings<'_>) -> Vec<Segment> {
                 open_keys -= 1;
                 buf.push(Event::InlineHtml(text));
             }
-            Event::Html(text) | Event::InlineHtml(text) => buf.push(Event::Text(text)),
+            // Quotes are written as entities too, so the text holds no `href="..."` that reads
+            // as an attribute.
+            Event::Html(text) | Event::InlineHtml(text) => {
+                buf.push(Event::Html(escape_text(&text).into()));
+            }
             Event::Start(Tag::BlockQuote(Some(kind))) => {
                 buf.push(Event::Start(Tag::BlockQuote(Some(kind))));
                 buf.push(Event::Html(
@@ -395,9 +417,21 @@ mod tests {
         assert!(html.contains("Press <kbd>/</kbd> to search."), "{html}");
         assert!(html.contains("Then <kbd>Esc</kbd></p>"), "{html}");
         assert!(
-            html.contains("&lt;kbd class=\"x\"&gt;k&lt;/kbd&gt;"),
+            html.contains("&lt;kbd class=&quot;x&quot;&gt;k&lt;/kbd&gt;"),
             "{html}"
         );
+    }
+
+    #[test]
+    fn raw_html_quotes_are_escaped_so_text_holds_no_attribute() {
+        let parts = render("refer to <a\nhref=\"/reference/x\">X</a> or <a href='/y'>Y</a>");
+        let Segment::Html(html) = &parts[0] else {
+            panic!("{parts:?}");
+        };
+
+        assert!(!html.contains("href=\""), "{html}");
+        assert!(!html.contains("href='"), "{html}");
+        assert!(html.contains("href=&quot;/reference/x&quot;"), "{html}");
     }
 
     #[test]
