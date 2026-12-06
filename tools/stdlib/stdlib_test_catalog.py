@@ -23,7 +23,8 @@ from toolkit.repo import ROOT
 
 COMPILER_REGRESSIONS = "tests/compiler/regressions"
 # Test directory -> the prefix of its case IDs.
-COMPILER_DIRECTORIES = {COMPILER_REGRESSIONS: "compiler/"}
+SPEC_CONFORMANCE = "tests/spec"
+COMPILER_DIRECTORIES = {COMPILER_REGRESSIONS: "compiler/", SPEC_CONFORMANCE: "spec/"}
 
 ROW_KEYS = frozenset(
     {
@@ -79,7 +80,7 @@ def visible(path):
 
 
 def test_directories(root=ROOT):
-    """The test directories this catalogue covers: the compiler regressions."""
+    """The test directories this catalogue covers: the compiler regressions and the spec conformance tests."""
     for directory in COMPILER_DIRECTORIES:
         yield root / directory
 
