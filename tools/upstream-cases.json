@@ -937,6 +937,8 @@
   {"id": "star-jai-recastnavigation-generate", "path": "y3konline--jai-recastnavigation/generate.jai", "mode": "check", "copy": ["y3konline--jai-recastnavigation"], "disabled": "generate.jai loads the Recast, Detour, DetourTileCache, DetourCrowd and DebugUtils libraries from lib/windows to read their exports, but the library is not in the corpus (upstream corpora never take binaries, and the repository builds them only when run with `-compile`), so the generator reports `unable to load library Recast` and fails the workspace on every host."},
   {"id": "josh-build-check", "path": "DemonKingSwarn--josh/first.jai", "mode": "check", "args": ["-os", "linux"], "why_check": "Linux-only terminal: its Raylib and libghostty-vt bindings exist only for Linux and Windows, it needs a PTY, a window and system FreeType, HarfBuzz, Fontconfig and librsvg"},
   {"id": "josh-main-check", "path": "DemonKingSwarn--josh/main.jai", "mode": "check", "args": ["-os", "linux"], "why_check": "Linux-only terminal (see josh-build-check); the program itself without its build script"},
+  {"id": "recent-jai-bandido-first", "path": "psanan--jai_bandido/first.jai", "mode": "check", "review": "pending"},
+  {"id": "recent-jai-bandido-tests-regression", "path": "psanan--jai_bandido/tests/regression.jai", "mode": "check", "review": "pending"},
   {"id": "recent-ouija-build", "path": "0x43eba--ouija/build.jai", "mode": "check", "review": "pending"},
   {"id": "recent-ouija-main", "path": "0x43eba--ouija/main.jai", "mode": "check", "review": "pending"},
   {"id": "recent-ouija-tests-tests", "path": "0x43eba--ouija/tests/tests.jai", "mode": "check", "review": "pending"},

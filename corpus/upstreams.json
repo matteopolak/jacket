@@ -5449,6 +5449,14 @@
       "source_of_truth": "https://github.com/xThuby/jai-sdl3/tree/255e985187799a27b0d4908aff117ab5296cbe43",
       "selection": "recent-source",
       "file_count": 220
+    },
+    {
+      "repository": "psanan/jai_bandido",
+      "revision": "73db1aaac4c6ee72d231cdaa3af25e601e262f5d",
+      "latest_jai_change": "2026-11-30T19:34:41+01:00",
+      "source_of_truth": "https://github.com/psanan/jai_bandido/tree/73db1aaac4c6ee72d231cdaa3af25e601e262f5d",
+      "selection": "recent-source",
+      "file_count": 22
     }
   ]
 }

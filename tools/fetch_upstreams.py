@@ -371,6 +371,7 @@ RECENT_REPOSITORIES = (
     "OrangeLightning219/jai-modules",
     "ostef/Modules",
     "PetEngine/PetEngine",
+    "psanan/jai_bandido",
     "qiekn/enigmash",
     "qiekn/jai",
     "qiekn/mewlife",
