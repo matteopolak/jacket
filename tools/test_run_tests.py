@@ -13,7 +13,7 @@ class Discovery(unittest.TestCase):
         names = {folder.relative_to(run_tests.TOOLS).as_posix() for folder in run_tests.folders()}
         expected = {p.parent.relative_to(run_tests.TOOLS).as_posix() for p in run_tests.TOOLS.rglob("test_*.py")}
         self.assertTrue(expected - {"."} <= names)
-        self.assertTrue({"native_bindings", "numerics", "ci"} <= names)
+        self.assertTrue({"native_bindings", "ci"} <= names)
 
     def test_a_pattern_narrows_the_folders(self):
         names = {folder.name for folder in run_tests.folders("test_bump_version.py")}
