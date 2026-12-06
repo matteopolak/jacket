@@ -370,7 +370,7 @@ pub(super) fn library_args(
 
         // Not beside the source: a helper the compiler provides (the crash runtime) is found
         // by file name in the library directories, as the interpreter does.
-        if name.contains('/') && helpers && linker == Linker::Unix {
+        if name.contains('/') && helpers {
             for lib_dir in jaic::interp::library_dirs() {
                 for candidate in &candidates {
                     let full = lib_dir.join(candidate);

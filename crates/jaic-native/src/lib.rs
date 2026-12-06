@@ -242,6 +242,35 @@ mod tests {
     }
 
     #[test]
+    fn a_windows_build_finds_a_helper_import_library_in_the_library_folders() {
+        let dir = std::env::temp_dir().join(format!("jaic-helper-import-{}", std::process::id()));
+
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("libhelperprobe.lib"), "").unwrap();
+        jaic::interp::add_library_dir(dir.clone());
+
+        let lib = Library {
+            name: "bindings/helperprobe".into(),
+            system: false,
+            link_always: false,
+            no_dll: false,
+            base_dir: dir.join("elsewhere").display().to_string(),
+        };
+        let msvc = BuildTarget::windows(TargetCpu::X64, true).toolchain();
+        let args = library_args(&lib, msvc, false, true, &[]).unwrap();
+
+        assert_eq!(
+            args,
+            vec![LinkArg::File(
+                dir.join("libhelperprobe.lib").display().to_string()
+            )]
+        );
+        // A target other than the host does not use the host's helpers.
+        assert!(library_args(&lib, msvc, true, false, &[]).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn a_cross_build_compiles_the_crash_runtime_from_source() {
         let stdlib =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib/internal/runtime");
