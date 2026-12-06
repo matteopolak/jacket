@@ -1,7 +1,10 @@
 import json
+import tempfile
 import unittest
 import zipfile
+from pathlib import Path
 
+import windows_parameters
 import winmd
 from toolkit.download import cache_dir
 from toolkit.repo import ROOT
@@ -25,6 +28,47 @@ class OptionalParameters(unittest.TestCase):
         found = winmd.optional_parameters(data)
         self.assertEqual(found['ReadFile'], ['lpBuffer', 'lpNumberOfBytesRead', 'lpOverlapped'])
         self.assertEqual(found['CloseHandle'], [])
+
+    def test_create_file_leaves_the_security_attributes_to_the_metadata(self):
+        data = pinned_winmd()
+        if data is None:
+            self.skipTest('the pinned win32metadata release is not downloaded')
+        found = winmd.optional_parameters(data)['CreateFileW']
+        self.assertIn('lpSecurityAttributes', found)
+        self.assertIn('hTemplateFile', found)
+        listed = {(e['function'], e['parameter']) for e in windows_parameters.load()}
+        self.assertNotIn(('CreateFileW', 'lpSecurityAttributes'), listed)
+
+
+class ParameterNames(unittest.TestCase):
+    def test_create_file_is_called_by_the_public_names_and_has_defaults(self):
+        written = windows_parameters.lines(windows_parameters.load()).splitlines()
+        self.assertIn('CreateFileW dwCreationDisposition creation OPEN_EXISTING', written)
+        self.assertIn('CreateFileW dwFlagsAndAttributes flags_and_attributes 0', written)
+        self.assertIn('CreateFileW dwShareMode share_mode -', written)
+        self.assertIn('CreateFileA dwFlagsAndAttributes - 0', written)
+
+    def test_every_entry_cites_public_code(self):
+        for entry in windows_parameters.load():
+            self.assertTrue(entry['sources'], entry)
+
+    def reject(self, entries):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'table.json'
+            path.write_text(json.dumps(entries))
+            with self.assertRaises(ValueError):
+                windows_parameters.load(path)
+
+    def test_an_entry_without_a_citation_is_rejected(self):
+        self.reject([{'function': 'F', 'parameter': 'p', 'name': 'q'}])
+        self.reject([{'function': 'F', 'parameter': 'p', 'name': 'q', 'sources': ['somewhere']}])
+
+    def test_an_entry_that_changes_nothing_is_rejected(self):
+        self.reject([{'function': 'F', 'parameter': 'p', 'sources': ['a/b, c.jai:1']}])
+
+    def test_a_parameter_listed_twice_is_rejected(self):
+        entry = {'function': 'F', 'parameter': 'p', 'name': 'q', 'sources': ['a/b, c.jai:1']}
+        self.reject([entry, entry])
 
 
 if __name__ == '__main__':

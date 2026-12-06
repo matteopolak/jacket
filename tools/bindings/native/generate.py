@@ -26,6 +26,7 @@ from pathlib import Path
 import function_macros
 import gl_procedures
 import winmd
+import windows_parameters
 from native_bindings import rpmalloc_profiles
 from native.build_native_libs import fetch
 from toolkit.download import pinned
@@ -415,6 +416,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])))
         (CACHE / 'windows-optional-arguments.txt').write_text(
             windows_optional_arguments(pins_of(SDK_HEADERS)['win32metadata']))
+        (CACHE / 'windows-parameter-names.txt').write_text(windows_parameters.lines(windows_parameters.load()))
     header = scratch / (module + '.header')
     header.write_text(header_comment(sources))
     raw = scratch / (module + '.jai')

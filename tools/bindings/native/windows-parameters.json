@@ -1,0 +1,96 @@
+[
+  {
+    "function": "CreateFileA",
+    "parameter": "lpFileName",
+    "name": "filename",
+    "sources": [
+      "nahuakang/handmade, src/handmade_platform.jai:81",
+      "nahuakang/handmade, src/win32_handmade.jai:658"
+    ]
+  },
+  {
+    "function": "CreateFileA",
+    "parameter": "dwDesiredAccess",
+    "name": "desired_access",
+    "sources": [
+      "nahuakang/handmade, src/handmade_platform.jai:81",
+      "nahuakang/handmade, src/win32_handmade.jai:658"
+    ]
+  },
+  {
+    "function": "CreateFileA",
+    "parameter": "dwShareMode",
+    "name": "share_mode",
+    "default": "FILE_SHARE_READ",
+    "sources": [
+      "nahuakang/handmade, src/handmade_platform.jai:81",
+      "nahuakang/handmade, src/win32_handmade.jai:658",
+      "nahuakang/handmade, src/handmade_platform.jai:43 (left out)",
+      "Tackwin/IceEscape, src/entry/win32.jai:173 (left out)"
+    ]
+  },
+  {
+    "function": "CreateFileA",
+    "parameter": "dwCreationDisposition",
+    "name": "creation",
+    "default": "OPEN_EXISTING",
+    "sources": [
+      "nahuakang/handmade, src/handmade_platform.jai:81",
+      "nahuakang/handmade, src/win32_handmade.jai:658",
+      "Tackwin/IceEscape, src/entry/server.jai:185 (left out)",
+      "Tackwin/Molecule, src/entry/win32.jai:349 (left out)",
+      "Tackwin/Ground, Win32_Platform.jai:696 (left out)"
+    ]
+  },
+  {
+    "function": "CreateFileA",
+    "parameter": "dwFlagsAndAttributes",
+    "default": "0",
+    "sources": [
+      "Tackwin/IceEscape, src/entry/Win32_Video.jai:365 (left out)",
+      "Tackwin/IceEscape, src/entry/server.jai:185 (left out)"
+    ]
+  },
+  {
+    "function": "CreateFileW",
+    "parameter": "dwShareMode",
+    "name": "share_mode",
+    "sources": [
+      "maojiaxing/juice, src/commands/build.jai:373",
+      "maojiaxing/juice, tests/plugin_scan_tests.jai:214"
+    ]
+  },
+  {
+    "function": "CreateFileW",
+    "parameter": "dwCreationDisposition",
+    "name": "creation",
+    "default": "OPEN_EXISTING",
+    "sources": [
+      "focus-editor/focus, src/files.jai:597",
+      "maojiaxing/juice, src/commands/build.jai:373",
+      "gorevojd/my-jai-config, file_write.jai:48",
+      "GufNZ/JaiModules-Jai_Parser, examples/differential_runner.jai:1212 (left out)"
+    ]
+  },
+  {
+    "function": "CreateFileW",
+    "parameter": "dwFlagsAndAttributes",
+    "name": "flags_and_attributes",
+    "default": "0",
+    "sources": [
+      "focus-editor/focus, src/files.jai:598",
+      "focus-editor/focus, modules/File_Async/examples/count_lines_in_tree.jai:233",
+      "gorevojd/my-jai-config, file_write.jai:48",
+      "maojiaxing/juice, src/commands/build.jai:373 (left out)",
+      "qiekn/ootss-cmd, scripts/generate_subtitles.jai:283 (left out)"
+    ]
+  },
+  {
+    "function": "MoveWindow",
+    "parameter": "bRepaint",
+    "name": "repaint",
+    "sources": [
+      "LuisThiamNye/ButteryTaskbar2, config.jai:154"
+    ]
+  }
+]
