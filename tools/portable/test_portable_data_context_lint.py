@@ -15,6 +15,14 @@ class PortableDataContexts(unittest.TestCase):
         for part in ("incomplete", "a.jai", "no context"):
             self.assertIn(part, said)
 
+    def test_files_a_profile_leaves_out_are_not_unexpectedly_unvisited(self):
+        windows_only = lint.ROOT / "stdlib/Windows_Resources/api.jai"
+        report = {"incomplete": False, "unvisited_files": [str(windows_only), "other.jai"], "contexts": []}
+        self.assertEqual(lint.unexpected_unvisited(report, {windows_only}), ["other.jai"])
+        said = lint.why_incomplete(0, report, {windows_only})
+        self.assertIn("other.jai", said)
+        self.assertNotIn("api.jai", said)
+
     def test_public_context_never_imports_internal_modules(self):
         source = lint.public_context_source()
         self.assertNotIn("internal/", source)

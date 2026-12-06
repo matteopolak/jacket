@@ -103,7 +103,16 @@ def require_coverage(owned, covered):
         )
 
 
-def why_incomplete(exit_code, report):
+def unexpected_unvisited(report, skipped):
+    """The files a run did not visit that it was not meant to: `skipped` holds the sources the
+    profile leaves out (Windows-only files off Windows), which jailint still lists because the
+    module that loads them does."""
+    left_out = {canonical(path) for path in skipped}
+
+    return [path for path in report["unvisited_files"] if canonical(path) not in left_out]
+
+
+def why_incomplete(exit_code, report, skipped=()):
     """What kept a lint run from passing: its exit status, or what its manifest says is missing."""
     if exit_code != 0:
         return f"  jailint exited {exit_code}"
@@ -112,8 +121,8 @@ def why_incomplete(exit_code, report):
     reasons = []
     if report["incomplete"]:
         reasons.append("the manifest is marked incomplete")
-    if report["unvisited_files"]:
-        reasons.append("files not visited: " + ", ".join(map(str, report["unvisited_files"])))
+    if unvisited := unexpected_unvisited(report, skipped):
+        reasons.append("files not visited: " + ", ".join(map(str, unvisited)))
     if not report["contexts"]:
         reasons.append("no context program was checked")
     for context in report["contexts"]:
@@ -151,6 +160,7 @@ def lint_owned(linter, stdlib, output, roots):
             *flags,
         ]
         library, fixtures = profile_sources(owned, target_os)
+        skipped = set(owned) - set(library) - set(fixtures)
         groups = [("library", context, library)] + [
             ("fixture-" + path.stem, path, [path]) for path in fixtures
         ]
@@ -174,7 +184,7 @@ def lint_owned(linter, stdlib, output, roots):
             complete = (
                 report is not None
                 and not report["incomplete"]
-                and not report["unvisited_files"]
+                and not unexpected_unvisited(report, skipped)
                 and bool(report["contexts"])
                 and all(context["complete"] for context in report["contexts"])
             )
@@ -205,7 +215,7 @@ def lint_owned(linter, stdlib, output, roots):
             print(label, name, "PASS" if passed else "FAIL", flush=True)
             if not passed:
                 print(result.stdout + result.stderr, end="", flush=True)
-                print(why_incomplete(result.returncode, report), flush=True)
+                print(why_incomplete(result.returncode, report, skipped), flush=True)
             (output / "commands.json").write_text(json.dumps(commands, indent=2) + "\n")
         argv = [*prefix, "--context", str(negative), str(negative)]
         result = subprocess.run(
