@@ -45,6 +45,7 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - `POSIX` has the members C headers name with a macro: `sa_handler`, `sa_sigaction`, `st_atime`, `s6_addr`, `si_pid`, `si_addr`.
 - `Windows` `BOOL` and named-value parameters are enums: `MoveWindow(..., .FALSE)`, `GetStdHandle(.STD_OUTPUT_HANDLE)` (@focus-editor/focus).
 - `Windows` GUIDs compare with `==`, also through a pointer (@charlesastaylor/Performance_Monitoring_Counters).
+- Unsigned binding constants with the top bit set keep their C type: `INFINITE` is a `u32` (@focus-editor/focus).
 
 #### Language server
 
