@@ -25,7 +25,7 @@ INLINE_CODE = re.compile(r"`([^`]+)`")
 SENTENCE_END = re.compile(r"[.!?:]$")
 SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+(?=[A-Z`])")
 VERSION = re.compile(r"\b\d+\.\d+\.\d+\b|\bversion\s+\d|\bv\d+\.\d+", re.I)
-META = re.compile(r"\b(speaker|stream|excerpt|transcript|video|talk|claims?|according to|jonathan|blow|official|oracle)\b", re.I)
+META = re.compile(r"\b(speaker|stream|excerpt|transcript|video|talk|claims?|according to|jonathan|blow|official)\b", re.I)
 QUOTE_RUN = 7
 MAX_CITATIONS = 6
 

@@ -225,7 +225,6 @@ Semantic colours, diagnostics order, edits near local constants, hovers over unk
 
 Benchmarks and differential tests cover jaic only.
 
-- `just lockdown`, `locked` and `compare` and `compare_compilers.py` are removed.
 - `bench probe`, `bench wsb` and `bench compare --other-linker` are removed; `bench compare` times two jaic builds.
 - The Linux container script reads its module folder from `JAIC_STDLIB_DIR`.
 
