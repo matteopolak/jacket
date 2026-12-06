@@ -2000,6 +2000,12 @@ https://github.com/piggybankstudios/myjai
 
 Commit: bebff435700a406d4bac6fb726b40df8ea0dce44
 
+## pixelrifts/jai-shader-transpiler
+
+https://github.com/PixelRifts/Jai-Shader-Transpiler
+
+Commit: fbc76835cbee291fe779f85b585a3fb28945e896
+
 ## psanan/jai_bandido
 
 https://github.com/psanan/jai_bandido
