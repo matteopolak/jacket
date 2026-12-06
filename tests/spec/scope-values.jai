@@ -81,12 +81,15 @@ for_expansion :: (ring: *Ring, body: Code, flags: For_Flags, iterators: Scope, b
 
 // A `Code` parameter can be the target scope: the code goes where the argument came from.
 assign_nine :: (filter_code: Code) #expand {
-    #insert,scope(filter_code) #code { target = 9; };
+    #insert,scope(filter_code) #code {
+        target = 9;
+    };
 }
 
 main :: () {
     // Scope values.
     total := 4;
+
     bump();
     assert(total == 5, "assignment through a scope member");
 
@@ -97,14 +100,16 @@ main :: () {
 
     // Caller scope.
     value := 23;
+
     assert(Add_Values() == 42, "the receiver sees both scopes");
 
     found := "a/b";
+
     assert(find("a/b") && !find("c"), "ordinary parameter before #scope_caller");
 
     // A macro declared inside a procedure reaches the caller's locals through a scope parameter.
     grid: [3][3] int;
-    for i: 0..2 for j: 0..2 grid[i][j] = i * 3 + j;
+    for i: 0..2 for j : 0..2 grid[i][j] = i * 3 + j;
 
     Report :: struct {
         error: string;
@@ -139,6 +144,7 @@ main :: () {
 
     here :: #scope_current;
     around :: #scope_parent(here);
+
     assert(around.main == main, "#scope_parent names the enclosing scope");
     assert(deeper(here) == "row", "a scope made inside the given one finds its names");
 
@@ -148,6 +154,7 @@ main :: () {
     }
 
     count := 0;
+
     twice_region(#code {
         defer,scope(#scope_current) count += 10;
         count += 1;
@@ -174,6 +181,7 @@ main :: () {
     assert(sum == 100 + 40 * 1 + 10 * 2, "named iterators go through the same scopes");
 
     target := 0;
+
     assign_nine(#code {});
     assert(target == 9, "a Code parameter can be the target scope");
 

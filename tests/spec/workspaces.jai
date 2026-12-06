@@ -72,15 +72,19 @@ make_workspace :: (name: string) -> Workspace {
     options := get_build_options(w);
     options.output_type = .NO_OUTPUT;
     set_build_options(options, w);
+
     return w;
 }
 
 compile :: (name: string, source: string, events: *[..] Event) -> s64 {
     w := make_workspace(name);
+
     compiler_begin_intercept(w);
     add_build_string(source, w);
     code := drain(w, events);
+
     compiler_end_intercept(w);
+
     return code;
 }
 
@@ -98,6 +102,7 @@ check_model :: () {
     assert(get_build_options(first).output_type == .EXECUTABLE, "the default output type is an executable");
     debug := get_build_options(first);
     release := get_build_options(second);
+
     debug.output_executable_name = "debug-build";
     release.output_executable_name = "release-build";
     debug.output_type = .NO_OUTPUT;
@@ -118,15 +123,19 @@ check_isolation :: () {
     events: [..] Event;
     one := compile("isolated-one", GLOBAL_DATA, *events);
     two := compile("isolated-two", GLOBAL_DATA, *events);
+
     assert(one == 0 && two == 0, "workspaces do not share global data");
 
     // A name defined in one workspace is unknown in another.
     defines := make_workspace("defines");
+
     add_build_string("only_here :: 17; main :: () {}", defines);
     asks := make_workspace("asks");
+
     compiler_begin_intercept(asks);
     add_build_string("#assert !#exists(only_here); main :: () {}", asks);
     code := drain(asks, *events);
+
     compiler_end_intercept(asks);
     assert(code == 0, "a workspace cannot see the declarations of another");
 }
@@ -134,27 +143,33 @@ check_isolation :: () {
 check_creation :: () {
     // Creating a workspace is a compile-time operation, and can fail.
     w := compiler_create_workspace("created");
+
     assert(!!w, "a created workspace is not the failure value");
 
     // Source files can be added: a string, and a file from disk.
     events: [..] Event;
     from_string := compile("from-string", PROGRAM, *events);
+
     assert(from_string == 0, "a string adds source to a workspace");
 
     path := tprint("%/modules/workspace_input.jai", #filepath);
     file_workspace := make_workspace("from-file");
+
     compiler_begin_intercept(file_workspace);
     add_build_file(path, file_workspace);
     from_file := drain(file_workspace, *events);
+
     compiler_end_intercept(file_workspace);
     assert(from_file == 0, "a file adds source to a workspace");
 
     // While a workspace compiles, code may create a further workspace.
     nested := compile("nested", NESTED, *events);
+
     assert(nested == 0, "a target workspace may run a metaprogram of its own");
 
     // A workspace with an output type of no output compiles and runs its compile-time code.
     option := make_workspace("no-output");
+
     assert(get_build_options(option).output_type == .NO_OUTPUT, "NO_OUTPUT");
 }
 
@@ -186,6 +201,7 @@ check_messages :: () {
     assert(events[events.count - 1].kind == .COMPLETE, "the completion message ends the stream");
 
     first_import := -1;
+
     for events if it.kind == .IMPORT {
         first_import = it_index;
         break;
@@ -196,6 +212,7 @@ check_messages :: () {
     // One listener receives the messages of several workspaces.
     a := make_workspace("listen-a");
     b := make_workspace("listen-b");
+
     compiler_begin_intercept(a);
     compiler_begin_intercept(b);
     add_build_string("main :: () {}", a);
@@ -205,6 +222,7 @@ check_messages :: () {
 
     while !(seen_a && seen_b) {
         message := compiler_wait_for_message();
+
         array_add(*all, Event.{ kind = message.kind, workspace = message.workspace });
 
         if message.kind == .COMPLETE {
@@ -221,11 +239,13 @@ check_messages :: () {
     // not yet: a failed workspace cannot be reset to OK (the compiler traps on `.OK` after `.FAILED`)
     #if false {
         recovering := make_workspace("recovering");
+
         compiler_begin_intercept(recovering);
         add_build_string("main :: () {}", recovering);
         compiler_set_workspace_status(.FAILED, recovering);
         compiler_set_workspace_status(.OK, recovering);
         recovered := drain(recovering, *events);
+
         compiler_end_intercept(recovering);
         assert(recovered == 0, "a build switched back to okay completes without an error");
     }

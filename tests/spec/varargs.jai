@@ -2,47 +2,47 @@
 #import "Basic";
 
 // Declaration: `..` before the element type.
-sum :: (args: .. int) -> int {
+sum :: (args: ..int) -> int {
     total := 0;
     for args total += it;
     return total;
 }
 
-describe :: (format: string, args: .. Any) -> int {
+describe :: (format: string, args: ..Any) -> int {
     return args.count;
 }
 
 // Array representation: the variadic parameter is an array.
-count_of :: (args: .. int) -> int {
+count_of :: (args: ..int) -> int {
     return args.count;
 }
 
-data_is_null :: (args: .. int) -> bool {
+data_is_null :: (args: ..int) -> bool {
     return args.data == null;
 }
 
-third_of :: (args: .. int) -> int {
+third_of :: (args: ..int) -> int {
     return args[2];
 }
 
 // Argument matching: named parameters take their arguments first, the rest collect.
-labelled :: (label: string, count: int, rest: .. string) -> string {
+labelled :: (label: string, count: int, rest: ..string) -> string {
     result := label;
     for rest result = tprint("%0%", result, it);
     return result;
 }
 
-first_type :: (args: .. Any) -> *Type_Info {
+first_type :: (args: ..Any) -> *Type_Info {
     return args[0].type;
 }
 
 // Spreading: an existing array supplies the variadic arguments.
-forward :: (args: .. int) -> int {
+forward :: (args: ..int) -> int {
     return sum(..args);
 }
 
 // Variadic arguments with a polymorphic element type.
-poly_count :: (args: .. $T) -> int {
+poly_count :: (args: ..$T) -> int {
     return args.count;
 }
 
@@ -63,8 +63,10 @@ main :: () {
 
     // Spreading.
     values := int.[4, 5, 6];
+
     assert(sum(..values) == 15 && forward(..values) == 15 && forward(1, 2) == 3, "spreading an array into a variadic");
     view: [] int = values;
+
     assert(sum(..view) == 15, "spreading a view");
 
     // Polymorphic element type.

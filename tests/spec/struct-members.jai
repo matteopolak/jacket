@@ -86,6 +86,7 @@ main :: () {
     // Default values.
     assert(piece.first_move && piece.rank == 3, "member defaults");
     q := Piece.{ first_move = false };
+
     assert(!q.first_move && q.rank == 3, "a literal overrides one default and keeps the rest");
 
     // Constant members.
@@ -93,10 +94,12 @@ main :: () {
     assert(size_of(Sized) == 4, "constant members take no storage");
     assert(All_Constants.A + All_Constants.B == 3, "a struct of only constants is accepted");
     sz: Sized;
+
     assert(sz.LIMIT == 40, "a constant is also reachable through an instance");
 
     // Memory layout.
     info := type_info(Ordered);
+
     assert(info.members[0].offset_in_bytes == 0 && info.members[1].offset_in_bytes == 1, "declaration order");
     assert(info.members[3].offset_in_bytes == info.members[2].offset_in_bytes, "a zero-size member takes no bytes");
     assert(size_of(Ordered) == 3 && size_of([0] u8) == 0, "zero-size members add nothing to the size");
@@ -106,25 +109,30 @@ main :: () {
     index := 2;
     t.cells[index] = 9;
     pt := *t;
+
     assert(pt.cells[2] == 9 && t.cells[2] == 9, "subscript applies to the array member, directly and through a pointer");
     pt.count = 4;
     assert(t.count == 4, "write through a pointer");
     pp := *pt;
+
     assert((pp.*).count == 4, "double indirection through an explicit dereference");
 
     // Iterating over the fields of a struct.
     names: [..] string;
     for type_info(Table).members array_add(*names, it.name);
+
     assert(names.count == 2 && names[0] == "cells" && names[1] == "count", "fields are iterable");
 
     // Pointers to structs.
     c := Child.{ id = 11 };
     p := Parent.{ name = "p", child = *c };
+
     c.parent = *p;
     assert(describe(*p) == 11 && c.parent.child.parent.name == "p", "mutually pointing structs");
 
     // Using.
     d: Derived;
+
     assert(d.id == 7 && d.base.id == 7, "promoted member by short name and by full path");
     d.tag = 2;
     assert(d.base.tag == 2, "writes through the promoted name");

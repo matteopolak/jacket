@@ -48,6 +48,7 @@ SAMPLE :: #code 1 + 2 * 3;
 check_getting_nodes :: () {
     // Getting syntax trees: the call yields the root and the expressions, flattened.
     root, nodes := compiler_get_nodes(SAMPLE);
+
     assert(root != null && root.kind == .BINARY_OPERATOR, "the root of `1 + 2 * 3` is a binary operator");
     assert(nodes.count == 5, "the expressions come back as a flat array");
     found_root := false;
@@ -80,12 +81,14 @@ check_modifying :: () {
 
 total_after_apply :: () -> s64 {
     total: s64 = 1;
+
     step :: #code {
         total += 5;
     };
 
     apply(step);
     apply(step);
+
     return total;
 }
 
@@ -116,6 +119,7 @@ check_workspace_edit :: () {
                 assert(prefix.kind == .BLOCK, "a block of statements");
                 block := cast(*Code_Block) prefix;
                 statements: [..] *Code_Node;
+
                 statements_before = tc.expression.block.statements.count;
 
                 for node: block.statements array_add(*statements, node);

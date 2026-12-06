@@ -32,13 +32,20 @@ Color :: enum {
 }
 
 // Overloads: declarations with one name in one scope merge into an overload set.
-describe :: (x: int) -> string { return "int"; }
-describe :: (x: string) -> string { return "string"; }
+describe :: (x: int) -> string {
+    return "int";
+}
+
+describe :: (x: string) -> string {
+    return "string";
+}
 
 // Data scopes: unordered; a procedure later in the scope is callable from earlier.
 Data :: struct {
     first: int = second_value();
-    second_value :: () -> int { return 9; }
+    second_value :: () -> int {
+        return 9;
+    }
     SUM :: #run 3 + 4;
 }
 
@@ -61,6 +68,7 @@ main :: () {
     // Global scope: not a stack variable, so its address is stable.
     a := bump_counter();
     b := bump_counter();
+
     assert(a == b && a.* == 2, "globals have one address");
     assert(uses_later() == 42 && SIZE_OF_TABLE == 8 && table.count == 8, "global declarations in any order");
 
@@ -82,6 +90,7 @@ main :: () {
 
     assert(shadowed == 1, "the outer name is unchanged");
     counter := 100;
+
     assert(counter == 100, "a local shadows a global");
 
     // A name is looked up in the parent scope when it is not in the current one.
@@ -95,6 +104,7 @@ main :: () {
 
     // A unary dot names an enum value when context fixes the enum type.
     color: Color = .GREEN;
+
     assert(color == .GREEN && color == Color.GREEN, "a unary dot with a known enum type");
 
     // Overloads.
@@ -103,11 +113,16 @@ main :: () {
     // Imperative scopes: statements take effect in order.
     n := 1;
     n += 1;
-    double :: (x: int) -> int { return x * 2; }
+
+    double :: (x: int) -> int {
+        return x * 2;
+    }
+
     assert(double(n) == 4, "a procedure defined before its use");
 
     FIRST :: 3;
     SECOND :: FIRST + 1;
+
     #if SECOND == 4 {
         known := true;
     } else {
@@ -122,6 +137,7 @@ main :: () {
 
     // Data scopes.
     d: Data;
+
     assert(d.first == 9 && Data.SUM == 7, "a procedure and a #run in a data scope");
 
     print("ok\n");

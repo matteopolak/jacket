@@ -39,8 +39,8 @@ Flags_Other :: struct {
 
 // Constant literals.
 ORIGIN :: Vec.{ 1, 2 };
-TABLE :: Vec.[ .{ 1, 2 }, .{ 3, 4 } ];
-WORDS : [3] string : string.["url/url", "text/uri-list", "text/plain"];
+TABLE :: Vec.[.{ 1, 2 }, .{ 3, 4 }];
+WORDS: [3] string : string.["url/url", "text/uri-list", "text/plain"];
 
 Either :: union {
     small: u8;
@@ -81,11 +81,13 @@ main :: () {
     count := 7;
     flag := true;
     name := "text";
+
     assert(type_of(count) == s64 && type_of(flag) == bool && type_of(name) == string, "inferred declarations");
 
     // Struct literal forms: a typed literal makes a new value.
     a := Vec.{ 1, 2 };
     b := Vec.{ 3, 4 };
+
     assert(a.x == 1 && a.y == 2 && b.x == 3, "typed literal");
     assert(make_input(65, 3).scan == 65 && make_input(65, 3).flags == 3, "typed literal with a cast element");
 
@@ -93,24 +95,34 @@ main :: () {
     c: Vec = { 5, 6 };
     c = { 7, 8 };
     o := Outer.{ id = 1, inner = { 9, 10 }, name = "o" };
+
     assert(c.x == 7 && c.y == 8 && o.inner.x == 9 && o.inner.y == 10, "braces without a dot");
-    arr := Vec.[ { 1, 2 }, { 3, 4 } ];
+    arr := Vec.[{
+        1, 2
+    }, { 3, 4 }];
+
     assert(arr.count == 2 && arr[1].y == 4, "braces as array elements");
 
     // Fields: positional literals follow member order; named fields in any order.
     p := Vec3.{ 4, 5, 6 };
+
     assert(p.x == 4 && p.y == 5 && p.z == 6, "positional");
     q := Vec3.{ z = 9, x = 7 };
+
     assert(q.x == 7 && q.y == 2 && q.z == 9, "named fields in any order, omitted ones take defaults");
     only := Vec3.{ y = 0 };
+
     assert(only.x == 1 && only.y == 0 && only.z == 3, "a literal may set only some members");
     nested := Outer.{ inner = Vec.{ 1, 2 } };
+
     assert(nested.inner.y == 2 && nested.name == "", "a nested struct set by a literal");
 
     // Braces as a return value, and a positional literal of a union sets its first member.
     ex := make_extent(3);
+
     assert(ex.height == 6 && ex.inner.y == 2, "braces as a return value");
     either := Either.{ 5 };
+
     assert(either.small == 5, "a positional union literal");
     ex = {};
     ex = { width = 5 };
@@ -122,6 +134,7 @@ main :: () {
     default_ratio: float = Defaulted_Outer.inner.ratio;
     default_label: string = Defaulted_Outer.label;
     default_zero: int = Defaulted_Outer.zero;
+
     assert(default_count == 42 && default_size == 7 && default_ratio == 0.5, "defaults of members and nested members");
     assert(default_label == "hi" && default_zero == 0, "string and zero defaults");
 
@@ -134,15 +147,19 @@ main :: () {
     #run assert(TABLE.count == 2);
     runtime := count + 1;
     v := Vec.{ cast(float) runtime, 0 };
+
     assert(v.x == 8, "a literal of non-constant values in imperative code");
 
     // Array literals: untyped, typed, dynamic.
     ints := int.[10, 20, 30];
     bare: [3] int = [4, 5, 6];
+
     assert(ints.count == 3 && ints[2] == 30 && bare[0] == 4, "array literals");
     typelist := string.["a", "b"];
+
     assert(typelist[1] == "b", "typed array literal");
     moves: [..] string;
+
     array_add(*moves, "e4");
     array_add(*moves, "e5");
     assert(moves.count == 2 && moves[1] == "e5", "dynamic arrays");
@@ -150,8 +167,10 @@ main :: () {
 
     // Array literals as elements of struct literals, and the reverse.
     pair := Outer.{ inner = .{ 1, 2 } };
+
     assert(pair.inner.y == 2, "struct literal in struct literal");
-    grid: [2] [2] int = .[ .[1, 2], .[3, 4] ];
+    grid: [2][2] int = .[.[1, 2], .[3, 4]];
+
     assert(grid[1][0] == 3, "array of arrays");
 
     // Storage of literals: array literals are writable data.
@@ -161,13 +180,16 @@ main :: () {
 
     // Member defaults.
     f: Flags;
+
     assert(f.first_move && !f.quiet && f.count == 4, "member defaults mix true and false");
     assert(Flags != Flags_Other, "different defaults, different types");
     other: Flags_Other;
+
     assert(!other.first_move, "the other declaration's default");
 
     // Initialization: memory is zeroed by default, so members without defaults are zero.
     z: Outer;
+
     assert(z.id == 0 && z.inner.x == 0 && z.name == "", "zero by default");
     z.id = 5;
     z = .{};
@@ -183,6 +205,7 @@ main :: () {
 
     // A generated initializer sets the declared defaults, constants included.
     d := New(Vec3);
+
     assert(d.x == 1 && d.z == 3, "New runs the initializer");
     free(d);
 

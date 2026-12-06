@@ -50,7 +50,9 @@ Tools :: struct {
 }
 
 // A polymorphic struct whose parameters all have defaults names that instance, so it has a size.
-Defaulted :: struct(N := 4) { items: [N] s32; }
+Defaulted :: struct(N := 4) {
+    items: [N] s32;
+}
 
 main :: () {
     #assert size_of(Defaulted) == 16 && size_of(Defaulted) == size_of(Defaulted(4));

@@ -46,8 +46,13 @@ Nested_Defaults :: struct {
 }
 
 // Identity: two declarations with the same members are different types.
-Left :: struct { v: int; }
-Right :: struct { v: int; }
+Left :: struct {
+    v: int;
+}
+
+Right :: struct {
+    v: int;
+}
 
 // Anonymous structs.
 Holder :: struct {
@@ -140,12 +145,14 @@ main :: () {
 
     // Default values and initializers.
     d: Defaults;
+
     assert(d.sleep_countdown == -1.0 && d.count == 4, "member defaults");
     assert(d.nested.flag && d.nested.n == 9, "nested structs are initialized too");
 
     // Struct values: a positional literal.
     p := Plain.{ 1 + 2 };
     q: Plain = .{ p.x * 2 };
+
     assert(p.x == 3 && q.x == 6, "positional literals");
 
     // Identity.
@@ -162,16 +169,22 @@ main :: () {
     assert(h.inside.p + h.inside.q + h.r + h.s == 10, "anonymous member struct and using struct");
     assert(h.r == 3 && size_of(Holder) == 32, "using struct names are reachable directly");
 
-    anon: struct { u: int; w: float; };
+    anon: struct {
+        u: int;
+        w: float;
+    };
+
     anon.u = 5;
     assert(anon.u == 5 && size_of(type_of(anon)) == 16, "a variable of an anonymous struct type");
 
     // Struct scope and body.
     sc: Scoped;
+
     assert(sc.cap == 12 && sc.twice == 10 && Scoped.later_default == 5, "top-level names and unordered members");
 
     // Statements in a struct body.
     bd: Body;
+
     assert(bd.k == 1 && bd.m == 30 && bd.extra == 8, "member assignment and static if in a struct body");
 
     // Compile-time arguments: instances are cached per argument value, and print under their reflected name.
@@ -180,10 +193,12 @@ main :: () {
 
     // Empty structs.
     e: Empty;
+
     assert(size_of(Empty) == 0 || size_of(Empty) == 1, "empty struct");
 
     // Type information.
     info := type_info(Informed);
+
     assert(info.type == .STRUCT && info.members.count == 2, "type info lists members");
     assert(info.members[0].name == "first" && info.members[1].name == "second", "member names");
     assert(info.members[1].type == type_info(float32), "member types");

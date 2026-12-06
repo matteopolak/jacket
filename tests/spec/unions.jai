@@ -82,8 +82,8 @@ Inferred :: union shape := Shape.CIRCLE {
 area :: (item: Item) -> float64 {
     if item.shape == {
         case .CIRCLE; return 3 * item.radius * item.radius;
-        case .RECT;   return cast(float64) (item.size.w * item.size.h);
-        case;         return 0;
+        case .RECT; return cast(float64) (item.size.w * item.size.h);
+        case; return 0;
     }
 }
 
@@ -100,6 +100,7 @@ main :: () {
 
     // Memory layout: all members share the start of the union.
     for type_info(Mixed).members assert(it.offset_in_bytes == 0, "members at offset 0");
+
     assert(size_of(Mixed) == 8, "the size of the largest member");
 
     Wrap :: struct {
@@ -124,6 +125,7 @@ main :: () {
     h.tag = 1;
     h.value.i = 5;
     copy := h;
+
     h.value.i = 6;
     assert(copy.value.i == 5 && copy.tag == 1, "copying the struct copies the whole union");
 
@@ -134,10 +136,12 @@ main :: () {
 
     // Initialization: exactly one member names the active one.
     init := Bits.{ f = 1.0 };
+
     assert(init.i == 1065353216, "a literal that initializes one member");
 
     // Tagged unions: represented as a struct; the tag is its first member.
     info := type_info(Item);
+
     assert(info.type == .STRUCT, "a tagged union is represented as a struct");
     assert(info.members[0].name == "shape" && info.members[0].offset_in_bytes == 0, "the tag comes first");
     assert(info.members[1].offset_in_bytes == 8 && info.members[2].offset_in_bytes == 8 && size_of(Item) == 16, "variants share one offset");
@@ -146,6 +150,7 @@ main :: () {
     // Code switches on the tag to tell the variants apart.
     circle: Item = .{ shape = .CIRCLE, radius = 2 };
     rect: Item = .{ shape = .RECT, size = .{ 3, 4 } };
+
     assert(area(circle) == 12 && area(rect) == 12, "switching on the tag");
     rect.shape = .CIRCLE;
     rect.radius = 2.5;
@@ -154,13 +159,16 @@ main :: () {
     // The tag default and the tag type.
     d: Defaulted;
     n: Inferred;
+
     assert(d.shape == .RECT && n.shape == .CIRCLE, "a tag default, explicit or inferred type");
     assert(type_info(Inferred).members[0].type == type_info(Shape), "inferred tag type");
 
     // Tagged-union flags and bindings: each tag maps to its value slot at compile time.
     flags := info.textual_flags;
+
     assert((flags & .UNION) != 0 && (flags & .UNION_IS_TAGGED) != 0, "tagged-union flags");
     assert(info.tagged_union_bindings.count == 2, "one binding per tag");
+
     for info.tagged_union_bindings {
         if it.constant_value == xx Shape.CIRCLE assert(it.member_index == 1, "circle binds to radius");
         else if it.constant_value == xx Shape.RECT assert(it.member_index == 2, "rect binds to size");
