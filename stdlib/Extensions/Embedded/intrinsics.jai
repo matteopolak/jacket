@@ -9,9 +9,13 @@ volatile_load :: (pointer: *$T) -> T #intrinsic;
 volatile_store :: (pointer: *$T, value: T) #intrinsic;
 
 #if CPU == .ARM64 {
+    // Runs the hint instruction `number`, the immediate of `hint #number`: 2 is `wfe`, 4 is `sev`, and `wfi` is 5 on ARM64 and 3 on 32-bit ARM.
     hint_instruction :: (number: s32) #intrinsic "llvm.aarch64.hint";
+    // Runs `dsb` with the option `domain`; 15 is the whole system (`sy`).
     data_sync_instruction :: (domain: s32) #intrinsic "llvm.aarch64.dsb";
+    // Runs `dmb` with the option `domain`; 15 is the whole system (`sy`).
     data_memory_instruction :: (domain: s32) #intrinsic "llvm.aarch64.dmb";
+    // Runs `isb` with the option `domain`; 15 is the whole system (`sy`).
     instruction_sync_instruction :: (domain: s32) #intrinsic "llvm.aarch64.isb";
 
     // Sleeps the core until an interrupt (`wfi`).
@@ -46,9 +50,13 @@ volatile_store :: (pointer: *$T, value: T) #intrinsic;
 }
 
 #if ARCHITECTURE == .ARM {
+    // Runs the hint instruction `number`, the immediate of `hint #number`: 2 is `wfe`, 4 is `sev`, and `wfi` is 5 on ARM64 and 3 on 32-bit ARM.
     hint_instruction :: (number: s32) #intrinsic "llvm.arm.hint";
+    // Runs `dsb` with the option `domain`; 15 is the whole system (`sy`).
     data_sync_instruction :: (domain: s32) #intrinsic "llvm.arm.dsb";
+    // Runs `dmb` with the option `domain`; 15 is the whole system (`sy`).
     data_memory_instruction :: (domain: s32) #intrinsic "llvm.arm.dmb";
+    // Runs `isb` with the option `domain`; 15 is the whole system (`sy`).
     instruction_sync_instruction :: (domain: s32) #intrinsic "llvm.arm.isb";
 
     // Sleeps the core until an interrupt (`wfi`).
