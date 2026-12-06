@@ -38,6 +38,8 @@ pub(super) fn resolver<'a>(
         .map(|i| i.name.as_str())
         .collect();
     let imported_from = std::cell::OnceCell::new();
+    // Read once for every link of the library, not again for each.
+    let library = std::cell::OnceCell::new();
 
     move |names: &[String]| -> Option<String> {
         let first = names.first()?;
@@ -74,13 +76,11 @@ pub(super) fn resolver<'a>(
             })
         });
 
+        let library = library.get_or_init(|| crate::module_files::Library::new(stdlib));
+
         files
             .iter()
-            .find_map(|file| {
-                crate::module_files::publishing_modules(file, stdlib, first)
-                    .into_iter()
-                    .next()
-            })
+            .find_map(|file| library.publishing_modules(file, first).into_iter().next())
             .map(|module| at(&module))
     }
 }

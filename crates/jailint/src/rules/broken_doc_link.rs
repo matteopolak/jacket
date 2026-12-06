@@ -41,6 +41,7 @@ use crate::{Edit, Finding, Fix};
 #[derive(Default)]
 pub(crate) struct Branches {
     stdlib: Option<PathBuf>,
+    library: Option<module_files::Library>,
     modules: HashMap<PathBuf, Vec<Declaration>>,
 }
 
@@ -48,15 +49,16 @@ impl Branches {
     pub(crate) fn new(stdlib: Option<&Path>) -> Self {
         Self {
             stdlib: stdlib.map(Path::to_path_buf),
+            library: stdlib.map(module_files::Library::new),
             modules: HashMap::default(),
         }
     }
 
     /// Whether a module that `file` imports exports `name`.
     fn imported_declares(&self, file: &Path, name: &str) -> bool {
-        self.stdlib
-            .as_deref()
-            .is_some_and(|stdlib| !module_files::publishing_modules(file, stdlib, name).is_empty())
+        self.library
+            .as_ref()
+            .is_some_and(|library| !library.publishing_modules(file, name).is_empty())
     }
 
     fn of(&mut self, entry: PathBuf) -> &[Declaration] {

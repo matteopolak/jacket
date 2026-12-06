@@ -4,8 +4,10 @@
 //! OS is in no scope it builds. `jacket doc` and `jailint`'s `broken_doc_link` need the module as
 //! it is on every target: these walk each `#load` and `#import,file` in both branches of every
 //! top-level `#if`.
-use std::collections::BTreeSet;
+use std::cell::{OnceCell, RefCell};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::parser::ide_facts::{self, TopLevelKind, Visibility};
 use crate::source::FileId;
@@ -138,75 +140,153 @@ pub fn declarations(entry: &Path, stdlib: Option<&Path>) -> Vec<Declaration> {
 /// the standard library's `internal/` is not published itself: the modules that re-export it
 /// stand for it, those that export `name` from it.
 ///
+/// This reads what it needs from `stdlib` anew; to look up many names, ask one [`Library`].
+///
 /// ```ignore
 /// // Extensions/Simple_Package (the extension) imports internal/simple-package, which declares
 /// // `init_from_file`, and Simple_Package re-exports it.
 /// assert_eq!(publishing_modules(free_module, stdlib, "init_from_file"), ["Simple_Package"]);
 /// ```
 pub fn publishing_modules(file: &Path, stdlib: &Path, name: &str) -> Vec<String> {
-    let Ok(text) = std::fs::read_to_string(file) else {
-        return Vec::new();
-    };
-    let parsed = crate::parser::parse_file_ide(FileId(0), &text);
-    let mut out = Vec::new();
+    Library::new(stdlib).publishing_modules(file, name)
+}
 
-    for item in ide_facts::top_level(&parsed.file) {
-        let TopLevelKind::Import(crate::ast::Import {
-            source: crate::ast::ImportSource::Module(module),
-            ..
-        }) = item.kind
-        else {
-            continue;
-        };
-        let module: &str = module;
-        let Some(entry) = stdlib_module_entry(stdlib, module) else {
-            continue;
-        };
+/// The standard library's modules as links need them, read once: each module's declarations when a
+/// lookup first asks for them, and the text of every module the first time a name has to be
+/// searched for among all of them. Meant for one run over a fixed tree; it does not notice a
+/// file that changes after it was read.
+///
+/// ```ignore
+/// let library = Library::new(stdlib);
+/// let modules = library.publishing_modules(free_module, "init_from_file");
+/// ```
+pub struct Library {
+    stdlib: PathBuf,
+    declared: RefCell<BTreeMap<PathBuf, Arc<[Declaration]>>>,
+    own: RefCell<BTreeMap<PathBuf, Arc<[Declaration]>>>,
+    folders: OnceCell<Vec<Folder>>,
+}
 
-        if !exports(&entry, stdlib, name, None) {
-            continue;
-        }
+/// A module of the library: the key links name it by, its entry file and the text of its files.
+struct Folder {
+    key: String,
+    entry: PathBuf,
+    dir: PathBuf,
+    text: String,
+}
 
-        let published = if module.starts_with("internal/") {
-            facades_of(stdlib, name)
-        } else {
-            vec![module.to_owned()]
-        };
-
-        for key in published {
-            if !out.contains(&key) {
-                out.push(key);
-            }
+impl Library {
+    pub fn new(stdlib: &Path) -> Self {
+        Self {
+            stdlib: stdlib.to_path_buf(),
+            declared: RefCell::default(),
+            own: RefCell::default(),
+            folders: OnceCell::new(),
         }
     }
 
-    out
+    /// The modules that publish `name` to a link in a doc comment of `file` (see
+    /// [`publishing_modules`]).
+    pub fn publishing_modules(&self, file: &Path, name: &str) -> Vec<String> {
+        let Ok(text) = std::fs::read_to_string(file) else {
+            return Vec::new();
+        };
+        let parsed = crate::parser::parse_file_ide(FileId(0), &text);
+        let mut out = Vec::new();
+
+        for item in ide_facts::top_level(&parsed.file) {
+            let TopLevelKind::Import(crate::ast::Import {
+                source: crate::ast::ImportSource::Module(module),
+                ..
+            }) = item.kind
+            else {
+                continue;
+            };
+            let module: &str = module;
+            let Some(entry) = stdlib_module_entry(&self.stdlib, module) else {
+                continue;
+            };
+
+            if !self.exports(&entry, name) {
+                continue;
+            }
+
+            let published = if module.starts_with("internal/") {
+                self.facades_of(name)
+            } else {
+                vec![module.to_owned()]
+            };
+
+            for key in published {
+                if !out.contains(&key) {
+                    out.push(key);
+                }
+            }
+        }
+
+        out
+    }
+
+    /// The declarations of the module whose entry is `entry`, read the first time.
+    fn declared(&self, entry: &Path) -> Arc<[Declaration]> {
+        if let Some(found) = self.declared.borrow().get(entry) {
+            return Arc::clone(found);
+        }
+
+        let all: Arc<[Declaration]> = declarations(entry, Some(&self.stdlib)).into();
+
+        self.declared
+            .borrow_mut()
+            .insert(entry.to_path_buf(), Arc::clone(&all));
+        all
+    }
+
+    /// Whether the module at `entry` exports `name`.
+    fn exports(&self, entry: &Path, name: &str) -> bool {
+        self.declared(entry)
+            .iter()
+            .any(|d| d.name == name && d.visibility == Visibility::Export)
+    }
+
+    /// Whether the module at `entry` exports `name` from a file of its own `folder`. The
+    /// `internal/` modules it re-exports are not read: nothing they declare is in its folder.
+    fn exports_from_folder(&self, entry: &Path, folder: &Path, name: &str) -> bool {
+        let cached = self.own.borrow().get(entry).cloned();
+        let own = cached.unwrap_or_else(|| {
+            let all: Arc<[Declaration]> = declarations(entry, None).into();
+
+            self.own
+                .borrow_mut()
+                .insert(entry.to_path_buf(), Arc::clone(&all));
+            all
+        });
+
+        own.iter().any(|d| {
+            d.name == name && d.visibility == Visibility::Export && d.file.starts_with(folder)
+        })
+    }
+
+    /// The modules of `stdlib` and its `Extensions` that publish `name`: they declare it in a file
+    /// of their own folder, as an alias of the internal declaration or by loading it there. Only a
+    /// module with `name` in the text of its files can, so the others are not parsed.
+    fn facades_of(&self, name: &str) -> Vec<String> {
+        let folders = self.folders.get_or_init(|| read_folders(&self.stdlib));
+        let mut out = Vec::new();
+
+        for folder in folders {
+            if folder.text.contains(name)
+                && self.exports_from_folder(&folder.entry, &canonical(&folder.dir), name)
+            {
+                out.push(folder.key.clone());
+            }
+        }
+
+        out
+    }
 }
 
-/// The entry file of the module `name` below `stdlib`: a folder with a `module.jai`, or a file.
-fn stdlib_module_entry(stdlib: &Path, name: &str) -> Option<PathBuf> {
-    let module = stdlib.join(name);
-
-    [
-        crate::paths::module_file(&module),
-        crate::paths::module_entry(&module),
-    ]
-    .into_iter()
-    .find(|p| p.is_file())
-}
-
-/// Whether the module at `entry` exports `name`, declared in a file below `within` when given.
-fn exports(entry: &Path, stdlib: &Path, name: &str, within: Option<&Path>) -> bool {
-    declarations(entry, Some(stdlib)).iter().any(|d| {
-        d.name == name
-            && d.visibility == Visibility::Export
-            && within.is_none_or(|dir| d.file.starts_with(dir))
-    })
-}
-
-/// The modules of `stdlib` and its `Extensions` that publish `name`: they declare it in a file of
-/// their own folder, as an alias of the internal declaration or by loading it there.
-fn facades_of(stdlib: &Path, name: &str) -> Vec<String> {
+/// The modules of `stdlib` and of its `Extensions`, each with its files' text, in key order.
+fn read_folders(stdlib: &Path) -> Vec<Folder> {
     let mut out = Vec::new();
 
     for (parent, prefix) in [
@@ -228,13 +308,53 @@ fn facades_of(stdlib: &Path, name: &str) -> Vec<String> {
             let folder = parent.join(&module);
             let entry = crate::paths::module_entry(&folder);
 
-            if entry.is_file() && exports(&entry, stdlib, name, Some(&canonical(&folder))) {
-                out.push(format!("{prefix}{module}"));
+            if entry.is_file() {
+                let mut text = String::new();
+
+                read_jai_files(&folder, &mut text);
+                out.push(Folder {
+                    key: format!("{prefix}{module}"),
+                    entry,
+                    dir: folder,
+                    text,
+                });
             }
         }
     }
 
     out
+}
+
+/// The text of every `.jai` file below `folder`, joined.
+fn read_jai_files(folder: &Path, text: &mut String) {
+    let Ok(read) = std::fs::read_dir(folder) else {
+        return;
+    };
+
+    for entry in read.filter_map(Result::ok) {
+        let path = entry.path();
+
+        if path.is_dir() {
+            read_jai_files(&path, text);
+        } else if path.extension().is_some_and(|e| e == "jai")
+            && let Ok(file) = std::fs::read_to_string(&path)
+        {
+            text.push_str(&file);
+            text.push('\n');
+        }
+    }
+}
+
+/// The entry file of the module `name` below `stdlib`: a folder with a `module.jai`, or a file.
+fn stdlib_module_entry(stdlib: &Path, name: &str) -> Option<PathBuf> {
+    let module = stdlib.join(name);
+
+    [
+        crate::paths::module_file(&module),
+        crate::paths::module_entry(&module),
+    ]
+    .into_iter()
+    .find(|p| p.is_file())
 }
 
 pub(crate) fn canonical(path: &Path) -> PathBuf {
