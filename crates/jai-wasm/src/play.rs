@@ -310,6 +310,8 @@ fn run_styled(
     // Metaprogram workspaces are checked (no output backend in the browser).
     let workspace_host = host.clone();
     let reports = host.clone();
+    let workspace_errors = Rc::new(RefCell::new(Vec::<String>::new()));
+    let collected_errors = workspace_errors.clone();
 
     if let Some(input) = &io.stdin {
         host.borrow_mut().set_stdin(input);
@@ -322,7 +324,11 @@ fn run_styled(
         backend: None,
         command_line: Vec::new(),
         make_host: Box::new(move |_, _| Box::new(SharedHost(workspace_host.clone()))),
-        report: Box::new(move |_, text| {
+        report: Box::new(move |severity, text| {
+            if !severity.is_chatter() {
+                collected_errors.borrow_mut().push(text.to_string());
+            }
+
             reports
                 .borrow_mut()
                 .write(format!("{text}\n").as_bytes(), true);
@@ -349,11 +355,22 @@ fn run_styled(
                 Span::NONE,
                 message,
             ))),
-            Ok(()) if workspaces.borrow().any_failed() => Err(Box::new(Diagnostic::new(
-                Code::MetaprogramReport,
-                Span::NONE,
-                "compilation failed in a metaprogram workspace (see stderr for diagnostics)",
-            ))),
+            Ok(()) if workspaces.borrow().any_failed() => {
+                let mut message = workspace_errors.borrow().join("\n");
+
+                if !message.is_empty() {
+                    message.push('\n');
+                }
+
+                message.push_str(
+                    "compilation failed in a metaprogram workspace (see stderr for diagnostics)",
+                );
+                Err(Box::new(Diagnostic::new(
+                    Code::MetaprogramReport,
+                    Span::NONE,
+                    message,
+                )))
+            }
             Ok(()) if limits.compile_only => Ok(None),
             Ok(()) => {
                 ran_program = true;
