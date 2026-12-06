@@ -1028,6 +1028,8 @@ catalog! {
             "not enough values in this struct literal";
         StructTooManyValues = "struct-too-many-values", Error,
             "too many values for `<name>`";
+        StructUnionMembersOverlap = "struct-union-members-overlap", Error,
+            "two values of a union literal share storage";
         StructCannotInferType = "struct-cannot-infer-type", Error,
             "cannot infer the type of `.<…>` here; write `Type.<…>`";
         StructCannotUseLiteral = "struct-cannot-use-literal", Error,

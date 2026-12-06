@@ -169,6 +169,37 @@ impl Compiler {
             values.push((path, mty, op, arg.value.span));
         }
 
+        // A literal of an untagged union sets one member: two values that cover the same storage
+        // would silently keep only the last.
+        if self
+            .ty
+            .types
+            .as_struct(self.ty.types.repr_struct(ty))
+            .is_some_and(|st| self.ty.types.struct_info(st).is_union)
+        {
+            let mut covered: Vec<(u64, u64)> = Vec::new();
+
+            for (path, mty, _, vspan) in &values {
+                let [PathStep::Offset(start)] = path.as_slice() else {
+                    continue;
+                };
+                let end = *start + self.size_of(*mty, *vspan)?;
+
+                if covered.iter().any(|&(s, e)| *start < e && s < end) {
+                    return err(
+                        Code::StructUnionMembersOverlap,
+                        *vspan,
+                        format!(
+                            "this value overlaps another in the literal of union {}; set one member",
+                            self.ty.types.name(ty)
+                        ),
+                    );
+                }
+
+                covered.push((*start, end));
+            }
+        }
+
         // A field with no initializer of its own needs a positional value; trailing fields with
         // one may be left out, and an overlay shares another field's storage.
         let needed = self.positional_values_needed(ty);

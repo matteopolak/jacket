@@ -61,6 +61,8 @@ Constant addresses, values returned from macros, and pointers to returned proced
 
 - A local declared from a float literal, such as `x := 0.1;`, takes the float type its first use needs.
 - A module parameter's type variable, such as `I` in `Basic`, no longer clashes with a program's own `I`.
+- A union literal that sets two members sharing storage is an error.
+- `using` of a value is an error when a member name matches an earlier local.
 - On Windows, jacket shows paths without the `\\?\` prefix and accepts backslashes in dependency paths.
 - On Windows, interpreter coverage is written when a program calls `ExitProcess`.
 - On Windows, the memory limit counts the C runtime's allocations.
