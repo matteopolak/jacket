@@ -35,7 +35,7 @@ triangle_wave :: (phase: float) -> float {
 // A falling chirp with a quick decay.
 make_shoot :: () -> [] s16 {
     samples := NewArray(seconds_to_samples(0.14), s16);
-    phase: float = 0.0;
+    phase := 0.0;
 
     for *samples {
         t := cast(float) it_index / cast(float) samples.count;
@@ -51,7 +51,7 @@ make_shoot :: () -> [] s16 {
 make_hit :: () -> [] s16 {
     samples := NewArray(seconds_to_samples(0.09), s16);
     noise: Noise;
-    phase: float = 0.0;
+    phase := 0.0;
 
     for *samples {
         t := cast(float) it_index / cast(float) samples.count;
@@ -83,11 +83,11 @@ make_explosion :: () -> [] s16 {
 // Two rising notes.
 make_pickup :: () -> [] s16 {
     samples := NewArray(seconds_to_samples(0.24), s16);
-    phase: float = 0.0;
+    phase := 0.0;
 
     for *samples {
         t := cast(float) it_index / cast(float) samples.count;
-        frequency: float = ifx t < 0.5 then 660.0 else 990.0;
+        frequency := ifx t < 0.5 then 660.0 else 990.0;
         local := ifx t < 0.5 then t * 2 else (t - 0.5) * 2;
 
         phase += frequency / SAMPLE_RATE;
@@ -109,8 +109,8 @@ make_music :: () -> [] s16 {
     step_seconds := 0.25;
 
     samples := NewArray(seconds_to_samples(seconds_per_chord * 4), s16);
-    arp_phase: float = 0.0;
-    bass_phase: float = 0.0;
+    arp_phase := 0.0;
+    bass_phase := 0.0;
 
     for *samples {
         time := cast(float) it_index / SAMPLE_RATE;

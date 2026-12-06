@@ -45,6 +45,8 @@ Redeclaring a name in the same scope is an error. Before a declaration is added,
 
 A shadowed name produces a compiler warning. An identifier that resolves to a non-procedure item hides same-named entries that might be imported afterwards. [@hn-2023-09-03-focus-simple-fast-text-editor-written-37369003] [@jblow-stream-2019-09-04-working-that-compiler-stuff, 1:01:08]
 
+A name that a program declares at its own scope wins over the same name a module it imports exports, whether it is a constant, a variable, a type or a procedure: uses in the program find the program's own, and the import stays reachable through a namespace (`M :: #import "Math";`, then `M.PI`). Inside the module, the module's own declaration is used.
+
 ## Overloads
 
 A scope keeps its names in a collection, and every name keeps the overloads attached to it. Adding a name that the scope already holds merges compatible declarations into one overload, and incompatible declarations are not combined. A procedure body may refer to a procedure whose overloads come later in the scope, but calling a procedure with overloads declared later is an error. [@jblow-stream-2019-01-29-compiler-debugging-simplification-involving, 0:12:21] [@jblow-stream-2019-09-04-compiler-programming-over-hotel-wifi-well, 0:25:42] [@jblow-2017-10-06-compiler-debugging-4, 1:03:02]

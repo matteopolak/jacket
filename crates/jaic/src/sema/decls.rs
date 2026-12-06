@@ -8,6 +8,7 @@ use super::{
 };
 use crate::diagnostics::Code;
 use crate::ide::{Owner, Recorder};
+use crate::lexer::has_big_float32_exponent;
 use crate::sema::SECTION_NOTE;
 use crate::sema::TypeState;
 use crate::sema::speculative::FirstUse;
@@ -649,7 +650,7 @@ impl Compiler {
                         ..
                     } => {
                         if *untyped {
-                            self.ty.default_untyped(*ty, value)
+                            self.ty.declared_untyped(*ty, value)
                         } else {
                             evaluated = Some(value.clone());
                             *ty
@@ -1217,6 +1218,20 @@ impl Compiler {
 }
 
 impl TypeState {
+    /// The type a variable, parameter or member gets from an untyped constant it is declared
+    /// with (`x := 1.0;`): `float32` for a float, the natural type of the constant otherwise. A
+    /// float that `float32` cannot hold (`1.0e39`, more fractional digits than it keeps) stays
+    /// `float64`, as only an explicit cast rounds it. A constant declaration (`X :: 1.0;`) stays
+    /// untyped instead.
+    pub fn declared_untyped(&self, ty: TypeId, value: &Value) -> TypeId {
+        match value {
+            Value::Float(x, p) if !p.requires_float64 && !has_big_float32_exponent(*x) => {
+                TypeId::F32
+            }
+            _ => self.default_untyped(ty, value),
+        }
+    }
+
     /// The natural type of an untyped literal.
     pub fn default_untyped(&self, ty: TypeId, value: &Value) -> TypeId {
         match value {

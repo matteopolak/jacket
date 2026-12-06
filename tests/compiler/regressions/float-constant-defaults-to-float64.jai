@@ -1,5 +1,5 @@
 // An untyped float constant with no type from its context is a float64, however few digits it has.
-// A context that asks for float32 gives it that type.
+// A context that asks for float32 gives it that type, and so does declaring a variable from it.
 #import "Basic";
 #import "Math";
 
@@ -23,7 +23,7 @@ takes32 :: (v: float32) -> float32 {
 }
 
 main :: () {
-    // Locals, `$T` arguments, `Any`, and constants.
+    // `$T` arguments, `Any`, and constants. A variable declared from one is float32.
     assert(type_of(1.5) == float64);
     assert(type_of(identity(1.5)) == float64);
     assert(type_of(PLAIN) == float64);
@@ -35,14 +35,15 @@ main :: () {
 
     local := 2.5;
 
-    assert(type_of(local) == float64);
+    assert(type_of(local) == float32);
 
     // An integer meeting an untyped constant becomes the float the context expects.
     n := 7;
     wide := n * 0.5;
     narrow: float32 = n * 0.5;
 
-    assert(type_of(wide) == float64);
+    assert(type_of(n * 0.5) == float64);
+    assert(type_of(wide) == float32);
     assert(narrow == 3.5);
 
     values: [4] float32;

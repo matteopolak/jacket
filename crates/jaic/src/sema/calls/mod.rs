@@ -678,8 +678,6 @@ impl Compiler {
             }];
         }
 
-        self.note_float_arguments(f, procs, &args, span);
-
         let (mut best, mut errors) = self.rank_candidates(procs, &args, span);
 
         // A candidate's own declaration is wrong, whichever overload the call picks.

@@ -2,8 +2,8 @@
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::sema::TypeState;
+use crate::sema::Value;
 use crate::sema::convert::Site;
-use crate::sema::float_locals::is_untyped_float;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::scope::{EntityKind, Resolved, UsingEntry};
 use crate::sema::{
@@ -15,14 +15,10 @@ impl Compiler {
     /// Remember the type a local declaration was given, for metaprograms reading the syntax tree.
     ///
     /// The first type stays, as a declaration lowered again (a macro body expanded twice) has the
-    /// same one; a float local lowered again has the type its uses resolved, which replaces it.
-    fn note_local_decl_type(&mut self, key: (ast::AstId, usize), ty: TypeId, replace: bool) {
+    /// same one.
+    fn note_local_decl_type(&mut self, key: (ast::AstId, usize), ty: TypeId) {
         let note = move |c: &mut Compiler| {
-            if replace {
-                c.pr.local_decl_types.insert(key, ty);
-            } else {
-                c.pr.local_decl_types.entry(key).or_insert(ty);
-            }
+            c.pr.local_decl_types.entry(key).or_insert(ty);
         };
 
         if crate::sema::speculative::defer(move |c, _| note(c)) {
@@ -58,26 +54,15 @@ impl Compiler {
             None => None,
         };
 
-        // `x := xx v` names no type to convert to, and nothing else gives the declaration one.
-        if declared.is_none()
-            && let Some(value) = &decl.value
-            && matches!(
-                value.kind,
-                E::Cast {
-                    ty: None,
-                    ..
-                }
-            )
-        {
-            return err(
-                Code::CannotInferType,
-                value.span,
-                "cannot infer the type of this declaration: `xx` takes its target type from a declared type, and this declaration has none",
-            );
-        }
-
+        // `x := n / 100.0;` and `x := ifx c then 0.9 else 0.1;` get their type from untyped float
+        // constants, so `x` is a `float32` like `x := 0.9;`.
+        let hint = declared.or_else(|| {
+            decl.value
+                .as_ref()
+                .and_then(|v| self.untyped_float_default(scope, v))
+        });
         // Evaluate the initializers before the names come into scope.
-        let mut values = self.check_decl_values(f, scope, decl, declared)?;
+        let mut values = self.check_decl_values(f, scope, decl, hint)?;
 
         values.resize(decl.names.len(), None);
         let existing = |i: usize| decl.existing().get(i).copied().unwrap_or(false);
@@ -156,16 +141,18 @@ impl Compiler {
                 continue;
             }
 
-            // A float local declared from an untyped constant takes the type its uses ask for
-            // (`float_locals.rs`). A macro body is expanded where it is called, with uses of
-            // its own, so its locals keep the type their digits give them.
-            let float_key = (decl.id, i);
-            let float_local = declared.is_none()
-                && f.macros.is_empty()
-                && f.floats.is_some()
-                && value.as_ref().is_some_and(is_untyped_float);
             let ty = match (declared, &value) {
                 (Some(t), _) => t,
+                // `x := 1.0;` declares a `float32` (`TypeState::declared_untyped`).
+                (
+                    None,
+                    Some(Operand::Const {
+                        ty,
+                        value: value @ Value::Float(..),
+                        untyped: true,
+                        ..
+                    }),
+                ) => self.ty.declared_untyped(*ty, value),
                 (None, Some(op)) => {
                     let settled = self.settle_untyped(op.clone(), None);
 
@@ -189,18 +176,9 @@ impl Compiler {
                 }
             };
 
-            // A constant with more digits than `float32` holds is rounded only by a cast.
-            let fits_float32 = !matches!(&value, Some(op) if op.const_value().is_some_and(|v| v.requires_float64()));
-            let ty = match &f.floats {
-                Some(floats) if float_local => {
-                    floats.borrow().declared_type(float_key, ty, fits_float32)
-                }
-                _ => ty,
-            };
-
             self.ensure_storage_type(ty, span)?;
             // Metaprograms read local declaration types from the exported syntax tree.
-            self.note_local_decl_type((decl.id, i), ty, float_local);
+            self.note_local_decl_type((decl.id, i), ty);
             let size = self.size_of(ty, span)?;
             let mut align = self.align_of(ty, span)?;
 
@@ -209,11 +187,6 @@ impl Compiler {
             }
 
             let addr = f.b.alloca(size.max(1), align);
-
-            if float_local && let Some(floats) = &f.floats {
-                floats.borrow_mut().open(float_key, addr, ty, fits_float32);
-                f.floats_open = true;
-            }
 
             let callable = if matches!(self.ty.types.kind(ty), TypeKind::Proc(_)) {
                 match &decl.ty {
@@ -460,6 +433,53 @@ impl Compiler {
     /// The initializer operands of a declaration, one per name where the declaration gives
     /// enough values: `a, b := f()` splits a multi-value call, `a, b := 0` repeats the value,
     /// and `a, b := 1, 2` pairs them up.
+    /// `float32`, when the type of `e` is `float64` only because an untyped float constant in it
+    /// has no other type to take (`n / 100.0` with an integer `n`, `ifx c then 0.9 else WIDTH`),
+    /// and `float32` when the context asks for it. A variable declared from `e` has that type.
+    fn untyped_float_default(&mut self, scope: ScopeId, e: &ast::Expr) -> Option<TypeId> {
+        // Calls, casts and the like have a type of their own that a hint must not change.
+        fn arithmetic(e: &ast::Expr) -> bool {
+            match &e.kind {
+                E::Float(..) | E::Int(..) | E::Ident(_) | E::Member(..) | E::Index(..) => true,
+                E::Unary(ast::UnOp::Neg | ast::UnOp::Plus, inner) => arithmetic(inner),
+                E::Binary(
+                    ast::BinOp::Add
+                    | ast::BinOp::Sub
+                    | ast::BinOp::Mul
+                    | ast::BinOp::Div
+                    | ast::BinOp::Rem,
+                    lhs,
+                    rhs,
+                ) => arithmetic(lhs) && arithmetic(rhs),
+                E::Ifx {
+                    then_value: Some(then_value),
+                    else_value: Some(else_value),
+                    is_static: false,
+                    ..
+                } => arithmetic(then_value) && arithmetic(else_value),
+                _ => false,
+            }
+        }
+
+        if !matches!(e.kind, E::Binary(..) | E::Ifx { .. }) || !arithmetic(e) {
+            return None;
+        }
+
+        // The expression is looked at without making any code or reporting what it cannot decide.
+        let type_with = |c: &mut Self, expected: Option<TypeId>| {
+            c.probing_types(|c| {
+                let mut scratch = c.scratch_ctx(scope);
+                let op = c.check_expr(&mut scratch, scope, e, expected).ok()?;
+
+                Some(c.settle_untyped(op, expected).ty())
+            })
+        };
+
+        (type_with(self, None)? == TypeId::F64
+            && type_with(self, Some(TypeId::F32))? == TypeId::F32)
+            .then_some(TypeId::F32)
+    }
+
     fn check_decl_values(
         &mut self,
         f: &mut FnCtx,

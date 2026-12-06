@@ -503,7 +503,7 @@ impl Compiler {
                             value,
                             untyped: true,
                             ..
-                        } => self.ty.default_untyped(ty, &value),
+                        } => self.ty.declared_untyped(ty, &value),
                         Operand::Procs(p) if p.len() == 1 => self.proc_type(p[0], param.span)?,
                         Operand::Type(_) => TypeId::TYPE,
                         other => other.ty(),
@@ -589,7 +589,7 @@ impl Compiler {
                         value,
                         untyped: true,
                         ..
-                    } => self.ty.default_untyped(ty, &value),
+                    } => self.ty.declared_untyped(ty, &value),
                     other => other.ty(),
                 },
                 (None, None) => {

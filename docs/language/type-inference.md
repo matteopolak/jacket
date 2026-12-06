@@ -20,6 +20,13 @@ Writing `foo :: 5` creates a constant, and the compiler infers that constant's t
 foo :: 5      // is a constant inferred as an integer
 ```
 
+A variable, parameter or member inferred from an untyped float constant is a `float32` (`x := 1.0;`, `opacity := 1.0` in a parameter list). A constant (`X :: 1.0;`) stays untyped, keeps `float64` precision and takes the type its context asks for. See [untyped float constants](../extensions/float-locals.md).
+
+```jai
+x := 1.0      // float32
+X :: 1.0      // untyped constant
+```
+
 ### Comma-separated declarations
 
 A comma-separated declaration without explicit types is split into separate declarations at the syntax level. Each variable receives its own inferred type, taken from the return value that corresponds to it. [@jblow-2015-03-10-arguments-return-values, 0:40:15]

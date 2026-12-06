@@ -100,6 +100,14 @@ Arithmetic overflow checks are enabled, and they can be triggered during compile
 
 Float constants are written without an `F` suffix. Integer and floating-point types cannot be mixed. [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 1:54:36] [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:29:35]
 
+A variable, parameter or member declared from an untyped float constant (`x := 1.0;`) is a `float32`. A constant declaration (`X :: 1.0;`) stays untyped and keeps `float64` precision, and a declared type wins. See [untyped float constants](../extensions/float-locals.md).
+
+```jai
+x := 1.0;           // float32
+X :: 0.1;           // untyped: cast(float64) X == 0.1
+y: float64 = 1.0;   // float64
+```
+
 ## Booleans
 
 Boolean AND yields true solely if both operands hold true. Boolean OR yields false solely if both operands are false. Boolean negation flips the value: true becomes false, and false becomes true. [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:05:11] [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:05:16] [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:05:01]

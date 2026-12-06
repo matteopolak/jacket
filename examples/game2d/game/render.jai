@@ -149,7 +149,7 @@ use_font :: (r: *Renderer) {
     set_shader_for_images(*r.font);
 }
 
-sprite :: (r: *Renderer, cell: Cell, x: float, y: float, size: float, angle: float = 0.0, color := WHITE) {
+sprite :: (r: *Renderer, cell: Cell, x: float, y: float, size: float, angle := 0.0, color := WHITE) {
     index := cast(s64) cell;
     uv0, uv1 := cell_uv(*r.sheet, index % SHEET_COLUMNS, index / SHEET_COLUMNS, SHEET_COLUMNS, SHEET_ROWS);
 
@@ -157,7 +157,7 @@ sprite :: (r: *Renderer, cell: Cell, x: float, y: float, size: float, angle: flo
 }
 
 // Text in capitals; `size` is the height of a glyph in world units. Returns the width drawn.
-text :: (r: *Renderer, s: string, x: float, y: float, size: float = 8.0, color := WHITE) -> float {
+text :: (r: *Renderer, s: string, x: float, y: float, size := 8.0, color := WHITE) -> float {
     advance := size * 6.0 / 8.0 * 1.0 + size / 8.0;
     cursor := x;
 
@@ -180,11 +180,11 @@ text :: (r: *Renderer, s: string, x: float, y: float, size: float = 8.0, color :
     return cursor - x;
 }
 
-text_width :: (s: string, size: float = 8.0) -> float {
+text_width :: (s: string, size := 8.0) -> float {
     return cast(float) s.count * (size * 6.0 / 8.0 + size / 8.0);
 }
 
-text_centered :: (r: *Renderer, s: string, y: float, size: float = 8.0, color := WHITE) {
+text_centered :: (r: *Renderer, s: string, y: float, size := 8.0, color := WHITE) {
     text(r, s, (VIEW_W - text_width(s, size)) / 2, y, size, color);
 }
 

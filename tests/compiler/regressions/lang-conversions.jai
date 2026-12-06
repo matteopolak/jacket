@@ -76,12 +76,14 @@ main :: () {
     p.x, p.y = 42, 108;
     assert(p.x == 42 && p.y == 108);
 
-    // An integer meeting an untyped float constant becomes a float.
+    // An integer meeting an untyped float constant becomes a float; a variable declared from the
+    // result is a float32.
     n := 7;
     half := n * 0.5;
 
     assert(half == 3.5);
-    assert(type_of(half) == float64);
+    assert(type_of(half) == float32);
+    assert(type_of(n * 0.5) == float64);
 
     // ifx with an implicit then takes the interesting part of the condition.
     x := 7;

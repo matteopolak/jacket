@@ -272,7 +272,7 @@ impl Compiler {
                             value,
                             untyped: true,
                             ..
-                        } => self.ty.default_untyped(ty, &value),
+                        } => self.ty.declared_untyped(ty, &value),
                         other => other.ty(),
                     })
                     .filter(|&dt| self.is_scalar_constant_type(dt)),

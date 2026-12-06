@@ -356,7 +356,7 @@ impl Compiler {
                 elem
             };
             let op = self.arg_operand(f, &args[a], Some(target))?;
-            let op = self.convert_unasked(f, op, target, args[a].site())?;
+            let op = self.convert(f, op, target, args[a].site())?;
             let (_, value) = self.rvalue(f, op, args[a].span)?;
             let (n, source) = if args[a].spread {
                 let n = f.b.load(Ty::I64, value);
@@ -501,7 +501,7 @@ impl Compiler {
                         addr: p,
                     }
                 } else {
-                    self.convert_unasked(f, op, param.ty, args[*a].site())?
+                    self.convert(f, op, param.ty, args[*a].site())?
                 }
             }
             Slot::Default => {
@@ -533,7 +533,7 @@ impl Compiler {
                     _ => self.check_expr(f, sig.scope, &d, Some(param.ty))?,
                 };
 
-                self.convert_unasked(f, op, param.ty, &d)?
+                self.convert(f, op, param.ty, &d)?
             }
             Slot::Variadic(list) => return self.variadic_pack(f, param.ty, args, list, span),
         };
@@ -570,7 +570,7 @@ impl Compiler {
 
         for (i, &a) in list.iter().enumerate() {
             let op = self.arg_operand(f, &args[a], Some(elem))?;
-            let op = self.convert_unasked(f, op, elem, args[a].site())?;
+            let op = self.convert(f, op, elem, args[a].site())?;
             let (_, v) = self.rvalue(f, op, span)?;
             let at = f.b.ptr_offset(base, size * i as u64);
 

@@ -483,7 +483,6 @@ impl Compiler {
 
         self.check_declared_structs()?;
         self.check_declared_overloads()?;
-        self.reject_declarations_hiding_imports();
         self.reject_main_returning_a_value();
 
         if lowered {

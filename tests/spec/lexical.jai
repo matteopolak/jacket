@@ -74,30 +74,30 @@ main :: () {
     /* block /* nested */ still a comment */
     assert(value == 1);
 
-    // Floating point: the literal's type comes from its use.
+    // Floating point: a variable declared from a literal is a float32; a declared type wins.
     narrow := 0.1;
     as_float32: float32 = narrow;
 
     assert(size_of(type_of(narrow)) == 4 && as_float32 > 0.0999 && as_float32 < 0.1001);
-    wide_value := 0.1;
-    as_float64: float64 = wide_value;
+    wide_value: float64 = 0.1;
 
-    assert(size_of(type_of(wide_value)) == 8 && as_float64 == 0.1);
+    assert(size_of(type_of(wide_value)) == 8 && wide_value == 0.1);
 }
 
 #if true {
     float_defaults :: () {
         plain := 2.5;
 
-        assert(size_of(type_of(plain)) == 8);
+        assert(size_of(type_of(plain)) == 4);
         assert(size_of(type_of(1.5)) == 8);
 
-        sum := 0.1 + 0.2;
+        // A constant declaration keeps float64 precision.
+        SUM :: 0.1 + 0.2;
 
-        assert(sum == 0.30000000000000004);
+        assert(SUM == 0.30000000000000004);
 
         product := plain * 2;
 
-        assert(size_of(type_of(product)) == 8);
+        assert(size_of(type_of(product)) == 4);
     }
 }

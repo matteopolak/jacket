@@ -275,8 +275,6 @@ impl Compiler {
             );
         }
 
-        self.note_float_read(f, addr, val);
-
         Ok(Operand::Value {
             ty,
             val,

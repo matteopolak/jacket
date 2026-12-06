@@ -132,7 +132,7 @@ main :: () {
     a, b := 1, 2.5;
 
     #assert type_of(a) == int;
-    #assert type_of(b) == float64;
+    #assert type_of(b) == float32;
     assert(a == 1 && b == 2.5, "multi-declaration");
 
     // decl.9: field defaults apply on declaration.
@@ -195,7 +195,7 @@ main :: () {
     assert(cbp == 0 && foo == 5 && inferred == 2.5);
 
     {
-        #assert type_of(inferred) == float64;
+        #assert type_of(inferred) == float32;
     }
 
     // Type inference: the type is the type of the right-hand side and stays fixed; `=` assigns a new value.

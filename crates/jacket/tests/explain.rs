@@ -63,11 +63,11 @@ fn a_code_without_an_explanation_still_has_its_summary() {
 
 #[test]
 fn a_rejected_construct_explains_what_to_write_instead() {
-    let output = explain(&["declaration-hides-import"]);
+    let output = explain(&["place-directive"]);
 
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
-        stdout(&output).contains("Rename yours"),
+        stdout(&output).contains("Replace it with"),
         "{}",
         stdout(&output)
     );

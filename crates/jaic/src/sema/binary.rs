@@ -138,17 +138,9 @@ impl Compiler {
             return self.mask_pointer(f, op, lhs, rhs, span);
         }
 
-        let sources = self
-            .has_open_float_locals(f)
-            .then(|| (lhs.clone(), rhs.clone()));
         let values = self.unify_binary_operands(f, node, (lhs, rhs), expected, span)?;
-        let result = self.emit_binary(f, op, values, span)?;
 
-        if let Some((lhs, rhs)) = &sources {
-            self.note_float_derived(f, (lhs, rhs), &result);
-        }
-
-        Ok(result)
+        self.emit_binary(f, op, values, span)
     }
 }
 

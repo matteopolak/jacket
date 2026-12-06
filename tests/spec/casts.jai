@@ -146,6 +146,13 @@ main :: () {
     x: u8 = xx,trunc 298;
 
     assert(x == 42, "xx,trunc takes the declared type");
+
+    // A declaration without a type has nothing to convert to, so it keeps the value's type.
+    kept_wide: s32 = 7;
+    kept := xx kept_wide;
+
+    #assert type_of(kept) == s32;
+    assert(kept == 7, "xx with no target keeps the value");
     p := (42).(u8);
 
     assert(type_of(p) == u8 && p == 42, "postfix form");

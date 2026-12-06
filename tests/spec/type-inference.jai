@@ -99,28 +99,26 @@ main :: () {
     print("ok\n");
 }
 
-// Untyped float constants default to float64, and a local takes the float type its first use asks for.
+// Untyped float constants are float64, and a variable declared from one is float32.
 #if true {
     float_defaults :: () {
         duration := -1.0;
 
-        #assert type_of(duration) == float64;
+        #assert type_of(duration) == float32;
         plain := 0.1;
 
-        #assert type_of(plain) == float64;
-        assert(plain == 0.1, "a float64 default keeps the digits of the literal");
-        precise := 7.89012345678901;
+        #assert type_of(plain) == float32;
+        folded := 2 * 1.5;
 
-        #assert type_of(precise) == float64;
+        #assert type_of(folded) == float32;
 
-        // A local takes float32 from its first use.
-        narrow := 0.5;
+        // Its uses do not change that.
+        assert(takes_f32(plain) == 0.1);
+        assert(takes_f64(folded) == 3.0);
+        #assert type_of(plain) == float32;
 
-        assert(takes_f32(narrow) == 0.5);
-        #assert type_of(narrow) == float32;
-
-        // A use that asks for float64 keeps float64.
-        wide := 0.1;
+        // A declared type wins.
+        wide: float64 = 0.1;
 
         assert(takes_f64(wide) == 0.1);
         #assert type_of(wide) == float64;
@@ -129,5 +127,8 @@ main :: () {
         CONST :: 2.5;
 
         #assert type_of(CONST) == float64;
+        PRECISE :: 0.1;
+
+        assert(PRECISE == 0.1, "a constant keeps the digits of the literal");
     }
 }

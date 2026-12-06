@@ -363,11 +363,6 @@ pub struct FnCtx {
     /// `return` there leaves the caller, like a backtick `return`.
     pub caller_code_macros: Option<usize>,
     pub static_taken: crate::fxhash::HashMap<Span, bool>,
-    /// The float locals of the body being lowered that are still looking for a type
-    /// (`float_locals.rs`); `None` outside a procedure body.
-    pub(in crate::sema) floats: Option<super::float_locals::SharedFloatLocals>,
-    /// A float local is looking for its type, so uses are worth looking at.
-    pub(in crate::sema) floats_open: bool,
 }
 
 #[derive(Clone)]
@@ -611,8 +606,6 @@ impl FnCtx {
             macro_returned: false,
             caller_code_macros: None,
             static_taken: HashMap::default(),
-            floats: None,
-            floats_open: false,
         }
     }
 }

@@ -137,11 +137,6 @@
     "diagnostic_contains": "in call to `enabled`: argument of type `[2] s64` does not match parameter type `bool`"
   },
   {
-    "name": "negative/casts-auto-cast-declaration",
-    "mode": "check-fail",
-    "diagnostic_contains": "cannot infer the type of this declaration: `xx` takes its target type from a declared type, and this declaration has none"
-  },
-  {
     "name": "negative/casts-auto-cast-struct",
     "mode": "check-fail",
     "diagnostic_contains": "cannot cast A to B"

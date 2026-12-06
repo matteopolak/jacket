@@ -138,23 +138,16 @@ fn the_level_flags_check_their_codes() {
     );
 }
 
-/// A name the program declares that an import also exports: the warning is at the declaration,
-/// and a note points at the other one.
+/// A name the program declares that an import also exports: the program's own is the one used, and
+/// nothing is reported.
 #[test]
-fn a_declaration_that_hides_an_import_points_at_the_import() {
-    let source =
-        "#import \"Basic\";\n#import \"Math\";\nPI :: 3;\nmain :: () { print(\"%\\n\", PI); }\n";
+fn a_declaration_that_an_import_also_exports_is_accepted() {
+    let source = "#import \"Basic\";\n#import \"Math\";\nPI :: 3;\n#assert PI == 3;\nmain :: () { print(\"%\\n\", PI); }\n";
     let output = check("hides-import", &[("hide.jai", source)], &[]);
     let text = stderr(&output);
 
-    assert!(
-        text.contains(
-            "hide.jai:3:1: error[declaration-hides-import]: `PI` is also exported by `Math`"
-        ),
-        "{text}"
-    );
-    assert!(text.contains("Math/math_scalar.jai:"), "{text}");
-    assert!(text.contains("note: also declared here"), "{text}");
+    assert!(output.status.success(), "{text}");
+    assert!(!text.contains("PI"), "{text}");
 }
 
 /// Two declarations of one name in a scope: the error names the first.

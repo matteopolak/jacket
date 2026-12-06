@@ -307,29 +307,51 @@ const SYS: &str = "errno :: () -> s32 { return 0; }
 grab :: (size: s64, flags: s32) -> s32 { return 0; }
 Shared :: struct { n: int; }";
 
+/// Compiles `main` with `modules` and fails with the compiler's message when it is rejected.
+fn compiles(main: &str, modules: &[(&str, &str)]) {
+    let (result, compiler) = compile(main, modules);
+
+    if let Err(error) = result {
+        panic!("{}", error.render(&compiler.src.sources));
+    }
+}
+
 /// A program may declare a procedure its import also exports, such as its own `#foreign` copy of a
 /// C function a generated module now binds; its calls use the program's own.
 #[test]
 fn a_procedure_with_the_parameters_of_an_imported_one_is_the_one_called() {
-    let main = "#import \"Sys\";
+    compiles(
+        "#import \"Sys\";
         grab :: (size: s64, flags: s32) -> *void, s64 { return null, 0; }
-        main :: () { a, b := grab(1, 2); }";
-    let found = rejections(main, &[("Sys", SYS)], Code::HidesImport);
-
-    assert!(found.is_empty(), "{found:?}");
+        main :: () { a, b := grab(1, 2); }",
+        &[("Sys", SYS)],
+    );
 }
 
+/// A name the program declares wins over the same name an import exports, whatever the
+/// declaration is.
 #[test]
-fn a_name_that_is_not_a_procedure_is_rejected_when_an_import_exports_it() {
+fn a_name_the_program_declares_wins_over_an_imported_one() {
     for declaration in ["errno: s32;", "Shared :: struct { m: int; }"] {
-        let main = format!("#import \"Sys\"; {declaration} main :: () {{ }}");
-        let text = the_error(&main, &[("Sys", SYS)], Code::HidesImport);
-
-        assert!(
-            text.contains("is also exported by `Sys`, which this program imports"),
-            "{declaration}: {text}"
+        compiles(
+            &format!("#import \"Sys\"; {declaration} main :: () {{ }}"),
+            &[("Sys", SYS)],
         );
     }
+}
+
+/// The program's own constant is the one a use finds, not the imported constant of the same name.
+#[test]
+fn a_constant_the_program_declares_is_the_one_used() {
+    let values = "PVALUE :: 7;";
+
+    compiles(
+        "#import \"Values\";
+        PVALUE :: 100;
+        #assert PVALUE == 100;
+        main :: () { x: [PVALUE] u8; #assert size_of(type_of(x)) == 100; }",
+        &[("Values", values)],
+    );
 }
 
 #[test]
@@ -339,16 +361,14 @@ fn overloads_that_differ_and_namespaced_imports_are_accepted() {
         "S :: #import \"Sys\"; grab :: (size: s64, flags: s32) { } errno: s32; main :: () { }",
         "#import \"Sys\"; main :: () { errno: s32; }",
     ] {
-        let found = rejections(main, &[("Sys", SYS)], Code::HidesImport);
-
-        assert!(found.is_empty(), "{main}: {found:?}");
+        compiles(main, &[("Sys", SYS)]);
     }
 }
 
-/// A name confined to its file is not seen by the program's other files, so it hides nothing.
+/// A name confined to its file does not clash with an import either.
 #[test]
 fn a_file_scope_declaration_may_share_a_name_with_an_import() {
-    let found = rejections(
+    compiles(
         "#import \"Sys\";
         #scope_file
         errno: s32;
@@ -357,29 +377,23 @@ fn a_file_scope_declaration_may_share_a_name_with_an_import() {
         #scope_export
         main :: () { }",
         &[("Sys", SYS)],
-        Code::HidesImport,
     );
-
-    assert!(found.is_empty(), "{found:?}");
 }
 
-/// `#poke_name Ops operator==;` adds the program's own overload to the module's scope, which is
-/// no second declaration of the name.
+/// `#poke_name Ops operator==;` adds the program's own overload to the module's scope.
 #[test]
-fn a_poked_name_is_not_a_declaration_that_hides_the_import() {
+fn a_poked_name_is_accepted_beside_the_import() {
     let ops = "Cell :: struct { v: int; }
 operator == :: (a: Cell, b: Cell) -> bool { return a.v == b.v; }";
-    let found = rejections(
+
+    compiles(
         "using Ops :: #import \"Ops\";
         Parcel :: struct { value: int; }
         operator == :: (a: Parcel, b: Parcel) -> bool { return a.value % 10 == b.value % 10; }
         #poke_name Ops operator==;
         main :: () { }",
         &[("Ops", ops)],
-        Code::HidesImport,
     );
-
-    assert!(found.is_empty(), "{found:?}");
 }
 
 #[test]
@@ -388,13 +402,11 @@ fn a_declaration_of_an_imported_module_is_silent() {
         errno: s32;
         grab :: (size: s64, flags: s32) -> *void, s64 { return null, 0; }
         go :: () { errno = 1; a, b := grab(1, 2); }";
-    let found = rejections(
+
+    compiles(
         "#import \"User\"; main :: () { go(); }",
         &[("Sys", SYS), ("User", user)],
-        Code::HidesImport,
     );
-
-    assert!(found.is_empty(), "{found:?}");
 }
 
 #[test]

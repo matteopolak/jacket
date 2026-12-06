@@ -1002,7 +1002,7 @@ fn old_compiles_are_dropped() {
 }
 
 #[test]
-fn hover_shows_the_one_type_a_float_local_ends_with() {
+fn hover_shows_float32_for_locals_declared_from_float_constants() {
     const SOURCE: &str = r#"#import "Basic";
 main :: () {
     wide := 2.5;
@@ -1018,7 +1018,7 @@ takes_float32 :: (x: float32) {}
     s.open(uri(), 1, SOURCE.into()).unwrap();
     assert_eq!(
         hover(&s, after(SOURCE, "\"%\\n\", wide", 0, 1)),
-        "wide: float64"
+        "wide: float32"
     );
     assert_eq!(
         hover(&s, after(SOURCE, "takes_float32(narrow", 0, 1)),
@@ -1045,10 +1045,10 @@ main :: () {
     assert_eq!(hover(&s, after(SWITCH, "first := ", 0, 7)), "first: s64");
     assert_eq!(
         hover(&s, after(SWITCH, "second := ", 0, 8)),
-        "second: float64"
+        "second: float32"
     );
     assert_eq!(
         hover(&s, after(SWITCH, "\"%\\n\", second", 0, 1)),
-        "second: float64"
+        "second: float32"
     );
 }

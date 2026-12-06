@@ -229,15 +229,15 @@ main :: () {
     print("ok\n");
 }
 
-// Untyped float constants default to float64.
+// Untyped float constants default to float64; a variable declared from one is float32.
 #if true {
     float_default :: () {
         #assert type_of(1.5) == float64;
         value := 2.5;
 
-        #assert type_of(value) == float64;
-        short := 0.1;
+        #assert type_of(value) == float32;
+        SHORT :: 0.1;
 
-        assert(short == 0.1, "the constant keeps float64 precision");
+        assert(SHORT == 0.1, "the constant keeps float64 precision");
     }
 }

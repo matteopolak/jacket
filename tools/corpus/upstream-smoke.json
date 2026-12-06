@@ -892,9 +892,6 @@
     {
       "id": "unotest",
       "project": "n00bmind--unotest",
-      "skip": {
-        "*": "upstream unotest.jai line 334 declares `get_plugin` while the program imports `Program_Print`, which exports one with the same parameters; the compiler rejects a declaration that hides an import (`declaration-hides-import`)"
-      },
       "steps": [
         {
           "name": "unotest.jai (compile-time tests)",

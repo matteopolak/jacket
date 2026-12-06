@@ -69,7 +69,7 @@
 | `String_Literal` | the source location of a byte of a string literal's value, for exact compile-time error spans | [string-literal](string-literal.md) |
 | `Wasi_Runtime` | C library entry points and `_start` for `-os wasm`; jaic adds it itself | [wasm target](../native/wasm-target.md) |
 
-Compiler behaviour that goes beyond the language: [untyped float constants are float64, and float locals take the type their uses ask for](float-locals.md).
+Compiler behaviour that goes beyond the language: [untyped float constants are float64, and variables declared from one are float32](float-locals.md).
 
 ## Conventions of Io, Tls, Http and Json
 

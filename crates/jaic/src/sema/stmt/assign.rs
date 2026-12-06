@@ -670,8 +670,6 @@ impl Compiler {
         };
         let operand = self.check_expr(f, scope, value, Some(ty))?;
 
-        self.note_float_meeting(f, &place, &operand);
-
         let operand = self.convert(f, operand, ty, value)?;
         // A call's result is a temporary of its own and cannot overlap the target.
         let fresh =

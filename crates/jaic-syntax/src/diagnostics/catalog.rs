@@ -162,10 +162,6 @@ catalog! {
     }
 
     "leniencies" => {
-        HidesImport = "declaration-hides-import", Error,
-            "a declaration of the program that an import of the program also provides",
-            explain = "The program declares a name that a module it imports also exports. The note points at the declaration that is hidden. Rename yours, or import the module under a name and write `M.name` for the imported one.",
-            example = "#import \"Math\";\nPI :: 3;   // Math exports PI too";
         NamespacedForExpansion = "namespaced-for-expansion", Error,
             "`for x` over a type whose `for_expansion` only its module's namespace holds";
         PlaceDirective = "place-directive", Error,

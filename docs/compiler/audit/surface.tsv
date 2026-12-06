@@ -580,7 +580,6 @@ compiler_report / message_loop semantics (wait_for_message)	compiler-api	crates/
 [untrusted]	diagnostic	crates/jaic/src/sema/consteval.rs:149	n/a	0		0		0		0		Error; area=types
 [unknown-result]	diagnostic	crates/jaic/src/sema/trap_report.rs:24	n/a	0		0		0		0		Error; area=types
 [nesting-limit]	diagnostic	crates/jaic-syntax/src/parser/mod.rs:374	n/a	0		0		0		0		Error; area=parser
-[declaration-hides-import]	rejection	crates/jaic/src/sema/hidden_imports.rs:152	none-uses-rejected-form	0		0		0		0		Error; area=leniencies; rejects a construct; no spelling search
 [namespaced-for-expansion]	rejection	crates/jaic/src/sema/calls/lenient.rs:459	none-uses-rejected-form	0		0		0		0		Error; area=leniencies; rejects a construct; no spelling search
 [place-directive]	rejection	crates/jaic-syntax/src/parser/directive_stmt.rs:562	corpus-uses-rejected-form	72	AutoLS--LostArkHelper/src/math.jai:8	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 72
 [loose-enum]	rejection	crates/jaic/src/sema/calls/lenient.rs:312	corpus-uses-rejected-form	4	Kolin63--The_Way_to_Jai/examples/13/13.2_enums.jai:55	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 4

@@ -422,11 +422,6 @@ fn catalogue_programs_run_or_reject_as_recorded() {
             &[],
             Reject("not enough values in this struct literal (no value for member `weight`)"),
         ),
-        (
-            "regressions/negative/float-local-conflicting-uses.jai",
-            &[],
-            Reject("argument of type `float64` does not match parameter type `float32`"),
-        ),
     ];
     let mut failures = Vec::new();
 

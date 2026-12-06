@@ -15,9 +15,10 @@ pub enum MetaOp by name {
 /// Id of the program being compiled by the command line (workspace 1 is reserved, as in `jai`).
 pub const TOP_LEVEL_WORKSPACE: i64 = 2;
 
-/// Language version reported to programs, as major / minor / micro. It is a placeholder that
-/// tracks no real release; it comes first in the version text.
-pub const LANGUAGE_VERSION: (u32, u32, u32) = (99, 99, 0);
+/// Language version reported to programs, as major / minor / micro; it comes first in the version
+/// text. Public projects check it against the range they support (focus-editor/focus `first.jai`),
+/// so it names the language the corpus is written in.
+pub const LANGUAGE_VERSION: (u32, u32, u32) = (0, 3, 1);
 
 /// Version text returned by `compiler_get_version_info`: the language version, whose three
 /// integers fill `Version_Info`, then the Jacket product version.

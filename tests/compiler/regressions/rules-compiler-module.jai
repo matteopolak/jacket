@@ -96,7 +96,6 @@ check_options :: () -> bool {
     }
 
     assert(info.major == numbers[0] && info.minor == numbers[1] && info.micro == numbers[2], "compiler.14: parsed numbers");
-    assert(info.major == 99 && info.minor == 99 && info.micro == 0, "compiler.14: the placeholder language version, not the Jacket version");
     assert(info.major == LANGUAGE_VERSION_MAJOR && info.minor == LANGUAGE_VERSION_MINOR, "compiler.14: the constants match the version info");
 
     compiler_begin_intercept(w);

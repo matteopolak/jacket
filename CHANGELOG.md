@@ -9,7 +9,7 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - Macros take the caller's scope with `#scope_caller` and name others with `#scope_current`, `#scope_make` and `#scope_bind` ([@hgranthorner/jails]).
 - `return,invoker`, `defer,scope(s)` and a `for_expansion`'s `body_scope` replace backtick forms; `jacket migrate` rewrites them ([@kevinw/peel-c94c182cff8]).
 - The note `@deprecated` on a declaration, struct member or parameter makes each use warn.
-- An untyped float constant is `float64` unless its context asks for `float32`; locals take the type their uses ask.
+- Untyped float constants are `float64`; a variable, parameter or member inferred from one is `float32`.
 - Editors and the docs underline where an error's notes point, and the docs colour names by what they resolve to.
 - `Windows`, `POSIX`, `Linux`, `GL`, `Vulkan`, `SDL`, `X11`, `Metal` and the other bindings are generated from pinned headers.
 
@@ -20,8 +20,11 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - `*TABLE[i]`, `*CONSTANT.field` and `it` in `for * TABLE` point at the constant's storage, not a stack copy (focai on Zulip).
 - `-interp` stops on a pointer to a returned procedure's local instead of reading reused stack.
 - `return x;` in a `#expand` macro without results is an error instead of dropping `x`.
+- `x := xx value;` declares `x` with the type of `value` instead of reporting an error.
 - An array literal argument picks the overload whose element type its values convert to.
 - A program may declare a procedure that an imported module also exports; calls use the program's own.
+- A float local in `#insert`ed text or built code no longer makes the compiler lower its body forever.
+- A program's own declaration of a name an imported module exports wins over the import; `declaration-hides-import` is gone.
 - Compile-time code sees `Code_Directive_Insert.expansion`, `is_internal` and `IS_PARENTHESIZED`, and `block.members` as `Code_Scope_Entry` (@sjorsdonkers/yield-jai).
 - A module parameter's type variable, such as `I` in `Basic`, no longer clashes with a program's own `I`.
 - `cast(float128) 0.1` holds the nearest float128 to the written number.
