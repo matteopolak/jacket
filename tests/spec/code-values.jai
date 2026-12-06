@@ -1,4 +1,4 @@
-// Pins the claims of docs/language/code-values.md.
+// Checks the rules of docs/language/code-values.md.
 #import "Basic";
 #import "Compiler";
 
@@ -7,6 +7,7 @@ snippet :: #code seen_count += 1;
 #assert type_of(snippet) == Code;
 
 seen_count := 0;
+return_free_check := 0;
 
 // code.2: insertion at top level (a declaration from a string).
 #insert "TOP_LEVEL_VALUE :: 17;";
@@ -69,11 +70,57 @@ twice_with_defer :: (c: Code) #expand {
 
 code_val :: #code array_add(*events, "hi");
 
-caller_cleanup :: () #expand {
-    `defer array_add(*events, "caller cleanup");
+// A Code parameter of a plain procedure receives the argument as code, not as a value.
+count_nodes :: (c: Code) -> int {
+    root := compiler_get_nodes(c);
+    return ifx root.kind == .BINARY_OPERATOR then 1 else 0;
+}
+
+twice :: (c: Code) #expand {
+    #insert c;
+    #insert c;
+}
+
+caller_cleanup :: (caller := #scope_caller) #expand {
+    defer,scope(caller) array_add(*events, "caller cleanup");
 }
 
 main :: () {
+    // Code values: `#code` gives a value of type Code, and its text only has to parse.
+    parsed :: #code this_name_does_not_exist + 1;
+
+    #assert type_of(parsed) == Code;
+
+    // Code directive: a braced block is a scope of its own, so its locals do not leak.
+    scoped :: #code {
+        inner := 1;
+        inner += 1;
+    };
+
+    inner := 10;
+
+    #insert scoped;
+    assert(inner == 10);
+
+    // Typechecking: the typed form carries a type; the untyped form is only checked where it is inserted.
+    typed :: #code,typed 3 + 4;
+
+    assert(#run typed.type == int);
+
+    // not yet: reading `.type` of a `#code,null` value is an error (today it gives `*void`).
+
+    // Passing code: a Code argument is the expression itself.
+    counted :: #run count_nodes(#code 1 + 2);
+
+    assert(counted == 1);
+    macro_total := 0;
+
+    twice(#code macro_total += 5);
+    assert(macro_total == 10);
+
+    // Insertion adds no call: the inserted statements run in the surrounding procedure.
+    twice(#code return_free_check += 1);
+
     // code.2 / code.4: statement position; the Code value contributes its statements.
     #insert snippet;
     #insert snippet;
@@ -135,7 +182,6 @@ main :: () {
     assert(index_total == 6, "code.11: #insert,scope() sees the macro's locals");
 
     // code.13
-    print("%\n", ANSWER);
     assert(ANSWER == 42, "code.13: ANSWER");
     twice_with_defer(#code array_add(*events, "body"));
     #insert code_val;

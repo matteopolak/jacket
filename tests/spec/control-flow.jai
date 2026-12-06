@@ -1,4 +1,4 @@
-// Checks behaviour described in docs/language/control-flow.md.
+// Checks the rules of docs/language/control-flow.md.
 #import "Basic";
 
 Hue :: enum {
@@ -15,6 +15,16 @@ Bits :: enum_flags {
 }
 
 trace: [..] int;
+only_chosen := 0;
+
+pick :: (v: int) -> int {
+    only_chosen += v;
+    return v;
+}
+
+next_value :: (n: int) -> int {
+    return n - 1;
+}
 
 note :: (v: int) -> int {
     array_add(*trace, v);
@@ -348,5 +358,127 @@ main :: () {
 
     assert(range_index_sum == 3 && named_index_sum == 3 && nested_ok, "range index");
 
-    print("ok\n");
+    // if statements: no parentheses, an empty block, a single statement without braces, and `then`.
+    flag := true;
+    reached := 0;
+
+    if flag {}
+    if flag reached += 1;
+    if flag then reached += 1;
+    if !flag then reached += 100;
+    else reached += 10;
+
+    assert(reached == 12);
+
+    // An array is true as a condition when its count is nonzero.
+    empty_view: [] int;
+    one_item := int.[1];
+    truth := 0;
+
+    if empty_view truth += 100;
+    if one_item truth += 1;
+
+    assert(truth == 1);
+
+    // not yet: `if` as an expression does not parse (`ifx` is the expression form). The check would be
+    //     chosen := if flag { x := 4; x * 2; } else { 0; };
+    //     assert(chosen == 8);
+
+    // ifx: the ternary form, with `then`, with `else` only, and without `else`.
+    assert((ifx flag then 1 else 2) == 1 && (ifx !flag then 1 else 2) == 2);
+    divisor := 0;
+
+    assert((10 / ifx divisor then divisor else 5) == 2);
+    assert((ifx flag then 24) == 24 && (ifx !flag then 24) == 0);
+    only_chosen = 0;
+    taken := ifx flag then pick(1) else pick(100);
+
+    assert(taken == 1 && only_chosen == 1);
+    wide := ifx flag then cast(s8) 3 else cast(s16) 4;
+
+    assert(type_of(wide) == s16 && wide == 3);
+
+    blocked := ifx flag then {
+        y := 5;
+        y + 1;
+    } else {
+        0;
+    };
+
+    assert(blocked == 6);
+
+    // switch: `if x == { case ... }` matches integers, strings, enums, bools and floats, and breaks by default.
+    text_hit := "";
+    word := "two";
+
+    if word == {
+        case "one"; text_hit = "1";
+        case "two"; text_hit = "2";
+        case "three"; text_hit = "3";
+    }
+
+    assert(text_hit == "2");
+    float_hit := 0;
+    ratio := 0.5;
+
+    if ratio == {
+        case 0.25; float_hit = 1;
+        case 0.5; float_hit = 2;
+    }
+
+    assert(float_hit == 2);
+    bool_hit := 0;
+
+    if flag == {
+        case true; bool_hit = 1;
+        case false; bool_hit = 2;
+    }
+
+    assert(bool_hit == 1);
+    scope_trace: [..] int;
+    which := 2;
+
+    if which == {
+        case 1;
+            array_add(*scope_trace, 1);
+        case 2;
+            defer array_add(*scope_trace, 20);
+            array_add(*scope_trace, 2);
+        case 3;
+            array_add(*scope_trace, 3);
+    }
+
+    assert(scope_trace.count == 2 && scope_trace[0] == 2 && scope_trace[1] == 20);
+
+    // while: the condition can be a declaration, and an integer result works as the loop condition.
+    steps := 0;
+    countdown := 3;
+
+    while remaining := countdown {
+        countdown = next_value(countdown);
+        steps += remaining;
+    }
+
+    assert(steps == 3 + 2 + 1 && countdown == 0);
+
+    // break with a label names the loop; `continue` with a label selects the enclosing loop.
+    trace_labels := 0;
+
+    for outer_label: 1..3 {
+        for inner_label: 1..3 {
+            if inner_label == 2 continue outer_label;
+            trace_labels += 1;
+        }
+    }
+
+    assert(trace_labels == 3);
+
+    // assert: a bool condition, with an optional message.
+    assert(true);
+    assert(1 + 1 == 2, "arithmetic");
+
+    // Compile-time assertions in a body can verify a property of a type.
+    #assert size_of(Countdown) == 8;
+    #assert(size_of(Halt) == 8, "Halt holds one int");
+
 }

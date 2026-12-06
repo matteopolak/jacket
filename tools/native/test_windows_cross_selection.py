@@ -122,7 +122,7 @@ class Selection(unittest.TestCase):
                 self.assertIsNotNone(
                     cross.fixture_unavailable_reason(cases[name], target, "linux-x64")
                 )
-            for name in ("compiler/rules-compile-time-execution",):
+            for name in ("spec/compile-time-execution",):
                 self.assertIn(
                     "build host",
                     cross.fixture_unavailable_reason(cases[name], target, "linux-x64"),

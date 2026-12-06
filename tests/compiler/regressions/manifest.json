@@ -11,16 +11,6 @@
     "interpreter_only": true
   },
   {
-    "name": "array-bounds-check-opt-out",
-    "unsupported_modes": [
-      "wasm-interp",
-      "wasm-native"
-    ],
-    "required_capabilities": [
-      "native Basic.exit assertion/termination path"
-    ]
-  },
-  {
     "name": "array-literal-view-lifetime",
     "unsupported_modes": [
       "wasm-interp",
@@ -370,17 +360,6 @@
     "required_capabilities": [
       "native Basic.exit assertion/termination path"
     ]
-  },
-  {
-    "name": "rules-compile-time-execution",
-    "unsupported_modes": [
-      "wasm-interp",
-      "wasm-native"
-    ],
-    "required_capabilities": [
-      "native Process import and compile-time child process"
-    ],
-    "interpreter_only": true
   },
   {
     "name": "rules-must-and-discard",

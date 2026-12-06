@@ -36,7 +36,7 @@ class CatalogueTests(unittest.TestCase):
         # Module tests run under `jacket test`, so only the compiler regressions are left.
         self.assertEqual({c["family"] for c in cases}, {"compiler"})
         self.assertTrue(
-            any(c["id"] == "compiler/array-bounds-check-opt-out" for c in cases)
+            any(c["id"] == "compiler/array-literal-view-lifetime" for c in cases)
         )
         self.assertFalse(any("tests/stdlib/" in str(c["path"]) for c in cases))
 

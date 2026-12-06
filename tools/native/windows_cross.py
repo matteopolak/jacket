@@ -45,7 +45,7 @@ WINDOWS_PROGRAMS = [
 # These exact fixtures execute target File/Process operations during ordinary
 # #run. The reviewed cross-execution contract does not remap arbitrary Win32
 # calls to the build host. They remain required in native Windows build jobs.
-WINDOWS_BUILD_HOST_CASES = frozenset({"compiler/rules-compile-time-execution"})
+WINDOWS_BUILD_HOST_CASES = frozenset({"spec/compile-time-execution"})
 
 
 # In a cross build plain `#run` executes on the host twin (docs/compiler/compile-time-host-execution.md).

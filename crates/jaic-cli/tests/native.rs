@@ -549,7 +549,6 @@ fn regressions_run_natively_with(scratch: &str, args: &[&str]) {
         "ifx-target-type",
         "using-local-members",
         "struct-body-own-member-default",
-        "array-size-constant-index",
         "loop-forms",
         "if-case-forms",
         "procedure-forms",
