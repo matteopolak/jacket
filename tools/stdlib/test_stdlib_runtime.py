@@ -42,7 +42,7 @@ class CatalogueTests(unittest.TestCase):
 
     def test_metaprogram_regressions_are_interpreter_only(self):
         only = [c["id"] for c in validated_entries() if c.get("interpreter_only")]
-        self.assertIn("compiler/rules-workspaces", only)
+        self.assertIn("spec/workspaces", only)
         self.assertGreaterEqual(len(only), 30)
         # Everything that creates a workspace of its own is marked, so a new one is not run five times.
         for case in validated_entries():
