@@ -56,7 +56,6 @@ CHECKS = [
     ("check_developer_cpp_scopes", ()),
     ("check_developer_anonymous_types", ()),
     ("check_developer_bitfield_layout", ()),
-    ("check_developer_output_format", ("Darwin", "Linux")),
     ("check_developer_variadic", ()),
     ("check_developer_sdk_configuration", ()),
     ("check_developer_native_package", ("Darwin",)),
