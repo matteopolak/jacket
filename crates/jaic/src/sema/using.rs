@@ -475,7 +475,10 @@ impl Compiler {
         let mut declared: Vec<(Sym, Span)> = Vec::new();
 
         for (id, name) in self.scope(scope).declared() {
-            if matches!(self.entity(id).kind, scope::EntityKind::Decl { .. }) {
+            if matches!(self.entity(id).kind, scope::EntityKind::Decl { .. })
+                || (matches!(self.entity(id).kind, scope::EntityKind::Local { .. })
+                    && entry.place_entity() != Some(id))
+            {
                 declared.push((name, self.entity(id).span));
             }
         }

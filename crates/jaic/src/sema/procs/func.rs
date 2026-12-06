@@ -65,6 +65,17 @@ impl Compiler {
         }
 
         let target = if let Some(foreign) = &header.foreign {
+            if sig.returns.len() > 1 {
+                return err(
+                    Code::ProcMust,
+                    self.proc(id).span,
+                    format!(
+                        "foreign procedure `{name}` returns {} values, but the C calling convention returns one",
+                        sig.returns.len()
+                    ),
+                );
+            }
+
             let scope = self.proc(id).scope;
             let library = match &foreign.library {
                 Some(lib_ident) => self.resolve_library(scope, lib_ident)?,
@@ -295,6 +306,32 @@ impl Compiler {
                 Code::ProcMust,
                 self.proc(main).span,
                 format!("`{name}` must not take parameters"),
+            );
+        }
+
+        // A primitive or compile-time-only procedure has no runtime body to start the program in.
+        let flags = &self.proc(main).lit.header.flags;
+        let kind = if flags.has(ast::ProcBits::INTRINSIC) {
+            Some("an intrinsic")
+        } else if flags.has(ast::ProcBits::COMPILER) {
+            Some("marked `#compiler`")
+        } else if flags
+            .other
+            .iter()
+            .any(|f| f.name.as_str() == "compile_time")
+        {
+            Some("compile-time only")
+        } else {
+            None
+        };
+
+        if let Some(kind) = kind {
+            let name = &self.options.entry_point;
+
+            return err(
+                Code::ProcMust,
+                self.proc(main).span,
+                format!("`{name}` must not be {kind}"),
             );
         }
 

@@ -1,0 +1,97 @@
+// Conformance for docs/language/struct-layout.md.
+#import "Basic";
+
+// Field order: members stay in declaration order; padding goes between them.
+Ordered :: struct {
+    a: u8;
+    b: s64;
+    c: u16;
+    d: u8;
+}
+
+// Padding is C-style: a later small field fits in padding left by an earlier one.
+Filled :: struct {
+    a: u8;
+    b: u16;
+    c: u8;
+}
+
+Small_Pack :: struct {
+    a: bool;
+    b: bool;
+    c: u8;
+}
+
+// Compiler directives control padding and alignment.
+Tight :: struct #no_padding {
+    a: u8;
+    b: s64;
+}
+
+Aligned :: struct {
+    a: u8 #align 16;
+    b: s32;
+}
+
+// Placement: a placed member overlaps the storage that starts at an earlier member.
+Placed :: struct {
+    head: s32;
+    mid: s32;
+    #overlay(head) both: s64;
+    #overlay(mid) top: s32;
+}
+
+Matrix :: struct {
+    _11, _12, _13: float;
+    _21, _22, _23: float;
+    _31, _32, _33: float;
+    #overlay(_11) floats: [9] float;
+}
+
+member_address :: (base: *$T, member: *$M) -> s64 {
+    return cast(s64) (cast(*u8) member - cast(*u8) base);
+}
+
+main :: () {
+    // Field order and padding.
+    info := type_info(Ordered);
+    assert(info.members[0].offset_in_bytes == 0 && info.members[1].offset_in_bytes == 8, "padding before an aligned member");
+    assert(info.members[2].offset_in_bytes == 16 && info.members[3].offset_in_bytes == 18, "declared order is memory order");
+    assert(size_of(Ordered) == 24, "size is rounded to the alignment of the largest member");
+
+    // Padding is C-style.
+    fi := type_info(Filled);
+    assert(fi.members[1].offset_in_bytes == 2 && fi.members[2].offset_in_bytes == 4 && size_of(Filled) == 6, "C-style padding");
+
+    // #no_padding and #align.
+    assert(size_of(Tight) == 9 && type_info(Tight).members[1].offset_in_bytes == 1, "#no_padding packs members");
+    assert(size_of(Aligned) == 16 && type_info(Aligned).members[1].offset_in_bytes == 4, "#align raises the alignment and so the rounded size");
+
+    // Size is the members plus padding.
+    assert(size_of(Small_Pack) == 3, "smaller members are not packed into bits");
+    assert(size_of(u8) == 1 && size_of(u16) == 2 && size_of(s32) == 4 && size_of(float64) == 8 && size_of(*u8) == 8, "scalar sizes are fixed");
+
+    // Placement.
+    p: Placed;
+    p.head = 0x11223344;
+    assert((p.both & 0xffffffff) == 0x11223344, "an overlaid member shares storage with its target");
+    p.top = 7;
+    assert(p.mid == 7, "second view of the same storage");
+    pi := type_info(Placed);
+    assert(pi.members[2].offset_in_bytes == pi.members[0].offset_in_bytes, "placed at the offset of its target");
+    assert(pi.members[3].offset_in_bytes == pi.members[1].offset_in_bytes, "placed at another member");
+
+    m: Matrix;
+    m._11 = 1;
+    m._21 = 4;
+    m._33 = 9;
+    assert(m.floats[0] == 1 && m.floats[3] == 4 && m.floats[8] == 9 && size_of(Matrix) == 36, "a placed array views the matrix");
+
+    // The offsets of struct fields match the offsets that type info reports.
+    o: Ordered;
+    assert(member_address(*o, *o.b) == info.members[1].offset_in_bytes, "field address matches type info b");
+    assert(member_address(*o, *o.c) == info.members[2].offset_in_bytes, "field address matches type info c");
+    assert(member_address(*o, *o.d) == info.members[3].offset_in_bytes, "field address matches type info d");
+
+    print("ok\n");
+}

@@ -1,0 +1,6 @@
+#import "Basic";
+
+using;
+
+main :: () {
+}

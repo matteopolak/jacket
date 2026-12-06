@@ -256,7 +256,7 @@ run_cleanups :: (t: *Test) {
 
 // Tells jacket the cases of the test being listed (`--list`).
 list_case_names :: (t: *Test, names: [] string) {
-    for names write_record(to_standard_error = false, "case", t.name, it);
+    for names write_record(false, "case", t.name, it);
 }
 
 running_location :: () -> Source_Code_Location {
@@ -385,7 +385,7 @@ wanted :: (path: string) -> bool {
 }
 
 record :: (kind: string, fields: ..string) {
-    write_record(to_standard_error = true, kind, ..fields);
+    write_record(to_standard_error = true, kind = kind, ..fields);
 }
 
 write_record :: (to_standard_error: bool, kind: string, fields: ..string) {
@@ -410,7 +410,7 @@ begin :: (name: string) {
     if !reporting return;
     record("start", name);
     // The same mark on standard output tells jacket whose output follows.
-    write_record(to_standard_error = false, "start", name);
+    write_record(false, "start", name);
 }
 
 finish :: (t: *Test) {

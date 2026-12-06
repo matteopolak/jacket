@@ -370,6 +370,14 @@ impl Compiler {
                     if *flags {
                         if value == 0 {
                             1
+                        } else if value < 0 || value & (value - 1) != 0 {
+                            return err(
+                                Code::EnumValue,
+                                span,
+                                format!(
+                                    "the previous flag value {value} is not a single flag, so the next one cannot be assigned automatically"
+                                ),
+                            );
                         } else {
                             value << 1
                         }

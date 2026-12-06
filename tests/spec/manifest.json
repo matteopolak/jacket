@@ -1,0 +1,1257 @@
+[
+  {
+    "name": "build-system",
+    "interpreter_only": true
+  },
+  {
+    "name": "compilation-model",
+    "interpreter_only": true
+  },
+  {
+    "name": "compile-time-execution",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "native Process import and compile-time child process"
+    ],
+    "interpreter_only": true
+  },
+  {
+    "name": "compiler-interface",
+    "interpreter_only": true,
+    "warning_contains": "compiler-interface: this warning is expected"
+  },
+  {
+    "name": "messages",
+    "interpreter_only": true
+  },
+  {
+    "name": "metaprogram",
+    "interpreter_only": true
+  },
+  {
+    "name": "negative/arguments-assign-parameter",
+    "mode": "check-fail",
+    "diagnostic_contains": "Can't assign to an immutable argument."
+  },
+  {
+    "name": "negative/arguments-missing-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `add`: missing argument for parameter `b`"
+  },
+  {
+    "name": "negative/arguments-semicolon-in-parameters",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `)` to end the parameter list, found `;`"
+  },
+  {
+    "name": "negative/arguments-unknown-module-parameter",
+    "mode": "check-fail",
+    "diagnostic_contains": "argument `NO_SUCH_PARAMETER` is not a parameter of this module"
+  },
+  {
+    "name": "negative/arguments-unknown-named-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `add`: no parameter named `c`"
+  },
+  {
+    "name": "negative/arrays-subscript-non-array",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot index a value of type s64"
+  },
+  {
+    "name": "negative/arrays-subscript-non-integer",
+    "mode": "check-fail",
+    "diagnostic_contains": "array index must be an integer, found string"
+  },
+  {
+    "name": "negative/backticks-double",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected expression, found ```"
+  },
+  {
+    "name": "negative/backticks-keyword",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `;` after statement, found `true`"
+  },
+  {
+    "name": "negative/backticks-push-context-outside-macro",
+    "mode": "check-fail",
+    "diagnostic_contains": "a backticked `push_context` applies to a macro's caller, and this is not in a macro"
+  },
+  {
+    "name": "negative/baking-argument-type-mismatch",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `float32`, found `string`"
+  },
+  {
+    "name": "negative/baking-non-constant-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot use local `n` in a compile-time expression: its value is only known at runtime"
+  },
+  {
+    "name": "negative/baking-not-a-procedure",
+    "mode": "check-fail",
+    "diagnostic_contains": "#bake_arguments needs a single procedure or a polymorphic struct"
+  },
+  {
+    "name": "negative/build-system-misspelled-identifier",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `get_build_optoins`"
+  },
+  {
+    "name": "negative/build-system-options-after-source",
+    "mode": "check-fail",
+    "diagnostic_contains": "error during compile-time execution: set_build_options: workspace `late options` already has source; set its build options before adding any",
+    "interpreter_only": true
+  },
+  {
+    "name": "negative/casts-array-to-bool-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `enabled`: argument of type `[2] s64` does not match parameter type `bool`"
+  },
+  {
+    "name": "negative/casts-auto-cast-declaration",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot infer the type of this declaration: `xx` takes its target type from a declared type, and this declaration has none"
+  },
+  {
+    "name": "negative/casts-auto-cast-struct",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot cast A to B"
+  },
+  {
+    "name": "negative/casts-enum-to-integer-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `takes`: argument of type `Action_Icon` does not match parameter type `u32`"
+  },
+  {
+    "name": "negative/casts-implicit-narrowing",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `s16`, found `s64`"
+  },
+  {
+    "name": "negative/casts-implicit-signed-to-unsigned",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `u32`, found `s32`"
+  },
+  {
+    "name": "negative/casts-integer-to-float-implicit",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `float32`, found `s64`"
+  },
+  {
+    "name": "negative/casts-redundant-modifier",
+    "mode": "check-fail",
+    "diagnostic_contains": "this cast modifier is already set"
+  },
+  {
+    "name": "negative/code-values-concatenate",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `;` after statement, found `#insert`"
+  },
+  {
+    "name": "negative/code-values-inserted-string-mismatch",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `s64`, found `string`"
+  },
+  {
+    "name": "negative/code-values-unparsable",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected expression, found `;`"
+  },
+  {
+    "name": "negative/comparison-arrays",
+    "mode": "check-fail",
+    "diagnostic_contains": "arrays cannot be compared with `==`"
+  },
+  {
+    "name": "negative/comparison-assign-constant",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot assign to constant `LIMIT`"
+  },
+  {
+    "name": "negative/comparison-assignment-in-expression",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `)` to close the parenthesized expression, found `=`"
+  },
+  {
+    "name": "negative/comparison-chained-assignment",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `;` after statement, found `=`"
+  },
+  {
+    "name": "negative/comparison-invalid-target",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot assign to the result of an operator"
+  },
+  {
+    "name": "negative/comparison-mixed-types",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: `s64` and `string` cannot be combined"
+  },
+  {
+    "name": "negative/compilation-model-undeclared",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `never_declared_anywhere`"
+  },
+  {
+    "name": "negative/compile-time-execution-circular",
+    "mode": "check-fail",
+    "diagnostic_contains": "cyclic compile-time body dependency for `compute`"
+  },
+  {
+    "name": "negative/compile-time-execution-failed-assert",
+    "mode": "check-fail",
+    "diagnostic_contains": "#assert failed: `1 + 1 == 3` is false"
+  },
+  {
+    "name": "negative/compile-time-execution-placeholder-never-filled",
+    "mode": "check-fail",
+    "diagnostic_contains": "`WIDTH` is a #placeholder that was never defined"
+  },
+  {
+    "name": "negative/constants-global-non-constant-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "constant declaration needs a constant value, but `counter` is a variable"
+  },
+  {
+    "name": "negative/constants-modify",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot assign to constant `LIMIT`"
+  },
+  {
+    "name": "negative/constants-non-constant-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot use local `runtime` in a compile-time expression: its value is only known at runtime"
+  },
+  {
+    "name": "negative/constants-typed-mismatch",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `s32`, found `string`"
+  },
+  {
+    "name": "negative/context-add-context-needs-declaration",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected a declaration after `#add_context`"
+  },
+  {
+    "name": "negative/context-as-identifier",
+    "mode": "check-fail",
+    "diagnostic_contains": "`context` is a keyword and cannot be declared"
+  },
+  {
+    "name": "negative/context-push-non-context",
+    "mode": "check-fail",
+    "diagnostic_contains": "push_context needs a Context, found s64"
+  },
+  {
+    "name": "negative/control-flow-assert-pointer",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `assert`: argument of type `*Entity` does not match parameter type `bool`"
+  },
+  {
+    "name": "negative/control-flow-break-outside-loop",
+    "mode": "check-fail",
+    "diagnostic_contains": "break outside of a loop"
+  },
+  {
+    "name": "negative/control-flow-complete-missing-member",
+    "mode": "check-fail",
+    "diagnostic_contains": "#complete switch on Hue has no case for .BLUE"
+  },
+  {
+    "name": "negative/control-flow-declaration-in-if",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected expression, found `:=`"
+  },
+  {
+    "name": "negative/control-flow-goto",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `;` after statement, found `done`"
+  },
+  {
+    "name": "negative/control-flow-ifx-mismatch",
+    "mode": "check-fail",
+    "diagnostic_contains": "the branches of `ifx` have different types"
+  },
+  {
+    "name": "negative/control-flow-runtime-case-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "Conditions listed by 'case' must be constant."
+  },
+  {
+    "name": "negative/declarations-c-style",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `;` after statement, found `count`"
+  },
+  {
+    "name": "negative/declarations-mismatched-type",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `s64`, found `string`"
+  },
+  {
+    "name": "negative/declarations-no-type-no-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected expression, found `;`"
+  },
+  {
+    "name": "negative/declarations-struct-missing-semicolon",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `;` after statement, found `main`"
+  },
+  {
+    "name": "negative/declarations-use-before-declaration",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `early`"
+  },
+  {
+    "name": "negative/default-arguments-given-twice",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `describe`: parameter `a` given twice"
+  },
+  {
+    "name": "negative/default-arguments-omit-required",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `describe`: missing argument for parameter `b`"
+  },
+  {
+    "name": "negative/default-arguments-positional-after-named",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `describe`: a positional argument cannot follow a named one"
+  },
+  {
+    "name": "negative/default-arguments-unknown-name",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `describe`: no parameter named `missing`"
+  },
+  {
+    "name": "negative/defer-return",
+    "mode": "check-fail",
+    "diagnostic_contains": "`return` is not allowed in a deferred statement"
+  },
+  {
+    "name": "negative/defer-return-in-body",
+    "mode": "check-fail",
+    "diagnostic_contains": "`return` is not allowed in a deferred statement"
+  },
+  {
+    "name": "negative/directives-align-too-large",
+    "mode": "check-fail",
+    "diagnostic_contains": "alignment 1638234 is out of range (0 to 4096)"
+  },
+  {
+    "name": "negative/directives-assert-false",
+    "mode": "check-fail",
+    "diagnostic_contains": "#assert failed: u32 is not eight bytes"
+  },
+  {
+    "name": "negative/directives-assert-in-struct",
+    "mode": "check-fail",
+    "diagnostic_contains": "#assert failed: `size_of(s64) <= 4` is false"
+  },
+  {
+    "name": "negative/directives-complete-missing-case",
+    "mode": "check-fail",
+    "diagnostic_contains": "#complete switch on Platform has no case for .MACOS"
+  },
+  {
+    "name": "negative/directives-insert-bad-syntax",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected expression, found `;`"
+  },
+  {
+    "name": "negative/directives-insert-non-constant",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot use local `text` in a compile-time expression: its value is only known at runtime"
+  },
+  {
+    "name": "negative/directives-insert-recursion",
+    "mode": "check-fail",
+    "diagnostic_contains": "macro expansion is too deeply nested"
+  },
+  {
+    "name": "negative/directives-insert-type-check",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `s64`, found `string`"
+  },
+  {
+    "name": "negative/directives-no-reset-member",
+    "mode": "check-fail",
+    "diagnostic_contains": "`#no_reset` marks a global variable, not a struct member"
+  },
+  {
+    "name": "negative/directives-run-failed-assert",
+    "mode": "check-fail",
+    "diagnostic_contains": "error during compile-time execution: assertion failed: arithmetic broke"
+  },
+  {
+    "name": "negative/directives-run-local",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot use local `local` in a compile-time expression: its value is only known at runtime"
+  },
+  {
+    "name": "negative/entry-point-arguments",
+    "mode": "check-fail",
+    "diagnostic_contains": "`main` must not take parameters"
+  },
+  {
+    "name": "negative/entry-point-compile-time-only",
+    "mode": "check-fail",
+    "diagnostic_contains": "`main` must not be compile-time only"
+  },
+  {
+    "name": "negative/entry-point-compiler",
+    "mode": "check-fail",
+    "diagnostic_contains": "`main` must not be marked `#compiler`"
+  },
+  {
+    "name": "negative/entry-point-foreign",
+    "mode": "check-fail",
+    "diagnostic_contains": "`main` must have a body"
+  },
+  {
+    "name": "negative/entry-point-intrinsic",
+    "mode": "check-fail",
+    "diagnostic_contains": "`main` must not be an intrinsic"
+  },
+  {
+    "name": "negative/entry-point-polymorphic",
+    "mode": "check-fail",
+    "diagnostic_contains": "polymorphic procedure `main` needs arguments to determine its types"
+  },
+  {
+    "name": "negative/entry-point-return-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "`main` returns a value"
+  },
+  {
+    "name": "negative/enums-flags-auto-after-mask",
+    "mode": "check-fail",
+    "diagnostic_contains": "the previous flag value 3 is not a single flag, so the next one cannot be assigned automatically"
+  },
+  {
+    "name": "negative/enums-not-integer-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "enum value must be an integer constant, found constant \"one\" of type string"
+  },
+  {
+    "name": "negative/enums-other-enum",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `Rank`, found `Other`"
+  },
+  {
+    "name": "negative/enums-to-bool",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `bool`, found `Rank`"
+  },
+  {
+    "name": "negative/enums-u8-overflow",
+    "mode": "check-fail",
+    "diagnostic_contains": "enum value 300 is out of range for the enum's type `u8`"
+  },
+  {
+    "name": "negative/enums-unknown-member",
+    "mode": "check-fail",
+    "diagnostic_contains": "enum `Rank` has no member `THIRD`"
+  },
+  {
+    "name": "negative/errors-call-non-procedure",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot call a value of type s64"
+  },
+  {
+    "name": "negative/errors-literal-division-by-zero",
+    "mode": "check-fail",
+    "diagnostic_contains": "division by zero in constant expression"
+  },
+  {
+    "name": "negative/errors-member-of-non-struct",
+    "mode": "check-fail",
+    "diagnostic_contains": "type `s64` has no member `value`"
+  },
+  {
+    "name": "negative/errors-missing-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `add`: missing argument for parameter `b`"
+  },
+  {
+    "name": "negative/errors-missing-parenthesis",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `)` to close the parenthesized expression, found `;`"
+  },
+  {
+    "name": "negative/errors-missing-semicolon",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `;` after statement, found `print`"
+  },
+  {
+    "name": "negative/errors-no-matching-overload",
+    "mode": "check-fail",
+    "diagnostic_contains": "no overload of `describe` matches these arguments"
+  },
+  {
+    "name": "negative/errors-poly-struct-without-arguments",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected a type, found a polymorphic struct"
+  },
+  {
+    "name": "negative/errors-redeclaration",
+    "mode": "check-fail",
+    "diagnostic_contains": "`count` is already declared in this scope"
+  },
+  {
+    "name": "negative/errors-reported-from-code",
+    "mode": "check-fail",
+    "diagnostic_contains": "the name `forbidden` is not allowed here"
+  },
+  {
+    "name": "negative/errors-runtime-division-by-zero",
+    "mode": "fault",
+    "exit_code": 1,
+    "error_contains": "integer division by zero"
+  },
+  {
+    "name": "negative/errors-struct-literal-mismatch",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `s64`, found `string`"
+  },
+  {
+    "name": "negative/errors-too-many-arguments",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `add`: too many arguments: it takes at most 2"
+  },
+  {
+    "name": "negative/errors-type-expected",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected a type, found constant 5 of type s64"
+  },
+  {
+    "name": "negative/errors-undeclared",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `ship_v_shot_target_angle`"
+  },
+  {
+    "name": "negative/errors-unknown-member",
+    "mode": "check-fail",
+    "diagnostic_contains": "type `Point` has no member `z`"
+  },
+  {
+    "name": "negative/errors-use-before-declaration",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `later`"
+  },
+  {
+    "name": "negative/errors-wrong-argument-type",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `add`: argument of type `string` does not match parameter type `s64`"
+  },
+  {
+    "name": "negative/for-expansion-named-missing",
+    "mode": "check-fail",
+    "diagnostic_contains": "no `missing_expansion` is visible for iterating over Bag"
+  },
+  {
+    "name": "negative/for-expansion-undefined",
+    "mode": "check-fail",
+    "diagnostic_contains": "no `for_expansion` is visible for iterating over Bag"
+  },
+  {
+    "name": "negative/for-loops-c-style-header",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `)` to end the parameter list, found `+=`"
+  },
+  {
+    "name": "negative/for-loops-float-range",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `s64`, found `float32`"
+  },
+  {
+    "name": "negative/for-loops-non-iterable",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot iterate over a value of type bool"
+  },
+  {
+    "name": "negative/for-loops-step-clause",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `;` after statement, found number"
+  },
+  {
+    "name": "negative/foreign-c-call-context",
+    "mode": "check-fail",
+    "diagnostic_contains": "`context` is not available here (procedure is #c_call or #no_context; use push_context)"
+  },
+  {
+    "name": "negative/foreign-c-call-native-call",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot call `native` without a context (use push_context in #c_call code)"
+  },
+  {
+    "name": "negative/foreign-library-in-struct",
+    "mode": "check-fail",
+    "diagnostic_contains": "a library is declared at the top level of a file, not inside a struct"
+  },
+  {
+    "name": "negative/foreign-multiple-returns",
+    "mode": "check-fail",
+    "diagnostic_contains": "foreign procedure `divide` returns 2 values, but the C calling convention returns one"
+  },
+  {
+    "name": "negative/foreign-native-to-c-callback",
+    "mode": "check-fail",
+    "diagnostic_contains": "no overload matches procedure type (*void, *void) -> s32 #c_call"
+  },
+  {
+    "name": "negative/imports-ambiguous-names",
+    "mode": "check-fail",
+    "diagnostic_contains": "Procedure call matches 2 possible overloads: `shared_name` is ambiguous for these arguments."
+  },
+  {
+    "name": "negative/imports-file-scope-hidden",
+    "mode": "check-fail",
+    "diagnostic_contains": "module `../modules/Spec_Imports_Counter` has no exported member `file_secret`"
+  },
+  {
+    "name": "negative/imports-load-missing-file",
+    "mode": "check-fail",
+    "diagnostic_contains": "file `no_such_file_for_load.jai` does not exist"
+  },
+  {
+    "name": "negative/imports-module-isolation",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `program_global`"
+  },
+  {
+    "name": "negative/imports-module-not-found",
+    "mode": "check-fail",
+    "diagnostic_contains": "module `Spec_Imports_No_Such_Module` not found"
+  },
+  {
+    "name": "negative/imports-selective-hidden-name",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `hidden_one`"
+  },
+  {
+    "name": "negative/imports-unknown-parameter",
+    "mode": "check-fail",
+    "diagnostic_contains": "argument `NO_SUCH` is not a parameter of this module"
+  },
+  {
+    "name": "negative/inlining-captures-local",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot access local `local` of an enclosing procedure"
+  },
+  {
+    "name": "negative/lambdas-capture-local",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot access local `base` of an enclosing procedure"
+  },
+  {
+    "name": "negative/lambdas-nested-procedure-local",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot access local `base` of an enclosing procedure"
+  },
+  {
+    "name": "negative/lambdas-nested-procedure-outside",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `hidden`"
+  },
+  {
+    "name": "negative/lambdas-run-local",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot access local `base` of an enclosing procedure"
+  },
+  {
+    "name": "negative/lexical-adjacent-strings",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `;` after statement, found string literal"
+  },
+  {
+    "name": "negative/lexical-integer-too-large",
+    "mode": "check-fail",
+    "diagnostic_contains": "constant 18446744073709551616 does not fit in s64"
+  },
+  {
+    "name": "negative/lexical-literal-out-of-range",
+    "mode": "check-fail",
+    "diagnostic_contains": "constant 256 does not fit in u8"
+  },
+  {
+    "name": "negative/lexical-unterminated-string",
+    "mode": "check-fail",
+    "diagnostic_contains": "unexpected character `\\`"
+  },
+  {
+    "name": "negative/macro-calls-missing-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `add_to`: missing argument for parameter `amount`"
+  },
+  {
+    "name": "negative/macro-scope-caller-local",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `counter`"
+  },
+  {
+    "name": "negative/macro-scope-macro-local-in-inserted-code",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `secret`"
+  },
+  {
+    "name": "negative/macro-scope-unexported-declaration",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `hidden_value`"
+  },
+  {
+    "name": "negative/macros-foreign",
+    "mode": "check-fail",
+    "diagnostic_contains": "macro"
+  },
+  {
+    "name": "negative/macros-hygiene",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `inner`"
+  },
+  {
+    "name": "negative/macros-local-type",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `Local`"
+  },
+  {
+    "name": "negative/macros-runtime-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot be used as a procedure value"
+  },
+  {
+    "name": "negative/macros-runtime-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot be used as a procedure value"
+  },
+  {
+    "name": "negative/modify-needs-polymorph",
+    "mode": "check-fail",
+    "diagnostic_contains": "`#modify` needs polymorph variables"
+  },
+  {
+    "name": "negative/modify-rejects-call",
+    "mode": "check-fail",
+    "diagnostic_contains": "n must be positive"
+  },
+  {
+    "name": "negative/modify-rejects-struct",
+    "mode": "check-fail",
+    "diagnostic_contains": "N must be positive"
+  },
+  {
+    "name": "negative/modify-result-must-be-bool",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `bool`"
+  },
+  {
+    "name": "negative/operator-overloading-assign",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot be overloaded"
+  },
+  {
+    "name": "negative/operator-overloading-not-bool",
+    "mode": "check-fail",
+    "diagnostic_contains": "operator ! must return bool"
+  },
+  {
+    "name": "negative/operators-narrowing",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `u8`, found `s64`"
+  },
+  {
+    "name": "negative/operators-no-increment",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected expression"
+  },
+  {
+    "name": "negative/operators-no-overload",
+    "mode": "check-fail",
+    "diagnostic_contains": "no `operator *`"
+  },
+  {
+    "name": "negative/operators-string-add",
+    "mode": "check-fail",
+    "diagnostic_contains": "operator + is not defined for string"
+  },
+  {
+    "name": "negative/overloading-ambiguous-polymorphic",
+    "mode": "check-fail",
+    "diagnostic_contains": "ambiguous"
+  },
+  {
+    "name": "negative/overloading-identical",
+    "mode": "check-fail",
+    "diagnostic_contains": "identical parameter types"
+  },
+  {
+    "name": "negative/overloading-no-match",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not match parameter type"
+  },
+  {
+    "name": "negative/overloading-non-constant",
+    "mode": "check-fail",
+    "diagnostic_contains": "already declared in this scope"
+  },
+  {
+    "name": "negative/overloading-non-procedure",
+    "mode": "check-fail",
+    "diagnostic_contains": "already declared in this scope"
+  },
+  {
+    "name": "negative/overloading-target-ambiguous",
+    "mode": "check-fail",
+    "diagnostic_contains": "2 overloads fit procedure type (s64)"
+  },
+  {
+    "name": "negative/overloading-value-ambiguous",
+    "mode": "check-fail",
+    "diagnostic_contains": "ambiguous overloaded procedure used as a value"
+  },
+  {
+    "name": "negative/pointers-argument-needs-pointer",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not match parameter type"
+  },
+  {
+    "name": "negative/pointers-level-mismatch",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not match"
+  },
+  {
+    "name": "negative/pointers-no-auto-dereference",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not match parameter type"
+  },
+  {
+    "name": "negative/polymorphic-functions-entry-point",
+    "mode": "check-fail",
+    "diagnostic_contains": "polymorphic procedure `main`"
+  },
+  {
+    "name": "negative/polymorphic-functions-unresolved-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "needs arguments to determine its types"
+  },
+  {
+    "name": "negative/polymorphic-parameters-no-arguments",
+    "mode": "check-fail",
+    "diagnostic_contains": "could not infer polymorphic type"
+  },
+  {
+    "name": "negative/polymorphic-parameters-return-only",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `T`"
+  },
+  {
+    "name": "negative/polymorphic-parameters-runtime-constant",
+    "mode": "check-fail",
+    "diagnostic_contains": "must be a compile-time constant"
+  },
+  {
+    "name": "negative/polymorphic-parameters-unbound",
+    "mode": "check-fail",
+    "diagnostic_contains": "could not infer polymorphic type `$U`"
+  },
+  {
+    "name": "negative/polymorphic-structs-constant-type",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected a type, found constant 5"
+  },
+  {
+    "name": "negative/polymorphic-structs-global",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected a type, found a polymorphic struct"
+  },
+  {
+    "name": "negative/polymorphic-structs-missing-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "missing argument for parameter `B`"
+  },
+  {
+    "name": "negative/polymorphic-structs-plain-member",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `T`"
+  },
+  {
+    "name": "negative/polymorphic-structs-recursion",
+    "mode": "check-fail",
+    "diagnostic_contains": "polymorphic instances"
+  },
+  {
+    "name": "negative/polymorphic-structs-runtime-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected a type, found a polymorphic struct"
+  },
+  {
+    "name": "negative/polymorphic-structs-size",
+    "mode": "check-fail",
+    "diagnostic_contains": "has no size until every parameter is given"
+  },
+  {
+    "name": "negative/polymorphic-types-array-dimension",
+    "mode": "check-fail",
+    "diagnostic_contains": "array kind mismatch"
+  },
+  {
+    "name": "negative/polymorphic-types-assert",
+    "mode": "check-fail",
+    "diagnostic_contains": "#assert failed"
+  },
+  {
+    "name": "negative/polymorphic-types-mismatch",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not match parameter type `s64`"
+  },
+  {
+    "name": "negative/polymorphic-types-outside-parameters",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `T`"
+  },
+  {
+    "name": "negative/polymorphic-types-restriction",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not satisfy the restriction"
+  },
+  {
+    "name": "negative/polymorphism-binary-operator",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch"
+  },
+  {
+    "name": "negative/polymorphism-oversized-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not match parameter type `s8`"
+  },
+  {
+    "name": "negative/polymorphism-procedure-type",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `T`"
+  },
+  {
+    "name": "negative/procedure-calls-file-scope",
+    "mode": "check-fail",
+    "diagnostic_contains": "not allowed at file scope"
+  },
+  {
+    "name": "negative/procedure-calls-missing-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "missing argument for parameter `b`"
+  },
+  {
+    "name": "negative/procedure-calls-no-match",
+    "mode": "check-fail",
+    "diagnostic_contains": "no procedure matches this call"
+  },
+  {
+    "name": "negative/procedure-calls-procedure-of-missing",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `missing`"
+  },
+  {
+    "name": "negative/procedure-types-argument-count",
+    "mode": "check-fail",
+    "diagnostic_contains": "no overload matches procedure type"
+  },
+  {
+    "name": "negative/procedure-types-bare-result",
+    "mode": "check-fail",
+    "diagnostic_contains": "a procedure type in a return type must be parenthesised"
+  },
+  {
+    "name": "negative/procedure-types-result-mismatch",
+    "mode": "check-fail",
+    "diagnostic_contains": "no overload matches procedure type"
+  },
+  {
+    "name": "negative/procedure-types-result-only-overloads",
+    "mode": "check-fail",
+    "diagnostic_contains": "identical parameter types"
+  },
+  {
+    "name": "negative/procedures-in-enum",
+    "mode": "check-fail",
+    "diagnostic_contains": "enum value must be an integer constant, found a procedure"
+  },
+  {
+    "name": "negative/procedures-untyped-parameter",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `x`"
+  },
+  {
+    "name": "negative/returns-branch-without-return",
+    "warning_contains": "not all control paths return a value"
+  },
+  {
+    "name": "negative/returns-missing-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "missing return value"
+  },
+  {
+    "name": "negative/returns-more-values-than-provided",
+    "mode": "check-fail",
+    "diagnostic_contains": "2 names but the call returns 1 value"
+  },
+  {
+    "name": "negative/returns-must-discarded",
+    "mode": "check-fail",
+    "diagnostic_contains": "the result of `init` is marked #must and cannot be discarded"
+  },
+  {
+    "name": "negative/returns-statement-after-return",
+    "warning_contains": "statements in block after `return` are never reached"
+  },
+  {
+    "name": "negative/returns-type-mismatch",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `s32`, found `float32`"
+  },
+  {
+    "name": "negative/returns-value-in-void",
+    "mode": "check-fail",
+    "diagnostic_contains": "too many return values (procedure returns 0)"
+  },
+  {
+    "name": "negative/returns-values-as-argument-list",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `f`: missing argument for parameter `b`"
+  },
+  {
+    "name": "negative/scope-export-file-scope-member",
+    "mode": "check-fail",
+    "diagnostic_contains": "is declared in `../modules/Export_Pack` but is not exported"
+  },
+  {
+    "name": "negative/scope-values-bind-unknown",
+    "mode": "check-fail",
+    "diagnostic_contains": "`missing` is not declared here, so there is nothing to bind"
+  },
+  {
+    "name": "negative/scope-values-caller-outside-macro",
+    "mode": "check-fail",
+    "diagnostic_contains": "#scope_caller is only valid as the default of a macro parameter"
+  },
+  {
+    "name": "negative/scope-values-caller-procedure",
+    "mode": "check-fail",
+    "diagnostic_contains": "a `Scope` parameter is only allowed on a macro"
+  },
+  {
+    "name": "negative/scope-values-defer-needs-scope",
+    "mode": "check-fail",
+    "diagnostic_contains": "this needs a `Scope`, but this is s64"
+  },
+  {
+    "name": "negative/scope-values-member-unknown",
+    "mode": "check-fail",
+    "diagnostic_contains": "`missing` is not declared in the given `Scope` or any scope enclosing it"
+  },
+  {
+    "name": "negative/scope-values-nested-procedure",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot access local `value` of an enclosing procedure"
+  },
+  {
+    "name": "negative/scope-values-runtime-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "a `Scope` exists only at compile time"
+  },
+  {
+    "name": "negative/scope-values-scope-not-open",
+    "mode": "check-fail",
+    "diagnostic_contains": "this scope is not open here"
+  },
+  {
+    "name": "negative/scopes-block-confined",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `inner`"
+  },
+  {
+    "name": "negative/scopes-data-scope-statement",
+    "mode": "check-fail",
+    "diagnostic_contains": "unexpected expression in struct body"
+  },
+  {
+    "name": "negative/scopes-file-leak",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `other_private`"
+  },
+  {
+    "name": "negative/scopes-global-assignment",
+    "mode": "check-fail",
+    "diagnostic_contains": "this statement is not allowed at file scope"
+  },
+  {
+    "name": "negative/scopes-global-block",
+    "mode": "check-fail",
+    "diagnostic_contains": "this statement is not allowed at file scope"
+  },
+  {
+    "name": "negative/scopes-imperative-procedure-order",
+    "mode": "check-fail",
+    "diagnostic_contains": "`first` is used above its declaration"
+  },
+  {
+    "name": "negative/scopes-redeclared",
+    "mode": "check-fail",
+    "diagnostic_contains": "`total` is already declared in this scope"
+  },
+  {
+    "name": "negative/static-if-excluded-must-parse",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected expression, found `;`"
+  },
+  {
+    "name": "negative/struct-initialization-array-short",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `[3] s64`, found `[2] s64`"
+  },
+  {
+    "name": "negative/struct-initialization-constant-runtime",
+    "mode": "check-fail",
+    "diagnostic_contains": "constant declaration needs a constant value"
+  },
+  {
+    "name": "negative/struct-initialization-too-many",
+    "mode": "check-fail",
+    "diagnostic_contains": "too many values for `Vec`"
+  },
+  {
+    "name": "negative/struct-initialization-unknown-member",
+    "mode": "check-fail",
+    "diagnostic_contains": "type `Vec` has no member `z`"
+  },
+  {
+    "name": "negative/struct-members-undefined",
+    "mode": "check-fail",
+    "diagnostic_contains": "type `Point` has no member `z`"
+  },
+  {
+    "name": "negative/struct-members-using-conflict",
+    "mode": "check-fail",
+    "diagnostic_contains": "the name `id` is brought in twice"
+  },
+  {
+    "name": "negative/structs-compare",
+    "mode": "check-fail",
+    "diagnostic_contains": "no `operator ==` for `Plain` and `Plain`"
+  },
+  {
+    "name": "negative/structs-identity-assign",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `Right`, found `Left`"
+  },
+  {
+    "name": "negative/structs-keyword-name",
+    "mode": "check-fail",
+    "diagnostic_contains": "`struct` is a keyword and cannot be declared"
+  },
+  {
+    "name": "negative/structs-recursive-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "contains itself (use a pointer)"
+  },
+  {
+    "name": "negative/type-inference-return-type-from-body",
+    "mode": "check-fail",
+    "diagnostic_contains": "too many return values (procedure returns 0)"
+  },
+  {
+    "name": "negative/type-inference-uninitialized-declaration",
+    "mode": "check-fail",
+    "diagnostic_contains": "declaration needs a type or a value"
+  },
+  {
+    "name": "negative/type-inference-variable-keeps-type",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `u8`, found `s64`"
+  },
+  {
+    "name": "negative/type-info-members-of-integer",
+    "mode": "check-fail",
+    "diagnostic_contains": "type `Type_Info_Integer` has no member `members`"
+  },
+  {
+    "name": "negative/types-bool-from-integer",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `bool`, found `s64`"
+  },
+  {
+    "name": "negative/types-bool-plus-integer",
+    "mode": "check-fail",
+    "diagnostic_contains": "`bool` and `s64` cannot be combined"
+  },
+  {
+    "name": "negative/types-distinct-needs-cast",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `Handle`, found `u32`"
+  },
+  {
+    "name": "negative/types-isa-from-integer",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot cast s64 to Fully_Pathed"
+  },
+  {
+    "name": "negative/types-minus-signedness",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `u8`, found `s8`"
+  },
+  {
+    "name": "negative/types-siblings-do-not-convert",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `Position3`, found `Velocity3`"
+  },
+  {
+    "name": "negative/unions-two-members",
+    "mode": "check-fail",
+    "diagnostic_contains": "[struct-union-members-overlap]: this value overlaps another in the literal of union Bits"
+  },
+  {
+    "name": "negative/using-bare-at-file-scope",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected expression, found `;`"
+  },
+  {
+    "name": "negative/using-conflicting-names",
+    "mode": "check-fail",
+    "diagnostic_contains": "`id` is ambiguous: more than one `using` variable has a member of that name"
+  },
+  {
+    "name": "negative/using-context-outside-imperative",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot use `using` on"
+  },
+  {
+    "name": "negative/using-name-declared",
+    "mode": "check-fail",
+    "diagnostic_contains": "`x` is already declared in this scope"
+  },
+  {
+    "name": "negative/workspaces-names-not-shared",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `only_here`",
+    "interpreter_only": true
+  },
+  {
+    "name": "plugins",
+    "interpreter_only": true
+  },
+  {
+    "name": "syntax-trees",
+    "interpreter_only": true
+  },
+  {
+    "name": "targets",
+    "interpreter_only": true
+  },
+  {
+    "name": "workspaces",
+    "interpreter_only": true,
+    "warning_contains": "workspaces: this warning is expected"
+  }
+]

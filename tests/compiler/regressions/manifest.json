@@ -11,16 +11,6 @@
     "interpreter_only": true
   },
   {
-    "name": "array-bounds-check-opt-out",
-    "unsupported_modes": [
-      "wasm-interp",
-      "wasm-native"
-    ],
-    "required_capabilities": [
-      "native Basic.exit assertion/termination path"
-    ]
-  },
-  {
     "name": "array-literal-view-lifetime",
     "unsupported_modes": [
       "wasm-interp",
@@ -312,16 +302,6 @@
     ]
   },
   {
-    "name": "must-return-values",
-    "unsupported_modes": [
-      "wasm-interp",
-      "wasm-native"
-    ],
-    "required_capabilities": [
-      "native Basic.exit assertion/termination path"
-    ]
-  },
-  {
     "name": "operator-ne-from-eq",
     "unsupported_modes": [
       "wasm-interp",
@@ -380,17 +360,6 @@
     "required_capabilities": [
       "native Basic.exit assertion/termination path"
     ]
-  },
-  {
-    "name": "rules-compile-time-execution",
-    "unsupported_modes": [
-      "wasm-interp",
-      "wasm-native"
-    ],
-    "required_capabilities": [
-      "native Process import and compile-time child process"
-    ],
-    "interpreter_only": true
   },
   {
     "name": "rules-must-and-discard",
@@ -452,16 +421,6 @@
   },
   {
     "name": "struct-literal-overrides-default-string",
-    "unsupported_modes": [
-      "wasm-interp",
-      "wasm-native"
-    ],
-    "required_capabilities": [
-      "native Basic.exit assertion/termination path"
-    ]
-  },
-  {
-    "name": "struct-literal-without-dot",
     "unsupported_modes": [
       "wasm-interp",
       "wasm-native"
@@ -734,14 +693,6 @@
   },
   {
     "name": "rules-compiler-records",
-    "interpreter_only": true
-  },
-  {
-    "name": "rules-directives-and-notes",
-    "interpreter_only": true
-  },
-  {
-    "name": "rules-workspaces",
     "interpreter_only": true
   },
   {

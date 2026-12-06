@@ -1,0 +1,4 @@
+#import "Basic";
+
+libc :: #system_library "libc";
+main :: () #foreign libc;

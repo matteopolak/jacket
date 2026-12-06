@@ -276,9 +276,34 @@ impl Compiler {
             self.check_instance_defaults(id, &sig, span)?;
         }
 
+        self.check_operator_declaration(id, &sig)?;
         crate::sema::speculative::keep_signature_movable(&sig);
         self.proc_memo_mut(id).sig = Some(sig.clone());
         Ok(sig)
+    }
+
+    /// Rejects the `operator` declarations the language has no use for: the assignment `=` and
+    /// the member dot are not overloadable, and `operator !` turns its operand into a `bool`.
+    fn check_operator_declaration(&mut self, id: ProcId, sig: &Signature) -> Result<()> {
+        let name = self.proc(id).name;
+        let span = self.proc(id).span;
+        let Some(symbol) = name.as_str().strip_prefix("operator") else {
+            return Ok(());
+        };
+
+        if matches!(symbol, "=" | ".") {
+            return err(
+                Code::OperatorNotOverloadable,
+                span,
+                format!("the operator `{symbol}` cannot be overloaded"),
+            );
+        }
+
+        if symbol == "!" && sig.returns.as_slice() != [TypeId::BOOL] {
+            return err(Code::OperatorNotBool, span, "operator ! must return bool");
+        }
+
+        Ok(())
     }
 
     /// Checks each default of the instance `id` of a polymorphic procedure against its

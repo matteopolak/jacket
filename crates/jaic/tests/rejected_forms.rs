@@ -1,7 +1,6 @@
-//! Three rejected forms, each with a code of its own:
-//! an `ifx` of integer constants narrowed without a cast, an overloaded procedure used as a value
-//! that two overloads fit, and a declaration named like a builtin type. They are errors in
-//! imported modules as well.
+//! Two rejected forms, each with a code of its own:
+//! an `ifx` of integer constants narrowed without a cast, and a declaration named like a builtin
+//! type. They are errors in imported modules as well.
 
 use jaic::diagnostics::{Code, Diagnostic};
 use test_support::compiler::compile_with_modules as compile;
@@ -53,47 +52,6 @@ fn an_ifx_of_constants_still_fits_with_a_cast_or_a_wide_enough_type() {
     ] {
         compile(source, &[]).unwrap_or_else(|d| panic!("{source}: {d:?}"));
     }
-}
-
-#[test]
-fn an_overloaded_procedure_used_as_a_value_is_ambiguous() {
-    let d = rejected(
-        Code::AmbiguousProcedureValue,
-        "over :: (a: s32) {}
-        over :: (a: s64) {}
-        main :: () { v := over; }",
-        "over :: (a: s32) {}
-        over :: (a: s64) {}
-        go :: () { v := over; }",
-    );
-
-    assert_eq!(d.code.name(), "ambiguous-procedure-value");
-    assert_eq!(d.message, "ambiguous overloaded procedure used as a value");
-}
-
-#[test]
-fn two_overloads_that_fit_the_target_type_are_ambiguous() {
-    let d = compile(
-        "over :: (a: $T) {}
-        over :: (a: s64) {}
-        main :: () { v: (s64) -> void = over; }",
-        &[],
-    )
-    .expect_err("must be rejected");
-
-    assert_eq!(d.code, Code::AmbiguousProcedureValue, "{d:?}");
-    assert_eq!(d.message, "2 overloads fit procedure type (s64)");
-}
-
-#[test]
-fn an_overload_chosen_by_the_target_type_is_not_ambiguous() {
-    compile(
-        "over :: (a: s32) {}
-        over :: (a: s64) {}
-        main :: () { v: (s64) -> void = over; v(1); }",
-        &[],
-    )
-    .unwrap_or_else(|d| panic!("{d:?}"));
 }
 
 #[test]

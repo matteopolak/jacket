@@ -833,9 +833,9 @@ impl Compiler {
     }
 
     /// An `#align N` value. Generated bindings use odd values (`#align 9`), so only the range is
-    /// checked; the bound keeps layout arithmetic from overflowing.
+    /// checked: it runs from 0 to 4096.
     pub(super) fn eval_align(&mut self, scope: ScopeId, expr: &ast::Expr) -> Result<u64> {
-        const MAX_ALIGN: i128 = 1 << 30;
+        const MAX_ALIGN: i128 = 4096;
         let n = self.eval_int(scope, expr)?;
 
         if !(0..=MAX_ALIGN).contains(&n) {

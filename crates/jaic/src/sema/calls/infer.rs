@@ -1126,8 +1126,15 @@ impl Compiler {
                     && self.ident_poly_struct_expr(scope, restriction)?.is_none()
                     && let Ok(want) = self.eval_type(scope, restriction)
                     && self.ty.types.as_struct(want).is_some()
-                    && self.ty.types.as_struct(ty).is_some()
-                    && !self.has_as_base(ty, want)
+                    && if self.ty.types.as_struct(ty).is_some() {
+                        !self.has_as_base(ty, want)
+                    } else {
+                        // A number, string or array is no struct at all; a pointer stands for its pointee.
+                        self.ty.types.is_integer(ty)
+                            || self.ty.types.is_float(ty)
+                            || ty == TypeId::BOOL
+                            || ty == TypeId::STRING
+                    }
                 {
                     return err(
                         Code::CallNotSatisfyRestriction,

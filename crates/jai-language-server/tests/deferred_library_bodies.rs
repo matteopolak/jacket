@@ -20,7 +20,7 @@ const PROGRAMS: &[&str] = &[
     // A struct laid out while `using` a global pointer to a struct that holds it.
     include_str!("../../../tests/compiler/regressions/using-global-of-own-struct.jai"),
     // Polymorphs, baked arguments and polymorphic structs.
-    include_str!("../../../tests/compiler/regressions/rules-polymorphism.jai"),
+    include_str!("../../../tests/spec/polymorphism.jai"),
     // A metaprogram that sees the stdlib bodies its workspace checks.
     include_str!("../../../tests/compiler/metaprograms/intercepted-stdlib-body-from-string.jai"),
 ];

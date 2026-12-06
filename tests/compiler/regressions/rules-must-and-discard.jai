@@ -1,4 +1,4 @@
-// `#must` results and `#discard` parameters (see also must-return-values.jai,
+// `#must` results and `#discard` parameters (see also tests/spec/returns.jai,
 // discard-parameters.jai and tests/corpus/negative/must-*.jai, discard-*.jai).
 #import "Basic"()(ENABLE_ASSERT = false);
 

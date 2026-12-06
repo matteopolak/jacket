@@ -8,6 +8,5 @@
  "tests/compiler/language/json-numeric-progress/main.jai|d-member|bits",
  "tests/compiler/language/json-numeric-progress/main.jai|d-member|text",
  "tests/compiler/regressions/for-expansion-pointer-among-poly-overloads.jai|c-blank|count",
- "tests/compiler/regressions/for-expansion-pointer-among-poly-overloads.jai|c-edit|count",
- "tests/compiler/regressions/rules-type-values-and-info.jai|c-blank|T"
+ "tests/compiler/regressions/for-expansion-pointer-among-poly-overloads.jai|c-edit|count"
 ]

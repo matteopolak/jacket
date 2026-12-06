@@ -61,6 +61,8 @@ Constant addresses, values returned from macros, and pointers to returned proced
 
 - A local declared from a float literal, such as `x := 0.1;`, takes the float type its first use needs.
 - A module parameter's type variable, such as `I` in `Basic`, no longer clashes with a program's own `I`.
+- A union literal that sets two members sharing storage is an error.
+- `using` of a value is an error when a member name matches an earlier local.
 - On Windows, jacket shows paths without the `\\?\` prefix and accepts backslashes in dependency paths.
 - On Windows, interpreter coverage is written when a program calls `ExitProcess`.
 - On Windows, the memory limit counts the C runtime's allocations.
@@ -78,6 +80,12 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - Array literals may drop the leading dot: `return [], [];`, `table: [256] u32 : [1, 2];`.
 - `*TABLE[i]` and `*CONSTANT.field` point at the constant's storage, not a stack copy (focai on Zulip).
 - `return x;` in a `#expand` macro without results is an error, as in a procedure, instead of dropping `x`.
+- A repeated cast modifier and a `;` inside a parameter list are errors.
+- A positional argument after a named one is an error.
+- A typed constant whose value has another type is an error.
+- `x := xx value;` is an error, since `xx` needs a type to convert to.
+- A backticked `push_context` outside a macro is an error.
+- `set_build_options` after a source file was added to the workspace is an error.
 - `it` in `for * TABLE` over a constant points at the constant's storage and stays valid after the procedure returns.
 - Returning or storing a pointer into a stack copy of a constant is an internal compiler error, not a miscompile.
 - `-interp` stops with "use of stack memory after its procedure returned" on a pointer to a returned procedure's local.
@@ -95,6 +103,13 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - A constant array element is a valid `case` value.
 - An array literal argument picks the overload whose element type its values convert to, instead of reporting an ambiguity.
 - An integer literal prefers an integer parameter over a float one when both overloads fit.
+- `defer return;` and a `return` inside a deferred block are errors (`return-in-defer`).
+- `#align` takes values up to 4096.
+- `#assert` inside a struct body is checked, and `#no_reset` on a struct member is an error (`no-reset-member`).
+- An automatic `enum_flags` value after a value that is not a single flag is an error.
+- `main` cannot be an `#intrinsic`, `#compiler` or `#compile_time` procedure.
+- A `#foreign` procedure that returns several values is an error.
+- A library directive inside a struct is an error (`library-not-at-top-level`).
 
 #### Standard library
 

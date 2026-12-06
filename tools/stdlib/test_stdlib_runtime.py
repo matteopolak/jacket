@@ -36,13 +36,13 @@ class CatalogueTests(unittest.TestCase):
         # Module tests run under `jacket test`, so only the compiler regressions are left.
         self.assertEqual({c["family"] for c in cases}, {"compiler"})
         self.assertTrue(
-            any(c["id"] == "compiler/array-bounds-check-opt-out" for c in cases)
+            any(c["id"] == "compiler/array-literal-view-lifetime" for c in cases)
         )
         self.assertFalse(any("tests/stdlib/" in str(c["path"]) for c in cases))
 
     def test_metaprogram_regressions_are_interpreter_only(self):
         only = [c["id"] for c in validated_entries() if c.get("interpreter_only")]
-        self.assertIn("compiler/rules-workspaces", only)
+        self.assertIn("spec/workspaces", only)
         self.assertGreaterEqual(len(only), 30)
         # Everything that creates a workspace of its own is marked, so a new one is not run five times.
         for case in validated_entries():

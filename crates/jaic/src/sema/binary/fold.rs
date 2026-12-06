@@ -55,6 +55,38 @@ impl Compiler {
             return Ok(folded);
         }
 
+        // A constant pointer moves by whole elements, and the distance between two pointers is a
+        // value of the running program, so it is not folded.
+        if matches!(op, BinOp::Add | BinOp::Sub) && self.ty.types.is_pointer(*lt) {
+            let (Value::Int(address), Value::Int(count)) = (lv, rv) else {
+                return Ok(None);
+            };
+
+            if self.ty.types.is_pointer(*rt) {
+                return Ok(None);
+            }
+
+            let pointee = self.ty.types.pointee(*lt).unwrap();
+            let size = if pointee == TypeId::VOID {
+                1
+            } else {
+                self.size_of(pointee, span)?
+            };
+            let offset = count.wrapping_mul(size as i128);
+            let moved = if op == BinOp::Add {
+                address.wrapping_add(offset)
+            } else {
+                address.wrapping_sub(offset)
+            };
+
+            return Ok(Some(Operand::Const {
+                ty: *lt,
+                value: Value::Int(moved & i128::from(u64::MAX)),
+                untyped: false,
+                origin: Origin::Computed,
+            }));
+        }
+
         let untyped = *lu && *ru;
         let is_shift = matches!(op, BinOp::Shl | BinOp::Shr | BinOp::Rotl | BinOp::Rotr);
         let plain_int = |c: &Self, t: TypeId| {

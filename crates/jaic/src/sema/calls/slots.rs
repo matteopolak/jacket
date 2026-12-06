@@ -207,6 +207,8 @@ pub(super) fn assign_slots(
     let mut slots: Vec<Option<Slot>> = vec![None; params.len()];
     let variadic_index = params.iter().position(ParamShape::variadic);
     let mut positional = 0usize;
+    // The last argument was named for a parameter that is not the variadic one.
+    let mut after_named = false;
 
     for (i, arg) in args.iter().enumerate() {
         if names_poly_var(params.iter().map(ParamShape::name), arg, poly_vars) {
@@ -289,6 +291,7 @@ pub(super) fn assign_slots(
             } else {
                 p + 1
             };
+            after_named = Some(p) != variadic_index;
 
             continue;
         }
@@ -298,6 +301,18 @@ pub(super) fn assign_slots(
             && Some(positional) != variadic_index
         {
             positional += 1;
+        }
+
+        // Once an argument is named, the ones after it are named too, unless they go to the variadic parameter.
+        if after_named && Some(positional) != variadic_index && positional < params.len() {
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::CallMismatch,
+                    arg.span,
+                    "a positional argument cannot follow a named one",
+                )
+                .with_help("name this argument too"),
+            ));
         }
 
         if positional >= params.len() {
