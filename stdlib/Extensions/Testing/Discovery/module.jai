@@ -21,7 +21,7 @@
 get_plugin :: () -> *Metaprogram_Plugin {
     plugin := New(Discovery);
     plugin.init = init;
-    plugin.add_source = add_source;
+    plugin.before_intercept = set_entry_point;
     plugin.message = message;
     plugin.log_help = log_help;
 
@@ -74,7 +74,9 @@ log_help :: (plugin: *Metaprogram_Plugin) {
     print("Testing/Discovery: takes the option `list` (name the compile-time tests without running them); it prints the tests it found and the code it adds, for jacket test.\n");
 }
 
-add_source :: (plugin: *Metaprogram_Plugin) {
+// Names the entry point before any source is added: another plugin may add some in its `add_source`, and a
+// workspace's build options cannot change after that.
+set_entry_point :: (plugin: *Metaprogram_Plugin, flags: *Intercept_Flags) {
     options := get_build_options(plugin.workspace);
     options.entry_point_name = ENTRY_POINT;
 
