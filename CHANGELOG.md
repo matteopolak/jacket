@@ -205,6 +205,14 @@ Semantic colours, diagnostics order, edits near local constants, hovers over unk
 - Inlay hints on `for` loops read as `for value: T, index: s64: xs`, and now cover named variables. (#95, @Sorrow-Scarlet)
 - Inlay hints on `for` loops also cover custom iterators, `for:name xs` and `for value, key: table`.
 
+#### Maintainer tools
+
+Benchmarks and differential tests cover jaic only.
+
+- `just lockdown`, `locked` and `compare` and `compare_compilers.py` are removed.
+- `bench probe`, `bench wsb` and `bench compare --other-linker` are removed; `bench compare` times two jaic builds.
+- The Linux container script reads its module folder from `JAIC_STDLIB_DIR`.
+
 ## [0.44.0] - 2026-12-02
 
 Game and graphics libraries: vectors, colors, easing, geometry, spatial indexes, noise and data packing. Diagnostics show highlighted code, and doc examples test three times faster.
@@ -1397,7 +1405,7 @@ Faster leak reports, Csv, Json trees and language server, plus fixes to here-str
 ### Fixed
 
 - In a cross build, a `Long_Double` computed by `#run` is converted to the target's `long double` format instead of failing with a type mismatch, and `#run` code in a file only the target program loads no longer tries to load the target's native libraries.
-- `Bindings_Generator` prints C++ virtual methods in the official layout: a `Name_VTable` record with `#cpp_method` slots, derived records that hold their base with `#as using,except(vtable)` and `#overlay`, and a `Record_method` wrapper for each method. (#39, @max3a3)
+- `Bindings_Generator` prints C++ virtual methods as a `Name_VTable` record with `#cpp_method` slots, derived records that hold their base with `#as using,except(vtable)` and `#overlay`, and a `Record_method` wrapper for each method. (#39, @max3a3)
 - `Bindings_Generator` lays out C bitfields like the C compiler does, in one `__bitfield` field per storage unit, and writes `set_member` and `get_member` procedures after the record; packed records and `#pragma pack` keep their layout. (#38, @max3a3)
 - `d3d11`, `d3d12`, `ImGui` and `macOS` records that hold a union or bitfield have the size and field offsets of the C records: `D3D12_ROOT_PARAMETER`, `D3D12_BARRIER_GROUP`, the ray tracing and render pass descriptors, `D3D11_VIDEO_PROCESSOR_COLOR_SPACE`, `ImFontGlyph` and the `mach_msg_ool_*` descriptors.
 - `Bindings_Generator` prints a function that returns a procedure, such as `int (*XSynchronize(Display *, int))(Display *)`, so that it can be called; before, the declaration was read as a procedure type.
@@ -1722,7 +1730,7 @@ Kept: `JAIC_STDLIB`, `JAIC_NATIVE_LIBS`, `JAIC_LINKER`, `JAIC_AR`, `JAIC_CACHE_D
 
 ## [0.19.1] - 2026-10-18
 
-Restores stdlib compatibility and makes `jaic` faster. Several stdlib changes in 0.19.0 made observable behaviour differ from the official standard library; they are reverted, and UTF-8 decoding of malformed input now matches it too.
+Restores stdlib compatibility and makes `jaic` faster. Several stdlib changes in 0.19.0 changed observable behaviour; they are reverted, and UTF-8 decoding of malformed input is restored.
 
 ### Performance
 
@@ -1945,7 +1953,7 @@ Programs that import `Http` now link mbedTLS (about 1 MB).
 
 ### Fixes
 
-- `Bindings_Generator` enums match the official generator's: a shared camel-case prefix is stripped (with the C names kept as aliases), member comments are left out, empty structs print as `struct {}`, Windows targets get `s32` for plain C enums, and negative values in unsigned enums print as hex.
+- `Bindings_Generator` enums strip a shared camel-case prefix (with the C names kept as aliases), leave out member comments, print empty structs as `struct {}`, use `s32` for plain C enums on Windows, and print negative values in unsigned enums as hex.
 
 ## [0.14.0] - 2026-10-12
 
@@ -1998,7 +2006,7 @@ Projects built by a metaprogram, like Focus, now check, hover and go to definiti
 
 ### Fixes
 
-- `MeowHash` works on x64 and matches the official Meow hash 0.5 digests.
+- `MeowHash` works on x64 and gives the Meow hash 0.5 digests.
 - `syscall` works in `#asm` blocks on x86-64.
 - `*Name` of a polymorphic struct without arguments is a pointer to it, not an error.
 - A loop value named `it_index` no longer causes an internal compiler error.
