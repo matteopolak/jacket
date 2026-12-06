@@ -16,7 +16,7 @@
 #   LINUX_X64_IMAGE        image (default docker.io/library/rust:1-bookworm)
 #   LINUX_MEMORY, LINUX_CPUS  VM size (default 8G and 4; rustc is killed in a smaller VM)
 #   CROSS_MEMORY, CROSS_CPUS  size of the cross container (default 4G and 2; never above 4G on a 16 GiB Mac)
-#   JAIC_OFFICIAL_MODULES  host folder of a module set used as JAIC_STDLIB (mounted read-only at /modules)
+#   JAIC_STDLIB_DIR       host folder of a module set used as JAIC_STDLIB (mounted read-only at /modules)
 #   LINUX_X64_NETWORK=1    lets `build` and `test` use the network (only to fetch crates the cache lacks)
 #   CROSS_IMAGE            the cross image (default jacket-cross:bookworm, built by `sysroots`)
 #   CROSS_SCRATCH          folder `cross-up` mounts read-write (default none; $TMPDIR is always mounted)
@@ -90,8 +90,8 @@ case "$cmd" in
   run | shell)
     extra=()
     jaic_env=(--env "JAIC_STDLIB=/repo/stdlib")
-    if [ -n "${JAIC_OFFICIAL_MODULES:-}" ]; then
-      extra+=(--volume "$JAIC_OFFICIAL_MODULES:/modules:ro")
+    if [ -n "${JAIC_STDLIB_DIR:-}" ]; then
+      extra+=(--volume "$JAIC_STDLIB_DIR:/modules:ro")
       jaic_env=(--env "JAIC_STDLIB=/modules")
     fi
     while [ $# -gt 0 ]; do
