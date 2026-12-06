@@ -48,6 +48,10 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - Inlay hints on `for` loops read as `for value: T, index: s64: xs` and cover custom iterators. (#95, @Sorrow-Scarlet)
 - Auto-import completion skips the files a module loads for other platforms, so imports appear sooner.
 
+#### Editors
+
+- The natvis shows signed integers in `Any`, type names without quotes and `Table` keys without extra brackets.
+
 ## [0.44.0] - 2026-12-02
 
 Game and graphics libraries: vectors, colors, easing, geometry, spatial indexes, noise and data packing. Diagnostics show highlighted code, and doc examples test three times faster.

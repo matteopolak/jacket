@@ -56,7 +56,7 @@
         <Loop>
           <Break Condition="i &gt;= entries.count"/>
           <If Condition="entries.data[i].hash &gt;= 2">
-            <Item Name="[{entries.data[i].key}]">entries.data[i].value</Item>
+            <Item Name="{entries.data[i].key}">entries.data[i].value</Item>
           </If>
           <Exec>i++</Exec>
         </Loop>
@@ -83,13 +83,13 @@
   <!-- Any: the type and a pointer to the value. Scalars and strings are shown, anything else as an address. -->
   <Type Name="Any">
     <DisplayString Condition="type == 0">null</DisplayString>
-    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 1 &amp;&amp; ((Type_Info_Integer *) type)-&gt;signed">({*type}) {*(signed char *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 1 &amp;&amp; *(bool *) (type + 1)">({*type}) {*(signed char *) value_pointer}</DisplayString>
     <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 1">({*type}) {*(unsigned char *) value_pointer}</DisplayString>
-    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 2 &amp;&amp; ((Type_Info_Integer *) type)-&gt;signed">({*type}) {*(short *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 2 &amp;&amp; *(bool *) (type + 1)">({*type}) {*(short *) value_pointer}</DisplayString>
     <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 2">({*type}) {*(unsigned short *) value_pointer}</DisplayString>
-    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 4 &amp;&amp; ((Type_Info_Integer *) type)-&gt;signed">({*type}) {*(int *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 4 &amp;&amp; *(bool *) (type + 1)">({*type}) {*(int *) value_pointer}</DisplayString>
     <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 4">({*type}) {*(unsigned int *) value_pointer}</DisplayString>
-    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 8 &amp;&amp; ((Type_Info_Integer *) type)-&gt;signed">({*type}) {*(__int64 *) value_pointer}</DisplayString>
+    <DisplayString Condition="type-&gt;type == 0 &amp;&amp; type-&gt;runtime_size == 8 &amp;&amp; *(bool *) (type + 1)">({*type}) {*(__int64 *) value_pointer}</DisplayString>
     <DisplayString Condition="type-&gt;type == 0">({*type}) {*(unsigned __int64 *) value_pointer}</DisplayString>
     <DisplayString Condition="type-&gt;type == 1 &amp;&amp; type-&gt;runtime_size == 4">({*type}) {*(float *) value_pointer}</DisplayString>
     <DisplayString Condition="type-&gt;type == 1">({*type}) {*(double *) value_pointer}</DisplayString>
@@ -103,15 +103,17 @@
   </Type>
 
   <!-- Type_Info and the descriptors that embed it: the name of the type described. The base type
-       shows a name by tag; the struct and enum descriptors carry their own. -->
+       shows a name by tag; the struct and enum descriptors carry their own, printed without quotes
+       (`s8b`). `signed` is a C++ keyword the expression evaluator cannot use as a member name, so
+       the flag after the 16-byte header is read as a bool. -->
   <Type Name="Type_Info">
-    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 1 &amp;&amp; ((Type_Info_Integer *) this)-&gt;signed">s8</DisplayString>
+    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 1 &amp;&amp; *(bool *) (this + 1)">s8</DisplayString>
     <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 1">u8</DisplayString>
-    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 2 &amp;&amp; ((Type_Info_Integer *) this)-&gt;signed">s16</DisplayString>
+    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 2 &amp;&amp; *(bool *) (this + 1)">s16</DisplayString>
     <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 2">u16</DisplayString>
-    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 4 &amp;&amp; ((Type_Info_Integer *) this)-&gt;signed">s32</DisplayString>
+    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 4 &amp;&amp; *(bool *) (this + 1)">s32</DisplayString>
     <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 4">u32</DisplayString>
-    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 8 &amp;&amp; ((Type_Info_Integer *) this)-&gt;signed">s64</DisplayString>
+    <DisplayString Condition="type == 0 &amp;&amp; runtime_size == 8 &amp;&amp; *(bool *) (this + 1)">s64</DisplayString>
     <DisplayString Condition="type == 0">u64</DisplayString>
     <DisplayString Condition="type == 1 &amp;&amp; runtime_size == 4">float32</DisplayString>
     <DisplayString Condition="type == 1">float64</DisplayString>
@@ -120,12 +122,12 @@
     <DisplayString Condition="type == 4">*{*((Type_Info_Pointer *) this)-&gt;pointer_to}</DisplayString>
     <DisplayString Condition="type == 5">procedure</DisplayString>
     <DisplayString Condition="type == 6">void</DisplayString>
-    <DisplayString Condition="type == 7">{((Type_Info_Struct *) this)-&gt;name}</DisplayString>
+    <DisplayString Condition="type == 7">{((Type_Info_Struct *) this)-&gt;name.data,[((Type_Info_Struct *) this)-&gt;name.count]s8b}</DisplayString>
     <DisplayString Condition="type == 8 &amp;&amp; ((Type_Info_Array *) this)-&gt;array_type == 0">[{((Type_Info_Array *) this)-&gt;array_count}] {*((Type_Info_Array *) this)-&gt;element_type}</DisplayString>
     <DisplayString Condition="type == 8 &amp;&amp; ((Type_Info_Array *) this)-&gt;array_type == 1">[] {*((Type_Info_Array *) this)-&gt;element_type}</DisplayString>
     <DisplayString Condition="type == 8">[..] {*((Type_Info_Array *) this)-&gt;element_type}</DisplayString>
     <DisplayString Condition="type == 10">Any</DisplayString>
-    <DisplayString Condition="type == 11">{((Type_Info_Enum *) this)-&gt;name}</DisplayString>
+    <DisplayString Condition="type == 11">{((Type_Info_Enum *) this)-&gt;name.data,[((Type_Info_Enum *) this)-&gt;name.count]s8b}</DisplayString>
     <DisplayString Condition="type == 13">Type</DisplayString>
     <DisplayString>type {type}</DisplayString>
   </Type>
@@ -136,7 +138,7 @@
   <Type Name="Type_Info_Pointer"><DisplayString>{*(Type_Info *) this}</DisplayString></Type>
   <Type Name="Type_Info_Procedure"><DisplayString>{*(Type_Info *) this}</DisplayString></Type>
   <Type Name="Type_Info_Array"><DisplayString>{*(Type_Info *) this}</DisplayString></Type>
-  <Type Name="Type_Info_Struct"><DisplayString>{name}</DisplayString></Type>
-  <Type Name="Type_Info_Enum"><DisplayString>{name}</DisplayString></Type>
+  <Type Name="Type_Info_Struct"><DisplayString>{name.data,[name.count]s8b}</DisplayString></Type>
+  <Type Name="Type_Info_Enum"><DisplayString>{name.data,[name.count]s8b}</DisplayString></Type>
 
 </AutoVisualizer>
