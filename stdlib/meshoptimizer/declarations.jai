@@ -4,6 +4,12 @@
 
 #scope_file
 
+#if OS == .MACOS {
+    link_cpp :: #library,system,link_always "c++"; @native(external)
+} else #if OS == .LINUX {
+    link_stdcxx :: #library,system,link_always "stdc++"; @native(external)
+}
+
 libmeshoptimizer :: #library,system "meshoptimizer";
 
 #scope_export
