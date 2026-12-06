@@ -230,6 +230,7 @@ jailint [options] [paths...]
 | `--check-time-limit <seconds>` | Seconds each program may take to check before its check stops with partial results; every program gets the whole limit, and the run as a whole has none (default: 10; 0: no limit) |
 | `--manifest <file>` | Write JSON source-check coverage and actual target contexts |
 | `--context <program file>` | Check an enclosing program; report only the requested paths |
+| `--library` | With `--context`: report a declaration of the requested files that nothing outside them uses |
 | `--checked-files <file>` | Write the actual checked paths, one per line |
 | `--allow-incomplete` | Count programs that do not compile on this target without failing the run |
 | `--list` | List the rules and their default levels |
