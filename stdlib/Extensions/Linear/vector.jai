@@ -1091,7 +1091,7 @@ element_product :: inline (v: $V/Vec) -> V.T #modify {
 // Whether every element is finite: not infinite and not NaN.
 //
 // ```jai
-// zero := 0.0;
+// zero: float = 0.0;
 // assert(is_finite(Vec2.{ 1, 2 }) && !is_finite(Vec2.{ 1, 1 / zero }));
 // ```
 is_finite :: inline (v: $V/Vec) -> bool #modify {
@@ -1103,7 +1103,7 @@ is_finite :: inline (v: $V/Vec) -> bool #modify {
 // Whether any element is NaN.
 //
 // ```jai
-// zero := 0.0;
+// zero: float = 0.0;
 // assert(is_nan(Vec2.{ 1, zero / zero }) && !is_nan(Vec2.ONE));
 // ```
 is_nan :: inline (v: $V/Vec) -> bool #modify {

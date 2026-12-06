@@ -14,7 +14,7 @@ symmetric_edges :: (fov_y: float32, aspect: float32, near: float32) -> top: floa
 }
 
 centered_frustums_match_the_perspective_projections :: () {
-    fov, aspect, near, far := 1.1, 1.6, 0.3, 90.0;
+    fov, aspect, near, far: float = 1.1, 1.6, 0.3, 90.0;
     top, right := symmetric_edges(fov, aspect, near);
 
     expect(approx_equal(frustum_rh_zo(Mat4, -right, right, -top, top, near, far), perspective_rh_zo(Mat4, fov, aspect, near, far), 1.0e-5), "rh zo");
@@ -24,7 +24,7 @@ centered_frustums_match_the_perspective_projections :: () {
 } @test
 
 off_center_frustums_map_the_near_and_far_corners :: () {
-    left, right, bottom, top, near, far := -0.5, 2.0, -1.0, 0.25, 1.0, 20.0;
+    left, right, bottom, top, near, far: float = -0.5, 2.0, -1.0, 0.25, 1.0, 20.0;
 
     // The right-handed camera looks down -Z: the near plane's corners go to the corners of the cube.
     rh_zo := frustum_rh_zo(Mat4, left, right, bottom, top, near, far);
@@ -235,7 +235,8 @@ rotation_translation_is_a_placement_without_scale :: () {
 } @test
 
 two_dimensional_placements_round_trip :: () {
-    factors, angle, shift := Vec2.{ 2, 3 }, 0.6, Vec2.{ -4, 5 };
+    factors, shift := Vec2.{ 2, 3 }, Vec2.{ -4, 5 };
+    angle: float = 0.6;
     m := from_scale_angle_translation(Mat3, factors, angle, shift);
     a := from_scale_angle_translation(Affine2, factors, angle, shift);
 

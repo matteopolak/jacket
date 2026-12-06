@@ -387,7 +387,7 @@ query_radius :: (bvh: *$B/Bvh, center: Vec(B.N, B.T), radius: B.T, results: *[..
 //     .{ 2, Aabb3.{ min = Vec3.{ -1, -1, 5 }, max = Vec3.{ 1, 1, 6 } } },
 // ]);
 // defer deinit(*bvh);
-// f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(90.0), 1, 1, 100));
+// f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 100));
 // found: [..] int;
 // defer array_free(found);
 // query_frustum(*bvh, f, *found);

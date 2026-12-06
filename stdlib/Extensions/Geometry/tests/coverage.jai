@@ -149,7 +149,7 @@ a_ray_hits_an_orthographic_frustum_like_the_box_it_is :: (ray: Ray3, box: Aabb3)
 
 a_ray_meets_a_perspective_frustum_where_its_planes_say :: (ray: Ray3, seed: Quat) {
     view := look_at_rh(Mat4, Vec3.{ 1, 2, 3 }, Vec3.{ 1, 2, 3 } + seed * Vec3.NEG_Z, Vec3.Y);
-    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(70.0), 1.5, 0.5, 40) * view);
+    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 70.0), 1.5, 0.5, 40) * view);
 
     hit, ok := raycast(ray, f);
 
@@ -188,7 +188,7 @@ a_ray_meets_a_perspective_frustum_where_its_planes_say :: (ray: Ray3, seed: Quat
 } @test @property(400) @generate(any_ray3) @generate(any_quat)
 
 a_ray_starting_inside_a_frustum_hits_at_zero :: () {
-    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(90.0), 1, 1, 10));
+    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 10));
     ray := Ray3.{ Vec3.{ 0, 0, -5 }, Vec3.NEG_Z };
 
     hit, ok := raycast(ray, f);
@@ -204,7 +204,7 @@ a_ray_starting_inside_a_frustum_hits_at_zero :: () {
     expect(!ok, "away from the frustum");
 
     // A frustum with an infinite far plane is open: a ray along the axis enters and never leaves.
-    open := frustum_zo(Frustum, perspective_infinite_reverse_rh_zo(Mat4, radians(90.0), 1, 1));
+    open := frustum_zo(Frustum, perspective_infinite_reverse_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1));
 
     hit, ok = raycast(Ray3.{ Vec3.ZERO, Vec3.NEG_Z }, open);
     enter, exit, interval_ok = ray_interval(Ray3.{ Vec3.ZERO, Vec3.NEG_Z }, open);
@@ -222,7 +222,7 @@ sample_segment :: (s: Segment3) -> [21] Vec3 {
 
 a_segment_classifies_by_where_its_points_lie :: (s: Segment3, seed: Quat) {
     view := look_at_rh(Mat4, Vec3.ZERO, seed * Vec3.NEG_Z, Vec3.Y);
-    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(80.0), 1, 0.5, 30) * view);
+    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 80.0), 1, 0.5, 30) * view);
     state := classify(f, s);
 
     seen := false;
@@ -247,7 +247,7 @@ a_segment_classifies_by_where_its_points_lie :: (s: Segment3, seed: Quat) {
 
 a_capsule_classifies_by_where_its_axis_lies :: (c: Capsule3, seed: Quat) {
     view := look_at_rh(Mat4, Vec3.ZERO, seed * Vec3.NEG_Z, Vec3.Y);
-    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(80.0), 1, 0.5, 30) * view);
+    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 80.0), 1, 0.5, 30) * view);
     state := classify(f, c);
 
     for p: sample_segment(Segment3.{ c.a, c.b }) {
@@ -266,7 +266,7 @@ a_capsule_classifies_by_where_its_axis_lies :: (c: Capsule3, seed: Quat) {
 
 a_triangle_classifies_by_where_its_points_lie :: (t: Triangle3, seed: Quat) {
     view := look_at_rh(Mat4, Vec3.ZERO, seed * Vec3.NEG_Z, Vec3.Y);
-    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(80.0), 1, 0.5, 30) * view);
+    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 80.0), 1, 0.5, 30) * view);
     state := classify(f, t);
 
     seen := false;
@@ -290,7 +290,7 @@ a_triangle_classifies_by_where_its_points_lie :: (t: Triangle3, seed: Quat) {
 } @test @property(500) @generate(any_triangle3) @generate(any_quat)
 
 shapes_inside_and_outside_a_frustum_are_told_apart :: () {
-    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(90.0), 1, 1, 10));
+    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 10));
 
     expect(classify(f, Segment3.{ Vec3.{ 0, 0, -3 }, Vec3.{ 0, 0, -6 } }) == .INSIDE, "a segment inside");
     expect(classify(f, Segment3.{ Vec3.{ 0, 0, -3 }, Vec3.{ 0, 0, -20 } }) == .INTERSECTING, "a segment leaving through the far plane");

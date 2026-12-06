@@ -90,7 +90,7 @@ operator == :: inline (a: $O/Obb, b: O) -> bool {
 //
 // ```jai
 // #import "Extensions/Linear";
-// proj := perspective_rh_zo(Mat4, radians(90.0), 1, 1, 10);
+// proj := perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 10);
 // assert(frustum_zo(Frustum, proj) == frustum_zo(Frustum, proj));
 // ```
 operator == :: inline (a: $F/Frustum_Of, b: F) -> bool {

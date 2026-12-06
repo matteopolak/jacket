@@ -25,7 +25,7 @@ array_elements_are_spaced_sixteen_bytes_apart :: () {
 
 constructors_match_the_packed_matrix :: () {
     q := from_axis_angle(Quat, normalize(Vec3.{ 1, 2, 3 }), 0.7);
-    angle := 0.9;
+    angle: float = 0.9;
     axis := normalize(Vec3.{ -1, 0.5, 2 });
 
     expect(convert(Mat3, rotation_x(Mat3A, angle)) == rotation_x(Mat3, angle), "rotation_x");

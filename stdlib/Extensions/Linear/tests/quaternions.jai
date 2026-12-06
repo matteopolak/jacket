@@ -212,7 +212,7 @@ axis_angle_round_trips :: () {
 } @test
 
 rotating_vectors_matches_the_matrix :: () {
-    qrz := rotation_z(Quat, deg(90.0));
+    qrz := rotation_z(Quat, deg(cast(float) 90.0));
 
     expect(approx_equal(Vec3.Y, qrz * Vec3.X, QUAT_EPS) && approx_equal(Vec3.Y, -qrz * Vec3.X, QUAT_EPS), "qrz X");
     expect(approx_equal(Vec3.NEG_X, qrz * Vec3.Y, QUAT_EPS) && approx_equal(Vec3.NEG_X, -qrz * Vec3.Y, QUAT_EPS), "qrz Y");
@@ -221,7 +221,7 @@ rotating_vectors_matches_the_matrix :: () {
 
     expect(approx_equal(Vec3.Y, mrz * Vec3.X, QUAT_EPS) && approx_equal(Vec3.NEG_X, mrz * Vec3.Y, QUAT_EPS), "mrz");
 
-    qrx := rotation_x(Quat, deg(90.0));
+    qrx := rotation_x(Quat, deg(cast(float) 90.0));
 
     expect(approx_equal(Vec3.X, qrx * Vec3.X, QUAT_EPS) && approx_equal(Vec3.Z, qrx * Vec3.Y, QUAT_EPS), "qrx");
     mrx := from_quat(Mat3, qrx);

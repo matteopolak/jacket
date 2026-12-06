@@ -217,7 +217,7 @@ bounds :: (shape: $S/Sphere) -> Aabb(S.N, S.T) {
 //
 // ```jai
 // #import "Extensions/Linear";
-// o := Obb2.{ center = Vec2.ZERO, half_extents = Vec2.{ 2, 1 }, axes = rotation(Mat2, radians(90.0)) };
+// o := Obb2.{ center = Vec2.ZERO, half_extents = Vec2.{ 2, 1 }, axes = rotation(Mat2, radians(cast(float) 90.0)) };
 // assert(approx_equal(bounds(o).max, Vec2.{ 1, 2 }, 1.0e-6));
 // ```
 bounds :: (shape: $S/Obb) -> Aabb(S.N, S.T) {
@@ -353,7 +353,7 @@ bounding_sphere :: (points: [] Vec($N, $T)) -> Sphere(N, T) {
 // box := Aabb3.{ min = Vec3.{ -1, -1, -1 }, max = Vec3.ONE };
 // moved := transform(box, translation(Mat4, Vec3.{ 10, 0, 0 }));
 // assert(moved == Aabb3.{ min = Vec3.{ 9, -1, -1 }, max = Vec3.{ 11, 1, 1 } });
-// quarter := transform(box, rotation_z(Affine3, radians(90.0)));
+// quarter := transform(box, rotation_z(Affine3, radians(cast(float) 90.0)));
 // assert(approx_equal(quarter.max, Vec3.ONE, 1.0e-6));
 // ```
 transform :: (box: $A/Aabb, m: $M) -> A #modify {

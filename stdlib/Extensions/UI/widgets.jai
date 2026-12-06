@@ -562,7 +562,7 @@ tab :: (text: string, active: bool, options: Tab_Options = .{}, loc := #caller_l
 // An open split: the two panes are visited with `for pane: split(...)`.
 //
 // ```jai
-// width := 150.0;
+// width: float = 150.0;
 // ui := headless(.{ width = 400, height = 200 });
 // defer free_ui(*ui);
 // frame(*ui, *width, (w: *float) {
@@ -602,7 +602,7 @@ Split_Options :: struct {
 // - loc: the call site. It identifies the widget from one frame to the next, so leave the default.
 //
 // ```jai
-// width := 150.0;
+// width: float = 150.0;
 // ui := headless(.{ width = 400, height = 200 });
 // defer free_ui(*ui);
 // frame(*ui, *width, (w: *float) {
@@ -662,7 +662,7 @@ for_expansion :: (s: Split, body: Code, flags: For_Flags) #expand {
 //
 // ```jai,no_run
 // // split() draws it for you; a custom layout calls it between its own panes
-// width := 150.0;
+// width: float = 150.0;
 // for pane: split(.HORIZONTAL, *width) {
 //     label("pane");
 // }

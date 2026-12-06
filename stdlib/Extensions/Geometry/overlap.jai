@@ -122,7 +122,7 @@ overlaps :: (a: $A, b: $B, tolerance: A.T) -> bool #modify {
 //
 // ```jai
 // #import "Extensions/Linear";
-// f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(90.0), 1, 1, 10));
+// f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 10));
 // near := Sphere3.{ center = Vec3.{ 0, 0, -5 }, radius = 0.5 };
 // edge := Sphere3.{ center = Vec3.{ 5, 0, -5 }, radius = 1 };
 // behind := Sphere3.{ center = Vec3.{ 0, 0, 5 }, radius = 1 };
