@@ -91,6 +91,12 @@ Module :: struct {
     // when the call leaves it out, each `-` when the parameter keeps its name or has no default. `generate.py` writes it
     // from `windows-parameters.json`.
     parameter_names_file: string;
+    // A file of the types the module's metadata gives that the headers write as integers, one per line:
+    // `enum NAME INTEGER flags|plain MEMBER VALUE...` declares an enum, `alias TYPEDEF NAME` says the header spells
+    // the type NAME as the typedef TYPEDEF, `parameter FUNCTION PARAMETER NAME` types an integer parameter, and
+    // `untyped MACRO VALUE` writes a macro that casts an enum member as the member's untyped value. A header typedef of
+    // the enum's own name is written as the enum. `generate.py` writes it from the Windows metadata.
+    metadata_types_file: string;
     windows_headers: [] string;
     windows_defines: [] string;
 }
@@ -444,6 +450,7 @@ MODULES :: Module.[
         libraries_file = ".work/bindings/windows-libraries.txt",
         optional_arguments_file = ".work/bindings/windows-optional-arguments.txt",
         parameter_names_file = ".work/bindings/windows-parameter-names.txt",
+        metadata_types_file = ".work/bindings/windows-metadata-types.txt",
         library = "kernel32",
         preamble = "#import \"Math\";\n// MinGW's variadic argument list.\nva_list :: *u8;\nCrt :: #library,system \"ucrt\"; @native(external)",
     },
@@ -647,6 +654,8 @@ main :: () {
         }
     }
 
+    if module.metadata_types_file read_metadata_types(*state, module.metadata_types_file);
+
     for module.prefix_libraries {
         other: B.Library_Info;
         other.identifier = it[1];
@@ -669,6 +678,10 @@ main :: () {
 
     builder, ok := B.generate_bindings(options);
     if !ok || builder.failed exit(1);
+
+    // The declarations may end in a file-scope section.
+    if state.metadata_enums.count append(*builder, "\n#scope_export\n");
+    for state.metadata_enums if it.used append_metadata_enum(*builder, it);
 
     if !write_entire_file(args[2], *builder) exit(1);
 }
@@ -705,6 +718,142 @@ Visit_State :: struct {
     parameter_entries: [..] Parameter_Entry;
     paired_typedefs: [..] *B.Declaration;
     paired_enums: [..] *B.Declaration;
+    metadata_enums: [..] Metadata_Enum;
+    // {typedef, type}: the header's typedef stands for the metadata's type.
+    metadata_aliases: [..][2] string;
+    // {function, parameter, type}.
+    metadata_parameters: [..][3] string;
+    // {macro, value}: an enum member the header writes as a cast, written as its untyped value.
+    metadata_untyped: [..][2] string;
+    // The parameters and typedefs written as a metadata type, with the type the header gives them.
+    renamed: [..] Renamed_Type;
+}
+
+Renamed_Type :: struct {
+    declaration: *B.Declaration;
+    original: *B.CType;
+    name: string;
+}
+
+// An enum of the module's metadata, written after the declarations once a typedef or a parameter names it.
+Metadata_Enum :: struct {
+    name: string;
+    integer: string;
+    flags: bool;
+    members: [..][2] string;
+    used: bool;
+    // The headers declare something else under the name, so the enum is not written.
+    blocked: bool;
+}
+
+// Reads the module's `metadata_types_file` at `path` into `state`.
+read_metadata_types :: (state: *Visit_State, path: string) {
+    text, found := read_entire_file(path);
+    if !found {
+        print("cannot read %\n", path);
+        exit(1);
+    }
+
+    for line: split(text, "\n") {
+        parts := split(line, " ");
+        if parts.count >= 4 && parts[0] == "enum" {
+            entry := array_add(*state.metadata_enums);
+            entry.name = copy_string(parts[1]);
+            entry.integer = copy_string(parts[2]);
+            entry.flags = parts[3] == "flags";
+            for index: 0..(parts.count - 4) / 2 - 1 array_add(*entry.members, .[copy_string(parts[4 + index * 2]), copy_string(parts[5 + index * 2])]);
+        } else if parts.count == 3 && parts[0] == "alias" {
+            array_add(*state.metadata_aliases, .[copy_string(parts[1]), copy_string(parts[2])]);
+        } else if parts.count == 4 && parts[0] == "parameter" {
+            array_add(*state.metadata_parameters, .[copy_string(parts[1]), copy_string(parts[2]), copy_string(parts[3])]);
+        } else if parts.count == 3 && parts[0] == "untyped" {
+            array_add(*state.metadata_untyped, .[copy_string(parts[1]), copy_string(parts[2])]);
+        }
+    }
+}
+
+// Applies the metadata types to the top-level declaration `decl`. Returns true when `decl` is left out because a
+// metadata enum takes its place.
+apply_metadata_types :: (state: *Visit_State, decl: *B.Declaration) -> bool {
+    if decl.kind == .MACRO_DEFINITION for state.metadata_untyped if it[0] == decl.name {
+        value, ok := string_to_int(it[1]);
+
+        assert(ok, "metadata value % of % is not an integer", it[1], it[0]);
+
+        literal := New(B.Literal);
+        literal.kind = .LITERAL;
+        literal.literal_kind = .INTEGER;
+        literal.int_value = value;
+        decl.expression = literal;
+
+        type := New(B.CType);
+        type.number_flags = ._64BIT | .SIGNED;
+        type.size = 8;
+        type.alignment = 8;
+        decl.type = type;
+    }
+
+    // A typedef named as a type of the metadata is written as that type, and one that the header spells the type with
+    // (`#define BOOL WINBOOL`) stands for it. Any other declaration takes the name from a metadata enum.
+    if decl.kind != .TYPEDEF || !is_plain_integer(decl.type) {
+        block_metadata_enum(state, decl.output_name);
+        return false;
+    }
+
+    if use_metadata_enum(state, decl.name) {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return true;
+    }
+
+    for state.metadata_aliases if it[0] == decl.name && use_metadata_enum(state, it[1]) rename_type(state, decl, it[1]);
+
+    return false;
+}
+
+// The enum of the module's metadata named `name`, marked as written; null when there is none or its name is taken.
+use_metadata_enum :: (state: *Visit_State, name: string) -> *Metadata_Enum {
+    for *state.metadata_enums if it.name == name && !it.blocked {
+        it.used = true;
+        return it;
+    }
+
+    return null;
+}
+
+// Writes `declaration`, a parameter or a typedef, with the metadata type `name` in place of its integer type.
+rename_type :: (state: *Visit_State, declaration: *B.Declaration, name: string) {
+    array_add(*state.renamed, .{ declaration, declaration.type, name });
+
+    result := New(B.CType);
+    result.* = declaration.type.*;
+    result.flags &= ~ .SHARED;
+    result.hardcoded_jai_string = name;
+    declaration.type = result;
+}
+
+// Gives up the metadata enum named as the declaration `name` the headers make: what was written with it gets its
+// header type back.
+block_metadata_enum :: (state: *Visit_State, name: string) {
+    for *entry: state.metadata_enums if entry.name == name {
+        entry.blocked = true;
+        entry.used = false;
+
+        for state.renamed if it.name == name it.declaration.type = it.original;
+    }
+}
+
+// Whether `type` is a plain integer: not a pointer, an enum or a record.
+is_plain_integer :: (type: *B.CType) -> bool {
+    underlying := B.find_underlying_type(type);
+
+    return underlying && underlying.number_flags && !(underlying.number_flags & .FLOAT) && !underlying.pointer_to &&
+           !underlying.type_of_enum && !underlying.type_of_struct && !(underlying.flags & .BOOL);
+}
+
+append_metadata_enum :: (builder: *String_Builder, entry: Metadata_Enum) {
+    print_to_builder(builder, "\n% :: % % {\n", entry.name, ifx entry.flags then "enum_flags" else "enum", entry.integer);
+    for entry.members print_to_builder(builder, "    % :: %;\n", it[0], it[1]);
+    append(builder, "}\n");
 }
 
 // One line of the parameter names file: the public name of a header parameter and its default.
@@ -728,6 +877,18 @@ adjust_parameters :: (state: *Visit_State, decl: *B.Declaration) {
 
             if entry.name != "-" argument.output_name = entry.name;
             if entry.default_value != "-" && !argument.expression argument.expression = B.create_literal(entry.default_value);
+        }
+
+        for entry: state.metadata_parameters {
+            if entry[0] != decl.name || entry[1] != argument.name || !is_plain_integer(argument.type) continue;
+
+            // A parameter the header already writes with the typedef that stands for the type keeps its spelling.
+            spelled := argument.type.type_of_typedef;
+            aliased := false;
+
+            for alias: state.metadata_aliases if spelled && alias[0] == spelled.name && alias[1] == entry[2] aliased = true;
+
+            if !aliased && use_metadata_enum(state, entry[2]) rename_type(state, argument, entry[2]);
         }
 
         if argument.expression continue;
@@ -833,6 +994,8 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
     if !parent && decl.kind == .FUNCTION adjust_parameters(state, decl);
 
     if parent return .RECURSE;
+
+    if apply_metadata_types(state, decl) return .STOP;
 
     if decl.kind == .TYPEDEF for state.module.typedef_overrides if it[0] == decl.name {
         overridden := New(B.CType);

@@ -235,12 +235,12 @@
         else if write access = GENERIC_WRITE;
         else access = GENERIC_READ;
 
-        creation: u32 = Windows_Api.OPEN_EXISTING;
+        creation := Windows_Api.FILE_CREATION_DISPOSITION.OPEN_EXISTING;
 
         if flags & O_CREAT {
-            if flags & O_EXCL creation = Windows_Api.CREATE_NEW;
-            else if flags & O_TRUNC creation = Windows_Api.CREATE_ALWAYS;
-            else creation = Windows_Api.OPEN_ALWAYS;
+            if flags & O_EXCL creation = .CREATE_NEW;
+            else if flags & O_TRUNC creation = .CREATE_ALWAYS;
+            else creation = .OPEN_ALWAYS;
         }
 
         handle := Windows_Api.CreateFileW(wide, access, FILE_SHARE_ALL, null, creation, Windows_Api.FILE_ATTRIBUTE_NORMAL | Windows_Api.FILE_FLAG_OVERLAPPED, null);

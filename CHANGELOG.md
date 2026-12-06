@@ -42,6 +42,9 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - `Windows` procedures default optional pointer parameters to `null`: `ReadFile` needs no `lpOverlapped`, `CreateFileW` no security attributes.
 - `CreateFileA`, `CreateFileW` and `MoveWindow` take public code's parameter names, such as `creation`, and `CreateFile` has defaults (@focus-editor/focus).
 - `rpmalloc` works on Windows: the allocator libraries are built for `windows-x64` and `windows-arm64`.
+- `POSIX` has the members C headers name with a macro: `sa_handler`, `sa_sigaction`, `st_atime`, `s6_addr`, `si_pid`, `si_addr`.
+- `Windows` `BOOL` and named-value parameters are enums: `MoveWindow(..., .FALSE)`, `GetStdHandle(.STD_OUTPUT_HANDLE)` (@focus-editor/focus).
+- `Windows` GUIDs compare with `==`, also through a pointer (@charlesastaylor/Performance_Monitoring_Counters).
 
 #### Language server
 
@@ -49,6 +52,12 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - Renaming a struct field also renames its uses through an indexing operator, such as `b[2].field = x`.
 - Inlay hints on `for` loops read as `for value: T, index: s64: xs` and cover custom iterators. (#95, @Sorrow-Scarlet)
 - Auto-import completion skips the files a module loads for other platforms, so imports appear sooner.
+- `jailsp` publishes diagnostics when the editor never answers its progress request, so Emacs with Eglot shows them.
+
+#### Docs
+
+- `jacket doc` resolves links in seconds instead of minutes.
+- Raw HTML in a doc comment no longer reports a broken link.
 
 #### Editors
 

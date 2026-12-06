@@ -4353,6 +4353,202 @@
         "check": "`black_box` needs a value with a runtime representation",
         "code": "call-black-box"
       }
+    },
+    {
+      "id": "ambiguous-procedure-value",
+      "source": "negative/ambiguous-procedure-value.jai",
+      "sha256": "3769197aa93737e9ca4f2d3cd150608dffe5aed30b8e2887b4788ca06f8b95cf",
+      "suite": "negative",
+      "feature": "an overloaded name is not one procedure value",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "ambiguous overloaded procedure used as a value",
+        "code": "ambiguous-procedure-value"
+      }
+    },
+    {
+      "id": "library-not-at-top-level",
+      "source": "negative/library-not-at-top-level.jai",
+      "sha256": "84891d31460b6581b858b77fabb461d5bc387f476abd30d94fd81753b9505639",
+      "suite": "negative",
+      "feature": "a library cannot be declared inside a struct",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a library is declared at the top level of a file, not inside a struct",
+        "code": "library-not-at-top-level"
+      }
+    },
+    {
+      "id": "no-reset-member",
+      "source": "negative/no-reset-member.jai",
+      "sha256": "bb957ec70936516e37716a4e82a35202ed013afb162c492a1c64d1e129b273e2",
+      "suite": "negative",
+      "feature": "#no_reset cannot mark a struct member",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`#no_reset` marks a global variable, not a struct member",
+        "code": "no-reset-member"
+      }
+    },
+    {
+      "id": "operator-not-bool",
+      "source": "negative/operator-not-bool.jai",
+      "sha256": "1c8d849bc08f61364ce439f0ffe1fd2a9c8bca1d4ee9994871edf3d2cca53ed0",
+      "suite": "negative",
+      "feature": "operator ! must return bool",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "operator ! must return bool",
+        "code": "operator-not-bool"
+      }
+    },
+    {
+      "id": "operator-not-overloadable",
+      "source": "negative/operator-not-overloadable.jai",
+      "sha256": "1555fa8f68c59efd605d576e839ad9f6b5c0cdd0e210a2348cd46849d4402210",
+      "suite": "negative",
+      "feature": "assignment cannot be overloaded",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "the operator `=` cannot be overloaded",
+        "code": "operator-not-overloadable"
+      }
+    },
+    {
+      "id": "proc-macro-foreign",
+      "source": "negative/proc-macro-foreign.jai",
+      "sha256": "31f7db0295bb5f1c5336adca6aab9a0c801c252b8db593240ec3c2097032576c",
+      "suite": "negative",
+      "feature": "a macro cannot be foreign",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "macro `puts_macro` cannot be `#foreign`: it is expanded at the call, so it has no symbol to link",
+        "code": "proc-macro-foreign"
+      }
+    },
+    {
+      "id": "return-in-defer",
+      "source": "negative/return-in-defer.jai",
+      "sha256": "e170fb3e52fff8ac45f56beb0e5b2a43a9d546d60b372bf6cd3650f5fe031594",
+      "suite": "negative",
+      "feature": "a deferred statement cannot return",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`return` is not allowed in a deferred statement",
+        "code": "return-in-defer"
+      }
+    },
+    {
+      "id": "scope-at-runtime",
+      "source": "negative/scope-at-runtime.jai",
+      "sha256": "d0eb061630017685ecb67b0ad003a00239eec1e8d05f68caa5ed7eefc2d76bba",
+      "suite": "negative",
+      "feature": "a Scope cannot be a runtime value",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a `Scope` exists only at compile time: it cannot be stored, returned or used as a runtime value",
+        "code": "scope-at-runtime"
+      }
+    },
+    {
+      "id": "scope-caller",
+      "source": "negative/scope-caller.jai",
+      "sha256": "6e178841d58eaa65a0714d40b7f22844632a3c98be31c9ca498222332d8620b3",
+      "suite": "negative",
+      "feature": "#scope_caller outside a macro parameter default",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "#scope_caller is only valid as the default of a macro parameter",
+        "code": "scope-caller"
+      }
+    },
+    {
+      "id": "scope-expected",
+      "source": "negative/scope-expected.jai",
+      "sha256": "abb01686e4eaf41a4275e29d142e35b0528a47dde6b54425b2e875d5f28f72d0",
+      "suite": "negative",
+      "feature": "#scope_parent needs a Scope or a Code",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "#scope_parent takes a `Scope` or a `Code`, but this is s64",
+        "code": "scope-expected"
+      }
+    },
+    {
+      "id": "scope-member-unknown",
+      "source": "negative/scope-member-unknown.jai",
+      "sha256": "ed4ac82ab1c3968c067095536acf6061fc1d888b456282f8046dcfb22fdef002",
+      "suite": "negative",
+      "feature": "a member missing from the given Scope",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`absent` is not declared in the given `Scope` or any scope enclosing it",
+        "code": "scope-member-unknown"
+      }
+    },
+    {
+      "id": "scope-not-open",
+      "source": "negative/scope-not-open.jai",
+      "sha256": "9a2787de0c0a27e4ab60cd49c30b74a0b4f5da0863cb4715183bda9198f23459",
+      "suite": "negative",
+      "feature": "defer,scope needs an open scope",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "this scope is not open here: cleanup can only be deferred to a block of this procedure that encloses the statement or the call of its macro",
+        "code": "scope-not-open"
+      }
+    },
+    {
+      "id": "scope-parameter-not-macro",
+      "source": "negative/scope-parameter-not-macro.jai",
+      "sha256": "22153c218491344d0ad487e024c0cde297323d0b26cfd3674acabc8d8e1eaab4",
+      "suite": "negative",
+      "feature": "a Scope parameter needs a macro",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "a `Scope` parameter is only allowed on a macro: mark `inspect` `#expand`",
+        "code": "scope-parameter-not-macro"
+      }
+    },
+    {
+      "id": "struct-union-members-overlap",
+      "source": "negative/struct-union-members-overlap.jai",
+      "sha256": "7e83b4c5fba170e4c0bee85637f3dadfacd6def35713a62778541a512dd89cac",
+      "suite": "negative",
+      "feature": "a union literal sets one member",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "this value overlaps another in the literal of union U; set one member",
+        "code": "struct-union-members-overlap"
+      }
     }
   ]
 }

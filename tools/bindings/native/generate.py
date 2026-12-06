@@ -382,6 +382,74 @@ def windows_optional_arguments(source):
     return ''.join(f'{name} {" ".join(names)}\n' for name, names in sorted(found.items()) if names)
 
 
+# The constants the compiler declares in every program. A type of the same name in a module would hide them there,
+# so `#if OS == .WINDOWS` in the module would read the type (the metadata has an `OS` enum, for `IsOS`).
+COMPILER_NAMES = {'OS', 'CPU', 'BUILD_OS', 'BUILD_CPU', 'ARCHITECTURE', 'IS_CROSS_COMPILING'}
+
+
+C_INTEGER_WORDS = {'signed', 'unsigned', 'char', 'short', 'int', 'long', '__int8', '__int16', '__int32', '__int64', '__LONG32'}
+
+
+def integer_typedefs(headers):
+    """The typedef names the header texts `headers` declare as integer types, directly or through each other.
+
+    >>> sorted(integer_typedefs(['typedef unsigned __LONG32 ULONG;', 'typedef ULONG DWORD;', 'typedef void *HANDLE;']))
+    ['DWORD', 'ULONG']
+    """
+    typedef = re.compile(r'\btypedef\s+([A-Za-z_][\w\s]*?)\s+(\w+)\s*;')
+    found = [(base.split(), name) for text in headers for base, name in typedef.findall(text)]
+    integers, grown = set(), True
+    while grown:
+        grown = False
+        for words, name in found:
+            if name not in integers and all(word in C_INTEGER_WORDS or word in integers for word in words):
+                integers.add(name)
+                grown = True
+    return integers
+
+
+def windows_metadata_types(source, include):
+    """The lines of the metadata types file for the Windows module (`metadata_types_file` in generate.jai): the
+    enums and booleans of the pinned Windows metadata, the parameters it gives one of them, and the typedefs the
+    headers in `include` spell one with (`#define BOOL WINBOOL`)."""
+    archive = source['archive']
+    package = pinned(archive['url'], archive['sha256'], f'pinned/{archive["sha256"]}')
+    with zipfile.ZipFile(package) as unzip:
+        data = unzip.read(source['winmd'])
+    # Flags are left out: code combines them into integer variables before the call (`style := WS_POPUP | ...`),
+    # and a variable does not convert to an enum. A choice of one named value is passed as that name.
+    types = {name: enum for name, enum in {**winmd.enums(data), **winmd.booleans(data)}.items()
+             if not enum.flags and name not in COMPILER_NAMES}
+    lines = []
+    for name, enum in sorted(types.items()):
+        members, seen = [], set()
+        for member, value in enum.members:
+            if member in seen or not re.fullmatch(r'[A-Za-z_]\w*', member):
+                continue
+            seen.add(member)
+            members.append(f'{member} {hex(value) if enum.flags and value >= 0 else value}')
+        if members:
+            lines.append(f'enum {name} {enum.integer} {"flags" if enum.flags else "plain"} {" ".join(members)}')
+    headers = [header.read_text(errors='replace') for header in sorted(include.glob('*.h'))]
+    spelled = re.compile(r'^\s*#\s*define\s+(\w+)\s+([A-Za-z_]\w*)\s*$', re.M)
+    for text in headers:
+        for name, typedef in spelled.findall(text):
+            if name in types:
+                lines.append(f'alias {typedef} {name}')
+    # A member the header writes as a cast to an integer type (`#define STD_ERROR_HANDLE ((DWORD)-12)`) is written
+    # as its untyped value, so that it converts to the enum as the member's name does.
+    members = {member: value for enum in types.values() for member, value in enum.members}
+    integers = integer_typedefs(headers)
+    cast = re.compile(r'^\s*#\s*define\s+(\w+)\s+\(\s*\(\s*(\w+)\s*\)\s*[-~]?\s*\w+\s*\)\s*$', re.M)
+    for text in headers:
+        for name, typedef in cast.findall(text):
+            if name in members and typedef in integers:
+                lines.append(f'untyped {name} {members[name]}')
+    for function, parameters in sorted(winmd.parameter_types(data, set(types)).items()):
+        lines.extend(f'parameter {function} {parameter} {name}' for parameter, name in sorted(parameters.items()))
+    return ''.join(line + '\n' for line in lines)
+
+
 def driver(jaic, scratch, system):
     """The generator built for `system`, which the interpreter would run far too slowly on a large header."""
     exe = scratch / ('generate-' + system.replace('.', '-'))
@@ -417,6 +485,8 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         (CACHE / 'windows-optional-arguments.txt').write_text(
             windows_optional_arguments(pins_of(SDK_HEADERS)['win32metadata']))
         (CACHE / 'windows-parameter-names.txt').write_text(windows_parameters.lines(windows_parameters.load()))
+        (CACHE / 'windows-metadata-types.txt').write_text(windows_metadata_types(
+            pins_of(SDK_HEADERS)['win32metadata'], Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include'))
     header = scratch / (module + '.header')
     header.write_text(header_comment(sources))
     raw = scratch / (module + '.jai')

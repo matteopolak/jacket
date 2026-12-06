@@ -40,6 +40,38 @@ class OptionalParameters(unittest.TestCase):
         self.assertNotIn(('CreateFileW', 'lpSecurityAttributes'), listed)
 
 
+class MetadataTypes(unittest.TestCase):
+    def setUp(self):
+        self.data = pinned_winmd()
+        if self.data is None:
+            self.skipTest('the pinned win32metadata release is not downloaded')
+
+    def test_enums_carry_their_integer_flags_and_members(self):
+        found = winmd.enums(self.data)
+        self.assertEqual(found['STD_HANDLE'].integer, 'u32')
+        self.assertFalse(found['STD_HANDLE'].flags)
+        self.assertIn(('STD_ERROR_HANDLE', 4294967284), found['STD_HANDLE'].members)
+        self.assertTrue(found['WINDOW_STYLE'].flags)
+
+    def test_bool_is_a_boolean_of_false_and_true(self):
+        found = winmd.booleans(self.data)
+        self.assertEqual(found['BOOL'].integer, 's32')
+        self.assertEqual(sorted(found['BOOL'].members), [('FALSE', 0), ('TRUE', 1)])
+
+    def test_parameters_name_their_metadata_type(self):
+        found = winmd.parameter_types(self.data, {'BOOL', 'STD_HANDLE', 'FILE_CREATION_DISPOSITION'})
+        self.assertEqual(found['GetStdHandle'], {'nStdHandle': 'STD_HANDLE'})
+        self.assertEqual(found['MoveWindow'], {'bRepaint': 'BOOL'})
+        self.assertEqual(found['CreateFileW']['dwCreationDisposition'], 'FILE_CREATION_DISPOSITION')
+
+
+class IntegerTypedefs(unittest.TestCase):
+    def test_typedefs_of_integers_are_found_through_each_other(self):
+        import generate
+        found = generate.integer_typedefs(['typedef unsigned __LONG32 ULONG;\ntypedef ULONG DWORD;\ntypedef void *HANDLE;'])
+        self.assertEqual(found, {'ULONG', 'DWORD'})
+
+
 class ParameterNames(unittest.TestCase):
     def test_create_file_is_called_by_the_public_names_and_has_defaults(self):
         written = windows_parameters.lines(windows_parameters.load()).splitlines()
