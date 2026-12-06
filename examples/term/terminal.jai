@@ -88,7 +88,7 @@ build_terminal :: (app: *Terminal) {
         node.paint_data = app;
         if ui.focus == 0 focus_node(ui, node);
 
-        app.cell_w = max(glyph_advance(*ui.text, #char "M", .{ font = .MONO, size = 15 }), 1.0);
+        app.cell_w = max(1.0, glyph_advance(*ui.text, #char "M", .{ font = .MONO, size = 15 }));
         cols := max(1, cast(int) (node.rect.w / app.cell_w));
         rows := max(1, cast(int) (node.rect.h / app.cell_h));
 

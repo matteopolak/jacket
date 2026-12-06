@@ -69,12 +69,12 @@ paint_timeline :: (ui: *UI_State, node: *Node) {
     width := r.w / cast(float) app.trace.frames.count;
 
     for index: 0..app.trace.frames.count - 1 {
-        height := max(cast(float) Model.frame_height(*app.trace, index) * (r.h - 18), 2.0);
+        height := max(2.0, cast(float) Model.frame_height(*app.trace, index) * (r.h - 18));
         color := ifx index == app.selected then rgb(76, 181, 245) else rgb(85, 110, 145);
 
         if index == app.baseline && index != app.selected color = rgb(226, 174, 70);
 
-        draw_rect(ui, .{ r.x + cast(float) index * width + 1, r.y + r.h - height, max(width - 2, 1.0), height }, color);
+        draw_rect(ui, .{ r.x + cast(float) index * width + 1, r.y + r.h - height, max(1.0, width - 2), height }, color);
         if width > 35 draw_text(ui, r.x + cast(float) index * width + 3, r.y, tprint("%", index), .{ size = 12, color = rgb(240, 240, 240) });
     }
 }

@@ -1195,7 +1195,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
                 while x < wave_end {
                     phase := (cast(int) (x - x0)) & 3;
                     drop := ifx phase <= 2 then phase else 1;
-                    draw_rect(ui, .{ x, y + metrics.line_height - 4 + drop, min(wave_end - x, 1.0), 1 }, mark.color);
+                    draw_rect(ui, .{ x, y + metrics.line_height - 4 + drop, min(1.0, wave_end - x), 1 }, mark.color);
                     x += 1;
                 }
             } else {

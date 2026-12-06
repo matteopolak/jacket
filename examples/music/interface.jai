@@ -66,8 +66,8 @@ build :: (app: *App) {
             if button("Next") play_next(app);
             if button("-10s") seek_playback(*app.playback, app.playback.position - 10);
             if button("+10s") seek_playback(*app.playback, app.playback.position + 10);
-            if button("Volume -") app.playback.volume = max(app.playback.volume - 0.1, 0.0);
-            if button("Volume +") app.playback.volume = min(app.playback.volume + 0.1, 1.0);
+            if button("Volume -") app.playback.volume = max(0.0, app.playback.volume - 0.1);
+            if button("Volume +") app.playback.volume = min(1.0, app.playback.volume + 0.1);
 
             label(tprint("% percent", cast(int) (app.playback.volume * 100)));
         }
@@ -166,7 +166,7 @@ waveform_widget :: (app: *App) {
     node.paint_data = app;
     node.paint_size = .{ 400, 100 };
     if events_of(current_ui(), node).clicked && app.selected >= 0 {
-        fraction := clamp((current_ui().input.mouse_x - node.rect.x) / max(node.rect.w, 1.0), 0.0, 1.0);
+        fraction := clamp((current_ui().input.mouse_x - node.rect.x) / max(1.0, node.rect.w), 0.0, 1.0);
         track := app.library.tracks[app.selected];
         seek_playback(*app.playback, cast(float64) track.frames / track.rate * fraction);
     }
@@ -181,8 +181,8 @@ paint_waveform :: (ui: *UI_State, node: *Node) {
     r := node.rect;
 
     for peak, i: app.wave.peaks {
-        height := max(peak * (r.h - 8), 1.0);
-        draw_rect(ui, .{ r.x + cast(float) i * r.w / 128, r.y + (r.h - height) / 2, max(r.w / 128 - 1, 1.0), height }, ui.theme.accent);
+        height := max(1.0, peak * (r.h - 8));
+        draw_rect(ui, .{ r.x + cast(float) i * r.w / 128, r.y + (r.h - height) / 2, max(1.0, r.w / 128 - 1), height }, ui.theme.accent);
     }
 
     if app.selected >= 0 {

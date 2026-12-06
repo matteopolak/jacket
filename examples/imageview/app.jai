@@ -183,8 +183,8 @@ canvas_input :: (app: *Viewer, ui: *UI_State, node: *Node) {
     hovered := ui.input.mouse_x >= r.x && ui.input.mouse_x < r.x + r.w && ui.input.mouse_y >= r.y && ui.input.mouse_y < r.y + r.h;
 
     if ui.input.clicked == node.id && app.grid {
-        col := cast(s64) ((ui.input.mouse_x - r.x) / max(r.w / 6, 1.0));
-        row := cast(s64) ((ui.input.mouse_y - r.y) / max(r.h / 4, 1.0));
+        col := cast(s64) ((ui.input.mouse_x - r.x) / max(1.0, r.w / 6));
+        row := cast(s64) ((ui.input.mouse_y - r.y) / max(1.0, r.h / 4));
         select_image(app, app.page * 24 + row * 6 + col);
     }
 
@@ -243,7 +243,7 @@ paint_canvas :: (ui: *UI_State, node: *Node) {
             thumb := entry.thumb;
 
             if thumb.pixels.count {
-                ratio := min(min((w - 12) / thumb.width, (h - 24) / thumb.height), 1.0);
+                ratio := min(1.0, min((w - 12) / thumb.width, (h - 24) / thumb.height));
                 draw_image(ui, .{ x + 6, y + 4, thumb.width * ratio, thumb.height * ratio }, thumb);
             }
 

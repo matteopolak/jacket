@@ -97,7 +97,7 @@ cellular_tiled :: (n: *Noise, p: $V/Vec, period: Vec(V.N, s32), distance := Cell
 // How far the closest point of a cell `offset` cells from the sample's own can be along one axis:
 // the point lies within half a `jitter` of its cell's center.
 axis_reach :: inline (offset: s32, fraction: float32, jitter: float32) -> float32 {
-    return max(Math.abs(cast(float32) offset + 0.5 - fraction) - jitter * 0.5, 0.0);
+    return max(0.0, Math.abs(cast(float32) offset + 0.5 - fraction) - jitter * 0.5);
 }
 
 // Combines per-axis distances the way `distance` does; squares them for the two squared kinds.

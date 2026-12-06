@@ -771,7 +771,7 @@ finish_scroll :: (state: *Scrollable_Region_State, max_x: float, extent: float, 
         dimension = cast(float) render_width;
     }
 
-    max_scroll := max(extent - visible, 0.0);
+    max_scroll := max(0.0, extent - visible);
 
     scroll_value.* = clamp(scroll_value.*, 0.0, max_scroll);
 
@@ -787,7 +787,7 @@ finish_scroll :: (state: *Scrollable_Region_State, max_x: float, extent: float, 
 
         rounded_rectangle(r, theme.scrollbar_background.shape, theme.scrollbar_background.color, theme.scrollbar_background.frame_color);
         ratio := 1.0;
-        if extent > 0 ratio = min(visible / extent, 1.0);
+        if extent > 0 ratio = min(1.0, visible / extent);
 
         nib := r;
 

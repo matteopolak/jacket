@@ -122,7 +122,7 @@ make_music :: () -> [] s16 {
         arp_phase += note * 2 / SAMPLE_RATE;
         bass_phase += chords[chord * 3] / 2 / SAMPLE_RATE;
 
-        envelope := max(1 - into_step / step_seconds, 0.0);
+        envelope := max(0.0, 1 - into_step / step_seconds);
         value := triangle_wave(arp_phase) * 0.22 * envelope + triangle_wave(bass_phase) * 0.18;
 
         it.* = to_sample(value);

@@ -102,7 +102,7 @@ is_inside :: (x: float, y: float, r: Rect) -> bool {
 intersect :: (a: Rect, b: Rect) -> Rect {
     x := max(a.x, b.x);
     y := max(a.y, b.y);
-    return .{ x, y, max(min(a.x + a.w, b.x + b.w) - x, 0.0), max(min(a.y + a.h, b.y + b.h) - y, 0.0) };
+    return .{ x, y, max(0.0, min(a.x + a.w, b.x + b.w) - x), max(0.0, min(a.y + a.h, b.y + b.h) - y) };
 }
 
 // Returns the smallest [Rect] that contains both `a` and `b`.
@@ -267,7 +267,7 @@ get_roundedness_for_rect :: (r: Rect, type: Size_Computation, roundedness: float
     else if type == .RELATIVE_TO_WIDTH n *= r.w;
     else if type == .ABSOLUTE_FROM_GLOBAL n = global_value;
 
-    return max(min(n, min(r.w, r.h) * limit), 0.0);
+    return max(0.0, min(n, min(r.w, r.h) * limit));
 }
 
 // Draws `r` as a filled rectangle with optional rounded corners and a frame, and returns the frame thickness and corner radius used, in pixels.
@@ -285,13 +285,13 @@ rounded_rectangle :: (r: Rect, shape: Rectangle_Shape, color: Vector4, frame_col
 
     if isinf(frame) frame = get_roundedness_for_rect(r, shape.frame_thickness_type, shape.frame_thickness, frame_pixels_global);
 
-    frame = clamp(frame, 0.0, max(min(r.w, r.h) / 2, 0.0));
+    frame = clamp(frame, 0.0, max(0.0, min(r.w, r.h) / 2));
     if r.w <= 0 || r.h <= 0 return frame, radius;
     if draw_procs.set_shader_for_color != null draw_procs.set_shader_for_color(true);
 
     if frame > 0 {
         rounded_fill(r, radius, shape, frame_color);
-        rounded_fill(shrink(r, frame), max(radius - frame, 0.0), shape, color);
+        rounded_fill(shrink(r, frame), max(0.0, radius - frame), shape, color);
     } else rounded_fill(r, radius, shape, color);
 
     return frame, radius;
@@ -334,7 +334,7 @@ rounded_fill :: (r: Rect, radius: float, shape: Rectangle_Shape, color: Vector4)
     }
 
     center := Vector3.{ pixel(r.x + r.w / 2), pixel(r.y + r.h / 2), 0 };
-    segments := cast(int) clamp(ceil(PI * radius / 2 / max(shape.pixels_per_edge_segment, 1.0)), 1.0, 256.0);
+    segments := cast(int) clamp(ceil(PI * radius / 2 / max(1.0, shape.pixels_per_edge_segment)), 1.0, 256.0);
     first: Vector3;
     previous: Vector3;
     count := 0;
