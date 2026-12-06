@@ -1,5 +1,4 @@
 //! Checking arguments before a candidate is chosen, and ranking candidates.
-use super::slots::poly_names;
 use super::{CallArg, Candidate, is_deferred};
 use crate::diagnostics::Code;
 use crate::sema::lower::{FnCtx, Operand};
@@ -137,6 +136,8 @@ impl Compiler {
 
     /// The float type a call to the only procedure `procs` holds asks of each argument, so that
     /// `n * 14.0` for a `float32` parameter is a `float32` and not a `float64` that does not fit.
+    /// The types are the ones of its signature, which the call resolves next anyway, so no type
+    /// expression is evaluated twice or ahead of its turn.
     pub(super) fn float_param_hints(
         &mut self,
         procs: &[ProcId],
@@ -146,31 +147,32 @@ impl Compiler {
             return Vec::new();
         };
 
-        if self.proc(*only).is_macro {
+        if self.proc(*only).is_macro || self.proc(*only).is_poly {
             return Vec::new();
         }
 
-        let lit = self.proc(*only).lit.clone();
-        let scope = self.proc(*only).scope;
+        let span = self.proc(*only).span;
+        let Ok(sig) = self.signature(*only, span) else {
+            return Vec::new();
+        };
         let mut hints = Vec::with_capacity(args.len());
 
         for (i, arg) in args.iter().enumerate() {
             let param = match arg.name {
-                Some(n) => lit
-                    .header
-                    .params
-                    .iter()
-                    .find(|p| p.name.map(|pn| pn.name) == Some(n.name)),
-                None => lit.header.params.get(i),
+                Some(n) => sig.params.iter().find(|p| p.name == Some(n.name)),
+                None => sig.params.get(i),
             };
             let ty = param
-                .filter(|p| !p.baked && !p.discard)
-                .and_then(|p| p.ty.as_ref())
-                .filter(|t| poly_names(t).is_empty())
-                .and_then(|t| self.eval_type(scope, t).ok())
-                .filter(|&t| self.ty.types.is_float(t));
+                .filter(|p| !p.discard)
+                .map(|p| match self.ty.types.kind(p.ty) {
+                    TypeKind::Array {
+                        elem,
+                        kind: ArrayKind::View,
+                    } if p.variadic => *elem,
+                    _ => p.ty,
+                });
 
-            hints.push(ty);
+            hints.push(ty.filter(|&t| self.ty.types.is_float(t)));
         }
 
         hints
