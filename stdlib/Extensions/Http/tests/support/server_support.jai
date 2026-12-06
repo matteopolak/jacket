@@ -2,7 +2,6 @@
 // drive it, raw TCP for the things the client will not do (pipelining, half requests), and
 // checks that count failures instead of stopping at the first.
 #import "Basic";
-#import "String";
 #import "Extensions/Http";
 Io :: #import "Extensions/Io";
 

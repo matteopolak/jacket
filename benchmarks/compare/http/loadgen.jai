@@ -44,7 +44,7 @@ Worker :: struct {
 }
 
 now_ns :: () -> s64 {
-    nanoseconds := to_nanoseconds(current_time_monotonic());
+    nanoseconds, _ := to_nanoseconds(current_time_monotonic());
     return nanoseconds;
 }
 

@@ -5,22 +5,22 @@ repeat :: (times: int, body: Code) #expand {
     for 1..times #insert body;
 }
 
-// A backtick reaches into the caller: `total below is the caller's variable,
-// and `defer schedules code for the end of the caller's scope.
-tally_up :: (amount: int) #expand {
-    `total += amount;
+// A parameter defaulting to #scope_caller is bound to the caller's scope: `caller.total` below is the
+// caller's variable, and `defer,scope(caller)` schedules code for the end of the caller's scope.
+tally_up :: (amount: int, caller := #scope_caller) #expand {
+    caller.total += amount;
 }
 
-stopwatch :: (label: string) #expand {
-    start := `steps;
-    `defer print("  % took % steps\n", label, `steps - start);
+stopwatch :: (label: string, caller := #scope_caller) #expand {
+    start := caller.steps;
+    defer,scope(caller) print("  % took % steps\n", label, caller.steps - start);
 }
 
 // Macros can return from their caller: a tiny "try" for error codes.
 check :: (ok: bool, message: string) #expand {
     if !ok {
         print("  check failed: %\n", message);
-        `return false;
+        return,invoker false;
     }
 }
 

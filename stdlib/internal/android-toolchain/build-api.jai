@@ -36,12 +36,12 @@ assemble_with_command_line_tools :: (options: Android_Build_Options, config: And
 // Writes the binary manifest from `config`, packs it with `options.shared_library_path` and `options.assets_path`
 // into `handmade-unsigned.apk` under `options.intermediate_path`, signs that into `handmade-signed.apk` with
 // [sign_with_keystore] or [sign_with_key_and_certificate], and checks the result with [check_apk_signature]. The key comes from
-// `options.signing_key_source` as in [android_generate_apk_command_line_tools], except that `.AUTO_GENERATE`
+// `options.signing_key_source` as in [assemble_with_command_line_tools], except that `.AUTO_GENERATE`
 // makes `generated-signing-key.certificate.der` and `generated-signing-key.private-key.der` with `openssl` on
 // first use, unless `options.use_jks_keystore_in_handmade_mode` asks for the same `keytool` keystore as the
 // command-line mode. The signer takes ECDSA keys only, and a JKS store must hold exactly one key. Signing loads
 // OpenSSL 3's libcrypto at run time; when it is missing this logs an install hint and fails. Returns `true`
-// and the APK's path as [android_generate_apk_gradle] does, or `false` and an empty string on any failure.
+// and the APK's path as [assemble_with_gradle] does, or `false` and an empty string on any failure.
 assemble_by_hand :: (options: Android_Build_Options, config: Android_Project_Config) -> bool, string {
     return build_without_sdk_tools(options, config);
 }

@@ -1,5 +1,4 @@
 #import "Basic";
-M :: #import "Math";
 H :: #import "Float16";
 
 main :: () {

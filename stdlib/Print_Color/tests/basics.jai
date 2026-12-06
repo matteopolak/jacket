@@ -4,7 +4,7 @@ P :: #import "Print_Color"()(USE_ANSI_CODES_ON_WINDOWS = true);
 early_return :: () {
     P.with_console_color(.GREEN, #code {
         write_string("scope");
-        `return;
+        return,invoker;
     }, style = .UNDERLINE);
     assert(false, "Code return must leave the enclosing procedure");
 }
