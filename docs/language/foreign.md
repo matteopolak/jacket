@@ -6,13 +6,15 @@
 
 ### Library directives
 
-The `#foreign_library` directive names a library shipped with the code, while `#foreign_system_library` names a library installed separately on the system. A system library is declared by writing `#foreign_system_library` followed by the library name in quotes. [@jblow-stream-2019-01-29-compiler-programming-7, 2:06:59] [@jblow-stream-2019-01-29-compiler-programming-7, 2:07:25]
+The `#library` directive names a library shipped with the code, while `#system_library` names a library installed separately on the system. A system library is declared by writing `#system_library` followed by the library name in quotes. [@jblow-stream-2019-01-29-compiler-programming-7, 2:06:59] [@jblow-stream-2019-01-29-compiler-programming-7, 2:07:25] [@4iwen/jai-glfw]
 
 ```jai
-dsound :: #foreign_system_library "dsound";
+dsound :: #system_library "dsound";
 ```
 
-The `#foreign_library` directive, like `load` and `run`, is legal only at top level. Using `#foreign_library` inside a struct produces an error. [@jblow-stream-2019-01-29-compiler-debugging-simplification-3, 1:05:17]
+`#foreign_library` and `#foreign_system_library` are older spellings of the same directives. They still compile, with a warning. [@jblow-stream-2019-01-29-compiler-programming-7, 2:06:59]
+
+The `#library` directive, like `load` and `run`, is legal only at top level. Using `#library` inside a struct produces an error. [@jblow-stream-2019-01-29-compiler-debugging-simplification-3, 1:05:17]
 
 ## Foreign procedures
 
@@ -48,4 +50,4 @@ A `#c_call` procedure does not accept the hidden context pointer that Jai proced
 
 ## Compile-time calls
 
-The compiler supports compile-time calls to non-`#foreign` `#c_call` functions that take or return structs. The compiler reports an error for a compile-time call to a foreign procedure imported through `#foreign_library` when no dynamic library is provided. [@tsoding-daily-2026-04-04-raylib-from-jai, 2:10:07] [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 2:33:43] [@jblow-stream-2021-12-19-delivering-value-people-short-stream, 0:57:19]
+The compiler supports compile-time calls to non-`#foreign` `#c_call` functions that take or return structs. The compiler reports an error for a compile-time call to a foreign procedure imported through `#library` when no dynamic library is provided. [@tsoding-daily-2026-04-04-raylib-from-jai, 2:10:07] [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 2:33:43] [@jblow-stream-2021-12-19-delivering-value-people-short-stream, 0:57:19]

@@ -154,7 +154,7 @@ impl Compiler {
                     };
 
                     (
-                        format!("`{text}` is not a directive here"),
+                        format!("`{text}` is deprecated"),
                         "declares the library to link",
                         Some(format!("write `{portable}`")),
                         Some((portable.to_string(), Applicability::MachineApplicable)),
@@ -293,7 +293,7 @@ impl Compiler {
             }
 
             // A module the program imports may keep the older form; its author migrates it.
-            if found.kind == Code::DeprecatedBacktick {
+            if matches!(found.kind, Code::DeprecatedBacktick | Code::ForeignLibrary) {
                 if Some(module) == self.ns.main_module {
                     self.warn(d);
                 }
