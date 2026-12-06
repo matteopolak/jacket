@@ -20,10 +20,10 @@ main :: () {
         E :: enum_flags u32 {
             A;
             B;
-            BOTH :: A | B;
             #if true {
                 EXTRA;
             }
+            BOTH :: A | B;
         }
 
         subtract :: (x: int, y: int = 4) -> int {
