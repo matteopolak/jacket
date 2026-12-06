@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "needs the Process module, which has no wasm target")
 // A zip made by the writer starts with a local header, carries the CRC-32 of its data, and ends with a record that
 // points at the central directory. 0xcbf43926 is the CRC-32 check value of "123456789" from the zlib and PNG documents.
 #import "Basic";

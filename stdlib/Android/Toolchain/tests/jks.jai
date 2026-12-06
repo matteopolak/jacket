@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "needs the Process module, which has no wasm target")
 // A Java keystore with one private-key entry is the magic 0xfeedfeed, version 2, the entry, and a SHA-1 trailer over the
 // password (as UTF-16BE), the text "Mighty Aphrodite" and everything before the trailer. The store here is assembled byte
 // by byte from that layout, so reading it checks the reader against the format and not against the writer.

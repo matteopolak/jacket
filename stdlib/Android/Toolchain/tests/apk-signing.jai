@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "needs the Process module, which has no wasm target")
 // The v2 signing block follows the layout of the APK Signature Scheme v2 document: a size, id-value pairs, the size
 // again and the 16-byte magic. A block that the writer side builds must read back to the same digest, certificate,
 // signature and public key, and a block with a changed size must be refused.

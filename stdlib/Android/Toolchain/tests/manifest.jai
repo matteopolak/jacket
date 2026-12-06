@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "needs the Process module, which has no wasm target")
 // The binary manifest written for a project reads back with the package, the permissions and the activity it was given.
 #import "Basic";
 AT :: #import "Android/Toolchain";

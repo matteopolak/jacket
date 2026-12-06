@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "needs the Process module, which has no wasm target")
 // DER values are read as tag, length and content. The vectors are from X.690 and RFC 5280: the OID of
 // sha256WithRSAEncryption and a SEQUENCE of two small INTEGERs.
 #import "Basic";
