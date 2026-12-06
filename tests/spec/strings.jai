@@ -1,6 +1,5 @@
 // Conformance for docs/language/strings.md.
 #import "Basic";
-#import "String";
 
 bytes_are :: (s: string, expected: [] u8) -> bool {
     if s.count != expected.count return false;
