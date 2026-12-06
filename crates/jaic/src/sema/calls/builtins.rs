@@ -89,6 +89,10 @@ impl Compiler {
                     ),
                 ));
             }
+            // A polymorphic struct whose parameters all have defaults names that instance.
+            Operand::PolyStruct(ps) if self.ty.poly_struct_has_defaults(ps) => {
+                self.instantiate_struct(ps, Vec::new(), arg.value.span)?
+            }
             Operand::PolyStruct(_) => {
                 return err(
                     Code::ExpectedType,
