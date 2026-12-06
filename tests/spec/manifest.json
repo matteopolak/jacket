@@ -24,6 +24,14 @@
     "warning_contains": "compiler-interface: this warning is expected"
   },
   {
+    "name": "messages",
+    "interpreter_only": true
+  },
+  {
+    "name": "metaprogram",
+    "interpreter_only": true
+  },
+  {
     "name": "negative/arguments-assign-parameter",
     "mode": "check-fail",
     "diagnostic_contains": "Can't assign to an immutable argument."
@@ -696,6 +704,276 @@
     "diagnostic_contains": "unknown identifier `hidden_value`"
   },
   {
+    "name": "negative/macros-foreign",
+    "mode": "check-fail",
+    "diagnostic_contains": "macro"
+  },
+  {
+    "name": "negative/macros-hygiene",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `inner`"
+  },
+  {
+    "name": "negative/macros-local-type",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `Local`"
+  },
+  {
+    "name": "negative/macros-runtime-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot be used as a procedure value"
+  },
+  {
+    "name": "negative/macros-runtime-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot be used as a procedure value"
+  },
+  {
+    "name": "negative/modify-needs-polymorph",
+    "mode": "check-fail",
+    "diagnostic_contains": "`#modify` needs polymorph variables"
+  },
+  {
+    "name": "negative/modify-rejects-call",
+    "mode": "check-fail",
+    "diagnostic_contains": "n must be positive"
+  },
+  {
+    "name": "negative/modify-rejects-struct",
+    "mode": "check-fail",
+    "diagnostic_contains": "N must be positive"
+  },
+  {
+    "name": "negative/modify-result-must-be-bool",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `bool`"
+  },
+  {
+    "name": "negative/operator-overloading-assign",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot be overloaded"
+  },
+  {
+    "name": "negative/operator-overloading-not-bool",
+    "mode": "check-fail",
+    "diagnostic_contains": "operator ! must return bool"
+  },
+  {
+    "name": "negative/operators-narrowing",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected `u8`, found `s64`"
+  },
+  {
+    "name": "negative/operators-no-increment",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected expression"
+  },
+  {
+    "name": "negative/operators-no-overload",
+    "mode": "check-fail",
+    "diagnostic_contains": "no `operator *`"
+  },
+  {
+    "name": "negative/operators-string-add",
+    "mode": "check-fail",
+    "diagnostic_contains": "operator + is not defined for string"
+  },
+  {
+    "name": "negative/overloading-ambiguous-polymorphic",
+    "mode": "check-fail",
+    "diagnostic_contains": "ambiguous"
+  },
+  {
+    "name": "negative/overloading-identical",
+    "mode": "check-fail",
+    "diagnostic_contains": "identical parameter types"
+  },
+  {
+    "name": "negative/overloading-no-match",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not match parameter type"
+  },
+  {
+    "name": "negative/overloading-non-constant",
+    "mode": "check-fail",
+    "diagnostic_contains": "already declared in this scope"
+  },
+  {
+    "name": "negative/overloading-non-procedure",
+    "mode": "check-fail",
+    "diagnostic_contains": "already declared in this scope"
+  },
+  {
+    "name": "negative/overloading-target-ambiguous",
+    "mode": "check-fail",
+    "diagnostic_contains": "2 overloads fit procedure type (s64)"
+  },
+  {
+    "name": "negative/overloading-value-ambiguous",
+    "mode": "check-fail",
+    "diagnostic_contains": "ambiguous overloaded procedure used as a value"
+  },
+  {
+    "name": "negative/pointers-argument-needs-pointer",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not match parameter type"
+  },
+  {
+    "name": "negative/pointers-level-mismatch",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not match"
+  },
+  {
+    "name": "negative/pointers-no-auto-dereference",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not match parameter type"
+  },
+  {
+    "name": "negative/polymorphic-functions-entry-point",
+    "mode": "check-fail",
+    "diagnostic_contains": "polymorphic procedure `main`"
+  },
+  {
+    "name": "negative/polymorphic-functions-unresolved-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "needs arguments to determine its types"
+  },
+  {
+    "name": "negative/polymorphic-parameters-no-arguments",
+    "mode": "check-fail",
+    "diagnostic_contains": "could not infer polymorphic type"
+  },
+  {
+    "name": "negative/polymorphic-parameters-return-only",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `T`"
+  },
+  {
+    "name": "negative/polymorphic-parameters-runtime-constant",
+    "mode": "check-fail",
+    "diagnostic_contains": "must be a compile-time constant"
+  },
+  {
+    "name": "negative/polymorphic-parameters-unbound",
+    "mode": "check-fail",
+    "diagnostic_contains": "could not infer polymorphic type `$U`"
+  },
+  {
+    "name": "negative/polymorphic-structs-constant-type",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected a type, found constant 5"
+  },
+  {
+    "name": "negative/polymorphic-structs-global",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected a type, found a polymorphic struct"
+  },
+  {
+    "name": "negative/polymorphic-structs-missing-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "missing argument for parameter `B`"
+  },
+  {
+    "name": "negative/polymorphic-structs-plain-member",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `T`"
+  },
+  {
+    "name": "negative/polymorphic-structs-recursion",
+    "mode": "check-fail",
+    "diagnostic_contains": "polymorphic instances"
+  },
+  {
+    "name": "negative/polymorphic-structs-runtime-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected a type, found a polymorphic struct"
+  },
+  {
+    "name": "negative/polymorphic-structs-size",
+    "mode": "check-fail",
+    "diagnostic_contains": "has no size until every parameter is given"
+  },
+  {
+    "name": "negative/polymorphic-types-array-dimension",
+    "mode": "check-fail",
+    "diagnostic_contains": "array kind mismatch"
+  },
+  {
+    "name": "negative/polymorphic-types-assert",
+    "mode": "check-fail",
+    "diagnostic_contains": "#assert failed"
+  },
+  {
+    "name": "negative/polymorphic-types-mismatch",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not match parameter type `s64`"
+  },
+  {
+    "name": "negative/polymorphic-types-outside-parameters",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `T`"
+  },
+  {
+    "name": "negative/polymorphic-types-restriction",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not satisfy the restriction"
+  },
+  {
+    "name": "negative/polymorphism-binary-operator",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch"
+  },
+  {
+    "name": "negative/polymorphism-oversized-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "does not match parameter type `s8`"
+  },
+  {
+    "name": "negative/polymorphism-procedure-type",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `T`"
+  },
+  {
+    "name": "negative/procedure-calls-file-scope",
+    "mode": "check-fail",
+    "diagnostic_contains": "not allowed at file scope"
+  },
+  {
+    "name": "negative/procedure-calls-missing-argument",
+    "mode": "check-fail",
+    "diagnostic_contains": "missing argument for parameter `b`"
+  },
+  {
+    "name": "negative/procedure-calls-no-match",
+    "mode": "check-fail",
+    "diagnostic_contains": "no procedure matches this call"
+  },
+  {
+    "name": "negative/procedure-calls-procedure-of-missing",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `missing`"
+  },
+  {
+    "name": "negative/procedure-types-argument-count",
+    "mode": "check-fail",
+    "diagnostic_contains": "no overload matches procedure type"
+  },
+  {
+    "name": "negative/procedure-types-bare-result",
+    "mode": "check-fail",
+    "diagnostic_contains": "a procedure type in a return type must be parenthesised"
+  },
+  {
+    "name": "negative/procedure-types-result-mismatch",
+    "mode": "check-fail",
+    "diagnostic_contains": "no overload matches procedure type"
+  },
+  {
+    "name": "negative/procedure-types-result-only-overloads",
+    "mode": "check-fail",
+    "diagnostic_contains": "identical parameter types"
+  },
+  {
     "name": "negative/procedures-in-enum",
     "mode": "check-fail",
     "diagnostic_contains": "enum value must be an integer constant, found a procedure"
@@ -957,6 +1235,10 @@
     "name": "negative/workspaces-names-not-shared",
     "mode": "check-fail",
     "diagnostic_contains": "unknown identifier `only_here`",
+    "interpreter_only": true
+  },
+  {
+    "name": "plugins",
     "interpreter_only": true
   },
   {

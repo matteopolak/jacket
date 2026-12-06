@@ -1,4 +1,4 @@
-// Self-checking program for the claims in docs/language/operator-overloading.md.
+// Conformance checks for docs/language/operator-overloading.md.
 #import "Basic";
 #import "Bit_Array";
 
@@ -55,6 +55,50 @@ Perm :: enum_flags u16 {
     READ :: 1;
     WRITE :: 2;
     EXEC :: 4;
+}
+
+// Operand types: an operator whose operands are all built in is never consulted.
+operator + :: (a: int, b: int) -> int {
+    return 100;
+}
+
+// A `+` on two types that both convert to a base resolves to the base's operator.
+Vector3 :: struct {
+    x, y, z: float;
+}
+
+Position3 :: struct {
+    #as using v: Vector3;
+}
+
+Velocity3 :: struct {
+    #as using v: Vector3;
+}
+
+operator + :: (a: Vector3, b: Vector3) -> Vector3 {
+    return .{ a.x + b.x, a.y + b.y, a.z + b.z };
+}
+
+// Overload selection: `+=` uses `operator +=` when one fits and falls back to `operator +`.
+Acc :: struct {
+    n: int;
+}
+
+operator + :: (a: Acc, b: Acc) -> Acc {
+    return .{ a.n + b.n };
+}
+
+operator += :: (a: *Acc, k: int) {
+    a.n += k * 10;
+}
+
+// Evaluation: an overload is called like a procedure, so a polymorphic one matches as one.
+Box :: struct(T: Type) {
+    v: T;
+}
+
+operator + :: (a: Box($T), b: Box(T)) -> Box(T) {
+    return .{ a.v + b.v };
 }
 
 main :: () {
@@ -115,6 +159,33 @@ main :: () {
     // opov.11: a flag test compares with a literal zero.
     assert(f & .WRITE != 0, "set flag is nonzero");
     assert(f & .EXEC == 0, "unset flag is zero");
+
+    // Operand types: only struct operands consult the overloads.
+    ia, ib := 2, 3;
+
+    assert(ia + ib == 5, "int + int ignores an operator declared for ints");
+    pos := Position3.{ .{ 1, 2, 3 } };
+    vel := Velocity3.{ .{ 10, 20, 30 } };
+    moved := pos + vel;
+
+    #assert type_of(moved) == Vector3;
+    assert(moved.x == 11 && moved.z == 33, "unrelated types with a common base use the base's operator");
+
+    // Overload selection.
+    acc := Acc.{ 1 };
+
+    acc += 2;
+    assert(acc.n == 21, "operator += takes the compound assignment");
+    acc += Acc.{ 4 };
+    assert(acc.n == 25, "operator + serves when no operator += fits");
+
+    // Evaluation.
+    bsum := Box(int).{ 2 } + Box(int).{ 5 };
+    fsum := Box(float).{ 1.5 } + Box(float).{ 1.5 };
+
+    assert(bsum.v == 7 && fsum.v == 3, "polymorphic operator matches like a procedure");
+
+    // not yet: overloading `&&` and `||` for a struct is not supported, so no short-circuit check.
 
     print("ok\n");
 }

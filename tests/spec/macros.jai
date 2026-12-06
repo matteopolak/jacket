@@ -1,0 +1,165 @@
+// Conformance checks for docs/language/macros.md.
+#import "Basic";
+
+// Declaration: `#expand` follows the parameter list, or the return type.
+nothing :: (caller := #scope_caller) #expand {
+    caller.hits += 1;
+}
+
+is_big :: (n: int) -> bool #expand {
+    return n > 10;
+}
+
+// Parameters: a Code parameter next to typed ones; other parameters are polymorphic.
+repeat :: (times: int, body: Code) #expand {
+    for 1..times {
+        #insert body;
+    }
+}
+
+describe :: (v: $T) -> string #expand {
+    #if T == int return "int";
+    else #if T == string return "string";
+    else return "other";
+}
+
+// A macro passed through a constant parameter.
+apply_twice :: ($f: (u32) -> u32, a: u32) -> u32 {
+    return f(f(a));
+}
+
+add2 :: (a: u32) -> u32 #expand {
+    return a + 2;
+}
+
+// Expansion: each use is expanded at its call site; the body may hold a switch and `defer`.
+classify :: (n: int) -> string #expand {
+    if n == {
+        case 1; return "one";
+        case 2; return "two";
+        case; return "many";
+    }
+}
+
+with_defer :: (caller := #scope_caller) #expand {
+    defer caller.log += 1;
+}
+
+// Compile-time execution: `#run` in a macro body runs for each expansion.
+folded :: () -> int #expand {
+    v :: #run 6 * 7;
+    return v;
+}
+
+// Overloading and recursion: macros and functions share a name; a macro calls a macro; recursion
+// is bounded by a compile-time condition.
+pick :: (x: int) -> string #expand {
+    return "macro";
+}
+
+pick :: (x: string) -> string {
+    return "function";
+}
+
+inner :: (x: int) -> int #expand {
+    return x + 1;
+}
+
+outer :: (x: int) -> int #expand {
+    return inner(x) * 2;
+}
+
+sum_to :: ($N: int) -> int #expand {
+    #if N <= 0 return 0;
+    else return N + sum_to(N - 1);
+}
+
+// Scope and hygiene.
+uses_t :: () -> int #expand {
+    t := 100;
+    t += 1;
+    return t;
+}
+
+exports :: () #expand {
+    `made := 5;
+}
+
+reads_caller :: (caller := #scope_caller) -> int #expand {
+    return caller.seen * 2;
+}
+
+// Return: leaves the macro, not the enclosing procedure.
+early :: (flag: bool) -> int #expand {
+    if flag return 1;
+    return 2;
+}
+
+leave_caller :: () #expand {
+    return,invoker 99;
+}
+
+caller_continues :: () -> int {
+    r := early(true);
+    return r + 10;
+}
+
+caller_left :: () -> int {
+    leave_caller();
+    return 0;
+}
+
+main :: () {
+    // A macro with an empty parameter list, and one with a return type.
+    hits := 0;
+
+    nothing();
+    nothing();
+    assert(hits == 2, "empty parameter list");
+    assert(is_big(11) && !is_big(3), "bool-returning macro");
+
+    // Code parameter beside a typed one.
+    count := 0;
+
+    repeat(3, #code count += 2);
+    assert(count == 6, "Code argument is inserted at the use");
+
+    // Parameters are polymorphic over their arguments' types.
+    assert(describe(1) == "int" && describe("s") == "string" && describe(1.5) == "other", "polymorphic parameter");
+
+    // An #expand procedure supplied through a constant parameter.
+    assert(apply_twice(add2, 0) == 4, "macro as a $f argument");
+
+    // Expansion into a switch; defer in the expansion runs at the end of the expansion.
+    assert(classify(1) == "one" && classify(2) == "two" && classify(9) == "many", "switch in a macro");
+    log := 0;
+
+    with_defer();
+    assert(log == 1, "defer inside a macro");
+
+    // Compile-time execution.
+    assert(folded() == 42, "#run in a macro");
+
+    // Overloading and recursion.
+    assert(pick(1) == "macro" && pick("a") == "function", "macro and function overloads");
+    assert(outer(4) == 10, "macro calling a macro");
+    assert(sum_to(4) == 10, "bounded recursion");
+
+    // Hygiene: the macro's `t` neither collides with nor changes the caller's.
+    t := 7;
+
+    assert(uses_t() == 101 && t == 7, "macro locals are hygienic");
+
+    // A backtick exports a name to the caller's scope and reads the caller's locals.
+    exports();
+    assert(made == 5, "backtick export");
+    seen := 21;
+
+    assert(reads_caller() == 42, "backtick read");
+
+    // Return leaves the macro only, unless the backtick names the caller.
+    assert(caller_continues() == 11, "return inside a macro");
+    assert(caller_left() == 99, "backtick return leaves the caller");
+
+    print("ok\n");
+}

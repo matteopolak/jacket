@@ -1,4 +1,4 @@
-// Self-checking program for the claims in docs/language/polymorphism.md.
+// Conformance checks for docs/language/polymorphism.md.
 #import "Basic";
 
 bigger :: (a: $T, b: T) -> T {
@@ -68,6 +68,33 @@ kind :: (x: $T) -> int {
     return 2;
 }
 
+// Declaration: an array parameter written `[] $T` next to a `$func` whose type refers to T.
+array_contains :: (array: [] $T, value: T, $func: (T, T) -> bool) -> bool {
+    for array if func(it, value) return true;
+    return false;
+}
+
+equal_ints :: (a: int, b: int) -> bool {
+    return a == b;
+}
+
+// Return types: a trailing return type computed from the parameter types.
+first_of :: (items: [] $T) -> T {
+    return items[0];
+}
+
+// Baking fixes one argument while the procedure stays polymorphic for other callers.
+scaled :: (factor: int, value: $T) -> T {
+    return cast(T) (factor * value);
+}
+
+scaled_by_three :: #bake_arguments scaled(factor = 3);
+
+// Instances of different numeric sizes: the smaller argument converts into the other's type.
+widest :: (a: $T, b: T) -> T {
+    return ifx a > b then a else b;
+}
+
 main :: () {
     // poly.2: $T inferred from arguments.
     assert(bigger(3, 4) == 4, "bigger ints");
@@ -130,6 +157,20 @@ main :: () {
     r: Rock;
 
     assert(kind(r) == 2, "Rock falls to the unrestricted overload");
+
+    // Declaration.
+    assert(array_contains(int.[1, 2, 3], 2, equal_ints) && !array_contains(int.[1], 5, equal_ints), "[] $T with a $func");
+
+    // Return types.
+    assert(first_of(int.[9]) == 9 && first_of(string.["z"]) == "z", "the result type is computed from the parameters");
+
+    // Binding and baking.
+    assert(scaled_by_three(2.0) == 6.0, "baking leaves a polymorphic procedure");
+    assert(scaled(2, 5) == 10, "the original is unchanged");
+    small: s8 = 3;
+    large: s64 = 7;
+
+    assert(widest(large, small) == 7, "a smaller numeric argument converts into the other's type");
 
     print("ok\n");
 }

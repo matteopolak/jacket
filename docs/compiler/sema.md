@@ -89,7 +89,7 @@ A :: G;          // error: constant declaration needs a constant value, but `G` 
 - New operator forms go next to `try_operator_assign`; `#modify` features in `run_modify_block`; a binary-operator rule in the `check_binary` phase it belongs to.
 - `StructInfo::fields` is an `Rc<[Field]>`: clone it to walk fields while calling `&mut self` methods.
 - A new condition form for unreachability needs a rule in both `compute_ainfo` and `IdeFacts::eval`.
-- Tests: `tests/compiler/regressions/` (`module-member-resolution.jai`, `struct-modify.jai`, ...) and `tests/corpus/negative/`.
+- Tests: `tests/compiler/regressions/` (`module-member-resolution.jai`, ...), `tests/spec/` (`modify.jai`) and `tests/corpus/negative/`.
 
 ## Related code
 

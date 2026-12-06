@@ -568,7 +568,6 @@ fn regressions_run_natively_with(scratch: &str, args: &[&str]) {
         "compound-assignment-lists",
         "bare-poly-struct-parameters",
         "multiple-assignment-targets",
-        "modify-assigns-baked-value",
         "operator-procedure-of-call",
         "placeholder-struct-members",
         "global-procedure-variable",
