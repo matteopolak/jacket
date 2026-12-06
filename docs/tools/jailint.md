@@ -409,6 +409,9 @@ Integers only, and only the literal `1`. The editor offers the strict comparison
 ### integer_division_in_float
 Operands are typed before the cast, so the integers divide first.
 
+### jaic_numeric_type
+`s128`, `u128`, `float16` and `float128` are jaic extension types. Flag them in code that wants to avoid extensions. Off by default (`restriction`).
+
 ### large_stack_array
 Locals live on the stack. It is small (a thread's is often 1 MiB or less) and shared with deep recursion, so a local of a megabyte can overflow it with no message beyond a crash.
 

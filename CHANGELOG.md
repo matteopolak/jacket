@@ -23,7 +23,8 @@ Editors mark every place an error points to, docs code is coloured by what each 
 #### jailint
 
 - `union_read` accepts unions in memory a `#c_call` procedure receives by pointer, like a signal handler's `siginfo_t`.
-- The `compatibility` category and its ten rules are removed.
+- The `compatibility` category is removed.
+- `jaic_numeric_type` is now a `restriction` rule.
 
 #### Docs
 

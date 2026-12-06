@@ -1,0 +1,11 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[jaic_numeric_type]: `u128` is a jaic extension type
+  --> tests/lint/jaic_numeric_type/example.jai:4:12
+   |
+ 4 |     total: u128 = 0;
+   |            ^^^^
+   |
+   = help: use a 64-bit integer, or Basic's `S128` and `U128` records
+   = note: see https://jacket.matteopolak.com/lint-rules/jaic_numeric_type
