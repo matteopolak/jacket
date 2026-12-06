@@ -19,6 +19,7 @@ Vec :: struct {
 }
 
 main :: () {
+    float_defaults();
     // Variables and constants.
     foo := 5;
     #assert type_of(foo) == s64;
@@ -75,8 +76,7 @@ main :: () {
 }
 
 // Untyped float constants default to float64, and a local takes the float type its first use asks for.
-// not yet: float64 default
-#if false {
+#if true {
     float_defaults :: () {
         duration := -1.0;
         #assert type_of(duration) == float64;

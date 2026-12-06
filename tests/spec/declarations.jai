@@ -194,8 +194,7 @@ main :: () {
 
     assert(cbp == 0 && foo == 5 && inferred == 2.5);
 
-    #if false {
-        // not yet: float64 default
+    {
         #assert type_of(inferred) == float64;
     }
 

@@ -4,6 +4,7 @@
 BIG :: 9223372036854775807;
 
 main :: () {
+    float_defaults();
     // Tokens: the declaration's colon and equals sign are separate tokens, and `---` is one token
     // that leaves a variable uninitialized.
     a: int = 3;
@@ -84,8 +85,7 @@ main :: () {
     assert(size_of(type_of(wide_value)) == 8 && as_float64 == 0.1);
 }
 
-// not yet: float64 default. An untyped float constant should default to float64, not to float32.
-#if false {
+#if true {
     float_defaults :: () {
         plain := 2.5;
 
