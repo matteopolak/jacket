@@ -95,3 +95,21 @@ class FaultDiagnosticTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PlaceFileTests(unittest.TestCase):
+    def test_a_file_already_linked_to_the_source_is_left_alone(self):
+        import os
+        import tempfile
+        from pathlib import Path
+
+        from check_platform_io import place_file
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "source.dll").write_bytes(b"library")
+            os.link(root / "source.dll", root / "linked.dll")
+            place_file(root / "source.dll", root / "linked.dll")
+            place_file(root / "source.dll", root / "copied.dll")
+            self.assertEqual((root / "linked.dll").read_bytes(), b"library")
+            self.assertEqual((root / "copied.dll").read_bytes(), b"library")

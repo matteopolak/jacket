@@ -48,6 +48,15 @@ class DynamicPackage(unittest.TestCase):
             ["libunit.a", "libunit.so"],
         )
 
+    def test_rpmalloc_profiles_ship_static_dynamic_and_import_libraries_on_windows(self):
+        manifest = json.loads(builder.MANIFEST.read_text())
+        windows = builder.shipped_files(manifest, "windows-x64")
+        profile = builder.rpmalloc_libraries()[0]
+        for name in (f"{profile}.lib", f"{profile}.dll", f"dynamic-imports/{profile}.lib"):
+            self.assertIn(name, windows)
+        self.assertNotIn(f"lib{profile}.a", windows)
+        self.assertNotIn(f"{profile}.lib", builder.shipped_files(manifest, "windows-x64-mingw"))
+
     def test_dll_deployment_retains_bytes_and_rejects_conflicting_providers(self):
         first, second, output = [self.root / name for name in ("a", "b", "out")]
         for directory in (first, second, output):

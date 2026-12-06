@@ -20,16 +20,41 @@ def platform_c_flags(system):
     return []
 
 
-def build(output, architectures=(), selected=None, source=None, sanitize=(), cc=None):
+def build_windows(checked, output, profile, kind, folder, source, api, cc, target):
+    """One library of a profile for Windows: `<name>.lib` (static), `<name>.dll` and its import library
+    `dynamic-imports/<name>.lib`, all against the static C runtime like the other native libraries.
+    A callbacks library links the import library of its SDK library, so the SDK is built first."""
+    from native.build_native_libs import windows_exports
+
+    name = profile[kind]
+    obj = output/(name+'.obj')
+    checked([cc, '--target='+target, '-fms-runtime-lib=static', '-std=c11', '-Wall', '-Wextra', '-Werror', '-O2',
+             '-isystem', source, '-I', ROOT/'stdlib/internal/bindings/rpmalloc-heaps',
+             *c_definitions(profile, api['functions']), '-c',
+             ROOT/'stdlib/internal/bindings'/folder/'bridge.c', '-o', obj])
+    (output/(name+'.lib')).unlink(missing_ok=True)
+    checked(['llvm-lib', '/nologo', '/out:'+str(output/(name+'.lib')), obj])
+    imports = output/'dynamic-imports'
+    imports.mkdir(exist_ok=True)
+    dependencies = [imports/(profile['sdk']+'.lib')] if kind == 'callbacks' else []
+    checked([cc, '--target='+target, '-fms-runtime-lib=static', '-shared', '-o', output/(name+'.dll'), obj,
+             *dependencies, '-Wl,/DEF:'+str(windows_exports([obj], output, name)),
+             '-Wl,/DEFAULTLIB:libcmt', '-Wl,/IMPLIB:'+str(imports/(name+'.lib'))])
+    print('Built '+name+' for '+target, flush=True)
+
+
+def build(output, architectures=(), selected=None, source=None, sanitize=(), cc=None, target=None):
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     source = source or prepare(ROOT/'.work/vendor/rpmalloc', output/'rpmalloc-source')
     api = json.loads((ROOT/'stdlib/internal/bindings/rpmalloc-sdk/provenance.json').read_text())
     checks = []
-    cc = cc or os.environ.get('CC', 'cc')
     system = platform.system()
-    if system not in ('Darwin', 'Linux'):
-        raise ValueError('Native allocator artifact construction currently requires macOS or Linux; Windows SDK packaging remains unsupported')
+    cc = cc or os.environ.get('CC') or ('clang' if system == 'Windows' else 'cc')
+    if system not in ('Darwin', 'Linux', 'Windows'):
+        raise ValueError('Native allocator artifact construction requires macOS, Linux or Windows')
+    if system == 'Windows':
+        target = target or ('aarch64' if platform.machine().lower() in ('arm64', 'aarch64') else 'x86_64') + '-pc-windows-msvc'
 
     def checked(command):
         command = [str(x) for x in command]
@@ -44,6 +69,9 @@ def build(output, architectures=(), selected=None, source=None, sanitize=(), cc=
     for profile in PROFILES:
         for kind, folder in [('sdk', 'rpmalloc-heaps'), ('callbacks', 'rpmalloc-callbacks')]:
             if selected is not None and profile[kind] not in selected:
+                continue
+            if system == 'Windows':
+                build_windows(checked, output, profile, kind, folder, source, api, cc, target)
                 continue
             archives = []
             shared_libraries = []

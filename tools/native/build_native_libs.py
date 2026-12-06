@@ -379,7 +379,7 @@ def rpmalloc_libraries() -> list[str]:
     return [profile[kind] for profile in PROFILES for kind in ('sdk', 'callbacks')]
 
 
-def build_rpmalloc(src: Path, out: Path) -> None:
+def build_rpmalloc(src: Path, out: Path, plat: str) -> None:
     """Build every profile of the patched rpmalloc SDK and its callback adapters, and copy the
     static and shared libraries (not the build's intermediate files) into `out`."""
     from native_bindings.build_rpmalloc import build as build_profiles
@@ -387,7 +387,13 @@ def build_rpmalloc(src: Path, out: Path) -> None:
     suffix = 'dylib' if sys.platform == 'darwin' else 'so'
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = Path(tmp_name)
-        build_profiles(tmp / 'build', source=prepare(src, tmp / 'source'))
+        build_profiles(tmp / 'build', source=prepare(src, tmp / 'source'), target=WINDOWS_TRIPLES.get(plat))
+        if plat in WINDOWS_TRIPLES:
+            (out / 'dynamic-imports').mkdir(exist_ok=True)
+            for name in rpmalloc_libraries():
+                for file in (f'{name}.lib', f'{name}.dll', f'dynamic-imports/{name}.lib'):
+                    shutil.copy2(tmp / 'build' / file, out / file)
+            return
         for name in rpmalloc_libraries():
             for ext in ('a', suffix):
                 shutil.copy2(tmp / 'build' / f'lib{name}.{ext}', out / f'lib{name}.{ext}')
@@ -402,7 +408,7 @@ def build(name: str, lib: dict, src: Path, out: Path, plat: str) -> None:
         install_prebuilt(lib, src, out, plat)
         return
     if lib.get('builder') == 'rpmalloc':
-        build_rpmalloc(src, out)
+        build_rpmalloc(src, out, plat)
         return
     if lib.get('builder') == 'sdl3':
         from bindings import sdl3_native
@@ -459,7 +465,9 @@ def shipped_files(manifest: dict, plat: str) -> list[str]:
         if lib.get('builder') == 'rpmalloc':
             ext = 'dylib' if plat.startswith('macos') else 'so'
             for profile in rpmalloc_libraries():
-                files += [f'lib{profile}.a', f'lib{profile}.{ext}']
+                files += ([f'{profile}.lib', f'{profile}.dll', f'dynamic-imports/{profile}.lib']
+                          if plat.startswith('windows') and plat not in MINGW_PREFIXES
+                          else [f'lib{profile}.a', f'lib{profile}.{ext}'])
             sources.add(lib['source'])
             continue
         files.append(static_name(name, plat))

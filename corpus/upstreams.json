@@ -4,11 +4,11 @@
   "projects": [
     {
       "repository": "focus-editor/focus",
-      "revision": "c6b3ead7d4174527d0138e8a31f7c3c5663badec",
-      "latest_jai_change": "2026-08-19T23:20:23+05:00",
-      "source_of_truth": "https://github.com/focus-editor/focus/tree/c6b3ead7d4174527d0138e8a31f7c3c5663badec",
+      "revision": "3186b61dc55ba19456718d8aa8d11226b48ff9b2",
+      "latest_jai_change": "2026-12-06T07:46:09+05:00",
+      "source_of_truth": "https://github.com/focus-editor/focus/tree/3186b61dc55ba19456718d8aa8d11226b48ff9b2",
       "selection": "recent-source",
-      "file_count": 266
+      "file_count": 271
     },
     {
       "repository": "Ivo-Balbaert/The_Way_to_Jai",

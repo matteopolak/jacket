@@ -119,6 +119,8 @@ PYTHONPATH=tools python3 tools/stdlib/stdlib_runtime.py --jaic target/release/ja
 PYTHONPATH=tools python3 tools/stdlib/check_stdlib_suites.py --jaic target/release/jaic --stdlib stdlib
 ```
 
+On Windows the generator's tests also need libclang beside the libraries: `python tools/ci/package_bindings_helpers.py --platform windows-x64 --llvm-prefix <LLVM> --out target/native-libs/windows-x64`.
+
 The CI jobs run these with a release build of `jaic` and `jacket`, Windows included: the interpreter runs the tests' programs and is much slower in a debug build, so a slow Windows test usually means the wrong build.
 
 `check_stdlib_suites.py` runs the module drivers that need native setup or target matrices; `--suite`, `--exclude` and `--jobs` select and parallelize. `GROUPS` keeps suites with shared mutable resources together. Tooling rebuilds and reconfigures the private native-tool package while bindings snapshots and executes it, so they run consecutively in one group. Portable/platform and audio/window keep their independent groups. When adding a suite, group it with existing readers/writers of the same package, scratch directory or device; `--jobs` limits concurrent groups.

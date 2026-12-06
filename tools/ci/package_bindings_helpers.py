@@ -5,7 +5,7 @@
 
 - `libgenerator_platform`, shared (for `jaic -interp`) and static (for built programs), on every platform: library loading, symbol lookup and environment access
   for `generate_bindings` (stdlib/internal/developer-tools/generator-platform.jai).
-- `libclang` (Linux and Windows): from the same pinned LLVM release as the compiler, with the
+- `libclang` (Linux and Windows, where it comes with its import library): from the same pinned LLVM release as the compiler, with the
   libraries it links beside it. macOS ships none: the Xcode toolchain every `generate_bindings` run
   already needs for the SDK's headers holds one, and jaic searches it (docs/tools/releases.md,
   "Bindings_Generator"). Prints what was added and its size.
@@ -76,11 +76,15 @@ def copy_linux_libclang(prefix: Path, out: Path) -> list[Path]:
 
 
 def copy_windows_libclang(prefix: Path, out: Path) -> list[Path]:
-    source = prefix / "bin/libclang.dll"
-    if not source.is_file():
-        raise SystemExit(f"{prefix} has no bin/libclang.dll")
-    shutil.copy2(source, out / source.name)
-    return [out / source.name]
+    """libclang.dll for `jaic -interp` and its import library, which a built program links."""
+    copied = []
+    for name in ("bin/libclang.dll", "lib/libclang.lib"):
+        source = prefix / name
+        if not source.is_file():
+            raise SystemExit(f"{prefix} has no {name}")
+        shutil.copy2(source, out / source.name)
+        copied.append(out / source.name)
+    return copied
 
 
 def main() -> None:

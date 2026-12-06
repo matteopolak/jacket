@@ -182,6 +182,17 @@ def unicode_fault_failures(command, env):
     return failed, piped.stderr, shown
 
 
+def place_file(source, destination):
+    """Copy `source` to `destination`, unless `jaic` already put the same file there.
+
+    The compiler links a native library's DLL next to the program it builds, so copying the
+    source over that link is a sharing violation on Windows.
+    """
+    if destination.exists() and destination.samefile(source):
+        return
+    shutil.copy2(source, destination)
+
+
 def save_result(directory, result, failed=()):
     """Only original own-fixture output; no environment, auth, or vendor logs."""
     directory.mkdir(parents=True, exist_ok=True)
@@ -478,7 +489,7 @@ def main():
             cwd=ROOT,
             check=True,
         )
-        shutil.copy2(
+        place_file(
             args.stdlib.resolve()
             / "internal/runtime/crash-native/platform_io_windows_crash.dll",
             output / "platform_io_windows_crash.dll",
@@ -921,13 +932,13 @@ def main():
                     if not attempt(command, env):
                         continue
                     if enabled:
-                        shutil.copy2(
+                        place_file(
                             args.stdlib.resolve()
                             / "internal/runtime/crash-native/platform_io_windows_crash.dll",
                             crash_output / "platform_io_windows_crash.dll",
                         )
                     if child_name.endswith(("windows-fault", "windows-symbol-fault", "windows-unicode-fault")):
-                        shutil.copy2(fault_sdk_dll, crash_output / fault_sdk_dll.name)
+                        place_file(fault_sdk_dll, crash_output / fault_sdk_dll.name)
                     if os.name == "nt":
                         if child_name.endswith("startup-arguments"):
                             before = len(failures)

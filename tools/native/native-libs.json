@@ -259,7 +259,7 @@
       "include": ["include"],
       "units": ["src/static.c"]
     },
-    "rpmalloc": {"source": "rpmalloc", "platforms": ["macos", "linux"], "builder": "rpmalloc"},
+    "rpmalloc": {"source": "rpmalloc", "platforms": ["macos", "linux", "windows"], "except": ["windows-x64-mingw", "windows-arm64-mingw"], "builder": "rpmalloc"},
     "binding_callback_context": {"source": "repo", "local": "stdlib/internal/bindings/callback-context", "units": [], "local_units": ["bridge.c"]},
     "jai_audio_output": {
       "source": "repo",

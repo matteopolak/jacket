@@ -2042,8 +2042,11 @@ jobs:
         run: |
           bash tools/ci/install_ci_mesa_windows.sh ${{ matrix.cpu }} "$MESA_DIR"
           cp "$MESA_DIR"/*.dll "$(dirname "$JAIC")/"
+      - name: Prepare Bindings_Generator runtime
+        # libclang and its import library beside the third-party libraries, for the generator's tests.
+        run: python tools/ci/package_bindings_helpers.py --platform windows-${{ matrix.cpu }} --llvm-prefix "$LLVM_PREFIX" --out target/native-libs/windows-${{ matrix.cpu }}
       - name: Stdlib runtime tests (interpreter and native)
-        # The third-party libraries (FreeType, stb_*...) are built first (tools/native/build_native_libs.py).
+        # The third-party libraries (FreeType, stb_*, rpmalloc...) are built first (tools/native/build_native_libs.py).
         run: python -u tools/stdlib/stdlib_runtime.py --jaic "$JAIC" --platform windows-${{ matrix.cpu }} --shard ${{ matrix.shard }} --modes interp,native --strict --timeout 600 --dlls "$MESA_DIR"
       - name: Stdlib tests, native O2
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.o2 }}

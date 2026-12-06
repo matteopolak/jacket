@@ -33,7 +33,7 @@ from toolkit.repo import ROOT
 from repo_output import output_dir
 from toolkit.cli import add_jaic_argument
 
-UPSTREAM = ROOT / "corpus/upstream"
+UPSTREAM = Path(os.environ["JAIC_UPSTREAM_ROOT"]).resolve() if os.environ.get("JAIC_UPSTREAM_ROOT") else ROOT / "corpus/upstream"
 CHECKS = ROOT / "tools/corpus/upstream-smoke.json"
 WINDOWS = sys.platform == "win32"
 STDLIB = ROOT / "stdlib"  # replaced by $JAIC_STDLIB in main()

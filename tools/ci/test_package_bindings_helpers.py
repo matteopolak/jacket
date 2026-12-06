@@ -51,6 +51,17 @@ class Packaging(unittest.TestCase):
         self.assertEqual(run.call_count, 2)  # an $ORIGIN run path on each image
         self.assertEqual((out / "libclang.so").read_text(), "clang")
 
+    def test_windows_libclang_brings_its_import_library_for_native_links(self):
+        (self.root / "bin").mkdir()
+        (self.root / "lib").mkdir()
+        (self.root / "bin/libclang.dll").write_text("dll")
+        (self.root / "lib/libclang.lib").write_text("import library")
+        out = self.root / "out"
+        out.mkdir()
+        copied = helpers.copy_windows_libclang(self.root, out)
+        self.assertEqual(sorted(p.name for p in copied), ["libclang.dll", "libclang.lib"])
+        self.assertEqual((out / "libclang.lib").read_text(), "import library")
+
 
 if __name__ == "__main__":
     unittest.main()
