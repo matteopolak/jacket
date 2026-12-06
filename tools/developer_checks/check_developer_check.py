@@ -26,9 +26,9 @@ def prepare():
     for name in ["porting-check.jai", "check-bindings.jai"]:
         original = ROOT / "stdlib/Check" / name
         if original.exists():
-            copied = output_dir(f"developer-tools-check-staged-{name}")
-            copied.write_bytes(original.read_bytes())
-            body = body.replace(f'"{name}"', json.dumps(str(copied)))
+            # Load the library file in place: a copy outside the standard library could not
+            # import its internal helpers.
+            body = body.replace(f'"{name}"', json.dumps(str(original)))
     native_directory = output_dir("check-native")
     native_directory.mkdir(exist_ok=True)
     for library in (ROOT / "stdlib/Check/check-native").glob("*developer_tools_check.*"):
