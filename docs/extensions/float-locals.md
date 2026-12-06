@@ -49,7 +49,7 @@ These do not ask: a call of an overloaded name (the arguments pick the overload)
 - A local declared inside a macro body is a `float64`, since the body is expanded in many places.
 - Where a procedure has both `float32` and `float64` overloads, a literal that a `float32` holds as written picks the `float32` one: `sqrt(9.0)` is the `float32` overload.
 - An integer variable meeting an untyped float constant becomes the float type the context expects, otherwise `float64`: `n * 0.5` is a `float64`, and `v: float32 = n * 0.5` is a `float32`.
-- A `$T` that is bound by an untyped constant and a typed float binds the first: `max(0.0, x)` with a `float32` `x` is a `float64`. Write `max(x, 0.0)`.
+- A `$T` takes the type of a typed argument over an untyped constant: `max(0.0, x)` with a `float32` `x` is a `float32`, as is `max(x, 0.0)`. With only untyped constants, `max(0.0, 1.0)` is a `float64`.
 
 ## How it is done
 

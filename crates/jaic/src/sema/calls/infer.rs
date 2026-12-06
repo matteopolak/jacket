@@ -11,6 +11,8 @@ use crate::diagnostics::Code;
 use crate::sema::lower::Origin;
 use crate::types::Types;
 
+mod literals;
+
 /// What `infer_bindings` accumulates while it walks the parameters of a polymorphic header.
 struct Inference<'a> {
     header: &'a ast::ProcHeader,
@@ -25,6 +27,9 @@ struct Inference<'a> {
     deferred_defaults: Vec<(Sym, &'a ast::Param, &'a ast::Expr)>,
     /// The first argument to bind each variable, for the notes of a failure.
     binders: Binders,
+    /// Type variables a typed argument bound before the rest, so that an untyped number given
+    /// for `$T` converts to the type instead of binding it.
+    prebound: Vec<Sym>,
 }
 
 impl Compiler {
@@ -49,9 +54,11 @@ impl Compiler {
             null_patterns: Vec::new(),
             deferred_defaults: Vec::new(),
             binders: Vec::new(),
+            prebound: Vec::new(),
         };
 
         self.bind_explicit_poly_args(&mut st)?;
+        Self::prebind_from_typed_arguments(&mut st);
 
         for (i, param) in header.params.iter().enumerate() {
             let arg_ops: Vec<&CallArg> = match &slots[i] {
@@ -460,6 +467,22 @@ impl Compiler {
                 _ => continue,
             };
 
+            // An untyped number given for a variable a typed argument bound converts to it.
+            if let (
+                Operand::Const {
+                    value: Value::Int(_) | Value::Float(..),
+                    untyped: true,
+                    ..
+                },
+                E::PolyVar {
+                    name, ..
+                },
+            ) = (op, &pattern.kind)
+                && st.prebound.contains(name)
+            {
+                continue;
+            }
+
             // `null` binds nothing until the other arguments are seen.
             if matches!(
                 op,
@@ -812,84 +835,6 @@ impl Compiler {
         }
 
         Ok(())
-    }
-
-    /// The type `[3] T` of a `.[a, b, c]` given for a parameter `[$N] T` whose element type
-    /// `T` names no type variable.
-    fn counted_array_type(
-        &mut self,
-        scope: ScopeId,
-        pattern: &ast::Expr,
-        literal: &ast::Expr,
-    ) -> Option<TypeId> {
-        let (
-            E::ArrayType {
-                size: ast::ArraySize::Fixed(size),
-                elem,
-            },
-            E::ArrayLit {
-                ty: None,
-                elems,
-            },
-        ) = (&pattern.kind, &literal.kind)
-        else {
-            return None;
-        };
-
-        if !matches!(size.kind, E::PolyVar { .. }) || procs::has_poly(elem) {
-            return None;
-        }
-
-        let elem = self.eval_type(scope, elem).ok()?;
-
-        Some(
-            self.ty
-                .types
-                .array(elem, ArrayKind::Fixed(elems.len() as u64)),
-        )
-    }
-
-    /// `[$N] T` against an untyped `.[a, b, c]`: binds `$N` to the element count, or fails
-    /// when `$N` is already bound to another count. Returns whether the literal was such an
-    /// argument for such a pattern.
-    fn bind_literal_count(
-        pattern: &ast::Expr,
-        literal: &ast::Expr,
-        bindings: &mut Vec<(Sym, Value, TypeId)>,
-    ) -> Result<bool> {
-        let (
-            E::ArrayType {
-                size: ast::ArraySize::Fixed(size),
-                ..
-            },
-            E::ArrayLit {
-                ty: None,
-                elems,
-            },
-        ) = (&pattern.kind, &literal.kind)
-        else {
-            return Ok(false);
-        };
-        let E::PolyVar {
-            name, ..
-        } = &size.kind
-        else {
-            return Ok(false);
-        };
-        let given = elems.len() as i128;
-
-        match bindings.iter().find(|(bound, ..)| bound == name) {
-            Some((_, Value::Int(wanted), _)) if *wanted != given => err(
-                Code::CallUnequalArrayLengths,
-                literal.span,
-                format!("unequal array lengths (wanted {wanted}, given {given})"),
-            ),
-            Some(_) => Ok(true),
-            None => {
-                bindings.push((*name, Value::Int(given), TypeId::S64));
-                Ok(true)
-            }
-        }
     }
 
     /// A default `.[...]` for a `[$N] T` parameter must have `N` elements once `$N` is
