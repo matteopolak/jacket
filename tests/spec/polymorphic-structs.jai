@@ -57,7 +57,7 @@ main :: () {
     #assert type_of(g.cells[0]) == int;
     h: Holder(2.5);
 
-    #assert type_of(h.value) == float32;
+    #assert type_of(h.value) == float64;
     fx: Fixed(int.[1, 2, 3, 4]);
 
     assert(fx.items.count == 4, "N bound from the array argument");
