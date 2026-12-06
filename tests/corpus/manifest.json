@@ -3524,7 +3524,7 @@
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "array index must be an integer, found float32",
+        "check": "array index must be an integer, found float64",
         "code": "array-index"
       }
     },

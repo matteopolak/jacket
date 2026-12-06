@@ -581,7 +581,7 @@
   {
     "name": "negative/for-loops-float-range",
     "mode": "check-fail",
-    "diagnostic_contains": "type mismatch: expected `s64`, found `float32`"
+    "diagnostic_contains": "type mismatch: expected `s64`, found `float64`"
   },
   {
     "name": "negative/for-loops-non-iterable",
@@ -921,7 +921,7 @@
   {
     "name": "negative/polymorphic-types-mismatch",
     "mode": "check-fail",
-    "diagnostic_contains": "does not match parameter type `s64`"
+    "diagnostic_contains": "does not match parameter type `string`"
   },
   {
     "name": "negative/polymorphic-types-outside-parameters",
@@ -1024,7 +1024,7 @@
   {
     "name": "negative/returns-type-mismatch",
     "mode": "check-fail",
-    "diagnostic_contains": "type mismatch: expected `s32`, found `float32`"
+    "diagnostic_contains": "type mismatch: expected `s32`, found `float64`"
   },
   {
     "name": "negative/returns-value-in-void",

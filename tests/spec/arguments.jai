@@ -121,8 +121,7 @@ main :: () {
     // `$` before a parameter's type makes the procedure polymorphic.
     assert(poly_size(cast(u16) 1) == 2 && poly_size("") == 16);
 
-    #if false {
-        // not yet: float64 default
+    {
         assert(poly_size(1.0) == 8);
     }
 

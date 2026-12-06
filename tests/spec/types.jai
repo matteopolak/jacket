@@ -58,6 +58,7 @@ pick_type :: (wide: bool) -> Type {
 Computed :: #run pick_type(false);
 
 main :: () {
+    float_default();
     // Static typing: every constant, variable and expression has a type.
     x := 5;
     s := "str";
@@ -188,8 +189,7 @@ main :: () {
 }
 
 // Untyped float constants default to float64.
-// not yet: float64 default
-#if false {
+#if true {
     float_default :: () {
         #assert type_of(1.5) == float64;
         value := 2.5;
