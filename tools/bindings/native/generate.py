@@ -25,6 +25,7 @@ from pathlib import Path
 
 import function_macros
 import gl_procedures
+import winmd
 from native_bindings import rpmalloc_profiles
 from native.build_native_libs import fetch
 from toolkit.download import pinned
@@ -70,7 +71,7 @@ MODULES = {
     'Android_AAudio': [(SDK_HEADERS, 'android_ndk')],
     'Android_EGL': [(SDK_HEADERS, 'android_ndk')],
     'Vulkan': [(SDK_HEADERS, 'vulkan_headers')],
-    'Windows': [(SDK_HEADERS, 'mingw_w64')],
+    'Windows': [(SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'win32metadata')],
     'GL': [(SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
     'GL_WGL': [(SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
     'GL_GLX': [(SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry'),
@@ -370,6 +371,16 @@ def windows_libraries(mingw):
     return ''.join(f'{name} {re.sub(r"\W", "_", library)} {library}\n' for name, library in sorted(owner.items()))
 
 
+def windows_optional_arguments(source):
+    """The `function parameter...` lines for the Windows module: the parameters of each function that the pinned
+    Windows metadata marks optional, read from the winmd file inside the release package."""
+    archive = source['archive']
+    package = pinned(archive['url'], archive['sha256'], f'pinned/{archive["sha256"]}')
+    with zipfile.ZipFile(package) as unzip:
+        found = winmd.optional_parameters(unzip.read(source['winmd']))
+    return ''.join(f'{name} {" ".join(names)}\n' for name, names in sorted(found.items()) if names)
+
+
 def driver(jaic, scratch, system):
     """The generator built for `system`, which the interpreter would run far too slowly on a large header."""
     exe = scratch / ('generate-' + system.replace('.', '-'))
@@ -386,7 +397,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
     for manifest, pin in MODULES[module]:
         source = pins_of(manifest)[pin]
         sources.append((manifest, source))
-        if 'sysroots' in source or 'sysroot' in source:
+        if 'sysroots' in source or 'sysroot' in source or 'winmd' in source:
             continue
         folder = aftermath_headers(source, aftermath, scratch) if 'archives' in source else fetch(source, CACHE / pin)
         folders.append(f'{pin}={folder}')
@@ -402,6 +413,8 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         folders.append(f'sdl_syswm={staged}')
     if module == 'Windows':
         (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])))
+        (CACHE / 'windows-optional-arguments.txt').write_text(
+            windows_optional_arguments(pins_of(SDK_HEADERS)['win32metadata']))
     header = scratch / (module + '.header')
     header.write_text(header_comment(sources))
     raw = scratch / (module + '.jai')

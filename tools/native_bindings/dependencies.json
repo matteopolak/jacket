@@ -387,5 +387,15 @@
       "NOTICE",
       "NOTICE.toolchain"
     ]
+  },
+  "win32metadata": {
+    "repository": "microsoft/win32metadata",
+    "revision": "v71.0.45-preview",
+    "archive": {
+      "url": "https://github.com/microsoft/win32metadata/releases/download/v71.0.45-preview/Microsoft.Windows.SDK.Win32Metadata.71.0.45-preview.nupkg",
+      "sha256": "a41c366df498425d7e0eb0a49f26817f905fc920a81263775375da2dd099e0ca"
+    },
+    "winmd": "Windows.Win32.winmd",
+    "usage": "Which parameters of each Windows function the metadata marks optional; the Windows bindings default the trailing ones to null. The file is read, never bound"
   }
 }

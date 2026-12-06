@@ -35,6 +35,7 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - A program importing `Socket` and `POSIX`, or `Linux` and `POSIX`, sees one declaration of each shared type and procedure.
 - `Regex.group` and `Regex.span` return no group for a huge index instead of failing a bounds check.
 - The HTTP parser gives the same result however the input is split.
+- `Windows` procedures default their trailing optional pointer parameters to `null`, so `ReadFile(file, buffer, size, *read)` compiles without an `lpOverlapped` argument.
 
 #### Language server
 

@@ -84,6 +84,9 @@ Module :: struct {
     // A file of `function identifier library` lines: the library each listed function is in, with the identifier it is
     // declared as. `generate.py` writes it from the import definitions of the MinGW-w64 C runtime.
     libraries_file: string;
+    // A file of `function parameter...` lines: the parameters of each listed function that its metadata marks optional.
+    // The ones that are pointers and end the parameter list get the default `null`. `generate.py` writes it.
+    optional_arguments_file: string;
     windows_headers: [] string;
     windows_defines: [] string;
 }
@@ -435,6 +438,7 @@ MODULES :: Module.[
         bind_referenced_types = true,
         bound_paths = .["/winuser.h", "/wingdi.h", "/winbase.h", "/winnt.h", "/minwinbase.h", "/minwindef.h", "/windef.h", "/basetsd.h", "/winerror.h", "/winnls.h", "/winreg.h", "/winsvc.h", "/wincon.h", "/wincontypes.h", "/consoleapi.h", "/consoleapi2.h", "/consoleapi3.h", "/winver.h", "/processthreadsapi.h", "/fileapi.h", "/synchapi.h", "/memoryapi.h", "/libloaderapi.h", "/handleapi.h", "/errhandlingapi.h", "/sysinfoapi.h", "/timezoneapi.h", "/profileapi.h", "/ioapiset.h", "/namedpipeapi.h", "/heapapi.h", "/consoleapi.h", "/processenv.h", "/jobapi.h", "/securitybaseapi.h", "/wow64apiset.h", "/threadpoolapiset.h", "/debugapi.h", "/realtimeapiset.h", "/stringapiset.h", "/shellapi.h", "/shlobj.h", "/shtypes.h", "/shellscalingapi.h", "/dwmapi.h", "/xinput.h", "/mmsystem.h", "/mmeapi.h", "/timeapi.h", "/playsoundapi.h", "/dbghelp.h", "/shlwapi.h", "/setupapi.h", "/commdlg.h", "/winioctl.h", "/_dbg_common.h", "/_dbg_LOAD_IMAGE.h", "/hidsdi.h", "/hidpi.h", "/hidusage.h", "/dbt.h", "/imm.h", "/psapi.h", "/tlhelp32.h"],
         libraries_file = ".work/bindings/windows-libraries.txt",
+        optional_arguments_file = ".work/bindings/windows-optional-arguments.txt",
         library = "kernel32",
         preamble = "#import \"Math\";\n// MinGW's variadic argument list.\nva_list :: *u8;\nCrt :: #library,system \"ucrt\"; @native(external)",
     },
@@ -600,6 +604,24 @@ main :: () {
         }
     }
 
+    if module.optional_arguments_file {
+        text, found := read_entire_file(module.optional_arguments_file);
+        if !found {
+            print("cannot read %\n", module.optional_arguments_file);
+            exit(1);
+        }
+
+        for line: split(text, "\n") {
+            parts := split(line, " ");
+            if parts.count < 2 continue;
+
+            table_set(*state.optional_arguments, copy_string(parts[0]), parts);
+        }
+
+        options.optional_argument = is_optional_argument;
+        options.optional_argument_data = *state;
+    }
+
     for module.prefix_libraries {
         other: B.Library_Info;
         other.identifier = it[1];
@@ -654,8 +676,21 @@ Visit_State :: struct {
     library: *B.Library_Info;
     others: [..] B.Library_Info;
     function_libraries: Table(string, string);
+    optional_arguments: Table(string, [] string);
     paired_typedefs: [..] *B.Declaration;
     paired_enums: [..] *B.Declaration;
+}
+
+// Whether the module's metadata lists `argument` as optional for `function`.
+is_optional_argument :: (function: *B.Declaration, argument: *B.Declaration, data: *void) -> bool {
+    state := cast(*Visit_State) data;
+    found, names := table_find(*state.optional_arguments, function.name);
+
+    if !found return false;
+
+    for 1..names.count - 1 if names[it] == argument.name return true;
+
+    return false;
 }
 
 omitted_by_prefix :: (module: *Module, name: string) -> bool {
