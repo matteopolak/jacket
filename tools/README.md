@@ -49,6 +49,13 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `differential.py` | Round-trip Archive and Python in both directions, including ZIP64 streaming descriptors. | - |
 | `fetch.py` | Unpack Go's BSD-licensed ZIP/TAR test fixtures from a pinned source archive into | - |
 
+## `audit/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `compiler_surface.py` | Builds docs/compiler/audit/surface.tsv: the language surface jaic implements and the public | - |
+| `corpus_index.py` | Indexes the public Jai corpus for the compiler surface audit. | tools |
+
 ## `bench/`
 
 | Script | What it does | Called by |
@@ -203,7 +210,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `compare_compilers.py` | Compare two compiler binaries, A and B, on many small programs and report where they disagree. | tools |
 | `determinism.py` | Check that the compiler's observable output does not depend on threads, unit counts or hash order. | CI |
 | `jaic_diff.py` | Differential testing: run each program through every jaic backend and require the same result. | CI, tools |
 | `jaic_reduce.py` | Shrink a program on which jaic's backends disagree, keeping the disagreement. | tools |
@@ -264,10 +270,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `interop.py` | Run required TLS interop in both directions, with raw and generated services. | CI, tools |
 | `peer.py` | Independent grpcio peer using public generic-service APIs and opaque payloads. | tools |
 | `windows_acceptance.py` | Run required Windows Io/TLS and HTTP/gRPC cases with verified execution IDs. | CI |
-
-
-| Script | What it does | Called by |
-| --- | --- | --- |
 
 ## `lsp/`
 
@@ -348,14 +350,18 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `catalogue.py` | Build the citation catalogue in docs/sources from what public projects use of the standard library. | tools |
+| `exclusions.py` | Repositories that are not sources for citations. | tools |
 | `generate_sources.py` | Write every `Sources:` line of the standard library from the citation manifests. | tools |
 | `media.py` | Keys and catalogue pages for videos and posts, the way `catalogue.py` keys code. | tools |
 | `pair_manifest.py` | Write the manifests of verified claim pairs and on-screen hits: `claims.jsonl` and `ocr.jsonl` in docs/sources/citations. | - |
+| `parameters.py` | List the parameters of standard library procedures that no public call passes. | - |
+| `specs.py` | Write `specs.jsonl` and `specs.md`: the standard library declarations that a published header or format document | tools |
 
 ## `spec/`
 
 | Script | What it does | Called by |
 | --- | --- | --- |
+| `grammar.py` | Find claims whose code a speech transcript or OCR garbled, by asking the jaic parser. | tools |
 | `stats.py` | Print how the claims fall into the sections of the map, to tune `sections.toml`. | - |
 | `write_spec.py` | Write the language reference (docs/language) from the extracted, cited claims. | - |
 

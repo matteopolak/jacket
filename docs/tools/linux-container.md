@@ -21,7 +21,7 @@ It wraps Apple's `container` tool with the image `docker.io/library/rust:1-bookw
 - `run` mounts extra host folders read-only with `-m PATH` and runs `/target/debug/jaic`. `JAIC_STDLIB` is `/repo/stdlib`.
 - The VM gets `LINUX_MEMORY` (default `8G`) and `LINUX_CPUS` (default `4`); rustc is killed in a smaller VM.
 
-`JAIC_OFFICIAL_MODULES` mounts a module folder you were given at `/modules` as `JAIC_STDLIB`. It is for local probes only: don't read the folder or copy anything from it into the repository.
+`JAIC_STDLIB_DIR` mounts a host module folder at `/modules` and uses it as `JAIC_STDLIB`.
 
 ## Environment variables
 

@@ -7,8 +7,8 @@ and Program Files already are. The harness grants the container SID read access 
 the stdlib and the workload copies, and modify access to the run's scratch folder, with `icacls`, and takes
 the grants away when the sandbox closes.
 
-Everything OS-specific is a few `ctypes` calls (`winapi.py`); the `icacls` command lines and the
-Windows Sandbox configuration are plain text builders that the tests check on any OS.
+Everything OS-specific is a few `ctypes` calls (`winapi.py`); the `icacls` command lines are
+plain text builders that the tests check on any OS.
 """
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path
-from xml.sax.saxutils import escape
 
 from bench import winapi
 from bench.winapi import api
@@ -154,35 +153,3 @@ def unavailable_reason() -> str:
         return f'a program cannot start in an AppContainer: {error}'
     finally:
         container.close()
-
-
-# ------------------------------------------------------------------------------ Windows Sandbox mode
-
-SANDBOX_HOME = r'C:\Users\WDAGUtilityAccount'
-
-
-def windows_sandbox_config(folders: list[tuple[Path, str, bool]], logon_command: str, memory_mb: int = 8192) -> str:
-    """A `.wsb` file for Windows Sandbox: a disposable VM with the network disabled. `folders` are
-    (host folder, folder inside the VM, read-only) mappings; `logon_command` runs once the VM is up. The
-    VM is a stronger wall than an AppContainer (nothing of the host is visible but the mapped folders),
-    at the cost of a slow start and timings taken inside a VM."""
-    mapped = ''.join(
-        '    <MappedFolder>\n'
-        f'      <HostFolder>{escape(str(host))}</HostFolder>\n'
-        f'      <SandboxFolder>{escape(inside)}</SandboxFolder>\n'
-        f'      <ReadOnly>{"true" if read_only else "false"}</ReadOnly>\n'
-        '    </MappedFolder>\n'
-        for host, inside, read_only in folders)
-    return ('<Configuration>\n'
-            '  <Networking>Disable</Networking>\n'
-            '  <vGPU>Disable</vGPU>\n'
-            '  <ClipboardRedirection>Disable</ClipboardRedirection>\n'
-            '  <PrinterRedirection>Disable</PrinterRedirection>\n'
-            '  <AudioInput>Disable</AudioInput>\n'
-            '  <VideoInput>Disable</VideoInput>\n'
-            f'  <MemoryInMB>{memory_mb}</MemoryInMB>\n'
-            '  <MappedFolders>\n' + mapped + '  </MappedFolders>\n'
-            '  <LogonCommand>\n'
-            f'    <Command>{escape(logon_command)}</Command>\n'
-            '  </LogonCommand>\n'
-            '</Configuration>\n')

@@ -12,7 +12,7 @@ from bench import pairing
 from bench import provenance
 from bench import quiet
 from bench.cmd_compare import Observed, compare_outputs, compares_compiler_output, plan_jobs, stage_seconds, summarize_samples
-from bench.dialects import Compiler, JaicDialect, Mode, PlainDialect
+from bench.dialects import Compiler, JaicDialect, Mode
 from bench.measure import Run
 from bench.workloads import RUNTIME_PROGRAMS
 
@@ -264,7 +264,7 @@ class SummaryTests(unittest.TestCase):
         block = {'workload': 'w', 'mode': 'build', 'phase': 'warm', 'status': 'ok', 'reason': '', 'summary': summary,
                  'flags': ['load 9 above 2.5 before']}
         skipped = {'workload': 'p', 'mode': 'check', 'phase': 'both', 'status': 'skipped', 'reason': 'baseline: exit 1', 'flags': []}
-        binary = {'path': '/x', 'version': 'jaic 1', 'sha256': 'ab' * 32, 'dialect': 'jaic'}
+        binary = {'path': '/x', 'version': 'jaic 1', 'sha256': 'ab' * 32}
         text = cmd_compare.render({
             'date': '2026-01-01T00:00:00', 'machine': {'cpu': 'cpu', 'cpus': 4, 'memory_gib': 8, 'system': 'Darwin', 'release': '1'},
             'binaries': {'baseline': binary, 'candidate': binary},
@@ -314,17 +314,6 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(json.dumps(sorted(n for n in names if n.startswith('gen-'))), '["gen-100k", "gen-10k"]')
 
 
-class SameCommandLineTests(unittest.TestCase):
-    def test_a_mixed_pair_runs_both_binaries_the_portable_way(self):
-        from bench.dialects import Compiler, JaicDialect, PlainDialect
-        from bench.cmd_compare import same_command_line
-        mixed = {'baseline': Compiler('baseline', Path('/a'), PlainDialect()),
-                 'candidate': Compiler('candidate', Path('/b'), JaicDialect())}
-        self.assertEqual({c.dialect.name for c in same_command_line(mixed).values()}, {'plain'})
-        both = {n: Compiler(n, Path('/' + n), JaicDialect()) for n in ('baseline', 'candidate')}
-        self.assertEqual({c.dialect.name for c in same_command_line(both).values()}, {'jaic'})
-
-
 class SharedLinkerTests(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
@@ -337,61 +326,36 @@ class SharedLinkerTests(unittest.TestCase):
 
     def test_a_jaic_binary_gets_the_linker_in_its_environment(self):
         compilers = self.compilers(baseline=JaicDialect(), candidate=JaicDialect())
-        envs, facts = cmd_compare.shared_linker(compilers, str(self.linker), None)
+        envs, facts = cmd_compare.shared_linker(compilers, str(self.linker))
         for name in compilers:
             self.assertEqual(envs[name], {'JAIC_LINKER': str(self.linker.resolve())})
         self.assertEqual(facts['path'], str(self.linker.resolve()))
 
-    def test_a_plain_binary_needs_its_bundled_linker_to_be_the_same_file(self):
-        compilers = self.compilers(baseline=PlainDialect(), candidate=JaicDialect())
-        with self.assertRaises(SystemExit) as raised:
-            cmd_compare.shared_linker(compilers, str(self.linker), None)
-        self.assertIn('--other-linker', str(raised.exception))
-        other = self.dir / 'other'
-        other.write_text('y')
-        with self.assertRaises(SystemExit) as raised:
-            cmd_compare.shared_linker(compilers, str(self.linker), str(other))
-        self.assertIn('not the same file', str(raised.exception))
-
-    def test_a_link_to_the_same_file_passes_and_only_jaic_is_told(self):
-        link = self.dir / 'bundled'
-        link.symlink_to(self.linker)
-        compilers = self.compilers(baseline=PlainDialect(), candidate=JaicDialect())
-        envs, facts = cmd_compare.shared_linker(compilers, str(self.linker), str(link))
-        self.assertEqual(envs['baseline'], {})
-        self.assertEqual(envs['candidate'], {'JAIC_LINKER': str(self.linker.resolve())})
-        self.assertEqual(facts['other'], str(link.resolve()))
-
     def test_a_missing_linker_is_an_error(self):
         with self.assertRaises(SystemExit):
             cmd_compare.shared_linker(self.compilers(baseline=JaicDialect(), candidate=JaicDialect()),
-                                      str(self.dir / 'none'), None)
+                                      str(self.dir / 'none'))
 
     def test_the_summary_names_the_linker(self):
-        binary = {'path': '/x', 'version': 'v', 'sha256': 'ab' * 32, 'dialect': 'jaic'}
+        binary = {'path': '/x', 'version': 'v', 'sha256': 'ab' * 32}
         text = cmd_compare.render({
             'date': '2026-01-01T00:00:00', 'machine': {'cpu': 'cpu'}, 'binaries': {'baseline': binary, 'candidate': binary},
             'settings': {'rounds': 6, 'cold_rounds': 2, 'order': 'shuffle', 'seed': 1}, 'purge': 'p',
-            'start_warnings': [], 'blocks': [], 'linker': {'path': '/shared/lld', 'other': None}})
+            'start_warnings': [], 'blocks': [], 'linker': {'path': '/shared/lld'}})
         self.assertIn('Linker: `/shared/lld`', text)
 
 
-class StageSourceTests(unittest.TestCase):
-    PHASES = 'bench-phase: parsed 0.1\nbench-phase: typechecked 0.3\nbench-phase: pre_write 0.5\nbench-phase: complete 0.6\n'
+class StageSecondsTests(unittest.TestCase):
+    def run_of(self, stderr='', ok=True):
+        return Run(wall=1.0, cpu=1.0, rss_mib=1.0, returncode=0 if ok else 1, stdout='', stderr=stderr, timed_out=False)
 
-    def run_of(self, stdout='', stderr=''):
-        return Run(wall=1.0, cpu=1.0, rss_mib=1.0, returncode=0, stdout=stdout, stderr=stderr, timed_out=False)
+    def test_steps_come_from_the_compilers_timings_report(self):
+        stages = stage_seconds(Compiler('x', Path('/x')), self.run_of('jaic-timing: front end 0.3 1\njaic-timing: total 0.5 1\n'))
+        self.assertAlmostEqual(stages['front end'], 0.3)
+        self.assertAlmostEqual(stages['total'], 1.0)
 
-    def test_a_phased_run_has_steps_for_any_compiler(self):
-        for dialect in (PlainDialect(), JaicDialect()):
-            stages = stage_seconds(Compiler('x', Path('/x'), dialect), self.run_of(stdout=self.PHASES), phased=True)
-            self.assertAlmostEqual(stages['front end'], 0.3)
-            self.assertAlmostEqual(stages['codegen'], 0.2)
-            self.assertAlmostEqual(stages['total'], 1.0)
-
-    def test_an_unphased_run_has_only_the_compilers_own_report(self):
-        plain = Compiler('x', Path('/x'), PlainDialect())
-        self.assertEqual(stage_seconds(plain, self.run_of(stdout=self.PHASES)), {})
+    def test_a_failed_run_has_no_steps(self):
+        self.assertEqual(stage_seconds(Compiler('x', Path('/x')), self.run_of(ok=False)), {})
 
 
 if __name__ == '__main__':

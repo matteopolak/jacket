@@ -1,6 +1,6 @@
 # Benchmarks and profiling
 
-`tools/bench/` is the maintainer harness. It times the compiler (and, with `compare`, two compiler builds head to head), the language server, the linter and the formatter. Each subcommand writes JSON and a Markdown summary to `target/bench/` (gitignored), takes the median of N runs, and can compare against an earlier run. To benchmark Jai code, use [`jacket bench`](jacket-bench.md).
+`tools/bench/` is the maintainer harness. It times the compiler (and, with `compare`, two jaic builds head to head), the language server, the linter and the formatter. Each subcommand writes JSON and a Markdown summary to `target/bench/` (gitignored), takes the median of N runs, and can compare against an earlier run. To benchmark Jai code, use [`jacket bench`](jacket-bench.md).
 
 ```sh
 PYTHONPATH=tools python3 tools/bench/main.py compile --compiler jaic=target/release/jaic
@@ -35,36 +35,35 @@ Common options: `--only A,B` (substrings of result keys), `--list`, `--timeout`,
   - `--minutes N` runs for that long instead of `--steps`; use 30 or more for leak hunting. A sampler reads resident and private memory every `--sample-seconds` (`procmem.py`).
   - The report has peak memory, memory after each idle gap, the slope (per minute over the run, and per idle gap after the first), and p50 and p99 latency per request kind. It exits 1 on a crash, a panic on stderr, a protocol error (cancelled and content-modified answers are counted, not failures), a request unanswered after `--timeout`, or `--max-peak` / `--max-slope` being passed. Output: `target/bench/stress.json` and the summary on stdout.
 - **`lint` and `fmt`**: `jailint` and `jaifmt` on generated and repository inputs. `lint --only repo` runs the whole repository.
-- **`probe`**: runs files under `jaic` and a second compiler binary (`--other` or `$JAI_OTHER`) in a sandbox and diffs the outcome. Output is for reading; do not commit it.
-- **`compare`**: the fair A/B of two binaries. Generated programs of several sizes plus the corpus projects are built in check, build and optimized modes. Both binaries must succeed and agree before anything is timed: a build or optimized job compares the built programs' exit codes and output, and a check job compares the compilers' output, which is what its compile-time code printed. Warm rounds alternate which binary goes first; cold rounds use fresh output folders, an empty `JAIC_CACHE_DIR` and (on macOS, if `sudo -n /usr/sbin/purge` is allowed) a purged file cache. The ratio is candidate over baseline per round, with a bootstrap 95% interval, and the verdict is only given when the interval excludes 1. Build modes also record the executable's size, instruction count and hardware counters. Results go to `playground/bench/<timestamp>/` (`summary.md`, `results.json`, `raw.csv`, `inputs.json`, `command.txt`).
-  - **Same linker:** `--linker PATH` links every binary with one file, so only the compiling binary differs. A jaic binary gets it as `JAIC_LINKER`. Any other binary cannot be told, so `--other-linker PATH` names the file its bundled linker is (make that a link to the shared linker); `compare` exits unless both are the same file. `summary.md` and `results.json` record the linker.
+- **`compare`**: the fair A/B of two jaic builds (`--baseline`, `--candidate`). Generated programs of several sizes plus the corpus projects are built in check, build and optimized modes. Both builds must succeed and agree before anything is timed: a build or optimized job compares the built programs' exit codes and output, and a check job compares the compilers' output, which is what its compile-time code printed. Warm rounds alternate which binary goes first; cold rounds use fresh output folders, an empty `JAIC_CACHE_DIR` and (on macOS, if `sudo -n /usr/sbin/purge` is allowed) a purged file cache. The ratio is candidate over baseline per round, with a bootstrap 95% interval, and the verdict is only given when the interval excludes 1. Build modes also record the executable's size, instruction count and hardware counters. Results go to `playground/bench/<timestamp>/` (`summary.md`, `results.json`, `raw.csv`, `inputs.json`, `command.txt`).
+  - **Same linker:** `--linker PATH` links both builds with one file, so only the compiling binary differs. Each gets it as `JAIC_LINKER`. `summary.md` and `results.json` record the linker.
 - **Quiet machine** (`quiet.py`): refuses to start when the load is above `--max-load` or the CPU is throttled, unless `--force`.
 - **Sandbox**: binaries and the programs they build run through `tools/bench/sandbox.py` (no network, limited reads, writes only to scratch). A compiler may read its own install: the folder its binary is in, or that folder's parent when it is a `bin/`. A built program gets only the system folders, Homebrew and the run's own folders, not the compiler's install. Compile-time code (`#run`) runs inside the compiler, so it can read the install. `--no-sandbox` turns it off; `--sandbox-read PATH` adds a readable folder.
-- **Stages across binaries**: every binary builds through one metaprogram, `tools/bench/phase_timing.jai`, which times compiler messages, so every binary gives comparable buckets. It cannot split parsing from type checking.
 
 ### Windows
 
-`compile`, `compare`, `lsp`, `stress`, `lint` and `fmt` run on Windows 10 or 11 (x64 or arm64). You need Python 3.11+, the MSVC Build Tools, jaic, and any compiler binary you compare. Plug in, use the best-performance power mode, and exclude the benchmark folders from Defender, which is the largest noise source and cannot be detected.
+`compile`, `compare`, `lsp`, `stress`, `lint` and `fmt` run on Windows 10 or 11 (x64 or arm64). You need Python 3.11+, the MSVC Build Tools and jaic. Plug in, use the best-performance power mode, and exclude the benchmark folders from Defender, which is the largest noise source and cannot be detected.
 
 ```powershell
 $env:PYTHONPATH = "tools"
+python tools\bench\main.py compile --compiler "old=C:\jacket-old\jaic.exe" --compiler "new=C:\jacket\jaic.exe" --only hello/build --repeat 1
+python tools\bench\main.py compare --baseline C:\jacket-old\jaic.exe --candidate C:\jacket\jaic.exe --cold-rounds 0
 ```
 
 - Runs use an AppContainer sandbox (no network, reads limited to system folders and granted paths) and a Job Object for process accounting. A binary linked without relocations cannot start in it; use `--no-sandbox`.
 - Windows cannot purge its file cache, so use `--cold-rounds 0`.
-- For a stronger wall, `main.py wsb` writes a Windows Sandbox configuration that runs the harness in an offline VM.
-- Windows numbers are not comparable with macOS or Linux numbers. Code: `winapi.py`, `winjob.py`, `winsandbox.py`, `cmd_wsb.py`.
+- Windows numbers are not comparable with macOS or Linux numbers. Code: `winapi.py`, `winjob.py`, `winsandbox.py`.
 
 ## Extending the harness
 
 - **New compile workload:** add it to `all_workloads()` in `workloads.py` (source, category, a `Plan` per mode). Set `compare_output` when output is deterministic and `runtime` to time the executable.
 - **Corpus projects with native libraries** (`native_libs=True`, such as `focus`): both harnesses set `JAIC_NATIVE_LIBS` to the built libraries, put them first on `PATH` on Windows, and copy the host's `platform_files` from `tools/corpus/upstream-smoke.json` into the project, as the upstream smoke does. A missing library skips the workload with the `build_native_libs.py` command that builds it.
-- **`compare` steps:** a build or optimized job runs both binaries through the phase-timing metaprogram, so any compiler gets front end, codegen and link columns. A check job takes them from `-timings`, so only when both binaries are jaic.
+- **`compare` steps:** the front end, codegen and link columns come from each build's `-timings` report.
 - **New jaic phase:** wrap the code in `timings::time("name", ...)` in `crates/jaic-cli/src/main.rs`, add it to `JaicTimings` in `stages.py`, and update `timings_report_phases` in `crates/jaic-cli/tests/cli.rs`.
 - **New LSP probe:** add a function and a `Probe` in `lsp_session.py`.
 - **New stress action:** add a method to `Run` in `cmd_stress.py` and a weight in `Run.run`. Keep the model of each open document (`Doc`) in step with every edit it sends, or later positions drift.
 - **New lint or fmt scenario:** add a `Scenario` in `cmd_lint.py` or `cmd_fmt.py`.
-- **A compiler with another command line:** subclass `Dialect` in `dialects.py`.
+- **A new jaic flag for a mode:** add it to `JaicDialect.MODE_FLAGS` in `dialects.py`.
 - **`compare` internals:** workloads in `cmd_compare.py`, noise thresholds in `quiet.py`, statistics in `pairing.py`.
 - **Process ownership:** `measure.py` handles POSIX cleanup and file destinations; `winjob.py` owns Windows job lifetime. Preserve exception cleanup and caller-owned streams when extending either path; regressions are in `test_compile_cmd.py` and `test_windows.py`.
 - `jaic -timings` goes before a lone `-`. Seatbelt matches real paths (`/private/var/folders`).
@@ -77,7 +76,7 @@ $env:PYTHONPATH = "tools"
 
 ## Options and environment
 
-`CARGO_TARGET_DIR` locates the default binaries; `--compiler`, `--server`, `--jailint`, `--jaifmt` override. `JACKET_OUTPUT_DIR` moves `target/bench/`. `compare` also takes `--max-load`, `--force`, `--no-purge`, `--program-runs`, `--baseline-env`/`--candidate-env`, `--linker`, `--other-linker`, `--out-dir`. The `compile-bench.yml` workflow is a manual dispatch on `macos-15` and never fails a PR.
+`CARGO_TARGET_DIR` locates the default binaries; `--compiler`, `--server`, `--jailint`, `--jaifmt` override. `JACKET_OUTPUT_DIR` moves `target/bench/`. `compare` also takes `--max-load`, `--force`, `--no-purge`, `--program-runs`, `--baseline-env`/`--candidate-env`, `--linker`, `--out-dir`. The `compile-bench.yml` workflow is a manual dispatch on `macos-15` and never fails a PR.
 
 ## Requirements
 

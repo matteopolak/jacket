@@ -21,8 +21,6 @@ Each dev command has one name, and CI's format and lint steps call the same reci
 | `fetch-upstreams`, `wasm`, `vscode` | Fetch the corpus, build the browser engine, build the extension |
 | `vscode-try [FOLDER]` | Opens VS Code in a throwaway profile with only the built extension and tools |
 | `profile-report PROFILE` | Summarizes a samply profile ([profiling](benchmarks.md#profiling)) |
-| `locked FILE [-- ARGS]` | Builds FILE with the locked compiler and runs it, both sandboxed (`--read` adds paths) |
-| `compare SET...` | Compares the locked compiler (A) with a fresh release jaic (B) on files, folders, `grid` or `gen:SEED:COUNT` (`--mode`, `--b`, `--out`, `--jobs`) ([testing](testing.md#comparing-two-compilers)) |
 
 The recipes export `PYTHONPATH=<checkout>/tools`. Outside `just`, run scripts as `PYTHONPATH=tools python3 tools/<folder>/x.py` ([module path](tools-layout.md#module-path)).
 
