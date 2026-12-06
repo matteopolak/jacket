@@ -207,7 +207,7 @@ fn first_list_arguments_never_record_speculative_program_settings() {
 }
 
 #[test]
-fn program_only_header_rejects_first_list_with_official_count_category() {
+fn program_only_header_rejects_first_list_with_the_too_many_parameters_error() {
     for prefix in [
         "",
         "P::#import \"OnlyProgram\"; #assert P.ready;",

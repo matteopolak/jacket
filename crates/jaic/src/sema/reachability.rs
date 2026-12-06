@@ -91,7 +91,7 @@ pub(crate) fn runs_in_order(stmt: &ast::Stmt) -> bool {
 
 impl Compiler {
     /// Walk `body` for code that cannot run: record it for the editor, and warn at the first
-    /// statement after a `return`, `break` or `continue` of its block, as Jai does.
+    /// statement after a `return`, `break` or `continue` of its block.
     ///
     /// Returns whether control can reach the end of the body.
     pub(super) fn warn_unreachable(&mut self, f: &FnCtx, body: &ast::Block) -> bool {

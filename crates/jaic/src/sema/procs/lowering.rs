@@ -565,7 +565,7 @@ impl Compiler {
             return Ok(());
         }
 
-        // Missing return: trap at runtime (Jai reports this only for reachable ends).
+        // Missing return: trap at runtime, only for an end that control can reach.
         self.emit_trap(f, ir::CheckReason::MissingReturn, span)?;
         Ok(())
     }

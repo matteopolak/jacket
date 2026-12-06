@@ -640,7 +640,7 @@ impl Types {
         self.spell(ty, Spelling::Label)
     }
 
-    /// Human-readable spelling, as Jai prints types, with every polymorph argument in full.
+    /// Human-readable spelling with every polymorph argument in full.
     /// Anything that names a type for the program or other tools (symbols, debug info, printed
     /// output) uses this one.
     pub fn full_name(&self, ty: TypeId) -> String {

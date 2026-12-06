@@ -264,7 +264,7 @@ fn an_extension_module_without_its_path_names_the_extensions_import() {
     let cases: [(&str, &str); 5] = [
         (
             "Csv",
-            "help: `Csv` is a jaic extension (not official Jai), imported by its path: `#import \"Extensions/Csv\";`",
+            "help: `Csv` is a jaic extension (not part of the base library), imported by its path: `#import \"Extensions/Csv\";`",
         ),
         ("Wasi_Runtime", "`#import \"Extensions/Wasi_Runtime\";`"),
         (

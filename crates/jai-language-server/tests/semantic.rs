@@ -364,7 +364,7 @@ fn import_completion_offers_the_extension_modules_by_their_path() {
         [(
             "Extensions".to_string(),
             CompletionKind::Folder,
-            "jaic extension modules (not official Jai)".to_string()
+            "jaic extension modules (not part of the base library)".to_string()
         )]
     );
     assert_eq!(

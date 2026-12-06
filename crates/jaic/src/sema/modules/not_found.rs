@@ -63,7 +63,7 @@ impl Compiler {
         }
 
         let message = format!(
-            "`{name}` is a jaic extension (not official Jai), imported by its path: `#import \"{path}\";`"
+            "`{name}` is a jaic extension (not part of the base library), imported by its path: `#import \"{path}\";`"
         );
 
         Ok(

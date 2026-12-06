@@ -35,7 +35,7 @@ fn else_parameter_name_is_retained_even_when_then_callee_is_selected() {
 #[test]
 fn then_only_parameter_name_is_not_merged_into_else_header() {
     let error = compile_rendered("f::(left:=3)->int{return left;} g::(right:=4)->int{return right;} choose::(flag:bool)->int{h:=ifx flag then f else g;return h(left=9);}")
-        .expect_err("official then-only named argument rejection");
+        .expect_err("a parameter name only the then-branch has is rejected");
 
     assert!(error.contains("no parameter named `left`"), "{error}");
 }

@@ -80,7 +80,7 @@ impl Session {
                         Some(CompletionItem {
                             label: name,
                             kind: CompletionKind::Folder,
-                            detail: "jaic extension modules (not official Jai)".into(),
+                            detail: "jaic extension modules (not part of the base library)".into(),
                             ..CompletionItem::default()
                         })
                     }
