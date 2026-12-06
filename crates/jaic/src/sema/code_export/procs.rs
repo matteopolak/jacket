@@ -111,8 +111,12 @@ impl Exporter<'_> {
         self.code_args.extend(bindings);
 
         let previous = std::mem::replace(&mut self.procedure, Some(p));
+        let start = self.sub.len();
         let block = self.block_after(&decls, &body.stmts, 1, body.span);
 
+        // The macro's statements are not checked as part of the body that calls it, so they
+        // stay out of its subexpressions, whose nodes all have types.
+        self.sub.truncate(start);
         self.procedure = previous;
         self.locals.truncate(locals);
         self.code_args.truncate(bound);
