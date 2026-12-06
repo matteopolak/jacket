@@ -432,6 +432,7 @@ RECENT_REPOSITORIES = (
 EXCLUDED_REPOSITORIES = {
     "abhiramasonny/jaithon": "its own language that happens to use the .jai extension",
     "matteopolak/jacket": "this project",
+    "tim-programmer/ojay": "a language implementation; its .jai files are its own test programs, not a Jai project",
     "AlDanial/cloc": "its one .jai file is a test input for a line counter",
     "Chowdhury-DSP/BYOD": "an audio plugin in C++ with a small incidental Jai effect",
     "HGitMaster/geotools-osgi": "a Java project whose .jai files are unrelated registry files",
