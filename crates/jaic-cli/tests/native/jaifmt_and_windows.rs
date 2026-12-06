@@ -327,8 +327,12 @@ fn jaifmt_is_idempotent_on_the_repository() {
             let name = path.file_name().unwrap();
 
             if path.is_dir() {
-                // tests/corpus holds deliberately malformed and byte-pinned fixtures.
-                if name != "corpus" {
+                // tests/corpus holds deliberately malformed and byte-pinned fixtures, and
+                // tests/spec/negative holds programs whose brackets are unbalanced on purpose.
+                let malformed =
+                    name == "corpus" || (name == "negative" && from.ends_with("tests/spec"));
+
+                if !malformed {
                     copy_jai(&path, &to.join(name), count);
                 }
             } else if path.extension().is_some_and(|e| e == "jai")
