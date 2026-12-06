@@ -34,6 +34,45 @@ impl Exporter<'_> {
         }
     }
 
+    /// The block a call of the macro `p` expands to: one declaration per argument of
+    /// `header_id`, then the statements of the macro's body.
+    pub(super) fn macro_expansion_block(&mut self, p: ProcId, header_id: i64) -> i64 {
+        let Some(lit) = self.c.as_deref().map(|c| c.proc(p).lit.clone()) else {
+            return 0;
+        };
+        let Some(body) = lit.body() else {
+            return 0;
+        };
+        let mut decls = Vec::new();
+
+        if let Some(FieldRef::List(items)) = self.r.field(header_id, "arguments") {
+            for item in items.iter() {
+                if let Item::Ref(d) = item {
+                    decls.push(d);
+                }
+            }
+        }
+
+        let locals = self.locals.len();
+
+        for &d in &decls {
+            if let Some(FieldRef::Str(name)) = self.r.field(d, "name")
+                && !name.is_empty()
+            {
+                let name = Sym::intern(&String::from_utf8_lossy(name));
+
+                self.locals.push((name, d));
+            }
+        }
+
+        let previous = std::mem::replace(&mut self.procedure, Some(p));
+        let block = self.block_after(&decls, &body.stmts, 1, body.span);
+
+        self.procedure = previous;
+        self.locals.truncate(locals);
+        block
+    }
+
     /// A `Code_Procedure_Body` record for `body`, belonging to header record `header_id`.
     fn body(&mut self, body: &ast::Block, header_id: i64, proc: Option<ProcId>) -> i64 {
         // The header's arguments and named returns are in scope in the body.
@@ -97,6 +136,25 @@ impl Exporter<'_> {
         decl_notes: &[ast::Note],
         resolved: Option<(ProcId, Option<Arc<procs::Signature>>)>,
         span: Span,
+    ) -> i64 {
+        self.proc_flagged(lit, decl_notes, resolved, span, 0)
+    }
+
+    /// The header of a procedure type written in a type position (`(int) -> int`): it has no
+    /// body and no name, and its `procedure_flags` carry [`TYPE_ONLY`].
+    pub(super) fn proc_type(&mut self, lit: &ast::ProcLit, span: Span) -> i64 {
+        self.proc_flagged(lit, &[], None, span, TYPE_ONLY)
+    }
+
+    /// `proc`, with the `procedure_flags` bits `extra` set besides the ones the header's own
+    /// flags give.
+    fn proc_flagged(
+        &mut self,
+        lit: &ast::ProcLit,
+        decl_notes: &[ast::Note],
+        resolved: Option<(ProcId, Option<Arc<procs::Signature>>)>,
+        span: Span,
+        extra: i64,
     ) -> i64 {
         let start = self.sub.len();
         let h = &lit.header;
@@ -225,7 +283,7 @@ impl Exporter<'_> {
                 .iter()
                 .any(|p| p.baked || p.ty.as_ref().is_some_and(procs::has_poly)),
         };
-        let flags = procedure_flags(h, polymorphic);
+        let flags = procedure_flags(h, polymorphic) | extra;
         // One header record per procedure: calls that resolved to it before it was reported
         // (`resolved_header`) and later ones see the reported header, body included.
         let known = match (&resolved, self.c.as_deref()) {
@@ -384,6 +442,9 @@ impl Exporter<'_> {
         header_id
     }
 }
+
+/// The `Procedure_Flags` bit of a header that is only a procedure type.
+const TYPE_ONLY: i64 = 0x800;
 
 pub(super) fn procedure_flags(h: &ast::ProcHeader, polymorphic: bool) -> i64 {
     let f = &h.flags;

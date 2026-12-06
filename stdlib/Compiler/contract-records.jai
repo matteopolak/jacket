@@ -820,7 +820,7 @@ Code_Argument :: struct {
 // A procedure call. `procedure_expression` is what is called, `arguments_unsorted` and
 // `arguments_sorted` are the arguments, and `resolved_procedure_expression` is the procedure the
 // call resolved to.
-// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:126], [@ivo-balbaert/the_way_to_jai, examples/26/26.23_get_variable_name.jai:6], [@dbechrd/jai-assertive, module.jai:115]
+// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:126], [@ivo-balbaert/the_way_to_jai, examples/26/26.23_get_variable_name.jai:6], [@sjorsdonkers/yield-jai, src/yield.jai:290]
 Code_Procedure_Call :: struct {
     using #as base: Code_Node = .{ kind = .PROCEDURE_CALL };
     procedure_expression: *Code_Node;
@@ -829,6 +829,9 @@ Code_Procedure_Call :: struct {
     // The arguments in the order of the procedure's parameters.
     arguments_sorted: [] *Code_Node;
     resolved_procedure_expression: *Code_Node;
+    // For a call of a `#expand` macro: a block holding one declaration per argument, then the
+    // statements of the macro's body. Null for any other call.
+    macro_expansion_block: *Code_Block;
 }
 
 // A cast of `expression` to `target_type`. `cast_flags` say how it was written.

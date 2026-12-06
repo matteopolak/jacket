@@ -78,7 +78,7 @@ Type_Info_Array :: struct {
 }
 
 // Properties of a procedure type or of a procedure's declaration.
-// Sources: [@thegag96/jai-egl, modules/EGL/module.jai:27]
+// Sources: [@rluba/jai-tracy, src/instrument.jai:60], [@thegag96/jai-egl, modules/EGL/module.jai:27]
 Procedure_Flags :: enum_flags u32 {
     // The body is defined outside this program (`#elsewhere`, `#foreign`).
     ELSEWHERE :: 0x1;
@@ -94,6 +94,8 @@ Procedure_Flags :: enum_flags u32 {
     SYNTACTICALLY_MARKED_AS_NO_CONTEXT :: 0x200;
     // A quick lambda (`(x) => x + 1`).
     QUICK :: 0x400;
+    // A procedure type written in a type position (`(int) -> int`): no body, no name.
+    TYPE_ONLY :: 0x800;
     // A procedure the compiler wrote itself, with no source of its own. Every header jaic
     // reports comes from source or from an instance of a polymorphic one, so it never sets this.
     COMPILER_GENERATED :: 0x80000;

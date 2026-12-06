@@ -10,14 +10,35 @@ use crate::sema::{Span, Sym, ast};
 impl Exporter<'_> {
     pub(super) fn block(&mut self, stmts: &[ast::Stmt], block_type: i64, span: Span) -> i64 {
         let locals = self.locals.len();
-        let id = self.block_inner(stmts, block_type, span);
+        let id = self.block_inner(&[], stmts, block_type, span);
 
         self.locals.truncate(locals);
         id
     }
 
-    fn block_inner(&mut self, stmts: &[ast::Stmt], block_type: i64, span: Span) -> i64 {
-        let mut statements = Vec::new();
+    /// A block whose statements are the records `prefix` followed by `stmts`.
+    pub(super) fn block_after(
+        &mut self,
+        prefix: &[i64],
+        stmts: &[ast::Stmt],
+        block_type: i64,
+        span: Span,
+    ) -> i64 {
+        let locals = self.locals.len();
+        let id = self.block_inner(prefix, stmts, block_type, span);
+
+        self.locals.truncate(locals);
+        id
+    }
+
+    fn block_inner(
+        &mut self,
+        prefix: &[i64],
+        stmts: &[ast::Stmt],
+        block_type: i64,
+        span: Span,
+    ) -> i64 {
+        let mut statements = prefix.to_vec();
         let mut members = Vec::new();
         let imported = if block_type == 2 {
             std::mem::take(&mut self.imported_members)

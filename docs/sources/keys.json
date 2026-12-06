@@ -355,6 +355,7 @@
  "https://github.com/rluba/jai-date@6037e751993491123ba94106b3d00614bac2c61d": "rluba/jai-date",
  "https://github.com/rluba/jai-postgres@1fec198898990506d289bde7753e9b6ab7b8c563": "rluba/jai-postgres",
  "https://github.com/rluba/jai-redis@253391ac1df1a7435633370336a0814a301ad349": "rluba/jai-redis",
+ "https://github.com/rluba/jai-tracy@53f1e8aa4efe917e210d113a5ea84ac93f3ee510": "rluba/jai-tracy",
  "https://github.com/rluba/jaison@2009cdb5895d36020b5a3e6be8976db4706518a9": "rluba/jaison",
  "https://github.com/rluba/smash@e3d9a0f0f2f6e1b2f0cbb9a58e9709c356bbfeb0": "rluba/smash",
  "https://github.com/rluba/stubborn@bad3d44895c9b81d00d8307a5ee7b216756b9661": "rluba/stubborn",
