@@ -82,12 +82,11 @@ impl Exporter<'_> {
         let mut bindings = Vec::new();
 
         for (arg, &value) in args.iter().zip(values) {
-            let param = match arg.name {
-                Some(n) => names.iter().flatten().copied().find(|&p| p == n.name),
-                None => {
-                    positional += 1;
-                    names.get(positional - 1).copied().flatten()
-                }
+            let param = if let Some(n) = arg.name {
+                names.iter().flatten().copied().find(|&p| p == n.name)
+            } else {
+                positional += 1;
+                names.get(positional - 1).copied().flatten()
             };
             let code = match &arg.value.kind {
                 ast::ExprKind::Ident(name) => self
@@ -110,7 +109,7 @@ impl Exporter<'_> {
 
         self.code_args.extend(bindings);
 
-        let previous = std::mem::replace(&mut self.procedure, Some(p));
+        let previous = self.procedure.replace(p);
         let start = self.sub.len();
         let block = self.block_after(&decls, &body.stmts, 1, body.span);
 
