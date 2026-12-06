@@ -163,22 +163,6 @@ warning[pointer_into_resizable]: strict mode: `first` may outlive the storage or
 11 |     print("%\n", first.*);
    |                  ^^^^^ pointer used here after its storage was invalidated
    |
-  ::: <stdlib>/Basic/arrays.jai:30:15
-   |
-30 |     memory := allocator_call(array.allocator, .RESIZE, desired_items * element_size, array.allocated * element_size, array.data);
-   |               ------------------------------------------------------------------------------------------------------------------ invalidation inferred through this call
-   ...
-42 |     array_reserve(array, capacity, element_size);
-   |     -------------------------------------------- invalidation inferred through this call
-   ...
-84 |     maybe_grow(cast(*Resizable_Array) array, size_of(T));
-   |     ---------------------------------------------------- invalidation inferred through this call
-   |
-  ::: <stdlib>/Basic/allocator-call.jai:8:15
-   |
- 8 |     result := allocator.proc(mode, size, old_size, old_memory, allocator.data);
-   |               ---------------------------------------------------------------- invalidation inferred through this call
-   |
    = help: take the pointer again after the array has grown, or keep the index instead
    = note: `pointer_into_resizable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/pointer_into_resizable
