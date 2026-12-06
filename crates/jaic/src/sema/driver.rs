@@ -659,6 +659,20 @@ impl Compiler {
         let p = self.proc(id);
 
         if p.is_macro
+            && p.lit.header.foreign.is_some()
+            && self.checks_unreferenced_in(self.scope(p.scope).module)
+        {
+            return err(
+                Code::ProcMacroForeign,
+                p.span,
+                format!(
+                    "macro `{}` cannot be `#foreign`: it is expanded at the call, so it has no symbol to link",
+                    p.name
+                ),
+            );
+        }
+
+        if p.is_macro
             && p.bindings.is_none()
             && p.target.is_none()
             && self.ed.is_live()

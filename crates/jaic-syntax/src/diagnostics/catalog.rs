@@ -823,6 +823,10 @@ catalog! {
             "the branches of `ifx` have different types";
         OperatorMustReturn = "operator-must-return", Error,
             "operator *[] must return a pointer";
+        OperatorNotBool = "operator-not-bool", Error,
+            "operator ! must return bool";
+        OperatorNotOverloadable = "operator-not-overloadable", Error,
+            "the operator `<symbol>` cannot be overloaded";
         ArrayIndex = "array-index", Error,
             "array index must be an integer, found <…>";
         CannotIndexValue = "cannot-index-value", Error,
@@ -875,6 +879,8 @@ catalog! {
             "<…> is not a procedure type";
         ProcMacro = "proc-macro", Error,
             "macro `<…>` cannot be used as a procedure value";
+        ProcMacroForeign = "proc-macro-foreign", Error,
+            "macro `<…>` cannot be `#foreign`";
         ProcMust = "proc-must", Error,
             "`<name>` must not take parameters";
         ProcMustBody = "proc-must-body", Error,
