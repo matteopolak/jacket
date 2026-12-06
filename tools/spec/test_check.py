@@ -104,7 +104,7 @@ class WordingTests(unittest.TestCase):
     def test_version_numbers_and_provenance_words_fail(self):
         self.assertTrue(problems("Added in 1.2.3. [@hn-2015-10-08-jai-primer-10352876]\n"))
         self.assertTrue(problems("The speaker says it runs. [@hn-2015-10-08-jai-primer-10352876]\n"))
-        self.assertTrue(problems("The official compiler runs it. [@hn-2015-10-08-jai-primer-10352876]\n"))
+        self.assertTrue(problems("The official page says it runs. [@hn-2015-10-08-jai-primer-10352876]\n"))
 
     def test_copying_seven_words_of_a_quote_fails(self):
         self.assertTrue(problems("The quick brown fox jumps over the lazy dog. [@jblow-talk-2019-05-01-language-design, 1:00:05]\n"))

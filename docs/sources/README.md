@@ -65,8 +65,8 @@ The manifests are rebuilt from raw inputs that are not in the repository; the in
 
 ## How citations are made
 
-1. `jaic -check -emit_references` lists the library declarations a project uses, as the compiler resolved them. `tools/corpus/stdlib_references.py` runs it over the corpus and the reference repositories inside the sandbox ([upstream corpus](../tools/upstream-corpus.md#standard-library-references)). Projects that do not check are covered by the text audit.
-   A repository marked `text-only` in `inventory/high-risk-review.tsv` of the sources folder (its static scan found build or generator code that would matter only if run) is never checked: the text audit reads its `.jai` files as text. A repository marked `excluded` there (it copies modules that ship with another compiler, or looks non-public) is kept out of `repos/github` and cited nowhere. Compiler output folders named `.build` are skipped.
+1. `jaic -check -emit_references` lists the library declarations a project uses, as the compiler resolved them. `tools/corpus/stdlib_references.py` runs it over the corpus repositories inside the sandbox ([upstream corpus](../tools/upstream-corpus.md#standard-library-references)). Projects that do not check are covered by the text audit.
+   A repository marked `text-only` in `inventory/high-risk-review.tsv` of the sources folder (its static scan found build or generator code that would matter only if run) is never checked: the text audit reads its `.jai` files as text. A repository marked `excluded` there (it copies base-library modules, or looks non-public) is kept out of `repos/github` and cited nowhere. Compiler output folders named `.build` are skipped.
 2. `tools/sources/catalogue.py` merges both: compiler-resolved uses first, the text audit for the rest. Repositories that vendor standard-library modules are left out. It writes `keys.json`, `code.md` and `citations/code.jsonl` (up to three uses per declaration: non-forks, the most recently pushed, different repositories).
 3. `tools/sources/generate_sources.py` writes the doc comment lines from the manifests.
 
