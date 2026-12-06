@@ -1,5 +1,5 @@
 // A tagged union's tag may have a default: `union tag: T = .B {` or `union tag := T.B {` (the tag
-// type comes from the default). Seen in sjorsdonkers/toml-jai, which real Jai compiles.
+// type comes from the default). Seen in sjorsdonkers/toml-jai.
 #import "Basic";
 
 Kind :: enum u8 {

@@ -131,8 +131,8 @@ def run_on_windows(command, cwd, env, stdin, out, err, timeout, *, capture=True)
         if sid and error.winerror == ERROR_ILLEGAL_DLL_RELOCATION:
             raise SandboxError(
                 f'{plain[0]} cannot run in the AppContainer sandbox: it has no relocation table (a fixed base '
-                'address), and Windows forces ASLR on every AppContainer process. Run in Windows Sandbox '
-                '(`main.py wsb`) or, without isolation, with --no-sandbox.') from error
+                'address), and Windows forces ASLR on every AppContainer process. Run with '
+                '--no-sandbox.') from error
         raise
     finally:
         if null:

@@ -103,7 +103,8 @@ LIBRARIES = (
 # (`extension:jai` queries) whose language GitHub misreports or leaves empty. Exempt from the
 # recency cutoff like LIBRARIES, but unreviewed: run tools/corpus/scan_upstream.py and read its
 # high-risk findings before a repository is listed here, only text sources are taken (see
-# (`vendored_official_module`), and the cases of these repositories carry `"review": "pending"`
+# `is_forbidden_file`), vendored copies of base-library modules are left out
+# (`vendored_base_module`), and the cases of these repositories carry `"review": "pending"`
 # in tools/upstream-cases.json (docs/tools/upstream-corpus.md, "Review gate").
 STAR_THRESHOLD = 5
 STAR_REPOSITORIES = (
@@ -438,12 +439,12 @@ EXCLUDED_REPOSITORIES = {
     "Chowdhury-DSP/BYOD": "an audio plugin in C++ with a small incidental Jai effect",
     "HGitMaster/geotools-osgi": "a Java project whose .jai files are unrelated registry files",
     "RobinWragg/JaiTools": "a syntax-highlighting test file",
-    "Sharir/jai": "2016 pre-release syntax experiments, not real Jai",
+    "Sharir/jai": "2016 pre-release syntax experiments, not Jai",
     "ThePrimeagen/ts-rust-zig-deez": "one of many language implementations in a comparison repository",
     "Thekla/thekla_atlas": "a C++ library with one incidental Jai binding file",
     "Zxynine/EvenBetterComments": "an editor extension with one sample file",
     "cirosantilli/china-dictatroship-7": "spam repository with a hello-world sample",
-    "rytc/vulkan-jai": "a vendored copy of an official module",
+    "rytc/vulkan-jai": "a vendored copy of a base-library module",
     "cmuratori/computer_enhance": "a course repository whose only Jai is a generated bindings example",
     "constantitus/tree-sitter-jai": "a grammar repository whose only .jai file is a grammar test",
     "contextfreecode/boolerr": "a Haskell project with one incidental Jai file",
@@ -934,8 +935,9 @@ BINARY_MAGIC = (
     b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"!<arch>", b"PK\x03\x04", b"\x1f\x8b",
     b"\x00asm", b"7z\xbc\xaf", b"Rar!",
 )
-# it out of the pin: the corpus must not contain official sources.
-OFFICIAL_MODULE_NAMES = frozenset(
+# Names of the base-library modules, as they appear in public repositories that vendor copies of them.
+# A repository that vendors a copy keeps it out of the pin: the corpus holds only each project's own code.
+BASE_MODULE_NAMES = frozenset(
     """Basic Math String File File_Utilities Hash_Table Hash Random Thread Process Socket Simp GL Input
     Window_Creation Window_Type Compiler Reflection Sort Unicode Command_Line Bit_Operations Bit_Array
     Bucket_Array Pool Flat_Pool Atomics System Runtime_Support Default_Allocator Memory Print_Color
@@ -962,21 +964,21 @@ def is_forbidden_file(path: str, data: bytes | None = None) -> bool:
 
 # The same names compared without case: a vendored copy is often renamed to lower case
 # (`modules/autorun.jai`, `curl/module.jai`).
-OFFICIAL_MODULE_KEYS = frozenset(name.lower() for name in OFFICIAL_MODULE_NAMES)
+BASE_MODULE_KEYS = frozenset(name.lower() for name in BASE_MODULE_NAMES)
 
 
-def vendored_official_module(path: str, paths: list[str]) -> bool:
-    """Whether `path` is, by its location alone, part of a copy of an official module. Only the
-    names of files and directories are looked at, compared without case:
+def vendored_base_module(path: str, paths: list[str]) -> bool:
+    """Whether `path` is, by its location alone, part of a vendored copy of a base-library module. Only
+    the names of files and directories are looked at, compared without case:
 
-    - a directory named after an official module that holds its own `module.jai` (a vendored
+    - a directory named after a base-library module that holds its own `module.jai` (a vendored
       copy), and everything below it;
     - a directory named after one that sits directly inside a `modules` directory, with or
       without a `module.jai` (copies often keep the module's own file names instead);
     - the single-file form of one, directly inside a `modules` directory (`modules/Basic.jai`)."""
     parts = PurePosixPath(path).parts
     for i, part in enumerate(parts[:-1]):
-        if part.lower() not in OFFICIAL_MODULE_KEYS:
+        if part.lower() not in BASE_MODULE_KEYS:
             continue
         if "/".join(parts[: i + 1] + ("module.jai",)) in paths:
             return True
@@ -986,15 +988,15 @@ def vendored_official_module(path: str, paths: list[str]) -> bool:
     return (
         len(parts) > 1
         and parts[-2].lower() == "modules"
-        and stem.lower() in OFFICIAL_MODULE_KEYS
+        and stem.lower() in BASE_MODULE_KEYS
         and path.endswith(".jai")
     )
 
 
-# Directories whose names match an official module (without case) but that are the repository's
+# Directories whose names match a base-library module (without case) but that are the repository's
 # own work: bindings for third-party C libraries, or a project's own parser. Reviewed by their
 # place in the repository (a sokol binding next to the other sokol bindings, a module inside an
-# operating system project's own `modules` directory), never by comparing with official sources.
+# operating system project's own `modules` directory).
 OWN_MODULE_PREFIXES = {
     "colinbellino/jai-sokol-wasm-playground": ("src/modules/sokol-jai/sokol/gl/",),
     "colinbellino/sokol-jai": ("sokol/gl/", "sokol/imgui/"),
@@ -1024,7 +1026,7 @@ def tree_blobs(cache: Path, revision: str, sizes: dict[str, int] | None = None) 
 
 
 def select_paths(repo: str, paths: list[str], sizes: dict[str, int] | None = None) -> list[str]:
-    """The files of a repository that are pinned: every file, except binaries, vendored official
+    """The files of a repository that are pinned: every file, except binaries, vendored base-library
     modules, `.psd` files and files over the repository's size cap (when `sizes` says how big they are)."""
     if repo in SOURCE_PREFIXES:
         paths = [p for p in paths if p.startswith(SOURCE_PREFIXES[repo]) or "/" not in p]
@@ -1035,7 +1037,7 @@ def select_paths(repo: str, paths: list[str], sizes: dict[str, int] | None = Non
         if not is_forbidden_file(p)
         and not (
             repo in UNREVIEWED_REPOSITORIES
-            and vendored_official_module(p, every_path)
+            and vendored_base_module(p, every_path)
             and not p.startswith(OWN_MODULE_PREFIXES.get(repo, ()))
         )
         and not p.endswith(".psd")

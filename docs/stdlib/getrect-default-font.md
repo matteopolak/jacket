@@ -20,7 +20,7 @@ theme.font = my_font;                        // this theme always uses my_font
 
 The default font's bytes are the `default_font` given to `ui_init`, or `stdlib/internal/fonts/NotoSans-Regular.ttf`. GetRect reads that file at compile time and embeds it in the program.
 
-The pixel height is `0.6 * rect height`, rounded, so a 60-pixel button gets 36-pixel text. That follows the official GetRect, whose text also scales with the button. Each size is loaded once through `Draw_Procs.get_font_at_size` and kept until the next `ui_init`. The cache grows by one font per distinct rectangle height, so a UI that animates heights loads many sizes.
+The pixel height is `0.6 * rect height`, rounded, so a 60-pixel button gets 36-pixel text and the text scales with the button. Each size is loaded once through `Draw_Procs.get_font_at_size` and kept until the next `ui_init`. The cache grows by one font per distinct rectangle height, so a UI that animates heights loads many sizes.
 
 With custom `Draw_Procs` and no `get_font_at_size`, there is no default font and `label` passes a null font to `prepare_text`.
 

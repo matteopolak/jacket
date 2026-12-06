@@ -190,7 +190,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_developer_multi_input.py` | Public multiple-header bindings and C++ bridges with actual native calls. | tools |
 | `check_developer_native_abi.py` | Compare the generated libclang layouts and enum values with the official public C headers. | tools |
 | `check_developer_native_package.py` | Actual relocated Mac native package loading, independent of SDK load paths. | tools |
-| `check_developer_output_format.py` | The text printed for bitfield records and C++ vtables, against the layout of the official generator's output. | tools |
 | `check_developer_pointer_defaults.py` | Real pointer-default calls through the reviewed normalizer/signature printer. | tools |
 | `check_developer_procedure_results.py` | Generated functions that return procedures: parenthesized result, then real calls against C. | tools |
 | `check_developer_profiler_windows.py` | Verify canonical Windows clock SDK ABI/import links; never claim target execution. | tools |

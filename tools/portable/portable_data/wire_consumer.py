@@ -1,4 +1,4 @@
-"""Independent public-wire/SDK fixture checks; no Jai distribution input."""
+"""Independent public-wire/SDK fixture checks."""
 
 import csv
 import io

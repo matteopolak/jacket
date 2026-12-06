@@ -57,8 +57,8 @@ def default_out_dir() -> Path:
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument('--baseline', required=True, metavar='PATH', help='the first compiler binary (A)')
-    parser.add_argument('--candidate', required=True, metavar='PATH', help='the second compiler binary (B)')
+    parser.add_argument('--baseline', required=True, metavar='PATH', help='the baseline jaic build (A)')
+    parser.add_argument('--candidate', required=True, metavar='PATH', help='the candidate jaic build (B)')
     parser.add_argument('--baseline-env', action='append', default=[], metavar='KEY=VALUE',
                         help='an environment variable for the baseline only (for example JAIC_STDLIB)')
     parser.add_argument('--candidate-env', action='append', default=[], metavar='KEY=VALUE',

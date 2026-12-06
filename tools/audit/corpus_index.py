@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Indexes the public Jai corpus for the compiler surface audit.
 
+Reads every `.jai` file of the corpus repositories (never compiles them), blanks comments
 and string literals, and records for each token the number of files that use it and a few
 places. Repositories by people who opened issues on the project, repositories that vendor
 copies of modules and the `excluded` folder are skipped. Writes one JSON file.

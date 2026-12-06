@@ -3,6 +3,7 @@
 > [!NOTE]
 > This project is unofficial and is not affiliated with or endorsed by Thekla, Inc. or the official Jai project.
 
+The modules in this folder exist only in jaic and are not part of the base library. Import them by
 their path, so the import says the code is jaic-only:
 
 | Import | What it is for |

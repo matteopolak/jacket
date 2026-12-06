@@ -11,7 +11,7 @@ Files live in the gitignored `corpus/upstream/`. The committed `corpus/upstreams
 - Existing pins are kept. `--since YYYY-MM-DD` is the recency cutoff for new repositories.
 - `JAIC_UPSTREAM_ROOT=<folder>` writes the repository directories to another folder than `corpus/upstream/` (the path must be absolute or relative to the working directory). Module links are not made under another folder. `scan_upstream.py` and `jaic_sweep.py` read the same folder.
 - `--only owner/repo ...` fetches just those repositories and replaces their manifest records; the other records stay. `--jobs N` fetches N repositories at once (default 1). `--keep-going` prints each repository that fails (deleted, private, no Jai change in its last 128 commits), fetches the rest and exits 1 at the end.
-- Binaries are never pinned (`is_forbidden_file`, `BINARY_SUFFIXES`, `BINARY_MAGIC`), nor vendored official modules (`vendored_official_module`), `.psd` files, or files over 10 MB (`DEFAULT_MAX_FILE_BYTES`). Everything else is pinned, so data a project reads (images, fonts, puzzle inputs) is in the corpus without a per-repository list.
+- Binaries are never pinned (`is_forbidden_file`, `BINARY_SUFFIXES`, `BINARY_MAGIC`), nor vendored base-library modules (`vendored_base_module`), `.psd` files, or files over 10 MB (`DEFAULT_MAX_FILE_BYTES`). Everything else is pinned, so data a project reads (images, fonts, puzzle inputs) is in the corpus without a per-repository list.
 - Every file must hash to its object id, so a truncated download fails instead of being pinned.
 - `MODULE_LINKS` symlinks dependencies into consumers' `modules/` and libraries into `corpus/upstream/_modules/` (cases pass `-I ../../_modules`). `SOURCE_PREFIXES` limits a repository to some directories; `MAX_FILE_BYTES` raises the size cap for one repository.
 - A build that writes into the corpus leaves a hash mismatch; restore with `fetch_upstreams.py` and give the case a `setup` step that avoids the write.
@@ -77,7 +77,7 @@ They are unreviewed:
 
 - **Scan first.** `tools/corpus/scan_upstream.py [owner--repo ...]` reads the pinned files (never runs anything) and prints a per-repository risk: process spawning, networking, deletes, credential paths, environment access, unusual `#foreign_library`, `#asm`, encoded blobs, binaries. A finding in a `#run` or build program is build-context and rated higher. Exit 1 means a `high` finding.
 - **High risk is read, not skipped.** A repository with a `high` finding is pinned only after a person has read those lines.
-- **Excluded** (`EXCLUDED_REPOSITORIES`): jaithon (its own language), this repository, repositories whose `.jai` files are incidental, vendored copies of official modules, forks of pinned upstreams, and mostly-binary repositories.
+- **Excluded** (`EXCLUDED_REPOSITORIES`): jaithon (its own language), this repository, repositories whose `.jai` files are incidental, vendored copies of base-library modules, forks of pinned upstreams, and mostly-binary repositories.
 - **Review gate.** A new star repository's cases carry `"review": "pending"` until someone has read the code they reach. Pending cases are never selected for unconfined jobs and run only inside the sandbox. `test_star_corpus.py` enforces this.
 
 ## Adding projects

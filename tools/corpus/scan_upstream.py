@@ -32,7 +32,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 
-from fetch_upstreams import BINARY_MAGIC, OFFICIAL_MODULE_NAMES, cache_dir, is_forbidden_file, pinned_blobs, upstream_root
+from fetch_upstreams import BINARY_MAGIC, BASE_MODULE_NAMES, cache_dir, is_forbidden_file, pinned_blobs, upstream_root
 from toolkit.repo import ROOT
 LEVEL = {"none": 0, "low": 1, "medium": 2, "high": 3}
 NATIVE_SUFFIXES = (".c", ".h", ".m", ".mm", ".cpp", ".cc", ".hpp", ".inl")
@@ -414,8 +414,8 @@ def scan_directory(directory: Path, pinned: set[str] | None = None) -> list[Find
         if is_forbidden_file(relative, data[:16]):
             found.append(Finding("binary-file", "high", "runtime", relative, 0, f"{len(data)} bytes"))
             continue
-        if any(part in OFFICIAL_MODULE_NAMES for part in file.relative_to(directory).parts[:-1]):
-            found.append(Finding("official-module-name", "low", "runtime", relative, 0, "directory named after an official module (not read, check provenance)"))
+        if any(part in BASE_MODULE_NAMES for part in file.relative_to(directory).parts[:-1]):
+            found.append(Finding("base-module-name", "low", "runtime", relative, 0, "directory named after a base-library module (not read, check provenance)"))
         suffix = file.suffix.lower()
         try:
             text = data.decode("utf-8", errors="replace")
