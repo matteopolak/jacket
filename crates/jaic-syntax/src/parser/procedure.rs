@@ -419,7 +419,7 @@ impl Parser<'_> {
         while !self.at(close) {
             parsed = self.parse_param_group(&mut params);
 
-            if parsed.is_err() || !(self.eat(P::Comma) || self.eat(P::Semi)) {
+            if parsed.is_err() || !self.eat(P::Comma) {
                 break;
             }
         }

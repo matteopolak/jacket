@@ -3,6 +3,7 @@ use super::{PResult, Parser};
 use crate::ast::{
     Arg, BinOp, CallHint, CallHintFlag, CastFlags, Expr, ExprKind, Ident, Parens, UnOp,
 };
+use crate::diagnostics::Code;
 use crate::intern::Sym;
 use crate::lexer::{P, Tok};
 use crate::lexicon::is_cast_flag;
@@ -232,7 +233,7 @@ impl Parser<'_> {
 
     fn parse_cast(&mut self) -> PResult<Expr> {
         let start = self.bump();
-        let flags = self.parse_cast_flags();
+        let flags = self.parse_cast_flags()?;
 
         self.expect(P::LParen, "after `cast`")?;
         let ty = self.parse_expr()?;
@@ -280,7 +281,7 @@ impl Parser<'_> {
 
     fn parse_xx(&mut self) -> PResult<Expr> {
         let start = self.bump();
-        let flags = self.parse_cast_flags();
+        let flags = self.parse_cast_flags()?;
         let value = self.parse_cast_value()?;
         let span = start.to(value.span);
 
@@ -294,22 +295,30 @@ impl Parser<'_> {
         ))
     }
 
-    fn parse_cast_flags(&mut self) -> CastFlags {
+    /// The modifiers after `cast` or `xx` (`,no_check`, `,force`, `,trunc`). Naming one twice is an error.
+    fn parse_cast_flags(&mut self) -> PResult<CastFlags> {
         let mut flags = CastFlags::default();
 
         while self.at(P::Comma) && self.kw_at(1).is_some_and(is_cast_flag) {
             self.bump();
 
-            match self.kw() {
-                Some("no_check") => flags.no_check = true,
-                Some("force") => flags.force = true,
-                _ => flags.truncate = true,
+            let repeated = match self.kw() {
+                Some("no_check") => std::mem::replace(&mut flags.no_check, true),
+                Some("force") => std::mem::replace(&mut flags.force, true),
+                _ => std::mem::replace(&mut flags.truncate, true),
+            };
+
+            if repeated {
+                return Err(self.error(
+                    Code::ParseExpectedToken,
+                    "this cast modifier is already set",
+                ));
             }
 
             self.bump();
         }
 
-        flags
+        Ok(flags)
     }
 
     /// `inline f(x)` / `no_inline f(x)` call hints, and `inline (a: int) {..}` procedure flags.
