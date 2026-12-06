@@ -17,7 +17,7 @@ main :: () {
     input: F.File;
 
     #if OS == .WINDOWS {
-        input = .{ W.GetStdHandle(-10) };
+        input = .{ W.GetStdHandle(W.STD_INPUT_HANDLE) };
     } else {
         input = .{ P.stdin };
     }

@@ -129,7 +129,7 @@ for _ in range(count):
     length, offset = struct.unpack_from("<qq", data, cursor)
     cursor += 16
     entries.append((name, data[offset : offset + length]))
-assert cursor == len(data) and entries == [("zeta", bytes((1, 99, 3))), ("alpha", b"")]
+assert cursor == len(data) and entries == [("alpha", b""), ("zeta", bytes((1, 99, 3)))]
 
 csv_text = (root / "subtitles.csv").read_text()
 rows = list(csv.reader(io.StringIO(csv_text)))

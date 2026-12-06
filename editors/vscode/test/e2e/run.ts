@@ -5,7 +5,7 @@
 // Use the real formatter: the selection tests check statement formatting as well as applying
 // edits. VS Code is downloaded into .vscode-test/ unless VSCODE_EXECUTABLE names an installed one.
 import { runTests } from "@vscode/test-electron";
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 
@@ -20,6 +20,30 @@ function watchOutputFor(text: string): { seen(): boolean } {
     }) as typeof stream.write;
   }
   return { seen: () => found };
+}
+
+// Prints the extension's and the language server's log files from `userData` (the server's own
+// messages and stderr are in them), so a test that fails only on a CI machine says why.
+function printServerLogs(userData: string): void {
+  const logs = path.join(userData, "logs");
+  const files: string[] = [];
+  const walk = (directory: string): void => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const full = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/Jai/.test(entry.name) && entry.name.endsWith(".log")) files.push(full);
+    }
+  };
+  try {
+    walk(logs);
+  } catch {
+    console.error(`no logs under ${logs}`);
+    return;
+  }
+  for (const file of files) {
+    console.error(`===== ${path.relative(logs, file)} =====`);
+    console.error(readFileSync(file, "utf8").slice(-20_000));
+  }
 }
 
 async function main(): Promise<void> {
@@ -46,13 +70,14 @@ async function main(): Promise<void> {
     ),
   );
 
+  const userData = mkdtempSync(path.join(tmpdir(), "jai-vsc-"));
   const options = {
     extensionDevelopmentPath: root,
     extensionTestsPath: path.join(__dirname, "suite", "index.cjs"),
     vscodeExecutablePath: process.env.VSCODE_EXECUTABLE || undefined,
     // A short user data folder: its IPC socket path must fit in 103 bytes on macOS. No GPU: under
     // xvfb the window's software GL once stalled startup long enough to be killed as unresponsive.
-    launchArgs: [workspace, "--user-data-dir", mkdtempSync(path.join(tmpdir(), "jai-vsc-")), "--disable-extensions", "--skip-welcome", "--skip-release-notes", "--disable-workspace-trust", "--disable-gpu"],
+    launchArgs: [workspace, "--user-data-dir", userData, "--disable-extensions", "--skip-welcome", "--skip-release-notes", "--disable-workspace-trust", "--disable-gpu"],
   };
 
   // A window that stalls during startup is killed by VS Code before any test runs, which says
@@ -61,7 +86,10 @@ async function main(): Promise<void> {
   try {
     await runTests(options);
   } catch (error) {
-    if (!unresponsive.seen()) throw error;
+    if (!unresponsive.seen()) {
+      printServerLogs(userData);
+      throw error;
+    }
     console.error("VS Code reported an unresponsive window during startup; launching it once more");
     await runTests(options);
   }
