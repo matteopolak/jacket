@@ -96,7 +96,7 @@ compiler_report :: (filename: string, line_number: s64, character_number: s64, e
 // Fills `version_info` with the compiler's version numbers and returns the version as a string.
 compiler_get_version_info :: (version_info_return: *Version_Info) -> string #compiler;
 
-// Returns the arguments of the command line the compiler was started with, so a build script can read its own options.
+// Returns the command-line arguments after `-`, which a build script reads as its own options. The compiler's own arguments are not included.
 get_toplevel_command_line :: () -> [] string #compiler;
 
 // Returns the folder the compiler installation lives in.
