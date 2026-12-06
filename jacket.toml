@@ -70,10 +70,11 @@ paths = ["tests/compiler/**", "tests/corpus/**", "tests/fixtures/**", "tests/lsp
 rules = { compiler = "allow" }
 
 # The language conformance programs state each rule with the shape that triggers these lints:
-# deprecated backticks, comparisons against `true`, narrowing `xx`, and one long `main` per page.
+# deprecated backticks, comparisons against `true`, narrowing `xx`, private declarations nothing uses,
+# spelled-out updates, explicit dereferences, unsigned bounds, and one long `main` per page.
 [[lint.overrides]]
 paths = ["tests/spec/**"]
-rules = { compiler = "allow", bool_comparison = "allow", identical_operands = "allow", lossy_xx = "allow", single_case_switch = "allow", cognitive_complexity = "allow", assert_constant = "allow", shadowed_local = "allow", unused_variable = "allow", unused_parameter = "allow" }
+rules = { compiler = "allow", bool_comparison = "allow", identical_operands = "allow", lossy_xx = "allow", single_case_switch = "allow", cognitive_complexity = "allow", assert_constant = "allow", shadowed_local = "allow", unused_variable = "allow", unused_parameter = "allow", unused_private_declaration = "allow", redundant_alias = "allow", redundant_deref = "allow", manual_assign_op = "allow", absurd_comparison = "allow" }
 
 # Tests, regressions and benchmarks write the flagged shapes on purpose: hand-written copy loops,
 # one-element arrays, wide shifts and unsigned bounds are the inputs under test.
