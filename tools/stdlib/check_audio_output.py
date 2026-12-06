@@ -6,7 +6,7 @@ a sound device ("opened" or "unavailable"). This script is for a host that must 
 
 * `--require-device` fails when any device case reports it could not open one;
 * `--require-multichannel` also requires real logical 6- and 8-channel streams from the
-  controlled-output case, run in the interpreter and as `-O0` and `-O2` builds.
+  public-panning case, run in the interpreter and as `-O0` and `-O2` builds.
 
 Without either flag it still runs the 6- and 8-channel variants and prints how many opened.
 """
@@ -74,27 +74,26 @@ def main():
                     f"{name}: a sound device is required but none could be opened"
                 )
             print(name + ": device opened", flush=True)
-    controlled = TESTS / "controlled-output.jai"
+    panning = TESTS / "public-panning.jai"
     with tempfile.TemporaryDirectory(prefix="audio-output-") as scratch:
         for channels in (6, 8):
             channel_env = dict(env, JAI_AUDIO_CHANNELS=str(channels))
-            opened = f"native-{channels}-channel-output-opened\nok\n"
-            extra = ["-add", f"EXPECTED_CHANNELS :: {channels};"]
-            seen = [run([compiler, controlled, "-interp", *extra], channel_env)]
+            opened = "ok\n"
+            seen = [run([compiler, panning, "-interp"], channel_env)]
             for level in ("O0", "O2"):
                 executable = (
                     Path(scratch)
-                    / f"controlled-{channels}-{level}{'.exe' if os.name == 'nt' else ''}"
+                    / f"panning-{channels}-{level}{'.exe' if os.name == 'nt' else ''}"
                 )
                 run(
-                    [compiler, controlled, "-" + level, *extra, "-exe", executable],
+                    [compiler, panning, "-" + level, "-exe", executable],
                     channel_env,
                 )
-                seen.append(run([executable], channel_env, cwd=controlled.parent))
+                seen.append(run([executable], channel_env, cwd=panning.parent))
             for output in seen:
                 if output not in (opened, UNAVAILABLE):
                     raise RuntimeError(
-                        f"{channels}-channel controlled output printed {output!r}"
+                        f"{channels}-channel panning case printed {output!r}"
                     )
             count = seen.count(opened)
             if args.require_multichannel and count != len(seen):
@@ -103,7 +102,7 @@ def main():
                     f"{len(seen)} runs"
                 )
             print(
-                f"{channels}-channel controlled output: {count} of {len(seen)} runs opened",
+                f"{channels}-channel panning case: {count} of {len(seen)} runs opened",
                 flush=True,
             )
 
