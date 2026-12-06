@@ -164,10 +164,13 @@ main :: () {
     // Return types.
     assert(half_of(5) == 2.5, "a float return");
     p := make_pair();
+
     assert(p.items[1] == 2 && p.label == "pair", "a struct returned by value");
     arr := make_array();
+
     assert(arr[0] == 7 && arr[1] == 0 && arr[2] == 9, "an array of fixed length");
     v := half_of(3);
+
     #assert type_of(v) == float32;
     assert(type_for(string) == "" && type_for(int) == 0, "a return type given by a compile-time value");
 
@@ -175,32 +178,42 @@ main :: () {
     a, b := paren_pair();
     c, d := comma_pair();
     e, f, g := triple();
+
     assert(a == 1 && b == 2 && c == 3 && d && e == 4 && f == "four" && g == 4.5, "each value to its own variable");
     #assert type_of(e) == s32 && type_of(f) == string && type_of(g) == float64;
     first, _ := one_two();
     only_first := take_one(first);
     just_one, second := relay();
+
     assert(first == 1 && only_first == 10 && just_one == 1 && second, "ignoring values and relaying them");
     ignored := paren_pair();
+
     assert(ignored == 1, "a caller may use only the first value");
 
     // Named return values.
     dd, ff := named(4);
+
     assert(dd == 8 && ff, "named values");
     s, df := bare(5);
+
     assert(s == 6 && df == 4, "a bare return with named values");
     i0, i1, i2 := defaults(2);
+
     assert(i0 == 2 && i1 == 0 && i2 == 5, "named values keep their defaults");
     only_index := defaults(3);
+
     assert(only_index == 3, "values with defaults may be omitted");
     value, ok := early(-1);
+
     assert(value == 7 && !ok, "an early bare return keeps assigned and starting values");
     assert(nothing_yet(false) == null, "an unassigned named value starts at zero");
 
     // Return statements.
     five := 3;
+
     no_value(*five);
     big := 10;
+
     no_value(*big);
     assert(five == 99 && big == 10, "a bare return ends the procedure");
     assert(assigned() == 4, "a single return value");
@@ -212,24 +225,29 @@ main :: () {
     assert(guarded(3) && !guarded(-1), "return,invoker leaves the invoker");
     assert(gives_up() == -1, "a macro whose body is the return");
     n, message := parse("");
+
     assert(n == 0 && message == "empty", "return,invoker with several values");
     assert(parse("abc") == 3, "the invoker continues otherwise");
 
     // #must.
     assert(platform_init(1), "a used #must result");
     ok2 := platform_init(0);
+
     assert(!ok2, "a stored #must result");
     assert(foo(add3, 0) == 6, "a #must procedure as a compile-time argument");
     x, y := two_must();
     _ := platform_init(2);
+
     assert(x == 8 && y, "all values of a #must procedure");
     plus := macro_must(1) + ifx platform_init(1) then 1 else 0;
+
     assert(plus == 4, "a #must macro result in an expression");
     ignore(platform_init(1));
     assigned := 0;
     assigned = macro_must(assigned);
     assert(assigned == 2, "a #must result assigned to a variable, or passed in a macro argument");
     t := #ifx platform_init(1) then 1 else 2;
+
     assert(t == 1, "a #must call inside #ifx");
 
     print("ok\n");

@@ -144,6 +144,7 @@ main :: () {
     }
 
     assert(pt.y == 30 && foo_2(pt) == 30, "writes reach the operand");
+
     {
         using Pt.{ 7, 8 };
         x += 1;
@@ -151,12 +152,14 @@ main :: () {
     }
 
     nested := Slide_Text.{ item = .{ 5 } };
+
     {
         using nested.item;
         assert(x == 5, "using a dotted path");
     }
 
     basket := Basket.{ .MANGO };
+
     {
         using basket.tag;
         hit := false;
@@ -176,6 +179,7 @@ main :: () {
     }
 
     raw := cast(*void) *pt;
+
     {
         using view := cast(*Pt) raw;
         assert(x == 1 && y == 30, "using bound to the result of a cast");
@@ -185,15 +189,18 @@ main :: () {
 
     // Struct members: promoted members, constants, flags.
     d: Derived;
+
     assert(d.id == 7 && d.base.id == 7 && Derived.LIMIT == 3, "promoted member and constant");
     d.id = 8;
     assert(d.base.id == 8, "the promoted name is the same storage");
     assert(get_id(*d) == 8 && get_id_value(d) == 8, "#as converts to the embedded type, by pointer and by value");
 
     fl: Flipped;
+
     assert(get_id(*fl) == 7, "#as using and using #as are the same");
 
     f := type_info(Derived).members[0].flags;
+
     assert((f & .USING) != 0 && (f & .AS) != 0, "the member carries the using and as flags");
 
     // Several using members.
@@ -213,15 +220,18 @@ main :: () {
     // A default may be overridden through a promoted name; the others keep theirs.
     t: Tuned;
     nt := New(Tuned);
+
     assert(t.mode == .B && nt.mode == .B && t.extra == 7, "override of a promoted default");
     free(nt);
 
     // A default of a promoted member can be overridden through a dotted path.
     nd: Nested;
+
     assert(nd.extra == 40 && nd.mode == .A, "override through a dotted path");
 
     // A direct member shadows a promoted one.
     sh: Shadow;
+
     assert(sh.id == 99 && sh.base.id == 7, "a direct member shadows a promoted one");
 
     // Parameters.
@@ -235,6 +245,7 @@ main :: () {
     assert(file_config.level == 9, "the same variable");
 
     two_level := Slide_Text.{};
+
     {
         using two_level;
         a = 4;
@@ -244,6 +255,7 @@ main :: () {
     // Declarations imported by using in separate scopes may shadow each other.
     {
         using Pt.{ 1, 2 };
+
         {
             using Pt.{ 3, 4 };
             assert(x == 3, "the inner using wins");

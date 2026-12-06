@@ -55,12 +55,14 @@ member_address :: (base: *$T, member: *$M) -> s64 {
 main :: () {
     // Field order and padding.
     info := type_info(Ordered);
+
     assert(info.members[0].offset_in_bytes == 0 && info.members[1].offset_in_bytes == 8, "padding before an aligned member");
     assert(info.members[2].offset_in_bytes == 16 && info.members[3].offset_in_bytes == 18, "declared order is memory order");
     assert(size_of(Ordered) == 24, "size is rounded to the alignment of the largest member");
 
     // Padding is C-style.
     fi := type_info(Filled);
+
     assert(fi.members[1].offset_in_bytes == 2 && fi.members[2].offset_in_bytes == 4 && size_of(Filled) == 6, "C-style padding");
 
     // #no_padding and #align.
@@ -78,6 +80,7 @@ main :: () {
     p.top = 7;
     assert(p.mid == 7, "second view of the same storage");
     pi := type_info(Placed);
+
     assert(pi.members[2].offset_in_bytes == pi.members[0].offset_in_bytes, "placed at the offset of its target");
     assert(pi.members[3].offset_in_bytes == pi.members[1].offset_in_bytes, "placed at another member");
 
@@ -89,6 +92,7 @@ main :: () {
 
     // The offsets of struct fields match the offsets that type info reports.
     o: Ordered;
+
     assert(member_address(*o, *o.b) == info.members[1].offset_in_bytes, "field address matches type info b");
     assert(member_address(*o, *o.c) == info.members[2].offset_in_bytes, "field address matches type info c");
     assert(member_address(*o, *o.d) == info.members[3].offset_in_bytes, "field address matches type info d");

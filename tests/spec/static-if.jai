@@ -40,7 +40,10 @@ element :: ($children := #code,null) -> int #expand {
 // Scope: a static if has no scope of its own, so its declarations land in the enclosing scope.
 #if true {
     FROM_STATIC_IF :: 11;
-    from_static_if_proc :: () -> int { return FROM_STATIC_IF + 1; }
+
+    from_static_if_proc :: () -> int {
+        return FROM_STATIC_IF + 1;
+    }
 }
 
 // Declarations: between struct members, and as a field.
@@ -101,6 +104,7 @@ main :: () {
     assert(FROM_STATIC_IF == 11 && from_static_if_proc() == 12, "declarations move to the enclosing scope");
 
     count := 0;
+
     #if true {
         local_from_block := 4;
         count += local_from_block;
@@ -110,6 +114,7 @@ main :: () {
 
     // Declarations.
     w: With_Field;
+
     assert(w.added == 5 && !#exists(w.removed) && size_of(With_Field) == 24, "a static if inside a struct adds a field in place");
     assert(type_info(With_Field).members[1].name == "added", "at its lexical position");
 
@@ -117,6 +122,7 @@ main :: () {
     assert(size_name(cast(u8) 1) == "byte" && size_name(1) == "word" && size_name(cast(s16) 1) == "other", "static if per procedure instantiation");
     bs: Box(string);
     bi: Box(int);
+
     assert(bs.is_text && size_of(Box(string)) == 24 && size_of(Box(int)) == 8, "static if per struct instantiation");
 
     // Restrictions.

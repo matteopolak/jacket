@@ -11,8 +11,14 @@ private_in_root :: 5;
 
 restored :: 6;
 
-over_a :: (x: int) -> int { return 1; }
-over_b :: (x: float) -> int { return 2; }
+over_a :: (x: int) -> int {
+    return 1;
+}
+
+over_b :: (x: float) -> int {
+    return 2;
+}
+
 over :: over_a;
 over :: over_b;
 

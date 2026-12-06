@@ -57,15 +57,19 @@ main :: () {
     // Length: each string carries its count; reading it copies nothing.
     long := "four";
     other := long;
+
     assert(long.count == 4 && other.data == long.data, "copying a string shares the bytes");
 
     // Terminator: strings need none, literals have one anyway.
     assert(long.data[long.count] == 0, "a literal has a trailing zero");
     c: *u8 = "hi";
+
     assert(c[0] == #char "h" && c[1] == #char "i" && c[2] == 0, "a literal as *u8 is zero-terminated");
     seen := first_three("A\0B");
+
     assert(seen[0] == #char "A" && seen[1] == 0 && seen[2] == #char "B", "embedded zero bytes survive");
     raw := "a\0\xff\xfeb";
+
     assert(raw.count == 5 && raw[1] == 0 && raw[2] == 0xff && raw[4] == #char "b", "arbitrary bytes, including zero and invalid UTF-8");
 
     // Substrings: a count and a data pointer into the same bytes; no terminator needed.
@@ -77,6 +81,7 @@ main :: () {
     sub.count = len;
     assert(sub == "padded" && sub.data[len] == #char " ", "a substring is a view");
     view := "hello";
+
     advance(*view, 2);
     assert(view == "llo", "advance drops leading bytes");
 
@@ -85,6 +90,7 @@ main :: () {
 
     // Escapes and literals.
     s := "a\tb\x41\d066é\0z";
+
     assert(bytes_are(s, .[97, 9, 98, 65, 66, 195, 169, 0, 122]), "escapes and UTF-8 in one literal");
     assert(bytes_are("\n\r\t\0\e\a\b\f\v", .[10, 13, 9, 0, 27, 7, 8, 12, 11]), "control escapes");
     assert(bytes_are("\\\"\'\%", .[92, 34, 39, 0x1f]), "quote escapes");

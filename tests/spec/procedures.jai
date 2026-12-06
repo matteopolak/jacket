@@ -3,8 +3,13 @@
 #import "String";
 
 // Procedure values: a procedure is a value that can be stored, passed and returned.
-add_one :: (x: int) -> int { return x + 1; }
-times_two :: (x: int) -> int { return x * 2; }
+add_one :: (x: int) -> int {
+    return x + 1;
+}
+
+times_two :: (x: int) -> int {
+    return x * 2;
+}
 
 apply :: (f: (int) -> int, x: int) -> int {
     return f(x);
@@ -50,17 +55,26 @@ size_of_type :: (T: Type) -> int {
     return ifx T == int then 8 else 0;
 }
 
-first_overload :: (x: int) -> int { return 1; }
-first_overload :: (x: float) -> int { return 2; }
+first_overload :: (x: int) -> int {
+    return 1;
+}
+
+first_overload :: (x: float) -> int {
+    return 2;
+}
 
 called_by_call :: #procedure_of_call first_overload(1.0);
 
 // Procedures in structs: a namespace, not a member.
 Host :: struct {
     value: int;
-    build :: (v: int) -> Host { return .{ v }; }
+    build :: (v: int) -> Host {
+        return .{ v };
+    }
     LIMIT :: 9;
-    triple :: (h: Host) -> int { return h.value * 3; }
+    triple :: (h: Host) -> int {
+        return h.value * 3;
+    }
 }
 
 // Procedure types: arrays of procedures, stored in struct members.
@@ -86,25 +100,37 @@ quiet :: (x: int) -> int #no_debug {
 main :: () {
     // Procedure values.
     f := add_one;
+
     assert(f(1) == 2, "stored in a variable");
     assert(apply(times_two, 4) == 8 && apply(f, 4) == 5, "passed as an argument");
     assert(pick(true)(5) == 10 && pick(false)(5) == 6, "returned as a value");
     table := Table.{ ops = .[add_one, times_two], name = "ops" };
+
     assert(table.ops[0](3) == 4 && table.ops[1](3) == 6, "arrays and struct members hold procedures");
     ops: [2] (int) -> int = .[add_one, times_two];
+
     assert(ops[1](ops[0](1)) == 4, "an array of procedures");
-    lam := (x: int) -> int { return x + 100; };
+
+    lam := (x: int) -> int {
+        return x + 100;
+    };
+
     assert(lam(1) == 101 && apply(lam, 1) == 101, "a lambda is a procedure value");
-    assert(apply((x: int) -> int { return x - 1; }, 5) == 4, "a lambda as an argument");
+    assert(apply((x: int) -> int {
+        return x - 1;
+    }, 5) == 4, "a lambda as an argument");
 
     // Parameters.
     assert(scaled(3, 5) == 15, "a compile-time argument");
-    assert(accept_callback((a: int, b: float) -> bool { return a < b; }), "a procedure type with unnamed parameters");
+    assert(accept_callback((a: int, b: float) -> bool {
+        return a < b;
+    }), "a procedure type with unnamed parameters");
     assert(context_user() == context.allocator.data, "every procedure has a context parameter");
 
     // Caller location.
     here := #line;
     at := line_of_caller();
+
     assert(at == here + 1, "the call site line");
     assert(ends_with(file_of_caller(), "procedures.jai"), "the call site file");
 
@@ -117,10 +143,12 @@ main :: () {
 
     // Procedures in structs.
     h := Host.build(4);
+
     assert(h.value == 4 && Host.triple(h) == 12 && Host.LIMIT == 9, "a struct as a namespace");
     assert(size_of(Host) == 8, "a const procedure takes no room in instances");
     data_members := 0;
     for type_info(Host).members if (it.flags & .CONSTANT) == 0 data_members += 1;
+
     assert(data_members == 1, "procedures are not data members");
 
     // Calling convention.

@@ -210,6 +210,7 @@ main :: () {
 
     // A prefix cast takes the bitwise level into its operand: it binds more loosely than shift and &.
     b: u8 = 0x12;
+
     assert(cast(u32) b << 4 | 1 == 0x21, "cast(u32) b << 4 | 1 is cast(u32) ((b << 4) | 1)");
     hex: u32 = 0x7F3C00;
     red := cast(float) (hex >> 16) & 0xFF;
