@@ -153,7 +153,7 @@ pack_rgb9e5 :: (v: Vec3) -> u32 {
     mg := cast(u32) Math.floor(g / scale + 0.5);
     mb := cast(u32) Math.floor(b / scale + 0.5);
 
-    return mr | (mg << 9) | (mb << 18) | (cast(u32) exponent << 27);
+    return mr | (mg << 9) | (mb << 18) | ((cast(u32) exponent) << 27);
 }
 
 // The three floats of a word made by [pack_rgb9e5]: each mantissa times `2^(exponent - 24)`.
