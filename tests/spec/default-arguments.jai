@@ -73,6 +73,8 @@ main :: () {
     // Named arguments: in any order, and once one is named every later one is named.
     assert(describe(c = "z", a = 5) == "5/2/z/4");
     assert(describe(5, d = 1, b = 0) == "5/0/three/1");
+    // A positional argument after a named one fills the parameter after it.
+    assert(describe(1, b = 9, "x") == "1/9/x/4");
 
     // Named arguments after variadic arguments.
     assert(sum_with(2, 1, 2, 3) == 12);

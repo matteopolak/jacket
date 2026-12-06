@@ -24,6 +24,7 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - A program may declare a procedure that an imported module also exports; calls use the program's own.
 - A module parameter's type variable, such as `I` in `Basic`, no longer clashes with a program's own `I`.
 - `cast(float128) 0.1` holds the nearest float128 to the written number.
+- `#foreign_library` and `#foreign_system_library` compile again with a deprecation warning; `jacket migrate` rewrites them.
 - Windows programs find the DLLs they link beside the executable, and jacket accepts backslashes in dependency paths.
 
 #### Standard library

@@ -175,8 +175,10 @@ catalog! {
         LooseEnum = "loose-enum", Error,
             "`Enum.loose` as a type",
             explain = "`Enum.loose` as a type is not supported. Write the enum's integer type and `cast(Enum)` instead.";
-        ForeignLibrary = "foreign-library-directive", Error,
-            "`#foreign_library` and `#foreign_system_library`";
+        ForeignLibrary = "foreign-library-directive", Warning,
+            "`#foreign_library` and `#foreign_system_library`, the older spellings of `#library` and `#system_library`",
+            explain = "`#foreign_library` and `#foreign_system_library` are deprecated spellings of `#library` and `#system_library`. They still compile and mean the same. `jacket migrate` rewrites them.",
+            example = "libc :: #foreign_system_library \"libc\";\nmain :: () { }";
         LibraryNotAtTopLevel = "library-not-at-top-level", Error,
             "a library directive inside a struct",
             explain = "`#library` and `#system_library` name a library for the whole program, so they go at the top level of a file, next to the foreign procedures that use them.",

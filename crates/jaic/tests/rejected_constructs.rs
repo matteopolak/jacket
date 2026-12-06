@@ -178,29 +178,31 @@ fn place_is_rejected_and_names_overlay() {
     assert!(text.contains("write `#overlay(member)`"), "{text}");
 }
 
+/// `#foreign_library` and `#foreign_system_library` still declare a library; the program's own
+/// uses warn with the current spelling, a module's do not.
 #[test]
-fn foreign_library_is_rejected_and_names_library() {
-    let text = rejected_in_the_program_and_in_a_module(
-        Code::ForeignLibrary,
-        "m :: #foreign_library \"libm\";
+fn foreign_library_spellings_warn_in_the_program_only() {
+    let (result, compiler) = compile(
+        "#import \"Lib\";
+        m :: #foreign_library \"libm\";
+        c :: #foreign_system_library \"libc\";
         main :: () { }",
-        "m :: #foreign_library \"libm\";
-        go :: () { }",
+        &[("Lib", "z :: #foreign_library \"libz\";")],
     );
 
-    assert!(
-        text.contains("`#foreign_library` is not a directive here"),
-        "{text}"
-    );
-    assert!(text.contains("write `#library`"), "{text}");
-    let text = the_error(
-        "m :: #foreign_system_library \"libm\";
-        main :: () { }",
-        &[],
-        Code::ForeignLibrary,
-    );
+    assert!(result.is_ok(), "the program must compile");
+    let found: Vec<String> = compiler
+        .diag
+        .warnings
+        .iter()
+        .filter(|w| w.code == Code::ForeignLibrary)
+        .map(|w| compiler.render(w))
+        .collect();
 
-    assert!(text.contains("write `#system_library`"), "{text}");
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert!(found[0].contains("`#foreign_library` is deprecated"), "{}", found[0]);
+    assert!(found[0].contains("write `#library`"), "{}", found[0]);
+    assert!(found[1].contains("write `#system_library`"), "{}", found[1]);
 }
 
 #[test]
