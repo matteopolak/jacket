@@ -394,6 +394,7 @@ struct Parsed {
     parse: IdeParse,
     /// Declarations limited by an `#if` on `OS`; see [`limits`].
     limits: HashMap<u32, u8>,
+    /// Where the names start of the declarations that have no page: those not exported, and variables.
     private: BTreeSet<usize>,
 }
 
@@ -497,7 +498,10 @@ impl Reader<'_> {
             Rc::new(Parsed {
                 private: ide_facts::top_level(&parse.file)
                     .iter()
-                    .filter(|item| item.visibility != Visibility::Export)
+                    .filter(|item| {
+                        item.visibility != Visibility::Export
+                            || matches!(item.kind, TopLevelKind::Decl(d) if d.kind != DeclKind::Const)
+                    })
                     .filter_map(|item| match item.kind {
                         TopLevelKind::Decl(d) => Some(d.names.iter()),
                         _ => None,
@@ -1249,7 +1253,9 @@ fn add(out: &mut Module, names: &mut Vec<String>, mut item: Item) {
 
         have.platforms = os_names(os_mask(&have.platforms) | os_mask(&item.platforms));
 
-        if have.kind != "procedure" && (&have.file, have.line) != (&item.file, item.line) {
+        if (have.kind != "procedure" || item.kind != "procedure")
+            && (&have.file, have.line) != (&item.file, item.line)
+        {
             have.also.push((item.file.clone(), item.line));
 
             if same_definition(have, &item) {
@@ -1303,6 +1309,9 @@ pub fn print_expanding(
     to_json(&model, &resolve)
 }
 
+#[cfg(test)]
+#[path = "model_reference_tests.rs"]
+mod reference_tests;
 #[cfg(test)]
 #[path = "model_tests.rs"]
 mod tests;

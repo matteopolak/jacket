@@ -54,6 +54,27 @@ pub(super) fn type_paths(ty: &str) -> Vec<Vec<String>> {
             continue;
         }
 
+        // A comment is prose, whatever names it mentions.
+        if c == '/' && chars.get(i + 1) == Some(&'/') {
+            while i < chars.len() && chars[i] != '\n' {
+                i += 1;
+            }
+
+            continue;
+        }
+
+        if c == '/' && chars.get(i + 1) == Some(&'*') {
+            i += 2;
+
+            while i < chars.len() && !(chars[i] == '*' && chars.get(i + 1) == Some(&'/')) {
+                i += 1;
+            }
+
+            i = (i + 2).min(chars.len());
+
+            continue;
+        }
+
         // A directive is language syntax, not a same-spelled declaration: #Context
         // must not resolve to a user type named Context. Its operands are still read.
         if c == '#' {
@@ -115,7 +136,23 @@ pub(super) fn type_paths(ty: &str) -> Vec<Vec<String>> {
         let declares = matches!(after(i), Some((':', next)) if !matches!(next, Some(':' | '=')))
             || named_argument;
 
-        if !baked && !declares && !leading_dot && !bound.contains(&path[0]) {
+        // `cast,trunc(T) v` and `xx,no_check v`: the word after the comma is a modifier.
+        let modifier = path.len() == 1 && {
+            let before: String = chars[..first].iter().collect();
+            let before = before.trim_end();
+
+            before.strip_suffix(',').is_some_and(|rest| {
+                let rest = rest.trim_end();
+
+                ["cast", "xx"].iter().any(|word| {
+                    rest.strip_suffix(word).is_some_and(|head| {
+                        !head.ends_with(|c: char| c.is_alphanumeric() || c == '_')
+                    })
+                })
+            })
+        };
+
+        if !baked && !declares && !leading_dot && !modifier && !bound.contains(&path[0]) {
             out.push(path);
         }
     }

@@ -1,0 +1,80 @@
+//! Which names a declaration's text refers to, and which declarations of a name the model keeps.
+use super::super::refs::type_paths;
+use super::tests::library;
+use super::*;
+
+/// The model lists constants, so a reference to a public variable leads to no page; it is marked
+/// as one that needs none.
+#[test]
+fn a_reference_to_a_public_variable_needs_no_page() {
+    let dir = library(
+        "variable-default",
+        &[
+            (
+                "module.jai",
+                "Other :: #import,file \"other.jai\";\nuse :: (seed: int = Other.default_seed, limit: int = Other.LIMIT) {}\n",
+            ),
+            ("other.jai", "default_seed: int = 4;\nLIMIT :: 9;\n"),
+        ],
+    );
+    let model = module(&dir, Path::new("/nowhere"));
+    let procedure = model.items.iter().find(|i| i.name == "use").unwrap();
+    let params = &procedure.overloads[0].params;
+    let private = |at: usize, path: &str| {
+        params[at]
+            .refs
+            .iter()
+            .find(|r| r.path == path)
+            .map(|r| r.private)
+    };
+
+    assert_eq!(private(0, "Other.default_seed"), Some(true));
+    assert_eq!(private(1, "Other.LIMIT"), Some(false));
+}
+
+#[test]
+fn comments_in_a_member_are_not_declaration_references() {
+    assert_eq!(
+        type_paths(
+            "struct {\n    target: *Name; // the symlink to follow\n    /* index */ other: Other;\n}"
+        ),
+        [vec!["struct"], vec!["Name"], vec!["Other"]]
+    );
+}
+
+#[test]
+fn cast_modifiers_are_not_declaration_references() {
+    let named = |text: &str, name: &str| type_paths(text).contains(&vec![name.to_owned()]);
+
+    assert!(!named("cast,trunc(*void) -1", "trunc"));
+    assert!(!named("xx , no_check Limit", "no_check"));
+    assert!(named("xx , no_check Limit", "Limit"));
+    assert!(named("cast(Limit) trunc", "trunc"));
+    assert!(named("forecast,trunc", "trunc"));
+}
+
+#[test]
+fn a_name_that_is_a_procedure_on_one_system_and_a_type_on_another_keeps_both() {
+    let dir = library(
+        "branch-kinds",
+        &[(
+            "module.jai",
+            "#if OS == .LINUX {\n    mount :: (path: string) -> int { return 0; }\n} else {\n    mount :: struct { id: int; }\n}\nMount_Handle :: *mount;\n",
+        )],
+    );
+    let model = module(&dir, &dir);
+    let mount = model.items.iter().find(|i| i.name == "mount").unwrap();
+    let kinds: Vec<&str> = std::iter::once(mount.kind)
+        .chain(mount.variants.iter().map(|v| v.kind))
+        .collect();
+
+    assert_eq!(kinds, ["procedure", "struct"]);
+    let handle = model
+        .items
+        .iter()
+        .find(|i| i.name == "Mount_Handle")
+        .unwrap();
+
+    assert!(handle.refs.iter().any(|r| r.path == "mount"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

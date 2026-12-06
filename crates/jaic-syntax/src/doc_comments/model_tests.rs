@@ -1,7 +1,7 @@
 use super::super::refs::type_paths;
 use super::*;
 
-fn library(tag: &str, files: &[(&str, &str)]) -> PathBuf {
+pub(super) fn library(tag: &str, files: &[(&str, &str)]) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("jaic-doc-model-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
 
