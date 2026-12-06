@@ -22,6 +22,7 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - `return x;` in a `#expand` macro without results is an error instead of dropping `x`.
 - An array literal argument picks the overload whose element type its values convert to.
 - A program may declare a procedure that an imported module also exports; calls use the program's own.
+- Compile-time code sees `Code_Directive_Insert.expansion`, `is_internal` and `IS_PARENTHESIZED`, and `block.members` as `Code_Scope_Entry` (@sjorsdonkers/yield-jai).
 - A module parameter's type variable, such as `I` in `Basic`, no longer clashes with a program's own `I`.
 - `cast(float128) 0.1` holds the nearest float128 to the written number.
 - `#foreign_library` and `#foreign_system_library` compile again with a deprecation warning; `jacket migrate` rewrites them.

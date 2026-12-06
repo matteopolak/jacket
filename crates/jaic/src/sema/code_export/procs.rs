@@ -36,7 +36,13 @@ impl Exporter<'_> {
 
     /// The block a call of the macro `p` expands to: one declaration per argument of
     /// `header_id`, then the statements of the macro's body.
-    pub(super) fn macro_expansion_block(&mut self, p: ProcId, header_id: i64) -> i64 {
+    pub(super) fn macro_expansion_block(
+        &mut self,
+        p: ProcId,
+        header_id: i64,
+        args: &[ast::Arg],
+        values: &[i64],
+    ) -> i64 {
         let Some(lit) = self.c.as_deref().map(|c| c.proc(p).lit.clone()) else {
             return 0;
         };
@@ -54,6 +60,8 @@ impl Exporter<'_> {
         }
 
         let locals = self.locals.len();
+        let bound = self.code_args.len();
+        let mut names = Vec::new();
 
         for &d in &decls {
             if let Some(FieldRef::Str(name)) = self.r.field(d, "name")
@@ -62,14 +70,52 @@ impl Exporter<'_> {
                 let name = Sym::intern(&String::from_utf8_lossy(name));
 
                 self.locals.push((name, d));
+                names.push(Some(name));
+            } else {
+                names.push(None);
             }
         }
+
+        // Each argument is the code its parameter stands for: a `#code` value's contents, or
+        // what an enclosing macro's parameter stands for when that is passed on.
+        let mut positional = 0;
+        let mut bindings = Vec::new();
+
+        for (arg, &value) in args.iter().zip(values) {
+            let param = match arg.name {
+                Some(n) => names.iter().flatten().copied().find(|&p| p == n.name),
+                None => {
+                    positional += 1;
+                    names.get(positional - 1).copied().flatten()
+                }
+            };
+            let code = match &arg.value.kind {
+                ast::ExprKind::Ident(name) => self
+                    .code_args
+                    .iter()
+                    .rev()
+                    .find(|(bound, _)| bound == name)
+                    .map_or(0, |&(_, code)| code),
+                ast::ExprKind::Code(_) => match self.r.field(value, "expression") {
+                    Some(FieldRef::Ref(inner)) => inner,
+                    _ => 0,
+                },
+                _ => 0,
+            };
+
+            if let (Some(param), true) = (param, code != 0) {
+                bindings.push((param, code));
+            }
+        }
+
+        self.code_args.extend(bindings);
 
         let previous = std::mem::replace(&mut self.procedure, Some(p));
         let block = self.block_after(&decls, &body.stmts, 1, body.span);
 
         self.procedure = previous;
         self.locals.truncate(locals);
+        self.code_args.truncate(bound);
         block
     }
 
@@ -539,6 +585,7 @@ pub(super) fn export_code_in(
         code,
         compound_members: Vec::new(),
         imported_members: Vec::new(),
+        code_args: Vec::new(),
         own,
         out: &mut out,
     };

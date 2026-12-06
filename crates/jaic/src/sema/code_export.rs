@@ -90,6 +90,9 @@ pub(super) struct Exporter<'a> {
     compound_members: Vec<i64>,
     /// The names a struct body brings in with `using`, for the body block that is next built.
     imported_members: Vec<(Sym, Span)>,
+    /// The code each parameter of the macro being expanded stands for, innermost last: what
+    /// an `#insert` of that parameter expands to.
+    code_args: Vec<(Sym, i64)>,
     out: &'a mut Typechecked,
 }
 

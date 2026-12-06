@@ -304,7 +304,7 @@ impl Exporter<'_> {
                         },
                     )
                     .refs("arguments_unsorted", unsorted)
-                    .refs("arguments_sorted", sorted);
+                    .refs("arguments_sorted", sorted.iter().copied());
 
                 if !change_values.is_empty() {
                     rec.ptr(SyntaxKey::ContextArguments, change_list)
@@ -317,7 +317,7 @@ impl Exporter<'_> {
                     rec.ptr("resolved_procedure_expression", header);
 
                     if self.c.as_deref().is_some_and(|c| c.proc(p).is_macro) {
-                        let block = self.macro_expansion_block(p, header);
+                        let block = self.macro_expansion_block(p, header, &plain, &sorted);
 
                         rec.ptr("macro_expansion_block", block);
                     }

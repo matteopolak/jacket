@@ -617,6 +617,8 @@ Code_Node :: struct {
     Node_Flags :: enum_flags u32 {
         // The argument was written `..value`.
         EXPRESSION_IS_SPREAD :: 0x1;
+        // The expression was written inside parentheses.
+        IS_PARENTHESIZED :: 0x2;
         ALLOWED_BY_CONTEXT :: 0x4;
     }
 
@@ -825,7 +827,7 @@ Code_Procedure_Call :: struct {
     using #as base: Code_Node = .{ kind = .PROCEDURE_CALL };
     procedure_expression: *Code_Node;
     // The arguments in the order they were written.
-    arguments_unsorted: [] *Code_Argument;
+    arguments_unsorted: [] Code_Argument;
     // The arguments in the order of the procedure's parameters.
     arguments_sorted: [] *Code_Node;
     resolved_procedure_expression: *Code_Node;
@@ -858,7 +860,7 @@ Code_Block :: struct {
     using #as base: Code_Node;
     block_type: Block_Type;
     block_flags: Block_Flags;
-    members: [] *Code_Declaration;
+    members: [] *Code_Scope_Entry;
     statements: [] *Code_Node;
 
     Block_Type :: enum u32 {
@@ -958,7 +960,7 @@ Code_Loop_Control :: struct {
 // Sources: [@cbouwense/xcom-clone, build.jai:17], [@cbouwense/terraria-clone, build.jai:17], [@acoto87/jai-modules, meta/module.jai:105]
 Code_Return :: struct {
     using #as base: Code_Node;
-    arguments_unsorted: [] *Code_Argument;
+    arguments_unsorted: [] Code_Argument;
     arguments_sorted: [] *Code_Node;
     return_flags: Return_Flags;
 
@@ -1010,8 +1012,7 @@ Code_Push_Context :: struct {
 // A name declaration or an `a: T = value` declaration, as a variable, a constant or a parameter.
 // Sources: [@evocn/graphics, modules/ctags/module.jai:67], [@weirdbirds/jay_ecs, system.jai:206], [@ntaulbut/npp_jai_completion, module.jai:94]
 Code_Declaration :: struct {
-    using #as base: Code_Node;
-    name: string;
+    using #as base: Code_Scope_Entry;
     type_inst: *Code_Type_Instantiation;
     expression: *Code_Node;
     flags: Flags;
@@ -1193,11 +1194,15 @@ Code_Directive_Code :: struct {
 
 // An `#insert`: `expression` is the code to insert. `scope_redirection` is the scope it is inserted
 // into, and the `_replacement` members are what stands in for `break`, `continue` and `remove`
-// inside it.
-// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:348], [@gufnz/jaimodules-ast_utils, module.jai:127], [@acoto87/jai-modules, meta/module.jai:122]
+// inside it. `is_internal` is set when the insert is written with the `internal` flag.
+// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:348], [@gufnz/jaimodules-ast_utils, module.jai:127], [@sjorsdonkers/yield-jai, src/yield.jai:722]
 Code_Directive_Insert :: struct {
     using #as base: Code_Node;
     expression: *Code_Node;
+    // The code the insert stands for, when `expression` is a `#code` value written there or a
+    // macro parameter whose code is known at the call. Null otherwise.
+    expansion: *Code_Node;
+    is_internal: bool;
     scope_redirection: *Code_Node;
     break_replacement: *Code_Node;
     continue_replacement: *Code_Node;
@@ -1397,11 +1402,11 @@ Code_Resolved_Overload :: struct {
     result: *Code_Node;
 }
 
-// One name of a scope and the `declaration` it refers to.
+// A declaration's name: what `Code_Declaration` builds on, and what a block's `members` are viewed as.
 // Sources: [@breush/lava-jai, modules/Sill/plugin.jai:182], [@sjorsdonkers/yield-jai, src/yield.jai:1075], [@acoto87/jai-modules, meta/module.jai:108]
 Code_Scope_Entry :: struct {
+    using #as base: Code_Node;
     name: string;
-    declaration: *Code_Declaration;
 }
 
 // A type definition. `type_expression` is the type it defines.

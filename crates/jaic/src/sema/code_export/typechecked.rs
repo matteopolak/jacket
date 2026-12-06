@@ -110,6 +110,7 @@ impl Compiler {
                     code: None,
                     compound_members: Vec::new(),
                     imported_members: Vec::new(),
+                    code_args: Vec::new(),
                     own: false,
                     out: &mut out,
                 };
@@ -297,6 +298,7 @@ impl Compiler {
             code: None,
             compound_members: Vec::new(),
             imported_members: Vec::new(),
+            code_args: Vec::new(),
             own: false,
             out: &mut out,
         };
@@ -354,6 +356,7 @@ impl Compiler {
                     code: None,
                     compound_members: Vec::new(),
                     imported_members: Vec::new(),
+                    code_args: Vec::new(),
                     own: false,
                     out,
                 };
@@ -403,6 +406,7 @@ impl Compiler {
                 code: None,
                 compound_members: Vec::new(),
                 imported_members: Vec::new(),
+                code_args: Vec::new(),
                 own: false,
                 out,
             };

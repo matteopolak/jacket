@@ -1,8 +1,8 @@
 //! Exporting type instantiations, lists, filters and literals.
 use super::Exporter;
-use super::constants::{inst_flags, node};
+use super::constants::{inst_flags, node, node_flags};
 use crate::builtin_keys::SyntaxKey;
-use crate::records::{Field, Item, Record, RecordTag};
+use crate::records::{Field, FieldRef, Item, Record, RecordTag};
 use crate::sema::{Span, ast, procs};
 
 impl Exporter<'_> {
@@ -140,6 +140,24 @@ impl Exporter<'_> {
         vec![self.add(rec)]
     }
 
+    /// The code an `#insert` of `value` expands to, when it is known without running anything:
+    /// the `#code` written there, or the code a macro's parameter stands for at the call.
+    fn insert_expansion(&self, value: &ast::Expr, exported: i64) -> i64 {
+        match &value.kind {
+            ast::ExprKind::Ident(name) => self
+                .code_args
+                .iter()
+                .rev()
+                .find(|(arg, _)| arg == name)
+                .map_or(0, |&(_, code)| code),
+            ast::ExprKind::Code(_) => match self.r.field(exported, "expression") {
+                Some(FieldRef::Ref(inner)) => inner,
+                _ => 0,
+            },
+            _ => 0,
+        }
+    }
+
     pub(super) fn insert_syntax(
         &mut self,
         value: &ast::Expr,
@@ -148,11 +166,18 @@ impl Exporter<'_> {
         flags: &[ast::Ident],
         span: Span,
     ) -> Record {
-        let value = self.expr(value);
+        let exported = self.expr(value);
+        let expansion = self.insert_expansion(value, exported);
+        let value = exported;
         let scope = self.opt_expr(scope);
         let mut rec = self.node(RecordTag::CodeDirectiveInsert, node::DIRECTIVE_INSERT, span);
 
         rec.ptr("expression", value)
+            .ptr("expansion", expansion)
+            .int(
+                "is_internal",
+                flags.iter().any(|flag| flag.name.as_str() == "internal") as i64,
+            )
             .ptr("scope_redirection", scope)
             .str(
                 SyntaxKey::Flags,
@@ -362,6 +387,18 @@ impl Exporter<'_> {
     pub(super) fn expr(&mut self, e: &ast::Expr) -> i64 {
         self.check_quoted_expression(e);
         let id = self.expr_inner(e);
+
+        if e.parenthesized()
+            && let Some(node) = self.r.get_mut(id)
+        {
+            let flags = match node.field("node_flags") {
+                Some(FieldRef::Int(flags)) => flags,
+                _ => 0,
+            };
+
+            node.int("node_flags", flags | node_flags::IS_PARENTHESIZED);
+        }
+
         // Use the result of actual checking in the correct instance/scope, not
         // another check in the global scope (which loses locals and overloads).
         let checked = self.c.as_ref().and_then(|c| {
