@@ -59,13 +59,13 @@ class BinaryGuard(unittest.TestCase):
             ["a.jai", "data/c.png", "fonts/d.ttf", "input.txt"],
         )
 
-    def test_vendored_official_modules_are_left_out(self):
+    def test_vendored_base_modules_are_left_out(self):
         paths = {"modules/Basic/module.jai", "modules/Basic/x.jai", "modules/Mine/module.jai", "modules/Math.jai", "src/Basic.jai"}
-        self.assertTrue(fetch.vendored_official_module("modules/Basic/x.jai", paths))
-        self.assertTrue(fetch.vendored_official_module("modules/Basic/module.jai", paths))
-        self.assertTrue(fetch.vendored_official_module("modules/Math.jai", paths))
-        self.assertFalse(fetch.vendored_official_module("modules/Mine/module.jai", paths))
-        self.assertFalse(fetch.vendored_official_module("src/Basic.jai", paths))
+        self.assertTrue(fetch.vendored_base_module("modules/Basic/x.jai", paths))
+        self.assertTrue(fetch.vendored_base_module("modules/Basic/module.jai", paths))
+        self.assertTrue(fetch.vendored_base_module("modules/Math.jai", paths))
+        self.assertFalse(fetch.vendored_base_module("modules/Mine/module.jai", paths))
+        self.assertFalse(fetch.vendored_base_module("src/Basic.jai", paths))
 
     def test_renamed_and_unlisted_copies_are_left_out(self):
         # By path alone: lower-cased directory and file names, a module missing from the first
@@ -89,9 +89,9 @@ class BinaryGuard(unittest.TestCase):
             "vendor/modules/Windows/windows.jai",
             "src/curl/module.jai",
         ):
-            self.assertTrue(fetch.vendored_official_module(path, paths), path)
+            self.assertTrue(fetch.vendored_base_module(path, paths), path)
         for path in ("src/modules/colors/module.jai", "src/modules/mybasic.jai", "src/mine/curl.jai"):
-            self.assertFalse(fetch.vendored_official_module(path, paths), path)
+            self.assertFalse(fetch.vendored_base_module(path, paths), path)
 
     def test_a_repositorys_own_bindings_are_kept(self):
         paths = ["sokol/gl/module.jai", "sokol/gfx/module.jai"]
