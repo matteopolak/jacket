@@ -122,7 +122,7 @@ tests/compiler/regressions/macro-body-constants.jai:357..359 Type false false
 tests/compiler/regressions/macro-body-constants.jai:358..359 Type false false
 tests/compiler/regressions/macro-body-constants.jai:387..388 Type false false
 tests/compiler/regressions/macro-body-constants.jai:401..409 s32 false false
-tests/compiler/regressions/macro-body-constants.jai:412..414 s64 true false
+tests/compiler/regressions/macro-body-constants.jai:412..414 s32 true true
 tests/compiler/regressions/macro-body-constants.jai:413..414 s64 true false
 tests/compiler/regressions/macro-body-constants.jai:426..434 s32 false false
 tests/compiler/regressions/macro-body-constants.jai:426..452 bool false false
@@ -160,7 +160,7 @@ tests/compiler/regressions/macro-body-constants.jai:711..712 [3] s64 false false
 tests/compiler/regressions/macro-body-constants.jai:711..717 *s64 false false
 tests/compiler/regressions/macro-body-constants.jai:723..724 Array(s64) false false
 tests/compiler/regressions/macro-body-constants.jai:723..730 s32 false false
-tests/compiler/regressions/macro-body-constants.jai:733..734 s64 true false
+tests/compiler/regressions/macro-body-constants.jai:733..734 s32 true false
 tests/compiler/regressions/macro-body-constants.jai:747..748 s64 true false
 tests/compiler/regressions/macro-body-constants.jai:758..759 Array(s64) false false
 tests/compiler/regressions/macro-body-constants.jai:760..763 s64 false false

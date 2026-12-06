@@ -160,9 +160,9 @@ tests/compiler/regressions/poly-infer-from-ifx.jai:174..183 u64 false true
 tests/compiler/regressions/poly-infer-from-ifx.jai:178..179 u64 false true
 tests/compiler/regressions/poly-infer-from-ifx.jai:182..183 s64 true true
 tests/compiler/regressions/poly-infer-from-ifx.jai:208..211 Type false false
-tests/compiler/regressions/poly-infer-from-ifx.jai:214..217 s64 true false
+tests/compiler/regressions/poly-infer-from-ifx.jai:214..217 s16 true false
 tests/compiler/regressions/poly-infer-from-ifx.jai:226..229 Type false false
-tests/compiler/regressions/poly-infer-from-ifx.jai:232..233 s64 true false
+tests/compiler/regressions/poly-infer-from-ifx.jai:232..233 s16 true false
 tests/compiler/regressions/poly-infer-from-ifx.jai:247..248 s16 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:247..252 bool false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:251..252 s16 false false
@@ -189,7 +189,7 @@ tests/compiler/regressions/poly-infer-from-ifx.jai:420..456 s16 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:429..451 s16 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:433..437 bool false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:443..444 s16 false false
-tests/compiler/regressions/poly-infer-from-ifx.jai:450..451 s64 true false
+tests/compiler/regressions/poly-infer-from-ifx.jai:450..451 s16 true false
 tests/compiler/regressions/poly-infer-from-ifx.jai:454..455 s16 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:463..469 (compile-time entity) false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:463..499 void false false
@@ -221,7 +221,7 @@ tests/compiler/regressions/poly-infer-from-ifx.jai:663..664 s64 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:663..670 bool false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:668..670 s64 true false
 tests/compiler/regressions/poly-infer-from-ifx.jai:680..687 Type false false
-tests/compiler/regressions/poly-infer-from-ifx.jai:690..693 float64 true false
+tests/compiler/regressions/poly-infer-from-ifx.jai:690..693 float32 true false
 tests/compiler/regressions/poly-infer-from-ifx.jai:704..711 (compile-time entity) false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:704..738 float32 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:712..734 float32 false false
@@ -241,7 +241,7 @@ tests/compiler/regressions/poly-infer-from-ifx.jai:777..778 float32 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:777..783 bool false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:782..783 float32 true false
 tests/compiler/regressions/poly-infer-from-ifx.jai:876..879 Type false false
-tests/compiler/regressions/poly-infer-from-ifx.jai:882..883 s64 true false
+tests/compiler/regressions/poly-infer-from-ifx.jai:882..883 u64 true false
 tests/compiler/regressions/poly-infer-from-ifx.jai:894..901 (compile-time entity) false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:894..986 u64 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:902..982 u64 false false
@@ -250,13 +250,13 @@ tests/compiler/regressions/poly-infer-from-ifx.jai:917..941 u64 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:921..926 bool false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:922..926 bool false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:932..933 u64 false false
-tests/compiler/regressions/poly-infer-from-ifx.jai:939..941 s64 true false
+tests/compiler/regressions/poly-infer-from-ifx.jai:939..941 u64 true false
 tests/compiler/regressions/poly-infer-from-ifx.jai:949..981 u64 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:953..957 bool false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:963..974 u64 true false
 tests/compiler/regressions/poly-infer-from-ifx.jai:968..971 Type false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:973..974 s64 true false
-tests/compiler/regressions/poly-infer-from-ifx.jai:980..981 s64 true false
+tests/compiler/regressions/poly-infer-from-ifx.jai:980..981 u64 true false
 tests/compiler/regressions/poly-infer-from-ifx.jai:984..985 u64 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:993..1030 void false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:993..999 (compile-time entity) false false

@@ -49,7 +49,7 @@ examples/type-variants/main.jai:140..155 s64 false false
 examples/type-variants/main.jai:145..148 Type false false
 examples/type-variants/main.jai:150..155 Handle false false
 examples/type-variants/main.jai:180..186 Type false false
-examples/type-variants/main.jai:189..190 s64 true false
+examples/type-variants/main.jai:189..190 Handle true false
 examples/type-variants/main.jai:199..204 Type false false
 examples/type-variants/main.jai:207..208 s64 true false
 examples/type-variants/main.jai:207..212 Handle false false
@@ -57,7 +57,7 @@ examples/type-variants/main.jai:207..216 Handle false false
 examples/type-variants/main.jai:211..212 Handle false false
 examples/type-variants/main.jai:215..216 s64 true false
 examples/type-variants/main.jai:229..234 Type false false
-examples/type-variants/main.jai:237..239 s64 true false
+examples/type-variants/main.jai:237..239 Child true false
 examples/type-variants/main.jai:245..249 (compile-time entity) false false
 examples/type-variants/main.jai:245..291 void false false
 examples/type-variants/main.jai:250..289 s32 false false
