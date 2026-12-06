@@ -4,7 +4,7 @@
 //
 // Format sources: [@spec-opengroup-posix-signal-h], [@spec-microsoft-winnt-h]
 //
-// ```jai
+// ```jai,only(linux, macos, windows)
 // init();
 // ```
 
