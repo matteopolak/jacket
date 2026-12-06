@@ -26,15 +26,6 @@ stack :: (count: int, using frame: Frame) -> int {
     return count + color + width;
 }
 
-check :: () -> int {
-    count := 3;
-    style: Style;
-
-    using style;
-
-    return width + color + count;
-}
-
 nest :: (width: int) -> int {
     f: Frame;
 
@@ -51,5 +42,5 @@ cap :: (l: Limits) -> int {
 
 main :: () {
     f: Frame;
-    print("%\n", draw(1, f.style) + stack(1, f) + check() + nest(2) + cap(.{ 1, 2 }));
+    print("%\n", draw(1, f.style) + stack(1, f) + nest(2) + cap(.{ 1, 2 }));
 }

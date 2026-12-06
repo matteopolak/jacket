@@ -31,9 +31,9 @@ second :: () -> *int, *int {
     return null, *local;
 } @TempAllocates(1)
 
-heap_and_temp :: () -> *int, *int #foreign lib "heap_and_temp"; @Allocates(0) @TempAllocates(1)
-
-lib :: #library "c";
+heap_and_temp :: () -> *int, *int {
+    return null, null;
+} @Allocates(0) @TempAllocates(1)
 
 bad_second :: () -> *int {
     heap, temporary := heap_and_temp();
