@@ -41,12 +41,19 @@ pub fn fix_malloc_zone_for_fork() {
     malloc_zone::fix_fork();
 }
 
-/// The libraries from `program.libraries` that some foreign symbol uses, or that are
-/// `link_always`.
+/// The libraries from `program.libraries` that some referenced foreign symbol uses, or that
+/// are `link_always`. A library only unreferenced symbols come from is not linked, so a program
+/// that imports a module without calling its bindings needs none of its libraries.
 pub fn used_libraries(program: &Program) -> Vec<Library> {
     let mut used: Vec<bool> = program.libraries.iter().map(|l| l.link_always).collect();
+    let referenced = program.referenced_foreigns();
 
-    for foreign in &program.foreigns {
+    for (foreign, _) in program
+        .foreigns
+        .iter()
+        .zip(referenced)
+        .filter(|&(_, referenced)| referenced)
+    {
         if let Some(i) = foreign.library.filter(|&i| i < used.len()) {
             used[i] = true;
         }

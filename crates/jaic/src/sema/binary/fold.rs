@@ -8,6 +8,75 @@ use crate::sema::{Compiler, Result, Span, TypeId, Value, err};
 use crate::types::TypeKind;
 
 impl Compiler {
+    /// Folds an operation on two constants of which one has a 128-bit or wide float type.
+    fn fold_wide(
+        &mut self,
+        f: &FnCtx,
+        node: Binary<'_>,
+        (lt, lv): (TypeId, &Value),
+        (rt, rv): (TypeId, &Value),
+    ) -> Result<Option<Operand>> {
+        let folded = self
+            .wide_fold(node.op, (lt, lv), (rt, rv))
+            .map_err(|mut e| {
+                e.span = node.b.span;
+                e
+            })?;
+
+        if folded.is_some() {
+            let ty = if self.ty.wide(lt).is_some() {
+                lt
+            } else {
+                rt
+            };
+
+            self.record_expression_type(f, node.a.span, ty, true);
+            self.record_expression_type(f, node.b.span, ty, true);
+        }
+
+        Ok(folded)
+    }
+
+    /// Moves a constant pointer by a constant count of whole elements; `None` when the right side
+    /// is not such a count.
+    fn fold_pointer_offset(
+        &mut self,
+        op: BinOp,
+        (lt, lv): (TypeId, &Value),
+        (rt, rv): (TypeId, &Value),
+        span: Span,
+    ) -> Result<Option<Operand>> {
+        let (Value::Int(address), Value::Int(count)) = (lv, rv) else {
+            return Ok(None);
+        };
+
+        if self.ty.types.is_pointer(rt) {
+            return Ok(None);
+        }
+
+        let pointee = self.ty.types.pointee(lt).unwrap();
+        let size = if pointee == TypeId::VOID {
+            1
+        } else {
+            self.size_of(pointee, span)?
+        };
+        let offset = count.wrapping_mul(size as i128);
+        let moved = if op == BinOp::Add {
+            address.wrapping_add(offset)
+        } else {
+            address.wrapping_sub(offset)
+        };
+
+        Ok(Some(Operand::Const {
+            ty: lt,
+            value: Value::Int(moved & i128::from(u64::MAX)),
+            untyped: false,
+            origin: Origin::Computed,
+        }))
+    }
+}
+
+impl Compiler {
     pub(in crate::sema) fn fold_binary(
         &mut self,
         f: &FnCtx,
@@ -36,55 +105,13 @@ impl Compiler {
         };
 
         if self.ty.wide(*lt).is_some() || self.ty.wide(*rt).is_some() {
-            let folded = self.wide_fold(op, (*lt, lv), (*rt, rv)).map_err(|mut e| {
-                e.span = node.b.span;
-                e
-            })?;
-
-            if folded.is_some() {
-                let ty = if self.ty.wide(*lt).is_some() {
-                    *lt
-                } else {
-                    *rt
-                };
-
-                self.record_expression_type(f, node.a.span, ty, true);
-                self.record_expression_type(f, node.b.span, ty, true);
-            }
-
-            return Ok(folded);
+            return self.fold_wide(f, node, (*lt, lv), (*rt, rv));
         }
 
         // A constant pointer moves by whole elements, and the distance between two pointers is a
         // value of the running program, so it is not folded.
         if matches!(op, BinOp::Add | BinOp::Sub) && self.ty.types.is_pointer(*lt) {
-            let (Value::Int(address), Value::Int(count)) = (lv, rv) else {
-                return Ok(None);
-            };
-
-            if self.ty.types.is_pointer(*rt) {
-                return Ok(None);
-            }
-
-            let pointee = self.ty.types.pointee(*lt).unwrap();
-            let size = if pointee == TypeId::VOID {
-                1
-            } else {
-                self.size_of(pointee, span)?
-            };
-            let offset = count.wrapping_mul(size as i128);
-            let moved = if op == BinOp::Add {
-                address.wrapping_add(offset)
-            } else {
-                address.wrapping_sub(offset)
-            };
-
-            return Ok(Some(Operand::Const {
-                ty: *lt,
-                value: Value::Int(moved & i128::from(u64::MAX)),
-                untyped: false,
-                origin: Origin::Computed,
-            }));
+            return self.fold_pointer_offset(op, (*lt, lv), (*rt, rv), span);
         }
 
         let untyped = *lu && *ru;
