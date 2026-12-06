@@ -2,231 +2,43 @@
 
 ## [Unreleased]
 
-Editors mark every place an error points to, docs code is coloured by what each name is, and pointers into constants stay valid.
+Macros name and work with scopes directly, editors mark every place an error points to, and the standard library bindings come from the real headers.
 
 ### Highlights
 
-- VS Code and Neovim underline the places an error's notes point to in green, such as the instantiating call.
-- The docs' editors and the playground underline them too, and hovering any of them shows the whole error with links.
-- Jai code on the docs site colours names by what they resolve to: types, procedures, variables, fields, enum members, modules.
-- The docs' editors and the playground box the bracket beside the caret and the one it pairs with.
-- The HTML coverage report has a file tree, coloured source, a compact gutter and jumps between missed blocks.
-- `jacket test --coverage` records which tests ran each line, natively and with `--interp`.
+- Macros take the caller's scope with `#scope_caller` and name others with `#scope_current`, `#scope_make` and `#scope_bind` ([@hgranthorner/jails]).
+- `return,invoker`, `defer,scope(s)` and a `for_expansion`'s `body_scope` replace backtick forms; `jacket migrate` rewrites them ([@kevinw/peel-c94c182cff8]).
+- The note `@deprecated` on a declaration, struct member or parameter makes each use warn.
+- A local declared from a float literal, such as `x := 0.1;`, takes the float type its first use needs.
+- Editors and the docs underline where an error's notes point, and the docs colour names by what they resolve to.
+- `Windows`, `POSIX`, `Linux`, `GL`, `Vulkan`, `SDL`, `X11`, `Metal` and the other bindings are generated from pinned headers.
 
 ### Fixes
 
-#### Compile-time code
-
-- `compiler_get_version_info`, `LANGUAGE_VERSION_MAJOR` and `LANGUAGE_VERSION_MINOR` report the placeholder language version 99.99.0.
-- Metaprograms see `QUICK`, `IS_ITERATOR`, `IS_IMPORTED`, `Code_For.ident_decl` and `index_decl`.
-
-#### jailint
-
-- `union_read` accepts unions in memory a `#c_call` procedure receives by pointer, like a signal handler's `siginfo_t`.
-- The `compatibility` category is removed.
-- `jaic_numeric_type` is now a `restriction` rule.
-
-#### Docs
-
-Language reference.
-
-- The language reference in `docs/language` lists the public source of every rule, as a video time or a post.
-- It replaces the earlier hand-written language and metaprogramming pages.
-
-#### jacket test
-
-Coverage.
-
-- Native coverage now reports files that sit beside the program, which debug info names relative to the compile folder.
-- A coverage file is named after the program even when flags come before its name.
-
-#### jacket dep
-
-What a dependency's own `jacket.toml` may name.
-
-- A dependency's `[package] import-path` or `module` outside its folder is an error, not a search folder.
-
-#### Docs site and playground
-
-Errors in popovers and under examples.
-
-- An error's popover is no longer all red: only the severity is coloured, and code is highlighted.
-- Errors under docs examples and in the playground show framed, numbered source lines and where each note points.
-- Coloured errors keep the spacing jaic printed: around marks (`^^^`) and their labels, and before indented headers.
-- Locals declared inside a procedure body in a struct are no longer coloured as fields on the docs site.
-
 #### Compiler
 
-Constant addresses, values returned from macros, and pointers to returned procedures' locals.
-
-- A local declared from a float literal, such as `x := 0.1;`, takes the float type its first use needs.
-- A module parameter's type variable, such as `I` in `Basic`, no longer clashes with a program's own `I`.
-- A union literal that sets two members sharing storage is an error.
-- `using` of a value is an error when a member name matches an earlier local.
-- On Windows, jacket shows paths without the `\\?\` prefix and accepts backslashes in dependency paths.
-- On Windows, interpreter coverage is written when a program calls `ExitProcess`.
-- On Windows, the memory limit counts the C runtime's allocations.
-- A missing Windows foreign library is reported as unavailable, not as a load error.
-- Windows programs find the DLLs they link beside the executable.
-- Stack traces name files the way `#file` spells them.
-- Macros take the caller's scope with `caller := #scope_caller`; `caller.name` resolves `name` there ([@x-2026-12-04-2128815100828217607]).
-- `#scope_current`, `#scope_ident(x)`, `#scope_parent(s)` and `#scope_make(s)` name scopes, `#scope_bind(s)(names)` adds names to one, and `#insert,scope(s)` checks code in one ([@hgranthorner/jails]).
-- `return,invoker` leaves the macro's caller; `defer,scope(s)` and `push_context,defer_pop(s)` end with scope `s` ([@kevinw/peel-c94c182cff8]).
-- A `for_expansion` may take `iterators` and `body_scope` scopes and bind `it` with `#scope_bind` ([@rezich/enumerated_array-a45ae6114f8]).
-- `jaic -os android` checks programs for arm64 and x64; it cannot build them yet.
+- `*TABLE[i]`, `*CONSTANT.field` and `it` in `for * TABLE` point at the constant's storage, not a stack copy (focai on Zulip).
+- `-interp` stops on a pointer to a returned procedure's local instead of reading reused stack.
+- `return x;` in a `#expand` macro without results is an error instead of dropping `x`.
+- An array literal argument picks the overload whose element type its values convert to.
 - A program may declare a procedure that an imported module also exports; calls use the program's own.
-- `Code_Procedure_Body.body_flags` has `ALREADY_MODIFIED`, set once `compiler_modify_procedure` replaced the body.
-- The note `@deprecated` on a declaration, struct member or parameter makes each use warn (`deprecated-use`).
-- Array literals may drop the leading dot: `return [], [];`, `table: [256] u32 : [1, 2];`.
-- `*TABLE[i]` and `*CONSTANT.field` point at the constant's storage, not a stack copy (focai on Zulip).
-- `return x;` in a `#expand` macro without results is an error, as in a procedure, instead of dropping `x`.
-- A repeated cast modifier and a `;` inside a parameter list are errors.
-- A positional argument after a named one is an error.
-- A typed constant whose value has another type is an error.
-- `x := xx value;` is an error, since `xx` needs a type to convert to.
-- A backticked `push_context` outside a macro is an error.
-- `set_build_options` after a source file was added to the workspace is an error.
-- `it` in `for * TABLE` over a constant points at the constant's storage and stays valid after the procedure returns.
-- Returning or storing a pointer into a stack copy of a constant is an internal compiler error, not a miscompile.
-- `-interp` stops with "use of stack memory after its procedure returned" on a pointer to a returned procedure's local.
-- A `#foreign` procedure's header in TYPECHECKED has the ELSEWHERE flag, and Program_Print prints it as `#foreign`.
-- Check compares types only for C++ (mangled) foreign names; a renamed binding to a plain C name passes.
-- TYPECHECKED gives a type to assignments, struct literal fields, module-qualified callees and `size_of` arguments.
-- TYPECHECKED no longer lists the untaken branch of an `#if` among a body's subexpressions.
-- A `for` loop that names an `it` or `it_index` its custom iterator does not declare is reported at the name.
-- A macro's `` `return ``, `` `defer ``, `` `push_context,defer_pop `` and `` `name `` warn (`deprecated-backtick`).
-- `jacket migrate` rewrites those backtick forms and a `for_expansion`'s `` `it := x `` to `#scope_bind`.
-- `cast(float128) 0.1` holds the nearest float128 to the written number, not float64's.
-- A repeated `#add_context` member is reported at its later declaration.
-- A coloured error shows source lines inside a multi-line block comment as comments.
-- An enum value indexes a struct body's default assignment, as in `cells[Register.NONE] = 10;`.
-- A constant array element is a valid `case` value.
-- An array literal argument picks the overload whose element type its values convert to, instead of reporting an ambiguity.
-- An integer literal prefers an integer parameter over a float one when both overloads fit.
-- `defer return;` and a `return` inside a deferred block are errors (`return-in-defer`).
-- `#align` takes values up to 4096.
-- `#assert` inside a struct body is checked, and `#no_reset` on a struct member is an error (`no-reset-member`).
-- An automatic `enum_flags` value after a value that is not a single flag is an error.
-- `main` cannot be an `#intrinsic`, `#compiler` or `#compile_time` procedure.
-- A `#foreign` procedure that returns several values is an error.
-- A library directive inside a struct is an error (`library-not-at-top-level`).
+- A module parameter's type variable, such as `I` in `Basic`, no longer clashes with a program's own `I`.
+- `cast(float128) 0.1` holds the nearest float128 to the written number.
+- Windows programs find the DLLs they link beside the executable, and jacket accepts backslashes in dependency paths.
 
 #### Standard library
 
-Fuzzing and parser fixes.
-
-- `NewArray` takes `initialize`. `initialized` still works and warns that it is deprecated; `jacket migrate` renames it.
-- Doc comments end with a `Sources:` line naming public code that uses the declaration, listed in `docs/sources`.
-- `POSIX` writes related `#define` groups of the socket headers (`AI_*`, `SO_*`) as enums, and enums of bits as `enum_flags`.
-- `Socket` shares `AI`, `MSG`, `IPPROTO`, `SHUT`, `SCM`, `IFF`, `TCP`, `SOCK`, `tcphdr` and `tcp_info` with `POSIX`.
-- Standard library modules declare their procedures directly instead of re-exporting them from internal files.
-- `Linux` no longer redeclares what `POSIX` binds (`epoll_*`, `inotify_*`, `EPOLL*`, `IN_*`, `RWF_*`), so a program importing both can call `epoll_create1`.
-- A program importing `Socket` and `POSIX` sees one `sockaddr`, `sockaddr_in` and `in_addr` on Linux, macOS and Android.
-- Constants, variables and `#type` aliases get `Sources:` lines too.
-- `SDL_SysWMinfo` and `SDL_SysWMmsg` have the C members of each system, and `SDL_GetWindowWMInfo` calls SDL directly.
-- `freetype`, `SDL` and `X11` write the header's function-like macros (`FT_HAS_KERNING`, `SDL_BUTTON`, `DefaultScreen`) as procedures.
-- `Metal` has every `MTL*Make` function of its headers, such as `MTLRegionMake3D` and `MTLPackedFloat3Make`.
-- `Sound_Player` pans a spatialized mono source toward its side when it is behind the listener too.
-- Every stdlib module is fuzzed nightly unless `tools/fuzz/targets.json` skips it, and stored cases replay in CI.
-- Hooks fuzz Json, Csv, Http, WebSocket, Tls certificates, Archive, Regex and Gltf with round trips and reader comparisons.
+- `System.read_cpu_counter` no longer wraps every second on macOS, Linux and other non-x64 targets.
+- `X11` drag and drop registers the standard XDND atom names, so drag sources find the window.
+- A program importing `Socket` and `POSIX`, or `Linux` and `POSIX`, sees one declaration of each shared type and procedure.
 - `Regex.group` and `Regex.span` return no group for a huge index instead of failing a bounds check.
-- `Http.header_name_string` gives `""` for a value the enum does not declare.
-- The HTTP parser reports the same error offset, error kind and body bytes however the input is split.
-- `lz4`, `xxHash`, the stb modules, `meshoptimizer` and `MojoShader` are generated from the headers of the versions the release ships.
-- `lz4`, `xxHash`, the stb modules, `meshoptimizer`, `MojoShader` and `freetype` are generated from the headers the release builds.
-- `d3d11`, `d3d12` and `dxgi` are generated from the MinGW-w64 headers; a function returning a record takes a result pointer.
-- `Vulkan` and `Curl` are generated from the Khronos and curl headers the release pins.
-- `d3d_compiler`, `SDL` and `X11` are generated from their headers; SDL and X11 enum values keep their C names.
-- `ImGui` is generated from `imgui.h`, with its C++ symbols bound by mangled name.
-- `nvidia_aftermath` is generated from the Aftermath SDK headers, and now loads on Linux, with the Vulkan entry points.
-- `Bindings_Generator` exports the names programs use, and the libclang bindings and helpers stay inside the module.
-- `Bindings_Generator` skips a declaration it cannot write and says which, instead of dropping the rest of the file.
-- `Bindings_Generator` writes a `const char *` string default and keeps static members out of a record's fields.
-- `Bindings_Generator` writes the octal and `\a`-style escapes of a C string macro the way Jai spells them.
-- `Bindings_Generator` writes a whole-number float constant with a fraction before its exponent.
-- `Bindings_Generator` keeps the leading underscore of an enum value under `c_enum_integers`, so a macro naming it is not declared twice.
-- `Bindings_Generator` writes a constant once when an enum value and a macro share its name, under `c_enum_integers`.
-- `Bindings_Generator` binds a pointer constant written through casts of casts and wraps a literal a narrower cast cannot hold.
-- `Bindings_Generator` keeps the alignment of a record that opens with an anonymous union and names nested bit-field units apart.
-- `Bindings_Generator` renames a declaration called `Code`, a name no Jai declaration can have.
-- `Windows` declares everything the Windows API headers hold instead of a list of names.
-- `Bindings_Generator` replaces every typedef named `__..._t` by its target, as documented, so `__uint128_t` binds.
-- `Bindings_Generator` binds a flexible array member as a zero-length array instead of a pointer.
-- `Bindings_Generator` gives every over-aligned member of a packed record the record's alignment.
-- `Bindings_Generator` no longer asserts the layout of a record through an unnamed record that holds it.
-- `Bindings_Generator` keeps the low bits of a negative constant cast to an unsigned type inside parentheses.
-- `Bindings_Generator` applies a C cast in a macro to its operand before a following shift or sum.
-- `Bindings_Generator` binds a macro that casts an integer to a pointer type, such as `((void *)-1)`.
-- `Bindings_Generator` writes a builtin function such as `strlen` that clang gives a predefined `size_t`.
-- `Bindings_Generator` keeps all bits of a pointer typedef cast from a negative integer, such as `HWND_TOPMOST`.
-- `Windows` declares every `IDC_` cursor identifier.
-- `Windows` declares `INFINITE` from `winbase.h` instead of `helpers.jai`.
-- `Windows` binds C enums as enums: `SetInformationJobObject(job, .ExtendedLimitInformation, ...)` works, and `JobObjectExtendedLimitInformation` still names the value.
-- `POSIX` on Linux is generated from a pinned Debian sysroot for six CPUs; `clockid_t` is an `s32` with `CLOCK_` constants.
-- `POSIX` on Android is generated from a pinned NDK sysroot for arm64 and x64.
-- `Android`, `Android/AAudio` and `Android/EGL` are generated from the NDK headers and the native app glue.
-- The stdlib target check also covers Android on x64 and arm64.
-- The `Rpmalloc` SDK declarations are generated from the pinned `rpmalloc.h`.
-- `Linux` is generated from the kernel headers, so `IORING_OFF_CQ_RING` and the other ring offsets have values.
-- `Gamepad`'s libevdev declarations are generated from the pinned libevdev headers.
-- `dxc_compiler` is generated from the pinned `dxcapi.h`; `DxcArgPair` holds `u16` characters.
-- `Metal` is generated from the macOS SDK headers; class methods take no receiver.
-- `Extensions/Io` runs on Android, and `Sound_Player` says in its own message that it has no Android backend.
-- `Bindings_Generator` binds a macro that casts an integer to a procedure typedef, such as `SIG_IGN`.
-- `Bindings_Generator` writes the complement of an unsigned literal as its value: `VK_SUBPASS_EXTERNAL`, `VK_REMAINING_MIP_LEVELS` and the like are 4294967295, not -1.
-- `Bindings_Generator` binds array parameters with a nullability qualifier and macros that use `?:`.
-- `Bindings_Generator` writes C enums whose values differ only by a leading underscore, such as `__ISwupper` and `_ISwupper`.
-- `Bindings_Generator` binds a macro that follows `#ifndef` of its own name when it has a value, such as `S_IFMT`.
-- `Bindings_Generator` accepts warnings from headers read through `-include`.
-- `Bindings_Generator` binds a macro it reads only by value as an untyped integer when it fits, such as `SDL_WINDOWPOS_CENTERED`.
-- `Bindings_Generator` binds a macro written through a function-like macro only with `bind_function_like_macro_uses`, off by default.
-- `Bindings_Generator` has `c_enum_integers`: C enums become their integer type with untyped constants, so flags work as in C.
-- `Bindings_Generator` has `bind_referenced_system_types`: system records and typedefs that written declarations name are written too.
-- `Bindings_Generator` declares tags only a member names, and keeps a member after an anonymous union at its C offset.
-- `Bindings_Generator` writes a default argument that builds a record from one value per field as its aggregate.
-- `X11` keeps its connection state in one `x_connection` record; the `x_global_*`, `Xdnd*` and `drop_info` names are gone.
-- `macOS` is generated from the CoreFoundation and FSEvents headers of the host SDK; `FSEventStreamContext` has the SDK's member order.
-- `Windows` is generated from the MinGW-w64 headers; the handwritten additions are in `stdlib/Windows/helpers.jai`.
-- `GL` is generated from the OpenGL headers; `GLsync` is a pointer, as in C, and `GLsizei` stays `u32`.
-- `Bindings_Generator` matches `path_fragments_to_treat_as_non_system_paths` without regard to the case of the path.
-- `Bindings_Generator` names a record that only a pointer typedef names after the typedef.
-- `Bindings_Generator` names C tags first mentioned inside a record at file scope and binds macros of re-included headers.
-- `Bindings_Generator` reads every macro's value from one parse, and binds macros written over several lines.
-- `Bindings_Generator` drops an enum's name from its values and sizes a record of only anonymous unions correctly.
-- `Bindings_Generator` no longer binds command-line macros, or include guards whose names do not end in `_H`.
-- `Bindings_Generator` renames a function type's parameter named like a keyword, such as `context`.
-- `Bindings_Generator` binds a pointer to a function type named by a typedef as that procedure type.
-- `Apollo_Time` has `<=`, `Build_Options.text_output_flags` takes `.OUTPUT_LINK_LINE` and `.OUTPUT_TIMING_INFO`, and `Message_Phase` has `num_items_waiting_to_typecheck`.
-- `Check` exports `do_error_checking` on every OS, and `Curl` takes `LINUX_USE_SYSTEM_LIBRARY`.
-- `System.read_cpu_counter` counts whole seconds on macOS, Linux and other non-x64 targets, so it no longer wraps every second.
-- `X11` `enable_drag_and_drop` registers the window under the standard XDND atom names, so drag sources find it.
-- `Extensions/File_Map` has `unmap_entire_file` for a file read with `map_entire_file_start`; it replaces `map_entire_file_end`.
-- `Extensions/Desktop` has `get_pixel_scale`, which `Window_Creation` no longer exports.
+- The HTTP parser gives the same result however the input is split.
 
 #### Language server
 
-Semantic colours, diagnostics order, edits near local constants, hovers over unknown types, repeated errors, and renames through operators.
-
-- An enum member's own name, where its enum declares it, is coloured as an enum member, not a variable.
-- Diagnostics stay in source order after an edit instead of moving the edited procedure's to the end.
-- Editing a procedure that declares a local constant no longer crashes a debug build of the server.
-- Hovering a variable of an unresolved type shows no size and alignment.
-- Typing in a procedure no longer repeats the error of an unresolved constant that it calls.
+- Diagnostics stay in source order after an edit.
 - Renaming a struct field also renames its uses through an indexing operator, such as `b[2].field = x`.
-- Tests of a standard library extension import the base module of the same name, as `jacket test` does.
-- Go to definition on a name like `Vec3 :: Vec(3, float32)` leads to that constant, not the struct.
-- Struct literal fields are offered after an edit that first uses a type whose creation runs code.
-- An empty struct literal passed to a procedure with `#modify` offers the struct's fields.
-- Hovering a module alias in code the compile skipped shows the module's summary.
-- Inlay hints on `for` loops read as `for value: T, index: s64: xs`, and now cover named variables. (#95, @Sorrow-Scarlet)
-- Inlay hints on `for` loops also cover custom iterators, `for:name xs` and `for value, key: table`.
-
-#### Maintainer tools
-
-Benchmarks and differential tests cover jaic only.
-
-- `bench probe`, `bench wsb` and `bench compare --other-linker` are removed; `bench compare` times two jaic builds.
-- The Linux container script reads its module folder from `JAIC_STDLIB_DIR`.
+- Inlay hints on `for` loops read as `for value: T, index: s64: xs` and cover custom iterators. (#95, @Sorrow-Scarlet)
 
 ## [0.44.0] - 2026-12-02
 
