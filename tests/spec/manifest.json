@@ -24,6 +24,10 @@
     "warning_contains": "compiler-interface: this warning is expected"
   },
   {
+    "name": "directives",
+    "interpreter_only": true
+  },
+  {
     "name": "foreign",
     "unsupported_modes": [
       "wasm-interp",
