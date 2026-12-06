@@ -220,7 +220,11 @@ impl Compiler {
                 }
             }
             (Value::Int(_) | Value::Float(..), Value::Int(_) | Value::Float(..)) => {
-                let mut precision = crate::lexer::FloatLiteralPrecision::default();
+                let mut precision = crate::lexer::FloatLiteralPrecision {
+                    defaults_to_float64: !matches!(lv, Value::Float(..))
+                        && !matches!(rv, Value::Float(..)),
+                    ..Default::default()
+                };
 
                 for value in [lv, rv] {
                     if let Value::Float(_, p) = value {

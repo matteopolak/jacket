@@ -1220,10 +1220,11 @@ impl TypeState {
     /// The natural type of an untyped literal.
     pub fn default_untyped(&self, ty: TypeId, value: &Value) -> TypeId {
         match value {
-            Value::Float(_, p) if p.defaults_to_float64 || p.requires_float64 => TypeId::F64,
-            // `float64` only for literals too precise for `float32` (`float_literal_type`).
-            Value::Float(..) if ty == TypeId::F64 => ty,
-            Value::Float(..) => TypeId::F32,
+            Value::Float(_, p) if p.requires_float64 => TypeId::F64,
+            // A literal is `float64` (`float_literal_type`); a constant that came with a type of
+            // its own, such as an element of a baked array, keeps it.
+            Value::Float(..) if ty == TypeId::F32 => ty,
+            Value::Float(..) => TypeId::F64,
             Value::Int(_) if self.types.is_float(ty) => ty,
             // An integer a `#run` computed stays the type it had until context gives another.
             Value::Int(_) if matches!(self.types.kind(ty), TypeKind::Int { .. }) => ty,

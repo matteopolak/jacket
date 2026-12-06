@@ -6,12 +6,14 @@
 main :: () {
     base := Vector4.{ 0.5, 0.5, 0.5, 1 };
     lit := 1;
+    shrink: float = 0.9;
+    keep: float = 1.0;
 
-    scaled := base * (ifx lit != 0 then 0.9 else 1.0);
+    scaled := base * (ifx lit != 0 then shrink else keep);
 
     assert(scaled.x > 0.44 && scaled.x < 0.46);
 
-    picked := (ifx lit == 1 then base else base * 2) * (ifx lit != 0 then 0.9 else 1.0);
+    picked := (ifx lit == 1 then base else base * 2) * (ifx lit != 0 then shrink else keep);
 
     assert(picked.w > 0.89 && picked.w < 0.91);
 

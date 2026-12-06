@@ -267,8 +267,9 @@ impl Compiler {
                 let args = interpolated.as_deref().unwrap_or(args);
                 let as_code = self.macro_code_args(&procs, args);
                 let discarded = self.discarded_args(&procs, args);
+                let hints = self.float_param_hints(&procs, args);
                 let call_args =
-                    self.precheck_args_deferring(f, scope, args, &as_code, &discarded)?;
+                    self.precheck_args_deferring(f, scope, args, &as_code, &discarded, &hints)?;
                 let wants_code = procs.iter().any(|&p| {
                     let header = &self.proc(p).lit.header;
 
@@ -677,11 +678,7 @@ impl Compiler {
             }];
         }
 
-        if let [proc] = procs
-            && !operator
-        {
-            self.note_float_arguments(f, *proc, &args, span);
-        }
+        self.note_float_arguments(f, procs, &args, span);
 
         let (mut best, mut errors) = self.rank_candidates(procs, &args, span);
 

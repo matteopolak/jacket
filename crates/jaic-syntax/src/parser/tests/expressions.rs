@@ -559,7 +559,7 @@ fn numeric_literals_record_how_they_were_written() {
     assert_eq!(float("x := .5;"), Spelling::Fractional);
     assert_eq!(float("x := 1e9;"), Spelling::Decimal);
     assert_eq!(float("x := 0h3f800000;"), Spelling::Radix);
-    // The digits requested travel with the literal.
+    // The precision travels with the literal.
     let ExprKind::Float(_, precision, _) = value("x := 1.12345678;").kind else {
         panic!()
     };

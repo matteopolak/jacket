@@ -150,7 +150,7 @@ fn mismatches_point_at_the_value_and_say_what_was_expected() {
         (
             "main :: () { a := 1.5; b: int = a; }\n",
             &[
-                "error[type-mismatch]: type mismatch: expected `s64`, found `float32`",
+                "error[type-mismatch]: type mismatch: expected `s64`, found `float64`",
                 "help: convert with `cast(s64)`, which drops the fraction",
             ],
         ),

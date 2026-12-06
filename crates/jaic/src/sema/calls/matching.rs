@@ -2,12 +2,12 @@
 use std::sync::Arc;
 
 use super::poly_hints::CANNOT_INFER;
-use super::slots::{assign_slots, header_poly_names, pattern_specificity};
+use super::slots::{assign_slots, header_poly_names, pattern_specificity, poly_names};
 use super::{AutoBake, CallArg, Candidate, Slot, const_marker};
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::sema::convert;
-use crate::sema::lower::{FnCtx, Operand};
+use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::{Compiler, Diagnostic, ProcId, Result, Span, TypeId, Value, ast, err, ir};
 
 impl Compiler {
@@ -264,39 +264,110 @@ impl Compiler {
         })
     }
 
-    /// A call of a procedure with a single declaration asks the float locals among its arguments
-    /// for the types of the parameters they go to (`float_locals.rs`). It is made before the
-    /// arguments are matched, since an argument of another float type is the mismatch the
-    /// answer prevents. A polymorphic procedure or a macro takes the type the argument has, and
-    /// among several declarations the arguments pick the one that is called, so neither asks.
+    /// A call asks the float locals among its arguments for the types of the parameters they go
+    /// to (`float_locals.rs`) when one declaration is the only one the call could be: the
+    /// arguments are matched with each such local as an untyped float, and a single procedure
+    /// that is not polymorphic or a macro accepts them (a polymorphic one takes the type the
+    /// argument has). It is made before the arguments are
+    /// matched, since an argument of another float type is the mismatch the answer prevents.
+    /// Among several declarations that would fit, the arguments pick the one that is called, so
+    /// none asks.
     pub(super) fn note_float_arguments(
         &mut self,
         f: &FnCtx,
-        proc: ProcId,
+        procs: &[ProcId],
         args: &[CallArg],
         span: Span,
     ) {
-        if !self.has_open_float_locals(f) || self.proc(proc).is_poly || self.proc(proc).is_macro {
+        if !self.has_open_float_locals(f) {
             return;
         }
 
-        let header = self.proc(proc).lit.header.clone();
-        let Ok(slots) = assign_slots(&header.params, args, &[], span) else {
-            return;
-        };
-        let Ok(sig) = self.signature(proc, span) else {
-            return;
-        };
-        let runtime = (0..header.params.len()).filter(|&i| !header.params[i].baked);
+        let locals: Vec<usize> = (0..args.len())
+            .filter(|&i| {
+                args[i].op.as_ref().is_some_and(|op| {
+                    self.is_float_local(f, op) || self.is_float_local_address(f, op)
+                })
+            })
+            .collect();
 
-        for (k, i) in runtime.enumerate() {
-            if let Slot::Arg(a) = &slots[i]
-                && let Some(op) = &args[*a].op
-                && let Some(param) = sig.params.get(k)
-            {
-                self.note_float_use(f, op, param.ty);
+        if locals.is_empty() {
+            return;
+        }
+
+        let mut probe = args.to_vec();
+
+        for &i in &locals {
+            let address = args[i]
+                .op
+                .as_ref()
+                .is_some_and(|op| self.is_float_local_address(f, op));
+
+            probe[i].op = Some(if address {
+                Operand::Const {
+                    ty: TypeId::NULL,
+                    value: Value::Null,
+                    untyped: true,
+                    origin: Origin::Computed,
+                }
+            } else {
+                Operand::Const {
+                    ty: TypeId::F64,
+                    value: Value::float(0.0),
+                    untyped: true,
+                    origin: Origin::Computed,
+                }
+            });
+        }
+
+        let accepting = self.probing_types(|this| {
+            procs
+                .iter()
+                .filter_map(|&p| this.match_candidate(p, &probe, span).ok())
+                .collect::<Vec<_>>()
+        });
+
+        if let [only] = accepting.as_slice()
+            && !self.proc(only.proc).is_macro
+        {
+            let poly = self.proc(only.proc).bindings.is_some();
+
+            for &i in &locals {
+                let ty = if poly {
+                    self.fixed_param_type(only, i)
+                } else {
+                    self.argument_param_type(only, i, span).ok().flatten()
+                };
+
+                if let Some(ty) = ty
+                    && let Some(op) = &args[i].op
+                {
+                    self.note_float_use(f, op, ty);
+                }
             }
         }
+    }
+
+    /// The type of the parameter a polymorphic procedure gives argument `arg`, when it is written
+    /// without `$` names or other parameters (`dt: float32`) and so is the same for every call.
+    fn fixed_param_type(&mut self, c: &Candidate, arg: usize) -> Option<TypeId> {
+        let lit = self.proc(c.proc).lit.clone();
+        let scope = self.proc(c.proc).scope;
+        let index = (0..lit.header.params.len())
+            .find(|&i| matches!(&c.slots[i], Slot::Arg(a) if *a == arg))?;
+        let param = &lit.header.params[index];
+
+        if param.baked || param.discard {
+            return None;
+        }
+
+        let pattern = param.ty.as_ref()?;
+
+        if !poly_names(pattern).is_empty() {
+            return None;
+        }
+
+        self.eval_type(scope, pattern).ok()
     }
 
     /// The type the chosen candidate gives argument `arg`, when it is a runtime parameter of an

@@ -1,9 +1,10 @@
 //! Checking arguments before a candidate is chosen, and ranking candidates.
+use super::slots::poly_names;
 use super::{CallArg, Candidate, is_deferred};
 use crate::diagnostics::Code;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::{Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, ast, err, ir};
-use crate::types::{ArrayKind, TypeKind};
+use crate::types::{ArrayKind, TypeId, TypeKind};
 
 impl Compiler {
     /// A copy of the current context with fields replaced; an unnamed
@@ -78,7 +79,7 @@ impl Compiler {
         scope: ScopeId,
         args: &[ast::Arg],
     ) -> Result<Vec<CallArg>> {
-        self.precheck_args_deferring(f, scope, args, &[], &[])
+        self.precheck_args_deferring(f, scope, args, &[], &[], &[])
     }
 
     /// Arguments passed to a `#discard` parameter of one of `procs`: they are typechecked
@@ -134,6 +135,47 @@ impl Compiler {
         code
     }
 
+    /// The float type a call to the only procedure `procs` holds asks of each argument, so that
+    /// `n * 14.0` for a `float32` parameter is a `float32` and not a `float64` that does not fit.
+    pub(super) fn float_param_hints(
+        &mut self,
+        procs: &[ProcId],
+        args: &[ast::Arg],
+    ) -> Vec<Option<TypeId>> {
+        let [only] = procs else {
+            return Vec::new();
+        };
+
+        if self.proc(*only).is_macro {
+            return Vec::new();
+        }
+
+        let lit = self.proc(*only).lit.clone();
+        let scope = self.proc(*only).scope;
+        let mut hints = Vec::with_capacity(args.len());
+
+        for (i, arg) in args.iter().enumerate() {
+            let param = match arg.name {
+                Some(n) => lit
+                    .header
+                    .params
+                    .iter()
+                    .find(|p| p.name.map(|pn| pn.name) == Some(n.name)),
+                None => lit.header.params.get(i),
+            };
+            let ty = param
+                .filter(|p| !p.baked && !p.discard)
+                .and_then(|p| p.ty.as_ref())
+                .filter(|t| poly_names(t).is_empty())
+                .and_then(|t| self.eval_type(scope, t).ok())
+                .filter(|&t| self.ty.types.is_float(t));
+
+            hints.push(ty);
+        }
+
+        hints
+    }
+
     /// `precheck_args`, leaving the arguments marked in `defer` unchecked.
     pub(super) fn precheck_args_deferring(
         &mut self,
@@ -142,6 +184,7 @@ impl Compiler {
         args: &[ast::Arg],
         defer: &[bool],
         discard: &[bool],
+        hints: &[Option<TypeId>],
     ) -> Result<Vec<CallArg>> {
         let mut out = Vec::new();
 
@@ -151,7 +194,7 @@ impl Compiler {
             } else if discard.get(i).copied().unwrap_or(false) {
                 Some(self.check_expr_no_emit(scope, &a.value)?)
             } else {
-                let op = self.check_expr(f, scope, &a.value, None)?;
+                let op = self.check_expr(f, scope, &a.value, hints.get(i).copied().flatten())?;
 
                 // Arguments are evaluated left to right: a variable read here is a place that
                 // would be loaded when the call is built, after the calls among the arguments

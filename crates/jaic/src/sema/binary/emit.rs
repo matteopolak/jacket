@@ -50,16 +50,30 @@ impl Compiler {
                 && !matches!(s.ty.types.kind(o.ty()), TypeKind::Enum(_))
         };
 
+        // The float an integer becomes when it meets an untyped float constant: the type the
+        // context expects, when it is a float the constant fits, and `float64` otherwise.
+        let float_for = |s: &Self, constant: &Operand| {
+            let value = constant.const_value().unwrap();
+            let fits = |t: TypeId| match &value {
+                Value::Float(x, p) => {
+                    t != TypeId::F32
+                        || (!p.requires_float64 && crate::sema::convert::float32_holds(*x))
+                }
+                _ => true,
+            };
+
+            expected
+                .map(|t| s.ty.types.repr(t))
+                .filter(|&t| s.ty.types.is_float(t) && fits(t))
+                .unwrap_or_else(|| s.ty.default_untyped(constant.ty(), &value))
+        };
+
         if !is_shift && is_float_lit(&rhs) && is_int_value(self, &lhs) {
-            let ty = self
-                .ty
-                .default_untyped(rhs.ty(), &rhs.const_value().unwrap());
+            let ty = float_for(self, &rhs);
 
             lhs = self.explicit_cast(f, lhs, ty, ast::CastFlags::default(), span)?;
         } else if !is_shift && is_float_lit(&lhs) && is_int_value(self, &rhs) {
-            let ty = self
-                .ty
-                .default_untyped(lhs.ty(), &lhs.const_value().unwrap());
+            let ty = float_for(self, &lhs);
 
             rhs = self.explicit_cast(f, rhs, ty, ast::CastFlags::default(), span)?;
         }

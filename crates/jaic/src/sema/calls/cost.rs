@@ -273,8 +273,22 @@ impl Compiler {
 
         let from = op.ty();
 
-        if from == TypeId::F32 && untyped && param == TypeId::F32 {
-            return Ok(convert::EXACT);
+        // An untyped float constant that `float32` holds as written prefers a `float32`
+        // parameter to a `float64` one (`log(2.0)` is `log(float32)`), though the type it has
+        // with nothing to ask for one is `float64`.
+        if untyped
+            && let Operand::Const {
+                value: Value::Float(x, precision),
+                ..
+            } = op
+            && !precision.requires_float64
+            && crate::sema::convert::float32_holds(*x)
+        {
+            match self.ty.types.repr(param) {
+                TypeId::F32 => return Ok(convert::EXACT),
+                TypeId::F64 => return Ok(convert::LITERAL + 1),
+                _ => {}
+            }
         }
 
         if self.ty.auto_deref_arg(from, param) {
