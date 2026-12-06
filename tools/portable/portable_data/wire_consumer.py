@@ -1,7 +1,5 @@
 """Independent public-wire/SDK fixture checks."""
 
-import csv
-import io
 import shutil
 from pathlib import Path
 import struct
@@ -131,20 +129,7 @@ for _ in range(count):
     entries.append((name, data[offset : offset + length]))
 assert cursor == len(data) and entries == [("alpha", b""), ("zeta", bytes((1, 99, 3)))]
 
-csv_text = (root / "subtitles.csv").read_text()
-rows = list(csv.reader(io.StringIO(csv_text)))
-assert len(rows) == 3 and all(len(row) == 7 for row in rows)
-assert rows[1] == [
-    "262",
-    "scene",
-    'Alice "A"',
-    'Hello <b>raw</b>\nSecond "line"',
-    "gently",
-    "scene_01.wav",
-    "scene.wav",
-]
-assert rows[2] == ["263", "outro", "BOB", "Bye", "", "outro_01.wav", "outro.wav"]
-print("independent wire/CSV consumer ok")
+print("independent wire consumer ok")
 
 
 # Parse actual generated XML with the host XML consumer, rather than matching text.

@@ -25,6 +25,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+from fetch_upstreams import link_folder
 from stdlib.case_capabilities import user_deferred_reason
 import corpus.upstream_sandbox as usb
 from repo_output import host_platform
@@ -482,6 +483,13 @@ def skip_reason(check, plat):
     return decision[1] if decision else None
 
 
+def link_projects(work, names):
+    """Make the pinned projects `names` visible in `work`: a link, or a copy where Windows lacks the
+    privilege to create one."""
+    for name in names:
+        link_folder(work / name, UPSTREAM / name)
+
+
 def run_check(check, args, plat, shots):
     work = Path(tempfile.mkdtemp(prefix=f"smoke-{check['id']}-"))
     step_results = []
@@ -500,8 +508,7 @@ def run_check(check, args, plat, shots):
     try:
         for name in [check["project"], *check.get("copy", [])]:
             shutil.copytree(UPSTREAM / name, work / name, symlinks=True)
-        for name in check.get("link", []):
-            (work / name).symlink_to(UPSTREAM / name, target_is_directory=True)
+        link_projects(work, check.get("link", []))
         for dest, source in check.get("files", {}).items():
             shutil.copyfile(ROOT / source, work / dest)
         # Files only some platforms need, from the built native libraries (`{native_libs}`): the

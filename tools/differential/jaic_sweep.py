@@ -29,6 +29,7 @@ from toolkit.process import NEW_GROUP, kill_tree
 from toolkit.repo import ROOT
 from toolkit.cli import add_jaic_argument
 from corpus import select_upstream_cases
+from fetch_upstreams import link_folder
 from corpus import upstream_sandbox as usb
 import threading
 
@@ -85,7 +86,7 @@ def make_workdir(c):
     for name in copy:
         shutil.copytree(UPSTREAM / name, root / name, symlinks=True)
     for name in link:
-        (root / name).symlink_to(UPSTREAM / name, target_is_directory=True)
+        link_folder(root / name, UPSTREAM / name)
     # Files of this repository placed into the copy (a driver for a project whose own build
     # script cannot run here); destination relative to the scratch root -> repository path.
     for dest, source in c.get("files", {}).items():

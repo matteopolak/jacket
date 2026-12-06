@@ -12,6 +12,28 @@ def checks():
     return json.loads(smoke.CHECKS.read_text())["checks"]
 
 
+class LinkProjects(unittest.TestCase):
+    def test_a_project_is_copied_where_windows_refuses_the_link(self):
+        import errno
+        from unittest import mock
+
+        import fetch_upstreams
+
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder).resolve()
+            (base / "upstream/dep").mkdir(parents=True)
+            (base / "upstream/dep/a.jai").write_text("a")
+            (base / "work").mkdir()
+            error = OSError(errno.EPERM, "privilege")
+            error.winerror = fetch_upstreams.ERROR_PRIVILEGE_NOT_HELD
+            with (
+                mock.patch.object(smoke, "UPSTREAM", base / "upstream"),
+                mock.patch.object(Path, "symlink_to", side_effect=error),
+            ):
+                smoke.link_projects(base / "work", ["dep"])
+            self.assertEqual((base / "work/dep/a.jai").read_text(), "a")
+
+
 class CheckFile(unittest.TestCase):
     def test_ids_are_unique(self):
         ids = [c["id"] for c in checks()]
