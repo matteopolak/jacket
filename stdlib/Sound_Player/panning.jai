@@ -1,12 +1,12 @@
 // The default `inner_radius` of a stream.
 // Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:15:05], [@jblow-stream-2019-09-04-compiler-stuff, 2:00:09], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:05:32]
-SOUND_INNER_RADIUS_DEFAULT :: 10.0;
+SOUND_INNER_RADIUS_DEFAULT: float32 : 10.0;
 // The default `outer_radius` of a stream.
 // Sources: [@jblow-stream-2025-07-30-temporary-ai-voice-acting-short-stream, 0:50:24], [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:14:38], [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:05:32]
-SOUND_OUTER_RADIUS_DEFAULT :: 150.0;
+SOUND_OUTER_RADIUS_DEFAULT: float32 : 150.0;
 // The distance within which a source counts as very close to the listener when panning.
 // Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 1:05:38], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:39:54]
-VERY_CLOSE :: 4.0;
+VERY_CLOSE: float32 : 4.0;
 
 // Sets the target gain of input channel `index` to zero for every output channel.
 // Sources: [@jblow-stream-2019-01-29-game-engine-programming-sound-system, 0:56:35], [@jblow-2018-07-26-game-engine-programming-sound-hud, 1:40:05], [@jblow-2015-09-23-adding-sound-sample-game, 0:06:28]
@@ -286,7 +286,7 @@ channel_plane_direction :: (stream: *Sound_Stream, plane: Vector2, input: s64) -
 listener_ready := false;
 listener_position: Vector3;
 listener_orientation: Quaternion;
-master_volume := 1.0;
+master_volume: float = 1.0;
 
 #import "Basic";
 #import "Math";

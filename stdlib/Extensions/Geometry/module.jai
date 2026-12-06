@@ -57,7 +57,7 @@
 // ```jai
 // #import "Extensions/Linear";
 // view := look_at_rh(Mat4, Vec3.{ 0, 2, 8 }, Vec3.ZERO, Vec3.Y);
-// proj := perspective_rh_zo(Mat4, radians(60.0), 1, 0.1, 100);
+// proj := perspective_rh_zo(Mat4, radians(cast(float) 60.0), 1, 0.1, 100);
 // inverse_view_proj, ok := inverse(proj * view);
 // assert(ok);
 //
@@ -302,7 +302,7 @@ DCapsule3 :: Capsule(3, float64);
 //
 // ```jai
 // #import "Extensions/Linear";
-// turn := rotation_z(Mat3, radians(90.0));
+// turn := rotation_z(Mat3, radians(cast(float) 90.0));
 // box := Obb3.{ center = Vec3.ZERO, half_extents = Vec3.{ 2, 1, 1 }, axes = turn };
 // assert(contains(box, Vec3.{ 0, 1.9, 0 }) && !contains(box, Vec3.{ 1.9, 0, 0 }));
 // ```
@@ -330,7 +330,7 @@ DObb3 :: Obb(3, float64);
 //
 // ```jai
 // #import "Extensions/Linear";
-// proj := perspective_rh_zo(Mat4, radians(90.0), 1, 1, 10);
+// proj := perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 10);
 // f := frustum_zo(Frustum, proj);
 // assert(contains(f, Vec3.{ 0, 0, -5 }) && !contains(f, Vec3.{ 0, 0, 5 }));
 // ```

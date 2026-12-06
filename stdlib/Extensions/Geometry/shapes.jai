@@ -134,7 +134,7 @@ ray_through :: ($R: Type, origin: Vec(R.N, R.T), target: Vec(R.N, R.T)) -> R #mo
 // ```jai
 // #import "Extensions/Linear";
 // view := look_at_rh(Mat4, Vec3.{ 0, 0, 5 }, Vec3.ZERO, Vec3.Y);
-// proj := perspective_rh_zo(Mat4, radians(90.0), 1, 1, 100);
+// proj := perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 100);
 // inv, ok := inverse(proj * view);
 // r := ray_from_ndc(inv, Vec2.ZERO, 0, 1);
 // assert(ok && approx_equal(r.origin, Vec3.{ 0, 0, 4 }, 1.0e-4) && approx_equal(r.direction, Vec3.NEG_Z, 1.0e-5));
@@ -151,7 +151,7 @@ ray_from_ndc :: (inverse_view_proj: Mat(4, $T), ndc: Vec(2, T), near_depth: T, f
 // ```jai
 // #import "Extensions/Linear";
 // view := look_at_rh(Mat4, Vec3.{ 0, 0, 5 }, Vec3.ZERO, Vec3.Y);
-// proj := perspective_rh_zo(Mat4, radians(90.0), 1, 1, 100);
+// proj := perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 100);
 // inv, ok := inverse(proj * view);
 // r := ray_from_ndc_zo(inv, Vec2.{ 1, 0 });
 // assert(ok && approx_equal(r.direction, normalize(Vec3.{ 1, 0, -1 }), 1.0e-5));
@@ -166,7 +166,7 @@ ray_from_ndc_zo :: (inverse_view_proj: Mat(4, $T), ndc: Vec(2, T)) -> Ray(3, T) 
 // ```jai
 // #import "Extensions/Linear";
 // view := look_at_rh(Mat4, Vec3.{ 0, 0, 5 }, Vec3.ZERO, Vec3.Y);
-// proj := perspective_rh_no(Mat4, radians(90.0), 1, 1, 100);
+// proj := perspective_rh_no(Mat4, radians(cast(float) 90.0), 1, 1, 100);
 // inv, ok := inverse(proj * view);
 // r := ray_from_ndc_no(inv, Vec2.ZERO);
 // assert(ok && approx_equal(r.origin, Vec3.{ 0, 0, 4 }, 1.0e-4));

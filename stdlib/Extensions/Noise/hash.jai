@@ -82,7 +82,7 @@ random_unit_vector :: ($V: Type, value: u32) -> V #modify {
         return .{ Math.cos(angle), Math.sin(angle) };
     } else {
         z := signed_float(h);
-        ring := Math.sqrt(max(0.0, 1 - z * z));
+        ring := Math.sqrt(max(1 - z * z, 0.0));
         angle := unit_float(finalize(h + 0x6a09e667)) * (2 * Math.PI);
         return .{ ring * Math.cos(angle), ring * Math.sin(angle), z };
     }

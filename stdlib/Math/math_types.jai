@@ -60,7 +60,7 @@ Vector4 :: struct {
 // Sources: [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club, 1:37:55], [@jblow-stream-2025-02-23-christmas-compiler-cleanup-club-f3d2jnadrso, 1:37:55], [@jai-toolbox/math, module.jai:527]
 Quaternion :: struct {
     x, y, z: float;
-    w := 1.0;
+    w: float = 1.0;
     #overlay(x) xyz: Vector3;
     #overlay(x) component: [4] float;
 }

@@ -67,7 +67,7 @@
 // ```jai
 // // A camera at (0, 0, 5) looking at the origin, with a 60-degree vertical field of view.
 // view := look_at_rh(Mat4, Vec3.{ 0, 0, 5 }, Vec3.ZERO, Vec3.Y);
-// proj := perspective_rh_zo(Mat4, radians(60.0), 16.0 / 9.0, 0.1, 100);
+// proj := perspective_rh_zo(Mat4, radians(cast(float) 60.0), 16.0 / 9.0, 0.1, 100);
 // view_proj := proj * view; // view first, then the projection
 //
 // // The origin is straight ahead, so it lands in the middle of the screen.
@@ -75,7 +75,7 @@
 // assert(approx_equal(swizzle(ndc, "xy"), Vec2.ZERO, 1.0e-6) && ndc.z > 0 && ndc.z < 1);
 //
 // // Place a model: scale by 2, turn 90 degrees about +Y, then move up by 1.
-// turn := from_axis_angle(Quat, Vec3.Y, radians(90.0));
+// turn := from_axis_angle(Quat, Vec3.Y, radians(cast(float) 90.0));
 // model := from_scale_rotation_translation(Mat4, Vec3.{ 2, 2, 2 }, turn, Vec3.{ 0, 1, 0 });
 //
 // // A point gets all three; a direction ignores the move.
@@ -85,7 +85,7 @@
 // // Quaternions rotate vectors directly and blend smoothly.
 // assert(approx_equal(turn * Vec3.X, Vec3.NEG_Z, 1.0e-6));
 // halfway := slerp(Quat.IDENTITY, turn, 0.5);
-// assert(approx_equal(angle_between(Quat.IDENTITY, halfway), radians(45.0), 1.0e-5));
+// assert(approx_equal(angle_between(Quat.IDENTITY, halfway), radians(cast(float) 45.0), 1.0e-5));
 //
 // // Vectors interpolate with mix; directions are normalized before use.
 // position := mix(Vec3.ZERO, Vec3.{ 10, 0, 0 }, 0.25);

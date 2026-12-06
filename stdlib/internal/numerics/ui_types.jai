@@ -96,10 +96,10 @@ Default_Themes :: enum {
 // Sources: [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 2:17:52], [@jblow-stream-2022-03-12-ui-situation, 0:25:04], [@jblow-stream-2021-08-26-juicing-2, 0:02:34]
 Rectangle_Shape :: struct {
     roundedness_type: Size_Computation;
-    roundedness := .18;
-    pixels_per_edge_segment := 10.0;
+    roundedness: float = .18;
+    pixels_per_edge_segment: float = 10.0;
     frame_thickness_type: Size_Computation;
-    frame_thickness := .02;
+    frame_thickness: float = .02;
     Rounding_Flags :: enum_flags u32 {
         NORTHEAST :: 0x1;
         NORTHWEST :: 0x2;
@@ -121,7 +121,7 @@ Label_Theme :: struct {
     effects: Font_Effects;
     text_color := Vector4.{ 1, 1, 1, 1 };
     alignment := Text_Alignment.Center;
-    alignment_pad_ems := 1.0;
+    alignment_pad_ems: float = 1.0;
     text_baseline_vertical_position := FLOAT32_INFINITY;
 }
 
@@ -159,12 +159,12 @@ Overall_Theme :: struct {
     text_color := Vector4.{ .80, .80, .80, 1.0 };
     title_bar_color := Vector4.{ .80, .30, .30, 1.0 };
     title_bar_color_hilit := Vector4.{ .95, .50, .50, 1.0 };
-    border_width := .004;
-    outer_margin_size := .007;
+    border_width: float = .004;
+    outer_margin_size: float = .007;
     outer_margin_flags := Margin.Horizontal | .Vertical;
-    scrollable_section_margin_width := .007;
+    scrollable_section_margin_width: float = .007;
     scrollable_section_margin_flags := Margin.Horizontal | .Vertical;
-    alpha_scale := 1.0;
+    alpha_scale: float = 1.0;
 }
 
 // The tooltip requested this frame.
@@ -187,23 +187,23 @@ Button_Theme :: struct {
     text_color_over := Vector4.{ .95, .95, .95, 1.0 };
     text_color_pressed := Vector4.{ .99, .99, .99, 1.0 };
     text_offset_down := Vector2.{ .12, -.12 };
-    frame_thickness_over := .04;
-    frame_thickness_down := .05;
-    frame_thickness_flash := .07;
+    frame_thickness_over: float = .04;
+    frame_thickness_down: float = .05;
+    frame_thickness_flash: float = .07;
     enable_variable_frame_thickness := false;
     frame_color := Vector4.{ .40, .40, .50, 1.0 };
     frame_color_over := Vector4.{ .55, .55, .45, 1.0 };
     frame_color_flash := Vector4.{ .99, .99, .65, 1.0 };
     frame_color_down := Vector4.{ .75, .75, .55, 1.0 };
-    press_duration := 0.7;
-    over_fade_in_speed := 10.0;
-    over_fade_out_speed := 4.0;
-    down_fade_in_speed := 12.0;
-    down_fade_out_speed := 4.0;
-    highlight_lighten_parameter := .15;
-    highlight_darken_parameter := .6;
-    alpha_scale := 1.0;
-    texture_scale := 1.0;
+    press_duration: float = 0.7;
+    over_fade_in_speed: float = 10.0;
+    over_fade_out_speed: float = 4.0;
+    down_fade_in_speed: float = 12.0;
+    down_fade_out_speed: float = 4.0;
+    highlight_lighten_parameter: float = .15;
+    highlight_darken_parameter: float = .6;
+    alpha_scale: float = 1.0;
+    texture_scale: float = 1.0;
     draw_callback: (r: Rect, text: string, theme: *Button_Theme, texture: *Texture, state: *Button_State);
     properties: enum_flags u64 {
         TOGGLE :: 0x1;
@@ -220,14 +220,14 @@ Button_State :: struct {
     status: Status_Flags;
     rect: Rect;
     frame_pixels: float;
-    over_duration := 0.0;
-    over_effect_t := 0.0;
-    down_duration := 0.0;
-    down_effect_t := 0.0;
-    action_duration := -1.0;
-    action_duration_2 := -1.0;
-    over_factor := 0.0;
-    pressed_factor := 0.0;
+    over_duration: float = 0.0;
+    over_effect_t: float = 0.0;
+    down_duration: float = 0.0;
+    down_effect_t: float = 0.0;
+    action_duration: float = -1.0;
+    action_duration_2: float = -1.0;
+    over_factor: float = 0.0;
+    pressed_factor: float = 0.0;
     pressed := false;
 }
 
@@ -245,7 +245,7 @@ Checkbox_Theme :: struct {
 Checkbox_State :: struct {
     #as using widget: Active_Widget;
     base: Button_State;
-    selected_t := 0.0;
+    selected_t: float = 0.0;
 }
 
 // Which control the color picker shows.
@@ -260,23 +260,23 @@ Color_Pick_Mode :: enum {
 // Layout, colors and stashed colors of the color picker.
 // Sources: [@jblow-stream-2022-07-28-pressing-keys-computer-keyboard, 3:21:54], [@jblow-stream-2022-01-28-getrect, 1:26:56], [@jblow-stream-2021-08-26-juicing-2, 1:43:22]
 Color_Picker_Theme :: struct {
-    horizontal_padding := .06;
-    vertical_padding := .06;
-    stashed_color_width := .10;
-    margin_between_color_input_and_stashed_colors := .04;
+    horizontal_padding: float = .06;
+    vertical_padding: float = .06;
+    stashed_color_width: float = .10;
+    margin_between_color_input_and_stashed_colors: float = .04;
     background: Background_Theme;
-    outer_circle_diameter := .99;
-    inner_circle_diameter := .73;
-    inner_disc_radius := .95;
+    outer_circle_diameter: float = .99;
+    inner_circle_diameter: float = .73;
+    inner_disc_radius: float = .95;
     initial_stashed_colors: [] Vector3 = Vector3.[
         .{ 1, 1, 1 }, .{ 0, 0, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0, 0, 1 }, .{ 1, 1, 0 }, .{ 0, 1, 1 }, .{ 1, 0, 1 },
     ];
     apply_and_revert_button_theme: Button_Theme;
     apply_string := "Apply";
     revert_string := "Revert";
-    slider_hue_min := -50.0;
-    slider_hue_max := 345.0;
-    hue_range_in_zoomed_slider := 60.0;
+    slider_hue_min: float = -50.0;
+    slider_hue_max: float = 345.0;
+    hue_range_in_zoomed_slider: float = 60.0;
     stash_button_theme: Button_Theme;
     mode_switch_button_theme: Button_Theme;
     type_ins_input_theme: Number_Input_Theme;
@@ -296,7 +296,7 @@ Color_Picker_State :: struct {
     dragging_in_disc_t: float;
     hsv_picker_in_rectangle_mode := true;
     circle_picker_in_warped_mode := false;
-    zoom_hue_center := 0.0;
+    zoom_hue_center: float = 0.0;
     color_pick_mode := Color_Pick_Mode.HSV_CIRCLE;
     current_hsv_color: Vector3;
     current_rgb_color: Vector3;
@@ -310,9 +310,9 @@ Dropdown_Theme :: struct {
     theme_for_current_value: Button_Theme;
     theme_for_each_choice: Button_Theme;
     theme_for_current_choice: Button_Theme;
-    dropdown_indicator_aspect_ratio := 1.0;
-    arrow_flip_up_rate := 2.5;
-    arrow_flip_down_rate := 3.9;
+    dropdown_indicator_aspect_ratio: float = 1.0;
+    arrow_flip_up_rate: float = 2.5;
+    arrow_flip_down_rate: float = 3.9;
 }
 
 // A dropdown's state, kept between frames.
@@ -320,7 +320,7 @@ Dropdown_Theme :: struct {
 Dropdown_State :: struct {
     #as using widget: Active_Widget;
     open := false;
-    open_t := 0.0;
+    open_t: float = 0.0;
     status: Status_Flags;
     hash: u64;
     base_rect: Rect;
@@ -351,16 +351,16 @@ Number_Input_State :: struct {
 // Sources: [@jblow-stream-2021-08-18-chaos-can-we-trust-him, 0:52:42], [@jblow-stream-chaos-can-we-kill-him, 1:24:26], [@konnortimmons1297/code_searcher, code_search.jai:337]
 Scrollable_Region_Theme :: struct {
     direction := Scroll_Axes.VERTICAL;
-    horizontal_margin_size := 0.005;
-    vertical_margin_size := 0.005;
+    horizontal_margin_size: float = 0.005;
+    vertical_margin_size: float = 0.005;
     margin_flags := Margin.Horizontal | .Vertical;
-    scrollbar_size := 0.03;
-    minimum_nib_size := 1.0;
-    nib_margin := 0.10;
+    scrollbar_size: float = 0.03;
+    minimum_nib_size: float = 1.0;
+    nib_margin: float = 0.10;
     scrollbar_nib_theme: Button_Theme;
     region_background: Background_Theme;
     scrollbar_background: Background_Theme;
-    mouse_wheel_increment := 0.0004;
+    mouse_wheel_increment: float = 0.0004;
 }
 
 // A scrollable region's state, kept between frames.
@@ -385,9 +385,9 @@ Slidable_Region_Theme :: struct {
     };
     divider_theme: Button_Theme;
     divider_thickness_type := Size_Computation.ABSOLUTE_FROM_GLOBAL;
-    divider_thickness := .02;
+    divider_thickness: float = .02;
     initial_divider_position_type := Size_Computation.RELATIVE_TO_HEIGHT;
-    initial_divider_position := 0.5;
+    initial_divider_position: float = 0.5;
     first_background: Background_Theme;
     second_background: Background_Theme;
 }
@@ -418,24 +418,24 @@ Slider_Theme :: struct {
     foreground: Button_Theme;
     decimals: s32 = 2;
     background: Button_Theme;
-    surface_margin := .15;
+    surface_margin: float = .15;
     text_editable := true;
     clamp_text_input_low := true;
     clamp_text_input_high := true;
     sliding_is_relative := false;
     sliding_becomes_relative_by_pressing_shift := true;
-    relative_slide_factor := 0.7;
-    relative_slide_factor_modified := 0.2;
+    relative_slide_factor: float = 0.7;
+    relative_slide_factor_modified: float = 0.2;
     do_clamp_if_we_are_relative_dragging_but_started_outside_the_clamp_range := false;
     text_input_theme: Text_Input_Theme;
     use_spinboxes := true;
-    spinbox_button_width := 1.0;
+    spinbox_button_width: float = 1.0;
     surface_style: enum u8 {
         EXTEND_FROM_LEFT :: 0;
         NUB :: 1;
     };
     nub_thickness_type := Size_Computation.RELATIVE_TO_HEIGHT;
-    nub_thickness := 1.2;
+    nub_thickness: float = 1.2;
     spinbox_theme: Button_Theme;
     draw_background := slider_paint_track;
     draw_foreground := slider_paint_fill;
@@ -456,7 +456,7 @@ Slider_State :: struct {
         initial_value_float64: float64;
         initial_value_int: int;
     }
-    accumulated_delta_for_int_slider := 0.0;
+    accumulated_delta_for_int_slider: float = 0.0;
     sliding := false;
     sliding_is_relative := false;
     inputting_text := false;
@@ -489,34 +489,34 @@ Resize_Controls :: enum_flags {
 // Title bar, border, resize handles and margins of a subwindow.
 // Sources: [@jblow-stream-2022-02-12-getrect, 0:23:38], [@jblow-stream-2022-02-12-getrect, 0:23:38], [@jblow-stream-2022-01-28-getrect, 1:36:10]
 Subwindow_Theme :: struct {
-    title_bar_size := 0.03;
+    title_bar_size: float = 0.03;
     title_bar: Button_Theme;
     close_button: Button_Theme;
-    close_button_width := 1.2;
-    close_button_height := 0.8;
-    close_button_right_margin := 0.4;
-    close_button_x_height := 0.7;
+    close_button_width: float = 1.2;
+    close_button_height: float = 0.8;
+    close_button_right_margin: float = 0.4;
+    close_button_x_height: float = 0.7;
     region_background: Background_Theme;
-    horizontal_margin_size := 0.005;
-    vertical_margin_size := 0.005;
+    horizontal_margin_size: float = 0.005;
+    vertical_margin_size: float = 0.005;
     subwindow_flags := Subwindow_Parts.TITLE_BAR | .FRINGE | .CLOSE_BUTTON | .VISIBLE_RESIZE_CORNER;
     fringe_color := Vector4.{ 0, 0, 0, .2 };
-    fringe_thickness := 0.004;
-    resize_corner_line_thickness := 0.025;
+    fringe_thickness: float = 0.004;
+    resize_corner_line_thickness: float = 0.025;
     resize_corner_color := Vector4.{ .4, .4, .4, 1 };
-    drag_intrusion_east := 0.006;
-    drag_extrusion_east := 0.008;
-    drag_intrusion_west := 0.006;
-    drag_extrusion_west := 0.008;
-    drag_intrusion_north := 0.002;
-    drag_extrusion_north := 0.011;
-    drag_intrusion_south := 0.006;
-    drag_extrusion_south := 0.008;
-    drag_corner_margin := 0.05;
+    drag_intrusion_east: float = 0.006;
+    drag_extrusion_east: float = 0.008;
+    drag_intrusion_west: float = 0.006;
+    drag_extrusion_west: float = 0.008;
+    drag_intrusion_north: float = 0.002;
+    drag_extrusion_north: float = 0.011;
+    drag_intrusion_south: float = 0.006;
+    drag_extrusion_south: float = 0.008;
+    drag_corner_margin: float = 0.05;
     resize_controls := Resize_Controls.CORNER_SE | .EAST | .NORTH | .WEST | .SOUTH;
-    resize_rect_size := 0.05;
+    resize_rect_size: float = 0.05;
     resize_minimum_size := Vector2.{ .08, .08 };
-    resize_snap_margin := 0.02;
+    resize_snap_margin: float = 0.02;
 }
 
 // What the caller supplies for a subwindow: its rectangle, title and draw procedure.
@@ -524,7 +524,7 @@ Subwindow_Theme :: struct {
 Subwindow_Info :: struct {
     rect: Rect;
     title_text: string;
-    fixed_aspect_ratio := -1.0;
+    fixed_aspect_ratio: float = -1.0;
     user_data: *void;
     draw: (state: *Subwindow_State, content_rect: Rect, user_data: *void);
     open := true;
@@ -553,7 +553,7 @@ Subwindow_State :: struct {
     dragging_resize_control: Resize_Controls;
     theme: Subwindow_Theme;
     draw_proc_adjusted_y := false;
-    draw_proc_new_y1 := 0.0;
+    draw_proc_new_y1: float = 0.0;
 }
 
 // What a text input can be asked to do to its activation.
@@ -596,13 +596,13 @@ Text_Input_Theme :: struct {
     text_color_autocomplete_failed := Vector4.{ .99, .55, .55, 0.9 };
     selection_color := Vector4.{ .15, .69, .85, 1.0 };
     cursor_color := Vector4.{ 1.0, 1.0, 1.0, 1.0 };
-    text_insert_margin := 4.7;
-    cursor_width_inside_text := 0.11;
-    cursor_width_outside_text := .55;
+    text_insert_margin: float = 4.7;
+    cursor_width_inside_text: float = 0.11;
+    cursor_width_outside_text: float = .55;
     maintain_text_after_escape := false;
     deactivate_on_enter := true;
-    multiclick_delay_max := 0.5;
-    distance_to_break_multiclick := 0.8;
+    multiclick_delay_max: float = 0.5;
+    distance_to_break_multiclick: float = 0.8;
 }
 
 // A text input's editing state, kept between frames. `text` points into `input_buffer`.
@@ -612,11 +612,11 @@ Text_Input_State :: struct {
     base: Button_State;
     rect: Rect;
     camera_initted := false;
-    camera_x := 0.0;
-    active_t := 0.0;
+    camera_x: float = 0.0;
+    active_t: float = 0.0;
     active := false;
     disabled := false;
-    shrunken_deadzone_margin := -1.0;
+    shrunken_deadzone_margin: float = -1.0;
     last_displayed_text_x := FLOAT32_INFINITY;
     last_keypress_time: float64;
     last_inert_text := "";

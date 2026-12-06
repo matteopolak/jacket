@@ -760,7 +760,7 @@ make_frustum_matrix :: (l: float, r: float, b: float, t: float, n: float, f: flo
 // assert(abs(p.x / p.w - 1) < 0.0001 && abs(p.y / p.w - 1) < 0.0001);
 // ```
 // Sources: [@jblow-stream-2025-03-28-late-night-overhead-map-club, 0:04:04], [@4iwen/voxerra, engine/renderer/camera.jai:46], [@carterhall/ender, main.jai:261]
-make_projection_matrix :: (fov_vertical: float, aspect_ratio_horizontal_over_vertical: float, z_near: float, z_far: float, x_offset := 0.0, y_offset := 0.0, depth_range_01 := false) -> Matrix4 {
+make_projection_matrix :: (fov_vertical: float, aspect_ratio_horizontal_over_vertical: float, z_near: float, z_far: float, x_offset: float = 0.0, y_offset: float = 0.0, depth_range_01 := false) -> Matrix4 {
     t := z_near * tan(fov_vertical / 2);
     r := t * aspect_ratio_horizontal_over_vertical;
     m := make_frustum_matrix(-r, r, -t, t, z_near, z_far, depth_range_01);
@@ -817,7 +817,7 @@ adjoint_transpose :: (m: Matrix3) -> Matrix3 {
 // assert(!ok4 && inv4 == Matrix4_Identity);
 // ```
 // Sources: [@grouflon/yae-jai, camera.jai:58], [@superjustin5000/tools_jai, fbx.jai:968], [@carterhall/ender, main.jai:245]
-inverse :: (a: Matrix3, epsilon := 0.001) -> (success: bool, result: Matrix3) {
+inverse :: (a: Matrix3, epsilon: float = 0.001) -> (success: bool, result: Matrix3) {
     co := adjoint_transpose(a);
     d := dot(a.v[0], co.v[0]);
 
@@ -886,7 +886,7 @@ determinant :: (m: Matrix4) -> float {
 // assert(ok && inv._11 == 0.5 && inv._22 == 0.25 && inv._33 == 0.125);
 // ```
 // Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 3:26:26]
-inverse_lengyel :: (m: Matrix4, epsilon := 0.0001) -> (success: bool, result: Matrix4) {
+inverse_lengyel :: (m: Matrix4, epsilon: float = 0.0001) -> (success: bool, result: Matrix4) {
     d := determinant(m);
     if abs(d) < epsilon return false, Matrix4_Identity;
 

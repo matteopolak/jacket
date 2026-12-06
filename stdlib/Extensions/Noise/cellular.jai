@@ -97,7 +97,7 @@ cellular_tiled :: (n: *Noise, p: $V/Vec, period: Vec(V.N, s32), distance := Cell
 // How far the closest point of a cell `offset` cells from the sample's own can be along one axis:
 // the point lies within half a `jitter` of its cell's center.
 axis_reach :: inline (offset: s32, fraction: float32, jitter: float32) -> float32 {
-    return max(0.0, Math.abs(cast(float32) offset + 0.5 - fraction) - jitter * 0.5);
+    return max(Math.abs(cast(float32) offset + 0.5 - fraction) - jitter * 0.5, 0.0);
 }
 
 // Combines per-axis distances the way `distance` does; squares them for the two squared kinds.
@@ -120,8 +120,8 @@ cellular_search :: (n: *Noise, at: [4] float32, period: [4] s32, lanes: s64, dis
 
     for 0..lanes - 1 cell[it], fraction[it] = split_cell(at[it]);
 
-    best1 := 1.0e30;
-    best2 := 1.0e30;
+    best1: float32 = 1.0e30;
+    best2: float32 = 1.0e30;
     best_id: u32 = 0;
 
     ring: s32 = 0;
@@ -130,7 +130,7 @@ cellular_search :: (n: *Noise, at: [4] float32, period: [4] s32, lanes: s64, dis
         if ring >= 2 {
             // A cell in this ring is `ring` cells away along some axis, so it is at least this
             // far; every later ring is farther still. Done once no ring cell can beat the second best.
-            nearest := 1.0e30;
+            nearest: float32 = 1.0e30;
 
             for 0..lanes - 1 {
                 nearest = min(nearest, min(axis_reach(ring, fraction[it], j), axis_reach(-ring, fraction[it], j)));

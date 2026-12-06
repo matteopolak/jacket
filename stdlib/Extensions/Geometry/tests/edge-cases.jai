@@ -232,7 +232,7 @@ closest_point_of_a_solid_is_the_point_inside_and_the_surface_outside :: () {
     expect(closest_point(s, Vec3.{ 1, 1, 0 }) == Vec3.{ 1, 1, 0 }, "inside a sphere");
     expect(approx_equal(closest_point(s, Vec3.{ 0, 4, 0 }), Vec3.{ 0, 2, 0 }, 1.0e-6), "outside a sphere");
     expect(closest_point(s, Vec3.ZERO) == Vec3.ZERO, "at the center");
-    turned := Obb3.{ center = Vec3.ZERO, half_extents = Vec3.{ 2, 1, 1 }, axes = rotation_z(Mat3, radians(90.0)) };
+    turned := Obb3.{ center = Vec3.ZERO, half_extents = Vec3.{ 2, 1, 1 }, axes = rotation_z(Mat3, radians(cast(float) 90.0)) };
 
     expect(approx_equal(closest_point(turned, Vec3.{ 0, 5, 0 }), Vec3.{ 0, 2, 0 }, 1.0e-5), "turned box");
     expect(approx_equal(closest_point(turned, Vec3.{ 5, 0, 0 }), Vec3.{ 1, 0, 0 }, 1.0e-5), "turned box side");
@@ -243,8 +243,8 @@ closest_point_of_a_solid_is_the_point_inside_and_the_surface_outside :: () {
 
 frustums_agree_for_both_depth_conventions_and_orthographic_views :: () {
     view := look_at_rh(Mat4, Vec3.{ 0, 0, 10 }, Vec3.ZERO, Vec3.Y);
-    zo := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(90.0), 1, 1, 20) * view);
-    no := frustum_no(Frustum, perspective_rh_no(Mat4, radians(90.0), 1, 1, 20) * view);
+    zo := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 20) * view);
+    no := frustum_no(Frustum, perspective_rh_no(Mat4, radians(cast(float) 90.0), 1, 1, 20) * view);
 
     for p: Vec3.[Vec3.ZERO, .{ 0, 0, 8.5 }, .{ 0, 0, 9.5 }, .{ 0, 0, -9 }, .{ 0, 0, -11 }, .{ 8, 0, 0 }, .{ 12, 0, 0 }, .{ 0, -8, 0 }, .{ 0, 12, 0 }] {
         expect(contains(zo, p) == contains(no, p), tprint("% differs between depth conventions", p));
@@ -260,12 +260,12 @@ frustums_agree_for_both_depth_conventions_and_orthographic_views :: () {
 } @test
 
 a_reverse_z_frustum_with_an_infinite_far_plane_still_culls :: () {
-    f := frustum_zo(Frustum, perspective_infinite_reverse_rh_zo(Mat4, radians(90.0), 1, 1));
+    f := frustum_zo(Frustum, perspective_infinite_reverse_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1));
     expect(contains(f, Vec3.{ 0, 0, -1000000 }) && !contains(f, Vec3.{ 0, 0, 0.5 }) && !contains(f, Vec3.{ 5, 0, -1 }), "infinite reverse-Z");
 } @test
 
 classify_tells_inside_from_crossing_from_outside :: () {
-    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(90.0), 1, 1, 10));
+    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 10));
 
     expect(classify(f, Aabb3.{ min = Vec3.{ -0.5, -0.5, -5 }, max = Vec3.{ 0.5, 0.5, -4 } }) == .INSIDE, "inside");
     expect(classify(f, Aabb3.{ min = Vec3.{ -0.5, -0.5, -12 }, max = Vec3.{ 0.5, 0.5, -9 } }) == .INTERSECTING, "across the far plane");
@@ -288,7 +288,7 @@ aabb_measures_and_combinations :: () {
 } @test
 
 transforming_boxes_and_spheres :: () {
-    turned := transform(UNIT_BOX, rotation_y(Mat4, radians(45.0)));
+    turned := transform(UNIT_BOX, rotation_y(Mat4, radians(cast(float) 45.0)));
 
     expect(approx_equal(turned.max, Vec3.{ cast(float) SQRT2, 1, cast(float) SQRT2 }, 1.0e-5), tprint("%", turned));
     scaled := transform(Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE }, scale(Mat3, Vec2.{ -2, 3 }));
@@ -331,7 +331,7 @@ planes_lines_and_constructors :: () {
 
 picking_with_a_camera_ray :: () {
     view := look_at_rh(Mat4, Vec3.{ 0, 0, 5 }, Vec3.ZERO, Vec3.Y);
-    proj := perspective_rh_zo(Mat4, radians(90.0), 1, 0.5, 50);
+    proj := perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 0.5, 50);
     inverse_vp, ok := inverse(proj * view);
 
     expect(ok, "invertible");
@@ -345,7 +345,7 @@ picking_with_a_camera_ray :: () {
 
     expect(found && approx_equal(hit.point, Vec3.{ 5, 5, 0 }, 1.0e-3), tprint("the corner of the screen at the origin plane: %", hit));
 
-    gl := perspective_rh_no(Mat4, radians(90.0), 1, 0.5, 50);
+    gl := perspective_rh_no(Mat4, radians(cast(float) 90.0), 1, 0.5, 50);
     inverse_gl, ok2 := inverse(gl * view);
 
     expect(ok2, "invertible");

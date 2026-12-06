@@ -620,7 +620,7 @@ simplex4 :: (n: *Noise, x: float32, y: float32, z: float32, w: float32, orientat
 // The slope at each whole number: 256/81 rounded down, which is the size that makes the sum of two
 // neighbours peak at exactly 1 (at the middle between two slopes of opposite sign), and rounding
 // down keeps float32 arithmetic from passing it.
-SLOPE1 :: 3.1604936;
+SLOPE1: float32 : 3.1604936;
 
 simplex1 :: (n: *Noise, x: float32) -> float32 {
     cell, f := split_cell(x);

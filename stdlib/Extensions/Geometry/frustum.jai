@@ -14,7 +14,7 @@
 // ```jai
 // #import "Extensions/Linear";
 // view := look_at_rh(Mat4, Vec3.{ 0, 0, 5 }, Vec3.ZERO, Vec3.Y);
-// proj := perspective_rh_zo(Mat4, radians(90.0), 1, 1, 10);
+// proj := perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 10);
 // f := frustum_zo(Frustum, proj * view);
 // assert(contains(f, Vec3.ZERO) && !contains(f, Vec3.{ 0, 0, 6 }) && !contains(f, Vec3.{ 0, 0, -6 }));
 // assert(approx_equal(signed_distance(f.planes[Frustum.NEAR], Vec3.ZERO), 4, 1.0e-5));
@@ -42,7 +42,7 @@ frustum_zo :: ($F: Type, view_proj: Mat(4, F.T)) -> F #modify {
 //
 // ```jai
 // #import "Extensions/Linear";
-// proj := perspective_rh_no(Mat4, radians(90.0), 1, 1, 10);
+// proj := perspective_rh_no(Mat4, radians(cast(float) 90.0), 1, 1, 10);
 // f := frustum_no(Frustum, proj);
 // assert(contains(f, Vec3.{ 0, 0, -5 }) && !contains(f, Vec3.{ 0, 0, -11 }) && !contains(f, Vec3.{ 0, 0, -0.5 }));
 // ```
@@ -73,7 +73,7 @@ frustum_no :: ($F: Type, view_proj: Mat(4, F.T)) -> F #modify {
 //
 // ```jai
 // #import "Extensions/Linear";
-// f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(90.0), 1, 1, 10));
+// f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 90.0), 1, 1, 10));
 // corners, ok := frustum_corners(f);
 // assert(ok);
 // assert(approx_equal(corners[0], Vec3.{ -1, -1, -1 }, 1.0e-5));

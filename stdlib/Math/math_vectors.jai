@@ -887,7 +887,7 @@ rgba :: xyzw;
 // assert(w == xy(1, 0));
 // ```
 // Sources: [@jblow-stream-2025-02-24-christmas-compiler-cleanup-club, 1:02:03], [@jblow-stream-2023-12-18-game-n-compiler, 2:33:56], [@4iwen/raytracing, main.jai:23]
-normalize :: (v: *$T/MyVectors, epsilon := 0.0, fallback := T.{}) -> float {
+normalize :: (v: *$T/MyVectors, epsilon: float = 0.0, fallback := T.{}) -> float {
     wide := length_wide(v.*);
     n := cast(float) wide;
 
@@ -920,7 +920,7 @@ normalize :: (v: *$T/MyVectors, epsilon := 0.0, fallback := T.{}) -> float {
 // assert(w == xy(1, 0));
 // ```
 // Sources: [@jblow-stream-2025-02-24-christmas-compiler-cleanup-club, 1:02:03], [@jblow-stream-2023-12-18-game-n-compiler, 2:33:56], [@4iwen/raytracing, main.jai:23]
-normalize :: (v: $T/MyVectors, epsilon := 0.0, fallback := T.{}) -> T {
+normalize :: (v: $T/MyVectors, epsilon: float = 0.0, fallback := T.{}) -> T {
     r := v;
     normalize(*r, epsilon, fallback);
     return r;

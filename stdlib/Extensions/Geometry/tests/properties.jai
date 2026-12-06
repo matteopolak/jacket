@@ -344,7 +344,7 @@ frustum_containment_matches_the_clip_volume :: (p: Vec3, seed: Quat) {
     view := look_at_rh(Mat4, Vec3.{ 1, 2, 3 }, Vec3.{ 1, 2, 3 } + seed * Vec3.NEG_Z, Vec3.Y);
 
     for depth: 0..1 {
-        proj := ifx depth == 0 then perspective_rh_zo(Mat4, radians(70.0), 1.5, 0.5, 40) else perspective_rh_no(Mat4, radians(70.0), 1.5, 0.5, 40);
+        proj := ifx depth == 0 then perspective_rh_zo(Mat4, radians(cast(float) 70.0), 1.5, 0.5, 40) else perspective_rh_no(Mat4, radians(cast(float) 70.0), 1.5, 0.5, 40);
         clip := proj * view * extend(p, 1);
         f := ifx depth == 0 then frustum_zo(Frustum, proj * view) else frustum_no(Frustum, proj * view);
 
@@ -361,7 +361,7 @@ frustum_containment_matches_the_clip_volume :: (p: Vec3, seed: Quat) {
 
 frustum_classification_never_drops_a_visible_box :: (box: Aabb3, seed: Quat) {
     view := look_at_rh(Mat4, Vec3.ZERO, seed * Vec3.NEG_Z, Vec3.Y);
-    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(80.0), 1, 0.5, 30) * view);
+    f := frustum_zo(Frustum, perspective_rh_zo(Mat4, radians(cast(float) 80.0), 1, 0.5, 30) * view);
     state := classify(f, box);
 
     seen := false;

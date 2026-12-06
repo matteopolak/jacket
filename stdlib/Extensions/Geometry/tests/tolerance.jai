@@ -79,7 +79,7 @@ a_segment_resting_on_a_plane_or_a_face_is_found_within_a_tolerance :: () {
 
     expect(!overlaps(reaching, box) && overlaps(reaching, box, 1.0e-5) && overlaps(box, reaching, 1.0e-5), "a box");
 
-    turned := Obb3.{ center = Vec3.ZERO, half_extents = Vec3.ONE, axes = rotation_z(Mat3, radians(30.0)) };
+    turned := Obb3.{ center = Vec3.ZERO, half_extents = Vec3.ONE, axes = rotation_z(Mat3, radians(cast(float) 30.0)) };
     // The corner of the turned box nearest +y, reached from above with a hair between.
     top := Vec3.{ 0.3660254, 1.3660254, 0 };
     above_corner := Segment3.{ top + Vec3.{ 0, 5, 0 }, top + Vec3.{ 0, 1.0e-5, 0 } };
@@ -115,7 +115,7 @@ touching_boxes_and_triangles_are_found_within_a_tolerance :: () {
 
     // Edges that cross in 3D with a gap: two long thin boxes, one above the other.
     long_x := Obb3.{ center = Vec3.ZERO, half_extents = Vec3.{ 5, 0.1, 0.1 }, axes = Mat3.IDENTITY };
-    long_z := Obb3.{ center = Vec3.{ 0, 0.5, 0 }, half_extents = Vec3.{ 0.1, 0.1, 5 }, axes = rotation_y(Mat3, radians(45.0)) };
+    long_z := Obb3.{ center = Vec3.{ 0, 0.5, 0 }, half_extents = Vec3.{ 0.1, 0.1, 5 }, axes = rotation_y(Mat3, radians(cast(float) 45.0)) };
 
     expect(!overlaps(long_x, long_z) && overlaps(long_x, long_z, 0.31) && !overlaps(long_x, long_z, 0.29), "crossing bars, 0.3 between their faces");
 

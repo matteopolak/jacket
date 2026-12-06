@@ -214,7 +214,7 @@ world_step :: (world: *World, controls: Controls) {
     if world.state == .OVER return;
 
     world.tick += 1;
-    world.shake = max(0.0, world.shake - 0.6);
+    world.shake = max(world.shake - 0.6, 0.0);
 
     step_player(world, controls);
     step_spawning(world);
@@ -241,7 +241,7 @@ step_player :: (world: *World, controls: Controls) {
     player.pos += player.vel * TICK_SECONDS;
     player.pos.x = clamp(player.pos.x, 8.0, VIEW_W - 8.0);
     player.pos.y = clamp(player.pos.y, 8.0, VIEW_H - 8.0);
-    player.invulnerable = max(0.0, player.invulnerable - TICK_SECONDS);
+    player.invulnerable = max(player.invulnerable - TICK_SECONDS, 0.0);
 
     facing := controls.aim;
 
@@ -271,7 +271,7 @@ step_spawning :: (world: *World) {
 
     spawn_enemy(world, world.wave_plan[index]);
     world.to_spawn -= 1;
-    world.spawn_timer = max(0.25, 0.9 - 0.05 * cast(float) world.wave);
+    world.spawn_timer = max(0.9 - 0.05 * cast(float) world.wave, 0.25);
 }
 
 step_enemies :: (world: *World) {

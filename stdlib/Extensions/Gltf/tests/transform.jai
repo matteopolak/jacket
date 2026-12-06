@@ -101,7 +101,7 @@ decomposing_a_node_matrix_gives_its_parts_back :: () {
     require(ok);
     expect(approx_equal(translation, Vec3.X, 0.0001));
     expect(approx_equal(scale, Vec3.{ 2, 2, 2 }, 0.0001));
-    expect(approx_equal(rotation, rotation_z(Quat, radians(90.0)), 0.0001));
+    expect(approx_equal(rotation, rotation_z(Quat, radians(cast(float) 90.0)), 0.0001));
 } @test
 
 decomposing_a_mirrored_matrix_puts_the_flip_in_the_scale :: () {
@@ -145,7 +145,7 @@ node_parts_are_linear_values :: () {
 
     require(ok);
     expect(translation == Vec3.X && scale == Vec3.{ 2, 2, 2 });
-    expect(approx_equal(rotation, rotation_z(Quat, radians(90.0)), 0.0001));
+    expect(approx_equal(rotation, rotation_z(Quat, radians(cast(float) 90.0)), 0.0001));
 
     // Absent parts are identity.
     translation, rotation, scale, ok = gltf_node_trs(nodes[3]);

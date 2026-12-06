@@ -67,8 +67,8 @@ update_gamepad :: () {
     gamepad.product_id = SDL.SDL_GameControllerGetProduct(controller);
     gamepad.left_stick = .{ axis(0), -axis(1) };
     gamepad.right_stick = .{ axis(2), -axis(3) };
-    gamepad.left_trigger = Basic.max(0.0, axis(4));
-    gamepad.right_trigger = Basic.max(0.0, axis(5));
+    gamepad.left_trigger = Basic.max(axis(4), 0.0);
+    gamepad.right_trigger = Basic.max(axis(5), 0.0);
 
     for native_button, code: native_button_codes {
         if native_button < 0 continue;

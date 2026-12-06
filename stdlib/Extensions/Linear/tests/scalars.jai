@@ -91,8 +91,8 @@ integer_arguments_give_integer_results :: () {
     expect(type_of(min(u, 3)) == u32 && type_of(max(u, 3)) == u32 && type_of(clamp(u, 1, 4)) == u32, "u32 stays u32");
     expect(min(u, 3) == 3 && max(u, 3) == 5 && clamp(u, 1, 4) == 4 && clamp(u, 6, 9) == 6, "u32 values");
     expect(max(cast(u32) 4000000000, cast(u32) 1) == 4000000000 && min(cast(u32) 4000000000, cast(u32) 1) == 1, "u32 above the s32 range");
-    expect(type_of(sign(u)) == u32 && type_of(sign(s)) == s32 && type_of(sign(-3)) == s64 && type_of(sign(-3.5)) == float32, "sign");
-    expect(type_of(min(3, 7)) == s64 && type_of(max(cast(s16) 3, cast(s16) 7)) == s16 && type_of(clamp(2.5, 0.0, 1.0)) == float32, "min, max and clamp");
+    expect(type_of(sign(u)) == u32 && type_of(sign(s)) == s32 && type_of(sign(-3)) == s64 && type_of(sign(-3.5)) == float64, "sign");
+    expect(type_of(min(3, 7)) == s64 && type_of(max(cast(s16) 3, cast(s16) 7)) == s16 && type_of(clamp(2.5, 0.0, 1.0)) == float64, "min, max and clamp");
     expect(sign(s) == -1 && sign(u) == 1 && sign(cast(u32) 0) == 0, "sign values");
 } @test
 

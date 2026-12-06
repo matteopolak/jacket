@@ -57,7 +57,7 @@ shrink_y :: (rect: Rect, amount: float) -> Rect {
 //
 // `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut. The heights are unchanged.
 // Sources: [@jblow-stream-2022-03-12-ui-situation, 0:32:45], [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 2:17:52], [@qiekn/enigmash, src/editor/editor_ui.jai:183]
-cut_left :: (rect: Rect, amount: float, margin := 0.0) -> (left: Rect, remainder: Rect) {
+cut_left :: (rect: Rect, amount: float, margin: float = 0.0) -> (left: Rect, remainder: Rect) {
     return .{ rect.x, rect.y, amount - margin / 2, rect.h }, .{ rect.x + amount + margin / 2, rect.y, rect.w - amount - margin / 2, rect.h };
 }
 
@@ -65,7 +65,7 @@ cut_left :: (rect: Rect, amount: float, margin := 0.0) -> (left: Rect, remainder
 //
 // `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut. The heights are unchanged.
 // Sources: [@jblow-stream-2022-03-12-ui-situation, 0:32:45], [@jblow-stream-2021-08-04-harvey-dent-can-we-trust-him, 1:18:48], [@valignatev/hitboxer, ui.jai:170]
-cut_right :: (rect: Rect, amount: float, margin := 0.0) -> (right: Rect, remainder: Rect) {
+cut_right :: (rect: Rect, amount: float, margin: float = 0.0) -> (right: Rect, remainder: Rect) {
     return .{ rect.x + rect.w - amount + margin / 2, rect.y, amount - margin / 2, rect.h }, .{ rect.x, rect.y, rect.w - amount - margin / 2, rect.h };
 }
 
@@ -74,7 +74,7 @@ cut_right :: (rect: Rect, amount: float, margin := 0.0) -> (right: Rect, remaind
 // The y axis points up in GetRect, so the bottom strip is the one with the lowest y. With `LEFT_HANDED` the y axis points down and the
 // strip is the one with the highest y. `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut.
 // Sources: [@jblow-stream-2022-03-12-ui-situation, 0:32:45], [@jblow-stream-2022-03-13-ui-situation-uzs406dpshe, 0:31:54], [@jblow-stream-2021-08-04-harvey-dent-can-we-trust-him, 1:16:15]
-cut_bottom :: (rect: Rect, amount: float, margin := 0.0) -> (bottom: Rect, remainder: Rect) {
+cut_bottom :: (rect: Rect, amount: float, margin: float = 0.0) -> (bottom: Rect, remainder: Rect) {
     #if LEFT_HANDED return cut_high_y(rect, amount, margin);
     else return cut_low_y(rect, amount, margin);
 }
@@ -84,7 +84,7 @@ cut_bottom :: (rect: Rect, amount: float, margin := 0.0) -> (bottom: Rect, remai
 // The y axis points up in GetRect, so the top strip is the one with the highest y. With `LEFT_HANDED` the y axis points down and the
 // strip is the one with the lowest y. `margin` is the gap left between the two pieces: each piece loses `margin / 2` along the cut.
 // Sources: [@jblow-stream-2022-03-12-ui-situation, 0:32:45], [@valignatev/hitboxer, ui.jai:355], [@dlandahl/theos-2, tools/tracer/tracer.jai:317]
-cut_top :: (rect: Rect, amount: float, margin := 0.0) -> (top: Rect, remainder: Rect) {
+cut_top :: (rect: Rect, amount: float, margin: float = 0.0) -> (top: Rect, remainder: Rect) {
     #if LEFT_HANDED return cut_low_y(rect, amount, margin);
     else return cut_high_y(rect, amount, margin);
 }
@@ -102,7 +102,7 @@ is_inside :: (x: float, y: float, r: Rect) -> bool {
 intersect :: (a: Rect, b: Rect) -> Rect {
     x := max(a.x, b.x);
     y := max(a.y, b.y);
-    return .{ x, y, max(0.0, min(a.x + a.w, b.x + b.w) - x), max(0.0, min(a.y + a.h, b.y + b.h) - y) };
+    return .{ x, y, max(min(a.x + a.w, b.x + b.w) - x, 0.0), max(min(a.y + a.h, b.y + b.h) - y, 0.0) };
 }
 
 // Returns the smallest [Rect] that contains both `a` and `b`.
@@ -261,13 +261,13 @@ rescale :: (v: Vector2, old_w: s32, old_h: s32) -> Vector2 {
 // (ignoring `roundedness`). The result is at least 0 and at most the smaller side of `r` times `limit`. It is used for corner radii and
 // frame and divider thicknesses.
 // Sources: [@valignatev/hitboxer, ui.jai:403]
-get_roundedness_for_rect :: (r: Rect, type: Size_Computation, roundedness: float, global_value: float, limit := 0.5) -> float {
+get_roundedness_for_rect :: (r: Rect, type: Size_Computation, roundedness: float, global_value: float, limit: float = 0.5) -> float {
     n := roundedness;
     if type == .RELATIVE_TO_HEIGHT n *= r.h;
     else if type == .RELATIVE_TO_WIDTH n *= r.w;
     else if type == .ABSOLUTE_FROM_GLOBAL n = global_value;
 
-    return max(0.0, min(n, min(r.w, r.h) * limit));
+    return max(min(n, min(r.w, r.h) * limit), 0.0);
 }
 
 // Draws `r` as a filled rectangle with optional rounded corners and a frame, and returns the frame thickness and corner radius used, in pixels.
@@ -285,13 +285,13 @@ rounded_rectangle :: (r: Rect, shape: Rectangle_Shape, color: Vector4, frame_col
 
     if isinf(frame) frame = get_roundedness_for_rect(r, shape.frame_thickness_type, shape.frame_thickness, frame_pixels_global);
 
-    frame = clamp(frame, 0.0, max(0.0, min(r.w, r.h) / 2));
+    frame = clamp(frame, 0.0, max(min(r.w, r.h) / 2, 0.0));
     if r.w <= 0 || r.h <= 0 return frame, radius;
     if draw_procs.set_shader_for_color != null draw_procs.set_shader_for_color(true);
 
     if frame > 0 {
         rounded_fill(r, radius, shape, frame_color);
-        rounded_fill(shrink(r, frame), max(0.0, radius - frame), shape, color);
+        rounded_fill(shrink(r, frame), max(radius - frame, 0.0), shape, color);
     } else rounded_fill(r, radius, shape, color);
 
     return frame, radius;
@@ -334,7 +334,7 @@ rounded_fill :: (r: Rect, radius: float, shape: Rectangle_Shape, color: Vector4)
     }
 
     center := Vector3.{ pixel(r.x + r.w / 2), pixel(r.y + r.h / 2), 0 };
-    segments := cast(int) clamp(ceil(PI * radius / 2 / max(1.0, shape.pixels_per_edge_segment)), 1.0, 256.0);
+    segments := cast(int) clamp(ceil(PI * radius / 2 / max(shape.pixels_per_edge_segment, 1.0)), 1.0, 256.0);
     first: Vector3;
     previous: Vector3;
     count := 0;

@@ -73,7 +73,7 @@ check_pipeline :: (axes: Axes, view: Mat4, proj: Mat4, near_depth: float, far_de
 }
 
 pipelines :: () {
-    fov := radians(90.0);
+    fov := radians(cast(float) 90.0);
 
     for axes: Axes.[RH_Y_UP, RH_Z_UP, GLTF] {
         view := look_to_rh(Mat4, Vec3.ZERO, axes.forward, axes.up);
@@ -105,7 +105,7 @@ pipelines :: () {
 } @test
 
 projections_of_known_points :: () {
-    fov := radians(90.0);
+    fov := radians(cast(float) 90.0);
     p := perspective_rh_no(Mat4, fov, 2, 5, 15);
 
     expect(approx_equal(p * Vec4.{ 5, 5, -15, 1 }, Vec4.{ 2.5, 5, 15, 15 }, CAM_EPS), tprint("rh_no: %", p * Vec4.{ 5, 5, -15, 1 }));

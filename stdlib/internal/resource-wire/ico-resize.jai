@@ -7,7 +7,7 @@
 // Returns false if memory ran out.
 resize_square :: (source: *u8, width: s64, height: s64, comp: s64, target: *u8, size: s64) -> bool {
     decode: [256] float;
-    for value: 0..255 decode[value] = srgb_to_linear(value / 255.0);
+    for value: 0..255 decode[value] = srgb_to_linear(cast(float) value / 255.0);
 
     encode: [ENCODE_STEPS + 1] u8;
     level := 0;
@@ -151,7 +151,7 @@ make_taps :: (from: s64, to: s64) -> Taps {
     result.counts = block + to;
 
     for i: 0..to - 1 {
-        centre := (i + 0.5) * scale - 0.5;
+        centre := (cast(float) i + 0.5) * scale - 0.5;
         first := cast(s64) M.floor(centre - radius) + 1;
         last := cast(s64) M.ceil(centre + radius) - 1;
         total := 0.0;

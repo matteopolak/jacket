@@ -62,7 +62,7 @@
 //     alpha: Tween(float32);
 // }
 //
-// fade := Fade.{ make_tween(0.0, 1.0, 0.5, out_quad) };
+// fade := Fade.{ make_tween(cast(float) 0.0, 1.0, 0.5, out_quad) };
 //
 // frame_time := 1.0 / 60;
 // shown: float32;
@@ -834,7 +834,7 @@ reset :: (tween: *Tween($T)) {
 // retarget(*tw, 0.0);
 // assert(tw.start == 5 && tw.end == 0 && tw.elapsed == 0);
 // ```
-retarget :: (tween: *Tween($T), end: T, duration := -1.0) {
+retarget :: (tween: *Tween($T), end: T, duration: float = -1.0) {
     tween.start = value(tween.*);
     tween.end = end;
     tween.elapsed = 0;
@@ -849,7 +849,7 @@ retarget :: (tween: *Tween($T), end: T, duration := -1.0) {
 // still target after about `6.6 / frequency` seconds. `T` is as for [interpolate].
 //
 // ```jai
-// s := make_spring(0.0, 10);
+// s := make_spring(cast(float) 0.0, 10);
 // update(*s, 1.0, 1.0 / 60);
 // assert(s.value > 0 && s.velocity > 0);
 // ```
@@ -876,7 +876,7 @@ make_spring :: (value: $T, frequency: float32 = 10) -> Spring(T) {
 // exact solution, so it is stable at any `dt` and gives the same motion at any frame rate.
 //
 // ```jai
-// s := make_spring(0.0, 10);
+// s := make_spring(cast(float) 0.0, 10);
 // value: float32;
 // for 0..119 value = update(*s, 5.0, 1.0 / 60);
 // assert(value > 4.99 && value < 5);

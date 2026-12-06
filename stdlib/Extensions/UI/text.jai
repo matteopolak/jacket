@@ -330,9 +330,9 @@ font_metrics :: (text: *Text_System, slot: Font_Slot, size: float) -> Font_Metri
     m := font.face.size.metrics;
 
     result: Font_Metrics;
-    result.ascent = ceil(m.ascender / 64.0) / text.scale;
-    result.descent = ceil(-m.descender / 64.0) / text.scale;
-    result.line_height = ceil(m.height / 64.0) / text.scale;
+    result.ascent = ceil(cast(float) m.ascender / 64.0) / text.scale;
+    result.descent = ceil(cast(float) -m.descender / 64.0) / text.scale;
+    result.line_height = ceil(cast(float) m.height / 64.0) / text.scale;
     table_set(*text.metrics, key, result);
 
     return result;
@@ -390,7 +390,7 @@ pair_kerning :: (text: *Text_System, left: u32, right: u32, style: Text_Style) -
 
     a := FT_Get_Char_Index(font.face, left);
     b := FT_Get_Char_Index(font.face, right);
-    adjustment := 0.0;
+    adjustment: float = 0.0;
 
     if a != 0 && b != 0 {
         FT_Set_Pixel_Sizes(font.face, 0, cast(FT_UInt) pixels);
@@ -584,7 +584,7 @@ rasterize :: (text: *Text_System, code: u32, primary: int, pixels: int) -> Glyph
 
     slot := font.face.glyph;
 
-    glyph.advance = round_half_up(slot.advance.x / 64.0);
+    glyph.advance = round_half_up(cast(float) slot.advance.x / 64.0);
 
     if FT_Render_Glyph(slot, FT_Render_Mode.NORMAL) != 0 return glyph;
 
