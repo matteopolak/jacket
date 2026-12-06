@@ -157,9 +157,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
         }
 
         output.flush()?;
-        let received = if awaiting_progress {
-            input.recv().unwrap_or(Ok(Input::end()))
-        } else if session.publications_pending() {
+        let received = if session.publications_pending() {
             let wait = (last_publication / 4)
                 .clamp(*DIAGNOSTICS_DEBOUNCE.start(), *DIAGNOSTICS_DEBOUNCE.end());
 
@@ -249,6 +247,11 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                 Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Ok(Input::end()),
                 Ok(received) => received,
             }
+        } else if awaiting_progress {
+            // Indexing waits for the client to acknowledge its progress token, but diagnostics
+            // and completion above do not: a client may hold the acknowledgement back until it
+            // has more output to read, and the diagnostics are that output.
+            input.recv().unwrap_or(Ok(Input::end()))
         } else if warm_needed || session.has_background_work() {
             // Idle after a message: read the indexes completion will want, then do the
             // work requests left for later one piece at a time, unless input is waiting.

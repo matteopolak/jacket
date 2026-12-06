@@ -222,6 +222,8 @@ mod typing_files;
 mod typing_regressions;
 #[path = "typing_session.rs"]
 mod typing_session;
+#[path = "unanswered_progress_token.rs"]
+mod unanswered_progress_token;
 #[path = "unreachable.rs"]
 mod unreachable;
 #[path = "update_notice.rs"]
