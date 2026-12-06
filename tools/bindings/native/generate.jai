@@ -142,7 +142,7 @@ MODULES :: Module.[
         name = "meshoptimizer",
         headers = .["meshoptimizer/src/meshoptimizer.h"],
         library = "libmeshoptimizer",
-        preamble = "libmeshoptimizer :: #library,system \"meshoptimizer\";",
+        preamble = "#if OS == .MACOS {\n    link_cpp :: #library,system,link_always \"c++\"; @native(external)\n} else #if OS == .LINUX {\n    link_stdcxx :: #library,system,link_always \"stdc++\"; @native(external)\n}\nlibmeshoptimizer :: #library,system \"meshoptimizer\";",
     },
     .{
         name = "MojoShader",

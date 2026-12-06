@@ -3,6 +3,7 @@
 // line), timeouts (head, body, idle), Expect: 100-continue, malformed requests, the request cap
 // per connection and graceful shutdown.
 #load "support/server_support.jai";
+#import "String";
 
 ping :: () -> string {
     return "pong";

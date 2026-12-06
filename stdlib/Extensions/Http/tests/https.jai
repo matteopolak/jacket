@@ -4,6 +4,7 @@
 // certificates, ALPN, handshakes that never finish, idle connections holding no read buffer, large
 // bodies and graceful shutdown. Run from this directory, once per backend (JAI_IO_BACKEND).
 #load "support/server_support.jai";
+#import "String";
 
 Tls :: #import "Extensions/Tls";
 Atomics :: #import "Atomics";

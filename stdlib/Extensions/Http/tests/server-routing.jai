@@ -3,6 +3,7 @@
 // slashes and percent-decoding, 404 and 405 with Allow, automatic HEAD and OPTIONS, and routes
 // that conflict.
 #load "support/server_support.jai";
+#import "String";
 
 name_of :: (name: Path("name", string)) -> string {
     return tprint("name=%", name.value);

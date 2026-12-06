@@ -3,6 +3,7 @@
 // body limit, bodies a handler leaves unread, `created`, and streamed responses
 // (`stream_response`, `file_response`).
 #load "support/server_support.jai";
+#import "String";
 #import "Extensions/Json";
 #import "File";
 
