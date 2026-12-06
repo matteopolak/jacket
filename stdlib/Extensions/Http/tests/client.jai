@@ -4,6 +4,7 @@
 // connections), redirects, timeouts, refused connections, https URLs and URL errors, chunked and
 // until-close responses.
 #load "support/server_support.jai";
+#import "String";
 
 api: Client;
 

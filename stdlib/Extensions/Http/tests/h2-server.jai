@@ -4,6 +4,7 @@
 // directions, many streams at once, streamed responses, and the errors RFC 9113 names for
 // malformed input. Run from this directory.
 #load "support/server_support.jai";
+#import "String";
 #load "../bytes.jai";
 #load "../h2_frame.jai";
 #load "../hpack.jai";
