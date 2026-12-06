@@ -1002,6 +1002,31 @@ fn old_compiles_are_dropped() {
 }
 
 #[test]
+fn hover_shows_the_one_type_a_float_local_ends_with() {
+    const SOURCE: &str = r#"#import "Basic";
+main :: () {
+    wide := 2.5;
+    narrow := 1.5;
+    takes_float32(narrow);
+    print("%\n", wide);
+}
+takes_float32 :: (x: float32) {}
+"#;
+
+    let mut s = session();
+
+    s.open(uri(), 1, SOURCE.into()).unwrap();
+    assert_eq!(
+        hover(&s, after(SOURCE, "\"%\\n\", wide", 0, 1)),
+        "wide: float64"
+    );
+    assert_eq!(
+        hover(&s, after(SOURCE, "takes_float32(narrow", 0, 1)),
+        "narrow: float32"
+    );
+}
+
+#[test]
 fn hover_covers_the_cases_a_constant_switch_does_not_take() {
     const SWITCH: &str = r#"#import "Basic";
 Mode :: enum { A; B; }
@@ -1020,10 +1045,10 @@ main :: () {
     assert_eq!(hover(&s, after(SWITCH, "first := ", 0, 7)), "first: s64");
     assert_eq!(
         hover(&s, after(SWITCH, "second := ", 0, 8)),
-        "second: float32"
+        "second: float64"
     );
     assert_eq!(
         hover(&s, after(SWITCH, "\"%\\n\", second", 0, 1)),
-        "second: float32"
+        "second: float64"
     );
 }
