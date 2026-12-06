@@ -9,7 +9,7 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - Macros take the caller's scope with `#scope_caller` and name others with `#scope_current`, `#scope_make` and `#scope_bind` ([@hgranthorner/jails]).
 - `return,invoker`, `defer,scope(s)` and a `for_expansion`'s `body_scope` replace backtick forms; `jacket migrate` rewrites them ([@kevinw/peel-c94c182cff8]).
 - The note `@deprecated` on a declaration, struct member or parameter makes each use warn.
-- A local declared from a float literal, such as `x := 0.1;`, takes the float type its first use needs.
+- An untyped float constant is `float64` unless its context asks for `float32`; locals take the type their uses ask.
 - Editors and the docs underline where an error's notes point, and the docs colour names by what they resolve to.
 - `Windows`, `POSIX`, `Linux`, `GL`, `Vulkan`, `SDL`, `X11`, `Metal` and the other bindings are generated from pinned headers.
 

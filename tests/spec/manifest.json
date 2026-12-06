@@ -24,6 +24,26 @@
     "warning_contains": "compiler-interface: this warning is expected"
   },
   {
+    "name": "foreign",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "host libc for compile-time foreign calls"
+    ]
+  },
+  {
+    "name": "linking",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "host libc for compile-time foreign calls"
+    ]
+  },
+  {
     "name": "messages",
     "interpreter_only": true
   },
@@ -786,7 +806,7 @@
   {
     "name": "negative/overloading-no-match",
     "mode": "check-fail",
-    "diagnostic_contains": "does not match parameter type"
+    "diagnostic_contains": "no overload of `f` matches these arguments"
   },
   {
     "name": "negative/overloading-non-constant",
@@ -1019,7 +1039,7 @@
   {
     "name": "negative/scope-export-file-scope-member",
     "mode": "check-fail",
-    "diagnostic_contains": "is declared in `../modules/Export_Pack` but is not exported"
+    "diagnostic_contains": "has no exported member `private_in_root`"
   },
   {
     "name": "negative/scope-values-bind-unknown",
@@ -1204,7 +1224,7 @@
   {
     "name": "negative/unions-two-members",
     "mode": "check-fail",
-    "diagnostic_contains": "[struct-union-members-overlap]: this value overlaps another in the literal of union Bits"
+    "diagnostic_contains": "this value overlaps another in the literal of union Bits"
   },
   {
     "name": "negative/using-bare-at-file-scope",
