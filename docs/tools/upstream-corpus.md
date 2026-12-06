@@ -8,7 +8,7 @@ Files live in the gitignored `corpus/upstream/`. The committed `corpus/upstreams
 
 `tools/fetch_upstreams.py` downloads every file of each pinned repository into `corpus/upstream/<owner>--<repo>/`. It never builds or runs a project.
 
-- Existing pins are kept. `--since YYYY-MM-DD` is the recency cutoff for new repositories.
+- Existing pins are kept; `--update` moves each selected pin to the latest commit of its default branch (`--only owner/repo --update` for one). `--since YYYY-MM-DD` is the recency cutoff for new repositories.
 - `JAIC_UPSTREAM_ROOT=<folder>` writes the repository directories to another folder than `corpus/upstream/` (the path must be absolute or relative to the working directory). Module links are not made under another folder. `scan_upstream.py` and `jaic_sweep.py` read the same folder.
 - `--only owner/repo ...` fetches just those repositories and replaces their manifest records; the other records stay. `--jobs N` fetches N repositories at once (default 1). `--keep-going` prints each repository that fails (deleted, private, no Jai change in its last 128 commits), fetches the rest and exits 1 at the end.
 - Binaries are never pinned (`is_forbidden_file`, `BINARY_SUFFIXES`, `BINARY_MAGIC`), nor vendored base-library modules (`vendored_base_module`), `.psd` files, or files over 10 MB (`DEFAULT_MAX_FILE_BYTES`). Everything else is pinned, so data a project reads (images, fonts, puzzle inputs) is in the corpus without a per-repository list.

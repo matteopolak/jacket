@@ -1081,18 +1081,31 @@ def clone_bare(repo: str, cache: Path) -> None:
     partial.rename(cache)
 
 
-def fetch(repo: str, since: datetime, pinned: dict | None = None) -> dict:
+def remote_head(repo: str) -> str:
+    """The commit `repo`'s default branch points at on GitHub now."""
+    out = subprocess.run(
+        ["git", "ls-remote", f"https://github.com/{repo}.git", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=CLONE_TIMEOUT,
+    ).stdout
+    return out.split()[0]
+
+
+def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool = False) -> dict:
     key = repo.replace("/", "--")
     cache = cache_dir(repo)
     cache.parent.mkdir(parents=True, exist_ok=True)
     if not cache.exists():
         clone_bare(repo, cache)
-    # Existing manifest pins win even on a machine with no cache.
-    revision = (
-        pinned["revision"]
-        if pinned
-        else SUBMODULE_REVISIONS.get(repo) or git(cache, "rev-parse", "HEAD")
-    )
+    # Existing manifest pins win even on a machine with no cache, unless `update` moves them.
+    if update and repo not in SUBMODULE_REVISIONS:
+        revision = remote_head(repo)
+    elif pinned:
+        revision = pinned["revision"]
+    else:
+        revision = SUBMODULE_REVISIONS.get(repo) or git(cache, "rev-parse", "HEAD")
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError(f"invalid revision: {revision}")
     if subprocess.run(
@@ -1194,6 +1207,11 @@ def main() -> None:
         "their manifest records are replaced, the others are kept",
     )
     parser.add_argument(
+        "--update",
+        action="store_true",
+        help="move each selected pin to the latest commit of the repository's default branch",
+    )
+    parser.add_argument(
         "--jobs",
         type=int,
         default=1,
@@ -1232,7 +1250,7 @@ def main() -> None:
 
     def fetch_one(repo: str) -> tuple[str, dict | None, Exception | None]:
         try:
-            return repo, fetch(repo, since, pins.get(repo)), None
+            return repo, fetch(repo, since, pins.get(repo), args.update), None
         except Exception as error:
             if not args.keep_going:
                 raise
