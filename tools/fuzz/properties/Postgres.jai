@@ -401,9 +401,9 @@ sent_params :: (sent: [] u8) -> [] Sent_Param, ok: bool {
         return ((cast(u32) sent[at]) << 24) | ((cast(u32) sent[at + 1]) << 16) | ((cast(u32) sent[at + 2]) << 8) | sent[at + 3];
     }
 
-    skip_cstring :: () #expand {
-        while sent[`at] != 0 `at += 1;
-        `at += 1;
+    skip_cstring :: (caller := #scope_caller) #expand {
+        while sent[caller.at] != 0 caller.at += 1;
+        caller.at += 1;
     }
 
     while at + HEADER_SIZE <= sent.count {

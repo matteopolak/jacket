@@ -3,7 +3,6 @@
 
 #scope_module
 
-X11 :: #import "X11";
 Link :: #import "internal/window/x11-link";
 
 // The display Window_Creation opened its windows on.

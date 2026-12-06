@@ -564,13 +564,13 @@ Soak_Result :: struct {
 }
 
 soak :: (channel: *G.Channel, control: *Control) {
-    start := to_nanoseconds(current_time_monotonic());
+    start, _ := to_nanoseconds(current_time_monotonic());
     results: [..] Soak_Result;
 
     defer array_reset(*results);
 
     for i: 0..control.iterations - 1 {
-        begin := to_nanoseconds(current_time_monotonic());
+        begin, _ := to_nanoseconds(current_time_monotonic());
         if (begin - start) / 1000000000 >= control.overall_seconds break;
 
         valid: bool;
