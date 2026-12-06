@@ -62,14 +62,14 @@ What the Jai language and its compiler do, one page per topic. Every paragraph e
 - [for_expansion and iterator macros](for-expansion.md): `for_expansion` macros, iterator names and loop controls. 43 rules.
 - [defer](defer.md): The `defer` statement and when deferred code runs. 33 rules.
 - [using](using.md): The `using` keyword on declarations, parameters, struct members and imports. 49 rules.
-- [Errors and diagnostics](errors.md): What the compiler reports as an error, how programs report errors, and the error-return idiom. 71 rules.
+- [Errors and diagnostics](errors.md): What the compiler reports as an error, how programs report errors, and the error-return idiom. 92 rules.
 - [The context](context.md): The implicit `context`, `push_context` and `#add_context`. 67 rules.
 - [Allocators and temporary storage](allocators.md): Allocators, `new`, `alloc`, heap and temporary storage. 46 rules.
 - [Directives and notes](directives.md): Other `#` directives and `@` notes. 46 rules.
 - [#run](directives-run.md): The `#run` directive and `#run_and_insert`. 69 rules.
 - [#insert and body text](directives-insert.md): `#insert`, `#body_text` and here strings. 42 rules.
-- [Static if](static-if.md): Compile-time `#if`. 26 rules.
-- [Imports, loads and file scopes](imports.md): `#import`, `#load`, module lookup and the file, module and export scopes. 71 rules.
+- [Static if](static-if.md): Compile-time `#if`. 24 rules.
+- [Imports, loads and file scopes](imports.md): `#import`, `#load`, module lookup and the file, module and export scopes. 68 rules.
 - [Compile-time execution](compile-time-execution.md): Running code at compile time: what can run, what it can touch and what it returns. 47 rules.
 - [The metaprogram](metaprogram.md): Metaprograms, plugins, the `Compiler` module interface and test runners. 56 rules.
 - [Compilation model and the default metaprogram](compilation-model.md): Compilation order, units, phases and the default metaprogram. 31 rules.
@@ -80,7 +80,7 @@ What the Jai language and its compiler do, one page per topic. Every paragraph e
 - [Syntax trees and code nodes](syntax-trees.md): The `Code_*` node types, getting nodes and modifying syntax trees. 18 rules.
 - [Intrinsics, atomics and assembly](intrinsics.md): Compiler intrinsics, atomic operations, SIMD and inline `#asm`. 52 rules.
 - [Linking and libraries](linking.md): Linking, static and dynamic libraries and the C runtime. 17 rules.
-- [The build system](build-system.md): Build options, targets, cross-compilation, linking, output files and compiler command-line options. 71 rules.
+- [The build system](build-system.md): Build options, targets, cross-compilation, linking, output files and compiler command-line options. 81 rules.
 - [Targets and platforms](targets.md): Targets, cross-compilation and platform selection. 18 rules.
 
 ## How it is written

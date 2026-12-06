@@ -569,6 +569,15 @@ https://www.youtube.com/watch?v=Mo6_tJFeNMM
 Date: 2016-09-01
 Author: Jonathan Blow
 
+## jblow-2016-09-29-demo-llvm-back-end-speed-overview
+
+Demo: LLVM Back-End, Speed Overview (part 1)
+
+https://www.youtube.com/watch?v=HLk4eiGUic8
+
+Date: 2016-09-29
+Author: Jonathan Blow
+
 ## jblow-2016-09-29-q-llvm-back-end-speed-overview
 
 Q&A: LLVM Back-End, Speed Overview
@@ -1262,6 +1271,15 @@ https://www.youtube.com/watch?v=y-d6GXNsbX4
 Date: 2018-06-06
 Author: Jonathan Blow
 
+## jblow-2018-06-06-game-engine-programming-settable-starting-level
+
+Game Engine Programming: Settable starting level, exporting .obj files from in-game editor.
+
+https://www.youtube.com/watch?v=_XH4JW5k3cI
+
+Date: 2018-06-06
+Author: Jonathan Blow
+
 ## jblow-2018-06-06-q-after-compiler-demo-small-features
 
 Q&A after Compiler Demo: Small Features + Improvements
@@ -1332,6 +1350,15 @@ Game Engine Programming: Foundation of new mirror streak effect
 https://www.youtube.com/watch?v=NflCU9gEf-I
 
 Date: 2018-12-21
+Author: Jonathan Blow
+
+## jblow-2019-04-05-compiler-programming-intrinsic-compare-swap
+
+Compiler Programming: Intrinsic for compare-and-swap.
+
+https://www.youtube.com/watch?v=s0Dk45RvMas
+
+Date: 2019-04-05
 Author: Jonathan Blow
 
 ## jblow-2019-04-05-compiler-programming-intrinsics-memcpy-memset
@@ -3773,6 +3800,15 @@ https://www.youtube.com/watch?v=4jo6L16j7c4
 Date: 2020-12-04
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2020-12-04-programming-lets-try-make-diagonal-lily
+
+Programming: Let's try to make Diagonal Lily work.
+
+https://www.youtube.com/watch?v=3jpHFt65-t4
+
+Date: 2020-12-04
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2020-12-04-programming-oceananigans-8
 
 Programming: Oceananigans (8)
@@ -5402,6 +5438,15 @@ https://www.youtube.com/watch?v=yEJCsOHsLr0
 Date: 2023-07-06
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2023-07-07-late-night-compiler-powered-by-eggs
+
+Late Night Compiler (powered by eggs and ham)
+
+https://www.youtube.com/watch?v=8in7s_Wj13g
+
+Date: 2023-07-07
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2023-07-08-compilerino
 
 Compilerino
@@ -6948,6 +6993,15 @@ Jai Meta-Programming is WILD
 https://www.youtube.com/watch?v=OpoxlJ9e3Qg
 
 Date: 2025-07-19
+Author: Tsoding Daily
+
+## tsoding-daily-2025-09-01-no-gpu-graphics-near-clipping-plane
+
+No-GPU graphics - Near Clipping Plane
+
+https://www.youtube.com/watch?v=MMB6pfJsx64
+
+Date: 2025-09-01
 Author: Tsoding Daily
 
 ## tsoding-daily-2025-11-28-i-streamed-programming-kick
