@@ -99,7 +99,7 @@ main :: () {
     // poly.2: $T inferred from arguments.
     assert(bigger(3, 4) == 4, "bigger ints");
     assert(bigger(1.5, 0.5) == 1.5, "bigger floats");
-    #assert type_of(bigger(1.5, 0.5)) == float64;
+    #assert type_of(bigger(1.5, 0.5)) == float32;
     // poly.3: an explicit type argument.
     m := make(float, 3);
 

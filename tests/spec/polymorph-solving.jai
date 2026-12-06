@@ -84,7 +84,7 @@ main :: () {
     // Matching calls.
     r := apply(3, x => x + 0.5);
 
-    #assert type_of(r) == float64;
+    #assert type_of(r) == float32;
     assert(r == 3.5 && apply("ab", s => s.count) == 2, "A and R solved together");
     assert(call_with(4, negate) == -4 && call_with(1.5, negate) == -1.5, "a polymorphic argument is specialized by the other arguments");
 

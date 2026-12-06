@@ -47,6 +47,11 @@ Player :: struct {
     name: string;
 }
 
+Npc :: struct {
+    name: string;
+    using entity: Entity;
+}
+
 Overlaid :: struct {
     whole: u32;
     #overlay(whole) low: u16;
@@ -160,14 +165,15 @@ main :: () {
 
     assert(exported_double(21) == 42);
 
-    // #as lets the containing struct convert to the member's type.
+    // #as lets the containing struct convert to the member's type, as `using` does.
     p: Player;
+    npc: Npc;
 
     take_entity :: (e: Entity) -> int {
         return e.id;
     }
 
-    assert(take_entity(p) == 7 && p.id == 7);
+    assert(take_entity(p) == 7 && p.id == 7 && take_entity(npc) == 7);
 
     // #overlay places the field at the start of the named field.
     o: Overlaid;

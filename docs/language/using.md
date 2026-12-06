@@ -45,7 +45,7 @@ A struct member declared with `using` is anonymous, so the nested value can be r
 
 A struct body can contain several `using` members, so one struct can use several interface structs. A `using` inside a struct can refer to a substruct or to a function. A struct defines a namespace, and `using` can bring its member variables into another struct's body. [@jblow-2015-01-21-q-after-data-oriented-demo, 0:24:27] [@jblow-stream-2019-09-04-compiler-factor-name-link-apart-from, 0:49:50] [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 1:11:52]
 
-If a function parameter has the type of a struct member marked `using`, the containing struct can be passed as the argument for that parameter. A `using` expression used by value produces a local copy on the stack. [@jblow-2015-01-21-data-oriented-demo-soa-composition, 0:33:31] [@jblow-2017-07-20-animation-control-1, 2:17:10]
+If a function parameter has the type of a struct member marked `using`, the containing struct can be passed as the argument for that parameter. A pointer to the containing struct can be passed for a pointer to the member, and it then points at the member. Two `using` members of the same type make the conversion an error. A `using` expression used by value produces a local copy on the stack. [@jblow-2015-01-21-data-oriented-demo-soa-composition, 0:33:31] [@jblow-2017-07-20-animation-control-1, 2:17:10]
 
 ## Parameters
 

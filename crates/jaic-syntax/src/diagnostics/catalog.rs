@@ -786,6 +786,8 @@ catalog! {
             "cannot cast <…> to <…>";
         ConvertCannotTo = "convert-cannot-to", Error,
             "cannot convert <…> to <…>";
+        ConvertAmbiguousMember = "convert-ambiguous-member", Error,
+            "<…> has more than one member that converts to <…>";
         ConvertNoOverloadMatches = "convert-no-overload-matches", Error,
             "no overload matches procedure type <…>";
         ConvertLiteralFloat32 = "convert-literal-float32", Warning,

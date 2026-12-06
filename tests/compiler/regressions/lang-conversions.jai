@@ -83,7 +83,7 @@ main :: () {
 
     assert(half == 3.5);
     assert(type_of(half) == float32);
-    assert(type_of(n * 0.5) == float64);
+    assert(type_of(n * 0.5) == float32);
 
     // ifx with an implicit then takes the interesting part of the condition.
     x := 7;

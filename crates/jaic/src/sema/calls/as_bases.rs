@@ -1,10 +1,10 @@
 //! Which struct types count as instances of a polymorphic struct or as having a given type as
-//! an `#as` base, for `$T/Struct` restrictions and bare polymorphic struct parameters.
+//! an `#as` or `using` base, for `$T/Struct` restrictions and bare polymorphic struct parameters.
 
 use super::{Compiler, E, Operand, Result, ScopeId, Span, TypeId, ast, value};
 
 impl Compiler {
-    /// Whether struct `ty` is `want` or reaches it through `#as` members.
+    /// Whether struct `ty` is `want` or reaches it through `#as` and `using` members.
     pub(super) fn has_as_base(&mut self, ty: TypeId, want: TypeId) -> bool {
         if ty == want {
             return true;
@@ -22,7 +22,7 @@ impl Compiler {
 
         fields
             .iter()
-            .filter(|f| f.as_)
+            .filter(|f| f.converts())
             .any(|f| self.has_as_base(f.ty, want))
             || self
                 .using_constant_bases(s, true)
@@ -117,7 +117,7 @@ impl Compiler {
 
         if let Some(found) = fields
             .iter()
-            .filter(|f| f.as_)
+            .filter(|f| f.converts())
             .find_map(|f| self.instance_or_as_base(ps, f.ty))
         {
             return Some(found);

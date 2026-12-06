@@ -1241,6 +1241,11 @@
     "diagnostic_contains": "cannot use `using` on"
   },
   {
+    "name": "negative/using-member-conversion-ambiguous",
+    "mode": "check-fail",
+    "diagnostic_contains": "`Twice` has more than one member that converts to `Base`"
+  },
+  {
     "name": "negative/using-name-declared",
     "mode": "check-fail",
     "diagnostic_contains": "`x` is already declared in this scope"

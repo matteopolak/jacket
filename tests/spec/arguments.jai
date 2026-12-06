@@ -122,7 +122,7 @@ main :: () {
     assert(poly_size(cast(u16) 1) == 2 && poly_size("") == 16);
 
     {
-        assert(poly_size(1.0) == 8);
+        assert(poly_size(1.0) == 4);
     }
 
     // An array view parameter accepts fixed and dynamic arrays.

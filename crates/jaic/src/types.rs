@@ -125,6 +125,14 @@ pub struct Field {
     pub span: Span,
 }
 
+impl Field {
+    /// Whether the containing struct converts to this member's type, by value and through a
+    /// pointer: members marked `#as` or `using` do.
+    pub fn converts(&self) -> bool {
+        self.as_ || self.using
+    }
+}
+
 /// How far laying out a struct has got.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LayoutState {

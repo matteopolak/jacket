@@ -90,6 +90,36 @@ get_id_value :: (b: Base) -> int {
     return b.id;
 }
 
+item_x :: (item: Slide_Item) -> int {
+    return item.x;
+}
+
+set_b :: (ib: *Interface_B, b: int) {
+    ib.b = b;
+}
+
+Wrapped :: struct(T: Type) {
+    tag: T;
+    using item: Slide_Item;
+}
+
+Poly_Base :: struct(T: Type) {
+    value: T;
+}
+
+Poly_Holder :: struct {
+    tag: u8;
+    using base: Poly_Base(int);
+}
+
+poly_value :: (b: *Poly_Base($T)) -> T {
+    return b.value;
+}
+
+poly_restricted :: (b: *$T/Poly_Base) -> int {
+    return xx b.value;
+}
+
 // Parameters: a `using` parameter, with a pointer type too.
 Pt :: struct {
     x: int;
@@ -209,6 +239,19 @@ main :: () {
     st.a = 2;
     st.b = 3;
     assert(st.item.x + st.ia.a + st.ib.b == 6 && st.x + st.a + st.b == 6, "several using members, short and full paths");
+
+    // The containing struct can be passed for a parameter of a `using` member's type, by value
+    // and through a pointer, which points at the member wherever it sits in the struct.
+    set_b(*st, 30);
+    assert(item_x(st) == 1 && st.ib.b == 30, "a using member converts by value and by pointer");
+
+    w: Wrapped(u16);
+    w.x = 4;
+    assert(item_x(w) == 4 && cast(*void) *w.item != cast(*void) *w, "a using member of a polymorphic struct converts");
+
+    ph: Poly_Holder;
+    ph.value = 11;
+    assert(poly_value(*ph) == 11 && poly_restricted(*ph) == 11, "a using member of a polymorphic type matches its parameter");
 
     // A pointer member promotes the pointee and writes through it.
     m: Meta;

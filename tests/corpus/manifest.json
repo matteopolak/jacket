@@ -1894,20 +1894,6 @@
       }
     },
     {
-      "id": "rule-using-4",
-      "source": "negative/rule-using-4.jai",
-      "sha256": "6ddc536c618e6bea299638802d0ff5ab8d20cdfd2cc00c1008dacbb850e7c7ec",
-      "suite": "negative",
-      "feature": "using without #as does not convert to the embedded type",
-      "kind": "negative",
-      "target": "host",
-      "dependencies": [],
-      "negative": {
-        "check": "argument of type `Plain` does not match parameter type `Inner`",
-        "code": "call-mismatch"
-      }
-    },
-    {
       "id": "rule-scope-3",
       "source": "negative/rule-scope-3.jai",
       "sha256": "d2dede595439a2d9f4a468245ad64591cab44eb8c2fd1aebf9c5ad17fc75aa94",
@@ -3988,20 +3974,6 @@
       "negative": {
         "check": "in call to `check`: could not infer polymorphic type `$T`",
         "code": "call-mismatch"
-      }
-    },
-    {
-      "id": "struct-conversion-without-as",
-      "source": "negative/struct-conversion-without-as.jai",
-      "sha256": "bc902613e06a1bc91025664d00ab0b865a7955098ebde0e313f5bd918e14db1e",
-      "suite": "negative",
-      "feature": "A using field converts its outer struct implicitly only when marked #as",
-      "kind": "negative",
-      "target": "host",
-      "dependencies": [],
-      "negative": {
-        "check": "type mismatch: expected `Vehicle`, found `Moto`",
-        "code": "type-mismatch"
       }
     },
     {

@@ -134,7 +134,7 @@ impl Compiler {
                 })
             }
             (TypeKind::Struct(_), _) => {
-                let offset = self.as_offset(from, to).unwrap();
+                let offset = self.subtype_offset(from, to, span)?.unwrap();
                 let (_, addr) = self.address_of(f, op, span)?;
                 let field = f.b.ptr_offset(addr, offset);
 
@@ -147,7 +147,7 @@ impl Compiler {
                 let offset = if *inner == to {
                     0
                 } else {
-                    self.as_offset(*inner, to).unwrap()
+                    self.subtype_offset(*inner, to, span)?.unwrap()
                 };
                 let (_, v) = self.rvalue(f, op, span)?;
 
@@ -162,8 +162,8 @@ impl Compiler {
                     && self.as_offset(*inner, *target).is_none()
                     && self.as_offset(*inner, to).is_some() =>
             {
-                // `*Wrapper` → its `#as` member's pointer value: load the member.
-                let offset = self.as_offset(*inner, to).unwrap();
+                // `*Wrapper` → its `#as` or `using` member's pointer value: load the member.
+                let offset = self.subtype_offset(*inner, to, span)?.unwrap();
                 let (_, v) = self.rvalue(f, op, span)?;
 
                 Ok(Operand::Place {
@@ -174,9 +174,9 @@ impl Compiler {
             (TypeKind::Pointer(inner), TypeKind::Pointer(target))
                 if *target != TypeId::VOID && *inner != TypeId::VOID =>
             {
-                // Unrelated pointee types have no `#as` path between them: the cast keeps the
-                // address as it is.
-                let offset = self.as_offset(*inner, *target).unwrap_or(0);
+                // Unrelated pointee types have no `#as` or `using` path between them: the cast
+                // keeps the address as it is.
+                let offset = self.subtype_offset(*inner, *target, span)?.unwrap_or(0);
                 let (_, v) = self.rvalue(f, op, span)?;
                 let val = f.b.ptr_offset(v, offset);
 
@@ -186,12 +186,12 @@ impl Compiler {
                     val,
                 })
             }
-            // `*Wrapper` → the value of its `#as` member (`#as id: u32`).
+            // `*Wrapper` → the value of its `#as` or `using` member (`#as id: u32`).
             (TypeKind::Pointer(inner), _)
                 if self.ty.types.as_struct(*inner).is_some()
                     && self.as_offset(*inner, to).is_some() =>
             {
-                let offset = self.as_offset(*inner, to).unwrap();
+                let offset = self.subtype_offset(*inner, to, span)?.unwrap();
                 let (_, v) = self.rvalue(f, op, span)?;
 
                 Ok(Operand::Place {

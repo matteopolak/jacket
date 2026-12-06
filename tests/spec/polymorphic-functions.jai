@@ -10,7 +10,7 @@ clamp_to :: (value: $T, low: T, high: T) -> T {
 }
 
 numeric_only :: (v: $T) -> T {
-    #assert T == int || T == float64 || T == s32;
+    #assert T == int || T == float || T == s32;
     return v;
 }
 

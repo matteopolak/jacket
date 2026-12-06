@@ -1,7 +1,8 @@
 //! The cost of an implicit conversion and the offset of a subtype.
 use super::{EXACT, INT_TO_FLOAT, LITERAL, POINTER, SUBTYPE, TO_ANY, WIDEN};
-use crate::sema::{Compiler, Span, TypeId};
-use crate::types::{ArrayKind, TypeKind};
+use crate::diagnostics::Code;
+use crate::sema::{Compiler, Diagnostic, Result, Span, TypeId};
+use crate::types::{ArrayKind, Field, TypeKind};
 
 impl Compiler {
     /// Whether an argument known only by its type fact may convert to `to`, for tools that
@@ -170,7 +171,7 @@ impl Compiler {
                     return Some(POINTER);
                 }
 
-                // *Derived → *Base through `#as` members.
+                // *Derived → *Base through `#as` and `using` members.
                 if self.as_offset(*f, *t).is_some() {
                     return Some(SUBTYPE);
                 }
@@ -240,28 +241,110 @@ impl Compiler {
         }
     }
 
-    /// Offset of a `#as` member of type `to` inside struct `from` (searching recursively).
+    /// Offset of the member of type `to` that struct `from` converts to through `#as` and
+    /// `using` members, searching nested members too. When several members qualify, this is the
+    /// first; `subtype_offset` reports that case.
     pub fn as_offset(&mut self, from: TypeId, to: TypeId) -> Option<u64> {
-        let s = self.ty.types.as_struct(from)?;
+        self.subtype_members(from, to).first().map(|m| m.offset)
+    }
+
+    /// The offset of the member of type `to` that struct `from` converts to, `None` when there
+    /// is none, and an error when the nearest such members are more than one.
+    pub(in crate::sema) fn subtype_offset(
+        &mut self,
+        from: TypeId,
+        to: TypeId,
+        span: Span,
+    ) -> Result<Option<u64>> {
+        let members = self.subtype_members(from, to);
+
+        if members.len() < 2 {
+            return Ok(members.first().map(|m| m.offset));
+        }
+
+        let mut d = Diagnostic::new(
+            Code::ConvertAmbiguousMember,
+            span,
+            format!(
+                "`{}` has more than one member that converts to `{}`",
+                self.ty.types.name(from),
+                self.ty.types.name(to)
+            ),
+        );
+
+        for member in &members {
+            d = d.with_note(member.span, format!("`{}` is one", member.path));
+        }
+
+        Err(Box::new(
+            d.with_help("name the member, as in `value.member`"),
+        ))
+    }
+
+    /// The nearest members of type `to` that struct `from` converts to through `#as` and
+    /// `using` members: a member directly in `from` hides those nested deeper, as a direct
+    /// field name hides a promoted one.
+    fn subtype_members(&mut self, from: TypeId, to: TypeId) -> Vec<Subtype> {
+        let Some(s) = self.ty.types.as_struct(from) else {
+            return Vec::new();
+        };
 
         if self.layout_struct(s, Span::NONE).is_err() {
-            return None;
+            return Vec::new();
         }
 
         let fields = self.ty.types.struct_info(s).fields.clone();
+        let name = |field: &Field| {
+            field
+                .name
+                .map_or_else(|| "_".to_string(), |n| n.to_string())
+        };
+        let direct: Vec<Subtype> = fields
+            .iter()
+            .filter(|field| field.converts() && field.ty == to)
+            .map(|field| Subtype {
+                offset: field.offset,
+                path: name(field),
+                span: field.span,
+            })
+            .collect();
 
-        for field in fields.iter() {
-            if field.as_ {
-                if field.ty == to {
-                    return Some(field.offset);
+        if !direct.is_empty() {
+            return direct;
+        }
+
+        let mut nearest: Vec<(usize, Subtype)> = Vec::new();
+
+        for field in fields.iter().filter(|field| field.converts()) {
+            for inner in self.subtype_members(field.ty, to) {
+                let depth = inner.path.matches('.').count();
+
+                if nearest.first().is_some_and(|(d, _)| *d < depth) {
+                    continue;
                 }
 
-                if let Some(inner) = self.as_offset(field.ty, to) {
-                    return Some(field.offset + inner);
+                if nearest.first().is_some_and(|(d, _)| *d > depth) {
+                    nearest.clear();
                 }
+
+                nearest.push((
+                    depth,
+                    Subtype {
+                        offset: field.offset + inner.offset,
+                        path: format!("{}.{}", name(field), inner.path),
+                        span: inner.span,
+                    },
+                ));
             }
         }
 
-        None
+        nearest.into_iter().map(|(_, member)| member).collect()
     }
+}
+
+/// A member a struct converts to: where it is, the member path to it and its declaration.
+struct Subtype {
+    offset: u64,
+    path: String,
+    span: Span,
 }

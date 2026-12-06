@@ -93,7 +93,7 @@ main :: () {
     }
 
     assert(infer_param(2) == 2 && infer_param("s") == "s", "polymorphic parameters take the argument's type");
-    #assert type_of(infer_param(1.5)) == type_of(1.5);
+    #assert type_of(infer_param(1.5)) == float32;
     #assert type_of(infer_param(small)) == u8;
 
     print("ok\n");

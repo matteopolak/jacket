@@ -31,6 +31,7 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - `cast(float128) 0.1` holds the nearest float128 to the written number.
 - `#foreign_library` and `#foreign_system_library` compile again with a deprecation warning; `jacket migrate` rewrites them.
 - Windows programs find the DLLs they link beside the executable, and jacket accepts backslashes in dependency paths.
+- A struct converts to the type of a plain `using` member, by value and by pointer, as with `#as`.
 
 #### Standard library
 

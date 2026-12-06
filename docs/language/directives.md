@@ -52,7 +52,7 @@ An `overlay` declaration overlays one struct member over another. `#overlay` pla
 #overlay (r) using vec: Vector4;
 ```
 
-Within a struct, `#as using` declares a `using` member. A `#as` directive on a struct field lets the containing struct be implicitly treated as that field's type. [@jblow-stream-2025-03-28-late-night-overhead-map-club, 1:19:38] [@reddit-2025-01-17-how-polymorphism-done-jai-m7l1h8k]
+Within a struct, `#as using` declares a `using` member. A `#as` directive on a struct field lets the containing struct be implicitly treated as that field's type, as a `using` member does. [@jblow-stream-2025-03-28-late-night-overhead-map-club, 1:19:38] [@reddit-2025-01-17-how-polymorphism-done-jai-m7l1h8k]
 
 ```jai
 #as using entity: Entity;
