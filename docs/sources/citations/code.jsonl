@@ -936,6 +936,7 @@
 {"declaration": "Compiler.Code_Procedure_Call", "key": "dbechrd/jai-assertive", "locator": "module.jai:115", "tier": "code", "date": "2024-12-23"}
 {"declaration": "Compiler.Code_Procedure_Call", "key": "electro593/just-an-idea", "locator": "server/src/modules/Ast_Visitor.jai:126", "tier": "code", "date": "2026-11-06"}
 {"declaration": "Compiler.Code_Procedure_Call", "key": "ivo-balbaert/the_way_to_jai", "locator": "examples/26/26.23_get_variable_name.jai:6", "tier": "code", "date": "2026-06-11"}
+{"declaration": "Compiler.Code_Procedure_Call", "key": "sjorsdonkers/yield-jai", "locator": "src/yield.jai:290", "tier": "code", "date": "2025-05-04"}
 {"declaration": "Compiler.Code_Procedure_Header", "key": "evocn/graphics", "locator": "modules/ctags/module.jai:74", "tier": "code", "date": "2026-11-24"}
 {"declaration": "Compiler.Code_Procedure_Header", "key": "irvingwash/mechjet", "locator": "build.jai:27", "tier": "code", "date": "2026-10-15"}
 {"declaration": "Compiler.Code_Procedure_Header", "key": "orangelightning219/jai-format", "locator": "tests/tests.jai:83", "tier": "code", "date": "2026-11-26"}
@@ -3240,6 +3241,7 @@
 {"declaration": "prelude.Logger", "key": "dbechrd/jai-trivial", "locator": "module.jai:279", "tier": "code", "date": "2026-08-16"}
 {"declaration": "prelude.Logger", "key": "sjorsdonkers/toml-jai", "locator": "examples/first.jai:221", "tier": "code", "date": "2026-05-02"}
 {"declaration": "prelude.Newstring", "key": "petengine/petengine", "locator": "source/common/arena.jai:195", "tier": "code", "date": "2026-11-07"}
+{"declaration": "prelude.Procedure_Flags", "key": "rluba/jai-tracy", "locator": "src/instrument.jai:60", "tier": "code", "date": "2026-09-14"}
 {"declaration": "prelude.Procedure_Flags", "key": "thegag96/jai-egl", "locator": "modules/EGL/module.jai:27", "tier": "code", "date": "2026-08-27"}
 {"declaration": "prelude.Resizable_Array", "key": "rluba/jai-postgres", "locator": "module.jai:439", "tier": "code", "date": "2026-12-03"}
 {"declaration": "prelude.Resizable_Array", "key": "rluba/jaison", "locator": "typed.jai:479", "tier": "code", "date": "2026-04-19"}

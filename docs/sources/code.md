@@ -2144,6 +2144,12 @@ https://github.com/rluba/jai-redis
 
 Commit: 253391ac1df1a7435633370336a0814a301ad349
 
+## rluba/jai-tracy
+
+https://github.com/rluba/jai-tracy
+
+Commit: 53f1e8aa4efe917e210d113a5ea84ac93f3ee510
+
 ## rluba/jaison
 
 https://github.com/rluba/jaison

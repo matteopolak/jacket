@@ -315,6 +315,13 @@ impl Exporter<'_> {
                     let header = self.resolved_header(p);
 
                     rec.ptr("resolved_procedure_expression", header);
+
+                    if self.c.as_deref().is_some_and(|c| c.proc(p).is_macro) {
+                        let block = self.macro_expansion_block(p, header);
+
+                        rec.ptr("macro_expansion_block", block);
+                    }
+
                     // The call's type: its first return.
                     let first = match self.r.item(header, "returns", Some(0)) {
                         Some(Item::Ref(ret)) => Some(ret),

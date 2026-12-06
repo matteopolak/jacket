@@ -53,7 +53,7 @@ impl Exporter<'_> {
             }
             ast::ExprKind::ProcType(header) => {
                 let lit = ast::ProcLit::new(header.clone(), None);
-                let value = self.proc(&lit, &[], None, expr.span);
+                let value = self.proc_type(&lit, expr.span);
 
                 rec.ptr("type_valued_expression", value)
                     .int("inst_flags", inst_flags::TYPE_OF_PROCEDURE);
