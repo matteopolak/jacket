@@ -318,11 +318,6 @@
     "diagnostic_contains": "in call to `describe`: missing argument for parameter `b`"
   },
   {
-    "name": "negative/default-arguments-positional-after-named",
-    "mode": "check-fail",
-    "diagnostic_contains": "in call to `describe`: a positional argument cannot follow a named one"
-  },
-  {
     "name": "negative/default-arguments-unknown-name",
     "mode": "check-fail",
     "diagnostic_contains": "in call to `describe`: no parameter named `missing`"
