@@ -37,10 +37,52 @@ pub(crate) struct Directive {
     pub end: usize,
     /// Inside an `#if` block rather than directly at the top level.
     pub nested: bool,
+    /// The target comparisons the `#if` blocks around it need (`("OS", "LINUX")`): a target
+    /// that fails one does not have this directive.
+    pub when: Vec<(String, String)>,
     pub visibility: Visibility,
     /// `using Name :: #import "X"` (or a bare `using #import "X"`): the names of `X` are the
     /// importing file's own to export, narrowed by the `using,only`/`using,except` list.
     pub reexport: Option<Reexport>,
+}
+
+impl Directive {
+    /// Whether a program for `target` has this directive: every target comparison around it
+    /// holds there.
+    pub(crate) fn applies_to(&self, target: &Target) -> bool {
+        self.when.iter().all(|(setting, member)| {
+            let actual = match setting.as_str() {
+                "OS" => &target.os,
+                "CPU" => &target.cpu,
+                _ => &target.architecture,
+            };
+
+            actual == member
+        })
+    }
+}
+
+/// The members `OS`, `CPU` and `ARCHITECTURE` have in a program's target.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Target {
+    pub os: String,
+    pub cpu: String,
+    pub architecture: String,
+}
+
+impl Target {
+    /// The target `options` build for.
+    pub(crate) fn of(options: &jaic::sema::Options) -> Self {
+        Target {
+            os: jaic::target::os_member(options.os).to_owned(),
+            cpu: jaic::target::cpu_member(options.cpu).to_owned(),
+            architecture: jaic::target::architecture_member(
+                options.cpu,
+                options.layout.ptr_bytes() as u32,
+            )
+            .to_owned(),
+        }
+    }
 }
 
 /// Which of an imported module's names a `using` import passes on.
@@ -250,6 +292,16 @@ fn directive(tokens: &[Token], path: &str, name: Option<String>, item: &TopLevel
         name,
         end: end as usize,
         nested: item.nested,
+        when: item
+            .when
+            .iter()
+            .map(|test| {
+                (
+                    test.setting.as_str().to_owned(),
+                    test.member.as_str().to_owned(),
+                )
+            })
+            .collect(),
         visibility: item.visibility,
         reexport: None,
     }

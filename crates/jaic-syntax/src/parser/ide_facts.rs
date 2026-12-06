@@ -143,14 +143,28 @@ pub enum TopLevelKind<'a> {
     ModuleParameters(&'a ModuleParametersStmt),
 }
 
+/// A comparison of a target setting with a member, such as `OS == .LINUX`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TargetTest {
+    /// `OS`, `CPU` or `ARCHITECTURE`.
+    pub setting: Sym,
+    /// The member it is compared with (`LINUX`).
+    pub member: Sym,
+}
+
 /// A statement of a file's top level, `#if` branches included.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct TopLevel<'a> {
     pub kind: TopLevelKind<'a>,
     pub span: Span,
     pub visibility: Visibility,
     /// Inside a top-level `#if` branch rather than directly at the top level.
     pub nested: bool,
+    /// The target comparisons every enclosing `#if` branch needs to hold, when its condition is
+    /// made of them (`OS == .LINUX && CPU == .X64`): the statement is only in the program of a
+    /// target that satisfies all of them. Any other condition adds nothing, as the syntax
+    /// cannot tell what it holds for.
+    pub when: Vec<TargetTest>,
 }
 
 /// The declarations, imports, loads and asserts of `file`'s top level, in source order. A scope
@@ -161,6 +175,7 @@ pub fn top_level(file: &File) -> Vec<TopLevel<'_>> {
         stmts: &'a [Stmt],
         mut visibility: Visibility,
         nested: bool,
+        when: &[TargetTest],
         out: &mut Vec<TopLevel<'a>>,
     ) {
         for stmt in stmts {
@@ -170,8 +185,11 @@ pub fn top_level(file: &File) -> Vec<TopLevel<'_>> {
                     continue;
                 }
                 StmtKind::StaticIf(branches) => {
-                    walk(&branches.then_branch, visibility, true, out);
-                    walk(&branches.else_branch, visibility, true, out);
+                    let mut then_when = when.to_vec();
+
+                    then_when.extend(target_tests(&branches.cond).unwrap_or_default());
+                    walk(&branches.then_branch, visibility, true, &then_when, out);
+                    walk(&branches.else_branch, visibility, true, when, out);
 
                     continue;
                 }
@@ -191,6 +209,7 @@ pub fn top_level(file: &File) -> Vec<TopLevel<'_>> {
                 span: stmt.span,
                 visibility,
                 nested,
+                when: when.to_vec(),
             });
 
             // A `#module_parameters` body declares names importers can use, so they are the
@@ -198,15 +217,41 @@ pub fn top_level(file: &File) -> Vec<TopLevel<'_>> {
             if let StmtKind::ModuleParameters(params) = &stmt.kind
                 && let Some(body) = &params.body
             {
-                walk(&body.stmts, Visibility::Export, nested, out);
+                walk(&body.stmts, Visibility::Export, nested, when, out);
             }
         }
     }
 
     let mut out = Vec::new();
 
-    walk(&file.stmts, Visibility::Export, false, &mut out);
+    walk(&file.stmts, Visibility::Export, false, &[], &mut out);
     out
+}
+
+/// The target comparisons an `#if` condition is made of (`OS == .LINUX && CPU == .X64`), or
+/// `None` when it is anything else.
+fn target_tests(cond: &Expr) -> Option<Vec<TargetTest>> {
+    match &cond.kind {
+        ExprKind::Binary(BinOp::And, left, right) => {
+            let mut tests = target_tests(left)?;
+
+            tests.extend(target_tests(right)?);
+            Some(tests)
+        }
+        ExprKind::Binary(BinOp::Eq, left, right) => {
+            let (ExprKind::Ident(setting), ExprKind::InferredMember(member)) =
+                (&left.kind, &right.kind)
+            else {
+                return None;
+            };
+
+            matches!(setting.as_str(), "OS" | "CPU" | "ARCHITECTURE").then_some(vec![TargetTest {
+                setting: *setting,
+                member: member.name,
+            }])
+        }
+        _ => None,
+    }
 }
 
 /// The `#insert` statements of `file`'s top level (`#if` branches included), each with the
@@ -505,6 +550,34 @@ mod tests {
                 (Export, false),
                 (Module, false),
                 (Module, false)
+            ]
+        );
+    }
+
+    #[test]
+    fn top_level_records_the_target_tests_of_its_if_branches() {
+        let file = parse(
+            "#if OS == .LINUX && CPU == .X64 { a :: 1; #if ARCHITECTURE == .X86 { b :: 2; } else { c :: 3; } }\n#if OS == .MACOS || X { d :: 4; }\n#if OS == .WINDOWS { } else { e :: 5; }\nf :: 6;\n",
+        );
+        let tests: Vec<Vec<String>> = top_level(&file.file)
+            .iter()
+            .map(|t| {
+                t.when
+                    .iter()
+                    .map(|w| format!("{} {}", w.setting.as_str(), w.member.as_str()))
+                    .collect()
+            })
+            .collect();
+
+        assert_eq!(
+            tests,
+            [
+                vec!["OS LINUX", "CPU X64"],
+                vec!["OS LINUX", "CPU X64", "ARCHITECTURE X86"],
+                vec!["OS LINUX", "CPU X64"],
+                vec![],
+                vec![],
+                vec![],
             ]
         );
     }

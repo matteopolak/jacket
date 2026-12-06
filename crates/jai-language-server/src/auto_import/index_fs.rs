@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use super::{Index, Sources};
+use crate::exports::Target;
 use crate::project::{self};
 
 /// The sources and index of a request as the project walk's file system: scans are cached
@@ -11,6 +12,9 @@ use crate::project::{self};
 pub(super) struct IndexFs<'a, 's> {
     sources: &'a Sources<'s>,
     index: std::cell::RefCell<&'a mut Index>,
+    /// The target a program is built for: a `#load` under an `#if` it does not satisfy brings
+    /// nothing in. Without one, every `#load` counts.
+    target: Option<Target>,
 }
 
 impl<'a, 's> IndexFs<'a, 's> {
@@ -18,6 +22,20 @@ impl<'a, 's> IndexFs<'a, 's> {
         IndexFs {
             sources,
             index: std::cell::RefCell::new(index),
+            target: None,
+        }
+    }
+
+    /// The files `target`'s program loads: the `#load`s under an `#if` another target takes
+    /// (the POSIX declarations of every other platform) are left out.
+    pub(super) fn for_target(
+        sources: &'a Sources<'s>,
+        index: &'a mut Index,
+        target: Target,
+    ) -> Self {
+        IndexFs {
+            target: Some(target),
+            ..Self::new(sources, index)
         }
     }
 }
@@ -50,6 +68,11 @@ impl project::ProjectFs for IndexFs<'_, '_> {
 
         scan.loads
             .iter()
+            .filter(|load| {
+                self.target
+                    .as_ref()
+                    .is_none_or(|target| load.applies_to(target))
+            })
             .map(|load| self.sources.key(&project::normalize(&dir.join(&load.path))))
             .collect()
     }

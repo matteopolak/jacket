@@ -42,6 +42,7 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - Diagnostics stay in source order after an edit.
 - Renaming a struct field also renames its uses through an indexing operator, such as `b[2].field = x`.
 - Inlay hints on `for` loops read as `for value: T, index: s64: xs` and cover custom iterators. (#95, @Sorrow-Scarlet)
+- Auto-import completion skips the files a module loads for other platforms, so imports appear sooner.
 
 ## [0.44.0] - 2026-12-02
 

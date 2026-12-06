@@ -1154,3 +1154,38 @@ fn first_completion_scans_each_stdlib_file_once() {
         "{reads:?}"
     );
 }
+
+/// A module that loads one file per platform offers what the session's target loads: the files
+/// under another target's `#if` are not read, so their names are not offered.
+#[test]
+fn a_module_offers_the_names_of_the_files_its_target_loads() {
+    let dir = project(
+        "target-loads",
+        &[
+            ("main.jai", "main :: () { platform_ }"),
+            (
+                "modules/Platform/module.jai",
+                "#if OS == .LINUX && CPU == .X64 { #load \"linux.jai\"; }\n#if OS == .WINDOWS { #load \"windows.jai\"; }\n#load \"common.jai\";",
+            ),
+            ("modules/Platform/linux.jai", "platform_linux :: () {}"),
+            ("modules/Platform/windows.jai", "platform_windows :: () {}"),
+            ("modules/Platform/common.jai", "platform_common :: () {}"),
+        ],
+    );
+    let mut environment = modules_environment(Some(jaic::target::TargetOs::Linux));
+    let configured = std::mem::replace(&mut environment.options, Box::new(|_| unreachable!()));
+
+    environment.options = Box::new(move |main| {
+        let mut options = configured(main);
+
+        options.cpu = jaic::target::TargetCpu::X64;
+        options
+    });
+    let mut s = Session::with_environment(Limits::default(), environment);
+    let text = "main :: () { platform_ }";
+    let list = complete_at(&mut s, &dir.join("main.jai"), text, "platform_");
+
+    assert!(!auto(&list, "platform_linux").is_empty(), "{list:?}");
+    assert!(!auto(&list, "platform_common").is_empty(), "{list:?}");
+    assert!(auto(&list, "platform_windows").is_empty(), "{list:?}");
+}

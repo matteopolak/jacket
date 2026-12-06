@@ -25,8 +25,9 @@ impl Sources<'_> {
             return known.clone();
         }
 
+        let target = crate::exports::Target::of(&self.options(&key));
         let closure = Rc::new(project::load_closure(
-            &IndexFs::new(self, index),
+            &IndexFs::for_target(self, index, target),
             &key,
             MAX_LOADED,
         ));
@@ -548,13 +549,19 @@ impl SharedStdlib {
             && self.stamps.iter().all(|(path, stamp)| {
                 !sources.stopped() && sources.env.fs.stamp(path) == Some(*stamp)
             })
-            && self.options.iter().all(|(root, (import_paths, preload))| {
-                if sources.stopped() {
-                    return false;
-                }
+            && self
+                .options
+                .iter()
+                .all(|(root, (import_paths, preload, target))| {
+                    if sources.stopped() {
+                        return false;
+                    }
 
-                let options = (sources.env.options)(root);
-                options.import_paths == *import_paths && options.preload == *preload
-            })
+                    let options = (sources.env.options)(root);
+
+                    options.import_paths == *import_paths
+                        && options.preload == *preload
+                        && crate::exports::Target::of(&options) == *target
+                })
     }
 }

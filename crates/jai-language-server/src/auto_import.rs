@@ -340,8 +340,9 @@ pub(crate) struct Sources<'a> {
 
 /// The paths a module list was read from (keys, with their stamps), the options asked for
 /// (import paths and Preload by root), and whether anything else went into it.
-/// The options a module list depends on: import paths and Preload.
-type AskedOptions = (Vec<PathBuf>, Option<PathBuf>);
+/// The options a module list depends on: import paths, Preload and the target (which decides the
+/// files a `#load` under `#if OS == ...` brings in).
+type AskedOptions = (Vec<PathBuf>, Option<PathBuf>, crate::exports::Target);
 
 #[derive(Default)]
 struct Recorded {
@@ -468,7 +469,11 @@ impl Sources<'_> {
         if let Some(recorded) = self.recording.borrow_mut().as_mut() {
             recorded.options.insert(
                 root.to_path_buf(),
-                (options.import_paths.clone(), options.preload.clone()),
+                (
+                    options.import_paths.clone(),
+                    options.preload.clone(),
+                    crate::exports::Target::of(&options),
+                ),
             );
         }
 

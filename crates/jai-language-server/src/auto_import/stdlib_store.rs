@@ -22,11 +22,11 @@ use jaic::parser::ide_facts::Visibility;
 
 use super::Module;
 use super::module_index::SharedStdlib;
-use crate::exports::Decl;
+use crate::exports::{Decl, Target};
 use crate::model::CompletionKind;
 
 /// Changes whenever the layout below does.
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
 
 const MAGIC: &[u8; 8] = b"jailsp-s";
 
@@ -105,7 +105,7 @@ fn encode(shared: &SharedStdlib) -> Option<Vec<u8>> {
 
     out.count(shared.options.len());
 
-    for (root, (import_paths, preload)) in &shared.options {
+    for (root, (import_paths, preload, target)) in &shared.options {
         out.path(root)?;
         out.count(import_paths.len());
 
@@ -118,6 +118,10 @@ fn encode(shared: &SharedStdlib) -> Option<Vec<u8>> {
         if let Some(preload) = preload {
             out.path(preload)?;
         }
+
+        out.str(&target.os);
+        out.str(&target.cpu);
+        out.str(&target.architecture);
     }
 
     let body = out.0;
@@ -161,7 +165,13 @@ fn decode(file: &[u8]) -> Option<SharedStdlib> {
                 None
             };
 
-            Some((root, (import_paths, preload)))
+            let target = Target {
+                os: input.str()?,
+                cpu: input.str()?,
+                architecture: input.str()?,
+            };
+
+            Some((root, (import_paths, preload, target)))
         })
         .collect::<Option<Vec<_>>>()?;
 
