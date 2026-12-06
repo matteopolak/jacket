@@ -663,6 +663,16 @@
     "interpreter_only": true
   },
   {
+    "name": "curl-module-system-library-parameter",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "the system libcurl, which has no wasm build"
+    ]
+  },
+  {
     "name": "dead-code-elimination",
     "interpreter_only": true,
     "uses_dead_code_elimination": true
