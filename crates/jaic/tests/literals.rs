@@ -42,9 +42,9 @@ fn equal_string_literals_stay_unchanged_when_a_copy_is_written() {
 }
 
 #[test]
-fn decimal_precision_counts_fractional_digits_and_ignores_trailing_zeros() {
+fn decimal_literals_are_float64_whatever_their_fractional_digits() {
     check(
-        "#assert(type_of(16777216.0) == float32); #assert(type_of(12345678.5) == float32); #assert(type_of(0.1234567) == float32); #assert(type_of(0.12345678) == float64); #assert(type_of(0.123456789) == float64); #assert(type_of(0.300000000000) == float32); #assert(type_of(1.1234_5678) == float64);",
+        "#assert(type_of(16777216.0) == float64); #assert(type_of(12345678.5) == float64); #assert(type_of(0.1234567) == float64); #assert(type_of(0.12345678) == float64); #assert(type_of(0.123456789) == float64); #assert(type_of(0.300000000000) == float64); #assert(type_of(1.1234_5678) == float64);",
     );
 }
 
@@ -189,8 +189,11 @@ fn literal_record_flags(literal: &str) -> i64 {
 #[test]
 fn literal_records_preserve_precision_radix_and_sign_flags() {
     assert_eq!(literal_record_flags("0.12345678"), 0x1 | 0x4 | 0x100);
-    assert_eq!(literal_record_flags("0.123456789"), 0x1 | 0x4 | 0x200);
-    assert_eq!(literal_record_flags("1.0e39"), 0x1 | 0x4 | 0x200);
+    assert_eq!(
+        literal_record_flags("0.123456789"),
+        0x1 | 0x4 | 0x100 | 0x200
+    );
+    assert_eq!(literal_record_flags("1.0e39"), 0x1 | 0x4 | 0x100 | 0x200);
     assert_eq!(
         literal_record_flags("-0.12345678"),
         0x1 | 0x4 | 0x40 | 0x100

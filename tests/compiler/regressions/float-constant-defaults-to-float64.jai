@@ -1,0 +1,66 @@
+// An untyped float constant with no type from its context is a float64, however few digits it has.
+// A context that asks for float32 gives it that type.
+#import "Basic";
+
+PLAIN :: 0.5;
+TYPED: float32 : 0.5;
+
+identity :: (v: $T) -> T {
+    return v;
+}
+
+width :: (v: float32) -> int {
+    return 32;
+}
+
+width :: (v: float64) -> int {
+    return 64;
+}
+
+takes32 :: (v: float32) -> float32 {
+    return v;
+}
+
+main :: () {
+    // Locals, `$T` arguments, `Any`, and constants.
+    assert(type_of(1.5) == float64);
+    assert(type_of(identity(1.5)) == float64);
+    assert(type_of(PLAIN) == float64);
+    assert(type_of(TYPED) == float32);
+
+    any: Any = 1.5;
+
+    assert(any.type == type_info(float64));
+
+    local := 2.5;
+
+    assert(type_of(local) == float64);
+
+    // An integer meeting an untyped constant becomes the float the context expects.
+    n := 7;
+    wide := n * 0.5;
+    narrow: float32 = n * 0.5;
+
+    assert(type_of(wide) == float64);
+    assert(narrow == 3.5);
+
+    values: [4] float32;
+
+    for 0..3 {
+        values[it] = (it - 1.25) * 0.5;
+    }
+
+    assert(values[3] == 0.875);
+
+    // Between float overloads, a literal float32 holds as written prefers the float32 one.
+    assert(width(2.5) == 32);
+    assert(width(0.1) == 32);
+    assert(width(1.2345678901234) == 64);
+    assert(takes32(0.25) == 0.25);
+
+    // The parameter of the only procedure called gives an argument its float type.
+    assert(takes32(n * 14.0) == 98);
+    assert(takes32(v = n / 4.0) == 1.75);
+
+    print("ok\n");
+}

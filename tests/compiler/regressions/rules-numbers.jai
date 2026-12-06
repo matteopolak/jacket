@@ -19,10 +19,10 @@ main :: () {
 
     #assert type_of(small) == s64;
 
-    // num.3: an untyped float literal is float32 unless it needs float64 precision.
+    // num.3: an untyped float literal is float64.
     short := 0.75;
 
-    #assert type_of(short) == float32;
+    #assert type_of(short) == float64;
 
     // num.4: an untyped float literal prefers a float32 overload.
     assert(which(1.5) == 32, "untyped float literal picks the float32 overload");

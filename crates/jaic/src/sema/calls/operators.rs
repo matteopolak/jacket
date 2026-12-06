@@ -602,6 +602,8 @@ impl Compiler {
         let mut emit_failure = None;
 
         for attempt in attempts {
+            self.note_float_arguments(f, &attempt.procs, &attempt.args, span);
+
             let (best, errors) = self.rank_candidates(&attempt.procs, &attempt.args, span);
 
             if best.is_empty() {

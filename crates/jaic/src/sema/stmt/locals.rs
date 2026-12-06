@@ -15,7 +15,7 @@ impl Compiler {
     /// Remember the type a local declaration was given, for metaprograms reading the syntax tree.
     ///
     /// The first type stays, as a declaration lowered again (a macro body expanded twice) has the
-    /// same one; a float local lowered again has the type its uses settled, which replaces it.
+    /// same one; a float local lowered again has the type its uses resolved, which replaces it.
     fn note_local_decl_type(&mut self, key: (ast::AstId, usize), ty: TypeId, replace: bool) {
         let note = move |c: &mut Compiler| {
             if replace {
@@ -189,11 +189,14 @@ impl Compiler {
                 }
             };
 
-            let settled = match &f.floats {
-                Some(floats) if float_local => floats.borrow().decided(float_key),
-                _ => None,
+            // A constant with more digits than `float32` holds is rounded only by a cast.
+            let fits_float32 = !matches!(&value, Some(op) if op.const_value().is_some_and(|v| v.requires_float64()));
+            let ty = match &f.floats {
+                Some(floats) if float_local => {
+                    floats.borrow().declared_type(float_key, ty, fits_float32)
+                }
+                _ => ty,
             };
-            let ty = settled.unwrap_or(ty);
 
             self.ensure_storage_type(ty, span)?;
             // Metaprograms read local declaration types from the exported syntax tree.
@@ -207,13 +210,8 @@ impl Compiler {
 
             let addr = f.b.alloca(size.max(1), align);
 
-            if float_local
-                && settled.is_none()
-                && let Some(floats) = &f.floats
-            {
-                let narrow = !matches!(&value, Some(op) if op.const_value().is_some_and(|v| v.requires_float64()));
-
-                floats.borrow_mut().open(float_key, addr, ty, narrow);
+            if float_local && let Some(floats) = &f.floats {
+                floats.borrow_mut().open(float_key, addr, ty, fits_float32);
                 f.floats_open = true;
             }
 

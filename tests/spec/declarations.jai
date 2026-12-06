@@ -132,12 +132,7 @@ main :: () {
     a, b := 1, 2.5;
 
     #assert type_of(a) == int;
-
-    #if false {
-        // not yet: float64 default
-        #assert type_of(b) == float64;
-    }
-
+    #assert type_of(b) == float64;
     assert(a == 1 && b == 2.5, "multi-declaration");
 
     // decl.9: field defaults apply on declaration.

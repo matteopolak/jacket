@@ -417,6 +417,15 @@ impl TypeState {
     }
 }
 
+/// Whether a `float32` holds `value` as it is written: it is the same number, or the shortest
+/// text that reads back as the `float32` is the number (`0.1`).
+pub(in crate::sema) fn float32_holds(value: f64) -> bool {
+    let rounded = value as f32;
+
+    f64::from(rounded).to_bits() == value.to_bits()
+        || rounded.to_string().parse::<f64>() == Ok(value)
+}
+
 impl Compiler {
     /// A decimal literal that becomes a `float32` with a different value (`16777217.0` is
     /// 16777216 there): the digits written are not the number the program gets. A literal that
@@ -429,11 +438,7 @@ impl Compiler {
     ) {
         let rounded = value as f32;
 
-        if !origin.decimal_fraction()
-            || !rounded.is_finite()
-            || f64::from(rounded).to_bits() == value.to_bits()
-            || rounded.to_string().parse::<f64>() == Ok(value)
-        {
+        if !origin.decimal_fraction() || !rounded.is_finite() || float32_holds(value) {
             return;
         }
 

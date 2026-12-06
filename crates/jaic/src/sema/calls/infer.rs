@@ -203,6 +203,12 @@ impl Compiler {
                 // type, or the type of its default (`$info := Info.{}`).
                 let declared = match (&param.ty, &param.default) {
                     (Some(t), _) if !procs::has_poly(t) => Some(self.eval_type(type_scope, t)?),
+                    // `[$N] float` for `.[1.0, 2.0]`: its elements are floats, not the type
+                    // an untyped element has by itself.
+                    (Some(t), _) => arg
+                        .expr
+                        .as_ref()
+                        .and_then(|e| self.counted_array_type(type_scope, t, e)),
                     (None, Some(d)) => Some(self.eval_const(def_scope, d, None)?.ty()),
                     _ => None,
                 };
@@ -806,6 +812,41 @@ impl Compiler {
         }
 
         Ok(())
+    }
+
+    /// The type `[3] T` of a `.[a, b, c]` given for a parameter `[$N] T` whose element type
+    /// `T` names no type variable.
+    fn counted_array_type(
+        &mut self,
+        scope: ScopeId,
+        pattern: &ast::Expr,
+        literal: &ast::Expr,
+    ) -> Option<TypeId> {
+        let (
+            E::ArrayType {
+                size: ast::ArraySize::Fixed(size),
+                elem,
+            },
+            E::ArrayLit {
+                ty: None,
+                elems,
+            },
+        ) = (&pattern.kind, &literal.kind)
+        else {
+            return None;
+        };
+
+        if !matches!(size.kind, E::PolyVar { .. }) || procs::has_poly(elem) {
+            return None;
+        }
+
+        let elem = self.eval_type(scope, elem).ok()?;
+
+        Some(
+            self.ty
+                .types
+                .array(elem, ArrayKind::Fixed(elems.len() as u64)),
+        )
     }
 
     /// `[$N] T` against an untyped `.[a, b, c]`: binds `$N` to the element count, or fails

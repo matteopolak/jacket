@@ -107,15 +107,15 @@ mod tests {
     }
 
     #[test]
-    fn decimal_float_precision_counts_fractional_digits() {
+    fn decimal_floats_are_float64_and_count_digits_for_float32() {
         for (text, value, defaults, requires) in [
-            ("1.5", 1.5, false, false),
-            ("1.1234567", 1.123_456_7, false, false),
+            ("1.5", 1.5, true, false),
+            ("1.1234567", 1.123_456_7, true, false),
             ("1.12345678", 1.123_456_78, true, false),
             ("1.123456780", 1.123_456_78, true, false),
-            ("0.123456789", 0.123_456_789, false, true),
-            ("12342345234.0", 12_342_345_234.0, false, false),
-            ("1.0e39", 1.0e39, false, true),
+            ("0.123456789", 0.123_456_789, true, true),
+            ("12342345234.0", 12_342_345_234.0, true, false),
+            ("1.0e39", 1.0e39, true, true),
         ] {
             let precision = float_literal_precision(text, value);
 

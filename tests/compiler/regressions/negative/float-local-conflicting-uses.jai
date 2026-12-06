@@ -1,5 +1,5 @@
-// A float local takes the type its first use asks for, so a later use that needs a narrower type
-// is rejected.
+// A float local whose uses ask for different types is a float64, so the float32 use needs a cast,
+// whichever use comes first.
 #import "Basic";
 
 takes32 :: (v: float32) -> float32 {
@@ -11,8 +11,8 @@ takes64 :: (v: float64) -> float64 {
 }
 
 main :: () {
-    x := 7.89012345;
+    x := 0.5;
 
-    takes64(x);
     takes32(x);
+    takes64(x);
 }

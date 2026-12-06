@@ -150,16 +150,16 @@ impl Compiler {
     /// Lower a body into `func_id`, or only typecheck it (`None`: the code is dropped).
     ///
     /// A body with float locals declared from untyped constants is lowered again when the uses
-    /// of one ask for another type than its digits give it (`float_locals.rs`). Each lowering
-    /// settles at least one more local, so the loop ends.
+    /// resolve one to another type than it had (`float_locals.rs`); the loop ends because what
+    /// the uses ask only grows.
     fn lower_body_code(&mut self, id: ProcId, func_id: Option<ir::FuncId>) -> Result<()> {
         // Body checking is not a constant's value dependency. Actual emitted
         // body uses are recorded in its FnCtx; #assert/type-only scratch uses
         // must not leak into a surrounding callback/global initializer.
         let captures = std::mem::take(&mut self.out.runtime_storage_dependencies.captures);
-        let mut decided = HashMap::default();
+        let mut asked = HashMap::default();
         let result = loop {
-            let floats = FloatLocals::new(decided);
+            let floats = FloatLocals::new(asked);
             let errors = self.ed.error_count();
             let result = self.lower_body_code_with_runtime_dependencies(id, func_id, &floats);
             let next = floats.borrow().settle();
@@ -170,7 +170,7 @@ impl Compiler {
             // What the lowering reported was about the types it had before.
             self.ed.forget_errors(errors);
             self.meta.export.expression_types.remove(&id);
-            decided = next;
+            asked = next;
         };
 
         self.out.runtime_storage_dependencies.captures = captures;
