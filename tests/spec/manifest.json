@@ -1,0 +1,279 @@
+[
+  {
+    "name": "negative/procedures-in-enum",
+    "mode": "check-fail",
+    "diagnostic_contains": "enum value must be an integer constant, found a procedure"
+  },
+  {
+    "name": "negative/procedures-untyped-parameter",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `x`"
+  },
+  {
+    "name": "negative/returns-branch-without-return",
+    "warning_contains": "not all control paths return a value"
+  },
+  {
+    "name": "negative/returns-missing-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "missing return value"
+  },
+  {
+    "name": "negative/returns-more-values-than-provided",
+    "mode": "check-fail",
+    "diagnostic_contains": "2 names but the call returns 1 value"
+  },
+  {
+    "name": "negative/returns-must-discarded",
+    "mode": "check-fail",
+    "diagnostic_contains": "the result of `init` is marked #must and cannot be discarded"
+  },
+  {
+    "name": "negative/returns-statement-after-return",
+    "warning_contains": "statements in block after `return` are never reached"
+  },
+  {
+    "name": "negative/returns-type-mismatch",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `s32`, found `float32`"
+  },
+  {
+    "name": "negative/returns-value-in-void",
+    "mode": "check-fail",
+    "diagnostic_contains": "too many return values (procedure returns 0)"
+  },
+  {
+    "name": "negative/returns-values-as-argument-list",
+    "mode": "check-fail",
+    "diagnostic_contains": "in call to `f`: missing argument for parameter `b`"
+  },
+  {
+    "name": "negative/scope-export-file-scope-member",
+    "mode": "check-fail",
+    "diagnostic_contains": "is declared in `../modules/Export_Pack` but is not exported"
+  },
+  {
+    "name": "negative/scope-values-bind-unknown",
+    "mode": "check-fail",
+    "diagnostic_contains": "`missing` is not declared here, so there is nothing to bind"
+  },
+  {
+    "name": "negative/scope-values-caller-outside-macro",
+    "mode": "check-fail",
+    "diagnostic_contains": "#scope_caller is only valid as the default of a macro parameter"
+  },
+  {
+    "name": "negative/scope-values-caller-procedure",
+    "mode": "check-fail",
+    "diagnostic_contains": "a `Scope` parameter is only allowed on a macro"
+  },
+  {
+    "name": "negative/scope-values-defer-needs-scope",
+    "mode": "check-fail",
+    "diagnostic_contains": "this needs a `Scope`, but this is s64"
+  },
+  {
+    "name": "negative/scope-values-member-unknown",
+    "mode": "check-fail",
+    "diagnostic_contains": "`missing` is not declared in the given `Scope` or any scope enclosing it"
+  },
+  {
+    "name": "negative/scope-values-nested-procedure",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot access local `value` of an enclosing procedure"
+  },
+  {
+    "name": "negative/scope-values-runtime-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "a `Scope` exists only at compile time"
+  },
+  {
+    "name": "negative/scope-values-scope-not-open",
+    "mode": "check-fail",
+    "diagnostic_contains": "this scope is not open here"
+  },
+  {
+    "name": "negative/scopes-block-confined",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `inner`"
+  },
+  {
+    "name": "negative/scopes-data-scope-statement",
+    "mode": "check-fail",
+    "diagnostic_contains": "unexpected expression in struct body"
+  },
+  {
+    "name": "negative/scopes-file-leak",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `other_private`"
+  },
+  {
+    "name": "negative/scopes-global-assignment",
+    "mode": "check-fail",
+    "diagnostic_contains": "this statement is not allowed at file scope"
+  },
+  {
+    "name": "negative/scopes-global-block",
+    "mode": "check-fail",
+    "diagnostic_contains": "this statement is not allowed at file scope"
+  },
+  {
+    "name": "negative/scopes-imperative-procedure-order",
+    "mode": "check-fail",
+    "diagnostic_contains": "`first` is used above its declaration"
+  },
+  {
+    "name": "negative/scopes-redeclared",
+    "mode": "check-fail",
+    "diagnostic_contains": "`total` is already declared in this scope"
+  },
+  {
+    "name": "negative/static-if-excluded-must-parse",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected expression, found `;`"
+  },
+  {
+    "name": "negative/struct-initialization-array-short",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `[3] s64`, found `[2] s64`"
+  },
+  {
+    "name": "negative/struct-initialization-constant-runtime",
+    "mode": "check-fail",
+    "diagnostic_contains": "constant declaration needs a constant value"
+  },
+  {
+    "name": "negative/struct-initialization-too-many",
+    "mode": "check-fail",
+    "diagnostic_contains": "too many values for `Vec`"
+  },
+  {
+    "name": "negative/struct-initialization-unknown-member",
+    "mode": "check-fail",
+    "diagnostic_contains": "type `Vec` has no member `z`"
+  },
+  {
+    "name": "negative/struct-members-undefined",
+    "mode": "check-fail",
+    "diagnostic_contains": "type `Point` has no member `z`"
+  },
+  {
+    "name": "negative/struct-members-using-conflict",
+    "mode": "check-fail",
+    "diagnostic_contains": "the name `id` is brought in twice"
+  },
+  {
+    "name": "negative/structs-compare",
+    "mode": "check-fail",
+    "diagnostic_contains": "no `operator ==` for `Plain` and `Plain`"
+  },
+  {
+    "name": "negative/structs-identity-assign",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `Right`, found `Left`"
+  },
+  {
+    "name": "negative/structs-keyword-name",
+    "mode": "check-fail",
+    "diagnostic_contains": "`struct` is a keyword and cannot be declared"
+  },
+  {
+    "name": "negative/structs-recursive-value",
+    "mode": "check-fail",
+    "diagnostic_contains": "contains itself (use a pointer)"
+  },
+  {
+    "name": "negative/type-inference-return-type-from-body",
+    "mode": "check-fail",
+    "diagnostic_contains": "too many return values (procedure returns 0)"
+  },
+  {
+    "name": "negative/type-inference-uninitialized-declaration",
+    "mode": "check-fail",
+    "diagnostic_contains": "declaration needs a type or a value"
+  },
+  {
+    "name": "negative/type-inference-variable-keeps-type",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `u8`, found `s64`"
+  },
+  {
+    "name": "negative/type-info-members-of-integer",
+    "mode": "check-fail",
+    "diagnostic_contains": "type `Type_Info_Integer` has no member `members`"
+  },
+  {
+    "name": "negative/types-bool-from-integer",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `bool`, found `s64`"
+  },
+  {
+    "name": "negative/types-bool-plus-integer",
+    "mode": "check-fail",
+    "diagnostic_contains": "`bool` and `s64` cannot be combined"
+  },
+  {
+    "name": "negative/types-distinct-needs-cast",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `Handle`, found `u32`"
+  },
+  {
+    "name": "negative/types-isa-from-integer",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot cast s64 to Fully_Pathed"
+  },
+  {
+    "name": "negative/types-minus-signedness",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `u8`, found `s8`"
+  },
+  {
+    "name": "negative/types-siblings-do-not-convert",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `Position3`, found `Velocity3`"
+  },
+  {
+    "name": "negative/unions-two-members",
+    "mode": "check-fail",
+    "diagnostic_contains": "[struct-union-members-overlap]: this value overlaps another in the literal of union Bits"
+  },
+  {
+    "name": "negative/using-bare-at-file-scope",
+    "mode": "check-fail",
+    "diagnostic_contains": "expected expression, found `;`"
+  },
+  {
+    "name": "negative/using-conflicting-names",
+    "mode": "check-fail",
+    "diagnostic_contains": "`id` is ambiguous: more than one `using` variable has a member of that name"
+  },
+  {
+    "name": "negative/using-context-outside-imperative",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot use `using` on"
+  },
+  {
+    "name": "negative/using-name-declared",
+    "mode": "check-fail",
+    "diagnostic_contains": "`x` is already declared in this scope"
+  },
+  {
+    "name": "negative/workspaces-names-not-shared",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `only_here`",
+    "interpreter_only": true
+  },
+  {
+    "name": "syntax-trees",
+    "interpreter_only": true
+  },
+  {
+    "name": "targets",
+    "interpreter_only": true
+  },
+  {
+    "name": "workspaces",
+    "interpreter_only": true,
+    "warning_contains": "workspaces: this warning is expected"
+  }
+]
