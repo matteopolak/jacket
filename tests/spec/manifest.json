@@ -561,7 +561,7 @@
   {
     "name": "negative/for-loops-c-style-header",
     "mode": "check-fail",
-    "diagnostic_contains": "expected `)` to end the parameter list, found `+=`"
+    "diagnostic_contains": "expected `)` to end the parameter list, found `;`"
   },
   {
     "name": "negative/for-loops-float-range",
