@@ -34,6 +34,13 @@ impl Compiler {
         at: impl Into<Site>,
     ) -> Result<Operand> {
         let at = at.into();
+        let untyped = matches!(
+            op,
+            Operand::Const {
+                untyped: true,
+                ..
+            }
+        );
         let result = self.convert_inner(f, op, to, at);
 
         // Boxing into `Any` wraps the value; the expression keeps the type it checked to.
@@ -42,6 +49,10 @@ impl Compiler {
             && let Ok(op) = &result
         {
             self.record_expression_type(f, at.span, op.ty(), true);
+
+            if untyped {
+                self.ide_note_constant_typed(at.span, op.ty());
+            }
         }
 
         result

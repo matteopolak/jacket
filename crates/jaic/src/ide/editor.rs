@@ -228,6 +228,14 @@ impl Recorder for Editor {
         }
     }
 
+    fn forget_body_facts(&mut self, id: ProcId) {
+        if let Some(facts) = &mut self.facts
+            && facts.owner == Owner::Body(id)
+        {
+            facts.retract(facts.owner);
+        }
+    }
+
     #[inline]
     fn forget_errors(&mut self, count: usize) {
         if let Some(facts) = &mut self.facts {

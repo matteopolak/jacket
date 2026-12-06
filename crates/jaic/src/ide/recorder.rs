@@ -79,6 +79,10 @@ pub(crate) trait Recorder {
 
     fn forget_errors(&mut self, count: usize);
 
+    /// The body `id` is lowered again with other types for its locals: what its earlier
+    /// lowering recorded is dropped, so the facts are those of the last one.
+    fn forget_body_facts(&mut self, id: ProcId);
+
     /// An error checking went on past, so the editor still shows it.
     fn error(&mut self, error: &crate::diagnostics::Diagnostic);
 

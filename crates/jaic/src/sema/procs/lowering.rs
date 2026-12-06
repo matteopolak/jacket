@@ -167,8 +167,9 @@ impl Compiler {
                 break result;
             };
 
-            // What the lowering reported was about the types it had before.
+            // What the lowering reported and recorded was about the types it had before.
             self.ed.forget_errors(errors);
+            self.ed.forget_body_facts(id);
             self.meta.export.expression_types.remove(&id);
             asked = next;
         };

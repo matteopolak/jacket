@@ -2,7 +2,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use super::facts::{IdeCast, IdeMissingModule, IdeMissingModuleEpoch, IdeRef, IdeWhat};
+use super::facts::{
+    IdeCast, IdeExprFact, IdeMissingModule, IdeMissingModuleEpoch, IdeRef, IdeWhat,
+};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::ide::Recorder;
@@ -192,6 +194,28 @@ impl Compiler {
 
                 under(path) || under(&key) || ide.files.contains(&key)
             }
+        }
+    }
+
+    /// The untyped constant at `span` took the type `ty` from its context (`r * 3.14159` with a
+    /// `float32` `r`): that is its type, not the one it had before the context was known.
+    pub(crate) fn ide_note_constant_typed(&mut self, span: Span, ty: TypeId) {
+        if self.ed.facts().is_some_and(|i| i.lint)
+            && self.ide_wants(span.file)
+            && let Some(ide) = self.ed.facts_mut()
+        {
+            let owner = ide.owner;
+
+            ide.exprs.record(
+                owner,
+                span,
+                IdeExprFact {
+                    ty,
+                    constant: true,
+                    conflicting: false,
+                },
+                |fact, new| fact.ty = new.ty,
+            );
         }
     }
 
