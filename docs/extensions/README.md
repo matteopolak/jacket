@@ -69,6 +69,8 @@
 | `String_Literal` | the source location of a byte of a string literal's value, for exact compile-time error spans | [string-literal](string-literal.md) |
 | `Wasi_Runtime` | C library entry points and `_start` for `-os wasm`; jaic adds it itself | [wasm target](../native/wasm-target.md) |
 
+Compiler behaviour that goes beyond the language: [float locals take the type their first use asks for](float-locals.md).
+
 ## Conventions of Io, Tls, Http and Json
 
 Procedures in these modules follow the same rules, so code that uses one reads like code that uses the others.

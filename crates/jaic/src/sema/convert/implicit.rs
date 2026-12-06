@@ -10,8 +10,23 @@ use crate::source::{Applicability, Suggestion};
 use crate::types::TypeKind;
 
 impl Compiler {
-    /// Implicitly convert `op` to `to`, or fail with a type mismatch.
+    /// Implicitly convert `op` to `to`, or fail with a type mismatch. A float local `op` reads
+    /// from is asked to have the type `to` (`float_locals.rs`).
     pub(in crate::sema) fn convert(
+        &mut self,
+        f: &mut FnCtx,
+        op: Operand,
+        to: TypeId,
+        at: impl Into<Site>,
+    ) -> Result<Operand> {
+        self.note_float_use(f, &op, to);
+        self.convert_unasked(f, op, to, at)
+    }
+
+    /// [`Self::convert`] for a conversion that is not a use of `op` asking for a type: the
+    /// operands of an operation meeting in one type, and the arguments of a call that was
+    /// resolved without them.
+    pub(in crate::sema) fn convert_unasked(
         &mut self,
         f: &mut FnCtx,
         op: Operand,

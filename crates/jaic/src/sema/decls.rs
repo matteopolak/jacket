@@ -9,6 +9,7 @@ use super::{
 use crate::diagnostics::Code;
 use crate::ide::{Owner, Recorder};
 use crate::sema::SECTION_NOTE;
+use crate::sema::TypeState;
 use crate::sema::speculative::FirstUse;
 use crate::types::{DistinctInfo, TypeKind};
 
@@ -1195,5 +1196,22 @@ impl Compiler {
             ir,
         });
         Ok(LibraryId(self.ns.libraries.len() as u32 - 1))
+    }
+}
+
+impl TypeState {
+    /// The natural type of an untyped literal.
+    pub fn default_untyped(&self, ty: TypeId, value: &Value) -> TypeId {
+        match value {
+            Value::Float(_, p) if p.defaults_to_float64 || p.requires_float64 => TypeId::F64,
+            // `float64` only for literals too precise for `float32` (`float_literal_type`).
+            Value::Float(..) if ty == TypeId::F64 => ty,
+            Value::Float(..) => TypeId::F32,
+            Value::Int(_) if self.types.is_float(ty) => ty,
+            // An integer a `#run` computed stays the type it had until context gives another.
+            Value::Int(_) if matches!(self.types.kind(ty), TypeKind::Int { .. }) => ty,
+            Value::Int(_) => TypeId::S64,
+            _ => ty,
+        }
     }
 }

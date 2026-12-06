@@ -201,8 +201,11 @@ impl Compiler {
             rhs = self.explicit_cast(f, rhs, ty, ast::CastFlags::default(), span)?;
         }
 
-        let lhs = self.convert(f, lhs, ty, a)?;
-        let rhs = self.convert(f, rhs, rhs_ty, b)?;
+        // A float local asks for the type of a value of its own it meets.
+        self.note_float_meeting(f, &lhs, &rhs);
+
+        let lhs = self.convert_unasked(f, lhs, ty, a)?;
+        let rhs = self.convert_unasked(f, rhs, rhs_ty, b)?;
         let (_, x) = self.rvalue(f, lhs, span)?;
         let (_, y) = self.rvalue(f, rhs, span)?;
 

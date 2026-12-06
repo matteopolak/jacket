@@ -1,8 +1,10 @@
 //! Lowering a procedure body, intrinsic wrappers and instantiating polymorphic procedures.
 use super::model::{BodyState, ProcInfo, ProcTarget, Signature};
 use crate::diagnostics::Code;
+use crate::fxhash::HashMap;
 use crate::ide::{Owner, Recorder};
 use crate::ir::Ty;
+use crate::sema::float_locals::{FloatLocals, SharedFloatLocals};
 use crate::sema::lower::{FnCtx, Immutable, Operand};
 use crate::sema::scope::{EntityKind, ScopeKind, UsingEntry};
 use crate::sema::{
@@ -146,12 +148,30 @@ impl Compiler {
     }
 
     /// Lower a body into `func_id`, or only typecheck it (`None`: the code is dropped).
+    ///
+    /// A body with float locals declared from untyped constants is lowered again when the uses
+    /// of one ask for another type than its digits give it (`float_locals.rs`). Each lowering
+    /// settles at least one more local, so the loop ends.
     fn lower_body_code(&mut self, id: ProcId, func_id: Option<ir::FuncId>) -> Result<()> {
         // Body checking is not a constant's value dependency. Actual emitted
         // body uses are recorded in its FnCtx; #assert/type-only scratch uses
         // must not leak into a surrounding callback/global initializer.
         let captures = std::mem::take(&mut self.out.runtime_storage_dependencies.captures);
-        let result = self.lower_body_code_with_runtime_dependencies(id, func_id);
+        let mut decided = HashMap::default();
+        let result = loop {
+            let floats = FloatLocals::new(decided);
+            let errors = self.ed.error_count();
+            let result = self.lower_body_code_with_runtime_dependencies(id, func_id, &floats);
+            let next = floats.borrow().settle();
+            let Some(next) = next else {
+                break result;
+            };
+
+            // What the lowering reported was about the types it had before.
+            self.ed.forget_errors(errors);
+            self.meta.export.expression_types.remove(&id);
+            decided = next;
+        };
 
         self.out.runtime_storage_dependencies.captures = captures;
         result
@@ -161,6 +181,7 @@ impl Compiler {
         &mut self,
         id: ProcId,
         func_id: Option<ir::FuncId>,
+        floats: &SharedFloatLocals,
     ) -> Result<()> {
         let span = self.proc(id).span;
         let sig = self.signature(id, span)?;
@@ -179,6 +200,7 @@ impl Compiler {
         }
 
         f.proc = Some(id);
+        f.floats = Some(floats.clone());
         f.checks_off = header.flags.checks_off();
 
         if !self.options.array_bounds_check {

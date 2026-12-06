@@ -114,6 +114,7 @@ impl Compiler {
             f.b.note_address_taken(addr);
         }
 
+        self.note_float_address(f, &inner);
         self.address_of_operand(f, inner, span)
     }
 

@@ -7,7 +7,7 @@ use super::{AutoBake, CallArg, Candidate, Slot, const_marker};
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::sema::convert;
-use crate::sema::lower::Operand;
+use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::{Compiler, Diagnostic, ProcId, Result, Span, TypeId, Value, ast, err, ir};
 
 impl Compiler {
@@ -262,6 +262,41 @@ impl Compiler {
                 d
             }
         })
+    }
+
+    /// A call of a procedure with a single declaration asks the float locals among its arguments
+    /// for the types of the parameters they go to (`float_locals.rs`). It is made before the
+    /// arguments are matched, since an argument of another float type is the mismatch the
+    /// answer prevents. A polymorphic procedure or a macro takes the type the argument has, and
+    /// among several declarations the arguments pick the one that is called, so neither asks.
+    pub(super) fn note_float_arguments(
+        &mut self,
+        f: &FnCtx,
+        proc: ProcId,
+        args: &[CallArg],
+        span: Span,
+    ) {
+        if !self.has_open_float_locals(f) || self.proc(proc).is_poly || self.proc(proc).is_macro {
+            return;
+        }
+
+        let header = self.proc(proc).lit.header.clone();
+        let Ok(slots) = assign_slots(&header.params, args, &[], span) else {
+            return;
+        };
+        let Ok(sig) = self.signature(proc, span) else {
+            return;
+        };
+        let runtime = (0..header.params.len()).filter(|&i| !header.params[i].baked);
+
+        for (k, i) in runtime.enumerate() {
+            if let Slot::Arg(a) = &slots[i]
+                && let Some(op) = &args[*a].op
+                && let Some(param) = sig.params.get(k)
+            {
+                self.note_float_use(f, op, param.ty);
+            }
+        }
     }
 
     /// The type the chosen candidate gives argument `arg`, when it is a runtime parameter of an
