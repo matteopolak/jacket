@@ -11,6 +11,12 @@ pub(super) mod inst_flags {
     pub(crate) const ARRAY_VIEW: i64 = 0x40;
 }
 
+/// Values of `Code_Node.node_flags` that this exporter sets.
+pub(super) mod node_flags {
+    /// The expression was written inside parentheses.
+    pub(crate) const IS_PARENTHESIZED: i64 = 0x2;
+}
+
 /// Values of `Code_Declaration.flags` that this exporter sets for what it makes up.
 pub(super) mod decl_flags {
     /// The declaration of a `for` loop's `it` or `it_index`.

@@ -855,6 +855,7 @@
 {"declaration": "Compiler.Code_Directive_Insert", "key": "acoto87/jai-modules", "locator": "meta/module.jai:122", "tier": "code", "date": "2021-11-03"}
 {"declaration": "Compiler.Code_Directive_Insert", "key": "electro593/just-an-idea", "locator": "server/src/modules/Ast_Visitor.jai:348", "tier": "code", "date": "2026-11-06"}
 {"declaration": "Compiler.Code_Directive_Insert", "key": "gufnz/jaimodules-ast_utils", "locator": "module.jai:127", "tier": "code", "date": "2026-10-29"}
+{"declaration": "Compiler.Code_Directive_Insert", "key": "sjorsdonkers/yield-jai", "locator": "src/yield.jai:722", "tier": "code", "date": "2025-05-04"}
 {"declaration": "Compiler.Code_Directive_Library", "key": "electro593/just-an-idea", "locator": "server/src/modules/Ast_Visitor.jai:291", "tier": "code", "date": "2026-11-06"}
 {"declaration": "Compiler.Code_Directive_Library", "key": "gufnz/jaimodules-ast_utils", "locator": "module.jai:92", "tier": "code", "date": "2026-10-29"}
 {"declaration": "Compiler.Code_Directive_Library", "key": "gufnz/jaimodules-jai_parser", "locator": "parser.jai:328", "tier": "code", "date": "2026-12-03"}
@@ -921,6 +922,7 @@
 {"declaration": "Compiler.Code_Node", "key": "evocn/graphics", "locator": "modules/ctags/module.jai:66", "tier": "code", "date": "2026-11-24"}
 {"declaration": "Compiler.Code_Node", "key": "orangelightning219/jai-format", "locator": "tests/tests.jai:82", "tier": "code", "date": "2026-11-26"}
 {"declaration": "Compiler.Code_Node", "key": "rluba/stubborn", "locator": "run.jai:115", "tier": "code", "date": "2026-10-15"}
+{"declaration": "Compiler.Code_Node", "key": "sjorsdonkers/yield-jai", "locator": "src/yield.jai:567", "tier": "code", "date": "2025-05-04"}
 {"declaration": "Compiler.Code_Note", "key": "irvingwash/mechjet", "locator": "build.jai:259", "tier": "code", "date": "2026-10-15"}
 {"declaration": "Compiler.Code_Note", "key": "orangelightning219/jai-format", "locator": "tests/tests.jai:172", "tier": "code", "date": "2026-11-26"}
 {"declaration": "Compiler.Code_Note", "key": "rluba/stubborn", "locator": "run.jai:186", "tier": "code", "date": "2026-10-15"}
