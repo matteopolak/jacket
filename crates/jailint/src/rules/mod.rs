@@ -146,6 +146,7 @@ rules! {
     index_only_loop,
     infinite_loop,
     int_plus_one,
+    jaic_numeric_type,
     large_stack_array,
     integer_division_in_float,
     leaked_allocation,

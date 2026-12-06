@@ -535,6 +535,16 @@
               "default": "warn",
               "markdownDescription": "`x >= y + 1`, which is `x > y` (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#int_plus_one)"
             },
+            "jaic_numeric_type": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "allow",
+              "markdownDescription": "`s128`, `u128`, `float16` or `float128`, jaic extension number types (default `allow`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#jaic_numeric_type)"
+            },
             "large_stack_array": {
               "type": "string",
               "enum": [

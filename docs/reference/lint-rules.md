@@ -1,6 +1,6 @@
 # Lint rules
 
-The 109 rules `jailint` checks, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
+The 110 rules `jailint` checks, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
 
 A rule's category sets its default level. Name a category wherever a rule name works (`[lint.rules]`, `-W`, `// jailint: allow(...)`). The compiler's warnings are reported too and take levels the same way, by code (`format-extra-argument`), or all at once as `compiler`; `// jailint: allow(...)` does not cover them.
 
@@ -5107,6 +5107,36 @@ freestanding = "warn"
 [lint.freestanding]
 max-frame-bytes = 512
 ```
+
+### jaic_numeric_type
+
+Finds `s128`, `u128`, `float16` or `float128`, jaic extension number types.
+
+Category `restriction`, `allow` by default.
+
+Off by default; the example is shown with the rule enabled.
+
+```jai example
+#import "Basic";
+
+main :: () {
+    total: u128 = 0;
+    for 1..10 total += cast(u64) it;
+    print("%\n", total);
+}
+```
+
+```diagnostic
+warning[jaic_numeric_type]: `u128` is a jaic extension type
+  --> example.jai:4:12
+   |
+ 4 |     total: u128 = 0;
+   |            ^^^^
+   |
+   = help: use a 64-bit integer, or Basic's `S128` and `U128` records
+```
+
+`s128`, `u128`, `float16` and `float128` are jaic extension types. Flag them in code that wants to avoid extensions. Off by default (`restriction`).
 
 ### missing_doc
 
