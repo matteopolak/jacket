@@ -181,27 +181,3 @@ dogfood:
 [group('test')]
 lsp-latency server formatter output *args:
     {{ py }} tools/bench/request_latency.py --server "{{ server }}" --formatter "{{ formatter }}" --output "{{ output }}" --limits tools/bench/request-latency-limits.json --max-load 4 {{ args }} examples/basics/structs.jai examples/kvdb/main.jai examples/editor/editor.jai
-
-# Lock FOLDER so only the binaries in its bin/ folder (--bin) can read it: `setup FOLDER`, `unlock FOLDER`, or `status`. Calls sudo (on Windows, run it from an elevated prompt). docs/tools/lockdown.md.
-[group('lockdown')]
-[arg("action", pattern="setup|unlock|status")]
-[arg("bin", long)]
-[arg("account", long)]
-[arg("move", long, value="true")]
-lockdown action folder="" bin="" account="" move="false":
-    {{ py }} tools/lockdown/workflow.py {{ action }} {{ if folder != "" { quote(folder) } else { "" } }} {{ if bin != "" { "--bin " + quote(bin) } else { "" } }} {{ if account != "" { "--account " + account } else { "" } }} {{ if move == "true" { "--move" } else { "" } }}
-
-# Build FILE with the locked compiler and run it, both sandboxed, passing ARGS (after `--`) to the program; FILE's folder is readable, --read adds comma-separated paths.
-[group('lockdown')]
-[arg("read", long)]
-locked read="" file *args:
-    {{ py }} tools/lockdown/workflow.py run {{ quote(file) }} {{ if read != "" { "--read " + quote(read) } else { "" } }} -- {{ args }}
-
-# Compare the locked compiler (A) with a fresh release jaic (B) on SETs (files, folders, grid, gen:SEED:COUNT), sandboxed, with bugs/expected.json when present; one file shows both outputs side by side.
-[group('lockdown')]
-[arg("mode", long, pattern="check|interp|run|run-opt")]
-[arg("b", long)]
-[arg("out", long)]
-[arg("jobs", long, short="j")]
-compare mode="run" b="" out="" jobs=default_jobs +sets:
-    {{ py }} tools/lockdown/workflow.py compare --mode {{ mode }} --jobs {{ jobs }} {{ if b != "" { "--b " + quote(b) } else { "" } }} {{ if out != "" { "--out " + quote(out) } else { "" } }} {{ sets }}
