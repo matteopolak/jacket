@@ -304,15 +304,17 @@ impl Compiler {
         let float_type = [(*lt, *lu), (*rt, *ru)]
             .into_iter()
             .find(|&(t, untyped)| !untyped && self.ty.types.is_float(t))
-            .map(|(t, _)| t)
-            .unwrap_or(match &value {
-                // Two untyped constants stay untyped, with the type their float side has.
-                _ if untyped && self.ty.types.is_float(*rt) => *rt,
-                // A comparison keeps the constant's own precision.
-                _ if is_cmp => TypeId::F64,
-                Value::Float(_, p) if p.requires_float64 => TypeId::F64,
-                _ => TypeId::F32,
-            });
+            .map_or(
+                match &value {
+                    // Two untyped constants stay untyped, with the type their float side has.
+                    _ if untyped && self.ty.types.is_float(*rt) => *rt,
+                    // A comparison keeps the constant's own precision.
+                    _ if is_cmp => TypeId::F64,
+                    Value::Float(_, p) if p.requires_float64 => TypeId::F64,
+                    _ => TypeId::F32,
+                },
+                |(t, _)| t,
+            );
         let is_bool = matches!(value, Value::Bool(_));
         let rty = if is_bool
             && !matches!((lv, rv), (Value::Bool(_), Value::Bool(_)) if !matches!(op, BinOp::Eq | BinOp::Ne))
