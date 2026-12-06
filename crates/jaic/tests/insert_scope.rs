@@ -37,7 +37,7 @@ fn unbraced_declarations_publish_but_explicit_blocks_do_not() {
         "a::#code N::2; x:=N; #insert a;",
     ] {
         let error = compile_rendered(&format!("main::(){{{body}}}"))
-            .expect_err("official lexical scope negative");
+            .expect_err("a name defined inside #insert code is not visible outside it");
 
         assert!(error.contains("unknown identifier"), "{body}: {error}");
     }

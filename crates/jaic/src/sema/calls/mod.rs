@@ -677,6 +677,12 @@ impl Compiler {
             }];
         }
 
+        if let [proc] = procs
+            && !operator
+        {
+            self.note_float_arguments(f, *proc, &args, span);
+        }
+
         let (mut best, mut errors) = self.rank_candidates(procs, &args, span);
 
         // A candidate's own declaration is wrong, whichever overload the call picks.

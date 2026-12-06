@@ -209,7 +209,7 @@ fn pending_insert_fulfills_placeholder_before_conditional_commit() {
 }
 
 #[test]
-fn officially_rejected_conditional_cycle_remains_an_error() {
+fn conditional_module_dependency_cycle_remains_an_error() {
     let mut compiler = compile(
         &[
             (
@@ -238,6 +238,6 @@ fn officially_rejected_conditional_cycle_remains_an_error() {
         compiler
             .compile_program(Path::new("/app/main.jai"))
             .is_err(),
-        "officially rejected cycle must not become a positive"
+        "a conditional module dependency cycle must stay an error"
     );
 }

@@ -8,7 +8,6 @@ use super::{
 use crate::diagnostics::{Code, Diagnostic};
 use crate::ir::{Builder, Ty, Val};
 use crate::sema::Output;
-use crate::sema::TypeState;
 use crate::types::{ArrayKind, TypeKind};
 
 /// Where a numeric constant came from: what is known about how it was written. Reading the
@@ -364,6 +363,11 @@ pub struct FnCtx {
     /// `return` there leaves the caller, like a backtick `return`.
     pub caller_code_macros: Option<usize>,
     pub static_taken: crate::fxhash::HashMap<Span, bool>,
+    /// The float locals of the body being lowered that are still looking for a type
+    /// (`float_locals.rs`); `None` outside a procedure body.
+    pub(in crate::sema) floats: Option<super::float_locals::SharedFloatLocals>,
+    /// A float local is looking for its type, so uses are worth looking at.
+    pub(in crate::sema) floats_open: bool,
 }
 
 #[derive(Clone)]
@@ -607,6 +611,8 @@ impl FnCtx {
             macro_returned: false,
             caller_code_macros: None,
             static_taken: HashMap::default(),
+            floats: None,
+            floats_open: false,
         }
     }
 }
@@ -1203,23 +1209,6 @@ impl Compiler {
                 env!("CARGO_PKG_REPOSITORY")
             )),
         ))
-    }
-}
-
-impl TypeState {
-    /// The natural type of an untyped literal.
-    pub fn default_untyped(&self, ty: TypeId, value: &Value) -> TypeId {
-        match value {
-            Value::Float(_, p) if p.defaults_to_float64 || p.requires_float64 => TypeId::F64,
-            // `float64` only for literals too precise for `float32` (`float_literal_type`).
-            Value::Float(..) if ty == TypeId::F64 => ty,
-            Value::Float(..) => TypeId::F32,
-            Value::Int(_) if self.types.is_float(ty) => ty,
-            // An integer a `#run` computed stays the type it had until context gives another.
-            Value::Int(_) if matches!(self.types.kind(ty), TypeKind::Int { .. }) => ty,
-            Value::Int(_) => TypeId::S64,
-            _ => ty,
-        }
     }
 }
 

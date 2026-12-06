@@ -453,7 +453,7 @@ fn source_configured_and_sdk_candidate_order_and_explicit_names() {
 }
 
 #[test]
-fn real_official_tool_generated_archives_have_the_same_provider() {
+fn real_toolchain_generated_archives_have_the_same_provider() {
     for (data, machine) in [
         (
             include_bytes!("fixtures/windows-imports/ms-x64.lib").as_slice(),

@@ -3,25 +3,25 @@
   "garbled": 35,
   "implementation": 1266,
   "low": 460,
-  "on_screen": 2037,
+  "on_screen": 2063,
   "stdlib": 2200,
   "unassigned": 944
  },
  "sections": {
   "allocators": {
-   "citations": 53,
+   "citations": 55,
    "claims": 110,
    "dropped": {
-    "conflict": 3,
-    "duplicate": 6,
-    "unsupported": 41,
-    "vague": 6,
-    "weak": 1
+    "conflict": 2,
+    "duplicate": 4,
+    "unsupported": 42,
+    "vague": 5,
+    "weak": 3
    },
-   "hash": "b860a062f2516420",
+   "hash": "e70cb93fcb6529be",
    "merge": "af95c2d31c57b7b1",
    "rules": 46,
-   "rules_draft": 48,
+   "rules_draft": 47,
    "used": 53
   },
   "arguments": {
@@ -103,36 +103,36 @@
    "used": 22
   },
   "build-system": {
-   "citations": 80,
+   "citations": 89,
    "claims": 178,
    "dropped": {
-    "conflict": 6,
-    "duplicate": 9,
-    "unsupported": 63,
-    "vague": 3,
-    "weak": 8
+    "conflict": 5,
+    "duplicate": 10,
+    "unsupported": 60,
+    "vague": 1,
+    "weak": 5
    },
-   "hash": "84c28bae53ce9d20",
+   "hash": "1530d8dfa027c3c4",
    "merge": "af95c2d31c57b7b1",
-   "rules": 71,
-   "rules_draft": 89,
-   "used": 85
+   "rules": 81,
+   "rules_draft": 103,
+   "used": 95
   },
   "casts": {
-   "citations": 36,
+   "citations": 34,
    "claims": 83,
    "dropped": {
     "conflict": 7,
-    "duplicate": 9,
-    "unsupported": 21,
-    "vague": 2,
-    "weak": 5
+    "duplicate": 8,
+    "unsupported": 29,
+    "vague": 1,
+    "weak": 1
    },
-   "hash": "f04e5d3dda1bd23d",
+   "hash": "6173899c730d3fea",
    "merge": "af95c2d31c57b7b1",
-   "rules": 38,
-   "rules_draft": 43,
-   "used": 39
+   "rules": 35,
+   "rules_draft": 37,
+   "used": 37
   },
   "code-values": {
    "citations": 46,
@@ -151,20 +151,19 @@
    "used": 50
   },
   "comparison": {
-   "citations": 31,
+   "citations": 27,
    "claims": 54,
    "dropped": {
     "conflict": 5,
-    "duplicate": 1,
-    "unsupported": 11,
-    "vague": 3,
-    "weak": 2
+    "unsupported": 16,
+    "vague": 2,
+    "weak": 3
    },
-   "hash": "665ca81c738fd0a2",
+   "hash": "d612b7707b2efda0",
    "merge": "af95c2d31c57b7b1",
-   "rules": 33,
-   "rules_draft": 36,
-   "used": 32
+   "rules": 29,
+   "rules_draft": 30,
+   "used": 28
   },
   "compilation-model": {
    "citations": 29,
@@ -269,20 +268,20 @@
    "used": 76
   },
   "control-flow": {
-   "citations": 58,
+   "citations": 65,
    "claims": 193,
    "dropped": {
-    "conflict": 8,
-    "duplicate": 12,
-    "unsupported": 101,
+    "conflict": 7,
+    "duplicate": 5,
+    "unsupported": 98,
     "vague": 6,
-    "weak": 8
+    "weak": 12
    },
-   "hash": "b5d546887f4538cc",
+   "hash": "942973f7cf2bd4b1",
    "merge": "af95c2d31c57b7b1",
-   "rules": 51,
-   "rules_draft": 64,
-   "used": 58
+   "rules": 53,
+   "rules_draft": 69,
+   "used": 65
   },
   "declarations": {
    "citations": 60,
@@ -331,20 +330,20 @@
    "used": 43
   },
   "directives": {
-   "citations": 86,
+   "citations": 61,
    "claims": 163,
    "dropped": {
-    "conflict": 4,
-    "duplicate": 16,
-    "unsupported": 26,
-    "vague": 1,
-    "weak": 11
+    "conflict": 6,
+    "duplicate": 14,
+    "unsupported": 67,
+    "vague": 2,
+    "weak": 3
    },
-   "hash": "d4a427e24be2e8a7",
+   "hash": "bda42cd1180964ea",
    "merge": "af95c2d31c57b7b1",
-   "rules": 72,
-   "rules_draft": 89,
-   "used": 94
+   "rules": 46,
+   "rules_draft": 60,
+   "used": 69
   },
   "directives-insert": {
    "citations": 51,
@@ -411,20 +410,20 @@
    "used": 70
   },
   "errors": {
-   "citations": 82,
+   "citations": 105,
    "claims": 167,
    "dropped": {
-    "conflict": 2,
-    "duplicate": 22,
-    "unsupported": 46,
-    "vague": 3,
-    "weak": 12
+    "conflict": 6,
+    "duplicate": 14,
+    "unsupported": 25,
+    "vague": 9,
+    "weak": 6
    },
-   "hash": "4bb8772eddda8359",
+   "hash": "ea313c39291f8d34",
    "merge": "af95c2d31c57b7b1",
-   "rules": 71,
-   "rules_draft": 76,
-   "used": 82
+   "rules": 92,
+   "rules_draft": 97,
+   "used": 106
   },
   "for-expansion": {
    "citations": 45,
@@ -474,35 +473,35 @@
    "used": 31
   },
   "imports": {
-   "citations": 76,
+   "citations": 79,
    "claims": 184,
    "dropped": {
-    "conflict": 7,
-    "duplicate": 21,
-    "unsupported": 65,
+    "conflict": 6,
+    "duplicate": 18,
+    "unsupported": 58,
     "vague": 7,
-    "weak": 5
+    "weak": 8
    },
-   "hash": "15888a85cc9c5fbc",
+   "hash": "9abf679a4f0f7bb3",
    "merge": "af95c2d31c57b7b1",
-   "rules": 71,
-   "rules_draft": 79,
-   "used": 79
+   "rules": 68,
+   "rules_draft": 87,
+   "used": 82
   },
   "initialization": {
-   "citations": 14,
+   "citations": 18,
    "claims": 41,
    "dropped": {
     "conflict": 2,
-    "duplicate": 2,
-    "unsupported": 22,
-    "vague": 1
+    "duplicate": 1,
+    "unsupported": 17,
+    "weak": 2
    },
-   "hash": "604b07feb25e3702",
+   "hash": "82f8a08e3325bfa6",
    "merge": "af95c2d31c57b7b1",
-   "rules": 13,
-   "rules_draft": 13,
-   "used": 14
+   "rules": 20,
+   "rules_draft": 21,
+   "used": 18
   },
   "inlining": {
    "citations": 10,
@@ -554,15 +553,15 @@
    "citations": 21,
    "claims": 51,
    "dropped": {
-    "duplicate": 5,
-    "unsupported": 22,
-    "vague": 1,
-    "weak": 1
+    "conflict": 1,
+    "duplicate": 3,
+    "unsupported": 23,
+    "weak": 2
    },
-   "hash": "c967d907ac217bf0",
+   "hash": "0c9f4218655814aa",
    "merge": "af95c2d31c57b7b1",
-   "rules": 23,
-   "rules_draft": 23,
+   "rules": 21,
+   "rules_draft": 22,
    "used": 22
   },
   "linking": {
@@ -614,19 +613,19 @@
    "used": 42
   },
   "macros": {
-   "citations": 63,
+   "citations": 66,
    "claims": 181,
    "dropped": {
     "conflict": 29,
-    "duplicate": 23,
-    "unsupported": 47,
-    "vague": 4,
-    "weak": 6
+    "duplicate": 20,
+    "unsupported": 38,
+    "vague": 21,
+    "weak": 4
    },
-   "hash": "99626d96620213fe",
+   "hash": "d1b213450927dea4",
    "merge": "af95c2d31c57b7b1",
-   "rules": 60,
-   "rules_draft": 68,
+   "rules": 59,
+   "rules_draft": 67,
    "used": 66
   },
   "messages": {
@@ -645,20 +644,20 @@
    "used": 34
   },
   "metaprogram": {
-   "citations": 77,
+   "citations": 66,
    "claims": 139,
    "dropped": {
     "conflict": 1,
-    "duplicate": 8,
-    "unsupported": 38,
+    "duplicate": 11,
+    "unsupported": 40,
     "vague": 5,
-    "weak": 5
+    "weak": 4
    },
-   "hash": "7a538b9d4871d5f9",
+   "hash": "7076fff2b8503f56",
    "merge": "af95c2d31c57b7b1",
-   "rules": 65,
-   "rules_draft": 74,
-   "used": 79
+   "rules": 56,
+   "rules_draft": 63,
+   "used": 67
   },
   "modify": {
    "citations": 28,
@@ -724,19 +723,20 @@
    "used": 21
   },
   "overloading": {
-   "citations": 68,
+   "citations": 76,
    "claims": 183,
    "dropped": {
-    "conflict": 11,
-    "duplicate": 38,
-    "unsupported": 55,
+    "conflict": 13,
+    "duplicate": 29,
+    "unsupported": 49,
+    "vague": 5,
     "weak": 7
    },
-   "hash": "5a41f99acdb47f74",
+   "hash": "20a5bf4c205b296b",
    "merge": "af95c2d31c57b7b1",
-   "rules": 58,
-   "rules_draft": 60,
-   "used": 68
+   "rules": 60,
+   "rules_draft": 65,
+   "used": 78
   },
   "plugins": {
    "citations": 11,
@@ -937,18 +937,18 @@
    "used": 60
   },
   "scope-export": {
-   "citations": 8,
+   "citations": 6,
    "claims": 25,
    "dropped": {
     "duplicate": 1,
-    "unsupported": 14,
+    "unsupported": 17,
     "vague": 1
    },
-   "hash": "cf5481d30278196b",
+   "hash": "f25a6bb456da9c5a",
    "merge": "af95c2d31c57b7b1",
-   "rules": 9,
-   "rules_draft": 12,
-   "used": 9
+   "rules": 7,
+   "rules_draft": 7,
+   "used": 6
   },
   "scope-values": {
    "citations": 15,
@@ -963,36 +963,36 @@
    "used": 26
   },
   "scopes": {
-   "citations": 65,
+   "citations": 53,
    "claims": 193,
    "dropped": {
-    "conflict": 7,
-    "duplicate": 10,
-    "unsupported": 96,
-    "vague": 7,
-    "weak": 8
+    "conflict": 5,
+    "duplicate": 9,
+    "unsupported": 107,
+    "vague": 11,
+    "weak": 6
    },
-   "hash": "962b1e6422837307",
+   "hash": "787b26cd5355b5fc",
    "merge": "af95c2d31c57b7b1",
-   "rules": 59,
-   "rules_draft": 59,
-   "used": 65
+   "rules": 47,
+   "rules_draft": 56,
+   "used": 53
   },
   "static-if": {
-   "citations": 34,
+   "citations": 30,
    "claims": 74,
    "dropped": {
-    "conflict": 8,
+    "conflict": 9,
     "duplicate": 8,
-    "unsupported": 18,
+    "unsupported": 19,
     "vague": 1,
     "weak": 4
    },
-   "hash": "6523d1bd7a29fb24",
+   "hash": "8183d348057214f9",
    "merge": "af95c2d31c57b7b1",
-   "rules": 26,
+   "rules": 24,
    "rules_draft": 32,
-   "used": 35
+   "used": 31
   },
   "strings": {
    "citations": 27,
@@ -1057,20 +1057,20 @@
    "used": 31
   },
   "structs": {
-   "citations": 62,
+   "citations": 53,
    "claims": 191,
    "dropped": {
-    "conflict": 5,
-    "duplicate": 13,
-    "unsupported": 99,
-    "vague": 6,
-    "weak": 7
+    "conflict": 7,
+    "duplicate": 17,
+    "unsupported": 98,
+    "vague": 4,
+    "weak": 9
    },
-   "hash": "e3486274917d53f1",
+   "hash": "a4da578619f1cac6",
    "merge": "af95c2d31c57b7b1",
-   "rules": 58,
-   "rules_draft": 62,
-   "used": 61
+   "rules": 51,
+   "rules_draft": 57,
+   "used": 52
   },
   "syntax-trees": {
    "citations": 19,
@@ -1087,19 +1087,20 @@
    "used": 20
   },
   "targets": {
-   "citations": 22,
+   "citations": 19,
    "claims": 79,
    "dropped": {
-    "conflict": 2,
+    "conflict": 1,
     "duplicate": 1,
-    "unsupported": 52,
+    "unsupported": 54,
+    "vague": 2,
     "weak": 2
    },
-   "hash": "f8c6d4b75b12712a",
+   "hash": "8a8aa695633fd834",
    "merge": "af95c2d31c57b7b1",
-   "rules": 25,
-   "rules_draft": 26,
-   "used": 22
+   "rules": 18,
+   "rules_draft": 22,
+   "used": 19
   },
   "type-inference": {
    "citations": 13,
@@ -1152,15 +1153,15 @@
    "claims": 42,
    "dropped": {
     "conflict": 3,
-    "duplicate": 4,
-    "unsupported": 7,
-    "vague": 1,
+    "duplicate": 2,
+    "unsupported": 8,
+    "vague": 2,
     "weak": 2
    },
-   "hash": "d5f179cc2bdc27eb",
+   "hash": "312510eae515b3f3",
    "merge": "af95c2d31c57b7b1",
-   "rules": 22,
-   "rules_draft": 21,
+   "rules": 21,
+   "rules_draft": 22,
    "used": 25
   },
   "using": {
@@ -1196,20 +1197,22 @@
    "used": 17
   },
   "workspaces": {
-   "citations": 59,
+   "citations": 60,
    "claims": 106,
    "dropped": {
-    "conflict": 1,
+    "conflict": 2,
     "duplicate": 17,
-    "unsupported": 16,
+    "unsupported": 17,
     "vague": 2,
-    "weak": 5
+    "weak": 7
    },
-   "hash": "aa9b471f99797611",
-   "merge": "af95c2d31c57b7b1",
-   "rules": 60,
-   "rules_draft": 64,
-   "used": 58
+   "hash": "c024e1ca2d480513",
+   "merge_failed": [
+    "copies a source's words: `a workspace is an isolated environment for...`"
+   ],
+   "rules": 54,
+   "rules_draft": 54,
+   "used": 60
   }
  }
 }

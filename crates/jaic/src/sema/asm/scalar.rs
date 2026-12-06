@@ -2,8 +2,8 @@
 //! accumulator sign extension, double-precision and through-carry shifts, BMI1/BMI2,
 //! ADX, CRC32, 8/16-byte compare-exchange and a few hints and system queries.
 //!
-//! Implicit registers are explicit operands, as in Jai (the order follows the forms
-//! Jai prints): `div hi, lo, src` (rdx, rax), `rep_movs.q di, si, c`,
+//! Implicit registers are explicit operands, listed in the order the instruction
+//! uses them: `div hi, lo, src` (rdx, rax), `rep_movs.q di, si, c`,
 //! `rep_stos.b di, a, c`, `rep_lods.d a, si, c`, `repe_cmps.b di, si, c`,
 //! `repne_scas.b di, a, c`, `cqo d, a`, `cdqe a`, `mulx hi, lo, src, d`,
 //! `cmpxchg16b d, a, [mem], c, b`.

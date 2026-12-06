@@ -1486,6 +1486,15 @@ https://x.com/Jonathan_Blow/status/1202264073359855616
 Date: 2019-12-04
 Author: Jonathan_Blow
 
+## x-2020-03-04-1235035675973390337
+
+Jonathan Blow posts 123503
+
+https://x.com/Jonathan_Blow/status/1235035675973390337
+
+Date: 2020-03-04
+Author: Jonathan_Blow
+
 ## x-2020-03-04-1235036007092764672
 
 Jonathan Blow posts 123503

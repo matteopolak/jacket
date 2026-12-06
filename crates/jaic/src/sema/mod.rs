@@ -70,6 +70,7 @@ mod enum_hints;
 pub(crate) mod enums;
 mod epochs;
 mod expr;
+mod float_locals;
 mod flow;
 mod format_check;
 mod freeze;

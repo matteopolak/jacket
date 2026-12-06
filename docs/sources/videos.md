@@ -20,6 +20,15 @@ https://www.youtube.com/watch?v=NXt-qH-rLJo
 Date: 2026-11-13
 Author: absolute_bajoding
 
+## absolute-bajoding-2026-11-17-you-finally-understand-what-pointer
+
+You finally understand what a pointer is
+
+https://www.youtube.com/watch?v=FJgQudVsmYg
+
+Date: 2026-11-17
+Author: absolute_bajoding
+
 ## absolute-bajoding-2026-11-19-computers-dont-need-line-numbers-humans
 
 Computers don't need line numbers, humans do!
@@ -560,6 +569,15 @@ https://www.youtube.com/watch?v=Mo6_tJFeNMM
 Date: 2016-09-01
 Author: Jonathan Blow
 
+## jblow-2016-09-29-demo-llvm-back-end-speed-overview
+
+Demo: LLVM Back-End, Speed Overview (part 1)
+
+https://www.youtube.com/watch?v=HLk4eiGUic8
+
+Date: 2016-09-29
+Author: Jonathan Blow
+
 ## jblow-2016-09-29-q-llvm-back-end-speed-overview
 
 Q&A: LLVM Back-End, Speed Overview
@@ -695,6 +713,15 @@ https://www.youtube.com/watch?v=Z0tsNFZLxSU
 Date: 2017-05-25
 Author: Jonathan Blow
 
+## jblow-2017-05-27-demo-switch-location
+
+Demo: Switch, For, Location
+
+https://www.youtube.com/watch?v=yJukJS81o-k
+
+Date: 2017-05-27
+Author: Jonathan Blow
+
 ## jblow-2017-05-27-q-switch-location
 
 Q&A: Switch, For, Location
@@ -817,6 +844,15 @@ Author: Jonathan Blow
 Demo: Implicit Polymorphism, Stronger Type_Info, Identifier Backslashes
 
 https://www.youtube.com/watch?v=MXNkQ5L4pLo
+
+Date: 2017-07-23
+Author: Jonathan Blow
+
+## jblow-2017-07-23-q-implicit-polymorphism-stronger-type-info
+
+Q&A: Implicit Polymorphism, Stronger Type_Info, Identifier Backslashes
+
+https://www.youtube.com/watch?v=-8yGl7jT8xM
 
 Date: 2017-07-23
 Author: Jonathan Blow
@@ -952,6 +988,15 @@ Author: Jonathan Blow
 Demo: enum_flags, unions, anonymous structs
 
 https://www.youtube.com/watch?v=8tMq3QZyz8s
+
+Date: 2018-01-06
+Author: Jonathan Blow
+
+## jblow-2018-01-06-q-enum-flags-unions-anonymous-structs
+
+Q&A: enum_flags, unions, anonymous structs
+
+https://www.youtube.com/watch?v=TZYfMzh3hTQ
 
 Date: 2018-01-06
 Author: Jonathan Blow
@@ -1226,6 +1271,15 @@ https://www.youtube.com/watch?v=y-d6GXNsbX4
 Date: 2018-06-06
 Author: Jonathan Blow
 
+## jblow-2018-06-06-game-engine-programming-settable-starting-level
+
+Game Engine Programming: Settable starting level, exporting .obj files from in-game editor.
+
+https://www.youtube.com/watch?v=_XH4JW5k3cI
+
+Date: 2018-06-06
+Author: Jonathan Blow
+
 ## jblow-2018-06-06-q-after-compiler-demo-small-features
 
 Q&A after Compiler Demo: Small Features + Improvements
@@ -1298,6 +1352,15 @@ https://www.youtube.com/watch?v=NflCU9gEf-I
 Date: 2018-12-21
 Author: Jonathan Blow
 
+## jblow-2019-04-05-compiler-programming-intrinsic-compare-swap
+
+Compiler Programming: Intrinsic for compare-and-swap.
+
+https://www.youtube.com/watch?v=s0Dk45RvMas
+
+Date: 2019-04-05
+Author: Jonathan Blow
+
 ## jblow-2019-04-05-compiler-programming-intrinsics-memcpy-memset
 
 Compiler Programming: Intrinsics for memcpy, memset, memcmp
@@ -1330,6 +1393,15 @@ Author: Jonathan Blow
 Compiler Progress Report, July 2019
 
 https://www.youtube.com/watch?v=4_ODvZ01CjU
+
+Date: 2019-07-27
+Author: Jonathan Blow
+
+## jblow-2019-07-27-q-compiler-progress-report-july-2019
+
+Q&A: Compiler Progress Report, July 2019
+
+https://www.youtube.com/watch?v=RuNr092aXIw
 
 Date: 2019-07-27
 Author: Jonathan Blow
@@ -2540,6 +2612,15 @@ https://www.youtube.com/watch?v=Ho_Btj4J0rY
 Date: 2019-01-29
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2019-01-29-late-night-pro-gramming
+
+Late Night Pro Gramming
+
+https://www.youtube.com/watch?v=RqpU14TBDHM
+
+Date: 2019-01-29
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2019-01-29-libraries-discussion
 
 Libraries Discussion
@@ -3179,6 +3260,15 @@ https://www.youtube.com/watch?v=ovcF1veIYqo
 Date: 2020-01-08
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2020-01-08-thanksevening-game-programming-movement-stuff
+
+Thanksevening Game Programming: Movement Stuff - Starring New Chai Juice Machine.
+
+https://www.youtube.com/watch?v=gi6CnDAGZDA
+
+Date: 2020-01-08
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2020-01-08-thanksmorning-game-programming-movement-stuff
 
 Thanksmorning Game Programming: Movement Stuff
@@ -3710,6 +3800,15 @@ https://www.youtube.com/watch?v=4jo6L16j7c4
 Date: 2020-12-04
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2020-12-04-programming-lets-try-make-diagonal-lily
+
+Programming: Let's try to make Diagonal Lily work.
+
+https://www.youtube.com/watch?v=3jpHFt65-t4
+
+Date: 2020-12-04
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2020-12-04-programming-oceananigans-8
 
 Programming: Oceananigans (8)
@@ -4041,6 +4140,15 @@ Shipping the Beta (Bugsnax may be involved)
 https://www.youtube.com/watch?v=EWSdHR2Ft24
 
 Date: 2021-03-25
+Author: UNOFFICIAL Jonathan Blow stream archive
+
+## jblow-stream-2021-03-26-animation-export-plugin
+
+Animation Export Plugin
+
+https://www.youtube.com/watch?v=fLFe_Lk80ZQ
+
+Date: 2021-03-26
 Author: UNOFFICIAL Jonathan Blow stream archive
 
 ## jblow-stream-2021-03-29-compiler-thread-stuff
@@ -5330,6 +5438,15 @@ https://www.youtube.com/watch?v=yEJCsOHsLr0
 Date: 2023-07-06
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2023-07-07-late-night-compiler-powered-by-eggs
+
+Late Night Compiler (powered by eggs and ham)
+
+https://www.youtube.com/watch?v=8in7s_Wj13g
+
+Date: 2023-07-07
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2023-07-08-compilerino
 
 Compilerino
@@ -5969,6 +6086,15 @@ https://www.youtube.com/watch?v=3vk4-6YxGLg
 Date: 2025-11-27
 Author: UNOFFICIAL Jonathan Blow stream archive
 
+## jblow-stream-2025-11-28-fast-travel
+
+Fast Travel
+
+https://www.youtube.com/watch?v=5X9gcwvdcT0
+
+Date: 2025-11-28
+Author: UNOFFICIAL Jonathan Blow stream archive
+
 ## jblow-stream-2025-12-06-editor-functionalityholio
 
 Editor Functionalityholio
@@ -6563,6 +6689,15 @@ https://www.youtube.com/watch?v=t-e8PBRPL6w
 Date: 2021-05-14
 Author: Tsoding Daily
 
+## tsoding-daily-2021-05-18-my-own-programming-language-2-hours
+
+My Own Programming Language in 2 Hours — Offline Stream #08
+
+https://www.youtube.com/watch?v=7a_YKCeMCMA
+
+Date: 2021-05-18
+Author: Tsoding Daily
+
 ## tsoding-daily-2021-05-23-when-ui-library-bad-offline-stream
 
 When UI Library is Bad — Offline Stream #13
@@ -6815,6 +6950,15 @@ https://www.youtube.com/watch?v=Gfx7e8WQKCk
 Date: 2024-12-10
 Author: Tsoding Daily
 
+## tsoding-daily-2025-01-02-what-do-you-need-select-poll
+
+What do you need select/poll/epoll for
+
+https://www.youtube.com/watch?v=eEHqCZpYtOE
+
+Date: 2025-01-02
+Author: Tsoding Daily
+
 ## tsoding-daily-2025-01-18-jai-situation-insane
 
 The Jai situation is insane!
@@ -6849,6 +6993,24 @@ Jai Meta-Programming is WILD
 https://www.youtube.com/watch?v=OpoxlJ9e3Qg
 
 Date: 2025-07-19
+Author: Tsoding Daily
+
+## tsoding-daily-2025-09-01-no-gpu-graphics-near-clipping-plane
+
+No-GPU graphics - Near Clipping Plane
+
+https://www.youtube.com/watch?v=MMB6pfJsx64
+
+Date: 2025-09-01
+Author: Tsoding Daily
+
+## tsoding-daily-2025-11-28-i-streamed-programming-kick
+
+I streamed Programming on Kick
+
+https://www.youtube.com/watch?v=IA-QzNmn_i8
+
+Date: 2025-11-28
 Author: Tsoding Daily
 
 ## tsoding-daily-2026-01-20-type-reflections-jai
@@ -7308,6 +7470,15 @@ Worst thing about writing C
 https://www.youtube.com/watch?v=IlpddP5sdBA
 
 Date: 2026-01-27
+Author: Valigo
+
+## valigo-2026-04-20-why-uninitialized-variables-are-so-extremely
+
+Why uninitialized variables are so extremely dangerous in low-level programming
+
+https://www.youtube.com/watch?v=ZUWICLjAiH0
+
+Date: 2026-04-20
 Author: Valigo
 
 ## valigo-2026-05-19-world-not-ready-jai

@@ -4,7 +4,7 @@ Explicit casts, `xx`, implicit conversions and numeric conversions.
 
 ## Cast syntax
 
-A cast is written with the `cast` keyword, followed by parentheses that contain the destination type, a comma, and the expression to convert. The language treats a cast as special syntax, not as a compiler intrinsic procedure. A cast binds tightly enough to have high operator precedence. The form with placeholder names is shown below. [@reddit-2026-03-13-how-would-you-describe-compare-jais-oa6a9hu] [@jblow-stream-2021-03-21-morning-compiler-programming, 2:53:50] [@jblow-stream-2022-03-14-ui-situation, 1:42:43]
+A cast takes the form `cast(DestinationType, expression)`, where the first argument names the destination type and the second is the value to convert. `cast` is dedicated syntax, not an intrinsic procedure. Cast has high operator precedence. The general form of a cast is shown in the following block. [@reddit-2026-03-13-how-would-you-describe-compare-jais-oa6a9hu] [@jblow-stream-2021-03-21-morning-compiler-programming, 2:53:50] [@jblow-stream-2022-03-14-ui-situation, 1:42:43]
 
 ```jai
 cast(DestinationType, expression)
@@ -12,45 +12,45 @@ cast(DestinationType, expression)
 
 ## Cast modifiers
 
-A modifier follows the `cast` keyword after a comma. The `no_check` modifier turns off overflow checking, so a value that cannot be represented in the destination type raises no error. A redundant cast modifier flag is reported as an error. A `no_check` cast of `#char "D"` to `Key_Code` is written as shown below. [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:43:23] [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:24:56]
-
-```jai
-cast, no_check (Key_Code) #char "D"
-```
-
-## Numeric conversions
-
-Converting a floating-point quantity to an integer type rounds toward zero, so for a nonnegative value the result equals its floor. A cast to `s64` does not preserve inputs greater than `2**64`. A compile-time request makes the compiler add a runtime check to every numeric cast. [@jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math, 2:17:01] [@jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math, 0:24:31] [@jblow-stream-2019-09-04-compiler-pro-gramming-important-safety-features, 0:28:41]
+The `no_check` modifier can be applied to a cast, as in `cast, no_check`. It disables overflow checking, so a value that is out of range for the destination produces no error. The type checker checks combinations of cast modifier flags, because metaprograms can build casts with invalid combinations in the syntax tree. Setting a cast modifier flag redundantly is an error. [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:43:23] [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:24:56] [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:24:14]
 
 ## Implicit conversions
 
-The compiler rejects an implicit conversion from an integer to a float, so converting an integer variable to a float requires an explicit cast written by the programmer. Conversions carrying a runtime cost never happen automatically. [@jblow-2015-03-10-arguments-return-values, 0:27:55] [@jblow-2018-02-05-super-stream-sunday-more-compiler-debugging, 2:17:23] [@jblow-stream-2019-01-29-compiler-demo, 0:45:09]
+The compiler does not turn an integer-typed variable into a float implicitly, so a cast written by the programmer is required. A cast that is not an easy cast remains explicit instead of being hidden as an implicit conversion. Jai does not automatically perform conversions that carry a runtime cost. A literal needs no cast where a typed variable does. [@jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2, 2:20:29] [@jblow-stream-2019-01-29-super-stream-sunday-launcher-box, 0:30:49] [@jblow-stream-2019-01-29-compiler-demo, 0:45:09] [@jblow-stream-2022-11-01-delivering-value-people, 0:38:03]
 
-A numeric literal or variable may be assigned implicitly to a larger type when that type can accommodate it. A numeric literal needs no cast in places where a typed variable needs one. Converting a signed integer to an unsigned type is refused, as is any conversion whose destination cannot hold the value. [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:29:49] [@jblow-stream-2022-11-01-delivering-value-people, 0:38:03] [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:30:13]
+A numeric literal or variable can be assigned implicitly to a larger type that can hold it. A conversion is refused if the target type has too little room, and likewise if a signed integer would become unsigned. [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:29:49] [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:30:13]
 
-During type checking, an implicit cast may be placed at an expression position. The compiler checks for implicit array-to-pointer casts in procedure calls and assignments. A value converts automatically down to a substruct. The compiler refuses to implicitly convert a numeric constant into an integer type alias in that scenario. [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4, 1:13:50] [@jblow-stream-2021-03-22-metaprogram-stuff, 0:12:36] [@jblow-stream-2019-01-29-new-years-streamve-compiler-programming, 2:12:31] [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 1:53:40]
+Casting a value to `any` stores its type information so the program can handle it. A value can also be cast down to a substruct automatically. [@jblow-stream-2019-01-29-compiler-programming-splitting-atom-table-remove, 3:45:36] [@jblow-stream-2019-01-29-new-years-streamve-compiler-programming, 2:12:31]
 
-## Auto casts
+The type checker can place an implicit cast in an expression slot. The compiler checks implicit array-to-pointer casts in procedure calls and in assignments. [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4, 1:13:50] [@jblow-stream-2021-03-22-metaprogram-stuff, 0:12:36]
 
-The form `xx expression` is the auto cast, and the destination type is inferred by the compiler. Applying `!!` to an integer produces a `bool`, and nonzero inputs produce true. Applied to the integer literals `1` and `0`, `xx` yields a `bool`. [@reddit-2026-03-13-how-would-you-describe-compare-jais-oa6a9hu] [@reddit-2024-02-20-can-booleans-be-declared-as-0-krc9zlx]
+Passing a value of type `Action_Icon` where `u32` is expected is a type mismatch error. The compiler also does not accept an implicit cast of a numeric constant to an integer type alias in this case. [@jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long, 3:46:02] [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 1:53:40]
+
+## Numeric casts
+
+A floating-point value converted to an integer rounds toward zero, so a nonnegative input produces the same integer that flooring would. [@jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math, 2:17:01] [@jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math, 0:52:47]
+
+The compiler can insert a runtime check into every numeric cast when asked to do so at compile time. [@jblow-stream-2019-09-04-compiler-pro-gramming-important-safety-features, 0:28:41]
+
+## Pointer casts
+
+A cast can convert an integer into a pointer. A pointer cast makes the compiler interpret a memory address as referring to another type. [@jblow-stream-2019-01-29-christmastream-compiler-programming-1, 6:24:56] [@steven-mccauley-2026-11-22-learning-jai-programming-episode-5, 1:04:41] [@tsoding-daily-2023-02-22-i-thought-this-was-impossible-without, 0:22:14]
+
+A cast from a pointer to an array type yields a stack-allocated copy of the array's contents. Modifications made through that copy do not affect the memory that the original pointer designates. [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party, 0:44:38]
+
+## Conversions to bool
+
+The `xx` operator can turn the literal 1 or the literal 0 into a `bool`. The `!!` operator, applied to an integer, gives a `bool` that is true for any nonzero value. [@reddit-2024-02-20-can-booleans-be-declared-as-0-krc9zlx]
 
 ```jai
 foo : bool = xx 1;
 bar : bool = xx 0;
 ```
 
-An AutoCast acts as though an explicit cast were written, so the compiler rejects an AutoCast between types for which no known conversion exists. An AutoCast is accepted for types that may validly be converted, while two struct types passed by value cannot yet be converted this way. An error is reported at a declaration whose inferred type is AutoCast. [@jblow-stream-2019-01-29-game-engine-programming-sound-hud, 1:07:18] [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:59:23] [@jblow-2017-02-07-compiler-debugging-x64-stuff-implicit-cast, 2:40:17] [@jblow-2015-04-24-auto-cast, 1:20:19]
+Casting an array to `bool` yields false for an empty array and true for a nonempty one. An array cast to `bool` is resolved during compilation when the array is known at that stage. An array is not implicitly converted to `bool` when it is passed to a procedure that expects `bool`, and doing so is a compile-time error. [@jblow-2018-02-13-demo-arguments-after-varargs-array-bool, 0:07:08] [@jblow-2018-02-13-demo-arguments-after-varargs-array-bool, 0:08:22] [@jblow-2018-02-13-demo-arguments-after-varargs-array-bool, 0:07:18]
 
-## Pointer and array casts
+## Auto cast
 
-Converting a pointer to an array type yields an array stored on the stack, and writes to it do not reach the memory the pointer refers to. The compiler accepts a cast from a pointer to an array, although its result can be wrong. [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party, 0:44:38] [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party, 0:08:57]
+The destination type of an auto cast, written `xx expression`, is inferred by the compiler. An auto cast behaves as an explicit cast, so the compiler must know how to convert between the two types. [@reddit-2026-03-13-how-would-you-describe-compare-jais-oa6a9hu] [@jblow-stream-2019-01-29-game-engine-programming-sound-hud, 1:07:18]
 
-A pointer cast changes the type the compiler associates with a memory address. Casting a float pointer so that it refers to a `uint32` leaves the stored value unchanged, and the bits at that address are then read as a `uint32`. [@steven-mccauley-2026-11-22-learning-jai-programming-episode-5, 1:04:41] [@tsoding-daily-2023-02-22-i-thought-this-was-impossible-without, 0:22:11]
-
-An integer may be cast to a pointer. Casting a constant pointer to an integer currently produces a constant, which is not the intended behaviour. A relative pointer converted to its underlying integer type produces the integer held inside it. [@jblow-stream-2019-01-29-christmastream-compiler-programming-1, 6:24:56] [@jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship, 7:39:24] [@jblow-stream-2022-01-10-delivering-value-people, 1:31:08]
-
-## Bool and any casts
-
-A cast of an array to `bool` is resolved during compilation when the array is known at that time. An empty array casts to `false`, and a nonempty array casts to `true`. Passing an array to a parameter of type `bool` is not an implicit cast, and it is a compile-time error. [@jblow-2018-02-13-demo-arguments-after-varargs-array-bool, 0:08:22] [@jblow-2018-02-13-demo-arguments-after-varargs-array-bool, 0:07:08] [@jblow-2018-02-13-demo-arguments-after-varargs-array-bool, 0:07:18]
-
-A value converted to `any` has its type information kept in the `any`. When a Variant is cast to `any`, the result holds the Variant's own type information rather than the type information of its base type. [@jblow-stream-2019-01-29-compiler-programming-splitting-atom-table-remove, 3:45:36] [@jblow-stream-2021-12-19-delivering-value-people-short-stream, 0:57:19]
+An auto cast does not currently convert between two structs passed by value, although it works between types that can legitimately be cast. The compiler rejects an auto cast when no conversion between the source and destination types is known. When the inferred type of a declaration is an auto cast, the compiler reports an error at that declaration. [@jblow-2018-07-26-game-engine-programming-sound-hud, 0:59:23] [@jblow-2017-02-07-compiler-debugging-x64-stuff-implicit-cast, 2:40:17] [@jblow-2015-04-24-auto-cast, 1:20:19]

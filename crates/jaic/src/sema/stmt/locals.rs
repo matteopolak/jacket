@@ -3,6 +3,7 @@ use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::sema::TypeState;
 use crate::sema::convert::Site;
+use crate::sema::float_locals::is_untyped_float;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::scope::{EntityKind, Resolved, UsingEntry};
 use crate::sema::{
@@ -12,14 +13,23 @@ use crate::types::TypeKind;
 
 impl Compiler {
     /// Remember the type a local declaration was given, for metaprograms reading the syntax tree.
-    fn note_local_decl_type(&mut self, key: (ast::AstId, usize), ty: TypeId) {
-        if crate::sema::speculative::defer(move |c, _| {
-            c.pr.local_decl_types.entry(key).or_insert(ty);
-        }) {
+    ///
+    /// The first type stays, as a declaration lowered again (a macro body expanded twice) has the
+    /// same one; a float local lowered again has the type its uses settled, which replaces it.
+    fn note_local_decl_type(&mut self, key: (ast::AstId, usize), ty: TypeId, replace: bool) {
+        let note = move |c: &mut Compiler| {
+            if replace {
+                c.pr.local_decl_types.insert(key, ty);
+            } else {
+                c.pr.local_decl_types.entry(key).or_insert(ty);
+            }
+        };
+
+        if crate::sema::speculative::defer(move |c, _| note(c)) {
             return;
         }
 
-        self.pr.local_decl_types.entry(key).or_insert(ty);
+        note(self);
     }
 
     pub(super) fn check_local_decl(
@@ -127,6 +137,14 @@ impl Compiler {
                 continue;
             }
 
+            // A float local declared from an untyped constant takes the type its uses ask for
+            // (`float_locals.rs`). A macro body is expanded where it is called, with uses of
+            // its own, so its locals keep the type their digits give them.
+            let float_key = (decl.id, i);
+            let float_local = declared.is_none()
+                && f.macros.is_empty()
+                && f.floats.is_some()
+                && value.as_ref().is_some_and(is_untyped_float);
             let ty = match (declared, &value) {
                 (Some(t), _) => t,
                 (None, Some(op)) => {
@@ -152,9 +170,15 @@ impl Compiler {
                 }
             };
 
+            let settled = match &f.floats {
+                Some(floats) if float_local => floats.borrow().decided(float_key),
+                _ => None,
+            };
+            let ty = settled.unwrap_or(ty);
+
             self.ensure_storage_type(ty, span)?;
             // Metaprograms read local declaration types from the exported syntax tree.
-            self.note_local_decl_type((decl.id, i), ty);
+            self.note_local_decl_type((decl.id, i), ty, float_local);
             let size = self.size_of(ty, span)?;
             let mut align = self.align_of(ty, span)?;
 
@@ -163,6 +187,17 @@ impl Compiler {
             }
 
             let addr = f.b.alloca(size.max(1), align);
+
+            if float_local
+                && settled.is_none()
+                && let Some(floats) = &f.floats
+            {
+                let narrow = !matches!(&value, Some(op) if op.const_value().is_some_and(|v| v.requires_float64()));
+
+                floats.borrow_mut().open(float_key, addr, ty, narrow);
+                f.floats_open = true;
+            }
+
             let callable = if matches!(self.ty.types.kind(ty), TypeKind::Proc(_)) {
                 match &decl.ty {
                     Some(source) => self.callable_expression_parameters(scope, Some(source))?,

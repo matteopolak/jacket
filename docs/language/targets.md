@@ -2,42 +2,36 @@
 
 Targets, cross-compilation and platform selection.
 
+## Compile targets
+
+The compiler can generate x64 machine code directly, or it can emit LLVM intermediate representation and pass it to LLVM for the remaining compilation. Only 64-bit systems are targeted, and 32-bit output is not available. The compiler runs on Linux. [@nwcpp-northwest-c-2024-10-22-productive-programming-jai-programming-language, 0:11:48] [@raphael-luba-2026-05-14-artisan-hand-crafts-js-html-slop, 3:12:43] [@jblow-stream-2020-06-22-metaprogramming-further-work-command-line, 2:02:16]
+
 ## Target selection
 
-The CPU target and the operating-system target are set separately. Choosing a custom CPU target leaves the operating-system target as the host's operating system, provided the operating-system target has not been set explicitly. When compiling on macOS with only the CPU target changed, OS-dependent code still selects its macOS branches. The operating-system target alone determines which operating-system branches are chosen. Assigning the custom value to the CPU target option marks the workspace as one that cross-compiles, as the following assignment shows. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:25:16] [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 0:51:39] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:53:00]
+A custom CPU target may be chosen without changing the operating-system target, which remains the current operating system until set explicitly. Setting the CPU target to `.CUSTOM` in the workspace options makes that workspace a cross-compiling workspace. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:25:16] [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation, 0:51:39]
 
 ```jai
 options.cpu_target = .CUSTOM;
 ```
 
-## Compile-time target constants
+## Cross-compilation
 
-The operating-system target is available at compile time as the constant `OS`, which can be compared with values such as `.WINDOWS`. The following assertion requires the operating-system target to be Windows. [@jblow-stream-2022-02-11-dangerous-nights-crew-florida-edition, 0:42:02]
+When the target CPU or operating system differs from the host, Jai keeps host compile-time code apart from target runtime code, including user-level libraries. The metaprogram and the main program may import distinct builds of one library, built for different architectures, so sizes and definitions can diverge. [@jblow-2024-09-16-compiler-q-september-2024, 0:05:34] [@jblow-stream-2019-09-04-full-stack-parser-combinators-websockets, 5:33:34]
 
-```jai
-#assert(OS == .WINDOWS);
-```
+Each target that differs from the current operating system or CPU gets its own target workspace and a host shadow workspace, so each compiled target has its own pair. The host workspaces are isolated from one another, so a `run host` in one causes no side effects in another. Operations that cannot run in a target workspace, such as certain runs, execute in the host shadow workspace, and their results are copied into the target workspace. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:14:01] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:32:02] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:32:15] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:14:58]
 
-A compile-time assertion on `TARGET_IS_LITTLE_ENDIAN` requires the target to be little-endian. The following line is an example of such an assertion. [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:11:29]
+## Platform-dependent code
+
+When only the CPU target is changed while compiling on macOS, OS-dependent code still takes the macOS branches. The name TARGET_IS_LITTLE_ENDIAN can appear in an assertion that requires a little-endian target. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:53:00] [@jblow-2022-01-18-game-engine-programming-simple-package-format, 2:11:29]
 
 ```jai
 #assert(TARGET_IS_LITTLE_ENDIAN);
 ```
 
-## Compilation targets
-
-The compiler can compile directly to x64 machine code, or it can emit LLVM intermediate representation for LLVM to compile further. Only 64-bit systems are targeted, so 32-bit targets are not supported. [@nwcpp-northwest-c-2024-10-22-productive-programming-jai-programming-language, 0:11:48] [@raphael-luba-2026-05-14-artisan-hand-crafts-js-html-slop, 3:12:43]
-
 ## WebAssembly
 
-WASM is supported only as a 64-bit target, and WASM32 is not officially supported. Compiling for WASM requires memory 64 support to be enabled. The WASM operating system can be selected as the operating-system target while the CPU target is custom. When compiling for the WASM operating system, struct arguments follow the System V ABI, whatever the host platform. [@tsoding-daily-2025-01-18-jai-situation-insane, 0:03:31] [@tsoding-daily-2025-01-18-jai-situation-insane, 0:03:41] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:30:23] [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation-jfadhzhge8, 0:32:03]
+Selecting WASM as the operating-system target is accepted, with the CPU target left custom. WASM32 is not a supported target, and WASM64 is the only supported WebAssembly variant. Building for WebAssembly requires memory 64 support to be enabled. Struct arguments on WASM follow the System V ABI, whichever platform hosts the compilation. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:30:23] [@tsoding-daily-2025-01-18-jai-situation-insane, 0:03:31] [@tsoding-daily-2025-01-18-jai-situation-insane, 0:03:41] [@raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation-jfadhzhge8, 0:32:03]
 
-## Cross-compilation
+## iOS
 
-Compiling for a target that differs from the current operating system or CPU creates a target workspace and a host shadow workspace for that target. A metaprogram that compiles for several targets gets a target workspace and a corresponding host workspace for each target. Each target's host workspace is isolated from the others, so a `run host` in one does not cause side effects in another. An operation that cannot happen in the target workspace, such as certain runs, happens in the host shadow workspace, and its results are copied into the target workspace. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:14:01] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:32:02] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:32:15] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 4:14:58]
-
-When compiling for a different target CPU or operating system, host compile-time code is distinguished from target runtime code, including their user-level libraries. A metaprogram and the main program can import different versions of a library for different architectures, and these versions can differ in size or in definition. Cross-compiling can impose constraints beyond those of compiling for the host. [@jblow-2024-09-16-compiler-q-september-2024, 0:05:34] [@jblow-stream-2019-09-04-full-stack-parser-combinators-websockets, 5:33:34] [@jblow-stream-2023-06-28-programming-language-user-q, 0:51:15]
-
-## Platforms
-
-The compiler runs on Linux. Compiling for iOS is not blocked by the compiler, although modules may not be prepared for iOS. Linking a Windows executable generally requires `kernel32.lib`, unless the program makes system calls directly. [@jblow-stream-2020-06-22-metaprogramming-further-work-command-line, 2:02:16] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:52:02] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:48:29] [@jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead, 0:25:58]
+Nothing in the compiler blocks an iOS build, but modules are not necessarily prepared for iOS. A Jai function may be exported in a compiled iOS library and called from an iOS app with an integer argument. [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:52:02] [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 0:48:29]
