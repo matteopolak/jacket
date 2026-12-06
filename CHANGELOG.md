@@ -103,6 +103,13 @@ Constant addresses, values returned from macros, and pointers to returned proced
 - A constant array element is a valid `case` value.
 - An array literal argument picks the overload whose element type its values convert to, instead of reporting an ambiguity.
 - An integer literal prefers an integer parameter over a float one when both overloads fit.
+- `defer return;` and a `return` inside a deferred block are errors (`return-in-defer`).
+- `#align` takes values up to 4096.
+- `#assert` inside a struct body is checked, and `#no_reset` on a struct member is an error (`no-reset-member`).
+- An automatic `enum_flags` value after a value that is not a single flag is an error.
+- `main` cannot be an `#intrinsic`, `#compiler` or `#compile_time` procedure.
+- A `#foreign` procedure that returns several values is an error.
+- A library directive inside a struct is an error (`library-not-at-top-level`).
 
 #### Standard library
 

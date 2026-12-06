@@ -789,7 +789,7 @@ impl Compiler {
     }
 
     /// `#assert`: fail the compile when the condition does not hold.
-    fn check_static_assert_stmt(
+    pub(in crate::sema) fn check_static_assert_stmt(
         &mut self,
         scope: ScopeId,
         boxed: &crate::ast::AssertStmt,
@@ -821,6 +821,37 @@ impl Compiler {
         Ok(())
     }
 
+    /// The span of a `return` that a deferred statement would run, if it holds one. Procedure
+    /// literals inside expressions have returns of their own and are not searched.
+    fn return_in_deferred(stmt: &ast::Stmt) -> Option<Span> {
+        fn any(stmts: &[ast::Stmt]) -> Option<Span> {
+            stmts.iter().find_map(Compiler::return_in_deferred)
+        }
+
+        match &stmt.kind {
+            S::Return {
+                ..
+            } => Some(stmt.span),
+            S::Block(block) => any(&block.stmts),
+            S::If {
+                then_branch,
+                else_branch,
+                ..
+            } => Self::return_in_deferred(then_branch)
+                .or_else(|| else_branch.as_deref().and_then(Self::return_in_deferred)),
+            S::Switch(switch) | S::StaticSwitch(switch) => {
+                switch.cases.iter().find_map(|case| any(&case.body))
+            }
+            S::While(w) => Self::return_in_deferred(&w.body),
+            S::For(f) => Self::return_in_deferred(&f.body),
+            S::StaticIf(s) => any(&s.then_branch).or_else(|| any(&s.else_branch)),
+            S::Defer {
+                body, ..
+            } => Self::return_in_deferred(body),
+            _ => None,
+        }
+    }
+
     /// `defer`: register the statement to run when the scope ends.
     fn check_defer_stmt(
         &mut self,
@@ -830,6 +861,14 @@ impl Compiler {
         backtick: bool,
         target: Option<&ast::Expr>,
     ) -> Result<()> {
+        if let Some(ret) = Self::return_in_deferred(body) {
+            return err(
+                Code::ReturnInDefer,
+                ret,
+                "`return` is not allowed in a deferred statement",
+            );
+        }
+
         let owner = match target {
             Some(target) => self.scope_cleanup_owner(f, scope, target)?,
             None => Self::caller_cleanup_owner(f, backtick),

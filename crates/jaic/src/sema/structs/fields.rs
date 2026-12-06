@@ -24,6 +24,17 @@ impl Compiler {
                 ast::StmtKind::Decl(decl) if decl.kind == ast::DeclKind::Var => {
                     self.ty.collect_decl_fields(scope, decl, out)?;
                 }
+                ast::StmtKind::Decl(decl)
+                    if decl.value.as_ref().is_some_and(
+                        |v| matches!(&v.kind, E::UnknownDirective(d) if d.kind.is_library()),
+                    ) =>
+                {
+                    return err(
+                        Code::LibraryNotAtTopLevel,
+                        decl.span,
+                        "a library is declared at the top level of a file, not inside a struct",
+                    );
+                }
                 ast::StmtKind::StaticIf(boxed) => {
                     let crate::ast::StaticIfStmt {
                         cond,
@@ -135,6 +146,9 @@ impl Compiler {
                         );
                     }
                 },
+                ast::StmtKind::Assert(boxed) => {
+                    self.check_static_assert_stmt(scope, boxed, stmt.span)?;
+                }
                 ast::StmtKind::Using(boxed) => {
                     let crate::ast::UsingStmt {
                         value,
@@ -252,6 +266,14 @@ impl Compiler {
         decl: &Arc<ast::Decl>,
         out: &mut Vec<FieldItem>,
     ) -> Result<()> {
+        if let Some(flag) = decl.flags().iter().find(|f| f.name.as_str() == "no_reset") {
+            return err(
+                Code::NoResetMember,
+                flag.span,
+                "`#no_reset` marks a global variable, not a struct member",
+            );
+        }
+
         let ty = self.resolve_field_decl_type(scope, decl)?;
         let filter = self.field_using_filter(scope, decl, ty)?;
         let align = match &decl.align() {

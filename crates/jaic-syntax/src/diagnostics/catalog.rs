@@ -177,6 +177,10 @@ catalog! {
             explain = "`Enum.loose` as a type is not supported. Write the enum's integer type and `cast(Enum)` instead.";
         ForeignLibrary = "foreign-library-directive", Error,
             "`#foreign_library` and `#foreign_system_library`";
+        LibraryNotAtTopLevel = "library-not-at-top-level", Error,
+            "a library directive inside a struct",
+            explain = "`#library` and `#system_library` name a library for the whole program, so they go at the top level of a file, next to the foreign procedures that use them.",
+            example = "Holder :: struct {\n    libc :: #system_library \"libc\";\n}";
         UnnamedLibrary = "unnamed-library-directive", Error,
             "`#library,link_always \"x\";` written without a name";
         IfxThenSemicolon = "ifx-then-semicolon", Error,
@@ -927,6 +931,14 @@ catalog! {
             "`#overlay` is only allowed in a struct body";
         AddContext = "add-context", Error,
             "#add_context is only allowed at file scope";
+        NoResetMember = "no-reset-member", Error,
+            "`#no_reset` marks a global variable, not a struct member",
+            explain = "`#no_reset` keeps what compile-time code stored in a global when the program starts. A struct member has no storage of its own to keep, so the directive can only go on a global.",
+            example = "Holder :: struct {\n    value: int #no_reset;\n}";
+        ReturnInDefer = "return-in-defer", Error,
+            "`return` is not allowed in a deferred statement",
+            explain = "A deferred statement runs while its scope is already being left, so it cannot leave the procedure by itself. Move the `return` out of the `defer`.",
+            example = "main :: () {\n    defer return;\n}";
         ModuleParametersOnlyAllowed = "module-parameters-only-allowed", Error,
             "#module_parameters is only allowed at file scope";
         StatementsNotSupport = "statements-not-support", Error,
