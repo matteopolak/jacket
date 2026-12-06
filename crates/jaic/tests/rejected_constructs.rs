@@ -200,7 +200,11 @@ fn foreign_library_spellings_warn_in_the_program_only() {
         .collect();
 
     assert_eq!(found.len(), 2, "{found:?}");
-    assert!(found[0].contains("`#foreign_library` is deprecated"), "{}", found[0]);
+    assert!(
+        found[0].contains("`#foreign_library` is deprecated"),
+        "{}",
+        found[0]
+    );
     assert!(found[0].contains("write `#library`"), "{}", found[0]);
     assert!(found[1].contains("write `#system_library`"), "{}", found[1]);
 }
