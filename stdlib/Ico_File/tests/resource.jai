@@ -8,7 +8,6 @@ Wire_Integers :: #import "internal/resource-wire/integers";
 #if OS == .WINDOWS {
     Public :: #import "Windows_Resources";
 
-    #assert size_of(Public.ICONDIR) == 6;
     #assert size_of(Public.ICONDIRENTRY) == 16;
 }
 

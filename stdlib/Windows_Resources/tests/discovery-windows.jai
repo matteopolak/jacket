@@ -2,7 +2,7 @@
 #import "Basic";
 R :: #import "Windows_Resources";
 F :: #import "File";
-CSV :: #import "Subtitles";
+CSV :: #import "Extensions/Csv";
 
 #assert OS == .WINDOWS;
 
@@ -21,14 +21,8 @@ main :: () {
 
     defer free_buffers(*builder);
 
-    for value, index: values {
-        if index > 0 append(*builder, ",");
-        quoted := CSV.csv_quote(value);
-        append(*builder, quoted);
-        free(quoted);
-    }
+    assert(CSV.csv_write_record(*builder, values, .{ line_ending = .LF }).kind == .NONE);
 
-    append(*builder, "\n");
     path := sprint("%/windows-discovery.csv", args[1]);
 
     defer free(path);
