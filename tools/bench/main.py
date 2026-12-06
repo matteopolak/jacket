@@ -2,13 +2,11 @@
 """One benchmark harness for the compiler, the language server, the linter and the formatter.
 
     python3 tools/bench/main.py compile [--compiler NAME=PATH ...] [--only TEXT] [--repeat N]
-    python3 tools/bench/main.py compare --baseline OLD_BINARY --candidate NEW_BINARY [--sizes N,N] [--rounds N]
+    python3 tools/bench/main.py compare --baseline OLD_JAIC --candidate NEW_JAIC [--sizes N,N] [--rounds N]
     python3 tools/bench/main.py lsp     [--server NAME=COMMAND ...]
     python3 tools/bench/main.py stress  [--workspace repo|gen-60k] [--seed N] [--steps N]
     python3 tools/bench/main.py lint
     python3 tools/bench/main.py fmt
-    python3 tools/bench/main.py probe [--other PATH] [--x64] [--json] FILE.jai...
-    python3 tools/bench/main.py wsb --out-dir DIR [--map NAME=FOLDER ...] -- compare ...   (Windows Sandbox config)
 
 Every subcommand writes JSON and a Markdown summary (default: target/bench/<subcommand>.{json,md}) and,
 with --compare OLD.json, exits 1 when something got slower or bigger. See docs/tools/benchmarks.md.
@@ -24,13 +22,11 @@ from bench import cmd_compile
 from bench import cmd_fmt
 from bench import cmd_lint
 from bench import cmd_lsp
-from bench import cmd_probe
 from bench import cmd_stress
-from bench import cmd_wsb
 from bench.measure import SandboxError
 
 COMMANDS = {'compile': cmd_compile, 'compare': cmd_compare, 'lsp': cmd_lsp, 'lint': cmd_lint, 'fmt': cmd_fmt,
-            'probe': cmd_probe, 'wsb': cmd_wsb, 'stress': cmd_stress}
+            'stress': cmd_stress}
 
 
 def build_parser() -> argparse.ArgumentParser:

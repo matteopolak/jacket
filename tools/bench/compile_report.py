@@ -41,11 +41,10 @@ def render(report: Report) -> str:
            '(wall time is the median, the range is min-max; CPU is user + system). Compilers run interleaved.', '']
     for name, info in report.subjects.items():
         sha = f", sha256 `{info['sha256'][:12]}`" if info.get('sha256') else ''
-        out.append(f"- `{name}`: {info['dialect']} dialect, `{info['path']}`{sha}")
+        out.append(f"- `{name}`: `{info['path']}`{sha}")
     out.append('')
     groups = grouped(report)
     out += timing_tables(groups, compilers)
-    out += stage_table(groups, compilers, windows=report.machine.get('system') == 'Windows')
     out += detail_table(groups)
     out += info_table(groups, compilers, 'binary_bytes', 'Executable size (KiB)', lambda v: f'{v / 1024:.0f}')
     out += info_table(groups, compilers, 'interp_instructions', 'Interpreted instructions (millions)',
@@ -91,41 +90,7 @@ def timing_tables(groups: dict[tuple[str, str], dict[str, Result]], compilers: l
     return out
 
 
-STAGE_NOTE = ('Every compiler builds the program through the same metaprogram, which timestamps the compiler\'s '
-              'phase messages (see docs/tools/benchmarks.md). The messages cannot tell parsing, type checking and '
-              'compile-time execution apart, so all of that is `front end` and `compile-time execution` is `-`; '
-              '`codegen` includes writing the objects, and `link` is the system linker the metaprogram runs itself, '
-              'identical work for every compiler. `total` is the wall time of that run, `other` what no phase accounts for '
-              '(start-up, the metaprogram itself, exit).')
-# Windows has no custom link command (link_command.jai), so each compiler links its own way.
-STAGE_NOTE_WINDOWS = STAGE_NOTE.replace(
-    '`link` is the system linker the metaprogram runs itself, identical work for every compiler.',
-    '`codegen` also includes linking (`link` is `-`): on Windows each compiler links its own way, between its '
-    '`pre_write` and `post_write` messages, with nothing in between to split code generation from the link.')
-DETAIL_NOTE = ('The compiler\'s own `-timings` report from the direct runs above. Only binaries with the extra reporting '
-               'flags print one, so these numbers are not comparable with a plain binary\'s and the table has no ratios.')
-
-
-def stage_table(groups: dict[tuple[str, str], dict[str, Result]], compilers: list[str],
-                windows: bool = False) -> list[str]:
-    rows = []
-    for (workload, mode), results in groups.items():
-        if mode.startswith('run-'):
-            continue
-        timed = {name: r for name, r in results.items() if r.status is Status.OK and r.stages}
-        for name, result in timed.items():
-            rows.append([f'{workload}/{mode}', name] + [stage_cell(result.stages, b) for b in STAGE_ORDER])
-        if len(timed) > 1:
-            base = timed.get(compilers[0])
-            for name, other in timed.items():
-                if base and other is not base:
-                    rows.append([f'{workload}/{mode}', f'{name} / {compilers[0]}']
-                                + [stage_ratio(other.stages, base.stages, b) for b in STAGE_ORDER])
-    if not rows:
-        return []
-    note = STAGE_NOTE_WINDOWS if windows else STAGE_NOTE
-    return ['## Stages (seconds)', '', note, '', table(['workload/mode', 'compiler'] + [b.value for b in STAGE_ORDER],
-                                                           rows, left_columns=2), '']
+DETAIL_NOTE = 'The compiler\'s own `-timings` report from the timed runs. `total` is the wall time of the run.'
 
 
 def detail_table(groups: dict[tuple[str, str], dict[str, Result]]) -> list[str]:
@@ -143,11 +108,6 @@ def detail_table(groups: dict[tuple[str, str], dict[str, Result]]) -> list[str]:
 def stage_cell(stages: dict[str, Stat], bucket: Bucket) -> str:
     stat = stages.get(bucket.value)
     return '-' if stat is None else f'{stat.median:.3f}'
-
-
-def stage_ratio(stages: dict[str, Stat], base: dict[str, Stat], bucket: Bucket) -> str:
-    a, b = stages.get(bucket.value), base.get(bucket.value)
-    return ratio_text(ratio(a.median, b.median)) if a and b else '-'
 
 
 def info_table(groups: dict[tuple[str, str], dict[str, Result]], compilers: list[str], field: str, title: str,

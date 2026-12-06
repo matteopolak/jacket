@@ -1,18 +1,16 @@
 """The Windows parts of the harness. The first group checks text builders and platform switches on any OS
 (the OS calls are replaced); the second runs the real Job Object and AppContainer code and needs Windows."""
-import argparse
 import ctypes
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
-from bench import cmd_wsb, common, measure, quiet, winapi, winjob, winsandbox
-from bench.dialects import JaicDialect, Mode, PlainDialect, Request, executable_file
+from bench import common, measure, quiet, winapi, winjob, winsandbox
+from bench.dialects import JaicDialect, Mode, Request, executable_file
 from bench.measure import run_measured
 from bench.sandbox import Sandbox, SandboxedCommand, environment
 
@@ -81,70 +79,6 @@ class GrantTests(unittest.TestCase):
         self.assertTrue(all(name.replace('.', '').isalnum() for name in names))
 
 
-class WindowsSandboxConfigTests(unittest.TestCase):
-    def test_the_vm_has_no_network_and_maps_what_it_is_told(self):
-        text = winsandbox.windows_sandbox_config(
-            [(Path('C:/compilers'), 'C:\\bench\\ref', True), (Path('C:/out & more'), 'C:\\bench\\out', False)],
-            'cmd.exe /c C:\\bench\\out\\run.cmd')
-        root = ET.fromstring(text)
-        self.assertEqual(root.findtext('Networking'), 'Disable')
-        folders = root.findall('MappedFolders/MappedFolder')
-        self.assertEqual([f.findtext('ReadOnly') for f in folders], ['true', 'false'])
-        self.assertEqual(folders[1].findtext('HostFolder'), str(Path('C:/out & more')))
-        self.assertEqual(root.findtext('LogonCommand/Command'), 'cmd.exe /c C:\\bench\\out\\run.cmd')
-
-
-class WsbCommandTests(unittest.TestCase):
-    def arguments(self, folder: Path, *command: str):
-        parser = argparse.ArgumentParser()
-        cmd_wsb.add_arguments(parser)
-        return parser.parse_args(['--map', f'ref={folder}', '--out-dir', str(folder / 'out'), '--', *command])
-
-    def test_placeholders_become_guest_folders_and_the_harness_runs_without_its_own_sandbox(self):
-        with tempfile.TemporaryDirectory() as folder:
-            config, script = cmd_wsb.build(self.arguments(Path(folder), 'compare', '--baseline', '{ref}\\tool.exe',
-                                                          '--out-dir', '{out}'))
-        self.assertIn('--baseline C:\\bench\\ref\\tool.exe', script)
-        self.assertIn('--out-dir C:\\bench\\out', script)
-        self.assertTrue(script.rstrip().endswith('shutdown /s /t 5'))
-        self.assertIn('--no-sandbox', script)
-        self.assertIn('<Networking>Disable</Networking>', config)
-        self.assertIn('cmd.exe /c C:\\bench\\out\\run.cmd', config)
-
-    def test_a_missing_command_is_refused(self):
-        with tempfile.TemporaryDirectory() as folder, self.assertRaises(SystemExit):
-            cmd_wsb.build(self.arguments(Path(folder)))
-
-
-class WsbPythonTests(unittest.TestCase):
-    STORE = Path('C:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0')
-    ORG = Path('C:\\Users\\me\\AppData\\Local\\Programs\\Python\\Python313')
-
-    def test_store_paths_are_recognised_in_any_case(self):
-        self.assertTrue(cmd_wsb.is_store_python(self.STORE))
-        self.assertTrue(cmd_wsb.is_store_python('c:\\program files\\windowsapps\\x'))
-        self.assertFalse(cmd_wsb.is_store_python(self.ORG))
-
-    def test_the_running_python_is_used_unless_it_is_from_the_store(self):
-        self.assertEqual(cmd_wsb.choose_python(None, running=self.ORG), self.ORG)
-
-    def test_a_store_python_is_replaced_by_an_installed_one(self):
-        chosen = cmd_wsb.choose_python(None, running=self.STORE, candidates=lambda: [self.STORE, self.ORG])
-        self.assertEqual(chosen, self.ORG)
-
-    def test_a_store_python_with_no_alternative_stops_with_the_way_out(self):
-        with self.assertRaises(SystemExit) as stop:
-            cmd_wsb.choose_python(None, running=self.STORE, candidates=list)
-        self.assertIn('--python', str(stop.exception))
-        self.assertIn('python.org', str(stop.exception))
-
-    def test_a_store_python_given_explicitly_is_refused(self):
-        with self.assertRaises(SystemExit) as stop:
-            cmd_wsb.choose_python(self.STORE)
-        self.assertIn('Microsoft Store', str(stop.exception))
-        self.assertEqual(cmd_wsb.choose_python(self.ORG), self.ORG)
-
-
 class PlatformSwitchTests(unittest.TestCase):
     def test_windows_commands_are_quoted_for_the_windows_shell(self):
         argv = ['python', 'C:\\Program Files\\x.py', '--a', 'b c']
@@ -169,9 +103,6 @@ class PlatformSwitchTests(unittest.TestCase):
             jaic = JaicDialect().invocation(Path('jaic.exe'), request)
             self.assertEqual(jaic.command[jaic.command.index('-exe') + 1], str(scratch / 'program'))
             self.assertEqual(jaic.executable, scratch / 'program.exe')
-            plain = PlainDialect().invocation(Path('tool.exe'), request)
-            self.assertEqual(plain.command[plain.command.index('-exe') + 1], 'program')
-            self.assertEqual(plain.executable, scratch / 'program.exe')
 
     def test_the_sandbox_on_windows_wraps_nothing_into_the_command_line(self):
         sandbox = Sandbox()
@@ -180,29 +111,6 @@ class PlatformSwitchTests(unittest.TestCase):
         self.assertIsInstance(wrapped, SandboxedCommand)
         self.assertEqual(list(wrapped), ['tool.exe', 'main.jai'])
         self.assertIs(wrapped.sandbox, sandbox)
-
-    def test_a_launcher_gets_the_sandbox_paths_as_options_and_is_not_wrapped(self):
-        from bench import sandbox
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder).resolve() / 'lockdown'
-            launcher = root / '_tool' / 'launchers' / 'tool.exe'
-            launcher.parent.mkdir(parents=True)
-            launcher.touch()
-            elsewhere = Path(folder).resolve() / 'launchers' / 'tool.exe'
-            elsewhere.parent.mkdir()
-            elsewhere.touch()
-            read, write = Path(folder).resolve() / 'read', Path(folder).resolve() / 'write'
-            box = Sandbox(reads=[read], writes=[write], loopback=True)
-            with mock.patch.object(sandbox, 'LOCKDOWN_ROOT', root), mock.patch.object(sys, 'platform', 'win32'):
-                self.assertTrue(sandbox.is_launcher(launcher))
-                self.assertFalse(sandbox.is_launcher(elsewhere))
-                self.assertFalse(sandbox.is_launcher(launcher.with_suffix('.dll')))
-                wrapped = box.wrap([str(launcher), 'main.jai'])
-                plain = box.wrap([str(elsewhere), 'main.jai'])
-                self.assertEqual(sandbox.scratch_folder('x-', [launcher]).parent, Path(tempfile.gettempdir()))
-        self.assertNotIsInstance(wrapped, SandboxedCommand)
-        self.assertEqual(wrapped, [str(launcher), f'--read={read}', f'--write={write}', '--loopback', '--', 'main.jai'])
-        self.assertIsInstance(plain, SandboxedCommand)
 
     def test_the_container_is_made_on_first_use_with_the_sandbox_paths_and_closed_once(self):
         sandbox = Sandbox(reads=[Path('r')], writes=[Path('w')], loopback=True)

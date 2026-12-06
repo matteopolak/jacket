@@ -9,8 +9,7 @@ from unittest import mock
 from pathlib import Path
 
 from bench.cmd_compile import Attempt, Job, JobRunner, first_difference, normalized, plan_jobs, stage_stats
-from bench.dialects import (Compiler, JaicDialect, Mode, PlainDialect, Request, detect_dialect, executable_file,
-                            parse_compiler)
+from bench.dialects import Compiler, JaicDialect, Mode, Request, executable_file, parse_compiler
 from bench.measure import Run, run_measured
 from bench.stages import Bucket
 from bench.workloads import Category, Plan, RepoDirectory, Workload, all_workloads
@@ -61,29 +60,6 @@ class GateTests(unittest.TestCase):
         self.assertEqual(first_difference(['a'], ['a', 'b']), "1 lines vs 2 lines, the first extra one 'b'")
 
 
-class DriverTests(unittest.TestCase):
-    def request(self, redirect, args=()):
-        scratch = Path(tempfile.mkdtemp())
-        self.addCleanup(lambda: __import__('shutil').rmtree(scratch, ignore_errors=True))
-        return Request(Path('/w/first.jai'), Path('/w'), Mode.BUILD, tuple(args), scratch, redirect)
-
-    def test_a_project_that_chooses_its_own_output_is_not_wrapped_in_the_phase_metaprogram(self):
-        # The wrapper runs in another folder and hands its default options to the project's nested workspace,
-        # so a project like focus (custom link command inherited) or forbear (relative vendor paths) breaks.
-        two = runner('a', 'b')
-        job_ = job()
-        own = self.request(redirect=False)
-        self.assertEqual(two.driver(job_, two.compilers[0], own).command, [str(Path('/x/a')), 'first.jai', '-timings'])
-        wrapped = two.driver(job_, two.compilers[0], self.request(redirect=True))
-        self.assertEqual(wrapped.command[1], 'phase_timing.jai')
-
-    def test_stage_timing_through_the_wrapper_is_skipped_for_such_a_project(self):
-        two = runner('a', 'b')
-        two.args.phase_repeat = 1
-        two.compile = lambda *a: self.fail('the phase-timing wrapper must not run')
-        two.add_stages(job(), {'a': self.request(False), 'b': self.request(False)}, {})
-
-
 class StageStatTests(unittest.TestCase):
     def test_median_per_bucket_over_rounds(self):
         stats = stage_stats([{Bucket.TOTAL: 1.0, Bucket.LINK: 0.1}, {Bucket.TOTAL: 3.0, Bucket.LINK: 0.3},
@@ -112,36 +88,9 @@ class DialectTests(unittest.TestCase):
         self.assertEqual(command[command.index('-timings'):], ['-timings', '-', 'release'])
         self.assertNotIn('-exe', command)
 
-    def test_a_plain_binary_gets_only_the_portable_command_line(self):
-        with tempfile.TemporaryDirectory() as scratch:
-            build = Request(Path('/w/main.jai'), Path('/w'), Mode.OPTIMIZED, (), Path(scratch), import_dirs=('/m',))
-            command = PlainDialect().invocation(Path('/old/jaic'), build).command
-            self.assertNotIn('-timings', command)
-            self.assertEqual(command[1:], ['main.jai', '-no_color', '-import_dir', '/m', '-o',
-                                           '-exe', 'program', '-output_path', scratch])
-            check = PlainDialect().invocation(Path('/old/jaic'), Request(Path('/w/main.jai'), Path('/w'), Mode.INTERP, (), Path(scratch)))
-            self.assertEqual(check.command, [str(Path('/old/jaic')), 'wrapper.jai', '-no_color'])
-            wrapper = (Path(scratch) / 'wrapper.jai').read_text(encoding='utf-8')
-            self.assertIn('do_output=false', wrapper)
-            self.assertIn('#run main();', wrapper)
-            self.assertNotIn('-check', check.command)
-
-    def test_dialect_comes_from_probing_the_binary_not_its_name(self):
-        with tempfile.TemporaryDirectory() as folder:
-            def fake(name, help_text):
-                if sys.platform == 'win32':  # a batch file runs as a program; no shell scripts
-                    path = Path(folder) / (name + '.bat')
-                    path.write_text(f'@echo {help_text}\r\n', encoding='utf-8')
-                    return path
-                path = Path(folder) / name
-                path.write_text(f'#!/bin/sh\necho "{help_text}"\n', encoding='utf-8')
-                path.chmod(0o755)
-                return path
-            self.assertIsInstance(detect_dialect(fake('jaic', '  -timings  print phases')), JaicDialect)
-            self.assertIsInstance(detect_dialect(fake('jaic-old', '  -check  only check')), PlainDialect)
-            self.assertIsInstance(detect_dialect(fake('anything', '  -timings  print phases')), JaicDialect)
-            self.assertIsInstance(detect_dialect(Path(folder) / 'missing'), PlainDialect)
-            self.assertEqual(parse_compiler(f'a={fake("x", "-timings")}').dialect.name, 'jaic')
+    def test_a_compiler_is_named_and_pointed_at_a_path(self):
+        self.assertEqual(parse_compiler('a=/x/jaic').name, 'a')
+        self.assertEqual(parse_compiler('a=/x/jaic').dialect.name, 'jaic')
         with self.assertRaises(ValueError):
             parse_compiler('no-path')
 
@@ -155,25 +104,6 @@ class DialectTests(unittest.TestCase):
         dialect = JaicDialect()
         self.assertEqual(dialect.instruction_count(run(stderr='x\ninterpreter profile: 119840746 instructions\n')), 119840746)
         self.assertIsNone(dialect.instruction_count(run(stderr='nothing')))
-        self.assertIsNone(PlainDialect().instruction_count(run(stderr='interpreter profile: 5 instructions')))
-
-    def test_a_plain_binary_prints_no_detail(self):
-        self.assertEqual(PlainDialect().detail(run(wall=0.7, stdout='hello\n')), {})
-
-    def test_every_compiler_builds_the_phase_metaprogram_the_same_way(self):
-        with tempfile.TemporaryDirectory() as scratch:
-            request = Request(Path('/w/main.jai'), Path('/w'), Mode.INTERP, (), Path(scratch))
-            jaic = JaicDialect().phase_invocation(Path('/bin/jaic'), request)
-            ref = PlainDialect().phase_invocation(Path('/old/jaic'), request)
-            source = (Path(scratch) / 'phases' / 'phase_timing.jai').read_text(encoding='utf-8')
-        self.assertEqual(jaic.command, [str(Path('/bin/jaic')), 'phase_timing.jai'])
-        self.assertEqual(ref.command, [str(Path('/old/jaic')), 'phase_timing.jai', '-no_color'])
-        self.assertEqual(jaic.cwd, ref.cwd)
-        entry = str(Path('/w/main.jai').resolve()).replace('\\', '\\\\')  # escaped inside a Jai string literal
-        self.assertIn(f'ENTRY :: "{entry}";', source)
-        self.assertIn('WRITES_EXECUTABLE :: false;', source)
-        self.assertIn('RUN_MAIN :: true;', source)
-        self.assertEqual(source.count('// settings:'), 1)
 
 
 class WorkloadTests(unittest.TestCase):

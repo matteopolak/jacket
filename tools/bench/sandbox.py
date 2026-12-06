@@ -16,21 +16,12 @@ created. `wrap` returns the command as a `SandboxedCommand` (a list that remembe
 `measure.run_measured` creates it inside the container. Code that hands a wrapped command to some other
 launcher would run it unsandboxed, so `sandbox_for` and the commands built on `run_measured` are the
 supported paths on Windows.
-
-A sandboxed process cannot start a set-user-ID program, so a compiler that is one (a launcher from
-`tools/lockdown`, which runs the compiler as the only account that can read its folder) is not wrapped: it gets
-the sandbox's paths as `--read=`/`--write=` arguments before `--` and applies the sandbox itself. It
-writes as its own user, so `share_with_launchers` makes the run's folders writable by every user.
-On Windows a launcher is a program installed by `lock` under `LOCKDOWN_ROOT`; it asks a service to run the
-compiler in an AppContainer. It is not wrapped either: it gets the paths as options, and the service grants
-them to the account and the container, so no folder needs sharing.
 """
 from __future__ import annotations
 
 import os
 import re
 import shutil
-import stat
 import subprocess
 import sys
 import tempfile
@@ -68,8 +59,6 @@ class Sandbox:
     container: object = field(default=None, repr=False, compare=False)
 
     def wrap(self, command: list[str]) -> list[str]:
-        if command and sys.platform in ('win32', 'darwin') and is_launcher(Path(command[0])):
-            return self.launcher_command(command)
         if sys.platform == 'win32':
             return SandboxedCommand(command, self)
         if sys.platform == 'darwin':
@@ -102,13 +91,6 @@ class Sandbox:
             '(deny file-write*)',
             f'(allow file-write* (literal "/dev/null") (regex #"^/dev/tty") (regex #"^/dev/fd/") {xcrun_cache} {subpaths(writes)})',
         ])
-
-    def launcher_command(self, command: list[str]) -> list[str]:
-        """`command` for a launcher, which applies this sandbox itself."""
-        # Windows containers read the system already; the broker grants the rest.
-        reads = real(self.reads) if sys.platform == 'win32' else [*MACOS_SYSTEM_READS, *developer_app(), *real(self.reads)]
-        return [command[0], *(f'--read={p}' for p in reads), *(f'--write={p}' for p in real(self.writes)),
-                *(['--loopback'] if self.loopback else []), '--', *command[1:]]
 
     def bwrap_arguments(self) -> list[str]:
         arguments = ['bwrap', *([] if self.loopback else ['--unshare-net']), '--die-with-parent',
@@ -163,52 +145,9 @@ def developer_app() -> list[str]:
     return []
 
 
-# Where `tools/lockdown/lockdown.py lock` installs launchers on Windows: ROOT\ACCOUNT\launchers\NAME.exe.
-# Program Files is writable only by administrators, so a program there is one `lock` put there.
-LOCKDOWN_ROOT = Path(os.environ.get('ProgramFiles', r'C:\Program Files')) / 'lockdown'
-
-
-def is_launcher(binary: Path) -> bool:
-    """`binary` runs as another account, not as us: a set-user-ID program (macOS, Linux) or a program
-    `lock` installed under `LOCKDOWN_ROOT` (Windows)."""
-    if sys.platform == 'win32':
-        folder = binary.resolve().parent
-        return (binary.suffix.lower() == '.exe' and folder.name.lower() == 'launchers'
-                and os.path.normcase(str(folder.parent.parent)) == os.path.normcase(str(LOCKDOWN_ROOT)))
-    try:
-        info = binary.stat()
-    except OSError:
-        return False
-    return bool(info.st_mode & stat.S_ISUID) and info.st_uid != os.getuid()
-
-
-def share_with_launchers(binaries: list[Path], root: Path) -> None:
-    """When one of `binaries` is a launcher, let it write under `root`: every folder and file this
-    process and the launcher create from now on is writable by every user, so both can remove what the
-    other made. Exits when another user cannot reach `root`."""
-    if not any(is_launcher(b) for b in binaries):
-        return
-    if sys.platform == 'win32':
-        # The service grants the account, its container and us full control of each `--write` path itself.
-        root.mkdir(parents=True, exist_ok=True)
-        return
-    os.umask(0)
-    root.mkdir(parents=True, exist_ok=True)
-    root.chmod(0o777)
-    for folder in root.resolve().parents:
-        if not folder.stat().st_mode & stat.S_IXOTH:
-            sys.exit(f'{root}: other users cannot open {folder}, so a set-user-ID compiler cannot write there; '
-                     'use a folder under /private/tmp')
-
-
-def scratch_folder(prefix: str, binaries: list[Path]) -> Path:
-    """A new temporary folder for a run of `binaries`. With a launcher among them it is under
-    /private/tmp, which every user can open (the per-user temporary folder is private), and shared."""
-    if sys.platform == 'win32' or not any(is_launcher(b) for b in binaries):
-        return Path(tempfile.mkdtemp(prefix=prefix))
-    folder = Path(tempfile.mkdtemp(prefix=prefix, dir='/private/tmp'))
-    share_with_launchers(binaries, folder)
-    return folder
+def scratch_folder(prefix: str) -> Path:
+    """A new temporary folder for a run."""
+    return Path(tempfile.mkdtemp(prefix=prefix))
 
 
 def real(paths: list[Path]) -> list[str]:

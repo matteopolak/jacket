@@ -1,6 +1,5 @@
 import unittest
 
-from bench.phases import PhaseTiming
 from bench.stages import Bucket, JaicTimings, with_total
 
 JAIC = '''note: something
@@ -52,39 +51,6 @@ class JaicTimingTests(unittest.TestCase):
     def test_no_total_means_no_stages(self):
         self.assertEqual(JaicTimings().parse('hello\nsome other output\n'), {})
         self.assertEqual(JaicTimings().parse('jaic-timing: front end 1.0 1\n'), {})
-
-
-class PhaseTimingTests(unittest.TestCase):
-    BUILD = ('bench-phase: parsed 0.010\nbench-phase: typechecked 0.030\nbench-phase: typechecked 0.040\n'
-             'bench-phase: built 0.100\nbench-phase: pre_write 0.110\nbench-phase: post_write 0.200\n'
-             'bench-phase: complete 0.205\n')
-
-    def test_a_build_the_compiler_links_itself_has_codegen_including_the_link(self):
-        stages = PhaseTiming().parse('hello\n' + self.BUILD)
-        self.assertAlmostEqual(stages[Bucket.FRONT_END], 0.040)   # the last typechecked message
-        self.assertAlmostEqual(stages[Bucket.CODEGEN], 0.160)     # to post_write: the link is inside
-        self.assertNotIn(Bucket.LINK, stages)
-        self.assertNotIn(Bucket.COMPILE_TIME, stages)
-
-    def test_a_custom_link_is_timed_by_the_metaprogram_itself(self):
-        stages = PhaseTiming().parse('bench-phase: typechecked 0.05\nbench-phase: built 0.08\n'
-                                     'bench-phase: ready_link 0.12\nbench-phase: link 0.03\n'
-                                     'bench-phase: post_write 0.30\nbench-phase: complete 0.31\n')
-        self.assertAlmostEqual(stages[Bucket.CODEGEN], 0.07)  # to ready_link, so it includes writing objects
-        self.assertAlmostEqual(stages[Bucket.LINK], 0.03)
-
-    def test_a_check_has_only_a_front_end(self):
-        stages = PhaseTiming().parse('bench-phase: parsed 0.01\nbench-phase: typechecked 0.05\nbench-phase: complete 0.06\n')
-        self.assertEqual(stages, {Bucket.FRONT_END: 0.05, Bucket.CODEGEN: 0.0})
-
-    def test_a_build_that_never_completed_has_no_stages(self):
-        self.assertEqual(PhaseTiming().parse('bench-phase: parsed 0.01\n'), {})
-        self.assertEqual(PhaseTiming().parse('nothing'), {})
-
-    def test_the_total_and_other_come_from_the_wall_time(self):
-        stages = with_total(PhaseTiming().parse(self.BUILD), 0.25)
-        self.assertEqual(stages[Bucket.TOTAL], 0.25)
-        self.assertAlmostEqual(stages[Bucket.OTHER], 0.25 - 0.040 - 0.070 - 0.090)
 
 
 class WithTotalTests(unittest.TestCase):

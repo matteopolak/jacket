@@ -1,7 +1,6 @@
 
 
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -10,7 +9,7 @@ from pathlib import Path
 
 from unittest import mock
 
-from bench.sandbox import Sandbox, environment, is_launcher
+from bench.sandbox import Sandbox, environment
 
 
 class ProfileTests(unittest.TestCase):
@@ -31,64 +30,6 @@ class ProfileTests(unittest.TestCase):
         self.assertIn(['--ro-bind', str(reads), str(reads)],
                       [arguments[i:i + 3] for i in range(len(arguments))])
         self.assertIn(['--bind', str(writes), str(writes)], [arguments[i:i + 3] for i in range(len(arguments))])
-
-
-class LauncherTests(unittest.TestCase):
-    def test_a_launcher_gets_the_sandbox_paths_as_arguments(self):
-        sandbox = Sandbox(reads=[Path('/opt/data')], writes=[Path('/private/tmp/run')], loopback=True)
-        command = sandbox.launcher_command(['/usr/local/libexec/lockdown/_c', '-x', 'main.jai'])
-        self.assertEqual(command[0], '/usr/local/libexec/lockdown/_c')
-        self.assertIn('--read=/opt/data', command)
-        self.assertIn('--write=/private/tmp/run', command)
-        self.assertIn('--loopback', command)
-        self.assertEqual(command[command.index('--'):], ['--', '-x', 'main.jai'])
-
-    def test_only_a_set_user_id_binary_of_another_user_is_a_launcher(self):
-        self.assertFalse(is_launcher(Path(sys.executable)))
-        self.assertFalse(is_launcher(Path('/no/such/binary')))
-
-
-@unittest.skipUnless(sys.platform == 'darwin' and not Sandbox.available() and shutil.which('cc'),
-                     'needs sandbox-exec and a C compiler')
-class LauncherProgramTests(unittest.TestCase):
-    """tools/lockdown/launcher.c built for a fake folder. Not set-user-ID here, so it runs as us; the sandbox is the same."""
-
-    def setUp(self):
-        self.root = Path(tempfile.mkdtemp()).resolve()
-        self.addCleanup(shutil.rmtree, self.root)
-        install, self.work, self.other = self.root / 'install', self.root / 'work', self.root / 'other'
-        for folder in (install / 'bin', install / 'modules', self.work, self.other):
-            folder.mkdir(parents=True)
-        (install / 'modules' / 'm.txt').write_text('module\n')
-        (self.other / 'o.txt').write_text('other\n')
-        compiler = install / 'bin' / 'c'
-        compiler.write_text('#!/bin/sh\ncat "$@" && echo made > made.txt\n')
-        compiler.chmod(0o755)
-        self.launcher = self.root / 'launcher'
-        source = Path(__file__).parent.parent / 'lockdown' / 'launcher.c'
-        subprocess.run(['cc', '-O2', f'-DFOLDER="{install}"', f'-DBINARY="{compiler}"', str(source), '-o',
-                        str(self.launcher)], check=True)
-
-    def run_launcher(self, *arguments: str) -> subprocess.CompletedProcess:
-        return subprocess.run([str(self.launcher), *arguments], cwd=self.work, capture_output=True, text=True)
-
-    def test_the_compiler_reads_its_install_and_writes_the_work_folder(self):
-        done = self.run_launcher(f'--write={self.work}', '--', str(self.root / 'install' / 'modules' / 'm.txt'))
-        self.assertEqual((done.returncode, done.stdout), (0, 'module\n'))
-        self.assertTrue((self.work / 'made.txt').exists())
-
-    def test_paths_not_given_are_unreadable(self):
-        self.assertNotEqual(self.run_launcher(f'--write={self.work}', '--', str(self.other / 'o.txt')).returncode, 0)
-        self.assertEqual(self.run_launcher(f'--read={self.other}', f'--write={self.work}', '--',
-                                           str(self.other / 'o.txt')).returncode, 0)
-
-    def test_without_write_paths_nothing_is_written(self):
-        self.assertNotEqual(self.run_launcher('--', str(self.root / 'install' / 'modules' / 'm.txt')).returncode, 0)
-        self.assertFalse((self.work / 'made.txt').exists())
-
-    def test_a_write_path_may_not_overlap_the_install(self):
-        done = self.run_launcher(f'--write={self.root}', '--', 'x')
-        self.assertIn('overlaps the locked folder', done.stderr)
 
 
 class EnvironmentTests(unittest.TestCase):

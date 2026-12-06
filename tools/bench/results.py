@@ -27,15 +27,13 @@ class Status(str, Enum):
 class Result:
     """One benchmarked thing: a workload under one compiler and mode, one LSP request kind, one lint run.
 
-    `wall`, `cpu` (user + system) and `rss_mib` each summarize the repeated runs. `stages` holds named
-    sub-measurements (compiler stages measured the same way for every compiler), `detail` the same kind
-    of numbers from a report only one compiler prints, `info` plain facts (workload size, binary size, counts)."""
+    `wall`, `cpu` (user + system) and `rss_mib` each summarize the repeated runs. `detail` holds named
+    sub-measurements (the stages of jaic's `-timings` report), `info` plain facts (workload size, binary size, counts)."""
     status: Status = Status.OK
     reason: str = ''
     wall: Stat | None = None
     cpu: Stat | None = None
     rss_mib: Stat | None = None
-    stages: dict[str, Stat] = field(default_factory=dict)
     detail: dict[str, Stat] = field(default_factory=dict)
     info: dict = field(default_factory=dict)
 
@@ -55,8 +53,6 @@ class Result:
             stat = getattr(self, name)
             if stat:
                 data[name] = stat.to_json()
-        if self.stages:
-            data['stages'] = {name: stat.to_json() for name, stat in self.stages.items()}
         if self.detail:
             data['detail'] = {name: stat.to_json() for name, stat in self.detail.items()}
         if self.info:
@@ -69,7 +65,6 @@ class Result:
             return Stat.from_json(data[name]) if name in data else None
 
         return cls(Status(data['status']), data.get('reason', ''), stat('wall'), stat('cpu'), stat('rss_mib'),
-                   {name: Stat.from_json(s) for name, s in data.get('stages', {}).items()},
                    {name: Stat.from_json(s) for name, s in data.get('detail', {}).items()}, data.get('info', {}))
 
 
