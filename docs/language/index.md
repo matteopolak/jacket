@@ -1,6 +1,6 @@
 # Language reference
 
-What the Jai language and its compiler do, one page per topic. Every paragraph ends with the public sources it comes from. A citation is a key in square brackets after an at sign, with the time in the video after a comma; the key names a video, post or repository in the [source catalogue](../../sources/README.md).
+What the Jai language and its compiler do, one page per topic. Every paragraph ends with the public sources it comes from. A citation is a key in square brackets after an at sign, with the time in the video after a comma; the key names a video, post or repository in the [source catalogue](../sources/README.md).
 
 ## Sections
 
@@ -92,4 +92,4 @@ The rules are written from claims extracted from public videos, posts and code. 
 - A claim that states no checkable behaviour is left out, and so is anything the claims do not support.
 - Module APIs are not described here; they are cited in the standard library's doc comments.
 
-To regenerate: `PYTHONPATH=tools python3 tools/spec/write_spec.py`. See [sources](../../sources/README.md).
+To regenerate: `PYTHONPATH=tools python3 tools/spec/write_spec.py`. See [sources](../sources/README.md).
