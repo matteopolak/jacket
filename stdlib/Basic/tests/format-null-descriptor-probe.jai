@@ -1,5 +1,5 @@
 // test: should_fail("a null type descriptor has no type name")
-// Official native observation: explicit null descriptor is invalid (SEGV).
+// An explicit null type descriptor is invalid and faults when printed.
 // Keep descriptor validation; this is distinct from a default Type value.
 #import "Basic";
 

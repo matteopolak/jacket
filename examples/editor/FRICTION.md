@@ -12,10 +12,10 @@ Modules used: Basic, Math, Hash_Table, Flat_Pool, File, File_Utilities, File_Wat
 
 ## Standard library
 
-- Math has no `round`; the UI library defines its own. The official Math module does not export `round` either, so nothing changed.
+- Math has no `round`; the UI library defines its own.
 - Fixed by "fix(file): stop logging ordinary open failures": `read_entire_file` printed "file_open failed" to stderr for a missing file; `log_errors` now defaults to `false` (also for `file_open`, `map_entire_file_start`, `map_file`, `copy_file`'s `silent`).
 - Fixed by "feat(file-utilities): add delete_directory_tree": `delete_directory` is not recursive; `File_Utilities.delete_directory_tree` removes a folder with its content (links are removed, not followed).
-- Temp directory lookup is manual (`TMPDIR`, then a fallback); there is no helper. The official modules export no temp-directory helper under any of the usual names (`temp_directory`, `get_temp_dir`, `make_temp_directory` and similar), so nothing was added.
+- Temp directory lookup is manual (`TMPDIR`, then a fallback); the standard library has no helper.
 
 ## Library design notes
 

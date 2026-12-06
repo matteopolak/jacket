@@ -2,7 +2,7 @@
 D :: #import "Default_Allocator";
 Unchecked :: #import "Default_Allocator"(ENABLE_ASSERTS = false, ENABLE_VALIDATE_ARGS = false);
 
-// Only the x64 implementation (heaps, as on the reference platforms) names a ready-made allocator;
+// Only the x64 implementation (heaps) names a ready-made allocator;
 // the others have the procedure alone.
 #if CPU == .X64 && OS != .IOS {
     #assert #exists(D.allocator);

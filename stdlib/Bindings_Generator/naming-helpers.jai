@@ -162,7 +162,7 @@ make_valid_identifer :: (_struct: string) {
 
 // Returns the C++ operator name `name` with its operator symbols spelled as words, such as `operator_equals`.
 //
-// Spaces are removed first. With `keep_operators_allowed_in_jai`, symbols that Jai accepts in an operator
+// Spaces are removed first. With `keep_operators_allowed_in_jai`, symbols the language allows in an operator
 // name (`==`, `+`, `[]` and similar) stay as they are; only the others (`->`, `++`, `,`, `()`) are replaced,
 // and `operator!` and `operator=` become `operator_not` and `operator_assign`.
 //

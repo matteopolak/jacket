@@ -1,5 +1,4 @@
-// Official native observation: "void\n{void, 0}\n" for these defaults.
-// Current compiler initializes them incorrectly; never mask this in formatting.
+// Default Type values print as `void`, also as a record field: "void\n{void, 0}\n". Formatting must not mask a bad default.
 #import "Basic";
 
 Record :: struct {
