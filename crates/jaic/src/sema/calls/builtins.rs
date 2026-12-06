@@ -89,6 +89,13 @@ impl Compiler {
                     ),
                 ));
             }
+            Operand::PolyStruct(_) => {
+                return err(
+                    Code::ExpectedType,
+                    arg.value.span,
+                    "expected a type, found a polymorphic struct: it has no size until every parameter is given",
+                );
+            }
             other => other.ty(),
         };
 
