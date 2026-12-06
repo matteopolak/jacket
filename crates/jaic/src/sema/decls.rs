@@ -519,6 +519,23 @@ impl Compiler {
                 untyped,
                 origin,
             } => {
+                // A typed value must convert to the declared type: `M : s32 : "wide";` is a mismatch.
+                if let Some(declared) = expected
+                    && !untyped
+                    && ty != declared
+                    && self.implicit_cost(ty, false, declared).is_none()
+                {
+                    return err(
+                        Code::TypeMismatch,
+                        value_span,
+                        format!(
+                            "type mismatch: expected `{}`, found `{}`",
+                            self.ty.types.name(declared),
+                            self.ty.types.name(ty)
+                        ),
+                    );
+                }
+
                 let ty = match expected {
                     Some(t) => t,
                     None if untyped => {

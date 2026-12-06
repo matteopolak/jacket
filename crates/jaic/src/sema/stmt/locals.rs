@@ -57,6 +57,25 @@ impl Compiler {
             Some(t) => Some(self.eval_type_in(f, scope, t)?),
             None => None,
         };
+
+        // `x := xx v` names no type to convert to, and nothing else gives the declaration one.
+        if declared.is_none()
+            && let Some(value) = &decl.value
+            && matches!(
+                value.kind,
+                E::Cast {
+                    ty: None,
+                    ..
+                }
+            )
+        {
+            return err(
+                Code::CannotInferType,
+                value.span,
+                "cannot infer the type of this declaration: `xx` takes its target type from a declared type, and this declaration has none",
+            );
+        }
+
         // Evaluate the initializers before the names come into scope.
         let mut values = self.check_decl_values(f, scope, decl, declared)?;
 

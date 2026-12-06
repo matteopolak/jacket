@@ -166,6 +166,19 @@ pub(super) fn call(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
             get(cx, interp, ws, cx.result(0)?.0)?;
         }
         Operation::SetOptions => {
+            {
+                let mut reg = cx.shared.borrow_mut();
+                let current = reg.current_id();
+                let workspace = reg.workspace(ws)?;
+
+                if ws != current && workspace.source_added {
+                    return Err(Trap::new(format!(
+                        "set_build_options: workspace `{}` already has source; set its build options before adding any",
+                        workspace.name
+                    )));
+                }
+            }
+
             set(cx, interp, ws, cx.arg(0), cx.binding.parameters[0])?;
             super::super::Workspaces::note_options_set(&cx.shared, ws);
         }

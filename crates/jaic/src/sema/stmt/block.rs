@@ -654,6 +654,14 @@ impl Compiler {
         defer: &crate::ast::PushContextDeferStmt,
         span: Span,
     ) -> Result<()> {
+        if defer.backtick && f.macros.is_empty() {
+            return err(
+                Code::PushContext,
+                span,
+                "a backticked `push_context` applies to a macro's caller, and this is not in a macro",
+            );
+        }
+
         let owner = match &defer.scope {
             Some(target) => self.scope_cleanup_owner(f, scope, target)?,
             None => Self::caller_cleanup_owner(f, defer.backtick),

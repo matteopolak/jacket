@@ -50,6 +50,8 @@ pub(super) struct Workspace {
     /// A failed load held back so an intercepting metaprogram can `provide_import` what was
     /// missing; see [`resume_failed_load`].
     pub(super) failed_load: Option<FailedLoad>,
+    /// A source was added: the workspace's build options can no longer change.
+    pub(super) source_added: bool,
 }
 
 /// A workspace whose sources did not load because an import found no module, while a
@@ -74,6 +76,7 @@ impl Workspace {
         }
 
         self.pending.push(source);
+        self.source_added = true;
         Ok(())
     }
 
@@ -96,6 +99,7 @@ impl Workspace {
             provided: Vec::new(),
             live: Vec::new(),
             failed_load: None,
+            source_added: false,
         }
     }
 }
