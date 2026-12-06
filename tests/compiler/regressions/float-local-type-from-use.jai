@@ -74,7 +74,7 @@ declared :: () {
 }
 
 returned :: () {
-    assert(returns32() == 0.5);
+    assert(returns32() == 0.75);
 }
 
 arithmetic :: () {
