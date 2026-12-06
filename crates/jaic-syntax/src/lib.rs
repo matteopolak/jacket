@@ -196,10 +196,24 @@ fn stdlib_display_in(roots: &[std::path::PathBuf], path: &std::path::Path) -> Op
     })
 }
 
+static SHORT_FILE_NAMES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Make messages name a file by its own name only (`module.jai`), without the folders it is in
+/// (`Build_Options.shorten_filenames_in_error_messages`).
+pub fn set_short_file_names(on: bool) {
+    SHORT_FILE_NAMES.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// `path` as the user would type it: relative to the display base when inside it or up to two
 /// directories above it; else `<stdlib>/...` for a file of the standard library; else as it
 /// is. A file under the display base shows relative even when the library is there too.
 pub fn display_path(path: &std::path::Path) -> String {
+    if SHORT_FILE_NAMES.load(std::sync::atomic::Ordering::Relaxed)
+        && let Some(name) = path.file_name()
+    {
+        return name.to_string_lossy().into_owned();
+    }
+
     display_path_in(
         DISPLAY_BASE.get().map(std::path::PathBuf::as_path),
         DISPLAY_STDLIB.get().map_or(&[], Vec::as_slice),

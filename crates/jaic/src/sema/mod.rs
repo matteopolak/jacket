@@ -14,7 +14,7 @@ pub mod value;
 
 mod asm;
 mod bake;
-mod binary;
+pub(in crate::sema) mod binary;
 #[cfg(test)]
 mod body_failure_tests;
 pub mod body_probe;

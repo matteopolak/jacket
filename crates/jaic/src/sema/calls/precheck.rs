@@ -134,46 +134,73 @@ impl Compiler {
         code
     }
 
-    /// The float type a call to the only procedure `procs` holds asks of each argument, so that
-    /// `n * 14.0` for a `float32` parameter is a `float32` and not a `float64` that does not fit.
-    /// The types are the ones of its signature, which the call resolves next anyway, so no type
-    /// expression is evaluated twice or ahead of its turn.
+    /// The float type a call to `procs` asks of each argument, so that `n * 14.0` for a `float32`
+    /// parameter is a `float32` and not a `float64` that does not fit. Between overloads, an
+    /// argument position where candidates take floats asks for `float32` when they differ, as an
+    /// untyped float constant prefers it. The types are the ones of the signatures, which the
+    /// call resolves next anyway, so no type expression is evaluated twice or ahead of its turn.
     pub(super) fn float_param_hints(
         &mut self,
         procs: &[ProcId],
         args: &[ast::Arg],
     ) -> Vec<Option<TypeId>> {
-        let [only] = procs else {
-            return Vec::new();
-        };
+        let mut hints: Vec<Option<TypeId>> = vec![None; args.len()];
+        let mut any = false;
 
-        if self.proc(*only).is_macro || self.proc(*only).is_poly {
-            return Vec::new();
-        }
+        for &proc in procs {
+            if self.proc(proc).is_macro || self.proc(proc).is_poly {
+                if procs.len() == 1 {
+                    return Vec::new();
+                }
 
-        let span = self.proc(*only).span;
-        let Ok(sig) = self.signature(*only, span) else {
-            return Vec::new();
-        };
-        let mut hints = Vec::with_capacity(args.len());
+                continue;
+            }
 
-        for (i, arg) in args.iter().enumerate() {
-            let param = match arg.name {
-                Some(n) => sig.params.iter().find(|p| p.name == Some(n.name)),
-                None => sig.params.get(i),
+            let span = self.proc(proc).span;
+            let Ok(sig) = self.signature(proc, span) else {
+                return Vec::new();
             };
-            let ty = param
-                .filter(|p| !p.discard)
-                .map(|p| match self.ty.types.kind(p.ty) {
-                    TypeKind::Array {
-                        elem,
-                        kind: ArrayKind::View,
-                    } if p.variadic => *elem,
-                    _ => p.ty,
-                });
 
-            hints.push(ty.filter(|&t| self.ty.types.is_float(t)));
+            any = true;
+
+            for (i, arg) in args.iter().enumerate() {
+                let param = match arg.name {
+                    Some(n) => sig.params.iter().find(|p| p.name == Some(n.name)),
+                    None => sig.params.get(i),
+                };
+                let ty = param
+                    .filter(|p| !p.discard)
+                    .map(|p| match self.ty.types.kind(p.ty) {
+                        TypeKind::Array {
+                            elem,
+                            kind: ArrayKind::View,
+                        } if p.variadic => *elem,
+                        _ => p.ty,
+                    })
+                    .filter(|&t| self.ty.types.is_float(t));
+
+                match (ty, hints[i]) {
+                    (None, _) => {}
+                    (Some(t), None) => hints[i] = Some(t),
+                    (Some(t), Some(have)) if have != t => hints[i] = Some(TypeId::F32),
+                    _ => {}
+                }
+            }
         }
+
+        if !any {
+            return Vec::new();
+        }
+
+        // Between overloads a constant argument is matched by its own conversion costs.
+        if procs.len() > 1 {
+            for (hint, arg) in hints.iter_mut().zip(args) {
+                if crate::sema::binary::is_number_literal(&arg.value) {
+                    *hint = None;
+                }
+            }
+        }
+
 
         hints
     }

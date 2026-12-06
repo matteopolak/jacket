@@ -310,7 +310,7 @@ main :: () {
     // Polymorphism.
     assert(identity(42) == 42);
     assert(identity("hello") == "hello");
-    assert(type_of(identity(3.5)) == float64);
+    assert(type_of(identity(3.5)) == float32);
     nums := int.[10, 20, 30, 40];
 
     assert(sum_array(nums) == 100);

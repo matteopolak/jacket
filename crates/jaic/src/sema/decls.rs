@@ -521,8 +521,13 @@ impl Compiler {
                 origin,
             } => {
                 // A typed value must convert to the declared type: `M : s32 : "wide";` is a mismatch.
+                // A string literal is also the C string of its bytes (`NAME : *u8 : "text";`).
+                let c_string = matches!(value, Value::String(_))
+                    && self.ty.types.pointee(expected.unwrap_or(TypeId::VOID)) == Some(TypeId::U8);
+
                 if let Some(declared) = expected
                     && !untyped
+                    && !c_string
                     && ty != declared
                     && self.implicit_cost(ty, false, declared).is_none()
                 {

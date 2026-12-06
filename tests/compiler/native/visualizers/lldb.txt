@@ -31,7 +31,7 @@
   y = 4
 }
 (Any) any_point = (Point) {x = 3, y = 4}
-(Any) any_float = (float64) 2.5
+(Any) any_float = (float32) 2.5
 (Any) any_color = (Color) GREEN
 (Any) any_access = (Access) READ | WRITE
 (Any) any_view = ([] s64) [10, 20, 30]

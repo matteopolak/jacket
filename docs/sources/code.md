@@ -1478,6 +1478,12 @@ https://github.com/kujukuju/kodaserializer
 
 Commit: aa5cbd60b43d83924317c8e137945db5dc412438
 
+## kujukuju/metaassertdiscard
+
+https://github.com/kujukuju/MetaAssertDiscard
+
+Commit: 49e96abe201ccbfdc8324bf65230b1214d2f7b59
+
 ## kujukuju/metathreadsafe
 
 https://github.com/kujukuju/metathreadsafe
@@ -1963,6 +1969,12 @@ Commit: 89729c59c492dc96f1d61cbc2606439aadc80b20
 https://github.com/ostef/skeletal-animation-example
 
 Commit: 01a0490f1c5ad987ff191ec119449e392250f497
+
+## ostef/vk-engine
+
+https://github.com/ostef/Vk-Engine
+
+Commit: cc91b617d93d13144c947fba925c6c64594ac1d7
 
 ## pashaukolov/jai-opengl-triangle
 
@@ -2659,6 +2671,12 @@ Commit: bb95c08fc6268f1dfcb1ab486f9025093e4487ef
 https://github.com/wrapperup/jai-vulkan
 
 Commit: bb4aef4d89b3d6b1bc6b76d4a460457012c6c897
+
+## wrapperup/mew
+
+https://github.com/wrapperup/mew
+
+Commit: 36a18a2e329b20c1338842b80218f269907c0143
 
 ## wz-wahffle/controller-fix
 

@@ -58,7 +58,7 @@ main :: () {
     assert(type_of(fraction) == float32);
     assert(fraction == 0.5);
     assert(type_of(mixed) == float64);
-    assert(type_of(percent / 100.0) == float64);
+    assert(type_of(percent / 100.0) == float32);
 
     // Globals, members and parameter defaults.
     assert(type_of(global_scale) == float32);
@@ -87,9 +87,10 @@ main :: () {
     assert(type_of(r) == float32);
     assert(r == 12.0);
 
-    // Where nothing else decides the type of an untyped float, it is float64.
+    // The type of an untyped float constant itself is float64. A `$T` that only untyped constants
+    // bind is a float32.
     assert(type_of(1.5) == float64);
-    assert(type_of(max(0.0, 1.0)) == float64);
+    assert(type_of(max(0.0, 1.0)) == float32);
 
     print("ok\n");
 }

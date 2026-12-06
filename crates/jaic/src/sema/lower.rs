@@ -914,6 +914,12 @@ impl Compiler {
             }
             Value::Bool(v) => Ok(f.b.iconst(Ty::I8, *v as u64)),
             Value::Null => Ok(f.b.iconst(Ty::Ptr, 0)),
+            // A string constant declared as a `*u8` is the NUL-terminated copy of its bytes.
+            Value::String(bytes) if self.ty.types.pointee(ty) == Some(TypeId::U8) => {
+                let data = self.out.string_global(bytes);
+
+                Ok(f.b.global_addr(data))
+            }
             Value::String(bytes) => {
                 let addr = self.view_slot(f);
                 let count = f.b.iconst(Ty::I64, bytes.len() as u64);

@@ -170,7 +170,7 @@ impl Compiler {
                             if let Some(pattern) = &param.ty
                                 && procs::has_poly(pattern)
                             {
-                                let value_ty = self.ty.default_untyped(ty, &v);
+                                let value_ty = self.ty.declared_untyped(ty, &v);
 
                                 self.match_pattern(pattern, value_ty, &mut st.bindings, def_scope)?;
                             }
@@ -246,7 +246,7 @@ impl Compiler {
                     value,
                     untyped: true,
                     ..
-                } => self.ty.default_untyped(*ty, value),
+                } => self.ty.declared_untyped(*ty, value),
                 Operand::Const {
                     ..
                 }
@@ -520,7 +520,7 @@ impl Compiler {
                     value,
                     untyped: true,
                     ..
-                } => self.ty.default_untyped(*ty, value),
+                } => self.ty.declared_untyped(*ty, value),
                 Operand::Type(_) => TypeId::TYPE,
                 // An overload set binds the type of its first member.
                 Operand::Procs(p) if !self.proc(p[0]).is_poly => self.proc_type(p[0], arg.span)?,
@@ -826,7 +826,7 @@ impl Compiler {
                     value,
                     untyped: true,
                     ..
-                } => self.ty.default_untyped(ty, &value),
+                } => self.ty.declared_untyped(ty, &value),
                 Operand::Type(_) => TypeId::TYPE,
                 other => other.ty(),
             };

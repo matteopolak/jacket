@@ -482,6 +482,24 @@ impl Compiler {
         let ty = match (overflow.or(else_wider).or(result_ty), &else_op) {
             (Some(t), _) => t,
             (None, Some(Operand::Procs(p))) if p.len() == 1 => self.proc_type(p[0], span)?,
+            // Untyped float constants in both arms with no type to take (none expected, or one they cannot become) are `float32`, as a
+            // variable declared from the result is, when `float32` holds them.
+            (None, Some(op))
+                if expected_for_arms.is_none()
+                    && [&then_op, op].into_iter().all(|o| {
+                        matches!(
+                            o,
+                            Operand::Const {
+                                value: Value::Float(x, p),
+                                untyped: true,
+                                ..
+                            } if !p.requires_float64
+                                && crate::sema::convert::float32_holds(*x)
+                        )
+                    }) =>
+            {
+                TypeId::F32
+            }
             (None, Some(op)) => self.settle_untyped(op.clone(), None).ty(),
             // `ifx c then 5`: an untyped then-value takes its default type.
             (None, None) => self.settle_untyped(then_op.clone(), None).ty(),

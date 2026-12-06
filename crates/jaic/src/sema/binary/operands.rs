@@ -98,14 +98,25 @@ impl Compiler {
             // `p += ifx c then 3 else 1`: the offset is an integer.
             Some(TypeId::S64)
         } else {
-            (!matches!(
+            let typed = !matches!(
                 lhs,
                 Operand::Const {
                     untyped: true,
                     ..
                 }
-            ))
-            .then(|| lhs.ty())
+            );
+            // `x: float32 = n - m * 0.5`: an integer on the left does not make the right a
+            // computation in integers when the result is a float; `m * 0.5` is a `float32`.
+            let float_result = expected
+                .filter(|&t| self.ty.types.is_float(self.ty.types.repr(t)))
+                .filter(|_| {
+                    !is_cmp
+                        && self.ty.types.is_integer(self.ty.types.repr(lhs.ty()))
+                        && matches!(b.kind, ast::ExprKind::Binary(..))
+                        && !is_number_literal(b)
+                });
+
+            typed.then(|| float_result.unwrap_or_else(|| lhs.ty()))
         };
         let mut rhs = if let Some(r) = early_rhs {
             r

@@ -609,6 +609,7 @@
 {"declaration": "Bindings_Generator.Declaration_Visit_Result", "key": "gufnz/jai", "locator": "oldModules/Thekla_Atlas/generate.jai:212", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Bindings_Generator.Declaration_Visit_Result", "key": "irvingwash/metal", "locator": "modules/Dear_ImGui/generate.jai:140", "tier": "code", "date": "2026-12-01"}
 {"declaration": "Bindings_Generator.Declaration_Visit_Result", "key": "orangelightning219/jai-modules", "locator": "assimp/generate.jai:75", "tier": "code", "date": "2026-10-25"}
+{"declaration": "Bindings_Generator.Enum", "key": "arjenwitteveen/jai-midi", "locator": "generate.jai:125", "tier": "code", "date": "2026-10-19"}
 {"declaration": "Bindings_Generator.Enum", "key": "irvingwash/metal", "locator": "modules/Dear_ImGui/generate.jai:138", "tier": "code", "date": "2026-12-01"}
 {"declaration": "Bindings_Generator.Enum", "key": "murky15/codebase", "locator": "code/archive/gameboy/extra_modules/sdl3/generate.jai:110", "tier": "code", "date": "2026-12-02"}
 {"declaration": "Bindings_Generator.Enum", "key": "quattromusic/6502-simulator", "locator": "modules/DX11/generate.jai:110", "tier": "code", "date": "2025-10-19"}
@@ -787,6 +788,7 @@
 {"declaration": "Command_Line.show_help", "key": "chowdhury-dsp/wdf_compiler", "locator": "compiler/wdf_compiler.jai:24", "tier": "code", "date": "2026-10-07"}
 {"declaration": "Command_Line.show_help", "key": "nulldonut/mewip", "locator": "main.jai:39", "tier": "code", "date": "2026-11-15"}
 {"declaration": "Command_Line.show_help", "key": "ryanneph/computer-enhance-coursework", "locator": "02-x64_haversine_intro/main.jai:229", "tier": "code", "date": "2026-09-10"}
+{"declaration": "Compiler.Build_Options", "key": "clorl/chai-8", "locator": "first.jai:13", "tier": "code", "date": "2026-04-12"}
 {"declaration": "Compiler.Build_Options", "key": "corruptmemory/jai-wayland", "locator": "first.jai:14", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Compiler.Build_Options", "key": "gabrielmfern/forbear", "locator": "build.jai:321", "tier": "code", "date": "2026-12-01"}
 {"declaration": "Compiler.Build_Options", "key": "rluba/uniform", "locator": "first.jai:5", "tier": "code", "date": "2026-12-03"}
@@ -800,6 +802,8 @@
 {"declaration": "Compiler.Code_Array_Literal_Info", "key": "acoto87/jai-modules", "locator": "meta/module.jai:129", "tier": "code", "date": "2021-11-03"}
 {"declaration": "Compiler.Code_Array_Literal_Info", "key": "gufnz/jaimodules-jai_parser", "locator": "parser.jai:493", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Compiler.Code_Array_Literal_Info", "key": "kevinw/jai-gpu", "locator": "ir_pipeline/ir_lowering.jai:270", "tier": "code", "date": "2026-04-22"}
+{"declaration": "Compiler.Code_Array_Literal_Info", "key": "ostef/vk-engine", "locator": "Modules/Build_Utils/generate_api.jai:192", "tier": "code", "date": "2026-09-08"}
+{"declaration": "Compiler.Code_Array_Literal_Info", "key": "stuart-mouse/jai-code-format", "locator": "utils.jai:220", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Compiler.Code_Asm", "key": "acoto87/jai-modules", "locator": "meta/module.jai:126", "tier": "code", "date": "2021-11-03"}
 {"declaration": "Compiler.Code_Asm", "key": "electro593/just-an-idea", "locator": "server/src/modules/Ast_Visitor.jai:280", "tier": "code", "date": "2026-11-06"}
 {"declaration": "Compiler.Code_Asm", "key": "gufnz/jaimodules-ast_utils", "locator": "module.jai:86", "tier": "code", "date": "2026-10-29"}
@@ -913,6 +917,7 @@
 {"declaration": "Compiler.Code_Literal", "key": "ivo-balbaert/the_way_to_jai", "locator": "examples/26/26.36_changing_ast.jai:19", "tier": "code", "date": "2026-06-11"}
 {"declaration": "Compiler.Code_Literal", "key": "kevinw/jai-gpu", "locator": "ir_pipeline/ir_lowering.jai:1369", "tier": "code", "date": "2026-04-22"}
 {"declaration": "Compiler.Code_Literal", "key": "kevinw/peel", "locator": "src/ui/persist_controls.jai:281", "tier": "code", "date": "2026-05-08"}
+{"declaration": "Compiler.Code_Literal", "key": "wrapperup/mew", "locator": "module.jai:74", "tier": "code", "date": "2026-07-21"}
 {"declaration": "Compiler.Code_Loop_Control", "key": "acoto87/jai-modules", "locator": "meta/module.jai:147", "tier": "code", "date": "2021-11-03"}
 {"declaration": "Compiler.Code_Loop_Control", "key": "electro593/just-an-idea", "locator": "server/src/modules/Ast_Visitor.jai:156", "tier": "code", "date": "2026-11-06"}
 {"declaration": "Compiler.Code_Loop_Control", "key": "gufnz/jaimodules-ast_utils", "locator": "module.jai:34", "tier": "code", "date": "2026-10-29"}
@@ -920,9 +925,13 @@
 {"declaration": "Compiler.Code_Make_Varargs", "key": "electro593/just-an-idea", "locator": "server/src/modules/Ast_Visitor.jai:238", "tier": "code", "date": "2026-11-06"}
 {"declaration": "Compiler.Code_Make_Varargs", "key": "gufnz/jaimodules-ast_utils", "locator": "module.jai:62", "tier": "code", "date": "2026-10-29"}
 {"declaration": "Compiler.Code_Node", "key": "evocn/graphics", "locator": "modules/ctags/module.jai:66", "tier": "code", "date": "2026-11-24"}
+{"declaration": "Compiler.Code_Node", "key": "kujukuju/metaassertdiscard", "locator": "module.jai:157", "tier": "code", "date": "2026-08-10"}
+{"declaration": "Compiler.Code_Node", "key": "nick-celestin-zizic/joogle", "locator": "main.jai:138", "tier": "code", "date": "2025-03-18"}
 {"declaration": "Compiler.Code_Node", "key": "orangelightning219/jai-format", "locator": "tests/tests.jai:82", "tier": "code", "date": "2026-11-26"}
 {"declaration": "Compiler.Code_Node", "key": "rluba/stubborn", "locator": "run.jai:115", "tier": "code", "date": "2026-10-15"}
+{"declaration": "Compiler.Code_Node", "key": "shadowcurse/tempest", "locator": "first.jai:176", "tier": "code", "date": "2026-09-21"}
 {"declaration": "Compiler.Code_Node", "key": "sjorsdonkers/yield-jai", "locator": "src/yield.jai:567", "tier": "code", "date": "2025-05-04"}
+{"declaration": "Compiler.Code_Node", "key": "yanchith/jai-profiler", "locator": "profiler/metaprogram.jai:240", "tier": "code", "date": "2026-09-02"}
 {"declaration": "Compiler.Code_Note", "key": "irvingwash/mechjet", "locator": "build.jai:259", "tier": "code", "date": "2026-10-15"}
 {"declaration": "Compiler.Code_Note", "key": "orangelightning219/jai-format", "locator": "tests/tests.jai:172", "tier": "code", "date": "2026-11-26"}
 {"declaration": "Compiler.Code_Note", "key": "rluba/stubborn", "locator": "run.jai:186", "tier": "code", "date": "2026-10-15"}
@@ -932,6 +941,7 @@
 {"declaration": "Compiler.Code_Pointer_Literal_Info", "key": "acoto87/jai-modules", "locator": "meta/module.jai:130", "tier": "code", "date": "2021-11-03"}
 {"declaration": "Compiler.Code_Pointer_Literal_Info", "key": "gufnz/jai", "locator": "otherModules/Dynamic_Callback/utils.jai:348", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Compiler.Code_Pointer_Literal_Info", "key": "gufnz/jaimodules-jai_parser", "locator": "parser.jai:6095", "tier": "code", "date": "2026-12-03"}
+{"declaration": "Compiler.Code_Pointer_Literal_Info", "key": "ostef/vk-engine", "locator": "Modules/Build_Utils/generate_api.jai:183", "tier": "code", "date": "2026-09-08"}
 {"declaration": "Compiler.Code_Procedure_Body", "key": "evocn/eon", "locator": "modules/ctags/module.jai:65", "tier": "code", "date": "2025-06-27"}
 {"declaration": "Compiler.Code_Procedure_Body", "key": "evocn/graphics", "locator": "modules/ctags/module.jai:65", "tier": "code", "date": "2026-11-24"}
 {"declaration": "Compiler.Code_Procedure_Body", "key": "jai-toolbox/rename", "locator": "module.jai:266", "tier": "code", "date": "2026-04-10"}
@@ -986,7 +996,10 @@
 {"declaration": "Compiler.Data_Segment_Index", "key": "contextfreecode/jai-comparisons", "locator": "multi.jai:30", "tier": "code", "date": "2022-07-04"}
 {"declaration": "Compiler.Data_Segment_Index", "key": "ivo-balbaert/the_way_to_jai", "locator": "examples/30/30.15_global_data.jai:13", "tier": "code", "date": "2026-06-11"}
 {"declaration": "Compiler.Data_Segment_Index", "key": "qiekn/jai", "locator": "compiler/add_data_segment.jai:77", "tier": "code", "date": "2026-11-30"}
+{"declaration": "Compiler.Intercept_Flags", "key": "dlandahl/theos-2", "locator": "first.jai:146", "tier": "code", "date": "2026-04-21"}
+{"declaration": "Compiler.Intercept_Flags", "key": "fda0/treasure", "locator": "compile.jai:204", "tier": "code", "date": "2026-01-13"}
 {"declaration": "Compiler.Intercept_Flags", "key": "irvingwash/mechjet", "locator": "build.jai:154", "tier": "code", "date": "2026-10-15"}
+{"declaration": "Compiler.Intercept_Flags", "key": "mariuzm/jai-lsp-scratch", "locator": "server/build.jai:79", "tier": "code", "date": "2026-10-13"}
 {"declaration": "Compiler.Intercept_Flags", "key": "sogocze/jails", "locator": "build.jai:55", "tier": "code", "date": "2026-09-09"}
 {"declaration": "Compiler.Intercept_Flags", "key": "xthuby/xthuby-aoc-2025", "locator": "day1/first.jai:90", "tier": "code", "date": "2025-12-08"}
 {"declaration": "Compiler.LLVM_Options", "key": "de-senk/msf_gif", "locator": "module.jai:20", "tier": "code", "date": "2025-09-29"}
@@ -1087,6 +1100,7 @@
 {"declaration": "Debug.set_report_mode", "key": "kevinw/sgpu", "locator": "examples/example_common.jai:15", "tier": "code", "date": "2026-04-22"}
 {"declaration": "Debug.trace_assert", "key": "segcore/jai-lua", "locator": "examples/main.jai:57", "tier": "code", "date": "2026-05-04"}
 {"declaration": "Default_Allocator.allocator", "key": "nemoinfo/tensor", "locator": ".old/tensor.jai:119", "tier": "code", "date": "2026-05-20"}
+{"declaration": "Default_Allocator.allocator_default_heap", "key": "ostef/vk-engine", "locator": "Source/Core/loader.jai:227", "tier": "code", "date": "2026-09-08"}
 {"declaration": "Default_Allocator.allocator_proc", "key": "gmoshkin/log_viewer", "locator": "main.jai:5380", "tier": "code", "date": "2026-06-25"}
 {"declaration": "Default_Allocator.allocator_proc", "key": "mulej/jai_pico", "locator": "src/modules/Runtime_Support.jai:297", "tier": "code", "date": "2025-05-31"}
 {"declaration": "Default_Allocator.initialize_if_needed", "key": "dmitrii-konarev/vk-engine", "locator": "Source/Core/loader.jai:162", "tier": "code", "date": "2025-10-29"}
@@ -3244,7 +3258,12 @@
 {"declaration": "prelude.Logger", "key": "dbechrd/jai-trivial", "locator": "module.jai:279", "tier": "code", "date": "2026-08-16"}
 {"declaration": "prelude.Logger", "key": "sjorsdonkers/toml-jai", "locator": "examples/first.jai:221", "tier": "code", "date": "2026-05-02"}
 {"declaration": "prelude.Newstring", "key": "petengine/petengine", "locator": "source/common/arena.jai:195", "tier": "code", "date": "2026-11-07"}
+{"declaration": "prelude.Procedure_Flags", "key": "electro593/jai-json", "locator": "modules/Cast_JSON.jai:795", "tier": "code", "date": "2026-11-09"}
+{"declaration": "prelude.Procedure_Flags", "key": "kevinw/peel", "locator": "modules/Globals_Reload.jai:82", "tier": "code", "date": "2026-05-08"}
+{"declaration": "prelude.Procedure_Flags", "key": "ostef/vk-engine", "locator": "Source/Core/Build/profiler.jai:24", "tier": "code", "date": "2026-09-08"}
 {"declaration": "prelude.Procedure_Flags", "key": "rluba/jai-tracy", "locator": "src/instrument.jai:60", "tier": "code", "date": "2026-09-14"}
+{"declaration": "prelude.Procedure_Flags", "key": "shadowcurse/tempest", "locator": "first.jai:336", "tier": "code", "date": "2026-09-21"}
+{"declaration": "prelude.Procedure_Flags", "key": "tackwin/iceescape", "locator": "Build.jai:76", "tier": "code", "date": "2026-11-07"}
 {"declaration": "prelude.Procedure_Flags", "key": "thegag96/jai-egl", "locator": "modules/EGL/module.jai:27", "tier": "code", "date": "2026-08-27"}
 {"declaration": "prelude.Resizable_Array", "key": "rluba/jai-postgres", "locator": "module.jai:439", "tier": "code", "date": "2026-12-03"}
 {"declaration": "prelude.Resizable_Array", "key": "rluba/jaison", "locator": "typed.jai:479", "tier": "code", "date": "2026-04-19"}
@@ -3297,10 +3316,14 @@
 {"declaration": "prelude.Type_Info_Tag", "key": "demonkingswarn/dix", "locator": "module.jai:69", "tier": "code", "date": "2026-12-03"}
 {"declaration": "prelude.Type_Info_Tag", "key": "rluba/jai-postgres", "locator": "module.jai:82", "tier": "code", "date": "2026-12-03"}
 {"declaration": "prelude.Type_Info_Tag", "key": "tsoding/markut", "locator": "jai/modules/jaison/typed.jai:41", "tier": "code", "date": "2026-12-02"}
+{"declaration": "prelude.Type_Info_Tagged_Union_Binding", "key": "ostef/vk-engine", "locator": "Source/Core/utils.public.jai:382", "tier": "code", "date": "2026-09-08"}
 {"declaration": "prelude.Type_Info_Tagged_Union_Binding", "key": "sjorsdonkers/toml-jai", "locator": "src/deserialize.jai:163", "tier": "code", "date": "2026-05-02"}
 {"declaration": "prelude.Type_Info_Tagged_Union_Binding", "key": "stuart-mouse/jai-reflect", "locator": "tagged_union.jai:372", "tier": "code", "date": "2026-10-06"}
+{"declaration": "prelude.Type_Info_Variant", "key": "corruptmemory/jai-wayland", "locator": "modules/wayland/marshal.jai:156", "tier": "code", "date": "2026-12-03"}
+{"declaration": "prelude.Type_Info_Variant", "key": "electro593/jai-json", "locator": "modules/Cast_JSON.jai:911", "tier": "code", "date": "2026-11-09"}
 {"declaration": "prelude.Type_Info_Variant", "key": "ivo-balbaert/the_way_to_jai", "locator": "examples/26/26.21_type_variants.jai:20", "tier": "code", "date": "2026-06-11"}
 {"declaration": "prelude.Type_Info_Variant", "key": "ostef/linalg", "locator": "utils.jai:134", "tier": "code", "date": "2026-08-05"}
+{"declaration": "prelude.Type_Info_Variant", "key": "ostef/vk-engine", "locator": "Modules/Build_Utils/generate_api.jai:372", "tier": "code", "date": "2026-09-08"}
 {"declaration": "prelude.Type_Info_Variant", "key": "weirdbirds/jay_ecs", "locator": "system.jai:181", "tier": "code", "date": "2026-09-21"}
 {"declaration": "prelude.__command_line_arguments", "key": "lainlayer/xchatger", "locator": "modules/XForms/module.jai:23", "tier": "code", "date": "2025-05-06"}
 {"declaration": "prelude.__command_line_arguments", "key": "mulej/jai_pico", "locator": "src/modules/Runtime_Support.jai:260", "tier": "code", "date": "2025-05-31"}

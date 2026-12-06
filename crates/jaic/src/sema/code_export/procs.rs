@@ -548,6 +548,17 @@ pub(super) fn procedure_flags(h: &ast::ProcHeader, polymorphic: bool) -> i64 {
         flags |= 0x4_0000;
     }
 
+    if f.other.iter().any(|flag| flag.name.as_str() == "dump") {
+        flags |= 0x2_0000;
+    }
+
+    if f.other
+        .iter()
+        .any(|flag| flag.name.as_str() == "compile_time")
+    {
+        flags |= 0x80_0000;
+    }
+
     if f.compiler() {
         flags |= 0x40_0000;
     }

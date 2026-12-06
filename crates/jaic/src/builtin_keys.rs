@@ -157,6 +157,7 @@ raw_enum! {
         LlvmDisableMem2reg = 17,
         LlvmEnableSplitModules = 18,
         LlvmFunctionSections = 19,
+        ShortenFilenamesInErrorMessages = 20,
     }
 }
 

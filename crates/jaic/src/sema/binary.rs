@@ -223,7 +223,7 @@ fn is_complement_literal(e: &ast::Expr) -> bool {
 
 /// A numeric literal, possibly signed or parenthesised arithmetic of literals (`-1`, `(2 * 3)`):
 /// an expression that is an untyped constant whatever the context.
-fn is_number_literal(e: &ast::Expr) -> bool {
+pub(in crate::sema) fn is_number_literal(e: &ast::Expr) -> bool {
     match &e.kind {
         E::Int(..) | E::Float(..) => true,
         E::Unary(ast::UnOp::Neg | ast::UnOp::Plus | ast::UnOp::BitNot, x) => is_number_literal(x),

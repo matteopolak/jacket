@@ -1,5 +1,5 @@
-// An untyped float constant with no type from its context is a float64, however few digits it has.
-// A context that asks for float32 gives it that type, and so does declaring a variable from it.
+// An untyped float constant that a `$T` parameter or an `Any` takes is a float32 when float32 holds it
+// as written, and a float64 otherwise. A context that asks for either gives it that type.
 #import "Basic";
 #import "Math";
 
@@ -23,15 +23,17 @@ takes32 :: (v: float32) -> float32 {
 }
 
 main :: () {
-    // `$T` arguments, `Any`, and constants. A variable declared from one is float32.
+    // `$T` arguments, `Any`, and constants.
     assert(type_of(1.5) == float64);
-    assert(type_of(identity(1.5)) == float64);
+    assert(type_of(identity(1.5)) == float32);
+    assert(type_of(identity(1.2345678901234)) == float64);
     assert(type_of(PLAIN) == float64);
     assert(type_of(TYPED) == float32);
+    assert(cast(float64) PLAIN == 0.5);
 
     any: Any = 1.5;
 
-    assert(any.type == type_info(float64));
+    assert(any.type == type_info(float32));
 
     local := 2.5;
 
@@ -42,7 +44,7 @@ main :: () {
     wide := n * 0.5;
     narrow: float32 = n * 0.5;
 
-    assert(type_of(n * 0.5) == float64);
+    assert(type_of(n * 0.5) == float32);
     assert(type_of(wide) == float32);
     assert(narrow == 3.5);
 
@@ -72,7 +74,7 @@ main :: () {
     assert(type_of(max(x, 0.0)) == float32);
     assert(type_of(max(0, count)) == s16);
     assert(max(10.0, x) == 10);
-    assert(type_of(max(0.0, 1.0)) == float64);
+    assert(type_of(max(0.0, 1.0)) == float32);
     assert(type_of(max(0, 1)) == s64);
 
     print("ok\n");

@@ -9,7 +9,7 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - Macros take the caller's scope with `#scope_caller` and name others with `#scope_current`, `#scope_make` and `#scope_bind` ([@hgranthorner/jails]).
 - `return,invoker`, `defer,scope(s)` and a `for_expansion`'s `body_scope` replace backtick forms; `jacket migrate` rewrites them ([@kevinw/peel-c94c182cff8]).
 - The note `@deprecated` on a declaration, struct member or parameter makes each use warn.
-- Untyped float constants are `float64`; a variable, parameter or member inferred from one is `float32`.
+- An untyped float constant that nothing types is a `float32` unless it needs `float64` precision.
 - Editors and the docs underline where an error's notes point, and the docs colour names by what they resolve to.
 - `Windows`, `POSIX`, `Linux`, `GL`, `Vulkan`, `SDL`, `X11`, `Metal` and the other bindings are generated from pinned headers.
 
@@ -17,6 +17,7 @@ Macros name and work with scopes directly, editors mark every place an error poi
 
 #### Compiler
 
+- `Intercept_Flags.SKIP_ALL`, `Procedure_Flags.DEBUG_DUMP`, `Code_Node.Location`, `Code_Declaration.entry` and `shorten_filenames_in_error_messages` are available again.
 - `*TABLE[i]`, `*CONSTANT.field` and `it` in `for * TABLE` point at the constant's storage, not a stack copy (focai on Zulip).
 - `-interp` stops on a pointer to a returned procedure's local instead of reading reused stack.
 - `return x;` in a `#expand` macro without results is an error instead of dropping `x`.

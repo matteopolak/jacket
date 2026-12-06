@@ -44,7 +44,17 @@ impl Compiler {
                 addr,
             } => (ty, addr),
             other => {
-                let other = self.settle_untyped(other, None);
+                // An untyped float constant is the type a variable declared from it has.
+                let hint = match &other {
+                    Operand::Const {
+                        ty,
+                        value: value @ Value::Float(..),
+                        untyped: true,
+                        ..
+                    } => Some(self.ty.declared_untyped(*ty, value)),
+                    _ => None,
+                };
+                let other = self.settle_untyped(other, hint);
                 let (ty, v) = self.rvalue(f, other, span)?;
 
                 (ty, self.spill(f, ty, v, span)?)

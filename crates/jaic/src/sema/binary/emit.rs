@@ -51,7 +51,8 @@ impl Compiler {
         };
 
         // The float an integer becomes when it meets an untyped float constant: the type the
-        // context expects, when it is a float the constant fits, and `float64` otherwise.
+        // context expects, when it is a float the constant fits, and otherwise the type a
+        // variable declared from the constant has (`float32` unless the constant needs more).
         let float_for = |s: &Self, constant: &Operand| {
             let value = constant.const_value().unwrap();
             let fits = |t: TypeId| match &value {
@@ -65,7 +66,15 @@ impl Compiler {
             expected
                 .map(|t| s.ty.types.repr(t))
                 .filter(|&t| s.ty.types.is_float(t) && fits(t))
-                .unwrap_or_else(|| s.ty.default_untyped(constant.ty(), &value))
+                .unwrap_or_else(|| {
+                    // A comparison keeps the constant's own precision, so no integer is rounded
+                    // to compare with it.
+                    if is_comparison(op) {
+                        s.ty.default_untyped(constant.ty(), &value)
+                    } else {
+                        s.ty.declared_untyped(constant.ty(), &value)
+                    }
+                })
         };
 
         if !is_shift && is_float_lit(&rhs) && is_int_value(self, &lhs) {

@@ -434,13 +434,22 @@ impl Compiler {
     /// enough values: `a, b := f()` splits a multi-value call, `a, b := 0` repeats the value,
     /// and `a, b := 1, 2` pairs them up.
     /// `float32`, when the type of `e` is `float64` only because an untyped float constant in it
-    /// has no other type to take (`n / 100.0` with an integer `n`, `ifx c then 0.9 else WIDTH`),
+    /// has no other type to take (`n / 100.0` with an integer `n`, `ifx c then 0.9 else WIDTH`, `ticks() / 1000.0`),
     /// and `float32` when the context asks for it. A variable declared from `e` has that type.
     fn untyped_float_default(&mut self, scope: ScopeId, e: &ast::Expr) -> Option<TypeId> {
-        // Calls, casts and the like have a type of their own that a hint must not change.
+        // Casts and the like have a type of their own that a hint must not change; a call's
+        // result is one too, and the hint only reaches an operator that combines it with an
+        // untyped float constant (`SDL_GetTicks() / 1000.0`).
         fn arithmetic(e: &ast::Expr) -> bool {
             match &e.kind {
-                E::Float(..) | E::Int(..) | E::Ident(_) | E::Member(..) | E::Index(..) => true,
+                E::Float(..)
+                | E::Int(..)
+                | E::Ident(_)
+                | E::Member(..)
+                | E::Index(..)
+                | E::Call {
+                    ..
+                } => true,
                 E::Unary(ast::UnOp::Neg | ast::UnOp::Plus, inner) => arithmetic(inner),
                 E::Binary(
                     ast::BinOp::Add

@@ -210,6 +210,7 @@ impl Workspaces {
             WorkspaceFlag::EnableFramePointers => s.frame_pointers = Some(on),
             WorkspaceFlag::AppendExecutableFilenameExtension => s.append_extension = on,
             WorkspaceFlag::UseCustomLinkCommand => s.use_custom_link_command = on,
+            WorkspaceFlag::ShortenFilenamesInErrorMessages => jaic_syntax::set_short_file_names(on),
             WorkspaceFlag::OutputBitcode => s.output_bitcode = on,
             WorkspaceFlag::OutputLlvmIr => s.output_llvm_ir = on,
             WorkspaceFlag::OutputBitcodeBeforeOptimizations => {

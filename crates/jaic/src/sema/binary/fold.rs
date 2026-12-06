@@ -294,28 +294,39 @@ impl Compiler {
         let Some(value) = result else {
             return Ok(None);
         };
+        // An integer meeting a float constant is a float: the type of a typed float side, else
+        // `float32`, as a variable declared from an untyped float constant is (a constant that
+        // `float32` cannot hold stays `float64`).
+        let is_cmp = matches!(
+            op,
+            BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge
+        );
+        let float_type = [(*lt, *lu), (*rt, *ru)]
+            .into_iter()
+            .find(|&(t, untyped)| !untyped && self.ty.types.is_float(t))
+            .map(|(t, _)| t)
+            .unwrap_or(match &value {
+                // Two untyped constants stay untyped, with the type their float side has.
+                _ if untyped && self.ty.types.is_float(*rt) => *rt,
+                // A comparison keeps the constant's own precision.
+                _ if is_cmp => TypeId::F64,
+                Value::Float(_, p) if p.requires_float64 => TypeId::F64,
+                _ => TypeId::F32,
+            });
         let is_bool = matches!(value, Value::Bool(_));
         let rty = if is_bool
             && !matches!((lv, rv), (Value::Bool(_), Value::Bool(_)) if !matches!(op, BinOp::Eq | BinOp::Ne))
         {
             TypeId::BOOL
         } else if matches!(value, Value::Float(_, _)) && !self.ty.types.is_float(ty) {
-            if self.ty.types.is_float(*rt) {
-                *rt
-            } else {
-                TypeId::F32
-            }
+            float_type
         } else {
             ty
         };
         let operand_ty = if !self.ty.types.is_float(ty)
             && (matches!(lv, Value::Float(_, _)) || matches!(rv, Value::Float(_, _)))
         {
-            if self.ty.types.is_float(*rt) {
-                *rt
-            } else {
-                *lt
-            }
+            float_type
         } else {
             ty
         };

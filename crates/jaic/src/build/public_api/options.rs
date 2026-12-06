@@ -49,6 +49,10 @@ const FLAGS: &[(Flag, &str)] = &[
         "append_executable_filename_extension",
     ),
     (Flag::UseCustomLinkCommand, "use_custom_link_command"),
+    (
+        Flag::ShortenFilenamesInErrorMessages,
+        "shorten_filenames_in_error_messages",
+    ),
     (Flag::LlvmEnableTailCalls, "llvm_options.enable_tail_calls"),
     (
         Flag::LlvmEnableLoopUnrolling,
