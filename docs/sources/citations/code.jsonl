@@ -960,6 +960,7 @@
 {"declaration": "Compiler.Code_Struct_Literal_Info", "key": "acoto87/jai-modules", "locator": "meta/module.jai:128", "tier": "code", "date": "2021-11-03"}
 {"declaration": "Compiler.Code_Struct_Literal_Info", "key": "gufnz/jai", "locator": "otherModules/Dynamic_Callback/utils.jai:304", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Compiler.Code_Struct_Literal_Info", "key": "gufnz/jaimodules-jai_parser", "locator": "examples/code_field_inventory.jai:10", "tier": "code", "date": "2026-12-03"}
+{"declaration": "Compiler.Code_Struct_Literal_Info", "key": "pixelrifts/jai-shader-transpiler", "locator": "glsl_backend.jai:377", "tier": "code", "date": "2026-02-07"}
 {"declaration": "Compiler.Code_Type_Definition", "key": "acoto87/jai-modules", "locator": "meta/module.jai:149", "tier": "code", "date": "2021-11-03"}
 {"declaration": "Compiler.Code_Type_Definition", "key": "electro593/just-an-idea", "locator": "server/src/modules/Ast_Visitor.jai:188", "tier": "code", "date": "2026-11-06"}
 {"declaration": "Compiler.Code_Type_Definition", "key": "gufnz/jaimodules-ast_utils", "locator": "module.jai:45", "tier": "code", "date": "2026-10-29"}

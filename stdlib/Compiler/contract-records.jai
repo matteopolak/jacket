@@ -772,9 +772,9 @@ Code_Array_Literal_Info :: struct {
 }
 
 // The members of `.{...}`. A member written `name = value` is a binary `=` operator.
-// Sources: [@gufnz/jai, otherModules/Dynamic_Callback/utils.jai:304], [@gufnz/jaimodules-jai_parser, examples/code_field_inventory.jai:10], [@acoto87/jai-modules, meta/module.jai:128]
+// Sources: [@gufnz/jai, otherModules/Dynamic_Callback/utils.jai:304], [@gufnz/jaimodules-jai_parser, examples/code_field_inventory.jai:10], [@pixelrifts/jai-shader-transpiler, glsl_backend.jai:377]
 Code_Struct_Literal_Info :: struct {
-    type_expression: *Code_Node;
+    type_expression: *Code_Type_Instantiation;
     arguments: [] *Code_Node;
 }
 
