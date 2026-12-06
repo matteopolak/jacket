@@ -133,7 +133,7 @@ Jacket runs on macOS (arm64, x86-64), Linux (x86-64, arm64) and Windows (x86-64,
 
 ### Contributing
 
-Bug reports and feature requests are welcome as [issues](https://github.com/matteopolak/jacket/issues/new/choose). Pull requests are not accepted; see [CONTRIBUTING.md](CONTRIBUTING.md). Jacket is a clean-room implementation: contributors must not read the official Jai sources.
+Bug reports and feature requests are welcome as [issues](https://github.com/matteopolak/jacket/issues/new/choose). Pull requests are not accepted; see [CONTRIBUTING.md](CONTRIBUTING.md). Jacket is built only from public sources: public Jai code, public videos and talks, and public posts.
 
 ### License
 

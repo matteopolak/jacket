@@ -17,7 +17,7 @@ body:
     validations:
       required: true
   - type: textarea
-    id: reference
+    id: behaviour
     attributes:
-      label: How Jai behaves
-      description: Optional. Describe observed behaviour or link public documentation. Do not paste code from an official Jai distribution.
+      label: Expected behaviour
+      description: Optional. Describe observed behaviour or link a public source. Do not paste code from a non-public source.
