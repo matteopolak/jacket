@@ -122,15 +122,12 @@ compile_time_unknown :: (message: string) #compiler #no_context {}
         return true;
     }
 
-    kernel32 :: #library,system "kernel32"; @native(external)
-    SetStdHandle :: (handle: u32, value: Windows.HANDLE) -> s32 #foreign kernel32;
-
     answers: Windows.HANDLE;
 
     // Keeps stdout for the answers and points the process's stdout at stderr.
     take_stdout :: () -> bool {
         answers = Windows.GetStdHandle(Windows.STD_OUTPUT_HANDLE);
-        return SetStdHandle(Windows.STD_OUTPUT_HANDLE, Windows.GetStdHandle(Windows.STD_ERROR_HANDLE)) != 0;
+        return Windows.SetStdHandle(Windows.STD_OUTPUT_HANDLE, Windows.GetStdHandle(Windows.STD_ERROR_HANDLE)) != 0;
     }
 
     write_all :: (data: *u8, count: s64) -> bool {

@@ -5,11 +5,10 @@
 Io :: #import "Extensions/Io";
 
 #if OS == .WINDOWS {
-    SetEnvironmentVariableA :: (name: *u8, value: *u8) -> s32 #foreign refused_kernel32;
-    refused_kernel32 :: #system_library "kernel32";
+    Windows :: #import "Windows";
 
     set_env :: (name: string, value: string) {
-        SetEnvironmentVariableA(temp_c_string(name), temp_c_string(value));
+        Windows.SetEnvironmentVariableA(temp_c_string(name), temp_c_string(value));
     }
 
     absent_backend :: "epoll";

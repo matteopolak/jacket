@@ -45,6 +45,10 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - `POSIX` has the members C headers name with a macro: `sa_handler`, `sa_sigaction`, `st_atime`, `s6_addr`, `si_pid`, `si_addr`.
 - `Windows` `BOOL` and named-value parameters are enums: `MoveWindow(..., .FALSE)`, `GetStdHandle(.STD_OUTPUT_HANDLE)` (@focus-editor/focus).
 - `Windows` GUIDs compare with `==`, also through a pointer (@charlesastaylor/Performance_Monitoring_Counters).
+- `Windows` `SetWindowLongPtrW`, `GetClassLongPtrW` and the other 64-bit-only calls link against `user32` instead of `kernel32`.
+- `Windows` `OS_Error_Code` is `u32`, so `get_error_string(GetLastError())` compiles (@focus-editor/focus).
+- `Windows.uid` reads a GUID from its registry text, also at compile time with `#run` (@focus-editor/focus).
+- `Windows_Registry` declares nothing, so importing it beside `Windows` no longer makes `RegGetValueA` ambiguous (@focus-editor/focus).
 - Unsigned binding constants with the top bit set keep their C type: `INFINITE` is a `u32` (@focus-editor/focus).
 
 #### Language server

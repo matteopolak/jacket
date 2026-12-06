@@ -110,7 +110,7 @@ Iocp_State :: struct {
 
     // Wakes the scheduler that owns `port` from any thread.
     iocp_post :: (port: s64, key: u64) {
-        PostQueuedCompletionStatus(as_handle(port), 0, key, null);
+        Windows_Api.PostQueuedCompletionStatus(as_handle(port), 0, key, null);
     }
 
     // Finishes `op` at once with the Win32 error `error` (negated into the result).
@@ -278,7 +278,7 @@ Iocp_State :: struct {
         // File operations in an IoRing run to the end.
         if op.uncancelable return;
 
-        CancelIoEx(as_handle(op.handle.fd), *op.overlapped);
+        Windows_Api.CancelIoEx(as_handle(op.handle.fd), *op.overlapped);
     }
 
     // Takes packets for up to `timeout` nanoseconds (forever if negative), finishing operations.
@@ -296,10 +296,10 @@ Iocp_State :: struct {
         // A lost event must never hang a fiber: while the ring owns operations, look at it now and then.
         if state.ring_inflight > 0 && milliseconds > RING_POLL_MILLISECONDS milliseconds = RING_POLL_MILLISECONDS;
 
-        entries: [ENTRIES] OVERLAPPED_ENTRY;
+        entries: [ENTRIES] Windows_Api.OVERLAPPED_ENTRY;
         removed: u32;
 
-        if GetQueuedCompletionStatusEx(as_handle(state.port), entries.data, ENTRIES, *removed, milliseconds, 0) == 0 {
+        if Windows_Api.GetQueuedCompletionStatusEx(as_handle(state.port), entries.data, ENTRIES, *removed, milliseconds, 0) == 0 {
             error := win_error();
 
             // The extended call reports a timeout as either code, depending on the Windows version.

@@ -6,11 +6,10 @@
 #load "support/suite.jai";
 
 #if OS == .WINDOWS {
-    kernel32 :: #system_library "kernel32";
-    SetEnvironmentVariableA :: (name: *u8, value: *u8) -> s32 #foreign kernel32;
+    Windows :: #import "Windows";
 
     set_env :: (name: string, value: string) {
-        SetEnvironmentVariableA(temp_c_string(name), temp_c_string(value));
+        Windows.SetEnvironmentVariableA(temp_c_string(name), temp_c_string(value));
     }
 } else {
     libc :: #system_library "libc";

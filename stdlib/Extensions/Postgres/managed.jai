@@ -473,18 +473,15 @@ File_Utilities :: #import "File_Utilities";
 #if OS == .WINDOWS {
     MANAGED_EXE :: ".exe";
 
-    kernel32_managed :: #system_library "kernel32"; @native(external)
-    GetCurrentProcessId :: () -> u32 #foreign kernel32_managed;
+    Windows_Api :: #import "internal/bindings/windows-api";
 
     managed_process_id :: () -> s64 {
-        return GetCurrentProcessId();
+        return Windows_Api.GetCurrentProcessId();
     }
-
-    CreateDirectoryA :: (path: *u8, attributes: *void) -> s32 #foreign kernel32_managed;
 
     // True when this call created the folder: false when it exists already (or cannot be made).
     managed_create_exclusive :: (path: string) -> bool {
-        return CreateDirectoryA(temp_c_string(path), null) != 0;
+        return Windows_Api.CreateDirectoryA(temp_c_string(path), null) != 0;
     }
 
     // Windows has no cheap test for a dead owner: a lock there is only given up on after the wait.

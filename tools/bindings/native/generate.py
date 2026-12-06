@@ -358,7 +358,7 @@ def windows_libraries(mingw):
             elif line == 'EXPORTS':
                 exports = True
             elif exports and line and not line.startswith('#'):
-                name = re.match(r'(?:F_\w+\()?([A-Za-z_]\w*)', line)
+                name = re.match(r'(?:F\w*\()?([A-Za-z_]\w*)', line)
                 if name:
                     names.append(name.group(1))
         if library and library != 'ucrtbase' and not library.startswith(('msvcr', 'vcruntime')):

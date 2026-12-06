@@ -24,23 +24,7 @@
         return cast(SOCKET) value;
     }
 
-    // Calls and types the generated bindings do not have. `kernel32` is declared in stacks.jai.
-
-    GetQueuedCompletionStatusEx :: (CompletionPort: HANDLE, lpCompletionPortEntries: *OVERLAPPED_ENTRY, ulCount: u32, ulNumEntriesRemoved: *u32, dwMilliseconds: u32, fAlertable: Windows_Api.BOOL) -> Windows_Api.BOOL #foreign kernel32;
-    PostQueuedCompletionStatus :: (CompletionPort: HANDLE, dwNumberOfBytesTransferred: u32, dwCompletionKey: u64, lpOverlapped: *Windows_Api.OVERLAPPED) -> Windows_Api.BOOL #foreign kernel32;
-    CancelIoEx :: (hFile: HANDLE, lpOverlapped: *Windows_Api.OVERLAPPED) -> Windows_Api.BOOL #foreign kernel32;
-    GetActiveProcessorCount :: (GroupNumber: u16) -> u32 #foreign kernel32;
-    GetEnvironmentVariableA :: (lpName: *u8, lpBuffer: *u8, nSize: u32) -> u32 #foreign kernel32;
-    SetEvent :: (hEvent: HANDLE) -> Windows_Api.BOOL #foreign kernel32;
-
-    // What GetQueuedCompletionStatusEx returns for each packet.
-    OVERLAPPED_ENTRY :: struct {
-        lpCompletionKey: u64;
-        lpOverlapped: *Windows_Api.OVERLAPPED;
-        Internal: u64;
-        dwNumberOfBytesTransferred: u32;
-    }
-
+    // Types the generated bindings do not have.
     LPFN_ACCEPTEX :: #type (sListenSocket: SOCKET, sAcceptSocket: SOCKET, lpOutputBuffer: *void, dwReceiveDataLength: u32, dwLocalAddressLength: u32, dwRemoteAddressLength: u32, lpdwBytesReceived: *u32, lpOverlapped: *Windows_Api.OVERLAPPED) -> Windows_Api.BOOL #c_call;
     LPFN_CONNECTEX :: #type (s: SOCKET, name: *Winsock.sockaddr, namelen: s32, lpSendBuffer: *void, dwSendDataLength: u32, lpdwBytesSent: *u32, lpOverlapped: *Windows_Api.OVERLAPPED) -> Windows_Api.BOOL #c_call;
     RTL_NT_STATUS_TO_DOS_ERROR :: #type (Status: s32) -> u32 #c_call;
@@ -143,7 +127,7 @@
     // The sys_* calls
 
     env_text :: (name: *u8, buffer: *[256] u8) -> string {
-        length := GetEnvironmentVariableA(name, buffer.data, 255);
+        length := Windows_Api.GetEnvironmentVariableA(name, buffer.data, 255);
         if length == 0 || length > 255 return "";
 
         return string.{ length, buffer.data };
@@ -280,7 +264,7 @@
 
     // Closes a socket or file. Operations still under way on it complete with the cancel error.
     sys_close_handle :: (handle: Handle) -> s64 {
-        CancelIoEx(as_handle(handle.fd), null);
+        Windows_Api.CancelIoEx(as_handle(handle.fd), null);
 
         if handle.kind == .SOCKET {
             if Winsock.closesocket(as_socket(handle.fd)) != 0 return -wsa_error();
@@ -293,7 +277,7 @@
 
     sys_processors :: () -> s64 {
         // ALL_PROCESSOR_GROUPS
-        count := GetActiveProcessorCount(0xffff);
+        count := Windows_Api.GetActiveProcessorCount(0xffff);
         if count < 1 return 1;
 
         return count;

@@ -72,6 +72,20 @@ class IntegerTypedefs(unittest.TestCase):
         self.assertEqual(found, {'ULONG', 'DWORD'})
 
 
+class Libraries(unittest.TestCase):
+    def test_exports_inside_architecture_macros_keep_their_names(self):
+        import generate
+        with tempfile.TemporaryDirectory() as folder:
+            common = Path(folder) / 'mingw-w64-crt/lib-common'
+            common.mkdir(parents=True)
+            (common / 'user32.def.in').write_text('LIBRARY "USER32.dll"\nEXPORTS\nCreateMenu\nF64(SetWindowLongPtrW)\nF_X64(GetClassLongPtrW)\n')
+            found = generate.windows_libraries(Path(folder)).splitlines()
+        self.assertIn('SetWindowLongPtrW user32 user32', found)
+        self.assertIn('GetClassLongPtrW user32 user32', found)
+        self.assertIn('CreateMenu user32 user32', found)
+        self.assertNotIn('F64 user32 user32', found)
+
+
 class ParameterNames(unittest.TestCase):
     def test_create_file_is_called_by_the_public_names_and_has_defaults(self):
         written = windows_parameters.lines(windows_parameters.load()).splitlines()

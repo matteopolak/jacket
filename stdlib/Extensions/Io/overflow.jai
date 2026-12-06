@@ -26,29 +26,23 @@
     handler_state: s32;
     scheduler_slot: u32;
 
-    // Slot values are `*void`.
-    TlsAlloc :: () -> u32 #foreign kernel32;
-    TlsSetValue :: (index: u32, value: *void) -> s32 #foreign kernel32;
-    TlsGetValue :: (index: u32) -> *void #foreign kernel32;
-    AddVectoredExceptionHandler :: (first: u32, handler: (info: *Windows_Api.EXCEPTION_POINTERS) -> s32 #c_call) -> *void #foreign kernel32;
-
     // Installs the stack-overflow handler once and tells it which Scheduler runs on the calling thread.
     guard_overflow :: (scheduler: *Scheduler) {
         if compare_and_swap(*handler_state, 0, 1) {
-            scheduler_slot = TlsAlloc();
-            AddVectoredExceptionHandler(1, overflow_handler);
+            scheduler_slot = Windows_Api.TlsAlloc();
+            Windows_Api.AddVectoredExceptionHandler(1, overflow_handler);
             atomic_store(*handler_state, cast(s32) 2);
         } else {
             // An atomic read: a plain one in a loop may be read once and the loop never end.
             while atomic_load(*handler_state) != 2 {}
         }
 
-        TlsSetValue(scheduler_slot, scheduler);
+        Windows_Api.TlsSetValue(scheduler_slot, scheduler);
     }
 
     // Forgets the calling thread's Scheduler.
     unguard_overflow :: (scheduler: *Scheduler) {
-        TlsSetValue(scheduler_slot, null);
+        Windows_Api.TlsSetValue(scheduler_slot, null);
     }
 
     // Reports a fault in a fiber's guard region as a fiber stack overflow and ends the process; any
@@ -62,7 +56,7 @@
             return EXCEPTION_CONTINUE_SEARCH;
         }
 
-        scheduler := cast(*Scheduler) TlsGetValue(scheduler_slot);
+        scheduler := cast(*Scheduler) Windows_Api.TlsGetValue(scheduler_slot);
 
         if scheduler && scheduler.current {
             fiber := scheduler.current;

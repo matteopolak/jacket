@@ -3,13 +3,13 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
     if !window || !items.count || !valid_menu(items) return null;
     for installed: menus if installed.window == window return null;
 
-    handle := win_create_menu();
+    handle := W.CreateMenu();
     if !handle return null;
 
     menu := New(Native_Menu);
     menu.window = window;
     menu.handle = handle;
-    accelerators: [..] Accelerator;
+    accelerators: [..] W.ACCEL;
 
     defer array_free(accelerators);
 
@@ -18,14 +18,14 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
         for earlier: 0..index - 1 if items[earlier].menu == item.menu seen = true;
         if seen continue;
 
-        submenu := win_create_popup_menu();
+        submenu := W.CreatePopupMenu();
         title := Text.to_utf16(item.menu);
 
         defer free(title);
 
-        if !submenu || !title || win_append_menu(handle, 0x10, cast(u64) submenu, title) == 0 {
-            if submenu win_destroy_menu(submenu);
-            win_destroy_menu(handle);
+        if !submenu || !title || W.AppendMenuW(handle, W.MF_POPUP, cast(u64) submenu, title) == 0 {
+            if submenu W.DestroyMenu(submenu);
+            W.DestroyMenu(handle);
             free(menu);
             return null;
         }
@@ -38,38 +38,38 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
 
             defer free(wide);
 
-            if !wide || win_append_menu(submenu, 0, entry.action, wide) == 0 {
-                win_destroy_menu(handle);
+            if !wide || W.AppendMenuW(submenu, 0, entry.action, wide) == 0 {
+                W.DestroyMenu(handle);
                 free(menu);
                 return null;
             }
 
-            if entry.key array_add(*accelerators, .{ flags = cast(u8) (0x09 | (ifx entry.shift then 0x04 else 0)), key = entry.key, command = entry.action });
+            if entry.key array_add(*accelerators, .{ fVirt = cast(u8) (W.FVIRTKEY | W.FCONTROL | (ifx entry.shift then W.FSHIFT else 0)), key = entry.key, cmd = entry.action });
         }
     }
 
     if accelerators.count {
-        menu.accelerators = win_create_accelerators(accelerators.data, cast(s32) accelerators.count);
+        menu.accelerators = W.CreateAcceleratorTableW(accelerators.data, cast(s32) accelerators.count);
         if !menu.accelerators {
-            win_destroy_menu(handle);
+            W.DestroyMenu(handle);
             free(menu);
             return null;
         }
     }
 
-    menu.previous = win_get_menu(window);
+    menu.previous = W.GetMenu(window);
 
-    if win_set_menu(window, handle) == 0 {
-        if menu.accelerators win_destroy_accelerators(menu.accelerators);
-        win_destroy_menu(handle);
+    if W.SetMenu(window, handle) == 0 {
+        if menu.accelerators W.DestroyAcceleratorTable(menu.accelerators);
+        W.DestroyMenu(handle);
         free(menu);
         return null;
     }
 
     if !install_window_hook(window) {
-        win_set_menu(window, menu.previous);
-        win_destroy_menu(handle);
-        if menu.accelerators win_destroy_accelerators(menu.accelerators);
+        W.SetMenu(window, menu.previous);
+        W.DestroyMenu(handle);
+        if menu.accelerators W.DestroyAcceleratorTable(menu.accelerators);
 
         free(menu);
 
@@ -77,7 +77,7 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
     }
 
     register_menu(menu);
-    win_draw_menu(window);
+    W.DrawMenuBar(window);
 
     return menu;
 }
@@ -86,10 +86,10 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
 destroy_native_menu :: (menu: *Native_Menu) {
     if !menu return;
 
-    win_set_menu(menu.window, menu.previous);
-    win_draw_menu(menu.window);
-    win_destroy_menu(menu.handle);
-    if menu.accelerators win_destroy_accelerators(menu.accelerators);
+    W.SetMenu(menu.window, menu.previous);
+    W.DrawMenuBar(menu.window);
+    W.DestroyMenu(menu.handle);
+    if menu.accelerators W.DestroyAcceleratorTable(menu.accelerators);
 
     unregister_menu(menu);
 }
@@ -97,7 +97,7 @@ destroy_native_menu :: (menu: *Native_Menu) {
 // Called before TranslateMessage; consumed accelerators must not also become keyboard/text input.
 translate_accelerator :: (message: *W.MSG) -> bool {
     for menu: menus if message.hwnd == menu.window && menu.accelerators {
-        if win_translate_accelerator(menu.window, menu.accelerators, message) != 0 return true;
+        if W.TranslateAcceleratorW(menu.window, menu.accelerators, message) != 0 return true;
     }
 
     return false;
@@ -121,15 +121,15 @@ native_file_dialog :: (window: WT.Window_Type, kind: Dialog_Kind, directory: str
 
     if kind == .FOLDER {
         // The shell browser avoids requiring COM interface bindings or changing apartment state.
-        browse: Browse_Info;
-        browse.owner = window;
-        browse.display_name = buffer.data;
-        browse.flags = 1; // BIF_RETURNONLYFSDIRS
-        pidl := win_browse_folder(*browse);
+        browse: W.BROWSEINFOW;
+        browse.hwndOwner = window;
+        browse.pszDisplayName = buffer.data;
+        browse.ulFlags = W.BIF_RETURNONLYFSDIRS;
+        pidl := W.SHBrowseForFolderW(*browse);
         if !pidl return .{ status = .CANCELLED };
 
         defer win_free_task(pidl);
-        if win_path_from_id(pidl, buffer.data, cast(u32) buffer.count, 0) == 0 return .{ status = .FAILED };
+        if W.SHGetPathFromIDListEx(pidl, buffer.data, cast(u32) buffer.count, 0) == 0 return .{ status = .FAILED };
     } else {
         initial := Text.to_utf16(directory);
 
@@ -164,7 +164,7 @@ native_file_dialog :: (window: WT.Window_Type, kind: Dialog_Kind, directory: str
             success = W.GetOpenFileNameW(*options);
         }
 
-        if success == 0 return .{ status = ifx win_dialog_error() == 0 then .CANCELLED else .FAILED };
+        if success == 0 return .{ status = ifx W.CommDlgExtendedError() == 0 then .CANCELLED else .FAILED };
     }
 
     path, ok := Text.from_utf16(buffer.data);
@@ -176,45 +176,5 @@ native_file_dialog :: (window: WT.Window_Type, kind: Dialog_Kind, directory: str
 W :: #import "Windows";
 Text :: #import "internal/files/windows-text";
 
-Accelerator :: struct {
-    flags: u8;
-    key: u16;
-    command: u16;
-}
-
-Browse_Info :: struct {
-    owner: W.HWND;
-    root: *void;
-    display_name: *u16;
-    title: *u16;
-    flags: u32;
-    callback: *void;
-    parameter: s64;
-    image: s32;
-}
-
-user32 :: #library,system "user32"; @native(external)
-shell32 :: #library,system "shell32"; @native(external)
 ole32 :: #library,system "ole32"; @native(external)
-comdlg32 :: #library,system "comdlg32"; @native(external)
-win_create_menu :: () -> *void #foreign user32 "CreateMenu";
-win_create_popup_menu :: () -> *void #foreign user32 "CreatePopupMenu";
-win_append_menu :: (menu: *void, flags: u32, id: u64, title: *u16) -> s32 #foreign user32 "AppendMenuW";
-win_set_menu :: (window: W.HWND, menu: *void) -> s32 #foreign user32 "SetMenu";
-win_draw_menu :: (window: W.HWND) -> s32 #foreign user32 "DrawMenuBar";
-win_destroy_menu :: (menu: *void) -> s32 #foreign user32 "DestroyMenu";
-win_create_accelerators :: (entries: *Accelerator, count: s32) -> *void #foreign user32 "CreateAcceleratorTableW";
-win_destroy_accelerators :: (table: *void) -> s32 #foreign user32 "DestroyAcceleratorTable";
-win_translate_accelerator :: (window: W.HWND, table: *void, message: *W.MSG) -> s32 #foreign user32 "TranslateAcceleratorW";
-win_dialog_error :: () -> u32 #foreign comdlg32 "CommDlgExtendedError";
-win_browse_folder :: (info: *Browse_Info) -> *void #foreign shell32 "SHBrowseForFolderW";
-win_path_from_id :: (pidl: *void, path: *u16, count: u32, flags: u32) -> s32 #foreign shell32 "SHGetPathFromIDListEx";
 win_free_task :: (memory: *void) #foreign ole32 "CoTaskMemFree";
-
-win_get_menu :: (window: W.HWND) -> *void #foreign user32 "GetMenu";
-
-#assert size_of(Accelerator) == 6;
-#assert offset_of(Accelerator.key) == 2;
-#assert offset_of(Accelerator.command) == 4;
-#assert size_of(Browse_Info) == 64;
-#assert offset_of(Browse_Info.parameter) == 48;

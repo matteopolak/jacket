@@ -13,11 +13,6 @@ Stack :: struct {
 }
 
 #if OS == .WINDOWS {
-    // The calls come from the generated bindings (`Win32`, imported in win32.jai), but for the
-    // one they lack. Io's other kernel32 declarations use this library too.
-    kernel32 :: #system_library "kernel32"; @native(external)
-    DiscardVirtualMemory :: (VirtualAddress: *void, Size: u64) -> u32 #foreign kernel32;
-
     // Windows pages are 4 KiB on x64 and arm64 alike.
     page_bytes :: () -> s64 {
         return 4096;
@@ -56,7 +51,7 @@ Stack :: struct {
     }
 
     discard_pages :: (address: *void, size: s64) {
-        DiscardVirtualMemory(address, cast(u64) size);
+        Windows_Api.DiscardVirtualMemory(address, cast(u64) size);
     }
 } else {
     libc :: #system_library "libc"; @native(external)

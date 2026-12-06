@@ -13,9 +13,8 @@ Pg :: #import "Extensions/Postgres";
 // Names the scratch files, so runs of this test at the same time stay apart.
 #if OS == .WINDOWS {
     process_id :: () -> s64 {
-        GetCurrentProcessId :: () -> u32 #foreign kernel32;
-        kernel32 :: #system_library "kernel32";
-        return GetCurrentProcessId();
+        Windows :: #import "Windows";
+        return Windows.GetCurrentProcessId();
     }
 } else {
     process_id :: () -> s64 {

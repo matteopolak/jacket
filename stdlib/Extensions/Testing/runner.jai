@@ -301,9 +301,7 @@ mark_coverage :: (name: string) {
 }
 
 #if OS == .WINDOWS {
-    kernel32 :: #system_library "kernel32"; @native(external)
-    GetStdHandle :: (identifier: s32) -> *void #foreign kernel32;
-    ReadFile :: (handle: *void, buffer: *void, count: u32, read: *u32, overlapped: *void) -> s32 #foreign kernel32;
+    Windows_Api :: #import "internal/bindings/windows-api";
 } else #if OS != .WASM && OS != .NONE {
     #import "internal/libc";
 }
@@ -323,8 +321,8 @@ read_standard_input :: () -> string {
 
             #if OS == .WINDOWS {
                 got: u32;
-                handle := GetStdHandle(-10);
-                if ReadFile(handle, buffer.data, buffer.count, *got, null) == 0 break;
+                handle := Windows_Api.GetStdHandle(.STD_INPUT_HANDLE);
+                if Windows_Api.ReadFile(handle, buffer.data, buffer.count, *got, null) == 0 break;
                 count = got;
             } else {
                 count = c_read(0, buffer.data, cast(u64) buffer.count);

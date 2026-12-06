@@ -1,7 +1,7 @@
 #scope_module
 Window_Hook :: struct {
     window: W.HWND;
-    previous: s64;
+    previous: W.WNDPROC;
     enabled: bool;
 }
 
@@ -11,7 +11,7 @@ install_window_hook :: (window: W.HWND) -> *Window_Hook {
     for *hook: window_hooks if hook.window == window return hook;
     if !window return null;
 
-    previous := set_window_long(window, -4, cast(s64) cast(*void) desktop_window_proc);
+    previous := cast(W.WNDPROC) W.SetWindowLongPtrW(window, .GWLP_WNDPROC, cast(s64) cast(*void) desktop_window_proc);
     if !previous return null;
     if !window_hooks.allocator.proc window_hooks.allocator = context.default_allocator;
 
@@ -22,7 +22,7 @@ install_window_hook :: (window: W.HWND) -> *Window_Hook {
 
 remove_window_hook :: (window: W.HWND) {
     for window_hooks if it.window == window {
-        set_window_long(window, -4, it.previous);
+        W.SetWindowLongPtrW(window, .GWLP_WNDPROC, cast(s64) cast(*void) it.previous);
         remove it;
         break;
     }
@@ -52,7 +52,7 @@ pump_windows :: () {
 
 desktop_window_proc :: (window: W.HWND, message: u32, wparam: W.WPARAM, lparam: W.LPARAM) -> s64 #c_call {
     push_context, defer_pop;
-    previous: s64;
+    previous: W.WNDPROC;
     enabled := false;
 
     for hook: window_hooks if hook.window == window {
@@ -81,8 +81,5 @@ desktop_window_proc :: (window: W.HWND, message: u32, wparam: W.WPARAM, lparam: 
 
     if message == W.WM_NCDESTROY remove_window_hook(window);
 
-    return call_window_proc(previous, window, message, wparam, lparam);
+    return W.CallWindowProcW(previous, window, message, wparam, lparam);
 }
-
-set_window_long :: (window: W.HWND, index: s32, value: s64) -> s64 #foreign user32 "SetWindowLongPtrW";
-call_window_proc :: (previous: s64, window: W.HWND, message: u32, wparam: W.WPARAM, lparam: W.LPARAM) -> s64 #foreign user32 "CallWindowProcW";

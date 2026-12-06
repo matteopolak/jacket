@@ -255,7 +255,7 @@
     // Stops the IoRing waiter thread and closes the ring.
     ring_close :: (state: *Iocp_State) {
         if state.ring_thread_started {
-            SetEvent(as_handle(state.stop_event));
+            Windows_Api.SetEvent(as_handle(state.stop_event));
             finish_thread(*state.ring_thread);
 
             state.ring_thread_started = false;

@@ -1560,13 +1560,9 @@ make_scratch :: () {
     if scratch return;
 
     #if OS == .WINDOWS {
-        kernel32 :: #system_library "kernel32";
-        CreateDirectoryA :: (path: *u8, security: *void) -> s32 #foreign kernel32;
-        GetCurrentProcessId :: () -> u32 #foreign kernel32;
-
-        scratch = sprint(".scratch/io-engine-%", GetCurrentProcessId());
-        CreateDirectoryA(".scratch", null);
-        CreateDirectoryA(temp_c_string(scratch), null);
+        scratch = sprint(".scratch/io-engine-%", Windows.GetCurrentProcessId());
+        Windows.CreateDirectoryA(".scratch", null);
+        Windows.CreateDirectoryA(temp_c_string(scratch), null);
     } else {
         libc :: #system_library "libc";
         mkdir :: (path: *u8, mode: u32) -> s32 #foreign libc;
@@ -2381,11 +2377,10 @@ run_all :: () {
 }
 
 #if OS == .WINDOWS {
-    SetEnvironmentVariableA :: (name: *u8, value: *u8) -> s32 #foreign suite_kernel32;
-    suite_kernel32 :: #system_library "kernel32";
+    Windows :: #import "Windows";
 
     set_env :: (name: string, value: string) {
-        SetEnvironmentVariableA(temp_c_string(name), temp_c_string(value));
+        Windows.SetEnvironmentVariableA(temp_c_string(name), temp_c_string(value));
     }
 } else {
     suite_setenv :: (name: *u8, value: *u8, overwrite: s32) -> s32 #foreign suite_libc "setenv";
