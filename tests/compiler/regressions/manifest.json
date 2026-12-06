@@ -696,10 +696,6 @@
     "interpreter_only": true
   },
   {
-    "name": "rules-directives-and-notes",
-    "interpreter_only": true
-  },
-  {
     "name": "checked-operand-types",
     "interpreter_only": true
   },

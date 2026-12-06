@@ -1,0 +1,3 @@
+#import "Basic";
+
+main :: () #compiler;

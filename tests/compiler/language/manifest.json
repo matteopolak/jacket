@@ -197,19 +197,5 @@
     "mode": "native",
     "expected_stdout": "",
     "covers": "LINK-style linker arguments set in build options reach the Windows linker; elsewhere the program builds and runs"
-  },
-  {
-    "name": "defer-scope",
-    "main": "cases/defer-scope/main.jai",
-    "mode": "interp",
-    "expected_stdout": "inner 2\nouter 1\nleaving outer at depth 0\nafter 0\nin the if\nafter the if\npadded 007\nplain 7\nx's block ends\n",
-    "covers": "defer,scope(s) and push_context,defer_pop(s) run at the end of the scope s, in reverse order with that scope's other cleanup"
-  },
-  {
-    "name": "scope-for-expansion",
-    "main": "cases/scope-for-expansion/main.jai",
-    "mode": "interp",
-    "expected_stdout": "0 30 1 40 2 10 3 20 \n[0]=30 [1]=40 [2]=10 \ntotal 90\n3 2 1 \n",
-    "covers": "a for_expansion taking iterators and body_scope Scopes binds the loop names with #scope_bind and inserts the body with #insert,scope; the backtick form still works"
   }
 ]

@@ -6,6 +6,7 @@
 # - stdlib tests' negative/ and driven/ directories: programs that must fail to compile, and sources only a
 #   tool builds with its own flags.
 # - tests/lint: each rule's bad cases, which must trigger it.
+# - tests/spec/negative: language-rule violations that must fail to compile.
 # - stdlib/Extensions/Jai_Format/tests/fixtures and range-fixtures: formatter golden inputs, whose code is only there to be
 #   formatted.
 # - fuzz: fuzzer seeds and byte-exact regressions, many deliberately broken.
@@ -14,6 +15,7 @@ exclude = [
     ".claude/**",
     "tests/corpus/negative/**",
     "tests/lint/**",
+    "tests/spec/negative/**",
     "stdlib/**/tests/negative/**",
     "stdlib/**/tests/driven/**",
     "stdlib/Extensions/Jai_Format/tests/fixtures/**",
@@ -209,7 +211,7 @@ blank-line-before-return = true # above a return in a longer body
 # - tests/compiler/native/debug-info: the debugger test sets breakpoints at fixed line numbers.
 # - fuzz: seeds are fuzzer inputs (odd layout is the point, and the jaifmt target starts from
 #   them) and regressions are byte-exact reproducers.
-ignore = ["tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "fuzz/**"]
+ignore = ["tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "tests/spec/negative/**", "fuzz/**"]
 
 [test]
 # `jacket test` runs every folder under stdlib that has a `tests/` folder or a `module.jai`
