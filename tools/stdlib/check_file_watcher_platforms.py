@@ -158,7 +158,7 @@ def main():
                     continue  # Existing Mac implementation remains unchanged.
                 selected = [ROOT / OWN[i] for i in [0, 1, 2, 5]] + [
                     ROOT
-                    / f"stdlib/internal/watching/{'inotify' if system == 'linux' else 'windows'}.jai"
+                    / f"stdlib/File_Watcher/{'inotify' if system == 'linux' else 'windows'}.jai"
                 ]
                 for fixture in fixtures:
                     context = (
