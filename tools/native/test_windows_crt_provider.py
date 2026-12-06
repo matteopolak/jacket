@@ -15,8 +15,8 @@ class WindowsCrtProvider(unittest.TestCase):
         self.assertLess(source.index("Crt ::"), source.index("#scope_export"))
 
     def test_crt_signatures_are_declared(self):
-        # Large per-platform groups live in `declarations/`, loaded by declarations.jai.
-        files = [ROOT / "stdlib/Windows/declarations.jai", *sorted((ROOT / "stdlib/Windows/declarations").glob("*.jai"))]
+        # Large per-platform groups live in `declarations/`, loaded by declarations.jai; the C runtime procedures are in helpers.jai.
+        files = [ROOT / "stdlib/Windows/declarations.jai", ROOT / "stdlib/Windows/helpers.jai", *sorted((ROOT / "stdlib/Windows/declarations").glob("*.jai"))]
         source = "".join(f.read_text() for f in files)
         signatures = re.findall(r"^\s*(\w+ ::[^;\n]+#foreign Crt);", source, re.M)
         self.assertEqual({line.split(" ::", 1)[0] for line in signatures}, SYMBOLS)
