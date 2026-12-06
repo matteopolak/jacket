@@ -90,11 +90,11 @@ main :: () {
         odd: s64 = (1 << 60) + 1;
 
         assert(cast(s64) cast(Long_Double) odd == odd);
-        // A decimal literal is a float64 value first; arithmetic builds the exact value.
+        // A decimal literal cast to Long_Double is the nearest value to the written number, as division builds it.
         from_literal := cast(Long_Double) 0.1;
         exact_tenth := cast(Long_Double) 1 / 10;
 
-        assert(from_literal != exact_tenth && cast(float64) from_literal == 0.1 && cast(float64) exact_tenth == 0.1);
+        assert(from_literal == exact_tenth && cast(float64) from_literal == 0.1);
         // Out of s64's range: x87 gives the minimum (like fistp), binary128 saturates.
         beyond: Long_Double = 1;
         for 1..80 beyond *= 2;
