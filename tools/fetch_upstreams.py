@@ -1185,7 +1185,7 @@ def link_folder(path: Path, target: Path) -> None:
     elif path.exists():
         path.unlink()
     try:
-        path.symlink_to(os.path.relpath(target, path.parent), target_is_directory=True)
+        path.symlink_to(os.path.relpath(target.resolve(), path.parent.resolve()), target_is_directory=True)
     except OSError as error:
         if getattr(error, "winerror", None) != ERROR_PRIVILEGE_NOT_HELD:
             raise

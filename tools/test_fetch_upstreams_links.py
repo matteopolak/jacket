@@ -17,6 +17,18 @@ class LinkFolderTests(unittest.TestCase):
             fetch_upstreams.link_folder(base / 'sub' / 'link', base / 'target')
             self.assertFalse(os.path.isabs(os.readlink(base / 'sub' / 'link')))
 
+    def test_the_link_resolves_when_its_folder_is_reached_through_a_symlink(self):
+        # macOS temporary folders live under /var, a symlink to /private/var: `..` steps taken
+        # from the link's real folder must still reach the target.
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder).resolve()
+            (base / 'deep' / 'real' / 'work').mkdir(parents=True)
+            (base / 'alias').symlink_to(base / 'deep' / 'real', target_is_directory=True)
+            (base / 'target').mkdir()
+            (base / 'target' / 'a.jai').write_text('a')
+            fetch_upstreams.link_folder(base / 'alias' / 'work' / 'link', base / 'target')
+            self.assertEqual((base / 'alias' / 'work' / 'link' / 'a.jai').read_text(), 'a')
+
     def test_without_the_symlink_privilege_a_copy_is_made_not_an_absolute_junction(self):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder).resolve()
