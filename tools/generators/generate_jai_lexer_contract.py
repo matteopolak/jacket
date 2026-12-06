@@ -6,8 +6,8 @@ crates/jaic-syntax/src/lexicon.rs. A punctuation spelling longer than one byte g
 `Token_Type`; a one-byte spelling is its own character code. Every reserved word that is not a compiler
 function gets a `KEYWORD_<NAME>` type. The two spellings `--` and `,,` exist only in this lexer.
 
-Writes the public module (declarations, token types, forwarded procedures) and the keyword and
-punctuation matcher of the implementation module.
+Writes the public module (declarations and token types) and the keyword and punctuation matcher of the
+lexer's internals.
 """
 
 import re
@@ -66,16 +66,6 @@ EXTRA_PUNCT = [("--", "DOUBLE_MINUS"), (",,", "DOUBLE_COMMA")]
 BASE_TYPES = ["IDENT", "NUMBER", "STRING", "NOTE", "ERROR", "END_OF_INPUT"]
 FIRST_NAMED_TYPE = 256
 
-# The procedures of the implementation module that the public module forwards.
-FORWARDED = """
-set_input_from_string set_input_from_file get_unused_token peek_token peek_next_token eat_token get_last_token
-compose_new_token parse_ident make_ident_or_keyword parse_note make_note make_one_character_token check_for_equals
-check_for_keyword make_number make_hexfloat make_string_constant parse_here_string count_herestring_lines
-cached_make_atom set_end_of_token peek_next_character eat_character unwind_one_character eat_until_newline
-eat_input_due_to_block_comment starts_identifier continues_identifier starts_number get_hex_digit get_decimal_digit
-report_parse_error report_detail has_a_big_exponent
-""".split()
-
 
 def punctuation():
     """(spelling, Token_Type name) of every named punctuation token, longest first within a first byte."""
@@ -107,12 +97,11 @@ def enum_members(puncts, words):
 
 
 def public_module(puncts, words):
-    forwards = "\n".join(f"{name} :: Impl.{name};" for name in FORWARDED)
     members = enum_members(puncts, words)
     return f"""// A lexer for Jai source text: the tokens a metaprogram can read, one at a time, with a few tokens of lookahead.
 //
 // Point a [Lexer] at text with [set_input_from_string] or [set_input_from_file], look at the next token with
-// [peek_next_token] or [peek_token], and move on with [eat_token]. A problem in the text is printed to standard error and
+// [peek_next_token] or `token_ahead`, and move on with [eat_token]. A problem in the text is printed to standard error and
 // sets `reported_error`; lexing carries on.
 //
 // ```jai
@@ -123,22 +112,15 @@ def public_module(puncts, words):
 // assert(peek_next_token(*lexer).type == .PLUS_EQUALS);
 // ```
 
-// The number of tokens a lexer can hold at once, which bounds how far ahead [peek_token] can look.
-MAX_CONCURRENT_TOKENS :: 8;
-
-// The longest identifier, in bytes.
-MAX_IDENTIFIER_LENGTH :: 255;
-
-// A string that lives in a lexer's pool of identifier names, and so lasts as long as the lexer's input is kept.
-Table_String :: #type,isa string;
-
 // The kind of a token. A one-byte punctuation token such as `+` has its character code as its type
 // (`cast(Token_Type) #char "+"`); every other kind is a named member from 256 up.
+// Sources: [@mariuzm/jai-lsp-scratch, server/src/lang/index.jai:49], [@daseinphaos/jai-outliner, main.jai:76], [@lunatoid/rematch, modules/TM_JSON.jai:475]
 Token_Type :: enum u32 {{
 {members}
 }}
 
-// What kind of escape sequence [get_hex_digit] is reading, which selects its error message.
+// What kind of escape sequence `read_hex_escape` is reading, which selects its error message.
+// Sources: [@lunatoid/rematch, modules/TM_JSON.jai:656], [@daseinphaos/rematch, modules/TM_JSON.jai:656]
 Hex_Digit_Type :: enum u8 {{
     ASCII_8_BIT :: 0;
     UNICODE_16;
@@ -146,6 +128,7 @@ Hex_Digit_Type :: enum u8 {{
 }}
 
 // Properties of a `NUMBER` or `STRING` token's value.
+// Sources: [@daseinphaos/jai-outliner, main.jai:78], [@lunatoid/rematch, modules/TM_JSON.jai:614]
 Literal_Flags :: enum_flags u32 {{
     // A string written with `#string`.
     HERE_STRING;
@@ -169,6 +152,7 @@ Literal_Flags :: enum_flags u32 {{
 
 // One token, with its place in the text: `l0`, `c0` is where it starts and `l1`, `c1` just after where it ends, counted
 // from line 1 and column 1.
+// Sources: [@gufnz/jaimodules-jai_parser, examples/layout_test.jai:17], [@daseinphaos/jai-outliner, main.jai:76], [@lunatoid/rematch, modules/TM_JSON.jai:477]
 Token :: struct {{
     type: Token_Type;
     value_flags: Literal_Flags;
@@ -180,7 +164,7 @@ Token :: struct {{
 
     // The name of an `IDENT` or keyword token.
     ident_value: struct {{
-        name: Table_String;
+        name: Pooled_String;
         hash: u32;
     }};
     // Whether the identifier was written with a leading backtick.
@@ -196,6 +180,7 @@ Token :: struct {{
 
 // The state of a lexer: the text, the position in it, and a ring of tokens already read. Make one with `lexer: Lexer;`
 // and give it text with [set_input_from_string].
+// Sources: [@yanchith/editor, src/editor/lang_jai.jai:35], [@daseinphaos/jai-outliner, main.jai:66], [@lunatoid/rematch, modules/TM_JSON.jai:431]
 Lexer :: struct {{
     input: string;
     should_free_input: bool;
@@ -205,7 +190,7 @@ Lexer :: struct {{
     current_character_index: s32 = 1;
     current_external_file_error_report_line_number: s32 = 1;
 
-    tokens: [MAX_CONCURRENT_TOKENS] Token;
+    tokens: [TOKEN_WINDOW] Token;
     token_array_cursor: s32;
     num_incoming_tokens: s32;
     eof_token: Token;
@@ -220,10 +205,9 @@ Lexer :: struct {{
     previous_token_line_number: s32;
 }}
 
-{forwards}
-
 #scope_file
-Impl :: #import "internal/jai-lexer";
+#load "jai-lexer.jai";
+#load "../internal/lexing/scanner.jai";
 Pool :: #import "Pool";
 """
 
