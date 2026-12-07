@@ -1,0 +1,65 @@
+"""The Scheduled checks page of scheduled_report.py, on recorded data."""
+
+import re
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+
+import check_pin_updates as pins
+import scheduled_report as report
+from toolkit.repo import ROOT
+
+NOW = datetime(2026, 12, 7, 12, 17, tzinfo=timezone.utc)
+FUZZ = report.Workflow("fuzz.yml", "fuzzing")
+CORPUS = report.Workflow("upstream-corpus.yml", "upstream corpus")
+
+
+def run(workflow, result, failed=()):
+    return report.Run(workflow, result, "2026-12-07", f"https://example.test/{workflow.file}", tuple(failed))
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_only_workflows_with_a_timer_are_listed(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "a.yml").write_text("name: nightly\non:\n  schedule:\n    - cron: '0 0 * * *'\n")
+            Path(d, "b.yml").write_text("name: push only\non:\n  push:\n")
+            self.assertEqual(report.scheduled_workflows(Path(d)), [report.Workflow("a.yml", "nightly")])
+
+    def test_the_report_workflow_follows_every_timer(self):
+        text = (ROOT / ".github/workflows/scheduled-report.yml").read_text()
+        block = text.split("workflows:", 1)[1].split("types:", 1)[0]
+        followed = re.findall(r"^\s+- (.+?)\s*$", block, re.MULTILINE)
+        timers = [w.name for w in report.scheduled_workflows()]
+        self.assertEqual(sorted(followed), sorted(timers))
+
+
+class ResultTests(unittest.TestCase):
+    def test_results_read_as_words(self):
+        self.assertEqual(report.result_of({"status": "completed", "conclusion": "success"}), "passed")
+        self.assertEqual(report.result_of({"status": "completed", "conclusion": "failure"}), "failed")
+        self.assertEqual(report.result_of({"status": "in_progress", "conclusion": None}), "running")
+
+
+class PageTests(unittest.TestCase):
+    def test_failures_come_first_with_their_jobs(self):
+        text = report.page([run(CORPUS, "passed"), run(FUZZ, "failed", ["group 5"])], [], [], NOW, "abcdef1234")
+        rows = [line for line in text.splitlines() if line.startswith("| ") and "---" not in line][1:]
+        self.assertTrue(rows[0].startswith("| fuzzing | failed |"))
+        self.assertIn("group 5", rows[0])
+
+    def test_long_job_lists_are_cut(self):
+        text = report.page([run(FUZZ, "failed", [f"j{i}" for i in range(8)])], [], [], NOW, "abc")
+        self.assertIn("j4 and 3 more", text)
+
+    def test_pins_behind_are_listed_or_said_current(self):
+        behind = [pins.Row("llvm", "31.4.1", "31.4.2", ".github/pins.json")]
+        self.assertIn("| llvm | `31.4.1` | 31.4.2 |", report.page([], [], behind, NOW, "abc"))
+        self.assertIn("Every pin is current.", report.page([], [], [], NOW, "abc"))
+
+    def test_a_workflow_that_never_ran_says_so(self):
+        self.assertIn("| fuzzing | not run yet |", report.page([], [FUZZ], [], NOW, "abc"))
+
+
+if __name__ == "__main__":
+    unittest.main()
