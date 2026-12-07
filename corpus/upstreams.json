@@ -2275,14 +2275,6 @@
       "file_count": 408
     },
     {
-      "repository": "jdswebb/jai-ml",
-      "revision": "10d2ee6f7eccae2175ba25102c52b61499ece5f4",
-      "latest_jai_change": "2025-08-10T20:35:20+01:00",
-      "source_of_truth": "https://github.com/jdswebb/jai-ml/tree/10d2ee6f7eccae2175ba25102c52b61499ece5f4",
-      "selection": "stale-excluded",
-      "file_count": 0
-    },
-    {
       "repository": "judah-caruso/bare-metal-jai",
       "revision": "852c9c16bd7e30b5d8e66295683d18fad942b543",
       "latest_jai_change": "2025-12-15T19:51:28-07:00",
@@ -2369,14 +2361,6 @@
       "source_of_truth": "https://github.com/lalishansh/GPU-RHI/tree/3e36235dac8cf44ae97ac423a19ca84d659b3e14",
       "selection": "recent-source",
       "file_count": 71
-    },
-    {
-      "repository": "lmariscal/jai_ply",
-      "revision": "0a50574cb816289648decbe92810c3df8cbbb022",
-      "latest_jai_change": "2024-10-30T00:34:54Z",
-      "source_of_truth": "https://github.com/lmariscal/jai_ply/tree/0a50574cb816289648decbe92810c3df8cbbb022",
-      "selection": "stale-excluded",
-      "file_count": 0
     },
     {
       "repository": "lucasmeijer/once-campfire-jai",
@@ -2529,14 +2513,6 @@
       "source_of_truth": "https://github.com/PetEngine/PetEngine/tree/85c7535c398a27ab1605090816bfa5514002a39f",
       "selection": "recent-source",
       "file_count": 182
-    },
-    {
-      "repository": "polygonjs/polygon-next-server",
-      "revision": "29257d02df74ea31d9602a17570a1bf5ba2109fb",
-      "latest_jai_change": "2025-02-07T15:25:04Z",
-      "source_of_truth": "https://github.com/polygonjs/polygon-next-server/tree/29257d02df74ea31d9602a17570a1bf5ba2109fb",
-      "selection": "stale-excluded",
-      "file_count": 0
     },
     {
       "repository": "qiekn/enigmash",
@@ -2731,28 +2707,12 @@
       "file_count": 61
     },
     {
-      "repository": "Stuart-Mouse/jai-data-packer",
-      "revision": "bea3e0dbd186dfa527a8f3bbaee83975baca89f5",
-      "latest_jai_change": "2025-09-02T22:58:27-05:00",
-      "source_of_truth": "https://github.com/Stuart-Mouse/jai-data-packer/tree/bea3e0dbd186dfa527a8f3bbaee83975baca89f5",
-      "selection": "stale-excluded",
-      "file_count": 0
-    },
-    {
       "repository": "Stuart-Mouse/jai-dyncall",
       "revision": "486e98d5210066b3f3f4ed77abba3d32a886b954",
       "latest_jai_change": "2026-09-24T16:34:47-05:00",
       "source_of_truth": "https://github.com/Stuart-Mouse/jai-dyncall/tree/486e98d5210066b3f3f4ed77abba3d32a886b954",
       "selection": "recent-source",
       "file_count": 19
-    },
-    {
-      "repository": "Stuart-Mouse/jai-gon",
-      "revision": "a110709067ec37919c3635add84d92c6f0e4f09f",
-      "latest_jai_change": "2025-05-30T10:29:45-05:00",
-      "source_of_truth": "https://github.com/Stuart-Mouse/jai-gon/tree/a110709067ec37919c3635add84d92c6f0e4f09f",
-      "selection": "stale-excluded",
-      "file_count": 0
     },
     {
       "repository": "Stuart-Mouse/jai-lsd",

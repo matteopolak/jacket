@@ -25,6 +25,11 @@ class Lists(unittest.TestCase):
         for a, b in ((star, excluded), (star, other), (recent, excluded), (recent, other), (star, recent), (inventory, excluded), (inventory, other), (inventory, star), (inventory, recent)):
             self.assertFalse(a & b, a & b)
 
+    def test_no_unreviewed_repository_is_empty(self):
+        projects = json.loads((ROOT / "corpus/upstreams.json").read_text())["projects"]
+        empty = {p["repository"] for p in projects if not p["file_count"]}
+        self.assertFalse(empty & set(fetch.UNREVIEWED_REPOSITORIES), empty)
+
     def test_star_repositories_are_in_the_manifest(self):
         pinned = {p["repository"] for p in json.loads((ROOT / "corpus/upstreams.json").read_text())["projects"]}
         self.assertTrue(set(fetch.UNREVIEWED_REPOSITORIES) <= pinned)
