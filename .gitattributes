@@ -38,3 +38,6 @@
 
 # The debugger visualizer goldens are compared with LF text the tests build from debugger output.
 /tests/compiler/native/visualizers/*.txt text eol=lf
+
+# Fiber assembly is embedded with include_str!, so jaic writes the same text on every host.
+/crates/jaic/src/fiber/*.s text eol=lf
