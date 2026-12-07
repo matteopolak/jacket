@@ -13,7 +13,7 @@
 //!   abandoned, so values they owned leak, and the caller must put any state they were in the
 //!   middle of changing back (`Interp::call` restores its stacks).
 //!
-//! Only SIGSEGV and SIGBUS on macOS (arm64) and Linux (x86-64, arm64) are recovered; elsewhere
+//! Only SIGSEGV and SIGBUS on macOS and Linux (x86-64, arm64) are recovered; elsewhere
 //! `guarded` just runs the closure and a fault is reported by `crash.rs` and ends the process.
 #![allow(unsafe_code)]
 
@@ -27,14 +27,8 @@ pub(crate) struct Fault {
 }
 
 #[cfg(all(
-    not(target_arch = "wasm32"),
-    any(
-        all(target_os = "macos", target_arch = "aarch64"),
-        all(
-            target_os = "linux",
-            any(target_arch = "x86_64", target_arch = "aarch64")
-        )
-    )
+    any(target_os = "macos", target_os = "linux"),
+    any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 mod imp {
     use std::cell::Cell;
@@ -288,6 +282,24 @@ mod imp {
         None
     }
 
+    #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+    unsafe fn set_resume(context: *mut c_void, pc: usize, arg: usize) -> Option<bool> {
+        // `ucontext_t`: the pointer to the `mcontext` is at offset 48; it holds the exception
+        // state (trapno: u16, cpu: u16, err: u32, faultvaddr: u64) and then rax, rbx, rcx, rdx,
+        // rdi, rsi, rbp, rsp, r8..r15, rip.
+        // SAFETY: `context` is the kernel's `ucontext_t`, laid out as described above.
+        unsafe {
+            let mcontext = std::ptr::read_unaligned(context.cast::<u8>().add(48).cast::<*mut u8>());
+            let trapno = std::ptr::read_unaligned(mcontext.cast::<u16>());
+            let err = std::ptr::read_unaligned(mcontext.add(4).cast::<u32>());
+
+            std::ptr::write_unaligned(mcontext.add(16 + 4 * 8).cast::<usize>(), arg);
+            std::ptr::write_unaligned(mcontext.add(16 + 16 * 8).cast::<usize>(), pc);
+            // A page fault (trap 14) has the write bit at 1 of its error code.
+            (trapno == 14).then_some(err & 2 != 0)
+        }
+    }
+
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     unsafe fn set_resume(context: *mut c_void, pc: usize, arg: usize) -> Option<bool> {
         // `ucontext_t`'s general registers start at offset 40: REG_RDI is 8, REG_RIP 16 and
@@ -309,14 +321,8 @@ mod imp {
 }
 
 #[cfg(not(all(
-    not(target_arch = "wasm32"),
-    any(
-        all(target_os = "macos", target_arch = "aarch64"),
-        all(
-            target_os = "linux",
-            any(target_arch = "x86_64", target_arch = "aarch64")
-        )
-    )
+    any(target_os = "macos", target_os = "linux"),
+    any(target_arch = "x86_64", target_arch = "aarch64")
 )))]
 mod imp {
     use super::Fault;
@@ -338,12 +344,9 @@ pub(crate) use imp::redirect;
 
 #[cfg(all(
     test,
-    any(
-        all(target_os = "macos", target_arch = "aarch64"),
-        all(
-            target_os = "linux",
-            any(target_arch = "x86_64", target_arch = "aarch64")
-        )
+    all(
+        any(target_os = "macos", target_os = "linux"),
+        any(target_arch = "x86_64", target_arch = "aarch64")
     )
 ))]
 mod tests {

@@ -1,10 +1,7 @@
 //! A wild pointer in compile-time code is an error in the editor, and the server keeps working.
-#![cfg(any(
-    all(target_os = "macos", target_arch = "aarch64"),
-    all(
-        target_os = "linux",
-        any(target_arch = "x86_64", target_arch = "aarch64")
-    )
+#![cfg(all(
+    any(target_os = "macos", target_os = "linux"),
+    any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 use jai_language_server::DiagnosticSeverity;
 

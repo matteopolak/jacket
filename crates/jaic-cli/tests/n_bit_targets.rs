@@ -462,13 +462,10 @@ fn pointers_wrap_at_the_targets_width() {
 /// the interpreter keeps that memory.
 #[test]
 fn a_compile_time_fault_names_the_programs_address() {
-    // Faults are recovered on arm64 macOS and on x86-64 and arm64 Linux hosts (`interp/guard.rs`).
-    if !cfg!(any(
-        all(target_os = "macos", target_arch = "aarch64"),
-        all(
-            target_os = "linux",
-            any(target_arch = "x86_64", target_arch = "aarch64")
-        )
+    // Faults are recovered on x86-64 and arm64 macOS and Linux hosts (`interp/guard.rs`).
+    if !cfg!(all(
+        any(target_os = "macos", target_os = "linux"),
+        any(target_arch = "x86_64", target_arch = "aarch64")
     )) {
         test_support::toolchain::skip(
             "this host does not recover from a faulting compile-time read",
