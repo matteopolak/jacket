@@ -83,7 +83,7 @@ impl ProcLit {
     /// let StmtKind::Decl(decl) = &file.stmts[0].kind else {
     ///     unreachable!()
     /// };
-    /// let Some(ExprKind::Proc(lit)) = decl.value.as_ref().map(|v| &v.kind) else {
+    /// let Some(ExprKind::Proc(lit)) = decl.value.get().map(|v| &v.kind) else {
     ///     unreachable!()
     /// };
     ///

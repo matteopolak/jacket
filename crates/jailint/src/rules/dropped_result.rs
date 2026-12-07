@@ -18,12 +18,13 @@
 //!   procedure type the compiler did not record (overload sets, unchecked code).
 //!
 //! Calls through procedure values count when their type is known.
-use super::{callee_procs, suggesting};
-use crate::syntax::Cx;
-use crate::{Edit, Finding};
 use jaic::ast::walk::walk;
 use jaic::ast::{AssignOp, Expr, ExprKind as E, StmtKind as S};
 use jaic::types::{TypeId, TypeKind};
+
+use super::{callee_procs, suggesting};
+use crate::syntax::Cx;
+use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -49,7 +50,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 S::Decl(d) => {
                     if d.rare.is_none()
                         && !d.names.is_empty()
-                        && let Some(value) = &d.value
+                        && let Some(value) = d.value.get()
                     {
                         let discard = d.names.len() == 1 && d.names[0].name.as_str() == "_";
 

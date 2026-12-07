@@ -81,7 +81,7 @@ impl Compiler {
             } => {
                 let info = self.callable_expression_parameters_in(
                     scope,
-                    decl.ty.as_ref().or(decl.value.as_ref()),
+                    decl.ty.as_ref().or(decl.value.get()),
                     visiting,
                 )?;
                 Ok(Self::callable_declared_notes(info, &decl.notes))

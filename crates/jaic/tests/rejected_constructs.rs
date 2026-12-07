@@ -844,7 +844,7 @@ fn a_bare_procedure_type_constant_is_rejected() {
         let text = rejected_in_the_program_and_in_a_module(
             Code::BareProcedureType,
             &format!("F :: {bare}; main :: () {{ }}"),
-            &format!("F :: {bare}; go :: () {{ }}"),
+            &format!("F :: {bare}; go :: () {{ f: F; }}"),
         );
 
         assert!(

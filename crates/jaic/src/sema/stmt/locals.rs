@@ -58,7 +58,7 @@ impl Compiler {
         // constants, so `x` is a `float32` like `x := 0.9;`.
         let hint = declared.or_else(|| {
             decl.value
-                .as_ref()
+                .get()
                 .and_then(|v| self.untyped_float_default(scope, v))
         });
         // Evaluate the initializers before the names come into scope.
@@ -204,7 +204,7 @@ impl Compiler {
             match value {
                 Some(Operand::Void) if ty == TypeId::VOID => {}
                 Some(op) => {
-                    let value_site = match &decl.value {
+                    let value_site = match decl.value.get() {
                         // Several names may split one call's results: no edit stands for one.
                         Some(v)
                             if decl.names.len() > 1
@@ -413,7 +413,7 @@ impl Compiler {
             return e;
         }
 
-        if let (Some(value), Some(ty)) = (&decl.value, &decl.ty) {
+        if let (Some(value), Some(ty)) = (decl.value.get(), &decl.ty) {
             e.span = value.span;
             e.notes
                 .insert(0, (ty.span, "expected because of this type".to_string()));
@@ -502,7 +502,7 @@ impl Compiler {
         declared: Option<TypeId>,
     ) -> Result<Vec<Option<Operand>>> {
         let names = decl.names.len();
-        let Some(first) = &decl.value else {
+        let Some(first) = decl.value.get() else {
             return Ok(vec![None; names]);
         };
 

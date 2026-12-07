@@ -70,7 +70,7 @@ fn declares_bodiless_procs(file: &crate::ast::File) -> bool {
         item.visibility == Visibility::Export
             && matches!(item.kind, TopLevelKind::Decl(decl)
             if decl.kind == DeclKind::Const
-                && matches!(decl.value.as_ref().map(|v| &v.kind),
+                && matches!(decl.value.get().map(|v| &v.kind),
                     Some(crate::ast::ExprKind::Proc(lit))
                         if !lit.has_body() && !lit.header.flags.intrinsic()))
     })

@@ -263,7 +263,7 @@ impl Compiler {
                 decl, ..
             } = &self.entity(id).kind
                 && decl.kind == ast::DeclKind::Const
-                && let Some(value) = decl.value.clone()
+                && let Some(value) = decl.value.get().cloned()
                 && let home = self.entity(id).home
                 && let Some(t) = self.failed_run_type(home, &value, 8) =>
             {
@@ -284,7 +284,7 @@ impl Compiler {
             EntityKind::Decl {
                 decl, ..
             } => matches!(
-                decl.value.as_ref().map(|v| &v.kind),
+                decl.value.get().map(|v| &v.kind),
                 Some(ast::ExprKind::Proc(_))
             ),
             _ => false,
@@ -386,18 +386,18 @@ impl Compiler {
                 EntityState::Done(Resolved::Module(_)) => (IdeKind::Module, "module".into()),
                 _ => {
                     use crate::ast::ExprKind as E;
-                    let kind = match (decl.kind, decl.value.as_ref().map(|v| &v.kind)) {
+                    let kind = match (decl.kind, decl.value.get().map(|v| &v.kind)) {
                         (_, Some(E::Proc(_))) => IdeKind::Function,
                         (_, Some(E::Struct(_) | E::Enum(_) | E::ProcType(_))) => IdeKind::Type,
                         (ast::DeclKind::Var, _) => IdeKind::Variable,
                         _ => IdeKind::Constant,
                     };
 
-                    if let Some(E::Proc(lit)) = decl.value.as_ref().map(|v| &v.kind) {
+                    if let Some(E::Proc(lit)) = decl.value.get().map(|v| &v.kind) {
                         call = Some(IdeCall::of_headers([&*lit.header]));
                     }
 
-                    let detail = match decl.value.as_ref().map(|v| &v.kind) {
+                    let detail = match decl.value.get().map(|v| &v.kind) {
                         Some(E::Proc(lit)) => one_line(self.src.sources.snippet(lit.header.span)),
                         _ => one_line(self.src.sources.snippet(e.span)),
                     };
@@ -416,7 +416,7 @@ impl Compiler {
                 .filter_map(|&i| match &self.entity(i).kind {
                     EntityKind::Decl {
                         decl, ..
-                    } => match decl.value.as_ref().map(|v| &v.kind) {
+                    } => match decl.value.get().map(|v| &v.kind) {
                         Some(ast::ExprKind::Proc(lit)) => Some(&*lit.header),
                         _ => None,
                     },

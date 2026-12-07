@@ -421,7 +421,7 @@ impl Compiler {
                             .cloned()
                         && let Some(parameters) = self.callable_expression_parameters(
                             d.scope,
-                            declaration.ty.as_ref().or(declaration.value.as_ref()),
+                            declaration.ty.as_ref().or(declaration.value.get()),
                         )?
                     {
                         let parameters =

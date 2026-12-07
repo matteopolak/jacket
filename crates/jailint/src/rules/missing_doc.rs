@@ -10,11 +10,12 @@
 //! `//` or `/* */` comment directly above the declaration.
 //! `main`, declarations that bind several names, and generated files are skipped. No fix: the
 //! text is the author's to write.
+use jaic::ast::{DeclKind, ExprKind as E, ScopeKind, StmtKind as S};
+use jaic::docs;
+
 use super::finding;
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::ast::{DeclKind, ExprKind as E, ScopeKind, StmtKind as S};
-use jaic::docs;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -46,7 +47,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             continue;
         }
 
-        let ([name], Some(value)) = (decl.names.as_slice(), &decl.value) else {
+        let ([name], Some(value)) = (decl.names.as_slice(), decl.value.get()) else {
             continue;
         };
         let kind = match &value.kind {

@@ -443,7 +443,7 @@ impl Compiler {
         let parsed = self.parse_inserted(value.span, text.into())?;
 
         match parsed.stmts.first().map(|stmt| &stmt.kind) {
-            Some(ast::StmtKind::Decl(decl)) => match decl.value.as_ref().map(|value| &value.kind) {
+            Some(ast::StmtKind::Decl(decl)) => match decl.value.get().map(|value| &value.kind) {
                 Some(E::Enum(lit)) => Ok(lit.items.clone()),
                 _ => err(
                     Code::EnumBodyInvalid,

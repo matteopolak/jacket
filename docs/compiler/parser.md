@@ -21,15 +21,15 @@ Lookahead decisions:
 - `a=, b := f()` is one `Decl` with `existing` set per name.
 - `cast(T)` / `xx` reach is `parse_cast_value` ([casts](../language/casts.md)).
 
-## Deferred bodies
+## Deferred bodies and values
 
-`parse_file_for_target` reads standard library files (those under the stdlib root, as `Compiler::library_platform` decides). At a procedure body's `{` it steps to the matching `}` over the tokens and keeps the range, so the declaration and its span are exact. The body is parsed from those tokens the first time something calls `ProcLit::body()`, starting from the parser state the file's parse had at the `{` (nesting depth, static `#if` depth, target). The file's tokens and text stay alive while any of its bodies is unparsed.
+`parse_file_for_target` reads standard library files (those under the stdlib root, as `Compiler::library_platform` decides). It steps over two kinds of code without building a tree, keeps their token ranges, and parses each the first time something reads it, starting from the parser state the file's parse had there (nesting depth, static `#if` depth, target). The file's tokens and text stay alive while any of them is unparsed.
 
-- A body that contains `#import` is parsed with its file, because sema adds the imports in a body to the module when the file loads.
-- `ProcLit::has_body()` and `body_span()` never parse; use them when the statements are not needed.
-- A syntax error or lenient construct in a deferred body is found when the body is first read. Sema reads bodies through `Compiler::proc_body`, which reports them as if they came from a whole-file parse. The standard library is tested to parse, and `parser::tests::deferred` checks that every stdlib file gives the same tree either way, so users never see the difference.
-- User files, third-party modules, `#insert`ed text and the editor's parse (`parse_file_ide`) parse every body at once.
-- Parse-ahead workers defer bodies too. `ast::relocate` moves a deferred body to its real file id without parsing it.
+- Procedure bodies: at a body's `{` the parser steps to the matching `}`. `ProcLit::body()` parses it. A body that contains `#import` is parsed with its file, because sema adds the imports in a body to the module when the file loads. `ProcLit::has_body()` and `body_span()` never parse.
+- Constant values: for a file-level `name :: value;` the parser steps to the `;`, or for an `enum` to the `}` of its body. The declaration, its name, notes and span are exact; `DeclValue::get()` parses the value. The value is parsed with its file when sema reads it as the file loads (one naming `#library`, `#system_library`, `#program_export` or `#import`, or a `using` declaration), when every compile reads it anyway (`struct` and `union` values, which `check_declared_structs` lays out), and when its shape is not plain (a body of its own, several names or values, a here-string, or a note or declaration flag before the `;`). `DeclValue::is_some()`, `span()` and `get_parsed()` never parse; sema code that runs for every declaration of a file uses `get_parsed()`.
+- A syntax error or lenient construct in a deferred body or value is found when it is first read. Sema reads bodies through `Compiler::proc_body`, and resolves a declaration only after `Compiler::parse_decl_value`; both report what the parse found as if it came from a whole-file parse. A syntax error in a body or value the program never uses is never reported. The standard library is tested to parse, and `parser::tests::deferred` checks that every stdlib file gives the same tree either way, so users never see the difference.
+- User files, third-party modules, `#insert`ed text and the editor's parse (`parse_file_ide`) parse everything at once.
+- Parse-ahead workers defer too. `ast::relocate` moves a deferred body or value to its real file id without parsing it.
 
 ## Editor recovery
 

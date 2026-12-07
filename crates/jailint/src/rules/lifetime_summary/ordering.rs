@@ -143,7 +143,7 @@ pub(super) fn scalar(proc: &ProcLit) -> Option<Ordering> {
         return None;
     };
 
-    if d.names.len() != 1 || d.backtick || d.using || identifier(d.value.as_ref()?)? != a_name {
+    if d.names.len() != 1 || d.backtick || d.using || identifier(d.value.get()?)? != a_name {
         return None;
     }
 

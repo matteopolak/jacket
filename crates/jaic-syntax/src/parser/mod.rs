@@ -31,7 +31,7 @@ mod syntax;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use deferred::DeferredBody;
+pub(crate) use deferred::{DeferredBody, DeferredValue};
 pub use directive_stmt::GENERIC_DIRECTIVES;
 pub use ide::{
     IdeParse, ParseReuse, SharedParse, SharedParseReuse, parse_file_ide, parse_tokens_ide,
@@ -114,7 +114,7 @@ pub const STOP_POLL_STATEMENTS: u32 = 256;
 /// let target = PlatformTarget { os: "LINUX", cpu: "X64" };
 /// let file = parse_file_for_target(FileId(0), &"f :: () { g(); }".into(), target).unwrap();
 /// # let jaic_syntax::ast::StmtKind::Decl(decl) = &file.stmts[0].kind else { unreachable!() };
-/// # let Some(jaic_syntax::ast::ExprKind::Proc(lit)) = decl.value.as_ref().map(|v| &v.kind) else { unreachable!() };
+/// # let Some(jaic_syntax::ast::ExprKind::Proc(lit)) = decl.value.get().map(|v| &v.kind) else { unreachable!() };
 ///
 /// assert!(lit.body_pending());
 /// assert_eq!(lit.body().unwrap().stmts.len(), 1);

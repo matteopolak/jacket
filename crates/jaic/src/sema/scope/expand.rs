@@ -15,7 +15,7 @@ pub(super) fn is_alias_decl(decl: &ast::Decl) -> bool {
     decl.kind == ast::DeclKind::Const
         && decl.ty.is_none()
         && matches!(
-            decl.value.as_ref().map(|v| &v.kind),
+            decl.value.get().map(|v| &v.kind),
             Some(
                 ast::ExprKind::Ident(_)
                     | ast::ExprKind::Member(..)
@@ -27,7 +27,7 @@ pub(super) fn is_alias_decl(decl: &ast::Decl) -> bool {
 pub(super) fn decl_is_proc(decl: &ast::Decl) -> bool {
     decl.kind == ast::DeclKind::Const
         && matches!(
-            decl.value.as_ref().map(|v| &v.kind),
+            decl.value.get().map(|v| &v.kind),
             Some(ast::ExprKind::Proc(_) | ast::ExprKind::Lambda { .. })
         )
 }

@@ -128,7 +128,7 @@ fn operator_declarations() {
     let ops: Vec<_> = stmts
         .iter()
         .map(|s| {
-            proc_of(decl(s).value.as_ref().unwrap())
+            proc_of(decl(s).value.get().unwrap())
                 .header
                 .operator
                 .clone()
@@ -169,15 +169,15 @@ fn pointer_type_and_address_of_share_the_unary_star() {
         ExprKind::Unary(UnOp::Star, _)
     ));
     assert!(matches!(
-        decl(&stmts[0]).value.as_ref().unwrap().kind,
+        decl(&stmts[0]).value.get().unwrap().kind,
         ExprKind::Unary(UnOp::Star, _)
     ));
     assert!(matches!(
-        decl(&stmts[1]).value.as_ref().unwrap().kind,
+        decl(&stmts[1]).value.get().unwrap().kind,
         ExprKind::Binary(BinOp::Mul, ..)
     ));
     // `*a.b` takes the address of the member.
-    let ExprKind::Unary(UnOp::Star, inner) = &decl(&stmts[2]).value.as_ref().unwrap().kind else {
+    let ExprKind::Unary(UnOp::Star, inner) = &decl(&stmts[2]).value.get().unwrap().kind else {
         panic!()
     };
 

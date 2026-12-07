@@ -244,7 +244,7 @@ impl FileScan {
                 .map(|n| n.as_str().to_owned())
                 .collect::<Vec<_>>()
         });
-        let call = match decl.value.as_ref().map(|v| &v.kind) {
+        let call = match decl.value.get().map(|v| &v.kind) {
             Some(jaic::ast::ExprKind::Proc(lit)) => Some(IdeCall::of_headers([&*lit.header])),
             _ => None,
         };

@@ -30,14 +30,15 @@
 //!
 //! Files in a `tests` or `test` folder are skipped unless `magic-number-in-tests` is set: test
 //! data is full of expected values. Generated files are skipped. Off by default.
-use super::{finding, replacing};
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{AssignOp, BinOp, ExprKind as E, StmtKind as S, UnOp};
 use jaic::ast::{DeclKind, Expr, ForOver, Spelling, Stmt};
 use jaic::sema::EntityId;
 use jaic::types::TypeKind;
+
+use super::{finding, replacing};
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// Numbers allowed whatever the configuration says.
 const ALWAYS: &[f64] = &[10.0, 100.0, 1000.0];
@@ -313,9 +314,7 @@ fn text_bytes(cx: &Cx, stmts: &[Stmt]) -> Vec<EntityId> {
         if let Some(S::Decl(d)) = n.stmt().map(|s| &s.kind)
             && d.kind == DeclKind::Var
             && let [name] = d.names.as_slice()
-            && d.value
-                .as_ref()
-                .is_some_and(|v| string_index(cx, uncast(v)))
+            && d.value.get().is_some_and(|v| string_index(cx, uncast(v)))
         {
             out.extend_from_slice(&cx.locals(name.span));
         }

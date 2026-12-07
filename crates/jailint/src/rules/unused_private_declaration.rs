@@ -30,10 +30,11 @@
 //! - `using` declarations, declarations that bind several names, and generated files.
 //!
 //! No fix: deleting is the author's call, and a variable's initializer may have effects.
+use jaic::ast::{DeclKind, ExprKind as E, ScopeKind, StmtKind as S};
+
 use super::finding;
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::ast::{DeclKind, ExprKind as E, ScopeKind, StmtKind as S};
 
 /// Names the compiler, the build system or `for` look up without the program writing them.
 const READ_BY_NAME: &[&str] = &["main", "build", "get_plugin", "for_expansion", "_"];
@@ -105,7 +106,7 @@ pub(super) fn read_from_outside(decl: &jaic::ast::Decl, name: &str, entry_point:
     }
 
     if decl.kind == DeclKind::Const
-        && let Some(value) = &decl.value
+        && let Some(value) = decl.value.get()
         && let E::Proc(lit) = &value.kind
     {
         let f = &lit.header.flags;

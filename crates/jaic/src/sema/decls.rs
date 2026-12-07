@@ -179,10 +179,14 @@ impl Compiler {
             EntityKind::Decl {
                 decl,
                 index,
-            } => match decl.kind {
-                ast::DeclKind::Const => self.resolve_const_decl(id, scope, name, &decl, index),
-                ast::DeclKind::Var => self.resolve_global_var(scope, name, &decl),
-            },
+            } => {
+                self.parse_decl_value(scope, &decl)?;
+
+                match decl.kind {
+                    ast::DeclKind::Const => self.resolve_const_decl(id, scope, name, &decl, index),
+                    ast::DeclKind::Var => self.resolve_global_var(scope, name, &decl),
+                }
+            }
         }
     }
 
@@ -333,7 +337,7 @@ impl Compiler {
         decl: &Arc<ast::Decl>,
         index: usize,
     ) -> Result<Resolved> {
-        let Some(value) = &decl.value else {
+        let Some(value) = decl.value.get() else {
             return err(
                 Code::ConstantDeclaration,
                 decl.span,
@@ -642,7 +646,7 @@ impl Compiler {
         // `x := #run f();` runs `f` once.
         let mut evaluated: Option<Value> = None;
         // Foreign data: `x: T #elsewhere lib;`
-        let ty = match (&declared, &decl.value) {
+        let ty = match (&declared, decl.value.get()) {
             (Some(t), _) => *t,
             (None, Some(v)) => {
                 let op = self.eval_const_or_run(scope, v, None)?;
@@ -722,7 +726,7 @@ impl Compiler {
         // Mark resolved before evaluating the initializer so self-references work.
         // The entity state is set by resolve_entity on return; initializers that
         // reference this global's address see it through `pending_globals`.
-        let init = match &decl.value {
+        let init = match decl.value.get() {
             Some(v) if matches!(v.kind, ast::ExprKind::Uninit) => None,
             Some(_) if evaluated.is_some() => {
                 let size = self.size_of(ty, span)?;

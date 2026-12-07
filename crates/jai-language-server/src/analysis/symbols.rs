@@ -115,7 +115,7 @@ impl Analysis {
             ) else {
                 continue;
             };
-            let Some(value) = &decl.value else {
+            let Some(value) = decl.value.get() else {
                 continue;
             };
 
@@ -227,8 +227,7 @@ impl Analysis {
                             continue;
                         };
 
-                        if let Some(ExprKind::Struct(nested)) = decl.value.as_ref().map(|v| &v.kind)
-                        {
+                        if let Some(ExprKind::Struct(nested)) = decl.value.get().map(|v| &v.kind) {
                             self.record(nested, id, context);
                         }
                     }

@@ -651,7 +651,7 @@ fn find_procs<'a>(
                 let p = poly || header_is_poly(header);
                 let m = is_macro || header.flags.expand();
                 // The declaration names this procedure only when it is its value.
-                let named = decl.filter(|d| d.value.as_ref().is_some_and(|v| v.span == x.span));
+                let named = decl.filter(|d| d.value.get().is_some_and(|v| v.span == x.span));
 
                 if let Some(body) = lit.body() {
                     out.push(ProcSite {

@@ -436,7 +436,7 @@ fn code_export_and_text_parse_preserve_payload_shape_without_source_heuristics()
         let StmtKind::Decl(decl) = &file.stmts[0].kind else {
             panic!("{text}: not a declaration");
         };
-        let Some(ExprKind::Code(body)) = decl.value.as_ref().map(|value| &value.kind) else {
+        let Some(ExprKind::Code(body)) = decl.value.get().map(|value| &value.kind) else {
             panic!("{text}: not a code literal");
         };
 

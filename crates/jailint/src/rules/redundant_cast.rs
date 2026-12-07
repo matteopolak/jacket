@@ -8,13 +8,14 @@
 //! or parameter declared with the very same type spelling as the cast's (`int` and `s64`,
 //! `float` and `float32` count as the same), or another cast to that spelling. Polymorphic
 //! bodies, macros and cast modifiers (`,trunc`, `,no_check`, `,force`) are left alone.
-use crate::syntax::Cx;
-use crate::syntax::Recorded;
-use crate::{Edit, Finding, Fix};
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{Expr, ExprKind as E, StmtKind as S};
 use jaic::fxhash::HashMap;
 use jaic::source::Span;
+
+use crate::syntax::Cx;
+use crate::syntax::Recorded;
+use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -60,7 +61,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 Node::Stmt(s) => {
                     // `x: T = xx v;`
                     if let S::Decl(d) = &s.kind
-                        && let (Some(t), Some(v)) = (&d.ty, &d.value)
+                        && let (Some(t), Some(v)) = (&d.ty, d.value.get())
                         && let E::Cast {
                             ty: None,
                             value,

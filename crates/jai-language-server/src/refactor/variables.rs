@@ -86,7 +86,7 @@ impl Cx<'_> {
         match &stmt.kind {
             S::Decl(d) => {
                 if d.kind != DeclKind::Var
-                    || d.value.as_ref().is_none_or(|v| self.ex(v) == extent)
+                    || d.value.get().is_none_or(|v| self.ex(v) == extent)
                     || d.ty
                         .as_ref()
                         .is_some_and(|t| contains_range(self.ex(t), extent))
@@ -204,7 +204,7 @@ impl Cx<'_> {
             return;
         }
 
-        let Some(value) = &d.value else {
+        let Some(value) = d.value.get() else {
             return;
         };
 

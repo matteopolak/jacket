@@ -222,7 +222,7 @@ impl Walk<'_> {
     }
 
     fn declaration(&mut self, decl: &ast::Decl, start: u32) {
-        match decl.value.as_ref().map(|v| &v.kind) {
+        match decl.value.get().map(|v| &v.kind) {
             Some(ExprKind::Proc(lit)) => {
                 let Some(body) = lit.body() else {
                     return;

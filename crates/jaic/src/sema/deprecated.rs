@@ -23,7 +23,7 @@ pub fn decl_is_deprecated(decl: &ast::Decl) -> bool {
         return true;
     }
 
-    match decl.value.as_ref().map(|v| &v.kind) {
+    match decl.value.get().map(|v| &v.kind) {
         Some(E::Proc(lit)) => is_deprecated(&lit.header.notes),
         Some(E::Struct(lit)) => is_deprecated(&lit.notes),
         Some(E::Enum(lit)) => is_deprecated(&lit.notes),

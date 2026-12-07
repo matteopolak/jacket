@@ -203,7 +203,7 @@ fn names(text: &str, is_type: bool, scope: &[String]) -> BTreeSet<String> {
         return names;
     };
 
-    if let Some(value) = &decl.value {
+    if let Some(value) = decl.value.get() {
         collect(value, is_type, &source, &mut scope, &mut names);
     }
 

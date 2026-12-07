@@ -388,7 +388,7 @@ impl Compiler {
         let ast::StmtKind::Decl(decl) = &parsed.stmts[0].kind else {
             unreachable!()
         };
-        let result = decl.value.as_ref().unwrap();
+        let result = decl.value.get().unwrap();
         let (value, ty) = self.eval_const_typed(map_scope, result)?;
         let mapped = self.filter_strings(&value, ty, expr.span)?;
 

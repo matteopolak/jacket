@@ -28,7 +28,7 @@ impl Cx<'_> {
             let S::Decl(d) = &s.kind else {
                 return None;
             };
-            let E::Proc(lit) = &d.value.as_ref()?.kind else {
+            let E::Proc(lit) = &d.value.get()?.kind else {
                 return None;
             };
             let body = lit.body()?;

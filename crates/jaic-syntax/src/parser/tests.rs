@@ -41,7 +41,8 @@ fn value(src: &str) -> Expr {
 
     decl(&stmts[0])
         .value
-        .clone()
+        .get()
+        .cloned()
         .expect("declaration has a value")
 }
 
@@ -56,7 +57,7 @@ fn proc_of(expr: &Expr) -> &ProcLit {
 fn body_of(src: &str) -> Vec<Stmt> {
     let stmts = parse(&format!("f :: () {{\n{src}\n}}"));
 
-    proc_of(decl(&stmts[0]).value.as_ref().unwrap())
+    proc_of(decl(&stmts[0]).value.get().unwrap())
         .body()
         .unwrap()
         .stmts

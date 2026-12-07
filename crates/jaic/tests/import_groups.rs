@@ -22,7 +22,7 @@ fn exported_calls_preserve_presence_and_separate_argument_counts() {
         let StmtKind::Decl(decl) = &parsed.stmts[0].kind else {
             panic!("declaration")
         };
-        let ExprKind::Proc(proc) = &decl.value.as_ref().unwrap().kind else {
+        let ExprKind::Proc(proc) = &decl.value.get().unwrap().kind else {
             panic!("procedure")
         };
         let mut records = Records::default();

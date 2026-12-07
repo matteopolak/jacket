@@ -113,7 +113,7 @@ impl Compiler {
                 _ => {
                     use crate::ast::ExprKind as E;
 
-                    match (decl.kind, decl.value.as_ref().map(|v| &v.kind)) {
+                    match (decl.kind, decl.value.get().map(|v| &v.kind)) {
                         (_, Some(E::Proc(lit))) if lit.header.flags.expand() => IdeClass::Macro,
                         (_, Some(E::Proc(_))) => IdeClass::Function,
                         (_, Some(E::Struct(_) | E::Enum(_) | E::ProcType(_))) => IdeClass::Type,
@@ -249,7 +249,7 @@ impl Compiler {
                 if decl.kind == ast::DeclKind::Const
                     && decl.ty.is_none()
                     && decl.names.len() == 1
-                    && decl.value.as_ref().is_some_and(|v| {
+                    && decl.value.get().is_some_and(|v| {
                         matches!(v.kind, ast::ExprKind::Ident(_) | ast::ExprKind::Member(..))
                     })
         )

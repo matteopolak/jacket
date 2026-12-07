@@ -82,11 +82,12 @@ impl Compiler {
                     continue;
                 }
 
+                // A value the parser left for later is never a library.
                 let required_library = match &e.kind {
                     EntityKind::Decl {
                         decl, ..
                     } => matches!(
-                        decl.value.as_ref().map(|value| &value.kind),
+                        decl.value.get_parsed().map(|value| &value.kind),
                         Some(ast::ExprKind::UnknownDirective(directive))
                             if directive.kind.is_library()
                                 && directive.flags.iter().any(|flag| flag.name.as_str() == "link_always")

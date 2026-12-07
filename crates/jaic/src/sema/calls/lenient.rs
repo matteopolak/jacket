@@ -84,7 +84,7 @@ impl Compiler {
             if let scope::EntityKind::Decl {
                 decl, ..
             } = &self.entity(id).kind
-                && let Some(ast::ExprKind::Proc(lit)) = decl.value.as_ref().map(|v| &v.kind)
+                && let Some(ast::ExprKind::Proc(lit)) = decl.value.get().map(|v| &v.kind)
             {
                 found = Some(lit.header.clone());
                 break;
@@ -129,6 +129,26 @@ impl Compiler {
 
         self.report_parsed_leniencies(module, findings.lenient);
         Ok(lit.body())
+    }
+
+    /// Parses the value of `decl` (declared in `scope`) now if its file's parse deferred it. A
+    /// syntax error found then is this call's error; the constructs read leniently are reported
+    /// as a whole file's are when it loads.
+    pub(in crate::sema) fn parse_decl_value(
+        &mut self,
+        scope: ScopeId,
+        decl: &ast::Decl,
+    ) -> Result<()> {
+        let findings = decl.value.findings();
+
+        if let Some(error) = findings.error {
+            return Err(Box::new(error.clone()));
+        }
+
+        let module = self.scope(scope).module;
+
+        self.report_parsed_leniencies(module, findings.lenient);
+        Ok(())
     }
 
     /// Report the constructs the parser read although `jaic` rejects them, found in `module`.
@@ -345,7 +365,7 @@ impl Compiler {
             &self.entity(id).kind,
             scope::EntityKind::Decl { decl, .. } if decl.kind == ast::DeclKind::Const
                 // A `name :: #code ..` constant is spliced in where it is named, not read in order.
-                && !decl.value.as_ref().is_some_and(|v| matches!(v.kind, ast::ExprKind::Code(_)))
+                && !decl.value.get().is_some_and(|v| matches!(v.kind, ast::ExprKind::Code(_)))
         );
 
         if !local || !constant {

@@ -10,12 +10,13 @@
 //! same statement list, with nothing in between that could have given it another value: any
 //! assignment to it, its address taken, or another declaration of the name, however deeply
 //! nested, ends the check. Writes inside nested blocks and macros are not reported.
-use super::{statement_lists, suggesting};
-use crate::syntax::{Cx, root_ident};
-use crate::{Edit, Finding};
 use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{Expr, ExprKind as E, Stmt, StmtKind as S, UnOp};
 use jaic::intern::Sym;
+
+use super::{statement_lists, suggesting};
+use crate::syntax::{Cx, root_ident};
+use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -78,7 +79,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     && d.rare.is_none()
                     && !d.using
                     && !d.backtick
-                    && let Some(value) = &d.value
+                    && let Some(value) = d.value.get()
                     && matches!(value.kind, E::Str(_))
                     && d.ty
                         .as_ref()

@@ -25,7 +25,8 @@ impl Compiler {
             c_fixed: 0,
             c_abi: None,
         };
-        let mut f = FnCtx::new(origin.thunk_name().into(), sig, file);
+        // Named only once it runs (`call_thunk`): most fold to a constant and never do.
+        let mut f = FnCtx::new(String::new(), sig, file);
 
         f.b.func.origin = origin;
         f.compile_time = true;
@@ -156,7 +157,11 @@ impl Compiler {
             return Err(Box::new(super::trap_report::stopped(span)));
         }
 
-        let func = f.b.finish();
+        let mut func = f.b.finish();
+
+        if func.name.is_empty() {
+            func.name = func.origin.thunk_name().into();
+        }
 
         self.preflight_thunk_entry(&func)?;
         let id = self.out.program.reserve_func(func.name.clone());

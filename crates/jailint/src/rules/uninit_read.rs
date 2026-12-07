@@ -10,15 +10,16 @@
 //! address (`init(*x)`, `for *x`), a `.data` or `.count` of a fixed-size array, a compiler
 //! built-in such as `type_of(x)`, or code the scan cannot follow (`#insert`, `#asm`, a macro).
 //! Procedures that use `using` are skipped.
-use super::frees::{local_of, opaque};
-use super::{PlaceUse, finding, place_use, statement_lists, suggesting};
-use crate::syntax::Cx;
-use crate::{Edit, Finding};
 use jaic::ast::walk::{Node, walk_node};
 use jaic::ast::{AssignOp, DeclKind, Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::sema::EntityId;
 use jaic::sema::scope::EntityKind;
 use jaic::types::{ArrayKind, TypeKind};
+
+use super::frees::{local_of, opaque};
+use super::{PlaceUse, finding, place_use, statement_lists, suggesting};
+use crate::syntax::Cx;
+use crate::{Edit, Finding};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -57,7 +58,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     );
                     // Without `= ---` the variable starts out zeroed.
                     let init = match &s.kind {
-                        S::Decl(d) => d.ty.as_ref().zip(d.value.as_ref()),
+                        S::Decl(d) => d.ty.as_ref().zip(d.value.get()),
                         _ => None,
                     };
 
@@ -91,7 +92,7 @@ fn uninitialized<'a>(cx: &'a Cx, s: &Stmt) -> Option<(EntityId, &'a str)> {
         return None;
     }
 
-    if !matches!(d.value.as_ref()?.kind, E::Uninit) {
+    if !matches!(d.value.get()?.kind, E::Uninit) {
         return None;
     }
 

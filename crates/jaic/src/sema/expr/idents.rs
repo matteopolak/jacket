@@ -421,7 +421,7 @@ impl Compiler {
                 }
 
                 let (decl, home) = (decl.clone(), entity.home);
-                self.failed_run_type(home, decl.value.as_ref()?, depth - 1)
+                self.failed_run_type(home, decl.value.get()?, depth - 1)
             }
             E::Member(base, member) if depth > 0 => {
                 let mut ty = self.failed_run_type(scope, base, depth - 1)?;

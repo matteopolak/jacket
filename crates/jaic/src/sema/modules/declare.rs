@@ -191,10 +191,12 @@ impl Compiler {
                     self.entity_mut(id).file_private = vis == ast::ScopeKind::File;
                     self.entity_mut(id).home = file_scope;
 
+                    // A value the parser left for later is none of those read here (an
+                    // exported procedure, a library, a `using` enum, a body that imports).
                     if let Some(ast::Expr {
                         kind: ast::ExprKind::Proc(lit),
                         ..
-                    }) = &decl.value
+                    }) = decl.value.get_parsed()
                         && lit.header.flags.program_export.is_some()
                     {
                         self.ns.export_entities.push(id);
@@ -221,7 +223,7 @@ impl Compiler {
                     if let Some(ast::Expr {
                         kind: ast::ExprKind::UnknownDirective(directive),
                         ..
-                    }) = &decl.value
+                    }) = decl.value.get_parsed()
                         && directive
                             .flags
                             .iter()
@@ -241,7 +243,7 @@ impl Compiler {
                 if let Some(ast::Expr {
                     kind: ast::ExprKind::Proc(lit),
                     ..
-                }) = &decl.value
+                }) = decl.value.get_parsed()
                     && !lit.body_pending()
                     && let Some(body) = lit.body()
                 {
@@ -254,7 +256,7 @@ impl Compiler {
                     && let Some(ast::Expr {
                         kind: ast::ExprKind::Enum(lit),
                         ..
-                    }) = &decl.value
+                    }) = decl.value.get_parsed()
                     && lit
                         .items
                         .iter()
@@ -839,7 +841,7 @@ fn const_alias(name: ast::Ident, value: ast::Expr) -> Arc<ast::Decl> {
         kind: ast::DeclKind::Const,
         ty: None,
         span: value.span,
-        value: Some(value),
+        value: value.into(),
         using: false,
         as_: false,
         backtick: false,

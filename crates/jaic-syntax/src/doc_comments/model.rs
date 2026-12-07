@@ -533,7 +533,7 @@ fn slice(text: &str, start: u32, end: u32) -> String {
 fn class_kind(decl: &Decl) -> &'static str {
     // A header without a body is a procedure type, not a callable overload.
     if matches!(
-        decl.value.as_ref().map(|v| &v.kind),
+        decl.value.get().map(|v| &v.kind),
         Some(ExprKind::ProcType(_))
     ) {
         return "type";
@@ -541,11 +541,11 @@ fn class_kind(decl: &Decl) -> &'static str {
 
     match ide_facts::decl_class(decl) {
         DeclClass::Procedure => "procedure",
-        DeclClass::Struct => match decl.value.as_ref().map(|v| &v.kind) {
+        DeclClass::Struct => match decl.value.get().map(|v| &v.kind) {
             Some(ExprKind::Struct(lit)) if lit.kind == StructKind::Union => "union",
             _ => "struct",
         },
-        DeclClass::Enum => match decl.value.as_ref().map(|v| &v.kind) {
+        DeclClass::Enum => match decl.value.get().map(|v| &v.kind) {
             Some(ExprKind::Enum(lit)) if lit.flags_enum => "enum_flags",
             _ => "enum",
         },
@@ -714,7 +714,7 @@ fn overload(
 fn members(decl: &Decl, text: &str) -> Vec<Member> {
     let mut out = Vec::new();
 
-    match decl.value.as_ref().map(|v| &v.kind) {
+    match decl.value.get().map(|v| &v.kind) {
         Some(ExprKind::Struct(lit)) => {
             // Both branches of an `#if` are listed: a field is documented wherever it is declared.
             fn walk(stmts: &[Stmt], text: &str, out: &mut Vec<Member>) {
@@ -725,7 +725,7 @@ fn members(decl: &Decl, text: &str) -> Vec<Member> {
                             walk(&branches.else_branch, text, out);
                         }
                         StmtKind::Decl(field) if field.kind == DeclKind::Var => {
-                            let ty = match (&field.ty, &field.value) {
+                            let ty = match (&field.ty, field.value.get()) {
                                 (Some(t), _) => slice(text, t.span.start, t.span.end),
                                 (None, Some(v)) => {
                                     format!(":= {}", slice(text, v.span.start, v.span.end))
@@ -803,7 +803,7 @@ pub(super) fn is_binding_file(file: &crate::ast::File) -> bool {
 /// A `#foreign` (or `#elsewhere`) procedure constant: one a native library provides.
 pub(super) fn is_foreign_proc(decl: &Decl) -> bool {
     decl.kind == DeclKind::Const
-        && matches!(decl.value.as_ref().map(|v| &v.kind),
+        && matches!(decl.value.get().map(|v| &v.kind),
             Some(ExprKind::Proc(lit)) if !lit.has_body() && lit.header.foreign.is_some())
 }
 
@@ -865,7 +865,7 @@ fn struct_params(decl: &Decl) -> Vec<String> {
     let Some(Expr {
         kind: ExprKind::Struct(lit),
         ..
-    }) = &decl.value
+    }) = decl.value.get()
     else {
         return Vec::new();
     };
@@ -1033,7 +1033,7 @@ pub(super) fn module_expanding(
                         // An alias of something this reader cannot find: a plain constant.
                         let value = decl
                             .value
-                            .as_ref()
+                            .get()
                             .map_or(String::new(), |v| slice(&text, v.span.start, v.span.end));
 
                         add(
@@ -1059,7 +1059,7 @@ pub(super) fn module_expanding(
                     let target_is_type =
                         matches!(kind, "struct" | "union" | "enum" | "enum_flags" | "type")
                             || (kind == "constant"
-                                && tdecl.value.as_ref().is_some_and(|value| {
+                                && tdecl.value.get().is_some_and(|value| {
                                     reader.value_is_type(&tfile, value, MAX_HOPS)
                                 }));
                     let alias_type = (tfile != file || tat != at)
@@ -1070,7 +1070,7 @@ pub(super) fn module_expanding(
                         || (kind == "constant"
                             && decl
                                 .value
-                                .as_ref()
+                                .get()
                                 .is_some_and(|value| reader.value_is_type(&file, value, MAX_HOPS)))
                     {
                         kind = "type";
@@ -1109,7 +1109,7 @@ pub(super) fn module_expanding(
                         found.line = reader.line_of(&text, at);
                         found.value = clip(
                             decl.value
-                                .as_ref()
+                                .get()
                                 .map_or(String::new(), |v| slice(&text, v.span.start, v.span.end)),
                         );
                         found.refs = reader.type_refs(&file, &found.value);
@@ -1148,7 +1148,7 @@ pub(super) fn module_expanding(
                         }
 
                         if kind == "constant" || kind == "type" {
-                            found.value = clip(tdecl.value.as_ref().map_or(String::new(), |v| {
+                            found.value = clip(tdecl.value.get().map_or(String::new(), |v| {
                                 slice(&target.text, v.span.start, v.span.end)
                             }));
                             found.refs = reader.type_refs(&tfile, &found.value);

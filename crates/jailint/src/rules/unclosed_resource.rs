@@ -24,15 +24,16 @@
 //! passing the local (or its address) to any other call, `defer`red ones included; returning
 //! it; assigning it elsewhere; putting it in a literal; a name used where the scan cannot
 //! follow (a nested procedure, a code block). It does not check that every path closes.
-use super::{calls_noted, finding};
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{BinOp, Block, Expr, ExprKind as E, StmtKind as S, UnOp};
 use jaic::intern::Sym;
 use jaic::sema::EntityId;
 use jaic::sema::scope::EntityKind;
 use jaic::types::TypeKind;
+
+use super::{calls_noted, finding};
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// A local that an `@Opens` call acquired something for.
 struct Opened<'a> {
@@ -65,7 +66,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             if let Some(s) = n.stmt() {
                 match &s.kind {
                     S::Decl(d) if d.rare.is_none() && !d.using && !d.backtick => {
-                        if let Some(value) = &d.value
+                        if let Some(value) = d.value.get()
                             && let Some(call) = opening(cx, value)
                             && let Some(name) = d.names.first()
                             && name.name.as_str() != "_"

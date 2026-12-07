@@ -10,11 +10,12 @@
 //! for code the compiler did not check (`#if` branches left out, `#asm`), a variable whose
 //! name appears anywhere else in its block is never reported. Bodies that failed to check
 //! and `#expand` macros are skipped.
+use jaic::ast::walk::{Node, walk};
+use jaic::ast::{DeclKind, Expr, ExprKind as E, StmtKind as S};
+
 use crate::syntax::Cx;
 use crate::syntax::Recorded;
 use crate::{Edit, Finding, Fix};
-use jaic::ast::walk::{Node, walk};
-use jaic::ast::{DeclKind, Expr, ExprKind as E, StmtKind as S};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -99,7 +100,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     continue;
                 }
 
-                let pure = match &d.value {
+                let pure = match d.value.get() {
                     None => true,
                     Some(v) => pure(v),
                 };

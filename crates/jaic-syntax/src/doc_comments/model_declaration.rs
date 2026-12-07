@@ -127,11 +127,11 @@ fn declared_names(decl: &Decl) -> Vec<(usize, usize)> {
             value_directives(ty, out);
         }
 
-        if let Some(value) = &decl.value {
+        if let Some(value) = decl.value.get() {
             value_directives(value, out);
         }
 
-        if let Some(value) = &decl.value {
+        if let Some(value) = decl.value.get() {
             from_expr(value, out);
         }
     }
@@ -287,7 +287,7 @@ impl Reader<'_> {
         let end = decl
             .span
             .end
-            .max(decl.value.as_ref().map_or(0, |v| v.span.end)) as usize;
+            .max(decl.value.get().map_or(0, |v| v.span.end)) as usize;
         let Some(written) = text.get(start..end.min(text.len())) else {
             return;
         };

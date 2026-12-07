@@ -115,7 +115,7 @@ impl Compiler {
             } = &mut self.entity_mut(entity).kind
                 && decl.ty.is_none()
             {
-                Arc::make_mut(decl).value = Some(value);
+                Arc::make_mut(decl).value = value.into();
                 self.entity_mut(entity).home = scope;
             }
         }
@@ -242,7 +242,7 @@ impl Compiler {
                 .clone()
                 .filter(|t| !procs::has_poly(t))
                 .or_else(|| literal_sized_type(param)),
-            value: param.default.clone(),
+            value: param.default.clone().into(),
             using: false,
             as_: false,
             backtick: false,
@@ -320,15 +320,16 @@ impl Compiler {
             let mut names = member.split('|');
             let first = member_expr(names.next().unwrap_or_default());
 
-            decl.value = Some(names.fold(first, |left, name| ast::Expr {
-                kind: ast::ExprKind::Binary(
-                    ast::BinOp::BitOr,
-                    Box::new(left),
-                    Box::new(member_expr(name)),
-                ),
-                span,
-                parens: None,
-            }));
+            decl.value
+                .set(Some(names.fold(first, |left, name| ast::Expr {
+                    kind: ast::ExprKind::Binary(
+                        ast::BinOp::BitOr,
+                        Box::new(left),
+                        Box::new(member_expr(name)),
+                    ),
+                    span,
+                    parens: None,
+                })));
 
             return Ok(());
         }

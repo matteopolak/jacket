@@ -21,10 +21,11 @@
 //! The editor offers to close the gap; `--fix` does not, since a comment above a gap may be
 //! meant for the section below it. Off by default (`allow`): section comments written that way
 //! on purpose are the common case.
-use crate::syntax::Cx;
-use crate::{Edit, Finding, Fix};
 use jaic::ast::{DeclKind, ExprKind as E, StmtKind as S};
 use jaic::lexer::{Comment, CommentKind};
+
+use crate::syntax::Cx;
+use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -44,7 +45,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
         let S::Decl(decl) = &stmt.kind else {
             continue;
         };
-        let ([name], Some(value)) = (decl.names.as_slice(), &decl.value) else {
+        let ([name], Some(value)) = (decl.names.as_slice(), decl.value.get()) else {
             continue;
         };
 

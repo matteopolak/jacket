@@ -199,7 +199,7 @@ fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<Node<'a>>) {
                 e(t);
             }
 
-            if let Some(v) = &d.value {
+            if let Some(v) = d.value.get() {
                 e(v);
             }
 

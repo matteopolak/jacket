@@ -89,7 +89,7 @@ fn collect(text: &str, stmts: &[Stmt], out: &mut Vec<Site>, seen: &mut HashSet<u
             && let S::Decl(d) = &s.kind
             && d.kind == DeclKind::Const
             && d.names.len() == 1
-            && let Some(value) = &d.value
+            && let Some(value) = d.value.get()
             && let E::Proc(lit) = &value.kind
         {
             seen.insert(lit.header.id.0);

@@ -225,7 +225,8 @@ impl Compiler {
         match &stmt.kind {
             S::Decl(decl) => {
                 decl.value
-                    .iter()
+                    .get()
+                    .into_iter()
                     .chain(decl.extra_values())
                     .for_each(|e| check(self, f, e));
                 self.ide_sketch_declare(f, scope, decl);

@@ -306,13 +306,15 @@ impl Compiler {
     ) -> Result<Operand> {
         // `offset_of(T, "member")` or `offset_of(T.member)`; the member may be a dotted
         // path (`"inner.x"`) and may come from a `using` member.
+        let named: Arc<[u8]>;
         let (ty, path) = if let Some(second) = args.get(1) {
             let ty = self.eval_type_in(f, scope, &arg.value)?;
-            let name = match self.check_expr_no_emit(scope, &second.value)? {
+
+            named = match self.check_expr_no_emit(scope, &second.value)? {
                 Operand::Const {
                     value: Value::String(s),
                     ..
-                } => String::from_utf8_lossy(&s).into_owned(),
+                } => s,
                 _ => {
                     return err(
                         Code::CallMemberNameOffset,
@@ -322,7 +324,7 @@ impl Compiler {
                 }
             };
 
-            (ty, name)
+            (ty, String::from_utf8_lossy(&named))
         } else {
             let E::Member(base, field) = &arg.value.kind else {
                 return err(
@@ -333,7 +335,7 @@ impl Compiler {
             };
             let ty = self.eval_type_in(f, scope, base)?;
 
-            (ty, field.name.as_str().to_string())
+            (ty, field.name.as_str().into())
         };
         let mut offset = 0u64;
         let mut cur = ty;
@@ -484,7 +486,7 @@ impl Compiler {
     pub(in crate::sema) fn scratch_ctx(&self, scope: ScopeId) -> FnCtx {
         let file = self.scope_file(scope);
         let mut scratch = FnCtx::new(
-            "scratch".into(),
+            String::new(),
             ir::Sig {
                 params: vec![Ty::Ptr],
                 returns: vec![],

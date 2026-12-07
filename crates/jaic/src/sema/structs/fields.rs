@@ -25,7 +25,7 @@ impl Compiler {
                     self.ty.collect_decl_fields(scope, decl, out)?;
                 }
                 ast::StmtKind::Decl(decl)
-                    if decl.value.as_ref().is_some_and(
+                    if decl.value.get().is_some_and(
                         |v| matches!(&v.kind, E::UnknownDirective(d) if d.kind.is_library()),
                     ) =>
                 {
@@ -236,7 +236,7 @@ impl Compiler {
     }
 
     fn field_decl_type_inner(&mut self, scope: ScopeId, decl: &Arc<ast::Decl>) -> Result<TypeId> {
-        let ty = match (&decl.ty, &decl.value) {
+        let ty = match (&decl.ty, decl.value.get()) {
             (Some(t), _) => self.eval_type(scope, t)?,
             (None, Some(v)) => {
                 let op = self.eval_const(scope, v, None)?;
@@ -290,7 +290,7 @@ impl Compiler {
                 as_: decl.as_,
                 notes: notes.clone(),
                 span: name.span,
-                init: decl.value.clone(),
+                init: decl.value.get().cloned(),
                 scope,
                 align,
                 filter: filter.clone(),

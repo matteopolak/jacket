@@ -166,7 +166,7 @@ fn actual_compile_time_execution_invalidates_missing_discovery() {
         panic!("declaration");
     };
     let value = c
-        .eval_const(scope, decl.value.as_ref().unwrap(), None)
+        .eval_const(scope, decl.value.get().unwrap(), None)
         .unwrap();
 
     assert!(matches!(

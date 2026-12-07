@@ -4,8 +4,8 @@ use std::sync::Arc;
 use super::stmt::stmt;
 use super::{PResult, Parser};
 use crate::ast::{
-    AstId, Decl, DeclKind, DeclRare, Expr, ExprKind, Foreign, ForeignName, Ident, Notes, Stmt,
-    StmtKind, UsingFilter,
+    AstId, Decl, DeclKind, DeclRare, DeclValue, Expr, ExprKind, Foreign, ForeignName, Ident, Notes,
+    Stmt, StmtKind, UsingFilter,
 };
 use crate::diagnostics::Code;
 use crate::diagnostics::Diagnostic;
@@ -259,7 +259,7 @@ impl Parser<'_> {
             names,
             kind: DeclKind::Var,
             ty: None,
-            value: None,
+            value: DeclValue::default(),
             using,
             as_,
             backtick: backtick && backtick_names.is_empty(),
@@ -284,7 +284,10 @@ impl Parser<'_> {
                     return self.parse_import(decl.names.first().copied(), start);
                 }
 
-                self.parse_decl_values(&mut decl)?;
+                match self.defer_value(&decl) {
+                    Some(value) => decl.value = DeclValue::deferred(value),
+                    None => self.parse_decl_values(&mut decl)?,
+                }
             }
             Tok::Punct(P::ColonEq) => {
                 self.bump();
@@ -490,22 +493,7 @@ impl Parser<'_> {
 
     /// One value, or several for `a, b := 1, 2;`.
     fn parse_decl_values(&mut self, decl: &mut Decl) -> PResult<()> {
-        let value = self.parse_expr()?;
-
-        // `F :: (s32) -> s32;` names a procedure type without `#type`. An `#entry_point`
-        // header with no body declares the procedure the program starts in.
-        if decl.kind == DeclKind::Const
-            && let ExprKind::ProcType(header) = &value.kind
-            && !header
-                .flags
-                .other
-                .iter()
-                .any(|f| f.name.as_str() == "entry_point")
-        {
-            self.note_lenient(crate::diagnostics::Code::BareProcedureType, value.span);
-        }
-
-        decl.value = Some(value);
+        decl.value = self.parse_decl_value(decl.kind)?.into();
 
         while decl.names.len() > 1 && self.eat(P::Comma) {
             let comma = self.prev_span();
@@ -521,6 +509,26 @@ impl Parser<'_> {
         }
 
         Ok(())
+    }
+
+    /// The first value of a declaration of `kind`.
+    pub(super) fn parse_decl_value(&mut self, kind: DeclKind) -> PResult<Expr> {
+        let value = self.parse_expr()?;
+
+        // `F :: (s32) -> s32;` names a procedure type without `#type`. An `#entry_point`
+        // header with no body declares the procedure the program starts in.
+        if kind == DeclKind::Const
+            && let ExprKind::ProcType(header) = &value.kind
+            && !header
+                .flags
+                .other
+                .iter()
+                .any(|f| f.name.as_str() == "entry_point")
+        {
+            self.note_lenient(crate::diagnostics::Code::BareProcedureType, value.span);
+        }
+
+        Ok(value)
     }
 
     /// Trailing `#align N`, flags such as `#no_reset`, and `@notes`.

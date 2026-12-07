@@ -21,15 +21,16 @@
 //! forms are skipped. A member named `_` or with no name is ignored, as are macros (`#expand`).
 //! No fix. Off by default (`allow`): structs often share common member names like `x` or
 //! `name` with variables around them and the program is fine.
-use super::local_scopes::{self, Scopes};
-use crate::Finding;
-use crate::syntax::Cx;
 use jaic::ast::{
     Decl, DeclKind, ExprKind as E, Ident, Stmt, StmtKind as S, UsingFilter, UsingStmt,
 };
 use jaic::intern::Sym;
 use jaic::sema::scope::EntityKind;
 use jaic::types::{TypeId, TypeKind};
+
+use super::local_scopes::{self, Scopes};
+use crate::Finding;
+use crate::syntax::Cx;
 
 /// How far to follow structs that `using` other structs.
 const DEPTH: usize = 4;
@@ -88,7 +89,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
 
 /// A top-level declaration of a variable or constant (not a procedure, struct or enum).
 fn holds_a_value(d: &Decl) -> bool {
-    match (&d.kind, &d.value) {
+    match (&d.kind, d.value.get()) {
         (DeclKind::Var, _) => true,
         (DeclKind::Const, Some(v)) => !matches!(v.kind, E::Proc(_) | E::Struct(_) | E::Enum(_)),
         (DeclKind::Const, None) => false,

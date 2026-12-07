@@ -28,7 +28,7 @@ fn mark_program_export(decl: &mut Decl, name: Option<Arc<[u8]>>) {
     if let Some(Expr {
         kind: ExprKind::Proc(lit),
         ..
-    }) = &mut decl.value
+    }) = decl.value.get_mut()
         && let Some(lit) = Arc::get_mut(lit)
         && let Some(header) = Arc::get_mut(&mut lit.header)
     {

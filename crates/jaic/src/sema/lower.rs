@@ -1199,7 +1199,7 @@ impl Compiler {
                 span,
                 format!(
                     "internal compiler error: `{}` {way} the address of a stack copy the compiler made of this constant",
-                    f.b.func.name
+                    f.b.func.display_name()
                 ),
             )
             .with_label("copied to the procedure's stack here, which is gone once it returns")

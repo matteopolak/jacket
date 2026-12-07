@@ -50,7 +50,7 @@ impl Exporter<'_> {
         } else {
             let mut ids = Vec::new();
 
-            for v in d.value.iter().chain(d.extra_values()) {
+            for v in d.value.get().into_iter().chain(d.extra_values()) {
                 let node = self.expr(v);
                 let mut a = Record::new(RecordTag::CodeCommaSeparatedArgument);
 
@@ -150,7 +150,7 @@ impl Exporter<'_> {
         let type_inst = d.ty.as_ref().map_or(0, |t| self.type_inst(t));
         let expression = match expression {
             Some(e) => e,
-            None => match &d.value {
+            None => match d.value.get() {
                 Some(v) => match &v.kind {
                     ast::ExprKind::Proc(lit) => self.proc(lit, &d.notes, None, v.span),
                     _ => self.expr(v),
@@ -170,7 +170,7 @@ impl Exporter<'_> {
             flags |= 0x2;
         }
 
-        if matches!(&d.value, Some(v) if matches!(v.kind, ast::ExprKind::Uninit)) {
+        if matches!(d.value.get(), Some(v) if matches!(v.kind, ast::ExprKind::Uninit)) {
             flags |= 0x80;
         }
 
@@ -263,7 +263,7 @@ impl Exporter<'_> {
                 let lit = c.proc(p).lit.clone();
                 let header = self.proc(&lit, &d.notes, Some((p, sig.clone())), span);
 
-                if let Some(value) = &d.value
+                if let Some(value) = d.value.get()
                     && !matches!(value.kind, ast::ExprKind::Proc(_))
                 {
                     alias_expression = Some((header, self.expr(value)));
@@ -283,7 +283,7 @@ impl Exporter<'_> {
                 value: Value::Type(t),
                 ty,
             } => {
-                let expression = match d.value.as_ref().map(|v| &v.kind) {
+                let expression = match d.value.get().map(|v| &v.kind) {
                     Some(ast::ExprKind::Struct(lit)) => Some(self.struct_lit(lit, Some(*t), name)),
                     Some(ast::ExprKind::Enum(lit)) => Some(self.enum_lit(lit, Some(*t), span)),
                     _ => None,
@@ -291,7 +291,7 @@ impl Exporter<'_> {
                 (Some(*ty), expression)
             }
             Resolved::PolyStruct(_) => {
-                let expression = match d.value.as_ref().map(|v| &v.kind) {
+                let expression = match d.value.get().map(|v| &v.kind) {
                     Some(ast::ExprKind::Struct(lit)) => Some(self.struct_lit(lit, None, name)),
                     _ => None,
                 };

@@ -144,7 +144,7 @@ impl Compiler {
 
                 match ast.stmts.first().map(|s| &s.kind) {
                     Some(ast::StmtKind::Decl(d)) if d.value.is_some() => {
-                        Ok(d.value.clone().unwrap())
+                        Ok(d.value.get().cloned().unwrap())
                     }
                     _ => err(
                         Code::CouldNotParse,

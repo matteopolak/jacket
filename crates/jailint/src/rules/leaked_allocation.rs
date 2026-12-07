@@ -26,6 +26,11 @@
 //!
 //! Off by default: ownership conventions differ, and a program that allocates once for its whole
 //! run may leak on purpose.
+use jaic::ast::walk::{Node, walk};
+use jaic::ast::{BinOp, Block, Decl, Expr, ExprKind as E, ProcHeader, Stmt, StmtKind as S, UnOp};
+use jaic::sema::EntityId;
+use jaic::types::TypeKind;
+
 use super::{
     callee_procs,
     effects::{self, Effect},
@@ -33,10 +38,6 @@ use super::{
 };
 use crate::syntax::Cx;
 use crate::{Edit, Finding};
-use jaic::ast::walk::{Node, walk};
-use jaic::ast::{BinOp, Block, Decl, Expr, ExprKind as E, ProcHeader, Stmt, StmtKind as S, UnOp};
-use jaic::sema::EntityId;
-use jaic::types::TypeKind;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -94,7 +95,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 );
                 let pointer = d
                     .value
-                    .as_ref()
+                    .get()
                     .and_then(|v| cx.ty(v))
                     .is_some_and(|t| cx.compiler.ty.types.is_pointer(t));
 
@@ -127,7 +128,7 @@ fn allocation<'a>(cx: &Cx, d: &'a Decl) -> Option<&'a Expr> {
         return None;
     }
 
-    let mut value = d.value.as_ref()?;
+    let mut value = d.value.get()?;
 
     while let E::Cast {
         value: inner, ..

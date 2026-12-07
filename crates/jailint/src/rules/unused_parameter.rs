@@ -399,10 +399,15 @@ impl RunState {
     pub(crate) fn summary_changes(
         &self,
         compiler: &Compiler,
-    ) -> (u64, impl Fn(Option<jaic::sema::ProcId>, u64) -> bool + use<>) {
+    ) -> (
+        u64,
+        impl Fn(Option<jaic::sema::ProcId>, u64) -> bool + use<>,
+    ) {
         let summaries = self.summaries(compiler);
 
-        (summaries.version, move |proc, version| summaries.changed_since(proc, version))
+        (summaries.version, move |proc, version| {
+            summaries.changed_since(proc, version)
+        })
     }
 
     pub(super) fn summaries(&self, compiler: &Compiler) -> Rc<super::lifetime_summary::Summaries> {
@@ -521,7 +526,7 @@ fn top_level(list: &[jaic::ast::Stmt], defs: &mut HashMap<String, Vec<Signature>
         match node {
             Node::Stmt(s) => {
                 if let S::Decl(d) = &s.kind
-                    && let (Some(n), Some(v)) = (d.names.first(), &d.value)
+                    && let (Some(n), Some(v)) = (d.names.first(), d.value.get())
                     && let E::Proc(lit) = &v.kind
                 {
                     defs.entry(n.name.as_str().to_string())

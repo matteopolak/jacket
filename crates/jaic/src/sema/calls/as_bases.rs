@@ -55,7 +55,7 @@ impl Compiler {
                 && decl.kind == ast::DeclKind::Const
                 && decl.using
                 && (decl.as_ || !as_only)
-                && let Some(value) = &decl.value
+                && let Some(value) = decl.value.get()
                 && let Ok(operand) = self.eval_const(scope, value, None)
                 && let Some(base) = match operand {
                     Operand::Const {

@@ -57,7 +57,7 @@ pub(in crate::rules) fn swaps_arguments(c: &Compiler, id: ProcId) -> bool {
         || d.backtick
         || d.names[0].name == a
         || d.names[0].name == b
-        || d.value.as_ref().and_then(dereference) != Some(a)
+        || d.value.get().and_then(dereference) != Some(a)
     {
         return false;
     }

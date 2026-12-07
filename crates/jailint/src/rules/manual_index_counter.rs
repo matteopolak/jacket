@@ -74,7 +74,7 @@ fn counter(cx: &Cx, d: &Decl) -> Option<Sym> {
 
     let name = d.names[0];
 
-    match &d.value {
+    match d.value.get() {
         Some(v) if matches!(v.kind, E::Int(n, ..) if n.get() == 0) => {}
         _ => return None,
     }

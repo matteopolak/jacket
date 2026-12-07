@@ -16,7 +16,7 @@ impl Cx<'_> {
         let Some(((stmt, cond, then, otherwise), parents)) = self.innermost(false, |n| {
             let s = n.stmt()?;
             let ifx = match &s.kind {
-                S::Decl(d) => d.value.as_ref()?,
+                S::Decl(d) => d.value.get()?,
                 S::Assign {
                     rhs, ..
                 } if rhs.len() == 1 => &rhs[0],

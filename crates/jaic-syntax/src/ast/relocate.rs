@@ -606,7 +606,15 @@ impl<'m> Relocator<'m> {
 
         self.idents(&mut decl.names);
         self.opt_expr(&mut decl.ty);
-        self.opt_expr(&mut decl.value);
+
+        if let Some(pending) = decl.value.pending()
+            && let Some(file) = self.map.moves_file(pending.file())
+        {
+            pending.move_to(file);
+        } else if let Some(value) = decl.value.get_mut() {
+            self.expr(value);
+        }
+
         self.stmt_notes(&mut decl.notes);
         self.span(&mut decl.span);
 

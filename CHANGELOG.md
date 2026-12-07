@@ -17,6 +17,7 @@ Macros name and work with scopes directly, editors mark every place an error poi
 
 #### Compiler
 
+- Programs compile faster and use less memory: standard library constants and enums are parsed only when used.
 - `Intercept_Flags.SKIP_ALL`, `Procedure_Flags.DEBUG_DUMP`, `Code_Node.Location`, `Code_Declaration.entry` and `shorten_filenames_in_error_messages` are available again.
 - `*TABLE[i]`, `*CONSTANT.field` and `it` in `for * TABLE` point at the constant's storage, not a stack copy (focai on Zulip).
 - `-interp` stops on a pointer to a returned procedure's local instead of reading reused stack.

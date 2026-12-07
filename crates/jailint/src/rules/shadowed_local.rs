@@ -25,11 +25,12 @@
 //! usual way to get a changeable copy of a parameter, is not reported either, nor is a name
 //! starting with `_`. No fix: which of the two to rename is the author's call. Off by default
 //! (`allow`): reusing a short name in a sibling block is fine, and in a nested one it is common.
+use jaic::ast::{Decl, Ident, Stmt, UsingStmt};
+use jaic::intern::Sym;
+
 use super::local_scopes::{self, Scopes};
 use crate::Finding;
 use crate::syntax::Cx;
-use jaic::ast::{Decl, Ident, Stmt, UsingStmt};
-use jaic::intern::Sym;
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -127,7 +128,7 @@ impl Scopes for Shadows<'_, '_> {
 /// `x := x;`, `x := x * 2;`: the new variable starts from the one it hides, the usual way to
 /// get a changeable copy of a parameter.
 fn derived_from_itself(cx: &Cx, decl: &Decl, name: &Ident) -> bool {
-    decl.value.as_ref().is_some_and(|v| {
+    decl.value.get().is_some_and(|v| {
         cx.name_tokens(name.name, v.span.start, v.span.end)
             .next()
             .is_some()

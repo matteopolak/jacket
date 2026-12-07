@@ -38,7 +38,7 @@ impl Compiler {
                     return Ok(None);
                 };
 
-                match &decl.value {
+                match decl.value.get() {
                     Some(value) if decl.kind == ast::DeclKind::Const => {
                         self.restriction_type_list(home, value, depth + 1)
                     }

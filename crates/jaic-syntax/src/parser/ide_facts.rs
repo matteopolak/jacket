@@ -43,7 +43,7 @@ pub fn decl_class(decl: &Decl) -> DeclClass {
         return DeclClass::Variable;
     }
 
-    let Some(value) = &decl.value else {
+    let Some(value) = decl.value.get() else {
         return DeclClass::Constant;
     };
 
@@ -73,7 +73,7 @@ pub fn decl_class(decl: &Decl) -> DeclClass {
 
 /// The header of a declaration's procedure value, when it has one.
 pub fn decl_header(decl: &Decl) -> Option<&ProcHeader> {
-    match &decl.value.as_ref()?.kind {
+    match &decl.value.get()?.kind {
         ExprKind::Proc(lit) => Some(&lit.header),
         ExprKind::ProcType(header)
         | ExprKind::Lambda {
@@ -104,7 +104,7 @@ pub fn alias_path(decl: &Decl) -> Option<Vec<Sym>> {
 
     let mut path = Vec::new();
 
-    walk(decl.value.as_ref()?, &mut path)?;
+    walk(decl.value.get()?, &mut path)?;
     Some(path)
 }
 
@@ -368,7 +368,7 @@ pub fn procedures(file: &File) -> Vec<Procedure<'_>> {
 /// The statements directly inside `stmt` (a procedure's body, a struct's, a branch's).
 fn push_children<'a>(stmt: &'a Stmt, out: &mut Vec<&'a Stmt>) {
     match &stmt.kind {
-        StmtKind::Decl(decl) => match decl.value.as_ref().map(|v| &v.kind) {
+        StmtKind::Decl(decl) => match decl.value.get().map(|v| &v.kind) {
             Some(ExprKind::Proc(lit)) => out.extend(lit.body().into_iter().flat_map(|b| &b.stmts)),
             Some(ExprKind::Struct(lit)) => out.extend(&lit.body),
             _ => {}

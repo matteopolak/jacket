@@ -27,7 +27,7 @@ fn declaration_forms() {
     );
     assert_eq!(decl(&stmts[5]).names.len(), 2);
     assert!(matches!(
-        decl(&stmts[7]).value.as_ref().unwrap().kind,
+        decl(&stmts[7]).value.get().unwrap().kind,
         ExprKind::Uninit
     ));
 }
@@ -361,11 +361,11 @@ fn scope_flags_and_directives() {
         matches!(&stmts[4].kind, StmtKind::ScopeBind(b) if b.names.iter().map(|n| n.name.as_str()).eq(["it", "it_index"]))
     );
     assert!(matches!(
-        decl(&stmts[5]).value.as_ref().map(|v| &v.kind),
+        decl(&stmts[5]).value.get().map(|v| &v.kind),
         Some(ExprKind::ScopeValue(ScopeValue::Ident(name))) if name.name.as_str() == "x"
     ));
     assert!(matches!(
-        decl(&stmts[6]).value.as_ref().map(|v| &v.kind),
+        decl(&stmts[6]).value.get().map(|v| &v.kind),
         Some(ExprKind::ScopeValue(ScopeValue::Make(parent)))
             if matches!(parent.kind, ExprKind::ScopeValue(ScopeValue::Parent(_)))
     ));

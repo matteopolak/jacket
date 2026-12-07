@@ -41,7 +41,7 @@ fn parenthesized_cast_with_flags_is_not_a_header() {
     // An expression, not a procedure header; the cast takes `a & m` as its value.
     let ExprKind::Cast {
         value: inner, ..
-    } = &decl.value.as_ref().unwrap().kind
+    } = &decl.value.get().unwrap().kind
     else {
         panic!("expected a cast")
     };
@@ -393,7 +393,7 @@ fn a_statement_ending_in_an_unclosed_block_covers_the_block() {
         let StmtKind::Decl(decl) = &first.kind else {
             panic!("{text:?}: not a declaration: {:?}", first.kind);
         };
-        let value = decl.value.as_ref().expect("a value");
+        let value = decl.value.get().expect("a value");
 
         eprintln!(
             "{text:?}: statement {:?}, declaration {:?}, value {:?}",

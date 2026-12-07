@@ -180,7 +180,7 @@ impl Reader<'_> {
                 index
                     .at
                     .get(&at)
-                    .and_then(|decl| decl.value.as_ref())
+                    .and_then(|decl| decl.value.get())
                     .is_some_and(|value| self.value_is_type(&owner, value, depth - 1))
             }
             _ => false,
@@ -199,7 +199,7 @@ impl Reader<'_> {
         let Some(Expr {
             kind: ExprKind::Struct(lit),
             ..
-        }) = &decl.value
+        }) = decl.value.get()
         else {
             return;
         };
@@ -217,7 +217,7 @@ impl Reader<'_> {
                 });
 
                 if nested
-                    .and_then(|d| d.value.as_ref())
+                    .and_then(|d| d.value.get())
                     .is_some_and(|v| self.value_is_type(file, v, MAX_HOPS))
                 {
                     member.refs.insert(

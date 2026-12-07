@@ -43,7 +43,7 @@ fn type_instantiation_flags_preserve_array_directive_and_variadic_kinds() {
     let StmtKind::Decl(decl) = &parsed.stmts[0].kind else {
         panic!("declaration")
     };
-    let ExprKind::Proc(proc) = &decl.value.as_ref().unwrap().kind else {
+    let ExprKind::Proc(proc) = &decl.value.get().unwrap().kind else {
         panic!("procedure")
     };
     let mut records = Records::default();
@@ -75,7 +75,7 @@ fn static_using_arguments_are_independent_of_the_public_filter_kind() {
     let StmtKind::Decl(decl) = &parsed.stmts[0].kind else {
         panic!("declaration")
     };
-    let ExprKind::Proc(proc) = &decl.value.as_ref().unwrap().kind else {
+    let ExprKind::Proc(proc) = &decl.value.get().unwrap().kind else {
         panic!("procedure")
     };
     let mut records = Records::default();
@@ -105,7 +105,7 @@ fn exported_while_syntax_retains_caller_binding_and_label_modes() {
     let StmtKind::Decl(decl) = &parsed.stmts[0].kind else {
         panic!("declaration")
     };
-    let ExprKind::Proc(proc) = &decl.value.as_ref().unwrap().kind else {
+    let ExprKind::Proc(proc) = &decl.value.get().unwrap().kind else {
         panic!("procedure")
     };
     let mut records = Records::default();

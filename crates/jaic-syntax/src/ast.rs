@@ -8,6 +8,7 @@
 //! side tables (polymorphic procedures are checked once per instantiation).
 use crate::intern::Sym;
 use crate::source::Span;
+mod decl_value;
 mod flags;
 mod parens;
 mod proc_body;
@@ -20,6 +21,7 @@ use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+pub use decl_value::DeclValue;
 pub use flags::{CallHintFlag, CheckBits, ProcBits, ProcFlags, StructBits, StructFlags};
 pub use proc_body::BodyFindings;
 use proc_body::ProcBody;
@@ -775,7 +777,7 @@ pub struct Decl {
     pub kind: DeclKind,
     pub ty: Option<Expr>,
     /// `None` = default-initialize. `Some(Uninit)` = `---`.
-    pub value: Option<Expr>,
+    pub value: DeclValue,
     pub using: bool,
     /// `#as using` / `#as x: T` in struct bodies.
     pub as_: bool,

@@ -613,7 +613,7 @@ impl Compiler {
             ScopeKind::Proc | ScopeKind::Block => {
                 is_const
                     && matches!(
-                        decl.value.as_ref().map(|v| &v.kind),
+                        decl.value.get().map(|v| &v.kind),
                         Some(ast::ExprKind::Proc(_))
                     )
             }
@@ -764,9 +764,10 @@ impl Compiler {
             else {
                 continue;
             };
+            // The parser leaves no struct value for later.
             let is_plain_struct = decl.kind == ast::DeclKind::Const
                 && matches!(
-                    decl.value.as_ref().map(|v| &v.kind),
+                    decl.value.get_parsed().map(|v| &v.kind),
                     Some(ast::ExprKind::Struct(lit)) if lit.params.is_empty()
                 );
 

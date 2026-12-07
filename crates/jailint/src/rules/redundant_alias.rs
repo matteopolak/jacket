@@ -27,14 +27,15 @@
 //!   values or of an unresolved callee.
 //!
 //! Macros, files that say they are generated and bodies that did not check are skipped.
-use super::{callee_procs, statement_lists};
-use crate::syntax::Cx;
-use crate::{Edit, Finding, Fix};
 use jaic::ast::{Decl, DeclKind, Expr, ExprKind as E, Stmt, StmtKind as S};
 use jaic::sema::EntityId;
 use jaic::sema::scope::EntityKind;
 use jaic::source::Span;
 use jaic::types::TypeId;
+
+use super::{callee_procs, statement_lists};
+use crate::syntax::Cx;
+use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -112,7 +113,7 @@ fn alias_candidate<'a>(
     next: &Stmt,
     body: Span,
 ) -> Option<Candidate<'a>> {
-    let init = d.value.as_ref()?;
+    let init = d.value.get()?;
 
     if !plain(d) || !first.notes.is_empty() || matches!(init.kind, E::Uninit) {
         return None;
@@ -197,7 +198,7 @@ fn is_use(cx: &Cx, a: &Candidate, e: &Expr) -> bool {
 }
 
 fn copy(cx: &Cx, a: Candidate, b: &Decl, out: &mut Vec<Finding>) {
-    let Some(v) = &b.value else {
+    let Some(v) = b.value.get() else {
         return;
     };
 

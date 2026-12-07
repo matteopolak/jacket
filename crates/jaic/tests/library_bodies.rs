@@ -1,27 +1,138 @@
-//! Standard library procedure bodies are parsed when first used, the program's own at once.
+//! Standard library procedure bodies and constant values are parsed when first used, the
+//! program's own at once.
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use jaic::ast::ExprKind;
 use jaic::sema::procs::BodyState;
 use jaic::sema::scope::EntityKind;
-use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
+use jaic::sema::{Compiler, FileSystem, NativeFs, Options, ProgramSource};
 
-fn compile(program: &str) -> Compiler {
+/// The standard library, with one more module whose file is in memory.
+struct WithModule {
+    module: PathBuf,
+    text: &'static str,
+}
+
+impl FileSystem for WithModule {
+    fn read(&self, path: &Path) -> Option<Vec<u8>> {
+        if path == self.module.join("module.jai") {
+            return Some(self.text.as_bytes().to_vec());
+        }
+
+        NativeFs.read(path)
+    }
+
+    fn is_file(&self, path: &Path) -> bool {
+        path == self.module.join("module.jai") || NativeFs.is_file(path)
+    }
+
+    fn is_dir(&self, path: &Path) -> bool {
+        path == self.module || NativeFs.is_dir(path)
+    }
+
+    fn list_dir(&self, path: &Path) -> Vec<(String, bool)> {
+        if path == self.module {
+            return vec![("module.jai".into(), false)];
+        }
+
+        NativeFs.list_dir(path)
+    }
+}
+
+fn compiler(fs: Rc<dyn FileSystem>) -> Compiler {
     let stdlib = test_support::repo::stdlib();
     let mut options = Options::host();
 
     options.import_paths = vec![stdlib.clone()];
-    options.set_stdlib(&NativeFs, &stdlib);
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    options.set_stdlib(&*fs, &stdlib);
+    let mut compiler = Compiler::new(options, fs);
 
     compiler
         .ct
         .interp
         .set_host(Box::new(jaic::interp::SandboxHost::default()));
     compiler
+}
+
+fn compile(program: &str) -> Compiler {
+    let mut compiler = compiler(Rc::new(NativeFs));
+
+    compiler
         .compile_sources(&[ProgramSource::String(program.into())])
         .unwrap_or_else(|error| panic!("{}", error.render(&compiler.src.sources)));
     compiler
+}
+
+/// Compiles `program` with a library module `Lazy_Values` made of `module`: the rendered
+/// error, if any.
+fn compile_with_module(module: &'static str, program: &str) -> Option<String> {
+    let fs = WithModule {
+        module: test_support::repo::stdlib().join("Lazy_Values"),
+        text: module,
+    };
+    let mut compiler = compiler(Rc::new(fs));
+
+    compiler
+        .compile_sources(&[ProgramSource::String(program.into())])
+        .err()
+        .map(|error| error.render(&compiler.src.sources))
+}
+
+const BROKEN: &str = "fine :: 1 + 2;\nbroken :: 3 + ;\n";
+
+#[test]
+fn a_syntax_error_in_an_unused_library_value_is_not_reported() {
+    let error = compile_with_module(
+        BROKEN,
+        "#import \"Lazy_Values\";\nmain :: () { x := fine; }\n",
+    );
+
+    assert_eq!(error, None);
+}
+
+#[test]
+fn a_syntax_error_in_a_library_value_is_reported_where_it_is_used() {
+    let error = compile_with_module(
+        BROKEN,
+        "#import \"Lazy_Values\";\nmain :: () { x := broken; }\n",
+    )
+    .expect("the value does not parse");
+
+    assert!(error.contains("Lazy_Values"), "{error}");
+    assert!(error.contains("broken :: 3 + ;"), "{error}");
+}
+
+#[test]
+fn only_the_library_values_a_program_uses_are_parsed() {
+    let compiler = compile("#import \"Basic\";\nmain :: () { print(\"%\\n\", 1); }\n");
+    let stdlib = test_support::repo::stdlib();
+    let (mut pending, mut parsed) = (0, 0);
+
+    for entity in &compiler.ns.entities {
+        let EntityKind::Decl {
+            decl, ..
+        } = &entity.kind
+        else {
+            continue;
+        };
+        let path = compiler.src.sources.get(entity.span.file).path.to_path();
+
+        if !path.starts_with(&stdlib) {
+            continue;
+        }
+
+        if decl.value.is_pending() {
+            pending += 1;
+        } else {
+            parsed += 1;
+        }
+    }
+
+    assert!(
+        pending > 2 * parsed,
+        "{parsed} library values parsed, {pending} not"
+    );
 }
 
 #[test]
@@ -40,7 +151,7 @@ fn only_the_library_bodies_a_program_uses_are_parsed() {
         else {
             continue;
         };
-        let Some(ExprKind::Proc(lit)) = decl.value.as_ref().map(|v| &v.kind) else {
+        let Some(ExprKind::Proc(lit)) = decl.value.get().map(|v| &v.kind) else {
             continue;
         };
 

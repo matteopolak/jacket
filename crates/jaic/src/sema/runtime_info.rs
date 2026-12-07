@@ -328,7 +328,7 @@ impl Compiler {
                 continue;
             };
             let plain = decl.kind == ast::DeclKind::Const
-                && match decl.value.as_ref().map(|v| &v.kind) {
+                && match decl.value.get().map(|v| &v.kind) {
                     Some(ast::ExprKind::Struct(lit)) => lit.params.is_empty(),
                     Some(ast::ExprKind::Enum(_)) => true,
                     _ => false,

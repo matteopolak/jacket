@@ -98,6 +98,16 @@ pub enum FuncOrigin {
 }
 
 impl Func {
+    /// The function's name, or for a compile-time thunk, which has none, what it runs (`#run`,
+    /// `#const`).
+    pub fn display_name(&self) -> &str {
+        if self.name.is_empty() {
+            self.origin.thunk_name()
+        } else {
+            &self.name
+        }
+    }
+
     /// A readable listing of the function: signature, stack slots and each block's instructions
     /// and terminator, one per line (the text of a `DEBUG_DUMP` message). The operands are
     /// printed in the form the IR types derive `Debug` with, and the layout may change with
@@ -105,11 +115,7 @@ impl Func {
     pub fn listing(&self) -> String {
         use std::fmt::Write;
         let mut out = String::new();
-        let name = if self.name.is_empty() {
-            self.origin.thunk_name()
-        } else {
-            &self.name
-        };
+        let name = self.display_name();
         let _ = writeln!(
             out,
             "{name}: ({:?}) -> ({:?})",
