@@ -7,6 +7,11 @@ and Program Files already are. The harness grants the container SID read access 
 the stdlib and the workload copies, and modify access to the run's scratch folder, with `icacls`, and takes
 the grants away when the sandbox closes.
 
+A program that loads user32 (most do) also needs to open the session's window station and desktop. An
+interactive desktop admits AppContainers; the window station of a service session, such as an ssh login,
+does not, and the program dies at start with STATUS_DLL_INIT_FAILED. The container SID is granted read
+access to both for its lifetime.
+
 Everything OS-specific is a few `ctypes` calls (`winapi.py`); the `icacls` command lines are
 plain text builders that the tests check on any OS.
 """
@@ -53,6 +58,19 @@ def loopback_command(sid: str, allow: bool) -> list[str]:
     return ['CheckNetIsolation', 'LoopbackExempt', '-a' if allow else '-d', f'-p={sid}']
 
 
+# What user32 needs to start: enumerate and read the window station and its global atoms, and read the
+# desktop's objects.
+WINSTA_RIGHTS = 0x0001 | 0x0002 | 0x0020 | 0x0100 | 0x20000  # ENUMDESKTOPS, READATTRIBUTES, ACCESSGLOBALATOMS, ENUMERATE, READ_CONTROL
+DESKTOP_RIGHTS = 0x0001 | 0x0040 | 0x20000  # READOBJECTS, ENUMERATE, READ_CONTROL
+
+
+def window_objects() -> list[tuple[object, int]]:
+    """This process's window station and its thread's desktop, with the rights a container needs on each."""
+    calls = api()
+    return [(calls.GetProcessWindowStation(), WINSTA_RIGHTS),
+            (calls.GetThreadDesktop(calls.GetCurrentThreadId()), DESKTOP_RIGHTS)]
+
+
 def reject_broad(path: Path) -> None:
     """A grant on a drive root or the home folder would undo the sandbox."""
     resolved = path.resolve()
@@ -71,6 +89,7 @@ class AppContainer:
         self.loopback = loopback
         self.loopback_added = False
         self.closed = False
+        self.window_grants = False
         profile = ctypes.c_void_p()
         code = api().CreateAppContainerProfile(self.name, 'Jacket benchmark', 'Sandbox for timed compiler runs', None,
                                                0, ctypes.byref(profile)) & 0xFFFFFFFF
@@ -82,6 +101,9 @@ class AppContainer:
         self.sid = winapi.sid_string(self.sid_pointer)
         atexit.register(self.close)
         try:
+            for handle, rights in window_objects():
+                winapi.change_window_object_access(handle, self.sid_pointer, rights, winapi.GRANT_ACCESS)
+            self.window_grants = True
             for path in reads:
                 self.grant(path, write=False)
             for path in writes:
@@ -121,6 +143,9 @@ class AppContainer:
                 subprocess.run(revoke_command(path, self.sid), capture_output=True, text=True)
         if self.loopback_added:
             subprocess.run(loopback_command(self.sid, False), capture_output=True, text=True)
+        if self.window_grants:
+            for handle, _ in window_objects():
+                winapi.change_window_object_access(handle, self.sid_pointer, 0, winapi.REVOKE_ACCESS)
         if self.sid_pointer:
             api().DeleteAppContainerProfile(self.name)
             api().FreeSid(self.sid_pointer)
@@ -130,7 +155,7 @@ class AppContainer:
 @functools.cache
 def unavailable_reason() -> str:
     """'' when an AppContainer can be created and run a program here, otherwise why not. It really tries:
-    a profile with no grants runs `cmd.exe /c exit 0` and the exit code is checked."""
+    a profile with no folder grants runs `whoami.exe` and the exit code is checked."""
     if sys.platform != 'win32':
         return f'no AppContainer on {sys.platform}'
     if sys.getwindowsversion().major < 10:
@@ -143,7 +168,8 @@ def unavailable_reason() -> str:
     except (ContainerError, OSError) as error:
         return f'cannot create an AppContainer: {error}'
     try:
-        command = [os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32', 'cmd.exe'), '/c', 'exit 0']
+        # whoami loads user32, as most programs do; cmd.exe does not, and would pass where they fail.
+        command = [os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32', 'whoami.exe')]
         with open(os.devnull, 'rb') as stdin, open(os.devnull, 'wb') as out:
             result = winjob.run(command, os.environ.get('SystemRoot'), None, stdin, out, out, 30, container.sid_pointer)
         if result.returncode != 0:
