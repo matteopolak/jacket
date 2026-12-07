@@ -148,6 +148,25 @@ fn record_function(seconds: f64, instructions: usize, name: &str) {
 /// The Cranelift release this backend uses, for the build's `Backend` line.
 pub const VERSION: &str = cranelift_object::VERSION;
 
+/// Whether this backend compiles for `target`: x86-64 or arm64 Linux and macOS, and x86-64
+/// Windows with the Microsoft toolchain. Elsewhere [`emit_objects`] fails with
+/// [`Error::Unsupported`].
+///
+/// ```
+/// use jaic::target::Target;
+///
+/// assert!(jaic_cranelift::supports(
+///     Target::parse("x86_64-unknown-linux-gnu").unwrap()
+/// ));
+/// assert!(!jaic_cranelift::supports(
+///     Target::parse("aarch64-pc-windows-msvc").unwrap()
+/// ));
+/// ```
+#[must_use]
+pub fn supports(target: jaic::target::Target) -> bool {
+    isa::arch(target).is_ok()
+}
+
 /// Translate `program` to one native object file at `path`, as the caller of `jaic_llvm`'s
 /// `emit_objects` would get. Returns the objects written (always just `path`).
 ///

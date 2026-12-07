@@ -72,7 +72,16 @@ fn fixture() -> Fixture {
 }
 
 /// The backends each debugger test builds with: both write DWARF, and `CodeView` on Windows.
-const BACKENDS: [&str; 2] = ["llvm", "cranelift"];
+/// Cranelift only where it compiles for the host (not Windows on arm64).
+fn backends() -> Vec<&'static str> {
+    let mut backends = vec!["llvm"];
+
+    if jaic_cranelift::supports(jaic::target::Target::host()) {
+        backends.push("cranelift");
+    }
+
+    backends
+}
 
 /// Build the fixture with `backend` into `dir`; returns the executable.
 fn build(dir: &Path, backend: &str) -> PathBuf {
@@ -212,7 +221,7 @@ fn lldb_formatters() {
     let fixture = fixture();
     let dir = TempDir::new("visualizers-lldb");
 
-    for backend in BACKENDS {
+    for backend in backends() {
         let exe = build(&dir, backend);
         let mut command = Command::new(&lldb);
 
@@ -273,7 +282,7 @@ fn gdb_pretty_printers() {
     let fixture = fixture();
     let dir = TempDir::new("visualizers-gdb");
 
-    for backend in BACKENDS {
+    for backend in backends() {
         let exe = build(&dir, backend);
         let mut command = Command::new(&gdb);
 
@@ -350,7 +359,7 @@ fn cdb_natvis() {
     let dir = TempDir::new("visualizers-cdb");
     let natvis = script("jai.natvis");
 
-    for backend in BACKENDS {
+    for backend in backends() {
         let exe = build(&dir, backend);
 
         // `.nvload` the checked-in file, then the same commands with only what jaic embedded in
