@@ -1,6 +1,6 @@
 # Language reference
 
-What the Jai language and its compiler do, one page per topic. Every paragraph ends with the public sources it comes from. A citation is a key in square brackets after an at sign, with the time in the video after a comma; the key names a video, post or repository in the [source catalogue](../sources/README.md).
+What the Jai language and its compiler do, one page per topic. Every paragraph ends with the public sources it comes from.
 
 ## Sections
 
@@ -84,6 +84,8 @@ What the Jai language and its compiler do, one page per topic. Every paragraph e
 - [Targets and platforms](targets.md): Targets, cross-compilation and platform selection. 18 rules.
 
 ## How it is written
+
+A citation is a key in square brackets after an at sign, with the time in the video after a comma; the key names a video, post or repository in the [source catalogue](../sources/README.md).
 
 The rules are written from claims extracted from public videos, posts and code. Each claim has a source and a place in it; a rule cites the claims it states, up to three. The pages are regenerated as claims arrive; a page is rewritten only when its claims change.
 
