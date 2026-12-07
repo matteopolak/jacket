@@ -764,6 +764,14 @@ class Tiers(unittest.TestCase):
                         f",{leg['part']}," in leg["parts"] or leg["part"] == "checks"
                     )
 
+    def test_the_cross_target_stdlib_runs_only_in_the_full_tier(self):
+        parts = {leg["part"] for leg in ci_changes.test_matrix(False)}
+        self.assertFalse(parts & {"wasm32", "cross"})
+        text = (ROOT / ".github/workflows/ci.yml").read_text()
+        job = text[text.index("\n  test:\n") : text.index("\n  vscode-extension:\n")]
+        self.assertEqual(job.count("contains(matrix.parts, ',cross,')"), 5)
+        self.assertEqual(job.count("contains(matrix.parts, ',wasm32,')"), 1)
+
     def test_the_test_job_selects_steps_by_parts(self):
         text = (ROOT / ".github/workflows/ci.yml").read_text()
         job = text[text.index("\n  test:\n") : text.index("\n  vscode-extension:\n")]
@@ -782,7 +790,7 @@ class Tiers(unittest.TestCase):
 
     def test_host_independent_work_runs_on_linux_x64_only(self):
         legs = ci_changes.test_matrix(True)
-        for part in ("jai", "portability", "lint-windows", "lint-macos"):
+        for part in ("jai", "portability", "lint-windows", "lint-macos", "wasm32", "cross"):
             self.assertEqual(
                 {leg["runner"] for leg in legs if leg["part"] == part}, {"ubuntu-24.04"}
             )

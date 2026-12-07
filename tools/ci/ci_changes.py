@@ -124,6 +124,8 @@ def test_matrix(full):
         return legs + [
             leg(MAC, "rust", s, expr=f"({HOST_CRATES}) & {NOT_WASM}") for s in shards(2)
         ]
+    # The cross-target stdlib runs: wasm32 under node, and i686, s390x, armv7 and powerpc64.
+    legs += [leg(X64, part) for part in ("wasm32", "cross")]
     legs += [leg(ARM, "rust", s, expr=NOT_WASM) for s in shards(3)]
     legs += [leg(ARM, part) for part in ("targets", "lint", "diff", "split")]
     for host in (MAC, INTEL):
