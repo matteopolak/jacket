@@ -12,7 +12,7 @@ Branch_Node :: struct {
 Mixed :: Variant(*Branch_Node, s64);
 
 main :: () {
-    e: Earlier;
+    _early: Earlier;
     if Mixed.case_names[0] != "branch_node" exit(1);
     print("ok\n");
 }
