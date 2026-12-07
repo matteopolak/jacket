@@ -82,6 +82,12 @@ rules = { compiler = "allow", bool_comparison = "allow", identical_operands = "a
 paths = ["tests/**", "benchmarks/**", "stdlib/**/tests/**"]
 rules = { manual_memcpy = "allow", manual_array_find = "allow", useless_format = "allow", unsigned_range_end_minus_one = "allow", useless_resizable = "allow", shift_overflow = "allow", format_push_string = "allow" }
 
+# These library tests check that deprecated backtick forms and `#target_features` still compile,
+# so the compiler's warnings about them are what the tests exercise.
+[[lint.overrides]]
+paths = ["stdlib/Basic/tests/macro-push-context.jai", "stdlib/Compiler/tests/context-cleanup-and-flags.jai", "stdlib/Print_Color/tests/windows-console.jai", "stdlib/Extensions/SIMD/tests/cpu-dispatch.jai"]
+rules = { compiler = "allow" }
+
 # The freestanding runtime defines `memcpy` and `memmove` themselves, so their loops cannot call it.
 [[lint.overrides]]
 paths = ["stdlib/Runtime_Support/freestanding.jai"]
