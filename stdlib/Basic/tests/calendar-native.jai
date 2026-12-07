@@ -37,7 +37,7 @@ main :: () {
                 }
 
                 probe: P.timespec;
-                expected := timespec_to_apollo(.{ seconds + extra_seconds, cast(type_of(probe.tv_nsec)) nanos });
+                expected := timespec_to_apollo(.{ tv_sec = seconds + extra_seconds, tv_nsec = cast(type_of(probe.tv_nsec)) nanos });
                 actual := calendar_to_apollo(ct);
 
                 assert(compare_apollo_times(actual, expected) == 0);
@@ -46,7 +46,7 @@ main :: () {
             }
         }
 
-        before := to_calendar(timespec_to_apollo(.{ -1, 0 }));
+        before := to_calendar(timespec_to_apollo(.{ tv_sec = -1, tv_nsec = 0 }));
         collision := calendar_to_apollo(before);
 
         assert(collision.low == 0 && collision.high == 0);

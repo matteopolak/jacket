@@ -38,7 +38,7 @@ main :: () {
     P :: #import "POSIX";
 
     pause_before_first_call :: () {
-        request := P.timespec.{ 0, 30000000 };
+        request := P.timespec.{ tv_sec = 0, tv_nsec = 30000000 };
         remaining: P.timespec;
 
         while P.nanosleep(*request, *remaining) != 0 {

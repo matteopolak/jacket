@@ -17,7 +17,7 @@ main :: () {
     assert(Configured.seconds_since_init() >= 0);
 
     #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
-        epoch := Configured.timespec_to_apollo(.{ 0, 0 });
+        epoch := Configured.timespec_to_apollo(.{ tv_sec = 0, tv_nsec = 0 });
 
         assert(Configured.compare_apollo_times(epoch, Configured.APOLLO_TIME_FOR_JAN_1_1970) == 0);
         calendar := Configured.to_calendar(epoch);
@@ -29,7 +29,7 @@ main :: () {
         reference_seconds, reference_valid := to_float64_seconds(current_time_consensus());
 
         assert(configured_valid && reference_valid && configured_seconds - reference_seconds >= -2 && configured_seconds - reference_seconds <= 2);
-        pause := P.timespec.{ 0, 30000000 };
+        pause := P.timespec.{ tv_sec = 0, tv_nsec = 30000000 };
         remaining: P.timespec;
 
         while P.nanosleep(*pause, *remaining) != 0 {

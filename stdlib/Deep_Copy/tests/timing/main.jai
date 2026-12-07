@@ -5,7 +5,7 @@ D :: #import "Deep_Copy";
 P :: #import "POSIX";
 
 map_string :: (input: string, data: *void) -> string {
-    delay := P.timespec.{ 0, 20000000 };
+    delay := P.timespec.{ tv_sec = 0, tv_nsec = 20000000 };
     status := P.nanosleep(*delay, null);
     if status != 0 exit(2);
     return input;

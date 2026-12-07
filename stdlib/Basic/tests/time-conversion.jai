@@ -39,11 +39,11 @@ main :: () {
     assert(invalid.low == APOLLO_TIME_INVALID.low && invalid.high == APOLLO_TIME_INVALID.high);
 
     #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
-        epoch := timespec_to_apollo(.{ 0, 0 });
+        epoch := timespec_to_apollo(.{ tv_sec = 0, tv_nsec = 0 });
 
         assert(epoch.low == APOLLO_TIME_FOR_JAN_1_1970.low && epoch.high == APOLLO_TIME_FOR_JAN_1_1970.high);
 
-        bad := timespec_to_apollo(.{ 0, 1000000000 });
+        bad := timespec_to_apollo(.{ tv_sec = 0, tv_nsec = 1000000000 });
 
         assert(compare_apollo_times(bad, APOLLO_TIME_INVALID) == 0);
         calendar := to_calendar(epoch);
@@ -63,7 +63,7 @@ main :: () {
         normalized := to_calendar(calendar_to_apollo(calendar));
 
         assert(normalized.year == 2100 && normalized.month_starting_at_0 == 2 && normalized.day_of_month_starting_at_0 == 0);
-        prior := timespec_to_apollo(.{ -1, 0 });
+        prior := timespec_to_apollo(.{ tv_sec = -1, tv_nsec = 0 });
 
         collision := calendar_to_apollo(to_calendar(prior));
 
