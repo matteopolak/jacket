@@ -260,6 +260,27 @@ fn volatile_accesses_use_the_targets_byte_order() {
     }
 }
 
+/// The runtime's 128-bit integer routines, which every target but x86-64 and arm64 Linux and
+/// macOS calls, read and write their operands in the target's word order.
+#[test]
+fn wide_integer_routines_use_the_targets_word_order() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/compiler/targets/wide-integer-order.jai");
+
+    for (target, words) in [
+        ("x86_64-unknown-linux-gnu", "0 64"),
+        ("i686-unknown-linux-gnu", "0 64"),
+        ("s390x-unknown-linux-gnu", "64 0"),
+        ("powerpc64-unknown-linux-gnu", "64 0"),
+    ] {
+        assert_eq!(
+            run(target, &source),
+            format!("true true\ntrue true\n{words}\n"),
+            "{target}"
+        );
+    }
+}
+
 /// A program for the Arduino Uno board (2-byte pointers) passes compile-time checks: the
 /// compiler's own compile-time buffers fit the 16-bit address window. A check writes no
 /// executable, so the board writes no linker script beside it.

@@ -304,9 +304,15 @@ round_wide :: (value: *Wide, base: s64, negative: bool, format: Fused_Format) ->
 
 // IEEE binary128.
 
+// As it sits in memory: the word order is the target's byte order.
 Quad :: struct {
-    low: u64;
-    high: u64;
+    #if BIG_ENDIAN {
+        high: u64;
+        low: u64;
+    } else {
+        low: u64;
+        high: u64;
+    }
 }
 
 QUAD_FORMAT :: Fused_Format.{ 113, -16494, 16383 };
@@ -314,7 +320,7 @@ QUAD_FRACTION_HIGH: u64 : 0x0000_ffff_ffff_ffff;
 QUAD_IMPLICIT_HIGH: u64 : 0x0001_0000_0000_0000;
 QUAD_INFINITY_HIGH: u64 : 0x7fff_0000_0000_0000;
 QUAD_QUIET_BIT: u64 : 0x0000_8000_0000_0000;
-QUAD_DEFAULT_NAN :: Quad.{ 0, 0x7fff_8000_0000_0000 };
+QUAD_DEFAULT_NAN :: Quad.{ low = 0, high = 0x7fff_8000_0000_0000 };
 
 Quad_Kind :: enum u8 {
     ZERO;
@@ -365,14 +371,14 @@ quad_parts :: (low: u64, high: u64) -> Quad_Parts #no_context {
 // The binary128 holding a rounded value.
 quad_from :: (rounded: Rounded) -> Quad #no_context {
     sign := ifx rounded.negative then SIGN_BIT else 0;
-    if rounded.infinite return .{ 0, sign | QUAD_INFINITY_HIGH };
+    if rounded.infinite return .{ low = 0, high = sign | QUAD_INFINITY_HIGH };
 
     high := rounded.high;
     low := rounded.low;
     exponent := rounded.exponent;
     length := bit_length(high, low);
 
-    if length == 0 return .{ 0, sign };
+    if length == 0 return .{ low = 0, high = sign };
 
     // Normalize to 113 bits unless that would go below the smallest exponent (subnormal).
     shift := QUAD_FORMAT.precision - length;
@@ -385,13 +391,13 @@ quad_from :: (rounded: Rounded) -> Quad #no_context {
         exponent -= shift;
     }
 
-    if bit_length(high, low) < QUAD_FORMAT.precision return .{ low, sign | high };
+    if bit_length(high, low) < QUAD_FORMAT.precision return .{ low = low, high = sign | high };
 
-    return .{ low, sign | ((cast(u64) (exponent + 16495)) << 48) | (high & QUAD_FRACTION_HIGH) };
+    return .{ low = low, high = sign | ((cast(u64) (exponent + 16495)) << 48) | (high & QUAD_FRACTION_HIGH) };
 }
 
 quiet :: (low: u64, high: u64) -> Quad #no_context {
-    return .{ low, high | QUAD_QUIET_BIT };
+    return .{ low = low, high = high | QUAD_QUIET_BIT };
 }
 
 // Rounds the exact value (high:low) * 2^exponent, which needs at most 128 bits, to binary128.
@@ -410,18 +416,18 @@ quad_add :: (a_low: u64, a_high: u64, b_low: u64, b_high: u64) -> Quad #no_conte
 
     if a.kind == .INFINITE {
         if b.kind == .INFINITE && a.negative != b.negative return QUAD_DEFAULT_NAN;
-        return .{ a_low, a_high };
+        return .{ low = a_low, high = a_high };
     }
 
-    if b.kind == .INFINITE return .{ b_low, b_high };
+    if b.kind == .INFINITE return .{ low = b_low, high = b_high };
 
     if a.kind == .ZERO {
         // -0 + -0 is -0; +0 + -0 is +0.
-        if b.kind == .ZERO return .{ 0, ifx a.negative && b.negative then SIGN_BIT else 0 };
-        return .{ b_low, b_high };
+        if b.kind == .ZERO return .{ low = 0, high = ifx a.negative && b.negative then SIGN_BIT else 0 };
+        return .{ low = b_low, high = b_high };
     }
 
-    if b.kind == .ZERO return .{ a_low, a_high };
+    if b.kind == .ZERO return .{ low = a_low, high = a_high };
 
     // An addend more than 116 places below the other's top bit only decides rounding as a
     // nonzero sticky amount: any value below 2^(top - 115) rounds the same, so use 2^(top - 118)
@@ -446,7 +452,7 @@ quad_add :: (a_low: u64, a_high: u64, b_low: u64, b_high: u64) -> Quad #no_conte
     add_shifted(*left, a.high, a.low, a.exponent - base);
     add_shifted(*right, b.high, b.low, b.exponent - base);
     negative, zero := combine(*left, a.negative, *right, b.negative);
-    if zero return .{ 0, 0 };
+    if zero return .{ low = 0, high = 0 };
 
     return quad_from(round_wide(*left, base, negative, QUAD_FORMAT));
 }
@@ -463,10 +469,10 @@ quad_multiply :: (a_low: u64, a_high: u64, b_low: u64, b_high: u64) -> Quad #no_
 
     if a.kind == .INFINITE || b.kind == .INFINITE {
         if a.kind == .ZERO || b.kind == .ZERO return QUAD_DEFAULT_NAN;
-        return .{ 0, sign | QUAD_INFINITY_HIGH };
+        return .{ low = 0, high = sign | QUAD_INFINITY_HIGH };
     }
 
-    if a.kind == .ZERO || b.kind == .ZERO return .{ 0, sign };
+    if a.kind == .ZERO || b.kind == .ZERO return .{ low = 0, high = sign };
 
     // (a.high:a.low) * (b.high:b.low) as four 64-bit products, each a 128-bit term.
     product: Wide;
@@ -495,17 +501,17 @@ quad_divide :: (a_low: u64, a_high: u64, b_low: u64, b_high: u64) -> Quad #no_co
 
     if a.kind == .INFINITE {
         if b.kind == .INFINITE return QUAD_DEFAULT_NAN;
-        return .{ 0, sign | QUAD_INFINITY_HIGH };
+        return .{ low = 0, high = sign | QUAD_INFINITY_HIGH };
     }
 
-    if b.kind == .INFINITE return .{ 0, sign };
+    if b.kind == .INFINITE return .{ low = 0, high = sign };
 
     if b.kind == .ZERO {
         if a.kind == .ZERO return QUAD_DEFAULT_NAN;
-        return .{ 0, sign | QUAD_INFINITY_HIGH };
+        return .{ low = 0, high = sign | QUAD_INFINITY_HIGH };
     }
 
-    if a.kind == .ZERO return .{ 0, sign };
+    if a.kind == .ZERO return .{ low = 0, high = sign };
 
     // Both significands to exactly 113 bits, then 116 quotient bits by long division:
     // quotient = floor(dividend * 2^115 / divisor), between 2^114 and 2^116.
@@ -620,9 +626,9 @@ magnitude :: (value: *Words, signed: bool) -> negative: bool, high: u64, low: u6
 
 // `negative` high:low as a 128-bit integer.
 signed_words :: (negative: bool, high: u64, low: u64) -> Words #no_context {
-    if !negative return .{ low, high };
+    if !negative return .{ low = low, high = high };
     negated_high, negated_low := negate(high, low);
-    return .{ negated_low, negated_high };
+    return .{ low = negated_low, high = negated_high };
 }
 
 // The float64 nearest to the integer high:low rounded at `format` (a float32 format gives a
@@ -642,15 +648,15 @@ integer_to_float :: (negative: bool, high: u64, low: u64, format: Fused_Format) 
 // The integer part of significand * 2^exponent as a 128-bit integer: toward zero, saturating at
 // the bounds of `s128` (`signed`) or `u128`.
 saturate :: (negative: bool, significand_high: u64, significand_low: u64, exponent: s64, signed: bool) -> Words #no_context {
-    if negative && !signed return .{ 0, 0 };
+    if negative && !signed return .{ low = 0, high = 0 };
 
     length := bit_length(significand_high, significand_low) + exponent;
     room := ifx signed then 127 else 128;
 
     if length > room {
-        if !signed return .{ 0xffff_ffff_ffff_ffff, 0xffff_ffff_ffff_ffff };
-        if negative return .{ 0, SIGN_BIT };
-        return .{ 0xffff_ffff_ffff_ffff, 0x7fff_ffff_ffff_ffff };
+        if !signed return .{ low = 0xffff_ffff_ffff_ffff, high = 0xffff_ffff_ffff_ffff };
+        if negative return .{ low = 0, high = SIGN_BIT };
+        return .{ low = 0xffff_ffff_ffff_ffff, high = 0x7fff_ffff_ffff_ffff };
     }
 
     high, low: u64;
@@ -670,11 +676,11 @@ float_to_words :: (x: float64, signed: bool) -> Words #no_context {
     negative := (bits & SIGN_BIT) != 0;
 
     if !is_finite(x) {
-        if (bits & FRACTION_BITS) != 0 return .{ 0, 0 }; // NaN
+        if (bits & FRACTION_BITS) != 0 return .{ low = 0, high = 0 }; // NaN
         return saturate(negative, 0xffff_ffff_ffff_ffff, 0xffff_ffff_ffff_ffff, 128, signed);
     }
 
-    if (bits & ~SIGN_BIT) == 0 return .{ 0, 0 };
+    if (bits & ~SIGN_BIT) == 0 return .{ low = 0, high = 0 };
 
     significand, exponent := split_float(x);
 
@@ -702,8 +708,8 @@ multiply_magnitudes :: (a_high: u64, a_low: u64, b_high: u64, b_low: u64) -> hig
 // Unsigned high:low / divisor by long division: the quotient and the remainder.
 divide_magnitudes :: (high: u64, low: u64, divisor_high: u64, divisor_low: u64) -> quotient: Words, remainder: Words #no_context #no_aoc {
     if high == 0 && divisor_high == 0 {
-        if divisor_low == 0 return .{ 0, 0 }, .{ 0, 0 };
-        return .{ low / divisor_low, 0 }, .{ low % divisor_low, 0 };
+        if divisor_low == 0 return .{ low = 0, high = 0 }, .{ low = 0, high = 0 };
+        return .{ low = low / divisor_low, high = 0 }, .{ low = low % divisor_low, high = 0 };
     }
 
     quotient: Words;
@@ -726,7 +732,7 @@ divide_magnitudes :: (high: u64, low: u64, divisor_high: u64, divisor_low: u64) 
         }
     }
 
-    return quotient, .{ remainder_low, remainder_high };
+    return quotient, .{ low = remainder_low, high = remainder_high };
 }
 
 // The quotient takes the operands' combined sign, the remainder the dividend's.
@@ -742,7 +748,7 @@ divide :: (dst: *Words, a: *Words, b: *Words, signed: bool, remainder: bool) #no
 // A binary128 to a 128-bit integer: toward zero, saturating, NaN is 0.
 quad_to_words :: (low: u64, high: u64, signed: bool) -> Words #no_context {
     parts := quad_parts(low, high);
-    if parts.kind == .NAN || parts.kind == .ZERO return .{ 0, 0 };
+    if parts.kind == .NAN || parts.kind == .ZERO return .{ low = 0, high = 0 };
     if parts.kind == .INFINITE return saturate(parts.negative, 0xffff_ffff_ffff_ffff, 0xffff_ffff_ffff_ffff, 128, signed);
 
     return saturate(parts.negative, parts.high, parts.low, parts.exponent, signed);
@@ -756,10 +762,10 @@ extend :: (x: float64) -> Quad #no_context {
     if !is_finite(x) {
         // Infinity, or NaN with its payload moved to the top of the wider fraction.
         fraction := bits & FRACTION_BITS;
-        return .{ fraction << 60, sign | QUAD_INFINITY_HIGH | (fraction >> 4) };
+        return .{ low = fraction << 60, high = sign | QUAD_INFINITY_HIGH | (fraction >> 4) };
     }
 
-    if (bits & ~SIGN_BIT) == 0 return .{ 0, sign };
+    if (bits & ~SIGN_BIT) == 0 return .{ low = 0, high = sign };
 
     significand, exponent := split_float(x);
 
@@ -772,16 +778,23 @@ S64_MAX :: 0x7fff_ffff_ffff_ffff;
 // The entry points the compiler calls, through Runtime_Support. A 16-byte operand or result is
 // passed by address.
 
-// An `s128` or `u128`, low word first.
+// An `s128` or `u128` as it sits in memory: the low word first unless the target is big-endian.
 Words :: struct {
-    low: u64;
-    high: u64;
+    #if BIG_ENDIAN {
+        high: u64;
+        low: u64;
+    } else {
+        low: u64;
+        high: u64;
+    }
 }
+
+BIG_ENDIAN :: ARCHITECTURE == .S390X || ARCHITECTURE == .POWERPC64;
 
 // The low 128 bits of the product, the same for `s128` and `u128`.
 int128_multiply :: (dst: *Words, a: *Words, b: *Words) #c_call #no_aoc {
     high, low := multiply_wide(a.low, b.low);
-    dst.* = .{ low, high + a.high * b.low + a.low * b.high };
+    dst.* = .{ low = low, high = high + a.high * b.low + a.low * b.high };
 }
 
 s128_multiply_overflows :: (a: *Words, b: *Words) -> bool #c_call {
@@ -822,13 +835,13 @@ u128_remainder :: (dst: *Words, a: *Words, b: *Words) #c_call {
 int128_shift_left :: (dst: *Words, a: *Words, amount: u64) #c_call {
     count := ifx amount > 128 then 128 else cast(s64) amount;
     high, low := shift_left(a.high, a.low, count);
-    dst.* = .{ low, high };
+    dst.* = .{ low = low, high = high };
 }
 
 u128_shift_right :: (dst: *Words, a: *Words, amount: u64) #c_call {
     count := ifx amount > 128 then 128 else cast(s64) amount;
     high, low := shift_right(a.high, a.low, count);
-    dst.* = .{ low, high };
+    dst.* = .{ low = low, high = high };
 }
 
 // For a negative value the arithmetic shift is the logical one between two complements.
@@ -837,10 +850,10 @@ s128_shift_right :: (dst: *Words, a: *Words, amount: u64) #c_call {
 
     if (a.high & SIGN_BIT) == 0 {
         high, low := shift_right(a.high, a.low, count);
-        dst.* = .{ low, high };
+        dst.* = .{ low = low, high = high };
     } else {
         high, low := shift_right(~a.high, ~a.low, count);
-        dst.* = .{ ~low, ~high };
+        dst.* = .{ low = ~low, high = ~high };
     }
 }
 
@@ -887,7 +900,7 @@ float128_divide :: (dst: *Quad, a: *Quad, b: *Quad) #c_call {
 }
 
 float128_negate :: (dst: *Quad, a: *Quad) #c_call {
-    dst.* = .{ a.low, a.high ^ SIGN_BIT };
+    dst.* = .{ low = a.low, high = a.high ^ SIGN_BIT };
 }
 
 // -1, 0 or 1 as a < b, a == b, a > b; 2 when either is NaN.
