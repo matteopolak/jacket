@@ -189,7 +189,7 @@
 
         if length == 0 || length >= PATH_BUFFER_UNITS return false;
 
-        file := Windows_Api.CreateFileW(name.data, GENERIC_READ, FILE_SHARE_ALL, null, Windows_Api.OPEN_EXISTING, Windows_Api.FILE_ATTRIBUTE_NORMAL | Windows_Api.FILE_FLAG_OVERLAPPED, null);
+        file := Windows_Api.CreateFileW(name.data, Windows_Api.GENERIC_READ, FILE_SHARE_ALL, null, Windows_Api.OPEN_EXISTING, Windows_Api.FILE_ATTRIBUTE_NORMAL | Windows_Api.FILE_FLAG_OVERLAPPED, null);
         if file == Windows_Api.INVALID_HANDLE_VALUE return false;
 
         defer Windows_Api.CloseHandle(file);
@@ -281,7 +281,7 @@
         handles[0] = as_handle(state.ring_event);
         handles[1] = as_handle(state.stop_event);
 
-        while Windows_Api.WaitForMultipleObjects(2, handles.data, 0, INFINITE) == Windows_Api.WAIT_OBJECT_0 {
+        while Windows_Api.WaitForMultipleObjects(2, handles.data, 0, Windows_Api.INFINITE) == Windows_Api.WAIT_OBJECT_0 {
             iocp_post(state.port, KEY_RING);
         }
 
@@ -402,7 +402,7 @@
             result: s64;
 
             if error == 0 result = cast(s64) cqe.information;
-            else if error == ERROR_HANDLE_EOF result = 0;
+            else if error == Windows_Api.ERROR_HANDLE_EOF result = 0;
             else result = -error;
 
             finish_op(scheduler, op, result);

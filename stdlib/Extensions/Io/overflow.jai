@@ -143,9 +143,7 @@
         if compare_and_swap(*handler_installed, 0, 1) {
             action: POSIX.sigaction_t;
 
-            #if OS == .MACOS action.__sigaction_u.__sa_sigaction = overflow_handler;
-            else #if OS == .LINUX action.__sigaction_handler.sa_sigaction = overflow_handler;
-            else action.sa_sigaction = overflow_handler;
+            action.sa_sigaction = overflow_handler;
             action.sa_flags = FLAG_SIGINFO | FLAG_ONSTACK;
             POSIX.sigemptyset(*action.sa_mask);
 

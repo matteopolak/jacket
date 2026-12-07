@@ -29,14 +29,7 @@
     LPFN_CONNECTEX :: #type (s: SOCKET, name: *Winsock.sockaddr, namelen: s32, lpSendBuffer: *void, dwSendDataLength: u32, lpdwBytesSent: *u32, lpOverlapped: *Windows_Api.OVERLAPPED) -> Windows_Api.BOOL #c_call;
     RTL_NT_STATUS_TO_DOS_ERROR :: #type (Status: s32) -> u32 #c_call;
 
-    INFINITE :: 0xffff_ffff;
-    ERROR_TIMEOUT :: 1460;
-    ERROR_HANDLE_EOF :: 38;
-    GENERIC_READ :: 0x8000_0000;
-    GENERIC_WRITE :: 0x4000_0000;
-    FILE_APPEND_DATA :: 0x4;
     FILE_SHARE_ALL :: Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE;
-    INVALID_FILE_ATTRIBUTES :: 0xffff_ffff;
 
     SIO_GET_EXTENSION_FUNCTION_POINTER :: 0xC800_0006;
     SO_UPDATE_ACCEPT_CONTEXT :: 0x700B;
@@ -214,10 +207,10 @@
         access: u32;
         write := (flags & 3) != O_RDONLY;
 
-        if (flags & 3) == O_RDWR access = GENERIC_READ | GENERIC_WRITE;
-        else if (flags & O_APPEND) access = FILE_APPEND_DATA;
-        else if write access = GENERIC_WRITE;
-        else access = GENERIC_READ;
+        if (flags & 3) == O_RDWR access = Windows_Api.GENERIC_READ | Windows_Api.GENERIC_WRITE;
+        else if (flags & O_APPEND) access = Windows_Api.FILE_APPEND_DATA;
+        else if write access = Windows_Api.GENERIC_WRITE;
+        else access = Windows_Api.GENERIC_READ;
 
         creation := Windows_Api.FILE_CREATION_DISPOSITION.OPEN_EXISTING;
 
@@ -235,7 +228,7 @@
             // Opening a directory for writing is "access denied" here; say what is wrong.
             if error == E_ACCES {
                 attributes := Windows_Api.GetFileAttributesW(wide);
-                if attributes != INVALID_FILE_ATTRIBUTES && (attributes & Windows_Api.FILE_ATTRIBUTE_DIRECTORY) != 0 return -E_ISDIR;
+                if attributes != Windows_Api.INVALID_FILE_ATTRIBUTES && (attributes & Windows_Api.FILE_ATTRIBUTE_DIRECTORY) != 0 return -E_ISDIR;
             }
 
             return -error;

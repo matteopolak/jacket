@@ -29,9 +29,7 @@ catch_interrupts :: () {
         if compare_and_swap(*interrupt_installed, 0, 1) {
             action: POSIX.sigaction_t;
 
-            #if OS == .MACOS action.__sigaction_u.__sa_sigaction = interrupt_handler;
-            else #if OS == .LINUX action.__sigaction_handler.sa_sigaction = interrupt_handler;
-            else action.sa_sigaction = interrupt_handler;
+            action.sa_sigaction = interrupt_handler;
             action.sa_flags = FLAG_SIGINFO;
             POSIX.sigemptyset(*action.sa_mask);
 

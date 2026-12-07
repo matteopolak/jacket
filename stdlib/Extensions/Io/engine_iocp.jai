@@ -263,7 +263,7 @@ Iocp_State :: struct {
         error := win_error();
 
         // A read that starts at or beyond the end is a normal end of file.
-        if !succeeded && error == ERROR_HANDLE_EOF {
+        if !succeeded && error == Windows_Api.ERROR_HANDLE_EOF {
             op.result = 0;
             op.state = .DONE;
 
@@ -290,7 +290,7 @@ Iocp_State :: struct {
             ring_drain(scheduler, engine);
         }
 
-        milliseconds: u32 = INFINITE;
+        milliseconds: u32 = Windows_Api.INFINITE;
         if timeout >= 0 milliseconds = cast(u32) min((timeout + NANOSECONDS_PER_MILLISECOND - 1) / NANOSECONDS_PER_MILLISECOND, 0x7fff_fff0);
 
         // A lost event must never hang a fiber: while the ring owns operations, look at it now and then.
@@ -303,7 +303,7 @@ Iocp_State :: struct {
             error := win_error();
 
             // The extended call reports a timeout as either code, depending on the Windows version.
-            assert(error == Windows_Api.WAIT_TIMEOUT || error == ERROR_TIMEOUT, "Io: GetQueuedCompletionStatusEx failed (%)", error);
+            assert(error == Windows_Api.WAIT_TIMEOUT || error == Windows_Api.ERROR_TIMEOUT, "Io: GetQueuedCompletionStatusEx failed (%)", error);
 
             return;
         }
@@ -367,7 +367,7 @@ Iocp_State :: struct {
             case .READ; #through;
             case .WRITE;
                 if error == 0 result = bytes;
-                else if error == ERROR_HANDLE_EOF result = 0;
+                else if error == Windows_Api.ERROR_HANDLE_EOF result = 0;
                 else if bytes > 0 && error == E_CANCELED result = bytes;
                 else result = -error;
         }
