@@ -268,9 +268,10 @@ def run(args: argparse.Namespace) -> int:
     out = args.out or output_dir('bench', f'wiki-{platform_name()}.json')
     release = args.release or wiki_release.latest()
     compiler = wiki_release.jaic(release, platform_name())
-    # The release uses the standard library and native libraries shipped beside it, not the checkout's.
-    for name in ('JAIC_STDLIB', 'JAIC_NATIVE_LIBS'):
-        os.environ.pop(name, None)
+    # The release uses the standard library and native libraries shipped beside it, not the checkout's; the
+    # corpus programs link the same native libraries.
+    os.environ.pop('JAIC_STDLIB', None)
+    os.environ['JAIC_NATIVE_LIBS'] = str(compiler.parent / 'native-libs' / platform_name())
     plan = backend_plan(compiler, args.backends)
     print('code generators: ' + '; '.join(f"{mode} {', '.join(names) or 'none'}" for mode, names in plan.items()),
           file=sys.stderr)

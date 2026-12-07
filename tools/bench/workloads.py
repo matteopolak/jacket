@@ -29,8 +29,10 @@ BUILD_NATIVE_LIBS = 'PYTHONPATH=tools python3 tools/native/build_native_libs.py'
 
 
 def native_libs_dir() -> Path:
-    """Where tools/native/build_native_libs.py puts this host's libraries."""
-    return shared_output_dir('native-libs') / host_platform()
+    """This host's native libraries: `JAIC_NATIVE_LIBS` when set (a release's `native-libs/<platform>`), else
+    where tools/native/build_native_libs.py puts them."""
+    chosen = os.environ.get('JAIC_NATIVE_LIBS')
+    return Path(chosen) if chosen else shared_output_dir('native-libs') / host_platform()
 
 
 # Programs worth looking for inside a `sh -c` setup script.
@@ -187,7 +189,7 @@ class CorpusProject:
         if not self.native_libs:
             return env
         libs = str(native_libs_dir())
-        env = {**env, 'JAIC_NATIVE_LIBS': env.get('JAIC_NATIVE_LIBS') or libs}
+        env = {**env, 'JAIC_NATIVE_LIBS': libs}
         if sys.platform == 'win32':
             env['PATH'] = os.pathsep.join([libs, env['PATH']]) if env.get('PATH') else libs
         return env
