@@ -479,7 +479,14 @@ impl Exporter<'_> {
 
         self.imported_members = defined.map_or_else(Vec::new, |ty| self.used_members(ty, lit.span));
 
+        let polymorphic = defined.is_none() && !lit.params.is_empty();
+
+        self.unbound_params += usize::from(polymorphic);
+
         let block = self.block(&lit.body, 2, lit.span);
+
+        self.unbound_params -= usize::from(polymorphic);
+
         let arguments = if lit.params.is_empty() {
             0
         } else {
