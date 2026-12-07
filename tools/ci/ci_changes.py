@@ -102,6 +102,11 @@ def shards(count):
 MACOS_TIMEOUT = 150
 
 
+# Linux x64 checks the stdlib for every target and type-checks its tests for every OS in this many
+# parts, each about 30 minutes on CI against the job's 45.
+TARGETS_PARTS = 5
+
+
 def leg(host, part, shard="1/1", parts=None, **extra):
     """A leg of the `test` job. `parts` lists the parts whose steps the leg runs, as ",a,b," (the
     steps test `contains(matrix.parts, ',a,')`); it is the leg's own `part` unless a leg merges several."""
@@ -117,7 +122,7 @@ def test_matrix(full):
     Jai lint and the backend agreement, which share one debug build of jaic). Full Intel
     shares target checks and docs through `targets_part`, independently of native Rust's `shard`."""
     legs = [leg(X64, "rust", s) for s in shards(6)]
-    legs += [leg(X64, "targets", s) for s in shards(3)]
+    legs += [leg(X64, "targets", s) for s in shards(TARGETS_PARTS)]
     parts = ("jai", "lint", "portability", "lint-windows", "lint-macos", "diff")
     legs += [leg(X64, part) for part in parts]
     if not full:
