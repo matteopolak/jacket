@@ -99,13 +99,30 @@ def drop_sections(text: str, headings: set[str]) -> str:
     return "\n".join(out)
 
 
+def anchor(heading: str) -> str:
+    """The `#fragment` GitHub gives a heading: lower case, punctuation dropped, spaces as dashes."""
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+
+
+def split_sections(text: str) -> tuple[str, list[tuple[str, str]]]:
+    """The text before the first `## ` heading, and each `## ` section after it as (heading, body without it)."""
+    head: list[str] = []
+    sections: list[tuple[str, list[str]]] = []
+    for line, code in fenced_lines(text):
+        if not code and line.startswith("## "):
+            sections.append((line[3:].strip(), []))
+            continue
+        (sections[-1][1] if sections else head).append(line)
+    return "\n".join(head), [(title, "\n".join(body)) for title, body in sections]
+
+
 def demote_headings(text: str, by: int) -> str:
-    """Every heading of `text` moved `by` levels down, to at most `######`."""
+    """Every heading of `text` moved `by` levels down (up when negative), staying between `#` and `######`."""
     out = []
     for line, code in fenced_lines(text):
         match = None if code else HEADING.match(line)
         if match:
-            line = "#" * min(6, len(match.group(1)) + by) + " " + match.group(2)
+            line = "#" * max(1, min(6, len(match.group(1)) + by)) + " " + match.group(2)
         out.append(line)
     return "\n".join(out)
 
@@ -145,7 +162,8 @@ def retarget(
 ) -> str:
     """Where a link in the repository file `source` leads on the wiki.
 
-    A link to a doc that is a wiki page goes to the page (the `#fragment` kept); any other repository file goes to
+    A link to a doc that is a wiki page goes to the page (the `#fragment` kept), or to the page a `doc.md#fragment`
+    entry names; any other repository file goes to
     GitHub (a folder to its tree), an image to its raw file. Web links and `#fragments` stay as they are.
     """
     if target.startswith("<") and target.endswith(">"):
@@ -157,6 +175,9 @@ def retarget(
     if resolved.startswith(".."):
         raise ValueError(f"{source}: the link {target} leaves the repository")
     suffix = "#" + fragment if fragment else ""
+    if fragment and f"{resolved}#{fragment}" in pages:
+        # A heading that moved to a page of its own (a split guide); the entry names the page and its fragment.
+        return pages[f"{resolved}#{fragment}"]
     if resolved in pages:
         return pages[resolved] + suffix
     if image:

@@ -33,6 +33,8 @@ from toolkit.repo import ROOT
 from wiki_citations import Catalogue, move_citations
 from wiki_markdown import (
     REPO_URL,
+    anchor,
+    demote_headings,
     drop_sections,
     drop_title,
     fenced_lines,
@@ -43,6 +45,7 @@ from wiki_markdown import (
     page_name,
     plain,
     rewrite_links,
+    split_sections,
     title_of,
 )
 from wiki_stdlib import Module, module_page, module_summary, modules, read_models
@@ -65,10 +68,12 @@ class Guide:
     path: str
     label: str
     drop: frozenset[str] = frozenset()
+    # One page for the text before the first `## ` heading, and one under it for each `## ` section.
+    split: bool = False
 
 
-def guide(path: str, label: str, *drop: str) -> Guide:
-    return Guide(path, label, frozenset(drop))
+def guide(path: str, label: str, *drop: str, split: bool = False) -> Guide:
+    return Guide(path, label, frozenset(drop), split)
 
 
 # The user-facing tool docs, in sidebar order. The developer and CI docs of docs/README.md ("Compiler", "Native and
@@ -98,7 +103,7 @@ TOOL_GROUPS: list[tuple[str, list[Guide]]] = [
             guide("docs/tools/jaifmt.md", "jaifmt"),
             guide("docs/tools/jaifmt-rules.md", "Format rules"),
             guide("docs/tools/jailint.md", "jailint"),
-            guide("docs/reference/lint-rules.md", "Lint rules"),
+            guide("docs/reference/lint-rules.md", "Lint rules", split=True),
             guide("docs/tools/argdef.md", "argdef"),
         ],
     ),
@@ -136,6 +141,7 @@ class Page:
     label: str  # the sidebar text
     text: str
     group: str = ""  # a sub-heading of the section in the sidebar and its index page
+    parent: str = ""  # the page this one is a section of (a split guide); left out of the sidebar
 
 
 @dataclass
@@ -289,6 +295,8 @@ def build(root: Path, models: dict[str, dict] | None = None, jaic: Path | None =
     for _, guides in tools:
         for item in guides:
             docs.names[item.path] = page_name("Tools", item.label)
+            if item.split:
+                name_sections(docs, item)
 
     book_name = str(docs.toml["doc"].get("book", {}).get("name", "Learn")).lower()
     learn_url = f"{SITE}/{book_name}"
@@ -305,7 +313,10 @@ def build(root: Path, models: dict[str, dict] | None = None, jaic: Path | None =
 
     for group, guides in tools:
         for item in guides:
-            site.add(Page(docs.names[item.path], "Tools", item.label, docs.render(item.path, item.label, drop=item.drop), group))
+            if item.split:
+                add_split_guide(site, docs, item, group)
+            else:
+                site.add(Page(docs.names[item.path], "Tools", item.label, docs.render(item.path, item.label, drop=item.drop), group))
     site.add(Page("Tools", "Tools", "Overview", tools_index(site, tools, docs)))
 
     resolve = jaidoc_links(found)
@@ -317,6 +328,37 @@ def build(root: Path, models: dict[str, dict] | None = None, jaic: Path | None =
     site.add(Page("Home", "Home", "Home", home(docs, site)))
     site.add(Page("_Sidebar", "", "", sidebar(site, docs)))
     return site
+
+
+def section_pages(docs: Docs, item: Guide) -> tuple[str, list[tuple[str, str, str]]]:
+    """A split guide's opening text and its sections as (page name, heading, body)."""
+    head, sections = split_sections(drop_sections(docs.read(item.path), MAINTAINER_SECTIONS | item.drop))
+    return head, [(page_name("Tools", item.label, plain(title)), title, body) for title, body in sections]
+
+
+def name_sections(docs: Docs, item: Guide) -> None:
+    """Map each heading of a split guide's sections to its page, so `guide.md#heading` links find it."""
+    for name, title, body in section_pages(docs, item)[1]:
+        docs.names[f"{item.path}#{anchor(plain(title))}"] = name
+        for line, code in fenced_lines(body):
+            if not code and line.startswith("#"):
+                fragment = anchor(plain(line.lstrip("#")))
+                docs.names[f"{item.path}#{fragment}"] = f"{name}#{fragment}"
+
+
+def add_split_guide(site: Site, docs: Docs, item: Guide, group: str) -> None:
+    """A long guide as one page for its opening and one under it for each `## ` section."""
+    file = posixpath.basename(item.path)
+
+    def local(text: str) -> str:
+        # In-page links name the file, so they reach the section page that holds their heading.
+        return "\n".join(line if code else line.replace("](#", f"]({file}#") for line, code in fenced_lines(text))
+
+    head, sections = section_pages(docs, item)
+    site.add(Page(docs.names[item.path], "Tools", item.label, docs.render(item.path, item.label, drop=item.drop, edit=lambda _: local(head)), group))
+    for name, title, body in sections:
+        text = f"# {title}\n\n" + demote_headings(body.strip("\n"), -1)
+        site.add(Page(name, "Tools", plain(title), docs.render(item.path, plain(title), edit=lambda _, t=text: local(t)), group, docs.names[item.path]))
 
 
 def footer(path: str) -> str:
@@ -403,7 +445,7 @@ def sidebar(site: Site, docs: Docs) -> str:
     out += ["", "<details>", "<summary><b>Language reference</b></summary>", "", "- [Overview](Language-reference)"]
     out += [f"- [{p.label}]({p.name})" for p in site.section("Language") if p.name != "Language-reference"]
     out += ["", "</details>", "", "### [Tools](Tools)"]
-    tool_pages = [p for p in site.section("Tools") if p.name != "Tools"]
+    tool_pages = [p for p in site.section("Tools") if p.name != "Tools" and not p.parent]
     for group in dict.fromkeys(p.group for p in tool_pages):
         out += ["", f"**{group}**", ""]
         out += [f"- [{p.label}]({p.name})" for p in tool_pages if p.group == group]

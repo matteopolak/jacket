@@ -240,6 +240,27 @@ class PageTests(Fixture):
         self.assertIn("[the second](Learn-Second#part)", page)
         self.assertIn("```jai\nmain :: () {}\n```", page)
 
+    def test_a_split_guide_has_a_page_per_section_and_links_follow_their_anchor(self):
+        (self.root / "docs/reference").mkdir(parents=True, exist_ok=True)
+        (self.root / "docs/reference/rules.md").write_text(
+            "# Rules\n\nEvery rule. See [one](#one).\n\n## One\n\nFirst kind.\n\n### rule_a\n\nLike [rule_b](#rule_b).\n\n"
+            "## Two\n\n### rule_b\n\n```jai\n## not a heading\n```\n",
+            encoding="utf-8",
+        )
+        (self.root / "docs/features.md").write_text("# Features\n\nSee [rule_b](reference/rules.md#rule_b).\n", encoding="utf-8")
+        tools = [("Lint", [sync.guide("docs/features.md", "Features"), sync.guide("docs/reference/rules.md", "Rules", split=True)])]
+        pages = sync.build(self.root, models=MODELS, tools=tools).pages
+
+        self.assertIn("[one](Tools-Rules-One)", pages["Tools-Rules"].text)
+        self.assertNotIn("rule_a", pages["Tools-Rules"].text)
+        self.assertTrue(pages["Tools-Rules-One"].text.startswith("First kind.\n\n## rule_a"))
+        self.assertIn("[rule_b](Tools-Rules-Two#rule_b)", pages["Tools-Rules-One"].text)
+        self.assertIn("## not a heading", pages["Tools-Rules-Two"].text)
+        self.assertIn("[rule_b](Tools-Rules-Two#rule_b)", pages["Tools-Features"].text)
+        sidebar = pages["_Sidebar"].text
+        self.assertIn("- [Rules](Tools-Rules)", sidebar)
+        self.assertNotIn("Tools-Rules-One", sidebar)
+
     def test_maintainer_sections_stay_out(self):
         self.assertNotIn("Internal notes", self.build().pages["Tools-jacket"].text)
 

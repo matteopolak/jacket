@@ -8,7 +8,7 @@ The [wiki](https://github.com/matteopolak/jacket/wiki) is the docs as pages GitH
 |---|---|---|
 | Learn | `docs/book/`, in the order of `docs/book/README.md` | `Learn`, `Learn-<chapter>` |
 | Language reference | `docs/language/`, in the order of `docs/language/index.md` | `Language-reference`, `Language-<topic>` |
-| Tools | the user guides listed in `TOOL_GROUPS` in `sync.py`, plus the command-line and lint rule references | `Tools`, `Tools-<guide>` |
+| Tools | the user guides listed in `TOOL_GROUPS` in `sync.py`, plus the command-line and lint rule references | `Tools`, `Tools-<guide>`, `Tools-Lint-rules-<category>` |
 | Standard library | one page per module `jacket doc` documents | `Standard-library`, `Stdlib-<module>` |
 
 `Home` is made of the intros of those docs, and `_Sidebar` lists the sections. The standard library is grouped as on the docs site.
@@ -17,7 +17,7 @@ The [wiki](https://github.com/matteopolak/jacket/wiki) is the docs as pages GitH
 - A chapter of the book links to its page on the docs site, where its programs run. Code blocks are plain `jai` blocks. A `console` block shows the output recorded in `<chapter>.console.json`, without colours.
 - Each paragraph of the language reference ends with numbered links, `1 2 3`, restarting in every paragraph. One opens the cited video at the minute, the code at the line of the catalogued commit, or the post. They come from `docs/sources/` by the rules of `crates/jaic-syntax/src/citations.rs`. A key the catalogue lacks stops the sync with the file and line.
 - A module page has its doc comment, its `#import` line, its parameters, and a table of its public declarations with a one-line summary, under a link to the module's page on the docs site. Declarations with no description are counted, not listed.
-- Sections of a doc named `Changing it` are for maintainers and stay out. Which tool docs are on the wiki is the `TOOL_GROUPS` list.
+- Sections of a doc named `Changing it` are for maintainers and stay out. Which tool docs are on the wiki is the `TOOL_GROUPS` list. A guide marked `split=True` there (the lint rules) gets one page per `## ` section, and links to its headings go to the page that holds them.
 
 ## Running it
 
