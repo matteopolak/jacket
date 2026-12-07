@@ -393,6 +393,7 @@ impl Parser<'_> {
 
             any_assigned |= assigned;
             any_declared_marker |= declared;
+
             // In `a:, b = f()` the unmarked names are the existing variables.
             if assigned || declared {
                 existing.resize(names.len() - 1, (false, false));

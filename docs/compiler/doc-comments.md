@@ -44,7 +44,9 @@ With `try_to_preserve_comments` (the default), `Bindings_Generator` turns libcla
 | `@code` ... `@endcode` | a ```` ```c ```` fence |
 | other `@tag text` | `tag text` |
 
-Backslash tags work too. Each tag starts its own paragraph. Prose wraps at `[format].max_width` from the nearest `jacket.toml` above the working directory. A trailing `///<` member doc stays on the member's line, since a doc below a field would document the next one.
+Backslash tags work too. Each tag starts its own paragraph. Prose wraps at `[format].max_width` from the nearest `jacket.toml` above the working directory. A trailing `///<` member doc stays on the member's line, since a doc below a field would document the next one. A trailing comment is one line of text: indentation inside it is not a code block.
+
+Macros and enum values keep their comments too: the comment before a macro or value, or the one after it on its line (`LZ4_MAX_INPUT_SIZE :: 0x7E000000; // 2 113 929 216 bytes`). A comment before a value belongs to that value only, although libclang also hands it to the values after it that only commas separate from it. An enum keeps the blank lines of the header between its values; lines of a comment or of a preprocessor directive are not blank.
 
 The conversion is in `stdlib/internal/developer-tools/generator-emission.jai`. `tools/developer_checks/check_developer_doc_comments.py` checks the exact output, the configured width, and that `jacket doc` reads the parameter docs.
 

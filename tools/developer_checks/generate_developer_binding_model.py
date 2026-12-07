@@ -91,7 +91,9 @@ def ast(prefix):
     with tempfile.TemporaryDirectory() as folder:
         source = Path(folder) / "libclang.c"
         source.write_text("#include <clang-c/Index.h>\n")
-        dump = subprocess.run([str(prefix / "bin/clang"), "-I", str(prefix / "include"), "-fsyntax-only",
+        # Blocks are on so the headers declare their block types on every host, not only where clang enables
+        # them by default (Apple targets); the procedures that take them are then left out everywhere.
+        dump = subprocess.run([str(prefix / "bin/clang"), "-I", str(prefix / "include"), "-fsyntax-only", "-fblocks",
                                "-Xclang", "-ast-dump=json", str(source)],
                               capture_output=True, text=True, check=True).stdout
     current = None

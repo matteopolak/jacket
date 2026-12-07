@@ -31,6 +31,7 @@ import windows_parameters
 from native_bindings import rpmalloc_profiles
 from native.build_native_libs import fetch
 from toolkit.download import pinned
+from toolkit import llvm
 from toolkit.host import require_tool
 from toolkit.platforms import MINGW_PREFIXES
 from toolkit.repo import ROOT, cargo_binary, jaifmt_path, stdlib_env
@@ -451,6 +452,32 @@ def windows_metadata_types(source, include):
     return ''.join(line + '\n' for line in lines)
 
 
+def require_pinned_libclang():
+    """Exit with an install hint unless the libclang staged beside Bindings_Generator comes from the pinned LLVM.
+
+    The generator links `stdlib/internal/developer-tools/clang-bindings/libclang`. When that file is missing,
+    jaic links the selected Xcode's libclang instead, an older one whose output differs, so it is required here.
+    """
+    if sys.platform not in ('darwin', 'linux'):
+        return
+    folder = ROOT / 'stdlib/internal/developer-tools/clang-bindings'
+    hint = (f'stage LLVM {llvm.major()}\'s libclang with `DEVELOPER_TOOLS_LLVM_PREFIX=<LLVM {llvm.major()} install> '
+            'PYTHONPATH=tools python3 tools/developer_checks/build_developer_bindings.py` (Homebrew\'s '
+            f'llvm@{llvm.major()}, apt\'s libclang-{llvm.major()}-dev; docs/tools/llvm-setup.md)')
+    if sys.platform == 'darwin':
+        manifest = folder / 'runtime-sdk.json'
+        if not (folder / 'libclang.dylib').is_file() or not manifest.is_file():
+            sys.exit(f'no libclang is staged in {folder.relative_to(ROOT)}; {hint}')
+        source = Path(json.loads(manifest.read_text())['libclang.dylib']['sdk_image'])
+    else:
+        staged = folder / 'libclang.so'
+        if not staged.is_symlink() and not staged.is_file():
+            sys.exit(f'no libclang is staged in {folder.relative_to(ROOT)}; {hint}')
+        source = staged.resolve()
+    if not (source.parent / 'clang' / llvm.major()).is_dir():
+        sys.exit(f'the staged libclang comes from {source}, which is not LLVM {llvm.major()}; {hint}')
+
+
 def driver(jaic, scratch, system):
     """The generator built for `system`, which the interpreter would run far too slowly on a large header."""
     exe = scratch / ('generate-' + system.replace('.', '-'))
@@ -551,6 +578,7 @@ def main():
     args = parser.parse_args()
     jaic = require(args.jaic or cargo_binary('jaic', 'release'), 'build it with `just build --release`')
     jaifmt = require(args.formatter or jaifmt_path(), 'build it with `just fmt`')
+    require_pinned_libclang()
     stale = []
     modules = args.module or [m for m in MODULES if m not in GL_PARTS]
     windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | {'GL', 'SDL_syswm'}).intersection(modules) else []

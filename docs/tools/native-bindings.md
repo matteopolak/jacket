@@ -16,11 +16,15 @@ PYTHONPATH=tools python3 tools/bindings/native/generate.py --module lz4        #
 PYTHONPATH=tools python3 tools/bindings/native/generate.py --check             # exit 1 when a file is stale
 ```
 
-The first run downloads the pinned sources into `.work/bindings/`. The generator is built with the release `jaic` (`--jaic` picks another) for each system it generates for and needs libclang and the generator's helper library, built once with:
+The first run downloads the pinned sources into `.work/bindings/`. The generator is built with the release `jaic` (`--jaic` picks another) for each system it generates for. It needs the pinned LLVM's libclang (the `llvm` version in `.github/pins.json`, [LLVM setup](llvm-setup.md)) and the generator's helper library, staged once with:
 
 ```sh
-cd tools && PYTHONPATH=. python3 developer_checks/build_generator_platform.py
+export DEVELOPER_TOOLS_LLVM_PREFIX=/opt/homebrew/opt/llvm@23   # or /usr/lib/llvm-23
+cd tools && PYTHONPATH=. python3 developer_checks/build_developer_bindings.py
+PYTHONPATH=. python3 developer_checks/build_generator_platform.py
 ```
+
+`generate.py` stops with this hint when no libclang is staged in `stdlib/internal/developer-tools/clang-bindings/` or when the staged one comes from another LLVM version. It never uses the libclang of Xcode or of the system: an older libclang drops the comments of macros, so the output would differ.
 
 The output is formatted with the checkout's `jaifmt` (`--formatter` picks another).
 

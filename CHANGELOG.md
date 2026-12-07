@@ -55,6 +55,7 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - `Windows_Registry` declares nothing, so importing it beside `Windows` no longer makes `RegGetValueA` ambiguous (@focus-editor/focus).
 - Unsigned binding constants with the top bit set keep their C type: `INFINITE` is a `u32` (@focus-editor/focus).
 - `GL.wgl_create_context` makes the new context current, so `gl_load` right after it loads the procedures (@focus-editor/focus).
+- Generated bindings keep the header comments of macros and enum values, such as `LZ4_MAX_INPUT_SIZE`'s.
 - A Windows crash report from a call through a null procedure pointer names the callers.
 
 #### Language server
