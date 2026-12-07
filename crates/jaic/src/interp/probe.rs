@@ -699,7 +699,7 @@ mod tests {
                 .is_none()
         );
         assert!(PROBE.with(|p| p.read_vec(80_000_000, 16)).is_none());
-        assert!(PROBE.with(|p| p.read_vec(0x40, 1 << 40)).is_none());
+        assert!(PROBE.with(|p| p.read_vec(0x40, usize::MAX / 2)).is_none());
     }
 
     #[test]
