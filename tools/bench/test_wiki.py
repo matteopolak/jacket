@@ -92,13 +92,19 @@ class RenderTests(unittest.TestCase):
     def test_page_has_a_column_per_platform_and_a_table_per_statistic(self):
         page = wiki_page.render(self.files)
         self.assertIn('|  | linux-x64 | macos-arm64 |', page)
-        self.assertIn('| jaic release | v0.45.0 | v0.45.0 |', page)
+        self.assertIn('| jaic | v0.45.0 | v0.45.0 |', page)
         for title in ('Wall time', 'CPU time', 'Peak memory', 'Front end', 'Code generation', 'Link',
                       'Source lines per second', 'Executable size', 'Run time'):
             self.assertIn(f'\n### {title}\n', page)
         self.assertIn('| Program | Mode | Backend | linux-x64 | macos-arm64 |', page)
         self.assertNotIn('### Other', page)
         self.assertNotIn('## linux-x64', page)
+
+    def test_a_commit_build_shows_main_at_the_short_commit_linked_to_it(self):
+        sha = '0123456789abcdef0123456789abcdef01234567'
+        files = {**self.files, 'linux-x64': {**fake_result('linux-x64'), 'jaic': {'commit': sha, 'version': 'jaic 0.3.1'}}}
+        page = wiki_page.render(files)
+        self.assertIn(f'| jaic | [main@012345678](https://github.com/matteopolak/jacket/commit/{sha}) | v0.45.0 |', page)
 
     def test_every_row_names_its_backend_and_a_check_has_none(self):
         page = wiki_page.render(self.files)
@@ -274,6 +280,17 @@ class SandboxTests(unittest.TestCase):
                 wiki_record.check_sandbox(wiki_record.selected('ray-tracer'), no_sandbox=False)
         self.assertNotIn('--no-sandbox', str(caught.exception))
 
+    def test_run_with_a_checkout_build_refuses_before_touching_anything(self):
+        with mock.patch.object(wiki_record, 'checkout_build') as checkout, mock.patch.object(wiki_release, 'latest') as latest:
+            with self.assertRaisesRegex(ValueError, 'untrusted'):
+                wiki_record.run(self.args('--no-sandbox', '--jaic', 'target/release/jaic'))
+        checkout.assert_not_called()
+        latest.assert_not_called()
+
+    def test_jaic_and_release_exclude_each_other(self):
+        with self.assertRaises(SystemExit), mock.patch('sys.stderr'):
+            self.args('--jaic', 'jaic', '--release', 'v0.45.0')
+
     def test_run_refuses_before_downloading_a_release(self):
         with mock.patch.object(wiki_release, 'jaic') as download, mock.patch.object(wiki_release, 'latest') as latest:
             with self.assertRaisesRegex(ValueError, 'untrusted'):
@@ -287,6 +304,34 @@ class SandboxTests(unittest.TestCase):
                                                  ['ray-tracer/build'], 'build', ['llvm', 'cranelift'])
         self.assertEqual((args.modes, args.backends, args.build_once, args.repeat, args.no_sandbox),
                          ('build', 'llvm,cranelift', True, 3, False))
+
+
+class CheckoutBuildTests(unittest.TestCase):
+    sha = 'ab' * 20
+
+    def git(self, status: str):
+        def fake(argv, **kwargs):
+            out = status if argv[1] == 'status' else self.sha + '\n'
+            return subprocess.CompletedProcess(argv, 0, out, '')
+        return mock.patch.object(wiki_record.subprocess, 'run', side_effect=fake)
+
+    def test_a_tree_with_uncommitted_changes_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            binary = Path(folder) / 'jaic'
+            binary.write_text('')
+            with self.git(' M stdlib/Basic.jai\n'), self.assertRaisesRegex(ValueError, 'commit or stash'):
+                wiki_record.checkout_build(binary)
+
+    def test_a_clean_tree_gives_the_head_commit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            binary = Path(folder) / 'jaic'
+            binary.write_text('')
+            with self.git(''):
+                self.assertEqual(wiki_record.checkout_build(binary), (binary, self.sha))
+
+    def test_a_missing_jaic_says_to_build_it(self):
+        with self.assertRaisesRegex(ValueError, 'just build'):
+            wiki_record.checkout_build(Path('nowhere') / 'jaic')
 
 
 class PrivacyTests(unittest.TestCase):
@@ -304,7 +349,7 @@ class PrivacyTests(unittest.TestCase):
         report.results['focus/build/jaic.llvm'] = Result(
             wall=Stat.of([1.0, 1.1]), cpu=Stat.of([1.0]), rss_mib=Stat.of([50.0]),
             detail={'front end': Stat.of([0.5])}, info={'source': {'lines': 100}, 'binary_bytes': 4096})
-        data = wiki_record.platform_result([report], Path(tempfile.gettempdir()), 'v0.45.0')
+        data = wiki_record.platform_result([report], Path(tempfile.gettempdir()), {'release': 'v0.45.0'})
         text = json.dumps(data)
         for private in (str(Path.home()), str(ROOT), str(Path.home().resolve()), str(ROOT.resolve())):
             self.assertNotIn(private, text)
@@ -318,7 +363,7 @@ class PrivacyTests(unittest.TestCase):
             wall=Stat.of([1.0]), cpu=Stat.of([1.0]), rss_mib=Stat.of([5.0]), info={'backend_used': 'cranelift'})
         report.results['focus/optimized/jaic.cranelift'] = Result(
             wall=Stat.of([1.0]), cpu=Stat.of([1.0]), rss_mib=Stat.of([5.0]), info={'backend_used': 'llvm'})
-        data = wiki_record.platform_result([report], Path(tempfile.gettempdir()), 'v0.45.0')
+        data = wiki_record.platform_result([report], Path(tempfile.gettempdir()), {'release': 'v0.45.0'})
         self.assertEqual(list(data['results']), ['focus/build/cranelift'])
         self.assertEqual(data['fallbacks'], {'focus/optimized/cranelift': 'llvm'})
         page = wiki_page.render({'macos-arm64': data})
@@ -331,7 +376,7 @@ class PrivacyTests(unittest.TestCase):
         build.results['hello/build/jaic.cranelift'] = good
         build.results['hello/build/jaic.llvm'] = good
         run.results['ray-tracer/run-build/jaic.tpde'] = good
-        data = wiki_record.platform_result([build, check, run], Path(tempfile.gettempdir()), 'v0.45.0')
+        data = wiki_record.platform_result([build, check, run], Path(tempfile.gettempdir()), {'release': 'v0.45.0'})
         self.assertEqual({key: value['backend'] for key, value in data['results'].items()},
                          {'hello/check': None, 'hello/build/llvm': 'llvm', 'hello/build/cranelift': 'cranelift',
                           'ray-tracer/run-build/tpde': 'tpde'})
@@ -383,6 +428,18 @@ class PublishTests(unittest.TestCase):
         page = git(self.remote, 'show', 'master:Benchmarks.md')
         self.assertIn('| Program | Mode | Backend | linux-x64 | macos-arm64 |', page)
 
+    def test_publish_takes_a_file_recorded_at_a_commit(self):
+        path = Path(self.tmp.name) / 'commit.json'
+        data = fake_result('macos-arm64')
+        data['jaic'] = {'commit': 'cd' * 20, 'version': 'jaic 0.3.1'}
+        path.write_text(json.dumps(data), encoding='utf-8')
+        self.assertEqual(wiki.publish(path, self.url), 'pushed')
+        self.assertIn('main@cdcdcdcdc', git(self.remote, 'show', 'master:Benchmarks.md'))
+        data['jaic'] = {'commit': 'cd' * 5}
+        path.write_text(json.dumps(data), encoding='utf-8')
+        with self.assertRaisesRegex(wiki.WikiError, 'neither'):
+            wiki.publish(path, self.url)
+
     def test_a_missing_wiki_says_to_create_the_first_page(self):
         with self.assertRaises(wiki.WikiError) as caught:
             wiki.publish(self.result_file('macos-arm64'), (Path(self.tmp.name) / 'nope.git').as_uri())
@@ -398,7 +455,7 @@ class PublishTests(unittest.TestCase):
         with self.assertRaises(wiki.WikiError):
             wiki.publish(bad, self.url)
         bad.write_text(json.dumps({**fake_result('linux-x64'), 'jaic': {'version': 'jaic 0.45.0'}}), encoding='utf-8')
-        with self.assertRaisesRegex(wiki.WikiError, 'published release'):
+        with self.assertRaisesRegex(wiki.WikiError, 'neither a published release nor a commit'):
             wiki.publish(bad, self.url)
         bad.write_text(json.dumps({'format': 9}), encoding='utf-8')
         with self.assertRaises(wiki.WikiError):

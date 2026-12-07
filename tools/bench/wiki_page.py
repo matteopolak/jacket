@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from bench.wiki_release import REPO
 from bench.wiki_set import BENCHMARK_SET, COMPILE, RUN, STARTUP, order_of, split_key
 
 PAGE = 'Benchmarks.md'
@@ -19,13 +20,14 @@ MISSING = '-'
 INTRO = '''# Benchmarks
 
 How fast `jaic` compiles real Jai projects and how fast the programs it builds run, on each platform a maintainer has
-recorded. Every number is the median of several timed runs after a warm-up run, measured with the published release
-named in the hardware table. The programs come from public Jai projects.
+recorded. Every number is the median of several timed runs after a warm-up run, measured with the `jaic` build
+named in the hardware table, a release or a commit of `main`, built with the release profile. The programs come
+from public Jai projects.
 
 A compile row builds a project with `jaic`: `check` parses, type checks and runs compile-time code and writes
 nothing; `build` writes an unoptimized executable; `optimized` is `build` with `-o`. A run row runs an executable
 that `jaic` built once; its mode says which build. Builds and runs are timed once for each code generator the
-release has (`-backend`); a check generates no code, so its backend is `none`.
+build has (`-backend`); a check generates no code, so its backend is `none`.
 
 Wall time is the whole process. CPU time is user plus system time of the process and what it started. Memory is the
 largest resident size. Every table has a row per program, mode and backend and a column per platform, and the best
@@ -136,6 +138,23 @@ def is_run(key: str) -> bool:
     return split_key(key)[1].startswith('run-')
 
 
+def build(data: dict) -> str:
+    """The `jaic` timed: the release tag, or `main@` and the first nine characters of the commit, linked to it.
+
+    >>> build({'jaic': {'release': 'v0.45.0'}})
+    'v0.45.0'
+    >>> build({'jaic': {'commit': '0123456789abcdef0123456789abcdef01234567'}})
+    '[main@012345678](https://github.com/matteopolak/jacket/commit/0123456789abcdef0123456789abcdef01234567)'
+    """
+    jaic = data.get('jaic') or {}
+    if jaic.get('release'):
+        return str(jaic['release'])
+    if jaic.get('commit'):
+        sha = str(jaic['commit'])
+        return f'[main@{sha[:9]}](https://github.com/{REPO}/commit/{sha})'
+    return MISSING
+
+
 def text_or_missing(value) -> str:
     return MISSING if value in (None, '') else str(value)
 
@@ -169,7 +188,7 @@ def hardware(files: dict[str, dict]) -> str:
 
     rows = [row('System', system), row('Architecture', host('arch')), row('CPU', host('cpu')),
             row('Cores / threads', cores), row('Memory', memory), row('Disk', host('disk')),
-            row('jaic release', lambda d: text_or_missing((d.get('jaic') or {}).get('release'))),
+            row('jaic', build),
             row('Recorded', lambda d: text_or_missing((d.get('date') or '')[:10])), row('Timed runs', runs)]
     return table(['', *files], rows)
 

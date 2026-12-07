@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compiler benchmarks on the GitHub wiki: record a platform's result, render the page, publish both.
 
-    python3 tools/bench/wiki.py record [--release vX.Y.Z] [--out FILE] [--repeat N]
+    python3 tools/bench/wiki.py record [--release vX.Y.Z | --jaic PATH] [--out FILE] [--repeat N]
     python3 tools/bench/wiki.py render WIKI_DIR            # write WIKI_DIR/Benchmarks.md from WIKI_DIR/benchmarks/*.json
     python3 tools/bench/wiki.py publish RESULT.json        # clone the wiki, store the file, regenerate the page, push
 
@@ -72,6 +72,9 @@ def committer(wiki: Path, env: dict[str, str], token: str | None) -> None:
         git(wiki, ['config', key, name], env, token)
 
 
+COMMIT = re.compile(r'^[0-9a-f]{40}$')
+
+
 def load_result(path: Path) -> dict:
     """The result file, checked: its format, a platform name safe to use as a file name, and no private values."""
     data = json.loads(path.read_text(encoding='utf-8'))
@@ -79,8 +82,9 @@ def load_result(path: Path) -> dict:
         raise WikiError(f'{path.name} is not a result in format {wiki_record.FORMAT}; record it again')
     if not PLATFORM.match(str(data.get('platform'))):
         raise WikiError(f"the platform {data.get('platform')!r} is not of the form <os>-<cpu>")
-    if not wiki_release.TAG.match(str((data.get('jaic') or {}).get('release'))):
-        raise WikiError(f'{path.name} was not recorded with a published release; record it again')
+    jaic = data.get('jaic') or {}
+    if not (wiki_release.TAG.match(str(jaic.get('release'))) or COMMIT.match(str(jaic.get('commit')))):
+        raise WikiError(f'{path.name} was recorded with neither a published release nor a commit; record it again')
     wiki_record.assert_private(data)
     return data
 

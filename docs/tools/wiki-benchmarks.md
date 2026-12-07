@@ -32,13 +32,18 @@ The synthetic generated programs and the small compile-time programs are not in 
 
 ## Code generators
 
-A `build` or `optimized` row, and every run row, is recorded once per code generator the release supports, and the result says which one built it. `record` asks the release for its code generators instead of assuming a list: the names come from the usage error of `jaic -backend`, and a name counts for a mode only when a one-line program builds with that code generator in that mode, as `-verbose` reports. So a release without TPDE has no TPDE rows, and Cranelift has no `optimized` rows because LLVM writes optimized builds. A `check` generates no code and has the backend `none`.
+A `build` or `optimized` row, and every run row, is recorded once per code generator the build supports, and the result says which one built it. `record` asks the `jaic` for its code generators instead of assuming a list: the names come from the usage error of `jaic -backend`, and a name counts for a mode only when a one-line program builds with that code generator in that mode, as `-verbose` reports. So a build without TPDE has no TPDE rows, and Cranelift has no `optimized` rows because LLVM writes optimized builds. A `check` generates no code and has the backend `none`.
 
 If a build still comes from another code generator than the one asked for (a program Cranelift cannot write is written by LLVM), the row is not recorded for the one asked for and the page lists it under "Not recorded". `--backends llvm` records only the named code generators.
 
 ## Recording
 
-It times the `jaic` of a published release, never a local build: release archives are built with profile-guided optimization and are the same bytes on every machine. `--release v0.45.0` picks the release (default: the latest). The archive for the platform is downloaded from the release, checked against its `SHA256SUMS`, and kept in the download cache; its `jaic` uses the standard library shipped beside it. `publish` refuses a file that names no release. It also needs the harness requirements from [benchmarks](benchmarks.md) and the corpus ([upstream corpus](upstream-corpus.md)).
+`record` times one `jaic` and names it in the result:
+
+- `--jaic target/release/jaic` times the build of this checkout, at its commit. Build it in the release profile first (`just build`). It uses the checkout's `stdlib/` and the native libraries built for the checkout, and `record` refuses when tracked files have uncommitted changes, because the commit would not describe the build. The page shows it as `main@<commit>`, linked to the commit.
+- `--release v0.45.0` times a published release (default when neither option is given: the latest). Release archives are built with profile-guided optimization and are the same bytes on every machine. The archive for the platform is downloaded from the release, checked against its `SHA256SUMS`, and kept in the download cache; its `jaic` uses the standard library shipped beside it.
+
+The two options exclude each other. Record every platform on the page at the same commit or release, so the columns compare like with like. `publish` refuses a file that names neither a release nor a commit. It also needs the harness requirements from [benchmarks](benchmarks.md) and the corpus ([upstream corpus](upstream-corpus.md)).
 
 The corpus is untrusted, so every compile and every run is inside the [benchmark sandbox](benchmarks.md) (`sandbox-exec` on macOS, `bwrap` on Linux, an AppContainer on Windows). `record` refuses `--no-sandbox` when a selected row comes from the corpus, and on a machine that cannot sandbox it stops and says what to install. `--only hello --no-sandbox` is the one way to run without it.
 
@@ -66,7 +71,7 @@ The probes are in `tools/bench/wiki_host.py`. Nothing else about the machine is 
 
 ## The page
 
-`render DIR` writes `DIR/Benchmarks.md` from `DIR/benchmarks/*.json` and prints its path. The page has an introduction, a hardware table with a column per platform (with the release, the date and the number of runs), a table of the programs with their sizes, and one table per statistic:
+`render DIR` writes `DIR/Benchmarks.md` from `DIR/benchmarks/*.json` and prints its path. The page has an introduction, a hardware table with a column per platform (with the `jaic` build, the date and the number of runs), a table of the programs with their sizes, and one table per statistic:
 
 - Compiling: wall time, CPU time, peak memory, the time of each stage (front end, compile-time execution, code generation, link), source lines per second through the whole compile and through the front end, and executable size.
 - Running: run time, CPU time, peak memory and executable size.

@@ -2,8 +2,9 @@
 
 The set (`wiki_set.py`) is a start-up program, real projects to compile and real programs to run, from the
 public corpus. Compile rows are timed in check, build and optimized modes; a build or run row is recorded once per
-code generator the release supports (`wiki_backends.py`). The corpus is untrusted, so everything runs in the
-benchmark sandbox. The file holds numbers and hardware facts only: `scrub` and `assert_private` keep paths,
+code generator the build supports (`wiki_backends.py`). The `jaic` timed is a published release's (`--release`,
+the default is the latest) or one built from this checkout (`--jaic`, recorded by its commit). The corpus is
+untrusted, so everything runs in the benchmark sandbox. The file holds numbers and hardware facts only: `scrub` and `assert_private` keep paths,
 user names and host names out.
 """
 from __future__ import annotations
@@ -16,6 +17,7 @@ import json
 import os
 import re
 import socket
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -26,7 +28,7 @@ from bench.sandbox import Sandbox
 from bench.stages import Bucket
 from bench.wiki_host import platform_name, probe
 from bench.wiki_set import BY_NAME, KEYS, harness_keys, order_of
-from repo_output import output_dir
+from repo_output import output_dir, shared_output_dir
 from toolkit.repo import ROOT
 
 FORMAT = 3
@@ -148,9 +150,10 @@ def result_key(key: str) -> tuple[str, str]:
     return (f'{workload}/{mode}/{backend}' if backend else f'{workload}/{mode}'), backend
 
 
-def platform_result(reports: list[Report], where: Path, release: str) -> dict:
+def platform_result(reports: list[Report], where: Path, build: dict) -> dict:
     """The file `publish` takes: the reports' results by `workload/mode[/backend]`, each saying which code
-    generator built it (null for a check, which generates no code), with the host and jaic blocks. A build that
+    generator built it (null for a check, which generates no code), with the host and jaic blocks. `build` names
+    the `jaic` timed: `{'release': tag}` or `{'commit': sha}`. A build that
     another code generator wrote than the one asked for (a fallback) is not a result of the one asked for: it is
     listed under `fallbacks` with the code generator that wrote it."""
     subject = next((s for report in reports for s in report.subjects.values()), {})
@@ -165,7 +168,7 @@ def platform_result(reports: list[Report], where: Path, release: str) -> dict:
             results[name] = {**entry(result), 'backend': backend or None}
     settings = reports[0].settings if reports else {}
     data = {'format': FORMAT, 'platform': platform_name(), 'date': reports[0].date if reports else None,
-            'jaic': {'release': release, 'version': scrub(subject.get('version') or '') or None},
+            'jaic': {**build, 'version': scrub(subject.get('version') or '') or None},
             'host': probe(where),
             'settings': {'repeat': settings.get('repeat'), 'warmup': settings.get('warmup')},
             'results': dict(sorted(results.items(), key=lambda item: order_of(item[0])))}
@@ -178,7 +181,11 @@ def platform_result(reports: list[Report], where: Path, release: str) -> dict:
 # ----------------------------------------------------------------------------------------- command
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument('--release', default=None, help='the release to time, such as v0.45.0 (default: the latest)')
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument('--release', default=None, help='the release to time, such as v0.45.0 (default: the latest)')
+    which.add_argument('--jaic', type=Path, default=None,
+                       help='time this jaic, built from this checkout in the release profile (normally '
+                            'target/release/jaic); recorded by the commit, so the tree must be clean')
     parser.add_argument('--out', type=Path, default=None,
                         help='the result file (default: <output folder>/bench/wiki-<platform>.json)')
     parser.add_argument('--repeat', type=int, default=5, help='timed runs per result (the median is recorded)')
@@ -186,7 +193,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--only', default='', help='comma-separated substrings of workload/mode keys (for a quick check)')
     parser.add_argument('--backends', default='',
                         help='comma-separated code generators to time builds and runs with (default: every one '
-                             'the release supports)')
+                             'the build supports)')
     parser.add_argument('--timeout', type=float, default=900, help='seconds before a single run is killed')
     parser.add_argument('--no-sandbox', action='store_true',
                         help='run without the benchmark sandbox (refused when a corpus program is selected)')
@@ -235,12 +242,12 @@ def compile_arguments(args: argparse.Namespace, scratch: Path, compiler: Path, n
 
 
 def backend_plan(compiler: Path, wanted: str) -> dict[str, list[str]]:
-    """The code generators to time per build mode: those the release supports, narrowed to `wanted` (comma-separated)."""
+    """The code generators to time per build mode: those the build supports, narrowed to `wanted` (comma-separated)."""
     found = wiki_backends.supported(compiler)
     names = [n for n in wanted.split(',') if n]
     unknown = [n for n in names if not any(n in modes for modes in found.values())]
     if unknown:
-        raise ValueError(f"this release has no code generator {', '.join(unknown)}; it has "
+        raise ValueError(f"this jaic has no code generator {', '.join(unknown)}; it has "
                          + ', '.join(sorted({n for modes in found.values() for n in modes})))
     return {mode: [n for n in modes if not names or n in names] for mode, modes in found.items()}
 
@@ -256,6 +263,26 @@ def passes(keys: list[str], plan: dict[str, list[str]]) -> list[tuple[str, str, 
     return found
 
 
+def checkout_build(path: Path) -> tuple[Path, str]:
+    """The `jaic` at `path`, built from this checkout, and the commit it was built from.
+
+    Refuses a tree with uncommitted changes to tracked files, because the commit would not describe the build.
+    """
+    if not path.is_file():
+        raise ValueError(f'{path.name} is not a built jaic; build it first with `just build`')
+
+    def git(*argv: str) -> str:
+        done = subprocess.run(['git', *argv], cwd=ROOT, capture_output=True, text=True)
+        if done.returncode:
+            raise ValueError(f"git {' '.join(argv)} failed: {done.stderr.strip()}")
+        return done.stdout.strip()
+
+    if git('status', '--porcelain', '--untracked-files=no'):
+        raise ValueError('this checkout has uncommitted changes, so the commit would not describe the jaic timed; '
+                         'commit or stash them, rebuild and record again')
+    return path, git('rev-parse', 'HEAD')
+
+
 def run(args: argparse.Namespace) -> int:
     if args.list:
         for key in KEYS:
@@ -266,12 +293,23 @@ def run(args: argparse.Namespace) -> int:
         raise ValueError('--only matches nothing in the benchmark set (see --list)')
     check_sandbox(keys, args.no_sandbox)
     out = args.out or output_dir('bench', f'wiki-{platform_name()}.json')
-    release = args.release or wiki_release.latest()
-    compiler = wiki_release.jaic(release, platform_name())
-    # The release uses the standard library and native libraries shipped beside it, not the checkout's; the
-    # corpus programs link the same native libraries.
-    os.environ.pop('JAIC_STDLIB', None)
-    os.environ['JAIC_NATIVE_LIBS'] = str(compiler.parent / 'native-libs' / platform_name())
+    if args.jaic:
+        compiler, commit = checkout_build(args.jaic)
+        build = {'commit': commit}
+        # A build from the checkout uses the checkout's standard library and the native libraries built for it.
+        natives = shared_output_dir('native-libs', platform_name())
+        if not natives.is_dir():
+            raise ValueError(f'{natives.name} native libraries are not built; run `just build`')
+        os.environ['JAIC_STDLIB'] = str(ROOT / 'stdlib')
+    else:
+        release = args.release or wiki_release.latest()
+        compiler = wiki_release.jaic(release, platform_name())
+        build = {'release': release}
+        # The release uses the standard library and native libraries shipped beside it, not the checkout's.
+        natives = compiler.parent / 'native-libs' / platform_name()
+        os.environ.pop('JAIC_STDLIB', None)
+    # The corpus programs link the same native libraries.
+    os.environ['JAIC_NATIVE_LIBS'] = str(natives)
     plan = backend_plan(compiler, args.backends)
     print('code generators: ' + '; '.join(f"{mode} {', '.join(names) or 'none'}" for mode, names in plan.items()),
           file=sys.stderr)
@@ -283,7 +321,7 @@ def run(args: argparse.Namespace) -> int:
             with contextlib.redirect_stdout(io.StringIO()):  # the compile summary; progress goes to stderr
                 status = cmd_compile.run(compile_arguments(args, scratch, compiler, name, of_mode, mode, backends)) or status
             reports.append(load_report(scratch / f'{name}.json'))
-    data = platform_result(reports, Path(tempfile.gettempdir()), release)
+    data = platform_result(reports, Path(tempfile.gettempdir()), build)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
     failed = [key for key, value in data['results'].items() if value['status'] != 'ok']
