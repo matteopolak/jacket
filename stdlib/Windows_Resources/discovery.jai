@@ -29,14 +29,20 @@ find_windows_kit_root :: () -> (root: string, windows_version: s32) {
 
 // Finds the x64 Visual C++ runtime library and linker directories.
 //
-// Looks at the installed Visual Studio instances first, then at the registry entries of the 2015 to
-// 2010 releases. Returns empty strings when none has the runtime library. The strings are in temporary
-// storage.
+// Uses the toolset a developer prompt names in `VCToolsInstallDir` first, then the installed Visual
+// Studio instances, then the registry entries of the 2015 to 2010 releases. Returns empty strings when
+// none has the runtime library. The strings are in temporary storage.
 //
 // - library_path: the directory that holds `vcruntime.lib`.
 // - linker_path: the directory that holds the linker.
 // Sources: [@jblow-stream-2019-01-29-compiler-programming-finishing-visual-studio, 0:22:59], [@gufnz/jai, oldModules/BuildCpp.jai:45], [@davidcolson/photon, source/language.jai:939]
 find_visual_studio_in_a_ridiculous_garbage_way :: () -> (library_path := "", linker_path := "") {
+    toolset := Strings.trim_right(Environment.environment_variable("VCToolsInstallDir"), "\\/");
+    if toolset.count > 0 {
+        library := B.tprint("%/lib/x64", toolset);
+        if has_runtime_library(library) return library, B.tprint("%/bin/Hostx64/x64", toolset);
+    }
+
     library, linker := discover_setup_instances();
     if library.count > 0 return library, linker;
 
@@ -54,6 +60,7 @@ find_visual_studio_in_a_ridiculous_garbage_way :: () -> (library_path := "", lin
 }
 
 #scope_file
+Environment :: #import "Extensions/Environment";
 Files :: #import "File";
 Utilities :: #import "File_Utilities";
 Strings :: #import "String";

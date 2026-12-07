@@ -11,6 +11,7 @@ Standard library citations are links, and `jaifmt` writes keyword flags without 
 ### Fixes
 
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
+- `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset, so build scripts link where Visual Studio's install records are unreadable.
 
 ## [0.45.0] - 2026-12-07
 
