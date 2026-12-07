@@ -11688,7 +11688,7 @@ __timezone: s64 #elsewhere libc;
 tzname: [2] *u8 #elsewhere libc;
 tzset :: () -> void #c_call #foreign libc;
 daylight: s32 #elsewhere libc;
-timezone: s64 #elsewhere libc;
+timezone_: s64 #elsewhere libc "timezone";
 timegm :: (__tp: *tm) -> time_t #c_call #foreign libc;
 timelocal :: (__tp: *tm) -> time_t #c_call #foreign libc;
 dysize :: (__year: s32) -> s32 #c_call #foreign libc;
@@ -12300,7 +12300,7 @@ program_invocation_short_name: *u8 #elsewhere libc;
 error_t :: s32;
 
 // Structure crudely representing a timezone. This is obsolete and should never be used.
-timezone_1 :: struct {
+timezone :: struct {
     tz_minuteswest: s32 #align 4; // Minutes west of GMT.
     tz_dsttime: s32; // Nonzero if DST is ever in effect.
 }
@@ -12309,7 +12309,7 @@ gettimeofday :: (__tv: *timeval, __tz: *void) -> s32 #c_call #foreign libc;
 // Set the current time of day and timezone information. This call is restricted to the super-user.
 // Setting the timezone in this way is obsolete, but we don't yet warn about it because it still has
 // some uses for which there is no alternative.
-settimeofday :: (__tv: *timeval, __tz: *timezone_1) -> s32 #c_call #foreign libc;
+settimeofday :: (__tv: *timeval, __tz: *timezone) -> s32 #c_call #foreign libc;
 // Adjust the current time of day by the amount in DELTA. If OLDDELTA is not NULL, it is filled in
 // with the amount of time adjustment remaining to be done from the last `adjtime' call. This call
 // is restricted to the super-user.
@@ -19633,7 +19633,7 @@ _ns_flagdata :: struct {
     shift: s32;
 }
 
-_ns_flagdata_1: *_ns_flagdata #elsewhere libc "_ns_flagdata";
+_ns_flagdata_: *_ns_flagdata #elsewhere libc "_ns_flagdata";
 
 __ns_rr :: struct {
     name: [1025] u8 #align 8;
@@ -23142,10 +23142,10 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(dl_find_object, "dlfo_link_map") == 24);
 #assert(offset_of(dl_find_object, "dlfo_eh_frame") == 32);
 #assert(offset_of(dl_find_object, "__dflo_reserved") == 40);
-#assert(size_of(timezone_1) == 8);
-#assert(align_of(timezone_1) == 4);
-#assert(offset_of(timezone_1, "tz_minuteswest") == 0);
-#assert(offset_of(timezone_1, "tz_dsttime") == 4);
+#assert(size_of(timezone) == 8);
+#assert(align_of(timezone) == 4);
+#assert(offset_of(timezone, "tz_minuteswest") == 0);
+#assert(offset_of(timezone, "tz_dsttime") == 4);
 #assert(size_of(itimerval) == 32);
 #assert(align_of(itimerval) == 8);
 #assert(offset_of(itimerval, "it_interval") == 0);

@@ -69,8 +69,12 @@ avoid_name_clash :: (existing_declarations: *[..] *Declaration, decl: *Declarati
 
     if decl.output_name == "_" return;
 
+    // A function or global variable named like a record yields the name to the record, whatever order
+    // the headers declare them in: `struct timezone` is `timezone` and the variable `timezone_`.
     generator := gp_current_generator();
-    if decl.kind == .FUNCTION && generator {
+    named_value := decl.kind == .FUNCTION || (decl.kind == .DECLARATION && generator && array_find(generator.global_scope.members, decl));
+
+    if named_value && generator {
         for member: generator.global_scope.members {
             if member && member.kind == .STRUCT && member.output_name == decl.output_name {
                 repaired := sprint("%_", decl.output_name);

@@ -44,6 +44,18 @@ main :: () {
         function.output_name = "Handle";
         B.avoid_name_clash(null, cast(*B.Declaration) *function);
         assert(function.output_name == "Handle_");
+        // A global variable yields too; a record's field of that name does not.
+        variable: B.Declaration;
+        variable.kind = .DECLARATION;
+        variable.output_name = "Handle";
+        array_add(*generator.global_scope.members, *variable);
+        B.avoid_name_clash(null, *variable);
+        assert(variable.output_name == "Handle_");
+        field: B.Declaration;
+        field.kind = .DECLARATION;
+        field.output_name = "Handle";
+        B.avoid_name_clash(null, *field);
+        assert(field.output_name == "Handle");
         first, second, repeated: B.Function;
         first.kind = .FUNCTION;
         first.name = "Choose";

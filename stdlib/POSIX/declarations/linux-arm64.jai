@@ -11721,7 +11721,7 @@ __timezone: s64 #elsewhere libc;
 tzname: [2] *u8 #elsewhere libc;
 tzset :: () -> void #c_call #foreign libc;
 daylight: s32 #elsewhere libc;
-timezone_1: s64 #elsewhere libc "timezone";
+timezone_: s64 #elsewhere libc "timezone";
 timegm :: (__tp: *tm) -> time_t #c_call #foreign libc;
 timelocal :: (__tp: *tm) -> time_t #c_call #foreign libc;
 dysize :: (__year: s32) -> s32 #c_call #foreign libc;
@@ -19529,7 +19529,7 @@ _ns_flagdata :: struct {
     shift: s32;
 }
 
-_ns_flagdata_1: *_ns_flagdata #elsewhere libc "_ns_flagdata";
+_ns_flagdata_: *_ns_flagdata #elsewhere libc "_ns_flagdata";
 
 __ns_rr :: struct {
     name: [1025] u8 #align 8;

@@ -11588,7 +11588,7 @@ tm :: struct {
 
 tzname: **u8 #elsewhere libc;
 getdate_err: s32 #elsewhere libc;
-timezone: s64 #elsewhere libc;
+timezone_: s64 #elsewhere libc "timezone";
 daylight: s32 #elsewhere libc;
 asctime :: (unknown0: *tm) -> *u8 #c_call #foreign libc;
 clock :: () -> clock_t #c_call #foreign libc;
@@ -12093,7 +12093,7 @@ itimerval :: struct {
     it_value: timeval; // current value
 }
 
-timezone_1 :: struct {
+timezone :: struct {
     tz_minuteswest: s32 #align 4; // minutes west of Greenwich
     tz_dsttime: s32; // type of dst correction
 }
@@ -12110,7 +12110,7 @@ clockinfo :: struct {
 adjtime :: (unknown0: *timeval, unknown1: *timeval) -> s32 #c_call #foreign libc;
 futimes :: (unknown0: s32, unknown1: *timeval) -> s32 #c_call #foreign libc;
 lutimes :: (unknown0: *u8, unknown1: *timeval) -> s32 #c_call #foreign libc;
-settimeofday :: (unknown0: *timeval, unknown1: *timezone_1) -> s32 #c_call #foreign libc;
+settimeofday :: (unknown0: *timeval, unknown1: *timezone) -> s32 #c_call #foreign libc;
 getitimer :: (unknown0: s32, unknown1: *itimerval) -> s32 #c_call #foreign libc;
 gettimeofday :: (unknown0: *timeval, unknown1: *void) -> s32 #c_call #foreign libc;
 setitimer :: (unknown0: s32, unknown1: *itimerval, unknown2: *itimerval) -> s32 #c_call #foreign libc;
@@ -27863,10 +27863,10 @@ dt_node :: struct {} // Native incomplete type; pointers only.
 #assert(align_of(itimerval) == 8);
 #assert(offset_of(itimerval, "it_interval") == 0);
 #assert(offset_of(itimerval, "it_value") == 16);
-#assert(size_of(timezone_1) == 8);
-#assert(align_of(timezone_1) == 4);
-#assert(offset_of(timezone_1, "tz_minuteswest") == 0);
-#assert(offset_of(timezone_1, "tz_dsttime") == 4);
+#assert(size_of(timezone) == 8);
+#assert(align_of(timezone) == 4);
+#assert(offset_of(timezone, "tz_minuteswest") == 0);
+#assert(offset_of(timezone, "tz_dsttime") == 4);
 #assert(size_of(clockinfo) == 20);
 #assert(align_of(clockinfo) == 4);
 #assert(offset_of(clockinfo, "hz") == 0);

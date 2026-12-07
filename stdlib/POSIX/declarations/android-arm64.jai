@@ -8777,7 +8777,7 @@ __timezone_t :: struct {} // Native incomplete type; pointers only.
 timezone_t :: *__timezone_t;
 tzname: **u8 #elsewhere libc;
 daylight: s32 #elsewhere libc;
-timezone_1: s64 #elsewhere libc "timezone";
+timezone_: s64 #elsewhere libc "timezone";
 
 tm :: struct {
     tm_sec: s32 #align 8;
