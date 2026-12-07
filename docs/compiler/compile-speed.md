@@ -99,6 +99,27 @@ On macOS the `mimalloc` crate's `override` feature also replaces `malloc` and `f
 - Overlapping codegen with the front end: nothing in `Program` is final until the workspace completes, because metaprograms can still change it.
 - Reusing objects between builds: not implemented. Source-module identity is insufficient for a library cache (generated specializations can depend on user types and constants, internal symbols contain program indices, and `partition::flat` balances the complete program). Keying the exact LLVM module after lowering keeps names and partitions, but a symbol-renumbering insertion misses every unit, it pays lowering, serialization and hashing on every build, and a prototype did not reach a repeatable 10% wall reduction on both nontrivial applications. A key must cover the compiler and LLVM identities, target/CPU/features, ABI, optimization, check and sanitizer settings, globals, relocations and debug data; reused objects must be copied to each output's retained object paths so macOS debug maps survive. `jaic_native::backend::stamp` checks ABI compatibility only. See [LLVM proof boundaries](../native/llvm-backend.md#additional-facts-proof-boundary).
 
+## Code generators
+
+Unoptimized builds can be written by LLVM, Cranelift (the default) or TPDE ([TPDE backend](../native/tpde-backend.md)). Measured on Linux x86-64 with `bench compile --backends llvm,cranelift,tpde --flags=-no_debug_info --modes build --count-instructions`, median of 7 runs ([benchmarks](../tools/benchmarks.md)):
+
+| Workload | Lines | Codegen s LLVM / Cranelift / TPDE | Build s LLVM / Cranelift / TPDE | Compiler instructions (M) LLVM / Cranelift / TPDE | Program run s LLVM / Cranelift / TPDE |
+| --- | ---: | --- | --- | --- | --- |
+| `hello` | 4 | 0.028 / 0.021 / 0.012 | 0.144 / 0.139 / 0.128 | 1344 / 1189 / 1065 | |
+| `stdlib-imports` | 26 | 0.031 / 0.026 / 0.014 | 0.164 / 0.159 / 0.143 | 1585 / 1353 / 1208 | |
+| `gen-10k` | 9,504 | 0.068 / 0.050 / 0.030 | 0.235 / 0.220 / 0.204 | 2741 / 2131 / 1707 | |
+| `gen-60k` | 57,011 | 0.241 / 0.159 / 0.103 | 0.601 / 0.535 / 0.454 | 8331 / 6173 / 4163 | |
+| `gen-300k` | 284,913 | 1.088 / 0.713 / 0.464 | 2.379 / 2.098 / 1.742 | 35092 / 25991 / 15986 | |
+| `jails` (corpus) | 10,476 | 0.117 / 0.118 / 0.055 | 0.357 / 0.357 / 0.291 | 4326 / 4329 / 2380 | |
+| `jaison-run` (corpus) | 1,733 | 0.050 / 0.033 / 0.023 | 0.195 / 0.174 / 0.164 | 1913 / 1558 / 1336 | 3.67 / 4.99 / 3.26 |
+| `jai-xml-run` (corpus) | 1,404 | 0.034 / 0.028 / 0.017 | 0.169 / 0.164 / 0.154 | 1681 / 1416 / 1235 | 3.69 / 4.61 / 3.19 |
+| `matrix` | 25 | 0.029 / 0.020 / 0.012 | 0.143 / 0.138 / 0.128 | 1356 / 1196 / 1069 | 0.54 / 0.86 / 0.36 |
+| `nbody` | 31 | 0.028 / 0.021 / 0.012 | 0.143 / 0.138 / 0.128 | 1351 / 1191 / 1067 | 0.123 / 0.143 / 0.102 |
+
+TPDE's codegen is 0.41 to 0.50 of LLVM's and the whole build 0.73 to 0.91; its programs run in 0.67 to 0.89 of LLVM's `-O0` time. Cranelift's programs are the slowest (1.2 to 1.6 times LLVM's). With debug information on, TPDE's codegen is 0.29 to 0.40 of LLVM's, and on one thread 0.27 to 0.29.
+
+TPDE writes the object 10 to 12 times faster than LLVM's code generator, so building the LLVM module it reads is now its largest stage: about half its codegen time, the same as LLVM spends on it. On `gen-300k` the front end is 1.04 s of TPDE's 1.74 s build. The [TPDE backend](../native/tpde-backend.md#speed) page has the stage breakdown.
+
 ## Measuring and changing
 
 - Measure with `jaic x.jai -exe out -timings` on an idle machine, five or more warm runs, alternating the old and new compiler and comparing medians. `PYTHONPATH=tools python3 tools/bench/main.py compile` runs corpus projects and `benchmarks/compile/` ([benchmarks](../tools/benchmarks.md)); `tools/benchgen.py --lines 600000 --files 120 --seed 1` makes a large generated program.

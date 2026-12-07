@@ -24,6 +24,7 @@ use cranelift_codegen::ir;
 use cranelift_module::{FuncId, Module, ModuleReloc};
 use cranelift_object::{ObjectBuilder, ObjectModule};
 use jaic::ir::Program;
+use jaic_native::stages::{self, Stage};
 use jaic_native::{OptLevel, Options};
 
 pub(crate) use self::data::Symbols;
@@ -155,6 +156,7 @@ pub const VERSION: &str = cranelift_object::VERSION;
 /// does not compile.
 pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<PathBuf>> {
     check_options(options)?;
+    let declared = std::time::Instant::now();
     let target = options.target.unwrap_or_else(jaic::target::Target::host);
 
     check_program(program, isa::arch(target)?)?;
@@ -178,6 +180,8 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
         symbols: &symbols,
         debug_info: options.debug_info,
     };
+
+    stages::record(Stage::Unit, declared, declared.elapsed());
     let mut compiled = compile_all(&shared)?;
 
     if let Some(&id) = symbols.helpers.get(&data::Helper::NullFail) {
@@ -208,6 +212,31 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
         }
     }
 
+    let bytes = stages::time(Stage::Emit, || {
+        object(&shared, &*isa, module, compiled, options, path)
+    })?;
+
+    stages::time(Stage::Unit, || std::fs::write(path, bytes)).map_err(|e| {
+        format!(
+            "could not write `{}`: {}",
+            path.display(),
+            jaic::io_reason(&e)
+        )
+    })?;
+    Ok(vec![path.to_path_buf()])
+}
+
+/// The object's bytes: the compiled functions, the data, unwind tables, debug information and
+/// exports.
+fn object(
+    shared: &Shared,
+    isa: &dyn cranelift_codegen::isa::TargetIsa,
+    mut module: ObjectModule,
+    compiled: Vec<Compiled>,
+    options: &Options,
+    path: &Path,
+) -> R<Vec<u8>> {
+    let (program, target, symbols) = (shared.program, shared.target, shared.symbols);
     let mut debug = Vec::new();
     let mut unwind = Vec::new();
 
@@ -236,7 +265,7 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
         })
         .collect();
 
-    unwind::emit(&mut product.object, &*isa, &frames)?;
+    unwind::emit(&mut product.object, isa, &frames)?;
 
     if target.os == jaic::target::TargetOs::Windows {
         dll_exports(&mut product.object, program, target);
@@ -283,15 +312,7 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
         .map_err(|e| format!("could not write `{}`: {e}", path.display()))?;
 
     debuginfo::patch_macho(&mut bytes, &patches, &shared.layout)?;
-
-    std::fs::write(path, bytes).map_err(|e| {
-        format!(
-            "could not write `{}`: {}",
-            path.display(),
-            jaic::io_reason(&e)
-        )
-    })?;
-    Ok(vec![path.to_path_buf()])
+    Ok(bytes)
 }
 
 /// The `.drectve` section that puts each `#program_export` procedure in a DLL's export table
@@ -554,14 +575,16 @@ fn compile_one(
         .then(std::time::Instant::now);
 
     ctx.clear();
-    let lowered = function::lower(shared, index, &mut ctx.func, fb)
-        .map_err(|e| e.at(|| format!("in '{name}'")))?;
+    let lowered = stages::time(Stage::Lower, || {
+        function::lower(shared, index, &mut ctx.func, fb)
+    })
+    .map_err(|e| e.at(|| format!("in '{name}'")))?;
 
     let debug = shared
         .debug_info
         .then_some((index, lowered.locs, lowered.homes));
     let instructions = ctx.func.dfg.num_insts();
-    let compiled = finish(shared, id, name.clone(), ctx, debug);
+    let compiled = stages::time(Stage::Emit, || finish(shared, id, name.clone(), ctx, debug));
 
     if let Some(started) = started {
         record_function(started.elapsed().as_secs_f64(), instructions, &name);

@@ -46,7 +46,7 @@ Without a flag, `build`, `check`, `run` and `test` use `debug`, and `bench` uses
 | `runtime-checks` | bool | `false` is `-no_runtime_checks`: no bounds, null, overflow or cast checks, no stack traces |
 | `debug-info` | bool | `false` is `-no_debug_info` |
 | `strip` | bool | no jaic flag: `true` leaves symbols and debug information out of the linked program (`strip_symbols`); it wins over `debug-info` |
-| `backend` | `"auto"`, `"llvm"`, `"cranelift"` | `-backend <name>`; `auto` is cranelift unoptimized, llvm optimized |
+| `backend` | `"auto"`, `"llvm"`, `"cranelift"`, `"tpde"` | `-backend <name>`; `auto` is cranelift unoptimized, llvm optimized; `tpde` needs a jaic built with TPDE ([TPDE backend](../native/tpde-backend.md)) |
 | `jaic-flags` | list of strings | passed to jaic as flags, as written |
 
 ## Overriding and defining profiles

@@ -42,6 +42,9 @@ static-llvm = ["llvm", "dep:jaic-llvm", "jaic-llvm/static", "mimalloc"]
 # first writes native code, so every other command starts without loading it
 # (`docs/compiler/lazy-backend.md`). Release archives use this.
 lazy-llvm = ["llvm", "mimalloc"]
+# `-backend tpde`: TPDE writes the machine code of unoptimized Linux builds
+# (docs/native/tpde-backend.md). With `lazy-llvm`, build `jaic-backend` with its `tpde` feature.
+tpde = ["llvm", "jaic-llvm?/tpde"]
 # Count in-place writes to shared compiler state for `-dev_body_probe`.
 body-probe = ["jaic/body-probe"]
 speculative-bodies = ["jaic/speculative-bodies"]

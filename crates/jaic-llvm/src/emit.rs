@@ -8,16 +8,19 @@ use inkwell::targets::FileType;
 use jaic::ir::{self, Program};
 use jaic::target::Target as BuildTarget;
 use jaic_native::check_sanitizer_target;
-use jaic_native::{Codegen, OptLevel, Options};
+use jaic_native::stages::{self, Stage};
+use jaic_native::{Codegen, ObjectWriter, OptLevel, Options};
 
 use super::lower::Shard;
 use super::machine::{set_coverage_options, target_machine, verify_ir};
 use super::partition::func_weight;
-use super::{debuginfo, green, lower, partition, simd, split};
+use super::{debuginfo, green, lower, partition, simd, split, tpde};
 
 /// Lower `program` (or one shard of it) to one LLVM module and write it as an object file.
 /// With `split_after_opt`, an optimized module large enough is written as several objects
-/// in parallel (`split.rs`); the objects written are returned.
+/// in parallel (`split.rs`); the objects written are returned. The time each step takes goes to
+/// its [`Stage`]; what no other stage claims (setting up and tearing down the module, verifying,
+/// writing IR) is [`Stage::Unit`].
 fn emit_module(
     program: &Program,
     options: &Options,
@@ -55,7 +58,14 @@ fn emit_module(
         check_sanitizer_target(options.target)?;
     }
 
+    let started = std::time::Instant::now();
     let (machine, triple, build_target, arch) = target_machine(options)?;
+    let tpde = options.codegen.writer == ObjectWriter::Tpde;
+
+    if tpde {
+        tpde::check(options, build_target)?;
+    }
+
     let context = Context::create();
 
     if !wants_ir_text(options) {
@@ -66,33 +76,50 @@ fn emit_module(
 
     module.set_triple(&triple);
     module.set_data_layout(&machine.get_target_data().get_data_layout());
-    let debug = options.debug_info.then(|| {
+    // TPDE writes no debug information, so the module carries none.
+    let debug = (options.debug_info && !tpde).then(|| {
         (
             debuginfo::DebugFormat::for_target(build_target),
             options.opt_level != OptLevel::O0,
         )
     });
 
-    lower::lower_program(
-        &context,
-        &module,
-        program,
-        &lower::LowerOptions {
-            arch,
-            target: build_target,
-            shard,
-            debug,
-            unoptimized: options.opt_level == OptLevel::O0,
-            no_inline,
-            simd: simd::Target::resolve(
+    // Time claimed by the other stages; the rest of the unit's time is `Stage::Unit`.
+    let mut claimed = std::time::Duration::ZERO;
+
+    macro_rules! claim {
+        ($stage:expr, $work:expr) => {{
+            let at = std::time::Instant::now();
+            let result = stages::time($stage, || $work);
+
+            claimed += at.elapsed();
+            result
+        }};
+    }
+
+    claim!(Stage::Lower, {
+        lower::lower_program(
+            &context,
+            &module,
+            program,
+            &lower::LowerOptions {
                 arch,
-                &machine.get_cpu().to_string_lossy(),
-                &machine.get_feature_string().to_string_lossy(),
-            ),
-            features: &machine.get_feature_string().to_string_lossy(),
-        },
-    )?;
-    apply_abi_unwind_attributes(&context, &module, arch)?;
+                target: build_target,
+                shard,
+                debug,
+                unoptimized: options.opt_level == OptLevel::O0,
+                no_inline,
+                simd: simd::Target::resolve(
+                    arch,
+                    &machine.get_cpu().to_string_lossy(),
+                    &machine.get_feature_string().to_string_lossy(),
+                ),
+                features: &machine.get_feature_string().to_string_lossy(),
+                writer: options.codegen.writer,
+            },
+        )?;
+        apply_abi_unwind_attributes(&context, &module, arch)
+    })?;
     let unit = shard.map_or(0, |s| s.index);
 
     if let Some(ir_path) = &options.emit_ir {
@@ -178,9 +205,12 @@ fn emit_module(
             pass_options.set_merge_functions(on);
         }
 
-        module
-            .run_passes(&passes.join(","), &machine, pass_options)
-            .map_err(|e| e.to_string())?;
+        claim!(
+            Stage::Optimize,
+            module
+                .run_passes(&passes.join(","), &machine, pass_options)
+                .map_err(|e| e.to_string())
+        )?;
     }
 
     // Instrumentation/optimization can introduce definitions. They have the same ABI
@@ -206,20 +236,38 @@ fn emit_module(
             let make = || target_machine(options).map(|(machine, ..)| machine);
             let fibers = jaic::fiber::module_asm(arch, build_target.is_apple());
 
-            return split::emit(
-                &module,
-                units,
-                path,
-                build_target.is_windows(),
-                fibers.as_deref(),
-                &make,
+            let written = claim!(
+                Stage::Emit,
+                split::emit(
+                    &module,
+                    units,
+                    path,
+                    build_target.is_windows(),
+                    fibers.as_deref(),
+                    &make,
+                )
             );
+
+            stages::record(
+                Stage::Unit,
+                started,
+                started.elapsed().saturating_sub(claimed),
+            );
+
+            return written;
         }
     }
 
-    machine
-        .write_to_file(&module, FileType::Object, path)
-        .map_err(|e| e.to_string())?;
+    claim!(
+        Stage::Emit,
+        if tpde {
+            tpde::write(&module, path)
+        } else {
+            machine
+                .write_to_file(&module, FileType::Object, path)
+                .map_err(|e| e.to_string())
+        }
+    )?;
 
     if leak {
         // The process links and exits next: tearing down a large module takes about as long as
@@ -227,8 +275,17 @@ fn emit_module(
         std::mem::forget(module);
         std::mem::forget(context);
         std::mem::forget(machine);
+    } else {
+        drop(module);
+        drop(context);
+        drop(machine);
     }
 
+    stages::record(
+        Stage::Unit,
+        started,
+        started.elapsed().saturating_sub(claimed),
+    );
     Ok(vec![path.to_path_buf()])
 }
 
@@ -406,6 +463,21 @@ pub(super) fn apply_codegen_attributes(
 
 /// Translate `program` to a single native object file at `path`.
 pub fn emit_object(program: &Program, options: &Options, path: &Path) -> Result<(), String> {
+    if options.codegen.writer == ObjectWriter::Tpde {
+        let target = options.target.unwrap_or_else(jaic::target::Target::host);
+
+        tpde::check(options, target)?;
+        tpde::check_program(program, target)?;
+
+        if tpde::assembly(program, target).is_some() {
+            return Err(
+                "TPDE cannot write this program as one object file: its assembly (fibers or \
+                 `@Module_Asm`) needs an object of its own\nhelp: use `-backend llvm`"
+                    .into(),
+            );
+        }
+    }
+
     let instrumented = green::instrument(
         program,
         &options
@@ -549,12 +621,39 @@ pub(super) fn inline_cuts(program: &Program, options: &Options) -> Vec<bool> {
 }
 
 /// Translate `program` to native object files, splitting codegen across threads when it
-/// is large. Returns the objects written: `path` itself, then `path.1.o`, `path.2.o`...
+/// is large. Returns the objects written: `path` itself, then `path.1.o`, `path.2.o`...; a TPDE
+/// build ends with `path.asm.o` when the program has assembly (`tpde::assembly`).
 pub fn emit_objects(
     program: &Program,
     options: &Options,
     path: &Path,
 ) -> Result<Vec<PathBuf>, String> {
+    let target = options.target.unwrap_or_else(jaic::target::Target::host);
+
+    if options.codegen.writer == ObjectWriter::Tpde {
+        tpde::check(options, target)?;
+        tpde::check_program(program, target)?;
+    }
+
+    let mut objects = emit_units(program, options, path)?;
+
+    if options.codegen.writer == ObjectWriter::Tpde
+        && let Some(text) = tpde::assembly(program, target)
+    {
+        let mut name = path.to_path_buf().into_os_string();
+
+        name.push(".asm.o");
+        let asm = PathBuf::from(name);
+
+        tpde::write_assembly(&text, options, &asm)?;
+        objects.push(asm);
+    }
+
+    Ok(objects)
+}
+
+/// The objects of `emit_objects`, one per codegen unit.
+fn emit_units(program: &Program, options: &Options, path: &Path) -> Result<Vec<PathBuf>, String> {
     // WASI programs that start threads run them as green threads (`green.rs`).
     let instrumented = green::instrument(
         program,
@@ -564,6 +663,7 @@ pub fn emit_objects(
             .data_layout(),
     );
     let program = instrumented.as_ref().unwrap_or(program);
+
     let cuts = inline_cuts(program, options);
     let graph = (options.opt_level != OptLevel::O0)
         .then(|| partition::Graph::new(program, can_carve_cold(options)))

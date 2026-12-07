@@ -46,6 +46,13 @@ def render(report: Report) -> str:
     groups = grouped(report)
     out += timing_tables(groups, compilers)
     out += detail_table(groups)
+    out += codegen_stage_table(groups)
+    out += info_table(groups, compilers, 'codegen_lines_per_second', 'Codegen rate (thousand source lines/s)',
+                      lambda v: f'{v / 1e3:.1f}')
+    out += info_table(groups, compilers, 'codegen_ir_per_second', 'Codegen rate (million IR instructions/s)',
+                      lambda v: f'{v / 1e6:.2f}')
+    out += info_table(groups, compilers, 'compiler_retired_instructions', 'Compiler instructions (millions)',
+                      lambda v: f'{v / 1e6:.0f}')
     out += info_table(groups, compilers, 'binary_bytes', 'Executable size (KiB)', lambda v: f'{v / 1024:.0f}')
     out += info_table(groups, compilers, 'interp_instructions', 'Interpreted instructions (millions)',
                       lambda v: f'{v / 1e6:.3f}')
@@ -103,6 +110,27 @@ def detail_table(groups: dict[tuple[str, str], dict[str, Result]]) -> list[str]:
         return []
     return ['## Compiler-reported stages: `-timings` (seconds)', '', DETAIL_NOTE, '',
             table(['workload/mode', 'compiler'] + [b.value for b in STAGE_ORDER], rows, left_columns=2), '']
+
+
+CODEGEN_STAGES = ['lower', 'optimize', 'emit', 'unit']
+CODEGEN_STAGE_NOTE = ('`jaic-codegen-stage` from `-timings`: building the backend\'s IR (lower), its optimizer, its own '
+                      'step to an object (emit) and the rest of each unit. Each cell is the span (first start to last '
+                      'end over all units) / the time summed over units, medians over the timed runs.')
+
+
+def codegen_stage_table(groups: dict[tuple[str, str], dict[str, Result]]) -> list[str]:
+    rows = []
+    for (workload, mode), results in groups.items():
+        for name, result in results.items():
+            parts = result.info.get('codegen_stages')
+            if result.status is Status.OK and parts:
+                rows.append([f'{workload}/{mode}', name] + [
+                    f"{parts[s]['span']:.3f} / {parts[s]['summed']:.3f}" if s in parts else '-'
+                    for s in CODEGEN_STAGES])
+    if not rows:
+        return []
+    return ['## Codegen stages (seconds, span / summed)', '', CODEGEN_STAGE_NOTE, '',
+            table(['workload/mode', 'compiler', *CODEGEN_STAGES], rows, left_columns=2), '']
 
 
 def stage_cell(stages: dict[str, Stat], bucket: Bucket) -> str:

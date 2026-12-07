@@ -114,6 +114,7 @@ pub(super) fn build(
 
     timings::time("prepare output", || compiler.prepare_compiled_output())
         .map_err(|error| compiler.render(&error))?;
+    timings::codegen_input(&compiler.out.program);
     native_backend(cli).write_output(&compiler.out.program, &settings, &output)?;
 
     if cli.verbose {

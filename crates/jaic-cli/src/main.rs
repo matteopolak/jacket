@@ -51,6 +51,18 @@ mod timings {
     /// Phases in first-seen order; a phase that runs more than once (one backend call per
     /// workspace) accumulates.
     static PHASES: Mutex<Vec<Phase>> = Mutex::new(Vec::new());
+    /// The functions and IR instructions of the top-level program handed to the backend.
+    static CODEGEN_INPUT: Mutex<Option<(usize, usize)>> = Mutex::new(None);
+
+    /// The time code generation spent per stage, over every backend call.
+    #[cfg(feature = "llvm")]
+    static CODEGEN_STAGES: Mutex<jaic_native::stages::Totals> = Mutex::new(
+        [jaic_native::stages::StageTime {
+            span: 0.0,
+            summed: 0.0,
+            calls: 0,
+        }; 4],
+    );
 
     struct Phase {
         name: &'static str,
@@ -77,6 +89,38 @@ mod timings {
             "link" | "debug info" => Some(Phase::Linking),
             "run" => Some(Phase::Program),
             _ => None,
+        }
+    }
+
+    /// Record what the backend is given to write: `program`'s functions and IR instructions.
+    pub(crate) fn codegen_input(program: &jaic::ir::Program) {
+        if !ENABLED.load(Ordering::Relaxed) {
+            return;
+        }
+
+        let funcs = program.funcs.iter().flatten();
+        let instructions = funcs
+            .clone()
+            .flat_map(|f| &f.blocks)
+            .map(|b| b.insts.len() + 1)
+            .sum();
+
+        *CODEGEN_INPUT.lock().unwrap() = Some((funcs.count(), instructions));
+    }
+
+    /// Add what the backend call that just finished spent per stage (`jaic_native::stages`).
+    #[cfg(feature = "llvm")]
+    pub(crate) fn codegen_stages() {
+        let taken = jaic_native::stages::take();
+
+        if !ENABLED.load(Ordering::Relaxed) {
+            return;
+        }
+
+        for (total, stage) in CODEGEN_STAGES.lock().unwrap().iter_mut().zip(taken) {
+            total.span += stage.span;
+            total.summed += stage.summed;
+            total.calls += stage.calls;
         }
     }
 
@@ -115,8 +159,11 @@ mod timings {
     /// then `interp`: the time compile-time code ran, which overlaps `front end`. Then one
     /// `jaic-alloc: <phase> <allocations> <bytes>` line per phase: the blocks Rust code
     /// requested during it (phases nest, so `total` holds the others), then `bodies`: what lowering
-    /// procedure bodies took of `front end`. Last, up to five `jaic-slow-function: <seconds> <instructions> <name>`
-    /// lines: the functions the Cranelift backend took longest on.
+    /// procedure bodies took of `front end`. Then, for a build, `jaic-codegen-input: <functions>
+    /// <instructions>`: the IR the backend wrote (each block's terminator counts as an instruction),
+    /// and one `jaic-codegen-stage: <stage> <span seconds> <summed seconds> <calls>` line per
+    /// stage of code generation that ran (`jaic_native::stages`). Last, up to five `jaic-slow-function: <seconds> <instructions> <name>` lines: the functions
+    /// the Cranelift backend took longest on.
     pub(crate) fn report() {
         if !ENABLED.load(Ordering::Relaxed) {
             return;
@@ -141,6 +188,25 @@ mod timings {
             eprintln!(
                 "jaic-alloc: {} {} {}",
                 p.name, p.allocated.allocations, p.allocated.bytes
+            );
+        }
+
+        if let Some((functions, instructions)) = *CODEGEN_INPUT.lock().unwrap() {
+            eprintln!("jaic-codegen-input: {functions} {instructions}");
+        }
+
+        #[cfg(feature = "llvm")]
+        for (stage, time) in jaic_native::stages::Stage::ALL
+            .iter()
+            .zip(CODEGEN_STAGES.lock().unwrap().iter())
+            .filter(|(_, time)| time.calls > 0)
+        {
+            eprintln!(
+                "jaic-codegen-stage: {} {:.6} {:.6} {}",
+                stage.name(),
+                time.span,
+                time.summed,
+                time.calls
             );
         }
 

@@ -22,10 +22,12 @@ mod generate {
     use jaic_cli_args::cli::CodegenBackend;
     use jaic_native::{OptLevel, Options};
 
-    /// Write `program` as `path` and, for LLVM, the objects of its other codegen units (`whole`:
-    /// one object). Cranelift writes unoptimized builds unless `-backend llvm` was given; a
-    /// build it cannot write goes to LLVM, and the `Backend` line marks it `(fallback: ...)`.
-    /// The line shows with the other status lines, and under `-verbose` everywhere.
+    /// Write `program` as `path` and, for LLVM and TPDE, the objects of its other codegen units
+    /// (`whole`: one object). Cranelift writes unoptimized builds unless `-backend llvm` or
+    /// `-backend tpde` was given; a build it cannot write goes to LLVM, and the `Backend` line
+    /// marks it `(fallback: ...)`. TPDE writes the machine code of LLVM's modules, and a build it
+    /// cannot write fails: it is only ever asked for by name. The line shows with the other status
+    /// lines, and under `-verbose` everywhere.
     pub(super) fn with(
         backend: Option<CodegenBackend>,
         program: &Program,
@@ -40,6 +42,24 @@ mod generate {
         });
         let reason = match chosen {
             CodegenBackend::Llvm => None,
+            CodegenBackend::Tpde => {
+                let mut options = options.clone();
+
+                options.codegen.writer = jaic_native::ObjectWriter::Tpde;
+                let objects = if whole {
+                    object(program, &options, path).map(|()| vec![path.into()])?
+                } else {
+                    objects(program, &options, path)?
+                };
+
+                jaic::progress::tool(
+                    "Backend",
+                    &format!("tpde (LLVM {} IR)", llvm_version()?),
+                    true,
+                );
+
+                return Ok(objects);
+            }
             CodegenBackend::Cranelift => match cranelift(program, options, path)? {
                 Ok(objects) => {
                     jaic::progress::tool(
@@ -579,7 +599,10 @@ impl OutputBackend for NativeBackend {
 
         let objects = timings::time("codegen", || {
             generate::with(self.codegen, program, &options, &object, whole)
-        })?;
+        });
+
+        timings::codegen_stages();
+        let objects = objects?;
 
         if whole {
             return Ok(());
@@ -686,7 +709,10 @@ impl OutputBackend for NativeBackend {
                 &prepared.object,
                 false,
             )
-        })?;
+        });
+
+        timings::codegen_stages();
+        let objects = objects?;
         let libraries = jaic_native::used_libraries(program);
         let inputs = jaic_native::link_inputs(
             &libraries,

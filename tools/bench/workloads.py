@@ -339,6 +339,7 @@ def all_workloads() -> list[Workload]:
         generated(2_000, (Mode.CHECK, Mode.BUILD, Mode.INTERP)),
         generated(10_000, (Mode.CHECK, Mode.BUILD, Mode.OPTIMIZED), runtime=True),
         generated(60_000, CHECK_BUILD),
+        generated(300_000, (Mode.BUILD,)),
         project('focus', 'focus-editor--focus', {
             Mode.CHECK: Plan('first.jai'), Mode.BUILD: own_output('first.jai'), Mode.OPTIMIZED: own_output('first.jai', 'release')},
                 native_libs=True),

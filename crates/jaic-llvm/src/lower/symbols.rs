@@ -435,12 +435,17 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
                     let ptr = if reloc.addend == 0 {
                         base
                     } else {
-                        let word = self.word_ty();
-                        let sum = base
-                            .const_to_int(word)
-                            .const_add(word.const_int(reloc.addend as u64, true));
+                        let offset = self.word_ty().const_int(reloc.addend as u64, true);
 
-                        sum.const_to_pointer(self.ptr_ty())
+                        // A byte offset from the target, not `inttoptr (add (ptrtoint ..))`:
+                        // object writers that only read relocatable constants (TPDE) take it,
+                        // and LLVM writes the same relocation. Not `inbounds`: the address may
+                        // be past the target.
+                        #[allow(unsafe_code)]
+                        // SAFETY: a constant expression; nothing is dereferenced.
+                        unsafe {
+                            base.const_gep(self.ctx.i8_type(), &[offset])
+                        }
                     };
 
                     fields.push(ptr.into());

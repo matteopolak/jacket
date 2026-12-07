@@ -15,6 +15,7 @@ mod linker;
 #[cfg(target_os = "macos")]
 mod malloc_zone;
 mod options;
+pub mod stages;
 mod toolchain;
 mod wasm;
 
@@ -30,7 +31,7 @@ pub use self::linker::{
     require_dsymutil, with_output_extension, write_dsym,
 };
 pub use self::options::{
-    Codegen, OptLevel, Options, SANCOV_PASS, Sanitize, macos_deployment_target,
+    Codegen, ObjectWriter, OptLevel, Options, SANCOV_PASS, Sanitize, macos_deployment_target,
 };
 pub use self::wasm::{WasmLink, link_wasm};
 

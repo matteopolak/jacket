@@ -452,6 +452,7 @@ fn build_settings(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
         jacket_config::profile::Backend::Auto => 0,
         jacket_config::profile::Backend::Llvm => 1,
         jacket_config::profile::Backend::Cranelift => 2,
+        jacket_config::profile::Backend::Tpde => 3,
     };
 
     for (name, text) in [

@@ -1853,9 +1853,10 @@
             "enum": [
               "auto",
               "llvm",
-              "cranelift"
+              "cranelift",
+              "tpde"
             ],
-            "markdownDescription": "The code generator. `auto` is jaic's choice: cranelift unoptimized, llvm optimized."
+            "markdownDescription": "The code generator. `auto` is jaic's choice: cranelift unoptimized, llvm optimized. `tpde` writes unoptimized Linux builds with a jaic built with TPDE."
           },
           "jaic-flags": {
             "type": "array",

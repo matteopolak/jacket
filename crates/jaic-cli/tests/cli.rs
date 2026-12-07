@@ -392,6 +392,66 @@ fn timings_report_phases() {
 
     assert!(!stderr(&[]).contains("jaic-timing"));
     assert!(!stderr(&[]).contains("jaic-alloc"));
+    // A check writes nothing, so it reports no backend input.
+    assert!(!report.contains("jaic-codegen-input"), "{report}");
+}
+
+/// A build's `-timings` report says what the backend was given (functions, then IR
+/// instructions) and how long its stages took, among them building its IR and writing the
+/// object.
+#[test]
+fn timings_report_codegen_input() {
+    let dir = TempDir::new("cli-timings-codegen");
+    let source = dir.join("built.jai");
+
+    std::fs::write(&source, "main :: () {}\n").unwrap();
+    let output = Command::new(JAIC)
+        .arg(&source)
+        .arg("-timings")
+        .arg("-exe")
+        .arg(dir.join("built"))
+        .output()
+        .unwrap();
+    let report = String::from_utf8_lossy(&output.stderr);
+
+    assert!(output.status.success(), "{report}");
+    let line = report
+        .lines()
+        .find(|l| l.starts_with("jaic-codegen-input: "))
+        .unwrap_or_else(|| panic!("no codegen input line in {report}"));
+    let fields: Vec<u64> = line["jaic-codegen-input: ".len()..]
+        .split(' ')
+        .map(|n| n.parse().unwrap())
+        .collect();
+
+    assert!(
+        fields.len() == 2 && fields[0] >= 1 && fields[1] >= fields[0],
+        "{line}"
+    );
+
+    let stages: Vec<Vec<&str>> = report
+        .lines()
+        .filter_map(|l| l.strip_prefix("jaic-codegen-stage: "))
+        .map(|l| l.split(' ').collect())
+        .collect();
+
+    for stage in ["lower", "emit"] {
+        assert!(
+            stages.iter().any(|s| s[0] == stage),
+            "no {stage} stage in {report}"
+        );
+    }
+
+    for fields in stages {
+        let span: f64 = fields[1].parse().unwrap();
+        let summed: f64 = fields[2].parse().unwrap();
+        let calls: u64 = fields[3].parse().unwrap();
+
+        assert!(
+            fields.len() == 4 && span >= 0.0 && summed >= 0.0 && calls >= 1,
+            "{fields:?}"
+        );
+    }
 }
 
 /// `JAIC_MEMORY_LIMIT` stops a run whose allocations cross it, whether the memory is the

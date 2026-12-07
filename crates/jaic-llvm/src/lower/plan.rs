@@ -53,6 +53,10 @@ pub(crate) struct LowerOptions<'a> {
     pub simd: crate::simd::Target,
     /// The LLVM feature string the target machine was made with: what `#target_features` adds to.
     pub features: &'a str,
+    /// What compiles the module to machine code. For TPDE, results beyond its return registers
+    /// go through a hidden pointer and machine instructions use the inline assembly it compiles
+    /// (`tpde.rs`).
+    pub writer: jaic_native::ObjectWriter,
 }
 
 /// Lower `program` into `module`. With a shard, the module defines only that shard's
@@ -73,6 +77,7 @@ pub(crate) fn lower_program<'ctx>(
         no_inline,
         simd,
         features,
+        writer,
     } = *options;
     let debug = debug
         .map(|(format, optimized)| DebugInfo::new(context, module, program, format, optimized));
@@ -116,6 +121,7 @@ pub(crate) fn lower_program<'ctx>(
         no_inline: no_inline.to_vec(),
         simd,
         features: features.to_string(),
+        writer,
     };
 
     backend.run().map_err(|e| e.0)
@@ -143,6 +149,10 @@ pub(super) enum RetPlan {
     /// C aggregate returned through a hidden `sret` pointer, the LLVM parameter
     /// `Lowered::sret_at`.
     Sret,
+    /// Results beyond what the object writer returns in registers (`tpde::result_registers`;
+    /// LLVM returns any number): the callee stores them in a struct of these fields
+    /// through a hidden first pointer parameter (`Lowered::sret_at`).
+    Memory(Vec<Ty>),
 }
 
 /// Attributes attached to an LLVM parameter.
@@ -169,9 +179,10 @@ pub(super) struct Lowered<'ctx> {
 }
 
 impl Lowered<'_> {
-    /// Whether the LLVM parameter `index` is the `sret` pointer.
+    /// Whether the LLVM parameter `index` is the `sret` pointer, or the hidden pointer of
+    /// results returned in memory.
     pub(super) fn is_sret(&self, index: usize) -> bool {
-        matches!(self.ret, RetPlan::Sret) && index == self.sret_at as usize
+        matches!(self.ret, RetPlan::Sret | RetPlan::Memory(_)) && index == self.sret_at as usize
     }
 }
 

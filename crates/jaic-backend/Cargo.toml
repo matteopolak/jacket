@@ -20,6 +20,8 @@ default = ["dynamic"]
 # official LLVM release (release archives).
 dynamic = ["jaic-llvm/dynamic"]
 static = ["jaic-llvm/static"]
+# `-backend tpde` (docs/native/tpde-backend.md).
+tpde = ["jaic-llvm/tpde"]
 
 [lints]
 workspace = true

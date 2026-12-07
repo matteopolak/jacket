@@ -73,12 +73,25 @@ const ELF_NOTE: &str = include_str!("fiber/gnu-stack-note.s");
 /// module, so every object file of a program may carry a copy. `macho` selects the Mach-O symbol
 /// prefix; `windows` and `macho` otherwise pick the object format by the architecture.
 pub fn module_asm(arch: crate::abi::Arch, macho: bool) -> Option<String> {
-    use crate::abi::Arch;
     let symbols = if macho {
         include_str!("fiber/symbols-local-macho.s")
     } else {
         include_str!("fiber/symbols-local.s")
     };
+
+    routines(arch, symbols, macho)
+}
+
+/// The text for `arch` as an ELF object of its own, for a program whose other objects call the
+/// routines: global symbols, hidden so the program does not export them. TPDE builds use it, since
+/// TPDE compiles no module assembly (`docs/native/tpde-backend.md`).
+pub fn object_asm(arch: crate::abi::Arch) -> Option<String> {
+    routines(arch, include_str!("fiber/symbols-hidden.s"), false)
+}
+
+/// The routines for `arch` after the `symbols` prelude.
+fn routines(arch: crate::abi::Arch, symbols: &str, macho: bool) -> Option<String> {
+    use crate::abi::Arch;
     let no_tib = include_str!("fiber/aarch64-no-tib.s");
     let (tib, routines, elf) = match arch {
         Arch::X86_64 => ("", include_str!("fiber/x86_64-sysv.s"), !macho),
@@ -481,5 +494,17 @@ mod tests {
         }
 
         assert!(super::module_asm(Arch::Wasm, false).is_none());
+    }
+
+    #[test]
+    fn object_text_exports_hidden_routines() {
+        use crate::abi::Arch;
+
+        for arch in [Arch::X86_64, Arch::Aarch64] {
+            let text = super::object_asm(arch).unwrap();
+
+            assert!(text.contains(".globl \\name\n.hidden \\name"), "{arch:?}");
+            assert!(text.contains(".note.GNU-stack"), "{arch:?}");
+        }
     }
 }

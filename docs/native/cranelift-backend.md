@@ -82,7 +82,7 @@ Before fibers were supported they were the third corpus fallback (`http`). A run
 
 ## Choosing the backend
 
-- `-backend llvm|cranelift` (`jaic-cli-args`). Without it, unoptimized builds use Cranelift and optimized builds LLVM (`generate::with` in `crates/jaic-cli/src/backend.rs`), decided from the build's final options, so a metaprogram's `optimization_level` counts.
+- `-backend llvm|cranelift|tpde` (`jaic-cli-args`). `tpde` is never chosen without the flag ([TPDE backend](tpde-backend.md)). Without it, unoptimized builds use Cranelift and optimized builds LLVM (`generate::with` in `crates/jaic-cli/src/backend.rs`), decided from the build's final options, so a metaprogram's `optimization_level` counts.
 - The `cranelift` feature of `jaic-cli` (on by default) builds it in. Without it, `-backend cranelift` builds with LLVM and says why.
 - `MACOSX_DEPLOYMENT_TARGET` sets the macOS version recorded in objects, as for LLVM (`jaic_native::macos_deployment_target`).
 

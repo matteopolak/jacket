@@ -66,6 +66,8 @@ pub struct EmitRequest<'a> {
     pub threads: usize,
     /// Called with each object written, or once with the failure.
     pub reply: &'a mut dyn FnMut(Reply<'_>),
+    /// Where the library leaves the time its stages took (`stages::take`).
+    pub stages: &'a mut crate::stages::Totals,
 }
 
 /// What the library tells the driver.
@@ -105,6 +107,8 @@ pub unsafe fn serve(
             many(request.program, request.options, request.path)
         }
     }));
+
+    *request.stages = crate::stages::take();
     let failure = match outcome {
         Ok(Ok(objects)) => {
             for object in &objects {
@@ -254,6 +258,7 @@ impl Backend {
             Reply::Object(object) => objects.push(object.to_path_buf()),
             Reply::Failed(message) => failure = Some(message.to_owned()),
         };
+        let mut stages = crate::stages::Totals::default();
         let mut request = EmitRequest {
             program,
             options,
@@ -261,9 +266,12 @@ impl Backend {
             single,
             threads: jaic::pool::threads(),
             reply: &mut reply,
+            stages: &mut stages,
         };
         // SAFETY: the library passed the stamp check, so it reads the same request layout.
         let ok = unsafe { (self.emit)(std::ptr::from_mut(&mut request).cast()) };
+
+        crate::stages::merge(&stages);
 
         match (ok, failure) {
             (true, _) => Ok(objects),

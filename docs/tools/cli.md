@@ -23,7 +23,7 @@ Every option is in the [reference](../reference/tools.md#compiling). These behav
 - `-profile`, `-profile_ops` and `-coverage` (with `-interp`) count what the interpreter runs ([coverage](coverage.md)).
 - `-dev_*` flags study the compiler itself and may change at any time.
 - A build flavor (`-od`, `-o`, `-very_debug`) overrides a build metaprogram's optimization level. Don't combine it with `-O0` to `-O3`.
-- Cranelift writes unoptimized builds and hands LLVM what it cannot build. `-backend llvm` uses LLVM for unoptimized builds too ([Cranelift backend](../native/cranelift-backend.md)).
+- Cranelift writes unoptimized builds and hands LLVM what it cannot build. `-backend llvm` uses LLVM for unoptimized builds too ([Cranelift backend](../native/cranelift-backend.md)). `-backend tpde` has TPDE write an unoptimized Linux build and fails on anything it cannot write ([TPDE backend](../native/tpde-backend.md)).
 
 ### Where the executable goes
 
@@ -65,7 +65,7 @@ When to print:
 - `JAIC_PROGRESS=off|plain|live` forces a mode.
 - Plain lines are coloured when diagnostics would be: on a terminal under `CI`, or anywhere with `FORCE_COLOR` or `CLICOLOR_FORCE` set, unless `NO_COLOR` or `-no_color` is set.
 
-`-msvc_format` prints one `path(line,col): error: message` per diagnostic for IDEs. `-timings` prints `jaic-timing: <phase> <seconds> <calls>` per phase. It also prints `jaic-alloc:` lines for Rust allocations: one per phase, and `bodies` for what lowering procedure bodies took of the front end. A build with the Cranelift backend (the default without `-O`) adds up to five `jaic-slow-function: <seconds> <instructions> <name>` lines: the functions that took longest to compile. One huge generated function, whose register allocation grows faster than its size, shows up there.
+`-msvc_format` prints one `path(line,col): error: message` per diagnostic for IDEs. `-timings` prints `jaic-timing: <phase> <seconds> <calls>` per phase, and for a build that writes native code `jaic-codegen-input: <functions> <instructions>`, the size of the IR handed to the code generator, and one `jaic-codegen-stage: <stage> <span> <summed> <calls>` line per stage of code generation: `lower` builds the backend's IR (an LLVM module, or Cranelift functions), `optimize` runs LLVM's passes, `emit` is the backend's own step to an object (LLVM's code generator, TPDE, or Cranelift's compiler and object writer), and `unit` is the rest of each unit (module setup and teardown, verifying, writing files). Units run in parallel, so `span` is the seconds from the first unit entering the stage to the last leaving it, and `summed` adds up every unit's time in it. It also prints `jaic-alloc:` lines for Rust allocations: one per phase, and `bodies` for what lowering procedure bodies took of the front end. A build with the Cranelift backend (the default without `-O`) adds up to five `jaic-slow-function: <seconds> <instructions> <name>` lines: the functions that took longest to compile. One huge generated function, whose register allocation grows faster than its size, shows up there.
 
 ### Exit status
 

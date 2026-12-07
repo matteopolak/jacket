@@ -1,6 +1,7 @@
 //! Per-function lowering state.
 use inkwell::basic_block::BasicBlock;
 use inkwell::builder::Builder;
+use inkwell::types::StructType;
 use inkwell::values::{BasicValueEnum, FunctionValue, IntValue, PointerValue};
 use jaic::abi::Piece;
 use jaic::ir::NullChecks;
@@ -17,6 +18,8 @@ pub(super) struct FnState<'ctx> {
     pub(super) allocas: Builder<'ctx>,
     /// A C aggregate returned in registers: its pieces and the memory the IR writes it to.
     pub(super) reg_ret: Option<(Vec<Piece>, PointerValue<'ctx>)>,
+    /// Results returned in memory (`RetPlan::Memory`): their struct and the hidden pointer to it.
+    pub(super) mem_ret: Option<(StructType<'ctx>, PointerValue<'ctx>)>,
     /// Debug locations and variables of this function, with debug info on.
     pub(super) dbg: Option<FnDebug<'ctx>>,
     /// (file, line) of the last `Inst::Loc`: where a failed check reports itself.

@@ -71,6 +71,8 @@ struct Backend<'ctx, 'p> {
     simd: crate::simd::Target,
     /// The LLVM feature string of the target machine.
     features: String,
+    /// `LowerOptions::writer`.
+    writer: jaic_native::ObjectWriter,
 }
 
 /// The largest copy or fill that unoptimized code writes inline.
@@ -103,8 +105,10 @@ impl<'ctx> Backend<'ctx, '_> {
 
         self.init_globals()?;
 
-        // The program's own assembly goes in one module only.
-        if self.shard.is_none_or(|s| s.index == 0) {
+        // The program's own assembly goes in one module only; TPDE builds assemble it into an
+        // object of its own (`tpde::assembly`).
+        if self.shard.is_none_or(|s| s.index == 0) && self.writer != jaic_native::ObjectWriter::Tpde
+        {
             for text in &self.program.module_asm {
                 crate::emit::append_module_asm(self.module, text);
             }

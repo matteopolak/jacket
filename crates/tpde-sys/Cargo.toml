@@ -1,0 +1,22 @@
+[package]
+name = "tpde-sys"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# Our shim, and the vendored TPDE, fadec, disarm and spdlog (docs/third-party.md).
+license = "AGPL-3.0-or-later AND Apache-2.0 WITH LLVM-exception AND BSD-3-Clause AND MIT"
+repository.workspace = true
+description = "TPDE's LLVM back end, built from the vendored sources: compiles an LLVM module to an ELF object."
+links = "tpde"
+
+[dependencies]
+# Linked through inkwell; a direct dependency so build.rs sees `DEP_LLVM_23_CONFIG_PATH`, the
+# LLVM whose headers TPDE is built against.
+llvm-sys.workspace = true
+
+[lints]
+workspace = true
+
+# build.rs reads `DEP_LLVM_23_CONFIG_PATH`, which only a direct dependent of llvm-sys gets.
+[package.metadata.cargo-machete]
+ignored = ["llvm-sys"]

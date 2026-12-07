@@ -66,6 +66,17 @@ impl<'ctx> Backend<'ctx, '_> {
                     many => b.build_aggregate_return(many)?,
                 };
             }
+            Term::Ret(values) if st.mem_ret.is_some() => {
+                let (fields, ptr) = st.mem_ret.expect("checked");
+
+                for (n, (&v, &t)) in values.iter().zip(&func.sig.returns).enumerate() {
+                    let at = b.build_struct_gep(fields, ptr, n as u32, "")?;
+
+                    b.build_store(at, self.coerce(self.get(st, v)?, t)?)?;
+                }
+
+                b.build_return(None)?;
+            }
             Term::Ret(values) => {
                 let tys = &func.sig.returns;
                 let vals = values
@@ -109,6 +120,15 @@ impl<'ctx> Backend<'ctx, '_> {
         let lowered = self.lower_sig(sig);
         let mut out_ptr = None;
         let mut ll_args: Vec<BasicMetadataValueEnum<'ctx>> = Vec::new();
+        let results = match &lowered.ret {
+            RetPlan::Memory(tys) => {
+                let fields = self.results_struct(tys);
+
+                out_ptr = Some(st.allocas.build_alloca(fields, "results")?);
+                Some(fields)
+            }
+            _ => None,
+        };
 
         if matches!(lowered.ret, RetPlan::Registers(..) | RetPlan::Sret) {
             let last = args.get(sig.out_index()).copied();
@@ -216,6 +236,19 @@ impl<'ctx> Backend<'ctx, '_> {
                 Ok(Vec::new())
             }
             RetPlan::Sret => Ok(Vec::new()),
+            RetPlan::Memory(tys) => {
+                let fields = results.expect("set above");
+                let ptr = out_ptr.expect("set above");
+
+                tys.iter()
+                    .enumerate()
+                    .map(|(n, &t)| {
+                        let at = b.build_struct_gep(fields, ptr, n as u32, "")?;
+
+                        Ok(b.build_load(self.ll(t), at, "")?)
+                    })
+                    .collect()
+            }
         }
     }
 

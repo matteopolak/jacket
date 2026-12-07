@@ -2,6 +2,8 @@
 // above it, as a thread's first function does, so a callee that reads past its own arguments
 // faults.
 #define _XOPEN_SOURCE 600
+// glibc declares `MAP_ANON` only with its default extensions.
+#define _DEFAULT_SOURCE
 #ifdef __APPLE__
 #define _DARWIN_C_SOURCE
 #endif

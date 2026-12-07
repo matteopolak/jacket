@@ -138,6 +138,10 @@ impl<'ctx> Backend<'ctx, '_> {
                     RetPlan::Sret
                 }
             }
+            None if self.results_in_memory(&sig.returns) => {
+                llvm_params.push(self.ptr_ty().into());
+                RetPlan::Memory(sig.returns.clone())
+            }
             None => RetPlan::Scalars(sig.returns.clone()),
         };
         let mut sret_at = 0;
@@ -156,8 +160,9 @@ impl<'ctx> Backend<'ctx, '_> {
         let mut params = Vec::new();
         let mut budget = abi::RegBudget::new(
             self.arch,
-            matches!(ret, RetPlan::Sret)
-                && (after_this || abi::sret_takes_int_register(self.arch, forced_sret)),
+            matches!(ret, RetPlan::Memory(_))
+                || matches!(ret, RetPlan::Sret)
+                    && (after_this || abi::sret_takes_int_register(self.arch, forced_sret)),
         );
         // Variadic arguments are not part of the LLVM function type.
         let mut fixed = None;
@@ -237,7 +242,7 @@ impl<'ctx> Backend<'ctx, '_> {
                 let tys: Vec<BasicTypeEnum> = pieces.iter().map(|p| self.piece_ty(p.ty)).collect();
                 self.fn_type(self.ret_type_of(&tys), fixed_params, sig.c_varargs)
             }
-            RetPlan::Sret => self.fn_type(None, fixed_params, sig.c_varargs),
+            RetPlan::Sret | RetPlan::Memory(_) => self.fn_type(None, fixed_params, sig.c_varargs),
         };
 
         Lowered {
@@ -259,6 +264,32 @@ impl<'ctx> Backend<'ctx, '_> {
             Some(t) => t.fn_type(params, varargs),
             None => self.ctx.void_type().fn_type(params, varargs),
         }
+    }
+
+    /// Whether a function's scalar `results` are more than the object writer returns in registers
+    /// (`tpde::result_registers`; LLVM returns any number). One result always fits; `long double`
+    /// results among several never do.
+    fn results_in_memory(&self, results: &[Ty]) -> bool {
+        if self.writer != jaic_native::ObjectWriter::Tpde || results.len() < 2 {
+            return false;
+        }
+
+        let limit = crate::tpde::result_registers(self.target);
+
+        let float = results
+            .iter()
+            .filter(|t| matches!(t, Ty::F32 | Ty::F64))
+            .count();
+        let wide = results.iter().any(|t| matches!(t, Ty::F80 | Ty::F128));
+
+        wide || float > limit.float || results.len() - float > limit.int
+    }
+
+    /// The struct a [`RetPlan::Memory`] callee stores its results in.
+    pub(super) fn results_struct(&self, tys: &[Ty]) -> inkwell::types::StructType<'ctx> {
+        let fields: Vec<BasicTypeEnum> = tys.iter().map(|&t| self.ll(t)).collect();
+
+        self.ctx.struct_type(&fields, false)
     }
 
     fn ret_type(&self, tys: &[Ty]) -> Option<BasicTypeEnum<'ctx>> {

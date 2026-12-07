@@ -1,0 +1,5 @@
+repository https://github.com/tpde2/tpde.git
+commit 050927ee81dc11a9e599fa2524ff0eef16daf51a
+deps/fadec 3994d89500985491b1a7ccc17827a22058b3de49
+deps/disarm 8770f6d6f0c62e7e008f4bf0e04d22197ecb98e3
+deps/spdlog 27cb4c76708608465c413f6d0e6b8d99a4d84302

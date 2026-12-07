@@ -8,10 +8,13 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from bench.cmd_compile import Attempt, Job, JobRunner, first_difference, normalized, plan_jobs, stage_stats
-from bench.dialects import Compiler, JaicDialect, Mode, Request, executable_file, parse_compiler
+from bench.cmd_compile import (Attempt, Job, JobRunner, codegen_rates, first_difference, normalized, plan_jobs,
+                               stage_stats)
+from bench.dialects import (Compiler, JaicDialect, Mode, Request, executable_file, expand, host_target,
+                            parse_compiler)
 from bench.measure import Run, run_measured
 from bench.stages import Bucket
+from bench.stats import Stat
 from bench.workloads import Category, Plan, RepoDirectory, Workload, all_workloads
 
 
@@ -46,6 +49,12 @@ class GateTests(unittest.TestCase):
         self.assertIn('output differs (a vs b)', reason)
         self.assertIn("line 2: 'one' vs 'two'", reason)
 
+    def test_a_compiler_that_does_not_run_its_programs_is_not_compared(self):
+        r = runner('a', 'b')
+        r.compilers[1] = Compiler('b', Path('/x/b'), JaicDialect(), ('-target', 'x'), runs=False)
+        attempts = {'a': Attempt(run(), ['x']), 'b': Attempt(run(), ['compiler output'])}
+        self.assertEqual(r.gate(job(), attempts), '')
+
     def test_output_is_not_compared_when_the_workload_does_not_ask(self):
         attempts = {'a': Attempt(run(), ['x']), 'b': Attempt(run(), ['y'])}
         self.assertEqual(runner('a', 'b').gate(job(compare_output=False), attempts), '')
@@ -69,6 +78,35 @@ class StageStatTests(unittest.TestCase):
         self.assertNotIn('codegen', stats)
 
 
+class CodegenRateTests(unittest.TestCase):
+    def test_rates_are_per_median_codegen_second(self):
+        rates = codegen_rates((3, 9000), 300, Stat.of([0.1, 0.3, 0.2]))
+        self.assertEqual(rates['codegen_ir_instructions'], 9000)
+        self.assertAlmostEqual(rates['codegen_lines_per_second'], 1500)
+        self.assertAlmostEqual(rates['codegen_ir_per_second'], 45000)
+
+    def test_a_build_without_native_code_has_no_rates(self):
+        self.assertEqual(codegen_rates(None, 300, Stat.of([0.1])), {})
+        self.assertEqual(codegen_rates((1, 10), 300, None), {'codegen_ir_instructions': 10})
+
+
+class ExpandTests(unittest.TestCase):
+    def test_one_compiler_per_backend_and_target(self):
+        compilers = expand([Compiler('jaic', Path('/x/jaic'))], ['llvm', 'tpde'], ['a-b-c'])
+        self.assertEqual([c.name for c in compilers], ['jaic.llvm.a-b-c', 'jaic.tpde.a-b-c'])
+        self.assertEqual(compilers[1].flags, ('-backend', 'tpde', '-target', 'a-b-c'))
+        self.assertFalse(compilers[0].runs)
+
+    def test_the_host_target_runs_its_programs(self):
+        host = host_target()
+        compilers = expand([Compiler('jaic', Path('/x/jaic'))], [], [host] if host else [])
+        self.assertTrue(all(c.runs for c in compilers))
+
+    def test_nothing_to_expand_keeps_the_compilers(self):
+        compilers = [Compiler('jaic', Path('/x/jaic'))]
+        self.assertEqual(expand(compilers, [], []), compilers)
+
+
 class DialectTests(unittest.TestCase):
     def request(self, mode, args=(), redirect=True):
         return Request(Path('/w/main.jai'), Path('/w'), mode, tuple(args), Path('/s'), redirect)
@@ -82,6 +120,21 @@ class DialectTests(unittest.TestCase):
         build = dialect.invocation(compiler, self.request(Mode.OPTIMIZED))
         self.assertEqual(build.command, [str(compiler), 'main.jai', '-o', '-timings', '-exe', str(Path('/s/program'))])
         self.assertEqual(build.executable, executable_file(Path('/s')))
+
+    def test_compiler_flags_follow_the_mode(self):
+        command = JaicDialect().invocation(Path('jaic'), self.request(Mode.BUILD), ('-backend', 'tpde')).command
+        self.assertEqual(command[2:5], ['-backend', 'tpde', '-timings'])
+
+    def test_codegen_input_comes_from_the_timings_report(self):
+        dialect = JaicDialect()
+        self.assertEqual(dialect.codegen_input(run(stderr='jaic-timing: total 1 1\njaic-codegen-input: 12 3456\n')),
+                         (12, 3456))
+        self.assertIsNone(dialect.codegen_input(run(stderr='jaic-timing: total 1 1\n')))
+
+    def test_codegen_stages_come_from_the_timings_report(self):
+        text = 'jaic-codegen-stage: lower 0.010000 0.030000 4\njaic-codegen-stage: emit 0.020000 0.070000 4\n'
+        self.assertEqual(JaicDialect().codegen_stages(run(stderr=text)), {'lower': (0.01, 0.03), 'emit': (0.02, 0.07)})
+        self.assertEqual(JaicDialect().codegen_stages(run(stderr='')), {})
 
     def test_timings_come_before_the_metaprogram_arguments(self):
         command = JaicDialect().invocation(Path('jaic'), self.request(Mode.BUILD, ['release'], redirect=False)).command

@@ -68,6 +68,9 @@ pub enum CodegenBackend {
     /// Cranelift: unoptimized native builds only, and their default
     /// (`docs/native/cranelift-backend.md`).
     Cranelift,
+    /// LLVM IR compiled by TPDE: unoptimized x86-64 and arm64 Linux builds, without debug
+    /// information (`docs/native/tpde-backend.md`). Never chosen by default.
+    Tpde,
 }
 
 /// The source text `-run "code"` adds to the program: the code in a `#run` block.
@@ -304,13 +307,13 @@ pub struct Cli {
     /// generate code as one module instead of several
     #[arg(name = "-no_split")]
     pub no_split: bool,
-    /// the code generator: cranelift (the default for unoptimized builds) or llvm (the default
-    /// for optimized ones); what cranelift cannot build goes to llvm
-    /// (docs/native/cranelift-backend.md)
+    /// the code generator: cranelift (the default for unoptimized builds), llvm (the default
+    /// for optimized ones) or tpde (unoptimized Linux builds); what cranelift cannot build goes
+    /// to llvm (docs/native/cranelift-backend.md, docs/native/tpde-backend.md)
     #[arg(
         name = "-backend",
         value = "name",
-        needs = "a code generator: llvm or cranelift",
+        needs = "a code generator: llvm, cranelift or tpde",
         parse = read_backend
     )]
     pub backend: Option<CodegenBackend>,
@@ -604,11 +607,13 @@ impl Cli {
         match self.backend {
             Some(CodegenBackend::Llvm) => data.backend = Backend::Llvm,
             Some(CodegenBackend::Cranelift) => data.backend = Backend::Cranelift,
+            Some(CodegenBackend::Tpde) => data.backend = Backend::Tpde,
             None => {
                 self.backend = match data.backend {
                     Backend::Auto => None,
                     Backend::Llvm => Some(CodegenBackend::Llvm),
                     Backend::Cranelift => Some(CodegenBackend::Cranelift),
+                    Backend::Tpde => Some(CodegenBackend::Tpde),
                 };
             }
         }

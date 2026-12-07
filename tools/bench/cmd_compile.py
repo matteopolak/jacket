@@ -5,14 +5,16 @@ import argparse
 import os
 import re
 import shutil
+import statistics
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from bench import common
 from bench.common import Defaults
 from bench.compile_report import render
-from bench.dialects import Compiler, Invocation, Mode, Request, parse_compiler
+from bench import program_facts
+from bench.dialects import Compiler, Invocation, Mode, Request, expand, parse_compiler
 from bench.measure import Run, run_measured, warm_file_cache
 from bench.provenance import binary_facts
 from repo_output import shared_output_dir
@@ -30,6 +32,17 @@ DEFAULTS = Defaults(repeat=5, warmup=1, threshold=0.10, min_seconds=0.10, timeou
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--compiler', action='append', metavar='NAME=PATH', default=[],
                         help='a jaic binary to time (repeatable; default jaic=target/release/jaic)')
+    parser.add_argument('--backends', default='',
+                        help='comma-separated code generators (llvm, cranelift, tpde); each compiler runs once per '
+                             'backend, named NAME.BACKEND')
+    parser.add_argument('--targets', default='',
+                        help='comma-separated target triples; each compiler runs once per target, and programs '
+                             "built for another machine are not run")
+    parser.add_argument('--flags', default='', metavar='FLAGS',
+                        help="more jaic flags for every compiler, as one string (--flags='-no_debug_info -O0')")
+    parser.add_argument('--count-instructions', action='store_true',
+                        help="one more untimed run per result that counts the compiler's retired instructions "
+                             '(perf on Linux, /usr/bin/time on macOS)')
     parser.add_argument('--modes', default=','.join(m.value for m in Mode),
                         help='comma-separated subset of ' + ', '.join(m.value for m in Mode))
     parser.add_argument('--categories', default='', help='comma-separated substrings of category names to run')
@@ -146,7 +159,7 @@ class JobRunner:
         if not run.ok:
             return Attempt(run, [], run.failure())
         program_output = normalized(run.stdout)
-        if job.mode.writes_executable and job.workload.compare_output:
+        if job.mode.writes_executable and job.workload.compare_output and compiler.runs:
             program = self.execute(invocation)
             if program is None:
                 return Attempt(run, [], 'the build wrote no executable')
@@ -156,12 +169,13 @@ class JobRunner:
         return Attempt(run, program_output)
 
     def gate(self, job: Job, attempts: dict[str, Attempt]) -> str:
-        """'' when every compiler built the job and agrees on the output, otherwise why the job is not timed."""
+        """'' when every compiler built the job and agrees on the output, otherwise why the job is not timed.
+        Only compilers that run their programs are compared."""
         failed = {name: a.error for name, a in attempts.items() if a.error}
         if failed:
             return '; '.join(f'{name}: {error}' for name, error in failed.items())
-        if len(attempts) > 1 and job.workload.compare_output:
-            names = list(attempts)
+        names = [c.name for c in self.compilers if c.name in attempts and c.runs]
+        if len(names) > 1 and job.workload.compare_output:
             first = attempts[names[0]].program_output
             for name in names[1:]:
                 other = attempts[name].program_output
@@ -182,25 +196,52 @@ class JobRunner:
         facts = facts_of(workload.source.measured(workdir, entry)).to_json()
         info = {'category': workload.category.value, 'source': facts}
         requests = {c.name: self.request(job, c, workdir) for c in self.compilers}
-        invocations = {c.name: c.dialect.invocation(c.path, requests[c.name]) for c in self.compilers}
+        invocations = {c.name: c.dialect.invocation(c.path, requests[c.name], c.flags) for c in self.compilers}
         warm_file_cache(workdir)
         attempts = {c.name: self.attempt(job, c, invocations[c.name]) for c in self.compilers}
-        reason = self.gate(job, attempts)
+        # A compiler that cannot build the job fails on its own; the others are timed without it.
+        results = {f'{job.key}/{c.name}': Result.failed(attempts[c.name].error, **info)
+                   for c in self.compilers if attempts[c.name].error}
+        built = [c for c in self.compilers if not attempts[c.name].error]
+        if not built:
+            return results
+        reason = self.gate(job, {c.name: attempts[c.name] for c in built})
         if reason:
-            make = Result.failed if len(self.compilers) == 1 else Result.skipped
-            return {f'{job.key}/{c.name}': make(reason, **info) for c in self.compilers}
+            make = Result.failed if len(built) == 1 else Result.skipped
+            return {**results, **{f'{job.key}/{c.name}': make(reason, **info) for c in built}}
         for _ in range(max(0, self.args.warmup - 1)):
-            for c in self.compilers:
+            for c in built:
                 self.compile(c, invocations[c.name])
-        samples = self.rounds(job, invocations)
-        results = self.summarize(job, samples, invocations, info)
+        samples = self.rounds(job, built, invocations)
+        results.update(self.summarize(job, built, samples, info))
         if job.mode is Mode.INTERP:
-            self.count_instructions(job, invocations, results)
+            self.count_instructions(job, built, invocations, results)
+        if self.args.count_instructions:
+            self.count_compiler_instructions(job, built, invocations, results)
         return results
 
-    def count_instructions(self, job: Job, invocations: dict[str, Invocation], results: dict[str, Result]) -> None:
+    def count_compiler_instructions(self, job: Job, compilers: list[Compiler], invocations: dict[str, Invocation],
+                                    results: dict[str, Result]) -> None:
+        """One more run per compiler under a hardware counter (not timed): the compiler's retired
+        instructions, which vary far less between runs than its time."""
+        for c in compilers:
+            invocation = invocations[c.name]
+            counted = program_facts.counter_command(invocation.command)
+            result = results.get(f'{job.key}/{c.name}')
+            if not counted or not result:
+                continue
+            command, pattern = counted
+            if invocation.executable:
+                invocation.executable.unlink(missing_ok=True)
+            run = self.measure(command, invocation.cwd)
+            counters = program_facts.parse_counters(run.stderr, pattern) if run.ok else {}
+            for key, value in counters.items():
+                result.info[f'compiler_{key}'] = value
+
+    def count_instructions(self, job: Job, compilers: list[Compiler], invocations: dict[str, Invocation],
+                           results: dict[str, Result]) -> None:
         """One more run per compiler that can count interpreted instructions (not timed)."""
-        for c in self.compilers:
+        for c in compilers:
             if not c.dialect.profiling_flags:
                 continue
             invocation = invocations[c.name]
@@ -212,33 +253,38 @@ class JobRunner:
             if count and result:
                 result.info['interp_instructions'] = count
 
-    def rounds(self, job: Job, invocations: dict[str, Invocation]) -> dict[str, list[Sample]]:
+    def rounds(self, job: Job, compilers: list[Compiler], invocations: dict[str, Invocation]) -> dict[str, list[Sample]]:
         """Compile in rounds, every compiler once per round (A B A B), so drift hits all of them equally."""
-        samples: dict[str, list[Sample]] = {c.name: [] for c in self.compilers}
+        samples: dict[str, list[Sample]] = {c.name: [] for c in compilers}
         for _ in range(self.args.repeat):
-            for c in self.compilers:
+            for c in compilers:
                 invocation = invocations[c.name]
                 run = self.compile(c, invocation)
-                program = self.execute(invocation) if job.workload.runtime and run.ok else None
+                program = self.execute(invocation) if job.workload.runtime and c.runs and run.ok else None
                 samples[c.name].append(Sample(run, c.dialect.detail(run) if run.ok else {}, program,
                                               invocation.executable.stat().st_size
                                               if invocation.executable and invocation.executable.exists() else 0))
         return samples
 
-    def summarize(self, job: Job, samples: dict[str, list[Sample]], invocations: dict[str, Invocation],
+    def summarize(self, job: Job, compilers: list[Compiler], samples: dict[str, list[Sample]],
                   info: dict) -> dict[str, Result]:
         results = {}
-        for c in self.compilers:
+        for c in compilers:
             mine = samples[c.name]
             bad = next((s.run for s in mine if not s.run.ok), None)
             if bad:
                 results[f'{job.key}/{c.name}'] = Result.failed(bad.failure(), **info)
                 continue
             binary = max((s.binary_bytes for s in mine), default=0)
+            detail = stage_stats([s.detail for s in mine])
+            codegen = codegen_rates(c.dialect.codegen_input(mine[0].run), info['source'].get('lines', 0),
+                                    detail.get(Bucket.CODEGEN.value))
+            parts = codegen_stages([c.dialect.codegen_stages(s.run) for s in mine])
             results[f'{job.key}/{c.name}'] = result_of([s.run for s in mine], {
-                **info, **({'binary_bytes': binary} if binary else {})}, detail=stage_stats([s.detail for s in mine]))
+                **info, **({'binary_bytes': binary} if binary else {}), **codegen,
+                **({'codegen_stages': parts} if parts else {})}, detail=detail)
             programs = [s.program for s in mine]
-            if job.workload.runtime and all(p and p.ok for p in programs):
+            if job.workload.runtime and c.runs and all(p and p.ok for p in programs):
                 results[f'{job.workload.name}/run-{job.mode.value}/{c.name}'] = result_of(
                     programs, {**info, 'binary_bytes': binary})
         return results
@@ -250,6 +296,35 @@ class Sample:
     detail: Stages
     program: Run | None
     binary_bytes: int
+
+
+def codegen_rates(given: tuple[int, int] | None, lines: int, seconds: Stat | None) -> dict:
+    """How much code generation got through per second: source lines and the IR instructions it was given
+    (`jaic-codegen-input`), over the median `codegen` bucket. Empty for a build that wrote no native code.
+
+    >>> codegen_rates((10, 5000), 200, Stat.of([0.5]))
+    {'codegen_ir_instructions': 5000, 'codegen_lines_per_second': 400.0, 'codegen_ir_per_second': 10000.0}
+    """
+    if given is None:
+        return {}
+    rates: dict = {'codegen_ir_instructions': given[1]}
+    if seconds and seconds.median > 0:
+        if lines:
+            rates['codegen_lines_per_second'] = lines / seconds.median
+        rates['codegen_ir_per_second'] = given[1] / seconds.median
+    return rates
+
+
+def codegen_stages(rounds: list[dict[str, tuple[float, float]]]) -> dict[str, dict[str, float]]:
+    """Per stage of code generation, the median over the rounds of its span and its summed time.
+
+    >>> codegen_stages([{'emit': (0.1, 0.4)}, {'emit': (0.3, 0.8)}, {'emit': (0.2, 0.6)}])
+    {'emit': {'span': 0.2, 'summed': 0.6}}
+    """
+    names = list(dict.fromkeys(name for stages in rounds for name in stages))
+    return {name: {'span': statistics.median(r[name][0] for r in rounds if name in r),
+                   'summed': statistics.median(r[name][1] for r in rounds if name in r)}
+            for name in names}
 
 
 def result_of(runs: list[Run], info: dict, detail: dict[str, Stat] | None = None) -> Result:
@@ -320,9 +395,15 @@ def run(args: argparse.Namespace) -> int:
         compilers = [parse_compiler(spec) for spec in args.compiler] or default_compilers()
     except ValueError as error:
         sys.exit(str(error))
+    flags = tuple(common.split_command(args.flags))
+    compilers = [replace(c, flags=(*c.flags, *flags)) for c in compilers]
+    compilers = expand(compilers, [b for b in args.backends.split(',') if b],
+                       [t for t in args.targets.split(',') if t])
     names = [c.name for c in compilers]
     if len(set(names)) != len(names):
         sys.exit('--compiler names must be distinct')
+    if args.count_instructions and not program_facts.counter_command(['true']):
+        sys.exit('--count-instructions needs perf on Linux (apt install linux-tools-generic) or /usr/bin/time on macOS')
     jobs = plan_jobs(args)
     if args.list:
         for job in jobs:
@@ -337,7 +418,10 @@ def run(args: argparse.Namespace) -> int:
             sys.exit(f'{compiler.path} (compiler {compiler.name}) not found; build jaic with '
                      'cargo build --release -p jaic-cli or pass --compiler NAME=PATH')
         warm_file_cache(compiler.path)
-    report = Report('compile', {'repeat': args.repeat, 'warmup': args.warmup, 'modes': args.modes},
+    report = Report('compile', {'repeat': args.repeat, 'warmup': args.warmup, 'modes': args.modes,
+                                **({'backends': args.backends} if args.backends else {}),
+                                **({'targets': args.targets} if args.targets else {}),
+                                **({'flags': args.flags} if args.flags else {})},
                     {c.name: compiler_info(c) for c in compilers})
     scratch = scratch_folder('bench-compile-')
     runner = JobRunner(compilers, scratch, args)

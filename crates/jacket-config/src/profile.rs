@@ -82,6 +82,8 @@ pub enum Backend {
     Auto,
     Llvm,
     Cranelift,
+    /// LLVM IR compiled by TPDE: unoptimized Linux builds (`docs/native/tpde-backend.md`).
+    Tpde,
 }
 
 impl Backend {
@@ -91,12 +93,13 @@ impl Backend {
             Self::Auto => "auto",
             Self::Llvm => "llvm",
             Self::Cranelift => "cranelift",
+            Self::Tpde => "tpde",
         }
     }
 
-    /// The backend `name` (`llvm`, `cranelift`), as `-backend` takes it.
+    /// The backend `name` (`llvm`, `cranelift`, `tpde`), as `-backend` takes it.
     pub fn named(name: &str) -> Option<Self> {
-        [Self::Llvm, Self::Cranelift]
+        [Self::Llvm, Self::Cranelift, Self::Tpde]
             .into_iter()
             .find(|backend| backend.name() == name)
     }

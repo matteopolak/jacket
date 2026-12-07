@@ -644,17 +644,7 @@ impl<'ctx> Backend<'ctx, '_> {
             ConvOp::SExt => b
                 .build_int_s_extend_or_bit_cast(self.as_int(v)?, to_ll.into_int_type(), "")?
                 .into(),
-            ConvOp::FToS | ConvOp::FToU => {
-                let name = if op == ConvOp::FToS {
-                    "llvm.fptosi.sat"
-                } else {
-                    "llvm.fptoui.sat"
-                };
-
-                // Saturating, matching the interpreter's Rust `as` casts.
-                self.call_intrinsic(name, &[to_ll, v.get_type()], &[v.into()])?
-                    .ok_or("float conversion produced no value")?
-            }
+            ConvOp::FToS | ConvOp::FToU => self.float_to_int(op == ConvOp::FToS, to, v)?,
             ConvOp::SToF => b
                 .build_signed_int_to_float(self.as_int(v)?, to_ll.into_float_type(), "")?
                 .into(),
@@ -669,6 +659,60 @@ impl<'ctx> Backend<'ctx, '_> {
                 .into(),
             ConvOp::Bitcast => self.coerce(v, to)?,
         })
+    }
+
+    /// `v` converted to the integer `to`, saturating as the interpreter's Rust `as` casts do. An 8-
+    /// or 16-bit result is the 32-bit saturating conversion clamped to its range, which is the same
+    /// value: TPDE converts only to 32 and 64 bits.
+    fn float_to_int(
+        &self,
+        signed: bool,
+        to: Ty,
+        v: BasicValueEnum<'ctx>,
+    ) -> R<BasicValueEnum<'ctx>> {
+        let b = &self.builder;
+        let name = if signed {
+            "llvm.fptosi.sat"
+        } else {
+            "llvm.fptoui.sat"
+        };
+        let narrow = matches!(to, Ty::I8 | Ty::I16);
+        let wide = if narrow {
+            self.ctx.i32_type().into()
+        } else {
+            self.ll(to)
+        };
+        let r = self
+            .call_intrinsic(name, &[wide, v.get_type()], &[v.into()])?
+            .ok_or("float conversion produced no value")?;
+
+        if !narrow {
+            return Ok(r);
+        }
+
+        let r = r.into_int_value();
+        let i32_ty = self.ctx.i32_type();
+        let bits = if to == Ty::I8 {
+            8
+        } else {
+            16
+        };
+        let clamp = |r, predicate, bound: i64| -> R<inkwell::values::IntValue<'ctx>> {
+            let bound = i32_ty.const_int(bound as u64, true);
+            let past = b.build_int_compare(predicate, r, bound, "")?;
+
+            Ok(b.build_select(past, bound, r, "")?.into_int_value())
+        };
+        let r = if signed {
+            let r = clamp(r, IntPredicate::SGT, (1 << (bits - 1)) - 1)?;
+
+            clamp(r, IntPredicate::SLT, -(1 << (bits - 1)))?
+        } else {
+            clamp(r, IntPredicate::UGT, (1 << bits) - 1)?
+        };
+
+        Ok(b.build_int_truncate(r, self.ll(to).into_int_type(), "")?
+            .into())
     }
 }
 

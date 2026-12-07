@@ -119,6 +119,19 @@ pub struct Codegen {
     pub bitcode_before: Option<PathBuf>,
     /// `minimum_os_version` for a macOS target, as `major.minor` (the triple's version).
     pub macos_version: Option<String>,
+    /// What turns the LLVM module into machine code (`-backend tpde`).
+    pub writer: ObjectWriter,
+}
+
+/// What turns an LLVM module into an object file.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum ObjectWriter {
+    /// LLVM's own code generator.
+    #[default]
+    Llvm,
+    /// TPDE (`docs/native/tpde-backend.md`): unoptimized ELF objects for x86-64 and `AArch64`
+    /// Linux, written much faster than LLVM writes them, without debug information.
+    Tpde,
 }
 
 /// Which sanitizers instrument a native build. [`link`] links the runtime they call.

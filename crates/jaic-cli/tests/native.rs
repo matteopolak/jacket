@@ -160,6 +160,17 @@ fn corpus_runs_natively_with_cranelift() {
     corpus_runs_natively_with("native-corpus-cranelift", &["-backend", "cranelift"]);
 }
 
+/// The same with TPDE writing the machine code (docs/native/tpde-backend.md).
+#[test]
+#[cfg(all(
+    feature = "tpde",
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+fn corpus_runs_natively_with_tpde() {
+    corpus_runs_natively_with("native-corpus-tpde", &["-backend", "tpde"]);
+}
+
 /// Every corpus case the interpreter passes, built natively with `args` and run, passes too.
 fn corpus_runs_natively_with(scratch: &str, args: &[&str]) {
     let dir = TempDir::new(scratch);
@@ -217,6 +228,35 @@ fn hello_world_builds_and_prints() {
 
     assert_eq!(String::from_utf8_lossy(&output.stdout), "hello 42!\n");
     assert_eq!(output.status.code(), Some(0));
+}
+
+/// A baked global holding the address of a place inside a global is a `getelementptr` constant,
+/// the form every object writer reads, not integer arithmetic on the address.
+#[test]
+fn interior_pointers_in_baked_globals_are_byte_offsets() {
+    let dir = TempDir::new("native-interior-pointers");
+    let source = repo_root().join("tests/compiler/regressions/no-reset-globals-baked.jai");
+    let ir = dir.join("baked.ll");
+    let build = jaic()
+        .args(["-backend", "llvm"])
+        .arg(&source)
+        .arg("-exe")
+        .arg(exe_path(&dir, "baked"))
+        .arg("-emit_ir")
+        .arg(&ir)
+        .current_dir(source.parent().unwrap())
+        .output()
+        .unwrap();
+
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let ir = read_ir_parts(&ir);
+
+    assert!(ir.contains("getelementptr (i8, ptr @weights"), "{ir}");
+    assert!(!ir.contains("(i64 ptrtoint (ptr @"), "{ir}");
 }
 
 /// The program's own unreferenced procedures are type-checked but not compiled in, nor what
@@ -488,11 +528,39 @@ fn compiler_and_abi_regressions_run_natively_with_cranelift() {
     regressions_run_natively_with("native-stdlib-tests-cranelift", &["-backend", "cranelift"]);
 }
 
+/// The same with TPDE writing the machine code (docs/native/tpde-backend.md).
+#[test]
+#[cfg(all(
+    feature = "tpde",
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+fn compiler_and_abi_regressions_run_natively_with_tpde() {
+    regressions_run_natively_with("native-stdlib-tests-tpde", &["-backend", "tpde"]);
+}
+
 /// Every program of `examples/` that prints the same each run behaves the same built with
 /// Cranelift as with LLVM.
 #[test]
 fn examples_run_the_same_with_cranelift() {
-    let dir = TempDir::new("native-examples-cranelift");
+    examples_run_the_same_with("cranelift");
+}
+
+/// The same with TPDE writing the machine code (docs/native/tpde-backend.md).
+#[test]
+#[cfg(all(
+    feature = "tpde",
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+fn examples_run_the_same_with_tpde() {
+    examples_run_the_same_with("tpde");
+}
+
+/// Build and run the deterministic programs of `examples/` with LLVM and with `backend`, and
+/// compare their exit codes and output.
+fn examples_run_the_same_with(backend: &str) {
+    let dir = TempDir::new(&format!("native-examples-{backend}"));
     let mut failures = Vec::new();
 
     for example in [
@@ -517,10 +585,10 @@ fn examples_run_the_same_with_cranelift() {
             build_and_run_with(&source, &dir, &name, &["-backend", backend])
                 .map(|out| (out.status.code(), out.stdout))
         };
-        let (llvm, cranelift) = (run("llvm"), run("cranelift"));
+        let (llvm, other) = (run("llvm"), run(backend));
 
-        if llvm != cranelift {
-            failures.push(format!("{example}: llvm {llvm:?}\ncranelift {cranelift:?}"));
+        if llvm != other {
+            failures.push(format!("{example}: llvm {llvm:?}\n{backend} {other:?}"));
         }
     }
 
@@ -575,6 +643,7 @@ fn regressions_run_natively_with(scratch: &str, args: &[&str]) {
         "anonymous-aggregate-statement",
         "bake-arguments-context",
         "run-result-untyped-integer",
+        "many-results",
     ] {
         // This tests the POSIX process sentinel ABI; Windows has its own SDK regressions.
         if cfg!(windows) && name == "proc-sentinel-constant" {
@@ -645,18 +714,42 @@ fn stdin_lines_are_read_natively() {
 /// hand-computed for AVX-512) must also pass in compiled code on any host, arm64 included.
 #[test]
 fn asm_instructions_run_natively() {
-    let dir = TempDir::new("native-asm-tests");
+    asm_instructions_run_natively_with("native-asm-tests", &[], &ASM_TESTS);
+}
 
-    for name in [
-        "asm-scalar-extended",
-        "asm-simd-extended",
-        "asm-avx512-masks",
-        "asm-f16c-sha-gfni",
-        "asm-string-compare",
-        "asm-string-compare-operands",
-    ] {
+/// The `#asm` instruction tests, in `tests/compiler/regressions`; the last two are string compares.
+const ASM_TESTS: [&str; 6] = [
+    "asm-scalar-extended",
+    "asm-simd-extended",
+    "asm-avx512-masks",
+    "asm-f16c-sha-gfni",
+    "asm-string-compare",
+    "asm-string-compare-operands",
+];
+
+/// The same with TPDE writing the machine code (docs/native/tpde-backend.md), except the string
+/// compares, which it refuses (`tpde_refuses_what_it_cannot_build`).
+#[test]
+#[cfg(all(
+    feature = "tpde",
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+fn asm_instructions_run_natively_with_tpde() {
+    asm_instructions_run_natively_with(
+        "native-asm-tests-tpde",
+        &["-backend", "tpde"],
+        &ASM_TESTS[..4],
+    );
+}
+
+/// Build and run the `#asm` instruction tests `names` with the extra `jaic` arguments `args`.
+fn asm_instructions_run_natively_with(scratch: &str, args: &[&str], names: &[&str]) {
+    let dir = TempDir::new(scratch);
+
+    for &name in names {
         let source = repo_root().join(format!("tests/compiler/regressions/{name}.jai"));
-        let output = build_and_run(&source, &dir, name).unwrap();
+        let output = build_and_run_with(&source, &dir, name, args).unwrap();
 
         assert_eq!(
             String::from_utf8_lossy(&output.stdout),
@@ -830,6 +923,70 @@ fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
             "ok\n",
             "{args:?} {source:?}"
         );
+    }
+}
+
+/// `-backend tpde` fails on what TPDE cannot write, naming TPDE and the target, and never
+/// hands the build to another code generator. A jaic built without TPDE says so.
+#[test]
+fn tpde_refuses_what_it_cannot_build() {
+    let dir = TempDir::new("native-tpde-refusals");
+    let hello = dir.join("hello.jai");
+
+    std::fs::write(
+        &hello,
+        "#import \"Basic\";\nmain :: () { print(\"ok\\n\"); }\n",
+    )
+    .unwrap();
+
+    // `#asm` string compares lower to vectors of booleans, which TPDE does not compile.
+    let compare = repo_root().join("tests/compiler/regressions/asm-string-compare.jai");
+    let linux = "x86_64-unknown-linux-gnu";
+
+    for (source, args, reason) in [
+        (
+            &hello,
+            &["-target", "aarch64-apple-darwin"][..],
+            "this target",
+        ),
+        (
+            &hello,
+            &["-target", "x86_64-pc-windows-msvc"][..],
+            "this target",
+        ),
+        (&hello, &["-target", linux, "-o"][..], "optimized builds"),
+        (
+            &compare,
+            &["-target", linux][..],
+            "the `#asm` string compare",
+        ),
+    ] {
+        let exe = exe_path(&dir, "program");
+        let output = jaic()
+            .env("JAIC_PROGRESS", "plain")
+            .args(["-backend", "tpde"])
+            .args(args)
+            .arg(source)
+            .arg("-exe")
+            .arg(&exe)
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+
+        assert!(!output.status.success(), "{args:?}: {stderr}");
+        assert!(!exe.exists(), "{args:?}");
+        assert!(!stderr.contains("Backend "), "{args:?}: {stderr}");
+
+        if cfg!(feature = "tpde") {
+            assert!(
+                stderr.contains(&format!("TPDE does not support {reason}"))
+                    && stderr.contains(args[1]),
+                "{args:?}: {stderr}"
+            );
+        } else {
+            assert!(stderr.contains("built without TPDE"), "{stderr}");
+        }
     }
 }
 
