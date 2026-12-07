@@ -1,7 +1,184 @@
 # Objective-C methods the stdlib's bindings call that the macOS runtime does not have, checked by
 # crates/jaic-cli/tests/objc_selectors.rs on macOS. Each line is what the check prints:
 # `missing <class or protocol> <instance|class> <selector>` or `unknown <class or protocol>`.
-# A `#` after the entry gives the reason. See docs/tools/objc-selector-check.md.
+# A `#` after the entry gives the reason. A reason `since macOS <version>` names the release that
+# added the method or class: older systems lack it, and that one and newer ones must have it.
+# See docs/tools/testing.md (Objective-C selector check).
 missing NSApplication class postEvent:atStart: # an instance method; the scan reads the shared-application call as a class use
 missing NSBitmapImageRep class initWithData: # an instance method on an allocated object; the scan reads the alloc receiver as a class use
 missing NSCursor class set # an instance method on a cursor object; the scan reads the cursor lookup as a class use
+
+# Methods and classes of newer macOS releases than CI's runners: the bindings come from a newer SDK.
+missing CAMetalLayer instance residencySet # since macOS 26
+missing MTLArgumentEncoder instance setDepthStencilState:atIndex: # since macOS 26
+missing MTLArgumentEncoder instance setDepthStencilStates:withRange: # since macOS 26
+missing MTLArrayType instance elementTensorReferenceType # since macOS 26
+missing MTLBlitCommandEncoder instance copyFromTensor:sourceOrigin:sourceDimensions:sourcePlane:toTensor:destinationOrigin:destinationDimensions:destinationPlane: # since macOS 27
+missing MTLBlitCommandEncoder instance copyFromTensor:sourceOrigin:sourceDimensions:toTensor:destinationOrigin:destinationDimensions: # since macOS 27
+missing MTLBuffer instance newTensorWithDescriptor:offset:error: # since macOS 26
+missing MTLBuffer instance sparseBufferTier # since macOS 26
+missing MTLCaptureManager instance newCaptureScopeWithMTL4CommandQueue: # since macOS 26
+missing MTLCaptureScope instance mtl4CommandQueue # since macOS 26
+missing MTLCommandEncoder instance barrierAfterQueueStages:beforeStages: # since macOS 26
+missing MTLCompileOptions instance floatingPointConversionRoundingMode # since macOS 27
+missing MTLCompileOptions instance requiredThreadsPerThreadgroup # since macOS 26
+missing MTLCompileOptions instance setFloatingPointConversionRoundingMode: # since macOS 27
+missing MTLCompileOptions instance setRequiredThreadsPerThreadgroup: # since macOS 26
+missing MTLComputePipelineDescriptor instance contentionRelief # since macOS 27
+missing MTLComputePipelineDescriptor instance forwardProgressUsage # since macOS 27
+missing MTLComputePipelineDescriptor instance optimizeForPersistentKernel # since macOS 27
+missing MTLComputePipelineDescriptor instance requiredThreadsPerThreadgroup # since macOS 26
+missing MTLComputePipelineDescriptor instance setContentionRelief: # since macOS 27
+missing MTLComputePipelineDescriptor instance setForwardProgressUsage: # since macOS 27
+missing MTLComputePipelineDescriptor instance setOptimizeForPersistentKernel: # since macOS 27
+missing MTLComputePipelineDescriptor instance setRequiredThreadsPerThreadgroup: # since macOS 26
+missing MTLComputePipelineState instance forwardProgressUsage # since macOS 27
+missing MTLComputePipelineState instance functionHandleWithBinaryFunction: # since macOS 26
+missing MTLComputePipelineState instance functionHandleWithName: # since macOS 26
+missing MTLComputePipelineState instance newComputePipelineStateWithBinaryFunctions:error: # since macOS 26
+missing MTLComputePipelineState instance recommendedPersistentThreadgroupsPerGridForThreadsPerThreadgroup: # since macOS 27
+missing MTLComputePipelineState instance reflection # since macOS 26
+missing MTLComputePipelineState instance requiredThreadsPerThreadgroup # since macOS 26
+missing MTLDepthStencilState instance gpuResourceID # since macOS 26
+missing MTLDevice instance functionHandleWithBinaryFunction: # since macOS 26
+missing MTLDevice instance functionHandleWithFunction: # since macOS 26
+missing MTLDevice instance newArchiveWithURL:error: # since macOS 26
+missing MTLDevice instance newArgumentTableWithDescriptor:error: # since macOS 26
+missing MTLDevice instance newBufferWithLength:options:placementSparsePageSize: # since macOS 26
+missing MTLDevice instance newCommandAllocator # since macOS 26
+missing MTLDevice instance newCommandAllocatorWithDescriptor:error: # since macOS 26
+missing MTLDevice instance newCommandBuffer # since macOS 26
+missing MTLDevice instance newCompilerWithDescriptor:error: # since macOS 26
+missing MTLDevice instance newCounterHeapWithDescriptor:error: # since macOS 26
+missing MTLDevice instance newMTL4CommandQueue # since macOS 26
+missing MTLDevice instance newMTL4CommandQueueWithDescriptor:error: # since macOS 26
+missing MTLDevice instance newPipelineDataSetSerializerWithDescriptor: # since macOS 26
+missing MTLDevice instance newTensorWithDescriptor:attachments:error: # since macOS 27
+missing MTLDevice instance newTensorWithDescriptor:error: # since macOS 27
+missing MTLDevice instance newTextureViewPoolWithDescriptor:error: # since macOS 26
+missing MTLDevice instance queryTimestampFrequency # since macOS 26
+missing MTLDevice instance sizeOfCounterHeapEntry: # since macOS 26
+missing MTLDevice instance supportsPlacementSparse # since macOS 26.4
+missing MTLDevice instance tensorSizeAndAlignWithDescriptor: # since macOS 26
+missing MTLFunctionHandle instance gpuResourceID # since macOS 26
+missing MTLFunctionReflection instance userAnnotation # since macOS 26
+missing MTLHeapDescriptor instance maxCompatiblePlacementSparsePageSize # since macOS 26
+missing MTLHeapDescriptor instance setMaxCompatiblePlacementSparsePageSize: # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance inheritCullMode # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance inheritDepthBias # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance inheritDepthClipMode # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance inheritDepthStencilState # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance inheritFrontFacingWinding # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance inheritTriangleFillMode # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance setInheritCullMode: # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance setInheritDepthBias: # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance setInheritDepthClipMode: # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance setInheritDepthStencilState: # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance setInheritFrontFacingWinding: # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance setInheritTriangleFillMode: # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance setSupportColorAttachmentMapping: # since macOS 26
+missing MTLIndirectCommandBufferDescriptor instance supportColorAttachmentMapping # since macOS 26
+missing MTLIndirectRenderCommand instance setCullMode: # since macOS 26
+missing MTLIndirectRenderCommand instance setDepthBias:slopeScale:clamp: # since macOS 26
+missing MTLIndirectRenderCommand instance setDepthClipMode: # since macOS 26
+missing MTLIndirectRenderCommand instance setDepthStencilState: # since macOS 26
+missing MTLIndirectRenderCommand instance setFrontFacingWinding: # since macOS 26
+missing MTLIndirectRenderCommand instance setTriangleFillMode: # since macOS 26
+missing MTLLibrary instance reflectionForFunctionWithName: # since macOS 26
+missing MTLMeshRenderPipelineDescriptor instance requiredThreadsPerMeshThreadgroup # since macOS 26
+missing MTLMeshRenderPipelineDescriptor instance requiredThreadsPerObjectThreadgroup # since macOS 26
+missing MTLMeshRenderPipelineDescriptor instance setRequiredThreadsPerMeshThreadgroup: # since macOS 26
+missing MTLMeshRenderPipelineDescriptor instance setRequiredThreadsPerObjectThreadgroup: # since macOS 26
+missing MTLRenderCommandEncoder instance setColorAttachmentMap: # since macOS 26
+missing MTLRenderCommandEncoder instance setDepthTestMinBound:maxBound: # since macOS 26
+missing MTLRenderPassDescriptor instance setSupportColorAttachmentMapping: # since macOS 26
+missing MTLRenderPassDescriptor instance setVisibilityResultType: # since macOS 26
+missing MTLRenderPassDescriptor instance supportColorAttachmentMapping # since macOS 26
+missing MTLRenderPassDescriptor instance visibilityResultType # since macOS 26
+missing MTLRenderPipelineState instance functionHandleWithBinaryFunction:stage: # since macOS 26
+missing MTLRenderPipelineState instance functionHandleWithName:stage: # since macOS 26
+missing MTLRenderPipelineState instance newRenderPipelineDescriptorForSpecialization # since macOS 26
+missing MTLRenderPipelineState instance newRenderPipelineStateWithBinaryFunctions:error: # since macOS 26
+missing MTLRenderPipelineState instance reflection # since macOS 26
+missing MTLRenderPipelineState instance requiredThreadsPerMeshThreadgroup # since macOS 26
+missing MTLRenderPipelineState instance requiredThreadsPerObjectThreadgroup # since macOS 26
+missing MTLRenderPipelineState instance requiredThreadsPerTileThreadgroup # since macOS 26
+missing MTLSharedEventListener class sharedListener # since macOS 26
+missing MTLStructMember instance tensorReferenceType # since macOS 26
+missing MTLTexture instance minLOD # since macOS 27
+missing MTLTexture instance newTextureViewWithDescriptor: # since macOS 26
+missing MTLTexture instance sparseTextureTier # since macOS 26
+missing MTLTextureDescriptor instance placementSparsePageSize # since macOS 26
+missing MTLTextureDescriptor instance setPlacementSparsePageSize: # since macOS 26
+missing MTLTileRenderPipelineDescriptor instance requiredThreadsPerThreadgroup # since macOS 26
+missing MTLTileRenderPipelineDescriptor instance setRequiredThreadsPerThreadgroup: # since macOS 26
+unknown MTL4AccelerationStructureBoundingBoxGeometryDescriptor # since macOS 26
+unknown MTL4AccelerationStructureCurveGeometryDescriptor # since macOS 26
+unknown MTL4AccelerationStructureGeometryDescriptor # since macOS 26
+unknown MTL4AccelerationStructureMotionBoundingBoxGeometryDescriptor # since macOS 26
+unknown MTL4AccelerationStructureMotionCurveGeometryDescriptor # since macOS 26
+unknown MTL4AccelerationStructureMotionTriangleGeometryDescriptor # since macOS 26
+unknown MTL4AccelerationStructureTriangleGeometryDescriptor # since macOS 26
+unknown MTL4Archive # since macOS 26
+unknown MTL4ArgumentTable # since macOS 26
+unknown MTL4ArgumentTableDescriptor # since macOS 26
+unknown MTL4BinaryFunction # since macOS 26
+unknown MTL4BinaryFunctionDescriptor # since macOS 26
+unknown MTL4CommandAllocator # since macOS 26
+unknown MTL4CommandAllocatorDescriptor # since macOS 26
+unknown MTL4CommandBuffer # since macOS 26
+unknown MTL4CommandBufferOptions # since macOS 26
+unknown MTL4CommandEncoder # since macOS 26
+unknown MTL4CommandQueue # since macOS 26
+unknown MTL4CommandQueueDescriptor # since macOS 26
+unknown MTL4CommitFeedback # since macOS 26
+unknown MTL4CommitOptions # since macOS 26
+unknown MTL4Compiler # since macOS 26
+unknown MTL4CompilerDescriptor # since macOS 26
+unknown MTL4CompilerTask # since macOS 26
+unknown MTL4CompilerTaskOptions # since macOS 26
+unknown MTL4ComputeCommandEncoder # since macOS 26
+unknown MTL4ComputePipelineDescriptor # since macOS 26
+unknown MTL4CounterHeap # since macOS 26
+unknown MTL4CounterHeapDescriptor # since macOS 26
+unknown MTL4IndirectInstanceAccelerationStructureDescriptor # since macOS 26
+unknown MTL4InstanceAccelerationStructureDescriptor # since macOS 26
+unknown MTL4LibraryDescriptor # since macOS 26
+unknown MTL4LibraryFunctionDescriptor # since macOS 26
+unknown MTL4MachineLearningCommandEncoder # since macOS 26
+unknown MTL4MachineLearningPipelineDescriptor # since macOS 26
+unknown MTL4MachineLearningPipelineReflection # since macOS 26
+unknown MTL4MachineLearningPipelineState # since macOS 26
+unknown MTL4MeshRenderPipelineDescriptor # since macOS 26
+unknown MTL4PipelineDataSetSerializer # since macOS 26
+unknown MTL4PipelineDataSetSerializerDescriptor # since macOS 26
+unknown MTL4PipelineDescriptor # since macOS 26
+unknown MTL4PipelineOptions # since macOS 26
+unknown MTL4PipelineStageDynamicLinkingDescriptor # since macOS 26
+unknown MTL4PrimitiveAccelerationStructureDescriptor # since macOS 26
+unknown MTL4RenderCommandEncoder # since macOS 26
+unknown MTL4RenderPassDescriptor # since macOS 26
+unknown MTL4RenderPipelineBinaryFunctionsDescriptor # since macOS 26
+unknown MTL4RenderPipelineColorAttachmentDescriptor # since macOS 26
+unknown MTL4RenderPipelineColorAttachmentDescriptorArray # since macOS 26
+unknown MTL4RenderPipelineDescriptor # since macOS 26
+unknown MTL4RenderPipelineDynamicLinkingDescriptor # since macOS 26
+unknown MTL4SpecializedFunctionDescriptor # since macOS 26
+unknown MTL4StaticLinkingDescriptor # since macOS 26
+unknown MTL4StitchedFunctionDescriptor # since macOS 26
+unknown MTL4TileRenderPipelineDescriptor # since macOS 26
+unknown MTLLogicalToPhysicalColorAttachmentMap # since macOS 26
+unknown MTLResourceViewPool # since macOS 26
+unknown MTLResourceViewPoolDescriptor # since macOS 26
+unknown MTLTensor # since macOS 26
+unknown MTLTensorAuxiliaryPlane # since macOS 27
+unknown MTLTensorAuxiliaryPlaneDescriptor # since macOS 27
+unknown MTLTensorAuxiliaryPlaneDescriptorMap # since macOS 27
+unknown MTLTensorAuxiliaryPlaneType # since macOS 27
+unknown MTLTensorBinding # since macOS 26
+unknown MTLTensorBufferAttachments # since macOS 27
+unknown MTLTensorDescriptor # since macOS 26
+unknown MTLTensorExtents # since macOS 26
+unknown MTLTensorReferenceType # since macOS 26
+unknown MTLTextureViewDescriptor # since macOS 26
+unknown MTLTextureViewPool # since macOS 26

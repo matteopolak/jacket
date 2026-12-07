@@ -717,6 +717,67 @@ main :: () {{
     )
 }
 
+/// The entry of a line of `tests/compiler/objc-selectors.txt` when the runtime of macOS `host`
+/// lacks it: every entry, except one whose reason starts `since macOS <version>`, which that
+/// version and newer ones have.
+fn gap_on(line: &str, host: (u32, u32)) -> Option<String> {
+    let (entry, reason) = line.split_once(" #").unwrap_or((line, ""));
+    let entry = entry.trim();
+
+    if entry.is_empty() || entry.starts_with('#') {
+        return None;
+    }
+
+    if let Some(since) = reason.trim().strip_prefix("since macOS ") {
+        let version = since.split([':', ' ', ',']).next().unwrap_or("");
+
+        if parse_version(version).is_some_and(|since| host >= since) {
+            return None;
+        }
+    }
+
+    Some(entry.to_string())
+}
+
+/// `26` or `26.4` as `(major, minor)`.
+fn parse_version(text: &str) -> Option<(u32, u32)> {
+    let mut parts = text.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next().map_or(Some(0), |m| m.parse().ok())?;
+
+    Some((major, minor))
+}
+
+/// The version of macOS this test runs on.
+fn host_macos_version() -> (u32, u32) {
+    let output = std::process::Command::new("sw_vers")
+        .arg("-productVersion")
+        .output()
+        .expect("sw_vers runs on macOS");
+
+    parse_version(String::from_utf8_lossy(&output.stdout).trim()).expect("sw_vers prints a version")
+}
+
+#[test]
+fn gaps_since_a_version_apply_to_older_systems_only() {
+    let line = "unknown MTL4CommandQueue # since macOS 26: Metal 4";
+
+    assert_eq!(
+        gap_on(line, (15, 7)).as_deref(),
+        Some("unknown MTL4CommandQueue")
+    );
+    assert_eq!(gap_on(line, (26, 0)), None);
+    assert_eq!(
+        gap_on("missing A class b # since macOS 26.4", (26, 1)).as_deref(),
+        Some("missing A class b")
+    );
+    assert_eq!(
+        gap_on("missing A class b # a scan limit", (27, 0)).as_deref(),
+        Some("missing A class b")
+    );
+    assert_eq!(gap_on("# a comment", (27, 0)), None);
+}
+
 #[test]
 fn selectors_exist_in_the_objective_c_runtime() {
     let uses = scan();
@@ -758,12 +819,11 @@ fn selectors_exist_in_the_objective_c_runtime() {
     );
     let listed_path =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/compiler/objc-selectors.txt");
+    let host = host_macos_version();
     let listed: BTreeSet<String> = std::fs::read_to_string(&listed_path)
         .unwrap()
         .lines()
-        .map(|l| l.split(" #").next().unwrap_or("").trim())
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(str::to_string)
+        .filter_map(|line| gap_on(line, host))
         .collect();
     let found: BTreeSet<String> = stdout.lines().map(str::to_string).collect();
     let mut problems = Vec::new();
