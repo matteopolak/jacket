@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 import subprocess
 import urllib.parse
 
-from repo_output import main_checkout, shared_output_dir
+from repo_output import main_checkout, shared_output_dir, upstream_root
 from toolkit.download import fetch as fetch_url
 from toolkit.repo import ROOT
 
@@ -872,18 +872,6 @@ DEFAULT_UPSTREAM_ROOT = DATA / "corpus/upstream"
 UNREVIEWED_REPOSITORIES = STAR_REPOSITORIES + RECENT_REPOSITORIES + INVENTORY_REPOSITORIES
 RECENCY_EXEMPT = DEPENDENCIES + LIBRARIES + STAR_REPOSITORIES
 
-
-def upstream_root() -> Path:
-    """The folder holding one directory per repository (`owner--repo/`): `corpus/upstream` of the
-    main checkout, or the folder named by `JAIC_UPSTREAM_ROOT`.
-
-    ```sh
-    JAIC_UPSTREAM_ROOT=~/jacket-sources/repos/github \\
-        python3 tools/fetch_upstreams.py --only owner/repo
-    ```
-    """
-    value = os.environ.get("JAIC_UPSTREAM_ROOT")
-    return Path(value).resolve() if value else DEFAULT_UPSTREAM_ROOT
 
 
 def git(cache: Path, *args: str) -> str:

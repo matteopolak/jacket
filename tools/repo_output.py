@@ -50,6 +50,17 @@ def shared_output_dir(*parts: str) -> Path:
     return (_override() or main_checkout() / 'target').joinpath(*parts)
 
 
+def upstream_root() -> Path:
+    """The folder holding one directory per corpus repository (`owner--repo/`): the folder named by
+    `JAIC_UPSTREAM_ROOT`, else `corpus/upstream` of the main checkout, shared by every worktree.
+
+    ```sh
+    JAIC_UPSTREAM_ROOT=~/jacket-sources/repos/github python3 tools/fetch_upstreams.py --only owner/repo
+    ```
+    """
+    value = os.environ.get('JAIC_UPSTREAM_ROOT')
+    return Path(value).resolve() if value else main_checkout() / 'corpus' / 'upstream'
+
 
 def host_platform() -> str:
     """`<os>-<cpu>` of this machine, e.g. `macos-arm64`, `linux-x64`, `windows-x64`: the names of

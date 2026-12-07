@@ -30,11 +30,11 @@ from toolkit.repo import ROOT
 from toolkit.cli import add_jaic_argument
 from corpus import select_upstream_cases
 from fetch_upstreams import link_folder
+from repo_output import upstream_root
 from corpus import upstream_sandbox as usb
 import threading
 
-# One directory per repository: `JAIC_UPSTREAM_ROOT` when set (as for tools/fetch_upstreams.py), else the checkout's corpus.
-UPSTREAM = Path(os.environ["JAIC_UPSTREAM_ROOT"]).resolve() if os.environ.get("JAIC_UPSTREAM_ROOT") else ROOT / "corpus/upstream"
+UPSTREAM = upstream_root()
 # Upstream cases with `copy` run in a scratch copy of those project directories (`link` names
 # read-only siblings to symlink next to them), so a build that writes generated files never
 # changes the pinned corpus. Case id -> scratch root, filled before the cases start.

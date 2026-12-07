@@ -1,9 +1,21 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import repo_output
+
+
+class UpstreamRootTests(unittest.TestCase):
+    def test_the_environment_names_the_root(self):
+        with mock.patch.dict(os.environ, {'JAIC_UPSTREAM_ROOT': 'relative-root'}):
+            self.assertEqual(repo_output.upstream_root(), Path('relative-root').resolve())
+
+    def test_otherwise_the_main_checkout_holds_it(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop('JAIC_UPSTREAM_ROOT', None)
+            self.assertEqual(repo_output.upstream_root(), repo_output.main_checkout() / 'corpus' / 'upstream')
 
 
 class MainCheckoutTests(unittest.TestCase):

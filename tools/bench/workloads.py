@@ -14,10 +14,10 @@ from typing import Protocol
 
 import benchgen
 from bench.dialects import Mode
-from repo_output import host_platform, main_checkout, shared_output_dir
+from repo_output import host_platform, shared_output_dir, upstream_root
 from bench.results import ROOT
 
-CORPUS = main_checkout() / 'corpus' / 'upstream'
+CORPUS = upstream_root()
 COMPILE_PROGRAMS = ROOT / 'benchmarks' / 'compile'
 MICRO_PROGRAMS = ROOT / 'benchmarks'
 RUNTIME_PROGRAMS = ROOT / 'benchmarks' / 'runtime'

@@ -50,15 +50,6 @@ class LinkFolderTests(unittest.TestCase):
             self.assertEqual((base / 'link' / 'a.jai').read_text(), 'a')
 
 
-class UpstreamRootTests(unittest.TestCase):
-    def test_the_environment_names_the_root(self):
-        with mock.patch.dict(os.environ, {'JAIC_UPSTREAM_ROOT': 'relative-root'}):
-            self.assertEqual(fetch_upstreams.upstream_root(), Path('relative-root').resolve())
-        with mock.patch.dict(os.environ):
-            os.environ.pop('JAIC_UPSTREAM_ROOT', None)
-            self.assertEqual(fetch_upstreams.upstream_root(), fetch_upstreams.DEFAULT_UPSTREAM_ROOT)
-
-
 class CloneTests(unittest.TestCase):
     def test_a_stalled_clone_leaves_no_cache_behind(self):
         import subprocess
