@@ -3,7 +3,9 @@
 //! -doc_comments DIR` prints them for `jacket test` to run the examples in them.
 //!
 //! The library is the module's entry and the files of its folder that the entry reaches by
-//! `#load` and `#import,file` (`own_files`), then every file those `#load`, wherever it lives, and the `internal/...` modules of the standard library that those
+//! `#load` and `#import,file` (`own_files`), then every file those `#load` (except the files of
+//! another public module of the standard library, which that module documents), and the
+//! `internal/...` modules of the standard library that those
 //! files import, and the ones those import in turn: a private module cannot be imported by a
 //! program, so its examples run under the public library that reaches it.
 use crate::docs::{self, Resolver};
@@ -87,11 +89,19 @@ pub fn library_docs(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<L
     let mut queue: VecDeque<PathBuf> = own.into_iter().collect();
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
+    let root = canonical(dir);
+    let stdlib_root = canonical(stdlib);
+    let internal = stdlib_root.join("internal");
+    // A file in another public module of the standard library is that module's to document,
+    // even when an `internal/` module this library reaches loads it.
+    let owned_elsewhere = |file: &Path| {
+        file.starts_with(&stdlib_root) && !file.starts_with(&internal) && !file.starts_with(&root)
+    };
 
     while let Some(file) = queue.pop_front() {
         let file = canonical(&file);
 
-        if !seen.insert(file.clone()) {
+        if owned_elsewhere(&file) || !seen.insert(file.clone()) {
             continue;
         }
 
@@ -300,6 +310,30 @@ mod tests {
         let names: Vec<_> = found.iter().filter_map(|d| d.symbol.as_deref()).collect();
 
         assert_eq!(names, ["outer_part", "inner_item"]);
+        let _ = std::fs::remove_dir_all(dir);
+        let _ = std::fs::remove_dir_all(std);
+    }
+
+    #[test]
+    fn a_public_modules_file_that_a_private_module_loads_stays_with_its_module() {
+        let std = library(&[
+            (
+                "internal/bind/module.jai",
+                "#load \"../../Pub/helpers.jai\";\n// Bound.\nbound :: 1;\n",
+            ),
+            ("Pub/module.jai", "B :: #import \"internal/bind\";\n"),
+            ("Pub/helpers.jai", "// Helper.\nhelper :: 2;\n"),
+        ]);
+        let dir = library(&[("module.jai", "B :: #import \"internal/bind\";\n")]);
+        let names = |found: Vec<LibraryDoc>| -> Vec<String> {
+            found.into_iter().filter_map(|d| d.symbol).collect()
+        };
+
+        assert_eq!(names(library_docs(&dir, &std, &[])), ["bound"]);
+        assert_eq!(
+            names(library_docs(&std.join("Pub"), &std, &[])),
+            ["helper", "bound"]
+        );
         let _ = std::fs::remove_dir_all(dir);
         let _ = std::fs::remove_dir_all(std);
     }
