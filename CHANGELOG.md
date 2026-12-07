@@ -2,83 +2,28 @@
 
 ## [Unreleased]
 
-Macros name and work with scopes directly, editors mark every place an error points to, and the standard library bindings come from the real headers.
+The standard library and the new language reference cite public sources: 877 repositories, 6.9M lines of Jai and 4,023 hours of transcribed video. The git history was rewritten.
 
 ### Highlights
 
-- Macros take the caller's scope with `#scope_caller` and name others with `#scope_current`, `#scope_make` and `#scope_bind` ([@hgranthorner/jails]).
-- `return,invoker`, `defer,scope(s)` and a `for_expansion`'s `body_scope` replace backtick forms; `jacket migrate` rewrites them ([@kevinw/peel-c94c182cff8]).
-- The note `@deprecated` on a declaration, struct member or parameter makes each use warn.
-- An untyped float constant that nothing types is a `float32` unless it needs `float64` precision.
-- Editors and the docs underline where an error's notes point, and the docs colour names by what they resolve to.
-- `Windows`, `POSIX`, `Linux`, `GL`, `Vulkan`, `SDL`, `X11`, `Metal` and the other bindings are generated from pinned headers.
+- Every standard library API and [language reference](docs/language) rule links the [public code or talk](docs/sources/README.md) it comes from.
+- Macros take the caller's scope with `#scope_caller` and name others with `#scope_current`, `#scope_make` and `#scope_bind`.
+- `return,invoker`, `defer,scope(s)` and `body_scope` replace backtick forms, which now warn; `jacket migrate` rewrites them.
+- Built with `--features tpde`, `-backend tpde` writes unoptimized Linux programs with codegen twice as fast ([TPDE](docs/native/tpde-backend.md)).
+- `Windows`, `POSIX`, `GL`, `Vulkan`, `SDL`, `X11`, Android and the other bindings are generated from pinned headers.
+- Compiles use less time and memory: standard library constants are parsed only when used.
+
+### Breaking changes
+
+| Was | Now |
+| --- | --- |
+| An untyped float constant nothing types is a `float64` | It is a `float32` unless it needs `float64` precision |
+| A program's declaration clashing with an import's was an error | The program's own declaration wins |
 
 ### Fixes
 
-#### Compiler
-
-- Programs compile faster and use less memory: standard library constants and enums are parsed only when used.
-- `Intercept_Flags.SKIP_ALL`, `Procedure_Flags.DEBUG_DUMP`, `Code_Node.Location`, `Code_Declaration.entry` and `shorten_filenames_in_error_messages` are available again.
 - `*TABLE[i]`, `*CONSTANT.field` and `it` in `for * TABLE` point at the constant's storage, not a stack copy (focai on Zulip).
-- `-interp` stops on a pointer to a returned procedure's local instead of reading reused stack.
-- `return x;` in a `#expand` macro without results is an error instead of dropping `x`.
-- `x := xx value;` declares `x` with the type of `value` instead of reporting an error.
-- An array literal argument picks the overload whose element type its values convert to.
-- A program may declare a procedure that an imported module also exports; calls use the program's own.
-- A float local in `#insert`ed text or built code no longer makes the compiler lower its body forever.
-- A program's own declaration of a name an imported module exports wins over the import; `declaration-hides-import` is gone.
-- Compile-time code sees `Code_Directive_Insert.expansion`, `is_internal` and `IS_PARENTHESIZED`, and `block.members` as `Code_Scope_Entry` (@sjorsdonkers/yield-jai).
-- A module parameter's type variable, such as `I` in `Basic`, no longer clashes with a program's own `I`.
-- `cast(float128) 0.1` holds the nearest float128 to the written number.
-- `#foreign_library` and `#foreign_system_library` compile again with a deprecation warning; `jacket migrate` rewrites them.
-- Windows programs find the DLLs they link beside the executable, and jacket accepts backslashes in dependency paths.
-- A struct converts to the type of a plain `using` member, by value and by pointer, as with `#as`.
-- `set_build_options_dc` with only `append_linker_arguments` keeps the workspace's output and its `.exe` extension instead of turning both off (focus-editor/focus).
-- A compile makes 15–30% fewer allocations: parsing allocates less and top-level `#assert`s are no longer copied.
-
-#### Standard library
-
-- `System.read_cpu_counter` no longer wraps every second on macOS, Linux and other non-x64 targets.
-- `X11` drag and drop registers the standard XDND atom names, so drag sources find the window.
-- A program importing `Socket` and `POSIX`, or `Linux` and `POSIX`, sees one declaration of each shared type and procedure.
-- `Regex.group` and `Regex.span` return no group for a huge index instead of failing a bounds check.
-- The HTTP parser gives the same result however the input is split.
-- `Windows` procedures default optional pointer parameters to `null`: `ReadFile` needs no `lpOverlapped`, `CreateFileW` no security attributes.
-- `CreateFileA`, `CreateFileW` and `MoveWindow` take public code's parameter names, such as `creation`, and `CreateFile` has defaults (@focus-editor/focus).
-- `rpmalloc` works on Windows: the allocator libraries are built for `windows-x64` and `windows-arm64`.
-- `POSIX` has the members C headers name with a macro: `sa_handler`, `sa_sigaction`, `st_atime`, `s6_addr`, `si_pid`, `si_addr`.
-- `Windows` `BOOL` and named-value parameters are enums: `MoveWindow(..., .FALSE)`, `GetStdHandle(.STD_OUTPUT_HANDLE)` (@focus-editor/focus).
-- `Windows` GUIDs compare with `==`, also through a pointer (@charlesastaylor/Performance_Monitoring_Counters).
-- `Windows` `SetWindowLongPtrW`, `GetClassLongPtrW` and the other 64-bit-only calls link against `user32` instead of `kernel32`.
-- `Windows` `OS_Error_Code` is `u32`, so `get_error_string(GetLastError())` compiles (@focus-editor/focus).
-- `Windows` `OVERLAPPED` has `Offset64`, the whole 64-bit file offset over `Offset` and `OffsetHigh` (@focus-editor/focus).
-- `Windows.uid` reads a GUID from its registry text, also at compile time with `#run` (@focus-editor/focus).
-- `Windows_Registry` declares nothing, so importing it beside `Windows` no longer makes `RegGetValueA` ambiguous (@focus-editor/focus).
-- Unsigned binding constants with the top bit set keep their C type: `INFINITE` is a `u32` (@focus-editor/focus).
-- `GL.wgl_create_context` makes the new context current, so `gl_load` right after it loads the procedures (@focus-editor/focus).
-- Generated bindings keep the header comments of macros and enum values, such as `LZ4_MAX_INPUT_SIZE`'s.
-- A Windows crash report from a call through a null procedure pointer names the callers.
-
-#### Language server
-
-- Diagnostics stay in source order after an edit.
-- Renaming a struct field also renames its uses through an indexing operator, such as `b[2].field = x`.
 - Inlay hints on `for` loops read as `for value: T, index: s64: xs` and cover custom iterators. (#95, @Sorrow-Scarlet)
-- Auto-import completion skips the files a module loads for other platforms, so imports appear sooner.
-- `jailsp` publishes diagnostics when the editor never answers its progress request, so Emacs with Eglot shows them.
-
-#### jacket test
-
-- `jacket test --accept` creates no `.stdout` and keeps the `.stderr` of a crashed program.
-
-#### Docs
-
-- `jacket doc` resolves links in seconds instead of minutes.
-- Raw HTML in a doc comment no longer reports a broken link.
-
-#### Editors
-
-- The natvis shows signed integers in `Any`, type names without quotes and `Table` keys without extra brackets.
 
 ## [0.44.0] - 2026-12-02
 
