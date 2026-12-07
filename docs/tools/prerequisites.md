@@ -1,6 +1,6 @@
 # Prerequisites
 
-`jacket`, `jaic`, `jaifmt`, `jailint` and `jailsp` use programs and folders on your machine. This page lists what each command needs and what you see when it is missing.
+The programs and folders that `jacket`, `jaic`, `jaifmt`, `jailint` and `jailsp` need on your machine, and the message each command prints when one is missing.
 
 ## What each command needs
 

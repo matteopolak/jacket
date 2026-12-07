@@ -1,6 +1,6 @@
 # Features
 
-This page lists what jaic, its standard library and its tools support, and what is missing.
+What jaic, its standard library and its tools support, and what is still missing.
 
 ## What works
 

@@ -1,6 +1,6 @@
 # Formatting
 
-What `jaifmt` (and `jacket fmt`) changes, with the code before and after. The formatter moves line breaks, indentation and spaces, and never changes what a program means: output whose tokens differ from the input is refused. Lines are never re-wrapped. [jaifmt](jaifmt.md) says how to run it and where settings live.
+Every change `jaifmt` (and `jacket fmt`) makes, with the code before and after. The formatter moves line breaks, indentation and spaces, and never changes what a program means: output whose tokens differ from the input is refused. Lines are never re-wrapped. [jaifmt](jaifmt.md) says how to run it and where settings live.
 
 What every run does is on this page. The settings change the details; they go in the `[format]` table of the nearest `jacket.toml`:
 
