@@ -187,14 +187,18 @@ def unavailable_reason() -> str:
 
 
 def prompt_changes(before: dict[str, str], output: str) -> dict[str, str]:
-    """The variables in `set` output (`NAME=value` lines) that are new or differ from `before`; names
-    compare without case, as Windows compares them."""
-    known = {name.upper(): value for name, value in before.items()}
+    """The variables in `set` output (`NAME=value` lines) that are new or differ from `before`. Names
+    compare without case, as Windows compares them, and keep the spelling `before` has: `Path` from
+    `set` replaces `PATH` rather than sitting beside it."""
+    known = {name.upper(): (name, value) for name, value in before.items()}
     changes = {}
     for line in output.splitlines():
         name, equals, value = line.partition('=')
-        if equals and name and known.get(name.upper()) != value:
-            changes[name] = value
+        if not (equals and name):
+            continue
+        spelled, old = known.get(name.upper(), (name, None))
+        if old != value:
+            changes[spelled] = value
     return changes
 
 
