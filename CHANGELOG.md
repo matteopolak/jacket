@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.45.0] - 2026-12-07
 
 The standard library and the new language reference cite public sources: 877 repositories, 6.9M lines of Jai and 4,023 hours of transcribed video. The git history was rewritten.
 
