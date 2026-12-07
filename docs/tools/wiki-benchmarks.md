@@ -45,4 +45,4 @@ The probes are in `tools/bench/wiki_host.py`. Nothing else about the machine is 
 
 ## Other wiki pages
 
-The wiki is written by three tools that must not touch each other's pages: `wiki.py` owns `Benchmarks.md` and `benchmarks/`, `tools/ci/scheduled_report.py` owns `Scheduled-checks.md`, and the script that copies documentation pages to the wiki must leave those two alone.
+The wiki is written by three tools that must not touch each other's pages: `wiki.py` owns `Benchmarks.md` and `benchmarks/`, `tools/ci/scheduled_report.py` owns `Scheduled-checks.md`, and `tools/wiki/sync.py`, which copies the documentation pages ([wiki](wiki.md)), leaves those two alone.

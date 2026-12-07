@@ -1,0 +1,45 @@
+name: wiki
+# Copies the docs to the GitHub wiki (tools/wiki/sync.py, docs/tools/wiki.md). The Benchmarks and Scheduled checks
+# pages belong to other scripts; the sync leaves them alone.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'stdlib/**'
+      - 'tools/wiki/**'
+      - '.github/workflows/wiki.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  # The compiler built here has no stdlib beside it; it uses the checkout's.
+  JAIC_STDLIB: ${{ github.workspace }}/stdlib
+  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
+  PYTHONPATH: ${{ github.workspace }}/tools
+  CARGO_INCREMENTAL: '0'
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the wiki tests
+        run: python3 -m unittest discover -s tools/wiki
+      - name: Install the pinned Rust toolchain
+        run: python3 tools/ci/install_pinned.py rust
+      - uses: ./.github/actions/rust-cache
+      - name: Fetch the locked crates
+        run: cargo fetch --locked
+      # The module pages read `jaic -doc_model`, which needs no LLVM.
+      - name: Build jaic
+        run: cargo build --release --locked --offline --no-default-features -p jaic-cli
+      - name: Sync the wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/wiki/sync.py --jaic target/release/jaic --push

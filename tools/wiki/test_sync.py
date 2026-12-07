@@ -1,0 +1,339 @@
+"""Citations, links, page removal, the sidebar and determinism of tools/wiki/sync.py, on a small fixture repository."""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+import sync
+from wiki_citations import Catalogue, CitationError, move_citations
+from wiki_markdown import first_sentence, normalize_fences, page_name, rewrite_links
+
+CODE = "# Code\n\n## tsoding/markut\n\nhttps://github.com/tsoding/markut\n\nCommit: abc123\n\n## someone/elsewhere\n\nhttps://codeberg.org/someone/elsewhere\n\nCommit: def456\n"
+VIDEOS = "## jblow-stream-2019-06-12-color-animation-editor\n\nColor animation editor\n\nhttps://www.youtube.com/watch?v=VIDEO\n\nDate: 2019-06-12\n"
+POSTS = "## hn-2015-jai-primer-1\n\nJai primer\n\nhttps://news.ycombinator.com/item?id=1\n"
+SPECS = "## spec-dwarfstd-dwarf5\n\nDWARF 5\n\nhttps://dwarfstd.org/dwarf5std.html\n"
+VIDEO = "jblow-stream-2019-06-12-color-animation-editor"
+CATALOGUE = Catalogue(CODE, VIDEOS, POSTS, SPECS)
+
+TOML = """
+[doc]
+path = "stdlib"
+description = "API documentation for the library."
+
+[[doc.category]]
+name = "Standard library"
+modules = ["stdlib/**"]
+
+[[doc.category]]
+name = "Extensions"
+modules = ["stdlib/Extensions/**"]
+
+[[doc.group]]
+name = "Core"
+modules = ["stdlib/Basic"]
+
+[[doc.group]]
+name = "Text"
+modules = ["stdlib/Extensions/Json"]
+"""
+
+ARRAYS = (
+    "# Arrays and slices\n\n"
+    f"An array has a count. [@{VIDEO}, 0:27:46] [@tsoding/markut, src/main.jai:40]\n\n"
+    "```jai\nx: [8] int;\n```\n\n"
+    "See [strings](strings.md), [tools](../tools/jacket.md#run) and [the source](../../crates/x/src/lib.rs).\n"
+)
+FILES = {
+    "jacket.toml": TOML,
+    "docs/README.md": "# Documentation\n\nJacket is a toolchain.\n\nMore.\n",
+    "docs/sources/code.md": CODE,
+    "docs/sources/videos.md": VIDEOS,
+    "docs/sources/posts.md": POSTS,
+    "docs/sources/specs.md": SPECS,
+    "docs/features.md": "# Features\n\nWhat it does.\n",
+    "docs/reference/tools.md": "# Tools\n\n`jacket` runs the tools.\n",
+    "docs/tools/jacket.md": "# jacket\n\nThe front door.\n\n## Changing it\n\nInternal notes.\n",
+    "docs/book/README.md": "# Learn\n\nThe book.\n\n## Start\n\n1. [First look](first.md): a start.\n2. [Second](second.md): more.\n",
+    "docs/book/first.md": "# First look\n\nRead [the second](second.md#part) and [the language](../language/arrays.md).\n\n```jai program=calc/x.jai\nmain :: () {}\n```\n",
+    "docs/book/second.md": "# Second\n\n## Part\n\nText.\n",
+    "docs/language/index.md": "# Language reference\n\nWhat the language does.\n\n## Sections\n\n- [Arrays and slices](arrays.md): Fixed arrays. 63 rules.\n- [Strings](strings.md): The type. 29 rules.\n\n## How it is written\n\nInternal notes.\n",
+    "docs/language/arrays.md": ARRAYS,
+    "docs/language/strings.md": "# Strings\n\nA string is bytes. [@spec-dwarfstd-dwarf5, DW_TAG_member]\n",
+    "stdlib/Basic/module.jai": "",
+    "stdlib/Extensions/Json/module.jai": "",
+    "stdlib/Basic/internal/module.jai": "",
+    "stdlib/Basic/tests/module.jai": "",
+}
+TOOLS = [("The toolchain", [sync.guide("docs/features.md", "Features"), sync.guide("docs/tools/jacket.md", "jacket")])]
+
+
+def item(name, kind, docs):
+    return {"name": name, "kind": kind, "docs": docs, "overloads": [], "experimental": False, "scope": []}
+
+
+MODELS = {
+    "Basic": {
+        "docs": "The everyday toolbox. More text.\n\nSources: [@x](<https://example.com>)",
+        "implicit": False,
+        "parameters": [{"name": "DEBUG", "type": "", "default": "false", "doc": "Tracks | allocations."}],
+        "items": [
+            item("print", "procedure", "Writes text. See [to_json](jaidoc:Extensions/Json/to_json).\nSources: [@y]"),
+            item("Thing", "struct", "A thing."),
+            item("Bare", "constant", ""),
+            {**item("hidden", "procedure", "Private."), "private": True},
+        ],
+    },
+    "Extensions/Json": {"docs": "Encodes values.", "implicit": False, "parameters": [], "items": [item("to_json", "procedure", "Encodes.")]},
+}
+
+
+def repo(root: Path, files=FILES) -> Path:
+    for name, text in files.items():
+        file = root / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+    return root
+
+
+class Fixture(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = repo(Path(self.tmp.name) / "repo")
+
+    def build(self):
+        return sync.build(self.root, models=MODELS, tools=TOOLS)
+
+
+class CitationTests(unittest.TestCase):
+    def test_code_goes_to_the_line_at_the_catalogued_commit(self):
+        out = move_citations("Text. [@tsoding/markut, src/main.jai:40]", CATALOGUE, "p.md")
+
+        self.assertEqual(out, 'Text. <sup>[1](https://github.com/tsoding/markut/blob/abc123/src/main.jai#L40 "tsoding/markut, src/main.jai:40")</sup>')
+
+    def test_other_forges_and_escaped_paths(self):
+        out = move_citations("Text. [@someone/elsewhere, a b.jai:7]", CATALOGUE, "p.md")
+
+        self.assertIn("(https://codeberg.org/someone/elsewhere/src/commit/def456/a%20b.jai#L7 ", out)
+
+    def test_a_video_starts_at_the_cited_second_and_a_range_at_its_start(self):
+        out = move_citations(f"Text. [@{VIDEO}, 1:02:03] [@{VIDEO}, 5:07-6:00]", CATALOGUE, "p.md")
+
+        self.assertIn("(https://www.youtube.com/watch?v=VIDEO&t=3723s ", out)
+        self.assertIn("[2](https://www.youtube.com/watch?v=VIDEO&t=307s ", out)
+        self.assertNotIn("[@", out)
+
+    def test_posts_and_specs_go_to_their_page(self):
+        out = move_citations("A. [@hn-2015-jai-primer-1] [@spec-dwarfstd-dwarf5, DW_TAG_member]", CATALOGUE, "p.md")
+
+        self.assertIn("(https://news.ycombinator.com/item?id=1 ", out)
+        self.assertIn("(https://dwarfstd.org/dwarf5std.html ", out)
+
+    def test_numbers_restart_in_each_paragraph_and_list_item(self):
+        text = "One. [@tsoding/markut, a.jai:1]\n\nTwo. [@tsoding/markut, a.jai:2]\n\n- Item. [@tsoding/markut, a.jai:3]\n- Next. [@tsoding/markut, a.jai:4]\n"
+        out = move_citations(text, CATALOGUE, "p.md").split("\n")
+
+        self.assertTrue(all("<sup>[1](" in line for line in (out[0], out[2], out[4], out[5])))
+        self.assertTrue(out[0].startswith("One. <sup>"))
+
+    def test_citations_on_a_wrapped_paragraph_end_it(self):
+        out = move_citations("First line\nsecond line. [@tsoding/markut, a.jai:1]\n", CATALOGUE, "p.md")
+
+        self.assertTrue(out.startswith("First line\nsecond line. <sup>[1]("))
+
+    def test_code_is_left_alone(self):
+        text = "```\nSources: [@tsoding/markut, a.jai:1]\n```\n\nUse `[@tsoding/markut, a.jai:1]` literally.\n"
+
+        self.assertEqual(move_citations(text, CATALOGUE, "p.md"), text)
+
+    def test_an_unknown_key_fails_naming_the_line(self):
+        with self.assertRaisesRegex(CitationError, r"p\.md:3: .*no-such-key"):
+            move_citations("Fine.\n\nText. [@no-such-key, 1:00]\n", CATALOGUE, "p.md")
+
+
+class LinkTests(unittest.TestCase):
+    PAGES = {"docs/language/arrays.md": "Language-Arrays-and-slices", "docs/book/first.md": "Learn-First-look"}
+
+    def rewrite(self, text, source="docs/book/first.md"):
+        return rewrite_links(text, source, self.PAGES, lambda path: path.endswith("examples"))
+
+    def test_doc_links_become_page_links_with_their_fragment(self):
+        self.assertEqual(self.rewrite("[a](../language/arrays.md#x) [b](first.md)"), "[a](Language-Arrays-and-slices#x) [b](Learn-First-look)")
+
+    def test_other_repository_files_go_to_github(self):
+        out = self.rewrite("[s](../../crates/x/lib.rs#L3) [e](../examples/) [t](../tools/a.md)")
+
+        self.assertIn("(https://github.com/matteopolak/jacket/blob/main/crates/x/lib.rs#L3)", out)
+        self.assertIn("(https://github.com/matteopolak/jacket/tree/main/docs/examples)", out)
+        self.assertIn("(https://github.com/matteopolak/jacket/blob/main/docs/tools/a.md)", out)
+
+    def test_images_are_raw_files(self):
+        self.assertEqual(self.rewrite("![logo](../images/logo.svg)"), "![logo](https://raw.githubusercontent.com/matteopolak/jacket/main/docs/images/logo.svg)")
+
+    def test_web_links_anchors_and_code_stay(self):
+        text = "[w](https://example.com/a.md) [h](#here) `[c](first.md)`\n\n```\n[f](first.md)\n```"
+
+        self.assertEqual(self.rewrite(text), text)
+
+    def test_links_around_code_spans(self):
+        self.assertEqual(self.rewrite("[`first`](first.md)"), "[`first`](Learn-First-look)")
+
+
+class FenceTests(unittest.TestCase):
+    def test_site_markup_becomes_plain_blocks(self):
+        text = "```jai program=a/b.jai\nx\n```\n\n```jai example\ny\n```\n\n```diagnostic\nerror\n```\n\n```jai fixed\nz\n```\n"
+        out = normalize_fences(text, "p.md")
+
+        self.assertEqual(out, "```jai\nx\n```\n\n*Example*\n\n```jai\ny\n```\n\n*Diagnostic*\n\n```text\nerror\n```\n\n*Fixed*\n\n```jai\nz\n```\n")
+
+    def test_a_console_block_shows_its_recorded_run_without_colour(self):
+        text = "```console cwd=../x\n$ jacket test\n  PASS t\n```\n"
+        runs = [[{"command": "jacket test", "output": "\x1b[1;32m  PASS\x1b[0m t"}]]
+
+        self.assertEqual(normalize_fences(text, "p.md", runs), "```console\n$ jacket test\n  PASS t\n```\n")
+
+    def test_a_console_block_that_differs_from_its_recording_fails(self):
+        with self.assertRaisesRegex(ValueError, "differs from its recorded run"):
+            normalize_fences("```console\n$ a\nold\n```\n", "p.md", [[{"command": "a", "output": "new"}]])
+
+
+class TextTests(unittest.TestCase):
+    def test_page_names(self):
+        self.assertEqual(page_name("Language", "Arrays and slices"), "Language-Arrays-and-slices")
+        self.assertEqual(page_name("Language", "`#modify`"), "Language-modify")
+        self.assertEqual(page_name("Stdlib", "Extensions/Json"), "Stdlib-Extensions-Json")
+
+    def test_first_sentence(self):
+        self.assertEqual(first_sentence("Writes text, e.g. to a file. Then more."), "Writes text, e.g. to a file.")
+
+
+class PageTests(Fixture):
+    def test_every_section_has_its_pages(self):
+        site = self.build()
+
+        self.assertEqual([p.name for p in site.section("Learn")], ["Learn", "Learn-First-look", "Learn-Second"])
+        self.assertEqual([p.name for p in site.section("Language")], ["Language-reference", "Language-Arrays-and-slices", "Language-Strings"])
+        self.assertEqual([p.name for p in site.section("Standard library")], ["Stdlib-Basic", "Stdlib-Extensions-Json", "Standard-library"])
+        self.assertEqual([p.name for p in site.section("Tools")], ["Tools-Features", "Tools-jacket", "Tools"])
+
+    def test_a_language_page_has_numbered_links_and_no_raw_citations(self):
+        page = self.build().pages["Language-Arrays-and-slices"].text
+
+        self.assertIn("An array has a count. <sup>[1](https://www.youtube.com/watch?v=VIDEO&t=1666s ", page)
+        self.assertIn('[2](https://github.com/tsoding/markut/blob/abc123/src/main.jai#L40 "tsoding/markut, src/main.jai:40")</sup>', page)
+        self.assertNotIn("[@", page)
+        self.assertIn("[strings](Language-Strings)", page)
+        self.assertIn("[tools](Tools-jacket#run)", page)
+        self.assertNotIn("# Arrays and slices", page)
+
+    def test_the_language_index_has_no_rule_counts_or_internal_notes(self):
+        page = self.build().pages["Language-reference"].text
+
+        self.assertIn("- [Arrays and slices](Language-Arrays-and-slices): Fixed arrays.\n", page)
+        self.assertNotIn("rules", page)
+        self.assertNotIn("Internal notes", page)
+
+    def test_a_chapter_links_to_its_page_on_the_docs_site(self):
+        page = self.build().pages["Learn-First-look"].text
+
+        self.assertTrue(page.startswith("> Edit and run the programs of this chapter on [the docs site](https://jacket.matteopolak.com/learn/first)."))
+        self.assertIn("[the second](Learn-Second#part)", page)
+        self.assertIn("```jai\nmain :: () {}\n```", page)
+
+    def test_maintainer_sections_stay_out(self):
+        self.assertNotIn("Internal notes", self.build().pages["Tools-jacket"].text)
+
+    def test_a_module_page_has_its_summary_declarations_and_a_docs_site_link(self):
+        page = self.build().pages["Stdlib-Basic"].text
+
+        self.assertIn("[Basic on the docs site](https://jacket.matteopolak.com/api/Basic)", page)
+        self.assertIn("The everyday toolbox. More text.", page)
+        self.assertNotIn("Sources", page)
+        self.assertIn('#import "Basic";', page)
+        self.assertIn("| `DEBUG` | `false` | Tracks \\| allocations. |", page)
+        self.assertIn("| `print` | Writes text. |", page)
+        self.assertIn("| `Thing` | A thing. |", page)
+        self.assertIn("The docs site also lists 1 declaration that has no description.", page)
+        self.assertNotIn("hidden", page)
+
+    def test_doc_comment_links_go_to_wiki_pages(self):
+        page = self.build().pages["Stdlib-Basic"].text
+
+        self.assertNotIn("jaidoc:", page)
+
+    def test_modules_skip_internal_and_tests_folders(self):
+        self.assertEqual([m.id for m in self.build().module_list], ["Basic", "Extensions/Json"])
+
+    def test_a_module_in_no_group_fails(self):
+        (self.root / "stdlib" / "Lonely").mkdir()
+        (self.root / "stdlib" / "Lonely" / "module.jai").write_text("")
+
+        with self.assertRaisesRegex(SystemExit, "no \\[\\[doc.group\\]\\] has the module stdlib/Lonely"):
+            self.build()
+
+
+class SidebarTests(Fixture):
+    def test_sections_come_in_order_with_the_library_grouped_by_the_docs_site(self):
+        sidebar = self.build().pages["_Sidebar"].text
+        order = [sidebar.index(mark) for mark in ("[Home](Home)", "### [Learn](Learn)", "<b>Language reference</b>", "### [Tools](Tools)", "### [Standard library](Standard-library)")]
+
+        self.assertEqual(order, sorted(order))
+        self.assertLess(sidebar.index("[First look](Learn-First-look)"), sidebar.index("[Second](Learn-Second)"))
+        self.assertLess(sidebar.index("[Arrays and slices](Language-Arrays-and-slices)"), sidebar.index("[Strings](Language-Strings)"))
+        self.assertIn("[Benchmarks](Benchmarks)", sidebar)
+        self.assertIn("[Scheduled checks](Scheduled-checks)", sidebar)
+        self.assertIn("**Standard library**\n\n<details>\n<summary>Core (1)</summary>\n\n- [Basic](Stdlib-Basic)\n\n</details>", sidebar)
+        self.assertIn("**Extensions**\n\n<details>\n<summary>Text (1)</summary>\n\n- [Extensions/Json](Stdlib-Extensions-Json)", sidebar)
+
+    def test_home_is_made_of_the_docs_own_intros(self):
+        home = self.build().pages["Home"].text
+
+        self.assertIn("Jacket is a toolchain.", home)
+        self.assertNotIn("More.", home)
+        self.assertIn("## [Learn](Learn)\n\nThe book.", home)
+        self.assertIn("[Benchmarks](Benchmarks)", home)
+        self.assertIn("[Scheduled checks](Scheduled-checks)", home)
+
+
+class OutputTests(Fixture):
+    def test_stale_pages_are_removed_but_foreign_pages_stay(self):
+        out = Path(self.tmp.name) / "wiki"
+        out.mkdir()
+        (out / "Old-page.md").write_text("old")
+        (out / "Scheduled-checks.md").write_text("another script's")
+        (out / "Benchmarks.md").write_text("bench")
+        (out / "benchmarks").mkdir()
+        (out / "benchmarks" / "a.md").write_text("run")
+        (out / "image.png").write_text("not a page")
+
+        changed = sync.write_site(out, self.build().files())
+
+        self.assertIn("Old-page.md", changed)
+        self.assertFalse((out / "Old-page.md").exists())
+        self.assertEqual((out / "Scheduled-checks.md").read_text(), "another script's")
+        self.assertEqual((out / "Benchmarks.md").read_text(), "bench")
+        self.assertEqual((out / "benchmarks" / "a.md").read_text(), "run")
+        self.assertTrue((out / "image.png").exists())
+        self.assertTrue((out / "Home.md").is_file())
+        self.assertTrue((out / "_Sidebar.md").is_file())
+
+    def test_a_second_sync_changes_nothing_and_output_is_byte_identical(self):
+        first, second = Path(self.tmp.name) / "a", Path(self.tmp.name) / "b"
+        sync.write_site(first, self.build().files())
+        sync.write_site(second, self.build().files())
+
+        self.assertEqual(sync.write_site(first, self.build().files()), [])
+        names = sorted(p.name for p in first.glob("*.md"))
+        self.assertEqual(names, sorted(p.name for p in second.glob("*.md")))
+        for name in names:
+            self.assertEqual((first / name).read_bytes(), (second / name).read_bytes())
+
+    def test_the_token_is_only_in_the_environment(self):
+        env = sync.git_environment("secret-token")
+
+        self.assertEqual(env["GIT_CONFIG_KEY_0"], "http.https://github.com/.extraheader")
+        self.assertNotIn("secret-token", env["GIT_CONFIG_VALUE_0"])
+
+
+if __name__ == "__main__":
+    unittest.main()
