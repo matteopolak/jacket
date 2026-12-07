@@ -1,8 +1,10 @@
 """`wiki.py record`: run the fixed benchmark set and write one platform result file.
 
-The set is small enough for any laptop (a few minutes) and covers startup, generated programs of three sizes,
-and the compile-time-heavy programs of `benchmarks/compile/`, in check, build and optimized modes. The file
-holds numbers and hardware facts only: `scrub` and `assert_private` keep paths, user names and host names out.
+The set (`wiki_set.py`) is a start-up program, real projects to compile and real programs to run, from the
+public corpus. Compile rows are timed in check, build and optimized modes; a build or run row is recorded once per
+code generator the release supports (`wiki_backends.py`). The corpus is untrusted, so everything runs in the
+benchmark sandbox. The file holds numbers and hardware facts only: `scrub` and `assert_private` keep paths,
+user names and host names out.
 """
 from __future__ import annotations
 
@@ -18,15 +20,16 @@ import sys
 import tempfile
 from pathlib import Path
 
-from bench import cmd_compile, wiki_release
+from bench import cmd_compile, wiki_backends, wiki_release
 from bench.results import Report, Result, Status, load_report
+from bench.sandbox import Sandbox
 from bench.stages import Bucket
 from bench.wiki_host import platform_name, probe
-from bench.wiki_set import KEYS, order_of
+from bench.wiki_set import BY_NAME, KEYS, harness_keys, order_of
 from repo_output import output_dir
 from toolkit.repo import ROOT
 
-FORMAT = 2
+FORMAT = 3
 
 # Source lines per second is reported for these stages and for the whole compile.
 RATE_STAGES = ('front end', 'codegen')
@@ -133,18 +136,41 @@ def entry(result: Result) -> dict:
     return data
 
 
-def platform_result(report: Report, where: Path, release: str) -> dict:
-    """The file `publish` takes: the report's results by `workload/mode`, with the host and jaic blocks."""
-    subject = next(iter(report.subjects.values()), {})
-    results = {}
-    for key, result in report.results.items():
-        workload, mode, _compiler = key.rsplit('/', 2)
-        results[f'{workload}/{mode}'] = entry(result)
-    data = {'format': FORMAT, 'platform': platform_name(), 'date': report.date,
+def result_key(key: str) -> tuple[str, str]:
+    """A report key `workload/mode/compiler` as the result file's key and the code generator: the compiler is
+    named `jaic` (no code generator) or `jaic.<backend>`.
+
+    >>> result_key('focus/build/jaic.llvm'), result_key('hello/check/jaic')
+    (('focus/build/llvm', 'llvm'), ('hello/check', ''))
+    """
+    workload, mode, compiler = key.rsplit('/', 2)
+    backend = compiler.partition('.')[2]
+    return (f'{workload}/{mode}/{backend}' if backend else f'{workload}/{mode}'), backend
+
+
+def platform_result(reports: list[Report], where: Path, release: str) -> dict:
+    """The file `publish` takes: the reports' results by `workload/mode[/backend]`, each saying which code
+    generator built it (null for a check, which generates no code), with the host and jaic blocks. A build that
+    another code generator wrote than the one asked for (a fallback) is not a result of the one asked for: it is
+    listed under `fallbacks` with the code generator that wrote it."""
+    subject = next((s for report in reports for s in report.subjects.values()), {})
+    results, fallbacks = {}, {}
+    for report in reports:
+        for key, result in report.results.items():
+            name, backend = result_key(key)
+            used = result.info.get('backend_used') or backend
+            if used != backend:
+                fallbacks[name] = used
+                continue
+            results[name] = {**entry(result), 'backend': backend or None}
+    settings = reports[0].settings if reports else {}
+    data = {'format': FORMAT, 'platform': platform_name(), 'date': reports[0].date if reports else None,
             'jaic': {'release': release, 'version': scrub(subject.get('version') or '') or None},
             'host': probe(where),
-            'settings': {'repeat': report.settings.get('repeat'), 'warmup': report.settings.get('warmup')},
+            'settings': {'repeat': settings.get('repeat'), 'warmup': settings.get('warmup')},
             'results': dict(sorted(results.items(), key=lambda item: order_of(item[0])))}
+    if fallbacks:
+        data['fallbacks'] = dict(sorted(fallbacks.items(), key=lambda item: order_of(item[0])))
     assert_private(data)
     return data
 
@@ -158,22 +184,76 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--repeat', type=int, default=5, help='timed runs per result (the median is recorded)')
     parser.add_argument('--warmup', type=int, default=1, help='untimed runs first')
     parser.add_argument('--only', default='', help='comma-separated substrings of workload/mode keys (for a quick check)')
+    parser.add_argument('--backends', default='',
+                        help='comma-separated code generators to time builds and runs with (default: every one '
+                             'the release supports)')
     parser.add_argument('--timeout', type=float, default=900, help='seconds before a single run is killed')
-    parser.add_argument('--no-sandbox', action='store_true', help='run without the benchmark sandbox')
+    parser.add_argument('--no-sandbox', action='store_true',
+                        help='run without the benchmark sandbox (refused when a corpus program is selected)')
     parser.add_argument('--list', action='store_true', help='print the benchmark set and exit')
 
 
-def compile_arguments(args: argparse.Namespace, scratch: Path, compiler: Path) -> argparse.Namespace:
-    """The arguments `bench.py compile` would parse for this set, writing into `scratch`."""
+def selected(only: str) -> list[str]:
+    """The compile harness keys (`workload/mode`) that `--only` keeps; all of them when it is empty."""
+    terms = [t for t in only.split(',') if t]
+    return [key for key in harness_keys() if not terms or any(t in key for t in terms)]
+
+
+def corpus_programs(keys: list[str]) -> list[str]:
+    """The programs among `keys` that come from the corpus (untrusted code that must run sandboxed)."""
+    return sorted({key.split('/')[0] for key in keys if BY_NAME[key.split('/')[0]].project})
+
+
+def check_sandbox(keys: list[str], no_sandbox: bool) -> None:
+    """Corpus programs run only in the sandbox: refuse `--no-sandbox` for them, and say what to install when this
+    machine cannot sandbox."""
+    corpus = corpus_programs(keys)
+    if not corpus:
+        return
+    if no_sandbox:
+        raise ValueError('--no-sandbox is refused: ' + ', '.join(corpus) + ' come from the corpus, which is '
+                         'untrusted and runs only in the sandbox (select other rows with --only to run without it)')
+    why = Sandbox.available()
+    if why:
+        raise ValueError(f'cannot sandbox the corpus programs: {why}; install it (Linux: bubblewrap)')
+
+
+def compile_arguments(args: argparse.Namespace, scratch: Path, compiler: Path, name: str, keys: list[str],
+                      mode: str, backends: list[str]) -> argparse.Namespace:
+    """The arguments `bench.py compile` would parse for one pass over `keys` in `mode`, writing into `scratch`.
+    A pass with `backends` times every compiler once per code generator; a check pass has none."""
     parser = argparse.ArgumentParser()
     cmd_compile.add_arguments(parser)
-    only = ','.join(key for key in KEYS if not args.only or any(t in key for t in args.only.split(',') if t))
-    argv = ['--only', only, '--repeat', str(args.repeat), '--warmup', str(args.warmup),
-            '--timeout', str(args.timeout), '--out', str(scratch / 'compile.json'),
-            '--markdown', str(scratch / 'compile.md'), '--compiler', f'jaic={compiler}']
+    argv = ['--only', ','.join(keys), '--modes', mode, '--repeat', str(args.repeat), '--warmup', str(args.warmup),
+            '--timeout', str(args.timeout), '--out', str(scratch / f'{name}.json'),
+            '--markdown', str(scratch / f'{name}.md'), '--compiler', f'jaic={compiler}', '--build-once']
+    if backends:
+        argv += ['--backends', ','.join(backends)]
     if args.no_sandbox:
         argv.append('--no-sandbox')
     return parser.parse_args(argv)
+
+
+def backend_plan(compiler: Path, wanted: str) -> dict[str, list[str]]:
+    """The code generators to time per build mode: those the release supports, narrowed to `wanted` (comma-separated)."""
+    found = wiki_backends.supported(compiler)
+    names = [n for n in wanted.split(',') if n]
+    unknown = [n for n in names if not any(n in modes for modes in found.values())]
+    if unknown:
+        raise ValueError(f"this release has no code generator {', '.join(unknown)}; it has "
+                         + ', '.join(sorted({n for modes in found.values() for n in modes})))
+    return {mode: [n for n in modes if not names or n in names] for mode, modes in found.items()}
+
+
+def passes(keys: list[str], plan: dict[str, list[str]]) -> list[tuple[str, str, list[str], list[str]]]:
+    """What to run: (name, mode, harness keys, code generators) for the check pass and a pass per build mode that
+    has keys and a code generator."""
+    found = []
+    for mode, backends in (('check', []), *plan.items()):
+        of_mode = [key for key in keys if key.endswith('/' + mode)]
+        if of_mode and (backends or mode == 'check'):
+            found.append((mode, mode, of_mode, backends))
+    return found
 
 
 def run(args: argparse.Namespace) -> int:
@@ -181,22 +261,34 @@ def run(args: argparse.Namespace) -> int:
         for key in KEYS:
             print(key)
         return 0
+    keys = selected(args.only)
+    if not keys:
+        raise ValueError('--only matches nothing in the benchmark set (see --list)')
+    check_sandbox(keys, args.no_sandbox)
     out = args.out or output_dir('bench', f'wiki-{platform_name()}.json')
     release = args.release or wiki_release.latest()
     compiler = wiki_release.jaic(release, platform_name())
     # The release uses the standard library and native libraries shipped beside it, not the checkout's.
     for name in ('JAIC_STDLIB', 'JAIC_NATIVE_LIBS'):
         os.environ.pop(name, None)
+    plan = backend_plan(compiler, args.backends)
+    print('code generators: ' + '; '.join(f"{mode} {', '.join(names) or 'none'}" for mode, names in plan.items()),
+          file=sys.stderr)
+    reports = []
     with tempfile.TemporaryDirectory(prefix='bench-wiki-') as scratch_name:
         scratch = Path(scratch_name)
-        with contextlib.redirect_stdout(io.StringIO()):  # the compile summary; progress goes to stderr
-            status = cmd_compile.run(compile_arguments(args, scratch, compiler))
-        report = load_report(scratch / 'compile.json')
-    data = platform_result(report, Path(tempfile.gettempdir()), release)
+        status = 0
+        for name, mode, of_mode, backends in passes(keys, plan):
+            with contextlib.redirect_stdout(io.StringIO()):  # the compile summary; progress goes to stderr
+                status = cmd_compile.run(compile_arguments(args, scratch, compiler, name, of_mode, mode, backends)) or status
+            reports.append(load_report(scratch / f'{name}.json'))
+    data = platform_result(reports, Path(tempfile.gettempdir()), release)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
     failed = [key for key, value in data['results'].items() if value['status'] != 'ok']
     print(f'wrote {out}', file=sys.stderr)
     if failed:
         print('not recorded: ' + ', '.join(failed), file=sys.stderr)
+    for key, used in data.get('fallbacks', {}).items():
+        print(f'not recorded: {key} was written by {used}', file=sys.stderr)
     return 1 if failed else status

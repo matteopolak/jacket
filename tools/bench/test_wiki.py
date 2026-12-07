@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from bench import wiki, wiki_host, wiki_page, wiki_record, wiki_release
+from bench import wiki, wiki_backends, wiki_host, wiki_page, wiki_record, wiki_release, wiki_set
 from bench.results import Report, Result
 from bench.stats import Stat
 from toolkit.repo import ROOT
@@ -23,17 +23,26 @@ def fake_result(platform: str, scale: float = 1.0, host: dict | None = None) -> 
           'rss_mib': stat(220.0), 'stages': {'front end': stat(0.2 * scale), 'compile-time execution': stat(0.01),
                                               'codegen': stat(0.15 * scale), 'link': stat(0.05), 'other': stat(0.04)},
           'source': {'files': 1, 'lines': 2000, 'procs': 150, 'structs': 20, 'bytes': 60000},
-          'lines_per_second': {'front end': 10000.0, 'codegen': 13333.3, 'total': 4444.4},
+          'lines_per_second': {'front end': 10000.0 / scale, 'codegen': 13333.3, 'total': 4444.4 / scale},
           'executable_bytes': 900000, 'ir_instructions': 52000}
+    check = {**{k: v for k, v in ok.items() if k != 'executable_bytes'}, 'backend': None}
+    run = {'status': 'ok', 'wall': stat(1.5 * scale), 'cpu': stat(1.4 * scale), 'rss_mib': stat(1.8),
+           'stages': {}, 'source': {'lines': 77, 'procs': 5, 'structs': 1}, 'executable_bytes': 300000}
     return {'format': wiki_record.FORMAT, 'platform': platform, 'date': '2026-12-07T10:00:00+00:00',
             'jaic': {'release': 'v0.45.0', 'version': 'jaic 0.45.0'},
             'host': host if host is not None else {'os': 'macOS', 'os_version': '15.1', 'arch': 'arm64',
                                                    'cpu': 'Apple M2', 'cores': 8, 'threads': 8, 'ram_gib': 16.0,
                                                    'disk': 'NVMe'},
             'settings': {'repeat': 5, 'warmup': 1},
-            'results': {'gen-2k/check': ok, 'gen-2k/build': {**ok, 'stages': {'front end': stat(0.2)}},
-                        'hello/check': {**ok, 'wall': stat(0.012), 'source': {'lines': 3, 'procs': 1, 'structs': 0}},
-                        'polymorph-explosion/build': {'status': 'failed', 'reason': 'link failed'}}}
+            'results': {'hello/check': {**check, 'wall': stat(0.012 * scale),
+                                        'source': {'lines': 3, 'procs': 1, 'structs': 0}},
+                        'focus/check': check,
+                        'focus/build/llvm': {**ok, 'backend': 'llvm'},
+                        'focus/build/cranelift': {**ok, 'backend': 'cranelift', 'wall': stat(0.3 * scale),
+                                                  'stages': {'front end': stat(0.2)}},
+                        'ray-tracer/run-build/llvm': {**run, 'backend': 'llvm'},
+                        'ray-tracer/run-build/cranelift': {**run, 'backend': 'cranelift', 'wall': stat(1.2 * scale)},
+                        'jails/build/cranelift': {'status': 'failed', 'reason': 'link failed', 'backend': 'cranelift'}}}
 
 
 def write_wiki(folder: Path, results: dict[str, dict]) -> None:
@@ -54,7 +63,7 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(wiki_page.count(None), '-')
 
     def test_doctests(self):
-        for module in (wiki_page, wiki_host, wiki_record, wiki_release):
+        for module in (wiki_page, wiki_host, wiki_record, wiki_release, wiki_set, wiki_backends):
             failures, _ = doctest.testmod(module)
             self.assertEqual(failures, 0, module.__name__)
 
@@ -80,35 +89,79 @@ class RenderTests(unittest.TestCase):
         'os': 'Ubuntu', 'os_version': '24.04', 'arch': 'x64', 'cpu': None, 'cores': None, 'threads': 16,
         'ram_gib': 32.0, 'disk': None})}
 
-    def test_page_has_a_column_per_platform_and_a_section_each(self):
+    def test_page_has_a_column_per_platform_and_a_table_per_statistic(self):
         page = wiki_page.render(self.files)
         self.assertIn('|  | linux-x64 | macos-arm64 |', page)
-        self.assertIn('| `gen-2k` | check | 900 ms | 220 MiB | 450 ms | 220 MiB |', page)
-        self.assertIn('## linux-x64\n\nRun on 2026-12-07 with release v0.45.0, 5 timed runs', page)
-        self.assertIn('## macos-arm64', page)
-        self.assertIn('| `gen-2k` | check | 450 ms | 440-500 ms | 900 ms | 220 MiB | 879 KiB |', page)
+        self.assertIn('| jaic release | v0.45.0 | v0.45.0 |', page)
+        for title in ('Wall time', 'CPU time', 'Peak memory', 'Front end', 'Code generation', 'Link',
+                      'Source lines per second', 'Executable size', 'Run time'):
+            self.assertIn(f'\n### {title}\n', page)
+        self.assertIn('| Program | Mode | Backend | linux-x64 | macos-arm64 |', page)
+        self.assertNotIn('### Other', page)
+        self.assertNotIn('## linux-x64', page)
 
-    def test_order_follows_the_benchmark_set_and_platforms_are_sorted(self):
+    def test_every_row_names_its_backend_and_a_check_has_none(self):
         page = wiki_page.render(self.files)
-        self.assertLess(page.index('| `hello` | check |'), page.index('| `gen-2k` | check |'))
-        self.assertLess(page.index('## linux-x64'), page.index('## macos-arm64'))
+        self.assertIn('| `focus` | check | none | 900 ms | **450 ms** |', page)
+        self.assertIn('| `focus` | build | llvm | 900 ms | **450 ms** |', page)
+        self.assertIn('| `focus` | build | cranelift | 600 ms | **300 ms** |', page)
+
+    def test_the_best_value_of_a_row_is_bold(self):
+        page = wiki_page.render(self.files)
+        # Lowest wins for times, memory and sizes: macos-arm64 is the faster platform.
+        self.assertIn('| `focus` | build | llvm | 900 ms | **450 ms** |', page)
+        # Equal values are all best.
+        self.assertIn('| `focus` | build | llvm | **220 MiB** | **220 MiB** |', page)
+        self.assertIn('| `focus` | build | llvm | **879 KiB** | **879 KiB** |', page)
+        # Highest wins for throughput.
+        self.assertIn('| `focus` | build | llvm | 2.2k | **4.4k** |', page)
+        self.assertNotIn('| `focus` | build | llvm | **2.2k**', page)
+
+    def test_nothing_is_bold_when_one_platform_has_the_row(self):
+        page = wiki_page.render({'macos-arm64': self.files['macos-arm64']})
+        self.assertIn('| `focus` | build | llvm | 450 ms |', page)
+        self.assertNotIn('**', page)
+
+    def test_run_rows_have_their_own_tables_and_show_the_build_they_run(self):
+        page = wiki_page.render(self.files)
+        running = page[page.index('## Running'):]
+        self.assertIn('| `ray-tracer` | build | llvm | 3.00 s | **1.50 s** |', running)
+        self.assertIn('| `ray-tracer` | build | cranelift | 2.40 s | **1.20 s** |', running)
+        self.assertNotIn('`focus`', running)
+        self.assertNotIn('`ray-tracer`', page[page.index('## Compiling'):page.index('## Running')])
+
+    def test_order_follows_the_benchmark_set_and_the_backend_order(self):
+        page = wiki_page.render(self.files)
+        wall = page[page.index('### Wall time'):page.index('### CPU time')]
+        self.assertLess(wall.index('`hello`'), wall.index('`focus`'))
+        self.assertLess(wall.index('| build | llvm |'), wall.index('| build | cranelift |'))
+
+    def test_the_programs_table_names_sources_and_sizes(self):
+        page = wiki_page.render(self.files)
+        self.assertIn('| `hello` | start-up | one print statement', page)
+        self.assertIn('| [4iwen/raytracing](', page)
+        self.assertIn('/4iwen/raytracing) | 77 | 5 | 1 |', page)
 
     def test_render_is_deterministic(self):
         self.assertEqual(wiki_page.render(self.files), wiki_page.render(dict(reversed(self.files.items()))))
 
-    def test_missing_values_show_as_dashes(self):
+    def test_missing_values_show_as_dashes_and_failures_say_so(self):
         page = wiki_page.render(self.files)
         self.assertIn('| CPU | - | Apple M2 |', page)
         self.assertIn('| Cores / threads | 16 | 8 / 8 |', page)
         self.assertIn('| Disk | - | NVMe |', page)
-        # gen-2k/build has only a front end stage.
-        self.assertIn('| `gen-2k` | build | 200 ms | - | - | - | - |', page)
-        # A workload one platform did not run, and one that failed.
-        self.assertIn('- `polymorph-explosion/build` failed: link failed', page)
+        # `focus/build/cranelift` was recorded with a front end stage only, so it has no code generation row.
+        self.assertNotIn('| `focus` | build | cranelift |', page[page.index('### Code generation'):page.index('### Link')])
+        self.assertIn('## Not recorded\n\n- linux-x64, `jails/build/cranelift`: failed, link failed\n'
+                      '- macos-arm64, `jails/build/cranelift`: failed, link failed\n', page)
+
+    def test_the_page_has_no_notes_to_editors_and_no_paths(self):
+        page = wiki_page.render(self.files)
+        for text in ('do not edit', 'Do not edit', 'generated', 'tools/bench', '/Users/', 'wiki.py'):
+            self.assertNotIn(text, page)
 
     def test_a_platform_without_results_or_host(self):
         page = wiki_page.render({'linux-x64': {'platform': 'linux-x64', 'results': {}}})
-        self.assertIn('## linux-x64', page)
         self.assertIn('| System | - |', page)
         self.assertIn('No results', wiki_page.render({}))
 
@@ -118,6 +171,122 @@ class RenderTests(unittest.TestCase):
             page = wiki_page.write(Path(folder))
             self.assertEqual(page.name, 'Benchmarks.md')
             self.assertEqual(page.read_text(encoding='utf-8'), wiki_page.render(self.files))
+
+
+class SetTests(unittest.TestCase):
+    def test_every_program_is_a_workload_with_the_modes_the_set_names(self):
+        from bench.workloads import all_workloads
+        known = {w.name: w for w in all_workloads()}
+        for program in wiki_set.BENCHMARK_SET:
+            self.assertIn(program.name, known)
+            self.assertTrue({m.value for m in known[program.name].modes} >= set(program.modes), program.name)
+            self.assertEqual(known[program.name].runtime, program.group == wiki_set.RUN, program.name)
+            self.assertTrue(program.what and not program.what.endswith('.'), program.name)
+
+    def test_programs_with_a_project_come_from_the_corpus_and_the_others_do_not(self):
+        from bench.workloads import CorpusProject, all_workloads
+        known = {w.name: w for w in all_workloads()}
+        for program in wiki_set.BENCHMARK_SET:
+            self.assertEqual(isinstance(known[program.name].source, CorpusProject), program.project is not None,
+                             program.name)
+
+    def test_there_are_compile_and_run_programs_and_the_start_up_one(self):
+        self.assertEqual({p.group for p in wiki_set.BENCHMARK_SET}, set(wiki_set.GROUPS))
+        self.assertIn('ray-tracer/run-optimized', wiki_set.KEYS)
+        self.assertIn('hello/check', wiki_set.harness_keys())
+        self.assertNotIn('ray-tracer/run-optimized', wiki_set.harness_keys())
+
+
+class BackendTests(unittest.TestCase):
+    def test_names_come_from_the_usage_error(self):
+        self.assertEqual(wiki_backends.parse_names('error[cli-usage]: `-backend` takes llvm, cranelift or tpde, not `x`'),
+                         ['llvm', 'cranelift', 'tpde'])
+        self.assertEqual(wiki_backends.parse_names('`-backend` takes llvm or cranelift, not `x`'), ['llvm', 'cranelift'])
+        self.assertEqual(wiki_backends.parse_names('nothing'), [])
+
+    def fake_jaic(self, folder: Path, names: str, missing: str, no_optimized: str) -> Path:
+        """A script that answers like jaic: the usage error for an unknown name, a failure for the name it lacks,
+        and for the name that writes no optimized builds a `Backend llvm` line under `-optimized` flags."""
+        script = folder / 'jaic'
+        script.write_text('#!/bin/sh\n'
+                          'for a in "$@"; do [ "$prev" = -backend ] && name=$a; [ "$a" = -o ] && opt=1; prev=$a; done\n'
+                          'case "$*" in\n'
+                          f"  *no-such-backend*) echo 'error: `-backend` takes {names}, not `x`' >&2; exit 1;;\n"
+                          'esac\n'
+                          f'[ "$name" = {missing} ] && exit 1\n'
+                          f'[ "$name" = {no_optimized} ] && [ -n "$opt" ] && name=llvm\n'
+                          'echo "     Backend $name 1.0" >&2\n', encoding='utf-8')
+        script.chmod(0o755)
+        return script
+
+    @unittest.skipIf(os.name == 'nt', 'the fake compiler is a shell script')
+    def test_a_backend_the_release_lacks_or_cannot_use_for_a_mode_is_left_out(self):
+        with tempfile.TemporaryDirectory() as folder:
+            jaic = self.fake_jaic(Path(folder), 'llvm, cranelift or tpde', 'tpde', 'cranelift')
+            self.assertEqual(wiki_backends.supported(jaic), {'build': ['llvm', 'cranelift'], 'optimized': ['llvm']})
+
+    @unittest.skipIf(os.name == 'nt', 'the fake compiler is a shell script')
+    def test_a_jaic_that_names_no_backends_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(folder) / 'jaic'
+            script.write_text('#!/bin/sh\nexit 0\n', encoding='utf-8')
+            script.chmod(0o755)
+            with self.assertRaises(ValueError):
+                wiki_backends.supported(script)
+
+    def test_the_plan_narrows_to_the_wanted_backends_and_rejects_unknown_ones(self):
+        found = {'build': ['llvm', 'cranelift'], 'optimized': ['llvm']}
+        with mock.patch.object(wiki_backends, 'supported', return_value=found):
+            self.assertEqual(wiki_record.backend_plan(Path('jaic'), 'llvm'), {'build': ['llvm'], 'optimized': ['llvm']})
+            self.assertEqual(wiki_record.backend_plan(Path('jaic'), ''), found)
+            with self.assertRaisesRegex(ValueError, 'no code generator tpde'):
+                wiki_record.backend_plan(Path('jaic'), 'tpde')
+
+    def test_passes_check_once_and_build_per_mode_with_the_backends_of_that_mode(self):
+        keys = wiki_record.selected('')
+        plan = {'build': ['llvm', 'cranelift', 'tpde'], 'optimized': ['llvm']}
+        found = wiki_record.passes(keys, plan)
+        self.assertEqual([(name, backends) for name, _mode, _keys, backends in found],
+                         [('check', []), ('build', ['llvm', 'cranelift', 'tpde']), ('optimized', ['llvm'])])
+        self.assertTrue(all(key.endswith('/check') for key in found[0][2]))
+        self.assertEqual([name for name, *_ in wiki_record.passes(keys, {'build': [], 'optimized': []})], ['check'])
+
+
+class SandboxTests(unittest.TestCase):
+    def args(self, *argv: str):
+        import argparse
+        parser = argparse.ArgumentParser()
+        wiki_record.add_arguments(parser)
+        return parser.parse_args(argv)
+
+    def test_corpus_programs_are_refused_without_the_sandbox(self):
+        with self.assertRaisesRegex(ValueError, 'untrusted'):
+            wiki_record.check_sandbox(wiki_record.selected('focus/check'), no_sandbox=True)
+        with self.assertRaisesRegex(ValueError, 'untrusted'):
+            wiki_record.check_sandbox(wiki_record.selected(''), no_sandbox=True)
+
+    def test_a_row_of_this_repository_may_run_without_the_sandbox(self):
+        wiki_record.check_sandbox(wiki_record.selected('hello'), no_sandbox=True)
+
+    def test_a_machine_that_cannot_sandbox_gets_an_install_hint_not_a_way_around_it(self):
+        with mock.patch.object(wiki_record.Sandbox, 'available', return_value='bwrap (bubblewrap) is not installed'):
+            with self.assertRaisesRegex(ValueError, 'install it') as caught:
+                wiki_record.check_sandbox(wiki_record.selected('ray-tracer'), no_sandbox=False)
+        self.assertNotIn('--no-sandbox', str(caught.exception))
+
+    def test_run_refuses_before_downloading_a_release(self):
+        with mock.patch.object(wiki_release, 'jaic') as download, mock.patch.object(wiki_release, 'latest') as latest:
+            with self.assertRaisesRegex(ValueError, 'untrusted'):
+                wiki_record.run(self.args('--no-sandbox'))
+        download.assert_not_called()
+        latest.assert_not_called()
+
+    def test_the_arguments_of_a_pass_time_runs_only_and_pass_the_backends(self):
+        with tempfile.TemporaryDirectory() as folder:
+            args = wiki_record.compile_arguments(self.args('--repeat', '3'), Path(folder), Path('jaic'), 'build',
+                                                 ['ray-tracer/build'], 'build', ['llvm', 'cranelift'])
+        self.assertEqual((args.modes, args.backends, args.build_once, args.repeat, args.no_sandbox),
+                         ('build', 'llvm,cranelift', True, 3, False))
 
 
 class PrivacyTests(unittest.TestCase):
@@ -132,16 +301,43 @@ class PrivacyTests(unittest.TestCase):
     def test_recorded_json_names_no_home_or_repo_path(self):
         report = Report('compile', {'repeat': 5, 'warmup': 1}, {'jaic': {'version': 'jaic 0.3.1', 'path': str(ROOT)}})
         report.results['hello/check/jaic'] = Result.failed(f'cannot read {Path.home()}/x and {ROOT}/stdlib/Basic')
-        report.results['gen-2k/check/jaic'] = Result(wall=Stat.of([1.0, 1.1]), cpu=Stat.of([1.0]), rss_mib=Stat.of([50.0]),
-                                                     detail={'front end': Stat.of([0.5])},
-                                                     info={'source': {'lines': 100}, 'binary_bytes': 4096})
-        data = wiki_record.platform_result(report, Path(tempfile.gettempdir()), 'v0.45.0')
+        report.results['focus/build/jaic.llvm'] = Result(
+            wall=Stat.of([1.0, 1.1]), cpu=Stat.of([1.0]), rss_mib=Stat.of([50.0]),
+            detail={'front end': Stat.of([0.5])}, info={'source': {'lines': 100}, 'binary_bytes': 4096})
+        data = wiki_record.platform_result([report], Path(tempfile.gettempdir()), 'v0.45.0')
         text = json.dumps(data)
         for private in (str(Path.home()), str(ROOT), str(Path.home().resolve()), str(ROOT.resolve())):
             self.assertNotIn(private, text)
         self.assertEqual(wiki_record.leaks(data), [])
-        self.assertEqual(data['results']['gen-2k/check']['lines_per_second']['front end'], 200.0)
+        self.assertEqual(data['results']['focus/build/llvm']['lines_per_second']['front end'], 200.0)
         self.assertEqual(data['results']['hello/check']['status'], 'failed')
+
+    def test_a_build_another_backend_wrote_is_not_a_result_of_the_one_asked_for(self):
+        report = Report('compile', {'repeat': 1, 'warmup': 0}, {'jaic': {}})
+        report.results['focus/build/jaic.cranelift'] = Result(
+            wall=Stat.of([1.0]), cpu=Stat.of([1.0]), rss_mib=Stat.of([5.0]), info={'backend_used': 'cranelift'})
+        report.results['focus/optimized/jaic.cranelift'] = Result(
+            wall=Stat.of([1.0]), cpu=Stat.of([1.0]), rss_mib=Stat.of([5.0]), info={'backend_used': 'llvm'})
+        data = wiki_record.platform_result([report], Path(tempfile.gettempdir()), 'v0.45.0')
+        self.assertEqual(list(data['results']), ['focus/build/cranelift'])
+        self.assertEqual(data['fallbacks'], {'focus/optimized/cranelift': 'llvm'})
+        page = wiki_page.render({'macos-arm64': data})
+        self.assertIn('- macos-arm64, `focus/optimized/cranelift`: written by llvm, not by the code generator asked for', page)
+
+    def test_every_result_says_which_backend_built_it(self):
+        check, build, run = (Report('compile', {'repeat': 1, 'warmup': 0}, {'jaic': {}}) for _ in range(3))
+        good = Result(wall=Stat.of([1.0]), cpu=Stat.of([1.0]), rss_mib=Stat.of([5.0]), info={'binary_bytes': 10})
+        check.results['hello/check/jaic'] = good
+        build.results['hello/build/jaic.cranelift'] = good
+        build.results['hello/build/jaic.llvm'] = good
+        run.results['ray-tracer/run-build/jaic.tpde'] = good
+        data = wiki_record.platform_result([build, check, run], Path(tempfile.gettempdir()), 'v0.45.0')
+        self.assertEqual({key: value['backend'] for key, value in data['results'].items()},
+                         {'hello/check': None, 'hello/build/llvm': 'llvm', 'hello/build/cranelift': 'cranelift',
+                          'ray-tracer/run-build/tpde': 'tpde'})
+        self.assertEqual(list(data['results']), ['hello/check', 'hello/build/llvm', 'hello/build/cranelift',
+                                                 'ray-tracer/run-build/tpde'])
+        self.assertEqual(data['results']['ray-tracer/run-build/tpde']['executable_bytes'], 10)
 
     def test_a_result_with_a_path_is_refused(self):
         with self.assertRaises(ValueError):
@@ -185,8 +381,7 @@ class PublishTests(unittest.TestCase):
         files = git(self.remote, 'ls-tree', '-r', '--name-only', 'master').split()
         self.assertEqual(files, ['Benchmarks.md', 'Home.md', 'benchmarks/linux-x64.json', 'benchmarks/macos-arm64.json'])
         page = git(self.remote, 'show', 'master:Benchmarks.md')
-        self.assertIn('## linux-x64', page)
-        self.assertIn('## macos-arm64', page)
+        self.assertIn('| Program | Mode | Backend | linux-x64 | macos-arm64 |', page)
 
     def test_a_missing_wiki_says_to_create_the_first_page(self):
         with self.assertRaises(wiki.WikiError) as caught:

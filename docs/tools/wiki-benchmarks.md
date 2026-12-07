@@ -1,27 +1,50 @@
 # Compiler benchmarks on the wiki
 
-The wiki's [Benchmarks](https://github.com/matteopolak/jacket/wiki/Benchmarks) page shows how fast `jaic` compiles on each platform a maintainer has recorded. Results are never committed to the repository; `tools/bench/wiki.py` records a result on a machine and publishes it to the wiki.
+The wiki's [Benchmarks](https://github.com/matteopolak/jacket/wiki/Benchmarks) page shows how fast `jaic` compiles real Jai projects and how fast the programs it builds run, on each platform a maintainer has recorded. Results are never committed to the repository; `tools/bench/wiki.py` records a result on a machine and publishes it to the wiki.
 
 ```sh
-PYTHONPATH=tools python3 tools/bench/wiki.py record                  # a few minutes, writes target/bench/wiki-<platform>.json
+PYTHONPATH=tools python3 tools/bench/wiki.py record                  # writes target/bench/wiki-<platform>.json
 PYTHONPATH=tools python3 tools/bench/wiki.py publish target/bench/wiki-macos-arm64.json
 PYTHONPATH=tools python3 tools/bench/wiki.py render WIKI_CHECKOUT    # the page alone
 ```
 
+## The programs
+
+`record --list` prints the set, defined in `tools/bench/wiki_set.py`. Every program but `hello` comes from a public Jai project in the [upstream corpus](upstream-corpus.md).
+
+| Program | Kind | What it is | Source |
+|---|---|---|---|
+| `hello` | start-up | one print statement: the fixed cost of a build | this repository |
+| `focus` | compile | a code editor with its own UI and renderer (96k lines) | focus-editor/focus |
+| `forbear` | compile | a UI library and its playground app (12k lines) | gabrielmfern/forbear |
+| `jails` | compile | a language server for Jai (10k lines) | SogoCZE/Jails |
+| `jaison-tests` | compile | the test suite of a JSON library | rluba/jaison |
+| `ray-tracer` | run | a ray tracer that prints a 1080-pixel-wide image as text | 4iwen/raytracing |
+| `hashlife-tests` | run | the self-checks of a Game of Life engine | danieltan1517/game_of_life_hashlife |
+| `hashlife-acorn` | run | the same engine stepping the Acorn pattern for 600 frames | danieltan1517/game_of_life_hashlife |
+| `jai-crypto-run` | run | SHA-2 and MD5 over a generated buffer | smari/jai-crypto |
+| `jai-xml-run` | run | parsing and writing a generated XML document | smari/jai-xml |
+| `jaison-run` | run | parsing and writing a generated JSON document | rluba/jaison |
+
+Compile programs are timed in `check`, `build` and `optimized` modes where the project builds in them. A run program is built once, then its executable runs `--repeat` times after `--warmup` runs, from the `build` and the `optimized` build. A run program needs no input, no window and no network, finishes by itself and prints the same output every time; the harness checks that the builds of different code generators print the same. The three `*-run` programs are drivers in `benchmarks/runtime-projects/` that call a corpus library over generated data; the others are the projects' own programs, run on the data in their folders.
+
+The synthetic generated programs and the small compile-time programs are not in the set: they say little about real code. `hello` stays as the fixed cost every build pays.
+
+## Code generators
+
+A `build` or `optimized` row, and every run row, is recorded once per code generator the release supports, and the result says which one built it. `record` asks the release for its code generators instead of assuming a list: the names come from the usage error of `jaic -backend`, and a name counts for a mode only when a one-line program builds with that code generator in that mode, as `-verbose` reports. So a release without TPDE has no TPDE rows, and Cranelift has no `optimized` rows because LLVM writes optimized builds. A `check` generates no code and has the backend `none`.
+
+If a build still comes from another code generator than the one asked for (a program Cranelift cannot write is written by LLVM), the row is not recorded for the one asked for and the page lists it under "Not recorded". `--backends llvm` records only the named code generators.
+
 ## Recording
 
-`record` runs the compile harness ([benchmarks](benchmarks.md)) on a fixed set, listed by `record --list` and defined in `tools/bench/wiki_set.py`:
+It times the `jaic` of a published release, never a local build: release archives are built with profile-guided optimization and are the same bytes on every machine. `--release v0.45.0` picks the release (default: the latest). The archive for the platform is downloaded from the release, checked against its `SHA256SUMS`, and kept in the download cache; its `jaic` uses the standard library shipped beside it. `publish` refuses a file that names no release. It also needs the harness requirements from [benchmarks](benchmarks.md) and the corpus ([upstream corpus](upstream-corpus.md)).
 
-| Workload | Modes |
-|---|---|
-| `hello` (start-up) | check, build |
-| `gen-2k`, `gen-60k` (generated programs) | check, build |
-| `gen-10k` (generated program) | check, build, optimized |
-| `run-loops`, `insert-meta`, `polymorph-explosion`, `constant-tables`, `stdlib-imports` (`benchmarks/compile/`) | check, build |
+The corpus is untrusted, so every compile and every run is inside the [benchmark sandbox](benchmarks.md) (`sandbox-exec` on macOS, `bwrap` on Linux, an AppContainer on Windows). `record` refuses `--no-sandbox` when a selected row comes from the corpus, and on a machine that cannot sandbox it stops and says what to install. `--only hello --no-sandbox` is the one way to run without it.
 
-It times the `jaic` of a published release, never a local build: release archives are built with profile-guided optimization and are the same bytes on every machine. `--release v0.45.0` picks the release (default: the latest). The archive for the platform is downloaded from the release, checked against its `SHA256SUMS`, and kept in the download cache; its `jaic` uses the standard library shipped beside it. `publish` refuses a file that names no release. It also needs the harness requirements from [benchmarks](benchmarks.md); no corpus download. Each result is five timed runs after one warm-up run (`--repeat`, `--warmup`). The run takes a few minutes, most of it the `gen-60k` builds. Close other programs first, plug in a laptop, and do not run builds alongside. `--only gen-2k` records a subset for a quick check.
+Each result is five timed runs after one warm-up run (`--repeat`, `--warmup`), and the file records both. A full record on an Apple M5 takes under 5 minutes: the check, build and optimized rows of the four projects, and the runs of the six run programs, each in both builds and every code generator. `focus` optimized is the longest compile at about 5 s. Close other programs first, plug in a laptop, and do not run builds alongside. `--only ray-tracer/build` records a subset for a quick check, with `--repeat 1 --warmup 0`.
 
-The file holds, per workload and mode, the median, minimum and maximum of wall time, CPU time and peak memory, the median of each `jaic -timings` stage (front end, compile-time execution, codegen, link, other), source lines per second through the front end, code generation and the whole compile, the program's size (lines, procedures, types), its executable size and the IR instructions handed to code generation. A workload that failed is recorded as failed with a short reason, and `record` exits 1.
+The file holds, per program, mode and code generator, the median, minimum and maximum of wall time, CPU time and peak memory, the median of each `jaic -timings` stage (front end, compile-time execution, codegen, link, other), source lines per second through the front end and the whole compile, the program's size (lines, procedures, types) and its executable size. A row that failed is recorded as failed with a short reason, and `record` exits 1.
 
 The `host` block has the OS and version, architecture, CPU model, physical cores and threads, RAM, and the disk kind of the temp folder (where the builds run). A value the machine will not tell is `null`:
 
@@ -41,7 +64,14 @@ The probes are in `tools/bench/wiki_host.py`. Nothing else about the machine is 
 - If the clone says the repository is not found, the wiki has no pages yet. Create the first page in the web UI (Wiki tab) and publish again.
 - Windows: `$env:PYTHONPATH = "tools"; python tools\bench\wiki.py record`, then `publish` the file from the same shell.
 
-`render DIR` writes `DIR/Benchmarks.md` from `DIR/benchmarks/*.json` and prints its path. The page has an introduction, a hardware table with a column per platform, a table of the workloads, an overview table of wall time and peak memory per platform, and one section per platform with wall (and range), CPU, memory, executable size, the stage times and lines per second. The same files always give the same page.
+## The page
+
+`render DIR` writes `DIR/Benchmarks.md` from `DIR/benchmarks/*.json` and prints its path. The page has an introduction, a hardware table with a column per platform (with the release, the date and the number of runs), a table of the programs with their sizes, and one table per statistic:
+
+- Compiling: wall time, CPU time, peak memory, the time of each stage (front end, compile-time execution, code generation, link), source lines per second through the whole compile and through the front end, and executable size.
+- Running: run time, CPU time, peak memory and executable size.
+
+Each table has a row per program, mode and code generator and a column per platform. The best value of a row is bold when two or more platforms have one: the lowest time, memory or size, the highest throughput. Rows that failed are listed at the end. The same files always give the same page.
 
 ## Other wiki pages
 

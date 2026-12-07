@@ -40,6 +40,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
                              "built for another machine are not run")
     parser.add_argument('--flags', default='', metavar='FLAGS',
                         help="more jaic flags for every compiler, as one string (--flags='-no_debug_info -O0')")
+    parser.add_argument('--build-once', action='store_true',
+                        help='for programs that also run: build once, then time only their runs '
+                             '(--repeat runs after --warmup) and write no compile result')
     parser.add_argument('--count-instructions', action='store_true',
                         help="one more untimed run per result that counts the compiler's retired instructions "
                              '(perf on Linux, /usr/bin/time on macOS)')
@@ -100,6 +103,7 @@ class Attempt:
     run: Run
     program_output: list[str]
     error: str = ''
+    backend: str = ''  # the code generator that wrote the build, when the compiler says
 
 
 class JobRunner:
@@ -148,25 +152,29 @@ class JobRunner:
             invocation.executable.unlink(missing_ok=True)
         return self.measure(invocation.command, invocation.cwd)
 
-    def execute(self, invocation: Invocation) -> Run | None:
-        """Run the executable a build wrote (None when there is none)."""
+    def execute(self, invocation: Invocation, args: tuple[str, ...] = ()) -> Run | None:
+        """Run the executable a build wrote, with `args` (None when there is none)."""
         if invocation.executable and invocation.executable.exists():
-            return self.measure([str(invocation.executable)], invocation.cwd, program=True)
+            return self.measure([str(invocation.executable), *args], invocation.cwd, program=True)
         return None
 
     def attempt(self, job: Job, compiler: Compiler, invocation: Invocation) -> Attempt:
-        run = self.compile(compiler, invocation)
+        # This first run is not timed, so it can ask the compiler which code generator wrote the build.
+        verbose = job.mode.writes_executable
+        run = self.compile(compiler, replace(invocation, command=[invocation.command[0], '-verbose',
+                                                                  *invocation.command[1:]]) if verbose else invocation)
+        backend = compiler.dialect.backend_used(run) if verbose else ''
         if not run.ok:
-            return Attempt(run, [], run.failure())
+            return Attempt(run, [], run.failure(), backend)
         program_output = normalized(run.stdout)
         if job.mode.writes_executable and job.workload.compare_output and compiler.runs:
-            program = self.execute(invocation)
+            program = self.execute(invocation, job.workload.run_args)
             if program is None:
-                return Attempt(run, [], 'the build wrote no executable')
+                return Attempt(run, [], 'the build wrote no executable', backend)
             if not program.ok:
-                return Attempt(run, [], f'the program failed: {program.failure()}')
+                return Attempt(run, [], f'the program failed: {program.failure()}', backend)
             program_output = normalized(program.stdout)
-        return Attempt(run, program_output)
+        return Attempt(run, program_output, backend=backend)
 
     def gate(self, job: Job, attempts: dict[str, Attempt]) -> str:
         """'' when every compiler built the job and agrees on the output, otherwise why the job is not timed.
@@ -209,6 +217,9 @@ class JobRunner:
         if reason:
             make = Result.failed if len(built) == 1 else Result.skipped
             return {**results, **{f'{job.key}/{c.name}': make(reason, **info) for c in built}}
+        if self.args.build_once and workload.runtime and job.mode.writes_executable:
+            results.update(self.time_runs(job, built, invocations, info))
+            return tag_backends(results, attempts)
         for _ in range(max(0, self.args.warmup - 1)):
             for c in built:
                 self.compile(c, invocations[c.name])
@@ -218,6 +229,32 @@ class JobRunner:
             self.count_instructions(job, built, invocations, results)
         if self.args.count_instructions:
             self.count_compiler_instructions(job, built, invocations, results)
+        return tag_backends(results, attempts)
+
+    def time_runs(self, job: Job, compilers: list[Compiler], invocations: dict[str, Invocation],
+                  info: dict) -> dict[str, Result]:
+        """The runs of the programs `compilers` built (already built and run once by `attempt`): `--warmup` runs
+        not timed, then `--repeat` timed rounds, every program once per round. Results are keyed
+        `<workload>/run-<mode>/<compiler>`."""
+        workload = job.workload
+        runnable = [c for c in compilers if c.runs]
+        for _ in range(max(0, self.args.warmup - 1)):
+            for c in runnable:
+                self.execute(invocations[c.name], workload.run_args)
+        runs: dict[str, list[Run | None]] = {c.name: [] for c in runnable}
+        for _ in range(self.args.repeat):
+            for c in runnable:
+                runs[c.name].append(self.execute(invocations[c.name], workload.run_args))
+        results = {}
+        for c in runnable:
+            key = f'{workload.name}/run-{job.mode.value}/{c.name}'
+            failure = next((r.failure() if r else 'the build wrote no executable' for r in runs[c.name]
+                            if r is None or not r.ok), None)
+            if failure:
+                results[key] = Result.failed(f'the program failed: {failure}', **info)
+                continue
+            executable = invocations[c.name].executable
+            results[key] = result_of(runs[c.name], {**info, 'binary_bytes': executable.stat().st_size})
         return results
 
     def count_compiler_instructions(self, job: Job, compilers: list[Compiler], invocations: dict[str, Invocation],
@@ -260,7 +297,8 @@ class JobRunner:
             for c in compilers:
                 invocation = invocations[c.name]
                 run = self.compile(c, invocation)
-                program = self.execute(invocation) if job.workload.runtime and c.runs and run.ok else None
+                program = (self.execute(invocation, job.workload.run_args)
+                           if job.workload.runtime and c.runs and run.ok else None)
                 samples[c.name].append(Sample(run, c.dialect.detail(run) if run.ok else {}, program,
                                               invocation.executable.stat().st_size
                                               if invocation.executable and invocation.executable.exists() else 0))
@@ -288,6 +326,16 @@ class JobRunner:
                 results[f'{job.workload.name}/run-{job.mode.value}/{c.name}'] = result_of(
                     programs, {**info, 'binary_bytes': binary})
         return results
+
+
+def tag_backends(results: dict[str, Result], attempts: dict[str, Attempt]) -> dict[str, Result]:
+    """Note in each result which code generator its compiler's build used (`info['backend_used']`), from the
+    first run, which asked the compiler. Results are keyed `<workload>/<mode>/<compiler>`."""
+    for key, result in results.items():
+        attempt = attempts.get(key.rsplit('/', 1)[1])
+        if attempt and attempt.backend:
+            result.info['backend_used'] = attempt.backend
+    return results
 
 
 @dataclass

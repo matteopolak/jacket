@@ -102,6 +102,18 @@ class JaicDialect:
         match = self.PROFILE_LINE.search(run.stderr)
         return int(match[1]) if match else None
 
+    # `-verbose` names the code generator that wrote the build (and says when it is not the one asked for).
+    BACKEND_LINE = re.compile(r'^\s*Backend (\w+) ', re.MULTILINE)
+
+    def backend_used(self, run: Run) -> str:
+        """The code generator that built what `run` compiled with `-verbose` ('' when it says none).
+
+        >>> JaicDialect().backend_used(Run(1, 1, 1, 0, '', '  Backend llvm 23.1.5 (fallback: no -o)\\n'))
+        'llvm'
+        """
+        match = self.BACKEND_LINE.search(run.stderr)
+        return match[1] if match else ''
+
     # `-timings` also reports what the code generator was given: functions and IR instructions.
     CODEGEN_INPUT_LINE = re.compile(r'^jaic-codegen-input: (\d+) (\d+)$', re.MULTILINE)
 

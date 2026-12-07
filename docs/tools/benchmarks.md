@@ -32,7 +32,8 @@ Common options: `--only A,B` (substrings of result keys), `--list`, `--timeout`,
   - **Codegen rates:** for builds that write native code, the report has source lines and IR instructions per codegen second. The IR count is the `jaic-codegen-input: <functions> <instructions>` line of `-timings`, everything the code generator was given, modules included; source lines count only the workload's own code.
   - **Codegen stages:** a table gives each build's `jaic-codegen-stage` lines from `-timings` (see [jaic CLI](cli.md)): building the backend's IR, optimizing, the backend's own step to an object, and the rest of each unit, each as span / summed seconds, medians over the timed runs. The JSON has them under `info.codegen_stages`.
   - **Compiler instructions:** `--count-instructions` adds one untimed run per result under `perf stat` (Linux) or `/usr/bin/time -l` (macOS) and records the compiler's retired instructions and cycles. They vary far less between runs than time.
-  - Executable size is in every build result, and runtime workloads add `<workload>/run-<mode>/<compiler>`, the built program's own run.
+  - Executable size is in every build result, and runtime workloads add `<workload>/run-<mode>/<compiler>`, the built program's own run. `--build-once` builds such a workload once and times only its runs (`--repeat` runs after `--warmup`), writing no compile result. A workload's `run_args` are the arguments its program runs with, in the folder it was built from.
+  - The first, untimed build of each job runs with `-verbose` and notes the code generator the compiler says wrote it (`info.backend_used`), since a compiler falls back to LLVM for a build the one asked for cannot write.
 
 ```sh
 PYTHONPATH=tools python3 tools/bench/main.py compile --compiler jaic=target/release/jaic \

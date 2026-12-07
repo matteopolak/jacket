@@ -6,9 +6,11 @@ changes nothing makes no commit.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
-from bench.wiki_set import BENCHMARK_SET, order_of
+from bench.wiki_set import BENCHMARK_SET, COMPILE, RUN, STARTUP, order_of, split_key
 
 PAGE = 'Benchmarks.md'
 FOLDER = 'benchmarks'
@@ -16,14 +18,19 @@ MISSING = '-'
 
 INTRO = '''# Benchmarks
 
-How fast `jaic` compiles on each platform, measured with the published release named in each section.
+How fast `jaic` compiles real Jai projects and how fast the programs it builds run, on each platform a maintainer has
+recorded. Every number is the median of several timed runs after a warm-up run, measured with the published release
+named in the hardware table. The programs come from public Jai projects.
 
-Each row compiles one program with `jaic`, `check` (parse, type check, run compile-time code, write nothing),
-`build` (an unoptimized executable) or `optimized` (`-o`). The numbers are medians over several timed runs
-after a warm-up run, with the compiler's own `-timings` report split into stages.
-Wall time is the whole process, CPU time is user plus system time of the compiler and what it started,
-and peak memory is the largest resident size. Lines per second counts the program's own non-blank, non-comment
-source lines. Numbers from different machines are not comparable beyond their order of magnitude.
+A compile row builds a project with `jaic`: `check` parses, type checks and runs compile-time code and writes
+nothing; `build` writes an unoptimized executable; `optimized` is `build` with `-o`. A run row runs an executable
+that `jaic` built once; its mode says which build. Builds and runs are timed once for each code generator the
+release has (`-backend`); a check generates no code, so its backend is `none`.
+
+Wall time is the whole process. CPU time is user plus system time of the process and what it started. Memory is the
+largest resident size. Every table has a row per program, mode and backend and a column per platform, and the best
+value of a row is bold when more than one platform has one: the lowest time, memory or size, the highest
+throughput. Platforms differ in hardware, so a column compares machines as much as compilers.
 '''
 
 
@@ -48,19 +55,6 @@ def seconds(value: float | None) -> str:
     if value < 100:
         return f'{value:.1f} s'
     return f'{value:.0f} s'
-
-
-def span(stat: dict | None) -> str:
-    """The min-max range of a timing, in one unit: `1.20-1.31 s`.
-
-    >>> span({'min': 1.2, 'max': 1.31})
-    '1.20-1.31 s'
-    """
-    if not stat:
-        return MISSING
-    low, high = seconds(stat['min']), seconds(stat['max'])
-    same_unit = low.rsplit(' ', 1)[-1] == high.rsplit(' ', 1)[-1]
-    return f"{low.rsplit(' ', 1)[0]}-{high}" if same_unit else f'{low}-{high}'
 
 
 def mebibytes(value: float | None) -> str:
@@ -133,14 +127,13 @@ def load(folder: Path) -> dict[str, dict]:
     return files
 
 
-def split_key(key: str) -> tuple[str, str]:
-    workload, _, mode = key.partition('/')
-    return workload, mode
-
-
 def all_keys(files: dict[str, dict]) -> list[str]:
     keys = {key for data in files.values() for key in data.get('results', {})}
     return sorted(keys, key=order_of)
+
+
+def is_run(key: str) -> bool:
+    return split_key(key)[1].startswith('run-')
 
 
 def text_or_missing(value) -> str:
@@ -149,57 +142,79 @@ def text_or_missing(value) -> str:
 
 def hardware(files: dict[str, dict]) -> str:
     def row(label: str, pick) -> list[str]:
-        return [label, *[pick(data.get('host') or {}) for data in files.values()]]
+        return [label, *[pick(data) for data in files.values()]]
 
-    def cores(host: dict) -> str:
-        if host.get('cores') and host.get('threads'):
-            return f"{host['cores']} / {host['threads']}"
-        return text_or_missing(host.get('cores') or host.get('threads'))
+    def host(name: str):
+        return lambda data: text_or_missing((data.get('host') or {}).get(name))
 
-    def memory(host: dict) -> str:
-        return MISSING if host.get('ram_gib') is None else f"{host['ram_gib']:g} GiB"
+    def cores(data: dict) -> str:
+        found = data.get('host') or {}
+        if found.get('cores') and found.get('threads'):
+            return f"{found['cores']} / {found['threads']}"
+        return text_or_missing(found.get('cores') or found.get('threads'))
 
-    def system(host: dict) -> str:
-        return ' '.join(p for p in (host.get('os'), host.get('os_version')) if p) or MISSING
+    def memory(data: dict) -> str:
+        ram = (data.get('host') or {}).get('ram_gib')
+        return MISSING if ram is None else f'{ram:g} GiB'
 
-    rows = [row('System', system), row('Architecture', lambda h: text_or_missing(h.get('arch'))),
-            row('CPU', lambda h: text_or_missing(h.get('cpu'))), row('Cores / threads', cores),
-            row('Memory', memory), row('Disk', lambda h: text_or_missing(h.get('disk')))]
+    def system(data: dict) -> str:
+        found = data.get('host') or {}
+        return ' '.join(p for p in (found.get('os'), found.get('os_version')) if p) or MISSING
+
+    def runs(data: dict) -> str:
+        settings = data.get('settings') or {}
+        if not settings.get('repeat'):
+            return MISSING
+        return f"{settings['repeat']} after {settings.get('warmup') or 0} warm-up"
+
+    rows = [row('System', system), row('Architecture', host('arch')), row('CPU', host('cpu')),
+            row('Cores / threads', cores), row('Memory', memory), row('Disk', host('disk')),
+            row('jaic release', lambda d: text_or_missing((d.get('jaic') or {}).get('release'))),
+            row('Recorded', lambda d: text_or_missing((d.get('date') or '')[:10])), row('Timed runs', runs)]
     return table(['', *files], rows)
 
 
-def workloads(files: dict[str, dict]) -> str:
-    """What each workload is and how big, from the first platform that ran it."""
-    rows = []
-    for name, what, _modes in BENCHMARK_SET:
-        source = next((r['source'] for data in files.values() for key, r in data.get('results', {}).items()
-                       if split_key(key)[0] == name and r.get('source')), None)
-        if source or any(split_key(k)[0] == name for k in all_keys(files)):
-            source = source or {}
-            rows.append([f'`{name}`', what, count(source.get('lines')), count(source.get('procs')),
-                         count(source.get('structs'))])
-    return table(['Workload', 'What it is', 'Lines', 'Procedures', 'Types'], rows, left=2)
+KINDS = {STARTUP: 'start-up', COMPILE: 'compile', RUN: 'run'}
 
 
-def overview(files: dict[str, dict]) -> str:
-    headers = ['Workload', 'Mode']
-    for platform in files:
-        headers += [f'{platform} wall', f'{platform} memory']
+def programs(files: dict[str, dict]) -> str:
+    """What each program is and how big, from the first platform that ran it."""
     rows = []
-    for key in all_keys(files):
-        workload, mode = split_key(key)
-        row = [f'`{workload}`', mode]
-        for data in files.values():
-            result = data.get('results', {}).get(key)
-            if result and result.get('status') == 'ok':
-                row += [seconds(median(result, 'wall')), mebibytes(median(result, 'rss_mib'))]
-            else:
-                row += [result['status'] if result else MISSING, MISSING]
-        rows.append(row)
-    return table(headers, rows, left=2)
+    for program in BENCHMARK_SET:
+        results = [r for data in files.values() for key, r in data.get('results', {}).items()
+                   if split_key(key)[0] == program.name]
+        if not results:
+            continue
+        source = next((r['source'] for r in results if r.get('source')), {})
+        origin = f'[{program.project}](https://github.com/{program.project})' if program.project else MISSING
+        rows.append([f'`{program.name}`', KINDS[program.group], program.what, origin, count(source.get('lines')),
+                     count(source.get('procs')), count(source.get('structs'))])
+    return table(['Program', 'Kind', 'What it is', 'Source', 'Lines', 'Procedures', 'Types'], rows, left=4)
+
+
+@dataclass(frozen=True)
+class Measure:
+    """One statistic: how to read it from a result, how to show it, and whether the lowest or highest is best."""
+    title: str
+    pick: Callable[[dict], float | None]
+    show: Callable[[float | None], str]
+    lowest_is_best: bool = True
+
+
+def of_median(*path: str) -> Callable[[dict], float | None]:
+    return lambda result: median(result, *path)
+
+
+def executable_size(result: dict) -> float | None:
+    return result.get('executable_bytes')
+
+
+def rate(name: str) -> Callable[[dict], float | None]:
+    return lambda result: (result.get('lines_per_second') or {}).get(name)
 
 
 STAGE_ORDER = ('front end', 'compile-time execution', 'codegen', 'link', 'other')
+STAGE_TITLES = {'codegen': 'Code generation'}
 
 
 def stage_names(results: dict) -> list[str]:
@@ -207,62 +222,64 @@ def stage_names(results: dict) -> list[str]:
     return [n for n in STAGE_ORDER if n in found] + sorted(found - set(STAGE_ORDER))
 
 
-def platform_section(platform: str, data: dict) -> str:
-    results = data.get('results', {})
-    keys = sorted(results, key=order_of)
-    jaic, settings = data.get('jaic') or {}, data.get('settings') or {}
-    run = f"Run on {(data.get('date') or 'an unknown date')[:10]}"
-    if jaic.get('release'):
-        run += f" with release {jaic['release']}"
-    facts = [run]
-    if settings.get('repeat'):
-        facts.append(f"{settings['repeat']} timed runs per row after {settings.get('warmup') or 0} warm-up")
-    parts = [f'## {platform}', '', ', '.join(facts) + '.', '']
+def compile_measures(files: dict[str, dict]) -> list[Measure]:
+    stages = [name for name in stage_names({k: r for data in files.values() for k, r in data.get('results', {}).items()})
+              if name != 'other']
+    return [Measure('Wall time', of_median('wall'), seconds), Measure('CPU time', of_median('cpu'), seconds),
+            Measure('Peak memory', of_median('rss_mib'), mebibytes),
+            *[Measure(STAGE_TITLES.get(name, name.capitalize()), of_median('stages', name), seconds) for name in stages],
+            Measure('Source lines per second', rate('total'), count, lowest_is_best=False),
+            Measure('Front end lines per second', rate('front end'), count, lowest_is_best=False),
+            Measure('Executable size', executable_size, size)]
 
-    timing = []
-    for key in keys:
-        r = results[key]
-        workload, mode = split_key(key)
-        if r.get('status') != 'ok':
-            timing.append([f'`{workload}`', mode, r.get('status', MISSING), *[MISSING] * 4])
-            continue
-        timing.append([f'`{workload}`', mode, seconds(median(r, 'wall')), span(r.get('wall')),
-                       seconds(median(r, 'cpu')), mebibytes(median(r, 'rss_mib')), size(r.get('executable_bytes'))])
-    parts += ['### Time and memory', '',
-              table(['Workload', 'Mode', 'Wall', 'Range', 'CPU', 'Peak memory', 'Executable'], timing, left=2), '']
 
-    names = stage_names(results)
-    if names:
-        rows = []
-        for key in keys:
-            r = results[key]
-            if r.get('status') == 'ok':
-                workload, mode = split_key(key)
-                rows.append([f'`{workload}`', mode, *[seconds(median(r, 'stages', n)) for n in names]])
-        parts += ['### Compile stages', '',
-                  'Median seconds per stage of `jaic -timings`. Compile-time execution can overlap code generation of '
-                  'programs that build other programs, so stages may add up to more than the wall time.', '',
-                  table(['Workload', 'Mode', *[n.capitalize() for n in names]], rows, left=2), '']
+RUN_MEASURES = [Measure('Run time', of_median('wall'), seconds), Measure('CPU time', of_median('cpu'), seconds),
+                Measure('Peak memory', of_median('rss_mib'), mebibytes), Measure('Executable size', executable_size, size)]
 
+
+def cell(value: float | None, result: dict | None, measure: Measure, best: float | None) -> str:
+    """One table cell: the value (bold when it is the row's best), or why there is none."""
+    if value is None:
+        return result['status'] if result and result.get('status') != 'ok' else MISSING
+    text = measure.show(value)
+    return f'**{text}**' if best is not None and value == best else text
+
+
+def statistic(files: dict[str, dict], keys: list[str], measure: Measure) -> str | None:
+    """The table of `measure` over `keys`, or None when no platform has it for any of them."""
     rows = []
     for key in keys:
-        r = results[key]
-        if r.get('status') == 'ok':
-            workload, mode = split_key(key)
-            rate = r.get('lines_per_second') or {}
-            rows.append([f'`{workload}`', mode, count(rate.get('front end')), count(rate.get('codegen')),
-                         count(rate.get('total')), count(r.get('ir_instructions'))])
-    if rows:
-        parts += ['### Throughput', '',
-                  'Source lines per second through each stage and through the whole compile, and the IR instructions '
-                  'handed to code generation.', '',
-                  table(['Workload', 'Mode', 'Front end lines/s', 'Codegen lines/s', 'Overall lines/s', 'IR instructions'],
-                        rows, left=2), '']
-    failed = [f"`{key}` {results[key].get('status')}: {results[key].get('reason') or 'no reason given'}"
-              for key in keys if results[key].get('status') != 'ok']
-    if failed:
-        parts += ['Not recorded:', '', *[f'- {line}' for line in failed], '']
-    return '\n'.join(parts)
+        results = [data.get('results', {}).get(key) for data in files.values()]
+        values = [measure.pick(r) if r and r.get('status') == 'ok' else None for r in results]
+        found = [v for v in values if v is not None]
+        if not found:
+            continue
+        best = (min if measure.lowest_is_best else max)(found) if len(found) > 1 else None
+        workload, mode, backend = split_key(key)
+        rows.append([f'`{workload}`', mode.removeprefix('run-'), backend or 'none',
+                     *[cell(v, r, measure, best) for v, r in zip(values, results)]])
+    if not rows:
+        return None
+    return table(['Program', 'Mode', 'Backend', *files], rows, left=3)
+
+
+def section(title: str, files: dict[str, dict], keys: list[str], measures: list[Measure], note: str = '') -> list[str]:
+    parts = []
+    for measure in measures:
+        found = statistic(files, keys, measure)
+        if found:
+            parts += [f'### {measure.title}', '', found, '']
+    return [f'## {title}', '', *([note, ''] if note else []), *parts] if parts else []
+
+
+def not_recorded(files: dict[str, dict]) -> list[str]:
+    lines = [f"- {platform}, `{key}`: {r.get('status')}, {r.get('reason') or 'no reason given'}"
+             for platform, data in files.items()
+             for key, r in sorted(data.get('results', {}).items(), key=lambda item: order_of(item[0]))
+             if r.get('status') != 'ok']
+    lines += [f'- {platform}, `{key}`: written by {used}, not by the code generator asked for'
+              for platform, data in files.items() for key, used in (data.get('fallbacks') or {}).items()]
+    return ['## Not recorded', '', *lines, ''] if lines else []
 
 
 def render(files: dict[str, dict]) -> str:
@@ -270,9 +287,13 @@ def render(files: dict[str, dict]) -> str:
     files = dict(sorted(files.items()))
     if not files:
         return INTRO + '\nNo results have been published yet.\n'
-    parts = [INTRO, '## Hardware', '', hardware(files), '', '## Workloads', '', workloads(files), '',
-             '## Overview', '', 'Median wall time and peak memory of one compile.', '', overview(files), '']
-    parts += [platform_section(platform, data) for platform, data in files.items()]
+    keys = all_keys(files)
+    parts = [INTRO, '## Hardware', '', hardware(files), '', '## Programs', '', programs(files), '']
+    parts += section('Compiling', files, [k for k in keys if not is_run(k)], compile_measures(files),
+                     'Compile-time execution can overlap code generation, so the stages of a build can add up to '
+                     'more than its wall time.')
+    parts += section('Running', files, [k for k in keys if is_run(k)], RUN_MEASURES)
+    parts += not_recorded(files)
     return '\n'.join(parts).rstrip('\n') + '\n'
 
 

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from bench.cmd_compile import (Attempt, Job, JobRunner, codegen_rates, first_difference, normalized, plan_jobs,
                                stage_stats)
-from bench.dialects import (Compiler, JaicDialect, Mode, Request, executable_file, expand, host_target,
+from bench.dialects import (Compiler, Invocation, JaicDialect, Mode, Request, executable_file, expand, host_target,
                             parse_compiler)
 from bench.measure import Run, run_measured
 from bench.stages import Bucket
@@ -23,7 +23,7 @@ def run(wall=1.0, returncode=0, stdout='', stderr='', timed_out=False):
 
 
 def runner(*names):
-    args = argparse.Namespace(timeout=10, warmup=1, repeat=2, no_sandbox=True)
+    args = argparse.Namespace(timeout=10, warmup=1, repeat=2, no_sandbox=True, build_once=False)
     compilers = [Compiler(name, Path('/x') / name, JaicDialect()) for name in names]
     return JobRunner(compilers, Path('/tmp'), args)
 
@@ -32,6 +32,72 @@ def job(compare_output=True):
     workload = Workload('w', Category.STARTUP, RepoDirectory(Path('.')), {Mode.BUILD: Plan('w.jai')},
                         compare_output=compare_output)
     return Job(workload, Mode.BUILD)
+
+
+class TimeRunsTests(unittest.TestCase):
+    def setup(self, *names):
+        built = runner(*names)
+        built.args.build_once = True
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        invocations = {}
+        for name in names:
+            exe = Path(folder.name) / name
+            exe.write_bytes(b'x' * 100)
+            invocations[name] = mock.Mock(executable=exe, cwd=Path(folder.name))
+        workload = Workload('w', Category.REAL_PROJECT, RepoDirectory(Path('.')), {Mode.BUILD: Plan('w.jai')},
+                            compare_output=True, runtime=True, run_args=('--frames', '3'))
+        return built, Job(workload, Mode.BUILD), invocations
+
+    def test_it_times_only_the_runs_with_the_programs_arguments_and_keys_them_by_run_mode(self):
+        built, work, invocations = self.setup('jaic.llvm', 'jaic.cranelift')
+        with mock.patch.object(JobRunner, 'measure', return_value=run(wall=2.0)) as measure:
+            results = built.time_runs(work, built.compilers, invocations, {'source': {}})
+        self.assertEqual(sorted(results), ['w/run-build/jaic.cranelift', 'w/run-build/jaic.llvm'])
+        result = results['w/run-build/jaic.llvm']
+        self.assertEqual((result.wall.n, result.wall.median, result.info['binary_bytes']), (2, 2.0, 100))
+        # The attempt already ran each program once, so warmup=1 adds none; two timed rounds run both.
+        self.assertEqual(measure.call_count, 4)
+        self.assertEqual(measure.call_args.args[0][1:], ['--frames', '3'])
+        self.assertTrue(measure.call_args.kwargs['program'])
+
+    def test_warmup_runs_come_first_and_are_not_timed(self):
+        built, work, invocations = self.setup('jaic')
+        built.args.warmup = 3
+        with mock.patch.object(JobRunner, 'measure', return_value=run()) as measure:
+            results = built.time_runs(work, built.compilers, invocations, {})
+        self.assertEqual(measure.call_count, 2 + 2)
+        self.assertEqual(results['w/run-build/jaic'].wall.n, 2)
+
+    def test_a_failing_run_fails_the_row_and_a_compiler_that_does_not_run_is_left_out(self):
+        built, work, invocations = self.setup('jaic.llvm', 'jaic.other')
+        built.compilers[1] = Compiler('jaic.other', Path('/x/other'), JaicDialect(), runs=False)
+        with mock.patch.object(JobRunner, 'measure', return_value=run(returncode=1, stderr='boom')):
+            results = built.time_runs(work, built.compilers, invocations, {})
+        self.assertEqual(list(results), ['w/run-build/jaic.llvm'])
+        self.assertEqual(results['w/run-build/jaic.llvm'].status.value, 'failed')
+        self.assertIn('the program failed', results['w/run-build/jaic.llvm'].reason)
+
+
+class BackendTagTests(unittest.TestCase):
+    def test_results_note_the_backend_their_compiler_used(self):
+        from bench.cmd_compile import tag_backends
+        from bench.results import Result
+        results = {'w/build/a': Result(info={}), 'w/run-build/a': Result(info={}), 'w/check/b': Result(info={})}
+        attempts = {'a': Attempt(run(), [], backend='llvm'), 'b': Attempt(run(), [])}
+        tag_backends(results, attempts)
+        self.assertEqual([r.info.get('backend_used') for r in results.values()], ['llvm', 'llvm', None])
+
+    def test_a_build_is_first_run_asking_the_compiler_for_its_code_generator(self):
+        built = runner('a')
+        invocation = Invocation(['jaic', 'main.jai', '-o', '-', 'release'], Path('.'))
+        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='     Backend cranelift 0.1\n')
+        with mock.patch.object(JobRunner, 'compile', return_value=verbose) as compile_:
+            attempt = built.attempt(job(compare_output=False), built.compilers[0], invocation)
+        self.assertEqual(attempt.backend, 'cranelift')
+        self.assertEqual(compile_.call_args.args[1].command[:3], ['jaic', '-verbose', 'main.jai'])
+        # The compiler's own flags stay before the metaprogram's arguments.
+        self.assertEqual(compile_.call_args.args[1].command[-2:], ['-', 'release'])
 
 
 class GateTests(unittest.TestCase):
