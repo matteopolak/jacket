@@ -46,6 +46,12 @@ Generate_Bindings_Options :: struct #type_info_none {
     // of them have known values. The group is an `enum_flags` when its values are bits to combine, and an `enum`
     // otherwise; each macro also stays a constant under its C name.
     infer_macro_enums: [..] string;
+    // Integer typedefs written as an enum of the macros that name their values, as {typedef, macro prefix, header}:
+    // `{"clockid_t", "CLOCK_", "/time.h"}` writes `clockid_t` as an enum of the integer type whose members are the
+    // `CLOCK_*` macros defined in a header whose path holds `/time.h`, named as in the header (`clockid_t.CLOCK_MONOTONIC`).
+    // Each macro also stays a constant, and a macro whose value is not an integer that fits the type is no member.
+    // A typedef of a C enum keeps the C names of its members, without leading `_`, instead of dropping their shared prefix.
+    typedef_enums_from_macros: [..][3] string;
     // Writes a C enum as an `enum_flags` when its values are bits to combine: at least three single bits and no value
     // that is not a combination of them.
     bit_enums_are_flags := false;

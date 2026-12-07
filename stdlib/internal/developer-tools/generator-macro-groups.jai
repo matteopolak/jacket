@@ -19,11 +19,7 @@ gr_infer_macro_groups :: (generator: *Generator, options: *Generate_Bindings_Opt
 
     defer GR_Table.deinit(*known);
 
-    for declaration: generator.global_scope.members {
-        if declaration.kind != .MACRO_DEFINITION continue;
-        if declaration.macro_value_result == .NEEDS_CHECKING check_macro_value(declaration);
-        if declaration.macro_value_result == .KEEP GR_Table.table_set(*known, declaration.name, declaration);
-    }
+    gr_known_macros(generator, *known);
 
     for declaration: generator.global_scope.members {
         if declaration.kind != .MACRO_DEFINITION || declaration.macro_value_result != .KEEP continue;
@@ -62,6 +58,103 @@ gr_infer_macro_groups :: (generator: *Generator, options: *Generate_Bindings_Opt
     groups.count = kept;
 
     return groups;
+}
+
+// Fills `known` with the macros that keep a value, by name.
+gr_known_macros :: (generator: *Generator, known: *GR_Table.Table(string, *Declaration)) {
+    for declaration: generator.global_scope.members {
+        if declaration.kind != .MACRO_DEFINITION continue;
+        if declaration.macro_value_result == .NEEDS_CHECKING check_macro_value(declaration);
+        if declaration.macro_value_result == .KEEP GR_Table.table_set(known, declaration.name, declaration);
+    }
+}
+
+// An integer typedef that `typedef_enums_from_macros` writes as an enum, and the macros that are its members.
+Typedef_Macro_Enum :: struct {
+    typedef: *Declaration;
+    // Set when the header already declares the typedef as a C enum: its members only keep their names.
+    existing: *Enum;
+    members: [..] *Declaration;
+}
+
+// The typedefs named by the options' `typedef_enums_from_macros`, each with the macros of its header under its
+// prefix whose values are integers that fit the typedef's type. A typedef that is not an integer type, or that has
+// no such macro, is left as it is. A typedef the header declares as a C enum is listed with no members. The collection is the caller's to free with `gr_free_typedef_macro_enums`.
+gr_typedef_macro_enums :: (generator: *Generator, options: *Generate_Bindings_Options) -> [..] Typedef_Macro_Enum {
+    result: [..] Typedef_Macro_Enum;
+    if !options.typedef_enums_from_macros.count return result;
+
+    known: GR_Table.Table(string, *Declaration);
+
+    defer GR_Table.deinit(*known);
+
+    gr_known_macros(generator, *known);
+
+    for rule: options.typedef_enums_from_macros {
+        typedef: *Declaration;
+        declared: *Enum;
+
+        for declaration: generator.global_scope.members {
+            if declaration.kind == .TYPEDEF && declaration.name == rule[0] typedef = declaration;
+            if declaration.kind == .ENUM && declaration.name == rule[0] declared = cast(*Enum) declaration;
+        }
+
+        if typedef && !declared {
+            type := gm_underlying(typedef.type);
+            if type && type.type_of_enum declared = type.type_of_enum;
+        }
+
+        if declared {
+            array_add(*result, Typedef_Macro_Enum.{ typedef = cast(*Declaration) declared, existing = declared });
+            continue;
+        }
+
+        if !typedef continue;
+
+        type := gm_underlying(typedef.type);
+        if !type || type.number_flags & .FLOAT || type.pointer_to continue;
+        if !(type.number_flags & ._8BIT) && !(type.number_flags & ._16BIT) && !(type.number_flags & ._32BIT) && !(type.number_flags & ._64BIT) continue;
+
+        entry: Typedef_Macro_Enum;
+        entry.typedef = typedef;
+
+        for declaration: generator.global_scope.members {
+            if declaration.kind != .MACRO_DEFINITION || declaration.macro_value_result != .KEEP continue;
+            if !GR_String.begins_with(declaration.name, rule[1]) || declaration.name.count == rule[1].count continue;
+            if !declaration.location.file || !GR_String.contains(to_string(declaration.location), rule[2]) continue;
+
+            value, ok := gr_macro_integer(declaration, *known, 0);
+            if !ok || !gr_value_fits(value, type) continue;
+
+            array_add(*entry.members, declaration);
+        }
+
+        if entry.members.count array_add(*result, entry);
+        else array_free(entry.members);
+    }
+
+    return result;
+}
+
+gr_free_typedef_macro_enums :: (enums: [..] Typedef_Macro_Enum) {
+    for enumeration: enums array_free(enumeration.members);
+    array_free(enums);
+}
+
+// Whether `value` is in the range of the integer type `type`.
+gr_value_fits :: (value: s64, type: *CType) -> bool {
+    bits := type.size * 8;
+
+    if type.number_flags & .SIGNED {
+        if bits >= 64 return true;
+
+        return value >= -(1 << (bits - 1)) && value < (1 << (bits - 1));
+    }
+
+    if value < 0 return false;
+    if bits >= 64 return true;
+
+    return value < (1 << bits);
 }
 
 gr_free_macro_groups :: (groups: [..] Inferred_Macro_Group) {

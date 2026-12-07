@@ -9147,7 +9147,6 @@ id_t :: u32;
 caddr_t :: __caddr_t;
 key_t :: s32;
 clock_t :: s64;
-clockid_t :: s32;
 time_t :: s64;
 timer_t :: __timer_t;
 useconds_t :: u32;
@@ -22940,6 +22939,20 @@ NS :: enum s32 {
     NS_OPT_DNSSEC_OK :: OPT_DNSSEC_OK;
     OPT_NSID :: cast(s32) (3);
     NS_OPT_NSID :: OPT_NSID;
+}
+
+clockid_t :: enum s32 {
+    CLOCK_REALTIME :: cast(s32) (0x0);
+    CLOCK_MONOTONIC :: cast(s32) (1);
+    CLOCK_PROCESS_CPUTIME_ID :: cast(s32) (2);
+    CLOCK_THREAD_CPUTIME_ID :: cast(s32) (3);
+    CLOCK_MONOTONIC_RAW :: cast(s32) (4);
+    CLOCK_REALTIME_COARSE :: cast(s32) (5);
+    CLOCK_MONOTONIC_COARSE :: cast(s32) (6);
+    CLOCK_BOOTTIME :: cast(s32) (7);
+    CLOCK_REALTIME_ALARM :: cast(s32) (8);
+    CLOCK_BOOTTIME_ALARM :: cast(s32) (9);
+    CLOCK_TAI :: cast(s32) (11);
 }
 
 __locale_data :: struct {} // Native incomplete type; pointers only.

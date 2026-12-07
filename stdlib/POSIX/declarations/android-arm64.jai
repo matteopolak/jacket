@@ -7574,7 +7574,6 @@ blkcnt_t :: u64;
 blksize_t :: u64;
 caddr_t :: __kernel_caddr_t;
 clock_t :: s64;
-clockid_t :: s32;
 fsblkcnt_t :: u64;
 fsfilcnt_t :: u64;
 mode_t :: u32;
@@ -17040,6 +17039,21 @@ NS :: enum s32 {
     NS_OPT_NSID :: OPT_NSID;
     OPT_PADDING :: cast(s32) (12);
     NS_OPT_PADDING :: OPT_PADDING;
+}
+
+clockid_t :: enum s32 {
+    CLOCK_REALTIME :: cast(s32) (0x0);
+    CLOCK_MONOTONIC :: cast(s32) (1);
+    CLOCK_PROCESS_CPUTIME_ID :: cast(s32) (2);
+    CLOCK_THREAD_CPUTIME_ID :: cast(s32) (3);
+    CLOCK_MONOTONIC_RAW :: cast(s32) (4);
+    CLOCK_REALTIME_COARSE :: cast(s32) (5);
+    CLOCK_MONOTONIC_COARSE :: cast(s32) (6);
+    CLOCK_BOOTTIME :: cast(s32) (7);
+    CLOCK_REALTIME_ALARM :: cast(s32) (8);
+    CLOCK_BOOTTIME_ALARM :: cast(s32) (9);
+    CLOCK_SGI_CYCLE :: cast(s32) (10);
+    CLOCK_TAI :: cast(s32) (11);
 }
 
 re_guts :: struct {} // Native incomplete type; pointers only.

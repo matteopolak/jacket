@@ -315,6 +315,7 @@ gm_lifecycle_clear_retained :: (generator: *Generator) {
     generator.anon_declarations = type_of(generator.anon_declarations).{};
     generator.macro_token_replacements = type_of(generator.macro_token_replacements).{};
     generator.enum_macros = type_of(generator.enum_macros).{};
+    generator.typedef_macro_enums = type_of(generator.typedef_macro_enums).{};
     generator.extern_declarations = type_of(generator.extern_declarations).{};
     generator.unique_objc_selectors = type_of(generator.unique_objc_selectors).{};
     generator.com_uuids = type_of(generator.com_uuids).{};

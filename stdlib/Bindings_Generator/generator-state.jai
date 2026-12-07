@@ -27,6 +27,8 @@ Generator :: struct {
 
     // Macros and other declarations that need a second pass.
     enum_macros: [..] *Enum;
+    // The enums that replace integer typedefs (`typedef_enums_from_macros`): their members keep the macros' names.
+    typedef_macro_enums: [..] *Enum;
     macro_token_replacements: [..] Replacement;
     extern_declarations: [..] *Declaration;
     anon_declarations: [..] *Declaration;
