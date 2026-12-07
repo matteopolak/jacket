@@ -553,7 +553,7 @@ fn run_once(
     };
     let cross = !args.interp && (os != host_os() || cpu != host_cpu());
     let cross_skip = (cross && toolchain.runner.is_empty())
-        .then(|| format!("built for {os} {cpu}; `--runner <command>` runs it"));
+        .then(|| format!("not built: {os} {cpu} needs `--runner <command>`"));
 
     // A target named on the command line is one the user wants the tests run on: with no runner
     // for it, fail now (as `jacket run` does) instead of building and skipping every test.
