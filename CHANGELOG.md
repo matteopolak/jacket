@@ -6,6 +6,7 @@ Standard library citations are links, and `jaifmt` writes keyword flags without 
 
 ### Highlights
 
+- `Extensions/Raylib` binds raylib 6.2 on macOS, Linux and Windows, generated from its headers ([raylib](docs/extensions/raylib.md)).
 - Citations in `jacket doc` pages and editor hovers open the cited code line or video time.
 
 ### Fixes

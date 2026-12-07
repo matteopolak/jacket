@@ -214,6 +214,9 @@ Extensions/Mimalloc wasm: Extensions/Mimalloc/module.jai: #assert failed: Extens
 Extensions/Mimalloc windows-arm64: Extensions/Mimalloc/module.jai: #assert failed: Extensions/Mimalloc supports macOS and Linux only; use Extensions/Tlsf or the default allocator elsewhere
 Extensions/Mimalloc windows-x64: Extensions/Mimalloc/module.jai: #assert failed: Extensions/Mimalloc supports macOS and Linux only; use Extensions/Tlsf or the default allocator elsewhere
 Extensions/Postgres wasm: Extensions/Postgres/module.jai: #assert failed: Extensions/Postgres runs on fibers over Io, and WebAssembly has neither
+Extensions/Raylib android-arm64: Extensions/Raylib/module.jai: #assert failed: Extensions/Raylib supports macOS, Linux and Windows x64/arm64
+Extensions/Raylib android-x64: Extensions/Raylib/module.jai: #assert failed: Extensions/Raylib supports macOS, Linux and Windows x64/arm64
+Extensions/Raylib wasm: Extensions/Raylib/module.jai: #assert failed: Raylib supports x64 and arm64 release targets
 Extensions/SDL3 android-arm64: Extensions/SDL3/module.jai: #assert failed: Extensions/SDL3 supports macOS, Linux and Windows x64/arm64
 Extensions/SDL3 android-x64: Extensions/SDL3/module.jai: #assert failed: Extensions/SDL3 supports macOS, Linux and Windows x64/arm64
 Extensions/SDL3 wasm: Extensions/SDL3/module.jai: #assert failed: SDL3 supports x64 and arm64 release targets

@@ -481,6 +481,14 @@ MODULES :: Module.[
         preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n}\nvulkan :: #library,system \"vulkan\"; @native(external)",
     },
     .{
+        name = "Raylib",
+        c_enums = true,
+        folder = "raylib/src",
+        headers = .["raylib.h", "rlgl.h"],
+        library = "libraylib",
+        preamble = "libraylib :: #library,system \"raylib\";",
+    },
+    .{
         name = "Curl",
         enum_prefixes = .[.["CURLcode", "CURLE_"]],
         folder = "curl/include",

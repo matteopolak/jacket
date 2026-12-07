@@ -82,7 +82,11 @@ MODULES = {
     'nvidia_aftermath': [(SDK_HEADERS, 'nsight_aftermath'), (SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'vulkan_headers')],
     'Curl': [(SDK_HEADERS, 'curl')],
     'ImGui': [(SDK_HEADERS, 'imgui')],
+    'Raylib': [(NATIVE_LIBS, 'raylib')],
 }
+
+# Modules written below another folder of the stdlib than their own name.
+FOLDERS = {'Raylib': 'Extensions/Raylib'}
 
 # Modules whose types differ on Windows, where `long` is 32 bits. They also get `declarations/windows.jai`,
 # generated against the MinGW-w64 C library headers, which lay types out as MSVC does.
@@ -533,7 +537,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         text += '\n#scope_export\n' + dxc_identifiers(header_text)
     elif module in WINDOWS_ONLY:
         text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
-    if (module in function_macros.MACROS or module in function_macros.STATIC_INLINE) and not raw_only:
+    if (module in function_macros.MACROS or module in function_macros.STATIC_INLINE or module in function_macros.RECORD_CONSTANTS) and not raw_only:
         pinned = dict(entry.split('=', 1) for entry in folders)
         text += '\n#scope_export\n' + function_macros.declarations(
             module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace'),
@@ -603,7 +607,7 @@ def main():
             # Each declarations file, the system it is for and its extra clang arguments. The host's
             # headers stand for every system but Windows: they agree on the sizes of C's types.
             outputs = [('declarations.jai', 'OS', [])]
-            folder = module
+            folder = FOLDERS.get(module, module)
             if module in TARGETS:
                 folder, targets = TARGETS[module]
                 outputs = [(name, 'OS', arguments) for name, arguments in targets]

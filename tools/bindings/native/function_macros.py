@@ -46,6 +46,14 @@ TYPE_ALIASES = {
     'X11': [('Bool', 'include/X11/Xlib.h'), ('Status', 'include/X11/Xlib.h')],
 }
 
+# Object-like macros that are a compound literal, `#define RED CLITERAL(Color){ 230, 41, 55, 255 }`, as
+# {module: (pin, headers)}: written `RED :: Color.{ 230, 41, 55, 255 };`.
+RECORD_CONSTANTS = {
+    'Raylib': ('raylib', ['src/raylib.h']),
+}
+
+RECORD_CONSTANT = re.compile(r'^#define[ \t]+(\w+)[ \t]+(?:CLITERAL\((\w+)\)|\((\w+)\))\{([^}]*)\}', re.M)
+
 C_TYPES = {'int': 's32', 'unsigned': 'u32', 'long': 's64', 'char': 'u8', 'short': 's16', 'void': 'void'}
 
 TOKEN = re.compile(r'''\s*(?:(?P<num>0[xX][0-9a-fA-F]+[uUlL]*|\d+[uUlL]*)|(?P<id>[A-Za-z_]\w*)|(?P<str>"(?:\\.|[^"\\])*")'''
@@ -358,10 +366,24 @@ def static_inline(header, specifier):
     return parts
 
 
+def record_constants(text):
+    """The constants for the compound-literal macros of the header text `text`.
+
+    >>> record_constants('#define RED CLITERAL(Color){ 230, 41, 55, 255 }   // Red')
+    ['RED :: Color.{ 230, 41, 55, 255 };']
+    """
+    return [f'{name} :: {first or second}.{{ {", ".join(part.strip() for part in body.split(","))} }};'
+            for name, first, second, body in RECORD_CONSTANT.findall(text)]
+
+
 def declarations(module, read, headers=lambda pin, folder: []):
     """The text to append to the module's declarations: `read(pin, header)` is the text of a header of a pin."""
     pin, macros = MACROS.get(module, (None, []))
     parts = []
+    if module in RECORD_CONSTANTS:
+        record_pin, record_headers = RECORD_CONSTANTS[module]
+        for header in record_headers:
+            parts += record_constants(read(record_pin, header))
     for name, header in TYPE_ALIASES.get(module, []):
         parts.append(alias(read(pin or module.lower(), header), name))
     for name, header, parameters, result in macros:
