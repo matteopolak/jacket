@@ -33,5 +33,8 @@
 # The HTTP file-response test asserts the exact LF payload and content length.
 /stdlib/Extensions/Http/tests/fixtures/stream-file.txt text eol=lf
 
+# The reviewed rpmalloc patches are hash-checked, so every checkout needs their exact LF bytes.
+/stdlib/internal/bindings/rpmalloc-heaps/*.patch text eol=lf
+
 # The debugger visualizer goldens are compared with LF text the tests build from debugger output.
 /tests/compiler/native/visualizers/*.txt text eol=lf
