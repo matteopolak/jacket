@@ -216,10 +216,8 @@ def platform_section(platform: str, data: dict) -> str:
     keys = sorted(results, key=order_of)
     jaic, settings = data.get('jaic') or {}, data.get('settings') or {}
     run = f"Run on {(data.get('date') or 'an unknown date')[:10]}"
-    if jaic.get('version'):
-        run += f" with {jaic['version']}"
-    if jaic.get('commit'):
-        run += f" (commit {jaic['commit']}{', with local changes' if jaic.get('dirty') else ''})"
+    if jaic.get('release'):
+        run += f" with release {jaic['release']}"
     facts = [run]
     if settings.get('repeat'):
         facts.append(f"{settings['repeat']} timed runs per row after {settings.get('warmup') or 0} warm-up")

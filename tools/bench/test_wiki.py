@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from bench import wiki, wiki_host, wiki_page, wiki_record
+from bench import wiki, wiki_host, wiki_page, wiki_record, wiki_release
 from bench.results import Report, Result
 from bench.stats import Stat
 from toolkit.repo import ROOT
@@ -25,8 +25,8 @@ def fake_result(platform: str, scale: float = 1.0, host: dict | None = None) -> 
           'source': {'files': 1, 'lines': 2000, 'procs': 150, 'structs': 20, 'bytes': 60000},
           'lines_per_second': {'front end': 10000.0, 'codegen': 13333.3, 'total': 4444.4},
           'executable_bytes': 900000, 'ir_instructions': 52000}
-    return {'format': 1, 'platform': platform, 'date': '2026-12-07T10:00:00+00:00',
-            'jaic': {'version': 'jaic 0.3.1', 'commit': 'abcdef123456', 'dirty': False},
+    return {'format': wiki_record.FORMAT, 'platform': platform, 'date': '2026-12-07T10:00:00+00:00',
+            'jaic': {'release': 'v0.45.0', 'version': 'jaic 0.45.0'},
             'host': host if host is not None else {'os': 'macOS', 'os_version': '15.1', 'arch': 'arm64',
                                                    'cpu': 'Apple M2', 'cores': 8, 'threads': 8, 'ram_gib': 16.0,
                                                    'disk': 'NVMe'},
@@ -54,7 +54,7 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(wiki_page.count(None), '-')
 
     def test_doctests(self):
-        for module in (wiki_page, wiki_host, wiki_record):
+        for module in (wiki_page, wiki_host, wiki_record, wiki_release):
             failures, _ = doctest.testmod(module)
             self.assertEqual(failures, 0, module.__name__)
 
@@ -84,7 +84,7 @@ class RenderTests(unittest.TestCase):
         page = wiki_page.render(self.files)
         self.assertIn('|  | linux-x64 | macos-arm64 |', page)
         self.assertIn('| `gen-2k` | check | 900 ms | 220 MiB | 450 ms | 220 MiB |', page)
-        self.assertIn('## linux-x64\n\nRun on 2026-12-07 with jaic 0.3.1 (commit abcdef123456), 5 timed runs', page)
+        self.assertIn('## linux-x64\n\nRun on 2026-12-07 with release v0.45.0, 5 timed runs', page)
         self.assertIn('## macos-arm64', page)
         self.assertIn('| `gen-2k` | check | 450 ms | 440-500 ms | 900 ms | 220 MiB | 879 KiB |', page)
 
@@ -135,7 +135,7 @@ class PrivacyTests(unittest.TestCase):
         report.results['gen-2k/check/jaic'] = Result(wall=Stat.of([1.0, 1.1]), cpu=Stat.of([1.0]), rss_mib=Stat.of([50.0]),
                                                      detail={'front end': Stat.of([0.5])},
                                                      info={'source': {'lines': 100}, 'binary_bytes': 4096})
-        data = wiki_record.platform_result(report, Path(tempfile.gettempdir()))
+        data = wiki_record.platform_result(report, Path(tempfile.gettempdir()), 'v0.45.0')
         text = json.dumps(data)
         for private in (str(Path.home()), str(ROOT), str(Path.home().resolve()), str(ROOT.resolve())):
             self.assertNotIn(private, text)
@@ -201,6 +201,9 @@ class PublishTests(unittest.TestCase):
         bad = Path(self.tmp.name) / 'bad.json'
         bad.write_text(json.dumps({**fake_result('../x'), 'platform': '../x'}), encoding='utf-8')
         with self.assertRaises(wiki.WikiError):
+            wiki.publish(bad, self.url)
+        bad.write_text(json.dumps({**fake_result('linux-x64'), 'jaic': {'version': 'jaic 0.45.0'}}), encoding='utf-8')
+        with self.assertRaisesRegex(wiki.WikiError, 'published release'):
             wiki.publish(bad, self.url)
         bad.write_text(json.dumps({'format': 9}), encoding='utf-8')
         with self.assertRaises(wiki.WikiError):

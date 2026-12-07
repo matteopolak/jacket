@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compiler benchmarks on the GitHub wiki: record a platform's result, render the page, publish both.
 
-    python3 tools/bench/wiki.py record [--compiler PATH] [--out FILE] [--repeat N]
+    python3 tools/bench/wiki.py record [--release vX.Y.Z] [--out FILE] [--repeat N]
     python3 tools/bench/wiki.py render WIKI_DIR            # write WIKI_DIR/Benchmarks.md from WIKI_DIR/benchmarks/*.json
     python3 tools/bench/wiki.py publish RESULT.json        # clone the wiki, store the file, regenerate the page, push
 
@@ -20,7 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from bench import wiki_page, wiki_record
+from bench import wiki_page, wiki_record, wiki_release
 
 WIKI_URL = 'https://github.com/matteopolak/jacket.wiki.git'
 PUSH_ATTEMPTS = 3
@@ -79,6 +79,8 @@ def load_result(path: Path) -> dict:
         raise WikiError(f'{path.name} is not a result in format {wiki_record.FORMAT}; record it again')
     if not PLATFORM.match(str(data.get('platform'))):
         raise WikiError(f"the platform {data.get('platform')!r} is not of the form <os>-<cpu>")
+    if not wiki_release.TAG.match(str((data.get('jaic') or {}).get('release'))):
+        raise WikiError(f'{path.name} was not recorded with a published release; record it again')
     wiki_record.assert_private(data)
     return data
 
