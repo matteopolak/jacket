@@ -427,8 +427,8 @@ gp_directory :: (path: string) -> bool {
     return directory && ok;
 }
 
-// The libc include directories for `os`. The target-specific one is named by clang for `triple`
-// ("" for the OS and CPU default), so any target clang knows has a directory.
+// The libc include directories for `os`. On Linux and Android the target-specific one is the
+// multiarch directory of `triple` ("" for the OS and CPU default).
 gp_libc_paths :: (os: Operating_System_Tag, cpu: CPU_Tag, requested := "") -> string, string, bool {
     triple := requested;
     if !triple triple = Target_Triple.default_target_triple(os, cpu);
@@ -502,33 +502,43 @@ gp_libc_paths :: (os: Operating_System_Tag, cpu: CPU_Tag, requested := "") -> st
     return copy_string(generic), copy_string(platform), true;
 }
 
-// The directory name clang uses for `triple` under an include or library root (`clang -print-multiarch`).
+// The directory Debian and the Android NDK keep the headers of `triple` in under an include
+// root: its multiarch tuple, `<cpu>-linux-<environment>` (`x86_64-linux-gnu`, `aarch64-linux-android`).
+// Worked out from the triple, as the Linux driver of clang does, so no compiler is asked: only
+// Debian's clang answers `-print-multiarch`.
 gp_multiarch :: (triple: string) -> string, bool {
-    compiler_path, compiler_is_clang := gp_compiler_path();
+    parts := GP_String.split(triple, "-");
 
-    if !compiler_path || !compiler_is_clang {
-        log_error("Bindings_Generator: clang is required to name the multiarch directory of %\n", triple);
+    if parts.count < 3 || parts[parts.count - 2] != "linux" {
+        log_error("Bindings_Generator: % is not a Linux or Android target, so it has no multiarch directory\n", triple);
         return "", false;
     }
 
-    status, output, errors, timed_out := GP_Process.run_command(compiler_path, tprint("--target=%", triple), "-print-multiarch", capture_and_return_output = true, timeout_ms = 30000);
+    cpu := parts[0];
+    environment := parts[parts.count - 1];
 
-    defer free(output);
-    defer free(errors);
+    // An Android triple may end in its API level (`aarch64-linux-android24`).
+    while environment.count > 0 && environment[environment.count - 1] >= #char "0" && environment[environment.count - 1] <= #char "9" {
+        environment.count -= 1;
+    }
 
-    if status.type != .EXITED || status.exit_code != 0 || timed_out {
-        log_error("Bindings_Generator: clang rejected target %\n%", triple, errors);
+    android := GP_String.starts_with(environment, "android");
+
+    if cpu == "i386" || cpu == "i486" || cpu == "i586" || cpu == "i686" {
+        cpu = ifx android then "i686" else "i386";
+    } else if cpu == "arm64" {
+        cpu = "aarch64";
+    } else if GP_String.starts_with(cpu, "arm") || GP_String.starts_with(cpu, "thumb") {
+        cpu = "arm";
+        if android environment = "androideabi";
+    }
+
+    if !environment {
+        log_error("Bindings_Generator: % names no environment (gnu, musl, android), so it has no multiarch directory\n", triple);
         return "", false;
     }
 
-    while output.count > 0 && (output[output.count - 1] == #char "\n" || output[output.count - 1] == #char "\r") output = GP_String.slice(output, 0, output.count - 1);
-
-    if !output {
-        log_error("Bindings_Generator: clang names no multiarch directory for %\n", triple);
-        return "", false;
-    }
-
-    return copy_temporary_string(output), true;
+    return tprint("%-linux-%", cpu, environment), true;
 }
 
 #scope_file

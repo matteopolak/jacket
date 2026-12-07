@@ -1,5 +1,5 @@
 // The one place that turns an OS and CPU into a clang target triple. Everything else about a
-// target (pointer width, Apple-ness, multiarch directory) is read back from clang.
+// target (pointer width, Apple-ness) is read back from clang.
 
 // The triple clang builds for when the caller names none. "" when `os` and `cpu` have no default:
 // the caller must pass a triple itself.

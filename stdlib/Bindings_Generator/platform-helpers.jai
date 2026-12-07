@@ -2,14 +2,14 @@
 // were found.
 //
 // - Linux: `usr/include` under the directory in the `DEVELOPER_TOOLS_LINUX_SYSROOT` environment variable (the
-//   root directory when it is unset), and its multiarch subdirectory as named by clang.
+//   root directory when it is unset), and its multiarch subdirectory (`x86_64-linux-gnu`).
 // - Android: the sysroot of the NDK in `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT`, and its multiarch
 //   subdirectory.
 // - macOS and iOS: `usr/include` of the SDK in `DEVELOPER_TOOLS_APPLE_SDK_ROOT`, or on a macOS host the SDK
 //   reported by `xcrun`. Both results are the same directory.
 //
 // Any other OS gives empty strings and `false`. So does any failure: an unknown target, a missing Android NDK
-// variable or non-macOS Apple SDK variable, a multiarch directory clang cannot name, or a missing directory.
+// variable or non-macOS Apple SDK variable, a triple that names no Linux multiarch directory, or a missing directory.
 // All of these log an error. The returned strings are copies the caller frees.
 // Sources: [@mimhufford/v4l2, modules/Video_For_Linux/generate.jai:42], [@charlesastaylor/jai-mpfr, generate.jai:55]
 get_libc_paths :: (os := OS, cpu := CPU) -> libc_path: string, libc_platform_path: string, success: bool {
