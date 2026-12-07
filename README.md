@@ -16,8 +16,8 @@
 
 Jacket is a toolchain for the [Jai](https://en.wikipedia.org/wiki/Jai_(programming_language)) programming language, written from scratch. It has a compiler (`jaic`), a language server (`jailsp`), a formatter (`jaifmt`), a linter (`jailint`), and `jacket`, which runs all of them from one `jacket.toml` and adds tests, benchmarks, API docs and git dependencies. Its standard library is written in Jai and adds [extension modules](docs/extensions/README.md) such as JSON, HTTP, Postgres, Regex, TOML and WebGPU.
 
-> [!NOTE]
-> Jacket is unofficial and is not affiliated with or endorsed by Thekla, Inc. or the official Jai project.
+> [!WARNING]
+> Jacket is unofficial and is not affiliated with or endorsed by Thekla, Inc. or the official Jai project. It is built solely from public Jai code and public videos and talks about Jai ([sources](docs/sources)). It aims to be as compatible as possible, but it will almost certainly differ from Jai in small and large ways. Please [report a difference](https://github.com/matteopolak/jacket/issues/new/choose) when public code or a talk shows what the behaviour should be, and link to it. Jacket will keep being maintained and improved after Jai is released.
 
 ### Documentation
 
