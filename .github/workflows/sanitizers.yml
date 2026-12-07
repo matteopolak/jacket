@@ -90,6 +90,8 @@ jobs:
         with: {persist-credentials: false}
       - name: Install the pinned toolchain with Miri
         run: python3 tools/ci/install_pinned.py rust --component miri --component rust-src
+      - name: Check the Miri skip list
+        run: python3 tools/ci/run_miri.py --check
       - name: Miri
         env:
           MIRIFLAGS: -Zmiri-disable-isolation
