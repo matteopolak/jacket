@@ -23,7 +23,7 @@ get_working_directory :: () -> result: string {
 
         assert(memory != null);
 
-        if Wasi.getcwd(memory, cast(u64) capacity) {
+        if Wasi.getcwd(memory, cast(Wasi.size_t) capacity) {
             result := copy_string(to_string(memory));
             free(memory);
             return result;
