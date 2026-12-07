@@ -14,6 +14,7 @@
 | `Archive` | bounded ZIP/ZIP64 and TAR codecs, CRC checks and safe extraction | [archive](archive.md) |
 | `Build_Profile` | the build profile a build was started with, and `apply_build_profile` for a workspace a metaprogram creates | [build-profile](build-profile.md) |
 | `Environment` | reading environment variables, UTF-8 on every platform | — |
+| `Member_Overlays` | members the bindings generator adds to a record, laid over one it has | [native bindings](../tools/native-bindings.md) |
 | `Testing` | `@test` procedures, checks, subtests and a leak-checking allocator, run by `jacket test` | [testing](testing.md) |
 | `Fuzz` | deterministic argument generators and procedure fuzz runners | [stdlib fuzzing](../tools/stdlib-fuzzing.md) |
 | `Args` | typed, compile-time-generated command-line parser (clap-like); `jaifmt` uses it | [args](args.md) |

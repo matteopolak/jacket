@@ -48,6 +48,7 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - `Windows` GUIDs compare with `==`, also through a pointer (@charlesastaylor/Performance_Monitoring_Counters).
 - `Windows` `SetWindowLongPtrW`, `GetClassLongPtrW` and the other 64-bit-only calls link against `user32` instead of `kernel32`.
 - `Windows` `OS_Error_Code` is `u32`, so `get_error_string(GetLastError())` compiles (@focus-editor/focus).
+- `Windows` `OVERLAPPED` has `Offset64`, the whole 64-bit file offset over `Offset` and `OffsetHigh` (@focus-editor/focus).
 - `Windows.uid` reads a GUID from its registry text, also at compile time with `#run` (@focus-editor/focus).
 - `Windows_Registry` declares nothing, so importing it beside `Windows` no longer makes `RegGetValueA` ambiguous (@focus-editor/focus).
 - Unsigned binding constants with the top bit set keep their C type: `INFINITE` is a `u32` (@focus-editor/focus).

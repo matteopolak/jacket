@@ -1,0 +1,14 @@
+[
+  {
+    "record": "_OVERLAPPED",
+    "member": "Offset64",
+    "type": "u64",
+    "over": "Offset",
+    "sources": [
+      "focus-editor/focus, modules/File_Async/io_completion_ports.jai:192",
+      "focus-editor/focus, modules/File_Async/io_completion_ports.jai:228",
+      "xThuby/File_Async, io_completion_ports.jai:230",
+      "GufNZ/jai, oldModules/File_Async/io_completion_ports.jai:230"
+    ]
+  }
+]

@@ -380,7 +380,7 @@ name = "Compiler and metaprogramming"
 modules = [
     "stdlib/Compiler", "stdlib/Check", "stdlib/Code_Visit", "stdlib/Autorun",
     "stdlib/Default_Metaprogram", "stdlib/Metaprogram_Plugins",
-    "stdlib/BuildCpp", "stdlib/Bindings_Generator",
+    "stdlib/BuildCpp", "stdlib/Bindings_Generator", "stdlib/Extensions/Member_Overlays",
     "stdlib/Jai_Lexer", "stdlib/Project_Generator",
     "stdlib/MacOS_Bundler", "stdlib/Codex", "stdlib/Program_Print", "stdlib/Machine_X64",
     "stdlib/executable_formats", "stdlib/linux_build", "stdlib/Extensions/Service",

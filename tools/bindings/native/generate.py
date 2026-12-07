@@ -26,6 +26,7 @@ from pathlib import Path
 import function_macros
 import gl_procedures
 import winmd
+import windows_members
 import windows_parameters
 from native_bindings import rpmalloc_profiles
 from native.build_native_libs import fetch
@@ -485,6 +486,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         (CACHE / 'windows-optional-arguments.txt').write_text(
             windows_optional_arguments(pins_of(SDK_HEADERS)['win32metadata']))
         (CACHE / 'windows-parameter-names.txt').write_text(windows_parameters.lines(windows_parameters.load()))
+        (CACHE / 'windows-members.txt').write_text(windows_members.lines(windows_members.load()))
         (CACHE / 'windows-metadata-types.txt').write_text(windows_metadata_types(
             pins_of(SDK_HEADERS)['win32metadata'], Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include'))
     header = scratch / (module + '.header')

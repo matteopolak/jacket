@@ -12,6 +12,7 @@
 #import "File";
 #import "Hash_Table";
 B :: #import "Bindings_Generator"(TARGET_OS = BINDINGS_OS);
+Overlays :: #import "Extensions/Member_Overlays";
 
 // How one module is generated. A path starts with the name of the pin it is in: `lz4/lib/lz4.h`.
 Module :: struct {
@@ -91,6 +92,9 @@ Module :: struct {
     // when the call leaves it out, each `-` when the parameter keeps its name or has no default. `generate.py` writes it
     // from `windows-parameters.json`.
     parameter_names_file: string;
+    // A file of `record member type over` lines: a member the headers lack, added to its record over another member.
+    // `generate.py` writes it from `windows-members.json`.
+    member_overlays_file: string;
     // A file of the types the module's metadata gives that the headers write as integers, one per line:
     // `enum NAME INTEGER flags|plain MEMBER VALUE...` declares an enum, `alias TYPEDEF NAME` says the header spells
     // the type NAME as the typedef TYPEDEF, `parameter FUNCTION PARAMETER NAME` types an integer parameter, and
@@ -450,6 +454,7 @@ MODULES :: Module.[
         libraries_file = ".work/bindings/windows-libraries.txt",
         optional_arguments_file = ".work/bindings/windows-optional-arguments.txt",
         parameter_names_file = ".work/bindings/windows-parameter-names.txt",
+        member_overlays_file = ".work/bindings/windows-members.txt",
         metadata_types_file = ".work/bindings/windows-metadata-types.txt",
         library = "kernel32",
         preamble = "#import \"Math\";\n// MinGW's variadic argument list.\nva_list :: *u8;\nCrt :: #library,system \"ucrt\"; @native(external)",
@@ -651,6 +656,23 @@ main :: () {
             entry.name = copy_string(parts[2]);
             entry.default_value = copy_string(parts[3]);
             array_add(*state.parameter_entries, entry);
+        }
+    }
+
+    if module.member_overlays_file {
+        text, found := read_entire_file(module.member_overlays_file);
+        if !found {
+            print("cannot read %\n", module.member_overlays_file);
+            exit(1);
+        }
+
+        for line: split(text, "\n") {
+            parts := split(line, " ");
+            if parts.count != 4 continue;
+
+            array_add(*Overlays.member_overlays, .{
+                record = copy_string(parts[0]), member = copy_string(parts[1]), type = copy_string(parts[2]), over = copy_string(parts[3])
+            });
         }
     }
 
