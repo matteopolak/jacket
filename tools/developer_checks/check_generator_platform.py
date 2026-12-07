@@ -18,10 +18,13 @@ def run(command, expected=None, env=None, stderr=""):
                        stderr=stderr).stdout
 
 
+# The host's CPU as the fixtures name it: `generator-platform-reviewed` asks for WASM on it.
+HOST_CPU = "ARM64" if platform.machine() in ("arm64", "aarch64") else "X64"
+
 # What the fixtures that ask for an OS and CPU with no target log.
 LOGGED = {
     "generator-platform-configured-paths": "Bindings_Generator: no target for OS LINUX CPU UNINITIALIZED; pass a triple\n",
-    "generator-platform-reviewed": "Bindings_Generator: no target for OS WASM CPU ARM64; pass a triple\n",
+    "generator-platform-reviewed": f"Bindings_Generator: no target for OS WASM CPU {HOST_CPU}; pass a triple\n",
 }
 
 
