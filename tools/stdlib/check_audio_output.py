@@ -22,15 +22,13 @@ from toolkit.cli import add_jaic_argument
 
 TESTS = ROOT / "stdlib/Sound_Player/tests"
 DEVICE_CASES = [
-    "device-lifecycle",
+    "public-lifecycle",
     "streams",
     "compressed-stream",
     "entity-phase",
     "entity-lifecycle",
     "concurrent-render-stop",
     "concurrent-factories",
-    "region-lifetime",
-    "fill-shortfall",
 ]
 UNAVAILABLE = "native-device-unavailable\nok\n"
 

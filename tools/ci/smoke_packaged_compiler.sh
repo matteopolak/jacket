@@ -93,7 +93,7 @@ fi
 # in memory), Dear ImGui (frames with no window), MojoShader (bytecode to GLSL), and on
 # Windows x64 SDL2 (its import library and DLL from the official release).
 # Sound_Player's own device test also runs without a device (jai_audio_output).
-libs=(stdlib/freetype/tests/bdf-glyph.jai stdlib/ImGui/tests/headless-frames.jai stdlib/MojoShader/tests/translate.jai stdlib/Sound_Player/tests/device-lifecycle.jai)
+libs=(stdlib/freetype/tests/bdf-glyph.jai stdlib/ImGui/tests/headless-frames.jai stdlib/MojoShader/tests/translate.jai stdlib/Sound_Player/tests/public-lifecycle.jai)
 if [ "$NAME" = "windows-x64" ]; then libs+=(stdlib/SDL/tests/geometry-timer.jai); fi
 for lib_path in "${libs[@]}"; do
   lib_test=$(basename "$lib_path" .jai)
