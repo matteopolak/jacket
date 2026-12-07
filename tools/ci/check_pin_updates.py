@@ -15,7 +15,8 @@ Usage (from the repository root, with `tools/` on `PYTHONPATH`):
 
 The issue is found by a hidden marker in its body. It is created when a pin is behind, edited in place
 when the list changes (not at all when it is the same), reopened if it was closed, and closed when every
-pin is current. Only releases at least 14 days old count, the rule `check_action_pins.py` uses.
+pin is current. Only releases at least 14 days old count, the rule `check_action_pins.py` uses, and an
+LLVM release counts only once it has every archive the release workflow downloads (its `llvm:` entries).
 
 The Rust pin is a nightly, so it is compared by date: it is behind when it predates the stable release. The
 `rust-overlay` input of flake.lock must also have been locked after that nightly, or nix cannot build the
@@ -48,6 +49,8 @@ TITLE = "Tool pins are out of date"
 MARKER = "<!-- check_pin_updates -->"
 RUST_MANIFEST = "https://static.rust-lang.org/dist/channel-rust-stable.toml"
 NIGHTLY = re.compile(r"nightly-(\d{4}-\d{2}-\d{2})")
+# An archive the release workflow downloads: `llvm: LLVM-{version}-Linux-X64.tar.xz`.
+LLVM_ARCHIVE = re.compile(r"^\s*llvm:\s*(\S*\{version\}\S*)\s*$", re.MULTILINE)
 # pins.json key -> (upstream repository, release tag prefix, name shown, newest releases read). LLVM lists its
 # release candidates too; just and nextest have long release notes, so a small page keeps the answer short.
 RELEASES = {
@@ -77,9 +80,15 @@ def newer(latest: str, pinned: str) -> bool:
     return parse_version(latest) > parse_version(pinned)
 
 
-def latest_release(releases: list, prefix: str, now: datetime) -> str | None:
-    """The highest version among the stable releases whose tag is `prefix` + dotted numbers and that are
-    at least `MIN_AGE` old; None when there is none."""
+def llvm_assets(workflow_text: str) -> list[str]:
+    """The LLVM archives a release workflow downloads, as names with `{version}` in them."""
+    return LLVM_ARCHIVE.findall(workflow_text)
+
+
+def latest_release(releases: list, prefix: str, now: datetime, needed: list[str] = ()) -> str | None:
+    """The highest version among the stable releases whose tag is `prefix` + dotted numbers, that are
+    at least `MIN_AGE` old and that carry every file `needed` names (`{version}` filled in); None when
+    there is none."""
     best = None
     for release in releases:
         tag = release.get("tag_name", "")
@@ -90,6 +99,9 @@ def latest_release(releases: list, prefix: str, now: datetime) -> str | None:
             parse_version(version)
             published = parse_time(release["published_at"], "GitHub")
         except (ValueError, KeyError, TypeError):
+            continue
+        names = {asset.get("name") for asset in release.get("assets", [])}
+        if any(template.format(version=version) not in names for template in needed):
             continue
         if now - published >= MIN_AGE and (best is None or newer(version, best)):
             best = version
@@ -139,8 +151,9 @@ def overlay_row(channel: str, lock_text: str) -> Row | None:
 
 
 def outdated(pins: dict, toolchain_text: str, manifest: dict, releases: dict, now: datetime,
-             lock_text: str) -> list[Row]:
-    """The pins behind upstream. `releases` maps a pins.json key to that repository's release list."""
+             lock_text: str, needed: dict | None = None) -> list[Row]:
+    """The pins behind upstream. `releases` maps a pins.json key to that repository's release list,
+    `needed` a key to the files a release of it must have before it counts."""
     rows = []
     channel = rust_pin(toolchain_text)
     rust = rust_row(channel, manifest, now)
@@ -150,7 +163,7 @@ def outdated(pins: dict, toolchain_text: str, manifest: dict, releases: dict, no
     if overlay:
         rows.append(overlay)
     for key, (_, prefix, name, count) in RELEASES.items():
-        latest = latest_release(releases[key], prefix, now)
+        latest = latest_release(releases[key], prefix, now, (needed or {}).get(key, []))
         if latest is None:
             raise LookupFailed(f"no stable {name} release with tag {prefix}X.Y.Z in the newest {count}")
         if newer(latest, pins[key]):
@@ -189,7 +202,8 @@ def gather(now: datetime) -> list[Row]:
     except (OSError, HTTPException, ValueError, urllib.error.URLError) as error:
         raise LookupFailed(f"could not read {RUST_MANIFEST}: {error}") from error
     releases = {key: github.get(f"/repos/{repo}/releases?per_page={count}") for key, (repo, _, _, count) in RELEASES.items()}
-    return outdated(pins, toolchain, manifest, releases, now, lock)
+    needed = {"llvm": llvm_assets((ROOT / ".github" / "workflows" / "release.yml").read_text())}
+    return outdated(pins, toolchain, manifest, releases, now, lock, needed)
 
 
 def gh(*args: str, stdin: str | None = None) -> str:

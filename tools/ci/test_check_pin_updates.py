@@ -64,6 +64,20 @@ class LatestReleaseTests(unittest.TestCase):
     def test_none_when_nothing_qualifies(self):
         self.assertIsNone(pins.latest_release([release("v1")], "", NOW))
 
+    def test_a_release_without_every_needed_file_does_not_count(self):
+        needed = ["LLVM-{version}-macOS-ARM64.tar.xz", "LLVM-{version}-Linux-X64.tar.xz"]
+        releases = [release("llvmorg-23.1.6", assets=[{"name": "LLVM-23.1.6-Linux-X64.tar.xz"}]),
+                    release("llvmorg-23.1.5", assets=[{"name": "LLVM-23.1.5-macOS-ARM64.tar.xz"},
+                                                       {"name": "LLVM-23.1.5-Linux-X64.tar.xz"}])]
+        self.assertEqual(pins.latest_release(releases, "llvmorg-", NOW, needed), "23.1.5")
+
+    def test_the_release_workflow_names_the_llvm_files(self):
+        workflow = "    include:\n      - name: a\n        llvm: LLVM-{version}-Linux-X64.tar.xz\n" \
+                   "      - name: b\n        llvm: conda-forge\n"
+        self.assertEqual(pins.llvm_assets(workflow), ["LLVM-{version}-Linux-X64.tar.xz"])
+        real = pins.llvm_assets((pins.ROOT / ".github/workflows/release.yml").read_text())
+        self.assertIn("LLVM-{version}-macOS-ARM64.tar.xz", real)
+
 
 class RustTests(unittest.TestCase):
     def test_reads_the_channel(self):
