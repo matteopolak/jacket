@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use super::build::{Toolchain, compile_output, path_text, program_and_args, stage_dlls};
 use super::deps_store::Program;
-use super::exec::{self, Ending, Invocation, Limits, Live};
+use super::exec::{self, Ending, Invocation, Limits, Live, OutputOneStart};
 use super::jobs::ending_text;
 use super::options::TestOptions;
 use super::shared::{Flavor, Group, Shared, Task, Unit};
@@ -36,6 +36,18 @@ pub(crate) struct Checked {
 
 fn normalized(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).replace("\r\n", "\n")
+}
+
+/// Whether a golden program's output is checked, or with `accept` rewritten, against `file`. A
+/// program with no such file is not checked, and `accept` does not create one. A crash prints
+/// a native stack with addresses that change from run to run, so `accept` leaves the file a
+/// crashing program has as it is (`crashed`).
+///
+/// ```ignore
+/// assert!(!compares_stream(Path::new("missing.stdout"), true, false));
+/// ```
+fn compares_stream(file: &Path, accept: bool, crashed: bool) -> bool {
+    file.is_file() && !(accept && crashed)
 }
 
 /// The other outputs a test may print instead of the one in `path`: `path.2`, `path.3`, ... in
@@ -220,7 +232,7 @@ fn built(
     }
 
     let output = command
-        .output()
+        .output_one_start()
         .map_err(|error| format!("could not start `{}`: {error}", toolchain.jaic.display()))?;
 
     if !output.status.success() {
@@ -237,7 +249,7 @@ fn built(
                 .args(root_flags)
                 .arg("-check")
                 .current_dir(work)
-                .output()
+                .output_one_start()
                 .map_err(|error| {
                     format!("could not start `{}`: {error}", toolchain.jaic.display())
                 })?;
@@ -333,7 +345,7 @@ fn check_only(source: &Path, root_flags: &[String], toolchain: &Toolchain, cwd: 
             },
         )
         .current_dir(cwd)
-        .output();
+        .output_one_start();
 
     match output {
         Ok(output) if output.status.success() => {}
@@ -631,7 +643,7 @@ pub(super) fn golden(
 
     let stdout_file = source.with_extension("stdout");
 
-    if stdout_file.is_file() || accept {
+    if compares_stream(&stdout_file, accept, false) {
         expect_text(
             &stdout_file,
             &normalized(&checked.stdout),
@@ -653,7 +665,7 @@ pub(super) fn golden(
 
     let stderr_file = source.with_extension("stderr");
 
-    if stderr_file.is_file() {
+    if compares_stream(&stderr_file, accept, checked.crashed) {
         expect_text(
             &stderr_file,
             &normalized(&checked.stderr),
@@ -826,7 +838,7 @@ pub(super) fn compile_fail(
         .args(root_flags)
         .env("NO_COLOR", "1")
         .current_dir(dir)
-        .output();
+        .output_one_start();
     let output = match output {
         Ok(output) => output,
         Err(error) => {
@@ -1064,6 +1076,23 @@ mod tests {
 
         assert!(missing.contains("NOPE"), "{missing}");
         assert!(expand_args(&["${NOPE".to_string()], "/t", "/d", &env).is_err());
+    }
+
+    #[test]
+    fn accepting_creates_no_golden_and_keeps_a_crash_stderr() {
+        let dir = std::env::temp_dir().join(format!("jacket-stream-{}", std::process::id()));
+
+        std::fs::create_dir_all(&dir).unwrap();
+        let missing = dir.join("none.stdout");
+        let present = dir.join("some.stderr");
+
+        std::fs::write(&present, "crash signal 11 at 0x1\n").unwrap();
+        assert!(!compares_stream(&missing, true, false));
+        assert!(!compares_stream(&missing, false, false));
+        assert!(compares_stream(&present, true, false));
+        assert!(compares_stream(&present, false, true));
+        assert!(!compares_stream(&present, true, true));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::build::{PLUGIN, Toolchain};
 use super::deps_store::{self, Program};
+use super::exec::OutputOneStart;
 use super::{Case, Kind, discover};
 
 /// A program whose reads are wanted, and how the store knows it.
@@ -78,7 +79,7 @@ fn compile_list(
         command.arg(PLUGIN);
     }
 
-    let output = command.output().map_err(|e| {
+    let output = command.output_one_start().map_err(|e| {
         format!(
             "could not start `{}` to list the files {} reads: {}",
             toolchain.jaic.display(),

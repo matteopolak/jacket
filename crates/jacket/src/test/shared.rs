@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use super::build::{Toolchain, compile_output, program_and_args};
-use super::exec::Invocation;
+use super::exec::{Invocation, OutputOneStart};
 use super::golden;
 
 /// The environment variable that names the golden case to run.
@@ -308,7 +308,7 @@ fn settle(
             .args(&toolchain.flags)
             .args(root_flags)
             .current_dir(dir)
-            .output()
+            .output_one_start()
             .map_err(|error| error.to_string())
             .and_then(|output| {
                 if output.status.success() {

@@ -10,6 +10,7 @@ use std::process::Command;
 
 use jaic_toolchain::package::Need;
 
+use super::exec::OutputOneStart;
 use super::options::TestOptions;
 use super::{Outcome, Status};
 
@@ -252,7 +253,7 @@ fn prepare_with(python: &str, files: &[PathBuf], stdlib: &Path) -> Result<(), St
             .env("PYTHONPATH", root.join("tools"))
             .env(jacket_config::env::STDLIB.name, stdlib)
             .current_dir(root)
-            .output()
+            .output_one_start()
             .map_err(|error| {
                 let reason = crate::prerequisite::spawn_error(
                     &error,
@@ -468,7 +469,7 @@ fn run_probe_step(name: &str, command: &mut Command, need: &Need) -> Result<(), 
         .map(|word| word.to_string_lossy())
         .collect::<Vec<_>>()
         .join(" ");
-    let out = command.output().map_err(|error| {
+    let out = command.output_one_start().map_err(|error| {
         let reason = crate::prerequisite::spawn_error(&error, need, &program, "jacket test");
         format!("could not build test probe {name}: {reason}")
     })?;

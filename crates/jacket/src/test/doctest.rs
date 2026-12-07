@@ -15,7 +15,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use super::build::{Toolchain, compile_output};
-use super::exec::{Ending, Failure, Invocation, Live};
+use super::exec::{Ending, Failure, Invocation, Live, OutputOneStart};
 use super::golden::{self, Checked};
 use super::jobs::ending_text;
 use super::options::TestOptions;
@@ -143,7 +143,7 @@ pub(crate) fn blocks(
     let output = Command::new(jaic)
         .env(jacket_config::env::STDLIB.name, stdlib)
         .args(doc_comments_args(dir, import_dirs))
-        .output();
+        .output_one_start();
     let records = match output {
         Ok(output) if output.status.success() => {
             parse_records(&String::from_utf8_lossy(&output.stdout))
@@ -855,7 +855,7 @@ fn check_program(
             .args(&toolchain.flags)
             .args(root_flags)
             .current_dir(work)
-            .output();
+            .output_one_start();
 
         match output {
             Err(error) => checked.problems.push(format!(

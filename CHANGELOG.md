@@ -65,6 +65,10 @@ Macros name and work with scopes directly, editors mark every place an error poi
 - Auto-import completion skips the files a module loads for other platforms, so imports appear sooner.
 - `jailsp` publishes diagnostics when the editor never answers its progress request, so Emacs with Eglot shows them.
 
+#### jacket test
+
+- `jacket test --accept` creates no `.stdout` and keeps the `.stderr` of a crashed program.
+
 #### Docs
 
 - `jacket doc` resolves links in seconds instead of minutes.

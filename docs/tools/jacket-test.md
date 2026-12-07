@@ -126,7 +126,7 @@ Only whole paths are replaced (`/r` does not match inside `/rs`). The first of `
 
 A compile-fail test with no `.stderr` fails. `jacket test --create-missing` writes the missing files from what the compiler printed and says `CREATED <file>`. Check them and commit them. `--accept` writes them too, and rewrites the ones that differ. A `.jai` file below `tests/` with no expected file at all is not a test.
 
-`--accept` writes the output into the expected files instead of comparing. It writes `.stdout`, the `.stderr` and `.exit` files that exist, or `.stderr` for compile-fail. It also replaces snapshots. Narrow it with filters: `jacket test --accept --exact NAME`. A bare `--accept` rewrites every golden output.
+`--accept` writes the output into the expected files instead of comparing. It rewrites the `.stdout`, `.stderr` and `.exit` files that exist and creates none; the `.stderr` of a program that crashed stays as it is. For compile-fail it writes `.stderr`. It also replaces snapshots. Narrow it with filters: `jacket test --accept --exact NAME`. A bare `--accept` rewrites every golden output.
 
 ### Snapshots
 

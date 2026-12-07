@@ -265,15 +265,41 @@ pub(super) fn spawn(invocation: &Invocation) -> std::io::Result<Child> {
     // A test may crash on purpose; the OS need not write a report for it.
     jaic_toolchain::quiet_crash::quiet(&mut command);
 
-    // macOS makes a pipe and then marks it close-on-exec in two calls. A program started from
-    // another thread between them keeps the pipe open, and its reader waits for that program to
-    // end. One start at a time leaves no such moment.
+    spawn_command(&mut command)
+}
+
+/// Starts `command`, one start at a time.
+///
+/// macOS makes a pipe and then marks it close-on-exec in two calls. A program started from
+/// another thread between them keeps the pipe open, and its reader waits for that program to
+/// end. One start at a time leaves no such moment, so every start that pipes output goes here.
+pub(crate) fn spawn_command(command: &mut Command) -> std::io::Result<Child> {
     static ONE_START: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = ONE_START
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
 
     command.spawn()
+}
+
+/// `output` for [`Command`] that starts the program through [`spawn_command`].
+pub(crate) trait OutputOneStart {
+    /// Runs the program to its end with standard output and error captured and standard input
+    /// empty, like [`Command::output`].
+    ///
+    /// ```ignore
+    /// let out = Command::new("jaic").arg("-version").output_one_start()?;
+    /// ```
+    fn output_one_start(&mut self) -> std::io::Result<std::process::Output>;
+}
+
+impl OutputOneStart for Command {
+    fn output_one_start(&mut self) -> std::io::Result<std::process::Output> {
+        self.stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        spawn_command(self)?.wait_with_output()
+    }
 }
 
 /// What a program run by [`run_bounded`] printed, and its exit status; `None` when it ran past
@@ -905,6 +931,18 @@ mod process_tests {
         }
     }
 
+    #[test]
+    fn output_one_start_captures_both_streams() {
+        let out = Command::new("/bin/sh")
+            .args(["-c", "printf out; printf err >&2; exit 3"])
+            .output_one_start()
+            .unwrap();
+
+        assert_eq!(out.stdout, b"out");
+        assert_eq!(out.stderr, b"err");
+        assert_eq!(out.status.code(), Some(3));
+    }
+
     fn no_limit(_: &str) -> Option<Duration> {
         None
     }
@@ -1173,7 +1211,7 @@ mod process_tests {
             let running = || {
                 let state = Command::new("ps")
                     .args(["-o", "stat=", "-p", pid.trim()])
-                    .output()
+                    .output_one_start()
                     .unwrap();
                 let state = String::from_utf8_lossy(&state.stdout);
 

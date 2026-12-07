@@ -2,6 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
+use super::exec::OutputOneStart;
+
 /// `JAIC_STDLIB` as `value`, made absolute from the working directory `cwd` when it is relative.
 /// Every jaic that jacket starts runs in another folder, so each is handed this path.
 fn from_variable(value: &std::ffi::OsStr, cwd: &Path) -> PathBuf {
@@ -34,7 +36,7 @@ pub(crate) fn stdlib_dir(jaic: &Path, project: &Path, cwd: &Path) -> Result<Path
 
     let output = std::process::Command::new(jaic)
         .arg("-print_stdlib")
-        .output()
+        .output_one_start()
         .map_err(|e| format!("could not start `{}`: {e}", jaic.display()))?;
     let text = String::from_utf8_lossy(&output.stdout);
     let line = text.lines().next().unwrap_or("").trim();

@@ -20,7 +20,7 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use super::deps_store::{Program, Store};
-use super::exec::{self, Demux, Invocation, Piece, Started};
+use super::exec::{self, Demux, Invocation, OutputOneStart, Piece, Started};
 use super::listing_cache;
 
 pub(super) const PLUGIN: &str = "+Extensions/Testing/Discovery";
@@ -512,7 +512,7 @@ pub(super) fn split_plugins(flags: &[String]) -> (Vec<String>, Vec<String>) {
 /// Runs a compile and returns what it printed on standard output.
 fn run_jaic(command: &mut Command, toolchain: &Toolchain) -> Result<Vec<u8>, String> {
     let output = command
-        .output()
+        .output_one_start()
         .map_err(|e| format!("could not start `{}`: {e}", toolchain.jaic.display()))?;
 
     if output.status.success() {
