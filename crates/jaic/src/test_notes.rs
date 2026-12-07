@@ -124,13 +124,17 @@ pub const CPU_NAMES: [&str; 2] = ["x64", "arm64"];
 pub const MODE_NAMES: [&str; 3] = ["interp", "native", "check"];
 
 /// The arguments of one `only(...)` or `skip_on(...)` call: target names (an OS, a CPU or a
-/// mode, as in `.WASM`, `.ARM64`, `.INTERP`), and `mode = .NATIVE` or `cpu = .ARM64`, which
-/// narrow the whole call, and `reason = "text"`, which only explains it.
+/// mode, as in `.WASM`, `.ARM64`, `.INTERP`), and `mode = .NATIVE`, `cpu = .ARM64` or
+/// `host = .X64` (the CPU the compiler runs on, which runs `#run` code), which narrow the whole
+/// call, and `reason = "text"`, which only explains it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TargetFilter {
     pub names: Vec<String>,
     pub mode: Option<String>,
     pub cpu: Option<String>,
+    /// The CPU the compiler must run on: compile-time code that executes the host's own
+    /// instructions (`#asm { cpuid ... }` in `#run`) needs it whatever the target is.
+    pub host: Option<String>,
     /// Why the call is there (`reason = "needs threads"`), shown with the skip.
     pub reason: Option<String>,
 }
@@ -162,9 +166,10 @@ impl TargetFilter {
                 let (slot, allowed) = match key {
                     "mode" => (&mut filter.mode, &MODE_NAMES[..]),
                     "cpu" => (&mut filter.cpu, &CPU_NAMES[..]),
+                    "host" => (&mut filter.host, &CPU_NAMES[..]),
                     _ => {
                         return Err(format!(
-                            "`@{call}` does not know the argument `{key}`; use `mode =`, `cpu =` or `reason =`"
+                            "`@{call}` does not know the argument `{key}`; use `mode =`, `cpu =`, `host =` or `reason =`"
                         ));
                     }
                 };
@@ -197,7 +202,11 @@ impl TargetFilter {
             filter.names.push(name);
         }
 
-        if filter.names.is_empty() && filter.mode.is_none() && filter.cpu.is_none() {
+        if filter.names.is_empty()
+            && filter.mode.is_none()
+            && filter.cpu.is_none()
+            && filter.host.is_none()
+        {
             return Err(format!("`@{call}` needs targets, as in `@{call}(.LINUX)`"));
         }
 
@@ -216,10 +225,11 @@ impl TargetFilter {
         name == target.os || name == target.cpu || name == mode
     }
 
-    /// `mode =` and `cpu =`, which every target of the call must satisfy.
+    /// `mode =`, `cpu =` and `host =`, which every target of the call must satisfy.
     fn narrowed(&self, target: &Target, mode: &str) -> bool {
         self.mode.as_deref().is_none_or(|m| m == mode)
             && self.cpu.as_deref().is_none_or(|c| c == target.cpu)
+            && self.host.as_deref().is_none_or(|h| h == host_cpu())
     }
 
     /// Whether `target` is one the call names: any of the names (any OS if there are none), and
@@ -366,6 +376,7 @@ impl fmt::Display for TargetFilter {
 
         parts.extend(self.mode.iter().map(|m| format!("mode = {m}")));
         parts.extend(self.cpu.iter().map(|c| format!("cpu = {c}")));
+        parts.extend(self.host.iter().map(|h| format!("host = {h}")));
         f.write_str(&parts.join(", "))
     }
 }
@@ -396,6 +407,11 @@ fn split_outside_quotes(args: &str) -> Vec<String> {
     }
 
     items
+}
+
+/// The CPU this process runs on, as notes spell it (`x64`, `arm64`).
+fn host_cpu() -> &'static str {
+    crate::target::cpu_name(crate::sema::Options::host().cpu)
 }
 
 fn dotted(names: &[&str]) -> String {
@@ -574,5 +590,27 @@ mod tests {
     fn linting_runs_a_file_unless_every_mode_is_skipped() {
         assert!(notes(&["skip_on(.CHECK)"]).runs_on("linux", "x64"));
         assert!(!notes(&["skip_on(.CHECK, .NATIVE, .INTERP)"]).runs_on("linux", "x64"));
+    }
+
+    #[test]
+    fn host_narrows_to_the_cpu_the_compiler_runs_on() {
+        let here = host_cpu();
+        let other = if here == "x64" {
+            "arm64"
+        } else {
+            "x64"
+        };
+        let on_here = notes(&[&format!("only(.X64, host = .{here})")]);
+        let on_other = notes(&[&format!("only(.X64, host = .{other})")]);
+
+        for mode in RunMode::ALL {
+            assert_eq!(on_here.skip_reason(&on(mode)), None);
+            assert_eq!(
+                on_other.skip_reason(&on(mode)).as_deref(),
+                Some(format!("only on x64, host = {other}").as_str())
+            );
+        }
+
+        assert!(TargetNotes::default().apply("only(host = .WASM)").is_err());
     }
 }

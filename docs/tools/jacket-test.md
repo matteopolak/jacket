@@ -98,7 +98,7 @@ Notes go after the body. A golden or compile-fail file, or every test of a unit 
 | `@check_only` | golden: only type-check |
 | `@compile_fail` | file header only: the file is a compile-fail test |
 
-`mode = .NATIVE` (`.INTERP`, or `.CHECK` for a `--check-only` run) and `cpu = .ARM64` (or `.X64`) narrow a call: `skip_on(.WINDOWS, cpu = .ARM64)`, `only(.WASM, mode = .INTERP)`. Without names they mean any OS.
+`mode = .NATIVE` (`.INTERP`, or `.CHECK` for a `--check-only` run), `cpu = .ARM64` (or `.X64`) and `host = .X64` (or `.ARM64`) narrow a call: `skip_on(.WINDOWS, cpu = .ARM64)`, `only(.WASM, mode = .INTERP)`. `host` is the CPU `jaic` itself runs on, for a test whose `#run` code executes that CPU's own instructions: `only(.X64, host = .X64)`. Without names they mean any OS.
 
 - A header may hold several calls. Every `only(...)` must pass.
 - Under `-os wasm` the CPU is `wasm`, so `only(.X64)` never runs a test as wasm.

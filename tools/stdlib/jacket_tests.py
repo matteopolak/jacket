@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 
 from toolkit.cli import default_jaic
-from toolkit.host import exe_name
+from toolkit.host import exe_name, host_cpu
 from toolkit.repo import ROOT
 
 NOTE = re.compile(r"^//\s*test:(.*)$")
@@ -49,14 +49,14 @@ CPU_NAMES = ("x64", "arm64", "wasm")
 
 
 def note_calls(notes, name):
-    """The `name(...)` calls among `notes` as (names, mode, cpu): the lowercase positional
-    targets, and the `mode =` and `cpu =` values (None when absent)."""
+    """The `name(...)` calls among `notes` as (names, mode, cpu, host): the lowercase positional
+    targets, and the `mode =`, `cpu =` and `host =` values (None when absent)."""
     calls = []
     for note in notes:
         match = re.fullmatch(name + r"\((.*)\)", note, re.DOTALL)
         if not match:
             continue
-        names, narrow = [], {"mode": None, "cpu": None}
+        names, narrow = [], {"mode": None, "cpu": None, "host": None}
         # A `reason = "text"` explains the call; its text may hold commas and parentheses.
         arguments = re.sub(r'reason\s*=\s*"(?:[^"\\]|\\.)*"', "", match.group(1))
         for part in arguments.split(","):
@@ -66,30 +66,30 @@ def note_calls(notes, name):
                 narrow[key.strip()] = value.strip().lstrip(".").lower()
             elif part:
                 names.append(part.lstrip(".").lower())
-        calls.append((names, narrow["mode"], narrow["cpu"]))
+        calls.append((names, narrow["mode"], narrow["cpu"], narrow["host"]))
     return calls
 
 
 def runs_on(notes, os_name, cpu):
     """Whether a native run of a test with these `// test:` notes is allowed on `os_name` and
-    `cpu`: every `only` call must pass (each kind of target it names must match, and its `mode =`
-    and `cpu =`), and no `skip_on` call may match (any name, and its `mode =` and `cpu =`)."""
+    `cpu`: every `only` call must pass (each kind of target it names must match, and its `mode =`,
+    `cpu =` and `host =`), and no `skip_on` call may match (any name, and its narrowing)."""
 
     def named(target):
         return target in (os_name, cpu, "native")
 
-    def narrowed(mode, wanted_cpu):
-        return mode in (None, "native") and wanted_cpu in (None, cpu)
+    def narrowed(mode, wanted_cpu, host):
+        return mode in (None, "native") and wanted_cpu in (None, cpu) and host in (None, host_cpu())
 
-    for names, mode, wanted_cpu in note_calls(notes, "only"):
+    for names, mode, wanted_cpu, host in note_calls(notes, "only"):
         for kind in (OS_NAMES, CPU_NAMES, ("interp", "native")):
             of_kind = [t for t in names if t in kind]
             if of_kind and not any(named(t) for t in of_kind):
                 return False
-        if not narrowed(mode, wanted_cpu):
+        if not narrowed(mode, wanted_cpu, host):
             return False
-    for names, mode, wanted_cpu in note_calls(notes, "skip_on"):
-        if (not names or any(named(t) for t in names)) and narrowed(mode, wanted_cpu):
+    for names, mode, wanted_cpu, host in note_calls(notes, "skip_on"):
+        if (not names or any(named(t) for t in names)) and narrowed(mode, wanted_cpu, host):
             return False
     return True
 

@@ -1,4 +1,4 @@
-// test: only(.X64)
+// test: only(.X64, host = .X64, reason = "its #run executes CPUID, which needs an x86-64 compiler host")
 // Actual x64 interpreter test, without linter-sandbox native file operations.
 M :: #import "Machine_X64";
 

@@ -3,6 +3,7 @@
 import unittest
 
 from stdlib.jacket_tests import COMPILE_TIME_DRIVERS, golden_sources, runs_on
+from toolkit.host import host_cpu
 from toolkit.repo import ROOT
 
 
@@ -35,6 +36,12 @@ class RunsOn(unittest.TestCase):
         self.assertFalse(runs_on(notes, "wasm", "wasm"))
         self.assertFalse(runs_on(notes, "windows", "arm64"))
         self.assertTrue(runs_on(notes, "windows", "x64"))
+
+    def test_host_narrows_to_the_cpu_running_the_compiler(self):
+        here = host_cpu()
+        other = "arm64" if here == "x64" else "x64"
+        self.assertTrue(runs_on([f"only(.X64, host = .{here.upper()})"], "linux", "x64"))
+        self.assertFalse(runs_on([f"only(.X64, host = .{other.upper()})"], "linux", "x64"))
 
     def test_mode_and_cpu_narrow_the_whole_call(self):
         self.assertFalse(runs_on(["skip_on(mode = .NATIVE)"], "linux", "x64"))
