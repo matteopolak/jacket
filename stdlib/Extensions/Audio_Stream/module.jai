@@ -8,7 +8,12 @@
 #scope_file
 W :: #import "Wav_File";
 A :: #import "Adpcm";
-V :: #import "stb_vorbis";
+
+#if OS != .WASM {
+    // stb_vorbis has no wasm build, so WebAssembly reads no Vorbis.
+    V :: #import "stb_vorbis";
+}
+
 Extras :: #import "internal/audio/wav-extras";
 #scope_export
 
@@ -17,7 +22,11 @@ Extras :: #import "internal/audio/wav-extras";
 Reader :: struct {
     file: File;
     opened: bool;
-    vorbis: *V.stb_vorbis;
+    #if OS == .WASM {
+        vorbis: *void;
+    } else {
+        vorbis: *V.stb_vorbis;
+    }
     channels: s32;
     rate: s32;
     frames: s64;
