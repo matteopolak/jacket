@@ -8,8 +8,9 @@
 //!
 //! A key the catalogue does not have stays as written.
 
-use std::collections::HashMap;
 use std::sync::OnceLock;
+
+use crate::fxhash::HashMap;
 
 const CODE: &str = include_str!("../../../docs/sources/code.md");
 const VIDEOS: &str = include_str!("../../../docs/sources/videos.md");
@@ -37,7 +38,7 @@ impl<'a> Catalogue<'a> {
     /// Reads `## key` sections: the first `http` line is the source's URL, a `Commit:` line its
     /// commit.
     fn parse(files: &[(Kind, &'a str)]) -> Self {
-        let mut out = HashMap::new();
+        let mut out = HashMap::default();
 
         for &(kind, text) in files {
             let mut key: Option<&str> = None;
@@ -139,7 +140,7 @@ fn code_url(entry: &Entry<'_>, location: &str) -> String {
     }
 }
 
-/// A YouTube video at the time `location` starts at (`1:02:03`, `5:07`, or a range).
+/// A `YouTube` video at the time `location` starts at (`1:02:03`, `5:07`, or a range).
 fn video_url(url: &str, location: &str) -> String {
     let start = location.split(['-', '–']).next().unwrap_or(location).trim();
     let mut seconds = 0u64;
