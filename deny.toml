@@ -10,12 +10,11 @@ version = 2
 # A yanked crate is an error: the lock file pins exact versions, so a yank is an actionable signal.
 yanked = "deny"
 ignore = [
-    # pulldown-cmark's wikilink parsing (`Options::ENABLE_WIKILINKS`) grows exponentially, or
-    # quadratically with nested image wikilinks, on a crafted link. Nothing here turns that option
-    # on. The fixes are not 14 days old yet (tools/ci/check_dependency_age.py); update the crate
-    # and drop these entries once they are.
-    "RUSTSEC-2026-0414",
-    "RUSTSEC-2026-0433",
+    # serde_json reads the private `RawValue` key only with its `raw_value` feature, which nothing
+    # here enables. The fix (1.0.157) is not 14 days old yet (tools/ci/check_dependency_age.py); update
+    # serde_json and drop these entries once it is.
+    "RUSTSEC-2026-0649",
+    "RUSTSEC-2026-0650",
 ]
 
 [licenses]
