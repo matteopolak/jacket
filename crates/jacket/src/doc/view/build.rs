@@ -303,7 +303,23 @@ fn docs_place(item: &Item) -> (&str, usize) {
         .map_or((&item.file, item.line), |o| (&o.file, o.line))
 }
 
-fn segments(site: &Site, m: &Module, file: &str, line: usize, segs: &[Segment]) -> Vec<DocSegment> {
+/// The module the examples of `item`'s own docs run under: the page's, unless the docs are its
+/// first overload's, which are written in that overload's file.
+fn docs_module<'a>(site: &'a Site, m: &'a Module, item: &Item) -> &'a Module {
+    match item.overloads.first() {
+        Some(o) if item.docs.is_empty() => site.owner(&o.file).unwrap_or(m),
+        _ => m,
+    }
+}
+
+/// The blocks of a doc comment on `m`'s page written at `file:line`, whose examples run under
+/// `runs`.
+fn segments(
+    site: &Site,
+    (m, runs): (&Module, &Module),
+    (file, line): (&str, usize),
+    segs: &[Segment],
+) -> Vec<DocSegment> {
     segs.iter()
         .map(|s| match s {
             Segment::Html(h) => DocSegment::Html {
@@ -313,7 +329,7 @@ fn segments(site: &Site, m: &Module, file: &str, line: usize, segs: &[Segment]) 
                 info,
                 code,
             } => DocSegment::Example {
-                example: example::view(site, m, (file, line), (info, code), false),
+                example: example::view(site, (m, runs), (file, line), (info, code), false),
             },
         })
         .collect()
@@ -580,13 +596,18 @@ fn row(site: &Site, mi: usize, item: &Item) -> Row {
     let m = &site.modules[mi];
     let segs = blocks(site, item_docs(item), &format!("{}.{}", m.id, item.name));
     let (file, line) = docs_place(item);
+    let runs = docs_module(site, m, item);
     let sample = segs.iter().find_map(|s| match s {
         Segment::Code {
             info,
             code,
-        } if info.split([',', ' ']).next() == Some("jai") => {
-            Some(example::view(site, m, (file, line), (info, code), true))
-        }
+        } if info.split([',', ' ']).next() == Some("jai") => Some(example::view(
+            site,
+            (m, runs),
+            (file, line),
+            (info, code),
+            true,
+        )),
         _ => None,
     });
     let variants: Vec<RowVariant> = if item.variants.is_empty() {
@@ -933,7 +954,7 @@ pub(crate) fn module(site: &Site, mi: usize) -> ModuleView {
                     m.import_name().to_owned()
                 },
                 implicit: m.implicit,
-                docs: segments(site, m, &m.file, 1, &segs),
+                docs: segments(site, (m, m), (&m.file, 1), &segs),
                 parameters,
                 sections,
             },
@@ -952,6 +973,7 @@ fn overload(
     skip_lead: bool,
 ) -> OverloadView {
     let m = &site.modules[mi];
+    let runs = site.owner(&o.file).unwrap_or(m);
     let segs = if o.docs == item.docs {
         Vec::new()
     } else {
@@ -997,9 +1019,9 @@ fn overload(
         label: (item.overloads.len() > 1).then(|| format!("overload {}", n + 1)),
         card: item.overloads.len() > 1,
         signature_html: signature_html(site, &item.name, o, mi),
-        prose: segments(site, m, &o.file, o.line, &prose),
+        prose: segments(site, (m, runs), (&o.file, o.line), &prose),
         notes,
-        examples: segments(site, m, &o.file, o.line, &examples),
+        examples: segments(site, (m, runs), (&o.file, o.line), &examples),
     }
 }
 
@@ -1250,7 +1272,12 @@ fn item(site: &Site, mi: usize, item: &Item, nav: usize, same: &[&Item], at: usi
             } else {
                 String::new()
             },
-            docs: segments(site, m, file, line, &remaining),
+            docs: segments(
+                site,
+                (m, docs_module(site, m, item)),
+                (file, line),
+                &remaining,
+            ),
             overloads: overload_views,
             private: false,
             declaration_html,

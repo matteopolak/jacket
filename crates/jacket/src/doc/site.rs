@@ -447,6 +447,11 @@ impl Site {
     }
 
     /// Keeps `program` to run when testing, under the id `add_example` gave it.
+    /// The documented module whose own files hold `file` (see [`super::model::owner`]).
+    pub(super) fn owner(&self, file: &str) -> Option<&Module> {
+        super::model::owner(&self.modules, file)
+    }
+
     pub(super) fn add_runnable(&self, id: &str, program: super::example_check::Program) {
         self.runnable.borrow_mut().insert(id.to_owned(), program);
     }

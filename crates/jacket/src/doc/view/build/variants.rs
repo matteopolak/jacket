@@ -2,7 +2,7 @@
 use super::super::super::model::{Item, Kind, system_name};
 use super::super::super::site::Site;
 use super::super::VariantView;
-use super::{blocks_at, docs_place, members_label, segments, written};
+use super::{blocks_at, docs_module, docs_place, members_label, segments, written};
 
 /// The systems of `platforms` in words: `macOS`, `Linux and Windows`.
 pub(super) fn system_list(platforms: &[String]) -> String {
@@ -48,7 +48,12 @@ pub(super) fn variant_views(site: &Site, mi: usize, item: &Item) -> Vec<VariantV
             let docs = if n == 0 {
                 Vec::new()
             } else {
-                segments(site, m, file, line, &blocks_at(site, &d.docs, &from, 1))
+                segments(
+                    site,
+                    (m, docs_module(site, m, d)),
+                    (file, line),
+                    &blocks_at(site, &d.docs, &from, 1),
+                )
             };
 
             VariantView {

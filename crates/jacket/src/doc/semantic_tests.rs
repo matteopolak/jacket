@@ -125,9 +125,14 @@ pad :: (b: *String_Builder, width: int) {
     };
     let program = super::super::example::checked_program(info, code, &module).unwrap();
     let site = site_with(vec![program.text]);
-    let html =
-        super::super::example::view(&site, &site.modules[0], ("a.jai", 1), (info, code), false)
-            .code_html;
+    let html = super::super::example::view(
+        &site,
+        (&site.modules[0], &site.modules[0]),
+        ("a.jai", 1),
+        (info, code),
+        false,
+    )
+    .code_html;
 
     assert!(
         html.contains("*<span class=\"t\">String_Builder</span>"),

@@ -214,6 +214,20 @@ impl Module {
         }
     }
 
+    /// Whether `file` is one of the module's own: under its folder, or its entry when the module
+    /// is a single file. `depth` ranks nested folders, so the innermost module wins.
+    fn holds(&self, file: &Path) -> Option<usize> {
+        let entry = Path::new(&self.file);
+
+        if jaic::paths::is_module_entry(entry) {
+            let dir = entry.parent()?;
+
+            file.starts_with(dir).then(|| dir.components().count())
+        } else {
+            (file == entry).then_some(usize::MAX)
+        }
+    }
+
     /// `Http` for `Extensions/Http`.
     pub(super) fn title(&self) -> &str {
         self.id.rsplit('/').next().unwrap_or(&self.id)
@@ -654,6 +668,19 @@ fn assign_groups(module: &mut Module) {
             String::new()
         };
     }
+}
+
+/// The module of `modules` whose own files hold `file`, the innermost when folders nest: the
+/// module an example written in that file imports. A file of an `internal/` module, or one no
+/// documented module holds, has none.
+pub(super) fn owner<'a>(modules: &'a [Module], file: &str) -> Option<&'a Module> {
+    let file = Path::new(file);
+
+    modules
+        .iter()
+        .filter_map(|m| m.holds(file).map(|depth| (depth, m)))
+        .max_by_key(|&(depth, _)| depth)
+        .map(|(_, m)| m)
 }
 
 #[cfg(test)]

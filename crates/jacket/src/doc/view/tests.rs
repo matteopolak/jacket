@@ -973,8 +973,13 @@ fn an_example_opens_in_the_sites_own_playground() {
 
     site.runtime = true;
     let module = &site.modules[0];
-    let shown =
-        super::super::example::view(&site, module, ("a.jai", 1), ("jai", "x := 1;\n"), false);
+    let shown = super::super::example::view(
+        &site,
+        (module, module),
+        ("a.jai", 1),
+        ("jai", "x := 1;\n"),
+        false,
+    );
     let link = shown.playground_url.expect("a runnable example has a link");
 
     assert!(link.starts_with("/docs/playground#code="), "{link}");
@@ -1006,4 +1011,62 @@ fn the_playground_page_says_whether_the_site_has_a_compiler() {
         serde_json::to_value(&page).unwrap()["content"]["ready"],
         true
     );
+}
+
+#[test]
+fn an_overload_from_another_modules_file_runs_its_examples_under_that_module() {
+    let target = Overload {
+        file: "/s/Math/scalar.jai".into(),
+        line: 4,
+        docs: "The sine.\n\n```jai\nassert(sin(PI64) < 1);\n```".into(),
+        ..Overload::default()
+    };
+    let site = Site::new(
+        vec![
+            Module {
+                id: "Math".into(),
+                file: "/s/Math/module.jai".into(),
+                items: vec![Item {
+                    name: "sin".into(),
+                    kind: Kind::Procedure,
+                    overloads: vec![target.clone()],
+                    ..Item::default()
+                }],
+                ..Module::default()
+            },
+            Module {
+                id: "Extensions/Linear".into(),
+                file: "/s/Extensions/Linear/module.jai".into(),
+                items: vec![Item {
+                    name: "sin".into(),
+                    kind: Kind::Procedure,
+                    docs: "The sine, again.\n\n```jai\nassert(sin(0.0) == 0);\n```".into(),
+                    overloads: vec![target],
+                    ..Item::default()
+                }],
+                ..Module::default()
+            },
+        ],
+        Vec::new(),
+        "/docs/".into(),
+        "0.31.0".into(),
+        String::new(),
+        String::new(),
+        false,
+    );
+
+    module(&site, 1);
+    let programs: Vec<String> = site.runnable().into_iter().map(|p| p.text).collect();
+    let importing = |code: &str| {
+        programs.iter().find(|p| p.contains(code)).map(|p| {
+            (
+                p.contains("#import \"Math\";"),
+                p.contains("#import \"Extensions/Linear\";"),
+            )
+        })
+    };
+
+    // The alias's own example is Linear's; the overload's is written in Math's file.
+    assert_eq!(importing("sin(0.0)"), Some((false, true)), "{programs:#?}");
+    assert_eq!(importing("sin(PI64)"), Some((true, false)), "{programs:#?}");
 }

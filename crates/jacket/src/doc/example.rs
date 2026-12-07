@@ -126,19 +126,21 @@ pub(super) fn plain_code(site: &Site, module: &Module, info: &str, code: &str) -
     }
 }
 
-/// A fenced block of a doc comment: an example with buttons when it is ```` ```jai ````, else
-/// plain code. `file` and `line` say where the comment is, for the program's header.
+/// A fenced block of a doc comment on `module`'s page: an example with buttons when it is
+/// ```` ```jai ````, else plain code. `file` and `line` say where the comment is, for the
+/// program's header. The example runs under `runs`, the module whose file the comment is written
+/// in: an alias's page shows the docs of what it names, whose examples use that module.
 pub(super) fn view(
     site: &Site,
-    module: &Module,
+    (module, runs): (&Module, &Module),
     (file, line): (&str, usize),
     (info, code): (&str, &str),
     compact: bool,
 ) -> Example {
-    let Some(block) = block(info, code, (file, line), &module.test_notes) else {
+    let Some(block) = block(info, code, (file, line), &runs.test_notes) else {
         return plain_code(site, module, info, code);
     };
-    let known = checked_program(info, code, module).and_then(|p| site.known(&p, code.trim_end()));
+    let known = checked_program(info, code, runs).and_then(|p| site.known(&p, code.trim_end()));
     let shown = highlight::jai(
         code.trim_end(),
         &|name| site.call_link(module, name),
@@ -147,7 +149,7 @@ pub(super) fn view(
     let skipped = why_not_run(&block);
     let text = skipped
         .is_none()
-        .then(|| doctest::generate(&block, module.import_name()).0);
+        .then(|| doctest::generate(&block, runs.import_name()).0);
 
     if let Some(text) = &text {
         site.add_runnable(
@@ -165,15 +167,15 @@ pub(super) fn view(
     let note = skipped.or_else(|| (!site.runtime).then(|| NO_RUNTIME.to_owned()));
     let program = text.filter(|_| note.is_none()).map(|text| {
         let parts = serde_json::json!({
-            "run": template_json(&doctest::generate_template(&block, module.import_name())),
-            "open": standalone_ok(&block, module.import_name())
-                .then(|| template_json(&doctest::standalone_template(&block, module.import_name()))),
+            "run": template_json(&doctest::generate_template(&block, runs.import_name())),
+            "open": standalone_ok(&block, runs.import_name())
+                .then(|| template_json(&doctest::standalone_template(&block, runs.import_name()))),
             "playground": site.playground_href(),
         });
         site.add_example(&text, parts.to_string())
     });
-    let standalone = (standalone_ok(&block, module.import_name()) && site.has_playground())
-        .then(|| doctest::standalone(&block, module.import_name()))
+    let standalone = (standalone_ok(&block, runs.import_name()) && site.has_playground())
+        .then(|| doctest::standalone(&block, runs.import_name()))
         .flatten()
         .map(|text| {
             format!(
@@ -222,25 +224,35 @@ pub(super) fn checked_program(
 /// The programs the type checker reads for the doc-comment examples of `modules`: those of the
 /// docs of each module, item and overload, which is where the pages show examples.
 pub(super) fn checked_programs(modules: &[Module]) -> Vec<String> {
-    fn item_docs<'a>(item: &'a super::model::Item, out: &mut Vec<&'a str>) {
-        out.push(&item.docs);
-        out.extend(item.overloads.iter().map(|o| o.docs.as_str()));
+    fn item_docs<'a>(
+        modules: &'a [Module],
+        module: &'a Module,
+        item: &'a super::model::Item,
+        out: &mut Vec<(&'a str, &'a Module)>,
+    ) {
+        out.push((&item.docs, module));
+        out.extend(item.overloads.iter().map(|o| {
+            (
+                o.docs.as_str(),
+                super::model::owner(modules, &o.file).unwrap_or(module),
+            )
+        }));
 
         for variant in &item.variants {
-            item_docs(variant, out);
+            item_docs(modules, module, variant, out);
         }
     }
 
     let mut out = Vec::new();
 
     for module in modules {
-        let mut docs = vec![module.docs.as_str()];
+        let mut docs = vec![(module.docs.as_str(), module)];
 
         for item in module.items.iter().chain(&module.private) {
-            item_docs(item, &mut docs);
+            item_docs(modules, module, item, &mut docs);
         }
 
-        for text in docs.into_iter().filter(|d| d.contains("```")) {
+        for (text, runs) in docs.into_iter().filter(|(d, _)| d.contains("```")) {
             let segments = super::markdown::segments(
                 text,
                 &super::markdown::Settings {
@@ -255,7 +267,7 @@ pub(super) fn checked_programs(modules: &[Module]) -> Vec<String> {
                     info,
                     code,
                 } = segment
-                    && let Some(checked) = checked_program(&info, &code, module)
+                    && let Some(checked) = checked_program(&info, &code, runs)
                 {
                     out.push(checked.text);
                 }
