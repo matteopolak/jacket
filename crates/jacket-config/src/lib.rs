@@ -22,13 +22,14 @@ pub mod test_roots;
 pub mod tools;
 pub mod update;
 pub mod version;
+pub mod workspace;
 
 pub use issues::{Issue, issues, key_span};
 pub use pattern::{PathPattern, PatternError, relative_text};
 pub use schema::{
     Config, Dependency, Experimental, FORMAT_SETTINGS, Fallback, Format, Freestanding, Kind,
     LifetimeMode, Lifetimes, Lint, LintOverride, Package, Portability, Project, Resolver, Setting,
-    Test, TestRun, Toolchain,
+    Test, TestRun, Toolchain, Workspace,
 };
 
 /// The configuration file name.
@@ -110,6 +111,21 @@ pub trait Files {
 
     /// The file's text, or why it could not be read.
     fn read(&self, path: &Path) -> std::io::Result<String>;
+
+    /// The folders directly inside `dir`; none when it cannot be listed. Workspace members
+    /// written with `*` are found through it.
+    fn dirs(&self, dir: &Path) -> Vec<PathBuf> {
+        let mut dirs: Vec<PathBuf> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.is_dir())
+            .collect();
+
+        dirs.sort();
+        dirs
+    }
 }
 
 /// [`Files`] over the real file system.
@@ -179,6 +195,9 @@ pub struct Loaded {
     pub notes: Vec<String>,
     /// What the [`Check`]s run at load found wrong, one message each.
     pub problems: Vec<String>,
+    /// The workspace root, when this file is one's root or one of its members. `config` then
+    /// holds the workspace's shared tables laid under the file's own (see [`workspace`]).
+    pub workspace_root: Option<PathBuf>,
 }
 
 impl Loaded {
@@ -195,7 +214,7 @@ impl Loaded {
 
 /// The text of a config file that exists; one that cannot be read (permissions, not UTF-8) is an
 /// error rather than empty settings.
-fn read(fs: &dyn Files, path: &Path) -> Result<String, ConfigError> {
+pub(crate) fn read(fs: &dyn Files, path: &Path) -> Result<String, ConfigError> {
     fs.read(path).map_err(|error| ConfigError {
         path: path.to_path_buf(),
         message: format!("the file could not be read: {error}"),
@@ -236,6 +255,7 @@ pub fn load_at_checked(
         path,
         message,
     })?;
+    let (config, workspace_root) = workspace::inherit(fs, &location.dir, &text, config)?;
     let problems = checks
         .iter()
         .filter_map(|check| check(&config, &location.dir).err())
@@ -246,6 +266,7 @@ pub fn load_at_checked(
         location,
         notes: Vec::new(),
         problems,
+        workspace_root,
     })
 }
 

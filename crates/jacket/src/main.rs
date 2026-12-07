@@ -23,6 +23,7 @@ mod toolchain;
 mod tools;
 mod update;
 mod upgrade;
+mod workspace;
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -44,10 +45,30 @@ fn main() -> ExitCode {
 }
 
 fn run(args: Vec<OsString>) -> ExitCode {
-    let Ok(cwd) = std::env::current_dir() else {
+    let Ok(mut cwd) = std::env::current_dir() else {
         crate::status::error("cannot read the current directory");
         return ExitCode::from(2);
     };
+    let (args, package) = match workspace::take_package(args) {
+        Ok(taken) => taken,
+        Err(error) => return commands::fail(error),
+    };
+
+    // `-p NAME` runs the command from that member's folder, as if `cd` had been used.
+    if let Some(name) = package {
+        let moved = workspace::member_dir(&cwd, &name).and_then(|dir| {
+            std::env::set_current_dir(&dir)
+                .map_err(|e| format!("cannot enter {}: {e}", dir.display()))
+                .map(|()| dir)
+        });
+
+        match moved {
+            Ok(dir) => cwd = dir,
+            Err(error) => return commands::fail(error),
+        }
+    } else if let Some(code) = workspace::fan_out(&args, &cwd) {
+        return code;
+    }
 
     if let Some(command) = args.first().and_then(|a| a.to_str())
         && TOOL_COMMANDS.contains(&command)
@@ -158,7 +179,13 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
 
     match command {
         "lint" => return run_tool(tools::JAILINT, "lint", args),
-        "fmt" => return run_tool(tools::JAIFMT, "fmt", args),
+        "fmt" => {
+            return run_tool(
+                tools::JAIFMT,
+                "fmt",
+                &workspace::fmt_args(args, loaded.as_ref()),
+            );
+        }
         "lsp" => return run_tool(tools::JAILSP, "lsp", args),
         _ => {}
     }

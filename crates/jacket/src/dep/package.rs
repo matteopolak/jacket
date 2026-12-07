@@ -40,6 +40,119 @@ pub fn read(dir: &Path) -> Option<Manifest> {
     read_text(&std::fs::read_to_string(dir.join(FILE_NAME)).ok()?)
 }
 
+/// The manifest of a workspace member's folder, with its workspace's shared tables applied
+/// (a member's `version` or `jacket-version` may come from `[workspace.package]`).
+pub fn read_member(dir: &Path) -> Option<Manifest> {
+    let location = jacket_config::Location {
+        dir: dir.to_path_buf(),
+    };
+    let loaded = jacket_config::load_at(&jacket_config::Disk, location).ok()?;
+
+    Some(Manifest {
+        package: loaded.config.package,
+        dependencies: loaded.config.dependencies,
+    })
+}
+
+/// Whether a workspace member is offered as a dependency: a member marked `publish = false` is
+/// internal to its repository.
+fn published(member: &jacket_config::workspace::Member) -> bool {
+    read_member(&member.dir).is_none_or(|m| m.package.publish != Some(false))
+}
+
+/// The package names of the workspace at `checkout` that can be depended on; empty when it is
+/// not a workspace.
+pub fn member_names(checkout: &Path) -> Vec<String> {
+    jacket_config::workspace::members(&jacket_config::Disk, checkout)
+        .map(|found| {
+            found
+                .into_iter()
+                .filter(published)
+                .map(|m| m.name)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Where the module `name` of a repository is, relative to `checkout`. A repository that
+/// declares a `[workspace]` is asked first: the member whose package name is `name`, followed by
+/// its own `[package] module` when it has one. Any other repository is read by convention, as
+/// `modules/<name>` and then `<name>`, each holding a `module.jai`, so a repository needs no
+/// `jacket.toml`. A module is imported by its folder's name, so a member's folder must be
+/// called `name`.
+pub fn find_member(checkout: &Path, name: &str) -> Result<String, String> {
+    let members =
+        jacket_config::workspace::members(&jacket_config::Disk, checkout).unwrap_or_default();
+
+    if let Some(member) = members.iter().find(|m| m.name == name) {
+        if !published(member) {
+            return Err(format!(
+                "{name} is internal to the repository (`publish = false`), so it is not offered as a dependency"
+            ));
+        }
+
+        let folder = member
+            .dir
+            .strip_prefix(checkout)
+            .map_err(|_| "a member is outside the repository".to_string())?
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+
+        if folder.last().map(String::as_str) != Some(name) {
+            return Err(format!(
+                "member {name} lives in a folder called {}, but a module is imported by its folder's name",
+                folder.last().map_or("", String::as_str)
+            ));
+        }
+
+        let mut path = folder.join("/");
+
+        if let Some(module) = read_member(&member.dir).and_then(|m| m.package.module) {
+            let module = module.trim_matches('/');
+
+            if !module.is_empty() {
+                path = format!("{path}/{module}");
+            }
+        }
+
+        return Ok(path);
+    }
+
+    for dir in [format!("modules/{name}"), name.to_string()] {
+        if checkout.join(&dir).join("module.jai").is_file() {
+            return Ok(dir);
+        }
+    }
+
+    let mut found: Vec<String> = members
+        .into_iter()
+        .filter(published)
+        .map(|m| m.name)
+        .collect();
+
+    found.extend(conventional_modules(checkout));
+    found.sort();
+    found.dedup();
+
+    Err(if found.is_empty() {
+        format!("it has no module named {name}: no `modules/{name}/module.jai`")
+    } else {
+        format!("it has no module named {name}; it has {}", found.join(", "))
+    })
+}
+
+/// The folder names under `modules/` that hold a `module.jai`.
+fn conventional_modules(checkout: &Path) -> Vec<String> {
+    std::fs::read_dir(checkout.join("modules"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().join("module.jai").is_file())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect()
+}
+
 /// Where the module of a checkout is, relative to its root: `""` for the root itself.
 pub fn find_module(
     checkout: &Path,

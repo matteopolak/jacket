@@ -14,6 +14,15 @@ pub(super) struct Inspected {
     pub module: Option<String>,
 }
 
+/// Which module of the checkout `add` was asked for.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Wanted<'a> {
+    /// `--module`, or the entry's `module`: the folder holding `module.jai`.
+    pub module: Option<&'a str>,
+    /// The package name of a workspace member.
+    pub member: Option<&'a str>,
+}
+
 /// Reads the checkout's `jacket.toml` as data and refuses what this jacket cannot use.
 pub(super) fn inspect(
     ctx: &mut Ctx,
@@ -21,11 +30,42 @@ pub(super) fn inspect(
     name: &str,
     explicit: bool,
     path: &SubPath,
-    asked_module: Option<&str>,
+    wanted: Wanted,
     tag: Option<&str>,
 ) -> Result<Inspected> {
+    let Wanted {
+        module: asked_module,
+        member,
+    } = wanted;
     let checkout = path.under(&project.dir);
-    let manifest = package::read(&checkout).unwrap_or_default();
+    let member_module = member
+        .map(|member| package::find_member(&checkout, member))
+        .transpose()
+        .map_err(|why| {
+            DepError::new(format!("{name}: {why}"))
+                .note("name a module of the repository: `jacket dep add <repository>#<module>`")
+        })?;
+    let manifest = match &member_module {
+        Some(module) => {
+            jacket_config::workspace::member_of(&jacket_config::Disk, &checkout, module)
+                .and_then(|dir| package::read_member(&dir))
+        }
+        None => package::read(&checkout),
+    }
+    .unwrap_or_default();
+    let asked_module = member_module.as_deref().or(asked_module);
+
+    if member.is_none() && asked_module.is_none() && manifest.package.module.is_none() {
+        let members = package::member_names(&checkout);
+
+        if !members.is_empty() && !checkout.join("module.jai").is_file() {
+            return Err(DepError::new(format!(
+                "{name}: the repository is a workspace of several modules: {}",
+                members.join(", ")
+            ))
+            .note("name the one you want: `jacket dep add <repository>#<module>`"));
+        }
+    }
 
     package::check_jacket_version(&manifest.package, env!("CARGO_PKG_VERSION"))
         .map_err(|why| DepError::new(format!("{name}: {why}")))?;
@@ -64,12 +104,13 @@ pub(super) fn inspect(
     }
 
     let record = (!module.is_empty()
-        && manifest
-            .package
-            .module
-            .as_deref()
-            .map(|m| m.trim_matches('/'))
-            != Some(&module))
+        && (member.is_some()
+            || manifest
+                .package
+                .module
+                .as_deref()
+                .map(|m| m.trim_matches('/'))
+                != Some(&module)))
     .then_some(module.clone());
     let mut found = Inspected {
         name: name.to_string(),

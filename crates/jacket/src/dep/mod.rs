@@ -2,6 +2,7 @@
 //!
 //! The submodule's commit (its gitlink) is the lock. Every command takes its git access through
 //! [`git::Git`], so unit tests use a fake and never start a process.
+mod adopt;
 mod check;
 mod commands;
 mod dedupe;
@@ -29,7 +30,8 @@ use jacket_config::{Config, Disk, FILE_NAME};
 pub enum Action {
     /// Add a git dependency as a submodule and an entry in `[dependencies]`
     Add {
-        /// `user/repo` (GitHub), `host/path` or a URL, with an optional `@range`, `@tag` or `@rev`
+        /// `user/repo` (GitHub), `host/path` or a URL, with an optional `#Module` for one of several
+        /// modules in the repository, and an optional `@range`, `@tag` or `@rev`
         #[arg(value_parser = spec::parse)]
         spec: spec::Spec,
         /// The module's name and folder under `modules/` (default: the repository's name)
@@ -149,12 +151,28 @@ pub struct Project {
     pub file: PathBuf,
     /// The file's text, which edits start from so that comments and layout survive.
     pub text: String,
-    /// `text` parsed.
+    /// `text` parsed. In a workspace, `dependencies` holds `[workspace.dependencies]`: that is
+    /// what `dep` manages, as one submodule per entry under the root.
     pub config: Config,
+    /// The table of `jacket.toml` the entries live in: `dependencies`, or `workspace.dependencies`
+    /// when the file is a workspace root.
+    pub table: &'static str,
+}
+
+/// `config` as `dep` sees it, and the table its entries are written to: a workspace root's
+/// `[workspace.dependencies]` stand in for `[dependencies]`.
+fn view(mut config: Config) -> (Config, &'static str) {
+    if config.workspace.members.is_empty() {
+        return (config, "dependencies");
+    }
+
+    config.dependencies = std::mem::take(&mut config.workspace.dependencies);
+    (config, "workspace.dependencies")
 }
 
 impl Project {
-    /// Reads the nearest `jacket.toml` at or above `cwd`.
+    /// Reads the nearest `jacket.toml` at or above `cwd`, or the root of the workspace that file
+    /// belongs to: a workspace's dependencies are pinned once, at its root.
     ///
     /// Fails when there is none, it cannot be read or parsed, or a `[dependencies]` entry is not
     /// usable (see `check_entries`).
@@ -165,11 +183,20 @@ impl Project {
                     .note("run `jacket init` to create a project"),
             );
         };
+        let location = match jacket_config::workspace::root_of(&Disk, &location.dir)
+            .map_err(|e| DepError::new(e.to_string()))?
+        {
+            Some((root, _)) => jacket_config::Location {
+                dir: root,
+            },
+            None => location,
+        };
         let file = location.file();
         let text = std::fs::read_to_string(&file)
             .map_err(|e| DepError::new(format!("could not read {}: {e}", file.display())))?;
         let (config, _) = jacket_config::parse_noting(&text)
             .map_err(|e| DepError::new(format!("{}: {e}", file.display())))?;
+        let (config, table) = view(config);
 
         check_entries(&config)?;
         Ok(Self {
@@ -177,6 +204,7 @@ impl Project {
             file,
             text,
             config,
+            table,
         })
     }
 
@@ -188,9 +216,11 @@ impl Project {
         std::fs::write(&self.file, &text)
             .map_err(|e| DepError::new(format!("could not write {}: {e}", self.file.display())))?;
         let config = jacket_config::parse_noting(&text).map_err(DepError::new)?.0;
+        let (config, table) = view(config);
 
         check_entries(&config)?;
         self.config = config;
+        self.table = table;
         self.text = text;
         Ok(())
     }
@@ -268,10 +298,23 @@ pub fn require_checked_out(config: &Config, dir: &Path) -> std::result::Result<(
     let mut missing: Vec<String> = Vec::new();
 
     for (name, entry) in &config.dependencies {
-        let path = commands::path_of(name, entry).map_err(|e| e.message)?;
+        // A workspace dependency's folder is written relative to the member that uses it.
+        let (shown, at) = if entry.workspace {
+            let path = entry
+                .path
+                .clone()
+                .unwrap_or_else(|| format!("modules/{name}"));
+            let at = dir.join(&path);
 
-        if !path.under(dir).join(".git").exists() {
-            missing.push(path.to_string());
+            (path, at)
+        } else {
+            let path = commands::path_of(name, entry).map_err(|e| e.message)?;
+
+            (path.to_string(), path.under(dir))
+        };
+
+        if !at.join(".git").exists() {
+            missing.push(shown);
         }
     }
 

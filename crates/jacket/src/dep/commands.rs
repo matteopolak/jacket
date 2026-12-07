@@ -4,12 +4,13 @@ use std::path::Path;
 
 use jacket_config::Dependency;
 
+use super::adopt::{fresh_seed, init};
 use super::check;
 use super::dedupe;
 use super::forge::{self, Repo};
 use super::git::Git;
 use super::git::RemoteTag;
-use super::inspect::{inspect, requirements};
+use super::inspect::{Wanted, inspect, requirements};
 use super::package;
 use super::policy::{self, Policy};
 use super::resolve::{self, Ask, Asked, Reading, Recorded};
@@ -271,7 +272,7 @@ impl Gate {
 
     /// The error for a version the policy does not accept. `entry` is what the override note
     /// shows: the entry as it would read with the waiver.
-    fn refuse(&self, subject: &str, verdict: &Verdict, waived: &Dependency) -> DepError {
+    pub(super) fn refuse(&self, subject: &str, verdict: &Verdict, waived: &Dependency) -> DepError {
         let message = match verdict {
             Verdict::TooNew {
                 age,
@@ -524,11 +525,21 @@ fn add(
         scheme,
         tag_prefix,
     } = options;
+    let member = parsed.module.clone();
+
+    if member.is_some() && (name.is_some() || module.is_some()) {
+        return Err(DepError::new(
+            "`repo#Module` names the module and its folder, so --name and --module do not apply",
+        ));
+    }
+
     // A relative local path is read from where the user typed it, once.
     let source = parsed.git.resolved(cwd);
     let url = source.url();
-    let explicit = name.is_some();
-    let name = name.unwrap_or_else(|| source.name());
+    // A module of a workspace repository is imported by its package name, and every module of
+    // one repository lives in the one submodule named for the repository.
+    let explicit = name.is_some() || member.is_some();
+    let name = member.clone().or(name).unwrap_or_else(|| source.name());
 
     if name.is_empty() || name.contains(['/', '\\']) || name == "." || name == ".." {
         return Err(
@@ -541,16 +552,27 @@ fn add(
         return Err(DepError::new(format!("`{name}` is already a dependency")));
     }
 
-    let path = SubPath::parse(&format!("modules/{name}")).map_err(DepError::new)?;
+    let path = SubPath::parse(&format!(
+        "modules/{}",
+        member.as_ref().map_or(name.clone(), |_| source.name())
+    ))
+    .map_err(DepError::new)?;
     let known = ctx.git.submodules(&project.dir)?;
+    // Another module of this repository is already checked out there.
+    let joining = member.is_some()
+        && project.config.dependencies.iter().any(|(other, entry)| {
+            path_of(other, entry).is_ok_and(|own| own == path)
+                && source_of(entry).is_ok_and(|own| own.same_repo(&source))
+        });
 
-    if known.iter().any(|s| s.path == path) {
+    if !joining && known.iter().any(|s| s.path == path) {
         return Err(DepError::new(format!("{path} is already a submodule"))
             .note("`jacket dep init` adopts existing submodules"));
     }
 
     let full = project.dir.join(&path);
-    let vendored = full.exists() && full.read_dir().is_ok_and(|mut d| d.next().is_some());
+    let vendored =
+        !joining && full.exists() && full.read_dir().is_ok_and(|mut d| d.next().is_some());
 
     if vendored && !explicit {
         return Err(
@@ -560,10 +582,23 @@ fn add(
         );
     }
 
+    let tags = ctx.git.remote_tags(&url)?;
+    // A repository that tags its modules separately (`Foo-v1.2.0`) is read by that prefix; one
+    // that tags the whole repository is read as any other.
+    let tag_prefix = tag_prefix.or_else(|| {
+        member
+            .as_ref()
+            .map(|member| format!("{member}-"))
+            .filter(|prefix| {
+                tags.iter()
+                    .any(|t| t.name.as_str().starts_with(prefix.as_str()))
+            })
+    });
     let mut entry = Dependency {
         git: source.to_string(),
         scheme: scheme.map(|s| s.name().to_string()),
         tag_prefix,
+        path: member.is_some().then(|| path.to_string()),
         module,
         min_release_age,
         ..Dependency::default()
@@ -583,8 +618,39 @@ fn add(
         ..project.config.resolver.clone()
     };
     let gate = Gate::from_resolver(&resolver, &name, &entry, &url)?.with_flag();
-    let tags = ctx.git.remote_tags(&url)?;
+    // A module joining a checkout is pinned at the commit already there: only the releases on
+    // that commit are candidates.
+    let (tags, shared_head) = if joining {
+        let head = ctx.git.head(&project.dir, &path)?;
+        let here: Vec<RemoteTag> = tags.into_iter().filter(|t| t.commit == head).collect();
+
+        (here, Some(head))
+    } else {
+        (tags, None)
+    };
     let ask = resolve::classify(&reading, &tags, parsed.at.as_ref())?;
+
+    if let Some(head) = &shared_head {
+        let released = match &ask {
+            Ask::Tag(tag) => tags.iter().any(|t| &t.name == tag),
+            Ask::Range(requirement) => {
+                !resolve::matching(&reading, &tags, Some(requirement.range())).is_empty()
+            }
+            Ask::Latest => !resolve::matching(&reading, &tags, None).is_empty(),
+            Ask::Rev(rev) => head.starts_with(rev),
+        };
+
+        if !released {
+            return Err(DepError::new(format!(
+                "no release of {name} is at {path}'s commit {}",
+                short(head)
+            ))
+            .note(format!(
+                "modules of one repository share one commit: tag {name}'s release on it, or move them together with `jacket dep update`"
+            )));
+        }
+    }
+
     let pin = match pick(ctx, &gate, &url, &reading, &tags, ask) {
         Ok(pin) => pin,
         Err(error) => {
@@ -606,7 +672,7 @@ fn add(
             .map_err(|e| DepError::new(format!("{path} already exists: {e}")))?;
     }
 
-    if let Err(error) = ctx.git.add(&project.dir, &url, &path, &pin.commit) {
+    if !joining && let Err(error) = ctx.git.add(&project.dir, &url, &path, &pin.commit) {
         return Err(undone(ctx, project, &undo, vendored, error));
     }
 
@@ -626,7 +692,10 @@ fn add(
         &name,
         explicit,
         &path,
-        entry.module.as_deref(),
+        Wanted {
+            module: entry.module.as_deref(),
+            member: member.as_deref(),
+        },
         tag_now.as_deref(),
     ) {
         Ok(found) => found,
@@ -642,11 +711,11 @@ fn add(
         return Err(undone(ctx, project, &undo, vendored, error));
     }
 
-    if path.as_str() != format!("modules/{name}") {
+    if member.is_none() && path.as_str() != format!("modules/{name}") {
         entry.path = Some(path.to_string());
     }
 
-    let mut text = match manifest::set_dependency(&project.text, &name, &entry) {
+    let mut text = match manifest::set_dependency(&project.text, project.table, &name, &entry) {
         Ok(text) => text,
         Err(error) => {
             return Err(undone(ctx, project, &undo, vendored, DepError::new(error)));
@@ -721,14 +790,21 @@ fn remove(ctx: &mut Ctx, project: &mut Project, name: &str) -> Result<()> {
 
     let path = path_of(name, entry)?;
     let known = ctx.git.submodules(&project.dir)?;
+    // Other modules of the same repository keep using the submodule.
+    let siblings = project
+        .config
+        .dependencies
+        .iter()
+        .filter(|(other, e)| other.as_str() != name && path_of(other, e).is_ok_and(|p| p == path))
+        .count();
     let before = Snapshot::take(ctx, project)?;
-    let (text, _) = manifest::remove_dependency(&project.text, name);
+    let (text, _) = manifest::remove_dependency(&project.text, project.table, name);
 
     project.save(text)?;
     // The entry stays until the submodule is gone, and a package that cannot be shared without it
     // brings both back.
     let result = (|| {
-        if known.iter().any(|s| s.path == path) {
+        if siblings == 0 && known.iter().any(|s| s.path == path) {
             ctx.git.remove(&project.dir, &path)?;
         }
 
@@ -739,7 +815,15 @@ fn remove(ctx: &mut Ctx, project: &mut Project, name: &str) -> Result<()> {
         return Err(before.restore(ctx, project, error));
     }
 
-    say(ctx, format!("removed {name} ({path})"));
+    if siblings > 0 {
+        say(
+            ctx,
+            format!("removed {name}; {path} stays for the other modules of its repository"),
+        );
+    } else {
+        say(ctx, format!("removed {name} ({path})"));
+    }
+
     Ok(())
 }
 
@@ -972,7 +1056,8 @@ fn apply(ctx: &mut Ctx, project: &mut Project, plan: &Planned, keep_range: bool)
         }),
         ..entry.clone()
     };
-    let text = manifest::set_dependency(&project.text, name, &updated).map_err(DepError::new)?;
+    let text = manifest::set_dependency(&project.text, project.table, name, &updated)
+        .map_err(DepError::new)?;
 
     project.save(text)?;
     let head = ctx.git.head(&project.dir, path)?;
@@ -1017,6 +1102,19 @@ fn update(
         return Err(DepError::new("--to needs one dependency name"));
     }
 
+    // Modules of one repository share a checkout, so they move together.
+    let mut names = names;
+
+    for name in names.clone() {
+        let path = path_of(&name, &project.config.dependencies[&name])?;
+
+        for (other, entry) in &project.config.dependencies {
+            if !entry.shared && !names.contains(other) && path_of(other, entry)? == path {
+                names.push(other.clone());
+            }
+        }
+    }
+
     let known = ctx.git.submodules(&project.dir)?;
     let mut gates = Vec::new();
 
@@ -1027,6 +1125,8 @@ fn update(
             .or_else(|| entry.min_release_age.clone()),
         ..entry.clone()
     };
+
+    let checked = names.clone();
 
     for name in &names {
         let entry = with_flag(&project.config.dependencies[name]);
@@ -1156,6 +1256,38 @@ fn update(
         });
     }
 
+    // Modules sharing a checkout must land on one commit, moved or not.
+    let mut landing: Vec<(String, SubPath, String)> = Vec::new();
+
+    for name in &checked {
+        let path = path_of(name, &project.config.dependencies[name])?;
+        let commit = plans
+            .iter()
+            .find(|plan| &plan.name == name)
+            .map(|plan| plan.next.commit.as_str().to_string())
+            .or_else(|| {
+                known
+                    .iter()
+                    .find(|s| s.path == path)
+                    .map(|s| s.commit.as_str().to_string())
+            });
+
+        if let Some(commit) = commit {
+            if let Some((other, _, there)) = landing.iter().find(|(_, p, there)| {
+                *p == path && !(there.starts_with(&commit) || commit.starts_with(there.as_str()))
+            }) {
+                return Err(DepError::new(format!(
+                    "{other} and {name} share {path} but would land on different commits ({} and {})",
+                    short(there),
+                    short(&commit)
+                ))
+                .note("modules of one repository share one commit: tag their releases on the same commit"));
+            }
+
+            landing.push((name.clone(), path, commit));
+        }
+    }
+
     // Every remote has been asked and every version chosen; only now does anything change.
     let before = Snapshot::take(ctx, project)?;
     let mut lines = Vec::new();
@@ -1165,8 +1297,8 @@ fn update(
         }
 
         for (name, entry) in &recorded {
-            let text =
-                manifest::set_dependency(&project.text, name, entry).map_err(DepError::new)?;
+            let text = manifest::set_dependency(&project.text, project.table, name, entry)
+                .map_err(DepError::new)?;
 
             project.save(text)?;
             lines.push(format!(
@@ -1204,7 +1336,9 @@ fn sync(ctx: &mut Ctx, project: &Project) -> Result<()> {
             .note(format!("run `jacket dep remove {name}` and add it again")));
         }
 
-        paths.push(path);
+        if !paths.contains(&path) {
+            paths.push(path);
+        }
     }
 
     if paths.is_empty() {
@@ -1215,169 +1349,5 @@ fn sync(ctx: &mut Ctx, project: &Project) -> Result<()> {
     ctx.git.sync(&project.dir, &paths)?;
     dedupe::checkout_nested(ctx, project)?;
     say(ctx, format!("checked out {} dependencies", paths.len()));
-    Ok(())
-}
-
-/// The module folders a compile searches by itself: `<dir>/modules` and `[project] import_path`.
-pub(super) fn module_folders(project: &Project) -> Vec<String> {
-    let mut folders = vec!["modules".to_string()];
-
-    for dir in &project.config.project.import_path.0 {
-        let dir = dir.trim_end_matches('/').trim_start_matches("./");
-
-        if !dir.is_empty() && !folders.iter().any(|f| f == dir) {
-            folders.push(dir.to_string());
-        }
-    }
-
-    folders
-}
-
-/// A random lowercase-and-digit text, for `[resolver] seed`.
-fn fresh_seed() -> String {
-    use std::hash::{BuildHasher, Hasher};
-    let mut seed = String::new();
-    let state = std::collections::hash_map::RandomState::new();
-
-    while seed.len() < 8 {
-        let mut hasher = state.build_hasher();
-
-        hasher.write_usize(seed.len());
-        let mut n = hasher.finish();
-
-        for _ in 0..4 {
-            seed.push(char::from_digit((n % 36) as u32, 36).unwrap_or('0'));
-            n /= 36;
-        }
-    }
-
-    seed
-}
-
-fn init(ctx: &mut Ctx, project: &mut Project, reseed: bool) -> Result<()> {
-    let known = ctx.git.submodules(&project.dir)?;
-    let folders = module_folders(project);
-
-    // The seed is part of the policy the adopted versions are checked against, so it is chosen
-    // first and written with the entries.
-    let fresh = (reseed || project.config.resolver.seed.is_none()).then(fresh_seed);
-    let resolver = jacket_config::Resolver {
-        seed: fresh
-            .clone()
-            .or_else(|| project.config.resolver.seed.clone()),
-        ..project.config.resolver.clone()
-    };
-    let mut text = project.text.clone();
-    let mut adopted = 0;
-
-    for sub in &known {
-        let folder = sub.path.parent().unwrap_or("");
-
-        if !folders.iter().any(|f| f == folder) {
-            continue;
-        }
-
-        let name = sub.path.name().to_string();
-        let mut listed = false;
-
-        for e in project.config.dependencies.values() {
-            listed |= path_of(&name, e)? == sub.path;
-        }
-
-        if listed || project.config.dependencies.contains_key(&name) {
-            continue;
-        }
-
-        let Some(url) = &sub.url else {
-            continue;
-        };
-        let mut entry = Dependency {
-            git: url.to_string(),
-            path: (sub.path.as_str() != format!("modules/{name}")).then(|| sub.path.to_string()),
-            ..Dependency::default()
-        };
-        let tag = if ctx.git.initialised(&project.dir, &sub.path)? {
-            resolved_tag(ctx.git, project, &entry, &sub.path, &sub.commit)
-        } else {
-            None
-        };
-
-        match tag {
-            Some(tag) => entry.tag = Some(tag),
-            None => entry.rev = Some(short(&sub.commit).to_string()),
-        }
-
-        let gate = Gate::from_resolver(&resolver, &name, &entry, &url_of(project, &entry)?)?;
-        let (subject, verdict) = match &entry.tag {
-            Some(tag) => (tag.clone(), gate.check(ctx, tag, &sub.commit)),
-            None if gate.active() => (
-                format!("rev {}", short(&sub.commit)),
-                Verdict::Unknown("a commit has no release, so no recorded publish time".into()),
-            ),
-            None => (String::new(), Verdict::Allowed),
-        };
-
-        if !matches!(verdict, Verdict::Allowed) {
-            let error = gate.refuse(&subject, &verdict, &entry);
-            let _ = writeln!(ctx.err, "warning: {}", error.message);
-
-            for note in &error.notes {
-                let mut lines = note.lines();
-                let _ = writeln!(ctx.err, "note: {}", lines.next().unwrap_or(""));
-
-                for rest in lines {
-                    let _ = writeln!(ctx.err, "      {rest}");
-                }
-            }
-        }
-
-        text = manifest::set_dependency(&text, &name, &entry).map_err(DepError::new)?;
-        say(ctx, format!("adopted {name} ({})", asked(&entry)));
-        adopted += 1;
-    }
-
-    for folder in &folders {
-        let dir = project.dir.join(folder);
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        let mut vendored: Vec<String> = entries
-            .filter_map(std::result::Result::ok)
-            .filter(|e| {
-                let path = e.path();
-
-                !known.iter().any(|s| project.dir.join(&s.path) == path)
-                    && (path.join("module.jai").is_file()
-                        || path.extension().is_some_and(|x| x == "jai"))
-            })
-            .map(|e| format!("{folder}/{}", e.file_name().to_string_lossy()))
-            .filter(|p| {
-                !project
-                    .config
-                    .dependencies
-                    .iter()
-                    .any(|(n, e)| path_of(n, e).is_ok_and(|own| own.as_str() == p))
-            })
-            .collect();
-
-        vendored.sort();
-
-        for path in vendored {
-            say(ctx, format!("vendored, not managed: {path}"));
-        }
-    }
-
-    if let Some(seed) = &fresh {
-        text = manifest::set_seed(&text, seed);
-    }
-
-    if text != project.text {
-        project.save(text)?;
-    }
-
-    if adopted == 0 {
-        say(ctx, "no submodules to adopt".into());
-    }
-
     Ok(())
 }

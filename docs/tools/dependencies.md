@@ -21,7 +21,7 @@ Commit the changes to `jacket.toml`, `.gitmodules` and the submodules yourself. 
 
 | Command | Does |
 | --- | --- |
-| `jacket dep add <spec> [--name N] [--module P] [--scheme S] [--tag-prefix T] [--min-release-age AGE]` | Adds a submodule and an entry. `<spec>` is `user/repo`, a host path or a URL, with an optional `@<version-or-range>`, `@<tag>` or `@<rev>`. See below for how the version is chosen. |
+| `jacket dep add <spec> [--name N] [--module P] [--scheme S] [--tag-prefix T] [--min-release-age AGE]` | Adds a submodule and an entry. `<spec>` is `user/repo`, a host path or a URL, with an optional `#Module` and an optional `@<version-or-range>`, `@<tag>` or `@<rev>`. See below for how the version is chosen. `#Module` takes one of several modules in a repository; see [Several modules in one repository](#several-modules-in-one-repository). |
 | `jacket dep remove <name>` | Deinits the submodule and removes its folder and entry. |
 | `jacket dep list [--all-tags] [--offline]` | Shows each dependency: name, asked-for version, resolved tag and commit, path, and the newer version the range allows. Then it shows a line per requirement in a dependency's own `[dependencies]`; see [Shared dependencies](#shared-dependencies-dedupe) for how those read with dedupe on. |
 | `jacket dep update [name] [--to <tag>] [--min-release-age AGE]` | Moves the submodule and the entry to the newest version the range and policy allow. |
@@ -53,7 +53,7 @@ A build that finds a managed submodule uninitialised fails with the note `run ja
 - **Builds never touch the network.** `dep add`, `update` and `init` fetch, and only when you run them. `dep check` also asks each remote for its tags (to find moved ones) unless you pass `--offline`. Builds use the pinned commits. An uninitialised submodule is an error, never a fetch.
 - **Nothing is committed for you.** `dep` edits `jacket.toml` and the submodules. You commit them.
 - **Nothing is accepted quietly.** A version that fails the policy, or whose age can't be checked, is an error with a note giving the override. This holds even when you named the version.
-- **A dependency's `jacket.toml` is data.** `dep` reads its `[package]` and `[dependencies]` tables and nothing else. A dependency can never change how the program that uses it builds. A dependency's `jacket.toml` that cannot be read or parsed, or that has an unknown key in `[package]`, is an error naming the file. A dependency with no `jacket.toml` adds nothing.
+- **A dependency's `jacket.toml` is data.** `dep` reads its `[package]` and `[dependencies]` tables, and the member list of its `[workspace]`, and nothing else. A dependency can never change how the program that uses it builds. A dependency's `jacket.toml` that cannot be read or parsed, or that has an unknown key in `[package]`, is an error naming the file. A dependency with no `jacket.toml` adds nothing.
 - **A relative local path is read from one place.** `jacket dep add ../lib` records the absolute path, so every command reaches the same repository.
 
 ### Git and authentication
@@ -250,9 +250,77 @@ Sharing is on by default. Set `[resolver] dedupe = false` to turn it off.
 - **Disagreeing schemes, a pinned entry the requirer rejects, and a moved shared tag.** Each is an error naming the packages.
 - **A fresh clone.** `dep sync` checks out the shared copies and leaves the nested ones empty.
 
+## Workspaces
+
+A workspace is several packages in one repository, with the settings they share written once at the root. It works for your own project and for a repository you depend on.
+
+```toml
+# jacket.toml at the root
+[workspace]
+members = ["modules/*", "apps/editor"]   # folders with a jacket.toml; `*` matches within one part
+
+[workspace.lint]                         # applies to every member
+max-nesting = 4
+
+[workspace.package]
+jacket-version = ">=0.46"
+
+[workspace.dependencies]                 # pinned once, as one submodule under the root
+json = { git = "someone/json", version = "^1.2" }
+```
+
+```toml
+# modules/Parser/jacket.toml
+[package]
+name = "Parser"
+
+[lint]
+max-nesting = 6                          # overrides the workspace's value; other keys are inherited
+
+[dependencies]
+json = { workspace = true }              # the root's pin; may add `version = "^1.4"` to narrow it
+```
+
+### Design
+
+- **Settings are inherited, with a member's own keys winning.** `[workspace.lint]`, `[workspace.format]`, `[workspace.test]`, `[workspace.target.<name>]`, `[workspace.profile.<name>]`, `[workspace.package]` and the other tables of [jacket.toml](jacket.md#jackettoml) apply to every member and to the root. A member's table of the same name overrides them key by key, and a list (such as `[[lint.overrides]]`) is replaced whole. Inheritance is implicit because these settings change how tools treat the code, and a monorepo wants them the same everywhere; opting in per key would put `lint = { workspace = true }` in every member. A member's `name`, `module` and `import-path` are never inherited.
+- **Dependencies are opt-in.** A dependency is a submodule on disk, so a member says which ones it uses with `name = { workspace = true }`. It may add `version` to narrow the pin, which must admit the pinned tag. Setting `git`, `tag`, `rev`, `path`, `module`, `scheme`, `tag-prefix` or `min-release-age` next to it, or pinning a workspace dependency's name itself, is an error: the pin changes in `[workspace.dependencies]`.
+- **The root is found by walking up.** A `jacket.toml` is a member when the nearest ancestor that has `[workspace] members` lists its folder. A folder that holds a git checkout of its own, such as a dependency under `modules/`, is never matched by `*`.
+- **Members import each other by package name.** The folder holding each member is added to the module search for the workspace's own files and for every member, so `#import "Parser"` works in any of them. A dependency's workspace never reaches your program this way: the compiler gets only the modules you added.
+- **A member can be internal.** `[package] publish = false` keeps a member out of reach of dependents: the workspace's own files import it as above, `jacket dep add repo#Name` refuses it by name, and the lists `dep add` prints of a repository's modules leave it out. Use it for shared support code, such as an `Example_Support` module that the programs in `examples/` import.
+- **`dep` works on the root.** Run in any member, `jacket dep add`, `update`, `remove`, `sync` and `check` read and write `[workspace.dependencies]` and the submodules under the root. Members write their own `{ workspace = true }` lines.
+
+Without a workspace the same result comes from a `modules/` folder beside the importing files: `examples/modules/Example_Support/` is found by `#import` in `examples/` first, and a consumer never gets a dependency's internal `modules/` folders on its import path.
+
+### Commands in a workspace
+
+- `-p NAME` (or `--package NAME`) runs `build`, `check`, `run`, `test`, `bench`, `lint`, `fmt` or `doc` from that member's folder. `NAME` is the package name, or the member's path from the root.
+- `jacket test`, `bench`, `lint` and `fmt` at the root, with no paths, run once per member in its folder, so each uses its own settings and dependencies. The status is the first failure.
+- `jaifmt` reads only a member's own `jacket.toml`. When a member inherits `[format]` keys, `jacket fmt` hands `jaifmt` the merged settings with `--set`, and `[format] ignore` is not applied to that member.
+- A member's profile can inherit only a built-in profile or one it defines itself.
+
+### Several modules in one repository
+
+`jacket dep add someone/repo#Foo@^1.2` takes the module `Foo` from a repository that holds several. The repository needs no `jacket.toml`. `Foo` is looked up in this order:
+
+1. The member of the repository's `[workspace]` whose package name is `Foo`, with its `[package] module` if it sets one.
+2. `modules/Foo/module.jai`.
+3. `Foo/module.jai` at the repository root.
+
+The entry records where it found the module:
+
+```toml
+Foo = { git = "github.com/someone/repo", version = "^1.2.0", path = "modules/repo", module = "modules/Foo" }
+```
+
+- The module is imported as `Foo`, the name of its folder. A workspace member whose package name differs from its folder's name is refused. Without `#Module`, a repository with a module at its root, or only one under `modules/`, is added as before; one with several and none at its root fails and lists them.
+- Modules from one repository share one submodule, under `modules/<repo>`, and so share one commit. `repo#Bar` joins the checkout only if a release of it is tagged on the checkout's commit. A repository that tags the whole repository (`v1.2.0`) satisfies this for every module. A repository that tags each module (`Foo-v1.2.0`, `Bar-v0.3.0`) is read by that prefix, which `add` sets as `tag-prefix` when it sees such tags; tag lockstep releases of several modules on the same commit.
+- `update` moves every module of a repository together, and fails naming both if their newest versions are on different commits. `remove` deletes the submodule with the last module that uses it.
+- [Sharing](#shared-dependencies-dedupe) treats each module as a dependency of its own, so a module needed by two packages is one copy. What a module's workspace member requires in its own `[dependencies]` is not shared; the repository root's `[dependencies]` are.
+
 ## Settings and environment variables
 
-- `[dependencies]`, `[resolver]` and `[package]` in `jacket.toml`, described above.
+- `[dependencies]`, `[resolver]`, `[package]` and `[workspace]` in `jacket.toml`, described above.
 - `GITHUB_TOKEN`, `GITLAB_TOKEN`: sent only to their own forge's API host.
 - `JACKET_FORGE_API`: replaces the forge API base URL, for tests.
 - The release-time cache is `dep-release-times.json` under `jacket/` in the user cache folder (`XDG_CACHE_HOME`, `~/Library/Caches` or `LOCALAPPDATA`).
@@ -267,6 +335,7 @@ Of the 190 projects in the corpus, 37 have tags. Of those, 27 use semver, 7 use 
 
 ## Changing it
 
+- **Workspaces:** `jacket_config::workspace` (member lookup, root discovery, inheritance, run by `load_at`), `jacket/src/workspace.rs` (`-p`, per-member runs) and `Project::open` in `dep/mod.rs`, which points `dep` at `[workspace.dependencies]`. Tests: `crates/jacket/tests/dep_workspace.rs`, `workspace_cli.rs`.
 - **A command:** `crates/jacket/src/dep/commands.rs` (`dispatch` is the table). The clap definitions are `Action` in `dep/mod.rs`. Git and forge access go through the `Git` and `Forge` traits (`dep/git.rs`, `dep/forge.rs`). Tests replace them with local bare repositories and a fake forge server (`crates/jacket/tests/dep_support/`).
 - **`jacket.toml` fields:** `Dependency`, `Resolver` and `Package` in `crates/jacket-config/src/schema.rs`, then `editors/vscode/scripts/build.ts` and `node scripts/build.ts schemas`. `dep/manifest.rs` writes entries as text. It touches only `[dependencies]` lines and `[resolver] seed`, so comments and layout survive. Add a new field to `manifest::inline` too.
 - **Versions and ranges:** `dep/version.rs` (schemes, `parse_tag`, `parse_range`) and `dep/resolve.rs` (`classify`, `matching`).

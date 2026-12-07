@@ -335,8 +335,9 @@ const jacket = {
       additionalProperties: {
         type: "object",
         additionalProperties: false,
-        required: ["git"],
+        anyOf: [{ required: ["git"] }, { required: ["workspace"] }],
         properties: {
+          workspace: { type: "boolean", markdownDescription: "`true` takes this entry from `[workspace.dependencies]`. Only `version` may also be set, to narrow the pinned one." },
           git: { type: "string", markdownDescription: "`user/repo` (GitHub), `host/path` (HTTPS), or a full URL or `git@...` address." },
           version: { type: "string", markdownDescription: "A version range in Cargo's spelling (`^1.2`, `~1.2.3`, `>=1.0, <2.0`, `=1.4.0`, `*`). The newest allowed tag is pinned. Use exactly one of `version`, `tag` and `rev`." },
           tag: { type: "string", markdownDescription: "An exact tag." },
@@ -361,6 +362,7 @@ const jacket = {
         "jacket-version": { type: "string", markdownDescription: "The jacket versions this package builds with (`>=0.40`). `jacket dep add` and `update` refuse it elsewhere." },
         platforms: { type: "array", items: { type: "string" }, markdownDescription: "The operating systems it supports (`linux`, `macos`, `windows`). Others get a warning." },
         "import-path": { type: "array", items: { type: "string" }, markdownDescription: "More module folders searched for this package's files only." },
+        publish: { type: "boolean", markdownDescription: "`false` keeps a workspace member internal: the workspace imports it, `jacket dep add` refuses it and module lists leave it out." },
       },
     },
     resolver: {
@@ -422,6 +424,19 @@ const jacket = {
         },
       },
     },
+  },
+};
+
+// `[workspace]` lists the member folders and holds, for every member, the tables that apply to
+// all of them: the same keys as the tables they stand for.
+const workspaceShared = ["package", "toolchain", "lint", "format", "experimental", "output", "test", "doc", "resolver", "target", "profile", "dependencies"];
+(jacket.properties as Record<string, unknown>).workspace = {
+  type: "object",
+  additionalProperties: false,
+  markdownDescription: "Several packages in one repository. Each table here applies to every member, and a member's own table overrides it key by key. `dependencies` are used by a member with `name = { workspace = true }`.",
+  properties: {
+    members: { type: "array", items: { type: "string" }, markdownDescription: "Member folders relative to this file; `*` matches within one path part (`modules/*`). Each holds a `jacket.toml`." },
+    ...Object.fromEntries(workspaceShared.map((name) => [name, (jacket.properties as Record<string, unknown>)[name]])),
   },
 };
 

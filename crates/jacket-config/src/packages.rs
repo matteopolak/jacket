@@ -37,6 +37,9 @@ pub fn dependency_dirs(base: &Path, config: &Config) -> Vec<(String, PathBuf)> {
 /// The tables of a dependency's `jacket.toml` that routing reads.
 #[derive(Default)]
 struct Tables {
+    /// The folder the file was read from, which its relative paths are relative to: the
+    /// dependency's own, or the member's when the dependency is a workspace's member.
+    base: PathBuf,
     package: Package,
     dependencies: BTreeMap<String, Dependency>,
 }
@@ -68,6 +71,7 @@ fn tables(text: &str) -> Result<Tables, String> {
     }
 
     Ok(Tables {
+        base: PathBuf::new(),
         package: config.package,
         dependencies: config.dependencies,
     })
@@ -156,15 +160,26 @@ fn admits(key: &str, copy: &Dependency, wanted: &Dependency) -> Result<bool, Ref
 }
 
 /// A dependency's tables; none for a dependency without a `jacket.toml`, an error naming the
-/// file when it cannot be read or parsed.
-fn read_tables(files: &dyn Files, dir: &Path) -> Result<Tables, ConfigError> {
-    let file = dir.join(FILE_NAME);
+/// file when it cannot be read or parsed. A module taken from a workspace repository is described
+/// by its member's file, not the repository root's.
+fn read_tables(files: &dyn Files, dir: &Path, entry: &Dependency) -> Result<Tables, ConfigError> {
+    let base = entry
+        .module
+        .as_deref()
+        .and_then(|module| crate::workspace::member_of(files, dir, module))
+        .unwrap_or_else(|| dir.to_path_buf());
+    let file = base.join(FILE_NAME);
 
     match files.read(&file) {
-        Ok(text) => tables(&text).map_err(|message| ConfigError {
-            path: file,
-            message,
-        }),
+        Ok(text) => tables(&text)
+            .map(|read| Tables {
+                base,
+                ..read
+            })
+            .map_err(|message| ConfigError {
+                path: file,
+                message,
+            }),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Tables::default()),
         Err(error) => Err(ConfigError {
             path: file,
@@ -193,6 +208,29 @@ pub fn dependency_roots(
     config: &Config,
 ) -> Result<Roots, ConfigError> {
     let mut roots = Roots::default();
+
+    // The members of a workspace import each other by package name, so the folder holding each
+    // member is searched, for the workspace's own files and for every member.
+    let workspace_root = if config.workspace.members.is_empty() {
+        // Loading the file already reported a workspace that cannot be read.
+        crate::workspace::root_of(files, base)
+            .ok()
+            .flatten()
+            .map(|(root, _)| root)
+    } else {
+        Some(base.to_path_buf())
+    };
+
+    if let Some(root) = workspace_root {
+        for member in crate::workspace::members(files, &root).unwrap_or_default() {
+            if let Some(parent) = member.dir.parent()
+                && !roots.modules.iter().any(|seen| seen == parent)
+            {
+                roots.modules.push(parent.to_path_buf());
+            }
+        }
+    }
+
     let mut copies: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
 
     for key in config.dependencies.keys() {
@@ -203,7 +241,7 @@ pub fn dependency_roots(
     let mut read: BTreeMap<&str, Tables> = BTreeMap::new();
 
     for (name, dir) in &dirs {
-        read.insert(name, read_tables(files, dir)?);
+        read.insert(name, read_tables(files, dir, &config.dependencies[name])?);
     }
 
     for (name, dir) in &dirs {
@@ -213,7 +251,7 @@ pub fn dependency_roots(
             .import_path
             .0
             .iter()
-            .map(|p| dir.join(p))
+            .map(|p| tables.base.join(p))
             .collect();
         // The shared copy (`foo`) is found through the program's roots; the others are reached
         // only by the packages routed to them.

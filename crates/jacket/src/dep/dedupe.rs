@@ -560,7 +560,7 @@ fn round(ctx: &mut Ctx, project: &mut Project, fresh: bool) -> Result<bool> {
 
         ctx.git.remove(&project.dir, &path)?;
         prune_empty_parents(project, &path);
-        let (text, _) = manifest::remove_dependency(&project.text, &key);
+        let (text, _) = manifest::remove_dependency(&project.text, project.table, &key);
 
         project.save(text)?;
         say(ctx, format!("removed shared {key} (no package needs it)"));
@@ -755,7 +755,8 @@ fn put(
         path: (key != name).then(|| path.as_str().to_string()),
         ..common.clone()
     };
-    let text = manifest::set_dependency(&project.text, &key, &entry).map_err(DepError::new)?;
+    let text = manifest::set_dependency(&project.text, project.table, &key, &entry)
+        .map_err(DepError::new)?;
 
     project.save(text)?;
     let shown = pin

@@ -478,6 +478,7 @@ mod tests {
             },
             notes: Vec::new(),
             problems: Vec::new(),
+            workspace_root: None,
         }
     }
 

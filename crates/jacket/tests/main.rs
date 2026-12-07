@@ -33,6 +33,8 @@ mod dep_submodules;
 mod dep_support;
 #[path = "dep_versions.rs"]
 mod dep_versions;
+#[path = "dep_workspace.rs"]
+mod dep_workspace;
 #[path = "doc_batch.rs"]
 mod doc_batch;
 #[path = "doc_files.rs"]
@@ -77,6 +79,8 @@ mod prerequisites;
 mod run_installed;
 #[path = "target_catalogue.rs"]
 mod target_catalogue;
+#[path = "workspace_cli.rs"]
+mod workspace_cli;
 
 #[test]
 fn every_test_file_is_built() {
