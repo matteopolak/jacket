@@ -136,6 +136,7 @@ Seven new game and graphics modules, and faster Utf8 and Protobuf.
 - `Extensions/Linear` is new: vectors, matrices, quaternions, affine transforms and camera projections for games, after Rust's glam.
 - `Extensions/Linear` has scalar math (`sin`, `sqrt`, `abs`, `clamp`, `PI`, `TAU`), so game code needs no `Math` import.
 - `Extensions/Linear` scalar math is `Math`'s and `Basic`'s own declarations, so importing both is not ambiguous; `abs(-3)` is a `float32`.
+- `Extensions/Web` template holes accept `float32` and `float64` values; a literal such as `{1.25}` is a `float32` and no longer a compile error.
 - `Extensions/Linear` adds `Quat` `normalize_or`, one-number `scale`, `recip`, `midpoint`, `move_towards`, integer `%` and `Mat / scalar`.
 - `Extensions/Linear` `look_at_rh` and `look_at_lh` give a `Mat3` or `Quat`, and `look_to_rh` and `look_to_lh` take no eye then.
 - `Extensions/Linear` adds `Mat3A` and `Affine3A`, the 16-aligned forms of `Mat3` and `Affine3`.

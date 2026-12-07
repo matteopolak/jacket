@@ -1,5 +1,6 @@
 ---
 source: crates/jaic/tests/ide_facts_golden.rs
+assertion_line: 102
 ---
 ## errors (0)
 ## refs (94)
@@ -226,7 +227,7 @@ tests/compiler/regressions/poly-infer-from-ifx.jai:704..711 (compile-time entity
 tests/compiler/regressions/poly-infer-from-ifx.jai:704..738 float32 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:712..734 float32 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:716..720 bool false false
-tests/compiler/regressions/poly-infer-from-ifx.jai:726..727 s64 true true
+tests/compiler/regressions/poly-infer-from-ifx.jai:726..727 float32 true true
 tests/compiler/regressions/poly-infer-from-ifx.jai:733..734 float32 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:736..737 float32 false false
 tests/compiler/regressions/poly-infer-from-ifx.jai:745..751 (compile-time entity) false false
