@@ -14,7 +14,7 @@ Files live in the gitignored `corpus/upstream/`. The committed `corpus/upstreams
 - Binaries are never pinned (`is_forbidden_file`, `BINARY_SUFFIXES`, `BINARY_MAGIC`), nor vendored base-library modules (`vendored_base_module`), `.psd` files, or files over 10 MB (`DEFAULT_MAX_FILE_BYTES`). Everything else is pinned, so data a project reads (images, fonts, puzzle inputs) is in the corpus without a per-repository list.
 - Every file must hash to its object id, so a truncated download fails instead of being pinned.
 - `MODULE_LINKS` symlinks dependencies into consumers' `modules/` and libraries into `corpus/upstream/_modules/` (cases pass `-I ../../_modules`). `SOURCE_PREFIXES` limits a repository to some directories; `MAX_FILE_BYTES` raises the size cap for one repository.
-- A build that writes into the corpus leaves a hash mismatch; restore with `fetch_upstreams.py` and give the case a `setup` step that avoids the write.
+- Nothing checks the tree after the download, so a build that writes into the corpus leaves its outputs there, and a copy to another machine carries them along. Restore the repository with `fetch_upstreams.py --only OWNER/REPO` and give the case a `setup` step that avoids the write.
 
 ## Sweep cases
 
