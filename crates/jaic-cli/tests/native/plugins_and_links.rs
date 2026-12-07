@@ -319,6 +319,66 @@ fn run_writes_workspace_output() {
     assert_eq!(String::from_utf8_lossy(&ran.stdout), "built\n");
 }
 
+/// A metaprogram that adds linker arguments to a workspace with `set_build_options_dc` after
+/// naming its output still gets the executable, written under that name and folder with the
+/// platform's extension, by the time the workspace is complete. focus's build does this and then
+/// edits `build_release/focus.exe`.
+#[test]
+fn linker_arguments_added_during_compile_keep_the_output() {
+    let dir = TempDir::new("native-dc-keeps-output");
+    let source = dir.join("meta.jai");
+    let argument = if cfg!(windows) {
+        "kernel32.lib"
+    } else {
+        "-lm"
+    };
+
+    std::fs::write(
+        &source,
+        format!(
+            r##"#import "Basic";
+#import "Compiler";
+#import "File";
+#run {{
+    set_build_options_dc(.{{do_output = false}});
+    options := get_build_options();
+    options.output_executable_name = "prog";
+    options.output_path = "outdir";
+    make_directory_if_it_does_not_exist("outdir");
+    w := compiler_create_workspace("prog");
+    set_build_options(options, w);
+    set_build_options_dc(.{{append_linker_arguments = .["{argument}"]}}, w);
+    compiler_begin_intercept(w);
+    add_build_string("#import \"Basic\";\nmain :: () {{ print(\"built\\n\"); }}\n", w);
+
+    while true {{
+        message := compiler_wait_for_message();
+        if message.workspace != w continue;
+        if message.kind == .COMPLETE break;
+    }}
+
+    compiler_end_intercept(w);
+}}
+"##
+        ),
+    )
+    .unwrap();
+    let output = jaic().arg(&source).current_dir(&dir).output().unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(output.status.success(), "{stderr}");
+    let exe = dir.join("outdir").join(if cfg!(windows) {
+        "prog.exe"
+    } else {
+        "prog"
+    });
+
+    assert!(exe.exists(), "{} was not written\n{stderr}", exe.display());
+    let ran = Command::new(&exe).output().unwrap();
+
+    assert_eq!(String::from_utf8_lossy(&ran.stdout), "built\n");
+}
+
 /// A metaprogram that builds a workspace with `use_custom_link_command`, with `@LINK@` in place of
 /// what it does on `READY_FOR_CUSTOM_LINK_COMMAND` and `@OPTIONS@` in place of more options.
 #[cfg(unix)]

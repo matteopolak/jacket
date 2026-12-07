@@ -78,6 +78,8 @@ set_build_options(build_options, workspace);
 
 Workspace build options expose the linker options and permit a callback that performs the link step. The `use_custom_link_command` field defaults to `false`. `Compiler.set_build_options_dc` accepts `append_linker_arguments`, which appends linker arguments. [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 2:36:04] [@jblow-stream-2019-01-29-short-pre-workday-livestream-custom-link, 1:16:21] [@jblow-stream-2022-01-01-making-value-people, 0:04:26]
 
+Fields a `set_build_options_dc` call leaves out keep the defaults of the workspace's own options: output is written and the executable gets its platform extension.
+
 ```jai
 Compiler.set_build_options_dc(. (append_linker_arguments=.["/SUBSYSTEM:windows", "/ENTRY:mainCRTStartup"]));
 ```
