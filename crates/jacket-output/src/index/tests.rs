@@ -455,9 +455,13 @@ fn many_processes_worth_of_holders_share_the_index() {
             let root = dir.0.clone();
 
             scope.spawn(move || {
-                let index = Index::open(&root).unwrap();
+                // Every worker reaches the barrier, so a failed open fails the test instead of
+                // leaving the others waiting.
+                let index = Index::open(&root);
 
                 barrier.wait();
+
+                let index = index.unwrap();
 
                 for round in 0..20 {
                     // Half the claims share one entry, half have their own.

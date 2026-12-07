@@ -307,6 +307,14 @@ impl Index {
         })?;
         std::fs::rename(&new_path, &lock_path).map_err(|e| io_error(&lock_path, &e))?;
 
+        // Switching a new database to WAL can fail at once with "database is locked", without
+        // waiting, while another connection opens it; one jacket at a time opens and sets up,
+        // taking turns on the folder's `CACHEDIR.TAG`.
+        let tag_path = root.join("CACHEDIR.TAG");
+        let opening = File::open(&tag_path).map_err(|e| io_error(&tag_path, &e))?;
+
+        opening.lock().map_err(|e| io_error(&tag_path, &e))?;
+
         let conn = Connection::open(root.join(INDEX_FILE)).map_err(|e| sql_error(&root, &e))?;
 
         conn.busy_timeout(Duration::from_secs(60))
