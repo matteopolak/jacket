@@ -148,7 +148,7 @@ add_item :: (menu: *void, title: string, key: string, action: bool) -> *void {
 }
 
 menu_action :: (target: *void, selector: *void, sender: *void) #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
 
     for menu: menus if menu.target == target {
         queue_action(menu, cast(u16) Cocoa_Window.result_message(sender, "tag", s64));

@@ -109,7 +109,7 @@ main :: () {
     {
         ctx := context;
         ctx.depth = 31;
-        push_context, defer_pop ctx;
+        push_context,defer_pop ctx;
         assert(read_depth() == 31, "held for the rest of the block");
     }
 

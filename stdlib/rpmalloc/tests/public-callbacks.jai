@@ -143,7 +143,7 @@ setup :: () {
 }
 
 worker :: () #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.callback_marker = 74;
     context.callback_thread = native_thread();
     RPM.thread_initialize();

@@ -135,7 +135,7 @@ observer_error :: (message: string) {
 }
 
 mac_window_notification :: (observer: *void, selector: *void, notification: *void) #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     Cocoa.void_message(notification, "retain");
     Basic.array_add(*pending_notifications, notification);
 }

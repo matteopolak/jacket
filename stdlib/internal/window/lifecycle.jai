@@ -39,7 +39,7 @@ listeners: [..] Closed_Proc;
     }
 
     window_closed :: (#discard receiver: *void, #discard selector: *void, notification: *void) #c_call {
-        push_context, defer_pop;
+        push_context,defer_pop;
         notify_closed(Cocoa.result_message(notification, "object", WT.Window_Type));
     }
 }

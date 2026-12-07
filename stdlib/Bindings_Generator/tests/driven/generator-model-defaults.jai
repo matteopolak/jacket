@@ -42,7 +42,7 @@ capture_error :: (_message: string, _data: *void, info: Log_Info) {
 }
 
 exercise_configuration :: () {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.logger = capture_error;
     source :: #string CPP
 #if __cplusplus < 201103L

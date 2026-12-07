@@ -51,7 +51,7 @@ pump_windows :: () {
 }
 
 desktop_window_proc :: (window: W.HWND, message: u32, wparam: W.WPARAM, lparam: W.LPARAM) -> s64 #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     previous: W.WNDPROC;
     enabled := false;
 

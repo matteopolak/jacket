@@ -155,7 +155,7 @@ native_cursor :: (generator: *B.Generator, record: *B.Struct) -> B.CXCursor {
 }
 
 check_canonical_print :: (options: B.Generate_Bindings_Options) {
-    push_context, defer_pop;
+    push_context,defer_pop;
     generator: B.Generator;
 
     B.init_generator(*generator, options);
@@ -263,7 +263,7 @@ check_by_value_bindings :: () {
 }
 
 check_invalid_metadata :: (options: B.Generate_Bindings_Options) {
-    push_context, defer_pop;
+    push_context,defer_pop;
     generator: B.Generator;
 
     B.init_generator(*generator, options);

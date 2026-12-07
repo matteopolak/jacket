@@ -10,6 +10,9 @@ f :: (a: int, b: *int, c := 3) -> int {
     r := cast,no_check(u8) x;
     s := xx,no_check x;
     n := xx,no_check -x;
+    rs := cast,no_check(u8) x;
+    ss := xx,no_check x;
+    lit2 := S.{ x, cast,no_check(s64) y };
     defer,scope(caller) x -= 1;
     push_context,defer_pop(caller) ctx;
     if x < 0 return,invoker -1;

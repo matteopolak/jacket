@@ -1620,19 +1620,23 @@ context_before :: (f: *Formatter, i: int) -> Context_Kind {
 }
 
 // A comma that attaches a flag to a keyword: `cast,no_check`, `xx,force`, `using,except(x)`,
-// `return,invoker`, `defer,scope(s)`, `push_context,defer_pop(s)`. (Directive flags never get
-// here: they are handled by `directive_zone`.)
+// `return,invoker`, `defer,scope(s)`, `push_context,defer_pop(s)`. Such a comma is written tight
+// whatever spacing the source had: after one of these keywords a comma can only start a flag.
+// (Directive flags never get here: they are handled by `directive_zone`.)
 is_flag_comma :: (f: *Formatter, comma: int) -> bool {
     next := comma + 1;
-    if f.tokens[next].kind != .IDENT || f.tokens[next].newlines > 0 return false;
-    if f.tokens[next].ws_start != f.tokens[next].start || f.tokens[comma].ws_start != f.tokens[comma].start return false;
+    if f.tokens[next].kind != .IDENT || f.tokens[next].newlines > 0 || f.tokens[comma].newlines > 0 return false;
 
+    // Back over earlier flags (`cast,no_check,trunc`) to the keyword they belong to.
     p := comma - 1;
-    while p >= 2 && f.tokens[p].kind == .IDENT && is_punct(f, p - 1, ",")
-        && f.tokens[p].ws_start == f.tokens[p].start && f.tokens[p - 1].ws_start == f.tokens[p - 1].start p -= 2;
-    if p < 0 return false;
+    while p >= 2 && f.tokens[p].kind == .IDENT && !is_flag_keyword(f, p) && is_punct(f, p - 1, ",")
+        && f.tokens[p].newlines == 0 && f.tokens[p - 1].newlines == 0 p -= 2;
 
-    return f.tokens[p].kind == .IDENT && one_of(text_of(f, p), string.["cast", "xx", "using", "return", "defer", "push_context"]);
+    return p >= 0 && f.tokens[p].kind == .IDENT && is_flag_keyword(f, p);
+}
+
+is_flag_keyword :: (f: *Formatter, i: int) -> bool {
+    return one_of(text_of(f, i), string.["cast", "xx", "using", "return", "defer", "push_context"]);
 }
 
 // `$T/Interface`: the `/` of a polymorphic constraint is written tight.

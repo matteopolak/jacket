@@ -14,7 +14,7 @@ pump_cocoa :: () {
 }
 
 desktop_next_event :: (receiver: *void, selector: Objc_Api.Selector, mask: u64, until: *void, mode: *void, dequeue: s8) -> *void #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
 
     while true {
         event := previous_next(receiver, selector, mask, until, mode, dequeue);

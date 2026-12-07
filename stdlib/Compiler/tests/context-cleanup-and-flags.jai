@@ -6,12 +6,12 @@ C :: #import "Compiler";
 
 push_copy :: () #expand {
     copied := context;
-    `push_context, defer_pop copied;
+    `push_context,defer_pop copied;
 }
 
 #run {
     code := #code {
-        `push_context, defer_pop;
+        `push_context,defer_pop;
         `push_context {}
     }
 

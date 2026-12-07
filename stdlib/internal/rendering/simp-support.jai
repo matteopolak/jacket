@@ -60,7 +60,7 @@ is_whole_utf8_unit :: (source: *u8, length: s64) -> bool {
 place_prepared_glyphs :: (font: *Dynamic_Font, x: s64, y: s64, effect_flags: Font_Effects, apply_effects: bool) {
     persistent := font_context();
 
-    push_context, defer_pop persistent;
+    push_context,defer_pop persistent;
     Basic.array_reset_keeping_memory(*font.current_quads);
     pen := x;
     baseline := y;

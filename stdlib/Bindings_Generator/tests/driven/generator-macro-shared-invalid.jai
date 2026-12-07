@@ -10,7 +10,7 @@ record_log :: (_message: string, _data: *void, _info: Log_Info) {
 }
 
 main :: () {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.logger = record_log;
     empty: [] B.CXToken;
     exact_empty := B.expect_tokens(empty, 0);

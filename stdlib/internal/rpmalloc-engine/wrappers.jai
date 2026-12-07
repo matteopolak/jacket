@@ -407,7 +407,7 @@ callback_map :: (size: u64, offset: *u64) -> *void #c_call {
         }
     }
 
-    push_context, defer_pop;
+    push_context,defer_pop;
 
     return invoke_map(size, offset);
 }
@@ -438,7 +438,7 @@ callback_unmap :: (address: *void, size: u64, offset: u64, full: u64) #c_call {
         return;
     }
 
-    push_context, defer_pop;
+    push_context,defer_pop;
     invoke_unmap(address, size, offset, full);
 }
 
@@ -457,7 +457,7 @@ callback_failure :: (size: u64) -> s32 #c_call {
         }
     }
 
-    push_context, defer_pop;
+    push_context,defer_pop;
 
     return invoke_failure(size);
 }
@@ -485,7 +485,7 @@ callback_error :: (text: *u8) #c_call {
         return;
     }
 
-    push_context, defer_pop;
+    push_context,defer_pop;
     invoke_error(text);
 }
 

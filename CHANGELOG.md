@@ -2,7 +2,15 @@
 
 ## [Unreleased]
 
-- Citations in standard library docs are links in `jacket doc` pages and editor hovers: code opens at the cited line, videos at the cited time.
+Standard library citations are links, and `jaifmt` writes keyword flags without spaces.
+
+### Highlights
+
+- Citations in `jacket doc` pages and editor hovers open the cited code line or video time.
+
+### Fixes
+
+- `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
 
 ## [0.45.0] - 2026-12-07
 

@@ -35,7 +35,7 @@ log :: (_text: string, _data: *void, info: Log_Info) {
 }
 
 main :: () {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.logger = log;
     generator: B.Generator;
     options: B.Generate_Bindings_Options;

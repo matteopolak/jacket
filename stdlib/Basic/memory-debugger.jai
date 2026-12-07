@@ -90,7 +90,7 @@ create_heap :: (a: Allocator) -> Allocator {
 start_debugger :: () {
     if debug_initialized || Debug_Context.is_active() return;
 
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.inside_memory_debugger = true;
     context.logger = runtime_support_default_logger;
     initialize_debugger();
@@ -243,7 +243,7 @@ debug_record :: (owner: Allocator, memory: *void, size: s64, heap: bool, trace: 
     // Heap records use size zero too, but their handles still have identity.
     if !heap && size == 0 return;
 
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.inside_memory_debugger = true;
     context.logger = runtime_support_default_logger;
     head: Stack_Trace_Node;
@@ -317,7 +317,7 @@ debug_record :: (owner: Allocator, memory: *void, size: s64, heap: bool, trace: 
 }
 
 debug_release :: (owner: Allocator, memory: *void, heap: bool, block := false) {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.inside_memory_debugger = true;
     context.logger = runtime_support_default_logger;
 
@@ -386,7 +386,7 @@ take_owned_locked :: (owner: Allocator, released: *Allocation) -> *Allocation {
 // Forgets every live range `owner` has handed out, as when a bump allocator resets or shuts down. Ranges handed out
 // afterwards are tracked as new ones.
 debug_release_owned :: (owner: Allocator) {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.inside_memory_debugger = true;
     context.logger = runtime_support_default_logger;
 

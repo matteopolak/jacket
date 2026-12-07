@@ -15,7 +15,7 @@ shared_heap: *void;
 handoff: [4] *void;
 
 free_worker :: () #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     selected(.THREAD_START, 0, 0, null, null);
     index := claim();
 

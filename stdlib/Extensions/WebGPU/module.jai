@@ -154,7 +154,7 @@ webgpu_request_device :: (instance: WGPUInstance, adapter: WGPUAdapter, descript
 
     if !desc.uncapturedErrorCallbackInfo.callback {
         desc.uncapturedErrorCallbackInfo.callback = (device: *WGPUDevice, type: WGPUErrorType, message: WGPUStringView, userdata1: *void, userdata2: *void) #c_call {
-            push_context, defer_pop webgpu_callback_context;
+            push_context,defer_pop webgpu_callback_context;
             log_error("WebGPU % error: %", type, to_string(message));
         };
     }

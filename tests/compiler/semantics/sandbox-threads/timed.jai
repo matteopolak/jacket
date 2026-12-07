@@ -2,7 +2,7 @@
 #import "Atomics";
 
 late :: (data: *void) -> *void #c_call {
-    push_context, defer_pop starting_context;
+    push_context,defer_pop starting_context;
     assert(usleep(50000) == 0);
     signal_permit();
     assert(usleep(50000) == 0);

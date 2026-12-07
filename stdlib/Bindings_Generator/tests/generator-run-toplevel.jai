@@ -25,7 +25,7 @@ find :: (generator: *B.Generator, name: string) -> *B.Declaration {
 }
 
 run_case :: (exempt_path: bool, exempt_namespace := false) -> s64 {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.logger = record_log;
     warnings = 0;
     unexpected_diagnostics = 0;

@@ -13,7 +13,7 @@ Capture :: struct {
 visit :: (cur: B.CXCursor, _parent: B.CXCursor, data: B.CXClientData) -> B.CXChildVisitResult #c_call {
     capture := cast(*Capture) data;
 
-    push_context, defer_pop;
+    push_context,defer_pop;
     context = capture.saved;
     native := B.clang_getCursorSpelling(cur);
 
@@ -24,7 +24,7 @@ visit :: (cur: B.CXCursor, _parent: B.CXCursor, data: B.CXClientData) -> B.CXChi
 }
 
 main :: () {
-    push_context, defer_pop;
+    push_context,defer_pop;
     generator: B.Generator;
     options: B.Generate_Bindings_Options;
 

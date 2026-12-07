@@ -111,19 +111,19 @@ text_accepts :: (view: *void, selector: *void) -> s8 #c_call {
 }
 
 text_has_marked :: (view: *void, selector: *void) -> s8 #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     return cast(s8) (get_association(view, *text_marked_key) != null);
 }
 
 text_marked_range :: (view: *void, selector: *void) -> Text_Range #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     marked := get_association(view, *text_marked_key);
     if !marked return .{ NO_TEXT_LOCATION, 0 };
     return .{ 0, result_message(marked, "length", u64) };
 }
 
 text_selected_range :: (view: *void, selector: *void) -> Text_Range #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     value := get_association(view, *text_selected_key);
     if value && get_association(view, *text_marked_key) != null return result_message(value, "rangeValue", Text_Range);
     return .{ 0, 0 };
@@ -144,7 +144,7 @@ queue_text_message :: (view: *void, value: *void, kind: int, cursor: int = -1) {
 }
 
 text_set_marked :: (view: *void, selector: *void, value: *void, selected: Text_Range, replacement: Text_Range) #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     value = plain_text(value);
     if result_message(value, "length", u64) == 0 {
         set_association(view, *text_marked_key, null, 1);
@@ -163,20 +163,20 @@ text_set_marked :: (view: *void, selector: *void, value: *void, selected: Text_R
 }
 
 text_unmark :: (view: *void, selector: *void) #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     marked := get_association(view, *text_marked_key);
     if marked queue_text_message(view, marked, 1);
     set_association(view, *text_marked_key, null, 1);
 }
 
 text_insert :: (view: *void, selector: *void, value: *void, replacement: Text_Range) #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     set_association(view, *text_marked_key, null, 1);
     queue_text_message(view, plain_text(value), 1);
 }
 
 text_command :: (view: *void, selector: *void, command: *void) #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
 
     if command == Objc_Api.selector("cancelOperation:") {
         set_association(view, *text_marked_key, null, 1);
@@ -185,12 +185,12 @@ text_command :: (view: *void, selector: *void, command: *void) #c_call {
 }
 
 text_attributes :: (view: *void, selector: *void) -> *void #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     return result_message(Objc_Api.objc_getClass("NSArray"), "array", *void);
 }
 
 text_substring :: (view: *void, selector: *void, range: Text_Range, actual: *Text_Range) -> *void #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     if actual actual.* = .{ NO_TEXT_LOCATION, 0 };
     return null;
 }
@@ -200,7 +200,7 @@ text_index :: (view: *void, selector: *void, point: Objc_Api.NSPoint) -> u64 #c_
 }
 
 text_first_rect :: (view: *void, selector: *void, range: Text_Range, actual: *Text_Range) -> Objc_Api.NSRect #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     if actual actual.* = range;
 
     value := get_association(view, *text_rect_key);

@@ -73,7 +73,7 @@ main :: () {
     assert(create_window_renderer(absent_window, WIDTH, HEIGHT) == null);
 
     // Keep the intentional absent-window log outside the rendering error capture.
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.logger = gpu_error;
     context.logger_data = null;
 

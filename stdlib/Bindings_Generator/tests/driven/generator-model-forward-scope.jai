@@ -2,7 +2,7 @@
 B :: #import "Bindings_Generator";
 
 main :: () {
-    push_context, defer_pop;
+    push_context,defer_pop;
     options: B.Generate_Bindings_Options;
 
     array_add(*options.source_files, tprint("%bindings-model-input.h", #filepath));

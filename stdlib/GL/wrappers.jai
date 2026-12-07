@@ -534,7 +534,7 @@ binding_debug_message :: (source: GLenum, type: GLenum, id: GLuint, severity: GL
 
     state := cast(*Binding_Debug_State) user_data;
 
-    push_context, defer_pop;
+    push_context,defer_pop;
     text: string = .{ data = message, count = length };
 
     state.logger(text, state.logger_data, .{});

@@ -4,7 +4,7 @@
 
 push_copy :: () #expand {
     copied := context;
-    `push_context, defer_pop copied;
+    `push_context,defer_pop copied;
 }
 
 main :: () {
