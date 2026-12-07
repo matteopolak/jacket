@@ -247,6 +247,13 @@ static void walk_stack(const void *source, int skips, HANDLE process) {
     GetCurrentThreadStackLimits(&low, &high);
     walk.low = low;
     walk.high = high;
+    // A call through a null or stale function pointer faults at an address no module holds, so
+    // nothing can unwind it; the call left its return address in the link register, and the walk
+    // starts from the caller instead. The stack is still the caller's.
+    if (SymGetModuleBase64(process, walk.context.Pc) == 0 && SymGetModuleBase64(process, walk.context.Lr) != 0) {
+        WRITE_TEXT("(the faulting address is in no module; starting from its caller)\n");
+        walk.context.Pc = walk.context.Lr;
+    }
     platform_stack_frame first = {walk.context.Pc, walk.context.Sp};
 #else
     // A call through a null or stale function pointer faults at an address no module holds, so
