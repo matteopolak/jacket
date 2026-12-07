@@ -29,6 +29,13 @@ class LinkFolderTests(unittest.TestCase):
             fetch_upstreams.link_folder(base / 'alias' / 'work' / 'link', base / 'target')
             self.assertEqual((base / 'alias' / 'work' / 'link' / 'a.jai').read_text(), 'a')
 
+    def test_a_target_on_another_drive_is_linked_by_its_absolute_path(self):
+        drives = {'/work/links': 'D:', '/cache/target': 'C:'}
+        with mock.patch.object(os.path, 'splitdrive', lambda text: (drives.get(text, ''), text)):
+            self.assertEqual(
+                fetch_upstreams.link_target(Path('/work/links/link'), Path('/cache/target')),
+                str(Path('/cache/target').resolve()))
+
     def test_without_the_symlink_privilege_a_copy_is_made_not_an_absolute_junction(self):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder).resolve()

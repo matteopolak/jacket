@@ -1171,8 +1171,17 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool =
 ERROR_PRIVILEGE_NOT_HELD = 1314
 
 
+def link_target(path: Path, target: Path) -> str:
+    """The text a symlink at `path` records for `target`: relative, so the link survives the checkout moving, except
+    across Windows drives (`D:` to `C:`), where only the absolute path can name the target."""
+    target, folder = target.resolve(), path.parent.resolve()
+    if os.path.splitdrive(str(target))[0].lower() != os.path.splitdrive(str(folder))[0].lower():
+        return str(target)
+    return os.path.relpath(target, folder)
+
+
 def link_folder(path: Path, target: Path) -> None:
-    """Point `path` at the folder `target` with a relative symlink. Windows refuses symlinks without
+    """Point `path` at the folder `target` with a symlink (see `link_target`). Windows refuses symlinks without
     Developer Mode or elevation, so there it holds a copy of the folder instead: a junction would record the
     absolute host path, which dangles once the checkout is mapped or moved elsewhere."""
     if path.is_symlink():
@@ -1185,7 +1194,7 @@ def link_folder(path: Path, target: Path) -> None:
     elif path.exists():
         path.unlink()
     try:
-        path.symlink_to(os.path.relpath(target.resolve(), path.parent.resolve()), target_is_directory=True)
+        path.symlink_to(link_target(path, target), target_is_directory=True)
     except OSError as error:
         if getattr(error, "winerror", None) != ERROR_PRIVILEGE_NOT_HELD:
             raise
