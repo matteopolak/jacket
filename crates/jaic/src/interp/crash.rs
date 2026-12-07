@@ -857,7 +857,9 @@ mod tests {
     }
 
     /// A narrow program's addresses are offsets into its window: a fault in its memory is named
-    /// at the address the program used, one outside it at the host's.
+    /// at the address the program used, one outside it at the host's. Only a 64-bit host gives a
+    /// narrow program a window.
+    #[cfg(target_pointer_width = "64")]
     #[test]
     fn a_fault_in_a_narrow_programs_call_names_the_programs_address() {
         let program = program();
