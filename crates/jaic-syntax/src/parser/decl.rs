@@ -334,13 +334,18 @@ impl Parser<'_> {
             });
         }
 
+        // `existing` and `backticks` hold one entry per name, but stay empty (no allocation for
+        // the usual single plain name) until some name needs an entry that is not the default.
         let (mut names, mut existing, mut backticks) = (Vec::new(), Vec::new(), Vec::new());
         let mut targets: Vec<Option<Expr>> = Vec::new();
         let (mut any_assigned, mut any_declared_marker) = (false, false);
 
         loop {
             // `` status, `it := next() ``: a later name may go to the macro caller's scope.
-            backticks.push(!names.is_empty() && self.eat(P::Backtick));
+            if !names.is_empty() && self.eat(P::Backtick) {
+                backticks.resize(names.len(), false);
+                backticks.push(true);
+            }
 
             if matches!(self.tok(), Tok::Ident(_))
                 && matches!(
@@ -389,11 +394,22 @@ impl Parser<'_> {
             any_assigned |= assigned;
             any_declared_marker |= declared;
             // In `a:, b = f()` the unmarked names are the existing variables.
-            existing.push((assigned, declared));
+            if assigned || declared {
+                existing.resize(names.len() - 1, (false, false));
+                existing.push((assigned, declared));
+            }
 
             if !self.eat(P::Comma) {
                 break;
             }
+        }
+
+        if !existing.is_empty() {
+            existing.resize(names.len(), (false, false));
+        }
+
+        if !backticks.is_empty() {
+            backticks.resize(names.len(), false);
         }
 
         // `a:` only matters in an assignment (`a:, b = f()`); in a declaration such as
@@ -417,7 +433,7 @@ impl Parser<'_> {
                 let backticked = if i == 0 {
                     first_backtick
                 } else {
-                    backticks[i]
+                    backticks.get(i).copied().unwrap_or(false)
                 };
 
                 self.reject_keyword_name(*name, backticked)?;

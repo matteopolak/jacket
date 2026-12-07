@@ -603,17 +603,7 @@ impl Compiler {
                 );
             }
             ast::StmtKind::Run(expr) => self.ct.top_level_runs.push(((**expr).clone(), file_scope)),
-            ast::StmtKind::Assert(boxed) => {
-                let crate::ast::AssertStmt {
-                    cond,
-                    message,
-                    args,
-                } = &**boxed;
-
-                self.ct
-                    .asserts
-                    .push((cond.clone(), message.clone(), args.clone(), file_scope));
-            }
+            ast::StmtKind::Assert(assert) => self.ct.asserts.push((assert.clone(), file_scope)),
             ast::StmtKind::AddContext(decl) => {
                 self.reject_repeated_context_member(decl)?;
                 self.ns.add_contexts.push((decl.clone(), file_scope));

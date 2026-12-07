@@ -16,9 +16,10 @@ pub enum Spelling {
 impl Spelling {
     /// The spelling of the literal `text`.
     pub fn of(text: &str) -> Self {
-        let lower = text.as_bytes().get(..2).map(<[u8]>::to_ascii_lowercase);
-
-        if matches!(lower.as_deref(), Some(b"0x" | b"0b" | b"0h")) {
+        if matches!(
+            text.as_bytes(),
+            [b'0', b'x' | b'X' | b'b' | b'B' | b'h' | b'H', ..]
+        ) {
             Self::Radix
         } else if text.contains('.') {
             Self::Fractional
@@ -41,5 +42,27 @@ impl ExprKind {
             crate::lexer::float_literal_precision(text, value),
             Spelling::of(text),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Spelling;
+
+    #[test]
+    fn spelling_follows_the_prefix_and_point() {
+        for (text, spelling) in [
+            ("255", Spelling::Decimal),
+            ("1e9", Spelling::Decimal),
+            ("0", Spelling::Decimal),
+            ("1.5", Spelling::Fractional),
+            (".5", Spelling::Fractional),
+            ("0xff", Spelling::Radix),
+            ("0XFF", Spelling::Radix),
+            ("0b101", Spelling::Radix),
+            ("0H3f800000", Spelling::Radix),
+        ] {
+            assert_eq!(Spelling::of(text), spelling, "{text}");
+        }
     }
 }

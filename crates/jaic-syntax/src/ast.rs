@@ -1074,7 +1074,7 @@ pub enum StmtKind {
     /// `#insert expr;` (flags e.g. `,scope(x)`).
     Insert(Box<InsertStmt>),
     /// `#assert cond "message";`, or `#assert(cond, "format %", args)`.
-    Assert(Box<AssertStmt>),
+    Assert(Arc<AssertStmt>),
     /// Top-level `#run expr;`
     Run(Box<Expr>),
     Import(Arc<Import>),

@@ -11,8 +11,8 @@ use crate::sema::{Compiler, ScopeId};
 /// context is allocated this large, so an `#add_context` met while it is in use fits in place.
 pub(super) const CONTEXT_CAPACITY: u64 = 4096;
 
-/// A top-level `#assert`: condition, message, extra arguments, and the scope it is checked in.
-pub(super) type TopLevelAssert = (ast::Expr, Option<ast::Expr>, Vec<ast::Expr>, ScopeId);
+/// A top-level `#assert`, shared with the file's tree, and the scope it is checked in.
+pub(super) type TopLevelAssert = (std::sync::Arc<ast::AssertStmt>, ScopeId);
 
 /// What compile-time code has done in this compile.
 pub struct CompileTime {

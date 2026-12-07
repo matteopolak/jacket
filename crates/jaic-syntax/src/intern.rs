@@ -47,6 +47,57 @@ struct Slot {
 
 type Segment = [Slot; SEGMENT];
 
+/// A shard of the global table, with the memory its new spellings are copied into.
+struct Shard {
+    table: Table,
+    spellings: Spellings,
+}
+
+impl Shard {
+    const fn new() -> Shard {
+        Shard {
+            table: Table::new(),
+            spellings: Spellings {
+                free: &mut [],
+            },
+        }
+    }
+}
+
+/// Spellings live as long as the process, so they are copied into blocks that are never freed
+/// rather than allocated one by one.
+struct Spellings {
+    /// The unused end of the current block.
+    free: &'static mut [u8],
+}
+
+impl Spellings {
+    /// The size of a block; a spelling of a quarter of that or more gets a block of its own.
+    const BLOCK: usize = 4096;
+
+    /// A copy of `text` that lives for the rest of the process.
+    fn keep(&mut self, text: &str) -> &'static str {
+        if text.len() >= Self::BLOCK / 4 {
+            return Box::leak(text.into());
+        }
+
+        if text.len() > self.free.len() {
+            self.free = Box::leak(vec![0; Self::BLOCK].into_boxed_slice());
+        }
+
+        let (copy, rest) = std::mem::take(&mut self.free).split_at_mut(text.len());
+
+        copy.copy_from_slice(text.as_bytes());
+        self.free = rest;
+
+        // SAFETY: `copy` holds the bytes of `text`, which is UTF-8.
+        #[allow(unsafe_code)]
+        unsafe {
+            std::str::from_utf8_unchecked(copy)
+        }
+    }
+}
+
 /// A symbol's number marking a free place in a `Table` (never a real one: there are at most
 /// `SEGMENT * SEGMENTS` of those).
 const FREE: u32 = u32::MAX;
@@ -140,7 +191,7 @@ impl Table {
 
 static TABLE: [AtomicPtr<Segment>; SEGMENTS] = [const { AtomicPtr::new(null_mut()) }; SEGMENTS];
 
-static SHARD: [Mutex<Table>; SHARDS] = [const { Mutex::new(Table::new()) }; SHARDS];
+static SHARD: [Mutex<Shard>; SHARDS] = [const { Mutex::new(Shard::new()) }; SHARDS];
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
@@ -150,12 +201,8 @@ thread_local! {
 
 impl Sym {
     /// The symbol for `text`, adding the spelling to the table the first time it is seen. A new
-    /// spelling is leaked, so it lives for the rest of the process.
+    /// spelling is copied into memory that lives for the rest of the process.
     pub fn intern(text: &str) -> Sym {
-        Sym::lookup(text, || Box::leak(text.to_owned().into_boxed_str()))
-    }
-
-    fn lookup(text: &str, leak: impl FnOnce() -> &'static str) -> Sym {
         let hash = BuildHasherDefault::<FxHasher>::new().hash_one(text);
 
         LOCAL.with_borrow_mut(|local| {
@@ -163,7 +210,7 @@ impl Sym {
                 return entry.sym;
             }
 
-            let entry = global(hash, text, leak);
+            let entry = global(hash, text);
 
             if local.len >= LOCAL_LIMIT {
                 local.clear();
@@ -201,17 +248,18 @@ impl Sym {
     }
 }
 
-/// The entry for `text` from its shard, numbering it (and leaking the spelling) the first time.
-fn global(hash: u64, text: &str, leak: impl FnOnce() -> &'static str) -> Entry {
+/// The entry for `text` from its shard, numbering it (and keeping a copy of the spelling) the
+/// first time.
+fn global(hash: u64, text: &str) -> Entry {
     let mut shard = SHARD[(hash >> 58) as usize % SHARDS]
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
 
-    if let Some(entry) = shard.find(hash, text) {
+    if let Some(entry) = shard.table.find(hash, text) {
         return entry;
     }
 
-    let spelling = leak();
+    let spelling = shard.spellings.keep(text);
     let mut gap = 0;
 
     if let Some(seed) = crate::knobs::sym_scramble() {
@@ -230,7 +278,7 @@ fn global(hash: u64, text: &str, leak: impl FnOnce() -> &'static str) -> Entry {
         sym: Sym(index),
     };
 
-    shard.insert(entry);
+    shard.table.insert(entry);
     entry
 }
 
@@ -324,6 +372,21 @@ mod tests {
                 assert_eq!(Sym::intern(text), *sym);
                 assert_eq!(sym.as_str(), text);
             }
+        }
+    }
+
+    /// Spellings of every length read back whole, across the ends of the shared blocks and for
+    /// spellings too long to share one.
+    #[test]
+    fn spellings_of_every_length_read_back() {
+        let texts: Vec<String> = (0..3000)
+            .map(|i| format!("{}{i}", "s".repeat(i % 1500)))
+            .collect();
+        let syms: Vec<Sym> = texts.iter().map(|text| Sym::intern(text)).collect();
+
+        for (text, sym) in texts.iter().zip(&syms) {
+            assert_eq!(sym.as_str(), text);
+            assert_eq!(Sym::intern(text), *sym);
         }
     }
 }

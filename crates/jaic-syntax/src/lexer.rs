@@ -91,6 +91,23 @@ mod tests {
     }
 
     #[test]
+    fn decimal_literals_drop_separators() {
+        for (text, tok) in [
+            ("1_000_000", Tok::Int(Int128::new(1_000_000))),
+            (
+                "340282366920938463463374607431768211455",
+                Tok::Int(Int128::new(u128::MAX)),
+            ),
+            ("1_0.2_5", Tok::Float(10.25)),
+            ("2.5E-2", Tok::Float(0.025)),
+            ("1_5e+1_0", Tok::Float(15e10)),
+            ("3.", Tok::Float(3.0)),
+        ] {
+            assert_eq!(kinds(text)[0], tok, "{text}");
+        }
+    }
+
+    #[test]
     fn hex_float_precision_follows_the_bit_pattern_width() {
         for (text, float64) in [
             ("0h3c00", false),

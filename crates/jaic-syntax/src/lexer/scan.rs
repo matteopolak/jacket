@@ -858,18 +858,18 @@ impl<'a> Lexer<'a> {
             return Ok(Tok::Int(Int128::new(value)));
         }
 
-        let mut text = String::new();
+        let begin = self.at;
         let mut is_float = false;
+        let mut separated = false;
 
         while self.at < self.src.len() {
             let ch = self.src[self.at];
 
             if ch.is_ascii_digit() {
-                text.push(ch as char);
             } else if ch == b'_' {
+                separated = true;
             } else if ch == b'.' && !is_float && self.peek(1).is_ascii_digit() {
                 is_float = true;
-                text.push('.');
             } else if ch == b'.'
                 && !is_float
                 && self.peek(1) != b'.'
@@ -877,22 +877,28 @@ impl<'a> Lexer<'a> {
             {
                 // `1.` is a float literal; `1..2` is a range; `1.foo` is a member access.
                 is_float = true;
-                text.push('.');
             } else if (ch == b'e' || ch == b'E')
                 && (self.peek(1).is_ascii_digit()
                     || ((self.peek(1) == b'-' || self.peek(1) == b'+')
                         && self.peek(2).is_ascii_digit()))
             {
                 is_float = true;
-                text.push('e');
                 self.at += 1;
-                text.push(self.src[self.at] as char);
             } else {
                 break;
             }
 
             self.at += 1;
         }
+
+        // The literal as Rust reads it: only one with digit separators is copied, to drop them.
+        let source: &'a str = self.text;
+        let written = &source[begin..self.at];
+        let text: std::borrow::Cow<'_, str> = if separated {
+            written.replace('_', "").into()
+        } else {
+            written.into()
+        };
 
         if is_float {
             text.parse::<f64>()

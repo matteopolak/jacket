@@ -757,9 +757,13 @@ impl<'m> Relocator<'m> {
                 self.args(&mut insert.replacements);
             }
             StmtKind::Assert(assert) => {
-                self.expr(&mut assert.cond);
-                self.opt_expr(&mut assert.message);
-                self.exprs(&mut assert.args);
+                if self.once(assert) {
+                    let assert = rc_mut(assert);
+
+                    self.expr(&mut assert.cond);
+                    self.opt_expr(&mut assert.message);
+                    self.exprs(&mut assert.args);
+                }
             }
             StmtKind::Run(expr) | StmtKind::Place(expr) | StmtKind::Overlay(expr) => {
                 self.expr(expr);

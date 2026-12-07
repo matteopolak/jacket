@@ -626,9 +626,14 @@ impl Compiler {
         }
 
         while self.ct.asserts_done < self.ct.asserts.len() {
-            let (cond, message, args, scope) = self.ct.asserts[self.ct.asserts_done].clone();
+            let (assert, scope) = self.ct.asserts[self.ct.asserts_done].clone();
+            let ast::AssertStmt {
+                cond,
+                message,
+                args,
+            } = &*assert;
             let misses = self.epochs.placeholder_misses;
-            let holds = self.eval_static_condition_as(scope, &cond, None);
+            let holds = self.eval_static_condition_as(scope, cond, None);
 
             if holds.is_err()
                 && !self.epochs.placeholders_final
@@ -640,8 +645,8 @@ impl Compiler {
             self.ct.asserts_done += 1;
 
             if !holds? {
-                let msg = self.assert_message(scope, message.as_ref(), &args)?;
-                let failure = self.static_assert_failed(&cond, cond.span, msg);
+                let msg = self.assert_message(scope, message.as_ref(), args)?;
+                let failure = self.static_assert_failed(cond, cond.span, msg);
 
                 if self.src.import_trace.keeps_going() {
                     continue;

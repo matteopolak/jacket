@@ -493,7 +493,7 @@ impl Convert<'_, '_> {
                 .map(|arg| self.expr(arg))
                 .collect::<R<Vec<_>>>()?;
 
-            return Ok(StmtKind::Assert(Box::new(ast::AssertStmt {
+            return Ok(StmtKind::Assert(Arc::new(ast::AssertStmt {
                 cond,
                 message,
                 args,

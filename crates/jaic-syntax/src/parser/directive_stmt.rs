@@ -423,7 +423,7 @@ impl Parser<'_> {
             self.expect(P::RParen, "after `#assert` message")?;
 
             return Ok(stmt(
-                StmtKind::Assert(Box::new(AssertStmt {
+                StmtKind::Assert(Arc::new(AssertStmt {
                     cond,
                     message,
                     args,
@@ -449,7 +449,7 @@ impl Parser<'_> {
         };
 
         Ok(stmt(
-            StmtKind::Assert(Box::new(AssertStmt {
+            StmtKind::Assert(Arc::new(AssertStmt {
                 cond,
                 message,
                 args: Vec::new(),
