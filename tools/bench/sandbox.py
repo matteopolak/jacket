@@ -167,7 +167,8 @@ def _credential(name: str) -> bool:
 def environment(scratch: Path) -> dict[str, str]:
     """The environment for sandboxed runs: the caller's without its credentials, with temporary files, jaic's cache (the
     helpers it unpacks before linking) and the user cache folder (`jacket test`'s recorded inputs) inside the scratch
-    folder, since the home directory is unreadable. Windows programs read `TEMP` and `TMP`."""
+    folder, since the home directory is unreadable. Windows programs read `TEMP` and `TMP`, and get a developer prompt's
+    variables, since a container cannot search for Visual Studio."""
     tmp = scratch / 'tmp'
     cache = scratch / 'cache'
     tmp.mkdir(parents=True, exist_ok=True)
@@ -175,5 +176,7 @@ def environment(scratch: Path) -> dict[str, str]:
     env = {name: value for name, value in os.environ.items() if not _credential(name)}
     env.update(TMPDIR=str(tmp), JAIC_CACHE_DIR=str(cache), XDG_CACHE_HOME=str(cache))
     if sys.platform == 'win32':
+        from bench.winsandbox import developer_prompt
+        env.update(developer_prompt())
         env.update(TEMP=str(tmp), TMP=str(tmp))
     return env

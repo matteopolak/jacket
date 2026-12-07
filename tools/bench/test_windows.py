@@ -79,6 +79,20 @@ class GrantTests(unittest.TestCase):
         self.assertTrue(all(name.replace('.', '').isalnum() for name in names))
 
 
+class DeveloperPromptTests(unittest.TestCase):
+    def test_only_what_the_prompt_set_or_changed_is_kept(self):
+        before = {'PATH': r'C:\Windows', 'HOME': 'x', 'Lib': 'old'}
+        output = 'HOME=x\r\nPATH=C:\\VS\\bin;C:\\Windows\r\nLIB=C:\\SDK\\lib\r\nVSCMD_ARG_TGT_ARCH=x64\r\nnoise\r\n'
+        self.assertEqual(winsandbox.prompt_changes(before, output),
+                         {'PATH': r'C:\VS\bin;C:\Windows', 'LIB': r'C:\SDK\lib', 'VSCMD_ARG_TGT_ARCH': 'x64'})
+
+    def test_a_prompt_already_in_the_environment_is_left_alone(self):
+        with mock.patch.dict(os.environ, {'VSCMD_ARG_TGT_ARCH': 'x64', 'LIB': r'C:\SDK'}), \
+                mock.patch.object(subprocess, 'run') as run:
+            self.assertEqual(winsandbox.developer_prompt.__wrapped__(), {})
+        run.assert_not_called()
+
+
 class PlatformSwitchTests(unittest.TestCase):
     def test_windows_commands_are_quoted_for_the_windows_shell(self):
         argv = ['python', 'C:\\Program Files\\x.py', '--a', 'b c']

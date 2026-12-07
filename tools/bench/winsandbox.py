@@ -12,6 +12,11 @@ interactive desktop admits AppContainers; the window station of a service sessio
 does not, and the program dies at start with STATUS_DLL_INIT_FAILED. The container SID is granted read
 access to both for its lifetime.
 
+A container cannot find Visual Studio: the setup instance records under ProgramData admit everyone
+except AppContainers, and only an administrator could change that. The harness finds the installation
+outside the container and hands runs the environment of a developer prompt (`developer_prompt`), which
+jaic reads in place of the search.
+
 Everything OS-specific is a few `ctypes` calls (`winapi.py`); the `icacls` command lines are
 plain text builders that the tests check on any OS.
 """
@@ -179,3 +184,33 @@ def unavailable_reason() -> str:
         return f'a program cannot start in an AppContainer: {error}'
     finally:
         container.close()
+
+
+def prompt_changes(before: dict[str, str], output: str) -> dict[str, str]:
+    """The variables in `set` output (`NAME=value` lines) that are new or differ from `before`; names
+    compare without case, as Windows compares them."""
+    known = {name.upper(): value for name, value in before.items()}
+    changes = {}
+    for line in output.splitlines():
+        name, equals, value = line.partition('=')
+        if equals and name and known.get(name.upper()) != value:
+            changes[name] = value
+    return changes
+
+
+@functools.cache
+def developer_prompt() -> dict[str, str]:
+    """What a Visual Studio developer prompt for this machine's CPU adds to the environment, or {} when
+    the environment already is one or no Visual Studio with the C++ tools is installed."""
+    if os.environ.get('VSCMD_ARG_TGT_ARCH') and os.environ.get('LIB'):
+        return {}
+    installer = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')) / 'Microsoft Visual Studio' / 'Installer'
+    found = subprocess.run([str(installer / 'vswhere.exe'), '-latest', '-products', '*', '-requires',
+                            'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'],
+                           capture_output=True, text=True) if (installer / 'vswhere.exe').exists() else None
+    if not found or found.returncode != 0 or not found.stdout.strip():
+        return {}
+    vcvars = Path(found.stdout.strip().splitlines()[0]) / 'VC' / 'Auxiliary' / 'Build' / 'vcvarsall.bat'
+    arch = 'arm64' if os.environ.get('PROCESSOR_ARCHITECTURE', '').upper() == 'ARM64' else 'x64'
+    shown = subprocess.run(f'"{vcvars}" {arch} >nul && set', shell=True, capture_output=True, text=True)
+    return prompt_changes(dict(os.environ), shown.stdout) if shown.returncode == 0 else {}
