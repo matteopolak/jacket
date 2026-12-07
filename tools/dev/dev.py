@@ -25,6 +25,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -53,7 +54,11 @@ BUILT_REPO_CHECKS = {"stdlib-docs", "stdlib-sources"}
 
 
 def run(cmd: list[str], cwd: Path = ROOT, env: dict[str, str] | None = None) -> int:
-    return toolkit_run(cmd, cwd=cwd, env=env, check=False).returncode
+    """The exit status of `cmd`. A command killed by a signal prints nothing itself, so this names the signal."""
+    status = toolkit_run(cmd, cwd=cwd, env=env, check=False).returncode
+    if status < 0:
+        print(f"{Path(cmd[0]).name} was killed by {signal.Signals(-status).name}", file=sys.stderr, flush=True)
+    return status
 
 
 def cargo_build(args: list[str], jobs: str) -> int:
