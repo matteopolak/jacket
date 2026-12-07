@@ -13,8 +13,16 @@ ENV = stdlib_env(TMPDIR=str(output_dir()))
 PREFIX = llvm_prefix()
 
 
-def run(command, expected=None, env=None):
-    return run_checked(command, label="Generator platform", expected=expected, env=env or ENV, timeout=60).stdout
+def run(command, expected=None, env=None, stderr=""):
+    return run_checked(command, label="Generator platform", expected=expected, env=env or ENV, timeout=60,
+                       stderr=stderr).stdout
+
+
+# What the fixtures that ask for an OS and CPU with no target log.
+LOGGED = {
+    "generator-platform-configured-paths": "Bindings_Generator: no target for OS LINUX CPU UNINITIALIZED; pass a triple\n",
+    "generator-platform-reviewed": "Bindings_Generator: no target for OS WASM CPU ARM64; pass a triple\n",
+}
 
 
 def fixture_lint_config():
@@ -144,11 +152,13 @@ def main():
         run([cargo_binary("jaic"), fixture, f"-O{optimization}", "-exe", executable], "")
         run([executable], "ok\n")
         for support in [owned[-6], owned[-5], owned[-4], *owned[-2:]]:
-            environment = configured_paths_environment() if support.stem == "generator-platform-configured-paths" else ENV
+            configured = support.stem == "generator-platform-configured-paths"
+            environment = configured_paths_environment() if configured else ENV
+            errors = LOGGED.get(support.stem, "")
             executable = output_dir(f"{support.stem}-o{optimization}")
-            run([cargo_binary("jaic"), support, "-interp"], "ok\n", env=environment)
+            run([cargo_binary("jaic"), support, "-interp"], "ok\n", env=environment, stderr=errors)
             run([cargo_binary("jaic"), support, f"-O{optimization}", "-exe", executable], "")
-            run([executable], "ok\n", env=environment)
+            run([executable], "ok\n", env=environment, stderr=errors)
     for os_name in ["macos", "linux", "windows"]:
         for cpu in ["x64", "arm64"]:
             run([cargo_binary("jaic"), owned[1], "-check", "-os", os_name, "-cpu", cpu], "")
