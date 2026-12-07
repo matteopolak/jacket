@@ -648,7 +648,11 @@ pub fn resolve_root(
     options: &RootOptions,
     cache: &mut LoadCache,
 ) -> Root {
-    if let Some(import_dirs) = &options.import_dirs
+    // A test `jacket test` builds as a program of its own is one wherever it lives, also below
+    // an import folder: its imports search the `modules` folder beside it.
+    let test_program = crate::test_notes::test_program_root(file, |p| fs.is_file(p)).is_some();
+
+    if let Some(import_dirs) = options.import_dirs.as_ref().filter(|_| !test_program)
         && let Some(module) = enclosing_module(fs, file, import_dirs, cache)
             .or_else(|| loading_module(fs, file, import_dirs, cache))
             .or_else(|| {
@@ -662,6 +666,10 @@ pub fn resolve_root(
             })
     {
         return module;
+    }
+
+    if test_program {
+        return Root::Program(file.to_path_buf());
     }
 
     match enclosing_program(fs, file, &options.search, options.tie_break, cache) {
@@ -1003,233 +1011,8 @@ fn climb(loaders: &BTreeMap<PathBuf, Vec<PathBuf>>, file: &Path) -> PathBuf {
 // Tests
 
 #[cfg(test)]
-mod tests {
-    use super::*;
+mod tests;
 
-    fn fixture(name: &str, files: &[(&str, &str)]) -> PathBuf {
-        // Nested so the linter's search two folders up never reaches the shared temporary folder.
-        let base = std::env::temp_dir().join(format!("jaic-project-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
-        let dir = base.join("outer").join("root");
-
-        for (path, text) in files {
-            let path = dir.join(path);
-
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, text).unwrap();
-        }
-
-        DiskFs.key(&dir)
-    }
-
-    #[test]
-    fn base_and_entries() {
-        let folders = [PathBuf::from("/w"), PathBuf::from("/w/inner")];
-
-        assert_eq!(
-            project_base(None, &folders, Path::new("/w/inner/a.jai")),
-            Some(PathBuf::from("/w/inner"))
-        );
-        assert_eq!(
-            project_base(Some(Path::new("/w/p")), &folders, Path::new("/w/p/a.jai")),
-            Some(PathBuf::from("/w/p"))
-        );
-        assert_eq!(project_base(None, &folders, Path::new("/x/a.jai")), None);
-    }
-
-    #[test]
-    fn directives_with_flags_and_targets() {
-        let text = "#import \"Basic\"; B :: #import,file \"b.jai\"; #load \"x/../y.jai\"; #import,string \"x :: 1;\"; #import,dir \"d\";";
-        let found = directive_links(Path::new("/p/a.jai"), text);
-
-        assert_eq!(found.len(), 4);
-        assert!(
-            matches!(&found[0].source, LinkSource::Import(ImportSource::Module(n)) if &**n == "Basic")
-        );
-        assert_eq!(found[0].target, None);
-        assert!(
-            matches!(&found[1].source, LinkSource::Import(ImportSource::File(n)) if &**n == "b.jai")
-        );
-        assert_eq!(found[1].target.as_deref(), Some(Path::new("/p/b.jai")));
-        assert!(matches!(&found[2].source, LinkSource::Load(p) if p == "x/../y.jai"));
-        assert_eq!(found[2].target.as_deref(), Some(Path::new("/p/y.jai")));
-        assert_eq!(&text[found[2].string.clone()], "\"x/../y.jai\"");
-        assert!(text[found[2].directive.clone()].starts_with("#load"));
-        assert_eq!(found[3].target.as_deref(), Some(Path::new("/p/d")));
-        assert!(directive_links(Path::new("/p/a.jai"), "\"unterminated").is_empty());
-    }
-
-    #[test]
-    fn closure_follows_loads_and_cycles() {
-        let dir = fixture(
-            "closure",
-            &[
-                ("main.jai", "#load \"a.jai\"; #load \"gone.jai\";"),
-                ("a.jai", "#load \"sub/b.jai\";"),
-                ("sub/b.jai", "#load \"../main.jai\";"),
-                ("other.jai", ""),
-            ],
-        );
-        let main = dir.join("main.jai");
-        let closure = load_closure(&DiskFs, &main, 100);
-        let names: Vec<_> = closure
-            .iter()
-            .map(|p| crate::paths::slashed(p.strip_prefix(&dir).unwrap()))
-            .collect();
-
-        assert_eq!(names, ["a.jai", "main.jai", "sub/b.jai"]);
-        // A cycle loads the root back; without one, the root is not among what it reaches.
-        assert!(reachable_loads(&DiskFs, &main, 100).contains(&main));
-        let a = dir.join("a.jai");
-
-        assert!(!reachable_loads(&DiskFs, &dir.join("other.jai"), 100).contains(&a));
-        // The limit counts the root.
-        assert_eq!(load_closure(&DiskFs, &main, 2).len(), 2);
-    }
-
-    #[test]
-    fn a_shared_part_outside_its_module_folder_lints_as_that_module() {
-        let dir = fixture(
-            "loading-module",
-            &[
-                ("Tool/module.jai", "#load \"../internal/tool/part.jai\";"),
-                ("Other/module.jai", ""),
-                ("internal/tool/part.jai", "part :: () {}"),
-                ("internal/tool/orphan.jai", ""),
-            ],
-        );
-        let options = RootOptions::linter(vec![dir.clone()]);
-        let mut cache = LoadCache::default();
-        let root = |file: &str, cache: &mut LoadCache| {
-            resolve_root(&DiskFs, &DiskFs.key(&dir.join(file)), &options, cache)
-        };
-
-        assert!(matches!(
-            root("internal/tool/part.jai", &mut cache),
-            Root::Module { name, .. } if name == "Tool"
-        ));
-        // Nothing loads it, so it stays a module of its own.
-        assert!(matches!(
-            root("internal/tool/orphan.jai", &mut cache),
-            Root::Module { name, .. } if name == "internal/tool/orphan"
-        ));
-    }
-
-    #[test]
-    fn program_parameters_are_the_second_import_list() {
-        assert!(sets_program_parameters("#import \"M\"()(A = true);"));
-        assert!(sets_program_parameters(
-            "X :: #import,file \"m.jai\"(f(1))(A = f(2));"
-        ));
-        assert!(!sets_program_parameters("#import \"M\"(A = true);"));
-        assert!(!sets_program_parameters("#import \"M\"()();"));
-        assert!(!sets_program_parameters("#import \"M\"; f :: () {}"));
-    }
-
-    #[test]
-    fn linter_roots() {
-        let dir = fixture(
-            "linter",
-            &[
-                ("prog/main.jai", "#load \"a.jai\";"),
-                ("prog/a.jai", "#load \"deep/b.jai\";"),
-                ("prog/deep/b.jai", ""),
-                ("prog/alone.jai", ""),
-                ("mods/Thing/module.jai", "#load \"part.jai\";"),
-                ("mods/Thing/part.jai", ""),
-                ("mods/Flat.jai", ""),
-            ],
-        );
-        let options = RootOptions::linter(vec![dir.join("mods")]);
-        let mut cache = LoadCache::default();
-        let mut root = |path: &str| resolve_root(&DiskFs, &dir.join(path), &options, &mut cache);
-
-        assert_eq!(
-            root("prog/deep/b.jai"),
-            Root::Program(dir.join("prog/main.jai"))
-        );
-        assert_eq!(root("prog/a.jai"), Root::Program(dir.join("prog/main.jai")));
-        assert_eq!(
-            root("prog/alone.jai"),
-            Root::Program(dir.join("prog/alone.jai"))
-        );
-        assert_eq!(
-            root("mods/Thing/part.jai"),
-            Root::Module {
-                entry: dir.join("mods/Thing/module.jai"),
-                name: "Thing".into(),
-                dir: dir.join("mods"),
-            }
-        );
-        assert!(matches!(root("mods/Flat.jai"), Root::Module { name, .. } if name == "Flat"));
-    }
-
-    /// Where the linter and the language server are meant to agree, they do; the tie-break is
-    /// the option that makes them differ.
-    #[test]
-    fn linter_and_language_server_agree_on_the_same_tree() {
-        let dir = fixture(
-            "agree",
-            &[
-                ("main.jai", "#load \"a.jai\";"),
-                ("a.jai", "#load \"deep/b.jai\";"),
-                ("deep/b.jai", ""),
-                ("lone.jai", ""),
-                ("Thing/module.jai", "#load \"part.jai\";"),
-                ("Thing/part.jai", ""),
-            ],
-        );
-        let linter = RootOptions::linter(Vec::new());
-        let server = RootOptions::language_server(Some(dir.clone()));
-
-        for file in [
-            "deep/b.jai",
-            "a.jai",
-            "main.jai",
-            "lone.jai",
-            "Thing/part.jai",
-        ] {
-            let file = dir.join(file);
-            let by_linter = resolve_root(&DiskFs, &file, &linter, &mut LoadCache::default());
-            let by_server = resolve_root(&DiskFs, &file, &server, &mut LoadCache::default());
-
-            assert_eq!(by_linter.path(), by_server.path(), "{}", file.display());
-        }
-    }
-
-    #[test]
-    fn tie_breaks_differ_when_loaders_disagree() {
-        // `sub/leaf.jai` is loaded by `sub/zeta.jai` and by `top.jai`, neither of which loads
-        // the other. The linter's rule takes the nearest-first, first-by-path outermost loader;
-        // the language server's takes the shallowest.
-        let dir = fixture(
-            "tie",
-            &[
-                ("top.jai", "#load \"sub/leaf.jai\";"),
-                ("sub/zeta.jai", "#load \"leaf.jai\";"),
-                ("sub/leaf.jai", ""),
-            ],
-        );
-        let leaf = dir.join("sub/leaf.jai");
-        let resolve = |options: &RootOptions| {
-            resolve_root(&DiskFs, &leaf, options, &mut LoadCache::default())
-        };
-        let linter = RootOptions::linter(Vec::new());
-        let server = RootOptions::language_server(Some(dir.clone()));
-
-        assert_eq!(resolve(&linter), Root::Program(dir.join("sub/zeta.jai")));
-        assert_eq!(resolve(&server), Root::Program(dir.join("top.jai")));
-        // The tie-break is an option of its own, whichever search finds the loaders.
-        let mut mixed = server.clone();
-
-        mixed.tie_break = TieBreak::Outermost;
-        assert_eq!(resolve(&mixed), Root::Program(dir.join("sub/zeta.jai")));
-        let mut mixed = linter.clone();
-
-        mixed.tie_break = TieBreak::ModuleFirstShallowest;
-        assert_eq!(resolve(&mixed), Root::Program(dir.join("top.jai")));
-    }
-}
 
 #[cfg(test)]
 mod import_path_tests {
