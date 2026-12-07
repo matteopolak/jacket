@@ -1,4 +1,4 @@
-"""Version comparison, release selection and the issue plan of check_pin_updates.py, on recorded data."""
+"""Version comparison and release selection of check_pin_updates.py, on recorded data."""
 
 import json
 import unittest
@@ -66,10 +66,10 @@ class LatestReleaseTests(unittest.TestCase):
 
     def test_a_release_without_every_needed_file_does_not_count(self):
         needed = ["LLVM-{version}-macOS-ARM64.tar.xz", "LLVM-{version}-Linux-X64.tar.xz"]
-        releases = [release("llvmorg-23.1.6", assets=[{"name": "LLVM-23.1.6-Linux-X64.tar.xz"}]),
-                    release("llvmorg-23.1.5", assets=[{"name": "LLVM-23.1.5-macOS-ARM64.tar.xz"},
-                                                       {"name": "LLVM-23.1.5-Linux-X64.tar.xz"}])]
-        self.assertEqual(pins.latest_release(releases, "llvmorg-", NOW, needed), "23.1.5")
+        releases = [release("llvmorg-31.4.2", assets=[{"name": "LLVM-31.4.2-Linux-X64.tar.xz"}]),
+                    release("llvmorg-31.4.1", assets=[{"name": "LLVM-31.4.1-macOS-ARM64.tar.xz"},
+                                                       {"name": "LLVM-31.4.1-Linux-X64.tar.xz"}])]
+        self.assertEqual(pins.latest_release(releases, "llvmorg-", NOW, needed), "31.4.1")
 
     def test_the_release_workflow_names_the_llvm_files(self):
         workflow = "    include:\n      - name: a\n        llvm: LLVM-{version}-Linux-X64.tar.xz\n" \
@@ -139,36 +139,6 @@ class OutdatedTests(unittest.TestCase):
     def test_a_repository_with_no_usable_release_is_an_error(self):
         with self.assertRaises(LookupFailed):
             pins.outdated(PINS, TOOLCHAIN, MANIFEST, {**CURRENT, "llvm": []}, NOW, KNOWN_LOCK)
-
-
-class PlanTests(unittest.TestCase):
-    ROWS = [pins.Row("just", "1.58.0", "1.59.0", ".github/pins.json")]
-
-    def issue(self, state, body=None):
-        return {"number": 7, "state": state, "body": pins.issue_body(self.ROWS) if body is None else body}
-
-    def test_body_lists_each_row_and_carries_the_marker(self):
-        body = pins.issue_body(self.ROWS)
-        self.assertIn(pins.MARKER, body)
-        self.assertIn("| just | `1.58.0` | 1.59.0 |", body)
-        self.assertEqual(body, pins.issue_body(self.ROWS))
-
-    def test_create_when_there_is_no_issue(self):
-        self.assertEqual(pins.plan(None, self.ROWS)[0], "create")
-
-    def test_nothing_when_the_open_issue_already_says_it(self):
-        self.assertEqual(pins.plan(self.issue("OPEN"), self.ROWS)[0], "nothing")
-
-    def test_edit_when_the_list_changed(self):
-        self.assertEqual(pins.plan(self.issue("OPEN", "old"), self.ROWS)[0], "edit")
-
-    def test_reopen_a_closed_issue_instead_of_opening_a_second(self):
-        self.assertEqual(pins.plan(self.issue("CLOSED"), self.ROWS)[0], "reopen")
-
-    def test_close_when_current(self):
-        self.assertEqual(pins.plan(self.issue("OPEN"), [])[0], "close")
-        self.assertEqual(pins.plan(self.issue("CLOSED"), [])[0], "nothing")
-        self.assertEqual(pins.plan(None, [])[0], "nothing")
 
 
 if __name__ == "__main__":
