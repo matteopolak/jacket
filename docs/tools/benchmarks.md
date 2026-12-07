@@ -16,7 +16,7 @@ Results are never committed. Keep a baseline per machine with `--out` and pass i
 
 ## Measurements and subcommands
 
-Every result has three numbers, each as median, min, max, MAD and p95: `wall` seconds, `cpu` seconds (POSIX process plus waited-for children, or the Windows Job), and `rss_mib` (peak of the largest measured process). The harness warms the file cache (`--warmup`, default 1) and then takes `--repeat` timed runs (default 5).
+Every result has three numbers, each as median, min, max, MAD and p95: `wall` seconds, `cpu` seconds (POSIX process plus waited-for children, or the Windows Job), and `rss_mib` (peak of the largest measured process). On Linux each command is started by a small launcher (`tools/bench/rusage_launcher.c`, built with `cc` on first use), because a process forked from the harness would count the harness's own memory as its peak. The harness warms the file cache (`--warmup`, default 1) and then takes `--repeat` timed runs (default 5).
 
 `bench.measure.run_measured` cleans its private POSIX process group on timeout, interruption and normal exit. A descendant that starts another group/session is outside that boundary: nested runners such as `jacket test` need cooperative cleanup, not just termination of their parent group. Windows uses a Job Object for descendant ownership; setup failures also close the new Job and terminate a suspended process if assignment failed.
 
