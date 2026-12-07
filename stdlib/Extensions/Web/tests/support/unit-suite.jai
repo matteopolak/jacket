@@ -55,6 +55,17 @@ contexts_and_types :: () {
     expect_equal(to_string(*out), "-32768/-123/-456/255/65535/4294967295");
 } @test
 
+float_holes_print_their_value :: () {
+    out: Out;
+
+    defer deinit(*out);
+    small: float32 = 0.5;
+    wide: float64 = -2.25;
+
+    html(*out, "{1.25}/{small}/{wide}");
+    expect_equal(to_string(*out), "1.25/0.5/-2.25");
+} @test
+
 components_and_whitespace :: () {
     out: Out;
 

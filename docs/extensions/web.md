@@ -34,7 +34,7 @@ The module depends on `Basic`, `Pool`, `Thread`, `File`, `Sort`, `Extensions/Has
 
 ### Holes
 
-- `{expr}` is escaped for where it sits, text or quoted attribute. Strings and integers are accepted; `bool`, floats and structs are compile errors.
+- `{expr}` is escaped for where it sits, text or quoted attribute. Strings, integers and floats are accepted; `bool` and structs are compile errors.
 - An `Html` value (`cast(Html) s`) is inserted raw. Use it for markup you made or checked yourself.
 - Inside `<script>` and `<style>` only `Html` holes are allowed.
 - `{Name(args)}`, with an uppercase first letter, calls a component with `out` passed first. Components are ordinary procedures, so overloads work as slots: a polymorphic layout calls `{Main(page)}` and each page type supplies its own `Main`.

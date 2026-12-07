@@ -1452,7 +1452,6 @@
 "Web::negative/branch-balance": 0.217,
 "Web::negative/extra-else": 0.22,
 "Web::negative/extra-end": 0.229,
-"Web::negative/float-hole": 0.218,
 "Web::negative/for-else": 0.234,
 "Web::negative/here-location": 0.232,
 "Web::negative/loop-balance": 0.302,

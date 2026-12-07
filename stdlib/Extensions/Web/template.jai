@@ -73,7 +73,7 @@ Template :: struct {
             #if attribute escape_attribute(out, v);
             else escape_text(out, v);
             #if link piece(out, v);
-        } else #if type_info(T).type == .INTEGER {
+        } else #if type_info(T).type == .INTEGER || type_info(T).type == .FLOAT {
             text := tprint("%", v);
             append(out, text);
             #if link piece(out, text);
