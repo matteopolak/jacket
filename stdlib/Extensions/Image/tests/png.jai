@@ -31,7 +31,7 @@ byte_range :: (data: [] u8, from: s64, count: s64) -> [] u8 {
 }
 
 // A grayscale 8-bit PNG of `width` x `height`, every row filtered with type 0, pixel (x, y) = x + y.
-simple_png :: (width: s32, height: s32, extra_before_data: string = "", extra_after_data: string = "", corrupt: s64 = -1) -> [] u8 {
+simple_png :: (width: s32, height: s32, corrupt: s64 = -1) -> [] u8 {
     b: Builder;
     for 0..7 put8(*b, "\x89PNG\r\n\x1a\n"[it]);
 

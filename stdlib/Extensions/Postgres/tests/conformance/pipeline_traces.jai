@@ -191,7 +191,7 @@ only_value :: (item: *Pg.Pipeline_Result) -> string {
 }
 
 query :: (p: *Pg.Pipeline, sql: string, types: [] u32 = .[], values: [] string = .[], location := #caller_location) {
-    check(Pg.pipeline_query_text(p, sql, types, values), sql);
+    check(Pg.pipeline_query_text(p, sql, types, values), sql, location);
 }
 
 // The first column of each row a simple query returns.
