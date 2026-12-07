@@ -78,3 +78,26 @@ class CloneTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RemoveUnpinnedTests(unittest.TestCase):
+    def test_files_outside_the_pinned_tree_go_and_links_and_their_targets_stay(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder).resolve()
+            repo, other = base / 'owner--repo', base / 'owner--dep'
+            (repo / 'src').mkdir(parents=True)
+            (repo / 'src' / 'main.jai').write_text('main')
+            (repo / 'vendor' / '.build').mkdir(parents=True)
+            (repo / 'vendor' / '.build' / 'lib.o').write_text('built')
+            (repo / 'vendor' / 'lib.a').write_text('built')
+            (other / 'module.jai').parent.mkdir(parents=True)
+            (other / 'module.jai').write_text('dep')
+            (repo / 'modules').mkdir()
+            (repo / 'modules' / 'dep').symlink_to(other, target_is_directory=True)
+
+            fetch_upstreams.remove_unpinned(repo, {'src/main.jai'})
+
+            self.assertTrue((repo / 'src' / 'main.jai').exists())
+            self.assertFalse((repo / 'vendor').exists())
+            self.assertTrue((repo / 'modules' / 'dep').is_symlink())
+            self.assertEqual((other / 'module.jai').read_text(), 'dep')

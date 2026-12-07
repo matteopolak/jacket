@@ -1157,9 +1157,26 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool =
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         list(pool.map(one, sorted(blobs)))
+    remove_unpinned(destination, set(blobs) - set(refused))
     for path in sorted(refused):
         print(f"{repo}: binary content left out: {path}", flush=True)
     return record | {"selection": "recent-source", "file_count": len(blobs) - len(refused)}
+
+
+def remove_unpinned(destination: Path, keep: set[str]) -> None:
+    """Delete what is in `destination` but not in `keep` (paths relative to it, `/`-separated): build
+    outputs and other leftovers, so the folder is the pinned tree. Module links (symlinks) stay, and
+    the folders they point into are never entered."""
+    for folder, dirnames, filenames in os.walk(destination, topdown=False):
+        here = Path(folder)
+        for name in filenames:
+            path = here / name
+            if not path.is_symlink() and path.relative_to(destination).as_posix() not in keep:
+                path.unlink()
+        for name in dirnames:
+            path = here / name
+            if not path.is_symlink() and not any(path.iterdir()):
+                path.rmdir()
 
 
 # Windows: "A required privilege is not held by the client" (creating a symlink).
