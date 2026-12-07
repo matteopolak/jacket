@@ -83,8 +83,23 @@ tracker_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old: *void, dat
 #scope_export
 
 message_adds_one_pointer :: () {
-    expect_equal(size_of(Plain.plain.Attribute), size_of(string) * 2 + size_of(s64) + size_of(*void));
-    expect_equal(size_of(Base), size_of(Proto.Optional(s32)) + size_of(*Base) + size_of([..] Base) + size_of(*void));
+    // The fields as written in the schema, then the bookkeeping pointer, padded as any struct is.
+    Attribute_Fields :: struct {
+        key: string;
+        value: string;
+        number: s64;
+        record: *void;
+    }
+
+    Base_Fields :: struct {
+        id: Proto.Optional(s32);
+        child: *Base;
+        kids: [..] Base;
+        record: *void;
+    }
+
+    expect_equal(size_of(Plain.plain.Attribute), size_of(Attribute_Fields));
+    expect_equal(size_of(Base), size_of(Base_Fields));
 } @test
 
 nested_unknown_fields_survive_encode_and_merge :: () {
