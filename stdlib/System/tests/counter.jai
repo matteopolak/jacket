@@ -30,12 +30,12 @@ cpu_counter_lies_between_two_reads_of_the_clock :: () {
             for 0..63 {
                 before: P.timespec;
                 after: P.timespec;
-                status := P.clock_gettime(.MONOTONIC_RAW, *before);
+                status := P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC_RAW, *before);
 
                 expect_equal(status, 0);
                 actual := S.read_cpu_counter();
 
-                status = P.clock_gettime(.MONOTONIC_RAW, *after);
+                status = P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC_RAW, *after);
                 expect(status == 0);
 
                 low := cast(u64) before.tv_sec * 1000000000 + cast(u64) before.tv_nsec;
