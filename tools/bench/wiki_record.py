@@ -280,7 +280,7 @@ def checkout_build(path: Path) -> tuple[Path, str]:
     if git('status', '--porcelain', '--untracked-files=no'):
         raise ValueError('this checkout has uncommitted changes, so the commit would not describe the jaic timed; '
                          'commit or stash them, rebuild and record again')
-    return path, git('rev-parse', 'HEAD')
+    return path.resolve(), git('rev-parse', 'HEAD')
 
 
 def run(args: argparse.Namespace) -> int:

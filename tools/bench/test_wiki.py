@@ -1,3 +1,4 @@
+import contextlib
 import doctest
 import json
 import os
@@ -327,7 +328,14 @@ class CheckoutBuildTests(unittest.TestCase):
             binary = Path(folder) / 'jaic'
             binary.write_text('')
             with self.git(''):
-                self.assertEqual(wiki_record.checkout_build(binary), (binary, self.sha))
+                self.assertEqual(wiki_record.checkout_build(binary), (binary.resolve(), self.sha))
+
+    def test_a_relative_path_is_made_absolute(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder):
+            (Path(folder) / 'jaic').write_text('')
+            with self.git(''):
+                compiler, _ = wiki_record.checkout_build(Path('jaic'))
+        self.assertTrue(compiler.is_absolute())
 
     def test_a_missing_jaic_says_to_build_it(self):
         with self.assertRaisesRegex(ValueError, 'just build'):
