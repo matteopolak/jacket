@@ -1,4 +1,6 @@
-# Stdlib roots whose tests all pass on i686 Linux; CI runs them.
+# Stdlib roots whose tests all pass on i686 Linux; CI runs them. Curl and X11 (and Mail, Input, Keymap,
+# Extensions/Desktop and Extensions/WebGPU, which use them) are left out: their bindings are generated
+# for 64-bit targets only.
 Adpcm
 Android
 Atomics
@@ -12,7 +14,6 @@ Code_Visit
 Codex
 Command_Line
 Crc
-Curl
 Debug_Info
 Deep_Copy
 Default_Allocator
@@ -20,7 +21,6 @@ Extensions/Args
 Extensions/Assets
 Extensions/Byte_Search
 Extensions/Csv
-Extensions/Desktop
 Extensions/Environment
 Extensions/Fuzz
 Extensions/Gltf
@@ -37,21 +37,17 @@ Extensions/Text_Buffer
 Extensions/Toml
 Extensions/Unicode_Text
 Extensions/Vt
-Extensions/WebGPU
 File
 File_Utilities
 File_Watcher
 Gamepad/SDL_Input_Map
 Hash
 Icon
-Input
 IntroSort
 Iprof
 Jai_Lexer
-Keymap
 MacOS_Bundler
 Machine_X64
-Mail
 Math
 Metaprogram_Plugins
 Objective_C
