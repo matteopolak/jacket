@@ -4521,6 +4521,20 @@
         "check": "this value overlaps another in the literal of union U; set one member",
         "code": "struct-union-members-overlap"
       }
+    },
+    {
+      "id": "using-member-conversion-ambiguous",
+      "source": "negative/using-member-conversion-ambiguous.jai",
+      "sha256": "b822c2b49224a77e5f83038fb29c7f33885ef075c587e6fb0d9d604449c9441c",
+      "suite": "negative",
+      "feature": "using-member-conversion-ambiguous",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "`Twice` has more than one member that converts to `Base`",
+        "code": "convert-ambiguous-member"
+      }
     }
   ]
 }

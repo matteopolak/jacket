@@ -264,6 +264,15 @@ pub(super) fn spawn(invocation: &Invocation) -> std::io::Result<Child> {
     }
     // A test may crash on purpose; the OS need not write a report for it.
     jaic_toolchain::quiet_crash::quiet(&mut command);
+
+    // macOS makes a pipe and then marks it close-on-exec in two calls. A program started from
+    // another thread between them keeps the pipe open, and its reader waits for that program to
+    // end. One start at a time leaves no such moment.
+    static ONE_START: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE_START
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+
     command.spawn()
 }
 
@@ -979,6 +988,54 @@ mod process_tests {
 
         assert!(process.records(Some("done")).is_empty());
         assert_eq!(process.failure(), "bad\nout\n");
+    }
+
+    #[test]
+    fn programs_started_at_once_do_not_hold_each_other_open() {
+        // A program started while another's output pipe is being made must not inherit it:
+        // the reader of the first would wait for the other to end.
+        let sleepers: Vec<_> = (0..8)
+            .map(|_| {
+                std::thread::spawn(|| {
+                    (0..60)
+                        .map(|_| spawn(&script("sleep 3")).unwrap())
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        let readers: Vec<_> = (0..8)
+            .map(|_| {
+                std::thread::spawn(|| {
+                    let mut slowest = Duration::ZERO;
+
+                    for _ in 0..80 {
+                        let started = Instant::now();
+                        let mut child = spawn(&script("printf out")).unwrap();
+                        let mut out = Vec::new();
+
+                        child.stdout.take().unwrap().read_to_end(&mut out).unwrap();
+                        child.wait().unwrap();
+                        slowest = slowest.max(started.elapsed());
+                    }
+
+                    slowest
+                })
+            })
+            .collect();
+        let slowest = readers
+            .into_iter()
+            .map(|reader| reader.join().unwrap())
+            .max()
+            .unwrap();
+
+        for sleeper in sleepers {
+            for mut child in sleeper.join().unwrap() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+
+        assert!(slowest < Duration::from_millis(2000), "{slowest:?}");
     }
 
     #[test]
