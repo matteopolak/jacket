@@ -12,7 +12,7 @@ PYTHONPATH=tools python3 tools/bench/main.py compile --compare target/bench/old.
 PYTHONPATH=tools python3 tools/bench/main.py compare --baseline OLD/jaic --candidate NEW/jaic
 ```
 
-Results are never committed. Keep a baseline per machine with `--out` and pass it to `--compare`.
+Results are never committed. Keep a baseline per machine with `--out` and pass it to `--compare`. To show a platform's compile times on the wiki, see [compiler benchmarks on the wiki](wiki-benchmarks.md).
 
 ## Measurements and subcommands
 
