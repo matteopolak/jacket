@@ -29,7 +29,7 @@ The `host` block has the OS and version, architecture, CPU model, physical cores
 |---|---|
 | macOS | `sw_vers`, `sysctl` (`machdep.cpu.brand_string`, `hw.physicalcpu`, `hw.logicalcpu`, `hw.memsize`), `df` and `diskutil info -plist` |
 | Linux | `/etc/os-release`, `/proc/cpuinfo`, `/proc/meminfo`, `nproc`, `findmnt` and `lsblk` for the disk, `/sys/block/<disk>/queue/rotational` |
-| Windows | one PowerShell script over `Win32_Processor`, `Win32_ComputerSystem`, `Win32_OperatingSystem` and `Get-PhysicalDisk` |
+| Windows | one PowerShell script: the CPU and OS from the registry, cores and installed memory from kernel32, the disk's bus and seek penalty from a storage query on the volume |
 
 The probes are in `tools/bench/wiki_host.py`. Nothing else about the machine is recorded: no paths, user or host names, addresses or serial numbers. Text taken from the compiler is scrubbed of paths, and `record` refuses to write a file that still names the home folder, the checkout, the temp folder, the user or the host.
 

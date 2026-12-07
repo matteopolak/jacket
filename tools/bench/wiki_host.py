@@ -1,7 +1,7 @@
 """The hardware facts a published benchmark page shows about the machine that ran it.
 
 Every probe lives here, one per operating system (`sysctl` and `diskutil` on macOS, `/proc`, `/sys`, `findmnt`
-and `lsblk` on Linux, PowerShell CIM on Windows). A fact a probe cannot read is None, never an error. Nothing
+and `lsblk` on Linux, the registry and kernel32 through PowerShell on Windows). A fact a probe cannot read is None, never an error. Nothing
 that names the machine or its owner is read: no host name, user name, address or serial number.
 """
 from __future__ import annotations
@@ -203,24 +203,58 @@ def linux_disk(where: Path) -> str | None:
 
 # ----------------------------------------------------------------------------------------- Windows
 
+# Registry values and kernel32 calls any user may make: WMI and the storage cmdlets refuse accounts without the
+# right, such as an ssh login. The disk is asked of the volume itself (IOCTL_STORAGE_QUERY_PROPERTY), which needs
+# no access rights on the handle.
 POWERSHELL = r'''
-$cpus = @(Get-CimInstance Win32_Processor)
-$system = Get-CimInstance Win32_ComputerSystem | Select-Object -First 1
-$os = Get-CimInstance Win32_OperatingSystem | Select-Object -First 1
-$disk = $null
-try {
-  $letter = (Get-Item -LiteralPath $env:JACKET_BENCH_PATH).PSDrive.Name
-  $disk = Get-Partition -DriveLetter $letter | Get-Disk | Get-PhysicalDisk | Select-Object -First 1
-} catch {}
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class HostFacts {
+  [DllImport("kernel32.dll")] static extern bool GetPhysicallyInstalledSystemMemory(out ulong kilobytes);
+  [DllImport("kernel32.dll")] static extern bool GetLogicalProcessorInformationEx(int relation, IntPtr buffer, ref uint length);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateFile(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+  [DllImport("kernel32.dll")] static extern bool DeviceIoControl(IntPtr device, uint code, int[] input, int inputSize, byte[] output, int outputSize, out int returned, IntPtr overlapped);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+  // STORAGE_PROPERTY_QUERY { PropertyId, PropertyStandardQuery }; the answer's byte `at`, or -1.
+  public static int StorageByte(string volume, int property, int at) {
+    IntPtr device = CreateFile(@"\\.\" + volume, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+    if (device == new IntPtr(-1)) return -1;
+    try {
+      byte[] answer = new byte[64];
+      int returned;
+      if (!DeviceIoControl(device, 0x2D1400, new int[] { property, 0, 0 }, 12, answer, answer.Length, out returned, IntPtr.Zero) || returned <= at) return -1;
+      return answer[at];
+    } finally { CloseHandle(device); }
+  }
+  public static ulong Memory() { ulong kb; return GetPhysicallyInstalledSystemMemory(out kb) ? kb * 1024 : 0; }
+  // RelationProcessorCore (0): one variable-size record per physical core, its size at offset 4.
+  public static int Cores() {
+    uint length = 0;
+    GetLogicalProcessorInformationEx(0, IntPtr.Zero, ref length);
+    IntPtr buffer = Marshal.AllocHGlobal((int)length);
+    try {
+      if (!GetLogicalProcessorInformationEx(0, buffer, ref length)) return 0;
+      int cores = 0;
+      for (uint at = 0; at < length; at += (uint)Marshal.ReadInt32(buffer, (int)at + 4)) cores++;
+      return cores;
+    } finally { Marshal.FreeHGlobal(buffer); }
+  }
+}
+"@
+$cpu = Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0' -ErrorAction SilentlyContinue
+$nt = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
+$volume = (Get-Item -LiteralPath $env:JACKET_BENCH_PATH).PSDrive.Name + ':'
 [pscustomobject]@{
-  cpu = $cpus[0].Name
-  cores = ($cpus | Measure-Object NumberOfCores -Sum).Sum
-  threads = ($cpus | Measure-Object NumberOfLogicalProcessors -Sum).Sum
-  memory = $system.TotalPhysicalMemory
-  caption = $os.Caption
-  version = $os.Version
-  media = [string]$disk.MediaType
-  bus = [string]$disk.BusType
+  cpu = $cpu.ProcessorNameString
+  cores = [HostFacts]::Cores()
+  threads = [Environment]::ProcessorCount
+  memory = [HostFacts]::Memory()
+  caption = $nt.ProductName
+  build = $nt.CurrentBuild
+  # StorageAdapterProperty (1): BusType at byte 24. StorageDeviceSeekPenaltyProperty (7): IncursSeekPenalty at 8.
+  bus = [HostFacts]::StorageByte($volume, 1, 24)
+  seek = [HostFacts]::StorageByte($volume, 7, 8)
 } | ConvertTo-Json
 '''
 
@@ -231,20 +265,28 @@ def windows(where: Path) -> dict:
                                   timeout=120, env=env))
 
 
+BUS_TYPE_NVME = 17  # STORAGE_BUS_TYPE BusTypeNvme
+
+
 def parse_windows(text: str) -> dict:
     """The host facts from the PowerShell script's JSON.
 
-    >>> parse_windows('{"cpu": "AMD Ryzen 7", "cores": 8, "threads": 16, "memory": 34359738368, "caption": "Microsoft Windows 11 Pro", "version": "10.0.26100", "media": "SSD", "bus": "NVMe"}')['disk']
-    'NVMe'
+    >>> facts = parse_windows('{"cpu": "AMD Ryzen 7", "cores": 8, "threads": 16, "memory": 34359738368, "caption": "Windows 10 Pro", "build": "26100", "bus": 17, "seek": 0}')
+    >>> facts['disk'], facts['os_version'], facts['ram_gib']
+    ('NVMe', '11 Pro 10.0.26100', 32.0)
     """
     try:
         data = json.loads(text)
     except ValueError:
         return {'os': 'Windows'}
     caption = (data.get('caption') or '').replace('Microsoft ', '').removeprefix('Windows ').strip()
-    version = ' '.join(part for part in (caption, data.get('version')) if part)
-    bus, media = str(data.get('bus') or ''), str(data.get('media') or '')
+    build = str(data.get('build') or '')
+    # The registry's product name still says "10" on Windows 11, which Microsoft tells apart by build 22000 and up.
+    if build.isdigit() and int(build) >= 22000 and caption.startswith('10 '):
+        caption = '11 ' + caption[3:]
+    version = ' '.join(part for part in (caption, f'10.0.{build}' if build else '') if part)
+    bus, seek = data.get('bus'), data.get('seek')
     return {'os': 'Windows', 'os_version': version or None, 'cpu': (data.get('cpu') or '').strip() or None,
             'cores': data.get('cores') or None, 'threads': data.get('threads') or None,
             'ram_gib': gib(data.get('memory')),
-            'disk': 'NVMe' if bus.lower() == 'nvme' else {'SSD': 'SSD', 'HDD': 'HDD'}.get(media)}
+            'disk': 'NVMe' if bus == BUS_TYPE_NVME else {0: 'SSD', 1: 'HDD'}.get(seek)}
