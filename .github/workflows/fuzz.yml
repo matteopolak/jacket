@@ -126,7 +126,6 @@ jobs:
       - uses: ./.github/actions/setup-unix
         with:
           leg: ${{ strategy.job-index }}
-          native-libs: 'false'
           font: 'false'
       - uses: ./.github/actions/native-libs-cache
       # Tls and Postgres link native libraries.
