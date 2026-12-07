@@ -14,6 +14,8 @@ async function fixture() {
   const directory = path.join(temporary, 'nested base', 'jai', 'a'.repeat(40));
   await mkdir(directory, { recursive: true });
   await writeFile(path.join(directory, 'README.md'), '# own fixture\n');
+  for (const notice of ['LICENSE.txt', 'LICENSE-EXCEPTION.txt', 'THIRD_PARTY.md', 'THIRD_PARTY_RUST.txt'])
+    await writeFile(path.join(directory, notice), 'notice\n');
   await writeFile(path.join(directory, 'jaifmt-playground.jai'), 'main :: () {}\n');
   await writeFile(
     path.join(directory, 'engine.mjs'),
