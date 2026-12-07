@@ -26,10 +26,10 @@ An integer literal determines its type independently. A cast can then change tha
 
 ## Character literals
 
-A character literal is written as `#char` followed by a quoted character. It behaves as a numeric literal, and the context in which it appears fixes its concrete type. The example below applies `cast, no_check` to a `#char` literal, converting it to `Key_Code` before it is passed to `is_key_down`. [@jblow-2015-05-08-replacing-printf-part-3, 0:37:42] [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:43:17]
+A character literal is written as `#char` followed by a quoted character. It behaves as a numeric literal, and the context in which it appears fixes its concrete type. The example below applies `cast,no_check` to a `#char` literal, converting it to `Key_Code` before it is passed to `is_key_down`. [@jblow-2015-05-08-replacing-printf-part-3, 0:37:42] [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:43:17]
 
 ```jai
-is_key_down (cast, no_check (Key_Code) #char "D")
+is_key_down(cast,no_check(Key_Code) #char "D")
 ```
 
 ## String literals

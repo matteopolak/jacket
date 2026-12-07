@@ -12,7 +12,7 @@ cast(DestinationType, expression)
 
 ## Cast modifiers
 
-The `no_check` modifier can be applied to a cast, as in `cast, no_check`. It disables overflow checking, so a value that is out of range for the destination produces no error. The type checker checks combinations of cast modifier flags, because metaprograms can build casts with invalid combinations in the syntax tree. Setting a cast modifier flag redundantly is an error. [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:43:23] [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:24:56] [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:24:14]
+The `no_check` modifier can be applied to a cast, as in `cast,no_check`. It disables overflow checking, so a value that is out of range for the destination produces no error. The type checker checks combinations of cast modifier flags, because metaprograms can build casts with invalid combinations in the syntax tree. Setting a cast modifier flag redundantly is an error. [@jblow-stream-2022-07-31-value-go-brrrrrrr, 1:43:23] [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:24:56] [@jblow-stream-2021-05-15-bugsnax-from-mailbag, 0:24:14]
 
 ## Implicit conversions
 
