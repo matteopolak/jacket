@@ -173,13 +173,28 @@ def linux_release() -> tuple[str, str | None]:
     return fields.get('NAME') or 'Linux', fields.get('VERSION_ID') or platform.release() or None
 
 
+def whole_disk(lsblk: str) -> str | None:
+    """The first `disk` in `lsblk -nsro NAME,TYPE` output, which lists a device and then what it sits on
+    (a partition, an LVM volume or a RAID member), down to the disk.
+
+    >>> whole_disk('ubuntu--vg-ubuntu--lv lvm\\nnvme0n1p3 part\\nnvme0n1 disk\\n')
+    'nvme0n1'
+    """
+    for line in lsblk.splitlines():
+        name, _, kind = line.strip().partition(' ')
+        if kind.strip() == 'disk':
+            return name
+    return None
+
+
 def linux_disk(where: Path) -> str | None:
     """The whole disk under the filesystem `where` is on: NVMe by its name, otherwise `rotational` in sysfs."""
     source = run_text(['findmnt', '-n', '-o', 'SOURCE', '-T', str(where)])
     if not source.startswith('/dev/'):
         return None
-    parents = run_text(['lsblk', '-ndo', 'PKNAME', source]).splitlines()
-    disk = parents[0].strip() if parents and parents[0].strip() else Path(source).name
+    disk = whole_disk(run_text(['lsblk', '-nsro', 'NAME,TYPE', source]))
+    if not disk:
+        return None
     if disk.startswith('nvme'):
         return 'NVMe'
     rotational = read(Path('/sys/block') / disk / 'queue' / 'rotational').strip()
