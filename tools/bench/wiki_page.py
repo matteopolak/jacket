@@ -16,18 +16,14 @@ MISSING = '-'
 
 INTRO = '''# Benchmarks
 
-How fast `jaic` compiles, measured on the machines of the people who build it. Each platform has its own
-result file in `benchmarks/`; this page is generated from them and is not edited by hand.
+How fast `jaic` compiles on each platform, measured with the published release named in each section.
 
 Each row compiles one program with `jaic`, `check` (parse, type check, run compile-time code, write nothing),
 `build` (an unoptimized executable) or `optimized` (`-o`). The numbers are medians over several timed runs
-after a warm-up run, taken from a release build, with the compiler's own `-timings` report split into stages.
+after a warm-up run, with the compiler's own `-timings` report split into stages.
 Wall time is the whole process, CPU time is user plus system time of the compiler and what it started,
 and peak memory is the largest resident size. Lines per second counts the program's own non-blank, non-comment
 source lines. Numbers from different machines are not comparable beyond their order of magnitude.
-
-To add or refresh a platform, run `python3 tools/bench/wiki.py record` on it and publish the file with
-`wiki.py publish` (see `docs/tools/wiki-benchmarks.md` in the repository).
 '''
 
 

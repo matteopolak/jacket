@@ -212,7 +212,7 @@ class Docs:
         shown = re.sub(r"[,:;]", "", title)
         if shown == label or shown == page_name(label).replace("-", " "):
             text = drop_title(text)
-        foot = f"\n\n---\n\nGenerated from [`{path}`]({REPO_URL}/blob/main/{path}). Fix the source, not this page."
+        foot = f"\n\n---\n\nGenerated from [`{path}`]({REPO_URL}/blob/main/{path})."
         text = text.strip("\n")
         if banner:
             top, _, rest = text.partition("\n") if text.startswith("# ") else ("", "", text)
@@ -362,7 +362,7 @@ def add_split_guide(site: Site, docs: Docs, item: Guide, group: str) -> None:
 
 
 def footer(path: str) -> str:
-    return f"\n---\n\nGenerated from [`{path}`]({REPO_URL}/blob/main/{path}) and its doc comments. Fix the source, not this page.\n"
+    return f"\n---\n\nGenerated from [`{path}`]({REPO_URL}/blob/main/{path}) and its doc comments.\n"
 
 
 def intro(docs: Docs, path: str) -> str:
