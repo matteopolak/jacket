@@ -2,7 +2,6 @@
 // float32. A constant declaration stays untyped, so it keeps float64 precision.
 #import "Basic";
 #import "Math";
-#import "POSIX";
 
 TENTH :: 0.1;
 SUM :: 2 * 1.5;
@@ -79,13 +78,6 @@ main :: () {
     color.w = 1.0;
     color.w *= x;
     assert(color.w == 1.0);
-
-    // With Math and POSIX both imported, a float32 variable picks Math's float32 floor.
-    v := 1.0;
-    r := floor(12 * v);
-
-    assert(type_of(r) == float32);
-    assert(r == 12.0);
 
     // The type of an untyped float constant itself is float64. A `$T` that only untyped constants
     // bind is a float32.

@@ -248,6 +248,20 @@
     ]
   },
   {
+    "name": "float-variable-picks-math-floor-over-posix",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "POSIX imports"
+    ],
+    "required_os": [
+      "linux",
+      "macos"
+    ]
+  },
+  {
     "name": "for-expansion-forwarded-body",
     "unsupported_modes": [
       "wasm-interp",

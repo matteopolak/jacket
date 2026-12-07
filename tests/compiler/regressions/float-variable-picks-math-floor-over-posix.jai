@@ -1,0 +1,16 @@
+// With Math and POSIX both imported, a float32 variable picks Math's float32 floor.
+#import "Basic";
+#import "Math";
+#import "POSIX";
+
+#assert OS_IS_UNIX;
+
+main :: () {
+    v := 1.0;
+    r := floor(12 * v);
+
+    assert(type_of(r) == float32);
+    assert(r == 12.0);
+
+    print("ok\n");
+}
