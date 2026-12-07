@@ -379,8 +379,8 @@ def generate(prefix):
                                f"\n\n#scope_file\n\nlibclang :: {LIBRARY}\n")
     public, private = split([name for name in functions if name not in PARSER_FUNCTIONS], functions)
     extended_api = head + scoped(["\n".join(public)] if public else [], ["\n".join(private)],
-                                 "\n\n#if OS == .WINDOWS {\n    time_t :: s64;\n} else {\n    POSIX :: #import \"POSIX\";\n"
-                                 "    time_t :: POSIX.time_t;\n}\n\n#scope_file\n\nlibclang :: " + LIBRARY + "\n")
+                                 "\n\n#scope_file\n\n#if OS == .WINDOWS {\n    time_t :: s64;\n} else {\n    POSIX :: #import \"POSIX\";\n"
+                                 "    time_t :: POSIX.time_t;\n}\n\nlibclang :: " + LIBRARY + "\n")
     return {
         "native-parser-model.jai": parser_model,
         "native-parser-api.jai": parser_api,

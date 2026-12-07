@@ -859,6 +859,7 @@ def main():
                     "Runtime_Support/tests/startup-arguments",
                     "Runtime_Support_Crash_Handler/tests/driven/windows-fault",
                     "Runtime_Support_Crash_Handler/tests/driven/windows-symbol-fault",
+                    "Runtime_Support_Crash_Handler/tests/driven/windows-null-call-fault",
                     "Runtime_Support_Crash_Handler/tests/driven/windows-stack-overflow",
                     "Runtime_Support_Crash_Handler/tests/driven/windows-unicode-fault",
                 ]
@@ -977,11 +978,10 @@ def main():
                             )
                             print("FAILED", failures[-1], file=sys.stderr, flush=True)
                             continue
-                        symbols = (
-                            ("fault_leaf", "fault_middle")
-                            if child_name.endswith("windows-symbol-fault")
-                            else ()
-                        )
+                        symbols = {
+                            "windows-symbol-fault": ("fault_leaf", "fault_middle"),
+                            "windows-null-call-fault": ("null_call_leaf", "null_call_middle"),
+                        }.get(child_name.rsplit("/", 1)[1], ())
                         failed = (
                             nullguard_failures(result)
                             if child_name.endswith("windows-nullguard")
