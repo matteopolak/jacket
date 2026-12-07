@@ -223,8 +223,27 @@ mod sys {
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     const SYS_READ_WRITE: (c_long, c_long) = (0, 1);
 
-    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    #[cfg(all(
+        target_os = "linux",
+        any(
+            target_arch = "aarch64",
+            target_arch = "riscv64",
+            target_arch = "loongarch64"
+        )
+    ))]
     const SYS_READ_WRITE: (c_long, c_long) = (63, 64);
+
+    #[cfg(all(
+        target_os = "linux",
+        any(
+            target_arch = "x86",
+            target_arch = "arm",
+            target_arch = "powerpc",
+            target_arch = "powerpc64",
+            target_arch = "s390x"
+        )
+    ))]
+    const SYS_READ_WRITE: (c_long, c_long) = (3, 4);
 
     /// `read(2)`. On Linux it is the system call itself: a sanitizer intercepts libc's `read` and
     /// checks the buffer in its shadow memory first, and a wild program address has no shadow, so
