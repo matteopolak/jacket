@@ -474,14 +474,19 @@ impl Compiler {
             return None;
         }
 
-        // The expression is looked at without making any code or reporting what it cannot decide.
+        // The expression is looked at without making any code, reporting what it cannot decide or
+        // recording the types it has under each guess.
         let type_with = |c: &mut Self, expected: Option<TypeId>| {
-            c.probing_types(|c| {
+            let recording = c.ed.set_aside();
+            let ty = c.probing_types(|c| {
                 let mut scratch = c.scratch_ctx(scope);
                 let op = c.check_expr(&mut scratch, scope, e, expected).ok()?;
 
                 Some(c.settle_untyped(op, expected).ty())
-            })
+            });
+
+            c.ed.put_back(recording);
+            ty
         };
 
         (type_with(self, None)? == TypeId::F64

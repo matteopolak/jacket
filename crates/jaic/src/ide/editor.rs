@@ -60,6 +60,19 @@ impl Editor {
         self.facts.take()
     }
 
+    /// Sets recording aside while a check that only asks a question runs, so the expressions it
+    /// checks under a guessed type leave no facts. Hand the result to `put_back`.
+    #[inline]
+    pub(crate) fn set_aside(&mut self) -> Option<Box<IdeFacts>> {
+        self.facts.take()
+    }
+
+    /// Continues the recording `set_aside` returned.
+    #[inline]
+    pub(crate) fn put_back(&mut self, facts: Option<Box<IdeFacts>>) {
+        self.facts = facts;
+    }
+
     /// Records into `facts` again, after `stop`.
     pub(crate) fn resume(&mut self, facts: Box<IdeFacts>) {
         self.facts = Some(facts);

@@ -545,7 +545,9 @@ impl Compiler {
 
         f.b.jump(done);
         f.b.switch_to(then_end);
-        let then_converted = self.convert(f, then_op, ty, Site::opaque(span))?;
+        // A then-value written out is the site, so a constant in it records the type it took.
+        let then_site = then_value.map_or_else(|| Site::opaque(span), Site::from);
+        let then_converted = self.convert(f, then_op, ty, then_site)?;
         let (_, tv) = self.rvalue(f, then_converted, span)?;
         let addr = f.b.slot_addr(slot);
 

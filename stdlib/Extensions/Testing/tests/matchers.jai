@@ -178,7 +178,7 @@ type_checks :: () {
 
     any: Any = 3.5;
 
-    passing(any, of_type(float64));
+    passing(any, of_type(float32));
 
     failing(5, of_type(string), "expected 5 to be of type string");
     failing(cast(u8) 5, not(of_type(u8)), "expected 5 not to be of type u8");

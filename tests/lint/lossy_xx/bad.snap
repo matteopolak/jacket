@@ -13,7 +13,7 @@ help: write `cast(u16)` to make the conversion visible
    |
    = note: see https://jacket.matteopolak.com/lint-rules/lossy_xx
 
-warning[lossy_xx]: `xx` converts `float64` to `s64`, which drops the fraction
+warning[lossy_xx]: `xx` converts `float32` to `s64`, which drops the fraction
   --> tests/lint/lossy_xx/bad.jai:7:18
    |
  7 |     whole: int = xx ratio;
