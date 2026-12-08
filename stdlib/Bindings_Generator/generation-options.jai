@@ -52,7 +52,11 @@ Generate_Bindings_Options :: struct #type_info_none {
     // also under the macro's name (`CLOCK_MONOTONIC :: MONOTONIC;`), so both `clockid_t.MONOTONIC` and
     // `clockid_t.CLOCK_MONOTONIC` work. Each macro also stays a constant, and a macro whose value is not an integer that
     // fits the type is no member. A typedef of a C enum keeps its members and gets the macro that names each as a
-    // constant beside it (`CLOCK_MONOTONIC` for `_CLOCK_MONOTONIC`).
+    // constant beside it (`CLOCK_MONOTONIC` for `_CLOCK_MONOTONIC`). When the headers declare nothing of that name, the
+    // macros are written as an enum of that name: `{"SDL_InitFlags", "SDL_INIT_", "/sdl.h"}` adds
+    // `SDL_InitFlags :: enum_flags u32 { VIDEO :: 32; SDL_INIT_VIDEO :: VIDEO; }`, an `enum_flags` when the values are
+    // bits to combine, and an `s32` enum when one is negative. The header is matched against the path the generator
+    // reports, in lower case.
     typedef_enums_from_macros: [..][3] string;
     // Writes a C enum as an `enum_flags` when its values are bits to combine: at least three single bits and no value
     // that is not a combination of them.
@@ -70,6 +74,16 @@ Generate_Bindings_Options :: struct #type_info_none {
     c_enum_emulation := false;
     // With `c_enum_emulation`, an enum is its integer type and each member an untyped integer constant, as C treats them.
     c_enum_integers := false;
+    // Also writes each member of a C enum as an untyped integer constant under its C name, after the enum, as C programs
+    // use them: `FLAG_A :: 1;` beside `Flags :: enum_flags u32 { A :: 1; FLAG_A :: A; }`. A constant passes where a
+    // parameter or member has the enum's type, and combines with `|`, so code written for C keeps compiling when the
+    // enum is a type. A macro of the same name already declares the constant.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.enum_values_as_constants = true; // `enum Flags { FLAG_A = 1 }` adds `FLAG_A :: 1;`
+    // ```
+    enum_values_as_constants := false;
     // Writes the system types that a written declaration names: their records and typedefs, down to builtin types.
     bind_referenced_system_types := false;
     prepare_all_structs_for_inheritance := false;

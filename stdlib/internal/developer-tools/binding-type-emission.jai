@@ -17,9 +17,12 @@ print_enum :: (builder: *String_Builder, _enum: *Enum) {
         valid = binding_enum_integers(*fragment, _enum);
     } else if valid {
         if options.c_enum_emulation append(*fragment, "using ");
+
         print_to_builder(*fragment, "% :: ", _enum.output_name);
         valid = binding_enum_body(*fragment, _enum);
         append(*fragment, "\n");
+
+        if valid && options.enum_values_as_constants valid = binding_enum_constants(*fragment, _enum, false);
     }
 
     if !valid && _enum log_error("Bindings_Generator: cannot write the enum `%`\n", _enum.output_name);
@@ -385,23 +388,34 @@ binding_enum_integers :: (builder: *String_Builder, enumeration: *Enum) -> bool 
     if !jai_model_type(builder, enumeration.type, enumeration.parent, 0, 0) return false;
 
     append(builder, ";\n");
+
+    return binding_enum_constants(builder, enumeration, true);
+}
+
+// Writes each member of `enumeration` as an untyped integer constant: under its output name when `output_names`, as
+// the enum's own members are named, and under its C name otherwise. A member that a macro of the same name declares
+// is left to the macro.
+binding_enum_constants :: (builder: *String_Builder, enumeration: *Enum, output_names: bool) -> bool {
     hex := (enumeration.flags & .VALUES_IN_HEX) != 0;
     previous: *Declaration;
 
     for value: enumeration.enumerates {
         if !value || !value.expression return false;
         if value.decl_flags & .OMIT_FROM_OUTPUT || !value.output_name continue;
-        if !looks_like_valid_identifier(value.output_name) return false;
+
+        name := ifx output_names then value.output_name else value.name;
+        if !looks_like_valid_identifier(name) return false;
 
         // A macro of the same name, such as `#define MPO_PORT MPO_PORT`, already declares the constant.
-        if binding_macro_declares(value.output_name) continue;
+        if binding_macro_declares(name) continue;
 
-        comment := binding_value_comment(value, previous);
+        // Beside the enum's own members, which carry the comments, a constant is written bare.
+        comment := ifx output_names then binding_value_comment(value, previous) else Notes.Note.{};
 
         previous = value;
 
         append_prefix_comment(builder, comment, false);
-        print_to_builder(builder, "% :: ", value.output_name);
+        print_to_builder(builder, "% :: ", name);
 
         if value.expression.kind == .LITERAL {
             literal := cast(*Literal) value.expression;

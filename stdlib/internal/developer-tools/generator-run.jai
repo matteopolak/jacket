@@ -310,13 +310,30 @@ gr_write_typedef_enum :: (generator: *Generator, owner: *Generator_Session.Sessi
 
     if entry.existing return;
 
-    enumeration, _ := find_or_create_enum_for_macro(entry.typedef.name, entry.typedef);
-    if !enumeration return;
+    if !entry.members.count return;
 
-    enumeration.output_name = entry.typedef.output_name;
+    enumeration: *Enum;
+
+    if entry.typedef {
+        enumeration, _ = find_or_create_enum_for_macro(entry.typedef.name, entry.typedef);
+        if !enumeration return;
+
+        enumeration.output_name = entry.typedef.output_name;
+        enumeration.type = gm_underlying(entry.typedef.type);
+        entry.typedef.decl_flags |= .OMIT_FROM_OUTPUT;
+    } else {
+        // The headers declare no typedef: the enum takes the rule's name and the integer type that holds its values.
+        group := Inferred_Macro_Group.{ values = entry.values };
+
+        enumeration, _ = find_or_create_enum_for_macro(entry.name, entry.members[0]);
+        if !enumeration return;
+
+        enumeration.output_name = Generator_Session.copy_text(owner, entry.name);
+        enumeration.type = ifx gr_group_has_negative(*group) then generator.type_def_s32 else generator.type_def_u32;
+        if gr_group_is_flags(*group) enumeration.flags |= .IS_ENUM_FLAGS;
+    }
+
     enumeration.flags |= .ALIAS_ORIGINAL_NAMES;
-    enumeration.type = gm_underlying(entry.typedef.type);
-    entry.typedef.decl_flags |= .OMIT_FROM_OUTPUT;
 
     for declaration: entry.members {
         member := Generator_Session.new_owned(owner, Declaration);

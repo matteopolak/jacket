@@ -2718,7 +2718,14 @@ SDL_INIT_EVERYTHING :: 62001;
 //
 // since This function is available since SDL 2.0.0.
 SDL_GetPlatform :: () -> *u8 #c_call #foreign SDL2;
-SDL_bool :: u32;
+
+SDL_bool :: enum u32 {
+    FALSE :: cast(u32) (0);
+    SDL_FALSE :: FALSE;
+    TRUE :: cast(u32) (1);
+    SDL_TRUE :: TRUE;
+}
+
 SDL_FALSE :: 0;
 SDL_TRUE :: 1;
 // A signed 8-bit integer type.
@@ -2737,8 +2744,12 @@ Uint32 :: u32;
 Sint64 :: s64;
 // An unsigned 64-bit integer type.
 Uint64 :: u64;
+
 // TODO: include/SDL_stdinc.h:422: error: size of array 'SDL_dummy_enum' is negative
-SDL_DUMMY_ENUM :: u32;
+SDL_DUMMY_ENUM :: enum u32 {
+    DUMMY_ENUM_VALUE :: cast(u32) (0);
+}
+
 DUMMY_ENUM_VALUE :: 0;
 SDL_malloc :: (size: u64) -> *void #c_call #foreign SDL2;
 SDL_calloc :: (nmemb: u64, size: u64) -> *void #c_call #foreign SDL2;
@@ -2940,12 +2951,25 @@ SDL_main :: (argc: s32, argv: **u8) -> s32 #c_call #foreign SDL2;
 //
 // See also: SDL_Init
 SDL_SetMainReady :: () -> void #c_call #foreign SDL2;
-SDL_AssertState :: u32;
-SDL_ASSERTION_RETRY :: 0; // < Retry the assert immediately.
-SDL_ASSERTION_BREAK :: 1; // < Make the debugger trigger a breakpoint.
-SDL_ASSERTION_ABORT :: 2; // < Terminate the program.
-SDL_ASSERTION_IGNORE :: 3; // < Ignore the assert.
-SDL_ASSERTION_ALWAYS_IGNORE :: 4; // < Ignore the assert from now on.
+
+SDL_AssertState :: enum u32 {
+    RETRY :: cast(u32) (0); // < Retry the assert immediately.
+    SDL_ASSERTION_RETRY :: RETRY;
+    BREAK :: cast(u32) (1); // < Make the debugger trigger a breakpoint.
+    SDL_ASSERTION_BREAK :: BREAK;
+    ABORT :: cast(u32) (2); // < Terminate the program.
+    SDL_ASSERTION_ABORT :: ABORT;
+    IGNORE :: cast(u32) (3); // < Ignore the assert.
+    SDL_ASSERTION_IGNORE :: IGNORE;
+    ALWAYS_IGNORE :: cast(u32) (4); // < Ignore the assert from now on.
+    SDL_ASSERTION_ALWAYS_IGNORE :: ALWAYS_IGNORE;
+}
+
+SDL_ASSERTION_RETRY :: 0;
+SDL_ASSERTION_BREAK :: 1;
+SDL_ASSERTION_ABORT :: 2;
+SDL_ASSERTION_IGNORE :: 3;
+SDL_ASSERTION_ALWAYS_IGNORE :: 4;
 
 SDL_AssertData :: struct {
     always_ignore: s32 #align 8;
@@ -3330,7 +3354,22 @@ SDL_GetErrorMsg :: (errstr: *u8, maxlen: s32) -> *u8 #c_call #foreign SDL2;
 //
 // See also: SDL_SetError
 SDL_ClearError :: () -> void #c_call #foreign SDL2;
-SDL_errorcode :: u32;
+
+SDL_errorcode :: enum u32 {
+    ENOMEM :: cast(u32) (0);
+    SDL_ENOMEM :: ENOMEM;
+    EFREAD :: cast(u32) (1);
+    SDL_EFREAD :: EFREAD;
+    EFWRITE :: cast(u32) (2);
+    SDL_EFWRITE :: EFWRITE;
+    EFSEEK :: cast(u32) (3);
+    SDL_EFSEEK :: EFSEEK;
+    UNSUPPORTED :: cast(u32) (4);
+    SDL_UNSUPPORTED :: UNSUPPORTED;
+    LASTERROR :: cast(u32) (5);
+    SDL_LASTERROR :: LASTERROR;
+}
+
 SDL_ENOMEM :: 0;
 SDL_EFREAD :: 1;
 SDL_EFWRITE :: 2;
@@ -3739,6 +3778,7 @@ SDL_Thread :: struct {} // Native incomplete type; pointers only.
 SDL_threadID :: u64;
 // Thread local storage ID, 0 is the invalid ID
 SDL_TLSID :: u32;
+
 // The SDL thread priority.
 //
 // SDL will make system changes as necessary in order to apply the thread priority. Code which
@@ -3747,7 +3787,17 @@ SDL_TLSID :: u32;
 // control aspects of this behavior.
 //
 // On many systems you require special privileges to set high or time critical priority.
-SDL_ThreadPriority :: u32;
+SDL_ThreadPriority :: enum u32 {
+    LOW :: cast(u32) (0);
+    SDL_THREAD_PRIORITY_LOW :: LOW;
+    NORMAL :: cast(u32) (1);
+    SDL_THREAD_PRIORITY_NORMAL :: NORMAL;
+    HIGH :: cast(u32) (2);
+    SDL_THREAD_PRIORITY_HIGH :: HIGH;
+    TIME_CRITICAL :: cast(u32) (3);
+    SDL_THREAD_PRIORITY_TIME_CRITICAL :: TIME_CRITICAL;
+}
+
 SDL_THREAD_PRIORITY_LOW :: 0;
 SDL_THREAD_PRIORITY_NORMAL :: 1;
 SDL_THREAD_PRIORITY_HIGH :: 2;
@@ -5048,12 +5098,21 @@ SDL_GetDefaultAudioInfo :: (name: **u8, spec: *SDL_AudioSpec, iscapture: s32) ->
 //
 // See also: SDL_UnlockAudioDevice
 SDL_OpenAudioDevice :: (device: *u8, iscapture: s32, desired: *SDL_AudioSpec, obtained: *SDL_AudioSpec, allowed_changes: s32) -> SDL_AudioDeviceID #c_call #foreign SDL2;
+
 // name Audio state
 //
 // Get the current audio state.
 //
 // {
-SDL_AudioStatus :: u32;
+SDL_AudioStatus :: enum u32 {
+    STOPPED :: cast(u32) (0);
+    SDL_AUDIO_STOPPED :: STOPPED;
+    PLAYING :: cast(u32) (1);
+    SDL_AUDIO_PLAYING :: PLAYING;
+    PAUSED :: cast(u32) (2);
+    SDL_AUDIO_PAUSED :: PAUSED;
+}
+
 SDL_AUDIO_STOPPED :: 0;
 SDL_AUDIO_PLAYING :: 1;
 SDL_AUDIO_PAUSED :: 2;
@@ -6307,8 +6366,39 @@ SDL_SIMDRealloc :: (mem: *void, len: u64) -> *void #c_call #foreign SDL2;
 //
 // See also: SDL_SIMDRealloc
 SDL_SIMDFree :: (ptr: *void) -> void #c_call #foreign SDL2;
+
 // Pixel type.
-SDL_PixelType :: u32;
+SDL_PixelType :: enum u32 {
+    UNKNOWN :: cast(u32) (0);
+    SDL_PIXELTYPE_UNKNOWN :: UNKNOWN;
+    INDEX1 :: cast(u32) (1);
+    SDL_PIXELTYPE_INDEX1 :: INDEX1;
+    INDEX4 :: cast(u32) (2);
+    SDL_PIXELTYPE_INDEX4 :: INDEX4;
+    INDEX8 :: cast(u32) (3);
+    SDL_PIXELTYPE_INDEX8 :: INDEX8;
+    PACKED8 :: cast(u32) (4);
+    SDL_PIXELTYPE_PACKED8 :: PACKED8;
+    PACKED16 :: cast(u32) (5);
+    SDL_PIXELTYPE_PACKED16 :: PACKED16;
+    PACKED32 :: cast(u32) (6);
+    SDL_PIXELTYPE_PACKED32 :: PACKED32;
+    ARRAYU8 :: cast(u32) (7);
+    SDL_PIXELTYPE_ARRAYU8 :: ARRAYU8;
+    ARRAYU16 :: cast(u32) (8);
+    SDL_PIXELTYPE_ARRAYU16 :: ARRAYU16;
+    ARRAYU32 :: cast(u32) (9);
+    SDL_PIXELTYPE_ARRAYU32 :: ARRAYU32;
+    ARRAYF16 :: cast(u32) (10);
+    SDL_PIXELTYPE_ARRAYF16 :: ARRAYF16;
+    ARRAYF32 :: cast(u32) (11);
+    SDL_PIXELTYPE_ARRAYF32 :: ARRAYF32;
+
+    // This must be at the end of the list to avoid breaking the existing ABI
+    INDEX2 :: cast(u32) (12);
+    SDL_PIXELTYPE_INDEX2 :: INDEX2;
+}
+
 SDL_PIXELTYPE_UNKNOWN :: 0;
 SDL_PIXELTYPE_INDEX1 :: 1;
 SDL_PIXELTYPE_INDEX4 :: 2;
@@ -6321,15 +6411,44 @@ SDL_PIXELTYPE_ARRAYU16 :: 8;
 SDL_PIXELTYPE_ARRAYU32 :: 9;
 SDL_PIXELTYPE_ARRAYF16 :: 10;
 SDL_PIXELTYPE_ARRAYF32 :: 11;
-// This must be at the end of the list to avoid breaking the existing ABI
 SDL_PIXELTYPE_INDEX2 :: 12;
+
 // Bitmap pixel order, high bit -> low bit.
-SDL_BitmapOrder :: u32;
+SDL_BitmapOrder :: enum u32 {
+    NONE :: cast(u32) (0);
+    SDL_BITMAPORDER_NONE :: NONE;
+    _4321 :: cast(u32) (1);
+    SDL_BITMAPORDER_4321 :: _4321;
+    _1234 :: cast(u32) (2);
+    SDL_BITMAPORDER_1234 :: _1234;
+}
+
 SDL_BITMAPORDER_NONE :: 0;
 SDL_BITMAPORDER_4321 :: 1;
 SDL_BITMAPORDER_1234 :: 2;
+
 // Packed component order, high bit -> low bit.
-SDL_PackedOrder :: u32;
+SDL_PackedOrder :: enum u32 {
+    NONE :: cast(u32) (0);
+    SDL_PACKEDORDER_NONE :: NONE;
+    XRGB :: cast(u32) (1);
+    SDL_PACKEDORDER_XRGB :: XRGB;
+    RGBX :: cast(u32) (2);
+    SDL_PACKEDORDER_RGBX :: RGBX;
+    ARGB :: cast(u32) (3);
+    SDL_PACKEDORDER_ARGB :: ARGB;
+    RGBA :: cast(u32) (4);
+    SDL_PACKEDORDER_RGBA :: RGBA;
+    XBGR :: cast(u32) (5);
+    SDL_PACKEDORDER_XBGR :: XBGR;
+    BGRX :: cast(u32) (6);
+    SDL_PACKEDORDER_BGRX :: BGRX;
+    ABGR :: cast(u32) (7);
+    SDL_PACKEDORDER_ABGR :: ABGR;
+    BGRA :: cast(u32) (8);
+    SDL_PACKEDORDER_BGRA :: BGRA;
+}
+
 SDL_PACKEDORDER_NONE :: 0;
 SDL_PACKEDORDER_XRGB :: 1;
 SDL_PACKEDORDER_RGBX :: 2;
@@ -6339,9 +6458,26 @@ SDL_PACKEDORDER_XBGR :: 5;
 SDL_PACKEDORDER_BGRX :: 6;
 SDL_PACKEDORDER_ABGR :: 7;
 SDL_PACKEDORDER_BGRA :: 8;
+
 // Array component order, low byte -> high byte. !!! FIXME: in 2.1, make these not overlap
 // differently with !!! FIXME: SDL_PACKEDORDER_*, so we can simplify SDL_ISPIXELFORMAT_ALPHA
-SDL_ArrayOrder :: u32;
+SDL_ArrayOrder :: enum u32 {
+    NONE :: cast(u32) (0);
+    SDL_ARRAYORDER_NONE :: NONE;
+    RGB :: cast(u32) (1);
+    SDL_ARRAYORDER_RGB :: RGB;
+    RGBA :: cast(u32) (2);
+    SDL_ARRAYORDER_RGBA :: RGBA;
+    ARGB :: cast(u32) (3);
+    SDL_ARRAYORDER_ARGB :: ARGB;
+    BGR :: cast(u32) (4);
+    SDL_ARRAYORDER_BGR :: BGR;
+    BGRA :: cast(u32) (5);
+    SDL_ARRAYORDER_BGRA :: BGRA;
+    ABGR :: cast(u32) (6);
+    SDL_ARRAYORDER_ABGR :: ABGR;
+}
+
 SDL_ARRAYORDER_NONE :: 0;
 SDL_ARRAYORDER_RGB :: 1;
 SDL_ARRAYORDER_RGBA :: 2;
@@ -6349,8 +6485,29 @@ SDL_ARRAYORDER_ARGB :: 3;
 SDL_ARRAYORDER_BGR :: 4;
 SDL_ARRAYORDER_BGRA :: 5;
 SDL_ARRAYORDER_ABGR :: 6;
+
 // Packed component layout.
-SDL_PackedLayout :: u32;
+SDL_PackedLayout :: enum u32 {
+    NONE :: cast(u32) (0);
+    SDL_PACKEDLAYOUT_NONE :: NONE;
+    _332 :: cast(u32) (1);
+    SDL_PACKEDLAYOUT_332 :: _332;
+    _4444 :: cast(u32) (2);
+    SDL_PACKEDLAYOUT_4444 :: _4444;
+    _1555 :: cast(u32) (3);
+    SDL_PACKEDLAYOUT_1555 :: _1555;
+    _5551 :: cast(u32) (4);
+    SDL_PACKEDLAYOUT_5551 :: _5551;
+    _565 :: cast(u32) (5);
+    SDL_PACKEDLAYOUT_565 :: _565;
+    _8888 :: cast(u32) (6);
+    SDL_PACKEDLAYOUT_8888 :: _8888;
+    _2101010 :: cast(u32) (7);
+    SDL_PACKEDLAYOUT_2101010 :: _2101010;
+    _1010102 :: cast(u32) (8);
+    SDL_PACKEDLAYOUT_1010102 :: _1010102;
+}
+
 SDL_PACKEDLAYOUT_NONE :: 0;
 SDL_PACKEDLAYOUT_332 :: 1;
 SDL_PACKEDLAYOUT_4444 :: 2;
@@ -6360,8 +6517,125 @@ SDL_PACKEDLAYOUT_565 :: 5;
 SDL_PACKEDLAYOUT_8888 :: 6;
 SDL_PACKEDLAYOUT_2101010 :: 7;
 SDL_PACKEDLAYOUT_1010102 :: 8;
+
 // Note: If you modify this list, update SDL_GetPixelFormatName()
-SDL_PixelFormatEnum :: u32;
+SDL_PixelFormatEnum :: enum u32 {
+    UNKNOWN :: cast(u32) (0);
+    SDL_PIXELFORMAT_UNKNOWN :: UNKNOWN;
+    INDEX1LSB :: cast(u32) (286261504);
+    SDL_PIXELFORMAT_INDEX1LSB :: INDEX1LSB;
+    INDEX1MSB :: cast(u32) (287310080);
+    SDL_PIXELFORMAT_INDEX1MSB :: INDEX1MSB;
+    INDEX2LSB :: cast(u32) (470811136);
+    SDL_PIXELFORMAT_INDEX2LSB :: INDEX2LSB;
+    INDEX2MSB :: cast(u32) (471859712);
+    SDL_PIXELFORMAT_INDEX2MSB :: INDEX2MSB;
+    INDEX4LSB :: cast(u32) (303039488);
+    SDL_PIXELFORMAT_INDEX4LSB :: INDEX4LSB;
+    INDEX4MSB :: cast(u32) (304088064);
+    SDL_PIXELFORMAT_INDEX4MSB :: INDEX4MSB;
+    INDEX8 :: cast(u32) (318769153);
+    SDL_PIXELFORMAT_INDEX8 :: INDEX8;
+    RGB332 :: cast(u32) (336660481);
+    SDL_PIXELFORMAT_RGB332 :: RGB332;
+    XRGB4444 :: cast(u32) (353504258);
+    SDL_PIXELFORMAT_XRGB4444 :: XRGB4444;
+    RGB444 :: cast(u32) (353504258);
+    SDL_PIXELFORMAT_RGB444 :: RGB444;
+    XBGR4444 :: cast(u32) (357698562);
+    SDL_PIXELFORMAT_XBGR4444 :: XBGR4444;
+    BGR444 :: cast(u32) (357698562);
+    SDL_PIXELFORMAT_BGR444 :: BGR444;
+    XRGB1555 :: cast(u32) (353570562);
+    SDL_PIXELFORMAT_XRGB1555 :: XRGB1555;
+    RGB555 :: cast(u32) (353570562);
+    SDL_PIXELFORMAT_RGB555 :: RGB555;
+    XBGR1555 :: cast(u32) (357764866);
+    SDL_PIXELFORMAT_XBGR1555 :: XBGR1555;
+    BGR555 :: cast(u32) (357764866);
+    SDL_PIXELFORMAT_BGR555 :: BGR555;
+    ARGB4444 :: cast(u32) (355602434);
+    SDL_PIXELFORMAT_ARGB4444 :: ARGB4444;
+    RGBA4444 :: cast(u32) (356651010);
+    SDL_PIXELFORMAT_RGBA4444 :: RGBA4444;
+    ABGR4444 :: cast(u32) (359796738);
+    SDL_PIXELFORMAT_ABGR4444 :: ABGR4444;
+    BGRA4444 :: cast(u32) (360845314);
+    SDL_PIXELFORMAT_BGRA4444 :: BGRA4444;
+    ARGB1555 :: cast(u32) (355667970);
+    SDL_PIXELFORMAT_ARGB1555 :: ARGB1555;
+    RGBA5551 :: cast(u32) (356782082);
+    SDL_PIXELFORMAT_RGBA5551 :: RGBA5551;
+    ABGR1555 :: cast(u32) (359862274);
+    SDL_PIXELFORMAT_ABGR1555 :: ABGR1555;
+    BGRA5551 :: cast(u32) (360976386);
+    SDL_PIXELFORMAT_BGRA5551 :: BGRA5551;
+    RGB565 :: cast(u32) (353701890);
+    SDL_PIXELFORMAT_RGB565 :: RGB565;
+    BGR565 :: cast(u32) (357896194);
+    SDL_PIXELFORMAT_BGR565 :: BGR565;
+    RGB24 :: cast(u32) (386930691);
+    SDL_PIXELFORMAT_RGB24 :: RGB24;
+    BGR24 :: cast(u32) (390076419);
+    SDL_PIXELFORMAT_BGR24 :: BGR24;
+    XRGB8888 :: cast(u32) (370546692);
+    SDL_PIXELFORMAT_XRGB8888 :: XRGB8888;
+    RGB888 :: cast(u32) (370546692);
+    SDL_PIXELFORMAT_RGB888 :: RGB888;
+    RGBX8888 :: cast(u32) (371595268);
+    SDL_PIXELFORMAT_RGBX8888 :: RGBX8888;
+    XBGR8888 :: cast(u32) (374740996);
+    SDL_PIXELFORMAT_XBGR8888 :: XBGR8888;
+    BGR888 :: cast(u32) (374740996);
+    SDL_PIXELFORMAT_BGR888 :: BGR888;
+    BGRX8888 :: cast(u32) (375789572);
+    SDL_PIXELFORMAT_BGRX8888 :: BGRX8888;
+    ARGB8888 :: cast(u32) (372645892);
+    SDL_PIXELFORMAT_ARGB8888 :: ARGB8888;
+    RGBA8888 :: cast(u32) (373694468);
+    SDL_PIXELFORMAT_RGBA8888 :: RGBA8888;
+    ABGR8888 :: cast(u32) (376840196);
+    SDL_PIXELFORMAT_ABGR8888 :: ABGR8888;
+    BGRA8888 :: cast(u32) (377888772);
+    SDL_PIXELFORMAT_BGRA8888 :: BGRA8888;
+    ARGB2101010 :: cast(u32) (372711428);
+    SDL_PIXELFORMAT_ARGB2101010 :: ARGB2101010;
+
+    RGBA32 :: cast(u32) (376840196);
+    SDL_PIXELFORMAT_RGBA32 :: RGBA32;
+    ARGB32 :: cast(u32) (377888772);
+    SDL_PIXELFORMAT_ARGB32 :: ARGB32;
+    BGRA32 :: cast(u32) (372645892);
+    SDL_PIXELFORMAT_BGRA32 :: BGRA32;
+    ABGR32 :: cast(u32) (373694468);
+    SDL_PIXELFORMAT_ABGR32 :: ABGR32;
+    RGBX32 :: cast(u32) (374740996);
+    SDL_PIXELFORMAT_RGBX32 :: RGBX32;
+    XRGB32 :: cast(u32) (375789572);
+    SDL_PIXELFORMAT_XRGB32 :: XRGB32;
+    BGRX32 :: cast(u32) (370546692);
+    SDL_PIXELFORMAT_BGRX32 :: BGRX32;
+    XBGR32 :: cast(u32) (371595268);
+    SDL_PIXELFORMAT_XBGR32 :: XBGR32;
+
+    YV12 :: cast(u32) (842094169); // < Planar mode: Y + V + U (3 planes)
+    SDL_PIXELFORMAT_YV12 :: YV12;
+    IYUV :: cast(u32) (1448433993); // < Planar mode: Y + U + V (3 planes)
+    SDL_PIXELFORMAT_IYUV :: IYUV;
+    YUY2 :: cast(u32) (844715353); // < Packed mode: Y0+U0+Y1+V0 (1 plane)
+    SDL_PIXELFORMAT_YUY2 :: YUY2;
+    UYVY :: cast(u32) (1498831189); // < Packed mode: U0+Y0+V0+Y1 (1 plane)
+    SDL_PIXELFORMAT_UYVY :: UYVY;
+    YVYU :: cast(u32) (1431918169); // < Packed mode: Y0+V0+Y1+U0 (1 plane)
+    SDL_PIXELFORMAT_YVYU :: YVYU;
+    NV12 :: cast(u32) (842094158); // < Planar mode: Y + U/V interleaved (2 planes)
+    SDL_PIXELFORMAT_NV12 :: NV12;
+    NV21 :: cast(u32) (825382478); // < Planar mode: Y + V/U interleaved (2 planes)
+    SDL_PIXELFORMAT_NV21 :: NV21;
+    EXTERNAL_OES :: cast(u32) (542328143); // < Android video texture format
+    SDL_PIXELFORMAT_EXTERNAL_OES :: EXTERNAL_OES;
+}
+
 SDL_PIXELFORMAT_UNKNOWN :: 0;
 SDL_PIXELFORMAT_INDEX1LSB :: 286261504;
 SDL_PIXELFORMAT_INDEX1MSB :: 287310080;
@@ -6410,14 +6684,14 @@ SDL_PIXELFORMAT_RGBX32 :: 374740996;
 SDL_PIXELFORMAT_XRGB32 :: 375789572;
 SDL_PIXELFORMAT_BGRX32 :: 370546692;
 SDL_PIXELFORMAT_XBGR32 :: 371595268;
-SDL_PIXELFORMAT_YV12 :: 842094169; // < Planar mode: Y + V + U (3 planes)
-SDL_PIXELFORMAT_IYUV :: 1448433993; // < Planar mode: Y + U + V (3 planes)
-SDL_PIXELFORMAT_YUY2 :: 844715353; // < Packed mode: Y0+U0+Y1+V0 (1 plane)
-SDL_PIXELFORMAT_UYVY :: 1498831189; // < Packed mode: U0+Y0+V0+Y1 (1 plane)
-SDL_PIXELFORMAT_YVYU :: 1431918169; // < Packed mode: Y0+V0+Y1+U0 (1 plane)
-SDL_PIXELFORMAT_NV12 :: 842094158; // < Planar mode: Y + U/V interleaved (2 planes)
-SDL_PIXELFORMAT_NV21 :: 825382478; // < Planar mode: Y + V/U interleaved (2 planes)
-SDL_PIXELFORMAT_EXTERNAL_OES :: 542328143; // < Android video texture format
+SDL_PIXELFORMAT_YV12 :: 842094169;
+SDL_PIXELFORMAT_IYUV :: 1448433993;
+SDL_PIXELFORMAT_YUY2 :: 844715353;
+SDL_PIXELFORMAT_UYVY :: 1498831189;
+SDL_PIXELFORMAT_YVYU :: 1431918169;
+SDL_PIXELFORMAT_NV12 :: 842094158;
+SDL_PIXELFORMAT_NV21 :: 825382478;
+SDL_PIXELFORMAT_EXTERNAL_OES :: 542328143;
 
 // The bits of this structure can be directly reinterpreted as an integer-packed color which uses
 // the SDL_PIXELFORMAT_RGBA32 format (SDL_PIXELFORMAT_ABGR8888 on little-endian systems and
@@ -6933,47 +7207,98 @@ SDL_EncloseFPoints :: (points: *SDL_FPoint, count: s32, clip: *SDL_FRect, result
 //
 // since This function is available since SDL 2.0.22.
 SDL_IntersectFRectAndLine :: (rect: *SDL_FRect, X1: *float32, Y1: *float32, X2: *float32, Y2: *float32) -> SDL_bool #c_call #foreign SDL2;
+
 // The blend mode used in SDL_RenderCopy() and drawing operations.
-SDL_BlendMode :: u32;
-// < no blending
-//                                              dstRGBA = srcRGBA
+SDL_BlendMode :: enum u32 {
+    // < no blending
+    //                                              dstRGBA = srcRGBA
+    NONE :: cast(u32) (0);
+    SDL_BLENDMODE_NONE :: NONE;
+    // < alpha blending
+    //                                              dstRGB = (srcRGB * srcA) + (dstRGB * (1-srcA))
+    //                                              dstA = srcA + (dstA * (1-srcA))
+    BLEND :: cast(u32) (1);
+    SDL_BLENDMODE_BLEND :: BLEND;
+    // < additive blending
+    //                                              dstRGB = (srcRGB * srcA) + dstRGB
+    //                                              dstA = dstA
+    ADD :: cast(u32) (2);
+    SDL_BLENDMODE_ADD :: ADD;
+    // < color modulate
+    //                                              dstRGB = srcRGB * dstRGB
+    //                                              dstA = dstA
+    MOD :: cast(u32) (4);
+    SDL_BLENDMODE_MOD :: MOD;
+    // < color multiply
+    //                                              dstRGB = (srcRGB * dstRGB) + (dstRGB * (1-srcA))
+    //                                              dstA = dstA
+    MUL :: cast(u32) (8);
+    SDL_BLENDMODE_MUL :: MUL;
+    INVALID :: cast(u32) (2147483647);
+    SDL_BLENDMODE_INVALID :: INVALID;
+}
+
 SDL_BLENDMODE_NONE :: 0;
-// < alpha blending
-//                                              dstRGB = (srcRGB * srcA) + (dstRGB * (1-srcA))
-//                                              dstA = srcA + (dstA * (1-srcA))
 SDL_BLENDMODE_BLEND :: 1;
-// < additive blending
-//                                              dstRGB = (srcRGB * srcA) + dstRGB
-//                                              dstA = dstA
 SDL_BLENDMODE_ADD :: 2;
-// < color modulate
-//                                              dstRGB = srcRGB * dstRGB
-//                                              dstA = dstA
 SDL_BLENDMODE_MOD :: 4;
-// < color multiply
-//                                              dstRGB = (srcRGB * dstRGB) + (dstRGB * (1-srcA))
-//                                              dstA = dstA
 SDL_BLENDMODE_MUL :: 8;
 SDL_BLENDMODE_INVALID :: 2147483647;
+
 // The blend operation used when combining source and destination pixel components
-SDL_BlendOperation :: u32;
-SDL_BLENDOPERATION_ADD :: 1; // < dst + src: supported by all renderers
-SDL_BLENDOPERATION_SUBTRACT :: 2; // < src - dst : supported by D3D9, D3D11, OpenGL, OpenGLES
-SDL_BLENDOPERATION_REV_SUBTRACT :: 3; // < dst - src : supported by D3D9, D3D11, OpenGL, OpenGLES
-SDL_BLENDOPERATION_MINIMUM :: 4; // < min(dst, src) : supported by D3D9, D3D11
-SDL_BLENDOPERATION_MAXIMUM :: 5; // < max(dst, src) : supported by D3D9, D3D11
+SDL_BlendOperation :: enum u32 {
+    ADD :: cast(u32) (1); // < dst + src: supported by all renderers
+    SDL_BLENDOPERATION_ADD :: ADD;
+    SUBTRACT :: cast(u32) (2); // < src - dst : supported by D3D9, D3D11, OpenGL, OpenGLES
+    SDL_BLENDOPERATION_SUBTRACT :: SUBTRACT;
+    REV_SUBTRACT :: cast(u32) (3); // < dst - src : supported by D3D9, D3D11, OpenGL, OpenGLES
+    SDL_BLENDOPERATION_REV_SUBTRACT :: REV_SUBTRACT;
+    MINIMUM :: cast(u32) (4); // < min(dst, src) : supported by D3D9, D3D11
+    SDL_BLENDOPERATION_MINIMUM :: MINIMUM;
+    MAXIMUM :: cast(u32) (5); // < max(dst, src) : supported by D3D9, D3D11
+    SDL_BLENDOPERATION_MAXIMUM :: MAXIMUM;
+}
+
+SDL_BLENDOPERATION_ADD :: 1;
+SDL_BLENDOPERATION_SUBTRACT :: 2;
+SDL_BLENDOPERATION_REV_SUBTRACT :: 3;
+SDL_BLENDOPERATION_MINIMUM :: 4;
+SDL_BLENDOPERATION_MAXIMUM :: 5;
+
 // The normalized factor used to multiply pixel components
-SDL_BlendFactor :: u32;
-SDL_BLENDFACTOR_ZERO :: 1; // < 0, 0, 0, 0
-SDL_BLENDFACTOR_ONE :: 2; // < 1, 1, 1, 1
-SDL_BLENDFACTOR_SRC_COLOR :: 3; // < srcR, srcG, srcB, srcA
-SDL_BLENDFACTOR_ONE_MINUS_SRC_COLOR :: 4; // < 1-srcR, 1-srcG, 1-srcB, 1-srcA
-SDL_BLENDFACTOR_SRC_ALPHA :: 5; // < srcA, srcA, srcA, srcA
-SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA :: 6; // < 1-srcA, 1-srcA, 1-srcA, 1-srcA
-SDL_BLENDFACTOR_DST_COLOR :: 7; // < dstR, dstG, dstB, dstA
-SDL_BLENDFACTOR_ONE_MINUS_DST_COLOR :: 8; // < 1-dstR, 1-dstG, 1-dstB, 1-dstA
-SDL_BLENDFACTOR_DST_ALPHA :: 9; // < dstA, dstA, dstA, dstA
-SDL_BLENDFACTOR_ONE_MINUS_DST_ALPHA :: 10; // < 1-dstA, 1-dstA, 1-dstA, 1-dstA
+SDL_BlendFactor :: enum u32 {
+    ZERO :: cast(u32) (1); // < 0, 0, 0, 0
+    SDL_BLENDFACTOR_ZERO :: ZERO;
+    ONE :: cast(u32) (2); // < 1, 1, 1, 1
+    SDL_BLENDFACTOR_ONE :: ONE;
+    SRC_COLOR :: cast(u32) (3); // < srcR, srcG, srcB, srcA
+    SDL_BLENDFACTOR_SRC_COLOR :: SRC_COLOR;
+    ONE_MINUS_SRC_COLOR :: cast(u32) (4); // < 1-srcR, 1-srcG, 1-srcB, 1-srcA
+    SDL_BLENDFACTOR_ONE_MINUS_SRC_COLOR :: ONE_MINUS_SRC_COLOR;
+    SRC_ALPHA :: cast(u32) (5); // < srcA, srcA, srcA, srcA
+    SDL_BLENDFACTOR_SRC_ALPHA :: SRC_ALPHA;
+    ONE_MINUS_SRC_ALPHA :: cast(u32) (6); // < 1-srcA, 1-srcA, 1-srcA, 1-srcA
+    SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA :: ONE_MINUS_SRC_ALPHA;
+    DST_COLOR :: cast(u32) (7); // < dstR, dstG, dstB, dstA
+    SDL_BLENDFACTOR_DST_COLOR :: DST_COLOR;
+    ONE_MINUS_DST_COLOR :: cast(u32) (8); // < 1-dstR, 1-dstG, 1-dstB, 1-dstA
+    SDL_BLENDFACTOR_ONE_MINUS_DST_COLOR :: ONE_MINUS_DST_COLOR;
+    DST_ALPHA :: cast(u32) (9); // < dstA, dstA, dstA, dstA
+    SDL_BLENDFACTOR_DST_ALPHA :: DST_ALPHA;
+    ONE_MINUS_DST_ALPHA :: cast(u32) (10); // < 1-dstA, 1-dstA, 1-dstA, 1-dstA
+    SDL_BLENDFACTOR_ONE_MINUS_DST_ALPHA :: ONE_MINUS_DST_ALPHA;
+}
+
+SDL_BLENDFACTOR_ZERO :: 1;
+SDL_BLENDFACTOR_ONE :: 2;
+SDL_BLENDFACTOR_SRC_COLOR :: 3;
+SDL_BLENDFACTOR_ONE_MINUS_SRC_COLOR :: 4;
+SDL_BLENDFACTOR_SRC_ALPHA :: 5;
+SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA :: 6;
+SDL_BLENDFACTOR_DST_COLOR :: 7;
+SDL_BLENDFACTOR_ONE_MINUS_DST_COLOR :: 8;
+SDL_BLENDFACTOR_DST_ALPHA :: 9;
+SDL_BLENDFACTOR_ONE_MINUS_DST_ALPHA :: 10;
 // Compose a custom blend mode for renderers.
 //
 // The functions SDL_SetRenderDrawBlendMode and SDL_SetTextureBlendMode accept the SDL_BlendMode
@@ -7087,12 +7412,23 @@ SDL_Surface :: struct {
 
 // The type of function used for surface blitting functions.
 SDL_blit :: #type (src: *SDL_Surface, srcrect: *SDL_Rect, dst: *SDL_Surface, dstrect: *SDL_Rect) -> s32 #c_call;
+
 // The formula used for converting between YUV and RGB
-SDL_YUV_CONVERSION_MODE :: u32;
-SDL_YUV_CONVERSION_JPEG :: 0; // < Full range JPEG
-SDL_YUV_CONVERSION_BT601 :: 1; // < BT.601 (the default)
-SDL_YUV_CONVERSION_BT709 :: 2; // < BT.709
-SDL_YUV_CONVERSION_AUTOMATIC :: 3; // < BT.601 for SD content, BT.709 for HD content
+SDL_YUV_CONVERSION_MODE :: enum u32 {
+    JPEG :: cast(u32) (0); // < Full range JPEG
+    SDL_YUV_CONVERSION_JPEG :: JPEG;
+    BT601 :: cast(u32) (1); // < BT.601 (the default)
+    SDL_YUV_CONVERSION_BT601 :: BT601;
+    BT709 :: cast(u32) (2); // < BT.709
+    SDL_YUV_CONVERSION_BT709 :: BT709;
+    AUTOMATIC :: cast(u32) (3); // < BT.601 for SD content, BT.709 for HD content
+    SDL_YUV_CONVERSION_AUTOMATIC :: AUTOMATIC;
+}
+
+SDL_YUV_CONVERSION_JPEG :: 0;
+SDL_YUV_CONVERSION_BT601 :: 1;
+SDL_YUV_CONVERSION_BT709 :: 2;
+SDL_YUV_CONVERSION_AUTOMATIC :: 3;
 // Allocate a new RGB surface.
 //
 // If `depth` is 4 or 8 bits, an empty palette is allocated for the surface. If `depth` is greater
@@ -7831,89 +8167,218 @@ SDL_DisplayMode :: struct {
 }
 
 SDL_Window :: struct {} // Native incomplete type; pointers only.
+
 // The flags on a window
 //
 // See also: SDL_GetWindowFlags
-SDL_WindowFlags :: u32;
-SDL_WINDOW_FULLSCREEN :: 1; // < fullscreen window
-SDL_WINDOW_OPENGL :: 2; // < window usable with OpenGL context
-SDL_WINDOW_SHOWN :: 4; // < window is visible
-SDL_WINDOW_HIDDEN :: 8; // < window is not visible
-SDL_WINDOW_BORDERLESS :: 16; // < no window decoration
-SDL_WINDOW_RESIZABLE :: 32; // < window can be resized
-SDL_WINDOW_MINIMIZED :: 64; // < window is minimized
-SDL_WINDOW_MAXIMIZED :: 128; // < window is maximized
-SDL_WINDOW_MOUSE_GRABBED :: 256; // < window has grabbed mouse input
-SDL_WINDOW_INPUT_FOCUS :: 512; // < window has input focus
-SDL_WINDOW_MOUSE_FOCUS :: 1024; // < window has mouse focus
+SDL_WindowFlags :: enum_flags u32 {
+    FULLSCREEN :: cast(u32) (1); // < fullscreen window
+    SDL_WINDOW_FULLSCREEN :: FULLSCREEN;
+    OPENGL :: cast(u32) (2); // < window usable with OpenGL context
+    SDL_WINDOW_OPENGL :: OPENGL;
+    SHOWN :: cast(u32) (4); // < window is visible
+    SDL_WINDOW_SHOWN :: SHOWN;
+    HIDDEN :: cast(u32) (8); // < window is not visible
+    SDL_WINDOW_HIDDEN :: HIDDEN;
+    BORDERLESS :: cast(u32) (16); // < no window decoration
+    SDL_WINDOW_BORDERLESS :: BORDERLESS;
+    RESIZABLE :: cast(u32) (32); // < window can be resized
+    SDL_WINDOW_RESIZABLE :: RESIZABLE;
+    MINIMIZED :: cast(u32) (64); // < window is minimized
+    SDL_WINDOW_MINIMIZED :: MINIMIZED;
+    MAXIMIZED :: cast(u32) (128); // < window is maximized
+    SDL_WINDOW_MAXIMIZED :: MAXIMIZED;
+    MOUSE_GRABBED :: cast(u32) (256); // < window has grabbed mouse input
+    SDL_WINDOW_MOUSE_GRABBED :: MOUSE_GRABBED;
+    INPUT_FOCUS :: cast(u32) (512); // < window has input focus
+    SDL_WINDOW_INPUT_FOCUS :: INPUT_FOCUS;
+    MOUSE_FOCUS :: cast(u32) (1024); // < window has mouse focus
+    SDL_WINDOW_MOUSE_FOCUS :: MOUSE_FOCUS;
+    FULLSCREEN_DESKTOP :: cast(u32) (4097);
+    SDL_WINDOW_FULLSCREEN_DESKTOP :: FULLSCREEN_DESKTOP;
+    FOREIGN :: cast(u32) (2048); // < window not created by SDL
+    SDL_WINDOW_FOREIGN :: FOREIGN;
+    // < window should be created in high-DPI mode if supported.
+    //                                                     On macOS NSHighResolutionCapable must be set true in the
+    //                                                     application's Info.plist for this to have any effect.
+    ALLOW_HIGHDPI :: cast(u32) (8192);
+    SDL_WINDOW_ALLOW_HIGHDPI :: ALLOW_HIGHDPI;
+    MOUSE_CAPTURE :: cast(u32) (16384); // < window has mouse captured (unrelated to MOUSE_GRABBED)
+    SDL_WINDOW_MOUSE_CAPTURE :: MOUSE_CAPTURE;
+    ALWAYS_ON_TOP :: cast(u32) (32768); // < window should always be above others
+    SDL_WINDOW_ALWAYS_ON_TOP :: ALWAYS_ON_TOP;
+    SKIP_TASKBAR :: cast(u32) (65536); // < window should not be added to the taskbar
+    SDL_WINDOW_SKIP_TASKBAR :: SKIP_TASKBAR;
+    UTILITY :: cast(u32) (131072); // < window should be treated as a utility window
+    SDL_WINDOW_UTILITY :: UTILITY;
+    TOOLTIP :: cast(u32) (262144); // < window should be treated as a tooltip
+    SDL_WINDOW_TOOLTIP :: TOOLTIP;
+    POPUP_MENU :: cast(u32) (524288); // < window should be treated as a popup menu
+    SDL_WINDOW_POPUP_MENU :: POPUP_MENU;
+    KEYBOARD_GRABBED :: cast(u32) (1048576); // < window has grabbed keyboard input
+    SDL_WINDOW_KEYBOARD_GRABBED :: KEYBOARD_GRABBED;
+    VULKAN :: cast(u32) (268435456); // < window usable for Vulkan surface
+    SDL_WINDOW_VULKAN :: VULKAN;
+    METAL :: cast(u32) (536870912); // < window usable for Metal view
+    SDL_WINDOW_METAL :: METAL;
+
+    INPUT_GRABBED :: cast(u32) (256); // < equivalent to SDL_WINDOW_MOUSE_GRABBED for compatibility
+    SDL_WINDOW_INPUT_GRABBED :: INPUT_GRABBED;
+}
+
+SDL_WINDOW_FULLSCREEN :: 1;
+SDL_WINDOW_OPENGL :: 2;
+SDL_WINDOW_SHOWN :: 4;
+SDL_WINDOW_HIDDEN :: 8;
+SDL_WINDOW_BORDERLESS :: 16;
+SDL_WINDOW_RESIZABLE :: 32;
+SDL_WINDOW_MINIMIZED :: 64;
+SDL_WINDOW_MAXIMIZED :: 128;
+SDL_WINDOW_MOUSE_GRABBED :: 256;
+SDL_WINDOW_INPUT_FOCUS :: 512;
+SDL_WINDOW_MOUSE_FOCUS :: 1024;
 SDL_WINDOW_FULLSCREEN_DESKTOP :: 4097;
-SDL_WINDOW_FOREIGN :: 2048; // < window not created by SDL
-// < window should be created in high-DPI mode if supported.
-//                                                     On macOS NSHighResolutionCapable must be set true in the
-//                                                     application's Info.plist for this to have any effect.
+SDL_WINDOW_FOREIGN :: 2048;
 SDL_WINDOW_ALLOW_HIGHDPI :: 8192;
-SDL_WINDOW_MOUSE_CAPTURE :: 16384; // < window has mouse captured (unrelated to MOUSE_GRABBED)
-SDL_WINDOW_ALWAYS_ON_TOP :: 32768; // < window should always be above others
-SDL_WINDOW_SKIP_TASKBAR :: 65536; // < window should not be added to the taskbar
-SDL_WINDOW_UTILITY :: 131072; // < window should be treated as a utility window
-SDL_WINDOW_TOOLTIP :: 262144; // < window should be treated as a tooltip
-SDL_WINDOW_POPUP_MENU :: 524288; // < window should be treated as a popup menu
-SDL_WINDOW_KEYBOARD_GRABBED :: 1048576; // < window has grabbed keyboard input
-SDL_WINDOW_VULKAN :: 268435456; // < window usable for Vulkan surface
-SDL_WINDOW_METAL :: 536870912; // < window usable for Metal view
-SDL_WINDOW_INPUT_GRABBED :: 256; // < equivalent to SDL_WINDOW_MOUSE_GRABBED for compatibility
+SDL_WINDOW_MOUSE_CAPTURE :: 16384;
+SDL_WINDOW_ALWAYS_ON_TOP :: 32768;
+SDL_WINDOW_SKIP_TASKBAR :: 65536;
+SDL_WINDOW_UTILITY :: 131072;
+SDL_WINDOW_TOOLTIP :: 262144;
+SDL_WINDOW_POPUP_MENU :: 524288;
+SDL_WINDOW_KEYBOARD_GRABBED :: 1048576;
+SDL_WINDOW_VULKAN :: 268435456;
+SDL_WINDOW_METAL :: 536870912;
+SDL_WINDOW_INPUT_GRABBED :: 256;
+
 // Event subtype for window events
-SDL_WindowEventID :: u32;
-SDL_WINDOWEVENT_NONE :: 0; // < Never used
-SDL_WINDOWEVENT_SHOWN :: 1; // < Window has been shown
-SDL_WINDOWEVENT_HIDDEN :: 2; // < Window has been hidden
-// < Window has been exposed and should be
-//                                         redrawn
+SDL_WindowEventID :: enum u32 {
+    NONE :: cast(u32) (0); // < Never used
+    SDL_WINDOWEVENT_NONE :: NONE;
+    SHOWN :: cast(u32) (1); // < Window has been shown
+    SDL_WINDOWEVENT_SHOWN :: SHOWN;
+    HIDDEN :: cast(u32) (2); // < Window has been hidden
+    SDL_WINDOWEVENT_HIDDEN :: HIDDEN;
+    // < Window has been exposed and should be
+    //                                         redrawn
+    EXPOSED :: cast(u32) (3);
+    SDL_WINDOWEVENT_EXPOSED :: EXPOSED;
+    // < Window has been moved to data1, data2
+    MOVED :: cast(u32) (4);
+    SDL_WINDOWEVENT_MOVED :: MOVED;
+    RESIZED :: cast(u32) (5); // < Window has been resized to data1xdata2
+    SDL_WINDOWEVENT_RESIZED :: RESIZED;
+    // < The window size has changed, either as
+    //                                         a result of an API call or through the
+    //                                         system or user changing the window size.
+    SIZE_CHANGED :: cast(u32) (6);
+    SDL_WINDOWEVENT_SIZE_CHANGED :: SIZE_CHANGED;
+    MINIMIZED :: cast(u32) (7); // < Window has been minimized
+    SDL_WINDOWEVENT_MINIMIZED :: MINIMIZED;
+    MAXIMIZED :: cast(u32) (8); // < Window has been maximized
+    SDL_WINDOWEVENT_MAXIMIZED :: MAXIMIZED;
+    // < Window has been restored to normal size
+    //                                         and position
+    RESTORED :: cast(u32) (9);
+    SDL_WINDOWEVENT_RESTORED :: RESTORED;
+    ENTER :: cast(u32) (10); // < Window has gained mouse focus
+    SDL_WINDOWEVENT_ENTER :: ENTER;
+    LEAVE :: cast(u32) (11); // < Window has lost mouse focus
+    SDL_WINDOWEVENT_LEAVE :: LEAVE;
+    FOCUS_GAINED :: cast(u32) (12); // < Window has gained keyboard focus
+    SDL_WINDOWEVENT_FOCUS_GAINED :: FOCUS_GAINED;
+    FOCUS_LOST :: cast(u32) (13); // < Window has lost keyboard focus
+    SDL_WINDOWEVENT_FOCUS_LOST :: FOCUS_LOST;
+    CLOSE :: cast(u32) (14); // < The window manager requests that the window be closed
+    SDL_WINDOWEVENT_CLOSE :: CLOSE;
+    TAKE_FOCUS :: cast(u32) (15); // < Window is being offered a focus (should SetWindowInputFocus() on itself or a subwindow, or ignore)
+    SDL_WINDOWEVENT_TAKE_FOCUS :: TAKE_FOCUS;
+    HIT_TEST :: cast(u32) (16); // < Window had a hit test that wasn't SDL_HITTEST_NORMAL.
+    SDL_WINDOWEVENT_HIT_TEST :: HIT_TEST;
+    ICCPROF_CHANGED :: cast(u32) (17); // < The ICC profile of the window's display has changed.
+    SDL_WINDOWEVENT_ICCPROF_CHANGED :: ICCPROF_CHANGED;
+    DISPLAY_CHANGED :: cast(u32) (18); // < Window has been moved to display data1.
+    SDL_WINDOWEVENT_DISPLAY_CHANGED :: DISPLAY_CHANGED;
+}
+
+SDL_WINDOWEVENT_NONE :: 0;
+SDL_WINDOWEVENT_SHOWN :: 1;
+SDL_WINDOWEVENT_HIDDEN :: 2;
 SDL_WINDOWEVENT_EXPOSED :: 3;
-// < Window has been moved to data1, data2
 SDL_WINDOWEVENT_MOVED :: 4;
-SDL_WINDOWEVENT_RESIZED :: 5; // < Window has been resized to data1xdata2
-// < The window size has changed, either as
-//                                         a result of an API call or through the
-//                                         system or user changing the window size.
+SDL_WINDOWEVENT_RESIZED :: 5;
 SDL_WINDOWEVENT_SIZE_CHANGED :: 6;
-SDL_WINDOWEVENT_MINIMIZED :: 7; // < Window has been minimized
-SDL_WINDOWEVENT_MAXIMIZED :: 8; // < Window has been maximized
-// < Window has been restored to normal size
-//                                         and position
+SDL_WINDOWEVENT_MINIMIZED :: 7;
+SDL_WINDOWEVENT_MAXIMIZED :: 8;
 SDL_WINDOWEVENT_RESTORED :: 9;
-SDL_WINDOWEVENT_ENTER :: 10; // < Window has gained mouse focus
-SDL_WINDOWEVENT_LEAVE :: 11; // < Window has lost mouse focus
-SDL_WINDOWEVENT_FOCUS_GAINED :: 12; // < Window has gained keyboard focus
-SDL_WINDOWEVENT_FOCUS_LOST :: 13; // < Window has lost keyboard focus
-SDL_WINDOWEVENT_CLOSE :: 14; // < The window manager requests that the window be closed
-SDL_WINDOWEVENT_TAKE_FOCUS :: 15; // < Window is being offered a focus (should SetWindowInputFocus() on itself or a subwindow, or ignore)
-SDL_WINDOWEVENT_HIT_TEST :: 16; // < Window had a hit test that wasn't SDL_HITTEST_NORMAL.
-SDL_WINDOWEVENT_ICCPROF_CHANGED :: 17; // < The ICC profile of the window's display has changed.
-SDL_WINDOWEVENT_DISPLAY_CHANGED :: 18; // < Window has been moved to display data1.
+SDL_WINDOWEVENT_ENTER :: 10;
+SDL_WINDOWEVENT_LEAVE :: 11;
+SDL_WINDOWEVENT_FOCUS_GAINED :: 12;
+SDL_WINDOWEVENT_FOCUS_LOST :: 13;
+SDL_WINDOWEVENT_CLOSE :: 14;
+SDL_WINDOWEVENT_TAKE_FOCUS :: 15;
+SDL_WINDOWEVENT_HIT_TEST :: 16;
+SDL_WINDOWEVENT_ICCPROF_CHANGED :: 17;
+SDL_WINDOWEVENT_DISPLAY_CHANGED :: 18;
+
 // Event subtype for display events
-SDL_DisplayEventID :: u32;
-SDL_DISPLAYEVENT_NONE :: 0; // < Never used
-SDL_DISPLAYEVENT_ORIENTATION :: 1; // < Display orientation has changed to data1
-SDL_DISPLAYEVENT_CONNECTED :: 2; // < Display has been added to the system
-SDL_DISPLAYEVENT_DISCONNECTED :: 3; // < Display has been removed from the system
-SDL_DISPLAYEVENT_MOVED :: 4; // < Display has changed position
+SDL_DisplayEventID :: enum u32 {
+    NONE :: cast(u32) (0); // < Never used
+    SDL_DISPLAYEVENT_NONE :: NONE;
+    ORIENTATION :: cast(u32) (1); // < Display orientation has changed to data1
+    SDL_DISPLAYEVENT_ORIENTATION :: ORIENTATION;
+    CONNECTED :: cast(u32) (2); // < Display has been added to the system
+    SDL_DISPLAYEVENT_CONNECTED :: CONNECTED;
+    DISCONNECTED :: cast(u32) (3); // < Display has been removed from the system
+    SDL_DISPLAYEVENT_DISCONNECTED :: DISCONNECTED;
+    MOVED :: cast(u32) (4); // < Display has changed position
+    SDL_DISPLAYEVENT_MOVED :: MOVED;
+}
+
+SDL_DISPLAYEVENT_NONE :: 0;
+SDL_DISPLAYEVENT_ORIENTATION :: 1;
+SDL_DISPLAYEVENT_CONNECTED :: 2;
+SDL_DISPLAYEVENT_DISCONNECTED :: 3;
+SDL_DISPLAYEVENT_MOVED :: 4;
+
 // Display orientation
-SDL_DisplayOrientation :: u32;
-SDL_ORIENTATION_UNKNOWN :: 0; // < The display orientation can't be determined
-SDL_ORIENTATION_LANDSCAPE :: 1; // < The display is in landscape mode, with the right side up, relative to portrait mode
-SDL_ORIENTATION_LANDSCAPE_FLIPPED :: 2; // < The display is in landscape mode, with the left side up, relative to portrait mode
-SDL_ORIENTATION_PORTRAIT :: 3; // < The display is in portrait mode
-SDL_ORIENTATION_PORTRAIT_FLIPPED :: 4; // < The display is in portrait mode, upside down
+SDL_DisplayOrientation :: enum u32 {
+    UNKNOWN :: cast(u32) (0); // < The display orientation can't be determined
+    SDL_ORIENTATION_UNKNOWN :: UNKNOWN;
+    LANDSCAPE :: cast(u32) (1); // < The display is in landscape mode, with the right side up, relative to portrait mode
+    SDL_ORIENTATION_LANDSCAPE :: LANDSCAPE;
+    LANDSCAPE_FLIPPED :: cast(u32) (2); // < The display is in landscape mode, with the left side up, relative to portrait mode
+    SDL_ORIENTATION_LANDSCAPE_FLIPPED :: LANDSCAPE_FLIPPED;
+    PORTRAIT :: cast(u32) (3); // < The display is in portrait mode
+    SDL_ORIENTATION_PORTRAIT :: PORTRAIT;
+    PORTRAIT_FLIPPED :: cast(u32) (4); // < The display is in portrait mode, upside down
+    SDL_ORIENTATION_PORTRAIT_FLIPPED :: PORTRAIT_FLIPPED;
+}
+
+SDL_ORIENTATION_UNKNOWN :: 0;
+SDL_ORIENTATION_LANDSCAPE :: 1;
+SDL_ORIENTATION_LANDSCAPE_FLIPPED :: 2;
+SDL_ORIENTATION_PORTRAIT :: 3;
+SDL_ORIENTATION_PORTRAIT_FLIPPED :: 4;
+
 // Window flash operation
-SDL_FlashOperation :: u32;
-SDL_FLASH_CANCEL :: 0; // < Cancel any window flash state
-SDL_FLASH_BRIEFLY :: 1; // < Flash the window briefly to get attention
-SDL_FLASH_UNTIL_FOCUSED :: 2; // < Flash the window until it gets focus
+SDL_FlashOperation :: enum u32 {
+    CANCEL :: cast(u32) (0); // < Cancel any window flash state
+    SDL_FLASH_CANCEL :: CANCEL;
+    BRIEFLY :: cast(u32) (1); // < Flash the window briefly to get attention
+    SDL_FLASH_BRIEFLY :: BRIEFLY;
+    UNTIL_FOCUSED :: cast(u32) (2); // < Flash the window until it gets focus
+    SDL_FLASH_UNTIL_FOCUSED :: UNTIL_FOCUSED;
+}
+
+SDL_FLASH_CANCEL :: 0;
+SDL_FLASH_BRIEFLY :: 1;
+SDL_FLASH_UNTIL_FOCUSED :: 2;
 // An opaque handle to an OpenGL context.
 //
 // See also: SDL_GL_CreateContext
 SDL_GLContext :: *void;
+
 // OpenGL configuration attributes.
 //
 // While you can set most OpenGL attributes normally, the attributes listed above must be known
@@ -7940,48 +8405,140 @@ SDL_GLContext :: *void;
 //
 // SDL_GL_CONTEXT_RELEASE_BEHAVIOR can be set to SDL_GL_CONTEXT_RELEASE_BEHAVIOR_NONE or
 // SDL_GL_CONTEXT_RELEASE_BEHAVIOR_FLUSH.
-SDL_GLattr :: u32;
-SDL_GL_RED_SIZE :: 0; // < the minimum number of bits for the red channel of the color buffer; defaults to 3.
-SDL_GL_GREEN_SIZE :: 1; // < the minimum number of bits for the green channel of the color buffer; defaults to 3.
-SDL_GL_BLUE_SIZE :: 2; // < the minimum number of bits for the blue channel of the color buffer; defaults to 2.
-SDL_GL_ALPHA_SIZE :: 3; // < the minimum number of bits for the alpha channel of the color buffer; defaults to 0.
-SDL_GL_BUFFER_SIZE :: 4; // < the minimum number of bits for frame buffer size; defaults to 0.
-SDL_GL_DOUBLEBUFFER :: 5; // < whether the output is single or double buffered; defaults to double buffering on.
-SDL_GL_DEPTH_SIZE :: 6; // < the minimum number of bits in the depth buffer; defaults to 16.
-SDL_GL_STENCIL_SIZE :: 7; // < the minimum number of bits in the stencil buffer; defaults to 0.
-SDL_GL_ACCUM_RED_SIZE :: 8; // < the minimum number of bits for the red channel of the accumulation buffer; defaults to 0.
-SDL_GL_ACCUM_GREEN_SIZE :: 9; // < the minimum number of bits for the green channel of the accumulation buffer; defaults to 0.
-SDL_GL_ACCUM_BLUE_SIZE :: 10; // < the minimum number of bits for the blue channel of the accumulation buffer; defaults to 0.
-SDL_GL_ACCUM_ALPHA_SIZE :: 11; // < the minimum number of bits for the alpha channel of the accumulation buffer; defaults to 0.
-SDL_GL_STEREO :: 12; // < whether the output is stereo 3D; defaults to off.
-SDL_GL_MULTISAMPLEBUFFERS :: 13; // < the number of buffers used for multisample anti-aliasing; defaults to 0.
-SDL_GL_MULTISAMPLESAMPLES :: 14; // < the number of samples used around the current pixel used for multisample anti-aliasing.
-SDL_GL_ACCELERATED_VISUAL :: 15; // < set to 1 to require hardware acceleration, set to 0 to force software rendering; defaults to allow either.
-SDL_GL_RETAINED_BACKING :: 16; // < not used (deprecated).
-SDL_GL_CONTEXT_MAJOR_VERSION :: 17; // < OpenGL context major version.
-SDL_GL_CONTEXT_MINOR_VERSION :: 18; // < OpenGL context minor version.
-SDL_GL_CONTEXT_EGL :: 19; // < deprecated: set SDL_GL_CONTEXT_PROFILE_MASK to SDL_GL_CONTEXT_PROFILE_ES to enable instead.
-SDL_GL_CONTEXT_FLAGS :: 20; // < some combination of 0 or more of elements of the SDL_GLcontextFlag enumeration; defaults to 0.
-SDL_GL_CONTEXT_PROFILE_MASK :: 21; // < type of GL context (Core, Compatibility, ES). See SDL_GLprofile; default value depends on platform.
-SDL_GL_SHARE_WITH_CURRENT_CONTEXT :: 22; // < OpenGL context sharing; defaults to 0.
-SDL_GL_FRAMEBUFFER_SRGB_CAPABLE :: 23; // < requests sRGB capable visual; defaults to 0. (>= SDL 2.0.1)
-SDL_GL_CONTEXT_RELEASE_BEHAVIOR :: 24; // < sets context the release behavior; defaults to 1. (>= SDL 2.0.4)
+SDL_GLattr :: enum u32 {
+    RED_SIZE :: cast(u32) (0); // < the minimum number of bits for the red channel of the color buffer; defaults to 3.
+    SDL_GL_RED_SIZE :: RED_SIZE;
+    GREEN_SIZE :: cast(u32) (1); // < the minimum number of bits for the green channel of the color buffer; defaults to 3.
+    SDL_GL_GREEN_SIZE :: GREEN_SIZE;
+    BLUE_SIZE :: cast(u32) (2); // < the minimum number of bits for the blue channel of the color buffer; defaults to 2.
+    SDL_GL_BLUE_SIZE :: BLUE_SIZE;
+    ALPHA_SIZE :: cast(u32) (3); // < the minimum number of bits for the alpha channel of the color buffer; defaults to 0.
+    SDL_GL_ALPHA_SIZE :: ALPHA_SIZE;
+    BUFFER_SIZE :: cast(u32) (4); // < the minimum number of bits for frame buffer size; defaults to 0.
+    SDL_GL_BUFFER_SIZE :: BUFFER_SIZE;
+    DOUBLEBUFFER :: cast(u32) (5); // < whether the output is single or double buffered; defaults to double buffering on.
+    SDL_GL_DOUBLEBUFFER :: DOUBLEBUFFER;
+    DEPTH_SIZE :: cast(u32) (6); // < the minimum number of bits in the depth buffer; defaults to 16.
+    SDL_GL_DEPTH_SIZE :: DEPTH_SIZE;
+    STENCIL_SIZE :: cast(u32) (7); // < the minimum number of bits in the stencil buffer; defaults to 0.
+    SDL_GL_STENCIL_SIZE :: STENCIL_SIZE;
+    ACCUM_RED_SIZE :: cast(u32) (8); // < the minimum number of bits for the red channel of the accumulation buffer; defaults to 0.
+    SDL_GL_ACCUM_RED_SIZE :: ACCUM_RED_SIZE;
+    ACCUM_GREEN_SIZE :: cast(u32) (9); // < the minimum number of bits for the green channel of the accumulation buffer; defaults to 0.
+    SDL_GL_ACCUM_GREEN_SIZE :: ACCUM_GREEN_SIZE;
+    ACCUM_BLUE_SIZE :: cast(u32) (10); // < the minimum number of bits for the blue channel of the accumulation buffer; defaults to 0.
+    SDL_GL_ACCUM_BLUE_SIZE :: ACCUM_BLUE_SIZE;
+    ACCUM_ALPHA_SIZE :: cast(u32) (11); // < the minimum number of bits for the alpha channel of the accumulation buffer; defaults to 0.
+    SDL_GL_ACCUM_ALPHA_SIZE :: ACCUM_ALPHA_SIZE;
+    STEREO :: cast(u32) (12); // < whether the output is stereo 3D; defaults to off.
+    SDL_GL_STEREO :: STEREO;
+    MULTISAMPLEBUFFERS :: cast(u32) (13); // < the number of buffers used for multisample anti-aliasing; defaults to 0.
+    SDL_GL_MULTISAMPLEBUFFERS :: MULTISAMPLEBUFFERS;
+    MULTISAMPLESAMPLES :: cast(u32) (14); // < the number of samples used around the current pixel used for multisample anti-aliasing.
+    SDL_GL_MULTISAMPLESAMPLES :: MULTISAMPLESAMPLES;
+    ACCELERATED_VISUAL :: cast(u32) (15); // < set to 1 to require hardware acceleration, set to 0 to force software rendering; defaults to allow either.
+    SDL_GL_ACCELERATED_VISUAL :: ACCELERATED_VISUAL;
+    RETAINED_BACKING :: cast(u32) (16); // < not used (deprecated).
+    SDL_GL_RETAINED_BACKING :: RETAINED_BACKING;
+    CONTEXT_MAJOR_VERSION :: cast(u32) (17); // < OpenGL context major version.
+    SDL_GL_CONTEXT_MAJOR_VERSION :: CONTEXT_MAJOR_VERSION;
+    CONTEXT_MINOR_VERSION :: cast(u32) (18); // < OpenGL context minor version.
+    SDL_GL_CONTEXT_MINOR_VERSION :: CONTEXT_MINOR_VERSION;
+    CONTEXT_EGL :: cast(u32) (19); // < deprecated: set SDL_GL_CONTEXT_PROFILE_MASK to SDL_GL_CONTEXT_PROFILE_ES to enable instead.
+    SDL_GL_CONTEXT_EGL :: CONTEXT_EGL;
+    CONTEXT_FLAGS :: cast(u32) (20); // < some combination of 0 or more of elements of the SDL_GLcontextFlag enumeration; defaults to 0.
+    SDL_GL_CONTEXT_FLAGS :: CONTEXT_FLAGS;
+    CONTEXT_PROFILE_MASK :: cast(u32) (21); // < type of GL context (Core, Compatibility, ES). See SDL_GLprofile; default value depends on platform.
+    SDL_GL_CONTEXT_PROFILE_MASK :: CONTEXT_PROFILE_MASK;
+    SHARE_WITH_CURRENT_CONTEXT :: cast(u32) (22); // < OpenGL context sharing; defaults to 0.
+    SDL_GL_SHARE_WITH_CURRENT_CONTEXT :: SHARE_WITH_CURRENT_CONTEXT;
+    FRAMEBUFFER_SRGB_CAPABLE :: cast(u32) (23); // < requests sRGB capable visual; defaults to 0. (>= SDL 2.0.1)
+    SDL_GL_FRAMEBUFFER_SRGB_CAPABLE :: FRAMEBUFFER_SRGB_CAPABLE;
+    CONTEXT_RELEASE_BEHAVIOR :: cast(u32) (24); // < sets context the release behavior; defaults to 1. (>= SDL 2.0.4)
+    SDL_GL_CONTEXT_RELEASE_BEHAVIOR :: CONTEXT_RELEASE_BEHAVIOR;
+    CONTEXT_RESET_NOTIFICATION :: cast(u32) (25);
+    SDL_GL_CONTEXT_RESET_NOTIFICATION :: CONTEXT_RESET_NOTIFICATION;
+    CONTEXT_NO_ERROR :: cast(u32) (26);
+    SDL_GL_CONTEXT_NO_ERROR :: CONTEXT_NO_ERROR;
+    FLOATBUFFERS :: cast(u32) (27);
+    SDL_GL_FLOATBUFFERS :: FLOATBUFFERS;
+}
+
+SDL_GL_RED_SIZE :: 0;
+SDL_GL_GREEN_SIZE :: 1;
+SDL_GL_BLUE_SIZE :: 2;
+SDL_GL_ALPHA_SIZE :: 3;
+SDL_GL_BUFFER_SIZE :: 4;
+SDL_GL_DOUBLEBUFFER :: 5;
+SDL_GL_DEPTH_SIZE :: 6;
+SDL_GL_STENCIL_SIZE :: 7;
+SDL_GL_ACCUM_RED_SIZE :: 8;
+SDL_GL_ACCUM_GREEN_SIZE :: 9;
+SDL_GL_ACCUM_BLUE_SIZE :: 10;
+SDL_GL_ACCUM_ALPHA_SIZE :: 11;
+SDL_GL_STEREO :: 12;
+SDL_GL_MULTISAMPLEBUFFERS :: 13;
+SDL_GL_MULTISAMPLESAMPLES :: 14;
+SDL_GL_ACCELERATED_VISUAL :: 15;
+SDL_GL_RETAINED_BACKING :: 16;
+SDL_GL_CONTEXT_MAJOR_VERSION :: 17;
+SDL_GL_CONTEXT_MINOR_VERSION :: 18;
+SDL_GL_CONTEXT_EGL :: 19;
+SDL_GL_CONTEXT_FLAGS :: 20;
+SDL_GL_CONTEXT_PROFILE_MASK :: 21;
+SDL_GL_SHARE_WITH_CURRENT_CONTEXT :: 22;
+SDL_GL_FRAMEBUFFER_SRGB_CAPABLE :: 23;
+SDL_GL_CONTEXT_RELEASE_BEHAVIOR :: 24;
 SDL_GL_CONTEXT_RESET_NOTIFICATION :: 25;
 SDL_GL_CONTEXT_NO_ERROR :: 26;
 SDL_GL_FLOATBUFFERS :: 27;
-SDL_GLprofile :: u32;
+
+SDL_GLprofile :: enum_flags u32 {
+    CORE :: cast(u32) (1);
+    SDL_GL_CONTEXT_PROFILE_CORE :: CORE;
+    COMPATIBILITY :: cast(u32) (2);
+    SDL_GL_CONTEXT_PROFILE_COMPATIBILITY :: COMPATIBILITY;
+    ES :: cast(u32) (4); // < GLX_CONTEXT_ES2_PROFILE_BIT_EXT
+    SDL_GL_CONTEXT_PROFILE_ES :: ES;
+}
+
 SDL_GL_CONTEXT_PROFILE_CORE :: 1;
 SDL_GL_CONTEXT_PROFILE_COMPATIBILITY :: 2;
-SDL_GL_CONTEXT_PROFILE_ES :: 4; // < GLX_CONTEXT_ES2_PROFILE_BIT_EXT
-SDL_GLcontextFlag :: u32;
+SDL_GL_CONTEXT_PROFILE_ES :: 4;
+
+SDL_GLcontextFlag :: enum_flags u32 {
+    DEBUG_FLAG :: cast(u32) (1);
+    SDL_GL_CONTEXT_DEBUG_FLAG :: DEBUG_FLAG;
+    FORWARD_COMPATIBLE_FLAG :: cast(u32) (2);
+    SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG :: FORWARD_COMPATIBLE_FLAG;
+    ROBUST_ACCESS_FLAG :: cast(u32) (4);
+    SDL_GL_CONTEXT_ROBUST_ACCESS_FLAG :: ROBUST_ACCESS_FLAG;
+    RESET_ISOLATION_FLAG :: cast(u32) (8);
+    SDL_GL_CONTEXT_RESET_ISOLATION_FLAG :: RESET_ISOLATION_FLAG;
+}
+
 SDL_GL_CONTEXT_DEBUG_FLAG :: 1;
 SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG :: 2;
 SDL_GL_CONTEXT_ROBUST_ACCESS_FLAG :: 4;
 SDL_GL_CONTEXT_RESET_ISOLATION_FLAG :: 8;
-SDL_GLcontextReleaseFlag :: u32;
+
+SDL_GLcontextReleaseFlag :: enum u32 {
+    NONE :: cast(u32) (0);
+    SDL_GL_CONTEXT_RELEASE_BEHAVIOR_NONE :: NONE;
+    FLUSH :: cast(u32) (1);
+    SDL_GL_CONTEXT_RELEASE_BEHAVIOR_FLUSH :: FLUSH;
+}
+
 SDL_GL_CONTEXT_RELEASE_BEHAVIOR_NONE :: 0;
 SDL_GL_CONTEXT_RELEASE_BEHAVIOR_FLUSH :: 1;
-SDL_GLContextResetNotification :: u32;
+
+SDL_GLContextResetNotification :: enum u32 {
+    NO_NOTIFICATION :: cast(u32) (0);
+    SDL_GL_CONTEXT_RESET_NO_NOTIFICATION :: NO_NOTIFICATION;
+    LOSE_CONTEXT :: cast(u32) (1);
+    SDL_GL_CONTEXT_RESET_LOSE_CONTEXT :: LOSE_CONTEXT;
+}
+
 SDL_GL_CONTEXT_RESET_NO_NOTIFICATION :: 0;
 SDL_GL_CONTEXT_RESET_LOSE_CONTEXT :: 1;
 // Get the number of video drivers compiled into SDL.
@@ -8434,7 +8991,7 @@ SDL_GetWindowPixelFormat :: (window: *SDL_Window) -> Uint32 #c_call #foreign SDL
 // See also: SDL_CreateWindowFrom
 //
 // See also: SDL_DestroyWindow
-SDL_CreateWindow :: (title: *u8, x: s32, y: s32, w: s32, h: s32, flags: Uint32) -> *SDL_Window #c_call #foreign SDL2;
+SDL_CreateWindow :: (title: *u8, x: s32, y: s32, w: s32, h: s32, flags: SDL_WindowFlags) -> *SDL_Window #c_call #foreign SDL2;
 // Create an SDL window from an existing native window.
 //
 // In some cases (e.g. OpenGL) and on some platforms (e.g. Microsoft Windows) the hint
@@ -9250,12 +9807,35 @@ SDL_SetWindowGammaRamp :: (window: *SDL_Window, red: *Uint16, green: *Uint16, bl
 //
 // See also: SDL_SetWindowGammaRamp
 SDL_GetWindowGammaRamp :: (window: *SDL_Window, red: *Uint16, green: *Uint16, blue: *Uint16) -> s32 #c_call #foreign SDL2;
+
 // Possible return values from the SDL_HitTest callback.
 //
 // See also: SDL_HitTest
-SDL_HitTestResult :: u32;
-SDL_HITTEST_NORMAL :: 0; // < Region is normal. No special properties.
-SDL_HITTEST_DRAGGABLE :: 1; // < Region can drag entire window.
+SDL_HitTestResult :: enum u32 {
+    NORMAL :: cast(u32) (0); // < Region is normal. No special properties.
+    SDL_HITTEST_NORMAL :: NORMAL;
+    DRAGGABLE :: cast(u32) (1); // < Region can drag entire window.
+    SDL_HITTEST_DRAGGABLE :: DRAGGABLE;
+    RESIZE_TOPLEFT :: cast(u32) (2);
+    SDL_HITTEST_RESIZE_TOPLEFT :: RESIZE_TOPLEFT;
+    RESIZE_TOP :: cast(u32) (3);
+    SDL_HITTEST_RESIZE_TOP :: RESIZE_TOP;
+    RESIZE_TOPRIGHT :: cast(u32) (4);
+    SDL_HITTEST_RESIZE_TOPRIGHT :: RESIZE_TOPRIGHT;
+    RESIZE_RIGHT :: cast(u32) (5);
+    SDL_HITTEST_RESIZE_RIGHT :: RESIZE_RIGHT;
+    RESIZE_BOTTOMRIGHT :: cast(u32) (6);
+    SDL_HITTEST_RESIZE_BOTTOMRIGHT :: RESIZE_BOTTOMRIGHT;
+    RESIZE_BOTTOM :: cast(u32) (7);
+    SDL_HITTEST_RESIZE_BOTTOM :: RESIZE_BOTTOM;
+    RESIZE_BOTTOMLEFT :: cast(u32) (8);
+    SDL_HITTEST_RESIZE_BOTTOMLEFT :: RESIZE_BOTTOMLEFT;
+    RESIZE_LEFT :: cast(u32) (9);
+    SDL_HITTEST_RESIZE_LEFT :: RESIZE_LEFT;
+}
+
+SDL_HITTEST_NORMAL :: 0;
+SDL_HITTEST_DRAGGABLE :: 1;
 SDL_HITTEST_RESIZE_TOPLEFT :: 2;
 SDL_HITTEST_RESIZE_TOP :: 3;
 SDL_HITTEST_RESIZE_TOPRIGHT :: 4;
@@ -9631,6 +10211,7 @@ SDL_GL_SwapWindow :: (window: *SDL_Window) -> void #c_call #foreign SDL2;
 //
 // See also: SDL_GL_CreateContext
 SDL_GL_DeleteContext :: (_context: SDL_GLContext) -> void #c_call #foreign SDL2;
+
 // The SDL keyboard scancode representation.
 //
 // Values of this type are used to represent keyboard keys, among other places in the
@@ -9638,13 +10219,597 @@ SDL_GL_DeleteContext :: (_context: SDL_GLContext) -> void #c_call #foreign SDL2;
 //
 // The values in this enumeration are based on the USB usage page standard:
 // https://www.usb.org/sites/default/files/documents/hut1_12v2.pdf
-SDL_Scancode :: u32;
+SDL_Scancode :: enum u32 {
+    UNKNOWN :: cast(u32) (0);
+    SDL_SCANCODE_UNKNOWN :: UNKNOWN;
+
+    // name Usage page 0x07
+    //
+    // These values are from usage page 0x07 (USB keyboard page).
+    //
+    // {
+    A :: cast(u32) (4);
+    SDL_SCANCODE_A :: A;
+    B :: cast(u32) (5);
+    SDL_SCANCODE_B :: B;
+    C :: cast(u32) (6);
+    SDL_SCANCODE_C :: C;
+    D :: cast(u32) (7);
+    SDL_SCANCODE_D :: D;
+    E :: cast(u32) (8);
+    SDL_SCANCODE_E :: E;
+    F :: cast(u32) (9);
+    SDL_SCANCODE_F :: F;
+    G :: cast(u32) (10);
+    SDL_SCANCODE_G :: G;
+    H :: cast(u32) (11);
+    SDL_SCANCODE_H :: H;
+    I :: cast(u32) (12);
+    SDL_SCANCODE_I :: I;
+    J :: cast(u32) (13);
+    SDL_SCANCODE_J :: J;
+    K :: cast(u32) (14);
+    SDL_SCANCODE_K :: K;
+    L :: cast(u32) (15);
+    SDL_SCANCODE_L :: L;
+    M :: cast(u32) (16);
+    SDL_SCANCODE_M :: M;
+    N :: cast(u32) (17);
+    SDL_SCANCODE_N :: N;
+    O :: cast(u32) (18);
+    SDL_SCANCODE_O :: O;
+    P :: cast(u32) (19);
+    SDL_SCANCODE_P :: P;
+    Q :: cast(u32) (20);
+    SDL_SCANCODE_Q :: Q;
+    R :: cast(u32) (21);
+    SDL_SCANCODE_R :: R;
+    S :: cast(u32) (22);
+    SDL_SCANCODE_S :: S;
+    T :: cast(u32) (23);
+    SDL_SCANCODE_T :: T;
+    U :: cast(u32) (24);
+    SDL_SCANCODE_U :: U;
+    V :: cast(u32) (25);
+    SDL_SCANCODE_V :: V;
+    W :: cast(u32) (26);
+    SDL_SCANCODE_W :: W;
+    X :: cast(u32) (27);
+    SDL_SCANCODE_X :: X;
+    Y :: cast(u32) (28);
+    SDL_SCANCODE_Y :: Y;
+    Z :: cast(u32) (29);
+    SDL_SCANCODE_Z :: Z;
+
+    _1 :: cast(u32) (30);
+    SDL_SCANCODE_1 :: _1;
+    _2 :: cast(u32) (31);
+    SDL_SCANCODE_2 :: _2;
+    _3 :: cast(u32) (32);
+    SDL_SCANCODE_3 :: _3;
+    _4 :: cast(u32) (33);
+    SDL_SCANCODE_4 :: _4;
+    _5 :: cast(u32) (34);
+    SDL_SCANCODE_5 :: _5;
+    _6 :: cast(u32) (35);
+    SDL_SCANCODE_6 :: _6;
+    _7 :: cast(u32) (36);
+    SDL_SCANCODE_7 :: _7;
+    _8 :: cast(u32) (37);
+    SDL_SCANCODE_8 :: _8;
+    _9 :: cast(u32) (38);
+    SDL_SCANCODE_9 :: _9;
+    _0 :: cast(u32) (39);
+    SDL_SCANCODE_0 :: _0;
+
+    RETURN :: cast(u32) (40);
+    SDL_SCANCODE_RETURN :: RETURN;
+    ESCAPE :: cast(u32) (41);
+    SDL_SCANCODE_ESCAPE :: ESCAPE;
+    BACKSPACE :: cast(u32) (42);
+    SDL_SCANCODE_BACKSPACE :: BACKSPACE;
+    TAB :: cast(u32) (43);
+    SDL_SCANCODE_TAB :: TAB;
+    SPACE :: cast(u32) (44);
+    SDL_SCANCODE_SPACE :: SPACE;
+
+    MINUS :: cast(u32) (45);
+    SDL_SCANCODE_MINUS :: MINUS;
+    EQUALS :: cast(u32) (46);
+    SDL_SCANCODE_EQUALS :: EQUALS;
+    LEFTBRACKET :: cast(u32) (47);
+    SDL_SCANCODE_LEFTBRACKET :: LEFTBRACKET;
+    RIGHTBRACKET :: cast(u32) (48);
+    SDL_SCANCODE_RIGHTBRACKET :: RIGHTBRACKET;
+    // < Located at the lower left of the return key on ISO keyboards and at the right end of the
+    // QWERTY row on ANSI keyboards. Produces REVERSE SOLIDUS (backslash) and VERTICAL LINE in a US
+    // layout, REVERSE SOLIDUS and VERTICAL LINE in a UK Mac layout, NUMBER SIGN and TILDE in a UK
+    // Windows layout, DOLLAR SIGN and POUND SIGN in a Swiss German layout, NUMBER SIGN and APOSTROPHE
+    // in a German layout, GRAVE ACCENT and POUND SIGN in a French Mac layout, and ASTERISK and MICRO
+    // SIGN in a French Windows layout.
+    BACKSLASH :: cast(u32) (49);
+    SDL_SCANCODE_BACKSLASH :: BACKSLASH;
+    // < ISO USB keyboards actually use this code instead of 49 for the same key, but all OSes I've
+    // seen treat the two codes identically. So, as an implementor, unless your keyboard generates both
+    // of those codes and your OS treats them differently, you should generate SDL_SCANCODE_BACKSLASH
+    // instead of this code. As a user, you should not rely on this code because SDL will never
+    // generate it with most (all?) keyboards.
+    NONUSHASH :: cast(u32) (50);
+    SDL_SCANCODE_NONUSHASH :: NONUSHASH;
+    SEMICOLON :: cast(u32) (51);
+    SDL_SCANCODE_SEMICOLON :: SEMICOLON;
+    APOSTROPHE :: cast(u32) (52);
+    SDL_SCANCODE_APOSTROPHE :: APOSTROPHE;
+    // < Located in the top left corner (on both ANSI and ISO keyboards). Produces GRAVE ACCENT and
+    // TILDE in a US Windows layout and in US and UK Mac layouts on ANSI keyboards, GRAVE ACCENT and
+    // NOT SIGN in a UK Windows layout, SECTION SIGN and PLUS-MINUS SIGN in US and UK Mac layouts on
+    // ISO keyboards, SECTION SIGN and DEGREE SIGN in a Swiss German layout (Mac: only on ISO
+    // keyboards), CIRCUMFLEX ACCENT and DEGREE SIGN in a German layout (Mac: only on ISO keyboards),
+    // SUPERSCRIPT TWO and TILDE in a French Windows layout, COMMERCIAL AT and NUMBER SIGN in a French
+    // Mac layout on ISO keyboards, and LESS-THAN SIGN and GREATER-THAN SIGN in a Swiss German, German,
+    // or French Mac layout on ANSI keyboards.
+    GRAVE :: cast(u32) (53);
+    SDL_SCANCODE_GRAVE :: GRAVE;
+    COMMA :: cast(u32) (54);
+    SDL_SCANCODE_COMMA :: COMMA;
+    PERIOD :: cast(u32) (55);
+    SDL_SCANCODE_PERIOD :: PERIOD;
+    SLASH :: cast(u32) (56);
+    SDL_SCANCODE_SLASH :: SLASH;
+
+    CAPSLOCK :: cast(u32) (57);
+    SDL_SCANCODE_CAPSLOCK :: CAPSLOCK;
+
+    F1 :: cast(u32) (58);
+    SDL_SCANCODE_F1 :: F1;
+    F2 :: cast(u32) (59);
+    SDL_SCANCODE_F2 :: F2;
+    F3 :: cast(u32) (60);
+    SDL_SCANCODE_F3 :: F3;
+    F4 :: cast(u32) (61);
+    SDL_SCANCODE_F4 :: F4;
+    F5 :: cast(u32) (62);
+    SDL_SCANCODE_F5 :: F5;
+    F6 :: cast(u32) (63);
+    SDL_SCANCODE_F6 :: F6;
+    F7 :: cast(u32) (64);
+    SDL_SCANCODE_F7 :: F7;
+    F8 :: cast(u32) (65);
+    SDL_SCANCODE_F8 :: F8;
+    F9 :: cast(u32) (66);
+    SDL_SCANCODE_F9 :: F9;
+    F10 :: cast(u32) (67);
+    SDL_SCANCODE_F10 :: F10;
+    F11 :: cast(u32) (68);
+    SDL_SCANCODE_F11 :: F11;
+    F12 :: cast(u32) (69);
+    SDL_SCANCODE_F12 :: F12;
+
+    PRINTSCREEN :: cast(u32) (70);
+    SDL_SCANCODE_PRINTSCREEN :: PRINTSCREEN;
+    SCROLLLOCK :: cast(u32) (71);
+    SDL_SCANCODE_SCROLLLOCK :: SCROLLLOCK;
+    PAUSE :: cast(u32) (72);
+    SDL_SCANCODE_PAUSE :: PAUSE;
+    // < insert on PC, help on some Mac keyboards (but
+    //                                   does send code 73, not 117)
+    INSERT :: cast(u32) (73);
+    SDL_SCANCODE_INSERT :: INSERT;
+    HOME :: cast(u32) (74);
+    SDL_SCANCODE_HOME :: HOME;
+    PAGEUP :: cast(u32) (75);
+    SDL_SCANCODE_PAGEUP :: PAGEUP;
+    DELETE :: cast(u32) (76);
+    SDL_SCANCODE_DELETE :: DELETE;
+    END :: cast(u32) (77);
+    SDL_SCANCODE_END :: END;
+    PAGEDOWN :: cast(u32) (78);
+    SDL_SCANCODE_PAGEDOWN :: PAGEDOWN;
+    RIGHT :: cast(u32) (79);
+    SDL_SCANCODE_RIGHT :: RIGHT;
+    LEFT :: cast(u32) (80);
+    SDL_SCANCODE_LEFT :: LEFT;
+    DOWN :: cast(u32) (81);
+    SDL_SCANCODE_DOWN :: DOWN;
+    UP :: cast(u32) (82);
+    SDL_SCANCODE_UP :: UP;
+
+    // < num lock on PC, clear on Mac keyboards
+    NUMLOCKCLEAR :: cast(u32) (83);
+    SDL_SCANCODE_NUMLOCKCLEAR :: NUMLOCKCLEAR;
+    KP_DIVIDE :: cast(u32) (84);
+    SDL_SCANCODE_KP_DIVIDE :: KP_DIVIDE;
+    KP_MULTIPLY :: cast(u32) (85);
+    SDL_SCANCODE_KP_MULTIPLY :: KP_MULTIPLY;
+    KP_MINUS :: cast(u32) (86);
+    SDL_SCANCODE_KP_MINUS :: KP_MINUS;
+    KP_PLUS :: cast(u32) (87);
+    SDL_SCANCODE_KP_PLUS :: KP_PLUS;
+    KP_ENTER :: cast(u32) (88);
+    SDL_SCANCODE_KP_ENTER :: KP_ENTER;
+    KP_1 :: cast(u32) (89);
+    SDL_SCANCODE_KP_1 :: KP_1;
+    KP_2 :: cast(u32) (90);
+    SDL_SCANCODE_KP_2 :: KP_2;
+    KP_3 :: cast(u32) (91);
+    SDL_SCANCODE_KP_3 :: KP_3;
+    KP_4 :: cast(u32) (92);
+    SDL_SCANCODE_KP_4 :: KP_4;
+    KP_5 :: cast(u32) (93);
+    SDL_SCANCODE_KP_5 :: KP_5;
+    KP_6 :: cast(u32) (94);
+    SDL_SCANCODE_KP_6 :: KP_6;
+    KP_7 :: cast(u32) (95);
+    SDL_SCANCODE_KP_7 :: KP_7;
+    KP_8 :: cast(u32) (96);
+    SDL_SCANCODE_KP_8 :: KP_8;
+    KP_9 :: cast(u32) (97);
+    SDL_SCANCODE_KP_9 :: KP_9;
+    KP_0 :: cast(u32) (98);
+    SDL_SCANCODE_KP_0 :: KP_0;
+    KP_PERIOD :: cast(u32) (99);
+    SDL_SCANCODE_KP_PERIOD :: KP_PERIOD;
+
+    // < This is the additional key that ISO keyboards have over ANSI ones, located between left shift
+    // and Y. Produces GRAVE ACCENT and TILDE in a US or UK Mac layout, REVERSE SOLIDUS (backslash) and
+    // VERTICAL LINE in a US or UK Windows layout, and LESS-THAN SIGN and GREATER-THAN SIGN in a Swiss
+    // German, German, or French layout.
+    NONUSBACKSLASH :: cast(u32) (100);
+    SDL_SCANCODE_NONUSBACKSLASH :: NONUSBACKSLASH;
+    APPLICATION :: cast(u32) (101); // < windows contextual menu, compose
+    SDL_SCANCODE_APPLICATION :: APPLICATION;
+    // < The USB document says this is a status flag, not a physical key - but some Mac keyboards do
+    // have a power key.
+    POWER :: cast(u32) (102);
+    SDL_SCANCODE_POWER :: POWER;
+    KP_EQUALS :: cast(u32) (103);
+    SDL_SCANCODE_KP_EQUALS :: KP_EQUALS;
+    F13 :: cast(u32) (104);
+    SDL_SCANCODE_F13 :: F13;
+    F14 :: cast(u32) (105);
+    SDL_SCANCODE_F14 :: F14;
+    F15 :: cast(u32) (106);
+    SDL_SCANCODE_F15 :: F15;
+    F16 :: cast(u32) (107);
+    SDL_SCANCODE_F16 :: F16;
+    F17 :: cast(u32) (108);
+    SDL_SCANCODE_F17 :: F17;
+    F18 :: cast(u32) (109);
+    SDL_SCANCODE_F18 :: F18;
+    F19 :: cast(u32) (110);
+    SDL_SCANCODE_F19 :: F19;
+    F20 :: cast(u32) (111);
+    SDL_SCANCODE_F20 :: F20;
+    F21 :: cast(u32) (112);
+    SDL_SCANCODE_F21 :: F21;
+    F22 :: cast(u32) (113);
+    SDL_SCANCODE_F22 :: F22;
+    F23 :: cast(u32) (114);
+    SDL_SCANCODE_F23 :: F23;
+    F24 :: cast(u32) (115);
+    SDL_SCANCODE_F24 :: F24;
+    EXECUTE :: cast(u32) (116);
+    SDL_SCANCODE_EXECUTE :: EXECUTE;
+    HELP :: cast(u32) (117); // < AL Integrated Help Center
+    SDL_SCANCODE_HELP :: HELP;
+    MENU :: cast(u32) (118); // < Menu (show menu)
+    SDL_SCANCODE_MENU :: MENU;
+    SELECT :: cast(u32) (119);
+    SDL_SCANCODE_SELECT :: SELECT;
+    STOP :: cast(u32) (120); // < AC Stop
+    SDL_SCANCODE_STOP :: STOP;
+    AGAIN :: cast(u32) (121); // < AC Redo/Repeat
+    SDL_SCANCODE_AGAIN :: AGAIN;
+    UNDO :: cast(u32) (122); // < AC Undo
+    SDL_SCANCODE_UNDO :: UNDO;
+    CUT :: cast(u32) (123); // < AC Cut
+    SDL_SCANCODE_CUT :: CUT;
+    COPY :: cast(u32) (124); // < AC Copy
+    SDL_SCANCODE_COPY :: COPY;
+    PASTE :: cast(u32) (125); // < AC Paste
+    SDL_SCANCODE_PASTE :: PASTE;
+    FIND :: cast(u32) (126); // < AC Find
+    SDL_SCANCODE_FIND :: FIND;
+    MUTE :: cast(u32) (127);
+    SDL_SCANCODE_MUTE :: MUTE;
+    VOLUMEUP :: cast(u32) (128);
+    SDL_SCANCODE_VOLUMEUP :: VOLUMEUP;
+    VOLUMEDOWN :: cast(u32) (129);
+    SDL_SCANCODE_VOLUMEDOWN :: VOLUMEDOWN;
+    // not sure whether there's a reason to enable these
+    //     SDL_SCANCODE_LOCKINGCAPSLOCK = 130,
+    //     SDL_SCANCODE_LOCKINGNUMLOCK = 131,
+    //     SDL_SCANCODE_LOCKINGSCROLLLOCK = 132,
+    KP_COMMA :: cast(u32) (133);
+    SDL_SCANCODE_KP_COMMA :: KP_COMMA;
+    KP_EQUALSAS400 :: cast(u32) (134);
+    SDL_SCANCODE_KP_EQUALSAS400 :: KP_EQUALSAS400;
+
+    // < used on Asian keyboards, see
+    //                                            footnotes in USB doc
+    INTERNATIONAL1 :: cast(u32) (135);
+    SDL_SCANCODE_INTERNATIONAL1 :: INTERNATIONAL1;
+    INTERNATIONAL2 :: cast(u32) (136);
+    SDL_SCANCODE_INTERNATIONAL2 :: INTERNATIONAL2;
+    INTERNATIONAL3 :: cast(u32) (137); // < Yen
+    SDL_SCANCODE_INTERNATIONAL3 :: INTERNATIONAL3;
+    INTERNATIONAL4 :: cast(u32) (138);
+    SDL_SCANCODE_INTERNATIONAL4 :: INTERNATIONAL4;
+    INTERNATIONAL5 :: cast(u32) (139);
+    SDL_SCANCODE_INTERNATIONAL5 :: INTERNATIONAL5;
+    INTERNATIONAL6 :: cast(u32) (140);
+    SDL_SCANCODE_INTERNATIONAL6 :: INTERNATIONAL6;
+    INTERNATIONAL7 :: cast(u32) (141);
+    SDL_SCANCODE_INTERNATIONAL7 :: INTERNATIONAL7;
+    INTERNATIONAL8 :: cast(u32) (142);
+    SDL_SCANCODE_INTERNATIONAL8 :: INTERNATIONAL8;
+    INTERNATIONAL9 :: cast(u32) (143);
+    SDL_SCANCODE_INTERNATIONAL9 :: INTERNATIONAL9;
+    LANG1 :: cast(u32) (144); // < Hangul/English toggle
+    SDL_SCANCODE_LANG1 :: LANG1;
+    LANG2 :: cast(u32) (145); // < Hanja conversion
+    SDL_SCANCODE_LANG2 :: LANG2;
+    LANG3 :: cast(u32) (146); // < Katakana
+    SDL_SCANCODE_LANG3 :: LANG3;
+    LANG4 :: cast(u32) (147); // < Hiragana
+    SDL_SCANCODE_LANG4 :: LANG4;
+    LANG5 :: cast(u32) (148); // < Zenkaku/Hankaku
+    SDL_SCANCODE_LANG5 :: LANG5;
+    LANG6 :: cast(u32) (149); // < reserved
+    SDL_SCANCODE_LANG6 :: LANG6;
+    LANG7 :: cast(u32) (150); // < reserved
+    SDL_SCANCODE_LANG7 :: LANG7;
+    LANG8 :: cast(u32) (151); // < reserved
+    SDL_SCANCODE_LANG8 :: LANG8;
+    LANG9 :: cast(u32) (152); // < reserved
+    SDL_SCANCODE_LANG9 :: LANG9;
+
+    ALTERASE :: cast(u32) (153); // < Erase-Eaze
+    SDL_SCANCODE_ALTERASE :: ALTERASE;
+    SYSREQ :: cast(u32) (154);
+    SDL_SCANCODE_SYSREQ :: SYSREQ;
+    CANCEL :: cast(u32) (155); // < AC Cancel
+    SDL_SCANCODE_CANCEL :: CANCEL;
+    CLEAR :: cast(u32) (156);
+    SDL_SCANCODE_CLEAR :: CLEAR;
+    PRIOR :: cast(u32) (157);
+    SDL_SCANCODE_PRIOR :: PRIOR;
+    RETURN2 :: cast(u32) (158);
+    SDL_SCANCODE_RETURN2 :: RETURN2;
+    SEPARATOR :: cast(u32) (159);
+    SDL_SCANCODE_SEPARATOR :: SEPARATOR;
+    OUT :: cast(u32) (160);
+    SDL_SCANCODE_OUT :: OUT;
+    OPER :: cast(u32) (161);
+    SDL_SCANCODE_OPER :: OPER;
+    CLEARAGAIN :: cast(u32) (162);
+    SDL_SCANCODE_CLEARAGAIN :: CLEARAGAIN;
+    CRSEL :: cast(u32) (163);
+    SDL_SCANCODE_CRSEL :: CRSEL;
+    EXSEL :: cast(u32) (164);
+    SDL_SCANCODE_EXSEL :: EXSEL;
+
+    KP_00 :: cast(u32) (176);
+    SDL_SCANCODE_KP_00 :: KP_00;
+    KP_000 :: cast(u32) (177);
+    SDL_SCANCODE_KP_000 :: KP_000;
+    THOUSANDSSEPARATOR :: cast(u32) (178);
+    SDL_SCANCODE_THOUSANDSSEPARATOR :: THOUSANDSSEPARATOR;
+    DECIMALSEPARATOR :: cast(u32) (179);
+    SDL_SCANCODE_DECIMALSEPARATOR :: DECIMALSEPARATOR;
+    CURRENCYUNIT :: cast(u32) (180);
+    SDL_SCANCODE_CURRENCYUNIT :: CURRENCYUNIT;
+    CURRENCYSUBUNIT :: cast(u32) (181);
+    SDL_SCANCODE_CURRENCYSUBUNIT :: CURRENCYSUBUNIT;
+    KP_LEFTPAREN :: cast(u32) (182);
+    SDL_SCANCODE_KP_LEFTPAREN :: KP_LEFTPAREN;
+    KP_RIGHTPAREN :: cast(u32) (183);
+    SDL_SCANCODE_KP_RIGHTPAREN :: KP_RIGHTPAREN;
+    KP_LEFTBRACE :: cast(u32) (184);
+    SDL_SCANCODE_KP_LEFTBRACE :: KP_LEFTBRACE;
+    KP_RIGHTBRACE :: cast(u32) (185);
+    SDL_SCANCODE_KP_RIGHTBRACE :: KP_RIGHTBRACE;
+    KP_TAB :: cast(u32) (186);
+    SDL_SCANCODE_KP_TAB :: KP_TAB;
+    KP_BACKSPACE :: cast(u32) (187);
+    SDL_SCANCODE_KP_BACKSPACE :: KP_BACKSPACE;
+    KP_A :: cast(u32) (188);
+    SDL_SCANCODE_KP_A :: KP_A;
+    KP_B :: cast(u32) (189);
+    SDL_SCANCODE_KP_B :: KP_B;
+    KP_C :: cast(u32) (190);
+    SDL_SCANCODE_KP_C :: KP_C;
+    KP_D :: cast(u32) (191);
+    SDL_SCANCODE_KP_D :: KP_D;
+    KP_E :: cast(u32) (192);
+    SDL_SCANCODE_KP_E :: KP_E;
+    KP_F :: cast(u32) (193);
+    SDL_SCANCODE_KP_F :: KP_F;
+    KP_XOR :: cast(u32) (194);
+    SDL_SCANCODE_KP_XOR :: KP_XOR;
+    KP_POWER :: cast(u32) (195);
+    SDL_SCANCODE_KP_POWER :: KP_POWER;
+    KP_PERCENT :: cast(u32) (196);
+    SDL_SCANCODE_KP_PERCENT :: KP_PERCENT;
+    KP_LESS :: cast(u32) (197);
+    SDL_SCANCODE_KP_LESS :: KP_LESS;
+    KP_GREATER :: cast(u32) (198);
+    SDL_SCANCODE_KP_GREATER :: KP_GREATER;
+    KP_AMPERSAND :: cast(u32) (199);
+    SDL_SCANCODE_KP_AMPERSAND :: KP_AMPERSAND;
+    KP_DBLAMPERSAND :: cast(u32) (200);
+    SDL_SCANCODE_KP_DBLAMPERSAND :: KP_DBLAMPERSAND;
+    KP_VERTICALBAR :: cast(u32) (201);
+    SDL_SCANCODE_KP_VERTICALBAR :: KP_VERTICALBAR;
+    KP_DBLVERTICALBAR :: cast(u32) (202);
+    SDL_SCANCODE_KP_DBLVERTICALBAR :: KP_DBLVERTICALBAR;
+    KP_COLON :: cast(u32) (203);
+    SDL_SCANCODE_KP_COLON :: KP_COLON;
+    KP_HASH :: cast(u32) (204);
+    SDL_SCANCODE_KP_HASH :: KP_HASH;
+    KP_SPACE :: cast(u32) (205);
+    SDL_SCANCODE_KP_SPACE :: KP_SPACE;
+    KP_AT :: cast(u32) (206);
+    SDL_SCANCODE_KP_AT :: KP_AT;
+    KP_EXCLAM :: cast(u32) (207);
+    SDL_SCANCODE_KP_EXCLAM :: KP_EXCLAM;
+    KP_MEMSTORE :: cast(u32) (208);
+    SDL_SCANCODE_KP_MEMSTORE :: KP_MEMSTORE;
+    KP_MEMRECALL :: cast(u32) (209);
+    SDL_SCANCODE_KP_MEMRECALL :: KP_MEMRECALL;
+    KP_MEMCLEAR :: cast(u32) (210);
+    SDL_SCANCODE_KP_MEMCLEAR :: KP_MEMCLEAR;
+    KP_MEMADD :: cast(u32) (211);
+    SDL_SCANCODE_KP_MEMADD :: KP_MEMADD;
+    KP_MEMSUBTRACT :: cast(u32) (212);
+    SDL_SCANCODE_KP_MEMSUBTRACT :: KP_MEMSUBTRACT;
+    KP_MEMMULTIPLY :: cast(u32) (213);
+    SDL_SCANCODE_KP_MEMMULTIPLY :: KP_MEMMULTIPLY;
+    KP_MEMDIVIDE :: cast(u32) (214);
+    SDL_SCANCODE_KP_MEMDIVIDE :: KP_MEMDIVIDE;
+    KP_PLUSMINUS :: cast(u32) (215);
+    SDL_SCANCODE_KP_PLUSMINUS :: KP_PLUSMINUS;
+    KP_CLEAR :: cast(u32) (216);
+    SDL_SCANCODE_KP_CLEAR :: KP_CLEAR;
+    KP_CLEARENTRY :: cast(u32) (217);
+    SDL_SCANCODE_KP_CLEARENTRY :: KP_CLEARENTRY;
+    KP_BINARY :: cast(u32) (218);
+    SDL_SCANCODE_KP_BINARY :: KP_BINARY;
+    KP_OCTAL :: cast(u32) (219);
+    SDL_SCANCODE_KP_OCTAL :: KP_OCTAL;
+    KP_DECIMAL :: cast(u32) (220);
+    SDL_SCANCODE_KP_DECIMAL :: KP_DECIMAL;
+    KP_HEXADECIMAL :: cast(u32) (221);
+    SDL_SCANCODE_KP_HEXADECIMAL :: KP_HEXADECIMAL;
+
+    LCTRL :: cast(u32) (224);
+    SDL_SCANCODE_LCTRL :: LCTRL;
+    LSHIFT :: cast(u32) (225);
+    SDL_SCANCODE_LSHIFT :: LSHIFT;
+    LALT :: cast(u32) (226); // < alt, option
+    SDL_SCANCODE_LALT :: LALT;
+    LGUI :: cast(u32) (227); // < windows, command (apple), meta
+    SDL_SCANCODE_LGUI :: LGUI;
+    RCTRL :: cast(u32) (228);
+    SDL_SCANCODE_RCTRL :: RCTRL;
+    RSHIFT :: cast(u32) (229);
+    SDL_SCANCODE_RSHIFT :: RSHIFT;
+    RALT :: cast(u32) (230); // < alt gr, option
+    SDL_SCANCODE_RALT :: RALT;
+    RGUI :: cast(u32) (231); // < windows, command (apple), meta
+    SDL_SCANCODE_RGUI :: RGUI;
+
+    // < I'm not sure if this is really not covered by any of the above, but since there's a special
+    // KMOD_MODE for it I'm adding it here
+    MODE :: cast(u32) (257);
+    SDL_SCANCODE_MODE :: MODE;
+
+    // name Usage page 0x0C
+    //
+    // These values are mapped from usage page 0x0C (USB consumer page). See
+    // https://usb.org/sites/default/files/hut1_2.pdf
+    //
+    // There are way more keys in the spec than we can represent in the current scancode range, so pick
+    // the ones that commonly come up in real world usage.
+    //
+    // {
+    AUDIONEXT :: cast(u32) (258);
+    SDL_SCANCODE_AUDIONEXT :: AUDIONEXT;
+    AUDIOPREV :: cast(u32) (259);
+    SDL_SCANCODE_AUDIOPREV :: AUDIOPREV;
+    AUDIOSTOP :: cast(u32) (260);
+    SDL_SCANCODE_AUDIOSTOP :: AUDIOSTOP;
+    AUDIOPLAY :: cast(u32) (261);
+    SDL_SCANCODE_AUDIOPLAY :: AUDIOPLAY;
+    AUDIOMUTE :: cast(u32) (262);
+    SDL_SCANCODE_AUDIOMUTE :: AUDIOMUTE;
+    MEDIASELECT :: cast(u32) (263);
+    SDL_SCANCODE_MEDIASELECT :: MEDIASELECT;
+    WWW :: cast(u32) (264); // < AL Internet Browser
+    SDL_SCANCODE_WWW :: WWW;
+    MAIL :: cast(u32) (265);
+    SDL_SCANCODE_MAIL :: MAIL;
+    CALCULATOR :: cast(u32) (266); // < AL Calculator
+    SDL_SCANCODE_CALCULATOR :: CALCULATOR;
+    COMPUTER :: cast(u32) (267);
+    SDL_SCANCODE_COMPUTER :: COMPUTER;
+    AC_SEARCH :: cast(u32) (268); // < AC Search
+    SDL_SCANCODE_AC_SEARCH :: AC_SEARCH;
+    AC_HOME :: cast(u32) (269); // < AC Home
+    SDL_SCANCODE_AC_HOME :: AC_HOME;
+    AC_BACK :: cast(u32) (270); // < AC Back
+    SDL_SCANCODE_AC_BACK :: AC_BACK;
+    AC_FORWARD :: cast(u32) (271); // < AC Forward
+    SDL_SCANCODE_AC_FORWARD :: AC_FORWARD;
+    AC_STOP :: cast(u32) (272); // < AC Stop
+    SDL_SCANCODE_AC_STOP :: AC_STOP;
+    AC_REFRESH :: cast(u32) (273); // < AC Refresh
+    SDL_SCANCODE_AC_REFRESH :: AC_REFRESH;
+    AC_BOOKMARKS :: cast(u32) (274); // < AC Bookmarks
+    SDL_SCANCODE_AC_BOOKMARKS :: AC_BOOKMARKS;
+
+    // name Walther keys
+    //
+    // These are values that Christian Walther added (for mac keyboard?).
+    //
+    // {
+    BRIGHTNESSDOWN :: cast(u32) (275);
+    SDL_SCANCODE_BRIGHTNESSDOWN :: BRIGHTNESSDOWN;
+    BRIGHTNESSUP :: cast(u32) (276);
+    SDL_SCANCODE_BRIGHTNESSUP :: BRIGHTNESSUP;
+    // < display mirroring/dual display
+    //                                           switch, video mode switch
+    DISPLAYSWITCH :: cast(u32) (277);
+    SDL_SCANCODE_DISPLAYSWITCH :: DISPLAYSWITCH;
+    KBDILLUMTOGGLE :: cast(u32) (278);
+    SDL_SCANCODE_KBDILLUMTOGGLE :: KBDILLUMTOGGLE;
+    KBDILLUMDOWN :: cast(u32) (279);
+    SDL_SCANCODE_KBDILLUMDOWN :: KBDILLUMDOWN;
+    KBDILLUMUP :: cast(u32) (280);
+    SDL_SCANCODE_KBDILLUMUP :: KBDILLUMUP;
+    EJECT :: cast(u32) (281);
+    SDL_SCANCODE_EJECT :: EJECT;
+    SLEEP :: cast(u32) (282); // < SC System Sleep
+    SDL_SCANCODE_SLEEP :: SLEEP;
+
+    APP1 :: cast(u32) (283);
+    SDL_SCANCODE_APP1 :: APP1;
+    APP2 :: cast(u32) (284);
+    SDL_SCANCODE_APP2 :: APP2;
+
+    // name Usage page 0x0C (additional media keys)
+    //
+    // These values are mapped from usage page 0x0C (USB consumer page).
+    //
+    // {
+    AUDIOREWIND :: cast(u32) (285);
+    SDL_SCANCODE_AUDIOREWIND :: AUDIOREWIND;
+    AUDIOFASTFORWARD :: cast(u32) (286);
+    SDL_SCANCODE_AUDIOFASTFORWARD :: AUDIOFASTFORWARD;
+
+    // < Usually situated below the display on phones and
+    //                                      used as a multi-function feature key for selecting
+    //                                      a software defined function shown on the bottom left
+    //                                      of the display.
+    SOFTLEFT :: cast(u32) (287);
+    SDL_SCANCODE_SOFTLEFT :: SOFTLEFT;
+    // < Usually situated below the display on phones and
+    //                                       used as a multi-function feature key for selecting
+    //                                       a software defined function shown on the bottom right
+    //                                       of the display.
+    SOFTRIGHT :: cast(u32) (288);
+    SDL_SCANCODE_SOFTRIGHT :: SOFTRIGHT;
+    CALL :: cast(u32) (289); // < Used for accepting phone calls.
+    SDL_SCANCODE_CALL :: CALL;
+    ENDCALL :: cast(u32) (290); // < Used for rejecting phone calls.
+    SDL_SCANCODE_ENDCALL :: ENDCALL;
+
+    // < not a key, just marks the number of scancodes
+    //                                 for array bounds
+    SDL_NUM_SCANCODES :: cast(u32) (512);
+}
+
 SDL_SCANCODE_UNKNOWN :: 0;
-// name Usage page 0x07
-//
-// These values are from usage page 0x07 (USB keyboard page).
-//
-// {
 SDL_SCANCODE_A :: 4;
 SDL_SCANCODE_B :: 5;
 SDL_SCANCODE_C :: 6;
@@ -9690,29 +10855,10 @@ SDL_SCANCODE_MINUS :: 45;
 SDL_SCANCODE_EQUALS :: 46;
 SDL_SCANCODE_LEFTBRACKET :: 47;
 SDL_SCANCODE_RIGHTBRACKET :: 48;
-// < Located at the lower left of the return key on ISO keyboards and at the right end of the QWERTY
-// row on ANSI keyboards. Produces REVERSE SOLIDUS (backslash) and VERTICAL LINE in a US layout,
-// REVERSE SOLIDUS and VERTICAL LINE in a UK Mac layout, NUMBER SIGN and TILDE in a UK Windows
-// layout, DOLLAR SIGN and POUND SIGN in a Swiss German layout, NUMBER SIGN and APOSTROPHE in a
-// German layout, GRAVE ACCENT and POUND SIGN in a French Mac layout, and ASTERISK and MICRO SIGN in
-// a French Windows layout.
 SDL_SCANCODE_BACKSLASH :: 49;
-// < ISO USB keyboards actually use this code instead of 49 for the same key, but all OSes I've seen
-// treat the two codes identically. So, as an implementor, unless your keyboard generates both of
-// those codes and your OS treats them differently, you should generate SDL_SCANCODE_BACKSLASH
-// instead of this code. As a user, you should not rely on this code because SDL will never generate
-// it with most (all?) keyboards.
 SDL_SCANCODE_NONUSHASH :: 50;
 SDL_SCANCODE_SEMICOLON :: 51;
 SDL_SCANCODE_APOSTROPHE :: 52;
-// < Located in the top left corner (on both ANSI and ISO keyboards). Produces GRAVE ACCENT and
-// TILDE in a US Windows layout and in US and UK Mac layouts on ANSI keyboards, GRAVE ACCENT and NOT
-// SIGN in a UK Windows layout, SECTION SIGN and PLUS-MINUS SIGN in US and UK Mac layouts on ISO
-// keyboards, SECTION SIGN and DEGREE SIGN in a Swiss German layout (Mac: only on ISO keyboards),
-// CIRCUMFLEX ACCENT and DEGREE SIGN in a German layout (Mac: only on ISO keyboards), SUPERSCRIPT
-// TWO and TILDE in a French Windows layout, COMMERCIAL AT and NUMBER SIGN in a French Mac layout on
-// ISO keyboards, and LESS-THAN SIGN and GREATER-THAN SIGN in a Swiss German, German, or French Mac
-// layout on ANSI keyboards.
 SDL_SCANCODE_GRAVE :: 53;
 SDL_SCANCODE_COMMA :: 54;
 SDL_SCANCODE_PERIOD :: 55;
@@ -9733,8 +10879,6 @@ SDL_SCANCODE_F12 :: 69;
 SDL_SCANCODE_PRINTSCREEN :: 70;
 SDL_SCANCODE_SCROLLLOCK :: 71;
 SDL_SCANCODE_PAUSE :: 72;
-// < insert on PC, help on some Mac keyboards (but
-//                                   does send code 73, not 117)
 SDL_SCANCODE_INSERT :: 73;
 SDL_SCANCODE_HOME :: 74;
 SDL_SCANCODE_PAGEUP :: 75;
@@ -9745,7 +10889,6 @@ SDL_SCANCODE_RIGHT :: 79;
 SDL_SCANCODE_LEFT :: 80;
 SDL_SCANCODE_DOWN :: 81;
 SDL_SCANCODE_UP :: 82;
-// < num lock on PC, clear on Mac keyboards
 SDL_SCANCODE_NUMLOCKCLEAR :: 83;
 SDL_SCANCODE_KP_DIVIDE :: 84;
 SDL_SCANCODE_KP_MULTIPLY :: 85;
@@ -9763,14 +10906,8 @@ SDL_SCANCODE_KP_8 :: 96;
 SDL_SCANCODE_KP_9 :: 97;
 SDL_SCANCODE_KP_0 :: 98;
 SDL_SCANCODE_KP_PERIOD :: 99;
-// < This is the additional key that ISO keyboards have over ANSI ones, located between left shift
-// and Y. Produces GRAVE ACCENT and TILDE in a US or UK Mac layout, REVERSE SOLIDUS (backslash) and
-// VERTICAL LINE in a US or UK Windows layout, and LESS-THAN SIGN and GREATER-THAN SIGN in a Swiss
-// German, German, or French layout.
 SDL_SCANCODE_NONUSBACKSLASH :: 100;
-SDL_SCANCODE_APPLICATION :: 101; // < windows contextual menu, compose
-// < The USB document says this is a status flag, not a physical key - but some Mac keyboards do
-// have a power key.
+SDL_SCANCODE_APPLICATION :: 101;
 SDL_SCANCODE_POWER :: 102;
 SDL_SCANCODE_KP_EQUALS :: 103;
 SDL_SCANCODE_F13 :: 104;
@@ -9786,48 +10923,42 @@ SDL_SCANCODE_F22 :: 113;
 SDL_SCANCODE_F23 :: 114;
 SDL_SCANCODE_F24 :: 115;
 SDL_SCANCODE_EXECUTE :: 116;
-SDL_SCANCODE_HELP :: 117; // < AL Integrated Help Center
-SDL_SCANCODE_MENU :: 118; // < Menu (show menu)
+SDL_SCANCODE_HELP :: 117;
+SDL_SCANCODE_MENU :: 118;
 SDL_SCANCODE_SELECT :: 119;
-SDL_SCANCODE_STOP :: 120; // < AC Stop
-SDL_SCANCODE_AGAIN :: 121; // < AC Redo/Repeat
-SDL_SCANCODE_UNDO :: 122; // < AC Undo
-SDL_SCANCODE_CUT :: 123; // < AC Cut
-SDL_SCANCODE_COPY :: 124; // < AC Copy
-SDL_SCANCODE_PASTE :: 125; // < AC Paste
-SDL_SCANCODE_FIND :: 126; // < AC Find
+SDL_SCANCODE_STOP :: 120;
+SDL_SCANCODE_AGAIN :: 121;
+SDL_SCANCODE_UNDO :: 122;
+SDL_SCANCODE_CUT :: 123;
+SDL_SCANCODE_COPY :: 124;
+SDL_SCANCODE_PASTE :: 125;
+SDL_SCANCODE_FIND :: 126;
 SDL_SCANCODE_MUTE :: 127;
 SDL_SCANCODE_VOLUMEUP :: 128;
 SDL_SCANCODE_VOLUMEDOWN :: 129;
-// not sure whether there's a reason to enable these
-//     SDL_SCANCODE_LOCKINGCAPSLOCK = 130,
-//     SDL_SCANCODE_LOCKINGNUMLOCK = 131,
-//     SDL_SCANCODE_LOCKINGSCROLLLOCK = 132,
 SDL_SCANCODE_KP_COMMA :: 133;
 SDL_SCANCODE_KP_EQUALSAS400 :: 134;
-// < used on Asian keyboards, see
-//                                            footnotes in USB doc
 SDL_SCANCODE_INTERNATIONAL1 :: 135;
 SDL_SCANCODE_INTERNATIONAL2 :: 136;
-SDL_SCANCODE_INTERNATIONAL3 :: 137; // < Yen
+SDL_SCANCODE_INTERNATIONAL3 :: 137;
 SDL_SCANCODE_INTERNATIONAL4 :: 138;
 SDL_SCANCODE_INTERNATIONAL5 :: 139;
 SDL_SCANCODE_INTERNATIONAL6 :: 140;
 SDL_SCANCODE_INTERNATIONAL7 :: 141;
 SDL_SCANCODE_INTERNATIONAL8 :: 142;
 SDL_SCANCODE_INTERNATIONAL9 :: 143;
-SDL_SCANCODE_LANG1 :: 144; // < Hangul/English toggle
-SDL_SCANCODE_LANG2 :: 145; // < Hanja conversion
-SDL_SCANCODE_LANG3 :: 146; // < Katakana
-SDL_SCANCODE_LANG4 :: 147; // < Hiragana
-SDL_SCANCODE_LANG5 :: 148; // < Zenkaku/Hankaku
-SDL_SCANCODE_LANG6 :: 149; // < reserved
-SDL_SCANCODE_LANG7 :: 150; // < reserved
-SDL_SCANCODE_LANG8 :: 151; // < reserved
-SDL_SCANCODE_LANG9 :: 152; // < reserved
-SDL_SCANCODE_ALTERASE :: 153; // < Erase-Eaze
+SDL_SCANCODE_LANG1 :: 144;
+SDL_SCANCODE_LANG2 :: 145;
+SDL_SCANCODE_LANG3 :: 146;
+SDL_SCANCODE_LANG4 :: 147;
+SDL_SCANCODE_LANG5 :: 148;
+SDL_SCANCODE_LANG6 :: 149;
+SDL_SCANCODE_LANG7 :: 150;
+SDL_SCANCODE_LANG8 :: 151;
+SDL_SCANCODE_LANG9 :: 152;
+SDL_SCANCODE_ALTERASE :: 153;
 SDL_SCANCODE_SYSREQ :: 154;
-SDL_SCANCODE_CANCEL :: 155; // < AC Cancel
+SDL_SCANCODE_CANCEL :: 155;
 SDL_SCANCODE_CLEAR :: 156;
 SDL_SCANCODE_PRIOR :: 157;
 SDL_SCANCODE_RETURN2 :: 158;
@@ -9885,79 +11016,46 @@ SDL_SCANCODE_KP_DECIMAL :: 220;
 SDL_SCANCODE_KP_HEXADECIMAL :: 221;
 SDL_SCANCODE_LCTRL :: 224;
 SDL_SCANCODE_LSHIFT :: 225;
-SDL_SCANCODE_LALT :: 226; // < alt, option
-SDL_SCANCODE_LGUI :: 227; // < windows, command (apple), meta
+SDL_SCANCODE_LALT :: 226;
+SDL_SCANCODE_LGUI :: 227;
 SDL_SCANCODE_RCTRL :: 228;
 SDL_SCANCODE_RSHIFT :: 229;
-SDL_SCANCODE_RALT :: 230; // < alt gr, option
-SDL_SCANCODE_RGUI :: 231; // < windows, command (apple), meta
-// < I'm not sure if this is really not covered by any of the above, but since there's a special
-// KMOD_MODE for it I'm adding it here
+SDL_SCANCODE_RALT :: 230;
+SDL_SCANCODE_RGUI :: 231;
 SDL_SCANCODE_MODE :: 257;
-// name Usage page 0x0C
-//
-// These values are mapped from usage page 0x0C (USB consumer page). See
-// https://usb.org/sites/default/files/hut1_2.pdf
-//
-// There are way more keys in the spec than we can represent in the current scancode range, so pick
-// the ones that commonly come up in real world usage.
-//
-// {
 SDL_SCANCODE_AUDIONEXT :: 258;
 SDL_SCANCODE_AUDIOPREV :: 259;
 SDL_SCANCODE_AUDIOSTOP :: 260;
 SDL_SCANCODE_AUDIOPLAY :: 261;
 SDL_SCANCODE_AUDIOMUTE :: 262;
 SDL_SCANCODE_MEDIASELECT :: 263;
-SDL_SCANCODE_WWW :: 264; // < AL Internet Browser
+SDL_SCANCODE_WWW :: 264;
 SDL_SCANCODE_MAIL :: 265;
-SDL_SCANCODE_CALCULATOR :: 266; // < AL Calculator
+SDL_SCANCODE_CALCULATOR :: 266;
 SDL_SCANCODE_COMPUTER :: 267;
-SDL_SCANCODE_AC_SEARCH :: 268; // < AC Search
-SDL_SCANCODE_AC_HOME :: 269; // < AC Home
-SDL_SCANCODE_AC_BACK :: 270; // < AC Back
-SDL_SCANCODE_AC_FORWARD :: 271; // < AC Forward
-SDL_SCANCODE_AC_STOP :: 272; // < AC Stop
-SDL_SCANCODE_AC_REFRESH :: 273; // < AC Refresh
-SDL_SCANCODE_AC_BOOKMARKS :: 274; // < AC Bookmarks
-// name Walther keys
-//
-// These are values that Christian Walther added (for mac keyboard?).
-//
-// {
+SDL_SCANCODE_AC_SEARCH :: 268;
+SDL_SCANCODE_AC_HOME :: 269;
+SDL_SCANCODE_AC_BACK :: 270;
+SDL_SCANCODE_AC_FORWARD :: 271;
+SDL_SCANCODE_AC_STOP :: 272;
+SDL_SCANCODE_AC_REFRESH :: 273;
+SDL_SCANCODE_AC_BOOKMARKS :: 274;
 SDL_SCANCODE_BRIGHTNESSDOWN :: 275;
 SDL_SCANCODE_BRIGHTNESSUP :: 276;
-// < display mirroring/dual display
-//                                           switch, video mode switch
 SDL_SCANCODE_DISPLAYSWITCH :: 277;
 SDL_SCANCODE_KBDILLUMTOGGLE :: 278;
 SDL_SCANCODE_KBDILLUMDOWN :: 279;
 SDL_SCANCODE_KBDILLUMUP :: 280;
 SDL_SCANCODE_EJECT :: 281;
-SDL_SCANCODE_SLEEP :: 282; // < SC System Sleep
+SDL_SCANCODE_SLEEP :: 282;
 SDL_SCANCODE_APP1 :: 283;
 SDL_SCANCODE_APP2 :: 284;
-// name Usage page 0x0C (additional media keys)
-//
-// These values are mapped from usage page 0x0C (USB consumer page).
-//
-// {
 SDL_SCANCODE_AUDIOREWIND :: 285;
 SDL_SCANCODE_AUDIOFASTFORWARD :: 286;
-// < Usually situated below the display on phones and
-//                                      used as a multi-function feature key for selecting
-//                                      a software defined function shown on the bottom left
-//                                      of the display.
 SDL_SCANCODE_SOFTLEFT :: 287;
-// < Usually situated below the display on phones and
-//                                       used as a multi-function feature key for selecting
-//                                       a software defined function shown on the bottom right
-//                                       of the display.
 SDL_SCANCODE_SOFTRIGHT :: 288;
-SDL_SCANCODE_CALL :: 289; // < Used for accepting phone calls.
-SDL_SCANCODE_ENDCALL :: 290; // < Used for rejecting phone calls.
-// < not a key, just marks the number of scancodes
-//                                 for array bounds
+SDL_SCANCODE_CALL :: 289;
+SDL_SCANCODE_ENDCALL :: 290;
 SDL_NUM_SCANCODES :: 512;
 // The SDL virtual key representation.
 //
@@ -9970,9 +11068,518 @@ SDL_NUM_SCANCODES :: 512;
 //
 // The actual values that might be set for this type are listed in the SDL_KeyCode (capital C)
 // enumeration.
-SDL_Keycode :: Sint32;
+SDL_Keycode :: SDL_KeyCode;
+
 // The possible values for keycodes.
-SDL_KeyCode :: u32;
+SDL_KeyCode :: enum u32 {
+    UNKNOWN :: cast(u32) (0);
+    SDLK_UNKNOWN :: UNKNOWN;
+
+    RETURN :: cast(u32) (13);
+    SDLK_RETURN :: RETURN;
+    ESCAPE :: cast(u32) (27);
+    SDLK_ESCAPE :: ESCAPE;
+    BACKSPACE :: cast(u32) (8);
+    SDLK_BACKSPACE :: BACKSPACE;
+    TAB :: cast(u32) (9);
+    SDLK_TAB :: TAB;
+    SPACE :: cast(u32) (32);
+    SDLK_SPACE :: SPACE;
+    EXCLAIM :: cast(u32) (33);
+    SDLK_EXCLAIM :: EXCLAIM;
+    QUOTEDBL :: cast(u32) (34);
+    SDLK_QUOTEDBL :: QUOTEDBL;
+    HASH :: cast(u32) (35);
+    SDLK_HASH :: HASH;
+    PERCENT :: cast(u32) (37);
+    SDLK_PERCENT :: PERCENT;
+    DOLLAR :: cast(u32) (36);
+    SDLK_DOLLAR :: DOLLAR;
+    AMPERSAND :: cast(u32) (38);
+    SDLK_AMPERSAND :: AMPERSAND;
+    QUOTE :: cast(u32) (39);
+    SDLK_QUOTE :: QUOTE;
+    LEFTPAREN :: cast(u32) (40);
+    SDLK_LEFTPAREN :: LEFTPAREN;
+    RIGHTPAREN :: cast(u32) (41);
+    SDLK_RIGHTPAREN :: RIGHTPAREN;
+    ASTERISK :: cast(u32) (42);
+    SDLK_ASTERISK :: ASTERISK;
+    PLUS :: cast(u32) (43);
+    SDLK_PLUS :: PLUS;
+    COMMA :: cast(u32) (44);
+    SDLK_COMMA :: COMMA;
+    MINUS :: cast(u32) (45);
+    SDLK_MINUS :: MINUS;
+    PERIOD :: cast(u32) (46);
+    SDLK_PERIOD :: PERIOD;
+    SLASH :: cast(u32) (47);
+    SDLK_SLASH :: SLASH;
+    _0 :: cast(u32) (48);
+    SDLK_0 :: _0;
+    _1 :: cast(u32) (49);
+    SDLK_1 :: _1;
+    _2 :: cast(u32) (50);
+    SDLK_2 :: _2;
+    _3 :: cast(u32) (51);
+    SDLK_3 :: _3;
+    _4 :: cast(u32) (52);
+    SDLK_4 :: _4;
+    _5 :: cast(u32) (53);
+    SDLK_5 :: _5;
+    _6 :: cast(u32) (54);
+    SDLK_6 :: _6;
+    _7 :: cast(u32) (55);
+    SDLK_7 :: _7;
+    _8 :: cast(u32) (56);
+    SDLK_8 :: _8;
+    _9 :: cast(u32) (57);
+    SDLK_9 :: _9;
+    COLON :: cast(u32) (58);
+    SDLK_COLON :: COLON;
+    SEMICOLON :: cast(u32) (59);
+    SDLK_SEMICOLON :: SEMICOLON;
+    LESS :: cast(u32) (60);
+    SDLK_LESS :: LESS;
+    EQUALS :: cast(u32) (61);
+    SDLK_EQUALS :: EQUALS;
+    GREATER :: cast(u32) (62);
+    SDLK_GREATER :: GREATER;
+    QUESTION :: cast(u32) (63);
+    SDLK_QUESTION :: QUESTION;
+    AT :: cast(u32) (64);
+    SDLK_AT :: AT;
+
+    // ```
+    //       Skip uppercase letters
+    // ```
+    LEFTBRACKET :: cast(u32) (91);
+    SDLK_LEFTBRACKET :: LEFTBRACKET;
+    BACKSLASH :: cast(u32) (92);
+    SDLK_BACKSLASH :: BACKSLASH;
+    RIGHTBRACKET :: cast(u32) (93);
+    SDLK_RIGHTBRACKET :: RIGHTBRACKET;
+    CARET :: cast(u32) (94);
+    SDLK_CARET :: CARET;
+    UNDERSCORE :: cast(u32) (95);
+    SDLK_UNDERSCORE :: UNDERSCORE;
+    BACKQUOTE :: cast(u32) (96);
+    SDLK_BACKQUOTE :: BACKQUOTE;
+    a :: cast(u32) (97);
+    SDLK_a :: a;
+    b :: cast(u32) (98);
+    SDLK_b :: b;
+    c :: cast(u32) (99);
+    SDLK_c :: c;
+    d :: cast(u32) (100);
+    SDLK_d :: d;
+    e :: cast(u32) (101);
+    SDLK_e :: e;
+    f :: cast(u32) (102);
+    SDLK_f :: f;
+    g :: cast(u32) (103);
+    SDLK_g :: g;
+    h :: cast(u32) (104);
+    SDLK_h :: h;
+    i :: cast(u32) (105);
+    SDLK_i :: i;
+    j :: cast(u32) (106);
+    SDLK_j :: j;
+    k :: cast(u32) (107);
+    SDLK_k :: k;
+    l :: cast(u32) (108);
+    SDLK_l :: l;
+    m :: cast(u32) (109);
+    SDLK_m :: m;
+    n :: cast(u32) (110);
+    SDLK_n :: n;
+    o :: cast(u32) (111);
+    SDLK_o :: o;
+    p :: cast(u32) (112);
+    SDLK_p :: p;
+    q :: cast(u32) (113);
+    SDLK_q :: q;
+    r :: cast(u32) (114);
+    SDLK_r :: r;
+    s :: cast(u32) (115);
+    SDLK_s :: s;
+    t :: cast(u32) (116);
+    SDLK_t :: t;
+    u :: cast(u32) (117);
+    SDLK_u :: u;
+    v :: cast(u32) (118);
+    SDLK_v :: v;
+    w :: cast(u32) (119);
+    SDLK_w :: w;
+    x :: cast(u32) (120);
+    SDLK_x :: x;
+    y :: cast(u32) (121);
+    SDLK_y :: y;
+    z :: cast(u32) (122);
+    SDLK_z :: z;
+
+    CAPSLOCK :: cast(u32) (1073741881);
+    SDLK_CAPSLOCK :: CAPSLOCK;
+
+    F1 :: cast(u32) (1073741882);
+    SDLK_F1 :: F1;
+    F2 :: cast(u32) (1073741883);
+    SDLK_F2 :: F2;
+    F3 :: cast(u32) (1073741884);
+    SDLK_F3 :: F3;
+    F4 :: cast(u32) (1073741885);
+    SDLK_F4 :: F4;
+    F5 :: cast(u32) (1073741886);
+    SDLK_F5 :: F5;
+    F6 :: cast(u32) (1073741887);
+    SDLK_F6 :: F6;
+    F7 :: cast(u32) (1073741888);
+    SDLK_F7 :: F7;
+    F8 :: cast(u32) (1073741889);
+    SDLK_F8 :: F8;
+    F9 :: cast(u32) (1073741890);
+    SDLK_F9 :: F9;
+    F10 :: cast(u32) (1073741891);
+    SDLK_F10 :: F10;
+    F11 :: cast(u32) (1073741892);
+    SDLK_F11 :: F11;
+    F12 :: cast(u32) (1073741893);
+    SDLK_F12 :: F12;
+
+    PRINTSCREEN :: cast(u32) (1073741894);
+    SDLK_PRINTSCREEN :: PRINTSCREEN;
+    SCROLLLOCK :: cast(u32) (1073741895);
+    SDLK_SCROLLLOCK :: SCROLLLOCK;
+    PAUSE :: cast(u32) (1073741896);
+    SDLK_PAUSE :: PAUSE;
+    INSERT :: cast(u32) (1073741897);
+    SDLK_INSERT :: INSERT;
+    HOME :: cast(u32) (1073741898);
+    SDLK_HOME :: HOME;
+    PAGEUP :: cast(u32) (1073741899);
+    SDLK_PAGEUP :: PAGEUP;
+    DELETE :: cast(u32) (127);
+    SDLK_DELETE :: DELETE;
+    END :: cast(u32) (1073741901);
+    SDLK_END :: END;
+    PAGEDOWN :: cast(u32) (1073741902);
+    SDLK_PAGEDOWN :: PAGEDOWN;
+    RIGHT :: cast(u32) (1073741903);
+    SDLK_RIGHT :: RIGHT;
+    LEFT :: cast(u32) (1073741904);
+    SDLK_LEFT :: LEFT;
+    DOWN :: cast(u32) (1073741905);
+    SDLK_DOWN :: DOWN;
+    UP :: cast(u32) (1073741906);
+    SDLK_UP :: UP;
+
+    NUMLOCKCLEAR :: cast(u32) (1073741907);
+    SDLK_NUMLOCKCLEAR :: NUMLOCKCLEAR;
+    KP_DIVIDE :: cast(u32) (1073741908);
+    SDLK_KP_DIVIDE :: KP_DIVIDE;
+    KP_MULTIPLY :: cast(u32) (1073741909);
+    SDLK_KP_MULTIPLY :: KP_MULTIPLY;
+    KP_MINUS :: cast(u32) (1073741910);
+    SDLK_KP_MINUS :: KP_MINUS;
+    KP_PLUS :: cast(u32) (1073741911);
+    SDLK_KP_PLUS :: KP_PLUS;
+    KP_ENTER :: cast(u32) (1073741912);
+    SDLK_KP_ENTER :: KP_ENTER;
+    KP_1 :: cast(u32) (1073741913);
+    SDLK_KP_1 :: KP_1;
+    KP_2 :: cast(u32) (1073741914);
+    SDLK_KP_2 :: KP_2;
+    KP_3 :: cast(u32) (1073741915);
+    SDLK_KP_3 :: KP_3;
+    KP_4 :: cast(u32) (1073741916);
+    SDLK_KP_4 :: KP_4;
+    KP_5 :: cast(u32) (1073741917);
+    SDLK_KP_5 :: KP_5;
+    KP_6 :: cast(u32) (1073741918);
+    SDLK_KP_6 :: KP_6;
+    KP_7 :: cast(u32) (1073741919);
+    SDLK_KP_7 :: KP_7;
+    KP_8 :: cast(u32) (1073741920);
+    SDLK_KP_8 :: KP_8;
+    KP_9 :: cast(u32) (1073741921);
+    SDLK_KP_9 :: KP_9;
+    KP_0 :: cast(u32) (1073741922);
+    SDLK_KP_0 :: KP_0;
+    KP_PERIOD :: cast(u32) (1073741923);
+    SDLK_KP_PERIOD :: KP_PERIOD;
+
+    APPLICATION :: cast(u32) (1073741925);
+    SDLK_APPLICATION :: APPLICATION;
+    POWER :: cast(u32) (1073741926);
+    SDLK_POWER :: POWER;
+    KP_EQUALS :: cast(u32) (1073741927);
+    SDLK_KP_EQUALS :: KP_EQUALS;
+    F13 :: cast(u32) (1073741928);
+    SDLK_F13 :: F13;
+    F14 :: cast(u32) (1073741929);
+    SDLK_F14 :: F14;
+    F15 :: cast(u32) (1073741930);
+    SDLK_F15 :: F15;
+    F16 :: cast(u32) (1073741931);
+    SDLK_F16 :: F16;
+    F17 :: cast(u32) (1073741932);
+    SDLK_F17 :: F17;
+    F18 :: cast(u32) (1073741933);
+    SDLK_F18 :: F18;
+    F19 :: cast(u32) (1073741934);
+    SDLK_F19 :: F19;
+    F20 :: cast(u32) (1073741935);
+    SDLK_F20 :: F20;
+    F21 :: cast(u32) (1073741936);
+    SDLK_F21 :: F21;
+    F22 :: cast(u32) (1073741937);
+    SDLK_F22 :: F22;
+    F23 :: cast(u32) (1073741938);
+    SDLK_F23 :: F23;
+    F24 :: cast(u32) (1073741939);
+    SDLK_F24 :: F24;
+    EXECUTE :: cast(u32) (1073741940);
+    SDLK_EXECUTE :: EXECUTE;
+    HELP :: cast(u32) (1073741941);
+    SDLK_HELP :: HELP;
+    MENU :: cast(u32) (1073741942);
+    SDLK_MENU :: MENU;
+    SELECT :: cast(u32) (1073741943);
+    SDLK_SELECT :: SELECT;
+    STOP :: cast(u32) (1073741944);
+    SDLK_STOP :: STOP;
+    AGAIN :: cast(u32) (1073741945);
+    SDLK_AGAIN :: AGAIN;
+    UNDO :: cast(u32) (1073741946);
+    SDLK_UNDO :: UNDO;
+    CUT :: cast(u32) (1073741947);
+    SDLK_CUT :: CUT;
+    COPY :: cast(u32) (1073741948);
+    SDLK_COPY :: COPY;
+    PASTE :: cast(u32) (1073741949);
+    SDLK_PASTE :: PASTE;
+    FIND :: cast(u32) (1073741950);
+    SDLK_FIND :: FIND;
+    MUTE :: cast(u32) (1073741951);
+    SDLK_MUTE :: MUTE;
+    VOLUMEUP :: cast(u32) (1073741952);
+    SDLK_VOLUMEUP :: VOLUMEUP;
+    VOLUMEDOWN :: cast(u32) (1073741953);
+    SDLK_VOLUMEDOWN :: VOLUMEDOWN;
+    KP_COMMA :: cast(u32) (1073741957);
+    SDLK_KP_COMMA :: KP_COMMA;
+    KP_EQUALSAS400 :: cast(u32) (1073741958);
+    SDLK_KP_EQUALSAS400 :: KP_EQUALSAS400;
+
+    ALTERASE :: cast(u32) (1073741977);
+    SDLK_ALTERASE :: ALTERASE;
+    SYSREQ :: cast(u32) (1073741978);
+    SDLK_SYSREQ :: SYSREQ;
+    CANCEL :: cast(u32) (1073741979);
+    SDLK_CANCEL :: CANCEL;
+    CLEAR :: cast(u32) (1073741980);
+    SDLK_CLEAR :: CLEAR;
+    PRIOR :: cast(u32) (1073741981);
+    SDLK_PRIOR :: PRIOR;
+    RETURN2 :: cast(u32) (1073741982);
+    SDLK_RETURN2 :: RETURN2;
+    SEPARATOR :: cast(u32) (1073741983);
+    SDLK_SEPARATOR :: SEPARATOR;
+    OUT :: cast(u32) (1073741984);
+    SDLK_OUT :: OUT;
+    OPER :: cast(u32) (1073741985);
+    SDLK_OPER :: OPER;
+    CLEARAGAIN :: cast(u32) (1073741986);
+    SDLK_CLEARAGAIN :: CLEARAGAIN;
+    CRSEL :: cast(u32) (1073741987);
+    SDLK_CRSEL :: CRSEL;
+    EXSEL :: cast(u32) (1073741988);
+    SDLK_EXSEL :: EXSEL;
+
+    KP_00 :: cast(u32) (1073742000);
+    SDLK_KP_00 :: KP_00;
+    KP_000 :: cast(u32) (1073742001);
+    SDLK_KP_000 :: KP_000;
+    THOUSANDSSEPARATOR :: cast(u32) (1073742002);
+    SDLK_THOUSANDSSEPARATOR :: THOUSANDSSEPARATOR;
+    DECIMALSEPARATOR :: cast(u32) (1073742003);
+    SDLK_DECIMALSEPARATOR :: DECIMALSEPARATOR;
+    CURRENCYUNIT :: cast(u32) (1073742004);
+    SDLK_CURRENCYUNIT :: CURRENCYUNIT;
+    CURRENCYSUBUNIT :: cast(u32) (1073742005);
+    SDLK_CURRENCYSUBUNIT :: CURRENCYSUBUNIT;
+    KP_LEFTPAREN :: cast(u32) (1073742006);
+    SDLK_KP_LEFTPAREN :: KP_LEFTPAREN;
+    KP_RIGHTPAREN :: cast(u32) (1073742007);
+    SDLK_KP_RIGHTPAREN :: KP_RIGHTPAREN;
+    KP_LEFTBRACE :: cast(u32) (1073742008);
+    SDLK_KP_LEFTBRACE :: KP_LEFTBRACE;
+    KP_RIGHTBRACE :: cast(u32) (1073742009);
+    SDLK_KP_RIGHTBRACE :: KP_RIGHTBRACE;
+    KP_TAB :: cast(u32) (1073742010);
+    SDLK_KP_TAB :: KP_TAB;
+    KP_BACKSPACE :: cast(u32) (1073742011);
+    SDLK_KP_BACKSPACE :: KP_BACKSPACE;
+    KP_A :: cast(u32) (1073742012);
+    SDLK_KP_A :: KP_A;
+    KP_B :: cast(u32) (1073742013);
+    SDLK_KP_B :: KP_B;
+    KP_C :: cast(u32) (1073742014);
+    SDLK_KP_C :: KP_C;
+    KP_D :: cast(u32) (1073742015);
+    SDLK_KP_D :: KP_D;
+    KP_E :: cast(u32) (1073742016);
+    SDLK_KP_E :: KP_E;
+    KP_F :: cast(u32) (1073742017);
+    SDLK_KP_F :: KP_F;
+    KP_XOR :: cast(u32) (1073742018);
+    SDLK_KP_XOR :: KP_XOR;
+    KP_POWER :: cast(u32) (1073742019);
+    SDLK_KP_POWER :: KP_POWER;
+    KP_PERCENT :: cast(u32) (1073742020);
+    SDLK_KP_PERCENT :: KP_PERCENT;
+    KP_LESS :: cast(u32) (1073742021);
+    SDLK_KP_LESS :: KP_LESS;
+    KP_GREATER :: cast(u32) (1073742022);
+    SDLK_KP_GREATER :: KP_GREATER;
+    KP_AMPERSAND :: cast(u32) (1073742023);
+    SDLK_KP_AMPERSAND :: KP_AMPERSAND;
+    KP_DBLAMPERSAND :: cast(u32) (1073742024);
+    SDLK_KP_DBLAMPERSAND :: KP_DBLAMPERSAND;
+    KP_VERTICALBAR :: cast(u32) (1073742025);
+    SDLK_KP_VERTICALBAR :: KP_VERTICALBAR;
+    KP_DBLVERTICALBAR :: cast(u32) (1073742026);
+    SDLK_KP_DBLVERTICALBAR :: KP_DBLVERTICALBAR;
+    KP_COLON :: cast(u32) (1073742027);
+    SDLK_KP_COLON :: KP_COLON;
+    KP_HASH :: cast(u32) (1073742028);
+    SDLK_KP_HASH :: KP_HASH;
+    KP_SPACE :: cast(u32) (1073742029);
+    SDLK_KP_SPACE :: KP_SPACE;
+    KP_AT :: cast(u32) (1073742030);
+    SDLK_KP_AT :: KP_AT;
+    KP_EXCLAM :: cast(u32) (1073742031);
+    SDLK_KP_EXCLAM :: KP_EXCLAM;
+    KP_MEMSTORE :: cast(u32) (1073742032);
+    SDLK_KP_MEMSTORE :: KP_MEMSTORE;
+    KP_MEMRECALL :: cast(u32) (1073742033);
+    SDLK_KP_MEMRECALL :: KP_MEMRECALL;
+    KP_MEMCLEAR :: cast(u32) (1073742034);
+    SDLK_KP_MEMCLEAR :: KP_MEMCLEAR;
+    KP_MEMADD :: cast(u32) (1073742035);
+    SDLK_KP_MEMADD :: KP_MEMADD;
+    KP_MEMSUBTRACT :: cast(u32) (1073742036);
+    SDLK_KP_MEMSUBTRACT :: KP_MEMSUBTRACT;
+    KP_MEMMULTIPLY :: cast(u32) (1073742037);
+    SDLK_KP_MEMMULTIPLY :: KP_MEMMULTIPLY;
+    KP_MEMDIVIDE :: cast(u32) (1073742038);
+    SDLK_KP_MEMDIVIDE :: KP_MEMDIVIDE;
+    KP_PLUSMINUS :: cast(u32) (1073742039);
+    SDLK_KP_PLUSMINUS :: KP_PLUSMINUS;
+    KP_CLEAR :: cast(u32) (1073742040);
+    SDLK_KP_CLEAR :: KP_CLEAR;
+    KP_CLEARENTRY :: cast(u32) (1073742041);
+    SDLK_KP_CLEARENTRY :: KP_CLEARENTRY;
+    KP_BINARY :: cast(u32) (1073742042);
+    SDLK_KP_BINARY :: KP_BINARY;
+    KP_OCTAL :: cast(u32) (1073742043);
+    SDLK_KP_OCTAL :: KP_OCTAL;
+    KP_DECIMAL :: cast(u32) (1073742044);
+    SDLK_KP_DECIMAL :: KP_DECIMAL;
+    KP_HEXADECIMAL :: cast(u32) (1073742045);
+    SDLK_KP_HEXADECIMAL :: KP_HEXADECIMAL;
+
+    LCTRL :: cast(u32) (1073742048);
+    SDLK_LCTRL :: LCTRL;
+    LSHIFT :: cast(u32) (1073742049);
+    SDLK_LSHIFT :: LSHIFT;
+    LALT :: cast(u32) (1073742050);
+    SDLK_LALT :: LALT;
+    LGUI :: cast(u32) (1073742051);
+    SDLK_LGUI :: LGUI;
+    RCTRL :: cast(u32) (1073742052);
+    SDLK_RCTRL :: RCTRL;
+    RSHIFT :: cast(u32) (1073742053);
+    SDLK_RSHIFT :: RSHIFT;
+    RALT :: cast(u32) (1073742054);
+    SDLK_RALT :: RALT;
+    RGUI :: cast(u32) (1073742055);
+    SDLK_RGUI :: RGUI;
+
+    MODE :: cast(u32) (1073742081);
+    SDLK_MODE :: MODE;
+
+    AUDIONEXT :: cast(u32) (1073742082);
+    SDLK_AUDIONEXT :: AUDIONEXT;
+    AUDIOPREV :: cast(u32) (1073742083);
+    SDLK_AUDIOPREV :: AUDIOPREV;
+    AUDIOSTOP :: cast(u32) (1073742084);
+    SDLK_AUDIOSTOP :: AUDIOSTOP;
+    AUDIOPLAY :: cast(u32) (1073742085);
+    SDLK_AUDIOPLAY :: AUDIOPLAY;
+    AUDIOMUTE :: cast(u32) (1073742086);
+    SDLK_AUDIOMUTE :: AUDIOMUTE;
+    MEDIASELECT :: cast(u32) (1073742087);
+    SDLK_MEDIASELECT :: MEDIASELECT;
+    WWW :: cast(u32) (1073742088);
+    SDLK_WWW :: WWW;
+    MAIL :: cast(u32) (1073742089);
+    SDLK_MAIL :: MAIL;
+    CALCULATOR :: cast(u32) (1073742090);
+    SDLK_CALCULATOR :: CALCULATOR;
+    COMPUTER :: cast(u32) (1073742091);
+    SDLK_COMPUTER :: COMPUTER;
+    AC_SEARCH :: cast(u32) (1073742092);
+    SDLK_AC_SEARCH :: AC_SEARCH;
+    AC_HOME :: cast(u32) (1073742093);
+    SDLK_AC_HOME :: AC_HOME;
+    AC_BACK :: cast(u32) (1073742094);
+    SDLK_AC_BACK :: AC_BACK;
+    AC_FORWARD :: cast(u32) (1073742095);
+    SDLK_AC_FORWARD :: AC_FORWARD;
+    AC_STOP :: cast(u32) (1073742096);
+    SDLK_AC_STOP :: AC_STOP;
+    AC_REFRESH :: cast(u32) (1073742097);
+    SDLK_AC_REFRESH :: AC_REFRESH;
+    AC_BOOKMARKS :: cast(u32) (1073742098);
+    SDLK_AC_BOOKMARKS :: AC_BOOKMARKS;
+
+    BRIGHTNESSDOWN :: cast(u32) (1073742099);
+    SDLK_BRIGHTNESSDOWN :: BRIGHTNESSDOWN;
+    BRIGHTNESSUP :: cast(u32) (1073742100);
+    SDLK_BRIGHTNESSUP :: BRIGHTNESSUP;
+    DISPLAYSWITCH :: cast(u32) (1073742101);
+    SDLK_DISPLAYSWITCH :: DISPLAYSWITCH;
+    KBDILLUMTOGGLE :: cast(u32) (1073742102);
+    SDLK_KBDILLUMTOGGLE :: KBDILLUMTOGGLE;
+    KBDILLUMDOWN :: cast(u32) (1073742103);
+    SDLK_KBDILLUMDOWN :: KBDILLUMDOWN;
+    KBDILLUMUP :: cast(u32) (1073742104);
+    SDLK_KBDILLUMUP :: KBDILLUMUP;
+    EJECT :: cast(u32) (1073742105);
+    SDLK_EJECT :: EJECT;
+    SLEEP :: cast(u32) (1073742106);
+    SDLK_SLEEP :: SLEEP;
+    APP1 :: cast(u32) (1073742107);
+    SDLK_APP1 :: APP1;
+    APP2 :: cast(u32) (1073742108);
+    SDLK_APP2 :: APP2;
+
+    AUDIOREWIND :: cast(u32) (1073742109);
+    SDLK_AUDIOREWIND :: AUDIOREWIND;
+    AUDIOFASTFORWARD :: cast(u32) (1073742110);
+    SDLK_AUDIOFASTFORWARD :: AUDIOFASTFORWARD;
+
+    SOFTLEFT :: cast(u32) (1073742111);
+    SDLK_SOFTLEFT :: SOFTLEFT;
+    SOFTRIGHT :: cast(u32) (1073742112);
+    SDLK_SOFTRIGHT :: SOFTRIGHT;
+    CALL :: cast(u32) (1073742113);
+    SDLK_CALL :: CALL;
+    ENDCALL :: cast(u32) (1073742114);
+    SDLK_ENDCALL :: ENDCALL;
+}
+
 SDLK_UNKNOWN :: 0;
 SDLK_RETURN :: 13;
 SDLK_ESCAPE :: 27;
@@ -10011,9 +11618,6 @@ SDLK_EQUALS :: 61;
 SDLK_GREATER :: 62;
 SDLK_QUESTION :: 63;
 SDLK_AT :: 64;
-// ```
-//       Skip uppercase letters
-// ```
 SDLK_LEFTBRACKET :: 91;
 SDLK_BACKSLASH :: 92;
 SDLK_RIGHTBRACKET :: 93;
@@ -10220,8 +11824,49 @@ SDLK_SOFTLEFT :: 1073742111;
 SDLK_SOFTRIGHT :: 1073742112;
 SDLK_CALL :: 1073742113;
 SDLK_ENDCALL :: 1073742114;
+
 // Enumeration of valid key mods (possibly OR'd together).
-SDL_Keymod :: u32;
+SDL_Keymod :: enum u32 {
+    NONE :: cast(u32) (0);
+    KMOD_NONE :: NONE;
+    LSHIFT :: cast(u32) (1);
+    KMOD_LSHIFT :: LSHIFT;
+    RSHIFT :: cast(u32) (2);
+    KMOD_RSHIFT :: RSHIFT;
+    LCTRL :: cast(u32) (64);
+    KMOD_LCTRL :: LCTRL;
+    RCTRL :: cast(u32) (128);
+    KMOD_RCTRL :: RCTRL;
+    LALT :: cast(u32) (256);
+    KMOD_LALT :: LALT;
+    RALT :: cast(u32) (512);
+    KMOD_RALT :: RALT;
+    LGUI :: cast(u32) (1024);
+    KMOD_LGUI :: LGUI;
+    RGUI :: cast(u32) (2048);
+    KMOD_RGUI :: RGUI;
+    NUM :: cast(u32) (4096);
+    KMOD_NUM :: NUM;
+    CAPS :: cast(u32) (8192);
+    KMOD_CAPS :: CAPS;
+    MODE :: cast(u32) (16384);
+    KMOD_MODE :: MODE;
+    SCROLL :: cast(u32) (32768);
+    KMOD_SCROLL :: SCROLL;
+
+    CTRL :: cast(u32) (192);
+    KMOD_CTRL :: CTRL;
+    SHIFT :: cast(u32) (3);
+    KMOD_SHIFT :: SHIFT;
+    ALT :: cast(u32) (768);
+    KMOD_ALT :: ALT;
+    GUI :: cast(u32) (3072);
+    KMOD_GUI :: GUI;
+
+    RESERVED :: cast(u32) (32768); // This is for source-level compatibility with SDL 2.0.0.
+    KMOD_RESERVED :: RESERVED;
+}
+
 KMOD_NONE :: 0;
 KMOD_LSHIFT :: 1;
 KMOD_RSHIFT :: 2;
@@ -10239,7 +11884,7 @@ KMOD_CTRL :: 192;
 KMOD_SHIFT :: 3;
 KMOD_ALT :: 768;
 KMOD_GUI :: 3072;
-KMOD_RESERVED :: 32768; // This is for source-level compatibility with SDL 2.0.0.
+KMOD_RESERVED :: 32768;
 
 // The SDL keysym structure, used in key events.
 //
@@ -10502,25 +12147,60 @@ SDL_HasScreenKeyboardSupport :: () -> SDL_bool #c_call #foreign SDL2;
 // See also: SDL_HasScreenKeyboardSupport
 SDL_IsScreenKeyboardShown :: (window: *SDL_Window) -> SDL_bool #c_call #foreign SDL2;
 SDL_Cursor :: struct {} // Native incomplete type; pointers only.
+
 // Cursor types for SDL_CreateSystemCursor().
-SDL_SystemCursor :: u32;
-SDL_SYSTEM_CURSOR_ARROW :: 0; // < Arrow
-SDL_SYSTEM_CURSOR_IBEAM :: 1; // < I-beam
-SDL_SYSTEM_CURSOR_WAIT :: 2; // < Wait
-SDL_SYSTEM_CURSOR_CROSSHAIR :: 3; // < Crosshair
-SDL_SYSTEM_CURSOR_WAITARROW :: 4; // < Small wait cursor (or Wait if not available)
-SDL_SYSTEM_CURSOR_SIZENWSE :: 5; // < Double arrow pointing northwest and southeast
-SDL_SYSTEM_CURSOR_SIZENESW :: 6; // < Double arrow pointing northeast and southwest
-SDL_SYSTEM_CURSOR_SIZEWE :: 7; // < Double arrow pointing west and east
-SDL_SYSTEM_CURSOR_SIZENS :: 8; // < Double arrow pointing north and south
-SDL_SYSTEM_CURSOR_SIZEALL :: 9; // < Four pointed arrow pointing north, south, east, and west
-SDL_SYSTEM_CURSOR_NO :: 10; // < Slashed circle or crossbones
-SDL_SYSTEM_CURSOR_HAND :: 11; // < Hand
+SDL_SystemCursor :: enum u32 {
+    ARROW :: cast(u32) (0); // < Arrow
+    SDL_SYSTEM_CURSOR_ARROW :: ARROW;
+    IBEAM :: cast(u32) (1); // < I-beam
+    SDL_SYSTEM_CURSOR_IBEAM :: IBEAM;
+    WAIT :: cast(u32) (2); // < Wait
+    SDL_SYSTEM_CURSOR_WAIT :: WAIT;
+    CROSSHAIR :: cast(u32) (3); // < Crosshair
+    SDL_SYSTEM_CURSOR_CROSSHAIR :: CROSSHAIR;
+    WAITARROW :: cast(u32) (4); // < Small wait cursor (or Wait if not available)
+    SDL_SYSTEM_CURSOR_WAITARROW :: WAITARROW;
+    SIZENWSE :: cast(u32) (5); // < Double arrow pointing northwest and southeast
+    SDL_SYSTEM_CURSOR_SIZENWSE :: SIZENWSE;
+    SIZENESW :: cast(u32) (6); // < Double arrow pointing northeast and southwest
+    SDL_SYSTEM_CURSOR_SIZENESW :: SIZENESW;
+    SIZEWE :: cast(u32) (7); // < Double arrow pointing west and east
+    SDL_SYSTEM_CURSOR_SIZEWE :: SIZEWE;
+    SIZENS :: cast(u32) (8); // < Double arrow pointing north and south
+    SDL_SYSTEM_CURSOR_SIZENS :: SIZENS;
+    SIZEALL :: cast(u32) (9); // < Four pointed arrow pointing north, south, east, and west
+    SDL_SYSTEM_CURSOR_SIZEALL :: SIZEALL;
+    NO :: cast(u32) (10); // < Slashed circle or crossbones
+    SDL_SYSTEM_CURSOR_NO :: NO;
+    HAND :: cast(u32) (11); // < Hand
+    SDL_SYSTEM_CURSOR_HAND :: HAND;
+    SDL_NUM_SYSTEM_CURSORS :: cast(u32) (12);
+}
+
+SDL_SYSTEM_CURSOR_ARROW :: 0;
+SDL_SYSTEM_CURSOR_IBEAM :: 1;
+SDL_SYSTEM_CURSOR_WAIT :: 2;
+SDL_SYSTEM_CURSOR_CROSSHAIR :: 3;
+SDL_SYSTEM_CURSOR_WAITARROW :: 4;
+SDL_SYSTEM_CURSOR_SIZENWSE :: 5;
+SDL_SYSTEM_CURSOR_SIZENESW :: 6;
+SDL_SYSTEM_CURSOR_SIZEWE :: 7;
+SDL_SYSTEM_CURSOR_SIZENS :: 8;
+SDL_SYSTEM_CURSOR_SIZEALL :: 9;
+SDL_SYSTEM_CURSOR_NO :: 10;
+SDL_SYSTEM_CURSOR_HAND :: 11;
 SDL_NUM_SYSTEM_CURSORS :: 12;
+
 // Scroll direction types for the Scroll event
-SDL_MouseWheelDirection :: u32;
-SDL_MOUSEWHEEL_NORMAL :: 0; // < The scroll direction is normal
-SDL_MOUSEWHEEL_FLIPPED :: 1; // < The scroll direction is flipped / natural
+SDL_MouseWheelDirection :: enum u32 {
+    NORMAL :: cast(u32) (0); // < The scroll direction is normal
+    SDL_MOUSEWHEEL_NORMAL :: NORMAL;
+    FLIPPED :: cast(u32) (1); // < The scroll direction is flipped / natural
+    SDL_MOUSEWHEEL_FLIPPED :: FLIPPED;
+}
+
+SDL_MOUSEWHEEL_NORMAL :: 0;
+SDL_MOUSEWHEEL_FLIPPED :: 1;
 // Get the window which currently has mouse focus.
 //
 // Returns the window with mouse focus.
@@ -10897,7 +12577,30 @@ SDL_JoystickGUID :: SDL_GUID;
 //
 // The ID value starts at 0 and increments from there. The value -1 is an invalid ID.
 SDL_JoystickID :: Sint32;
-SDL_JoystickType :: u32;
+
+SDL_JoystickType :: enum u32 {
+    UNKNOWN :: cast(u32) (0);
+    SDL_JOYSTICK_TYPE_UNKNOWN :: UNKNOWN;
+    GAMECONTROLLER :: cast(u32) (1);
+    SDL_JOYSTICK_TYPE_GAMECONTROLLER :: GAMECONTROLLER;
+    WHEEL :: cast(u32) (2);
+    SDL_JOYSTICK_TYPE_WHEEL :: WHEEL;
+    ARCADE_STICK :: cast(u32) (3);
+    SDL_JOYSTICK_TYPE_ARCADE_STICK :: ARCADE_STICK;
+    FLIGHT_STICK :: cast(u32) (4);
+    SDL_JOYSTICK_TYPE_FLIGHT_STICK :: FLIGHT_STICK;
+    DANCE_PAD :: cast(u32) (5);
+    SDL_JOYSTICK_TYPE_DANCE_PAD :: DANCE_PAD;
+    GUITAR :: cast(u32) (6);
+    SDL_JOYSTICK_TYPE_GUITAR :: GUITAR;
+    DRUM_KIT :: cast(u32) (7);
+    SDL_JOYSTICK_TYPE_DRUM_KIT :: DRUM_KIT;
+    ARCADE_PAD :: cast(u32) (8);
+    SDL_JOYSTICK_TYPE_ARCADE_PAD :: ARCADE_PAD;
+    THROTTLE :: cast(u32) (9);
+    SDL_JOYSTICK_TYPE_THROTTLE :: THROTTLE;
+}
+
 SDL_JOYSTICK_TYPE_UNKNOWN :: 0;
 SDL_JOYSTICK_TYPE_GAMECONTROLLER :: 1;
 SDL_JOYSTICK_TYPE_WHEEL :: 2;
@@ -10908,12 +12611,29 @@ SDL_JOYSTICK_TYPE_GUITAR :: 6;
 SDL_JOYSTICK_TYPE_DRUM_KIT :: 7;
 SDL_JOYSTICK_TYPE_ARCADE_PAD :: 8;
 SDL_JOYSTICK_TYPE_THROTTLE :: 9;
-SDL_JoystickPowerLevel :: s32;
+
+SDL_JoystickPowerLevel :: enum s32 {
+    UNKNOWN :: cast(s32) (-1);
+    SDL_JOYSTICK_POWER_UNKNOWN :: UNKNOWN;
+    EMPTY :: cast(s32) (0); // <= 5%
+    SDL_JOYSTICK_POWER_EMPTY :: EMPTY;
+    LOW :: cast(s32) (1); // <= 20%
+    SDL_JOYSTICK_POWER_LOW :: LOW;
+    MEDIUM :: cast(s32) (2); // <= 70%
+    SDL_JOYSTICK_POWER_MEDIUM :: MEDIUM;
+    FULL :: cast(s32) (3); // <= 100%
+    SDL_JOYSTICK_POWER_FULL :: FULL;
+    WIRED :: cast(s32) (4);
+    SDL_JOYSTICK_POWER_WIRED :: WIRED;
+    MAX :: cast(s32) (5);
+    SDL_JOYSTICK_POWER_MAX :: MAX;
+}
+
 SDL_JOYSTICK_POWER_UNKNOWN :: -1;
-SDL_JOYSTICK_POWER_EMPTY :: 0; // <= 5%
-SDL_JOYSTICK_POWER_LOW :: 1; // <= 20%
-SDL_JOYSTICK_POWER_MEDIUM :: 2; // <= 70%
-SDL_JOYSTICK_POWER_FULL :: 3; // <= 100%
+SDL_JOYSTICK_POWER_EMPTY :: 0;
+SDL_JOYSTICK_POWER_LOW :: 1;
+SDL_JOYSTICK_POWER_MEDIUM :: 2;
+SDL_JOYSTICK_POWER_FULL :: 3;
 SDL_JOYSTICK_POWER_WIRED :: 4;
 SDL_JOYSTICK_POWER_MAX :: 5;
 // Locking for multi-threaded access to the joystick API
@@ -11729,6 +13449,7 @@ SDL_Sensor :: _SDL_Sensor;
 //
 // The ID value starts at 0 and increments from there. The value -1 is an invalid ID.
 SDL_SensorID :: Sint32;
+
 // The different sensors defined by SDL.
 //
 // Additional sensors may be available, using platform dependent semantics.
@@ -11777,15 +13498,33 @@ SDL_SensorID :: Sint32;
 // The gyroscope axis data is not changed when the device is rotated.
 //
 // See also: SDL_GetDisplayOrientation
-SDL_SensorType :: s32;
-SDL_SENSOR_INVALID :: -1; // < Returned for an invalid sensor
-SDL_SENSOR_UNKNOWN :: 0; // < Unknown sensor type
-SDL_SENSOR_ACCEL :: 1; // < Accelerometer
-SDL_SENSOR_GYRO :: 2; // < Gyroscope
-SDL_SENSOR_ACCEL_L :: 3; // < Accelerometer for left Joy-Con controller and Wii nunchuk
-SDL_SENSOR_GYRO_L :: 4; // < Gyroscope for left Joy-Con controller
-SDL_SENSOR_ACCEL_R :: 5; // < Accelerometer for right Joy-Con controller
-SDL_SENSOR_GYRO_R :: 6; // < Gyroscope for right Joy-Con controller
+SDL_SensorType :: enum s32 {
+    INVALID :: cast(s32) (-1); // < Returned for an invalid sensor
+    SDL_SENSOR_INVALID :: INVALID;
+    UNKNOWN :: cast(s32) (0); // < Unknown sensor type
+    SDL_SENSOR_UNKNOWN :: UNKNOWN;
+    ACCEL :: cast(s32) (1); // < Accelerometer
+    SDL_SENSOR_ACCEL :: ACCEL;
+    GYRO :: cast(s32) (2); // < Gyroscope
+    SDL_SENSOR_GYRO :: GYRO;
+    ACCEL_L :: cast(s32) (3); // < Accelerometer for left Joy-Con controller and Wii nunchuk
+    SDL_SENSOR_ACCEL_L :: ACCEL_L;
+    GYRO_L :: cast(s32) (4); // < Gyroscope for left Joy-Con controller
+    SDL_SENSOR_GYRO_L :: GYRO_L;
+    ACCEL_R :: cast(s32) (5); // < Accelerometer for right Joy-Con controller
+    SDL_SENSOR_ACCEL_R :: ACCEL_R;
+    GYRO_R :: cast(s32) (6); // < Gyroscope for right Joy-Con controller
+    SDL_SENSOR_GYRO_R :: GYRO_R;
+}
+
+SDL_SENSOR_INVALID :: -1;
+SDL_SENSOR_UNKNOWN :: 0;
+SDL_SENSOR_ACCEL :: 1;
+SDL_SENSOR_GYRO :: 2;
+SDL_SENSOR_ACCEL_L :: 3;
+SDL_SENSOR_GYRO_L :: 4;
+SDL_SENSOR_ACCEL_R :: 5;
+SDL_SENSOR_GYRO_R :: 6;
 // Locking for multi-threaded access to the sensor API
 //
 // If you are using the sensor API or handling events from multiple threads you should use these
@@ -11930,7 +13669,40 @@ SDL_SensorUpdate :: () -> void #c_call #foreign SDL2;
 // The gamecontroller structure used to identify an SDL game controller
 _SDL_GameController :: struct {} // Native incomplete type; pointers only.
 SDL_GameController :: _SDL_GameController;
-SDL_GameControllerType :: u32;
+
+SDL_GameControllerType :: enum u32 {
+    UNKNOWN :: cast(u32) (0);
+    SDL_CONTROLLER_TYPE_UNKNOWN :: UNKNOWN;
+    XBOX360 :: cast(u32) (1);
+    SDL_CONTROLLER_TYPE_XBOX360 :: XBOX360;
+    XBOXONE :: cast(u32) (2);
+    SDL_CONTROLLER_TYPE_XBOXONE :: XBOXONE;
+    PS3 :: cast(u32) (3);
+    SDL_CONTROLLER_TYPE_PS3 :: PS3;
+    PS4 :: cast(u32) (4);
+    SDL_CONTROLLER_TYPE_PS4 :: PS4;
+    NINTENDO_SWITCH_PRO :: cast(u32) (5);
+    SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO :: NINTENDO_SWITCH_PRO;
+    VIRTUAL :: cast(u32) (6);
+    SDL_CONTROLLER_TYPE_VIRTUAL :: VIRTUAL;
+    PS5 :: cast(u32) (7);
+    SDL_CONTROLLER_TYPE_PS5 :: PS5;
+    AMAZON_LUNA :: cast(u32) (8);
+    SDL_CONTROLLER_TYPE_AMAZON_LUNA :: AMAZON_LUNA;
+    GOOGLE_STADIA :: cast(u32) (9);
+    SDL_CONTROLLER_TYPE_GOOGLE_STADIA :: GOOGLE_STADIA;
+    NVIDIA_SHIELD :: cast(u32) (10);
+    SDL_CONTROLLER_TYPE_NVIDIA_SHIELD :: NVIDIA_SHIELD;
+    NINTENDO_SWITCH_JOYCON_LEFT :: cast(u32) (11);
+    SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT :: NINTENDO_SWITCH_JOYCON_LEFT;
+    NINTENDO_SWITCH_JOYCON_RIGHT :: cast(u32) (12);
+    SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT :: NINTENDO_SWITCH_JOYCON_RIGHT;
+    NINTENDO_SWITCH_JOYCON_PAIR :: cast(u32) (13);
+    SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR :: NINTENDO_SWITCH_JOYCON_PAIR;
+    MAX :: cast(u32) (14);
+    SDL_CONTROLLER_TYPE_MAX :: MAX;
+}
+
 SDL_CONTROLLER_TYPE_UNKNOWN :: 0;
 SDL_CONTROLLER_TYPE_XBOX360 :: 1;
 SDL_CONTROLLER_TYPE_XBOXONE :: 2;
@@ -11946,7 +13718,18 @@ SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT :: 11;
 SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT :: 12;
 SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR :: 13;
 SDL_CONTROLLER_TYPE_MAX :: 14;
-SDL_GameControllerBindType :: u32;
+
+SDL_GameControllerBindType :: enum u32 {
+    NONE :: cast(u32) (0);
+    SDL_CONTROLLER_BINDTYPE_NONE :: NONE;
+    BUTTON :: cast(u32) (1);
+    SDL_CONTROLLER_BINDTYPE_BUTTON :: BUTTON;
+    AXIS :: cast(u32) (2);
+    SDL_CONTROLLER_BINDTYPE_AXIS :: AXIS;
+    HAT :: cast(u32) (3);
+    SDL_CONTROLLER_BINDTYPE_HAT :: HAT;
+}
+
 SDL_CONTROLLER_BINDTYPE_NONE :: 0;
 SDL_CONTROLLER_BINDTYPE_BUTTON :: 1;
 SDL_CONTROLLER_BINDTYPE_AXIS :: 2;
@@ -12375,6 +14158,7 @@ SDL_GameControllerEventState :: (state: s32) -> s32 #c_call #foreign SDL2;
 //
 // since This function is available since SDL 2.0.0.
 SDL_GameControllerUpdate :: () -> void #c_call #foreign SDL2;
+
 // The list of axes available from a controller
 //
 // Thumbstick axis values range from SDL_JOYSTICK_AXIS_MIN to SDL_JOYSTICK_AXIS_MAX, and are
@@ -12384,7 +14168,25 @@ SDL_GameControllerUpdate :: () -> void #c_call #foreign SDL2;
 // Trigger axis values range from 0 (released) to SDL_JOYSTICK_AXIS_MAX (fully pressed) when
 // reported by SDL_GameControllerGetAxis(). Note that this is not the same range that will be
 // reported by the lower-level SDL_GetJoystickAxis().
-SDL_GameControllerAxis :: s32;
+SDL_GameControllerAxis :: enum s32 {
+    INVALID :: cast(s32) (-1);
+    SDL_CONTROLLER_AXIS_INVALID :: INVALID;
+    LEFTX :: cast(s32) (0);
+    SDL_CONTROLLER_AXIS_LEFTX :: LEFTX;
+    LEFTY :: cast(s32) (1);
+    SDL_CONTROLLER_AXIS_LEFTY :: LEFTY;
+    RIGHTX :: cast(s32) (2);
+    SDL_CONTROLLER_AXIS_RIGHTX :: RIGHTX;
+    RIGHTY :: cast(s32) (3);
+    SDL_CONTROLLER_AXIS_RIGHTY :: RIGHTY;
+    TRIGGERLEFT :: cast(s32) (4);
+    SDL_CONTROLLER_AXIS_TRIGGERLEFT :: TRIGGERLEFT;
+    TRIGGERRIGHT :: cast(s32) (5);
+    SDL_CONTROLLER_AXIS_TRIGGERRIGHT :: TRIGGERRIGHT;
+    MAX :: cast(s32) (6);
+    SDL_CONTROLLER_AXIS_MAX :: MAX;
+}
+
 SDL_CONTROLLER_AXIS_INVALID :: -1;
 SDL_CONTROLLER_AXIS_LEFTX :: 0;
 SDL_CONTROLLER_AXIS_LEFTY :: 1;
@@ -12470,8 +14272,57 @@ SDL_GameControllerHasAxis :: (gamecontroller: *SDL_GameController, axis: SDL_Gam
 //
 // See also: SDL_GameControllerGetButton
 SDL_GameControllerGetAxis :: (gamecontroller: *SDL_GameController, axis: SDL_GameControllerAxis) -> Sint16 #c_call #foreign SDL2;
+
 // The list of buttons available from a controller
-SDL_GameControllerButton :: s32;
+SDL_GameControllerButton :: enum s32 {
+    INVALID :: cast(s32) (-1);
+    SDL_CONTROLLER_BUTTON_INVALID :: INVALID;
+    A :: cast(s32) (0);
+    SDL_CONTROLLER_BUTTON_A :: A;
+    B :: cast(s32) (1);
+    SDL_CONTROLLER_BUTTON_B :: B;
+    X :: cast(s32) (2);
+    SDL_CONTROLLER_BUTTON_X :: X;
+    Y :: cast(s32) (3);
+    SDL_CONTROLLER_BUTTON_Y :: Y;
+    BACK :: cast(s32) (4);
+    SDL_CONTROLLER_BUTTON_BACK :: BACK;
+    GUIDE :: cast(s32) (5);
+    SDL_CONTROLLER_BUTTON_GUIDE :: GUIDE;
+    START :: cast(s32) (6);
+    SDL_CONTROLLER_BUTTON_START :: START;
+    LEFTSTICK :: cast(s32) (7);
+    SDL_CONTROLLER_BUTTON_LEFTSTICK :: LEFTSTICK;
+    RIGHTSTICK :: cast(s32) (8);
+    SDL_CONTROLLER_BUTTON_RIGHTSTICK :: RIGHTSTICK;
+    LEFTSHOULDER :: cast(s32) (9);
+    SDL_CONTROLLER_BUTTON_LEFTSHOULDER :: LEFTSHOULDER;
+    RIGHTSHOULDER :: cast(s32) (10);
+    SDL_CONTROLLER_BUTTON_RIGHTSHOULDER :: RIGHTSHOULDER;
+    DPAD_UP :: cast(s32) (11);
+    SDL_CONTROLLER_BUTTON_DPAD_UP :: DPAD_UP;
+    DPAD_DOWN :: cast(s32) (12);
+    SDL_CONTROLLER_BUTTON_DPAD_DOWN :: DPAD_DOWN;
+    DPAD_LEFT :: cast(s32) (13);
+    SDL_CONTROLLER_BUTTON_DPAD_LEFT :: DPAD_LEFT;
+    DPAD_RIGHT :: cast(s32) (14);
+    SDL_CONTROLLER_BUTTON_DPAD_RIGHT :: DPAD_RIGHT;
+    MISC1 :: cast(s32) (15); // Xbox Series X share button, PS5 microphone button, Nintendo Switch Pro capture button, Amazon Luna microphone button
+    SDL_CONTROLLER_BUTTON_MISC1 :: MISC1;
+    PADDLE1 :: cast(s32) (16); // Xbox Elite paddle P1 (upper left, facing the back)
+    SDL_CONTROLLER_BUTTON_PADDLE1 :: PADDLE1;
+    PADDLE2 :: cast(s32) (17); // Xbox Elite paddle P3 (upper right, facing the back)
+    SDL_CONTROLLER_BUTTON_PADDLE2 :: PADDLE2;
+    PADDLE3 :: cast(s32) (18); // Xbox Elite paddle P2 (lower left, facing the back)
+    SDL_CONTROLLER_BUTTON_PADDLE3 :: PADDLE3;
+    PADDLE4 :: cast(s32) (19); // Xbox Elite paddle P4 (lower right, facing the back)
+    SDL_CONTROLLER_BUTTON_PADDLE4 :: PADDLE4;
+    TOUCHPAD :: cast(s32) (20); // PS4/PS5 touchpad button
+    SDL_CONTROLLER_BUTTON_TOUCHPAD :: TOUCHPAD;
+    MAX :: cast(s32) (21);
+    SDL_CONTROLLER_BUTTON_MAX :: MAX;
+}
+
 SDL_CONTROLLER_BUTTON_INVALID :: -1;
 SDL_CONTROLLER_BUTTON_A :: 0;
 SDL_CONTROLLER_BUTTON_B :: 1;
@@ -12488,12 +14339,12 @@ SDL_CONTROLLER_BUTTON_DPAD_UP :: 11;
 SDL_CONTROLLER_BUTTON_DPAD_DOWN :: 12;
 SDL_CONTROLLER_BUTTON_DPAD_LEFT :: 13;
 SDL_CONTROLLER_BUTTON_DPAD_RIGHT :: 14;
-SDL_CONTROLLER_BUTTON_MISC1 :: 15; // Xbox Series X share button, PS5 microphone button, Nintendo Switch Pro capture button, Amazon Luna microphone button
-SDL_CONTROLLER_BUTTON_PADDLE1 :: 16; // Xbox Elite paddle P1 (upper left, facing the back)
-SDL_CONTROLLER_BUTTON_PADDLE2 :: 17; // Xbox Elite paddle P3 (upper right, facing the back)
-SDL_CONTROLLER_BUTTON_PADDLE3 :: 18; // Xbox Elite paddle P2 (lower left, facing the back)
-SDL_CONTROLLER_BUTTON_PADDLE4 :: 19; // Xbox Elite paddle P4 (lower right, facing the back)
-SDL_CONTROLLER_BUTTON_TOUCHPAD :: 20; // PS4/PS5 touchpad button
+SDL_CONTROLLER_BUTTON_MISC1 :: 15;
+SDL_CONTROLLER_BUTTON_PADDLE1 :: 16;
+SDL_CONTROLLER_BUTTON_PADDLE2 :: 17;
+SDL_CONTROLLER_BUTTON_PADDLE3 :: 18;
+SDL_CONTROLLER_BUTTON_PADDLE4 :: 19;
+SDL_CONTROLLER_BUTTON_TOUCHPAD :: 20;
 SDL_CONTROLLER_BUTTON_MAX :: 21;
 // Convert a string into an SDL_GameControllerButton enum.
 //
@@ -12788,11 +14639,22 @@ SDL_GameControllerGetAppleSFSymbolsNameForButton :: (gamecontroller: *SDL_GameCo
 SDL_GameControllerGetAppleSFSymbolsNameForAxis :: (gamecontroller: *SDL_GameController, axis: SDL_GameControllerAxis) -> *u8 #c_call #foreign SDL2;
 SDL_TouchID :: Sint64;
 SDL_FingerID :: Sint64;
-SDL_TouchDeviceType :: s32;
+
+SDL_TouchDeviceType :: enum s32 {
+    INVALID :: cast(s32) (-1);
+    SDL_TOUCH_DEVICE_INVALID :: INVALID;
+    DIRECT :: cast(s32) (0); // touch screen with window-relative coordinates
+    SDL_TOUCH_DEVICE_DIRECT :: DIRECT;
+    INDIRECT_ABSOLUTE :: cast(s32) (1); // trackpad with absolute device coordinates
+    SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE :: INDIRECT_ABSOLUTE;
+    INDIRECT_RELATIVE :: cast(s32) (2); // trackpad with screen cursor-relative coordinates
+    SDL_TOUCH_DEVICE_INDIRECT_RELATIVE :: INDIRECT_RELATIVE;
+}
+
 SDL_TOUCH_DEVICE_INVALID :: -1;
-SDL_TOUCH_DEVICE_DIRECT :: 0; // touch screen with window-relative coordinates
-SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE :: 1; // trackpad with absolute device coordinates
-SDL_TOUCH_DEVICE_INDIRECT_RELATIVE :: 2; // trackpad with screen cursor-relative coordinates
+SDL_TOUCH_DEVICE_DIRECT :: 0;
+SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE :: 1;
+SDL_TOUCH_DEVICE_INDIRECT_RELATIVE :: 2;
 
 SDL_Finger :: struct {
     id: SDL_FingerID #align 8;
@@ -12923,104 +14785,248 @@ SDL_SaveDollarTemplate :: (gestureId: SDL_GestureID, dst: *SDL_RWops) -> s32 #c_
 //
 // See also: SDL_SaveDollarTemplate
 SDL_LoadDollarTemplates :: (touchId: SDL_TouchID, src: *SDL_RWops) -> s32 #c_call #foreign SDL2;
+
 // The types of events that can be delivered.
-SDL_EventType :: u32;
-SDL_FIRSTEVENT :: 0; // < Unused (do not remove)
-SDL_QUIT :: 256; // < User-requested quit
-// < The application is being terminated by the OS
-//                                     Called on iOS in applicationWillTerminate()
-//                                     Called on Android in onDestroy()
+SDL_EventType :: enum u32 {
+    FIRSTEVENT :: cast(u32) (0); // < Unused (do not remove)
+    SDL_FIRSTEVENT :: FIRSTEVENT;
+
+    QUIT :: cast(u32) (256); // < User-requested quit
+    SDL_QUIT :: QUIT;
+
+    // < The application is being terminated by the OS
+    //                                     Called on iOS in applicationWillTerminate()
+    //                                     Called on Android in onDestroy()
+    APP_TERMINATING :: cast(u32) (257);
+    SDL_APP_TERMINATING :: APP_TERMINATING;
+    // < The application is low on memory, free memory if possible.
+    //                                     Called on iOS in applicationDidReceiveMemoryWarning()
+    //                                     Called on Android in onLowMemory()
+    APP_LOWMEMORY :: cast(u32) (258);
+    SDL_APP_LOWMEMORY :: APP_LOWMEMORY;
+    // < The application is about to enter the background
+    //                                     Called on iOS in applicationWillResignActive()
+    //                                     Called on Android in onPause()
+    APP_WILLENTERBACKGROUND :: cast(u32) (259);
+    SDL_APP_WILLENTERBACKGROUND :: APP_WILLENTERBACKGROUND;
+    // < The application did enter the background and may not get CPU for some time
+    //                                     Called on iOS in applicationDidEnterBackground()
+    //                                     Called on Android in onPause()
+    APP_DIDENTERBACKGROUND :: cast(u32) (260);
+    SDL_APP_DIDENTERBACKGROUND :: APP_DIDENTERBACKGROUND;
+    // < The application is about to enter the foreground
+    //                                     Called on iOS in applicationWillEnterForeground()
+    //                                     Called on Android in onResume()
+    APP_WILLENTERFOREGROUND :: cast(u32) (261);
+    SDL_APP_WILLENTERFOREGROUND :: APP_WILLENTERFOREGROUND;
+    // < The application is now interactive
+    //                                     Called on iOS in applicationDidBecomeActive()
+    //                                     Called on Android in onResume()
+    APP_DIDENTERFOREGROUND :: cast(u32) (262);
+    SDL_APP_DIDENTERFOREGROUND :: APP_DIDENTERFOREGROUND;
+
+    LOCALECHANGED :: cast(u32) (263); // < The user's locale preferences have changed.
+    SDL_LOCALECHANGED :: LOCALECHANGED;
+
+    DISPLAYEVENT :: cast(u32) (336); // < Display state change
+    SDL_DISPLAYEVENT :: DISPLAYEVENT;
+
+    WINDOWEVENT :: cast(u32) (512); // < Window state change
+    SDL_WINDOWEVENT :: WINDOWEVENT;
+    SYSWMEVENT :: cast(u32) (513); // < System specific event
+    SDL_SYSWMEVENT :: SYSWMEVENT;
+
+    KEYDOWN :: cast(u32) (768); // < Key pressed
+    SDL_KEYDOWN :: KEYDOWN;
+    KEYUP :: cast(u32) (769); // < Key released
+    SDL_KEYUP :: KEYUP;
+    TEXTEDITING :: cast(u32) (770); // < Keyboard text editing (composition)
+    SDL_TEXTEDITING :: TEXTEDITING;
+    TEXTINPUT :: cast(u32) (771); // < Keyboard text input
+    SDL_TEXTINPUT :: TEXTINPUT;
+    // < Keymap changed due to a system event such as an
+    //                                     input language or keyboard layout change.
+    KEYMAPCHANGED :: cast(u32) (772);
+    SDL_KEYMAPCHANGED :: KEYMAPCHANGED;
+    TEXTEDITING_EXT :: cast(u32) (773); // < Extended keyboard text editing (composition)
+    SDL_TEXTEDITING_EXT :: TEXTEDITING_EXT;
+
+    MOUSEMOTION :: cast(u32) (1024); // < Mouse moved
+    SDL_MOUSEMOTION :: MOUSEMOTION;
+    MOUSEBUTTONDOWN :: cast(u32) (1025); // < Mouse button pressed
+    SDL_MOUSEBUTTONDOWN :: MOUSEBUTTONDOWN;
+    MOUSEBUTTONUP :: cast(u32) (1026); // < Mouse button released
+    SDL_MOUSEBUTTONUP :: MOUSEBUTTONUP;
+    MOUSEWHEEL :: cast(u32) (1027); // < Mouse wheel motion
+    SDL_MOUSEWHEEL :: MOUSEWHEEL;
+
+    JOYAXISMOTION :: cast(u32) (1536); // < Joystick axis motion
+    SDL_JOYAXISMOTION :: JOYAXISMOTION;
+    JOYBALLMOTION :: cast(u32) (1537); // < Joystick trackball motion
+    SDL_JOYBALLMOTION :: JOYBALLMOTION;
+    JOYHATMOTION :: cast(u32) (1538); // < Joystick hat position change
+    SDL_JOYHATMOTION :: JOYHATMOTION;
+    JOYBUTTONDOWN :: cast(u32) (1539); // < Joystick button pressed
+    SDL_JOYBUTTONDOWN :: JOYBUTTONDOWN;
+    JOYBUTTONUP :: cast(u32) (1540); // < Joystick button released
+    SDL_JOYBUTTONUP :: JOYBUTTONUP;
+    JOYDEVICEADDED :: cast(u32) (1541); // < A new joystick has been inserted into the system
+    SDL_JOYDEVICEADDED :: JOYDEVICEADDED;
+    JOYDEVICEREMOVED :: cast(u32) (1542); // < An opened joystick has been removed
+    SDL_JOYDEVICEREMOVED :: JOYDEVICEREMOVED;
+    JOYBATTERYUPDATED :: cast(u32) (1543); // < Joystick battery level change
+    SDL_JOYBATTERYUPDATED :: JOYBATTERYUPDATED;
+
+    CONTROLLERAXISMOTION :: cast(u32) (1616); // < Game controller axis motion
+    SDL_CONTROLLERAXISMOTION :: CONTROLLERAXISMOTION;
+    CONTROLLERBUTTONDOWN :: cast(u32) (1617); // < Game controller button pressed
+    SDL_CONTROLLERBUTTONDOWN :: CONTROLLERBUTTONDOWN;
+    CONTROLLERBUTTONUP :: cast(u32) (1618); // < Game controller button released
+    SDL_CONTROLLERBUTTONUP :: CONTROLLERBUTTONUP;
+    CONTROLLERDEVICEADDED :: cast(u32) (1619); // < A new Game controller has been inserted into the system
+    SDL_CONTROLLERDEVICEADDED :: CONTROLLERDEVICEADDED;
+    CONTROLLERDEVICEREMOVED :: cast(u32) (1620); // < An opened Game controller has been removed
+    SDL_CONTROLLERDEVICEREMOVED :: CONTROLLERDEVICEREMOVED;
+    CONTROLLERDEVICEREMAPPED :: cast(u32) (1621); // < The controller mapping was updated
+    SDL_CONTROLLERDEVICEREMAPPED :: CONTROLLERDEVICEREMAPPED;
+    CONTROLLERTOUCHPADDOWN :: cast(u32) (1622); // < Game controller touchpad was touched
+    SDL_CONTROLLERTOUCHPADDOWN :: CONTROLLERTOUCHPADDOWN;
+    CONTROLLERTOUCHPADMOTION :: cast(u32) (1623); // < Game controller touchpad finger was moved
+    SDL_CONTROLLERTOUCHPADMOTION :: CONTROLLERTOUCHPADMOTION;
+    CONTROLLERTOUCHPADUP :: cast(u32) (1624); // < Game controller touchpad finger was lifted
+    SDL_CONTROLLERTOUCHPADUP :: CONTROLLERTOUCHPADUP;
+    CONTROLLERSENSORUPDATE :: cast(u32) (1625); // < Game controller sensor was updated
+    SDL_CONTROLLERSENSORUPDATE :: CONTROLLERSENSORUPDATE;
+    CONTROLLERUPDATECOMPLETE_RESERVED_FOR_SDL3 :: cast(u32) (1626);
+    SDL_CONTROLLERUPDATECOMPLETE_RESERVED_FOR_SDL3 :: CONTROLLERUPDATECOMPLETE_RESERVED_FOR_SDL3;
+    CONTROLLERSTEAMHANDLEUPDATED :: cast(u32) (1627); // < Game controller Steam handle has changed
+    SDL_CONTROLLERSTEAMHANDLEUPDATED :: CONTROLLERSTEAMHANDLEUPDATED;
+
+    // Touch events
+    FINGERDOWN :: cast(u32) (1792);
+    SDL_FINGERDOWN :: FINGERDOWN;
+    FINGERUP :: cast(u32) (1793);
+    SDL_FINGERUP :: FINGERUP;
+    FINGERMOTION :: cast(u32) (1794);
+    SDL_FINGERMOTION :: FINGERMOTION;
+
+    // Gesture events
+    DOLLARGESTURE :: cast(u32) (2048);
+    SDL_DOLLARGESTURE :: DOLLARGESTURE;
+    DOLLARRECORD :: cast(u32) (2049);
+    SDL_DOLLARRECORD :: DOLLARRECORD;
+    MULTIGESTURE :: cast(u32) (2050);
+    SDL_MULTIGESTURE :: MULTIGESTURE;
+
+    CLIPBOARDUPDATE :: cast(u32) (2304); // < The clipboard or primary selection changed
+    SDL_CLIPBOARDUPDATE :: CLIPBOARDUPDATE;
+
+    DROPFILE :: cast(u32) (4096); // < The system requests a file open
+    SDL_DROPFILE :: DROPFILE;
+    DROPTEXT :: cast(u32) (4097); // < text/plain drag-and-drop event
+    SDL_DROPTEXT :: DROPTEXT;
+    DROPBEGIN :: cast(u32) (4098); // < A new set of drops is beginning (NULL filename)
+    SDL_DROPBEGIN :: DROPBEGIN;
+    DROPCOMPLETE :: cast(u32) (4099); // < Current set of drops is now complete (NULL filename)
+    SDL_DROPCOMPLETE :: DROPCOMPLETE;
+
+    AUDIODEVICEADDED :: cast(u32) (4352); // < A new audio device is available
+    SDL_AUDIODEVICEADDED :: AUDIODEVICEADDED;
+    AUDIODEVICEREMOVED :: cast(u32) (4353); // < An audio device has been removed.
+    SDL_AUDIODEVICEREMOVED :: AUDIODEVICEREMOVED;
+
+    SENSORUPDATE :: cast(u32) (4608); // < A sensor was updated
+    SDL_SENSORUPDATE :: SENSORUPDATE;
+
+    RENDER_TARGETS_RESET :: cast(u32) (8192); // < The render targets have been reset and their contents need to be updated
+    SDL_RENDER_TARGETS_RESET :: RENDER_TARGETS_RESET;
+    RENDER_DEVICE_RESET :: cast(u32) (8193); // < The device has been reset and all textures need to be recreated
+    SDL_RENDER_DEVICE_RESET :: RENDER_DEVICE_RESET;
+
+    POLLSENTINEL :: cast(u32) (32512); // < Signals the end of an event poll cycle
+    SDL_POLLSENTINEL :: POLLSENTINEL;
+
+    // Events SDL_USEREVENT through SDL_LASTEVENT are for your use, and should be allocated with
+    // SDL_RegisterEvents()
+    USEREVENT :: cast(u32) (32768);
+    SDL_USEREVENT :: USEREVENT;
+
+    // This last event is only for bounding internal arrays
+    LASTEVENT :: cast(u32) (65535);
+    SDL_LASTEVENT :: LASTEVENT;
+}
+
+SDL_FIRSTEVENT :: 0;
+SDL_QUIT :: 256;
 SDL_APP_TERMINATING :: 257;
-// < The application is low on memory, free memory if possible.
-//                                     Called on iOS in applicationDidReceiveMemoryWarning()
-//                                     Called on Android in onLowMemory()
 SDL_APP_LOWMEMORY :: 258;
-// < The application is about to enter the background
-//                                     Called on iOS in applicationWillResignActive()
-//                                     Called on Android in onPause()
 SDL_APP_WILLENTERBACKGROUND :: 259;
-// < The application did enter the background and may not get CPU for some time
-//                                     Called on iOS in applicationDidEnterBackground()
-//                                     Called on Android in onPause()
 SDL_APP_DIDENTERBACKGROUND :: 260;
-// < The application is about to enter the foreground
-//                                     Called on iOS in applicationWillEnterForeground()
-//                                     Called on Android in onResume()
 SDL_APP_WILLENTERFOREGROUND :: 261;
-// < The application is now interactive
-//                                     Called on iOS in applicationDidBecomeActive()
-//                                     Called on Android in onResume()
 SDL_APP_DIDENTERFOREGROUND :: 262;
-SDL_LOCALECHANGED :: 263; // < The user's locale preferences have changed.
-SDL_DISPLAYEVENT :: 336; // < Display state change
-SDL_WINDOWEVENT :: 512; // < Window state change
-SDL_SYSWMEVENT :: 513; // < System specific event
-SDL_KEYDOWN :: 768; // < Key pressed
-SDL_KEYUP :: 769; // < Key released
-SDL_TEXTEDITING :: 770; // < Keyboard text editing (composition)
-SDL_TEXTINPUT :: 771; // < Keyboard text input
-// < Keymap changed due to a system event such as an
-//                                     input language or keyboard layout change.
+SDL_LOCALECHANGED :: 263;
+SDL_DISPLAYEVENT :: 336;
+SDL_WINDOWEVENT :: 512;
+SDL_SYSWMEVENT :: 513;
+SDL_KEYDOWN :: 768;
+SDL_KEYUP :: 769;
+SDL_TEXTEDITING :: 770;
+SDL_TEXTINPUT :: 771;
 SDL_KEYMAPCHANGED :: 772;
-SDL_TEXTEDITING_EXT :: 773; // < Extended keyboard text editing (composition)
-SDL_MOUSEMOTION :: 1024; // < Mouse moved
-SDL_MOUSEBUTTONDOWN :: 1025; // < Mouse button pressed
-SDL_MOUSEBUTTONUP :: 1026; // < Mouse button released
-SDL_MOUSEWHEEL :: 1027; // < Mouse wheel motion
-SDL_JOYAXISMOTION :: 1536; // < Joystick axis motion
-SDL_JOYBALLMOTION :: 1537; // < Joystick trackball motion
-SDL_JOYHATMOTION :: 1538; // < Joystick hat position change
-SDL_JOYBUTTONDOWN :: 1539; // < Joystick button pressed
-SDL_JOYBUTTONUP :: 1540; // < Joystick button released
-SDL_JOYDEVICEADDED :: 1541; // < A new joystick has been inserted into the system
-SDL_JOYDEVICEREMOVED :: 1542; // < An opened joystick has been removed
-SDL_JOYBATTERYUPDATED :: 1543; // < Joystick battery level change
-SDL_CONTROLLERAXISMOTION :: 1616; // < Game controller axis motion
-SDL_CONTROLLERBUTTONDOWN :: 1617; // < Game controller button pressed
-SDL_CONTROLLERBUTTONUP :: 1618; // < Game controller button released
-SDL_CONTROLLERDEVICEADDED :: 1619; // < A new Game controller has been inserted into the system
-SDL_CONTROLLERDEVICEREMOVED :: 1620; // < An opened Game controller has been removed
-SDL_CONTROLLERDEVICEREMAPPED :: 1621; // < The controller mapping was updated
-SDL_CONTROLLERTOUCHPADDOWN :: 1622; // < Game controller touchpad was touched
-SDL_CONTROLLERTOUCHPADMOTION :: 1623; // < Game controller touchpad finger was moved
-SDL_CONTROLLERTOUCHPADUP :: 1624; // < Game controller touchpad finger was lifted
-SDL_CONTROLLERSENSORUPDATE :: 1625; // < Game controller sensor was updated
+SDL_TEXTEDITING_EXT :: 773;
+SDL_MOUSEMOTION :: 1024;
+SDL_MOUSEBUTTONDOWN :: 1025;
+SDL_MOUSEBUTTONUP :: 1026;
+SDL_MOUSEWHEEL :: 1027;
+SDL_JOYAXISMOTION :: 1536;
+SDL_JOYBALLMOTION :: 1537;
+SDL_JOYHATMOTION :: 1538;
+SDL_JOYBUTTONDOWN :: 1539;
+SDL_JOYBUTTONUP :: 1540;
+SDL_JOYDEVICEADDED :: 1541;
+SDL_JOYDEVICEREMOVED :: 1542;
+SDL_JOYBATTERYUPDATED :: 1543;
+SDL_CONTROLLERAXISMOTION :: 1616;
+SDL_CONTROLLERBUTTONDOWN :: 1617;
+SDL_CONTROLLERBUTTONUP :: 1618;
+SDL_CONTROLLERDEVICEADDED :: 1619;
+SDL_CONTROLLERDEVICEREMOVED :: 1620;
+SDL_CONTROLLERDEVICEREMAPPED :: 1621;
+SDL_CONTROLLERTOUCHPADDOWN :: 1622;
+SDL_CONTROLLERTOUCHPADMOTION :: 1623;
+SDL_CONTROLLERTOUCHPADUP :: 1624;
+SDL_CONTROLLERSENSORUPDATE :: 1625;
 SDL_CONTROLLERUPDATECOMPLETE_RESERVED_FOR_SDL3 :: 1626;
-SDL_CONTROLLERSTEAMHANDLEUPDATED :: 1627; // < Game controller Steam handle has changed
-// Touch events
+SDL_CONTROLLERSTEAMHANDLEUPDATED :: 1627;
 SDL_FINGERDOWN :: 1792;
 SDL_FINGERUP :: 1793;
 SDL_FINGERMOTION :: 1794;
-// Gesture events
 SDL_DOLLARGESTURE :: 2048;
 SDL_DOLLARRECORD :: 2049;
 SDL_MULTIGESTURE :: 2050;
-SDL_CLIPBOARDUPDATE :: 2304; // < The clipboard or primary selection changed
-SDL_DROPFILE :: 4096; // < The system requests a file open
-SDL_DROPTEXT :: 4097; // < text/plain drag-and-drop event
-SDL_DROPBEGIN :: 4098; // < A new set of drops is beginning (NULL filename)
-SDL_DROPCOMPLETE :: 4099; // < Current set of drops is now complete (NULL filename)
-SDL_AUDIODEVICEADDED :: 4352; // < A new audio device is available
-SDL_AUDIODEVICEREMOVED :: 4353; // < An audio device has been removed.
-SDL_SENSORUPDATE :: 4608; // < A sensor was updated
-SDL_RENDER_TARGETS_RESET :: 8192; // < The render targets have been reset and their contents need to be updated
-SDL_RENDER_DEVICE_RESET :: 8193; // < The device has been reset and all textures need to be recreated
-SDL_POLLSENTINEL :: 32512; // < Signals the end of an event poll cycle
-// Events SDL_USEREVENT through SDL_LASTEVENT are for your use, and should be allocated with
-// SDL_RegisterEvents()
+SDL_CLIPBOARDUPDATE :: 2304;
+SDL_DROPFILE :: 4096;
+SDL_DROPTEXT :: 4097;
+SDL_DROPBEGIN :: 4098;
+SDL_DROPCOMPLETE :: 4099;
+SDL_AUDIODEVICEADDED :: 4352;
+SDL_AUDIODEVICEREMOVED :: 4353;
+SDL_SENSORUPDATE :: 4608;
+SDL_RENDER_TARGETS_RESET :: 8192;
+SDL_RENDER_DEVICE_RESET :: 8193;
+SDL_POLLSENTINEL :: 32512;
 SDL_USEREVENT :: 32768;
-// This last event is only for bounding internal arrays
 SDL_LASTEVENT :: 65535;
 
 // Fields shared by every event
 SDL_CommonEvent :: struct {
-    type: Uint32 #align 4;
+    type: SDL_EventType #align 4;
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
 }
 
 // Display state change event data (event.display.*)
 SDL_DisplayEvent :: struct {
-    type: Uint32 #align 4; // < SDL_DISPLAYEVENT
+    type: SDL_EventType #align 4; // < SDL_DISPLAYEVENT
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     display: Uint32; // < The associated display index
     event: Uint8; // < SDL_DisplayEventID
@@ -13032,7 +15038,7 @@ SDL_DisplayEvent :: struct {
 
 // Window state change event data (event.window.*)
 SDL_WindowEvent :: struct {
-    type: Uint32 #align 4; // < SDL_WINDOWEVENT
+    type: SDL_EventType #align 4; // < SDL_WINDOWEVENT
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     windowID: Uint32; // < The associated window
     event: Uint8; // < SDL_WindowEventID
@@ -13045,7 +15051,7 @@ SDL_WindowEvent :: struct {
 
 // Keyboard button event structure (event.key.*)
 SDL_KeyboardEvent :: struct {
-    type: Uint32 #align 4; // < SDL_KEYDOWN or SDL_KEYUP
+    type: SDL_EventType #align 4; // < SDL_KEYDOWN or SDL_KEYUP
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     windowID: Uint32; // < The window with keyboard focus, if any
     state: Uint8; // < SDL_PRESSED or SDL_RELEASED
@@ -13057,7 +15063,7 @@ SDL_KeyboardEvent :: struct {
 
 // Keyboard text editing event structure (event.edit.*)
 SDL_TextEditingEvent :: struct {
-    type: Uint32 #align 4; // < SDL_TEXTEDITING
+    type: SDL_EventType #align 4; // < SDL_TEXTEDITING
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     windowID: Uint32; // < The window with keyboard focus, if any
     text: [32] u8; // < The editing text
@@ -13068,7 +15074,7 @@ SDL_TextEditingEvent :: struct {
 // Extended keyboard text editing event structure (event.editExt.*) when text would be truncated if
 // stored in the text buffer SDL_TextEditingEvent
 SDL_TextEditingExtEvent :: struct {
-    type: Uint32 #align 8; // < SDL_TEXTEDITING_EXT
+    type: SDL_EventType #align 8; // < SDL_TEXTEDITING_EXT
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     windowID: Uint32; // < The window with keyboard focus, if any
     text: *u8; // < The editing text, which should be freed with SDL_free(), and will not be NULL
@@ -13093,7 +15099,7 @@ SDL_TextEditingExtEvent :: struct {
 //
 // See also: SDL_StopTextInput
 SDL_TextInputEvent :: struct {
-    type: Uint32 #align 4; // < SDL_TEXTINPUT
+    type: SDL_EventType #align 4; // < SDL_TEXTINPUT
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     windowID: Uint32; // < The window with keyboard focus, if any
     text: [32] u8; // < The input text; UTF-8 encoded.
@@ -13101,7 +15107,7 @@ SDL_TextInputEvent :: struct {
 
 // Mouse motion event structure (event.motion.*)
 SDL_MouseMotionEvent :: struct {
-    type: Uint32 #align 4; // < SDL_MOUSEMOTION
+    type: SDL_EventType #align 4; // < SDL_MOUSEMOTION
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     windowID: Uint32; // < The window with mouse focus, if any
     which: Uint32; // < The mouse instance id, or SDL_TOUCH_MOUSEID
@@ -13114,7 +15120,7 @@ SDL_MouseMotionEvent :: struct {
 
 // Mouse button event structure (event.button.*)
 SDL_MouseButtonEvent :: struct {
-    type: Uint32 #align 4; // < SDL_MOUSEBUTTONDOWN or SDL_MOUSEBUTTONUP
+    type: SDL_EventType #align 4; // < SDL_MOUSEBUTTONDOWN or SDL_MOUSEBUTTONUP
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     windowID: Uint32; // < The window with mouse focus, if any
     which: Uint32; // < The mouse instance id, or SDL_TOUCH_MOUSEID
@@ -13128,7 +15134,7 @@ SDL_MouseButtonEvent :: struct {
 
 // Mouse wheel event structure (event.wheel.*)
 SDL_MouseWheelEvent :: struct {
-    type: Uint32 #align 4; // < SDL_MOUSEWHEEL
+    type: SDL_EventType #align 4; // < SDL_MOUSEWHEEL
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     windowID: Uint32; // < The window with mouse focus, if any
     which: Uint32; // < The mouse instance id, or SDL_TOUCH_MOUSEID
@@ -13143,7 +15149,7 @@ SDL_MouseWheelEvent :: struct {
 
 // Joystick axis motion event structure (event.jaxis.*)
 SDL_JoyAxisEvent :: struct {
-    type: Uint32 #align 4; // < SDL_JOYAXISMOTION
+    type: SDL_EventType #align 4; // < SDL_JOYAXISMOTION
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     which: SDL_JoystickID; // < The joystick instance id
     axis: Uint8; // < The joystick axis index
@@ -13156,7 +15162,7 @@ SDL_JoyAxisEvent :: struct {
 
 // Joystick trackball motion event structure (event.jball.*)
 SDL_JoyBallEvent :: struct {
-    type: Uint32 #align 4; // < SDL_JOYBALLMOTION
+    type: SDL_EventType #align 4; // < SDL_JOYBALLMOTION
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     which: SDL_JoystickID; // < The joystick instance id
     ball: Uint8; // < The joystick trackball index
@@ -13169,7 +15175,7 @@ SDL_JoyBallEvent :: struct {
 
 // Joystick hat position change event structure (event.jhat.*)
 SDL_JoyHatEvent :: struct {
-    type: Uint32 #align 4; // < SDL_JOYHATMOTION
+    type: SDL_EventType #align 4; // < SDL_JOYHATMOTION
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     which: SDL_JoystickID; // < The joystick instance id
     hat: Uint8; // < The joystick hat index
@@ -13189,7 +15195,7 @@ SDL_JoyHatEvent :: struct {
 
 // Joystick button event structure (event.jbutton.*)
 SDL_JoyButtonEvent :: struct {
-    type: Uint32 #align 4; // < SDL_JOYBUTTONDOWN or SDL_JOYBUTTONUP
+    type: SDL_EventType #align 4; // < SDL_JOYBUTTONDOWN or SDL_JOYBUTTONUP
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     which: SDL_JoystickID; // < The joystick instance id
     button: Uint8; // < The joystick button index
@@ -13204,14 +15210,14 @@ SDL_JoyButtonEvent :: struct {
 //
 // See also: SDL_ControllerDeviceEvent
 SDL_JoyDeviceEvent :: struct {
-    type: Uint32 #align 4; // < SDL_JOYDEVICEADDED or SDL_JOYDEVICEREMOVED
+    type: SDL_EventType #align 4; // < SDL_JOYDEVICEADDED or SDL_JOYDEVICEREMOVED
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     which: Sint32; // < The joystick device index for the ADDED event, instance id for the REMOVED event
 }
 
 // Joysick battery level change event structure (event.jbattery.*)
 SDL_JoyBatteryEvent :: struct {
-    type: Uint32 #align 4; // < SDL_JOYBATTERYUPDATED
+    type: SDL_EventType #align 4; // < SDL_JOYBATTERYUPDATED
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     which: SDL_JoystickID; // < The joystick instance id
     level: SDL_JoystickPowerLevel; // < The joystick battery level
@@ -13219,7 +15225,7 @@ SDL_JoyBatteryEvent :: struct {
 
 // Game controller axis motion event structure (event.caxis.*)
 SDL_ControllerAxisEvent :: struct {
-    type: Uint32 #align 4; // < SDL_CONTROLLERAXISMOTION
+    type: SDL_EventType #align 4; // < SDL_CONTROLLERAXISMOTION
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     which: SDL_JoystickID; // < The joystick instance id
     axis: Uint8; // < The controller axis (SDL_GameControllerAxis)
@@ -13232,7 +15238,7 @@ SDL_ControllerAxisEvent :: struct {
 
 // Game controller button event structure (event.cbutton.*)
 SDL_ControllerButtonEvent :: struct {
-    type: Uint32 #align 4; // < SDL_CONTROLLERBUTTONDOWN or SDL_CONTROLLERBUTTONUP
+    type: SDL_EventType #align 4; // < SDL_CONTROLLERBUTTONDOWN or SDL_CONTROLLERBUTTONUP
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     which: SDL_JoystickID; // < The joystick instance id
     button: Uint8; // < The controller button (SDL_GameControllerButton)
@@ -13249,14 +15255,14 @@ SDL_ControllerButtonEvent :: struct {
 // SDL will send CONTROLLERDEVICEADDED events for joysticks that are already plugged in during
 // SDL_Init() and are recognized as game controllers.
 SDL_ControllerDeviceEvent :: struct {
-    type: Uint32 #align 4; // < SDL_CONTROLLERDEVICEADDED, SDL_CONTROLLERDEVICEREMOVED, SDL_CONTROLLERDEVICEREMAPPED, or SDL_CONTROLLERSTEAMHANDLEUPDATED
+    type: SDL_EventType #align 4; // < SDL_CONTROLLERDEVICEADDED, SDL_CONTROLLERDEVICEREMOVED, SDL_CONTROLLERDEVICEREMAPPED, or SDL_CONTROLLERSTEAMHANDLEUPDATED
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     which: Sint32; // < The joystick device index for the ADDED event, instance id for the REMOVED or REMAPPED event
 }
 
 // Game controller touchpad event structure (event.ctouchpad.*)
 SDL_ControllerTouchpadEvent :: struct {
-    type: Uint32 #align 4; // < SDL_CONTROLLERTOUCHPADDOWN or SDL_CONTROLLERTOUCHPADMOTION or SDL_CONTROLLERTOUCHPADUP
+    type: SDL_EventType #align 4; // < SDL_CONTROLLERTOUCHPADDOWN or SDL_CONTROLLERTOUCHPADMOTION or SDL_CONTROLLERTOUCHPADUP
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     which: SDL_JoystickID; // < The joystick instance id
     touchpad: Sint32; // < The index of the touchpad
@@ -13268,7 +15274,7 @@ SDL_ControllerTouchpadEvent :: struct {
 
 // Game controller sensor event structure (event.csensor.*)
 SDL_ControllerSensorEvent :: struct {
-    type: Uint32 #align 8; // < SDL_CONTROLLERSENSORUPDATE
+    type: SDL_EventType #align 8; // < SDL_CONTROLLERSENSORUPDATE
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     which: SDL_JoystickID; // < The joystick instance id
     sensor: Sint32; // < The type of the sensor, one of the values of SDL_SensorType
@@ -13278,7 +15284,7 @@ SDL_ControllerSensorEvent :: struct {
 
 // Audio device event structure (event.adevice.*)
 SDL_AudioDeviceEvent :: struct {
-    type: Uint32 #align 4; // < SDL_AUDIODEVICEADDED, or SDL_AUDIODEVICEREMOVED
+    type: SDL_EventType #align 4; // < SDL_AUDIODEVICEADDED, or SDL_AUDIODEVICEREMOVED
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     which: Uint32; // < The audio device index for the ADDED event (valid until next SDL_GetNumAudioDevices() call), SDL_AudioDeviceID for the REMOVED event
     iscapture: Uint8; // < zero if an output device, non-zero if a capture device.
@@ -13289,7 +15295,7 @@ SDL_AudioDeviceEvent :: struct {
 
 // Touch finger event structure (event.tfinger.*)
 SDL_TouchFingerEvent :: struct {
-    type: Uint32 #align 8; // < SDL_FINGERMOTION or SDL_FINGERDOWN or SDL_FINGERUP
+    type: SDL_EventType #align 8; // < SDL_FINGERMOTION or SDL_FINGERDOWN or SDL_FINGERUP
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     touchId: SDL_TouchID; // < The touch device id
     fingerId: SDL_FingerID;
@@ -13303,7 +15309,7 @@ SDL_TouchFingerEvent :: struct {
 
 // Multiple Finger Gesture Event (event.mgesture.*)
 SDL_MultiGestureEvent :: struct {
-    type: Uint32 #align 8; // < SDL_MULTIGESTURE
+    type: SDL_EventType #align 8; // < SDL_MULTIGESTURE
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     touchId: SDL_TouchID; // < The touch device id
     dTheta: float32;
@@ -13316,7 +15322,7 @@ SDL_MultiGestureEvent :: struct {
 
 // Dollar Gesture Event (event.dgesture.*)
 SDL_DollarGestureEvent :: struct {
-    type: Uint32 #align 8; // < SDL_DOLLARGESTURE or SDL_DOLLARRECORD
+    type: SDL_EventType #align 8; // < SDL_DOLLARGESTURE or SDL_DOLLARRECORD
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     touchId: SDL_TouchID; // < The touch device id
     gestureId: SDL_GestureID;
@@ -13332,7 +15338,7 @@ SDL_DollarGestureEvent :: struct {
 //
 // If this event is enabled, you must free the filename in the event.
 SDL_DropEvent :: struct {
-    type: Uint32 #align 8; // < SDL_DROPBEGIN or SDL_DROPFILE or SDL_DROPTEXT or SDL_DROPCOMPLETE
+    type: SDL_EventType #align 8; // < SDL_DROPBEGIN or SDL_DROPFILE or SDL_DROPTEXT or SDL_DROPCOMPLETE
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     file: *u8; // < The file name, which should be freed with SDL_free(), is NULL on begin/complete
     windowID: Uint32; // < The window that was dropped on, if any
@@ -13340,7 +15346,7 @@ SDL_DropEvent :: struct {
 
 // Sensor event structure (event.sensor.*)
 SDL_SensorEvent :: struct {
-    type: Uint32 #align 8; // < SDL_SENSORUPDATE
+    type: SDL_EventType #align 8; // < SDL_SENSORUPDATE
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     which: Sint32; // < The instance ID of the sensor
     data: [6] float32; // < Up to 6 values from the sensor - additional values can be queried using SDL_SensorGetData()
@@ -13349,13 +15355,13 @@ SDL_SensorEvent :: struct {
 
 // The "quit requested" event
 SDL_QuitEvent :: struct {
-    type: Uint32 #align 4; // < SDL_QUIT
+    type: SDL_EventType #align 4; // < SDL_QUIT
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
 }
 
 // A user-defined event type (event.user.*)
 SDL_UserEvent :: struct {
-    type: Uint32 #align 8; // < SDL_USEREVENT through SDL_LASTEVENT-1
+    type: SDL_EventType #align 8; // < SDL_USEREVENT through SDL_LASTEVENT-1
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     windowID: Uint32; // < The associated window if any
     code: Sint32; // < User defined event code
@@ -13369,7 +15375,7 @@ SDL_UserEvent :: struct {
 //
 // If you want to use this event, you should include SDL_syswm.h.
 SDL_SysWMEvent :: struct {
-    type: Uint32 #align 8; // < SDL_SYSWMEVENT
+    type: SDL_EventType #align 8; // < SDL_SYSWMEVENT
     timestamp: Uint32; // < In milliseconds, populated using SDL_GetTicks()
     msg: *SDL_SysWMmsg; // < driver dependent data, defined in SDL_syswm.h
 }
@@ -13379,7 +15385,7 @@ SDL_SysWMEvent :: struct {
 // The SDL_Event structure is the core of all event handling in SDL. SDL_Event is a union of all
 // event structures used in SDL.
 SDL_Event :: union {
-    type: Uint32 #align 8; // < Event type, shared with all events
+    type: SDL_EventType #align 8; // < Event type, shared with all events
     common: SDL_CommonEvent; // < Common event data
     display: SDL_DisplayEvent; // < Display event data
     window: SDL_WindowEvent; // < Window event data
@@ -13447,8 +15453,17 @@ SDL_Event :: union {
 //
 // See also: SDL_WaitEvent
 SDL_PumpEvents :: () -> void #c_call #foreign SDL2;
+
 // {
-SDL_eventaction :: u32;
+SDL_eventaction :: enum u32 {
+    ADDEVENT :: cast(u32) (0);
+    SDL_ADDEVENT :: ADDEVENT;
+    PEEKEVENT :: cast(u32) (1);
+    SDL_PEEKEVENT :: PEEKEVENT;
+    GETEVENT :: cast(u32) (2);
+    SDL_GETEVENT :: GETEVENT;
+}
+
 SDL_ADDEVENT :: 0;
 SDL_PEEKEVENT :: 1;
 SDL_GETEVENT :: 2;
@@ -13503,7 +15518,7 @@ SDL_PeepEvents :: (events: *SDL_Event, numevents: s32, action: SDL_eventaction, 
 // since This function is available since SDL 2.0.0.
 //
 // See also: SDL_HasEvents
-SDL_HasEvent :: (type: Uint32) -> SDL_bool #c_call #foreign SDL2;
+SDL_HasEvent :: (type: SDL_EventType) -> SDL_bool #c_call #foreign SDL2;
 // Check for the existence of certain event types in the event queue.
 //
 // If you need to check for a single event type, use SDL_HasEvent() instead.
@@ -13538,7 +15553,7 @@ SDL_HasEvents :: (minType: Uint32, maxType: Uint32) -> SDL_bool #c_call #foreign
 // since This function is available since SDL 2.0.0.
 //
 // See also: SDL_FlushEvents
-SDL_FlushEvent :: (type: Uint32) -> void #c_call #foreign SDL2;
+SDL_FlushEvent :: (type: SDL_EventType) -> void #c_call #foreign SDL2;
 // Clear events of a range of types from the event queue.
 //
 // This will unconditionally remove any events from the queue that are in the range of `minType` to
@@ -15121,8 +17136,17 @@ SDL_hid_get_indexed_string :: (dev: *SDL_hid_device, string_index: s32, _string:
 //
 // since This function is available since SDL 2.0.18.
 SDL_hid_ble_scan :: (active: SDL_bool) -> void #c_call #foreign SDL2;
+
 // An enumeration of hint priorities
-SDL_HintPriority :: u32;
+SDL_HintPriority :: enum u32 {
+    DEFAULT :: cast(u32) (0);
+    SDL_HINT_DEFAULT :: DEFAULT;
+    NORMAL :: cast(u32) (1);
+    SDL_HINT_NORMAL :: NORMAL;
+    OVERRIDE :: cast(u32) (2);
+    SDL_HINT_OVERRIDE :: OVERRIDE;
+}
+
 SDL_HINT_DEFAULT :: 0;
 SDL_HINT_NORMAL :: 1;
 SDL_HINT_OVERRIDE :: 2;
@@ -15304,12 +17328,65 @@ SDL_LoadFunction :: (handle: *void, name: *u8) -> *void #c_call #foreign SDL2;
 //
 // See also: SDL_LoadObject
 SDL_UnloadObject :: (handle: *void) -> void #c_call #foreign SDL2;
+
 // The predefined log categories
 //
 // By default the application category is enabled at the INFO level, the assert category is enabled
 // at the WARN level, test is enabled at the VERBOSE level and all other categories are enabled at
 // the ERROR level.
-SDL_LogCategory :: u32;
+SDL_LogCategory :: enum u32 {
+    APPLICATION :: cast(u32) (0);
+    SDL_LOG_CATEGORY_APPLICATION :: APPLICATION;
+    ERROR :: cast(u32) (1);
+    SDL_LOG_CATEGORY_ERROR :: ERROR;
+    ASSERT :: cast(u32) (2);
+    SDL_LOG_CATEGORY_ASSERT :: ASSERT;
+    SYSTEM :: cast(u32) (3);
+    SDL_LOG_CATEGORY_SYSTEM :: SYSTEM;
+    AUDIO :: cast(u32) (4);
+    SDL_LOG_CATEGORY_AUDIO :: AUDIO;
+    VIDEO :: cast(u32) (5);
+    SDL_LOG_CATEGORY_VIDEO :: VIDEO;
+    RENDER :: cast(u32) (6);
+    SDL_LOG_CATEGORY_RENDER :: RENDER;
+    INPUT :: cast(u32) (7);
+    SDL_LOG_CATEGORY_INPUT :: INPUT;
+    TEST :: cast(u32) (8);
+    SDL_LOG_CATEGORY_TEST :: TEST;
+
+    // Reserved for future SDL library use
+    RESERVED1 :: cast(u32) (9);
+    SDL_LOG_CATEGORY_RESERVED1 :: RESERVED1;
+    RESERVED2 :: cast(u32) (10);
+    SDL_LOG_CATEGORY_RESERVED2 :: RESERVED2;
+    RESERVED3 :: cast(u32) (11);
+    SDL_LOG_CATEGORY_RESERVED3 :: RESERVED3;
+    RESERVED4 :: cast(u32) (12);
+    SDL_LOG_CATEGORY_RESERVED4 :: RESERVED4;
+    RESERVED5 :: cast(u32) (13);
+    SDL_LOG_CATEGORY_RESERVED5 :: RESERVED5;
+    RESERVED6 :: cast(u32) (14);
+    SDL_LOG_CATEGORY_RESERVED6 :: RESERVED6;
+    RESERVED7 :: cast(u32) (15);
+    SDL_LOG_CATEGORY_RESERVED7 :: RESERVED7;
+    RESERVED8 :: cast(u32) (16);
+    SDL_LOG_CATEGORY_RESERVED8 :: RESERVED8;
+    RESERVED9 :: cast(u32) (17);
+    SDL_LOG_CATEGORY_RESERVED9 :: RESERVED9;
+    RESERVED10 :: cast(u32) (18);
+    SDL_LOG_CATEGORY_RESERVED10 :: RESERVED10;
+
+    // Beyond this point is reserved for application use, e.g.
+    //       enum {
+    //           MYAPP_CATEGORY_AWESOME1 = SDL_LOG_CATEGORY_CUSTOM,
+    //           MYAPP_CATEGORY_AWESOME2,
+    //           MYAPP_CATEGORY_AWESOME3,
+    //           ...
+    //       };
+    CUSTOM :: cast(u32) (19);
+    SDL_LOG_CATEGORY_CUSTOM :: CUSTOM;
+}
+
 SDL_LOG_CATEGORY_APPLICATION :: 0;
 SDL_LOG_CATEGORY_ERROR :: 1;
 SDL_LOG_CATEGORY_ASSERT :: 2;
@@ -15319,7 +17396,6 @@ SDL_LOG_CATEGORY_VIDEO :: 5;
 SDL_LOG_CATEGORY_RENDER :: 6;
 SDL_LOG_CATEGORY_INPUT :: 7;
 SDL_LOG_CATEGORY_TEST :: 8;
-// Reserved for future SDL library use
 SDL_LOG_CATEGORY_RESERVED1 :: 9;
 SDL_LOG_CATEGORY_RESERVED2 :: 10;
 SDL_LOG_CATEGORY_RESERVED3 :: 11;
@@ -15330,16 +17406,25 @@ SDL_LOG_CATEGORY_RESERVED7 :: 15;
 SDL_LOG_CATEGORY_RESERVED8 :: 16;
 SDL_LOG_CATEGORY_RESERVED9 :: 17;
 SDL_LOG_CATEGORY_RESERVED10 :: 18;
-// Beyond this point is reserved for application use, e.g.
-//       enum {
-//           MYAPP_CATEGORY_AWESOME1 = SDL_LOG_CATEGORY_CUSTOM,
-//           MYAPP_CATEGORY_AWESOME2,
-//           MYAPP_CATEGORY_AWESOME3,
-//           ...
-//       };
 SDL_LOG_CATEGORY_CUSTOM :: 19;
+
 // The predefined log priorities
-SDL_LogPriority :: u32;
+SDL_LogPriority :: enum u32 {
+    VERBOSE :: cast(u32) (1);
+    SDL_LOG_PRIORITY_VERBOSE :: VERBOSE;
+    DEBUG :: cast(u32) (2);
+    SDL_LOG_PRIORITY_DEBUG :: DEBUG;
+    INFO :: cast(u32) (3);
+    SDL_LOG_PRIORITY_INFO :: INFO;
+    WARN :: cast(u32) (4);
+    SDL_LOG_PRIORITY_WARN :: WARN;
+    ERROR :: cast(u32) (5);
+    SDL_LOG_PRIORITY_ERROR :: ERROR;
+    CRITICAL :: cast(u32) (6);
+    SDL_LOG_PRIORITY_CRITICAL :: CRITICAL;
+    SDL_NUM_LOG_PRIORITIES :: cast(u32) (7);
+}
+
 SDL_LOG_PRIORITY_VERBOSE :: 1;
 SDL_LOG_PRIORITY_DEBUG :: 2;
 SDL_LOG_PRIORITY_INFO :: 3;
@@ -15618,19 +17703,39 @@ SDL_LogGetOutputFunction :: (callback: *SDL_LogOutputFunction, userdata: **void)
 //
 // See also: SDL_LogGetOutputFunction
 SDL_LogSetOutputFunction :: (callback: SDL_LogOutputFunction, userdata: *void) -> void #c_call #foreign SDL2;
+
 // SDL_MessageBox flags.
 //
 // If supported will display warning icon, etc.
-SDL_MessageBoxFlags :: u32;
-SDL_MESSAGEBOX_ERROR :: 16; // < error dialog
-SDL_MESSAGEBOX_WARNING :: 32; // < warning dialog
-SDL_MESSAGEBOX_INFORMATION :: 64; // < informational dialog
-SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT :: 128; // < buttons placed left to right
-SDL_MESSAGEBOX_BUTTONS_RIGHT_TO_LEFT :: 256; // < buttons placed right to left
+SDL_MessageBoxFlags :: enum_flags u32 {
+    ERROR :: cast(u32) (16); // < error dialog
+    SDL_MESSAGEBOX_ERROR :: ERROR;
+    WARNING :: cast(u32) (32); // < warning dialog
+    SDL_MESSAGEBOX_WARNING :: WARNING;
+    INFORMATION :: cast(u32) (64); // < informational dialog
+    SDL_MESSAGEBOX_INFORMATION :: INFORMATION;
+    BUTTONS_LEFT_TO_RIGHT :: cast(u32) (128); // < buttons placed left to right
+    SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT :: BUTTONS_LEFT_TO_RIGHT;
+    BUTTONS_RIGHT_TO_LEFT :: cast(u32) (256); // < buttons placed right to left
+    SDL_MESSAGEBOX_BUTTONS_RIGHT_TO_LEFT :: BUTTONS_RIGHT_TO_LEFT;
+}
+
+SDL_MESSAGEBOX_ERROR :: 16;
+SDL_MESSAGEBOX_WARNING :: 32;
+SDL_MESSAGEBOX_INFORMATION :: 64;
+SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT :: 128;
+SDL_MESSAGEBOX_BUTTONS_RIGHT_TO_LEFT :: 256;
+
 // Flags for SDL_MessageBoxButtonData.
-SDL_MessageBoxButtonFlags :: u32;
-SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT :: 1; // < Marks the default button when return is hit
-SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT :: 2; // < Marks the default button when escape is hit
+SDL_MessageBoxButtonFlags :: enum u32 {
+    RETURNKEY_DEFAULT :: cast(u32) (1); // < Marks the default button when return is hit
+    SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT :: RETURNKEY_DEFAULT;
+    ESCAPEKEY_DEFAULT :: cast(u32) (2); // < Marks the default button when escape is hit
+    SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT :: ESCAPEKEY_DEFAULT;
+}
+
+SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT :: 1;
+SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT :: 2;
 
 // Individual button data.
 SDL_MessageBoxButtonData :: struct {
@@ -15646,7 +17751,21 @@ SDL_MessageBoxColor :: struct {
     b: Uint8;
 }
 
-SDL_MessageBoxColorType :: u32;
+SDL_MessageBoxColorType :: enum u32 {
+    BACKGROUND :: cast(u32) (0);
+    SDL_MESSAGEBOX_COLOR_BACKGROUND :: BACKGROUND;
+    TEXT :: cast(u32) (1);
+    SDL_MESSAGEBOX_COLOR_TEXT :: TEXT;
+    BUTTON_BORDER :: cast(u32) (2);
+    SDL_MESSAGEBOX_COLOR_BUTTON_BORDER :: BUTTON_BORDER;
+    BUTTON_BACKGROUND :: cast(u32) (3);
+    SDL_MESSAGEBOX_COLOR_BUTTON_BACKGROUND :: BUTTON_BACKGROUND;
+    BUTTON_SELECTED :: cast(u32) (4);
+    SDL_MESSAGEBOX_COLOR_BUTTON_SELECTED :: BUTTON_SELECTED;
+    MAX :: cast(u32) (5);
+    SDL_MESSAGEBOX_COLOR_MAX :: MAX;
+}
+
 SDL_MESSAGEBOX_COLOR_BACKGROUND :: 0;
 SDL_MESSAGEBOX_COLOR_TEXT :: 1;
 SDL_MESSAGEBOX_COLOR_BUTTON_BORDER :: 2;
@@ -15793,13 +17912,26 @@ SDL_Metal_GetLayer :: (view: SDL_MetalView) -> *void #c_call #foreign SDL2;
 //
 // See also: SDL_CreateWindow
 SDL_Metal_GetDrawableSize :: (window: *SDL_Window, w: *s32, h: *s32) -> void #c_call #foreign SDL2;
+
 // The basic state for the system's power supply.
-SDL_PowerState :: u32;
-SDL_POWERSTATE_UNKNOWN :: 0; // < cannot determine power status
-SDL_POWERSTATE_ON_BATTERY :: 1; // < Not plugged in, running on the battery
-SDL_POWERSTATE_NO_BATTERY :: 2; // < Plugged in, no battery available
-SDL_POWERSTATE_CHARGING :: 3; // < Plugged in, charging battery
-SDL_POWERSTATE_CHARGED :: 4; // < Plugged in, battery charged
+SDL_PowerState :: enum u32 {
+    UNKNOWN :: cast(u32) (0); // < cannot determine power status
+    SDL_POWERSTATE_UNKNOWN :: UNKNOWN;
+    ON_BATTERY :: cast(u32) (1); // < Not plugged in, running on the battery
+    SDL_POWERSTATE_ON_BATTERY :: ON_BATTERY;
+    NO_BATTERY :: cast(u32) (2); // < Plugged in, no battery available
+    SDL_POWERSTATE_NO_BATTERY :: NO_BATTERY;
+    CHARGING :: cast(u32) (3); // < Plugged in, charging battery
+    SDL_POWERSTATE_CHARGING :: CHARGING;
+    CHARGED :: cast(u32) (4); // < Plugged in, battery charged
+    SDL_POWERSTATE_CHARGED :: CHARGED;
+}
+
+SDL_POWERSTATE_UNKNOWN :: 0;
+SDL_POWERSTATE_ON_BATTERY :: 1;
+SDL_POWERSTATE_NO_BATTERY :: 2;
+SDL_POWERSTATE_CHARGING :: 3;
+SDL_POWERSTATE_CHARGED :: 4;
 // Get the current power supply details.
 //
 // You should never take a battery status as absolute truth. Batteries (especially failing
@@ -15825,17 +17957,28 @@ SDL_POWERSTATE_CHARGED :: 4; // < Plugged in, battery charged
 //
 // since This function is available since SDL 2.0.0.
 SDL_GetPowerInfo :: (seconds: *s32, percent: *s32) -> SDL_PowerState #c_call #foreign SDL2;
+
 // Flags used when creating a rendering context
-SDL_RendererFlags :: u32;
-SDL_RENDERER_SOFTWARE :: 1; // < The renderer is a software fallback
-// < The renderer uses hardware
-//                                                     acceleration
+SDL_RendererFlags :: enum_flags u32 {
+    SOFTWARE :: cast(u32) (1); // < The renderer is a software fallback
+    SDL_RENDERER_SOFTWARE :: SOFTWARE;
+    // < The renderer uses hardware
+    //                                                     acceleration
+    ACCELERATED :: cast(u32) (2);
+    SDL_RENDERER_ACCELERATED :: ACCELERATED;
+    // < Present is synchronized
+    //                                                     with the refresh rate
+    PRESENTVSYNC :: cast(u32) (4);
+    SDL_RENDERER_PRESENTVSYNC :: PRESENTVSYNC;
+    // < The renderer supports
+    //                                                     rendering to texture
+    TARGETTEXTURE :: cast(u32) (8);
+    SDL_RENDERER_TARGETTEXTURE :: TARGETTEXTURE;
+}
+
+SDL_RENDERER_SOFTWARE :: 1;
 SDL_RENDERER_ACCELERATED :: 2;
-// < Present is synchronized
-//                                                     with the refresh rate
 SDL_RENDERER_PRESENTVSYNC :: 4;
-// < The renderer supports
-//                                                     rendering to texture
 SDL_RENDERER_TARGETTEXTURE :: 8;
 
 // Information on the capabilities of a render driver or context.
@@ -15856,25 +17999,60 @@ SDL_Vertex :: struct {
 }
 
 // The scaling mode for a texture.
-SDL_ScaleMode :: u32;
-SDL_ScaleModeNearest :: 0; // < nearest pixel sampling
-SDL_ScaleModeLinear :: 1; // < linear filtering
-SDL_ScaleModeBest :: 2; // < anisotropic filtering
+SDL_ScaleMode :: enum u32 {
+    Nearest :: cast(u32) (0); // < nearest pixel sampling
+    SDL_ScaleModeNearest :: Nearest;
+    Linear :: cast(u32) (1); // < linear filtering
+    SDL_ScaleModeLinear :: Linear;
+    Best :: cast(u32) (2); // < anisotropic filtering
+    SDL_ScaleModeBest :: Best;
+}
+
+SDL_ScaleModeNearest :: 0;
+SDL_ScaleModeLinear :: 1;
+SDL_ScaleModeBest :: 2;
+
 // The access pattern allowed for a texture.
-SDL_TextureAccess :: u32;
-SDL_TEXTUREACCESS_STATIC :: 0; // < Changes rarely, not lockable
-SDL_TEXTUREACCESS_STREAMING :: 1; // < Changes frequently, lockable
-SDL_TEXTUREACCESS_TARGET :: 2; // < Texture can be used as a render target
+SDL_TextureAccess :: enum u32 {
+    STATIC :: cast(u32) (0); // < Changes rarely, not lockable
+    SDL_TEXTUREACCESS_STATIC :: STATIC;
+    STREAMING :: cast(u32) (1); // < Changes frequently, lockable
+    SDL_TEXTUREACCESS_STREAMING :: STREAMING;
+    TARGET :: cast(u32) (2); // < Texture can be used as a render target
+    SDL_TEXTUREACCESS_TARGET :: TARGET;
+}
+
+SDL_TEXTUREACCESS_STATIC :: 0;
+SDL_TEXTUREACCESS_STREAMING :: 1;
+SDL_TEXTUREACCESS_TARGET :: 2;
+
 // The texture channel modulation used in SDL_RenderCopy().
-SDL_TextureModulate :: u32;
-SDL_TEXTUREMODULATE_NONE :: 0; // < No modulation
-SDL_TEXTUREMODULATE_COLOR :: 1; // < srcC = srcC * color
-SDL_TEXTUREMODULATE_ALPHA :: 2; // < srcA = srcA * alpha
+SDL_TextureModulate :: enum u32 {
+    NONE :: cast(u32) (0); // < No modulation
+    SDL_TEXTUREMODULATE_NONE :: NONE;
+    COLOR :: cast(u32) (1); // < srcC = srcC * color
+    SDL_TEXTUREMODULATE_COLOR :: COLOR;
+    ALPHA :: cast(u32) (2); // < srcA = srcA * alpha
+    SDL_TEXTUREMODULATE_ALPHA :: ALPHA;
+}
+
+SDL_TEXTUREMODULATE_NONE :: 0;
+SDL_TEXTUREMODULATE_COLOR :: 1;
+SDL_TEXTUREMODULATE_ALPHA :: 2;
+
 // Flip constants for SDL_RenderCopyEx
-SDL_RendererFlip :: u32;
-SDL_FLIP_NONE :: 0; // < Do not flip
-SDL_FLIP_HORIZONTAL :: 1; // < flip horizontally
-SDL_FLIP_VERTICAL :: 2; // < flip vertically
+SDL_RendererFlip :: enum u32 {
+    NONE :: cast(u32) (0); // < Do not flip
+    SDL_FLIP_NONE :: NONE;
+    HORIZONTAL :: cast(u32) (1); // < flip horizontally
+    SDL_FLIP_HORIZONTAL :: HORIZONTAL;
+    VERTICAL :: cast(u32) (2); // < flip vertically
+    SDL_FLIP_VERTICAL :: VERTICAL;
+}
+
+SDL_FLIP_NONE :: 0;
+SDL_FLIP_HORIZONTAL :: 1;
+SDL_FLIP_VERTICAL :: 2;
 // A structure representing rendering state
 SDL_Renderer :: struct {} // Native incomplete type; pointers only.
 // An efficient driver-specific representation of pixel data
@@ -15929,7 +18107,7 @@ SDL_GetRenderDriverInfo :: (index: s32, info: *SDL_RendererInfo) -> s32 #c_call 
 // See also: SDL_CreateRenderer
 //
 // See also: SDL_CreateWindow
-SDL_CreateWindowAndRenderer :: (width: s32, height: s32, window_flags: Uint32, window: **SDL_Window, renderer: **SDL_Renderer) -> s32 #c_call #foreign SDL2;
+SDL_CreateWindowAndRenderer :: (width: s32, height: s32, window_flags: SDL_WindowFlags, window: **SDL_Window, renderer: **SDL_Renderer) -> s32 #c_call #foreign SDL2;
 // Create a 2D rendering context for a window.
 //
 // - window: the window where rendering is displayed.
@@ -15950,7 +18128,7 @@ SDL_CreateWindowAndRenderer :: (width: s32, height: s32, window_flags: Uint32, w
 // See also: SDL_GetNumRenderDrivers
 //
 // See also: SDL_GetRendererInfo
-SDL_CreateRenderer :: (window: *SDL_Window, index: s32, flags: Uint32) -> *SDL_Renderer #c_call #foreign SDL2;
+SDL_CreateRenderer :: (window: *SDL_Window, index: s32, flags: SDL_RendererFlags) -> *SDL_Renderer #c_call #foreign SDL2;
 // Create a 2D software rendering context for a surface.
 //
 // Two other API which can be used to create SDL_Renderer: SDL_CreateRenderer() and
@@ -17531,15 +19709,22 @@ SDL_CreateShapedWindow :: (title: *u8, x: u32, y: u32, w: u32, h: u32, flags: Ui
 //
 // See also: SDL_CreateShapedWindow
 SDL_IsShapedWindow :: (window: *SDL_Window) -> SDL_bool #c_call #foreign SDL2;
+
 // An enum denoting the specific type of contents present in an SDL_WindowShapeParams union.
-WindowShapeMode :: u32;
-// The default mode, a binarized alpha cutoff of 1.
+WindowShapeMode :: enum u32 {
+    // The default mode, a binarized alpha cutoff of 1.
+    ShapeModeDefault :: cast(u32) (0);
+    // A binarized alpha cutoff with a given integer value.
+    ShapeModeBinarizeAlpha :: cast(u32) (1);
+    // A binarized alpha cutoff with a given integer value, but with the opposite comparison.
+    ShapeModeReverseBinarizeAlpha :: cast(u32) (2);
+    // A color key is applied.
+    ShapeModeColorKey :: cast(u32) (3);
+}
+
 ShapeModeDefault :: 0;
-// A binarized alpha cutoff with a given integer value.
 ShapeModeBinarizeAlpha :: 1;
-// A binarized alpha cutoff with a given integer value, but with the opposite comparison.
 ShapeModeReverseBinarizeAlpha :: 2;
-// A color key is applied.
 ShapeModeColorKey :: 3;
 
 // A union containing parameters for shaped windows.
@@ -17907,7 +20092,7 @@ SDL_OpenURL :: (url: *u8) -> s32 #c_call #foreign SDL2;
 // See also: SDL_SetMainReady
 //
 // See also: SDL_WasInit
-SDL_Init :: (flags: Uint32) -> s32 #c_call #foreign SDL2;
+SDL_Init :: (flags: SDL_InitFlags) -> s32 #c_call #foreign SDL2;
 // Compatibility function to initialize the SDL library.
 //
 // In SDL2, this function and SDL_Init() are interchangeable.
@@ -17924,7 +20109,7 @@ SDL_Init :: (flags: Uint32) -> s32 #c_call #foreign SDL2;
 // See also: SDL_Quit
 //
 // See also: SDL_QuitSubSystem
-SDL_InitSubSystem :: (flags: Uint32) -> s32 #c_call #foreign SDL2;
+SDL_InitSubSystem :: (flags: SDL_InitFlags) -> s32 #c_call #foreign SDL2;
 // Shut down specific SDL subsystems.
 //
 // If you start a subsystem using a call to that subsystem's init function (for example
@@ -17942,7 +20127,7 @@ SDL_InitSubSystem :: (flags: Uint32) -> s32 #c_call #foreign SDL2;
 // See also: SDL_InitSubSystem
 //
 // See also: SDL_Quit
-SDL_QuitSubSystem :: (flags: Uint32) -> void #c_call #foreign SDL2;
+SDL_QuitSubSystem :: (flags: SDL_InitFlags) -> void #c_call #foreign SDL2;
 // Get a mask of the specified subsystems which are currently initialized.
 //
 // - flags: any of the flags used by SDL_Init(); see SDL_Init for details.
@@ -17959,7 +20144,7 @@ SDL_QuitSubSystem :: (flags: Uint32) -> void #c_call #foreign SDL2;
 // See also: SDL_Init
 //
 // See also: SDL_InitSubSystem
-SDL_WasInit :: (flags: Uint32) -> Uint32 #c_call #foreign SDL2;
+SDL_WasInit :: (flags: SDL_InitFlags) -> Uint32 #c_call #foreign SDL2;
 // Clean up all initialized subsystems.
 //
 // You should call this function even if you have already shutdown each initialized subsystem with
@@ -17980,6 +20165,39 @@ SDL_WasInit :: (flags: Uint32) -> Uint32 #c_call #foreign SDL2;
 //
 // See also: SDL_QuitSubSystem
 SDL_Quit :: () -> void #c_call #foreign SDL2;
+
+// name SDL_INIT_*
+//
+// These are the flags which may be passed to SDL_Init(). You should specify the subsystems which
+// you will be using in your application.
+//
+// {
+SDL_InitFlags :: enum_flags u32 {
+    // name SDL_INIT_*
+    //
+    // These are the flags which may be passed to SDL_Init(). You should specify the subsystems which
+    // you will be using in your application.
+    //
+    // {
+    TIMER :: cast(u32) (0x00000001);
+    SDL_INIT_TIMER :: TIMER;
+    AUDIO :: cast(u32) (0x00000010);
+    SDL_INIT_AUDIO :: AUDIO;
+    VIDEO :: cast(u32) (0x00000020); // < SDL_INIT_VIDEO implies SDL_INIT_EVENTS
+    SDL_INIT_VIDEO :: VIDEO;
+    JOYSTICK :: cast(u32) (0x00000200); // < SDL_INIT_JOYSTICK implies SDL_INIT_EVENTS
+    SDL_INIT_JOYSTICK :: JOYSTICK;
+    HAPTIC :: cast(u32) (0x00001000);
+    SDL_INIT_HAPTIC :: HAPTIC;
+    GAMECONTROLLER :: cast(u32) (0x00002000); // < SDL_INIT_GAMECONTROLLER implies SDL_INIT_JOYSTICK
+    SDL_INIT_GAMECONTROLLER :: GAMECONTROLLER;
+    EVENTS :: cast(u32) (0x00004000);
+    SDL_INIT_EVENTS :: EVENTS;
+    SENSOR :: cast(u32) (0x00008000);
+    SDL_INIT_SENSOR :: SENSOR;
+    NOPARACHUTE :: cast(u32) (0x00100000); // < compatibility; this flag is ignored.
+    SDL_INIT_NOPARACHUTE :: NOPARACHUTE;
+}
 
 #scope_file
 #import "Basic";

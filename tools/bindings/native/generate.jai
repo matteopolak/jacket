@@ -50,6 +50,16 @@ Module :: struct {
     typedef_enums_from_macros: [][3] string;
     // C enums whose values are bits to combine are written as `enum_flags`.
     bit_enums_are_flags: bool;
+    // C enums are enums, and each member is also an untyped integer constant under its C name, as C programs use them
+    // (`Bindings_Generator`'s `enum_values_as_constants`).
+    enum_constants: bool;
+    // Integer parameters written as another type, as {function, parameter, type}: a parameter the header takes as a plain
+    // integer that holds the values of an enum or `enum_flags` the module declares.
+    parameter_types: [][3] string;
+    // The same for members of records, as {record, member, type}; a `*` in the record's name stands for any text.
+    member_types: [][3] string;
+    // Typedefs of an integer written as an enum the module declares, as {typedef, enum}.
+    typedef_types: [][2] string;
     // The headers are in the macOS SDK, which the `sdk` pin names.
     host_sdk: bool;
     // Headers whose path holds one of these are bound although they are system headers, as the umbrella header's own.
@@ -244,7 +254,24 @@ MODULES :: Module.[
     },
     .{
         name = "SDL",
-        c_enums = true,
+        enum_constants = true,
+        bit_enums_are_flags = true,
+        // The `SDL_INIT_*` macros are the flags of `SDL_Init`, which the headers take as an integer.
+        typedef_enums_from_macros = .[.["SDL_InitFlags", "SDL_INIT_", "/sdl.h"]],
+        // The last value of each (`SDL_NUM_SCANCODES`) hides the prefix the others share.
+        enum_prefixes = .[.["SDL_Scancode", "SDL_SCANCODE_"], .["SDL_SystemCursor", "SDL_SYSTEM_CURSOR_"], .["SDL_LogPriority", "SDL_LOG_PRIORITY_"]],
+        parameter_types = .[
+            .["SDL_Init", "flags", "SDL_InitFlags"],
+            .["SDL_InitSubSystem", "flags", "SDL_InitFlags"],
+            .["SDL_QuitSubSystem", "flags", "SDL_InitFlags"],
+            .["SDL_WasInit", "flags", "SDL_InitFlags"],
+            .["SDL_CreateWindow", "flags", "SDL_WindowFlags"],
+            .["SDL_CreateWindowAndRenderer", "window_flags", "SDL_WindowFlags"],
+            .["SDL_CreateRenderer", "flags", "SDL_RendererFlags"],
+        ],
+        // The `type` of an event is one of `SDL_EventType`, and `SDL_Keycode` is the keys' enum.
+        member_types = .[.["SDL_*Event", "type", "SDL_EventType"]],
+        typedef_types = .[.["SDL_Keycode", "SDL_KeyCode"]],
         folder = "sdl2-runtime-headers/include/SDL2",
         headers = .["SDL.h"],
         // Their members depend on the windowing system: `SDL_syswm` declares them for each.
@@ -255,7 +282,7 @@ MODULES :: Module.[
     .{
         // The window handles of `SDL_GetWindowWMInfo`, read once per windowing system (`declarations/syswm-<os>.jai`).
         name = "SDL_syswm",
-        c_enums = true,
+        enum_constants = true,
         folder = "sdl2-runtime-headers/include/SDL2",
         // The header alone is staged in a folder of its own (`generate.py`), so that the SDL headers it includes are system headers and stay unbound.
         headers = .["@sdl_syswm/SDL_syswm.h"],
@@ -561,6 +588,8 @@ main :: () {
         options.strip_enum_prefixes = false;
         options.auto_detect_enum_prefixes = false;
     }
+
+    if module.enum_constants options.enum_values_as_constants = true;
 
     if module.typed_enums {
         options.c_enum_emulation = true;
@@ -916,6 +945,13 @@ adjust_parameters :: (state: *Visit_State, decl: *B.Declaration) {
             if entry.default_value != "-" && !argument.expression argument.expression = B.create_literal(entry.default_value);
         }
 
+        for entry: state.module.parameter_types {
+            if entry[0] != decl.name || entry[1] != argument.name continue;
+
+            assert(is_plain_integer(argument.type), "% of % is not an integer", entry[1], entry[0]);
+            rename_type(state, argument, entry[2]);
+        }
+
         for entry: state.metadata_parameters {
             if entry[0] != decl.name || entry[1] != argument.name || !is_plain_integer(argument.type) continue;
 
@@ -949,6 +985,17 @@ is_optional_argument :: (function: *B.Declaration, argument: *B.Declaration, dat
     return false;
 }
 
+// Whether `name` matches `pattern`, in which a `*` stands for any text.
+matches_pattern :: (pattern: string, name: string) -> bool {
+    star := find_index_from_left(pattern, #char "*");
+    if star < 0 return pattern == name;
+
+    prefix := slice(pattern, 0, star);
+    suffix := slice(pattern, star + 1, pattern.count - star - 1);
+
+    return name.count >= prefix.count + suffix.count && begins_with(name, prefix) && ends_with(name, suffix);
+}
+
 omitted_by_prefix :: (module: *Module, name: string) -> bool {
     for module.omit_prefixes if begins_with(name, it) return true;
 
@@ -965,6 +1012,24 @@ omitted_by_path :: (module: *Module, decl: *B.Declaration) -> bool {
     for module.omit_paths if contains(location, it) return true;
 
     return false;
+}
+
+// Writes the integer members of records and the integer typedefs that the module's `member_types` and `typedef_types`
+// name as the enums it declares. `parent` is the record of a member, and null for a typedef.
+apply_enum_types :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Declaration) {
+    if parent && decl.kind == .DECLARATION {
+        for state.module.member_types {
+            if it[1] != decl.name || !matches_pattern(it[0], parent.name) continue;
+
+            assert(is_plain_integer(decl.type), "% of % is not an integer", it[1], parent.name);
+            rename_type(state, decl, it[2]);
+        }
+    }
+
+    if !parent && decl.kind == .TYPEDEF for state.module.typedef_types if it[0] == decl.name {
+        assert(is_plain_integer(decl.type), "% is not an integer", it[0]);
+        rename_type(state, decl, it[1]);
+    }
 }
 
 visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
@@ -1029,6 +1094,8 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
     if !parent && (decl.kind == .STRUCT || decl.kind == .DECLARATION) for state.module.renames if it[0] == decl.name decl.output_name = it[1];
 
     if !parent && decl.kind == .FUNCTION adjust_parameters(state, decl);
+
+    apply_enum_types(state, decl, parent);
 
     if parent return .RECURSE;
 

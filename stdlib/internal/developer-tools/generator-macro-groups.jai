@@ -77,6 +77,10 @@ Typedef_Macro_Enum :: struct {
     // For `existing`: the names the macros give its values, such as `CLOCK_MONOTONIC` for `_CLOCK_MONOTONIC`.
     aliases: [..] Enum_Value_Alias;
     members: [..] *Declaration;
+    // For a typedef the headers do not declare: the enum's name and the values of its members, which set its integer
+    // type and whether it is flags.
+    name: string;
+    values: [..] s64;
 }
 
 // The typedefs named by the options' `typedef_enums_from_macros`, each with the macros of its header under its
@@ -125,7 +129,13 @@ gr_typedef_macro_enums :: (generator: *Generator, options: *Generate_Bindings_Op
             continue;
         }
 
-        if !typedef continue;
+        if !typedef {
+            standalone := gr_standalone_macro_enum(rule, generator, *known);
+            if standalone.members.count array_add(*result, standalone);
+            else gr_free_typedef_macro_enum(standalone);
+
+            continue;
+        }
 
         type := gm_underlying(typedef.type);
         if !type || type.number_flags & .FLOAT || type.pointer_to continue;
@@ -152,11 +162,35 @@ gr_typedef_macro_enums :: (generator: *Generator, options: *Generate_Bindings_Op
     return result;
 }
 
-gr_free_typedef_macro_enums :: (enums: [..] Typedef_Macro_Enum) {
-    for enumeration: enums {
-        array_free(enumeration.members);
-        array_free(enumeration.aliases);
+// The enum that `rule` of `typedef_enums_from_macros` writes when the headers declare no typedef of its name: the
+// macros of the header under the prefix whose values are integers that an enum of 32 bits holds.
+gr_standalone_macro_enum :: (rule: [3] string, generator: *Generator, known: *GR_Table.Table(string, *Declaration)) -> Typedef_Macro_Enum {
+    entry: Typedef_Macro_Enum;
+    entry.name = rule[0];
+
+    for declaration: generator.global_scope.members {
+        if declaration.kind != .MACRO_DEFINITION || declaration.macro_value_result != .KEEP continue;
+        if !GR_String.begins_with(declaration.name, rule[1]) || declaration.name.count == rule[1].count continue;
+        if !declaration.location.file || !GR_String.contains(to_string(declaration.location), rule[2]) continue;
+
+        value, ok := gr_macro_integer(declaration, known, 0);
+        if !ok || value < -0x80000000 || value > 0xffffffff continue;
+
+        array_add(*entry.members, declaration);
+        array_add(*entry.values, value);
     }
+
+    return entry;
+}
+
+gr_free_typedef_macro_enum :: (enumeration: Typedef_Macro_Enum) {
+    array_free(enumeration.members);
+    array_free(enumeration.aliases);
+    array_free(enumeration.values);
+}
+
+gr_free_typedef_macro_enums :: (enums: [..] Typedef_Macro_Enum) {
+    for enumeration: enums gr_free_typedef_macro_enum(enumeration);
 
     array_free(enums);
 }
@@ -220,8 +254,9 @@ gr_single_bit :: (value: s64) -> bool {
 
 // Whether the values of `group` are the bits of a flags type: at least three single bits, every other value zero or
 // a combination of those bits, and at most a quarter as many combinations as single bits (a sequence such as
-// 1, 2, 3, 4, 5 has many combinations and is not flags).
-gr_group_is_flags :: (group: *Inferred_Macro_Group) -> bool {
+// 1, 2, 3, 4, 5 has many combinations and is not flags). With `own_bits`, a combination may add bits of its own, as
+// `SDL_WINDOW_FULLSCREEN_DESKTOP` adds 0x1000 to `SDL_WINDOW_FULLSCREEN`; it must still include one of the single bits.
+gr_group_is_flags :: (group: *Inferred_Macro_Group, own_bits := false) -> bool {
     bits: s64;
     single := 0;
     combined := 0;
@@ -234,14 +269,15 @@ gr_group_is_flags :: (group: *Inferred_Macro_Group) -> bool {
     if single < 3 return false;
 
     for value: group.values {
-        if value < 0 || value & ~bits return false;
+        if value < 0 || (value & ~bits && !(own_bits && value & bits)) return false;
         if value && !gr_single_bit(value) combined += 1;
     }
 
     return combined * 4 <= single;
 }
 
-// Marks the C enum `enumeration` as flags when its values, all integer literals, are bits to combine.
+// Marks the C enum `enumeration` as flags when its values, all integer literals, are bits to combine. An enum named
+// for its flags (`SDL_WindowFlags`) may have combinations that add bits of their own.
 gr_infer_flag_enum :: (enumeration: *Enum) {
     if enumeration.flags & .IS_ENUM_FLAGS || enumeration.enumerates.count < 3 return;
 
@@ -259,7 +295,7 @@ gr_infer_flag_enum :: (enumeration: *Enum) {
         else return;
     }
 
-    if gr_group_is_flags(*group) enumeration.flags |= .IS_ENUM_FLAGS;
+    if gr_group_is_flags(*group, GR_String.ends_with(enumeration.name, "Flags") || GR_String.ends_with(enumeration.name, "_flags")) enumeration.flags |= .IS_ENUM_FLAGS;
 }
 
 // Whether the values of `group` fit the integer type an enum of it is written with.
