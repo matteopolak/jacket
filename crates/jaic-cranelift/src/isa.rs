@@ -48,7 +48,8 @@ fn triple(target: Target, options: &Options) -> R<String> {
 /// register allocator (half the compile time of the default one), position-independent code
 /// (outside Windows),
 /// frame records in every function (Apple's ABI needs them, and stack walks follow them), and
-/// several scalar results returned however many registers they need. Windows frames larger than
+/// several scalar results returned however many registers they need, and 128-bit integers passed as
+/// LLVM passes them. Windows frames larger than
 /// a page probe each page as they grow, since the stack is committed one guard page at a time.
 pub(crate) fn target_isa(target: Target, options: &Options) -> R<OwnedTargetIsa> {
     arch(target)?;
@@ -79,6 +80,9 @@ pub(crate) fn target_isa(target: Target, options: &Options) -> R<OwnedTargetIsa>
             },
         ),
         ("enable_multi_ret_implicit_sret", "true"),
+        // `s128` and `u128` arguments and results pass as LLVM passes them, so calls to
+        // compiler-rt's 128-bit routines (and to LLVM-built code) agree on where the halves go.
+        ("enable_llvm_abi_extensions", "true"),
         // Linux objects carry `.eh_frame` and Windows ones `.pdata`/`.xdata` (`unwind.rs`);
         // macOS unwinds by frame pointers.
         (
