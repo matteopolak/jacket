@@ -24,7 +24,7 @@ pub enum AtomicOp {
 }
 
 /// The fence of an [`Intrinsic::X86Fence`]: `Load` is `lfence`, `Store` is `sfence` and `Full` is `mfence`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum X86Fence {
     Load,
     Store,
@@ -32,7 +32,7 @@ pub enum X86Fence {
 }
 
 /// The hint of an [`Intrinsic::X86Prefetch`]: `T0`, `T1` and `T2` are `prefetcht0` to `prefetcht2`, and `NonTemporal` is `prefetchnta`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum X86Prefetch {
     T0,
     T1,

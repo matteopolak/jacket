@@ -420,36 +420,105 @@ impl Cx<'_, '_> {
         })
     }
 
-    /// The x86-64 machine instructions: `cpuid` (leaf, subleaf: eax, ebx, ecx, edx) and `xgetbv`
-    /// (index: edx, eax) through helpers that store their results in a stack slot to read back;
-    /// the others are not compiled.
+    /// The x86-64 machine instructions, each a small helper function (`data::Helper`) because
+    /// Cranelift has no operation for them. `cpuid` (leaf, subleaf: eax, ebx, ecx, edx),
+    /// `xgetbv` (index: edx, eax) and `rdtscp` (timestamp, `IA32_TSC_AUX`) store their extra
+    /// results in a stack slot to read back, as does the success flag of `rdrand` and `rdseed`;
+    /// `syscall` reads its number and arguments from one.
     fn x86_machine(&mut self, op: Intrinsic, args: &[Val]) -> R<Vec<Value>> {
-        if !self.sh.arch.is_x86_64() || !matches!(op, Intrinsic::CpuId | Intrinsic::X86Xgetbv) {
+        if !self.sh.arch.is_x86_64() {
             return Err(self.unsupported(format!("the `#asm` instruction {op:?}")));
         }
 
-        let (helper, count) = if op == Intrinsic::CpuId {
-            (Helper::CpuId, 4)
-        } else {
-            (Helper::Xgetbv, 2)
-        };
-        let out = self.call_temp(16, 4);
-        let mut call = Vec::with_capacity(3);
+        let flags = MemFlagsData::new();
 
-        for &a in args {
-            call.push(self.get(a)?);
+        match op {
+            Intrinsic::CpuId | Intrinsic::X86Xgetbv => {
+                let (helper, count) = if op == Intrinsic::CpuId {
+                    (Helper::CpuId, 4)
+                } else {
+                    (Helper::Xgetbv, 2)
+                };
+                let out = self.call_temp(16, 4);
+                let mut call = Vec::with_capacity(3);
+
+                for &a in args {
+                    call.push(self.get(a)?);
+                }
+
+                call.push(out);
+                self.call_helper(helper, &call);
+
+                Ok((0..count)
+                    .map(|i| self.b.ins().load(types::I32, flags, out, 4 * i))
+                    .collect())
+            }
+            Intrinsic::X86Timestamp {
+                aux: false,
+            } => Ok(self.call_helper(Helper::CycleCounter, &[])),
+            Intrinsic::X86Timestamp {
+                aux: true,
+            } => {
+                let out = self.call_temp(16, 4);
+                let timestamp = self.call_helper(Helper::Rdtscp, &[out])[0];
+                let aux = self.b.ins().load(types::I32, flags, out, 0);
+
+                Ok(vec![timestamp, aux])
+            }
+            Intrinsic::X86Random {
+                seed,
+                width,
+            } => {
+                let bits = match width {
+                    Ty::I16 => 16,
+                    Ty::I32 => 32,
+                    Ty::I64 => 64,
+                    _ => return Err(self.unsupported("an x86 random instruction of this width")),
+                };
+                let out = self.call_temp(16, 4);
+                let result = self.call_helper(
+                    Helper::Random {
+                        seed,
+                        bits,
+                    },
+                    &[out],
+                )[0];
+                let value = if bits == 64 {
+                    result
+                } else {
+                    self.b.ins().ireduce(clif_ty(width)?, result)
+                };
+                let carry = self.b.ins().load(types::I8, flags, out, 0);
+
+                Ok(vec![value, carry])
+            }
+            Intrinsic::X86Fence(kind) => {
+                self.call_helper(Helper::Fence(kind), &[]);
+                Ok(vec![])
+            }
+            Intrinsic::X86Pause => {
+                self.call_helper(Helper::Pause, &[]);
+                Ok(vec![])
+            }
+            Intrinsic::X86Prefetch(hint) => {
+                let address = self.get(args[0])?;
+
+                self.call_helper(Helper::Prefetch(hint), &[address]);
+                Ok(vec![])
+            }
+            Intrinsic::Syscall => {
+                let words = self.call_temp(8 * args.len() as u64, 8);
+
+                for (i, &a) in args.iter().enumerate() {
+                    let word = self.get(a)?;
+
+                    self.b.ins().store(flags, word, words, 8 * i as i32);
+                }
+
+                Ok(self.call_helper(Helper::Syscall, &[words]))
+            }
+            _ => unreachable!("dispatched only for the x86 machine instructions"),
         }
-
-        call.push(out);
-        self.call_helper(helper, &call);
-
-        Ok((0..count)
-            .map(|i| {
-                self.b
-                    .ins()
-                    .load(types::I32, MemFlagsData::new(), out, 4 * i)
-            })
-            .collect())
     }
 
     fn unary(

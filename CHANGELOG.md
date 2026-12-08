@@ -13,6 +13,7 @@ Standard library citations are links, and `jaifmt` writes keyword flags without 
 ### Fixes
 
 - Unoptimized builds that use `s128` or `u128` are written by Cranelift instead of LLVM.
+- Unoptimized x86-64 builds with `#asm` `pause`, fences, prefetch, `rdtsc`, `rdrand` or `syscall` use Cranelift, not LLVM.
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
 - `SDL` declares its C enums as types, so `.RESIZABLE`, `.ACCELERATED` and `SDL_WindowFlags.SDL_WINDOW_RESIZABLE` work and the C names stay integer constants.
 - `POSIX` declares `clockid_t` as an enum on Linux, Android and macOS, so `clockid_t.MONOTONIC` and `clockid_t.CLOCK_MONOTONIC` both work.

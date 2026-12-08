@@ -224,7 +224,7 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
                 id,
                 name: format!("{helper:?}"),
                 alignment: 16,
-                code: code.to_vec(),
+                code: code.into_owned(),
                 relocs: Vec::new(),
                 debug: None,
                 unwind: None,
@@ -478,7 +478,6 @@ fn uncompilable(program: &Program, arch: jaic::abi::Arch, inst: &jaic::ir::Inst)
                     .to_string()
             }
             Intrinsic::StringCompare(..) => format!("the `#asm` SIMD operation {:?}", call.op),
-            Intrinsic::CpuId | Intrinsic::X86Xgetbv if arch.is_x86_64() => return None,
             Intrinsic::CpuId
             | Intrinsic::X86Xgetbv
             | Intrinsic::X86Timestamp {
@@ -490,7 +489,11 @@ fn uncompilable(program: &Program, arch: jaic::abi::Arch, inst: &jaic::ir::Inst)
             | Intrinsic::X86Fence(_)
             | Intrinsic::X86Pause
             | Intrinsic::X86Prefetch(_)
-            | Intrinsic::Syscall => format!("the `#asm` instruction {:?}", call.op),
+            | Intrinsic::Syscall
+                if !arch.is_x86_64() =>
+            {
+                format!("the `#asm` instruction {:?}", call.op)
+            }
             _ => return None,
         },
         _ => return None,

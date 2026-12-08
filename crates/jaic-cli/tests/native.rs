@@ -22,6 +22,8 @@ mod plugins_and_links;
 mod wasm_target;
 #[path = "native/wide_scalars.rs"]
 mod wide_scalars;
+#[path = "native/x86_machine.rs"]
+mod x86_machine;
 
 const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
