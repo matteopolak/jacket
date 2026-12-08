@@ -17352,18 +17352,30 @@ NS :: enum s32 {
 }
 
 clockid_t :: enum s32 {
-    CLOCK_REALTIME :: cast(s32) (0x0);
-    CLOCK_MONOTONIC :: cast(s32) (1);
-    CLOCK_PROCESS_CPUTIME_ID :: cast(s32) (2);
-    CLOCK_THREAD_CPUTIME_ID :: cast(s32) (3);
-    CLOCK_MONOTONIC_RAW :: cast(s32) (4);
-    CLOCK_REALTIME_COARSE :: cast(s32) (5);
-    CLOCK_MONOTONIC_COARSE :: cast(s32) (6);
-    CLOCK_BOOTTIME :: cast(s32) (7);
-    CLOCK_REALTIME_ALARM :: cast(s32) (8);
-    CLOCK_BOOTTIME_ALARM :: cast(s32) (9);
-    CLOCK_SGI_CYCLE :: cast(s32) (10);
-    CLOCK_TAI :: cast(s32) (11);
+    REALTIME :: cast(s32) (0x0);
+    CLOCK_REALTIME :: REALTIME;
+    MONOTONIC :: cast(s32) (1);
+    CLOCK_MONOTONIC :: MONOTONIC;
+    PROCESS_CPUTIME_ID :: cast(s32) (2);
+    CLOCK_PROCESS_CPUTIME_ID :: PROCESS_CPUTIME_ID;
+    THREAD_CPUTIME_ID :: cast(s32) (3);
+    CLOCK_THREAD_CPUTIME_ID :: THREAD_CPUTIME_ID;
+    MONOTONIC_RAW :: cast(s32) (4);
+    CLOCK_MONOTONIC_RAW :: MONOTONIC_RAW;
+    REALTIME_COARSE :: cast(s32) (5);
+    CLOCK_REALTIME_COARSE :: REALTIME_COARSE;
+    MONOTONIC_COARSE :: cast(s32) (6);
+    CLOCK_MONOTONIC_COARSE :: MONOTONIC_COARSE;
+    BOOTTIME :: cast(s32) (7);
+    CLOCK_BOOTTIME :: BOOTTIME;
+    REALTIME_ALARM :: cast(s32) (8);
+    CLOCK_REALTIME_ALARM :: REALTIME_ALARM;
+    BOOTTIME_ALARM :: cast(s32) (9);
+    CLOCK_BOOTTIME_ALARM :: BOOTTIME_ALARM;
+    SGI_CYCLE :: cast(s32) (10);
+    CLOCK_SGI_CYCLE :: SGI_CYCLE;
+    TAI :: cast(s32) (11);
+    CLOCK_TAI :: TAI;
 }
 
 re_guts :: struct {} // Native incomplete type; pointers only.

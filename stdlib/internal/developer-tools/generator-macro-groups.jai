@@ -74,6 +74,8 @@ Typedef_Macro_Enum :: struct {
     typedef: *Declaration;
     // Set when the header already declares the typedef as a C enum: its members only keep their names.
     existing: *Enum;
+    // For `existing`: the names the macros give its values, such as `CLOCK_MONOTONIC` for `_CLOCK_MONOTONIC`.
+    aliases: [..] Enum_Value_Alias;
     members: [..] *Declaration;
 }
 
@@ -105,7 +107,21 @@ gr_typedef_macro_enums :: (generator: *Generator, options: *Generate_Bindings_Op
         }
 
         if declared {
-            array_add(*result, Typedef_Macro_Enum.{ typedef = cast(*Declaration) declared, existing = declared });
+            entry: Typedef_Macro_Enum;
+            entry.typedef = cast(*Declaration) declared;
+            entry.existing = declared;
+
+            for value: declared.enumerates {
+                name := value.name;
+                for 1..name.count if name.count > 1 && name[0] == #char "_" name = GR_String.slice(name, 1, name.count - 1);
+
+                if name == value.name || !GR_String.begins_with(name, rule[1]) continue;
+
+                found, macro := GR_Table.table_find(*known, name);
+                if found && macro array_add(*entry.aliases, Enum_Value_Alias.{ value = value, name = name });
+            }
+
+            array_add(*result, entry);
             continue;
         }
 
@@ -137,7 +153,11 @@ gr_typedef_macro_enums :: (generator: *Generator, options: *Generate_Bindings_Op
 }
 
 gr_free_typedef_macro_enums :: (enums: [..] Typedef_Macro_Enum) {
-    for enumeration: enums array_free(enumeration.members);
+    for enumeration: enums {
+        array_free(enumeration.members);
+        array_free(enumeration.aliases);
+    }
+
     array_free(enums);
 }
 

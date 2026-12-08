@@ -27,8 +27,8 @@ Generator :: struct {
 
     // Macros and other declarations that need a second pass.
     enum_macros: [..] *Enum;
-    // The enums that replace integer typedefs (`typedef_enums_from_macros`): their members keep the macros' names.
-    typedef_macro_enums: [..] *Enum;
+    // Names a value of an enum of `typedef_enums_from_macros` is also written under, as constants beside it.
+    enum_value_aliases: [..] Enum_Value_Alias;
     macro_token_replacements: [..] Replacement;
     extern_declarations: [..] *Declaration;
     anon_declarations: [..] *Declaration;
@@ -89,6 +89,13 @@ Generator :: struct {
 ComUuid :: struct {
     name: string;
     uuid: string;
+}
+
+#scope_module
+// A constant that names `value` inside its enum.
+Enum_Value_Alias :: struct {
+    value: *Declaration;
+    name: string;
 }
 
 #scope_file

@@ -1,7 +1,7 @@
 // test: only(.LINUX,.MACOS)
 // With `typedef_enums_from_macros`, an integer typedef is written as an enum of the integer type whose members are the
-// macros of a header under a prefix, named as in the header. The macros stay constants, a macro with the prefix whose
-// value does not fit the type is not a member, and the records that use the typedef take the enum. A typedef of a C enum keeps the C names of its members, without leading `_`.
+// macros of a header under a prefix, named without the prefix and also under the macro's name. The macros stay constants, a macro with the prefix whose
+// value does not fit the type is not a member, and the records that use the typedef take the enum. A typedef of a C enum keeps its members and gets the macro that names each as an alias.
 #import "Basic";
 #import "String";
 B :: #import "Bindings_Generator";
@@ -25,14 +25,15 @@ main :: () {
     print("%\n", text);
     assert(contains(text, "clk_t :: enum s32 {"), "the typedef is an enum of its integer type");
     assert(!contains(text, "clk_t :: s32;"), "the typedef is not also written as an integer");
-    assert(contains(text, "CLK_MONO :: cast(s32) (1);"), "a member keeps the macro's name");
-    assert(contains(text, "CLK_RAW :: cast(s32) (CLK_MONO + 3);"), "a macro of macros is a member");
+    assert(contains(text, "\n MONO :: cast(s32) (1);"), "a member drops the shared prefix");
+    assert(contains(text, "\n CLK_MONO :: MONO;"), "and the macro's name is an alias of it");
+    assert(contains(text, "\n RAW :: cast(s32) (") && contains(text, "\n CLK_RAW :: RAW;"), "a macro of macros is a member");
     assert(contains(text, "\nCLK_MONO :: 1;"), "the macro stays a constant");
     assert(!contains(text, "CLKS_MASK :: cast"), "another prefix is not a member");
     assert(!contains(text, "OTHER_VALUE :: cast"), "an unrelated macro is not a member");
     assert(!contains(text, "CLK_OFFSET_NS :: cast"), "a value that does not fit the type is not a member");
     assert(contains(text, "\nCLK_OFFSET_NS :: "), "such a macro stays a constant");
-    assert(contains(text, "CLM_MONO :: cast(u32) (6);"), "the members of a C enum keep their prefix");
-    assert(!contains(text, "\n    MONO :: "), "and are not shortened");
+    assert(contains(text, "\n _CLM_MONO :: MONO;"), "a C enum keeps its aliases");
+    assert(contains(text, "\n CLM_MONO :: MONO;"), "and gets the macro's name");
     assert(contains(text, "first: clk_t"), "a record's member takes the enum");
 }

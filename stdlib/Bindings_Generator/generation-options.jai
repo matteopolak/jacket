@@ -48,9 +48,11 @@ Generate_Bindings_Options :: struct #type_info_none {
     infer_macro_enums: [..] string;
     // Integer typedefs written as an enum of the macros that name their values, as {typedef, macro prefix, header}:
     // `{"clockid_t", "CLOCK_", "/time.h"}` writes `clockid_t` as an enum of the integer type whose members are the
-    // `CLOCK_*` macros defined in a header whose path holds `/time.h`, named as in the header (`clockid_t.CLOCK_MONOTONIC`).
-    // Each macro also stays a constant, and a macro whose value is not an integer that fits the type is no member.
-    // A typedef of a C enum keeps the C names of its members, without leading `_`, instead of dropping their shared prefix.
+    // `CLOCK_*` macros defined in a header whose path holds `/time.h`, named without the shared prefix (`MONOTONIC`) and
+    // also under the macro's name (`CLOCK_MONOTONIC :: MONOTONIC;`), so both `clockid_t.MONOTONIC` and
+    // `clockid_t.CLOCK_MONOTONIC` work. Each macro also stays a constant, and a macro whose value is not an integer that
+    // fits the type is no member. A typedef of a C enum keeps its members and gets the macro that names each as a
+    // constant beside it (`CLOCK_MONOTONIC` for `_CLOCK_MONOTONIC`).
     typedef_enums_from_macros: [..][3] string;
     // Writes a C enum as an `enum_flags` when its values are bits to combine: at least three single bits and no value
     // that is not a combination of them.

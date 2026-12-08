@@ -157,6 +157,7 @@ struct tm = struct tm : tm_sec tm_min tm_hour tm_mday tm_mon tm_year tm_wday tm_
 const CLOCK_REALTIME CLOCK_MONOTONIC CLOCK_PROCESS_CPUTIME_ID
 const CLOCK_THREAD_CPUTIME_ID CLOCK_MONOTONIC_RAW CLOCK_BOOTTIME
 const clockid_t.CLOCK_REALTIME=CLOCK_REALTIME clockid_t.CLOCK_MONOTONIC=CLOCK_MONOTONIC clockid_t.CLOCK_BOOTTIME=CLOCK_BOOTTIME
+const clockid_t.REALTIME=CLOCK_REALTIME clockid_t.MONOTONIC=CLOCK_MONOTONIC clockid_t.BOOTTIME=CLOCK_BOOTTIME
 struct rlimit = struct rlimit : rlim_cur rlim_max
 struct rlimit64 = struct rlimit64 : rlim_cur rlim_max
 struct rusage = struct rusage : ru_utime ru_stime ru_maxrss ru_minflt ru_majflt ru_nvcsw ru_nivcsw
@@ -362,6 +363,8 @@ const WNOHANG WUNTRACED WCONTINUED WEXITED WSTOPPED WNOWAIT
 
 # <time.h>, <sys/resource.h>, <sys/utsname.h>, <unistd.h>
 struct tm = struct tm : tm_sec tm_min tm_hour tm_mday tm_mon tm_year tm_wday tm_yday tm_isdst tm_gmtoff tm_zone
+const clockid_t.REALTIME=CLOCK_REALTIME clockid_t.MONOTONIC=CLOCK_MONOTONIC clockid_t.MONOTONIC_RAW=CLOCK_MONOTONIC_RAW
+const clockid_t.UPTIME_RAW=CLOCK_UPTIME_RAW clockid_t.PROCESS_CPUTIME_ID=CLOCK_PROCESS_CPUTIME_ID clockid_t.THREAD_CPUTIME_ID=CLOCK_THREAD_CPUTIME_ID
 const clockid_t.CLOCK_REALTIME=CLOCK_REALTIME clockid_t.CLOCK_MONOTONIC=CLOCK_MONOTONIC clockid_t.CLOCK_MONOTONIC_RAW=CLOCK_MONOTONIC_RAW
 const clockid_t.CLOCK_UPTIME_RAW=CLOCK_UPTIME_RAW clockid_t.CLOCK_PROCESS_CPUTIME_ID=CLOCK_PROCESS_CPUTIME_ID clockid_t.CLOCK_THREAD_CPUTIME_ID=CLOCK_THREAD_CPUTIME_ID
 struct rlimit = struct rlimit : rlim_cur rlim_max

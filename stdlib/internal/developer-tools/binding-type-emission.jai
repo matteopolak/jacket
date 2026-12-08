@@ -321,6 +321,13 @@ binding_enum_body :: (builder: *String_Builder, enumeration: *Enum) -> bool {
                 print_to_builder(builder, "% :: %;\n", value.name, value.output_name);
             }
         }
+
+        for alias: generator.enum_value_aliases if alias.value == value && alias.name != value.output_name {
+            if !looks_like_valid_identifier(alias.name) || array_find(names, alias.name) continue;
+            array_add(*names, alias.name);
+            append_indentation(builder);
+            print_to_builder(builder, "% :: %;\n", alias.name, value.output_name);
+        }
     }
 
     for 0..generator.tab_depth - 2 append(builder, TAB_STRING);

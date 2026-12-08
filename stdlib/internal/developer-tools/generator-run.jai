@@ -252,9 +252,7 @@ gr_prepare_enum_names :: (declaration: *Declaration, _parent: *Declaration, _dat
             else value.output_name = shortened;
         }
 
-        generator := gm_active_generator();
-
-        compute_enum_names(enumeration, generator != null && array_find(generator.typedef_macro_enums, enumeration));
+        compute_enum_names(enumeration);
     }
 
     return .RECURSE;
@@ -304,6 +302,31 @@ gr_macro_group :: (declaration: *Declaration, options: *Generate_Bindings_Option
     }
 
     return "";
+}
+
+// Writes the enum of `entry`, an integer typedef that `typedef_enums_from_macros` names, in place of the typedef.
+gr_write_typedef_enum :: (generator: *Generator, owner: *Generator_Session.Session, entry: Typedef_Macro_Enum) {
+    for alias: entry.aliases Generator_Session.append_owned(owner, *generator.enum_value_aliases, alias);
+
+    if entry.existing return;
+
+    enumeration, _ := find_or_create_enum_for_macro(entry.typedef.name, entry.typedef);
+    if !enumeration return;
+
+    enumeration.output_name = entry.typedef.output_name;
+    enumeration.flags |= .ALIAS_ORIGINAL_NAMES;
+    enumeration.type = gm_underlying(entry.typedef.type);
+    entry.typedef.decl_flags |= .OMIT_FROM_OUTPUT;
+
+    for declaration: entry.members {
+        member := Generator_Session.new_owned(owner, Declaration);
+        member.* = declaration.*;
+        member.kind = .DECLARATION;
+        member.type = gm_enum_identifier_type(enumeration);
+        member.parent = cast(*Declaration) enumeration;
+        member.output_name = Generator_Session.copy_text(owner, get_enum_value_name(enumeration, declaration.name));
+        Generator_Session.append_owned(owner, *enumeration.enumerates, member);
+    }
 }
 
 gr_macros :: (generator: *Generator, owner: *Generator_Session.Session, options: *Generate_Bindings_Options) {
@@ -388,30 +411,7 @@ gr_macros :: (generator: *Generator, owner: *Generator_Session.Session, options:
 
     generator.global_scope.members.count = retained;
 
-    for entry: typedef_enums {
-        if entry.existing {
-            Generator_Session.append_owned(owner, *generator.typedef_macro_enums, entry.existing);
-            continue;
-        }
-
-        enumeration, _ := find_or_create_enum_for_macro(entry.typedef.name, entry.typedef);
-        if !enumeration continue;
-
-        enumeration.output_name = entry.typedef.output_name;
-        Generator_Session.append_owned(owner, *generator.typedef_macro_enums, enumeration);
-        enumeration.type = gm_underlying(entry.typedef.type);
-        entry.typedef.decl_flags |= .OMIT_FROM_OUTPUT;
-
-        for declaration: entry.members {
-            member := Generator_Session.new_owned(owner, Declaration);
-            member.* = declaration.*;
-            member.kind = .DECLARATION;
-            member.type = gm_enum_identifier_type(enumeration);
-            member.parent = cast(*Declaration) enumeration;
-            member.output_name = Generator_Session.copy_text(owner, get_enum_value_name(enumeration, declaration.name));
-            Generator_Session.append_owned(owner, *enumeration.enumerates, member);
-        }
-    }
+    for entry: typedef_enums gr_write_typedef_enum(generator, owner, entry);
 
     for enumeration: generator.enum_macros {
         if !array_find(generator.global_scope.members, cast(*Declaration) enumeration) {
