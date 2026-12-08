@@ -34,7 +34,7 @@ The synthetic generated programs and the small compile-time programs are not in 
 
 A `build` or `optimized` row, and every run row, is recorded once per code generator the build supports, and the result says which one built it. `record` asks the `jaic` for its code generators instead of assuming a list: the names come from the usage error of `jaic -backend`, and a name counts for a mode only when a one-line program builds with that code generator in that mode, as `-verbose` reports. So a build without TPDE has no TPDE rows, and Cranelift has no `optimized` rows because LLVM writes optimized builds. A `check` generates no code and has the backend `none`.
 
-If a build still comes from another code generator than the one asked for (a program Cranelift cannot write is written by LLVM), the row is not recorded for the one asked for and the page lists it under "Not recorded". `--backends llvm` records only the named code generators.
+If a build still comes from another code generator than the one asked for (a program Cranelift cannot write is written by LLVM), the row is not recorded for the one asked for and the page lists it under "Not recorded" with the reason jaic gave. `--backends llvm` records only the named code generators.
 
 ## Recording
 

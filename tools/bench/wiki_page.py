@@ -297,6 +297,7 @@ def not_recorded(files: dict[str, dict]) -> list[str]:
              for key, r in sorted(data.get('results', {}).items(), key=lambda item: order_of(item[0]))
              if r.get('status') != 'ok']
     lines += [f'- {platform}, `{key}`: written by {used}, not by the code generator asked for'
+              + (f' ({reason})' if (reason := (data.get('fallback_reasons') or {}).get(key)) else '')
               for platform, data in files.items() for key, used in (data.get('fallbacks') or {}).items()]
     return ['## Not recorded', '', *lines, ''] if lines else []
 

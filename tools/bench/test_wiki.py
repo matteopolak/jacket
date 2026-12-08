@@ -370,12 +370,14 @@ class PrivacyTests(unittest.TestCase):
         report.results['focus/build/jaic.cranelift'] = Result(
             wall=Stat.of([1.0]), cpu=Stat.of([1.0]), rss_mib=Stat.of([5.0]), info={'backend_used': 'cranelift'})
         report.results['focus/optimized/jaic.cranelift'] = Result(
-            wall=Stat.of([1.0]), cpu=Stat.of([1.0]), rss_mib=Stat.of([5.0]), info={'backend_used': 'llvm'})
+            wall=Stat.of([1.0]), cpu=Stat.of([1.0]), rss_mib=Stat.of([5.0]), info={'backend_used': 'llvm', 'fallback_reason': f'no `#asm` pause, in {Path.home()}/a.jai'})
         data = wiki_record.platform_result([report], Path(tempfile.gettempdir()), {'release': 'v0.45.0'})
         self.assertEqual(list(data['results']), ['focus/build/cranelift'])
         self.assertEqual(data['fallbacks'], {'focus/optimized/cranelift': 'llvm'})
+        self.assertEqual(data['fallback_reasons'], {'focus/optimized/cranelift': 'no `#asm` pause, in <path>/a.jai'})
         page = wiki_page.render({'macos-arm64': data})
-        self.assertIn('- macos-arm64, `focus/optimized/cranelift`: written by llvm, not by the code generator asked for', page)
+        self.assertIn('- macos-arm64, `focus/optimized/cranelift`: written by llvm, not by the code generator asked '
+                      'for (no `#asm` pause, in <path>/a.jai)', page)
 
     def test_every_result_says_which_backend_built_it(self):
         check, build, run = (Report('compile', {'repeat': 1, 'warmup': 0}, {'jaic': {}}) for _ in range(3))

@@ -104,6 +104,7 @@ class Attempt:
     program_output: list[str]
     error: str = ''
     backend: str = ''  # the code generator that wrote the build, when the compiler says
+    fallback: str = ''  # why that is not the one asked for, when the compiler says
 
 
 class JobRunner:
@@ -164,17 +165,18 @@ class JobRunner:
         run = self.compile(compiler, replace(invocation, command=[invocation.command[0], '-verbose',
                                                                   *invocation.command[1:]]) if verbose else invocation)
         backend = compiler.dialect.backend_used(run) if verbose else ''
+        fallback = compiler.dialect.fallback_reason(run) if verbose else ''
         if not run.ok:
-            return Attempt(run, [], run.failure(), backend)
+            return Attempt(run, [], run.failure(), backend, fallback)
         program_output = normalized(run.stdout)
         if job.mode.writes_executable and job.workload.compare_output and compiler.runs:
             program = self.execute(invocation, job.workload.run_args)
             if program is None:
-                return Attempt(run, [], 'the build wrote no executable', backend)
+                return Attempt(run, [], 'the build wrote no executable', backend, fallback)
             if not program.ok:
-                return Attempt(run, [], f'the program failed: {program.failure()}', backend)
+                return Attempt(run, [], f'the program failed: {program.failure()}', backend, fallback)
             program_output = normalized(program.stdout)
-        return Attempt(run, program_output, backend=backend)
+        return Attempt(run, program_output, backend=backend, fallback=fallback)
 
     def gate(self, job: Job, attempts: dict[str, Attempt]) -> str:
         """'' when every compiler built the job and agrees on the output, otherwise why the job is not timed.
@@ -329,12 +331,15 @@ class JobRunner:
 
 
 def tag_backends(results: dict[str, Result], attempts: dict[str, Attempt]) -> dict[str, Result]:
-    """Note in each result which code generator its compiler's build used (`info['backend_used']`), from the
-    first run, which asked the compiler. Results are keyed `<workload>/<mode>/<compiler>`."""
+    """Note in each result which code generator its compiler's build used (`info['backend_used']`) and, when
+    it was not the one asked for, why (`info['fallback_reason']`), from the first run, which asked the compiler.
+    Results are keyed `<workload>/<mode>/<compiler>`."""
     for key, result in results.items():
         attempt = attempts.get(key.rsplit('/', 1)[1])
         if attempt and attempt.backend:
             result.info['backend_used'] = attempt.backend
+        if attempt and attempt.fallback:
+            result.info['fallback_reason'] = attempt.fallback
     return results
 
 

@@ -155,15 +155,17 @@ def platform_result(reports: list[Report], where: Path, build: dict) -> dict:
     generator built it (null for a check, which generates no code), with the host and jaic blocks. `build` names
     the `jaic` timed: `{'release': tag}` or `{'commit': sha}`. A build that
     another code generator wrote than the one asked for (a fallback) is not a result of the one asked for: it is
-    listed under `fallbacks` with the code generator that wrote it."""
+    listed under `fallbacks` with the code generator that wrote it, and under `fallback_reasons` with why."""
     subject = next((s for report in reports for s in report.subjects.values()), {})
-    results, fallbacks = {}, {}
+    results, fallbacks, reasons = {}, {}, {}
     for report in reports:
         for key, result in report.results.items():
             name, backend = result_key(key)
             used = result.info.get('backend_used') or backend
             if used != backend:
                 fallbacks[name] = used
+                if result.info.get('fallback_reason'):
+                    reasons[name] = scrub(result.info['fallback_reason'])
                 continue
             results[name] = {**entry(result), 'backend': backend or None}
     settings = reports[0].settings if reports else {}
@@ -174,6 +176,8 @@ def platform_result(reports: list[Report], where: Path, build: dict) -> dict:
             'results': dict(sorted(results.items(), key=lambda item: order_of(item[0])))}
     if fallbacks:
         data['fallbacks'] = dict(sorted(fallbacks.items(), key=lambda item: order_of(item[0])))
+    if reasons:
+        data['fallback_reasons'] = dict(sorted(reasons.items(), key=lambda item: order_of(item[0])))
     assert_private(data)
     return data
 
@@ -329,5 +333,6 @@ def run(args: argparse.Namespace) -> int:
     if failed:
         print('not recorded: ' + ', '.join(failed), file=sys.stderr)
     for key, used in data.get('fallbacks', {}).items():
-        print(f'not recorded: {key} was written by {used}', file=sys.stderr)
+        reason = data.get('fallback_reasons', {}).get(key)
+        print(f'not recorded: {key} was written by {used}' + (f' ({reason})' if reason else ''), file=sys.stderr)
     return 1 if failed else status
