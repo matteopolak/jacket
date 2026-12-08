@@ -20197,6 +20197,8 @@ SDL_InitFlags :: enum_flags u32 {
     SDL_INIT_SENSOR :: SENSOR;
     NOPARACHUTE :: cast(u32) (0x00100000); // < compatibility; this flag is ignored.
     SDL_INIT_NOPARACHUTE :: NOPARACHUTE;
+    EVERYTHING :: cast(u32) (62001);
+    SDL_INIT_EVERYTHING :: EVERYTHING;
 }
 
 #scope_file

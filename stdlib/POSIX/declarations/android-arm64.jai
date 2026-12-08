@@ -16079,6 +16079,14 @@ IN :: enum u32 {
 }
 
 INADDR :: enum u32 {
+    ANY :: cast(u32) (0);
+    INADDR_ANY :: ANY;
+    BROADCAST :: cast(u32) (0xffffffff);
+    INADDR_BROADCAST :: BROADCAST;
+    NONE :: cast(u32) (0xffffffff);
+    INADDR_NONE :: NONE;
+    DUMMY :: cast(u32) (0xc0000008);
+    INADDR_DUMMY :: DUMMY;
     LOOPBACK :: cast(u32) (0x7f000001);
     INADDR_LOOPBACK :: LOOPBACK;
     UNSPEC_GROUP :: cast(u32) (0xe0000000);
@@ -16183,6 +16191,9 @@ AI :: enum_flags u32 {
     AI_NUMERICHOST :: NUMERICHOST;
     NUMERICSERV :: cast(u32) (0x00000008); // prevent service name resolution
     AI_NUMERICSERV :: NUMERICSERV;
+    // valid flags for addrinfo (not a standard def, apps should not use it)
+    MASK :: cast(u32) (1039);
+    AI_MASK :: MASK;
 
     ALL :: cast(u32) (0x00000100); // IPv6 and IPv4-mapped (with AI_V4MAPPED)
     AI_ALL :: ALL;
@@ -16429,11 +16440,20 @@ IPOPT :: enum u32 {
     IPOPT_RA :: RA;
 }
 
+// For IPv6 transition related ICMP errors.
 ICMP :: enum u32 {
+    // For IPv6 transition related ICMP errors.
+    V6ADVLENMIN :: cast(u32) (68);
+    ICMP_V6ADVLENMIN :: V6ADVLENMIN;
+
     MINLEN :: cast(u32) (8); // abs minimum
     ICMP_MINLEN :: MINLEN;
+    TSLEN :: cast(u32) (20); // timestamp
+    ICMP_TSLEN :: TSLEN;
     MASKLEN :: cast(u32) (12); // address mask
     ICMP_MASKLEN :: MASKLEN;
+    ADVLENMIN :: cast(u32) (36); // min
+    ICMP_ADVLENMIN :: ADVLENMIN;
 
     UNREACH :: cast(u32) (3); // dest unreachable, codes:
     ICMP_UNREACH :: UNREACH;
@@ -16897,6 +16917,8 @@ NS :: enum s32 {
     NS_MAXLABELS :: MAXLABELS;
     MAXNNAME :: cast(s32) (256);
     NS_MAXNNAME :: MAXNNAME;
+    MAXPADDR :: cast(s32) (40);
+    NS_MAXPADDR :: MAXPADDR;
     HFIXEDSZ :: cast(s32) (12);
     NS_HFIXEDSZ :: HFIXEDSZ;
     QFIXEDSZ :: cast(s32) (4);
@@ -16972,6 +16994,8 @@ NS :: enum s32 {
     NS_KEY_RESERVED11 :: KEY_RESERVED11;
     KEY_SIGNATORYMASK :: cast(s32) (0x000F);
     NS_KEY_SIGNATORYMASK :: KEY_SIGNATORYMASK;
+    KEY_RESERVED_BITMASK :: cast(s32) (11504);
+    NS_KEY_RESERVED_BITMASK :: KEY_RESERVED_BITMASK;
     KEY_RESERVED_BITMASK2 :: cast(s32) (0xFFFF);
     NS_KEY_RESERVED_BITMASK2 :: KEY_RESERVED_BITMASK2;
 

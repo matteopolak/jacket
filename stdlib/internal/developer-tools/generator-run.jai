@@ -1,11 +1,13 @@
 #scope_module
 #load "generator-native-type-policy.jai";
 #load "generator-macro-groups.jai";
+#load "generator-value-conventions.jai";
 #load "generator-member-aliases.jai";
 #import "Basic";
 GR_String :: #import "String";
 GR_File :: #import "File";
 GR_Table :: #import "Hash_Table";
+GR_Sort :: #import "Sort";
 
 gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
     if !generator {
@@ -304,15 +306,25 @@ gr_macro_group :: (declaration: *Declaration, options: *Generate_Bindings_Option
     return "";
 }
 
-// Writes the enum of `entry`, an integer typedef that `typedef_enums_from_macros` names, in place of the typedef.
+// Writes the enum of `entry`, an integer typedef that `typedef_enums_from_macros` names or that the conventions of
+// `infer_integer_enums` found, in place of the typedef.
 gr_write_typedef_enum :: (generator: *Generator, owner: *Generator_Session.Session, entry: Typedef_Macro_Enum) {
     for alias: entry.aliases Generator_Session.append_owned(owner, *generator.enum_value_aliases, alias);
 
     if entry.existing return;
 
+    // The typedef names the bits of a C enum: it is that enum, as flags.
+    if entry.bits {
+        entry.bits.flags |= .IS_ENUM_FLAGS;
+        entry.typedef.type = gm_enum_identifier_type(entry.bits);
+        return;
+    }
+
     if !entry.members.count return;
 
     enumeration: *Enum;
+
+    group := Inferred_Macro_Group.{ values = entry.values };
 
     if entry.typedef {
         enumeration, _ = find_or_create_enum_for_macro(entry.typedef.name, entry.typedef);
@@ -323,15 +335,14 @@ gr_write_typedef_enum :: (generator: *Generator, owner: *Generator_Session.Sessi
         entry.typedef.decl_flags |= .OMIT_FROM_OUTPUT;
     } else {
         // The headers declare no typedef: the enum takes the rule's name and the integer type that holds its values.
-        group := Inferred_Macro_Group.{ values = entry.values };
-
         enumeration, _ = find_or_create_enum_for_macro(entry.name, entry.members[0]);
         if !enumeration return;
 
         enumeration.output_name = Generator_Session.copy_text(owner, entry.name);
         enumeration.type = ifx gr_group_has_negative(*group) then generator.type_def_s32 else generator.type_def_u32;
-        if gr_group_is_flags(*group) enumeration.flags |= .IS_ENUM_FLAGS;
     }
+
+    if gr_group_is_flags(*group) enumeration.flags |= .IS_ENUM_FLAGS;
 
     enumeration.flags |= .ALIAS_ORIGINAL_NAMES;
 
@@ -347,11 +358,16 @@ gr_write_typedef_enum :: (generator: *Generator, owner: *Generator_Session.Sessi
 }
 
 gr_macros :: (generator: *Generator, owner: *Generator_Session.Session, options: *Generate_Bindings_Options) {
-    groups := gr_infer_macro_groups(generator, options);
+    // Before the macros are evaluated, when their tokens can still be read.
+    restating := gr_enum_restating_macros(generator, owner, options);
+
+    defer GR_Table.deinit(*restating);
+
+    groups := gr_infer_macro_groups(generator, options, *restating);
 
     defer gr_free_macro_groups(groups);
 
-    typedef_enums := gr_typedef_macro_enums(generator, options);
+    typedef_enums := gr_typedef_macro_enums(generator, options, groups, *restating);
 
     defer gr_free_typedef_macro_enums(typedef_enums);
 

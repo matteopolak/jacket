@@ -17,6 +17,7 @@ Standard library citations are links, and `jaifmt` writes keyword flags without 
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
 - `SDL` declares its C enums as types, so `.RESIZABLE`, `.ACCELERATED` and `SDL_WindowFlags.SDL_WINDOW_RESIZABLE` work and the C names stay integer constants.
 - `POSIX` declares `clockid_t` as an enum on Linux, Android and macOS, so `clockid_t.MONOTONIC` and `clockid_t.CLOCK_MONOTONIC` both work.
+- Generated bindings type integer parameters with the named values the header defines for them ([native bindings](docs/tools/native-bindings.md)).
 - `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset, so build scripts link where Visual Studio's install records are unreadable.
 - A metaprogram reading `TYPECHECKED` messages no longer fails with `unknown identifier` on a polymorphic struct's anonymous member (focus on Linux).
 

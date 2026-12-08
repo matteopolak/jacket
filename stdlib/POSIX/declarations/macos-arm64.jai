@@ -13063,7 +13063,6 @@ mach_msg_empty_t :: union {
 mach_msg_type_size_t :: u32;
 mach_msg_type_number_t :: u32;
 mach_msg_option_t :: s32;
-mach_msg_return_t :: kern_return_t;
 mach_msg_overwrite :: (msg: *mach_msg_header_t, option: mach_msg_option_t, send_size: mach_msg_size_t, rcv_size: mach_msg_size_t, rcv_name: mach_port_name_t, timeout: mach_msg_timeout_t, notify: mach_port_name_t, rcv_msg: *mach_msg_header_t, rcv_limit: mach_msg_size_t) -> mach_msg_return_t #c_call #foreign libc;
 mach_msg :: (msg: *mach_msg_header_t, option: mach_msg_option_t, send_size: mach_msg_size_t, rcv_size: mach_msg_size_t, rcv_name: mach_port_name_t, timeout: mach_msg_timeout_t, notify: mach_port_name_t) -> mach_msg_return_t #c_call #foreign libc;
 mach_voucher_deallocate :: (voucher: mach_port_name_t) -> kern_return_t #c_call #foreign libc;
@@ -14696,7 +14695,6 @@ vm_purgeable_info :: struct {
 }
 
 vm_purgeable_info_t :: *vm_purgeable_info;
-vm_page_disposition_t :: s32;
 
 virtual_memory_guard_exception_code_t :: enum u32 {
     DEALLOC_GAP :: cast(u32) (1);
@@ -14868,8 +14866,6 @@ memory_object_control_t :: mach_port_t;
 memory_object_array_t :: *memory_object_t;
 memory_object_name_t :: mach_port_t;
 memory_object_default_t :: mach_port_t;
-memory_object_copy_strategy_t :: s32;
-memory_object_return_t :: s32;
 memory_object_info_t :: *s32;
 memory_object_flavor_t :: s32;
 memory_object_info_data_t :: [1024] s32;
@@ -15411,7 +15407,6 @@ task_shared_region_info :: struct #no_padding {
 
 task_shared_region_info_data_t :: task_shared_region_info;
 task_shared_region_info_t :: *task_shared_region_info;
-task_exc_guard_behavior_t :: u32;
 task_corpse_forking_behavior_t :: u32;
 task_inspect_flavor_t :: u32;
 
@@ -15644,7 +15639,6 @@ mach_timespec :: struct {
 
 mach_timespec_t :: mach_timespec;
 vm_machine_attribute_t :: u32;
-vm_machine_attribute_val_t :: s32;
 vm_inherit_t :: u32;
 vm_purgable_t :: s32;
 vm_behavior_t :: s32;
@@ -23133,7 +23127,6 @@ dtrace_probespec :: enum s32 {
 }
 
 dtrace_probespec_t :: dtrace_probespec;
-dif_instr_t :: u32;
 
 // A DTrace Intermediate Format Type (DIF Type) is used to represent the types of variables,
 // function and associative array arguments, and the return type for each DIF object (shown below).
@@ -24111,6 +24104,9 @@ KEV :: enum u32 {
     KEV_DL_QOS_MODE_CHANGED :: DL_QOS_MODE_CHANGED;
     DL_LOW_POWER_MODE_CHANGED :: cast(u32) (30);
     KEV_DL_LOW_POWER_MODE_CHANGED :: DL_LOW_POWER_MODE_CHANGED;
+
+    DL_MASTER_ELECTED :: cast(u32) (23);
+    KEV_DL_MASTER_ELECTED :: DL_MASTER_ELECTED;
 
     INET6_SUBCLASS :: cast(u32) (6);
     KEV_INET6_SUBCLASS :: INET6_SUBCLASS;
@@ -25368,6 +25364,9 @@ TCPOPT :: enum u32 {
     ACCECN1 :: cast(u32) (174); // AccECN Order 1
     TCPOPT_ACCECN1 :: ACCECN1;
 
+    // Option definitions
+    SACK_PERMIT_HDR :: cast(u32) (16843778);
+    TCPOPT_SACK_PERMIT_HDR :: SACK_PERMIT_HDR;
     SACK_HDR :: cast(u32) (NOP << 24 | NOP << 16 | SACK << 8);
     TCPOPT_SACK_HDR :: SACK_HDR;
 }
@@ -25433,6 +25432,8 @@ TCP :: enum u32 {
 
     MAXHLEN :: cast(u32) (0xf << 2); // max length of header in bytes
     TCP_MAXHLEN :: MAXHLEN;
+    MAXOLEN :: cast(u32) (40);
+    TCP_MAXOLEN :: MAXOLEN;
 
     NODELAY :: cast(u32) (0x01); // don't delay send to coalesce packets
     TCP_NODELAY :: NODELAY;
@@ -25527,6 +25528,8 @@ AI :: enum_flags u32 {
     AI_NUMERICHOST :: NUMERICHOST;
     NUMERICSERV :: cast(u32) (0x00001000); // prevent service name resolution
     AI_NUMERICSERV :: NUMERICSERV;
+    MASK :: cast(u32) (5127);
+    AI_MASK :: MASK;
 
     ALL :: cast(u32) (0x00000100); // IPv6 and IPv4-mapped (with AI_V4MAPPED)
     AI_ALL :: ALL;
@@ -25691,6 +25694,9 @@ IFCAP :: enum_flags u32 {
     IFCAP_HWCSUM :: HWCSUM;
     TSO :: cast(u32) (TSO4 | TSO6);
     IFCAP_TSO :: TSO;
+
+    VALID :: cast(u32) (131071);
+    IFCAP_VALID :: VALID;
 }
 
 IFRTYPE :: enum u32 {
@@ -26017,8 +26023,12 @@ IPOPT :: enum u32 {
 ICMP :: enum u32 {
     MINLEN :: cast(u32) (8); // abs minimum
     ICMP_MINLEN :: MINLEN;
+    TSLEN :: cast(u32) (20); // timestamp
+    ICMP_TSLEN :: TSLEN;
     MASKLEN :: cast(u32) (12); // address mask
     ICMP_MASKLEN :: MASKLEN;
+    ADVLENMIN :: cast(u32) (36); // min
+    ICMP_ADVLENMIN :: ADVLENMIN;
 
     ECHOREPLY :: cast(u32) (0x0); // echo reply
     ICMP_ECHOREPLY :: ECHOREPLY;
@@ -26197,6 +26207,133 @@ IP6F :: enum u32 {
     IP6F_RESERVED_MASK :: RESERVED_MASK;
     MORE_FRAG :: cast(u32) (0x0100); // more-fragments flag
     IP6F_MORE_FRAG :: MORE_FRAG;
+}
+
+dif_instr_t :: enum u32 {
+    NOP :: cast(u32) (DIF_OP_NOP << 24);
+    DIF_INSTR_NOP :: NOP;
+    POPTS :: cast(u32) (DIF_OP_POPTS << 24);
+    DIF_INSTR_POPTS :: POPTS;
+    FLUSHTS :: cast(u32) (DIF_OP_FLUSHTS << 24);
+    DIF_INSTR_FLUSHTS :: FLUSHTS;
+}
+
+mach_msg_return_t :: enum s32 {
+    SUCCESS :: cast(s32) (0x00000000);
+    MACH_MSG_SUCCESS :: SUCCESS;
+    MASK :: cast(s32) (0x00003e00);
+    MACH_MSG_MASK :: MASK;
+    IPC_SPACE :: cast(s32) (0x00002000);
+    MACH_MSG_IPC_SPACE :: IPC_SPACE;
+    VM_SPACE :: cast(s32) (0x00001000);
+    MACH_MSG_VM_SPACE :: VM_SPACE;
+    IPC_KERNEL :: cast(s32) (0x00000800);
+    MACH_MSG_IPC_KERNEL :: IPC_KERNEL;
+    VM_KERNEL :: cast(s32) (0x00000400);
+    MACH_MSG_VM_KERNEL :: VM_KERNEL;
+}
+
+memory_object_copy_strategy_t :: enum s32 {
+    NONE :: cast(s32) (0x0);
+    MEMORY_OBJECT_COPY_NONE :: NONE;
+    CALL :: cast(s32) (1);
+    MEMORY_OBJECT_COPY_CALL :: CALL;
+    DELAY :: cast(s32) (2);
+    MEMORY_OBJECT_COPY_DELAY :: DELAY;
+    TEMPORARY :: cast(s32) (3);
+    MEMORY_OBJECT_COPY_TEMPORARY :: TEMPORARY;
+    SYMMETRIC :: cast(s32) (4);
+    MEMORY_OBJECT_COPY_SYMMETRIC :: SYMMETRIC;
+    INVALID :: cast(s32) (5);
+    MEMORY_OBJECT_COPY_INVALID :: INVALID;
+    DELAY_FORK :: cast(s32) (6);
+    MEMORY_OBJECT_COPY_DELAY_FORK :: DELAY_FORK;
+}
+
+memory_object_return_t :: enum s32 {
+    NONE :: cast(s32) (0x0);
+    MEMORY_OBJECT_RETURN_NONE :: NONE;
+    DIRTY :: cast(s32) (1);
+    MEMORY_OBJECT_RETURN_DIRTY :: DIRTY;
+    ALL :: cast(s32) (2);
+    MEMORY_OBJECT_RETURN_ALL :: ALL;
+    ANYTHING :: cast(s32) (3);
+    MEMORY_OBJECT_RETURN_ANYTHING :: ANYTHING;
+}
+
+task_exc_guard_behavior_t :: enum u32 {
+    NONE :: cast(u32) (0x00);
+    TASK_EXC_GUARD_NONE :: NONE;
+    VM_DELIVER :: cast(u32) (0x01);
+    TASK_EXC_GUARD_VM_DELIVER :: VM_DELIVER;
+    VM_ONCE :: cast(u32) (0x02);
+    TASK_EXC_GUARD_VM_ONCE :: VM_ONCE;
+    VM_CORPSE :: cast(u32) (0x04);
+    TASK_EXC_GUARD_VM_CORPSE :: VM_CORPSE;
+    VM_FATAL :: cast(u32) (0x08);
+    TASK_EXC_GUARD_VM_FATAL :: VM_FATAL;
+    VM_ALL :: cast(u32) (0x0f);
+    TASK_EXC_GUARD_VM_ALL :: VM_ALL;
+    MP_DELIVER :: cast(u32) (0x10);
+    TASK_EXC_GUARD_MP_DELIVER :: MP_DELIVER;
+    MP_ONCE :: cast(u32) (0x20);
+    TASK_EXC_GUARD_MP_ONCE :: MP_ONCE;
+    MP_CORPSE :: cast(u32) (0x40);
+    TASK_EXC_GUARD_MP_CORPSE :: MP_CORPSE;
+    MP_FATAL :: cast(u32) (0x80);
+    TASK_EXC_GUARD_MP_FATAL :: MP_FATAL;
+    MP_ALL :: cast(u32) (0xf0);
+    TASK_EXC_GUARD_MP_ALL :: MP_ALL;
+    ALL :: cast(u32) (0xff);
+    TASK_EXC_GUARD_ALL :: ALL;
+}
+
+vm_machine_attribute_val_t :: enum s32 {
+    OFF :: cast(s32) (0x0);
+    MATTR_VAL_OFF :: OFF;
+    ON :: cast(s32) (1);
+    MATTR_VAL_ON :: ON;
+    GET :: cast(s32) (2);
+    MATTR_VAL_GET :: GET;
+    CACHE_FLUSH :: cast(s32) (6);
+    MATTR_VAL_CACHE_FLUSH :: CACHE_FLUSH;
+    DCACHE_FLUSH :: cast(s32) (7);
+    MATTR_VAL_DCACHE_FLUSH :: DCACHE_FLUSH;
+    ICACHE_FLUSH :: cast(s32) (8);
+    MATTR_VAL_ICACHE_FLUSH :: ICACHE_FLUSH;
+    CACHE_SYNC :: cast(s32) (9);
+    MATTR_VAL_CACHE_SYNC :: CACHE_SYNC;
+    GET_INFO :: cast(s32) (10);
+    MATTR_VAL_GET_INFO :: GET_INFO;
+}
+
+vm_page_disposition_t :: enum_flags s32 {
+    PRESENT :: cast(s32) (0x0001);
+    VM_PAGE_QUERY_PAGE_PRESENT :: PRESENT;
+    FICTITIOUS :: cast(s32) (0x0002);
+    VM_PAGE_QUERY_PAGE_FICTITIOUS :: FICTITIOUS;
+    REF :: cast(s32) (0x0004);
+    VM_PAGE_QUERY_PAGE_REF :: REF;
+    DIRTY :: cast(s32) (0x0008);
+    VM_PAGE_QUERY_PAGE_DIRTY :: DIRTY;
+    PAGED_OUT :: cast(s32) (0x0010);
+    VM_PAGE_QUERY_PAGE_PAGED_OUT :: PAGED_OUT;
+    COPIED :: cast(s32) (0x0020);
+    VM_PAGE_QUERY_PAGE_COPIED :: COPIED;
+    SPECULATIVE :: cast(s32) (0x0040);
+    VM_PAGE_QUERY_PAGE_SPECULATIVE :: SPECULATIVE;
+    EXTERNAL :: cast(s32) (0x0080);
+    VM_PAGE_QUERY_PAGE_EXTERNAL :: EXTERNAL;
+    CS_VALIDATED :: cast(s32) (0x0100);
+    VM_PAGE_QUERY_PAGE_CS_VALIDATED :: CS_VALIDATED;
+    CS_TAINTED :: cast(s32) (0x0200);
+    VM_PAGE_QUERY_PAGE_CS_TAINTED :: CS_TAINTED;
+    CS_NX :: cast(s32) (0x0400);
+    VM_PAGE_QUERY_PAGE_CS_NX :: CS_NX;
+    REUSABLE :: cast(s32) (0x0800);
+    VM_PAGE_QUERY_PAGE_REUSABLE :: REUSABLE;
+    WIRED :: cast(s32) (0x1000);
+    VM_PAGE_QUERY_PAGE_WIRED :: WIRED;
 }
 
 sigacts :: struct {} // Native incomplete type; pointers only.

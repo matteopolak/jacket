@@ -529,7 +529,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
     if done.returncode != 0:
         sys.exit(f'{module}: generation failed\n{done.stdout}{done.stderr}')
     for line in (done.stdout + done.stderr).splitlines():
-        if 'error' in line.lower() or 'skipped' in line:
+        if 'error' in line.lower() or 'skipped' in line or 'Bindings_Generator: note:' in line:
             print(f'{module}: {line}', file=sys.stderr)
     text = quote_bracketed_notes(raw.read_text())
     if module == 'dxc_compiler':

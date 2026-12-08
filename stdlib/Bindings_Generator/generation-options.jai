@@ -58,6 +58,33 @@ Generate_Bindings_Options :: struct #type_info_none {
     // bits to combine, and an `s32` enum when one is negative. The header is matched against the path the generator
     // reports, in lower case.
     typedef_enums_from_macros: [..][3] string;
+    // Writes an integer typedef as an enum when the headers give it named values in one of the standard ways, with no
+    // list of names:
+    //
+    // 1. A C enum whose enumerators a macro also names (`#define CLOCK_MONOTONIC _CLOCK_MONOTONIC`) reads under that
+    //    name too, as `clockid_t.CLOCK_MONOTONIC`.
+    // 2. Integer macros that follow an integer typedef at once, in the same header, under a prefix whose last word the
+    //    typedef's name holds, are its values: `typedef Uint32 SDL_InitFlags;` and then `#define SDL_INIT_VIDEO 0x20u`.
+    // 3. Integer macros under the prefix the typedef's name stands for, found by dropping a trailing `_t`, `id` and
+    //    `Flags` and writing the words in capitals with `_` between them: `clockid_t` has `CLOCK_*` and `SDL_WindowFlags`
+    //    has `SDL_WINDOW_*`. A prefix that several typedefs stand for is nobody's (but `<x>id_t` beats `<x>_t`).
+    // 4. A typedef `XFlags` of an integer next to a C enum `XFlagBits` is that enum, written as `enum_flags`:
+    //    `typedef VkFlags VkQueueFlags;` and `VkQueueFlagBits`.
+    //
+    // For 2 and 3 the type is an enum of the typedef's integer type whose members are the macros, an `enum_flags` when
+    // the values are bits (`typedef_enums_from_macros` describes the members), and at least three macros must have
+    // integer values that fit it. Each macro also stays a constant. A typedef that a rule of `typedef_enums_from_macros`
+    // names is left to that rule, and nothing changes with `c_enum_emulation`, which keeps enums as integers. Parameters
+    // and members of the typedef's type take the enum from then on, so an integer variable needs a cast.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.infer_integer_enums = true; // `typedef int clockid_t;` and `#define CLOCK_*` make `clockid_t :: enum s32`
+    // ```
+    infer_integer_enums := false;
+    // Logs the groups that `infer_integer_enums` leaves as constants because the headers do not place them: macros under
+    // a prefix that several typedefs stand for, and a run of macros after a typedef whose name does not mention them.
+    log_unplaced_enums := true;
     // Writes a C enum as an `enum_flags` when its values are bits to combine: at least three single bits and no value
     // that is not a combination of them.
     bit_enums_are_flags := false;

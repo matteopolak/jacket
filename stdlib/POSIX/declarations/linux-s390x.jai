@@ -14355,42 +14355,60 @@ re_syntax_options: reg_syntax_t #elsewhere libc;
 reg_errcode_t :: enum s32 {
     ENOSYS :: cast(s32) (-1); // This will never happen for this implementation.
     _REG_ENOSYS :: ENOSYS;
+    REG_ENOSYS :: ENOSYS;
     NOERROR :: cast(s32) (0); // Success.
     _REG_NOERROR :: NOERROR;
+    REG_NOERROR :: NOERROR;
     NOMATCH :: cast(s32) (1); // Didn't find a match (for regexec).
     _REG_NOMATCH :: NOMATCH;
+    REG_NOMATCH :: NOMATCH;
 
     BADPAT :: cast(s32) (2); // Invalid pattern.
     _REG_BADPAT :: BADPAT;
+    REG_BADPAT :: BADPAT;
     ECOLLATE :: cast(s32) (3); // Invalid collating element.
     _REG_ECOLLATE :: ECOLLATE;
+    REG_ECOLLATE :: ECOLLATE;
     ECTYPE :: cast(s32) (4); // Invalid character class name.
     _REG_ECTYPE :: ECTYPE;
+    REG_ECTYPE :: ECTYPE;
     EESCAPE :: cast(s32) (5); // Trailing backslash.
     _REG_EESCAPE :: EESCAPE;
+    REG_EESCAPE :: EESCAPE;
     ESUBREG :: cast(s32) (6); // Invalid back reference.
     _REG_ESUBREG :: ESUBREG;
+    REG_ESUBREG :: ESUBREG;
     EBRACK :: cast(s32) (7); // Unmatched left bracket.
     _REG_EBRACK :: EBRACK;
+    REG_EBRACK :: EBRACK;
     EPAREN :: cast(s32) (8); // Parenthesis imbalance.
     _REG_EPAREN :: EPAREN;
+    REG_EPAREN :: EPAREN;
     EBRACE :: cast(s32) (9); // Unmatched \{.
     _REG_EBRACE :: EBRACE;
+    REG_EBRACE :: EBRACE;
     BADBR :: cast(s32) (10); // Invalid contents of \{\}.
     _REG_BADBR :: BADBR;
+    REG_BADBR :: BADBR;
     ERANGE :: cast(s32) (11); // Invalid range end.
     _REG_ERANGE :: ERANGE;
+    REG_ERANGE :: ERANGE;
     ESPACE :: cast(s32) (12); // Ran out of memory.
     _REG_ESPACE :: ESPACE;
+    REG_ESPACE :: ESPACE;
     BADRPT :: cast(s32) (13); // No preceding re for repetition op.
     _REG_BADRPT :: BADRPT;
+    REG_BADRPT :: BADRPT;
 
     EEND :: cast(s32) (14); // Premature end.
     _REG_EEND :: EEND;
+    REG_EEND :: EEND;
     ESIZE :: cast(s32) (15); // Too large (e.g., repeat count too large).
     _REG_ESIZE :: ESIZE;
+    REG_ESIZE :: ESIZE;
     ERPAREN :: cast(s32) (16); // Unmatched ) or \); not returned from regcomp.
     _REG_ERPAREN :: ERPAREN;
+    REG_ERPAREN :: ERPAREN;
 }
 
 re_pattern_buffer :: struct {
@@ -21455,6 +21473,10 @@ AI :: enum_flags u32 {
     AI_IDN :: IDN;
     CANONIDN :: cast(u32) (0x0080); // Translate canonical name from IDN format.
     AI_CANONIDN :: CANONIDN;
+    IDN_ALLOW_UNASSIGNED :: cast(u32) (256);
+    AI_IDN_ALLOW_UNASSIGNED :: IDN_ALLOW_UNASSIGNED;
+    IDN_USE_STD3_ASCII_RULES :: cast(u32) (512);
+    AI_IDN_USE_STD3_ASCII_RULES :: IDN_USE_STD3_ASCII_RULES;
     NUMERICSERV :: cast(u32) (0x0400); // Don't use name resolution.
     AI_NUMERICSERV :: NUMERICSERV;
 }
@@ -21516,6 +21538,10 @@ NI :: enum u32 {
     NI_DGRAM :: DGRAM;
     IDN :: cast(u32) (32); // Convert name from IDN format.
     NI_IDN :: IDN;
+    IDN_ALLOW_UNASSIGNED :: cast(u32) (64);
+    NI_IDN_ALLOW_UNASSIGNED :: IDN_ALLOW_UNASSIGNED;
+    IDN_USE_STD3_ASCII_RULES :: cast(u32) (128);
+    NI_IDN_USE_STD3_ASCII_RULES :: IDN_USE_STD3_ASCII_RULES;
 }
 
 RTF :: enum_flags u32 {
@@ -21970,8 +21996,12 @@ ICMP :: enum u32 {
 
     MINLEN :: cast(u32) (8); // abs minimum
     ICMP_MINLEN :: MINLEN;
+    TSLEN :: cast(u32) (20); // timestamp
+    ICMP_TSLEN :: TSLEN;
     MASKLEN :: cast(u32) (12); // address mask
     ICMP_MASKLEN :: MASKLEN;
+    ADVLENMIN :: cast(u32) (36); // min
+    ICMP_ADVLENMIN :: ADVLENMIN;
 
     UNREACH :: cast(u32) (3); // dest unreachable, codes:
     ICMP_UNREACH :: UNREACH;
