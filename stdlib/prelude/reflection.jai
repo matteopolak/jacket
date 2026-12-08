@@ -78,10 +78,11 @@ Type_Info_Array :: struct {
 }
 
 // Properties of a procedure type or of a procedure's declaration.
-// Sources: [@electro593/jai-json, modules/Cast_JSON.jai:795], [@tackwin/iceescape, Build.jai:76], [@shadowcurse/tempest, first.jai:336]
+// Sources: [@electro593/jai-json, modules/Cast_JSON.jai:795], [@tackwin/iceescape, Build.jai:76], [@shadowcurse/tempest, first.jai:336], [@focus-editor/focus, modules/Linux_Display/GL.jai:31]
 Procedure_Flags :: enum_flags u32 {
     // The body is defined outside this program (`#elsewhere`, `#foreign`).
     ELSEWHERE :: 0x1;
+    IS_ELSEWHERE :: 0x1;
     POLYMORPHIC :: 0x4;
     // The type has no implicit context argument.
     HAS_NO_CONTEXT :: 0x8;
