@@ -34,8 +34,7 @@ body:
     id: actual
     attributes:
       label: What happened
-      description: Output, error message or crash, copied as text.
-      render: text
+      description: Output, error message or crash. Paste text in a ``` code block; screenshots and other files can be attached.
     validations:
       required: true
   - type: textarea
