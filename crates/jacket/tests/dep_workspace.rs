@@ -328,7 +328,7 @@ fn an_internal_member_is_refused_by_name_and_left_out_of_the_lists() {
         "internal",
         &[(
             "jacket.toml",
-            "[workspace]\nmembers = [\"modules/*\", \"examples/Example_Support\"]\n",
+            "[workspace]\nmembers = [\"modules/*\", \"examples/Shared_Helpers\"]\n",
         )],
     );
 
@@ -338,28 +338,28 @@ fn an_internal_member_is_refused_by_name_and_left_out_of_the_lists() {
             ("modules/Foo/jacket.toml", FOO),
             ("modules/Foo/module.jai", "foo :: 1;\n"),
             (
-                "examples/Example_Support/jacket.toml",
-                "[package]\nname = \"Example_Support\"\npublish = false\n",
+                "examples/Shared_Helpers/jacket.toml",
+                "[package]\nname = \"Shared_Helpers\"\npublish = false\n",
             ),
-            ("examples/Example_Support/module.jai", "support :: 1;\n"),
+            ("examples/Shared_Helpers/module.jai", "support :: 1;\n"),
         ],
     );
-    let refused = project.jacket(&["dep", "add", &format!("{}#Example_Support", origin.url())]);
+    let refused = project.jacket(&["dep", "add", &format!("{}#Shared_Helpers", origin.url())]);
 
     assert_ne!(refused.code, 0);
     assert!(
-        refused.err.contains("Example_Support") && refused.err.contains("publish = false"),
+        refused.err.contains("Shared_Helpers") && refused.err.contains("publish = false"),
         "{}",
         refused.err
     );
     assert!(
-        !refused.err.contains("its members are Example_Support"),
+        !refused.err.contains("its members are Shared_Helpers"),
         "{}",
         refused.err
     );
     assert_eq!(submodules(&project), 0);
     assert!(
-        !project.toml().contains("Example_Support"),
+        !project.toml().contains("Shared_Helpers"),
         "{}",
         project.toml()
     );
@@ -367,7 +367,7 @@ fn an_internal_member_is_refused_by_name_and_left_out_of_the_lists() {
 
     assert_ne!(unnamed.code, 0);
     assert!(
-        unnamed.err.contains("Foo") && !unnamed.err.contains("Example_Support"),
+        unnamed.err.contains("Foo") && !unnamed.err.contains("Shared_Helpers"),
         "{}",
         unnamed.err
     );
