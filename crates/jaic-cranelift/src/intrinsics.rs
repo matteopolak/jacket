@@ -62,7 +62,7 @@ impl Cx<'_, '_> {
         self.consts[v.0 as usize].ok_or_else(|| format!("{what} is not a constant").into())
     }
 
-    fn call_helper(&mut self, helper: Helper, args: &[Value]) -> Vec<Value> {
+    pub(crate) fn call_helper(&mut self, helper: Helper, args: &[Value]) -> Vec<Value> {
         let f = self.helper(helper);
         let call = self.b.ins().call(f, args);
 
@@ -391,7 +391,7 @@ impl Cx<'_, '_> {
             Intrinsic::Wide(..) => {
                 return Err(self.unsupported("`float16`, `float128` and `long double` arithmetic"));
             }
-            Intrinsic::WideInt(..) => return Err(self.unsupported("`s128` and `u128` arithmetic")),
+            Intrinsic::WideInt(op, signed) => self.wide_int(op, signed, args)?,
             Intrinsic::ByteLookup(width) => {
                 let (dst, table, indices) = (ptr(self, 0)?, ptr(self, 1)?, ptr(self, 2)?);
 

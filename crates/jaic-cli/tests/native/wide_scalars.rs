@@ -1,12 +1,12 @@
 //! `s128`, `u128`, `float128` and `float16` in built programs (`tests/compiler/semantics/wide-scalars.jai`):
 //! the host build runs and agrees with the folded constants, and a Windows cross build links,
 //! as its toolchain has none of the 128-bit routines and `Runtime_Support`'s are used instead.
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use test_support::TempDir;
 
-use super::{jaic, repo_root};
+use super::{exe_path, jaic, repo_root};
 
 /// A program that loads the fixture and exits with `check()`.
 pub(super) fn wide_scalars_program(dir: &Path) -> std::path::PathBuf {
@@ -80,4 +80,196 @@ fn wide_scalars_link_for_windows() {
             String::from_utf8_lossy(&build.stderr)
         );
     }
+}
+
+/// Builds `source` with `backend` and returns the text of the `Backend` line (which names the
+/// code generator that wrote the program, with the reason when `-backend cranelift` was handed
+/// to LLVM) and the executable.
+fn build_with(dir: &Path, source: &Path, backend: &str, name: &str) -> (String, PathBuf) {
+    let exe = exe_path(dir, name);
+    let build = jaic()
+        .env("JAIC_PROGRESS", "plain")
+        .args(["-backend", backend])
+        .arg(source)
+        .arg("-exe")
+        .arg(&exe)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&build.stderr);
+
+    assert!(build.status.success(), "{backend}: {stderr}");
+    let line = stderr
+        .lines()
+        .map(str::trim_start)
+        .find(|l| l.starts_with("Backend "))
+        .unwrap_or_else(|| panic!("{backend}: no Backend line: {stderr}"));
+
+    (line.to_string(), exe)
+}
+
+/// Whether Cranelift writes unoptimized builds on this host (LLVM writes arm64 Windows builds).
+fn cranelift_builds_here() -> bool {
+    !cfg!(all(windows, not(target_arch = "x86_64")))
+}
+
+/// Every `s128` and `u128` operation, on edge values, gives the results Python's integers give,
+/// from Cranelift and from LLVM (`tests/compiler/semantics/wide-int-ops.jai`).
+#[test]
+fn wide_integer_operations_match_in_both_backends() {
+    let dir = TempDir::new("native-wide-int-ops");
+    let source = repo_root().join("tests/compiler/semantics/wide-int-ops.jai");
+    let expected = include_str!("../../../../tests/compiler/semantics/wide-int-ops.expected");
+
+    for backend in ["cranelift", "llvm"] {
+        let (line, exe) = build_with(&dir, &source, backend, &format!("ops-{backend}"));
+
+        if cranelift_builds_here() || backend == "llvm" {
+            assert!(
+                line.starts_with(&format!("Backend {backend} ")) && !line.contains("fallback"),
+                "{line}"
+            );
+        }
+
+        let run = Command::new(&exe).output().unwrap();
+
+        assert_eq!(String::from_utf8_lossy(&run.stdout), expected, "{backend}");
+    }
+}
+
+/// `string_to_int` and printing of the 128-bit integers build with Cranelift: parsing the largest
+/// `u128` and the smallest `s128`, and `stdlib/Basic/tests/wide-scalar-printing.jai`, whose
+/// `float16` and `float128` text is what sends it to LLVM.
+#[test]
+fn wide_integer_text_builds_with_cranelift() {
+    let dir = TempDir::new("native-wide-int-text");
+    let parse = dir.join("parse.jai");
+
+    std::fs::write(
+        &parse,
+        r#"#import "Basic";
+main :: () {
+    unsigned, fits := string_to_int("340282366920938463463374607431768211455", 10, u128);
+    signed, ok := string_to_int("-170141183460469231731687303715884105728", 10, s128);
+    over, over_fits := string_to_int("340282366920938463463374607431768211456", 10, u128);
+    hex, hex_ok := string_to_int("ffffffffffffffffffffffffffffffff", 16, u128);
+
+    print("% % % % % % %\n", unsigned, fits, signed, ok, over_fits, hex_ok, unsigned == hex);
+    print("%\n", formatInt(unsigned, base = 16));
+}
+"#,
+    )
+    .unwrap();
+    let (line, exe) = build_with(&dir, &parse, "cranelift", "parse");
+
+    if cranelift_builds_here() {
+        assert!(
+            line.starts_with("Backend cranelift ") && !line.contains("fallback"),
+            "{line}"
+        );
+    }
+
+    let run = Command::new(&exe).output().unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&run.stdout),
+        "340282366920938463463374607431768211455 true -170141183460469231731687303715884105728 true false true true\nffffffffffffffffffffffffffffffff\n"
+    );
+
+    let printing = repo_root().join("stdlib/Basic/tests/wide-scalar-printing.jai");
+    let (line, exe) = build_with(&dir, &printing, "cranelift", "printing");
+
+    // The 128-bit integers are not what Cranelift refuses there.
+    assert!(!line.contains("`s128`"), "{line}");
+
+    let run = Command::new(&exe).output().unwrap();
+    let expected =
+        std::fs::read_to_string(repo_root().join("stdlib/Basic/tests/wide-scalar-printing.stdout"))
+            .unwrap();
+
+    assert_eq!(String::from_utf8_lossy(&run.stdout), expected);
+}
+
+/// The overflow checks of `+`, `-` and `*` on `s128` and `u128` report exactly the operations
+/// that overflow (`tests/compiler/semantics/wide-int-overflow.jai`): 66, 120 and 141 of the
+/// 256 pairs of edge values for `u128`, 29, 28 and 104 for `s128`.
+#[test]
+fn wide_integer_overflow_checks_report_each_overflow() {
+    let dir = TempDir::new("native-wide-int-overflow");
+    let fixture = repo_root().join("tests/compiler/semantics/wide-int-overflow.jai");
+    let meta = dir.join("meta.jai");
+
+    std::fs::write(
+        &meta,
+        format!(
+            r##"#import "Basic";
+#import "Compiler";
+
+#run {{
+    set_build_options_dc(.{{do_output = false}});
+    w := compiler_create_workspace("prog");
+    options := get_build_options(w);
+    options.output_type = .EXECUTABLE;
+    options.output_executable_name = "overflow-prog";
+    options.output_path = ".";
+    options.arithmetic_overflow_check = .NONFATAL;
+    set_build_options(options, w);
+    add_build_string("#load \"{}\";", w);
+}}
+"##,
+            jacket_config::slashed(&fixture)
+        ),
+    )
+    .unwrap();
+    let build = jaic()
+        .env("JAIC_PROGRESS", "plain")
+        .args(["-backend", "cranelift"])
+        .arg(&meta)
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&build.stderr);
+
+    assert!(build.status.success(), "{stderr}");
+
+    if cranelift_builds_here() {
+        assert!(
+            stderr.lines().any(|l| {
+                l.trim_start().starts_with("Backend cranelift ") && !l.contains("fallback")
+            }),
+            "{stderr}"
+        );
+    }
+
+    let run = Command::new(exe_path(&dir, "overflow-prog"))
+        .output()
+        .unwrap();
+    let report = String::from_utf8_lossy(&run.stderr);
+    let count = |op: &str, ty: &str| {
+        report
+            .lines()
+            .filter(|l| {
+                l.contains("arithmetic overflow")
+                    && l.contains(&format!(" {op} "))
+                    && l.ends_with(&format!("as {ty}"))
+            })
+            .count()
+    };
+
+    assert_eq!(
+        [
+            count("+", "u128"),
+            count("-", "u128"),
+            count("*", "u128"),
+            count("+", "s128"),
+            count("-", "s128"),
+            count("*", "s128"),
+        ],
+        [66, 120, 141, 29, 28, 104],
+        "{report}"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&run.stdout),
+        "8216461478331189157\n"
+    );
 }

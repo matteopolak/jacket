@@ -57,6 +57,18 @@ pub(crate) enum Helper {
     FiberSwitch,
     /// `jaic::fiber`'s `jaic_fiber_prepare(top, entry, arg) -> sp`.
     FiberPrepare,
+    /// The runtime library's 128-bit routines (`wide_int`): signed and unsigned division and
+    /// remainder, conversions between a 128-bit integer and a `float64` or `float32`.
+    Divti3,
+    Udivti3,
+    Modti3,
+    Umodti3,
+    Floattidf,
+    Floatuntidf,
+    Floattisf,
+    Floatuntisf,
+    Fixdfti,
+    Fixunsdfti,
 }
 
 impl Helper {
@@ -78,6 +90,16 @@ impl Helper {
             Helper::VariadicCall => "jaic.variadic_call",
             Helper::FiberSwitch => "jaic.fiber_switch",
             Helper::FiberPrepare => "jaic.fiber_prepare",
+            Helper::Divti3 => "__divti3",
+            Helper::Udivti3 => "__udivti3",
+            Helper::Modti3 => "__modti3",
+            Helper::Umodti3 => "__umodti3",
+            Helper::Floattidf => "__floattidf",
+            Helper::Floatuntidf => "__floatuntidf",
+            Helper::Floattisf => "__floattisf",
+            Helper::Floatuntisf => "__floatuntisf",
+            Helper::Fixdfti => "__fixdfti",
+            Helper::Fixunsdfti => "__fixunsdfti",
         }
     }
 
@@ -195,7 +217,7 @@ impl Helper {
 
     /// The C signature, as Cranelift types.
     pub(crate) fn signature(self, call_conv: CallConv) -> ir::Signature {
-        use ir::types::{F32, F64, I32, I64};
+        use ir::types::{F32, F64, I32, I64, I128};
         let (params, returns): (&[ir::Type], &[ir::Type]) = match self {
             Helper::Memcmp => (&[I64, I64, I64], &[I32]),
             Helper::Write => (&[I32, I64, I64], &[I64]),
@@ -207,6 +229,12 @@ impl Helper {
             Helper::Xgetbv => (&[I32, I64], &[]),
             Helper::FiberSwitch => (&[I64, I64], &[]),
             Helper::FiberPrepare => (&[I64, I64, I64], &[I64]),
+            Helper::Divti3 | Helper::Udivti3 | Helper::Modti3 | Helper::Umodti3 => {
+                (&[I128, I128], &[I128])
+            }
+            Helper::Floattidf | Helper::Floatuntidf => (&[I128], &[F64]),
+            Helper::Floattisf | Helper::Floatuntisf => (&[I128], &[F32]),
+            Helper::Fixdfti | Helper::Fixunsdfti => (&[F64], &[I128]),
             // Declared bare: each call site gives the signature of the function it calls.
             Helper::Pause | Helper::VariadicCall => (&[], &[]),
         };
@@ -632,6 +660,11 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
                 Intrinsic::Pause => add(Helper::Pause),
                 Intrinsic::CpuId if arch.is_x86_64() => add(Helper::CpuId),
                 Intrinsic::X86Xgetbv if arch.is_x86_64() => add(Helper::Xgetbv),
+                Intrinsic::WideInt(..) => {
+                    for &helper in super::wide_int::helpers(call.op, arch) {
+                        add(helper);
+                    }
+                }
                 _ => {}
             }
         }
