@@ -5,6 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use super::Session;
+use crate::semantic;
 
 /// How far each indexing phase has got: `(finished, total)` entries, then diagnostic roots.
 #[derive(Clone, Copy, Default)]
@@ -209,8 +210,11 @@ impl Session {
             jaic::interrupt::arm();
             {
                 let mut cache = self.semantic.borrow_mut();
+                // Nobody waits for it: a worker takes an open document's compile first.
+                let was = cache.set_priority(semantic::Priority::Idle);
 
                 cache.analyze(env, &root, &dirs, Rc::new(buffers));
+                cache.set_priority(was);
                 self.sync_builds(&cache);
             }
 

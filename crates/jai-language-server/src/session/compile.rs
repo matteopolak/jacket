@@ -310,6 +310,38 @@ impl Session {
         !self.defer_compiles.get() || self.background.get() > 0
     }
 
+    /// Compile on worker threads from now on (see `semantic::Cache::use_workers`): `wake` is
+    /// called on a worker after each compile, and `collect_compiles` then keeps it.
+    pub fn compile_on_workers(&self, wake: Arc<dyn Fn() + Send + Sync>) {
+        self.semantic.borrow_mut().use_workers(wake);
+    }
+
+    /// Keeps the compiles the workers finished; whether any was kept, so what waited for one
+    /// can be done again.
+    pub fn collect_compiles(&self) -> bool {
+        let mut cache = self.semantic.borrow_mut();
+        let kept = cache.collect();
+
+        self.sync_builds(&cache);
+        kept
+    }
+
+    /// Moves each time a compile is asked of the workers (see `semantic::Cache::handed_over`).
+    pub(crate) fn handed_over(&self) -> u64 {
+        self.semantic.borrow().handed_over()
+    }
+
+    /// Compiles made for what waited on them may make room again (see
+    /// `semantic::Cache::unpin`).
+    pub(crate) fn unpin_compiles(&self) {
+        self.semantic.borrow_mut().unpin();
+    }
+
+    /// Whether workers are compiling something `collect_compiles` has not kept yet.
+    pub fn compiles_waiting(&self) -> bool {
+        self.semantic.borrow().compiles_waiting()
+    }
+
     /// Lets the compiles made until the guard drops through while requests may not compile.
     pub(crate) fn background(&self) -> Background<'_> {
         self.background.set(self.background.get() + 1);

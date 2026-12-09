@@ -6,6 +6,7 @@ mod compile;
 mod digest;
 mod doc_map;
 mod edited;
+mod jobs;
 mod overlay;
 mod parses;
 mod queries;
@@ -26,6 +27,7 @@ use jaic::target::TargetOs;
 
 pub(crate) use self::cache::Cache;
 pub use self::cache::CompileWork;
+pub(crate) use self::jobs::Priority;
 pub(crate) use self::overlay::Reads;
 pub(crate) use self::parses::text_key;
 pub(crate) use self::parses::{note_parse, parse_error};
@@ -236,6 +238,10 @@ pub(crate) struct Analysis {
     /// since (see `cache::settle`): its facts are then in the compile's own offsets, and only
     /// `Cache::analyze_edited` hands it out.
     edits: Option<edited::Edits>,
+    /// Made on a worker for something that waits for it: room is not made by dropping it
+    /// until `Cache::unpin`, so a request that needs several programs does not lose the first
+    /// while the next one compiles.
+    pinned: bool,
 }
 
 /// A program one compile produced, with what is known of it so far. The answering one lives in
@@ -250,6 +256,26 @@ struct Program {
     enriched: Option<Vec<jaic::diagnostics::Diagnostic>>,
 }
 
+impl From<compile::Checked> for Program {
+    fn from(checked: compile::Checked) -> Self {
+        let compile::Checked {
+            compiler,
+            errors,
+        } = checked;
+
+        Program {
+            compiler,
+            // Core does not expose a generated program's selected entry. Never borrow the outer
+            // root or infer it from loaded files.
+            entry: None,
+            complete: errors.is_empty(),
+            errors,
+            lints: BTreeMap::new(),
+            summaries: jailint::ProgramSummaries::new(),
+            enriched: None,
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {

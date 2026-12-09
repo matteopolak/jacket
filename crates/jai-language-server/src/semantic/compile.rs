@@ -15,7 +15,7 @@ use jaic::source::FileId;
 use jaic::target::TargetOs;
 
 use super::overlay::{OverlayFs, Reads};
-use super::{BuildFacts, BuiltProgram, Environment, Program};
+use super::{BuildFacts, BuiltProgram, Environment};
 
 /// `path`'s id among the files `compiler` compiled.
 pub(super) fn find_file(compiler: &Compiler, path: &Path) -> Option<FileId> {
@@ -161,12 +161,18 @@ fn first_line(compiler: &Compiler, root: &Path) -> jaic::source::Span {
     jaic::source::Span::new(file, 0, text.find('\n').unwrap_or(text.len()))
 }
 
+/// A program a compile's metaprogram built, checked.
+pub(super) struct Checked {
+    pub(super) compiler: Compiler,
+    pub(super) errors: Vec<jaic::diagnostics::Diagnostic>,
+}
+
 /// What one compile produced.
 pub(super) struct Compiled {
     pub(super) compiler: Compiler,
     pub(super) errors: Vec<jaic::diagnostics::Diagnostic>,
     /// The programs its metaprogram built.
-    pub(super) others: Vec<Program>,
+    pub(super) others: Vec<Checked>,
     /// What the metaprogram did, when it ran to the end.
     pub(super) facts: Option<BuildFacts>,
     /// The wall-clock limit passed: what the compile found is partial.
@@ -370,7 +376,7 @@ pub(super) fn compile(
 
     let base_paths = (env.options)(root).import_paths;
     let mut recorded: Vec<(i64, BuiltProgram)> = Vec::new();
-    let mut others: Vec<Program> = built
+    let mut others: Vec<Checked> = built
         .take()
         .into_iter()
         .map(|mut compiler| {
@@ -397,16 +403,9 @@ pub(super) fn compile(
             let errors = check_rest(&mut compiler, Vec::new());
             let errors = known(&compiler, errors);
 
-            Program {
+            Checked {
                 compiler,
-                // Core does not expose a generated program's selected entry. Never borrow
-                // the outer root or infer it from loaded files.
-                entry: None,
-                complete: errors.is_empty(),
                 errors,
-                lints: BTreeMap::new(),
-                summaries: jailint::ProgramSummaries::new(),
-                enriched: None,
             }
         })
         .collect();
