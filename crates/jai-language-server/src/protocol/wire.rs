@@ -22,12 +22,16 @@ pub(super) fn document_report(
     diagnostics: &[Diagnostic],
     previous: Option<&str>,
 ) -> Value {
-    let items = diagnostics_wire(uri, diagnostics);
+    let items = serde_json::to_value(DiagnosticsWire {
+        uri,
+        diagnostics,
+    })
+    .unwrap_or_default();
     let result_id = {
         use std::hash::{Hash, Hasher};
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
 
-        Value::Array(items.clone()).to_string().hash(&mut hasher);
+        items.to_string().hash(&mut hasher);
         format!("{:016x}", hasher.finish())
     };
     let mut report = if previous == Some(result_id.as_str()) {
@@ -57,26 +61,127 @@ pub(super) fn document_report(
 /// `find` is instantiated here with `T = s64`
 /// error: type `s64` has no member `name`
 /// ```
-pub(super) fn diagnostics_wire(uri: &str, diagnostics: &[Diagnostic]) -> Vec<Value> {
-    let mut wire = Vec::with_capacity(diagnostics.len());
+struct DiagnosticsWire<'a> {
+    uri: &'a str,
+    diagnostics: &'a [Diagnostic],
+}
 
-    for diagnostic in diagnostics {
-        wire.push(diagnostic_wire(diagnostic));
-        let primary = RelatedInformation {
-            uri: uri.to_string(),
-            range: diagnostic.range,
-            message: diagnostic.message.lines().next().unwrap_or_default().into(),
-        };
+impl serde::Serialize for DiagnosticsWire<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeSeq;
+        let mut seq = serializer.serialize_seq(None)?;
 
-        for (n, note) in diagnostic.related.iter().enumerate() {
-            if note.uri != uri || note.range == diagnostic.range {
-                continue;
+        for diagnostic in self.diagnostics {
+            seq.serialize_element(&DiagnosticWire {
+                diagnostic,
+                hint: false,
+            })?;
+
+            for hint in note_hints(self.uri, diagnostic) {
+                seq.serialize_element(&DiagnosticWire {
+                    diagnostic: &hint,
+                    hint: true,
+                })?;
             }
+        }
 
+        seq.end()
+    }
+}
+
+/// A message for the client: JSON made as a value, or the diagnostics of a document to
+/// publish (with its version when it is open), written straight to text when sent: a value of
+/// thousands of them is slow to build.
+pub(super) enum Message {
+    Json(Value),
+    Publish(crate::session::WorkspaceReport),
+}
+
+impl From<Value> for Message {
+    fn from(value: Value) -> Self {
+        Message::Json(value)
+    }
+}
+
+impl Message {
+    pub(super) fn text(&self) -> serde_json::Result<String> {
+        match self {
+            Message::Json(value) => serde_json::to_string(value),
+            Message::Publish((uri, version, diagnostics)) => serde_json::to_string(&PublishWire {
+                uri,
+                version: *version,
+                diagnostics,
+            }),
+        }
+    }
+}
+
+/// `DiagnosticsWire` as a `textDocument/publishDiagnostics` notification.
+struct PublishWire<'a> {
+    uri: &'a str,
+    version: Option<i32>,
+    diagnostics: &'a [Diagnostic],
+}
+
+impl serde::Serialize for PublishWire<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+
+        struct Params<'b>(&'b PublishWire<'b>);
+
+        impl serde::Serialize for Params<'_> {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                let publish = self.0;
+                let mut map = serializer.serialize_map(None)?;
+
+                map.serialize_entry("uri", publish.uri)?;
+
+                if let Some(version) = publish.version {
+                    map.serialize_entry("version", &version)?;
+                }
+
+                map.serialize_entry(
+                    "diagnostics",
+                    &DiagnosticsWire {
+                        uri: publish.uri,
+                        diagnostics: publish.diagnostics,
+                    },
+                )?;
+                map.end()
+            }
+        }
+
+        let mut map = serializer.serialize_map(Some(3))?;
+
+        map.serialize_entry("jsonrpc", "2.0")?;
+        map.serialize_entry("method", "textDocument/publishDiagnostics")?;
+        map.serialize_entry("params", &Params(self))?;
+        map.end()
+    }
+}
+
+/// The hints `diagnostic` adds at the places in `uri` its notes point to (see
+/// `DiagnosticsWire`).
+fn note_hints<'a>(
+    uri: &'a str,
+    diagnostic: &'a Diagnostic,
+) -> impl Iterator<Item = Diagnostic> + 'a {
+    diagnostic
+        .related
+        .iter()
+        .enumerate()
+        .filter(move |(_, note)| note.uri == uri && note.range != diagnostic.range)
+        .map(move |(n, note)| {
+            let primary = RelatedInformation {
+                uri: uri.to_string(),
+                range: diagnostic.range,
+                message: diagnostic.message.lines().next().unwrap_or_default().into(),
+            };
             let others = (diagnostic.related.iter().enumerate())
                 .filter(|&(m, _)| m != n)
                 .map(|(_, other)| other.clone());
-            let hint = Diagnostic {
+
+            Diagnostic {
                 range: note.range,
                 severity: DiagnosticSeverity::Hint,
                 code: diagnostic.code,
@@ -86,16 +191,9 @@ pub(super) fn diagnostics_wire(uri: &str, diagnostics: &[Diagnostic]) -> Vec<Val
                     severity_name(diagnostic.severity),
                     diagnostic.message
                 ),
-                related: std::iter::once(primary.clone()).chain(others).collect(),
-            };
-            let mut value = diagnostic_wire(&hint);
-
-            value["data"] = json!({ "related": true });
-            wire.push(value);
-        }
-    }
-
-    wire
+                related: std::iter::once(primary).chain(others).collect(),
+            }
+        })
 }
 
 fn severity_name(severity: DiagnosticSeverity) -> &'static str {
@@ -108,44 +206,99 @@ fn severity_name(severity: DiagnosticSeverity) -> &'static str {
 }
 
 pub(super) fn diagnostic_wire(diagnostic: &Diagnostic) -> Value {
-    let severity = match diagnostic.severity {
-        DiagnosticSeverity::Error => 1,
-        DiagnosticSeverity::Warning => 2,
-        DiagnosticSeverity::Information => 3,
-        DiagnosticSeverity::Hint => 4,
-    };
-    let (code, source) = diagnostic.code.wire();
-    let mut value = json!({
-        "range": diagnostic.range,
-        "severity": severity,
-        "code": code,
-        "source": source,
-        "message": diagnostic.message,
-    });
+    serde_json::to_value(DiagnosticWire {
+        diagnostic,
+        hint: false,
+    })
+    .unwrap_or_default()
+}
 
-    if !diagnostic.related.is_empty() {
-        value["relatedInformation"] = diagnostic
-            .related
-            .iter()
-            .map(|r| json!({"location": {"uri": r.uri, "range": r.range}, "message": r.message}))
-            .collect();
+/// An object of one field.
+struct Entry<'a, V>(&'a str, V);
+
+impl<V: serde::Serialize> serde::Serialize for Entry<'_, V> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(Some(1))?;
+
+        map.serialize_entry(self.0, &self.1)?;
+        map.end()
     }
+}
 
-    if diagnostic.code == DiagnosticCode::Unreachable {
-        // `DiagnosticTag.Unnecessary`
-        value["tags"] = json!([1]);
+/// A diagnostic as the protocol writes it; a `hint` is marked `data: {"related": true}`.
+struct DiagnosticWire<'a> {
+    diagnostic: &'a Diagnostic,
+    hint: bool,
+}
+
+impl serde::Serialize for DiagnosticWire<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+
+        struct Note<'b>(&'b RelatedInformation);
+        struct Location<'b>(&'b RelatedInformation);
+
+        impl serde::Serialize for Location<'_> {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                let mut map = serializer.serialize_map(Some(2))?;
+
+                map.serialize_entry("uri", &self.0.uri)?;
+                map.serialize_entry("range", &self.0.range)?;
+                map.end()
+            }
+        }
+
+        impl serde::Serialize for Note<'_> {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                let mut map = serializer.serialize_map(Some(2))?;
+
+                map.serialize_entry("location", &Location(self.0))?;
+                map.serialize_entry("message", &self.0.message)?;
+                map.end()
+            }
+        }
+
+        let diagnostic = self.diagnostic;
+        let severity = match diagnostic.severity {
+            DiagnosticSeverity::Error => 1,
+            DiagnosticSeverity::Warning => 2,
+            DiagnosticSeverity::Information => 3,
+            DiagnosticSeverity::Hint => 4,
+        };
+        let (code, source) = diagnostic.code.wire();
+        let mut map = serializer.serialize_map(None)?;
+
+        map.serialize_entry("range", &diagnostic.range)?;
+        map.serialize_entry("severity", &severity)?;
+        map.serialize_entry("code", code)?;
+        map.serialize_entry("source", source)?;
+        map.serialize_entry("message", &diagnostic.message)?;
+
+        if !diagnostic.related.is_empty() {
+            map.serialize_entry(
+                "relatedInformation",
+                &diagnostic.related.iter().map(Note).collect::<Vec<_>>(),
+            )?;
+        }
+
+        match diagnostic.code {
+            // `DiagnosticTag.Unnecessary`
+            DiagnosticCode::Unreachable => map.serialize_entry("tags", &[1])?,
+            // `DiagnosticTag.Deprecated`
+            DiagnosticCode::Deprecated => map.serialize_entry("tags", &[2])?,
+            DiagnosticCode::Lint(rule) => {
+                map.serialize_entry("codeDescription", &Entry("href", jailint::rule_url(rule)))?;
+            }
+            _ => {}
+        }
+
+        if self.hint {
+            map.serialize_entry("data", &Entry("related", true))?;
+        }
+
+        map.end()
     }
-
-    if diagnostic.code == DiagnosticCode::Deprecated {
-        // `DiagnosticTag.Deprecated`
-        value["tags"] = json!([2]);
-    }
-
-    if let DiagnosticCode::Lint(rule) = diagnostic.code {
-        value["codeDescription"] = json!({ "href": jailint::rule_url(rule) });
-    }
-
-    value
 }
 
 /// The symbols of a document as the protocol writes them, serialized straight to text.

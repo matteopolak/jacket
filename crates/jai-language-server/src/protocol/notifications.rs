@@ -7,7 +7,7 @@ use super::JsonSession;
 use super::helpers::{decode, domain, fail, file_document, folder_path, is_file_uri, uri};
 use super::methods::{ErrorCode, Failure, Notification};
 use super::params::{ChangeParams, OpenParams};
-use super::wire::diagnostics_wire;
+use super::wire::Message;
 use crate::{Diagnostic, DocumentUri, Error};
 
 impl JsonSession {
@@ -15,7 +15,7 @@ impl JsonSession {
         &mut self,
         notification: Option<Notification>,
         params: Value,
-    ) -> Result<Vec<Value>, Failure> {
+    ) -> Result<Vec<Message>, Failure> {
         self.ensure_running()?;
         // Unknown notifications are ignored as required by JSON-RPC/LSP.
         let Some(notification) = notification else {
@@ -27,7 +27,7 @@ impl JsonSession {
             Notification::Initialized => {
                 self.index_progress.initialized = true;
                 self.session.enable_workspace_diagnostics();
-                Ok(self.watch_registration())
+                Ok(json_messages(self.watch_registration()))
             }
             Notification::Cancel | Notification::Exit => Ok(vec![]),
             Notification::DidOpen => self.did_open(params),
@@ -73,23 +73,23 @@ impl JsonSession {
                     }
                 }
 
-                Ok(self.refresh())
+                Ok(json_messages(self.refresh()))
             }
         }
     }
 
     /// The publications after an edit, and a pull request when a settings file changed.
-    pub(super) fn edited(&mut self, settings_touched: bool) -> Vec<Value> {
+    pub(super) fn edited(&mut self, settings_touched: bool) -> Vec<Message> {
         let mut messages = self.publications();
 
         if settings_touched {
-            messages.extend(self.refresh());
+            messages.extend(json_messages(self.refresh()));
         }
 
         messages
     }
 
-    fn did_open(&mut self, params: Value) -> Result<Vec<Value>, Failure> {
+    fn did_open(&mut self, params: Value) -> Result<Vec<Message>, Failure> {
         let OpenParams {
             text_document: item,
         } = decode(params)?;
@@ -140,7 +140,7 @@ impl JsonSession {
         Ok(self.edited(settings))
     }
 
-    fn did_change(&mut self, params: Value) -> Result<Vec<Value>, Failure> {
+    fn did_change(&mut self, params: Value) -> Result<Vec<Message>, Failure> {
         let p: ChangeParams = decode(params)?;
 
         if !is_file_uri(&p.text_document.uri) {
@@ -166,7 +166,7 @@ impl JsonSession {
             ));
             let message = format!("textDocument/didChange failed: {error}");
             let _ = self.session.close(&target);
-            let mut messages = vec![super::helpers::log_error(&message)];
+            let mut messages = vec![super::helpers::log_error(&message).into()];
 
             messages.extend(self.edited(settings));
 
@@ -195,7 +195,7 @@ impl JsonSession {
         Ok(self.edited(false))
     }
 
-    fn did_close(&mut self, params: Value) -> Result<Vec<Value>, Failure> {
+    fn did_close(&mut self, params: Value) -> Result<Vec<Message>, Failure> {
         if let Some(generated) = params["textDocument"]["uri"]
             .as_str()
             .filter(|uri| uri.starts_with("jai-generated:"))
@@ -203,10 +203,7 @@ impl JsonSession {
             let was_open = self.open_generated.remove(generated);
 
             return Ok(if was_open && !self.pull_diagnostics {
-                vec![
-                    json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics",
-                    "params":{"uri":generated,"diagnostics":[]}}),
-                ]
+                vec![Message::Publish((generated.to_owned(), None, Vec::new()))]
             } else {
                 Vec::new()
             });
@@ -223,7 +220,7 @@ impl JsonSession {
                 if crate::lints::is_config(&closed)
                     || self.session.closed_workspace_diagnostics(&closed).is_some()
                 {
-                    self.refresh()
+                    json_messages(self.refresh())
                 } else {
                     Vec::new()
                 },
@@ -236,17 +233,16 @@ impl JsonSession {
         Ok(publications)
     }
 
-    fn closed_publication(&self, target: &crate::DocumentUri) -> Value {
+    fn closed_publication(&self, target: &crate::DocumentUri) -> Message {
         let diagnostics = self
             .session
             .closed_workspace_diagnostics(target)
             .unwrap_or_default();
 
-        json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{
-            "uri":target.as_str(),"diagnostics":diagnostics_wire(target.as_str(), &diagnostics)}})
+        Message::Publish((target.as_str().to_owned(), None, diagnostics))
     }
 
-    fn did_change_configuration(&mut self, params: &Value) -> Vec<Value> {
+    fn did_change_configuration(&mut self, params: &Value) -> Vec<Message> {
         let settings = &params["settings"]["jai"];
         let trusted = self.session.trusted();
         let lenses = self.session.test_lenses_enabled();
@@ -266,14 +262,14 @@ impl JsonSession {
                 self.publications()
             };
 
-        messages.extend(self.refresh());
+        messages.extend(json_messages(self.refresh()));
 
         if trusted != self.session.trusted() && !self.pull_diagnostics {
             messages.extend(self.workspace_diagnostics_ready());
         }
 
         if lenses != self.session.test_lenses_enabled() {
-            messages.extend(self.code_lens_refresh());
+            messages.extend(self.code_lens_refresh().map(Message::Json));
         }
 
         messages
@@ -351,7 +347,7 @@ impl JsonSession {
             .collect()
     }
 
-    fn publications(&mut self) -> Vec<Value> {
+    fn publications(&mut self) -> Vec<Message> {
         if self.pull_diagnostics {
             return Vec::new();
         }
@@ -364,7 +360,7 @@ impl JsonSession {
         self.publications_now()
     }
 
-    pub(super) fn publications_now(&self) -> Vec<Value> {
+    pub(super) fn publications_now(&self) -> Vec<Message> {
         let mut messages = Self::publication_messages(self.session.publications());
 
         messages.extend(self.generated_publications());
@@ -372,42 +368,31 @@ impl JsonSession {
     }
 
     /// The diagnostics of each open `jai-generated:` document, as its program last checked it.
-    fn generated_publications(&self) -> Vec<Value> {
+    fn generated_publications(&self) -> Vec<Message> {
         self.open_generated
             .iter()
             .filter_map(|uri| {
                 let diagnostics = self.session.generated_diagnostics(uri)?;
 
-                Some(
-                    json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics",
-                    "params":{"uri":uri,"diagnostics":diagnostics_wire(uri, &diagnostics)}}),
-                )
+                Some(Message::Publish((uri.clone(), None, diagnostics)))
             })
             .collect()
     }
 
     pub(super) fn publication_messages(
         publications: Vec<(String, i32, Vec<crate::model::Diagnostic>)>,
-    ) -> Vec<Value> {
+    ) -> Vec<Message> {
         publications
             .into_iter()
-            .map(|(uri, version, diagnostics)| {
-                let diagnostics = diagnostics_wire(&uri, &diagnostics);
-
-                json!({
-                    "jsonrpc": "2.0",
-                    "method": "textDocument/publishDiagnostics",
-                    "params": { "uri": uri, "version": version, "diagnostics": diagnostics },
-                })
-            })
+            .map(|(uri, version, diagnostics)| Message::Publish((uri, Some(version), diagnostics)))
             .collect()
     }
 
     /// Publish what changed when the program `root`'s snapshot did (its lints came), or ask a
     /// pulling client to fetch it.
-    pub(super) fn program_diagnostics_ready(&mut self, root: &std::path::Path) -> Vec<Value> {
+    pub(super) fn program_diagnostics_ready(&mut self, root: &std::path::Path) -> Vec<Message> {
         if self.pull_diagnostics {
-            return self.refresh();
+            return json_messages(self.refresh());
         }
 
         self.session
@@ -415,26 +400,26 @@ impl JsonSession {
             .into_iter()
             .map(|report| {
                 self.workspace_published.insert(report.0.clone());
-                published(report)
+                Message::Publish(report)
             })
             .collect()
     }
 
     /// Publish one completed workspace snapshot, or ask a pulling client to fetch it.
-    pub(super) fn workspace_diagnostics_ready(&mut self) -> Vec<Value> {
+    pub(super) fn workspace_diagnostics_ready(&mut self) -> Vec<Message> {
         if self.pull_diagnostics {
-            return self.refresh();
+            return json_messages(self.refresh());
         }
 
         let Some(reports) = self.session.workspace_reports() else {
             return Vec::new();
         };
         let current = reports.iter().map(|(uri, ..)| uri.clone()).collect();
-        let mut messages: Vec<_> = reports.into_iter().map(published).collect();
+        let mut messages: Vec<_> = reports.into_iter().map(Message::Publish).collect();
 
         for removed in self.workspace_published.difference(&current) {
             if uri(removed).is_ok_and(|u| self.session.version(&u).is_err()) {
-                messages.push(json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":removed,"diagnostics":[]}}));
+                messages.push(Message::Publish((removed.clone(), None, Vec::new())));
             }
         }
 
@@ -492,13 +477,7 @@ impl JsonSession {
     }
 }
 
-/// The notification that publishes a workspace file's report.
-fn published((uri, version, diagnostics): crate::session::WorkspaceReport) -> Value {
-    let mut params = json!({"uri":uri,"diagnostics":diagnostics_wire(&uri, &diagnostics)});
-
-    if let Some(version) = version {
-        params["version"] = json!(version);
-    }
-
-    json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":params})
+/// Messages made as JSON values.
+pub(super) fn json_messages(values: Vec<Value>) -> Vec<Message> {
+    values.into_iter().map(Message::Json).collect()
 }

@@ -7,7 +7,9 @@ use super::helpers::{fail, failure, log_error, valid_id};
 use super::methods::{
     ErrorCode, Failure, Incoming, Notification, OUTPUT_LIMIT, Reply, Request, debug_panic, incoming,
 };
+use super::notifications::json_messages;
 use super::params::CancelParams;
+use super::wire::Message;
 use super::{JsonSession, Lifecycle, ProtocolError, RequestId, UpdateAvailable};
 use crate::{Error, Limits, MarkupKind, Session, Stage};
 
@@ -246,7 +248,7 @@ impl JsonSession {
                 self.lenses_changed |= changed;
 
                 if indexing && changed && !self.session.indexing_pending() {
-                    let mut messages = self.compile_refreshes();
+                    let mut messages = json_messages(self.compile_refreshes());
 
                     messages.extend(self.workspace_diagnostics_ready());
                     messages
@@ -254,12 +256,12 @@ impl JsonSession {
                     Vec::new()
                 }
             }
-            Err((_, message)) => vec![log_error(&message)],
+            Err((_, message)) => vec![log_error(&message).into()],
         };
 
         if self.lenses_changed && !self.session.has_background_work() {
             self.lenses_changed = false;
-            messages.extend(self.code_lens_refresh());
+            messages.extend(self.code_lens_refresh().map(Message::Json));
         }
 
         self.encode_unprompted(messages)
@@ -275,7 +277,7 @@ impl JsonSession {
                 .iter()
                 .flat_map(|root| self.program_diagnostics_ready(root))
                 .collect(),
-            Err((_, message)) => vec![log_error(&message)],
+            Err((_, message)) => vec![log_error(&message).into()],
         };
 
         self.encode_unprompted(messages)
@@ -428,7 +430,7 @@ impl JsonSession {
         self.lints_pending = true;
         let mut messages = Self::publication_messages(publications);
 
-        messages.extend(self.compile_refreshes());
+        messages.extend(json_messages(self.compile_refreshes()));
         self.encode_unprompted(messages)
     }
 
@@ -629,7 +631,7 @@ impl JsonSession {
                     Err(e) => Some(log_error(&e.to_string())),
                 };
 
-                return self.encode(answer.into_iter().collect(), None);
+                return self.encode(answer, None);
             }
             Some(Notification::Exit) => {
                 let code = u8::from(self.lifecycle != Lifecycle::Shutdown);
@@ -649,10 +651,10 @@ impl JsonSession {
             Ok(messages) => messages,
             // Nothing is logged before `initialize`.
             Err(_) if self.lifecycle == Lifecycle::New => vec![],
-            Err((_, message)) => vec![log_error(&message)],
+            Err((_, message)) => vec![log_error(&message).into()],
         };
 
-        output.extend(self.shown_messages());
+        output.extend(json_messages(self.shown_messages()));
 
         match self.encode(output, None) {
             Err(ProtocolError::OutputLimit) => self.encode(vec![log_error(OUTPUT_LIMIT)], None),
@@ -769,7 +771,7 @@ impl JsonSession {
     /// there is no request to fail, and the server keeps running.
     pub(super) fn encode_unprompted(
         &self,
-        messages: Vec<Value>,
+        messages: impl IntoIterator<Item = impl Into<Message>>,
     ) -> Result<Vec<String>, ProtocolError> {
         match self.encode(messages, None) {
             Err(ProtocolError::OutputLimit) => self.encode(vec![log_error(OUTPUT_LIMIT)], None),
@@ -780,7 +782,7 @@ impl JsonSession {
     /// The messages as JSON text, then `tail` (already text: the response to a large request).
     fn encode(
         &self,
-        messages: Vec<Value>,
+        messages: impl IntoIterator<Item = impl Into<Message>>,
         tail: Option<String>,
     ) -> Result<Vec<String>, ProtocolError> {
         let mut out = vec![];
@@ -788,7 +790,9 @@ impl JsonSession {
         let texts = messages
             .into_iter()
             .map(|message| {
-                serde_json::to_string(&message)
+                message
+                    .into()
+                    .text()
                     .map_err(|e| ProtocolError::Serialization(e.to_string()))
             })
             .chain(tail.map(Ok));
