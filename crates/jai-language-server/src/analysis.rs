@@ -1,5 +1,4 @@
 //! Source facts come from the `jaic` lexer and parser; no evaluator runs here.
-use std::rc::Rc;
 
 use jaic::diagnostics::{Diagnostic as CompilerDiagnostic, Severity};
 use jaic::intern::Sym;
@@ -103,7 +102,7 @@ pub(crate) struct Analysis {
     pub type_parameters: Vec<TypeParameter>,
     /// The compiler's tokens of the text (after parse recovery), for the features that read
     /// syntax the rows do not keep, and the lexical errors among them.
-    pub syntax_tokens: Rc<[jaic::lexer::Token]>,
+    pub syntax_tokens: std::sync::Arc<[jaic::lexer::Token]>,
     pub lex_errors: Vec<jaic::source::Span>,
     /// The lexical and syntax errors that carry suggestions, for the quick fixes.
     pub syntax_fixes: Vec<SyntaxFix>,
@@ -182,7 +181,7 @@ impl Analysis {
             print_like: jaic::fxhash::HashSet::default(),
             test_procedures: vec![],
             type_parameters: vec![],
-            syntax_tokens: Rc::from([]),
+            syntax_tokens: std::sync::Arc::from([]),
             lex_errors: vec![],
             syntax_fixes: vec![],
             links: vec![],

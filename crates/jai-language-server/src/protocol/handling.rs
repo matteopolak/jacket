@@ -134,19 +134,32 @@ impl JsonSession {
         self.session.compiles_waiting()
     }
 
+    /// An open document's parse is being made on a thread: requests and the work of the
+    /// loop wait for it, and the thread's wake says when it is made.
+    pub fn parsing(&self) -> bool {
+        self.session.parsing()
+    }
+
+    /// Takes in the documents' parses made so far (with `wait`, all of them); whether any was.
+    fn land_parses(&mut self, wait: bool) -> bool {
+        self.guarded("parse", |this| Ok(this.session.land_parses(wait)))
+            .unwrap_or(true)
+    }
+
     /// The workspace's files are being scanned on a thread of their own: what reads the project
     /// waits for it, and the thread's wake says when it is done.
     pub fn scanning(&self) -> bool {
         self.session.scanning()
     }
 
-    /// Keeps what the workers compiled and answers the requests that waited for it, or for the
-    /// workspace's files to be scanned.
+    /// Keeps what the workers compiled and the documents' parses, and answers the requests
+    /// that waited for them, or for the workspace's files to be scanned.
     pub fn compiles_landed(&mut self) -> Result<Vec<String>, ProtocolError> {
+        let parsed = self.land_parses(false);
         let collected = self.session.collect_compiles();
         let scanned = self.waiting_for_scan && !self.session.scanning();
 
-        if !collected && !scanned {
+        if !parsed && !collected && !scanned {
             return Ok(Vec::new());
         }
 
@@ -230,6 +243,7 @@ impl JsonSession {
     /// scanned on a thread, as it would read the project.
     pub fn has_background_work(&self) -> bool {
         !self.session.scanning()
+            && !self.session.parsing()
             && (self.session.has_background_work() || self.session.closed_lints_pending())
     }
 
@@ -558,6 +572,13 @@ impl JsonSession {
             return self.encode(vec![cancelled], None);
         }
 
+        // A document's parse is on its thread: answered once it is in.
+        if self.session.parsing() {
+            self.parked.push((id, method.to_owned(), params));
+
+            return Ok(Vec::new());
+        }
+
         // It reads the project while the workspace's files are scanned on a thread: answered
         // once they are.
         if self.session.scanning() && Request::parse(method).is_some_and(Request::reads_the_project)
@@ -641,6 +662,14 @@ impl JsonSession {
                 return Ok(vec![]);
             }
             _ => {}
+        }
+
+        // What else the client says reads the documents: their parses come in first.
+        if !matches!(
+            notification,
+            Some(Notification::DidOpen | Notification::DidChange | Notification::DidClose)
+        ) {
+            self.land_parses(true);
         }
 
         let result = self.guarded(method, |this| {

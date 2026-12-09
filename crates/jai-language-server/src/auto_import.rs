@@ -41,7 +41,7 @@ mod stdlib_reader;
 mod stdlib_store;
 mod workspace_scanner;
 
-pub(crate) use stdlib_reader::StdlibReader;
+pub(crate) use stdlib_reader::{StdlibReader, Wake};
 use workspace_scanner::Scans;
 pub(crate) use workspace_scanner::WorkspaceScanner;
 
@@ -641,10 +641,10 @@ impl Sources<'_> {
                 return scan.clone();
             }
 
-            let scan = Arc::new(match document {
-                Some(document) => exports::scan_syntax(text, document.syntax()),
-                None => exports::scan(text),
-            });
+            let scan = match document {
+                Some(document) => document.scan().clone(),
+                None => Arc::new(exports::scan(text)),
+            };
 
             index.note_loads(path, &scan);
             index.open.insert(path.to_path_buf(), (h, scan.clone()));

@@ -151,6 +151,7 @@ mod tests {
             DocumentUri::parse(&format!("file://{}/project/main.jai", root.display())).unwrap();
 
         session.open(uri, 1, "main :: () {}".to_string()).unwrap();
+        assert!(session.land_parses(true));
         assert!(session.warm_auto_import_unless_interrupted());
         assert!(
             !session.index.borrow().warm,

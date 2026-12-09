@@ -156,6 +156,8 @@ mod note_readers_deferred;
 mod outline;
 #[path = "package_versions.rs"]
 mod package_versions;
+#[path = "parse_on_thread.rs"]
+mod parse_on_thread;
 #[path = "partial_edits.rs"]
 mod partial_edits;
 #[path = "poly_hints.rs"]

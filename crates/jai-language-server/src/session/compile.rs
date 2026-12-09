@@ -18,8 +18,17 @@ impl Session {
         let mut analyses: BTreeMap<DocumentUri, Rc<Analysis>> = BTreeMap::new();
 
         for (uri, document) in &self.documents {
+            // Its parse is on a thread: the last analysis stands until it comes in.
+            if document.parsing {
+                analyses.extend(self.analysis_for(uri).map(|a| (uri.clone(), a.clone())));
+                continue;
+            }
+
+            let outline = document.take_outline();
             let kept = self.analysis_for(uri).filter(|a| {
-                a.loads.is_empty() && a.key == crate::semantic::text_key(&document.text)
+                outline.is_none()
+                    && a.loads.is_empty()
+                    && a.key == crate::semantic::text_key(&document.text)
             });
 
             if let Some(kept) = kept {
@@ -27,14 +36,17 @@ impl Session {
                 continue;
             }
 
-            let mut analysis = Analysis::build(
-                &document.ide_text(),
-                document.ide_syntax(),
-                uri,
-                self.limits,
-            );
+            let mut analysis = outline.unwrap_or_else(|| {
+                let mut analysis = Analysis::build(
+                    &document.ide_text(),
+                    document.ide_syntax(),
+                    uri,
+                    self.limits,
+                );
 
-            analysis.key = crate::semantic::text_key(&document.text);
+                analysis.key = crate::semantic::text_key(&document.text);
+                analysis
+            });
 
             for span in &document.lexical_damage {
                 let end = document.text[span.start..span.end]
@@ -52,6 +64,8 @@ impl Session {
             analyses.insert(uri.clone(), Rc::new(analysis));
         }
 
+        let mut replaced = Vec::new();
+
         for (uri, analysis) in &analyses {
             let known = self
                 .parsed
@@ -64,13 +78,25 @@ impl Session {
                     text: Rc::from(self.documents[uri].text.as_str()),
                 };
 
-                self.parsed.insert(uri.clone(), parsed);
+                replaced.extend(self.parsed.insert(uri.clone(), parsed).map(|p| p.analysis));
             }
         }
 
-        self.parsed
-            .retain(|uri, _| self.documents.contains_key(uri));
-        self.analyses = analyses;
+        let documents = &self.documents;
+
+        replaced.extend(
+            self.parsed
+                .extract_if(.., |uri, _| !documents.contains_key(uri))
+                .map(|(_, p)| p.analysis),
+        );
+        replaced.extend(std::mem::replace(&mut self.analyses, analyses).into_values());
+
+        // A large file's outline takes the loop milliseconds to free.
+        for analysis in replaced {
+            if let Ok(analysis) = Rc::try_unwrap(analysis) {
+                self.parses.free(analysis);
+            }
+        }
     }
 
     /// A warning on each of `loads` (in `text`) whose file nothing can read: no open document
@@ -318,8 +344,9 @@ impl Session {
     /// Compile on worker threads from now on (see `semantic::Cache::use_workers`): `wake` is
     /// called on a worker after each compile, and `collect_compiles` then keeps it. The
     /// stdlib's module index is read on a thread of its own too, which calls `wake` once done,
-    /// and so are the workspace's files scanned.
-    pub fn compile_on_workers(&self, wake: Arc<dyn Fn() + Send + Sync>) {
+    /// and so are the workspace's files scanned and the open documents parsed.
+    pub fn compile_on_workers(&mut self, wake: Arc<dyn Fn() + Send + Sync>) {
+        self.parses.use_thread(wake.clone(), self.limits);
         self.stdlib_reader.borrow_mut().use_thread(wake.clone());
         self.workspace_scanner.borrow_mut().use_thread(wake.clone());
         self.semantic.borrow_mut().use_workers(wake);

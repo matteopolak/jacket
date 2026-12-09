@@ -1,11 +1,14 @@
 //! Remembering which texts failed to parse.
 use jaic::source::FileId;
 
+/// Where the texts parsed lately fail (by hash and length): hover, references, diagnostics
+/// and lints each ask about the same open document, and a parse of a large file is a
+/// transient tree of tens of MiB each time. Shared by the threads: an open document is parsed
+/// on a thread of its own and asked about on the editor's.
+static PARSES: std::sync::Mutex<Vec<(u64, usize, Option<usize>)>> =
+    std::sync::Mutex::new(Vec::new());
+
 thread_local! {
-    /// Where the texts parsed lately fail (by hash and length): hover, references, diagnostics
-    /// and lints each ask about the same open document, and a parse of a large file is a
-    /// transient tree of tens of MiB each time.
-    static PARSES: std::cell::RefCell<Vec<(u64, usize, Option<usize>)>> = const { std::cell::RefCell::new(Vec::new()) };
     /// The text asked about last and its answer: requests on one document ask about the same
     /// text again and again, and comparing bytes is several times faster than hashing them.
     static LAST_PARSE: std::cell::RefCell<(String, Option<usize>)> = const { std::cell::RefCell::new((String::new(), None)) };
@@ -27,18 +30,17 @@ pub(crate) fn text_key(text: &str) -> (u64, usize) {
 /// Remember that `text` parses (`None`) or fails at a byte offset, for `parse_error`.
 pub(crate) fn note_parse(text: &str, error: Option<usize>) {
     let (hash, len) = text_key(text);
+    let mut p = PARSES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-    PARSES.with(|p| {
-        let mut p = p.borrow_mut();
+    p.retain(|e| (e.0, e.1) != (hash, len));
 
-        p.retain(|e| (e.0, e.1) != (hash, len));
+    if p.len() >= PARSES_KEPT {
+        p.remove(0);
+    }
 
-        if p.len() >= PARSES_KEPT {
-            p.remove(0);
-        }
-
-        p.push((hash, len, error));
-    });
+    p.push((hash, len, error));
 }
 
 /// Where `text` fails to lex or parse (a byte offset), if it does.
@@ -51,12 +53,13 @@ pub(crate) fn parse_error(text: &str) -> Option<usize> {
     }
 
     let (hash, len) = text_key(text);
-    let error = if let Some(found) = PARSES.with(|p| {
-        p.borrow()
-            .iter()
-            .find(|e| (e.0, e.1) == (hash, len))
-            .map(|e| e.2)
-    }) {
+    let known = PARSES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+        .find(|e| (e.0, e.1) == (hash, len))
+        .map(|e| e.2);
+    let error = if let Some(found) = known {
         found
     } else {
         let error = jaic::parser::parse_file(FileId(0), text)

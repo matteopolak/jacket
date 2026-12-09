@@ -1,7 +1,7 @@
 //! Opening, changing and closing documents, and their diagnostics.
-use std::cell::OnceCell;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::{Document, Session};
 use crate::analysis::Span;
@@ -81,7 +81,7 @@ impl Session {
             self.buffer_changed(Path::new(uri.path()), true);
         }
 
-        let map = if crate::lints::is_config(&uri) {
+        if crate::lints::is_config(&uri) {
             let saved = self
                 .config_on_disk(Path::new(uri.path()))
                 .unwrap_or_else(|| text.clone());
@@ -89,17 +89,26 @@ impl Session {
             self.saved_configs.insert(uri.clone(), saved);
             // Lints computed with the old settings are stale.
             self.forget_lints();
+        }
+
+        let index = LineIndex::new(&text);
+        let document = if crate::lints::is_config(&uri) {
+            Document::new(version, text, index)
+        } else if self.parses.on_thread() {
+            self.parses.opened(&uri, version, Arc::from(text.as_str()));
+            Document::waiting(version, text, index)
+        } else {
+            let parse = super::parsing::parse(&uri, &text, None, self.limits, false);
+
+            Document::parsed(version, text, index, parse)
+        };
+        let map = if crate::lints::is_config(&uri) {
             &mut self.lint_configs
         } else {
             &mut self.documents
         };
 
-        let index = LineIndex::new(&text);
-
-        map.insert(
-            uri,
-            Document::new(version, text, index, OnceCell::new(), Vec::new()),
-        );
+        map.insert(uri, document);
         self.rebuild();
         Ok(())
     }
@@ -158,36 +167,27 @@ impl Session {
             index.update(&text, start);
         }
 
-        let config = self.lint_configs.contains_key(uri);
-        // The edit's damage needs the new text's syntax, which the requests on this version
-        // then share.
-        let syntax = OnceCell::new();
-        let lexical_damage = if config {
-            Vec::new()
-        } else {
-            let new =
-                syntax.get_or_init(|| jaic::parser::Syntax::new(jaic::source::FileId(0), &text));
-
-            crate::lexical_recovery::update(&document.text, &text, new, &document.lexical_damage)
-        };
-
-        if !config {
-            self.buffer_changed(Path::new(uri.path()), false);
+        if self.lint_configs.contains_key(uri) {
+            self.lint_configs
+                .insert(uri.clone(), Document::new(version, text, index));
+            return Ok(());
         }
 
-        let map = if config {
-            &mut self.lint_configs
+        let document = if self.parses.on_thread() {
+            self.parses.edited(uri, version, Arc::from(text.as_str()));
+            Document::waiting(version, text, index)
         } else {
-            &mut self.documents
+            let before = Some((document.text.as_str(), document.lexical_damage.as_slice()));
+            let parse = super::parsing::parse(uri, &text, before, self.limits, false);
+
+            Document::parsed(version, text, index, parse)
         };
-        let current = map.get_mut(uri).expect("checked document");
 
-        *current = Document::new(version, text, index, syntax, lexical_damage);
+        self.buffer_changed(Path::new(uri.path()), false);
+        let old = self.documents.insert(uri.clone(), document);
 
-        if !config {
-            self.rebuild();
-        }
-
+        self.parses.free(old);
+        self.rebuild();
         Ok(())
     }
 
@@ -246,6 +246,45 @@ impl Session {
         self.file_changed(path, created_or_deleted);
     }
 
+    /// A document's parse is being made on a thread: what reads the documents waits for
+    /// `land_parses`.
+    pub fn parsing(&self) -> bool {
+        self.documents.values().any(|d| d.parsing)
+    }
+
+    /// Takes in the parses the thread made (with `wait`, once all are); whether any was.
+    pub fn land_parses(&mut self, wait: bool) -> bool {
+        let mut landed = false;
+
+        for (uri, version, parse) in self.parses.take(wait) {
+            let Some(document) = self.documents.get_mut(&uri) else {
+                continue;
+            };
+
+            // Of an older text, or of the same version of a document closed and opened again.
+            if !document.parsing || document.version != version {
+                continue;
+            }
+
+            match parse {
+                Some(parse) if parse.analysis.key == crate::semantic::text_key(&document.text) => {
+                    document.take(parse);
+                }
+                Some(_) => continue,
+                // The parse panicked: `rebuild` makes it here, where the panic is reported.
+                None => document.parsing = false,
+            }
+
+            landed = true;
+        }
+
+        if landed {
+            self.rebuild();
+        }
+
+        landed
+    }
+
     /// Stops tracking a document. Fails when it is not open.
     pub fn close(&mut self, uri: &DocumentUri) -> Result<(), Error> {
         let key = self.document_uri(uri).ok_or(Error::MissingDocument)?;
@@ -272,7 +311,10 @@ impl Session {
             return Ok(());
         }
 
-        self.documents.remove(uri).ok_or(Error::MissingDocument)?;
+        let closed = self.documents.remove(uri).ok_or(Error::MissingDocument)?;
+
+        self.parses.closed(uri);
+        self.parses.free(closed);
         self.call_graphs.borrow_mut().remove(uri);
         self.published_lints.borrow_mut().remove(uri);
         self.rebuild();

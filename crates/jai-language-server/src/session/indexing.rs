@@ -103,7 +103,15 @@ impl Session {
 
     /// Whether workspace entries still need indexing for the current source snapshot.
     pub fn indexing_pending(&self) -> bool {
-        self.semantic_indexing_pending() || self.workspace_diagnostics_pending()
+        // Working it out reads the documents: while one is parsed, the last answer stands.
+        if self.parsing() {
+            return self.indexing_was.get();
+        }
+
+        let pending = self.semantic_indexing_pending() || self.workspace_diagnostics_pending();
+
+        self.indexing_was.set(pending);
+        pending
     }
 
     fn semantic_indexing_pending(&self) -> bool {
