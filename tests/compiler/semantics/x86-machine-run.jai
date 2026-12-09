@@ -121,22 +121,22 @@ main :: () {
     #asm { prefetcht0 [address]; prefetcht1 [address]; prefetcht2 [address]; prefetchnta [address]; }
     if value != 0x123456789abcdef0 exit(1);
 
-    max_leaf, b0, c0, d0 := cpuid_leaf(0, 0);
-    a1, b1, c1, d1 := cpuid_leaf(1, 0);
+    max_leaf, _, _, _ := cpuid_leaf(0, 0);
+    _, _, c1, d1 := cpuid_leaf(1, 0);
     has_tsc := ((d1 >> 4) & 1) != 0;
     has_rdrand := ((c1 >> 30) & 1) != 0;
     has_rdseed := false;
     has_rdtscp := false;
 
     if max_leaf >= 7 {
-        a7, b7, c7, d7 := cpuid_leaf(7, 0);
+        _, b7, _, _ := cpuid_leaf(7, 0);
         has_rdseed = ((b7 >> 18) & 1) != 0;
     }
 
-    extended, be, ce, de := cpuid_leaf(0x80000000, 0);
+    extended, _, _, _ := cpuid_leaf(0x80000000, 0);
 
     if extended >= 0x80000001 {
-        ax, bx, cx, dx := cpuid_leaf(0x80000001, 0);
+        _, _, _, dx := cpuid_leaf(0x80000001, 0);
         has_rdtscp = ((dx >> 27) & 1) != 0;
     }
 
@@ -149,8 +149,8 @@ main :: () {
     }
 
     if has_rdtscp {
-        before, aux_before := timestamp_aux();
-        after, aux_after := timestamp_aux();
+        before, _ := timestamp_aux();
+        after, _ := timestamp_aux();
 
         if before == 0 || after == 0 exit(4);
         if after < before && before - after > 1000000 exit(5);
