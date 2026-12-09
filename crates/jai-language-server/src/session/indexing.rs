@@ -1,8 +1,7 @@
 //! Build project analyses from their entries before individual documents need them.
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use super::Session;
 use crate::semantic;
@@ -153,6 +152,9 @@ impl Session {
     /// Returns `(finished entries, total entries)`; newer input leaves this entry pending.
     /// A native transport calls this while idle, then checks its input again.
     pub fn index_workspace(&self) -> Option<(usize, usize)> {
+        // Published once indexing ends, with the rest.
+        self.take_lints_back();
+
         if !self.semantic_indexing_pending() {
             return self.index_workspace_diagnostics();
         }
@@ -194,26 +196,16 @@ impl Session {
                 return Some((state.next, state.entries.len()));
             }
 
-            let buffers = self
-                .documents
-                .iter()
-                .map(|(u, d)| {
-                    (
-                        PathBuf::from(u.path()),
-                        Arc::<[u8]>::from(d.ide_text().as_bytes()),
-                    )
-                })
-                .collect::<BTreeMap<_, _>>();
             let dirs = self.import_dirs(&root);
             let handed = self.handed_over();
 
             jaic::interrupt::arm();
-            self.unwaited(|| {
+            self.at_priority(semantic::Priority::Idle, || {
                 let compiled = {
                     let _background = self.background();
                     let mut cache = self.semantic.borrow_mut();
                     let compiled = cache
-                        .analyze(env, &root, &dirs, Arc::new(buffers))
+                        .analyze(env, &root, &dirs, self.open_buffers())
                         .is_some();
 
                     self.sync_builds(&cache);
@@ -227,9 +219,10 @@ impl Session {
                 }
             });
 
-            // Until the compile and its lints are back from the workers, the entry stays next.
+            // Until its compile is back from the workers, the entry stays next.
             if !jaic::interrupt::disarm() && self.handed_over() == handed {
                 self.workspace_index.borrow_mut().next += 1;
+                self.lint_beside(&root);
             }
         }
 
@@ -237,13 +230,10 @@ impl Session {
         Some((state.next, state.entries.len()))
     }
 
-    /// Runs `f` with what it asks of the workers taken after the compiles an open document
-    /// waits on: nobody waits for indexing.
-    pub(super) fn unwaited<T>(&self, f: impl FnOnce() -> T) -> T {
-        let was = self
-            .semantic
-            .borrow_mut()
-            .set_priority(semantic::Priority::Idle);
+    /// Runs `f` with what it asks of the workers at `priority`: below the compiles an open
+    /// document waits on, as nobody waits for indexing or for the lints of closed files.
+    pub(super) fn at_priority<T>(&self, priority: semantic::Priority, f: impl FnOnce() -> T) -> T {
+        let was = self.semantic.borrow_mut().set_priority(priority);
         let out = f();
 
         self.semantic.borrow_mut().set_priority(was);

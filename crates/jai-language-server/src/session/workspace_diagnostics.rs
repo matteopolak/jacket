@@ -16,12 +16,26 @@ pub(crate) type WorkspaceReport = (String, Option<i32>, Vec<Diagnostic>);
 
 struct FileDiagnostics {
     stamp: u64,
+    /// What the compile finds, the syntax's included.
     items: Vec<Diagnostic>,
+    /// The lints, kept apart: taken after the rest (`Snapshot::linted`).
+    lints: Vec<Diagnostic>,
+}
+
+impl FileDiagnostics {
+    fn merge_into(&self, all: &mut Vec<Diagnostic>) {
+        merge(all, &self.items);
+        merge(all, &self.lints);
+    }
 }
 
 struct Snapshot {
     dependencies: Reads,
     stale: bool,
+    /// Its lints are the program's now. A snapshot is first taken without them, so indexing
+    /// does not wait for the lints of files nobody has open; until they are made it shows
+    /// what the last snapshot of an unchanged file found (`Session::lint_closed_files`).
+    linted: bool,
     files: BTreeMap<PathBuf, FileDiagnostics>,
 }
 
@@ -111,8 +125,8 @@ impl WorkspaceDiagnostics {
 
 impl Session {
     /// What the compile in `analysis` finds in `path` (whose text is `text`): the type
-    /// checker's errors and warnings, the code that never runs and the lints, leaving out
-    /// the errors the `syntax` diagnostics already say. `None` when stopped.
+    /// checker's errors and warnings and the code that never runs, leaving out the errors the
+    /// `syntax` diagnostics already say.
     pub(super) fn semantic_items(
         &self,
         analysis: &mut crate::semantic::Analysis,
@@ -120,7 +134,7 @@ impl Session {
         text: &str,
         lines: &LineIndex,
         syntax: &[Diagnostic],
-    ) -> Option<Vec<Diagnostic>> {
+    ) -> Vec<Diagnostic> {
         let mut items = Vec::new();
 
         analysis.focus(path);
@@ -150,15 +164,33 @@ impl Session {
             }
         }
 
-        if let Some(config) = self.lint_config(path) {
-            for lint in analysis.lints(path, &config)? {
-                if let Ok(range) = lines.range(text, Span::new(lint.start, lint.end)) {
-                    items.push(self.lint_diagnostic_at(&lint, range));
-                }
-            }
-        }
+        items
+    }
 
-        Some(items)
+    /// The lints of `path` (whose text is `text`) in `analysis`. `None` when stopped.
+    pub(super) fn lint_items(
+        &self,
+        analysis: &mut crate::semantic::Analysis,
+        path: &Path,
+        text: &str,
+        lines: &LineIndex,
+    ) -> Option<Vec<Diagnostic>> {
+        let Some(config) = self.lint_config(path) else {
+            return Some(Vec::new());
+        };
+
+        analysis.focus(path);
+        Some(
+            analysis
+                .lints(path, &config)?
+                .iter()
+                .filter_map(|lint| {
+                    let range = lines.range(text, Span::new(lint.start, lint.end)).ok()?;
+
+                    Some(self.lint_diagnostic_at(lint, range))
+                })
+                .collect(),
+        )
     }
 
     /// What the programs of the open document `uri` other than the one requests use report
@@ -199,12 +231,14 @@ impl Session {
             let analysis = cache
                 .analyze(env, &root, &dirs, files.clone())
                 .ok_or(Error::CheckUnavailable)?;
-            let items = self
-                .semantic_items(analysis, path, &doc.text, &lines, syntax)
+            let items = self.semantic_items(analysis, path, &doc.text, &lines, syntax);
+            let lints = self
+                .lint_items(analysis, path, &doc.text, &lines)
                 .ok_or(Error::CheckUnavailable)?;
 
             self.sync_builds(&cache);
             merge(&mut found, &items);
+            merge(&mut found, &lints);
         }
 
         Ok(found)
@@ -257,6 +291,7 @@ impl Session {
                     FileDiagnostics {
                         stamp,
                         items,
+                        lints: Vec::new(),
                     }
                 }
             };
@@ -333,7 +368,9 @@ impl Session {
         };
 
         jaic::interrupt::arm();
-        self.unwaited(|| self.snapshot_program(&root));
+        self.at_priority(crate::semantic::Priority::Idle, || {
+            self.snapshot_program(&root)
+        });
         jaic::interrupt::disarm();
 
         let done = self
@@ -360,14 +397,9 @@ impl Session {
                 .is_none_or(|s| s.stale)
     }
 
-    /// Takes the diagnostics of every workspace file the program `root` holds, lints included,
-    /// in the caller's armed span (see `jaic::interrupt`): whether the snapshot was taken.
-    /// Stopped by input, or waiting for the compile or its lints on a worker, it is not.
-    pub(super) fn snapshot_program(&self, root: &Path) -> bool {
-        let Some(env) = self.environment.as_ref() else {
-            return false;
-        };
-        let buffers = Arc::new(
+    /// The buffers of the open documents, as a compile reads them.
+    pub(super) fn open_buffers(&self) -> crate::semantic::Buffers {
+        Arc::new(
             self.documents
                 .iter()
                 .map(|(uri, doc)| {
@@ -377,48 +409,78 @@ impl Session {
                     )
                 })
                 .collect(),
-        );
+        )
+    }
+
+    /// The files of `analysis` in the workspace, with the text it compiled.
+    fn workspace_files(
+        &self,
+        env: &crate::semantic::Environment,
+        root: &Path,
+        analysis: &crate::semantic::Analysis,
+    ) -> BTreeMap<PathBuf, Arc<str>> {
+        let scope: Vec<_> = if self.workspace_folders.is_empty() {
+            root.parent().into_iter().map(Path::to_path_buf).collect()
+        } else {
+            self.workspace_folders
+                .iter()
+                .map(|dir| jaic::paths::file_identity(&*env.fs, dir))
+                .collect()
+        };
+
+        analysis
+            .workspace_sources()
+            .into_iter()
+            .filter(|(path, _)| scope.iter().any(|dir| path.starts_with(dir)))
+            .collect()
+    }
+
+    /// `paths` in groups that share lint settings, leaving out those not linted.
+    fn lint_groups<'a>(
+        &self,
+        paths: impl IntoIterator<Item = &'a PathBuf>,
+    ) -> Vec<(jailint::config::Config, Vec<PathBuf>)> {
+        let mut groups: BTreeMap<PathBuf, (jailint::config::Config, Vec<PathBuf>)> =
+            BTreeMap::new();
+
+        for path in paths {
+            if let Some(config) = self.lint_config(path) {
+                groups
+                    .entry(config.root.clone())
+                    .or_insert_with(|| (config, Vec::new()))
+                    .1
+                    .push(path.clone());
+            }
+        }
+
+        groups.into_values().collect()
+    }
+
+    /// The text of `path` the editor shows: the open document's, else what was compiled.
+    fn shown_text(&self, uri: &DocumentUri, compiled: &str) -> String {
+        self.document(uri)
+            .map_or_else(|_| compiled.to_owned(), |doc| doc.text.clone())
+    }
+
+    /// Takes the diagnostics of every workspace file the program `root` holds, in the caller's
+    /// armed span (see `jaic::interrupt`): whether the snapshot was taken. Stopped by input, or
+    /// waiting for the compile on a worker, it is not. Lints come in it only when the compile
+    /// has them all already; else `lint_program` adds them later, and until then a file keeps
+    /// the lints of its last snapshot if its text is the same.
+    pub(super) fn snapshot_program(&self, root: &Path) -> bool {
+        let Some(env) = self.environment.as_ref() else {
+            return false;
+        };
+        let buffers = self.open_buffers();
         let dirs = self.import_dirs(root);
         let _background = self.background();
         let snapshot = (|| {
             let mut cache = self.semantic.borrow_mut();
-            let analysis = cache.analyze(env, root, &dirs, Arc::clone(&buffers))?;
-            let scope: Vec<_> = if self.workspace_folders.is_empty() {
-                root.parent().into_iter().map(Path::to_path_buf).collect()
-            } else {
-                self.workspace_folders
-                    .iter()
-                    .map(|dir| jaic::paths::file_identity(&*env.fs, dir))
-                    .collect()
-            };
-            let sources: BTreeMap<_, _> = analysis
-                .workspace_sources()
-                .into_iter()
-                .filter(|(path, _)| scope.iter().any(|dir| path.starts_with(dir)))
-                .collect();
-            let mut groups: BTreeMap<PathBuf, (jailint::config::Config, Vec<PathBuf>)> =
-                BTreeMap::new();
-
-            for path in sources.keys() {
-                if let Some(config) = self.lint_config(path) {
-                    groups
-                        .entry(config.root.clone())
-                        .or_insert_with(|| (config, Vec::new()))
-                        .1
-                        .push(path.clone());
-                }
-            }
-
-            let key = analysis.key();
-
-            // Made on a worker, with the analysis lent to it: this step runs again once it
-            // is back.
-            if !cache.warm_lints(key, &groups.into_values().collect::<Vec<_>>()) {
-                return None;
-            }
-
             let analysis = cache.analyze(env, root, &dirs, buffers)?;
-
+            let sources = self.workspace_files(env, root, analysis);
+            let linted = !analysis.lints_missing(&self.lint_groups(sources.keys()));
+            let state = self.workspace_diagnostics.borrow();
+            let before = state.roots.get(root).map(|s| &s.files);
             let mut files = BTreeMap::new();
 
             for (path, compiled_text) in sources {
@@ -427,9 +489,8 @@ impl Session {
                 }
 
                 let uri = self.client_uri(&path)?;
-                let text = self
-                    .document(&uri)
-                    .map_or_else(|_| compiled_text.to_string(), |doc| doc.text.clone());
+                let text = self.shown_text(&uri, &compiled_text);
+                let stamp = text_hash(text.as_bytes());
                 let lines = LineIndex::new(&text);
                 let syntax = self.analysis_for(&uri).cloned().unwrap_or_else(|| {
                     // A closed file is warned about unreadable loads like an open one.
@@ -451,12 +512,24 @@ impl Session {
                     &text,
                     &lines,
                     &syntax.diagnostics,
-                )?);
+                ));
+
+                let lints = if linted {
+                    self.lint_items(analysis, &path, &text, &lines)?
+                } else {
+                    before
+                        .and_then(|files| files.get(&path))
+                        .filter(|file| file.stamp == stamp)
+                        .map(|file| file.lints.clone())
+                        .unwrap_or_default()
+                };
+
                 files.insert(
                     path,
                     FileDiagnostics {
-                        stamp: text_hash(text.as_bytes()),
+                        stamp,
                         items,
+                        lints,
                     },
                 );
             }
@@ -467,6 +540,7 @@ impl Session {
             Some(Snapshot {
                 dependencies,
                 stale: false,
+                linted,
                 files,
             })
         })();
@@ -479,6 +553,178 @@ impl Session {
         // What the programs record decides what none of them reaches.
         state.unreached_fresh = false;
         true
+    }
+
+    /// Adds the lints of the program `root` to its snapshot, which is fresh, in the caller's
+    /// armed span: whether they were added. They are made on a worker with the compile lent
+    /// to it, so until it is back they are not.
+    pub(super) fn lint_program(&self, root: &Path) -> bool {
+        let Some(env) = self.environment.as_ref() else {
+            return false;
+        };
+        let buffers = self.open_buffers();
+        let dirs = self.import_dirs(root);
+        let _background = self.background();
+        let lints = (|| {
+            let mut cache = self.semantic.borrow_mut();
+            let analysis = cache.analyze(env, root, &dirs, Arc::clone(&buffers))?;
+            let sources = self.workspace_files(env, root, analysis);
+            let key = analysis.key();
+
+            if !cache.warm_lints(key, &self.lint_groups(sources.keys())) {
+                return None;
+            }
+
+            let analysis = cache.analyze(env, root, &dirs, buffers)?;
+            let mut lints = BTreeMap::new();
+
+            for (path, compiled_text) in sources {
+                let Some(uri) = self.client_uri(&path) else {
+                    continue;
+                };
+                let text = self.shown_text(&uri, &compiled_text);
+                let lines = LineIndex::new(&text);
+
+                lints.insert(
+                    path.clone(),
+                    self.lint_items(analysis, &path, &text, &lines)?,
+                );
+            }
+
+            Some(lints)
+        })();
+        let Some(mut lints) = lints.filter(|_| !jaic::interrupt::fired()) else {
+            return false;
+        };
+        let mut state = self.workspace_diagnostics.borrow_mut();
+        let Some(snapshot) = state.roots.get_mut(root).filter(|s| !s.stale) else {
+            return false;
+        };
+
+        for (path, file) in &mut snapshot.files {
+            file.lints = lints.remove(path).unwrap_or_default();
+        }
+
+        snapshot.linted = true;
+        true
+    }
+
+    /// The programs whose snapshot is fresh and waits for its lints, but those whose lints
+    /// are being made.
+    fn unlinted_programs(&self) -> Vec<PathBuf> {
+        let Some(entries) = self.diagnostic_entries() else {
+            return Vec::new();
+        };
+        let cache = self.semantic.borrow();
+
+        entries
+            .into_iter()
+            .filter(|root| {
+                self.lints_wait(root) && !cache.spare_lent_for(root, &self.import_dirs(root))
+            })
+            .collect()
+    }
+
+    /// Starts the lints of the closed files of `root`, just indexed, on its kept compile: they
+    /// are made while the workers have nothing else to do, so it need not be compiled again
+    /// for them. One program at a time, so they hold no more than one compile beyond those
+    /// kept; the others' lints come later (`lint_closed_files`), as do all of them when
+    /// compiles are made on this thread.
+    pub(super) fn lint_beside(&self, root: &Path) {
+        let busy = {
+            let cache = self.semantic.borrow();
+
+            !cache.on_workers() || cache.spare_lent()
+        };
+
+        if busy || !self.lints_wait(root) {
+            return;
+        }
+
+        self.at_priority(crate::semantic::Priority::Spare, || self.lint_program(root));
+    }
+
+    /// Whether the snapshot of `root` is fresh and waits for its lints.
+    fn lints_wait(&self, root: &Path) -> bool {
+        self.workspace_diagnostics
+            .borrow()
+            .roots
+            .get(root)
+            .is_some_and(|s| !s.stale && !s.linted)
+    }
+
+    /// Takes into their snapshots the lints of the programs whose analysis came back from a
+    /// worker with them, before a newer compile pushes it out: the programs whose lints came.
+    pub(super) fn take_lints_back(&self) -> Vec<PathBuf> {
+        let back = self.semantic.borrow_mut().take_linted();
+
+        back.into_iter()
+            .filter(|root| {
+                if !self.lints_wait(root) {
+                    return false;
+                }
+
+                jaic::interrupt::arm();
+                let linted =
+                    self.at_priority(crate::semantic::Priority::Spare, || self.lint_program(root));
+
+                !jaic::interrupt::disarm() && linted
+            })
+            .collect()
+    }
+
+    /// Whether `lint_closed_files` has something to do.
+    pub(crate) fn closed_lints_pending(&self) -> bool {
+        !self.unlinted_programs().is_empty()
+    }
+
+    /// Lints the closed files of one program whose snapshot has none yet, with what the
+    /// workers do given to anything else first (`Priority::Spare`): the programs whose lints
+    /// were added, for their files' diagnostics to go out again.
+    pub(crate) fn lint_closed_files(&self) -> Vec<PathBuf> {
+        let back = self.take_lints_back();
+
+        if !back.is_empty() {
+            return back;
+        }
+
+        let waiting = self.unlinted_programs();
+        // One whose compile is kept first: its lints cost no compile.
+        let root = {
+            let cache = self.semantic.borrow();
+
+            waiting
+                .iter()
+                .find(|root| cache.keeps(root, &self.import_dirs(root)))
+                .or(waiting.first())
+                .cloned()
+        };
+        let Some(root) = root else {
+            return Vec::new();
+        };
+
+        jaic::interrupt::arm();
+        let linted = self.at_priority(crate::semantic::Priority::Spare, || {
+            self.lint_program(&root)
+        });
+        let stopped = jaic::interrupt::disarm();
+
+        // Neither stopped nor waiting for a worker, yet not linted (no compile to lint): the
+        // snapshot stays as it is, rather than this being tried again and again.
+        if !linted
+            && !stopped
+            && !self.semantic.borrow().compiles_waiting()
+            && !self.semantic.borrow().spare_lent()
+            && let Some(snapshot) = self.workspace_diagnostics.borrow_mut().roots.get_mut(&root)
+        {
+            snapshot.linted = true;
+        }
+
+        if !stopped && linted {
+            vec![root]
+        } else {
+            Vec::new()
+        }
     }
 
     pub(super) fn cached_workspace_diagnostics(
@@ -502,7 +748,7 @@ impl Session {
             if let Some(file) = snapshot.files.get(&path)
                 && current.is_none_or(|stamp| stamp == file.stamp)
             {
-                merge(found.get_or_insert_with(Vec::new), &file.items);
+                file.merge_into(found.get_or_insert_with(Vec::new));
             }
         }
 
@@ -528,7 +774,7 @@ impl Session {
             .filter_map(|s| s.files.get(&path))
             .chain(state.unreached.get(&path))
         {
-            merge(found.get_or_insert_with(Vec::new), &file.items);
+            file.merge_into(found.get_or_insert_with(Vec::new));
         }
 
         found
@@ -536,21 +782,39 @@ impl Session {
 
     /// Cached reports for all included workspace files, without starting foreground lint work.
     pub(crate) fn workspace_reports(&self) -> Option<Vec<WorkspaceReport>> {
+        self.reports(None)
+    }
+
+    /// Cached reports for the files of the program `root`, each with what every program
+    /// says of it.
+    pub(crate) fn program_reports(&self, root: &Path) -> Vec<WorkspaceReport> {
+        self.reports(Some(root)).unwrap_or_default()
+    }
+
+    fn reports(&self, only: Option<&Path>) -> Option<Vec<WorkspaceReport>> {
         let state = self.workspace_diagnostics.borrow();
 
         if !state.active {
             return None;
         }
 
+        let wanted = |path: &PathBuf| {
+            only.is_none_or(|root| {
+                state
+                    .roots
+                    .get(root)
+                    .is_some_and(|s| s.files.contains_key(path))
+            })
+        };
         let mut files: BTreeMap<&PathBuf, Vec<&FileDiagnostics>> = BTreeMap::new();
 
         for snapshot in state.roots.values() {
-            for (path, file) in &snapshot.files {
+            for (path, file) in snapshot.files.iter().filter(|(path, _)| wanted(path)) {
                 files.entry(path).or_default().push(file);
             }
         }
 
-        for (path, file) in &state.unreached {
+        for (path, file) in state.unreached.iter().filter(|(path, _)| wanted(path)) {
             files.entry(path).or_default().push(file);
         }
 
@@ -569,7 +833,7 @@ impl Session {
                     for file in programs {
                         if current.is_none_or(|stamp| stamp == file.stamp) {
                             any = true;
-                            merge(&mut items, &file.items);
+                            file.merge_into(&mut items);
                         }
                     }
 

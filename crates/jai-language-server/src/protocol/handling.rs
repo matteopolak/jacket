@@ -207,13 +207,17 @@ impl JsonSession {
 
     /// Whether `background_work` has something to do.
     pub fn has_background_work(&self) -> bool {
-        self.session.has_background_work()
+        self.session.has_background_work() || self.session.closed_lints_pending()
     }
 
     /// One piece of work a request left for later (see `Session::background_work`), for a
     /// transport to do while no input waits. Once none is left, a client that supports it is
     /// asked to fetch the code lenses it changed again.
     pub fn background_work(&mut self) -> Result<Vec<String>, ProtocolError> {
+        if !self.session.has_background_work() {
+            return self.lint_closed_files();
+        }
+
         let indexing = self.session.indexing_pending();
         let changed = self.guarded("background work", |this| Ok(this.session.background_work()));
         let mut messages = match changed {
@@ -236,6 +240,22 @@ impl JsonSession {
             self.lenses_changed = false;
             messages.extend(self.code_lens_refresh());
         }
+
+        self.encode_unprompted(messages)
+    }
+
+    /// The lints of one program's closed files, last of the work nobody waits for: then its
+    /// files' diagnostics go out again.
+    fn lint_closed_files(&mut self) -> Result<Vec<String>, ProtocolError> {
+        let messages = match self.guarded("closed-file lints", |this| {
+            Ok(this.session.lint_closed_files())
+        }) {
+            Ok(roots) => roots
+                .iter()
+                .flat_map(|root| self.program_diagnostics_ready(root))
+                .collect(),
+            Err((_, message)) => vec![log_error(&message)],
+        };
 
         self.encode_unprompted(messages)
     }

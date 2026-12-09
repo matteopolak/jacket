@@ -80,6 +80,8 @@ pub(crate) struct Cache {
     /// Compiles made on a worker for `compile_detached`, by inputs key and whether library
     /// bodies were checked, newest last, until the caller that asked takes them.
     aside: Vec<(u64, bool, Analysis)>,
+    /// Programs whose analysis came back from lints nobody waits for, until `take_linted`.
+    linted: Vec<PathBuf>,
 }
 
 /// Compiles kept aside for `compile_detached` callers at once.
@@ -104,8 +106,8 @@ struct Workers {
 impl Workers {
     /// Every compile in hand stops: its result would answer for what was dropped.
     fn stop_all(&mut self) {
-        for pending in &self.pending {
-            pending.stop.request(true);
+        for pending in &mut self.pending {
+            pending.drop_result();
         }
     }
 }
@@ -114,6 +116,9 @@ impl Workers {
 struct Pending {
     id: u64,
     stop: Arc<Stop>,
+    /// What it makes is not wanted any more (`drop_result`). A lent analysis whose lints gave
+    /// way to other work is still wanted.
+    dropped: bool,
     out: Out,
     /// Files whose contents changed on disk since it was handed over: a compile that read one
     /// is dropped when it comes back, as a kept one is (`invalidate`).
@@ -131,19 +136,48 @@ enum Out {
         root: PathBuf,
         dirs: Vec<PathBuf>,
         os: Option<TargetOs>,
+        /// For lints nobody waits for (`Priority::Spare`): a request for the analysis takes
+        /// it back (`Cache::recall_spare`).
+        spare: bool,
+        /// A request took it back, and waits for it.
+        recalled: bool,
     },
 }
 
 impl Pending {
+    /// Stops it, and drops what it makes when it comes back.
+    fn drop_result(&mut self) {
+        self.dropped = true;
+        self.stop.request(true);
+    }
+
     /// Whether it makes or holds the analysis of the inputs keyed `key`.
     fn answers(&self, key: u64, defers: bool) -> bool {
-        !self.stop.requested()
+        !self.dropped
             && match &self.out {
                 Out::Compile(started) => started.inputs.key == key && started.defers == defers,
                 Out::Lent {
                     key: lent, ..
                 } => *lent == key,
             }
+    }
+
+    /// A lend for lints nobody waits for (`Priority::Spare`) that no request took back.
+    fn waited_for_by_none(&self) -> bool {
+        !self.dropped
+            && matches!(
+                self.out,
+                Out::Lent {
+                    spare: true,
+                    recalled: false,
+                    ..
+                }
+            )
+    }
+
+    /// Whether what it read (`reads`) is still what the files hold.
+    fn fresh(&self, reads: &jaic::shared::Shared<super::overlay::Reads>) -> bool {
+        !self.topology && !self.changed.iter().any(|p| reads.borrow().reads_content(p))
     }
 
     fn of_program(&self, root: &Path, dirs: &[PathBuf], os: Option<TargetOs>) -> bool {
@@ -198,6 +232,7 @@ impl Default for Cache {
             priority: Priority::Urgent,
             handed: 0,
             aside: Vec::new(),
+            linted: Vec::new(),
         }
     }
 }
@@ -376,9 +411,13 @@ impl Cache {
         self.workers.is_some()
     }
 
-    /// Whether workers have compiles in hand that `collect` has not taken back yet.
+    /// Whether workers have compiles in hand that `collect` has not taken back yet, and that
+    /// something waits for: an analysis lent for lints nobody waits for is not one, until a
+    /// request takes it back (`recall_spare`).
     pub(crate) fn compiles_waiting(&self) -> bool {
-        self.workers.as_ref().is_some_and(|w| !w.pending.is_empty())
+        self.workers
+            .as_ref()
+            .is_some_and(|w| w.pending.iter().any(|p| !p.waited_for_by_none()))
     }
 
     /// Keeps the compiles the workers finished since the last call, each in place of the
@@ -402,43 +441,36 @@ impl Cache {
             let Some(at) = workers.pending.iter().position(|p| p.id == id) else {
                 continue;
             };
-            let Pending {
-                stop,
-                out,
-                changed,
-                topology,
-                ..
-            } = workers.pending.remove(at);
-            let fresh = |reads: &jaic::shared::Shared<super::overlay::Reads>| {
-                !topology && !changed.iter().any(|p| reads.borrow().reads_content(p))
-            };
+            let pending = workers.pending.remove(at);
 
-            match (out, output) {
-                (Out::Compile(started), Output::Compiled(compiled)) => {
+            match (&pending.out, output) {
+                (Out::Compile(_), Output::Compiled(compiled)) => {
                     let compiled = compiled
-                        .filter(|c| !stop.requested() && fresh(&c.reads))
+                        .filter(|c| !pending.dropped && pending.fresh(&c.reads))
                         .map(|c| *c);
+                    let Out::Compile(started) = pending.out else {
+                        unreachable!()
+                    };
 
                     kept |= self.keep(started, compiled, seconds);
                 }
                 (
                     Out::Lent {
+                        spare,
+                        root,
                         ..
                     },
                     Output::Linted(analysis),
                 ) => {
                     self.work.lint_seconds += seconds;
 
-                    // Read from files that changed since, or a newer compile of the program
-                    // was asked for meanwhile: dropped, as a kept one would be.
-                    if stop.requested() || !fresh(&analysis.reads) {
-                        self.retired.push(*analysis);
-                        continue;
-                    }
+                    if self.take_back(&pending, *analysis) {
+                        kept = true;
 
-                    self.make_room(analysis.os, &analysis.root.clone());
-                    self.entries.push(*analysis);
-                    kept = true;
+                        if *spare {
+                            self.linted.push(root.clone());
+                        }
+                    }
                 }
                 _ => unreachable!("a worker answers the work it was given"),
             }
@@ -518,6 +550,8 @@ impl Cache {
             root: analysis.root.clone(),
             dirs: analysis.dirs.clone(),
             os: analysis.os,
+            spare: self.priority == Priority::Spare,
+            recalled: false,
         };
 
         workers.next += 1;
@@ -530,11 +564,85 @@ impl Cache {
         workers.pending.push(Pending {
             id,
             stop,
+            dropped: false,
             out,
             changed: Vec::new(),
             topology: false,
         });
         false
+    }
+
+    /// Keeps an analysis lent for its lints again, linted as far as it got; whether it was
+    /// kept. Read from files that changed since, or a newer compile of the program was asked
+    /// for meanwhile: dropped, as a kept one would be.
+    fn take_back(&mut self, pending: &Pending, analysis: Analysis) -> bool {
+        if pending.dropped || !pending.fresh(&analysis.reads) {
+            self.retired.push(analysis);
+            return false;
+        }
+
+        self.make_room(analysis.os, &analysis.root.clone());
+        self.entries.push(analysis);
+        true
+    }
+
+    /// Whether an analysis is lent for lints nobody waits for.
+    pub(crate) fn spare_lent(&self) -> bool {
+        self.spare_lends().next().is_some()
+    }
+
+    /// Whether the analysis of `root` is lent for lints nobody waits for.
+    pub(crate) fn spare_lent_for(&self, root: &Path, dirs: &[PathBuf]) -> bool {
+        self.spare_lends().any(|p| p.of_program(root, dirs, None))
+    }
+
+    fn spare_lends(&self) -> impl Iterator<Item = &Pending> {
+        self.workers
+            .iter()
+            .flat_map(|w| &w.pending)
+            .filter(|p| p.waited_for_by_none())
+    }
+
+    /// The programs whose analysis came back from lints nobody waits for since the last call.
+    pub(crate) fn take_linted(&mut self) -> Vec<PathBuf> {
+        std::mem::take(&mut self.linted)
+    }
+
+    /// A request needs the program `root` while its analysis is lent for lints nobody waits
+    /// for: taken back now if they had not started, else they are asked to give way and it
+    /// comes back with the next `collect`.
+    fn recall_spare(&mut self, root: &Path, dirs: &[PathBuf], os: Option<TargetOs>) {
+        if self.priority == Priority::Spare {
+            return;
+        }
+
+        let Some(workers) = &mut self.workers else {
+            return;
+        };
+        let Some(at) = workers.pending.iter().position(|p| {
+            !p.dropped
+                && matches!(
+                    p.out,
+                    Out::Lent {
+                        spare: true,
+                        ..
+                    }
+                )
+                && p.of_program(root, dirs, os)
+        }) else {
+            return;
+        };
+
+        if let Some(Work::Lint(analysis, _)) = workers.jobs.recall(workers.pending[at].id) {
+            let pending = workers.pending.remove(at);
+
+            self.take_back(&pending, *analysis);
+        } else if let Out::Lent {
+            recalled, ..
+        } = &mut workers.pending[at].out
+        {
+            *recalled = true;
+        }
     }
 
     /// Library bodies the kept compiles left unchecked, and how many of those something later
@@ -645,8 +753,15 @@ impl Cache {
         }
     }
 
-    /// Drop the lints found so far (their settings changed); the compiles stay.
+    /// Drop the lints found so far (their settings changed); the compiles stay, but those lent
+    /// for their lints go.
     pub(crate) fn forget_lints(&mut self) {
+        for pending in self.workers.iter_mut().flat_map(|w| &mut w.pending) {
+            if matches!(pending.out, Out::Lent { .. }) {
+                pending.drop_result();
+            }
+        }
+
         for entry in &mut self.entries {
             entry.lints.clear();
 
@@ -838,6 +953,8 @@ impl Cache {
         os: Option<TargetOs>,
         edited: bool,
     ) -> Option<&mut Analysis> {
+        self.recall_spare(root, dirs, os);
+
         let at = match self.lookup(
             env,
             root,
@@ -950,6 +1067,13 @@ impl Cache {
 
     /// The kept analysis of `root` that was used last, whatever text it compiled: an answer
     /// from it is about older text, for the caller to move to the text now.
+    /// Whether a compile of `root` for the environment's target is kept.
+    pub(crate) fn keeps(&self, root: &Path, dirs: &[PathBuf]) -> bool {
+        self.entries
+            .iter()
+            .any(|a| a.os.is_none() && a.root == root && a.dirs == dirs)
+    }
+
     pub(crate) fn latest(&mut self, root: &Path, dirs: &[PathBuf]) -> Option<&mut Analysis> {
         let at = self
             .entries
@@ -1340,10 +1464,10 @@ impl Cache {
 
         for pending in workers
             .pending
-            .iter()
+            .iter_mut()
             .filter(|p| p.of_program(&started.root, &started.dirs, started.os))
         {
-            pending.stop.request(true);
+            pending.drop_result();
         }
 
         let id = workers.next;
@@ -1356,6 +1480,7 @@ impl Cache {
         workers.pending.push(Pending {
             id,
             stop,
+            dropped: false,
             out: Out::Compile(started),
             changed: Vec::new(),
             topology: false,

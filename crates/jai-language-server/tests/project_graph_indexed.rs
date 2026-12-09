@@ -539,3 +539,46 @@ fn test_files_follow_the_configured_test_paths() {
 
     assert!(is_noted(&unlisted), "{unlisted:?}");
 }
+
+/// Indexing ends without waiting for the lints of closed files: they come after, as the last of
+/// the work nobody waits for, beside what the compile found.
+#[test]
+fn closed_file_lints_come_after_indexing() {
+    let dir = project(
+        "indexed-lints-after",
+        &[
+            (
+                "main.jai",
+                "#import \"Basic\";\n#load \"ready.jai\";\nmain :: () { check(); }\n",
+            ),
+            (
+                "ready.jai",
+                "is_ready :: () -> bool { return true; }\n\
+                 check :: () { ready := is_ready(); if ready == true print(\"ready\\n\"); }\n",
+            ),
+        ],
+    );
+    let file = dir.join("ready.jai");
+    let mut json = start(&dir);
+
+    for _ in 0..100 {
+        if !json.indexing_pending() {
+            break;
+        }
+
+        json.background_work().unwrap();
+    }
+
+    assert!(!json.indexing_pending(), "indexing did not finish");
+    let indexed = closed_codes(&mut json, &file).expect("ready.jai is part of the program");
+
+    assert!(json.has_background_work(), "the lints are still to come");
+    settle(&mut json);
+    let linted = closed_codes(&mut json, &file).unwrap();
+
+    assert!(linted.len() > indexed.len(), "{indexed:?} then {linted:?}");
+    assert!(
+        indexed.iter().all(|code| linted.contains(code)),
+        "{indexed:?} then {linted:?}"
+    );
+}

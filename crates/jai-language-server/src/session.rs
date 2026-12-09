@@ -317,6 +317,7 @@ mod tokens;
 mod uri_alias_tests;
 mod verify;
 mod workspace_diagnostics;
+pub(crate) use workspace_diagnostics::WorkspaceReport;
 
 /// Where the top-level declaration around `byte` starts: the last line before it that begins in
 /// column 0 with something other than a closing brace or a comment.

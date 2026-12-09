@@ -403,6 +403,23 @@ impl JsonSession {
             .collect()
     }
 
+    /// Publish what changed when the program `root`'s snapshot did (its lints came), or ask a
+    /// pulling client to fetch it.
+    pub(super) fn program_diagnostics_ready(&mut self, root: &std::path::Path) -> Vec<Value> {
+        if self.pull_diagnostics {
+            return self.refresh();
+        }
+
+        self.session
+            .program_reports(root)
+            .into_iter()
+            .map(|report| {
+                self.workspace_published.insert(report.0.clone());
+                published(report)
+            })
+            .collect()
+    }
+
     /// Publish one completed workspace snapshot, or ask a pulling client to fetch it.
     pub(super) fn workspace_diagnostics_ready(&mut self) -> Vec<Value> {
         if self.pull_diagnostics {
@@ -413,19 +430,7 @@ impl JsonSession {
             return Vec::new();
         };
         let current = reports.iter().map(|(uri, ..)| uri.clone()).collect();
-        let mut messages: Vec<_> = reports
-            .into_iter()
-            .map(|(uri, version, diagnostics)| {
-                let mut params =
-                    json!({"uri":uri,"diagnostics":diagnostics_wire(&uri, &diagnostics)});
-
-                if let Some(version) = version {
-                    params["version"] = json!(version);
-                }
-
-                json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":params})
-            })
-            .collect();
+        let mut messages: Vec<_> = reports.into_iter().map(published).collect();
 
         for removed in self.workspace_published.difference(&current) {
             if uri(removed).is_ok_and(|u| self.session.version(&u).is_err()) {
@@ -485,4 +490,15 @@ impl JsonSession {
             self.session.set_call_snippets(mode);
         }
     }
+}
+
+/// The notification that publishes a workspace file's report.
+fn published((uri, version, diagnostics): crate::session::WorkspaceReport) -> Value {
+    let mut params = json!({"uri":uri,"diagnostics":diagnostics_wire(&uri, &diagnostics)});
+
+    if let Some(version) = version {
+        params["version"] = json!(version);
+    }
+
+    json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":params})
 }

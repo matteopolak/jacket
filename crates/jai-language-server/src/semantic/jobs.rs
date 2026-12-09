@@ -82,6 +82,21 @@ pub(crate) enum Priority {
     Urgent,
     /// Work nobody waits for, such as indexing the workspace.
     Idle,
+    /// Work left for when nothing else wants the workers, such as the lints of files nobody
+    /// has open. A lint job of this kind gives way to any other job that finds no worker free:
+    /// it comes back as if stopped, with the lints it made kept. A compile of this kind
+    /// finishes, so nothing is thrown away.
+    Spare,
+}
+
+impl Priority {
+    fn rank(self) -> u8 {
+        match self {
+            Priority::Urgent => 0,
+            Priority::Idle => 1,
+            Priority::Spare => 2,
+        }
+    }
 }
 
 struct Queued {
@@ -91,10 +106,32 @@ struct Queued {
     priority: Priority,
 }
 
+/// A job a worker has started.
+struct Running {
+    id: u64,
+    stop: Arc<Stop>,
+    /// It may give way (`Priority::Spare` lints).
+    yields: bool,
+    yielded: bool,
+}
+
 #[derive(Default)]
 struct Queue {
     jobs: VecDeque<Queued>,
+    running: Vec<Running>,
+    /// Workers waiting for a job.
+    idle: usize,
     closed: bool,
+}
+
+impl Queue {
+    /// Asks a running job that gives way to stop: the first that has not been asked yet.
+    fn make_way(&mut self) {
+        if let Some(running) = self.running.iter_mut().find(|r| r.yields && !r.yielded) {
+            running.yielded = true;
+            running.stop.request(true);
+        }
+    }
 }
 
 struct Shared {
@@ -147,14 +184,12 @@ impl Jobs {
     /// started, else stops it.
     pub(super) fn submit(&self, id: u64, work: Work, stop: Arc<Stop>, priority: Priority) {
         let mut queue = self.shared.queue();
-        let at = match priority {
-            Priority::Urgent => queue
-                .jobs
-                .iter()
-                .position(|q| q.priority == Priority::Idle)
-                .unwrap_or(queue.jobs.len()),
-            Priority::Idle => queue.jobs.len(),
-        };
+        let at = queue
+            .jobs
+            .iter()
+            .position(|q| q.priority.rank() > priority.rank())
+            .unwrap_or(queue.jobs.len());
+
 
         queue.jobs.insert(
             at,
@@ -165,7 +200,36 @@ impl Jobs {
                 priority,
             },
         );
+
+        // More jobs that do not give way than workers waiting: one more that does gives way.
+        let wanting = queue
+            .jobs
+            .iter()
+            .filter(|q| q.priority != Priority::Spare)
+            .count();
+
+        if priority != Priority::Spare && wanting > queue.idle {
+            queue.make_way();
+        }
+
         self.shared.ready.notify_one();
+    }
+
+    /// Takes job `id` back: its work when it had not started; else `None`, and a job that gives
+    /// way is asked to (its `Done` comes as usual).
+    pub(super) fn recall(&self, id: u64) -> Option<Work> {
+        let mut queue = self.shared.queue();
+
+        if let Some(at) = queue.jobs.iter().position(|q| q.id == id) {
+            return queue.jobs.remove(at).map(|q| q.work);
+        }
+
+        if let Some(running) = queue.running.iter_mut().find(|r| r.id == id && r.yields) {
+            running.yielded = true;
+            running.stop.request(true);
+        }
+
+        None
     }
 
     /// The jobs finished since the last call.
@@ -204,21 +268,34 @@ fn work(shared: &Shared, done: &Sender<Done>, wake: &(dyn Fn() + Send + Sync)) {
                 }
 
                 if let Some(next) = queue.jobs.pop_front() {
+                    queue.running.push(Running {
+                        id: next.id,
+                        stop: Arc::clone(&next.stop),
+                        yields: next.priority == Priority::Spare
+                            && matches!(next.work, Work::Lint(..)),
+                        yielded: false,
+                    });
                     break next;
                 }
 
+                queue.idle += 1;
                 queue = shared
                     .ready
                     .wait(queue)
                     .unwrap_or_else(PoisonError::into_inner);
+                queue.idle -= 1;
             }
         };
+
         let began = Instant::now();
         let output = run(work, &stop);
+        let seconds = began.elapsed().as_secs_f64();
+
+        shared.queue().running.retain(|r| r.id != id);
         let finished = Done {
             id,
             output,
-            seconds: began.elapsed().as_secs_f64(),
+            seconds,
         };
 
         if done.send(finished).is_err() {
