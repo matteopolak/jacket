@@ -11,6 +11,8 @@
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::ffi::c_void;
+use std::sync::OnceLock;
+use std::sync::mpsc::{SyncSender, sync_channel};
 
 use rustix::mm::{MapFlags, ProtFlags, mmap_anonymous, munmap};
 
@@ -34,14 +36,36 @@ unsafe extern "C" {
     fn malloc_trim(pad: usize) -> i32;
 }
 
-/// Give the system allocator's free pages back to the operating system.
+/// Give the system allocator's free pages back to the operating system, on a thread of its own.
 ///
 /// A compile frees tens of thousands of small blocks (syntax trees that were consumed,
 /// metaprogram state, the compile it replaced), and the system allocator keeps their pages
 /// resident for reuse: after a Focus compile the resident set was nearly twice the live data.
 /// Blocks of `LARGE` bytes and up already go back on `free`; this covers the rest. It walks the
-/// allocator's free lists, so call it after a compile, not after every request.
+/// allocator's free lists, which took up to 190 ms after a large compile, so the editor's thread
+/// only asks for it: a call while a walk is already asked for is covered by that walk.
 pub fn release_free_memory() {
+    static TRIMMER: OnceLock<Option<SyncSender<()>>> = OnceLock::new();
+
+    let trimmer = TRIMMER.get_or_init(|| {
+        let (ask, asked) = sync_channel(1);
+
+        std::thread::Builder::new()
+            .name("jailsp-trim".into())
+            .spawn(move || asked.into_iter().for_each(|()| trim()))
+            .ok()
+            .map(|_| ask)
+    });
+
+    match trimmer {
+        Some(ask) => {
+            let _ = ask.try_send(());
+        }
+        None => trim(),
+    }
+}
+
+fn trim() {
     // SAFETY: a null zone means every zone, and the call only returns free pages to the system.
     #[cfg(target_os = "macos")]
     unsafe {
