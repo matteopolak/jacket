@@ -154,6 +154,7 @@ pub struct Session {
     pub(crate) index: RefCell<crate::auto_import::Index>,
     /// Reads the stdlib's module index on a thread of its own once compiles go to workers.
     pub(crate) stdlib_reader: RefCell<crate::auto_import::StdlibReader>,
+    pub(crate) workspace_scanner: RefCell<crate::auto_import::WorkspaceScanner>,
     /// What `auto_import::canonical_key` answered for each path asked about, so a file is
     /// resolved once, not once per request. Paths keep their identity until a file is created
     /// or deleted (`inputs_changed`), which empties it, as it does the folder listings.
@@ -248,6 +249,7 @@ impl Session {
             workspace_folders: Vec::new(),
             index: RefCell::default(),
             stdlib_reader: RefCell::default(),
+            workspace_scanner: RefCell::default(),
             keys: jaic::paths::CanonCache::new(),
             generated: RefCell::default(),
             generation: std::cell::Cell::new(0),

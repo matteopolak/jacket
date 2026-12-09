@@ -317,9 +317,11 @@ impl Session {
 
     /// Compile on worker threads from now on (see `semantic::Cache::use_workers`): `wake` is
     /// called on a worker after each compile, and `collect_compiles` then keeps it. The
-    /// stdlib's module index is read on a thread of its own too, which calls `wake` once done.
+    /// stdlib's module index is read on a thread of its own too, which calls `wake` once done,
+    /// and so are the workspace's files scanned.
     pub fn compile_on_workers(&self, wake: Arc<dyn Fn() + Send + Sync>) {
         self.stdlib_reader.borrow_mut().use_thread(wake.clone());
+        self.workspace_scanner.borrow_mut().use_thread(wake.clone());
         self.semantic.borrow_mut().use_workers(wake);
     }
 

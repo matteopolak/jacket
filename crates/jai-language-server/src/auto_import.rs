@@ -18,7 +18,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use jaic::fxhash::HashMap;
 use jaic::sema::ModuleRanking;
@@ -39,8 +39,11 @@ mod prefetch;
 mod programs;
 mod stdlib_reader;
 mod stdlib_store;
+mod workspace_scanner;
 
 pub(crate) use stdlib_reader::StdlibReader;
+use workspace_scanner::Scans;
+pub(crate) use workspace_scanner::WorkspaceScanner;
 
 /// The most auto-import items one completion offers.
 pub(crate) const MAX_ITEMS: usize = 50;
@@ -132,9 +135,9 @@ pub(crate) struct Index {
     loads_seen: HashMap<PathBuf, Vec<String>>,
     /// Scans of files read from the environment, with the file's stamp from before the read
     /// (what a shared module list is checked against).
-    files: HashMap<PathBuf, (Option<u64>, Rc<FileScan>)>,
+    files: Scans,
     /// Scans of open documents, with the hash of the text scanned.
-    open: HashMap<PathBuf, (u64, Rc<FileScan>)>,
+    open: HashMap<PathBuf, (u64, Arc<FileScan>)>,
     /// The `#import` paths of files read only to count them (the standard library's, whose
     /// full scans are not kept), by the file's stamp before the read.
     import_lists: HashMap<PathBuf, (Option<u64>, Rc<Vec<String>>)>,
@@ -208,6 +211,12 @@ impl Index {
         self.graph_epoch += 1;
         self.graphs.clear();
         self.import_dirs.clear();
+    }
+
+    /// Keeps `scan` of the file `path` (a key), made from the text the file had at `stamp`.
+    fn keep_scan(&mut self, path: &Path, stamp: Option<u64>, scan: Arc<FileScan>) {
+        self.note_loads(path, &scan);
+        self.files.insert(path.to_path_buf(), (stamp, scan));
     }
 
     /// `scan` is the latest of `path`: when its `#load`s differ from the scan before, the loader
@@ -339,6 +348,8 @@ pub(crate) struct Sources<'a> {
     closures: RefCell<HashMap<PathBuf, Rc<BTreeSet<PathBuf>>>>,
     /// While the stdlib's modules are read for sharing: what they were read from.
     recording: RefCell<Option<Recorded>>,
+    /// The scans the workspace scanner is making, used once it is done (see `Sources::scanned`).
+    scans: Option<Arc<OnceLock<Scans>>>,
 }
 
 /// The paths a module list was read from (keys, with their stamps), the options asked for
@@ -383,6 +394,7 @@ impl Session {
 
         Sources {
             open,
+            scans: self.workspace_scanner.borrow().scans(),
             ..Sources::bare(env, keys, self.index_store.as_deref())
         }
     }
@@ -403,6 +415,7 @@ impl<'a> Sources<'a> {
             store,
             closures: RefCell::default(),
             recording: RefCell::default(),
+            scans: None,
         }
     }
 }
@@ -598,15 +611,15 @@ impl Sources<'_> {
         Rc::new(scan.imports.iter().map(|i| i.path.clone()).collect())
     }
 
-    pub(crate) fn scan(&self, index: &mut Index, path: &Path) -> Rc<FileScan> {
+    pub(crate) fn scan(&self, index: &mut Index, path: &Path) -> Arc<FileScan> {
         self.scan_keyed(index, &self.key(path))
     }
 
     /// `scan` of a path that is already a key (what `project_files` lists), which costs no
     /// file system calls to know.
-    fn scan_keyed(&self, index: &mut Index, path: &Path) -> Rc<FileScan> {
+    fn scan_keyed(&self, index: &mut Index, path: &Path) -> Arc<FileScan> {
         if self.stopped() {
-            return Rc::default();
+            return Arc::default();
         }
 
         let open = self.open.contains_key(path);
@@ -628,7 +641,7 @@ impl Sources<'_> {
                 return scan.clone();
             }
 
-            let scan = Rc::new(match document {
+            let scan = Arc::new(match document {
                 Some(document) => exports::scan_syntax(text, document.syntax()),
                 None => exports::scan(text),
             });
@@ -649,18 +662,37 @@ impl Sources<'_> {
         let stamp = self.env.fs.stamp(path);
 
         self.note_stamp(path, stamp);
+
+        if let Some(scan) = self.scanned(path, stamp) {
+            index.keep_scan(path, stamp, scan.clone());
+            return scan;
+        }
+
         let text = self.read(path);
 
         if self.stopped() {
-            return Rc::default();
+            return Arc::default();
         }
 
-        let scan = Rc::new(text.map(|text| exports::scan(&text)).unwrap_or_default());
+        let scan = Arc::new(text.map(|text| exports::scan(&text)).unwrap_or_default());
 
-        index.note_loads(path, &scan);
-        index
-            .files
-            .insert(path.to_path_buf(), (stamp, scan.clone()));
+        index.keep_scan(path, stamp, scan.clone());
         scan
+    }
+
+    /// The scan the workspace scanner made of `path` (a key), if the file's stamp is still
+    /// `stamp`, the one it was made at.
+    /// A request that reads the project waits for the scanner instead of scanning here too
+    /// (requests are held back until it is done; this covers any other reader).
+    fn scanned(&self, path: &Path, stamp: Option<u64>) -> Option<Arc<FileScan>> {
+        let scans = self.scans.as_ref()?;
+        let scans = if self.stoppable {
+            scans.get()?
+        } else {
+            scans.wait()
+        };
+        let (made_at, scan) = scans.get(path)?;
+
+        (*made_at == stamp).then(|| scan.clone())
     }
 }

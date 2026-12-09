@@ -2,7 +2,7 @@
 //! asks for the scan of every file under it, one after the other; the lexing and parsing in
 //! each are independent, so they run on the compiler's thread pool (`jaic::pool`).
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::{Index, Sources};
 use crate::exports::{self, FileScan};
@@ -33,6 +33,12 @@ impl Sources<'_> {
                 let stamp = self.env.fs.stamp(file);
 
                 self.note_stamp(file, stamp);
+
+                if let Some(scan) = self.scanned(file, stamp) {
+                    index.keep_scan(file, stamp, scan);
+                    continue;
+                }
+
                 let text = self.read(file);
 
                 // A read that newer input cut short is not a scan to keep, but the ones before
@@ -52,10 +58,7 @@ impl Sources<'_> {
             };
 
             for ((file, stamp, _), scan) in batch.into_iter().zip(scans) {
-                let scan = Rc::new(scan.unwrap_or_default());
-
-                index.note_loads(file, &scan);
-                index.files.insert(file.clone(), (stamp, scan));
+                index.keep_scan(file, stamp, Arc::new(scan.unwrap_or_default()));
             }
 
             if self.stopped() {

@@ -287,6 +287,13 @@ impl Session {
         }
 
         self.workspace_folders = keys;
+
+        if let Some(env) = self.environment.as_ref() {
+            self.workspace_scanner
+                .borrow_mut()
+                .scan(env, &self.workspace_folders);
+        }
+
         self.touch();
     }
 

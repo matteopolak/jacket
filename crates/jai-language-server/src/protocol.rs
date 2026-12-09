@@ -56,10 +56,12 @@ pub struct JsonSession {
     lifecycle: Lifecycle,
     cancelled: VecDeque<RequestId>,
     completed: VecDeque<RequestId>,
-    /// Pulls of a document's diagnostics whose compile a worker has: answered again once it is
-    /// kept (`compiles_landed`), instead of with a cancellation the client asks again after
-    /// at once.
+    /// Requests that need what a thread has not finished (a compile on a worker, the scans of
+    /// the workspace's files): answered once it is (`compiles_landed`), instead of with a
+    /// cancellation the client asks again after at once.
     parked: Vec<(RequestId, String, serde_json::Value)>,
+    /// One of `parked` waits for the workspace's files to be scanned (`Session::scanning`).
+    waiting_for_scan: bool,
     /// Markdown when the client listed it in `textDocument.hover.contentFormat`.
     hover_kind: MarkupKind,
     /// Markdown when the client listed it in the signature help `documentationFormat`.

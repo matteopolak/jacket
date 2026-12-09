@@ -37,6 +37,17 @@ impl Session {
         self.stdlib_reader.borrow().landed()
     }
 
+    /// The workspace's files are being scanned on a thread of their own: what reads the
+    /// project waits for it.
+    pub fn scanning(&self) -> bool {
+        self.workspace_scanner.borrow().scanning()
+    }
+
+    /// The workspace's files were scanned on a thread of their own: the warm-up has more to do.
+    pub fn workspace_scan_landed(&self) -> bool {
+        self.workspace_scanner.borrow().landed()
+    }
+
     /// How many files under `dir` the auto-import index holds a full scan of.
     pub fn retained_scans_under(&self, dir: &Path) -> usize {
         self.index.borrow().retained_scans_under(dir)
@@ -49,6 +60,13 @@ impl Session {
         let Some(uri) = self.documents.keys().next() else {
             return;
         };
+
+        self.workspace_scanner.borrow_mut().warmed();
+
+        if self.scanning() {
+            return;
+        }
+
         let mut sources = self.sources(env);
 
         sources.stoppable = stoppable;
@@ -310,7 +328,7 @@ impl Session {
                 // offsets are for older text. The positions come from this text, so this text
                 // is scanned (reading the file again could give yet another).
                 index.changed(&file);
-                scan = std::rc::Rc::new(crate::exports::scan(&text));
+                scan = std::sync::Arc::new(crate::exports::scan(&text));
             }
 
             let hits: Vec<_> = scan

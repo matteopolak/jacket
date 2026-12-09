@@ -115,6 +115,11 @@ impl Session {
             return false;
         }
 
+        // Which entries there are is known once the workspace's files are scanned.
+        if self.scanning() {
+            return true;
+        }
+
         let generation = self.generation.get();
         let state = self.workspace_index.borrow();
 

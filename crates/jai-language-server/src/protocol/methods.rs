@@ -147,6 +147,23 @@ impl Request {
         matches!(self, Self::DocumentDiagnostic | Self::WorkspaceDiagnostic)
     }
 
+    /// Its answer may need to know which program a file is in, and so the project's files.
+    /// The others answer from the document alone.
+    pub(super) fn reads_the_project(self) -> bool {
+        !matches!(
+            self,
+            Self::Initialize
+                | Self::Shutdown
+                | Self::DocumentSymbol
+                | Self::FoldingRange
+                | Self::SelectionRange
+                | Self::Formatting
+                | Self::RangeFormatting
+                | Self::Source
+                | Self::Stats
+        )
+    }
+
     /// Answered for a `jacket.toml`. The client sends one every request its document selector
     /// registers; any other request about it gets an empty answer.
     pub(super) fn serves_config(self) -> bool {

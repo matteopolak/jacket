@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::helpers::{fail, failure, log_error, valid_id};
 use super::methods::{
-    ErrorCode, Failure, Incoming, Notification, OUTPUT_LIMIT, Reply, debug_panic, incoming,
+    ErrorCode, Failure, Incoming, Notification, OUTPUT_LIMIT, Reply, Request, debug_panic, incoming,
 };
 use super::params::CancelParams;
 use super::{JsonSession, Lifecycle, ProtocolError, RequestId, UpdateAvailable};
@@ -29,6 +29,7 @@ impl JsonSession {
             cancelled: VecDeque::new(),
             completed: VecDeque::new(),
             parked: Vec::new(),
+            waiting_for_scan: false,
             hover_kind: MarkupKind::PlainText,
             signature_kind: MarkupKind::PlainText,
             pull_diagnostics: false,
@@ -131,11 +132,17 @@ impl JsonSession {
         self.session.compiles_waiting()
     }
 
-    /// Keeps what the workers compiled and answers the pulls that waited for it.
+    /// Keeps what the workers compiled and answers the requests that waited for it, or for the
+    /// workspace's files to be scanned.
     pub fn compiles_landed(&mut self) -> Result<Vec<String>, ProtocolError> {
-        if !self.session.collect_compiles() {
+        let collected = self.session.collect_compiles();
+        let scanned = self.waiting_for_scan && !self.session.scanning();
+
+        if !collected && !scanned {
             return Ok(Vec::new());
         }
+
+        self.waiting_for_scan &= !scanned;
 
         let mut out = Vec::new();
 
@@ -162,7 +169,7 @@ impl JsonSession {
     /// Work done off this thread left the warm-up more to do (see
     /// `Session::stdlib_read_landed`).
     pub fn warm_up_wanted(&self) -> bool {
-        self.session.stdlib_read_landed()
+        self.session.stdlib_read_landed() || self.session.workspace_scan_landed()
     }
 
     /// Answer completion without compiling to rank names by expected type; a transport then
@@ -211,9 +218,11 @@ impl JsonSession {
         self.session.indexing_pending()
     }
 
-    /// Whether `background_work` has something to do.
+    /// Whether `background_work` has something to do: nothing while the workspace's files are
+    /// scanned on a thread, as it would read the project.
     pub fn has_background_work(&self) -> bool {
-        self.session.has_background_work() || self.session.closed_lints_pending()
+        !self.session.scanning()
+            && (self.session.has_background_work() || self.session.closed_lints_pending())
     }
 
     /// One piece of work a request left for later (see `Session::background_work`), for a
@@ -539,6 +548,16 @@ impl JsonSession {
             let cancelled = failure(identifier, ErrorCode::RequestCancelled, "Request cancelled");
 
             return self.encode(vec![cancelled], None);
+        }
+
+        // It reads the project while the workspace's files are scanned on a thread: answered
+        // once they are.
+        if self.session.scanning() && Request::parse(method).is_some_and(Request::reads_the_project)
+        {
+            self.parked.push((id, method.to_owned(), params));
+            self.waiting_for_scan = true;
+
+            return Ok(Vec::new());
         }
 
         let kept = params.clone();
