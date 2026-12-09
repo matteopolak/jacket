@@ -342,19 +342,8 @@ impl Analysis {
         code: DiagnosticCode,
         message: &str,
     ) {
-        let span = Span::new(span.start.min(text.len()), span.end.min(text.len()));
-
-        if let Ok(range) = index.range(text, span) {
-            let end = message.floor_char_boundary(message.len().min(2048));
-
-            self.diagnostics.push(Diagnostic {
-                range,
-                severity,
-                code,
-                message: message[..end].into(),
-                related: Vec::new(),
-            });
-        }
+        self.diagnostics
+            .extend(diagnostic_at(index, text, span, severity, code, message));
     }
 
     fn add(&mut self, row: SymbolRow, context: &Context) -> Option<usize> {
@@ -428,4 +417,27 @@ fn nesting(tokens: &[jaic::lexer::Token]) -> usize {
     }
 
     deepest.max(longest)
+}
+
+/// The diagnostic `message` (cut to 2 KiB) at `span` of `text`, kept inside it; none where the
+/// span has no range there.
+pub(crate) fn diagnostic_at(
+    index: &LineIndex,
+    text: &str,
+    span: Span,
+    severity: DiagnosticSeverity,
+    code: DiagnosticCode,
+    message: &str,
+) -> Option<Diagnostic> {
+    let span = Span::new(span.start.min(text.len()), span.end.min(text.len()));
+    let range = index.range(text, span).ok()?;
+    let end = message.floor_char_boundary(message.len().min(2048));
+
+    Some(Diagnostic {
+        range,
+        severity,
+        code,
+        message: message[..end].into(),
+        related: Vec::new(),
+    })
 }

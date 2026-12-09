@@ -2,6 +2,7 @@
 //! (bundled or on-disk stdlib) and the compiler's editor facts (`jaic::ide`) are queried.
 //! Compilation happens on demand and is cached per source text.
 mod cache;
+mod closed_syntax;
 mod compile;
 mod digest;
 mod doc_map;
@@ -26,6 +27,7 @@ use jaic::target::TargetOs;
 
 pub(crate) use self::cache::Cache;
 pub use self::cache::CompileWork;
+pub(crate) use self::closed_syntax::{ClosedSyntax, SyntaxOf};
 pub(crate) use self::jobs::Priority;
 pub(crate) use self::overlay::Reads;
 pub(crate) use self::parses::text_key;
@@ -222,6 +224,9 @@ pub(crate) struct Analysis {
     errors: Vec<jaic::diagnostics::Diagnostic>,
     /// Lints found so far, by file.
     lints: BTreeMap<FileId, Vec<jailint::Lint>>,
+    /// The syntax diagnostics of the closed workspace files it read, when it was compiled for
+    /// the workspace's diagnostics (see `Cache::set_syntax`).
+    closed_syntax: BTreeMap<PathBuf, Arc<ClosedSyntax>>,
     /// The lifetime summaries of the compiled program, shared by every lint pass over it.
     summaries: jailint::ProgramSummaries,
     /// `errors` with the help worked out when they are rendered (the imports that declare an

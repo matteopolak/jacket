@@ -8,7 +8,7 @@ use std::sync::Arc;
 use super::{CompileInputs, Session};
 use crate::analysis::Span;
 use crate::semantic::{self};
-use crate::{DiagnosticCode, DiagnosticSeverity, DocumentUri, analysis::Analysis};
+use crate::{Diagnostic, DiagnosticCode, DiagnosticSeverity, DocumentUri, analysis::Analysis};
 
 impl Session {
     pub(super) fn rebuild(&mut self) {
@@ -45,7 +45,10 @@ impl Session {
                     "Incomplete lexical edit; this literal or comment is omitted from IDE analysis.");
             }
 
-            self.warn_unreadable_loads(&mut analysis, &document.index, &document.text);
+            let unreadable =
+                self.unreadable_loads(&analysis.loads, &document.index, &document.text);
+
+            analysis.diagnostics.extend(unreadable);
             analyses.insert(uri.clone(), Rc::new(analysis));
         }
 
@@ -70,28 +73,30 @@ impl Session {
         self.analyses = analyses;
     }
 
-    /// A warning on each `#load` of `analysis` whose file nothing can read: no open document
+    /// A warning on each of `loads` (in `text`) whose file nothing can read: no open document
     /// and no file the environment can see. A file the environment can read is loaded by the
     /// compile, so only then does the syntax-only view warn.
-    pub(super) fn warn_unreadable_loads(
+    pub(super) fn unreadable_loads(
         &self,
-        analysis: &mut Analysis,
+        loads: &[(DocumentUri, Span)],
         index: &crate::position::LineIndex,
         text: &str,
-    ) {
-        for (target, span) in analysis.loads.clone() {
-            if self.document(&target).is_err() && self.source(&target).is_none() {
-                analysis.diagnostic(
+    ) -> Vec<Diagnostic> {
+        loads
+            .iter()
+            .filter(|(target, _)| self.document(target).is_err() && self.source(target).is_none())
+            .filter_map(|(_, span)| {
+                crate::analysis::diagnostic_at(
                     index,
                     text,
-                    span,
+                    *span,
                     DiagnosticSeverity::Warning,
                     DiagnosticCode::Source,
                     "The #load file is not open in this session; \
                      no filesystem fallback is permitted.",
-                );
-            }
-        }
+                )
+            })
+            .collect()
     }
 
     /// The document a check of `uri` starts from: an open document that `#load`s it (directly or

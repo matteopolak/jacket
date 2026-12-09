@@ -125,6 +125,12 @@ impl Analysis {
             .collect()
     }
 
+    /// The syntax diagnostics of the closed workspace file `path` it read, made beside the
+    /// compile when it was asked for (see `Cache::set_syntax`).
+    pub(crate) fn closed_syntax(&self, path: &Path) -> Option<&Arc<super::ClosedSyntax>> {
+        self.closed_syntax.get(path)
+    }
+
     /// Which inputs it was compiled from (see `Cache::warm_lints`).
     pub(crate) fn key(&self) -> u64 {
         self.key

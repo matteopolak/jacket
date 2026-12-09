@@ -1,13 +1,12 @@
 //! Completed workspace diagnostic snapshots, independent of which files the editor opens.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use super::Session;
 use super::documents::SyntaxErrors;
-use crate::analysis::{Analysis, Span};
-use crate::semantic::{Reads, text_hash};
+use crate::analysis::Span;
+use crate::semantic::{ClosedSyntax, Reads, SyntaxOf, text_hash};
 use crate::{
     Diagnostic, DiagnosticCode, DiagnosticSeverity, DocumentUri, Error, position::LineIndex,
 };
@@ -18,6 +17,9 @@ struct FileDiagnostics {
     stamp: u64,
     /// What the compile finds, the syntax's included.
     items: Vec<Diagnostic>,
+    /// The syntax of a closed file, which the next snapshot takes again while its text is the
+    /// same.
+    syntax: Option<Arc<ClosedSyntax>>,
     /// The lints, kept apart: taken after the rest (`Snapshot::linted`).
     lints: Vec<Diagnostic>,
 }
@@ -272,25 +274,22 @@ impl Session {
                 Some(kept) if kept.stamp == stamp => kept,
                 _ => {
                     changed = true;
-                    let mut items = if let Some(open) = self.analysis_for(&uri) {
-                        open.diagnostics.clone()
+                    let (mut items, syntax) = if let Some(open) = self.analysis_for(&uri) {
+                        (open.diagnostics.clone(), None)
                     } else {
-                        let lines = LineIndex::new(&text);
-                        let mut built = Analysis::build(
-                            &text,
-                            &jaic::parser::Syntax::new(jaic::source::FileId(0), &text),
-                            &uri,
-                            self.limits,
-                        );
+                        let syntax = self.closed_file_syntax([], &uri, &text);
 
-                        self.warn_unreadable_loads(&mut built, &lines, &text);
-                        built.diagnostics
+                        (
+                            self.syntax_items(&syntax, &text, &LineIndex::new(&text)),
+                            Some(syntax),
+                        )
                     };
 
                     items.push(not_in_program(&text));
                     FileDiagnostics {
                         stamp,
                         items,
+                        syntax,
                         lints: Vec::new(),
                     }
                 }
@@ -419,20 +418,68 @@ impl Session {
         root: &Path,
         analysis: &crate::semantic::Analysis,
     ) -> BTreeMap<PathBuf, Arc<str>> {
-        let scope: Vec<_> = if self.workspace_folders.is_empty() {
-            root.parent().into_iter().map(Path::to_path_buf).collect()
-        } else {
-            self.workspace_folders
-                .iter()
-                .map(|dir| jaic::paths::file_identity(&*env.fs, dir))
-                .collect()
-        };
+        let scope = self.workspace_scope(env, root);
 
         analysis
             .workspace_sources()
             .into_iter()
             .filter(|(path, _)| scope.iter().any(|dir| path.starts_with(dir)))
             .collect()
+    }
+
+    /// The folders whose files of the program `root` the workspace's diagnostics cover.
+    fn workspace_scope(&self, env: &crate::semantic::Environment, root: &Path) -> Vec<PathBuf> {
+        if self.workspace_folders.is_empty() {
+            root.parent().into_iter().map(Path::to_path_buf).collect()
+        } else {
+            self.workspace_folders
+                .iter()
+                .map(|dir| jaic::paths::file_identity(&*env.fs, dir))
+                .collect()
+        }
+    }
+
+    /// Runs `f` with the compiles it asks for making the syntax diagnostics of the closed files
+    /// of the program `root` beside them, so its snapshot does not parse them again.
+    pub(super) fn for_snapshot<T>(&self, root: &Path, f: impl FnOnce() -> T) -> T {
+        let syntax = self.environment.as_ref().map(|env| SyntaxOf {
+            scope: self.workspace_scope(env, root),
+            limits: self.limits,
+        });
+        let was = self.semantic.borrow_mut().set_syntax(syntax);
+        let out = f();
+
+        self.semantic.borrow_mut().set_syntax(was);
+        out
+    }
+
+    /// The syntax of a closed file, `text` read as `uri`: the first of `made` that is of this
+    /// text, else built here.
+    fn closed_file_syntax<'a>(
+        &self,
+        made: impl IntoIterator<Item = Option<&'a Arc<ClosedSyntax>>>,
+        uri: &DocumentUri,
+        text: &str,
+    ) -> Arc<ClosedSyntax> {
+        made.into_iter()
+            .flatten()
+            .find(|made| made.is_of(uri, text))
+            .cloned()
+            .unwrap_or_else(|| Arc::new(ClosedSyntax::build(uri.clone(), text, self.limits)))
+    }
+
+    /// The diagnostics of `syntax`, and a warning on each of its loads nothing can read, like
+    /// an open file's.
+    fn syntax_items(
+        &self,
+        syntax: &ClosedSyntax,
+        text: &str,
+        lines: &LineIndex,
+    ) -> Vec<Diagnostic> {
+        let mut items = syntax.diagnostics.clone();
+
+        items.extend(self.unreadable_loads(&syntax.loads, lines, text));
+        items
     }
 
     /// `paths` in groups that share lint settings, leaving out those not linted.
@@ -474,7 +521,7 @@ impl Session {
         let buffers = self.open_buffers();
         let dirs = self.import_dirs(root);
         let _background = self.background();
-        let snapshot = (|| {
+        let snapshot = self.for_snapshot(root, || {
             let mut cache = self.semantic.borrow_mut();
             let analysis = cache.analyze(env, root, &dirs, buffers)?;
             let sources = self.workspace_files(env, root, analysis);
@@ -492,34 +539,26 @@ impl Session {
                 let text = self.shown_text(&uri, &compiled_text);
                 let stamp = text_hash(text.as_bytes());
                 let lines = LineIndex::new(&text);
-                let syntax = self.analysis_for(&uri).cloned().unwrap_or_else(|| {
-                    // A closed file is warned about unreadable loads like an open one.
-                    let mut built = Analysis::build(
-                        &text,
-                        &jaic::parser::Syntax::new(jaic::source::FileId(0), &text),
-                        &uri,
-                        self.limits,
-                    );
+                let kept = before.and_then(|files| files.get(&path));
+                let (mut items, syntax) = if let Some(open) = self.analysis_for(&uri) {
+                    (open.diagnostics.clone(), None)
+                } else {
+                    let made = [
+                        analysis.closed_syntax(&path),
+                        kept.and_then(|f| f.syntax.as_ref()),
+                    ];
+                    let syntax = self.closed_file_syntax(made, &uri, &text);
 
-                    self.warn_unreadable_loads(&mut built, &lines, &text);
-                    Rc::new(built)
-                });
-                let mut items = syntax.diagnostics.clone();
+                    (self.syntax_items(&syntax, &text, &lines), Some(syntax))
+                };
+                let semantic = self.semantic_items(analysis, &path, &text, &lines, &items);
 
-                items.extend(self.semantic_items(
-                    analysis,
-                    &path,
-                    &text,
-                    &lines,
-                    &syntax.diagnostics,
-                ));
+                items.extend(semantic);
 
                 let lints = if linted {
                     self.lint_items(analysis, &path, &text, &lines)?
                 } else {
-                    before
-                        .and_then(|files| files.get(&path))
-                        .filter(|file| file.stamp == stamp)
+                    kept.filter(|file| file.stamp == stamp)
                         .map(|file| file.lints.clone())
                         .unwrap_or_default()
                 };
@@ -529,6 +568,7 @@ impl Session {
                     FileDiagnostics {
                         stamp,
                         items,
+                        syntax,
                         lints,
                     },
                 );
@@ -543,7 +583,7 @@ impl Session {
                 linted,
                 files,
             })
-        })();
+        });
         let Some(snapshot) = snapshot.filter(|_| !jaic::interrupt::fired()) else {
             return false;
         };

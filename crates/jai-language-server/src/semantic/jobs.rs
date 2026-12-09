@@ -15,8 +15,9 @@ use jaic::parser::SharedParseReuse;
 use jaic::paths::CanonCache;
 use jaic::target::TargetOs;
 
+use super::closed_syntax::closed_syntax;
 use super::compile::{Compiled, Mode, Reuse, compile};
-use super::{Analysis, Environment};
+use super::{Analysis, Environment, SyntaxOf};
 
 /// Worker threads. Two: an edit's compile does not wait behind the one indexing a program.
 const WORKERS: usize = 2;
@@ -31,13 +32,21 @@ pub(super) struct Job {
     pub(super) parses: SharedParseReuse,
     pub(super) canonical: Arc<CanonCache>,
     pub(super) mode: Mode,
+    /// The closed files whose syntax diagnostics are made beside the compile.
+    pub(super) syntax: Option<SyntaxOf>,
 }
 
 impl Job {
     /// Runs the compile on this thread, under whatever stop the thread has installed: `None`
     /// when that stop was requested and the compile is partial.
     pub(super) fn compile(self) -> Option<Compiled> {
-        compile(
+        // The buffers it is given are the files the editor has open.
+        let open = self
+            .syntax
+            .as_ref()
+            .map(|_| self.files.clone())
+            .unwrap_or_default();
+        let mut compiled = compile(
             &self.env,
             &self.root,
             &self.dirs,
@@ -49,13 +58,22 @@ impl Job {
             },
             self.mode,
         )
-        .filter(|_| !jaic::interrupt::fired())
+        .filter(|_| !jaic::interrupt::fired())?;
+
+        if let Some(of) = &self.syntax {
+            let compilers = std::iter::once(&compiled.compiler)
+                .chain(compiled.others.iter().map(|p| &p.compiler));
+
+            compiled.closed_syntax = closed_syntax(compilers, &open, of);
+        }
+
+        Some(compiled)
     }
 }
 
 /// What a worker is asked to do.
 pub(super) enum Work {
-    Compile(Job),
+    Compile(Box<Job>),
     /// The lints of these groups of files (`Analysis::warm_lints`), on an analysis lent to the
     /// worker; it comes back, linted as far as it got, whether stopped or not.
     Lint(Box<Analysis>, Vec<(jailint::config::Config, Vec<PathBuf>)>),

@@ -16,6 +16,7 @@ use super::jobs::{Done, Job, Jobs, Output, Priority, Work};
 use super::parses::parse_error;
 use super::{
     ALTERNATES, Analysis, Buffers, BuildFacts, CACHED, Environment, SMALL_COST, SMALL_KEPT,
+    SyntaxOf,
 };
 
 /// Bodies of one file replaced in a compile before the next edit checks the program again.
@@ -75,6 +76,9 @@ pub(crate) struct Cache {
     workers: Option<Workers>,
     /// How soon the compiles asked for now are wanted (`set_priority`).
     priority: Priority,
+    /// The closed files the compiles asked for now make the syntax diagnostics of
+    /// (`set_syntax`).
+    syntax: Option<SyntaxOf>,
     /// Compiles handed to the workers (or found already there) so far: a caller that sees it
     /// move knows what it asked for is on its way (`handed_over`).
     handed: u64,
@@ -234,6 +238,7 @@ impl Default for Cache {
             limit_hits: Vec::new(),
             workers: None,
             priority: Priority::Urgent,
+            syntax: None,
             handed: 0,
             aside: Vec::new(),
             linted: Vec::new(),
@@ -364,6 +369,7 @@ impl Cache {
             limits: self.limits,
             workers,
             priority: self.priority,
+            syntax: self.syntax.clone(),
             ..Self::default()
         }
     }
@@ -399,6 +405,12 @@ impl Cache {
             next: 0,
             freer,
         });
+    }
+
+    /// The closed files whose syntax diagnostics the compiles asked for from now on make
+    /// beside them (see `Analysis::closed_syntax`); returns the setting before.
+    pub(crate) fn set_syntax(&mut self, syntax: Option<SyntaxOf>) -> Option<SyntaxOf> {
+        std::mem::replace(&mut self.syntax, syntax)
     }
 
     /// The priority of the compiles asked for from now on; returns the one before.
@@ -1434,6 +1446,7 @@ impl Cache {
                 defer_library_bodies: self.defer_library_bodies,
                 limits: self.limits,
             },
+            syntax: self.syntax.clone(),
         };
         let started = Started {
             inputs,
@@ -1492,9 +1505,12 @@ impl Cache {
         let stop = Arc::new(Stop::default());
 
         workers.next += 1;
-        workers
-            .jobs
-            .submit(id, Work::Compile(job), Arc::clone(&stop), self.priority);
+        workers.jobs.submit(
+            id,
+            Work::Compile(Box::new(job)),
+            Arc::clone(&stop),
+            self.priority,
+        );
         workers.pending.push(Pending {
             id,
             stop,
@@ -1538,6 +1554,7 @@ impl Cache {
             facts,
             stopped,
             reads,
+            closed_syntax,
         }) = compiled
         else {
             self.work.interrupted += 1;
@@ -1585,6 +1602,7 @@ impl Cache {
             complete: errors.is_empty() && !stopped,
             errors,
             lints: BTreeMap::new(),
+            closed_syntax,
             summaries: jailint::ProgramSummaries::new(),
             enriched: None,
             found: RefCell::default(),
