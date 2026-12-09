@@ -17,6 +17,8 @@
 // CloseWindow();
 // ```
 
+// test: skip_on(.WASM, reason = "raylib is a native library for x64 and arm64")
+
 #assert(CPU == .X64 || CPU == .ARM64, "Raylib supports x64 and arm64 release targets");
 #assert(size_of(*void) == 8, "Raylib release bindings require 64-bit pointers");
 

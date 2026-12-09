@@ -1,4 +1,4 @@
-// test: check_only
+// test: check_only skip_on(.WASM, reason = "raylib is a native library for x64 and arm64")
 #import "Extensions/Raylib";
 
 // A program that opens a window and draws. CI has no display, so it is only checked.

@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "raylib is a native library for x64 and arm64")
 #import "Basic";
 #import "Extensions/Raylib";
 
