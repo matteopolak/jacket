@@ -132,6 +132,12 @@ impl JsonSession {
         self.session.compiles_waiting()
     }
 
+    /// The workspace's files are being scanned on a thread of their own: what reads the project
+    /// waits for it, and the thread's wake says when it is done.
+    pub fn scanning(&self) -> bool {
+        self.session.scanning()
+    }
+
     /// Keeps what the workers compiled and answers the requests that waited for it, or for the
     /// workspace's files to be scanned.
     pub fn compiles_landed(&mut self) -> Result<Vec<String>, ProtocolError> {

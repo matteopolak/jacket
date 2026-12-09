@@ -202,7 +202,9 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
         }
 
         output.flush()?;
-        let ready = !blocked;
+        // While the workspace's files are scanned on a thread, a publication, the lints and a
+        // compile would read the project here instead: they wait for the scan's wake.
+        let ready = !blocked && !session.scanning();
         // What an edit leaves to do waits until `DIAGNOSTICS_DEBOUNCE` after the last edit, so
         // a burst of keystrokes costs one compile and the requests that follow each are
         // answered first. Other input (hovers, pings) does not put it off.
