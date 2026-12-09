@@ -25,6 +25,7 @@ mod lexical_recovery;
 pub mod lints;
 pub mod manifest;
 mod model;
+mod module_arguments;
 mod modules;
 mod named_arguments;
 mod path_completion;

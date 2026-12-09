@@ -283,6 +283,11 @@ impl Session {
             return Ok(list);
         }
 
+        // A parameter name in an `#import`'s argument list: only the module's parameters fit.
+        if let Some(list) = self.module_argument_completion(uri, byte) {
+            return Ok(list);
+        }
+
         self.stale_used.set(false);
         let lexed = &doc.syntax().lexed;
         let context = ide_facts::cursor_context_in(&doc.text, byte as u32, lexed);

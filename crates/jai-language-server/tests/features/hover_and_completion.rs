@@ -553,3 +553,149 @@ main :: () {
         }
     }
 }
+
+/// The labels completion offers at `|` in `text`, with the details and documentation of each.
+fn complete_at_bar(s: &mut Session, text: &str) -> Vec<jai_language_server::CompletionItem> {
+    let cursor = text.find('|').unwrap();
+    let text = text.replace('|', "");
+
+    s.open(uri(), 1, text.clone()).unwrap();
+    let items = s.completion(&uri(), position(&text, cursor)).unwrap().items;
+
+    s.close(&uri()).unwrap();
+    items
+}
+
+#[test]
+fn completion_offers_the_parameters_of_an_imported_module() {
+    let mut s = session();
+    // Basic's first list is empty: its parameters are program parameters, in the second list.
+    let program = complete_at_bar(&mut s, "#import \"Basic\"()(MEM|);\nmain :: () {}\n");
+    let labels: Vec<_> = program.iter().map(|i| i.label.as_str()).collect();
+
+    assert_eq!(labels, ["MEMORY_DEBUGGER"], "{program:?}");
+    assert_eq!(
+        program[0].insert_text.as_deref(),
+        Some("MEMORY_DEBUGGER = ")
+    );
+    assert!(
+        program[0].detail.contains("false"),
+        "{:?}",
+        program[0].detail
+    );
+    assert!(
+        program[0]
+            .documentation
+            .as_deref()
+            .is_some_and(|d| d.contains("allocation")),
+        "{:?}",
+        program[0].documentation
+    );
+
+    // Every parameter not named yet, and nothing else.
+    let rest = complete_at_bar(
+        &mut s,
+        "#import \"Basic\"()(MEMORY_DEBUGGER = true, |);\nmain :: () {}\n",
+    );
+    let labels: Vec<_> = rest.iter().map(|i| i.label.as_str()).collect();
+
+    assert!(labels.contains(&"ENABLE_ASSERT"), "{labels:?}");
+    assert!(!labels.contains(&"MEMORY_DEBUGGER"), "{labels:?}");
+    assert!(!labels.contains(&"main"), "{labels:?}");
+
+    // The first list holds Basic's module parameters, of which there are none: its program
+    // parameters are offered, moved to the second list.
+    let first = complete_at_bar(&mut s, "#import \"Basic\"(|);\nmain :: () {}\n");
+
+    assert!(!first.is_empty());
+    assert!(
+        first.iter().all(|i| i
+            .insert_text
+            .as_deref()
+            .is_some_and(|t| t.starts_with("()("))),
+        "{first:?}"
+    );
+}
+
+#[test]
+fn completion_offers_module_parameters_of_a_project_module() {
+    let module = "#module_parameters (WIDTH := 16, $SHAPE: Type = int) (VERBOSE := false);\n";
+    let mut s = test_support::lsp::virtual_session(
+        &[
+            ("/mods/modules/Grid/module.jai", module),
+            ("/mods/prelude/module.jai", ""),
+        ],
+        &["/mods/modules"],
+        Some("/mods/prelude/module.jai"),
+    );
+    let main = jai_language_server::DocumentUri::parse("file:///mods/main.jai").unwrap();
+    let text = "Grid :: #import \"Grid\"(WIDTH = 4, S);\nmain :: () {}\n";
+    let cursor = text.find("S)").unwrap() + 1;
+
+    s.open(main.clone(), 1, text.into()).unwrap();
+    let items = s.completion(&main, position(text, cursor)).unwrap().items;
+    let labels: Vec<_> = items.iter().map(|i| i.label.as_str()).collect();
+
+    assert_eq!(labels, ["SHAPE"], "{items:?}");
+
+    // Typed before an existing `=`: only the name goes in.
+    let text = "Grid :: #import \"Grid\"()(V = true);\nmain :: () {}\n";
+    let cursor = text.find("V =").unwrap() + 1;
+
+    s.change(
+        &main,
+        2,
+        &[jai_language_server::TextChange {
+            range: None,
+            range_length: None,
+            text: text.into(),
+        }],
+    )
+    .unwrap();
+    let items = s.completion(&main, position(text, cursor)).unwrap().items;
+
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert_eq!(items[0].insert_text.as_deref(), Some("VERBOSE"));
+}
+
+#[test]
+fn a_program_parameter_typed_in_the_first_list_moves_to_the_second() {
+    let mut s = session();
+    let text = "#import \"Basic\"(MEM|);\nmain :: () {}\n";
+    let items = complete_at_bar(&mut s, text);
+
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert_eq!(items[0].label, "MEMORY_DEBUGGER");
+    assert_eq!(
+        items[0].insert_text.as_deref(),
+        Some("()(MEMORY_DEBUGGER = ")
+    );
+    assert_eq!(items[0].filter_text.as_deref(), Some("(MEMORY_DEBUGGER"));
+    let plain = text.replace('|', "");
+    let replace = items[0].replace.unwrap();
+
+    assert_eq!(replace.start, position(&plain, plain.find('(').unwrap()));
+    assert_eq!(replace.end, position(&plain, plain.find(')').unwrap()));
+
+    // Beside another argument there is no empty first list to write: not offered.
+    let module = "#module_parameters (A := 1) (B := 2);\n";
+    let mut s = test_support::lsp::virtual_session(
+        &[
+            ("/mods/modules/M/module.jai", module),
+            ("/mods/prelude/module.jai", ""),
+        ],
+        &["/mods/modules"],
+        Some("/mods/prelude/module.jai"),
+    );
+    let main = jai_language_server::DocumentUri::parse("file:///mods/main.jai").unwrap();
+    let text = "M :: #import \"M\"(A = 1, );\nmain :: () {}\n";
+    let cursor = text.find(", ").unwrap() + 2;
+
+    s.open(main.clone(), 1, text.into()).unwrap();
+    assert!(
+        s.completion(&main, position(text, cursor))
+            .unwrap()
+            .items
+            .is_empty()
+    );
+}

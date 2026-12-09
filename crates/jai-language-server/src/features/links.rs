@@ -17,7 +17,7 @@ impl Session {
     /// `#load` relative to the loading file; a module in `modules/` next to the file, then on
     /// the import path (`Name.jai` before `Name/module.jai`); `,file` and `,dir` relative to
     /// the file. Open documents count as files.
-    pub(super) fn link_target(&self, uri: &DocumentUri, link: &Link) -> Option<DocumentUri> {
+    pub(crate) fn link_target(&self, uri: &DocumentUri, link: &Link) -> Option<DocumentUri> {
         self.link_target_with_paths(uri, link, &OnceCell::new())
     }
 
