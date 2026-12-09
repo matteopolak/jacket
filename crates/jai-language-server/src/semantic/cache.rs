@@ -369,6 +369,11 @@ impl Cache {
         }
     }
 
+    /// Whether compiles are made on worker threads (see `use_workers`).
+    pub(crate) fn on_workers(&self) -> bool {
+        self.workers.is_some()
+    }
+
     /// Whether workers have compiles in hand that `collect` has not taken back yet.
     pub(crate) fn compiles_waiting(&self) -> bool {
         self.workers.as_ref().is_some_and(|w| !w.pending.is_empty())

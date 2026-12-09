@@ -44,6 +44,8 @@ mod completion_struct_literal;
 mod compound_assignment;
 #[path = "declaration_implementation.rs"]
 mod declaration_implementation;
+#[path = "decorations_on_workers.rs"]
+mod decorations_on_workers;
 #[path = "deferred_library_bodies.rs"]
 mod deferred_library_bodies;
 #[path = "definition_generated.rs"]
