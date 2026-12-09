@@ -1,23 +1,28 @@
 //! Reading the stdlib's module index on a thread of its own. The first read of a stdlib folder
 //! takes about a second, which the idle warm-up would otherwise spend on the editor's thread a
-//! slice at a time, starting over after every message. The list such a read makes is kept for
-//! the process (`module_index::KEPT_STDLIBS`), where the warm-up finds it once the thread wakes
-//! the editor's loop.
+//! slice at a time, starting over after every message. The thread hands the list it read to
+//! the warm-up once it wakes the editor's loop, and keeps it for the process
+//! (`module_index::KEPT_STDLIBS`).
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use super::Sources;
+use super::module_index::SharedStdlib;
 
 pub(crate) type Wake = Arc<dyn Fn() + Send + Sync>;
+
+/// What a read on the thread answers: the list it read, and a problem keeping it in the store.
+type Read = (Option<Arc<SharedStdlib>>, Option<String>);
 
 #[derive(Default)]
 pub(crate) struct StdlibReader {
     /// Called on the thread once its read is done; none, the stdlib is read where it is asked
     /// for.
     wake: Option<Wake>,
-    /// The folder being read, and what the thread answers before it wakes the loop: a problem
-    /// keeping the list in the store.
-    reading: Option<(PathBuf, Arc<OnceLock<Option<String>>>)>,
+    /// The folder being read, and what the thread answers before it wakes the loop.
+    reading: Option<(PathBuf, Arc<OnceLock<Read>>)>,
+    /// A file in the folder being read changed: the list the thread answers may be older.
+    changed: bool,
     /// The last folder read here, after which the warm-up reads it itself if it is still not
     /// at hand (a list that could not be kept would otherwise be read over and over).
     read: Option<PathBuf>,
@@ -36,17 +41,27 @@ impl StdlibReader {
             .is_some_and(|(_, done)| done.get().is_some())
     }
 
-    /// Takes back a read the thread finished, answering a problem it had keeping the list in
-    /// the store.
-    pub(super) fn finished(&mut self) -> Option<String> {
+    /// Takes back a read the thread finished: the folder, the list it read (none when a file in
+    /// it changed since the read began) and a problem it had keeping the list in the store.
+    pub(super) fn finished(&mut self) -> Option<(PathBuf, Read)> {
         if !self.landed() {
             return None;
         }
 
         let (dir, done) = self.reading.take()?;
+        let (list, problem) = done.get().cloned()?;
+        let list = list.filter(|_| !std::mem::take(&mut self.changed));
 
-        self.read = Some(dir);
-        done.get().cloned().flatten()
+        self.read = Some(dir.clone());
+        Some((dir, (list, problem)))
+    }
+
+    /// `path` changed on disk.
+    pub(crate) fn changed(&mut self, path: &Path) {
+        self.changed |= self
+            .reading
+            .as_ref()
+            .is_some_and(|(dir, _)| path.starts_with(dir));
     }
 
     /// Whether the stdlib folder `dir`, which `sources` has no list of at hand, is being read on
@@ -87,13 +102,14 @@ impl StdlibReader {
         }
 
         self.reading = Some((dir.to_path_buf(), done));
+        self.changed = false;
         true
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::sync::mpsc::channel;
+    use std::sync::mpsc::{Receiver, channel};
     use std::time::Duration;
 
     use jaic::sema::NativeFs;
@@ -101,9 +117,10 @@ mod tests {
     use super::*;
     use crate::{DocumentUri, Environment, Limits, Session};
 
-    #[test]
-    fn the_warm_up_leaves_the_first_stdlib_read_to_a_thread_of_its_own() {
-        let root = std::env::temp_dir().join(format!("jailsp-reader-{}", std::process::id()));
+    /// A session reading the stdlib `<tmp>/<name>/stdlib` (one module, `Alpha`, declaring
+    /// `alpha_one`) on a thread, with a document of its project open; and what the read wakes.
+    fn reading(name: &str) -> (PathBuf, Session, Receiver<()>) {
+        let root = std::env::temp_dir().join(format!("jailsp-{name}-{}", std::process::id()));
         let stdlib = root.join("stdlib");
         let _ = std::fs::remove_dir_all(&root);
 
@@ -146,9 +163,43 @@ mod tests {
                 .expect("the read wakes the loop");
         }
 
+        (root, session, woken)
+    }
+
+    /// The names the session's stdlib list declares.
+    fn stdlib_names(session: &Session) -> Vec<String> {
+        let index = session.index.borrow();
+        let (_, cache) = index.stdlib.as_ref().expect("a stdlib list");
+
+        cache
+            .modules
+            .iter()
+            .flat_map(|m| m.decls.iter().map(|d| d.name.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn the_warm_up_leaves_the_first_stdlib_read_to_a_thread_of_its_own() {
+        let (root, session, _woken) = reading("reader");
+
         assert!(session.warm_auto_import_unless_interrupted());
         assert!(session.index.borrow().warm);
         assert!(!session.stdlib_read_landed());
+        assert_eq!(stdlib_names(&session), ["alpha_one"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_stdlib_file_changed_during_the_read_is_read_again_by_the_warm_up() {
+        let (root, mut session, _woken) = reading("reader-changed");
+        let module = root.join("stdlib/Alpha/module.jai");
+
+        std::fs::write(&module, "alpha_two :: 2;\n").unwrap();
+        session.file_changed(&module, false);
+
+        assert!(session.warm_auto_import_unless_interrupted());
+        assert!(session.index.borrow().warm);
+        assert_eq!(stdlib_names(&session), ["alpha_two"]);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

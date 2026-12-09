@@ -342,6 +342,7 @@ impl Session {
         self.polymorph_index
             .borrow_mut()
             .invalidate(path, created_or_deleted);
+        self.stdlib_reader.borrow_mut().changed(path);
         let mut index = self.index.borrow_mut();
 
         if created_or_deleted {

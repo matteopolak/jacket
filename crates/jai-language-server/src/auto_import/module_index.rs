@@ -363,11 +363,14 @@ impl Sources<'_> {
     /// no open document stands in for one of those files; otherwise read here, and kept for
     /// later when only the file system went in.
     fn shared_stdlib(&self, index: &mut Index, dir: &Path) -> Modules {
-        if let Some(modules) = self.kept_stdlib(dir).or_else(|| self.stored_stdlib(dir)) {
+        if let Some(modules) = self
+            .kept_stdlib(dir)
+            .or_else(|| Some(self.stored_stdlib(dir)?.modules.clone()))
+        {
             return modules;
         }
 
-        let (modules, problem) = self.read_and_keep_stdlib(index, dir);
+        let (modules, _, problem) = self.read_and_keep_stdlib(index, dir);
 
         if let Some(problem) = problem {
             index.log(&problem);
@@ -407,29 +410,51 @@ impl Sources<'_> {
 
     /// The list of `dir` an earlier run of the server kept, if it is current here; kept for
     /// this process too.
-    fn stored_stdlib(&self, dir: &Path) -> Option<Modules> {
+    fn stored_stdlib(&self, dir: &Path) -> Option<Arc<SharedStdlib>> {
         let stored = stdlib_store::load(self.store?, dir).filter(|s| s.is_current(self))?;
-        let modules = stored.modules.clone();
+        let stored = Arc::new(stored);
 
-        keep_stdlib(dir, self, Arc::new(stored));
-        Some(modules)
+        keep_stdlib(dir, self, stored.clone());
+        Some(stored)
     }
 
     /// The list of `dir`, kept for the sessions of this process (and in the store) when only
     /// the file system went in, from the store if it is current there and otherwise read: what
     /// a thread of its own does (`StdlibReader`), with no open document. A problem keeping it
-    /// in the store is returned.
-    pub(super) fn keep_stdlib(&self, dir: &Path) -> Option<String> {
-        if self.stored_stdlib(dir).is_some() {
-            return None;
+    /// in the store is returned with it.
+    pub(super) fn keep_stdlib(&self, dir: &Path) -> (Option<Arc<SharedStdlib>>, Option<String>) {
+        if let Some(stored) = self.stored_stdlib(dir) {
+            return (Some(stored), None);
         }
 
-        self.read_and_keep_stdlib(&mut Index::default(), dir).1
+        let (_, kept, problem) = self.read_and_keep_stdlib(&mut Index::default(), dir);
+
+        (kept, problem)
     }
 
-    /// The modules of `dir` read afresh, kept for later when only the file system went in, and
-    /// a problem keeping them in the store.
-    fn read_and_keep_stdlib(&self, index: &mut Index, dir: &Path) -> (Modules, Option<String>) {
+    /// Make `shared`, the list of the stdlib folder `dir` a thread just read, this session's,
+    /// unless an open document now stands in for a file it was read from or the options it
+    /// asked for changed. Its files are not looked at again: the thread read them, and a
+    /// change since came as a file event (`StdlibReader::changed`).
+    pub(super) fn take_stdlib(&self, index: &mut Index, dir: &Path, shared: &SharedStdlib) {
+        if shared.fits(self) {
+            index.stdlib = Some((
+                dir.to_path_buf(),
+                ModuleCache {
+                    modules: shared.modules.clone(),
+                    stale: BTreeSet::new(),
+                },
+            ));
+        }
+    }
+
+    /// The modules of `dir` read afresh, what was kept of them for later when only the file
+    /// system went in, and a problem keeping them in the store.
+    fn read_and_keep_stdlib(
+        &self,
+        index: &mut Index,
+        dir: &Path,
+    ) -> (Modules, Option<Arc<SharedStdlib>>, Option<String>) {
         // Scans this session already holds are reused: each carries the stamp from when it was
         // read, so the list is shared with the stamps of what it was really made from.
         // Closures worked out before are not part of what is recorded.
@@ -438,6 +463,7 @@ impl Sources<'_> {
         let modules = self.read_stdlib(index, dir);
         let recorded = self.recording.replace(outer).unwrap_or_default();
         let mut problem = None;
+        let mut kept = None;
 
         if !self.stopped()
             && let Some(shared) = SharedStdlib::new(modules.clone(), recorded)
@@ -451,10 +477,13 @@ impl Sources<'_> {
                 ));
             }
 
-            keep_stdlib(dir, self, Arc::new(shared));
+            let shared = Arc::new(shared);
+
+            keep_stdlib(dir, self, shared.clone());
+            kept = Some(shared);
         }
 
-        (modules, problem)
+        (modules, kept, problem)
     }
 
     fn read_stdlib(&self, index: &mut Index, dir: &Path) -> Modules {
@@ -581,13 +610,19 @@ impl SharedStdlib {
     /// Whether `sources` would read the same modules: no path it was read from changed or is
     /// an open document (or a folder holding one), and the options are the same.
     fn is_current(&self, sources: &Sources) -> bool {
+        self.fits(sources)
+            && self.stamps.iter().all(|(path, stamp)| {
+                !sources.stopped() && sources.env.fs.stamp(path) == Some(*stamp)
+            })
+    }
+
+    /// No open document stands in for a file it was read from, and the options it asked for
+    /// are still the same.
+    fn fits(&self, sources: &Sources) -> bool {
         sources
             .open
             .keys()
             .all(|open| !open.ancestors().any(|path| self.paths.contains(path)))
-            && self.stamps.iter().all(|(path, stamp)| {
-                !sources.stopped() && sources.env.fs.stamp(path) == Some(*stamp)
-            })
             && self
                 .options
                 .iter()

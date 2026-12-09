@@ -69,6 +69,19 @@ impl Session {
 
         let mut sources = self.sources(env);
 
+        // A read the thread finished is taken whole, before newer input can stop the warm-up.
+        if let Some((dir, (list, problem))) = self.stdlib_reader.borrow_mut().finished() {
+            let mut index = self.index.borrow_mut();
+
+            if let Some(problem) = problem {
+                index.log(&problem);
+            }
+
+            if let Some(list) = list {
+                sources.take_stdlib(&mut index, &dir, &list);
+            }
+        }
+
         sources.stoppable = stoppable;
         let file = sources.key(Path::new(uri.path()));
         // Cheap shared scans/module lists are cloned; only complete results are committed.
@@ -86,11 +99,6 @@ impl Session {
         // The first read of the stdlib goes to a thread of its own, which wakes the transport
         // to warm up again once it is done.
         let mut reader = self.stdlib_reader.borrow_mut();
-
-        if let Some(problem) = reader.finished() {
-            index.log(&problem);
-        }
-
         let mut reading = false;
 
         if !sources.stopped()
