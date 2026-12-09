@@ -16,6 +16,7 @@ use jaic::paths::CanonCache;
 use jaic::target::TargetOs;
 
 use super::closed_syntax::closed_syntax;
+use super::compile::find_file;
 use super::compile::{Compiled, Mode, Reuse, compile};
 use super::{Analysis, Environment, SyntaxOf};
 
@@ -63,8 +64,28 @@ impl Job {
             compiled.closed_syntax = closed_syntax(compilers, &open, &self.root, of);
         }
 
+        compiled.calls = open_calls(&compiled, open.keys());
+
         Some(compiled)
     }
+}
+
+/// The calls resolved in each of `open`, from the first program that compiled it: the root's
+/// own, then the ones its metaprogram built.
+fn open_calls<'a>(
+    compiled: &Compiled,
+    open: impl Iterator<Item = &'a PathBuf>,
+) -> BTreeMap<PathBuf, Arc<crate::hierarchy::FileCalls>> {
+    open.filter_map(|path| {
+        let calls = std::iter::once(&compiled.compiler)
+            .chain(compiled.others.iter().map(|p| &p.compiler))
+            .find_map(|compiler| {
+                crate::hierarchy::file_calls(compiler, find_file(compiler, path)?)
+            })?;
+
+        Some((path.clone(), Arc::new(calls)))
+    })
+    .collect()
 }
 
 /// What a worker is asked to do.

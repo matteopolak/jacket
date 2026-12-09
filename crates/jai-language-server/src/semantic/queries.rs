@@ -131,6 +131,19 @@ impl Analysis {
         self.closed_syntax.get(path)
     }
 
+    /// The calls the type checker resolved in the open file `path`, for call hierarchy. The
+    /// editor may name it by another spelling of the buffer's path (as `file` allows).
+    pub(crate) fn calls(&self, path: &Path) -> Option<&Arc<crate::hierarchy::FileCalls>> {
+        self.calls.get(path).or_else(|| {
+            let fs = &self.compiler.src.fs;
+            let want = fs.canonical(path);
+
+            self.calls
+                .iter()
+                .find_map(|(open, calls)| (fs.canonical(open) == want).then_some(calls))
+        })
+    }
+
     /// Which inputs it was compiled from (see `Cache::warm_lints`).
     pub(crate) fn key(&self) -> u64 {
         self.key

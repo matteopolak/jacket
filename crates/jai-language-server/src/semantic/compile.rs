@@ -181,6 +181,8 @@ pub(super) struct Compiled {
     pub(super) reads: Shared<Reads>,
     /// The syntax diagnostics of the closed workspace files it read, when asked for.
     pub(super) closed_syntax: BTreeMap<PathBuf, Arc<super::ClosedSyntax>>,
+    /// The calls resolved in each open file, for call hierarchy.
+    pub(super) calls: BTreeMap<PathBuf, Arc<crate::hierarchy::FileCalls>>,
 }
 
 /// How much a compile is trusted and how far it may run compile-time code.
@@ -464,5 +466,6 @@ pub(super) fn compile(
         stopped,
         reads,
         closed_syntax: BTreeMap::new(),
+        calls: BTreeMap::new(),
     })
 }

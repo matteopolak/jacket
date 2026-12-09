@@ -31,17 +31,18 @@ struct CallTarget {
 struct CallFact {
     start: usize,
     end: usize,
-    target: Rc<CallTarget>,
+    target: Arc<CallTarget>,
 }
 
-/// Resolved calls of one checked open document, independent of its compiler's lifetime.
-pub(crate) struct CallGraph {
-    generation: u64,
+/// The calls the type checker resolved in one open file, each with the procedure it chose:
+/// made on the worker beside the compile (`file_calls`), independent of its compiler's
+/// lifetime.
+pub(crate) struct FileCalls {
     text: Arc<str>,
     calls: Vec<CallFact>,
 }
 
-impl CallGraph {
+impl FileCalls {
     fn moved_call(
         &self,
         text: &str,
@@ -53,6 +54,68 @@ impl CallGraph {
 
         (self.text.get(call.start..call.end)? == text.get(start..end)?).then_some(start)
     }
+}
+
+/// The calls of `file` in `compiler`. Callee source is reduced to declarations and a content
+/// key, so they retain no compiler or library text.
+pub(crate) fn file_calls(compiler: &jaic::sema::Compiler, file: FileId) -> Option<FileCalls> {
+    type Declared = Option<(String, SourceKey, Vec<Site>)>;
+    let text = compiler.src.sources.try_get(file)?.text.clone();
+    let mut declared_in: HashMap<FileId, Declared> = HashMap::default();
+    let mut targets: HashMap<(FileId, usize), Arc<CallTarget>> = HashMap::default();
+    let mut calls = Vec::new();
+
+    for (call, signature) in compiler.ide_call_targets(file) {
+        let at = (signature.file, signature.start as usize);
+        let target = if let Some(target) = targets.get(&at) {
+            target.clone()
+        } else {
+            let declared = declared_in.entry(signature.file).or_insert_with(|| {
+                let source = compiler.src.sources.try_get(signature.file)?;
+                let known = match compiler.ide_tree(signature.file) {
+                    Some(tree) => sites(&source.text, tree),
+                    None => sites_of(&source.text),
+                };
+
+                Some((
+                    source.path.to_string(),
+                    crate::semantic::text_key(&source.text),
+                    known,
+                ))
+            });
+            let Some((path, source_key, known)) = declared else {
+                continue;
+            };
+            let Some(site) = declared_at(known, at.1) else {
+                continue;
+            };
+            let target = Arc::new(CallTarget {
+                path: path.clone(),
+                source_key: *source_key,
+                site: site.clone(),
+            });
+
+            targets.insert(at, target.clone());
+            target
+        };
+
+        calls.push(CallFact {
+            start: call.start as usize,
+            end: call.end as usize,
+            target,
+        });
+    }
+
+    Some(FileCalls {
+        text,
+        calls,
+    })
+}
+
+/// The calls of one open document as its last check found them.
+pub(crate) struct CallGraph {
+    generation: u64,
+    file: Arc<FileCalls>,
 }
 
 /// A procedure declared as `name :: (...) { ... }` (or without a body, as a foreign one).
@@ -265,83 +328,33 @@ impl Session {
         Ok(items)
     }
 
-    /// Keep resolved calls when diagnostics check a program. Callee source is reduced to
-    /// declarations and a content key, so these records retain no compiler or library text.
+    /// Keep the calls a check of `checked`'s program resolved in its open documents.
     pub(crate) fn remember_call_graphs(
         &self,
         checked: &DocumentUri,
-        analysis: &mut crate::semantic::Analysis,
+        analysis: &crate::semantic::Analysis,
     ) {
         let root = self.root(checked);
         let generation = self.semantic_revision();
-        let mut parsed: HashMap<String, (SourceKey, Vec<Site>)> = HashMap::default();
-        let mut targets: HashMap<(String, usize), Rc<CallTarget>> = HashMap::default();
+        let mut graphs = self.call_graphs.borrow_mut();
 
         for uri in self.documents.keys().filter(|uri| self.root(uri) == root) {
-            let path = Path::new(uri.path());
-
-            analysis.focus(path);
-            let Some(file) = analysis.file(path) else {
+            let Some(file) = analysis.calls(Path::new(uri.path())) else {
                 continue;
             };
-            let Some(source) = analysis.compiler.src.sources.try_get(file) else {
-                continue;
-            };
-            let text = source.text.clone();
 
-            if self
-                .call_graphs
-                .borrow()
+            if graphs
                 .get(uri)
-                .is_some_and(|old| old.generation == generation && Arc::ptr_eq(&old.text, &text))
+                .is_some_and(|old| old.generation == generation && Arc::ptr_eq(&old.file, file))
             {
                 continue;
             }
 
-            let calls = analysis
-                .compiler
-                .ide_calls(file)
-                .into_iter()
-                .filter_map(|call| {
-                    let signature = call.signatures.get(call.active)?.span;
-                    let (path, text, declared, _) = analysis.location(signature)?;
-                    let key = (path.clone(), declared);
-                    let target = if let Some(target) = targets.get(&key) {
-                        target.clone()
-                    } else {
-                        let (source_key, known) = parsed.entry(path.clone()).or_insert_with(|| {
-                            let known = match analysis.compiler.ide_tree(signature.file) {
-                                Some(tree) => sites(&text, tree),
-                                None => sites_of(&text),
-                            };
-
-                            (crate::semantic::text_key(&text), known)
-                        });
-                        let site = declared_at(known, declared)?.clone();
-                        let target = Rc::new(CallTarget {
-                            path,
-                            source_key: *source_key,
-                            site,
-                        });
-
-                        targets.insert(key, target.clone());
-                        target
-                    };
-
-                    Some(CallFact {
-                        start: call.span.start as usize,
-                        end: call.span.end as usize,
-                        target,
-                    })
-                })
-                .collect();
-
-            self.call_graphs.borrow_mut().insert(
+            graphs.insert(
                 uri.clone(),
                 Rc::new(CallGraph {
                     generation,
-                    text,
-                    calls,
+                    file: file.clone(),
                 }),
             );
         }
@@ -352,14 +365,13 @@ impl Session {
         let old = self.call_graphs.borrow().get(uri).cloned();
 
         if old.as_ref().is_some_and(|graph| {
-            graph.generation == self.semantic_revision() && graph.text.as_ref() == doc.text
+            graph.generation == self.semantic_revision() && graph.file.text.as_ref() == doc.text
         }) {
             return old;
         }
 
-        self.with_semantic(uri, &doc.text, |analysis, path| {
+        self.with_semantic(uri, &doc.text, |analysis, _| {
             self.remember_call_graphs(uri, analysis);
-            analysis.focus(path);
             Some(())
         });
         self.call_graphs.borrow().get(uri).cloned().or(old)
@@ -437,10 +449,11 @@ impl Session {
                 continue;
             };
             let here = sites(&doc.text, &doc.syntax().parse.file);
-            let shift = crate::semantic::Shift::between(graph.text.as_bytes(), doc.text.as_bytes());
+            let shift =
+                crate::semantic::Shift::between(graph.file.text.as_bytes(), doc.text.as_bytes());
 
-            for fact in &graph.calls {
-                let Some(at) = graph.moved_call(&doc.text, &shift, fact) else {
+            for fact in &graph.file.calls {
+                let Some(at) = graph.file.moved_call(&doc.text, &shift, fact) else {
                     continue;
                 };
                 let Some((callee, _)) =
@@ -488,12 +501,13 @@ impl Session {
         let Some(graph) = self.call_graph(uri) else {
             return Ok(Vec::new());
         };
-        let shift = crate::semantic::Shift::between(graph.text.as_bytes(), doc.text.as_bytes());
+        let shift =
+            crate::semantic::Shift::between(graph.file.text.as_bytes(), doc.text.as_bytes());
         let mut grouped = Grouped::default();
         let mut sources = HashMap::default();
 
-        for fact in &graph.calls {
-            let Some(at) = graph.moved_call(&doc.text, &shift, fact) else {
+        for fact in &graph.file.calls {
+            let Some(at) = graph.file.moved_call(&doc.text, &shift, fact) else {
                 continue;
             };
 

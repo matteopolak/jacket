@@ -1576,6 +1576,7 @@ impl Cache {
             stopped,
             reads,
             closed_syntax,
+            calls,
         }) = compiled
         else {
             self.work.interrupted += 1;
@@ -1624,6 +1625,7 @@ impl Cache {
             errors,
             lints: BTreeMap::new(),
             closed_syntax,
+            calls,
             summaries: jailint::ProgramSummaries::new(),
             enriched: None,
             found: RefCell::default(),

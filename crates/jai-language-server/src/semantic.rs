@@ -226,6 +226,8 @@ pub(crate) struct Analysis {
     lints: BTreeMap<FileId, Vec<jailint::Lint>>,
     /// The syntax diagnostics of the closed workspace files it read (see `Cache::set_syntax`).
     closed_syntax: BTreeMap<PathBuf, Arc<ClosedSyntax>>,
+    /// The calls resolved in each open file, made beside the compile (see `Analysis::calls`).
+    calls: BTreeMap<PathBuf, Arc<crate::hierarchy::FileCalls>>,
     /// The lifetime summaries of the compiled program, shared by every lint pass over it.
     summaries: jailint::ProgramSummaries,
     /// `errors` with the help worked out when they are rendered (the imports that declare an
