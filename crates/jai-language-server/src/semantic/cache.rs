@@ -219,6 +219,8 @@ struct Started {
     defers: bool,
     /// Something waits for it (`Priority::Urgent`): kept pinned (see `Analysis::pinned`).
     pin: bool,
+    /// Nobody waits for it (see `Analysis::idle`).
+    idle: bool,
 }
 
 impl Default for Cache {
@@ -804,7 +806,8 @@ impl Cache {
     /// Drop compiles until one fewer than `CACHED` is left, not counting up to `SMALL_KEPT`
     /// small ones. The one kept is the newest that checked of `root` (what completion falls
     /// back to while its text does not parse), else the costliest that checked (a project's
-    /// compile, not a stray file's that takes milliseconds to redo), else the newest. A compile
+    /// compile, not a stray file's that takes milliseconds to redo) that a request asked for,
+    /// else the newest. Of the others, those made for work nobody waits for go first. A compile
     /// for another target makes room only among the other targets' (the oldest goes, and the
     /// program's own compiles stay), so asking about a skipped branch does not cost the
     /// program's own compile. Large compiles for other targets share the `CACHED` budget with
@@ -870,7 +873,7 @@ impl Cache {
                 .or_else(|| {
                     (0..self.entries.len())
                         .filter(|&i| own(&self.entries[i]))
-                        .max_by_key(|&i| self.entries[i].cost)
+                        .max_by_key(|&i| (!self.entries[i].idle, self.entries[i].cost))
                 })
                 .or_else(|| self.entries.iter().rposition(|a| a.os.is_none()));
             // The oldest of the kind there are too many of goes first.
@@ -880,9 +883,14 @@ impl Cache {
                 &heavy
             };
             let free = |i: usize| Some(i) != keep && !self.entries[i].pinned;
-            let victim = class.iter().copied().find(|&i| free(i)).or_else(|| {
-                (0..self.entries.len()).find(|&i| free(i) && self.entries[i].os.is_none())
-            });
+            let victim = class
+                .iter()
+                .copied()
+                .find(|&i| free(i) && self.entries[i].idle)
+                .or_else(|| class.iter().copied().find(|&i| free(i)))
+                .or_else(|| {
+                    (0..self.entries.len()).find(|&i| free(i) && self.entries[i].os.is_none())
+                });
             // Everything else is pinned: room is made once it is not.
             let Some(victim) =
                 victim.or_else(|| (!self.entries.iter().any(|a| a.pinned)).then_some(0))
@@ -1018,8 +1026,9 @@ impl Cache {
                 }
             },
         };
-        let entry = self.entries.remove(at);
+        let mut entry = self.entries.remove(at);
 
+        entry.idle &= self.priority != Priority::Urgent;
         self.entries.push(entry);
         self.entries.last_mut()
     }
@@ -1460,6 +1469,7 @@ impl Cache {
             keep,
             defers: self.defer_library_bodies,
             pin: self.priority == Priority::Urgent,
+            idle: self.priority != Priority::Urgent,
         };
 
         (job, started)
@@ -1542,6 +1552,7 @@ impl Cache {
             os,
             record_as,
             number,
+            idle,
             ..
         } = started;
 
@@ -1609,6 +1620,7 @@ impl Cache {
             others: others.into_iter().map(Into::into).collect(),
             edits: None,
             pinned: false,
+            idle,
         })
     }
 }

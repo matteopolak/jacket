@@ -246,6 +246,10 @@ pub(crate) struct Analysis {
     /// until `Cache::unpin`, so a request that needs several programs does not lose the first
     /// while the next one compiles.
     pinned: bool,
+    /// Made for work nobody waits for (indexing, the lints of closed files) and not asked for
+    /// by a request since: room is made by dropping these first, so that indexing the
+    /// workspace does not push out the compiles the open documents are answered from.
+    idle: bool,
 }
 
 /// A program one compile produced, with what is known of it so far. The answering one lives in
