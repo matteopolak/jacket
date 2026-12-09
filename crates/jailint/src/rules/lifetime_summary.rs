@@ -1205,7 +1205,7 @@ impl Summaries {
 
         if keep && !jaic::interrupt::fired() {
             self.kept = Some(Box::new(Kept {
-                checked: std::cell::Cell::new(made),
+                checked: std::sync::atomic::AtomicU64::new(made),
                 generations: valid
                     .iter()
                     .map(|(&id, body)| (id, body.generation))
