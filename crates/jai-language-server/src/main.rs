@@ -9,6 +9,18 @@ use std::sync::Arc;
 const DIAGNOSTICS_DEBOUNCE: std::ops::RangeInclusive<std::time::Duration> =
     std::time::Duration::from_millis(15)..=std::time::Duration::from_millis(200);
 
+/// What an edit leaves for the loop to do once edits pause.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Step {
+    /// Publish the compiler's diagnostics.
+    Publish,
+    /// Then the lints.
+    Lint,
+    /// Make the compile that ranks completion by expected type.
+    Rank,
+}
+
 /// How often an idle server looks for compile-time service answers it is waiting for.
 #[cfg(not(target_arch = "wasm32"))]
 const SERVICE_POLL: std::time::Duration = std::time::Duration::from_millis(25);
@@ -115,9 +127,10 @@ fn read_input(chunks: std::sync::mpsc::Sender<Event>, limits: jai_language_serve
 #[cfg(not(target_arch = "wasm32"))]
 fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std::error::Error>> {
     use std::io::Write;
+
+    use jai_language_server::JsonSession;
     let limits = jai_language_server::Limits::default();
-    let mut session =
-        jai_language_server::JsonSession::with_environment(limits, native_environment(stdlib));
+    let mut session = JsonSession::with_environment(limits, native_environment(stdlib));
 
     use_cache_folder(&mut session);
     session.defer_publications(true);
@@ -146,6 +159,10 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
     // How long the last publication took, which sets how long to wait for more edits.
     let mut last_publication = std::time::Duration::from_millis(40);
     let mut warm_needed = false;
+    // When the inputs of a check last changed (an edit, a file opened), which the debounce
+    // counts from.
+    let mut edited = std::time::Instant::now();
+    let mut revision = session.revision();
     // The last step of background work left a compile on a worker: no step that compiles is
     // tried again until something arrives (input, or a compile done).
     let mut blocked = false;
@@ -174,9 +191,6 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
             output.flush()?;
         }
 
-        // Diagnostics for edits wait until no input has come for `DIAGNOSTICS_DEBOUNCE`, so
-        // requests that are queued (completion, hover) are answered first and a burst of
-        // keystrokes costs one compile.
         let working = session.indexing_pending() || session.compile_pending();
         let (awaiting_progress, messages) = session.indexing_progress(working)?;
 
@@ -186,14 +200,29 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
 
         output.flush()?;
         let ready = !blocked;
-        let received = if ready && session.publications_pending() {
-            let wait = (last_publication / 4)
-                .clamp(*DIAGNOSTICS_DEBOUNCE.start(), *DIAGNOSTICS_DEBOUNCE.end());
+        // What an edit leaves to do waits until `DIAGNOSTICS_DEBOUNCE` after the last edit, so
+        // a burst of keystrokes costs one compile and the requests that follow each are
+        // answered first. Other input (hovers, pings) does not put it off.
+        let debounced = (last_publication / 4)
+            .clamp(*DIAGNOSTICS_DEBOUNCE.start(), *DIAGNOSTICS_DEBOUNCE.end());
+        let step = if !ready {
+            None
+        } else if session.publications_pending() {
+            Some((Step::Publish, debounced))
+        } else if session.lints_pending() {
+            Some((Step::Lint, *DIAGNOSTICS_DEBOUNCE.end()))
+        } else if session.compile_pending() {
+            Some((Step::Rank, debounced))
+        } else {
+            None
+        };
+        let received = if let Some((step, wait)) = step {
+            let left = (edited + wait).saturating_duration_since(std::time::Instant::now());
 
-            match input.recv_timeout(wait) {
+            match input.recv_timeout(left) {
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                    // The check stops for input that arrives while it runs; input already
-                    // here is read first.
+                    // The step stops for input that arrives while it runs; input already here
+                    // is read first.
                     jaic::interrupt::request(false);
 
                     match input.try_recv() {
@@ -203,78 +232,18 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                         }
                         Err(std::sync::mpsc::TryRecvError::Empty) => {
                             let started = std::time::Instant::now();
-                            let published = session.flush_publications_unless_interrupted()?;
+                            let out = match step {
+                                Step::Publish => session.flush_publications_unless_interrupted()?,
+                                Step::Lint => session.flush_lints_unless_interrupted()?,
+                                Step::Rank => session.warm_pending()?,
+                            };
 
                             // A stopped check says nothing about how long one takes.
-                            if !published.is_empty() {
+                            if step == Step::Publish && !out.is_empty() {
                                 last_publication = started.elapsed();
                             }
 
-                            for response in published {
-                                output
-                                    .write_all(&jai_language_server::framing::encode(&response))?;
-                            }
-
-                            output.flush()?;
-                            blocked = session.compiles_waiting();
-
-                            continue;
-                        }
-                    }
-                }
-                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                    Event::Input(Ok(Input::end()))
-                }
-                Ok(received) => received,
-            }
-        } else if ready && session.lints_pending() {
-            // The compiler's diagnostics are out; the lints wait for input to be quiet, so the
-            // requests that follow an edit are not queued behind a rule, and stop for input
-            // that comes while they run.
-            match input.recv_timeout(*DIAGNOSTICS_DEBOUNCE.end()) {
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                    jaic::interrupt::request(false);
-
-                    match input.try_recv() {
-                        Ok(received) => received,
-                        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                            Event::Input(Ok(Input::end()))
-                        }
-                        Err(std::sync::mpsc::TryRecvError::Empty) => {
-                            for message in session.flush_lints_unless_interrupted()? {
-                                output
-                                    .write_all(&jai_language_server::framing::encode(&message))?;
-                            }
-
-                            output.flush()?;
-                            blocked = session.compiles_waiting();
-
-                            continue;
-                        }
-                    }
-                }
-                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                    Event::Input(Ok(Input::end()))
-                }
-                Ok(received) => received,
-            }
-        } else if ready && session.compile_pending() {
-            // The compile that ranks completion waits for quiet input like the diagnostics
-            // do, so it does not hold up the next keystroke's request.
-            let wait = (last_publication / 4)
-                .clamp(*DIAGNOSTICS_DEBOUNCE.start(), *DIAGNOSTICS_DEBOUNCE.end());
-
-            match input.recv_timeout(wait) {
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                    jaic::interrupt::request(false);
-
-                    match input.try_recv() {
-                        Ok(received) => received,
-                        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                            Event::Input(Ok(Input::end()))
-                        }
-                        Err(std::sync::mpsc::TryRecvError::Empty) => {
-                            for message in session.warm_pending()? {
+                            for message in out {
                                 output
                                     .write_all(&jai_language_server::framing::encode(&message))?;
                             }
@@ -381,6 +350,11 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
             if session.exit_status().is_some() {
                 break;
             }
+        }
+
+        if session.revision() != revision {
+            revision = session.revision();
+            edited = std::time::Instant::now();
         }
 
         // Nobody reads diagnostics after `exit` or once input ends.

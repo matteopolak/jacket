@@ -341,6 +341,12 @@ impl JsonSession {
         self.encode_unprompted(messages)
     }
 
+    /// Moves each time the inputs of a check may have changed: an edit, a file opened, closed
+    /// or changed on disk, new settings.
+    pub fn revision(&self) -> u64 {
+        self.session.semantic_revision()
+    }
+
     /// An edit is waiting for `flush_publications`.
     pub fn publications_pending(&self) -> bool {
         self.publications_pending
