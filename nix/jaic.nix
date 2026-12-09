@@ -53,6 +53,11 @@ rustPlatform.buildRustPackage {
       ../tools/rust-spacing
       # jaic-native embeds the natvis file in every PDB it links.
       ../editors/debugger/jai.natvis
+      # jaic-syntax embeds the source catalogues that `Sources:` lines link to.
+      ../docs/sources/code.md
+      ../docs/sources/videos.md
+      ../docs/sources/posts.md
+      ../docs/sources/specs.md
       # jailint embeds each rule's `bad.jai` to show on its documentation page.
       (lib.fileset.fileFilter (file: file.name == "bad.jai") ../tests/lint)
     ];
