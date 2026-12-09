@@ -206,7 +206,7 @@ impl Session {
         };
         let dirs = self.import_dirs(&root);
 
-        Some((Rc::new(files), root, dirs))
+        Some((Arc::new(files), root, dirs))
     }
 
     /// Run `query` on the type-checked program containing `uri`, its text replaced by `text`.
@@ -389,7 +389,7 @@ impl Session {
             return;
         }
 
-        let buffers: semantic::Buffers = Rc::new(files.clone());
+        let buffers: semantic::Buffers = Arc::new(files.clone());
 
         for (entry, hash) in pending {
             self.index.borrow_mut().probed.insert(entry.clone(), hash);

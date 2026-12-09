@@ -400,7 +400,7 @@ impl Session {
             Some(findings)
         }) {
             Ok(found) => found.unwrap_or_default(),
-            Err(crate::session::compile::Unchecked::NoEnvironment) => Vec::new(),
+            Err(super::Unchecked::NoEnvironment) => Vec::new(),
             Err(_) => return Err(Error::CheckUnavailable),
         };
         let syntax = SyntaxErrors::new(
@@ -552,7 +552,12 @@ impl Session {
         found.extend(self.unreachable_diagnostics(uri, stage == Stage::Compile));
 
         if stage == Stage::Full {
-            found.extend(self.published_lint_diagnostics(uri));
+            // Lints still being made leave the publication incomplete: it is made again
+            // once they land.
+            found.extend(
+                self.published_lint_diagnostics(uri)
+                    .ok_or(Error::CheckUnavailable)?,
+            );
             let others = self.sibling_program_diagnostics(uri)?;
 
             super::workspace_diagnostics::merge(&mut found, &others);

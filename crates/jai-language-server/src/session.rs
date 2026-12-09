@@ -302,6 +302,7 @@ fn layout_line(layout: IdeLayout) -> String {
 }
 
 mod compile;
+pub(crate) use compile::Unchecked;
 mod completion;
 mod config;
 mod decorations;

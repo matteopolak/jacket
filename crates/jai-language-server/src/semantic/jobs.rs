@@ -15,8 +15,8 @@ use jaic::parser::SharedParseReuse;
 use jaic::paths::CanonCache;
 use jaic::target::TargetOs;
 
-use super::Environment;
 use super::compile::{Compiled, Mode, Reuse, compile};
+use super::{Analysis, Environment};
 
 /// Worker threads. Two: an edit's compile does not wait behind the one indexing a program.
 const WORKERS: usize = 2;
@@ -53,11 +53,25 @@ impl Job {
     }
 }
 
+/// What a worker is asked to do.
+pub(super) enum Work {
+    Compile(Job),
+    /// The lints of these groups of files (`Analysis::warm_lints`), on an analysis lent to the
+    /// worker; it comes back, linted as far as it got, whether stopped or not.
+    Lint(Box<Analysis>, Vec<(jailint::config::Config, Vec<PathBuf>)>),
+}
+
+/// What a worker did.
+pub(super) enum Output {
+    /// `None`: stopped before it was done.
+    Compiled(Option<Box<Compiled>>),
+    Linted(Box<Analysis>),
+}
+
 /// A finished job.
 pub(super) struct Done {
     pub(super) id: u64,
-    /// `None`: stopped before it was done.
-    pub(super) compiled: Option<Compiled>,
+    pub(super) output: Output,
     pub(super) seconds: f64,
 }
 
@@ -72,7 +86,7 @@ pub(crate) enum Priority {
 
 struct Queued {
     id: u64,
-    job: Job,
+    work: Work,
     stop: Arc<Stop>,
     priority: Priority,
 }
@@ -129,9 +143,9 @@ impl Jobs {
         }
     }
 
-    /// Queues `job`, whose `Done` carries `id`; requesting `stop` drops it if it has not
+    /// Queues `work`, whose `Done` carries `id`; requesting `stop` drops a compile that has not
     /// started, else stops it.
-    pub(super) fn submit(&self, id: u64, job: Job, stop: Arc<Stop>, priority: Priority) {
+    pub(super) fn submit(&self, id: u64, work: Work, stop: Arc<Stop>, priority: Priority) {
         let mut queue = self.shared.queue();
         let at = match priority {
             Priority::Urgent => queue
@@ -146,7 +160,7 @@ impl Jobs {
             at,
             Queued {
                 id,
-                job,
+                work,
                 stop,
                 priority,
             },
@@ -178,7 +192,7 @@ fn work(shared: &Shared, done: &Sender<Done>, wake: &(dyn Fn() + Send + Sync)) {
     loop {
         let Queued {
             id,
-            job,
+            work,
             stop,
             ..
         } = {
@@ -200,22 +214,10 @@ fn work(shared: &Shared, done: &Sender<Done>, wake: &(dyn Fn() + Send + Sync)) {
             }
         };
         let began = Instant::now();
-        let compiled = if stop.requested() {
-            None
-        } else {
-            jaic::interrupt::install(Some(Arc::clone(&stop)));
-            jaic::interrupt::arm();
-            let compiled = job.compile();
-
-            jaic::interrupt::disarm();
-            jaic::interrupt::install(None);
-            // Finished after newer text superseded it: dropped here, where its time to free
-            // costs the editor nothing.
-            compiled.filter(|_| !stop.requested())
-        };
+        let output = run(work, &stop);
         let finished = Done {
             id,
-            compiled,
+            output,
             seconds: began.elapsed().as_secs_f64(),
         };
 
@@ -225,4 +227,39 @@ fn work(shared: &Shared, done: &Sender<Done>, wake: &(dyn Fn() + Send + Sync)) {
 
         wake();
     }
+}
+
+/// Does `work` under `stop`.
+fn run(work: Work, stop: &Arc<Stop>) -> Output {
+    match work {
+        Work::Compile(job) => {
+            let compiled = if stop.requested() {
+                None
+            } else {
+                under(stop, || job.compile())
+            };
+
+            // Finished after newer text superseded it: dropped here, where its time to free
+            // costs the editor nothing.
+            Output::Compiled(compiled.filter(|_| !stop.requested()).map(Box::new))
+        }
+        Work::Lint(mut analysis, groups) => {
+            if !stop.requested() {
+                under(stop, || analysis.warm_lints(&groups));
+            }
+
+            Output::Linted(analysis)
+        }
+    }
+}
+
+/// `f`, checking under `stop`.
+fn under<T>(stop: &Arc<Stop>, f: impl FnOnce() -> T) -> T {
+    jaic::interrupt::install(Some(Arc::clone(stop)));
+    jaic::interrupt::arm();
+    let out = f();
+
+    jaic::interrupt::disarm();
+    jaic::interrupt::install(None);
+    out
 }

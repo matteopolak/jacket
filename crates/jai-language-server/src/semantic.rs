@@ -15,7 +15,6 @@ mod shift;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use jaic::ide::IdeLayout;
@@ -190,7 +189,7 @@ pub(crate) struct BuiltProgram {
 
 /// The open documents' texts by path, shared so that asking again with the same inputs is
 /// known by address alone.
-pub(crate) type Buffers = Rc<BTreeMap<PathBuf, Arc<[u8]>>>;
+pub(crate) type Buffers = Arc<BTreeMap<PathBuf, Arc<[u8]>>>;
 
 pub(crate) struct Analysis {
     pub compiler: Compiler,
@@ -300,5 +299,14 @@ mod tests {
         }
 
         assert_eq!(parse_error(bad), at);
+    }
+
+    /// The workers make lints in a kept analysis: it moves between threads.
+    #[test]
+    fn analyses_can_be_lent_to_workers() {
+        fn send<T: Send>() {
+        }
+
+        send::<Analysis>();
     }
 }

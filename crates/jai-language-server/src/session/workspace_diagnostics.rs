@@ -332,7 +332,7 @@ impl Session {
             return (removed || unreached).then_some(counts);
         };
         let env = self.environment.as_ref()?;
-        let buffers = Rc::new(
+        let buffers = Arc::new(
             self.documents
                 .iter()
                 .map(|(uri, doc)| {
@@ -349,7 +349,7 @@ impl Session {
         jaic::interrupt::arm();
         let snapshot = (|| {
             let mut cache = self.semantic.borrow_mut();
-            let analysis = cache.analyze(env, &root, &dirs, buffers)?;
+            let analysis = cache.analyze(env, &root, &dirs, Arc::clone(&buffers))?;
             let scope: Vec<_> = if self.workspace_folders.is_empty() {
                 root.parent().into_iter().map(Path::to_path_buf).collect()
             } else {
@@ -376,9 +376,15 @@ impl Session {
                 }
             }
 
-            if !analysis.warm_lints(&groups.into_values().collect::<Vec<_>>()) {
+            let key = analysis.key();
+
+            // Made on a worker, with the analysis lent to it: this step runs again once it
+            // is back.
+            if !cache.warm_lints(key, &groups.into_values().collect::<Vec<_>>()) {
                 return None;
             }
+
+            let analysis = cache.analyze(env, &root, &dirs, buffers)?;
 
             let mut files = BTreeMap::new();
 

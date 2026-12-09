@@ -6,7 +6,6 @@
 //! labelling its answer incomplete until they are done.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use jaic::source::{FileId, Span};
@@ -99,7 +98,7 @@ impl Session {
     /// The open texts for a compile, and their hashes by canonical key.
     fn polymorph_buffers(&self) -> (Buffers, BTreeMap<PathBuf, u64>) {
         let env = self.environment.as_ref().expect("checked by callers");
-        let buffers: Buffers = Rc::new(
+        let buffers: Buffers = Arc::new(
             self.documents
                 .iter()
                 .map(|(u, d)| (PathBuf::from(u.path()), Arc::from(d.ide_text().as_bytes())))
@@ -157,14 +156,14 @@ impl Session {
         let mut cache = self.semantic.borrow_mut();
         let detached;
         let analysis: &Analysis = if kept {
-            let Some(analysis) = cache.analyze(env, root, &dirs, Rc::clone(buffers)) else {
+            let Some(analysis) = cache.analyze(env, root, &dirs, Arc::clone(buffers)) else {
                 return;
             };
             analysis
         } else if let Some(analysis) = cache.cached(env, root, &dirs, buffers) {
             analysis
         } else {
-            let Some(compiled) = cache.compile_detached(env, root, &dirs, Rc::clone(buffers))
+            let Some(compiled) = cache.compile_detached(env, root, &dirs, Arc::clone(buffers))
             else {
                 return;
             };

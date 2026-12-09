@@ -213,7 +213,7 @@ impl Session {
                 // Nobody waits for it: a worker takes an open document's compile first.
                 let was = cache.set_priority(semantic::Priority::Idle);
 
-                cache.analyze(env, &root, &dirs, Rc::new(buffers));
+                cache.analyze(env, &root, &dirs, Arc::new(buffers));
                 cache.set_priority(was);
                 self.sync_builds(&cache);
             }

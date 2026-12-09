@@ -2,7 +2,6 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use jaic::ide::lint_compile::CheckLimits;
@@ -12,7 +11,7 @@ use jaic::target::TargetOs;
 
 use super::compile::{Compiled, Mode};
 use super::doc_map::Place;
-use super::jobs::{Done, Job, Jobs, Priority};
+use super::jobs::{Done, Job, Jobs, Output, Priority, Work};
 use super::parses::parse_error;
 use super::{
     ALTERNATES, Analysis, Buffers, BuildFacts, CACHED, Environment, SMALL_COST, SMALL_KEPT,
@@ -109,16 +108,53 @@ impl Workers {
     }
 }
 
-/// A compile a worker has, with what its analysis needs when it comes back.
+/// Work a worker has, with what its result needs when it comes back.
 struct Pending {
     id: u64,
     stop: Arc<Stop>,
-    started: Started,
+    out: Out,
     /// Files whose contents changed on disk since it was handed over: a compile that read one
     /// is dropped when it comes back, as a kept one is (`invalidate`).
     changed: Vec<PathBuf>,
     /// Files appeared or went away since then: the result is dropped.
     topology: bool,
+}
+
+/// What a worker has.
+enum Out {
+    Compile(Started),
+    /// A kept analysis, lent for its lints (`Cache::warm_lints`).
+    Lent {
+        key: u64,
+        root: PathBuf,
+        dirs: Vec<PathBuf>,
+        os: Option<TargetOs>,
+    },
+}
+
+impl Pending {
+    /// Whether it makes or holds the analysis of the inputs keyed `key`.
+    fn answers(&self, key: u64, defers: bool) -> bool {
+        !self.stop.requested()
+            && match &self.out {
+                Out::Compile(started) => started.inputs.key == key && started.defers == defers,
+                Out::Lent {
+                    key: lent, ..
+                } => *lent == key,
+            }
+    }
+
+    fn of_program(&self, root: &Path, dirs: &[PathBuf], os: Option<TargetOs>) -> bool {
+        match &self.out {
+            Out::Compile(s) => s.root == root && s.dirs == dirs && s.os == os,
+            Out::Lent {
+                root: r,
+                dirs: d,
+                os: o,
+                ..
+            } => r == root && d == dirs && *o == os,
+        }
+    }
 }
 
 /// What becomes of a compile's result, worked out when it starts.
@@ -256,7 +292,7 @@ fn quick_key(root: &Path, dirs: &[PathBuf], files: &Buffers, os: Option<TargetOs
         h.write(dir.as_os_str().as_encoded_bytes());
     }
 
-    (Rc::as_ptr(files) as usize).hash(&mut h);
+    (Arc::as_ptr(files) as usize).hash(&mut h);
     h.finish()
 }
 
@@ -349,7 +385,7 @@ impl Cache {
 
         for Done {
             id,
-            compiled,
+            output,
             seconds,
         } in done
         {
@@ -361,57 +397,133 @@ impl Cache {
             };
             let Pending {
                 stop,
-                started,
+                out,
                 changed,
                 topology,
                 ..
             } = workers.pending.remove(at);
-            let compiled = compiled.filter(|c| {
-                !stop.requested()
-                    && !topology
-                    && !changed.iter().any(|p| c.reads.borrow().reads_content(p))
-            });
-            let Started {
-                replaces,
-                keep,
-                defers,
-                pin,
-                ..
-            } = started;
-            let key = started.inputs.key;
-            let Some(mut analysis) = self.finish(started, compiled, seconds) else {
-                continue;
+            let fresh = |reads: &jaic::shared::Shared<super::overlay::Reads>| {
+                !topology && !changed.iter().any(|p| reads.borrow().reads_content(p))
             };
 
-            kept = true;
+            match (out, output) {
+                (Out::Compile(started), Output::Compiled(compiled)) => {
+                    let compiled = compiled
+                        .filter(|c| !stop.requested() && fresh(&c.reads))
+                        .map(|c| *c);
 
-            if keep == Keep::Aside {
-                if self.aside.len() >= ASIDE {
-                    self.retired.push(self.aside.remove(0).2);
+                    kept |= self.keep(started, compiled, seconds);
                 }
+                (
+                    Out::Lent {
+                        ..
+                    },
+                    Output::Linted(analysis),
+                ) => {
+                    // Read from files that changed since, or a newer compile of the program
+                    // was asked for meanwhile: dropped, as a kept one would be.
+                    if stop.requested() || !fresh(&analysis.reads) {
+                        self.retired.push(*analysis);
+                        continue;
+                    }
 
-                self.aside.push((key, defers, analysis));
-
-                continue;
+                    self.make_room(analysis.os, &analysis.root.clone());
+                    self.entries.push(*analysis);
+                    kept = true;
+                }
+                _ => unreachable!("a worker answers the work it was given"),
             }
-
-            analysis.pinned = pin;
-
-            // Idle time did not come between the edits: what was retired then goes now,
-            // rather than piling up beside the compile this one makes.
-            self.free_retired();
-
-            if replaces {
-                self.retire(|_, a| {
-                    a.root == analysis.root && a.dirs == analysis.dirs && a.os == analysis.os
-                });
-            }
-
-            self.make_room(analysis.os, &analysis.root.clone());
-            self.entries.push(analysis);
         }
 
         kept
+    }
+
+    /// Keeps a compile a worker finished, in place of the program's older ones (as a compile on
+    /// this thread would be); whether it was kept.
+    fn keep(&mut self, started: Started, compiled: Option<Compiled>, seconds: f64) -> bool {
+        let Started {
+            replaces,
+            keep,
+            defers,
+            pin,
+            ..
+        } = started;
+        let key = started.inputs.key;
+        let Some(mut analysis) = self.finish(started, compiled, seconds) else {
+            return false;
+        };
+
+        if keep == Keep::Aside {
+            if self.aside.len() >= ASIDE {
+                self.retired.push(self.aside.remove(0).2);
+            }
+
+            self.aside.push((key, defers, analysis));
+
+            return true;
+        }
+
+        analysis.pinned = pin;
+
+        // Idle time did not come between the edits: what was retired then goes now,
+        // rather than piling up beside the compile this one makes.
+        self.free_retired();
+
+        if replaces {
+            self.retire(|_, a| {
+                a.root == analysis.root && a.dirs == analysis.dirs && a.os == analysis.os
+            });
+        }
+
+        self.make_room(analysis.os, &analysis.root.clone());
+        self.entries.push(analysis);
+        true
+    }
+
+    /// Makes the lints of `groups` in the kept analysis keyed `key`: whether they are all there
+    /// now. With workers the analysis is lent to one while they are made (false now, and
+    /// `collect` keeps it again); a request for it meanwhile waits for it, as for a compile.
+    pub(crate) fn warm_lints(
+        &mut self,
+        key: u64,
+        groups: &[(jailint::config::Config, Vec<PathBuf>)],
+    ) -> bool {
+        let Some(at) = self.entries.iter().rposition(|a| a.key == key) else {
+            return false;
+        };
+
+        if !self.entries[at].lints_missing(groups) {
+            return true;
+        }
+
+        let Some(workers) = &mut self.workers else {
+            return self.entries[at].warm_lints(groups);
+        };
+        let analysis = self.entries.remove(at);
+        let id = workers.next;
+        let stop = Arc::new(Stop::default());
+        let out = Out::Lent {
+            key,
+            root: analysis.root.clone(),
+            dirs: analysis.dirs.clone(),
+            os: analysis.os,
+        };
+
+        workers.next += 1;
+        workers.jobs.submit(
+            id,
+            Work::Lint(Box::new(analysis), groups.to_vec()),
+            Arc::clone(&stop),
+            self.priority,
+        );
+        workers.pending.push(Pending {
+            id,
+            stop,
+            out,
+            changed: Vec::new(),
+            topology: false,
+        });
+        false
     }
 
     /// Library bodies the kept compiles left unchecked, and how many of those something later
@@ -1203,21 +1315,23 @@ impl Cache {
             .workers
             .as_mut()
             .expect("compiles are handed over to workers");
-        let program =
-            |s: &Started| s.root == started.root && s.dirs == started.dirs && s.os == started.os;
 
         self.handed += 1;
 
-        if workers.pending.iter().any(|p| {
-            p.started.inputs.key == started.inputs.key
-                && p.started.defers == started.defers
-                && !p.stop.requested()
-        }) {
+        if workers
+            .pending
+            .iter()
+            .any(|p| p.answers(started.inputs.key, started.defers))
+        {
             self.compiles -= 1;
             return;
         }
 
-        for pending in workers.pending.iter().filter(|p| program(&p.started)) {
+        for pending in workers
+            .pending
+            .iter()
+            .filter(|p| p.of_program(&started.root, &started.dirs, started.os))
+        {
             pending.stop.request(true);
         }
 
@@ -1227,11 +1341,11 @@ impl Cache {
         workers.next += 1;
         workers
             .jobs
-            .submit(id, job, Arc::clone(&stop), self.priority);
+            .submit(id, Work::Compile(job), Arc::clone(&stop), self.priority);
         workers.pending.push(Pending {
             id,
             stop,
-            started,
+            out: Out::Compile(started),
             changed: Vec::new(),
             topology: false,
         });
