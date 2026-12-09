@@ -103,7 +103,7 @@ def shards(count):
 MACOS_TIMEOUT = 150
 
 
-# Linux x64 checks the stdlib for every target and type-checks its tests for every OS in this many
+# Linux checks the stdlib for every target and type-checks its tests for every OS in this many
 # parts, each about 30 minutes on CI against the job's 45.
 TARGETS_PARTS = 5
 
@@ -133,7 +133,9 @@ def test_matrix(full):
     # The cross-target stdlib runs: wasm32 under node, and i686, s390x, armv7 and powerpc64.
     legs += [leg(X64, part) for part in ("wasm32", "cross")]
     legs += [leg(ARM, "rust", s, expr=NOT_WASM) for s in shards(3)]
-    legs += [leg(ARM, part) for part in ("targets", "lint", "diff", "split")]
+    # Whole, the target check is one test that outlasts its 10 minutes on Linux arm64.
+    legs += [leg(ARM, "targets", s) for s in shards(TARGETS_PARTS)]
+    legs += [leg(ARM, part) for part in ("lint", "diff", "split")]
     for host in (MAC, INTEL):
         rust = leg(host, "rust", expr=NOT_WASM, timeout=MACOS_TIMEOUT)
         checks = leg(host, "checks", parts="targets,lint,diff", timeout=MACOS_TIMEOUT)
