@@ -118,6 +118,8 @@ mod indexing_progress;
 mod interpolates;
 #[path = "jacket_toml.rs"]
 mod jacket_toml;
+#[path = "kept_decorations.rs"]
+mod kept_decorations;
 #[path = "linked_editing.rs"]
 mod linked_editing;
 #[path = "links.rs"]

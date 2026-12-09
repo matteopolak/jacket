@@ -194,6 +194,9 @@ pub struct Session {
     /// The lints each document's last full publication had, with the text they were for: the
     /// next compile's publication carries them (see `Session::carried_lints`).
     pub(crate) published_lints: RefCell<BTreeMap<DocumentUri, PublishedLints>>,
+    /// Each open document's tokens and type hints from its own program's last compile, which
+    /// answer while that compile is out of the cache (see `decorations`).
+    kept_decorations: RefCell<decorations::KeptDecorations>,
 }
 
 /// The lints of a document's last full publication and the text they were for.
@@ -258,6 +261,7 @@ impl Session {
             index_counts: std::cell::Cell::default(),
             workspace_diagnostics: RefCell::default(),
             published_lints: RefCell::default(),
+            kept_decorations: RefCell::default(),
         }
     }
 }
@@ -300,6 +304,7 @@ fn layout_line(layout: IdeLayout) -> String {
 mod compile;
 mod completion;
 mod config;
+mod decorations;
 mod documents;
 pub use documents::Stage;
 mod indexing;

@@ -443,6 +443,25 @@ impl Session {
         query(analysis, path, &shift)
     }
 
+    /// Whether the cache holds a compile of `uri`'s program as it stands now (all open
+    /// documents as they are), so a query about it needs no compile and no shift.
+    pub(crate) fn holds_exact_compile(&self, uri: &DocumentUri) -> bool {
+        let Some(environment) = self.environment.as_ref() else {
+            return false;
+        };
+        let Ok(doc) = self.document(uri) else {
+            return false;
+        };
+        let Some((files, root, dirs)) = self.compile_inputs(uri, &doc.text) else {
+            return false;
+        };
+
+        self.semantic
+            .borrow_mut()
+            .cached(environment, &root, &dirs, &files)
+            .is_some()
+    }
+
     /// Like `with_semantic` for a query that asks about no offset of `text`, so the last
     /// compile answers when none fits `text` and requests may not compile.
     pub(crate) fn with_semantic_or_older<T>(

@@ -13,6 +13,7 @@ Standard library citations are links, and `jaifmt` writes keyword flags without 
 
 ### Fixes
 
+- `jailsp` keeps a file's semantic colors and type hints while more programs are open than it keeps compiled.
 - Unoptimized builds that use `s128` or `u128` are written by Cranelift instead of LLVM.
 - Unoptimized x86-64 builds with `#asm` `pause`, fences, prefetch, `rdtsc`, `rdrand` or `syscall` use Cranelift, not LLVM.
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
