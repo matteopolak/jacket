@@ -7,6 +7,7 @@ mod params;
 mod progress;
 mod request_id;
 mod requests;
+mod steps;
 mod wire;
 
 use std::collections::VecDeque;
@@ -102,6 +103,8 @@ pub struct JsonSession {
     update_check: Option<Box<dyn Fn() -> Option<UpdateAvailable>>>,
     /// The message about a newer release, waiting to go out after the `initialize` answer.
     update_message: std::cell::RefCell<Option<serde_json::Value>>,
+    /// How long each step of the loop took (`jai/stats`).
+    steps: steps::Steps,
 }
 
 /// A newer release than the running server, as `update_check` reports it. Both are versions such

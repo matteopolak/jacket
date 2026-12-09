@@ -51,6 +51,7 @@ impl JsonSession {
             lenses_changed: false,
             token_results: std::collections::BTreeMap::new(),
             token_result_ids: 0,
+            steps: super::steps::Steps::default(),
         }
     }
 
@@ -422,26 +423,37 @@ impl JsonSession {
             return Err(ProtocolError::MessageLimit);
         }
 
+        let started = jaic::platform::Stopwatch::start();
+
         self.progress_reply(input);
 
-        match incoming(input) {
-            Err(error) => self.encode(vec![error], None),
+        let (step, out) = match incoming(input) {
+            Err(error) => ("invalid message".to_owned(), self.encode(vec![error], None)),
             // The client's answer to a request of ours (a refresh).
             Ok(None) => {
                 let again = self.refresh_answered(input);
-                self.encode_unprompted(again)
+                ("response".to_owned(), self.encode_unprompted(again))
             }
             Ok(Some(Incoming {
                 id: Some(id),
                 method,
                 params,
-            })) => self.handle_request(id, &method, params),
+            })) => {
+                let out = self.handle_request(id, &method, params);
+                (method, out)
+            }
             Ok(Some(Incoming {
                 id: None,
                 method,
                 params,
-            })) => self.handle_notification(&method, params),
-        }
+            })) => {
+                let out = self.handle_notification(&method, params);
+                (method, out)
+            }
+        };
+
+        self.steps.record(&step, started.elapsed());
+        out
     }
 
     /// Handle messages that arrived together, one answer list per message in order, up to the

@@ -33,6 +33,8 @@ pub struct CompileWork {
     pub seconds: f64,
     /// Seconds in the interrupted ones: work thrown away.
     pub interrupted_seconds: f64,
+    /// Seconds the workers spent making lints in a lent compile.
+    pub lint_seconds: f64,
 }
 
 pub(crate) struct Cache {
@@ -425,6 +427,8 @@ impl Cache {
                     },
                     Output::Linted(analysis),
                 ) => {
+                    self.work.lint_seconds += seconds;
+
                     // Read from files that changed since, or a newer compile of the program
                     // was asked for meanwhile: dropped, as a kept one would be.
                     if stop.requested() || !fresh(&analysis.reads) {

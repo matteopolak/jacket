@@ -135,6 +135,8 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
     use_cache_folder(&mut session);
     session.defer_publications(true);
     session.defer_compiles(true);
+    // A debug build says which step held the editor's loop up.
+    session.log_slow_steps(cfg!(debug_assertions).then_some(std::time::Duration::from_millis(10)));
 
     if untrusted {
         session.set_trusted(false);
@@ -179,12 +181,12 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
 
         // Compile-time service answers that compiles read as pending: once one is in, the
         // open files are checked again (published after the usual debounce).
-        for message in session.dependency_arrivals()? {
+        for message in session.timed("dependency arrivals", JsonSession::dependency_arrivals)? {
             output.write_all(&jai_language_server::framing::encode(&message))?;
         }
 
         if session.services_waiting() {
-            for message in session.service_arrivals()? {
+            for message in session.timed("service arrivals", JsonSession::service_arrivals)? {
                 output.write_all(&jai_language_server::framing::encode(&message))?;
             }
 
@@ -233,9 +235,13 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                         Err(std::sync::mpsc::TryRecvError::Empty) => {
                             let started = std::time::Instant::now();
                             let out = match step {
-                                Step::Publish => session.flush_publications_unless_interrupted()?,
-                                Step::Lint => session.flush_lints_unless_interrupted()?,
-                                Step::Rank => session.warm_pending()?,
+                                Step::Publish => session.timed(
+                                    "publish",
+                                    JsonSession::flush_publications_unless_interrupted,
+                                )?,
+                                Step::Lint => session
+                                    .timed("lints", JsonSession::flush_lints_unless_interrupted)?,
+                                Step::Rank => session.timed("rank", JsonSession::warm_pending)?,
                             };
 
                             // A stopped check says nothing about how long one takes.
@@ -276,13 +282,15 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                     // Background work first: it mostly hands compiles to the workers, which
                     // then run while the warm-up reads here.
                     if ready && session.has_background_work() {
-                        for message in session.background_work()? {
+                        for message in
+                            session.timed("background work", JsonSession::background_work)?
+                        {
                             output.write_all(&jai_language_server::framing::encode(&message))?;
                         }
 
                         output.flush()?;
                     } else {
-                        warm_needed = !session.warm_up_unless_interrupted();
+                        warm_needed = !session.timed("warm-up", |s| s.warm_up_unless_interrupted());
                     }
 
                     blocked = session.compiles_waiting();
@@ -306,7 +314,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
         blocked = false;
         let batch = match received {
             Event::Compiled => {
-                for message in session.compiles_landed()? {
+                for message in session.timed("compiles landed", JsonSession::compiles_landed)? {
                     output.write_all(&jai_language_server::framing::encode(&message))?;
                 }
 
@@ -367,7 +375,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
         }
 
         if landed {
-            for message in session.compiles_landed()? {
+            for message in session.timed("compiles landed", JsonSession::compiles_landed)? {
                 output.write_all(&jai_language_server::framing::encode(&message))?;
             }
 
