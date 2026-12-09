@@ -285,6 +285,7 @@ impl JsonSession {
             }
             Request::WorkspaceDiagnostic => self.workspace_diagnostics(params)?,
             Request::Source => self.source(params)?,
+            Request::Stats => self.stats(),
         };
 
         Ok(Reply::Value(result))
@@ -559,6 +560,20 @@ impl JsonSession {
         }
 
         Ok(json!({ "items": items }))
+    }
+
+    /// What the session's compiles cost so far, for benchmarks: they compare it before and after
+    /// a change, so the counts do not depend on the machine.
+    fn stats(&self) -> Value {
+        let work = self.session.compile_work();
+
+        serde_json::json!({
+            "compiles": work.started,
+            "interrupted": work.interrupted,
+            "kept": work.kept,
+            "compileSeconds": work.seconds,
+            "interruptedSeconds": work.interrupted_seconds,
+        })
     }
 
     /// The text of a definition's file the client has not opened (a module or stdlib file), so a

@@ -76,6 +76,7 @@ pub(super) enum Request {
     Expansion,
     /// Non-standard: the text of a file the client has not opened.
     Source,
+    Stats,
 }
 
 impl Request {
@@ -131,6 +132,7 @@ impl Request {
         ("workspace/diagnostic", Self::WorkspaceDiagnostic),
         ("jai/expansion", Self::Expansion),
         ("jai/source", Self::Source),
+        ("jai/stats", Self::Stats),
     ];
 
     pub(super) fn parse(method: &str) -> Option<Self> {

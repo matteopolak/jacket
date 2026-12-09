@@ -25,6 +25,7 @@ use jaic::source::FileId;
 use jaic::target::TargetOs;
 
 pub(crate) use self::cache::Cache;
+pub use self::cache::CompileWork;
 pub(crate) use self::overlay::Reads;
 pub(crate) use self::parses::text_key;
 pub(crate) use self::parses::{note_parse, parse_error};

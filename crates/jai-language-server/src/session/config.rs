@@ -98,6 +98,11 @@ impl Session {
         self.semantic.borrow().counts()
     }
 
+    /// The compiles so far and what they cost, interrupted ones included (`jai/stats`).
+    pub fn compile_work(&self) -> crate::semantic::CompileWork {
+        self.semantic.borrow().work()
+    }
+
     /// How many replaced compiles wait to be freed by `background_work` (for tests).
     pub fn retired_compiles(&self) -> usize {
         self.semantic.borrow().retired()

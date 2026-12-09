@@ -19,6 +19,21 @@ use super::{
 /// Bodies of one file replaced in a compile before the next edit checks the program again.
 const MAX_REPLACED: usize = 64;
 
+/// What a session's compiles cost (`Cache::work`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CompileWork {
+    /// Compiles started.
+    pub started: usize,
+    /// Of those, stopped before they finished (for newer input) or failed to start.
+    pub interrupted: usize,
+    /// Finished compiles kept now.
+    pub kept: usize,
+    /// Seconds in every compile.
+    pub seconds: f64,
+    /// Seconds in the interrupted ones: work thrown away.
+    pub interrupted_seconds: f64,
+}
+
 pub(crate) struct Cache {
     entries: Vec<Analysis>,
     /// Compiles taken out of `entries` and not freed yet: dropping a large one takes tens of
@@ -30,6 +45,8 @@ pub(crate) struct Cache {
     canonical: Arc<jaic::paths::CanonCache>,
     /// Programs compiled so far.
     compiles: usize,
+    /// What the compiles so far cost, interrupted ones included (`stats`).
+    work: CompileWork,
     /// Parsed files compiles share: most files are the same from one compile to the next.
     /// Every session on a thread shares one (`shared_parses`).
     parses: jaic::parser::SharedParseReuse,
@@ -58,6 +75,7 @@ impl Default for Cache {
             retired: Vec::new(),
             canonical: Arc::default(),
             compiles: 0,
+            work: CompileWork::default(),
             parses: shared_parses(),
             untrusted: false,
             defer_library_bodies: true,
@@ -225,6 +243,16 @@ impl Cache {
     /// Programs compiled so far, and compiles alive now.
     pub(crate) fn counts(&self) -> (usize, usize) {
         (self.compiles, self.entries.len())
+    }
+
+    /// The compiles so far: how many started, how many were stopped for newer input, and the
+    /// seconds spent in each kind (for `jai/stats` and the startup benchmark).
+    pub(crate) fn work(&self) -> CompileWork {
+        CompileWork {
+            started: self.compiles,
+            kept: self.entries.len(),
+            ..self.work
+        }
     }
 
     /// Compiles taken out of the cache and waiting to be freed (`free_retired`).
@@ -854,6 +882,29 @@ impl Cache {
         os: Option<TargetOs>,
     ) -> Option<Analysis> {
         self.compiles += 1;
+        let began = jaic::platform::Stopwatch::start();
+        let built = self.build_counted(env, root, dirs, given, inputs, os);
+        let seconds = began.elapsed().as_secs_f64();
+
+        self.work.seconds += seconds;
+
+        if built.is_none() {
+            self.work.interrupted += 1;
+            self.work.interrupted_seconds += seconds;
+        }
+
+        built
+    }
+
+    fn build_counted(
+        &mut self,
+        env: &Environment,
+        root: &Path,
+        dirs: &[PathBuf],
+        given: Buffers,
+        inputs: Inputs,
+        os: Option<TargetOs>,
+    ) -> Option<Analysis> {
         let Inputs {
             quick,
             key,
