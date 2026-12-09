@@ -13,9 +13,108 @@ const DIAGNOSTICS_DEBOUNCE: std::ops::RangeInclusive<std::time::Duration> =
 #[cfg(not(target_arch = "wasm32"))]
 const SERVICE_POLL: std::time::Duration = std::time::Duration::from_millis(25);
 
+/// Messages read together.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+struct Input {
+    messages: Vec<String>,
+    oversized: Vec<jai_language_server::framing::Oversized>,
+    ended: bool,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Input {
+    fn end() -> Self {
+        Self {
+            ended: true,
+            ..Self::default()
+        }
+    }
+}
+
+/// The method of a message, all the reader looks at.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(serde::Deserialize)]
+struct Route<'a> {
+    #[serde(borrow)]
+    method: Option<&'a str>,
+}
+
+/// What the loop waits for: input, or a compile a worker finished.
+#[cfg(not(target_arch = "wasm32"))]
+enum Event {
+    Input(std::io::Result<Input>),
+    Compiled,
+}
+
+/// Reads stdin on its own thread and sends what it decodes as `Event::Input`. Decoding here
+/// means only complete interactive messages interrupt checks: background diagnostic polls and
+/// replies must not keep restarting idle analysis.
+#[cfg(not(target_arch = "wasm32"))]
+fn read_input(chunks: std::sync::mpsc::Sender<Event>, limits: jai_language_server::Limits) {
+    use std::io::Read;
+
+    let mut stdin = std::io::stdin().lock();
+    let mut chunk = vec![0u8; 64 * 1024];
+    let mut decoder = jai_language_server::framing::FrameDecoder::new(limits.message_bytes);
+
+    loop {
+        let received = (|| -> std::io::Result<Input> {
+            let count = stdin.read(&mut chunk)?;
+
+            if count == 0 {
+                decoder.finish().map_err(std::io::Error::other)?;
+                return Ok(Input::end());
+            }
+
+            let messages = decoder
+                .push(&chunk[..count])
+                .map_err(std::io::Error::other)?;
+
+            Ok(Input {
+                messages,
+                oversized: decoder.take_oversized(),
+                ended: false,
+            })
+        })();
+        let (urgent, done) = match &received {
+            Ok(batch) => (
+                batch.ended
+                    || !batch.oversized.is_empty()
+                    || batch.messages.iter().any(|m| {
+                        serde_json::from_str::<Route<'_>>(m).map_or(true, |route| {
+                            route.method.is_some_and(|m| m != "workspace/diagnostic")
+                        })
+                    }),
+                batch.ended,
+            ),
+            Err(_) => (true, true),
+        };
+
+        if received
+            .as_ref()
+            .is_ok_and(|b| !b.ended && b.messages.is_empty() && b.oversized.is_empty())
+        {
+            continue;
+        }
+
+        let disconnected = chunks.send(Event::Input(received)).is_err();
+
+        // Send before requesting interruption: the worker clears the flag then checks
+        // the channel, so it cannot miss an interactive message already waiting there.
+        if urgent {
+            jaic::interrupt::request(true);
+        }
+
+        if disconnected || done {
+            return;
+        }
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std::error::Error>> {
-    use std::io::{Read, Write};
+    use std::io::Write;
     let limits = jai_language_server::Limits::default();
     let mut session =
         jai_language_server::JsonSession::with_environment(limits, native_environment(stdlib));
@@ -35,94 +134,21 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
     let stdout = std::io::stdout();
     let mut output = stdout.lock();
 
-    // Decode on the reader thread so only complete interactive messages interrupt checks.
-    // Background diagnostic polls and replies must not repeatedly restart idle analysis.
-    #[derive(Default)]
-    struct Input {
-        messages: Vec<String>,
-        oversized: Vec<jai_language_server::framing::Oversized>,
-        ended: bool,
-    }
+    let (chunks, input) = std::sync::mpsc::channel::<Event>();
+    let woken = chunks.clone();
 
-    impl Input {
-        fn end() -> Self {
-            Self {
-                ended: true,
-                ..Self::default()
-            }
-        }
-    }
+    session.compile_on_workers(Arc::new(move || {
+        let _ = woken.send(Event::Compiled);
+    }));
 
-    #[derive(serde::Deserialize)]
-    struct Route<'a> {
-        #[serde(borrow)]
-        method: Option<&'a str>,
-    }
-
-    let (chunks, input) = std::sync::mpsc::channel::<std::io::Result<Input>>();
-
-    std::thread::spawn(move || {
-        let mut stdin = std::io::stdin().lock();
-        let mut chunk = vec![0u8; 64 * 1024];
-        let mut decoder = jai_language_server::framing::FrameDecoder::new(limits.message_bytes);
-
-        loop {
-            let received = (|| -> std::io::Result<Input> {
-                let count = stdin.read(&mut chunk)?;
-
-                if count == 0 {
-                    decoder.finish().map_err(std::io::Error::other)?;
-                    return Ok(Input::end());
-                }
-
-                let messages = decoder
-                    .push(&chunk[..count])
-                    .map_err(std::io::Error::other)?;
-
-                Ok(Input {
-                    messages,
-                    oversized: decoder.take_oversized(),
-                    ended: false,
-                })
-            })();
-            let (urgent, done) = match &received {
-                Ok(batch) => (
-                    batch.ended
-                        || !batch.oversized.is_empty()
-                        || batch.messages.iter().any(|m| {
-                            serde_json::from_str::<Route<'_>>(m).map_or(true, |route| {
-                                route.method.is_some_and(|m| m != "workspace/diagnostic")
-                            })
-                        }),
-                    batch.ended,
-                ),
-                Err(_) => (true, true),
-            };
-
-            if received
-                .as_ref()
-                .is_ok_and(|b| !b.ended && b.messages.is_empty() && b.oversized.is_empty())
-            {
-                continue;
-            }
-
-            let disconnected = chunks.send(received).is_err();
-
-            // Send before requesting interruption: the worker clears the flag then checks
-            // the channel, so it cannot miss an interactive message already waiting there.
-            if urgent {
-                jaic::interrupt::request(true);
-            }
-
-            if disconnected || done {
-                return;
-            }
-        }
-    });
+    std::thread::spawn(move || read_input(chunks, limits));
     let mut compiles = 0;
     // How long the last publication took, which sets how long to wait for more edits.
     let mut last_publication = std::time::Duration::from_millis(40);
     let mut warm_needed = false;
+    // The last step of background work left a compile on a worker: no step that compiles is
+    // tried again until something arrives (input, or a compile done).
+    let mut blocked = false;
 
     loop {
         // A compile (or the eviction it caused) freed many small blocks: hand their pages
@@ -159,7 +185,8 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
         }
 
         output.flush()?;
-        let received = if session.publications_pending() {
+        let ready = !blocked;
+        let received = if ready && session.publications_pending() {
             let wait = (last_publication / 4)
                 .clamp(*DIAGNOSTICS_DEBOUNCE.start(), *DIAGNOSTICS_DEBOUNCE.end());
 
@@ -171,7 +198,9 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
 
                     match input.try_recv() {
                         Ok(received) => received,
-                        Err(std::sync::mpsc::TryRecvError::Disconnected) => Ok(Input::end()),
+                        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                            Event::Input(Ok(Input::end()))
+                        }
                         Err(std::sync::mpsc::TryRecvError::Empty) => {
                             let started = std::time::Instant::now();
                             let published = session.flush_publications_unless_interrupted()?;
@@ -187,15 +216,18 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                             }
 
                             output.flush()?;
+                            blocked = session.compiles_waiting();
 
                             continue;
                         }
                     }
                 }
-                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Ok(Input::end()),
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    Event::Input(Ok(Input::end()))
+                }
                 Ok(received) => received,
             }
-        } else if session.lints_pending() {
+        } else if ready && session.lints_pending() {
             // The compiler's diagnostics are out; the lints wait for input to be quiet, so the
             // requests that follow an edit are not queued behind a rule, and stop for input
             // that comes while they run.
@@ -205,7 +237,9 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
 
                     match input.try_recv() {
                         Ok(received) => received,
-                        Err(std::sync::mpsc::TryRecvError::Disconnected) => Ok(Input::end()),
+                        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                            Event::Input(Ok(Input::end()))
+                        }
                         Err(std::sync::mpsc::TryRecvError::Empty) => {
                             for message in session.flush_lints_unless_interrupted()? {
                                 output
@@ -213,15 +247,18 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                             }
 
                             output.flush()?;
+                            blocked = session.compiles_waiting();
 
                             continue;
                         }
                     }
                 }
-                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Ok(Input::end()),
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    Event::Input(Ok(Input::end()))
+                }
                 Ok(received) => received,
             }
-        } else if session.compile_pending() {
+        } else if ready && session.compile_pending() {
             // The compile that ranks completion waits for quiet input like the diagnostics
             // do, so it does not hold up the next keystroke's request.
             let wait = (last_publication / 4)
@@ -233,7 +270,9 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
 
                     match input.try_recv() {
                         Ok(received) => received,
-                        Err(std::sync::mpsc::TryRecvError::Disconnected) => Ok(Input::end()),
+                        Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                            Event::Input(Ok(Input::end()))
+                        }
                         Err(std::sync::mpsc::TryRecvError::Empty) => {
                             for message in session.warm_pending()? {
                                 output
@@ -241,67 +280,93 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                             }
 
                             output.flush()?;
+                            blocked = session.compiles_waiting();
 
                             continue;
                         }
                     }
                 }
-                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Ok(Input::end()),
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    Event::Input(Ok(Input::end()))
+                }
                 Ok(received) => received,
             }
         } else if awaiting_progress {
             // Indexing waits for the client to acknowledge its progress token, but diagnostics
             // and completion above do not: a client may hold the acknowledgement back until it
             // has more output to read, and the diagnostics are that output.
-            input.recv().unwrap_or(Ok(Input::end()))
-        } else if warm_needed || session.has_background_work() {
-            // Idle after a message: read the indexes completion will want, then do the
-            // work requests left for later one piece at a time, unless input is waiting.
+            input.recv().unwrap_or(Event::Input(Ok(Input::end())))
+        } else if warm_needed || (ready && session.has_background_work()) {
+            // Idle after a message: do the work requests left for later one piece at a time,
+            // then read the indexes completion will want, unless input is waiting.
             jaic::interrupt::request(false);
 
             match input.try_recv() {
                 Ok(received) => received,
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    if warm_needed {
-                        warm_needed = !session.warm_up_unless_interrupted();
-                    } else {
+                    // Background work first: it mostly hands compiles to the workers, which
+                    // then run while the warm-up reads here.
+                    if ready && session.has_background_work() {
                         for message in session.background_work()? {
                             output.write_all(&jai_language_server::framing::encode(&message))?;
                         }
 
                         output.flush()?;
+                    } else {
+                        warm_needed = !session.warm_up_unless_interrupted();
                     }
+
+                    blocked = session.compiles_waiting();
 
                     continue;
                 }
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => Ok(Input::end()),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => Event::Input(Ok(Input::end())),
             }
         } else if session.services_waiting() || session.dependency_lookups_waiting() {
             match input.recv_timeout(SERVICE_POLL) {
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
-                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Ok(Input::end()),
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    Event::Input(Ok(Input::end()))
+                }
                 Ok(received) => received,
             }
         } else {
-            input.recv().unwrap_or(Ok(Input::end()))
+            input.recv().unwrap_or(Event::Input(Ok(Input::end())))
+        };
+
+        blocked = false;
+        let batch = match received {
+            Event::Compiled => {
+                for message in session.compiles_landed()? {
+                    output.write_all(&jai_language_server::framing::encode(&message))?;
+                }
+
+                output.flush()?;
+
+                continue;
+            }
+            Event::Input(batch) => batch?,
         };
 
         warm_needed = true;
-        let batch = received?;
         // Collect queued cancellations before serving requests, preserving wire order.
         let mut messages = batch.messages;
         let mut oversized = batch.oversized;
         let mut ended = batch.ended;
+        let mut landed = false;
 
         while !ended {
-            let Ok(more) = input.try_recv() else {
-                break;
-            };
-            let more = more?;
+            match input.try_recv() {
+                Ok(Event::Input(more)) => {
+                    let more = more?;
 
-            ended = more.ended;
-            messages.extend(more.messages);
-            oversized.extend(more.oversized);
+                    ended = more.ended;
+                    messages.extend(more.messages);
+                    oversized.extend(more.oversized);
+                }
+                Ok(Event::Compiled) => landed = true,
+                Err(_) => break,
+            }
         }
 
         session.note_cancellations(&messages);
@@ -318,24 +383,21 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
             }
         }
 
+        // Nobody reads diagnostics after `exit` or once input ends.
         if let Some(status) = session.exit_status() {
-            for response in session.flush_publications()? {
-                output.write_all(&jai_language_server::framing::encode(&response))?;
-            }
-
-            output.flush()?;
-
             return Ok(status);
         }
 
         if ended {
-            for response in session.flush_publications()? {
-                output.write_all(&jai_language_server::framing::encode(&response))?;
+            return Ok(1);
+        }
+
+        if landed {
+            for message in session.compiles_landed()? {
+                output.write_all(&jai_language_server::framing::encode(&message))?;
             }
 
             output.flush()?;
-
-            return Ok(session.exit_status().unwrap_or(1));
         }
 
         // A message over the size limit was skipped unread: say so rather than go quiet.

@@ -28,6 +28,7 @@ impl JsonSession {
             lifecycle: Lifecycle::New,
             cancelled: VecDeque::new(),
             completed: VecDeque::new(),
+            parked: Vec::new(),
             hover_kind: MarkupKind::PlainText,
             signature_kind: MarkupKind::PlainText,
             pull_diagnostics: false,
@@ -115,6 +116,41 @@ impl JsonSession {
     /// (compiles so far, compiles alive); see `Session::compile_counts`.
     pub fn compile_counts(&self) -> (usize, usize) {
         self.session.compile_counts()
+    }
+
+    /// Compile on worker threads (see `Session::compile_on_workers`); the transport calls
+    /// `compiles_landed` after each `wake`.
+    pub fn compile_on_workers(&mut self, wake: std::sync::Arc<dyn Fn() + Send + Sync>) {
+        self.session.compile_on_workers(wake);
+    }
+
+    /// Whether workers are compiling something not kept yet: work that waits for it is not
+    /// tried again until `compiles_landed`.
+    pub fn compiles_waiting(&self) -> bool {
+        self.session.compiles_waiting()
+    }
+
+    /// Keeps what the workers compiled and answers the pulls that waited for it.
+    pub fn compiles_landed(&mut self) -> Result<Vec<String>, ProtocolError> {
+        if !self.session.collect_compiles() {
+            return Ok(Vec::new());
+        }
+
+        let mut out = Vec::new();
+
+        for (id, method, params) in std::mem::take(&mut self.parked) {
+            out.extend(self.handle_request(id, &method, params)?);
+        }
+
+        self.unpin_unless_waited_on();
+        Ok(out)
+    }
+
+    /// The compiles kept for what waits on the workers may go once nothing does.
+    fn unpin_unless_waited_on(&self) {
+        if self.parked.is_empty() && !self.publications_pending && !self.lints_pending {
+            self.session.unpin_compiles();
+        }
     }
 
     /// False when input interrupted the scan: retry on the next idle turn.
@@ -334,11 +370,13 @@ impl JsonSession {
 
         // The compiler's diagnostics go out as soon as the compile is done; the lints follow
         // from `flush_lints_unless_interrupted` when input is quiet.
-        let Some(publications) = self.session.staged_unless_interrupted(Stage::Compile) else {
+        let Some((publications, complete)) = self.session.staged(Stage::Compile) else {
             return Ok(Vec::new());
         };
 
-        self.publications_pending = false;
+        // A document left out for a compile still on a worker is published once it lands.
+        self.publications_pending = !complete && self.session.compiles_waiting();
+        self.unpin_unless_waited_on();
         self.lints_pending = true;
         let mut messages = Self::publication_messages(publications);
 
@@ -360,11 +398,12 @@ impl JsonSession {
             return Ok(Vec::new());
         }
 
-        let Some(publications) = self.session.staged_unless_interrupted(Stage::Full) else {
+        let Some((publications, complete)) = self.session.staged(Stage::Full) else {
             return Ok(Vec::new());
         };
 
-        self.lints_pending = false;
+        self.lints_pending = !complete && self.session.compiles_waiting();
+        self.unpin_unless_waited_on();
         self.encode_unprompted(Self::publication_messages(publications))
     }
 
@@ -458,10 +497,18 @@ impl JsonSession {
             return self.encode(vec![cancelled], None);
         }
 
+        let kept = params.clone();
+        let handed = self.session.handed_over();
         let result = self.guarded(method, |this| {
             debug_panic(method);
             this.request(method, params)
         });
+
+        // It needed a compile a worker now has: answered again once that is done.
+        if self.session.handed_over() != handed && self.session.compiles_waiting() {
+            self.parked.push((id, method.to_owned(), kept));
+            return Ok(Vec::new());
+        }
 
         self.remember(id);
         let (mut output, tail) = match result {
@@ -501,10 +548,19 @@ impl JsonSession {
             Some(Notification::Cancel) => {
                 let result = serde_json::from_value::<CancelParams>(params)
                     .map_err(|_| Error::InvalidEdit("invalid cancellation parameters"))
-                    .and_then(|params| self.cancel_request(params.id));
-                let errors = result.err().map(|e| log_error(&e.to_string()));
+                    .and_then(|params| {
+                        self.cancel_request(params.id.clone())?;
+                        Ok(params.id)
+                    });
+                let answer = match result {
+                    // A parked pull has no answer yet: the cancellation is it.
+                    Ok(id) => self.unpark(&id).map(|id| {
+                        failure(json!(id), ErrorCode::RequestCancelled, "Request cancelled")
+                    }),
+                    Err(e) => Some(log_error(&e.to_string())),
+                };
 
-                return self.encode(errors.into_iter().collect(), None);
+                return self.encode(answer.into_iter().collect(), None);
             }
             Some(Notification::Exit) => {
                 let code = u8::from(self.lifecycle != Lifecycle::Shutdown);
@@ -614,6 +670,16 @@ impl JsonSession {
 
         self.cancelled.push_back(id);
         Ok(())
+    }
+
+    /// Takes `id` out of the parked pulls, answered as cancelled.
+    fn unpark(&mut self, id: &RequestId) -> Option<RequestId> {
+        let at = self.parked.iter().position(|(parked, ..)| parked == id)?;
+        let (id, ..) = self.parked.remove(at);
+
+        self.cancelled.retain(|c| *c != id);
+        self.remember(id.clone());
+        Some(id)
     }
 
     fn remember(&mut self, id: RequestId) {

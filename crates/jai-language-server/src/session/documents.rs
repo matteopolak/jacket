@@ -49,6 +49,9 @@ pub enum Stage {
     Full,
 }
 
+/// Each open document's diagnostics: its address, version and what to show.
+type Publications = Vec<(String, i32, Vec<Diagnostic>)>;
+
 impl Session {
     /// Starts tracking a document with the text the client opened it with.
     ///
@@ -289,18 +292,24 @@ impl Session {
         &self,
         stage: Stage,
     ) -> Option<Vec<(String, i32, Vec<Diagnostic>)>> {
+        self.staged(stage).map(|(all, _)| all)
+    }
+
+    /// `staged_unless_interrupted`, saying whether every open document is in it: one is left
+    /// out while its compile is stopped or on a worker.
+    pub(crate) fn staged(&self, stage: Stage) -> Option<(Publications, bool)> {
         jaic::interrupt::arm();
-        let all = self.publications_at(stage);
-        (!jaic::interrupt::disarm()).then_some(all)
+        let staged = self.publications_at(stage);
+        (!jaic::interrupt::disarm()).then_some(staged)
     }
 
     /// The diagnostics of every open document. One whose check did not finish is left out, so
     /// the client keeps what it shows until the next publication.
     pub fn publications(&self) -> Vec<(String, i32, Vec<Diagnostic>)> {
-        self.publications_at(Stage::Full)
+        self.publications_at(Stage::Full).0
     }
 
-    fn publications_at(&self, stage: Stage) -> Vec<(String, i32, Vec<Diagnostic>)> {
+    fn publications_at(&self, stage: Stage) -> (Publications, bool) {
         let _background = self.background();
         let configs = self.lint_configs.iter().map(|(uri, doc)| {
             (
@@ -310,7 +319,9 @@ impl Session {
             )
         });
 
-        self.documents
+        let mut complete = true;
+        let all = self
+            .documents
             .iter()
             .filter_map(|(uri, doc)| {
                 let mut diagnostics = self
@@ -319,12 +330,20 @@ impl Session {
                     .diagnostics
                     .clone();
 
-                self.add_semantic_diagnostics(uri, &mut diagnostics, stage)
-                    .ok()?;
+                if self
+                    .add_semantic_diagnostics(uri, &mut diagnostics, stage)
+                    .is_err()
+                {
+                    complete = false;
+                    return None;
+                }
+
                 Some((uri.as_str().into(), doc.version, diagnostics))
             })
             .chain(configs)
-            .collect()
+            .collect();
+
+        (all, complete)
     }
 
     /// The type checker's errors and warnings, when the program `uri` belongs to fails to

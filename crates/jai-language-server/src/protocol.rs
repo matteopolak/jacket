@@ -55,6 +55,10 @@ pub struct JsonSession {
     lifecycle: Lifecycle,
     cancelled: VecDeque<RequestId>,
     completed: VecDeque<RequestId>,
+    /// Pulls of a document's diagnostics whose compile a worker has: answered again once it is
+    /// kept (`compiles_landed`), instead of with a cancellation the client asks again after
+    /// at once.
+    parked: Vec<(RequestId, String, serde_json::Value)>,
     /// Markdown when the client listed it in `textDocument.hover.contentFormat`.
     hover_kind: MarkupKind,
     /// Markdown when the client listed it in the signature help `documentationFormat`.
