@@ -391,8 +391,10 @@ impl Session {
         self.stale_used.set(true);
         let mut pending = self.compile_pending.borrow_mut();
 
-        if pending.is_none() || !self.is_own_text(uri, text) {
-            *pending = Some((uri.clone(), text.to_string()));
+        if !self.is_own_text(uri, text) {
+            *pending = Some((uri.clone(), Some(text.to_string())));
+        } else if pending.is_none() {
+            *pending = Some((uri.clone(), None));
         }
     }
 

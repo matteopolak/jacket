@@ -236,8 +236,9 @@ pub struct Session {
     /// diagnostics check and the compiles made while input is quiet.
     background: std::cell::Cell<u32>,
     /// The text a request wanted compiled but had no compile for: compiled by `warm_pending`
-    /// once input is quiet, so the next request finds it.
-    compile_pending: RefCell<Option<(DocumentUri, String)>>,
+    /// once input is quiet, so the next request finds it. `None` for the document's own text,
+    /// as it is by then.
+    compile_pending: RefCell<Option<(DocumentUri, Option<String>)>>,
     /// The answer being made used a compile of older text (see `stale`).
     stale_used: std::cell::Cell<bool>,
     /// A request skipped running the project's build files, so its inputs are not kept.

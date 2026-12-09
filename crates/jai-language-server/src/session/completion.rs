@@ -245,23 +245,22 @@ impl Session {
     /// document's own text, which requests can now answer from; `None` when nothing was
     /// compiled (a compile stopped by newer input, or still on a worker, is asked for again).
     pub fn warm_pending(&self) -> Option<bool> {
-        let (uri, text) = self.compile_pending.borrow_mut().take()?;
-
-        if !self.documents.contains_key(&uri) {
-            return None;
-        }
-
+        let (uri, probe) = self.compile_pending.borrow_mut().take()?;
+        let document = self.document(&uri).ok()?;
+        // The document's own text is compiled as it is now: the text it had when asked is
+        // older, and no request will ask about it again.
+        let text = probe.as_deref().unwrap_or(&document.text);
         let _background = self.background();
 
         jaic::interrupt::arm();
-        let _ = self.with_semantic(&uri, &text, |_, _| Some(()));
+        let _ = self.with_semantic(&uri, text, |_, _| Some(()));
 
         if jaic::interrupt::disarm() || self.compiles_waiting() {
-            *self.compile_pending.borrow_mut() = Some((uri, text));
+            *self.compile_pending.borrow_mut() = Some((uri, probe));
             return None;
         }
 
-        Some(self.document(&uri).is_ok_and(|d| d.text == text))
+        Some(document.text == text)
     }
 
     /// The completion items at `position`. A `jacket.toml` gets manifest completion. Fails when

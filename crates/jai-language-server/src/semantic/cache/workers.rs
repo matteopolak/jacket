@@ -89,6 +89,12 @@ enum Out {
         /// A request took it back, and waits for it.
         recalled: bool,
     },
+    /// A kept analysis whose replaced bodies' spans are moved to the text now (`settle`).
+    Settle {
+        key: u64,
+        root: PathBuf,
+        dirs: Vec<PathBuf>,
+    },
 }
 
 impl Pending {
@@ -104,6 +110,9 @@ impl Pending {
             && match &self.out {
                 Out::Compile(started) => started.inputs.key == key && started.defers == defers,
                 Out::Lent {
+                    key: lent, ..
+                }
+                | Out::Settle {
                     key: lent, ..
                 } => *lent == key,
             }
@@ -136,6 +145,11 @@ impl Pending {
                 os: o,
                 ..
             } => r == root && d == dirs && *o == os,
+            Out::Settle {
+                root: r,
+                dirs: d,
+                ..
+            } => r == root && d == dirs && os.is_none(),
         }
     }
 }
@@ -226,6 +240,20 @@ impl Cache {
                         if *spare {
                             self.linted.push(root.clone());
                         }
+                    }
+                }
+                (
+                    Out::Settle {
+                        ..
+                    },
+                    Output::Settled(analysis, settled),
+                ) => {
+                    if settled {
+                        kept |= self.take_back(&pending, *analysis);
+                    } else {
+                        // It answers for no text: what waited for it compiles anew.
+                        self.retired.push(*analysis);
+                        kept = true;
                     }
                 }
                 _ => unreachable!("a worker answers the work it was given"),
@@ -340,6 +368,52 @@ impl Cache {
         self.make_room(analysis.os, &analysis.root.clone());
         self.entries.push(analysis);
         true
+    }
+
+    /// Moves the spans of the kept analysis at `at`, whose bodies were replaced, to the text
+    /// now, on a worker; `collect` keeps it again. What asks for it meanwhile waits for it, as
+    /// for a compile.
+    pub(super) fn settle_on_worker(&mut self, at: usize) {
+        let Some(workers) = &mut self.workers else {
+            return;
+        };
+        let analysis = self.entries.remove(at);
+        let id = workers.next;
+        let out = Out::Settle {
+            key: analysis.key,
+            root: analysis.root.clone(),
+            dirs: analysis.dirs.clone(),
+        };
+
+        let stop = Arc::new(Stop::default());
+
+        self.handed += 1;
+        workers.next += 1;
+        workers.jobs.submit(
+            id,
+            Work::Settle(Box::new(analysis)),
+            Arc::clone(&stop),
+            Priority::Urgent,
+        );
+        workers.pending.push(Pending {
+            id,
+            stop,
+            dropped: false,
+            out,
+            changed: Vec::new(),
+            topology: false,
+        });
+    }
+
+    /// Whether an analysis of the program is being settled (`settle_on_worker`): if so, the
+    /// ask counts as handed over, to wait for it.
+    pub(super) fn waiting_to_settle(&mut self, root: &Path, dirs: &[PathBuf]) -> bool {
+        let settling = self.workers.iter().flat_map(|w| &w.pending).any(|p| {
+            !p.dropped && matches!(p.out, Out::Settle { .. }) && p.of_program(root, dirs, None)
+        });
+
+        self.handed += u64::from(settling);
+        settling
     }
 
     /// Whether an analysis is lent for lints nobody waits for.

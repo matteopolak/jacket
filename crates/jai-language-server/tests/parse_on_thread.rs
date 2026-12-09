@@ -1,6 +1,7 @@
-//! With the open documents parsed on a thread of their own, a request that comes in right after
-//! an edit waits for the edit's parse and answers from the text as edited.
-use std::sync::mpsc::channel;
+//! With the open documents parsed on a thread of their own and an edited body's compile moved to
+//! the new text on a worker, a request that comes in right after an edit waits for both and
+//! answers from the text as edited.
+use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use jai_language_server::{JsonSession, Limits};
@@ -13,6 +14,35 @@ fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
         .iter()
         .map(|m| serde_json::from_str(m).unwrap())
         .collect()
+}
+
+/// The answer to request `id`, among `messages` or those the workers' wakes bring.
+fn answer(
+    json: &mut JsonSession,
+    woken: &Receiver<()>,
+    mut messages: Vec<Value>,
+    id: u64,
+) -> Value {
+    loop {
+        if let Some(found) = messages.iter().find(|m| m["id"] == id) {
+            return found.clone();
+        }
+
+        woken
+            .recv_timeout(Duration::from_secs(60))
+            .expect("the parse or a compile wakes the loop");
+        messages = json
+            .compiles_landed()
+            .unwrap()
+            .iter()
+            .map(|m| serde_json::from_str(m).unwrap())
+            .collect();
+    }
+}
+
+fn hover(uri: &str, id: u64, line: u32, character: u32) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/hover", "params": {
+        "textDocument": {"uri": uri}, "position": {"line": line, "character": character}}})
 }
 
 #[test]
@@ -45,27 +75,52 @@ fn a_hover_right_after_an_edit_answers_from_the_edited_text() {
             "textDocument": {"uri": uri, "version": 2},
             "contentChanges": [{"text": "main :: () { second := 1; }\n"}]}}),
     );
-    let mut messages = send(
-        &mut json,
-        &json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/hover", "params": {
-            "textDocument": {"uri": uri}, "position": {"line": 0, "character": 15}}}),
-    );
-
-    let answer = loop {
-        if let Some(found) = messages.iter().find(|m| m["id"] == 2) {
-            break found.clone();
-        }
-
-        woken
-            .recv_timeout(Duration::from_secs(60))
-            .expect("the parse or a compile wakes the loop");
-        messages = json
-            .compiles_landed()
-            .unwrap()
-            .iter()
-            .map(|m| serde_json::from_str(m).unwrap())
-            .collect();
-    };
+    let messages = send(&mut json, &hover(uri, 2, 0, 15));
+    let answer = answer(&mut json, &woken, messages, 2);
 
     assert!(answer["result"].to_string().contains("second"), "{answer}");
+}
+
+#[test]
+fn a_hover_after_an_edit_in_a_body_answers_from_the_compile_moved_to_the_edited_text() {
+    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let (wake, woken) = channel();
+
+    json.compile_on_workers(std::sync::Arc::new(move || {
+        let _ = wake.send(());
+    }));
+    let uri = "file:///settle-on-worker/main.jai";
+    let text = "answer :: \"text\";\nmain :: () {\n    a := 1;\n    b := answer;\n}\n";
+
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+    );
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
+    );
+    let messages = send(&mut json, &hover(uri, 2, 3, 4));
+    let before = answer(&mut json, &woken, messages, 2);
+
+    assert!(before["result"].to_string().contains("string"), "{before}");
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+            "textDocument": {"uri": uri, "version": 2},
+            "contentChanges": [{"range": {"start": {"line": 2, "character": 0},
+                "end": {"line": 2, "character": 0}}, "text": "    c := 2.5;\n"}]}}),
+    );
+    let messages = send(&mut json, &hover(uri, 3, 2, 4));
+    let added = answer(&mut json, &woken, messages, 3);
+    let messages = send(&mut json, &hover(uri, 4, 4, 4));
+    let moved = answer(&mut json, &woken, messages, 4);
+
+    assert!(added["result"].to_string().contains("float"), "{added}");
+    assert!(moved["result"].to_string().contains("string"), "{moved}");
 }
