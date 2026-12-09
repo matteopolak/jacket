@@ -7,7 +7,8 @@ use std::sync::Arc;
 use super::Session;
 use crate::semantic;
 
-/// How far each indexing phase has got: `(finished, total)` entries, then diagnostic roots.
+/// How far indexing has got: `(finished, total)` entries, then programs whose diagnostics
+/// are taken again.
 #[derive(Clone, Copy, Default)]
 pub(super) struct IndexCounts {
     semantic: (usize, usize),
@@ -72,21 +73,20 @@ impl Session {
         self.entries.borrow().scans
     }
 
-    /// One combined `(finished, total)` over both indexing phases: the entries analysed, then
-    /// the diagnostic roots checked. The diagnostics total is the entry total until that phase
-    /// reports its own, so the count does not start over when the phases hand over. `(0, 0)`
-    /// until a step has run.
+    /// `(finished, total)` entries indexed, each compiled with its diagnostics taken from the
+    /// same compile; once all are, the programs whose diagnostics went stale since, taken
+    /// again. `(0, 0)` until a step has run.
     pub fn indexing_counts(&self) -> (usize, usize) {
-        let counts = self.index_counts.get();
-        let (done, total) = counts.semantic;
-        let (checked, roots) = counts.diagnostics;
-        let roots = if roots == 0 {
-            total
-        } else {
-            roots
-        };
+        let IndexCounts {
+            semantic,
+            diagnostics,
+        } = self.index_counts.get();
 
-        (done + checked, total + roots)
+        if semantic.0 < semantic.1 || diagnostics.1 == 0 {
+            semantic
+        } else {
+            diagnostics
+        }
     }
 
     /// Forget the counts when indexing finishes, so the next run starts from zero.
@@ -205,25 +205,48 @@ impl Session {
                 })
                 .collect::<BTreeMap<_, _>>();
             let dirs = self.import_dirs(&root);
-            let _background = self.background();
+            let handed = self.handed_over();
 
             jaic::interrupt::arm();
-            {
-                let mut cache = self.semantic.borrow_mut();
-                // Nobody waits for it: a worker takes an open document's compile first.
-                let was = cache.set_priority(semantic::Priority::Idle);
+            self.unwaited(|| {
+                let compiled = {
+                    let _background = self.background();
+                    let mut cache = self.semantic.borrow_mut();
+                    let compiled = cache
+                        .analyze(env, &root, &dirs, Arc::new(buffers))
+                        .is_some();
 
-                cache.analyze(env, &root, &dirs, Arc::new(buffers));
-                cache.set_priority(was);
-                self.sync_builds(&cache);
-            }
+                    self.sync_builds(&cache);
+                    compiled
+                };
 
-            if !jaic::interrupt::disarm() {
+                // The entry's diagnostics are taken from the same compile before the next
+                // entry's compile can push it out, so it is compiled once.
+                if compiled && !jaic::interrupt::fired() && self.snapshot_due(&root) {
+                    self.snapshot_program(&root);
+                }
+            });
+
+            // Until the compile and its lints are back from the workers, the entry stays next.
+            if !jaic::interrupt::disarm() && self.handed_over() == handed {
                 self.workspace_index.borrow_mut().next += 1;
             }
         }
 
         let state = self.workspace_index.borrow();
         Some((state.next, state.entries.len()))
+    }
+
+    /// Runs `f` with what it asks of the workers taken after the compiles an open document
+    /// waits on: nobody waits for indexing.
+    pub(super) fn unwaited<T>(&self, f: impl FnOnce() -> T) -> T {
+        let was = self
+            .semantic
+            .borrow_mut()
+            .set_priority(semantic::Priority::Idle);
+        let out = f();
+
+        self.semantic.borrow_mut().set_priority(was);
+        out
     }
 }

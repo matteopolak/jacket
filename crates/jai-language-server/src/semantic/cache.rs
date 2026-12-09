@@ -506,6 +506,8 @@ impl Cache {
         };
         let analysis = self.entries.remove(at);
         let id = workers.next;
+
+        self.handed += 1;
         let stop = Arc::new(Stop::default());
         let out = Out::Lent {
             key,

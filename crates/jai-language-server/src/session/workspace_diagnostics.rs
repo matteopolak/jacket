@@ -331,7 +331,42 @@ impl Session {
 
             return (removed || unreached).then_some(counts);
         };
-        let env = self.environment.as_ref()?;
+
+        jaic::interrupt::arm();
+        self.unwaited(|| self.snapshot_program(&root));
+        jaic::interrupt::disarm();
+
+        let done = self
+            .workspace_diagnostics
+            .borrow()
+            .roots
+            .values()
+            .filter(|s| !s.stale)
+            .count();
+
+        self.record_diagnostic_counts((done, entries.len()));
+        Some((done, entries.len()))
+    }
+
+    /// Whether the diagnostics snapshot of the program `root` is to be taken (again).
+    pub(super) fn snapshot_due(&self, root: &Path) -> bool {
+        self.diagnostic_entries()
+            .is_some_and(|entries| entries.iter().any(|e| e == root))
+            && self
+                .workspace_diagnostics
+                .borrow()
+                .roots
+                .get(root)
+                .is_none_or(|s| s.stale)
+    }
+
+    /// Takes the diagnostics of every workspace file the program `root` holds, lints included,
+    /// in the caller's armed span (see `jaic::interrupt`): whether the snapshot was taken.
+    /// Stopped by input, or waiting for the compile or its lints on a worker, it is not.
+    pub(super) fn snapshot_program(&self, root: &Path) -> bool {
+        let Some(env) = self.environment.as_ref() else {
+            return false;
+        };
         let buffers = Arc::new(
             self.documents
                 .iter()
@@ -343,13 +378,11 @@ impl Session {
                 })
                 .collect(),
         );
-        let dirs = self.import_dirs(&root);
+        let dirs = self.import_dirs(root);
         let _background = self.background();
-
-        jaic::interrupt::arm();
         let snapshot = (|| {
             let mut cache = self.semantic.borrow_mut();
-            let analysis = cache.analyze(env, &root, &dirs, Arc::clone(&buffers))?;
+            let analysis = cache.analyze(env, root, &dirs, Arc::clone(&buffers))?;
             let scope: Vec<_> = if self.workspace_folders.is_empty() {
                 root.parent().into_iter().map(Path::to_path_buf).collect()
             } else {
@@ -384,7 +417,7 @@ impl Session {
                 return None;
             }
 
-            let analysis = cache.analyze(env, &root, &dirs, buffers)?;
+            let analysis = cache.analyze(env, root, &dirs, buffers)?;
 
             let mut files = BTreeMap::new();
 
@@ -437,26 +470,15 @@ impl Session {
                 files,
             })
         })();
-        let interrupted = jaic::interrupt::disarm();
+        let Some(snapshot) = snapshot.filter(|_| !jaic::interrupt::fired()) else {
+            return false;
+        };
+        let mut state = self.workspace_diagnostics.borrow_mut();
 
-        if !interrupted && let Some(snapshot) = snapshot {
-            let mut state = self.workspace_diagnostics.borrow_mut();
-
-            state.roots.insert(root, snapshot);
-            // What the programs record decides what none of them reaches.
-            state.unreached_fresh = false;
-        }
-
-        let done = self
-            .workspace_diagnostics
-            .borrow()
-            .roots
-            .values()
-            .filter(|s| !s.stale)
-            .count();
-
-        self.record_diagnostic_counts((done, entries.len()));
-        Some((done, entries.len()))
+        state.roots.insert(root.to_path_buf(), snapshot);
+        // What the programs record decides what none of them reaches.
+        state.unreached_fresh = false;
+        true
     }
 
     pub(super) fn cached_workspace_diagnostics(
