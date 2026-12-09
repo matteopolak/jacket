@@ -76,6 +76,18 @@ impl Session {
     ) -> Option<(usize, usize, HoverText)> {
         let doc = self.document(uri).ok()?;
         let text = &doc.text;
+        let syntax = self.analysis_for(uri)?;
+
+        // Which of the calls format is the type checker's to say; outside every format string
+        // it is not asked.
+        if !syntax
+            .format_calls
+            .iter()
+            .any(|c| c.string.start <= byte && byte < c.string.end)
+        {
+            return None;
+        }
+
         let calls = self.format_calls(uri);
         let call = calls
             .iter()
