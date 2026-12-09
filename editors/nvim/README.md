@@ -151,6 +151,10 @@ dap.configurations.jai = {
 
 `syntax/jai.vim` highlights keywords, directives, notes, strings (including `#string END` here-strings), numbers and comments; the server's semantic tokens are drawn over it. For tree-sitter, [constantitus/tree-sitter-jai](https://github.com/constantitus/tree-sitter-jai) is a Jai grammar that was updated recently; this plugin neither bundles it nor has been tested with it.
 
+## Indentation
+
+`indent/jai.vim` indents as `jaifmt` does, so `o`, `==` and `gg=G` agree with it: statements, `case` lines and braces go where `jaifmt` puts them, a new line inside a bracket lines up after the opener (or one level in when nothing follows it), and a line that `=` re-indents keeps its place against the line it continues. Here-strings, `#asm` bodies and `// jaifmt: off` regions are left as they are.
+
 ## `:checkhealth jai`
 
 Reports the Neovim version, which of `jailsp`, `jaic`, `jaifmt`, `jailint` and `jacket` were found (where, and their versions), whether `jailsp` is enabled, and the clients attached.
