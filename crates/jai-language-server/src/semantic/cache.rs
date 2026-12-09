@@ -3,6 +3,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::mpsc::{Sender, channel};
 
 use jaic::ide::lint_compile::CheckLimits;
 use jaic::interrupt::Stop;
@@ -101,6 +102,9 @@ struct Workers {
     jobs: Jobs,
     pending: Vec<Pending>,
     next: u64,
+    /// Frees the compiles the cache lets go of, on a thread of its own: dropping a large one
+    /// takes over a hundred milliseconds, which the editor's thread would otherwise spend.
+    freer: Sender<Vec<Analysis>>,
 }
 
 impl Workers {
@@ -381,10 +385,19 @@ impl Cache {
     /// answers `None`, and `collect` keeps it once it is done. `wake` is called on a worker
     /// after each compile it finishes.
     pub(crate) fn use_workers(&mut self, wake: Arc<dyn Fn() + Send + Sync>) {
+        let (freer, freed) = channel::<Vec<Analysis>>();
+
+        // A compile's syntax trees are dropped recursively: the stack a compile worker has.
+        std::thread::Builder::new()
+            .name("jailsp-free".into())
+            .stack_size(1 << 30)
+            .spawn(move || freed.into_iter().for_each(drop))
+            .expect("the thread that frees compiles starts");
         self.workers = Some(Workers {
             jobs: Jobs::new(wake),
             pending: Vec::new(),
             next: 0,
+            freer,
         });
     }
 
@@ -708,9 +721,14 @@ impl Cache {
     }
 
     /// Free the compiles taken out of the cache. Called when the server is idle, so that the
-    /// publication of a check does not wait for the compile it replaced to be dropped.
+    /// publication of a check does not wait for the compile it replaced to be dropped; with
+    /// workers, they are dropped on a thread of their own.
     pub(crate) fn free_retired(&mut self) {
-        self.retired.clear();
+        let retired = std::mem::take(&mut self.retired);
+
+        if let Some(workers) = &self.workers {
+            let _ = workers.freer.send(retired);
+        }
     }
 
     /// Take the compiles `gone` picks (by position and compile) out of `entries`, to be freed
