@@ -432,7 +432,7 @@ jobs:
         run: python3 ../../tools/release.py open-vsx
 
   # Package managers (docs/tools/releases.md). After the GitHub release, the Homebrew
-  # formula is rendered from the tag and the release's own SHA256SUMS
+  # formula and the Scoop manifest are rendered from the tag and the release's own SHA256SUMS
   # by tools/dev/render_packages.py, validated, and published when their secret is set (otherwise the
   # job says it skipped). They run after `publish`, so a failure here never holds up the release.
   # A run without a tag renders and validates from this run's archives and publishes nothing.
@@ -486,6 +486,61 @@ jobs:
         env:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: python3 tools/release.py homebrew
+
+  # The Scoop manifest (packaging/scoop/jacket.json.tmpl), installed with a fresh Scoop on Windows,
+  # then pushed to matteopolak/scoop-bucket. A dry run renders it from this run's archives and
+  # installs nothing, because its URLs do not exist yet.
+  scoop:
+    needs: [release-meta, build, publish]
+    if: >-
+      needs.release-meta.outputs.publish_stores == 'true' &&
+      (needs.release-meta.outputs.is_current_release == 'true' || needs.release-meta.outputs.dry_run == 'true') &&
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.publish.result == 'success' || (needs.publish.result == 'skipped' && needs.release-meta.outputs.dry_run == 'true'))
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ needs.release-meta.outputs.tag }}
+      VERSION: ${{ needs.release-meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.TAG == ''
+        with:
+          pattern: '*64'
+          path: archives
+          merge-multiple: true
+      - name: Render the manifest from the release's version and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Windows paths: python and gh are native programs.
+          temp="$RUNNER_TEMP"
+          if [ -n "$TAG" ]; then
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p SHA256SUMS -D "$temp"
+            source=(--sums "$temp/SHA256SUMS")
+          else
+            source=(--archives archives)
+          fi
+          python tools/dev/render_packages.py --version "$VERSION" "${source[@]}" --out "$temp/packages"
+          cat "$temp/packages/scoop/jacket.json"
+      - name: Install the manifest with Scoop and test it (release only)
+        if: env.TAG != ''
+        shell: pwsh
+        run: tools/ci/check_scoop_manifest.ps1 -Manifest "$env:RUNNER_TEMP/packages/scoop/jacket.json" -UpgradeDefers
+      # The bucket may hold only a README: the first push creates bucket/.
+      - name: Push the manifest to matteopolak/scoop-bucket
+        env:
+          BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+        run: python tools/release.py scoop
 
   # The Neovim plugin (editors/nvim) is mirrored to matteopolak/jacket.nvim, because vim.pack and
   # plugin managers need a repository whose root is the plugin. The mirror's main branch is

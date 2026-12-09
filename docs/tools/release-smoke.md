@@ -19,6 +19,7 @@ A release run that publishes nothing (a forced tag update, or a tag that is not 
 | `install-sh` | the Unix runners | the published `install.sh` |
 | `install-ps1` | Windows x64/arm64 | the published `install.ps1` under Windows PowerShell 5.1 |
 | `homebrew` | ubuntu, macOS arm64 | `brew install matteopolak/tap/jacket` and `brew test` (latest release only). The version is read from the formula file, since Homebrew 6 won't load a formula from an untrusted tap until a fully qualified install trusts it |
+| `scoop` | Windows x64/arm64 | `scoop install jacket/jacket` from a fresh Scoop and the `matteopolak/scoop-bucket` bucket (latest release only) |
 | `vscode` | ubuntu | the release's `.vsix` (checksum, version, bundled files) and Open VSX serving the same version |
 | `neovim` | ubuntu | the newest tag of the `jacket.nvim` mirror, running the plugin's own `jai.install` in a pinned headless Neovim |
 

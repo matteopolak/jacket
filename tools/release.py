@@ -13,13 +13,14 @@ Steps, in release order (docs/tools/releases.md):
     marketplace  publish the packaged VSIX to the VS Code Marketplace
     open-vsx     publish the packaged VSIX to Open VSX
     homebrew     push the rendered formula to matteopolak/homebrew-tap
+    scoop        push the rendered manifest to matteopolak/scoop-bucket
     nvim-stamp   stamp the version and the release's toolchain manifest into editors/nvim
     nvim-mirror  replace matteopolak/jacket.nvim's main branch with editors/nvim and tag it
     portfolio    dispatch the portfolio's jacket-web.yml for the tag
     all          the publishing steps (publish .. portfolio) in that order
 
 Every option defaults to the environment variable the workflow sets (TAG, CURRENT_VERSION, GITHUB_REPOSITORY,
-...); secrets (GH_TOKEN, TAP_TOKEN, OVSX_PAT, VSCE_PAT, DEPLOY_KEY) are only ever read from the environment.
+...); secrets (GH_TOKEN, TAP_TOKEN, BUCKET_TOKEN, OVSX_PAT, VSCE_PAT, DEPLOY_KEY) are only ever read from the environment.
 `--dry-run` runs nothing and writes nothing: it prints each command the step would run, with secrets hidden.
 """
 
@@ -42,6 +43,7 @@ from toolkit.repo import ROOT
 from toolkit.version import workspace_version
 
 TAP_REPOSITORY = "matteopolak/homebrew-tap"
+BUCKET_REPOSITORY = "matteopolak/scoop-bucket"
 MIRROR_REPOSITORY = "matteopolak/jacket.nvim"
 PORTFOLIO_REPOSITORY = "matteopolak/portfolio"
 PORTFOLIO_WORKFLOW = "jacket-web.yml"
@@ -63,7 +65,7 @@ DISTRIBUTIONS = frozenset(
 ) | {"SHA256SUMS", "toolchain-manifest.json"}
 VERSIONED_DISTRIBUTION = re.compile(r"jacket-(?:docs-\d+\.\d+\.\d+\.tar\.gz|vscode-\d+\.\d+\.\d+\.vsix)")
 # What `all` runs, after the build and packaging jobs.
-PUBLISHING = ("publish", "marketplace", "open-vsx", "homebrew", "nvim-stamp", "nvim-mirror", "portfolio")
+PUBLISHING = ("publish", "marketplace", "open-vsx", "homebrew", "scoop", "nvim-stamp", "nvim-mirror", "portfolio")
 
 
 class Shell:
@@ -337,29 +339,43 @@ def step_open_vsx(args, shell):
 
 # homebrew
 
-def step_homebrew(args, shell):
+def push_package(args, shell, *, what, secret, variable, repository, source, path):
+    """Commit `source` as `path` in `repository` (a tap or a bucket, which may hold only a README) and
+    push it, with the token in the environment variable `secret` (the workflow's secret `variable`)."""
     if not args.tag:
-        print("No tag (dry run); not pushing the formula")
+        print(f"No tag (dry run); not pushing the {what}")
         return
-    token = env("TAP_TOKEN")
+    token = env(secret)
     if not token:
-        print("HOMEBREW_TAP_TOKEN is not set; skipping the Homebrew tap")
+        print(f"{variable} is not set; skipping {repository}")
         return
     shell.secrets = [token]
-    tap = args.work / "tap"
-    shell.run(["git", "clone", "--depth", "1", f"https://x-access-token:{token}@github.com/{TAP_REPOSITORY}.git", tap])
+    clone = args.work / repository.split("/")[1]
+    shell.run(["git", "clone", "--depth", "1", f"https://x-access-token:{token}@github.com/{repository}.git", clone])
     if not shell.dry_run:
-        (tap / "Formula").mkdir(exist_ok=True)
-        shutil.copy2(args.formula, tap / "Formula" / "jacket.rb")
+        (clone / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, clone / path)
     else:
-        shell.note(f"would copy {args.formula} to {tap}/Formula/jacket.rb")
-    shell.run(["git", "add", "Formula/jacket.rb"], cwd=tap)
-    if not shell.dry_run and subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=tap).returncode == 0:
-        print(f"Formula/jacket.rb is already at {args.version}")
+        shell.note(f"would copy {source} to {clone}/{path}")
+    shell.run(["git", "add", path], cwd=clone)
+    if not shell.dry_run and subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=clone).returncode == 0:
+        print(f"{path} is already at {args.version}")
         return
-    shell.run(["git", *BOT, "commit", "-q", "-m", f"jacket {args.version}"], cwd=tap)
-    shell.run(["git", "push", "origin", "HEAD"], cwd=tap)
-    shell.note(f"Pushed jacket {args.version} to {TAP_REPOSITORY}")
+    shell.run(["git", *BOT, "commit", "-q", "-m", f"jacket {args.version}"], cwd=clone)
+    shell.run(["git", "push", "origin", "HEAD"], cwd=clone)
+    shell.note(f"Pushed jacket {args.version} to {repository}")
+
+
+def step_homebrew(args, shell):
+    push_package(args, shell, what="formula", secret="TAP_TOKEN", variable="HOMEBREW_TAP_TOKEN",
+                 repository=TAP_REPOSITORY, source=args.formula, path="Formula/jacket.rb")
+
+
+# scoop
+
+def step_scoop(args, shell):
+    push_package(args, shell, what="manifest", secret="BUCKET_TOKEN", variable="SCOOP_BUCKET_TOKEN",
+                 repository=BUCKET_REPOSITORY, source=args.manifest, path="bucket/jacket.json")
 
 
 # neovim
@@ -511,6 +527,12 @@ def build_parser():
     sub.add_argument("--formula", type=Path, default=runner_temp / "packages/homebrew/jacket.rb")
     sub.add_argument("--work", type=Path, default=runner_temp)
 
+    sub = step("scoop", step_scoop, "push the rendered manifest to the Scoop bucket (BUCKET_TOKEN)")
+    option(sub, "--tag", "TAG")
+    option(sub, "--version", "VERSION")
+    sub.add_argument("--manifest", type=Path, default=runner_temp / "packages/scoop/jacket.json")
+    sub.add_argument("--work", type=Path, default=runner_temp)
+
     sub = step("nvim-stamp", step_nvim_stamp, "stamp the version and toolchain manifest into editors/nvim")
     option(sub, "--tag", "TAG")
     option(sub, "--version", "VERSION")
@@ -538,6 +560,7 @@ def build_parser():
 ALL_OPTIONS = {
     "publish": ("tag", "current_version", "repo"),
     "homebrew": ("tag", "version"),
+    "scoop": ("tag", "version"),
     "nvim-stamp": ("tag", "version", "repo"),
     "nvim-mirror": ("tag", "version", "editor_version"),
     "portfolio": ("tag",),
