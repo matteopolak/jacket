@@ -1173,9 +1173,9 @@ fn a_module_offers_the_names_of_the_files_its_target_loads() {
         ],
     );
     let mut environment = modules_environment(Some(jaic::target::TargetOs::Linux));
-    let configured = std::mem::replace(&mut environment.options, Box::new(|_| unreachable!()));
+    let configured = std::mem::replace(&mut environment.options, Arc::new(|_| unreachable!()));
 
-    environment.options = Box::new(move |main| {
+    environment.options = Arc::new(move |main| {
         let mut options = configured(main);
 
         options.cpu = jaic::target::TargetCpu::X64;

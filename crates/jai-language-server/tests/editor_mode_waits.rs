@@ -13,7 +13,7 @@ fn errors(files: &[(&str, &str)], import_paths: &[&str], main: &str, text: &str)
             Limits::default(),
             Environment {
                 fs: Arc::new(jaic::sema::NativeFs),
-                options: Box::new(|_| jaic::sema::Options::host()),
+                options: Arc::new(|_| jaic::sema::Options::host()),
                 services: None,
             },
         )

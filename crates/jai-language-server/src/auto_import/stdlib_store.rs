@@ -516,7 +516,7 @@ mod tests {
             Environment {
                 services: None,
                 fs: reads.clone(),
-                options: Box::new(move |_| {
+                options: Arc::new(move |_| {
                     let mut options = jaic::sema::Options::host();
 
                     options.import_paths = vec![stdlib.clone()];

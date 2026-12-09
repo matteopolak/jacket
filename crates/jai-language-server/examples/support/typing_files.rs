@@ -15,7 +15,7 @@ pub(crate) fn native_environment(stdlib: PathBuf) -> Environment {
     Environment {
         services: None,
         fs: Arc::new(jaic::sema::NativeFs),
-        options: Box::new(move |main| {
+        options: Arc::new(move |main| {
             let mut options = jaic::sema::Options::host();
             let dir = main.parent().map(PathBuf::from).unwrap_or_default();
 

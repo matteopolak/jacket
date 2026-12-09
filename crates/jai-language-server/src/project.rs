@@ -98,7 +98,7 @@ mod tests {
             Environment {
                 services: None,
                 fs: Arc::new(jaic::sema::NativeFs),
-                options: Box::new(|_| jaic::sema::Options::host()),
+                options: Arc::new(|_| jaic::sema::Options::host()),
             },
         );
 

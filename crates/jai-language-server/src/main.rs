@@ -553,7 +553,7 @@ fn native_environment(stdlib: std::path::PathBuf) -> jai_language_server::Enviro
             jai_language_server::services::EditorServices::new(services),
         )),
         fs: Arc::new(jaic::sema::NativeFs),
-        options: Box::new(move |main| {
+        options: Arc::new(move |main| {
             let inputs =
                 jaic::project::ProgramInputs::for_file(&jaic::sema::NativeFs, main, &stdlib);
             jaic::sema::Options::for_program(&jaic::sema::NativeFs, main, &inputs)

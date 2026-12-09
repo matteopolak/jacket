@@ -35,12 +35,14 @@ pub(crate) use self::queries::LimitKind;
 pub(crate) use self::shift::Shift;
 
 /// Where the language server finds modules: a file system for everything that is not an open
-/// document, and compiler options for a main file (import paths, Preload, target).
+/// document, and compiler options for a main file (import paths, Preload, target). A clone
+/// shares them, so a compile can take its own to another thread.
+#[derive(Clone)]
 pub struct Environment {
     /// Reads files that are not open documents.
     pub fs: SharedFs,
     /// The compiler options for the main file at the given path.
-    pub options: Box<dyn Fn(&Path) -> Options>,
+    pub options: Arc<dyn Fn(&Path) -> Options + Send + Sync>,
     /// Compile-time services for trusted workspaces (`services::EditorServices`); `None`
     /// answers every call as unavailable.
     pub services: Option<Arc<dyn ServiceProvider>>,

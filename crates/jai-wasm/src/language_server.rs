@@ -95,7 +95,7 @@ pub fn lsp_environment() -> Environment {
     Environment {
         services: None,
         fs,
-        options: Box::new(move |main| program_options(&*option_fs, main, Path::new(STDLIB_ROOT))),
+        options: Arc::new(move |main| program_options(&*option_fs, main, Path::new(STDLIB_ROOT))),
     }
 }
 

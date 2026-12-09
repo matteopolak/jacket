@@ -20,7 +20,7 @@ fn environment(stdlib: PathBuf) -> Environment {
     Environment {
         services: None,
         fs: Arc::new(jaic::sema::NativeFs),
-        options: Box::new(move |_| {
+        options: Arc::new(move |_| {
             let mut options = jaic::sema::Options::host();
 
             options.import_paths = vec![stdlib.clone()];

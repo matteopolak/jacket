@@ -130,7 +130,7 @@ fn filesystem_proven_alias_uses_one_current_open_document_and_edit_identity() {
         Environment {
             services: None,
             fs: Arc::new(ProvenAlias),
-            options: Box::new(|_| {
+            options: Arc::new(|_| {
                 let mut o = jaic::sema::Options::host();
 
                 o.runtime_support = false;
@@ -197,7 +197,7 @@ fn native_windows_drive_uri_resolves_production_print() {
         Environment {
             services: None,
             fs: std::rc::Rc::new(jaic::sema::NativeFs),
-            options: Box::new(move |_| {
+            options: Arc::new(move |_| {
                 let mut o = jaic::sema::Options::host();
 
                 o.import_paths = vec![configured.clone()];

@@ -37,7 +37,7 @@ pub fn environment_at(stdlib: PathBuf, os: Option<TargetOs>) -> Environment {
     Environment {
         services: None,
         fs: Arc::new(jaic::sema::NativeFs),
-        options: Box::new(move |_| {
+        options: Arc::new(move |_| {
             let mut options = Options::host();
 
             if let Some(os) = os {
@@ -61,7 +61,7 @@ pub fn modules_environment(os: Option<TargetOs>) -> Environment {
     Environment {
         services: None,
         fs: Arc::new(jaic::sema::NativeFs),
-        options: Box::new(move |main| {
+        options: Arc::new(move |main| {
             let mut options = jaic::sema::Options::host();
 
             if let Some(os) = os {
@@ -82,7 +82,7 @@ pub fn lean_environment() -> Environment {
     Environment {
         services: None,
         fs: Arc::new(jaic::sema::NativeFs),
-        options: Box::new(|_| {
+        options: Arc::new(|_| {
             let mut options = jaic::sema::Options::host();
 
             options.runtime_support = false;
@@ -119,7 +119,7 @@ pub fn session_over(fs: SharedFs, import_paths: &[&str], preload: Option<&str>) 
         Environment {
             services: None,
             fs,
-            options: Box::new(move |_| {
+            options: Arc::new(move |_| {
                 let mut options = Options::host();
 
                 options.runtime_support = false;

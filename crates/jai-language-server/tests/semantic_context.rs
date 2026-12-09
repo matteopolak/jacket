@@ -1,13 +1,14 @@
 //! Original passive-observation fixtures; no Jai program execution and no library API as the expected answer.
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::{cell::Cell, path::PathBuf, rc::Rc};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use jai_language_server::{DocumentUri, Environment, Limits, Session};
 use jaic::sema::{Options, VirtualFs};
 use serde_json::Value;
 use test_support::lsp::file_uri;
 
-fn fixture(configured: bool) -> (Session, DocumentUri, Rc<Cell<usize>>) {
+fn fixture(configured: bool) -> (Session, DocumentUri, Arc<AtomicUsize>) {
     let mut fs = VirtualFs::default();
 
     if configured {
@@ -21,15 +22,15 @@ fn fixture(configured: bool) -> (Session, DocumentUri, Rc<Cell<usize>>) {
         );
     }
 
-    let calls = Rc::new(Cell::new(0));
+    let calls = Arc::new(AtomicUsize::new(0));
     let observed = calls.clone();
     let mut session = Session::with_environment(
         Limits::default(),
         Environment {
             services: None,
             fs: Arc::new(fs),
-            options: Box::new(move |root| {
-                observed.set(observed.get() + 1);
+            options: Arc::new(move |root| {
+                observed.fetch_add(1, Ordering::Relaxed);
                 let mut options = Options::host();
 
                 options.runtime_support = false;
@@ -91,11 +92,14 @@ fn observation_reuses_analysis_and_does_not_requery_options() {
     let (session, leaf, calls) = fixture(true);
 
     session.diagnostics(&leaf).unwrap();
-    let before = (session.compile_counts(), calls.get());
+    let before = (session.compile_counts(), calls.load(Ordering::Relaxed));
     let first = session.semantic_coverage(&leaf).unwrap().unwrap();
     let second = session.semantic_coverage(&leaf).unwrap().unwrap();
 
-    assert_eq!(before, (session.compile_counts(), calls.get()));
+    assert_eq!(
+        before,
+        (session.compile_counts(), calls.load(Ordering::Relaxed))
+    );
     let first = serde_json::to_value(first).unwrap();
 
     assert_eq!(first, serde_json::to_value(second).unwrap());
