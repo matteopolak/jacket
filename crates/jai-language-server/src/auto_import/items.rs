@@ -32,6 +32,11 @@ impl Session {
         !jaic::interrupt::disarm()
     }
 
+    /// The stdlib's module index was read on a thread of its own: the warm-up has more to do.
+    pub fn stdlib_read_landed(&self) -> bool {
+        self.stdlib_reader.borrow().landed()
+    }
+
     /// How many files under `dir` the auto-import index holds a full scan of.
     pub fn retained_scans_under(&self, dir: &Path) -> usize {
         self.index.borrow().retained_scans_under(dir)
@@ -60,11 +65,29 @@ impl Session {
             sources.user_modules(&mut index, dir);
         }
 
+        // The first read of the stdlib goes to a thread of its own, which wakes the transport
+        // to warm up again once it is done.
+        let mut reader = self.stdlib_reader.borrow_mut();
+
+        if let Some(problem) = reader.finished() {
+            index.log(&problem);
+        }
+
+        let mut reading = false;
+
         if !sources.stopped()
             && let Some(stdlib) = &program.stdlib
         {
-            sources.stdlib(&mut index, stdlib);
+            reading = stoppable
+                && !sources.stdlib_at_hand(&index, stdlib)
+                && reader.reading(&sources, stdlib);
+
+            if !reading {
+                sources.stdlib(&mut index, stdlib);
+            }
         }
+
+        drop(reader);
 
         if sources.stopped() {
             // Only completed scans/modules are reusable. Derived folder lists and graphs may
@@ -79,7 +102,7 @@ impl Session {
             kept.warming = index.warming;
         } else {
             index.warming.clear();
-            index.warm = true;
+            index.warm = !reading;
             *self.index.borrow_mut() = index;
         }
     }

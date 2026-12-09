@@ -37,7 +37,10 @@ mod module_index;
 mod names;
 mod prefetch;
 mod programs;
+mod stdlib_reader;
 mod stdlib_store;
+
+pub(crate) use stdlib_reader::StdlibReader;
 
 /// The most auto-import items one completion offers.
 pub(crate) const MAX_ITEMS: usize = 50;
@@ -379,11 +382,25 @@ impl Session {
             .collect();
 
         Sources {
+            open,
+            ..Sources::bare(env, keys, self.index_store.as_deref())
+        }
+    }
+}
+
+impl<'a> Sources<'a> {
+    /// The file system of `env` alone, with no open document.
+    fn bare(
+        env: &'a Environment,
+        keys: &'a jaic::paths::CanonCache,
+        store: Option<&'a Path>,
+    ) -> Self {
+        Sources {
             stoppable: false,
             env,
-            open,
+            open: HashMap::default(),
             keys,
-            store: self.index_store.as_deref(),
+            store,
             closures: RefCell::default(),
             recording: RefCell::default(),
         }

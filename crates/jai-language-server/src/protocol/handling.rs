@@ -159,6 +159,12 @@ impl JsonSession {
         self.session.warm_auto_import_unless_interrupted()
     }
 
+    /// Work done off this thread left the warm-up more to do (see
+    /// `Session::stdlib_read_landed`).
+    pub fn warm_up_wanted(&self) -> bool {
+        self.session.stdlib_read_landed()
+    }
+
     /// Answer completion without compiling to rank names by expected type; a transport then
     /// calls `warm_pending` once input is quiet (see `Session::defer_compiles`).
     pub fn defer_compiles(&mut self, on: bool) {

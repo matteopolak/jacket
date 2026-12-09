@@ -363,6 +363,31 @@ impl Sources<'_> {
     /// no open document stands in for one of those files; otherwise read here, and kept for
     /// later when only the file system went in.
     fn shared_stdlib(&self, index: &mut Index, dir: &Path) -> Modules {
+        if let Some(modules) = self.kept_stdlib(dir).or_else(|| self.stored_stdlib(dir)) {
+            return modules;
+        }
+
+        let (modules, problem) = self.read_and_keep_stdlib(index, dir);
+
+        if let Some(problem) = problem {
+            index.log(&problem);
+        }
+
+        modules
+    }
+
+    /// Whether the stdlib folder `dir` has a module list at hand, without reading it: this
+    /// session's own, or one another session of this process kept.
+    pub(super) fn stdlib_at_hand(&self, index: &Index, dir: &Path) -> bool {
+        index
+            .stdlib
+            .as_ref()
+            .is_some_and(|(cached, _)| cached == dir)
+            || self.kept_stdlib(dir).is_some()
+    }
+
+    /// The list of `dir` another session of this process kept, if it is current here.
+    fn kept_stdlib(&self, dir: &Path) -> Option<Modules> {
         let candidates: Vec<Arc<SharedStdlib>> = KEPT_STDLIBS
             .lock()
             .map(|kept| {
@@ -374,24 +399,37 @@ impl Sources<'_> {
             })
             .unwrap_or_default();
 
-        if let Some(found) = candidates
+        candidates
             .into_iter()
             .find(|shared| shared.is_current(self))
-        {
-            return found.modules.clone();
+            .map(|found| found.modules.clone())
+    }
+
+    /// The list of `dir` an earlier run of the server kept, if it is current here; kept for
+    /// this process too.
+    fn stored_stdlib(&self, dir: &Path) -> Option<Modules> {
+        let stored = stdlib_store::load(self.store?, dir).filter(|s| s.is_current(self))?;
+        let modules = stored.modules.clone();
+
+        keep_stdlib(dir, self, Arc::new(stored));
+        Some(modules)
+    }
+
+    /// The list of `dir`, kept for the sessions of this process (and in the store) when only
+    /// the file system went in, from the store if it is current there and otherwise read: what
+    /// a thread of its own does (`StdlibReader`), with no open document. A problem keeping it
+    /// in the store is returned.
+    pub(super) fn keep_stdlib(&self, dir: &Path) -> Option<String> {
+        if self.stored_stdlib(dir).is_some() {
+            return None;
         }
 
-        if let Some(store) = self.store
-            && let Some(stored) = stdlib_store::load(store, dir)
-            && stored.is_current(self)
-        {
-            let modules = stored.modules.clone();
+        self.read_and_keep_stdlib(&mut Index::default(), dir).1
+    }
 
-            keep_stdlib(dir, self, Arc::new(stored));
-
-            return modules;
-        }
-
+    /// The modules of `dir` read afresh, kept for later when only the file system went in, and
+    /// a problem keeping them in the store.
+    fn read_and_keep_stdlib(&self, index: &mut Index, dir: &Path) -> (Modules, Option<String>) {
         // Scans this session already holds are reused: each carries the stamp from when it was
         // read, so the list is shared with the stamps of what it was really made from.
         // Closures worked out before are not part of what is recorded.
@@ -399,15 +437,16 @@ impl Sources<'_> {
         let outer = self.recording.replace(Some(Recorded::default()));
         let modules = self.read_stdlib(index, dir);
         let recorded = self.recording.replace(outer).unwrap_or_default();
+        let mut problem = None;
 
         if !self.stopped()
             && let Some(shared) = SharedStdlib::new(modules.clone(), recorded)
         {
             if let Some(store) = self.store
-                && let Err(problem) = stdlib_store::save(store, dir, &shared)
+                && let Err(error) = stdlib_store::save(store, dir, &shared)
             {
-                index.log(&format!(
-                    "jailsp: could not keep the stdlib index in {}: {problem}",
+                problem = Some(format!(
+                    "jailsp: could not keep the stdlib index in {}: {error}",
                     store.display()
                 ));
             }
@@ -415,7 +454,7 @@ impl Sources<'_> {
             keep_stdlib(dir, self, Arc::new(shared));
         }
 
-        modules
+        (modules, problem)
     }
 
     fn read_stdlib(&self, index: &mut Index, dir: &Path) -> Modules {

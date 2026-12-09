@@ -52,11 +52,12 @@ struct Route<'a> {
     method: Option<&'a str>,
 }
 
-/// What the loop waits for: input, or a compile a worker finished.
+/// What the loop waits for: input, or work another thread finished (a compile, the stdlib's
+/// module index).
 #[cfg(not(target_arch = "wasm32"))]
 enum Event {
     Input(std::io::Result<Input>),
-    Compiled,
+    Worked,
 }
 
 /// Reads stdin on its own thread and sends what it decodes as `Event::Input`. Decoding here
@@ -153,7 +154,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
     let woken = chunks.clone();
 
     session.compile_on_workers(Arc::new(move || {
-        let _ = woken.send(Event::Compiled);
+        let _ = woken.send(Event::Worked);
     }));
 
     std::thread::spawn(move || read_input(chunks, limits));
@@ -313,12 +314,13 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
 
         blocked = false;
         let batch = match received {
-            Event::Compiled => {
+            Event::Worked => {
                 for message in session.timed("compiles landed", JsonSession::compiles_landed)? {
                     output.write_all(&jai_language_server::framing::encode(&message))?;
                 }
 
                 output.flush()?;
+                warm_needed |= session.warm_up_wanted();
 
                 continue;
             }
@@ -341,7 +343,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                     messages.extend(more.messages);
                     oversized.extend(more.oversized);
                 }
-                Ok(Event::Compiled) => landed = true,
+                Ok(Event::Worked) => landed = true,
                 Err(_) => break,
             }
         }
