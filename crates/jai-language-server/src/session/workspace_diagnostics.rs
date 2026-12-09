@@ -6,7 +6,7 @@ use std::sync::Arc;
 use super::Session;
 use super::documents::SyntaxErrors;
 use crate::analysis::Span;
-use crate::semantic::{ClosedSyntax, Reads, SyntaxOf, text_hash};
+use crate::semantic::{ClosedSyntax, Reads, text_hash};
 use crate::{
     Diagnostic, DiagnosticCode, DiagnosticSeverity, DocumentUri, Error, position::LineIndex,
 };
@@ -439,20 +439,6 @@ impl Session {
         }
     }
 
-    /// Runs `f` with the compiles it asks for making the syntax diagnostics of the closed files
-    /// of the program `root` beside them, so its snapshot does not parse them again.
-    pub(super) fn for_snapshot<T>(&self, root: &Path, f: impl FnOnce() -> T) -> T {
-        let syntax = self.environment.as_ref().map(|env| SyntaxOf {
-            scope: self.workspace_scope(env, root),
-            limits: self.limits,
-        });
-        let was = self.semantic.borrow_mut().set_syntax(syntax);
-        let out = f();
-
-        self.semantic.borrow_mut().set_syntax(was);
-        out
-    }
-
     /// The syntax of a closed file, `text` read as `uri`: the first of `made` that is of this
     /// text, else built here.
     fn closed_file_syntax<'a>(
@@ -509,82 +495,86 @@ impl Session {
             .map_or_else(|_| compiled.to_owned(), |doc| doc.text.clone())
     }
 
+    /// The diagnostics of every workspace file the program `root` holds, none when it is not
+    /// compiled or input stops it (see `snapshot_program`).
+    fn take_snapshot(&self, root: &Path) -> Option<Snapshot> {
+        let env = self.environment.as_ref()?;
+        let buffers = self.open_buffers();
+        let dirs = self.import_dirs(root);
+        let _background = self.background();
+        let mut cache = self.semantic.borrow_mut();
+        let analysis = cache.analyze(env, root, &dirs, buffers)?;
+        let sources = self.workspace_files(env, root, analysis);
+        let linted = !analysis.lints_missing(&self.lint_groups(sources.keys()));
+        let state = self.workspace_diagnostics.borrow();
+        let before = state.roots.get(root).map(|s| &s.files);
+        let mut files = BTreeMap::new();
+
+        for (path, compiled_text) in sources {
+            if jaic::interrupt::should_stop() {
+                return None;
+            }
+
+            let uri = self.client_uri(&path)?;
+            let text = self.shown_text(&uri, &compiled_text);
+            let stamp = text_hash(text.as_bytes());
+            let lines = LineIndex::new(&text);
+            let kept = before.and_then(|files| files.get(&path));
+            let (mut items, syntax) = if let Some(open) = self.analysis_for(&uri) {
+                (open.diagnostics.clone(), None)
+            } else {
+                let made = [
+                    analysis.closed_syntax(&path),
+                    kept.and_then(|f| f.syntax.as_ref()),
+                ];
+                let syntax = self.closed_file_syntax(made, &uri, &text);
+
+                (self.syntax_items(&syntax, &text, &lines), Some(syntax))
+            };
+            let semantic = self.semantic_items(analysis, &path, &text, &lines, &items);
+
+            items.extend(semantic);
+
+            let lints = if linted {
+                self.lint_items(analysis, &path, &text, &lines)?
+            } else {
+                kept.filter(|file| file.stamp == stamp)
+                    .map(|file| file.lints.clone())
+                    .unwrap_or_default()
+            };
+
+            files.insert(
+                path,
+                FileDiagnostics {
+                    stamp,
+                    items,
+                    syntax,
+                    lints,
+                },
+            );
+        }
+
+        let (dependencies, _) = analysis.inputs_read();
+
+        self.sync_builds(&cache);
+        Some(Snapshot {
+            dependencies,
+            stale: false,
+            linted,
+            files,
+        })
+    }
+
     /// Takes the diagnostics of every workspace file the program `root` holds, in the caller's
     /// armed span (see `jaic::interrupt`): whether the snapshot was taken. Stopped by input, or
     /// waiting for the compile on a worker, it is not. Lints come in it only when the compile
     /// has them all already; else `lint_program` adds them later, and until then a file keeps
     /// the lints of its last snapshot if its text is the same.
     pub(super) fn snapshot_program(&self, root: &Path) -> bool {
-        let Some(env) = self.environment.as_ref() else {
-            return false;
-        };
-        let buffers = self.open_buffers();
-        let dirs = self.import_dirs(root);
-        let _background = self.background();
-        let snapshot = self.for_snapshot(root, || {
-            let mut cache = self.semantic.borrow_mut();
-            let analysis = cache.analyze(env, root, &dirs, buffers)?;
-            let sources = self.workspace_files(env, root, analysis);
-            let linted = !analysis.lints_missing(&self.lint_groups(sources.keys()));
-            let state = self.workspace_diagnostics.borrow();
-            let before = state.roots.get(root).map(|s| &s.files);
-            let mut files = BTreeMap::new();
-
-            for (path, compiled_text) in sources {
-                if jaic::interrupt::should_stop() {
-                    return None;
-                }
-
-                let uri = self.client_uri(&path)?;
-                let text = self.shown_text(&uri, &compiled_text);
-                let stamp = text_hash(text.as_bytes());
-                let lines = LineIndex::new(&text);
-                let kept = before.and_then(|files| files.get(&path));
-                let (mut items, syntax) = if let Some(open) = self.analysis_for(&uri) {
-                    (open.diagnostics.clone(), None)
-                } else {
-                    let made = [
-                        analysis.closed_syntax(&path),
-                        kept.and_then(|f| f.syntax.as_ref()),
-                    ];
-                    let syntax = self.closed_file_syntax(made, &uri, &text);
-
-                    (self.syntax_items(&syntax, &text, &lines), Some(syntax))
-                };
-                let semantic = self.semantic_items(analysis, &path, &text, &lines, &items);
-
-                items.extend(semantic);
-
-                let lints = if linted {
-                    self.lint_items(analysis, &path, &text, &lines)?
-                } else {
-                    kept.filter(|file| file.stamp == stamp)
-                        .map(|file| file.lints.clone())
-                        .unwrap_or_default()
-                };
-
-                files.insert(
-                    path,
-                    FileDiagnostics {
-                        stamp,
-                        items,
-                        syntax,
-                        lints,
-                    },
-                );
-            }
-
-            let (dependencies, _) = analysis.inputs_read();
-
-            self.sync_builds(&cache);
-            Some(Snapshot {
-                dependencies,
-                stale: false,
-                linted,
-                files,
-            })
-        });
-        let Some(snapshot) = snapshot.filter(|_| !jaic::interrupt::fired()) else {
+        let Some(snapshot) = self
+            .take_snapshot(root)
+            .filter(|_| !jaic::interrupt::fired())
+        else {
             return false;
         };
         let mut state = self.workspace_diagnostics.borrow_mut();

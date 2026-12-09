@@ -1,10 +1,12 @@
-//! The syntax diagnostics of the files a compile for the workspace's diagnostics read and no
-//! buffer stands for, made beside the compile, on the worker that ran it: the editor's thread
-//! would otherwise parse every closed file of a program again to report them.
+//! The syntax diagnostics of the workspace files a compile read and no buffer stands for, made
+//! beside every compile, on the worker that ran it: the editor's thread would otherwise parse
+//! every closed file of a program again to report them. A file's are made again only when its
+//! text changed.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
+use jaic::fxhash::HashMap;
 use jaic::source::FileId;
 
 use crate::Limits;
@@ -12,12 +14,33 @@ use crate::analysis::Span;
 use crate::document::DocumentUri;
 use crate::model::Diagnostic;
 
-/// Which files a compile makes the syntax diagnostics of: those under `scope` (the workspace's
-/// folders), built under `limits`.
+/// Which files a compile makes the syntax diagnostics of: those under the workspace's folders
+/// (with none, under its entry's folder), built under `limits`.
 #[derive(Clone)]
 pub(crate) struct SyntaxOf {
-    pub(crate) scope: Vec<PathBuf>,
+    pub(crate) folders: Vec<PathBuf>,
     pub(crate) limits: Limits,
+    /// What the compiles made, by file, taken again while the file's text is the same.
+    pub(super) made: Arc<Mutex<HashMap<PathBuf, Arc<ClosedSyntax>>>>,
+}
+
+impl SyntaxOf {
+    pub(crate) fn new(limits: Limits) -> Self {
+        SyntaxOf {
+            folders: Vec::new(),
+            limits,
+            made: Arc::default(),
+        }
+    }
+
+    /// The folders whose files a compile of `root` makes them of.
+    pub(crate) fn scope<'a>(&'a self, root: &'a Path) -> Vec<&'a Path> {
+        if self.folders.is_empty() {
+            root.parent().into_iter().collect()
+        } else {
+            self.folders.iter().map(PathBuf::as_path).collect()
+        }
+    }
 }
 
 /// What `Analysis::build` finds in a closed file's text without the session: its syntax
@@ -49,13 +72,16 @@ impl ClosedSyntax {
     }
 }
 
-/// The closed files `compilers` read under `of.scope`, each built once, on the compiler's
-/// thread pool; `open` are the buffers the compile was given.
+/// The closed files `compilers` read in `of`'s scope for the entry `root`: those whose text an
+/// earlier compile had are taken from it, the rest built on the compiler's thread pool. `open`
+/// are the buffers the compile was given.
 pub(super) fn closed_syntax<'a>(
     compilers: impl Iterator<Item = &'a jaic::sema::Compiler>,
     open: &BTreeMap<PathBuf, Arc<[u8]>>,
+    root: &Path,
     of: &SyntaxOf,
 ) -> BTreeMap<PathBuf, Arc<ClosedSyntax>> {
+    let scope = of.scope(root);
     let mut files: BTreeMap<&Path, &str> = BTreeMap::new();
 
     for compiler in compilers {
@@ -64,29 +90,49 @@ pub(super) fn closed_syntax<'a>(
 
             if let Some(path) = source.path.as_file()
                 && !open.contains_key(path)
-                && of.scope.iter().any(|dir| path.starts_with(dir))
+                && scope.iter().any(|dir| path.starts_with(dir))
             {
                 files.insert(path, &*source.text);
             }
         }
     }
 
-    let files: Vec<(&Path, &str)> = files.into_iter().collect();
+    let mut found = BTreeMap::new();
+    let mut missing = Vec::new();
+    let made = of.made.lock().unwrap_or_else(PoisonError::into_inner);
+
+    for (path, text) in files {
+        let Ok(uri) = DocumentUri::from_path(path) else {
+            continue;
+        };
+
+        match made.get(path).filter(|made| made.is_of(&uri, text)) {
+            Some(made) => {
+                found.insert(path.to_path_buf(), Arc::clone(made));
+            }
+            None => missing.push((path, uri, text)),
+        }
+    }
+
+    drop(made);
     let build = |n: usize| {
-        let (path, text) = files[n];
-        let uri = DocumentUri::from_path(path).ok()?;
+        let (_, uri, text) = &missing[n];
 
-        Some(Arc::new(ClosedSyntax::build(uri, text, of.limits)))
+        Some(Arc::new(ClosedSyntax::build(uri.clone(), text, of.limits)))
     };
-    let built = if jaic::pool::threads() > 1 && files.len() > 1 {
-        jaic::pool::units(files.len(), build, || {})
+    let built: Vec<Option<Arc<ClosedSyntax>>> = if jaic::pool::threads() > 1 && missing.len() > 1 {
+        jaic::pool::units(missing.len(), build, || {})
     } else {
-        (0..files.len()).map(build).collect()
+        (0..missing.len()).map(build).collect()
     };
+    let mut made = of.made.lock().unwrap_or_else(PoisonError::into_inner);
 
-    files
-        .iter()
-        .zip(built)
-        .filter_map(|((path, _), built)| Some((path.to_path_buf(), built?)))
-        .collect()
+    for ((path, ..), built) in missing.iter().zip(built) {
+        if let Some(built) = built {
+            made.insert(path.to_path_buf(), Arc::clone(&built));
+            found.insert(path.to_path_buf(), built);
+        }
+    }
+
+    found
 }

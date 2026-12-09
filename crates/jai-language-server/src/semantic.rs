@@ -224,8 +224,7 @@ pub(crate) struct Analysis {
     errors: Vec<jaic::diagnostics::Diagnostic>,
     /// Lints found so far, by file.
     lints: BTreeMap<FileId, Vec<jailint::Lint>>,
-    /// The syntax diagnostics of the closed workspace files it read, when it was compiled for
-    /// the workspace's diagnostics (see `Cache::set_syntax`).
+    /// The syntax diagnostics of the closed workspace files it read (see `Cache::set_syntax`).
     closed_syntax: BTreeMap<PathBuf, Arc<ClosedSyntax>>,
     /// The lifetime summaries of the compiled program, shared by every lint pass over it.
     summaries: jailint::ProgramSummaries,

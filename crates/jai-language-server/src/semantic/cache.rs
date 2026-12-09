@@ -76,8 +76,7 @@ pub(crate) struct Cache {
     workers: Option<Workers>,
     /// How soon the compiles asked for now are wanted (`set_priority`).
     priority: Priority,
-    /// The closed files the compiles asked for now make the syntax diagnostics of
-    /// (`set_syntax`).
+    /// Which closed files every compile makes the syntax diagnostics of (`set_syntax`).
     syntax: Option<SyntaxOf>,
     /// Compiles handed to the workers (or found already there) so far: a caller that sees it
     /// move knows what it asked for is on its way (`handed_over`).
@@ -409,10 +408,21 @@ impl Cache {
         });
     }
 
-    /// The closed files whose syntax diagnostics the compiles asked for from now on make
-    /// beside them (see `Analysis::closed_syntax`); returns the setting before.
-    pub(crate) fn set_syntax(&mut self, syntax: Option<SyntaxOf>) -> Option<SyntaxOf> {
-        std::mem::replace(&mut self.syntax, syntax)
+    /// Which closed files every compile from now on makes the syntax diagnostics of beside it
+    /// (see `Analysis::closed_syntax`).
+    pub(crate) fn set_syntax(&mut self, syntax: SyntaxOf) {
+        self.syntax = Some(syntax);
+    }
+
+    /// The workspace's folders, the closed files under which compiles make the syntax
+    /// diagnostics of (see `set_syntax`).
+    pub(crate) fn set_syntax_folders(&mut self, folders: Vec<PathBuf>) {
+        if let Some(syntax) = &mut self.syntax {
+            *syntax = SyntaxOf {
+                folders,
+                ..SyntaxOf::new(syntax.limits)
+            };
+        }
     }
 
     /// The priority of the compiles asked for from now on; returns the one before.

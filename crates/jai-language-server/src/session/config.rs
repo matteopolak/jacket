@@ -289,6 +289,13 @@ impl Session {
         self.workspace_folders = keys;
 
         if let Some(env) = self.environment.as_ref() {
+            let identities = self
+                .workspace_folders
+                .iter()
+                .map(|dir| jaic::paths::file_identity(&*env.fs, dir))
+                .collect();
+
+            self.semantic.borrow_mut().set_syntax_folders(identities);
             self.workspace_scanner
                 .borrow_mut()
                 .scan(env, &self.workspace_folders);
@@ -353,10 +360,16 @@ impl Session {
 
     /// A session that also type-checks the open documents against `environment`'s modules.
     pub fn with_environment(limits: Limits, environment: Environment) -> Self {
-        Self {
+        let session = Self {
             environment: Some(environment),
             ..Self::new(limits)
-        }
+        };
+
+        session
+            .semantic
+            .borrow_mut()
+            .set_syntax(crate::semantic::SyntaxOf::new(limits));
+        session
     }
 
     /// The limits the session was made with.

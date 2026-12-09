@@ -126,7 +126,7 @@ impl Analysis {
     }
 
     /// The syntax diagnostics of the closed workspace file `path` it read, made beside the
-    /// compile when it was asked for (see `Cache::set_syntax`).
+    /// compile (see `Cache::set_syntax`).
     pub(crate) fn closed_syntax(&self, path: &Path) -> Option<&Arc<super::ClosedSyntax>> {
         self.closed_syntax.get(path)
     }

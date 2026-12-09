@@ -205,25 +205,23 @@ impl Session {
             let handed = self.handed_over();
 
             jaic::interrupt::arm();
-            self.for_snapshot(&root, || {
-                self.at_priority(semantic::Priority::Idle, || {
-                    let compiled = {
-                        let _background = self.background();
-                        let mut cache = self.semantic.borrow_mut();
-                        let compiled = cache
-                            .analyze(env, &root, &dirs, self.open_buffers())
-                            .is_some();
+            self.at_priority(semantic::Priority::Idle, || {
+                let compiled = {
+                    let _background = self.background();
+                    let mut cache = self.semantic.borrow_mut();
+                    let compiled = cache
+                        .analyze(env, &root, &dirs, self.open_buffers())
+                        .is_some();
 
-                        self.sync_builds(&cache);
-                        compiled
-                    };
+                    self.sync_builds(&cache);
+                    compiled
+                };
 
-                    // The entry's diagnostics are taken from the same compile before the next
-                    // entry's compile can push it out, so it is compiled once.
-                    if compiled && !jaic::interrupt::fired() && self.snapshot_due(&root) {
-                        self.snapshot_program(&root);
-                    }
-                });
+                // The entry's diagnostics are taken from the same compile before the next
+                // entry's compile can push it out, so it is compiled once.
+                if compiled && !jaic::interrupt::fired() && self.snapshot_due(&root) {
+                    self.snapshot_program(&root);
+                }
             });
 
             // Until its compile is back from the workers, the entry stays next.

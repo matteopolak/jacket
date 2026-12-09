@@ -32,7 +32,7 @@ pub(super) struct Job {
     pub(super) parses: SharedParseReuse,
     pub(super) canonical: Arc<CanonCache>,
     pub(super) mode: Mode,
-    /// The closed files whose syntax diagnostics are made beside the compile.
+    /// Which closed files' syntax diagnostics are made beside the compile.
     pub(super) syntax: Option<SyntaxOf>,
 }
 
@@ -41,11 +41,7 @@ impl Job {
     /// when that stop was requested and the compile is partial.
     pub(super) fn compile(self) -> Option<Compiled> {
         // The buffers it is given are the files the editor has open.
-        let open = self
-            .syntax
-            .as_ref()
-            .map(|_| self.files.clone())
-            .unwrap_or_default();
+        let open = self.files.clone();
         let mut compiled = compile(
             &self.env,
             &self.root,
@@ -64,7 +60,7 @@ impl Job {
             let compilers = std::iter::once(&compiled.compiler)
                 .chain(compiled.others.iter().map(|p| &p.compiler));
 
-            compiled.closed_syntax = closed_syntax(compilers, &open, of);
+            compiled.closed_syntax = closed_syntax(compilers, &open, &self.root, of);
         }
 
         Some(compiled)
