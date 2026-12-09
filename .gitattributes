@@ -41,3 +41,7 @@
 
 # Fiber assembly is embedded with include_str!, so jaic writes the same text on every host.
 /crates/jaic/src/fiber/*.s text eol=lf
+
+# The 128-bit scalar tests compare a built program's LF output with these files byte for byte.
+/tests/compiler/semantics/wide-int-ops.expected text eol=lf
+/stdlib/Basic/tests/wide-scalar-printing.stdout text eol=lf
