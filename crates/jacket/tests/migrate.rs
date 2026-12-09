@@ -339,11 +339,11 @@ fn file_list_follows_directory_symlinks_by_its_new_name() {
 }
 
 #[test]
-fn new_array_initializes_by_its_new_name() {
+fn new_and_new_array_initialize_by_the_new_name() {
     assert_migrates(
         "migrate-new-array",
         "#import \"Basic\";\nmain :: () {\n    a := NewArray(4, u8, initialized = false);\n    p := New(int, initialized = false);\n}\n",
-        "#import \"Basic\";\nmain :: () {\n    a := NewArray(4, u8, initialize = false);\n    p := New(int, initialized = false);\n}\n",
+        "#import \"Basic\";\nmain :: () {\n    a := NewArray(4, u8, initialize = false);\n    p := New(int, initialize = false);\n}\n",
     );
 }
 
@@ -565,7 +565,7 @@ main :: () {
 "#,
         r#"#import "Basic";
 main :: () {
-    p := New(int, initialized = false,, allocator = temp);
+    p := New(int, initialize = false,, allocator = temp);
 }
 "#,
     );
