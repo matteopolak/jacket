@@ -52,7 +52,13 @@ pub fn release_free_memory() {
 
         std::thread::Builder::new()
             .name("jailsp-trim".into())
-            .spawn(move || asked.into_iter().for_each(|()| trim()))
+            .spawn(move || {
+                jaic::priority::lower();
+
+                for () in asked {
+                    trim();
+                }
+            })
             .ok()
             .map(|_| ask)
     });

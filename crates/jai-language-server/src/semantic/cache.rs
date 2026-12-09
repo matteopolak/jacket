@@ -398,7 +398,13 @@ impl Cache {
         std::thread::Builder::new()
             .name("jailsp-free".into())
             .stack_size(1 << 30)
-            .spawn(move || freed.into_iter().for_each(drop))
+            .spawn(move || {
+                jaic::priority::lower();
+
+                for compiles in freed {
+                    drop(compiles);
+                }
+            })
             .expect("the thread that frees compiles starts");
         self.workers = Some(Workers {
             jobs: Jobs::new(wake),

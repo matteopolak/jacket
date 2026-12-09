@@ -196,6 +196,9 @@ impl Jobs {
         });
         let (sender, done) = channel();
 
+        // Compiles give way to the editor's thread, and so do the threads they start.
+        jaic::priority::background();
+
         for n in 0..WORKERS {
             let shared = Arc::clone(&shared);
             let sender = sender.clone();
@@ -205,7 +208,10 @@ impl Jobs {
             std::thread::Builder::new()
                 .name(format!("jailsp-compile-{n}"))
                 .stack_size(1 << 30)
-                .spawn(move || work(&shared, &sender, &*wake))
+                .spawn(move || {
+                    jaic::priority::lower();
+                    work(&shared, &sender, &*wake);
+                })
                 .expect("a compile worker thread starts");
         }
 

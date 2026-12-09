@@ -73,6 +73,7 @@ impl StdlibReader {
             .name("jailsp-stdlib".into())
             .stack_size(1 << 30)
             .spawn(move || {
+                jaic::priority::lower();
                 let keys = jaic::paths::CanonCache::default();
                 let sources = Sources::bare(&env, &keys, store.as_deref());
 

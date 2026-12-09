@@ -199,7 +199,10 @@ mod imp {
                 let spawned = std::thread::Builder::new()
                     .name("jaic-parse".into())
                     .stack_size(WORKER_STACK)
-                    .spawn(move || shared.work_loop());
+                    .spawn(move || {
+                        crate::priority::started();
+                        shared.work_loop();
+                    });
 
                 if spawned.is_err() {
                     break;
