@@ -1,7 +1,8 @@
 //! A `long double` computed by compile-time code has the host's format; the program being built
 //! gets the same number in the target's format. The host is replaced (`Options::host`) so the two
 //! formats differ whatever machine runs the test.
-use std::{path::Path, rc::Rc};
+use std::path::Path;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, HostPlatform, Options, VirtualFs};
 use jaic::target::{TargetCpu, TargetOs};
@@ -30,7 +31,7 @@ fn compile(source: &str, host: Option<WideFloat>, target: Option<WideFloat>) -> 
     options.os = TargetOs::Linux;
     options.cpu = TargetCpu::Arm64;
     options.long_double = target;
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
 
     compiler
         .compile_program(Path::new("/main.jai"))

@@ -1,5 +1,5 @@
 //! The sidecar records checked instances and lowering choices, never sketches or failures.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::ide::lifetimes::{LifetimeBody, LifetimeEvent as Event, LifetimeOperand};
 use jaic::ide::{IdeFacts, IdeRoot};
@@ -11,7 +11,7 @@ fn compile(source: &str, lint: bool, broken: bool) -> Compiler {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = lint;

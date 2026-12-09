@@ -1,8 +1,10 @@
 //! Auto-import completion: stdlib modules, the project's modules and files, where the edit goes,
 //! what is left out, ranking and the setting.
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use jai_language_server::{CompletionItem, CompletionList, JsonSession, Limits, Position, Session};
+use jaic::shared::Lock;
 use serde_json::{Value, json};
 use test_support::lsp::{end_of, environment_at, modules_environment, project, uri_of};
 
@@ -1087,14 +1089,12 @@ fn prefixed_alias_completion_keeps_forwarded_docs_and_case_insensitive_matching(
 /// Every stdlib file is read once for the first completion, also the ones the program loads.
 #[test]
 fn first_completion_scans_each_stdlib_file_once() {
-    use std::cell::RefCell;
     use std::collections::BTreeMap;
-    use std::rc::Rc;
 
     use jaic::sema::{FileSystem, NativeFs};
 
     #[derive(Default)]
-    struct Counting(RefCell<BTreeMap<PathBuf, usize>>);
+    struct Counting(Lock<BTreeMap<PathBuf, usize>>);
 
     impl FileSystem for Counting {
         fn read(&self, path: &Path) -> Option<Vec<u8>> {
@@ -1132,7 +1132,7 @@ fn first_completion_scans_each_stdlib_file_once() {
             ("stdlib/Other/module.jai", "alpha_symbol :: 2;"),
         ],
     );
-    let fs = Rc::new(Counting::default());
+    let fs = Arc::new(Counting::default());
     let mut environment = environment_at(dir.join("stdlib"), None);
 
     environment.fs = fs.clone();

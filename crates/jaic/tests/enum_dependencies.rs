@@ -1,5 +1,5 @@
 //! Enum dependency, ordering and invalid-program regressions.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use test_support::bootstrap;
@@ -38,7 +38,7 @@ fn ide_forward_member_navigation_preserves_declaration_locations() {
     let mut fs = VirtualFs::default();
 
     fs.insert("/app/main.jai", source.as_bytes());
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
 
     c.ed.record(jaic::ide::IdeFacts::new(vec![jaic::ide::IdeRoot::under(
         "/app/",

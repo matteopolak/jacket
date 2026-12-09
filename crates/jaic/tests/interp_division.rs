@@ -1,6 +1,6 @@
 //! Integer division and remainder as the interpreter runs them: signed and unsigned at every
 //! width, `MIN / -1`, truncation toward zero, and division by zero.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 
@@ -10,7 +10,7 @@ fn compile(source: &str) -> Result<(), String> {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
 
     c.compile_sources(&[ProgramSource::String(source.into())])
         .map_err(|e| e.render(&c.src.sources))

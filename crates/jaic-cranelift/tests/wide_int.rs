@@ -1,7 +1,7 @@
 //! `s128` and `u128` division and float conversions in Cranelift's objects for the x86-64 targets
 //! that call compiler-rt for them: its routines take and return 128-bit values, which need LLVM's
 //! calling convention. (Windows takes them from Runtime_Support instead.)
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::{TargetCpu, TargetOs};
@@ -32,7 +32,7 @@ fn program(os: TargetOs) -> Compiler {
     let mut fs = VirtualFs::default();
 
     fs.insert("/app/main.jai", SOURCE.as_bytes());
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
 
     if let Err(e) = c.compile_sources(&[ProgramSource::File("/app/main.jai".into())]) {
         panic!("{}", e.render(&c.src.sources));

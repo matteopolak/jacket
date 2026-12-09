@@ -1,5 +1,5 @@
 //! Startup options checked against the actual runtime library.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 use jaic::target::{TargetCpu, TargetOs};
@@ -14,7 +14,7 @@ fn compile(entry: bool, backtrace: bool) -> (Compiler, jaic::sema::Result<()>) {
     options.backtrace_on_crash = backtrace;
     options.set_stdlib(&jaic::sema::NativeFs, &library);
     options.import_paths = vec![library];
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
     let result = compiler.compile_sources(&[ProgramSource::String(
         "R :: #import \"Runtime_Support\"; main :: () { ctx := R.__jai_runtime_init(0, null); R.__jai_runtime_fini(ctx); }".into(),
     )]);
@@ -73,7 +73,7 @@ fn early_host_query_does_not_poison_later_compile_time_context() {
 
     options.set_stdlib(&NativeFs, &library);
     options.import_paths = vec![library];
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
     let result = compiler.compile_sources(&[ProgramSource::String(
         r#"HOST :: #run,host -> bool { return true; };
 #if HOST #run contract();

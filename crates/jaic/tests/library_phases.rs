@@ -1,6 +1,7 @@
 //! Required target libraries and embedding host services have separate phases.
-use std::{cell::Cell, rc::Rc};
+use std::sync::Arc;
 
+use jaic::shared::Shared;
 use jaic::{
     interp::{Host, Interp},
     ir,
@@ -9,7 +10,7 @@ use jaic::{
 };
 
 struct Observer {
-    calls: Rc<Cell<usize>>,
+    calls: Shared<usize>,
     value: Box<i64>,
 }
 
@@ -35,7 +36,7 @@ impl Host for Observer {
     }
 }
 
-fn compiler(cross_os: bool, cross_cpu: bool) -> (Compiler, Rc<Cell<usize>>) {
+fn compiler(cross_os: bool, cross_cpu: bool) -> (Compiler, Shared<usize>) {
     let mut options = Options::host();
 
     options.runtime_support = false;
@@ -56,8 +57,8 @@ fn compiler(cross_os: bool, cross_cpu: bool) -> (Compiler, Rc<Cell<usize>>) {
         };
     }
 
-    let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
-    let calls = Rc::new(Cell::new(0));
+    let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
+    let calls = Shared::new(0);
 
     compiler.ct.interp = Interp::new(
         Box::new(Observer {

@@ -3,10 +3,10 @@
 //! Needs the `lsp` feature.
 
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jai_language_server::{DocumentUri, Environment, Limits, Position, Range, Session};
-use jaic::sema::{FileSystem, Options, VirtualFs};
+use jaic::sema::{Options, SharedFs, VirtualFs};
 use jaic::target::TargetOs;
 
 use crate::tmp::TempDir;
@@ -36,7 +36,7 @@ pub fn environment() -> Environment {
 pub fn environment_at(stdlib: PathBuf, os: Option<TargetOs>) -> Environment {
     Environment {
         services: None,
-        fs: Rc::new(jaic::sema::NativeFs),
+        fs: Arc::new(jaic::sema::NativeFs),
         options: Box::new(move |_| {
             let mut options = Options::host();
 
@@ -60,7 +60,7 @@ pub fn modules_environment(os: Option<TargetOs>) -> Environment {
 
     Environment {
         services: None,
-        fs: std::rc::Rc::new(jaic::sema::NativeFs),
+        fs: Arc::new(jaic::sema::NativeFs),
         options: Box::new(move |main| {
             let mut options = jaic::sema::Options::host();
 
@@ -81,7 +81,7 @@ pub fn modules_environment(os: Option<TargetOs>) -> Environment {
 pub fn lean_environment() -> Environment {
     Environment {
         services: None,
-        fs: std::rc::Rc::new(jaic::sema::NativeFs),
+        fs: Arc::new(jaic::sema::NativeFs),
         options: Box::new(|_| {
             let mut options = jaic::sema::Options::host();
 
@@ -106,15 +106,11 @@ pub fn virtual_session(
         fs.insert(path, text.as_bytes());
     }
 
-    session_over(Rc::new(fs), import_paths, preload)
+    session_over(Arc::new(fs), import_paths, preload)
 }
 
 /// [`virtual_session`] over any file system.
-pub fn session_over(
-    fs: Rc<dyn FileSystem>,
-    import_paths: &[&str],
-    preload: Option<&str>,
-) -> Session {
+pub fn session_over(fs: SharedFs, import_paths: &[&str], preload: Option<&str>) -> Session {
     let import_paths: Vec<PathBuf> = import_paths.iter().map(PathBuf::from).collect();
     let preload = preload.map(PathBuf::from);
 

@@ -3,7 +3,7 @@ mod registers_source;
 
 mod cpuid {
     //! Real x64 instruction execution, compared to independent native C SDK queries.
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
     use jaic::target::TargetCpu;
@@ -24,7 +24,7 @@ mod cpuid {
 
         options.cpu = TargetCpu::X64;
         options.runtime_support = false;
-        let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
 
         if let Err(e) = c.compile_sources(&[ProgramSource::String(
             include_str!("../../../tests/compiler/semantics/cpuid.jai").into(),
@@ -89,7 +89,7 @@ mod cpuid {
 
         options.cpu = TargetCpu::X64;
         options.runtime_support = false;
-        let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
 
         c.compile_sources(&[ProgramSource::String(
             include_str!("../../../tests/compiler/semantics/cpuid.jai").into(),
@@ -164,7 +164,7 @@ mod cpuid {
 mod cpuid_leaf_zero {
     //! O0/O2 CPUID codegen and native comparison against the public C intrinsic.
     #[cfg(any(target_arch = "x86_64", target_os = "macos"))]
-    use std::{process::Command, rc::Rc};
+    use std::{process::Command, sync::Arc};
 
     #[cfg(any(target_arch = "x86_64", target_os = "macos"))]
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
@@ -190,7 +190,7 @@ mod cpuid_leaf_zero {
         options.cpu = TargetCpu::X64;
         options.runtime_support = false;
         options.stack_trace = false;
-        let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
 
         c.compile_sources(&[ProgramSource::String(
             include_str!("../../../tests/compiler/semantics/cpuid-leaf-zero.jai").into(),
@@ -261,7 +261,7 @@ mod cpuid_leaf_zero {
 
 mod xgetbv {
     //! Real XGETBV object code across x64 ABIs, plus CPUID-guarded native controls.
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
     use jaic::target::TargetCpu;
@@ -277,7 +277,7 @@ mod xgetbv {
 
         options.cpu = TargetCpu::X64;
         options.runtime_support = false;
-        let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
 
         if let Err(e) = c.compile_sources(&[ProgramSource::String(
             include_str!("../../../tests/compiler/semantics/xgetbv.jai").into(),
@@ -439,7 +439,7 @@ mod registers {
 
 mod x86_machine {
     //! Explicit architectural opcodes and actual CPUID-guarded native x64 execution.
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
     use jaic::target::TargetCpu;
@@ -457,7 +457,7 @@ mod x86_machine {
         options.cpu = TargetCpu::X64;
         options.runtime_support = false;
         options.stack_trace = false;
-        let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
 
         c.compile_sources(&[ProgramSource::String(
             r#"
@@ -534,7 +534,7 @@ mod x86_machine {
         options.cpu = TargetCpu::X64;
         options.runtime_support = false;
         options.stack_trace = false;
-        let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
 
         if let Err(e) = c.compile_sources(&[ProgramSource::String(
             include_str!("../../../tests/compiler/semantics/x86-machine.jai").into(),
@@ -661,7 +661,7 @@ mod string_compare {
     //! The SSE4.2 string compares lower to one shared helper per control byte, not to a
     //! per-element expansion at each use: LLVM's machine passes grow quadratically with the
     //! length of a block, and 174 expanded uses took minutes to compile at -O2.
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
     use jaic_llvm::{OptLevel, emit_object};
@@ -700,7 +700,7 @@ mod string_compare {
         let mut options = Options::host();
 
         options.runtime_support = false;
-        let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
 
         if let Err(e) = c.compile_sources(&[ProgramSource::String(source())]) {
             panic!("{}", e.render(&c.src.sources));

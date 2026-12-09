@@ -110,7 +110,6 @@ pub(crate) mod using;
 pub(crate) mod wide;
 
 use std::path::PathBuf;
-use std::rc::Rc;
 use std::sync::Arc;
 
 /// The `#asm` instruction table, for editors (`jailsp`).
@@ -124,7 +123,7 @@ pub use import_trace::{FailedAssert, ImportEdge, ImportTrace};
 pub use meta_state::MetaState;
 pub use module_rank::{ModuleRanking, Rank, count_importers};
 pub use modules::{
-    BootstrapModule, FileSystem, NativeFs, PackageImports, VirtualFs, content_stamp,
+    BootstrapModule, FileSystem, NativeFs, PackageImports, SharedFs, VirtualFs, content_stamp,
     find_module_in, import_entry,
 };
 pub use name_caches::NameCaches;
@@ -677,6 +676,15 @@ pub enum ProvidedKind {
     FullText,
 }
 
+// A compile is built on one thread and may be read or extended on another (the language server's
+// workers hand finished compiles to its main thread), so it must stay `Send`.
+const _: fn() = || {
+    fn send<T: Send>() {
+    }
+
+    send::<Compiler>();
+};
+
 /// The state of one compile, split by concern. Checking is demand-driven (see the module docs); each field holds one part of the work.
 pub struct Compiler {
     /// What compile-time code has done: the interpreter and the top-level `#run`s and `#assert`s.
@@ -755,7 +763,7 @@ impl Compiler {
     }
 
     /// Creates a compiler that reads sources through `fs`, with the root scope and the built-in declarations set up. The interpreter's step budget is `options.eval_step_limit`.
-    pub fn new(options: Options, fs: Rc<dyn FileSystem>) -> Self {
+    pub fn new(options: Options, fs: SharedFs) -> Self {
         body_probe::init();
         speculative::init();
         let cross_target = options.is_cross_build();

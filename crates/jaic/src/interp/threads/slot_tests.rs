@@ -2,7 +2,7 @@
 //!
 //! The POSIX tests are a macro so the inline scheduler (`threads_inline_tests.rs`) runs the
 //! same ones.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::sema::{Compiler, Options, ProgramSource, VirtualFs};
 
@@ -12,7 +12,7 @@ fn slots_after(source: &str) -> usize {
     let mut options = Options::host();
 
     options.runtime_support = false;
-    let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+    let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
     let source = format!("{source}\n#assert check();\n");
 
     if let Err(error) = compiler.compile_sources(&[ProgramSource::String(source)]) {

@@ -1,14 +1,14 @@
 //! Playground entry point: compile and run a set of files with the `jaic` core.
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::build::{BuildEnv, Workspaces};
 use jaic::diagnostics::{Code, Diagnostic, Severity};
 use jaic::interp::{Host, SandboxHost, SharedHost};
 use jaic::project::ProgramInputs;
-use jaic::sema::{Compiler, FileSystem, Options, VirtualFs};
+use jaic::sema::{Compiler, FileSystem, Options, SharedFs, VirtualFs};
+use jaic::shared::Shared;
 use jaic::source::Span;
 use jaic::target::TargetOs;
 use serde_json::json;
@@ -281,7 +281,7 @@ fn run_styled(
         return result;
     }
 
-    let fs: Rc<dyn FileSystem> = Rc::new(workspace_fs(files, library_root.is_none()));
+    let fs: SharedFs = Arc::new(workspace_fs(files, library_root.is_none()));
     let stdlib = if let Some(root) = library_root {
         let valid = !root.contains(['\\', ':', '\0'])
             && root
@@ -303,14 +303,11 @@ fn run_styled(
     } else {
         PathBuf::from(STDLIB_ROOT)
     };
-    let host = Rc::new(RefCell::new(SandboxHost::with_files(
-        fs.clone(),
-        WORKSPACE_ROOT,
-    )));
+    let host = Shared::new(SandboxHost::with_files(fs.clone(), WORKSPACE_ROOT));
     // Metaprogram workspaces are checked (no output backend in the browser).
     let workspace_host = host.clone();
     let reports = host.clone();
-    let workspace_errors = Rc::new(RefCell::new(Vec::<String>::new()));
+    let workspace_errors = Shared::new(Vec::<String>::new());
     let collected_errors = workspace_errors.clone();
 
     if let Some(input) = &io.stdin {

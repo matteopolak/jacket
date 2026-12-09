@@ -5,7 +5,7 @@
 //! `postgres://postgres@127.0.0.1:5432/jai_typed_test`. The describe worker reads the variable
 //! itself, so it has to be set for the whole test run.
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use jai_language_server::services::EditorServices;
@@ -53,10 +53,12 @@ fn a_bad_column_is_reported_once_the_describe_answer_arrives() {
     let dir = test_support::lsp::project("pg-typed-editor", &[("main.jai", PROGRAM)]);
     let mut environment = test_support::lsp::environment();
 
-    environment.services = Some(Rc::new(EditorServices::new(Services::new(ServiceConfig {
-        jaic: Some(jaic),
-        ..ServiceConfig::default()
-    }))));
+    environment.services = Some(Arc::new(EditorServices::new(Services::new(
+        ServiceConfig {
+            jaic: Some(jaic),
+            ..ServiceConfig::default()
+        },
+    ))));
     let mut s = Session::with_environment(Limits::default(), environment);
 
     s.set_workspace_folders(vec![dir.to_path_buf()]);
@@ -113,10 +115,12 @@ fn a_typed_row_hovers_as_its_columns() {
     let dir = test_support::lsp::project("pg-typed-hover", &[("main.jai", ROW_PROGRAM)]);
     let mut environment = test_support::lsp::environment();
 
-    environment.services = Some(Rc::new(EditorServices::new(Services::new(ServiceConfig {
-        jaic: Some(jaic),
-        ..ServiceConfig::default()
-    }))));
+    environment.services = Some(Arc::new(EditorServices::new(Services::new(
+        ServiceConfig {
+            jaic: Some(jaic),
+            ..ServiceConfig::default()
+        },
+    ))));
     let mut s = Session::with_environment(Limits::default(), environment);
 
     s.set_workspace_folders(vec![dir.to_path_buf()]);

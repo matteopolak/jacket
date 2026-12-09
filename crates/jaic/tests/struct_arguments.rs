@@ -1,6 +1,6 @@
 mod bindings {
     //! Typed generic-struct argument inference, without application code.
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 
@@ -20,7 +20,7 @@ mod bindings {
         "
             .as_bytes(),
         );
-        let mut c = Compiler::new(options, Rc::new(fs));
+        let mut c = Compiler::new(options, Arc::new(fs));
 
         c.compile_sources(&[ProgramSource::String(source.into())])
             .map_err(|e| e.render(&c.src.sources))

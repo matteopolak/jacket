@@ -2,7 +2,7 @@
 use std::{
     path::{Path, PathBuf},
     process::Command,
-    rc::Rc,
+    sync::Arc,
 };
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
@@ -21,7 +21,7 @@ fn emit(triple: &str, cpu: TargetCpu, level: OptLevel, dir: &Path) -> PathBuf {
     options.cpu = cpu;
     options.runtime_support = false;
     options.stack_trace = false;
-    let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+    let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
 
     if let Err(error) = compiler.compile_sources(&[ProgramSource::String(SOURCE.into())]) {
         panic!("{}", error.render(&compiler.src.sources));

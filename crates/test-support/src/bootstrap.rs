@@ -1,5 +1,6 @@
 //! A deliberately scoped prelude for tests: the reflection fields they need, not a substitute for
 //! integrated prelude verification. Needs the `compiler` feature.
+use std::sync::Arc;
 
 /// The prelude source.
 pub const BOOTSTRAP: &str = r"
@@ -34,7 +35,7 @@ pub fn compiler_with(extra: &str, mut fs: jaic::sema::VirtualFs) -> jaic::sema::
         "/lib/prelude/module.jai",
         format!("{BOOTSTRAP} {extra}").as_bytes(),
     );
-    jaic::sema::Compiler::new(options, std::rc::Rc::new(fs))
+    jaic::sema::Compiler::new(options, Arc::new(fs))
 }
 
 /// Compile `source` as one string program over [`BOOTSTRAP`]; the compiler is returned for

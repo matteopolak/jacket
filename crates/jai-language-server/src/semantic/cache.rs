@@ -9,7 +9,7 @@ use jaic::ide::lint_compile::CheckLimits;
 use jaic::source::FileId;
 use jaic::target::TargetOs;
 
-use super::compile::{Compiled, Mode, Shared, compile};
+use super::compile::{Compiled, Mode, Reuse, compile};
 use super::doc_map::Place;
 use super::parses::parse_error;
 use super::{
@@ -27,7 +27,7 @@ pub(crate) struct Cache {
     retired: Vec<Analysis>,
     /// Canonical forms of the paths asked about, by requests and by every compile (their file
     /// systems share it), so the file system is not asked again; `forget_paths` empties it.
-    canonical: Rc<jaic::paths::CanonCache>,
+    canonical: Arc<jaic::paths::CanonCache>,
     /// Programs compiled so far.
     compiles: usize,
     /// Parsed files compiles share: most files are the same from one compile to the next.
@@ -56,7 +56,7 @@ impl Default for Cache {
         Cache {
             entries: Vec::new(),
             retired: Vec::new(),
-            canonical: Rc::default(),
+            canonical: Arc::default(),
             compiles: 0,
             parses: shared_parses(),
             untrusted: false,
@@ -881,7 +881,7 @@ impl Cache {
             &given_dirs,
             files,
             os,
-            Shared {
+            Reuse {
                 parses: &self.parses,
                 canonical: &self.canonical,
             },

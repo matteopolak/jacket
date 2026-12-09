@@ -48,6 +48,8 @@ pub(crate) fn relative(from: &Path, target: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
 
     #[test]
@@ -95,7 +97,7 @@ mod tests {
             Limits::default(),
             Environment {
                 services: None,
-                fs: std::rc::Rc::new(jaic::sema::NativeFs),
+                fs: Arc::new(jaic::sema::NativeFs),
                 options: Box::new(|_| jaic::sema::Options::host()),
             },
         );

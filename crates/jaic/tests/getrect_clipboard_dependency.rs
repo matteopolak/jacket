@@ -1,5 +1,6 @@
 //! The text actions compile to the clipboard calls of the Linux backend; nothing is executed.
-use std::{path::PathBuf, rc::Rc};
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options};
 use jaic::target::{TargetCpu, TargetOs};
@@ -15,7 +16,7 @@ fn public_getrect_text_actions_reach_canonical_linux_clipboard_calls() {
         options.cpu = cpu;
         options.preload = Some(root.join("stdlib/prelude/module.jai"));
         options.import_paths = vec![root.join("stdlib")];
-        let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+        let mut compiler = Compiler::new(options, Arc::new(NativeFs));
         let input = root.join("stdlib/GetRect/tests/clipboard-text-actions-linux.jai");
 
         if let Err(error) = compiler.compile_program(&input) {

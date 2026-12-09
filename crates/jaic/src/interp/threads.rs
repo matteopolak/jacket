@@ -154,8 +154,8 @@ mod pthread_name_tests {
 
 #[cfg(test)]
 mod worker_lifetime_tests {
-    use std::rc::Rc;
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
 
     #[cfg(windows)]
@@ -168,7 +168,7 @@ mod worker_lifetime_tests {
     fn compiler_keeps_its_owned_state_alive_through_interpreter_teardown() {
         struct LifetimeHost {
             source: std::sync::Weak<str>,
-            alive: Rc<std::cell::Cell<bool>>,
+            alive: Arc<AtomicBool>,
         }
 
         impl Host for LifetimeHost {
@@ -192,16 +192,17 @@ mod worker_lifetime_tests {
 
         impl Drop for LifetimeHost {
             fn drop(&mut self) {
-                self.alive.set(self.source.upgrade().is_some());
+                self.alive
+                    .store(self.source.upgrade().is_some(), Ordering::Relaxed);
             }
         }
 
-        let mut compiler = Compiler::new(Options::host(), Rc::new(VirtualFs::default()));
+        let mut compiler = Compiler::new(Options::host(), Arc::new(VirtualFs::default()));
         let source: Arc<str> = "main :: () {}".into();
         let weak = Arc::downgrade(&source);
 
         compiler.src.sources.add("lifetime-order.jai", source);
-        let alive = Rc::new(std::cell::Cell::new(false));
+        let alive = Arc::new(AtomicBool::new(false));
 
         compiler.ct.interp.set_host(Box::new(LifetimeHost {
             source: weak,
@@ -209,7 +210,7 @@ mod worker_lifetime_tests {
         }));
         drop(compiler);
         assert!(
-            alive.get(),
+            alive.load(Ordering::Relaxed),
             "compiler state must outlive interpreter shutdown and worker joins"
         );
     }
@@ -218,7 +219,7 @@ mod worker_lifetime_tests {
         let mut options = Options::host();
 
         options.runtime_support = false;
-        let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
         let source = format!(
             r"
 CreateThread :: (security:*void, stack:u64, entry:*void, argument:*void, flags:u32, id:*u32)->u64 #foreign;
@@ -308,7 +309,7 @@ worker :: (argument:*void)->u32 #c_call {{ Sleep(0xffff_ffff); return 17; }}
         let mut options = Options::host();
 
         options.runtime_support = false;
-        let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
         let (foreign, call) = if cfg!(windows) {
             (
                 "pause :: (milliseconds:u32,alertable:s32)->u32 #foreign \"SleepEx\";",

@@ -1,4 +1,6 @@
 //! Native transport only. The library and wasm caller never touch stdio.
+use std::sync::Arc;
+
 /// How long input must be quiet before the diagnostics of the edits so far are computed and
 /// published: a quarter of the last publication's time, within these bounds. Checks stop for
 /// newer interactive input; debouncing also avoids starting them for every keystroke. Edits
@@ -547,10 +549,10 @@ fn native_environment(stdlib: std::path::PathBuf) -> jai_language_server::Enviro
     let services = jaic::service::Services::new(jaic::service::ServiceConfig::default());
 
     jai_language_server::Environment {
-        services: Some(std::rc::Rc::new(
+        services: Some(Arc::new(
             jai_language_server::services::EditorServices::new(services),
         )),
-        fs: std::rc::Rc::new(jaic::sema::NativeFs),
+        fs: Arc::new(jaic::sema::NativeFs),
         options: Box::new(move |main| {
             let inputs =
                 jaic::project::ProgramInputs::for_file(&jaic::sema::NativeFs, main, &stdlib);

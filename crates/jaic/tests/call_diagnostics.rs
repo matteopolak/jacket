@@ -1,5 +1,5 @@
 //! Ordinary variadic header/call diagnostics; no native execution.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use test_support::bootstrap;
@@ -60,7 +60,7 @@ fn module_type_arguments_do_not_bypass_c_variadic_header_validation() {
 
     options.runtime_support = false;
     options.import_paths = vec!["/call-tests/modules".into()];
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
     let error = c
         .compile_program(std::path::Path::new("/call-tests/main.jai"))
         .expect_err("invalid imported C signature must diagnose");
@@ -89,7 +89,7 @@ fn valid_c_varargs_and_baked_type_packs_are_distinct_from_jai_runtime_packs() {
 
     options.runtime_support = false;
     options.preload = Some("/call-tests/prelude/module.jai".into());
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
 
     if let Err(error) = c.compile_sources(&[ProgramSource::String(source.into())]) {
         panic!("{}", error.render(&c.src.sources));

@@ -1,5 +1,5 @@
 //! Runtime conditional callables retain lexical else headers, not TypeId-global metadata.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, VirtualFs};
 use test_support::compiler::compile_rendered;
@@ -79,7 +79,7 @@ fn else_default_keeps_its_private_loaded_file_scope() {
 
     options.runtime_support = false;
     options.import_paths = vec!["/lib".into()];
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
 
     if let Err(error) = c.compile_program(std::path::Path::new("/main.jai")) {
         panic!("{}", error.render(&c.src.sources));

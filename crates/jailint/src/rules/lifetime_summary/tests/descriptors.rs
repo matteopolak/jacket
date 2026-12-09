@@ -1,4 +1,6 @@
 //! Descriptor reconstruction must preserve the storage selected by its data pointer.
+use std::sync::Arc;
+
 use super::*;
 
 #[test]
@@ -9,7 +11,7 @@ fn returned_descriptors_join_storage_origins_across_return_slots() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -101,7 +103,7 @@ fn nested_record_fields_keep_distinct_origins_after_copies_and_ir_release() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;

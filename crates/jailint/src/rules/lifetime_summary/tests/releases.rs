@@ -1,4 +1,6 @@
 //! A body that frees storage reachable from a parameter releases that argument.
+use std::sync::Arc;
+
 use super::*;
 
 pub(super) fn summaries(source: &str) -> (Compiler, Summaries) {
@@ -7,7 +9,7 @@ pub(super) fn summaries(source: &str) -> (Compiler, Summaries) {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;

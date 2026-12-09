@@ -1,5 +1,5 @@
 //! Declaration metadata must not be selected by structural procedure `TypeId`.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource};
 use test_support::compiler::{bare_compiler, compile_with_prelude as compile};
@@ -229,7 +229,7 @@ fn filtered_module_alias_defaults_evaluate_in_the_declaring_private_scope() {
 
     options.runtime_support = false;
     options.import_paths = vec!["/lib".into()];
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
 
     compiler
         .compile_program(std::path::Path::new("/app/main.jai"))

@@ -1,13 +1,12 @@
 //! Workspace state, the events a metaprogram receives and the registry's shared data.
-use std::cell::RefCell;
 use std::collections::VecDeque;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use super::option_snapshot;
 use super::settings::{BuildEnv, BuildSettings, PendingLink};
 use crate::records::Records;
 use crate::sema::{Compiler, ProgramSource, ProvidedImport};
+use crate::shared::Shared;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Stage {
@@ -193,4 +192,4 @@ pub(super) struct DataSegment {
 }
 
 /// A workspace registry shared by the compiler and the metaprogram that drives it.
-pub type SharedWorkspaces = Rc<RefCell<Workspaces>>;
+pub type SharedWorkspaces = Shared<Workspaces>;

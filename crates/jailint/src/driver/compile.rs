@@ -1,8 +1,6 @@
 //! Compile one root with lint facts, or for the platform-leak pass.
-use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use jaic::build::{SharedWorkspaces, WorkspaceObserver};
@@ -12,7 +10,8 @@ use jaic::interp::SandboxHost;
 use jaic::parser::SharedParseReuse;
 use jaic::paths::CanonCache;
 use jaic::project::{Program, Root};
-use jaic::sema::{Compiler, FileSystem, ProgramSource};
+use jaic::sema::{Compiler, ProgramSource, SharedFs};
+use jaic::shared::Shared;
 use jaic::target::{TargetCpu, TargetOs};
 
 use super::Options;
@@ -28,7 +27,7 @@ pub(super) struct RunCaches {
 }
 
 /// Compilers of finished workspaces, with whether each failed.
-pub(super) type Finished = Rc<RefCell<Vec<(Box<Compiler>, bool)>>>;
+pub(super) type Finished = Shared<Vec<(Box<Compiler>, bool)>>;
 
 /// Collects the compilers of the workspaces a metaprogram creates, with lint facts on.
 struct Collect {
@@ -57,13 +56,13 @@ pub(super) struct Compiled {
     pub(super) compiler: Box<Compiler>,
     pub(super) workspaces: SharedWorkspaces,
     pub(super) done: Finished,
-    pub(super) reports: Rc<RefCell<Vec<String>>>,
+    pub(super) reports: Shared<Vec<String>>,
     /// The first error of the root's own compile, as text.
     pub(super) error: Option<String>,
     /// The same error as the compiler reported it.
     pub(super) stopping: Option<Box<jaic::diagnostics::Diagnostic>>,
     /// The host of every compiler of the root, which knows when the wall-clock limit passed.
-    pub(super) host: Rc<RefCell<SandboxHost>>,
+    pub(super) host: Shared<SandboxHost>,
 }
 
 /// Compile `root` for `os` and `cpu` (the options' own when `None`). With a
@@ -94,7 +93,7 @@ pub(super) fn compile_root(
     }
 
     copts.use_program(&jaic::sema::NativeFs, &anchored);
-    let fs: Rc<dyn FileSystem> = Rc::new(RootedFs {
+    let fs: SharedFs = Arc::new(RootedFs {
         resolved: shared.resolved.clone(),
         base: main_dir.clone(),
         overlay: options
@@ -110,16 +109,16 @@ pub(super) fn compile_root(
     let roots: Vec<IdeRoot> =
         report.map_or_else(Vec::new, |r| r.iter().map(IdeRoot::under).collect());
     let lint = report.is_some();
-    let done = Rc::new(RefCell::new(Vec::new()));
-    let reports = Rc::new(RefCell::new(Vec::<String>::new()));
+    let done = Finished::default();
+    let reports = Shared::<Vec<String>>::default();
     let sink = reports.clone();
     let mut started = LintCompile::start(LintSetup {
         fs: fs.clone(),
         options: copts,
-        host: Rc::new(RefCell::new(SandboxHost::with_files(
+        host: Shared::new(SandboxHost::with_files(
             fs.clone(),
             &main_dir.to_string_lossy(),
-        ))),
+        )),
         observer: Some(Box::new(Collect {
             roots: roots.clone(),
             lint,

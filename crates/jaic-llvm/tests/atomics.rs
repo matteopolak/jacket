@@ -1,7 +1,7 @@
 //! Backend/runtime regressions using original declarations and a native C driver.
 #[cfg(unix)]
 use std::process::Command;
-use std::{path::PathBuf, rc::Rc};
+use std::{path::PathBuf, sync::Arc};
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::{TargetCpu, TargetOs};
@@ -86,7 +86,7 @@ fn object(dir: &std::path::Path, wasm: bool, optimized: bool) -> PathBuf {
         options.cpu = TargetCpu::Wasm;
     }
 
-    let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+    let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
 
     if let Err(e) = compiler.compile_sources(&[ProgramSource::String(SOURCE.into())]) {
         panic!("{}", e.render(&compiler.src.sources));
@@ -241,7 +241,7 @@ fn a_64_bit_compare_and_swap_compiles_unoptimized_for_i686() {
 
     options.runtime_support = false;
     target.apply(&mut options);
-    let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+    let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
 
     if let Err(e) = compiler.compile_sources(&[ProgramSource::String(SOURCE.into())]) {
         panic!("{}", e.render(&compiler.src.sources));
@@ -266,7 +266,7 @@ fn i686_stack_slots_for_64_bit_values_are_8_aligned() {
 
     options.runtime_support = false;
     target.apply(&mut options);
-    let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+    let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
     let source = r#"
 atomic_exchange :: (pointer: *$T, new: T) -> T #intrinsic;
 #program_export "swap_local"
@@ -305,7 +305,7 @@ fn wasm_cannot_silently_disable_required_atomics() {
     options.runtime_support = false;
     options.os = TargetOs::Wasm;
     options.cpu = TargetCpu::Wasm;
-    let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+    let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
 
     compiler
         .compile_sources(&[ProgramSource::String(SOURCE.into())])

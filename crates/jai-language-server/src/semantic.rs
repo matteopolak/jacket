@@ -18,7 +18,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use jaic::ide::IdeLayout;
-use jaic::sema::{Compiler, FileSystem, Options};
+use jaic::sema::{Compiler, Options, SharedFs};
+use jaic::service::ServiceProvider;
+use jaic::shared::Shared;
 use jaic::source::FileId;
 use jaic::target::TargetOs;
 
@@ -35,12 +37,12 @@ pub(crate) use self::shift::Shift;
 /// document, and compiler options for a main file (import paths, Preload, target).
 pub struct Environment {
     /// Reads files that are not open documents.
-    pub fs: Rc<dyn FileSystem>,
+    pub fs: SharedFs,
     /// The compiler options for the main file at the given path.
     pub options: Box<dyn Fn(&Path) -> Options>,
     /// Compile-time services for trusted workspaces (`services::EditorServices`); `None`
     /// answers every call as unavailable.
-    pub services: Option<Rc<dyn jaic::service::ServiceProvider>>,
+    pub services: Option<Arc<dyn ServiceProvider>>,
 }
 
 /// Observed semantic analysis coverage, without source text or diagnostic payloads.
@@ -202,7 +204,7 @@ pub(crate) struct Analysis {
     files: BTreeMap<PathBuf, Arc<[u8]>>,
     /// The paths the compile and the queries since asked about: a buffer outside them can
     /// change without the compile going stale.
-    reads: Rc<RefCell<Reads>>,
+    reads: Shared<Reads>,
     /// The compile got far enough to record scopes and names (the text parsed), so its facts
     /// can answer for an edit that left the code before the cursor alone.
     usable: bool,

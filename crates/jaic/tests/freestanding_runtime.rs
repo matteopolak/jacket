@@ -1,5 +1,5 @@
 //! `Runtime_Support` on `OS == .NONE`: no libc, no system entry point (docs/native/embedded.md).
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 use jaic::target::{TargetCpu, TargetOs};
@@ -15,7 +15,7 @@ fn compile(source: &str) -> (Compiler, jaic::sema::Result<()>) {
     options.runtime_initialization = true;
     options.set_stdlib(&NativeFs, &library);
     options.import_paths = vec![library];
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
     let result = compiler.compile_sources(&[ProgramSource::String(source.into())]);
 
     (compiler, result)

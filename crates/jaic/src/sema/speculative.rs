@@ -199,10 +199,10 @@ impl Shift {
 }
 
 /// Takes a change back out of a shared table when a speculative body ends.
-type Undo = Box<dyn FnOnce(&mut Compiler)>;
+type Undo = Box<dyn FnOnce(&mut Compiler) + Send>;
 
 /// A write to shared state a speculative body leaves for its commit.
-type Op = Box<dyn FnOnce(&mut Compiler, &Shift)>;
+type Op = Box<dyn FnOnce(&mut Compiler, &Shift) + Send>;
 
 /// How many globals the speculative body being checked has asked for so far (0 when none is).
 pub(super) fn local_globals_len() -> usize {
@@ -215,7 +215,7 @@ pub(super) fn local_globals_len() -> usize {
 
 /// Leave `op` for the commit of the speculative body being checked. `false`: not speculating, the
 /// caller makes the write itself.
-pub(super) fn defer(op: impl FnOnce(&mut Compiler, &Shift) + 'static) -> bool {
+pub(super) fn defer(op: impl FnOnce(&mut Compiler, &Shift) + Send + 'static) -> bool {
     if !BUILT || !ACTIVE.with(Cell::get) {
         return false;
     }
@@ -284,8 +284,8 @@ pub(super) fn local_const(
 /// sees the change, and take it out again when the body ends. `redo` makes the change for real
 /// when the body is committed. Callers check [`active`] first.
 pub(super) fn journal(
-    undo: impl FnOnce(&mut Compiler) + 'static,
-    redo: impl FnOnce(&mut Compiler, &Shift) + 'static,
+    undo: impl FnOnce(&mut Compiler) + Send + 'static,
+    redo: impl FnOnce(&mut Compiler, &Shift) + Send + 'static,
 ) {
     UNDO.with(|u| u.borrow_mut().push(Box::new(undo)));
     OPS.with(|o| o.borrow_mut().push(Box::new(redo)));

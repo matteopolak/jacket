@@ -4,7 +4,7 @@ mod registers_source;
 mod cpuid {
     //! Architectural CPU data must never be substituted with fabricated zero features.
 
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
     use jaic::target::TargetCpu;
@@ -19,7 +19,7 @@ mod cpuid {
 
         options.cpu = TargetCpu::X64;
         options.runtime_support = false;
-        let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
         let source = format!(
             "{SOURCE}\nprobe :: () -> bool #no_context {{ data:[4]u64; cpu_query(0,0,*data); return (data[1]|data[2]|data[3])!=0; }} #assert probe();"
         );
@@ -48,7 +48,7 @@ mod cpuid {
 
             options.cpu = cpu;
             options.runtime_support = false;
-            let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+            let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
             let error = c
                 .compile_sources(&[ProgramSource::String(SOURCE.into())])
                 .expect_err("CPUID has no alternate ISA fallback");
@@ -95,7 +95,7 @@ mod cpuid {
 
             options.cpu = TargetCpu::X64;
             options.runtime_support = false;
-            let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+            let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
             let error = compiler
                 .compile_sources(&[ProgramSource::String(format!("main :: () {{ {body} }}"))])
                 .expect_err("invalid architectural operand must fail");
@@ -111,7 +111,7 @@ mod cpuid {
 
 mod cpuid_leaf_zero {
     //! Stable CPUID fields compared with an independent host intrinsic.
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
     use jaic::target::TargetCpu;
@@ -123,7 +123,7 @@ mod cpuid_leaf_zero {
 
             options.cpu = cpu;
             options.runtime_support = false;
-            let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+            let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
             let result = c.compile_sources(&[ProgramSource::String(
                 include_str!("../../../tests/compiler/semantics/cpuid-leaf-zero.jai").into(),
             )]);
@@ -144,7 +144,7 @@ mod cpuid_leaf_zero {
 
         options.cpu = TargetCpu::X64;
         options.runtime_support = false;
-        let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
 
         c.compile_sources(&[ProgramSource::String(
             include_str!("../../../tests/compiler/semantics/cpuid-leaf-zero.jai").into(),
@@ -417,7 +417,7 @@ mod xgetbv {
 
 mod pointer_operands {
     //! A pointer variable is a 64-bit general register operand.
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
     use jaic::target::TargetCpu;
@@ -428,7 +428,7 @@ mod pointer_operands {
 
         options.cpu = TargetCpu::X64;
         options.runtime_support = false;
-        let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
         let source =
             "main :: () { value: u64; p := *value; q: *u64; #asm { mov q, p; add q, 8; } }";
 
@@ -440,7 +440,7 @@ mod pointer_operands {
 
 mod registers {
     //! Original register operand forwarding and scalar-result regressions.
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
     use test_support::compiler::bare_compiler;
@@ -466,7 +466,7 @@ mod registers {
             "/lib/prelude/module.jai",
             "__reg :: #type,distinct u16;".as_bytes(),
         );
-        let fs = Rc::new(fs);
+        let fs = Arc::new(fs);
         let mut options = Options::host();
 
         options.runtime_support = false;

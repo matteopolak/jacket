@@ -1,7 +1,7 @@
 //! Finding a module on a file system.
 use std::path::Path;
 
-pub use crate::filesystem::{FileSystem, NativeFs, VirtualFs, content_stamp};
+pub use crate::filesystem::{FileSystem, NativeFs, SharedFs, VirtualFs, content_stamp};
 use crate::sema::{PathBuf, ast};
 
 /// The modules the compiler loads itself, which `#import` reaches by their protocol names

@@ -1,6 +1,7 @@
 //! The ABI tables against the stdlib's generated POSIX declarations, which the compiler
 //! evaluates for each target.
 use std::fmt::Write;
+use std::sync::Arc;
 
 use super::{ERRORS, Open, PosixAbi, StatSyscall};
 use crate::sema::{Compiler, NativeFs, Options, ProgramSource};
@@ -171,7 +172,7 @@ fn the_tables_agree_with_the_stdlib_declarations() {
         crate::target::select_os_cpu(&mut options, Some(os), Some(cpu));
         options.import_paths = vec![stdlib.clone()];
         options.set_stdlib(&NativeFs, &stdlib);
-        let mut compiler = Compiler::new(options, std::rc::Rc::new(NativeFs));
+        let mut compiler = Compiler::new(options, Arc::new(NativeFs));
         let source = assertions(abi);
 
         if let Err(error) = compiler.compile_sources(&[ProgramSource::String(source)]) {

@@ -9,6 +9,7 @@
 //! signature help at the line, and the document's semantic tokens, inlay hints and code
 //! actions. Prints each round's time and how many compiles it started.
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Instant;
 
 use jai_language_server::{
@@ -18,7 +19,7 @@ use jai_language_server::{
 fn environment(stdlib: PathBuf) -> Environment {
     Environment {
         services: None,
-        fs: std::rc::Rc::new(jaic::sema::NativeFs),
+        fs: Arc::new(jaic::sema::NativeFs),
         options: Box::new(move |_| {
             let mut options = jaic::sema::Options::host();
 

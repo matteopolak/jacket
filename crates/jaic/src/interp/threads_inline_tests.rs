@@ -1,6 +1,6 @@
 //! The inline scheduler's thread slots, seen from Jai code. The POSIX tests are the ones the
 //! native scheduler runs (`threads/slot_tests.rs`).
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::SandboxHost;
 use super::threads::slot_tests::{posix, posix_slot_tests, posix_warmed};
@@ -13,7 +13,7 @@ fn slots_after(source: &str) -> usize {
     let mut options = Options::host();
 
     options.runtime_support = false;
-    let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+    let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
 
     compiler
         .ct

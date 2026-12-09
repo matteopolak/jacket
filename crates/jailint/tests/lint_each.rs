@@ -1,6 +1,6 @@
 //! `lint_each` hands over each file's lints as the file finishes, so a stopped pass keeps what
 //! it completed. The interrupt state is process-wide: one test, run in order.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
@@ -16,7 +16,7 @@ fn compile() -> (Compiler, jaic::source::FileId) {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -158,7 +158,7 @@ fn a_files_settings_follow_the_compilers_canonical_path() {
         root: dir.path().to_path_buf(),
         stdlib: stdlib.clone(),
     };
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;

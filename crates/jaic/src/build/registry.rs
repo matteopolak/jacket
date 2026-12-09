@@ -1,7 +1,6 @@
 //! The registry of workspaces: option setters, compiler creation and event construction.
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::meta_op::TOP_LEVEL_WORKSPACE;
 use super::settings::{BuildEnv, BuildSettings};
@@ -14,7 +13,8 @@ use crate::builtin_keys::{
 };
 use crate::interp::Host;
 use crate::records::Records;
-use crate::sema::{Compiler, DeadCode, FileSystem, Options, ProgramSource, ProvidedImport};
+use crate::sema::{Compiler, DeadCode, Options, ProgramSource, ProvidedImport, SharedFs};
+use crate::shared::Shared;
 use crate::target::{TargetCpu, TargetOs};
 
 impl Workspaces {
@@ -35,7 +35,7 @@ impl Workspaces {
 
         // The embedder compiles the top-level program itself.
         top.stage = Stage::Checked;
-        Rc::new(RefCell::new(Workspaces {
+        Shared::new(Workspaces {
             env,
             first_created: None,
             run_target: None,
@@ -52,11 +52,11 @@ impl Workspaces {
             records: Records::default(),
             builders: Vec::new(),
             data_segments: Vec::new(),
-            typechecked_use: Rc::default(),
+            typechecked_use: Arc::default(),
             record_files: false,
             read_files: std::collections::BTreeSet::new(),
             profile: super::profile::ProfileState::default(),
-        }))
+        })
     }
 
     /// Keep the list of files the workspaces read, for [`Workspaces::source_files`].
@@ -408,7 +408,7 @@ pub(crate) fn host_provider(parent: &SharedWorkspaces, os: TargetOs) -> Box<dyn 
 pub(crate) fn isolated_host_environment(
     parent: &SharedWorkspaces,
     options: Options,
-    fs: Rc<dyn FileSystem>,
+    fs: SharedFs,
 ) -> (SharedWorkspaces, Box<dyn Host>) {
     let host = (parent.borrow().env.make_host)(options.os, options.layout.is_foreign_memory());
     let factory_parent = parent.clone();

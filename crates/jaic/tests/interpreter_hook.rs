@@ -1,5 +1,5 @@
 //! Private interpreter transport is optional and cannot relax the public runtime surface.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 
@@ -16,7 +16,7 @@ fn compiler(hook: &str) -> Compiler {
 
     options.preload = Some("/lib/prelude/module.jai".into());
     options.import_paths = vec!["/lib".into()];
-    Compiler::new(options, Rc::new(fs))
+    Compiler::new(options, Arc::new(fs))
 }
 
 #[test]

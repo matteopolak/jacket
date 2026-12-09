@@ -2,7 +2,8 @@
 //!
 //! Needs the `compiler` feature. Rendered errors spell paths with `/` on every host.
 
-use std::{path::Path, rc::Rc};
+use std::path::Path;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::TargetCpu;
@@ -21,7 +22,7 @@ fn bare_compiler_for(cpu: Option<TargetCpu>) -> Compiler {
     }
 
     options.runtime_support = false;
-    Compiler::new(options, Rc::new(VirtualFs::default()))
+    Compiler::new(options, Arc::new(VirtualFs::default()))
 }
 
 /// Compile `source` as one string program; the compiler is returned for inspection.
@@ -62,7 +63,7 @@ pub fn compile_main_file(source: &str) -> Result<(), String> {
     let mut options = Options::host();
 
     options.runtime_support = false;
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
 
     compiler
         .compile_program(Path::new("/main.jai"))
@@ -87,7 +88,7 @@ pub fn compile_virtual(
 
     options.runtime_support = false;
     tweak(&mut options);
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
     let result = compiler.compile_program(Path::new(main));
 
     (compiler, result)
@@ -143,7 +144,7 @@ pub fn compile_with_stdlib(source: &str) -> (Compiler, jaic::sema::Result<()>) {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&jaic::sema::NativeFs, &stdlib);
-    let mut compiler = Compiler::new(options, Rc::new(jaic::sema::NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(jaic::sema::NativeFs));
     let result = compiler.compile_sources(&[ProgramSource::String(source.into())]);
 
     (compiler, result)
@@ -160,7 +161,7 @@ pub fn compile_with_prelude(source: &str) -> Result<(), String> {
 
     options.import_paths = vec![root.clone()];
     options.preload = Some(root.join("prelude/module.jai"));
-    let mut compiler = Compiler::new(options, Rc::new(jaic::sema::NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(jaic::sema::NativeFs));
 
     compiler
         .compile_sources(&[ProgramSource::String(source.into())])

@@ -1,6 +1,6 @@
 //! A float local declared from an untyped constant in `#insert`ed text takes the type its uses
 //! ask for, and the body is lowered a bounded number of times.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 
@@ -10,7 +10,7 @@ fn compile(source: &str) -> Result<(), String> {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
 
     c.compile_sources(&[ProgramSource::String(source.into())])
         .map_err(|e| e.render(&c.src.sources))

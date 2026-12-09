@@ -1,7 +1,7 @@
 //! The lookups by source span (`Compiler::ide_entities_at` and the others): each answers from
 //! the record of one small program, and none of them sees what a sketch of a polymorphic
 //! procedure recorded.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::sema::scope::EntityKind;
@@ -38,7 +38,7 @@ fn new_compiler() -> Compiler {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    Compiler::new(options, Rc::new(NativeFs))
+    Compiler::new(options, Arc::new(NativeFs))
 }
 
 fn compile(sketch: bool) -> Program {

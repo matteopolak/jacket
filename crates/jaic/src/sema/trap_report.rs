@@ -1,7 +1,7 @@
 //! Turning an interpreter `Trap` into a diagnostic: which check failed, the line of the
 //! program's own code that led there, and the call stack, with standard-library frames kept
 //! out of the way. See `docs/compiler/diagnostics.md`.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::Compiler;
 use crate::diagnostics::Code;
@@ -566,7 +566,7 @@ impl SourceState {
             .map(|c| c.ranges.clone());
         let ranges = cached.unwrap_or_else(|| {
             let (tokens, _) = crate::lexer::lex_ide(FileId(loc.0), &source.text);
-            let ranges: Rc<[(usize, usize)]> = tokens
+            let ranges: Arc<[(usize, usize)]> = tokens
                 .iter()
                 .filter(|t| matches!(t.tok, crate::lexer::Tok::Str(_)))
                 .map(|t| (t.span.start as usize, t.span.end as usize))

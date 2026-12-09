@@ -2,7 +2,7 @@
 use super::scope::BuiltinProc;
 use super::value::{LibraryId, PolyStructId};
 use super::{
-    Arc, Compiler, FileId, HashMap, HashSet, ModuleId, ProcId, ProcTypeParams, Rc, Result, ScopeId,
+    Arc, Compiler, FileId, HashMap, HashSet, ModuleId, ProcId, ProcTypeParams, Result, ScopeId,
     Span, Sym, TypeId, Value, ast, err, ir, procs,
 };
 use crate::diagnostics::{Code, Diagnostic};
@@ -254,13 +254,13 @@ pub struct InsertReplacements {
 
 #[derive(Clone)]
 pub struct CleanupMark {
-    position: Rc<std::cell::Cell<usize>>,
+    position: Arc<std::sync::atomic::AtomicUsize>,
     serial: usize,
 }
 
 impl CleanupMark {
     pub fn position(&self) -> usize {
-        self.position.get()
+        self.position.load(std::sync::atomic::Ordering::Relaxed)
     }
 }
 
@@ -318,7 +318,7 @@ pub struct FnCtx {
     cleanup_marks: Vec<(
         usize,
         Option<ScopeId>,
-        std::rc::Weak<std::cell::Cell<usize>>,
+        std::sync::Weak<std::sync::atomic::AtomicUsize>,
     )>,
     next_cleanup_mark: usize,
     pub loops: Vec<LoopFrame>,
@@ -494,13 +494,13 @@ impl FnCtx {
         self.cleanup_marks
             .retain(|(_, _, mark)| mark.strong_count() != 0);
         let mark = CleanupMark {
-            position: Rc::new(std::cell::Cell::new(self.defers.len())),
+            position: Arc::new(std::sync::atomic::AtomicUsize::new(self.defers.len())),
             serial: self.next_cleanup_mark,
         };
 
         self.next_cleanup_mark += 1;
         self.cleanup_marks
-            .push((mark.serial, scope, Rc::downgrade(&mark.position)));
+            .push((mark.serial, scope, Arc::downgrade(&mark.position)));
         mark
     }
 
@@ -527,7 +527,9 @@ impl FnCtx {
             .iter()
             .filter(|(s, ..)| *s > serial)
             .find_map(|(_, _, m)| m.upgrade())
-            .map_or(self.defers.len(), |m| m.get())
+            .map_or(self.defers.len(), |m| {
+                m.load(std::sync::atomic::Ordering::Relaxed)
+            })
     }
 
     /// Caller-owned cleanup is inserted before an expansion's local cleanups.
@@ -538,9 +540,9 @@ impl FnCtx {
         for (serial, _, weak) in &self.cleanup_marks {
             if *serial > caller_serial
                 && let Some(mark) = weak.upgrade()
-                && mark.get() >= at
+                && mark.load(std::sync::atomic::Ordering::Relaxed) >= at
             {
-                mark.set(mark.get() + 1);
+                mark.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
         }
 

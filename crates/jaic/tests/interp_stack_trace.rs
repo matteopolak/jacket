@@ -1,6 +1,6 @@
 //! `context.stack_trace` as a program sees it while the interpreter runs it: the chain's names,
 //! call lines and depths, and its restoration when a call returns.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 
@@ -10,7 +10,7 @@ fn check(source: &str) {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
 
     if let Err(e) = c.compile_sources(&[ProgramSource::String(source.into())]) {
         panic!("{}", e.render(&c.src.sources));

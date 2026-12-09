@@ -1,4 +1,5 @@
 //! Original passive-observation fixtures; no Jai program execution and no library API as the expected answer.
+use std::sync::Arc;
 use std::{cell::Cell, path::PathBuf, rc::Rc};
 
 use jai_language_server::{DocumentUri, Environment, Limits, Session};
@@ -26,7 +27,7 @@ fn fixture(configured: bool) -> (Session, DocumentUri, Rc<Cell<usize>>) {
         Limits::default(),
         Environment {
             services: None,
-            fs: Rc::new(fs),
+            fs: Arc::new(fs),
             options: Box::new(move |root| {
                 observed.set(observed.get() + 1);
                 let mut options = Options::host();

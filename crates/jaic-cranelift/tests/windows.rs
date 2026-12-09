@@ -2,7 +2,7 @@
 //! function that the PE linker keeps and that Windows' own stack walk uses.
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::{TargetCpu, TargetOs};
@@ -32,7 +32,7 @@ fn compile(source: &str) -> Compiler {
     options.cpu = TargetCpu::X64;
     options.runtime_support = false;
     options.stack_trace = false;
-    let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+    let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
 
     if let Err(error) = compiler.compile_sources(&[ProgramSource::String(source.into())]) {
         panic!("{}", error.render(&compiler.src.sources));

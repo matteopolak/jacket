@@ -1,11 +1,11 @@
 //! A struct or import that fails to resolve is not evaluated again until something changed,
 //! so a program that depends on one does not repeat the failure for every lookup that meets it.
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::interp::{SandboxHost, SharedHost};
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
+use jaic::shared::Shared;
 
 /// How many times the compiler asked whether to stop while checking `source` as an editor does.
 fn polls(source: &str) -> u64 {
@@ -14,8 +14,8 @@ fn polls(source: &str) -> u64 {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
-    let host = Rc::new(RefCell::new(SandboxHost::default()));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
+    let host = Shared::new(SandboxHost::default());
 
     c.ct.interp.set_host(Box::new(SharedHost(host.clone())));
     c.ed.record(IdeFacts::new(vec![IdeRoot::Virtual]));
@@ -73,8 +73,8 @@ fn the_audit_of_every_body_stops_at_the_limit() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
-    let host = Rc::new(RefCell::new(SandboxHost::default()));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
+    let host = Shared::new(SandboxHost::default());
 
     c.ct.interp.set_host(Box::new(SharedHost(host.clone())));
     c.ed.record(IdeFacts::new(vec![IdeRoot::Virtual]));

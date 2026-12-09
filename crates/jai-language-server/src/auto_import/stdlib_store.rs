@@ -439,11 +439,10 @@ impl Reader<'_> {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
     use std::collections::BTreeMap;
-    use std::rc::Rc;
 
     use jaic::sema::{FileSystem, NativeFs};
+    use jaic::shared::Lock;
 
     use super::*;
     use crate::auto_import::module_index::KEPT_STDLIBS;
@@ -451,7 +450,7 @@ mod tests {
 
     /// The `.jai` files read, by path.
     #[derive(Default)]
-    struct Reads(RefCell<BTreeMap<PathBuf, usize>>);
+    struct Reads(Lock<BTreeMap<PathBuf, usize>>);
 
     impl FileSystem for Reads {
         fn read(&self, path: &Path) -> Option<Vec<u8>> {
@@ -509,9 +508,9 @@ mod tests {
 
     /// A session over `root/project` that has read the stdlib in `root/stdlib`, with the
     /// index kept in `root/cache`, and the files it read.
-    fn warmed(root: &Path) -> (Session, Rc<Reads>) {
+    fn warmed(root: &Path) -> (Session, Arc<Reads>) {
         let stdlib = root.join("stdlib");
-        let reads = Rc::new(Reads::default());
+        let reads = Arc::new(Reads::default());
         let mut session = Session::with_environment(
             Limits::default(),
             Environment {

@@ -1,12 +1,12 @@
 //! Each top-level compile-time evaluation has a block budget of its own, and a host can stop
 //! compile-time code altogether (an editor's wall-clock limit).
-use std::cell::RefCell;
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use jaic::interp::{SandboxHost, SharedHost};
 use jaic::sema::{Compiler, Options, VirtualFs};
+use jaic::shared::Shared;
 
 const PRELUDE: &str = "Operating_System_Tag :: enum u32 { WINDOWS; LINUX; MACOS; WASM; } CPU_Tag :: enum u32 { X64; ARM64; CUSTOM; }";
 
@@ -20,7 +20,7 @@ fn compiler(source: &str, limit: Option<u64>) -> Compiler {
     options.runtime_support = false;
     options.preload = Some("/prelude/module.jai".into());
     options.eval_step_limit = limit;
-    Compiler::new(options, Rc::new(fs))
+    Compiler::new(options, Arc::new(fs))
 }
 
 fn run(compiler: &mut Compiler) -> Result<(), String> {
@@ -103,7 +103,7 @@ main :: () {}
 
 #[test]
 fn a_stopped_host_runs_no_compile_time_code() {
-    let host = Rc::new(RefCell::new(SandboxHost::default()));
+    let host = Shared::new(SandboxHost::default());
 
     host.borrow_mut().stop_after(Duration::ZERO);
     let mut c = compiler(
@@ -119,7 +119,7 @@ fn a_stopped_host_runs_no_compile_time_code() {
 
 #[test]
 fn the_wall_clock_limit_interrupts_a_running_loop() {
-    let host = Rc::new(RefCell::new(SandboxHost::default()));
+    let host = Shared::new(SandboxHost::default());
 
     host.borrow_mut().stop_after(Duration::from_millis(100));
     let mut c = compiler("#run { while true {} } main :: () {}", None);

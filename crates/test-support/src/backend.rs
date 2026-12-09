@@ -19,7 +19,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, VirtualFs};
 use jaic::target::{TargetCpu, TargetOs};
@@ -89,7 +89,7 @@ impl Variant {
     /// diagnostic on an error.
     #[must_use]
     pub fn compile(&self, source: &str) -> Compiler {
-        let mut c = Compiler::new(self.options(), Rc::new(VirtualFs::default()));
+        let mut c = Compiler::new(self.options(), Arc::new(VirtualFs::default()));
 
         compile_into(&mut c, source);
         c
@@ -311,7 +311,7 @@ pub fn execute(
             fs.insert(path, text.as_bytes());
         }
 
-        let mut c = Compiler::new(options, Rc::new(fs));
+        let mut c = Compiler::new(options, Arc::new(fs));
 
         compile_into(&mut c, source);
         let object = dir.join("program.o");

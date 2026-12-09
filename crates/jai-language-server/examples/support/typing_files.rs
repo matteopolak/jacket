@@ -1,6 +1,7 @@
 //! Opening real source files for the typing-session checker (`typing_session.rs`): the file, the
 //! sibling files it loads or imports by relative path, and a `jacket.toml` that makes it the entry.
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use jai_language_server::{DocumentUri, Environment};
 
@@ -13,7 +14,7 @@ pub(crate) struct FileInput {
 pub(crate) fn native_environment(stdlib: PathBuf) -> Environment {
     Environment {
         services: None,
-        fs: std::rc::Rc::new(jaic::sema::NativeFs),
+        fs: Arc::new(jaic::sema::NativeFs),
         options: Box::new(move |main| {
             let mut options = jaic::sema::Options::host();
             let dir = main.parent().map(PathBuf::from).unwrap_or_default();

@@ -1,8 +1,6 @@
 //! Running a compile for an analysis.
-use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use jaic::build::WorkspaceObserver;
@@ -11,7 +9,8 @@ use jaic::fxhash::HashSet;
 use jaic::ide::lint_compile::{CheckLimits, LintCompile, LintRoot, LintSetup};
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::interp::SandboxHost;
-use jaic::sema::{Compiler, FileSystem};
+use jaic::sema::{Compiler, SharedFs};
+use jaic::shared::Shared;
 use jaic::source::FileId;
 use jaic::target::TargetOs;
 
@@ -44,7 +43,7 @@ pub(super) fn find_file(compiler: &Compiler, path: &Path) -> Option<FileId> {
 fn editor_facts(
     root: &Path,
     open: &[PathBuf],
-    host: &Rc<RefCell<SandboxHost>>,
+    host: &Shared<SandboxHost>,
     lint: bool,
     untrusted: bool,
 ) -> IdeFacts {
@@ -59,13 +58,13 @@ fn editor_facts(
 /// Gives each compiler a metaprogram creates editor facts, and keeps it when it is done.
 struct Built {
     /// What `add_build_file` / `add_build_string` added, by workspace.
-    added: Rc<RefCell<BTreeMap<i64, Vec<jaic::sema::ProgramSource>>>>,
+    added: Shared<BTreeMap<i64, Vec<jaic::sema::ProgramSource>>>,
     root: PathBuf,
     open: Vec<PathBuf>,
-    host: Rc<RefCell<SandboxHost>>,
+    host: Shared<SandboxHost>,
     lint: bool,
     untrusted: bool,
-    done: Rc<RefCell<Vec<Compiler>>>,
+    done: Shared<Vec<Compiler>>,
 }
 
 impl WorkspaceObserver for Built {
@@ -173,7 +172,7 @@ pub(super) struct Compiled {
     /// The wall-clock limit passed: what the compile found is partial.
     pub(super) stopped: bool,
     /// The paths it asked about (and later queries ask about).
-    pub(super) reads: Rc<RefCell<Reads>>,
+    pub(super) reads: Shared<Reads>,
 }
 
 /// How much a compile is trusted and how far it may run compile-time code.
@@ -188,9 +187,9 @@ pub(super) struct Mode {
 
 /// What every compile of a session shares: the parsed files (most are the same from one
 /// compile to the next) and the canonical forms of the paths asked about.
-pub(super) struct Shared<'a> {
+pub(super) struct Reuse<'a> {
     pub(super) parses: &'a jaic::parser::SharedParseReuse,
-    pub(super) canonical: &'a Rc<jaic::paths::CanonCache>,
+    pub(super) canonical: &'a Arc<jaic::paths::CanonCache>,
 }
 
 /// Compile `root` with `files` over the environment's file system.
@@ -200,13 +199,13 @@ pub(super) fn compile(
     dirs: &[PathBuf],
     files: BTreeMap<PathBuf, Arc<[u8]>>,
     os: Option<TargetOs>,
-    shared: Shared,
+    reuse: Reuse,
     mode: Mode,
 ) -> Option<Compiled> {
-    let Shared {
+    let Reuse {
         parses,
         canonical,
-    } = shared;
+    } = reuse;
     let Mode {
         untrusted,
         defer_library_bodies,
@@ -251,8 +250,8 @@ pub(super) fn compile(
         );
         stub
     });
-    let reads = Rc::new(RefCell::new(Reads::default()));
-    let fs: Rc<dyn FileSystem> = Rc::new(OverlayFs {
+    let reads = Shared::<Reads>::default();
+    let fs: SharedFs = Arc::new(OverlayFs {
         base: env.fs.clone(),
         dir: dir.clone(),
         files,
@@ -261,10 +260,7 @@ pub(super) fn compile(
     });
     // Trusted compile-time code may ask services and read the real environment (a database
     // URL, say); the rest of the sandbox stays.
-    let host = Rc::new(RefCell::new(SandboxHost::with_files(
-        fs.clone(),
-        &dir.to_string_lossy(),
-    )));
+    let host = Shared::new(SandboxHost::with_files(fs.clone(), &dir.to_string_lossy()));
 
     if !untrusted {
         let mut host = host.borrow_mut();
@@ -278,8 +274,8 @@ pub(super) fn compile(
     // A compile for another target only answers hover and definition: lints come from the
     // environment's own.
     let lint = os.is_none();
-    let built = Rc::new(RefCell::new(Vec::new()));
-    let added = Rc::new(RefCell::new(BTreeMap::new()));
+    let built = Shared::new(Vec::new());
+    let added = Shared::new(BTreeMap::new());
     // Metaprograms may compile other programs (`compiler_create_workspace`): those are checked
     // the same way, with no output and the same host, and their compile-time code is bounded
     // by the same limits.

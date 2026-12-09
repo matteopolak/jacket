@@ -83,7 +83,7 @@ pub struct LocationLayout {
 }
 
 /// Where program output and platform services go.
-pub trait Host {
+pub trait Host: Send {
     /// Writes `bytes` of program output to standard error when `to_stderr` is set, else to standard
     /// output.
     fn write(&mut self, bytes: &[u8], to_stderr: bool);

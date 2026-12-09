@@ -2,8 +2,12 @@
 use std::borrow::Cow;
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::RwLock;
+use std::sync::atomic::Ordering::Relaxed;
+use std::sync::atomic::{AtomicU8, AtomicUsize};
+
+use crate::shared::Lock;
 
 mod suggestion;
 
@@ -470,23 +474,24 @@ impl SourceFile {
 
 /// The files of a map, in id order. Append-only and shared by every map made with
 /// `SourceMap::share`: a cross build's two compilers number their files from one table, so a
-/// span means the same file to both.
+/// span means the same file to both. A compile uses it from one thread at a time; the locks make
+/// handing the compile (or a snapshot of its sources) to another thread sound.
 #[derive(Default)]
 struct FileTable {
-    /// Only `push` writes, and it never moves or drops a file once added (a `SourceFile` is
-    /// reached through its `Rc` allocation, not through this vector), so references handed out
-    /// by `get` stay valid while the table grows.
-    files: std::cell::UnsafeCell<Vec<Rc<SourceFile>>>,
+    /// Only `push` and `replace` write. Neither drops a file (`replace` keeps the one it takes
+    /// out in `replaced_files`), and `get` hands out references into a file's `Arc` allocation,
+    /// not into this vector, so they stay valid while the table grows.
+    files: RwLock<Vec<Arc<SourceFile>>>,
     /// How far `SourceMap::reads_procedure_bodies` has looked, and what it found.
-    scanned: std::cell::Cell<usize>,
+    scanned: AtomicUsize,
     /// The `TYPECHECKED_*` bits these files set. Kept per table: a workspace's own sources
     /// cannot receive its messages, so the build-wide bits are too coarse for its export.
-    bits: std::cell::Cell<u8>,
+    bits: AtomicU8,
     /// The blocks that have a segment now.
-    replaced: std::cell::RefCell<Vec<Replaced>>,
+    replaced: Lock<Vec<Replaced>>,
     /// Files `SourceMap::replace_file` took the place of, kept alive for the references `get`
     /// handed out before.
-    replaced_files: std::cell::RefCell<Vec<Rc<SourceFile>>>,
+    replaced_files: Lock<Vec<Arc<SourceFile>>>,
 }
 
 /// A block of a file whose current text is a segment: the lines it had in the file's own text
@@ -500,45 +505,42 @@ struct Replaced {
 }
 
 impl FileTable {
-    fn push(&self, file: SourceFile) -> FileId {
-        // SAFETY: the compiler is single-threaded, no reference into the vector outlives this
-        // call (`get` copies a pointer to the file, not to the vector's storage), and `push`
-        // only appends.
-        #[allow(unsafe_code)]
-        let files = unsafe { &mut *self.files.get() };
+    fn files(&self) -> std::sync::RwLockReadGuard<'_, Vec<Arc<SourceFile>>> {
+        self.files
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
 
-        files.push(Rc::new(file));
+    fn files_mut(&self) -> std::sync::RwLockWriteGuard<'_, Vec<Arc<SourceFile>>> {
+        self.files
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn push(&self, file: SourceFile) -> FileId {
+        let mut files = self.files_mut();
+
+        files.push(Arc::new(file));
         FileId(files.len() as u32 - 1)
     }
 
     fn get(&self, id: FileId) -> Option<&SourceFile> {
-        // SAFETY: see `push`. The returned reference points into the file's `Rc` allocation,
-        // which the table keeps alive for its own lifetime.
-        #[allow(unsafe_code)]
-        let files = unsafe { &*self.files.get() };
-        let file = files.get(id.0 as usize)?;
+        let file = Arc::as_ptr(self.files().get(id.0 as usize)?);
 
-        // SAFETY: files are never removed, so the `Rc` outlives `&self`.
+        // SAFETY: the table never drops a file before itself (see `files`), so the allocation
+        // outlives `&self`, and a `SourceFile` is never changed once added.
         #[allow(unsafe_code)]
-        Some(unsafe { &*Rc::as_ptr(file) })
+        Some(unsafe { &*file })
     }
 
     fn replace(&self, id: FileId, file: SourceFile) {
-        // SAFETY: as in `push`; the file taken out is kept in `replaced_files`, so references
-        // `get` returned into it stay valid.
-        #[allow(unsafe_code)]
-        let files = unsafe { &mut *self.files.get() };
-        let old = std::mem::replace(&mut files[id.0 as usize], Rc::new(file));
+        let old = std::mem::replace(&mut self.files_mut()[id.0 as usize], Arc::new(file));
 
         self.replaced_files.borrow_mut().push(old);
     }
 
     fn len(&self) -> usize {
-        // SAFETY: see `push`.
-        #[allow(unsafe_code)]
-        unsafe {
-            (*self.files.get()).len()
-        }
+        self.files().len()
     }
 }
 
@@ -546,7 +548,7 @@ impl FileTable {
 /// The sources of a compile, by [`FileId`]. A clone is a snapshot; [`SourceMap::share`] makes a
 /// map that sees later additions too.
 pub struct SourceMap {
-    table: Rc<FileTable>,
+    table: Arc<FileTable>,
     typechecked_use: TypecheckedUse,
 }
 
@@ -554,20 +556,15 @@ impl Clone for SourceMap {
     /// A snapshot: later additions to either map are not seen by the other (`share` is the map
     /// that follows).
     fn clone(&self) -> Self {
-        let copy = FileTable::default();
-        // SAFETY: see `FileTable::push`.
-        #[allow(unsafe_code)]
-        let files = unsafe { &*self.table.files.get() };
+        let copy = FileTable {
+            files: RwLock::new(self.table.files().clone()),
+            bits: AtomicU8::new(self.table.bits.load(Relaxed)),
+            replaced: Lock::new(self.table.replaced.borrow().clone()),
+            ..FileTable::default()
+        };
 
-        // SAFETY: `copy` is not shared yet.
-        #[allow(unsafe_code)]
-        unsafe {
-            (*copy.files.get()).extend(files.iter().cloned());
-        }
-        copy.bits.set(self.table.bits.get());
-        copy.replaced.replace(self.table.replaced.borrow().clone());
         Self {
-            table: Rc::new(copy),
+            table: Arc::new(copy),
             typechecked_use: self.typechecked_use.clone(),
         }
     }
@@ -576,30 +573,30 @@ impl Clone for SourceMap {
 /// What the sources of one build say about reading `Message_Typechecked`, shared by every
 /// compiler of the build (see `Compiler::attach_workspaces`). Bits only ever turn on, so a
 /// build that cannot be sure keeps the full export.
-pub type TypecheckedUse = Rc<TypecheckedState>;
+pub type TypecheckedUse = Arc<TypecheckedState>;
 
 /// The bits of a `TypecheckedUse`, and the file tables of the maps that report to it (so the
 /// files of every compiler of the build can be searched for the readers of procedure bodies).
 #[derive(Default)]
 pub struct TypecheckedState {
-    bits: std::cell::Cell<u8>,
-    tables: std::cell::RefCell<Vec<Rc<FileTable>>>,
+    bits: AtomicU8,
+    tables: Lock<Vec<Arc<FileTable>>>,
 }
 
 impl TypecheckedState {
     /// The bits set so far: whether and how the program reads `Message_Typechecked`.
     pub fn get(&self) -> u8 {
-        self.bits.get()
+        self.bits.load(Relaxed)
     }
 
     fn set(&self, bits: u8) {
-        self.bits.set(bits);
+        self.bits.store(bits, Relaxed);
     }
 
-    fn register(&self, table: &Rc<FileTable>) {
+    fn register(&self, table: &Arc<FileTable>) {
         let mut tables = self.tables.borrow_mut();
 
-        if !tables.iter().any(|known| Rc::ptr_eq(known, table)) {
+        if !tables.iter().any(|known| Arc::ptr_eq(known, table)) {
             tables.push(table.clone());
         }
     }
@@ -750,7 +747,7 @@ fn note_typechecked_name(usage: &TypecheckedUse, table: &FileTable, path: &Sourc
         }
     }
 
-    if table.bits.get() & TYPECHECKED_NAMED != 0 || !text.contains("Message_Typechecked") {
+    if table.bits.load(Relaxed) & TYPECHECKED_NAMED != 0 || !text.contains("Message_Typechecked") {
         return;
     }
 
@@ -764,7 +761,7 @@ fn note_typechecked_name(usage: &TypecheckedUse, table: &FileTable, path: &Sourc
         return;
     }
 
-    table.bits.set(table.bits.get() | TYPECHECKED_NAMED);
+    table.bits.fetch_or(TYPECHECKED_NAMED, Relaxed);
     usage.set(usage.get() | TYPECHECKED_NAMED);
 }
 
@@ -786,7 +783,7 @@ impl SourceMap {
             .tables
             .borrow()
             .iter()
-            .any(|table| table.bits.get() & TYPECHECKED_BODIES != 0)
+            .any(|table| table.bits.load(Relaxed) & TYPECHECKED_BODIES != 0)
         {
             usage.set(usage.get() | TYPECHECKED_BODIES);
             return true;
@@ -814,8 +811,8 @@ impl SourceMap {
             .tables
             .borrow()
             .iter()
-            .filter(|table| !Rc::ptr_eq(table, &self.table))
-            .fold(0, |bits, table| bits | table.bits.get())
+            .filter(|table| !Arc::ptr_eq(table, &self.table))
+            .fold(0, |bits, table| bits | table.bits.load(Relaxed))
     }
 
     /// Look at the files added since the last call, in every map of the build, and mark the
@@ -828,7 +825,7 @@ impl SourceMap {
         for table in usage.tables.borrow().iter() {
             let upto = table.len();
 
-            for id in table.scanned.get()..upto {
+            for id in table.scanned.load(Relaxed)..upto {
                 let Some(file) = table.get(FileId(id as u32)) else {
                     continue;
                 };
@@ -842,11 +839,11 @@ impl SourceMap {
                 }
 
                 if can_read_procedure_bodies(&file.text) {
-                    table.bits.set(table.bits.get() | TYPECHECKED_BODIES);
+                    table.bits.fetch_or(TYPECHECKED_BODIES, Relaxed);
                 }
             }
 
-            table.scanned.set(upto);
+            table.scanned.store(upto, Relaxed);
         }
     }
 

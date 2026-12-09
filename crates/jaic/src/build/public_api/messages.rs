@@ -1,4 +1,6 @@
 //! Public compiler messages and fair interception state belong to the compiler.
+use std::sync::Arc;
+
 use super::abi::{bytes, put_string, put_view, view};
 use super::operations::{Call, put_strings};
 use super::{Kind, Operation};
@@ -152,10 +154,10 @@ fn materialize(cx: &Call, interp: &mut Interp, ws: i64, event: &Event) -> Result
             if phase == 5 {
                 let (exit_at, exit_ty) = cx.field(ty, at, "linker_exit_code")?;
 
-                interp.public_api_state.link_phases.insert(
-                    ws,
-                    (exit_at, exit_ty, std::rc::Rc::clone(&cx.binding.schema)),
-                );
+                interp
+                    .public_api_state
+                    .link_phases
+                    .insert(ws, (exit_at, exit_ty, Arc::clone(&cx.binding.schema)));
             }
 
             Ok(at)

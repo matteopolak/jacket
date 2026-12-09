@@ -1,5 +1,5 @@
 //! `black_box` survives optimization: no folding through it, and no deleting what feeds it.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::{TargetCpu, TargetOs};
@@ -56,7 +56,7 @@ fn optimized_ir(
     options.cpu = cpu;
     options.runtime_support = false;
     options.stack_trace = false;
-    let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+    let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
 
     if let Err(e) = compiler.compile_sources(&[ProgramSource::String(SOURCE.into())]) {
         panic!("{}", e.render(&compiler.src.sources));

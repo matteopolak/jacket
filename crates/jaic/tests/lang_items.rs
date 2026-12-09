@@ -1,6 +1,6 @@
 //! The compiler's contract with the standard library, checked against the real prelude: every
 //! type it names resolves, and the layouts in `jaic::layout` agree with the prelude's structs.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, PreludeType, ProgramSource};
 use jaic::source::Span;
@@ -12,7 +12,7 @@ fn compiler_with_real_prelude() -> Compiler {
     options.runtime_support = false;
     options.preload = Some(stdlib.join("prelude/module.jai"));
     options.import_paths = vec![stdlib];
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
 
     compiler
         .compile_sources(&[ProgramSource::String(String::new())])

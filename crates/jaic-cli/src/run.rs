@@ -1,12 +1,12 @@
 //! Running a request: the compile, interpret and write steps.
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::build::{BuildEnv, BuildSettings, OutputBackend, OutputType, Workspaces};
 use jaic::interp::{NativeHost, SandboxHost, SharedHost};
-use jaic::sema::{Compiler, DeadCode, FileSystem, NativeFs, Options, ProgramSource};
+use jaic::sema::{Compiler, DeadCode, NativeFs, Options, ProgramSource, SharedFs};
+use jaic::shared::Shared;
 use jaic::target::TargetOs;
 use jaic_cli_args::cli::{Cli, Mode};
 use jaic_cli_args::options::NO_MAIN_STATUS;
@@ -80,7 +80,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         Ok(options) => options,
         Err(code) => return code,
     };
-    let fs: Rc<dyn FileSystem> = Rc::new(NativeFs);
+    let fs: SharedFs = Arc::new(NativeFs);
     let library = options.stdlib_root().unwrap_or(&stdlib).to_path_buf();
 
     if cli.no_check_bindings {
@@ -92,10 +92,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
     // command. `jaic -interp -os wasm` runs the program there too, the way the browser does, with
     // its output printed when the run ends; a build for wasm compiles it to a wasm module.
     let cwd = std::env::current_dir().unwrap_or_default();
-    let shared_sandbox = Rc::new(RefCell::new(SandboxHost::with_files(
-        fs.clone(),
-        &cwd.to_string_lossy(),
-    )));
+    let shared_sandbox = Shared::new(SandboxHost::with_files(fs.clone(), &cwd.to_string_lossy()));
 
     // A target whose pointers are narrower than the compiler's cannot call the compiler's own C
     // functions either: its pointers are offsets into the interpreter's address window, so its
@@ -442,8 +439,8 @@ fn host_options(cli: &Cli, stdlib: &Path, main: &Path) -> Options {
 fn create_workspaces(
     cli: &Cli,
     options: &Options,
-    fs: &Rc<dyn FileSystem>,
-    shared_sandbox: &Rc<RefCell<SandboxHost>>,
+    fs: &SharedFs,
+    shared_sandbox: &Shared<SandboxHost>,
 ) -> jaic::build::SharedWorkspaces {
     // What workspaces created by metaprograms ask for is written by a build and `-interp` alike:
     // `-interp` differs only in interpreting the top-level program instead of compiling it.
@@ -641,7 +638,7 @@ fn compile_front_end(
     cli: &Cli,
     path: &Path,
     wasi: bool,
-    shared_sandbox: &Rc<RefCell<SandboxHost>>,
+    shared_sandbox: &Shared<SandboxHost>,
 ) -> bool {
     let compiled = if cli.plugins.is_empty() {
         // The settings prelude first, so the build's settings are in place before the program's
@@ -733,7 +730,7 @@ fn interpret(
     cli: &Cli,
     path: &Path,
     main_dir: &Path,
-    sandbox: Option<&Rc<RefCell<SandboxHost>>>,
+    sandbox: Option<&Shared<SandboxHost>>,
 ) -> ExitCode {
     // The program sees itself as the executable a build would write next to its
     // main file (not `jaic`), so data found relative to the executable is found.

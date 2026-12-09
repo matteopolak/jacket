@@ -2,16 +2,16 @@
 //! reads source and cannot know what an `#insert` declares, so a module that has a public one is
 //! compiled once with its default module parameters and each insert's text goes back into the
 //! model as source it declares.
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::fxhash::HashMap;
 use crate::ide::lint_compile::{CheckLimits, LintCompile, LintSetup};
 use crate::ide::{IdeFacts, IdeRoot};
 use crate::interp::SandboxHost;
 use crate::project::{ProgramInputs, module_import};
-use crate::sema::{Compiler, FileSystem, NativeFs, Options, ProgramSource};
+use crate::sema::{Compiler, NativeFs, Options, ProgramSource, SharedFs};
+use crate::shared::Shared;
 use crate::source::FileId;
 
 /// What compiling the module expanded.
@@ -58,7 +58,7 @@ fn place_of(compiler: &Compiler, file: FileId) -> Option<PathBuf> {
 /// The text of every `#insert` the module in `dir` runs when a program imports it without
 /// module parameters, searching `import_dirs` and then `stdlib` for modules.
 fn compile(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Expanded {
-    let fs: Rc<dyn FileSystem> = Rc::new(NativeFs);
+    let fs: SharedFs = Arc::new(NativeFs);
     let entry = canonical(&crate::paths::module_entry(dir));
     let inputs = ProgramInputs {
         configured: Vec::new(),
@@ -74,10 +74,7 @@ fn compile(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Expanded {
             error: Some(format!("{} is not a module", entry.display())),
         };
     };
-    let host = Rc::new(RefCell::new(SandboxHost::with_files(
-        fs.clone(),
-        &dir.to_string_lossy(),
-    )));
+    let host = Shared::new(SandboxHost::with_files(fs.clone(), &dir.to_string_lossy()));
     let mut started = LintCompile::start(LintSetup {
         fs,
         options,

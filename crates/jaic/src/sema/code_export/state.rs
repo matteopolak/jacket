@@ -255,7 +255,7 @@ impl crate::sema::Compiler {
 
 #[cfg(test)]
 mod tests {
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use super::*;
     use crate::sema::{Compiler, Options, ProgramSource, VirtualFs};
@@ -267,7 +267,7 @@ mod tests {
 
             options.runtime_support = false;
             options.keep_expression_types = keep;
-            let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+            let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
 
             compiler
                 .compile_sources(&[ProgramSource::String(source.into())])

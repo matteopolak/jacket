@@ -1,7 +1,7 @@
 //! Editor analyses wait for what a metaprogram or an `#insert` declares later, rather than
 //! reporting the names as unknown, and treat a file as a module only when it declares
 //! `#module_parameters`.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jai_language_server::{DiagnosticSeverity, Environment, Limits, Session};
 use test_support::lsp::{file_uri, virtual_session};
@@ -12,7 +12,7 @@ fn errors(files: &[(&str, &str)], import_paths: &[&str], main: &str, text: &str)
         Session::with_environment(
             Limits::default(),
             Environment {
-                fs: Rc::new(jaic::sema::NativeFs),
+                fs: Arc::new(jaic::sema::NativeFs),
                 options: Box::new(|_| jaic::sema::Options::host()),
                 services: None,
             },

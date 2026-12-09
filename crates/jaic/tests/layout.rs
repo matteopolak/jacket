@@ -1,5 +1,5 @@
 //! Inherited field layout contracts of the public record shapes.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use test_support::compiler::compile_source as compile;
@@ -11,7 +11,7 @@ fn reflected_struct_alignment_matches_completed_layout() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&jaic::sema::NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(jaic::sema::NativeFs));
+    let mut c = Compiler::new(options, Arc::new(jaic::sema::NativeFs));
     let source = r"
         Record :: struct { value: u64; }
         Packed :: struct #no_padding { first: u8; second: u64; }
@@ -36,7 +36,7 @@ fn hidden_procedure_members_keep_their_reflected_marker_and_storage() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&jaic::sema::NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(jaic::sema::NativeFs));
+    let mut c = Compiler::new(options, Arc::new(jaic::sema::NativeFs));
     let source = r#"
         Callback :: #type (value: u32) -> u32 #c_call;
         Hidden :: struct #type_info_procedures_are_void_pointers {
@@ -268,7 +268,7 @@ fn ide_forward_anchor_navigation_and_padding_use_storage_order() {
     let mut fs = VirtualFs::default();
 
     fs.insert("/app/main.jai", source.as_bytes());
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
 
     c.ed.record(jaic::ide::IdeFacts::new(vec![jaic::ide::IdeRoot::under(
         "/app/",

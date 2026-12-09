@@ -1,5 +1,8 @@
 //! Original fixtures force syntax fallbacks directly, independently of compiler recovery.
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use jaic::shared::Shared;
 
 use super::*;
 use crate::Position;
@@ -41,7 +44,7 @@ fn fixture(text: &str) -> (Session, DocumentUri, DocumentUri) {
         Limits::default(),
         Environment {
             services: None,
-            fs: Rc::new(AliasFs),
+            fs: Arc::new(AliasFs),
             options: Box::new(|_| {
                 let mut o = jaic::sema::Options::host();
 
@@ -236,7 +239,7 @@ fn locations_use_the_spelling_the_client_opened() {
 }
 
 /// [`AliasFs`] counting how often it is asked to resolve a path.
-struct CountingFs(std::rc::Rc<std::cell::Cell<usize>>);
+struct CountingFs(Shared<usize>);
 
 impl jaic::sema::FileSystem for CountingFs {
     fn read(&self, path: &Path) -> Option<Vec<u8>> {
@@ -259,12 +262,12 @@ impl jaic::sema::FileSystem for CountingFs {
 
 #[test]
 fn the_open_document_behind_a_path_is_resolved_once() {
-    let asked = std::rc::Rc::new(std::cell::Cell::new(0));
+    let asked = Shared::new(0);
     let mut s = Session::with_environment(
         Limits::default(),
         Environment {
             services: None,
-            fs: Rc::new(CountingFs(asked.clone())),
+            fs: Arc::new(CountingFs(asked.clone())),
             options: Box::new(|_| jaic::sema::Options::host()),
         },
     );

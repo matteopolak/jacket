@@ -1,5 +1,6 @@
 //! Program settings belong to workspace main inputs, not imported modules.
-use std::{path::Path, rc::Rc};
+use std::path::Path;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 
@@ -16,7 +17,7 @@ fn compiler(files: &[(&str, &str)]) -> Compiler {
 
     options.runtime_support = false;
     options.import_paths = vec!["/lib".into()];
-    Compiler::new(options, Rc::new(fs))
+    Compiler::new(options, Arc::new(fs))
 }
 
 fn success(mut compiler: Compiler) {

@@ -1,5 +1,6 @@
 //! Original causal IDE audit fixtures, independent of corpus and library implementations.
-use std::{path::Path, rc::Rc};
+use std::path::Path;
+use std::sync::Arc;
 
 use jaic::ide::IdeFacts;
 use jaic::sema::{Compiler, Options, VirtualFs};
@@ -18,7 +19,7 @@ fn compiler(source: &str, dependency: &str) -> Compiler {
     options.runtime_support = false;
     options.stack_trace = false;
     options.import_paths = vec!["/modules".into()];
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
 
     compiler
         .ed

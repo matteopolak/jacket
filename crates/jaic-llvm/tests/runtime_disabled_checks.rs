@@ -1,5 +1,5 @@
 //! Disabling runtime support must retain explicit native null guards.
-use std::{process::Command, rc::Rc};
+use std::{process::Command, sync::Arc};
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic_llvm::{OptLevel, emit_object};
@@ -17,7 +17,7 @@ fn null_guards_trap_without_a_runtime_reporter() {
 
         options.runtime_support = false;
         options.stack_trace = false;
-        let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
 
         compiler
             .compile_sources(&[ProgramSource::String(source.into())])

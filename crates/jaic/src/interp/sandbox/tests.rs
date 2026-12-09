@@ -1,4 +1,6 @@
 //! Unit tests of the sandbox host, calling its libc procedures directly.
+use std::sync::Arc;
+
 use super::guest::read_u32;
 use super::*;
 
@@ -981,7 +983,7 @@ fn a_host_folder_is_listed_by_its_full_name_and_from_inside_it() {
         .into_owned();
 
     super::guest::use_host_memory();
-    let mut h = SandboxHost::with_files(Rc::new(crate::sema::NativeFs), &cwd);
+    let mut h = SandboxHost::with_files(Arc::new(crate::sema::NativeFs), &cwd);
     let names = |h: &mut SandboxHost, path: &str| {
         let path = cstring(path);
         let stream = call(h, "opendir", &[path.as_ptr() as u64]);

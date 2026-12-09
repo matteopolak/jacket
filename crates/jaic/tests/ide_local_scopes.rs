@@ -3,7 +3,7 @@
 //! span hides its locals from completion (a `#run { }` block once offered to import a module's
 //! `options` in place of the local being typed).
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::sema::scope::{EntityKind, ScopeKind};
@@ -24,7 +24,7 @@ fn hidden_locals(entry: &Path) -> Vec<String> {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
 
     c.ed.record(IdeFacts::new(vec![IdeRoot::under(entry)]));
     let _ = c

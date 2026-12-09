@@ -1,8 +1,6 @@
 //! Skipping teardown work at exit.
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use jaic::interp::SandboxHost;
+use jaic::shared::Shared;
 
 /// A value the process never tears down: it exits right after, and freeing a large compiler
 /// piece by piece takes longer than the exit itself.
@@ -46,7 +44,7 @@ impl<T> Drop for LeakOnExit<T> {
 }
 
 /// Print and drop what the sandbox host has buffered.
-pub(super) fn flush_sandbox(host: &Rc<RefCell<SandboxHost>>) {
+pub(super) fn flush_sandbox(host: &Shared<SandboxHost>) {
     use std::io::Write;
     let mut host = host.borrow_mut();
 

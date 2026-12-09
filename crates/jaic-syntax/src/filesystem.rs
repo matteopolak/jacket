@@ -5,6 +5,11 @@ use std::sync::Arc;
 
 use crate::fxhash::HashMap;
 use crate::paths::normalize;
+use crate::shared::Lock;
+
+/// A file system a compile keeps: shared by its parts, and `Send` so the compile can move to
+/// another thread.
+pub type SharedFs = Arc<dyn FileSystem + Send + Sync>;
 
 /// Source access. Native builds read the filesystem; the browser supplies a
 /// virtual file system containing the workspace, prelude and stdlib.
@@ -164,7 +169,7 @@ pub struct VirtualFs {
     /// library size.
     dirs: HashMap<PathBuf, std::collections::BTreeMap<String, bool>>,
     /// `stamp`s of files, worked out when first asked for.
-    stamps: std::cell::RefCell<HashMap<PathBuf, u64>>,
+    stamps: Lock<HashMap<PathBuf, u64>>,
 }
 
 impl VirtualFs {

@@ -7,6 +7,7 @@
 //! every identifier (including declarations) for go to definition. A hover that is only the syntax layer's
 //! fallback counts as missing. Typecheck failures never waive gaps.
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use jai_language_server::{Environment, Position};
 use jaic::lexer::{P, Tok};
@@ -28,7 +29,7 @@ enum Role {
 fn environment(stdlib: PathBuf, runtime_support: bool) -> Environment {
     Environment {
         services: None,
-        fs: std::rc::Rc::new(jaic::sema::NativeFs),
+        fs: Arc::new(jaic::sema::NativeFs),
         options: Box::new(move |main| {
             let mut options = jaic::sema::Options::host();
 

@@ -1,4 +1,6 @@
 //! Foreign release protocols come from the notes on `#foreign` declarations, never from symbol or wrapper names.
+use std::sync::Arc;
+
 use super::*;
 
 #[test]
@@ -10,7 +12,7 @@ fn fallible_windows_release_symbols_export_only_possible_frees() {
     options.set_stdlib(&NativeFs, &stdlib);
     options.os = jaic::target::TargetOs::Windows;
     options.cpu = jaic::target::TargetCpu::X64;
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -75,7 +77,7 @@ fn foreign_declarations_release_only_through_their_notes() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -141,7 +143,7 @@ fn narrowing_a_handle_keeps_it_the_released_argument() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;

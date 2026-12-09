@@ -1,5 +1,5 @@
 //! The native diagnostic extension is private and optional, with strict validation.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 
@@ -13,7 +13,7 @@ fn compiler(hook: &str) -> Compiler {
     let mut options = Options::host();
 
     options.import_paths = vec!["/lib".into()];
-    Compiler::new(options, Rc::new(fs))
+    Compiler::new(options, Arc::new(fs))
 }
 
 #[test]

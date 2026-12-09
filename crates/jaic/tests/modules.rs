@@ -1,6 +1,6 @@
 //! Regressions for module resolution and distribution policy.
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, VirtualFs};
 #[cfg(unix)]
@@ -22,7 +22,7 @@ fn compiler(files: &[(&str, &str)], bootstrap: bool) -> Compiler {
         options.preload = Some("/lib/prelude/module.jai".into());
     }
 
-    Compiler::new(options, Rc::new(fs))
+    Compiler::new(options, Arc::new(fs))
 }
 
 fn succeeds(c: &mut Compiler) {
@@ -161,7 +161,7 @@ fn implicit_runtime_load_passes_only_reviewed_module_parameters() {
     options.runtime_initialization = false;
     options.backtrace_on_crash = true;
     options.import_paths = vec!["/lib".into()];
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
 
     if let Err(error) = c.load_bootstrap() {
         panic!("{}", error.render(&c.src.sources));
@@ -178,7 +178,7 @@ fn nondefault_runtime_storage_cannot_be_silently_ignored() {
 
     fs.insert("/lib/Runtime_Support/module.jai", "#module_parameters(DEFINE_SYSTEM_ENTRY_POINT:bool, DEFINE_INITIALIZATION:bool, ENABLE_BACKTRACE_ON_CRASH:bool);".as_bytes());
     fs.insert("/app/main.jai", "main :: () {}".as_bytes());
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
     let error = c
         .compile_program(Path::new("/app/main.jai"))
         .expect_err("missing runtime configuration must diagnose");
@@ -755,7 +755,7 @@ fn native_symlink_cannot_expose_internal_source_as_public_module() {
         options.runtime_support = false;
         options.preload = Some(root.join("lib/prelude/module.jai"));
         options.import_paths = vec![root.join("lib")];
-        let mut c = Compiler::new(options, Rc::new(jaic::sema::NativeFs));
+        let mut c = Compiler::new(options, Arc::new(jaic::sema::NativeFs));
         let error = c
             .compile_program(&root.join("app/main.jai"))
             .expect_err("canonical internal path must be private");

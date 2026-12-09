@@ -112,7 +112,7 @@ pub fn resolve(service: &str, base: Option<&Path>) -> PathBuf {
 
 /// What a sandboxed host asks for answers (the language server's provider memoizes them and
 /// answers [`ServiceStatus::Pending`] while one is computed).
-pub trait ServiceProvider {
+pub trait ServiceProvider: Send + Sync {
     /// Answers `request` for the service at `service`; may return `Pending` and answer later.
     fn ask(&self, service: &Path, request: &[u8]) -> ServiceReply;
 

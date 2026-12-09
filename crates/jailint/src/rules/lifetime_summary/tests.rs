@@ -7,7 +7,7 @@ mod releases;
 mod retains;
 mod stdlib_allocations;
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::sema::{NativeFs, Options, ProgramSource};
@@ -21,7 +21,7 @@ fn allocator_mode_guards_distinguish_allocate_resize_and_free() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -153,7 +153,7 @@ fn intrinsic_memory_and_vector_search_have_no_release_effects() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -199,7 +199,7 @@ fn pointee_resources_preserve_distinct_header_ownership() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -232,7 +232,7 @@ fn allocator_epoch_requires_returned_context_storage_after_ir_release() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -291,7 +291,7 @@ fn empty_error_results_preserve_body_inferred_storage_without_notes() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -447,7 +447,7 @@ fn output_and_exit_effects_follow_bodies_and_standard_handle_values() {
             options.cpu = jaic::target::TargetCpu::X64;
         }
 
-        let mut c = Compiler::new(options, Rc::new(NativeFs));
+        let mut c = Compiler::new(options, Arc::new(NativeFs));
         let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
         facts.lint = true;
@@ -548,7 +548,7 @@ fn release_may_provenance_follows_cursor_and_ambiguous_copies_without_guarantees
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -613,7 +613,7 @@ fn foreign_release_protocols_propagate_without_wrapper_notes() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -691,7 +691,7 @@ fn bodyless_pointer_contracts_follow_the_lexical_interface_not_abi_identity() {
 
         options.import_paths = vec![stdlib.clone()];
         options.set_stdlib(&NativeFs, &stdlib);
-        let mut c = Compiler::new(options, Rc::new(NativeFs));
+        let mut c = Compiler::new(options, Arc::new(NativeFs));
         let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
         facts.lint = true;
@@ -768,7 +768,7 @@ fn null_cleanup_paths_are_vacuous_but_unrelated_conditions_remain_possible() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -823,7 +823,7 @@ fn minimum_and_maximum_effects_come_from_comparisons_and_component_choices() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -876,7 +876,7 @@ fn destroy_heap_releases_allocator_data_without_treating_it_as_an_allocation() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -922,7 +922,7 @@ fn descriptor_fields_are_defined_before_their_uses_not_unrelated_error_returns()
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -992,7 +992,7 @@ fn direct_temporary_provider_calls_preserve_allocate_mode_without_tainting_caps_
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -1063,7 +1063,7 @@ fn aligned_allocations_keep_their_origin_after_integer_round_up_and_ir_release()
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -1162,7 +1162,7 @@ fn temporary_descriptor_contents_do_not_replace_their_storage_origin() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;

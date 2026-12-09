@@ -1,5 +1,6 @@
 //! Exported operands retain contextual types from actual checking, including folded globals.
-use std::{path::Path, rc::Rc};
+use std::path::Path;
+use std::sync::Arc;
 
 use jaic::{
     records::{FieldRef, Item, RecordTag, Records},
@@ -39,7 +40,7 @@ fn comparisons(source: &str) -> Vec<(i64, i64, i64)> {
     options.runtime_support = false;
     options.preload = Some("/prelude.jai".into());
     options.keep_expression_types = true;
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
 
     c.compile_program(Path::new("/main.jai")).unwrap();
     let mut records = Records::default();
@@ -169,7 +170,7 @@ fn arguments_boxed_for_any_keep_their_own_types() {
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
     options.keep_expression_types = true;
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
 
     c.compile_sources(&[ProgramSource::String(
         "#import \"Basic\"; show :: (args: ..Any) {} main :: () { x: u8 = 1; show(0, x, 1.5, true, 7.0); }"

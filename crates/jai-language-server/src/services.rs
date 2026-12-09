@@ -2,12 +2,12 @@
 //! request, and one that takes longer than a moment reads as `.PENDING` until it arrives, so a
 //! keystroke never waits on a service. The transport polls for arrivals and checks the open
 //! files again when one comes in (see `main.rs`). Builds ask the same services and wait.
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use jaic::fxhash::HashMap;
 use jaic::service::{ServiceProvider, ServiceReply, ServiceStatus, Services, Ticket};
+use jaic::shared::Lock;
 
 /// How long a compile waits for an answer before it reads as pending.
 const FIRST_WAIT: Duration = Duration::from_millis(50);
@@ -24,7 +24,7 @@ const MEMO_LIMIT: usize = 4096;
 /// request; a failure is asked again after 10 seconds, and all answers are dropped past 4096.
 pub struct EditorServices {
     services: Services,
-    state: RefCell<State>,
+    state: Lock<State>,
 }
 
 #[derive(Default)]
@@ -45,7 +45,7 @@ impl EditorServices {
     pub fn new(services: Services) -> Self {
         Self {
             services,
-            state: RefCell::default(),
+            state: Lock::default(),
         }
     }
 

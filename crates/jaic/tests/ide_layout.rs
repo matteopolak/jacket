@@ -1,5 +1,5 @@
 //! Dependency-order regression, independent of standard-library modules.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::ide::IdeFacts;
 use jaic::intern::Sym;
@@ -11,7 +11,7 @@ fn member_constants_see_field_types_before_unused_checking() {
 
     options.preload = None;
     options.runtime_support = false;
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
 
     compiler
         .ed
@@ -48,7 +48,7 @@ fn nested_record_constants_can_depend_on_earlier_using_fields() {
 
     options.preload = None;
     options.runtime_support = false;
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![jaic::ide::IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -77,7 +77,7 @@ fn production_layout_fixture_finishes_strict_ide_checking() {
 
     options.set_stdlib(&jaic::sema::NativeFs, &library);
     options.import_paths = vec![library];
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![jaic::ide::IdeRoot::under(source.clone())]);
 
     facts.lint = true;
@@ -101,7 +101,7 @@ fn field_type_queries_infer_values_select_branches_and_reject_real_cycles() {
 
         options.preload = None;
         options.runtime_support = false;
-        let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+        let mut compiler = Compiler::new(options, Arc::new(NativeFs));
 
         compiler
             .ed
@@ -120,7 +120,7 @@ fn field_type_queries_infer_values_select_branches_and_reject_real_cycles() {
 
     options.preload = None;
     options.runtime_support = false;
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
     let error = compiler.compile_sources(&[ProgramSource::String(
         "Record :: struct { COUNT :: size_of(type_of(value)); value: [COUNT]u8; } main :: () {}".into(),
     )]).expect_err("a genuinely recursive type size must reject");

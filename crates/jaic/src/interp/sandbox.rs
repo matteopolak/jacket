@@ -3,19 +3,18 @@
 //!
 //! Everything here is virtual and deterministic: a clock that advances by a microsecond per query
 //! (and by the requested time on `nanosleep`), a file system that overlays in-memory writes on a
-//! read-only [`FileSystem`] (the playground's workspace and bundled stdlib), a working directory,
+//! read-only [`FileSystem`](crate::sema::FileSystem) (the playground's workspace and bundled stdlib), a working directory,
 //! `FILE*`/descriptor/`DIR*` handles, and the number parsing and `localtime` helpers the standard
 //! library calls. Thread primitives are not here: they need the interpreter (`threads_inline.rs`).
 
 use std::borrow::Cow;
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use super::{HashMap, Host, Rc, ZeroedBlock, ir};
+use super::{HashMap, Host, ZeroedBlock, ir};
 use crate::fxhash::HashSet;
 use crate::interp::word_or_zero;
-use crate::sema::FileSystem;
 
 mod dirs;
 mod files;
@@ -34,6 +33,8 @@ mod time;
 mod virtual_memory;
 mod windows;
 
+use std::sync::Arc;
+
 use guest::{
     copy, fill, read_bytes, read_i64, read_u8, read_u64, write_bytes, write_i32, write_u8,
     write_u32, write_u64,
@@ -42,6 +43,8 @@ use symbols::{LibcFn, SandboxFn};
 
 use super::errno::{EBADF, EEXIST, EINVAL, EISDIR, ENOENT, ENOTDIR, ENOTEMPTY, EPERM};
 use super::posix::{Open, PosixAbi, StatSyscall, records};
+use crate::sema::SharedFs;
+use crate::shared::Shared;
 
 const S_IFDIR: u32 = 0o040_000;
 const S_IFREG: u32 = 0o100_000;
@@ -52,7 +55,7 @@ const FIRST_FD: i64 = 3;
 /// Files the program wrote, laid over a read-only base.
 #[derive(Default)]
 pub(super) struct SandboxFs {
-    base: Option<Rc<dyn FileSystem>>,
+    base: Option<SharedFs>,
     /// Contents of every file that was created, written, or opened (base files are copied on open).
     files: BTreeMap<String, Vec<u8>>,
     dirs: BTreeSet<String>,
@@ -391,7 +394,7 @@ pub struct SandboxHost {
     objc: objc::Objc,
     /// Compile-time services, when the embedder offers them (the language server in a trusted
     /// workspace). `None` answers every call as unavailable.
-    pub services: Option<Rc<dyn crate::service::ServiceProvider>>,
+    pub services: Option<Arc<dyn crate::service::ServiceProvider>>,
     /// `getenv` reads the process's real environment (the language server in a trusted
     /// workspace); otherwise every variable is unset.
     pub real_environment: bool,
@@ -476,7 +479,7 @@ impl SandboxHost {
     }
 
     /// Back the sandbox's file system with `base` (read-only) and start in `cwd`.
-    pub fn with_files(base: Rc<dyn FileSystem>, cwd: &str) -> Self {
+    pub fn with_files(base: SharedFs, cwd: &str) -> Self {
         let mut host = SandboxHost::default();
 
         host.fs.base = Some(base);
@@ -865,7 +868,7 @@ impl Host for SandboxHost {
 
 /// Shares a [`SandboxHost`] with the embedder so output can be read after the run (and so
 /// metaprogram workspaces write to the same buffers).
-pub struct SharedHost(pub Rc<RefCell<SandboxHost>>);
+pub struct SharedHost(pub Shared<SandboxHost>);
 
 impl Host for SharedHost {
     fn attach_window(&mut self, window: &std::sync::Arc<super::Window>) {

@@ -1,5 +1,5 @@
 //! Constant immutability and documented foreign storage reexport regressions.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::{TargetCpu, TargetOs};
@@ -30,7 +30,7 @@ fn compile(source: &str, os: TargetOs, cpu: TargetCpu) -> (Compiler, jaic::sema:
         "/lib/Forward/module.jai",
         b"using,except(omitted_name) #import \"Facade\";".as_slice(),
     );
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
 
     c.ct.interp
         .set_host(Box::new(jaic::interp::SandboxHost::default()));
@@ -159,7 +159,7 @@ fn native_c_storage_reads_and_mutations_share_reexported_declarations() {
 
     options.runtime_support = false;
     options.import_paths.push("/lib".into());
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
     let source = format!(
         "F :: #import \"Forward\"; R :: #import \"Backing\"; {} #assert storage_alias_check()==0;",
         include_str!("../../../tests/compiler/semantics/storage-aliases/behavior.jai")
