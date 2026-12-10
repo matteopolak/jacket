@@ -8,6 +8,8 @@ use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 const SOURCE: &str = "\
 helper :: (a: int) -> int { unused_a := 1; return a + 1; }
 main :: () { unused_b := 2; helper(3); }
+noop :: (p: *int) {}
+deferring :: () { x: int; p := *x; defer noop(p); defer noop(p); defer noop(p); defer noop(p); defer noop(p); defer noop(p); }
 ";
 
 fn compile() -> (Compiler, jaic::source::FileId) {
@@ -80,9 +82,13 @@ fn each_file_is_handed_over_when_done_and_a_stop_hands_over_nothing_partial() {
 
     assert!(done && seen.is_empty());
 
-    // A stop in the middle of the file reports it unfinished and hands over none of its lints.
-    for polls in [1, 2, 5, 20, 80] {
+    // A stop in the middle of the file reports it unfinished and hands over none of its lints,
+    // and the summaries, to update after the file moved, are not solved again after it.
+    for polls in 1..120 {
         let mut seen = Vec::new();
+
+        summaries.moved(file);
+        let built = jailint::summaries_built();
 
         jaic::interrupt::request(false);
         jaic::interrupt::arm();
@@ -99,6 +105,9 @@ fn each_file_is_handed_over_when_done_and_a_stop_hands_over_nothing_partial() {
 
         jaic::interrupt::stop_after(0);
         assert_eq!(done, !interrupted, "{polls} polls");
+        // One update, and in a debug build the build it is checked against; not one for each
+        // `defer` a rule asks about after the stop.
+        assert!(jailint::summaries_built() - built <= 2, "{polls} polls");
 
         if done {
             assert_eq!(seen, [(file, all.clone())], "{polls} polls");
