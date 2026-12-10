@@ -24,7 +24,7 @@ pub(super) struct Workers {
     next: u64,
     /// Frees the compiles the cache lets go of, on a thread of its own: dropping a large one
     /// takes over a hundred milliseconds, which the editor's thread would otherwise spend.
-    freer: Sender<Vec<Analysis>>,
+    freer: Sender<Box<dyn Send>>,
 }
 
 impl Workers {
@@ -53,9 +53,9 @@ impl Workers {
         }
     }
 
-    /// Frees `compiles` on the thread that frees them.
-    pub(super) fn free(&self, compiles: Vec<Analysis>) {
-        let _ = self.freer.send(compiles);
+    /// Frees `compiles` (or a compile nothing wants) on the thread that frees them.
+    pub(super) fn free(&self, compiles: impl Send + 'static) {
+        let _ = self.freer.send(Box::new(compiles));
     }
 }
 
@@ -159,7 +159,7 @@ impl Cache {
     /// answers `None`, and `collect` keeps it once it is done. `wake` is called on a worker
     /// after each compile it finishes.
     pub(crate) fn use_workers(&mut self, wake: Arc<dyn Fn() + Send + Sync>) {
-        let (freer, freed) = channel::<Vec<Analysis>>();
+        let (freer, freed) = channel::<Box<dyn Send>>();
 
         // A compile's syntax trees are dropped recursively: the stack a compile worker has.
         std::thread::Builder::new()
@@ -215,9 +215,13 @@ impl Cache {
 
             match (&pending.out, output) {
                 (Out::Compile(_), Output::Compiled(compiled)) => {
-                    let compiled = compiled
-                        .filter(|c| !pending.dropped && pending.fresh(&c.reads))
-                        .map(|c| *c);
+                    let compiled = match compiled {
+                        Some(c) if !pending.dropped && pending.fresh(&c.reads) => Some(*c),
+                        unwanted => {
+                            workers.free(unwanted);
+                            None
+                        }
+                    };
                     let Out::Compile(started) = pending.out else {
                         unreachable!()
                     };
