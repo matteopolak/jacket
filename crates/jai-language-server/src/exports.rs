@@ -177,7 +177,7 @@ pub(crate) fn scan(text: &str) -> FileScan {
 pub(crate) fn scan_syntax(text: &str, syntax: &jaic::parser::Syntax) -> FileScan {
     let parsed = &syntax.parse;
     let tokens = &parsed.tokens;
-    let docs = crate::docs::Docs::new(text);
+    let docs = crate::docs::Docs::new(text, &syntax.lexed);
     let mut out = FileScan {
         text_hash: crate::auto_import::hash(text),
         builds: build_files(tokens),

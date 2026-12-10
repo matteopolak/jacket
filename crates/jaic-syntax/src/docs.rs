@@ -395,9 +395,12 @@ impl Trivia {
 pub struct Docs(Rc<Trivia>);
 
 impl Docs {
-    /// Lexes `text` once.
-    pub fn new(text: &str) -> Self {
-        Self(trivia(text))
+    /// From `text`'s lexing (`Lexed::new` of it).
+    pub fn new(text: &str, lexed: &Arc<Lexed>) -> Self {
+        Self(Rc::new(Trivia {
+            text: text.into(),
+            lexed: lexed.clone(),
+        }))
     }
 
     /// [`above`] for this text.
