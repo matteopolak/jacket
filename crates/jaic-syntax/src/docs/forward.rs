@@ -68,18 +68,25 @@ pub fn docs_site<F: Clone + PartialEq>(
     let start = (file.clone(), at);
     let (mut file, mut at) = (file, at);
 
-    for _ in 0..MAX_HOPS {
+    for hop in 0..MAX_HOPS {
         let Some(text) = resolver.text(&file) else {
             break;
         };
 
         super::share(&text);
+        let alias = alias_target(&text, at);
+
+        // A declaration that renames nothing has its docs where it is or none: the start
+        // either way, so its comments need no reading.
+        if hop == 0 && alias.is_none() {
+            break;
+        }
 
         if super::declaration(&text, at).is_some() {
             return (file, at);
         }
 
-        let Some(path) = alias_target(&text, at) else {
+        let Some(path) = alias else {
             break;
         };
         let Some(next) = resolver.resolve(&file, at, &path) else {
