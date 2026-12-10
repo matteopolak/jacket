@@ -70,7 +70,7 @@ impl Session {
         let mut sources = self.sources(env);
 
         // A read the thread finished is taken whole, before newer input can stop the warm-up.
-        if let Some((dir, (list, problem))) = self.stdlib_reader.borrow_mut().finished() {
+        if let Some((dir, (list, problem), changed)) = self.stdlib_reader.borrow_mut().finished() {
             let mut index = self.index.borrow_mut();
 
             if let Some(problem) = problem {
@@ -78,7 +78,7 @@ impl Session {
             }
 
             if let Some(list) = list {
-                sources.take_stdlib(&mut index, &dir, &list);
+                sources.take_stdlib(&mut index, &dir, &list, changed);
             }
         }
 

@@ -3,6 +3,7 @@
 //! slice at a time, starting over after every message. The thread hands the list it read to
 //! the warm-up once it wakes the editor's loop, and keeps it for the process
 //! (`module_index::KEPT_STDLIBS`).
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
@@ -21,8 +22,12 @@ pub(crate) struct StdlibReader {
     wake: Option<Wake>,
     /// The folder being read, and what the thread answers before it wakes the loop.
     reading: Option<(PathBuf, Arc<OnceLock<Read>>)>,
-    /// A file in the folder being read changed: the list the thread answers may be older.
-    changed: bool,
+    /// The files in the folder being read that changed since it began: stale in the list the
+    /// thread answers.
+    changed: BTreeSet<PathBuf>,
+    /// A file in the folder being read was created or deleted: the list the thread answers may
+    /// miss a module or name one that is gone.
+    listing_changed: bool,
     /// The last folder read here, after which the warm-up reads it itself if it is still not
     /// at hand (a list that could not be kept would otherwise be read over and over).
     read: Option<PathBuf>,
@@ -42,26 +47,35 @@ impl StdlibReader {
     }
 
     /// Takes back a read the thread finished: the folder, the list it read (none when a file in
-    /// it changed since the read began) and a problem it had keeping the list in the store.
-    pub(super) fn finished(&mut self) -> Option<(PathBuf, Read)> {
+    /// it was created or deleted since the read began), a problem it had keeping the list in the
+    /// store, and the files that changed since the read began.
+    pub(super) fn finished(&mut self) -> Option<(PathBuf, Read, BTreeSet<PathBuf>)> {
         if !self.landed() {
             return None;
         }
 
         let (dir, done) = self.reading.take()?;
         let (list, problem) = done.get().cloned()?;
-        let list = list.filter(|_| !std::mem::take(&mut self.changed));
+        let list = list.filter(|_| !std::mem::take(&mut self.listing_changed));
 
         self.read = Some(dir.clone());
-        Some((dir, (list, problem)))
+        Some((dir, (list, problem), std::mem::take(&mut self.changed)))
     }
 
-    /// `path` changed on disk.
-    pub(crate) fn changed(&mut self, path: &Path) {
-        self.changed |= self
+    /// `path` changed on disk. A change the read may have missed is told by this event alone:
+    /// an edit soon after it that keeps the file's size can leave its stamp as it was.
+    pub(crate) fn changed(&mut self, path: &Path, created_or_deleted: bool) {
+        if self
             .reading
             .as_ref()
-            .is_some_and(|(dir, _)| path.starts_with(dir));
+            .is_some_and(|(dir, _)| path.starts_with(dir))
+        {
+            if created_or_deleted {
+                self.listing_changed = true;
+            } else {
+                self.changed.insert(path.to_path_buf());
+            }
+        }
     }
 
     /// Whether the stdlib folder `dir`, which `sources` has no list of at hand, is being read on
@@ -102,7 +116,8 @@ impl StdlibReader {
         }
 
         self.reading = Some((dir.to_path_buf(), done));
-        self.changed = false;
+        self.changed.clear();
+        self.listing_changed = false;
         true
     }
 }

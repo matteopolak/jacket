@@ -435,14 +435,21 @@ impl Sources<'_> {
     /// Make `shared`, the list of the stdlib folder `dir` a thread just read, this session's,
     /// unless an open document now stands in for a file it was read from or the options it
     /// asked for changed. Its files are not looked at again: the thread read them, and a
-    /// change since came as a file event (`StdlibReader::changed`).
-    pub(super) fn take_stdlib(&self, index: &mut Index, dir: &Path, shared: &SharedStdlib) {
+    /// change since came as a file event (`StdlibReader::changed`): those in `changed` are read
+    /// again on first use.
+    pub(super) fn take_stdlib(
+        &self,
+        index: &mut Index,
+        dir: &Path,
+        shared: &SharedStdlib,
+        changed: BTreeSet<PathBuf>,
+    ) {
         if shared.fits(self) {
             index.stdlib = Some((
                 dir.to_path_buf(),
                 ModuleCache {
                     modules: shared.modules.clone(),
-                    stale: BTreeSet::new(),
+                    stale: changed,
                 },
             ));
         }
