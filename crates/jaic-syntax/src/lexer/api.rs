@@ -1,4 +1,6 @@
 //! The lexing entry points, comments and bracket matching.
+use std::sync::Arc;
+
 use super::scan::Lexer;
 use super::{Tok, Token};
 use crate::diagnostics::Diagnostic;
@@ -160,22 +162,46 @@ pub fn lex_with_trivia(file: FileId, text: &str) -> (Vec<Token>, Vec<Comment>, V
 /// snippets): the tokens without the end marker, the comments and the lexical errors, as
 /// `lex_with_trivia` returns them.
 pub struct Lexed {
-    pub tokens: Vec<Token>,
+    pub tokens: Tokens,
     pub comments: Vec<Comment>,
     pub errors: Vec<Diagnostic>,
+}
+
+/// A lexing's tokens without the end marker, in a list that a parse of the same tokens can
+/// share rather than copy: a 25k-line file's are 10 MB.
+#[derive(Clone)]
+pub struct Tokens {
+    all: Arc<Vec<Token>>,
+    len: usize,
+}
+
+impl Tokens {
+    /// `all`'s tokens, leaving out an end marker at the end.
+    pub fn new(all: Arc<Vec<Token>>) -> Self {
+        let len = all.len() - usize::from(all.last().is_some_and(|t| t.tok == Tok::Eof));
+
+        Self {
+            all,
+            len,
+        }
+    }
+}
+
+impl std::ops::Deref for Tokens {
+    type Target = [Token];
+
+    fn deref(&self) -> &[Token] {
+        &self.all[..self.len]
+    }
 }
 
 impl Lexed {
     /// Lexes `text` with the editor's error recovery, dropping the end marker.
     pub fn new(file: FileId, text: &str) -> Self {
-        let (mut tokens, comments, errors) = lex_with_trivia(file, text);
-
-        if tokens.last().is_some_and(|t| t.tok == Tok::Eof) {
-            tokens.pop();
-        }
+        let (tokens, comments, errors) = lex_with_trivia(file, text);
 
         Self {
-            tokens,
+            tokens: Tokens::new(Arc::new(tokens)),
             comments,
             errors,
         }

@@ -223,7 +223,7 @@ impl Analysis {
                 DiagnosticCode::Limit,
                 "Conservative parser recursion budget exceeded; tokens remain available.",
             );
-            result.syntax_tokens = std::sync::Arc::new(tokens.clone());
+            result.syntax_tokens = std::sync::Arc::new(tokens.to_vec());
 
             return result;
         }

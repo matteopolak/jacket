@@ -1,9 +1,9 @@
 //! One editor reading of a text, shared by everything that reads the same version of it.
 use std::sync::Arc;
 
-use super::{FileId, IdeParse, Tok, parse_tokens_ide};
+use super::{FileId, IdeParse, parse_tokens_ide};
 use crate::diagnostics::Diagnostic;
-use crate::lexer::{Lexed, lex_with_trivia};
+use crate::lexer::{Lexed, Tokens, lex_with_trivia};
 
 /// A text lexed and parsed once for the editor. It answers what [`Lexed::new`],
 /// [`parse_file_ide`](super::parse_file_ide) and `parse_file(..).is_ok()` each answer, from one
@@ -19,16 +19,19 @@ pub struct Syntax {
 
 impl Syntax {
     pub fn new(file: FileId, text: &str) -> Self {
-        let (mut tokens, comments, errors) = lex_with_trivia(file, text);
-        let parse = parse_tokens_ide(file, text, tokens.clone());
-
-        if tokens.last().is_some_and(|t| t.tok == Tok::Eof) {
-            tokens.pop();
-        }
+        let (tokens, comments, errors) = lex_with_trivia(file, text);
+        let parse = parse_tokens_ide(file, text, tokens);
+        // The parse changes its tokens only where it rescans a literal; otherwise they are the
+        // lexing's, shared. A rescan happens only in broken text, which is lexed again for it.
+        let tokens = if parse.rescans.is_empty() {
+            parse.tokens.clone()
+        } else {
+            Arc::new(lex_with_trivia(file, text).0)
+        };
 
         Self {
             lexed: Arc::new(Lexed {
-                tokens,
+                tokens: Tokens::new(tokens),
                 comments,
                 errors,
             }),
