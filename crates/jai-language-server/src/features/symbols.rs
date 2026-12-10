@@ -256,16 +256,16 @@ impl Session {
         };
         let text = doc.text.as_str();
         let known: HashSet<usize> = classes.iter().map(|(s, _)| s.start).collect();
-        let callees: Vec<(Span, u32)> = analysis
-            .tokens
-            .windows(2)
-            .filter(|w| {
-                w[0].kind == TokenKind::Ident
-                    && w[1].kind == TokenKind::Punctuation
-                    && w[1].spelling(text) == "("
-                    && !known.contains(&w[0].span.start)
+        let tokens = &analysis.tokens;
+        let callees: Vec<(Span, u32)> = (1..tokens.len())
+            .filter(|&at| {
+                tokens[at - 1].kind == TokenKind::Ident
+                    && tokens[at].kind == TokenKind::Punctuation
+                    && tokens[at].spelling(text) == "("
+                    && !known.contains(&tokens[at - 1].span.start)
+                    && !cast_modifier(text, &tokens[..at])
             })
-            .map(|w| (w[0].span, w[1].span.start as u32))
+            .map(|at| (tokens[at - 1].span, tokens[at].span.start as u32))
             .collect();
 
         if callees.is_empty() {
@@ -306,5 +306,50 @@ impl Session {
 
         classes.extend(found.into_iter().filter(|(s, _)| !known.contains(&s.start)));
         classes
+    }
+}
+
+/// Whether the last of `tokens` names a modifier of a cast (`trunc` in `cast,trunc(u8)`), which
+/// is no call.
+fn cast_modifier(text: &str, tokens: &[crate::analysis::Token]) -> bool {
+    let mut at = tokens.len() - 1;
+
+    while at >= 2 && tokens[at - 1].spelling(text) == "," {
+        at -= 2;
+
+        if tokens[at].spelling(text) == "cast" {
+            return true;
+        }
+    }
+
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cast_modifier;
+
+    fn ends_in_modifier(text: &str) -> bool {
+        let analysis = crate::analysis::Analysis::build(
+            text,
+            &jaic::parser::Syntax::new(jaic::source::FileId(0), text),
+            &crate::DocumentUri::from_path(std::path::Path::new("/a.jai")).unwrap(),
+            crate::Limits::default(),
+        );
+        let tokens = &analysis.tokens;
+        let open = tokens
+            .iter()
+            .rposition(|t| t.spelling(text) == "(")
+            .unwrap();
+
+        cast_modifier(text, &tokens[..open])
+    }
+
+    #[test]
+    fn a_cast_modifier_is_no_callee() {
+        assert!(ends_in_modifier("x := cast,trunc(u8) y;"));
+        assert!(ends_in_modifier("x := cast,trunc,no_check(u8) y;"));
+        assert!(!ends_in_modifier("x := f(a, g(b));"));
+        assert!(!ends_in_modifier("x := g(b);"));
     }
 }
