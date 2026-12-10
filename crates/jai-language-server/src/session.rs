@@ -221,11 +221,12 @@ pub struct Session {
     /// Bumped by anything that can change a compile's inputs: an open document, a file on
     /// disk, the workspace folders.
     generation: std::cell::Cell<u64>,
-    /// The last `compile_inputs` answer, with the generation, document and text it was for:
-    /// working them out reads folders and copies every open document, which a burst of
-    /// requests on one version would otherwise repeat.
+    /// The last `compile_inputs` answers, the newest last, with the generation, document and
+    /// text each was for: working them out reads folders and copies every open document,
+    /// which a burst of requests on one version would otherwise repeat. Two, as completion
+    /// asks about the document's own text and its placeholder copy in turn.
     /// The text is `None` when it was the document's own.
-    inputs: RefCell<Option<InputsMemo>>,
+    inputs: RefCell<Vec<InputsMemo>>,
     /// Filesystem-proven identities of open documents, invalidated with every input change.
     open_file_identities: RefCell<Option<Vec<(PathBuf, DocumentUri)>>>,
     /// The code each other target's compile skipped too (by file and target, byte ranges), for

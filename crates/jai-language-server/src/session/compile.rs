@@ -160,13 +160,18 @@ impl Session {
         // a document moves the generation on.
         let own = self.is_own_text(uri, text);
 
-        if let Some((generation, last, last_text, inputs)) = &*self.inputs.borrow()
-            && *generation == self.generation.get()
-            && last == uri
-            && match last_text {
-                None => own,
-                Some(last_text) => last_text == text,
-            }
+        if let Some((.., inputs)) =
+            self.inputs
+                .borrow()
+                .iter()
+                .find(|(generation, last, last_text, _)| {
+                    *generation == self.generation.get()
+                        && last == uri
+                        && match last_text {
+                            None => own,
+                            Some(last_text) => last_text == text,
+                        }
+                })
         {
             return Some(inputs.clone());
         }
@@ -177,7 +182,13 @@ impl Session {
             return Some(inputs);
         }
 
-        *self.inputs.borrow_mut() = Some((
+        let mut memo = self.inputs.borrow_mut();
+
+        if memo.len() == 2 {
+            memo.remove(0);
+        }
+
+        memo.push((
             self.generation.get(),
             uri.clone(),
             (!own).then(|| text.to_string()),
@@ -224,12 +235,36 @@ impl Session {
                 (PathBuf::from(u.path()), Arc::from(view.as_bytes()))
             })
             .collect();
-        // The open document no other open document loads, compiled from the project's entry
-        // file (which may load it, or build it from a metaprogram), so the files of the program
-        // that are not open are checked too.
-        let open_root = self.root(uri);
 
         self.run_unrecorded_builds(uri, &files);
+        // Which program the document is in does not hang on its text: the last answer's, for
+        // the same document and generation, holds unless a build has run since (which drops
+        // that answer) or was put off.
+        let placed = self
+            .inputs
+            .borrow()
+            .iter()
+            .find(|m| m.0 == self.generation.get() && m.1 == *uri && !self.builds_skipped.get())
+            .map(|m| (m.3.1.clone(), m.3.2.clone()));
+        let (root, dirs) = match placed {
+            Some(placed) => placed,
+            None => self.place(environment, uri, &files),
+        };
+
+        Some((Arc::new(files), root, dirs))
+    }
+
+    /// The program `uri` is compiled in: its root and import folders. The open document no
+    /// other open document loads is compiled from the project's entry file (which may load
+    /// it, or build it from a metaprogram), so the files of the program that are not open are
+    /// checked too.
+    fn place(
+        &self,
+        environment: &semantic::Environment,
+        uri: &DocumentUri,
+        files: &BTreeMap<PathBuf, Arc<[u8]>>,
+    ) -> (PathBuf, Vec<PathBuf>) {
+        let open_root = self.root(uri);
         let root = match self.project_root(uri) {
             Some(entry) if environment.fs.is_file(&entry) || files.contains_key(&entry) => entry,
             _ => PathBuf::from(open_root.path()),
@@ -243,7 +278,7 @@ impl Session {
         };
         let dirs = self.import_dirs(&root);
 
-        Some((Arc::new(files), root, dirs))
+        (root, dirs)
     }
 
     /// Run `query` on the type-checked program containing `uri`, its text replaced by `text`.
@@ -462,7 +497,7 @@ impl Session {
         let mut index = self.index.borrow_mut();
 
         index.record_builds(cache.recorded.clone());
-        *self.inputs.borrow_mut() = None;
+        self.inputs.borrow_mut().clear();
     }
 
     /// Like `with_semantic` for a question about `byte` of `uri`, `query` given the offset in
