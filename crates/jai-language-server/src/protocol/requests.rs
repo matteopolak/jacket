@@ -18,7 +18,7 @@ use super::wire::{
 };
 use super::{JsonSession, Lifecycle};
 use crate::DocumentUri;
-use crate::completion_wire::completion_wire;
+use crate::completion_wire::CompletionWire;
 
 impl JsonSession {
     pub(super) fn request(&mut self, method: &str, params: Value) -> Result<Reply, Failure> {
@@ -60,9 +60,13 @@ impl JsonSession {
             }
             Request::Completion => {
                 let (document, position) = at(params)?;
-                let list = self.session.completion(&document, position);
+                let list = self
+                    .session
+                    .completion(&document, position)
+                    .map_err(domain)?;
+                let text = serde_json::to_string(&CompletionWire(&list)).map_err(internal)?;
 
-                completion_wire(&list.map_err(domain)?)
+                return Ok(Reply::Raw(text));
             }
             Request::CompletionResolve => self.resolve_completion(params),
             Request::Definition => {
