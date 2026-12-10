@@ -446,37 +446,63 @@ impl Cache {
     /// for: taken back now if they had not started, else they are asked to give way and it
     /// comes back with the next `collect`.
     pub(super) fn recall_spare(&mut self, root: &Path, dirs: &[PathBuf], os: Option<TargetOs>) {
-        if self.priority == Priority::Spare {
-            return;
+        if self.priority != Priority::Spare {
+            self.recall_lend(root, dirs, os, true);
         }
+    }
 
+    /// An edit of the program `root` while its analysis is lent for lints: it comes back (as
+    /// in `recall_spare`), for the edited body to be replaced in it rather than the program
+    /// compiled anew. Whether it is still out: the ask then counts as handed over, to wait for
+    /// it.
+    pub(super) fn recall_for_edit(&mut self, root: &Path, dirs: &[PathBuf]) -> bool {
+        let out = self.recall_lend(root, dirs, None, false);
+
+        self.handed += u64::from(out);
+        out
+    }
+
+    /// Takes back the analysis of `root` lent for lints (`spare_only`: one nobody waits for):
+    /// now if they had not started, else they stop, keeping what they made, and it comes back
+    /// with the next `collect`. Whether it is still out.
+    fn recall_lend(
+        &mut self,
+        root: &Path,
+        dirs: &[PathBuf],
+        os: Option<TargetOs>,
+        spare_only: bool,
+    ) -> bool {
         let Some(workers) = &mut self.workers else {
-            return;
+            return false;
         };
         let Some(at) = workers.pending.iter().position(|p| {
             !p.dropped
-                && matches!(
-                    p.out,
-                    Out::Lent {
-                        spare: true,
-                        ..
-                    }
-                )
+                && matches!(p.out, Out::Lent { spare, .. } if spare || !spare_only)
                 && p.of_program(root, dirs, os)
         }) else {
-            return;
+            return false;
         };
 
         if let Some(Work::Lint(analysis, _)) = workers.jobs.recall(workers.pending[at].id) {
             let pending = workers.pending.remove(at);
 
             self.take_back(&pending, *analysis);
-        } else if let Out::Lent {
+
+            return false;
+        }
+
+        let pending = &mut workers.pending[at];
+
+        pending.stop.request(true);
+
+        if let Out::Lent {
             recalled, ..
-        } = &mut workers.pending[at].out
+        } = &mut pending.out
         {
             *recalled = true;
         }
+
+        true
     }
 
     /// Hands the compile to the workers, unless they already have one of the same texts. A

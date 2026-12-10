@@ -656,9 +656,11 @@ impl Cache {
             // One body edited: replaced in the kept compile, whose spans then move to the text
             // now unless the caller places them itself.
             Err(inputs) => {
-                // The program's last body edit is still moving its spans on a worker: this one
-                // is replaced once it is back.
-                if os.is_none() && self.waiting_to_settle(root, dirs) {
+                // The program's last compile is out on a worker, moving the spans of the last
+                // body edit or making its lints: this edit is made in it once it is back.
+                if os.is_none()
+                    && (self.waiting_to_settle(root, dirs) || self.recall_for_edit(root, dirs))
+                {
                     return None;
                 }
 
