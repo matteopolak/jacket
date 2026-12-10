@@ -256,51 +256,6 @@ tests/compiler/regressions/auto-bake-omitted-default.jai:705..724 Some(P(assert@
 tests/compiler/regressions/auto-bake-omitted-default.jai:730..743 Some(P(print@stdlib/Basic/scalar.jai#2))
 ## for_expansions (0)
 ## loop_hints (0)
-## ainfo (44)
-tests/compiler/regressions/auto-bake-omitted-default.jai:261..266 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:285..289 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:297..298 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:316..317 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:347..348 AInfo { iv: Interval { lo: 4, hi: 4 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:367..369 AInfo { iv: Interval { lo: 4, hi: 4 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:367..374 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:373..374 AInfo { iv: Interval { lo: 4, hi: 4 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:385..390 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:385..396 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:394..396 AInfo { iv: Interval { lo: 40, hi: 40 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:419..424 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:419..430 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:428..430 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:450..483 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:454..469 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:466..468 AInfo { iv: Interval { lo: 4, hi: 4 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:475..476 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:482..483 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:528..536 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:528..541 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:540..541 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:555..569 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:555..574 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:564..568 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:573..574 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:588..610 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:588..615 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:604..609 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:614..615 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:630..638 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:630..643 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:642..643 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:657..662 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:657..668 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:666..668 AInfo { iv: Interval { lo: 40, hi: 40 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:682..693 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:682..698 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:691..692 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:697..698 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:712..717 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:712..723 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:721..723 AInfo { iv: Interval { lo: 42, hi: 42 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/auto-bake-omitted-default.jai:730..743 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
 ## expanded_macros (0)
 ## macro_returners (0)
 ## selected_polymorphs (2)

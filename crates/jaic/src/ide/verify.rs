@@ -670,12 +670,6 @@ pub fn facts_digest(c: &Compiler, naming: &Naming, errors: Vec<String>) -> Diges
                 .map(|(s, n)| format!("{} {n:?}", span(&s)))
                 .collect(),
         ),
-        (
-            "ainfo",
-            ide.ainfo_sites()
-                .map(|(s, a)| format!("{} {a:?}", span(&s)))
-                .collect(),
-        ),
     ];
 
     sections.extend(accumulator_sections(c, naming, ide));

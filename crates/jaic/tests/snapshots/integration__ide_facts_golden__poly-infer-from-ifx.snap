@@ -1,6 +1,5 @@
 ---
 source: crates/jaic/tests/ide_facts_golden.rs
-assertion_line: 102
 ---
 ## errors (0)
 ## refs (94)
@@ -302,79 +301,6 @@ tests/compiler/regressions/poly-infer-from-ifx.jai:894..986 Some(P(combine@tests
 tests/compiler/regressions/poly-infer-from-ifx.jai:993..1030 Some(P(assert@stdlib/Basic/scalar.jai))
 ## for_expansions (0)
 ## loop_hints (0)
-## ainfo (72)
-tests/compiler/regressions/poly-infer-from-ifx.jai:1000..1017 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:1000..1029 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:1008..1009 AInfo { iv: Interval { lo: 0, hi: 18446744073709551615 }, range: Interval { lo: 0, hi: 18446744073709551615 }, unsigned: true, local: Some(E(h@tests/compiler/regressions/poly-infer-from-ifx.jai:889)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:1021..1022 AInfo { iv: Interval { lo: 0, hi: 18446744073709551615 }, range: Interval { lo: 0, hi: 18446744073709551615 }, unsigned: true, local: Some(E(h@tests/compiler/regressions/poly-infer-from-ifx.jai:889)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:1021..1029 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:1026..1029 AInfo { iv: Interval { lo: 120, hi: 120 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:1036..1049 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:174..175 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: Some(E(a@tests/compiler/regressions/poly-infer-from-ifx.jai:143)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:174..179 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:174..183 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:178..179 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: Some(E(b@tests/compiler/regressions/poly-infer-from-ifx.jai:150)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:182..183 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:214..217 AInfo { iv: Interval { lo: 300, hi: 300 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:232..233 AInfo { iv: Interval { lo: 7, hi: 7 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:247..248 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: Some(E(x@tests/compiler/regressions/poly-infer-from-ifx.jai:205)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:247..252 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:251..252 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: Some(E(y@tests/compiler/regressions/poly-infer-from-ifx.jai:223)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:263..297 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:271..293 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:275..279 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: Some(E(flag@tests/compiler/regressions/poly-infer-from-ifx.jai:239)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:285..286 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: Some(E(x@tests/compiler/regressions/poly-infer-from-ifx.jai:205)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:292..293 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: Some(E(y@tests/compiler/regressions/poly-infer-from-ifx.jai:223)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:295..296 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: Some(E(y@tests/compiler/regressions/poly-infer-from-ifx.jai:223)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:311..328 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:311..341 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:319..320 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: Some(E(r@tests/compiler/regressions/poly-infer-from-ifx.jai:258)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:332..333 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: Some(E(r@tests/compiler/regressions/poly-infer-from-ifx.jai:258)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:332..341 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:337..341 AInfo { iv: Interval { lo: 2101, hi: 2101 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:420..456 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:429..451 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:433..437 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: Some(E(flag@tests/compiler/regressions/poly-infer-from-ifx.jai:239)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:443..444 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: Some(E(y@tests/compiler/regressions/poly-infer-from-ifx.jai:223)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:450..451 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:454..455 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: Some(E(y@tests/compiler/regressions/poly-infer-from-ifx.jai:223)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:470..487 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:470..498 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:478..479 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: Some(E(q@tests/compiler/regressions/poly-infer-from-ifx.jai:415)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:491..492 AInfo { iv: Interval { lo: -32768, hi: 32767 }, range: Interval { lo: -32768, hi: 32767 }, unsigned: false, local: Some(E(q@tests/compiler/regressions/poly-infer-from-ifx.jai:415)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:491..498 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:496..498 AInfo { iv: Interval { lo: 50, hi: 50 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:594..628 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:602..624 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:606..610 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: Some(E(flag@tests/compiler/regressions/poly-infer-from-ifx.jai:239)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:616..617 AInfo { iv: Interval { lo: 3, hi: 3 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:623..624 AInfo { iv: Interval { lo: 4, hi: 4 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:626..627 AInfo { iv: Interval { lo: 5, hi: 5 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:642..659 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:642..670 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:650..651 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(n@tests/compiler/regressions/poly-infer-from-ifx.jai:589)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:663..664 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(n@tests/compiler/regressions/poly-infer-from-ifx.jai:589)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:663..670 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:668..670 AInfo { iv: Interval { lo: 16, hi: 16 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:716..720 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: Some(E(flag@tests/compiler/regressions/poly-infer-from-ifx.jai:239)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:752..773 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:752..783 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:777..783 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:882..883 AInfo { iv: Interval { lo: 7, hi: 7 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:894..986 AInfo { iv: Interval { lo: 0, hi: 18446744073709551615 }, range: Interval { lo: 0, hi: 18446744073709551615 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:902..982 AInfo { iv: Interval { lo: 0, hi: 18446744073709551615 }, range: Interval { lo: 0, hi: 18446744073709551615 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:906..910 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: Some(E(flag@tests/compiler/regressions/poly-infer-from-ifx.jai:239)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:917..941 AInfo { iv: Interval { lo: 0, hi: 18446744073709551615 }, range: Interval { lo: 0, hi: 18446744073709551615 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:921..926 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:922..926 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: Some(E(flag@tests/compiler/regressions/poly-infer-from-ifx.jai:239)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:932..933 AInfo { iv: Interval { lo: 0, hi: 18446744073709551615 }, range: Interval { lo: 0, hi: 18446744073709551615 }, unsigned: true, local: Some(E(u@tests/compiler/regressions/poly-infer-from-ifx.jai:873)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:939..941 AInfo { iv: Interval { lo: 17, hi: 17 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:949..981 AInfo { iv: Interval { lo: 0, hi: 18446744073709551615 }, range: Interval { lo: 0, hi: 18446744073709551615 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:953..957 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: Some(E(flag@tests/compiler/regressions/poly-infer-from-ifx.jai:239)) }
-tests/compiler/regressions/poly-infer-from-ifx.jai:963..974 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 18446744073709551615 }, unsigned: true, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:973..974 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:980..981 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/poly-infer-from-ifx.jai:984..985 AInfo { iv: Interval { lo: 0, hi: 18446744073709551615 }, range: Interval { lo: 0, hi: 18446744073709551615 }, unsigned: true, local: Some(E(u@tests/compiler/regressions/poly-infer-from-ifx.jai:873)) }
 ## expanded_macros (0)
 ## macro_returners (0)
 ## selected_polymorphs (1)

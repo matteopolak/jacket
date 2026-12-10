@@ -81,6 +81,11 @@ impl Compiler {
         let result = self.lower_body_inner(id);
 
         self.ed.leave(frame);
+
+        if let Some(facts) = self.ed.facts_mut() {
+            facts.forget_values(Owner::Body(id));
+        }
+
         self.diag.dependencies.end_body(id, result.is_err());
 
         if result.is_err()

@@ -109,21 +109,6 @@ tests/compiler/regressions/backtick-defer-names.jai:303..316 Some(P(print@stdlib
 tests/compiler/regressions/backtick-defer-names.jai:76..84 Some(P(New@stdlib/Basic/allocation.jai))
 ## for_expansions (0)
 ## loop_hints (0)
-## ainfo (14)
-tests/compiler/regressions/backtick-defer-names.jai:101..102 AInfo { iv: Interval { lo: 5, hi: 5 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/backtick-defer-names.jai:143..151 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/backtick-defer-names.jai:234..241 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/backtick-defer-names.jai:244..245 AInfo { iv: Interval { lo: 9, hi: 9 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/backtick-defer-names.jai:265..275 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/backtick-defer-names.jai:265..280 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/backtick-defer-names.jai:265..296 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/backtick-defer-names.jai:279..280 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/backtick-defer-names.jai:284..291 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/backtick-defer-names.jai:284..296 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/backtick-defer-names.jai:289..290 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/backtick-defer-names.jai:295..296 AInfo { iv: Interval { lo: 9, hi: 9 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/backtick-defer-names.jai:303..316 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/backtick-defer-names.jai:90..98 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
 ## expanded_macros (1)
 P(open_thing@tests/compiler/regressions/backtick-defer-names.jai:49)
 ## macro_returners (0)

@@ -218,31 +218,6 @@ tests/compiler/regressions/baked-default-uses-poly.jai:669..685 Some(P(program_r
 ## for_expansions (0)
 ## loop_hints (1)
 tests/compiler/regressions/baked-default-uses-poly.jai:197..197 Some(LoopHint { parts: [(Some("it"), T(*s64)), (Some("it_index"), T(s64))], before: true })
-## ainfo (24)
-tests/compiler/regressions/baked-default-uses-poly.jai:204..221 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:229..237 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(it_index@tests/compiler/regressions/baked-default-uses-poly.jai:193)) }
-tests/compiler/regressions/baked-default-uses-poly.jai:250..252 AInfo { iv: Interval { lo: -1, hi: -1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:251..252 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:334..340 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:359..391 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:359..397 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:395..397 AInfo { iv: Interval { lo: -1, hi: -1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:396..397 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:445..449 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:469..474 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:536..537 AInfo { iv: Interval { lo: 3, hi: 3 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:544..563 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:561..562 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(x@tests/compiler/regressions/baked-default-uses-poly.jai:531)) }
-tests/compiler/regressions/baked-default-uses-poly.jai:569..588 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:586..587 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: Some(E(x@tests/compiler/regressions/baked-default-uses-poly.jai:531)) }
-tests/compiler/regressions/baked-default-uses-poly.jai:602..632 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:606..613 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:606..618 AInfo { iv: Interval { lo: 0, hi: 1 }, range: Interval { lo: 0, hi: 1 }, unsigned: true, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:617..618 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:624..625 AInfo { iv: Interval { lo: 0, hi: 0 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:631..632 AInfo { iv: Interval { lo: 1, hi: 1 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:659..685 AInfo { iv: Interval { lo: -2147483648, hi: 2147483647 }, range: Interval { lo: -2147483648, hi: 2147483647 }, unsigned: false, local: None }
-tests/compiler/regressions/baked-default-uses-poly.jai:669..685 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
 ## expanded_macros (0)
 ## macro_returners (0)
 ## selected_polymorphs (3)
