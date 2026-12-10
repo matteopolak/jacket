@@ -13,6 +13,17 @@ fn lexings_of_many_files_are_kept_for_the_next_lookup() {
     }
 }
 
+#[test]
+fn a_forgotten_lexing_is_dropped() {
+    let text: Arc<str> = Arc::from("// Old.\nold :: () {}\n");
+    let lexed = Arc::new(Lexed::new(FileId(0), &text));
+
+    share_lexed(&text, &lexed);
+    assert_eq!(Arc::strong_count(&lexed), 2);
+    forget(&text);
+    assert_eq!(Arc::strong_count(&lexed), 1);
+}
+
 fn doc(text: &str, name: &str) -> Option<String> {
     declaration(text, text.find(name).unwrap())
 }

@@ -95,6 +95,13 @@ pub fn share_lexed(text: &Arc<str>, lexed: &Arc<Lexed>) {
     trivia_of(text, Some(text), Some(lexed));
 }
 
+/// Drops this thread's lexing of `text`, which an edit replaced: an open file's every version
+/// would otherwise stay until the kept text passed [`KEPT_BYTES`], several versions of a large
+/// file's tokens.
+pub fn forget(text: &str) {
+    LAST.with_borrow_mut(|kept| kept.retain(|found| *found.text != *text));
+}
+
 fn trivia_of(text: &str, shared: Option<&Arc<str>>, lexed: Option<&Arc<Lexed>>) -> Rc<Trivia> {
     LAST.with(|kept| {
         let mut kept = kept.borrow_mut();

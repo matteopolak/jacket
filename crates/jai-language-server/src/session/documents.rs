@@ -186,6 +186,10 @@ impl Session {
         self.buffer_changed(Path::new(uri.path()), false);
         let old = self.documents.insert(uri.clone(), document);
 
+        if let Some(old) = &old {
+            jaic::docs::forget(&old.text);
+        }
+
         self.parses.free(old);
         self.rebuild();
         Ok(())
