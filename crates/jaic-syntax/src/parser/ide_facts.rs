@@ -527,7 +527,7 @@ mod tests {
         let (tokens, errors) = crate::lexer::lex_ide(FileId(0), text);
         let errors: Vec<Span> = errors.iter().map(|e| e.span).collect();
 
-        call_at(text, &tokens, &errors, at)
+        call_at(text, &tokens, &errors, None, at)
     }
 
     #[test]

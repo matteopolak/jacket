@@ -369,4 +369,17 @@ mod tests {
 
         assert!(lexed.is_ok_and(|tokens| tokens.is_some_and(|t| t.len() > 8)));
     }
+
+    #[test]
+    fn opaque_bytes_are_the_lexical_regions() {
+        let text = "// a\nx := \"s\" + f(/* b */ 1);\ny :: #string END\nbody\nEND\n/* c /* d */ */";
+        let lexed = Lexed::new(FileId(0), text);
+        let regions = lexical_regions(FileId(0), text).unwrap();
+
+        for byte in 0..=text.len() as u32 {
+            let inside = regions.iter().any(|s| s.start <= byte && byte < s.end);
+
+            assert_eq!(lexed.opaque_at(byte), inside, "at {byte}");
+        }
+    }
 }

@@ -5,6 +5,7 @@ use jaic::ide::IdeWhat;
 use jaic::parser::ide_facts::{self, CallArgument, CallSite};
 use jaic::source::FileId;
 
+use crate::session::Document;
 use crate::{CompletionItem, CompletionKind, DocumentUri, Session, analysis::Span};
 
 struct Parameter {
@@ -328,7 +329,7 @@ impl Session {
         let Ok(doc) = self.document(uri) else {
             return Vec::new();
         };
-        let Some(ctx) = self.call_site(uri, &doc.text, byte) else {
+        let Some(ctx) = self.call_site(uri, doc, byte) else {
             return Vec::new();
         };
         let (start, end) = (ctx.word.start as usize, ctx.word.end as usize);
@@ -380,13 +381,14 @@ impl Session {
     }
 
     /// The call around `byte`, from the tokens of the document's analysis.
-    fn call_site(&self, uri: &DocumentUri, text: &str, byte: usize) -> Option<CallSite> {
+    fn call_site(&self, uri: &DocumentUri, doc: &Document, byte: usize) -> Option<CallSite> {
         let analysis = self.analysis_for(uri)?;
 
         ide_facts::call_at(
-            text,
+            &doc.text,
             &analysis.syntax_tokens,
             &analysis.lex_errors,
+            Some(&doc.syntax().lexed),
             byte as u32,
         )
     }
@@ -407,7 +409,7 @@ mod tests {
         let source = "Context :: struct { state: int; }\ncounter: int;\nf :: (option := false) #no_context {}\ndamaged :: () #no_context {\n    counter += 1;\n    f(op\n}\n#run damaged();\n";
         let byte = source.rfind("op\n").unwrap() as u32 + 2;
         let (tokens, _) = jaic::lexer::lex_ide(FileId(0), source);
-        let ctx = ide_facts::call_at(source, &tokens, &[], byte).unwrap();
+        let ctx = ide_facts::call_at(source, &tokens, &[], None, byte).unwrap();
         let mut fs = VirtualFs::default();
 
         fs.insert("/named-safety/main.jai", source.as_bytes());

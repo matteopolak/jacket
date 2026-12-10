@@ -180,6 +180,19 @@ impl Lexed {
             errors,
         }
     }
+
+    /// Whether `byte` lies in a string literal or a comment, as one of [`lexical_regions`] of a
+    /// text without lexical errors: looked up, where those are made by lexing the text again.
+    pub fn opaque_at(&self, byte: u32) -> bool {
+        let token = self.tokens.partition_point(|t| t.span.start <= byte);
+        let comment = self.comments.partition_point(|c| c.span.start <= byte);
+
+        token.checked_sub(1).is_some_and(|i| {
+            matches!(self.tokens[i].tok, Tok::Str(_)) && byte < self.tokens[i].span.end
+        }) || comment
+            .checked_sub(1)
+            .is_some_and(|i| byte < self.comments[i].span.end)
+    }
 }
 
 /// Verified literal/comment boundaries for incremental IDE lexical recovery.
