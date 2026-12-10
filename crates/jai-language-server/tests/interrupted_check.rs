@@ -113,6 +113,41 @@ fn a_stopped_check_keeps_the_compile_requests_use() {
 }
 
 #[test]
+fn input_during_a_body_edit_leaves_the_body_whole() {
+    let _guard = lock();
+
+    reset();
+    let uri = file_uri("/interrupt/body.jai");
+    let mut session = lean_session();
+
+    session.open(uri.clone(), 1, SOURCE.into()).unwrap();
+    session.publications();
+    let compiles = session.compile_counts().0;
+    let text = SOURCE.replace("return a + 1;", "return a + 2;");
+    let edit = jai_language_server::TextChange {
+        range: None,
+        range_length: None,
+        text: text.clone(),
+    };
+
+    session.change(&uri, 2, &[edit]).unwrap();
+    // Input is waiting while the edited body is checked in the kept compile.
+    jaic::interrupt::request(true);
+    let _ = session.publications_unless_interrupted();
+
+    reset();
+    assert_eq!(
+        session.compile_counts().0,
+        compiles,
+        "the body was replaced, not the program compiled again"
+    );
+    let mut fresh = lean_session();
+
+    fresh.open(uri, 2, text).unwrap();
+    assert_eq!(shown(&session.publications()), shown(&fresh.publications()));
+}
+
+#[test]
 fn requests_are_never_interrupted() {
     let _guard = lock();
 

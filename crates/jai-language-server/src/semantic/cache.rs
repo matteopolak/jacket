@@ -1039,10 +1039,12 @@ impl Cache {
         let (block_start, block_end) = edits.place(block)?;
         let block_now = (block_start, block_end.wrapping_add_signed(growth));
         let segment = FileId(entry.compiler.src.sources.len() as u32);
-        let errors = match entry
-            .compiler
-            .ide_replace_body(id, &new_text, block_now.0..block_now.1)
-        {
+        // Cut off half way, the body would stay half checked in a compile that is kept.
+        let errors = match jaic::interrupt::shielded(|| {
+            entry
+                .compiler
+                .ide_replace_body(id, &new_text, block_now.0..block_now.1)
+        }) {
             Ok(errors) => errors,
             // The compile took in part of the new body: it answers for neither text.
             Err(refused) => {
