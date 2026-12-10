@@ -6,7 +6,8 @@ use crate::diagnostics::Code;
 /// from, and the lexical and syntax errors together.
 pub struct IdeParse {
     pub file: File,
-    pub tokens: Vec<Token>,
+    /// Shared, so what keeps them beside the tree (an editor's analysis) takes no copy.
+    pub tokens: std::sync::Arc<Vec<Token>>,
     pub diagnostics: Vec<Diagnostic>,
     /// Where each rescan of a multiline literal began; the rescan reports its own lexical errors.
     pub rescans: Vec<u32>,
@@ -79,7 +80,7 @@ pub fn parse_tokens_ide(file: FileId, text: &str, tokens: Vec<Token>) -> IdePars
     if let Ok(file) = strict {
         return IdeParse {
             file,
-            tokens,
+            tokens: std::sync::Arc::new(tokens),
             diagnostics: Vec::new(),
             rescans: Vec::new(),
             strict: true,
@@ -110,7 +111,7 @@ pub fn parse_tokens_ide(file: FileId, text: &str, tokens: Vec<Token>) -> IdePars
             stmts,
             lenient: parser.lenient,
         },
-        tokens: parser.toks,
+        tokens: std::sync::Arc::new(parser.toks),
         diagnostics,
         rescans: parser.ide_rescans,
         strict: false,

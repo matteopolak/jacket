@@ -102,7 +102,7 @@ pub(crate) struct Analysis {
     pub type_parameters: Vec<TypeParameter>,
     /// The compiler's tokens of the text (after parse recovery), for the features that read
     /// syntax the rows do not keep, and the lexical errors among them.
-    pub syntax_tokens: std::sync::Arc<[jaic::lexer::Token]>,
+    pub syntax_tokens: std::sync::Arc<Vec<jaic::lexer::Token>>,
     pub lex_errors: Vec<jaic::source::Span>,
     /// The lexical and syntax errors that carry suggestions, for the quick fixes.
     pub syntax_fixes: Vec<SyntaxFix>,
@@ -181,7 +181,7 @@ impl Analysis {
             print_like: jaic::fxhash::HashSet::default(),
             test_procedures: vec![],
             type_parameters: vec![],
-            syntax_tokens: std::sync::Arc::from([]),
+            syntax_tokens: std::sync::Arc::default(),
             lex_errors: vec![],
             syntax_fixes: vec![],
             links: vec![],
@@ -196,31 +196,25 @@ impl Analysis {
         }
 
         result.lex_errors = lex_errors.iter().map(|e| e.span).collect();
-        // One entry per token but the end marker: sized once, not grown by doubling.
-        let mut converted = editor_tokens(tokens);
 
-        if converted.len() > limits.tokens {
-            let at = converted[limits.tokens].span;
-
+        if let Some(past) = tokens.get(limits.tokens) {
+            result.tokens = editor_tokens(&tokens[..limits.tokens]);
             result.diagnostic(
                 &index,
                 text,
-                at,
+                span_of(past.span),
                 DiagnosticSeverity::Warning,
                 DiagnosticCode::Limit,
                 "Token budget exceeded; syntax navigation is unavailable for this version.",
             );
-            converted.truncate(limits.tokens);
-            result.tokens = converted;
 
             return result;
         }
 
-        result.tokens = converted;
-        result.format_calls = crate::format::calls(tokens, text);
-        result.links = jaic::project::scan_directives(tokens);
-
         if nesting(tokens) > limits.recursive_tokens {
+            result.tokens = editor_tokens(tokens);
+            result.format_calls = crate::format::calls(tokens, text);
+            result.links = jaic::project::scan_directives(tokens);
             result.diagnostic(
                 &index,
                 text,
@@ -229,7 +223,7 @@ impl Analysis {
                 DiagnosticCode::Limit,
                 "Conservative parser recursion budget exceeded; tokens remain available.",
             );
-            result.syntax_tokens = tokens.as_slice().into();
+            result.syntax_tokens = std::sync::Arc::new(tokens.clone());
 
             return result;
         }
@@ -270,7 +264,7 @@ impl Analysis {
         }
 
         result.procedure_facts(&parsed.file);
-        result.syntax_tokens = parsed.tokens.as_slice().into();
+        result.syntax_tokens = parsed.tokens.clone();
         let parsed = &parsed.file;
         let context = Context {
             text,
