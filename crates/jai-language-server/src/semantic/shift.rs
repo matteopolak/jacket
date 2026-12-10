@@ -170,14 +170,38 @@ fn move_range(
 
 /// The lengths of the longest common prefix of `old` and `new` and of the longest common
 /// suffix of what follows it.
-pub(super) fn common_ends(old: &[u8], new: &[u8]) -> (usize, usize) {
-    let prefix = old.iter().zip(new).take_while(|(a, b)| a == b).count();
-    let room = old.len().min(new.len()) - prefix;
-    let suffix = old
+pub(crate) fn common_ends<T: PartialEq>(old: &[T], new: &[T]) -> (usize, usize) {
+    // A block at a time: a document is hundreds of kilobytes, and comparing slices of bytes or
+    // integers is a `memcmp`.
+    const BLOCK: usize = 128;
+    let room = old.len().min(new.len());
+    let mut prefix = 0;
+
+    while prefix + BLOCK <= room && old[prefix..prefix + BLOCK] == new[prefix..prefix + BLOCK] {
+        prefix += BLOCK;
+    }
+
+    prefix += old[prefix..room]
+        .iter()
+        .zip(&new[prefix..room])
+        .take_while(|(a, b)| a == b)
+        .count();
+    let room = room - prefix;
+    let (old_end, new_end) = (old.len(), new.len());
+    let mut suffix = 0;
+
+    while suffix + BLOCK <= room
+        && old[old_end - suffix - BLOCK..old_end - suffix]
+            == new[new_end - suffix - BLOCK..new_end - suffix]
+    {
+        suffix += BLOCK;
+    }
+
+    suffix += old[..old_end - suffix]
         .iter()
         .rev()
-        .zip(new.iter().rev())
-        .take(room)
+        .zip(new[..new_end - suffix].iter().rev())
+        .take(room - suffix)
         .take_while(|(a, b)| a == b)
         .count();
 
