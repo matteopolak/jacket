@@ -1,7 +1,7 @@
 //! Inlay hints that name what a closing brace closes (`}` of a long procedure, `// main`), as
 //! rust-analyzer's `closingBraceHints` do.
 use crate::session::Session;
-use crate::{DocumentSymbol, DocumentUri, Error, InlayHint, Range, SymbolKind};
+use crate::{DocumentUri, Error, InlayHint, Position, Range, SymbolKind};
 
 /// Procedures, structs and enums at least this many lines long get a hint
 /// (`inlayHints.closingBraceMinLines`); 0 turns them off.
@@ -36,47 +36,55 @@ impl Session {
             return Ok(Vec::new());
         }
 
-        let doc = self.document(uri)?;
+        let (uri, doc) = self.document_entry(uri)?;
+        let Some(analysis) = self.analysis_for(uri) else {
+            return Ok(Vec::new());
+        };
+        // Only declarations whose brace is on the lines asked about are measured.
+        let line_start = |line| {
+            doc.index.byte(
+                &doc.text,
+                Position {
+                    line,
+                    character: 0,
+                },
+            )
+        };
+        let lines_asked = line_start(range.start.line)..line_start(range.end.line + 1);
         let mut hints = Vec::new();
-        let mut pending = self.document_symbols(uri)?;
 
-        while let Some(symbol) = pending.pop() {
-            pending.extend(symbol.children.iter().cloned());
-            let DocumentSymbol {
-                name,
-                kind,
-                range: whole,
-                ..
-            } = symbol;
-            let lines = (whole.end.line - whole.start.line) as usize + 1;
-
+        for row in &analysis.rows {
             if !matches!(
-                kind,
+                row.kind,
                 SymbolKind::Function | SymbolKind::Struct | SymbolKind::Enum
-            ) || lines < self.closing_brace_min_lines
-            {
+            ) {
                 continue;
             }
 
-            let end = doc.index.byte(&doc.text, whole.end);
             // The declaration may end in `;` or trail whitespace after its brace.
-            let trimmed = doc.text[..end].trim_end().trim_end_matches(';').trim_end();
+            let brace = doc.text[..row.location.end]
+                .trim_end()
+                .trim_end_matches(';')
+                .trim_end();
 
-            if !trimmed.ends_with('}') {
+            if !brace.ends_with('}') || !lines_asked.contains(&(brace.len() - 1)) {
                 continue;
             }
 
-            let Ok(position) = doc.index.position(&doc.text, trimmed.len()) else {
+            let (Ok(whole), Ok(position)) = (
+                doc.index.range(&doc.text, row.location),
+                doc.index.position(&doc.text, brace.len()),
+            ) else {
                 continue;
             };
 
-            if position.line < range.start.line || position.line > range.end.line {
+            if ((whole.end.line - whole.start.line) as usize) < self.closing_brace_min_lines - 1 {
                 continue;
             }
 
             hints.push(InlayHint {
                 position,
-                label: format!("// {name}"),
+                label: format!("// {}", row.name.as_str()),
                 kind: None,
                 padding_left: true,
                 padding_right: false,
