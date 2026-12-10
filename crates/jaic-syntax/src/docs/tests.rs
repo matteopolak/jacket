@@ -261,3 +261,38 @@ fn a_comment_above_an_export_line_documents_the_exported_procedure() {
         "The C `abort`: stops in a loop."
     );
 }
+
+#[test]
+fn aliases_are_told_from_the_bytes_after_the_name() {
+    let long = format!("{}.hello", "Inner".repeat(80));
+    let cases = [
+        ("hello :: Impl.hello;", Some(vec!["Impl", "hello"])),
+        (
+            "hello ::\n    // what it names\n    Impl.hello;",
+            Some(vec!["Impl", "hello"]),
+        ),
+        (
+            "hello :: Impl.hello; x := \"unterminated",
+            Some(vec!["Impl", "hello"]),
+        ),
+        ("hello :: Impl.hello(); /* open", None),
+        ("hello :: /* \"; */ Impl;", Some(vec!["Impl"])),
+        ("hello :: 1;", None),
+        ("hello :: \"Impl;", None),
+    ];
+
+    for (text, expected) in cases {
+        let found = alias_target(text, 0);
+        let expected = expected.map(|p| p.into_iter().map(String::from).collect::<Vec<_>>());
+
+        assert_eq!(found, expected, "{text:?}");
+    }
+
+    // A path longer than the bytes read first is read from the whole file's lexing.
+    let text = format!("x := 1;\nhello :: {long};");
+
+    assert_eq!(
+        alias_target(&text, 8).map(|p| p.join(".")),
+        Some(long.clone())
+    );
+}

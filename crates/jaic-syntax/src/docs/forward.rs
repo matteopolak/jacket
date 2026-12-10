@@ -5,7 +5,8 @@
 use std::sync::Arc;
 
 use super::{P, Tok, trivia, valid};
-use crate::lexer::Token;
+use crate::lexer::{Lexed, Token};
+use crate::source::FileId;
 
 /// How many aliases are followed before giving up, so a cycle ends.
 const MAX_HOPS: usize = 8;
@@ -22,38 +23,80 @@ pub trait Resolver<F> {
 
 /// The names of what the constant declared at `at` only renames (`Impl.hello` for
 /// `hello :: Impl.hello;`), or `None` when it is anything else.
+///
+/// `at` starts a token (a declaration's name does), so lexing from there finds the tokens the
+/// whole file's lexing has: the few bytes after the name decide, where lexing the file costs
+/// milliseconds per megabyte the first time a text is asked about.
 pub fn alias_target(text: &str, at: usize) -> Option<Vec<String>> {
     if !valid(text, at) {
         return None;
     }
 
-    let t = trivia(text);
-    let tokens: &[Token] = &t.tokens;
-    let first = tokens.partition_point(|k| (k.span.start as usize) < at);
-    let name = tokens.get(first)?;
+    let mut end = (at + WINDOW).min(text.len());
 
-    if name.span.start as usize != at || !matches!(name.tok, Tok::Ident(_)) {
-        return None;
+    while !text.is_char_boundary(end) {
+        end += 1;
     }
 
-    if tokens.get(first + 1)?.tok != Tok::Punct(P::ColonColon) {
-        return None;
+    let lexed = Lexed::new(FileId(0), &text[at..end]);
+    // A token is certain when it ends before the first error and, in a window that cuts the
+    // text, before the cut (a name there may go on).
+    let mut certain = lexed.errors.iter().map(|e| e.span.start as usize).min();
+
+    if end < text.len() {
+        certain = Some(certain.map_or(end - at, |c| c.min(end - at)));
+    }
+
+    if let Some(found) = alias_in(&lexed.tokens, 0, 0, certain) {
+        return found;
+    }
+
+    let t = trivia(text);
+    let first = t.tokens.partition_point(|k| (k.span.start as usize) < at);
+
+    alias_in(&t.tokens, first, at, None).flatten()
+}
+
+/// How many bytes after a declared name are lexed first to tell whether it is an alias.
+const WINDOW: usize = 256;
+
+/// [`alias_target`] read from `tokens`, whose token `first` should be the name, at `at`: `None`
+/// when a token it needs does not end before `certain`.
+fn alias_in(
+    tokens: &[Token],
+    first: usize,
+    at: usize,
+    certain: Option<usize>,
+) -> Option<Option<Vec<String>>> {
+    let get = |i: usize| {
+        tokens
+            .get(i)
+            .filter(|t| certain.is_none_or(|c| (t.span.end as usize) < c))
+    };
+    let name = get(first)?;
+
+    if name.span.start as usize != at || !matches!(name.tok, Tok::Ident(_)) {
+        return Some(None);
+    }
+
+    if get(first + 1)?.tok != Tok::Punct(P::ColonColon) {
+        return Some(None);
     }
 
     let mut path = Vec::new();
     let mut i = first + 2;
 
     loop {
-        let Tok::Ident(part) = &tokens.get(i)?.tok else {
-            return None;
+        let Tok::Ident(part) = &get(i)?.tok else {
+            return Some(None);
         };
 
         path.push(part.as_str().to_owned());
 
-        match &tokens.get(i + 1)?.tok {
+        match &get(i + 1)?.tok {
             Tok::Punct(P::Dot) => i += 2,
-            Tok::Punct(P::Semi) => return Some(path),
-            _ => return None,
+            Tok::Punct(P::Semi) => return Some(Some(path)),
+            _ => return Some(None),
         }
     }
 }
@@ -73,7 +116,6 @@ pub fn docs_site<F: Clone + PartialEq>(
             break;
         };
 
-        super::share(&text);
         let alias = alias_target(&text, at);
 
         // A declaration that renames nothing has its docs where it is or none: the start
@@ -81,6 +123,8 @@ pub fn docs_site<F: Clone + PartialEq>(
         if hop == 0 && alias.is_none() {
             break;
         }
+
+        super::share(&text);
 
         if super::declaration(&text, at).is_some() {
             return (file, at);
