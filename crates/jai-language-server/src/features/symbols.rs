@@ -72,16 +72,20 @@ impl Session {
         let analysis = &self
             .analysis_for(uri)
             .expect("opened document has analysis");
-        let line = |byte: usize| doc.index.position(text, byte).map(|p| p.line);
+        let line = |byte: usize| doc.index.line(byte);
         let mut out = Vec::new();
         let mut open = Vec::new();
 
-        for token in &analysis.tokens {
+        for token in analysis
+            .tokens
+            .iter()
+            .filter(|t| t.kind == TokenKind::Punctuation)
+        {
             match token.spelling(text) {
                 "{" | ".{" | "(" | "[" | ".[" => open.push(token.span.start),
                 "}" | ")" | "]" => {
                     if let Some(start) = open.pop() {
-                        let (a, b) = (line(start)?, line(token.span.start)?);
+                        let (a, b) = (line(start), line(token.span.start));
 
                         if b > a + 1 || (b > a && token.spelling(text) == "}") {
                             out.push(FoldingRange {
@@ -108,7 +112,7 @@ impl Session {
                 continue;
             }
 
-            let l = line(token.span.start)?;
+            let l = line(token.span.start);
 
             run = match run {
                 Some((a, b)) if l == b + 1 || l == b => Some((a, l)),
