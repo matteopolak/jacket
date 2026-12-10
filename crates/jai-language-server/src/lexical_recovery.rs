@@ -24,17 +24,17 @@ pub(crate) fn mask(text: &str, damage: &[Span]) -> Option<String> {
 /// Map old verified opaque regions through the actual changed bytes. If an edited
 /// region no longer has the same lexical boundaries, omit just that region until
 /// repaired. This cannot expose a declaration that used to be inside a comment.
-/// `syntax` is `new`'s.
+/// `lexed` is `new`'s.
 pub(crate) fn update(
     old: &str,
     new: &str,
-    syntax: &jaic::parser::Syntax,
+    lexed: &jaic::lexer::Lexed,
     previous: &[Span],
 ) -> Vec<Span> {
     // A text whose every literal and comment closes has no lexical damage to omit. Without this a
     // region that kept growing with the typing (a string closed at its edge) would never match a
     // lexical region of the new text and would stay masked.
-    if syntax.lexed.errors.is_empty() {
+    if lexed.errors.is_empty() {
         return Vec::new();
     }
 

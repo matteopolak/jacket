@@ -205,7 +205,7 @@ impl Session {
                         crate::lexical_recovery::update(
                             &d.text,
                             text,
-                            &jaic::parser::Syntax::new(jaic::source::FileId(0), text),
+                            &jaic::lexer::Lexed::new(jaic::source::FileId(0), text),
                             &d.lexical_damage,
                         )
                     };

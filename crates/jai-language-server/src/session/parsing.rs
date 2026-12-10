@@ -42,7 +42,7 @@ pub(crate) fn parse(
 ) -> Parse {
     let syntax = Syntax::new(jaic::source::FileId(0), text);
     let damage = before.map_or_else(Vec::new, |(old, damage)| {
-        crate::lexical_recovery::update(old, text, &syntax, damage)
+        crate::lexical_recovery::update(old, text, &syntax.lexed, damage)
     });
     let masked = crate::lexical_recovery::mask(text, &damage);
     let ide_syntax = masked
