@@ -1,10 +1,13 @@
 //! Document symbols, reachable documents and name bindings.
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use jaic::intern::Sym;
 
-use super::{Document, Session, contains, tokens_at};
-use crate::analysis::{Token, TokenKind};
+use super::parsing::Encode;
+use super::{Session, contains, tokens_at};
+use crate::analysis::{Section, Token, TokenKind};
+use crate::position::LineIndex;
 use crate::{DocumentSymbol, DocumentUri, Error, Position, analysis::SymbolRow};
 
 /// How much of a declaration its detail and its source-only hover quote, in written bytes
@@ -40,114 +43,30 @@ impl Session {
         let analysis = self
             .analysis_for(uri)
             .expect("opened document has analysis");
-        let rows = &analysis.rows;
-        // Children by parent, so the tree is built in one pass over the rows.
-        let mut children: Vec<Vec<usize>> = vec![Vec::new(); rows.len()];
 
-        for (id, row) in rows.iter().enumerate() {
-            if let Some(parent) = row.parent {
-                children[parent].push(id);
-            }
+        outline(&doc.text, &doc.index, &analysis.rows, &analysis.outline)
+    }
+
+    /// [`Self::document_symbols`] as `encode` writes them, made once per version of the
+    /// document. From now on each parse's outline is also made ahead, on a thread.
+    pub(crate) fn document_symbols_text(
+        &self,
+        uri: &DocumentUri,
+        encode: Encode,
+    ) -> Result<Arc<str>, Error> {
+        let (uri, doc) = self.document_entry(uri)?;
+
+        self.parses.outline_ahead(encode);
+
+        if let Some(text) = doc.symbols.get() {
+            return Ok(text.clone());
         }
 
-        fn tree(
-            id: usize,
-            rows: &[SymbolRow],
-            children: &[Vec<usize>],
-            doc: &Document,
-        ) -> Result<DocumentSymbol, Error> {
-            let row = &rows[id];
+        let text: Arc<str> = encode(&self.document_symbols(uri)?).into();
 
-            Ok(DocumentSymbol {
-                name: row.name.as_str().into(),
-                detail: Session::source_detail(&doc.text, row).into(),
-                kind: row.kind,
-                range: doc.index.range(&doc.text, row.location)?,
-                selection_range: doc.index.range(&doc.text, row.selection)?,
-                children: children[id]
-                    .iter()
-                    .map(|&child| tree(child, rows, children, doc))
-                    .collect::<Result<_, _>>()?,
-            })
-        }
+        let _ = doc.symbols.set(text.clone());
 
-        // The sections and the declarations that have no parent, by where they start (a
-        // section before what it holds), so a stack of the sections still open nests them.
-        enum Item {
-            Section(usize),
-            Row(usize),
-        }
-
-        let mut items: Vec<(usize, std::cmp::Reverse<usize>, Item)> = Vec::new();
-
-        for (at, section) in analysis.outline.iter().enumerate() {
-            items.push((
-                section.location.start,
-                std::cmp::Reverse(section.location.end),
-                Item::Section(at),
-            ));
-        }
-
-        for (id, row) in rows.iter().enumerate() {
-            if row.parent.is_none() {
-                items.push((
-                    row.location.start,
-                    std::cmp::Reverse(row.location.end),
-                    Item::Row(id),
-                ));
-            }
-        }
-
-        items.sort_by_key(|(start, end, item)| (*start, *end, matches!(item, Item::Row(_))));
-        let mut roots: Vec<DocumentSymbol> = Vec::new();
-        let mut open: Vec<(usize, DocumentSymbol)> = Vec::new();
-
-        fn close(open: &mut Vec<(usize, DocumentSymbol)>, roots: &mut Vec<DocumentSymbol>) {
-            if let Some((_, done)) = open.pop() {
-                match open.last_mut() {
-                    Some((_, parent)) => parent.children.push(done),
-                    None => roots.push(done),
-                }
-            }
-        }
-
-        for (start, _, item) in items {
-            while open.last().is_some_and(|(end, _)| *end <= start) {
-                close(&mut open, &mut roots);
-            }
-
-            match item {
-                Item::Section(at) => {
-                    let section = &analysis.outline[at];
-
-                    open.push((
-                        section.location.end,
-                        DocumentSymbol {
-                            name: section.name.clone(),
-                            detail: section.detail.clone(),
-                            kind: section.kind,
-                            range: doc.index.range(&doc.text, section.location)?,
-                            selection_range: doc.index.range(&doc.text, section.selection)?,
-                            children: Vec::new(),
-                        },
-                    ));
-                }
-                Item::Row(id) => {
-                    let symbol = tree(id, rows, &children, doc)?;
-
-                    match open.last_mut() {
-                        Some((_, parent)) => parent.children.push(symbol),
-                        None => roots.push(symbol),
-                    }
-                }
-            }
-        }
-
-        while !open.is_empty() {
-            close(&mut open, &mut roots);
-        }
-
-        Ok(roots)
+        Ok(text)
     }
 
     pub(crate) fn reachable(&self, uri: &DocumentUri) -> Vec<&DocumentUri> {
@@ -265,4 +184,122 @@ impl Session {
 
         Ok(out)
     }
+}
+
+/// The outline: declarations nested under the scope sections, `#if`/`#else` blocks and
+/// other directives that cover them, each declaration with its fields, members and locals.
+pub(crate) fn outline(
+    text: &str,
+    index: &LineIndex,
+    rows: &[SymbolRow],
+    sections: &[Section],
+) -> Result<Vec<DocumentSymbol>, Error> {
+    // Children by parent, so the tree is built in one pass over the rows.
+    let mut children: Vec<Vec<usize>> = vec![Vec::new(); rows.len()];
+
+    for (id, row) in rows.iter().enumerate() {
+        if let Some(parent) = row.parent {
+            children[parent].push(id);
+        }
+    }
+
+    fn tree(
+        id: usize,
+        rows: &[SymbolRow],
+        children: &[Vec<usize>],
+        text: &str,
+        index: &LineIndex,
+    ) -> Result<DocumentSymbol, Error> {
+        let row = &rows[id];
+
+        Ok(DocumentSymbol {
+            name: row.name.as_str().into(),
+            detail: Session::source_detail(text, row).into(),
+            kind: row.kind,
+            range: index.range(text, row.location)?,
+            selection_range: index.range(text, row.selection)?,
+            children: children[id]
+                .iter()
+                .map(|&child| tree(child, rows, children, text, index))
+                .collect::<Result<_, _>>()?,
+        })
+    }
+
+    // The sections and the declarations that have no parent, by where they start (a
+    // section before what it holds), so a stack of the sections still open nests them.
+    enum Item {
+        Section(usize),
+        Row(usize),
+    }
+
+    let mut items: Vec<(usize, std::cmp::Reverse<usize>, Item)> = Vec::new();
+
+    for (at, section) in sections.iter().enumerate() {
+        items.push((
+            section.location.start,
+            std::cmp::Reverse(section.location.end),
+            Item::Section(at),
+        ));
+    }
+
+    for (id, row) in rows.iter().enumerate() {
+        if row.parent.is_none() {
+            items.push((
+                row.location.start,
+                std::cmp::Reverse(row.location.end),
+                Item::Row(id),
+            ));
+        }
+    }
+
+    items.sort_by_key(|(start, end, item)| (*start, *end, matches!(item, Item::Row(_))));
+    let mut roots: Vec<DocumentSymbol> = Vec::new();
+    let mut open: Vec<(usize, DocumentSymbol)> = Vec::new();
+
+    fn close(open: &mut Vec<(usize, DocumentSymbol)>, roots: &mut Vec<DocumentSymbol>) {
+        if let Some((_, done)) = open.pop() {
+            match open.last_mut() {
+                Some((_, parent)) => parent.children.push(done),
+                None => roots.push(done),
+            }
+        }
+    }
+
+    for (start, _, item) in items {
+        while open.last().is_some_and(|(end, _)| *end <= start) {
+            close(&mut open, &mut roots);
+        }
+
+        match item {
+            Item::Section(at) => {
+                let section = &sections[at];
+
+                open.push((
+                    section.location.end,
+                    DocumentSymbol {
+                        name: section.name.clone(),
+                        detail: section.detail.clone(),
+                        kind: section.kind,
+                        range: index.range(text, section.location)?,
+                        selection_range: index.range(text, section.selection)?,
+                        children: Vec::new(),
+                    },
+                ));
+            }
+            Item::Row(id) => {
+                let symbol = tree(id, rows, &children, text, index)?;
+
+                match open.last_mut() {
+                    Some((_, parent)) => parent.children.push(symbol),
+                    None => roots.push(symbol),
+                }
+            }
+        }
+    }
+
+    while !open.is_empty() {
+        close(&mut open, &mut roots);
+    }
+
+    Ok(roots)
 }

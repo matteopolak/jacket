@@ -34,6 +34,9 @@ pub(crate) struct Document {
     outline: Cell<Option<Analysis>>,
     /// The names `text` exports, found on first use (or with the parse, on its thread).
     scan: OnceCell<Arc<FileScan>>,
+    /// The outline as the protocol writes it, made on first use or ahead on a thread (see
+    /// `Session::document_symbols_text`).
+    symbols: OnceCell<Arc<str>>,
 }
 
 impl Document {
@@ -51,6 +54,7 @@ impl Document {
             parsing: false,
             outline: Cell::new(None),
             scan: OnceCell::new(),
+            symbols: OnceCell::new(),
         }
     }
 

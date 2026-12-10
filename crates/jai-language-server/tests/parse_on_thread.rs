@@ -124,3 +124,60 @@ fn a_hover_after_an_edit_in_a_body_answers_from_the_compile_moved_to_the_edited_
     assert!(added["result"].to_string().contains("float"), "{added}");
     assert!(moved["result"].to_string().contains("string"), "{moved}");
 }
+
+#[test]
+fn document_symbols_right_after_an_edit_answer_from_the_outline_made_ahead() {
+    let mut json = JsonSession::with_environment(Limits::default(), lean_environment());
+    let (wake, woken) = channel();
+
+    json.compile_on_workers(std::sync::Arc::new(move || {
+        let _ = wake.send(());
+    }));
+    let uri = "file:///outline-on-thread/main.jai";
+    let symbols = |id: u64| {
+        json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/documentSymbol", "params": {
+            "textDocument": {"uri": uri}}})
+    };
+    let names = |answer: &Value| -> Vec<String> {
+        answer["result"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+    );
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "languageId": "jai", "version": 1,
+                "text": "first :: 1;\n"}}}),
+    );
+    let messages = send(&mut json, &symbols(2));
+
+    assert_eq!(names(&answer(&mut json, &woken, messages, 2)), ["first"]);
+
+    for (version, text, id) in [
+        (2, "second :: 2;\n", 3),
+        (3, "third :: 3;\nfourth :: 4;\n", 4),
+    ] {
+        send(
+            &mut json,
+            &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+                "textDocument": {"uri": uri, "version": version},
+                "contentChanges": [{"text": text}]}}),
+        );
+        let messages = send(&mut json, &symbols(id));
+        let expected: Vec<&str> = text.lines().map(|l| &l[..l.find(' ').unwrap()]).collect();
+
+        assert_eq!(names(&answer(&mut json, &woken, messages, id)), expected);
+    }
+}

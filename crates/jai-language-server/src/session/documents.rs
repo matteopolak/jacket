@@ -252,7 +252,13 @@ impl Session {
         self.documents.values().any(|d| d.parsing)
     }
 
-    /// Takes in the parses the thread made (with `wait`, once all are); whether any was.
+    /// An outline is being made on a thread: a request for one waits for `land_parses`.
+    pub fn outlining(&self) -> bool {
+        self.parses.outlining()
+    }
+
+    /// Takes in the parses the thread made (with `wait`, once all are), then the outlines made
+    /// of them; whether any was.
     pub fn land_parses(&mut self, wait: bool) -> bool {
         let mut landed = false;
 
@@ -282,7 +288,18 @@ impl Session {
             self.rebuild();
         }
 
-        landed
+        let outlines = self.parses.take_outlines();
+
+        for (uri, key, text) in &outlines {
+            if let Some(document) = self.documents.get(uri)
+                && !document.parsing
+                && self.analysis_for(uri).is_some_and(|a| a.key == *key)
+            {
+                let _ = document.symbols.set(text.clone());
+            }
+        }
+
+        landed || !outlines.is_empty()
     }
 
     /// Stops tracking a document. Fails when it is not open.

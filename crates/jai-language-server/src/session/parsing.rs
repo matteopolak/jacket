@@ -3,16 +3,23 @@
 //! waits for its parse, what would read it waits too (`Session::parsing`); the thread calls its
 //! wake once a parse is made, and `Session::land_parses` takes it in.
 //!
+//! Once the editor has asked for a document's outline, each parse's is also made ahead on a
+//! thread beside it, written as the protocol sends it: a 25k-line file's took the loop 21 ms.
+//!
 //! Without the thread (tests, the browser build) the same [`parse`] runs where the edit is.
 use std::collections::BTreeMap;
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 
 use jaic::parser::Syntax;
 
-use crate::analysis::{Analysis, Span};
+use crate::analysis::{Analysis, Section, Span, SymbolRow};
 use crate::auto_import::Wake;
 use crate::exports::FileScan;
-use crate::{DocumentUri, Limits};
+use crate::position::LineIndex;
+use crate::{DocumentSymbol, DocumentUri, Limits};
+
+/// How the protocol writes an outline.
+pub(crate) type Encode = fn(&[DocumentSymbol]) -> String;
 
 /// What a document's text gives on its own: its syntax, the lexical damage an edit left, and
 /// the outline made from them.
@@ -87,6 +94,8 @@ struct Shared {
     changed: Condvar,
     wake: Wake,
     limits: Limits,
+    /// Set once the editor asks for an outline: from then on each parse's is made ahead.
+    encode: OnceLock<Encode>,
 }
 
 #[derive(Default)]
@@ -99,6 +108,12 @@ struct State {
     trash: Vec<Box<dyn Send>>,
     /// A job is being parsed.
     busy: bool,
+    /// The newest parse of each document whose outline is still to make.
+    outlines: BTreeMap<DocumentUri, Outline>,
+    /// The outlines made and not taken yet, with the key of the text each is of.
+    outlined: Vec<(DocumentUri, (u64, usize), Arc<str>)>,
+    /// An outline is being made.
+    outlining: bool,
     /// The session is gone: the thread ends.
     stopped: bool,
 }
@@ -108,6 +123,14 @@ struct Job {
     /// `None`: forget the document, which was closed.
     text: Option<Arc<str>>,
     base: Base,
+}
+
+/// What a parse's outline is made from.
+struct Outline {
+    text: Arc<str>,
+    key: (u64, usize),
+    rows: Vec<SymbolRow>,
+    sections: Vec<Section>,
 }
 
 /// What a job's damage is worked out from.
@@ -129,6 +152,7 @@ impl Parses {
             changed: Condvar::new(),
             wake,
             limits,
+            encode: OnceLock::new(),
         });
         let run = shared.clone();
         // The parser recurses on the text's nesting: the compiler's stack, as a worker has.
@@ -140,6 +164,37 @@ impl Parses {
         if spawned.is_ok() {
             self.thread = Some(shared);
         }
+    }
+
+    /// Makes each parse's outline ahead from now on, with `encode`.
+    pub(crate) fn outline_ahead(&self, encode: Encode) {
+        let Some(shared) = &self.thread else {
+            return;
+        };
+
+        if shared.encode.set(encode).is_ok() {
+            let run = shared.clone();
+            let _ = std::thread::Builder::new()
+                .name("jailsp-outline".into())
+                .spawn(move || run.outline(encode));
+        }
+    }
+
+    /// An outline is queued or being made: a request for one waits for `take_outlines`.
+    pub(crate) fn outlining(&self) -> bool {
+        self.thread.as_ref().is_some_and(|shared| {
+            let state = shared.lock();
+
+            state.outlining || !state.outlines.is_empty()
+        })
+    }
+
+    /// The outlines made since the last call, with the key of the text each is of.
+    pub(crate) fn take_outlines(&self) -> Vec<(DocumentUri, (u64, usize), Arc<str>)> {
+        self.thread
+            .as_ref()
+            .map(|shared| std::mem::take(&mut shared.lock().outlined))
+            .unwrap_or_default()
     }
 
     pub(crate) fn on_thread(&self) -> bool {
@@ -166,6 +221,8 @@ impl Parses {
             return;
         };
         let mut state = shared.lock();
+
+        state.outlines.remove(uri);
         // An edit whose text before it was not parsed yet starts from where that one did.
         let base = match (state.queue.remove(uri), base) {
             (Some(earlier), Base::Last) if text.is_some() => match earlier {
@@ -276,7 +333,7 @@ impl Shared {
             };
             let Some(text) = job.text else {
                 last.remove(&uri);
-                self.done(None);
+                self.done(None, None);
 
                 continue;
             };
@@ -292,25 +349,85 @@ impl Shared {
             }))
             .ok();
 
-            match &made {
-                Some(parse) => {
-                    last.insert(uri.clone(), (text, parse.damage.clone()));
-                }
-                None => {
-                    last.remove(&uri);
-                }
-            }
+            let outline = if let Some(parse) = &made {
+                last.insert(uri.clone(), (text.clone(), parse.damage.clone()));
+                self.encode.get().map(|_| Outline {
+                    text,
+                    key: parse.analysis.key,
+                    rows: parse.analysis.rows.clone(),
+                    sections: parse.analysis.outline.clone(),
+                })
+            } else {
+                last.remove(&uri);
+                None
+            };
 
-            self.done(Some((uri, job.version, made)));
+            self.done(Some((uri, job.version, made)), outline);
             (self.wake)();
         }
     }
 
-    fn done(&self, made: Option<(DocumentUri, i32, Option<Parse>)>) {
+    fn done(&self, made: Option<(DocumentUri, i32, Option<Parse>)>, outline: Option<Outline>) {
         let mut state = self.lock();
+
+        if let (Some((uri, ..)), Some(outline)) = (&made, outline) {
+            state.outlines.insert(uri.clone(), outline);
+        }
 
         state.done.extend(made);
         state.busy = false;
         self.changed.notify_all();
+    }
+
+    /// Makes the outlines the parses queue, newest per document, until the session is gone.
+    fn outline(&self, encode: Encode) {
+        loop {
+            let (uri, outline) = {
+                let mut state = self.lock();
+
+                loop {
+                    if state.stopped {
+                        return;
+                    }
+
+                    // One whose document has a newer text to parse would be thrown away.
+                    if let Some(next) = state.outlines.pop_first()
+                        && !state.queue.contains_key(&next.0)
+                    {
+                        state.outlining = true;
+                        break next;
+                    }
+
+                    if state.outlines.is_empty() {
+                        state = self
+                            .changed
+                            .wait(state)
+                            .unwrap_or_else(PoisonError::into_inner);
+                    }
+                }
+            };
+            let made = std::panic::catch_unwind(|| {
+                let index = LineIndex::new(&outline.text);
+                let symbols = super::symbols::outline(
+                    &outline.text,
+                    &index,
+                    &outline.rows,
+                    &outline.sections,
+                );
+
+                symbols
+                    .ok()
+                    .map(|symbols| Arc::<str>::from(encode(&symbols)))
+            });
+            let mut state = self.lock();
+
+            if let Ok(Some(text)) = made {
+                state.outlined.push((uri, outline.key, text));
+            }
+
+            state.outlining = false;
+            drop(state);
+            (self.wake)();
+        }
     }
 }

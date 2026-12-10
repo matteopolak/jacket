@@ -301,8 +301,13 @@ impl serde::Serialize for DiagnosticWire<'_> {
     }
 }
 
-/// The symbols of a document as the protocol writes them, serialized straight to text.
-pub(super) struct SymbolsWire<'a>(pub(super) &'a [DocumentSymbol]);
+/// The symbols of a document as the protocol writes them.
+pub(super) fn encode_symbols(symbols: &[DocumentSymbol]) -> String {
+    serde_json::to_string(&SymbolsWire(symbols)).expect("an outline has only string keys")
+}
+
+/// Symbols serialized straight to text.
+struct SymbolsWire<'a>(&'a [DocumentSymbol]);
 
 impl serde::Serialize for SymbolsWire<'_> {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {

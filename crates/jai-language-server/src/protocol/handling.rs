@@ -579,6 +579,13 @@ impl JsonSession {
             return Ok(Vec::new());
         }
 
+        // The document's outline is being made on a thread: answered once it is in.
+        if Request::parse(method) == Some(Request::DocumentSymbol) && self.session.outlining() {
+            self.parked.push((id, method.to_owned(), params));
+
+            return Ok(Vec::new());
+        }
+
         // It reads the project while the workspace's files are scanned on a thread: answered
         // once they are.
         if self.session.scanning() && Request::parse(method).is_some_and(Request::reads_the_project)
