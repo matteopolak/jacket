@@ -144,15 +144,16 @@ impl Compiler {
         })
     }
 
-    /// How to color each recorded identifier of `file`. Declarations the checker has not needed
-    /// yet are resolved first: an alias such as `Mod :: #import "Module";` is a module only once
-    /// it is, so the color would otherwise depend on which requests were made before.
-    pub fn ide_classes(&mut self, file: FileId) -> Vec<(Span, IdeClass)> {
+    /// How to color each recorded identifier of `file` that touches `within` (byte offsets).
+    /// Declarations they name that the checker has not needed yet are resolved first: an alias
+    /// such as `Mod :: #import "Module";` is a module only once it is, so the color would
+    /// otherwise depend on which requests were made before.
+    pub fn ide_classes(&mut self, file: FileId, within: Range<u32>) -> Vec<(Span, IdeClass)> {
         let pending: Vec<EntityId> = match self.ed.facts() {
             Some(ide) => ide
                 .refs
                 .iter()
-                .filter(|r| r.span.file == file)
+                .filter(|r| r.span.file == file && touches(r.span, &within))
                 .filter_map(|r| match r.what {
                     IdeWhat::Entity(e)
                         if matches!(self.entity(e).state, EntityState::Unresolved) =>
@@ -174,7 +175,11 @@ impl Compiler {
         };
         let mut out = Vec::new();
 
-        for r in ide.refs.iter().filter(|r| r.span.file == file) {
+        for r in ide
+            .refs
+            .iter()
+            .filter(|r| r.span.file == file && touches(r.span, &within))
+        {
             let class = match &r.what {
                 IdeWhat::Entity(e) => match self.ide_class_of_entity(*e) {
                     Some(c) => c,

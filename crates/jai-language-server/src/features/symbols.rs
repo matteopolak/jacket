@@ -214,10 +214,14 @@ impl Session {
             .unwrap_or_default()
     }
 
-    fn recorded_identifier_classes(&self, uri: &DocumentUri) -> Vec<(Span, IdeClass)> {
+    fn recorded_identifier_classes(
+        &self,
+        uri: &DocumentUri,
+        within: std::ops::Range<usize>,
+    ) -> Vec<(Span, IdeClass)> {
         self.checked_decorations(uri, |a, f, shift| {
             a.compiler
-                .ide_classes(f)
+                .ide_classes(f, shift.to_old_bytes(within))
                 .into_iter()
                 .filter_map(|(span, class)| {
                     let (start, end) =
@@ -245,9 +249,14 @@ impl Session {
         .unwrap_or_default()
     }
 
-    /// Classes of the identifiers the check recorded in the document, by span.
-    pub(crate) fn identifier_classes(&self, uri: &DocumentUri) -> Vec<(Span, IdeClass)> {
-        let classes = self.recorded_identifier_classes(uri);
+    /// Classes of the identifiers the check recorded in the document that touch `within` (byte
+    /// offsets), by span.
+    pub(crate) fn identifier_classes(
+        &self,
+        uri: &DocumentUri,
+        within: std::ops::Range<usize>,
+    ) -> Vec<(Span, IdeClass)> {
+        let classes = self.recorded_identifier_classes(uri, within.clone());
         // A callee the check recorded nothing for: its call is still being typed. Asking for the
         // call's target here, not leaving it to a signature help or completion request that may
         // never come, keeps the color from depending on which requests were made.
@@ -257,7 +266,9 @@ impl Session {
         let text = doc.text.as_str();
         let known: HashSet<usize> = classes.iter().map(|(s, _)| s.start).collect();
         let tokens = &analysis.tokens;
-        let callees: Vec<(Span, u32)> = (1..tokens.len())
+        let from = tokens.partition_point(|t| t.span.end < within.start).max(1);
+        let to = tokens.partition_point(|t| t.span.start <= within.end);
+        let callees: Vec<(Span, u32)> = (from..to.max(from))
             .filter(|&at| {
                 tokens[at - 1].kind == TokenKind::Ident
                     && tokens[at].kind == TokenKind::Punctuation
@@ -301,7 +312,7 @@ impl Session {
         // Resolving a callee checks the code around it and records what it found, even when it
         // is no procedure (`Shape(1, ` names a type; a top-level `#run` body is checked this
         // way too), so the classes are asked for again.
-        let mut classes = self.recorded_identifier_classes(uri);
+        let mut classes = self.recorded_identifier_classes(uri, within);
         let known: HashSet<usize> = classes.iter().map(|(s, _)| s.start).collect();
 
         classes.extend(found.into_iter().filter(|(s, _)| !known.contains(&s.start)));

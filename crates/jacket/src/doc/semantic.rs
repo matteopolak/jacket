@@ -321,7 +321,7 @@ fn names(compiler: &mut jaic::sema::Compiler, file: jaic::source::FileId, text: 
         .chain(text.match_indices('\n').map(|(at, _)| at + 1))
         .collect();
     let mut roles: Vec<Role> = compiler
-        .ide_classes(file)
+        .ide_classes(file, 0..u32::MAX)
         .into_iter()
         .filter_map(|(span, of)| {
             let (start, end) = (span.start as usize, span.end as usize);

@@ -1,5 +1,6 @@
 //! Semantic tokens.
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use jaic::fxhash::{HashMap, HashSet};
 use jaic::ide::meta::IdeClass;
@@ -18,7 +19,15 @@ impl Session {
         uri: &DocumentUri,
         range: crate::Range,
     ) -> Result<Vec<SemanticToken>, Error> {
-        let mut tokens = self.semantic_tokens(uri)?;
+        let (uri, doc) = self.document_entry(uri)?;
+        let mut tokens = if let Some(kept) = self.kept_tokens(uri) {
+            kept
+        } else {
+            let start = doc.index.byte(&doc.text, range.start);
+            let end = doc.index.byte(&doc.text, range.end);
+
+            self.classify_tokens(uri, start..end)?
+        };
 
         tokens.retain(|t| range.start <= t.position && t.position < range.end);
         Ok(tokens)
@@ -34,20 +43,26 @@ impl Session {
             return Ok(kept);
         }
 
-        let tokens = self.classify_tokens(uri)?;
+        let tokens = self.classify_tokens(uri, 0..usize::MAX)?;
 
         self.keep_tokens(uri, &tokens);
         Ok(tokens)
     }
 
-    fn classify_tokens(&self, uri: &DocumentUri) -> Result<Vec<SemanticToken>, Error> {
+    /// The semantic tokens of the pieces that touch `within` (byte offsets).
+    fn classify_tokens(
+        &self,
+        uri: &DocumentUri,
+        within: Range<usize>,
+    ) -> Result<Vec<SemanticToken>, Error> {
         let (uri, doc) = self.document_entry(uri)?;
+        let touches = |span: Span| span.start <= within.end && span.end >= within.start;
         let text = doc.text.as_str();
         let analysis = &self
             .analysis_for(uri)
             .expect("opened document has analysis");
         let classes: BTreeMap<usize, (usize, IdeClass)> = if self.environment.is_some() {
-            self.identifier_classes(uri)
+            self.identifier_classes(uri, within.clone())
                 .into_iter()
                 .map(|(span, class)| (span.start, (span.end, class)))
                 .collect()
@@ -79,8 +94,9 @@ impl Session {
         let hole_tokens: Vec<crate::analysis::Token> = sites
             .iter()
             .flat_map(|s| s.holes.iter().flat_map(|h| h.tokens.iter().copied()))
+            .filter(|t| touches(t.span))
             .collect();
-        let format_calls = self.format_calls(uri, 0..usize::MAX);
+        let format_calls = self.format_calls(uri, within.clone());
         let mut cuts: Vec<(Span, SemanticTokenKind)> = format_calls
             .iter()
             .flat_map(|c| c.specs.iter().map(|s| s.span))
@@ -107,16 +123,26 @@ impl Session {
         // The first row declared at each token (a row per token would be a scan per token).
         let mut declared: HashMap<Span, usize> = HashMap::default();
 
-        declared.reserve(analysis.rows.len());
-
         for (at, row) in analysis.rows.iter().enumerate() {
-            declared.entry(row.selection).or_insert(at);
+            if touches(row.selection) {
+                declared.entry(row.selection).or_insert(at);
+            }
         }
 
         // (span, kind, declaration, readonly, expand)
         let mut pieces: Vec<(Span, SemanticTokenKind, bool, bool, bool)> = Vec::new();
 
-        for token in analysis.tokens.iter().chain(&hole_tokens) {
+        let first = analysis
+            .tokens
+            .partition_point(|t| t.span.end < within.start);
+        let last = analysis
+            .tokens
+            .partition_point(|t| t.span.start <= within.end);
+
+        for token in analysis.tokens[first..last.max(first)]
+            .iter()
+            .chain(&hole_tokens)
+        {
             let row = declared.get(&token.span).map(|&at| &analysis.rows[at]);
             let declaration = row.is_some();
             let readonly = row.is_some_and(|row| row.readonly);
@@ -227,7 +253,9 @@ impl Session {
         }
 
         // Code in the Jai code blocks of comments.
-        let fences = Self::fence_tokens(text);
+        let mut fences = Self::fence_tokens(text);
+
+        fences.retain(|(span, _)| touches(*span));
         let fenced: HashSet<usize> = fences.iter().map(|(span, _)| span.start).collect();
 
         if !fences.is_empty() {
@@ -241,7 +269,9 @@ impl Session {
 
         // Links in doc comments, colored like what they name (a comment has no token of its own).
         if self.environment.is_some() {
-            let links = self.doc_link_tokens(uri);
+            let mut links = self.doc_link_tokens(uri);
+
+            links.retain(|(span, ..)| touches(*span));
 
             if !links.is_empty() {
                 pieces.extend(
