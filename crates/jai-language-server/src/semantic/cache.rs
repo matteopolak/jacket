@@ -12,7 +12,7 @@ use self::workers::Workers;
 use super::compile::{Compiled, Mode};
 use super::doc_map::Place;
 use super::jobs::{Job, Priority};
-use super::parses::parse_error;
+use super::parses::parses;
 use super::{
     ALTERNATES, Analysis, Buffers, BuildFacts, CACHED, Environment, SMALL_COST, SMALL_KEPT,
     SyntaxOf,
@@ -109,8 +109,6 @@ struct Started {
     record_as: PathBuf,
     /// Its number among the compiles.
     number: usize,
-    /// It takes the place of the program's older compiles (see `Cache::compile_new`).
-    replaces: bool,
     keep: Keep,
     /// Library bodies nothing observes were left unchecked (`Mode::defer_library_bodies`).
     defers: bool,
@@ -701,19 +699,18 @@ impl Cache {
         inputs: Inputs,
         os: Option<TargetOs>,
     ) -> Option<Analysis> {
-        // A compile of the same program from text that parses will check, and everything the
-        // older one can answer (completion after an unchanged prefix) it answers too, so the
-        // older one goes once the new one is made.
-        let replaces = inputs
-            .files
-            .values()
-            .all(|bytes| std::str::from_utf8(bytes).is_ok_and(|text| parse_error(text).is_none()));
-        let (job, started) = self.start(env, root, dirs, files, inputs, os, replaces, Keep::Cache);
-
+        // A worker works out whether it takes the older compiles' place (`Compiled::parses`):
+        // parsing the text to see is no work for this thread.
         if self.workers.is_some() {
+            let (job, started) = self.start(env, root, dirs, files, inputs, os, Keep::Cache);
+
             self.hand_over(job, started);
+
             return None;
         }
+
+        let replaces = parses(&inputs.files);
+        let (job, started) = self.start(env, root, dirs, files, inputs, os, Keep::Cache);
 
         // Idle time did not come between the edits: what was retired then goes now,
         // rather than piling up beside the compile this one makes.
@@ -808,8 +805,7 @@ impl Cache {
                 return Some(self.aside.remove(at).2);
             }
 
-            let (job, started) =
-                self.start(env, root, dirs, files, inputs, None, false, Keep::Aside);
+            let (job, started) = self.start(env, root, dirs, files, inputs, None, Keep::Aside);
 
             self.hand_over(job, started);
 
@@ -826,7 +822,7 @@ impl Cache {
             self.retire(|at, a| a.os.is_none() && at != active && Some(at) != checked);
         }
 
-        let (job, started) = self.start(env, root, dirs, files, inputs, None, false, Keep::Aside);
+        let (job, started) = self.start(env, root, dirs, files, inputs, None, Keep::Aside);
 
         self.run(job, started)
     }
@@ -1098,7 +1094,6 @@ impl Cache {
         given: Buffers,
         inputs: Inputs,
         os: Option<TargetOs>,
-        replaces: bool,
         keep: Keep,
     ) -> (Job, Started) {
         self.compiles += 1;
@@ -1134,7 +1129,6 @@ impl Cache {
             os,
             record_as,
             number: self.compiles,
-            replaces,
             keep,
             defers: self.defer_library_bodies,
             pin: self.priority == Priority::Urgent,
@@ -1188,6 +1182,7 @@ impl Cache {
             reads,
             closed_syntax,
             calls,
+            parses: _,
         }) = compiled
         else {
             self.work.interrupted += 1;

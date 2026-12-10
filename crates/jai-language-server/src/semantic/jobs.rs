@@ -65,6 +65,7 @@ impl Job {
         }
 
         compiled.calls = open_calls(&compiled, open.keys());
+        compiled.parses = super::parses::parses(&open);
 
         Some(compiled)
     }

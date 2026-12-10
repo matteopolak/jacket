@@ -271,13 +271,13 @@ impl Cache {
     /// this thread would be); whether it was kept.
     fn keep(&mut self, started: Started, compiled: Option<Compiled>, seconds: f64) -> bool {
         let Started {
-            replaces,
             keep,
             defers,
             pin,
             ..
         } = started;
         let key = started.inputs.key;
+        let replaces = compiled.as_ref().is_some_and(|c| c.parses);
         let Some(mut analysis) = self.finish(started, compiled, seconds) else {
             return false;
         };

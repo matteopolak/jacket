@@ -43,6 +43,17 @@ pub(crate) fn note_parse(text: &str, error: Option<usize>) {
     p.push((hash, len, error));
 }
 
+/// Whether every one of `files` lexes and parses. A compile of a program from such text checks,
+/// and answers everything an older one can (completion after an unchanged prefix), so it takes
+/// the older compiles' place.
+pub(super) fn parses(
+    files: &std::collections::BTreeMap<std::path::PathBuf, std::sync::Arc<[u8]>>,
+) -> bool {
+    files
+        .values()
+        .all(|bytes| std::str::from_utf8(bytes).is_ok_and(|text| parse_error(text).is_none()))
+}
+
 /// Where `text` fails to lex or parse (a byte offset), if it does.
 pub(crate) fn parse_error(text: &str) -> Option<usize> {
     if let Some(found) = LAST_PARSE.with(|last| {

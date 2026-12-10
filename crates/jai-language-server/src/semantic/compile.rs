@@ -183,6 +183,8 @@ pub(super) struct Compiled {
     pub(super) closed_syntax: BTreeMap<PathBuf, Arc<super::ClosedSyntax>>,
     /// The calls resolved in each open file, for call hierarchy.
     pub(super) calls: BTreeMap<PathBuf, Arc<crate::hierarchy::FileCalls>>,
+    /// Every open file parses (`parses::parses`), worked out beside the compile.
+    pub(super) parses: bool,
 }
 
 /// How much a compile is trusted and how far it may run compile-time code.
@@ -467,5 +469,6 @@ pub(super) fn compile(
         reads,
         closed_syntax: BTreeMap::new(),
         calls: BTreeMap::new(),
+        parses: false,
     })
 }
