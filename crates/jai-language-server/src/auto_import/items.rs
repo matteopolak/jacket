@@ -433,7 +433,11 @@ impl Session {
         let imported: BTreeSet<&String> = import_counts.keys().collect();
         // (rank, source, declaration)
         let mut found: Vec<(Rank, Source, Decl)> = Vec::new();
-        let matches = |d: &Decl| d.lower.starts_with(&lower) && !visible.contains(&d.name);
+        let matches = |d: &Decl| {
+            let mut name = lowered(&d.name);
+
+            lower.chars().all(|c| name.next() == Some(c)) && !visible.contains(&d.name)
+        };
         // The project's other files. A stdlib the workspace holds is offered through its modules
         // below, not file by file; only a program inside one of its folders (a module's own
         // files) sees the files there.
@@ -526,7 +530,9 @@ impl Session {
 
         drop(index);
         found.sort_by(|a, b| {
-            (&a.2.lower, &a.2.name, a.0, &a.1).cmp(&(&b.2.lower, &b.2.name, b.0, &b.1))
+            lowered(&a.2.name)
+                .cmp(lowered(&b.2.name))
+                .then_with(|| (&a.2.name, a.0, &a.1).cmp(&(&b.2.name, b.0, &b.1)))
         });
         // Overloads (and `#if` variants) of one name in one place are one item showing every
         // signature; a procedure's kind wins over `print :: print_to_builder;`.
@@ -633,4 +639,10 @@ impl Session {
 
         (items, incomplete)
     }
+}
+
+/// `name` in lower case, a character at a time: a declaration's name is matched and sorted
+/// without keeping a lower-case copy of each of the library's names.
+fn lowered(name: &str) -> impl Iterator<Item = char> + '_ {
+    name.chars().flat_map(char::to_lowercase)
 }

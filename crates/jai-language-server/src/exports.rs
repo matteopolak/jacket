@@ -14,8 +14,6 @@ use crate::model::CompletionKind;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Decl {
     pub name: String,
-    /// `name` in lower case, for case-insensitive prefix matching.
-    pub lower: String,
     pub kind: CompletionKind,
     pub visibility: Visibility,
     /// The declaration's header on one line: `print :: (format: string, args: ..Any) -> s64`.
@@ -260,7 +258,6 @@ impl FileScan {
             });
             let decl = Decl {
                 name: name_text.into(),
-                lower: name_text.to_lowercase(),
                 kind,
                 visibility: item.visibility,
                 signature: signature(text, tokens, start),

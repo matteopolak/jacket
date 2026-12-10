@@ -26,7 +26,7 @@ use crate::exports::{Decl, Target};
 use crate::model::CompletionKind;
 
 /// Changes whenever the layout below does.
-const FORMAT: u32 = 2;
+const FORMAT: u32 = 3;
 
 const MAGIC: &[u8; 8] = b"jailsp-s";
 
@@ -318,7 +318,6 @@ impl Writer {
 
     fn decl(&mut self, decl: &Decl) {
         self.str(&decl.name);
-        self.str(&decl.lower);
         self.u8(kind_tag(decl.kind));
         self.u8(visibility_tag(decl.visibility));
         self.str(&decl.signature);
@@ -419,7 +418,6 @@ impl Reader<'_> {
     fn decl(&mut self) -> Option<Decl> {
         Some(Decl {
             name: self.str()?,
-            lower: self.str()?,
             kind: kind_from(self.u8()?)?,
             visibility: visibility_from(self.u8()?)?,
             signature: self.str()?,
