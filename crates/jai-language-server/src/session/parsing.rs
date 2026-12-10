@@ -55,22 +55,39 @@ pub(crate) fn parse(
     let ide_syntax = masked
         .as_deref()
         .map(|masked| Syntax::new(jaic::source::FileId(0), masked));
-    let mut analysis = Analysis::build(
-        masked.as_deref().unwrap_or(text),
-        ide_syntax.as_ref().unwrap_or(&syntax),
-        uri,
-        limits,
-    );
+    // What is made ahead needs only the syntax: it is made beside the outline, which takes as
+    // long, rather than after it.
+    let (mut analysis, ahead) = std::thread::scope(|scope| {
+        let ahead = ahead
+            .then(|| {
+                std::thread::Builder::new()
+                    .name("jailsp-ahead".into())
+                    .stack_size(1 << 30)
+                    .spawn_scoped(scope, || {
+                        (
+                            jaic::docs::sites_of(text, &syntax.lexed),
+                            Arc::new(crate::exports::scan_syntax(text, &syntax)),
+                        )
+                    })
+                    .ok()
+            })
+            .flatten();
+        let analysis = Analysis::build(
+            masked.as_deref().unwrap_or(text),
+            ide_syntax.as_ref().unwrap_or(&syntax),
+            uri,
+            limits,
+        );
+        let ahead = ahead.map(|made| {
+            made.join()
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        });
+
+        (analysis, ahead)
+    });
+    let (sites, scan) = ahead.unzip();
 
     analysis.key = crate::semantic::text_key(text);
-    let (sites, scan) = if ahead {
-        (
-            Some(jaic::docs::sites_of(text, &syntax.lexed)),
-            Some(Arc::new(crate::exports::scan_syntax(text, &syntax))),
-        )
-    } else {
-        (None, None)
-    };
 
     Parse {
         syntax,
