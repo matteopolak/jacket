@@ -471,7 +471,7 @@ impl Session {
                 &f
             };
 
-            for d in scan.decls.iter().filter(|d| matches(d)) {
+            for d in scan.exports().filter(|d| matches(d)) {
                 for declaration in sources.alias_documentation(
                     &mut index,
                     declaration_root,

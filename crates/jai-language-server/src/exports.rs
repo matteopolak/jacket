@@ -133,10 +133,8 @@ pub(crate) struct FileScan {
     pub text_hash: u64,
     /// Every top-level declaration, `#scope_file` ones included.
     pub symbols: Vec<Symbol>,
-    /// Top-level declarations outside `#scope_file`.
+    /// Top-level declarations, `#scope_file` ones included (see [`FileScan::exports`]).
     pub decls: Vec<Decl>,
-    /// Declarations including file-private ones, for lexical alias resolution.
-    pub local_decls: Vec<Decl>,
     pub imports: Vec<Directive>,
     pub loads: Vec<Directive>,
     /// The paths of `#import,file` and `#import,dir` directives, which name the files and
@@ -214,10 +212,20 @@ pub(crate) fn scan_syntax(text: &str, syntax: &jaic::parser::Syntax) -> FileScan
         }
     }
 
+    // A scan is kept while its file is unchanged.
+    out.symbols.shrink_to_fit();
+    out.decls.shrink_to_fit();
     out
 }
 
 impl FileScan {
+    /// The top-level declarations outside `#scope_file`.
+    pub(crate) fn exports(&self) -> impl Iterator<Item = &Decl> {
+        self.decls
+            .iter()
+            .filter(|d| d.visibility != Visibility::File)
+    }
+
     fn declaration(
         &mut self,
         text: &str,
@@ -256,7 +264,7 @@ impl FileScan {
                 kind,
                 offset: name.span.start as usize,
             });
-            let decl = Decl {
+            self.decls.push(Decl {
                 name: name_text.into(),
                 kind,
                 visibility: item.visibility,
@@ -264,13 +272,7 @@ impl FileScan {
                 doc: doc_above(docs, start),
                 alias: alias.clone(),
                 call: call.clone(),
-            };
-
-            if item.visibility != Visibility::File {
-                self.decls.push(decl.clone());
-            }
-
-            self.local_decls.push(decl);
+            });
         }
     }
 }
@@ -414,8 +416,7 @@ mod tests {
     use super::*;
 
     fn names(scan: &FileScan) -> Vec<(&str, CompletionKind, Visibility)> {
-        scan.decls
-            .iter()
+        scan.exports()
             .map(|d| (d.name.as_str(), d.kind, d.visibility))
             .collect()
     }
@@ -464,8 +465,11 @@ hidden :: () {}
                 ("internal", Function, ModuleScope),
             ]
         );
-        assert_eq!(scan.decls[0].signature, "twice :: (s: string) -> int");
-        assert_eq!(scan.decls[0].doc, "Prints things.\nTwice.");
+        assert_eq!(
+            scan.exports().next().unwrap().signature,
+            "twice :: (s: string) -> int"
+        );
+        assert_eq!(scan.exports().next().unwrap().doc, "Prints things.\nTwice.");
         let imports: Vec<(&str, Option<&str>)> = scan
             .imports
             .iter()

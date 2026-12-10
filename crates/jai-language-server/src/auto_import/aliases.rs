@@ -125,7 +125,7 @@ impl Resolver<'_, '_> {
         let current = self.sources.scan(self.index, file);
 
         current
-            .local_decls
+            .decls
             .iter()
             .any(|d| d.name == name && d.visibility == Visibility::File)
             || current
@@ -163,7 +163,7 @@ impl Resolver<'_, '_> {
             };
 
             for decl in scan
-                .local_decls
+                .decls
                 .iter()
                 .filter(|d| d.name == *name && visible(d.visibility))
             {
