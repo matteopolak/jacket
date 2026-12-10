@@ -1,9 +1,10 @@
 //! Shared semantic-CFG analysis for released resources and escaping storage.
 //! Each candidate follows only its copy closure; joins preserve uncertainty.
 use std::collections::{BTreeMap, VecDeque};
-use std::rc::Rc;
+use std::ops::ControlFlow;
 
 use jaic::fxhash::{HashMap, HashSet};
+use jaic::ide::IdeFacts;
 use jaic::ide::lifetimes::{
     LifetimeArgument, LifetimeBody, LifetimeEvent as Event, LifetimeOperand,
 };
@@ -12,8 +13,7 @@ use jaic::sema::{ProcId, ScopeId, procs::BodyState};
 use jaic::source::Span;
 use jaic::types::{TypeId, TypeKind};
 
-use super::build;
-use super::{Block, Cell, Cells, DEAD, LIVE, Model, Op as CfgOp, UNKNOWN};
+use super::{Block, Cell, Cells, DEAD, LIVE, Model, Op as CfgOp, Procedure, UNKNOWN};
 use crate::rules::lifetime_places::Places;
 use crate::rules::lifetime_summary::{Kind as EffectKind, Prepared, Resolver, Root, Summaries};
 use crate::{Finding, syntax::Cx};
@@ -120,20 +120,6 @@ pub(crate) struct Reports {
     sweep_blocks: usize,
     fast_quiet: usize,
     covered_fresh_loads: usize,
-}
-
-pub(crate) fn reports(cx: &Cx) -> Rc<Reports> {
-    if let Some(result) = cx.run.resource_reports.borrow().get(&cx.file) {
-        return result.clone();
-    }
-
-    let result = Rc::new(analyze(cx));
-
-    cx.run
-        .resource_reports
-        .borrow_mut()
-        .insert(cx.file, result.clone());
-    result
 }
 
 pub(super) fn operand_cell(
@@ -576,81 +562,103 @@ impl<'a> Builder<'a> {
     }
 }
 
-fn analyze(cx: &Cx) -> Reports {
-    let mut reports = Reports::default();
-    let Some(facts) = cx.compiler.ed.facts() else {
-        return reports;
-    };
-    let summaries = &*cx.run.summaries(cx.compiler);
-    let mut bodies: Vec<_> = facts
-        .lifetime_bodies_in(cx.file)
-        .filter(|b| cx.checks(b.syntax.header.span.start as usize))
-        .collect();
+/// `use_after_free`, `double_free`, `returned_local_address` and `temp_storage_escape` over the
+/// procedures of a file, one at a time (see [`super::findings`]).
+pub(super) struct Resources {
+    reports: Reports,
+    bodies: usize,
+    contracts: usize,
+    cfgs: usize,
+    solved: usize,
+    bytes: usize,
+    rejected: BTreeMap<&'static str, usize>,
+    rejected_candidates: BTreeMap<&'static str, usize>,
+}
 
-    bodies.sort_by_key(|b| b.procedure.0);
-    let mut checked = HashSet::default();
-    let contracts = cx
-        .compiler
-        .pr
-        .procs
-        .iter()
-        .filter(|p| p.span.file == cx.file && !p.is_poly && !p.lit.has_body())
-        .count();
-    let mut cfgs = 0;
-    let mut bytes = 0;
-    let mut rejected = BTreeMap::<&str, usize>::new();
-    let mut rejected_candidates = BTreeMap::<&str, usize>::new();
+impl Resources {
+    pub(super) fn new(cx: &Cx, facts: &IdeFacts, bodies: &[&LifetimeBody]) -> Self {
+        let mut checked = HashSet::default();
+        let contracts = cx
+            .compiler
+            .pr
+            .procs
+            .iter()
+            .filter(|p| p.span.file == cx.file && !p.is_poly && !p.lit.has_body())
+            .count();
+        let mut rejected = BTreeMap::new();
 
-    for site in &cx.procs {
-        for &id in cx.compiler.ide_procs_with_header(site.header.span).iter() {
-            let p = &cx.compiler.pr.procs[id.0 as usize];
+        for site in &cx.procs {
+            for &id in cx.compiler.ide_procs_with_header(site.header.span).iter() {
+                let p = &cx.compiler.pr.procs[id.0 as usize];
 
-            if p.is_poly || p.is_macro {
-                continue;
-            }
-
-            if !p.lit.has_body() {
-                continue;
-            }
-
-            if !checked.insert(id) {
-                continue;
-            }
-
-            if !facts.lifetime_bodies.contains_key(&id) {
-                if jacket_config::env::LIFETIME_STATS.is_set() {
-                    eprintln!(
-                        "lifetime-body-rejection {}",
-                        serde_json::json!({"file":cx.compiler.src.sources.get(cx.file).path.to_string(),"name":p.name.as_str(),"start":p.span.start,"end":p.span.end,"state":format!("{:?}",p.body_state),"instance":p.bindings.is_some()})
-                    );
+                if p.is_poly || p.is_macro {
+                    continue;
                 }
 
-                *rejected
-                    .entry(if p.body_state == BodyState::Done {
-                        "missing-sidecar"
-                    } else if p.body_state == BodyState::NotNeeded && p.bindings.is_some() {
-                        "unselected-overload-instance"
-                    } else {
-                        "failed-or-unchecked"
-                    })
-                    .or_default() += 1;
+                if !p.lit.has_body() {
+                    continue;
+                }
+
+                if !checked.insert(id) {
+                    continue;
+                }
+
+                if !facts.lifetime_bodies.contains_key(&id) {
+                    if jacket_config::env::LIFETIME_STATS.is_set() {
+                        eprintln!(
+                            "lifetime-body-rejection {}",
+                            serde_json::json!({"file":cx.compiler.src.sources.get(cx.file).path.to_string(),"name":p.name.as_str(),"start":p.span.start,"end":p.span.end,"state":format!("{:?}",p.body_state),"instance":p.bindings.is_some()})
+                        );
+                    }
+
+                    *rejected
+                        .entry(if p.body_state == BodyState::Done {
+                            "missing-sidecar"
+                        } else if p.body_state == BodyState::NotNeeded && p.bindings.is_some() {
+                            "unselected-overload-instance"
+                        } else {
+                            "failed-or-unchecked"
+                        })
+                        .or_default() += 1;
+                }
             }
+        }
+
+
+        checked.extend(bodies.iter().map(|body| body.procedure));
+
+        Self {
+            reports: Reports::default(),
+            bodies: checked.len(),
+            contracts,
+            cfgs: 0,
+            solved: 0,
+            bytes: 0,
+            rejected,
+            rejected_candidates: BTreeMap::new(),
         }
     }
 
-    checked.extend(bodies.iter().map(|body| body.procedure));
-    let checked_bodies = checked.len();
-    let mut solved = 0;
+    pub(super) fn body<'a>(&mut self, cx: &Cx<'a>, procedure: &Procedure<'a>) -> ControlFlow<()> {
+        let Self {
+            reports,
+            cfgs,
+            solved,
+            bytes,
+            rejected,
+            rejected_candidates,
+            ..
+        } = self;
+        let (body, summaries) = (procedure.body, procedure.summaries);
 
-    for body in bodies {
         let proc = &cx.compiler.pr.procs[body.procedure.0 as usize];
 
         if proc.body_state != BodyState::Done || !std::sync::Arc::ptr_eq(&proc.lit, &body.syntax) {
             *rejected.entry("failed-or-obsolete").or_default() += 1;
-            continue;
+            return ControlFlow::Continue(());
         }
 
-        cfgs += 1;
+        *cfgs += 1;
         let trace = jacket_config::env::LIFETIME_STATS.is_set()
             && body.blocks.iter().map(|b| b.events.len()).sum::<usize>() > 5000;
         let started = jaic::platform::Stopwatch::start();
@@ -665,12 +673,12 @@ fn analyze(cx: &Cx) -> Reports {
             );
         }
 
-        bytes += body.vector_bytes();
-        let prepared = Prepared::for_body(cx.compiler, body, summaries);
-        let built = build::shared(cx, body, &prepared, summaries);
+        *bytes += body.vector_bytes();
+        let prepared = procedure.prepared(cx);
+        let built = procedure.built(cx);
 
         if jaic::interrupt::fired() {
-            return reports;
+            return ControlFlow::Break(());
         }
 
         let mut places = built.places.clone();
@@ -689,7 +697,7 @@ fn analyze(cx: &Cx) -> Reports {
         }
 
         let forward = super::copy_targets(cells.ids.len(), &blocks);
-        let exposed = addresses::exposed(cx, body, &prepared, summaries, &mut places);
+        let exposed = addresses::exposed(cx, body, prepared, summaries, &mut places);
 
         if trace {
             eprintln!(
@@ -715,11 +723,11 @@ fn analyze(cx: &Cx) -> Reports {
 
         for (candidate, block) in model.blocks.iter().enumerate() {
             if jaic::interrupt::should_stop() {
-                return reports;
+                return ControlFlow::Break(());
             }
 
             if covered[candidate] {
-                solved += 1;
+                *solved += 1;
                 reports.covered_fresh_loads += 1;
 
                 continue;
@@ -767,14 +775,14 @@ fn analyze(cx: &Cx) -> Reports {
                     }
                 }
 
-                solved += usize::from(solve(
+                *solved += usize::from(solve(
                     cx,
                     body,
                     &model,
                     candidate,
                     &observable,
                     (&operations, &graph),
-                    &mut reports,
+                    reports,
                 ));
             }
         }
@@ -787,43 +795,53 @@ fn analyze(cx: &Cx) -> Reports {
                 started.elapsed().as_secs_f64() * 1000.0
             );
         }
+
+        ControlFlow::Continue(())
     }
 
-    for findings in [
-        &mut reports.use_after_free,
-        &mut reports.double_free,
-        &mut reports.returned_local_address,
-        &mut reports.temp_storage_escape,
-    ] {
-        findings.sort_by_key(|f| f.start);
-        findings.dedup_by_key(|f| f.start);
+    pub(super) fn finish(mut self, cx: &Cx) -> Reports {
+        for findings in [
+            &mut self.reports.use_after_free,
+            &mut self.reports.double_free,
+            &mut self.reports.returned_local_address,
+            &mut self.reports.temp_storage_escape,
+        ] {
+            findings.sort_by_key(|f| f.start);
+            findings.dedup_by_key(|f| f.start);
+        }
+
+        if jacket_config::env::LIFETIME_STATS.is_set() {
+            let rank = |map: BTreeMap<&'static str, usize>| {
+                let mut entries: Vec<_> = map.into_iter().collect();
+
+                entries.sort_by_key(|(r, n)| (std::cmp::Reverse(*n), *r));
+                entries
+            };
+
+            eprintln!(
+                "lifetime-resource-stats file={} bodies={} contracts={} cfgs={} candidates={} sidecar_bytes={} rejected={:?} rejected_candidates={:?} use_after_free={} double_free={} stack_escapes={} temp_escapes={} external_primary={} sweep_blocks={} fast_quiet={} covered_fresh_loads={}",
+                cx.compiler.src.sources.get(cx.file).path,
+                self.bodies,
+                self.contracts,
+                self.cfgs,
+                self.solved,
+                self.bytes,
+                rank(self.rejected),
+                rank(self.rejected_candidates),
+                self.reports.use_after_free.len(),
+                self.reports.double_free.len(),
+                self.reports.returned_local_address.len(),
+                self.reports.temp_storage_escape.len(),
+                self.reports.external_primary,
+                self.reports.sweep_blocks,
+                self.reports.fast_quiet,
+                self.reports.covered_fresh_loads
+            );
+        }
+
+
+        self.reports
     }
-
-    if jacket_config::env::LIFETIME_STATS.is_set() {
-        let rank = |map: BTreeMap<&'static str, usize>| {
-            let mut entries: Vec<_> = map.into_iter().collect();
-
-            entries.sort_by_key(|(r, n)| (std::cmp::Reverse(*n), *r));
-            entries
-        };
-
-        eprintln!(
-            "lifetime-resource-stats file={} bodies={checked_bodies} contracts={contracts} cfgs={cfgs} candidates={solved} sidecar_bytes={bytes} rejected={:?} rejected_candidates={:?} use_after_free={} double_free={} stack_escapes={} temp_escapes={} external_primary={} sweep_blocks={} fast_quiet={} covered_fresh_loads={}",
-            cx.compiler.src.sources.get(cx.file).path,
-            rank(rejected),
-            rank(rejected_candidates),
-            reports.use_after_free.len(),
-            reports.double_free.len(),
-            reports.returned_local_address.len(),
-            reports.temp_storage_escape.len(),
-            reports.external_primary,
-            reports.sweep_blocks,
-            reports.fast_quiet,
-            reports.covered_fresh_loads
-        );
-    }
-
-    reports
 }
 
 fn inside(cx: &Cx, child: ScopeId, parent: ScopeId) -> bool {

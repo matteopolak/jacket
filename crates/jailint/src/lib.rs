@@ -335,6 +335,7 @@ fn lint_file(
     let mut cx = syntax::Cx::new(c, &text, &ast, &tokens, &comments, imports, run);
 
     cx.complete = complete;
+    cx.rules = wanted.iter().map(|(r, _)| r.name).collect();
     cx.lifetime_mode = config
         .flag_lifetime_mode
         .or(config.lifetime_mode)
