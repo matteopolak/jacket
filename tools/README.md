@@ -166,7 +166,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `json_bench_data.py` | Fetch the real-world inputs for `jacket bench --path stdlib/Extensions/Json`. | - |
 | `lsp_partial_edits.py` | Run source-built IDE correctness checks in timeout-isolated per-file processes. | - |
 | `pre_push_clippy.py` | Clippy for the crates a push changes, and the stdlib tests its stdlib changes can affect. | hook, tools |
-| `render_packages.py` | Render the Homebrew formula for a release from packaging/. | CI, tools |
+| `render_packages.py` | Render the Homebrew formula and the Scoop manifest for a release from packaging/. | CI, tools |
 
 ## `developer_checks/`
 
