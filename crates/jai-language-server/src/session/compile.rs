@@ -199,8 +199,14 @@ impl Session {
             .iter()
             .map(|(u, d)| {
                 let view = if u == uri {
+                    // An edit whose lines lex clean leaves a clean text clean, so the copy needs no
+                    // lexing of its own.
                     let damage = if text == d.text {
                         d.lexical_damage.clone()
+                    } else if crate::lexical_recovery::lexes_clean(&d.text, &d.syntax().lexed, text)
+                        == Some(true)
+                    {
+                        Vec::new()
                     } else {
                         crate::lexical_recovery::update(
                             &d.text,
