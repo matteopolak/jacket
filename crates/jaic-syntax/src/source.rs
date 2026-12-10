@@ -478,9 +478,10 @@ impl SourceFile {
 /// handing the compile (or a snapshot of its sources) to another thread sound.
 #[derive(Default)]
 struct FileTable {
-    /// Only `push` and `replace` write. Neither drops a file (`replace` keeps the one it takes
-    /// out in `replaced_files`), and `get` hands out references into a file's `Arc` allocation,
-    /// not into this vector, so they stay valid while the table grows.
+    /// Only `push` and `replace` write, and `get` hands out references into a file's `Arc`
+    /// allocation, not into this vector, so they stay valid while the table grows. A file
+    /// `replace` takes out is dropped only by `SourceMap::replace_file`, when no reference to it
+    /// can be alive.
     files: RwLock<Vec<Arc<SourceFile>>>,
     /// How far `SourceMap::reads_procedure_bodies` has looked, and what it found.
     scanned: AtomicUsize,
@@ -489,8 +490,8 @@ struct FileTable {
     bits: AtomicU8,
     /// The blocks that have a segment now.
     replaced: Lock<Vec<Replaced>>,
-    /// Files `SourceMap::replace_file` took the place of, kept alive for the references `get`
-    /// handed out before.
+    /// Files `SourceMap::replace_file` took the place of while another map read the table, kept
+    /// alive for the references `get` handed out before.
     replaced_files: Lock<Vec<Arc<SourceFile>>>,
 }
 
@@ -527,16 +528,23 @@ impl FileTable {
     fn get(&self, id: FileId) -> Option<&SourceFile> {
         let file = Arc::as_ptr(self.files().get(id.0 as usize)?);
 
-        // SAFETY: the table never drops a file before itself (see `files`), so the allocation
-        // outlives `&self`, and a `SourceFile` is never changed once added.
+        // SAFETY: a file leaves the table only through `SourceMap::replace_file`, which drops it
+        // when no map but its own (borrowed mutably) reads the table, and keeps it in
+        // `replaced_files` otherwise; the build's other readers take files by `Arc` (see
+        // `scan_for_body_readers`). So the allocation outlives the borrow this reference came
+        // from, and a `SourceFile` is never changed once added.
         #[allow(unsafe_code)]
         Some(unsafe { &*file })
     }
 
-    fn replace(&self, id: FileId, file: SourceFile) {
-        let old = std::mem::replace(&mut self.files_mut()[id.0 as usize], Arc::new(file));
+    /// The file at `id`, kept alive by the caller rather than by the table.
+    fn get_shared(&self, id: FileId) -> Option<Arc<SourceFile>> {
+        self.files().get(id.0 as usize).cloned()
+    }
 
-        self.replaced_files.borrow_mut().push(old);
+    /// Put `file` at `id`, returning the file it takes the place of.
+    fn replace(&self, id: FileId, file: SourceFile) -> Arc<SourceFile> {
+        std::mem::replace(&mut self.files_mut()[id.0 as usize], Arc::new(file))
     }
 
     fn len(&self) -> usize {
@@ -826,7 +834,8 @@ impl SourceMap {
             let upto = table.len();
 
             for id in table.scanned.load(Relaxed)..upto {
-                let Some(file) = table.get(FileId(id as u32)) else {
+                // By `Arc`: another map's `replace_file` may drop the table's own.
+                let Some(file) = table.get_shared(FileId(id as u32)) else {
                     continue;
                 };
                 let own = crate::paths::to_slash(&file.path.to_string());
@@ -927,7 +936,7 @@ impl SourceMap {
         let path = self.get(id).path.clone();
 
         self.table.replaced.borrow_mut().retain(|r| r.of != id);
-        self.table.replace(id, SourceFile::new(path, text));
+        self.replace_file(id, SourceFile::new(path, text));
     }
 
     /// Drop the text of the segment `id` once nothing points into it: a span still naming it
@@ -935,7 +944,29 @@ impl SourceMap {
     pub fn retire_segment(&mut self, id: FileId) {
         let path = self.get(id).path.clone();
 
-        self.table.replace(id, SourceFile::new(path, Arc::from("")));
+        self.replace_file(id, SourceFile::new(path, Arc::from("")));
+    }
+
+    /// Put `file` at `id`. The file it takes the place of is dropped now when this map is the
+    /// only one that reads the table, since `&mut self` means no reference `get` gave is alive;
+    /// otherwise it is kept for another map's references until a later replacement finds this
+    /// map alone.
+    fn replace_file(&mut self, id: FileId, file: SourceFile) {
+        let old = self.table.replace(id, file);
+        let registered = self
+            .typechecked_use
+            .tables
+            .borrow()
+            .iter()
+            .any(|table| Arc::ptr_eq(table, &self.table));
+        let alone = Arc::strong_count(&self.table) == 1 + usize::from(registered);
+        let mut kept = self.table.replaced_files.borrow_mut();
+
+        if alone {
+            kept.clear();
+        } else {
+            kept.push(old);
+        }
     }
 
     /// Records that lines `first..=last` of file `of` (as its own text numbers them) now read

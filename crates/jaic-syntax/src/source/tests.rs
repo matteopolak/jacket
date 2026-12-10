@@ -496,3 +496,25 @@ fn file_table_references_survive_additions_and_replacements() {
     assert_eq!(&*shared.get(b).text, "third");
     assert!(snapshot.try_get(b).is_none());
 }
+
+/// A replaced file is dropped as soon as no other map reads the table, and kept while one does.
+#[test]
+fn a_replaced_file_is_dropped_once_no_other_map_reads_it() {
+    let mut map = SourceMap::default();
+    let first: Arc<str> = Arc::from("first");
+    let a = map.add("a.jai", first.clone());
+
+    map.reads_procedure_bodies();
+    map.replace_text(a, Arc::from("second"));
+    assert_eq!(Arc::strong_count(&first), 1);
+
+    let second = map.get(a).text.clone();
+    let shared = map.share();
+
+    map.replace_text(a, Arc::from("third"));
+    assert_eq!(Arc::strong_count(&second), 2);
+
+    drop(shared);
+    map.retire_segment(a);
+    assert_eq!(Arc::strong_count(&second), 1);
+}
