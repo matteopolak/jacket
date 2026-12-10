@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use jaic::ide::{IdeCall, IdeKind, IdeName};
-use jaic::lexer::Lexed;
+use jaic::lexer::{Lexed, P, Tok};
 use jaic::parser::ide_facts::{self, CursorContext};
 
 use super::{Completions, Session, contains, enclosing_declaration_start};
@@ -453,8 +453,9 @@ impl Session {
                     .then(IdeCall::unknown),
                 ty: None,
             });
+            let start = byte - prefix.len();
             let member = {
-                let before = &doc.text.as_bytes()[..byte - prefix.len()];
+                let before = &doc.text.as_bytes()[..start];
                 before.ends_with(b".") && !before.ends_with(b"..")
             };
             let all = names.into_iter().map(|n| (n, false));
@@ -468,10 +469,11 @@ impl Session {
                 .find(|(_, path)| path.as_str() == uri.path())
                 .map(|(id, _)| *id);
             let declaration_start = enclosing_declaration_start(&doc.text, byte);
-            let ranking = if member || in_hole {
+            // A statement's first word has no type expected of it: no compile asks which.
+            let ranking = if member || in_hole || starts_statement(lexed, start) {
                 Ranking::Known(None)
             } else {
-                self.fitting_names(uri, &doc.text, byte - prefix.len(), &lower)
+                self.fitting_names(uri, &doc.text, start, &lower)
             };
             let unranked = matches!(ranking, Ranking::Pending);
 
@@ -669,6 +671,20 @@ impl Session {
         items.extend(auto);
         incomplete
     }
+}
+
+/// Whether a word at `start` is a statement's first: no token before it, or `;`, `{` or `}`.
+fn starts_statement(lexed: &Lexed, start: usize) -> bool {
+    let before = lexed
+        .tokens
+        .partition_point(|t| t.span.end as usize <= start);
+
+    before.checked_sub(1).is_none_or(|at| {
+        matches!(
+            lexed.tokens[at].tok,
+            Tok::Punct(P::Semi | P::LBrace | P::RBrace)
+        )
+    })
 }
 
 /// A completion's `sortText` prefix. Editors order equally good matches by it (else by label,

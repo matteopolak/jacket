@@ -160,6 +160,24 @@ mod deferred {
     }
 
     #[test]
+    fn a_statement_start_asks_no_compile() {
+        let (text, at) = cursor("main :: () { a_name := 1; a|; }");
+        let mut session = lean_session();
+
+        session.defer_compiles(true);
+        let uri = file_uri("/expected-type/statement.jai");
+
+        session.open(uri.clone(), 1, text).unwrap();
+        session.publications();
+        let compiles = session.compile_counts().0;
+        let answer = session.completion(&uri, at).unwrap();
+
+        assert_eq!(session.compile_counts().0, compiles);
+        assert!(!session.compile_pending());
+        assert!(answer.items.iter().any(|i| i.label == "a_name"));
+    }
+
+    #[test]
     fn without_deferring_the_first_request_is_ranked() {
         let (text, at) = cursor(SOURCE);
         let mut session = lean_session();
