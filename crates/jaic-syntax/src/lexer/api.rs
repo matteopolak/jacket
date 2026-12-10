@@ -96,6 +96,23 @@ pub fn lex_for_target(
     Ok(lx.out)
 }
 
+/// `lex` of `text[range]`, a run of whole tokens that lexing all of `text` made, the first of
+/// them `newline_before` as `newline` says: the same tokens, without lexing the rest. No
+/// file-level `#if` is decided (see [`PlatformTarget`]), so `range` must hold none, as a
+/// procedure body or a constant's value does not.
+pub(crate) fn lex_within(
+    file: FileId,
+    text: &str,
+    range: std::ops::Range<usize>,
+    newline: bool,
+) -> Result<Vec<Token>, Diagnostic> {
+    let mut lx = Lexer::within(file, text, range.clone(), expected_tokens(&text[range]));
+
+    lx.newline = newline;
+    lx.run()?;
+    Ok(lx.out)
+}
+
 /// Editor-only lexing. Retain good tokens, report lexical errors, and restart after
 /// the malformed literal's line. Offsets always refer to the original UTF-8 text.
 pub fn lex_ide(file: FileId, text: &str) -> (Vec<Token>, Vec<Diagnostic>) {

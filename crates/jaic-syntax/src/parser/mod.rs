@@ -136,17 +136,11 @@ fn parse_library_file(
 ) -> Result<File, Diagnostic> {
     let tokens = crate::lexer::lex_for_target(file, text, target)?;
     let mut parser = Parser::new(text, tokens);
-    let source = defer
-        .then(|| std::sync::Arc::new(deferred::BodySource::new(text.clone(), file, Some(target))));
 
     parser.platform = Some(target);
-    parser.deferred.clone_from(&source);
+    parser.deferred = defer
+        .then(|| std::sync::Arc::new(deferred::BodySource::new(text.clone(), file, Some(target))));
     let stmts = parser.parse_file_stmts()?;
-
-    // The deferred bodies hold the tokens; with none, they go with `source`.
-    if let Some(source) = source {
-        source.finish(std::mem::take(&mut parser.toks));
-    }
 
     Ok(File {
         file,

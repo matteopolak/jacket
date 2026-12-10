@@ -3,26 +3,24 @@
 //! `parse_file_for_target` reads the standard library, which is tested to parse on every
 //! platform, and most of whose declarations a program never uses. It steps over each procedure
 //! body from its `{` to the matching `}` in the token list, and over the value of each constant
-//! declared at file level (`name :: value;`), and keeps the token range. The body or value is
-//! parsed from those tokens the first time anything asks for it ([`crate::ast::ProcLit::body`],
-//! [`crate::ast::DeclValue::get`]), with the parser state the file's parse had there, so the
-//! tree is the one a full parse builds (apart from `AstId`s, which are numbered in creation
-//! order).
+//! declared at file level (`name :: value;`), and keeps where they are in the text. The body or
+//! value is lexed again and parsed the first time anything asks for it
+//! ([`crate::ast::ProcLit::body`], [`crate::ast::DeclValue::get`]), with the parser state the
+//! file's parse had there, so the tree is the one a full parse builds (apart from `AstId`s,
+//! which are numbered in creation order). Keeping the text rather than the file's tokens costs
+//! a body nothing asks for no memory: the tokens took ten times the text.
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use super::{PResult, Parser, PlatformTarget};
 use crate::ast::{Block, CheckBits, Decl, DeclKind, Expr, ParsedLeniency};
 use crate::diagnostics::Diagnostic;
-use crate::lexer::{P, Tok, Token};
+use crate::lexer::{P, Tok};
 use crate::source::{FileId, Span};
 
-/// The text and tokens of a file whose bodies and values are parsed on first use, shared by
-/// them.
+/// The text of a file whose bodies and values are parsed on first use, shared by them.
 pub(crate) struct BodySource {
     text: Arc<str>,
-    /// Every token of the file, set when the file's parse ends.
-    tokens: OnceLock<Vec<Token>>,
     /// The file the parsed spans name: the one the tokens were lexed in, until `move_to` moves
     /// the file.
     file: AtomicU32,
@@ -33,15 +31,9 @@ impl BodySource {
     pub(crate) fn new(text: Arc<str>, file: FileId, platform: Option<PlatformTarget>) -> Self {
         Self {
             text,
-            tokens: OnceLock::new(),
             file: AtomicU32::new(file.0),
             platform,
         }
-    }
-
-    /// Keep the file's tokens, once its parse has ended.
-    pub(crate) fn finish(&self, tokens: Vec<Token>) {
-        let _ = self.tokens.set(tokens);
     }
 }
 
@@ -58,12 +50,11 @@ struct ParseContext {
 #[derive(Clone)]
 struct DeferredRange {
     source: Arc<BodySource>,
-    /// Token indices of the first and the last token.
-    first: u32,
-    last: u32,
     /// Byte offsets of the start of the first token and the end of the last.
     start: u32,
     end: u32,
+    /// The first token's `newline_before`.
+    newline: bool,
     context: ParseContext,
 }
 
@@ -72,10 +63,9 @@ impl DeferredRange {
     fn new(parser: &Parser<'_>, first: usize, last: usize) -> Option<Self> {
         Some(Self {
             source: parser.deferred.clone()?,
-            first: u32::try_from(first).ok()?,
-            last: u32::try_from(last).ok()?,
             start: parser.toks[first].span.start,
             end: parser.toks[last].span.end,
+            newline: parser.toks[first].newline_before,
             context: ParseContext {
                 depth: u16::try_from(parser.depth).ok()?,
                 static_if_depth: u16::try_from(parser.static_if_depth).ok()?,
@@ -103,38 +93,20 @@ impl DeferredRange {
         }
     }
 
-    /// Runs `parse` over the tokens, with the parser state the file's parse had at the first.
-    /// It must read them all; `end` names what it should have reached otherwise. Also returns
-    /// the constructs read leniently.
+    /// Runs `parse` over the tokens, lexed again, with the parser state the file's parse had at
+    /// the first. It must read them all; `end` names what it should have reached otherwise.
+    /// Also returns the constructs read leniently.
     fn parse<'s, T>(
         &'s self,
         end: &str,
         parse: impl FnOnce(&mut Parser<'s>) -> PResult<T>,
     ) -> (PResult<T>, Vec<ParsedLeniency>) {
-        let Some(tokens) = self.source.tokens.get() else {
-            unreachable!("deferred tokens are read only once their file's parse has ended")
-        };
-        let file = self.file();
-        let range = &tokens[self.first as usize..=self.last as usize];
-        let mut toks = Vec::with_capacity(range.len() + 1);
-
-        toks.extend(range.iter().map(|token| Token {
-            span: Span {
-                file,
-                ..token.span
-            },
-            ..token.clone()
-        }));
-        toks.push(Token {
-            tok: Tok::Eof,
-            span: Span {
-                file,
-                start: self.end,
-                end: self.end,
-            },
-            newline_before: false,
-        });
-
+        let range = self.start as usize..self.end as usize;
+        let toks =
+            match crate::lexer::lex_within(self.file(), &self.source.text, range, self.newline) {
+                Ok(toks) => toks,
+                Err(error) => return (Err(error), Vec::new()),
+            };
         let mut parser = Parser::new(&self.source.text, toks);
 
         parser.depth = self.context.depth.into();
