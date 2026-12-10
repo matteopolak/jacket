@@ -1,5 +1,8 @@
 //! Editor-only recovery. Never used by the strict compiler entry points.
-use super::{Diagnostic, File, FileId, P, PResult, Parser, Span, Stmt, Tok, Token, parse_tokens};
+use super::{
+    Diagnostic, File, FileId, P, PResult, Parser, PlatformTarget, Span, Stmt, Tok, Token,
+    parse_tokens,
+};
 use crate::diagnostics::Code;
 
 /// The result of an editor parse: the tree built from whatever could be read, the tokens it came
@@ -515,7 +518,7 @@ struct KeptSource {
 /// The decoded text and line index of each file read are kept too, by path.
 #[derive(Default)]
 pub struct ParseReuse {
-    kept: crate::fxhash::HashMap<(std::path::PathBuf, FileId), KeptParse>,
+    kept: crate::fxhash::HashMap<(std::path::PathBuf, FileId, Option<PlatformTarget>), KeptParse>,
     sources: crate::fxhash::HashMap<std::path::PathBuf, KeptSource>,
     compiles: u64,
 }
@@ -575,15 +578,17 @@ impl ParseReuse {
         }
     }
 
-    /// The kept parse of `text`, file `file` read from `path`, when `compile` may take it.
+    /// The kept parse of `text`, file `file` read from `path` (for `platform`, see
+    /// [`ParseReuse::parse`]), when `compile` may take it.
     pub fn find(
         &mut self,
         compile: u64,
         path: &std::path::Path,
         file: FileId,
+        platform: Option<PlatformTarget>,
         text: &std::sync::Arc<str>,
     ) -> Option<std::sync::Arc<SharedParse>> {
-        let kept = self.kept.get_mut(&(path.to_path_buf(), file))?;
+        let kept = self.kept.get_mut(&(path.to_path_buf(), file, platform))?;
 
         if kept.used != compile
             && (std::sync::Arc::ptr_eq(&kept.text, text) || *kept.text == **text)
@@ -595,17 +600,18 @@ impl ParseReuse {
         None
     }
 
-    /// Keep `parse` (of `text`, file `file` read from `path`) for later compiles, unless
-    /// `compile` already kept one.
+    /// Keep `parse` (of `text`, file `file` read from `path` for `platform`) for later
+    /// compiles, unless `compile` already kept one.
     pub fn store(
         &mut self,
         compile: u64,
         path: &std::path::Path,
         file: FileId,
+        platform: Option<PlatformTarget>,
         text: &std::sync::Arc<str>,
         parse: &std::sync::Arc<SharedParse>,
     ) {
-        let key = (path.to_path_buf(), file);
+        let key = (path.to_path_buf(), file, platform);
 
         if self.kept.get(&key).is_none_or(|kept| kept.used != compile) {
             self.kept.insert(
@@ -619,26 +625,44 @@ impl ParseReuse {
         }
     }
 
-    /// The parse of `text`, file `file` read from `path`, for compile `compile`.
+    /// The parse of `text`, file `file` read from `path`, for compile `compile`. A library
+    /// file read for `platform` is parsed as [`parse_file_for_target`] does, its bodies on
+    /// first use, unless it has a syntax error.
     pub fn parse(
         &mut self,
         compile: u64,
         path: &std::path::Path,
         file: FileId,
+        platform: Option<PlatformTarget>,
         text: &std::sync::Arc<str>,
     ) -> std::sync::Arc<SharedParse> {
-        if let Some(kept) = self.find(compile, path, file, text) {
+        if let Some(kept) = self.find(compile, path, file, platform, text) {
             return kept;
         }
 
-        let parse = parse_shared(file, text);
+        let parse = parse_shared(file, platform, text);
 
-        self.store(compile, path, file, text, &parse);
+        self.store(compile, path, file, platform, text, &parse);
         parse
     }
 }
 
-fn parse_shared(file: FileId, text: &std::sync::Arc<str>) -> std::sync::Arc<SharedParse> {
+/// The editor's parse of `text`: [`parse_file_for_target`]'s for a library file read for
+/// `platform` that it reads, else [`parse_file_ide`]'s.
+pub fn parse_shared(
+    file: FileId,
+    platform: Option<PlatformTarget>,
+    text: &std::sync::Arc<str>,
+) -> std::sync::Arc<SharedParse> {
+    if let Some(tree) =
+        platform.and_then(|target| super::parse_file_for_target(file, text, target).ok())
+    {
+        return std::sync::Arc::new(SharedParse {
+            file: tree,
+            diagnostics: Vec::new(),
+        });
+    }
+
     let IdeParse {
         file: tree,
         diagnostics,
@@ -697,15 +721,17 @@ impl SharedParseReuse {
         compile: u64,
         path: &std::path::Path,
         file: FileId,
+        platform: Option<PlatformTarget>,
         text: &std::sync::Arc<str>,
     ) -> std::sync::Arc<SharedParse> {
-        if let Some(kept) = self.lock().find(compile, path, file, text) {
+        if let Some(kept) = self.lock().find(compile, path, file, platform, text) {
             return kept;
         }
 
-        let parse = parse_shared(file, text);
+        let parse = parse_shared(file, platform, text);
 
-        self.lock().store(compile, path, file, text, &parse);
+        self.lock()
+            .store(compile, path, file, platform, text, &parse);
         parse
     }
 }
@@ -723,29 +749,29 @@ mod reuse_tests {
         let text: Arc<str> = "a :: 1;".into();
         let path = Path::new("/p/a.jai");
         let first = reuse.begin();
-        let a = reuse.parse(first, path, FileId(3), &text);
+        let a = reuse.parse(first, path, FileId(3), None, &text);
         // A second instance in the same compile gets its own tree.
-        let b = reuse.parse(first, path, FileId(3), &text);
+        let b = reuse.parse(first, path, FileId(3), None, &text);
 
         assert!(!Arc::ptr_eq(&a, &b));
         let second = reuse.begin();
 
         assert!(Arc::ptr_eq(
             &a,
-            &reuse.parse(second, path, FileId(3), &text)
+            &reuse.parse(second, path, FileId(3), None, &text)
         ));
         // Another id or another text is parsed again.
         let third = reuse.begin();
 
         assert!(!Arc::ptr_eq(
             &a,
-            &reuse.parse(third, path, FileId(4), &text)
+            &reuse.parse(third, path, FileId(4), None, &text)
         ));
         let changed: Arc<str> = "a :: 2;".into();
 
         assert!(!Arc::ptr_eq(
             &a,
-            &reuse.parse(third, path, FileId(3), &changed)
+            &reuse.parse(third, path, FileId(3), None, &changed)
         ));
 
         // Unused parses are dropped after a few compiles.

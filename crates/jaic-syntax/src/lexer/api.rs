@@ -40,7 +40,7 @@ pub fn lex_stoppable(
 /// `CPU` tests against it are decided while lexing, and the body of a branch they rule out is
 /// stepped over byte by byte instead of becoming tokens. The `{` and `}` stay, so the parser
 /// sees an empty branch.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PlatformTarget {
     /// A member name of [`OS_TAGS`].
     pub os: &'static str,

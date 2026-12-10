@@ -34,7 +34,8 @@ mod tests;
 pub(crate) use deferred::{DeferredBody, DeferredValue};
 pub use directive_stmt::GENERIC_DIRECTIVES;
 pub use ide::{
-    IdeParse, ParseReuse, SharedParse, SharedParseReuse, parse_file_ide, parse_tokens_ide,
+    IdeParse, ParseReuse, SharedParse, SharedParseReuse, parse_file_ide, parse_shared,
+    parse_tokens_ide,
 };
 pub use ide::{parse_callee_ide, parse_callees_ide};
 pub use stmt::check_bits;

@@ -109,8 +109,15 @@ pub(crate) trait Recorder {
 
     /// Parses `text` (file `file`, read from `path`) the editor's way, with every syntax
     /// error recovered from and recorded: `None` when not recording, and the batch parser
-    /// applies.
-    fn parse(&mut self, path: &Path, file: FileId, text: &Arc<str>) -> Option<Arc<SharedParse>>;
+    /// applies. A library file read for `platform` that parses has its bodies parsed on first
+    /// use, as the batch parser does.
+    fn parse(
+        &mut self,
+        path: &Path,
+        file: FileId,
+        platform: Option<crate::parser::PlatformTarget>,
+        text: &Arc<str>,
+    ) -> Option<Arc<SharedParse>>;
 
     /// Errors of bodies reported along with the first: a batch compile stops at the first, an
     /// editor shows them all. Each is its body's.
