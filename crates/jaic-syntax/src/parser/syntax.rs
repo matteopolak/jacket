@@ -1,4 +1,6 @@
 //! One editor reading of a text, shared by everything that reads the same version of it.
+use std::sync::Arc;
+
 use super::{FileId, IdeParse, Tok, parse_tokens_ide};
 use crate::diagnostics::Diagnostic;
 use crate::lexer::{Lexed, lex_with_trivia};
@@ -7,8 +9,9 @@ use crate::lexer::{Lexed, lex_with_trivia};
 /// [`parse_file_ide`](super::parse_file_ide) and `parse_file(..).is_ok()` each answer, from one
 /// lex and one parse, so the features that read one version of a document share the work.
 pub struct Syntax {
-    /// The tokens as first lexed (without the end marker), the comments and the lexical errors.
-    pub lexed: Lexed,
+    /// The tokens as first lexed (without the end marker), the comments and the lexical errors:
+    /// shared with the doc comment lookups of the same text (see [`crate::docs::share_lexed`]).
+    pub lexed: Arc<Lexed>,
     /// The recovering parse of those tokens. Its tokens are the ones it read, a multiline
     /// literal rescanned where recovery did; its diagnostics are the syntax errors only.
     pub parse: IdeParse,
@@ -24,11 +27,11 @@ impl Syntax {
         }
 
         Self {
-            lexed: Lexed {
+            lexed: Arc::new(Lexed {
                 tokens,
                 comments,
                 errors,
-            },
+            }),
             parse,
         }
     }

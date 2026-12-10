@@ -58,7 +58,7 @@ pub(crate) fn parse(
     analysis.key = crate::semantic::text_key(text);
     let (sites, scan) = if ahead {
         (
-            Some(jaic::docs::sites(text)),
+            Some(jaic::docs::sites_of(text, &syntax.lexed)),
             Some(Arc::new(crate::exports::scan_syntax(text, &syntax))),
         )
     } else {

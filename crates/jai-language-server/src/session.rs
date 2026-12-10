@@ -72,6 +72,9 @@ impl Document {
 
     /// Takes in the parse of `text`.
     pub(crate) fn take(&mut self, parse: Parse) {
+        // The doc comment lookups on this thread (hover, completion, the code in comments) read
+        // this lexing rather than lexing the text again.
+        jaic::docs::share_lexed(&Arc::from(self.text.as_str()), &parse.syntax.lexed);
         self.syntax = OnceCell::from(parse.syntax);
         self.ide_syntax = parse.ide_syntax.map_or_else(OnceCell::new, OnceCell::from);
         self.lexical_damage = parse.damage;
@@ -128,7 +131,8 @@ impl Document {
     }
 
     pub(crate) fn sites(&self) -> &[jaic::docs::Site] {
-        self.sites.get_or_init(|| jaic::docs::sites(&self.text))
+        self.sites
+            .get_or_init(|| jaic::docs::sites_of(&self.text, &self.syntax().lexed))
     }
 }
 
