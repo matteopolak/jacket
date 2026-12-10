@@ -502,25 +502,29 @@ impl Compiler {
         out
     }
 
-    /// The names among `names` whose value converts implicitly to a type the placeholder
-    /// `.NAME` at `offset` was expected to have (see `ide_inferred_members`); `None` when no
-    /// expected type was recorded there.
+    /// Of the first `cap` names visible at `offset` of `file` from `scope` that `keep` accepts
+    /// (see `ide_visible_matching`), those whose value converts implicitly to a type the
+    /// placeholder `.NAME` at `offset + 1` was expected to have (see `ide_inferred_members`);
+    /// `None` when no expected type was recorded there, and then no name is looked at.
     pub fn ide_fitting_names(
         &mut self,
+        scope: ScopeId,
         file: FileId,
         offset: u32,
-        names: &[IdeName],
+        keep: &dyn Fn(&str) -> bool,
+        cap: usize,
     ) -> Option<Vec<String>> {
         let expected = self.ed.facts().and_then(|ide| {
             ide.inferred_expected
                 .iter()
-                .find(|(s, _)| s.file == file && s.start == offset)
+                .find(|(s, _)| s.file == file && s.start == offset + 1)
                 .map(|(_, t)| t.clone())
         })?;
+        let names = self.ide_visible_matching(scope, file, offset, keep, cap);
 
         Some(
             names
-                .iter()
+                .into_iter()
                 .filter(|n| {
                     n.ty.is_some_and(|ty| {
                         expected
@@ -528,7 +532,7 @@ impl Compiler {
                             .any(|&to| self.implicit_cost(ty, false, to).is_some())
                     })
                 })
-                .map(|n| n.name.clone())
+                .map(|n| n.name)
                 .collect(),
         )
     }

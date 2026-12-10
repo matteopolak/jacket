@@ -979,19 +979,21 @@ impl Analysis {
         Some(self.compiler.ide_literal_fields(file, offset as u32))
     }
 
-    /// Of the names visible at `offset`, those whose type fits the one the placeholder `.NAME`
-    /// at `offset + 1` was expected to have; `None` when that is not known.
+    /// Of the first `cap` names visible at `offset` that `keep` accepts, those whose type fits
+    /// the one the placeholder `.NAME` at `offset + 1` was expected to have; `None` when that
+    /// is not known.
     pub(crate) fn complete_fitting(
         &mut self,
         path: &Path,
         offset: usize,
+        keep: &dyn Fn(&str) -> bool,
+        cap: usize,
     ) -> Option<BTreeSet<String>> {
         let file = self.file(path)?;
         let scope = self.compiler.ide_scope_at(file, offset as u32)?;
-        let names = self.compiler.ide_visible(scope, file, offset as u32);
         let fitting = self
             .compiler
-            .ide_fitting_names(file, offset as u32 + 1, &names)?;
+            .ide_fitting_names(scope, file, offset as u32, keep, cap)?;
 
         Some(fitting.into_iter().collect())
     }
@@ -1001,6 +1003,23 @@ impl Analysis {
     pub(crate) fn complete_recorded(&mut self, path: &Path, offset: usize) -> Option<Vec<IdeName>> {
         let file = self.file(path)?;
         self.compiler.ide_recorded_members(file, offset as u32)
+    }
+
+    /// The first `cap` names visible at `offset` that `keep` accepts.
+    pub(crate) fn visible(
+        &mut self,
+        path: &Path,
+        offset: usize,
+        keep: &dyn Fn(&str) -> bool,
+        cap: usize,
+    ) -> Option<Vec<IdeName>> {
+        let file = self.file(path)?;
+        let scope = self.compiler.ide_scope_at(file, offset as u32)?;
+
+        Some(
+            self.compiler
+                .ide_visible_matching(scope, file, offset as u32, keep, cap),
+        )
     }
 
     /// Completion candidates at `offset`, members of `chain` when it is not empty.

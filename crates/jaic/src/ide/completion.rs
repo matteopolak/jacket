@@ -15,6 +15,19 @@ impl Compiler {
     /// Names visible at `offset` of `file` from `scope`: locals declared before the offset,
     /// enclosing declarations, imported modules' exports, Preload.
     pub fn ide_visible(&mut self, scope: ScopeId, file: FileId, offset: u32) -> Vec<IdeName> {
+        self.ide_visible_matching(scope, file, offset, &|_| true, usize::MAX)
+    }
+
+    /// The first `cap` of [`Compiler::ide_visible`] whose names `keep` accepts. Only those are
+    /// described: a file with thousands of declarations has thousands of names in scope.
+    pub fn ide_visible_matching(
+        &mut self,
+        scope: ScopeId,
+        file: FileId,
+        offset: u32,
+        keep: &dyn Fn(&str) -> bool,
+        cap: usize,
+    ) -> Vec<IdeName> {
         let mut out: Vec<IdeName> = Vec::new();
         let mut seen: HashSet<Sym> = HashSet::default();
         let depth = self.scope(scope).proc_depth;
@@ -27,6 +40,7 @@ impl Compiler {
                 .scope(sid)
                 .names
                 .iter()
+                .filter(|(n, _)| keep(n.as_str()))
                 .filter_map(|(n, ids)| Some((*n, self.ide_pick(ids.iter().copied())?)))
                 .collect();
 
@@ -52,6 +66,10 @@ impl Compiler {
                 if let Some(n) = self.ide_entity_name(id) {
                     seen.insert(name);
                     out.push(n);
+
+                    if out.len() == cap {
+                        return out;
+                    }
                 }
             }
 
@@ -71,24 +89,24 @@ impl Compiler {
                     scope::UsingEntry::Place {
                         ty, ..
                     } => {
-                        for n in self.ide_members(IdeReceiver::Value(ty)) {
-                            if seen.insert(Sym::intern(&n.name)) {
-                                out.push(n);
-                            }
+                        let names = self.ide_members(IdeReceiver::Value(ty));
+
+                        if Self::ide_add(&mut out, &mut seen, names, keep, cap) {
+                            return out;
                         }
                     }
                     scope::UsingEntry::Type(ty) => {
-                        for n in self.ide_members(IdeReceiver::Type(ty)) {
-                            if seen.insert(Sym::intern(&n.name)) {
-                                out.push(n);
-                            }
+                        let names = self.ide_members(IdeReceiver::Type(ty));
+
+                        if Self::ide_add(&mut out, &mut seen, names, keep, cap) {
+                            return out;
                         }
                     }
                     scope::UsingEntry::Filtered(..) => {
-                        for n in self.ide_using_members(&entry) {
-                            if seen.insert(Sym::intern(&n.name)) {
-                                out.push(n);
-                            }
+                        let names = self.ide_using_members(&entry);
+
+                        if Self::ide_add(&mut out, &mut seen, names, keep, cap) {
+                            return out;
                         }
                     }
                 }
@@ -113,14 +131,34 @@ impl Compiler {
                 Self::ide_filter_names(&mut names, &filter);
             }
 
-            for n in names {
-                if seen.insert(Sym::intern(&n.name)) {
-                    out.push(n);
-                }
+            if Self::ide_add(&mut out, &mut seen, names, keep, cap) {
+                break;
             }
         }
 
         out
+    }
+
+    /// Adds the names of `names` not seen yet that `keep` accepts, up to `cap` in all: whether
+    /// `cap` was reached.
+    fn ide_add(
+        out: &mut Vec<IdeName>,
+        seen: &mut HashSet<Sym>,
+        names: Vec<IdeName>,
+        keep: &dyn Fn(&str) -> bool,
+        cap: usize,
+    ) -> bool {
+        for n in names {
+            if out.len() == cap {
+                return true;
+            }
+
+            if keep(&n.name) && seen.insert(Sym::intern(&n.name)) {
+                out.push(n);
+            }
+        }
+
+        out.len() == cap
     }
 
     /// Exported names, applying each edge filter before merging transitive names.

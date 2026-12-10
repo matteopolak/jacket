@@ -91,20 +91,28 @@ impl Session {
         chain: &[&str],
         prefix: String,
     ) -> Option<Completions> {
+        // Only matching candidates reach the client, and no more than it is sent: describing
+        // every name in scope, and resolving aliases, reads declarations and documentation the
+        // prefix and the limit would discard.
+        let lower = prefix.to_lowercase();
+        let matches = |name: &str| name.to_lowercase().starts_with(&lower);
         let ask_at = |a: &mut semantic::Analysis, path: &Path, at: usize| {
-            let mut names = a.complete(path, at, chain)?;
+            let mut names = if chain.is_empty() {
+                // One past the limit tells the list is cut.
+                a.visible(path, at, &matches, self.limits.symbols + 1)?
+            } else {
+                let mut names = a.complete(path, at, chain)?;
 
-            // A receiver with no members may be a stand-in left by a failed attempt: what the
-            // check recorded for the member name has the rest.
-            if names.is_empty() && !chain.is_empty() {
-                return None;
-            }
+                // A receiver with no members may be a stand-in left by a failed attempt: what
+                // the check recorded for the member name has the rest.
+                if names.is_empty() {
+                    return None;
+                }
 
-            // Only matching candidates reach the client. Resolving aliases for every visible
-            // name scans declarations and documentation that the prefix will discard.
-            let lower = prefix.to_lowercase();
+                names.retain(|name| matches(&name.name));
+                names
+            };
 
-            names.retain(|name| name.name.to_lowercase().starts_with(&lower));
             a.forward_docs(&mut names);
             a.shift_to(path, text, &mut names);
             let files = a.decl_files(&names);
@@ -197,8 +205,9 @@ impl Session {
     /// The visible names whose type fits the one the position expects (a parameter, a typed
     /// declaration, a return value, a condition), or `None` when no type is expected there. The
     /// word being typed is replaced by a placeholder `.NAME`, for which the compiler records
-    /// the type its context expected.
-    fn fitting_names(&self, uri: &DocumentUri, text: &str, start: usize) -> Ranking {
+    /// the type its context expected. Only the names the list can hold are looked at: those
+    /// that start with `lower` (in lower case), up to the limit.
+    fn fitting_names(&self, uri: &DocumentUri, text: &str, start: usize, lower: &str) -> Ranking {
         const PLACEHOLDER: &str = "__jailsp_member";
         let ident = jaic::lexicon::is_identifier_char;
         let tail = start
@@ -207,13 +216,15 @@ impl Session {
                 .unwrap_or(text.len() - start);
         let candidate = format!("{}.{PLACEHOLDER}{}", &text[..start], &text[tail..]);
 
-        if self.may_compile() {
-            return Ranking::Known(
-                self.with_semantic(uri, &candidate, |a, path| a.complete_fitting(path, start)),
-            );
-        }
+        let matches = |name: &str| name.to_lowercase().starts_with(lower);
+        let cap = self.limits.symbols;
+        let ask = |a: &mut semantic::Analysis, path: &Path| {
+            a.complete_fitting(path, start, &matches, cap)
+        };
 
-        let ask = |a: &mut semantic::Analysis, path: &Path| a.complete_fitting(path, start);
+        if self.may_compile() {
+            return Ranking::Known(self.with_semantic(uri, &candidate, ask));
+        }
 
         if let Some(fitting) = self.with_cached_semantic(uri, &candidate, ask) {
             return Ranking::Known(fitting);
@@ -460,7 +471,7 @@ impl Session {
             let ranking = if member || in_hole {
                 Ranking::Known(None)
             } else {
-                self.fitting_names(uri, &doc.text, byte - prefix.len())
+                self.fitting_names(uri, &doc.text, byte - prefix.len(), &lower)
             };
             let unranked = matches!(ranking, Ranking::Pending);
 
