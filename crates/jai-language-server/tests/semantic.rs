@@ -132,10 +132,31 @@ fn completion_offers_locals_globals_and_imports_while_typing() {
     assert!(has("thing", CompletionKind::Variable));
     assert!(has("helper", CompletionKind::Function));
     assert!(has("Thing", CompletionKind::Struct));
-    assert!(has("print", CompletionKind::Function), "Basic's exports");
     assert!(has("for", CompletionKind::Keyword));
     // Locals of other procedures are not visible.
     assert!(!items.iter().any(|(l, ..)| l == "doubled"));
+
+    // Nothing typed lists only the best of everything in scope; a prefix reaches the rest.
+    let text = text.replace("helper(*thing);\n    \n", "helper(*thing);\n    pri\n");
+
+    s.change(
+        &uri(),
+        3,
+        &[TextChange {
+            range: None,
+            range_length: None,
+            text: text.clone(),
+        }],
+    )
+    .unwrap();
+    let items = labels(&s, after(&text, "    pri\n", 0, 1));
+
+    assert!(
+        items
+            .iter()
+            .any(|(l, k, _)| l == "print" && *k == CompletionKind::Function),
+        "Basic's exports: {items:?}"
+    );
 }
 
 #[test]

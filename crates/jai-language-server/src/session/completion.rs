@@ -99,7 +99,7 @@ impl Session {
         let ask_at = |a: &mut semantic::Analysis, path: &Path, at: usize| {
             let mut names = if chain.is_empty() {
                 // One past the limit tells the list is cut.
-                a.visible(path, at, &matches, self.limits.symbols + 1)?
+                a.visible(path, at, &matches, self.limits.completions + 1)?
             } else {
                 let mut names = a.complete(path, at, chain)?;
 
@@ -217,7 +217,7 @@ impl Session {
         let candidate = format!("{}.{PLACEHOLDER}{}", &text[..start], &text[tail..]);
 
         let matches = |name: &str| name.to_lowercase().starts_with(lower);
-        let cap = self.limits.symbols;
+        let cap = self.limits.completions;
         let ask = |a: &mut semantic::Analysis, path: &Path| {
             a.complete_fitting(path, start, &matches, cap)
         };
@@ -275,7 +275,7 @@ impl Session {
     }
 
     /// The completion items at `position`. A `jacket.toml` gets manifest completion. Fails when
-    /// the document is not open; a list cut at [`Limits::symbols`](crate::Limits::symbols) is
+    /// the document is not open; a list cut at [`Limits::completions`](crate::Limits::completions) is
     /// marked incomplete.
     pub fn completion(
         &self,
@@ -318,8 +318,8 @@ impl Session {
             // Both alternatives remain useful when a local expression shares a parameter name.
             list.items.extend(parameters);
 
-            if list.items.len() > self.limits.symbols {
-                list.items.truncate(self.limits.symbols);
+            if list.items.len() > self.limits.completions {
+                list.items.truncate(self.limits.completions);
                 list.is_incomplete = true;
             }
         }
@@ -487,12 +487,6 @@ impl Session {
                 }
 
                 let rank = rank(&name, keyword, here, declaration_start..byte);
-
-                if items.len() >= self.limits.symbols {
-                    incomplete = true;
-                    break;
-                }
-
                 let kind = match name.kind {
                     _ if keyword => CompletionKind::Keyword,
                     IdeKind::Variable => CompletionKind::Variable,
@@ -531,6 +525,14 @@ impl Session {
             }
 
             let mut items: Vec<CompletionItem> = items.into_values().collect();
+
+            // A list cut short keeps its best: what is near the cursor, then keywords and
+            // imports, as the client would order them.
+            if items.len() > self.limits.completions {
+                items.sort_unstable_by(|a, b| a.sort_text.cmp(&b.sort_text));
+                items.truncate(self.limits.completions);
+                incomplete = true;
+            }
 
             // A short list carries its documentation; a long one waits for the client to
             // ask about the item it highlights.
@@ -610,7 +612,7 @@ impl Session {
                 };
                 let name = row.name.as_str();
 
-                if visible && name.starts_with(prefix) && items.len() < self.limits.symbols {
+                if visible && name.starts_with(prefix) && items.len() < self.limits.completions {
                     let kind = match row.kind {
                         SymbolKind::Function => CompletionKind::Function,
                         SymbolKind::Struct => CompletionKind::Struct,
@@ -626,14 +628,14 @@ impl Session {
                         detail: Self::source_detail(text, row).into(),
                         ..CompletionItem::default()
                     });
-                } else if visible && items.len() >= self.limits.symbols {
+                } else if visible && items.len() >= self.limits.completions {
                     incomplete = true;
                 }
             }
         }
 
         for name in jaic::lexicon::reserved() {
-            if name.starts_with(prefix) && items.len() < self.limits.symbols {
+            if name.starts_with(prefix) && items.len() < self.limits.completions {
                 items.entry(name.into()).or_insert(CompletionItem {
                     label: name.into(),
                     kind: CompletionKind::Keyword,

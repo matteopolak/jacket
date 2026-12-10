@@ -377,7 +377,7 @@ impl Session {
             }
         }
 
-        items.into_values().take(self.limits.symbols).collect()
+        items.into_values().take(self.limits.completions).collect()
     }
 
     /// The call around `byte`, from the tokens of the document's analysis.

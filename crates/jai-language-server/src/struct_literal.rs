@@ -218,7 +218,7 @@ impl Session {
                 replace: Some(range),
                 ..CompletionItem::default()
             })
-            .take(self.limits.symbols)
+            .take(self.limits.completions)
             .collect::<Vec<_>>();
 
         if let Some(first) = items.first_mut() {
