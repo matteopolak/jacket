@@ -11,9 +11,14 @@ use crate::{DocumentUri, Error, Expansion, Location, Position};
 
 impl Session {
     /// The calls of the document with a literal format string whose callee is declared
-    /// `@PrintLike`: from the compile's resolved callee, else (no compile available) from this
-    /// document's own `@PrintLike` declarations.
-    pub(crate) fn format_calls(&self, uri: &DocumentUri) -> Vec<crate::format::FormatCall> {
+    /// `@PrintLike`, of those whose format string touches `within` (byte offsets): from the
+    /// compile's resolved callee, else (no compile available) from this document's own
+    /// `@PrintLike` declarations.
+    pub(crate) fn format_calls(
+        &self,
+        uri: &DocumentUri,
+        within: std::ops::Range<usize>,
+    ) -> Vec<crate::format::FormatCall> {
         let Some(analysis) = self.analysis_for(uri) else {
             return Vec::new();
         };
@@ -22,12 +27,17 @@ impl Session {
             return Vec::new();
         }
 
+        let touches = |c: &&crate::format::FormatCall| {
+            c.string.start <= within.end && c.string.end >= within.start
+        };
+
         if self.environment.is_none() {
             let local = &analysis.print_like;
 
             return analysis
                 .format_calls
                 .iter()
+                .filter(touches)
                 .filter(|c| local.contains(&c.callee))
                 .cloned()
                 .collect();
@@ -37,7 +47,7 @@ impl Session {
             .checked_decorations(uri, |a, f, shift| {
                 let mut formats = std::collections::BTreeSet::new();
 
-                for call in a.compiler.ide_calls(f) {
+                for call in a.compiler.ide_calls(f, shift.to_old_bytes(within.clone())) {
                     let Some(param) = call.format_param else {
                         continue;
                     };
@@ -62,6 +72,7 @@ impl Session {
         analysis
             .format_calls
             .iter()
+            .filter(touches)
             .filter(|call| formats.contains(&call.string.start))
             .cloned()
             .collect()
@@ -88,7 +99,7 @@ impl Session {
             return None;
         }
 
-        let calls = self.format_calls(uri);
+        let calls = self.format_calls(uri, byte..byte);
         let call = calls
             .iter()
             .find(|c| c.string.start <= byte && byte < c.string.end)?;

@@ -137,6 +137,18 @@ impl Shift {
         move_range(self.hunks.iter().map(|h| h.flipped()), start, end)
     }
 
+    /// The byte offsets of the old text that what lies between `new.start` and `new.end` (in
+    /// the current text) came from, an edit at either end included: a query asked about part of
+    /// a document keeps what may move into it. An end past `u32::MAX` stays open.
+    pub(crate) fn to_old_bytes(&self, new: std::ops::Range<usize>) -> std::ops::Range<u32> {
+        let at = |offset: usize| match u32::try_from(offset) {
+            Ok(u32::MAX) | Err(_) => u32::MAX,
+            Ok(_) => u32::try_from(self.to_old_or_edit(offset)).unwrap_or(u32::MAX),
+        };
+
+        at(new.start)..at(new.end)
+    }
+
     /// Like `to_new`, an offset inside an edit staying where it is.
     pub(crate) fn to_new_or_same(&self, old: usize) -> usize {
         self.to_new(old).unwrap_or(old)

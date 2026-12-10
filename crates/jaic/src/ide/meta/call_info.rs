@@ -1,4 +1,7 @@
 //! Call, signature and callee queries.
+use std::ops::Range;
+
+use super::touches;
 use super::{IdeArgInfo, IdeCall, IdeCallInfo, IdeExpansion, IdeSignature};
 use crate::intern::Sym;
 use crate::sema::scope::{Found, Resolved, ScopeId};
@@ -25,15 +28,16 @@ impl Compiler {
             .unwrap_or_default()
     }
 
-    /// The hints on the names of loops of `file`: (offset, label, whether it goes before the
-    /// iterated expression). Together they read as `for value: T, index: s64: xs`.
-    pub fn ide_loop_hints(&self, file: FileId) -> Vec<(u32, String, bool)> {
+    /// The hints on the names of loops of `file` that touch `within` (byte offsets): (offset,
+    /// label, whether it goes before the iterated expression). Together they read as
+    /// `for value: T, index: s64: xs`.
+    pub fn ide_loop_hints(&self, file: FileId, within: Range<u32>) -> Vec<(u32, String, bool)> {
         let Some(ide) = self.ed.facts() else {
             return Vec::new();
         };
 
         ide.loop_hint_sites()
-            .filter(|(at, _)| at.file == file)
+            .filter(|(at, _)| at.file == file && touches(*at, &within))
             .filter_map(|(at, hint)| {
                 let hint = hint?;
                 let mut label = hint
@@ -72,14 +76,15 @@ impl Compiler {
             .unwrap_or_default()
     }
 
-    /// Calls recorded in `file`, described.
-    pub fn ide_calls(&mut self, file: FileId) -> Vec<IdeCallInfo> {
+    /// Calls recorded in `file` that touch `within` (byte offsets), described: describing
+    /// costs, and a file can hold thousands of calls.
+    pub fn ide_calls(&mut self, file: FileId, within: Range<u32>) -> Vec<IdeCallInfo> {
         let calls: Vec<IdeCall> = self
             .ed
             .facts()
             .map(|ide| {
                 ide.calls()
-                    .filter(|c| c.span.file == file)
+                    .filter(|c| c.span.file == file && touches(c.span, &within))
                     .cloned()
                     .collect()
             })

@@ -31,6 +31,12 @@ pub(crate) const MAX_CALLS: usize = 16384;
 /// Distinct results kept for one site (a polymorphic body can expand differently per instance).
 pub(crate) const MAX_VARIANTS: usize = 4;
 
+/// Whether `span` overlaps or borders the byte offsets `within`, as a query asked about only
+/// part of a file keeps what may show there.
+fn touches(span: Span, within: &std::ops::Range<u32>) -> bool {
+    span.start <= within.end && span.end >= within.start
+}
+
 /// Longest expansion text kept.
 const MAX_TEXT: usize = 64 * 1024;
 

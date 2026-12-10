@@ -80,7 +80,7 @@ impl Session {
             .iter()
             .flat_map(|s| s.holes.iter().flat_map(|h| h.tokens.iter().copied()))
             .collect();
-        let format_calls = self.format_calls(uri);
+        let format_calls = self.format_calls(uri, 0..usize::MAX);
         let mut cuts: Vec<(Span, SemanticTokenKind)> = format_calls
             .iter()
             .flat_map(|c| c.specs.iter().map(|s| s.span))
