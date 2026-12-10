@@ -426,5 +426,5 @@ Stage 6 is the largest gain per check but has the most unknowns, so it follows t
 
 - `jaic` sema and interpreter: becomes `Send` in stage 4.
 - `jailint`: lint phase.
-- `tools/bench/typing_latency.py` and `request_latency.py`: the benchmarks above.
+- `tools/bench/typing_latency.py` and `request_latency.py`: the benchmarks above; `lsp_typing.py`, the typing budget CI checks ([language server](../compiler/language-server.md#typing-budget)).
 - No new crates.
