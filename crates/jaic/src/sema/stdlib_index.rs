@@ -62,7 +62,7 @@ pub(super) struct StdlibIndex {
     by_name: HashMap<String, Vec<usize>>,
     files: Vec<FileEntry>,
     /// Names with a line that looks like a top-level declaration, to the files with one.
-    declaring: HashMap<String, Vec<usize>>,
+    declaring: Declaring,
     /// Operators to the modules that declare them, with the words of each declaration's
     /// parameter list.
     operators: HashMap<String, Vec<ModuleHeads>>,
@@ -131,7 +131,7 @@ impl StdlibView {
             return found;
         }
 
-        for &file in self.index.declaring.get(name).into_iter().flatten() {
+        for file in self.index.declaring.files(name) {
             let module = self.index.files[file].module;
 
             if self.is_first(module)
@@ -234,7 +234,7 @@ impl StdlibIndex {
             modules: Vec::new(),
             by_name: HashMap::default(),
             files: Vec::new(),
-            declaring: HashMap::default(),
+            declaring: Declaring::default(),
             operators: HashMap::default(),
             importers: Mutex::new(HashMap::default()),
         };
@@ -271,6 +271,7 @@ impl StdlibIndex {
         }
 
         index.deps = recorder.finish();
+        index.declaring.finish();
         index
     }
 
@@ -294,10 +295,7 @@ impl StdlibIndex {
         names.dedup();
 
         for name in names {
-            self.declaring
-                .entry(name.to_string())
-                .or_default()
-                .push(file);
+            self.declaring.add(name, file);
         }
 
         ops.sort_unstable();
@@ -361,6 +359,48 @@ impl StdlibIndex {
                 ))
             })
             .clone()
+    }
+}
+
+/// Names to the files that declare them, for a library of hundreds of thousands of names: the
+/// names are copied end to end into one string, and each (name, file) is a row of numbers, sorted
+/// by name, rather than a map entry with a string and a list of its own.
+#[derive(Default)]
+struct Declaring {
+    text: String,
+    /// The name's range in `text` and the file, by name and then in the order added.
+    rows: Vec<(u32, u32, u32)>,
+}
+
+impl Declaring {
+    fn add(&mut self, name: &str, file: usize) {
+        let start = self.text.len() as u32;
+
+        self.text.push_str(name);
+        self.rows.push((start, self.text.len() as u32, file as u32));
+    }
+
+    fn name(&self, &(start, end, _): &(u32, u32, u32)) -> &str {
+        &self.text[start as usize..end as usize]
+    }
+
+    fn finish(&mut self) {
+        let mut rows = std::mem::take(&mut self.rows);
+
+        rows.sort_by(|a, b| self.name(a).cmp(self.name(b)));
+        rows.shrink_to_fit();
+        self.rows = rows;
+        self.text.shrink_to_fit();
+    }
+
+    /// The files that declare `name`, in the order they were added.
+    fn files(&self, name: &str) -> impl Iterator<Item = usize> {
+        let first = self.rows.partition_point(|row| self.name(row) < name);
+
+        self.rows[first..]
+            .iter()
+            .take_while(move |row| self.name(row) == name)
+            .map(|&(_, _, file)| file as usize)
     }
 }
 
