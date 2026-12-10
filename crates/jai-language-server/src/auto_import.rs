@@ -633,9 +633,19 @@ impl Sources<'_> {
             document,
         }) = self.open.get(path)
         {
+            let kept = index.open.get(path);
+
+            // An open document's scan is its own, made once: the one kept is it or is not.
+            if let (Some(document), Some((_, scan))) = (document, kept)
+                && Arc::ptr_eq(document.scan(), scan)
+            {
+                return scan.clone();
+            }
+
             let h = hash(text);
 
-            if let Some((seen, scan)) = index.open.get(path)
+            if document.is_none()
+                && let Some((seen, scan)) = kept
                 && *seen == h
             {
                 return scan.clone();
