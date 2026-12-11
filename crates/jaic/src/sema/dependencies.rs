@@ -157,16 +157,15 @@ impl Compiler {
             // Compile-time code with no declaration (a `#run` block) already has its body:
             // made callable, it needs only what it reaches.
             if callable {
-                return match self.lower_reachable_from(function) {
-                    Some(error) => Err(error),
-                    None => {
-                        if self.reaches_type_table(function) {
-                            self.refresh_type_table();
-                        }
+                if let Some(error) = self.lower_reachable_from(function) {
+                    return Err(error);
+                }
 
-                        Ok(true)
-                    }
-                };
+                if self.reaches_type_table(function) {
+                    self.refresh_type_table();
+                }
+
+                return Ok(true);
             }
 
             return err(

@@ -1,5 +1,5 @@
 //! Resolving global declarations: constants, globals, types, libraries.
-use super::lower::Operand;
+use super::lower::{Operand, Origin};
 use super::scope::{Builtin, EntityKind, EntityState, Resolved};
 use super::value::LibraryId;
 use super::{
@@ -329,6 +329,84 @@ impl Compiler {
         }
     }
 
+    /// The constant a declaration's evaluated value gives: checked against the declared type
+    /// `expected`, and converted to it.
+    fn finish_const_decl(
+        &mut self,
+        id: EntityId,
+        expected: Option<TypeId>,
+        value_span: Span,
+        (ty, value, untyped, origin): (TypeId, Value, bool, Origin),
+    ) -> Result<Resolved> {
+        // A typed value must convert to the declared type: `M : s32 : "wide";` is a mismatch.
+        // A string literal is also the C string of its bytes (`NAME : *u8 : "text";`).
+        let c_string = matches!(value, Value::String(_))
+            && self.ty.types.pointee(expected.unwrap_or(TypeId::VOID)) == Some(TypeId::U8);
+
+        if let Some(declared) = expected
+            && !untyped
+            && !c_string
+            && ty != declared
+            && self.implicit_cost(ty, false, declared).is_none()
+        {
+            return err(
+                Code::TypeMismatch,
+                value_span,
+                format!(
+                    "type mismatch: expected `{}`, found `{}`",
+                    self.ty.types.name(declared),
+                    self.ty.types.name(ty)
+                ),
+            );
+        }
+
+        let ty = match expected {
+            Some(t) => t,
+            None if untyped => {
+                self.entity_mut(id).untyped_const = true;
+                self.ty.default_untyped(ty, &value)
+            }
+            None => ty,
+        };
+        let value = if self.ty.types.is_float(ty) {
+            match value {
+                Value::Int(i) => Value::float(i as f64),
+                Value::Float(x, _)
+                    if untyped
+                        && expected.is_some()
+                        && matches!(
+                            self.ty.types.kind(self.ty.types.repr(ty)),
+                            TypeKind::Float {
+                                bits: 32
+                            }
+                        ) =>
+                {
+                    self.warn_float32_rounding(x, origin, value_span);
+                    Value::float(x as f32 as f64)
+                }
+                v => v,
+            }
+        } else if let Value::Int(i) = value
+            && untyped
+            && expected.is_some()
+            && let Some((bits, signed)) = self.ty.types.int_info(self.ty.types.repr(ty))
+            && signed
+            && bits <= 64
+            && crate::sema::convert::int_fits(i, bits, signed)
+        {
+            // A bit pattern that fills a signed type (`0x8000_0000` for `s32`) is the
+            // negative number its sign bit makes.
+            Value::Int(crate::int_arith::wrap(i, bits, signed))
+        } else {
+            value
+        };
+
+        Ok(Resolved::Const {
+            value,
+            ty,
+        })
+    }
+
     fn resolve_const_decl(
         &mut self,
         id: EntityId,
@@ -531,75 +609,7 @@ impl Compiler {
                 value,
                 untyped,
                 origin,
-            } => {
-                // A typed value must convert to the declared type: `M : s32 : "wide";` is a mismatch.
-                // A string literal is also the C string of its bytes (`NAME : *u8 : "text";`).
-                let c_string = matches!(value, Value::String(_))
-                    && self.ty.types.pointee(expected.unwrap_or(TypeId::VOID)) == Some(TypeId::U8);
-
-                if let Some(declared) = expected
-                    && !untyped
-                    && !c_string
-                    && ty != declared
-                    && self.implicit_cost(ty, false, declared).is_none()
-                {
-                    return err(
-                        Code::TypeMismatch,
-                        value_span,
-                        format!(
-                            "type mismatch: expected `{}`, found `{}`",
-                            self.ty.types.name(declared),
-                            self.ty.types.name(ty)
-                        ),
-                    );
-                }
-
-                let ty = match expected {
-                    Some(t) => t,
-                    None if untyped => {
-                        self.entity_mut(id).untyped_const = true;
-                        self.ty.default_untyped(ty, &value)
-                    }
-                    None => ty,
-                };
-                let value = if self.ty.types.is_float(ty) {
-                    match value {
-                        Value::Int(i) => Value::float(i as f64),
-                        Value::Float(x, _)
-                            if untyped
-                                && expected.is_some()
-                                && matches!(
-                                    self.ty.types.kind(self.ty.types.repr(ty)),
-                                    TypeKind::Float {
-                                        bits: 32
-                                    }
-                                ) =>
-                        {
-                            self.warn_float32_rounding(x, origin, value_span);
-                            Value::float(x as f32 as f64)
-                        }
-                        v => v,
-                    }
-                } else if let Value::Int(i) = value
-                    && untyped
-                    && expected.is_some()
-                    && let Some((bits, signed)) = self.ty.types.int_info(self.ty.types.repr(ty))
-                    && signed
-                    && bits <= 64
-                    && crate::sema::convert::int_fits(i, bits, signed)
-                {
-                    // A bit pattern that fills a signed type (`0x8000_0000` for `s32`) is the
-                    // negative number its sign bit makes.
-                    Value::Int(crate::int_arith::wrap(i, bits, signed))
-                } else {
-                    value
-                };
-
-                Ok(Resolved::Const {
-                    value,
-                    ty,
-                })
-            }
+            } => self.finish_const_decl(id, expected, value_span, (ty, value, untyped, origin)),
             Operand::Procs(procs) if procs.len() == 1 => Ok(Resolved::Proc(procs[0])),
             Operand::Procs(procs) => Ok(Resolved::ProcSet(procs)),
             Operand::Module(m) => Ok(Resolved::Module(m)),

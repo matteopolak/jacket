@@ -65,10 +65,7 @@ impl Slots {
     pub(super) fn handle_of(&self, slot: usize) -> u64 {
         let mask = self.half_mask();
 
-        debug_assert!(
-            slot as u64 + 1 <= mask,
-            "more threads than a handle can name"
-        );
+        debug_assert!((slot as u64) < mask, "more threads than a handle can name");
         ((u64::from(self.owners[slot].0) & mask) << self.half) | (slot as u64 + 1)
     }
 
