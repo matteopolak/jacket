@@ -22,6 +22,12 @@ operator == :: inline (a: S128, b: S128) -> bool {
     return a.low == b.low && a.high == b.high;
 }
 
+// Returns whether `a` is zero, as `if !t` asks of an `Apollo_Time` that was never set.
+// Sources: [@fda0/treasure, src/baker/baker_main.jai:251], [@fda0/treasure, src/game/game_core.jai:299]
+operator ! :: inline (a: S128) -> bool {
+    return a.low == 0 && a.high == 0;
+}
+
 // Returns whether `a` is less than `b`, comparing as signed values.
 // Sources: [@dsvdiniz/habit-tracker, habit-tracker.jai:223]
 operator < :: (a: S128, b: S128) -> bool {
