@@ -1,3 +1,10 @@
+// The HTTP/2 codecs (HPACK and the frame layer) are private to the module, so the hooks load
+// their files, as the module's own HPACK test does.
+#import "Extensions/Http";
+#load "../../../stdlib/Extensions/Http/bytes.jai";
+#load "../../../stdlib/Extensions/Http/h2_frame.jai";
+#load "../../../stdlib/Extensions/Http/hpack.jai";
+
 REQUEST_PARTS :: string.["GET / HTTP/1.1\r\nHost: a\r\n\r\n", "POST /x?y=1 HTTP/1.1\r\nHost: example.org\r\nContent-Length: 5\r\n\r\nhello", "POST /u HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n5;e=\"v\"\r\nhello\r\n0\r\nT: 1\r\n\r\n", "CONNECT a:443 HTTP/1.1\r\nHost: a:443\r\n\r\n", "GET http://a/b HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n", "OPTIONS * HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\n\r\n", "GET / HTTP/1.0\r\n\r\n", "HEAD /h HTTP/1.1\r\nHost: a\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n"];
 RESPONSE_PARTS :: string.["HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi", "HTTP/1.1 204 No Content\r\n\r\n", "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n", "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n\r\n", "HTTP/1.0 200 OK\r\n\r\nuntil close", "HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"];
 NOISE :: string.["\r\n", "\n", "\r", ": ", ":", " ", "\t", "Content-Length: ", "Transfer-Encoding: chunked", "Host: ", "0", "9999999999999999999", ";", "\"", "\\", "%", "\x00", "\xff"];
@@ -164,4 +171,169 @@ fuzz_http_percent_round_trip :: (r: *Rng) {
     defer if decoded.data != encoded.data free(decoded);
 
     assert(decoded == input, "percent encoding round trips");
+}
+
+HPACK_NAMES :: string.[":method", ":path", ":status", "accept", "authorization", "cookie", "content-type", "x-a", "x-token", "set-cookie", "user-agent"];
+HPACK_VALUES :: string.["", "GET", "/", "200", "gzip, deflate", "text/plain; charset=utf-8"];
+
+// A header field name: a lowercase one HPACK knows, one of arbitrary lowercase letters, or any bytes
+// lowered (the encoder needs lowercase names; the decoder takes whatever it is given).
+hpack_random_name :: (r: *Rng) -> string {
+    if chance(r, 2) return HPACK_NAMES[below(r, HPACK_NAMES.count)];
+
+    name := copy_temporary_string(gen(r, string));
+
+    for 0..name.count - 1 if name[it] >= #char "A" && name[it] <= #char "Z" name[it] += 32;
+
+    return name;
+}
+
+hpack_random_value :: (r: *Rng) -> string {
+    if chance(r, 3) return HPACK_VALUES[below(r, HPACK_VALUES.count)];
+    return gen(r, string);
+}
+
+// A run of header blocks reads back field for field, the decoder's dynamic table stays the same as
+// the encoder's (entries and size), and table-size changes between blocks are announced and obeyed.
+fuzz_http_hpack_round_trip :: (r: *Rng) {
+    limit := ifx chance(r, 3) then below(r, 300) else 4096;
+    encoder: Hpack_Encoder;
+    decoder: Hpack_Decoder;
+
+    hpack_encoder_init(*encoder, limit);
+    hpack_decoder_init(*decoder, limit);
+    defer hpack_encoder_free(*encoder);
+    defer hpack_decoder_free(*decoder);
+
+    names: [..] string;
+    values: [..] string;
+    names.allocator = temp;
+    values.allocator = temp;
+
+    for 0..below(r, 4) {
+        if chance(r, 4) hpack_encoder_limit(*encoder, below(r, limit + 1));
+
+        out: [..] u8;
+        defer array_reset(*out);
+        names.count = 0;
+        values.count = 0;
+
+        hpack_encode_start(*encoder, *out);
+        for 0..below(r, 6) {
+            name := hpack_random_name(r);
+            value := hpack_random_value(r);
+
+            array_add(*names, name);
+            array_add(*values, value);
+            hpack_encode_field(*encoder, *out, name, value);
+        }
+
+        block: Hpack_Block;
+        defer hpack_block_free(*block);
+
+        assert(hpack_decode(*decoder, out, -1, *block) == .NO_ERROR, "an encoded block decodes");
+        assert(!block.too_large && block.fields.count == names.count, "every field comes back");
+        for block.fields assert(it.name == names[it_index] && it.value == values[it_index], "fields read back in order");
+        assert(decoder.table.size == encoder.table.size && decoder.table.count == encoder.table.count, "the dynamic tables agree");
+        assert(decoder.table.max_size == encoder.table.max_size, "the table size change was announced");
+        for 0..decoder.table.count - 1 {
+            ours := hpack_table_at(*decoder.table, it);
+            theirs := hpack_table_at(*encoder.table, it);
+
+            assert(ours.name == theirs.name && ours.value == theirs.value, "the dynamic table entries agree");
+        }
+    }
+}
+
+// Arbitrary bytes as header blocks, one after another on one decoder: no crash, the table stays
+// within the size announced, and a block under the list limit holds no more than the limit.
+fuzz_http_hpack_damaged :: (r: *Rng) {
+    limit := ifx chance(r, 2) then below(r, 200) else 4096;
+    max_list := ifx chance(r, 2) then below(r, 300) else -1;
+    decoder: Hpack_Decoder;
+
+    hpack_decoder_init(*decoder, limit);
+    defer hpack_decoder_free(*decoder);
+
+    for 0..below(r, 3) {
+        input := gen(r, string);
+        block: Hpack_Block;
+        defer hpack_block_free(*block);
+
+        error := hpack_decode(*decoder, cast([] u8) input, max_list, *block);
+
+        assert(error == .NO_ERROR || error == .COMPRESSION_ERROR, "a damaged block is a compression error");
+        assert(decoder.table.size <= decoder.table.max_size && decoder.table.max_size <= limit, "the table stays within the announced size");
+        if error != .NO_ERROR break;
+
+        total := 0;
+        for block.fields total += it.name.count + it.value.count + HPACK_ENTRY_OVERHEAD;
+        if max_list >= 0 assert(total <= max_list, "kept fields stay within the list limit");
+        if !block.too_large && max_list >= 0 assert(total <= max_list, "a block within the limit is whole");
+    }
+}
+
+// The Huffman code reads back any bytes, at the size it predicts; a damaged code never crashes.
+fuzz_http_hpack_huffman :: (r: *Rng) {
+    input := gen(r, string);
+    encoded: [..] u8;
+    decoded: [..] u8;
+    defer array_reset(*encoded);
+    defer array_reset(*decoded);
+
+    hpack_huffman_encode(*encoded, input);
+    assert(encoded.count == hpack_huffman_size(input), "the Huffman size is exact");
+    assert(hpack_huffman_decode(encoded, *decoded), "encoded text decodes");
+    assert(string.{ decoded.count, decoded.data } == input, "the Huffman code round trips");
+
+    if encoded.count == 0 return;
+
+    encoded[below(r, encoded.count)] ^= cast(u8) (1 << cast(u8) below(r, 8));
+    decoded.count = 0;
+    hpack_huffman_decode(encoded, *decoded);
+}
+
+// A header block split into HEADERS and CONTINUATION frames reads back from the frame headers and
+// payloads; a padded or prioritised HEADERS or DATA payload never reaches outside the frame.
+fuzz_http_h2_frames :: (r: *Rng) {
+    block := cast([] u8) gen(r, string);
+    max_frame := 1 + below(r, 40);
+    stream := cast(u32) (1 + below(r, 0x7fffffff));
+    out: [..] u8;
+    defer array_reset(*out);
+
+    h2_put_headers(*out, stream, block, chance(r, 2), max_frame);
+
+    joined: [..] u8;
+    defer array_reset(*joined);
+    at := 0;
+    ended := false;
+    first := true;
+
+    while at < out.count {
+        assert(out.count - at >= H2_FRAME_HEADER_SIZE, "frames are whole");
+        header := h2_decode_header(array_view(out, at, H2_FRAME_HEADER_SIZE));
+
+        assert(!ended, "nothing follows END_HEADERS");
+        assert(header.type == ifx first then H2_Frame_Type.HEADERS else .CONTINUATION, "HEADERS, then CONTINUATION");
+        assert(header.stream == stream && header.length <= max_frame, "frames keep the stream and size");
+        at += H2_FRAME_HEADER_SIZE;
+        assert(at + header.length <= out.count, "a frame's payload is inside the output");
+        array_add(*joined, ..array_view(out, at, header.length));
+        at += header.length;
+        ended = (header.flags & H2_END_HEADERS) != 0;
+        first = false;
+    }
+
+    assert(ended && joined.count == block.count, "the last frame ends the headers");
+    for block assert(joined[it_index] == it, "the header block reads back");
+
+    payload := cast([] u8) gen(r, string);
+    flags := gen(r, u8);
+    data, data_error := h2_data_payload(flags, payload);
+
+    if data_error == .NO_ERROR && data.count > 0 assert(data.data >= payload.data && data.data + data.count <= payload.data + payload.count, "DATA stays inside its frame");
+    headers, headers_error := h2_headers_payload(flags, payload);
+
+    if headers_error == .NO_ERROR && headers.count > 0 assert(headers.data >= payload.data && headers.data + headers.count <= payload.data + payload.count, "HEADERS stays inside its frame");
 }
