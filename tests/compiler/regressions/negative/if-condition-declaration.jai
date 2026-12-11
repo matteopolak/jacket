@@ -1,0 +1,6 @@
+// An `if` condition does not declare a name; only `while` takes one, as its loop's name. Public
+// talks: Jonathan Blow, programming language Q&A, December 2022 (1:57:03), as
+// docs/language/control-flow.md records; no corpus program writes `if name := ...`.
+main :: () {
+    if found := 3 { }
+}
