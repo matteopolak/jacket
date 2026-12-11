@@ -53,24 +53,18 @@ mod sys {
 mod sys {
     use std::ffi::c_void;
 
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn VirtualAlloc(addr: *mut c_void, len: usize, kind: u32, protect: u32) -> *mut c_void;
-        fn VirtualFree(addr: *mut c_void, len: usize, kind: u32) -> i32;
-    }
-
-    const RESERVE: u32 = 0x2000;
-    const RELEASE: u32 = 0x8000;
-    const NO_ACCESS: u32 = 0x01;
+    use windows_sys::Win32::System::Memory::{
+        MEM_RELEASE, MEM_RESERVE, PAGE_NOACCESS, VirtualAlloc, VirtualFree,
+    };
 
     pub(super) fn reserve(len: usize) -> *mut c_void {
         // SAFETY: reserves fresh address space; nothing else refers to it.
-        unsafe { VirtualAlloc(std::ptr::null_mut(), len, RESERVE, NO_ACCESS) }
+        unsafe { VirtualAlloc(std::ptr::null(), len, MEM_RESERVE, PAGE_NOACCESS) }
     }
 
     pub(super) fn release(base: *mut c_void, _len: usize) {
         // SAFETY: the caller owns the reservation and releases it once.
-        unsafe { VirtualFree(base, 0, RELEASE) };
+        unsafe { VirtualFree(base, 0, MEM_RELEASE) };
     }
 }
 
