@@ -30,10 +30,16 @@ The language server checks on worker threads and stays responsive. Linux release
 - Big-endian targets store 16-byte integers, `float16` and `float128` in the target's byte order.
 - `FLOAT32_NAN` and `FLOAT64_NAN` are quiet NaNs.
 - A metaprogram reading `TYPECHECKED` messages no longer fails on a polymorphic struct's anonymous member.
+- A by-value `for` variable is a copy, so growing the array inside the loop no longer changes it.
+- A `#code` argument picks the `Code` overload, and a `Code` parameter's default runs when the call leaves it out.
+- A braced literal argument picks the struct overload over a `Code` one.
+- Threads get an 8 MiB stack on every system, so deep recursion on a macOS worker thread no longer crashes.
 
 #### Standard library
 
 - `alloc`, `NewArray` and `builder_to_string` take an `allocator` argument.
+- `String_Builder.flags` reports `.INITIALIZED`, and `Type_Info_Tag` has `SCOPE`.
+- `Thread` makes `atomic_swap` and `atomic_read` available, and `quick_sort` takes a caller-supplied value for the comparison.
 - `get_absolute_path` returns a path that does not exist yet instead of failing.
 - Extracting an archive refuses an entry whose name ends in a slash.
 - `Text_Buffer` steps back over a stray byte as a character of its own.
@@ -46,6 +52,8 @@ The language server checks on worker threads and stays responsive. Linux release
 - `BitBlt(..., .SRCCOPY)` and `CreateProcessA(..., .CREATE_NEW_CONSOLE)` compile.
 - `Vulkan(VK_NO_PROTOTYPES)` leaves out the procedures; `d3d11` and `d3d12` add the debug layer only with `INCLUDE_DEBUG_BINDINGS`.
 - `GLsizei` is `s32` and still takes `u32` counts.
+- `dirent.d_type` is an enum, so `d_type == .DIR` works ([native bindings](docs/tools/native-bindings.md)).
+- `POSIX` no longer exports libm's `sin` and the like, which clashed with `Math`.
 
 #### Tools
 
