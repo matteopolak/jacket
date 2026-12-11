@@ -512,8 +512,8 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
 // assert(ok && path.count > 0);
 // free(path);
 //
-// missing, ok := get_absolute_path("/no-such-dir/./sub/../leaf");
-// assert(ok && missing == "/no-such-dir/leaf");
+// missing, found := get_absolute_path("/no-such-dir/./sub/../leaf");
+// assert(found && missing == "/no-such-dir/leaf");
 // free(missing);
 // ```
 // Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:01:06], [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:31:30], [@jblow-stream-2025-07-14-compiler-game-programming, 1:02:01]
