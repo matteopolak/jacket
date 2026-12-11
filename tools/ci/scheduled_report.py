@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Write the wiki's Scheduled checks page: the latest scheduled run of every workflow that runs on a timer,
-and the tool pins that are behind upstream (check_pin_updates.py).
+the tool pins that are behind upstream (check_pin_updates.py) and the pinned upstream
+repositories whose files changed (tools/corpus/corpus_updates.py).
 
 Usage (from the repository root, with `tools/` on `PYTHONPATH`):
 
@@ -21,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import check_pin_updates as pins
+from corpus import corpus_updates
 from toolkit import github
 from toolkit.github import LookupFailed
 from toolkit.repo import ROOT
@@ -93,7 +95,28 @@ def jobs_text(failed: tuple[str, ...]) -> str:
     return f"{shown} and {rest} more" if rest > 0 else shown
 
 
-def page(runs: list[Run], never: list[Workflow], behind: list[pins.Row], now: datetime, sha: str) -> str:
+def corpus_section(rows: list[corpus_updates.Row]) -> list[str]:
+    """The "Corpus updates" lines: pinned upstream repositories whose pinned files changed, newest first."""
+    changed = corpus_updates.changed(rows)
+    lines = ["", "## Corpus updates", "",
+             f"{corpus_updates.summary(rows)} "
+             "([how to look at and pull them](https://github.com/matteopolak/jacket/blob/main/docs/tools/upstream-corpus.md"
+             "#keeping-pins-current))."]
+    if changed:
+        lines += ["", "| Repository | Commits behind | Changed pinned files | Newest commit | Compare |",
+                  "| --- | --- | --- | --- | --- |"]
+        for r in changed:
+            files = "unknown" if r.changed_files is None else str(r.changed_files)
+            lines.append(f"| [{r.repository}](https://github.com/{r.repository}) | {r.behind} | {files} | "
+                         f"{r.newest_commit[:10]} | [compare]({r.compare_url}) |")
+    missing = [r.repository for r in rows if r.state == "missing"]
+    if missing:
+        lines += ["", f"Deleted or private: {', '.join(missing)}."]
+    return lines
+
+
+def page(runs: list[Run], never: list[Workflow], behind: list[pins.Row], now: datetime, sha: str,
+         corpus: list[corpus_updates.Row] | None = None) -> str:
     """The page text. Failures come first; the rest are by name."""
     order = {"failed": 0, "timed out": 0, "cancelled": 1, "running": 2}
     runs = sorted(runs, key=lambda r: (order.get(r.result, 3), r.workflow.name.lower()))
@@ -111,6 +134,8 @@ def page(runs: list[Run], never: list[Workflow], behind: list[pins.Row], now: da
         lines += [f"| {r.name} | `{r.pinned}` | {r.latest} | `{r.where}` |" for r in behind]
     else:
         lines.append("Every pin is current.")
+    if corpus is not None:
+        lines += corpus_section(corpus)
     return "\n".join(lines) + "\n"
 
 
@@ -131,10 +156,11 @@ def main() -> int:
             else:
                 never.append(workflow)
         behind = pins.gather(now)
+        corpus = corpus_updates.status()
     except LookupFailed as error:
         print(error, file=sys.stderr)
         return 3
-    text = page(runs, never, behind, now, os.environ.get("GITHUB_SHA", "local"))
+    text = page(runs, never, behind, now, os.environ.get("GITHUB_SHA", "local"), corpus)
     if args.out:
         (args.out / PAGE).write_text(text)
     else:

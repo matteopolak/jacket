@@ -1,6 +1,7 @@
 name: scheduled report
 # Rewrites the wiki's Scheduled checks page (tools/ci/scheduled_report.py, docs/tools/scheduled-checks.md):
-# the latest scheduled run of every timer workflow and the tool pins behind upstream. It runs when one of
+# the latest scheduled run of every timer workflow, the tool pins behind upstream and the corpus
+# repositories with new commits (tools/corpus/corpus_updates.py). It runs when one of
 # those workflows finishes, daily as a fallback, and by hand.
 on:
   workflow_run:
@@ -42,6 +43,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             tools
+            corpus
             .github
             rust-toolchain.toml
             flake.lock

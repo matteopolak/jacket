@@ -57,6 +57,20 @@ class PageTests(unittest.TestCase):
         self.assertIn("| llvm | `31.4.1` | 31.4.2 |", report.page([], [], behind, NOW, "abc"))
         self.assertIn("Every pin is current.", report.page([], [], [], NOW, "abc"))
 
+    def test_corpus_updates_list_repositories_with_changed_pinned_files(self):
+        import corpus_updates as cu
+
+        rows = [cu.Row("o/new", "1" * 40, "moved", "2" * 40, "main", "2026-12-01T00:00:00Z", 3, 2, ["a.jai"],
+                       "https://example.test/compare"),
+                cu.Row("o/same", "1" * 40, "current"),
+                cu.Row("o/gone", "1" * 40, "missing")]
+        text = report.page([], [], [], NOW, "abc", rows)
+        self.assertIn("## Corpus updates", text)
+        self.assertIn("| [o/new](https://github.com/o/new) | 3 | 2 | 2026-12-01 | [compare](https://example.test/compare) |", text)
+        self.assertNotIn("o/same", text)
+        self.assertIn("Deleted or private: o/gone.", text)
+        self.assertNotIn("## Corpus updates", report.page([], [], [], NOW, "abc"))
+
     def test_a_workflow_that_never_ran_says_so(self):
         self.assertIn("| fuzzing | not run yet |", report.page([], [FUZZ], [], NOW, "abc"))
 
