@@ -796,43 +796,6 @@ fn a_positional_literal_missing_a_member_without_a_default_is_an_error() {
 }
 
 #[test]
-fn whitespace_inside_a_notes_parentheses_warns() {
-    let source = "S :: struct { a: s64; @help(\"two words\") }";
-    let (result, compiler) = compile(&format!("{source}\nmain :: () {{ s: S; }}"), &[]);
-
-    result.expect("a warning does not stop the compile");
-
-    let found: Vec<_> = compiler
-        .diag
-        .warnings
-        .iter()
-        .filter(|w| w.code == Code::NoteWithSpaces)
-        .collect();
-
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert!(
-        found[0]
-            .message
-            .contains("`@help(\"two words\")` has whitespace inside its parentheses")
-    );
-
-    let (result, compiler) = compile(
-        "S :: struct { a: s64; @range(1,64) @help(\")\") }
-        main :: () { s: S; }",
-        &[],
-    );
-
-    result.expect("notes without whitespace compile");
-    assert!(
-        compiler
-            .diag
-            .warnings
-            .iter()
-            .all(|w| w.code != Code::NoteWithSpaces)
-    );
-}
-
-#[test]
 fn a_bare_procedure_type_constant_is_rejected() {
     for (bare, fixed) in [
         ("(s32) -> s32", "#type (s32) -> s32"),

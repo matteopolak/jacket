@@ -1516,7 +1516,6 @@ def main():
         "exists-on-expression": "rejected:exists-on-expression",
         "procedure-cast-to-integer": "rejected:procedure-cast-to-integer",
         "bare-procedure-type": "rejected:bare-procedure-type",
-        "note-with-spaces": "rejected:note-with-spaces",
         "deprecated-backtick": "rejected:backtick",
         "spread-with-other-varargs": "rejected:spread-with-other-varargs",
     }

@@ -74,7 +74,7 @@ if #complete platform == { ... }
 
 ### Syntax
 
-A note is written as `@` followed by text, which is parsed as a string. The text ends at whitespace, at `,` or `;`, or at a `)`, `]` or `}` that closes no bracket the note opened, so `@deprecated)` ends a parameter list. A `(`, `[` or `{` inside the text starts a group that runs to its closing bracket, spaces included: `@note(hello world)` is one note with the text `note(hello world)`. A group must close on its line. Notes are user-defined and not defined by the compiler. [@jblow-stream-2021-07-21-discussion-about-notes, 0:20:30] [@reddit-2023-02-10-transcript-december-2022-qa-j7ybr10] [@jblow-stream-2021-07-16-final-miami-bugsnax-now, 0:08:40]
+A note is written as `@` followed by text, which is parsed as a string. The text ends at whitespace, or at a `)`, `]` or `}` that closes no bracket the note opened, so `@deprecated)` ends a parameter list. A `(`, `[` or `{` inside the text starts a group that runs to its closing bracket, spaces included: `@note(hello world)` is one note with the text `note(hello world)`. A group must close on its line. `,` and `;` are part of the text: `@Slider,0,1,1` is one note, and `x := 1 @tag;` gives the note `tag;`, so write a space before a `,` or `;` that should end the statement or the list (the `note_ends_with_separator` lint warns). Notes are user-defined and not defined by the compiler. [@jblow-stream-2021-07-21-discussion-about-notes, 0:20:30] [@reddit-2023-02-10-transcript-december-2022-qa-j7ybr10] [@jblow-stream-2021-07-16-final-miami-bugsnax-now, 0:08:40]
 
 ```jai
 @v2

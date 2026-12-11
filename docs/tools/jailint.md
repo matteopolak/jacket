@@ -484,6 +484,9 @@ Signed integers and floats only, and only the literals `-1` and `-1.0`.
 ### no_effect
 An expression statement containing no call. The editor offers the likely intent: `==` becomes `=`, `x + 1;` becomes `x += 1;`, a procedure name gets `()`, and any other statement is removed.
 
+### note_ends_with_separator
+A plain note (not `@"..."`) whose text ends with `,` or `;`. The punctuation is part of the note, so it no longer ends the parameter list or statement; the editor offers a space before it.
+
 ### platform_leak
 Code meant to build everywhere that imports a module asserting an operating system it is not built for (`#assert OS == .LINUX || OS == .MACOS` in `POSIX`). The problem shows up only when someone builds for that system.
 
