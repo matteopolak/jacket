@@ -8,7 +8,7 @@ libxxhash :: #library,system "xxhash070";
 
 #scope_export
 
-// ************************************* Version *************************************
+// Version
 XXH_VERSION_MAJOR :: 0x0;
 XXH_VERSION_MINOR :: 7;
 XXH_VERSION_RELEASE :: 0x0;
@@ -22,8 +22,7 @@ XXH_errorcode :: enum u32 {
 }
 
 XXH_versionNumber :: () -> u32 #c_call #foreign libxxhash;
-// -********************************************************************** 32-bit hash
-// **********************************************************************
+// 32-bit hash
 XXH32_hash_t :: u32;
 // XXH32() : Calculate the 32-bit hash of sequence "length" bytes stored at memory address "input".
 // The memory between input & input+length must be valid (allocated and read-accessible). "seed" can
@@ -43,7 +42,7 @@ XXH32_state_s :: struct {
     reserved: u32; // never read nor write, might be removed in a future version
 }
 
-// ====== Streaming ======
+// Streaming
 XXH32_state_t :: XXH32_state_s;
 XXH32_createState :: () -> *XXH32_state_t #c_call #foreign libxxhash;
 XXH32_freeState :: (statePtr: *XXH32_state_t) -> XXH_errorcode #c_call #foreign libxxhash;
@@ -52,15 +51,14 @@ XXH32_reset :: (statePtr: *XXH32_state_t, seed: u32) -> XXH_errorcode #c_call #f
 XXH32_update :: (statePtr: *XXH32_state_t, input: *void, length: u64) -> XXH_errorcode #c_call #foreign libxxhash;
 XXH32_digest :: (statePtr: *XXH32_state_t) -> XXH32_hash_t #c_call #foreign libxxhash;
 
-// ====== Canonical representation ======
+// Canonical representation
 XXH32_canonical_t :: struct {
     digest: [4] u8 #align 1;
 }
 
 XXH32_canonicalFromHash :: (dst: *XXH32_canonical_t, hash: XXH32_hash_t) -> void #c_call #foreign libxxhash;
 XXH32_hashFromCanonical :: (src: *XXH32_canonical_t) -> XXH32_hash_t #c_call #foreign libxxhash;
-// -********************************************************************** 64-bit hash
-// **********************************************************************
+// 64-bit hash
 XXH64_hash_t :: u64;
 // XXH64() : Calculate the 64-bit hash of sequence of length "len" stored at memory address "input".
 // "seed" can be used to alter the result predictably. This function runs faster on 64-bit systems,
@@ -78,7 +76,7 @@ XXH64_state_s :: struct {
     reserved: [2] u32; // never read nor write, might be removed in a future version
 }
 
-// ====== Streaming ======
+// Streaming
 XXH64_state_t :: XXH64_state_s;
 XXH64_createState :: () -> *XXH64_state_t #c_call #foreign libxxhash;
 XXH64_freeState :: (statePtr: *XXH64_state_t) -> XXH_errorcode #c_call #foreign libxxhash;
@@ -87,7 +85,7 @@ XXH64_reset :: (statePtr: *XXH64_state_t, seed: u64) -> XXH_errorcode #c_call #f
 XXH64_update :: (statePtr: *XXH64_state_t, input: *void, length: u64) -> XXH_errorcode #c_call #foreign libxxhash;
 XXH64_digest :: (statePtr: *XXH64_state_t) -> XXH64_hash_t #c_call #foreign libxxhash;
 
-// ====== Canonical representation ======
+// Canonical representation
 XXH64_canonical_t :: struct {
     digest: [8] u8 #align 1;
 }

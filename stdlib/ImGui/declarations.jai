@@ -500,9 +500,8 @@ ImFontAtlas :: struct {
 
 ImFontBuilderIO :: struct {} // Native incomplete type; pointers only.
 
-// ----------------------------------------------------------------------------- `[SECTION]` Font API
-// (ImFontConfig, ImFontGlyph, ImFontAtlasFlags, ImFontAtlas, ImFontGlyphRangesBuilder, ImFont)
-// -----------------------------------------------------------------------------
+// `[SECTION]` Font API (ImFontConfig, ImFontGlyph, ImFontAtlasFlags, ImFontAtlas,
+// ImFontGlyphRangesBuilder, ImFont)
 ImFontConfig :: struct {
     FontData: *void #align 8; // // TTF/OTF data
     FontDataSize: s32; // // TTF/OTF data size
@@ -917,12 +916,10 @@ Storage :: struct {
     BuildSortByKey :: (this: *Storage) -> void #cpp_method #foreign imgui "_ZN12ImGuiStorage14BuildSortByKeyEv";
 }
 
-// ----------------------------------------------------------------------------- `[SECTION]`
-// ImGuiStyle ----------------------------------------------------------------------------- You may
-// modify the ImGui::GetStyle() main instance during initialization and before NewFrame(). During
-// the frame, use ImGui::PushStyleVar(ImGuiStyleVar_XXXX)/PopStyleVar() to alter the main style
-// values, and ImGui::PushStyleColor(ImGuiCol_XXX)/PopStyleColor() for colors.
-// -----------------------------------------------------------------------------
+// `[SECTION]` ImGuiStyle
+// You may modify the ImGui::GetStyle() main instance during initialization and before NewFrame().
+// During the frame, use ImGui::PushStyleVar(ImGuiStyleVar_XXXX)/PopStyleVar() to alter the main
+// style values, and ImGui::PushStyleColor(ImGuiCol_XXX)/PopStyleColor() for colors.
 Style :: struct {
     Alpha: float32 #align 4; // Global alpha applies to everything in Dear ImGui.
     DisabledAlpha: float32; // Additional alpha multiplier applied by BeginDisabled(). Multiply over current value of Alpha.
@@ -3393,20 +3390,17 @@ Cond :: enum u32 {
     ImGuiCond_Appearing :: Appearing;
 }
 
-// ----------------------------------------------------------------------------- IM_MALLOC(),
-// IM_FREE(), IM_NEW(), IM_PLACEMENT_NEW(), IM_DELETE() We call C++ constructor on own allocated
-// memory via the placement "new(ptr) Type()" syntax. Defining a custom placement new() with a
-// custom parameter allows us to bypass including <new> which on some platforms complains when user
-// has disabled exceptions.
-// -----------------------------------------------------------------------------
+// IM_MALLOC(), IM_FREE(), IM_NEW(), IM_PLACEMENT_NEW(), IM_DELETE() We call C++ constructor on own
+// allocated memory via the placement "new(ptr) Type()" syntax. Defining a custom placement new()
+// with a custom parameter allows us to bypass including <new> which on some platforms complains
+// when user has disabled exceptions.
 ImNewWrapper :: struct {
     __storage_0: [1] u8 #align 1;
 }
 
-// ----------------------------------------------------------------------------- ImVector<>
-// Lightweight std::vector<>-like class to avoid dragging dependencies (also, some implementations
-// of STL with debug enabled are absurdly slow, we bypass it so our code runs fast in debug).
-// -----------------------------------------------------------------------------
+// ImVector<> Lightweight std::vector<>-like class to avoid dragging dependencies (also, some
+// implementations of STL with debug enabled are absurdly slow, we bypass it so our code runs fast
+// in debug).
 // - You generally do NOT need to care or use this ever. But we need to make it available in imgui.h
 //   because some of our public structures are relying on it.
 // - We use std-like naming convention here, which is a little unusual for this codebase.
@@ -3416,7 +3410,6 @@ ImNewWrapper :: struct {
 //   as raw data! This is intentional but be extra mindful of that, Do NOT use this class as a
 //   std::vector replacement in your own code! Many of the structures used by dear imgui can be
 //   safely initialized by a zero-memset.
-//   -----------------------------------------------------------------------------
 ImVector :: struct(T: Type) {
     Size: s32;
     Capacity: s32;

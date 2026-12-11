@@ -11,35 +11,23 @@ libfreetype :: #library,system "freetype";
 
 #scope_export
 
-// ************************************************************************
-//
 // The size in bytes of the render pool used by the scan-line converter to do all of its work.
 FT_RENDER_POOL_SIZE :: 16384;
-// ************************************************************************
-//
 // FT_MAX_MODULES
 //
 // The maximum number of modules that can be registered in a single FreeType library object. 32~is
 // the default.
 FT_MAX_MODULES :: 32;
 TT_CONFIG_OPTION_MAX_RUNNABLE_OPCODES :: 1000000;
-// ************************************************************************
-//
 // `T1_MAX_DICT_DEPTH` is the maximum depth of nest dictionaries and arrays in the Type~1 stream
 // (see `t1load.c`). A minimum of~4 is required.
 T1_MAX_DICT_DEPTH :: 5;
-// ************************************************************************
-//
 // `T1_MAX_SUBRS_CALLS` details the maximum number of nested sub-routine calls during glyph loading.
 T1_MAX_SUBRS_CALLS :: 16;
-// ************************************************************************
-//
 // `T1_MAX_CHARSTRING_OPERANDS` is the charstring stack's capacity. A minimum of~16 is required.
 //
 // The Chinese font 'MingTiEG-Medium' (covering the CNS 11643 character set) needs 256.
 T1_MAX_CHARSTRINGS_OPERANDS :: 256;
-// ************************************************************************
-//
 // Using `CFF_CONFIG_OPTION_DARKENING_PARAMETER_{X,Y}{1,2,3,4}` it is possible to set up the default
 // values of the four control points that define the stem darkening behaviour of the (new) CFF
 // engine. For more details please read the documentation of the `darkening-parameters` property
@@ -78,8 +66,6 @@ ft_pixel_mode_pal4 :: 4;
 // Following limits must be consistent with FT_Outline.{n_contours,n_points}
 FT_OUTLINE_CONTOURS_MAX :: U16_MAX;
 FT_OUTLINE_POINTS_MAX :: U16_MAX;
-// ************************************************************************
-//
 // enum: FT_OUTLINE_XXX
 //
 // description: A list of bit-field constants used for the flags in an outline's `flags` field.
@@ -188,8 +174,6 @@ ft_glyph_format_composite :: 1668246896;
 ft_glyph_format_bitmap :: 1651078259;
 ft_glyph_format_outline :: 1869968492;
 ft_glyph_format_plotter :: 1886154612;
-// ************************************************************************
-//
 // enum: FT_RASTER_FLAG_XXX
 //
 // description: A list of bit flag constants as used in the `flags` field of a
@@ -250,8 +234,6 @@ ft_encoding_adobe_standard :: 1094995778;
 ft_encoding_adobe_expert :: 1094992453;
 ft_encoding_adobe_custom :: 1094992451;
 ft_encoding_apple_roman :: 1634889070;
-// ************************************************************************
-//
 // enum: FT_FACE_FLAG_XXX
 //
 // description: A list of bit flags used in the `face_flags` field of the @FT_FaceRec structure.
@@ -406,8 +388,6 @@ FT_FACE_FLAG_VARIATION :: 1 << 15;
 FT_FACE_FLAG_SVG :: 1 << 16;
 FT_FACE_FLAG_SBIX :: 1 << 17;
 FT_FACE_FLAG_SBIX_OVERLAY :: 1 << 18;
-// ************************************************************************
-//
 // enum: FT_STYLE_FLAG_XXX
 //
 // description: A list of bit flags to indicate the style of a given face. These are used in the
@@ -424,8 +404,6 @@ FT_FACE_FLAG_SBIX_OVERLAY :: 1 << 18;
 // 'OS/2' table in SFNT based fonts).
 FT_STYLE_FLAG_ITALIC :: 1 << 0x0;
 FT_STYLE_FLAG_BOLD :: 1 << 1;
-// ************************************************************************
-//
 // enum: FT_OPEN_XXX
 //
 // description: A list of bit field constants used within the `flags` field of the
@@ -460,8 +438,6 @@ ft_open_stream :: FT_OPEN_STREAM;
 ft_open_pathname :: FT_OPEN_PATHNAME;
 ft_open_driver :: FT_OPEN_DRIVER;
 ft_open_params :: FT_OPEN_PARAMS;
-// ************************************************************************
-//
 // enum: FT_LOAD_XXX
 //
 // description: A list of bit field constants for @FT_Load_Glyph to indicate what kind of operations
@@ -727,8 +703,6 @@ ft_render_mode_mono :: 2;
 ft_kerning_default :: 0;
 ft_kerning_unfitted :: 1;
 ft_kerning_unscaled :: 2;
-// ************************************************************************
-//
 // enum: FT_SUBGLYPH_FLAG_XXX
 //
 // description: A list of constants describing subglyphs. Please refer to the 'glyf' table
@@ -749,8 +723,6 @@ FT_SUBGLYPH_FLAG_SCALE :: 8;
 FT_SUBGLYPH_FLAG_XY_SCALE :: 0x40;
 FT_SUBGLYPH_FLAG_2X2 :: 0x80;
 FT_SUBGLYPH_FLAG_USE_MY_METRICS :: 0x200;
-// ************************************************************************
-//
 // enum: FT_FSTYPE_XXX
 //
 // description: A list of bit flags used in the `fsType` field of the OS/2 table in a TrueType or
@@ -799,8 +771,6 @@ FT_FSTYPE_PREVIEW_AND_PRINT_EMBEDDING :: 0x0004;
 FT_FSTYPE_EDITABLE_EMBEDDING :: 0x0008;
 FT_FSTYPE_NO_SUBSETTING :: 0x0100;
 FT_FSTYPE_BITMAP_EMBEDDING_ONLY :: 0x0200;
-// ************************************************************************
-//
 // enum: FREETYPE_XXX
 //
 // description: These three macros identify the FreeType source code version. Use
@@ -827,14 +797,10 @@ ft_sfnt_hhea :: 3;
 ft_sfnt_vhea :: 4;
 ft_sfnt_post :: 5;
 ft_sfnt_pclt :: 6;
-// ************************************************************************
-//
 // type: FT_Int16
 //
 // description: A typedef for a 16bit signed integer type.
 FT_Int16 :: s16;
-// ************************************************************************
-//
 // type: FT_UInt16
 //
 // description: A typedef for a 16bit unsigned integer type.
@@ -846,8 +812,6 @@ FT_UFast :: u32;
 FT_Int64 :: s64;
 FT_UInt64 :: u64;
 
-// ************************************************************************
-//
 // struct: FT_MemoryRec
 //
 // description: A structure used to describe a given memory manager to FreeType~2.
@@ -870,16 +834,12 @@ FT_MemoryRec_ :: struct {
     realloc: FT_Realloc_Func;
 }
 
-// ************************************************************************
-//
 // type: FT_Memory
 //
 // description: A handle to a given memory manager object, defined with an
 //
 // FT_MemoryRec structure.
 FT_Memory :: *FT_MemoryRec_;
-// ************************************************************************
-//
 // functype: FT_Alloc_Func
 //
 // description: A function used to allocate `size` bytes from `memory`.
@@ -892,8 +852,6 @@ FT_Memory :: *FT_MemoryRec_;
 //
 // return: Address of new memory block. 0~in case of failure.
 FT_Alloc_Func :: #type (memory: FT_Memory, size: s32) -> *void #c_call;
-// ************************************************************************
-//
 // functype: FT_Free_Func
 //
 // description: A function used to release a given block of memory.
@@ -904,8 +862,6 @@ FT_Alloc_Func :: #type (memory: FT_Memory, size: s32) -> *void #c_call;
 // block ::
 //     The address of the target memory block.
 FT_Free_Func :: #type (memory: FT_Memory, block: *void) -> void #c_call;
-// ************************************************************************
-//
 // functype: FT_Realloc_Func
 //
 // description: A function used to re-allocate a given block of memory.
@@ -927,8 +883,6 @@ FT_Free_Func :: #type (memory: FT_Memory, block: *void) -> void #c_call;
 // note: In case of error, the old block must still be available.
 FT_Realloc_Func :: #type (memory: FT_Memory, cur_size: s32, new_size: s32, block: *void) -> *void #c_call;
 
-// ************************************************************************
-//
 // struct: FT_StreamRec
 //
 // description: A structure used to describe an input stream.
@@ -992,8 +946,6 @@ FT_StreamRec_ :: struct {
     limit: *u8;
 }
 
-// ************************************************************************
-//
 // type: FT_Stream
 //
 // description: A handle to an input stream.
@@ -1001,8 +953,6 @@ FT_StreamRec_ :: struct {
 // also: See @FT_StreamRec for the publicly accessible fields of a given stream object.
 FT_Stream :: *FT_StreamRec_;
 
-// ************************************************************************
-//
 // struct: FT_StreamDesc
 //
 // description: A union type used to store either a long or a pointer. This is used to store a file
@@ -1012,15 +962,11 @@ FT_StreamDesc_ :: union {
     pointer: *void;
 }
 
-// ************************************************************************
-//
 // struct: FT_StreamDesc
 //
 // description: A union type used to store either a long or a pointer. This is used to store a file
 // descriptor or a `FILE*` in an input stream.
 FT_StreamDesc :: FT_StreamDesc_;
-// ************************************************************************
-//
 // functype: FT_Stream_IoFunc
 //
 // description: A function used to seek and read data from a given input stream.
@@ -1040,16 +986,12 @@ FT_StreamDesc :: FT_StreamDesc_;
 // return: If count >~0, return the number of bytes effectively read by the stream (after seeking to
 // `offset`). If count ==~0, return the status of the seek operation (non-zero indicates an error).
 FT_Stream_IoFunc :: #type (stream: FT_Stream, offset: u32, buffer: *u8, count: u32) -> u32 #c_call;
-// ************************************************************************
-//
 // functype: FT_Stream_CloseFunc
 //
 // description: A function used to close a given input stream.
 //
 // input: stream :: A handle to the target stream.
 FT_Stream_CloseFunc :: #type (stream: FT_Stream) -> void #c_call;
-// ************************************************************************
-//
 // struct: FT_StreamRec
 //
 // description: A structure used to describe an input stream.
@@ -1101,8 +1043,6 @@ FT_Stream_CloseFunc :: #type (stream: FT_Stream) -> void #c_call;
 //     This field is set and used internally by FreeType when parsing
 //     frames.
 FT_StreamRec :: FT_StreamRec_;
-// ************************************************************************
-//
 // type: FT_Pos
 //
 // description: The type FT_Pos is used to store vectorial coordinates. Depending on the context,
@@ -1110,8 +1050,6 @@ FT_StreamRec :: FT_StreamRec_;
 // coordinates.
 FT_Pos :: s32;
 
-// ************************************************************************
-//
 // struct: FT_Vector
 //
 // description: A simple structure used to store a 2D vector; coordinates are of the FT_Pos type.
@@ -1125,8 +1063,6 @@ FT_Vector_ :: struct {
     y: FT_Pos;
 }
 
-// ************************************************************************
-//
 // struct: FT_Vector
 //
 // description: A simple structure used to store a 2D vector; coordinates are of the FT_Pos type.
@@ -1137,8 +1073,6 @@ FT_Vector_ :: struct {
 //     The vertical coordinate.
 FT_Vector :: FT_Vector_;
 
-// ************************************************************************
-//
 // struct: FT_BBox
 //
 // description: A structure used to hold an outline's bounding box, i.e., the coordinates of its
@@ -1172,8 +1106,6 @@ FT_BBox_ :: struct {
     yMax: FT_Pos;
 }
 
-// ************************************************************************
-//
 // struct: FT_BBox
 //
 // description: A structure used to hold an outline's bounding box, i.e., the coordinates of its
@@ -1202,8 +1134,6 @@ FT_BBox_ :: struct {
 // bounding box. If `xMin` is negative, the glyph extends to the left of the origin.
 FT_BBox :: FT_BBox_;
 
-// ************************************************************************
-//
 // enum: FT_Pixel_Mode
 //
 // description: An enumeration type used to describe the format of pixels in a given bitmap. Note
@@ -1275,8 +1205,6 @@ FT_Pixel_Mode_ :: enum u32 {
     FT_PIXEL_MODE_MAX :: MAX;
 }
 
-// ************************************************************************
-//
 // enum: FT_Pixel_Mode
 //
 // description: An enumeration type used to describe the format of pixels in a given bitmap. Note
@@ -1328,8 +1256,6 @@ FT_Pixel_Mode_ :: enum u32 {
 //     See also @FT_LOAD_COLOR.
 FT_Pixel_Mode :: FT_Pixel_Mode_;
 
-// ************************************************************************
-//
 // struct: FT_Bitmap
 //
 // description: A structure used to describe a bitmap or pixmap to the raster. Note that we now
@@ -1398,8 +1324,6 @@ FT_Bitmap_ :: struct {
     palette: *void;
 }
 
-// ************************************************************************
-//
 // struct: FT_Bitmap
 //
 // description: A structure used to describe a bitmap or pixmap to the raster. Note that we now
@@ -1459,8 +1383,6 @@ FT_Bitmap_ :: struct {
 // bitmaps might be produced while rendering empty or degenerate outlines.
 FT_Bitmap :: FT_Bitmap_;
 
-// ************************************************************************
-//
 // struct: FT_Outline
 //
 // description: This structure is used to describe an outline to the scan-line converter.
@@ -1521,8 +1443,6 @@ FT_Outline_ :: struct {
     flags: s32; // outline masks
 }
 
-// ************************************************************************
-//
 // struct: FT_Outline
 //
 // description: This structure is used to describe an outline to the scan-line converter.
@@ -1575,8 +1495,6 @@ FT_Outline_ :: struct {
 //
 // FT_OUTLINE_INCLUDE_STUBS in `flags` is then overridden.
 FT_Outline :: FT_Outline_;
-// ************************************************************************
-//
 // functype: FT_Outline_MoveToFunc
 //
 // description: A function pointer type used to describe the signature of a 'move to' function
@@ -1593,8 +1511,6 @@ FT_Outline :: FT_Outline_;
 //
 // return: Error code. 0~means success.
 FT_Outline_MoveToFunc :: #type (to: *FT_Vector, user: *void) -> s32 #c_call;
-// ************************************************************************
-//
 // functype: FT_Outline_LineToFunc
 //
 // description: A function pointer type used to describe the signature of a 'line to' function
@@ -1611,8 +1527,6 @@ FT_Outline_MoveToFunc :: #type (to: *FT_Vector, user: *void) -> s32 #c_call;
 //
 // return: Error code. 0~means success.
 FT_Outline_LineToFunc :: #type (to: *FT_Vector, user: *void) -> s32 #c_call;
-// ************************************************************************
-//
 // functype: FT_Outline_ConicToFunc
 //
 // description: A function pointer type used to describe the signature of a 'conic to' function
@@ -1633,8 +1547,6 @@ FT_Outline_LineToFunc :: #type (to: *FT_Vector, user: *void) -> s32 #c_call;
 //
 // return: Error code. 0~means success.
 FT_Outline_ConicToFunc :: #type (control: *FT_Vector, to: *FT_Vector, user: *void) -> s32 #c_call;
-// ************************************************************************
-//
 // functype: FT_Outline_CubicToFunc
 //
 // description: A function pointer type used to describe the signature of a 'cubic to' function
@@ -1658,8 +1570,6 @@ FT_Outline_ConicToFunc :: #type (control: *FT_Vector, to: *FT_Vector, user: *voi
 // return: Error code. 0~means success.
 FT_Outline_CubicToFunc :: #type (control1: *FT_Vector, control2: *FT_Vector, to: *FT_Vector, user: *void) -> s32 #c_call;
 
-// ************************************************************************
-//
 // struct: FT_Outline_Funcs
 //
 // description: A structure to hold various function pointers used during outline decomposition in
@@ -1704,8 +1614,6 @@ FT_Outline_Funcs_ :: struct {
     delta: FT_Pos;
 }
 
-// ************************************************************************
-//
 // struct: FT_Outline_Funcs
 //
 // description: A structure to hold various function pointers used during outline decomposition in
@@ -1743,8 +1651,6 @@ FT_Outline_Funcs_ :: struct {
 // Set the values of `shift` and `delta` to~0 to get the original point coordinates.
 FT_Outline_Funcs :: FT_Outline_Funcs_;
 
-// ************************************************************************
-//
 // enum: FT_Glyph_Format
 //
 // description: An enumeration type used to describe the format of a given glyph image. Note that
@@ -1796,8 +1702,6 @@ FT_Glyph_Format_ :: enum u32 {
     FT_GLYPH_FORMAT_SVG :: SVG;
 }
 
-// ************************************************************************
-//
 // enum: FT_Glyph_Format
 //
 // description: An enumeration type used to describe the format of a given glyph image. Note that
@@ -1835,8 +1739,6 @@ FT_Glyph_Format_ :: enum u32 {
 //     'SVG~' table.
 FT_Glyph_Format :: FT_Glyph_Format_;
 
-// ************************************************************************
-//
 // struct: FT_Span
 //
 // description: A structure to model a single span of consecutive pixels when rendering an
@@ -1864,8 +1766,6 @@ FT_Span_ :: struct {
     coverage: u8;
 }
 
-// ************************************************************************
-//
 // struct: FT_Span
 //
 // description: A structure to model a single span of consecutive pixels when rendering an
@@ -1888,8 +1788,6 @@ FT_Span_ :: struct {
 // The anti-aliased rasterizer produces coverage values from 0 to 255, that is, from completely
 // transparent to completely opaque.
 FT_Span :: FT_Span_;
-// ************************************************************************
-//
 // functype: FT_SpanFunc
 //
 // description: A function used as a call-back by the anti-aliased renderer in order to let client
@@ -1913,21 +1811,15 @@ FT_Span :: FT_Span_;
 // This can be used to write anti-aliased outlines directly to a given background bitmap using alpha
 // compositing. It can also be used for oversampling and averaging.
 FT_SpanFunc :: #type (y: s32, count: s32, spans: *FT_Span, user: *void) -> void #c_call;
-// ************************************************************************
-//
 // functype: FT_Raster_BitTest_Func
 //
 // description: Deprecated, unimplemented.
 FT_Raster_BitTest_Func :: #type (y: s32, x: s32, user: *void) -> s32 #c_call;
-// ************************************************************************
-//
 // functype: FT_Raster_BitSet_Func
 //
 // description: Deprecated, unimplemented.
 FT_Raster_BitSet_Func :: #type (y: s32, x: s32, user: *void) -> void #c_call;
 
-// ************************************************************************
-//
 // struct: FT_Raster_Params
 //
 // description: A structure to hold the parameters used by a raster's render function, passed as an
@@ -1985,8 +1877,6 @@ FT_Raster_Params_ :: struct {
     clip_box: FT_BBox;
 }
 
-// ************************************************************************
-//
 // struct: FT_Raster_Params
 //
 // description: A structure to hold the parameters used by a raster's render function, passed as an
@@ -2034,8 +1924,6 @@ FT_Raster_Params_ :: struct {
 // use @FT_RASTER_FLAG_DIRECT and reduce the levels in the callback function.
 FT_Raster_Params :: FT_Raster_Params_;
 FT_RasterRec_ :: struct {} // Native incomplete type; pointers only.
-// ************************************************************************
-//
 // type: FT_Raster
 //
 // description: An opaque handle (pointer) to a raster object. Each object can be used independently
@@ -2045,8 +1933,6 @@ FT_RasterRec_ :: struct {} // Native incomplete type; pointers only.
 //
 // FT_Renderer modules and only used in their context.
 FT_Raster :: *FT_RasterRec_;
-// ************************************************************************
-//
 // functype: FT_Raster_NewFunc
 //
 // description: A function used to create a new raster object.
@@ -2064,8 +1950,6 @@ FT_Raster :: *FT_RasterRec_;
 // standard FreeType memory allocator. However, this field can be completely ignored by a given
 // raster implementation.
 FT_Raster_NewFunc :: #type (memory: *void, raster: *FT_Raster) -> s32 #c_call;
-// ************************************************************************
-//
 // functype: FT_Raster_DoneFunc
 //
 // description: A function used to destroy a given raster object.
@@ -2073,8 +1957,6 @@ FT_Raster_NewFunc :: #type (memory: *void, raster: *FT_Raster) -> s32 #c_call;
 // input: raster ::
 //     A handle to the raster object.
 FT_Raster_DoneFunc :: #type (raster: FT_Raster) -> void #c_call;
-// ************************************************************************
-//
 // functype: FT_Raster_ResetFunc
 //
 // description: FreeType used to provide an area of memory called the 'render pool' available to all
@@ -2096,8 +1978,6 @@ FT_Raster_DoneFunc :: #type (raster: FT_Raster) -> void #c_call;
 // note: Rasterizers should rely on dynamic or stack allocation if they want to (a handle to the
 // memory allocator is passed to the rasterizer constructor).
 FT_Raster_ResetFunc :: #type (raster: FT_Raster, pool_base: *u8, pool_size: u32) -> void #c_call;
-// ************************************************************************
-//
 // functype: FT_Raster_SetModeFunc
 //
 // description: This function is a generic facility to change modes or attributes in a given raster.
@@ -2113,8 +1993,6 @@ FT_Raster_ResetFunc :: #type (raster: FT_Raster, pool_base: *u8, pool_size: u32)
 // args ::
 //     A pointer to the new mode/property to use.
 FT_Raster_SetModeFunc :: #type (raster: FT_Raster, mode: u32, args: *void) -> s32 #c_call;
-// ************************************************************************
-//
 // functype: FT_Raster_RenderFunc
 //
 // description: Invoke a given raster to scan-convert a given glyph image into a target bitmap.
@@ -2137,8 +2015,6 @@ FT_Raster_SetModeFunc :: #type (raster: FT_Raster, mode: u32, args: *void) -> s3
 // code if the raster used does not support direct composition.
 FT_Raster_RenderFunc :: #type (raster: FT_Raster, params: *FT_Raster_Params) -> s32 #c_call;
 
-// ************************************************************************
-//
 // struct: FT_Raster_Funcs
 //
 // description: A structure used to describe a given raster class to the library.
@@ -2166,8 +2042,6 @@ FT_Raster_Funcs_ :: struct {
     raster_done: FT_Raster_DoneFunc;
 }
 
-// ************************************************************************
-//
 // struct: FT_Raster_Funcs
 //
 // description: A structure used to describe a given raster class to the library.
@@ -2187,140 +2061,96 @@ FT_Raster_Funcs_ :: struct {
 // raster_done ::
 //     The raster destructor.
 FT_Raster_Funcs :: FT_Raster_Funcs_;
-// ************************************************************************
-//
 // type: FT_Bool
 //
 // description: A typedef of unsigned char, used for simple booleans. As usual, values 1 and~0
 // represent true and false, respectively.
 FT_Bool :: u8;
-// ************************************************************************
-//
 // type: FT_FWord
 //
 // description: A signed 16-bit integer used to store a distance in original font units.
 FT_FWord :: s16;
-// ************************************************************************
-//
 // type: FT_UFWord
 //
 // description: An unsigned 16-bit integer used to store a distance in original font units.
 FT_UFWord :: u16;
-// ************************************************************************
-//
 // type: FT_Char
 //
 // description: A simple typedef for the _signed_ char type.
 FT_Char :: s8;
-// ************************************************************************
-//
 // type: FT_Byte
 //
 // description: A simple typedef for the _unsigned_ char type.
 FT_Byte :: u8;
-// ************************************************************************
-//
 // type: FT_Bytes
 //
 // description: A typedef for constant memory areas.
 FT_Bytes :: *FT_Byte;
-// ************************************************************************
-//
 // type: FT_Tag
 //
 // description: A typedef for 32-bit tags (as used in the SFNT format).
 FT_Tag :: FT_UInt32;
-// ************************************************************************
-//
 // type: FT_String
 //
 // description: A simple typedef for the char type, usually used for strings.
 FT_String :: u8;
-// ************************************************************************
-//
 // type: FT_Short
 //
 // description: A typedef for signed short.
 FT_Short :: s16;
-// ************************************************************************
-//
 // type: FT_UShort
 //
 // description: A typedef for unsigned short.
 FT_UShort :: u16;
-// ************************************************************************
-//
 // type: FT_Int
 //
 // description: A typedef for the int type.
 FT_Int :: s32;
-// ************************************************************************
-//
 // type: FT_UInt
 //
 // description: A typedef for the unsigned int type.
 FT_UInt :: u32;
-// ************************************************************************
-//
 // type: FT_Long
 //
 // description: A typedef for signed long.
 FT_Long :: s32;
-// ************************************************************************
-//
 // type: FT_ULong
 //
 // description: A typedef for unsigned long.
 FT_ULong :: u32;
-// ************************************************************************
-//
 // type: FT_F2Dot14
 //
 // description: A signed 2.14 fixed-point type used for unit vectors.
 FT_F2Dot14 :: s16;
-// ************************************************************************
-//
 // type: FT_F26Dot6
 //
 // description: A signed 26.6 fixed-point type used for vectorial pixel coordinates.
 FT_F26Dot6 :: s32;
-// ************************************************************************
-//
 // type: FT_Fixed
 //
 // description: This type is used to store 16.16 fixed-point values, like scaling values or matrix
 // coefficients.
 FT_Fixed :: s32;
-// ************************************************************************
-//
 // type: FT_Error
 //
 // description: The FreeType error code type. A value of~0 is always interpreted as a successful
 // operation.
 FT_Error :: s32;
-// ************************************************************************
-//
 // type: FT_Pointer
 //
 // description: A simple typedef for a typeless pointer.
 FT_Pointer :: *void;
-// ************************************************************************
-//
 // type: FT_Offset
 //
 // description: This is equivalent to the ANSI~C `size_t` type, i.e., the largest _unsigned_ integer
 // type used to express a file size or position, or a memory block size.
 FT_Offset :: u64;
-// ************************************************************************
-//
 // type: FT_PtrDist
 //
 // description: This is equivalent to the ANSI~C `ptrdiff_t` type, i.e., the largest _signed_
 // integer type used to express the distance between two pointers.
 FT_PtrDist :: ptrdiff_t;
 
-// ************************************************************************
-//
 // struct: FT_UnitVector
 //
 // description: A simple structure used to store a 2D vector unit vector. Uses FT_F2Dot14 types.
@@ -2335,8 +2165,6 @@ FT_UnitVector_ :: struct {
     y: FT_F2Dot14;
 }
 
-// ************************************************************************
-//
 // struct: FT_UnitVector
 //
 // description: A simple structure used to store a 2D vector unit vector. Uses FT_F2Dot14 types.
@@ -2348,8 +2176,6 @@ FT_UnitVector_ :: struct {
 //     Vertical coordinate.
 FT_UnitVector :: FT_UnitVector_;
 
-// ************************************************************************
-//
 // struct: FT_Matrix
 //
 // description: A simple structure used to store a 2x2 matrix. Coefficients are in 16.16 fixed-point
@@ -2378,8 +2204,6 @@ FT_Matrix_ :: struct {
     yy: FT_Fixed;
 }
 
-// ************************************************************************
-//
 // struct: FT_Matrix
 //
 // description: A simple structure used to store a 2x2 matrix. Coefficients are in 16.16 fixed-point
@@ -2403,8 +2227,6 @@ FT_Matrix_ :: struct {
 //     Matrix coefficient.
 FT_Matrix :: FT_Matrix_;
 
-// ************************************************************************
-//
 // struct: FT_Data
 //
 // description: Read-only binary data represented as a pointer and a length.
@@ -2419,8 +2241,6 @@ FT_Data_ :: struct {
     length: FT_UInt;
 }
 
-// ************************************************************************
-//
 // struct: FT_Data
 //
 // description: Read-only binary data represented as a pointer and a length.
@@ -2431,8 +2251,6 @@ FT_Data_ :: struct {
 // length ::
 //     The length of the data in bytes.
 FT_Data :: FT_Data_;
-// ************************************************************************
-//
 // functype: FT_Generic_Finalizer
 //
 // description: Describe a function used to destroy the 'client' data of any FreeType object. See
@@ -2442,8 +2260,6 @@ FT_Data :: FT_Data_;
 // through its `generic` field.
 FT_Generic_Finalizer :: #type (object: *void) -> void #c_call;
 
-// ************************************************************************
-//
 // struct: FT_Generic
 //
 // description: Client applications often need to associate their own data to a variety of FreeType
@@ -2471,8 +2287,6 @@ FT_Generic_ :: struct {
     finalizer: FT_Generic_Finalizer;
 }
 
-// ************************************************************************
-//
 // struct: FT_Generic
 //
 // description: Client applications often need to associate their own data to a variety of FreeType
@@ -2497,8 +2311,6 @@ FT_Generic_ :: struct {
 //     code will be called.
 FT_Generic :: FT_Generic_;
 
-// ************************************************************************
-//
 // struct: FT_ListNodeRec
 //
 // description: A structure used to hold a single list element.
@@ -2517,16 +2329,12 @@ FT_ListNodeRec_ :: struct {
     data: *void;
 }
 
-// ************************************************************************
-//
 // type: FT_ListNode
 //
 // description: Many elements and objects in FreeType are listed through an @FT_List record (see
 // @FT_ListRec). As its name suggests, an FT_ListNode is a handle to a single list element.
 FT_ListNode :: *FT_ListNodeRec_;
 
-// ************************************************************************
-//
 // struct: FT_ListRec
 //
 // description: A structure used to hold a simple doubly-linked list. These are used in many parts
@@ -2542,14 +2350,10 @@ FT_ListRec_ :: struct {
     tail: FT_ListNode;
 }
 
-// ************************************************************************
-//
 // type: FT_List
 //
 // description: A handle to a list record (see @FT_ListRec).
 FT_List :: *FT_ListRec_;
-// ************************************************************************
-//
 // struct: FT_ListNodeRec
 //
 // description: A structure used to hold a single list element.
@@ -2563,8 +2367,6 @@ FT_List :: *FT_ListRec_;
 // data ::
 //     A typeless pointer to the listed object.
 FT_ListNodeRec :: FT_ListNodeRec_;
-// ************************************************************************
-//
 // struct: FT_ListRec
 //
 // description: A structure used to hold a simple doubly-linked list. These are used in many parts
@@ -2825,8 +2627,6 @@ FT_Err :: enum u32 {
     FT_Err_Max :: Max;
 }
 
-// ************************************************************************
-//
 // function: FT_Error_String
 //
 // description: Retrieve the description of a valid FreeType error code.
@@ -2847,8 +2647,6 @@ FT_Err :: enum u32 {
 // ```
 FT_Error_String :: (error_code: FT_Error) -> *u8 #c_call #foreign libfreetype;
 
-// ************************************************************************
-//
 // struct: FT_Glyph_Metrics
 //
 // description: A structure to model the metrics of a single glyph. The values are expressed in 26.6
@@ -2903,8 +2701,6 @@ FT_Glyph_Metrics_ :: struct {
     vertAdvance: FT_Pos;
 }
 
-// ************************************************************************
-//
 // struct: FT_Glyph_Metrics
 //
 // description: A structure to model the metrics of a single glyph. The values are expressed in 26.6
@@ -2950,8 +2746,6 @@ FT_Glyph_Metrics_ :: struct {
 // as `vertBearingY + height` after loading a glyph.
 FT_Glyph_Metrics :: FT_Glyph_Metrics_;
 
-// ************************************************************************
-//
 // struct: FT_Bitmap_Size
 //
 // description: This structure models the metrics of a bitmap strike (i.e., a set of glyphs for a
@@ -2992,8 +2786,6 @@ FT_Bitmap_Size_ :: struct {
     y_ppem: FT_Pos;
 }
 
-// ************************************************************************
-//
 // struct: FT_Bitmap_Size
 //
 // description: This structure models the metrics of a bitmap strike (i.e., a set of glyphs for a
@@ -3028,8 +2820,6 @@ FT_Bitmap_Size_ :: struct {
 //     strike itself.  They are computed from the global font parameters.
 FT_Bitmap_Size :: FT_Bitmap_Size_;
 FT_LibraryRec_ :: struct {} // Native incomplete type; pointers only.
-// ************************************************************************
-//
 // type: FT_Library
 //
 // description: A handle to a FreeType library instance. Each 'library' is completely independent
@@ -3047,24 +2837,18 @@ FT_LibraryRec_ :: struct {} // Native incomplete type; pointers only.
 // @FT_New_Library and @FT_Done_Library.
 FT_Library :: *FT_LibraryRec_;
 FT_ModuleRec_ :: struct {} // Native incomplete type; pointers only.
-// ************************************************************************
-//
 // type: FT_Module
 //
 // description: A handle to a given FreeType module object. A module can be a font driver, a
 // renderer, or anything else that provides services to the former.
 FT_Module :: *FT_ModuleRec_;
 FT_DriverRec_ :: struct {} // Native incomplete type; pointers only.
-// ************************************************************************
-//
 // type: FT_Driver
 //
 // description: A handle to a given FreeType font driver object. A font driver is a module capable
 // of creating faces from font files.
 FT_Driver :: *FT_DriverRec_;
 FT_RendererRec_ :: struct {} // Native incomplete type; pointers only.
-// ************************************************************************
-//
 // type: FT_Renderer
 //
 // description: A handle to a given FreeType renderer. A renderer is a module in charge of
@@ -3072,8 +2856,6 @@ FT_RendererRec_ :: struct {} // Native incomplete type; pointers only.
 // or more target surface depths.
 FT_Renderer :: *FT_RendererRec_;
 
-// ************************************************************************
-//
 // struct: FT_FaceRec
 //
 // description: FreeType root face class structure. A face object models a typeface in a font file.
@@ -3297,8 +3079,6 @@ FT_FaceRec_ :: struct {
     internal: FT_Face_Internal;
 }
 
-// ************************************************************************
-//
 // type: FT_Face
 //
 // description: A handle to a typographic face object. A face object models a given typeface, in a
@@ -3322,8 +3102,6 @@ FT_FaceRec_ :: struct {
 // also: See @FT_FaceRec for the publicly accessible fields of a given face object.
 FT_Face :: *FT_FaceRec_;
 
-// ************************************************************************
-//
 // struct: FT_SizeRec
 //
 // description: FreeType root size class structure. A size object models a face object at a given
@@ -3346,8 +3124,6 @@ FT_SizeRec_ :: struct {
     internal: FT_Size_Internal;
 }
 
-// ************************************************************************
-//
 // type: FT_Size
 //
 // description: A handle to an object that models a face scaled to a given character size.
@@ -3368,8 +3144,6 @@ FT_SizeRec_ :: struct {
 // also: See @FT_SizeRec for the publicly accessible fields of a given size object.
 FT_Size :: *FT_SizeRec_;
 
-// ************************************************************************
-//
 // struct: FT_GlyphSlotRec
 //
 // description: FreeType root glyph slot class structure. A glyph slot is a container where
@@ -3590,8 +3364,6 @@ FT_GlyphSlotRec_ :: struct {
     internal: FT_Slot_Internal;
 }
 
-// ************************************************************************
-//
 // type: FT_GlyphSlot
 //
 // description: A handle to a given 'glyph slot'. A slot is a container that can hold any of the
@@ -3604,8 +3376,6 @@ FT_GlyphSlotRec_ :: struct {
 // also: See @FT_GlyphSlotRec for the publicly accessible glyph fields.
 FT_GlyphSlot :: *FT_GlyphSlotRec_;
 
-// ************************************************************************
-//
 // struct: FT_CharMapRec
 //
 // description: The base charmap structure.
@@ -3633,8 +3403,6 @@ FT_CharMapRec_ :: struct {
     encoding_id: FT_UShort;
 }
 
-// ************************************************************************
-//
 // type: FT_CharMap
 //
 // description: A handle to a character map (usually abbreviated to 'charmap'). A charmap is used to
@@ -3660,8 +3428,6 @@ FT_CharMapRec_ :: struct {
 // also: See @FT_CharMapRec for the publicly accessible fields of a given character map.
 FT_CharMap :: *FT_CharMapRec_;
 
-// ************************************************************************
-//
 // enum: FT_Encoding
 //
 // description: An enumeration to specify character sets supported by charmaps. Used in the
@@ -3849,8 +3615,6 @@ FT_Encoding_ :: enum u32 {
     FT_ENCODING_APPLE_ROMAN :: APPLE_ROMAN;
 }
 
-// ************************************************************************
-//
 // enum: FT_Encoding
 //
 // description: An enumeration to specify character sets supported by charmaps. Used in the
@@ -3989,8 +3753,6 @@ FT_Encoding_ :: enum u32 {
 // encoding, not Roman. `TT_MAC_ID_ARABIC` with `TT_MAC_LANGID_FARSI` means the Farsi variant of the
 // Arabic encoding.
 FT_Encoding :: FT_Encoding_;
-// ************************************************************************
-//
 // struct: FT_CharMapRec
 //
 // description: The base charmap structure.
@@ -4013,8 +3775,6 @@ FT_Encoding :: FT_Encoding_;
 //     TrueType specification and gets emulated similarly.
 FT_CharMapRec :: FT_CharMapRec_;
 FT_Face_InternalRec_ :: struct {} // Native incomplete type; pointers only.
-// ************************************************************************
-//
 // type: FT_Face_Internal
 //
 // description: An opaque handle to an `FT_Face_InternalRec` structure that models the private data
@@ -4023,8 +3783,6 @@ FT_Face_InternalRec_ :: struct {} // Native incomplete type; pointers only.
 // This structure might change between releases of FreeType~2 and is not generally available to
 // client applications.
 FT_Face_Internal :: *FT_Face_InternalRec_;
-// ************************************************************************
-//
 // struct: FT_FaceRec
 //
 // description: FreeType root face class structure. A face object models a typeface in a font file.
@@ -4213,16 +3971,12 @@ FT_Face_Internal :: *FT_Face_InternalRec_;
 // FT_Size_Metrics.
 FT_FaceRec :: FT_FaceRec_;
 FT_Size_InternalRec_ :: struct {} // Native incomplete type; pointers only.
-// ************************************************************************
-//
 // type: FT_Size_Internal
 //
 // description: An opaque handle to an `FT_Size_InternalRec` structure, used to model private data
 // of a given @FT_Size object.
 FT_Size_Internal :: *FT_Size_InternalRec_;
 
-// ************************************************************************
-//
 // struct: FT_Size_Metrics
 //
 // description: The size metrics structure gives the metrics of a size object.
@@ -4326,8 +4080,6 @@ FT_Size_Metrics_ :: struct {
     max_advance: FT_Pos; // max horizontal advance, in 26.6 pixels
 }
 
-// ************************************************************************
-//
 // struct: FT_Size_Metrics
 //
 // description: The size metrics structure gives the metrics of a size object.
@@ -4421,8 +4173,6 @@ FT_Size_Metrics_ :: struct {
 //     max_advance = size_metrics->max_advance;
 // ```
 FT_Size_Metrics :: FT_Size_Metrics_;
-// ************************************************************************
-//
 // struct: FT_SizeRec
 //
 // description: FreeType root size class structure. A size object models a face object at a given
@@ -4440,8 +4190,6 @@ FT_Size_Metrics :: FT_Size_Metrics_;
 //     Metrics for this size object.  This field is read-only.
 FT_SizeRec :: FT_SizeRec_;
 FT_SubGlyphRec_ :: struct {} // Native incomplete type; pointers only.
-// ************************************************************************
-//
 // struct: FT_SubGlyph
 //
 // description: The subglyph structure is an internal object used to describe subglyphs (for
@@ -4455,15 +4203,11 @@ FT_SubGlyphRec_ :: struct {} // Native incomplete type; pointers only.
 // FT_Get_SubGlyph_Info.
 FT_SubGlyph :: *FT_SubGlyphRec_;
 FT_Slot_InternalRec_ :: struct {} // Native incomplete type; pointers only.
-// ************************************************************************
-//
 // type: FT_Slot_Internal
 //
 // description: An opaque handle to an `FT_Slot_InternalRec` structure, used to model private data
 // of a given @FT_GlyphSlot object.
 FT_Slot_Internal :: *FT_Slot_InternalRec_;
-// ************************************************************************
-//
 // struct: FT_GlyphSlotRec
 //
 // description: FreeType root glyph slot class structure. A glyph slot is a container where
@@ -4660,8 +4404,6 @@ FT_Slot_Internal :: *FT_Slot_InternalRec_;
 // doesn't harm to use the above code for other hinting modes also, since the delta values are zero
 // then.
 FT_GlyphSlotRec :: FT_GlyphSlotRec_;
-// ************************************************************************
-//
 // function: FT_Init_FreeType
 //
 // description: Initialize a new FreeType library object. The set of modules that are registered by
@@ -4689,8 +4431,6 @@ FT_GlyphSlotRec :: FT_GlyphSlotRec_;
 // `FREETYPE_PROPERTIES` environment variable to control driver properties. See section @properties
 // for more.
 FT_Init_FreeType :: (alibrary: *FT_Library) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Done_FreeType
 //
 // description: Destroy a given FreeType library object and all of its children, including
@@ -4702,8 +4442,6 @@ FT_Init_FreeType :: (alibrary: *FT_Library) -> FT_Error #c_call #foreign libfree
 // return: FreeType error code. 0~means success.
 FT_Done_FreeType :: (library: FT_Library) -> FT_Error #c_call #foreign libfreetype;
 
-// ************************************************************************
-//
 // struct: FT_Parameter
 //
 // description: A simple structure to pass more or less generic parameters to
@@ -4724,8 +4462,6 @@ FT_Parameter_ :: struct {
     data: FT_Pointer;
 }
 
-// ************************************************************************
-//
 // struct: FT_Parameter
 //
 // description: A simple structure to pass more or less generic parameters to
@@ -4743,8 +4479,6 @@ FT_Parameter_ :: struct {
 // parameter_tags for more information.
 FT_Parameter :: FT_Parameter_;
 
-// ************************************************************************
-//
 // struct: FT_Open_Args
 //
 // description: A structure to indicate how to open a new font file or stream. A pointer to such a
@@ -4812,8 +4546,6 @@ FT_Open_Args_ :: struct {
     params: *FT_Parameter;
 }
 
-// ************************************************************************
-//
 // struct: FT_Open_Args
 //
 // description: A structure to indicate how to open a new font file or stream. A pointer to such a
@@ -4871,8 +4603,6 @@ FT_Open_Args_ :: struct {
 // Ideally, both the `pathname` and `params` fields should be tagged as 'const'; this is missing for
 // API backward compatibility. In other words, applications should treat them as read-only.
 FT_Open_Args :: FT_Open_Args_;
-// ************************************************************************
-//
 // function: FT_New_Face
 //
 // description: Call @FT_Open_Face to open a font by its pathname.
@@ -4900,8 +4630,6 @@ FT_Open_Args :: FT_Open_Args_;
 //
 // Use @FT_Done_Face to destroy the created @FT_Face object (along with its slot and sizes).
 FT_New_Face :: (library: FT_Library, filepathname: *u8, face_index: FT_Long, aface: *FT_Face) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_New_Memory_Face
 //
 // description: Call @FT_Open_Face to open a font that has been loaded into memory.
@@ -4926,8 +4654,6 @@ FT_New_Face :: (library: FT_Library, filepathname: *u8, face_index: FT_Long, afa
 //
 // note: You must not deallocate the memory before calling @FT_Done_Face.
 FT_New_Memory_Face :: (library: FT_Library, file_base: *FT_Byte, file_size: FT_Long, face_index: FT_Long, aface: *FT_Face) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Open_Face
 //
 // description: Create a face object from a given resource described by @FT_Open_Args.
@@ -5061,8 +4787,6 @@ FT_New_Memory_Face :: (library: FT_Library, file_base: *FT_Byte, file_size: FT_L
 //     } while ( face_idx < num_faces )
 // ```
 FT_Open_Face :: (library: FT_Library, args: *FT_Open_Args, face_index: FT_Long, aface: *FT_Face) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Attach_File
 //
 // description: Call @FT_Attach_Stream to attach a file.
@@ -5075,8 +4799,6 @@ FT_Open_Face :: (library: FT_Library, args: *FT_Open_Args, face_index: FT_Long, 
 //
 // return: FreeType error code. 0~means success.
 FT_Attach_File :: (face: FT_Face, filepathname: *u8) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Attach_Stream
 //
 // description: 'Attach' data to a face object. Normally, this is used to read additional
@@ -5097,8 +4819,6 @@ FT_Attach_File :: (face: FT_Face, filepathname: *u8) -> FT_Error #c_call #foreig
 // Client applications are expected to know what they are doing when invoking this function. Most
 // drivers simply do not implement file or stream attachments.
 FT_Attach_Stream :: (face: FT_Face, parameters: *FT_Open_Args) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Reference_Face
 //
 // description: A counter gets initialized to~1 at the time an @FT_Face structure is created. This
@@ -5114,8 +4834,6 @@ FT_Attach_Stream :: (face: FT_Face, parameters: *FT_Open_Args) -> FT_Error #c_ca
 //
 // since: 2.4.2
 FT_Reference_Face :: (face: FT_Face) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Done_Face
 //
 // description: Discard a given face object, as well as all of its child slots and sizes.
@@ -5129,8 +4847,6 @@ FT_Reference_Face :: (face: FT_Face) -> FT_Error #c_call #foreign libfreetype;
 //
 // FT_Reference_Face.
 FT_Done_Face :: (face: FT_Face) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Select_Size
 //
 // description: Select a bitmap strike. To be more precise, this function sets the scaling factors
@@ -5159,8 +4875,6 @@ FT_Done_Face :: (face: FT_Face) -> FT_Error #c_call #foreign libfreetype;
 // Don't use this function if you are using the FreeType cache API.
 FT_Select_Size :: (face: FT_Face, strike_index: FT_Int) -> FT_Error #c_call #foreign libfreetype;
 
-// ************************************************************************
-//
 // enum: FT_Size_Request_Type
 //
 // description: An enumeration type that lists the supported size request types, i.e., what input
@@ -5222,8 +4936,6 @@ FT_Size_Request_Type_ :: enum u32 {
     FT_SIZE_REQUEST_TYPE_MAX :: MAX;
 }
 
-// ************************************************************************
-//
 // enum: FT_Size_Request_Type
 //
 // description: An enumeration type that lists the supported size request types, i.e., what input
@@ -5271,8 +4983,6 @@ FT_Size_Request_Type_ :: enum u32 {
 // values.
 FT_Size_Request_Type :: FT_Size_Request_Type_;
 
-// ************************************************************************
-//
 // struct: FT_Size_RequestRec
 //
 // description: A structure to model a size request.
@@ -5312,8 +5022,6 @@ FT_Size_RequestRec_ :: struct {
     vertResolution: FT_UInt;
 }
 
-// ************************************************************************
-//
 // struct: FT_Size_RequestRec
 //
 // description: A structure to model a size request.
@@ -5346,14 +5054,10 @@ FT_Size_RequestRec_ :: struct {
 // 16.16 fractional scaling values, without any further modification, and both `horiResolution` and
 // `vertResolution` are ignored.
 FT_Size_RequestRec :: FT_Size_RequestRec_;
-// ************************************************************************
-//
 // struct: FT_Size_Request
 //
 // description: A handle to a size request structure.
 FT_Size_Request :: *FT_Size_RequestRec_;
-// ************************************************************************
-//
 // function: FT_Request_Size
 //
 // description: Resize the scale of the active @FT_Size object in a face.
@@ -5380,8 +5084,6 @@ FT_Size_Request :: *FT_Size_RequestRec_;
 //
 // Don't use this function if you are using the FreeType cache API.
 FT_Request_Size :: (face: FT_Face, req: FT_Size_Request) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Set_Char_Size
 //
 // description: Call @FT_Request_Size to request the nominal size (in points).
@@ -5415,8 +5117,6 @@ FT_Request_Size :: (face: FT_Face, req: FT_Size_Request) -> FT_Error #c_call #fo
 //
 // Don't use this function if you are using the FreeType cache API.
 FT_Set_Char_Size :: (face: FT_Face, char_width: FT_F26Dot6, char_height: FT_F26Dot6, horz_resolution: FT_UInt, vert_resolution: FT_UInt) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Set_Pixel_Sizes
 //
 // description: Call @FT_Request_Size to request the nominal size (in pixels).
@@ -5437,8 +5137,6 @@ FT_Set_Char_Size :: (face: FT_Face, char_width: FT_F26Dot6, char_height: FT_F26D
 //
 // Don't use this function if you are using the FreeType cache API.
 FT_Set_Pixel_Sizes :: (face: FT_Face, pixel_width: FT_UInt, pixel_height: FT_UInt) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Load_Glyph
 //
 // description: Load a glyph into the glyph slot of a face object.
@@ -5473,8 +5171,6 @@ FT_Set_Pixel_Sizes :: (face: FT_Face, pixel_width: FT_UInt, pixel_height: FT_UIn
 // If you receive `FT_Err_Glyph_Too_Big`, try getting the glyph outline at EM size, then scale it
 // manually and fill it as a graphics operation.
 FT_Load_Glyph :: (face: FT_Face, glyph_index: FT_UInt, load_flags: FT_Int32) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Load_Char
 //
 // description: Load a glyph into the glyph slot of a face object, accessed by its character code.
@@ -5502,8 +5198,6 @@ FT_Load_Glyph :: (face: FT_Face, glyph_index: FT_UInt, load_flags: FT_Int32) -> 
 // If no active cmap is set up (i.e., `face->charmap` is zero), the call to @FT_Get_Char_Index is
 // omitted, and the function behaves identically to @FT_Load_Glyph.
 FT_Load_Char :: (face: FT_Face, char_code: FT_ULong, load_flags: FT_Int32) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Set_Transform
 //
 // description: Set the transformation that is applied to glyph images when they are loaded into a
@@ -5532,8 +5226,6 @@ FT_Load_Char :: (face: FT_Face, char_code: FT_ULong, load_flags: FT_Int32) -> FT
 // Note that this also transforms the `face.glyph.advance` field, but **not** the values in
 // `face.glyph.metrics`.
 FT_Set_Transform :: (face: FT_Face, matrix: *FT_Matrix, delta: *FT_Vector) -> void #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Get_Transform
 //
 // description: Return the transformation that is applied to glyph images when they are loaded into
@@ -5555,8 +5247,6 @@ FT_Set_Transform :: (face: FT_Face, matrix: *FT_Matrix, delta: *FT_Vector) -> vo
 // since: 2.11
 FT_Get_Transform :: (face: FT_Face, matrix: *FT_Matrix, delta: *FT_Vector) -> void #c_call #foreign libfreetype;
 
-// ************************************************************************
-//
 // enum: FT_Render_Mode
 //
 // description: Render modes supported by FreeType~2. Each mode corresponds to a specific type of
@@ -5626,8 +5316,6 @@ FT_Render_Mode_ :: enum u32 {
     FT_RENDER_MODE_MAX :: MAX;
 }
 
-// ************************************************************************
-//
 // enum: FT_Render_Mode
 //
 // description: Render modes supported by FreeType~2. Each mode corresponds to a specific type of
@@ -5680,8 +5368,6 @@ FT_Render_Mode_ :: enum u32 {
 //
 // FT_PIXEL_MODE_MONO. You can use @FT_Bitmap_Convert to transform them into 8-bit pixmaps.
 FT_Render_Mode :: FT_Render_Mode_;
-// ************************************************************************
-//
 // function: FT_Render_Glyph
 //
 // description: Convert a given glyph image to a bitmap. It does so by inspecting the glyph image
@@ -5768,8 +5454,6 @@ FT_Render_Mode :: FT_Render_Mode_;
 // for green and blue.
 FT_Render_Glyph :: (slot: FT_GlyphSlot, render_mode: FT_Render_Mode) -> FT_Error #c_call #foreign libfreetype;
 
-// ************************************************************************
-//
 // enum: FT_Kerning_Mode
 //
 // description: An enumeration to specify the format of kerning values returned by
@@ -5799,8 +5483,6 @@ FT_Kerning_Mode_ :: enum u32 {
     FT_KERNING_UNSCALED :: UNSCALED;
 }
 
-// ************************************************************************
-//
 // enum: FT_Kerning_Mode
 //
 // description: An enumeration to specify the format of kerning values returned by
@@ -5822,8 +5504,6 @@ FT_Kerning_Mode_ :: enum u32 {
 // Both `FT_KERNING_DEFAULT` and `FT_KERNING_UNFITTED` use the current horizontal scaling factor (as
 // set e.g. with @FT_Set_Char_Size) to convert font units to pixels.
 FT_Kerning_Mode :: FT_Kerning_Mode_;
-// ************************************************************************
-//
 // function: FT_Get_Kerning
 //
 // description: Return the kerning vector between two glyphs of the same face.
@@ -5868,8 +5548,6 @@ FT_Kerning_Mode :: FT_Kerning_Mode_;
 // Use @FT_HAS_KERNING to find out whether a font has data that can be extracted with
 // `FT_Get_Kerning`.
 FT_Get_Kerning :: (face: FT_Face, left_glyph: FT_UInt, right_glyph: FT_UInt, kern_mode: FT_UInt, akerning: *FT_Vector) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Get_Track_Kerning
 //
 // description: Return the track kerning for a given face object at a given size.
@@ -5899,8 +5577,6 @@ FT_Get_Kerning :: (face: FT_Face, left_glyph: FT_UInt, right_glyph: FT_UInt, ker
 // Only very few AFM files come with track kerning data; please refer to Adobe's AFM specification
 // for more details.
 FT_Get_Track_Kerning :: (face: FT_Face, point_size: FT_Fixed, degree: FT_Int, akerning: *FT_Fixed) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Select_Charmap
 //
 // description: Select a given charmap by its encoding tag (as listed in `freetype.h`).
@@ -5920,8 +5596,6 @@ FT_Get_Track_Kerning :: (face: FT_Face, point_size: FT_Fixed, degree: FT_Int, ak
 // special code to select the one that covers Unicode best ('best' in the sense that a UCS-4 cmap is
 // preferred to a UCS-2 cmap). It is thus preferable to @FT_Set_Charmap in this case.
 FT_Select_Charmap :: (face: FT_Face, encoding: FT_Encoding) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Set_Charmap
 //
 // description: Select a given charmap for character code to glyph index mapping.
@@ -5940,8 +5614,6 @@ FT_Select_Charmap :: (face: FT_Face, encoding: FT_Encoding) -> FT_Error #c_call 
 // It also fails if an OpenType type~14 charmap is selected (which doesn't map character codes to
 // glyph indices at all).
 FT_Set_Charmap :: (face: FT_Face, charmap: FT_CharMap) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Get_Charmap_Index
 //
 // description: Retrieve index of a given charmap.
@@ -5952,8 +5624,6 @@ FT_Set_Charmap :: (face: FT_Face, charmap: FT_CharMap) -> FT_Error #c_call #fore
 // return: The index into the array of character maps within the face to which `charmap` belongs. If
 // an error occurs, -1 is returned.
 FT_Get_Charmap_Index :: (charmap: FT_CharMap) -> FT_Int #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Get_Char_Index
 //
 // description: Return the glyph index of a given character code. This function uses the currently
@@ -5976,8 +5646,6 @@ FT_Get_Charmap_Index :: (charmap: FT_CharMap) -> FT_Int #c_call #foreign libfree
 // at index~0 and whatever was there will be moved to the last index -- Type~42 fonts are considered
 // invalid under this condition.
 FT_Get_Char_Index :: (face: FT_Face, charcode: FT_ULong) -> FT_UInt #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Get_First_Char
 //
 // description: Return the first character code in the current charmap of a given face, together
@@ -6016,8 +5684,6 @@ FT_Get_Char_Index :: (face: FT_Face, charcode: FT_ULong) -> FT_UInt #c_call #for
 // Note that `*agindex` is set to~0 if the charmap is empty. The result itself can be~0 in two
 // cases: if the charmap is empty or if the value~0 is the first valid character code.
 FT_Get_First_Char :: (face: FT_Face, agindex: *FT_UInt) -> FT_ULong #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Get_Next_Char
 //
 // description: Return the next character code in the current charmap of a given face following the
@@ -6039,8 +5705,6 @@ FT_Get_First_Char :: (face: FT_Face, agindex: *FT_UInt) -> FT_ULong #c_call #for
 //
 // Note that `*agindex` is set to~0 when there are no more codes in the charmap.
 FT_Get_Next_Char :: (face: FT_Face, char_code: FT_ULong, agindex: *FT_UInt) -> FT_ULong #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Face_Properties
 //
 // description: Set or override certain (library or module-wide) properties on a face-by-face basis.
@@ -6114,8 +5778,6 @@ FT_Get_Next_Char :: (face: FT_Face, char_code: FT_ULong, agindex: *FT_UInt) -> F
 //
 // since: 2.8
 FT_Face_Properties :: (face: FT_Face, num_properties: FT_UInt, properties: *FT_Parameter) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Get_Name_Index
 //
 // description: Return the glyph index of a given glyph name. This only works for those faces where
@@ -6138,8 +5800,6 @@ FT_Face_Properties :: (face: FT_Face, num_properties: FT_UInt, properties: *FT_P
 // not defined in `ftoption.h`: It then works only for fonts that actually embed glyph names (which
 // many recent OpenType fonts do not).
 FT_Get_Name_Index :: (face: FT_Face, glyph_name: *FT_String) -> FT_UInt #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Get_Glyph_Name
 //
 // description: Retrieve the ASCII name of a given glyph in a face. This only works for those faces
@@ -6173,8 +5833,6 @@ FT_Get_Name_Index :: (face: FT_Face, glyph_name: *FT_String) -> FT_UInt #c_call 
 // not defined in `ftoption.h`: It then works only for fonts that actually embed glyph names (which
 // many recent OpenType fonts do not).
 FT_Get_Glyph_Name :: (face: FT_Face, glyph_index: FT_UInt, buffer: FT_Pointer, buffer_max: FT_UInt) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Get_Postscript_Name
 //
 // description: Retrieve the ASCII PostScript name of a given face, if available. This only works
@@ -6200,8 +5858,6 @@ FT_Get_Glyph_Name :: (face: FT_Face, glyph_index: FT_UInt, buffer: FT_Pointer, b
 // is the default named instance). If @FT_IS_VARIATION returns true, the algorithmically derived
 // PostScript name is provided, not looking up special entries for named instances.
 FT_Get_Postscript_Name :: (face: FT_Face) -> *u8 #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Get_SubGlyph_Info
 //
 // description: Retrieve a description of a given subglyph. Only use it if `glyph->format` is
@@ -6238,8 +5894,6 @@ FT_Get_Postscript_Name :: (face: FT_Face) -> *u8 #c_call #foreign libfreetype;
 //     https://learn.microsoft.com/typography/opentype/spec/glyf#composite-glyph-description
 // ```
 FT_Get_SubGlyph_Info :: (glyph: FT_GlyphSlot, sub_index: FT_UInt, p_index: *FT_Int, p_flags: *FT_UInt, p_arg1: *FT_Int, p_arg2: *FT_Int, p_transform: *FT_Matrix) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Get_FSType_Flags
 //
 // description: Return the `fsType` flags for a font.
@@ -6254,8 +5908,6 @@ FT_Get_SubGlyph_Info :: (glyph: FT_GlyphSlot, sub_index: FT_UInt, p_index: *FT_I
 //
 // since: 2.3.8
 FT_Get_FSType_Flags :: (face: FT_Face) -> FT_UShort #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Face_GetCharVariantIndex
 //
 // description: Return the glyph index of a given character code as modified by the variation
@@ -6283,8 +5935,6 @@ FT_Get_FSType_Flags :: (face: FT_Face) -> FT_UShort #c_call #foreign libfreetype
 //
 // since: 2.3.6
 FT_Face_GetCharVariantIndex :: (face: FT_Face, charcode: FT_ULong, variantSelector: FT_ULong) -> FT_UInt #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Face_GetCharVariantIsDefault
 //
 // description: Check whether this variation of this Unicode character is the one to be found in the
@@ -6306,8 +5956,6 @@ FT_Face_GetCharVariantIndex :: (face: FT_Face, charcode: FT_ULong, variantSelect
 //
 // since: 2.3.6
 FT_Face_GetCharVariantIsDefault :: (face: FT_Face, charcode: FT_ULong, variantSelector: FT_ULong) -> FT_Int #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Face_GetVariantSelectors
 //
 // description: Return a zero-terminated list of Unicode variation selectors found in the font.
@@ -6323,8 +5971,6 @@ FT_Face_GetCharVariantIsDefault :: (face: FT_Face, charcode: FT_ULong, variantSe
 //
 // since: 2.3.6
 FT_Face_GetVariantSelectors :: (face: FT_Face) -> *FT_UInt32 #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Face_GetVariantsOfChar
 //
 // description: Return a zero-terminated list of Unicode variation selectors found for the specified
@@ -6344,8 +5990,6 @@ FT_Face_GetVariantSelectors :: (face: FT_Face) -> *FT_UInt32 #c_call #foreign li
 //
 // since: 2.3.6
 FT_Face_GetVariantsOfChar :: (face: FT_Face, charcode: FT_ULong) -> *FT_UInt32 #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Face_GetCharsOfVariant
 //
 // description: Return a zero-terminated list of Unicode character codes found for the specified
@@ -6366,8 +6010,6 @@ FT_Face_GetVariantsOfChar :: (face: FT_Face, charcode: FT_ULong) -> *FT_UInt32 #
 //
 // since: 2.3.6
 FT_Face_GetCharsOfVariant :: (face: FT_Face, variantSelector: FT_ULong) -> *FT_UInt32 #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_MulDiv
 //
 // description: Compute `(a*b)/c` with maximum accuracy, using a 64-bit intermediate integer
@@ -6388,8 +6030,6 @@ FT_Face_GetCharsOfVariant :: (face: FT_Face, variantSelector: FT_ULong) -> *FT_U
 // return: The result of `(a*b)/c`. This function never traps when trying to divide by zero; it
 // simply returns 'MaxInt' or 'MinInt' depending on the signs of `a` and `b`.
 FT_MulDiv :: (a: FT_Long, b: FT_Long, c: FT_Long) -> FT_Long #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_MulFix
 //
 // description: Compute `(a*b)/0x10000` with maximum accuracy. Its main use is to multiply a given
@@ -6412,8 +6052,6 @@ FT_MulDiv :: (a: FT_Long, b: FT_Long, c: FT_Long) -> FT_Long #c_call #foreign li
 // As a conclusion, always try to place a 16.16 factor as the _second_ argument of this function;
 // this can make a great difference.
 FT_MulFix :: (a: FT_Long, b: FT_Long) -> FT_Long #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_DivFix
 //
 // description: Compute `(a*0x10000)/b` with maximum accuracy. Its main use is to divide a given
@@ -6427,8 +6065,6 @@ FT_MulFix :: (a: FT_Long, b: FT_Long) -> FT_Long #c_call #foreign libfreetype;
 //
 // return: The result of `(a*0x10000)/b`.
 FT_DivFix :: (a: FT_Long, b: FT_Long) -> FT_Long #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_RoundFix
 //
 // description: Round a 16.16 fixed number.
@@ -6440,8 +6076,6 @@ FT_DivFix :: (a: FT_Long, b: FT_Long) -> FT_Long #c_call #foreign libfreetype;
 //
 // note: The function uses wrap-around arithmetic.
 FT_RoundFix :: (a: FT_Fixed) -> FT_Fixed #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_CeilFix
 //
 // description: Compute the smallest following integer of a 16.16 fixed number.
@@ -6453,8 +6087,6 @@ FT_RoundFix :: (a: FT_Fixed) -> FT_Fixed #c_call #foreign libfreetype;
 //
 // note: The function uses wrap-around arithmetic.
 FT_CeilFix :: (a: FT_Fixed) -> FT_Fixed #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_FloorFix
 //
 // description: Compute the largest previous integer of a 16.16 fixed number.
@@ -6464,8 +6096,6 @@ FT_CeilFix :: (a: FT_Fixed) -> FT_Fixed #c_call #foreign libfreetype;
 //
 // return: `a` rounded towards minus infinity.
 FT_FloorFix :: (a: FT_Fixed) -> FT_Fixed #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Vector_Transform
 //
 // description: Transform a single vector through a 2x2 matrix.
@@ -6478,8 +6108,6 @@ FT_FloorFix :: (a: FT_Fixed) -> FT_Fixed #c_call #foreign libfreetype;
 //
 // note: The result is undefined if either `vector` or `matrix` is invalid.
 FT_Vector_Transform :: (vector: *FT_Vector, matrix: *FT_Matrix) -> void #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Library_Version
 //
 // description: Return the version of the FreeType library being used. This is useful when
@@ -6504,8 +6132,6 @@ FT_Vector_Transform :: (vector: *FT_Vector, matrix: *FT_Matrix) -> void #c_call 
 // In such cases, the library version might not be available before the library object has been
 // created.
 FT_Library_Version :: (library: FT_Library, amajor: *FT_Int, aminor: *FT_Int, apatch: *FT_Int) -> void #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Face_CheckTrueTypePatents
 //
 // description: Deprecated, does nothing.
@@ -6519,8 +6145,6 @@ FT_Library_Version :: (library: FT_Library, amajor: *FT_Int, aminor: *FT_Int, ap
 //
 // since: 2.3.5
 FT_Face_CheckTrueTypePatents :: (face: FT_Face) -> FT_Bool #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Face_SetUnpatentedHinting
 //
 // description: Deprecated, does nothing.
@@ -6538,8 +6162,6 @@ FT_Face_CheckTrueTypePatents :: (face: FT_Face) -> FT_Bool #c_call #foreign libf
 // since: 2.3.5
 FT_Face_SetUnpatentedHinting :: (face: FT_Face, value: FT_Bool) -> FT_Bool #c_call #foreign libfreetype;
 
-// ************************************************************************
-//
 // struct: TT_Header
 //
 // description: A structure to model a TrueType font header table. All fields follow the OpenType
@@ -6565,8 +6187,6 @@ TT_Header_ :: struct {
     Glyph_Data_Format: FT_Short;
 }
 
-// ************************************************************************
-//
 // struct: TT_Header
 //
 // description: A structure to model a TrueType font header table. All fields follow the OpenType
@@ -6574,8 +6194,6 @@ TT_Header_ :: struct {
 // first the upper then the lower 32~bits.
 TT_Header :: TT_Header_;
 
-// ************************************************************************
-//
 // struct: TT_HoriHeader
 //
 // description: A structure to model a TrueType horizontal header, the 'hhea' table, as well as the
@@ -6680,8 +6298,6 @@ TT_HoriHeader_ :: struct {
     short_metrics: *void;
 }
 
-// ************************************************************************
-//
 // struct: TT_HoriHeader
 //
 // description: A structure to model a TrueType horizontal header, the 'hhea' table, as well as the
@@ -6767,8 +6383,6 @@ TT_HoriHeader_ :: struct {
 // `caret_Slope_Rise`, `caret_Slope_Run`, and `caret_Offset`.
 TT_HoriHeader :: TT_HoriHeader_;
 
-// ************************************************************************
-//
 // struct: TT_VertHeader
 //
 // description: A structure used to model a TrueType vertical header, the 'vhea' table, as well as
@@ -6873,8 +6487,6 @@ TT_VertHeader_ :: struct {
     short_metrics: *void;
 }
 
-// ************************************************************************
-//
 // struct: TT_VertHeader
 //
 // description: A structure used to model a TrueType vertical header, the 'vhea' table, as well as
@@ -6960,8 +6572,6 @@ TT_VertHeader_ :: struct {
 // `Descender`, `Line_Gap`, `caret_Slope_Rise`, `caret_Slope_Run`, and `caret_Offset`.
 TT_VertHeader :: TT_VertHeader_;
 
-// ************************************************************************
-//
 // struct: TT_OS2
 //
 // description: A structure to model a TrueType 'OS/2' table. All fields comply to the OpenType
@@ -7021,8 +6631,6 @@ TT_OS2_ :: struct {
     usUpperOpticalPointSize: FT_UShort; // in twips (1/20 points)
 }
 
-// ************************************************************************
-//
 // struct: TT_OS2
 //
 // description: A structure to model a TrueType 'OS/2' table. All fields comply to the OpenType
@@ -7041,8 +6649,6 @@ TT_OS2_ :: struct {
 // Possible values for bits in the `ulUnicodeRangeX` fields are given by the @TT_UCR_XXX macros.
 TT_OS2 :: TT_OS2_;
 
-// ************************************************************************
-//
 // struct: TT_Postscript
 //
 // description: A structure to model a TrueType 'post' table. All fields comply to the OpenType
@@ -7064,8 +6670,6 @@ TT_Postscript_ :: struct {
     maxMemType1: FT_ULong;
 }
 
-// ************************************************************************
-//
 // struct: TT_Postscript
 //
 // description: A structure to model a TrueType 'post' table. All fields comply to the OpenType
@@ -7077,8 +6681,6 @@ TT_Postscript_ :: struct {
 // `underlinePosition` and `underlineThickness`.
 TT_Postscript :: TT_Postscript_;
 
-// ************************************************************************
-//
 // struct: TT_PCLT
 //
 // description: A structure to model a TrueType 'PCLT' table. All fields comply to the OpenType
@@ -7101,16 +6703,12 @@ TT_PCLT_ :: struct {
     Reserved: FT_Byte;
 }
 
-// ************************************************************************
-//
 // struct: TT_PCLT
 //
 // description: A structure to model a TrueType 'PCLT' table. All fields comply to the OpenType
 // specification.
 TT_PCLT :: TT_PCLT_;
 
-// ************************************************************************
-//
 // struct: TT_MaxProfile
 //
 // description: The maximum profile ('maxp') table contains many max values, which can be used to
@@ -7190,8 +6788,6 @@ TT_MaxProfile_ :: struct {
     maxComponentDepth: FT_UShort;
 }
 
-// ************************************************************************
-//
 // struct: TT_MaxProfile
 //
 // description: The maximum profile ('maxp') table contains many max values, which can be used to
@@ -7255,8 +6851,6 @@ TT_MaxProfile_ :: struct {
 // note: This structure is only used during font loading.
 TT_MaxProfile :: TT_MaxProfile_;
 
-// ************************************************************************
-//
 // enum: FT_Sfnt_Tag
 //
 // description: An enumeration to specify indices of SFNT tables loaded and parsed by FreeType
@@ -7304,8 +6898,6 @@ FT_Sfnt_Tag_ :: enum u32 {
     FT_SFNT_MAX :: MAX;
 }
 
-// ************************************************************************
-//
 // enum: FT_Sfnt_Tag
 //
 // description: An enumeration to specify indices of SFNT tables loaded and parsed by FreeType
@@ -7334,8 +6926,6 @@ FT_Sfnt_Tag_ :: enum u32 {
 // FT_SFNT_PCLT ::
 //     To access the font's @TT_PCLT structure.
 FT_Sfnt_Tag :: FT_Sfnt_Tag_;
-// ************************************************************************
-//
 // function: FT_Get_Sfnt_Table
 //
 // description: Return a pointer to a given SFNT table stored within a face.
@@ -7366,8 +6956,6 @@ FT_Sfnt_Tag :: FT_Sfnt_Tag_;
 //       (TT_VertHeader*)FT_Get_Sfnt_Table( face, FT_SFNT_VHEA );
 // ```
 FT_Get_Sfnt_Table :: (face: FT_Face, tag: FT_Sfnt_Tag) -> *void #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Load_Sfnt_Table
 //
 // description: Load any SFNT font table into client memory.
@@ -7428,8 +7016,6 @@ FT_Get_Sfnt_Table :: (face: FT_Face, tag: FT_Sfnt_Tag) -> *void #c_call #foreign
 // limited to @FT_Get_Sfnt_Table. Reason is that those structures depend on the processor
 // architecture, with varying size (e.g. 32bit vs. 64bit) or order (big endian vs. little endian).
 FT_Load_Sfnt_Table :: (face: FT_Face, tag: FT_ULong, offset: FT_Long, buffer: *FT_Byte, length: *FT_ULong) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Sfnt_Table_Info
 //
 // description: Return information on an SFNT table.
@@ -7454,8 +7040,6 @@ FT_Load_Sfnt_Table :: (face: FT_Face, tag: FT_ULong, offset: FT_Long, buffer: *F
 //
 // note: While parsing fonts, FreeType handles SFNT tables with length zero as missing.
 FT_Sfnt_Table_Info :: (face: FT_Face, table_index: FT_UInt, tag: *FT_ULong, length: *FT_ULong) -> FT_Error #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Get_CMap_Language_ID
 //
 // description: Return cmap language ID as specified in the OpenType standard. Definitions of
@@ -7469,8 +7053,6 @@ FT_Sfnt_Table_Info :: (face: FT_Face, table_index: FT_UInt, tag: *FT_ULong, leng
 //
 // For a format~14 cmap (to access Unicode IVS), the return value is 0xFFFFFFFF.
 FT_Get_CMap_Language_ID :: (charmap: FT_CharMap) -> FT_ULong #c_call #foreign libfreetype;
-// ************************************************************************
-//
 // function: FT_Get_CMap_Format
 //
 // description: Return the format of an SFNT 'cmap' table.

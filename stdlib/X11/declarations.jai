@@ -4192,8 +4192,6 @@ XAnyEvent :: struct {
     window: Window; // window on which event was requested in event mask
 }
 
-// *************************************************************
-//
 // GenericEvent. This event is the standard event for all newer extensions.
 XGenericEvent :: struct {
     type: s32 #align 8; // of event. Always GenericEvent
@@ -6097,16 +6095,13 @@ XkbResizeKeySyms :: (unknown0: XkbDescPtr, unknown1: s32, unknown2: s32) -> *Key
 XkbResizeKeyActions :: (unknown0: XkbDescPtr, unknown1: s32, unknown2: s32) -> *XkbAction #c_call #foreign libX11;
 XkbChangeTypesOfKey :: (unknown0: XkbDescPtr, unknown1: s32, unknown2: s32, unknown3: u32, unknown4: *s32, unknown5: XkbMapChangesPtr) -> s32 #c_call #foreign libX11;
 XkbChangeKeycodeRange :: (unknown0: XkbDescPtr, unknown1: s32, unknown2: s32, unknown3: XkbChangesPtr) -> s32 #c_call #foreign libX11;
-// *====================================================================**
 XkbListComponents :: (unknown0: *Display, unknown1: u32, unknown2: XkbComponentNamesPtr, unknown3: *s32) -> XkbComponentListPtr #c_call #foreign libX11;
 XkbFreeComponentList :: (unknown0: XkbComponentListPtr) -> void #c_call #foreign libX11;
 XkbGetKeyboard :: (unknown0: *Display, unknown1: u32, unknown2: u32) -> XkbDescPtr #c_call #foreign libX11;
 XkbGetKeyboardByName :: (unknown0: *Display, unknown1: u32, unknown2: XkbComponentNamesPtr, unknown3: u32, unknown4: u32, unknown5: s32) -> XkbDescPtr #c_call #foreign libX11;
-// *====================================================================**
 XkbKeyTypesForCoreSymbols :: (unknown0: XkbDescPtr, unknown1: s32, unknown2: *KeySym, unknown3: u32, unknown4: *s32, unknown5: *KeySym) -> s32 #c_call #foreign libX11;
 XkbApplyCompatMapToKey :: (unknown0: XkbDescPtr, unknown1: KeyCode, unknown2: XkbChangesPtr) -> s32 #c_call #foreign libX11;
 XkbUpdateMapFromCore :: (unknown0: XkbDescPtr, unknown1: KeyCode, unknown2: s32, unknown3: s32, unknown4: *KeySym, unknown5: XkbChangesPtr) -> s32 #c_call #foreign libX11;
-// *====================================================================**
 XkbAddDeviceLedInfo :: (unknown0: XkbDeviceInfoPtr, unknown1: u32, unknown2: u32) -> XkbDeviceLedInfoPtr #c_call #foreign libX11;
 XkbResizeDeviceButtonActions :: (unknown0: XkbDeviceInfoPtr, unknown1: u32) -> s32 #c_call #foreign libX11;
 XkbAllocDeviceInfo :: (unknown0: u32, unknown1: u32, unknown2: u32) -> XkbDeviceInfoPtr #c_call #foreign libX11;
@@ -6120,30 +6115,16 @@ XkbSetDeviceInfo :: (unknown0: *Display, unknown1: u32, unknown2: XkbDeviceInfoP
 XkbChangeDeviceInfo :: (unknown0: *Display, unknown1: XkbDeviceInfoPtr, unknown2: XkbDeviceChangesPtr) -> s32 #c_call #foreign libX11;
 XkbSetDeviceLedInfo :: (unknown0: *Display, unknown1: XkbDeviceInfoPtr, unknown2: u32, unknown3: u32, unknown4: u32) -> s32 #c_call #foreign libX11;
 XkbSetDeviceButtonActions :: (unknown0: *Display, unknown1: XkbDeviceInfoPtr, unknown2: u32, unknown3: u32) -> s32 #c_call #foreign libX11;
-// *====================================================================**
 XkbToControl :: (unknown0: u8) -> u8 #c_call #foreign libX11;
-// *====================================================================**
 XkbSetDebuggingFlags :: (unknown0: *Display, unknown1: u32, unknown2: u32, unknown3: *u8, unknown4: u32, unknown5: u32, unknown6: *u32, unknown7: *u32) -> s32 #c_call #foreign libX11;
 XkbApplyVirtualModChanges :: (unknown0: XkbDescPtr, unknown1: u32, unknown2: XkbChangesPtr) -> s32 #c_call #foreign libX11;
 XkbUpdateActionVirtualMods :: (unknown0: XkbDescPtr, unknown1: *XkbAction, unknown2: u32) -> s32 #c_call #foreign libX11;
 XkbUpdateKeyTypeVirtualMods :: (unknown0: XkbDescPtr, unknown1: XkbKeyTypePtr, unknown2: u32, unknown3: XkbChangesPtr) -> void #c_call #foreign libX11;
-// **************************************************************
-//
 // Memory Management
-//
-// **************************************************************
 Xpermalloc :: (unknown0: u32) -> *u8 #c_call #foreign libX11;
-// **************************************************************
-//
 // Quark Management
-//
-// **************************************************************
 XrmQuark :: s32;
-// **************************************************************
-//
 // Quark Management
-//
-// **************************************************************
 XrmQuarkList :: *s32;
 XrmString :: *u8;
 // find quark for string, create new quark if none already exists
@@ -6152,36 +6133,20 @@ XrmPermStringToQuark :: (unknown0: *u8) -> XrmQuark #c_call #foreign libX11;
 // find string for quark
 XrmQuarkToString :: (unknown0: XrmQuark) -> XrmString #c_call #foreign libX11;
 XrmUniqueQuark :: () -> XrmQuark #c_call #foreign libX11;
-// **************************************************************
-//
 // Conversion of Strings to Lists
-//
-// **************************************************************
 XrmBinding :: u32;
 XrmBindTightly :: 0;
 XrmBindLoosely :: 1;
-// **************************************************************
-//
 // Conversion of Strings to Lists
-//
-// **************************************************************
 XrmBindingList :: *XrmBinding;
 XrmStringToQuarkList :: (unknown0: *u8, unknown1: XrmQuarkList) -> void #c_call #foreign libX11;
 XrmStringToBindingQuarkList :: (unknown0: *u8, unknown1: XrmBindingList, unknown2: XrmQuarkList) -> void #c_call #foreign libX11;
-// **************************************************************
-//
 // Name and Class lists.
-//
-// **************************************************************
 XrmName :: XrmQuark;
 XrmNameList :: XrmQuarkList;
 XrmClass :: XrmQuark;
 XrmClassList :: XrmQuarkList;
-// **************************************************************
-//
 // Resource Representation Types and Values
-//
-// **************************************************************
 XrmRepresentation :: XrmQuark;
 
 XrmValue :: struct {
@@ -6190,11 +6155,7 @@ XrmValue :: struct {
 }
 
 XrmValuePtr :: *XrmValue;
-// **************************************************************
-//
 // Resource Manager Functions
-//
-// **************************************************************
 XrmHashBucket :: *_XrmHashBucketRec;
 XrmHashTable :: *XrmHashBucket;
 XrmSearchList :: *XrmHashTable;
@@ -6219,11 +6180,7 @@ XrmMergeDatabases :: (unknown0: XrmDatabase, unknown1: *XrmDatabase) -> void #c_
 XrmCombineDatabase :: (unknown0: XrmDatabase, unknown1: *XrmDatabase, unknown2: s32) -> void #c_call #foreign libX11;
 XrmEnumerateDatabase :: (unknown0: XrmDatabase, unknown1: XrmNameList, unknown2: XrmClassList, unknown3: s32, unknown4: (unknown0: *XrmDatabase, unknown1: XrmBindingList, unknown2: XrmQuarkList, unknown3: *XrmRepresentation, unknown4: *XrmValue, unknown5: XPointer) -> s32 #c_call, unknown5: XPointer) -> s32 #c_call #foreign libX11;
 XrmLocaleOfDatabase :: (unknown0: XrmDatabase) -> *u8 #c_call #foreign libX11;
-// **************************************************************
-//
 // Command line option mapping to resource entries
-//
-// **************************************************************
 XrmOptionKind :: u32;
 XrmoptionNoArg :: 0; // Value is specified in OptionDescRec.value
 XrmoptionIsArg :: 1; // Value is the option string itself
