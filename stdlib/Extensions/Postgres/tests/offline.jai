@@ -25,6 +25,7 @@ Base64 :: #import "Base64";
 main :: () {
     test_urls();
     test_conninfo();
+    test_conninfo_empty();
     test_require_auth();
     test_saslprep();
     test_scram();
@@ -164,6 +165,58 @@ test_urls :: () {
 
         Pg.free_error(*error);
     }
+}
+
+// A `Conninfo.{}` has nothing set, and setting an option in one makes room for every keyword.
+test_conninfo_empty :: () {
+    empty: Pg.Conninfo;
+    value, set := Pg.conninfo_get(empty, "host");
+
+    assert(value == "" && !set);
+
+    config, error := Pg.config_from_conninfo(empty);
+    blank, blank_error := Pg.parse_conninfo("");
+
+    assert(error.kind == .NONE && blank_error.kind == .NONE);
+    assert(config.host == blank.host && config.port == blank.port && config.user == blank.user && config.hosts.count == blank.hosts.count);
+    Pg.free_config(*config);
+    Pg.free_config(*blank);
+
+    info: Pg.Conninfo;
+
+    assert(Pg.conninfo_set(*info, "port", "5433"));
+    assert(Pg.conninfo_set(*info, "host", "db"));
+    value, set = Pg.conninfo_get(info, "host");
+    assert(value == "db" && set);
+    _, set = Pg.conninfo_get(info, "user");
+    assert(!set);
+
+    config, error = Pg.config_from_conninfo(info);
+
+    assert(error.kind == .NONE && config.host == "db" && config.port == 5433);
+    Pg.free_config(*config);
+    Pg.free_conninfo(*info);
+
+    // Short arrays: the slots past their ends are unset, and setting one keeps what was there.
+    short: Pg.Conninfo;
+    short.values = NewArray(2, string);
+    short.is_set = NewArray(1, bool);
+    short.values[1] = copy_string("u");
+    short.is_set[0] = true;
+    short.values[0] = copy_string("svc");
+
+    value, set = Pg.conninfo_get(short, "service");
+    assert(value == "svc" && set);
+    _, set = Pg.conninfo_get(short, "user");
+    assert(!set);
+    assert(Pg.conninfo_set(*short, "dbname", "app"));
+    value, set = Pg.conninfo_get(short, "dbname");
+    assert(value == "app" && set);
+    value, set = Pg.conninfo_get(short, "service");
+    assert(value == "svc" && set);
+    _, set = Pg.conninfo_get(short, "user");
+    assert(!set);
+    Pg.free_conninfo(*short);
 }
 
 test_conninfo :: () {
