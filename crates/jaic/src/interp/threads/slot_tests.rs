@@ -281,6 +281,31 @@ pub(in crate::interp) use posix_slot_tests;
 
 posix_slot_tests!(slots_after);
 
+/// The same for a program with 4-byte pointers, whose `pthread_t` keeps only the low 32 bits of
+/// a handle, on any compiler.
+mod four_byte_handles {
+    use super::*;
+    use crate::target::{TargetCpu, TargetOs, select_os_cpu};
+
+    fn slots_after(source: &str) -> usize {
+        let mut options = Options::host();
+
+        select_os_cpu(&mut options, Some(TargetOs::Linux), Some(TargetCpu::X86));
+        options.runtime_support = false;
+        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
+        let source = format!("{source}\n#assert check();\n");
+
+        if let Err(error) = compiler.compile_sources(&[ProgramSource::String(source)]) {
+            panic!("{}", error.render(&compiler.src.sources));
+        }
+
+        let shared = compiler.ct.interp.shared.as_ref().unwrap().clone();
+        shared.lock().threads.len()
+    }
+
+    posix_slot_tests!(slots_after);
+}
+
 const WIN32: &str = r"
 CreateThread :: (security:*void, stack:u64, entry:*void, argument:*void, flags:u32, id:*u32)->u64 #foreign;
 WaitForSingleObject :: (handle:u64, milliseconds:u32)->u32 #foreign;

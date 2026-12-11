@@ -197,8 +197,9 @@ pub(super) struct InlineSched {
 }
 
 impl InlineSched {
-    fn new() -> Self {
-        let mut slots = Slots::default();
+    /// For a program whose thread handles are `handle_size` bytes.
+    fn new(handle_size: u8) -> Self {
+        let mut slots = Slots::new(handle_size);
 
         slots.acquire();
         InlineSched {
@@ -350,8 +351,10 @@ impl Interp {
     }
 
     fn isched(&mut self) -> &mut InlineSched {
+        let handle_size = self.layout.pointer_size;
+
         self.isched
-            .get_or_insert_with(|| Box::new(InlineSched::new()))
+            .get_or_insert_with(|| Box::new(InlineSched::new(handle_size)))
     }
 
     /// Whether the running thread may suspend: only in the outermost `Interp::call`, where every
@@ -1042,7 +1045,7 @@ mod tests {
 
     #[test]
     fn scans_visit_only_threads_that_have_not_finished() {
-        let mut sched = InlineSched::new();
+        let mut sched = InlineSched::new(8);
         let ids: Vec<usize> = (0..3)
             .map(|n| sched.add(ThreadRec::new(FuncId(0), n, State::Pending)))
             .collect();

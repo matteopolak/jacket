@@ -11,12 +11,13 @@ use crate::interp::thread_sync::{CondQueues, Mutexes, Slots};
 use crate::interp::{HashMap, Interp, Program, Trap, native};
 
 impl Shared {
-    /// A scheduler whose only thread (0, the caller) holds the baton.
-    pub(super) fn new(interp: usize) -> Arc<Shared> {
+    /// A scheduler whose only thread (0, the caller) holds the baton, for a program whose
+    /// thread handles are `handle_size` bytes.
+    pub(super) fn new(interp: usize, handle_size: u8) -> Arc<Shared> {
         let mut main = GThread::new(false, None);
 
         main.native_pthread = pthread::current();
-        let mut slots = Slots::default();
+        let mut slots = Slots::new(handle_size);
 
         slots.acquire();
         Arc::new(Shared {
@@ -383,7 +384,7 @@ mod native_handoff_tests {
 
     #[test]
     fn a_blocking_native_wait_hands_available_work_to_a_peer_before_calling_c() {
-        let shared = Shared::new(17);
+        let shared = Shared::new(17, 8);
 
         shared.lock().add(GThread::new(false, None));
         let caller = shared.enter_native(17, true);
@@ -400,7 +401,7 @@ mod native_handoff_tests {
 
     #[test]
     fn a_short_native_call_retains_the_existing_fast_call_policy() {
-        let shared = Shared::new(17);
+        let shared = Shared::new(17, 8);
 
         shared.lock().add(GThread::new(false, None));
         assert_eq!(shared.enter_native(17, false), 0);
@@ -413,7 +414,7 @@ mod native_handoff_tests {
 
     #[test]
     fn cancellation_is_observed_when_a_blocking_native_call_returns() {
-        let shared = Shared::new(17);
+        let shared = Shared::new(17, 8);
         let caller = shared.enter_native(17, true);
 
         shared.stop();
@@ -428,7 +429,7 @@ mod native_handoff_tests {
     fn a_reentrant_blocking_callback_returns_to_the_existing_short_call_policy() {
         let mut interp = Box::new(Interp::native(crate::layout::DataLayout::host()));
         let pointer = std::ptr::from_mut::<Interp>(&mut interp) as usize;
-        let shared = Shared::new(pointer);
+        let shared = Shared::new(pointer, 8);
         let program = Program::default();
         let caller = shared.enter_native(pointer, true);
 
@@ -453,7 +454,7 @@ mod native_handoff_tests {
 
     #[test]
     fn a_blocking_call_with_no_peer_reacquires_after_return() {
-        let shared = Shared::new(17);
+        let shared = Shared::new(17, 8);
         let caller = shared.enter_native(17, true);
 
         assert_eq!(shared.lock().current, None);

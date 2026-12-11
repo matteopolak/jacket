@@ -41,7 +41,10 @@ impl Interp {
             return shared.clone();
         }
 
-        let shared = Shared::new(std::ptr::from_mut::<Interp>(self) as usize);
+        let shared = Shared::new(
+            std::ptr::from_mut::<Interp>(self) as usize,
+            self.layout.pointer_size,
+        );
 
         self.shared = Some(shared.clone());
         // Another thread may want the baton from now on.
