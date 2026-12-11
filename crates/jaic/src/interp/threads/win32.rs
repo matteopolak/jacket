@@ -205,12 +205,8 @@ impl Interp {
                     return Some(self.trap("custom thread security attributes are unsupported by the managed interpreter"));
                 }
 
-                if arg(1) != 0 {
-                    return Some(self.trap(
-                        "custom thread stack sizes are unsupported by the managed interpreter",
-                    ));
-                }
-
+                // The stack size is a request for the native stack; the interpreter gives a managed
+                // thread its own stack, as it does for `pthread_attr_setstacksize`.
                 if arg(4) & !(4 | 0x10000) != 0 {
                     return Some(self.trap("unsupported managed thread creation flags"));
                 }
