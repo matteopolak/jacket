@@ -17,6 +17,7 @@ use super::{R, unsupported};
 
 mod arith;
 mod intrinsic;
+mod wide_int;
 
 /// The largest copy or zero fill written as loads and stores rather than a C library call.
 const INLINE_COPY_MAX: u64 = 64;

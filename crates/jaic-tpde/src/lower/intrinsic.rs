@@ -299,6 +299,36 @@ impl Fx<'_, '_> {
 
                 vec![(mask, Ty::I64)]
             }
+            Intrinsic::WideInt(op, signed) => self.wide_int(op, signed, args)?,
+            Intrinsic::ByteLookup(width) => {
+                // pshufb one byte at a time (baseline x86-64 has no SSSE3); every 16-byte block
+                // of the indices looks up the one table.
+                let (dst, table, indices) = (
+                    self.get_i64(args[0])?,
+                    self.get_i64(args[1])?,
+                    self.get_i64(args[2])?,
+                );
+                let f = &mut self.f;
+
+                for k in 0..u64::from(width) {
+                    let at = f.offset(indices, k);
+                    let index = f.load(Ty::I8, at);
+                    let index = f.conv(jai::Conv::ZExt, Ty::I8, Ty::I64, index);
+                    let fifteen = f.konst(Ty::I64, 15);
+                    let low = f.bin(jai::Bin::And, Ty::I64, index, fifteen);
+                    let entry = f.bin(jai::Bin::Add, Ty::I64, table, low);
+                    let found = f.load(Ty::I8, entry);
+                    let sixteen = f.konst(Ty::I64, 16);
+                    let inside = f.cmp(jai::Cmp::ULt, Ty::I64, index, sixteen);
+                    let zero = f.konst(Ty::I8, 0);
+                    let out = f.select(Ty::I8, inside, found, zero);
+                    let to = f.offset(dst, k);
+
+                    f.store(Ty::I8, to, out);
+                }
+
+                vec![]
+            }
             // Unoptimized code folds nothing, so the value is already opaque.
             Intrinsic::BlackBox => vec![self.get(args[0])?],
             Intrinsic::BlackBoxMemory | Intrinsic::FiberFree => vec![],
