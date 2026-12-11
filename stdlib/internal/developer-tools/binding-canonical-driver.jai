@@ -342,6 +342,24 @@ binding_section_helpers :: (builder: *String_Builder, generator: *Generator, sec
     }
 }
 
+// A record member named as its own enum or typedef, `ConfigFlags: ConfigFlags`, gets a `_` after its name:
+// `ConfigFlags_: ConfigFlags`. A member named as a record keeps its name, as C code reaches through it
+// (`act.__sigaction_u.__sa_handler`) and member aliases lay over it, and so does a member named as some other type.
+binding_member_named_as_type :: (declaration: *Declaration, data: *void) -> bool {
+    if declaration.kind != .DECLARATION || !declaration.parent || declaration.parent.kind != .STRUCT || !declaration.type return true;
+
+    type := declaration.type;
+    named: *Declaration;
+    if type.type_of_enum named = type.type_of_enum;
+    else if type.type_of_typedef named = type.type_of_typedef;
+
+    if named && named.output_name && named.output_name == declaration.output_name {
+        binding_store_repaired_name(declaration, sprint("%_", declaration.output_name));
+    }
+
+    return true;
+}
+
 binding_emit_canonical_jai :: (builder: *String_Builder, generator: *Generator, options: *Generate_Bindings_Options) {
     if options.will_print_bindings options.will_print_bindings();
 
@@ -373,6 +391,11 @@ binding_emit_canonical_jai :: (builder: *String_Builder, generator: *Generator, 
     defer {
         for section: sections free(section.text);
         array_free(sections);
+    }
+
+    for declaration: generator.flattened_global_scope_members if !binding_walk_output(declaration, binding_member_named_as_type, null) {
+        fail_type_emission(builder);
+        return;
     }
 
     for declaration: generator.flattened_global_scope_members {
