@@ -6356,6 +6356,210 @@ __GLXEvent :: union {
 
 GLXEvent :: __GLXEvent;
 
+ConnectionNumber :: inline (dpy: *Display) -> s32 {
+    return (cast(_XPrivDisplay) dpy).fd;
+}
+
+RootWindow :: inline (dpy: *Display, scr: s32) -> Window {
+    return ScreenOfDisplay(dpy, scr).root;
+}
+
+DefaultScreen :: inline (dpy: *Display) -> s32 {
+    return (cast(_XPrivDisplay) dpy).default_screen;
+}
+
+DefaultRootWindow :: inline (dpy: *Display) -> Window {
+    return ScreenOfDisplay(dpy, DefaultScreen(dpy)).root;
+}
+
+DefaultVisual :: inline (dpy: *Display, scr: s32) -> *Visual {
+    return ScreenOfDisplay(dpy, scr).root_visual;
+}
+
+DefaultGC :: inline (dpy: *Display, scr: s32) -> GC {
+    return ScreenOfDisplay(dpy, scr).default_gc;
+}
+
+BlackPixel :: inline (dpy: *Display, scr: s32) -> u64 {
+    return ScreenOfDisplay(dpy, scr).black_pixel;
+}
+
+WhitePixel :: inline (dpy: *Display, scr: s32) -> u64 {
+    return ScreenOfDisplay(dpy, scr).white_pixel;
+}
+
+QLength :: inline (dpy: *Display) -> s32 {
+    return (cast(_XPrivDisplay) dpy).qlen;
+}
+
+DisplayWidth :: inline (dpy: *Display, scr: s32) -> s32 {
+    return ScreenOfDisplay(dpy, scr).width;
+}
+
+DisplayHeight :: inline (dpy: *Display, scr: s32) -> s32 {
+    return ScreenOfDisplay(dpy, scr).height;
+}
+
+DisplayWidthMM :: inline (dpy: *Display, scr: s32) -> s32 {
+    return ScreenOfDisplay(dpy, scr).mwidth;
+}
+
+DisplayHeightMM :: inline (dpy: *Display, scr: s32) -> s32 {
+    return ScreenOfDisplay(dpy, scr).mheight;
+}
+
+DisplayPlanes :: inline (dpy: *Display, scr: s32) -> s32 {
+    return ScreenOfDisplay(dpy, scr).root_depth;
+}
+
+DisplayCells :: inline (dpy: *Display, scr: s32) -> s32 {
+    return DefaultVisual(dpy, scr).map_entries;
+}
+
+ScreenCount :: inline (dpy: *Display) -> s32 {
+    return (cast(_XPrivDisplay) dpy).nscreens;
+}
+
+ServerVendor :: inline (dpy: *Display) -> *u8 {
+    return (cast(_XPrivDisplay) dpy).vendor;
+}
+
+ProtocolVersion :: inline (dpy: *Display) -> s32 {
+    return (cast(_XPrivDisplay) dpy).proto_major_version;
+}
+
+ProtocolRevision :: inline (dpy: *Display) -> s32 {
+    return (cast(_XPrivDisplay) dpy).proto_minor_version;
+}
+
+VendorRelease :: inline (dpy: *Display) -> s32 {
+    return (cast(_XPrivDisplay) dpy).release;
+}
+
+DisplayString :: inline (dpy: *Display) -> *u8 {
+    return (cast(_XPrivDisplay) dpy).display_name;
+}
+
+DefaultDepth :: inline (dpy: *Display, scr: s32) -> s32 {
+    return ScreenOfDisplay(dpy, scr).root_depth;
+}
+
+DefaultColormap :: inline (dpy: *Display, scr: s32) -> Colormap {
+    return ScreenOfDisplay(dpy, scr).cmap;
+}
+
+BitmapUnit :: inline (dpy: *Display) -> s32 {
+    return (cast(_XPrivDisplay) dpy).bitmap_unit;
+}
+
+BitmapBitOrder :: inline (dpy: *Display) -> s32 {
+    return (cast(_XPrivDisplay) dpy).bitmap_bit_order;
+}
+
+BitmapPad :: inline (dpy: *Display) -> s32 {
+    return (cast(_XPrivDisplay) dpy).bitmap_pad;
+}
+
+ImageByteOrder :: inline (dpy: *Display) -> s32 {
+    return (cast(_XPrivDisplay) dpy).byte_order;
+}
+
+NextRequest :: inline (dpy: *Display) -> u64 {
+    return cast(u64) ((cast(_XPrivDisplay) dpy).request + 1);
+}
+
+LastKnownRequestProcessed :: inline (dpy: *Display) -> u64 {
+    return (cast(_XPrivDisplay) dpy).last_request_read;
+}
+
+// macros for screen oriented applications (toolkit)
+ScreenOfDisplay :: inline (dpy: *Display, scr: s32) -> *Screen {
+    return *(cast(_XPrivDisplay) dpy).screens[scr];
+}
+
+DefaultScreenOfDisplay :: inline (dpy: *Display) -> *Screen {
+    return ScreenOfDisplay(dpy, DefaultScreen(dpy));
+}
+
+XAllocID :: inline (dpy: *Display) -> XID {
+    return (cast(_XPrivDisplay) dpy).resource_alloc(dpy);
+}
+
+// These macros are used to give some sugar to the image routines so that naive people are more
+// comfortable with them.
+XDestroyImage :: inline (ximage: *XImage) -> s32 {
+    return ximage.f.destroy_image(ximage);
+}
+
+// Keysym macros, used on Keysyms to test for classes of symbols
+IsKeypadKey :: inline (keysym: KeySym) -> bool {
+    return (keysym >= XK_KP_Space) && (keysym <= XK_KP_Equal);
+}
+
+IsPrivateKeypadKey :: inline (keysym: KeySym) -> bool {
+    return (keysym >= 0x11000000) && (keysym <= 0x1100FFFF);
+}
+
+IsCursorKey :: inline (keysym: KeySym) -> bool {
+    return (keysym >= XK_Home) && (keysym < XK_Select);
+}
+
+IsPFKey :: inline (keysym: KeySym) -> bool {
+    return (keysym >= XK_KP_F1) && (keysym <= XK_KP_F4);
+}
+
+IsFunctionKey :: inline (keysym: KeySym) -> bool {
+    return (keysym >= XK_F1) && (keysym <= XK_F35);
+}
+
+IsMiscFunctionKey :: inline (keysym: KeySym) -> bool {
+    return (keysym >= XK_Select) && (keysym <= XK_Break);
+}
+
+IsModifierKey :: inline (keysym: KeySym) -> bool {
+    return ((((keysym >= XK_Shift_L) && (keysym <= XK_Hyper_R)) || ((keysym >= XK_ISO_Lock) && (keysym <= XK_ISO_Level5_Lock))) || (keysym == XK_Mode_switch)) || (keysym == XK_Num_Lock);
+}
+
+XUniqueContext :: inline () -> XContext {
+    return cast(XContext) XrmUniqueQuark();
+}
+
+XStringToContext :: inline (_string: *u8) -> XContext {
+    return cast(XContext) XrmStringToQuark(_string);
+}
+
+XrmNameToString :: inline (name: XrmQuark) -> XrmString {
+    return XrmQuarkToString(name);
+}
+
+XrmStringToName :: inline (_string: *u8) -> XrmQuark {
+    return XrmStringToQuark(_string);
+}
+
+XrmStringToNameList :: inline (str: *u8, name: XrmQuarkList) {
+    XrmStringToQuarkList(str, name);
+}
+
+XrmClassToString :: inline (c_class: XrmQuark) -> XrmString {
+    return XrmQuarkToString(c_class);
+}
+
+XrmStringToClass :: inline (c_class: *u8) -> XrmQuark {
+    return XrmStringToQuark(c_class);
+}
+
+XrmStringToClassList :: inline (str: *u8, c_class: XrmQuarkList) {
+    XrmStringToQuarkList(str, c_class);
+}
+
+XrmStringToRepresentation :: inline (_string: *u8) -> XrmQuark {
+    return XrmStringToQuark(_string);
+}
+
+XrmRepresentationToString :: inline (type: XrmQuark) -> XrmString {
+    return XrmQuarkToString(type);
+}
+
 #scope_file
 #assert(size_of(_XExtData) == 32);
 #assert(align_of(_XExtData) == 8);
@@ -7949,48 +8153,3 @@ Bool :: s32;
 
 // The C macro `Status`, another name for `int`.
 Status :: s32;
-
-// The C macro `ScreenOfDisplay(dpy, scr)`, as a procedure.
-ScreenOfDisplay :: inline (dpy: *Display, scr: s32) -> *Screen {
-    return *(cast(_XPrivDisplay) dpy).screens[scr];
-}
-
-// The C macro `DefaultScreen(dpy)`, as a procedure.
-DefaultScreen :: inline (dpy: *Display) -> s32 {
-    return (cast(_XPrivDisplay) dpy).default_screen;
-}
-
-// The C macro `DefaultScreenOfDisplay(dpy)`, as a procedure.
-DefaultScreenOfDisplay :: inline (dpy: *Display) -> *Screen {
-    return ScreenOfDisplay(dpy, DefaultScreen(dpy));
-}
-
-// The C macro `DefaultRootWindow(dpy)`, as a procedure.
-DefaultRootWindow :: inline (dpy: *Display) -> Window {
-    return ScreenOfDisplay(dpy, DefaultScreen(dpy)).root;
-}
-
-// The C macro `DefaultGC(dpy, scr)`, as a procedure.
-DefaultGC :: inline (dpy: *Display, scr: s32) -> GC {
-    return ScreenOfDisplay(dpy, scr).default_gc;
-}
-
-// The C macro `DefaultVisual(dpy, scr)`, as a procedure.
-DefaultVisual :: inline (dpy: *Display, scr: s32) -> *Visual {
-    return ScreenOfDisplay(dpy, scr).root_visual;
-}
-
-// The C macro `BlackPixel(dpy, scr)`, as a procedure.
-BlackPixel :: inline (dpy: *Display, scr: s32) -> u64 {
-    return ScreenOfDisplay(dpy, scr).black_pixel;
-}
-
-// The C macro `WhitePixel(dpy, scr)`, as a procedure.
-WhitePixel :: inline (dpy: *Display, scr: s32) -> u64 {
-    return ScreenOfDisplay(dpy, scr).white_pixel;
-}
-
-// The C macro `XDestroyImage(ximage)`, as a procedure.
-XDestroyImage :: inline (ximage: *XImage) -> s32 {
-    return ximage.f.destroy_image(ximage);
-}

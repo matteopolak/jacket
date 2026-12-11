@@ -20199,6 +20199,95 @@ SDL_InitFlags :: enum_flags u32 {
     SDL_INIT_EVERYTHING :: EVERYTHING;
 }
 
+// Some helper macros for common cases...
+SDL_iconv_utf8_locale :: inline (S: *u8) -> *u8 {
+    return SDL_iconv_string("", "UTF-8", S, SDL_strlen(S) + 1);
+}
+
+SDL_iconv_utf8_ucs2 :: inline (S: *u8) -> *Uint16 {
+    return cast(*Uint16) SDL_iconv_string("UCS-2", "UTF-8", S, SDL_strlen(S) + 1);
+}
+
+SDL_iconv_utf8_ucs4 :: inline (S: *u8) -> *Uint32 {
+    return cast(*Uint32) SDL_iconv_string("UCS-4", "UTF-8", S, SDL_strlen(S) + 1);
+}
+
+SDL_AtomicIncRef :: inline (a: *SDL_atomic_t) -> s32 {
+    return SDL_AtomicAdd(a, 1);
+}
+
+SDL_AtomicDecRef :: inline (a: *SDL_atomic_t) -> bool {
+    return SDL_AtomicAdd(a, -1) == 1;
+}
+
+SDL_mutexP :: inline (m: *SDL_mutex) -> s32 {
+    return SDL_LockMutex(m);
+}
+
+SDL_mutexV :: inline (m: *SDL_mutex) -> s32 {
+    return SDL_UnlockMutex(m);
+}
+
+// Loads a WAV from a file.
+//
+// Compatibility convenience function.
+SDL_LoadWAV :: inline (file: *u8, spec: *SDL_AudioSpec, audio_buf: **Uint8, audio_len: *Uint32) -> *SDL_AudioSpec {
+    return SDL_LoadWAV_RW(SDL_RWFromFile(file, "rb"), 1, spec, audio_buf, audio_len);
+}
+
+// Load a surface from a file.
+//
+// Convenience macro.
+SDL_LoadBMP :: inline (file: *u8) -> *SDL_Surface {
+    return SDL_LoadBMP_RW(SDL_RWFromFile(file, "rb"), 1);
+}
+
+// Save a surface to a file.
+//
+// Convenience macro.
+SDL_SaveBMP :: inline (surface: *SDL_Surface, file: *u8) -> s32 {
+    return SDL_SaveBMP_RW(surface, SDL_RWFromFile(file, "wb"), 1);
+}
+
+// Used as a mask when testing buttons in buttonstate.
+//
+// - Button 1: Left mouse button
+// - Button 2: Middle mouse button
+// - Button 3: Right mouse button
+SDL_BUTTON :: inline (X: s32) -> u32 {
+    return cast(u32) (1 << (X - 1));
+}
+
+// Load a set of mappings from a file, filtered by the current SDL_GetPlatform()
+//
+// Convenience macro.
+SDL_GameControllerAddMappingsFromFile :: inline (file: *u8) -> s32 {
+    return SDL_GameControllerAddMappingsFromRW(SDL_RWFromFile(file, "rb"), 1);
+}
+
+// }
+SDL_GetEventState :: inline (type: Uint32) -> Uint8 {
+    return SDL_EventState(type, SDL_QUERY);
+}
+
+// Macro to determine SDL version program was compiled against.
+//
+// This macro fills in a SDL_version structure with the version of the library you compiled against.
+// This is determined by what header the compiler uses. Note that if you dynamically linked the
+// library, you might have a slightly newer or older version at runtime. That version can be
+// determined with SDL_GetVersion(), which, unlike SDL_VERSION(), is not a macro.
+//
+// - x: A pointer to a SDL_version struct to initialize.
+//
+// See also: SDL_version
+//
+// See also: SDL_GetVersion
+SDL_VERSION :: inline (x: *SDL_version) {
+    x.major = SDL_MAJOR_VERSION;
+    x.minor = SDL_MINOR_VERSION;
+    x.patch = SDL_PATCHLEVEL;
+}
+
 #scope_file
 #import "Basic";
 
@@ -20813,21 +20902,3 @@ SDL_InitFlags :: enum_flags u32 {
 #assert(align_of(SDL_Locale) == 8);
 #assert(offset_of(SDL_Locale, "language") == 0);
 #assert(offset_of(SDL_Locale, "country") == 8);
-
-#scope_export
-// The C macro `SDL_BUTTON(X)`, as a procedure.
-SDL_BUTTON :: inline (x: s32) -> u32 {
-    return cast(u32) (1 << (x - 1));
-}
-
-// The C macro `SDL_VERSION(x)`, as a procedure.
-SDL_VERSION :: inline (x: *SDL_version) {
-    x.major = SDL_MAJOR_VERSION;
-    x.minor = SDL_MINOR_VERSION;
-    x.patch = SDL_PATCHLEVEL;
-}
-
-// The C macro `SDL_LoadBMP(file)`, as a procedure.
-SDL_LoadBMP :: inline (file: *u8) -> *SDL_Surface {
-    return SDL_LoadBMP_RW(SDL_RWFromFile(file, "rb"), 1);
-}

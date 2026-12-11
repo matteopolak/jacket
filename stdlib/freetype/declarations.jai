@@ -7064,6 +7064,23 @@ FT_Get_CMap_Language_ID :: (charmap: FT_CharMap) -> FT_ULong #c_call #foreign li
 // synthetic Unicode charmap sometimes created by FreeType), return -1.
 FT_Get_CMap_Format :: (charmap: FT_CharMap) -> FT_Long #c_call #foreign libfreetype;
 
+// macro: FT_HAS_KERNING
+//
+// description: A macro that returns true whenever a face object contains kerning data that can be
+// accessed with @FT_Get_Kerning.
+FT_HAS_KERNING :: inline (face: FT_Face) -> bool {
+    return (face.face_flags & FT_FACE_FLAG_KERNING) != 0;
+}
+
+// macro: FT_HAS_COLOR
+//
+// description: A macro that returns true whenever a face object contains tables for color glyphs.
+//
+// since: 2.5.1
+FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
+    return (face.face_flags & FT_FACE_FLAG_COLOR) != 0;
+}
+
 #scope_file
 #import "Basic";
 
@@ -7434,14 +7451,3 @@ FT_Get_CMap_Format :: (charmap: FT_CharMap) -> FT_Long #c_call #foreign libfreet
 #assert(offset_of(TT_MaxProfile_, "maxSizeOfInstructions") == 30);
 #assert(offset_of(TT_MaxProfile_, "maxComponentElements") == 32);
 #assert(offset_of(TT_MaxProfile_, "maxComponentDepth") == 34);
-
-#scope_export
-// The C macro `FT_HAS_KERNING(face)`, as a procedure.
-FT_HAS_KERNING :: inline (face: FT_Face) -> bool {
-    return (face.face_flags & FT_FACE_FLAG_KERNING) != 0;
-}
-
-// The C macro `FT_HAS_COLOR(face)`, as a procedure.
-FT_HAS_COLOR :: inline (face: FT_Face) -> bool {
-    return (face.face_flags & FT_FACE_FLAG_COLOR) != 0;
-}

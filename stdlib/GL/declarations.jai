@@ -5198,7 +5198,7 @@ GLint :: s32;
 GLubyte :: u8;
 GLushort :: u16;
 GLuint :: u32;
-GLsizei :: u32;
+GLsizei :: #type,isa s32 #from(s32, u32);
 GLfloat :: float32;
 GLclampf :: float32;
 GLdouble :: float64;
