@@ -4,7 +4,9 @@ use std::process::Command;
 
 use test_support::{TempDir, toolchain};
 
-use super::{JAIC, abi_layout, build_and_run, exe_path, jaic, read_ir_parts, repo_root};
+use super::{
+    JAIC, abi_layout, build_and_run, build_and_run_with, exe_path, jaic, read_ir_parts, repo_root,
+};
 
 fn abi_manifest(target: &str) -> abi_layout::Manifest {
     let text =
@@ -168,6 +170,7 @@ fn c_structs_by_value() {
 
     assert_eq!(run_native("foreign_calls"), calls);
     assert_eq!(run_native("callbacks"), callbacks);
+    tpde_direct_runs(&dir, &[("foreign_calls", calls), ("callbacks", callbacks)]);
 
     // Windows: the interpreter loads the fixture as `libstructs.dll` (built after the native
     // runs, since its import library replaces the static `libstructs.lib`). An MSVC DLL exports
@@ -900,6 +903,14 @@ fn c_long_double() {
     assert_eq!(run_native("libm-foreign"), "ok\n");
     assert_eq!(run_native("foreign_calls"), calls);
     assert_eq!(run_native("callbacks"), callbacks);
+    tpde_direct_runs(
+        &dir,
+        &[
+            ("libm-foreign", "ok\n"),
+            ("foreign_calls", calls),
+            ("callbacks", callbacks),
+        ],
+    );
 
     // x86-64 under Rosetta: hardware x87 against the interpreter's soft-float.
     let rosetta = cfg!(all(target_os = "macos", target_arch = "aarch64"))
@@ -950,6 +961,35 @@ fn c_long_double() {
     assert!(soft == hard, "soft-float x87 differs from the hardware");
 }
 
+/// Build each `(name, expected)` program in `dir` with tpde-direct, where this jaic has it, and
+/// check what it prints (docs/native/tpde-direct.md).
+fn tpde_direct_runs(dir: &Path, programs: &[(&str, &str)]) {
+    if !cfg!(all(
+        feature = "tpde",
+        target_os = "linux",
+        target_arch = "x86_64"
+    )) {
+        return;
+    }
+
+    for &(name, expected) in programs {
+        let source = dir.join(format!("{name}.jai"));
+        let output = build_and_run_with(
+            &source,
+            dir,
+            &format!("{name}-tpde-direct"),
+            &["-backend", "tpde-direct"],
+        )
+        .unwrap();
+
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            expected,
+            "{name} with tpde-direct"
+        );
+    }
+}
+
 /// C variadic foreign calls in a native build (Apple arm64 passes variadic arguments on the stack).
 #[test]
 fn c_variadic_calls() {
@@ -963,6 +1003,26 @@ fn c_variadic_calls() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+
+    if cfg!(all(
+        feature = "tpde",
+        target_os = "linux",
+        target_arch = "x86_64"
+    )) {
+        let output = build_and_run_with(
+            &source,
+            &dir,
+            "varargs-tpde-direct",
+            &["-backend", "tpde-direct"],
+        )
+        .unwrap();
+
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            "ok\n",
+            "with tpde-direct"
+        );
+    }
 }
 
 /// A static library compiled against the DLL CRT (`/MD`, as Visual Studio builds them) links into
