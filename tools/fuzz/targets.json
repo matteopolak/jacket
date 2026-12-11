@@ -65,6 +65,12 @@
     "hooks": "properties/Image.jai",
     "known": {}
   },
+  "Extensions/Protobuf/Schema": {
+    "deny": {
+      "protobuf_generate": "reads every schema under a generated `dir` or `import_paths`, so a generated \"/\" walks the whole filesystem; properties/Protobuf_Schema.jai calls it with text alone"
+    },
+    "hooks": "properties/Protobuf_Schema.jai"
+  },
   "Extensions/Protobuf": {
     "hooks": "properties/Protobuf.jai",
     "known": {}

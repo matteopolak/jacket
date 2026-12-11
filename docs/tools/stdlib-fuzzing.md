@@ -61,7 +61,7 @@ A seeded finding is stored with `--write-regressions` as `fuzz/regressions/stdli
 
 ## Property hooks
 
-Modules that parse untrusted input have hooks in `tools/fuzz/properties/<Module>.jai`: Json, Csv, Http (HTTP/1, HPACK and HTTP/2 frames), WebSocket, Tls (certificate names and handshakes against damaged records), Archive (reading and extraction), Regex, Gltf, Protobuf, Grpc (framing and payload limits), Toml, Postgres, Image, Deflate, Adpcm and others. A hook checks that arbitrary bytes do not crash, that two readers (vector and scalar, whole and split input, block scanner and byte reader) agree, and that an encoder's output reads back, for the pointer-and-length entry points generation cannot reach.
+Modules that parse untrusted input have hooks in `tools/fuzz/properties/<Module>.jai`: Json, Csv, Http (HTTP/1, HPACK and HTTP/2 frames), WebSocket, Tls (certificate names and handshakes against damaged records), Archive (reading and extraction), Regex, Gltf, Protobuf, Protobuf Schema (generated schemas, with no files read), Grpc (framing and payload limits), Toml, Postgres, Image, Deflate, Adpcm and others. A hook checks that arbitrary bytes do not crash, that two readers (vector and scalar, whole and split input, block scanner and byte reader) agree, and that an encoder's output reads back, for the pointer-and-length entry points generation cannot reach.
 
 ## Adding modules and value kinds
 
