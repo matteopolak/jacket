@@ -482,7 +482,7 @@ SUBMODULE_REVISIONS = {
     # rluba/jai-tracy's `tracy` submodule (Tracy v0.11.1): libtracy is built from its client sources.
     "wolfpld/tracy": "30997d5ca6bb632cc10807a1da8a6d3de0aeeb3c",
     # jai-format's `modules/jai_parser` submodule (a fork of SogoCZE/jai_parser).
-    "OrangeLightning219/jai_parser": "7745b7960f3af8f090e089fceb89a28ead151c40",
+    "OrangeLightning219/jai_parser": "67919fa143b0359993dc3319de980321773080a0",
 }
 # Repositories of which only these path prefixes are taken (plus licenses and READMEs): Tracy's
 # profiler GUI, server and bundled libraries are not needed to build its client library.
