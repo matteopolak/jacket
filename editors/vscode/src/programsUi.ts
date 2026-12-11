@@ -6,6 +6,16 @@ import { type Action, type Button, INDEXING, type MenuItem, type ProgramStatus, 
 type ActionButton = vscode.QuickInputButton & { action: Action };
 type PickItem = vscode.QuickPickItem & { action?: Action; buttons?: ActionButton[] };
 
+/** What the picker shows of a server state, so the items are rebuilt only when it changes. */
+function programsKey(state: ServerState): string {
+  return JSON.stringify(state.kind === "running" ? state.status.programs : state.kind);
+}
+
+/** A program's path relative to the workspace folder it is in. */
+function relativePath(uri: string): string {
+  return vscode.workspace.asRelativePath(vscode.Uri.parse(uri));
+}
+
 export class ProgramsStatusBar implements vscode.Disposable {
   private readonly item = vscode.window.createStatusBarItem("jai.programs", vscode.StatusBarAlignment.Left);
   private state: ServerState = { kind: "starting" };
@@ -62,8 +72,7 @@ export class ProgramsStatusBar implements vscode.Disposable {
   }
 
   private set(state: ServerState): void {
-    const programs = (s: ServerState) => JSON.stringify(s.kind === "running" ? s.status.programs : s.kind);
-    const changed = programs(state) !== programs(this.state);
+    const changed = programsKey(state) !== programsKey(this.state);
     this.state = state;
     this.render();
     // Rebuilding the items moves the selection: only when what they show changed.
@@ -77,8 +86,7 @@ export class ProgramsStatusBar implements vscode.Disposable {
   }
 
   private items(): PickItem[] {
-    const relative = (uri: string) => vscode.workspace.asRelativePath(vscode.Uri.parse(uri));
-    return menu(this.state, relative).map((item: MenuItem): PickItem => {
+    return menu(this.state, relativePath).map((item: MenuItem): PickItem => {
       if (item.separator) return { label: item.label, kind: vscode.QuickPickItemKind.Separator };
       return {
         label: item.label,
