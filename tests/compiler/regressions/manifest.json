@@ -717,11 +717,19 @@
   },
   {
     "name": "long-double-shortest-print",
-    "required_cpu": "x64"
+    "required_cpu": "x64",
+    "required_os": [
+      "linux",
+      "macos"
+    ]
   },
   {
     "name": "long-double-to-float16",
-    "required_cpu": "x64"
+    "required_cpu": "x64",
+    "required_os": [
+      "linux",
+      "macos"
+    ]
   },
   {
     "name": "module-code-parameter-context-import",
