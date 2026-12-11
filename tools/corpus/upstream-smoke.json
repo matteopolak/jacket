@@ -312,14 +312,6 @@
         "linux-arm64": {
           "reason": "its .jai-format config has `ignore_path E:/Tools/jai`; on Linux and macOS get_absolute_path returns \"\" for a path that does not exist, which matches the stdin file name \"\", so the input is skipped",
           "output_contains": "output lacks 'main :: () {'"
-        },
-        "macos-arm64": {
-          "reason": "its .jai-format config has `ignore_path E:/Tools/jai`; on Linux and macOS get_absolute_path returns \"\" for a path that does not exist, which matches the stdin file name \"\", so the input is skipped",
-          "output_contains": "output lacks 'main :: () {'"
-        },
-        "macos-x64": {
-          "reason": "its .jai-format config has `ignore_path E:/Tools/jai`; on Linux and macOS get_absolute_path returns \"\" for a path that does not exist, which matches the stdin file name \"\", so the input is skipped",
-          "output_contains": "output lacks 'main :: () {'"
         }
       },
       "link": [
@@ -605,6 +597,16 @@
     {
       "id": "forbear",
       "project": "gabrielmfern--forbear",
+      "expected_failure": {
+        "macos-arm64": {
+          "reason": "the playground links `vendor/freetype-darwin`, a prebuilt library the project commits as a binary, which the corpus does not pin and no longer builds from source",
+          "output_contains": "library 'vendor/freetype-darwin' not found"
+        },
+        "macos-x64": {
+          "reason": "the playground links `vendor/freetype-darwin`, a prebuilt library the project commits as a binary, which the corpus does not pin and no longer builds from source",
+          "output_contains": "library 'vendor/freetype-darwin' not found"
+        }
+      },
       "only": [
         "macos-arm64",
         "macos-x64"
@@ -612,21 +614,21 @@
       "only_reason": "Linux opens a Wayland window and needs a compositor; there are no Windows bindings upstream",
       "steps": [
         {
-          "name": "build.jai",
+          "name": "playground.jai",
           "kind": "jaic",
           "argv": [
-            "build.jai"
+            "playground.jai"
           ],
           "timeout": 1200,
           "outputs": [
-            "apps/playground"
+            "playground"
           ]
         },
         {
           "kind": "gui",
           "name": "playground window for 8 s",
           "argv": [
-            "./apps/playground"
+            "./playground"
           ],
           "seconds": 8,
           "not_in_ci": "the playground compiles its shaders at start-up and the GPU-less macOS runner cannot; it builds on CI and runs on a Mac with a GPU"
