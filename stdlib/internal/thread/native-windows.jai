@@ -146,8 +146,11 @@ windows_thread_check :: (ok: bool, message: string, loc := #caller_location) -> 
 #assert size_of(Windows_Api.CRITICAL_SECTION) == 40;
 #assert size_of(Windows_Api.CONDITION_VARIABLE) == 8;
 
+CREATE_SUSPENDED :: 0x4;
+STACK_SIZE_IS_RESERVATION :: 0x10000;
+
 create_windows_thread :: (state: *Thread_State) -> Windows_Api.HANDLE {
-    return cast(Windows_Api.HANDLE) begin_thread(null, 0, cast(*void) windows_thread_entry, state, 4, *state.thread.windows_thread_id);
+    return cast(Windows_Api.HANDLE) begin_thread(null, WORKER_STACK_BYTES, cast(*void) windows_thread_entry, state, CREATE_SUSPENDED | STACK_SIZE_IS_RESERVATION, *state.thread.windows_thread_id);
 }
 
 monotonic_milliseconds :: () -> s64, bool #no_context {

@@ -27,5 +27,8 @@ Crash :: #import "internal/runtime/crash-report";
 Naming :: #import "internal/thread-naming";
 #if OS == .WINDOWS Windows_Stack :: #import "internal/runtime/windows-stack-guarantee";
 
+// The stack each thread gets, in bytes, on every host.
+WORKER_STACK_BYTES :: 8 * 1024 * 1024;
+
 THREAD_DEBUG :: #exists(DEBUG) && DEBUG;
 #assert !THREAD_DEBUG;
