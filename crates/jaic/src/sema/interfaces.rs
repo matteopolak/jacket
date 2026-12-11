@@ -1,6 +1,6 @@
 //! Structural interface validation at generic binding time.
 use super::scope::Resolved;
-use super::{Compiler, HashSet, ProcId, Result, Span, TypeId, Value, err};
+use super::{Compiler, HashSet, ProcId, Result, Span, TypeId, Value, err, lower, value};
 use crate::diagnostics::Code;
 
 impl Compiler {
@@ -137,6 +137,55 @@ impl Compiler {
         }
 
         Ok(())
+    }
+
+    /// The contract `actual` must meet for `$T/interface Poly`, where `Poly` is a polymorphic
+    /// struct, or `None` when `actual` is an instance of `Poly` and so meets it already. Any
+    /// other type gives `Poly`'s parameters as its own constants (`font_type :: *Font;`), and
+    /// `Poly` instantiated with them is the contract.
+    pub(super) fn poly_interface_contract(
+        &mut self,
+        ps: value::PolyStructId,
+        actual: TypeId,
+        span: Span,
+    ) -> Result<Option<TypeId>> {
+        if self.instance_or_as_base(ps, actual).is_some() {
+            return Ok(None);
+        }
+
+        let names: Vec<_> = self.ty.poly_structs[ps.0 as usize]
+            .lit
+            .params
+            .iter()
+            .filter_map(|p| p.name.map(|n| n.name))
+            .collect();
+        let mut args = Vec::new();
+
+        for name in names {
+            let Some(ids) = self.struct_constant(actual, name)? else {
+                continue;
+            };
+            let Some(&id) = ids.first() else {
+                continue;
+            };
+
+            if let Resolved::Const {
+                value,
+                ty,
+            } = self.resolve_entity(id)?
+            {
+                let operand = lower::Operand::Const {
+                    ty,
+                    value,
+                    untyped: false,
+                    origin: lower::Origin::Computed,
+                };
+
+                args.push((Some(name), operand));
+            }
+        }
+
+        self.instantiate_struct(ps, args, span).map(Some)
     }
 
     /// Whether `procedure` (instantiated for `target` when polymorphic) has exactly the type `target`
