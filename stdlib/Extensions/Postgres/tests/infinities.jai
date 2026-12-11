@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "needs Extensions/Io fibers, which wasm cannot run (no stack switching)")
 // Both ends of each type are exported, as the server's `infinity` and `-infinity`.
 #import "Basic";
 #import "Extensions/Postgres";
