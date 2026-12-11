@@ -516,7 +516,7 @@ MODULES :: Module.[
         system_includes = .["libglvnd/include", "opengl_registry/api", "egl_registry/api"],
         typedef_overrides = .[.["GLboolean", "bool"]],
         // GLsizei is `int` in C, and programs written when it was `u32` pass `u32` counts and pointers.
-        typedef_from = .[.{"GLsizei", .["s32", "u32"]}],
+        typedef_from = .[.{ "GLsizei", .["s32", "u32"] }],
         library = "gl_lib",
         preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n}\n#if OS == .LINUX {\n    #import \"X11\";\n}\n#if OS == .MACOS {\n    #import \"Objective_C\";\n    #import \"macOS\";\n}\n#if OS == .WINDOWS {\n    gl_lib :: #library,system \"opengl32\"; @native(external)\n} else #if OS == .MACOS {\n    gl_lib :: #library,system \"OpenGL\"; @native(external)\n} else {\n    gl_lib :: #library,system \"GL\"; @native(external)\n}",
     },
@@ -628,53 +628,8 @@ require_group :: (module: *Module, group: string) {
     exit(2);
 }
 
-main :: () {
-    args := get_command_line_arguments();
-
-    // `generate --groups MODULE` lists the names of the module's groups; `generate --group=NAME MODULE ...` writes the
-    // declarations of one group, and without the option the module's own file.
-    if args.count == 3 && args[1] == "--groups" {
-        for *MODULES if it.name == args[2] for group: it.groups print("%\n", group.name);
-        return;
-    }
-
-    group := take_group(*args);
-
-    if args.count < 4 {
-        print("usage: generate [--group=NAME] MODULE OUTPUT HEADER PIN=FOLDER... [-- CLANG_ARGUMENT...]\n");
-        print("       generate --groups MODULE\n");
-        exit(2);
-    }
-
-    module: *Module;
-    for *MODULES if it.name == args[1] module = it;
-
-    if !module {
-        print("unknown module %\n", args[1]);
-        exit(2);
-    }
-
-    clang_arguments: [] string;
-
-    for index: 4..args.count - 1 {
-        if args[index] == "--" {
-            clang_arguments = array_view(args, index + 1);
-            break;
-        }
-
-        found, pin, folder := split_from_left(args[index], #char "=");
-        if !found {
-            print("expected PIN=FOLDER, got %\n", args[index]);
-            exit(2);
-        }
-
-        array_add(*pins, .[pin, folder]);
-    }
-
-    header, read_ok := read_entire_file(args[3]);
-    if !read_ok exit(1);
-
-    options: B.Generate_Bindings_Options;
+// The generator options a module's settings ask for, and the clang arguments after `--`.
+apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module, clang_arguments: [] string) {
     options.add_generator_command = false;
     options.log_stripped_declarations = false;
     // The libraries are not loaded: every function binds to the module's own library constant.
@@ -754,6 +709,102 @@ main :: () {
     for module.strip_prefix array_add(*options.strip_prefixes, it);
 
     array_add(*options.extra_clang_arguments, ..clang_arguments);
+}
+
+// The libraries file lists each function with its library and the library's system name.
+read_libraries_file :: (state: *Visit_State, library_lines: *String_Builder, file: string) {
+    text, found := read_entire_file(file);
+    if !found {
+        print("cannot read %\n", file);
+        exit(1);
+    }
+
+    for line: split(text, "\n") {
+        parts := split(line, " ");
+        if parts.count != 3 continue;
+
+        table_set(*state.function_libraries, copy_string(parts[0]), copy_string(parts[1]));
+
+        known := false;
+        for other: state.others if other.identifier == parts[1] known = true;
+        if known continue;
+
+        other: B.Library_Info;
+        other.identifier = copy_string(parts[1]);
+        other.is_system_library = true;
+        array_add(*state.others, other);
+        print_to_builder(library_lines, "% :: #library,system \"%\"; @native(external)\n", parts[1], parts[2]);
+    }
+}
+
+// The optional-arguments file lists the parameters that may be left out of a call.
+read_optional_arguments_file :: (state: *Visit_State, options: *B.Generate_Bindings_Options, file: string) {
+    text, found := read_entire_file(file);
+    if !found {
+        print("cannot read %\n", file);
+        exit(1);
+    }
+
+    for line: split(text, "\n") {
+        parts := split(line, " ");
+        if parts.count < 2 continue;
+
+        table_set(*state.optional_arguments, copy_string(parts[0]), parts);
+    }
+
+    options.optional_argument = is_optional_argument;
+    options.optional_argument_data = state;
+}
+
+main :: () {
+    args := get_command_line_arguments();
+
+    // `generate --groups MODULE` lists the names of the module's groups; `generate --group=NAME MODULE ...` writes the
+    // declarations of one group, and without the option the module's own file.
+    if args.count == 3 && args[1] == "--groups" {
+        for *MODULES if it.name == args[2] for group: it.groups print("%\n", group.name);
+        return;
+    }
+
+    group := take_group(*args);
+
+    if args.count < 4 {
+        print("usage: generate [--group=NAME] MODULE OUTPUT HEADER PIN=FOLDER... [-- CLANG_ARGUMENT...]\n");
+        print("       generate --groups MODULE\n");
+        exit(2);
+    }
+
+    module: *Module;
+    for *MODULES if it.name == args[1] module = it;
+
+    if !module {
+        print("unknown module %\n", args[1]);
+        exit(2);
+    }
+
+    clang_arguments: [] string;
+
+    for index: 4..args.count - 1 {
+        if args[index] == "--" {
+            clang_arguments = array_view(args, index + 1);
+            break;
+        }
+
+        found, pin, folder := split_from_left(args[index], #char "=");
+        if !found {
+            print("expected PIN=FOLDER, got %\n", args[index]);
+            exit(2);
+        }
+
+        array_add(*pins, .[pin, folder]);
+    }
+
+    header, read_ok := read_entire_file(args[3]);
+    if !read_ok exit(1);
+
+    options: B.Generate_Bindings_Options;
+
+    apply_module_options(*options, module, clang_arguments);
 
     library_lines: String_Builder;
     library: B.Library_Info;
@@ -763,48 +814,8 @@ main :: () {
 
     require_group(module, group);
 
-    if module.libraries_file {
-        text, found := read_entire_file(module.libraries_file);
-        if !found {
-            print("cannot read %\n", module.libraries_file);
-            exit(1);
-        }
-
-        for line: split(text, "\n") {
-            parts := split(line, " ");
-            if parts.count != 3 continue;
-
-            table_set(*state.function_libraries, copy_string(parts[0]), copy_string(parts[1]));
-
-            known := false;
-            for other: state.others if other.identifier == parts[1] known = true;
-            if known continue;
-
-            other: B.Library_Info;
-            other.identifier = copy_string(parts[1]);
-            other.is_system_library = true;
-            array_add(*state.others, other);
-            print_to_builder(*library_lines, "% :: #library,system \"%\"; @native(external)\n", parts[1], parts[2]);
-        }
-    }
-
-    if module.optional_arguments_file {
-        text, found := read_entire_file(module.optional_arguments_file);
-        if !found {
-            print("cannot read %\n", module.optional_arguments_file);
-            exit(1);
-        }
-
-        for line: split(text, "\n") {
-            parts := split(line, " ");
-            if parts.count < 2 continue;
-
-            table_set(*state.optional_arguments, copy_string(parts[0]), parts);
-        }
-
-        options.optional_argument = is_optional_argument;
-        options.optional_argument_data = *state;
-    }
+    if module.libraries_file read_libraries_file(*state, *library_lines, module.libraries_file);
+    if module.optional_arguments_file read_optional_arguments_file(*state, *options, module.optional_arguments_file);
 
     if module.parameter_names_file read_parameter_names(*state, module.parameter_names_file);
     if module.member_overlays_file read_member_overlays(module.member_overlays_file);
@@ -831,6 +842,7 @@ main :: () {
     append(*header_builder, "\n\n#scope_export\n\n");
     for module.record_aliases print_to_builder(*header_builder, "% :: %;\n", it[0], it[1]);
     if module.record_aliases.count append(*header_builder, "\n");
+
     options.header = builder_to_string(*header_builder);
 
     builder, ok := B.generate_bindings(options);
@@ -1180,65 +1192,115 @@ group_of :: (module: *Module, decl: *B.Declaration) -> string {
     return "";
 }
 
-visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
-    state := cast(*Visit_State) data;
-
+// Whether the declaration is left out of the output; it is marked so when it is.
+leave_out :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Declaration) -> bool {
     // Each run writes one group, the rest are left out of its file.
     if !parent && state.module.groups.count && group_of(state.module, decl) != state.group {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
-        return .STOP;
+        return true;
     }
 
     if !parent && (array_find(state.module.omit, decl.name) || omitted_by_prefix(state.module, decl.name)) {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
-        return .STOP;
+        return true;
     }
 
     if !parent && decl.kind == .FUNCTION && array_find(state.module.omit_functions, decl.name) {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
-        return .STOP;
+        return true;
     }
 
     if !parent && omitted_by_path(state.module, decl) {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
-        return .STOP;
+        return true;
     }
 
     // The flag operators of a C++ header's enums are inline definitions: the library has no symbol for them.
     if !parent && decl.kind == .FUNCTION && begins_with(decl.name, "operator") {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
-        return .STOP;
+        return true;
     }
 
     // A COM interface's non-virtual member functions are inline helpers, such as the by-value form of a
     // function that returns its result through a pointer: they have no table slot and no symbol.
     if parent && state.module.com_interfaces && decl.kind == .FUNCTION && ((cast(*B.Function) decl).flags & .VIRTUAL) == 0 {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
-        return .STOP;
+        return true;
     }
 
-    if !parent && state.module.paired_enums {
-        if decl.kind == .TYPEDEF {
-            array_add(*state.paired_typedefs, decl);
+    return false;
+}
 
-            for state.paired_enums if tprint("%_", decl.output_name) == it.output_name {
-                decl.decl_flags |= .OMIT_FROM_OUTPUT;
-                it.output_name = decl.output_name;
-            }
-        } else if decl.kind == .ENUM && decl.output_name.count > 1 && decl.output_name[decl.output_name.count - 1] == #char "_" {
-            array_add(*state.paired_enums, decl);
+// A C++ header's `Name_` enum and its `Name` typedef are one type: the typedef is left out and the enum takes its name.
+pair_enums_and_typedefs :: (state: *Visit_State, decl: *B.Declaration) {
+    if decl.kind == .TYPEDEF {
+        array_add(*state.paired_typedefs, decl);
 
-            if ends_with(decl.output_name, "Flags_") {
-                paired := cast(*B.Enum) decl;
-                paired.flags |= .IS_ENUM_FLAGS;
-            }
+        for state.paired_enums if tprint("%_", decl.output_name) == it.output_name {
+            decl.decl_flags |= .OMIT_FROM_OUTPUT;
+            it.output_name = decl.output_name;
+        }
+    } else if decl.kind == .ENUM && decl.output_name.count > 1 && decl.output_name[decl.output_name.count - 1] == #char "_" {
+        array_add(*state.paired_enums, decl);
 
-            for state.paired_typedefs if tprint("%_", it.output_name) == decl.output_name {
-                it.decl_flags |= .OMIT_FROM_OUTPUT;
-                decl.output_name = it.output_name;
-            }
+        if ends_with(decl.output_name, "Flags_") {
+            paired := cast(*B.Enum) decl;
+            paired.flags |= .IS_ENUM_FLAGS;
+        }
+
+        for state.paired_typedefs if tprint("%_", it.output_name) == decl.output_name {
+            it.decl_flags |= .OMIT_FROM_OUTPUT;
+            decl.output_name = it.output_name;
         }
     }
+}
+
+// The module's own integer or bool type for a typedef, and the types a distinct typedef takes.
+override_typedef :: (state: *Visit_State, decl: *B.Declaration) {
+    for state.module.typedef_overrides if it[0] == decl.name {
+        overridden := New(B.CType);
+        overridden.* = decl.type.*;
+
+        if it[1] == "bool" {
+            overridden.flags |= .BOOL;
+        } else {
+            assert(it[1].count > 1 && (it[1][0] == #char "u" || it[1][0] == #char "s"), "typedef override % is not bool or an integer type", it[1]);
+            if it[1][0] == #char "u" overridden.number_flags &= ~ .SIGNED;
+            else overridden.number_flags |= .SIGNED;
+        }
+
+        decl.type = overridden;
+    }
+
+    for state.module.typedef_from if it.name == decl.name {
+        typedef := cast(*B.Typedef) decl;
+        typedef.flags |= .ISA;
+        typedef.from = it.from;
+    }
+}
+
+// A function lives in the library its prefix or the libraries file names, and otherwise in the module's own.
+bind_function_library :: (state: *Visit_State, decl: *B.Declaration) {
+    decl.library = state.library;
+
+    for prefix: state.module.prefix_libraries {
+        if !begins_with(decl.name, prefix[0]) continue;
+        for *other: state.others if other.identifier == prefix[1] decl.library = other;
+    }
+
+    found, identifier := table_find(*state.function_libraries, decl.name);
+
+    if found {
+        for *other: state.others if other.identifier == identifier decl.library = other;
+    }
+}
+
+visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
+    state := cast(*Visit_State) data;
+
+    if leave_out(state, decl, parent) return .STOP;
+
+    if !parent && state.module.paired_enums pair_enums_and_typedefs(state, decl);
 
     // The member functions of a C++ record and the functions of a namespace are in the library too, except a COM interface's, which are reached through its table.
     if parent && state.module.cplusplus && !state.module.com_interfaces && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
@@ -1261,26 +1323,7 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
 
     if apply_metadata_types(state, decl) return .STOP;
 
-    if decl.kind == .TYPEDEF for state.module.typedef_overrides if it[0] == decl.name {
-        overridden := New(B.CType);
-        overridden.* = decl.type.*;
-
-        if it[1] == "bool" {
-            overridden.flags |= .BOOL;
-        } else {
-            assert(it[1].count > 1 && (it[1][0] == #char "u" || it[1][0] == #char "s"), "typedef override % is not bool or an integer type", it[1]);
-            if it[1][0] == #char "u" overridden.number_flags &= ~ .SIGNED;
-            else overridden.number_flags |= .SIGNED;
-        }
-
-        decl.type = overridden;
-    }
-
-    if decl.kind == .TYPEDEF for state.module.typedef_from if it.name == decl.name {
-        typedef := cast(*B.Typedef) decl;
-        typedef.flags |= .ISA;
-        typedef.from = it.from;
-    }
+    if decl.kind == .TYPEDEF override_typedef(state, decl);
 
     // A static function or variable has no symbol to bind to; it shows up when a header's implementation
     // section is read for the extern ones it holds.
@@ -1289,20 +1332,7 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
         return .STOP;
     }
 
-    if decl.kind == .FUNCTION && !decl.library {
-        decl.library = state.library;
-
-        for prefix: state.module.prefix_libraries {
-            if !begins_with(decl.name, prefix[0]) continue;
-            for *other: state.others if other.identifier == prefix[1] decl.library = other;
-        }
-
-        found, identifier := table_find(*state.function_libraries, decl.name);
-
-        if found {
-            for *other: state.others if other.identifier == identifier decl.library = other;
-        }
-    }
+    if decl.kind == .FUNCTION && !decl.library bind_function_library(state, decl);
 
     // A global variable lives in the library: bind it there instead of declaring new storage.
     if decl.kind == .DECLARATION && !decl.library {
