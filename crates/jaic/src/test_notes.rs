@@ -595,16 +595,25 @@ mod tests {
     #[test]
     fn host_narrows_to_the_cpu_the_compiler_runs_on() {
         let here = host_cpu();
-        let other = if here == "x64" {
-            "arm64"
-        } else {
-            "x64"
-        };
-        let on_here = notes(&[&format!("only(.X64, host = .{here})")]);
+        let other = CPU_NAMES.into_iter().find(|&cpu| cpu != here).unwrap();
         let on_other = notes(&[&format!("only(.X64, host = .{other})")]);
 
+        // A compiler on a CPU the notes cannot name (x86) matches none of the names.
+        if CPU_NAMES.contains(&here) {
+            let on_here = notes(&[&format!("only(.X64, host = .{here})")]);
+
+            for mode in RunMode::ALL {
+                assert_eq!(on_here.skip_reason(&on(mode)), None);
+            }
+        } else {
+            assert!(
+                TargetNotes::default()
+                    .apply(&format!("only(host = .{here})"))
+                    .is_err()
+            );
+        }
+
         for mode in RunMode::ALL {
-            assert_eq!(on_here.skip_reason(&on(mode)), None);
             assert_eq!(
                 on_other.skip_reason(&on(mode)).as_deref(),
                 Some(format!("only on x64, host = {other}").as_str())
