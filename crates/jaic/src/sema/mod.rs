@@ -336,6 +336,10 @@ pub struct Options {
     /// build whose target has another `long double`, which must stay the target's own type
     /// when a result is imported (`host_import.rs`).
     pub own_long_double: bool,
+    /// The backend writes no `float128` or `float16` arithmetic of its own (`-backend
+    /// tpde-direct`): every such operation is a call into `Runtime_Support`, as on a target whose
+    /// toolchain lacks the routines (`wide.rs`).
+    pub soft_wide_floats: bool,
     /// The target's C and C++ toolchain is Microsoft's (Windows, not MinGW): a `#cpp_method`
     /// then returns a struct of any size through a hidden pointer passed after `this`.
     pub msvc: bool,
@@ -519,6 +523,7 @@ impl Options {
             debug_info: false,
             long_double: long_double_for(os, cpu, cfg!(target_env = "gnu")),
             own_long_double: false,
+            soft_wide_floats: false,
             msvc: cfg!(target_env = "msvc"),
             dead_code: DeadCode::default(),
             entry_point: "main".into(),
