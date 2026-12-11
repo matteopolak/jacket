@@ -25,6 +25,10 @@ Standard library citations are links, and `jaifmt` writes keyword flags without 
 - `POSIX` declares `clockid_t` as an enum on Linux, Android and macOS, so `clockid_t.MONOTONIC` and `clockid_t.CLOCK_MONOTONIC` both work.
 - Generated bindings type integer parameters with the named values the header defines for them ([native bindings](docs/tools/native-bindings.md)).
 - Generated bindings keep the length of a fixed-size array parameter, so `pipe2` takes `*[2] s32` ([native bindings](docs/tools/native-bindings.md)).
+- `alloc`, `NewArray` and `builder_to_string` take an `allocator` argument.
+- `Basic` has the `TEMP_ALLOCATOR_POISON_FREED_MEMORY` parameter, and `Operating_System_Tag` has `OUNCE`.
+- `Mimic_Spacing_Flags` has `VTABLE` and `GLOBAL`.
+- `Pool(USE_UNMAPPING_ALLOCATOR)` and `d3d11(INCLUDE_DEBUG_BINDINGS)` are set in the second import list: `#import "Pool"()(USE_UNMAPPING_ALLOCATOR = true)`.
 - `get_build_options().import_path` lists the folders `#import` searches, so build programs can read `import_path[0]`.
 - `#import("M")` and `#load("f")` accept the string in parentheses.
 - `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset, so build scripts link where Visual Studio's install records are unreadable.
