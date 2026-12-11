@@ -981,10 +981,19 @@ impl Interp {
     fn hand_thunks_to_c(&mut self, program: &Program, arguments: &[u64]) -> Res<()> {
         // A retained procedure value is not itself an exposure to C. Require
         // readiness for callbacks actually passed at this native boundary.
+        let mut passes_callback = false;
+
         for &address in arguments {
             if let Some(function) = self.func_of(address) {
                 self.require_callable(program, function)?;
+                passes_callback = true;
             }
+        }
+
+        // A callback can also call what the code calling C set up for it, such as a logger in the
+        // context it pushes: the code on the stack has to be ready, with every procedure it takes.
+        if passes_callback {
+            self.require_running_callables(program)?;
         }
 
         // Exposure bookkeeping can be cleared after a C call, but unresolved
