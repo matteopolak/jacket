@@ -5593,6 +5593,14 @@
       "source_of_truth": "https://github.com/YS-RAPTOR/stratum/tree/d818d7d8fadc0a1508e552f2e43d20d5177abe58",
       "selection": "recent-source",
       "file_count": 9
+    },
+    {
+      "repository": "cbouwense/dwarfs-clone",
+      "revision": "f66cd5c3534de8a3b0a2d00b7e80c7ddfad881c9",
+      "latest_jai_change": "2026-12-09T16:14:09-05:00",
+      "source_of_truth": "https://github.com/cbouwense/dwarfs-clone/tree/f66cd5c3534de8a3b0a2d00b7e80c7ddfad881c9",
+      "selection": "recent-source",
+      "file_count": 71
     }
   ]
 }
