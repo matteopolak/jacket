@@ -33,7 +33,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument('--compiler', action='append', metavar='NAME=PATH', default=[],
                         help='a jaic binary to time (repeatable; default jaic=target/release/jaic)')
     parser.add_argument('--backends', default='',
-                        help='comma-separated code generators (llvm, cranelift, tpde); each compiler runs once per '
+                        help='comma-separated code generators (llvm, cranelift, tpde, tpde-direct); each compiler runs once per '
                              'backend, named NAME.BACKEND')
     parser.add_argument('--targets', default='',
                         help='comma-separated target triples; each compiler runs once per target, and programs '

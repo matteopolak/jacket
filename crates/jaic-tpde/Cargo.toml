@@ -1,0 +1,16 @@
+[package]
+name = "jaic-tpde"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "TPDE compiling jaic IR directly, without an LLVM module (`-backend tpde-direct`)."
+
+[dependencies]
+jaic = { path = "../jaic" }
+jaic-native = { path = "../jaic-native" }
+tpde-sys = { path = "../tpde-sys" }
+
+[lints]
+workspace = true

@@ -84,6 +84,10 @@ pub enum Backend {
     Cranelift,
     /// LLVM IR compiled by TPDE: unoptimized Linux builds (`docs/native/tpde-backend.md`).
     Tpde,
+    /// jaic IR compiled by TPDE, with no LLVM module: unoptimized x86-64 Linux builds
+    /// (`docs/native/tpde-direct.md`).
+    #[serde(rename = "tpde-direct")]
+    TpdeDirect,
 }
 
 impl Backend {
@@ -94,12 +98,13 @@ impl Backend {
             Self::Llvm => "llvm",
             Self::Cranelift => "cranelift",
             Self::Tpde => "tpde",
+            Self::TpdeDirect => "tpde-direct",
         }
     }
 
-    /// The backend `name` (`llvm`, `cranelift`, `tpde`), as `-backend` takes it.
+    /// The backend `name` (`llvm`, `cranelift`, `tpde`, `tpde-direct`), as `-backend` takes it.
     pub fn named(name: &str) -> Option<Self> {
-        [Self::Llvm, Self::Cranelift, Self::Tpde]
+        [Self::Llvm, Self::Cranelift, Self::Tpde, Self::TpdeDirect]
             .into_iter()
             .find(|backend| backend.name() == name)
     }

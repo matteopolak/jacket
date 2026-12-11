@@ -13,6 +13,7 @@ Build_Backend :: enum u8 {
     LLVM;
     CRANELIFT;
     TPDE; // LLVM IR written by TPDE: unoptimized Linux builds only
+    TPDE_DIRECT; // jaic IR written by TPDE, no LLVM IR: unoptimized x86-64 Linux builds, a prototype
 }
 
 // A build's settings: the values of the profile's `[profile.NAME]` keys (`debug`'s without one),

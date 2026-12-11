@@ -703,6 +703,7 @@ dependencies = [
  "jaic-llvm",
  "jaic-native",
  "jaic-toolchain",
+ "jaic-tpde",
  "mimalloc",
  "serde_json",
  "test-support",
@@ -770,6 +771,15 @@ version = "0.45.0"
 dependencies = [
  "jacket-config",
  "jaic",
+]
+
+[[package]]
+name = "jaic-tpde"
+version = "0.45.0"
+dependencies = [
+ "jaic",
+ "jaic-native",
+ "tpde-sys",
 ]
 
 [[package]]

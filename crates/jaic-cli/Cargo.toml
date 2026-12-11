@@ -20,6 +20,7 @@ jacket-config = { path = "../jacket-config" }
 jaic-llvm = { path = "../jaic-llvm", optional = true, default-features = false }
 jaic-cranelift = { path = "../jaic-cranelift", optional = true }
 jaic-native = { path = "../jaic-native", optional = true }
+jaic-tpde = { path = "../jaic-tpde", optional = true }
 jaic-toolchain = { path = "../jaic-toolchain" }
 mimalloc = { version = "=0.1.52", optional = true, default-features = false }
 
@@ -44,7 +45,8 @@ static-llvm = ["llvm", "dep:jaic-llvm", "jaic-llvm/static", "mimalloc"]
 lazy-llvm = ["llvm", "mimalloc"]
 # `-backend tpde`: TPDE writes the machine code of unoptimized Linux builds
 # (docs/native/tpde-backend.md). With `lazy-llvm`, build `jaic-backend` with its `tpde` feature.
-tpde = ["llvm", "jaic-llvm?/tpde"]
+# Also `-backend tpde-direct`: TPDE compiles jaic IR, with no LLVM module (docs/native/tpde-direct.md).
+tpde = ["llvm", "jaic-llvm?/tpde", "dep:jaic-tpde"]
 # Count in-place writes to shared compiler state for `-dev_body_probe`.
 body-probe = ["jaic/body-probe"]
 speculative-bodies = ["jaic/speculative-bodies"]

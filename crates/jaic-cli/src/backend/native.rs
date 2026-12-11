@@ -60,6 +60,7 @@ mod generate {
 
                 return Ok(objects);
             }
+            CodegenBackend::TpdeDirect => return tpde_direct(program, options, path),
             CodegenBackend::Cranelift => match cranelift(program, options, path)? {
                 Ok(objects) => {
                     jaic::progress::tool(
@@ -101,6 +102,25 @@ mod generate {
             ) => Ok(Err(e.to_string())),
             Err(jaic_cranelift::Error::Failed(message)) => Err(message),
         }
+    }
+
+    /// TPDE's object compiled from jaic IR (`-backend tpde-direct`). A build it cannot write
+    /// fails: nothing else writes it instead.
+    #[cfg(feature = "tpde")]
+    fn tpde_direct(
+        program: &Program,
+        options: &Options,
+        path: &Path,
+    ) -> Result<Vec<PathBuf>, String> {
+        let objects = jaic_tpde::emit_objects(program, options, path).map_err(|e| e.to_string())?;
+
+        jaic::progress::tool("Backend", "tpde-direct (TPDE from jaic IR)", true);
+        Ok(objects)
+    }
+
+    #[cfg(not(feature = "tpde"))]
+    fn tpde_direct(_: &Program, _: &Options, _: &Path) -> Result<Vec<PathBuf>, String> {
+        Err("`-backend tpde-direct` needs a jaic built with TPDE (its `tpde` feature)".into())
     }
 
     fn cranelift_version() -> &'static str {

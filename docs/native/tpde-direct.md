@@ -1,10 +1,30 @@
 # TPDE from jaic IR (design)
 
-A design for `-backend tpde-direct`: TPDE compiling jaic's IR itself, without the LLVM module that `-backend tpde` builds first ([TPDE backend](tpde-backend.md)). Nothing here is built yet.
+A design for `-backend tpde-direct`: TPDE compiling jaic's IR itself, without the LLVM module that `-backend tpde` builds first ([TPDE backend](tpde-backend.md)). The x86-64 Linux prototype is built ([status](#prototype-status)); the rest is still design.
 
 **Verdict: it fits.** TPDE's core is generic over an IR adaptor, and jaic's IR already has the shape it wants: values defined once, blocks with explicit terminators, no phis, stack slots as the only memory locals. The adaptor is small and needs no change to jaic's IR or front end. The work is the instruction compiler that sits on TPDE's core, which `tpde-llvm` provides for LLVM IR and which jaic IR needs its own of. It is a new backend of moderate size, not a rewrite of anything that exists.
 
 Codegen should take about a third of the CPU time it takes today on `gen-300k` (1.11 s to about 0.35 s on one thread), because building the LLVM module and creating and dropping it are about three quarters of that time. Builds gain less, because the front end dominates them ([estimate](#estimate)).
+
+## Prototype status
+
+`-backend tpde-direct` builds unoptimized x86-64 Linux programs in a jaic built with the `tpde` feature, and fails, naming the construct, on anything it does not compile yet; it never hands a build to another code generator.
+
+- **Where it is.** `crates/tpde-sys/src/jai/` (the flat module's C header, the adaptor and the x86-64 compiler, built as `tpde_jai`), `crates/tpde-sys/src/jai.rs` (the Rust view of the flat module), `crates/jaic-tpde` (checks, symbols, the lowering to the flat module) and `crates/jaic-native/src/machine_code.rs` (the cpuid, xgetbv, cycle counter and pause routines as bytes, shared with Cranelift).
+- **What it compiles.** Scalars, calls with the SysV classification of `jaic::abi` (results in memory past two registers of a class), memory, the checks (null, zero, bounds, overflow), switches, atomics (load, store, read-modify-write, compare-exchange), the C library and `libm` intrinsics Cranelift calls, `llvm.*` intrinsics in the same set, and the machine routines above.
+- **Not yet.** `long double` values, C structs passed or returned by value, `@Module_Asm` and fibers, debug information, AArch64, and more than one codegen unit (the whole program is one unit on one thread).
+- **Checked.** `hello`, `matrix`, `nbody`, `calls`, `merge-sort`, `sieve`, `open-hash` and `gen-10k` build and print the same output as their LLVM, Cranelift and `-backend tpde` builds.
+
+Measured on 4 cores, whole build with `-no_debug_info`, median of 5 (wall time):
+
+| Workload | llvm | cranelift | tpde | tpde-direct |
+| --- | --- | --- | --- | --- |
+| `hello` | 121 ms | 108 ms | 100 ms | 102 ms |
+| `matrix` | 117 ms | 103 ms | 99 ms | 95 ms |
+| `nbody` | 119 ms | 106 ms | 102 ms | 95 ms |
+| `gen-10k` | 192 ms | 169 ms | 177 ms | 153 ms |
+
+On `gen-10k` the codegen stage takes 66 ms with LLVM (12 units), 41 ms with Cranelift, 25 ms with `-backend tpde` (12 units, about 0.09 s of CPU) and 20.7 ms with `tpde-direct` on one thread (10.8 ms lowering to the flat module, 9.4 ms in TPDE, 0.4 ms writing the object), which is under a quarter of `-backend tpde`'s CPU time.
 
 ## How TPDE's adaptor maps onto jaic's IR
 

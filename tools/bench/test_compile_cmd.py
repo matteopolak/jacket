@@ -88,6 +88,10 @@ class BackendTagTests(unittest.TestCase):
         tag_backends(results, attempts)
         self.assertEqual([r.info.get('backend_used') for r in results.values()], ['llvm', 'llvm', None])
 
+    def test_a_code_generator_named_with_a_hyphen_is_read_whole(self):
+        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='     Backend tpde-direct (TPDE from jaic IR)\n')
+        self.assertEqual(JaicDialect().backend_used(verbose), 'tpde-direct')
+
     def test_a_build_is_first_run_asking_the_compiler_for_its_code_generator(self):
         built = runner('a')
         invocation = Invocation(['jaic', 'main.jai', '-o', '-', 'release'], Path('.'))
