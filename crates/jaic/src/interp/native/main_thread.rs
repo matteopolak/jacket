@@ -78,11 +78,85 @@ pub fn serve<T: Send + 'static>(
     handle.join().ok()
 }
 
+/// Whether calls into the image loaded at `base` must be made on the main thread: the image is a
+/// system framework, or it links one that draws windows or takes input (a windowing library such
+/// as SDL or GLFW, which call into Cocoa). A library without such a link (the TLS library the
+/// standard library ships, a codec, a database client) is thread-safe, and it is called on the
+/// worker: a callback from it may park the calling fiber, which only works on the worker's own
+/// stacks.
+fn image_needs_main_thread(path: &str, base: *const std::ffi::c_void) -> bool {
+    if path.starts_with("/System/Library/") || path.contains(".framework/") {
+        return true;
+    }
+
+    links_ui_framework(base)
+}
+
+/// The frameworks whose calls belong on the main thread.
+const UI_FRAMEWORKS: [&str; 6] = [
+    "/AppKit.framework/",
+    "/Cocoa.framework/",
+    "/UIKit.framework/",
+    "/Carbon.framework/",
+    "/WebKit.framework/",
+    "/MetalKit.framework/",
+];
+
+/// Whether the Mach-O image at `base` lists one of the [`UI_FRAMEWORKS`] among the libraries it
+/// loads.
+fn links_ui_framework(base: *const std::ffi::c_void) -> bool {
+    const MAGIC_64: u32 = 0xfeed_facf;
+    // LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB and LC_LOAD_UPWARD_DYLIB.
+    const LOADS: [u32; 4] = [0xc, 0x8000_0018, 0x8000_001f, 0x8000_0023];
+    const HEADER: usize = 32;
+
+    let word = |at: usize| -> u32 {
+        // SAFETY: `base` is the start of an image the loader mapped, and every offset read
+        // below lies inside its header and load commands, which `sizeofcmds` bounds.
+        unsafe { base.cast::<u8>().add(at).cast::<u32>().read_unaligned() }
+    };
+
+    if base.is_null() || word(0) != MAGIC_64 {
+        return false;
+    }
+
+    let (count, size) = (word(16), word(20) as usize);
+    let mut at = HEADER;
+
+    for _ in 0..count {
+        let (command, length) = (word(at), word(at + 4) as usize);
+
+        if length < 8 || at + length > HEADER + size {
+            return false;
+        }
+
+        if LOADS.contains(&command) {
+            let name = at + word(at + 8) as usize;
+            // SAFETY: a dylib command's name is NUL-terminated inside the command.
+            let name = unsafe {
+                std::ffi::CStr::from_ptr(base.cast::<u8>().add(name).cast::<std::ffi::c_char>())
+            };
+            let name = name.to_string_lossy();
+
+            if UI_FRAMEWORKS
+                .iter()
+                .any(|framework| name.contains(framework))
+            {
+                return true;
+            }
+        }
+
+        at += length;
+    }
+
+    false
+}
+
 /// libSystem (libc, libm, pthreads, libdispatch...) and libc++ are thread-safe and never
 /// touch `AppKit`: calling them directly avoids a thread handoff per call. So is the
 /// allocator this executable carries (`malloc` and friends), which foreign code reaches
-/// through the same names. Everything else (frameworks, and user libraries such as SDL or
-/// GLFW that call into Cocoa) is forwarded.
+/// through the same names. Frameworks and the libraries that link a UI framework (see
+/// [`image_needs_main_thread`]) are forwarded, and so is anything the loader cannot place.
 fn needs_main_thread(addr: u64) -> bool {
     use crate::fxhash::HashMap;
     thread_local! {
@@ -133,6 +207,7 @@ fn needs_main_thread(addr: u64) -> bool {
         !(path.starts_with("/usr/lib/system/")
             || path.starts_with("/usr/lib/libSystem")
             || path.starts_with("/usr/lib/libc++"))
+            && image_needs_main_thread(&path, info.fbase)
     };
 
     CACHE.with(|c| c.borrow_mut().insert(addr, main));
@@ -213,4 +288,96 @@ fn forward_inner(
 
     route.jobs.lock().ok()?.send(Some(job)).ok()?;
     done_rx.recv().ok().map(|c| c.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    unsafe extern "C" {
+        fn dlopen(path: *const std::ffi::c_char, mode: i32) -> *mut std::ffi::c_void;
+
+        fn dlsym(
+            handle: *mut std::ffi::c_void,
+            name: *const std::ffi::c_char,
+        ) -> *mut std::ffi::c_void;
+    }
+
+    fn address_in(library: &std::ffi::CStr, symbol: &std::ffi::CStr) -> u64 {
+        // SAFETY: both strings are NUL-terminated; the handle is only used to look up a symbol.
+        let address = unsafe {
+            let handle = dlopen(library.as_ptr(), 1);
+
+            assert!(!handle.is_null(), "{library:?} did not load");
+            dlsym(handle, symbol.as_ptr())
+        };
+
+        assert!(!address.is_null(), "{symbol:?} not found");
+
+        address as u64
+    }
+
+    #[test]
+    fn a_framework_that_draws_windows_is_called_on_the_main_thread() {
+        let address = address_in(
+            c"/System/Library/Frameworks/AppKit.framework/AppKit",
+            c"NSApplicationMain",
+        );
+
+        assert!(needs_main_thread(address));
+    }
+
+    #[test]
+    fn the_system_library_is_called_where_it_is() {
+        let address = address_in(c"/usr/lib/libSystem.B.dylib", c"strlen");
+
+        assert!(!needs_main_thread(address));
+    }
+
+    #[test]
+    fn a_library_that_links_no_ui_framework_is_called_where_it_is() {
+        // libz links libSystem only; a copy outside /usr/lib/system has to be judged by its links.
+        let address = address_in(c"/usr/lib/libz.1.dylib", c"zlibVersion");
+
+        assert!(!needs_main_thread(address));
+    }
+
+    #[test]
+    fn the_load_commands_of_an_image_tell_whether_it_links_a_ui_framework() {
+        // Cocoa re-exports AppKit; libz links nothing but libSystem.
+        let cocoa = address_in(
+            c"/System/Library/Frameworks/Cocoa.framework/Cocoa",
+            c"NSBeep",
+        );
+        let libz = address_in(c"/usr/lib/libz.1.dylib", c"zlibVersion");
+
+        assert!(links_ui_framework(image_base(cocoa)));
+        assert!(!links_ui_framework(image_base(libz)));
+    }
+
+    fn image_base(address: u64) -> *const std::ffi::c_void {
+        #[repr(C)]
+        struct DlInfo {
+            fname: *const std::ffi::c_char,
+            fbase: *mut std::ffi::c_void,
+            sname: *const std::ffi::c_char,
+            saddr: *mut std::ffi::c_void,
+        }
+
+        unsafe extern "C" {
+            fn dladdr(addr: *const std::ffi::c_void, info: *mut DlInfo) -> i32;
+        }
+
+        let mut info = DlInfo {
+            fname: std::ptr::null(),
+            fbase: std::ptr::null_mut(),
+            sname: std::ptr::null(),
+            saddr: std::ptr::null_mut(),
+        };
+
+        // SAFETY: dladdr only reads the loaded-image tables and fills `info`.
+        assert!(unsafe { dladdr(address as *const std::ffi::c_void, &raw mut info) } != 0);
+
+        info.fbase
+    }
 }
