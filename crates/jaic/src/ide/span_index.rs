@@ -15,8 +15,7 @@
 //! All of them leave out what sketches recorded (`IdeFacts::sketch_from` to `sketch_to`): those
 //! references, entities and procedures have stand-in types, which say nothing about the
 //! program. This is the one place that rule is applied to these lookups.
-use std::hash::Hash;
-use std::ops::Deref;
+use std::ops::{Deref, Range};
 use std::sync::{Arc, OnceLock};
 
 use super::IdeWhat;
@@ -44,10 +43,38 @@ struct Sections {
     headers: OnceLock<Map<Span, ProcId>>,
     uses: OnceLock<Map<ProcId, Span>>,
     named: OnceLock<Map<Span, ProcId>>,
-    clean: OnceLock<HashSet<Span>>,
+    clean: OnceLock<Box<[Span]>>,
 }
 
-type Map<K, V> = HashMap<K, Arc<[V]>>;
+/// Values by key, in two arrays sorted by key: the values of one key sit together, in the
+/// order they were given. Two allocations whatever the size, so the index of a large program
+/// is built, kept and dropped as a few blocks rather than one per key.
+struct Map<K, V> {
+    keys: Box<[K]>,
+    values: Arc<[V]>,
+}
+
+impl<K: Ord + Copy, V> Map<K, V> {
+    fn grouped(pairs: impl IntoIterator<Item = (K, V)>) -> Self {
+        let mut pairs: Vec<(K, V)> = pairs.into_iter().collect();
+
+        pairs.sort_by_key(|&(k, _)| k);
+
+        let (keys, values): (Vec<K>, Vec<V>) = pairs.into_iter().unzip();
+
+        Map {
+            keys: keys.into(),
+            values: values.into(),
+        }
+    }
+
+    fn get(&self, key: &K) -> Found<V> {
+        let start = self.keys.partition_point(|k| k < key);
+        let end = self.keys.partition_point(|k| k <= key);
+
+        Found((start < end).then(|| (self.values.clone(), start..end)))
+    }
+}
 
 #[derive(Default)]
 pub(super) struct SpanIndex {
@@ -56,7 +83,7 @@ pub(super) struct SpanIndex {
 }
 
 /// What a lookup found: a view of the index that stays valid whatever is asked next.
-pub struct Found<V>(Option<Arc<[V]>>);
+pub struct Found<V>(Option<(Arc<[V]>, Range<usize>)>);
 
 impl<V> Default for Found<V> {
     fn default() -> Self {
@@ -68,22 +95,10 @@ impl<V> Deref for Found<V> {
     type Target = [V];
 
     fn deref(&self) -> &[V] {
-        self.0.as_deref().unwrap_or(&[])
+        self.0
+            .as_ref()
+            .map_or(&[], |(values, range)| &values[range.clone()])
     }
-}
-
-fn found<K: Hash + Eq, V>(map: &Map<K, V>, key: &K) -> Found<V> {
-    Found(map.get(key).cloned())
-}
-
-fn grouped<K: Hash + Eq, V>(pairs: impl IntoIterator<Item = (K, V)>) -> Map<K, V> {
-    let mut lists: HashMap<K, Vec<V>> = HashMap::default();
-
-    for (k, v) in pairs {
-        lists.entry(k).or_default().push(v);
-    }
-
-    lists.into_iter().map(|(k, v)| (k, Arc::from(v))).collect()
 }
 
 /// Whether the analysis records each file, asked once per file.
@@ -170,10 +185,10 @@ impl Compiler {
                 }
             }
 
-            grouped(pairs)
+            Map::grouped(pairs)
         });
 
-        found(idents, &span)
+        idents.get(&span)
     }
 
     /// The runtime variables (locals, parameters, loop variables) declared at `span`: a local's
@@ -186,7 +201,7 @@ impl Compiler {
         let locals = sections.locals.get_or_init(|| {
             let mut wanted = Wanted::default();
 
-            grouped(
+            Map::grouped(
                 self.ns
                     .entities
                     .iter()
@@ -199,7 +214,7 @@ impl Compiler {
             )
         });
 
-        found(locals, &span)
+        locals.get(&span)
     }
 
     /// The procedures made from the header at `span` (instances of a polymorphic one share it).
@@ -211,7 +226,7 @@ impl Compiler {
         let headers = sections.headers.get_or_init(|| {
             let mut wanted = Wanted::default();
 
-            grouped(
+            Map::grouped(
                 self.pr
                     .iter()
                     .filter(|(id, _)| !(mark.from.procs..mark.to.procs).contains(&(id.0 as usize)))
@@ -220,7 +235,7 @@ impl Compiler {
             )
         });
 
-        found(headers, &span)
+        headers.get(&span)
     }
 
     /// Every (span, procedure) pair where a procedure is named, in the order recorded.
@@ -258,11 +273,11 @@ impl Compiler {
         let Some((sections, mark)) = self.ide_sections() else {
             return Found(None);
         };
-        let uses = sections
-            .uses
-            .get_or_init(|| grouped(self.ide_proc_names(mark).into_iter().map(|(s, p)| (p, s))));
+        let uses = sections.uses.get_or_init(|| {
+            Map::grouped(self.ide_proc_names(mark).into_iter().map(|(s, p)| (p, s)))
+        });
 
-        found(uses, &proc)
+        uses.get(&proc)
     }
 
     /// The procedures the name at `span` refers to (the reverse of [`Self::ide_uses_of_proc`]).
@@ -275,10 +290,10 @@ impl Compiler {
             let mut seen = HashSet::default();
 
             pairs.retain(|pair| seen.insert(*pair));
-            grouped(pairs)
+            Map::grouped(pairs)
         });
 
-        found(named, &span)
+        named.get(&span)
     }
 
     /// The procedure body (the block's span) was checked to the end in every instance of its
@@ -317,9 +332,26 @@ impl Compiler {
                 }
             }
 
-            done.difference(&failed).copied().collect()
+            let mut clean: Vec<Span> = done.difference(&failed).copied().collect();
+
+            clean.sort_unstable();
+            clean.into()
         });
 
-        clean.contains(&body)
+        clean.binary_search(&body).is_ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_map_gives_each_keys_values_in_the_order_given() {
+        let map = Map::grouped([(3, 'a'), (1, 'b'), (3, 'c'), (2, 'd'), (3, 'e')]);
+
+        assert_eq!(&*map.get(&3), ['a', 'c', 'e']);
+        assert_eq!(&*map.get(&1), ['b']);
+        assert!(map.get(&0).is_empty() && map.get(&4).is_empty());
     }
 }

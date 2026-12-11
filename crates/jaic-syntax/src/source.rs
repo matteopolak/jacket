@@ -49,7 +49,7 @@ pub use suggestion::{Applicability, Edit, ImportSuggestion, Suggestion, Suggesti
 /// Names a file in a [`SourceMap`].
 pub struct FileId(pub u32);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 /// A byte range `start..end` of one file.
 pub struct Span {
     pub file: FileId,
