@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use super::Session;
+use super::{Indexing, Session};
 use crate::semantic::Environment;
 
 impl Session {
@@ -23,20 +23,57 @@ impl Session {
         Some(
             entries
                 .iter()
-                .map(|entry| (entry.clone(), self.unloaded.contains(entry)))
+                .map(|entry| (entry.clone(), !self.checks_entry(env, entry)))
                 .collect(),
         )
     }
 
-    /// The programs checked while nobody waits: the workspace's, but those unloaded.
+    /// The programs checked while nobody waits: the workspace's, but those unloaded or left
+    /// out by `indexing`.
     pub(crate) fn checked_entries(&self, env: &Environment) -> Rc<BTreeSet<PathBuf>> {
         let entries = self.workspace_entry_set(env);
 
-        if self.unloaded.is_empty() {
+        if self.unloaded.is_empty() && self.indexing == Indexing::All {
             return entries;
         }
 
-        Rc::new(entries.difference(&self.unloaded).cloned().collect())
+        Rc::new(
+            entries
+                .iter()
+                .filter(|entry| self.checks_entry(env, entry))
+                .cloned()
+                .collect(),
+        )
+    }
+
+    /// Which programs are checked while nobody asks. Those it leaves out go as an unloaded one
+    /// does; the user can still load one.
+    pub fn set_indexing(&mut self, indexing: Indexing) {
+        if indexing == self.indexing {
+            return;
+        }
+
+        let before = self
+            .environment
+            .as_ref()
+            .map(|env| self.checked_entries(env));
+
+        self.indexing = indexing;
+
+        if let Some((before, env)) = before.zip(self.environment.as_ref()) {
+            let now = self.checked_entries(env);
+
+            for entry in before.difference(&now) {
+                self.semantic.borrow_mut().forget_program(entry);
+            }
+        }
+
+        self.call_graphs.borrow_mut().clear();
+        self.touch();
+    }
+
+    pub fn indexing(&self) -> Indexing {
+        self.indexing
     }
 
     /// Check the program `entry` again from its files, or every program when `None`; an
@@ -54,6 +91,7 @@ impl Session {
         let entry = self.entry_key(entry);
 
         self.unloaded.remove(&entry);
+        self.loaded.insert(entry.clone());
         self.semantic.borrow_mut().forget_program(&entry);
         self.workspace_diagnostics
             .borrow_mut()
@@ -68,6 +106,7 @@ impl Session {
         let entry = self.entry_key(entry);
 
         self.semantic.borrow_mut().forget_program(&entry);
+        self.loaded.remove(&entry);
         self.unloaded.insert(entry);
         self.call_graphs.borrow_mut().clear();
         self.touch();

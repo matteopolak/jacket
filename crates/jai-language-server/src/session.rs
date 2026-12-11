@@ -260,6 +260,10 @@ pub struct Session {
     workspace_diagnostics: RefCell<workspace_diagnostics::WorkspaceDiagnostics>,
     /// The programs the user unloaded (`unload_program`): not checked while nobody asks.
     unloaded: std::collections::BTreeSet<PathBuf>,
+    /// The programs the user loaded (`reload_programs`) that `indexing` leaves out.
+    loaded: std::collections::BTreeSet<PathBuf>,
+    /// Which programs are checked while nobody asks (`set_indexing`).
+    indexing: Indexing,
     /// The lints each document's last full publication had, with the text they were for: the
     /// next compile's publication carries them (see `Session::carried_lints`).
     pub(crate) published_lints: RefCell<BTreeMap<DocumentUri, PublishedLints>>,
@@ -334,6 +338,8 @@ impl Session {
             indexing_was: Cell::new(false),
             workspace_diagnostics: RefCell::default(),
             unloaded: std::collections::BTreeSet::new(),
+            loaded: std::collections::BTreeSet::new(),
+            indexing: Indexing::All,
             published_lints: RefCell::default(),
             kept_decorations: RefCell::default(),
         }
@@ -383,6 +389,7 @@ mod decorations;
 mod documents;
 pub use documents::Stage;
 mod indexing;
+pub(crate) use indexing::Indexing;
 mod navigation;
 mod parsing;
 mod programs;

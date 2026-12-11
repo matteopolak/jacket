@@ -117,7 +117,8 @@ class SessionRunner:
                 'processId': None, 'clientInfo': {'name': 'jacket-bench'},
                 'rootUri': file_uri(self.prepared.workspace),
                 'workspaceFolders': [{'uri': file_uri(self.prepared.workspace), 'name': self.prepared.workspace.name}],
-                'capabilities': capabilities(self.args.diagnostics == 'pull')})
+                'capabilities': capabilities(self.args.diagnostics == 'pull'),
+                'initializationOptions': {'indexing': 'all'}})
             stamp, message = self.client.wait_response(number, self.args.timeout)
             self.session.server_capabilities = (message.get('result') or {}).get('capabilities', {})
             return [stamp - self.client.launched]

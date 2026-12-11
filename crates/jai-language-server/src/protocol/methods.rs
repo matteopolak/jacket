@@ -198,6 +198,9 @@ pub(super) enum Notification {
     ReloadPrograms,
     /// `{ "uri": entry }` stops checking that program while nobody asks (`jai/programs`).
     UnloadProgram,
+    /// `{ "indexing": "all" | "programs" | "open" }`: which programs are checked while nobody
+    /// asks, kept for the project.
+    SetIndexing,
 }
 
 impl Notification {
@@ -224,6 +227,7 @@ impl Notification {
         ("jai/setTrusted", Self::SetTrusted),
         ("jai/reloadPrograms", Self::ReloadPrograms),
         ("jai/unloadProgram", Self::UnloadProgram),
+        ("jai/setIndexing", Self::SetIndexing),
     ];
 
     pub(super) fn parse(method: &str) -> Option<Self> {

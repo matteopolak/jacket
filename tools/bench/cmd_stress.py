@@ -449,7 +449,8 @@ class Run:
         uri = file_uri(self.workspace)
         result = self.ask('initialize', 'initialize', {
             'processId': None, 'clientInfo': {'name': 'jacket-stress'}, 'rootUri': uri,
-            'workspaceFolders': [{'uri': uri, 'name': self.workspace.name}], 'capabilities': capabilities(False)})
+            'workspaceFolders': [{'uri': uri, 'name': self.workspace.name}], 'capabilities': capabilities(False),
+            'initializationOptions': {'indexing': 'all'}})
         self.client.notify('initialized')
         advertised = (result or {}).get('capabilities', {})
         self.positional = [k for k, (_, cap, _) in POSITIONAL.items() if advertised.get(cap)]

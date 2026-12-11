@@ -14,11 +14,51 @@ pub(super) struct IndexCounts {
     diagnostics: (usize, usize),
 }
 
+/// Which of the workspace's programs are checked while nobody asks about them (a program an
+/// open file is in is checked for it either way).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Indexing {
+    /// Every program, tests included.
+    #[default]
+    All,
+    /// Every program but the tests.
+    Programs,
+    /// None: only what the open files need.
+    Open,
+}
+
+impl Indexing {
+    pub const ALL: [Self; 3] = [Self::All, Self::Programs, Self::Open];
+
+    /// The name a setting or a stored choice spells it with.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Programs => "programs",
+            Self::Open => "open",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|i| i.name() == name)
+    }
+
+    fn checks(self, entry: &PathBuf, tests: &BTreeSet<PathBuf>) -> bool {
+        match self {
+            Self::All => true,
+            Self::Programs => !tests.contains(entry),
+            Self::Open => false,
+        }
+    }
+}
+
 /// The workspace's entry programs, with what they were worked out from.
 #[derive(Default)]
 pub(super) struct EntryMemo {
     key: Option<(u64, u64, Vec<PathBuf>)>,
     entries: Rc<BTreeSet<PathBuf>>,
+    /// Those of them that are test programs.
+    tests: Rc<BTreeSet<PathBuf>>,
     /// How many times they were worked out (see `Session::entry_scans`).
     scans: u64,
 }
@@ -57,14 +97,30 @@ impl Session {
             .keys()
             .map(|u| PathBuf::from(u.path()))
             .collect::<Vec<_>>();
-        let entries =
+        let (entries, tests) =
             sources.workspace_entries(&mut self.index.borrow_mut(), &self.workspace_folders, &open);
 
         memo.scans += 1;
         memo.entries = Rc::new(entries);
+        memo.tests = Rc::new(tests);
         // Working them out reads `epoch`: take it again, as the walk can have recorded edits.
         memo.key = Some((key.0, self.index.borrow().epoch(), key.2));
         memo.entries.clone()
+    }
+
+    /// Whether the workspace's program `entry` is checked while nobody asks about it: it is
+    /// not unloaded, and the user loaded it or `indexing` takes it in.
+    pub(crate) fn checks_entry(&self, env: &crate::semantic::Environment, entry: &PathBuf) -> bool {
+        if self.unloaded.contains(entry) {
+            return false;
+        }
+
+        if self.loaded.contains(entry) || self.indexing == Indexing::All {
+            return true;
+        }
+
+        self.workspace_entry_set(env);
+        self.indexing.checks(entry, &self.entries.borrow().tests)
     }
 
     /// How many times `workspace_entry_set` worked the entries out rather than reusing them.

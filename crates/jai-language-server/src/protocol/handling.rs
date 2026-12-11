@@ -56,6 +56,7 @@ impl JsonSession {
             token_result_ids: 0,
             steps: super::steps::Steps::default(),
             program_status: None,
+            indexing_from_setting: false,
         }
     }
 
@@ -496,6 +497,8 @@ impl JsonSession {
             // The client's answer to a request of ours (a refresh).
             Ok(None) => {
                 let again = self.refresh_answered(input);
+
+                self.indexing_answered(input);
                 ("response".to_owned(), self.encode_unprompted(again))
             }
             Ok(Some(Incoming {

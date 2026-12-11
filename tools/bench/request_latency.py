@@ -71,9 +71,9 @@ def run(server: str, path: Path, rounds: int, selected: set[str], settle: float,
         return elapsed * 1000, response.get('result')
     try:
         initialization = {'processId': None, 'rootUri': file_uri(path.resolve().parent),
-                          'capabilities': capabilities(True)}
+                          'capabilities': capabilities(True), 'initializationOptions': {'indexing': 'all'}}
         if formatter:
-            initialization['initializationOptions'] = {'formatter': {'path': str(Path(formatter).resolve())}}
+            initialization['initializationOptions']['formatter'] = {'path': str(Path(formatter).resolve())}
         elapsed, _ = request('initialize', initialization)
         rows['initialize'] = {'ms': [elapsed]}
         client.notify('initialized')

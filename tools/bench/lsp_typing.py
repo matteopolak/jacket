@@ -77,6 +77,7 @@ def run(server: str, spec: str, keys: int, timeout: float) -> dict:
                 'processId': None,
                 'rootUri': file_uri(prepared.workspace),
                 'capabilities': capabilities(True),
+                'initializationOptions': {'indexing': 'all'},
                 'workspaceFolders': [{'uri': file_uri(prepared.workspace), 'name': 'typing'}],
             }, timeout)
             client.notify('initialized', {})

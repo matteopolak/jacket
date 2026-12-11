@@ -43,7 +43,7 @@ def run(server: str, path: Path, gap: float, rounds: int, pull: bool, immediate:
         number, _ = client.send_request('initialize', {
             'processId': None, 'clientInfo': {'name': 'typing-latency'}, 'rootUri': file_uri(workspace),
             'workspaceFolders': [{'uri': file_uri(workspace), 'name': workspace.name}],
-            'capabilities': capabilities(pull)})
+            'capabilities': capabilities(pull), 'initializationOptions': {'indexing': 'all'}})
         client.wait_response(number, 60)
         client.notify('initialized')
         opened = client.notify('textDocument/didOpen', {'textDocument': {

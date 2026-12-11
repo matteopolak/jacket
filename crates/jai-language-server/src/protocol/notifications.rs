@@ -27,7 +27,10 @@ impl JsonSession {
             Notification::Initialized => {
                 self.index_progress.initialized = true;
                 self.session.enable_workspace_diagnostics();
-                Ok(json_messages(self.watch_registration()))
+                let mut messages = self.watch_registration();
+
+                messages.extend(self.indexing_on_start());
+                Ok(json_messages(messages))
             }
             Notification::Cancel | Notification::Exit => Ok(vec![]),
             Notification::DidOpen => self.did_open(params),
@@ -83,6 +86,20 @@ impl JsonSession {
 
                 self.session.unload_program(&entry);
                 Ok(self.edited(true))
+            }
+            Notification::SetIndexing => {
+                let Some(indexing) = params["indexing"]
+                    .as_str()
+                    .and_then(crate::session::Indexing::parse)
+                else {
+                    return Err(fail(
+                        ErrorCode::InvalidParams,
+                        "jai/setIndexing needs `indexing`: \"all\", \"programs\" or \"open\"",
+                    ));
+                };
+
+                self.choose_indexing(indexing);
+                Ok(vec![])
             }
             Notification::DidChangeWorkspaceFolders => {
                 self.did_change_workspace_folders(&params["event"]);
@@ -461,6 +478,8 @@ impl JsonSession {
         if let Some(on) = settings["completion"]["autoImport"].as_bool() {
             self.session.set_auto_import(on);
         }
+
+        self.configure_indexing(settings);
 
         if let Some(on) = settings["tests"]["codeLens"].as_bool() {
             self.session.set_test_lenses(on);
