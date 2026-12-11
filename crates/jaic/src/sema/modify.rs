@@ -236,7 +236,7 @@ impl Compiler {
         span: Span,
     ) -> Result<Vec<(Sym, Value, TypeId)>> {
         if !self.ed.is_live() {
-            return self.run_modify_block_now(def_scope, block, names, what, span);
+            return self.run_modify_block_quoted(def_scope, block, names, what, span);
         }
 
         let values = names
@@ -246,20 +246,44 @@ impl Compiler {
             .map(|(name, value, ty)| (*name, super::instance_key_value(&self.ty.types, value, *ty)))
             .collect();
         let key = (block.span, def_scope, values);
-
         // A type probe never runs compile-time code, but it may reuse a run that already happened.
-        if (self.ct.interp.is_closed() || self.ed.type_probe)
+        let probe = self.ed.type_probe && !self.ed.quoted_probe;
+
+        if (self.ct.interp.is_closed() || probe)
             && let Some(result) = self.pr.modify_results.get(&key)
         {
             return result.clone();
         }
 
-        let result = self.run_modify_block_now(def_scope, block, names, what, span);
+        let result = self.run_modify_block_quoted(def_scope, block, names, what, span);
 
-        if !self.ct.interp.is_closed() && !self.ed.type_probe {
+        if !self.ct.interp.is_closed() && !probe {
             self.pr.modify_results.insert(key, result.clone());
         }
 
+        result
+    }
+
+    /// A probe of quoted code runs the block, which picks the types the probe reports, as
+    /// ordinary compile-time code.
+    fn run_modify_block_quoted(
+        &mut self,
+        def_scope: ScopeId,
+        block: &ast::Block,
+        names: ModifyNames,
+        what: &str,
+        span: Span,
+    ) -> Result<Vec<(Sym, Value, TypeId)>> {
+        if !self.ed.quoted_probe {
+            return self.run_modify_block_now(def_scope, block, names, what, span);
+        }
+
+        let type_probe = std::mem::take(&mut self.ed.type_probe);
+        self.ed.quoted_probe = false;
+        let result = self.run_modify_block_now(def_scope, block, names, what, span);
+
+        self.ed.type_probe = type_probe;
+        self.ed.quoted_probe = true;
         result
     }
 

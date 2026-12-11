@@ -40,6 +40,9 @@ pub struct Editor {
     pub(super) index: RefCell<super::span_index::SpanIndex>,
     /// Contextual type probes may inspect signatures but must never execute code.
     pub(crate) type_probe: bool,
+    /// The probe types quoted code (`compiler_get_nodes`): a polymorph's `#modify`, which picks
+    /// the types it reports, still runs, as it would where the code is inserted.
+    pub(crate) quoted_probe: bool,
     /// Parses shared with other compiles, and this compile's number in it (see
     /// `ParseReuse::begin`). Only read while recording.
     pub parse_reuse: Option<(SharedParseReuse, u64)>,
