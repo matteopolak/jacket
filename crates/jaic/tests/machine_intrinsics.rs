@@ -17,7 +17,7 @@ mod cpuid {
     fn cpuid_executes_real_host_query_or_diagnoses_unsupported_host() {
         let mut options = Options::host();
 
-        options.cpu = TargetCpu::X64;
+        jaic::target::select_os_cpu(&mut options, None, Some(TargetCpu::X64));
         options.runtime_support = false;
         let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
         let source = format!(
@@ -46,7 +46,7 @@ mod cpuid {
         for cpu in [TargetCpu::Arm64, TargetCpu::Wasm] {
             let mut options = Options::host();
 
-            options.cpu = cpu;
+            jaic::target::select_os_cpu(&mut options, None, Some(cpu));
             options.runtime_support = false;
             let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
             let error = c
@@ -93,7 +93,7 @@ mod cpuid {
         ] {
             let mut options = Options::host();
 
-            options.cpu = TargetCpu::X64;
+            jaic::target::select_os_cpu(&mut options, None, Some(TargetCpu::X64));
             options.runtime_support = false;
             let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
             let error = compiler
@@ -121,7 +121,7 @@ mod cpuid_leaf_zero {
         for cpu in [TargetCpu::X64, TargetCpu::Arm64, TargetCpu::Wasm] {
             let mut options = Options::host();
 
-            options.cpu = cpu;
+            jaic::target::select_os_cpu(&mut options, None, Some(cpu));
             options.runtime_support = false;
             let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
             let result = c.compile_sources(&[ProgramSource::String(
@@ -142,7 +142,7 @@ mod cpuid_leaf_zero {
         use std::arch::x86_64::__cpuid_count;
         let mut options = Options::host();
 
-        options.cpu = TargetCpu::X64;
+        jaic::target::select_os_cpu(&mut options, None, Some(TargetCpu::X64));
         options.runtime_support = false;
         let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
 
@@ -426,7 +426,7 @@ mod pointer_operands {
     fn unsized_instructions_take_their_size_from_a_pointer_operand() {
         let mut options = Options::host();
 
-        options.cpu = TargetCpu::X64;
+        jaic::target::select_os_cpu(&mut options, None, Some(TargetCpu::X64));
         options.runtime_support = false;
         let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
         let source =

@@ -9,8 +9,7 @@ fn compile(source: &str, os: TargetOs, cpu: TargetCpu) -> (Compiler, jaic::sema:
     let mut options = Options::host();
 
     options.runtime_support = false;
-    options.os = os;
-    options.cpu = cpu;
+    jaic::target::select_os_cpu(&mut options, Some(os), Some(cpu));
     options.import_paths.push("/lib".into());
     options.preload = Some("/lib/prelude/module.jai".into());
     let mut fs = VirtualFs::default();

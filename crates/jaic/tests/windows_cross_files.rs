@@ -22,7 +22,7 @@ fn windows_target_run_reads_and_walks_real_host_files() {
     let stdlib = test_support::repo::stdlib();
     let mut options = Options::host();
 
-    options.os = TargetOs::Windows;
+    jaic::target::select_os_cpu(&mut options, Some(TargetOs::Windows), None);
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
     let fs = Arc::new(NativeFs);

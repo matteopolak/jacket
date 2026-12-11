@@ -18,7 +18,7 @@ fn bare_compiler_for(cpu: Option<TargetCpu>) -> Compiler {
     let mut options = Options::host();
 
     if let Some(cpu) = cpu {
-        options.cpu = cpu;
+        jaic::target::select_os_cpu(&mut options, None, Some(cpu));
     }
 
     options.runtime_support = false;
