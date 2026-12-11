@@ -19,6 +19,12 @@ class DoctestTests(unittest.TestCase):
         self.assertEqual(failed, 0)
 
 
+class SubmoduleTests(unittest.TestCase):
+    def test_a_dependency_held_at_a_submodule_commit_is_not_a_moving_pin(self):
+        pins = cu.pinned_revisions()
+        self.assertTrue(set(cu.SUBMODULE_REVISIONS).isdisjoint(pins))
+
+
 class HeadTests(unittest.TestCase):
     def test_queries_are_batched_by_fifty(self):
         queries = []
