@@ -8,7 +8,7 @@ Plain :: struct {
     id: int;
 }
 
-make :: ($T: Type/Node) -> T {
+make :: ($T: Type / Node) -> T {
     t: T;
     return t;
 }

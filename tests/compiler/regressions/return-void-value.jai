@@ -3,7 +3,9 @@
 
 calls := 0;
 
-bump :: () { calls += 1; }
+bump :: () {
+    calls += 1;
+}
 
 again :: () #expand {
     v := bump();

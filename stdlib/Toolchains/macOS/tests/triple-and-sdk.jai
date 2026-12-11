@@ -7,6 +7,7 @@ main :: () {
 
     major: s32 = 10;
     minor: s32 = 15;
+
     assert(get_macos_target_triple(.X64, major, minor) == "x86_64-apple-macos10.15");
 
     if OS == .MACOS {

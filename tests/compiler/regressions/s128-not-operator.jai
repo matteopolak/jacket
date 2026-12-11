@@ -4,10 +4,12 @@
 
 main :: () {
     unset: Apollo_Time;
+
     assert(!unset);
 
-    low := S128.{low = 1};
-    high := S128.{high = -1};
+    low := S128.{ low = 1 };
+    high := S128.{ high = -1 };
+
     assert(!(!low) && !(!high));
 
     started := current_time_monotonic();

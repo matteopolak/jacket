@@ -108,6 +108,7 @@ decode_at :: (text: string, index: int) -> code: u32, size: int {
 previous_code_point :: (text: string, index: int) -> int {
     end := clamp(index, 0, text.count);
     i := end - 1;
+
     if i < 0 return 0;
 
     steps := 0;

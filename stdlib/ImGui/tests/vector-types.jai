@@ -28,6 +28,7 @@ main :: () {
     SetNextWindowSize(Vector2.{ 300, 200 }, .Always);
     Begin("Vectors");
     position := GetWindowPos();
+
     assert(position == Vector2.{ 10, 20 });
     PushStyleColor(.Text, Vector4.{ 1, 0, 0, 1 });
     Text("% + % = %", 1, 2, 3);

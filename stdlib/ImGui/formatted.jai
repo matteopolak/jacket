@@ -10,7 +10,9 @@
 
 ImGuiContext :: Context;
 
-LabelText :: (label: string, format: string, args: ..Any) { LabelText(temp_c_string(label), format, ..args); }
+LabelText :: (label: string, format: string, args: ..Any) {
+    LabelText(temp_c_string(label), format, ..args);
+}
 
 TreeNode :: (str_id: string, format: string, args: ..Any) -> bool {
     return TreeNode(temp_c_string(str_id), format, ..args);

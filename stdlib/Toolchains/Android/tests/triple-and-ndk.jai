@@ -5,10 +5,12 @@
 
 main :: () {
     triple, with_sdk := get_android_target_triple(.ARM64);
+
     assert(triple == "aarch64-linux-android");
     assert(with_sdk == tprint("aarch64-linux-android%", ANDROID_SDK_LEVEL));
 
     only_triple := get_android_target_triple(.X64);
+
     assert(only_triple == "x86_64-linux-android");
 
     ndk := get_ndk_paths();

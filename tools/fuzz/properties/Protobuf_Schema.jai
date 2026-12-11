@@ -18,10 +18,12 @@ SCHEMA_TOKENS :: string.[
 schema_soup :: (r: *Rng) -> string {
     builder: String_Builder;
     count := below(r, 120);
+
     for 1..count {
         append(*builder, SCHEMA_TOKENS[below(r, SCHEMA_TOKENS.count)]);
         append(*builder, ifx chance(r, 8) then "\n" else " ");
     }
+
     return builder_to_string(*builder);
 }
 
@@ -34,6 +36,7 @@ fuzz_protobuf_schema_generate :: (r: *Rng) {
     options.grpc = chance(r, 2);
 
     source, error := Target.protobuf_generate(text, options);
+
     defer free(source);
     defer free(error.message);
 

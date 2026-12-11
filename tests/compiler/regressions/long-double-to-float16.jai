@@ -12,15 +12,19 @@ main :: () {
     tiny := one / cast(Long_Double) (1 << 60);
 
     above_tie := cast(float16) (one + half_unit + tiny);
+
     assert(cast(float32) above_tie == 1.0009765625, "rounded once, above the tie");
 
     tie := cast(float16) (one + half_unit);
+
     assert(cast(float32) tie == 1, "a tie goes to the even half");
 
     negative := cast(float16) (-one * 3 / 2);
+
     assert(cast(float32) negative == -1.5);
 
     too_big := cast(float16) (one * 70000);
+
     assert(cast(float32) too_big == FLOAT32_INFINITY, "past the largest half");
 
     print("ok\n");

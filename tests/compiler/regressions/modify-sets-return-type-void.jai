@@ -4,8 +4,13 @@
 
 calls := 0;
 
-bump :: () { calls += 1; }
-twice :: (x: int) -> int { return x * 2; }
+bump :: () {
+    calls += 1;
+}
+
+twice :: (x: int) -> int {
+    return x * 2;
+}
 
 timed :: ($fn: Code) -> $RET #modify {
     root := compiler_get_nodes(fn);
@@ -20,6 +25,7 @@ main :: () {
     timed(bump());
     timed(bump());
     n := timed(twice(21));
+
     assert(calls == 2);
     assert(n == 42);
     print("% %\n", calls, n);

@@ -11,7 +11,7 @@ Leaf :: struct {
     value: float;
 }
 
-make :: ($T: Type/Node) -> *T {
+make :: ($T: Type / Node) -> *T {
     t := New(T);
     t.id = 42;
     return t;
@@ -19,9 +19,11 @@ make :: ($T: Type/Node) -> *T {
 
 main :: () {
     leaf := make(Leaf);
+
     assert(leaf.id == 42 && leaf.base.id == 42);
 
     node := make(Node);
+
     assert(node.id == 42);
     print("ok\n");
 }
