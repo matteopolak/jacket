@@ -1,6 +1,6 @@
 import * as os from "node:os";
 import * as vscode from "vscode";
-import { DidOpenTextDocumentNotification, LanguageClient, type LanguageClientOptions, type ServerOptions, TransportKind } from "vscode-languageclient/node";
+import { DidOpenTextDocumentNotification, LanguageClient, type LanguageClientOptions, type ServerOptions, State, TransportKind } from "vscode-languageclient/node";
 import { type JaicCommand, runJaic } from "./commands";
 import { JaiDebugProvider } from "./debug";
 import { hasPendingOpens, orderPendingOpens } from "./openOrder";
@@ -11,6 +11,8 @@ import { LimitPopups, type LimitNotice } from "./limitPopups";
 import { limitSettings, vscodeLimitUi } from "./limitUi";
 import { underlineRelatedNotes } from "./relatedNotesUi";
 import { toolEnvironment as configuredEnvironment } from "./toolEnvironment";
+import type { ProgramStatus } from "./programs";
+import { ProgramsStatusBar } from "./programsUi";
 import { acceptedKey, probeVersion, staleMessage, staleToolchain } from "./pathVersion";
 import { withToolFolder } from "./testProcess";
 import { OfferedUpdates, type ServerSource, type UpdateAvailable, offerFor } from "./updateNotice";
@@ -25,6 +27,8 @@ let serverOutput: vscode.LogOutputChannel;
 let toolchain: ToolchainManager;
 let installed: Installed | undefined;
 let lifecycle: Promise<void> = Promise.resolve();
+/** The status bar item: whether jailsp is checking, and the menu of its programs. */
+let programs: ProgramsStatusBar;
 
 /** Tells the user when a compile-time limit stopped code, once for each evaluation until they edit. */
 const limitPopups = new LimitPopups(vscodeLimitUi);
@@ -89,6 +93,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   toolchain = new ToolchainManager(context, log);
   const expansions = new ExpansionDocuments(() => client);
   const tests = new JacketTests({ log, jacket: findJacketTool });
+  programs = new ProgramsStatusBar(() => client);
 
   context.subscriptions.push(
     log,
@@ -99,6 +104,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     vscode.workspace.onDidOpenTextDocument((document) => void GeneratedDocuments.onOpen(document)),
     vscode.commands.registerCommand("jai.restartServer", () => restart(expansions)),
     vscode.commands.registerCommand("jai.showOutput", () => log.show()),
+    programs,
+    vscode.commands.registerCommand("jai.showPrograms", () => programs.show()),
     vscode.commands.registerCommand("jai.downloadToolchain", async () => {
       const result = await toolchain.download();
       if (result) {
@@ -186,6 +193,7 @@ async function replaceServer(expansions: ExpansionDocuments): Promise<void> {
     }
     await old.dispose();
   }
+  programs.starting();
   await startServer(expansions);
 }
 
@@ -244,6 +252,7 @@ async function startServer(expansions: ExpansionDocuments): Promise<void> {
   if (server?.source === "path") void warnIfStale(server, expansions);
   if (!server) {
     log.warn("jailsp not found; the language server is not running");
+    programs.stopped();
     return;
   }
   log.info(`starting ${server.path} (${server.source})`);
@@ -269,7 +278,8 @@ async function startServer(expansions: ExpansionDocuments): Promise<void> {
     // `workspace/didChangeConfiguration` with the whole `jai` section.
     // `handlesUpdates`: this extension words the newer-release notice itself (`offerUpdate`), so
     // jailsp sends `jai/updateAvailable` and no message of its own.
-    initializationOptions: () => ({ ...serverSettings(), handlesUpdates: true }),
+    // `programStatus`: jailsp sends `jai/programs` for the status bar item.
+    initializationOptions: () => ({ ...serverSettings(), handlesUpdates: true, programStatus: true }),
     // File watching is registered by jailsp itself (`workspace/didChangeWatchedFiles`).
     middleware: {
       executeCommand: async (command, args, next) => expansions.handle(command, await next(command, args)),
@@ -278,13 +288,19 @@ async function startServer(expansions: ExpansionDocuments): Promise<void> {
   const next = new LanguageClient("jai", "Jai Language Server", serverOptions, clientOptions);
   next.onNotification("jai/compileTimeLimit", (notice: LimitNotice) => void limitPopups.notice(notice));
   next.onNotification("jai/updateAvailable", (update: UpdateAvailable) => void offerUpdate(update, server.source));
+  next.onNotification("jai/programs", (status: ProgramStatus) => programs.running(status));
+  next.onDidChangeState((event) => {
+    if (client === next && event.newState === State.Stopped) programs.stopped();
+  });
   const opens = next.getFeature(DidOpenTextDocumentNotification.method);
   if (hasPendingOpens(opens)) openings.set(next, orderPendingOpens(opens));
   client = next;
   try {
     await next.start();
+    if (client === next) programs.started();
   } catch (error) {
     log.error(`jailsp did not start: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+    programs.stopped();
     void vscode.window.showErrorMessage(`Jai: the language server (${server.path}) did not start: ${String(error)}`, "Show Output").then((choice) => {
       if (choice) serverOutput.show();
     });

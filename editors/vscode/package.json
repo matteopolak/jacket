@@ -287,6 +287,11 @@
         "command": "jai.showOutput",
         "title": "Show Output",
         "category": "Jai"
+      },
+      {
+        "command": "jai.showPrograms",
+        "title": "Show Programs",
+        "category": "Jai"
       }
     ],
     "menus": {
