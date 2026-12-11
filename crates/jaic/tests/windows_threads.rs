@@ -127,7 +127,7 @@ mod win32_threads {
 mod thread_aliases {
     //! Kernel queries through unregistered duplicates must observe real entry completion.
     #![cfg(windows)]
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 
@@ -137,7 +137,7 @@ mod thread_aliases {
 
         options.runtime_support = false;
         options.stack_trace = false;
-        let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+        let mut compiler = Compiler::new(options, Arc::new(NativeFs));
         let source = format!(
             "{}\n#assert check()==0;",
             include_str!("../../../tests/compiler/semantics/windows-thread-alias-lifecycle.jai")
@@ -152,7 +152,7 @@ mod thread_aliases {
 mod thread_description {
     //! Real Windows thread object semantics for interpreted SDK calls.
     #![cfg(windows)]
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 
@@ -162,7 +162,7 @@ mod thread_description {
 
         options.runtime_support = false;
         options.stack_trace = false;
-        let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+        let mut compiler = Compiler::new(options, Arc::new(NativeFs));
         let source = format!(
             "{}\n#assert check() == 0;",
             include_str!("../../../tests/compiler/semantics/windows-thread-description.jai")
