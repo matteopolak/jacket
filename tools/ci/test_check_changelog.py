@@ -60,9 +60,9 @@ class Notes(unittest.TestCase):
     def test_headings_and_highlight_count(self):
         text = GOOD.replace("### Fixes", "### Fixed")
         self.assertEqual(cc.problems(text), ["unknown section `### Fixed`: use Highlights, Breaking changes or Fixes, in that order"])
-        many = "".join(f"- Highlight {n}.\n" for n in range(7))
+        many = "".join(f"- Highlight {n}.\n" for n in range(13))
         text = GOOD.replace("- New targets: WebAssembly and ARMv7 Linux ([targets](docs/compiler/targets.md)).\n", many)
-        self.assertEqual(cc.problems(text), ["Highlights has 7 bullets, the limit is 6"])
+        self.assertEqual(cc.problems(text), ["Highlights has 13 bullets, the limit is 12"])
 
     def test_a_long_table_cell_fails(self):
         text = GOOD.replace("| `size()` |", "| " + " ".join(["w"] * 16) + " |")
