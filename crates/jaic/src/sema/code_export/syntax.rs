@@ -3,7 +3,7 @@ use super::Exporter;
 use super::constants::{inst_flags, node, node_flags};
 use crate::builtin_keys::SyntaxKey;
 use crate::records::{Field, FieldRef, Item, Record, RecordTag};
-use crate::sema::{Span, ast, procs};
+use crate::sema::{Span, TypeId, ast, procs};
 
 impl Exporter<'_> {
     /// A `Code_Type_Instantiation` for a type expression, with its resolved type when it has one.
@@ -418,6 +418,8 @@ impl Exporter<'_> {
             types.get(e.span)
         });
 
+        let checked = checked.or_else(|| self.checked_default_type(e));
+
         if let Some(checked) = checked {
             // An ambiguous expansion must not inherit a guessed identifier/call type.
             let ty = checked.map_or(0, |ty| self.ty(ty));
@@ -429,5 +431,19 @@ impl Exporter<'_> {
         }
 
         id
+    }
+
+    /// The type of a node of a parameter's default, found by checking it in the header's scope.
+    fn checked_default_type(&mut self, e: &ast::Expr) -> Option<Option<TypeId>> {
+        // `#caller_location` is only valid where the call supplies it, not when checked here.
+        if !self.in_default || matches!(e.kind, ast::ExprKind::CallerLocation) {
+            return None;
+        }
+
+        let scope = self.scope;
+        let c = self.c.as_deref_mut()?;
+        let operand = c.probing_types(|c| c.check_expr_no_emit(scope, e)).ok()?;
+
+        (operand.ty() != TypeId::COMPILE_TIME).then(|| Some(operand.ty()))
     }
 }

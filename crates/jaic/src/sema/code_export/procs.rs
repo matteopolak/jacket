@@ -223,7 +223,11 @@ impl Exporter<'_> {
                 rare: None,
             };
             let name = param.name.map_or(Sym::intern(""), |n| n.name);
+
+            self.in_default = param.default.is_some();
             let arg = self.decl(&decl, name, ty, None, false, 0);
+
+            self.in_default = false;
 
             if let Some(arg) = self.r.get_mut(arg) {
                 let flags = i64::from(param.baked)
@@ -618,6 +622,7 @@ pub(super) fn export_code_in(
         compound_members: Vec::new(),
         imported_members: Vec::new(),
         unbound_params: 0,
+        in_default: false,
         code_args: Vec::new(),
         own,
         out: &mut out,

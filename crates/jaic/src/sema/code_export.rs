@@ -94,6 +94,9 @@ pub(super) struct Exporter<'a> {
     /// unbound here, so a type written in one is not evaluated (an anonymous struct would be
     /// made in this scope, without the parameters its members name).
     unbound_params: usize,
+    /// Set during the export of a parameter with a default: the checks that fixed the
+    /// default's type recorded none for its nodes, so each is typed by checking it here.
+    in_default: bool,
     /// The code each parameter of the macro being expanded stands for, innermost last: what
     /// an `#insert` of that parameter expands to.
     code_args: Vec<(Sym, i64)>,
