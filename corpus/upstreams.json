@@ -5457,6 +5457,142 @@
       "source_of_truth": "https://github.com/psanan/jai_bandido/tree/73db1aaac4c6ee72d231cdaa3af25e601e262f5d",
       "selection": "recent-source",
       "file_count": 22
+    },
+    {
+      "repository": "aznadi64/kiln",
+      "revision": "3aa9dbc4dd4d7df90cac2f42e90609c915689625",
+      "latest_jai_change": "2026-09-21T22:18:41Z",
+      "source_of_truth": "https://github.com/aznadi64/kiln/tree/3aa9dbc4dd4d7df90cac2f42e90609c915689625",
+      "selection": "recent-source",
+      "file_count": 4
+    },
+    {
+      "repository": "DemonKingSwarn/u128.jai",
+      "revision": "4214fededbcc9671e5124a29c0ce2b6b02bbc3f4",
+      "latest_jai_change": "2026-12-11T13:17:49+05:30",
+      "source_of_truth": "https://github.com/DemonKingSwarn/u128.jai/tree/4214fededbcc9671e5124a29c0ce2b6b02bbc3f4",
+      "selection": "recent-source",
+      "file_count": 4
+    },
+    {
+      "repository": "Grouflon/pluebrint",
+      "revision": "734a2ab00d73337800948dbf085f5c750562dffc",
+      "latest_jai_change": "2026-12-10T18:22:50+01:00",
+      "source_of_truth": "https://github.com/Grouflon/pluebrint/tree/734a2ab00d73337800948dbf085f5c750562dffc",
+      "selection": "recent-source",
+      "file_count": 21
+    },
+    {
+      "repository": "Grouflon/yae-bootstrap",
+      "revision": "f66d7b49ee5c0e5fc32a7e97753dc02cbc853e5b",
+      "latest_jai_change": "2026-11-20T07:54:50+01:00",
+      "source_of_truth": "https://github.com/Grouflon/yae-bootstrap/tree/f66d7b49ee5c0e5fc32a7e97753dc02cbc853e5b",
+      "selection": "recent-source",
+      "file_count": 14
+    },
+    {
+      "repository": "gvnkd/jagent",
+      "revision": "d74a151535186f96737fc56a8fde4aadcedc83dc",
+      "latest_jai_change": "2026-12-10T20:32:55+04:00",
+      "source_of_truth": "https://github.com/gvnkd/jagent/tree/d74a151535186f96737fc56a8fde4aadcedc83dc",
+      "selection": "recent-source",
+      "file_count": 28
+    },
+    {
+      "repository": "jai-toolbox/opengl",
+      "revision": "81b56204a039968beeaff78da04d68d7e5be4628",
+      "latest_jai_change": "2026-12-11T00:11:31-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/opengl/tree/81b56204a039968beeaff78da04d68d7e5be4628",
+      "selection": "recent-source",
+      "file_count": 287
+    },
+    {
+      "repository": "loochio/wheel",
+      "revision": "581f29a81ee11a3a9301223ad9050c2a5d62dbf4",
+      "latest_jai_change": "2026-12-10T09:47:01+01:00",
+      "source_of_truth": "https://github.com/loochio/wheel/tree/581f29a81ee11a3a9301223ad9050c2a5d62dbf4",
+      "selection": "recent-source",
+      "file_count": 1174
+    },
+    {
+      "repository": "max3a3/WGPU-jai-examples",
+      "revision": "be32671fa84f4d30767afa236d9c98bdbf46702e",
+      "latest_jai_change": "2026-12-07T15:04:09-07:00",
+      "source_of_truth": "https://github.com/max3a3/WGPU-jai-examples/tree/be32671fa84f4d30767afa236d9c98bdbf46702e",
+      "selection": "recent-source",
+      "file_count": 314
+    },
+    {
+      "repository": "MightyBurger/Advent-of-Code-2026",
+      "revision": "cf08567660cf9cea0eacd00a571ee6b86c318a2c",
+      "latest_jai_change": "2026-12-04T20:59:59-07:00",
+      "source_of_truth": "https://github.com/MightyBurger/Advent-of-Code-2026/tree/cf08567660cf9cea0eacd00a571ee6b86c318a2c",
+      "selection": "recent-source",
+      "file_count": 16
+    },
+    {
+      "repository": "NullDonut/img_proc",
+      "revision": "4efc771bd689f9efa9480d59a9074ec989726793",
+      "latest_jai_change": "2026-12-05T13:18:40Z",
+      "source_of_truth": "https://github.com/NullDonut/img_proc/tree/4efc771bd689f9efa9480d59a9074ec989726793",
+      "selection": "recent-source",
+      "file_count": 3
+    },
+    {
+      "repository": "okmatija/agents",
+      "revision": "d07781a1e992011049c72eca446e5fba0a55b82d",
+      "latest_jai_change": "2026-12-07T12:56:56Z",
+      "source_of_truth": "https://github.com/okmatija/agents/tree/d07781a1e992011049c72eca446e5fba0a55b82d",
+      "selection": "recent-source",
+      "file_count": 7
+    },
+    {
+      "repository": "Parranoh/aoc-2026",
+      "revision": "ecb7dcfb41be94ab1f8702e13a799ec5b1356e91",
+      "latest_jai_change": "2026-12-10T03:53:42+01:00",
+      "source_of_truth": "https://github.com/Parranoh/aoc-2026/tree/ecb7dcfb41be94ab1f8702e13a799ec5b1356e91",
+      "selection": "recent-source",
+      "file_count": 11
+    },
+    {
+      "repository": "qiekn/poison",
+      "revision": "ee9e76c7a9f194f204e4fc0b3a4dbcb6217b7df0",
+      "latest_jai_change": "2026-12-09T18:28:36+08:00",
+      "source_of_truth": "https://github.com/qiekn/poison/tree/ee9e76c7a9f194f204e4fc0b3a4dbcb6217b7df0",
+      "selection": "recent-source",
+      "file_count": 7
+    },
+    {
+      "repository": "sadicangel/aoc-2026",
+      "revision": "52aaa8cce2e204d93a242e5ddba6cd4c7153fe24",
+      "latest_jai_change": "2026-12-10T00:58:18Z",
+      "source_of_truth": "https://github.com/sadicangel/aoc-2026/tree/52aaa8cce2e204d93a242e5ddba6cd4c7153fe24",
+      "selection": "recent-source",
+      "file_count": 10
+    },
+    {
+      "repository": "tadeasandel/Jai-Dvent-Ure",
+      "revision": "ba5f544b398745126c2f3f3e445dc98d79cb4d5f",
+      "latest_jai_change": "2026-12-07T00:51:56+01:00",
+      "source_of_truth": "https://github.com/tadeasandel/Jai-Dvent-Ure/tree/ba5f544b398745126c2f3f3e445dc98d79cb4d5f",
+      "selection": "recent-source",
+      "file_count": 22
+    },
+    {
+      "repository": "timosar/jaipur",
+      "revision": "1d87df5724b119e80d99ff22fbd78b370e979c2f",
+      "latest_jai_change": "2026-12-10T22:55:19+01:00",
+      "source_of_truth": "https://github.com/timosar/jaipur/tree/1d87df5724b119e80d99ff22fbd78b370e979c2f",
+      "selection": "recent-source",
+      "file_count": 1
+    },
+    {
+      "repository": "YS-RAPTOR/stratum",
+      "revision": "d818d7d8fadc0a1508e552f2e43d20d5177abe58",
+      "latest_jai_change": "2026-11-22T17:44:46+11:00",
+      "source_of_truth": "https://github.com/YS-RAPTOR/stratum/tree/d818d7d8fadc0a1508e552f2e43d20d5177abe58",
+      "selection": "recent-source",
+      "file_count": 9
     }
   ]
 }
