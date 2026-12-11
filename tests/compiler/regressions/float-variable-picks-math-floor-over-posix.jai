@@ -1,7 +1,7 @@
 // With Math and POSIX both imported, a float32 variable picks Math's float32 floor.
 #import "Basic";
 #import "Math";
-#import "POSIX";
+#import "POSIX"; // jailint: allow(unused_import)
 
 #assert OS_IS_UNIX;
 
