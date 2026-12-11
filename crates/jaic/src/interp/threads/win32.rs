@@ -17,20 +17,10 @@
     clippy::disallowed_methods,
     reason = "Win32 records and wide strings are little-endian on every Windows target"
 )]
-#[cfg(windows)]
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-#[cfg(windows)]
-use super::sched::NATIVE_STACK;
 use super::worker::join_ended_worker;
-#[cfg(windows)]
-use super::worker::run_worker;
 use super::{Block, ETIMEDOUT, GThread, Interp, Program, Res, Trap, TrapKind, Ty};
-#[cfg(windows)]
-use super::{Shared, Worker};
-#[cfg(windows)]
-use crate::interp::ir::FuncId;
 use crate::interp::word_or_zero;
 use crate::macros::raw_enum;
 
@@ -38,9 +28,6 @@ const INFINITE: u32 = u32::MAX;
 const WAIT_OBJECT_0: u64 = 0;
 const WAIT_TIMEOUT: u64 = 258;
 const WAIT_FAILED: u64 = u32::MAX as u64;
-
-#[cfg(not(windows))]
-const STILL_ACTIVE: u32 = 259;
 
 const ERROR_TIMEOUT: u32 = 1460;
 const ERROR_INVALID_HANDLE: u32 = 6;
@@ -117,361 +104,26 @@ impl Object {
     }
 }
 
+// The calls that reach the host, one module per kind of host.
+#[cfg(not(windows))]
+#[path = "win32/other.rs"]
+mod sys;
 #[cfg(windows)]
-#[link(name = "kernel32")]
-unsafe extern "system" {
-    fn SetLastError(code: u32);
-    fn GetLastError() -> u32;
-    fn GetCurrentThreadId() -> u32;
+#[path = "win32/windows.rs"]
+mod sys;
 
-    #[cfg(test)]
-    fn GetThreadId(handle: usize) -> u32;
-}
-
-pub(super) fn native_thread_id(scheduler_id: usize) -> u32 {
-    #[cfg(windows)]
-    {
-        let _ = scheduler_id;
-        // SAFETY: GetCurrentThreadId has no preconditions.
-        unsafe { GetCurrentThreadId() }
-    }
-    #[cfg(not(windows))]
-    {
-        // Host-independent scheduler tests have no Windows OS thread identity.
-        scheduler_id as u32 + 1
-    }
-}
-
+// The scheduler's teardown test reads a cancelled thread's exit code from the kernel.
+#[cfg(all(windows, test))]
+pub(super) use self::sys::native_exit_code;
+pub(super) use self::sys::native_thread_id;
 #[cfg(windows)]
-#[link(name = "user32")]
-unsafe extern "system" {
-    fn EnumThreadWindows(
-        thread: u32,
-        callback: unsafe extern "system" fn(usize, isize) -> i32,
-        parameter: isize,
-    ) -> i32;
-
-    fn EnumChildWindows(
-        parent: usize,
-        callback: unsafe extern "system" fn(usize, isize) -> i32,
-        parameter: isize,
-    ) -> i32;
-
-    fn SetWindowLongPtrW(window: usize, index: i32, value: isize) -> isize;
-    fn DefWindowProcW(window: usize, message: u32, wparam: usize, lparam: isize) -> isize;
-}
-
-/// Give the windows the calling thread owns to Windows' default handling.
-///
-/// A program that returns from `main` with a window open leaves it to Windows, which sends the
-/// thread's windows their closing messages when the thread ends. Their procedures are
-/// interpreted ones, and by then the interpreter is gone, so the call would fail. The program
-/// is finished and its handlers cannot run any more, so the windows are handed to
-/// `DefWindowProcW` (as when a native program exits without closing them).
+pub(in crate::interp) use self::sys::release_own_windows;
+use self::sys::{
+    POLLS_THREAD_EXIT, real_event_call, real_event_close, real_event_new, real_event_signaled,
+    set_last_error, thread_signaled,
+};
 #[cfg(windows)]
-pub(in crate::interp) fn release_own_windows() {
-    const GWLP_WNDPROC: i32 = -4;
-
-    unsafe extern "system" fn collect(window: usize, windows: isize) -> i32 {
-        // SAFETY: `windows` is the address of the vector `release_own_windows` passes below.
-        unsafe { &mut *(windows as *mut Vec<usize>) }.push(window);
-        1
-    }
-
-    let mut windows: Vec<usize> = Vec::new();
-
-    // SAFETY: the callbacks only push onto the vector, which outlives the enumeration.
-    unsafe {
-        EnumThreadWindows(GetCurrentThreadId(), collect, (&raw mut windows) as isize);
-        let tops = windows.clone();
-
-        for top in tops {
-            EnumChildWindows(top, collect, (&raw mut windows) as isize);
-        }
-    }
-
-    for window in windows {
-        // SAFETY: a stale handle or a window of another thread only makes the call fail.
-        unsafe { SetWindowLongPtrW(window, GWLP_WNDPROC, DefWindowProcW as *const () as isize) };
-    }
-}
-
-#[cfg(windows)]
-#[link(name = "kernel32")]
-unsafe extern "system" {
-    fn CreateEventW(attributes: usize, manual: i32, initial: i32, name: usize) -> usize;
-    fn SetEvent(handle: usize) -> i32;
-    fn ResetEvent(handle: usize) -> i32;
-    fn CloseHandle(handle: usize) -> i32;
-    fn WaitForSingleObject(handle: usize, milliseconds: u32) -> u32;
-    fn SetHandleInformation(handle: usize, mask: u32, flags: u32) -> i32;
-    fn GetExitCodeThread(handle: usize, code: *mut u32) -> i32;
-}
-
-#[cfg(windows)]
-#[link(name = "kernel32")]
-unsafe extern "system" {
-    fn GetModuleHandleExW(flags: u32, name: *const u16, module: *mut *mut std::ffi::c_void) -> i32;
-    fn GetProcAddress(module: *mut std::ffi::c_void, name: *const u8) -> *mut std::ffi::c_void;
-}
-
-#[cfg(windows)]
-type CompareHandles = unsafe extern "system" fn(usize, usize) -> i32;
-
-/// Resolve the Windows 10 API without requiring the SDK's optional Kernelbase.lib.
-/// Pin the already loaded system DLL so the cached pointer cannot outlive its module.
-#[cfg(windows)]
-fn compare_handles_api() -> Option<CompareHandles> {
-    static API: std::sync::OnceLock<Option<CompareHandles>> = std::sync::OnceLock::new();
-    *API.get_or_init(|| {
-        let name: Vec<u16> = "kernelbase.dll".encode_utf16().chain(Some(0)).collect();
-        let mut module = std::ptr::null_mut();
-
-        // SAFETY: name is terminated and module is writable. Flag 1 pins until process exit.
-        if unsafe { GetModuleHandleExW(1, name.as_ptr(), &raw mut module) } == 0 {
-            return None;
-        }
-
-        // SAFETY: module is pinned; the name identifies the documented exact API signature.
-        let address = unsafe { GetProcAddress(module, c"CompareObjectHandles".as_ptr().cast()) };
-
-        if address.is_null() {
-            None
-        } else {
-            // SAFETY: the named SDK export has the CompareHandles system ABI on both CPUs.
-            Some(unsafe { std::mem::transmute::<*mut std::ffi::c_void, CompareHandles>(address) })
-        }
-    })
-}
-
-#[cfg(windows)]
-// These symbols belong to the same CRT that Rust std selects (crt-static or dynamic).
-// An explicit ucrt import library would mix DLL UCRT with a /MT static Rust/LLVM build.
-unsafe extern "C" {
-    fn _beginthreadex(
-        security: *mut std::ffi::c_void,
-        stack: u32,
-        entry: unsafe extern "system" fn(*mut std::ffi::c_void) -> u32,
-        argument: *mut std::ffi::c_void,
-        flags: u32,
-        id: *mut u32,
-    ) -> usize;
-
-    fn _get_doserrno(error: *mut u32) -> i32;
-}
-
-#[cfg(windows)]
-struct WorkerStart {
-    shared: Arc<Shared>,
-    program: usize,
-    id: usize,
-    func: FuncId,
-    argument: u64,
-}
-
-#[cfg(windows)]
-unsafe extern "system" fn worker_entry(argument: *mut std::ffi::c_void) -> u32 {
-    // SAFETY: spawn_worker transfers one Box to the successful CRT entry.
-    let start = unsafe { Box::from_raw(argument.cast::<WorkerStart>()) };
-
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        run_worker(
-            &start.shared,
-            start.program,
-            start.id,
-            start.func,
-            start.argument,
-        )
-    }));
-
-    if let Ok(value) = result {
-        value as u32
-    } else {
-        eprintln!("error: unexpected Rust panic in interpreter thread entry");
-        std::process::abort();
-    }
-}
-
-#[cfg(windows)]
-pub(super) fn spawn_worker(
-    shared: Arc<Shared>,
-    program: usize,
-    id: usize,
-    func: FuncId,
-    argument: u64,
-) -> std::io::Result<Worker> {
-    use std::os::windows::io::{FromRawHandle, OwnedHandle};
-    let scheduler = shared.clone();
-    let start = Box::new(WorkerStart {
-        shared,
-        program,
-        id,
-        func,
-        argument,
-    });
-    let argument = Box::into_raw(start).cast();
-    let mut native_id = 0;
-    // SAFETY: the boxed entry context outlives startup and the system ABI returns DWORD.
-    // CRT startup/normal return release CRT thread-local resources as well as OS state.
-    let handle = unsafe {
-        _beginthreadex(
-            std::ptr::null_mut(),
-            NATIVE_STACK as u32,
-            worker_entry,
-            argument,
-            0x10000,
-            &raw mut native_id,
-        )
-    };
-
-    if handle == 0 {
-        let mut error = 0;
-        // Capture the CRT error before cleanup can change native error state.
-        // SAFETY: _get_doserrno writes one unsigned long into our local.
-        let status = unsafe { _get_doserrno(&raw mut error) };
-
-        // SAFETY: the thread was not created, so its context remains solely owned here.
-        unsafe {
-            drop(Box::from_raw(argument.cast::<WorkerStart>()));
-        }
-
-        return Err(if status == 0 && error != 0 {
-            std::io::Error::from_raw_os_error(error as i32)
-        } else {
-            std::io::Error::other("CRT could not create an interpreter thread")
-        });
-    }
-
-    scheduler.lock().threads[id].native_id = native_id;
-    scheduler.cv.notify_all();
-    // SAFETY: _beginthreadex returns an owned kernel thread handle on success.
-    Ok(unsafe { OwnedHandle::from_raw_handle(handle as *mut _) })
-}
-
-#[cfg(windows)]
-pub(super) fn creation_error(error: &std::io::Error) {
-    if let Some(error) = error.raw_os_error() {
-        set_last_error(error as u32);
-    }
-}
-
-#[cfg(windows)]
-pub(super) fn join_worker(worker: Worker) {
-    use std::os::windows::io::AsRawHandle;
-    // SAFETY: the private handle cannot be closed/protected by interpreted callers.
-    let result = unsafe { WaitForSingleObject(worker.as_raw_handle() as usize, INFINITE) };
-
-    if result != WAIT_OBJECT_0 as u32 {
-        eprintln!("error: cannot join interpreter OS thread (wait result {result})");
-        std::process::abort();
-    }
-}
-
-#[cfg(windows)]
-pub(super) fn native_exit_code(handle: u64) -> Result<(u64, u32), u32> {
-    let mut code = 0;
-    // SAFETY: Windows validates the handle and writes to one local DWORD.
-    let success = unsafe { GetExitCodeThread(handle as usize, &raw mut code) };
-
-    if success != 0 {
-        Ok((success as u32 as u64, code))
-    } else {
-        // SAFETY: reads the calling thread's last-error value.
-        Err(unsafe { GetLastError() })
-    }
-}
-
-fn thread_signaled(thread: &GThread) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::io::AsRawHandle;
-        thread.finished
-            && thread.worker.as_ref().is_some_and(|worker| {
-                // SAFETY: this borrows a live private thread handle under the scheduler mutex.
-                unsafe { WaitForSingleObject(worker.as_raw_handle() as usize, 0) == 0 }
-            })
-    }
-    #[cfg(not(windows))]
-    {
-        thread.finished
-    }
-}
-
-#[cfg(windows)]
-pub(super) fn release_thread_handle(handle: std::os::windows::io::OwnedHandle) {
-    use std::os::windows::io::AsRawHandle;
-
-    // Interpreter teardown ends the private ownership scope. A caller's native protection
-    // flag must not leak the owned kernel reference after all interpreted code has stopped.
-    // Explicit user CloseHandle instead preserves that flag and reports native failure.
-    // SAFETY: handle is a live kernel thread reference exclusively owned by this slot.
-    if unsafe { SetHandleInformation(handle.as_raw_handle() as usize, 2, 0) } == 0 {
-        eprintln!(
-            "warning: could not clear interpreter-owned thread handle protection at teardown"
-        );
-    }
-
-    drop(handle);
-}
-
-/// A kernel event, or 0 where there is none to make.
-fn real_event_new(manual: bool, set: bool) -> u64 {
-    #[cfg(windows)]
-    {
-        // SAFETY: CreateEventW with no attributes or name has no preconditions.
-        unsafe { CreateEventW(0, manual as i32, set as i32, 0) as u64 }
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (manual, set);
-        0
-    }
-}
-
-/// Sets (`true`) or resets (`false`) the kernel event.
-fn real_event_call(handle: u64, set: bool) {
-    #[cfg(windows)]
-    // SAFETY: the handle is an event this module made and has not closed.
-    unsafe {
-        if set {
-            SetEvent(handle as usize);
-        } else {
-            ResetEvent(handle as usize);
-        }
-    };
-    #[cfg(not(windows))]
-    let _ = (handle, set);
-}
-
-fn real_event_close(handle: u64) {
-    #[cfg(windows)]
-    // SAFETY: the handle is an event this module made; the program has just closed it.
-    unsafe {
-        CloseHandle(handle as usize);
-    };
-    #[cfg(not(windows))]
-    let _ = handle;
-}
-
-/// Whether the kernel event is signaled (an auto-reset one is consumed).
-fn real_event_signaled(handle: u64) -> bool {
-    #[cfg(windows)]
-    // SAFETY: the handle is an event this module made and has not closed.
-    return unsafe { WaitForSingleObject(handle as usize, 0) == 0 };
-    #[cfg(not(windows))]
-    {
-        let _ = handle;
-        false
-    }
-}
-
-/// Publish errors from scheduler-emulated calls to both the OS and the native FFI's saved slot.
-fn set_last_error(code: u32) {
-    #[cfg(windows)]
-    crate::interp::native::set_last_error(code);
-    #[cfg(not(windows))]
-    let _ = code;
-}
+pub(super) use self::sys::{creation_error, join_worker, release_thread_handle, spawn_worker};
 
 raw_enum! {
     /// A Win32 procedure the scheduler emulates (threads, waits, locks, semaphores, events).
@@ -658,15 +310,8 @@ impl Interp {
                     }
                 }
             }
-            #[cfg(windows)]
             Win32Fn::SuspendThread | Win32Fn::ResumeThread => {
-                match self.is_unmanaged_thread_alias(arg(0)) {
-                    Ok(true) => {
-                        return Some(self.trap("suspending or resuming an unmanaged duplicate of an interpreted thread handle is unsupported; use its scheduler-managed handle"));
-                    }
-                    Ok(false) => return None,
-                    Err(message) => return Some(self.trap(message)),
-                }
+                return self.suspend_unowned(arg(0));
             }
             Win32Fn::WaitForSingleObject | Win32Fn::WaitForSingleObjectEx
                 if self.owns(arg(0)) || self.was_closed(arg(0)) =>
@@ -693,50 +338,8 @@ impl Interp {
 
                 self.wait_objects(&handles, arg(2) as u32 != 0, arg(3) as u32)
             }
-            #[cfg(windows)]
             Win32Fn::GetExitCodeThread if self.owns(arg(0)) => {
-                let is_thread =
-                    self.with_sched(|s| matches!(s.objects.get(&arg(0)), Some(Object::Thread(_))));
-
-                if !is_thread {
-                    return None;
-                }
-
-                match native_exit_code(arg(0)) {
-                    Ok((success, code)) => {
-                        if let Err(trap) = self.put(arg(1), &code.to_le_bytes()) {
-                            return Some(Err(trap));
-                        }
-
-                        return Some(Ok(vec![success]));
-                    }
-                    Err(error) => {
-                        set_last_error(error);
-                        return Some(Ok(vec![0]));
-                    }
-                }
-            }
-            #[cfg(not(windows))]
-            Win32Fn::GetExitCodeThread if self.owns(arg(0)) => {
-                let code = self.with_sched(|s| match s.objects.get(&arg(0)) {
-                    Some(&Object::Thread(id)) if s.threads[id].finished => {
-                        Some(s.threads[id].result as u32)
-                    }
-                    Some(Object::Thread(_)) => Some(STILL_ACTIVE),
-                    _ => None,
-                });
-                let Some(code) = code else {
-                    set_last_error(ERROR_INVALID_PARAMETER);
-                    return Some(Ok(vec![0]));
-                };
-
-                if arg(1) != 0
-                    && let Err(trap) = self.put(arg(1), &code.to_le_bytes())
-                {
-                    return Some(Err(trap));
-                }
-
-                Ok(1)
+                return self.thread_exit_code(arg(0), arg(1));
             }
             // Closed already: fail as Windows does for an invalid handle, instead of asking the
             // host about a number it never issued.
@@ -745,39 +348,8 @@ impl Interp {
                 Ok(0)
             }
             Win32Fn::CloseHandle if self.owns(arg(0)) => {
-                #[cfg(windows)]
-                if let Some(id) = self.with_sched(|s| match s.objects.get(&arg(0)) {
-                    Some(&Object::Thread(id)) => Some(id),
-                    _ => None,
-                }) {
-                    use std::os::windows::io::{FromRawHandle, IntoRawHandle, OwnedHandle};
-                    let owned = self
-                        .with_sched(|s| s.threads[id].native_handle.take())
-                        .expect("registered kernel thread owns its handle");
-                    let raw = owned.into_raw_handle();
-                    // SAFETY: raw was just transferred from the owned kernel thread handle.
-                    let success = unsafe { CloseHandle(raw as usize) };
-
-                    if success == 0 {
-                        // SAFETY: GetLastError has no preconditions; capture before locking.
-                        let error = unsafe { GetLastError() };
-                        // A native protect-from-close flag can make closing fail. Preserve
-                        // ownership, scheduler identity and the OS error in that case.
-                        // SAFETY: failed CloseHandle leaves raw live and solely owned here.
-                        let owned = unsafe { OwnedHandle::from_raw_handle(raw) };
-
-                        self.with_sched(|s| s.threads[id].native_handle = Some(owned));
-                        set_last_error(error);
-                    } else {
-                        let worker = self.with_sched(|s| {
-                            s.objects.remove(&arg(0));
-                            s.release_handle(id)
-                        });
-
-                        join_ended_worker(worker);
-                    }
-
-                    return Some(Ok(vec![success as u64]));
+                if let Some(result) = self.close_thread_handle(arg(0)) {
+                    return Some(result);
                 }
 
                 let (removed, worker) = self.with_sched(|s| {
@@ -1000,45 +572,6 @@ impl Interp {
         issued.contains(&handle) && handle.is_multiple_of(4) && !s.objects.contains_key(&handle)
     }
 
-    #[cfg(windows)]
-    fn is_unmanaged_thread_alias(&self, handle: u64) -> Result<bool, &'static str> {
-        let Some(shared) = &self.shared else {
-            return Ok(false);
-        };
-
-        use std::os::windows::io::AsRawHandle;
-        let scheduler = shared.lock();
-        // SAFETY: thread-local SDK calls have no preconditions. Preserve the foreign caller's
-        // error across both availability probing and private identity comparisons.
-        let saved_error = unsafe { GetLastError() };
-        let result = (|| {
-            let mut workers = scheduler
-                .threads
-                .iter()
-                .filter(|thread| !thread_signaled(thread))
-                .filter_map(|thread| thread.worker.as_ref())
-                .peekable();
-
-            if workers.peek().is_none() {
-                return Ok(false);
-            }
-
-            let compare = compare_handles_api().ok_or(
-                "native thread alias detection requires CompareObjectHandles (Windows 10 / Windows Server 2016 or later)",
-            )?;
-
-            Ok(workers.any(|worker| {
-                // SAFETY: Windows validates handle; the mutex keeps the private handle live.
-                // No query rights are required, including for suspend-only duplicates.
-                unsafe { compare(handle as usize, worker.as_raw_handle() as usize) != 0 }
-            }))
-        })();
-
-        // SAFETY: restore the calling OS thread's error value.
-        unsafe { SetLastError(saved_error) };
-        result
-    }
-
     /// Like `new_object`, but the object is known by `handle` when that is not 0 (a kernel
     /// handle).
     fn new_object_at(&mut self, handle: u64, object: Object) -> u64 {
@@ -1100,22 +633,7 @@ impl Interp {
             self.put(id_out, &native_id.to_le_bytes())?;
         }
 
-        #[cfg(windows)]
-        {
-            use std::os::windows::io::AsRawHandle;
-            let handle = self.with_sched(|s| {
-                s.threads[id]
-                    .native_handle
-                    .as_ref()
-                    .expect("successful OS spawn owns its handle")
-                    .as_raw_handle() as u64
-            });
-            Ok(self.new_object_at(handle, Object::Thread(id)))
-        }
-        #[cfg(not(windows))]
-        {
-            Ok(self.new_object(Object::Thread(id)))
-        }
+        Ok(self.thread_object(id))
     }
 
     /// `WaitForSingleObject` / `WaitForMultipleObjects` on handles the scheduler owns.
@@ -1181,7 +699,7 @@ impl Interp {
             let poll = self.with_sched(|s| {
                 handles.iter().any(|h| match s.objects.get(h) {
                     // Jai completion already wakes waiters; poll only the final CRT/OS exit.
-                    Some(Object::Thread(id)) => cfg!(windows) && s.threads[*id].finished,
+                    Some(Object::Thread(id)) => POLLS_THREAD_EXIT && s.threads[*id].finished,
                     Some(Object::Event {
                         real, ..
                     }) => *real != 0,
