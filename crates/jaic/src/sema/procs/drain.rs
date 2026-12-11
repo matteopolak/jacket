@@ -323,14 +323,31 @@ impl Compiler {
     /// Lower the queued bodies reachable from IR function `root` (calls, procedure addresses,
     /// procedure pointers in globals), and nothing else. Returns the first error.
     pub fn lower_reachable_from(&mut self, root: ir::FuncId) -> Option<Box<Diagnostic>> {
-        self.lower_reachable_roots(vec![root], Vec::new())
+        self.lower_reachable_roots(vec![root], Vec::new()).0
+    }
+
+    /// Lower what `root` reaches so that C may call it, and mark all of it ready: a callback
+    /// may run any of those bodies and hand a callback to C from there, where nothing can be
+    /// waited for. Returns the first error.
+    pub fn lower_callable(&mut self, root: ir::FuncId) -> Option<Box<Diagnostic>> {
+        let (first, reached) = self.lower_reachable_roots(vec![root], Vec::new());
+
+        if first.is_none() {
+            for f in reached {
+                if matches!(self.out.program.funcs.get(f.0 as usize), Some(Some(_))) {
+                    self.ct.interp.mark_callable_ready(f);
+                }
+            }
+        }
+
+        first
     }
 
     fn lower_reachable_roots(
         &mut self,
         mut work: Vec<ir::FuncId>,
         mut global_work: Vec<u32>,
-    ) -> Option<Box<Diagnostic>> {
+    ) -> (Option<Box<Diagnostic>>, crate::fxhash::HashSet<ir::FuncId>) {
         use crate::fxhash::HashSet;
         let mut first = None;
         let (mut funcs, mut globals) = (HashSet::default(), HashSet::default());
@@ -397,7 +414,7 @@ impl Compiler {
             }
         }
 
-        first
+        (first, funcs)
     }
 
     /// Lower `id` and then the bodies its lowering queued (its callees, transitively), but
