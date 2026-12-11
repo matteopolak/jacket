@@ -1,4 +1,5 @@
-# TPDE's LLVM back end and the C entry point jaic calls (src/shim.cpp), as static libraries.
+# TPDE's LLVM back end and the C entry point jaic calls (src/shim.cpp), and the compiler for the
+# flat jaic IR (src/jai), as static libraries.
 # build.rs configures this with LLVM_DIR and TPDE_CLANG from the LLVM that jaic links.
 cmake_minimum_required(VERSION 3.22)
 project(jaic_tpde C CXX)
@@ -121,4 +122,16 @@ target_compile_definitions(tpde_llvm PRIVATE ${LLVM_DEFINITIONS_LIST} TPDE_LLVM_
 if (NOT LLVM_ENABLE_RTTI)
     target_compile_options(tpde_llvm PRIVATE -fno-rtti)
 endif ()
-target_link_libraries(tpde_llvm PUBLIC tpde)
+target_link_libraries(tpde_llvm PUBLIC tpde_capture)
+
+# TPDE's messages, captured per thread for both entry points.
+add_library(tpde_capture STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/capture.cpp)
+target_link_libraries(tpde_capture PUBLIC tpde)
+
+# The compiler for the flat jaic IR (jai_tpde.h). It uses the x86-64 encoders derived from the
+# template, not LLVM.
+add_library(tpde_jai STATIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/jai/JaiCompilerX64.cpp
+    ${GENERATED}/encode_template_x64.hpp)
+target_include_directories(tpde_jai PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/jai ${GENERATED})
+target_link_libraries(tpde_jai PUBLIC tpde_capture)

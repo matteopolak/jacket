@@ -5,6 +5,8 @@
 //! it returns TPDE's message. `docs/native/tpde-backend.md` describes how jaic uses it.
 #![allow(unsafe_code)]
 
+pub mod jai;
+
 use std::ffi::{CStr, c_char, c_void};
 
 // The LLVM that TPDE's objects call into; build.rs builds TPDE against its headers.
