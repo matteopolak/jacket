@@ -771,6 +771,24 @@ impl Cache {
         Some(&mut self.entries[at])
     }
 
+    /// Whether a kept analysis answers for `files`, without compiling and without settling
+    /// it: `Some(true)` when bodies replaced in it since its check are not settled yet.
+    pub(crate) fn holds(
+        &mut self,
+        env: &Environment,
+        root: &Path,
+        dirs: &[PathBuf],
+        files: &Buffers,
+    ) -> Option<bool> {
+        let ask = Ask {
+            remember: false,
+            edited: true,
+        };
+        let at = self.lookup(env, root, dirs, files, None, ask).ok()?;
+
+        Some(self.entries[at].edits.is_some())
+    }
+
     /// The kept analysis of `root` that was used last, whatever text it compiled: an answer
     /// from it is about older text, for the caller to move to the text now.
     /// Whether a compile of `root` for the environment's target is kept.

@@ -705,6 +705,15 @@ impl Analysis {
         self.edits.is_some()
     }
 
+    /// Where this compile's spans of `file` are in its text now: through the bodies replaced
+    /// in it since the check, else where they are.
+    pub(crate) fn placement(&self, file: FileId) -> super::Placement {
+        match self.edits.as_ref().filter(|e| e.file == file) {
+            Some(edits) => super::Placement::Edited(edits.clone()),
+            None => super::Placement::Shifted(super::Shift::none()),
+        }
+    }
+
     pub(crate) fn file(&self, path: &Path) -> Option<FileId> {
         if let Some(&found) = self.found.borrow().get(path) {
             return found;

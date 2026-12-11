@@ -119,6 +119,56 @@ impl Session {
         }
     }
 
+    /// `query` on each part of the type-checked program that holds bytes `doc` of the document
+    /// (its file, and the procedure bodies replaced in it since the check, as `ide_replace_body`
+    /// left them), with that part's byte range, and where the parts' spans are in the document.
+    /// Unlike `checked_decorations`, an edit inside one body is answered as soon as that body
+    /// is checked again: the compile's spans need not move to the text first (see `settle`).
+    pub(crate) fn checked_parts<T>(
+        &self,
+        uri: &DocumentUri,
+        doc: std::ops::Range<usize>,
+        mut query: impl FnMut(&mut semantic::Analysis, FileId, std::ops::Range<u32>) -> T,
+    ) -> Option<(Vec<T>, semantic::Placement)> {
+        let mut ask = |a: &mut semantic::Analysis, file: FileId, placement: semantic::Placement| {
+            let answers = placement
+                .parts(file, doc.clone())
+                .into_iter()
+                .map(|(part, within)| query(a, part, within))
+                .collect();
+
+            Some((answers, placement))
+        };
+
+        if self.may_compile() || self.semantic.borrow().on_workers() {
+            let text = self.document(uri).ok()?.text.clone();
+            let handed = self.handed_over();
+            let _compile = (!self.may_compile()).then(|| self.background());
+            let found = self
+                .run_semantic_edited(uri, &text, |a, path| {
+                    let file = a.file(path)?;
+                    let placement = a.placement(file);
+
+                    ask(a, file, placement)
+                })
+                .ok()
+                .flatten();
+
+            // Asked of the workers: the request is answered again once the check lands.
+            if found.is_some() || self.handed_over() != handed || self.may_compile() {
+                return found;
+            }
+        }
+
+        let doc_text = self.document(uri).ok()?.text.clone();
+
+        self.on_older_compile(uri, &doc_text, |a, path, shift| {
+            let file = a.file(path)?;
+
+            ask(a, file, semantic::Placement::Shifted(shift.clone()))
+        })
+    }
+
     /// `span` of an open document as a range, if it lies on character boundaries.
     pub(crate) fn range_of(&self, uri: &DocumentUri, span: Span) -> Option<Range> {
         let doc = self.document(uri).ok()?;
