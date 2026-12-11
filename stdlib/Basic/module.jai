@@ -85,6 +85,7 @@
 #if OS == .WASM #load "process-wasm.jai";
 #if OS == .WASM #load "filesystem-wasm.jai";
 #load "arguments.jai";
+#load "array-scan.jai";
 
 Min :: min;
 Max :: max;
