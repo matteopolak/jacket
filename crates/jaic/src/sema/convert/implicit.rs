@@ -274,7 +274,7 @@ impl Compiler {
         if let Some(fmt) = self.ty.types.wide_float(to) {
             if self.ty.types.wide_float(ty).is_none()
                 && (untyped || self.implicit_cost(ty, false, to).is_some())
-                && let Some(value) = Self::wide_const(fmt, value)
+                && let Some(value) = self.wide_const(fmt, value)
             {
                 return Ok(Some(Operand::Const {
                     ty: to,
