@@ -8,7 +8,8 @@ Builder_Types :: #import "internal/basic-builder-types"(ENABLE_ASSERT = ENABLE_A
 // A builder starts with 4 KiB of room inside it and takes more from the context allocator in effect
 // when it is first used. It must not be copied while in use. Call `free_buffers` when done with it,
 // unless `builder_to_string` or `write_builder` has just emptied it. If memory runs out the builder is
-// marked failed and ignores further appends.
+// marked failed and ignores further appends. `flags & .INITIALIZED` tells whether the builder has been
+// prepared yet, as `initialized` does.
 //
 // ```jai
 // builder: String_Builder;
@@ -80,7 +81,7 @@ init_string_builder :: (builder: *String_Builder, buffer_size := -1) {
     base.* = .{};
     base.allocated = builder.initial_bytes.count - size_of(String_Builder.Buffer);
     builder.current_buffer = base;
-    builder.initialized = true;
+    set_builder_initialized(builder, true);
 } @Opens
 
 // Returns a pointer to `bytes` of free space at the end of `builder`, or null if the builder failed. Write there, then call
@@ -427,6 +428,13 @@ write_builder :: (builder: *String_Builder, do_reset := true, to_standard_error 
 }
 
 #scope_module
+// Sets or clears `initialized` and the `.INITIALIZED` flag that mirrors it. Takes any builder layout.
+set_builder_initialized :: inline (builder: *$B, on: bool) {
+    builder.initialized = on;
+    if on builder.flags |= .INITIALIZED;
+    else builder.flags &= ~ .INITIALIZED;
+}
+
 // Adds a buffer of at least `minimum_capacity` bytes after the current one and makes it current. Takes any builder
 // layout, so Basic can also fill the assert-enabled builder that print callbacks receive.
 grow_builder :: (builder: *$B, minimum_capacity: s64) -> bool {
@@ -467,6 +475,6 @@ release_buffers :: (builder: *$B) {
 
     base.* = .{};
     builder.current_buffer = null;
-    builder.initialized = false;
+    set_builder_initialized(builder, false);
     builder.failed = false;
 }

@@ -57,7 +57,7 @@ start_canonical :: (scratch: *Shared_Print.String_Builder) {
     base.* = .{};
     base.allocated = scratch.initial_bytes.count - size_of(Shared_Print.String_Builder.Buffer);
     scratch.current_buffer = base;
-    scratch.initialized = true;
+    set_builder_initialized(scratch, true);
 }
 
 // Appends `length` bytes at `bytes` to the canonical `scratch`, adding buffers as it fills.
