@@ -24,6 +24,33 @@ not (
 )
 """
 
+# CI's `Compiler on an i686 host` step: `jaic` built as a 32-bit program. Its interpreter runs
+# every program in the address window with no native C calls (a program with 4-byte pointers
+# since 5b66d75, docs/compiler/interpreter.md), and it cannot run a program with 8-byte pointers
+# at compile time (docs/compiler/targets.md). Left out are the tests of what only those can do:
+# native C calls from the interpreter, which compile-time allocation (`malloc`), C library calls,
+# foreign variables and native thread hand-off are, and a 64-bit target's `#run` results.
+[profile.i686-host]
+fail-fast = false
+default-filter = """
+not (
+    test(/^interp::foreign::native_handoff_tests::/)
+  | test(=interp::threads::worker_lifetime_tests::teardown_reaps_a_worker_returning_from_a_finite_native_call)
+  | test(/^foreign_call_plans::/)
+  | test(/^foreign_c_library::/)
+  | test(/^frozen_determinism::/)
+  | test(/^pthread_names::/)
+  | test(/^windows_cross_files::/)
+  | test(=compile_time_threads::code_parsed_on_a_started_thread_keeps_its_names)
+  | test(=library_phases::cross_target_host_service_does_not_load_unrelated_target_requirements)
+  | test(=library_phases::static_only_requirement_is_not_loaded_at_compile_time)
+  | test(=recursive_variadic_struct::a_variant_may_hold_pointers_to_itself)
+  | test(=runtime_contract::early_host_query_does_not_poison_later_compile_time_context)
+  | test(=storage_aliases::native_c_storage_reads_and_mutations_share_reexported_declarations)
+  | test(=raw_pointers::raw_pointer_constants_defaults_globals_and_run_results_are_values)
+)
+"""
+
 # `cargo miri nextest run --profile miri`: each test in its own interpreter, so a test that calls
 # foreign code fails alone; one that runs for minutes is cut off and reported (tools/ci/run_miri.py).
 [profile.miri]
