@@ -2,7 +2,8 @@ use super::api::{CPU_TAGS, OS_TAGS, PlatformTarget};
 
 const PLATFORM: &str = include_str!("../../../../stdlib/prelude/platform.jai");
 
-/// The member names of `name :: enum ... { ... }` in the prelude, in declaration order.
+/// The member names of `name :: enum ... { ... }` in the prelude, in declaration order, leaving out a
+/// member that is another name of an earlier one (`OUNCE :: NN_SWITCH2;`).
 fn enum_members(name: &str) -> Vec<&'static str> {
     let header = format!("{name} :: enum");
     let body = &PLATFORM[PLATFORM.find(&header).expect("enum is declared")..];
@@ -10,8 +11,9 @@ fn enum_members(name: &str) -> Vec<&'static str> {
     let body = &body[..body.find('}').unwrap()];
 
     body.lines()
-        .filter_map(|line| line.split("::").next())
-        .map(str::trim)
+        .filter_map(|line| line.split_once("::"))
+        .filter(|(_, value)| !value.trim().starts_with(char::is_alphabetic))
+        .map(|(member, _)| member.trim())
         .filter(|member| !member.is_empty())
         .collect()
 }

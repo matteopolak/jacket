@@ -13,6 +13,8 @@ Operating_System_Tag :: enum u32 {
     XBOX :: 10;
     WASM :: 11;
     NN_SWITCH2 :: 12;
+    // The other name of `NN_SWITCH2`.
+    OUNCE :: NN_SWITCH2;
 }
 
 // The CPU family a program is built for. `CPU` is the compiler's constant of this type; see
