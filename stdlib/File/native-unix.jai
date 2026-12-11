@@ -501,13 +501,20 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
 
 // The absolute form of `relative_path`, in a new string from `context.allocator` that the caller frees, and whether it worked.
 //
-// Here the path must exist: symbolic links in it are resolved, `.` and `..` are removed, and a missing path fails with
-// `("", false)`. On Windows the path need not exist and links are not followed; the result uses `/` there too.
+// A path that exists is resolved through the file system: symbolic links in it are followed and `.` and `..` are removed.
+// A path that does not exist gets its lexical absolute form instead: the working directory is put in front of a relative
+// path, `.`, `..` and repeated `/` are removed textually, and links are not followed. The empty path, a path with a NUL
+// byte and a path the file system refuses to look at (no permission, a link loop) fail with `("", false)`. On Windows the
+// path need not exist and links are not followed; the result uses `/` there too.
 //
 // ```jai
 // path, ok := get_absolute_path(".");
 // assert(ok && path.count > 0);
 // free(path);
+//
+// missing, ok := get_absolute_path("/no-such-dir/./sub/../leaf");
+// assert(ok && missing == "/no-such-dir/leaf");
+// free(missing);
 // ```
 // Sources: [@valigo-2026-06-16-power-simplicity-jai, 0:01:06], [@valigo-2025-10-22-advanced-jai-metaprogramming, 0:31:30], [@jblow-stream-2025-07-14-compiler-game-programming, 1:02:01]
 get_absolute_path :: inline (relative_path: string) -> string, success: bool {
@@ -517,7 +524,11 @@ get_absolute_path :: inline (relative_path: string) -> string, success: bool {
 
     defer free(name);
     resolved := Posix_Api.realpath(name, null);
-    if !resolved return "", false;
+    if !resolved {
+        if Posix_Api.errno() != cast(Posix_Api.OS_Error_Code) Posix_Api.ENOENT return "", false;
+
+        return lexical_absolute_path(relative_path);
+    }
 
     result := copy_string(to_string(resolved));
 
@@ -527,5 +538,63 @@ get_absolute_path :: inline (relative_path: string) -> string, success: bool {
 }
 
 #scope_file
+
+// `path` made absolute and normalised without asking the file system about it: a relative path starts at the working
+// directory, `.` and empty parts are dropped, and `..` removes the part before it (at the root it does nothing).
+lexical_absolute_path :: (path: string) -> string, bool {
+    if path.count == 0 return "", false;
+
+    parts: [..] string;
+
+    defer array_free(parts);
+    cwd: string;
+
+    defer free(cwd);
+
+    if path[0] != #char "/" {
+        cwd = get_working_directory();
+        if cwd.count == 0 || cwd[0] != #char "/" return "", false;
+
+        add_path_parts(*parts, cwd);
+    }
+
+    add_path_parts(*parts, path);
+
+    builder: String_Builder;
+
+    defer free_buffers(*builder);
+
+    for parts {
+        append(*builder, "/");
+        append(*builder, it);
+    }
+
+    if parts.count == 0 append(*builder, "/");
+
+    return builder_to_string(*builder), true;
+}
+
+// Applies the `/`-separated parts of `path` to `parts`. The strings in `parts` are views into the arguments, which the
+// caller keeps until it has built the result.
+add_path_parts :: (parts: *[..] string, path: string) {
+    start := 0;
+
+    for 0..path.count {
+        if it != path.count && path[it] != #char "/" continue;
+
+        part := string.{ it - start, path.data + start };
+
+        start = it + 1;
+        if part.count == 0 || part == "." continue;
+
+        if part == ".." {
+            if parts.count > 0 parts.count -= 1;
+            continue;
+        }
+
+        array_add(parts, part);
+    }
+}
+
 #if OS == .WASM Posix_Api :: #import "internal/files/wasi-libc";
 else Posix_Api :: #import "internal/bindings/posix-api";
