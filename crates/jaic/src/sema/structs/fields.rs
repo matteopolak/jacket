@@ -308,36 +308,7 @@ impl Compiler {
         }
 
         self.expand_all()?;
-        let mut extra: Vec<(Arc<ast::Decl>, ScopeId)> = Vec::new();
-
-        if let Some(preload) = self.ns.preload {
-            let ids = self.module_declarations(preload, Sym::intern("FIRST_ADD_CONTEXT"))?;
-
-            if let Some(&id) = ids.first()
-                && let Resolved::Const {
-                    value: Value::Code(code),
-                    ..
-                } = self.resolve_entity(id)?
-            {
-                let body = self.pr.codes[code.0 as usize].clone();
-                // The base context struct lives in Runtime_Support.
-                let scope = match self.ns.runtime_support {
-                    Some(m) => self.ns.modules[m.0 as usize].scope,
-                    None => self.pr.code_scopes[code.0 as usize],
-                };
-                let statements = match &*body {
-                    ast::CodeBody::Block(block) => block.stmts.as_slice(),
-                    ast::CodeBody::Stmt(stmt) => std::slice::from_ref(stmt),
-                    ast::CodeBody::Expr(_) => &[],
-                };
-
-                for stmt in statements {
-                    if let ast::StmtKind::AddContext(decl) = &stmt.kind {
-                        extra.push((decl.clone(), scope));
-                    }
-                }
-            }
-        }
+        let mut extra = self.base_context_members()?;
 
         extra.extend(self.ns.add_contexts.iter().cloned());
         let lit = Arc::new(ast::StructLit {
@@ -369,6 +340,80 @@ impl Compiler {
         self.ty.context_type = Some(ty);
         self.layout_struct(s, span)?;
         Ok(ty)
+    }
+
+    /// The members of Preload's `FIRST_ADD_CONTEXT`, each with the scope it is resolved in.
+    fn base_context_members(&mut self) -> Result<Vec<(Arc<ast::Decl>, ScopeId)>> {
+        let mut members = Vec::new();
+        let Some(preload) = self.ns.preload else {
+            return Ok(members);
+        };
+        let ids = self.module_declarations(preload, Sym::intern("FIRST_ADD_CONTEXT"))?;
+
+        if let Some(&id) = ids.first()
+            && let Resolved::Const {
+                value: Value::Code(code),
+                ..
+            } = self.resolve_entity(id)?
+        {
+            let body = self.pr.codes[code.0 as usize].clone();
+            // The base context struct lives in Runtime_Support.
+            let scope = match self.ns.runtime_support {
+                Some(m) => self.ns.modules[m.0 as usize].scope,
+                None => self.pr.code_scopes[code.0 as usize],
+            };
+            let statements = match &*body {
+                ast::CodeBody::Block(block) => block.stmts.as_slice(),
+                ast::CodeBody::Stmt(stmt) => std::slice::from_ref(stmt),
+                ast::CodeBody::Expr(_) => &[],
+            };
+
+            for stmt in statements {
+                if let ast::StmtKind::AddContext(decl) = &stmt.kind {
+                    members.push((decl.clone(), scope));
+                }
+            }
+        }
+
+        Ok(members)
+    }
+
+    /// The type of `expr` when it is `context.name` for a member of the base context. No
+    /// `#add_context` changes that type, so it is known before the Context is laid out, which
+    /// needs every pending `#insert` run: a default like `allocator := context.allocator` must
+    /// not make a procedure's signature wait on compile-time code that calls the procedure.
+    pub(in crate::sema) fn base_context_member_type(
+        &mut self,
+        expr: &ast::Expr,
+    ) -> Result<Option<TypeId>> {
+        let E::Member(base, name) = &expr.kind else {
+            return Ok(None);
+        };
+
+        if !matches!(base.kind, E::Context) || self.ty.context_type.is_some() {
+            return Ok(None);
+        }
+
+        for (decl, scope) in self.base_context_members()? {
+            if decl.kind == ast::DeclKind::Const {
+                continue;
+            }
+
+            let ty = self.resolve_field_decl_type(scope, &decl)?;
+
+            if decl.names.iter().any(|n| n.name == name.name) {
+                return Ok(Some(ty));
+            }
+
+            // `using base: Context_Base` brings in the members a context starts with.
+            if decl.using
+                && let Some((_, member)) = self.find_member(ty, name.name, expr.span)?
+            {
+                return Ok(Some(member));
+            }
+        }
+
+        Ok(None)
     }
 }
 

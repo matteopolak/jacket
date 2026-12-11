@@ -354,7 +354,7 @@ fn empty_error_results_preserve_body_inferred_storage_without_notes() {
         ("empty_or_temp", Root::Temporary),
         ("tprint", Root::Temporary),
         ("empty_or_copy", Root::CallerAllocator),
-        ("builder_to_string", Root::AllocatorDefault(3)),
+        ("builder_to_string", Root::AllocatorParameter(3)),
         ("forwarded", Root::AllocatorParameter(1)),
         ("defaulted", Root::AllocatorDefault(1)),
     ] {
