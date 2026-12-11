@@ -911,10 +911,9 @@ impl Decl {
     pub fn deprecated_flag(&self) -> Option<Option<&[u8]>> {
         let rare = self.rare.as_ref()?;
 
-        rare.flags
-            .iter()
-            .any(|f| f.name.as_str() == "deprecated")
-            .then(|| rare.deprecated_message.as_deref())
+        let deprecated = rare.flags.iter().any(|f| f.name.as_str() == "deprecated");
+
+        deprecated.then_some(rare.deprecated_message.as_deref())
     }
 
     /// [`DeclRare::foreign`].

@@ -326,7 +326,7 @@ mod tests {
         let doc = "Sources: [@tsoding/markut, a.jai:1], [@someone/elsewhere, b.jai:2]\nFormat sources: [@spec-dwarfstd-dwarf5]\n";
         let labels: Vec<String> = edits_in(doc, &fixture())
             .into_iter()
-            .map(|(_, _, link)| link[..link.find("](").unwrap() + 1].to_owned())
+            .map(|(_, _, link)| link[..=link.find("](").unwrap()].to_owned())
             .collect();
 
         assert_eq!(labels, ["[[1]]", "[[2]]", "[[3]]"]);
