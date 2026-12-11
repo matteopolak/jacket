@@ -810,6 +810,8 @@ pub struct DeclRare {
     pub align: Option<Expr>,
     /// `#elsewhere` / `#no_reset` / other trailing flags, kept by name.
     pub flags: Vec<Ident>,
+    /// `#deprecated "message"`: the message, when the flag has one.
+    pub deprecated_message: Option<Arc<[u8]>>,
     /// `x: T #elsewhere lib ["symbol"]`: the library (and symbol) providing the variable.
     pub foreign: Option<Foreign>,
     /// `.TAG ,, member: T;` in a tagged union body: the tag value selecting this member
@@ -826,6 +828,7 @@ impl DeclRare {
             && self.backtick_names.is_empty()
             && self.align.is_none()
             && self.flags.is_empty()
+            && self.deprecated_message.is_none()
             && self.foreign.is_none()
             && self.union_tag.is_none()
     }
@@ -886,6 +889,17 @@ impl Decl {
     /// [`DeclRare::flags`], empty when there are none.
     pub fn flags(&self) -> &[Ident] {
         self.rare.as_ref().map_or(&[], |r| &r.flags)
+    }
+
+    /// `#deprecated` after the declaration: `Some` when written, holding the message if one
+    /// follows.
+    pub fn deprecated_flag(&self) -> Option<Option<&[u8]>> {
+        let rare = self.rare.as_ref()?;
+
+        rare.flags
+            .iter()
+            .any(|f| f.name.as_str() == "deprecated")
+            .then(|| rare.deprecated_message.as_deref())
     }
 
     /// [`DeclRare::foreign`].

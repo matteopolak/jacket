@@ -564,11 +564,18 @@ impl Parser<'_> {
                         }));
                 }
                 Tok::Directive(name) if DECL_FLAGS.contains(&name.as_str()) => {
+                    let deprecated = name.as_str() == "deprecated";
+
                     decl.rare_mut().flags.push(Ident {
                         name: *name,
                         span: self.span(),
                     });
                     self.bump();
+
+                    if deprecated && let Tok::Str(message) = self.tok() {
+                        decl.rare_mut().deprecated_message = Some(message.clone());
+                        self.bump();
+                    }
                 }
                 _ => return Ok(()),
             }
