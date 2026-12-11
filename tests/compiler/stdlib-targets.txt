@@ -235,3 +235,6 @@ Extensions/Wasi_Runtime windows-x64: Extensions/Wasi_Runtime/module.jai: #assert
 Extensions/Web wasm: Extensions/Web/module.jai: #assert failed: Extensions/Web writes pages from worker threads, and WebAssembly has none
 Extensions/WebGPU android-arm64: Extensions/WebGPU/module.jai: module `Window_Creation` has no exported member `get_dimensions`
 Extensions/WebGPU android-x64: Extensions/WebGPU/module.jai: module `Window_Creation` has no exported member `get_dimensions`
+Toolchains/Android wasm: Process/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
+Toolchains/iOS wasm: Process/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
+Toolchains/macOS wasm: Process/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
