@@ -600,8 +600,8 @@ gme_check_macro :: (declaration: *Declaration) {
     }
 
     // The complement of an integer depends on the width of its C type, which an untyped constant does not have, so
-    // the exact native value is kept: `~0U` is 0xffffffff, not -1.
-    if (evaluated.literal_kind == .INTEGER || evaluated.literal_kind == .UNSIGNED_INTEGER) && gme_complement_of_literal(literal.macro_value) {
+    // the exact native value is kept: `~0U` is 0xffffffff, not -1, and so is `~(1U << 4)`.
+    if (evaluated.literal_kind == .INTEGER || evaluated.literal_kind == .UNSIGNED_INTEGER) && gme_complement_has_width(literal.macro_value, native_type) {
         gme_keep_value(declaration, evaluated, native_type);
 
         return;
@@ -647,6 +647,21 @@ gme_pointer_cast_macro :: (value: Macro_Value, name: string, pointer_typed: bool
 
     defer free(text);
     return converted && (begins_with(text, "cast(*") || begins_with(text, "cast,trunc(*") || (pointer_typed && (begins_with(text, "cast(") || begins_with(text, "cast,trunc("))));
+}
+
+// Whether the macro takes the complement of an integer whose C type has a width an untyped constant lacks: the
+// complement of one literal, such as `(~0U)`, whose width comes from its suffix, or of any expression of an unsigned
+// type, such as `(~(1U << 4))`, which is 0xffffffef and not -17.
+gme_complement_has_width :: (value: Macro_Value, type: *CType) -> bool {
+    if type && type.number_flags && !(type.number_flags & (.SIGNED | .FLOAT)) {
+        tokens, ok := gme_token_copy(value);
+
+        defer gme_free_tokens(*tokens);
+
+        if ok for token: tokens if token.text == "~" return true;
+    }
+
+    return gme_complement_of_literal(value);
 }
 
 // Whether the macro is the complement of one integer literal, such as `(~0U)`, whose width comes from its suffix.

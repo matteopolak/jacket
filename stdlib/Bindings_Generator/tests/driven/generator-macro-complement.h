@@ -2,3 +2,8 @@
 #define ALL_BITS_32 (~0U)
 #define ALL_BITS_64 (~0ULL)
 #define SIGNED_MINUS_ONE (~0)
+#define NOT_SHIFTED_32 (~(1U << 4))
+#define NOT_SHIFTED_64 (~(1ULL << 40))
+#define NOT_UNION_32 (~(0xffU | 0xf00U))
+#define NOT_PAREN ~(0x10u)
+#define NOT_SIGNED_SHIFTED (~(1 << 4))
