@@ -214,4 +214,4 @@ zoned_values_follow_their_zone :: () {
     wall := Tc.to_civil(now.zone, now.timestamp);
 
     expect(wall.date.year >= 2024, "civil year");
-} @test
+} @test @skip_on(.WASM, reason = "the interpreter's wasm host has no wall clock")
