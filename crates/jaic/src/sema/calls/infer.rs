@@ -367,6 +367,30 @@ impl Compiler {
             // The declared type may itself be polymorphic (`$T: Type`), or mention
             // another parameter's binding (`$compare: (T, T) -> bool`).
             let ty = match &param.ty {
+                // `$T: Type/Node`: a type restricted as `$T/Node` restricts an argument's type.
+                Some(t) if let Some(restriction) = type_restriction(t) => {
+                    if let Value::Type(bound) = value {
+                        let pattern = ast::Expr {
+                            kind: E::PolyRestricted {
+                                name,
+                                restriction: Box::new(restriction.clone()),
+                                interface: false,
+                            },
+                            span: t.span,
+                            parens: None,
+                        };
+
+                        self.match_pattern_value(
+                            &pattern,
+                            bound,
+                            &mut Vec::new(),
+                            def_scope,
+                            None,
+                        )?;
+                    }
+
+                    TypeId::TYPE
+                }
                 Some(t) if !procs::has_poly(t) => match self.eval_type(type_scope, t) {
                     Ok(ty) => ty,
                     // The declared type names an earlier binding (`$help: Help(T)`).
@@ -1279,4 +1303,14 @@ fn bind_pattern(
 
     bindings.push((name, value, vty));
     Ok(())
+}
+
+/// `R` of a type parameter declared `$T: Type/R`.
+fn type_restriction(declared: &ast::Expr) -> Option<&ast::Expr> {
+    match &declared.kind {
+        E::Binary(ast::BinOp::Div, ty, restriction) if matches!(&ty.kind, E::Ident(name) if name.as_str() == "Type") => {
+            Some(restriction)
+        }
+        _ => None,
+    }
 }

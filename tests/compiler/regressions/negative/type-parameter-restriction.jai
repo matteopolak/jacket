@@ -1,0 +1,18 @@
+// `$T: Type/Node` rejects a type that is not `Node` and has no `Node` base, even one with the
+// same members.
+Node :: struct {
+    id: int;
+}
+
+Plain :: struct {
+    id: int;
+}
+
+make :: ($T: Type/Node) -> T {
+    t: T;
+    return t;
+}
+
+main :: () {
+    p := make(Plain);
+}

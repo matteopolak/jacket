@@ -765,5 +765,11 @@
       "wasm"
     ],
     "stdout": "ok\n"
+  },
+  {
+    "name": "negative/type-parameter-restriction",
+    "mode": "check-fail",
+    "diagnostic_contains": "Plain does not satisfy the restriction `Node`",
+    "positive_baseline": "type-parameter-restriction"
   }
 ]
