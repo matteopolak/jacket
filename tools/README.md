@@ -360,6 +360,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `pair_manifest.py` | Write the manifests of verified claim pairs and on-screen hits: `claims.jsonl` and `ocr.jsonl` in docs/sources/citations. | - |
 | `parameters.py` | List the parameters of standard library procedures that no public call passes. | - |
 | `specs.py` | Write `specs.jsonl` and `specs.md`: the standard library declarations that a published header or format document | tools |
+| `text_audit.py` | The text audit: which public Jai projects use each hand-written stdlib API. | tools |
 
 ## `spec/`
 
