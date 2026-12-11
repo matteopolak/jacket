@@ -75,7 +75,7 @@ pub const WIN64_XGETBV: [u8; 14] = [
 // convention (first argument in `rcx`, `rdi` and `rsi` kept) rather than System V (first argument
 // in `rdi`).
 
-/// The ModRM `rm` field of the first argument register.
+/// The `ModRM` `rm` field of the first argument register.
 fn first_arg(win64: bool) -> u8 {
     if win64 {
         1

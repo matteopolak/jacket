@@ -13,7 +13,7 @@ impl Fx<'_, '_> {
     }
 
     /// A call of the machine-code helper `name` (`jaic_native::machine_code`).
-    fn call_code(
+    pub(super) fn call_code(
         &mut self,
         name: &str,
         code: &[u8],
@@ -271,6 +271,17 @@ impl Fx<'_, '_> {
 
                 vec![(cycles.expect("a result"), Ty::I64)]
             }
+            op @ (Intrinsic::X86Timestamp {
+                aux: true,
+            }
+            | Intrinsic::X86Random {
+                ..
+            }
+            | Intrinsic::X86Fence(_)
+            | Intrinsic::X86Prefetch(_)
+            | Intrinsic::Syscall
+            | Intrinsic::FiberSwitch
+            | Intrinsic::FiberInit) => self.machine(op, args)?,
             Intrinsic::Pause | Intrinsic::X86Pause => {
                 self.call_code("jaic.pause", &machine_code::X64_PAUSE, &[], None);
                 vec![]

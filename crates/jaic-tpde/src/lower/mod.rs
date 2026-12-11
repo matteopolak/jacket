@@ -17,6 +17,7 @@ use super::{R, unsupported};
 
 mod arith;
 mod intrinsic;
+mod machine;
 mod wide_int;
 
 /// The largest copy or zero fill written as loads and stores rather than a C library call.
