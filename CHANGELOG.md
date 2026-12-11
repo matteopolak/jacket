@@ -29,6 +29,7 @@ Standard library citations are links, and `jaifmt` writes keyword flags without 
 - `alloc`, `NewArray` and `builder_to_string` take an `allocator` argument.
 - `Basic` has the `TEMP_ALLOCATOR_POISON_FREED_MEMORY` parameter, and `Operating_System_Tag` has `OUNCE`.
 - `Mimic_Spacing_Flags` has `VTABLE` and `GLOBAL`.
+- A module's own procedure hides a re-exported one with the same parameter types, so a redeclared Windows function is unambiguous.
 - `Pool(USE_UNMAPPING_ALLOCATOR)` and `d3d11(INCLUDE_DEBUG_BINDINGS)` are set in the second import list: `#import "Pool"()(USE_UNMAPPING_ALLOCATOR = true)`.
 - `get_build_options().import_path` lists the folders `#import` searches, so build programs can read `import_path[0]`.
 - `#import("M")` and `#load("f")` accept the string in parentheses.
