@@ -816,7 +816,7 @@
   {
     "name": "negative/if-condition-declaration",
     "mode": "check-fail",
-    "diagnostic_contains": "an `if` condition cannot declare `found`"
+    "diagnostic_contains": "error[parse-if-declaration]: an `if` condition cannot declare `found`"
   },
   {
     "name": "negative/type-parameter-restriction",
