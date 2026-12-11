@@ -115,7 +115,8 @@ pub(in crate::sema) enum VOp {
     Bin(B2, Ty),
     /// `prold`/`prorq` by an immediate: (left, lane).
     RotImm(bool, Ty),
-    Unary(U1, Ty),
+    /// (operation, lane type, scalar: only lane 0, the rest from the first source).
+    Unary(U1, Ty, bool),
     /// `roundps`/`rndscaleps` (lane, scalar).
     Round(Ty, bool),
     /// (kind, operand order 132/213/231, lane, scalar).

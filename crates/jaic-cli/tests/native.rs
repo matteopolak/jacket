@@ -720,7 +720,8 @@ fn asm_instructions_run_natively() {
 }
 
 /// The `#asm` instruction tests, in `tests/compiler/regressions`; the last two are string compares.
-const ASM_TESTS: [&str; 6] = [
+const ASM_TESTS: [&str; 7] = [
+    "asm-reciprocal-estimates",
     "asm-scalar-extended",
     "asm-simd-extended",
     "asm-avx512-masks",

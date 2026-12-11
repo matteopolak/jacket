@@ -81,6 +81,16 @@
     ]
   },
   {
+    "name": "asm-reciprocal-estimates",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "native Basic.exit assertion/termination path"
+    ]
+  },
+  {
     "name": "asm-scalar-extended",
     "unsupported_modes": [
       "wasm-interp",

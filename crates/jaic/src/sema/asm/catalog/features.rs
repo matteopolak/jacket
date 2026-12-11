@@ -214,7 +214,7 @@ fn simd_features(name: &str, op: VOp) -> (Option<&'static str>, Option<&'static 
         },
         VOp::RotImm(..) | VOp::Valign(_) | VOp::Shuf128(_) | VOp::Ternlog(_) => avx("AVX512F"),
         VOp::Scatter(..) => avx("AVX512F"),
-        VOp::Unary(u, ty) => match u {
+        VOp::Unary(u, ty, _) => match u {
             U1::Popcnt => avx(byte_word(ty, "AVX512_BITALG", "AVX512_VPOPCNTDQ")),
             U1::Lzcnt | U1::Conflict => avx("AVX512CD"),
             U1::Rcp | U1::Rsqrt if name.contains("14") => avx("AVX512F"),

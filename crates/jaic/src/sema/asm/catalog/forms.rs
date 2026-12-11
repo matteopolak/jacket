@@ -192,6 +192,7 @@ fn simd_forms(op: VOp, vex: bool) -> Vec<&'static str> {
         VOp::Sha(_) => vec![BIN],
         VOp::RotImm(..) | VOp::ShufHalf(_) => vec![BIN_IMM],
         VOp::Round(_, false) => vec![BIN_IMM],
+        VOp::Unary(_, _, true) => binary(vex, false),
         VOp::Unary(..) | VOp::Dup(_) | VOp::Extend(..) | VOp::Phminposuw => vec![UNARY],
         VOp::Cvt(Conv::GprToScalar(..)) => {
             if vex {

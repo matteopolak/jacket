@@ -15,7 +15,7 @@ pub(in crate::sema::asm) fn elem_size(op: VOp) -> u64 {
     match op {
         Bin(_, t)
         | RotImm(_, t)
-        | Unary(_, t)
+        | Unary(_, t, _)
         | Round(t, _)
         | Fma(_, _, t, _)
         | AddSub(t)
@@ -423,9 +423,9 @@ const INT_LANE_FAMILIES: &[(&str, IntFamily)] = {
         ("psign", |t| Bin(B2::Sign, t)),
         ("prol", |t| RotImm(true, t)),
         ("pror", |t| RotImm(false, t)),
-        ("popcnt", |t| Unary(U1::Popcnt, t)),
-        ("plzcnt", |t| Unary(U1::Lzcnt, t)),
-        ("pconflict", |t| Unary(U1::Conflict, t)),
+        ("popcnt", |t| Unary(U1::Popcnt, t, false)),
+        ("plzcnt", |t| Unary(U1::Lzcnt, t, false)),
+        ("pconflict", |t| Unary(U1::Conflict, t, false)),
         ("perm", Perm),
         ("permt2", |t| PermTwo(t, false)),
         ("permi2", |t| PermTwo(t, true)),
@@ -443,20 +443,37 @@ const INT_LANE_FAMILIES: &[(&str, IntFamily)] = {
     ]
 };
 
-/// Families named by a prefix and a float form (`ps`, `pd`, `ss`, `sd`), with whether the
-/// family has scalar forms.
-const FLOAT_FORM_FAMILIES: &[(&str, bool, FloatFamily)] = {
+/// The scalar forms a float family has.
+#[derive(Clone, Copy, PartialEq)]
+enum ScalarForms {
+    /// Only the single-precision `ss` (`rcpss`, `rsqrtss`); the AVX-512 `rcp14` and `rsqrt14` families add `sd`.
+    Single,
+    /// Both `ss` and `sd`.
+    Both,
+}
+
+impl ScalarForms {
+    /// Whether the form with lane type `ty` exists; packed forms always do.
+    fn has(self, ty: Ty, scalar: bool) -> bool {
+        !scalar || self == ScalarForms::Both || ty == Ty::F32
+    }
+}
+
+/// Families named by a prefix and a float form (`ps`, `pd`, `ss`, `sd`), with the scalar forms
+/// the family has.
+const FLOAT_FORM_FAMILIES: &[(&str, ScalarForms, FloatFamily)] = {
+    use ScalarForms::{Both, Single};
     use VOp::{FCmp, Round, Unary};
     &[
-        ("cmp", true, FCmp),
-        ("round", true, Round),
-        ("rndscale", true, Round),
-        ("rcp14", false, |t, _| Unary(U1::Rcp, t)),
-        ("rcp28", false, |t, _| Unary(U1::Rcp, t)),
-        ("rcp", false, |t, _| Unary(U1::Rcp, t)),
-        ("rsqrt14", false, |t, _| Unary(U1::Rsqrt, t)),
-        ("rsqrt28", false, |t, _| Unary(U1::Rsqrt, t)),
-        ("rsqrt", false, |t, _| Unary(U1::Rsqrt, t)),
+        ("cmp", Both, FCmp),
+        ("round", Both, Round),
+        ("rndscale", Both, Round),
+        ("rcp14", Both, |t, s| Unary(U1::Rcp, t, s)),
+        ("rcp28", Both, |t, s| Unary(U1::Rcp, t, s)),
+        ("rcp", Single, |t, s| Unary(U1::Rcp, t, s)),
+        ("rsqrt14", Both, |t, s| Unary(U1::Rsqrt, t, s)),
+        ("rsqrt28", Both, |t, s| Unary(U1::Rsqrt, t, s)),
+        ("rsqrt", Single, |t, s| Unary(U1::Rsqrt, t, s)),
     ]
 };
 
@@ -473,7 +490,7 @@ pub(in crate::sema::asm) fn lookup_simd(name: &str) -> Option<VOp> {
 
     for &(prefix, scalar_forms, op) in FLOAT_FORM_FAMILIES {
         if let Some((t, scalar)) = name.strip_prefix(prefix).and_then(float_letters)
-            && (scalar_forms || !scalar)
+            && scalar_forms.has(t, scalar)
         {
             return Some(op(t, scalar));
         }

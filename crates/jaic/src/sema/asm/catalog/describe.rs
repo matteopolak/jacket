@@ -433,12 +433,12 @@ fn describe_simd(name: &str, op: VOp) -> String {
             lanes(ty),
             if left { "left" } else { "right" }
         ),
-        VOp::Unary(u, ty) => match u {
+        VOp::Unary(u, ty, scalar) => match u {
             U1::Popcnt => format!("Count the set bits in each of the packed {}.", lanes(ty)),
             U1::Lzcnt => format!("Count the leading zero bits in each of the packed {}.", lanes(ty)),
             U1::Conflict => format!("For each of the packed {}, a bit mask of the earlier lanes holding the same value.", lanes(ty)),
-            U1::Rcp => format!("Reciprocal of {} (exact here; hardware approximates).", float_lanes(ty, false)),
-            U1::Rsqrt => format!("Reciprocal square root of {} (exact here; hardware approximates).", float_lanes(ty, false)),
+            U1::Rcp => format!("Reciprocal of {} (exact here; hardware approximates).", float_lanes(ty, scalar)),
+            U1::Rsqrt => format!("Reciprocal square root of {} (exact here; hardware approximates).", float_lanes(ty, scalar)),
         },
         VOp::Round(ty, scalar) => format!(
             "Round {} to an integral value with the mode in the immediate.",
