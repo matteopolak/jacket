@@ -25,6 +25,7 @@ Standard library citations are links, and `jaifmt` writes keyword flags without 
 - `POSIX` declares `clockid_t` as an enum on Linux, Android and macOS, so `clockid_t.MONOTONIC` and `clockid_t.CLOCK_MONOTONIC` both work.
 - Generated bindings type integer parameters with the named values the header defines for them ([native bindings](docs/tools/native-bindings.md)).
 - Generated bindings keep the length of a fixed-size array parameter, so `pipe2` takes `*[2] s32` ([native bindings](docs/tools/native-bindings.md)).
+- `get_build_options().import_path` lists the folders `#import` searches, so build programs can read `import_path[0]`.
 - `#import("M")` and `#load("f")` accept the string in parentheses.
 - `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset, so build scripts link where Visual Studio's install records are unreadable.
 - The Neovim plugin indents as `jaifmt` does, so a line after `x: int` no longer moves to column 0. (#102, @gamesh411)

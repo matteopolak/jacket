@@ -94,7 +94,7 @@ options.shorten_filenames_in_error_messages = true;
 
 ## Module search paths
 
-Through `Build_Options.import_path`, a build controls the modules that can be imported, and local module paths placed at the front take precedence over built-in modules. A build script can also register module directories for the compiler to use. The `-import_dir` option takes a directory name, and that directory is added to the folders searched by `#import`. [@valigo-2026-06-16-power-simplicity-jai, 0:10:42] [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 5:50:08] [@jblow-stream-2021-04-17-do-things-document-ship, 1:40:10] [@reddit-2023-09-05-jai-really-not-going-have-package-jz70ynq]
+`get_build_options().import_path` lists the folders `#import` searches, in order: the `modules` folder next to the main file, the project's `import-path` folders, the `-import_dir` folders, then the standard library. Through `Build_Options.import_path`, a build controls the modules that can be imported, and local module paths placed at the front take precedence over built-in modules. A build script can also register module directories for the compiler to use. The `-import_dir` option takes a directory name, and that directory is added to the folders searched by `#import`. [@valigo-2026-06-16-power-simplicity-jai, 0:10:42] [@jblow-stream-2021-11-01-delivering-value-people-also-tea, 5:50:08] [@jblow-stream-2021-04-17-do-things-document-ship, 1:40:10] [@reddit-2023-09-05-jai-really-not-going-have-package-jz70ynq]
 
 ```jai
 jai.exe server/sokoban.jai-llvm-release -import_dir Local_Modules

@@ -504,6 +504,23 @@ pub fn take_own_sources(shared: &SharedWorkspaces, id: i64) -> Vec<ProgramSource
     }
 }
 
+/// The module search path of a workspace: the folders its build program set (`Build_Options.import_path`), then
+/// those of `defaults` they do not name, or `defaults` alone when the program set none.
+pub(super) fn import_search_path(settings: &BuildSettings, defaults: &[PathBuf]) -> Vec<PathBuf> {
+    let Some(set) = &settings.import_paths else {
+        return defaults.to_vec();
+    };
+    let mut paths = set.clone();
+
+    for default in defaults {
+        if !paths.contains(default) {
+            paths.push(default.clone());
+        }
+    }
+
+    paths
+}
+
 /// A compiler for workspace `id` with its build settings applied.
 pub(super) fn new_compiler(shared: &SharedWorkspaces, id: i64) -> Result<Box<Compiler>, String> {
     let (settings, mut options, fs, host) = {
@@ -520,18 +537,7 @@ pub(super) fn new_compiler(shared: &SharedWorkspaces, id: i64) -> Result<Box<Com
     // it builds: only the editor's own program leaves library bodies unchecked.
     options.defer_library_bodies = false;
 
-    if let Some(paths) = &settings.import_paths {
-        // The module search path the metaprogram set, then the defaults (stdlib).
-        let defaults = std::mem::take(&mut options.import_paths);
-
-        options.import_paths.clone_from(paths);
-
-        for d in defaults {
-            if !options.import_paths.contains(&d) {
-                options.import_paths.push(d);
-            }
-        }
-    }
+    options.import_paths = import_search_path(&settings, &options.import_paths);
 
     if let Some(os) = settings.os {
         options.os = os;
