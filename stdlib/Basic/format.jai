@@ -39,6 +39,11 @@ print_item_to_builder :: (builder: *String_Builder, item: Any, inside_struct_or_
 }
 
 #scope_module
+// The index of the low word when a 16-byte scalar (`s128`, `u128`, `float128`, a padded x87
+// `long double`) is read as two `u64`s: the first on a little-endian machine, the second on a
+// big-endian one.
+LOW_WORD_OF_16 :: ifx ARCHITECTURE == .S390X || ARCHITECTURE == .POWERPC64 then 1 else 0;
+
 formatter_base_type :: (info: *Type_Info) -> *Type_Info {
     current := info;
     slow := info;
