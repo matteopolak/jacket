@@ -571,6 +571,10 @@ main :: () {
     options.log_stripped_declarations = false;
     // The libraries are not loaded: every function binds to the module's own library constant.
     options.strip_flags = .FUNCTIONS_WITH_VALIST;
+    // A COM header's inline functions, among them the `__mingw_uuidof` specialization of each interface, have no symbol
+    // in the library.
+    if module.com_interfaces options.strip_flags |= .INLINED_FUNCTIONS;
+
     options.generate_bitfield_helpers = !module.omit_bitfield_helpers;
     options.generate_library_declarations = false;
     // Constants such as `VK_API_VERSION_1_0` are written through function-like macros and are bound by value.

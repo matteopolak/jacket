@@ -509,7 +509,6 @@ _D3D_SHADER_MACRO :: struct {
 }
 
 LPD3D_SHADER_MACRO :: *_D3D_SHADER_MACRO;
-__mingw_uuidof :: () -> *GUID #c_call #foreign d3d12 "_Z14__mingw_uuidofI10ID3D10BlobERK5_GUIDv";
 LPD3D10BLOB :: *ID3D10Blob;
 LPD3DBLOB :: *ID3DBlob;
 PFN_DESTRUCTION_CALLBACK :: #type (data: *void) -> void #c_call;

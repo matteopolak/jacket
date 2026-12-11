@@ -176,7 +176,6 @@ _D3D_SHADER_MACRO :: struct {
 
 D3D_SHADER_MACRO :: _D3D_SHADER_MACRO;
 LPD3D_SHADER_MACRO :: *_D3D_SHADER_MACRO;
-__mingw_uuidof :: () -> *GUID #c_call #foreign d3dcompiler "_Z14__mingw_uuidofI10ID3D10BlobERK5_GUIDv";
 LPD3D10BLOB :: *ID3D10Blob;
 ID3DBlob :: ID3D10Blob;
 LPD3DBLOB :: *ID3DBlob;
