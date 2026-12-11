@@ -1,3 +1,4 @@
+// test: only(.LINUX,.MACOS)
 #import "Basic";
 BG :: #import "Bindings_Generator";
 

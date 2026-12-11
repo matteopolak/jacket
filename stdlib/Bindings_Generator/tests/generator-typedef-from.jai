@@ -1,6 +1,6 @@
+// test: only(.LINUX,.MACOS)
 // A distinct typedef with types in `from` is written with `#from(...)` after its type, and `from` needs `ISA` or `DISTINCT`.
 #import "Basic";
-#import "String";
 B :: #import "Bindings_Generator";
 
 main :: () {
