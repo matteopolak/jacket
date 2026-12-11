@@ -606,7 +606,7 @@ Operator_Type :: enum u32 {
 }
 
 // The first part of every syntax node. Cast a `*Code_Node` to the struct that `kind` names.
-// Sources: [@orangelightning219/jai-format, tests/tests.jai:82], [@evocn/graphics, modules/ctags/module.jai:66], [@rluba/stubborn, run.jai:115], [@gufnz/jaimodules-jai_parser, service/nodes.jai:201]
+// Sources: [@orangelightning219/jai-format, tests/tests.jai:82], [@evocn/graphics, modules/ctags/module.jai:66], [@rluba/stubborn, run.jai:115]
 Code_Node :: struct {
     kind: Kind;
     // Where the node was read from: the file, and where it starts (`l0`, `c0`) and ends (`l1`, `c1`), counted from 1. A
@@ -836,7 +836,6 @@ Code_Binary_Operator :: struct {
     right: *Code_Node;
     flags: Flags;
 
-    // Sources: [@gufnz/jaimodules-jai_parser, service/nodes.jai:264]
     Flags :: enum_flags u32 {
         SHIFT_MARKED_AS_LOGICAL :: 0x1;
         SHIFT_MARKED_AS_SMALL :: 0x2;
@@ -870,12 +869,10 @@ Code_Procedure_Call :: struct {
     context_modification: *Context_Modification;
     flags: Flags;
 
-    // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:127], [@gufnz/jaimodules-ast_utils, module.jai:448]
     Context_Modification :: struct {
         modification_expressions: [] *Code_Node;
     }
 
-    // Sources: [@gufnz/jaimodules-jai_parser, service/nodes.jai:209]
     Flags :: enum_flags u32 {
         // `inline f()`.
         INLINE_YES :: 0x1;
@@ -1390,7 +1387,6 @@ Code_Directive_Import :: struct {
     import_type: Provided_Import_Type;
     flags: Flags;
 
-    // Sources: [@gufnz/jaimodules-jai_parser, service/nodes.jai:326], [@gufnz/jaimodules-jai_parser, parser.jai:6312]
     Flags :: enum_flags u32 {
         UNSHARED :: 0x1;
     }
@@ -1433,7 +1429,6 @@ Code_Directive_Library :: struct {
     name: string;
     library_flags: Library_Flags;
 
-    // Sources: [@gufnz/jaimodules-jai_parser, service/nodes.jai:337]
     Library_Flags :: enum_flags u32 {
         // `#system_library`.
         IS_SYSTEM_LIBRARY :: 0x1;
@@ -1444,7 +1439,7 @@ Code_Directive_Library :: struct {
 }
 
 // A `#poke_name` directive that puts a name into the module `module_struct` names.
-// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:276], [@gufnz/jaimodules-ast_utils, module.jai:604], [@stuart-mouse/jai-code-format, module.jai:1328]
+// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:276], [@gufnz/jaimodules-ast_utils, module.jai:84], [@acoto87/jai-modules, meta/module.jai:118]
 Code_Directive_Poke_Name :: struct {
     using #as base: Code_Node;
     module_struct: *Code_Node;
@@ -1457,7 +1452,7 @@ Code_Directive_Wildcard :: struct {
 }
 
 // A query about the expression `expression_to_query`. `query_kind` says which.
-// Sources: [@gufnz/jaimodules-jai_parser, parser.jai:341], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:294], [@gufnz/jaimodules-ast_utils, module.jai:95], [@gufnz/jaimodules-jai_parser, parser.jai:5875]
+// Sources: [@gufnz/jaimodules-jai_parser, parser.jai:341], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:294], [@gufnz/jaimodules-ast_utils, module.jai:95]
 Code_Expression_Query :: struct {
     using #as base: Code_Node;
     expression_to_query: *Code_Node;
@@ -1471,7 +1466,7 @@ Code_Expression_Query :: struct {
 }
 
 // A query about the type `type_to_query`. `query_kind` says which.
-// Sources: [@gufnz/jaimodules-jai_parser, parser.jai:356], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:311], [@gufnz/jaimodules-ast_utils, module.jai:107], [@gufnz/jaimodules-jai_parser, parser.jai:5903]
+// Sources: [@gufnz/jaimodules-jai_parser, parser.jai:356], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:311], [@gufnz/jaimodules-ast_utils, module.jai:107]
 Code_Type_Query :: struct {
     using #as base: Code_Node;
     type_to_query: *Code_Node;

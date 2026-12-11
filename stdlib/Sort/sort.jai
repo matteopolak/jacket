@@ -115,7 +115,7 @@ quick_sort :: (array: [] $T, f: (T) -> $R) -> [] T {
 // quick_sort(numbers, 5, by_distance);
 // assert(numbers[0] == 5 && numbers[3] == 1);
 // ```
-// Sources: [@4iwen/raytracing, src/bvh.jai:70]
+// Sources: [@jblow-stream-2022-06-01-elven-ring-got-be-one-these, 0:02:32], [@jblow-stream-2022-03-15-woke-up-way-too-early, 0:51:28], [@mimhufford/adventofcode, 2016/20.jai:13]
 quick_sort :: (array: [] $T, value: $V, f: (T, T, V) -> $R) -> [] T {
     intro_sort(array, value, f);
     return array;

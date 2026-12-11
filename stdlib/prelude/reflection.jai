@@ -79,7 +79,7 @@ Type_Info_Array :: struct {
 }
 
 // Properties of a procedure type or of a procedure's declaration.
-// Sources: [@electro593/jai-json, modules/Cast_JSON.jai:795], [@tackwin/iceescape, Build.jai:76], [@shadowcurse/tempest, first.jai:336], [@gufnz/jaimodules-jai_parser, service/nodes.jai:344]
+// Sources: [@electro593/jai-json, modules/Cast_JSON.jai:795], [@tackwin/iceescape, Build.jai:76], [@shadowcurse/tempest, first.jai:336]
 Procedure_Flags :: enum_flags u32 {
     // The body is defined outside this program (`#elsewhere`, `#foreign`).
     ELSEWHERE :: 0x1;

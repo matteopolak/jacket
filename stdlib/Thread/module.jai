@@ -53,7 +53,6 @@ Thread_Atomics :: #import "Atomics";
 // assert(atomic_swap(*flag, 1) == 0);
 // assert(atomic_read(*flag) == 1);
 // ```
-// Sources: [@arjenwitteveen/jai-midi, platforms/linux.jai:153], [@arjenwitteveen/jai-midi, platforms/linux.jai:433]
 atomic_swap :: Thread_Atomics.atomic_swap;
 atomic_read :: Thread_Atomics.atomic_read;
 
