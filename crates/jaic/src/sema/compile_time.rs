@@ -22,6 +22,9 @@ pub struct CompileTime {
     pub context: Option<u64>,
     /// The global behind `context`, which has room for `#add_context`s met after it was made.
     pub context_global: Option<ir::GlobalId>,
+    /// The `#Context`'s defaults are being computed for `context`. Code they run (a default
+    /// `*global` is run to get its address) runs with no context, as early bootstrap code does.
+    pub(crate) context_building: bool,
     /// The global behind compile-time temporary storage. It starts empty in the program, so a
     /// pointer into it is frozen by copying what it points at, not by relocating to the global.
     pub(crate) temporary_buffer: Option<ir::GlobalId>,
@@ -53,6 +56,7 @@ impl CompileTime {
             interp: Probed::new(Interp::native(layout)),
             context: None,
             context_global: None,
+            context_building: false,
             temporary_buffer: None,
             executions: 0,
             traps: 0,
