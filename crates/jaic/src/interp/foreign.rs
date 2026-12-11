@@ -931,8 +931,14 @@ impl Interp {
         let tagged = proc_addr::func_word(self.proc_width(), id);
         // The signature is known from the moment the procedure is reserved, so the value is
         // the same whether it is taken before or after the body is lowered.
+        // A program with narrow pointers calls no C function, and a thunk's address would not
+        // fit its pointers: its procedure values are all tags.
         let value = match program.func_sig(id) {
-            Some(sig) if sig.conv == ir::Conv::C && self.host.native_linking() => {
+            Some(sig)
+                if sig.conv == ir::Conv::C
+                    && self.host.native_linking()
+                    && !self.layout.is_narrow() =>
+            {
                 // A procedure C cannot call (variadic, `long double`, out of thunks) stays
                 // tagged; passing it to C directly reports why.
                 let sig = sig.clone();
