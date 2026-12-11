@@ -623,6 +623,8 @@ jai_model_type :: (builder: *String_Builder, type: *CType, scope: *Declaration, 
         alias := type.type_of_typedef;
         target := alias.type;
 
+        if alias.unwrap && target return jai_model_type(builder, target, scope, flags, depth + 1, existing);
+
         if alias.decl_flags & .OMIT_FROM_OUTPUT && target && (target.type_of_struct || target.type_of_enum) {
             nominal := ifx target.type_of_struct then cast(*Declaration) target.type_of_struct else cast(*Declaration) target.type_of_enum;
             if nominal.name == alias.name return jai_model_type(builder, target, scope, flags, depth + 1, existing);

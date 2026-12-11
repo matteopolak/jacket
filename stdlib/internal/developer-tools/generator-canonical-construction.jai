@@ -216,6 +216,7 @@ gm_cpp_base :: (record: *Struct, cur: CXCursor) -> bool {
 
     Generator_Session.append_owned(session, *record.parents, base);
     GM_Table.table_add(*generator.declarations_by_cursor, canonical, base);
+    underlying.type_of_struct.flags |= .MAY_HAVE_SUBCLASS;
 
     return true;
 }
