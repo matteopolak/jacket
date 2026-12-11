@@ -93,6 +93,9 @@ Module :: struct {
     // Typedefs the module declares differently without changing the size: `bool` for a byte, or an
     // integer type whose first letter, `u` or `s`, sets the signedness while the width stays the typedef's.
     typedef_overrides: [][2] string;
+    // Typedefs declared as distinct integer types that take other integers as their own bits, as {C name, types}:
+    // `.{"GLsizei", .["s32", "u32"]}` writes `GLsizei :: #type,isa s32 #from(s32, u32);` (docs/extensions/distinct-from.md).
+    typedef_from: [] Typedef_From;
     // The system types that the bound declarations name are bound too, from whichever header declares them.
     bind_referenced_types: bool;
     // Function-like macros are inline procedures when their bodies give their types (`bind_function_like_macros`).
@@ -130,6 +133,11 @@ Module :: struct {
 }
 
 // A set of top-level declarations that are written to a file of their own.
+Typedef_From :: struct {
+    name: string;
+    from: [] string;
+}
+
 Output_Group :: struct {
     name: string;
     // Selects the functions declared at file scope.
@@ -500,8 +508,9 @@ MODULES :: Module.[
         bound_paths = .["glext.h", "khrplatform.h"],
         defines = .["GL_GLEXT_PROTOTYPES"],
         system_includes = .["libglvnd/include", "opengl_registry/api", "egl_registry/api"],
-        // GLsizei is `int` in C and stays `u32` because existing programs pass `u32` counts.
-        typedef_overrides = .[.["GLboolean", "bool"], .["GLsizei", "u32"]],
+        typedef_overrides = .[.["GLboolean", "bool"]],
+        // GLsizei is `int` in C, and programs written when it was `u32` pass `u32` counts and pointers.
+        typedef_from = .[.{"GLsizei", .["s32", "u32"]}],
         library = "gl_lib",
         preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n}\n#if OS == .LINUX {\n    #import \"X11\";\n}\n#if OS == .MACOS {\n    #import \"Objective_C\";\n    #import \"macOS\";\n}\n#if OS == .WINDOWS {\n    gl_lib :: #library,system \"opengl32\"; @native(external)\n} else #if OS == .MACOS {\n    gl_lib :: #library,system \"OpenGL\"; @native(external)\n} else {\n    gl_lib :: #library,system \"GL\"; @native(external)\n}",
     },
@@ -1248,6 +1257,12 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
         }
 
         decl.type = overridden;
+    }
+
+    if decl.kind == .TYPEDEF for state.module.typedef_from if it.name == decl.name {
+        typedef := cast(*B.Typedef) decl;
+        typedef.flags |= .ISA;
+        typedef.from = it.from;
     }
 
     // A static function or variable has no symbol to bind to; it shows up when a header's implementation

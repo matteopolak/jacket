@@ -19,3 +19,5 @@ Because nothing is converted, the relation holds behind pointers and inside arra
 - The base needs listing like any other type: `#type,isa s32 #from(u32)` takes `u32` values and not `s32` ones.
 - Each listed type is an integer of the base's size, and the base is an integer. `#from` on a plain `#type` alias is an error (`distinct-from`), because an alias is the same type as its base and the rule would apply to every value of the base.
 - A metaprogram that reads the declaration as `Code` sees the `#type` directive without its `#from` list.
+
+`GL` declares `GLsizei` this way: it is `int` in the C headers, and programs written against an unsigned `GLsizei` keep passing `u32` sizes and `*u32` lengths.
