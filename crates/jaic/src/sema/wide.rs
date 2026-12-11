@@ -178,7 +178,8 @@ impl Compiler {
                         WideOp::FromS64 | WideOp::FromU64 | WideOp::FromS128 | WideOp::FromU128
                     )
             }
-            WideFloat::X87 => false,
+            // The x87's routines are the toolchain's, but for `__truncxfhf2`.
+            WideFloat::X87 => op == WideOp::ToF16,
         }
     }
 
@@ -193,10 +194,10 @@ impl Compiler {
         span: Span,
     ) -> Result<Option<Val>> {
         if self.float_op_needs_runtime(op, fmt) {
-            let format = if fmt == WideFloat::Binary16 {
-                "float16"
-            } else {
-                "float128"
+            let format = match fmt {
+                WideFloat::Binary16 => "float16",
+                WideFloat::X87 => "long_double",
+                WideFloat::Binary128 | WideFloat::LongBinary128 => "float128",
             };
             let operation = match op {
                 WideOp::Arith(WideArith::Add) => "add",
