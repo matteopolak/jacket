@@ -379,21 +379,23 @@ mod sys {
         let handler: extern "C" fn(c_int, *mut c_void, *mut c_void) = on_signal;
 
         for (i, &sig) in SIGNALS.iter().enumerate() {
-            // SAFETY: plain C calls on properly laid out structs; `PREVIOUS` is written once,
-            // before the handler that reads it is in place.
-            unsafe {
-                let mut action: SigAction = std::mem::zeroed();
+            // SAFETY: an all-zero `sigaction` (no handler, empty mask, no flags) is valid.
+            let mut action: SigAction = unsafe { std::mem::zeroed() };
 
-                action.handler = handler as usize;
-                // The fault may be a native stack overflow: run on the alternate stack Rust
-                // sets up for its threads.
-                action.flags = SA_SIGINFO | SA_ONSTACK;
-                let mut old: SigAction = std::mem::zeroed();
+            action.handler = handler as usize;
+            // The fault may be a native stack overflow: run on the alternate stack Rust sets up
+            // for its threads.
+            action.flags = SA_SIGINFO | SA_ONSTACK;
+            // SAFETY: as above.
+            let mut old: SigAction = unsafe { std::mem::zeroed() };
 
-                if sigaction(sig, std::ptr::null(), &raw mut old) == 0 {
-                    (*std::ptr::addr_of_mut!(PREVIOUS))[i] = Some(old);
-                    sigaction(sig, &raw const action, std::ptr::null_mut());
-                }
+            // SAFETY: `old` is a properly laid out `sigaction` for the call to fill.
+            if unsafe { sigaction(sig, std::ptr::null(), &raw mut old) } == 0 {
+                // SAFETY: `PREVIOUS` is written only here, and `install` runs once (`ONCE`),
+                // before the handler that reads it is in place.
+                unsafe { (*std::ptr::addr_of_mut!(PREVIOUS))[i] = Some(old) };
+                // SAFETY: `action` is a properly laid out `sigaction` naming `on_signal`.
+                unsafe { sigaction(sig, &raw const action, std::ptr::null_mut()) };
             }
         }
     }
@@ -423,15 +425,14 @@ mod sys {
         // Not during a foreign call: put the previous action back and let the fault repeat
         // under it.
         if let Some(i) = SIGNALS.iter().position(|&s| s == sig) {
-            // SAFETY: as in `install`; `PREVIOUS` is no longer written.
-            unsafe {
-                if let Some(old) = (*std::ptr::addr_of!(PREVIOUS))[i] {
-                    sigaction(sig, &raw const old, std::ptr::null_mut())
-                } else {
-                    let default: SigAction = std::mem::zeroed();
-                    sigaction(sig, &raw const default, std::ptr::null_mut())
-                };
-            }
+            // SAFETY: `PREVIOUS` was written before this handler was installed and is no longer
+            // written.
+            let previous = unsafe { (*std::ptr::addr_of!(PREVIOUS))[i] };
+            // SAFETY: an all-zero `sigaction` is the default action.
+            let action = previous.unwrap_or_else(|| unsafe { std::mem::zeroed() });
+
+            // SAFETY: `action` is a properly laid out `sigaction`.
+            unsafe { sigaction(sig, &raw const action, std::ptr::null_mut()) };
         }
     }
 
