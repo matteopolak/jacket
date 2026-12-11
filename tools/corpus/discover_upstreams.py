@@ -64,7 +64,7 @@ def known_repositories() -> set[str]:
         fetch.RECENT_REPOSITORIES,
         fetch.INVENTORY_REPOSITORIES,
         fetch.EXCLUDED_REPOSITORIES,
-        fetch.SUBMODULE_REVISIONS,
+        fetch.SUBMODULE_SOURCES,
     ):
         names.update(group)
     for _link, target in fetch.MODULE_LINKS:

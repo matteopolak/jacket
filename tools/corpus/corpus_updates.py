@@ -33,7 +33,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from corpus import select_upstream_cases
-from fetch_upstreams import SUBMODULE_REVISIONS, cache_dir, clone_bare, remote_head, select_paths
+from fetch_upstreams import SUBMODULE_SOURCES, cache_dir, clone_bare, remote_head, select_paths
 from repo_output import output_dir
 from toolkit import github
 from toolkit.github import LookupFailed
@@ -72,7 +72,7 @@ class Row:
 
 def pinned_revisions(manifest: Path = MANIFEST) -> dict[str, str]:
     """repository -> pinned commit, for every repository with files in the corpus that follows its default branch.
-    Dependencies held at a consumer's submodule commit (`SUBMODULE_REVISIONS`) stay where they are.
+    Dependencies held at a consumer's submodule commit (`SUBMODULE_SOURCES`) stay where they are.
 
     >>> import json, tempfile
     >>> from pathlib import Path
@@ -85,7 +85,7 @@ def pinned_revisions(manifest: Path = MANIFEST) -> dict[str, str]:
     ['a/b']
     """
     projects = json.loads(manifest.read_text())["projects"]
-    return {p["repository"]: p["revision"] for p in projects if p.get("selection") != "stale-excluded" and p["repository"] not in SUBMODULE_REVISIONS}
+    return {p["repository"]: p["revision"] for p in projects if p.get("selection") != "stale-excluded" and p["repository"] not in SUBMODULE_SOURCES}
 
 
 def token() -> str:

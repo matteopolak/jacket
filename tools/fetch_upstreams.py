@@ -494,16 +494,20 @@ EXCLUDED_REPOSITORIES = {
     "kevinw/Myth": "a C# project with a few Jai files",
     "Devacor/Bindstone": "a C++ game with a few Jai files",
 }
-# Dependencies pinned to the consumer's submodule commit (else the newest commit).
-SUBMODULE_REVISIONS = {
-    "ostef/Linalg": "5f60c11f057787a804ce9582c5daeccc0e8de89a",
-    "ostef/Jolt-Jai": "56d1cd47b92d6c08ecdab5b9057addce35dab41a",
+# Dependencies pinned to the commit a consumer records for its submodule: dependency -> (consumer,
+# path of the submodule in the consumer). The commit is read from the consumer's tree, so it moves
+# with the consumer.
+SUBMODULE_SOURCES = {
+    "ostef/Linalg": ("ostef/Vk-Engine", "Modules/Linalg"),
+    "ostef/Jolt-Jai": ("ostef/Vk-Engine", "Modules/JoltPhysics"),
     # Jolt-Jai's Source/JoltC submodule: the C wrapper around Jolt Physics that libJoltC is built from.
-    "ostef/JoltC": "d395f4138e1d29dfd46884f6ba00ff865248af08",
-    # rluba/jai-tracy's `tracy` submodule (Tracy v0.11.1): libtracy is built from its client sources.
-    "wolfpld/tracy": "30997d5ca6bb632cc10807a1da8a6d3de0aeeb3c",
+    "ostef/JoltC": ("ostef/Jolt-Jai", "Source/JoltC"),
+    # rluba/jai-tracy's `tracy` submodule: libtracy is built from its client sources.
+    "wolfpld/tracy": ("rluba/jai-tracy", "tracy"),
+    # Jails' `modules/jai_parser` submodule.
+    "SogoCZE/jai_parser": ("SogoCZE/Jails", "modules/jai_parser"),
     # jai-format's `modules/jai_parser` submodule (a fork of SogoCZE/jai_parser).
-    "OrangeLightning219/jai_parser": "67919fa143b0359993dc3319de980321773080a0",
+    "OrangeLightning219/jai_parser": ("OrangeLightning219/jai-format", "modules/jai_parser"),
 }
 # Repositories of which only these path prefixes are taken (plus licenses and READMEs): Tracy's
 # profiler GUI, server and bundled libraries are not needed to build its client library.
@@ -1141,25 +1145,9 @@ def remote_head(repo: str) -> str:
     return out.split()[0]
 
 
-def pin_revision(repo: str, pinned: dict | None, update: bool) -> str | None:
-    """The commit to pin `repo` at: its manifest pin, or with `update` the default branch's head.
-    A dependency held at a consumer's submodule commit goes to that commit on update.
-    `None`: a new repository with no fixed commit, which takes the cache's head."""
-    if update:
-        return SUBMODULE_REVISIONS.get(repo) or remote_head(repo)
-    if pinned:
-        return pinned["revision"]
-    return SUBMODULE_REVISIONS.get(repo)
-
-
-def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool = False) -> dict:
-    key = repo.replace("/", "--")
-    cache = cache_dir(repo)
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    if not cache.exists():
-        clone_bare(repo, cache)
-    # Existing manifest pins win even on a machine with no cache, unless `update` moves them.
-    revision = pin_revision(repo, pinned, update) or git(cache, "rev-parse", "HEAD")
+def ensure_commit(repo: str, revision: str) -> Path:
+    """The blobless cache of `repo`, cloned if missing and holding `revision`."""
+    cache = ensure_cache(repo)
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError(f"invalid revision: {revision}")
     if subprocess.run(
@@ -1167,18 +1155,61 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool =
         capture_output=True,
     ).returncode:
         subprocess.run(
-            [
-                "git",
-                "--git-dir",
-                str(cache),
-                "fetch",
-                "--filter=blob:none",
-                "--depth=128",
-                "origin",
-                revision,
-            ],
+            ["git", "--git-dir", str(cache), "fetch", "--filter=blob:none", "--depth=128", "origin", revision],
             check=True,
         )
+    return cache
+
+
+def gitlink_commit(consumer: str, revision: str, path: str) -> str:
+    """The commit that `consumer` records at `revision` for the submodule at `path`.
+
+    ```python
+    gitlink_commit("SogoCZE/Jails", pinned_revision, "modules/jai_parser")  # a 40-digit commit id
+    ```
+    """
+    cache = ensure_commit(consumer, revision)
+    entry = git(cache, "ls-tree", revision, "--", path)
+    meta = entry.split("\t", 1)[0].split()
+    if len(meta) != 3 or meta[0] != "160000":
+        raise ValueError(f"{consumer} records no submodule at {path} in {revision}")
+    return meta[2]
+
+
+def pin_revision(repo: str, pinned: dict | None, update: bool, pins: dict | None = None) -> str | None:
+    """The commit to pin `repo` at: its manifest pin, or with `update` the default branch's head.
+    A dependency held at a consumer's submodule commit goes to the commit the consumer's pin records,
+    which is the consumer's new pin on update. `pins` is the manifest's pins by repository.
+    `None`: a new repository with no fixed commit, which takes the cache's head."""
+    if repo in SUBMODULE_SOURCES and (update or not pinned):
+        consumer, path = SUBMODULE_SOURCES[repo]
+        consumer_pin = (pins or {}).get(consumer)
+        revision = pin_revision(consumer, consumer_pin, update, pins)
+        if revision is None:
+            revision = git(ensure_cache(consumer), "rev-parse", "HEAD")
+        return gitlink_commit(consumer, revision, path)
+    if update:
+        return remote_head(repo)
+    if pinned:
+        return pinned["revision"]
+    return None
+
+
+def ensure_cache(repo: str) -> Path:
+    """The blobless cache of `repo`, cloned if missing."""
+    cache = cache_dir(repo)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    if not cache.exists():
+        clone_bare(repo, cache)
+    return cache
+
+
+def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool = False, pins: dict | None = None) -> dict:
+    key = repo.replace("/", "--")
+    cache = ensure_cache(repo)
+    # Existing manifest pins win even on a machine with no cache, unless `update` moves them.
+    revision = pin_revision(repo, pinned, update, pins) or git(cache, "rev-parse", "HEAD")
+    cache = ensure_commit(repo, revision)
     stamp = git(cache, "log", "-1", "--format=%cI", revision, "--", "*.jai")
     if not stamp and repo in DEPENDENCIES + LIBRARIES:
         stamp = git(
@@ -1342,7 +1373,7 @@ def main() -> None:
 
     def fetch_one(repo: str) -> tuple[str, dict | None, Exception | None]:
         try:
-            return repo, fetch(repo, since, pins.get(repo), args.update), None
+            return repo, fetch(repo, since, pins.get(repo), args.update, pins), None
         except Exception as error:
             if not args.keep_going:
                 raise
