@@ -14,7 +14,7 @@ pub(super) mod inst_flags {
 /// Values of `Code_Node.node_flags` that this exporter sets.
 pub(super) mod node_flags {
     /// The expression was written inside parentheses.
-    pub(crate) const IS_PARENTHESIZED: i64 = 0x2;
+    pub(crate) const IS_PARENTHESIZED: i64 = 0x10;
 }
 
 /// Values of `Code_Declaration.flags` that this exporter sets for what it makes up.

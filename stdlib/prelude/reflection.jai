@@ -78,11 +78,14 @@ Type_Info_Array :: struct {
 }
 
 // Properties of a procedure type or of a procedure's declaration.
-// Sources: [@electro593/jai-json, modules/Cast_JSON.jai:795], [@tackwin/iceescape, Build.jai:76], [@shadowcurse/tempest, first.jai:336]
+// Sources: [@electro593/jai-json, modules/Cast_JSON.jai:795], [@tackwin/iceescape, Build.jai:76], [@shadowcurse/tempest, first.jai:336], [@gufnz/jaimodules-jai_parser, service/nodes.jai:344]
 Procedure_Flags :: enum_flags u32 {
     // The body is defined outside this program (`#elsewhere`, `#foreign`).
     ELSEWHERE :: 0x1;
     IS_ELSEWHERE :: 0x1;
+    // Written with `#compile_time` or `#compiler`.
+    COMPILE_TIME_ONLY :: 0x2;
+    IS_COMPILE_TIME_ONLY :: 0x2;
     POLYMORPHIC :: 0x4;
     // The type has no implicit context argument.
     HAS_NO_CONTEXT :: 0x8;
@@ -95,8 +98,12 @@ Procedure_Flags :: enum_flags u32 {
     SYNTACTICALLY_MARKED_AS_NO_CONTEXT :: 0x200;
     // A quick lambda (`(x) => x + 1`).
     QUICK :: 0x400;
+    // Written with `#dump`.
+    DEBUG_DUMP :: 0x10;
     // A procedure type written in a type position (`(int) -> int`): no body, no name.
-    TYPE_ONLY :: 0x800;
+    TYPE_ONLY :: 0x40;
+    // A quick lambda whose body is a block.
+    QUICK_IN_BLOCK_FORM :: 0x800;
     // A procedure the compiler wrote itself, with no source of its own. Every header jaic
     // reports comes from source or from an instance of a polymorphic one, so it never sets this.
     COMPILER_GENERATED :: 0x80000;
@@ -107,12 +114,10 @@ Procedure_Flags :: enum_flags u32 {
     NO_DEBUG :: 0x8000;
     // The program's entry point.
     ENTRY_POINT :: 0x10000;
-    // Written with `#dump`.
-    DEBUG_DUMP :: 0x20000;
-    // Written with `#compile_time`.
-    COMPILE_TIME_ONLY :: 0x800000;
-    IS_COMPILE_TIME_ONLY :: 0x800000;
     SYMMETRIC :: 0x40000;
+    ENTRY_POINT_HOOK :: 0x100000;
+    // Written with `#compile_time`.
+    SYNTACTICALLY_MARKED_AS_COMPILE_TIME :: 0x200000;
     // Written with `#compiler`.
     SYNTACTICALLY_MARKED_AS_COMPILER :: 0x400000;
     // Written with `inline` or `no_inline`.

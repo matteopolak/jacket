@@ -603,7 +603,7 @@ Operator_Type :: enum u32 {
 }
 
 // The first part of every syntax node. Cast a `*Code_Node` to the struct that `kind` names.
-// Sources: [@orangelightning219/jai-format, tests/tests.jai:82], [@evocn/graphics, modules/ctags/module.jai:66], [@rluba/stubborn, run.jai:115]
+// Sources: [@orangelightning219/jai-format, tests/tests.jai:82], [@evocn/graphics, modules/ctags/module.jai:66], [@rluba/stubborn, run.jai:115], [@gufnz/jaimodules-jai_parser, service/nodes.jai:201]
 Code_Node :: struct {
     kind: Kind;
     // Where the node was read from: the file, and where it starts (`l0`, `c0`) and ends (`l1`, `c1`), counted from 1. A
@@ -625,13 +625,16 @@ Code_Node :: struct {
     }
 
     Node_Flags :: enum_flags u32 {
-        // The compiler made the node while rewriting the code. jaic reports the code as written, so it never sets this.
-        CREATED_BY_DESUGARING :: 0x8;
         // The argument was written `..value`.
         EXPRESSION_IS_SPREAD :: 0x1;
-        // The expression was written inside parentheses.
-        IS_PARENTHESIZED :: 0x2;
+        NO_ARRAY_BOUNDS_CHECK :: 0x2;
         ALLOWED_BY_CONTEXT :: 0x4;
+        STATEMENT_IS_DEFERRED :: 0x8;
+        // The expression was written inside parentheses.
+        IS_PARENTHESIZED :: 0x10;
+        // The compiler made the node while rewriting the code. jaic reports the code as written, so it never sets this.
+        // No public code shows its value.
+        CREATED_BY_DESUGARING :: 0x20;
     }
 
     // The values here are the ones the compiler uses; a kind is named like its struct (`BLOCK` is `Code_Block`).
@@ -710,6 +713,8 @@ Code_Ident :: struct {
 
     Flags :: enum_flags u32 {
         DEFINES_POLYMORPH_VARIABLE :: 0x1;
+        // The name after the `.` of `a.name`.
+        IS_RHS_OF_DOT_DEREFERENCE :: 0x2;
         HAS_SCOPE_MODIFIER :: 0x40;
         // `$$name`.
         DEFINES_BAKED_POLYMORPH_VARIABLE :: 0x80;
@@ -766,6 +771,9 @@ Code_Literal :: struct {
         DEFAULTS_TO_FLOAT64 :: 0x100;
         // A float that a `float32` cannot hold.
         REQUIRES_FLOAT64 :: 0x200;
+        // A string written with `#string`.
+        HERE_STRING :: 0x80;
+        SIGNIFICANT_DIGITS :: 0x400;
     }
 }
 
@@ -823,6 +831,13 @@ Code_Binary_Operator :: struct {
     operator_type: Operator_Type;
     left: *Code_Node;
     right: *Code_Node;
+    flags: Flags;
+
+    // Sources: [@gufnz/jaimodules-jai_parser, service/nodes.jai:264]
+    Flags :: enum_flags u32 {
+        SHIFT_MARKED_AS_LOGICAL :: 0x1;
+        SHIFT_MARKED_AS_SMALL :: 0x2;
+    }
 }
 
 // One argument of a call or a return, with its name when it was written `name = value`.
@@ -848,6 +863,25 @@ Code_Procedure_Call :: struct {
     // For a call of a `#expand` macro: a block holding one declaration per argument, then the
     // statements of the macro's body. Null for any other call.
     macro_expansion_block: *Code_Block;
+    // What `push_context` or `,,` changes in the context for the call; null when nothing is changed.
+    context_modification: *Context_Modification;
+    flags: Flags;
+
+    // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:127], [@gufnz/jaimodules-ast_utils, module.jai:448]
+    Context_Modification :: struct {
+        modification_expressions: [] *Code_Node;
+    }
+
+    // Sources: [@gufnz/jaimodules-jai_parser, service/nodes.jai:209]
+    Flags :: enum_flags u32 {
+        // `inline f()`.
+        INLINE_YES :: 0x1;
+        // `no_inline f()`.
+        INLINE_NO :: 0x2;
+        RETURNS_PROCEDURE_POINTER_ONLY :: 0x10;
+        NO_DEBUG :: 0x100;
+        IS_MODULE_PARAMETERS :: 0x200;
+    }
 }
 
 // A cast of `expression` to `target_type`. `cast_flags` say how it was written.
@@ -865,6 +899,11 @@ Code_Cast :: struct {
         NO_BOUNDS_CHECK :: 0x8;
         TRUNCATE :: 0x10;
         FORCE :: 0x80;
+        VERY_FORCE :: 0x100;
+        // `cast(T, x)`.
+        HAS_FUNCTION_SYNTAX :: 0x800;
+        // `x.(T)`.
+        HAS_POSTFIX_SYNTAX :: 0x1000;
     }
 }
 
@@ -980,6 +1019,8 @@ Code_Return :: struct {
 
     Return_Flags :: enum_flags u32 {
         IS_BACKTICKED :: 0x1;
+        // The `return` a quick lambda's body gets.
+        AUTO_INSERTED_FOR_QUICK_LAMBDA :: 0x2;
     }
 }
 
@@ -1041,10 +1082,14 @@ Code_Declaration :: struct {
         IS_ITERATOR :: 0x8;
         // A member a struct got from `using`, not one written in its body.
         IS_IMPORTED :: 0x10;
+        NO_RESET :: 0x40;
         IS_UNINITIALIZED :: 0x80;
         SCOPE_FILE :: 0x80000;
         IS_GLOBAL :: 0x100000;
         AUTO_VALUE_BAKE :: 0x4000;
+        AUTO_VALUE_BAKE_IS_REQUIRED :: 0x8000;
+        PROGRAM_EXPORT :: 0x20000;
+        ELSEWHERE :: 0x40000;
         HAS_SCOPE_MODIFIER :: 0x200000;
     }
 }
@@ -1111,6 +1156,7 @@ Code_Type_Instantiation :: struct {
         TYPE_DIRECTIVE_DISTINCT :: 0x10;
         TYPE_DIRECTIVE_ISA :: 0x20;
         ARRAY_VIEW :: 0x40;
+        INTERFACE :: 0x80;
     }
 }
 
@@ -1190,6 +1236,10 @@ Code_Directive_Run :: struct {
     Flags :: enum_flags u32 {
         // The node is an `#assert`.
         ASSERTION :: 0x1;
+        STALLABLE :: 0x2;
+        // The compiler wrote the `#run`, not the program.
+        SYNTACTICALLY_IMPLICIT :: 0x4;
+        HAS_IMPLICIT_RETURN_TYPES :: 0x8;
     }
 }
 
@@ -1203,6 +1253,8 @@ Code_Directive_Code :: struct {
     Flags :: enum_flags u32 {
         // `#code,null`.
         NULL :: 0x2;
+        CALLER_CODE :: 0x4;
+        TYPED :: 0x8;
     }
 }
 
@@ -1328,6 +1380,14 @@ Code_Directive_Import :: struct {
     name: string;
     module_parameters_call: *Code_Procedure_Call;
     program_parameters_call: *Code_Procedure_Call;
+    // Whether `name` is a module, a file, a directory or the text itself (`#import,file`, `#import,dir`, `#import,string`).
+    import_type: Provided_Import_Type;
+    flags: Flags;
+
+    // Sources: [@gufnz/jaimodules-jai_parser, service/nodes.jai:326], [@gufnz/jaimodules-jai_parser, parser.jai:6312]
+    Flags :: enum_flags u32 {
+        UNSHARED :: 0x1;
+    }
 }
 
 // A `#module_parameters` directive. `module_parameters`, `program_parameters` and `common_code` are
@@ -1365,13 +1425,23 @@ Code_Directive_Context_Type :: struct {
 Code_Directive_Library :: struct {
     using #as base: Code_Node;
     name: string;
+    library_flags: Library_Flags;
+
+    // Sources: [@gufnz/jaimodules-jai_parser, service/nodes.jai:337]
+    Library_Flags :: enum_flags u32 {
+        // `#system_library`.
+        IS_SYSTEM_LIBRARY :: 0x1;
+        DYNAMIC_LIBRARY_UNAVAILABLE :: 0x2;
+        STATIC_LIBRARY_UNAVAILABLE :: 0x4;
+        LINK_ALWAYS :: 0x8;
+    }
 }
 
-// A `#poke_name` directive on `expression`.
-// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:276], [@gufnz/jaimodules-ast_utils, module.jai:84], [@acoto87/jai-modules, meta/module.jai:118]
+// A `#poke_name` directive that puts a name into the module `module_struct` names.
+// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:276], [@gufnz/jaimodules-ast_utils, module.jai:604], [@stuart-mouse/jai-code-format, module.jai:1328]
 Code_Directive_Poke_Name :: struct {
     using #as base: Code_Node;
-    expression: *Code_Node;
+    module_struct: *Code_Node;
 }
 
 // A `#wildcard` directive. It has no members of its own.
@@ -1380,18 +1450,32 @@ Code_Directive_Wildcard :: struct {
     using #as base: Code_Node;
 }
 
-// A query about the expression `expression_to_query`.
-// Sources: [@gufnz/jaimodules-jai_parser, parser.jai:341], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:294], [@gufnz/jaimodules-ast_utils, module.jai:95]
+// A query about the expression `expression_to_query`. `query_kind` says which.
+// Sources: [@gufnz/jaimodules-jai_parser, parser.jai:341], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:294], [@gufnz/jaimodules-ast_utils, module.jai:95], [@gufnz/jaimodules-jai_parser, parser.jai:5875]
 Code_Expression_Query :: struct {
     using #as base: Code_Node;
     expression_to_query: *Code_Node;
+    query_kind: Query_Kind;
+
+    Query_Kind :: enum u32 {
+        TYPE_OF :: 0;
+        IS_CONSTANT :: 1;
+        CODE_OF :: 2;
+    }
 }
 
-// A query about the type `type_to_query`.
-// Sources: [@gufnz/jaimodules-jai_parser, parser.jai:356], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:311], [@gufnz/jaimodules-ast_utils, module.jai:107]
+// A query about the type `type_to_query`. `query_kind` says which.
+// Sources: [@gufnz/jaimodules-jai_parser, parser.jai:356], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:311], [@gufnz/jaimodules-ast_utils, module.jai:107], [@gufnz/jaimodules-jai_parser, parser.jai:5903]
 Code_Type_Query :: struct {
     using #as base: Code_Node;
     type_to_query: *Code_Node;
+    query_kind: Query_Kind;
+
+    Query_Kind :: enum u32 {
+        SIZE_OF :: 0;
+        TYPE_INFO :: 1;
+        INITIALIZER_OF :: 2;
+    }
 }
 
 // An extraction of a value from `from`.
