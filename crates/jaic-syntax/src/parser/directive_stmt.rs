@@ -120,8 +120,8 @@ impl Parser<'_> {
         }
 
         self.eat_kw("then");
-        let file_level = self.platform.is_some() && self.depth == self.file_level_depth;
-        let known = if file_level {
+        let file_level = self.depth == self.file_level_depth;
+        let known = if file_level && self.platform.is_some() {
             self.fold_platform_test(&value)
         } else {
             None
@@ -143,8 +143,12 @@ impl Parser<'_> {
         let else_start = self.span();
         let mut else_arm = None;
         let else_branch = if self.eat_kw("else") {
-            let chained = self.at_directive("if");
-            let mut branch = if known == Some(true) {
+            // At file level nothing runs, so `else if` continues the chain as `else #if` does.
+            let file_level_if = file_level && self.at_kw("if");
+            let chained = file_level_if || self.at_directive("if");
+            let mut branch = if file_level_if {
+                vec![self.nested(Self::parse_static_if)?]
+            } else if known == Some(true) {
                 self.skip_static_branch()?
             } else {
                 self.parse_static_branch()?
