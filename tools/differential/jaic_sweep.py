@@ -305,6 +305,9 @@ def run_limited(command, cwd, timeout, limit_bytes, jaic=True, environment=None)
     (stdout, stderr, code), with code -1 and a one-line verdict as stderr when a limit stopped it.
     `jaic` says whether the command is jaic, whose exit status MEMORY_LIMIT_EXIT means the limit
     (another program may exit with any status)."""
+    if not Path(cwd).is_dir():
+        # The case's folder is gone (a repository moved its tests): a failed run, not a crash.
+        return "", f"the folder {cwd} does not exist (the case's entry point moved or was removed)", -1
     env = dict(os.environ, JAIC_MEMORY_LIMIT=str(limit_bytes))
     if environment:
         env.update(environment)
@@ -498,6 +501,20 @@ def run_native(
         shutil.rmtree(exe.parent, ignore_errors=True)
 
 
+def run_setup(c, jaic):
+    """Runs upstream case `c`'s setup commands in its entry point's folder. A missing folder skips
+    them: the case then fails as a missing entry point."""
+    cwd = (upstream_root(c) / c["path"]).parent
+    if not cwd.is_dir():
+        return
+    for command in c.get("setup", []):
+        box = case_box(c["id"])
+        command, env = setup_command(command, jaic, dict(os.environ))
+        if box:
+            command, env = usb.confine(box[0], box[1], command, env)
+        subprocess.run(command, cwd=cwd, env=env, capture_output=True, stdin=subprocess.DEVNULL)
+
+
 def main():
     from stdlib.stdlib_runtime import shard, take_shard
 
@@ -671,18 +688,7 @@ def main():
             if a.filter in c["id"] and wanted(c["id"]) and not (select_upstream_cases.pending(c) and not SANDBOX):
                 if "copy" in c or (SANDBOX and (c["mode"] == "build" or c.get("run_after") or c.get("setup"))):
                     WORKDIRS[c["id"]] = make_workdir(c)
-                for command in c.get("setup", []):
-                    box = case_box(c["id"])
-                    command, env = setup_command(command, a.jaic, dict(os.environ))
-                    if box:
-                        command, env = usb.confine(box[0], box[1], command, env)
-                    subprocess.run(
-                        command,
-                        cwd=(upstream_root(c) / c["path"]).parent,
-                        env=env,
-                        capture_output=True,
-                        stdin=subprocess.DEVNULL,
-                    )
+                run_setup(c, a.jaic)
     todo = take_shard(
         [
             c

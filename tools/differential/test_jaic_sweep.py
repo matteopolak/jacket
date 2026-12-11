@@ -1,4 +1,5 @@
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -69,6 +70,31 @@ class SetupCommandTests(unittest.TestCase):
             jacket.unlink()
             with self.assertRaisesRegex(SystemExit, "build jacket"):
                 jaic_sweep.setup_command(["{jacket}"], str(jaic), {})
+
+
+class MissingEntryPointTests(unittest.TestCase):
+    def test_a_run_whose_directory_is_gone_is_a_failed_run_not_a_crash(self):
+        # A repository that moved its tests/ folder leaves an upstream case with no directory to run in.
+        with tempfile.TemporaryDirectory() as tmp:
+            gone = Path(tmp) / "tests"
+            out, err, code = jaic_sweep.run_limited([sys.executable, "-c", "pass"], gone, 30, 1 << 30)
+        self.assertEqual((out, code), ("", -1))
+        self.assertIn(str(gone), err)
+        self.assertIn("does not exist", err)
+
+    def test_setup_commands_of_a_case_whose_directory_is_gone_are_skipped(self):
+        case = {"id": "moved", "path": "repo/tests/main.jai", "mode": "run", "setup": ["make"]}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with (
+                mock.patch.object(jaic_sweep, "UPSTREAM", root),
+                mock.patch.object(jaic_sweep.subprocess, "run") as run,
+            ):
+                jaic_sweep.run_setup(case, "jaic")
+                run.assert_not_called()
+                (root / "repo/tests").mkdir(parents=True)
+                jaic_sweep.run_setup(case, "jaic")
+                self.assertEqual(run.call_args.kwargs["cwd"], root / "repo/tests")
 
 
 if __name__ == "__main__":
