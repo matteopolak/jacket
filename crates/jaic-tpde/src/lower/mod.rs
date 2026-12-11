@@ -19,6 +19,7 @@ mod arith;
 mod intrinsic;
 mod machine;
 mod wide_int;
+mod x87;
 
 /// The largest copy or zero fill written as loads and stores rather than a C library call.
 const INLINE_COPY_MAX: u64 = 64;

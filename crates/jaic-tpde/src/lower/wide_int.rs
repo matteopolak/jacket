@@ -10,14 +10,14 @@ use super::{Fx, R, Target};
 
 /// A 128-bit integer as its low and high halves.
 #[derive(Clone, Copy)]
-struct Pair {
-    lo: u32,
-    hi: u32,
+pub(super) struct Pair {
+    pub(super) lo: u32,
+    pub(super) hi: u32,
 }
 
 impl Fx<'_, '_> {
     /// The 128-bit integer at the address IR value `v`.
-    fn load128(&mut self, v: Val) -> R<Pair> {
+    pub(super) fn load128(&mut self, v: Val) -> R<Pair> {
         let p = self.get_i64(v)?;
         let lo = self.f.load(Ty::I64, p);
         let at = self.f.offset(p, 8);
@@ -29,7 +29,7 @@ impl Fx<'_, '_> {
         })
     }
 
-    fn store128(&mut self, v: Val, x: Pair) -> R<()> {
+    pub(super) fn store128(&mut self, v: Val, x: Pair) -> R<()> {
         let p = self.get_i64(v)?;
 
         self.f.store(Ty::I64, p, x.lo);
@@ -38,7 +38,7 @@ impl Fx<'_, '_> {
         Ok(())
     }
 
-    fn const128(&mut self, lo: u64, hi: u64) -> Pair {
+    pub(super) fn const128(&mut self, lo: u64, hi: u64) -> Pair {
         Pair {
             lo: self.f.konst(Ty::I64, lo),
             hi: self.f.konst(Ty::I64, hi),
@@ -59,7 +59,7 @@ impl Fx<'_, '_> {
         }
     }
 
-    fn select128(&mut self, cond: u32, a: Pair, b: Pair) -> Pair {
+    pub(super) fn select128(&mut self, cond: u32, a: Pair, b: Pair) -> Pair {
         Pair {
             lo: self.f.select(Ty::I64, cond, a.lo, b.lo),
             hi: self.f.select(Ty::I64, cond, a.hi, b.hi),

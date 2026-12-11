@@ -311,6 +311,9 @@ impl Fx<'_, '_> {
                 vec![(mask, Ty::I64)]
             }
             Intrinsic::WideInt(op, signed) => self.wide_int(op, signed, args)?,
+            Intrinsic::Wide(op, ir::WideFloat::X87) if op != ir::WideOp::ToF16 => {
+                self.x87(op, args)?
+            }
             Intrinsic::ByteLookup(width) => {
                 // pshufb one byte at a time (baseline x86-64 has no SSSE3); every 16-byte block
                 // of the indices looks up the one table.
