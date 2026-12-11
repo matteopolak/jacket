@@ -993,16 +993,18 @@ def blob_id(data: bytes) -> str:
 
 def tree_blobs(cache: Path, revision: str, sizes: dict[str, int] | None = None) -> dict[str, str]:
     """path -> Git object id of every file at `revision` (submodules excluded). Needs no file
-    contents, so it works on the blobless cache. `sizes`, when given, gets each path's size."""
+    contents, so it works on the blobless cache. `sizes`, when given, gets each path's size, which
+    git reads from the blob itself: call `fetch_missing_blobs` first, or each blob is fetched alone."""
     blobs = {}
-    for entry in git(cache, "ls-tree", "-r", "-l", "-z", revision).split("\0"):
+    flags = ["-l"] if sizes is not None else []
+    for entry in git(cache, "ls-tree", "-r", *flags, "-z", revision).split("\0"):
         if entry:
             meta, path = entry.split("\t", 1)
-            _mode, kind, oid, size = meta.split()
+            _mode, kind, oid, *size = meta.split()
             if kind == "blob":
                 blobs[path] = oid
                 if sizes is not None:
-                    sizes[path] = int(size)
+                    sizes[path] = int(size[0])
     return blobs
 
 
@@ -1026,9 +1028,34 @@ def select_paths(repo: str, paths: list[str], sizes: dict[str, int] | None = Non
     )
 
 
+def fetch_missing_blobs(cache: Path, revision: str) -> None:
+    """Fetches, in one batch, the files of `revision` that the blobless cache lacks. Reading a
+    missing blob's size fetches it on its own, which takes minutes for a repository of thousands
+    of files; with the blobs here first, sizes come from the cache. Blobs of older commits stay
+    unfetched."""
+    wanted = set(tree_blobs(cache, revision).values())
+    missing = [
+        line[1:]
+        for line in git(cache, "rev-list", "--objects", "--missing=print", "--no-object-names", revision).splitlines()
+        if line.startswith("?")
+    ]
+    needed = [oid for oid in missing if oid in wanted]
+    if needed:
+        subprocess.run(
+            [
+                "git", "--git-dir", str(cache), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
+                "--recurse-submodules=no", "--filter=blob:none", "--stdin", "origin",
+            ],
+            input="\n".join(needed) + "\n",
+            text=True,
+            check=True,
+        )
+
+
 def pinned_blobs(cache: Path, repo: str, revision: str) -> dict[str, str]:
     """The pinned files of `repo` at `revision` with their Git object ids. The manifest records only
     the revision: the commit fixes every file's content, and this selection fixes which files."""
+    fetch_missing_blobs(cache, revision)
     sizes: dict[str, int] = {}
     blobs = tree_blobs(cache, revision, sizes)
     return {p: blobs[p] for p in select_paths(repo, list(blobs), sizes)}

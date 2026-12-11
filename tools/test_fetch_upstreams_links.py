@@ -67,8 +67,6 @@ class CloneTests(unittest.TestCase):
             self.assertFalse(cache.exists())
 
 
-if __name__ == '__main__':
-    unittest.main()
 
 
 class RemoveUnpinnedTests(unittest.TestCase):
@@ -107,3 +105,58 @@ class PinRevisionTests(unittest.TestCase):
             self.assertEqual(fetch_upstreams.pin_revision("o/free", old, False), old["revision"])
             self.assertEqual(fetch_upstreams.pin_revision("o/held", None, False), held)
             self.assertIsNone(fetch_upstreams.pin_revision("o/free", None, False))
+
+
+class PinnedBlobsTests(unittest.TestCase):
+    """`pinned_blobs` reads sizes from the blobless cache without a fetch per blob: the missing blobs
+    come in one batch first, and only blobs of the revision's files are fetched."""
+
+    TREE = {"a.jai": "a" * 40, "big.dat": "b" * 40, "c.jai": "c" * 40}
+    HISTORY_ONLY = "d" * 40  # a blob of an older commit, not in the revision's tree
+
+    def run_pinned(self, missing):
+        sizes = {"a.jai": 100, "big.dat": 20 * 1024 * 1024, "c.jai": 200}
+        calls = []
+
+        def fake_git(cache, *args):
+            calls.append(args)
+            if args[0] == "ls-tree":
+                entries = [
+                    f"100644 blob {oid} {sizes[path]:>8}\t{path}" if "-l" in args else f"100644 blob {oid}\t{path}"
+                    for path, oid in self.TREE.items()
+                ]
+                return "\0".join(entries) + "\0"
+            if args[0] == "rev-list":
+                return "\n".join(f"?{oid}" for oid in missing)
+            raise AssertionError(args)
+
+        with (
+            mock.patch.object(fetch_upstreams, "git", side_effect=fake_git),
+            mock.patch.object(fetch_upstreams.subprocess, "run") as run,
+        ):
+            pinned = fetch_upstreams.pinned_blobs(Path("cache.git"), "owner/repo", "f" * 40)
+        return pinned, calls, run
+
+    def test_missing_blobs_of_the_tree_are_fetched_in_one_batch_before_sizes_are_read(self):
+        missing = [self.TREE["a.jai"], self.TREE["big.dat"], self.HISTORY_ONLY]
+        pinned, calls, run = self.run_pinned(missing)
+        run.assert_called_once()
+        self.assertEqual(
+            run.call_args.kwargs["input"],
+            f"{self.TREE['a.jai']}\n{self.TREE['big.dat']}\n",
+        )
+        self.assertIn("--stdin", run.call_args.args[0])
+        size_read = next(i for i, args in enumerate(calls) if "-l" in args)
+        self.assertEqual(calls[0][0], "ls-tree")
+        self.assertLess(size_read, len(calls))
+        # The size check still drops the file over the cap and keeps the rest.
+        self.assertEqual(pinned, {"a.jai": self.TREE["a.jai"], "c.jai": self.TREE["c.jai"]})
+
+    def test_nothing_is_fetched_when_the_cache_has_every_blob_of_the_tree(self):
+        pinned, _calls, run = self.run_pinned([self.HISTORY_ONLY])
+        run.assert_not_called()
+        self.assertEqual(sorted(pinned), ["a.jai", "c.jai"])
+
+
+if __name__ == '__main__':
+    unittest.main()
