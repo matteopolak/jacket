@@ -10,6 +10,7 @@ description = "Experimental Cranelift backend for unoptimized jaic builds: lower
 [dependencies]
 jaic = { path = "../jaic" }
 jaic-native = { path = "../jaic-native" }
+jaic-dwarf = { path = "../jaic-dwarf" }
 cranelift-codegen = { version = "=0.134.4", default-features = false, features = ["std", "unwind", "x86", "arm64"] }
 cranelift-frontend = { version = "=0.134.4", default-features = false, features = ["std"] }
 cranelift-module = { version = "=0.134.4", default-features = false }

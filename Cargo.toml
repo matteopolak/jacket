@@ -10,6 +10,7 @@ members = [
     "crates/jaic-llvm",
     "crates/jaic-cranelift",
     "crates/jaic-tpde",
+    "crates/jaic-dwarf",
     "crates/tpde-sys",
     "crates/jaic-backend",
     "crates/jaic-cli",

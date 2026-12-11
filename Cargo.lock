@@ -728,9 +728,18 @@ dependencies = [
  "cranelift-object",
  "gimli",
  "jaic",
+ "jaic-dwarf",
  "jaic-native",
  "object",
  "test-support",
+]
+
+[[package]]
+name = "jaic-dwarf"
+version = "0.45.0"
+dependencies = [
+ "gimli",
+ "jaic",
 ]
 
 [[package]]
@@ -777,7 +786,9 @@ dependencies = [
 name = "jaic-tpde"
 version = "0.45.0"
 dependencies = [
+ "gimli",
  "jaic",
+ "jaic-dwarf",
  "jaic-native",
  "tpde-sys",
 ]
