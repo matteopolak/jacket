@@ -490,7 +490,7 @@ impl Exporter<'_> {
                 let mut rec = self.node(RecordTag::CodeDirectiveRun, node::DIRECTIVE_RUN, span);
                 let e = self.expr(e);
 
-                rec.ptr("expression", e).ptr(SyntaxKey::RunBody, e);
+                rec.ptr(SyntaxKey::RunBody, e);
                 self.add(rec)
             }
             S::Assert(boxed) => {
@@ -509,7 +509,6 @@ impl Exporter<'_> {
 
                 rec.int("flags", 0x1) // ASSERTION
                     .str("assertion_string", text.as_bytes())
-                    .ptr("expression", cond)
                     .ptr("message", message)
                     .ptr(SyntaxKey::RunBody, cond)
                     .ptr(SyntaxKey::AssertMessage, message)

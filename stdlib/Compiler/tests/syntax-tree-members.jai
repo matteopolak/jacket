@@ -7,6 +7,12 @@ Mirror_Query :: struct {
     using,except(expression_to_query) query: Code_Expression_Query;
 }
 
+// A `#run` mirror brings in every member of the record and adds the expression it keeps itself.
+Mirror_Run :: struct {
+    using run: Code_Directive_Run;
+    expression: *Code_Node;
+}
+
 value_of :: ($T: Type, name: string) -> s64 {
     info := type_info(T).(*Type_Info_Enum);
     for info.names if it == name return info.values[it_index];
@@ -22,6 +28,10 @@ flags_of_quoted :: () -> string {
 
 main :: () {
     print("%\n", #run flags_of_quoted());
+    // The record has no `expression` of its own for the mirror's to clash with.
+    for type_info(Code_Directive_Run).members assert(it.name != "expression", "Code_Directive_Run.%", it.name);
+    run_mirror: Mirror_Run;
+    assert(run_mirror.expression == null && run_mirror.procedure == null);
     mirror: Mirror_Query;
     mirror.query_kind = .CODE_OF;
     assert(type_of(Mirror_Query.query_kind) == type_of(Code_Expression_Query.query_kind));
