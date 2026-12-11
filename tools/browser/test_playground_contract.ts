@@ -33,6 +33,20 @@ test('required rejection matches a diagnosed failure before program exit', () =>
     false,
   );
 });
+test('required rejection reads the code header and notes of the rendered diagnostic', () => {
+  const failure = {
+    exitCode: null,
+    failurePhase: 'compile',
+    diagnostics: [{ severity: 'error', message: 'operator ! is not defined' }],
+    rendered: 'a.jai:1:1: error[no-operator]: operator ! is not defined\nnote: it must return bool',
+  };
+  for (const diagnostic_contains of ['error[no-operator]: operator !', 'it must return bool'])
+    assert.equal(playgroundContract({ mode: 'check-fail', diagnostic_contains }, failure).pass, true);
+  assert.equal(
+    playgroundContract({ mode: 'check-fail', diagnostic_contains: 'other' }, failure).pass,
+    false,
+  );
+});
 test('missing negative diagnostic never blesses an arbitrary failure', () => {
   assert.equal(playgroundContract({ mode: 'check-fail' }, { exitCode: 1 }).pass, false);
 });

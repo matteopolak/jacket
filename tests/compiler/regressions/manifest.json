@@ -702,7 +702,38 @@
   },
   {
     "name": "custom-link-library-lists",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "POSIX imports"
+    ],
+    "required_os": [
+      "linux",
+      "macos"
+    ],
     "interpreter_only": true
+  },
+  {
+    "name": "long-double-shortest-print",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "x87 long double"
+    ]
+  },
+  {
+    "name": "module-code-parameter-context-import",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "native threads"
+    ]
   },
   {
     "name": "curl-module-system-library-parameter",
