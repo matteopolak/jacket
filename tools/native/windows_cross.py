@@ -488,6 +488,7 @@ def use_cross_libs(args):
             str(ROOT / "stdlib"),
             "--cpu",
             args.cpu,
+            "--import-library",
         ],
         check=True,
     )

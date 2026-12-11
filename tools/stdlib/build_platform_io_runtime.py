@@ -62,12 +62,14 @@ def main():
         help="native C compiler; defaults to clang on Windows, else the target MinGW gcc",
     )
     parser.add_argument(
-        "--static-library",
+        "--import-library",
         action="store_true",
-        help="also build platform_io_windows_crash.lib as a static archive that programs link in, so "
-        "they need no DLL at run time (release archives); the DLL stays for the interpreter",
+        help="leave the DLL's import library as platform_io_windows_crash.lib (programs then need the "
+        "DLL at run time) instead of the static archive that programs link in by default; the DLL "
+        "is built either way for the interpreter",
     )
     args = parser.parse_args()
+    static = not args.import_library
     stdlib = args.stdlib.resolve(strict=True)
     if not stdlib.is_relative_to(ROOT):
         parser.error(
@@ -82,7 +84,7 @@ def main():
         triple = "aarch64" if args.cpu == "arm64" else "x86_64"
         target = [f"--target={triple}-pc-windows-msvc"]
         import_library = directory / "platform_io_windows_crash.lib"
-        if args.static_library:
+        if static:
             # The static archive takes the import library's name, so the import library goes elsewhere.
             scratch = output_dir("windows-crash-runtime")
             scratch.mkdir(parents=True, exist_ok=True)
@@ -117,7 +119,7 @@ def main():
         cwd=ROOT,
         check=True,
     )
-    if args.static_library:
+    if static:
         build_static(compiler, target, source, directory, native)
     print(
         f"built Windows {args.cpu} exception diagnostics from source on {platform.system()}: {output}"

@@ -39,7 +39,7 @@ RECIPES = {
     },
     "platform_io_windows_crash": {
         "script": "tools/stdlib/build_platform_io_runtime.py",
-        "args": ["--stdlib", "{stdlib}", "--cpu", "{cpu}", "--static-library"],  # C built into stdlib/internal/runtime/crash-native
+        "args": ["--stdlib", "{stdlib}", "--cpu", "{cpu}"],  # C built into stdlib/internal/runtime/crash-native
     },
     "generator_platform": {
         "script": "tools/ci/package_bindings_helpers.py",

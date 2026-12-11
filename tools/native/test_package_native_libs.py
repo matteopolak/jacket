@@ -23,7 +23,7 @@ class Commands(unittest.TestCase):
     def test_placeholders_are_filled(self):
         commands = pkg.commands("windows-arm64", Path("/p/jacket-windows-arm64"), Path("/llvm"))
         runtime = commands[0]
-        self.assertEqual(runtime[2:], ["--stdlib", "/p/jacket-windows-arm64/stdlib", "--cpu", "arm64", "--static-library"])
+        self.assertEqual(runtime[2:], ["--stdlib", "/p/jacket-windows-arm64/stdlib", "--cpu", "arm64"])
         helpers = next(command for command in commands if command[1].endswith("package_bindings_helpers.py"))
         self.assertEqual(helpers[2:], ["--platform", "windows-arm64", "--llvm-prefix", "/llvm",
                                        "--out", "/p/jacket-windows-arm64/native-libs/windows-arm64"])
