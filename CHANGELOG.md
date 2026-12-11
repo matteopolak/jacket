@@ -10,6 +10,7 @@ Standard library citations are links, and `jaifmt` writes keyword flags without 
 - `Extensions/Raylib` binds raylib 6.2 on macOS, Linux and Windows, generated from its headers ([raylib](docs/extensions/raylib.md)).
 - Citations in `jacket doc` pages and editor hovers open the cited code line or video time.
 - `jailsp` completes an `#import`'s module and program parameters, such as `#import "Basic"()(MEMORY_DEBUGGER = true)`, with their defaults and comments.
+- Linux releases (x86-64 and arm64) include the TPDE backend: `jaic -backend tpde` ([TPDE](docs/native/tpde-backend.md)).
 - Windows installs through Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`, then `scoop install jacket/jacket` ([install channels](docs/tools/releases.md#install-channels)).
 
 ### Fixes

@@ -15,11 +15,14 @@ What to expect:
 
 ## Getting it
 
-TPDE is C++ and is built from source by `crates/tpde-sys`, so it is not in the default build:
+**Release builds on Linux (x86-64 and arm64) include TPDE**: `jaic -backend tpde` works in those archives, the Homebrew formula and `install.sh` on Linux. macOS and Windows archives do not have it, since TPDE writes ELF only.
+
+From source, TPDE is C++ built by `crates/tpde-sys`, so it is not in the default build:
 
 - `jaic-cli --features tpde` builds it into `jaic`. With `lazy-llvm`, build `jaic-backend --features tpde` instead.
 - The build needs `cmake` and the `clang` and `clang++` of the LLVM jaic links (`llvm-config --bindir`). TPDE's encoders are generated from C templates compiled to LLVM bitcode, and that clang must read and write the same LLVM version as the library.
 - Without the feature, `-backend tpde` fails with `this jaic was built without TPDE`.
+- Release archives get it from `build_pgo.py --tpde` (`jaic-backend --features static,tpde`); the release job installs cmake and uses the clang of the LLVM release it links ([releases](../tools/releases.md#how-a-release-is-built)).
 
 `tpde-sys/vendor/` holds the parts of TPDE and its submodules (fadec, disarm, spdlog) that the build uses, at the commits in `vendor/SOURCE.txt`. `tools/native/vendor_tpde.py` refreshes it and applies `tpde-sys/patches/`. `tpde-sys/CMakeLists.txt` builds only the LLVM front end and the x86-64 and AArch64 compilers, without exceptions; `src/shim.cpp` is the C entry point (`jaic_tpde_compile`), which also turns TPDE's log messages into the error text.
 
@@ -91,7 +94,7 @@ A construct TPDE cannot compile is reported with TPDE's own message after `TPDE 
 
 - A new IR instruction or intrinsic that TPDE cannot compile in the form LLVM takes: lower it under `self.writer == ObjectWriter::Tpde` in a form it can, as for `cpuid`. Only when there is none, refuse it in `tpde::check_program`.
 - A new option that changes code generation: refuse it in `tpde::check` with the option's name.
-- Test on Linux with `cargo nextest run -p jaic-cli --features tpde --test native tpde`. Those tests run the corpus, the compiler regressions, the C ABI fixtures, the fibers and the examples with TPDE. `tpde_refuses_what_it_cannot_build` runs on every host.
+- Test on Linux with `cargo nextest run -p jaic-cli --features tpde --test native tpde`. Those tests run the corpus, the compiler regressions, the C ABI fixtures, the fibers and the examples with TPDE. `tpde_refuses_what_it_cannot_build` runs on every host. CI's `tpde` job builds jaic with TPDE and runs them on Linux x64 (and arm64 in the full tier) when `crates/tpde-sys`, `jaic-llvm`, `jaic-native`, `jaic-backend` or `jaic-cli` change ([job selection](../tools/ci-job-selection.md)).
 
 ## Crates it uses
 
