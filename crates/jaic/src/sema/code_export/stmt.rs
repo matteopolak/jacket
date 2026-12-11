@@ -299,8 +299,16 @@ impl Exporter<'_> {
                     self.locals.push((name, 0));
                 }
 
-                let it = f.it.map_or(0, |i| self.ident(i.name, i.span));
-                let index = f.index.map_or(0, |i| self.ident(i.name, i.span));
+                // A loop with no names written still has its `it` and `it_index` idents: a
+                // metaprogram reads and moves them like written ones.
+                let it = match f.it {
+                    Some(i) => self.ident(i.name, i.span),
+                    None => self.ident(Sym::intern("it"), span),
+                };
+                let index = match f.index {
+                    Some(i) => self.ident(i.name, i.span),
+                    None => self.ident(Sym::intern("it_index"), span),
+                };
 
                 for (id, _) in [it, index]
                     .into_iter()

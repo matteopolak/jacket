@@ -417,6 +417,19 @@ impl Convert<'_, '_> {
             }
         }
 
+        // The names a loop has when none are written are left unwritten again.
+        let implicit = |name: Option<ast::Ident>, backtick: bool, default: &str| {
+            !backtick && name.is_some_and(|n| n.name.as_str() == default)
+        };
+
+        if implicit(names[1], backticks[1], "it_index") {
+            names[1] = None;
+        }
+
+        if names[1].is_none() && implicit(names[0], backticks[0], "it") {
+            names[0] = None;
+        }
+
         let [it, index] = names;
 
         if it.is_none() && index.is_some() {
