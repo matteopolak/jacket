@@ -24,9 +24,10 @@ fn slots_after(source: &str) -> usize {
 }
 
 pub(in crate::interp) const POSIX: &str = r"
-pthread_create :: (thread:*u64,attributes:*void,entry:*void,data:*void)->s32 #foreign;
-pthread_join :: (thread:u64,result:**void)->s32 #foreign;
-pthread_detach :: (thread:u64)->s32 #foreign;
+#if size_of(*void) == 8 { pthread_t :: u64; } else { pthread_t :: u32; }
+pthread_create :: (thread:*pthread_t,attributes:*void,entry:*void,data:*void)->s32 #foreign;
+pthread_join :: (thread:pthread_t,result:**void)->s32 #foreign;
+pthread_detach :: (thread:pthread_t)->s32 #foreign;
 pthread_mutex_init :: (mutex:*void,attributes:*void)->s32 #foreign;
 pthread_mutex_lock :: (mutex:*void)->s32 #foreign;
 pthread_mutex_unlock :: (mutex:*void)->s32 #foreign;
@@ -34,13 +35,13 @@ sched_yield :: ()->s32 #foreign;
 echo :: (argument:*void)->*void #c_call { return argument; }
 locker :: (argument:*void)->*void #c_call { pthread_mutex_lock(argument); return argument; }
 unlocker :: (argument:*void)->*void #c_call { return cast(*void)cast(u64)pthread_mutex_unlock(argument); }
-spawn_on :: (entry:*void,value:u64)->u64 #no_context {
-    thread:u64;
+spawn_on :: (entry:*void,value:u64)->pthread_t #no_context {
+    thread:pthread_t;
     if pthread_create(*thread,null,entry,cast(*void)value)!=0 return 0;
     return thread;
 }
-spawn :: (value:u64)->u64 #no_context { return spawn_on(cast(*void)echo,value); }
-reap :: (thread:u64)->u64 #no_context {
+spawn :: (value:u64)->pthread_t #no_context { return spawn_on(cast(*void)echo,value); }
+reap :: (thread:pthread_t)->u64 #no_context {
     result:*void;
     if pthread_join(thread,*result)!=0 return 0;
     return cast(u64)result;
@@ -206,7 +207,7 @@ macro_rules! posix_slot_tests {
                 &["joiner"],
                 "
     if pthread_mutex_init(*gate,null)!=0 return false;
-    helper:u64;
+    helper:pthread_t;
     result:*void;
     // Warming ran the joiner once: undo what it did.
     join_status=-1;
@@ -230,7 +231,7 @@ macro_rules! posix_slot_tests {
     return true;",
             ) + "
 gate:[8]u64;
-target:u64;
+target:pthread_t;
 join_status:s32=-1;
 blocked :: (argument:*void)->*void #c_call { pthread_mutex_lock(*gate); pthread_mutex_unlock(*gate); return argument; }
 joiner :: (argument:*void)->*void #c_call {
