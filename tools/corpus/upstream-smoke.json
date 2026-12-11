@@ -304,16 +304,6 @@
     {
       "id": "jai-format",
       "project": "OrangeLightning219--jai-format",
-      "expected_failure": {
-        "linux-x64": {
-          "reason": "its .jai-format config has `ignore_path E:/Tools/jai`; on Linux and macOS get_absolute_path returns \"\" for a path that does not exist, which matches the stdin file name \"\", so the input is skipped",
-          "output_contains": "output lacks 'main :: () {'"
-        },
-        "linux-arm64": {
-          "reason": "its .jai-format config has `ignore_path E:/Tools/jai`; on Linux and macOS get_absolute_path returns \"\" for a path that does not exist, which matches the stdin file name \"\", so the input is skipped",
-          "output_contains": "output lacks 'main :: () {'"
-        }
-      },
       "link": [
         "OrangeLightning219--jai_parser"
       ],
