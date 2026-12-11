@@ -89,6 +89,20 @@ impl CheckLimits {
     }
 }
 
+/// Whether the check `host` bounds ran into its limit. When it did not, the limit ends there:
+/// the check is over, and what runs on the host after it (a lint rule or a hover evaluating
+/// what the check left lazily) must not fail for the time that has passed since.
+pub fn end_check(host: &Shared<SandboxHost>) -> bool {
+    let mut host = host.borrow_mut();
+    let stopped = host.has_stopped();
+
+    if !stopped {
+        host.end_time_limit();
+    }
+
+    stopped
+}
+
 /// What a lint compile starts from.
 #[derive(Clone, Copy, Debug)]
 pub enum LintRoot<'a> {
