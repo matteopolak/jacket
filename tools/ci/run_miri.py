@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Run every library test of the crates with unsafe code under Miri, except the ones listed in SKIP.
 
-    python3 tools/ci/run_miri.py [extra cargo-miri test arguments]
+    python3 tools/ci/run_miri.py [extra cargo-nextest arguments]
     python3 tools/ci/run_miri.py --check
 
 Coverage is opt-out: a new test runs under Miri unless a `SKIP` entry names it, and every entry says
 why (Miri cannot call foreign functions, run inline assembly or switch stacks, and some tests are
-too slow to interpret). `--check` lists the tests (under Miri, so it shares the run's build) and
-fails when an entry has no reason or matches no test, so the list cannot go stale. See docs/tools/unsafe-code.md and
+too slow to interpret). The tests run through `cargo miri nextest run --profile miri`
+(.config/nextest.toml): each in its own interpreter, so one that reaches something Miri cannot do
+fails alone instead of ending the run, and one that runs for minutes is cut off and reported.
+`--check` lists the tests (under Miri, so it shares the run's build) and fails when an entry has no
+reason or matches no test, so the list cannot go stale. See docs/tools/unsafe-code.md and
 docs/tools/sanitizers.md.
 """
 
@@ -15,19 +18,161 @@ import os
 import subprocess
 import sys
 
-# The crates whose library tests run under Miri.
-CRATES = ["jaic", "jaic-syntax"]
+# The crates whose library tests run under Miri: those the sanitizers job tests.
+CRATES = ["jaic", "jaic-syntax", "jai-language-server", "jailint", "jacket-config"]
 
-# Per crate, libtest name filters left out (a test whose name contains one is skipped), each with
-# the reason Miri cannot run it.
-SLOW = "too slow under Miri"
+# Why a test is left out. A name filter matches every test whose name contains it.
+SLOW = "too slow under Miri (over three minutes)"
+# `Interp::new` for a host that links native code first looks up the host C library's wait
+# functions (`native::waits::prepare`), through `dlopen`. Every test that builds such an
+# interpreter, including each one that compiles a program, stops there.
+DLOPEN = "builds an interpreter that links native code, whose start-up opens the C library with dlopen, a foreign call Miri cannot make"
+SIGNALS = "installs signal handlers (sigaction), which Miri does not implement"
+PROTECTION = "maps memory with a protection other than read-write (guard pages, no-access reservations), which Miri does not support"
+PAGE_MAP = "checks addresses against the kernel's page map (/proc/self/maps), which describes Miri's own process instead of the memory the test made"
+NAN_BITS = "compares NaN bit patterns with the host's, which Rust leaves unspecified and Miri randomizes"
+ASSEMBLY = "runs inline assembly, which Miri does not support"
+PRIORITY = "lowers its worker threads' priority (setpriority), which Miri does not implement"
+SPAWN = "starts a child process (posix_spawn), which Miri cannot do"
+STACK_SWITCH = "switches native stacks through the assembled fiber routines, foreign code Miri cannot run"
+
 SKIP: dict[str, dict[str, str]] = {
-    "jaic": {},
+    "jaic": {
+        "fiber::tests::a_prepared_fiber_runs_and_resumes": STACK_SWITCH,
+        "fiber::tests::the_machine_code_copies_match_the_assembled_routines": "reads functions' machine code through their addresses, which have no bytes in Rust's memory model",
+        "ide::interval::tests::a_binary_result_holds_every_pair_and_is_exact_where_the_corners_decide_it": SLOW,
+        "ide::interval::tests::comparisons_are_decided_only_when_every_pair_agrees_everywhere": SLOW,
+        "interp::arith::tests::float_operations_match_native_arithmetic": NAN_BITS,
+        "interp::arith::tests::float_width_changes_round_to_the_target": NAN_BITS,
+        "interp::contention_tests::": DLOPEN,
+        "interp::crash::tests::a_fault_in_a_narrow_programs_call_names_the_programs_address": SIGNALS,
+        "interp::crash::tests::foreign_calls_nest_and_restore_the_outer_call": SIGNALS,
+        "interp::crash::tests::skipping_the_core_dump_makes_the_process_undumpable": "sets the process's dumpable flag (prctl), which Miri does not implement",
+        "interp::executable_path::tests::command_line_parser_keeps_native_success_and_error_semantics": DLOPEN,
+        "interp::executable_path::tests::explicit_program_arguments_are_not_replaced_by_the_executable_path": DLOPEN,
+        "interp::executable_path::tests::omitted_interpreter_arguments_still_name_the_windows_executable": DLOPEN,
+        "interp::executable_path::tests::the_command_line_of_a_32_bit_program_is_in_its_memory": DLOPEN,
+        "interp::fibers::tests::a_native_stack_grows_to_its_full_depth": PROTECTION,
+        "interp::foreign::native_handoff_tests::": DLOPEN,
+        "interp::globals::tests::a_large_block_reads_zero_after_the_allocator_reused_memory": PROTECTION,
+        "interp::guard::tests::a_closure_that_does_not_fault_returns_its_value": SIGNALS,
+        "interp::guard::tests::panics_pass_through_the_guard": SIGNALS,
+        "interp::guard::tests::a_wild_read_and_write_come_back_as_faults": PROTECTION,
+        "interp::guard::tests::the_thread_keeps_running_and_guards_nest": PROTECTION,
+        "interp::native::library_name_tests::versioned_soname_opens_verbatim": DLOPEN,
+        "interp::native::waits::tests::": DLOPEN,
+        "interp::native::wide::arch::tests::": ASSEMBLY,
+        "interp::posix::tests::the_tables_agree_with_the_stdlib_declarations": DLOPEN,
+        "interp::probe::tests::a_protected_page_in_the_middle_of_a_known_mapping_is_found": PAGE_MAP,
+        "interp::probe::tests::copies_readable_memory_and_refuses_the_rest": PAGE_MAP,
+        "interp::probe::tests::memory_intrinsics_preserve_overlap_and_empty_ranges": DLOPEN,
+        "interp::probe::tests::read_vec_copies_readable_memory_and_refuses_garbage_lengths": PAGE_MAP,
+        "interp::probe::tests::released_memory_is_checked_again": PAGE_MAP,
+        "interp::probe::tests::stale_mapping_cache_cannot_fault_compiler_memory_transfers": SPAWN,
+        "interp::probe::tests::writes_writable_memory_and_refuses_the_rest": PAGE_MAP,
+        "interp::sandbox::tests::mappings::": PROTECTION,
+        "interp::thread_sync::tests::many_mutexes_and_threads_coming_and_going_keep_each_lock_with_its_owner": SLOW,
+        "interp::threads::pthread_name_tests::": DLOPEN,
+        "interp::threads::shared::native_handoff_tests::a_reentrant_blocking_callback_returns_to_the_existing_short_call_policy": DLOPEN,
+        "interp::threads::slot_tests::": DLOPEN,
+        "interp::threads::win32::tests::": DLOPEN,
+        "interp::threads::worker_lifetime_tests::compiler_keeps_its_owned_state_alive_through_interpreter_teardown": DLOPEN,
+        "interp::threads::worker_lifetime_tests::teardown_reaps_a_never_started_suspended_worker": DLOPEN,
+        "interp::threads::worker_lifetime_tests::teardown_reaps_a_worker_blocked_in_interpreted_sleep": DLOPEN,
+        "interp::threads::worker_lifetime_tests::teardown_reaps_a_worker_returning_from_a_finite_native_call": DLOPEN,
+        "interp::threads_inline_tests::": DLOPEN,
+        "interp::window::tests::": PROTECTION,
+        "parse_ahead::tests::relocated_parse_equals_serial_parse": SLOW,
+        "record_build::tests::": DLOPEN,
+        "sema::asm::catalog::tests::every_listed_mnemonic_is_accepted_and_described": SLOW,
+        "sema::asm::catalog::tests::the_table_covers_every_accepted_spelling": SLOW,
+        "sema::body_failure_tests::": DLOPEN,
+        "sema::code_export::state::tests::expression_types_are_kept_only_when_compile_time_code_can_read_them": DLOPEN,
+        "sema::consteval::tests::contextual_type_probes_refuse_compile_time_execution": DLOPEN,
+        "sema::consteval::tests::host_type_probes_refuse_isolated_and_twin_execution": DLOPEN,
+        "sema::import_trace::tests::": DLOPEN,
+        "sema::proc_state::scramble_tests::placeholders_exist_only_under_a_seed_and_passes_never_see_them": DLOPEN,
+        "sema::state_groups::only_compiler_new_builds_state_groups": SLOW,
+        "sema::view_slot_tests::": DLOPEN,
+        "wide_float::tests::decimal_text_rounds_once_to_binary128": SLOW,
+    },
     "jaic-syntax": {
-        "citations::tests::every_catalogued_source_has_a_url": SLOW,
         "ast::walk::tests::extent_of_a_unary_chain_is_linear": SLOW,
-        "doc_comments::model::tests::": SLOW,
+        "citations::tests::every_catalogued_source_has_a_url": SLOW,
+        "doc_comments::model::tests::a_doc_link_names_what_an_imported_internal_module_declares_for_its_base_module": SLOW,
+        "doc_comments::model::tests::a_public_top_level_insert_the_model_cannot_expand_is_reported_with_its_place": SLOW,
+        "doc_comments::model::tests::a_type_defined_differently_in_each_branch_keeps_every_definition": SLOW,
+        "doc_comments::model::tests::a_type_item_carries_its_declaration_without_comments": SLOW,
+        "doc_comments::model::tests::declarations_of_foreign_procedures_are_listed_as_bindings": SLOW,
+        "doc_comments::model::tests::files_the_entry_never_loads_are_not_part_of_the_module": SLOW,
+        "doc_comments::model::tests::links_that_name_nothing_are_listed_with_their_line": SLOW,
+        "doc_comments::model::tests::module_parameters_come_with_their_docs": SLOW,
+        "doc_comments::model::tests::private_types_a_public_item_names_become_private_items": SLOW,
+        "doc_comments::model::tests::the_experimental_tag_is_a_flag_not_doc_text": SLOW,
+        "doc_comments::model::tests::the_prelude_is_an_implicit_module": SLOW,
+        "doc_comments::model::tests::what_a_top_level_insert_declares_is_documented_as_generated": SLOW,
+        "docs::tests::markdown_tags_fences_and_links": SLOW,
+        "docs::tests::targeted_links_include_their_closing_parenthesis": SLOW,
+        "intern::": SLOW,
+        "lexer::tests::a_huge_here_string_can_be_stopped": SLOW,
+        "lexer::tests::long_scans_that_are_not_stopped_still_lex_in_full": SLOW,
+        "parser::tests::deferred::deferred_parts_of_the_standard_library_match_a_full_parse": SLOW,
+        "parser::tests::recovery::deep_nesting_is_an_error_not_a_stack_overflow": SLOW,
+        "parser::tests::recovery::recovery_from_unfinished_statements_takes_work_in_proportion_to_their_number": SLOW,
+        "parser::tests::statements::a_stoppable_parse_ends_when_asked_even_inside_a_block": SLOW,
+        "paths::tests::the_cache_starts_over_at_its_limit": SLOW,
+        "source::tests::char_columns_agree_with_counting_from_the_line_start": SLOW,
+        "source::tests::updating_after_random_edits_matches_a_full_rebuild": SLOW,
+        "source::tests::utf16_positions_agree_with_the_original_on_random_text": SLOW,
         "filesystem::tests::native_stamp_changes_when_an_edit_keeps_size_and_time": "sets a file's modified time, which Miri does not support",
+    },
+    "jai-language-server": {
+        "auto_import::stdlib_reader::": PRIORITY,
+        "auto_import::stdlib_store::tests::a_changed_stdlib_file_is_read_again": DLOPEN,
+        "auto_import::stdlib_store::tests::a_damaged_file_is_ignored_and_replaced": DLOPEN,
+        "auto_import::stdlib_store::tests::a_later_start_reads_no_stdlib_file_while_it_is_unchanged": DLOPEN,
+        "auto_import::workspace_scanner::tests::the_thread_scans_are_used_while_their_files_are_unchanged": PRIORITY,
+        "formatting::tests::a_program_that_runs_too_long_is_killed": SPAWN,
+        "named_arguments::tests::incomplete_call_query_cannot_make_a_failed_body_executable": DLOPEN,
+        "semantic::tests::parse_results_are_remembered_by_text": SLOW,
+        "session::uri_alias_tests::alias_assembly_completion_retains_lexical_scope_names": DLOPEN,
+        "session::uri_alias_tests::alias_call_hierarchy_uses_the_stored_document_records": DLOPEN,
+        "session::uri_alias_tests::alias_public_hover_definition_and_completion_force_lexical_fallback": DLOPEN,
+        "session::uri_alias_tests::locations_use_the_spelling_the_client_opened": DLOPEN,
+        "session::workspace_diagnostics::tests::merging_a_large_file_is_not_quadratic": SLOW,
+    },
+    "jailint": {
+        "migrate::tests::a_file_that_is_not_utf8_is_skipped_and_the_others_are_migrated": DLOPEN,
+        "migrate::tests::a_migration_that_adds_an_error_is_left_out_and_the_rest_still_apply": DLOPEN,
+        "rules::lifetime_summary::tests::aligned_allocations_keep_their_origin_after_integer_round_up_and_ir_release": DLOPEN,
+        "rules::lifetime_summary::tests::allocator_epoch_requires_returned_context_storage_after_ir_release": DLOPEN,
+        "rules::lifetime_summary::tests::allocator_mode_guards_distinguish_allocate_resize_and_free": DLOPEN,
+        "rules::lifetime_summary::tests::bodyless_pointer_contracts_follow_the_lexical_interface_not_abi_identity": DLOPEN,
+        "rules::lifetime_summary::tests::check_handler::procedures_the_check_handler_calls_are_not_compile_time_only": DLOPEN,
+        "rules::lifetime_summary::tests::descriptor_fields_are_defined_before_their_uses_not_unrelated_error_returns": DLOPEN,
+        "rules::lifetime_summary::tests::descriptors::": DLOPEN,
+        "rules::lifetime_summary::tests::destroy_heap_releases_allocator_data_without_treating_it_as_an_allocation": DLOPEN,
+        "rules::lifetime_summary::tests::direct_temporary_provider_calls_preserve_allocate_mode_without_tainting_caps_or_free": DLOPEN,
+        "rules::lifetime_summary::tests::empty_error_results_preserve_body_inferred_storage_without_notes": DLOPEN,
+        "rules::lifetime_summary::tests::exact_cleanup::whole_pointer_cleanup_contracts_match_checked_bodies_on_host_and_windows": DLOPEN,
+        "rules::lifetime_summary::tests::foreign_release_protocols_propagate_without_wrapper_notes": DLOPEN,
+        "rules::lifetime_summary::tests::intrinsic_memory_and_vector_search_have_no_release_effects": DLOPEN,
+        "rules::lifetime_summary::tests::minimum_and_maximum_effects_come_from_comparisons_and_component_choices": DLOPEN,
+        "rules::lifetime_summary::tests::native_releases::": DLOPEN,
+        "rules::lifetime_summary::tests::null_cleanup_paths_are_vacuous_but_unrelated_conditions_remain_possible": DLOPEN,
+        "rules::lifetime_summary::tests::output_and_exit_effects_follow_bodies_and_standard_handle_values": DLOPEN,
+        "rules::lifetime_summary::tests::pointee_resources_preserve_distinct_header_ownership": DLOPEN,
+        "rules::lifetime_summary::tests::prepared::taking_one_places_address_again_adds_no_definition": DLOPEN,
+        "rules::lifetime_summary::tests::release_may_provenance_follows_cursor_and_ambiguous_copies_without_guarantees": DLOPEN,
+        "rules::lifetime_summary::tests::releases::": DLOPEN,
+        "rules::lifetime_summary::tests::retains::stores_of_a_parameter_into_a_field_are_retained_through_wrappers": DLOPEN,
+        "rules::lifetime_summary::tests::stdlib_allocations::": DLOPEN,
+        "rules::lifetime_summary::tests::temporary_descriptor_contents_do_not_replace_their_storage_origin": DLOPEN,
+    },
+    "jacket-config": {
+        "env::tests::every_name_in_the_sources_is_declared": SLOW,
+        "llvm::tests::prefixes_end_with_platform_defaults": SPAWN,
+        "pattern::tests::pathological_patterns_stay_fast": SLOW,
     },
 }
 
@@ -46,6 +191,13 @@ def listed(crate: str, env: dict[str, str]) -> list[str]:
         env=env,
     ).stdout
     return [line.removesuffix(": test") for line in out.splitlines() if line.endswith(": test")]
+
+
+def filterset(entries: dict[str, str]) -> str:
+    """The nextest filter that runs every test except those `entries` names."""
+    if not entries:
+        return "all()"
+    return "not (" + " | ".join(f"test({name})" for name in entries) + ")"
 
 
 def problems(skip: dict[str, dict[str, str]], tests: dict[str, list[str]]) -> list[str]:
@@ -74,9 +226,8 @@ def main() -> int:
 
     status = 0
     for crate in CRATES:
-        command = ["cargo", "miri", "test", "-p", crate, "--lib", *sys.argv[1:], "--"]
-        for name in SKIP.get(crate, {}):
-            command += ["--skip", name]
+        command = ["cargo", "miri", "nextest", "run", "--profile", "miri", "-p", crate, "--lib"]
+        command += ["-E", filterset(SKIP.get(crate, {})), *sys.argv[1:]]
         print("+", " ".join(command), flush=True)
         status = subprocess.call(command, env=env) or status
     return status

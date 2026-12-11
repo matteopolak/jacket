@@ -55,7 +55,7 @@ A few items outside those modules opt in one at a time, each with a reason:
 - `jaic::record_build`: a slice over memory the builder allocated and the program has not seen yet.
 - `jaic::progress`: setting an environment variable before other threads start, and asking the terminal for its width.
 - `jaic::ide::rebase` and `jaic-syntax`'s `ast::relocate`: editing syntax-tree nodes in place through their shared pointers.
-- `jaic-syntax`'s `intern` (the symbol table) and `source` (the file table): lock-free and interior-mutable tables, both under Miri.
+- `jaic-syntax`'s `intern` (the symbol table) and `source` (the file table): lock-free and interior-mutable tables. `source`'s small tests run under Miri; `intern`'s two tests and `source`'s randomised ones take longer than Miri's cut-off and are skipped.
 
 ## Adding unsafe code
 

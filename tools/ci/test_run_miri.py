@@ -26,6 +26,15 @@ class SkipListTests(unittest.TestCase):
     def test_a_crate_that_is_not_run_is_reported(self):
         self.assertEqual(run_miri.problems({"jaic-cli": {"x": "y"}}, self.TESTS), ["jaic-cli: not in CRATES"])
 
+    def test_skipped_names_become_one_nextest_filter(self):
+        self.assertEqual(
+            run_miri.filterset({"interp::fibers::": "switches stacks", "records::tests::layout": "slow"}),
+            "not (test(interp::fibers::) | test(records::tests::layout))",
+        )
+
+    def test_a_crate_with_nothing_skipped_runs_every_test(self):
+        self.assertEqual(run_miri.filterset({}), "all()")
+
     def test_the_real_list_gives_every_entry_a_reason(self):
         for crate, entries in run_miri.SKIP.items():
             self.assertIn(crate, run_miri.CRATES)
