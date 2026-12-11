@@ -5,6 +5,8 @@
 // libraries stopped on an index error. forbear's build.jai links its playground this way.
 #import "Basic";
 #import "Compiler";
+#import "Scratch_Directory";
+#import "File_Utilities";
 
 #if OS == .MACOS || OS == .LINUX {
     SOURCE :: #string END
@@ -26,6 +28,12 @@
         set_build_options_dc(.{ do_output = false });
         w := compiler_create_workspace("lists");
         options := get_build_options(w);
+        // The object files and the executable go to a folder of their own, so a run leaves nothing next to this file.
+        scratch := scratch_directory("custom-link-library-lists");
+
+        defer delete_directory_tree(scratch);
+        options.output_path = scratch;
+        options.intermediate_path = scratch;
         options.output_executable_name = "lists";
         options.use_custom_link_command = true;
         options.entry_point_name = "start";
