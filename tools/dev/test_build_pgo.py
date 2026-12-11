@@ -55,8 +55,26 @@ class BoltToolTests(unittest.TestCase):
 
 
 class LazyBackendTests(unittest.TestCase):
-    def args(self, llvm):
-        return mock.Mock(llvm=llvm, target="x86_64-unknown-linux-gnu", jobs=2)
+    def args(self, llvm, tpde=False):
+        return mock.Mock(llvm=llvm, target="x86_64-unknown-linux-gnu", jobs=2, tpde=tpde)
+
+    def commands(self, llvm, tpde):
+        with mock.patch.object(build_pgo, "run") as run:
+            build_pgo.cargo_build(self.args(llvm, tpde), "t", [])
+        return [" ".join(map(str, call.args[0])) for call in run.call_args_list]
+
+    def test_tpde_goes_into_the_backend_library_of_a_lazy_build(self):
+        commands = self.commands("lazy", True)
+        self.assertTrue(any("-p jaic-cli --no-default-features --features lazy-llvm" in c and "tpde" not in c for c in commands))
+        self.assertTrue(any("-p jaic-backend --no-default-features --features static,tpde" in c for c in commands))
+
+    def test_tpde_goes_into_jaic_when_it_links_llvm(self):
+        self.assertTrue(any("-p jaic-cli --no-default-features --features static-llvm,tpde" in c for c in self.commands("static", True)))
+        self.assertTrue(any("-p jaic-cli --features tpde" in c for c in self.commands("dynamic", True)))
+
+    def test_without_llvm_there_is_no_tpde(self):
+        self.assertFalse(any("tpde" in c for c in self.commands("none", True)))
+        self.assertFalse(any("tpde" in c for c in self.commands("lazy", False)))
 
     def test_a_lazy_build_also_builds_the_backend_library(self):
         with mock.patch.object(build_pgo, "run") as run:
