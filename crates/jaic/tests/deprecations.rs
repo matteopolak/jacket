@@ -1,6 +1,6 @@
 //! A use of something marked deprecated warns (`deprecated-use`): a procedure or constant marked
 //! `#deprecated`, with or without a message, at every use; a member or parameter that carries
-//! `@deprecated` where it is used.
+//! `@deprecated` where it is used. A deprecated alias with no message names what it stands for.
 use jaic::diagnostics::Code;
 use test_support::compiler::compile_with_stdlib;
 
@@ -80,4 +80,41 @@ fn members_and_parameters_marked_with_the_note_still_warn() {
     let messages: Vec<&str> = found.iter().map(|(m, _)| m.as_str()).collect();
 
     assert_eq!(messages, ["`old` is deprecated", "`old_b` is deprecated"]);
+}
+
+#[test]
+fn a_deprecated_alias_names_what_it_stands_for() {
+    let found = deprecations(
+        "#import \"Basic\";
+        #import \"Compiler\";
+        Vec :: struct { x: int; }
+        Old_Vec :: Vec #deprecated;
+        main :: () {
+            a, b := 1, 2;
+            Swap(*a, *b);
+            t := get_time();
+            context.allocator = __temporary_allocator;
+            kind: Build_Output_Type = .EXECUTABLE;
+            v: Old_Vec;
+            args := compiler_get_command_line_arguments();
+        }",
+    );
+
+    assert_eq!(
+        found,
+        [
+            ("`Swap` is deprecated".to_string(), "use `swap`".to_string()),
+            ("`get_time` is deprecated".to_string(), "use `seconds_since_init`".to_string()),
+            ("`__temporary_allocator` is deprecated".to_string(), "use `temp`".to_string()),
+            (
+                "`Build_Output_Type` is deprecated".to_string(),
+                "use `Build_Options.Output_Type`".to_string()
+            ),
+            ("`Old_Vec` is deprecated".to_string(), "use `Vec`".to_string()),
+            (
+                "`compiler_get_command_line_arguments` is deprecated: read `get_build_options().compile_time_command_line`".to_string(),
+                String::new()
+            ),
+        ]
+    );
 }

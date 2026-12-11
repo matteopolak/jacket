@@ -42,6 +42,9 @@
 
         return seconds;
     }
+
+    // The older name of [seconds_since_init].
+    get_time :: seconds_since_init #deprecated;
 }
 
 #scope_file

@@ -52,6 +52,9 @@ temp :: Allocator.{ temporary_allocator_proc, null };
 // Sources: [@jblow-stream-2022-01-28-getrect, 0:49:37], [@jblow-stream-2020-12-04-fix-game-improve-compiler-libraries, 1:41:54], [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 3:13:31]
 temporary_allocator :: temp;
 
+// The older name of [temp].
+__temporary_allocator :: temp #deprecated;
+
 // Allocates `size` bytes in temporary storage. They are not cleared, must not be freed, and last until the temporary
 // storage is reset.
 //

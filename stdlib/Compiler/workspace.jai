@@ -24,6 +24,12 @@ get_name :: (w: Workspace = -1) -> string #compiler;
 // Returns a copy of the options of workspace `w`; the default is the workspace running the code. Change the copy and hand it back with [set_build_options].
 get_build_options :: (w: Workspace = -1) -> Build_Options #compiler;
 
+// The arguments of the command line after the `-` that ends the compiler's own arguments, as the
+// older Compiler module gave them.
+compiler_get_command_line_arguments :: () -> [] string #deprecated "read `get_build_options().compile_time_command_line`" {
+    return get_build_options().compile_time_command_line;
+}
+
 // Replaces the options of workspace `w`. Set them before adding code.
 //
 // ```jai

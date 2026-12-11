@@ -124,9 +124,10 @@ fn vector_constructor(e: &CompileError, source: &Source) -> Option<Answer> {
     })
 }
 
-/// Names that were renamed with the same meaning: the old name, then the new one. A bare `Swap`
-/// or `get_time` that the program declares or imports itself resolves, so it never reaches the
-/// checker's `unknown-identifier` and is left alone.
+/// Names that were renamed with the same meaning: the old name, then the new one. The standard
+/// library keeps most old names as deprecated aliases, so a use is found by its deprecation
+/// warning, or by `unknown-identifier` where the alias is gone. A bare `Swap` or `get_time` that
+/// the program declares or imports itself is neither, and is left alone.
 const RENAMED_IDENTIFIER_TABLE: &[(&str, &str)] = &[
     ("Swap", "swap"),
     ("get_time", "seconds_since_init"),
@@ -134,12 +135,14 @@ const RENAMED_IDENTIFIER_TABLE: &[(&str, &str)] = &[
     // Equal elements may change places.
     ("bubble_sort", "quick_sort"),
     ("__temporary_allocator", "temp"),
-    (
-        "compiler_get_command_line_arguments",
-        "get_command_line_arguments",
-    ),
     ("Build_Output_Type", "Build_Options.Output_Type"),
 ];
+
+/// Procedures with no arguments that became an expression: the call `old()` is replaced.
+const RENAMED_CALL_TABLE: &[(&str, &str)] = &[(
+    "compiler_get_command_line_arguments",
+    "get_build_options().compile_time_command_line",
+)];
 
 /// Procedures and types that were renamed (`Swap` is `swap`).
 const RENAMED_IDENTIFIERS: Migration = Migration {
@@ -147,20 +150,40 @@ const RENAMED_IDENTIFIERS: Migration = Migration {
     summary: "`Swap`, `get_time`, `bubble_sort`, `__temporary_allocator` and a few more have new names",
     ambiguous: false,
     detect: Detect::Error {
-        codes: &["unknown-identifier"],
+        codes: &["unknown-identifier", "deprecated-use"],
         answer: renamed_identifier,
     },
 };
 
-/// An unknown identifier from the table gets its new name. The checker's error is the proof that
-/// nothing else of that name is in scope.
+/// A name from the tables gets its new name. The checker's diagnostic is the proof that the name
+/// is the old one and not something else of that name in scope.
 fn renamed_identifier(e: &CompileError, source: &Source) -> Option<Answer> {
     let old = source.slice(e.start, e.end);
-    let (_, new) = RENAMED_IDENTIFIER_TABLE.iter().find(|(o, _)| *o == old)?;
+
+    if let Some((_, new)) = RENAMED_IDENTIFIER_TABLE.iter().find(|(o, _)| *o == old) {
+        return Some(Answer::Edit {
+            start: e.start,
+            end: e.end,
+            text: (*new).into(),
+        });
+    }
+
+    let (_, new) = RENAMED_CALL_TABLE.iter().find(|(o, _)| *o == old)?;
+    let at = source
+        .tokens
+        .iter()
+        .position(|t| t.span.start as usize == e.start)?;
+    let [_, open, close] = source.tokens.get(at..at + 3)? else {
+        return None;
+    };
+
+    if open.tok != Tok::Punct(P::LParen) || close.tok != Tok::Punct(P::RParen) {
+        return None;
+    }
 
     Some(Answer::Edit {
         start: e.start,
-        end: e.end,
+        end: close.span.end as usize,
         text: (*new).into(),
     })
 }

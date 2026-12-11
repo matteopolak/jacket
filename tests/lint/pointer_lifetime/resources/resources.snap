@@ -76,9 +76,9 @@ warning[use_after_free]: this returns storage released by deferred cleanup
     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
     |            --------------------------- storage derived here
     |
-   ::: [repo]/stdlib/Basic/temporary.jai:309:12
+   ::: [repo]/stdlib/Basic/temporary.jai:312:12
     |
-309 |     `defer set_temporary_storage_mark(mark, loc);
+312 |     `defer set_temporary_storage_mark(mark, loc);
     |            ------------------------------------- storage invalidated here
     |
     = help: transfer ownership to the caller, or return a copy made outside the released storage
