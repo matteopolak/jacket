@@ -78,3 +78,4 @@ Get_Function_Arguments_For_Printing_Func :: #type (func: *Function, type: *Funct
 #load "../internal/developer-tools/binding-declaration-visitors.jai";
 #load "../internal/developer-tools/binding-model-properties.jai";
 #load "../internal/developer-tools/binding-native-properties.jai";
+#load "../internal/developer-tools/generator-function-macros.jai";
