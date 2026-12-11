@@ -67,20 +67,20 @@ fn a_release_age_policy_without_curl_stops_with_how_to_install_it() {
 
     let project =
         Project::new("[project]\nentry = [\"main.jai\"]\n\n[resolver]\nmin-release-age = \"3d\"\n");
-    let git = std::process::Command::new("sh")
-        .args(["-c", "command -v git"])
-        .output()
-        .unwrap();
-    let git_dir = std::path::Path::new(String::from_utf8_lossy(&git.stdout).trim())
-        .parent()
-        .unwrap()
-        .to_path_buf();
     // A folder with git and nothing else, so only curl is missing.
     let only_git = project.root.join("only-git");
 
     std::fs::create_dir_all(&only_git).unwrap();
     #[cfg(unix)]
-    std::os::unix::fs::symlink(git_dir.join("git"), only_git.join("git")).unwrap();
+    {
+        let git = std::process::Command::new("sh")
+            .args(["-c", "command -v git"])
+            .output()
+            .unwrap();
+        let git_path = String::from_utf8_lossy(&git.stdout).trim().to_owned();
+
+        std::os::unix::fs::symlink(git_path, only_git.join("git")).unwrap();
+    }
     let before = project.toml();
     let run = project.jacket_env(
         &["dep", "add", "a/b@v1"],

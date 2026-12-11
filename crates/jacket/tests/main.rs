@@ -10,6 +10,8 @@ mod board_tests;
 mod build_profiles;
 #[path = "compile_coverage.rs"]
 mod compile_coverage;
+// Only the Unix-only build tests read the recorded arguments.
+#[cfg(unix)]
 #[path = "compiler_args.rs"]
 mod compiler_args;
 #[path = "completions.rs"]
