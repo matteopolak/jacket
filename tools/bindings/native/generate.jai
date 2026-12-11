@@ -567,6 +567,9 @@ MODULES :: Module.[
         includes = .["imgui"],
         headers = .["imgui.h"],
         library = "imgui",
+        // ImGui's vectors have Math's layout, and programs pass Math's vectors to it.
+        record_aliases = .[.["ImVec2", "Vector2"], .["ImVec4", "Vector4"]],
+        printf_wrappers = true,
         preamble = "#import \"Math\";\n#if OS == .MACOS {\n    link_cpp :: #library,system,link_always \"c++\"; @native(external)\n} else #if OS == .LINUX {\n    link_stdcxx :: #library,system,link_always \"stdc++\"; @native(external)\n}\nimgui :: #library,system \"imgui\";",
     },
     .{

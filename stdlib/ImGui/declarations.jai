@@ -16,6 +16,9 @@ imgui :: #library,system "imgui";
 
 #scope_export
 
+ImVec2 :: Vector2;
+ImVec4 :: Vector4;
+
 // Library Version (Integer encoded as XYYZZ for use in #if preprocessor conditionals, e.g. '#if
 // IMGUI_VERSION_NUM >= 12345')
 IMGUI_VERSION :: "1.89.6";
@@ -611,8 +614,8 @@ ImColor :: struct {
 Context :: struct {} // Native incomplete type; pointers only.
 
 IO :: struct {
-    ConfigFlags: ConfigFlags #align 8; // = 0 // See ImGuiConfigFlags_ enum. Set by user/application. Gamepad/keyboard navigation options, etc.
-    BackendFlags: BackendFlags; // = 0 // See ImGuiBackendFlags_ enum. Set by backend (imgui_impl_xxx files or custom backend) to communicate features supported by the backend.
+    ConfigFlags_: ConfigFlags #align 8; // = 0 // See ImGuiConfigFlags_ enum. Set by user/application. Gamepad/keyboard navigation options, etc.
+    BackendFlags_: BackendFlags; // = 0 // See ImGuiBackendFlags_ enum. Set by backend (imgui_impl_xxx files or custom backend) to communicate features supported by the backend.
     DisplaySize: ImVec2; // <unset> // Main display size, in pixels (generally == GetMainViewport()->Size). May change every frame.
     DeltaTime: float32; // = 1.0f/60.0f // Time elapsed since last frame, in seconds. May change every frame.
     IniSavingRate: float32; // = 5.0f // Minimum time between saving positions/sizes to .ini file, in seconds.
@@ -695,7 +698,7 @@ IO :: struct {
     MouseDown: [5] bool; // Mouse buttons: 0=left, 1=right, 2=middle + extras (ImGuiMouseButton_COUNT == 5). Dear ImGui mostly uses left and right buttons. Other buttons allow us to track if the mouse is being used by your application + available to user as a convenience via IsMouse** API.
     MouseWheel: float32; // Mouse wheel Vertical: 1 unit scrolls about 5 lines text. >0 scrolls Up, <0 scrolls Down. Hold SHIFT to turn vertical scroll into horizontal scroll.
     MouseWheelH: float32; // Mouse wheel Horizontal. >0 scrolls Left, <0 scrolls Right. Most users don't have a mouse with a horizontal wheel, may not be filled by all backends.
-    MouseSource: MouseSource; // Mouse actual input peripheral (Mouse/TouchScreen/Pen).
+    MouseSource_: MouseSource; // Mouse actual input peripheral (Mouse/TouchScreen/Pen).
     KeyCtrl: bool; // Keyboard modifier down: Control
     KeyShift: bool; // Keyboard modifier down: Shift
     KeyAlt: bool; // Keyboard modifier down: Alt
@@ -987,17 +990,17 @@ TableColumnSortSpecs :: struct {
     SortOrder: ImS16; // Index within parent ImGuiTableSortSpecs (always stored in order starting from 0, tables sorted on a single criteria will always have a 0 here)
     __bitfield: u32;
     /*
-     SortDirection: SortDirection; /* 8 bits */ // ImGuiSortDirection_Ascending or ImGuiSortDirection_Descending (you can use this or SortSign, whichever is more convenient for your sort function)
+     SortDirection_: SortDirection; /* 8 bits */ // ImGuiSortDirection_Ascending or ImGuiSortDirection_Descending (you can use this or SortSign, whichever is more convenient for your sort function)
     */
     Constructor :: (this: *TableColumnSortSpecs) -> void #cpp_method #foreign imgui "_ZN25ImGuiTableColumnSortSpecsC1Ev";
 }
 
-set_SortDirection :: (fields: *TableColumnSortSpecs, value: SortDirection) {
+set_SortDirection_ :: (fields: *TableColumnSortSpecs, value: SortDirection) {
     MASK0: u32 : 0b1111_1111;
     fields.__bitfield = (fields.__bitfield & ~MASK0) | ((cast,no_check(u32) value) & MASK0);
 }
 
-get_SortDirection :: (fields: TableColumnSortSpecs) -> SortDirection {
+get_SortDirection_ :: (fields: TableColumnSortSpecs) -> SortDirection {
     return ((cast,no_check(SortDirection) ((cast,no_check(u32) (fields.__bitfield)) << 24)) >> 24);
 }
 
@@ -1014,7 +1017,12 @@ TextBuffer :: struct {
     reserve :: (this: *TextBuffer, capacity: s32) -> void #cpp_method #foreign imgui "_ZN15ImGuiTextBuffer7reserveEi";
     c_str :: (this: *TextBuffer) -> *u8 #cpp_method #foreign imgui "_ZNK15ImGuiTextBuffer5c_strEv";
     append :: (this: *TextBuffer, str: *u8, str_end: *u8 = null) -> void #cpp_method #foreign imgui "_ZN15ImGuiTextBuffer6appendEPKcS1_";
-    appendf :: (this: *TextBuffer, fmt: *u8, varargs_0: ..Any) -> void #cpp_method #foreign imgui "_ZN15ImGuiTextBuffer7appendfEPKcz";
+    appendf_CFormat :: (this: *TextBuffer, fmt: *u8, varargs_0: ..Any) -> void #cpp_method #foreign imgui "_ZN15ImGuiTextBuffer7appendfEPKcz";
+    appendf :: (this: *TextBuffer, fmt: string, __args: ..Any) -> void {
+        message := sprint(fmt, ..__args);
+        defer free(message);
+        appendf_CFormat(this, "%.*s", cast(s32) message.count, message.data);
+    }
 }
 
 // Helper: Parse and apply text filters. In format "aaaaa[,bbbb][,ccccc]"
@@ -1448,27 +1456,6 @@ InputTextCallback :: #type (data: *InputTextCallbackData) -> s32 #c_call;
 SizeCallback :: #type (data: *SizeCallbackData) -> void #c_call;
 MemAllocFunc :: #type (sz: u64, user_data: *void) -> *void #c_call;
 MemFreeFunc :: #type (ptr: *void, user_data: *void) -> void #c_call;
-
-// ImVec2: 2D vector used to store positions, sizes etc. [Compile-time configurable type] This is a
-// frequently used type in the API. Consider using IM_VEC2_CLASS_EXTRA to create implicit cast
-// from/to our preferred type.
-ImVec2 :: struct {
-    x: float32 #align 4;
-    y: float32;
-    Constructor :: (this: *ImVec2) -> void #cpp_method #foreign imgui "_ZN6ImVec2C1Ev";
-    Constructor :: (this: *ImVec2, _x: float32, _y: float32) -> void #cpp_method #foreign imgui "_ZN6ImVec2C1Eff";
-}
-
-// ImVec4: 4D vector used to store clipping rectangles, colors etc. [Compile-time configurable type]
-ImVec4 :: struct {
-    x: float32 #align 4;
-    y: float32;
-    z: float32;
-    w: float32;
-    Constructor :: (this: *ImVec4) -> void #cpp_method #foreign imgui "_ZN6ImVec4C1Ev";
-    Constructor :: (this: *ImVec4, _x: float32, _y: float32, _z: float32, _w: float32) -> void #cpp_method #foreign imgui "_ZN6ImVec4C1Effff";
-}
-
 // Context creation and access
 // - Each context create its own ImFontAtlas by default. You may instance one yourself and pass it
 //   to CreateContext() to share a font atlas between contexts.
@@ -1759,11 +1746,54 @@ GetID :: (str_id_begin: *u8, str_id_end: *u8) -> ID #c_call #foreign imgui "_ZN5
 GetID :: (ptr_id: *void) -> ID #c_call #foreign imgui "_ZN5ImGui5GetIDEPKv";
 // Widgets: Text
 TextUnformatted :: (text: *u8, text_end: *u8 = null) -> void #c_call #foreign imgui "_ZN5ImGui15TextUnformattedEPKcS1_";
-Text :: (fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui4TextEPKcz";
-TextDisabled :: (fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui12TextDisabledEPKcz";
-TextWrapped :: (fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui11TextWrappedEPKcz";
-LabelText :: (label: *u8, fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui9LabelTextEPKcS1_z";
-BulletText :: (fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui10BulletTextEPKcz";
+Text_CFormat :: (fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui4TextEPKcz";
+
+Text :: (fmt: string, __args: ..Any) -> void {
+    message := sprint(fmt, ..__args);
+    defer free(message);
+    Text_CFormat("%.*s", cast(s32) message.count, message.data);
+}
+
+TextColored_CFormat :: (col: *ImVec4, fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui11TextColoredERK6ImVec4PKcz";
+
+TextColored :: (col: ImVec4, fmt: string, __args: ..Any) -> void {
+    message := sprint(fmt, ..__args);
+    defer free(message);
+    TextColored_CFormat(*col, "%.*s", cast(s32) message.count, message.data);
+}
+
+TextDisabled_CFormat :: (fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui12TextDisabledEPKcz";
+
+TextDisabled :: (fmt: string, __args: ..Any) -> void {
+    message := sprint(fmt, ..__args);
+    defer free(message);
+    TextDisabled_CFormat("%.*s", cast(s32) message.count, message.data);
+}
+
+TextWrapped_CFormat :: (fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui11TextWrappedEPKcz";
+
+TextWrapped :: (fmt: string, __args: ..Any) -> void {
+    message := sprint(fmt, ..__args);
+    defer free(message);
+    TextWrapped_CFormat("%.*s", cast(s32) message.count, message.data);
+}
+
+LabelText_CFormat :: (label: *u8, fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui9LabelTextEPKcS1_z";
+
+LabelText :: (label: *u8, fmt: string, __args: ..Any) -> void {
+    message := sprint(fmt, ..__args);
+    defer free(message);
+    LabelText_CFormat(label, "%.*s", cast(s32) message.count, message.data);
+}
+
+BulletText_CFormat :: (fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui10BulletTextEPKcz";
+
+BulletText :: (fmt: string, __args: ..Any) -> void {
+    message := sprint(fmt, ..__args);
+    defer free(message);
+    BulletText_CFormat("%.*s", cast(s32) message.count, message.data);
+}
+
 SeparatorText :: (label: *u8) -> void #c_call #foreign imgui "_ZN5ImGui13SeparatorTextEPKc";
 // Widgets: Main
 // - Most widgets return true when the value has been changed or when pressed/selected
@@ -1939,11 +1969,39 @@ SetColorEditOptions :: (flags: ColorEditFlags) -> void #c_call #foreign imgui "_
 // - TreeNode functions return true when the node is open, in which case you need to also call
 //   TreePop() when you are finished displaying the tree node contents.
 TreeNode :: (label: *u8) -> bool #c_call #foreign imgui "_ZN5ImGui8TreeNodeEPKc";
-TreeNode :: (str_id: *u8, fmt: *u8, varargs_0: ..Any) -> bool #c_call #foreign imgui "_ZN5ImGui8TreeNodeEPKcS1_z";
-TreeNode :: (ptr_id: *void, fmt: *u8, varargs_0: ..Any) -> bool #c_call #foreign imgui "_ZN5ImGui8TreeNodeEPKvPKcz";
+TreeNode_CFormat :: (str_id: *u8, fmt: *u8, varargs_0: ..Any) -> bool #c_call #foreign imgui "_ZN5ImGui8TreeNodeEPKcS1_z";
+
+TreeNode :: (str_id: *u8, fmt: string, __args: ..Any) -> bool {
+    message := sprint(fmt, ..__args);
+    defer free(message);
+    return TreeNode_CFormat(str_id, "%.*s", cast(s32) message.count, message.data);
+}
+
+TreeNode_CFormat :: (ptr_id: *void, fmt: *u8, varargs_0: ..Any) -> bool #c_call #foreign imgui "_ZN5ImGui8TreeNodeEPKvPKcz";
+
+TreeNode :: (ptr_id: *void, fmt: string, __args: ..Any) -> bool {
+    message := sprint(fmt, ..__args);
+    defer free(message);
+    return TreeNode_CFormat(ptr_id, "%.*s", cast(s32) message.count, message.data);
+}
+
 TreeNodeEx :: (label: *u8, flags: TreeNodeFlags = cast(TreeNodeFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10TreeNodeExEPKci";
-TreeNodeEx :: (str_id: *u8, flags: TreeNodeFlags, fmt: *u8, varargs_0: ..Any) -> bool #c_call #foreign imgui "_ZN5ImGui10TreeNodeExEPKciS1_z";
-TreeNodeEx :: (ptr_id: *void, flags: TreeNodeFlags, fmt: *u8, varargs_0: ..Any) -> bool #c_call #foreign imgui "_ZN5ImGui10TreeNodeExEPKviPKcz";
+TreeNodeEx_CFormat :: (str_id: *u8, flags: TreeNodeFlags, fmt: *u8, varargs_0: ..Any) -> bool #c_call #foreign imgui "_ZN5ImGui10TreeNodeExEPKciS1_z";
+
+TreeNodeEx :: (str_id: *u8, flags: TreeNodeFlags, fmt: string, __args: ..Any) -> bool {
+    message := sprint(fmt, ..__args);
+    defer free(message);
+    return TreeNodeEx_CFormat(str_id, flags, "%.*s", cast(s32) message.count, message.data);
+}
+
+TreeNodeEx_CFormat :: (ptr_id: *void, flags: TreeNodeFlags, fmt: *u8, varargs_0: ..Any) -> bool #c_call #foreign imgui "_ZN5ImGui10TreeNodeExEPKviPKcz";
+
+TreeNodeEx :: (ptr_id: *void, flags: TreeNodeFlags, fmt: string, __args: ..Any) -> bool {
+    message := sprint(fmt, ..__args);
+    defer free(message);
+    return TreeNodeEx_CFormat(ptr_id, flags, "%.*s", cast(s32) message.count, message.data);
+}
+
 TreePush :: (str_id: *u8) -> void #c_call #foreign imgui "_ZN5ImGui8TreePushEPKc";
 TreePush :: (ptr_id: *void) -> void #c_call #foreign imgui "_ZN5ImGui8TreePushEPKv";
 TreePop :: () -> void #c_call #foreign imgui "_ZN5ImGui7TreePopEv";
@@ -2019,7 +2077,14 @@ MenuItem :: (label: *u8, shortcut: *u8, p_selected: *bool, enabled := true) -> b
 // - Tooltip are windows following the mouse. They do not take focus away.
 BeginTooltip :: () -> bool #c_call #foreign imgui "_ZN5ImGui12BeginTooltipEv";
 EndTooltip :: () -> void #c_call #foreign imgui "_ZN5ImGui10EndTooltipEv";
-SetTooltip :: (fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui10SetTooltipEPKcz";
+SetTooltip_CFormat :: (fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui10SetTooltipEPKcz";
+
+SetTooltip :: (fmt: string, __args: ..Any) -> void {
+    message := sprint(fmt, ..__args);
+    defer free(message);
+    SetTooltip_CFormat("%.*s", cast(s32) message.count, message.data);
+}
+
 // Popups: begin/end functions
 // - BeginPopup(): query popup state, if open start appending into the window. Call EndPopup()
 //   afterwards. ImGuiWindowFlags are forwarded to the window.
@@ -2159,7 +2224,14 @@ LogToFile :: (auto_open_depth: s32 = -(1), filename: *u8 = null) -> void #c_call
 LogToClipboard :: (auto_open_depth: s32 = -(1)) -> void #c_call #foreign imgui "_ZN5ImGui14LogToClipboardEi";
 LogFinish :: () -> void #c_call #foreign imgui "_ZN5ImGui9LogFinishEv";
 LogButtons :: () -> void #c_call #foreign imgui "_ZN5ImGui10LogButtonsEv";
-LogText :: (fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui7LogTextEPKcz";
+LogText_CFormat :: (fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui7LogTextEPKcz";
+
+LogText :: (fmt: string, __args: ..Any) -> void {
+    message := sprint(fmt, ..__args);
+    defer free(message);
+    LogText_CFormat("%.*s", cast(s32) message.count, message.data);
+}
+
 // Drag and Drop
 // - On source items, call BeginDragDropSource(), if it returns true also call SetDragDropPayload()
 //   + EndDragDropSource().
@@ -3553,6 +3625,8 @@ ModFlags :: enum_flags u32 {
 }
 
 #scope_file
+#import "Basic";
+
 #assert(size_of(ImDrawChannel) == 32);
 #assert(align_of(ImDrawChannel) == 8);
 #assert(offset_of(ImDrawChannel, "_CmdBuffer") == 0);
@@ -3690,8 +3764,8 @@ ModFlags :: enum_flags u32 {
 #assert(offset_of(ImColor, "Value") == 0);
 #assert(size_of(IO) == 14280);
 #assert(align_of(IO) == 8);
-#assert(offset_of(IO, "ConfigFlags") == 0);
-#assert(offset_of(IO, "BackendFlags") == 4);
+#assert(offset_of(IO, "ConfigFlags_") == 0);
+#assert(offset_of(IO, "BackendFlags_") == 4);
 #assert(offset_of(IO, "DisplaySize") == 8);
 #assert(offset_of(IO, "DeltaTime") == 16);
 #assert(offset_of(IO, "IniSavingRate") == 20);
@@ -3754,7 +3828,7 @@ ModFlags :: enum_flags u32 {
 #assert(offset_of(IO, "MouseDown") == 3592);
 #assert(offset_of(IO, "MouseWheel") == 3600);
 #assert(offset_of(IO, "MouseWheelH") == 3604);
-#assert(offset_of(IO, "MouseSource") == 3608);
+#assert(offset_of(IO, "MouseSource_") == 3608);
 #assert(offset_of(IO, "KeyCtrl") == 3612);
 #assert(offset_of(IO, "KeyShift") == 3613);
 #assert(offset_of(IO, "KeyAlt") == 3614);
@@ -3920,16 +3994,6 @@ ModFlags :: enum_flags u32 {
 #assert(offset_of(Viewport, "WorkPos") == 20);
 #assert(offset_of(Viewport, "WorkSize") == 28);
 #assert(offset_of(Viewport, "PlatformHandleRaw") == 40);
-#assert(size_of(ImVec2) == 8);
-#assert(align_of(ImVec2) == 4);
-#assert(offset_of(ImVec2, "x") == 0);
-#assert(offset_of(ImVec2, "y") == 4);
-#assert(size_of(ImVec4) == 16);
-#assert(align_of(ImVec4) == 4);
-#assert(offset_of(ImVec4, "x") == 0);
-#assert(offset_of(ImVec4, "y") == 4);
-#assert(offset_of(ImVec4, "z") == 8);
-#assert(offset_of(ImVec4, "w") == 12);
 #assert(size_of(ImNewWrapper) == 1);
 #assert(align_of(ImNewWrapper) == 1);
 #assert(offset_of(ImNewWrapper, "__storage_0") == 0);
