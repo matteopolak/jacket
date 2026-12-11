@@ -200,140 +200,19 @@ impl Helper {
     }
 
     /// The bytes of an x86-64 helper whose code depends on its operands (`machine_code`); `win64`
-    /// is the Microsoft x64 convention (first argument in `rcx`, `rdi` and `rsi` kept) rather
-    /// than System V (first argument in `rdi`).
+    /// is the Microsoft x64 convention rather than System V.
     fn x86_code(self, win64: bool) -> Vec<u8> {
-        // The ModRM `rm` field of the first argument register.
-        let arg: u8 = if win64 {
-            1
-        } else {
-            7
-        };
+        use jaic_native::machine_code;
 
         match self {
-            // mov r8, <arg>; rdtscp; mov [r8], ecx; shl rdx, 32; or rax, rdx; ret
-            Helper::Rdtscp => vec![
-                0x49,
-                0x89,
-                0xc0 | arg << 3,
-                0x0f,
-                0x01,
-                0xf9,
-                0x41,
-                0x89,
-                0x08,
-                0x48,
-                0xc1,
-                0xe2,
-                0x20,
-                0x48,
-                0x09,
-                0xd0,
-                0xc3,
-            ],
-            // lfence, sfence or mfence; ret
-            Helper::Fence(kind) => vec![
-                0x0f,
-                0xae,
-                match kind {
-                    X86Fence::Load => 0xe8,
-                    X86Fence::Store => 0xf8,
-                    X86Fence::Full => 0xf0,
-                },
-                0xc3,
-            ],
-            // prefetch<hint> [<arg>]; ret
-            Helper::Prefetch(hint) => vec![
-                0x0f,
-                0x18,
-                arg | (match hint {
-                    X86Prefetch::NonTemporal => 0,
-                    X86Prefetch::T0 => 1,
-                    X86Prefetch::T1 => 2,
-                    X86Prefetch::T2 => 3,
-                } << 3),
-                0xc3,
-            ],
-            // rdrand/rdseed eax (with the operand size prefix); setc dl; mov [<arg>], dl; ret
+            Helper::Rdtscp => machine_code::x64_rdtscp(win64),
+            Helper::Fence(kind) => machine_code::x64_fence(kind),
+            Helper::Prefetch(hint) => machine_code::x64_prefetch(hint, win64),
             Helper::Random {
                 seed,
                 bits,
-            } => {
-                let mut code = match bits {
-                    16 => vec![0x66],
-                    64 => vec![0x48],
-                    _ => vec![],
-                };
-
-                code.extend([
-                    0x0f,
-                    0xc7,
-                    if seed {
-                        0xf8
-                    } else {
-                        0xf0
-                    },
-                    0x0f,
-                    0x92,
-                    0xc2,
-                    0x88,
-                    0x10 | arg,
-                    0xc3,
-                ]);
-                code
-            }
-            // The words at <arg> are the number and the arguments of the kernel's convention
-            // (rax; rdi, rsi, rdx, r10, r8, r9). The kernel keeps every register but rax, rcx
-            // and r11; Microsoft x64 also wants rdi and rsi back.
-            Helper::Syscall => {
-                let mut code = Vec::new();
-
-                if win64 {
-                    code.extend([0x57, 0x56]); // push rdi; push rsi
-                }
-
-                code.extend([
-                    0x49,
-                    0x89,
-                    0xc3 | arg << 3, // mov r11, <arg>
-                    0x49,
-                    0x8b,
-                    0x7b,
-                    0x08, // mov rdi, [r11 + 8]
-                    0x49,
-                    0x8b,
-                    0x73,
-                    0x10, // mov rsi, [r11 + 16]
-                    0x49,
-                    0x8b,
-                    0x53,
-                    0x18, // mov rdx, [r11 + 24]
-                    0x4d,
-                    0x8b,
-                    0x53,
-                    0x20, // mov r10, [r11 + 32]
-                    0x4d,
-                    0x8b,
-                    0x43,
-                    0x28, // mov r8, [r11 + 40]
-                    0x4d,
-                    0x8b,
-                    0x4b,
-                    0x30, // mov r9, [r11 + 48]
-                    0x49,
-                    0x8b,
-                    0x03, // mov rax, [r11]
-                    0x0f,
-                    0x05, // syscall
-                ]);
-
-                if win64 {
-                    code.extend([0x5e, 0x5f]); // pop rsi; pop rdi
-                }
-
-                code.push(0xc3);
-                code
-            }
+            } => machine_code::x64_random(seed, bits, win64),
+            Helper::Syscall => machine_code::x64_syscall(win64),
             _ => unreachable!("`x86_code` is for the x86-64 helpers whose code has operands"),
         }
     }
