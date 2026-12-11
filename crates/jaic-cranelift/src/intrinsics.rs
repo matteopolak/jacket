@@ -139,42 +139,14 @@ impl Cx<'_, '_> {
         }
     }
 
-    pub(crate) fn intrinsic(&mut self, op: Intrinsic, args: &[Val], want: &[Ty]) -> R<Vec<Value>> {
+    /// The atomic and volatile memory intrinsics: `op` is one of them.
+    fn atomic_intrinsic(&mut self, op: Intrinsic, args: &[Val], want: &[Ty]) -> R<Vec<Value>> {
         let arg = |cx: &mut Self, i: usize| cx.get(args[i]);
         let ptr = |cx: &mut Self, i: usize| cx.get_i64(args[i]);
         let flags = MemFlagsData::new();
         let first_want = || want.first().copied().ok_or("an intrinsic has no result");
 
         Ok(match op {
-            Intrinsic::Memcpy => {
-                let (d, s, n) = (ptr(self, 0)?, ptr(self, 1)?, ptr(self, 2)?);
-                let config = self.sh.isa.frontend_config();
-
-                self.b.call_memmove(config, d, s, n);
-                vec![]
-            }
-            Intrinsic::Memset => {
-                let d = ptr(self, 0)?;
-                let byte = arg(self, 1)?;
-                let byte = self.coerce(byte, types::I8);
-                let n = ptr(self, 2)?;
-                let config = self.sh.isa.frontend_config();
-
-                self.b.call_memset(config, d, byte, n);
-                vec![]
-            }
-            Intrinsic::Memcmp => {
-                let (a, b, n) = (ptr(self, 0)?, ptr(self, 1)?, ptr(self, 2)?);
-                let r = self.call_helper(Helper::Memcmp, &[a, b, n])[0];
-                // Normalized to -1/0/1 as I16, like the interpreter.
-                let lt = self.b.ins().icmp_imm_s(IntCC::SignedLessThan, r, 0);
-                let gt = self.b.ins().icmp_imm_s(IntCC::SignedGreaterThan, r, 0);
-                let pos = self.b.ins().uextend(types::I16, gt);
-                let lt = self.b.ins().uextend(types::I16, lt);
-                let neg = self.b.ins().ineg(lt);
-
-                vec![self.b.ins().bor(pos, neg)]
-            }
             Intrinsic::CompareAndSwap => {
                 let p = ptr(self, 0)?;
                 let old = arg(self, 1)?;
@@ -252,6 +224,51 @@ impl Cx<'_, '_> {
 
                 vec![ok, self.coerce(prev, clif_ty(ty)?)]
             }
+            _ => return Err(self.unsupported(format!("the atomic operation {op:?}"))),
+        })
+    }
+
+    pub(crate) fn intrinsic(&mut self, op: Intrinsic, args: &[Val], want: &[Ty]) -> R<Vec<Value>> {
+        let arg = |cx: &mut Self, i: usize| cx.get(args[i]);
+        let ptr = |cx: &mut Self, i: usize| cx.get_i64(args[i]);
+
+        Ok(match op {
+            Intrinsic::Memcpy => {
+                let (d, s, n) = (ptr(self, 0)?, ptr(self, 1)?, ptr(self, 2)?);
+                let config = self.sh.isa.frontend_config();
+
+                self.b.call_memmove(config, d, s, n);
+                vec![]
+            }
+            Intrinsic::Memset => {
+                let d = ptr(self, 0)?;
+                let byte = arg(self, 1)?;
+                let byte = self.coerce(byte, types::I8);
+                let n = ptr(self, 2)?;
+                let config = self.sh.isa.frontend_config();
+
+                self.b.call_memset(config, d, byte, n);
+                vec![]
+            }
+            Intrinsic::Memcmp => {
+                let (a, b, n) = (ptr(self, 0)?, ptr(self, 1)?, ptr(self, 2)?);
+                let r = self.call_helper(Helper::Memcmp, &[a, b, n])[0];
+                // Normalized to -1/0/1 as I16, like the interpreter.
+                let lt = self.b.ins().icmp_imm_s(IntCC::SignedLessThan, r, 0);
+                let gt = self.b.ins().icmp_imm_s(IntCC::SignedGreaterThan, r, 0);
+                let pos = self.b.ins().uextend(types::I16, gt);
+                let lt = self.b.ins().uextend(types::I16, lt);
+                let neg = self.b.ins().ineg(lt);
+
+                vec![self.b.ins().bor(pos, neg)]
+            }
+            Intrinsic::CompareAndSwap
+            | Intrinsic::AtomicLoad(_)
+            | Intrinsic::VolatileLoad
+            | Intrinsic::AtomicStore(_)
+            | Intrinsic::VolatileStore
+            | Intrinsic::AtomicRmw(..)
+            | Intrinsic::AtomicCas(..) => self.atomic_intrinsic(op, args, want)?,
             Intrinsic::DebugBreak => {
                 self.b.ins().debugtrap();
                 vec![]
