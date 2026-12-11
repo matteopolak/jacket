@@ -84,8 +84,8 @@ pub(crate) struct Case {
     pub line: u32,
     pub notes: Vec<String>,
     pub options: TestOptions,
-    /// What `--run` is given: `local`, or `local/subtest` when a filter names a subtest.
-    pub run_as: String,
+    /// What `--run` is given: `local`, or `local/subtest` for each subtest the filters name.
+    pub run_as: Vec<String>,
     /// A doc test's block, in its root's `docs`.
     pub doc: Option<usize>,
     /// The cases of a `@cases` test, known when only listing.
@@ -213,10 +213,10 @@ fn resolve_paths(args: &TestArgs, cwd: &Path) -> TestArgs {
     args
 }
 
-/// The filter a case matches, and what to run it as: `None` when no filter selects it.
-fn select(case: &Case, filters: &[String], exact: bool) -> Option<String> {
+/// What to run a case as, from the filters that select it: `None` when none does.
+fn select(case: &Case, filters: &[String], exact: bool) -> Option<Vec<String>> {
     if filters.is_empty() {
-        return Some(case.local.clone());
+        return Some(vec![case.local.clone()]);
     }
 
     let matches = |pattern: &str, name: &str| {
@@ -228,18 +228,29 @@ fn select(case: &Case, filters: &[String], exact: bool) -> Option<String> {
     };
 
     if filters.iter().any(|f| matches(f, &case.name)) {
-        return Some(case.local.clone());
+        return Some(vec![case.local.clone()]);
     }
 
     if case.kind != Kind::Test {
         return None;
     }
 
-    // `test/subtest`: the test, asked to run that subtest only.
-    filters.iter().find_map(|f| {
-        let (top, sub) = f.split_once('/')?;
-        matches(top, &case.name).then(|| format!("{}/{sub}", case.local))
-    })
+    // `test/subtest`: the test, asked to run the subtests the filters name, each once.
+    let mut subtests: Vec<String> = Vec::new();
+
+    for f in filters {
+        if let Some((top, sub)) = f.split_once('/')
+            && matches(top, &case.name)
+        {
+            let path = format!("{}/{sub}", case.local);
+
+            if !subtests.contains(&path) {
+                subtests.push(path);
+            }
+        }
+    }
+
+    (!subtests.is_empty()).then_some(subtests)
 }
 
 /// The entries of [`filter::KINDS`] a case has.
@@ -1032,7 +1043,7 @@ fn cases(roots: &[discover::Root], built: &[Option<Built>]) -> Vec<Case> {
                     line: entry.line,
                     notes: entry.notes.clone(),
                     options,
-                    run_as: entry.name.clone(),
+                    run_as: vec![entry.name.clone()],
                     doc: None,
                     cases: built
                         .cases
@@ -1070,7 +1081,7 @@ fn cases(roots: &[discover::Root], built: &[Option<Built>]) -> Vec<Case> {
                         &std::fs::read_to_string(file).unwrap_or_default(),
                     ),
                     options: header_of(file, &mut warnings),
-                    run_as: local,
+                    run_as: vec![local],
                     doc: None,
                     cases: Vec::new(),
                 });
@@ -1098,7 +1109,7 @@ fn cases(roots: &[discover::Root], built: &[Option<Built>]) -> Vec<Case> {
                 line: block.line,
                 notes: Vec::new(),
                 options: block.options.clone(),
-                run_as: local,
+                run_as: vec![local],
                 doc: Some(doc),
                 cases: Vec::new(),
             });

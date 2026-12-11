@@ -251,11 +251,12 @@ fn run_unit(plan: &Plan, cases: &[usize], live: &mut dyn FnMut(Live)) -> Vec<Out
     let mut remaining: Vec<usize> = cases.to_vec();
 
     while !remaining.is_empty() {
+        // A test asked for several subtests is named once per subtest; the program runs it once.
         let names: Vec<String> = remaining
             .iter()
-            .map(|&i| plan.cases[i].run_as.clone())
+            .flat_map(|&i| plan.cases[i].run_as.iter().cloned())
             .collect();
-        let temp = temp_base(plan, names.len());
+        let temp = temp_base(plan, remaining.len());
         let mut invocation = build::invocation(
             built,
             &plan.root_flags[root],
@@ -307,7 +308,13 @@ fn run_unit(plan: &Plan, cases: &[usize], live: &mut dyn FnMut(Live)) -> Vec<Out
         if let (Some(coverage), Some(dir)) = (&plan.coverage, &run_dir) {
             let labels = remaining
                 .iter()
-                .map(|&i| (plan.cases[i].run_as.clone(), plan.cases[i].name.clone()))
+                .flat_map(|&i| {
+                    let case = &plan.cases[i];
+
+                    case.run_as
+                        .iter()
+                        .map(|name| (name.clone(), case.name.clone()))
+                })
                 .collect();
             let found = coverage.collect(dir, &labels);
 
@@ -352,7 +359,11 @@ fn run_unit(plan: &Plan, cases: &[usize], live: &mut dyn FnMut(Live)) -> Vec<Out
         }
 
         for name in &run.missing {
-            if let Some(&case) = remaining.iter().find(|&&i| plan.cases[i].run_as == *name) {
+            if let Some(&case) = remaining
+                .iter()
+                .find(|&&i| plan.cases[i].run_as.contains(name))
+                && !outcomes.iter().any(|o: &Outcome| o.case == case)
+            {
                 let mut outcome = Outcome::new(case, Status::Fail);
 
                 outcome

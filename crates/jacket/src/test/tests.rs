@@ -18,7 +18,7 @@ pub(super) fn case(name: &str, kind: Kind) -> Case {
         line: 1,
         notes: Vec::new(),
         options: TestOptions::default(),
-        run_as: String::new(),
+        run_as: Vec::new(),
         doc: None,
         cases: Vec::new(),
     }
@@ -29,15 +29,26 @@ fn filters_select_tests_and_subtests() {
     let table = case("A::table", Kind::Test);
     let none: [String; 0] = [];
 
-    assert_eq!(select(&table, &none, false).as_deref(), Some("table"));
-    assert_eq!(
-        select(&table, &["tab".into()], false).as_deref(),
-        Some("table")
-    );
+    let one = |name: &str| Some(vec![name.to_string()]);
+
+    assert_eq!(select(&table, &none, false), one("table"));
+    assert_eq!(select(&table, &["tab".into()], false), one("table"));
     assert_eq!(select(&table, &["tab".into()], true), None);
     assert_eq!(
-        select(&table, &["A::table/two".into()], true).as_deref(),
-        Some("table/two")
+        select(&table, &["A::table/two".into()], true),
+        one("table/two")
+    );
+    assert_eq!(
+        select(
+            &table,
+            &[
+                "A::table/one".into(),
+                "A::table/two".into(),
+                "A::table/one".into()
+            ],
+            true
+        ),
+        Some(vec!["table/one".to_string(), "table/two".to_string()])
     );
     assert_eq!(select(&table, &["other".into()], false), None);
     let golden = case("A::compile_fail/bad", Kind::CompileFail);

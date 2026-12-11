@@ -634,7 +634,7 @@ mod tests {
             line: 3,
             notes: Vec::new(),
             options: TestOptions::default(),
-            run_as: name.into(),
+            run_as: vec![name.into()],
             doc: None,
             cases: Vec::new(),
         };
@@ -667,7 +667,7 @@ mod tests {
             line: 3,
             notes: Vec::new(),
             options: TestOptions::default(),
-            run_as: "table".into(),
+            run_as: vec!["table".into()],
             doc: None,
             cases: Vec::new(),
         };

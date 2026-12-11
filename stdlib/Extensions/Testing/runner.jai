@@ -5,7 +5,8 @@
 //     (nothing)              run every test here, one after another, and print a summary
 //     --list                 print a `case` record (test, case) to standard output per case of
 //                            each `@cases` test, and run nothing
-//     --run NAME...          run these tests (`test` or `test/subtest`) and report to jacket
+//     --run NAME...          run these tests (`test` or `test/subtest`; a test named with several
+//                            subtests runs once, with each) and report to jacket
 //     --temp DIR             with --run: the I-th test's directory is DIR/I
 //     --accept               snapshots that differ or are new replace the stored ones
 //     --args-from-stdin      alone: block until standard input ends, then take the arguments from
@@ -155,19 +156,42 @@ run_tests :: (cases: [] Test_Case, benches: [] Bench_Case) {
         return;
     }
 
-    for name, index: names {
-        top, rest := split_path(name);
+    // A test named more than once (`t/a`, `t/b`) runs once, with every subtest asked for; the
+    // I-th test is the I-th distinct one named.
+    started: [..] string;
+
+    for name: names {
+        top := split_path(name);
+        seen := false;
+
+        for started if it == top seen = true;
+
+        if seen continue;
+
+        array_add(*started, top);
         found: *Test_Case;
 
         for *cases if it.name == top found = it;
 
-        if !found {
-            record("missing", name);
-            continue;
+        paths: [..] string;
+        whole := false;
+
+        for other: names {
+            other_top, other_rest := split_path(other);
+
+            if other_top != top continue;
+
+            if !found record("missing", other);
+            else if !other_rest whole = true;
+            else array_add(*paths, other_rest);
         }
 
-        requested = rest;
-        temp := ifx temp_root then tprint("%/%", temp_root, index) else "";
+        if !found continue;
+
+        if whole array_reset(*paths);
+
+        requested = paths;
+        temp := ifx temp_root then tprint("%/%", temp_root, started.count - 1) else "";
 
         mark_coverage(name);
         run_case(found, temp);
@@ -198,8 +222,9 @@ quiet := false;
 reporting := false;
 // Whether `run_cases` names its cases (`--list`) instead of running them.
 listing_cases := false;
-// The subtest path asked for under the test that runs (`a/b` asks for `b` under `a`).
-requested := "";
+// The subtest paths asked for under the test that runs (`a/b` asks for `b` under `a`); none
+// runs every subtest.
+requested: [] string;
 current: *Test;
 // What the runner's own records (tests, subtests) come from: never a test's tracker.
 runner_allocator: Allocator;
@@ -370,16 +395,21 @@ split_path :: (name: string) -> (string, string) {
 
 // Whether the subtest at `path` (`test/a/b`) runs, given what was asked for.
 wanted :: (path: string) -> bool {
-    if !requested return true;
+    if !requested.count return true;
 
     _, below := split_path(path);
-    // Either one names the other or a subtest below it.
-    shorter := ifx below.count < requested.count then below else requested;
-    longer := ifx below.count < requested.count then requested else below;
 
-    if string.{ shorter.count, longer.data } != shorter return false;
+    for requested {
+        // Either one names the other or a subtest below it.
+        shorter := ifx below.count < it.count then below else it;
+        longer := ifx below.count < it.count then it else below;
 
-    return longer.count == shorter.count || longer[shorter.count] == #char "/";
+        if string.{ shorter.count, longer.data } != shorter continue;
+
+        if longer.count == shorter.count || longer[shorter.count] == #char "/" return true;
+    }
+
+    return false;
 }
 
 record :: (kind: string, fields: ..string) {
