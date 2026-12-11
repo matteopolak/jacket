@@ -19,7 +19,7 @@ array_add(*options.system_include_paths, "arm-none-eabi/include");
 
 The pointer width (2, 4 or 8 bytes), the Apple/Windows/Linux family, the Debian multiarch directory (`clang -print-multiarch`) and the layout of every record come from clang's view of the triple. `size_t` is `u32` for `i686-linux-gnu` and `u16` for `avr`.
 
-Passing a triple does not find headers: set `system_include_paths` for a freestanding target, or let the generator ask the C compiler for the include search list of the triple.
+Passing a triple does not find headers: set `system_include_paths` for a freestanding target, or let the generator ask the C compiler for the include search list of the triple. A list with paths of its own replaces that search list; add `GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH` to it to keep the compiler's directories at that place.
 
 ## Changing it
 

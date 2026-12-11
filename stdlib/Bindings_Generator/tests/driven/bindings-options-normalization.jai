@@ -119,5 +119,29 @@ main :: () {
     assert(normalized.omit_global_declarations && normalized.c_enum_emulation && !normalized.generate_bitfield_helpers);
     assert(normalized.get_func_args_for_printing == null);
     assert(options.libraries.count == 1 && options.libnames.count == 2);
+
+    // `GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH` stands for the compiler's own system include directories, at its place.
+    spliced: B.Generate_Bindings_Options;
+
+    array_add(*spliced.system_include_paths, "before-defaults", B.GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH, "after-defaults", B.GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH);
+    array_add(*spliced.system_library_search_paths, "owned-system-root");
+    defer array_free(spliced.system_include_paths);
+    defer array_free(spliced.system_library_search_paths);
+    expanded, expanded_ok := B.normalize_options(spliced);
+
+    defer release(spliced, expanded);
+    count := expanded.system_include_paths.count;
+
+    assert(expanded_ok && count >= 3);
+    assert(expanded.system_include_paths[0] == "before-defaults" && expanded.system_include_paths[count - 1] == "after-defaults");
+
+    for index: 1..count - 2 {
+        path := expanded.system_include_paths[index];
+
+        assert(path != B.GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH && FS.file_exists(path));
+        free(path);
+    }
+
+    assert(spliced.system_include_paths.count == 4);
     print("ok\n");
 }

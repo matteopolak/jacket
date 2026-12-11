@@ -25,7 +25,8 @@ _default_get_func_args_for_printing :: (func: *Function, type: *Function_Type, m
 // Returns a copy of `original_options` with the defaults that depend on the target filled in, and whether
 // that worked.
 //
-// - Empty `system_include_paths` are asked of the C compiler.
+// - Empty `system_include_paths`, and [GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH] where it is listed, are asked of the
+//   C compiler.
 // - `-target` is added to `extra_clang_arguments` unless it has one.
 // - Apple and Android targets without `system_library_search_paths` get them from their SDK or NDK.
 // - The static library suffix defaults to `.a` off Windows, and the shared one to `.so` for Android.

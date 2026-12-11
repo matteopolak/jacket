@@ -619,6 +619,9 @@
 {"declaration": "Bindings_Generator.Function_Type", "key": "apilatosba/vulkanjaiimguibackend", "locator": "generate.jai:384", "tier": "code", "date": "2026-11-15"}
 {"declaration": "Bindings_Generator.Function_Type", "key": "bsalmon842/bs_modules", "locator": "ImGui_1_9/generate.jai:243", "tier": "code", "date": "2026-10-06"}
 {"declaration": "Bindings_Generator.Function_Type", "key": "tracemyers/big-mango", "locator": "modules/ImGui_VulkanWin32/generate.jai:266", "tier": "code", "date": "2026-01-25"}
+{"declaration": "Bindings_Generator.GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH", "key": "ivo-balbaert/the_way_to_jai", "locator": "examples/30/cpp_library/first.jai:69", "tier": "code", "date": "2026-06-11"}
+{"declaration": "Bindings_Generator.GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH", "key": "kujukuju/jaibullet", "locator": "generate.jai:10", "tier": "code", "date": "2024-06-13"}
+{"declaration": "Bindings_Generator.GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH", "key": "rluba/jai-postgres", "locator": "generate.jai:60", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Bindings_Generator.Generate_Bindings_Options", "key": "gabrielmfern/forbear", "locator": "build.jai:342", "tier": "code", "date": "2026-12-01"}
 {"declaration": "Bindings_Generator.Generate_Bindings_Options", "key": "lainlayer/xchatger", "locator": "first.jai:26", "tier": "code", "date": "2025-05-06"}
 {"declaration": "Bindings_Generator.Generate_Bindings_Options", "key": "orangelightning219/jai-modules", "locator": "assimp/generate.jai:31", "tier": "code", "date": "2026-10-25"}

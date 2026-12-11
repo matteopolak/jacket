@@ -1,5 +1,20 @@
 // Public data contract of the Bindings_Generator model.
 
+// Stands for the system include directories of the C compiler when it is added to `system_include_paths`.
+//
+// A list with no system include path gets the compiler's own directories ([get_default_system_include_paths]); a
+// list with paths gets only those. [generate_bindings] and [normalize_options] replace this constant, at its
+// place, with the compiler's directories, so a program can add its own paths and keep the defaults. Later
+// copies of the constant are dropped.
+//
+// ```jai,only(linux, macos, windows) no_run
+// options: Generate_Bindings_Options;
+// array_add(*options.system_include_paths, "vendor/include");
+// array_add(*options.system_include_paths, GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH);
+// ```
+// Sources: [@rluba/jai-postgres, generate.jai:60], [@ivo-balbaert/the_way_to_jai, examples/30/cpp_library/first.jai:69], [@kujukuju/jaibullet, generate.jai:10]
+GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH :: "<default system include paths>";
+
 // Describes the headers to bind and how the bindings are written. Pass it to [generate_bindings],
 // `generate_bridge` or `run_generator`.
 //
