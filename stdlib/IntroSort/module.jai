@@ -14,6 +14,22 @@
 // heap_sort, and short ranges finish with insertion_sort.
 // Sources: [@rluba/uniform, program.jai:682], [@lungsin/advent-of-code, 2026/day1/day1.jai:34], [@tsoding/markut, jai/modules/jaison/generic.jai:191]
 intro_sort :: (array: [] $T, f: (T, T) -> $R) {
+    intro_sort(array, f, plain_compare);
+}
+
+// Sorts like `intro_sort(array, f)`, giving `value` to every comparison as the third argument. Use it
+// when the order depends on something the elements do not carry, such as an axis or a lookup table.
+//
+// ```jai
+// by_distance :: (a: int, b: int, origin: int) -> int {
+//     return (a - origin) * (a - origin) - (b - origin) * (b - origin);
+// }
+// values := int.[8, 1, 5, 4];
+// intro_sort(values, 5, by_distance);
+// assert(values[0] == 5 && values[3] == 1);
+// ```
+// Sources: [@4iwen/raytracing, src/bvh.jai:70]
+intro_sort :: (array: [] $T, value: $V, f: (T, T, V) -> $R) {
     if array.count < 2 return;
 
     depth_budget: s64;
@@ -24,7 +40,7 @@ intro_sort :: (array: [] $T, f: (T, T) -> $R) {
         remaining /= 2;
     }
 
-    sort_range(array.data, array.count, depth_budget, f);
+    sort_range(array.data, array.count, depth_budget, value, f);
 }
 
 // Sorts an array view in place by insertion with a three-way comparator.
@@ -34,35 +50,41 @@ intro_sort :: (array: [] $T, f: (T, T) -> $R) {
 // has the shape described at `quick_sort`.
 // Sources: [@hadopire/adventofcode_2025, d09.jai:65], [@lunatoid/rematch, modules/Rematch/compile.jai:73], [@daseinphaos/rematch, modules/Rematch/compile.jai:73]
 insertion_sort :: (array: [] $T, f: (T, T) -> $R) {
+    insertion_sort(array, f, plain_compare);
+}
+
+// Sorts like `insertion_sort(array, f)`, giving `value` to every comparison as the third argument.
+// Sources: [@4iwen/raytracing, src/bvh.jai:70]
+insertion_sort :: (array: [] $T, value: $V, f: (T, T, V) -> $R) {
     for i: 1..array.count - 1 {
-        value := array[i];
+        item := array[i];
         j := i;
 
-        while j > 0 && f(array[j - 1], value) > 0 {
+        while j > 0 && f(array[j - 1], item, value) > 0 {
             array[j] = array[j - 1];
             j -= 1;
         }
 
-        array[j] = value;
+        array[j] = item;
     }
 }
 
 #scope_file
 #import "Basic";
 
-heap_sort :: (array: [] $T, f: (T, T) -> $R) -> [] T {
+heap_sort :: (array: [] $T, value: $V, f: (T, T, V) -> $R) -> [] T {
     count := array.count;
     i := count / 2;
 
     while i > 0 {
         i -= 1;
-        sift(array, i, count, f);
+        sift(array, i, count, value, f);
     }
 
     while count > 1 {
         count -= 1;
         swap(array.data, array.data + count);
-        sift(array, 0, count, f);
+        sift(array, 0, count, value, f);
     }
 
     return array;
@@ -77,54 +99,58 @@ view :: (data: *$T, count: s64) -> [] T {
     return result;
 }
 
-sift :: (array: [] $T, root: s64, count: s64, f: (T, T) -> $R) {
+plain_compare :: inline (a: $T, b: T, f: (T, T) -> $R) -> R {
+    return f(a, b);
+}
+
+sift :: (array: [] $T, root: s64, count: s64, value: $V, f: (T, T, V) -> $R) {
     index := root;
     while index * 2 + 1 < count {
         child := index * 2 + 1;
-        if child + 1 < count && f(array[child], array[child + 1]) < 0 child += 1;
-        if f(array[index], array[child]) >= 0 break;
+        if child + 1 < count && f(array[child], array[child + 1], value) < 0 child += 1;
+        if f(array[index], array[child], value) >= 0 break;
 
         swap(array.data + index, array.data + child);
         index = child;
     }
 }
 
-sort_range :: (start: *$T, length: s64, depth_budget: s64, f: (T, T) -> $R) {
+sort_range :: (start: *$T, length: s64, depth_budget: s64, value: $V, f: (T, T, V) -> $R) {
     data := start;
     count := length;
     budget := depth_budget;
 
     while count > SHORT_RANGE {
         if budget == 0 {
-            heap_sort(view(data, count), f);
+            heap_sort(view(data, count), value, f);
             return;
         }
 
         budget -= 1;
-        split := partition(data, count, f);
+        split := partition(data, count, value, f);
 
         // Recurse into the smaller side, loop over the larger one.
         if split < count - split - 1 {
-            sort_range(data, split, budget, f);
+            sort_range(data, split, budget, value, f);
             data += split + 1;
             count -= split + 1;
         } else {
-            sort_range(data + split + 1, count - split - 1, budget, f);
+            sort_range(data + split + 1, count - split - 1, budget, value, f);
             count = split;
         }
     }
 
-    insertion_sort(view(data, count), f);
+    insertion_sort(view(data, count), value, f);
 }
 
 // Needs count >= 3. Returns the final index of the pivot; no later element is smaller than it.
-partition :: (data: *$T, count: s64, f: (T, T) -> $R) -> s64 {
+partition :: (data: *$T, count: s64, value: $V, f: (T, T, V) -> $R) -> s64 {
     middle := count / 2;
     last := count - 1;
 
-    if f(data[middle], data[0]) < 0 swap(data + middle, data);
-    if f(data[last], data[0]) < 0 swap(data + last, data);
-    if f(data[last], data[middle]) < 0 swap(data + last, data + middle);
+    if f(data[middle], data[0], value) < 0 swap(data + middle, data);
+    if f(data[last], data[0], value) < 0 swap(data + last, data);
+    if f(data[last], data[middle], value) < 0 swap(data + last, data + middle);
 
     // The median sits beside the end. The scans also stop at the array ends, so an inconsistent comparator
     // can only give a poor split, never an access outside the range.
@@ -136,10 +162,10 @@ partition :: (data: *$T, count: s64, f: (T, T) -> $R) -> s64 {
 
     while true {
         low += 1;
-        while low < last - 1 && f(data[low], pivot) < 0 low += 1;
+        while low < last - 1 && f(data[low], pivot, value) < 0 low += 1;
 
         high -= 1;
-        while high > 0 && f(pivot, data[high]) < 0 high -= 1;
+        while high > 0 && f(pivot, data[high], value) < 0 high -= 1;
         if low >= high break;
 
         swap(data + low, data + high);
