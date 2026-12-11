@@ -186,6 +186,7 @@ impl Resolver<'_> {
                             | Root::ScopedGlobal(..)
                             | Root::CallerAllocator
                             | Root::AllocatorParameter(_)
+                            | Root::AllocatorDefault(_)
                             | Root::Heap
                             | Root::Temporary
                             | Root::Watermark

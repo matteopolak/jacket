@@ -33,7 +33,7 @@ use jaic::types::TypeKind;
 
 use super::{
     callee_procs,
-    effects::{self, Effect},
+    effects,
     finding, statement_range, suggesting,
 };
 use crate::syntax::Cx;
@@ -146,7 +146,7 @@ fn allocation<'a>(cx: &Cx, d: &'a Decl) -> Option<&'a Expr> {
         return None;
     };
 
-    (effects::calls(cx, callee, Effect::OwnedReturn) && !args.iter().any(|a| a.context))
+    (effects::owned_return(cx, callee, args) && !args.iter().any(|a| a.context))
         .then_some(value)
 }
 

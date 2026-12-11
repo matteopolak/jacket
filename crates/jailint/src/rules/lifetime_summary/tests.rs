@@ -319,6 +319,11 @@ fn empty_error_results_preserve_body_inferred_storage_without_notes() {
         scratch_only :: () { text := tprint("%", 7); }
         scoped_scratch :: () { push_allocator(temp); memory := alloc(32); }
         release_only :: (memory: *void) { free(memory); }
+        forwarded :: (size: s64, allocator: Allocator) -> *void { return alloc(size, allocator); }
+        defaulted :: (size: s64, allocator := Allocator.{}) -> *void {
+            chosen := ifx allocator.proc then allocator else context.allocator;
+            return alloc(size, chosen);
+        }
         main :: () {}
     "#;
 
@@ -349,7 +354,9 @@ fn empty_error_results_preserve_body_inferred_storage_without_notes() {
         ("empty_or_temp", Root::Temporary),
         ("tprint", Root::Temporary),
         ("empty_or_copy", Root::CallerAllocator),
-        ("builder_to_string", Root::CallerAllocator),
+        ("builder_to_string", Root::AllocatorDefault(3)),
+        ("forwarded", Root::AllocatorParameter(1)),
+        ("defaulted", Root::AllocatorDefault(1)),
     ] {
         let summary = get(name);
 
