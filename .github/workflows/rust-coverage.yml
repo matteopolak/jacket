@@ -18,6 +18,9 @@ env:
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
   # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
   PYTHONPATH: ${{ github.workspace }}/tools
+  # No wall-clock limit on jailint and jailsp checks: shared runners are too slow and uneven for
+  # one; the block budget still stops runaway compile-time code.
+  JACKET_CHECK_TIME_LIMIT: '0'
   # A Rust test whose tool is missing fails here instead of skipping (`JACKET_TEST_REQUIRE_TOOLS`).
   JACKET_TEST_REQUIRE_TOOLS: '1'
 concurrency:
