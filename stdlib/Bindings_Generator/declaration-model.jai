@@ -91,6 +91,9 @@ Typedef :: struct {
     // `OMIT_FROM_OUTPUT` so that the alias itself is not written either. The aliases that `typedef_prefixes_to_unwrap`
     // names are not in the model at all.
     unwrap: bool;
+    // Types whose values the alias takes as its own bits, written as `#from(...)` after the type
+    // (docs/extensions/distinct-from.md). Only an `ISA` or `DISTINCT` alias has them.
+    from: [] string;
 
     Flags :: enum_flags u8 {
         ISA; // Written as `#type,isa`.

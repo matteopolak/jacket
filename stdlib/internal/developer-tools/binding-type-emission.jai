@@ -80,15 +80,17 @@ append_template_instantiation_params :: (builder: *String_Builder, params: [] *E
 
 // Appends the Jai source for the typedef `def` to `builder`, as `Name :: type;`.
 //
-// An `.ISA` or `.DISTINCT` typedef is written with `#type,isa` or `#type,distinct`, and a procedure type with
-// `#type`. When the output name is not a valid identifier, both flags are set or the type cannot be written,
-// an error is logged, `builder.failed` is set and nothing is appended.
+// An `.ISA` or `.DISTINCT` typedef is written with `#type,isa` or `#type,distinct`, followed by `#from(...)` when
+// it has `from` types, and a procedure type with `#type`. When the output name is not a valid identifier, both
+// flags are set, a typedef with neither has `from` types or the type cannot be written, an error is logged,
+// `builder.failed` is set and nothing is appended.
 print_typedef :: (builder: *String_Builder, def: *Typedef) {
     fragment: String_Builder;
 
     defer free_buffers(*fragment);
     valid := def != null;
     if valid valid = looks_like_valid_identifier(def.output_name) && (def.flags & (.ISA | .DISTINCT)) != (.ISA | .DISTINCT);
+    if valid && def.from.count valid = (def.flags & (.ISA | .DISTINCT)) != 0;
 
     if valid {
         print_to_builder(*fragment, "% :: ", def.output_name);
@@ -97,6 +99,16 @@ print_typedef :: (builder: *String_Builder, def: *Typedef) {
         if !(def.flags & (.ISA | .DISTINCT)) && writes_procedure_type(def.type) append(*fragment, "#type ");
 
         valid = jai_model_type(*fragment, def.type, def.parent, 0, 0);
+
+        if def.from.count {
+            append(*fragment, " #from(");
+            for def.from {
+                if it_index append(*fragment, ", ");
+                append(*fragment, it);
+            }
+            append(*fragment, ")");
+        }
+
         append(*fragment, ";\n");
     }
 
