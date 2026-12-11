@@ -2059,14 +2059,6 @@
       "file_count": 16
     },
     {
-      "repository": "evocn/graphics",
-      "revision": "9c6997036f8a07029b31a30ba70108386cd8b6f5",
-      "latest_jai_change": "2026-11-24T00:57:22-08:00",
-      "source_of_truth": "https://github.com/evocn/graphics/tree/9c6997036f8a07029b31a30ba70108386cd8b6f5",
-      "selection": "recent-source",
-      "file_count": 60
-    },
-    {
       "repository": "fda0/mati-engine",
       "revision": "b0bf9ec3e708264fd8026f4c9266e02d635c766c",
       "latest_jai_change": "2026-08-17T21:49:23+02:00",
@@ -4689,14 +4681,6 @@
       "source_of_truth": "https://github.com/lungsin/we-have-splitwise-at-home/tree/f9f7fe535e2d9bd07ef144ddfda70ca78a7b75cd",
       "selection": "recent-source",
       "file_count": 14
-    },
-    {
-      "repository": "m13silva/YAML-jai",
-      "revision": "1801bef1f24c89860c325c73607ab1ae78ef4a2e",
-      "latest_jai_change": "2026-09-25T09:48:43-05:00",
-      "source_of_truth": "https://github.com/m13silva/YAML-jai/tree/1801bef1f24c89860c325c73607ab1ae78ef4a2e",
-      "selection": "recent-source",
-      "file_count": 23
     },
     {
       "repository": "max3a3/sdl3_jacket_jai",
