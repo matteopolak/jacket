@@ -77,9 +77,14 @@ struct JaiAdaptor {
            std::views::transform([](u32 v) { return IRValueRef(v); });
   }
 
-  static bool cur_arg_is_byval(u32) { return false; }
-  static u32 cur_arg_byval_align(u32) { return 0; }
-  static u32 cur_arg_byval_size(u32) { return 0; }
+  // A by-value C aggregate parameter (System V `byval`); x86-64 needs no `sret` mark, the hidden
+  // result pointer is the first integer argument.
+  const JtArgAttr *cur_arg_attr(u32 idx) const {
+    return cur->first_param_attr == ~0u ? nullptr : &m->arg_attrs[cur->first_param_attr + idx];
+  }
+  bool cur_arg_is_byval(u32 idx) const { return cur_arg_attr(idx) && cur_arg_attr(idx)->size != 0; }
+  u32 cur_arg_byval_align(u32 idx) const { return cur_arg_attr(idx) ? cur_arg_attr(idx)->align : 0; }
+  u32 cur_arg_byval_size(u32 idx) const { return cur_arg_attr(idx) ? cur_arg_attr(idx)->size : 0; }
   static bool cur_arg_is_sret(u32) { return false; }
 
   auto cur_static_allocas() const {

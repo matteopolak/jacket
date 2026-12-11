@@ -172,6 +172,11 @@ pub enum Atomic {
 
 pub const CALL_VARARG: u8 = 1;
 pub const CALL_INDIRECT: u8 = 2;
+/// The callee returns an x87 `long double` in st(0), stored to the operand after the arguments.
+pub const CALL_X87: u8 = 4;
+
+/// A return of the x87 `long double` at the one operand, in st(0).
+pub const RET_X87: u8 = 1;
 
 pub const SYM_DATA: u32 = 1;
 pub const SYM_DEFINED: u32 = 2;
@@ -225,7 +230,16 @@ pub struct Block {
     pub nsuccs: u32,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+/// How an argument or parameter travels: with a nonzero size, it is the address of a C aggregate
+/// copied to the argument area (`byval`); otherwise as its value.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(C)]
+pub struct ArgAttr {
+    pub size: u32,
+    pub align: u32,
+}
+
+#[derive(Clone, Copy, Debug)]
 #[repr(C)]
 pub struct Func {
     pub sym: u32,
@@ -234,8 +248,26 @@ pub struct Func {
     pub first_val: u32,
     pub nvals: u32,
     pub nparams: u32,
+    /// The first of [`Module::arg_attrs`] for the parameters, or [`NONE`].
+    pub first_param_attr: u32,
     pub has_calls: u8,
     pub pad: [u8; 3],
+}
+
+impl Default for Func {
+    fn default() -> Func {
+        Func {
+            sym: 0,
+            first_block: 0,
+            nblocks: 0,
+            first_val: 0,
+            nvals: 0,
+            nparams: 0,
+            first_param_attr: NONE,
+            has_calls: 0,
+            pad: [0; 3],
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -284,6 +316,8 @@ pub struct Module {
     pub cases: Vec<Case>,
     pub data: Vec<Data>,
     pub relocs: Vec<Reloc>,
+    /// Per argument of a call ([`Inst::aux2`]) or parameter ([`Func::first_param_attr`]).
+    pub arg_attrs: Vec<ArgAttr>,
     pub check_handler: u32,
     pub null_fail: u32,
     pub reason_divide_by_zero: u32,
@@ -349,6 +383,7 @@ struct JtModule {
     cases: *const Case,
     data: *const JtData,
     relocs: *const Reloc,
+    arg_attrs: *const ArgAttr,
     nsyms: u32,
     nfuncs: u32,
     ndata: u32,
@@ -458,6 +493,7 @@ pub fn compile_x64(module: &Module) -> Result<Compiled, String> {
         cases: module.cases.as_ptr(),
         data: data.as_ptr(),
         relocs: module.relocs.as_ptr(),
+        arg_attrs: module.arg_attrs.as_ptr(),
         nsyms: count(syms.len()),
         nfuncs: count(module.funcs.len()),
         ndata: count(data.len()),
@@ -603,6 +639,7 @@ mod tests {
             cases: Vec::new(),
             data: Vec::new(),
             relocs: Vec::new(),
+            arg_attrs: Vec::new(),
             check_handler: NONE,
             null_fail: NONE,
             reason_divide_by_zero: 0,

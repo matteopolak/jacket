@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -425,6 +426,13 @@ bool JaiCompilerX64::compile_inst(IRInstRef ref, InstRange) {
     return true;
   }
   case JT_RET: {
+    if (in.flags & JT_RET_X87) {
+      auto [av, ap] = this->val_ref_single(V(ops[0]));
+      ASM(FLDm80, FE_MEM(ap.load_to_reg(), 0, FE_NOREG, 0));
+      RetBuilder rb{*this, *this->cur_cc_assigner()};
+      rb.ret();
+      return !rb.has_error();
+    }
     RetBuilder rb{*this, *this->cur_cc_assigner()};
     for (u32 i = 0; i < in.nops; ++i) {
       rb.add(V(ops[i]));
@@ -682,17 +690,32 @@ bool JaiCompilerX64::compile_store(const JtInst &in, const u32 *ops) {
 
 bool JaiCompilerX64::compile_call(const JtInst &in, const u32 *ops, const u32 *res) {
   bool indirect = in.flags & JT_CALL_INDIRECT;
-  u32 nargs = in.nops - (indirect ? 1 : 0);
+  bool x87 = in.flags & JT_CALL_X87;
+  u32 nargs = in.nops - (indirect ? 1 : 0) - (x87 ? 1 : 0);
   x64::CCAssignerSysV assigner{bool(in.flags & JT_CALL_VARARG)};
   CallBuilder cb{*this, assigner};
   for (u32 i = 0; i < nargs; ++i) {
-    cb.add_arg(CallArg{V(ops[i])});
+    const JtArgAttr *attr = in.aux2 == ~0u ? nullptr : &m->arg_attrs[in.aux2 + i];
+    if (attr && attr->size != 0) {
+      cb.add_arg(CallArg{V(ops[i]), CallArg::Flag::byval, u8(attr->align), attr->size});
+    } else {
+      cb.add_arg(CallArg{V(ops[i])});
+    }
+  }
+  // The x87 result's address is taken before the call, which evicts what registers hold.
+  std::optional<ValueRef> x87_dst;
+  if (x87) {
+    x87_dst.emplace(this->val_ref(V(ops[nargs])));
   }
   if (indirect) {
-    auto [tv, tp] = this->val_ref_single(V(ops[nargs]));
+    auto [tv, tp] = this->val_ref_single(V(ops[in.nops - 1]));
     cb.call(std::move(tp));
   } else {
     cb.call(syms[in.aux]);
+  }
+  if (x87_dst) {
+    ValuePartRef dst = x87_dst->part(0);
+    ASM(FSTPm80, FE_MEM(dst.load_to_reg(), 0, FE_NOREG, 0));
   }
   for (u32 i = 0; i < in.nres; ++i) {
     ValueRef r = this->result_ref(V(res[i]));

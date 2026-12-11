@@ -160,6 +160,7 @@ pub(crate) fn new_module() -> Module {
         cases: Vec::new(),
         data: Vec::new(),
         relocs: Vec::new(),
+        arg_attrs: Vec::new(),
         check_handler: jai::NONE,
         null_fail: jai::NONE,
         reason_divide_by_zero: CheckReason::DivideByZero as u32,

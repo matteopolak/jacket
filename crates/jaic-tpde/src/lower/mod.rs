@@ -16,6 +16,7 @@ use super::symbols::{Foreign, Symbols};
 use super::{R, unsupported};
 
 mod arith;
+mod c_abi;
 mod intrinsic;
 mod machine;
 mod wide_int;
@@ -88,17 +89,6 @@ fn memory_results(sig: &Sig) -> R<Option<(Vec<u64>, u64)>> {
     }
 
     Ok(Some((offsets, end.next_multiple_of(8))))
-}
-
-/// By-value C aggregates are not compiled yet: the IR passes a pointer the C ABI does not.
-fn check_sig(sig: &Sig) -> R<()> {
-    if let Some(c) = &sig.c_abi
-        && (c.ret.is_some() || c.params.iter().any(Option::is_some))
-    {
-        return Err(unsupported("C structs passed or returned by value yet"));
-    }
-
-    Ok(())
 }
 
 /// The target of a call.
@@ -302,12 +292,32 @@ impl Flat<'_, '_> {
     /// A call of `target` with `args`, already of the classes the callee takes; `results` are
     /// the classes it returns, in registers.
     fn call(&mut self, target: Target, args: &[u32], results: &[Ty], vararg: bool) -> Vec<u32> {
+        self.call_abi(target, args, &[], None, results, vararg)
+    }
+
+    /// [`Flat::call`], with how each argument travels (`attrs`, empty when all go as their
+    /// values) and, with `x87`, the address the callee's x87 `long double` result is stored to.
+    fn call_abi(
+        &mut self,
+        target: Target,
+        args: &[u32],
+        attrs: &[jai::ArgAttr],
+        x87: Option<u32>,
+        results: &[Ty],
+        vararg: bool,
+    ) -> Vec<u32> {
         let res: Vec<u32> = results.iter().map(|&t| self.new_val(t)).collect();
         let mut ops = args.to_vec();
         let mut flags = 0;
+        let first_attr = self.attrs(attrs);
 
         if vararg {
             flags |= jai::CALL_VARARG;
+        }
+
+        if let Some(dst) = x87 {
+            ops.push(dst);
+            flags |= jai::CALL_X87;
         }
 
         let sym = match target {
@@ -321,9 +331,21 @@ impl Flat<'_, '_> {
         let inst = self.inst(Op::Call, 0, Ty::I64, &ops, &res);
 
         inst.aux = sym;
+        inst.aux2 = first_attr;
         inst.flags = flags;
         self.has_calls = true;
         res
+    }
+
+    /// `attrs` in [`Module::arg_attrs`]: the first one's index, or [`jai::NONE`] when every
+    /// one goes as its value.
+    fn attrs(&mut self, attrs: &[jai::ArgAttr]) -> u32 {
+        if attrs.iter().all(|a| a.size == 0) {
+            return jai::NONE;
+        }
+
+        self.m.arg_attrs.extend_from_slice(attrs);
+        (self.m.arg_attrs.len() - attrs.len()) as u32
     }
 
     /// A call of the C library function `name`.
@@ -430,8 +452,10 @@ impl Flat<'_, '_> {
         b.nsuccs = self.m.succs.len() as u32 - first_succ;
     }
 
-    fn finish(self, sym: u32, first_block: u32, first_val: u32, nparams: u32) {
+    /// Add the function; `first_param_attr` is its parameters' first [`Module::arg_attrs`].
+    fn finish(self, sym: u32, first_block: u32, first_val: u32, params: (u32, u32)) {
         let m = self.m;
+        let (nparams, first_param_attr) = params;
 
         m.funcs.push(jai::Func {
             sym,
@@ -440,6 +464,7 @@ impl Flat<'_, '_> {
             first_val,
             nvals: m.vals.len() as u32 - first_val,
             nparams,
+            first_param_attr,
             has_calls: u8::from(self.has_calls),
             pad: [0; 3],
         });
@@ -459,8 +484,6 @@ pub(crate) fn function(
         .as_ref()
         .ok_or("function has no body")?;
     let sym = syms.func(m, program, jaic::ir::FuncId(index as u32))?;
-
-    check_sig(&func.sig)?;
 
     let first_val = m.vals.len() as u32;
     let first_block = m.blocks.len() as u32;
@@ -494,13 +517,14 @@ pub(crate) fn function(
         checks: NullChecks::new(func),
         locs: debug_info.then(Vec::new),
         ret_mem: None,
+        c_out: None,
         results_slot: None,
         helper_out: None,
     };
-    let nparams = fx.body()?;
+    let params = fx.body()?;
     let locs = fx.locs.take();
 
-    fx.f.finish(sym, first_block, first_val, nparams);
+    fx.f.finish(sym, first_block, first_val, params);
     Ok(locs)
 }
 
@@ -539,7 +563,7 @@ pub(crate) fn null_fail(m: &mut Module, syms: &mut Symbols<'_>, program: &Progra
     ])?;
     f.inst(Op::Trap, 0, Ty::I64, &[], &[]);
     f.end_block(first_block, &[]);
-    f.finish(sym, first_block, first_val, 3);
+    f.finish(sym, first_block, first_val, (3, jai::NONE));
     Ok(())
 }
 
@@ -560,6 +584,8 @@ struct Fx<'a, 'n> {
     locs: Option<Vec<SrcLoc>>,
     /// This function returns its results through memory: the hidden pointer and the offsets.
     ret_mem: Option<(u32, Vec<u64>)>,
+    /// This function returns a C aggregate by value: where it is.
+    c_out: Option<c_abi::Out>,
     /// The slot calls returning through memory use, and its size so far.
     results_slot: Option<u32>,
     /// The 16 bytes the machine-code helpers write their results to.
@@ -567,24 +593,34 @@ struct Fx<'a, 'n> {
 }
 
 impl Fx<'_, '_> {
-    /// The blocks, after the parameters; returns how many parameters the function takes.
-    fn body(&mut self) -> R<u32> {
+    /// The blocks, after the parameters; returns how many parameters the function takes and
+    /// their first [`Module::arg_attrs`].
+    fn body(&mut self) -> R<(u32, u32)> {
         let sig = &self.func.sig;
-        let mut nparams = 0;
+        let plan = c_abi::plan(sig)?;
+        let mut arrival = None;
+        let mut params = (0, jai::NONE);
 
-        if let Some((offsets, _)) = memory_results(sig)? {
-            let ptr = self.f.new_val(Ty::I64);
+        if let Some(plan) = &plan {
+            let a = self.c_params(plan)?;
 
-            self.ret_mem = Some((ptr, offsets));
-            nparams += 1;
-        }
+            params = (a.count, a.first_attr);
+            arrival = Some(a);
+        } else {
+            if let Some((offsets, _)) = memory_results(sig)? {
+                let ptr = self.f.new_val(Ty::I64);
 
-        for (i, &t) in sig.params.iter().enumerate() {
-            let t = ty(t)?;
-            let v = self.f.new_val(t);
+                self.ret_mem = Some((ptr, offsets));
+                params.0 += 1;
+            }
 
-            self.vals[i] = Some((v, t));
-            nparams += 1;
+            for (i, &t) in sig.params.iter().enumerate() {
+                let t = ty(t)?;
+                let v = self.f.new_val(t);
+
+                self.vals[i] = Some((v, t));
+                params.0 += 1;
+            }
         }
 
         let order = self.reverse_post_order();
@@ -616,6 +652,10 @@ impl Fx<'_, '_> {
             self.slots.push(addr);
         }
 
+        if let (Some(plan), Some(arrival)) = (&plan, arrival) {
+            self.c_entry(plan, arrival);
+        }
+
         let first = self.blocks[0].ok_or("the entry block is unreachable")?;
 
         self.f.inst(Op::Br, 0, Ty::I64, &[], &[]).aux = first;
@@ -645,7 +685,7 @@ impl Fx<'_, '_> {
             }
         }
 
-        Ok(nparams)
+        Ok(params)
     }
 
     /// Whether `inst` stops: control never goes on after it.
@@ -1074,7 +1114,10 @@ impl Fx<'_, '_> {
 
     /// A call of `target` with signature `sig` and IR arguments `args`; returns the results.
     fn call(&mut self, target: Target, sig: &Sig, args: &[Val]) -> R<Vec<(u32, Ty)>> {
-        check_sig(sig)?;
+        if let Some(plan) = c_abi::plan(sig)? {
+            return self.call_c_abi(target, sig, &plan, args);
+        }
+
         let memory = memory_results(sig)?;
         let mut argv = Vec::with_capacity(args.len() + 1);
 
@@ -1223,6 +1266,10 @@ impl Fx<'_, '_> {
                 inst.aux2 = count;
                 inst.imm = u64::from(default);
                 self.f.end_block(flat, &succs);
+            }
+            Term::Ret(_) if self.c_out.is_some() => {
+                self.c_ret();
+                self.f.end_block(flat, &[]);
             }
             Term::Ret(values) => {
                 let tys = self.func.sig.returns.clone();

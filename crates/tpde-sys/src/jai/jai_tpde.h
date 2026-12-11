@@ -33,7 +33,8 @@ enum JtOp {
   JT_LOAD,         // ops [addr], res [dst]
   JT_STORE,        // ops [addr, value]
   JT_SYM,          // res [dst]: the address of symbol `aux`
-  JT_CALL,         // ops [args..., callee if indirect], res [results...]; aux: symbol
+  JT_CALL,         // ops [args..., x87 result address, callee if indirect], res [results...];
+                   // aux: symbol, aux2: the first JtArgAttr of the arguments or UINT32_MAX
   JT_OVERFLOW,     // ops [a, b], res [value, flag: I8 0/1]; ty: operand type; sub: JtOverflow
   // Atomics: ty is the integer class of the memory, addr is aligned to it.
   JT_ATOMIC_LOAD,  // ops [addr], res [dst]
@@ -50,7 +51,7 @@ enum JtOp {
   JT_BR,     // aux: block
   JT_CONDBR, // ops [cond], ty: cond type; aux: then block, aux2: else block
   JT_SWITCH, // ops [value]; aux: first case, aux2: case count, imm: default block
-  JT_RET,    // ops [results...]
+  JT_RET,    // ops [results...], or with JT_RET_X87 [the address of the x87 result]
   JT_TRAP,   // ud2; also a terminator
 };
 
@@ -75,7 +76,12 @@ enum JtOverflow { JT_SADD, JT_UADD, JT_SSUB, JT_USUB, JT_SMUL, JT_UMUL };
 // The operation of a JT_ATOMIC_RMW: the memory becomes `op(memory, value)`.
 enum JtAtomic { JT_ATOMIC_XCHG, JT_ATOMIC_ADD, JT_ATOMIC_SUB, JT_ATOMIC_AND, JT_ATOMIC_OR, JT_ATOMIC_XOR };
 
-enum JtCallFlags { JT_CALL_VARARG = 1, JT_CALL_INDIRECT = 2 };
+// JT_CALL_X87: the callee returns an x87 `long double` in st(0), stored to the operand after the
+// arguments.
+enum JtCallFlags { JT_CALL_VARARG = 1, JT_CALL_INDIRECT = 2, JT_CALL_X87 = 4 };
+
+// JT_RET_X87: return the x87 `long double` at the operand in st(0).
+enum JtRetFlags { JT_RET_X87 = 1 };
 
 enum JtSymFlags {
   JT_SYM_DATA = 1,    // data rather than a function
@@ -107,10 +113,17 @@ typedef struct JtBlock {
   uint32_t first_inst, ninsts, first_succ, nsuccs;
 } JtBlock;
 
+// How an argument or parameter travels: with a nonzero size, it is the address of a C aggregate
+// copied to the argument area (`byval`); otherwise as its value.
+typedef struct JtArgAttr {
+  uint32_t size, align;
+} JtArgAttr;
+
 typedef struct JtFunc {
   uint32_t sym;
   uint32_t first_block, nblocks; // blocks are numbered across the module
   uint32_t first_val, nvals, nparams;
+  uint32_t first_param_attr; // the first JtArgAttr of the parameters, or UINT32_MAX
   uint8_t has_calls, pad[3];
 } JtFunc;
 
@@ -145,6 +158,7 @@ typedef struct JtModule {
   const JtCase *cases;
   const JtData *data;
   const JtReloc *relocs;
+  const JtArgAttr *arg_attrs;
   uint32_t nsyms, nfuncs, ndata;
   // What a failed check calls: `program.check_failed(reason, a, b, fatal, line, file)`, or
   // UINT32_MAX for none; `jaic.null_fail(desc, address, file)`. Symbols.
