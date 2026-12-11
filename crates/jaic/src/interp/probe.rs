@@ -686,7 +686,11 @@ mod tests {
 
     #[test]
     fn memory_intrinsics_preserve_overlap_and_empty_ranges() {
-        let mut interp = super::super::Interp::native(crate::layout::DataLayout::host());
+        use crate::target::{Target, TargetCpu, TargetOs};
+
+        // 8-byte pointers: program memory is host memory, which `actual` is in, on any compiler.
+        let layout = Target::new(TargetOs::Linux, TargetCpu::X64).data_layout();
+        let mut interp = super::super::Interp::native(layout);
         let original: Vec<u8> = (0..15000).map(|i| (i % 251) as u8).collect();
 
         for (source, destination) in [(0, 3), (3, 0), (0, 7500)] {

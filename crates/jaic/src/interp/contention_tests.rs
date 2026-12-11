@@ -6,6 +6,14 @@ use std::sync::{
 
 use super::*;
 
+/// A layout with 8-byte pointers, whose program memory is the host's on any compiler: the
+/// tests hand the interpreter host addresses.
+fn on_host_memory() -> crate::layout::DataLayout {
+    use crate::target::{Target, TargetCpu, TargetOs};
+
+    Target::new(TargetOs::Linux, TargetCpu::X64).data_layout()
+}
+
 #[test]
 fn interpreted_cas_is_atomic_against_simultaneous_host_access() {
     let value = Arc::new(AtomicU64::new(0));
@@ -16,7 +24,7 @@ fn interpreted_cas_is_atomic_against_simultaneous_host_access() {
             let barrier = barrier.clone();
 
             std::thread::spawn(move || {
-                let mut interp = Interp::native(crate::layout::DataLayout::host());
+                let mut interp = Interp::native(on_host_memory());
                 let address = Arc::as_ptr(&value) as u64;
 
                 barrier.wait();
@@ -59,7 +67,7 @@ fn interpreted_exchange_preserves_all_prior_values_under_contention() {
             let barrier = barrier.clone();
 
             std::thread::spawn(move || {
-                let mut interp = Interp::native(crate::layout::DataLayout::host());
+                let mut interp = Interp::native(on_host_memory());
                 let address = Arc::as_ptr(&value) as u64;
 
                 barrier.wait();

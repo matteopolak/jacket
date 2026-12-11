@@ -1,6 +1,6 @@
 //! Generic-default metadata exposed through the public record fields.
-use jaic::sema::Compiler;
-use test_support::bootstrap::compile_app as compile;
+use jaic::{sema::Compiler, target::TargetCpu};
+use test_support::bootstrap::{compile_app as compile, compile_app_for_cpu};
 
 #[test]
 fn hidden_procedure_members_keep_the_marker_and_struct_alignment() {
@@ -21,7 +21,9 @@ fn hidden_procedure_members_keep_the_marker_and_struct_alignment() {
 
 #[test]
 fn forward_overlay_reflection_preserves_declaration_order_offsets_and_flags() {
-    check(
+    // On x86-64, where `anchor: u64` is aligned to 8.
+    check_for_cpu(
+        TargetCpu::X64,
         r#"
         R :: struct { #overlay(anchor) alias:u32; tag:u32; anchor:u64; }
         info :: type_info(R);
@@ -37,6 +39,14 @@ fn forward_overlay_reflection_preserves_declaration_order_offsets_and_flags() {
 
 fn check(source: &str) {
     let (c, result) = compile(source);
+
+    if let Err(e) = result {
+        panic!("{}", e.render(&c.src.sources));
+    }
+}
+
+fn check_for_cpu(cpu: TargetCpu, source: &str) {
+    let (c, result) = compile_app_for_cpu(cpu, source);
 
     if let Err(e) = result {
         panic!("{}", e.render(&c.src.sources));
