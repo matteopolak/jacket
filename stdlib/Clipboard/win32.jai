@@ -130,8 +130,6 @@ os_clipboard_set_bitmap :: (width: s32, height: s32, pixels: *u8, channels: s32,
 #scope_module
 #import "internal/bindings/windows-api";
 
-kernel32_native :: #library,system "kernel32"; @native(external)
-global_free :: (handle: HGLOBAL) -> HGLOBAL #foreign kernel32_native "GlobalFree"; @MaybeFreesArgument
 owner: HWND;
 
 open_clipboard :: () {
@@ -166,5 +164,5 @@ unlock_memory :: (handle: HGLOBAL) {
 }
 
 release_memory :: (handle: HGLOBAL) {
-    assert(global_free(handle) == null, "native clipboard memory release failed");
+    assert(GlobalFree(handle) == null, "native clipboard memory release failed");
 }

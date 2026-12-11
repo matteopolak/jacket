@@ -25293,7 +25293,7 @@ SetFileAttributesA :: (lpFileName: LPCSTR, dwFileAttributes: u32) -> WINBOOL #c_
 SetFileAttributesW :: (lpFileName: LPCWSTR, dwFileAttributes: u32) -> WINBOOL #c_call #foreign kernel32;
 SetFilePointerEx :: (hFile: HANDLE, liDistanceToMove: LARGE_INTEGER, lpNewFilePointer: PLARGE_INTEGER = null, dwMoveMethod: SET_FILE_POINTER_MOVE_METHOD) -> WINBOOL #c_call #foreign kernel32;
 UnlockFileEx :: (hFile: HANDLE, dwReserved: u32, nNumberOfBytesToUnlockLow: u32, nNumberOfBytesToUnlockHigh: u32, lpOverlapped: LPOVERLAPPED) -> WINBOOL #c_call #foreign kernel32;
-WriteFile :: (hFile: HANDLE, lpBuffer: LPCVOID = null, nNumberOfBytesToWrite: u32, lpNumberOfBytesWritten: LPDWORD = null, lpOverlapped: LPOVERLAPPED = null) -> WINBOOL #c_call #foreign kernel32;
+WriteFile :: (hFile: HANDLE, lpBuffer: LPCVOID = null, nNumberOfBytesToWrite: u32, lpNumberOfBytesWritten: LPDWORD = null, lpOverlapped: LPOVERLAPPED = null) -> WINBOOL #c_call #foreign kernel32; @WritesOutput(0)
 GetTempPathA :: (nBufferLength: u32, lpBuffer: LPSTR = null) -> u32 #c_call #foreign kernel32;
 GetTempPathW :: (nBufferLength: u32, lpBuffer: LPWSTR = null) -> u32 #c_call #foreign kernel32;
 GetDiskSpaceInformationA :: (rootPath: LPCSTR = null, diskSpaceInfo: *DISK_SPACE_INFORMATION) -> HRESULT #c_call #foreign kernel32;
@@ -25555,7 +25555,7 @@ NeedCurrentDirectoryForExePathA :: (ExeName: LPCSTR) -> WINBOOL #c_call #foreign
 NeedCurrentDirectoryForExePathW :: (ExeName: LPCWSTR) -> WINBOOL #c_call #foreign kernel32;
 GetEnvironmentStrings :: () -> LPCH #c_call #foreign kernel32;
 GetEnvironmentStringsW :: () -> LPWCH #c_call #foreign kernel32;
-GetStdHandle :: (nStdHandle: STD_HANDLE) -> HANDLE #c_call #foreign kernel32;
+GetStdHandle :: (nStdHandle: STD_HANDLE) -> HANDLE #c_call #foreign kernel32; @ReturnsStandardHandle
 ExpandEnvironmentStringsA :: (lpSrc: LPCSTR, lpDst: LPSTR = null, nSize: u32) -> u32 #c_call #foreign kernel32;
 ExpandEnvironmentStringsW :: (lpSrc: LPCWSTR, lpDst: LPWSTR = null, nSize: u32) -> u32 #c_call #foreign kernel32;
 FreeEnvironmentStringsA :: (penv: LPCH) -> WINBOOL #c_call #foreign kernel32;
@@ -26335,7 +26335,7 @@ _InterlockedAnd16 :: (Destination: *s16, Value: s16) -> s16 #c_call #foreign ker
 _InterlockedOr16 :: (Destination: *s16, Value: s16) -> s16 #c_call #foreign kernel32;
 _InterlockedXor16 :: (Destination: *s16, Value: s16) -> s16 #c_call #foreign kernel32;
 LocalAlloc :: (uFlags: u32, uBytes: SIZE_T) -> HLOCAL #c_call #foreign kernel32;
-LocalFree :: (hMem: HLOCAL = null) -> HLOCAL #c_call #foreign kernel32;
+LocalFree :: (hMem: HLOCAL = null) -> HLOCAL #c_call #foreign kernel32; @MaybeFreesArgument
 WinMain :: (hInstance: HINSTANCE, hPrevInstance: HINSTANCE, lpCmdLine: LPSTR, nShowCmd: s32) -> s32 #c_call #foreign kernel32;
 wWinMain :: (hInstance: HINSTANCE, hPrevInstance: HINSTANCE, lpCmdLine: LPWSTR, nShowCmd: s32) -> s32 #c_call #foreign kernel32;
 GlobalFlags :: (hMem: HGLOBAL) -> u32 #c_call #foreign kernel32;
@@ -26370,7 +26370,7 @@ GlobalReAlloc :: (hMem: HGLOBAL, dwBytes: SIZE_T, uFlags: u32) -> HGLOBAL #c_cal
 GlobalSize :: (hMem: HGLOBAL) -> SIZE_T #c_call #foreign kernel32;
 GlobalLock :: (hMem: HGLOBAL) -> LPVOID #c_call #foreign kernel32;
 GlobalUnlock :: (hMem: HGLOBAL) -> WINBOOL #c_call #foreign kernel32;
-GlobalFree :: (hMem: HGLOBAL = null) -> HGLOBAL #c_call #foreign kernel32;
+GlobalFree :: (hMem: HGLOBAL = null) -> HGLOBAL #c_call #foreign kernel32; @MaybeFreesArgument
 LocalReAlloc :: (hMem: HLOCAL = null, uBytes: SIZE_T, uFlags: u32) -> HLOCAL #c_call #foreign kernel32;
 GetProcessAffinityMask :: (hProcess: HANDLE, lpProcessAffinityMask: PDWORD_PTR, lpSystemAffinityMask: PDWORD_PTR) -> WINBOOL #c_call #foreign kernel32;
 SetProcessAffinityMask :: (hProcess: HANDLE, dwProcessAffinityMask: u64) -> WINBOOL #c_call #foreign kernel32;
@@ -33891,8 +33891,8 @@ CONSOLE_READCONSOLE_CONTROL :: _CONSOLE_READCONSOLE_CONTROL;
 PCONSOLE_READCONSOLE_CONTROL :: *_CONSOLE_READCONSOLE_CONTROL;
 ReadConsoleA :: (console_input: HANDLE, buffer: LPVOID, number_of_chars_to_read: u32, number_of_chars_read: LPDWORD, input_control: PCONSOLE_READCONSOLE_CONTROL) -> WINBOOL #c_call #foreign kernel32;
 ReadConsoleW :: (console_input: HANDLE, buffer: LPVOID, number_of_chars_to_read: u32, number_of_chars_read: LPDWORD, input_control: PCONSOLE_READCONSOLE_CONTROL) -> WINBOOL #c_call #foreign kernel32;
-WriteConsoleA :: (console_output: HANDLE, buffer: *void, number_of_chars_to_write: u32, number_of_chars_written: LPDWORD, reserved: LPVOID) -> WINBOOL #c_call #foreign kernel32;
-WriteConsoleW :: (console_output: HANDLE, buffer: *void, number_of_chars_to_write: u32, number_of_chars_written: LPDWORD, reserved: LPVOID) -> WINBOOL #c_call #foreign kernel32;
+WriteConsoleA :: (console_output: HANDLE, buffer: *void, number_of_chars_to_write: u32, number_of_chars_written: LPDWORD, reserved: LPVOID) -> WINBOOL #c_call #foreign kernel32; @WritesOutput(0)
+WriteConsoleW :: (console_output: HANDLE, buffer: *void, number_of_chars_to_write: u32, number_of_chars_written: LPDWORD, reserved: LPVOID) -> WINBOOL #c_call #foreign kernel32; @WritesOutput(0)
 PHANDLER_ROUTINE :: #type (ctrl_type: u32) -> WINBOOL #c_call;
 SetConsoleCtrlHandler :: (handler_routine: PHANDLER_ROUTINE, add: WINBOOL) -> WINBOOL #c_call #foreign kernel32;
 CreatePseudoConsole :: (size: COORD, input: HANDLE, output: HANDLE, flags: u32, pc: *HPCON) -> HRESULT #c_call #foreign kernel32;
@@ -34205,7 +34205,7 @@ RegSetKeyValueW :: (hKey: HKEY, lpSubKey: LPCWSTR = null, lpValueName: LPCWSTR =
 InitiateShutdownA :: (lpMachineName: LPSTR = null, lpMessage: LPSTR = null, dwGracePeriod: u32, dwShutdownFlags: u32, dwReason: u32) -> u32 #c_call #foreign advapi32;
 InitiateShutdownW :: (lpMachineName: LPWSTR = null, lpMessage: LPWSTR = null, dwGracePeriod: u32, dwShutdownFlags: u32, dwReason: u32) -> u32 #c_call #foreign advapi32;
 CheckForHiberboot :: (pHiberboot: PBOOLEAN, bClearFlag: BOOLEAN) -> u32 #c_call #foreign advapi32;
-RegCloseKey :: (hKey: HKEY) -> s32 #c_call #foreign advapi32;
+RegCloseKey :: (hKey: HKEY) -> s32 #c_call #foreign advapi32; @FreesArgument
 RegCreateKeyExA :: (hKey: HKEY, lpSubKey: LPCSTR, Reserved: u32, lpClass: LPSTR = null, dwOptions: u32, samDesired: REGSAM, lpSecurityAttributes: LPSECURITY_ATTRIBUTES = null, phkResult: PHKEY, lpdwDisposition: LPDWORD = null) -> s32 #c_call #foreign advapi32;
 RegCreateKeyExW :: (hKey: HKEY, lpSubKey: LPCWSTR, Reserved: u32, lpClass: LPWSTR = null, dwOptions: u32, samDesired: REGSAM, lpSecurityAttributes: LPSECURITY_ATTRIBUTES = null, phkResult: PHKEY, lpdwDisposition: LPDWORD = null) -> s32 #c_call #foreign advapi32;
 RegDeleteKeyExA :: (hKey: HKEY, lpSubKey: LPCSTR, samDesired: REGSAM, Reserved: u32) -> s32 #c_call #foreign advapi32;

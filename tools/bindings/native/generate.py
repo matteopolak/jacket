@@ -24,6 +24,7 @@ import tempfile
 from pathlib import Path
 
 import function_macros
+import notes
 import gl_procedures
 import winmd
 import windows_members
@@ -548,6 +549,8 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
             if 'error' in line.lower() or 'skipped' in line or 'Bindings_Generator: note:' in line:
                 print(f'{module}: {line}', file=sys.stderr)
         text = quote_bracketed_notes(raw.read_text())
+        if not raw_only:
+            text = notes.add(text, notes.NOTES.get(module, {}))
         if module == 'dxc_compiler':
             header_text = (Path(folders[0].split('=', 1)[1]) / 'include/dxc/dxcapi.h').read_text()
             text += '\n#scope_export\n' + dxc_identifiers(header_text)
