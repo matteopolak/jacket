@@ -138,6 +138,13 @@ MODULES :: Module.[
         headers = .["rpmalloc/rpmalloc/rpmalloc.h"],
         // The SDK is built with its heap API and run-time configuration.
         defines = .["RPMALLOC_FIRST_CLASS_HEAPS=1", "RPMALLOC_CONFIGURABLE=1"],
+        // The two `RPMALLOC_` macros are the flags of the reallocation functions, which the header takes as an integer.
+        typedef_enums_from_macros = .[.["rpmalloc_realloc_flags", "RPMALLOC_", "/rpmalloc.h"]],
+        parameter_types = .[
+            .["rpaligned_realloc", "flags", "rpmalloc_realloc_flags"],
+            .["rpmalloc_heap_realloc", "flags", "rpmalloc_realloc_flags"],
+            .["rpmalloc_heap_aligned_realloc", "flags", "rpmalloc_realloc_flags"],
+        ],
         library = "sdk",
     },
     .{

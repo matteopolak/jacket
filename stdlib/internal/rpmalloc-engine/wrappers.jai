@@ -288,7 +288,7 @@ boundary_rpaligned_realloc :: (ptr: *void, alignment: Boundary_Size, size: Bound
 
     defer HeapBridge.end_mutation(mutation);
 
-    return Rpmalloc_Sdk.rpaligned_realloc(ptr, cast(u64) alignment, cast(u64) size, cast(u64) oldsize, cast(u32) flags);
+    return Rpmalloc_Sdk.rpaligned_realloc(ptr, cast(u64) alignment, cast(u64) size, cast(u64) oldsize, cast(Rpmalloc_Sdk.rpmalloc_realloc_flags) flags);
 }
 
 boundary_usable_size :: inline (ptr: *void) -> Boundary_Size {
