@@ -160,8 +160,11 @@ struct JaiCompilerX64 : x64::CompilerX64<JaiAdaptor, JaiCompilerX64, CompilerBas
   }
 
   void sym_address(AsmReg dst, u32 sym) {
+    // A symbol this module leaves undefined binds globally whatever its flags, so only a hidden
+    // one or one defined here as local is known to resolve inside the executable.
     const JtSym &s = m->syms[sym];
-    if ((s.flags & JT_SYM_HIDDEN) || !(s.flags & JT_SYM_GLOBAL)) {
+    const bool local = (s.flags & JT_SYM_DEFINED) && !(s.flags & JT_SYM_GLOBAL);
+    if ((s.flags & JT_SYM_HIDDEN) || local) {
       ASM(LEA64rm, dst, FE_MEM(FE_IP, 0, FE_NOREG, -1));
       this->reloc_text(syms[sym], elf::R_X86_64_PC32, this->text_writer.offset() - 4, -4);
     } else {

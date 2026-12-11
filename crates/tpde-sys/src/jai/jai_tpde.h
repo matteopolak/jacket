@@ -80,7 +80,7 @@ enum JtCallFlags { JT_CALL_VARARG = 1, JT_CALL_INDIRECT = 2 };
 enum JtSymFlags {
   JT_SYM_DATA = 1,    // data rather than a function
   JT_SYM_DEFINED = 2, // defined in this module (by a JtFunc or a JtData)
-  JT_SYM_GLOBAL = 4,  // global binding; otherwise local
+  JT_SYM_GLOBAL = 4,  // global binding; otherwise local (an undefined symbol always binds globally)
   JT_SYM_HIDDEN = 8,  // hidden visibility: defined in the same linked image, reached directly
 };
 
