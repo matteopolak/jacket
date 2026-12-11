@@ -211,35 +211,53 @@ skip_to_byte :: (r: *Bit_Reader) {
 // ---- Quantizing ----
 
 // The level number of `x` among `2^bits` evenly spaced levels from `low` to `high`: 0 for `low`,
-// `2^bits - 1` for `high`. `x` is clamped, and NaN gives 0. Ties round up.
+// `2^bits - 1` for `high`. `x` is clamped, and NaN gives 0. Ties round up. `bits` of 0 or less
+// leave one level, 0, as a 0-bit [write_bits] stores; more than 64 count as 64. Bounds that are
+// NaN or infinite give 0.
 //
 // ```jai
 // assert(quantize(0.0, 0, 1, 8) == 0);
 // assert(quantize(1.0, 0, 1, 8) == 255);
 // assert(quantize(5.0, 0, 1, 8) == 255);
 // assert(quantize(0.0, -1, 1, 3) == 4); // 3.5 rounds up
+// assert(quantize(1.0, 0, 1, 64) == 0xffff_ffff_ffff_ffff);
 // ```
 quantize :: (x: float32, low: float32, high: float32, bits: s64) -> u64 {
-    one: u64 = 1;
-    top: float64 = cast(float64) ((one << cast(u64) bits) - 1);
+    top := top_level(bits);
 
     if x <= low || x != x return 0;
-    if x >= high return cast(u64) top;
+    if x >= high return top;
 
     t := (cast(float64) x - cast(float64) low) / (cast(float64) high - cast(float64) low);
+    if !(t > 0) return 0; // also a NaN `t`, from a NaN or infinite bound
+    if t >= 1 return top;
 
-    return cast(u64) Math.floor(t * top + 0.5);
+    // Below 1, `t * top` stays under 2^64 even when `top` rounds up to it as a float64.
+    return cast(u64) Math.floor(t * cast(float64) top + 0.5);
 }
 
-// The value at level `level` of `2^bits` evenly spaced levels from `low` to `high`.
+// The value at level `level` of `2^bits` evenly spaced levels from `low` to `high`. `bits` of 0
+// or less leave the one level `low`; more than 64 count as 64.
 //
 // ```jai
 // assert(dequantize(255, 0, 1, 8) == 1.0);
 // assert(dequantize(0, -2, 2, 4) == -2.0);
+// assert(dequantize(0, -2, 3, 0) == -2.0);
 // ```
 dequantize :: (level: u64, low: float32, high: float32, bits: s64) -> float32 {
-    one: u64 = 1;
-    top: float64 = cast(float64) ((one << cast(u64) bits) - 1);
-    t := cast(float64) level / top;
+    top := top_level(bits);
+    if top == 0 return low;
+
+    t := cast(float64) level / cast(float64) top;
     return cast(float32) (cast(float64) low + t * (cast(float64) high - cast(float64) low));
+}
+
+#scope_file
+
+// The highest level number of `bits` bits, with `bits` limited to 0 to 64.
+top_level :: (bits: s64) -> u64 {
+    if bits <= 0 return 0;
+    if bits >= 64 return 0xffff_ffff_ffff_ffff;
+    one: u64 = 1;
+    return (one << cast(u64) bits) - 1;
 }

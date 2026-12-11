@@ -232,6 +232,41 @@ quantize_covers_the_range_exactly :: () {
     expect_equal(quantize(nan, 0, 1, 8), 0);
 } @test
 
+quantize_takes_every_width :: () {
+    all: u64 = 0xffff_ffff_ffff_ffff;
+
+    // 64 bits: the top level is every bit set, and the middle is the top bit.
+    expect_equal(quantize(3, -2, 3, 64), all);
+    expect_equal(quantize(0.5, 0, 1, 64), cast(u64) 1 << 63);
+    expect_equal(dequantize(all, -2, 3, 64), 3.0);
+    expect_equal(quantize(3, -2, 3, 65), all);
+    expect_equal(dequantize(all, -2, 3, 1000), 3.0);
+
+    // No bits: the one level is `low`, as a 0-bit write and read give.
+    for bits: s64.[0, -1, -64, -1000] {
+        expect_equal(quantize(3, -2, 3, bits), 0);
+        expect_equal(quantize(0.5, -2, 3, bits), 0);
+        expect_equal(dequantize(0, -2, 3, bits), -2.0);
+    }
+
+    w: Bit_Writer;
+    write_quantized(*w, 0.75, 0, 1, 0);
+    write_quantized(*w, 0.75, 0, 1, 64);
+    r := Bit_Reader.{ bytes = bit_writer_bytes(*w) };
+    expect_equal(read_quantized(*r, 0, 1, 0), 0.0);
+    expect_equal(read_quantized(*r, 0, 1, 64), 0.75);
+    free_bit_writer(*w);
+
+    // Bounds that are not numbers leave nothing to measure against.
+    zero: float32;
+    nan := zero / zero;
+    inf := 1 / zero;
+
+    expect_equal(quantize(0.5, nan, 1, 8), 0);
+    expect_equal(quantize(0.5, 0, nan, 8), 0);
+    expect_equal(quantize(0.5, -inf, 1, 8), 0);
+} @test
+
 quantized_values_stay_within_half_a_level :: () {
     for bits: 2..20 {
         half_step := 20.0 / cast(float32) ((cast(u64) 1 << cast(u64) bits) - 1) / 2;
