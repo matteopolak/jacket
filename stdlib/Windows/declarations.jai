@@ -20534,7 +20534,7 @@ using JOB_OBJECT_NET_RATE_CONTROL_FLAGS :: enum u32 {
     JOB_OBJECT_NET_RATE_CONTROL_VALID_FLAGS :: cast(u32) (7);
 }
 
-__C_ASSERT__ :: (unknown0: *s32) -> void #c_call #foreign kernel32;
+__C_ASSERT__ :: (unknown0: *[1] s32) -> void #c_call #foreign kernel32;
 
 JOBOBJECT_NET_RATE_CONTROL_INFORMATION :: struct {
     MaxBandwidth: DWORD64 #align 8;

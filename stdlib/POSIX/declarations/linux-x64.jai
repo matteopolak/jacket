@@ -9071,17 +9071,17 @@ srand :: (__seed: u32) -> void #c_call #foreign libc;
 rand_r :: (__seed: *u32) -> s32 #c_call #foreign libc;
 // Return non-negative, double-precision floating-point value in [0.0,1.0).
 drand48 :: () -> float64 #c_call #foreign libc;
-erand48 :: (__xsubi: *u16) -> float64 #c_call #foreign libc;
+erand48 :: (__xsubi: *[3] u16) -> float64 #c_call #foreign libc;
 // Return non-negative, long integer in [0,2^31).
 lrand48 :: () -> s64 #c_call #foreign libc;
-nrand48 :: (__xsubi: *u16) -> s64 #c_call #foreign libc;
+nrand48 :: (__xsubi: *[3] u16) -> s64 #c_call #foreign libc;
 // Return signed, long integers in [-2^31,2^31).
 mrand48 :: () -> s64 #c_call #foreign libc;
-jrand48 :: (__xsubi: *u16) -> s64 #c_call #foreign libc;
+jrand48 :: (__xsubi: *[3] u16) -> s64 #c_call #foreign libc;
 // Seed random number generator.
 srand48 :: (__seedval: s64) -> void #c_call #foreign libc;
-seed48 :: (__seed16v: *u16) -> *u16 #c_call #foreign libc;
-lcong48 :: (__param: *u16) -> void #c_call #foreign libc;
+seed48 :: (__seed16v: *[3] u16) -> *u16 #c_call #foreign libc;
+lcong48 :: (__param: *[7] u16) -> void #c_call #foreign libc;
 
 // Data structure for communication with thread safe versions. This type is to be regarded as
 // opaque. It's only exported because users have to allocate objects of this type.
@@ -9097,17 +9097,17 @@ drand48_data :: struct {
 
 // Return non-negative, double-precision floating-point value in [0.0,1.0).
 drand48_r :: (__buffer: *drand48_data, __result: *float64) -> s32 #c_call #foreign libc;
-erand48_r :: (__xsubi: *u16, __buffer: *drand48_data, __result: *float64) -> s32 #c_call #foreign libc;
+erand48_r :: (__xsubi: *[3] u16, __buffer: *drand48_data, __result: *float64) -> s32 #c_call #foreign libc;
 // Return non-negative, long integer in [0,2^31).
 lrand48_r :: (__buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
-nrand48_r :: (__xsubi: *u16, __buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
+nrand48_r :: (__xsubi: *[3] u16, __buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
 // Return signed, long integers in [-2^31,2^31).
 mrand48_r :: (__buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
-jrand48_r :: (__xsubi: *u16, __buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
+jrand48_r :: (__xsubi: *[3] u16, __buffer: *drand48_data, __result: *s64) -> s32 #c_call #foreign libc;
 // Seed random number generator.
 srand48_r :: (__seedval: s64, __buffer: *drand48_data) -> s32 #c_call #foreign libc;
-seed48_r :: (__seed16v: *u16, __buffer: *drand48_data) -> s32 #c_call #foreign libc;
-lcong48_r :: (__param: *u16, __buffer: *drand48_data) -> s32 #c_call #foreign libc;
+seed48_r :: (__seed16v: *[3] u16, __buffer: *drand48_data) -> s32 #c_call #foreign libc;
+lcong48_r :: (__param: *[7] u16, __buffer: *drand48_data) -> s32 #c_call #foreign libc;
 // Return a random integer between zero and 2**32-1 (inclusive).
 arc4random :: () -> u32 #c_call #foreign libc;
 // Fill the buffer with random data.
@@ -9334,10 +9334,10 @@ fclose :: (__stream: *FILE) -> s32 #c_call #foreign libc;
 tmpfile :: () -> *FILE #c_call #foreign libc;
 tmpfile64 :: () -> *FILE #c_call #foreign libc;
 // Generate a temporary filename.
-tmpnam :: (unknown0: *u8) -> *u8 #c_call #foreign libc;
+tmpnam :: (unknown0: *[20] u8) -> *u8 #c_call #foreign libc;
 // This is the reentrant variant of `tmpnam'. The only difference is that it does not allow S to be
 // NULL.
-tmpnam_r :: (__s: *u8) -> *u8 #c_call #foreign libc;
+tmpnam_r :: (__s: *[20] u8) -> *u8 #c_call #foreign libc;
 // Generate a unique temporary filename using up to five characters of PFX if it is not NULL. The
 // directory to put this file in is searched for as follows: First the environment variable "TMPDIR"
 // is checked. If it contains the name of a writable directory, that directory is used. If not and
@@ -9785,7 +9785,7 @@ pread64 :: (__fd: s32, __buf: *void, __nbytes: u64, __offset: s64) -> s64 #c_cal
 // the number written, or -1.
 pwrite64 :: (__fd: s32, __buf: *void, __n: u64, __offset: s64) -> s64 #c_call #foreign libc;
 // Same as pipe but apply flags passed in FLAGS to the new file descriptors.
-pipe2 :: (__pipedes: *s32, __flags: s32) -> s32 #c_call #foreign libc;
+pipe2 :: (__pipedes: *[2] s32, __flags: s32) -> s32 #c_call #foreign libc;
 // Schedule an alarm. In SECONDS seconds, the process will get a SIGALRM. If SECONDS is zero, any
 // currently scheduled alarm will be cancelled. The function returns the number of seconds remaining
 // until the last alarm scheduled would have signaled, or zero if there wasn't one. There is no
@@ -10889,9 +10889,9 @@ mkfifo :: (__path: *u8, __mode: u32) -> s32 #c_call #foreign libc;
 // relative to the directory associated with FD.
 mkfifoat :: (__fd: s32, __path: *u8, __mode: u32) -> s32 #c_call #foreign libc;
 // Set file access and modification times relative to directory file descriptor.
-utimensat :: (__fd: s32, __path: *u8, __times: *timespec, __flags: s32) -> s32 #c_call #foreign libc;
+utimensat :: (__fd: s32, __path: *u8, __times: *[2] timespec, __flags: s32) -> s32 #c_call #foreign libc;
 // Set file access and modification times of the file associated with FD.
-futimens :: (__fd: s32, __times: *timespec) -> s32 #c_call #foreign libc;
+futimens :: (__fd: s32, __times: *[2] timespec) -> s32 #c_call #foreign libc;
 
 __kernel_fd_set :: struct {
     fds_bits: [16] u64 #align 8;
@@ -12091,7 +12091,7 @@ __pthread_unregister_cancel_restore :: (__buf: *__pthread_unwind_buf_t) -> void 
 __pthread_unwind_next :: (__buf: *__pthread_unwind_buf_t) -> void #c_call #foreign libc;
 // Store the calling environment in ENV, also saving the signal mask if SAVEMASK is nonzero. Return
 // 0. This is the internal name for `sigsetjmp'.
-__sigsetjmp :: (__env: *__jmp_buf_tag, __savemask: s32) -> s32 #c_call #foreign libc;
+__sigsetjmp :: (__env: *[1] __jmp_buf_tag, __savemask: s32) -> s32 #c_call #foreign libc;
 // Initialize a mutex.
 pthread_mutex_init :: (__mutex: *pthread_mutex_t, __mutexattr: *pthread_mutexattr_t) -> s32 #c_call #foreign libpthread;
 // Destroy a mutex.
@@ -12438,15 +12438,15 @@ getitimer :: (__which: __itimer_which, __value: *itimerval) -> s32 #c_call #fore
 setitimer :: (__which: __itimer_which, __new: *itimerval, __old: *itimerval) -> s32 #c_call #foreign libc;
 // Change the access time of FILE to TVP[0] and the modification time of FILE to TVP[1]. If TVP is a
 // null pointer, use the current time instead. Returns 0 on success, -1 on errors.
-utimes :: (__file: *u8, __tvp: *timeval) -> s32 #c_call #foreign libc;
+utimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
 // Same as `utimes', but does not follow symbolic links.
-lutimes :: (__file: *u8, __tvp: *timeval) -> s32 #c_call #foreign libc;
+lutimes :: (__file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
 // Same as `utimes', but takes an open file descriptor instead of a name.
-futimes :: (__fd: s32, __tvp: *timeval) -> s32 #c_call #foreign libc;
+futimes :: (__fd: s32, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
 // Change the access time of FILE relative to FD to TVP[0] and the modification time of FILE to
 // TVP[1]. If TVP is a null pointer, use the current time instead. Returns 0 on success, -1 on
 // errors.
-futimesat :: (__fd: s32, __file: *u8, __tvp: *timeval) -> s32 #c_call #foreign libc;
+futimesat :: (__fd: s32, __file: *u8, __tvp: *[2] timeval) -> s32 #c_call #foreign libc;
 
 __socket_type :: enum u32 {
     STREAM :: cast(u32) (1);
@@ -13977,14 +13977,14 @@ jmp_buf :: [1] __jmp_buf_tag;
 // Store the calling environment in ENV, also saving the signal mask. Return 0.
 setjmp :: (__env: jmp_buf) -> s32 #c_call #foreign libc;
 // Store the calling environment in ENV, not saving the signal mask. Return 0.
-_setjmp :: (__env: *__jmp_buf_tag) -> s32 #c_call #foreign libc;
+_setjmp :: (__env: *[1] __jmp_buf_tag) -> s32 #c_call #foreign libc;
 // Jump to the environment saved in ENV, making the `setjmp' call there return VAL, or 1 if VAL is
 // 0.
-longjmp :: (__env: *__jmp_buf_tag, __val: s32) -> void #c_call #foreign libc;
+longjmp :: (__env: *[1] __jmp_buf_tag, __val: s32) -> void #c_call #foreign libc;
 // Same. Usually `_longjmp' is used with `_setjmp', which does not save the signal mask. But it is
 // how ENV was saved that determines whether `longjmp' restores the mask; `_longjmp' is just an
 // alias.
-_longjmp :: (__env: *__jmp_buf_tag, __val: s32) -> void #c_call #foreign libc;
+_longjmp :: (__env: *[1] __jmp_buf_tag, __val: s32) -> void #c_call #foreign libc;
 // Use the same type for `jmp_buf' and `sigjmp_buf'. The `__mask_was_saved' flag determines whether
 // or not `longjmp' will restore the signal mask.
 sigjmp_buf :: [1] __jmp_buf_tag;

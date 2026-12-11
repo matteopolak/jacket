@@ -716,8 +716,12 @@ gm_build_variable :: (cur: CXCursor, parent: CXCursor, is_argument: bool, functi
 
     if declaration && is_argument && declaration.type {
         if declaration.type.array_element_type {
+            // `int pair[2]` keeps its length as a pointer to the array; with no length it points to its element.
+            sized := declaration.type.array_element_count >= 0 && !declaration.type.array_element_count_expression;
             pointer := Generator_Session.new_owned(gm_current_session(), CType);
-            pointer.pointer_to = declaration.type.array_element_type;
+            pointer.pointer_to = ifx sized then declaration.type else declaration.type.array_element_type;
+            if sized pointer.flags |= .INSERTED;
+
             pointer.size = gm_pointer_size();
             pointer.alignment = pointer.size;
             declaration.type = pointer;

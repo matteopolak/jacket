@@ -26,6 +26,8 @@ PYTHONPATH=. python3 developer_checks/build_generator_platform.py
 
 `generate.py` stops with this hint when no libclang is staged in `stdlib/internal/developer-tools/clang-bindings/` or when the staged one comes from another LLVM version. It never uses the libclang of Xcode or of the system: an older libclang drops the comments of macros, so the output would differ.
 
+A parameter the header declares as an array with a length, such as `int __pipedes[2]`, is written as a pointer to that array: `pipe2 :: (__pipedes: *[2] s32, __flags: s32)`, so `pipe2(*fds, 0)` with `fds: [2] s32` type-checks. An array with no length (`int values[]`) is a pointer to its element, `int grid[2][3]` is a pointer to the whole `[2] [3] s32`, and `int rows[][3]` is a pointer to one row, `*[3] s32`. Struct members keep their arrays.
+
 The output is formatted with the checkout's `jaifmt` (`--formatter` picks another).
 
 `declarations.jai` is generated from the host's C headers and serves every system but Windows. A module whose types change on Windows, where `long` is 32 bits, also gets `declarations/windows.jai`, generated against the MinGW-w64 C headers; its `module.jai` loads the one for the target. Those modules are listed in `WINDOWS` in `generate.py`, and generating them needs `x86_64-w64-mingw32-gcc` on `PATH`.

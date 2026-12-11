@@ -4071,7 +4071,7 @@ ASurfaceTexture_updateTexImage :: (st: *ASurfaceTexture) -> s32 #c_call #foreign
 // - st: A ASurfaceTexture reference acquired with ASurfaceTexture_fromSurfaceTexture()
 // - mtx: the array into which the 4x4 matrix will be stored. The array must have exactly
 //     16 elements.
-ASurfaceTexture_getTransformMatrix :: (st: *ASurfaceTexture, mtx: *float32) -> void #c_call #foreign libandroid;
+ASurfaceTexture_getTransformMatrix :: (st: *ASurfaceTexture, mtx: *[16] float32) -> void #c_call #foreign libandroid;
 // Retrieve the timestamp associated with the texture image set by the most recent call to
 // updateTexImage.
 //
@@ -12654,7 +12654,7 @@ cryptoinfo_pattern_t :: struct {
 // encryption in ISO base media file format files".
 //
 // Available since API level 21.
-AMediaCodecCryptoInfo_new :: (numsubsamples: s32, key: *u8, iv: *u8, mode: cryptoinfo_mode_t, clearbytes: *u64, encryptedbytes: *u64) -> *AMediaCodecCryptoInfo #c_call #foreign libmediandk;
+AMediaCodecCryptoInfo_new :: (numsubsamples: s32, key: *[16] u8, iv: *[16] u8, mode: cryptoinfo_mode_t, clearbytes: *u64, encryptedbytes: *u64) -> *AMediaCodecCryptoInfo #c_call #foreign libmediandk;
 // Delete an AMediaCodecCryptoInfo created previously with AMediaCodecCryptoInfo_new, or obtained
 // from AMediaExtractor.
 //
