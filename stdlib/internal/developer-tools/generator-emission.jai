@@ -65,6 +65,37 @@ ge_comment_body :: (line: string) -> string {
     return trim_right(line, " \t\r");
 }
 
+// Whether `word` is made of fence characters only (`-`, `=`, `_`, `~`, `#`, `+` and `*`) and is at least three long.
+ge_is_fence_word :: (word: string) -> bool {
+    if word.count < 3 return false;
+
+    for c: word if c != #char "-" && c != #char "=" && c != #char "_" && c != #char "~" && c != #char "#" && c != #char "+" && c != #char "*" return false;
+
+    return true;
+}
+
+// `text`, a trimmed line of a comment, without the fence a header draws around its section titles: `/*-**** Title ****/`
+// leaves `Title`. A line that is only a fence, or the `*` and `**` left of `/***` and `***/` once their markers are cut,
+// is empty.
+ge_strip_comment_fences :: (text: string) -> string {
+    if !text.count return text;
+
+    stars := true;
+    for c: text if c != #char "*" stars = false;
+
+    if stars || ge_is_fence_word(text) return "";
+
+    result := text;
+    space := find_index_from_left(result, #char " ");
+
+    if space > 0 && ge_is_fence_word(slice(result, 0, space)) result = trim_left(slice(result, space, result.count - space));
+
+    space = find_index_from_right(result, #char " ");
+    if space > 0 && ge_is_fence_word(slice(result, space + 1, result.count - space - 1)) result = trim_right(slice(result, 0, space));
+
+    return result;
+}
+
 // Paragraphs wrap at words; list continuations stay inside their Markdown item.
 ge_comment_paragraph :: (builder: *String_Builder, paragraph: *String_Builder, width: int) {
     text := builder_to_string(paragraph);
@@ -157,6 +188,19 @@ ge_comment_text :: (raw: string, width: int, blocks := true) -> string {
 
     for body: bodies {
         text := trim(body);
+
+        // The decoration of a header's section titles carries no text, and would be joined to the line next to it.
+        if !code && !fenced && !(blocks && (begins_with(body, "    ") || begins_with(body, "\t"))) {
+            plain := ge_strip_comment_fences(text);
+
+            if !plain.count && text.count {
+                ge_comment_paragraph(*output, *paragraph, width);
+                continue;
+            }
+
+            text = plain;
+        }
+
         tagged := begins_with(text, "@") || begins_with(text, "\\");
         tag, rest: string;
 
@@ -305,6 +349,9 @@ ge_prefix_comment :: (builder: *String_Builder, comment: Notes.Note, indent: boo
     text := ge_comment_text(comment.text, max(1, width - depth * TAB_STRING.count - 3));
 
     defer free(text);
+    // A comment that only fenced off a section has no text left.
+    if !text.count return;
+
     lines := split(text, "\n");
 
     defer array_free(lines);
@@ -336,6 +383,8 @@ ge_postfix_comment :: (builder: *String_Builder, comment: Notes.Note) {
     text := ge_comment_text(comment.text, width - 3, blocks = false);
 
     defer free(text);
+    if !text.count return;
+
     append(builder, " // ");
     for byte: text append(builder, ifx byte == #char "\n" then #char " " else byte);
 }
