@@ -183,8 +183,6 @@ catalog! {
             "`#library,link_always \"x\";` written without a name";
         IfxThenSemicolon = "ifx-then-semicolon", Error,
             "`#ifx c then a; else b;`";
-        AddressOfLiteral = "address-of-struct-literal", Error,
-            "`*T.{...}`, the address of a struct literal";
         FloatExponent = "float-exponent-without-fraction", Error,
             "a decimal float literal with an exponent and no fraction: `1e20`";
         StructAlign = "struct-align-directive", Error,

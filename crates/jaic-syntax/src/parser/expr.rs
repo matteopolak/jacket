@@ -206,21 +206,6 @@ impl Parser<'_> {
             ));
         }
 
-        // `*T.{..}` is a pointer to a struct literal here, not the
-        // pointer type `*T` followed by a literal.
-        if op == UnOp::Star
-            && !operand.parenthesized()
-            && matches!(
-                &operand.kind,
-                ExprKind::StructLit {
-                    ty: Some(_),
-                    ..
-                }
-            )
-        {
-            self.note_lenient(crate::diagnostics::Code::AddressOfLiteral, span);
-        }
-
         Ok(mk(ExprKind::Unary(op, Box::new(operand)), span))
     }
 

@@ -194,16 +194,6 @@ impl Compiler {
                     Some("remove the `;`: `#ifx c then a else b;`".to_string()),
                     Some((String::new(), Applicability::MachineApplicable)),
                 ),
-                Code::AddressOfLiteral => {
-                    let operand = text.strip_prefix('*').unwrap_or(&text);
-
-                    (
-                        format!("`{text}` reads as a pointer type followed by a literal"),
-                        "this takes the address of the literal here",
-                        Some(format!("write `*({operand})` to take the address of the literal")),
-                        Some((format!("*({operand})"), Applicability::MachineApplicable)),
-                    )
-                }
                 Code::FloatExponent => {
                     let portable = text.replacen(['e', 'E'], ".0e", 1);
 

@@ -258,30 +258,12 @@ fn a_semicolon_before_else_in_a_static_ifx_is_rejected() {
 }
 
 #[test]
-fn the_address_of_a_struct_literal_is_rejected() {
-    let text = rejected_in_the_program_and_in_a_module(
-        Code::AddressOfLiteral,
-        "T :: struct { a: int; }
-        main :: () { p := *T.{1}; }",
-        "T :: struct { a: int; }
-        go :: () { p := *T.{1}; }",
-    );
-
-    assert!(
-        text.contains("`*T.{1}` reads as a pointer type followed by a literal"),
-        "{text}"
-    );
-    assert!(text.contains("write `*(T.{1})`"), "{text}");
-}
-
-#[test]
 fn the_portable_spellings_are_accepted() {
     for leniency in [
         Code::PlaceDirective,
         Code::ForeignLibrary,
         Code::UnnamedLibrary,
         Code::IfxThenSemicolon,
-        Code::AddressOfLiteral,
     ] {
         let found = rejections(
             "T :: struct { a: int; b: int; #overlay(a) c: u8; }
