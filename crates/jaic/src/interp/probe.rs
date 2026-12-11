@@ -486,59 +486,26 @@ mod sys {
 mod sys {
     use std::ffi::c_void;
 
-    #[repr(C)]
-    struct MemoryBasicInformation {
-        base: *mut c_void,
-        allocation_base: *mut c_void,
-        allocation_protect: u32,
-        partition_id: u16,
-        region_size: usize,
-        state: u32,
-        protect: u32,
-        kind: u32,
-    }
-
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn GetCurrentProcess() -> *mut c_void;
-
-        fn ReadProcessMemory(
-            process: *mut c_void,
-            address: *const c_void,
-            buffer: *mut c_void,
-            size: usize,
-            copied: *mut usize,
-        ) -> i32;
-
-        fn WriteProcessMemory(
-            process: *mut c_void,
-            address: *mut c_void,
-            buffer: *const c_void,
-            size: usize,
-            copied: *mut usize,
-        ) -> i32;
-
-        fn VirtualQuery(
-            address: *const c_void,
-            info: *mut MemoryBasicInformation,
-            length: usize,
-        ) -> usize;
-    }
-
-    const MEM_COMMIT: u32 = 0x1000;
-    const PAGE_NOACCESS: u32 = 0x01;
-    const PAGE_GUARD: u32 = 0x100;
+    use windows_sys::Win32::System::Diagnostics::Debug::{ReadProcessMemory, WriteProcessMemory};
+    use windows_sys::Win32::System::Memory::{
+        MEM_COMMIT, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY,
+        PAGE_GUARD, PAGE_NOACCESS, PAGE_READWRITE, PAGE_WRITECOPY, VirtualQuery,
+    };
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
     /// Protections that allow writing: read-write, write-copy and their executable forms.
-    const WRITABLE: u32 = 0x04 | 0x08 | 0x40 | 0x80;
+    const WRITABLE: u32 =
+        PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
 
     pub(super) fn copy(src: u64, dst: u64, len: usize, write: bool) -> bool {
         let mut copied = 0;
-        // SAFETY: these APIs validate program addresses in the kernel and report faults.
-        let status = unsafe {
-            let process = GetCurrentProcess();
-
-            if write {
+        // The calling process's pseudo handle: a constant, valid for any call that takes it.
+        // SAFETY: `GetCurrentProcess` has no preconditions.
+        let process = unsafe { GetCurrentProcess() };
+        let status = if write {
+            // SAFETY: the kernel checks that the destination is writable program memory and
+            // reports a fault as failure; `src` is the caller's buffer of `len` bytes.
+            unsafe {
                 WriteProcessMemory(
                     process,
                     dst as *mut c_void,
@@ -546,7 +513,11 @@ mod sys {
                     len,
                     &raw mut copied,
                 )
-            } else {
+            }
+        } else {
+            // SAFETY: the kernel checks that the source is readable program memory and reports
+            // a fault as failure; `dst` is the caller's buffer of `len` bytes.
+            unsafe {
                 ReadProcessMemory(
                     process,
                     src as *const c_void,
@@ -563,20 +534,20 @@ mod sys {
     /// The pages around `at` that are committed, readable and (if asked) writable like it is.
     pub(super) fn region(at: u64, write: bool) -> Option<(u64, u64)> {
         // SAFETY: an all-zero struct of plain fields is valid; VirtualQuery fills it.
-        let mut info: MemoryBasicInformation = unsafe { std::mem::zeroed() };
-        let size = std::mem::size_of::<MemoryBasicInformation>();
+        let mut info: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
+        let size = std::mem::size_of::<MEMORY_BASIC_INFORMATION>();
 
         // SAFETY: VirtualQuery accepts any address and writes at most `size` bytes.
         if unsafe { VirtualQuery(at as *const c_void, &raw mut info, size) } != size {
             return None;
         }
 
-        let allowed = info.state == MEM_COMMIT
-            && info.protect & (PAGE_NOACCESS | PAGE_GUARD) == 0
-            && (!write || info.protect & WRITABLE != 0);
-        let start = info.base as u64;
+        let allowed = info.State == MEM_COMMIT
+            && info.Protect & (PAGE_NOACCESS | PAGE_GUARD) == 0
+            && (!write || info.Protect & WRITABLE != 0);
+        let start = info.BaseAddress as u64;
 
-        allowed.then_some((start, start + info.region_size as u64))
+        allowed.then_some((start, start + info.RegionSize as u64))
     }
 }
 

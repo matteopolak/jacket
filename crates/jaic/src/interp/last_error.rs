@@ -100,11 +100,7 @@ pub(super) mod program {
 
 #[cfg(windows)]
 mod os {
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn SetLastError(code: u32);
-        fn GetLastError() -> u32;
-    }
+    use windows_sys::Win32::Foundation::{GetLastError, SetLastError};
 
     pub(in crate::interp) fn get() -> u32 {
         // SAFETY: GetLastError only reads the calling thread's error slot.

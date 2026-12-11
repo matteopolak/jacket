@@ -632,24 +632,7 @@ mod sys {
         fn _msize(ptr: *mut c_void) -> usize;
     }
 
-    /// `MEMORYSTATUSEX`.
-    #[repr(C)]
-    struct MemoryStatus {
-        length: u32,
-        load: u32,
-        total_physical: u64,
-        available_physical: u64,
-        total_page_file: u64,
-        available_page_file: u64,
-        total_virtual: u64,
-        available_virtual: u64,
-        available_extended: u64,
-    }
-
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn GlobalMemoryStatusEx(status: *mut MemoryStatus) -> i32;
-    }
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 
     pub(super) fn write_stderr(bytes: &[u8]) {
         let _ = std::io::stderr().write_all(bytes);
@@ -661,23 +644,23 @@ mod sys {
 
     /// Bytes of physical memory, or 0 when the system does not say.
     pub(super) fn physical_memory() -> usize {
-        let mut status = MemoryStatus {
-            length: size_of::<MemoryStatus>() as u32,
-            load: 0,
-            total_physical: 0,
-            available_physical: 0,
-            total_page_file: 0,
-            available_page_file: 0,
-            total_virtual: 0,
-            available_virtual: 0,
-            available_extended: 0,
+        let mut status = MEMORYSTATUSEX {
+            dwLength: size_of::<MEMORYSTATUSEX>() as u32,
+            dwMemoryLoad: 0,
+            ullTotalPhys: 0,
+            ullAvailPhys: 0,
+            ullTotalPageFile: 0,
+            ullAvailPageFile: 0,
+            ullTotalVirtual: 0,
+            ullAvailVirtual: 0,
+            ullAvailExtendedVirtual: 0,
         };
 
         // SAFETY: `status` is a writable `MEMORYSTATUSEX` whose `length` is set, as the call needs.
         if unsafe { GlobalMemoryStatusEx(&raw mut status) } == 0 {
             0
         } else {
-            status.total_physical as usize
+            status.ullTotalPhys as usize
         }
     }
 
