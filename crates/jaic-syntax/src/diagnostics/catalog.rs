@@ -304,7 +304,7 @@ catalog! {
 
     "lexer" => {
         LexUnterminatedNote = "lex-unterminated-note", Error,
-            "a note's `(` or quote is not closed";
+            "a note's bracket or quote is not closed";
         LexUnexpectedCharacter = "lex-unexpected-character", Error,
             "unexpected character `<…>`";
         LexUnterminatedBlockComment = "lex-unterminated-block-comment", Error,

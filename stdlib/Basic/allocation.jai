@@ -196,7 +196,7 @@ is_zero_default :: ($T: Type) -> bool {
 // - initialize: set to `false` to skip setting the default; the bytes are then whatever the allocator returned.
 // - initialized: deprecated, use `initialize`. It is the last parameter, so positional calls never reach it.
 // Sources: [@jblow-2014-10-31-demo-base-language-compile-time-execution, 0:21:33], [@demonkingswarn/dix, module.jai:60], [@dinkelspiel/lavender, src/compositor/layout.jai:67]
-New :: ($T: Type, $initialize := true, $initialized := true @deprecated ) -> *T {
+New :: ($T: Type, $initialize := true, $initialized := true @deprecated) -> *T {
     memory := cast(*T) alloc(size_of(T));
 
     assert(memory != null);
@@ -222,7 +222,7 @@ New :: ($T: Type, $initialize := true, $initialized := true @deprecated ) -> *T 
 // - initialize: set to `false` to leave the elements as the allocator returned them.
 // - initialized: deprecated, use `initialize`. It is the last parameter, so positional calls never reach it.
 // Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:34:05], [@mimhufford/adventofcode, 2015/06.jai:4], [@rluba/jai-postgres, module.jai:75]
-NewArray :: (count: s64, $T: Type, $initialize := true, alignment: s32 = -1, $initialized := true @deprecated ) -> (result: [] T, unaligned_base: *void) {
+NewArray :: (count: s64, $T: Type, $initialize := true, alignment: s32 = -1, $initialized := true @deprecated) -> (result: [] T, unaligned_base: *void) {
     assert(count >= 0);
     desired := cast(s64) alignment;
     if desired < 0 desired = align_of(T);

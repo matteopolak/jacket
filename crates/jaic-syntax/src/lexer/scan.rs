@@ -69,6 +69,46 @@ fn skip_string(src: &[u8], mut at: usize) -> usize {
     at
 }
 
+/// Where the text of a note ends, given the position just after its `@`. The text stops at
+/// whitespace, at `,` or `;`, and at a `)`, `]` or `}` that closes nothing the note opened. A `(`,
+/// `[` or `{` starts a group that runs, spaces and strings included, to its closer.
+/// `Err` carries the end of the line when a group is still open there.
+fn note_end(src: &[u8], from: usize) -> Result<usize, usize> {
+    let mut closers: Vec<u8> = Vec::new();
+    let mut at = from;
+
+    while at < src.len() {
+        let b = src[at];
+
+        if closers.is_empty() {
+            if b.is_ascii_whitespace() || matches!(b, b',' | b';' | b')' | b']' | b'}') {
+                break;
+            }
+        } else if b == b'\n' {
+            return Err(at);
+        }
+
+        match b {
+            b'(' => closers.push(b')'),
+            b'[' => closers.push(b']'),
+            b'{' => closers.push(b'}'),
+            b')' | b']' | b'}' if closers.last() == Some(&b) => {
+                closers.pop();
+            }
+            b'"' if !closers.is_empty() => at = skip_string(src, at + 1).min(src.len() - 1),
+            _ => {}
+        }
+
+        at += 1;
+    }
+
+    if closers.is_empty() {
+        Ok(at)
+    } else {
+        Err(at)
+    }
+}
+
 /// Which bytes can continue an identifier: letters, digits, `_` and every non-ASCII byte. A table
 /// lookup, since identifiers are most of what the lexer reads.
 static IDENT_CHAR: [bool; 256] = {
@@ -336,8 +376,8 @@ impl<'a> Lexer<'a> {
                 }
             } else if c == b'@' {
                 self.at += 1;
-                // A note is every character up to the next whitespace, whatever it is
-                // (`@range(1,64)`, `@short=j`; also a `;` or `{` that follows it directly).
+                // A note's text ends at whitespace, `,`, `;` or an unmatched closing bracket;
+                // brackets it opens itself hold whatever they enclose (`@range(1, 64)`).
                 let from = self.at;
 
                 // The corpus's working programs write help text as `@"?If set ..."` (Argparse
@@ -352,12 +392,18 @@ impl<'a> Lexer<'a> {
                     continue;
                 }
 
-                while self.at < self.src.len() && !self.src[self.at].is_ascii_whitespace() {
-                    if self.src[self.at] == b'(' {
-                        // A call-style note reads to its matching `)`, spaces and all.
-                        self.note_parens(start)?;
-                    } else {
-                        self.at += 1;
+                match note_end(self.src, self.at) {
+                    Ok(end) => self.at = end,
+                    Err(end) => {
+                        self.at = end;
+
+                        return Err(self
+                            .err(
+                                Code::LexUnterminatedNote,
+                                start,
+                                "a note's bracket is not closed on its line",
+                            )
+                            .with_help("close the bracket, or write the note without one"));
                     }
                 }
 
@@ -401,38 +447,6 @@ impl<'a> Lexer<'a> {
                 }
             }
         }
-    }
-
-    /// Steps over the parenthesised part of a note, from its `(` to the matching `)`: nested
-    /// parentheses count and a string literal inside is skipped whole. It must close on its line.
-    fn note_parens(&mut self, start: usize) -> Result<(), Diagnostic> {
-        let mut depth = 0usize;
-
-        while self.at < self.src.len() && self.src[self.at] != b'\n' {
-            match self.src[self.at] {
-                b'(' => depth += 1,
-                b')' => {
-                    depth -= 1;
-
-                    if depth == 0 {
-                        self.at += 1;
-                        return Ok(());
-                    }
-                }
-                b'"' => self.at = skip_string(self.src, self.at + 1).min(self.src.len() - 1),
-                _ => {}
-            }
-
-            self.at += 1;
-        }
-
-        Err(self
-            .err(
-                Code::LexUnterminatedNote,
-                start,
-                "a note's `(` is not closed on its line",
-            )
-            .with_help("close the parenthesis, or write the note without one"))
     }
 
     /// Follows the nesting of braces so a file-level `#if` can be recognized, and steps over
@@ -513,10 +527,9 @@ impl<'a> Lexer<'a> {
                     if src.get(at + 1) == Some(&b'"') {
                         at = skip_string(src, at + 2);
                     } else {
-                        // A note runs to the next whitespace, whatever it holds.
-                        while at + 1 < src.len() && !src[at + 1].is_ascii_whitespace() {
-                            at += 1;
-                        }
+                        at = match note_end(src, at + 1) {
+                            Ok(end) | Err(end) => end - 1,
+                        };
                     }
                 }
                 b'/' if src.get(at + 1) == Some(&b'/') => {
