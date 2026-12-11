@@ -6,6 +6,7 @@ Running the checks themselves needs the source-built tools; see that module's do
 import importlib
 import os
 import platform
+import re
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -53,6 +54,20 @@ class Listing(unittest.TestCase):
         driven = dev_common.ROOT / "stdlib/Iprof/tests/driven"
         programs = {path.stem for path in driven.glob("*.jai") if not path.stem.endswith("-input")}
         self.assertEqual(programs - set(suite.CASES), set(), "add it to CASES in check_developer_tools.py")
+
+    def test_every_driven_program_is_run_by_something(self):
+        from developer_checks import check_developer_driven as driven
+
+        entries, claimed = driven.unclaimed_programs()
+        unclaimed = set(entries) - claimed
+        self.assertTrue(unclaimed, "the driven check found no programs to run")
+        planned = {name for name, _ in driven.plan(entries, claimed)}
+        self.assertEqual(unclaimed - planned, set(), "a driven program is neither run nor listed")
+        for pattern, reason in driven.NOT_RUN:
+            self.assertTrue(reason)
+            self.assertTrue(
+                any(re.search(pattern, name) for name in unclaimed), f"NOT_RUN pattern matches no program: {pattern}"
+            )
 
     def test_a_check_runs_once_however_many_tests_need_it(self):
         calls = []
