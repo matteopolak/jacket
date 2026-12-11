@@ -60,6 +60,7 @@
   },
   "Extensions/Postgres": {
     "deny": {
+      "scram_client_proof": "runs PBKDF2 for as many rounds as `iterations` says, so generated counts only measure how long hashing takes; tests/offline.jai checks the RFC 7677 example at its fixed round count",
       "scram_secret": "runs PBKDF2 for as many rounds as `iterations` says, so generated counts only measure how long hashing takes; tests/offline.jai checks the secret at a fixed round count"
     },
     "hooks": "properties/Postgres.jai",
