@@ -672,3 +672,33 @@ fn code_the_target_skips_is_described_by_the_same_other_target_whatever_was_aske
         assert_eq!(hover("a := x"), shared);
     });
 }
+
+#[test]
+fn a_blank_line_typed_after_a_modify_procedure_keeps_the_colors_of_its_body() {
+    on_big_stack(|| {
+        let before =
+            include_str!("../../../tests/corpus/positive/modify-poly-struct-type-info.jai");
+        let at = before.rfind('}').unwrap();
+        let mut after = before.to_string();
+        after.insert_str(at, "   \n");
+        let mut edited = open(before);
+        let _ = edited.semantic_tokens(&uri());
+        edited
+            .change(
+                &uri(),
+                2,
+                &[TextChange {
+                    range: None,
+                    range_length: None,
+                    text: after.clone(),
+                }],
+            )
+            .unwrap();
+        let fresh = open(&after);
+
+        assert_eq!(
+            edited.semantic_tokens(&uri()).unwrap(),
+            fresh.semantic_tokens(&uri()).unwrap()
+        );
+    });
+}
