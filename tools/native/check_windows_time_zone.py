@@ -126,7 +126,7 @@ def main():
     if built:
         run(
             "jai-format",
-            [formatter, "--check", ROOT / "stdlib/Windows/declarations.jai", FIXTURE],
+            [formatter, "--check", *sorted((ROOT / "stdlib/Windows/declarations").glob("windows-*.jai")), FIXTURE],
         )
         for cpu in ["x64", "arm64"]:
             run(
@@ -147,7 +147,7 @@ def main():
                     FIXTURE,
                     "--manifest",
                     work / ("lint-" + cpu + ".json"),
-                    ROOT / "stdlib/Windows/declarations.jai",
+                    ROOT / "stdlib/Windows/declarations" / ("windows-" + cpu + ".jai"),
                     FIXTURE,
                 ],
             )

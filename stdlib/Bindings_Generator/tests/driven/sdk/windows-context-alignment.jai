@@ -1,3 +1,4 @@
+// test: only(.X64)
 W :: #import "Windows";
 
 #assert size_of(W.M128A) == 16;
