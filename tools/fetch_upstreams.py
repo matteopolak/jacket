@@ -1065,7 +1065,9 @@ def fetch_missing_blobs(cache: Path, revision: str) -> None:
     if needed:
         subprocess.run(
             [
-                "git", "--git-dir", str(cache), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
+                # Without the noop negotiation the client advertises the commit it holds, and the
+                # server leaves out the blobs it takes the client to have through that commit.
+                "git", "--git-dir", str(cache), "-c", "fetch.negotiationAlgorithm=noop", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
                 "--recurse-submodules=no", "--filter=blob:none", "--stdin", "origin",
             ],
             # Bytes, so Windows does not turn each newline into CRLF and git read the CR as part of the id.

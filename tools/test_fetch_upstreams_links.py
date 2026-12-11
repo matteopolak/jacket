@@ -169,6 +169,8 @@ class PinnedBlobsTests(unittest.TestCase):
         # Bytes, not text: a text pipe writes CRLF on Windows and git reads the CR as part of the id.
         self.assertFalse(run.call_args.kwargs.get("text"))
         self.assertIn("--stdin", run.call_args.args[0])
+        # A negotiating fetch tells GitHub the clone holds the commit, and it then sends none of its blobs.
+        self.assertIn("fetch.negotiationAlgorithm=noop", run.call_args.args[0])
         size_read = next(i for i, args in enumerate(calls) if "-l" in args)
         self.assertEqual(calls[0][0], "ls-tree")
         self.assertLess(size_read, len(calls))
