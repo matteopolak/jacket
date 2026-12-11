@@ -44,6 +44,11 @@
     "hooks": "properties/Hash.jai",
     "known": {}
   },
+  "Hash_Table": {
+    "deny": {
+      "next_power_of_two": "documented to fail an assert when the power of two would not fit an int"
+    }
+  },
   "Crc": {
     "deny": {},
     "known": {}
