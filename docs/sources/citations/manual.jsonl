@@ -4,6 +4,7 @@
 {"declaration": "Basic.__temporary_allocator", "key": "davidcolson/photon", "locator": "modules/uniform/parse.jai:264", "tier": "code", "date": "2026-11-19"}
 {"declaration": "Basic.__temporary_allocator", "key": "rluba/jai-date", "locator": "example.jai:8", "tier": "code", "date": "2026-01-27"}
 {"declaration": "Basic.get_time", "key": "cakez77/terraria_clone", "locator": "terraria_clone.jai:53", "tier": "code", "date": "2024-01-05"}
+{"declaration": "Basic.operator!", "key": "fda0/treasure", "locator": "src/baker/baker_main.jai:251", "tier": "code", "date": "2026-01-13"}
 {"declaration": "Check.get_plugin", "key": "irvingwash/mechjet", "locator": "build.jai:11", "tier": "code", "date": "2026-10-15"}
 {"declaration": "Check.get_plugin", "key": "okmatija/prizm", "locator": "first.jai:137", "tier": "code", "date": "2025-09-06"}
 {"declaration": "Compiler.Build_Output_Type", "key": "kevinw/jai-shooter", "locator": "first.jai:26", "tier": "code", "date": "2020-11-05"}
