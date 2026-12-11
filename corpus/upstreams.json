@@ -140,11 +140,11 @@
     },
     {
       "repository": "SogoCZE/jai_parser",
-      "revision": "67919fa143b0359993dc3319de980321773080a0",
-      "latest_jai_change": "2026-12-07T01:49:13+01:00",
-      "source_of_truth": "https://github.com/SogoCZE/jai_parser/tree/67919fa143b0359993dc3319de980321773080a0",
+      "revision": "0b10c77ab27589dc19d89b4394fff218daffa80a",
+      "latest_jai_change": "2026-08-29T07:58:31+02:00",
+      "source_of_truth": "https://github.com/SogoCZE/jai_parser/tree/0b10c77ab27589dc19d89b4394fff218daffa80a",
       "selection": "recent-source",
-      "file_count": 47
+      "file_count": 45
     },
     {
       "repository": "ostef/Linalg",
