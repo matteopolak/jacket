@@ -1,7 +1,7 @@
 name: release
 # Builds jacket, jaic, jailsp, jailint and jaifmt for macOS (Apple silicon and Intel), Linux (x86-64 and arm64) and
 # Windows (x86-64 and arm64), optimized with PGO (except macOS Intel and Windows arm64) and BOLT on Linux x86-64
-# (tools/dev/build_pgo.py, docs/tools/releases.md).
+# (tools/dev/build_pgo.py, docs/tools/releases.md). The Linux builds include TPDE (`-backend tpde`).
 # A `v*` tag push builds and publishes the matching compiler version. Manual runs from the default
 # branch also require a tag matching that workflow revision's Cargo version. Historical releases
 # are rebuilt by dispatching each historical workflow from its own tag, preserving its toolchain
@@ -118,11 +118,13 @@ jobs:
             runner: ubuntu-24.04
             llvm: LLVM-{version}-Linux-X64.tar.xz
             bolt: true
+            tpde: true
           # No BOLT: Ubuntu's arm64 linker adds Cortex-A53 erratum 843419 veneers, which llvm-bolt
           # refuses to keep; dropping them would break the binary on Cortex-A53 (Raspberry Pi 3).
           - name: linux-arm64
             runner: ubuntu-24.04-arm
             llvm: LLVM-{version}-Linux-ARM64.tar.xz
+            tpde: true
           - name: windows-x64
             runner: windows-2025
             llvm: clang+llvm-{version}-x86_64-pc-windows-msvc.tar.xz
@@ -204,6 +206,17 @@ jobs:
         timeout-minutes: 15
         run: |
           bash tools/ci/apt_install.sh zlib1g-dev libzstd-dev libxml2-dev libx11-dev libgl-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libwayland-dev libxkbcommon-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxinerama-dev libxss-dev libxtst-dev libdrm-dev libgbm-dev libegl-dev libudev-dev libusb-1.0-0-dev libdecor-0-dev patchelf
+      # `-backend tpde` (docs/native/tpde-backend.md): the Linux archives build TPDE into the backend
+      # library. crates/tpde-sys needs cmake and the clang and clang++ of the LLVM that is linked,
+      # which is the release archive above (its bin/ is what `llvm-config --bindir` names), so
+      # only cmake is installed here. Nothing is cached: the release builds from a clean runner.
+      - name: Install cmake and check the release's clang (TPDE)
+        if: matrix.tpde
+        timeout-minutes: 15
+        run: |
+          bash tools/ci/apt_install.sh cmake
+          cmake --version
+          "$RUNNER_TEMP/llvm/bin/clang++" --version
       # Instrumented build, training run over this repository's tests and examples, then the
       # profile-guided build into target/pgo/dist. On Linux x86-64 the result is also rewritten by
       # the llvm-bolt that ships in the official LLVM release (elsewhere: PGO only).
@@ -215,6 +228,7 @@ jobs:
           flags=()
           if [ "${{ matrix.bolt }}" = true ]; then flags=(--bolt --llvm-bin "$RUNNER_TEMP/llvm/bin"); fi
           if [ "${{ matrix.pgo }}" = false ]; then flags=(--no-pgo); fi
+          if [ "${{ matrix.tpde }}" = true ]; then flags+=(--tpde); fi
           python3 tools/dev/build_pgo.py --llvm "$llvm" --jobs 4 "${flags[@]}"
       - name: Retain PGO training evidence
         if: always()
@@ -237,6 +251,10 @@ jobs:
           NAME: ${{ matrix.name }}
           LLVM: ${{ matrix.llvm }}
         run: bash tools/ci/smoke_packaged_compiler.sh
+      # The archive's jaic compiles and runs hello with `-backend tpde` (Linux x86-64 and arm64).
+      - name: Smoke test -backend tpde with the packaged compiler
+        if: matrix.tpde
+        run: python3 tools/ci/release_smoke.py tpde --require --bin "$PWD/$PACKAGE_DIR"
       # What a user does first, on the archive that is about to be published: `jacket new`,
       # `build`, `run` and a language-server hover (the post-release smoke test's project check),
       # then that `-check` and `-interp` never open the code generation library and a build does

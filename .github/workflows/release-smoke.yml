@@ -103,6 +103,11 @@ jobs:
       - name: Bindings_Generator
         shell: bash
         run: python tools/ci/release_smoke.py bindings --bin "${{ steps.fetch.outputs.bin }}"
+      # Linux only; a release made before TPDE shipped in the archives skips.
+      - name: TPDE (-backend tpde)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: python tools/ci/release_smoke.py tpde --bin "${{ steps.fetch.outputs.bin }}"
   install-sh:
     needs: meta
     name: install.sh (${{ matrix.runner }})
