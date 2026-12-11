@@ -1228,7 +1228,8 @@ Code_Enum :: struct {
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:268], [@gufnz/jaimodules-ast_utils, module.jai:80], [@acoto87/jai-modules, meta/module.jai:140]
 Code_Directive_Run :: struct {
     using #as base: Code_Node;
-    // The procedure to run, when it is not an expression of the tree.
+    // What runs: the expression, block or condition the source wrote, or a procedure that
+    // runs with no arguments.
     procedure: *Code_Node;
     flags: Flags;
     // For `#assert`, the text of the condition and the message.

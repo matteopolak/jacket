@@ -379,7 +379,8 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
                 Basic.append(builder, " ");
             }
 
-            if n.procedure {
+            // Without the source body, `procedure` is a procedure to call.
+            if !body {
                 Basic.append(builder, "(");
                 if !print_node(builder, n.procedure, true, bodies, next) return false;
                 Basic.append(builder, ")()");

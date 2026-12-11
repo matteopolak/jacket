@@ -489,14 +489,17 @@ impl Exporter<'_> {
                 };
                 let mut rec = self.node(RecordTag::CodeDirectiveRun, node::DIRECTIVE_RUN, span);
 
-                rec.ptr(SyntaxKey::RunBody, body).str(
-                    SyntaxKey::Flags,
-                    flags
-                        .iter()
-                        .map(|flag| format!(",{}", flag.name))
-                        .collect::<String>()
-                        .as_bytes(),
-                );
+                // A walk that follows only `procedure` still reaches the code that runs.
+                rec.ptr("procedure", body)
+                    .ptr(SyntaxKey::RunBody, body)
+                    .str(
+                        SyntaxKey::Flags,
+                        flags
+                            .iter()
+                            .map(|flag| format!(",{}", flag.name))
+                            .collect::<String>()
+                            .as_bytes(),
+                    );
                 rec
             }
             E::Code(body) => {
