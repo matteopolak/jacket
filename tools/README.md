@@ -101,6 +101,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_ci_sources.py` | Check literal Rust includes against public checkout inputs before compiling. | tools |
 | `check_dependency_age.py` | Fail closed for every registry dependency, including existing lock entries. | CI, tools |
 | `check_diagnostics_covered.py` | Fail when a compiler diagnostic code has no test that expects it (docs/tools/diagnostic-coverage.md). | CI |
+| `check_glibc_floor.py` | Fail when a packaged Linux executable or library needs a newer glibc than the release floor. | CI |
 | `check_guide_files.py` | Check that a book chapter's `jai` block headed `// <path>.jai` is a stretch of that file in the chapter's examples. | tools |
 | `check_images_ui.py` | Check cross-target macros and runtime dispatch used by images and UI. | CI |
 | `check_native_libs.py` | Every native library the shipped standard library binds must come with the release archive. | tools |
@@ -130,6 +131,8 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `bindings_corpus.py` | Checks Bindings_Generator's struct sizes, alignments and field offsets against clang for pinned C libraries. | - |
+| `corpus_updates.py` | See what changed in the pinned upstream repositories, look at it, and move pins. | CI, tools |
+| `discover_upstreams.py` | List public Jai repositories the upstream corpus does not know yet. | CI |
 | `gen_http_corpus.py` | Turns the vendored llhttp fixtures (MIT) into stdlib/Extensions/Http/tests/fixtures/llhttp_cases.jai, | CI, tools |
 | `gen_json_corpus.py` | Turns the vendored JSONTestSuite cases (nst/JSONTestSuite, MIT) into stdlib/Extensions/Json/tests/fixtures/suite_cases.jai, | tools |
 | `gen_regex_corpus.py` | Writes stdlib/Extensions/Regex/tests/fixtures/differential_cases.jai: random patterns and texts, | tools |
@@ -166,6 +169,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `fetch_mini_test.py` | Fetch mini.test, the Neovim plugin tests' runner, at the commit pinned in .github/pins.json. | tools |
 | `json_bench_data.py` | Fetch the real-world inputs for `jacket bench --path stdlib/Extensions/Json`. | - |
 | `lsp_partial_edits.py` | Run source-built IDE correctness checks in timeout-isolated per-file processes. | - |
+| `move_internal_module.py` | Move a single-file module of `stdlib/internal` into the one module that imports it. | - |
 | `pre_push_clippy.py` | Clippy for the crates a push changes, and the stdlib tests its stdlib changes can affect. | hook, tools |
 | `render_packages.py` | Render the Homebrew formula and the Scoop manifest for a release from packaging/. | CI, tools |
 
@@ -189,6 +193,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_developer_debug_windows.py` | Cross-build owned Windows Debug code; never claim Windows execution on macOS. | tools |
 | `check_developer_declaration_visitors.py` | Public callable omission visitor over real canonical model/closure storage. | tools |
 | `check_developer_doc_comments.py` | Check header comment emission and the same parameter doc model used by hover. | tools |
+| `check_developer_driven.py` | Every program in `stdlib/**/tests/driven/` that no other check names, found and run by one rule. | tools |
 | `check_developer_integer_range.py` | Public signed-range checks against an original native Clang integer cross-check. | tools |
 | `check_developer_multi_input.py` | Public multiple-header bindings and C++ bridges with actual native calls. | tools |
 | `check_developer_native_abi.py` | Compare the generated libclang layouts and enum values with the official public C headers. | tools |
@@ -297,7 +302,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_windows_time_zone.py` | Cross-source Windows time-zone layout checks; actual MSVC ABI is opt-in. | CI |
 | `http_native.py` | Prepare HTTP/Io/Tls's native dependency closure using the pinned SDK builder. | CI |
 | `package_native_libs.py` | Put the native libraries a release archive needs into it, as native-libs.json and the stdlib's `@native` notes declare. | CI, tools |
-| `vendor_tpde.py` | Copy the pinned TPDE sources into `crates/tpde-sys/vendor/` (docs/native/tpde-backend.md). | - |
+| `vendor_tpde.py` | Copy the pinned TPDE sources into `crates/tpde-sys/vendor/` (docs/native/tpde-backend.md). | tools |
 | `windows_cross.py` | Cross-build Windows test programs with `jaic -os windows`, and run them on Windows. | CI, tools |
 
 ## `native_bindings/`
