@@ -23,7 +23,9 @@
     // Lets the memory debugger draw its live view.
     VISUALIZE_MEMORY_DEBUGGER := true,
     // Overwrites temporary storage when it is reset, to expose stale pointers.
-    TEMP_ALLOCATOR_OVERWRITE_MEMORY := false
+    TEMP_ALLOCATOR_OVERWRITE_MEMORY := false,
+    // Fills temporary storage with a recognizable byte when it is freed. It does what `TEMP_ALLOCATOR_OVERWRITE_MEMORY` does.
+    TEMP_ALLOCATOR_POISON_FREED_MEMORY := false
 ) {
     #scope_file
     Memory_Debugger_Interface :: Interface_Definition.Memory_Debugger_Interface;
