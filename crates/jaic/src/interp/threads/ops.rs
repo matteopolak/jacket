@@ -261,6 +261,7 @@ impl Interp {
         };
 
         self.require_callable(program, func)?;
+        self.require_running_callables(program)?;
         // The scheduler runs this thunk, not C: it gives no thread of C's a way back in.
         self.unseen_thunks.retain(|&t| t != start);
         let shared = self.shared();

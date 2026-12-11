@@ -35,6 +35,18 @@ impl Interp {
         }
     }
 
+    /// Before a managed thread starts, the code its creator goes on to run must be ready too:
+    /// a missing body cannot be waited for while another thread runs.
+    pub(super) fn require_running_callables(&mut self, program: &Program) -> Res<()> {
+        for k in 0..self.calls.len() {
+            let function = self.calls[k].0;
+
+            self.require_callable(program, function)?;
+        }
+
+        Ok(())
+    }
+
     pub(crate) fn mark_callable_ready(&mut self, function: FuncId) {
         self.ready_callables.insert(function);
     }

@@ -504,6 +504,16 @@
     ]
   },
   {
+    "name": "threads-started-in-run",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "native Thread public module guard and synchronization"
+    ]
+  },
+  {
     "name": "threads-switch-while-locked",
     "unsupported_modes": [
       "wasm-interp",
