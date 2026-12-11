@@ -123,6 +123,20 @@ class CaseTests(unittest.TestCase):
         repo = sel.repositories(cases[:1])[0]
         self.assertTrue(cu.covering_cases([repo], cases))
 
+    def test_the_sweep_runs_a_program_with_the_cases_in_its_environment(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(cu, "output_dir", return_value=Path(folder)), \
+                mock.patch.object(cu.subprocess, "run") as run:
+            Path(folder, "before.json").write_text("[]")
+            run.side_effect = lambda *a, **k: Path(folder, "before.json").write_text("[]")
+            cu.run_sweep("jaic", [{"id": "a"}], "before")
+        args, kwargs = run.call_args
+        self.assertEqual(args[0][0], "python3")
+        self.assertEqual(kwargs["env"]["JAIC_UPSTREAM_CASES"], str(Path(folder, "cases.json")))
+
 
 if __name__ == "__main__":
     unittest.main()

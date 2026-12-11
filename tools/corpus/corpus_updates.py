@@ -298,17 +298,25 @@ def covering_cases(repos: list[str], cases: list[dict]) -> list[dict]:
     return [c for c in cases if "disabled" not in c and wanted & set(select_upstream_cases.repositories([c]))]
 
 
-def sweep_command(jaic: str, cases_file: Path | None, results: Path | None = None) -> str:
-    """The command that runs a case file inside the sandbox.
+def sweep_args(jaic: str, results: Path | None = None) -> list[str]:
+    """The arguments that run the sweep over the upstream cases (the case file comes from the environment).
+
+    >>> sweep_args("target/release/jaic", Path("r.json"))[-4:]
+    ['target/release/jaic', '--results', 'r.json', 'upstream']
+    """
+    parts = ["python3", "tools/differential/jaic_sweep.py", "--jaic", jaic]
+    if results:
+        parts += ["--results", str(results)]
+    return parts + ["upstream"]
+
+
+def sweep_command(jaic: str, cases_file: Path, results: Path | None = None) -> str:
+    """The shell command that runs a case file inside the sandbox.
 
     >>> sweep_command("target/release/jaic", Path("c.json"))
     'JAIC_UPSTREAM_CASES=c.json python3 tools/differential/jaic_sweep.py --jaic target/release/jaic upstream'
     """
-    parts = [f"JAIC_UPSTREAM_CASES={cases_file}"] if cases_file else []
-    parts += ["python3", "tools/differential/jaic_sweep.py", "--jaic", jaic]
-    if results:
-        parts += ["--results", str(results)]
-    return " ".join(parts + ["upstream"])
+    return " ".join([f"JAIC_UPSTREAM_CASES={cases_file}", *sweep_args(jaic, results)])
 
 
 def run_sweep(jaic: str, cases: list[dict], label: str) -> dict[str, str]:
@@ -318,7 +326,7 @@ def run_sweep(jaic: str, cases: list[dict], label: str) -> dict[str, str]:
     cases_file, results = folder / "cases.json", folder / f"{label}.json"
     cases_file.write_text(json.dumps(cases, indent=1))
     results.unlink(missing_ok=True)
-    subprocess.run(sweep_command(jaic, cases_file, results).split(), cwd=ROOT, check=False,
+    subprocess.run(sweep_args(jaic, results), cwd=ROOT, check=False,
                    env={**os.environ, "JAIC_UPSTREAM_CASES": str(cases_file)})
     if not results.exists():
         raise SystemExit(f"the sweep wrote no results ({results})")
