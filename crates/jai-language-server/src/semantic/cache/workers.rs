@@ -35,6 +35,15 @@ impl Workers {
         }
     }
 
+    /// Every compile in hand of the program `root` stops.
+    pub(super) fn stop_program(&mut self, root: &Path) {
+        for pending in &mut self.pending {
+            if pending.out.root() == root {
+                pending.drop_result();
+            }
+        }
+    }
+
     /// `path` changed on disk (`topology`: files appeared or went away): a compile in hand that
     /// read it is dropped when it comes back, as a kept one is.
     pub(super) fn changed(&mut self, path: &Path, topology: bool) {
@@ -95,6 +104,20 @@ enum Out {
         root: PathBuf,
         dirs: Vec<PathBuf>,
     },
+}
+
+impl Out {
+    fn root(&self) -> &Path {
+        match self {
+            Out::Compile(started) => &started.root,
+            Out::Lent {
+                root, ..
+            }
+            | Out::Settle {
+                root, ..
+            } => root,
+        }
+    }
 }
 
 impl Pending {

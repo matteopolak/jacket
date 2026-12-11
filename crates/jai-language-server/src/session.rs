@@ -258,6 +258,8 @@ pub struct Session {
     /// `indexing_pending`'s last answer, which stands while a document is parsed.
     indexing_was: Cell<bool>,
     workspace_diagnostics: RefCell<workspace_diagnostics::WorkspaceDiagnostics>,
+    /// The programs the user unloaded (`unload_program`): not checked while nobody asks.
+    unloaded: std::collections::BTreeSet<PathBuf>,
     /// The lints each document's last full publication had, with the text they were for: the
     /// next compile's publication carries them (see `Session::carried_lints`).
     pub(crate) published_lints: RefCell<BTreeMap<DocumentUri, PublishedLints>>,
@@ -331,6 +333,7 @@ impl Session {
             index_counts: std::cell::Cell::default(),
             indexing_was: Cell::new(false),
             workspace_diagnostics: RefCell::default(),
+            unloaded: std::collections::BTreeSet::new(),
             published_lints: RefCell::default(),
             kept_decorations: RefCell::default(),
         }
@@ -382,6 +385,7 @@ pub use documents::Stage;
 mod indexing;
 mod navigation;
 mod parsing;
+mod programs;
 mod symbols;
 mod tokens;
 #[cfg(test)]

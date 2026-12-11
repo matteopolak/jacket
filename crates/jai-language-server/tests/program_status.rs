@@ -1,0 +1,238 @@
+//! `jai/programs`, and unloading and reloading programs: what the VS Code status bar shows and
+//! does.
+use jai_language_server::{JsonSession, Limits};
+use serde_json::{Value, json};
+use test_support::lsp::{environment, project, uri_of};
+
+fn send(json: &mut JsonSession, message: &Value) -> Vec<Value> {
+    parse(json.handle_json(&message.to_string()).unwrap())
+}
+
+fn parse(out: Vec<String>) -> Vec<Value> {
+    out.iter()
+        .map(|m| serde_json::from_str(m).unwrap())
+        .collect()
+}
+
+fn start(dir: &std::path::Path) -> JsonSession {
+    let mut json = JsonSession::with_environment(Limits::default(), environment());
+
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "capabilities": {},
+            "initializationOptions": {"programStatus": true},
+            "workspaceFolders": [{"uri": uri_of(dir).as_str(), "name": "w"}]}}),
+    );
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+    json
+}
+
+/// The transport's idle loop to its end: every message sent meanwhile.
+fn settle(json: &mut JsonSession) -> Vec<Value> {
+    let mut out = Vec::new();
+
+    for _ in 0..500 {
+        out.extend(parse(json.program_status().unwrap()));
+
+        if !json.has_background_work() {
+            out.extend(parse(json.program_status().unwrap()));
+            return out;
+        }
+
+        out.extend(parse(json.background_work().unwrap()));
+    }
+
+    panic!("background work never ended");
+}
+
+fn statuses(messages: &[Value]) -> Vec<&Value> {
+    messages
+        .iter()
+        .filter(|m| m["method"] == "jai/programs")
+        .map(|m| &m["params"])
+        .collect()
+}
+
+/// The errors last published for the closed file `name`.
+fn errors_of(messages: &[Value], name: &str) -> Option<usize> {
+    messages
+        .iter()
+        .rev()
+        .find(|m| {
+            m["method"] == "textDocument/publishDiagnostics"
+                && m["params"]["uri"]
+                    .as_str()
+                    .is_some_and(|u| u.ends_with(&format!("/{name}")))
+        })
+        .map(|m| {
+            m["params"]["diagnostics"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|d| d["severity"] == 1)
+                .count()
+        })
+}
+
+const FILES: &[(&str, &str)] = &[
+    ("jacket.toml", "[project]\nentry = [\"a.jai\", \"b.jai\"]\n"),
+    ("a.jai", "main :: () {}\n"),
+    ("b.jai", "main :: () { x: int = \"no\"; }\n"),
+];
+
+#[test]
+fn reports_the_programs_and_when_checking_ends() {
+    let dir = project("programs", FILES);
+    let mut json = start(dir.path());
+    let out = settle(&mut json);
+    let shown = statuses(&out);
+    let last = shown.last().expect("a status was sent");
+
+    assert!(shown.iter().any(|s| s["checking"] == true), "{shown:?}");
+    assert_eq!(last["checking"], false);
+    let uris: Vec<&str> = last["programs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["uri"].as_str().unwrap())
+        .collect();
+
+    assert_eq!(uris.len(), 2, "{last}");
+    assert!(uris[0].ends_with("/a.jai") && uris[1].ends_with("/b.jai"));
+    assert!(
+        last["programs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|p| p["unloaded"] == false)
+    );
+    // Nothing changed: nothing is sent again.
+    assert!(json.program_status().unwrap().is_empty());
+}
+
+#[test]
+fn unloading_a_program_stops_its_checks_until_it_is_reloaded() {
+    let dir = project("unload", FILES);
+    let b = uri_of(&dir.path().join("b.jai"));
+    let mut json = start(dir.path());
+    let out = settle(&mut json);
+
+    assert_eq!(errors_of(&out, "b.jai"), Some(1), "checked before");
+
+    let (compiles, _) = json.compile_counts();
+    let mut out = send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "jai/unloadProgram", "params": {"uri": b.as_str()}}),
+    );
+
+    out.extend(settle(&mut json));
+
+    assert_eq!(errors_of(&out, "b.jai"), Some(0), "its diagnostics go");
+    assert_eq!(
+        json.compile_counts().0,
+        compiles,
+        "nothing is compiled for it"
+    );
+    let last = statuses(&out).last().copied().cloned().unwrap();
+
+    assert_eq!(last["programs"][1]["unloaded"], true, "{last}");
+    assert_eq!(last["programs"][0]["unloaded"], false);
+
+    let mut out = send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "jai/reloadPrograms", "params": {"uri": b.as_str()}}),
+    );
+
+    out.extend(settle(&mut json));
+
+    assert_eq!(errors_of(&out, "b.jai"), Some(1), "checked again");
+    assert_eq!(
+        statuses(&out).last().unwrap()["programs"][1]["unloaded"],
+        false
+    );
+}
+
+#[test]
+fn reloading_all_reads_files_changed_without_a_notification() {
+    let dir = project("reload", FILES);
+    let mut json = start(dir.path());
+    let out = settle(&mut json);
+
+    assert_eq!(errors_of(&out, "b.jai"), Some(1));
+    std::fs::write(dir.path().join("b.jai"), "main :: () { x: int = 1; }\n").unwrap();
+
+    let mut out = send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "jai/reloadPrograms", "params": {}}),
+    );
+
+    out.extend(settle(&mut json));
+
+    assert_eq!(errors_of(&out, "b.jai"), Some(0));
+}
+
+#[test]
+fn a_reload_needs_a_file_uri() {
+    let dir = project("bad", FILES);
+    let mut json = start(dir.path());
+    let out = send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "jai/unloadProgram", "params": {}}),
+    );
+
+    assert!(
+        out.iter().any(|m| m["method"] == "window/logMessage"
+            && m["params"]["message"]
+                .as_str()
+                .is_some_and(|t| t.contains("jai/unloadProgram needs a file `uri`"))),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn an_unloaded_program_no_longer_checks_an_open_file_it_shares() {
+    let dir = project(
+        "shared",
+        &[
+            ("jacket.toml", "[project]\nentry = [\"a.jai\", \"b.jai\"]\n"),
+            (
+                "a.jai",
+                "#load \"shared.jai\";\ng :: () {}\nmain :: () { f(); }\n",
+            ),
+            ("b.jai", "#load \"shared.jai\";\nmain :: () { f(); }\n"),
+            ("shared.jai", "f :: () { g(); }\n"),
+        ],
+    );
+    let shared = uri_of(&dir.path().join("shared.jai"));
+    let b = uri_of(&dir.path().join("b.jai"));
+    let mut json = start(dir.path());
+
+    settle(&mut json);
+    let mut out = send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
+            "uri": shared.as_str(), "languageId": "jai", "version": 1,
+            "text": "f :: () { g(); }\n"}}}),
+    );
+
+    out.extend(parse(json.flush_publications().unwrap()));
+
+    assert_eq!(
+        errors_of(&out, "shared.jai"),
+        Some(1),
+        "b.jai has no `g`: {out:?}"
+    );
+
+    let mut out = send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "jai/unloadProgram", "params": {"uri": b.as_str()}}),
+    );
+
+    out.extend(parse(json.flush_publications().unwrap()));
+
+    assert_eq!(errors_of(&out, "shared.jai"), Some(0), "{out:?}");
+}

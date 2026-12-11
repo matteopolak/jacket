@@ -142,7 +142,7 @@ impl Session {
         };
 
         drop(state);
-        let entries = self.workspace_entry_set(env);
+        let entries = self.checked_entries(env);
         let index = self.index.borrow();
         let pending = entries.iter().any(|entry| {
             !done.contains(entry)
@@ -183,7 +183,7 @@ impl Session {
     fn index_workspace_entry(&self) -> Option<(usize, usize)> {
         let env = self.environment.as_ref()?;
         let generation = self.generation.get();
-        let entries = self.workspace_entry_set(env);
+        let entries = self.checked_entries(env);
 
         if self.workspace_index.borrow().generation != Some(generation) {
             *self.workspace_index.borrow_mut() = WorkspaceIndex {
