@@ -53,6 +53,7 @@ Thread_Atomics :: #import "Atomics";
 // assert(atomic_swap(*flag, 1) == 0);
 // assert(atomic_read(*flag) == 1);
 // ```
+// Sources: [@valignatev/hitboxer, modules/Looger/module.jai:126], [@gmoshkin/log_viewer, main.jai:2119]
 atomic_swap :: Thread_Atomics.atomic_swap;
 atomic_read :: Thread_Atomics.atomic_read;
 

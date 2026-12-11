@@ -1,3 +1,4 @@
+#scope_module
 // Finds the functions that take a printf format and its arguments, so that `generate_printf_wrappers` writes a
 // wrapper that takes a Jai format string instead.
 

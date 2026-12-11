@@ -160,6 +160,7 @@ swap :: inline (a: *$T, b: *T) {
 }
 
 // The older name of [swap].
+// Sources: [@ostef/vk-engine, Source/Renderer/shader.jai:312]
 Swap :: swap #deprecated;
 
 // The capital for an ASCII lower case letter `c`; any other byte is returned as it is, so non-ASCII text is

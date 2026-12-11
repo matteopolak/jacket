@@ -187,11 +187,13 @@ Generate_Bindings_Options :: struct #type_info_none {
 
 // The types of the function-like macro `name`: a parameter type or the result that is empty is the one the body gives.
 // A macro whose body is a list of statements has no result.
+#scope_module
 Function_Like_Macro_Types :: struct {
     name: string;
     parameters: [] string;
     result: string;
 }
+#scope_export
 
 // A library for the bindings to link against, as it is given in the options.
 //

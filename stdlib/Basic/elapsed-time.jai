@@ -44,6 +44,7 @@
     }
 
     // The older name of [seconds_since_init].
+    // Sources: [@cakez77/terraria_clone, terraria_clone.jai:53]
     get_time :: seconds_since_init #deprecated;
 }
 

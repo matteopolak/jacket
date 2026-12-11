@@ -15,7 +15,9 @@ Adpcm_Info :: struct {
 
 // The decoder state of one channel (the last sample and the step-table index), which
 // [IMA_ADPCM_nibble] reads and updates. A block's header sets both.
+#scope_module
 Adpcm_Channel :: State.Channel;
+#scope_export
 
 // Decodes one 4-bit code with `state`, updates `state`, and returns the new sample.
 //

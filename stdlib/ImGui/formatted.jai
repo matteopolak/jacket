@@ -8,16 +8,18 @@
 
 #scope_export
 
+// The type of the library's context, as the name `ImGuiContext` that public code gives it.
+// Sources: [@qiekn/mewlife, modules/imgui_sgpu/ui.jai:10]
 ImGuiContext :: Context;
 
-LabelText :: (label: string, format: string, args: ..Any) {
-    LabelText(temp_c_string(label), format, ..args);
-}
-
+// Starts a tree node whose id is a Jai string and whose label is a Jai format string with its arguments.
+// Sources: [@qiekn/mewlife, src/draw_imgui.jai:60]
 TreeNode :: (str_id: string, format: string, args: ..Any) -> bool {
     return TreeNode(temp_c_string(str_id), format, ..args);
 }
 
+// The same with `flags`.
+// Sources: [@okmatija/prizm, source/ui_utils.jai:351]
 TreeNodeEx :: (str_id: string, flags: TreeNodeFlags, format: string, args: ..Any) -> bool {
     return TreeNodeEx(temp_c_string(str_id), flags, format, ..args);
 }
