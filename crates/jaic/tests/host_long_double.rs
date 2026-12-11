@@ -72,6 +72,45 @@ main :: () { tiny := half(60); ok := tiny == FOLDED; }
     .unwrap();
 }
 
+/// A host whose `long double` is binary128 (arm64 Linux) computes with the same bits as
+/// `float128`, but `Long_Double` is still C's type: the target's own `long double` is meant.
+#[test]
+fn binary128_host_long_double_becomes_the_targets_long_double() {
+    compile(SOURCE, Some(WideFloat::Binary128), Some(WideFloat::X87)).unwrap();
+}
+
+#[test]
+fn binary128_host_long_double_becomes_a_float64_where_the_target_has_no_wider_one() {
+    compile(
+        "
+Ld :: #jaic_type long_double;
+half :: (n: s64) -> Ld { x: Ld = 1; for 1..n x /= 2; return x; }
+FOLDED :: #run half(60);
+#assert FOLDED * 1152921504606846976.0 == 1.0;
+main :: () { tiny: Ld = FOLDED; }
+",
+        Some(WideFloat::Binary128),
+        None,
+    )
+    .unwrap();
+}
+
+#[test]
+fn binary128_host_long_double_stays_one_type_with_float128_on_a_binary128_target() {
+    compile(
+        "
+Ld :: #jaic_type long_double;
+half :: (n: s64) -> Ld { x: Ld = 1; for 1..n x /= 2; return x; }
+FOLDED :: #run half(60);
+#assert FOLDED == half(60);
+main :: () { tiny: float128 = FOLDED; }
+",
+        Some(WideFloat::Binary128),
+        Some(WideFloat::Binary128),
+    )
+    .unwrap();
+}
+
 #[test]
 fn wide_host_result_becomes_a_float64_where_the_target_has_no_wider_long_double() {
     compile(

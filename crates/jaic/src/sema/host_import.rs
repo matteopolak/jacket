@@ -85,10 +85,12 @@ impl Importer<'_> {
                 let imported = self.ty(ty)?;
                 // A bare `long double` is converted to the target's format; inside another
                 // type it has to be the same format (`same_layout`).
-                let value = if let TypeKind::WideFloat(format @ crate::wide_float::WideFloat::X87) =
-                    *self.host.ty.types.kind(ty)
+                let value = if let TypeKind::WideFloat(
+                    format @ (crate::wide_float::WideFloat::X87
+                    | crate::wide_float::WideFloat::LongBinary128),
+                ) = *self.host.ty.types.kind(ty)
                 {
-                    self.wide_value(format, imported, value)?
+                    self.wide_value(format.format(), imported, value)?
                 } else {
                     self.same_layout(ty, imported)?;
                     self.value(value)?
@@ -259,11 +261,11 @@ impl Importer<'_> {
             }
             TypeKind::Struct(id) => self.named_struct(host, id)?,
             TypeKind::Enum(id) => self.named_enum(host, id)?,
-            // The host's x87 `long double` is not the target's type: the target's own is meant.
-            // A binary128 one is `float128`, which every target has.
-            TypeKind::WideFloat(crate::wide_float::WideFloat::X87) => {
-                self.target.long_double_type()
-            }
+            // The host's `long double` is not the target's type: the target's own is meant. A
+            // `float128` is the same type everywhere.
+            TypeKind::WideFloat(
+                crate::wide_float::WideFloat::X87 | crate::wide_float::WideFloat::LongBinary128,
+            ) => self.target.long_double_type(),
             TypeKind::Distinct(_) => {
                 return self.fail(
                     "a #run result of a distinct type cannot be used by the target program yet",

@@ -26,6 +26,7 @@ impl Compiler {
         let mut options = self.options.clone();
         let host = options.host;
 
+        options.own_long_double = host.long_double != options.long_double;
         (options.os, options.cpu, options.long_double) = (host.os, host.cpu, host.long_double);
         options.msvc = host.msvc;
         options.layout = host.layout;

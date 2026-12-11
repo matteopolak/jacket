@@ -332,6 +332,10 @@ pub struct Options {
     /// The target C compiler's `long double` when it is wider than `float64` (`None`: it is
     /// `float64`). Decides what `#jaic_type long_double` names; see `long_double_for`.
     pub long_double: Option<crate::wide_float::WideFloat>,
+    /// `long_double` is binary128 but not a `float128`: this compiler runs compile-time code of a
+    /// build whose target has another `long double`, which must stay the target's own type
+    /// when a result is imported (`host_import.rs`).
+    pub own_long_double: bool,
     /// The target's C and C++ toolchain is Microsoft's (Windows, not MinGW): a `#cpp_method`
     /// then returns a struct of any size through a hidden pointer passed after `this`.
     pub msvc: bool,
@@ -514,6 +518,7 @@ impl Options {
             stack_trace: true,
             debug_info: false,
             long_double: long_double_for(os, cpu, cfg!(target_env = "gnu")),
+            own_long_double: false,
             msvc: cfg!(target_env = "msvc"),
             dead_code: DeadCode::default(),
             entry_point: "main".into(),

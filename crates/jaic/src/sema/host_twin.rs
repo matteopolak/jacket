@@ -180,6 +180,7 @@ impl Compiler {
 
         options.os = os;
         options.cpu = cpu;
+        options.own_long_double = host.long_double != options.long_double;
         options.long_double = host.long_double;
         options.msvc = host.msvc;
         options.layout = host.layout;
