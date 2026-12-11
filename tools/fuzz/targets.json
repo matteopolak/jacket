@@ -59,7 +59,9 @@
     "known": {}
   },
   "Extensions/Postgres": {
-    "deny": {},
+    "deny": {
+      "scram_secret": "runs PBKDF2 for as many rounds as `iterations` says, so generated counts only measure how long hashing takes; tests/offline.jai checks the secret at a fixed round count"
+    },
     "hooks": "properties/Postgres.jai",
     "known": {}
   },
