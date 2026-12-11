@@ -89,7 +89,7 @@ main :: () {
     succeeded(D3D11.ID3D11Device_CreateRenderTargetView(device, cast(*D3D11.ID3D11Resource) target, null, *view), "CreateRenderTargetView");
     red := float.[1.0, 0.0, 0.0, 1.0];
 
-    D3D11.ID3D11DeviceContext_ClearRenderTargetView(immediate, view, red.data);
+    D3D11.ID3D11DeviceContext_ClearRenderTargetView(immediate, view, *red);
 
     readback_desc := texture_desc;
     readback_desc.Usage = .STAGING;
