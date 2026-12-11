@@ -142,13 +142,21 @@ now :: () -> Timestamp {
     return timestamp_from_unix_microseconds(to_microseconds(current_time_consensus() - APOLLO_TIME_FOR_JAN_1_1970));
 }
 
-// The date of a proleptic Gregorian calendar day. Year 0 is 1 BC, as in ISO 8601.
+// The date of a proleptic Gregorian calendar day. Year 0 is 1 BC, as in ISO 8601. A month or day
+// past its range rolls over into the next larger part (month 13 is January of the next year, day 0
+// the last day of the month before), and a day too far for a `Date` is DATE_INFINITY or
+// DATE_MINUS_INFINITY.
 //
 // - year: the year; 0 is 1 BC.
 // - month: 1 to 12.
 // - day: the day of the month, from 1.
 date_from_civil :: (year: s64, month: s64, day: s64) -> Date {
-    return .{ cast(s32) (days_from_civil(year, month, day) - DAYS_1970_TO_2000) };
+    days, _, beyond := civil_instant(year, month, day, 0, 0, 0, 0);
+
+    if beyond > 0 || days >= DATE_INFINITY return .{ DATE_INFINITY };
+    if beyond < 0 || days <= DATE_MINUS_INFINITY return .{ DATE_MINUS_INFINITY };
+
+    return .{ cast(s32) days };
 }
 
 // The year, month and day of a date.
@@ -159,7 +167,9 @@ civil_from_date :: (date: Date) -> year: s64, month: s64, day: s64 {
     return year, month, day;
 }
 
-// The instant at that wall-clock reading, taken as UTC.
+// The instant at that wall-clock reading, taken as UTC. A part past its range rolls over into the
+// next larger one, and an instant too far for a `Timestamp` is TIMESTAMP_INFINITY or
+// TIMESTAMP_MINUS_INFINITY.
 //
 // - year: the year; 0 is 1 BC.
 // - month: 1 to 12.
@@ -169,8 +179,29 @@ civil_from_date :: (date: Date) -> year: s64, month: s64, day: s64 {
 // - second: 0 to 59.
 // - microsecond: 0 to 999999.
 timestamp_from_civil :: (year: s64, month: s64, day: s64, hour := 0, minute := 0, second := 0, microsecond := 0) -> Timestamp {
-    days := cast(s64) date_from_civil(year, month, day).days;
-    return .{ days * MICROSECONDS_PER_DAY + ((hour * 60 + minute) * 60 + second) * 1_000_000 + microsecond };
+    days, of_day, beyond := civil_instant(year, month, day, hour, minute, second, microsecond);
+
+    // The finite instants lie strictly between the two infinities.
+    last_day := (TIMESTAMP_INFINITY - 1) / MICROSECONDS_PER_DAY;
+    first_day := TIMESTAMP_MINUS_INFINITY / MICROSECONDS_PER_DAY;
+
+    if beyond > 0 || days > last_day || (days == last_day && of_day > (TIMESTAMP_INFINITY - 1) - last_day * MICROSECONDS_PER_DAY) {
+        return .{ TIMESTAMP_INFINITY };
+    }
+
+    // first_day * MICROSECONDS_PER_DAY is above S64_MIN, as S64_MIN is no whole number of days, so
+    // part of the day before it is still finite.
+    if beyond < 0 || days < first_day - 1 return .{ TIMESTAMP_MINUS_INFINITY };
+
+    if days == first_day - 1 {
+        before := of_day - MICROSECONDS_PER_DAY;
+
+        if before <= TIMESTAMP_MINUS_INFINITY - first_day * MICROSECONDS_PER_DAY return .{ TIMESTAMP_MINUS_INFINITY };
+
+        return .{ first_day * MICROSECONDS_PER_DAY + before };
+    }
+
+    return .{ days * MICROSECONDS_PER_DAY + of_day };
 }
 
 // Spans of time as an `Interval`, for arithmetic on timestamps: `Pg.now() - Pg.days(7)`. A day is
@@ -395,6 +426,48 @@ civil_from_days :: (days: s64) -> year: s64, month: s64, day: s64 {
     if month < MARCH year += 1;
 
     return year, month, day;
+}
+
+// Days since 2000-01-01 and the microseconds into that day of a civil date and time whose parts
+// may each be past their ranges, or `beyond` 1 or -1 when the instant is so far that the sums
+// could overflow. Every part is split into whole 400-year eras and a small rest, so the sums
+// below stay exact.
+civil_instant :: (year: s64, month: s64, day: s64, hour: s64, minute: s64, second: s64, microsecond: s64) -> days: s64, microsecond_of_day: s64, beyond: s64 {
+    // An estimate in days first. Its error is under a million days, so past 2^40 days it tells
+    // the side, and short of that no part below is big enough to overflow.
+    FAR_DAYS :: cast(float64) (1 << 40);
+    estimate := cast(float64) year * (cast(float64) DAYS_PER_ERA / YEARS_PER_ERA)
+        + cast(float64) month * (cast(float64) DAYS_PER_ERA / (YEARS_PER_ERA * MONTHS_PER_YEAR))
+        + cast(float64) day + cast(float64) hour / 24 + cast(float64) minute / (24 * 60)
+        + cast(float64) second / (24 * 60 * 60) + cast(float64) microsecond / MICROSECONDS_PER_DAY;
+
+    if estimate > FAR_DAYS return 0, 0, 1;
+    if estimate < -FAR_DAYS return 0, 0, -1;
+
+    // The time of day: whole days, and the microseconds left over.
+    extra_days := floor_divide(hour, 24) + floor_divide(minute, 24 * 60) + floor_divide(second, 24 * 60 * 60) + floor_divide(microsecond, MICROSECONDS_PER_DAY);
+    of_day := floor_modulo(hour, 24) * MICROSECONDS_PER_HOUR + floor_modulo(minute, 24 * 60) * MICROSECONDS_PER_MINUTE
+        + floor_modulo(second, 24 * 60 * 60) * MICROSECONDS_PER_SECOND + floor_modulo(microsecond, MICROSECONDS_PER_DAY);
+
+    extra_days += floor_divide(of_day, MICROSECONDS_PER_DAY);
+    of_day = floor_modulo(of_day, MICROSECONDS_PER_DAY);
+
+    // The date: months into years, then years and days into eras.
+    month_years := floor_divide(month - 1, MONTHS_PER_YEAR);
+    month_of_year := floor_modulo(month - 1, MONTHS_PER_YEAR) + 1;
+    days_left := day - 1;
+    eras := floor_divide(year, YEARS_PER_ERA) + floor_divide(month_years, YEARS_PER_ERA)
+        + floor_divide(days_left, DAYS_PER_ERA) + floor_divide(extra_days, DAYS_PER_ERA);
+    year_of_era := floor_modulo(year, YEARS_PER_ERA) + floor_modulo(month_years, YEARS_PER_ERA);
+    day_of_era := floor_modulo(days_left, DAYS_PER_ERA) + floor_modulo(extra_days, DAYS_PER_ERA);
+
+    days := eras * DAYS_PER_ERA + days_from_civil(year_of_era, month_of_year, 1 + day_of_era) - DAYS_1970_TO_2000;
+
+    return days, of_day, 0;
+}
+
+floor_modulo :: (a: s64, b: s64) -> s64 {
+    return a - floor_divide(a, b) * b;
 }
 
 floor_divide :: (a: s64, b: s64) -> s64 {

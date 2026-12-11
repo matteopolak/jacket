@@ -33,6 +33,7 @@ main :: () {
     test_sqlstates();
     test_uuids();
     test_calendar();
+    test_calendar_far();
     test_numerics();
     test_dotenv();
     test_json_options();
@@ -411,6 +412,39 @@ test_uuids :: () {
     assert(!ok);
     _, ok = Pg.parse_uuid("g0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11");
     assert(!ok);
+}
+
+// Parts past their ranges roll over into the next larger one, and a day or instant too far for
+// the type is its `infinity` or `-infinity`, whatever the arguments.
+test_calendar_far :: () {
+    BIG :: 0x7fff_ffff_ffff_ffff;
+
+    assert(Pg.date_from_civil(2000, 13, 1).days == Pg.date_from_civil(2001, 1, 1).days);
+    assert(Pg.date_from_civil(2000, 1, 0).days == -1);
+    assert(Pg.date_from_civil(2000, -11, 1).days == Pg.date_from_civil(1999, 1, 1).days);
+    assert(Pg.date_from_civil(2000 - 100_000_000_000_000_000, 1 + 1_200_000_000_000_000_000, 1).days == 0);
+    assert(Pg.date_from_civil(2000, 1, 1 + 1_000_000).days == 1_000_000);
+
+    assert(Pg.date_from_civil(6_000_000, 1, 1).days == Pg.DATE_INFINITY);
+    assert(Pg.date_from_civil(-6_000_000, 1, 1).days == Pg.DATE_MINUS_INFINITY);
+    assert(Pg.date_from_civil(BIG, BIG, BIG).days == Pg.DATE_INFINITY);
+    assert(Pg.date_from_civil(-BIG - 1, -BIG - 1, -BIG - 1).days == Pg.DATE_MINUS_INFINITY);
+    assert(Pg.date_from_civil(2000, 1, BIG).days == Pg.DATE_INFINITY);
+    assert(Pg.date_from_civil(BIG, 1, -BIG - 1).days == Pg.DATE_INFINITY);
+
+    assert(Pg.timestamp_from_civil(2000, 1, 1, 24).microseconds == Pg.timestamp_from_civil(2000, 1, 2).microseconds);
+    assert(Pg.timestamp_from_civil(2000, 1, 1, 0, 0, 0, -1).microseconds == -1);
+    assert(Pg.timestamp_from_civil(2000, 1, 1 + 1_000_000_000_000, -24_000_000_000_000).microseconds == 0);
+    assert(Pg.timestamp_from_civil(2000, 1, 1, 0, 0, 0, BIG - 1).microseconds == BIG - 1);
+    assert(Pg.timestamp_from_civil(2000, 1, 1, 0, 0, 0, -BIG).microseconds == -BIG);
+
+    assert(Pg.timestamp_from_civil(300_000, 1, 1).microseconds == Pg.TIMESTAMP_INFINITY);
+    assert(Pg.timestamp_from_civil(-300_000, 1, 1).microseconds == Pg.TIMESTAMP_MINUS_INFINITY);
+    assert(Pg.timestamp_from_civil(2000, 1, 1, 0, 0, 0, BIG).microseconds == Pg.TIMESTAMP_INFINITY);
+    assert(Pg.timestamp_from_civil(2000, 1, 1, 0, 0, 0, -BIG - 1).microseconds == Pg.TIMESTAMP_MINUS_INFINITY);
+    assert(Pg.timestamp_from_civil(2000, 1, 1, BIG, BIG, BIG, BIG).microseconds == Pg.TIMESTAMP_INFINITY);
+    assert(Pg.timestamp_from_civil(BIG, BIG, BIG).microseconds == Pg.TIMESTAMP_INFINITY);
+    assert(Pg.timestamp_from_civil(6_000_000, 1, 1).microseconds == Pg.TIMESTAMP_INFINITY);
 }
 
 test_calendar :: () {
