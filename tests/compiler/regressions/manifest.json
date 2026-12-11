@@ -736,6 +736,14 @@
     ]
   },
   {
+    "name": "build-options-import-path",
+    "interpreter_only": true
+  },
+  {
+    "name": "typechecked-polymorphic-body-instances-only",
+    "interpreter_only": true
+  },
+  {
     "name": "curl-module-system-library-parameter",
     "unsupported_modes": [
       "wasm-interp",
